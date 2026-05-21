@@ -1,297 +1,30 @@
-"""Command-line interface for lfs-telemetry.
-
-Subcommands:
-    capture          Listen to LFS UDP and write a CSV stint capture.
-    calibrate        Auto-measure car mass + weight distribution from rest.
-    reslice          Re-slice an aggregate capture CSV into per-lap CSVs.
-"""
-
+"""``lfs-telemetry capture`` subcommand."""
 from __future__ import annotations
 
 import argparse
 import asyncio
 import contextlib
-import io
 import os
 import sys
 from pathlib import Path
 
-from .telemetry import live_publisher
-from .telemetry.car_calibration import CarSpecStore, RestCalibrator
-from .telemetry.constants import (
-    INSIM_DEFAULT_PORT,
-    OUTGAUGE_DEFAULT_PORT,
-    OUTSIM_DEFAULT_PORT,
-)
-from .telemetry.fuel_tracker import FuelTracker
-from .telemetry.lap_slicer import reslice_csv, write_per_lap_files
-from .telemetry.live import LiveTelemetry, TelemetrySample
-from .telemetry.node_delta import NodeDeltaTracker
-from .telemetry.predict import SplitPredictor
-from .telemetry.protocol.packets import DL_PITSPEED, OSO_ALL, WHEEL_ORDER
-from .telemetry.replay import write_csv_replay
-from .telemetry.session_naming import session_tag as _session_tag
-from .telemetry.track.loader import find_racing_line_csv
-
-# Module-level stop flag set by SIGBREAK / SIGINT handlers. The capture
-# loop polls it every sample so a Stop from the Studio (CTRL_BREAK_EVENT)
-# unwinds the loop cleanly and the post-loop CSV writer still runs.
-_STOP_REQUESTED = False
-_CAPTURE_LOOP: asyncio.AbstractEventLoop | None = None
-_CAPTURE_TASK: asyncio.Task | None = None
-
-
-def _request_stop(*_args) -> None:
-    global _STOP_REQUESTED
-    _STOP_REQUESTED = True
-    print("[capture] stop requested, flushing…", file=sys.stderr)
-    # Wake up the asyncio loop even if no UDP samples are arriving:
-    # cancel the awaited operation so the `async for` raises and the
-    # `except BaseException` path runs cleanly.
-    loop = _CAPTURE_LOOP
-    task = _CAPTURE_TASK
-    if loop is not None and task is not None and not task.done():
-        with contextlib.suppress(RuntimeError):
-            loop.call_soon_threadsafe(task.cancel)
-
-
-def _add_lfs_flags(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument(
-        "--outsim-port", type=int, default=OUTSIM_DEFAULT_PORT,
-    )
-    parser.add_argument(
-        "--outgauge-port", type=int, default=OUTGAUGE_DEFAULT_PORT,
-    )
-    parser.add_argument(
-        "--outsim-opts", type=lambda s: int(s, 0), default=OSO_ALL,
-        help="OutSim Opts hex flags (default 0x1ff = full extended packets)")
-    parser.add_argument(
-        "--insim-host", default=None,
-        help="enable InSim TCP client by host (e.g. 127.0.0.1)")
-    parser.add_argument(
-        "--insim-port", type=int, default=INSIM_DEFAULT_PORT,
-    )
-    parser.add_argument("--insim-admin", default="",
-                        help="LFS admin password (if required)")
-    parser.add_argument(
-        "--car", default=None,
-        help="LFS car short name (FOX, FO8, BF1, MRT). Overrides auto-detect.")
-
-
-class _ResilientTextStream(io.TextIOBase):
-    """Wrap a text stream so writes never raise.
-
-    PyInstaller windowed bundles attach ``sys.stdout`` / ``sys.stderr``
-    to a special handle that can fail with ``OSError [Errno 22] Invalid
-    argument`` after long-running sessions or large cumulative writes
-    (known PyInstaller + Windows windowed-mode issue). The capture
-    subprocess logs a lot of diagnostics through these streams, so a
-    single failed write must not crash the loop and lose the in-flight
-    capture. We swallow OSError / ValueError on write, flush and close.
-    """
-
-    def __init__(self, inner: io.TextIOBase | None) -> None:
-        self._inner = inner
-
-    def writable(self) -> bool:  # type: ignore[override]
-        return True
-
-    def write(self, s: str) -> int:  # type: ignore[override]
-        if self._inner is None:
-            return len(s)
-        try:
-            return self._inner.write(s)
-        except (OSError, ValueError):
-            return len(s)
-
-    def flush(self) -> None:  # type: ignore[override]
-        if self._inner is None:
-            return
-        with contextlib.suppress(OSError, ValueError):
-            self._inner.flush()
-
-    def isatty(self) -> bool:  # type: ignore[override]
-        if self._inner is None:
-            return False
-        try:
-            return bool(self._inner.isatty())
-        except (OSError, ValueError):
-            return False
-
-
-def _harden_std_streams() -> None:
-    """Replace ``sys.stdout`` / ``sys.stderr`` with resilient wrappers.
-
-    Only acts when the bundled Studio launches the CLI as a child
-    process (frozen build on Windows). Idempotent: re-wrapping an
-    already-resilient stream is a no-op.
-    """
-    if not getattr(sys, "frozen", False):
-        return
-    for name in ("stdout", "stderr"):
-        stream = getattr(sys, name, None)
-        if isinstance(stream, _ResilientTextStream):
-            continue
-        setattr(sys, name, _ResilientTextStream(stream))
-
-
-def main(argv: list[str] | None = None) -> int:
-    _harden_std_streams()
-    parser = argparse.ArgumentParser(prog="lfs-telemetry")
-    sub = parser.add_subparsers(dest="cmd", required=True)
-
-    p_cap = sub.add_parser("capture", help="record LFS UDP telemetry to CSV")
-    p_cap.add_argument("output", type=Path, help="output CSV path")
-    _add_lfs_flags(p_cap)
-    p_cap.add_argument("--seconds", type=float, default=0.0,
-                       help="stop after N seconds (0 = no time limit)")
-    p_cap.add_argument(
-        "--laps", type=int, default=0,
-        help="stop after N completed flying laps (0 = no lap limit). "
-             "Requires --insim-host. The lap that's already in progress when "
-             "capture starts is skipped (treated as out-lap).")
-    p_cap.add_argument(
-        "--warmup-laps", type=int, default=0,
-        help="extra full laps to discard at the start (in addition to the "
-             "in-progress out-lap). Useful for tyre warm-up.")
-    p_cap.add_argument(
-        "--trim-out-lap", action="store_true", default=False,
-        help="discard samples taken before the first lap completion. "
-             "OFF by default: the out-lap is kept so the user decides "
-             "later which data to use.")
-    p_cap.add_argument(
-        "--per-lap", action="store_true",
-        help="also write one CSV per lap next to the aggregate output. "
-             "Files are tagged with capture timestamp + car + track to avoid "
-             "overwriting earlier sessions, e.g. "
-             "stint_20260514-153012_FBM_BL1_lap01.csv. "
-             "Requires --insim-host (uses IS_LAP boundaries).")
-    p_cap.add_argument(
-        "--no-aggregate", action="store_true",
-        help="with --per-lap, skip writing the combined CSV.")
-    p_cap.add_argument(
-        "--include-out-lap", action="store_true",
-        help="with --per-lap, also write the out-lap (from capture start "
-             "to first start/finish crossing) as _lap00.csv. Disables "
-             "--warmup-laps so every completed lap is preserved.")
-    p_cap.add_argument(
-        "--wait-on-track", action="store_true",
-        help="keep retrying the InSim TCP connection until LFS is up, "
-             "and discard incoming samples until the car actually starts "
-             "moving (>3 m/s) so the recording is aligned with race "
-             "start / pit exit. Implied by --include-out-lap.")
-    p_cap.add_argument(
-        "--debug-insim", action="store_true",
-        help="log every InSim packet (state, lap, npl, mci...) to stderr "
-             "and emit a heartbeat with current RaceContext every 5 s.")
-    p_cap.add_argument(
-        "--stop-file", type=Path, default=None,
-        help="path to a sentinel file; when it appears, capture stops "
-             "cleanly (used by the Studio Capture tab to stop the "
-             "child process when the parent has no console).")
-    p_cap.add_argument(
-        "--live-file", type=Path, default=None,
-        help="path to a JSON snapshot file refreshed at ~10 Hz with "
-             "the current race state (position, lap times, delta vs "
-             "best, fuel, traffic, radar). Consumed by the Studio "
-             "Live tab to drive the in-game-style overlay. Implies "
-             "InSim MCI subscription.")
-    p_cap.add_argument(
-        "--no-csv", action="store_true",
-        help="overlay-only mode: connect to LFS and refresh the live "
-             "snapshot (requires --live-file), but do NOT buffer "
-             "samples in memory and do NOT write any per-lap or "
-             "aggregate CSV at the end. Useful when the user only "
-             "wants the in-game overlay without recording telemetry.")
-
-    p_cal = sub.add_parser(
-        "calibrate",
-        help="auto-measure car mass + weight distribution from rest telemetry")
-    _add_lfs_flags(p_cal)
-    p_cal.add_argument("--timeout", type=float, default=120.0,
-                       help="give up if no rest window detected in N seconds")
-    p_cal.add_argument("--store", type=Path, default=None,
-                       help="custom JSON store path (default ~/.lfs-telemetry/cars.json)")
-    p_cal.add_argument("--show", action="store_true",
-                       help="just print existing store contents and exit")
-
-    p_res = sub.add_parser(
-        "reslice",
-        help="re-slice an aggregate capture CSV into clean line-to-line "
-             "per-lap CSVs using the canonical current_lap_dist_m wraparound.")
-    p_res.add_argument("input", type=Path,
-                       help="aggregate CSV produced by `lfs-telemetry capture`")
-    p_res.add_argument("--out-dir", type=Path, default=None,
-                       help="output directory (default: same as input)")
-    p_res.add_argument("--stem", default=None,
-                       help="filename stem (default: input filename stem)")
-    p_res.add_argument("--suffix", default=".csv",
-                       help="output suffix (default: .csv)")
-    p_res.add_argument("--session-tag", default="",
-                       help="optional tag inserted between stem and lapNN")
-    p_res.add_argument("--min-drop-m", type=float, default=100.0,
-                       help="minimum negative jump in current_lap_dist_m to "
-                            "count as a line crossing (default 100 m)")
-
-    p_raf = sub.add_parser(
-        "raf-import",
-        help="convert an LFS RAF (Replay Analyser File) v2 into one CSV "
-             "per detected lap, using the app's standard schema so they "
-             "can be loaded by the Studio for cross-driver comparison.")
-    p_raf.add_argument("input", type=Path, help=".raf file produced by LFS")
-    p_raf.add_argument("--out-dir", type=Path, default=None,
-                       help="output directory "
-                            "(default: <input>_raf_laps next to the file)")
-    p_raf.add_argument("--keep-outlap", action="store_true",
-                       help="also export the lead-in partial lap "
-                            "(before the first start/finish crossing)")
-    p_raf.add_argument("--min-samples", type=int, default=100,
-                       help="discard lap segments shorter than this many "
-                            "samples (default 100)")
-    p_raf.add_argument("--inspect", type=int, default=0, metavar="N",
-                       help="diagnostic: parse but do NOT write CSVs; "
-                            "dump the header and the first N decoded "
-                            "data blocks to stdout (use 5-10 to debug "
-                            "a RAF that produces wrong telemetry)")
-
-    args = parser.parse_args(argv)
-
-    # On Windows, the Studio's Capture tab stops the child by sending
-    # CTRL_BREAK_EVENT to the new process group. Python does not turn
-    # SIGBREAK into KeyboardInterrupt by default (only SIGINT/Ctrl-C),
-    # so the asyncio loop would die with STATUS_CONTROL_C_EXIT and
-    # never reach the per-lap CSV writing block. Instead of raising
-    # KeyboardInterrupt (which would abandon the coroutine while it's
-    # suspended on an await), we set a stop flag that the capture loop
-    # polls each sample, so it unwinds cleanly and writes the CSVs.
-    if sys.platform == "win32":
-        import signal as _signal
-        for _name in ("SIGBREAK", "SIGINT"):
-            _sig = getattr(_signal, _name, None)
-            if _sig is None:
-                continue
-            with contextlib.suppress(ValueError, OSError):
-                _signal.signal(_sig, _request_stop)
-
-    if args.cmd == "capture":
-        return asyncio.run(_cmd_capture(args))
-    if args.cmd == "calibrate":
-        return asyncio.run(_cmd_calibrate(args))
-    if args.cmd == "reslice":
-        return _cmd_reslice(args)
-    if args.cmd == "raf-import":
-        return _cmd_raf_import(args)
-    parser.error(f"unknown command: {args.cmd}")
-    return 2
-
-
-# ---------------------------------------------------------------------------
+from ..telemetry import live_publisher
+from ..telemetry.constants import SPEED_MS_TO_KMH
+from ..telemetry.fuel_tracker import FuelTracker
+from ..telemetry.lap_slicer import write_per_lap_files
+from ..telemetry.live import LiveTelemetry, TelemetrySample
+from ..telemetry.node_delta import NodeDeltaTracker
+from ..telemetry.predict import SplitPredictor
+from ..telemetry.protocol.packets import DL_PITSPEED, WHEEL_ORDER
+from ..telemetry.replay import write_csv_replay
+from ..telemetry.session_naming import session_tag as _session_tag
+from ..telemetry.track.loader import find_racing_line_csv
+from . import _state
 
 
 async def _cmd_capture(args: argparse.Namespace) -> int:
-    global _CAPTURE_LOOP, _CAPTURE_TASK
-    _CAPTURE_LOOP = asyncio.get_running_loop()
-    _CAPTURE_TASK = asyncio.current_task()
+    _state.CAPTURE_LOOP = asyncio.get_running_loop()
+    _state.CAPTURE_TASK = asyncio.current_task()
     samples: list[TelemetrySample] = []
     use_laps = args.laps > 0
     per_lap = args.per_lap
@@ -397,7 +130,7 @@ async def _cmd_capture(args: argparse.Namespace) -> int:
         try:
             rows = write_csv_replay(tmp, slice_samples)
             os.replace(tmp, path)
-        except BaseException as exc:  # noqa: BLE001
+        except BaseException as exc:
             print(
                 f"[capture] streaming lap{lap_index:02d} write failed: "
                 f"{type(exc).__name__}: {exc}",
@@ -455,11 +188,10 @@ async def _cmd_capture(args: argparse.Namespace) -> int:
                     path: Path,
                     target: asyncio.Task | None,
                 ) -> None:
-                    global _STOP_REQUESTED
-                    while not _STOP_REQUESTED:
+                    while not _state.STOP_REQUESTED:
                         try:
-                            if path.exists():
-                                _STOP_REQUESTED = True
+                            if path.exists():  # noqa: ASYNC240 — cheap stat in polling loop
+                                _state.STOP_REQUESTED = True
                                 print(
                                     f"[capture] stop-file detected: {path}",
                                     file=sys.stderr,
@@ -539,7 +271,7 @@ async def _cmd_capture(args: argparse.Namespace) -> int:
                             last_lap_seen_at = asyncio.get_running_loop().time()
                         print(
                             f"[capture] armed: car moving "
-                            f"({speed * 3.6:.1f} km/h) — recording starts now",
+                            f"({speed * SPEED_MS_TO_KMH:.1f} km/h) — recording starts now",
                             file=sys.stderr,
                         )
                     else:
@@ -792,7 +524,7 @@ async def _cmd_capture(args: argparse.Namespace) -> int:
                                         _rl_total_length_m = (
                                             _rl_node_to_s_m[-1] + avg
                                         )
-                            except Exception as exc:  # noqa: BLE001
+                            except Exception as exc:
                                 print(
                                     f"[capture] racing-line load failed "
                                     f"for {track_now}: "
@@ -1000,7 +732,7 @@ async def _cmd_capture(args: argparse.Namespace) -> int:
                             live_publisher.write_snapshot_atomic(
                                 live_file, snap
                             )
-                        except Exception as exc:  # noqa: BLE001
+                        except Exception as exc:
                             print(
                                 f"[capture] live snapshot write failed: "
                                 f"{type(exc).__name__}: {exc}",
@@ -1008,7 +740,7 @@ async def _cmd_capture(args: argparse.Namespace) -> int:
                             )
                 if deadline is not None and asyncio.get_running_loop().time() >= deadline:
                     break
-                if _STOP_REQUESTED:
+                if _state.STOP_REQUESTED:
                     print("[capture] stop flag set, ending capture loop",
                           file=sys.stderr)
                     break
@@ -1016,7 +748,7 @@ async def _cmd_capture(args: argparse.Namespace) -> int:
         print("[capture] stopped by user", file=sys.stderr)
     except asyncio.CancelledError:
         print("[capture] stopped by user (cancelled)", file=sys.stderr)
-    except BaseException as exc:  # noqa: BLE001
+    except BaseException as exc:
         # Anything else (network error, etc.): log and proceed to flush
         # whatever we already buffered. We never want to lose 4 laps
         # because the 5th got interrupted.
@@ -1043,6 +775,7 @@ async def _cmd_capture(args: argparse.Namespace) -> int:
             session_tag_override=streaming_session_tag,
         )
     return 0
+
 
 
 def _flush_capture(
@@ -1106,212 +839,7 @@ def _flush_capture(
             rows = write_csv_replay(args.output, samples)
             print(f"[capture] wrote {rows} rows to {args.output}",
                   file=sys.stderr)
-    except BaseException as exc:  # noqa: BLE001
+    except BaseException as exc:
         print(f"[capture] flush failed: {type(exc).__name__}: {exc}",
               file=sys.stderr)
 
-
-def _cmd_reslice(args: argparse.Namespace) -> int:
-    """Re-slice a previously captured aggregate CSV into clean per-lap
-    files using the canonical ``current_lap_dist_m`` wraparound.
-    """
-    src = args.input
-    if not src.exists():
-        print(f"[reslice] {src} does not exist", file=sys.stderr)
-        return 2
-    out_dir = args.out_dir if args.out_dir is not None else src.parent
-    stem = args.stem if args.stem else src.stem
-    suffix = args.suffix
-    written = reslice_csv(
-        src,
-        out_dir=out_dir,
-        stem=stem,
-        suffix=suffix,
-        session_tag=args.session_tag,
-        min_drop_m=args.min_drop_m,
-    )
-    if not written:
-        print("[reslice] no full lap recovered (need >= 2 line crossings).",
-              file=sys.stderr)
-        return 1
-    for path, lap, n in written:
-        tag = f" ({lap.lap_ms / 1000.0:.3f}s)" if lap.lap_ms else ""
-        print(f"[reslice] wrote {n:5d} rows to {path}"
-              f" [d_max={lap.distance_m:.1f}m, dur={lap.duration_s:.2f}s]"
-              f"{tag}")
-    return 0
-
-
-def _raf_inspect(src: Path, n: int) -> int:
-    """Diagnostic dump of a RAF file: header + first ``n`` decoded blocks.
-
-    Used to debug RAFs whose decoded telemetry looks wrong
-    (constant speed, tiny map, all-zero inputs, etc.). Prints both
-    the raw little-endian bytes of each block prefix and the values
-    that :func:`parse_raf` extracts, so offset/endianness mismatches
-    against the official spec can be spotted at a glance.
-    """
-    from .telemetry.raf import parse_raf, split_into_laps
-
-    head, rows = parse_raf(src)
-    print("[raf-inspect] header:")
-    print(f"  raf_version        = {head.raf_version}")
-    print(f"  update_interval_ms = {head.update_interval_ms}")
-    print(f"  header_size        = {head.header_size}")
-    print(f"  block_size         = {head.block_size}")
-    print(f"  wheel_block_size   = {head.wheel_block_size}")
-    print(f"  wheel_block_offset = {head.wheel_block_offset}")
-    print(f"  num_blocks         = {head.num_blocks}")
-    print(f"  short_track        = {head.short_track_name!r}")
-    print(f"  track_ruler_len_m  = {head.track_ruler_length_m:.2f}")
-    print(f"  splits_ms          = {head.splits_ms}")
-    print(f"  rows decoded       = {len(rows)}")
-    if rows:
-        idx_vals = [r['indexed_distance_m'] for r in rows]
-        car_vals = [r['_car_distance_m'] for r in rows]
-        print(f"  indexed_distance_m : min={min(idx_vals):.2f} "
-              f"max={max(idx_vals):.2f} "
-              f"first={idx_vals[0]:.2f} last={idx_vals[-1]:.2f}")
-        print(f"  _car_distance_m    : min={min(car_vals):.2f} "
-              f"max={max(car_vals):.2f} "
-              f"first={car_vals[0]:.2f} last={car_vals[-1]:.2f}")
-        speeds = [r['speed_ms'] for r in rows]
-        print(f"  speed_ms           : min={min(speeds):.2f} "
-              f"max={max(speeds):.2f}")
-        laps = split_into_laps(head, rows)
-        print(f"  laps detected      = {len(laps)} "
-              f"(sizes: {[len(lap) for lap in laps[:10]]}"
-              f"{'...' if len(laps) > 10 else ''})")
-    raw = src.read_bytes()
-    print(f"\n[raf-inspect] first {n} block(s) — raw + decoded:")
-    for i in range(min(n, len(rows))):
-        off = head.header_size + i * head.block_size
-        block = raw[off:off + head.block_size]
-        r = rows[i]
-        print(f"\n  --- block {i} @ file offset {off} ---")
-        print(f"  raw[0:32]  = {block[:32].hex(' ')}")
-        print(f"  raw[32:64] = {block[32:64].hex(' ')}")
-        print(f"  throttle={r['throttle']:.3f} brake={r['brake']:.3f} "
-              f"clutch={r['clutch']:.3f} handbrake={r['input_handbrake']:.3f}")
-        print(f"  steer={r['input_steer']:.3f}rad gear={r['gear']} "
-              f"speed={r['speed_ms']:.3f}m/s rpm={r['rpm']:.0f}")
-        print(f"  accel x/y/z = {r['accel_x']:.2f} {r['accel_y']:.2f} "
-              f"{r['accel_z']:.2f} m/s\u00b2")
-        print(f"  pos x/y/z   = {r['pos_x']:.2f} {r['pos_y']:.2f} "
-              f"{r['pos_z']:.2f} m")
-        print(f"  heading={r['heading']:.3f}rad pitch={r['pitch']:.3f} "
-              f"roll={r['roll']:.3f}")
-        print(f"  index_dist={r['indexed_distance_m']:.2f}m "
-              f"car_dist={r['_car_distance_m']:.2f}m")
-    return 0
-
-
-def _cmd_raf_import(args: argparse.Namespace) -> int:
-    """Convert an LFS RAF replay-analyser file into per-lap CSVs."""
-    from .telemetry.raf import parse_raf_header, raf_to_lap_csvs
-
-    src: Path = args.input
-    if not src.exists():
-        print(f"[raf-import] {src} does not exist", file=sys.stderr)
-        return 2
-    try:
-        head = parse_raf_header(src.read_bytes()[:1024])
-    except ValueError as exc:
-        print(f"[raf-import] {src}: {exc}", file=sys.stderr)
-        return 2
-    print(
-        f"[raf-import] {src.name}: player={head.player!r} "
-        f"car={head.car!r} track={head.track!r} "
-        f"({head.num_blocks} samples @ {head.update_interval_ms} ms)",
-    )
-    if args.inspect:
-        return _raf_inspect(src, args.inspect)
-    try:
-        written = raf_to_lap_csvs(
-            src,
-            out_dir=args.out_dir,
-            skip_outlap=not args.keep_outlap,
-            min_samples_per_lap=args.min_samples,
-        )
-    except ValueError as exc:
-        print(f"[raf-import] failed: {exc}", file=sys.stderr)
-        return 1
-    if not written:
-        print(
-            "[raf-import] no full lap recovered "
-            "(replay too short or only out-lap).",
-            file=sys.stderr,
-        )
-        return 1
-    for p in written:
-        print(f"[raf-import] wrote {p}")
-    return 0
-
-
-async def _cmd_calibrate(args: argparse.Namespace) -> int:
-    store = CarSpecStore(args.store)
-    if args.show:
-        store.load()
-        cars = store.all()
-        if not cars:
-            print(f"[calibrate] store is empty: {store.path}")
-            return 0
-        print(f"[calibrate] {store.path}")
-        for cid, cal in sorted(cars.items()):
-            print(f"  {cid:6s} mass={cal.mass_kg:6.1f} kg  "
-                  f"front={cal.weight_dist_front*100:5.1f}%  "
-                  f"left={cal.left_fraction*100:5.1f}%  "
-                  f"(n={cal.sample_count})")
-        return 0
-
-    print(
-        "[calibrate] Park the car on a flat track surface, idle gear (or "
-        "clutch in), no throttle/brake. The calibration takes ~1 second.",
-        file=sys.stderr)
-    cal_engine = RestCalibrator()
-    deadline = asyncio.get_running_loop().time() + args.timeout
-    detected: list[str] = []
-    last_diag_t = 0.0
-    try:
-        async with LiveTelemetry(
-            args.outsim_port, args.outgauge_port,
-            outsim_opts=args.outsim_opts,
-            insim_host=args.insim_host,
-            insim_port=args.insim_port,
-            insim_admin_password=args.insim_admin,
-        ) as live:
-            async for sample in live.samples():
-                og = sample.outgauge
-                car = (og.car if og else None) or "?"
-                if car not in detected:
-                    detected.append(car)
-                    print(f"[calibrate] detected car id: {car}", file=sys.stderr)
-                cal = cal_engine.feed(sample)
-                if cal is not None:
-                    store.put(cal)
-                    store.save()
-                    print(f"[calibrate] OK  car={cal.car_id}  "
-                          f"mass={cal.mass_kg:.1f} kg  "
-                          f"front={cal.weight_dist_front*100:.1f}%  "
-                          f"left={cal.left_fraction*100:.1f}%  "
-                          f"(n={cal.sample_count})  -> {store.path}")
-                    return 0
-                now = asyncio.get_running_loop().time()
-                if now - last_diag_t >= 2.0:
-                    last_diag_t = now
-                    reason = cal_engine.diagnose()
-                    if reason:
-                        print(f"[calibrate] waiting: {reason}", file=sys.stderr)
-                if now >= deadline:
-                    print("[calibrate] timeout — car never reached rest. "
-                          "Make sure you are stationary on the track with "
-                          "throttle and brake released.", file=sys.stderr)
-                    return 1
-    except KeyboardInterrupt:
-        print("[calibrate] stopped by user", file=sys.stderr)
-        return 1
-    return 1
-
-
-if __name__ == "__main__":
-    sys.exit(main())
