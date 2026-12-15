@@ -33,6 +33,8 @@ versioning; dates are UTC.
   loses them when *Save* is chosen and the save does not complete (name
   prompt dismissed, write error): the window stays open. Previously it
   closed anyway and left the capture process running.
+- A lap-cache entry written by a different pandas or numpy version is
+  discarded and rebuilt instead of making the lap fail to open.
 
 ## [0.5.2] — 2026-07-03
 

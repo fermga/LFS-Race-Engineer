@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import logging
 import os
 import pickle
 import sys
@@ -35,6 +36,8 @@ from pathlib import Path
 import pandas as pd
 
 from .. import user_dirs
+
+logger = logging.getLogger(__name__)
 
 # Bumped when the on-disk format or any enrichment column set changes.
 # Mismatch invalidates every existing entry transparently.
@@ -104,8 +107,13 @@ def load(path: str | Path) -> tuple[pd.DataFrame, pd.DataFrame] | None:
     try:
         with open(target, "rb") as fp:
             payload = pickle.load(fp)
-    except (OSError, pickle.UnpicklingError, EOFError):
-        # Corrupt cache entry — drop it so the next save replaces it.
+    except Exception:
+        # Unreadable entry: truncated file, or a pickle written by another
+        # pandas/numpy version (those fail with AttributeError, ImportError,
+        # TypeError... not only UnpicklingError). The cache is disposable,
+        # so any failure is a miss: drop the file and let the caller
+        # rebuild it from the CSV.
+        logger.info("dropping unreadable lap cache entry %s", target.name)
         with contextlib.suppress(OSError):
             target.unlink()
         return None

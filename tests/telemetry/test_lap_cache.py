@@ -149,3 +149,30 @@ def test_lap_telemetry_uses_cache(tmp_path, monkeypatch):
     lap2 = LapTelemetry.from_csv(csv)
     _ = lap2.enriched
     assert calls["n"] == 1
+
+
+class _Unpicklable:
+    """Stands in for a class that another pandas version cannot rebuild."""
+
+    def __reduce__(self):
+        return (_raise_attribute_error, ())
+
+
+def _raise_attribute_error():
+    raise AttributeError("Can't get attribute 'new_block' on module 'pandas'")
+
+
+def test_load_treats_a_version_incompatible_pickle_as_a_miss(tmp_path):
+    """ERR-11: pickles from another pandas fail with more than UnpicklingError."""
+    src = _csv(tmp_path)
+    raw, enriched = _frames()
+    lap_cache.save(src, raw, enriched)
+    cache_file = next(lap_cache.cache_dir().glob("*.pkl"))
+    cache_file.write_bytes(pickle.dumps(_Unpicklable()))
+
+    assert lap_cache.load(src) is None
+    assert not cache_file.exists(), "the unreadable entry must be dropped"
+
+    # The next save/load cycle works again.
+    lap_cache.save(src, raw, enriched)
+    assert lap_cache.load(src) is not None
