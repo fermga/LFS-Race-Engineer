@@ -190,10 +190,14 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event) -> None:  # type: ignore[override]
         # Offer to save unsaved workbook edits before we tear anything
-        # down. If the user cancels, ``flush_on_close`` calls
-        # ``event.ignore()`` and we bail out — letting the window stay
-        # open so they can keep editing.
+        # down. ``flush_on_close`` returns False when the user cancels
+        # *or* when they chose Save and the save did not happen (name
+        # prompt dismissed, write error). Either way the close must be
+        # refused here: an accepted event closes the window, loses the
+        # edits and skips the shutdown below, leaving the capture
+        # subprocess alive.
         if not self._charts.flush_on_close(event):
+            event.ignore()
             return
         self._save_state()
         # Stop any in-progress capture so its CLI subprocess doesn't

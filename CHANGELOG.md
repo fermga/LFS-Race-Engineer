@@ -29,6 +29,10 @@ versioning; dates are UTC.
   encoding) no longer prevents Studio from starting: the workspace scan
   skips it. Captures re-saved with a byte-order mark are listed and load
   normally.
+- Closing the window while a workbook has unsaved changes no longer
+  loses them when *Save* is chosen and the save does not complete (name
+  prompt dismissed, write error): the window stays open. Previously it
+  closed anyway and left the capture process running.
 
 ## [0.5.2] — 2026-07-03
 
