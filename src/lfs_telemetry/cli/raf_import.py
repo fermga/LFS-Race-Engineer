@@ -16,7 +16,7 @@ def _raf_inspect(src: Path, n: int) -> int:
     that :func:`parse_raf` extracts, so offset/endianness mismatches
     against the official spec can be spotted at a glance.
     """
-    from .telemetry.raf import parse_raf, split_into_laps
+    from ..telemetry.raf import parse_raf, split_into_laps
 
     head, rows = parse_raf(src)
     print("[raf-inspect] header:")
@@ -78,7 +78,7 @@ def _raf_inspect(src: Path, n: int) -> int:
 
 def _cmd_raf_import(args: argparse.Namespace) -> int:
     """Convert an LFS RAF replay-analyser file into per-lap CSVs."""
-    from .telemetry.raf import parse_raf_header, raf_to_lap_csvs
+    from ..telemetry.raf import parse_raf_header, raf_to_lap_csvs
 
     src: Path = args.input
     if not src.exists():

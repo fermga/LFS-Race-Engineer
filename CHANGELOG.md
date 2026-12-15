@@ -18,6 +18,9 @@ versioning; dates are UTC.
   or the real lap cache. Every module now gets its settings from one
   provider and each test runs against an empty temporary profile; the
   run fails if the real profile changes.
+- `lfs-telemetry raf-import` starts again. It failed with
+  `ModuleNotFoundError` before converting anything; importing a RAF from
+  the Studio menu was not affected.
 
 ## [0.5.2] — 2026-07-03
 
