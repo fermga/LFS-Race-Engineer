@@ -93,10 +93,9 @@ def inspect_capture(path: str | Path) -> CaptureInfo | None:
     if cached is not None:
         return cached
 
-    schema = detect_schema_version(path)
-
     try:
-        with path.open("r", encoding="utf-8", newline="") as fp:
+        schema = detect_schema_version(path)
+        with path.open("r", encoding="utf-8-sig", newline="") as fp:
             # Skip preamble (``#``-prefixed lines).
             pos = fp.tell()
             line = fp.readline()
@@ -167,7 +166,10 @@ def inspect_capture(path: str | Path) -> CaptureInfo | None:
                     last = parsed
         except (OSError, csv.Error, UnicodeDecodeError) as exc:
             logger.debug("could not read tail of %s: %s", path, exc)
-    except (OSError, csv.Error, UnicodeDecodeError):
+    except (OSError, csv.Error, UnicodeDecodeError) as exc:
+        # A CSV that is not ours (another tool's export, another encoding)
+        # is skipped, never allowed to break the workspace scan.
+        logger.info("skipping %s: not a readable capture (%s)", path, exc)
         return None
 
     car = (first.get("car") or "").strip() or None

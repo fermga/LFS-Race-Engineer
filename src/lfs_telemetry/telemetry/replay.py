@@ -162,7 +162,7 @@ def write_csv_replay(path: str | Path, samples: Iterable[TelemetrySample]) -> in
 def read_csv_replay(path: str | Path) -> Iterator[TelemetrySample]:
     """Stream fused samples back from a previously captured CSV."""
     path = Path(path)
-    with path.open("r", newline="", encoding="utf-8") as fp:
+    with path.open("r", newline="", encoding="utf-8-sig") as fp:
         reader = csv.DictReader(_iter_no_preamble(fp))
         for row in reader:
             yield _row_to_sample(row)
@@ -178,7 +178,7 @@ def read_csv_dataframe(path: str | Path):
     """
     import pandas as pd  # local import keeps the live path lightweight
 
-    return pd.read_csv(path, comment="#")
+    return pd.read_csv(path, comment="#", encoding="utf-8-sig")
 
 
 def detect_schema_version(path: str | Path) -> str | None:
@@ -186,7 +186,10 @@ def detect_schema_version(path: str | Path) -> str | None:
     if the file predates schema versioning.
     """
     path = Path(path)
-    with path.open("r", encoding="utf-8") as fp:
+    # ``utf-8-sig`` drops a byte-order mark (files re-saved by a spreadsheet
+    # or an editor have one); undecodable bytes in a foreign CSV must not
+    # raise here, the caller only wants to know whether this is ours.
+    with path.open("r", encoding="utf-8-sig", errors="replace") as fp:
         first = fp.readline().strip()
     if first.startswith("# lfs-telemetry telemetry schema="):
         return first.split("=", 1)[1]

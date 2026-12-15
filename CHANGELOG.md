@@ -25,6 +25,10 @@ versioning; dates are UTC.
   from a pip install: the capture process is launched with
   `python -m lfs_telemetry` (the previous `-m lfs_telemetry.cli` could
   not be executed). The packaged `.exe` was not affected.
+- A CSV that is not a capture (another program's export, another text
+  encoding) no longer prevents Studio from starting: the workspace scan
+  skips it. Captures re-saved with a byte-order mark are listed and load
+  normally.
 
 ## [0.5.2] — 2026-07-03
 
