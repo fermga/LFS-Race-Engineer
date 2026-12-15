@@ -20,7 +20,7 @@ dependencies = [
 dev = [
     "pytest>=8.0",
     "pytest-asyncio>=0.23",
-    "ruff>=0.5",
+    "ruff==0.17.7",  # keep in sync with .pre-commit-config.yaml
     # Studio tests (tests/studio/*) instantiate Qt widgets, which
     # transitively import pyqtgraph and PySide6. Listing them here lets
     # contributors run `pip install -e ".[dev]"` and have a green test
