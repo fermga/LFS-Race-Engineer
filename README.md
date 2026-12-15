@@ -134,10 +134,9 @@ src/lfs_telemetry/
 tests/                        # pytest suite (headless via QT_QPA_PLATFORM=offscreen)
 scripts/                      # ops + dev helpers (see Scripts section)
 tools/                        # binary-format research helpers
-tracks/                       # per-variant elevation profiles + overviews
-racing_lines/                 # generated reference racing lines (CSV + PNG)
+racing_lines/                 # generated reference racing lines (CSV)
 config/cars.json              # bundled car defaults (mass, μ, geometry)
-assets/                       # third-party references, sample stints, icon
+assets/                       # track map images, two sample laps for tests, icon
 installer/                    # Inno Setup script for the Windows installer
 build/                        # PyInstaller transient output (gitignored)
 dist/                         # PyInstaller frozen Studio bundle (gitignored)
@@ -517,18 +516,17 @@ the repo:
   CSV carries `drive_left_m`/`drive_right_m` (AI usable corridor) and
   `limit_left_m`/`limit_right_m` (track edges) in addition to
   curvature, radius, slope and segment metadata.
-* `tracks/` — per-variant elevation `.csv` profiles and
-  `_overview.png` renders.
 * `config/cars.json` — bundled `CarSpec` defaults (mass, μ_lat,
   μ_long, geometry, gearing) used when no calibrated entry exists in
   the user store `~/.lfs-telemetry/cars.json`.
-* `assets/` — synthetic sample stints (`synthetic_*`) used by the
-  test suite, the bundled `source/mods` + `source/cars` seed
-  databases consumed by Studio for unknown-car detection, the TNFR
-  theoretical reference (`AGENTS.md`), and the application icon
-  (`icon.ico`) embedded into the frozen `.exe`.
-* `reports/` — generated lap / stint markdown reports produced by
-  `tools/full_lap_report.py` and friends.
+* `assets/` — two synthetic sample laps (`synthetic_BL1_FBM_lap01/02.csv`)
+  used by the test suite, the per-environment track map images
+  (`tracks/*.tif`), the `source/mods` seed database and the
+  application icon (`icon.ico`) embedded into the frozen `.exe`.
+* Track overviews (`scripts/track_view.py`), racing-line PNG renders
+  (`scripts/racing_line_view.py`) and lap reports (`tools/full_lap_*.py`)
+  are generated on demand into `tracks/`, `racing_lines/` and `reports/`;
+  those outputs are git-ignored.
 
 ## Building the Windows installer
 
@@ -580,7 +578,6 @@ dist/lfs-race-engineer/
   _internal/                  (Python runtime, PySide6, scipy, …)
   config/cars.json            (bundled CarSpec defaults)
   racing_lines/*.csv          (reference racing lines)
-  tracks/*.csv                (elevation profiles)
 ```
 
 Key behaviours encoded in the spec:

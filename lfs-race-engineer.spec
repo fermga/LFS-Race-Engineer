@@ -8,7 +8,6 @@ Produces a one-folder distributable at ``dist/lfs-race-engineer/``:
         _internal/...           (Python runtime, PySide6, scipy, ...)
         config/cars.json
         racing_lines/*.csv
-        tracks/*.csv
 
 Build with:
 
@@ -122,7 +121,6 @@ def _bundle_dir(folder: str, pattern: str = "*") -> list[tuple[str, str]]:
 
 datas += _bundle_dir("config", "*.json")
 datas += _bundle_dir("racing_lines", "*.csv")
-datas += _bundle_dir("tracks", "*.csv")
 # User manual (English + Spanish). Exposed in-app via Help → User manual.
 datas += _bundle_dir("docs", "*.md")
 # Mod-car footprint database (seeded from Detect&Monitor) — keeps the
@@ -139,8 +137,6 @@ datas += _bundle_dir("assets/source/cars", "*.bin")
 # ``<ENV>.tif`` in the installed bundle.
 datas += _bundle_dir("assets/tracks", "*.tif")
 datas += _bundle_dir("assets/tracks", "*.png")
-# Track overview .pngs are nice-to-have; uncomment to ship.
-# datas += _bundle_dir("tracks", "*.png")
 
 
 # --- Analysis -----------------------------------------------------------------
@@ -271,7 +267,7 @@ exe = EXE(
     # PyInstaller >=6 defaults to nesting every collected file under
     # ``_internal/``; the Studio runtime (``_asset_search_dirs``) and the
     # Inno Setup script in ``installer/lfs-race-engineer.iss`` both
-    # expect ``config/``, ``racing_lines/`` and ``tracks/`` sitting
+    # expect ``config/`` and ``racing_lines/`` sitting
     # side-by-side with the .exe. ``contents_directory='.'`` restores
     # the pre-6 flat layout so both paths keep resolving.
     contents_directory=".",

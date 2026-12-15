@@ -73,7 +73,7 @@ Name: "assoc_lfs_csv";      Description: "Associate .csv files (telemetry replay
 
 ; === FILES ===
 [Files]
-; Main application directory (PyInstaller onedir layout: exe + _internal/ + config/, racing_lines/, tracks/)
+; Main application directory (PyInstaller onedir layout: exe + _internal/ + config/, racing_lines/)
 Source: "{#MyAppSourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 ; README (if present)

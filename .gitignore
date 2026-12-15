@@ -35,3 +35,8 @@ pytest_*.txt
 
 # Build artefacts (publish via GitHub Releases instead)
 installer/Output/
+
+# Generated on demand by scripts/ and tools/ (not runtime data)
+tracks/
+racing_lines/*.png
+reports/
