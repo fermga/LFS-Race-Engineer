@@ -5,6 +5,11 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+## [0.5.3] — 2026-12-16
+
+Maintenance release: three bugs that stopped the app or lost work, and
+a build pipeline that produces the installer from a tagged commit.
+
 ### Added
 
 - `LFS_RACE_ENGINEER_HOME`: when this environment variable is set, the
