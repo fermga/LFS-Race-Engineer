@@ -1,0 +1,135 @@
+name: release
+
+# Builds the Windows installer from a clean, hash-locked environment.
+#
+# - Pushing a tag vX.Y.Z builds it, self-tests the packaged app and
+#   publishes a GitHub release with the installer and its SHA-256.
+# - "Run workflow" (workflow_dispatch) does the same build as a dry run
+#   and only uploads the installer as a workflow artifact.
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build installer
+    runs-on: windows-latest
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements/build-win.txt
+
+      - name: Read version
+        id: version
+        shell: pwsh
+        run: |
+          $m = Select-String -Path pyproject.toml -Pattern '^version\s*=\s*"([^"]+)"\s*$' | Select-Object -First 1
+          $version = $m.Matches[0].Groups[1].Value
+          "version=$version" >> $env:GITHUB_OUTPUT
+          if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "Tag $env:GITHUB_REF_NAME does not match pyproject.toml version $version"
+          }
+          if ($env:GITHUB_REF_TYPE -eq "tag" -and -not (Select-String -Path CHANGELOG.md -SimpleMatch "## [$version]" -Quiet)) {
+            throw "CHANGELOG.md has no section for $version"
+          }
+
+      # Only what the application needs, at the exact versions and hashes of
+      # the lock file. No dev tools: the bundle contains what is installed.
+      - name: Install locked build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --require-hashes -r requirements/build-win.txt
+          python -m pip install --no-deps .
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --no-progress -y
+          }
+
+      - name: Build, self-test and package
+        shell: pwsh
+        run: .\scripts\build.ps1 -Python python -Installer
+
+      - name: Self-test report
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path build\self_test.json) {
+            "### Packaged app self-test" >> $env:GITHUB_STEP_SUMMARY
+            '```json' >> $env:GITHUB_STEP_SUMMARY
+            Get-Content build\self_test.json >> $env:GITHUB_STEP_SUMMARY
+            '```' >> $env:GITHUB_STEP_SUMMARY
+          }
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: lfs-race-engineer-setup-${{ steps.version.outputs.version }}
+          path: |
+            installer/Output/lfs-race-engineer-setup-*.exe
+            installer/Output/lfs-race-engineer-setup-*.exe.sha256
+            build/self_test.json
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish GitHub release
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download installer
+        uses: actions/download-artifact@v4
+        with:
+          name: lfs-race-engineer-setup-${{ needs.build.outputs.version }}
+          path: artifact
+
+      # Release notes are the CHANGELOG section of this version.
+      - name: Extract release notes
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          awk -v v="$VERSION" '
+            index($0, "## [" v "]") == 1 { found = 1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          test -s notes.md
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          gh release create "v$VERSION" \
+            artifact/installer/Output/lfs-race-engineer-setup-"$VERSION".exe \
+            artifact/installer/Output/lfs-race-engineer-setup-"$VERSION".exe.sha256 \
+            --title "LFS Race Engineer $VERSION" \
+            --notes-file notes.md \
+            --verify-tag

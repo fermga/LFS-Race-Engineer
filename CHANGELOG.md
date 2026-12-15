@@ -12,6 +12,17 @@ versioning; dates are UTC.
   calibration live under that folder instead of the registry and the
   user profile. Useful as a portable mode.
 
+### Changed
+
+- The installer is built from a clean, hash-locked environment by one
+  script (`scripts/build.ps1`), and every build is self-tested before it
+  is packaged. The installed app is about 45 MB smaller because it no
+  longer carries libraries that only happened to be on the build machine.
+- The installer adds `LICENSE.txt` and `CREDITS.txt`, and no longer
+  creates an unused `exports` folder or offers a Quick Launch shortcut.
+- The Studio extra depends on `PySide6-Essentials` (QtCore, QtGui and
+  QtWidgets are all the app uses) instead of the full `PySide6`.
+
 ### Fixed
 
 - Running the test-suite no longer writes to the real Windows registry
