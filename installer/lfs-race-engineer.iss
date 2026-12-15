@@ -1,20 +1,17 @@
-; Inno Setup 6.3+ script for LFS Race Engineer (v0.3.7+)
-; Modern Windows installer with bilingual support, auto-update checks, and best practices.
+; Inno Setup 6.3+ script for LFS Race Engineer.
 ;
-; Build with:
-;   iscc installer\lfs-race-engineer.iss
+; Build it through the one build script, which passes the version read
+; from pyproject.toml:
+;   .\scripts\build.ps1 -Installer
 ; Output:
-;   installer\Output\lfs-race-engineer-setup-<ver>.exe
+;   installer\Output\lfs-race-engineer-setup-<version>.exe
 
 #define MyAppName       "LFS Race Engineer"
 #define MyAppShortName  "lfs-race-engineer"
-; Version: prefer /DMyAppVersion=x.y.z passed by the build script
-; (scripts\build_app.ps1 / build_app_simple.ps1 parse pyproject.toml and
-; forward the version to iscc). Hardcoded fallback below is only used when
-; the installer is built by hand without that flag — keep it in sync with
-; pyproject.toml when you cut a release.
+; The version has one source, pyproject.toml. There is no fallback here on
+; purpose: a stale hard-coded number is worse than a failed build.
 #ifndef MyAppVersion
-  #define MyAppVersion "0.5.2"
+  #error Pass /DMyAppVersion=x.y.z (scripts\build.ps1 -Installer does it).
 #endif
 #define MyAppPublisher  "LFS Race Engineer Contributors"
 #define MyAppURL        "https://github.com/fermga/LFS-Race-Engineer"
@@ -68,22 +65,22 @@ Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 ; === SETUP TASKS ===
 [Tasks]
 Name: "desktopicon";        Description: "{cm:CreateDesktopIcon}";        GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-Name: "quicklaunchicon";    Description: "{cm:CreateQuickLaunchIcon}";    GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 Name: "assoc_lfs_csv";      Description: "Associate .csv files (telemetry replays)";  GroupDescription: "File associations"; Flags: unchecked
 
 ; === FILES ===
 [Files]
-; Main application directory (PyInstaller onedir layout: exe + _internal/ + config/, racing_lines/)
+; Main application directory (PyInstaller one-folder build, flat layout)
 Source: "{#MyAppSourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
-; README (if present)
+; README and licence
 Source: "..\README.md";     DestDir: "{app}"; Flags: ignoreversion; DestName: "README.txt"
+Source: "..\LICENSE";       DestDir: "{app}"; Flags: ignoreversion; DestName: "LICENSE.txt"
+Source: "..\CREDITS.md";    DestDir: "{app}"; Flags: ignoreversion; DestName: "CREDITS.txt"
 
 ; === DIRECTORIES ===
 [Dirs]
-; User-writable workspace for captures & exports
+; User-writable workspace for captures
 Name: "{app}\captures"
-Name: "{app}\exports"
 
 ; === ICONS & SHORTCUTS ===
 [Icons]
@@ -96,9 +93,6 @@ Name: "{group}\Uninstall {#MyAppName}";         Filename: "{uninstallexe}"; Comm
 
 ; Desktop shortcut (if task selected)
 Name: "{autodesktop}\{#MyAppName}";             Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Tasks: desktopicon; Comment: "Race Engineer overlay"
-
-; Quick Launch (if task selected, legacy)
-Name: "{userappdata}\Microsoft\Internet Explorer\Quick Launch\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Tasks: quicklaunchicon
 
 ; === REGISTRY ===
 [Registry]
@@ -115,24 +109,5 @@ Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName}"; Flags: no
 
 ; === UNINSTALL CLEANUP ===
 [UninstallDelete]
-; Remove runtime logs and empty workspace dirs; leave captures/ and exports/ for user to keep their data.
-Type: files;       Name: "{app}\studio.log"
-Type: files;       Name: "{app}\telemetry.log"
+; The captures folder is the user's data: it is left in place.
 Type: dirifempty;  Name: "{app}"
-
-; === CODE ===
-[Code]
-(* Optional: custom validation or post-install logic *)
-procedure CurPageChanged(CurPageID: Integer);
-begin
-  (* Placeholder for custom per-page logic *)
-end;
-
-function NextButtonClick(CurPageID: Integer): Boolean;
-begin
-  Result := True;
-  if CurPageID = wpSelectDir then
-  begin
-    (* Verify disk space if needed *)
-  end;
-end;

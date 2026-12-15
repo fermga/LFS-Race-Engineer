@@ -450,9 +450,7 @@ the repo:
 
 | Script | Purpose |
 | --- | --- |
-| `build_app.ps1` | Full build pipeline: clean, install `[studio,build]`, run PyInstaller, optionally invoke Inno Setup. |
-| `build_app_simple.ps1` | Slimmer variant used for routine builds (`-Full` also builds the installer when `iscc.exe` is on `PATH`). |
-| `build_installer.ps1` | Stand-alone Inno Setup wrapper. |
+| `build.ps1` | The one build script: PyInstaller app, packaged self-test and, with `-Installer`, the Inno Setup installer. |
 | `pyi_runtime_chdir.py` | Frozen-bundle bootstrap so Studio finds `config/` and `racing_lines/` relative to the `.exe`. |
 | `racing_line_view.py` | Generate `<TRACK>_racing.csv` + `.png` for one variant or `--all`. Reads `.pth`, applies `segment_track`, picks the line source (`auto` / `knw` / `heuristic`) and renders a coloured speed map. |
 | `track_view.py` | Render a single track outline with edges and centerline. |
@@ -530,99 +528,83 @@ the repo:
 
 ## Building the Windows installer
 
-The frozen Studio bundle and the Inno Setup installer are produced by
-the PowerShell scripts under `scripts/`. The build pulls the version
-from `pyproject.toml` (single source of truth) and forwards it to
-PyInstaller and Inno Setup.
-
-### Quick build
-
-```powershell
-# 1. From the repo root, ensure the venv exists and is activated.
-.\.venv\Scripts\Activate.ps1
-
-# 2. Build the .exe only.
-.\scripts\build_app_simple.ps1
-
-# 3. Build .exe + Inno Setup installer.
-.\scripts\build_app_simple.ps1 -Full
-```
-
-`build_app_simple.ps1`:
-
-* parses `version = "x.y.z"` from `pyproject.toml`;
-* deletes `build/` and `dist/`;
-* installs `.[studio,build]` quietly into the active venv;
-* runs `pyinstaller lfs-race-engineer.spec --noconfirm --clean`;
-* reports the bundle path and size at
-  `dist\lfs-race-engineer\lfs-race-engineer.exe`;
-* with `-Full`, looks up `iscc.exe` on `PATH` and runs Inno Setup
-  against `installer\lfs-race-engineer.iss`, producing
-  `installer\Output\lfs-race-engineer-setup-<ver>.exe`.
-
-If `iscc.exe` is not on `PATH`, invoke Inno Setup explicitly:
+One script builds everything: `scripts/build.ps1`. It reads the version
+from `pyproject.toml` (the only place it is written), records the git
+commit inside the build, runs PyInstaller, self-tests the packaged app
+and, with `-Installer`, compiles the Inno Setup installer. It runs in
+Windows PowerShell 5.1 and in PowerShell 7.
 
 ```powershell
-& "$env:LocalAppData\Programs\Inno Setup 6\iscc.exe" `
-    "/DMyAppVersion=$version" `
-    "installer\lfs-race-engineer.iss"
+# 1. A clean build environment with exactly the locked dependencies.
+uv venv .venv-build
+uv pip install --python .venv-build\Scripts\python.exe --require-hashes -r requirements\build-win.txt
+uv pip install --python .venv-build\Scripts\python.exe --no-deps .
+
+# 2. App only -> dist\lfs-race-engineer\lfs-race-engineer.exe
+.\scripts\build.ps1
+
+# 3. App + installer -> installer\Output\lfs-race-engineer-setup-<version>.exe (+ .sha256)
+.\scripts\build.ps1 -Installer
 ```
+
+Build in a clean environment: PyInstaller bundles what it finds, so
+packages that happen to be installed next to the project end up inside
+the app. `requirements/build-win.txt` is generated with the command in
+its header; regenerate it when a dependency changes.
+
+The self-test starts the packaged app off-screen
+(`lfs-race-engineer.exe --self-test report.json`), builds the main
+window, checks that the bundled racing lines and track images are found
+and compares the version and commit the binary reports with the ones
+being built. The build fails if any of that is wrong.
+
+### Releases
+
+Pushing an annotated tag `vX.Y.Z` runs `.github/workflows/release.yml`,
+which performs the same build on a clean Windows runner and publishes a
+GitHub release with the installer, its SHA-256 and the matching
+`CHANGELOG.md` section as notes. The tag must match the version in
+`pyproject.toml`. *Run workflow* on that workflow does a dry run that
+only uploads the installer as an artifact.
 
 ### PyInstaller spec (`lfs-race-engineer.spec`)
 
-One-folder layout (no onefile bootstrapper):
+One-folder layout, flat (`contents_directory="."`, no `_internal/`):
 
 ```
 dist/lfs-race-engineer/
   lfs-race-engineer.exe       (entry point: studio.__main__:main)
-  _internal/                  (Python runtime, PySide6, scipy, …)
+  build_info.json             (version, git commit, build date)
   config/cars.json            (bundled CarSpec defaults)
   racing_lines/*.csv          (reference racing lines)
+  assets/tracks/*.tif         (track map images)
+  ...                         (Python runtime, PySide6, numpy, scipy, ...)
 ```
 
-Key behaviours encoded in the spec:
-
-* All `lfs_telemetry.*` submodules are collected as hidden imports
-  (so dynamic `importlib` lookups survive), **except**
-  `lfs_telemetry.studio.widgets.setup_tab` and
-  `lfs_telemetry.studio.widgets.setup_editor_tab`, which are kept
-  out of the bundle until the Setup workflow is wired in.
-* `pyqtgraph` and `scipy` submodules are also collected to cover
-  their lazy imports.
-* `assets/source/mods/*.json` (mod-car footprints) and
-  `assets/source/cars/*.bin` (stock `car_info.bin` exports) ship
-  alongside the static data folders so the radar and setup readers
-  work out of the box.
-* A runtime hook (`scripts/pyi_runtime_chdir.py`) chdir's to the
-  `.exe` directory at startup so cwd-based lookups under `config/`
-  and `racing_lines/` keep working.
+* All `lfs_telemetry.*` submodules are collected as hidden imports,
+  **except** `lfs_telemetry.studio.widgets.setup_tab` and
+  `lfs_telemetry.studio.widgets.setup_editor_tab`, which stay out of
+  the bundle until the Setup workflow is wired in.
+* The distribution metadata of `lfs-race-engineer` is bundled so the
+  app knows its own version; the `.exe` carries a Windows version
+  resource.
+* A runtime hook (`scripts/pyi_runtime_chdir.py`) changes directory to
+  the `.exe` folder at startup so lookups under `config/` and
+  `racing_lines/` keep working.
 
 ### Inno Setup installer (`installer/lfs-race-engineer.iss`)
 
 * Inno Setup 6.3+, modern wizard style, English + Spanish.
-* `ArchitecturesAllowed=x64compatible` and
-  `ArchitecturesInstallIn64BitMode=x64compatible` (current Inno
-  Setup recommendation; the legacy `x64` token is deprecated).
-* Supports both per-user and per-machine installs
-  (`PrivilegesRequired=lowest` +
+* Per-user or per-machine install (`PrivilegesRequired=lowest` +
   `PrivilegesRequiredOverridesAllowed=dialog commandline`).
-* Compression: `lzma2/ultra` + `SolidCompression=yes`.
-* Layout: copies the entire `dist\lfs-race-engineer\` tree to
-  `{app}`, plus a `README.txt` derived from the repo `README.md`.
-* Creates user-writable `{app}\captures` and `{app}\exports` folders.
-* Optional file association: `.csv` → *LFS Race Engineer Telemetry
-  Replay* (off by default; opt-in task).
-* Uninstaller deletes `studio.log` / `telemetry.log` and any empty
-  app directories, but **does not** touch user-created files under
-  `captures/` and `exports/`.
-* `MyAppVersion` is sourced from `/DMyAppVersion=x.y.z` on the
-  command line; the hard-coded fallback inside the script exists
-  only for ad-hoc manual builds and is kept in sync with
-  `pyproject.toml`.
-
-## Changelog
-
-See [CHANGELOG.md](CHANGELOG.md) for release notes.
+* Copies the whole `dist\lfs-race-engineer\` tree to `{app}`, plus
+  `README.txt`, `LICENSE.txt` and `CREDITS.txt`.
+* Creates a user-writable `{app}\captures` folder; the uninstaller
+  leaves it in place.
+* Optional file association for `.csv` (off by default).
+* The version comes from `/DMyAppVersion=x.y.z`, passed by
+  `build.ps1`. There is no fallback in the script: building it by hand
+  without the flag is an error.
 
 ## Licence
 

@@ -1,0 +1,150 @@
+<#
+.SYNOPSIS
+    Build LFS Race Engineer: PyInstaller one-folder app, self-test, and
+    (optionally) the Inno Setup installer.
+
+.DESCRIPTION
+    The one build entry point, used by developers and by the release
+    workflow alike. The version is read from pyproject.toml and nowhere
+    else; the git commit is recorded inside the build.
+
+    Works in Windows PowerShell 5.1 and in PowerShell 7. This file is plain
+    ASCII on purpose: PowerShell 5.1 reads BOM-less files as ANSI.
+
+.PARAMETER Python
+    Interpreter of the build environment. It must already have the
+    dependencies of requirements/build-win.txt and the project installed.
+    Default: .venv-build\Scripts\python.exe if present, else "python".
+
+.PARAMETER Installer
+    Also compile installer\lfs-race-engineer.iss with Inno Setup (ISCC).
+
+.PARAMETER SkipSelfTest
+    Do not run the packaged app's self-test after building.
+
+.EXAMPLE
+    uv venv .venv-build
+    uv pip install --python .venv-build\Scripts\python.exe -r requirements\build-win.txt
+    uv pip install --python .venv-build\Scripts\python.exe --no-deps .
+    .\scripts\build.ps1 -Installer
+#>
+[CmdletBinding()]
+param(
+    [string]$Python = "",
+    [switch]$Installer,
+    [switch]$SkipSelfTest
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = "Stop"
+
+function Invoke-Checked {
+    param([string]$What, [scriptblock]$Block)
+    Write-Host "==> $What"
+    & $Block
+    if ($LASTEXITCODE -ne 0) { throw "$What failed (exit code $LASTEXITCODE)" }
+}
+
+$Root = Split-Path -Parent $PSScriptRoot
+Set-Location $Root
+
+if (-not $Python) {
+    $candidate = Join-Path $Root ".venv-build\Scripts\python.exe"
+    if (Test-Path $candidate) { $Python = $candidate } else { $Python = "python" }
+}
+
+# --- Version: pyproject.toml is the only source ---------------------------
+$versionLine = Select-String -Path (Join-Path $Root "pyproject.toml") -Pattern '^version\s*=\s*"([^"]+)"\s*$' | Select-Object -First 1
+if (-not $versionLine) { throw "No version line found in pyproject.toml" }
+$Version = $versionLine.Matches[0].Groups[1].Value
+if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "Version '$Version' is not MAJOR.MINOR.PATCH" }
+
+# --- Source commit ---------------------------------------------------------
+$Commit = (& git rev-parse HEAD 2>$null)
+if ($LASTEXITCODE -ne 0 -or -not $Commit) { $Commit = ""; $Dirty = $false }
+else { $Dirty = [bool](& git status --porcelain --untracked-files=no) }
+$BuiltUtc = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+Write-Host "LFS Race Engineer $Version  commit=$Commit  dirty=$Dirty"
+
+# --- Generated build inputs ------------------------------------------------
+$BuildDir = Join-Path $Root "build"
+New-Item -ItemType Directory -Force $BuildDir | Out-Null
+
+$info = [ordered]@{ version = $Version; commit = $Commit; built_utc = $BuiltUtc; dirty = $Dirty }
+$infoJson = $info | ConvertTo-Json
+[System.IO.File]::WriteAllText((Join-Path $BuildDir "build_info.json"), $infoJson, (New-Object System.Text.UTF8Encoding($false)))
+
+$parts = $Version.Split(".")
+$tuple = "({0}, {1}, {2}, 0)" -f $parts[0], $parts[1], $parts[2]
+$versionInfo = @"
+# UTF-8
+VSVersionInfo(
+  ffi=FixedFileInfo(filevers=$tuple, prodvers=$tuple, mask=0x3f, flags=0x0, OS=0x40004, fileType=0x1, subtype=0x0, date=(0, 0)),
+  kids=[
+    StringFileInfo([
+      StringTable('040904B0', [
+        StringStruct('CompanyName', 'LFS Race Engineer contributors'),
+        StringStruct('FileDescription', 'LFS Race Engineer'),
+        StringStruct('FileVersion', '$Version'),
+        StringStruct('InternalName', 'lfs-race-engineer'),
+        StringStruct('LegalCopyright', 'Copyright (c) 2025 F. Martinez Gamo. MIT License.'),
+        StringStruct('OriginalFilename', 'lfs-race-engineer.exe'),
+        StringStruct('ProductName', 'LFS Race Engineer'),
+        StringStruct('ProductVersion', '$Version')
+      ])
+    ]),
+    VarFileInfo([VarStruct('Translation', [1033, 1200])])
+  ]
+)
+"@
+[System.IO.File]::WriteAllText((Join-Path $BuildDir "version_info.txt"), $versionInfo, (New-Object System.Text.UTF8Encoding($false)))
+
+# --- PyInstaller -----------------------------------------------------------
+Invoke-Checked "PyInstaller" { & $Python -m PyInstaller (Join-Path $Root "lfs-race-engineer.spec") --noconfirm --clean --log-level WARN }
+
+$DistDir = Join-Path $Root "dist\lfs-race-engineer"
+$Exe = Join-Path $DistDir "lfs-race-engineer.exe"
+if (-not (Test-Path $Exe)) { throw "Build produced no $Exe" }
+$sizeMb = [math]::Round(((Get-ChildItem $DistDir -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), 1)
+Write-Host "Built $Exe ($sizeMb MB in $DistDir)"
+
+# --- Self-test of the packaged app -----------------------------------------
+if (-not $SkipSelfTest) {
+    $report = Join-Path $BuildDir "self_test.json"
+    if (Test-Path $report) { Remove-Item $report -Force }
+    Write-Host "==> Self-test"
+    $proc = Start-Process -FilePath $Exe -ArgumentList @("--self-test", "`"$report`"") -Wait -PassThru -WindowStyle Hidden
+    if (-not (Test-Path $report)) { throw "Self-test wrote no report (exit code $($proc.ExitCode))" }
+    $result = Get-Content $report -Raw | ConvertFrom-Json
+    if ($proc.ExitCode -ne 0 -or -not $result.ok) { throw "Self-test failed:`n$($result.error)" }
+    if ($result.version -ne $Version) { throw "The exe reports version '$($result.version)', pyproject.toml says '$Version'" }
+    if ($Commit -and $result.commit -ne $Commit) { throw "The exe reports commit '$($result.commit)', expected '$Commit'" }
+    $fileVersion = (Get-Item $Exe).VersionInfo.FileVersion
+    if ($fileVersion -ne $Version) { throw "The exe version resource says '$fileVersion', expected '$Version'" }
+    Write-Host "Self-test OK: version $($result.version), commit $($result.commit), Python $($result.python), Qt $($result.qt)"
+
+    Write-Host "==> CLI smoke test"
+    $cli = Start-Process -FilePath $Exe -ArgumentList @("--cli", "capture", "--help") -Wait -PassThru -WindowStyle Hidden
+    if ($cli.ExitCode -ne 0) { throw "'--cli capture --help' exited with code $($cli.ExitCode)" }
+}
+
+# --- Installer -------------------------------------------------------------
+if ($Installer) {
+    $iscc = (Get-Command iscc -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source)
+    if (-not $iscc) {
+        foreach ($p in @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe")) {
+            if ($p -and (Test-Path $p)) { $iscc = $p; break }
+        }
+    }
+    if (-not $iscc) { throw "Inno Setup 6 (ISCC.exe) not found. Install it from https://jrsoftware.org/isdl.php" }
+    Invoke-Checked "Inno Setup" { & $iscc "/DMyAppVersion=$Version" "/Qp" (Join-Path $Root "installer\lfs-race-engineer.iss") }
+    $setup = Join-Path $Root "installer\Output\lfs-race-engineer-setup-$Version.exe"
+    if (-not (Test-Path $setup)) { throw "Inno Setup produced no $setup" }
+    $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
+    $line = "$hash  lfs-race-engineer-setup-$Version.exe`n"
+    [System.IO.File]::WriteAllText("$setup.sha256", $line, (New-Object System.Text.ASCIIEncoding))
+    $setupMb = [math]::Round((Get-Item $setup).Length / 1MB, 1)
+    Write-Host "Installer: $setup ($setupMb MB)  sha256=$hash"
+}
+
+Write-Host "Done."
