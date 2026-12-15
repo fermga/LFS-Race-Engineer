@@ -32,8 +32,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...lfs_paths import QSETTINGS_APP as APP
-from ...lfs_paths import QSETTINGS_ORG as ORG
+from ...lfs_paths import settings as app_settings
 from ...telemetry import LapTelemetry
 from ..charts import MultiChannelChart
 from ..i18n import tr
@@ -291,7 +290,7 @@ class ChartsDock(QWidget):
     # ------------------------------------------------------------------
 
     def _settings(self) -> QSettings:
-        return QSettings(ORG, APP)
+        return app_settings()
 
     @staticmethod
     def _coerce_bool(value) -> bool:

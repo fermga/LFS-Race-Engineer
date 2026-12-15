@@ -32,8 +32,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 
-from ....lfs_paths import QSETTINGS_APP as APP
-from ....lfs_paths import QSETTINGS_ORG as ORG
+from ....lfs_paths import settings as app_settings
 from ...theme import (
     PROXIMITY_FAR,
     PROXIMITY_RED,
@@ -126,7 +125,7 @@ class _LiveModuleWindow(QWidget):
     # ----- Persistence -------------------------------------------------
 
     def _settings(self) -> QSettings:
-        return QSettings(ORG, APP)
+        return app_settings()
 
     def _settings_key(self, suffix: str) -> str:
         mid = self.MODULE_ID or self.__class__.__name__

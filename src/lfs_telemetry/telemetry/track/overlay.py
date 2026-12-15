@@ -31,6 +31,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from ... import user_dirs
 from .loader import candidate_racing_lines_dirs
 
 _LOG = logging.getLogger(__name__)
@@ -171,6 +172,9 @@ def user_overlay_config_path() -> Path:
     Lives next to the lap cache so all user-state for the viewer
     converges in one place. The directory is created on demand.
     """
+    override = user_dirs.home_override()
+    if override is not None:
+        return override / OVERLAY_CONFIG_FILENAME
     if sys.platform.startswith("win"):
         base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
         root = Path(base) / _USER_DIRNAME

@@ -12,7 +12,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QSettings, Qt, QTimer
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QCheckBox,
     QDoubleSpinBox,
@@ -29,9 +29,8 @@ from PySide6.QtWidgets import (
 
 from ...app.capture_runner import CaptureRunner
 from ...lfs_config import read_lfs_vr_mode
-from ...lfs_paths import QSETTINGS_APP as APP
-from ...lfs_paths import QSETTINGS_ORG as ORG
 from ...lfs_paths import autodetect_lfs_dir, get_lfs_dir
+from ...lfs_paths import settings as app_settings
 from ..i18n import tr
 from ..signals import SignalBus
 from ..vr import VrMirror
@@ -133,7 +132,7 @@ class LiveTab(QWidget):
         )
         modules_layout = QGridLayout(modules_box)
         modules_layout.setColumnStretch(0, 1)
-        settings = QSettings(ORG, APP)
+        settings = app_settings()
 
         # Bulk actions: turn every overlay module off in one click,
         # useful when the screen is cluttered or when switching
@@ -617,13 +616,13 @@ class LiveTab(QWidget):
         else:
             # Module not instantiated yet — persist directly so the
             # widget picks the user's value up on creation.
-            QSettings(ORG, APP).setValue(
+            app_settings().setValue(
                 "overlay/pit_limiter/limit_kmh",
                 float(self._pit_limit_kmh.value()),
             )
 
     def _apply_session_overlay_mode(self, on: bool) -> None:
-        QSettings(ORG, APP).setValue("overlay/session_info/compact", bool(on))
+        app_settings().setValue("overlay/session_info/compact", bool(on))
         w = self._widgets.get("session_info")
         if isinstance(w, SessionInfoWindow):
             w.set_compact_mode(bool(on))
@@ -635,13 +634,13 @@ class LiveTab(QWidget):
         else:
             # Module not instantiated yet — still persist so the next
             # toggle picks the user's intent up.
-            QSettings(ORG, APP).setValue(
+            app_settings().setValue(
                 f"overlay/{mid}/opacity",
                 pct / 100.0,
             )
 
     def _apply_fullscreen_compat_mode(self, on: bool) -> None:
-        QSettings(ORG, APP).setValue("overlay/fullscreen_compat", bool(on))
+        app_settings().setValue("overlay/fullscreen_compat", bool(on))
         # Recreate instantiated modules so new window flags take effect.
         for mid, w in list(self._widgets.items()):
             if w is None:

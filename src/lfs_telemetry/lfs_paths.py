@@ -22,8 +22,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QSettings
-
+from . import user_dirs
 from .lfs_config import (
     cfg_path_for,
     lfs_data_dir,
@@ -34,6 +33,7 @@ from .lfs_config import (
 )
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
+    from PySide6.QtCore import QSettings
     from PySide6.QtWidgets import QWidget
 
 # QSettings coordinates -----------------------------------------------------
@@ -48,7 +48,8 @@ QSETTINGS_DOMAIN = "lfs-race-engineer.local"
 # Internal aliases kept for readability inside this module.
 _ORG = QSETTINGS_ORG
 _APP = QSETTINGS_APP
-_KEY_LFS_DIR = "lfs/install_dir"
+KEY_LFS_DIR = "lfs/install_dir"
+_KEY_LFS_DIR = KEY_LFS_DIR
 _KEY_FIRST_RUN_DONE = "lfs/first_run_complete"
 
 # Hand-picked locations to probe when nothing is saved yet.
@@ -79,7 +80,27 @@ def is_valid_lfs_dir(path: Path | None) -> bool:
 
 
 def _settings() -> QSettings:
+    """Build the application settings object (see :func:`settings`)."""
+    # Imported here so the telemetry core and the CLI can use this module
+    # on an install without the ``studio`` extra.
+    from PySide6.QtCore import QSettings
+
+    root = user_dirs.home_override()
+    if root is not None:
+        root.mkdir(parents=True, exist_ok=True)
+        return QSettings(str(root / "settings.ini"), QSettings.Format.IniFormat)
     return QSettings(_ORG, _APP)
+
+
+def settings() -> QSettings:
+    """Return the application settings: the one provider for the whole app.
+
+    ``QSettings(org, app)`` always uses the native format (the Windows
+    registry) and cannot be redirected, so no other module builds its own
+    ``QSettings``. When ``LFS_RACE_ENGINEER_HOME`` is set (tests, portable
+    mode) the settings live in ``settings.ini`` under that folder.
+    """
+    return _settings()
 
 
 def get_lfs_dir() -> Path | None:

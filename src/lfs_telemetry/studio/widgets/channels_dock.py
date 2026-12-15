@@ -20,8 +20,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...lfs_paths import QSETTINGS_APP as APP
-from ...lfs_paths import QSETTINGS_ORG as ORG
+from ...lfs_paths import settings as app_settings
 from ..i18n import tr
 from ..models import ChannelTreeModel
 from ..signals import SignalBus
@@ -259,7 +258,7 @@ class ChannelsDock(QWidget):
     # ------------------------------------------------------------------
 
     def _settings(self) -> QSettings:
-        return QSettings(ORG, APP)
+        return app_settings()
 
     def _load_presets(self) -> dict[str, list[str]]:
         raw = self._settings().value(_PRESETS_KEY, {}) or {}

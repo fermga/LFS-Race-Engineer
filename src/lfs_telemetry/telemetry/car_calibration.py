@@ -21,6 +21,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
+from .. import user_dirs
 from .constants import GRAVITY
 from .live import TelemetrySample
 from .observables import _CAR_SPECS, CarSpec
@@ -53,6 +54,9 @@ def default_store_path() -> Path:
     env = os.environ.get("LFS_TELEMETRY_CAR_STORE")
     if env:
         return Path(env).expanduser()
+    override = user_dirs.home_override()
+    if override is not None:
+        return override / "cars.json"
     return Path.home() / ".lfs-telemetry" / "cars.json"
 
 

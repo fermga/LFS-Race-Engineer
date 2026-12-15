@@ -62,8 +62,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...lfs_paths import QSETTINGS_APP as APP
-from ...lfs_paths import QSETTINGS_ORG as ORG
+from ...lfs_paths import settings as app_settings
 from ...telemetry import LapTelemetry, channel_info
 from ..charts import MultiChannelChart
 from ..i18n import tr
@@ -744,7 +743,7 @@ class WorkbookTab(QWidget):
     # ------------------------------------------------------------------
 
     def _settings(self) -> QSettings:
-        return QSettings(ORG, APP)
+        return app_settings()
 
     def _restore_axis_kind(self) -> str:
         val = self._settings().value(_SETTINGS_AXIS, "distance")

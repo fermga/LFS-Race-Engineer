@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..lfs_paths import QSETTINGS_APP as APP
-from ..lfs_paths import QSETTINGS_ORG as ORG
+from ..lfs_paths import settings as app_settings
 from .i18n import (
     LANG_ENGLISH,
     LANG_SPANISH,
@@ -471,7 +471,7 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------
 
     def _settings(self) -> QSettings:
-        return QSettings(ORG, APP)
+        return app_settings()
 
     def _save_state(self) -> None:
         s = self._settings()

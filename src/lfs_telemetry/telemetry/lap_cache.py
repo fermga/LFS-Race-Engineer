@@ -34,6 +34,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from .. import user_dirs
+
 # Bumped when the on-disk format or any enrichment column set changes.
 # Mismatch invalidates every existing entry transparently.
 _CACHE_FORMAT_VERSION = 3
@@ -48,7 +50,10 @@ _write_lock = threading.Lock()
 
 def cache_dir() -> Path:
     """Return the user-scoped cache directory, creating it if needed."""
-    if sys.platform.startswith("win"):
+    override = user_dirs.home_override()
+    if override is not None:
+        root = override / "cache"
+    elif sys.platform.startswith("win"):
         base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
         root = Path(base) / _DEFAULT_DIRNAME / "cache"
     elif sys.platform == "darwin":

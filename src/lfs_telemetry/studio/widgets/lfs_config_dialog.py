@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QSettings, Qt
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QDialog,
@@ -31,12 +31,10 @@ from ...lfs_config import (
     manual_instructions,
     patch_cfg,
 )
+from ...lfs_paths import KEY_LFS_DIR as _KEY_LFS_DIR
 from ...lfs_paths import autodetect_lfs_dir
+from ...lfs_paths import settings as app_settings
 from ..i18n import tr
-
-_ORG = "LFS-Race-Engineer"
-_APP = "LFS Telemetry Studio"
-_KEY_LFS_DIR = "lfs/install_dir"
 
 
 class LfsConfigDialog(QDialog):
@@ -114,7 +112,7 @@ class LfsConfigDialog(QDialog):
         root.addWidget(buttons)
 
         # Restore last-known LFS folder, otherwise probe defaults.
-        self._settings = QSettings(_ORG, _APP)
+        self._settings = app_settings()
         saved = self._settings.value(_KEY_LFS_DIR, "", type=str)
         if saved:
             self._path_edit.setText(saved)

@@ -199,6 +199,11 @@ def user_workbooks_dir() -> Path:
     Resolved lazily so importing this module never requires a running
     QApplication (the constants module is loaded by headless tests too).
     """
+    from .. import user_dirs
+
+    override = user_dirs.home_override()
+    if override is not None:
+        return override / "workbooks"
     try:
         from PySide6.QtCore import QStandardPaths
     except Exception:  # pragma: no cover - PySide6 always present at runtime

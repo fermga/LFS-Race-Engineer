@@ -3,6 +3,22 @@
 Notable changes to LFS Race Engineer. This project follows semantic
 versioning; dates are UTC.
 
+## [Unreleased]
+
+### Added
+
+- `LFS_RACE_ENGINEER_HOME`: when this environment variable is set, the
+  settings, lap cache, user workbooks, car calibration and track-overlay
+  calibration live under that folder instead of the registry and the
+  user profile. Useful as a portable mode.
+
+### Fixed
+
+- Running the test-suite no longer writes to the real Windows registry
+  or the real lap cache. Every module now gets its settings from one
+  provider and each test runs against an empty temporary profile; the
+  run fails if the real profile changes.
+
 ## [0.5.2] — 2026-07-03
 
 ### Changed

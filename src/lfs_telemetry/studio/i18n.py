@@ -25,12 +25,10 @@ from typing import Final
 from PySide6.QtCore import (
     QCoreApplication,
     QLocale,
-    QSettings,
     QTranslator,
 )
 
-from ..lfs_paths import QSETTINGS_APP as APP
-from ..lfs_paths import QSETTINGS_ORG as ORG
+from ..lfs_paths import settings as app_settings
 
 # ---------------------------------------------------------------------
 # Public API
@@ -59,7 +57,7 @@ def tr(text: str, *, context: str = "app") -> str:
 
 
 def current_language() -> str:
-    s = QSettings(ORG, APP)
+    s = app_settings()
     raw = s.value(_SETTINGS_KEY, "")
     lang = str(raw or "").lower()
     if lang in AVAILABLE_LANGS:
@@ -73,7 +71,7 @@ def set_language(lang: str) -> None:
     """Persist the user's language choice. Takes effect on restart."""
     if lang not in AVAILABLE_LANGS:
         lang = LANG_ENGLISH
-    QSettings(ORG, APP).setValue(_SETTINGS_KEY, lang)
+    app_settings().setValue(_SETTINGS_KEY, lang)
 
 
 def install_translator(app: QCoreApplication) -> None:
