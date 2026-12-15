@@ -21,6 +21,10 @@ versioning; dates are UTC.
 - `lfs-telemetry raf-import` starts again. It failed with
   `ModuleNotFoundError` before converting anything; importing a RAF from
   the Studio menu was not affected.
+- Starting a capture from Studio works when the app runs from source or
+  from a pip install: the capture process is launched with
+  `python -m lfs_telemetry` (the previous `-m lfs_telemetry.cli` could
+  not be executed). The packaged `.exe` was not affected.
 
 ## [0.5.2] — 2026-07-03
 

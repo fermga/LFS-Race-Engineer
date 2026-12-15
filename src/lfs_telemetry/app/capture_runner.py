@@ -32,6 +32,18 @@ from ..telemetry.constants import (
 from ..telemetry.session_naming import safe_token, timestamp_tag
 
 
+def cli_launch_prefix(frozen: bool | None = None) -> list[str]:
+    """Arguments that make ``sys.executable`` run the telemetry CLI.
+
+    Under a regular interpreter that is ``-m lfs_telemetry`` (the package
+    ``__main__`` dispatches to the CLI). A PyInstaller-frozen exe has no
+    ``-m``, so the launcher's hidden ``--cli`` switch is used instead.
+    """
+    if frozen is None:
+        frozen = bool(getattr(sys, "frozen", False))
+    return ["--cli"] if frozen else ["-m", "lfs_telemetry"]
+
+
 class CaptureRunner:
     """Spawn / supervise one ``lfs-telemetry capture`` subprocess at a time."""
 
@@ -115,24 +127,7 @@ class CaptureRunner:
             # will be written to it because --no-csv is passed below.
             out_path = session_dir / f"{safe_stem}.csv"
 
-        # When running under a regular Python interpreter we invoke the
-        # CLI module directly (``python -m lfs_telemetry.cli``). Under
-        # a PyInstaller-frozen exe ``-m`` is not available, so we fall
-        # back to the launcher's hidden ``--cli`` switch.
-        frozen = bool(getattr(sys, "frozen", False))
-        if frozen:
-            argv: list[str] = [
-                "--cli",
-                "capture",
-                str(out_path),
-            ]
-        else:
-            argv = [
-                "-m",
-                "lfs_telemetry.cli",
-                "capture",
-                str(out_path),
-            ]
+        argv: list[str] = [*cli_launch_prefix(), "capture", str(out_path)]
         argv += [
             "--insim-host",
             str(insim_host or "127.0.0.1"),
