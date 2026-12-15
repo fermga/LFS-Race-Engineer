@@ -107,6 +107,9 @@ line-ending = "lf"
 # improves.
 [tool.mypy]
 python_version = "3.11"
+# The application targets Windows (winreg, CTRL_BREAK_EVENT, OpenVR): check
+# those branches on every CI runner, not only on the Windows one.
+platform = "win32"
 ignore_missing_imports = true
 disallow_untyped_defs = false
 warn_unused_ignores = true
@@ -168,8 +171,8 @@ source = ["lfs_telemetry"]
 branch = false
 
 [tool.coverage.report]
-# Floor measured on CI when coverage joined the pipeline (MEJ-01); raise
-# it as tests are added, never lower it.
-fail_under = 50
+# Floor measured on CI when coverage joined the pipeline (MEJ-01): 56.2 %
+# on Linux and on Windows. Raise it as tests are added, never lower it.
+fail_under = 56
 show_missing = true
 skip_covered = true
