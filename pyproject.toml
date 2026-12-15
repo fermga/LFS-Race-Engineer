@@ -26,14 +26,15 @@ dev = [
     "pre-commit>=3.7",
     "ruff==0.17.7",  # keep in sync with .pre-commit-config.yaml
     # Studio tests (tests/studio/*) instantiate Qt widgets, which
-    # transitively import pyqtgraph and PySide6. Listing them here lets
+    # transitively import pyqtgraph and PySide6 (only QtCore, QtGui and
+    # QtWidgets, all in PySide6-Essentials). Listing them here lets
     # contributors run `pip install -e ".[dev]"` and have a green test
     # suite without remembering to also pass `studio`.
-    "PySide6>=6.7",
+    "PySide6-Essentials>=6.7",
     "pyqtgraph>=0.13",
 ]
 studio = [
-    "PySide6>=6.7",
+    "PySide6-Essentials>=6.7",
     "pyqtgraph>=0.13",
 ]
 vr = [
