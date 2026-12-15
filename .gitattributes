@@ -1,0 +1,19 @@
+# Line endings: LF in the repository and in every working tree, whatever
+# core.autocrlf says. ruff format and the pre-commit hooks expect LF.
+* text=auto eol=lf
+
+# Binary assets (never normalised, never diffed as text)
+*.tif binary
+*.tiff binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.exe binary
+*.raf binary
+*.pth binary
+*.knw binary
+*.smx binary
+*.bin binary
+*.pkl binary
