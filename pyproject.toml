@@ -21,6 +21,9 @@ dependencies = [
 dev = [
     "pytest>=8.0",
     "pytest-asyncio>=0.23",
+    "pytest-cov>=5.0",
+    "mypy>=1.11",
+    "pre-commit>=3.7",
     "ruff==0.17.7",  # keep in sync with .pre-commit-config.yaml
     # Studio tests (tests/studio/*) instantiate Qt widgets, which
     # transitively import pyqtgraph and PySide6. Listing them here lets
@@ -63,6 +66,13 @@ where = ["src"]
 testpaths = ["tests"]
 addopts = "-q"
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+# Deprecation warnings raised by our own code are errors; third-party
+# ones stay visible in the summary.
+filterwarnings = [
+    "error::DeprecationWarning:lfs_telemetry.*",
+    "error::PendingDeprecationWarning:lfs_telemetry.*",
+]
 markers = [
     "asyncio: mark test as an asyncio coroutine (handled by pytest-asyncio)",
 ]
@@ -96,7 +106,7 @@ line-ending = "lf"
 # (`disallow_untyped_defs`, `no_implicit_optional`) per-module as coverage
 # improves.
 [tool.mypy]
-python_version = "3.13"
+python_version = "3.11"
 ignore_missing_imports = true
 disallow_untyped_defs = false
 warn_unused_ignores = true
@@ -111,3 +121,55 @@ exclude = [
     "scripts/",
     "tests/",
 ]
+
+# MEJ-01 baseline: these modules had type errors when mypy joined CI.
+# They are tolerated here and nowhere else, so new modules and clean
+# modules must stay clean. MEJ-03 removes entries as they are fixed.
+[[tool.mypy.overrides]]
+module = [
+    "lfs_telemetry.cli._common",
+    "lfs_telemetry.cli.calibrate",
+    "lfs_telemetry.cli.capture",
+    "lfs_telemetry.studio.app",
+    "lfs_telemetry.studio.charts.multi_chart",
+    "lfs_telemetry.studio.i18n",
+    "lfs_telemetry.studio.main_window",
+    "lfs_telemetry.studio.models.captures_model",
+    "lfs_telemetry.studio.models.lap_loader",
+    "lfs_telemetry.studio.theme",
+    "lfs_telemetry.studio.vr.openvr_overlay",
+    "lfs_telemetry.studio.widgets._format",
+    "lfs_telemetry.studio.widgets.captures_dock",
+    "lfs_telemetry.studio.widgets.channels_dock",
+    "lfs_telemetry.studio.widgets.charts_dock",
+    "lfs_telemetry.studio.widgets.help_dialog",
+    "lfs_telemetry.studio.widgets.lfs_config_dialog",
+    "lfs_telemetry.studio.widgets.live_modules._base",
+    "lfs_telemetry.studio.widgets.live_modules.diagnostics",
+    "lfs_telemetry.studio.widgets.live_tab",
+    "lfs_telemetry.studio.widgets.manual_dialog",
+    "lfs_telemetry.studio.widgets.track_elevation_dock",
+    "lfs_telemetry.studio.widgets.track_map_dock",
+    "lfs_telemetry.studio.widgets.workbook_tab",
+    "lfs_telemetry.studio.workbooks",
+    "lfs_telemetry.telemetry.calibrate",
+    "lfs_telemetry.telemetry.lap_slicer",
+    "lfs_telemetry.telemetry.lap_summary",
+    "lfs_telemetry.telemetry.live_publisher",
+    "lfs_telemetry.telemetry.protocol.insim",
+    "lfs_telemetry.telemetry.replay",
+    "lfs_telemetry.telemetry.track.geom3d",
+    "lfs_telemetry.telemetry.track.smx",
+]
+ignore_errors = true
+
+[tool.coverage.run]
+source = ["lfs_telemetry"]
+branch = false
+
+[tool.coverage.report]
+# Floor measured on CI when coverage joined the pipeline (MEJ-01); raise
+# it as tests are added, never lower it.
+fail_under = 50
+show_missing = true
+skip_covered = true

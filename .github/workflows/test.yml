@@ -7,20 +7,56 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  lint:
+    name: Lint, format and types
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install project
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      # ruff is pinned in the dev extra, the same version pre-commit uses.
+      - name: Ruff check
+        run: python -m ruff check .
+
+      - name: Ruff format
+        run: python -m ruff format --check .
+
+      # Modules listed in the [[tool.mypy.overrides]] baseline are
+      # tolerated; a type error anywhere else fails the build.
+      - name: Mypy
+        run: python -m mypy src
+
   test:
     name: Python ${{ matrix.python-version }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         # Studio/Qt tests run headless on Linux via Qt's "offscreen"
         # platform. Windows is the primary target for the packaged app,
-        # so we also smoke-test there on one Python version.
+        # so we also test there on one Python version.
         os: [ubuntu-latest]
         python-version: ["3.11", "3.12", "3.13"]
         include:
@@ -29,9 +65,6 @@ jobs:
 
     env:
       QT_QPA_PLATFORM: offscreen
-      # PySide6/pyqtgraph emit harmless "ViewBox should be closed before
-      # application exit" warnings on shutdown; suppress as noise.
-      PYTHONWARNINGS: "ignore::DeprecationWarning"
 
     steps:
       - name: Checkout
@@ -58,8 +91,16 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
 
-      - name: Ruff
-        run: python -m ruff check .
+      # The coverage floor lives in pyproject.toml ([tool.coverage.report]
+      # fail_under): a change that drops below it fails here.
+      - name: Pytest with coverage
+        run: python -m pytest -q --cov --cov-report=term
 
-      - name: Pytest
-        run: python -m pytest -q
+      - name: Coverage summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "### Coverage: Python ${{ matrix.python-version }} on ${{ matrix.os }}"
+            python -m coverage report --format=markdown --skip-covered || true
+          } >> "$GITHUB_STEP_SUMMARY"

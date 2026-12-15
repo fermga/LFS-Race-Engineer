@@ -108,7 +108,7 @@ def get_lfs_dir() -> Path | None:
     raw = _settings().value(_KEY_LFS_DIR, "", type=str)
     if not raw:
         return None
-    candidate = Path(raw)
+    candidate = Path(str(raw))
     return candidate if is_valid_lfs_dir(candidate) else None
 
 
