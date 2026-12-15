@@ -9,14 +9,9 @@ Produces a one-folder distributable at ``dist/lfs-race-engineer/``:
         config/cars.json
         racing_lines/*.csv
 
-Build with:
-
-    pip install -e ".[studio,build]"
-    pyinstaller lfs-race-engineer.spec --noconfirm --clean
-
-Or via:
-
-    .\\scripts\\build_app.ps1
+Build with ``scripts\\build.ps1`` (see its header): it writes the
+version resource and the build record this spec picks up from ``build/``,
+runs PyInstaller, self-tests the result and can compile the installer.
 """
 from pathlib import Path
 
@@ -84,12 +79,16 @@ hiddenimports += collect_submodules(
     ),
 )
 
-# pandas needs openpyxl metadata if the user ever exports to xlsx via
-# Studio.  Optional, but cheap.
-try:
-    datas += copy_metadata("openpyxl")
-except Exception:
-    pass
+# Our own distribution metadata: ``lfs_telemetry.__version__`` reads it
+# through importlib.metadata. Without it the packaged app reported
+# "0.0.0+local".
+datas += copy_metadata("lfs-race-engineer")
+
+# Build record written by scripts/build.ps1 (version, git commit, date).
+_BUILD_INFO = ROOT / "build" / "build_info.json"
+if _BUILD_INFO.exists():
+    datas.append((str(_BUILD_INFO), "."))
+_VERSION_FILE = ROOT / "build" / "version_info.txt"
 
 # Optional VR mirror (SteamVR / OpenVR). The ``openvr`` Python package
 # ships a native ``openvr_api.dll`` next to its module; PyInstaller's
@@ -264,6 +263,7 @@ exe = EXE(
     codesign_identity=None,
     entitlements_file=None,
     icon=str(ROOT / "assets" / "icon.ico") if (ROOT / "assets" / "icon.ico").exists() else None,
+    version=str(_VERSION_FILE) if _VERSION_FILE.exists() else None,
     # PyInstaller >=6 defaults to nesting every collected file under
     # ``_internal/``; the Studio runtime (``_asset_search_dirs``) and the
     # Inno Setup script in ``installer/lfs-race-engineer.iss`` both

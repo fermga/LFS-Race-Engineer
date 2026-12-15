@@ -35,6 +35,9 @@ versioning; dates are UTC.
   closed anyway and left the capture process running.
 - A lap-cache entry written by a different pandas or numpy version is
   discarded and rebuilt instead of making the lap fail to open.
+- The packaged app knows its own version. *Help → About* showed
+  `0.0.0+local` and the `.exe` had no version resource; both now show the
+  real version, and About also names the commit the build came from.
 
 ## [0.5.2] — 2026-07-03
 

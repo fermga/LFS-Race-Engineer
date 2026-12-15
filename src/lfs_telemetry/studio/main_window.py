@@ -403,8 +403,9 @@ class MainWindow(QMainWindow):
         )
 
     def _action_about(self) -> None:
-        from . import __version__
+        from ..build_info import get_build_info
 
+        __version__ = get_build_info().describe()
         QMessageBox.information(
             self,
             tr("About"),
