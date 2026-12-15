@@ -1,0 +1,5 @@
+# Commits that only reformat code. Use with:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# style(MEJ-02): apply ruff format to the whole tree
+d7fbbb9fb58add9fb46848b35409df7a2abdfc72
