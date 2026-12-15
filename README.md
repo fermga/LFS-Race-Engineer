@@ -626,7 +626,8 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
 ## Licence
 
-MIT. See `pyproject.toml` and individual file headers.
+[MIT](LICENSE) © 2025 F. Martinez Gamo. Third-party material and
+inspiration are credited in [CREDITS.md](CREDITS.md).
 
 ## Credits
 

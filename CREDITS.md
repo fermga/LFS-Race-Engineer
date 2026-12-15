@@ -2,7 +2,7 @@
 
 LFS Race Engineer would not exist without the prior work of the Live
 for Speed community. While the code in this repository is original and
-licensed under MIT (see `LICENSE` / `pyproject.toml`), the project drew
+licensed under MIT (see [`LICENSE`](LICENSE)), the project drew
 inspiration from the projects listed below. Each is credited to its
 author with its upstream URL and licence so that anyone reusing parts
 of this codebase can trace the lineage.
