@@ -101,8 +101,8 @@ from .packets_outsim import (  # noqa: F401  (re-export for back-compat)
 #   char   Display2[16]
 #   int32  ID             (only if "OutGauge ID" != 0)
 _OUTGAUGE_FMT = "<I4sHBB" + "f" * 7 + "II" + "fff" + "16s16s"
-OUTGAUGE_SIZE = struct.calcsize(_OUTGAUGE_FMT)          # 92
-OUTGAUGE_SIZE_WITH_ID = OUTGAUGE_SIZE + 4               # 96
+OUTGAUGE_SIZE = struct.calcsize(_OUTGAUGE_FMT)  # 92
+OUTGAUGE_SIZE_WITH_ID = OUTGAUGE_SIZE + 4  # 96
 
 
 @dataclass(slots=True)
@@ -136,11 +136,25 @@ class OutGaugePacket:
             raise ValueError(f"unexpected OutGauge packet size: {len(data)}")
         unpacked = cls._STRUCT.unpack_from(data, 0)
         (
-            t, car, flags, gear, plid,
-            speed, rpm, turbo, eng_t, fuel, oilp, oilt,
-            dash, show,
-            thr, brk, clu,
-            d1, d2,
+            t,
+            car,
+            flags,
+            gear,
+            plid,
+            speed,
+            rpm,
+            turbo,
+            eng_t,
+            fuel,
+            oilp,
+            oilt,
+            dash,
+            show,
+            thr,
+            brk,
+            clu,
+            d1,
+            d2,
         ) = unpacked
         pid = None
         if len(data) == OUTGAUGE_SIZE_WITH_ID:
@@ -174,39 +188,39 @@ class OutGaugePacket:
 # ---------------------------------------------------------------------------
 
 ISP_NONE = 0
-ISP_ISI = 1     # InSim init (client → host)
-ISP_VER = 2     # version info
-ISP_TINY = 3    # generic 4-byte request/response
+ISP_ISI = 1  # InSim init (client → host)
+ISP_VER = 2  # version info
+ISP_TINY = 3  # generic 4-byte request/response
 ISP_SMALL = 4
-ISP_STA = 5     # state info (race/replay/spr_x)
-ISP_RST = 17    # race start
-ISP_NCN = 18    # new connection (host)
-ISP_CNL = 19    # connection left
-ISP_NPL = 21    # new player joining
-ISP_PLP = 22    # player pits (telepit, slot kept)
-ISP_PLL = 23    # player leaves (spectates, slot freed)
-ISP_LAP = 24    # lap time
-ISP_SPX = 25    # split time
-ISP_PIT = 26    # pit stop start
-ISP_PSF = 27    # pit stop finish
-ISP_PLA = 28    # pit lane (enter/exit)
-ISP_CCH = 29    # camera changed
-ISP_PEN = 30    # penalty given / cleared
-ISP_TOC = 31    # take over car (driver swap)
-ISP_FLG = 32    # flag shown (yellow/blue)
-ISP_PFL = 33    # player flags changed (TC/ABS/help toggles)
-ISP_FIN = 34    # finished race (provisional)
-ISP_RES = 35    # race result confirmed
-ISP_NLP = 37    # node and lap info (compact, all players)
-ISP_MCI = 38    # multi-car info (CompCar array)
-ISP_MSL = 40    # message send local (display message in this LFS instance)
-ISP_CON = 50    # contact between cars
-ISP_OBH = 51    # object hit
-ISP_HLV = 52    # hot lap validity (off-track / wall etc.)
-ISP_SLC = 62    # connection selected a car
-ISP_CSC = 63    # car state changed (start/stop engine)
-ISP_CIM = 64    # connection interface mode (which screen the driver is on)
-ISP_MAL = 65    # mods allowed on host
+ISP_STA = 5  # state info (race/replay/spr_x)
+ISP_RST = 17  # race start
+ISP_NCN = 18  # new connection (host)
+ISP_CNL = 19  # connection left
+ISP_NPL = 21  # new player joining
+ISP_PLP = 22  # player pits (telepit, slot kept)
+ISP_PLL = 23  # player leaves (spectates, slot freed)
+ISP_LAP = 24  # lap time
+ISP_SPX = 25  # split time
+ISP_PIT = 26  # pit stop start
+ISP_PSF = 27  # pit stop finish
+ISP_PLA = 28  # pit lane (enter/exit)
+ISP_CCH = 29  # camera changed
+ISP_PEN = 30  # penalty given / cleared
+ISP_TOC = 31  # take over car (driver swap)
+ISP_FLG = 32  # flag shown (yellow/blue)
+ISP_PFL = 33  # player flags changed (TC/ABS/help toggles)
+ISP_FIN = 34  # finished race (provisional)
+ISP_RES = 35  # race result confirmed
+ISP_NLP = 37  # node and lap info (compact, all players)
+ISP_MCI = 38  # multi-car info (CompCar array)
+ISP_MSL = 40  # message send local (display message in this LFS instance)
+ISP_CON = 50  # contact between cars
+ISP_OBH = 51  # object hit
+ISP_HLV = 52  # hot lap validity (off-track / wall etc.)
+ISP_SLC = 62  # connection selected a car
+ISP_CSC = 63  # car state changed (start/stop engine)
+ISP_CIM = 64  # connection interface mode (which screen the driver is on)
+ISP_MAL = 65  # mods allowed on host
 
 # Tiny SubTypes (values verified against LFS docs/InSim.txt)
 TINY_NONE = 0
@@ -216,14 +230,14 @@ TINY_PING = 3
 TINY_REPLY = 4
 TINY_VTC = 5
 TINY_SCP = 6
-TINY_SST = 7    # request: send IS_STA (state info)
+TINY_SST = 7  # request: send IS_STA (state info)
 TINY_GTM = 8
 TINY_MPE = 9
 TINY_ISM = 10
 TINY_REN = 11
 TINY_CLR = 12
 TINY_NCN = 13
-TINY_NPL = 14   # request all current players (gets a flood of IS_NPL)
+TINY_NPL = 14  # request all current players (gets a flood of IS_NPL)
 TINY_RES = 15
 TINY_NLP = 16
 TINY_MCI = 17
@@ -232,17 +246,17 @@ TINY_RST = 19
 TINY_AXI = 20
 TINY_AXC = 21
 TINY_RIP = 22
-TINY_NCI = 23   # request IS_NCI for all guests (admin host only)
+TINY_NCI = 23  # request IS_NCI for all guests (admin host only)
 TINY_ALC = 24
 TINY_AXM = 25
-TINY_SLC = 26   # request IS_SLC for all connections
-TINY_MAL = 27   # request IS_MAL listing the allowed mods
+TINY_SLC = 26  # request IS_SLC for all connections
+TINY_MAL = 27  # request IS_MAL listing the allowed mods
 
 # Small SubTypes (4th byte of IS_SMALL packets)
 SMALL_NONE = 0
 SMALL_SSP = 1
 SMALL_SSG = 2
-SMALL_VTA = 3   # vote action (race end/restart/qualify)
+SMALL_VTA = 3  # vote action (race end/restart/qualify)
 SMALL_TMS = 4
 SMALL_STP = 5
 SMALL_RTP = 6
@@ -262,16 +276,16 @@ VOTE_QUALIFY = 3
 PITLANE_EXIT = 0
 PITLANE_ENTER = 1
 PITLANE_NO_PURPOSE = 2
-PITLANE_DT = 3      # drive-through
-PITLANE_SG = 4      # stop-go
+PITLANE_DT = 3  # drive-through
+PITLANE_SG = 4  # stop-go
 
 # ISI flags (subset)
 ISF_LOCAL = 0x0004
-ISF_CON = 0x0040    # Send IS_CON (car-to-car contact)
-ISF_OBH = 0x0080    # Send IS_OBH (object hit)
-ISF_NLP = 0x0010    # Send IS_NLP packets
-ISF_MCI = 0x0020    # Send IS_MCI packets
-ISF_HLV = 0x0100    # Send IS_HLV packets
+ISF_CON = 0x0040  # Send IS_CON (car-to-car contact)
+ISF_OBH = 0x0080  # Send IS_OBH (object hit)
+ISF_NLP = 0x0010  # Send IS_NLP packets
+ISF_MCI = 0x0020  # Send IS_MCI packets
+ISF_HLV = 0x0100  # Send IS_HLV packets
 ISF_AXM_LOAD = 0x0200
 ISF_AXM_EDIT = 0x0400
 ISF_REQ_JOIN = 0x0800
@@ -316,7 +330,7 @@ DL_SIGNAL_ANY = 0x00000080
 DL_OILWARN = 0x00000100
 DL_BATTERY = 0x00000200
 DL_ABS = 0x00000400
-DL_ENGINE = 0x00000800   # engine damage warning
+DL_ENGINE = 0x00000800  # engine damage warning
 DL_FOG_REAR = 0x00001000
 DL_FOG_FRONT = 0x00002000
 DL_DIPPED = 0x00004000
@@ -326,24 +340,24 @@ DL_NEUTRAL = 0x00020000
 DLF_ENGINE_SEVERE = 0x10000000  # set together with DL_ENGINE for severe damage
 
 _DL_NAMES: tuple[tuple[int, str], ...] = (
-    (DL_SHIFT,        "shift"),
-    (DL_FULLBEAM,     "fullbeam"),
-    (DL_HANDBRAKE,    "handbrake"),
-    (DL_PITSPEED,     "pit_limiter"),
-    (DL_TC,           "tc"),
-    (DL_SIGNAL_L,     "signal_l"),
-    (DL_SIGNAL_R,     "signal_r"),
-    (DL_SIGNAL_ANY,   "signal_any"),
-    (DL_OILWARN,      "oil_warn"),
-    (DL_BATTERY,      "battery"),
-    (DL_ABS,          "abs"),
-    (DL_ENGINE,       "engine"),
-    (DL_FOG_REAR,     "fog_rear"),
-    (DL_FOG_FRONT,    "fog_front"),
-    (DL_DIPPED,       "dipped"),
-    (DL_FUELWARN,     "fuel_warn"),
-    (DL_SIDELIGHTS,   "sidelights"),
-    (DL_NEUTRAL,      "neutral"),
+    (DL_SHIFT, "shift"),
+    (DL_FULLBEAM, "fullbeam"),
+    (DL_HANDBRAKE, "handbrake"),
+    (DL_PITSPEED, "pit_limiter"),
+    (DL_TC, "tc"),
+    (DL_SIGNAL_L, "signal_l"),
+    (DL_SIGNAL_R, "signal_r"),
+    (DL_SIGNAL_ANY, "signal_any"),
+    (DL_OILWARN, "oil_warn"),
+    (DL_BATTERY, "battery"),
+    (DL_ABS, "abs"),
+    (DL_ENGINE, "engine"),
+    (DL_FOG_REAR, "fog_rear"),
+    (DL_FOG_FRONT, "fog_front"),
+    (DL_DIPPED, "dipped"),
+    (DL_FUELWARN, "fuel_warn"),
+    (DL_SIDELIGHTS, "sidelights"),
+    (DL_NEUTRAL, "neutral"),
     (DLF_ENGINE_SEVERE, "engine_severe"),
 )
 
@@ -354,17 +368,17 @@ def decode_dash_lights(bits: int) -> list[str]:
 
 
 # IS_OBH OBHFlags bits.
-OBH_LAYOUT_OBJECT = 0x01    # an autocross layout object
-OBH_CAN_MOVE = 0x02    # the object can be moved
-OBH_WAS_MOVING = 0x04    # was moving when hit
-OBH_ON_SPOT = 0x08    # was at its original spot
+OBH_LAYOUT_OBJECT = 0x01  # an autocross layout object
+OBH_CAN_MOVE = 0x02  # the object can be moved
+OBH_WAS_MOVING = 0x04  # was moving when hit
+OBH_ON_SPOT = 0x08  # was at its original spot
 
 
 # IS_MCI CCI_* (CompCar Info bits).
 CCI_BLUE = 0x01
 CCI_YELLOW = 0x02
-CCI_OOB = 0x04   # out-of-bounds (off track / spinning)
-CCI_RETIRED = 0x08   # retired from the race
+CCI_OOB = 0x04  # out-of-bounds (off track / spinning)
+CCI_RETIRED = 0x08  # retired from the race
 CCI_LAG = 0x20
 CCI_FIRST = 0x40
 CCI_LAST = 0x80
@@ -391,21 +405,21 @@ PSE_SETUP = 0x2000
 PSE_REFUEL = 0x4000
 
 _PSE_NAMES: tuple[tuple[int, str], ...] = (
-    (PSE_STOP,       "stop"),
-    (PSE_FR_DAM,     "front_damage"),
-    (PSE_FR_WHL,     "front_wheels"),
-    (PSE_LE_FR_DAM,  "front_left_damage"),
-    (PSE_LE_FR_WHL,  "front_left_wheel"),
-    (PSE_RI_FR_DAM,  "front_right_damage"),
-    (PSE_RI_FR_WHL,  "front_right_wheel"),
-    (PSE_LE_RE_DAM,  "rear_left_damage"),
-    (PSE_LE_RE_WHL,  "rear_left_wheel"),
-    (PSE_RI_RE_DAM,  "rear_right_damage"),
-    (PSE_RI_RE_WHL,  "rear_right_wheel"),
+    (PSE_STOP, "stop"),
+    (PSE_FR_DAM, "front_damage"),
+    (PSE_FR_WHL, "front_wheels"),
+    (PSE_LE_FR_DAM, "front_left_damage"),
+    (PSE_LE_FR_WHL, "front_left_wheel"),
+    (PSE_RI_FR_DAM, "front_right_damage"),
+    (PSE_RI_FR_WHL, "front_right_wheel"),
+    (PSE_LE_RE_DAM, "rear_left_damage"),
+    (PSE_LE_RE_WHL, "rear_left_wheel"),
+    (PSE_RI_RE_DAM, "rear_right_damage"),
+    (PSE_RI_RE_WHL, "rear_right_wheel"),
     (PSE_BODY_MINOR, "body_minor"),
     (PSE_BODY_MAJOR, "body_major"),
-    (PSE_SETUP,      "setup"),
-    (PSE_REFUEL,     "refuel"),
+    (PSE_SETUP, "setup"),
+    (PSE_REFUEL, "refuel"),
 )
 
 
@@ -422,17 +436,17 @@ HOSTF_CAN_SELECT = 0x02
 HOSTF_MID_RACE_JOIN = 0x04
 HOSTF_MUST_PIT = 0x08
 HOSTF_CAN_RESET = 0x10
-HOSTF_FCV = 0x20   # force cockpit view
+HOSTF_FCV = 0x20  # force cockpit view
 HOSTF_CRUISE = 0x40
 
 _HOSTF_NAMES: tuple[tuple[int, str], ...] = (
-    (HOSTF_CAN_VOTE,      "can_vote"),
-    (HOSTF_CAN_SELECT,    "can_select"),
+    (HOSTF_CAN_VOTE, "can_vote"),
+    (HOSTF_CAN_SELECT, "can_select"),
     (HOSTF_MID_RACE_JOIN, "mid_race_join"),
-    (HOSTF_MUST_PIT,      "must_pit"),
-    (HOSTF_CAN_RESET,     "can_reset"),
-    (HOSTF_FCV,           "force_cockpit_view"),
-    (HOSTF_CRUISE,        "cruise"),
+    (HOSTF_MUST_PIT, "must_pit"),
+    (HOSTF_CAN_RESET, "can_reset"),
+    (HOSTF_FCV, "force_cockpit_view"),
+    (HOSTF_CRUISE, "cruise"),
 )
 
 
@@ -477,12 +491,12 @@ FLG_YELLOW = 2
 
 # IS_PEN penalty codes (NewPen / OldPen).
 PENALTY_NONE = 0
-PENALTY_DT = 1   # drive-through
+PENALTY_DT = 1  # drive-through
 PENALTY_DT_VALID = 2
-PENALTY_SG = 3   # stop-go
+PENALTY_SG = 3  # stop-go
 PENALTY_SG_VALID = 4
-PENALTY_30 = 5   # +30 s
-PENALTY_45 = 6   # +45 s
+PENALTY_30 = 5  # +30 s
+PENALTY_45 = 6  # +45 s
 
 _PENALTY_NAMES = {
     PENALTY_NONE: "none",
@@ -509,13 +523,13 @@ PENR_STOP_SHORT = 5
 PENR_STOP_LATE = 6
 
 _PENR_NAMES = {
-    PENR_UNKNOWN:     "unknown",
-    PENR_ADMIN:       "admin",
-    PENR_WRONG_WAY:   "wrong_way",
+    PENR_UNKNOWN: "unknown",
+    PENR_ADMIN: "admin",
+    PENR_WRONG_WAY: "wrong_way",
     PENR_FALSE_START: "false_start",
-    PENR_SPEEDING:    "pit_speeding",
-    PENR_STOP_SHORT:  "stop_short",
-    PENR_STOP_LATE:   "stop_late",
+    PENR_SPEEDING: "pit_speeding",
+    PENR_STOP_SHORT: "stop_short",
+    PENR_STOP_LATE: "stop_late",
 }
 
 
@@ -530,7 +544,7 @@ PIF_RESERVED_4 = 0x0004
 PIF_AUTOGEARS = 0x0008
 PIF_SHIFTER = 0x0010
 PIF_RESERVED_20 = 0x0020
-PIF_HELP_B = 0x0040   # brake help
+PIF_HELP_B = 0x0040  # brake help
 PIF_AXIS_CLUTCH = 0x0080
 PIF_INPITS = 0x0100
 PIF_AUTOCLUTCH = 0x0200
@@ -547,16 +561,16 @@ CIM_HOST_OPTS = 2
 CIM_GARAGE = 3
 CIM_CAR_SELECT = 4
 CIM_TRACK_SELECT = 5
-CIM_SHIFTU = 6   # SHIFT+U mode (free-look / autocross editor)
+CIM_SHIFTU = 6  # SHIFT+U mode (free-look / autocross editor)
 
 _CIM_NAMES = {
-    CIM_NORMAL:       "normal",
-    CIM_OPTIONS:      "options",
-    CIM_HOST_OPTS:    "host_options",
-    CIM_GARAGE:       "garage",
-    CIM_CAR_SELECT:   "car_select",
+    CIM_NORMAL: "normal",
+    CIM_OPTIONS: "options",
+    CIM_HOST_OPTS: "host_options",
+    CIM_GARAGE: "garage",
+    CIM_CAR_SELECT: "car_select",
     CIM_TRACK_SELECT: "track_select",
-    CIM_SHIFTU:       "shift_u",
+    CIM_SHIFTU: "shift_u",
 }
 
 
@@ -692,11 +706,30 @@ def _cstr(raw: bytes) -> str:
 # mods, which then propagated into capture filenames and broke
 # :class:`CarSpecStore` lookups. ``decode_car_id`` handles both cases
 # uniformly.
-_STOCK_CARS: frozenset[str] = frozenset({
-    "UF1", "XFG", "XRG", "LX4", "LX6", "RB4", "FXO", "XRT", "RAC",
-    "FZ5", "UFR", "XFR", "FXR", "XRR", "FZR", "MRT", "FBM", "FOX",
-    "FO8", "BF1",
-})
+_STOCK_CARS: frozenset[str] = frozenset(
+    {
+        "UF1",
+        "XFG",
+        "XRG",
+        "LX4",
+        "LX6",
+        "RB4",
+        "FXO",
+        "XRT",
+        "RAC",
+        "FZ5",
+        "UFR",
+        "XFR",
+        "FXR",
+        "XRR",
+        "FZR",
+        "MRT",
+        "FBM",
+        "FOX",
+        "FO8",
+        "BF1",
+    }
+)
 
 
 def decode_car_id(raw: bytes) -> str:
@@ -729,8 +762,8 @@ class InSimVersion:
     """IS_VER — server replies with this after IS_ISI handshake. Size = 20."""
 
     req_i: int
-    version: str        # LFS version e.g. "0.7E"
-    product: str        # "DEMO" / "S1" / "S2" / "S3"
+    version: str  # LFS version e.g. "0.7E"
+    product: str  # "DEMO" / "S1" / "S2" / "S3"
     insim_ver: int
 
     @classmethod
@@ -742,38 +775,48 @@ class InSimVersion:
         # offset 19: byte Spare
         reqi = data[2]
         ver, prod, insim_ver, _sp = struct.unpack_from("<8s6sBB", data, 4)
-        return cls(req_i=reqi, version=_cstr(ver), product=_cstr(prod),
-                   insim_ver=insim_ver)
+        return cls(req_i=reqi, version=_cstr(ver), product=_cstr(prod), insim_ver=insim_ver)
 
 
 @dataclass(slots=True)
 class InSimState:
     """IS_STA — overall race/replay state. Size = 28."""
 
-    replay_speed: float       # 1.0 = normal
-    flags: int                # ISS_* bits
+    replay_speed: float  # 1.0 = normal
+    flags: int  # ISS_* bits
     in_game_cam: int
     view_plid: int
     num_players: int
     num_connections: int
     num_finished: int
-    race_in_progress: int     # 0=none, 1=race, 2=qualifying
+    race_in_progress: int  # 0=none, 1=race, 2=qualifying
     qual_minutes: int
     race_laps: int
-    track: str                # 6 chars (e.g. "BL1", "AS5R")
+    track: str  # 6 chars (e.g. "BL1", "AS5R")
     weather: int
     wind: int
 
     @classmethod
     def parse(cls, data: bytes) -> InSimState:
         # Payload at offset 4: float, word, 8 bytes, 6s, 2 bytes
-        (rs, fl, cam, vplid, np_, nc, nf, rip, qm, rl,
-         _sp2, _sp3, track, wx, wd) = struct.unpack_from(
-            "<fHBBBBBBBB BB 6s BB", data, 4)
-        return cls(replay_speed=rs, flags=fl, in_game_cam=cam, view_plid=vplid,
-                   num_players=np_, num_connections=nc, num_finished=nf,
-                   race_in_progress=rip, qual_minutes=qm, race_laps=rl,
-                   track=_cstr(track), weather=wx, wind=wd)
+        (rs, fl, cam, vplid, np_, nc, nf, rip, qm, rl, _sp2, _sp3, track, wx, wd) = (
+            struct.unpack_from("<fHBBBBBBBB BB 6s BB", data, 4)
+        )
+        return cls(
+            replay_speed=rs,
+            flags=fl,
+            in_game_cam=cam,
+            view_plid=vplid,
+            num_players=np_,
+            num_connections=nc,
+            num_finished=nf,
+            race_in_progress=rip,
+            qual_minutes=qm,
+            race_laps=rl,
+            track=_cstr(track),
+            weather=wx,
+            wind=wd,
+        )
 
 
 @dataclass(slots=True)
@@ -788,7 +831,7 @@ class InSimRaceStart:
     track: str
     weather: int
     wind: int
-    flags: int                # RACE_* bits
+    flags: int  # RACE_* bits
     num_nodes: int
     finish_node: int
     split1_node: int
@@ -803,14 +846,25 @@ class InSimRaceStart:
         # Track[6], Weather, Wind,
         # Flags(word), NumNodes(word), Finish(word),
         # Split1(word), Split2(word), Split3(word).
-        (rl, qm, np_, tm,
-         track, wx, wd, fl,
-         nn, fn, s1, s2, s3) = struct.unpack_from(
-            "<BBBB6sBBHHHHHH", data, 4)
-        return cls(req_i=reqi, race_laps=rl, qual_minutes=qm, num_players=np_,
-                   timing=tm, track=_cstr(track), weather=wx, wind=wd,
-                   flags=fl, num_nodes=nn, finish_node=fn,
-                   split1_node=s1, split2_node=s2, split3_node=s3)
+        (rl, qm, np_, tm, track, wx, wd, fl, nn, fn, s1, s2, s3) = struct.unpack_from(
+            "<BBBB6sBBHHHHHH", data, 4
+        )
+        return cls(
+            req_i=reqi,
+            race_laps=rl,
+            qual_minutes=qm,
+            num_players=np_,
+            timing=tm,
+            track=_cstr(track),
+            weather=wx,
+            wind=wd,
+            flags=fl,
+            num_nodes=nn,
+            finish_node=fn,
+            split1_node=s1,
+            split2_node=s2,
+            split3_node=s3,
+        )
 
 
 @dataclass(slots=True)
@@ -824,22 +878,22 @@ class InSimNewPlayer:
     player_id: int
     connection_id: int
     player_type: int
-    flags: int                # PIF_* bits
+    flags: int  # PIF_* bits
     player_name: str
     plate: str
-    car_name: str             # short id e.g. "FOX", "FO8", "BF1"
+    car_name: str  # short id e.g. "FOX", "FO8", "BF1"
     skin_name: str
-    tyres: tuple[int, int, int, int]   # compounds in WHEEL_ORDER (RL, RR, FL, FR)
+    tyres: tuple[int, int, int, int]  # compounds in WHEEL_ORDER (RL, RR, FL, FR)
     handicap_mass_kg: int
-    handicap_t_res: int       # tyre intake restriction %
+    handicap_t_res: int  # tyre intake restriction %
     model: int
-    passengers: int           # bitfield
-    rear_wheel_adjust: int    # RWAdj (raw byte)
-    front_wheel_adjust: int   # FWAdj (raw byte)
-    set_flags: int            # SETF_*
+    passengers: int  # bitfield
+    rear_wheel_adjust: int  # RWAdj (raw byte)
+    front_wheel_adjust: int  # FWAdj (raw byte)
+    set_flags: int  # SETF_*
     num_in_race: int
     config: int
-    fuel_pct: int             # 0..100
+    fuel_pct: int  # 0..100
 
     @classmethod
     def parse(cls, data: bytes) -> InSimNewPlayer:
@@ -848,23 +902,52 @@ class InSimNewPlayer:
         # PName[24], Plate[8], CName[4], SName[16],
         # Tyres[4], H_Mass, H_TRes, Model, Pass,
         # RWAdj, FWAdj, Sp[2], SetF, NumP, Config, Fuel.
-        (ucid, ptype, flags,
-         pname, plate, cname, sname,
-         t1, t2, t3, t4,
-         hm, htr, model, pass_,
-         rwadj, fwadj, _s1, _s2,
-         setf, nump, config, fuel) = struct.unpack_from(
-            "<BBH 24s 8s 4s 16s 4B 4B 4B 4B", data, 4)
-        return cls(player_id=plid, connection_id=ucid, player_type=ptype,
-                   flags=flags,
-                   player_name=_cstr(pname), plate=_cstr(plate),
-                   car_name=decode_car_id(cname), skin_name=_cstr(sname),
-                   tyres=(t1, t2, t3, t4),
-                   handicap_mass_kg=hm, handicap_t_res=htr,
-                   model=model, passengers=pass_,
-                   rear_wheel_adjust=rwadj, front_wheel_adjust=fwadj,
-                   set_flags=setf, num_in_race=nump,
-                   config=config, fuel_pct=fuel)
+        (
+            ucid,
+            ptype,
+            flags,
+            pname,
+            plate,
+            cname,
+            sname,
+            t1,
+            t2,
+            t3,
+            t4,
+            hm,
+            htr,
+            model,
+            pass_,
+            rwadj,
+            fwadj,
+            _s1,
+            _s2,
+            setf,
+            nump,
+            config,
+            fuel,
+        ) = struct.unpack_from("<BBH 24s 8s 4s 16s 4B 4B 4B 4B", data, 4)
+        return cls(
+            player_id=plid,
+            connection_id=ucid,
+            player_type=ptype,
+            flags=flags,
+            player_name=_cstr(pname),
+            plate=_cstr(plate),
+            car_name=decode_car_id(cname),
+            skin_name=_cstr(sname),
+            tyres=(t1, t2, t3, t4),
+            handicap_mass_kg=hm,
+            handicap_t_res=htr,
+            model=model,
+            passengers=pass_,
+            rear_wheel_adjust=rwadj,
+            front_wheel_adjust=fwadj,
+            set_flags=setf,
+            num_in_race=nump,
+            config=config,
+            fuel_pct=fuel,
+        )
 
 
 # Scale factor to convert IS_LAP / IS_SPX ``fuel200`` (0..200) into a
@@ -883,18 +966,26 @@ class InSimLap:
     flags: int
     penalty: int
     num_stops: int
-    fuel200: int              # fuel * 2 (0..200) — divide by FUEL_SCALE for %
+    fuel200: int  # fuel * 2 (0..200) — divide by FUEL_SCALE for %
 
     @classmethod
     def parse(cls, data: bytes) -> InSimLap:
         plid = data[3]
         # Payload at offset 4: LTime u32, ETime u32, LapsDone u16, Flags u16,
         # Sp0, Penalty, NumStops, Fuel200 (4 bytes).
-        (ltime, etime, lapsdone, flags,
-         _sp0, pen, stops, fuel200) = struct.unpack_from("<IIHH BBBB", data, 4)
-        return cls(player_id=plid, laps_done=lapsdone,
-                   lap_time_ms=ltime, elapsed_time_ms=etime,
-                   flags=flags, penalty=pen, num_stops=stops, fuel200=fuel200)
+        (ltime, etime, lapsdone, flags, _sp0, pen, stops, fuel200) = struct.unpack_from(
+            "<IIHH BBBB", data, 4
+        )
+        return cls(
+            player_id=plid,
+            laps_done=lapsdone,
+            lap_time_ms=ltime,
+            elapsed_time_ms=etime,
+            flags=flags,
+            penalty=pen,
+            num_stops=stops,
+            fuel200=fuel200,
+        )
 
 
 @dataclass(slots=True)
@@ -904,7 +995,7 @@ class InSimSplit:
     player_id: int
     split_time_ms: int
     elapsed_time_ms: int
-    split: int                # 1, 2 or 3
+    split: int  # 1, 2 or 3
     penalty: int
     num_stops: int
     fuel200: int
@@ -912,10 +1003,16 @@ class InSimSplit:
     @classmethod
     def parse(cls, data: bytes) -> InSimSplit:
         plid = data[3]
-        (stime, etime, split, pen, stops, fuel200) = struct.unpack_from(
-            "<II BBBB", data, 4)
-        return cls(player_id=plid, split_time_ms=stime, elapsed_time_ms=etime,
-                   split=split, penalty=pen, num_stops=stops, fuel200=fuel200)
+        (stime, etime, split, pen, stops, fuel200) = struct.unpack_from("<II BBBB", data, 4)
+        return cls(
+            player_id=plid,
+            split_time_ms=stime,
+            elapsed_time_ms=etime,
+            split=split,
+            penalty=pen,
+            num_stops=stops,
+            fuel200=fuel200,
+        )
 
 
 @dataclass(slots=True)
@@ -924,25 +1021,31 @@ class InSimPit:
 
     player_id: int
     laps_done: int
-    flags: int                # PIF_* bits
-    fuel_add: int             # 0..255 (0 = no fuel added)
+    flags: int  # PIF_* bits
+    fuel_add: int  # 0..255 (0 = no fuel added)
     penalty: int
     num_stops: int
     tyres: tuple[int, int, int, int]
-    work: int                 # PSE_* bitfield (what was changed)
+    work: int  # PSE_* bitfield (what was changed)
 
     @classmethod
     def parse(cls, data: bytes) -> InSimPit:
         plid = data[3]
         # Payload: LapsDone(word), Flags(word), FuelAdd(byte), Penalty(byte),
         # NumStops(byte), Sp3(byte), Tyres[4], Work(uint), Spare(uint).
-        (lapsdone, flags,
-         fuel_add, pen, stops, _sp3,
-         t1, t2, t3, t4,
-         work, _spare) = struct.unpack_from("<HH BBBB 4B II", data, 4)
-        return cls(player_id=plid, laps_done=lapsdone, flags=flags,
-                   fuel_add=fuel_add, penalty=pen, num_stops=stops,
-                   tyres=(t1, t2, t3, t4), work=work)
+        (lapsdone, flags, fuel_add, pen, stops, _sp3, t1, t2, t3, t4, work, _spare) = (
+            struct.unpack_from("<HH BBBB 4B II", data, 4)
+        )
+        return cls(
+            player_id=plid,
+            laps_done=lapsdone,
+            flags=flags,
+            fuel_add=fuel_add,
+            penalty=pen,
+            num_stops=stops,
+            tyres=(t1, t2, t3, t4),
+            work=work,
+        )
 
 
 @dataclass(slots=True)
@@ -974,23 +1077,24 @@ class InSimHotLapValid:
     """
 
     player_id: int
-    hlvc: int                 # HLVC_GROUND / WALL / SPEEDING / OUT_OF_BOUNDS
-    time_ms: int              # looping; multiply word by 10 to get ms
-    car_speed_ms: float       # Speed byte from CarContOBJ (1 unit = 1 m/s)
+    hlvc: int  # HLVC_GROUND / WALL / SPEEDING / OUT_OF_BOUNDS
+    time_ms: int  # looping; multiply word by 10 to get ms
+    car_speed_ms: float  # Speed byte from CarContOBJ (1 unit = 1 m/s)
     car_direction_rad: float  # Direction byte (256 = 360°)
-    car_heading_rad: float    # Heading byte
-    car_x_m: float            # X short / 16
-    car_y_m: float            # Y short / 16
+    car_heading_rad: float  # Heading byte
+    car_x_m: float  # X short / 16
+    car_y_m: float  # Y short / 16
 
     @classmethod
     def parse(cls, data: bytes) -> InSimHotLapValid:
         plid = data[3]
         # Offset 4: HLVC, Sp1, Time(word). Then CarContOBJ at offset 8.
-        (hlvc, _sp1, time_w,
-         direction, heading, speed, _zbyte,
-         x_s, y_s) = struct.unpack_from("<BBH BBBB hh", data, 4)
+        (hlvc, _sp1, time_w, direction, heading, speed, _zbyte, x_s, y_s) = struct.unpack_from(
+            "<BBH BBBB hh", data, 4
+        )
         return cls(
-            player_id=plid, hlvc=hlvc,
+            player_id=plid,
+            hlvc=hlvc,
             time_ms=time_w * 10,
             car_speed_ms=float(speed),
             car_direction_rad=direction * (math.tau / 256.0),
@@ -1008,7 +1112,7 @@ class CompCar:
     lap: int
     player_id: int
     position: int
-    info: int                 # CCI_* bits (BLUE=1, YELLOW=2, OOB=4, LAG=32)
+    info: int  # CCI_* bits (BLUE=1, YELLOW=2, OOB=4, LAG=32)
     x_m: float
     y_m: float
     z_m: float
@@ -1021,12 +1125,18 @@ class CompCar:
 
     @classmethod
     def parse(cls, data: bytes, off: int) -> CompCar:
-        (node, lap, plid, pos, info, _sp,
-         x, y, z, speed, direction, heading, ang_vel) = cls._STRUCT.unpack_from(
-            data, off)
+        (node, lap, plid, pos, info, _sp, x, y, z, speed, direction, heading, ang_vel) = (
+            cls._STRUCT.unpack_from(data, off)
+        )
         return cls(
-            node=node, lap=lap, player_id=plid, position=pos, info=info,
-            x_m=x / 65536.0, y_m=y / 65536.0, z_m=z / 65536.0,
+            node=node,
+            lap=lap,
+            player_id=plid,
+            position=pos,
+            info=info,
+            x_m=x / 65536.0,
+            y_m=y / 65536.0,
+            z_m=z / 65536.0,
             speed_ms=speed * 100.0 / 32768.0,
             direction_rad=direction * (math.tau / 65536.0),
             heading_rad=heading * (math.tau / 65536.0),
@@ -1083,8 +1193,8 @@ class InSimObjectHit:
     """IS_OBH — object hit (autocross object, kerb, wall mesh). Size = 24."""
 
     player_id: int
-    closing_speed_ms: float    # SpClose decoded as m/s (low 12 bits / 10.0)
-    time_ms: int               # 10 ms ticks (looping)
+    closing_speed_ms: float  # SpClose decoded as m/s (low 12 bits / 10.0)
+    time_ms: int  # 10 ms ticks (looping)
     contact_direction_rad: float
     contact_heading_rad: float
     contact_speed_ms: int
@@ -1102,10 +1212,9 @@ class InSimObjectHit:
         # Payload at offset 4: SpClose(word), Time(word),
         # CarContOBJ(8 B): Direction, Heading, Speed, Zbyte, X(short), Y(short)
         # then map X(word), Y(word), Zbyte(byte), Sp1(byte), Index(byte), OBHFlags(byte).
-        (sp_close, time_w,
-         cdir, chead, cspeed, _czb, cx, cy,
-         mx, my, mz, _sp1, idx, flags) = struct.unpack_from(
-            "<HH BBBB hh HH BBBB", data, 4)
+        (sp_close, time_w, cdir, chead, cspeed, _czb, cx, cy, mx, my, mz, _sp1, idx, flags) = (
+            struct.unpack_from("<HH BBBB hh HH BBBB", data, 4)
+        )
         return cls(
             player_id=plid,
             # InSim.txt: SpClose low 12 bits, 10 units == 1 m/s.
@@ -1128,22 +1237,26 @@ class InSimObjectHit:
 class InSimNewConnection:
     """IS_NCN — new connection on the host. Size = 56."""
 
-    connection_id: int          # UCID (0 = host)
-    user_name: str              # LFS account name (ASCII)
-    player_name: str            # nickname (may contain LFS colour codes)
-    admin: int                  # 1 if admin
-    total: int                  # total connections incl. host
-    flags: int                  # bit 2 = remote
+    connection_id: int  # UCID (0 = host)
+    user_name: str  # LFS account name (ASCII)
+    player_name: str  # nickname (may contain LFS colour codes)
+    admin: int  # 1 if admin
+    total: int  # total connections incl. host
+    flags: int  # bit 2 = remote
 
     @classmethod
     def parse(cls, data: bytes) -> InSimNewConnection:
         ucid = data[3]
         # Payload at offset 4: UName[24], PName[24], Admin, Total, Flags, Sp3.
-        uname, pname, admin, total, flags, _sp3 = struct.unpack_from(
-            "<24s24sBBBB", data, 4)
-        return cls(connection_id=ucid,
-                   user_name=_cstr(uname), player_name=_cstr(pname),
-                   admin=admin, total=total, flags=flags)
+        uname, pname, admin, total, flags, _sp3 = struct.unpack_from("<24s24sBBBB", data, 4)
+        return cls(
+            connection_id=ucid,
+            user_name=_cstr(uname),
+            player_name=_cstr(pname),
+            admin=admin,
+            total=total,
+            flags=flags,
+        )
 
 
 @dataclass(slots=True)
@@ -1151,8 +1264,8 @@ class InSimConnectionLeft:
     """IS_CNL — a connection left the host. Size = 8."""
 
     connection_id: int
-    reason: int                 # LEAVR_* (timeout, kicked, banned, ...)
-    total: int                  # remaining connections incl. host
+    reason: int  # LEAVR_* (timeout, kicked, banned, ...)
+    total: int  # remaining connections incl. host
 
     @classmethod
     def parse(cls, data: bytes) -> InSimConnectionLeft:
@@ -1169,8 +1282,8 @@ class InSimSelectedCar:
     as 6-char lowercase hex instead of garbled latin-1 bytes.
     """
 
-    connection_id: int          # UCID (0 = host)
-    car_name: str               # stock short-name or 6-hex mod ID (empty if none)
+    connection_id: int  # UCID (0 = host)
+    car_name: str  # stock short-name or 6-hex mod ID (empty if none)
 
     @classmethod
     def parse(cls, data: bytes) -> InSimSelectedCar:
@@ -1184,7 +1297,7 @@ class InSimPitLane:
     """IS_PLA — pit-lane enter / exit notification. Size = 8."""
 
     player_id: int
-    fact: int                   # PITLANE_EXIT / ENTER / NO_PURPOSE / DT / SG
+    fact: int  # PITLANE_EXIT / ENTER / NO_PURPOSE / DT / SG
 
     @classmethod
     def parse(cls, data: bytes) -> InSimPitLane:
@@ -1205,9 +1318,9 @@ class InSimModsAllowed:
     state).
     """
 
-    connection_id: int          # UCID of the connection that updated the list
+    connection_id: int  # UCID of the connection that updated the list
     flags: int
-    mod_ids: tuple[str, ...]    # 6-hex lowercase, one per mod
+    mod_ids: tuple[str, ...]  # 6-hex lowercase, one per mod
 
     @classmethod
     def parse(cls, data: bytes) -> InSimModsAllowed:
@@ -1247,7 +1360,7 @@ class InSimSmall:
 class InSimVoteAction(InSimSmall):
     """SMALL_VTA — vote action carried inside IS_SMALL (race end/restart/qualify)."""
 
-    action: int = 0             # VOTE_END / VOTE_RESTART / VOTE_QUALIFY
+    action: int = 0  # VOTE_END / VOTE_RESTART / VOTE_QUALIFY
 
 
 def build_tiny_packet(sub_t: int, req_i: int = 0) -> bytes:
@@ -1269,20 +1382,20 @@ class CarContact:
     """One side of an IS_CON car-to-car contact (16 B)."""
 
     player_id: int
-    info: int                 # CCI_* bits
-    steer: int                # signed byte (-127..127)
-    throttle: int             # high nibble of ThrBrk (0..15)
-    brake: int                # low nibble of ThrBrk (0..15)
-    clutch: int               # high nibble of CluHan
-    handbrake: int            # low nibble of CluHan
-    gear: int                 # high nibble of GearSp (0=R, 1=N, 2..=fwd gears)
-    speed_ms: int             # byte (m/s)
-    direction_rad: float      # byte (256 = 360°)
-    heading_rad: float        # byte (256 = 360°)
-    accel_forward: int        # signed byte, m/s²
-    accel_right: int          # signed byte, m/s²
-    x_m: float                # short / 16
-    y_m: float                # short / 16
+    info: int  # CCI_* bits
+    steer: int  # signed byte (-127..127)
+    throttle: int  # high nibble of ThrBrk (0..15)
+    brake: int  # low nibble of ThrBrk (0..15)
+    clutch: int  # high nibble of CluHan
+    handbrake: int  # low nibble of CluHan
+    gear: int  # high nibble of GearSp (0=R, 1=N, 2..=fwd gears)
+    speed_ms: int  # byte (m/s)
+    direction_rad: float  # byte (256 = 360°)
+    heading_rad: float  # byte (256 = 360°)
+    accel_forward: int  # signed byte, m/s²
+    accel_right: int  # signed byte, m/s²
+    x_m: float  # short / 16
+    y_m: float  # short / 16
 
     _STRUCT: ClassVar[struct.Struct] = struct.Struct("<BBBb BBB BBB bb hh")
     # PLID(B), Info(B), Sp2(B), Steer(b), ThrBrk(B), CluHan(B), GearSp(B),
@@ -1291,13 +1404,26 @@ class CarContact:
 
     @classmethod
     def parse(cls, data: bytes, off: int) -> CarContact:
-        (plid, info, _sp2, steer,
-         thrbrk, cluhan, gearsp,
-         speed, direction, heading,
-         accel_f, accel_r,
-         x_s, y_s) = cls._STRUCT.unpack_from(data, off)
+        (
+            plid,
+            info,
+            _sp2,
+            steer,
+            thrbrk,
+            cluhan,
+            gearsp,
+            speed,
+            direction,
+            heading,
+            accel_f,
+            accel_r,
+            x_s,
+            y_s,
+        ) = cls._STRUCT.unpack_from(data, off)
         return cls(
-            player_id=plid, info=info, steer=steer,
+            player_id=plid,
+            info=info,
+            steer=steer,
             throttle=(thrbrk >> 4) & 0x0F,
             brake=thrbrk & 0x0F,
             clutch=(cluhan >> 4) & 0x0F,
@@ -1317,8 +1443,8 @@ class CarContact:
 class InSimCarContact:
     """IS_CON — contact between two cars. Size = 40."""
 
-    closing_speed_ms: float   # SpClose low 12 bits / 10.0
-    time_ms: int              # word * 10
+    closing_speed_ms: float  # SpClose low 12 bits / 10.0
+    time_ms: int  # word * 10
     a: CarContact
     b: CarContact
 
@@ -1339,23 +1465,27 @@ class InSimFinish:
     """IS_FIN — provisional race finish for one player. Size = 20."""
 
     player_id: int
-    total_time_ms: int        # 0 if forfeit
+    total_time_ms: int  # 0 if forfeit
     best_lap_ms: int
     num_stops: int
-    confirm: int              # CONF_* bits (mentioned, penalty, disq, ...)
+    confirm: int  # CONF_* bits (mentioned, penalty, disq, ...)
     laps_done: int
-    flags: int                # PIF_* at time of finish
+    flags: int  # PIF_* at time of finish
 
     @classmethod
     def parse(cls, data: bytes) -> InSimFinish:
         plid = data[3]
-        (ttime, btime,
-         _sp_a, num_stops, confirm, _sp_b,
-         laps_done, flags) = struct.unpack_from("<II BBBB HH", data, 4)
+        (ttime, btime, _sp_a, num_stops, confirm, _sp_b, laps_done, flags) = struct.unpack_from(
+            "<II BBBB HH", data, 4
+        )
         return cls(
-            player_id=plid, total_time_ms=ttime, best_lap_ms=btime,
-            num_stops=num_stops, confirm=confirm,
-            laps_done=laps_done, flags=flags,
+            player_id=plid,
+            total_time_ms=ttime,
+            best_lap_ms=btime,
+            num_stops=num_stops,
+            confirm=confirm,
+            laps_done=laps_done,
+            flags=flags,
         )
 
 
@@ -1374,27 +1504,44 @@ class InSimResult:
     confirm: int
     laps_done: int
     flags: int
-    result_num: int           # finishing position (0 = first)
-    num_results: int          # total results in this race
+    result_num: int  # finishing position (0 = first)
+    num_results: int  # total results in this race
     penalty_seconds: int
 
     @classmethod
     def parse(cls, data: bytes) -> InSimResult:
         plid = data[3]
-        (uname, pname, plate, cname,
-         ttime, btime,
-         _sp_a, num_stops, confirm, _sp_b,
-         laps_done, flags,
-         result_num, num_results, pseconds) = struct.unpack_from(
-            "<24s24s8s4s II BBBB HH BBH", data, 4)
+        (
+            uname,
+            pname,
+            plate,
+            cname,
+            ttime,
+            btime,
+            _sp_a,
+            num_stops,
+            confirm,
+            _sp_b,
+            laps_done,
+            flags,
+            result_num,
+            num_results,
+            pseconds,
+        ) = struct.unpack_from("<24s24s8s4s II BBBB HH BBH", data, 4)
         return cls(
             player_id=plid,
-            user_name=_cstr(uname), player_name=_cstr(pname),
-            plate=_cstr(plate), car_name=decode_car_id(cname),
-            total_time_ms=ttime, best_lap_ms=btime,
-            num_stops=num_stops, confirm=confirm,
-            laps_done=laps_done, flags=flags,
-            result_num=result_num, num_results=num_results,
+            user_name=_cstr(uname),
+            player_name=_cstr(pname),
+            plate=_cstr(plate),
+            car_name=decode_car_id(cname),
+            total_time_ms=ttime,
+            best_lap_ms=btime,
+            num_stops=num_stops,
+            confirm=confirm,
+            laps_done=laps_done,
+            flags=flags,
+            result_num=result_num,
+            num_results=num_results,
             penalty_seconds=pseconds,
         )
 
@@ -1411,9 +1558,7 @@ class InSimTakeOverCar:
     def parse(cls, data: bytes) -> InSimTakeOverCar:
         plid = data[3]
         old_ucid, new_ucid, _sp2, _sp3 = struct.unpack_from("<BBBB", data, 4)
-        return cls(player_id=plid,
-                   old_connection_id=old_ucid,
-                   new_connection_id=new_ucid)
+        return cls(player_id=plid, old_connection_id=old_ucid, new_connection_id=new_ucid)
 
 
 @dataclass(slots=True)
@@ -1421,16 +1566,15 @@ class InSimPenalty:
     """IS_PEN — penalty given to or cleared from a player. Size = 8."""
 
     player_id: int
-    old_penalty: int          # PENALTY_*
+    old_penalty: int  # PENALTY_*
     new_penalty: int
-    reason: int               # PENR_*
+    reason: int  # PENR_*
 
     @classmethod
     def parse(cls, data: bytes) -> InSimPenalty:
         plid = data[3]
         old_pen, new_pen, reason, _sp3 = struct.unpack_from("<BBBB", data, 4)
-        return cls(player_id=plid,
-                   old_penalty=old_pen, new_penalty=new_pen, reason=reason)
+        return cls(player_id=plid, old_penalty=old_pen, new_penalty=new_pen, reason=reason)
 
 
 @dataclass(slots=True)
@@ -1438,16 +1582,15 @@ class InSimFlag:
     """IS_FLG — flag shown (yellow/blue). Size = 8."""
 
     player_id: int
-    off_on: int               # 0 = off, 1 = on
-    flag: int                 # FLG_BLUE / FLG_YELLOW
-    car_behind: int           # PLID of car causing the flag (blue flag)
+    off_on: int  # 0 = off, 1 = on
+    flag: int  # FLG_BLUE / FLG_YELLOW
+    car_behind: int  # PLID of car causing the flag (blue flag)
 
     @classmethod
     def parse(cls, data: bytes) -> InSimFlag:
         plid = data[3]
         off_on, flag, car_behind, _sp3 = struct.unpack_from("<BBBB", data, 4)
-        return cls(player_id=plid, off_on=off_on, flag=flag,
-                   car_behind=car_behind)
+        return cls(player_id=plid, off_on=off_on, flag=flag, car_behind=car_behind)
 
 
 @dataclass(slots=True)
@@ -1455,7 +1598,7 @@ class InSimPlayerFlags:
     """IS_PFL — player flags changed mid-stint. Size = 8."""
 
     player_id: int
-    flags: int                # PIF_* bits
+    flags: int  # PIF_* bits
 
     @classmethod
     def parse(cls, data: bytes) -> InSimPlayerFlags:
@@ -1491,7 +1634,7 @@ class InSimCameraChange:
     """IS_CCH — camera changed for a player. Size = 8."""
 
     player_id: int
-    camera: int               # ISS_* view-camera index (in_game_cam)
+    camera: int  # ISS_* view-camera index (in_game_cam)
 
     @classmethod
     def parse(cls, data: bytes) -> InSimCameraChange:
@@ -1504,17 +1647,16 @@ class InSimCameraChange:
 class InSimInterfaceMode:
     """IS_CIM — connection interface mode (screen the user is on). Size = 8."""
 
-    connection_id: int        # UCID
-    mode: int                 # CIM_*
-    sub_mode: int             # GRG_* when mode == CIM_GARAGE
-    sel_type: int             # context-specific (selected item index)
+    connection_id: int  # UCID
+    mode: int  # CIM_*
+    sub_mode: int  # GRG_* when mode == CIM_GARAGE
+    sel_type: int  # context-specific (selected item index)
 
     @classmethod
     def parse(cls, data: bytes) -> InSimInterfaceMode:
         ucid = data[3]
         mode, sub_mode, sel_type, _sp3 = struct.unpack_from("<BBBB", data, 4)
-        return cls(connection_id=ucid, mode=mode,
-                   sub_mode=sub_mode, sel_type=sel_type)
+        return cls(connection_id=ucid, mode=mode, sub_mode=sub_mode, sel_type=sel_type)
 
 
 @dataclass(slots=True)
@@ -1522,18 +1664,16 @@ class InSimCarStateChanged:
     """IS_CSC — car engine started or stopped. Size = 12."""
 
     player_id: int
-    action: int               # CSC_STOP / CSC_START
-    time_ms: int              # u32
+    action: int  # CSC_STOP / CSC_START
+    time_ms: int  # u32
 
     @classmethod
     def parse(cls, data: bytes) -> InSimCarStateChanged:
         plid = data[3]
         # Layout (post v9): PLID at header[3]; payload at offset 4:
         # CSCAction(byte), Sp1, Sp2, Sp3, Time(u32).
-        action, _sp1, _sp2, _sp3, time_ms = struct.unpack_from(
-            "<BBBB I", data, 4)
+        action, _sp1, _sp2, _sp3, time_ms = struct.unpack_from("<BBBB I", data, 4)
         return cls(player_id=plid, action=action, time_ms=time_ms)
-
 
 
 # Sound codes for IS_MSL.

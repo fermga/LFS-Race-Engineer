@@ -54,94 +54,247 @@ CORNERS: tuple[str, ...] = WHEEL_ORDER_CANON
 # refine them from telemetry per car/track.
 _CAR_SPECS: dict[str, dict[str, float | str]] = {
     # ---- Road / street ----
-    "UF1": {"mass_kg": 725.0,  "wheelbase_m": 2.13, "track_front_m": 1.30,
-                "track_rear_m": 1.30, "cg_height_m": 0.50,
-                "weight_dist_front": 0.62, "driven": "FWD",
-                "mu_lat": 0.95, "mu_long": 0.90},
-    "XFG": {"mass_kg": 975.0,  "wheelbase_m": 2.43, "track_front_m": 1.40,
-                "track_rear_m": 1.40, "cg_height_m": 0.50,
-                "weight_dist_front": 0.61, "driven": "FWD",
-                "mu_lat": 1.00, "mu_long": 0.95},
-    "XRG": {"mass_kg": 1100.0, "wheelbase_m": 2.55, "track_front_m": 1.42,
-                "track_rear_m": 1.42, "cg_height_m": 0.50,
-                "weight_dist_front": 0.55, "driven": "RWD",
-                "mu_lat": 1.00, "mu_long": 0.95},
-    "LX4": {"mass_kg": 620.0,  "wheelbase_m": 2.30, "track_front_m": 1.45,
-                "track_rear_m": 1.40, "cg_height_m": 0.40,
-                "weight_dist_front": 0.46, "driven": "RWD",
-                "mu_lat": 1.10, "mu_long": 1.00},
-    "LX6": {"mass_kg": 665.0,  "wheelbase_m": 2.30, "track_front_m": 1.45,
-                "track_rear_m": 1.40, "cg_height_m": 0.40,
-                "weight_dist_front": 0.47, "driven": "RWD",
-                "mu_lat": 1.15, "mu_long": 1.05},
-    "RB4": {"mass_kg": 1180.0, "wheelbase_m": 2.50, "track_front_m": 1.46,
-                "track_rear_m": 1.46, "cg_height_m": 0.50,
-                "weight_dist_front": 0.55, "driven": "AWD",
-                "mu_lat": 1.05, "mu_long": 1.00},
-    "FXO": {"mass_kg": 1180.0, "wheelbase_m": 2.55, "track_front_m": 1.48,
-                "track_rear_m": 1.48, "cg_height_m": 0.50,
-                "weight_dist_front": 0.60, "driven": "FWD",
-                "mu_lat": 1.05, "mu_long": 1.00},
-    "XRT": {"mass_kg": 1200.0, "wheelbase_m": 2.55, "track_front_m": 1.46,
-                "track_rear_m": 1.46, "cg_height_m": 0.50,
-                "weight_dist_front": 0.55, "driven": "RWD",
-                "mu_lat": 1.05, "mu_long": 1.00},
-    "RAC": {"mass_kg": 840.0,  "wheelbase_m": 2.36, "track_front_m": 1.45,
-                "track_rear_m": 1.42, "cg_height_m": 0.42,
-                "weight_dist_front": 0.46, "driven": "RWD",
-                "mu_lat": 1.15, "mu_long": 1.05},
-    "FZ5": {"mass_kg": 1380.0, "wheelbase_m": 2.27, "track_front_m": 1.50,
-                "track_rear_m": 1.55, "cg_height_m": 0.45,
-                "weight_dist_front": 0.40, "driven": "RWD",
-                "mu_lat": 1.10, "mu_long": 1.00},
-    "FZ50": {"mass_kg": 1380.0, "wheelbase_m": 2.27, "track_front_m": 1.50,
-                 "track_rear_m": 1.55, "cg_height_m": 0.45,
-                 "weight_dist_front": 0.40, "driven": "RWD",
-                 "mu_lat": 1.10, "mu_long": 1.00},
+    "UF1": {
+        "mass_kg": 725.0,
+        "wheelbase_m": 2.13,
+        "track_front_m": 1.30,
+        "track_rear_m": 1.30,
+        "cg_height_m": 0.50,
+        "weight_dist_front": 0.62,
+        "driven": "FWD",
+        "mu_lat": 0.95,
+        "mu_long": 0.90,
+    },
+    "XFG": {
+        "mass_kg": 975.0,
+        "wheelbase_m": 2.43,
+        "track_front_m": 1.40,
+        "track_rear_m": 1.40,
+        "cg_height_m": 0.50,
+        "weight_dist_front": 0.61,
+        "driven": "FWD",
+        "mu_lat": 1.00,
+        "mu_long": 0.95,
+    },
+    "XRG": {
+        "mass_kg": 1100.0,
+        "wheelbase_m": 2.55,
+        "track_front_m": 1.42,
+        "track_rear_m": 1.42,
+        "cg_height_m": 0.50,
+        "weight_dist_front": 0.55,
+        "driven": "RWD",
+        "mu_lat": 1.00,
+        "mu_long": 0.95,
+    },
+    "LX4": {
+        "mass_kg": 620.0,
+        "wheelbase_m": 2.30,
+        "track_front_m": 1.45,
+        "track_rear_m": 1.40,
+        "cg_height_m": 0.40,
+        "weight_dist_front": 0.46,
+        "driven": "RWD",
+        "mu_lat": 1.10,
+        "mu_long": 1.00,
+    },
+    "LX6": {
+        "mass_kg": 665.0,
+        "wheelbase_m": 2.30,
+        "track_front_m": 1.45,
+        "track_rear_m": 1.40,
+        "cg_height_m": 0.40,
+        "weight_dist_front": 0.47,
+        "driven": "RWD",
+        "mu_lat": 1.15,
+        "mu_long": 1.05,
+    },
+    "RB4": {
+        "mass_kg": 1180.0,
+        "wheelbase_m": 2.50,
+        "track_front_m": 1.46,
+        "track_rear_m": 1.46,
+        "cg_height_m": 0.50,
+        "weight_dist_front": 0.55,
+        "driven": "AWD",
+        "mu_lat": 1.05,
+        "mu_long": 1.00,
+    },
+    "FXO": {
+        "mass_kg": 1180.0,
+        "wheelbase_m": 2.55,
+        "track_front_m": 1.48,
+        "track_rear_m": 1.48,
+        "cg_height_m": 0.50,
+        "weight_dist_front": 0.60,
+        "driven": "FWD",
+        "mu_lat": 1.05,
+        "mu_long": 1.00,
+    },
+    "XRT": {
+        "mass_kg": 1200.0,
+        "wheelbase_m": 2.55,
+        "track_front_m": 1.46,
+        "track_rear_m": 1.46,
+        "cg_height_m": 0.50,
+        "weight_dist_front": 0.55,
+        "driven": "RWD",
+        "mu_lat": 1.05,
+        "mu_long": 1.00,
+    },
+    "RAC": {
+        "mass_kg": 840.0,
+        "wheelbase_m": 2.36,
+        "track_front_m": 1.45,
+        "track_rear_m": 1.42,
+        "cg_height_m": 0.42,
+        "weight_dist_front": 0.46,
+        "driven": "RWD",
+        "mu_lat": 1.15,
+        "mu_long": 1.05,
+    },
+    "FZ5": {
+        "mass_kg": 1380.0,
+        "wheelbase_m": 2.27,
+        "track_front_m": 1.50,
+        "track_rear_m": 1.55,
+        "cg_height_m": 0.45,
+        "weight_dist_front": 0.40,
+        "driven": "RWD",
+        "mu_lat": 1.10,
+        "mu_long": 1.00,
+    },
+    "FZ50": {
+        "mass_kg": 1380.0,
+        "wheelbase_m": 2.27,
+        "track_front_m": 1.50,
+        "track_rear_m": 1.55,
+        "cg_height_m": 0.45,
+        "weight_dist_front": 0.40,
+        "driven": "RWD",
+        "mu_lat": 1.10,
+        "mu_long": 1.00,
+    },
     # ---- GTR (slicks + aero) ----
-    "UFR": {"mass_kg": 720.0,  "wheelbase_m": 2.13, "track_front_m": 1.40,
-                "track_rear_m": 1.40, "cg_height_m": 0.40,
-                "weight_dist_front": 0.55, "driven": "FWD",
-                "mu_lat": 1.30, "mu_long": 1.20},
-    "XFR": {"mass_kg": 950.0,  "wheelbase_m": 2.43, "track_front_m": 1.50,
-                "track_rear_m": 1.50, "cg_height_m": 0.40,
-                "weight_dist_front": 0.58, "driven": "FWD",
-                "mu_lat": 1.30, "mu_long": 1.20},
-    "FXR": {"mass_kg": 1180.0, "wheelbase_m": 2.55, "track_front_m": 1.55,
-                "track_rear_m": 1.55, "cg_height_m": 0.40,
-                "weight_dist_front": 0.55, "driven": "AWD",
-                "mu_lat": 1.35, "mu_long": 1.25, "mu_lat_aero_k": 5e-5},
-    "XRR": {"mass_kg": 1180.0, "wheelbase_m": 2.55, "track_front_m": 1.55,
-                "track_rear_m": 1.55, "cg_height_m": 0.40,
-                "weight_dist_front": 0.50, "driven": "RWD",
-                "mu_lat": 1.35, "mu_long": 1.25, "mu_lat_aero_k": 5e-5},
-    "FZR": {"mass_kg": 1180.0, "wheelbase_m": 2.27, "track_front_m": 1.55,
-                "track_rear_m": 1.60, "cg_height_m": 0.40,
-                "weight_dist_front": 0.42, "driven": "RWD",
-                "mu_lat": 1.35, "mu_long": 1.25, "mu_lat_aero_k": 5e-5},
+    "UFR": {
+        "mass_kg": 720.0,
+        "wheelbase_m": 2.13,
+        "track_front_m": 1.40,
+        "track_rear_m": 1.40,
+        "cg_height_m": 0.40,
+        "weight_dist_front": 0.55,
+        "driven": "FWD",
+        "mu_lat": 1.30,
+        "mu_long": 1.20,
+    },
+    "XFR": {
+        "mass_kg": 950.0,
+        "wheelbase_m": 2.43,
+        "track_front_m": 1.50,
+        "track_rear_m": 1.50,
+        "cg_height_m": 0.40,
+        "weight_dist_front": 0.58,
+        "driven": "FWD",
+        "mu_lat": 1.30,
+        "mu_long": 1.20,
+    },
+    "FXR": {
+        "mass_kg": 1180.0,
+        "wheelbase_m": 2.55,
+        "track_front_m": 1.55,
+        "track_rear_m": 1.55,
+        "cg_height_m": 0.40,
+        "weight_dist_front": 0.55,
+        "driven": "AWD",
+        "mu_lat": 1.35,
+        "mu_long": 1.25,
+        "mu_lat_aero_k": 5e-5,
+    },
+    "XRR": {
+        "mass_kg": 1180.0,
+        "wheelbase_m": 2.55,
+        "track_front_m": 1.55,
+        "track_rear_m": 1.55,
+        "cg_height_m": 0.40,
+        "weight_dist_front": 0.50,
+        "driven": "RWD",
+        "mu_lat": 1.35,
+        "mu_long": 1.25,
+        "mu_lat_aero_k": 5e-5,
+    },
+    "FZR": {
+        "mass_kg": 1180.0,
+        "wheelbase_m": 2.27,
+        "track_front_m": 1.55,
+        "track_rear_m": 1.60,
+        "cg_height_m": 0.40,
+        "weight_dist_front": 0.42,
+        "driven": "RWD",
+        "mu_lat": 1.35,
+        "mu_long": 1.25,
+        "mu_lat_aero_k": 5e-5,
+    },
     # ---- Formula / single-seater ----
     # FBM mass tuned from live LFS telemetry (~5400 N rest sum incl. ~50% fuel,
     # 75 kg driver). LFS spec sheet: 455 kg dry, ~140 hp 1.2L turbo, RWD.
-    "FBM": {"mass_kg": 545.0, "wheelbase_m": 2.59, "track_front_m": 1.42,
-                "track_rear_m": 1.36, "cg_height_m": 0.28,
-                "weight_dist_front": 0.447, "driven": "RWD",
-                "mu_lat": 1.40, "mu_long": 1.20},
-    "MRT": {"mass_kg": 235.0, "wheelbase_m": 1.75, "track_front_m": 1.30,
-                "track_rear_m": 1.30, "cg_height_m": 0.28,
-                "weight_dist_front": 0.40, "driven": "RWD",
-                "mu_lat": 1.20, "mu_long": 1.10},
-    "FOX": {"mass_kg": 600.0, "wheelbase_m": 2.55, "track_front_m": 1.50,
-                "track_rear_m": 1.40, "cg_height_m": 0.30,
-                "weight_dist_front": 0.42, "driven": "RWD",
-                "mu_lat": 1.50, "mu_long": 1.30, "mu_lat_aero_k": 1e-4},
-    "FO8": {"mass_kg": 640.0, "wheelbase_m": 2.80, "track_front_m": 1.65,
-                "track_rear_m": 1.55, "cg_height_m": 0.30,
-                "weight_dist_front": 0.42, "driven": "RWD",
-                "mu_lat": 1.60, "mu_long": 1.35, "mu_lat_aero_k": 1.5e-4},
-    "BF1": {"mass_kg": 605.0, "wheelbase_m": 3.10, "track_front_m": 1.80,
-                "track_rear_m": 1.55, "cg_height_m": 0.28,
-                "weight_dist_front": 0.45, "driven": "RWD",
-                "mu_lat": 1.70, "mu_long": 1.45, "mu_lat_aero_k": 2.5e-4},
+    "FBM": {
+        "mass_kg": 545.0,
+        "wheelbase_m": 2.59,
+        "track_front_m": 1.42,
+        "track_rear_m": 1.36,
+        "cg_height_m": 0.28,
+        "weight_dist_front": 0.447,
+        "driven": "RWD",
+        "mu_lat": 1.40,
+        "mu_long": 1.20,
+    },
+    "MRT": {
+        "mass_kg": 235.0,
+        "wheelbase_m": 1.75,
+        "track_front_m": 1.30,
+        "track_rear_m": 1.30,
+        "cg_height_m": 0.28,
+        "weight_dist_front": 0.40,
+        "driven": "RWD",
+        "mu_lat": 1.20,
+        "mu_long": 1.10,
+    },
+    "FOX": {
+        "mass_kg": 600.0,
+        "wheelbase_m": 2.55,
+        "track_front_m": 1.50,
+        "track_rear_m": 1.40,
+        "cg_height_m": 0.30,
+        "weight_dist_front": 0.42,
+        "driven": "RWD",
+        "mu_lat": 1.50,
+        "mu_long": 1.30,
+        "mu_lat_aero_k": 1e-4,
+    },
+    "FO8": {
+        "mass_kg": 640.0,
+        "wheelbase_m": 2.80,
+        "track_front_m": 1.65,
+        "track_rear_m": 1.55,
+        "cg_height_m": 0.30,
+        "weight_dist_front": 0.42,
+        "driven": "RWD",
+        "mu_lat": 1.60,
+        "mu_long": 1.35,
+        "mu_lat_aero_k": 1.5e-4,
+    },
+    "BF1": {
+        "mass_kg": 605.0,
+        "wheelbase_m": 3.10,
+        "track_front_m": 1.80,
+        "track_rear_m": 1.55,
+        "cg_height_m": 0.28,
+        "weight_dist_front": 0.45,
+        "driven": "RWD",
+        "mu_lat": 1.70,
+        "mu_long": 1.45,
+        "mu_lat_aero_k": 2.5e-4,
+    },
 }
 
 
@@ -153,15 +306,15 @@ class CarSpec:
     and CG height are quasi-canonical; tweak per car for higher fidelity.
     """
 
-    mass_kg: float = 600.0           # incl. driver, full tank
+    mass_kg: float = 600.0  # incl. driver, full tank
     wheelbase_m: float = 2.55
     track_front_m: float = 1.50
     track_rear_m: float = 1.40
     cg_height_m: float = 0.30
     weight_dist_front: float = 0.42  # fraction of static load on front axle
-    driven: str = "RWD"              # "RWD" | "FWD" | "AWD"
-    mu_lat: float = 1.40             # peak lateral tyre coefficient at v=0
-    mu_long: float = 1.20            # peak longitudinal tyre coefficient
+    driven: str = "RWD"  # "RWD" | "FWD" | "AWD"
+    mu_lat: float = 1.40  # peak lateral tyre coefficient at v=0
+    mu_long: float = 1.20  # peak longitudinal tyre coefficient
     # Effective lateral grip grows with downforce: F_aero ∝ v^2 → normalized
     # μ gain ∝ v^2. ``mu_lat_aero_k`` is the slope of μ_lat over v^2 in
     # (m/s)^-2. Zero for road cars without aero. Tuned per-car via
@@ -245,13 +398,13 @@ def _asset_search_dirs(env_var: str, *subpath: str) -> list[Path]:
     Thin wrapper around :func:`lfs_telemetry.app_paths.candidate_asset_dirs`.
     """
     from ..app_paths import candidate_asset_dirs
+
     return candidate_asset_dirs(*subpath, env_var=env_var)
 
 
 def _car_info_bin_search_dirs() -> list[Path]:
     """Search dirs used to locate ``<key>_CAR_info.bin`` exports."""
-    search = _asset_search_dirs(
-        "LFS_TELEMETRY_CAR_INFO_DIR", "assets", "source", "cars")
+    search = _asset_search_dirs("LFS_TELEMETRY_CAR_INFO_DIR", "assets", "source", "cars")
     # Fall back to the parent dir (assets/source) when the cars/ folder
     # is absent — LFS exports may sit at either level.
     search.extend([d.parent for d in list(search) if d.name == "cars"])
@@ -259,8 +412,7 @@ def _car_info_bin_search_dirs() -> list[Path]:
 
 
 def _car_info_bin_candidates(key: str) -> tuple[str, ...]:
-    return (f"{key}_CAR_info.bin", f"{key[:4]}_CAR_info.bin",
-            f"{key[:3]}_CAR_info.bin")
+    return (f"{key}_CAR_info.bin", f"{key[:4]}_CAR_info.bin", f"{key[:3]}_CAR_info.bin")
 
 
 def load_car_info_bin_for(key: str) -> CarInfoBin | None:
@@ -277,6 +429,7 @@ def load_car_info_bin_for(key: str) -> CarInfoBin | None:
         if key in _CAR_INFO_BIN_FULL_CACHE:
             return _CAR_INFO_BIN_FULL_CACHE[key]
         from .car_info_bin import parse_car_info_bin
+
         for d in _car_info_bin_search_dirs():
             for name in _car_info_bin_candidates(key):
                 p = d / name
@@ -324,9 +477,7 @@ def _load_user_registry() -> dict[str, dict[str, float | str]]:
     global _REGISTRY_CACHE, _REGISTRY_PATH_CACHE
     # Same env→cwd→package fallback order as _car_info_bin_search_dirs,
     # but the env var is treated as a direct file path (not a dir).
-    candidates = _asset_search_dirs(
-        "LFS_TELEMETRY_CARS_JSON", "config", "cars.json"
-    )
+    candidates = _asset_search_dirs("LFS_TELEMETRY_CARS_JSON", "config", "cars.json")
     path = next((p for p in candidates if p.exists()), None)
     with _CACHE_LOCK:
         if path != _REGISTRY_PATH_CACHE:
@@ -341,8 +492,7 @@ def _load_user_registry() -> dict[str, dict[str, float | str]]:
             with path.open("r", encoding="utf-8") as fh:
                 blob = json.load(fh)
             cars = blob.get("cars", {}) if isinstance(blob, dict) else {}
-            _REGISTRY_CACHE = {str(k).upper(): v for k, v in cars.items()
-                               if isinstance(v, dict)}
+            _REGISTRY_CACHE = {str(k).upper(): v for k, v in cars.items() if isinstance(v, dict)}
         except (OSError, json.JSONDecodeError):
             _REGISTRY_CACHE = {}
         return _REGISTRY_CACHE
@@ -369,7 +519,9 @@ def user_car_info_bin_dir() -> Path:
 
 
 def import_car_info_bin(
-    source: Path, *, target_key: str | None = None,
+    source: Path,
+    *,
+    target_key: str | None = None,
 ) -> tuple[Path, CarInfoBin]:
     """Validate and copy a user-chosen ``CAR_info.bin`` into the search path.
 
@@ -389,6 +541,7 @@ def import_car_info_bin(
         ``short_name`` field.
     """
     from .car_info_bin import parse_car_info_bin
+
     src = Path(source)
     if not src.is_file():
         raise FileNotFoundError(f"{src} does not exist")
@@ -401,15 +554,14 @@ def import_car_info_bin(
         else:
             key = (info.short_name or "").upper().strip()
     if not key:
-        raise ValueError(
-            "Could not infer car short name; pass target_key explicitly."
-        )
+        raise ValueError("Could not infer car short name; pass target_key explicitly.")
     dst_dir = user_car_info_bin_dir()
     dst_dir.mkdir(parents=True, exist_ok=True)
     dst = dst_dir / f"{key}_CAR_info.bin"
     # ``shutil.copyfile`` preserves contents without metadata; that's all
     # we need. Use a local import to avoid pulling shutil at module load.
     import shutil
+
     shutil.copyfile(src, dst)
     with _CACHE_LOCK:
         _CAR_INFO_BIN_CACHE.pop(key, None)
@@ -432,6 +584,7 @@ def import_car_info_bins_from_lfs(
     files that could not be parsed or written.
     """
     from ..lfs_config import find_lfs_car_info_bins
+
     imported: list[tuple[str, Path]] = []
     failed: list[tuple[Path, str]] = []
     for src in find_lfs_car_info_bins(Path(lfs_dir)):
@@ -455,12 +608,12 @@ class StructuralObservation:
 
     time_s: float
     speed_ms: float
-    yaw_rate: float                                  # rad/s
-    pitch: float                                     # rad
-    roll: float                                      # rad
-    long_accel: float                                # m/s² (car frame, +fwd)
-    lat_accel: float                                 # m/s² (car frame, +right)
-    vert_accel: float                                # m/s² (car frame, +down approx)
+    yaw_rate: float  # rad/s
+    pitch: float  # rad
+    roll: float  # rad
+    long_accel: float  # m/s² (car frame, +fwd)
+    lat_accel: float  # m/s² (car frame, +right)
+    vert_accel: float  # m/s² (car frame, +down approx)
     throttle: float
     brake: float
     corner_load_n: dict[str, float] = field(default_factory=dict)
@@ -480,17 +633,13 @@ def observe_sample(sample: TelemetrySample, spec: CarSpec) -> StructuralObservat
     os_pkt = sample.outsim
     og_pkt = sample.outgauge
     if os_pkt is None or og_pkt is None:
-        raise ValueError(
-            "sample.is_complete returned True but outsim/outgauge are None"
-        )
+        raise ValueError("sample.is_complete returned True but outsim/outgauge are None")
 
     # OutSim accel is in the car local frame: +x forward, +y right, +z down.
     long_a, lat_a, vert_a = os_pkt.accel
     yaw_rate = os_pkt.ang_vel[2]
 
-    real_wheels = (
-        sample.outsim2.wheels if sample.outsim2 is not None else None
-    )
+    real_wheels = sample.outsim2.wheels if sample.outsim2 is not None else None
 
     if real_wheels is not None and len(real_wheels) == 4:
         # Real per-corner data path. WHEEL_ORDER from LFS is RL, RR, FL, FR;
@@ -499,28 +648,24 @@ def observe_sample(sample: TelemetrySample, spec: CarSpec) -> StructuralObservat
         loads = {c: float(by_lfs[c].vertical_load_n) for c in CORNERS}
         # Lateral demand: load × |tan(slip angle)| (proxy for cornering work).
         lat_demand = {
-            c: float(by_lfs[c].vertical_load_n
-                     * abs(by_lfs[c].tan_slip_angle))
-            for c in CORNERS
+            c: float(by_lfs[c].vertical_load_n * abs(by_lfs[c].tan_slip_angle)) for c in CORNERS
         }
         # Longitudinal demand: load × |slip ratio| (proxy for tractive work).
         long_demand = {
-            c: float(by_lfs[c].vertical_load_n
-                     * abs(by_lfs[c].slip_ratio))
-            for c in CORNERS
+            c: float(by_lfs[c].vertical_load_n * abs(by_lfs[c].slip_ratio)) for c in CORNERS
         }
     else:
         # Quasi-static fallback (basic OutSim only).
         static = spec.static_corner_loads_n()
-        dF_long = (
-            spec.mass_kg * long_a * spec.cg_height_m / spec.wheelbase_m
-        )
+        dF_long = spec.mass_kg * long_a * spec.cg_height_m / spec.wheelbase_m
         dF_lat_front = (
-            spec.mass_kg * lat_a * spec.cg_height_m / spec.track_front_m
-            * spec.weight_dist_front
+            spec.mass_kg * lat_a * spec.cg_height_m / spec.track_front_m * spec.weight_dist_front
         )
         dF_lat_rear = (
-            spec.mass_kg * lat_a * spec.cg_height_m / spec.track_rear_m
+            spec.mass_kg
+            * lat_a
+            * spec.cg_height_m
+            / spec.track_rear_m
             * (1.0 - spec.weight_dist_front)
         )
         loads = {

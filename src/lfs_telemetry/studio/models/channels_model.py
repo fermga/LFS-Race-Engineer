@@ -24,8 +24,15 @@ from ..i18n import current_language, tr
 
 # Display order matches the Dash viewer for muscle memory continuity.
 _GROUP_ORDER: tuple[str, ...] = (
-    "Driver", "Engine", "Vehicle", "Chassis",
-    "Suspension", "Tyre", "Derived", "Aids", "Other",
+    "Driver",
+    "Engine",
+    "Vehicle",
+    "Chassis",
+    "Suspension",
+    "Tyre",
+    "Derived",
+    "Aids",
+    "Other",
 )
 
 
@@ -66,10 +73,14 @@ class ChannelTreeModel(QStandardItemModel):
                 column = name_item.data(self.ColumnRole)
                 enabled = column in cols
                 flags = (
-                    Qt.ItemFlag.ItemIsEnabled
-                    | Qt.ItemFlag.ItemIsSelectable
-                    | Qt.ItemFlag.ItemIsUserCheckable
-                ) if enabled else Qt.ItemFlag.NoItemFlags
+                    (
+                        Qt.ItemFlag.ItemIsEnabled
+                        | Qt.ItemFlag.ItemIsSelectable
+                        | Qt.ItemFlag.ItemIsUserCheckable
+                    )
+                    if enabled
+                    else Qt.ItemFlag.NoItemFlags
+                )
                 name_item.setFlags(flags)
                 if units_item is not None:
                     units_item.setFlags(flags)
@@ -119,9 +130,7 @@ class ChannelTreeModel(QStandardItemModel):
             group_item = QStandardItem(tr(group))
             group_item.setEditable(False)
             group_item.setSelectable(False)
-            group_item.setFlags(
-                Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
-            )
+            group_item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
             blank = QStandardItem("")
             blank.setEditable(False)
             blank.setFlags(Qt.ItemFlag.ItemIsEnabled)
@@ -129,8 +138,9 @@ class ChannelTreeModel(QStandardItemModel):
                 name = QStandardItem(tr(info.label))
                 name.setEditable(False)
                 name.setData(info.column, self.ColumnRole)
-                name.setData(info.tooltip_html(translate=tr, language=lang),
-                             Qt.ItemDataRole.ToolTipRole)
+                name.setData(
+                    info.tooltip_html(translate=tr, language=lang), Qt.ItemDataRole.ToolTipRole
+                )
                 name.setCheckable(True)
                 name.setCheckState(Qt.CheckState.Unchecked)
                 # Disabled by default until we know which columns the
@@ -139,8 +149,9 @@ class ChannelTreeModel(QStandardItemModel):
                 name.setFlags(Qt.ItemFlag.NoItemFlags)
                 units = QStandardItem(tr(info.units))
                 units.setEditable(False)
-                units.setData(info.tooltip_html(translate=tr, language=lang),
-                              Qt.ItemDataRole.ToolTipRole)
+                units.setData(
+                    info.tooltip_html(translate=tr, language=lang), Qt.ItemDataRole.ToolTipRole
+                )
                 units.setFlags(Qt.ItemFlag.NoItemFlags)
                 group_item.appendRow([name, units])
             self.appendRow([group_item, blank])

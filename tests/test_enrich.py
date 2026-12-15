@@ -1,4 +1,5 @@
 """Tests for the spatial-join / segment enrichment pipeline."""
+
 from __future__ import annotations
 
 import numpy as np
@@ -16,7 +17,8 @@ from lfs_telemetry.telemetry.track.pth import DEFAULT_SMX_DIR, compute_profile, 
 
 SMX = DEFAULT_SMX_DIR
 pytestmark = pytest.mark.skipif(
-    not SMX.exists(), reason="LFS install not available at C:/LFS",
+    not SMX.exists(),
+    reason="LFS install not available at C:/LFS",
 )
 
 
@@ -26,9 +28,7 @@ def _bl1_profile():
 
 def test_kdtree_recovers_node_indices():
     prof = _bl1_profile()
-    idx_, dist = TrackIndex.from_profile(prof).query(
-        prof.pos[:, 0], prof.pos[:, 1]
-    )
+    idx_, dist = TrackIndex.from_profile(prof).query(prof.pos[:, 0], prof.pos[:, 1])
     # Querying with the centerline coordinates must return the same nodes
     # exactly, with zero distance.
     np.testing.assert_array_equal(idx_, np.arange(len(prof.s)))
@@ -38,13 +38,21 @@ def test_kdtree_recovers_node_indices():
 def test_enrich_dataframe_adds_columns():
     prof = _bl1_profile()
     # Build a fake CSV: car driving along the centerline of BL1.
-    sub = pd.DataFrame({
-        "pos_x": prof.pos[::10, 0],
-        "pos_y": prof.pos[::10, 1],
-    })
+    sub = pd.DataFrame(
+        {
+            "pos_x": prof.pos[::10, 0],
+            "pos_y": prof.pos[::10, 1],
+        }
+    )
     enr = enrich_dataframe(sub, prof)
-    for col in ("track_node", "track_s_m", "slope_local",
-                "radius_local", "width_local", "track_offset_m"):
+    for col in (
+        "track_node",
+        "track_s_m",
+        "slope_local",
+        "radius_local",
+        "width_local",
+        "track_offset_m",
+    ):
         assert col in enr.columns
     # Driving on the centerline → offset is ~0.
     assert (enr["track_offset_m"] < 0.5).all()
@@ -71,10 +79,12 @@ def test_segment_track_produces_meaningful_segments():
 def test_assign_segment_round_trip():
     prof = _bl1_profile()
     segs = segment_track(prof)
-    sub = pd.DataFrame({
-        "pos_x": prof.pos[:, 0],
-        "pos_y": prof.pos[:, 1],
-    })
+    sub = pd.DataFrame(
+        {
+            "pos_x": prof.pos[:, 0],
+            "pos_y": prof.pos[:, 1],
+        }
+    )
     enr = enrich_dataframe(sub, prof)
     enr = assign_segment(enr, segs)
     assert "segment_id" in enr.columns
@@ -85,11 +95,13 @@ def test_assign_segment_round_trip():
 
 
 def test_detect_track_via_ctx_track_column():
-    df = pd.DataFrame({
-        "ctx_track": ["BL1"] * 5,
-        "pos_x": [0.0] * 5,
-        "pos_y": [0.0] * 5,
-    })
+    df = pd.DataFrame(
+        {
+            "ctx_track": ["BL1"] * 5,
+            "pos_x": [0.0] * 5,
+            "pos_y": [0.0] * 5,
+        }
+    )
     match = detect_track(df)
     assert match is not None
     assert match.name == "BL1"
@@ -101,10 +113,12 @@ def test_detect_track_via_spatial_match():
     prof = _bl1_profile()
     # Drive along BL1 centerline, no race-context column at all.
     idx = np.linspace(0, len(prof.s) - 1, 100).astype(int)
-    df = pd.DataFrame({
-        "pos_x": prof.pos[idx, 0],
-        "pos_y": prof.pos[idx, 1],
-    })
+    df = pd.DataFrame(
+        {
+            "pos_x": prof.pos[idx, 0],
+            "pos_y": prof.pos[idx, 1],
+        }
+    )
     match = detect_track(df)
     assert match is not None
     assert match.name == "BL1", f"expected BL1, got {match.name}"

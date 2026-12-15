@@ -47,19 +47,20 @@ SCHEMA_VERSION = 1
 # referencing an unknown type are loaded with the component dropped so
 # the rest of the workbook still opens.
 COMPONENT_TYPES: tuple[str, ...] = (
-    "graph",      # line plot vs distance/time (overlay/normalize aware)
-    "bar",        # per-wheel/per-channel column snapshot at cursor
-    "gauge",      # single numeric/arc readout
+    "graph",  # line plot vs distance/time (overlay/normalize aware)
+    "bar",  # per-wheel/per-channel column snapshot at cursor
+    "gauge",  # single numeric/arc readout
     "histogram",  # 1-D distribution of a channel
-    "xy",         # scatter of two channels (e.g. G-G)
-    "trackmap",   # mini track map colour-coded by a channel
-    "report",     # tabular summary (min/max/avg per sector)
+    "xy",  # scatter of two channels (e.g. G-G)
+    "trackmap",  # mini track map colour-coded by a channel
+    "report",  # tabular summary (min/max/avg per sector)
 )
 
 
 # ---------------------------------------------------------------------------
 # Dataclasses
 # ---------------------------------------------------------------------------
+
 
 def _new_id() -> str:
     """Short, URL-safe component id (12 hex chars from uuid4)."""
@@ -79,8 +80,7 @@ class Component:
     def __post_init__(self) -> None:
         if self.type not in COMPONENT_TYPES:
             raise ValueError(
-                f"unknown component type {self.type!r}; "
-                f"expected one of {COMPONENT_TYPES}"
+                f"unknown component type {self.type!r}; expected one of {COMPONENT_TYPES}"
             )
         if not isinstance(self.channels, list):
             raise TypeError("Component.channels must be a list[str]")
@@ -125,7 +125,8 @@ class Worksheet:
             except (KeyError, TypeError, ValueError) as exc:
                 logger.warning(
                     "Skipping invalid component on worksheet %r: %s",
-                    raw.get("title"), exc,
+                    raw.get("title"),
+                    exc,
                 )
         return cls(title=str(raw.get("title", "")), components=comps)
 
@@ -155,9 +156,7 @@ class Workbook:
             )
         return cls(
             name=str(raw.get("name", "")),
-            worksheets=[
-                Worksheet.from_dict(w) for w in raw.get("worksheets", []) or []
-            ],
+            worksheets=[Worksheet.from_dict(w) for w in raw.get("worksheets", []) or []],
             schema_version=version,
         )
 
@@ -204,6 +203,7 @@ def user_workbooks_dir() -> Path:
         from PySide6.QtCore import QStandardPaths
     except Exception:  # pragma: no cover - PySide6 always present at runtime
         from .. import lfs_paths
+
         # Fallback for environments without Qt: drop next to QSettings ini.
         return Path.home() / ".config" / lfs_paths.QSETTINGS_ORG / "workbooks"
     base = QStandardPaths.writableLocation(QStandardPaths.AppConfigLocation)
@@ -395,15 +395,18 @@ def _default_workbook_factories() -> dict[str, callable]:
             ],
         ),
         "Driver Inputs": lambda: Workbook(
-            name="Driver Inputs", worksheets=[_driver_inputs()],
+            name="Driver Inputs",
+            worksheets=[_driver_inputs()],
         ),
         "Tyres": lambda: Workbook(name="Tyres", worksheets=[_tyres()]),
         "Suspension": lambda: Workbook(
-            name="Suspension", worksheets=[_suspension()],
+            name="Suspension",
+            worksheets=[_suspension()],
         ),
         "Brakes": lambda: Workbook(name="Brakes", worksheets=[_brakes()]),
         "Chassis / Aero": lambda: Workbook(
-            name="Chassis / Aero", worksheets=[_chassis()],
+            name="Chassis / Aero",
+            worksheets=[_chassis()],
         ),
         "Engine": lambda: Workbook(name="Engine", worksheets=[_engine()]),
     }
@@ -419,8 +422,7 @@ def builtin_template(name: str) -> Workbook:
     factories = _default_workbook_factories()
     if name not in factories:
         raise KeyError(
-            f"unknown built-in workbook template {name!r}; "
-            f"available: {builtin_template_names()}"
+            f"unknown built-in workbook template {name!r}; available: {builtin_template_names()}"
         )
     return factories[name]()
 

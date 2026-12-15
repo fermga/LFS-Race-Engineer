@@ -42,26 +42,26 @@ class LapRecord:
     """One completed lap (of a single PLID) with all derived metadata."""
 
     player_id: int
-    lap_index: int               # 1-based completion order
+    lap_index: int  # 1-based completion order
     lap_time_ms: int
     elapsed_time_ms: int | None = None
     split1_ms: int | None = None
     split2_ms: int | None = None
     split3_ms: int | None = None
     fuel_pct_end: float | None = None
-    fuel_pct_used: float | None = None       # vs previous lap (None for lap 1)
+    fuel_pct_used: float | None = None  # vs previous lap (None for lap 1)
     valid: bool = True
-    invalid_reason: str | None = None        # ground / wall / speeding / out_of_bounds
+    invalid_reason: str | None = None  # ground / wall / speeding / out_of_bounds
     invalid_speed_ms: float | None = None
-    obh_count: int = 0                       # object hits inside the lap window
+    obh_count: int = 0  # object hits inside the lap window
     tyre_compounds: tuple[int, int, int, int] | None = None  # RL,RR,FL,FR
     handicap_mass_kg: int | None = None
     handicap_t_res: int | None = None
     car_name: str | None = None
-    pit_stop_in_lap: bool = False             # IS_PIT seen during this lap
-    pit_work: tuple[str, ...] | None = None   # decoded PSE_* labels
-    pit_fuel_add: int | None = None           # IS_PIT raw fuel_add field
-    penalty_name: str | None = None           # active penalty after this lap
+    pit_stop_in_lap: bool = False  # IS_PIT seen during this lap
+    pit_work: tuple[str, ...] | None = None  # decoded PSE_* labels
+    pit_fuel_add: int | None = None  # IS_PIT raw fuel_add field
+    penalty_name: str | None = None  # active penalty after this lap
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -173,9 +173,7 @@ def build_lap_records(
     return records
 
 
-def dump_lap_records(
-    records: list[LapRecord], path: str | Path
-) -> int:
+def dump_lap_records(records: list[LapRecord], path: str | Path) -> int:
     """Write ``records`` to ``path`` as JSON. Returns row count."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)

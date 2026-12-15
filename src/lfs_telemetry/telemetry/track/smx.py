@@ -41,6 +41,7 @@ The parser is stdlib + numpy only. No Qt / scipy import here.
 Coordinate convention: world frame matches OutSim (X = east, Y = north,
 Z = up), in metres after the Q16.16 divide.
 """
+
 from __future__ import annotations
 
 import struct
@@ -69,21 +70,25 @@ TRI_BYTES = 8
 FIXED_POINT_DIVISOR = 65536.0  # Q16.16 — 1 m == 65536
 
 # Numpy dtypes for bulk-decoding point and triangle blocks. Little-endian.
-_POINT_DTYPE = np.dtype([
-    ("x",  "<i4"),
-    ("y",  "<i4"),
-    ("z",  "<i4"),
-    ("a",  "u1"),
-    ("r",  "u1"),
-    ("g",  "u1"),
-    ("b",  "u1"),
-])
-_TRI_DTYPE = np.dtype([
-    ("a",   "<u2"),
-    ("b",   "<u2"),
-    ("c",   "<u2"),
-    ("pad", "<u2"),
-])
+_POINT_DTYPE = np.dtype(
+    [
+        ("x", "<i4"),
+        ("y", "<i4"),
+        ("z", "<i4"),
+        ("a", "u1"),
+        ("r", "u1"),
+        ("g", "u1"),
+        ("b", "u1"),
+    ]
+)
+_TRI_DTYPE = np.dtype(
+    [
+        ("a", "<u2"),
+        ("b", "<u2"),
+        ("c", "<u2"),
+        ("pad", "<u2"),
+    ]
+)
 
 # Default SMX directory — the live LFS install path. Tests and dev tools
 # pass an explicit ``smx_dir`` when they need to point elsewhere.
@@ -98,13 +103,14 @@ class SmxObject:
     consumption :class:`SmxMesh` concatenates them and remembers each
     object's slice via ``vertex_start / vertex_end / tri_start / tri_end``.
     """
-    index: int                  # 0-based object index within the file
-    centre: np.ndarray          # shape (3,) — x, y, z (m)
+
+    index: int  # 0-based object index within the file
+    centre: np.ndarray  # shape (3,) — x, y, z (m)
     radius_m: float
-    vertex_start: int           # first vertex index in SmxMesh.vertices
-    vertex_end: int             # exclusive
-    tri_start: int              # first triangle index in SmxMesh.triangles
-    tri_end: int                # exclusive
+    vertex_start: int  # first vertex index in SmxMesh.vertices
+    vertex_end: int  # exclusive
+    tri_start: int  # first triangle index in SmxMesh.triangles
+    tri_end: int  # exclusive
 
     @property
     def num_points(self) -> int:
@@ -123,19 +129,19 @@ class SmxMesh:
     ``triangles`` indices are global (already offset across objects), so
     the mesh can be rendered as a single draw call.
     """
-    name: str                       # file stem (e.g. "Blackwood_3DH")
-    track_label: str                # the 32-char text from the header
+
+    name: str  # file stem (e.g. "Blackwood_3DH")
+    track_label: str  # the 32-char text from the header
     smx_version: int
     game_version: int
     game_revision: int
-    resolution: int                 # 0 high, 1 low
+    resolution: int  # 0 high, 1 low
     ground_rgb: tuple[int, int, int]
-    vertices: np.ndarray            # shape (V, 3)  float64 (m)
-    colors: np.ndarray              # shape (V, 4)  uint8 — A,R,G,B
-    triangles: np.ndarray           # shape (T, 3)  uint32 — global indices
+    vertices: np.ndarray  # shape (V, 3)  float64 (m)
+    colors: np.ndarray  # shape (V, 4)  uint8 — A,R,G,B
+    triangles: np.ndarray  # shape (T, 3)  uint32 — global indices
     objects: list[SmxObject] = field(default_factory=list)
-    cp_object_indices: np.ndarray = field(
-        default_factory=lambda: np.empty(0, dtype=np.int64))
+    cp_object_indices: np.ndarray = field(default_factory=lambda: np.empty(0, dtype=np.int64))
 
     @property
     def num_vertices(self) -> int:
@@ -166,6 +172,7 @@ class SmxMesh:
 # Parser
 # ---------------------------------------------------------------------------
 
+
 def parse_smx(path: str | Path) -> SmxMesh:
     """Parse an SMX file from disk."""
     p = Path(path)
@@ -191,8 +198,7 @@ def parse_smx_bytes(data: bytes, name: str = "") -> SmxMesh:
     if vcolours != 1:
         raise ValueError(f"SMX vertex_colours {vcolours} != 1")
 
-    track_label = data[16:48].split(b"\x00", 1)[0].decode(
-        "latin-1", errors="replace")
+    track_label = data[16:48].split(b"\x00", 1)[0].decode("latin-1", errors="replace")
     gr = data[48]
     gg = data[49]
     gb = data[50]
@@ -207,13 +213,11 @@ def parse_smx_bytes(data: bytes, name: str = "") -> SmxMesh:
     for _ in range(num_objects):
         if cursor + OBJECT_HEADER_BYTES > len(data):
             raise ValueError("SMX truncated inside object header")
-        cx, cy, cz, rad, np_, nt = struct.unpack_from(
-            "<iiiiII", data, cursor)
+        cx, cy, cz, rad, np_, nt = struct.unpack_from("<iiiiII", data, cursor)
         object_headers.append((cx, cy, cz, rad, int(np_), int(nt)))
         cursor += OBJECT_HEADER_BYTES + np_ * POINT_BYTES + nt * TRI_BYTES
     if cursor > len(data):
-        raise ValueError(
-            f"SMX truncated: would need {cursor} B, have {len(data)}")
+        raise ValueError(f"SMX truncated: would need {cursor} B, have {len(data)}")
 
     # Total counts.
     total_v = sum(h[4] for h in object_headers)
@@ -232,43 +236,46 @@ def parse_smx_bytes(data: bytes, name: str = "") -> SmxMesh:
 
         # --- vertices ---
         if np_:
-            pts = np.frombuffer(
-                data, dtype=_POINT_DTYPE, count=np_, offset=cursor)
-            vertices[vcur:vcur + np_, 0] = pts["x"] / FIXED_POINT_DIVISOR
-            vertices[vcur:vcur + np_, 1] = pts["y"] / FIXED_POINT_DIVISOR
-            vertices[vcur:vcur + np_, 2] = pts["z"] / FIXED_POINT_DIVISOR
-            colors[vcur:vcur + np_, 0] = pts["a"]
-            colors[vcur:vcur + np_, 1] = pts["r"]
-            colors[vcur:vcur + np_, 2] = pts["g"]
-            colors[vcur:vcur + np_, 3] = pts["b"]
+            pts = np.frombuffer(data, dtype=_POINT_DTYPE, count=np_, offset=cursor)
+            vertices[vcur : vcur + np_, 0] = pts["x"] / FIXED_POINT_DIVISOR
+            vertices[vcur : vcur + np_, 1] = pts["y"] / FIXED_POINT_DIVISOR
+            vertices[vcur : vcur + np_, 2] = pts["z"] / FIXED_POINT_DIVISOR
+            colors[vcur : vcur + np_, 0] = pts["a"]
+            colors[vcur : vcur + np_, 1] = pts["r"]
+            colors[vcur : vcur + np_, 2] = pts["g"]
+            colors[vcur : vcur + np_, 3] = pts["b"]
         cursor += np_ * POINT_BYTES
 
         # --- triangles --- (local 0..np_-1 indices → offset by vcur)
         if nt:
-            tris = np.frombuffer(
-                data, dtype=_TRI_DTYPE, count=nt, offset=cursor)
+            tris = np.frombuffer(data, dtype=_TRI_DTYPE, count=nt, offset=cursor)
             # Validate before offsetting so callers see clear errors.
-            local_max = max(int(tris["a"].max()),
-                            int(tris["b"].max()),
-                            int(tris["c"].max())) if nt else -1
+            local_max = (
+                max(int(tris["a"].max()), int(tris["b"].max()), int(tris["c"].max())) if nt else -1
+            )
             if local_max >= np_:
                 raise ValueError(
-                    f"SMX object {i}: triangle index {local_max} "
-                    f"out of range (num_points={np_})")
-            triangles[tcur:tcur + nt, 0] = tris["a"].astype(np.uint32) + vcur
-            triangles[tcur:tcur + nt, 1] = tris["b"].astype(np.uint32) + vcur
-            triangles[tcur:tcur + nt, 2] = tris["c"].astype(np.uint32) + vcur
+                    f"SMX object {i}: triangle index {local_max} out of range (num_points={np_})"
+                )
+            triangles[tcur : tcur + nt, 0] = tris["a"].astype(np.uint32) + vcur
+            triangles[tcur : tcur + nt, 1] = tris["b"].astype(np.uint32) + vcur
+            triangles[tcur : tcur + nt, 2] = tris["c"].astype(np.uint32) + vcur
         cursor += nt * TRI_BYTES
 
-        objects.append(SmxObject(
-            index=i,
-            centre=np.array([cx / FIXED_POINT_DIVISOR,
-                             cy / FIXED_POINT_DIVISOR,
-                             cz / FIXED_POINT_DIVISOR], dtype=np.float64),
-            radius_m=float(rad) / FIXED_POINT_DIVISOR,
-            vertex_start=vcur, vertex_end=vcur + np_,
-            tri_start=tcur, tri_end=tcur + nt,
-        ))
+        objects.append(
+            SmxObject(
+                index=i,
+                centre=np.array(
+                    [cx / FIXED_POINT_DIVISOR, cy / FIXED_POINT_DIVISOR, cz / FIXED_POINT_DIVISOR],
+                    dtype=np.float64,
+                ),
+                radius_m=float(rad) / FIXED_POINT_DIVISOR,
+                vertex_start=vcur,
+                vertex_end=vcur + np_,
+                tri_start=tcur,
+                tri_end=tcur + nt,
+            )
+        )
         vcur += np_
         tcur += nt
 
@@ -282,9 +289,9 @@ def parse_smx_bytes(data: bytes, name: str = "") -> SmxMesh:
             # SMX exporters skip it. The mesh itself is already parsed.
             cp_indices = np.empty(0, dtype=np.int64)
         else:
-            cp_indices = np.frombuffer(
-                data, dtype="<i4", count=num_cp, offset=cursor
-            ).astype(np.int64)
+            cp_indices = np.frombuffer(data, dtype="<i4", count=num_cp, offset=cursor).astype(
+                np.int64
+            )
 
     return SmxMesh(
         name=name,
@@ -305,6 +312,7 @@ def parse_smx_bytes(data: bytes, name: str = "") -> SmxMesh:
 # ---------------------------------------------------------------------------
 # File-system helpers
 # ---------------------------------------------------------------------------
+
 
 def list_smx_files(smx_dir: str | Path | None = None) -> list[Path]:
     """List ``*.smx`` files in ``smx_dir`` (defaults to ``DEFAULT_SMX_DIR``)."""
@@ -363,6 +371,7 @@ def find_smx_for_track(
 # Silhouette / elevation helpers
 # ---------------------------------------------------------------------------
 
+
 def elevation_envelope(
     mesh: SmxMesh,
     centreline_xy: np.ndarray,
@@ -410,12 +419,14 @@ def elevation_envelope(
     verts = mesh.vertices
     try:
         from scipy.spatial import cKDTree  # type: ignore
+
         tree = cKDTree(centreline_xy)
         dist, idx = tree.query(verts[:, :2], k=1)
-    except ImportError:                         # pragma: no cover
+    except ImportError:  # pragma: no cover
         # Vectorised fallback: O(V × N). Acceptable for N < ~1000.
-        d2 = ((verts[:, None, 0] - centreline_xy[None, :, 0]) ** 2
-              + (verts[:, None, 1] - centreline_xy[None, :, 1]) ** 2)
+        d2 = (verts[:, None, 0] - centreline_xy[None, :, 0]) ** 2 + (
+            verts[:, None, 1] - centreline_xy[None, :, 1]
+        ) ** 2
         idx = d2.argmin(axis=1)
         dist = np.sqrt(d2[np.arange(verts.shape[0]), idx])
 
@@ -470,8 +481,7 @@ def cross_section_at(
     dy = mesh.vertices[:, 1] - float(centre_xy[1])
     s_along = dx * tx + dy * ty
     t_perp = dx * nx + dy * ny
-    mask = (np.abs(s_along) <= 0.5 * slice_thickness_m) \
-        & (np.abs(t_perp) <= half_width_m)
+    mask = (np.abs(s_along) <= 0.5 * slice_thickness_m) & (np.abs(t_perp) <= half_width_m)
     if not mask.any():
         return np.empty((0, 2))
     out = np.column_stack((t_perp[mask], mesh.vertices[mask, 2]))

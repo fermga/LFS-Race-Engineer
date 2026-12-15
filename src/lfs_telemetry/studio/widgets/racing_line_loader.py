@@ -136,9 +136,7 @@ def load_racing_line(
     )
 
 
-def find_racing_line_for_track(
-    racing_lines_dir: Path | str, track: str | None
-) -> RacingLine:
+def find_racing_line_for_track(racing_lines_dir: Path | str, track: str | None) -> RacingLine:
     """Locate ``<racing_lines_dir>/<TRACK>_racing.csv`` and load it."""
     if not track:
         return RacingLine.empty()
@@ -146,9 +144,9 @@ def find_racing_line_for_track(
     candidate = base / f"{track}_racing.csv"
     if not candidate.exists():
         _LOG.debug(
-            "racing line missing for track %s (looked at %s); "
-            "no reference centreline available",
-            track, candidate,
+            "racing line missing for track %s (looked at %s); no reference centreline available",
+            track,
+            candidate,
         )
     return load_racing_line(candidate)
 

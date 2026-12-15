@@ -18,6 +18,7 @@ fine tuning lives in :data:`OVERLAY_CONFIG_FILENAME`
 (``config/track_overlays.json``) — every field is optional and falls
 back to :data:`DEFAULT_CALIBRATION`.
 """
+
 from __future__ import annotations
 
 import json
@@ -68,6 +69,7 @@ class OverlayCalibration:
         Reserved for future use; ignored for now (LFS maps are
         rendered with the same compass rose as the world axes).
     """
+
     fill_fraction: float = 0.60
     scale: float = 1.0
     dx_m: float = 0.0
@@ -176,9 +178,7 @@ def user_overlay_config_path() -> Path:
         root = Path.home() / "Library" / "Application Support" / _USER_DIRNAME
     else:
         xdg = os.environ.get("XDG_CONFIG_HOME")
-        root = (
-            Path(xdg) if xdg else Path.home() / ".config"
-        ) / _USER_DIRNAME
+        root = (Path(xdg) if xdg else Path.home() / ".config") / _USER_DIRNAME
     return root / OVERLAY_CONFIG_FILENAME
 
 
@@ -233,10 +233,7 @@ def load_overlay_calibrations(
     if path is not None:
         candidates = [path]
     else:
-        candidates = [
-            d / OVERLAY_CONFIG_FILENAME
-            for d in candidate_overlay_config_dirs()
-        ]
+        candidates = [d / OVERLAY_CONFIG_FILENAME for d in candidate_overlay_config_dirs()]
     for cand in candidates:
         if cand is None or not cand.exists():
             continue
@@ -253,7 +250,8 @@ def load_overlay_calibrations(
 
 
 def save_user_overlay_calibration(
-    env: str, calibration: OverlayCalibration,
+    env: str,
+    calibration: OverlayCalibration,
 ) -> Path:
     """Persist *calibration* for *env* to :func:`user_overlay_config_path`.
 
@@ -268,11 +266,7 @@ def save_user_overlay_calibration(
         try:
             existing = json.loads(path.read_text(encoding="utf-8"))
             if isinstance(existing, dict):
-                raw = {
-                    str(k).upper(): v
-                    for k, v in existing.items()
-                    if isinstance(v, dict)
-                }
+                raw = {str(k).upper(): v for k, v in existing.items() if isinstance(v, dict)}
         except json.JSONDecodeError:
             # Corrupted file: start over rather than refuse to save.
             raw = {}
@@ -286,7 +280,8 @@ def save_user_overlay_calibration(
     }
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(
-        json.dumps(raw, indent=2, sort_keys=True), encoding="utf-8",
+        json.dumps(raw, indent=2, sort_keys=True),
+        encoding="utf-8",
     )
     os.replace(tmp, path)
     return path
@@ -304,6 +299,7 @@ class OverlayExtent:
     The image, after the optional Y-flip, occupies the rectangle
     ``[x0, x0 + width] × [y0, y0 + height]`` in LFS world meters.
     """
+
     x0_m: float
     y0_m: float
     width_m: float

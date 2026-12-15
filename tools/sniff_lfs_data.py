@@ -1,4 +1,5 @@
 """Quick header sniffer for LFS data files."""
+
 from pathlib import Path
 
 paths = [

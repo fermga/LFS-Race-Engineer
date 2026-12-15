@@ -122,19 +122,28 @@ class CaptureRunner:
         frozen = bool(getattr(sys, "frozen", False))
         if frozen:
             argv: list[str] = [
-                "--cli", "capture", str(out_path),
+                "--cli",
+                "capture",
+                str(out_path),
             ]
         else:
             argv = [
-                "-m", "lfs_telemetry.cli",
-                "capture", str(out_path),
+                "-m",
+                "lfs_telemetry.cli",
+                "capture",
+                str(out_path),
             ]
         argv += [
-            "--insim-host", str(insim_host or "127.0.0.1"),
-            "--insim-port", str(int(insim_port)),
-            "--outsim-port", str(int(outsim_port)),
-            "--outgauge-port", str(int(outgauge_port)),
-            "--warmup-laps", str(max(0, int(warmup_laps))),
+            "--insim-host",
+            str(insim_host or "127.0.0.1"),
+            "--insim-port",
+            str(int(insim_port)),
+            "--outsim-port",
+            str(int(outsim_port)),
+            "--outgauge-port",
+            str(int(outgauge_port)),
+            "--warmup-laps",
+            str(max(0, int(warmup_laps))),
         ]
         if seconds and seconds > 0:
             argv += ["--seconds", str(float(seconds))]
@@ -170,9 +179,7 @@ class CaptureRunner:
             # New process group lets us send CTRL_BREAK_EVENT just to the
             # child (translated to KeyboardInterrupt inside the capture
             # coroutine, which then writes the CSVs cleanly).
-            creationflags = getattr(
-                subprocess, "CREATE_NEW_PROCESS_GROUP", 0
-            )
+            creationflags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
 
         with self._lock:
             self._log.clear()

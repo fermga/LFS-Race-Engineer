@@ -100,20 +100,14 @@ def _build_standings(
     # arclength table is available.
     # ------------------------------------------------------------------
     progress_m: dict[int, float] = {}
-    if (
-        session_mode == "race"
-        and node_to_s_m
-        and track_length_m > 0.0
-    ):
+    if session_mode == "race" and node_to_s_m and track_length_m > 0.0:
         n_nodes = len(node_to_s_m)
         for c in ordered:
             try:
                 s = float(node_to_s_m[int(c.node) % n_nodes])
             except (IndexError, TypeError, ValueError):
                 s = 0.0
-            progress_m[c.player_id] = (
-                float(c.lap) * track_length_m + s
-            )
+            progress_m[c.player_id] = float(c.lap) * track_length_m + s
 
     best_lap_for: dict[int, int | None] = {}
     for c in ordered:
@@ -140,15 +134,9 @@ def _build_standings(
         in_pit_map[int(plid_key)] = int(fact) != 0
 
     leader = ordered[0] if ordered else None
-    leader_progress = (
-        progress_m.get(leader.player_id) if leader is not None else None
-    )
-    leader_best = (
-        best_lap_for.get(leader.player_id) if leader is not None else None
-    )
-    leader_speed_ms = (
-        float(leader.speed_ms) if leader is not None else 0.0
-    )
+    leader_progress = progress_m.get(leader.player_id) if leader is not None else None
+    leader_best = best_lap_for.get(leader.player_id) if leader is not None else None
+    leader_speed_ms = float(leader.speed_ms) if leader is not None else 0.0
 
     out: list[dict[str, Any]] = []
     prev_progress: float | None = None
@@ -165,9 +153,7 @@ def _build_standings(
             "best_lap_ms": int(best) if best is not None else None,
             "speed_kmh": round(float(c.speed_ms) * SPEED_MS_TO_KMH, 1),
             "rank_mode": session_mode,
-            "view": (
-                view_plid is not None and c.player_id == view_plid
-            ),
+            "view": (view_plid is not None and c.player_id == view_plid),
             "gap_to_leader_m": None,
             "gap_to_leader_s": None,
             "gap_to_leader_ms": None,
@@ -183,25 +169,15 @@ def _build_standings(
             if this_progress is not None and c.player_id != leader.player_id:
                 gap_m = max(0.0, leader_progress - this_progress)
                 entry["gap_to_leader_m"] = round(gap_m, 1)
-                laps_down = int(gap_m // track_length_m) if (
-                    track_length_m > 0.0
-                ) else 0
+                laps_down = int(gap_m // track_length_m) if (track_length_m > 0.0) else 0
                 entry["laps_down"] = laps_down
-                ref_speed = (
-                    leader_speed_ms
-                    if leader_speed_ms > 0.5
-                    else float(c.speed_ms)
-                )
+                ref_speed = leader_speed_ms if leader_speed_ms > 0.5 else float(c.speed_ms)
                 if ref_speed > 0.5 and laps_down == 0:
                     entry["gap_to_leader_s"] = round(gap_m / ref_speed, 2)
                 if prev_progress is not None:
                     int_m = max(0.0, prev_progress - this_progress)
                     entry["interval_m"] = round(int_m, 1)
-                    ref_speed_p = (
-                        prev_speed_ms
-                        if prev_speed_ms > 0.5
-                        else float(c.speed_ms)
-                    )
+                    ref_speed_p = prev_speed_ms if prev_speed_ms > 0.5 else float(c.speed_ms)
                     if ref_speed_p > 0.5 and int_m < track_length_m:
                         entry["interval_s"] = round(int_m / ref_speed_p, 2)
             prev_progress = this_progress
@@ -257,9 +233,7 @@ class RadarCar:
         }
 
 
-def project_to_local(
-    view: CompCar, other: CompCar
-) -> tuple[float, float]:
+def project_to_local(view: CompCar, other: CompCar) -> tuple[float, float]:
     """Re-exported from :mod:`lfs_telemetry.telemetry.heading`.
 
     Kept here for backward compatibility with callers (and tests) that
@@ -269,35 +243,42 @@ def project_to_local(
     only needs to happen in one place.
     """
     from .heading import project_to_local as _impl
+
     return _impl(view, other)
 
 
-def build_radar_cars(
-    view: CompCar, cars: Iterable[CompCar]
-) -> list[RadarCar]:
+def build_radar_cars(view: CompCar, cars: Iterable[CompCar]) -> list[RadarCar]:
     """Project every car (including ``view``) into the view-local frame."""
     out: list[RadarCar] = []
     for c in cars:
         if c is view or c.player_id == view.player_id:
-            out.append(RadarCar(
-                plid=c.player_id, x_local_m=0.0, y_local_m=0.0,
-                distance_m=0.0,
-                relative_speed_ms=0.0,
-                is_view=True,
-                node=int(c.node),
-                lap=int(c.lap),
-            ))
+            out.append(
+                RadarCar(
+                    plid=c.player_id,
+                    x_local_m=0.0,
+                    y_local_m=0.0,
+                    distance_m=0.0,
+                    relative_speed_ms=0.0,
+                    is_view=True,
+                    node=int(c.node),
+                    lap=int(c.lap),
+                )
+            )
             continue
         x_l, y_l = project_to_local(view, c)
         d = math.hypot(x_l, y_l)
-        out.append(RadarCar(
-            plid=c.player_id, x_local_m=x_l, y_local_m=y_l,
-            distance_m=d,
-            relative_speed_ms=c.speed_ms - view.speed_ms,
-            is_view=False,
-            node=int(c.node),
-            lap=int(c.lap),
-        ))
+        out.append(
+            RadarCar(
+                plid=c.player_id,
+                x_local_m=x_l,
+                y_local_m=y_l,
+                distance_m=d,
+                relative_speed_ms=c.speed_ms - view.speed_ms,
+                is_view=False,
+                node=int(c.node),
+                lap=int(c.lap),
+            )
+        )
     return out
 
 
@@ -362,26 +343,22 @@ def build_snapshot(
         "last_lap_ms": None,
         "best_lap_ms": None,
         "delta_vs_best_ms": None,
-        "predicted_lap_ms": (
-            int(predicted_lap_ms) if predicted_lap_ms is not None else None
-        ),
+        "predicted_lap_ms": (int(predicted_lap_ms) if predicted_lap_ms is not None else None),
         "spb_ms": int(spb_ms) if spb_ms is not None else None,
         "fuel_laps_remaining": (
-            round(float(fuel_laps_remaining), 2)
-            if fuel_laps_remaining is not None else None
+            round(float(fuel_laps_remaining), 2) if fuel_laps_remaining is not None else None
         ),
         "fuel_burn_pct_per_lap": (
-            round(float(fuel_burn_pct_per_lap), 3)
-            if fuel_burn_pct_per_lap is not None else None
+            round(float(fuel_burn_pct_per_lap), 3) if fuel_burn_pct_per_lap is not None else None
         ),
         "ghost_node": int(ghost_node) if ghost_node is not None else None,
         "view_pit_limiter": (
-            bool(last_sample_pit_limiter)
-            if last_sample_pit_limiter is not None else None
+            bool(last_sample_pit_limiter) if last_sample_pit_limiter is not None else None
         ),
         "speed_delta_kmh_vs_best": (
             round(float(speed_delta_ms_vs_best) * SPEED_MS_TO_KMH, 2)
-            if speed_delta_ms_vs_best is not None else None
+            if speed_delta_ms_vs_best is not None
+            else None
         ),
         "lap_averages_ms": {"stint": None, "clean": None, "total": None},
         "track": None,
@@ -417,9 +394,7 @@ def build_snapshot(
     if last_sample_max_slip is not None:
         snap["view_max_slip"] = round(float(last_sample_max_slip), 3)
     if last_sample_max_slip_ratio is not None:
-        snap["view_max_slip_ratio"] = round(
-            float(last_sample_max_slip_ratio), 3
-        )
+        snap["view_max_slip_ratio"] = round(float(last_sample_max_slip_ratio), 3)
     if last_sample_tyres:
         tyres: list[dict[str, Any]] = []
         for row in last_sample_tyres:
@@ -429,31 +404,38 @@ def build_snapshot(
                         "corner": str(row.get("corner") or "?"),
                         "temp_c": (
                             round(float(row.get("temp_c")), 1)
-                            if row.get("temp_c") is not None else None
+                            if row.get("temp_c") is not None
+                            else None
                         ),
                         "slip_frac": (
                             round(float(row.get("slip_frac")), 3)
-                            if row.get("slip_frac") is not None else None
+                            if row.get("slip_frac") is not None
+                            else None
                         ),
                         "slip_ratio": (
                             round(float(row.get("slip_ratio")), 3)
-                            if row.get("slip_ratio") is not None else None
+                            if row.get("slip_ratio") is not None
+                            else None
                         ),
                         "load_n": (
                             round(float(row.get("load_n")), 1)
-                            if row.get("load_n") is not None else None
+                            if row.get("load_n") is not None
+                            else None
                         ),
                         "tan_slip": (
                             round(float(row.get("tan_slip")), 4)
-                            if row.get("tan_slip") is not None else None
+                            if row.get("tan_slip") is not None
+                            else None
                         ),
                         "fx_n": (
                             round(float(row.get("fx_n")), 1)
-                            if row.get("fx_n") is not None else None
+                            if row.get("fx_n") is not None
+                            else None
                         ),
                         "fy_n": (
                             round(float(row.get("fy_n")), 1)
-                            if row.get("fy_n") is not None else None
+                            if row.get("fy_n") is not None
+                            else None
                         ),
                         "touching": bool(row.get("touching", False)),
                     }
@@ -489,13 +471,8 @@ def build_snapshot(
             # distance to start/finish rather than pace vs PB. The
             # real, node-interpolated delta is supplied by the caller
             # via ``delta_to_best_ms`` (computed by NodeDeltaTracker).
-            pit_in_laps = [
-                p.laps_done for p in ctx.pit_stops
-                if p.player_id == plid
-            ]
-            snap["lap_averages_ms"] = compute_lap_averages(
-                laps, pit_in_laps
-            )
+            pit_in_laps = [p.laps_done for p in ctx.pit_stops if p.player_id == plid]
+            snap["lap_averages_ms"] = compute_lap_averages(laps, pit_in_laps)
     # Per-node interpolated delta vs PB (Detect&Monitor-style). The
     # capture loop feeds this from :class:`NodeDeltaTracker` and only
     # when IS_MCI + view_player_id are both available; otherwise the
@@ -525,7 +502,8 @@ def build_snapshot(
             snap["view_heading_rad"] = round(float(view.heading_rad), 4)
             snap["view_node"] = int(view.node)
             traffic = _build_snapshot(
-                view, mci.cars,
+                view,
+                mci.cars,
                 node_to_s_m=node_to_s_m,
                 track_length_m=track_length_m,
             )
@@ -542,9 +520,7 @@ def build_snapshot(
                 "yellow_flag": traffic.yellow_flag_active,
                 "num_cars": traffic.num_cars,
             }
-            snap["cars"] = [
-                c.to_dict() for c in build_radar_cars(view, mci.cars)
-            ]
+            snap["cars"] = [c.to_dict() for c in build_radar_cars(view, mci.cars)]
             snap["cars_world"] = [
                 {
                     "plid": int(c.player_id),
@@ -567,9 +543,7 @@ def write_snapshot_atomic(path: Path, snap: dict[str, Any]) -> None:
     catching a half-written line.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(
-        prefix=path.name + ".", suffix=".tmp", dir=str(path.parent)
-    )
+    fd, tmp_name = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=str(path.parent))
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             json.dump(snap, fh, separators=(",", ":"))

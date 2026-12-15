@@ -27,6 +27,7 @@ This is **not** a minimum-curvature optimal trajectory — that would
 require a constrained QP over the lateral offsets. It is a sensible
 visual reference and a starting point for the velocity profile.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -114,8 +115,7 @@ def compute_target_speed(
         denom = 1.0 - mu_lat_aero_k * g * radius
         v_corner = np.where(
             denom > 1e-6,
-            np.sqrt(np.maximum(mu_lat * g * radius / np.maximum(denom, 1e-6),
-                               0.0)),
+            np.sqrt(np.maximum(mu_lat * g * radius / np.maximum(denom, 1e-6), 0.0)),
             v_cap_ms,
         )
     else:
@@ -135,15 +135,13 @@ def compute_target_speed(
     iters = 2 if closed else 1
     for _ in range(iters):
         for i in range(n - 2, -1, -1):
-            v_brake[i] = min(v_brake[i],
-                             np.sqrt(v_brake[i + 1] ** 2 + 2 * a_long * ds[i]))
+            v_brake[i] = min(v_brake[i], np.sqrt(v_brake[i + 1] ** 2 + 2 * a_long * ds[i]))
 
     # --- Forward pass (traction).
     v_acc = v_brake.copy()
     for _ in range(iters):
         for i in range(1, n):
-            v_acc[i] = min(v_acc[i],
-                           np.sqrt(v_acc[i - 1] ** 2 + 2 * a_long * ds[i - 1]))
+            v_acc[i] = min(v_acc[i], np.sqrt(v_acc[i - 1] ** 2 + 2 * a_long * ds[i - 1]))
 
     return v_acc
 
@@ -156,9 +154,10 @@ def compute_target_speed(
 @dataclass(slots=True)
 class RacingLine:
     """Per-node racing-line offset and absolute (X, Y) coordinates."""
+
     profile: TrackProfile
-    offset_m: np.ndarray            # (N,) lateral offset; +left, -right
-    line_xy: np.ndarray             # (N, 2)
+    offset_m: np.ndarray  # (N,) lateral offset; +left, -right
+    line_xy: np.ndarray  # (N, 2)
 
 
 def compute_geometric_line(
@@ -188,8 +187,7 @@ def compute_geometric_line(
 
     if not segments:
         line_xy = profile.pos[:, :2].copy()
-        return RacingLine(profile=profile,
-                          offset_m=np.zeros(n), line_xy=line_xy)
+        return RacingLine(profile=profile, offset_m=np.zeros(n), line_xy=line_xy)
 
     # Pin offsets at segment start/middle/end for turn segments.
     for seg in segments:
@@ -222,8 +220,7 @@ def compute_geometric_line(
 
     # Smooth to remove kinks (units = nodes, not metres).
     if smooth_nodes > 0:
-        offsets = gaussian_filter1d(offsets, sigma=float(smooth_nodes),
-                                    mode="nearest")
+        offsets = gaussian_filter1d(offsets, sigma=float(smooth_nodes), mode="nearest")
 
     # Re-clip after smoothing.
     offsets = np.clip(offsets, -max_offset, max_offset)
@@ -262,8 +259,7 @@ def compute_knw_line(
     n = int(profile.s.size)
     if n < 2 or not knw.segments:
         line_xy = profile.pos[:, :2].copy()
-        return RacingLine(profile=profile,
-                          offset_m=np.zeros(n), line_xy=line_xy)
+        return RacingLine(profile=profile, offset_m=np.zeros(n), line_xy=line_xy)
 
     half_w = profile.width / 2.0
     max_offset = np.maximum(half_w - edge_margin_m, 0.0)
@@ -302,8 +298,7 @@ def compute_knw_line(
         offsets = np.interp(s, a_s, a_o)
 
     if smooth_nodes > 0:
-        offsets = gaussian_filter1d(offsets, sigma=float(smooth_nodes),
-                                    mode="wrap")
+        offsets = gaussian_filter1d(offsets, sigma=float(smooth_nodes), mode="wrap")
 
     offsets = np.clip(offsets, -max_offset, max_offset)
     left_n = _unit_normals_xy(profile)

@@ -62,14 +62,26 @@ def test_hlvc_name():
 def test_object_hit_parse():
     payload = struct.pack(
         "<BBBB HH BBBB hh HH BBBB",
-        6, 51, 0, 7,                # Size/4=6, Type=ISP_OBH, ReqI=0, PLID=7
+        6,
+        51,
+        0,
+        7,  # Size/4=6, Type=ISP_OBH, ReqI=0, PLID=7
         # SpClose is 12 bits; 10 units == 1 m/s per InSim.txt v10.
         # 150 -> 15.0 m/s. Top nibble is OBH flag bits, leave zero here.
-        150, 1234,
-        128, 64, 25, 0,             # CarContOBJ Direction, Heading, Speed, Zb
-        100, -50,                   # contact X/Y * 16
-        300 * 16, 200 * 16,         # map X/Y in 1/16 m
-        4, 0, 17, 0x05,             # Zbyte, Sp1, Index, OBHFlags
+        150,
+        1234,
+        128,
+        64,
+        25,
+        0,  # CarContOBJ Direction, Heading, Speed, Zb
+        100,
+        -50,  # contact X/Y * 16
+        300 * 16,
+        200 * 16,  # map X/Y in 1/16 m
+        4,
+        0,
+        17,
+        0x05,  # Zbyte, Sp1, Index, OBHFlags
     )
     pkt = InSimObjectHit.parse(payload)
     assert pkt.player_id == 7
@@ -86,9 +98,18 @@ def test_node_lap_parse():
     # Header: Size/4=4, Type=ISP_NLP=37, ReqI=0, NumP=2, then 2*NodeLap(6).
     payload = struct.pack(
         "<BBBB HHBB HHBB",
-        4, 37, 0, 2,
-        100, 5, 1, 1,
-        110, 5, 2, 2,
+        4,
+        37,
+        0,
+        2,
+        100,
+        5,
+        1,
+        1,
+        110,
+        5,
+        2,
+        2,
     )
     pkt = InSimNodeLap.parse(payload)
     assert len(pkt.entries) == 2
@@ -103,14 +124,12 @@ def test_mci_parse_binary_header_offsets():
     # IS_MCI packet. Real LFS layout: Size, Type, ReqI, NumC then the
     # CompCar array at offset 4. Total size = 4 + NumC*28.
     numc = 2
-    car0 = struct.pack("<HHBBBB iii HHHh",
-                       100, 3, 1, 1, 0, 0,
-                       1 << 16, 2 << 16, 3 << 16,
-                       3276, 0, 0, 0)  # ~10 m/s
-    car1 = struct.pack("<HHBBBB iii HHHh",
-                       110, 3, 2, 2, 0, 0,
-                       4 << 16, 5 << 16, 6 << 16,
-                       6553, 0, 0, 0)  # ~20 m/s
+    car0 = struct.pack(
+        "<HHBBBB iii HHHh", 100, 3, 1, 1, 0, 0, 1 << 16, 2 << 16, 3 << 16, 3276, 0, 0, 0
+    )  # ~10 m/s
+    car1 = struct.pack(
+        "<HHBBBB iii HHHh", 110, 3, 2, 2, 0, 0, 4 << 16, 5 << 16, 6 << 16, 6553, 0, 0, 0
+    )  # ~20 m/s
     size = 4 + numc * 28
     payload = struct.pack("<BBBB", size // 4, 38, 0, numc) + car0 + car1
     assert len(payload) == size
@@ -128,26 +147,53 @@ def test_mci_parse_binary_header_offsets():
 
 
 def _make_lap(plid: int, lap_ms: int, etime: int, fuel200: int) -> InSimLap:
-    return InSimLap(player_id=plid, laps_done=1, lap_time_ms=lap_ms,
-                    elapsed_time_ms=etime, flags=0, penalty=0,
-                    num_stops=0, fuel200=fuel200)
+    return InSimLap(
+        player_id=plid,
+        laps_done=1,
+        lap_time_ms=lap_ms,
+        elapsed_time_ms=etime,
+        flags=0,
+        penalty=0,
+        num_stops=0,
+        fuel200=fuel200,
+    )
 
 
 def _make_split(plid: int, split: int, ms: int) -> InSimSplit:
-    return InSimSplit(player_id=plid, split_time_ms=ms, elapsed_time_ms=ms,
-                      split=split, penalty=0, num_stops=0, fuel200=0)
+    return InSimSplit(
+        player_id=plid,
+        split_time_ms=ms,
+        elapsed_time_ms=ms,
+        split=split,
+        penalty=0,
+        num_stops=0,
+        fuel200=0,
+    )
 
 
 def test_race_context_lap_history():
     ctx = RaceContext()
     ctx.view_player_id = 1
     ctx.players[1] = InSimNewPlayer(
-        player_id=1, connection_id=0, player_type=0, flags=0,
-        player_name="x", plate="", car_name="FOX", skin_name="",
+        player_id=1,
+        connection_id=0,
+        player_type=0,
+        flags=0,
+        player_name="x",
+        plate="",
+        car_name="FOX",
+        skin_name="",
         tyres=(2, 2, 2, 2),
-        handicap_mass_kg=0, handicap_t_res=0, model=0, passengers=0,
-        rear_wheel_adjust=0, front_wheel_adjust=0,
-        set_flags=0, num_in_race=1, config=0, fuel_pct=80,
+        handicap_mass_kg=0,
+        handicap_t_res=0,
+        model=0,
+        passengers=0,
+        rear_wheel_adjust=0,
+        front_wheel_adjust=0,
+        set_flags=0,
+        num_in_race=1,
+        config=0,
+        fuel_pct=80,
     )
     # First lap: splits then lap.
     ctx.update(_make_split(1, 1, 30000))
@@ -168,16 +214,30 @@ def test_race_context_obh_and_hlv_history():
     ctx = RaceContext()
     ctx.view_player_id = 3
     obh = InSimObjectHit(
-        player_id=3, closing_speed_ms=10.0, time_ms=1000,
-        contact_direction_rad=0.0, contact_heading_rad=0.0,
-        contact_speed_ms=20, contact_x_m=0.0, contact_y_m=0.0,
-        map_x_m=10.0, map_y_m=20.0, map_z_m=0.5,
-        object_index=1, flags=1,
+        player_id=3,
+        closing_speed_ms=10.0,
+        time_ms=1000,
+        contact_direction_rad=0.0,
+        contact_heading_rad=0.0,
+        contact_speed_ms=20,
+        contact_x_m=0.0,
+        contact_y_m=0.0,
+        map_x_m=10.0,
+        map_y_m=20.0,
+        map_z_m=0.5,
+        object_index=1,
+        flags=1,
     )
-    hlv = InSimHotLapValid(player_id=3, hlvc=HLVC_WALL,
-                           time_ms=2000,
-                           car_speed_ms=42.0, car_direction_rad=0.0,
-                           car_heading_rad=0.0, car_x_m=0.0, car_y_m=0.0)
+    hlv = InSimHotLapValid(
+        player_id=3,
+        hlvc=HLVC_WALL,
+        time_ms=2000,
+        car_speed_ms=42.0,
+        car_direction_rad=0.0,
+        car_heading_rad=0.0,
+        car_x_m=0.0,
+        car_y_m=0.0,
+    )
     ctx.update(obh)
     ctx.update(hlv)
     assert len(ctx.obh_events) == 1
@@ -189,18 +249,48 @@ def test_race_context_mci_traffic():
     ctx = RaceContext()
     ctx.view_player_id = 1
     cars = [
-        CompCar(node=10, lap=1, player_id=2, position=1, info=0,
-                x_m=100.0, y_m=0.0, z_m=0.0,
-                speed_ms=55.0, direction_rad=0.0,
-                heading_rad=0.0, ang_vel_rads=0.0),
-        CompCar(node=10, lap=1, player_id=1, position=2, info=CCI_BLUE,
-                x_m=70.0, y_m=0.0, z_m=0.0,
-                speed_ms=50.0, direction_rad=0.0,
-                heading_rad=0.0, ang_vel_rads=0.0),
-        CompCar(node=10, lap=1, player_id=3, position=3, info=0,
-                x_m=40.0, y_m=0.0, z_m=0.0,
-                speed_ms=48.0, direction_rad=0.0,
-                heading_rad=0.0, ang_vel_rads=0.0),
+        CompCar(
+            node=10,
+            lap=1,
+            player_id=2,
+            position=1,
+            info=0,
+            x_m=100.0,
+            y_m=0.0,
+            z_m=0.0,
+            speed_ms=55.0,
+            direction_rad=0.0,
+            heading_rad=0.0,
+            ang_vel_rads=0.0,
+        ),
+        CompCar(
+            node=10,
+            lap=1,
+            player_id=1,
+            position=2,
+            info=CCI_BLUE,
+            x_m=70.0,
+            y_m=0.0,
+            z_m=0.0,
+            speed_ms=50.0,
+            direction_rad=0.0,
+            heading_rad=0.0,
+            ang_vel_rads=0.0,
+        ),
+        CompCar(
+            node=10,
+            lap=1,
+            player_id=3,
+            position=3,
+            info=0,
+            x_m=40.0,
+            y_m=0.0,
+            z_m=0.0,
+            speed_ms=48.0,
+            direction_rad=0.0,
+            heading_rad=0.0,
+            ang_vel_rads=0.0,
+        ),
     ]
     ctx.update(InSimMCI(cars=cars))
     snap = traffic_snapshot(ctx)
@@ -223,30 +313,61 @@ def test_build_lap_records_basic():
     ctx = RaceContext()
     ctx.view_player_id = 1
     ctx.players[1] = InSimNewPlayer(
-        player_id=1, connection_id=0, player_type=0, flags=0,
-        player_name="x", plate="", car_name="FOX", skin_name="",
+        player_id=1,
+        connection_id=0,
+        player_type=0,
+        flags=0,
+        player_name="x",
+        plate="",
+        car_name="FOX",
+        skin_name="",
         tyres=(2, 2, 3, 3),
-        handicap_mass_kg=10, handicap_t_res=5, model=0, passengers=0,
-        rear_wheel_adjust=0, front_wheel_adjust=0,
-        set_flags=0, num_in_race=1, config=0, fuel_pct=80,
+        handicap_mass_kg=10,
+        handicap_t_res=5,
+        model=0,
+        passengers=0,
+        rear_wheel_adjust=0,
+        front_wheel_adjust=0,
+        set_flags=0,
+        num_in_race=1,
+        config=0,
+        fuel_pct=80,
     )
     ctx.update(_make_split(1, 1, 30000))
     ctx.update(_make_split(1, 2, 60000))
-    ctx.update(_make_lap(1, 90000, 90000, 160))   # 80%
+    ctx.update(_make_lap(1, 90000, 90000, 160))  # 80%
     ctx.update(_make_split(1, 1, 29500))
     ctx.update(_make_lap(1, 88000, 178000, 140))  # 70%
     # OBH and HLV in lap 2.
-    ctx.update(InSimObjectHit(
-        player_id=1, closing_speed_ms=5.0, time_ms=180000,
-        contact_direction_rad=0, contact_heading_rad=0,
-        contact_speed_ms=30, contact_x_m=0, contact_y_m=0,
-        map_x_m=0, map_y_m=0, map_z_m=0,
-        object_index=1, flags=1))
-    ctx.update(InSimHotLapValid(player_id=1, hlvc=HLVC_WALL,
-                                time_ms=180100,
-                                car_speed_ms=20.0, car_direction_rad=0,
-                                car_heading_rad=0.0,
-                                car_x_m=0.0, car_y_m=0.0))
+    ctx.update(
+        InSimObjectHit(
+            player_id=1,
+            closing_speed_ms=5.0,
+            time_ms=180000,
+            contact_direction_rad=0,
+            contact_heading_rad=0,
+            contact_speed_ms=30,
+            contact_x_m=0,
+            contact_y_m=0,
+            map_x_m=0,
+            map_y_m=0,
+            map_z_m=0,
+            object_index=1,
+            flags=1,
+        )
+    )
+    ctx.update(
+        InSimHotLapValid(
+            player_id=1,
+            hlvc=HLVC_WALL,
+            time_ms=180100,
+            car_speed_ms=20.0,
+            car_direction_rad=0,
+            car_heading_rad=0.0,
+            car_x_m=0.0,
+            car_y_m=0.0,
+        )
+    )
 
     laps = build_lap_records(ctx)
     assert len(laps) == 2
@@ -254,7 +375,7 @@ def test_build_lap_records_basic():
     assert laps[0].split1_ms == 30000
     assert laps[0].split2_ms == 60000
     assert laps[0].fuel_pct_end == 80.0
-    assert laps[0].fuel_pct_used is None       # first lap
+    assert laps[0].fuel_pct_used is None  # first lap
     assert laps[0].tyre_compounds == (2, 2, 3, 3)
     assert laps[0].handicap_mass_kg == 10
     assert laps[0].valid is True
@@ -273,21 +394,23 @@ def _synthetic_df() -> pd.DataFrame:
     n = 50
     t = np.arange(n) * 20  # 50 Hz
     speed = np.linspace(20, 30, n)
-    df = pd.DataFrame({
-        "time_ms": t,
-        "car": "FOX",
-        "speed_ms": speed,
-        "ang_vel_z": np.full(n, 0.5),
-        "input_steer": np.full(n, 0.05),
-        "vel_x": speed,
-        "vel_y": np.full(n, 0.5),
-        "accel_x": np.full(n, -2.0),
-        "accel_y": np.full(n, 5.0),
-        "throttle": np.linspace(0.0, 1.0, n),
-        "brake": np.linspace(1.0, 0.0, n),
-        "steer_torque_nm": np.full(n, 8.0),
-        "dash_lights": np.full(n, DL_TC | DL_ABS, dtype=int),
-    })
+    df = pd.DataFrame(
+        {
+            "time_ms": t,
+            "car": "FOX",
+            "speed_ms": speed,
+            "ang_vel_z": np.full(n, 0.5),
+            "input_steer": np.full(n, 0.05),
+            "vel_x": speed,
+            "vel_y": np.full(n, 0.5),
+            "accel_x": np.full(n, -2.0),
+            "accel_y": np.full(n, 5.0),
+            "throttle": np.linspace(0.0, 1.0, n),
+            "brake": np.linspace(1.0, 0.0, n),
+            "steer_torque_nm": np.full(n, 8.0),
+            "dash_lights": np.full(n, DL_TC | DL_ABS, dtype=int),
+        }
+    )
     # 4 wheels with simple equal vertical loads.
     for c in ("FL", "FR", "RL", "RR"):
         df[f"wheel_{c}_vertical_load_n"] = 1500.0
@@ -303,16 +426,26 @@ def test_enrich_dataframe_adds_columns():
     spec = CarSpec()
     out = enrich_dataframe(df, spec)
     # Chassis dynamics
-    for col in ("yaw_rate_theoretical_rads", "understeer_index",
-                "beta_deg", "transfer_long_n_theoretical",
-                "load_total_n", "load_front_frac",
-                "transfer_long_n_real",
-                "friction_use_FL", "friction_use_RR",
-                "tyre_work_w_FL", "brake_bias_front_real",
-                "ffb_load_pct", "steer_rate_rads",
-                "steer_reversal_rate_hz", "throttle_rate_per_s",
-                "overlap_brake_throttle",
-                "dl_tc_active", "dl_abs_active"):
+    for col in (
+        "yaw_rate_theoretical_rads",
+        "understeer_index",
+        "beta_deg",
+        "transfer_long_n_theoretical",
+        "load_total_n",
+        "load_front_frac",
+        "transfer_long_n_real",
+        "friction_use_FL",
+        "friction_use_RR",
+        "tyre_work_w_FL",
+        "brake_bias_front_real",
+        "ffb_load_pct",
+        "steer_rate_rads",
+        "steer_reversal_rate_hz",
+        "throttle_rate_per_s",
+        "overlap_brake_throttle",
+        "dl_tc_active",
+        "dl_abs_active",
+    ):
         assert col in out.columns, f"missing derived column: {col}"
     # TC and ABS lights decoded as True.
     assert bool(out["dl_tc_active"].iloc[0]) is True
@@ -339,9 +472,9 @@ def test_enrich_dataframe_combined_channels():
     # scenario on the FL wheel.
     for c in ("FL", "FR", "RL", "RR"):
         df[f"wheel_{c}_susp_deflect_m"] = 0.030 if c.startswith("F") else 0.020
-    df["roll"] = 0.05    # rad
+    df["roll"] = 0.05  # rad
     df["pitch"] = -0.02  # rad
-    df.loc[0, "wheel_FL_slip_ratio"] = -0.5   # locked under braking
+    df.loc[0, "wheel_FL_slip_ratio"] = -0.5  # locked under braking
     df.loc[0, "brake"] = 0.8
 
     out = enrich_dataframe(df, CarSpec())
@@ -374,8 +507,7 @@ def test_enrich_dataframe_combined_channels():
 
 
 def test_enrich_dataframe_handles_missing_columns():
-    df = pd.DataFrame({"time_ms": [0, 20, 40], "car": ["FOX"] * 3,
-                       "speed_ms": [10, 11, 12]})
+    df = pd.DataFrame({"time_ms": [0, 20, 40], "car": ["FOX"] * 3, "speed_ms": [10, 11, 12]})
     out = enrich_dataframe(df)
     # Should not crash; some derived columns simply absent.
     assert "yaw_rate_theoretical_rads" not in out.columns  # missing input_steer

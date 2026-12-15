@@ -86,9 +86,9 @@ LOG = logging.getLogger(__name__)
 
 
 # QSettings keys --------------------------------------------------------
-_SETTINGS_WORKBOOK = "workbooktab/workbook"        # last workbook file name
+_SETTINGS_WORKBOOK = "workbooktab/workbook"  # last workbook file name
 _SETTINGS_WS_INDEX = "workbooktab/worksheet_index"  # last worksheet idx
-_SETTINGS_AXIS = "workbooktab/axis_kind"            # "distance" | "time"
+_SETTINGS_AXIS = "workbooktab/axis_kind"  # "distance" | "time"
 # Per-(workbook, worksheet) splitter sizes live under
 # ``workbooktab/sizes/<workbook>/<sheet_idx>`` as a comma-joined list
 # of integers so QSettings doesn't have to round-trip lists.
@@ -137,23 +137,17 @@ class _ComponentEditorDialog(QDialog):
         self._type_combo = QComboBox(self)
         self._type_combo.addItem(tr("Graph"), "graph")
         self._type_combo.addItem(tr("Bar"), "bar")
-        self._type_combo.setCurrentIndex(
-            0 if component.type != "bar" else 1
-        )
+        self._type_combo.setCurrentIndex(0 if component.type != "bar" else 1)
         self._type_combo.currentIndexChanged.connect(self._on_type_changed)
         form.addRow(tr("Type"), self._type_combo)
 
         # Graph-only options
         self._chk_overlay = QCheckBox(tr("Overlay traces"), self)
-        self._chk_overlay.setChecked(
-            bool(component.options.get("overlay", True))
-        )
+        self._chk_overlay.setChecked(bool(component.options.get("overlay", True)))
         form.addRow("", self._chk_overlay)
 
         self._chk_normalize = QCheckBox(tr("Normalize traces (0–1)"), self)
-        self._chk_normalize.setChecked(
-            bool(component.options.get("normalize", False))
-        )
+        self._chk_normalize.setChecked(bool(component.options.get("normalize", False)))
         form.addRow("", self._chk_normalize)
 
         # Channels: list of available columns with check states.
@@ -161,9 +155,7 @@ class _ComponentEditorDialog(QDialog):
         # currently references, show it greyed-out but still checked so
         # the user can decide explicitly to keep or drop it.
         self._channels_list = QListWidget(self)
-        self._channels_list.setSelectionMode(
-            QListWidget.SelectionMode.NoSelection
-        )
+        self._channels_list.setSelectionMode(QListWidget.SelectionMode.NoSelection)
         current = list(component.channels)
         seen: set[str] = set()
         for col in current + self._available:
@@ -171,14 +163,12 @@ class _ComponentEditorDialog(QDialog):
                 continue
             seen.add(col)
             item = QListWidgetItem(
-                self._channel_label(col), self._channels_list,
+                self._channel_label(col),
+                self._channels_list,
             )
             item.setData(Qt.ItemDataRole.UserRole, col)
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-            item.setCheckState(
-                Qt.CheckState.Checked if col in current
-                else Qt.CheckState.Unchecked
-            )
+            item.setCheckState(Qt.CheckState.Checked if col in current else Qt.CheckState.Unchecked)
             if col not in self._available:
                 # Off-schema channel: dim the row to signal it's not in
                 # the current capture.
@@ -191,16 +181,17 @@ class _ComponentEditorDialog(QDialog):
 
         layout = QVBoxLayout(self)
         layout.addLayout(form)
-        layout.addWidget(QLabel(
-            tr("Channels (max {n}):").format(n=_MAX_CHANNELS_PER_COMPONENT),
-            self,
-        ))
+        layout.addWidget(
+            QLabel(
+                tr("Channels (max {n}):").format(n=_MAX_CHANNELS_PER_COMPONENT),
+                self,
+            )
+        )
         layout.addWidget(self._channels_list, 1)
         layout.addWidget(self._cap_label)
 
         buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok
-            | QDialogButtonBox.StandardButton.Cancel,
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel,
             parent=self,
         )
         buttons.accepted.connect(self._maybe_accept)
@@ -235,20 +226,23 @@ class _ComponentEditorDialog(QDialog):
     def _update_cap_label(self, *_args) -> None:
         n = len(self._checked_columns())
         if n > _MAX_CHANNELS_PER_COMPONENT:
-            self._cap_label.setText(tr(
-                "{n} / {max} selected — over the limit."
-            ).format(n=n, max=_MAX_CHANNELS_PER_COMPONENT))
+            self._cap_label.setText(
+                tr("{n} / {max} selected — over the limit.").format(
+                    n=n, max=_MAX_CHANNELS_PER_COMPONENT
+                )
+            )
             self._cap_label.setStyleSheet("color: #e07a7a;")
         else:
-            self._cap_label.setText(tr(
-                "{n} / {max} selected."
-            ).format(n=n, max=_MAX_CHANNELS_PER_COMPONENT))
+            self._cap_label.setText(
+                tr("{n} / {max} selected.").format(n=n, max=_MAX_CHANNELS_PER_COMPONENT)
+            )
             self._cap_label.setStyleSheet(f"color: {MUTED_COLOR};")
 
     def _maybe_accept(self) -> None:
         if len(self._checked_columns()) > _MAX_CHANNELS_PER_COMPONENT:
             QMessageBox.warning(
-                self, tr("Too many channels"),
+                self,
+                tr("Too many channels"),
                 tr("Pick at most {n} channels per component.").format(
                     n=_MAX_CHANNELS_PER_COMPONENT,
                 ),
@@ -357,12 +351,10 @@ class _BarPanel(QWidget):
             if not xs:
                 continue
             color = trace_color(lap_idx)
-            name = (
-                lap.source_path.name if lap.source_path
-                else f"lap{lap_idx}"
-            )
+            name = lap.source_path.name if lap.source_path else f"lap{lap_idx}"
             bars = pg.BarGraphItem(
-                x=np.asarray(xs), height=np.asarray(heights),
+                x=np.asarray(xs),
+                height=np.asarray(heights),
                 width=bar_w * 0.9,
                 brush=pg.mkBrush(color),
                 pen=pg.mkPen("#202830", width=1),
@@ -371,10 +363,7 @@ class _BarPanel(QWidget):
             plot.addItem(bars)
 
         # X-axis ticks: one per channel, labelled with a short name.
-        ticks = [
-            (i, self._short_label(self._channels[i]))
-            for i in range(n_chans)
-        ]
+        ticks = [(i, self._short_label(self._channels[i])) for i in range(n_chans)]
         plot.getPlotItem().getAxis("bottom").setTicks([ticks])
 
         # Y-axis label: if every channel shares a unit, use it; else
@@ -445,17 +434,14 @@ class _ComponentCard(QFrame):
         hdr = QFrame(self)
         hdr.setObjectName("componentHeader")
         hdr.setStyleSheet(
-            f"#componentHeader {{ background-color: {PANEL_COLOR}; "
-            f"border-radius: 2px; }}"
+            f"#componentHeader {{ background-color: {PANEL_COLOR}; border-radius: 2px; }}"
         )
         h = QHBoxLayout(hdr)
         h.setContentsMargins(6, 2, 4, 2)
         h.setSpacing(6)
 
         self._title_lbl = QLabel(self.component.title, hdr)
-        self._title_lbl.setStyleSheet(
-            f"color: {TEXT_COLOR}; font-weight: 600;"
-        )
+        self._title_lbl.setStyleSheet(f"color: {TEXT_COLOR}; font-weight: 600;")
         h.addWidget(self._title_lbl)
 
         self._channels_lbl = QLabel("", hdr)
@@ -467,16 +453,12 @@ class _ComponentCard(QFrame):
         # (graph components only — other types ignore them).
         if self.component.type == "graph":
             self._chk_overlay = QCheckBox(tr("Overlay"), hdr)
-            self._chk_overlay.setChecked(
-                bool(self.component.options.get("overlay", True))
-            )
+            self._chk_overlay.setChecked(bool(self.component.options.get("overlay", True)))
             self._chk_overlay.toggled.connect(self._on_overlay_toggled)
             h.addWidget(self._chk_overlay)
 
             self._chk_normalize = QCheckBox(tr("Norm."), hdr)
-            self._chk_normalize.setChecked(
-                bool(self.component.options.get("normalize", False))
-            )
+            self._chk_normalize.setChecked(bool(self.component.options.get("normalize", False)))
             self._chk_normalize.toggled.connect(self._on_normalize_toggled)
             h.addWidget(self._chk_normalize)
         else:
@@ -491,17 +473,13 @@ class _ComponentCard(QFrame):
         up_btn = QToolButton(hdr)
         up_btn.setText("▲")
         up_btn.setToolTip(tr("Move component up"))
-        up_btn.clicked.connect(
-            lambda: self.move_requested.emit(self, -1)
-        )
+        up_btn.clicked.connect(lambda: self.move_requested.emit(self, -1))
         h.addWidget(up_btn)
 
         down_btn = QToolButton(hdr)
         down_btn.setText("▼")
         down_btn.setToolTip(tr("Move component down"))
-        down_btn.clicked.connect(
-            lambda: self.move_requested.emit(self, +1)
-        )
+        down_btn.clicked.connect(lambda: self.move_requested.emit(self, +1))
         h.addWidget(down_btn)
 
         edit_btn = QToolButton(hdr)
@@ -525,12 +503,8 @@ class _ComponentCard(QFrame):
         if self.component.type == "graph":
             chart = MultiChannelChart(self)
             chart.set_channels(list(self.component.channels))
-            chart.set_overlay_mode(
-                bool(self.component.options.get("overlay", True))
-            )
-            chart.set_normalize(
-                bool(self.component.options.get("normalize", False))
-            )
+            chart.set_overlay_mode(bool(self.component.options.get("overlay", True)))
+            chart.set_normalize(bool(self.component.options.get("normalize", False)))
             self._chart: MultiChannelChart | None = chart
             self._bar: _BarPanel | None = None
             return chart
@@ -543,9 +517,7 @@ class _ComponentCard(QFrame):
         # Placeholder for not-yet-implemented component types
         # (gauge, histogram, xy, trackmap, report).
         ph = QLabel(
-            tr("{kind!r} components arrive in a later commit.").format(
-                kind=self.component.type
-            ),
+            tr("{kind!r} components arrive in a later commit.").format(kind=self.component.type),
             self,
         )
         ph.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -606,15 +578,9 @@ class _ComponentCard(QFrame):
 
     def _apply_active_style(self) -> None:
         if self._active:
-            self.setStyleSheet(
-                "#componentCard { border: 1px solid #4ea1ff; "
-                "border-radius: 3px; }"
-            )
+            self.setStyleSheet("#componentCard { border: 1px solid #4ea1ff; border-radius: 3px; }")
         else:
-            self.setStyleSheet(
-                "#componentCard { border: 1px solid #2a2f36; "
-                "border-radius: 3px; }"
-            )
+            self.setStyleSheet("#componentCard { border: 1px solid #2a2f36; border-radius: 3px; }")
 
     def _refresh_channels_label(self) -> None:
         chans = self.component.channels
@@ -677,9 +643,7 @@ class WorkbookTab(QWidget):
         # disk version (or has no on-disk version yet).
         self._dirty: bool = False
         # Map worksheet index -> (splitter, [card,...]).
-        self._worksheet_widgets: dict[
-            int, tuple[QSplitter, list[_ComponentCard]]
-        ] = {}
+        self._worksheet_widgets: dict[int, tuple[QSplitter, list[_ComponentCard]]] = {}
         self._active_card: _ComponentCard | None = None
         # Lap state.
         self._requested_paths: list[Path] = []
@@ -702,9 +666,7 @@ class WorkbookTab(QWidget):
         templates_menu = QMenu(templates_btn)
         for name in builtin_template_names():
             act = QAction(name, templates_menu)
-            act.triggered.connect(
-                lambda _checked=False, n=name: self._load_template(n)
-            )
+            act.triggered.connect(lambda _checked=False, n=name: self._load_template(n))
             templates_menu.addAction(act)
         templates_btn.setMenu(templates_menu)
         toolbar.addWidget(templates_btn)
@@ -719,9 +681,7 @@ class WorkbookTab(QWidget):
         self._axis_combo = QComboBox(self)
         self._axis_combo.addItem(tr("Distance"), "distance")
         self._axis_combo.addItem(tr("Time"), "time")
-        self._axis_combo.setCurrentIndex(
-            0 if self._axis_kind == "distance" else 1
-        )
+        self._axis_combo.setCurrentIndex(0 if self._axis_kind == "distance" else 1)
         self._axis_combo.currentIndexChanged.connect(self._on_axis_changed)
         toolbar.addWidget(self._axis_combo)
 
@@ -731,15 +691,11 @@ class WorkbookTab(QWidget):
         toolbar.addWidget(add_ws_btn)
 
         add_graph_btn = QPushButton(tr("+ Graph"), self)
-        add_graph_btn.clicked.connect(
-            lambda: self._add_component(kind="graph")
-        )
+        add_graph_btn.clicked.connect(lambda: self._add_component(kind="graph"))
         toolbar.addWidget(add_graph_btn)
 
         add_bar_btn = QPushButton(tr("+ Bar"), self)
-        add_bar_btn.clicked.connect(
-            lambda: self._add_component(kind="bar")
-        )
+        add_bar_btn.clicked.connect(lambda: self._add_component(kind="bar"))
         toolbar.addWidget(add_bar_btn)
 
         toolbar.addSeparator()
@@ -751,6 +707,7 @@ class WorkbookTab(QWidget):
         # A QTabWidget keeps things simple; each tab hosts a
         # QScrollArea wrapping a QSplitter of component cards.
         from PySide6.QtWidgets import QTabWidget  # local import: keep
+
         # top-of-file imports tidy.
         self._ws_tabs = QTabWidget(self)
         self._ws_tabs.setDocumentMode(True)
@@ -807,8 +764,8 @@ class WorkbookTab(QWidget):
                         return wb
                     except Exception:
                         LOG.warning(
-                            "failed to load persisted workbook %s; "
-                            "falling back to default", path,
+                            "failed to load persisted workbook %s; falling back to default",
+                            path,
                         )
                         break
             # Try built-in by name.
@@ -860,11 +817,11 @@ class WorkbookTab(QWidget):
         if not self._dirty:
             return True
         resp = QMessageBox.question(
-            self, tr("Unsaved workbook"),
-            tr(
-                "Workbook ‘{n}’ has unsaved changes. Save before "
-                "switching?"
-            ).format(n=self._workbook.name),
+            self,
+            tr("Unsaved workbook"),
+            tr("Workbook ‘{n}’ has unsaved changes. Save before switching?").format(
+                n=self._workbook.name
+            ),
             QMessageBox.StandardButton.Save
             | QMessageBox.StandardButton.Discard
             | QMessageBox.StandardButton.Cancel,
@@ -885,12 +842,12 @@ class WorkbookTab(QWidget):
         clobber a template. Returns ``True`` on success.
         """
         name = self._workbook.name
-        is_user = bool(
-            self._workbook_origin and self._workbook_origin[0] == "user"
-        )
+        is_user = bool(self._workbook_origin and self._workbook_origin[0] == "user")
         if prompt_name or not is_user:
             new_name, ok = QInputDialog.getText(
-                self, tr("Save workbook"), tr("Workbook name:"),
+                self,
+                tr("Save workbook"),
+                tr("Workbook name:"),
                 text=name,
             )
             if not ok or not new_name.strip():
@@ -901,14 +858,16 @@ class WorkbookTab(QWidget):
             path = save_user_workbook(self._workbook)
         except Exception as exc:
             QMessageBox.warning(
-                self, tr("Save workbook"),
+                self,
+                tr("Save workbook"),
                 tr("Failed to save: {err}").format(err=exc),
             )
             return False
         self._workbook_origin = ("user", str(path))
         self._mark_clean()
         self._signals.status_message.emit(
-            tr("Saved workbook ‘{n}’.").format(n=self._workbook.name), 4000,
+            tr("Saved workbook ‘{n}’.").format(n=self._workbook.name),
+            4000,
         )
         self._reload_workbook_combo(select_name=self._workbook.name)
         self._persist_active_workbook_name()
@@ -924,11 +883,11 @@ class WorkbookTab(QWidget):
         if not self._dirty:
             return True
         resp = QMessageBox.question(
-            self, tr("Unsaved workbook"),
-            tr(
-                "Workbook ‘{n}’ has unsaved changes. Save before "
-                "exiting?"
-            ).format(n=self._workbook.name),
+            self,
+            tr("Unsaved workbook"),
+            tr("Workbook ‘{n}’ has unsaved changes. Save before exiting?").format(
+                n=self._workbook.name
+            ),
             QMessageBox.StandardButton.Save
             | QMessageBox.StandardButton.Discard
             | QMessageBox.StandardButton.Cancel,
@@ -994,8 +953,7 @@ class WorkbookTab(QWidget):
             self._active_card = cards[0]
         else:
             placeholder = QLabel(
-                tr("This worksheet is empty. Add a component with "
-                   "“+ Graph”."),
+                tr("This worksheet is empty. Add a component with “+ Graph”."),
                 host,
             )
             placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -1006,8 +964,9 @@ class WorkbookTab(QWidget):
         self._worksheet_widgets[idx] = (splitter, cards)
         # Persist splitter sizes whenever the user drags a handle.
         splitter.splitterMoved.connect(
-            lambda _pos, _idx, s=splitter, sheet_idx=idx:
-            self._persist_splitter_sizes(sheet_idx, s.sizes())
+            lambda _pos, _idx, s=splitter, sheet_idx=idx: self._persist_splitter_sizes(
+                sheet_idx, s.sizes()
+            )
         )
         return scroll
 
@@ -1037,9 +996,7 @@ class WorkbookTab(QWidget):
         self._wb_combo.clear()
         # Built-in templates first.
         for name in builtin_template_names():
-            self._wb_combo.addItem(
-                tr("[Template] {n}").format(n=name), ("builtin", name)
-            )
+            self._wb_combo.addItem(tr("[Template] {n}").format(n=name), ("builtin", name))
         # Then user workbooks from disk.
         for path in list_user_workbooks():
             self._wb_combo.addItem(path.stem, ("user", str(path)))
@@ -1085,7 +1042,8 @@ class WorkbookTab(QWidget):
                 self._workbook_origin = ("user", payload)
         except Exception as exc:
             QMessageBox.warning(
-                self, tr("Workbook"),
+                self,
+                tr("Workbook"),
                 tr("Failed to load workbook: {err}").format(err=exc),
             )
             return
@@ -1136,7 +1094,9 @@ class WorkbookTab(QWidget):
 
     def _add_worksheet(self) -> None:
         name, ok = QInputDialog.getText(
-            self, tr("New worksheet"), tr("Worksheet name:"),
+            self,
+            tr("New worksheet"),
+            tr("Worksheet name:"),
             text=tr("Sheet {n}").format(n=len(self._workbook.worksheets) + 1),
         )
         if not ok or not name.strip():
@@ -1152,16 +1112,16 @@ class WorkbookTab(QWidget):
             return
         if len(self._workbook.worksheets) <= 1:
             QMessageBox.information(
-                self, tr("Worksheet"),
+                self,
+                tr("Worksheet"),
                 tr("A workbook needs at least one worksheet."),
             )
             return
         ws = self._workbook.worksheets[index]
         resp = QMessageBox.question(
-            self, tr("Close worksheet"),
-            tr("Remove worksheet ‘{n}’ from this workbook?").format(
-                n=ws.title
-            ),
+            self,
+            tr("Close worksheet"),
+            tr("Remove worksheet ‘{n}’ from this workbook?").format(n=ws.title),
         )
         if resp != QMessageBox.StandardButton.Yes:
             return
@@ -1184,10 +1144,7 @@ class WorkbookTab(QWidget):
         if not (0 <= ws_idx < len(self._workbook.worksheets)):
             return
         ws = self._workbook.worksheets[ws_idx]
-        title = (
-            tr("New graph") if kind == "graph"
-            else tr("New {k}").format(k=kind)
-        )
+        title = tr("New graph") if kind == "graph" else tr("New {k}").format(k=kind)
         ws.components.append(Component(type=kind, title=title, channels=[]))
         self._rebuild_worksheet_tabs()
         self._ws_tabs.setCurrentIndex(ws_idx)
@@ -1214,9 +1171,7 @@ class WorkbookTab(QWidget):
         # Identify the component by identity (Component is unhashable
         # because dataclass with mutable fields → compare by ``is``).
         try:
-            comp_idx = next(
-                i for i, c in enumerate(ws.components) if c is card.component
-            )
+            comp_idx = next(i for i, c in enumerate(ws.components) if c is card.component)
         except StopIteration:
             return
         ws.components.pop(comp_idx)
@@ -1230,9 +1185,7 @@ class WorkbookTab(QWidget):
             return
         ws = self._workbook.worksheets[ws_idx]
         try:
-            comp_idx = next(
-                i for i, c in enumerate(ws.components) if c is card.component
-            )
+            comp_idx = next(i for i, c in enumerate(ws.components) if c is card.component)
         except StopIteration:
             return
         new_idx = comp_idx + int(delta)
@@ -1292,18 +1245,12 @@ class WorkbookTab(QWidget):
         wb_name = self._workbook.name or "_"
         return f"{_SETTINGS_SIZES_PREFIX}/{wb_name}/{ws_idx}"
 
-    def _persist_splitter_sizes(
-        self, ws_idx: int, sizes: list[int]
-    ) -> None:
+    def _persist_splitter_sizes(self, ws_idx: int, sizes: list[int]) -> None:
         if not sizes:
             return
-        self._settings().setValue(
-            self._sizes_key(ws_idx), ",".join(str(int(s)) for s in sizes)
-        )
+        self._settings().setValue(self._sizes_key(ws_idx), ",".join(str(int(s)) for s in sizes))
 
-    def _restore_splitter_sizes(
-        self, ws_idx: int, n_cards: int
-    ) -> list[int]:
+    def _restore_splitter_sizes(self, ws_idx: int, n_cards: int) -> list[int]:
         raw = self._settings().value(self._sizes_key(ws_idx), "")
         if not raw:
             return [100] * n_cards
@@ -1323,9 +1270,7 @@ class WorkbookTab(QWidget):
             return
         # Mirror the active card's channels back to the global picker
         # so the user sees what's currently plotted.
-        self._signals.channels_requested.emit(
-            list(self._active_card.component.channels)
-        )
+        self._signals.channels_requested.emit(list(self._active_card.component.channels))
 
     def _on_channels_changed(self, channels: list[str]) -> None:
         # The global channels dock toggled — apply to the active card.
@@ -1342,31 +1287,24 @@ class WorkbookTab(QWidget):
     # ------------------------------------------------------------------
 
     def _ordered_loaded_laps(self) -> list[LapTelemetry]:
-        return [
-            self._loaded_laps[p]
-            for p in self._requested_paths
-            if p in self._loaded_laps
-        ]
+        return [self._loaded_laps[p] for p in self._requested_paths if p in self._loaded_laps]
 
     def _on_laps_selected(self, paths: list[Path]) -> None:
         self._requested_paths = [Path(p) for p in paths]
         wanted = set(self._requested_paths)
-        self._loaded_laps = {
-            p: lap for p, lap in self._loaded_laps.items() if p in wanted
-        }
+        self._loaded_laps = {p: lap for p, lap in self._loaded_laps.items() if p in wanted}
         if not self._requested_paths:
             self._caption.setText(tr("No laps selected"))
             for _s, cards in self._worksheet_widgets.values():
                 for c in cards:
                     c.set_laps([])
             return
-        missing = [
-            p for p in self._requested_paths if p not in self._loaded_laps
-        ]
+        missing = [p for p in self._requested_paths if p not in self._loaded_laps]
         if missing:
             self._caption.setText(
                 tr("Loading {n} of {total} lap(s)…").format(
-                    n=len(missing), total=len(self._requested_paths),
+                    n=len(missing),
+                    total=len(self._requested_paths),
                 )
             )
             for path in missing:
@@ -1383,7 +1321,8 @@ class WorkbookTab(QWidget):
     def _on_lap_failed(self, path: Path, message: str) -> None:
         self._signals.status_message.emit(
             tr("Failed to load {name}: {error}").format(
-                name=Path(path).name, error=message,
+                name=Path(path).name,
+                error=message,
             ),
             8000,
         )
@@ -1403,7 +1342,8 @@ class WorkbookTab(QWidget):
         else:
             self._caption.setText(
                 tr("{n} of {total} lap(s) loaded").format(
-                    n=len(laps), total=len(self._requested_paths),
+                    n=len(laps),
+                    total=len(self._requested_paths),
                 )
             )
 

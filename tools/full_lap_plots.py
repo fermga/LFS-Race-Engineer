@@ -15,6 +15,7 @@ lap, all derived from ``enrich_dataframe``:
 Usage:
     python tools/full_lap_plots.py stint_bl1_fbm_lap01.csv reports/plots/
 """
+
 from __future__ import annotations
 
 import sys
@@ -27,8 +28,7 @@ import pandas as pd
 from lfs_telemetry.telemetry import car_spec_for, enrich_dataframe
 from lfs_telemetry.telemetry.protocol.packets import WHEEL_ORDER
 
-WHEEL_COLORS = {"FL": "#1f77b4", "FR": "#d62728",
-                "RL": "#2ca02c", "RR": "#ff7f0e"}
+WHEEL_COLORS = {"FL": "#1f77b4", "FR": "#d62728", "RL": "#2ca02c", "RR": "#ff7f0e"}
 
 
 def _save(fig: plt.Figure, path: Path) -> None:
@@ -72,14 +72,16 @@ def plot_inputs(df: pd.DataFrame, out: Path, name: str) -> None:
 
 def plot_gg(df: pd.DataFrame, out: Path, name: str, g: float) -> None:
     fig, ax = plt.subplots(figsize=(7.5, 7.5))
-    sc = ax.scatter(df["accel_y"] / g, df["accel_x"] / g,
-                    c=df["speed_ms"] * 3.6, s=4, cmap="viridis", alpha=0.7)
+    sc = ax.scatter(
+        df["accel_y"] / g, df["accel_x"] / g, c=df["speed_ms"] * 3.6, s=4, cmap="viridis", alpha=0.7
+    )
     lim = max(abs(df["accel_x"]).max(), abs(df["accel_y"]).max()) / g * 1.05
-    ax.set_xlim(-lim, lim); ax.set_ylim(-lim, lim)
-    ax.axhline(0, color="k", lw=0.5); ax.axvline(0, color="k", lw=0.5)
+    ax.set_xlim(-lim, lim)
+    ax.set_ylim(-lim, lim)
+    ax.axhline(0, color="k", lw=0.5)
+    ax.axvline(0, color="k", lw=0.5)
     for r in (0.5, 1.0, 1.5, 2.0):
-        ax.add_artist(plt.Circle((0, 0), r, fill=False, color="grey",
-                                 ls="--", lw=0.5))
+        ax.add_artist(plt.Circle((0, 0), r, fill=False, color="grey", ls="--", lw=0.5))
     ax.set_aspect("equal")
     ax.set_xlabel("Lateral g (a_y / g)")
     ax.set_ylabel("Longitudinal g (a_x / g)")
@@ -90,8 +92,7 @@ def plot_gg(df: pd.DataFrame, out: Path, name: str, g: float) -> None:
 
 
 def plot_friction(df: pd.DataFrame, out: Path, name: str) -> None:
-    cols = [f"friction_use_{c}" for c in WHEEL_ORDER
-            if f"friction_use_{c}" in df.columns]
+    cols = [f"friction_use_{c}" for c in WHEEL_ORDER if f"friction_use_{c}" in df.columns]
     if not cols:
         return
     x, xlabel = _x_axis(df)
@@ -99,10 +100,8 @@ def plot_friction(df: pd.DataFrame, out: Path, name: str) -> None:
     for c in WHEEL_ORDER:
         col = f"friction_use_{c}"
         if col in df.columns:
-            ax.plot(x, df[col].clip(upper=2.0), label=c,
-                    color=WHEEL_COLORS[c], lw=0.8, alpha=0.8)
-    ax.axhline(1.0, color="k", lw=0.6, ls="--", alpha=0.6,
-               label="μ limit")
+            ax.plot(x, df[col].clip(upper=2.0), label=c, color=WHEEL_COLORS[c], lw=0.8, alpha=0.8)
+    ax.axhline(1.0, color="k", lw=0.6, ls="--", alpha=0.6, label="μ limit")
     ax.set_ylim(0, 2.0)
     ax.set_xlabel(xlabel)
     ax.set_ylabel("Friction circle utilisation")
@@ -119,9 +118,11 @@ def plot_loads(df: pd.DataFrame, out: Path, name: str) -> None:
     x, xlabel = _x_axis(df)
     fig, ax = plt.subplots(figsize=(12, 5))
     for c in WHEEL_ORDER:
-        ax.plot(x, df[f"wheel_{c}_vertical_load_n"], label=c,
-                color=WHEEL_COLORS[c], lw=0.8, alpha=0.85)
-    ax.set_xlabel(xlabel); ax.set_ylabel("Vertical load [N]")
+        ax.plot(
+            x, df[f"wheel_{c}_vertical_load_n"], label=c, color=WHEEL_COLORS[c], lw=0.8, alpha=0.85
+        )
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel("Vertical load [N]")
     ax.set_title(f"{name} — per-wheel vertical load")
     ax.legend(loc="upper right", ncol=4)
     ax.grid(alpha=0.3)
@@ -133,18 +134,21 @@ def plot_transfer(df: pd.DataFrame, out: Path, name: str) -> None:
         return
     x, xlabel = _x_axis(df)
     fig, axes = plt.subplots(2, 1, figsize=(12, 7), sharex=True)
-    axes[0].plot(x, df["transfer_long_n_theoretical"],
-                 color="#888", label="theoretical (m·a·h/L)")
-    axes[0].plot(x, df["transfer_long_n_real"],
-                 color="#1f77b4", label="real (front − rear)", alpha=0.8)
+    axes[0].plot(x, df["transfer_long_n_theoretical"], color="#888", label="theoretical (m·a·h/L)")
+    axes[0].plot(
+        x, df["transfer_long_n_real"], color="#1f77b4", label="real (front − rear)", alpha=0.8
+    )
     axes[0].set_ylabel("Long. transfer [N]")
-    axes[0].legend(loc="upper right"); axes[0].grid(alpha=0.3)
-    axes[1].plot(x, df["transfer_lat_n_theoretical"],
-                 color="#888", label="theoretical")
-    axes[1].plot(x, df["transfer_lat_n_real"],
-                 color="#d62728", label="real (right − left)", alpha=0.8)
-    axes[1].set_ylabel("Lat. transfer [N]"); axes[1].set_xlabel(xlabel)
-    axes[1].legend(loc="upper right"); axes[1].grid(alpha=0.3)
+    axes[0].legend(loc="upper right")
+    axes[0].grid(alpha=0.3)
+    axes[1].plot(x, df["transfer_lat_n_theoretical"], color="#888", label="theoretical")
+    axes[1].plot(
+        x, df["transfer_lat_n_real"], color="#d62728", label="real (right − left)", alpha=0.8
+    )
+    axes[1].set_ylabel("Lat. transfer [N]")
+    axes[1].set_xlabel(xlabel)
+    axes[1].legend(loc="upper right")
+    axes[1].grid(alpha=0.3)
     fig.suptitle(f"{name} — load transfer: real vs theoretical")
     _save(fig, out / f"{name}_05_load_transfer.png")
 
@@ -154,16 +158,21 @@ def plot_yaw(df: pd.DataFrame, out: Path, name: str) -> None:
         return
     x, xlabel = _x_axis(df)
     fig, axes = plt.subplots(2, 1, figsize=(12, 7), sharex=True)
-    axes[0].plot(x, np.degrees(df["yaw_rate_rads"]),
-                 color="#1f77b4", label="measured ω_z")
-    axes[0].plot(x, np.degrees(df["yaw_rate_theoretical_rads"]),
-                 color="#888", label="theoretical (v·tan δ / L)")
+    axes[0].plot(x, np.degrees(df["yaw_rate_rads"]), color="#1f77b4", label="measured ω_z")
+    axes[0].plot(
+        x,
+        np.degrees(df["yaw_rate_theoretical_rads"]),
+        color="#888",
+        label="theoretical (v·tan δ / L)",
+    )
     axes[0].set_ylabel("Yaw rate [deg/s]")
-    axes[0].legend(loc="upper right"); axes[0].grid(alpha=0.3)
+    axes[0].legend(loc="upper right")
+    axes[0].grid(alpha=0.3)
     axes[1].plot(x, np.degrees(df["understeer_index"]), color="#9467bd")
     axes[1].axhline(0, color="k", lw=0.5)
     axes[1].set_ylabel("Understeer index [deg/s]\n(>0 understeer)")
-    axes[1].set_xlabel(xlabel); axes[1].grid(alpha=0.3)
+    axes[1].set_xlabel(xlabel)
+    axes[1].grid(alpha=0.3)
     fig.suptitle(f"{name} — yaw rate measured vs theoretical")
     _save(fig, out / f"{name}_06_yaw.png")
 
@@ -178,11 +187,19 @@ def plot_tyre_work(df: pd.DataFrame, out: Path, name: str) -> None:
         col = f"tyre_work_w_{c}"
         if col in df.columns:
             # Smooth a bit for readability.
-            ax.plot(x, df[col].rolling(20, min_periods=1).mean(),
-                    label=c, color=WHEEL_COLORS[c], lw=0.9, alpha=0.85)
-    ax.set_xlabel(xlabel); ax.set_ylabel("Tyre work [W] (20-sample mean)")
+            ax.plot(
+                x,
+                df[col].rolling(20, min_periods=1).mean(),
+                label=c,
+                color=WHEEL_COLORS[c],
+                lw=0.9,
+                alpha=0.85,
+            )
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel("Tyre work [W] (20-sample mean)")
     ax.set_title(f"{name} — per-wheel tyre work (energy proxy)")
-    ax.legend(loc="upper right", ncol=4); ax.grid(alpha=0.3)
+    ax.legend(loc="upper right", ncol=4)
+    ax.grid(alpha=0.3)
     _save(fig, out / f"{name}_07_tyre_work.png")
 
 
@@ -190,19 +207,18 @@ def plot_map(df: pd.DataFrame, out: Path, name: str) -> None:
     if not {"pos_x", "pos_y"}.issubset(df.columns):
         return
     fig, axes = plt.subplots(1, 2, figsize=(15, 7))
-    sc1 = axes[0].scatter(df["pos_x"], df["pos_y"], c=df["speed_ms"] * 3.6,
-                          s=3, cmap="viridis")
-    axes[0].set_aspect("equal"); axes[0].grid(alpha=0.3)
+    sc1 = axes[0].scatter(df["pos_x"], df["pos_y"], c=df["speed_ms"] * 3.6, s=3, cmap="viridis")
+    axes[0].set_aspect("equal")
+    axes[0].grid(alpha=0.3)
     axes[0].set_title("Track map — speed [km/h]")
     fig.colorbar(sc1, ax=axes[0], shrink=0.8)
     # Friction utilisation = max across 4 wheels.
-    fcols = [f"friction_use_{c}" for c in WHEEL_ORDER
-             if f"friction_use_{c}" in df.columns]
+    fcols = [f"friction_use_{c}" for c in WHEEL_ORDER if f"friction_use_{c}" in df.columns]
     if fcols:
         fmax = df[fcols].max(axis=1).clip(upper=1.5)
-        sc2 = axes[1].scatter(df["pos_x"], df["pos_y"], c=fmax, s=3,
-                              cmap="magma", vmin=0, vmax=1.5)
-        axes[1].set_aspect("equal"); axes[1].grid(alpha=0.3)
+        sc2 = axes[1].scatter(df["pos_x"], df["pos_y"], c=fmax, s=3, cmap="magma", vmin=0, vmax=1.5)
+        axes[1].set_aspect("equal")
+        axes[1].grid(alpha=0.3)
         axes[1].set_title("Track map — max friction use (any wheel)")
         fig.colorbar(sc2, ax=axes[1], shrink=0.8)
     fig.suptitle(f"{name} — track map")
@@ -216,20 +232,22 @@ def plot_steering_ffb(df: pd.DataFrame, out: Path, name: str) -> None:
     fig, axes = plt.subplots(2, 1, figsize=(12, 6), sharex=True)
     axes[0].plot(x, df["steer_torque_nm"], color="#1f77b4", lw=0.8)
     axes[0].axhline(0, color="k", lw=0.4)
-    axes[0].set_ylabel("Steer torque [Nm]"); axes[0].grid(alpha=0.3)
+    axes[0].set_ylabel("Steer torque [Nm]")
+    axes[0].grid(alpha=0.3)
     if "ffb_load_pct" in df.columns:
-        axes[1].plot(x, df["ffb_load_pct"].clip(upper=1.5),
-                     color="#ff7f0e", lw=0.8)
+        axes[1].plot(x, df["ffb_load_pct"].clip(upper=1.5), color="#ff7f0e", lw=0.8)
         axes[1].axhline(1.0, color="k", lw=0.5, ls="--", alpha=0.5)
         axes[1].set_ylabel("FFB load (rel.)")
-    axes[1].set_xlabel(xlabel); axes[1].grid(alpha=0.3)
+    axes[1].set_xlabel(xlabel)
+    axes[1].grid(alpha=0.3)
     fig.suptitle(f"{name} — steering torque & FFB load")
     _save(fig, out / f"{name}_09_steering_ffb.png")
 
 
 def main(csv_path: str, out_dir: str) -> int:
     csv = Path(csv_path)
-    out = Path(out_dir); out.mkdir(parents=True, exist_ok=True)
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
     df = pd.read_csv(csv)
     car = str(df["car"].dropna().iloc[0]) if "car" in df.columns else ""
     spec = car_spec_for(car)

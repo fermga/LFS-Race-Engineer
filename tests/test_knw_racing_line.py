@@ -1,4 +1,5 @@
 """Tests for ``compute_knw_line`` (canonical .knw-derived racing line)."""
+
 from __future__ import annotations
 
 import struct
@@ -30,6 +31,7 @@ from lfs_telemetry.telemetry.track.racing_line import (
 
 class _Profile:
     """Tiny stand-in for ``TrackProfile`` exposing only the fields used."""
+
     __slots__ = ("direction", "pos", "s", "width")
 
     def __init__(self, n: int = 50, width: float = 12.0):
@@ -53,11 +55,14 @@ def _build_knw(*, pth_nodes: int, segments) -> bytes:
 def test_compute_knw_line_basic_offsets():
     prof = _Profile(n=50)
     # 3 chained segments (no wrap): straight track, +Y is "left".
-    data = _build_knw(pth_nodes=50, segments=[
-        (0, 0, 10, 0.0, +1.0),  # +1 m left around node 5
-        (0, 10, 25, 0.0, -2.0),  # -2 m right around node 17
-        (0, 25, 49, 0.0, +0.5),  # +0.5 m left around node 37
-    ])
+    data = _build_knw(
+        pth_nodes=50,
+        segments=[
+            (0, 0, 10, 0.0, +1.0),  # +1 m left around node 5
+            (0, 10, 25, 0.0, -2.0),  # -2 m right around node 17
+            (0, 25, 49, 0.0, +0.5),  # +0.5 m left around node 37
+        ],
+    )
     knw = parse_knw_bytes(data)
     line = compute_knw_line(prof, knw, smooth_nodes=0.0, edge_margin_m=0.0)
     assert isinstance(line, RacingLine)
@@ -78,10 +83,13 @@ def test_compute_knw_line_basic_offsets():
 
 def test_compute_knw_line_clips_to_track_width():
     prof = _Profile(n=20, width=4.0)  # half-width = 2 m
-    data = _build_knw(pth_nodes=20, segments=[
-        (0, 0, 10, 0.0, +5.0),   # would be 5 m left, must clip to 1.8
-        (0, 10, 19, 0.0, -5.0),
-    ])
+    data = _build_knw(
+        pth_nodes=20,
+        segments=[
+            (0, 0, 10, 0.0, +5.0),  # would be 5 m left, must clip to 1.8
+            (0, 10, 19, 0.0, -5.0),
+        ],
+    )
     knw = parse_knw_bytes(data)
     line = compute_knw_line(prof, knw, smooth_nodes=0.0, edge_margin_m=0.2)
     max_allowed = 4.0 / 2.0 - 0.2 + 1e-6
@@ -100,11 +108,14 @@ def test_compute_knw_line_empty_segments_returns_centerline():
 def test_compute_knw_line_handles_wrap_segment():
     """A segment whose ``node_end < node_start`` wraps past the loop end."""
     prof = _Profile(n=40)
-    data = _build_knw(pth_nodes=40, segments=[
-        (0, 35, 5, 0.0, +1.0),   # wraps: end of loop → start
-        (0, 5, 20, 0.0, -1.0),
-        (0, 20, 35, 0.0, +1.0),
-    ])
+    data = _build_knw(
+        pth_nodes=40,
+        segments=[
+            (0, 35, 5, 0.0, +1.0),  # wraps: end of loop → start
+            (0, 5, 20, 0.0, -1.0),
+            (0, 20, 35, 0.0, +1.0),
+        ],
+    )
     knw = parse_knw_bytes(data)
     # Must not raise and must yield bounded offsets.
     line = compute_knw_line(prof, knw, smooth_nodes=0.0, edge_margin_m=0.0)
@@ -118,8 +129,7 @@ def test_compute_knw_line_handles_wrap_segment():
 
 
 _HAS_INSTALL = DEFAULT_KNW_DIR.exists() and DEFAULT_SMX_DIR.exists()
-install = pytest.mark.skipif(
-    not _HAS_INSTALL, reason="LFS install not available")
+install = pytest.mark.skipif(not _HAS_INSTALL, reason="LFS install not available")
 
 
 @install
@@ -139,9 +149,10 @@ def test_install_bl1_fbm_line_stays_within_track():
 def test_install_knw_segments_indices_fit_pth():
     """Every .knw segment's node_end stays within the PTH node count."""
     from lfs_telemetry.telemetry.track.knw import list_knw_files, parse_knw
+
     bad: list[tuple[str, int, int]] = []
     sampled = 0
-    for p in list_knw_files()[:50]:    # smoke sample
+    for p in list_knw_files()[:50]:  # smoke sample
         info = parse_knw(p)
         layout = info.layout
         pth_path = DEFAULT_SMX_DIR / f"{layout}.pth"

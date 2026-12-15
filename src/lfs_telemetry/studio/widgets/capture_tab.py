@@ -49,9 +49,7 @@ _INSIM_READY_RE = re.compile(r"InSim ready\.|\[capture\] tracking PLID")
 # Streaming per-lap mode: the capture CLI emits one "wrote N rows to
 # /path/to/foo_lapNN.csv (streaming)" line per lap as it lands on disk.
 # We watch for these so the dock can rescan the workspace mid-session.
-_LAP_STREAMED_RE = re.compile(
-    r"wrote\s+\d+\s+rows to .*?_lap\d{2}\.csv\s*\(streaming\)"
-)
+_LAP_STREAMED_RE = re.compile(r"wrote\s+\d+\s+rows to .*?_lap\d{2}\.csv\s*\(streaming\)")
 
 
 def _led_qss(color: str) -> str:
@@ -126,7 +124,8 @@ class CaptureTab(QWidget):
         # session catalog is left untouched, no per-lap files are
         # produced — ideal for users who only want the in-game HUD.
         self._overlay_only = QCheckBox(
-            tr("Overlay only (no CSV recording)"), self,
+            tr("Overlay only (no CSV recording)"),
+            self,
         )
         self._overlay_only.setToolTip(
             tr(
@@ -168,7 +167,8 @@ class CaptureTab(QWidget):
         self._lap_counter = QLabel(tr("Laps recorded: 0"), self)
 
         self._workspace_label = QLabel(
-            tr("Workspace: {path}").format(path=self._workspace), self,
+            tr("Workspace: {path}").format(path=self._workspace),
+            self,
         )
         self._workspace_label.setStyleSheet(f"color: {MUTED_COLOR};")
         self._workspace_label.setWordWrap(True)
@@ -287,7 +287,8 @@ class CaptureTab(QWidget):
         out_tag = tr(" (+ out-lap)") if out_done else ""
         self._lap_counter.setText(
             tr("Laps recorded: {n}{out_tag}").format(
-                n=max_flying, out_tag=out_tag,
+                n=max_flying,
+                out_tag=out_tag,
             ),
         )
 
@@ -302,9 +303,7 @@ class CaptureTab(QWidget):
         self._update_lap_counter_from_log(log_lines)
         # Detect new "(streaming)" per-lap writes and refresh the
         # captures dock once per new file.
-        streamed_now = sum(
-            1 for ln in log_lines if _LAP_STREAMED_RE.search(ln)
-        )
+        streamed_now = sum(1 for ln in log_lines if _LAP_STREAMED_RE.search(ln))
         if streamed_now > self._streamed_seen:
             self._streamed_seen = streamed_now
             self._signals.capture_lap_streamed.emit()
@@ -337,13 +336,12 @@ class CaptureTab(QWidget):
             led_tip = tr("LFS InSim status: connected")
         self._led.setStyleSheet(_led_qss(led_color))
         self._led.setToolTip(led_tip)
-        self._led_label.setText(
-            "LFS" if not running else ("LFS ●" if insim_ready else "LFS")
-        )
+        self._led_label.setText("LFS" if not running else ("LFS ●" if insim_ready else "LFS"))
         if running:
             self._status.setText(
                 tr("\u25cf Recording \u2192 {file}{state}").format(
-                    file=out_name, state=sub_state,
+                    file=out_name,
+                    state=sub_state,
                 ),
             )
             self._btn_start.setEnabled(False)

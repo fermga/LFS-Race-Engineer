@@ -14,6 +14,7 @@ GUI-aware helpers (:func:`ask_for_lfs_dir`, :func:`require_lfs_dir`)
 import PySide6 lazily so this module remains importable in headless
 test environments where Qt is available but no display is attached.
 """
+
 from __future__ import annotations
 
 import os
@@ -64,6 +65,7 @@ _STATIC_CANDIDATES: tuple[Path, ...] = (
 # Validation (re-exported so callers only need this module)
 # ---------------------------------------------------------------------------
 
+
 def is_valid_lfs_dir(path: Path | None) -> bool:
     """True if *path* looks like an LFS install (has LFS.exe or cfg.txt)."""
     if path is None:
@@ -74,6 +76,7 @@ def is_valid_lfs_dir(path: Path | None) -> bool:
 # ---------------------------------------------------------------------------
 # Persistent store
 # ---------------------------------------------------------------------------
+
 
 def _settings() -> QSettings:
     return QSettings(_ORG, _APP)
@@ -114,6 +117,7 @@ def mark_first_run_complete() -> None:
 # Auto-detection
 # ---------------------------------------------------------------------------
 
+
 def _registry_lfs_dir() -> Path | None:
     """Look up the LFS install path via ``HKCU\\Software\\Live for Speed``.
 
@@ -128,7 +132,10 @@ def _registry_lfs_dir() -> Path | None:
     except ImportError:  # pragma: no cover - non-Windows
         return None
     candidate_names = (
-        "Install Folder", "InstallFolder", "InstallPath", "Path",
+        "Install Folder",
+        "InstallFolder",
+        "InstallPath",
+        "Path",
     )
     candidate_subkeys = (
         r"Software\Live for Speed",
@@ -210,6 +217,7 @@ def autodetect_lfs_dir() -> Path | None:
 # Path helpers (thin wrappers so callers stop importing lfs_config)
 # ---------------------------------------------------------------------------
 
+
 def lfs_exe(lfs_dir: Path) -> Path:
     """Path to ``<lfs>/LFS.exe`` (may not exist on disk)."""
     return Path(lfs_dir) / "LFS.exe"
@@ -244,6 +252,7 @@ def car_info_bin_path(lfs_dir: Path, car_key: str) -> Path:
 # GUI helpers (lazy Qt imports happen at call time inside ask_for_lfs_dir)
 # ---------------------------------------------------------------------------
 
+
 def ask_for_lfs_dir(
     parent: QWidget | None = None,
     *,
@@ -260,16 +269,18 @@ def ask_for_lfs_dir(
 
     start = str(initial) if initial else str(Path.home())
     chosen = QFileDialog.getExistingDirectory(
-        parent, "Select your LFS install folder", start,
+        parent,
+        "Select your LFS install folder",
+        start,
     )
     if not chosen:
         return None
     path = Path(chosen)
     if not is_valid_lfs_dir(path):
         QMessageBox.warning(
-            parent, "LFS folder",
-            f"{path}\n\nDoes not look like an LFS install folder "
-            "(no LFS.exe or cfg.txt found).",
+            parent,
+            "LFS folder",
+            f"{path}\n\nDoes not look like an LFS install folder (no LFS.exe or cfg.txt found).",
         )
         return None
     if persist:

@@ -1,4 +1,5 @@
 """Unit tests for :mod:`lfs_telemetry.lfs_paths`."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -18,9 +19,11 @@ def _isolated_settings(tmp_path, monkeypatch):
     factory guarantees each test starts with an empty store.
     """
     from PySide6.QtCore import QSettings
+
     ini_path = tmp_path / "lfs-test.ini"
     monkeypatch.setattr(
-        lfs_paths, "_settings",
+        lfs_paths,
+        "_settings",
         lambda: QSettings(str(ini_path), QSettings.Format.IniFormat),
     )
     yield
@@ -86,7 +89,9 @@ def test_autodetect_prefers_saved_path(tmp_path, monkeypatch):
 def test_autodetect_falls_back_to_static_candidates(tmp_path, monkeypatch):
     candidate = _make_valid_lfs(tmp_path)
     monkeypatch.setattr(
-        lfs_paths, "_STATIC_CANDIDATES", (tmp_path / "ghost", candidate),
+        lfs_paths,
+        "_STATIC_CANDIDATES",
+        (tmp_path / "ghost", candidate),
     )
     monkeypatch.setattr(lfs_paths, "_registry_lfs_dir", lambda: None)
     assert lfs_paths.autodetect_lfs_dir() == candidate
@@ -109,5 +114,4 @@ def test_path_helpers(tmp_path):
     assert lfs_paths.veh_dir(root) == root / "data" / "veh"
     assert lfs_paths.setups_dir(root) == root / "data" / "setups"
     assert lfs_paths.setups_dir(root, "xrt") == root / "data" / "setups" / "XRT"
-    assert (lfs_paths.car_info_bin_path(root, "fbm")
-            == root / "data" / "FBM_CAR_info.bin")
+    assert lfs_paths.car_info_bin_path(root, "fbm") == root / "data" / "FBM_CAR_info.bin"

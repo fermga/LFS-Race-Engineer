@@ -46,23 +46,15 @@ def compute_lap_averages(
     best = min(laps)
     threshold = best * CLEAN_THRESHOLD
     clean_laps = [t for t in laps if t <= threshold]
-    clean_avg: int | None = (
-        round(sum(clean_laps) / len(clean_laps))
-        if clean_laps else None
-    )
+    clean_avg: int | None = round(sum(clean_laps) / len(clean_laps)) if clean_laps else None
 
     skip: set[int] = {1}  # lap 1 is the out-lap from grid / pit-start
     for in_lap in pit_in_laps:
         in_lap = int(in_lap)
         skip.add(in_lap)
         skip.add(in_lap + 1)
-    stint_laps = [
-        t for i, t in enumerate(laps, start=1) if i not in skip
-    ]
-    stint_avg: int | None = (
-        round(sum(stint_laps) / len(stint_laps))
-        if stint_laps else None
-    )
+    stint_laps = [t for i, t in enumerate(laps, start=1) if i not in skip]
+    stint_avg: int | None = round(sum(stint_laps) / len(stint_laps)) if stint_laps else None
 
     return {"stint": stint_avg, "clean": clean_avg, "total": total_avg}
 

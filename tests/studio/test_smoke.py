@@ -41,9 +41,15 @@ def test_signal_bus_signals_exist():
     # All cross-dock signals must be present so we don't break the
     # studio at refactor time without a test catching it.
     for name in (
-        "workspace_changed", "captures_refreshed", "laps_selected",
-        "channels_changed", "available_columns_changed", "x_axis_changed",
-        "cursor_moved", "cursor_left", "status_message",
+        "workspace_changed",
+        "captures_refreshed",
+        "laps_selected",
+        "channels_changed",
+        "available_columns_changed",
+        "x_axis_changed",
+        "cursor_moved",
+        "cursor_left",
+        "status_message",
     ):
         assert hasattr(bus, name), name
 
@@ -87,6 +93,7 @@ def test_main_window_with_synthetic_capture(qapp, tmp_path: Path):
     try:
         # The captures dock auto-refreshes during construction.
         from lfs_telemetry.studio.widgets import CapturesDock
+
         dock = win.findChild(CapturesDock)
         assert dock is not None
         assert len(dock.selected_paths()) == 0

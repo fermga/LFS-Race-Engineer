@@ -3,6 +3,7 @@
 Usage:
     python scripts/motec_view.py stint_bl1_fbm_lap01.csv [--save out.png]
 """
+
 from __future__ import annotations
 
 import argparse
@@ -32,8 +33,7 @@ def _prepare(df: pd.DataFrame) -> pd.DataFrame:
     # tyre slip energy proxy = |slip_ratio| + |tan_slip_angle|
     for w in WHEELS:
         df[f"slip_total_{w}"] = (
-            df[f"wheel_{w}_slip_ratio"].abs()
-            + df[f"wheel_{w}_tan_slip_angle"].abs()
+            df[f"wheel_{w}_slip_ratio"].abs() + df[f"wheel_{w}_tan_slip_angle"].abs()
         )
     return df
 
@@ -43,9 +43,11 @@ def plot_lap(df: pd.DataFrame, title: str) -> plt.Figure:
     t = df["t"].values
 
     fig, axes = plt.subplots(
-        8, 1, figsize=(14, 16), sharex=True,
-        gridspec_kw={"hspace": 0.18,
-                     "height_ratios": [2, 1.4, 1.4, 1.4, 1.4, 1.4, 1.4, 1.4]},
+        8,
+        1,
+        figsize=(14, 16),
+        sharex=True,
+        gridspec_kw={"hspace": 0.18, "height_ratios": [2, 1.4, 1.4, 1.4, 1.4, 1.4, 1.4, 1.4]},
     )
     fig.suptitle(title, fontsize=13, y=0.995)
 
@@ -62,10 +64,8 @@ def plot_lap(df: pd.DataFrame, title: str) -> plt.Figure:
 
     # 2. Throttle / Brake / Clutch
     ax = axes[1]
-    ax.fill_between(t, 0, df["throttle"] * 100, color="#2ca02c",
-                    alpha=0.55, label="Throttle %")
-    ax.fill_between(t, 0, -df["brake"] * 100, color="#d62728",
-                    alpha=0.55, label="Brake %")
+    ax.fill_between(t, 0, df["throttle"] * 100, color="#2ca02c", alpha=0.55, label="Throttle %")
+    ax.fill_between(t, 0, -df["brake"] * 100, color="#d62728", alpha=0.55, label="Brake %")
     ax.plot(t, df["clutch"] * 100, color="#1f77b4", lw=0.8, label="Clutch %")
     ax.axhline(0, color="black", lw=0.4)
     ax.set_ylabel("Pedals (%)")
@@ -99,8 +99,7 @@ def plot_lap(df: pd.DataFrame, title: str) -> plt.Figure:
     # 6. Suspension deflection per wheel (mm)
     ax = axes[5]
     for w in WHEELS:
-        ax.plot(t, df[f"wheel_{w}_susp_deflect_m"] * 1000.0,
-                color=WHEEL_COLORS[w], lw=0.7, label=w)
+        ax.plot(t, df[f"wheel_{w}_susp_deflect_m"] * 1000.0, color=WHEEL_COLORS[w], lw=0.7, label=w)
     ax.set_ylabel("Susp. defl. (mm)")
     ax.grid(alpha=0.3)
     ax.legend(loc="upper left", fontsize=8, ncol=4)
@@ -108,8 +107,7 @@ def plot_lap(df: pd.DataFrame, title: str) -> plt.Figure:
     # 7. Vertical load per wheel (N)
     ax = axes[6]
     for w in WHEELS:
-        ax.plot(t, df[f"wheel_{w}_vertical_load_n"],
-                color=WHEEL_COLORS[w], lw=0.7, label=w)
+        ax.plot(t, df[f"wheel_{w}_vertical_load_n"], color=WHEEL_COLORS[w], lw=0.7, label=w)
     ax.set_ylabel("Vert. load (N)")
     ax.grid(alpha=0.3)
     ax.legend(loc="upper left", fontsize=8, ncol=4)
@@ -117,8 +115,7 @@ def plot_lap(df: pd.DataFrame, title: str) -> plt.Figure:
     # 8. Tyre slip total (slip_ratio + |tan_slip_angle|)
     ax = axes[7]
     for w in WHEELS:
-        ax.plot(t, df[f"slip_total_{w}"],
-                color=WHEEL_COLORS[w], lw=0.7, label=w)
+        ax.plot(t, df[f"slip_total_{w}"], color=WHEEL_COLORS[w], lw=0.7, label=w)
     ax.set_ylabel("Slip total\n(|SR|+|tanα|)")
     ax.set_xlabel("Lap time (s)")
     ax.grid(alpha=0.3)
@@ -131,15 +128,13 @@ def plot_lap(df: pd.DataFrame, title: str) -> plt.Figure:
 def plot_gg(df: pd.DataFrame, title: str) -> plt.Figure:
     df = _prepare(df)
     fig, ax = plt.subplots(figsize=(7, 7))
-    sc = ax.scatter(df["g_lat"], df["g_lon"], c=df["speed_kmh"],
-                    cmap="viridis", s=4, alpha=0.7)
+    sc = ax.scatter(df["g_lat"], df["g_lon"], c=df["speed_kmh"], cmap="viridis", s=4, alpha=0.7)
     cb = fig.colorbar(sc, ax=ax)
     cb.set_label("Speed (km/h)")
     # 1g reference circle
     theta = np.linspace(0, 2 * np.pi, 200)
     for r in (0.5, 1.0, 1.5):
-        ax.plot(r * np.cos(theta), r * np.sin(theta), color="#aaa",
-                lw=0.5, ls="--")
+        ax.plot(r * np.cos(theta), r * np.sin(theta), color="#aaa", lw=0.5, ls="--")
         ax.text(r * 0.71, r * 0.71, f"{r}g", fontsize=8, color="#777")
     ax.axhline(0, color="black", lw=0.4)
     ax.axvline(0, color="black", lw=0.4)
@@ -147,8 +142,7 @@ def plot_gg(df: pd.DataFrame, title: str) -> plt.Figure:
     ax.set_ylabel("Longitudinal G  (↓brake  accel↑)")
     ax.set_title(title)
     ax.set_aspect("equal")
-    lim = max(2.0, np.ceil(max(df["g_lat"].abs().max(),
-                               df["g_lon"].abs().max())))
+    lim = max(2.0, np.ceil(max(df["g_lat"].abs().max(), df["g_lon"].abs().max())))
     ax.set_xlim(-lim, lim)
     ax.set_ylim(-lim, lim)
     ax.grid(alpha=0.3)
@@ -158,8 +152,7 @@ def plot_gg(df: pd.DataFrame, title: str) -> plt.Figure:
 def plot_track_map(df: pd.DataFrame, title: str) -> plt.Figure:
     df = _prepare(df)
     fig, ax = plt.subplots(figsize=(9, 7))
-    sc = ax.scatter(df["pos_x"], df["pos_y"], c=df["speed_kmh"],
-                    cmap="plasma", s=2)
+    sc = ax.scatter(df["pos_x"], df["pos_y"], c=df["speed_kmh"], cmap="plasma", s=2)
     cb = fig.colorbar(sc, ax=ax)
     cb.set_label("Speed (km/h)")
     ax.set_aspect("equal")
@@ -173,14 +166,17 @@ def plot_track_map(df: pd.DataFrame, title: str) -> plt.Figure:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("csv", type=Path)
-    ap.add_argument("--save", type=Path, default=None,
-                    help="Save figures next to CSV with this prefix")
+    ap.add_argument(
+        "--save", type=Path, default=None, help="Save figures next to CSV with this prefix"
+    )
     ap.add_argument("--no-show", action="store_true")
     args = ap.parse_args()
 
     df = pd.read_csv(args.csv)
-    title = f"{args.csv.name}  —  {len(df)} samples  " \
-            f"({(df['time_ms'].iloc[-1] - df['time_ms'].iloc[0]) / 1000.0:.3f} s)"
+    title = (
+        f"{args.csv.name}  —  {len(df)} samples  "
+        f"({(df['time_ms'].iloc[-1] - df['time_ms'].iloc[0]) / 1000.0:.3f} s)"
+    )
 
     fig1 = plot_lap(df, title)
     fig2 = plot_gg(df, f"G-G diagram — {args.csv.name}")

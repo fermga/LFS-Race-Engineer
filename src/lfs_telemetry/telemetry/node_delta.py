@@ -69,7 +69,11 @@ class NodeDeltaTracker:
         self._cur_node_to_speed_ms.clear()
 
     def record(
-        self, *, node: int, elapsed_ms: int, speed_ms: float | None = None,
+        self,
+        *,
+        node: int,
+        elapsed_ms: int,
+        speed_ms: float | None = None,
     ) -> None:
         """Note that the view car is at ``node`` after ``elapsed_ms``.
 
@@ -114,9 +118,7 @@ class NodeDeltaTracker:
     # Queries
     # ------------------------------------------------------------------
 
-    def delta_ms(
-        self, *, node: int, elapsed_ms: int
-    ) -> int | None:
+    def delta_ms(self, *, node: int, elapsed_ms: int) -> int | None:
         """Live delta (ms) vs PB at the same track node.
 
         Positive = slower than PB, negative = faster. Returns ``None``
@@ -155,7 +157,10 @@ class NodeDeltaTracker:
         return int(elapsed_ms) - int(best_at)
 
     def speed_delta_ms(
-        self, *, node: int, speed_ms: float,
+        self,
+        *,
+        node: int,
+        speed_ms: float,
     ) -> float | None:
         """Live speed delta (m/s) vs PB through the same track node.
 

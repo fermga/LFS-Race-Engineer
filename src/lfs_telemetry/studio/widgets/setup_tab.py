@@ -50,8 +50,8 @@ from ._format import format_finite, format_signed_finite
 _WHEEL_ORDER = WHEEL_ORDER_UI  # canonical UI order, re-exported locally
 
 # Unit conversions used by the LFS in-game garage display.
-_M_TO_INCH = 1.0 / 0.0254     # metres → inches
-_KPA_TO_PSI = 0.145037738      # kPa → psi (exact ISO factor)
+_M_TO_INCH = 1.0 / 0.0254  # metres → inches
+_KPA_TO_PSI = 0.145037738  # kPa → psi (exact ISO factor)
 
 
 def _fmt(v: float, digits: int = 2, suffix: str = "") -> str:
@@ -93,8 +93,7 @@ class SetupBaselineTab(QWidget):
         self._view = QTextEdit(self)
         self._view.setReadOnly(True)
         self._view.setStyleSheet(
-            f"QTextEdit {{ background:{PANEL_COLOR};"
-            f" color:{TEXT_COLOR}; border:0; padding:8px; }}"
+            f"QTextEdit {{ background:{PANEL_COLOR}; color:{TEXT_COLOR}; border:0; padding:8px; }}"
         )
         self._view.setHtml(self._empty_html())
 
@@ -143,11 +142,12 @@ class SetupBaselineTab(QWidget):
     def _on_import_clicked(self) -> None:
         car_hint = self._current_car_key()
         title = (
-            f"Locate {car_hint}_CAR_info.bin\u2026" if car_hint
-            else "Locate *_CAR_info.bin\u2026"
+            f"Locate {car_hint}_CAR_info.bin\u2026" if car_hint else "Locate *_CAR_info.bin\u2026"
         )
         chosen, _ = QFileDialog.getOpenFileName(
-            self, title, str(Path.home()),
+            self,
+            title,
+            str(Path.home()),
             "LFS CAR info (*_CAR_info.bin *.bin);;All files (*.*)",
         )
         if not chosen:
@@ -159,25 +159,27 @@ class SetupBaselineTab(QWidget):
             )
         except Exception as exc:
             QMessageBox.critical(
-                self, "Import failed",
-                f"Could not import {chosen}:\n\n"
-                f"{type(exc).__name__}: {exc}",
+                self,
+                "Import failed",
+                f"Could not import {chosen}:\n\n{type(exc).__name__}: {exc}",
             )
             return
         QMessageBox.information(
-            self, "Imported",
-            f"Saved to:\n{dst}\n\n"
-            "The setup will now refresh.",
+            self,
+            "Imported",
+            f"Saved to:\n{dst}\n\nThe setup will now refresh.",
         )
         self._refresh()
 
     def _on_import_lfs_clicked(self) -> None:
         from ._lfs_bin_import import import_bins_from_lfs_folder
+
         if import_bins_from_lfs_folder(self) > 0:
             self._refresh()
 
     def _on_gen_lfs_clicked(self) -> None:
         from ._lfs_bin_import import launch_lfs_programmer_mode
+
         launch_lfs_programmer_mode(self)
 
     def _current_car_key(self) -> str:
@@ -200,8 +202,7 @@ class SetupBaselineTab(QWidget):
         self._loader.request(paths[0])
         # While the lap loads, hint the user.
         self._view.setHtml(
-            f"<p style='color:{MUTED_COLOR};'>Loading setup for "
-            f"<b>{paths[0].name}</b>…</p>"
+            f"<p style='color:{MUTED_COLOR};'>Loading setup for <b>{paths[0].name}</b>…</p>"
         )
 
     def _on_lap_loaded(self, path: Path, lap: LapTelemetry) -> None:
@@ -215,11 +216,7 @@ class SetupBaselineTab(QWidget):
     # ------------------------------------------------------------------
 
     def _empty_html(self) -> str:
-        return (
-            f"<p style='color:{MUTED_COLOR};'>"
-            f"Select a lap on the left to view its setup."
-            f"</p>"
-        )
+        return f"<p style='color:{MUTED_COLOR};'>Select a lap on the left to view its setup.</p>"
 
     def _refresh(self) -> None:
         lap = self._first_lap
@@ -304,8 +301,7 @@ class SetupBaselineTab(QWidget):
     @staticmethod
     def _section(title: str, rows: list[tuple[str, str]]) -> str:
         body = "".join(
-            f"<tr><td style='padding:1px 14px 1px 0;color:#9aa;'>"
-            f"{label}</td><td>{value}</td></tr>"
+            f"<tr><td style='padding:1px 14px 1px 0;color:#9aa;'>{label}</td><td>{value}</td></tr>"
             for label, value in rows
         )
         return (
@@ -315,30 +311,34 @@ class SetupBaselineTab(QWidget):
 
     def _chassis_section(self, info: CarInfoBin) -> str:
         # LFS displays wheelbase / track in mm in the chassis info panel.
-        return self._section("Chassis", [
-            ("Mass", _fmt(info.mass_kg, 1, " kg")),
-            ("Wheelbase (LFS mm)",
-             _fmt(info.wheelbase_m * 1000.0, 0, " mm")),
-            ("Track front (LFS mm)",
-             _fmt(info.track_front_m * 1000.0, 0, " mm")),
-            ("Track rear (LFS mm)",
-             _fmt(info.track_rear_m * 1000.0, 0, " mm")),
-            ("Weight dist. front (LFS %)",
-             _fmt(info.weight_dist_front * 100.0, 1, " %")),
-            ("CG height",
-             _fmt(info.cg_height_m * 1000.0, 0, " mm")),
-            ("Passengers", str(info.passengers)),
-        ])
+        return self._section(
+            "Chassis",
+            [
+                ("Mass", _fmt(info.mass_kg, 1, " kg")),
+                ("Wheelbase (LFS mm)", _fmt(info.wheelbase_m * 1000.0, 0, " mm")),
+                ("Track front (LFS mm)", _fmt(info.track_front_m * 1000.0, 0, " mm")),
+                ("Track rear (LFS mm)", _fmt(info.track_rear_m * 1000.0, 0, " mm")),
+                ("Weight dist. front (LFS %)", _fmt(info.weight_dist_front * 100.0, 1, " %")),
+                ("CG height", _fmt(info.cg_height_m * 1000.0, 0, " mm")),
+                ("Passengers", str(info.passengers)),
+            ],
+        )
 
     def _engine_section(self, info: CarInfoBin) -> str:
-        return self._section("Engine", [
-            ("Max torque",
-             f"{_fmt(info.max_torque_nm, 1, ' N·m')} @"
-             f" {_fmt(info.max_torque_rpm, 0, ' rpm')}"),
-            ("Max power",
-             f"{_fmt(info.max_power_kw, 1, ' kW')} @"
-             f" {_fmt(info.max_power_rpm, 0, ' rpm')}"),
-        ])
+        return self._section(
+            "Engine",
+            [
+                (
+                    "Max torque",
+                    f"{_fmt(info.max_torque_nm, 1, ' N·m')} @"
+                    f" {_fmt(info.max_torque_rpm, 0, ' rpm')}",
+                ),
+                (
+                    "Max power",
+                    f"{_fmt(info.max_power_kw, 1, ' kW')} @ {_fmt(info.max_power_rpm, 0, ' rpm')}",
+                ),
+            ],
+        )
 
     def _drivetrain_section(self, info: CarInfoBin) -> str:
         gears_html = []
@@ -352,14 +352,12 @@ class SetupBaselineTab(QWidget):
             ("Drive", info.drive),
             ("Forward gears", str(info.forward_gears)),
             ("Final drive", _fmt(info.final_drive, 3)),
-            ("Drivetrain efficiency",
-             _fmt(info.drivetrain_efficiency * 100.0, 1, " %")),
+            ("Drivetrain efficiency", _fmt(info.drivetrain_efficiency * 100.0, 1, " %")),
             ("Gear ratios", " &nbsp; ".join(gears_html) or "—"),
         ]
         if info.drive == "AWD":
             rows.append(
-                ("Torque split front",
-                 _fmt(info.torque_split * 100.0, 1, " %")),
+                ("Torque split front", _fmt(info.torque_split * 100.0, 1, " %")),
             )
         return self._section("Drivetrain", rows)
 
@@ -370,19 +368,24 @@ class SetupBaselineTab(QWidget):
         # (front and rear should lock at the same time).
         bal_pct = info.brake_balance_front * 100.0
         delta = bal_pct - 60.0
-        bias_tag = ("on benchmark" if abs(delta) < 2.0
-                    else (f"{delta:+.1f}% vs 60% F benchmark"))
-        bal_lfs = (f"F {bal_pct:.1f}% / R {100.0 - bal_pct:.1f}%"
-                   f" · rear–front bias = {bal_pct:.1f}%"
-                   f" <span style='color:{MUTED_COLOR};'>({bias_tag})</span>")
-        return self._section("Brakes & steering", [
-            ("Max per wheel",
-             _fmt(info.brake_strength_nm, 0, " N·m")),
-            ("Brake balance (LFS, 5–95%)", bal_lfs),
-            ("Parallel steer (LFS %)",
-             f"{_fmt(info.parallel_steer * 100.0, 1, ' %')}"
-             f" — 100% parallel / 0% full Ackermann"),
-        ])
+        bias_tag = "on benchmark" if abs(delta) < 2.0 else (f"{delta:+.1f}% vs 60% F benchmark")
+        bal_lfs = (
+            f"F {bal_pct:.1f}% / R {100.0 - bal_pct:.1f}%"
+            f" · rear–front bias = {bal_pct:.1f}%"
+            f" <span style='color:{MUTED_COLOR};'>({bias_tag})</span>"
+        )
+        return self._section(
+            "Brakes & steering",
+            [
+                ("Max per wheel", _fmt(info.brake_strength_nm, 0, " N·m")),
+                ("Brake balance (LFS, 5–95%)", bal_lfs),
+                (
+                    "Parallel steer (LFS %)",
+                    f"{_fmt(info.parallel_steer * 100.0, 1, ' %')}"
+                    f" — 100% parallel / 0% full Ackermann",
+                ),
+            ],
+        )
 
     def _wheels_by_label(self, info: CarInfoBin) -> dict:
         return {w.name: w for w in info.wheels}
@@ -391,43 +394,33 @@ class SetupBaselineTab(QWidget):
         wheels = self._wheels_by_label(info)
         head = (
             "<tr><th></th>"
-            + "".join(
-                f"<th style='padding:1px 10px;color:#9aa;'>{w}</th>"
-                for w in _WHEEL_ORDER
-            )
+            + "".join(f"<th style='padding:1px 10px;color:#9aa;'>{w}</th>" for w in _WHEEL_ORDER)
             + "</tr>"
         )
 
         def _row(label: str, fmt) -> str:
             cells = "".join(
-                f"<td style='padding:1px 10px;'>"
-                f"{fmt(wheels[w])}</td>"
-                for w in _WHEEL_ORDER
+                f"<td style='padding:1px 10px;'>{fmt(wheels[w])}</td>" for w in _WHEEL_ORDER
             )
-            return (
-                f"<tr><td style='padding:1px 14px 1px 0;color:#9aa;'>"
-                f"{label}</td>{cells}</tr>"
-            )
+            return f"<tr><td style='padding:1px 14px 1px 0;color:#9aa;'>{label}</td>{cells}</tr>"
 
         body = (
             head
             + _row("Compound id", lambda w: str(w.tyre_type))
-            + _row("Width (LFS mm)",
-                   lambda w: _fmt(w.tyre_width_m * 1000.0, 0, " mm"))
-            + _row("Profile (LFS %)",
-                   lambda w: _fmt(w.sidewall_height_prop * 100.0, 0, " %"))
-            + _row("Rim (LFS in)",
-                   lambda w: _fmt(_rim_inches(w.rim_radius_m), 1, '"'))
-            + _row("Rim width",
-                   lambda w: _fmt(w.rim_width_m * _M_TO_INCH, 1, '"'))
+            + _row("Width (LFS mm)", lambda w: _fmt(w.tyre_width_m * 1000.0, 0, " mm"))
+            + _row("Profile (LFS %)", lambda w: _fmt(w.sidewall_height_prop * 100.0, 0, " %"))
+            + _row("Rim (LFS in)", lambda w: _fmt(_rim_inches(w.rim_radius_m), 1, '"'))
+            + _row("Rim width", lambda w: _fmt(w.rim_width_m * _M_TO_INCH, 1, '"'))
             # Setup-screen pressure (kPa default, psi alt unit).
-            + _row("Pressure (LFS kPa)",
-                   lambda w: f"{_fmt(w.tyre_pressure_kpa, 1, ' kPa')}"
-                   f" ({_fmt(w.tyre_pressure_kpa * _KPA_TO_PSI, 1, ' psi')})")
-            + _row("Air temp",
-                   lambda w: _fmt(w.air_temp_c, 1, " °C"))
-            + _row("Vert. spring",
-                   lambda w: _fmt(w.tyre_vert_spring / 1000.0, 1, " N/mm"))
+            + _row(
+                "Pressure (LFS kPa)",
+                lambda w: (
+                    f"{_fmt(w.tyre_pressure_kpa, 1, ' kPa')}"
+                    f" ({_fmt(w.tyre_pressure_kpa * _KPA_TO_PSI, 1, ' psi')})"
+                ),
+            )
+            + _row("Air temp", lambda w: _fmt(w.air_temp_c, 1, " °C"))
+            + _row("Vert. spring", lambda w: _fmt(w.tyre_vert_spring / 1000.0, 1, " N/mm"))
         )
         return (
             "<h3 style='margin:10px 0 4px 0;'>Tyres"
@@ -440,54 +433,37 @@ class SetupBaselineTab(QWidget):
         wheels = self._wheels_by_label(info)
         head = (
             "<tr><th></th>"
-            + "".join(
-                f"<th style='padding:1px 10px;color:#9aa;'>{w}</th>"
-                for w in _WHEEL_ORDER
-            )
+            + "".join(f"<th style='padding:1px 10px;color:#9aa;'>{w}</th>" for w in _WHEEL_ORDER)
             + "</tr>"
         )
 
         def _row(label: str, fmt) -> str:
             cells = "".join(
-                f"<td style='padding:1px 10px;'>"
-                f"{fmt(wheels[w])}</td>"
-                for w in _WHEEL_ORDER
+                f"<td style='padding:1px 10px;'>{fmt(wheels[w])}</td>" for w in _WHEEL_ORDER
             )
-            return (
-                f"<tr><td style='padding:1px 14px 1px 0;color:#9aa;'>"
-                f"{label}</td>{cells}</tr>"
-            )
+            return f"<tr><td style='padding:1px 14px 1px 0;color:#9aa;'>{label}</td>{cells}</tr>"
 
         body = (
             head
             # LFS in-game F11 setup screen shows springs in N/mm
             # and dampers in N/mm/s (= N·s/m / 1000).
-            + _row("Spring (LFS N/mm)",
-                   lambda w: _fmt(w.spring_const / 1000.0, 1, " N/mm"))
-            + _row("Damp bump (LFS N/mm/s)",
-                   lambda w: _fmt(w.damping_comp / 1000.0, 1, " N/mm/s"))
-            + _row("Damp rebound (LFS N/mm/s)",
-                   lambda w: _fmt(w.damping_rebound / 1000.0, 1, " N/mm/s"))
+            + _row("Spring (LFS N/mm)", lambda w: _fmt(w.spring_const / 1000.0, 1, " N/mm"))
+            + _row("Damp bump (LFS N/mm/s)", lambda w: _fmt(w.damping_comp / 1000.0, 1, " N/mm/s"))
+            + _row(
+                "Damp rebound (LFS N/mm/s)",
+                lambda w: _fmt(w.damping_rebound / 1000.0, 1, " N/mm/s"),
+            )
             # Official RAF spec lists antiroll as N/m (linear at the wheel),
             # not N·m/rad. Display matches the LFS in-game ARB N/mm scale.
-            + _row("ARB (LFS N/mm)",
-                   lambda w: _fmt(w.anti_roll / 1000.0, 2, " N/mm"))
-            + _row("Camber (LFS deg)",
-                   lambda w: _signed(_deg(w.camber_rad), 1, "°"))
-            + _row("Caster (LFS deg, race-cars only)",
-                   lambda w: _fmt(_deg(w.caster_rad), 1, "°"))
+            + _row("ARB (LFS N/mm)", lambda w: _fmt(w.anti_roll / 1000.0, 2, " N/mm"))
+            + _row("Camber (LFS deg)", lambda w: _signed(_deg(w.camber_rad), 1, "°"))
+            + _row("Caster (LFS deg, race-cars only)", lambda w: _fmt(_deg(w.caster_rad), 1, "°"))
             # Toe is in radians in the bin; LFS in-game shows it in degrees.
-            + _row("Toe-in (LFS deg)",
-                   lambda w: _signed(_deg(w.toe_in_rad), 2, "°"))
-            + _row("Inclination (view-only)",
-                   lambda w: _signed(_deg(w.inclination_rad), 2, "°"))
-            + _row("Scrub radius (view-only)",
-                   lambda w: _fmt(w.scrub_radius_m * 1000.0, 1, " mm"))
-            + _row("Max susp. travel",
-                   lambda w: _fmt(w.max_susp_deflection_m * 1000.0,
-                                  0, " mm"))
-            + _row("Unsprung mass",
-                   lambda w: _fmt(w.unsprung_mass_kg, 1, " kg"))
+            + _row("Toe-in (LFS deg)", lambda w: _signed(_deg(w.toe_in_rad), 2, "°"))
+            + _row("Inclination (view-only)", lambda w: _signed(_deg(w.inclination_rad), 2, "°"))
+            + _row("Scrub radius (view-only)", lambda w: _fmt(w.scrub_radius_m * 1000.0, 1, " mm"))
+            + _row("Max susp. travel", lambda w: _fmt(w.max_susp_deflection_m * 1000.0, 0, " mm"))
+            + _row("Unsprung mass", lambda w: _fmt(w.unsprung_mass_kg, 1, " kg"))
         )
         return (
             "<h3 style='margin:10px 0 4px 0;'>Suspension (per wheel)"
@@ -514,23 +490,16 @@ class SetupBaselineTab(QWidget):
 
         head = (
             "<tr><th></th>"
-            + "".join(
-                f"<th style='padding:1px 10px;color:#9aa;'>{w}</th>"
-                for w in _WHEEL_ORDER
-            )
+            + "".join(f"<th style='padding:1px 10px;color:#9aa;'>{w}</th>" for w in _WHEEL_ORDER)
             + "</tr>"
         )
 
         def _row(label: str, fmt) -> str:
             cells = "".join(
-                f"<td style='padding:1px 10px;'>"
-                f"{fmt(corner, wheels[corner])}</td>"
+                f"<td style='padding:1px 10px;'>{fmt(corner, wheels[corner])}</td>"
                 for corner in _WHEEL_ORDER
             )
-            return (
-                f"<tr><td style='padding:1px 14px 1px 0;color:#9aa;'>"
-                f"{label}</td>{cells}</tr>"
-            )
+            return f"<tr><td style='padding:1px 14px 1px 0;color:#9aa;'>{label}</td>{cells}</tr>"
 
         def _freq(corner: str, w) -> str:
             m = sprung_corner[corner]
@@ -548,39 +517,29 @@ class SetupBaselineTab(QWidget):
 
         body = (
             head
-            + _row("Sprung mass / corner",
-                   lambda c, _w: _fmt(sprung_corner[c], 1, " kg"))
+            + _row("Sprung mass / corner", lambda c, _w: _fmt(sprung_corner[c], 1, " kg"))
             + _row("Spring frequency", _freq)
-            + _row("Bump  (% of critical)",
-                   lambda c, w: _crit_pct(w.damping_comp, c, w))
-            + _row("Rebound (% crit, target ≈80%)",
-                   lambda c, w: _crit_pct(w.damping_rebound, c, w))
+            + _row("Bump  (% of critical)", lambda c, w: _crit_pct(w.damping_comp, c, w))
+            + _row("Rebound (% crit, target ≈80%)", lambda c, w: _crit_pct(w.damping_rebound, c, w))
         )
 
         def _arb_ratio(front: bool) -> str:
             if front:
-                k_s = (wheels["FL"].spring_const
-                       + wheels["FR"].spring_const) / 2.0
-                k_a = (wheels["FL"].anti_roll
-                       + wheels["FR"].anti_roll) / 2.0
+                k_s = (wheels["FL"].spring_const + wheels["FR"].spring_const) / 2.0
+                k_a = (wheels["FL"].anti_roll + wheels["FR"].anti_roll) / 2.0
             else:
-                k_s = (wheels["RL"].spring_const
-                       + wheels["RR"].spring_const) / 2.0
-                k_a = (wheels["RL"].anti_roll
-                       + wheels["RR"].anti_roll) / 2.0
+                k_s = (wheels["RL"].spring_const + wheels["RR"].spring_const) / 2.0
+                k_a = (wheels["RL"].anti_roll + wheels["RR"].anti_roll) / 2.0
             if k_s <= 0:
                 return "—"
             return _fmt(k_a / k_s, 2)
 
         axle_rows = [
-            ("ARB / spring roll ratio — front",
-             f"{_arb_ratio(True)} (target ≤ 1.0)"),
-            ("ARB / spring roll ratio — rear",
-             f"{_arb_ratio(False)} (target ≤ 1.0)"),
+            ("ARB / spring roll ratio — front", f"{_arb_ratio(True)} (target ≤ 1.0)"),
+            ("ARB / spring roll ratio — rear", f"{_arb_ratio(False)} (target ≤ 1.0)"),
         ]
         axle_html = "".join(
-            f"<tr><td style='padding:1px 14px 1px 0;color:#9aa;'>"
-            f"{label}</td><td>{value}</td></tr>"
+            f"<tr><td style='padding:1px 14px 1px 0;color:#9aa;'>{label}</td><td>{value}</td></tr>"
             for label, value in axle_rows
         )
 
@@ -589,8 +548,7 @@ class SetupBaselineTab(QWidget):
             " <span style='color:#9aa;font-weight:normal;'>"
             "(derived per Advanced Setup Guide)</span></h3>"
             "<table style='border-collapse:collapse;'>" + body + "</table>"
-            "<table style='border-collapse:collapse;margin-top:4px;'>"
-            + axle_html + "</table>"
+            "<table style='border-collapse:collapse;margin-top:4px;'>" + axle_html + "</table>"
         )
 
     def _fuel_section(self, info: CarInfoBin) -> str:
@@ -599,35 +557,31 @@ class SetupBaselineTab(QWidget):
         # conversion factor so the user can cross-check stints.
         cap = info.fuel_capacity_l
         per_pct = (cap / 100.0) if math.isfinite(cap) else float("nan")
-        return self._section("Fuel tank", [
-            ("Capacity", _fmt(cap, 1, " L")),
-            ("Per 1% (LFS slider)", _fmt(per_pct, 3, " L")),
-            ("Tank X (body)",
-             _fmt(info.fuel_tank_x_m * 1000.0, 0, " mm")),
-            ("Tank Y (body)",
-             _fmt(info.fuel_tank_y_m * 1000.0, 0, " mm")),
-            ("Tank Z (body)",
-             _fmt(info.fuel_tank_z_m * 1000.0, 0, " mm")),
-        ])
+        return self._section(
+            "Fuel tank",
+            [
+                ("Capacity", _fmt(cap, 1, " L")),
+                ("Per 1% (LFS slider)", _fmt(per_pct, 3, " L")),
+                ("Tank X (body)", _fmt(info.fuel_tank_x_m * 1000.0, 0, " mm")),
+                ("Tank Y (body)", _fmt(info.fuel_tank_y_m * 1000.0, 0, " mm")),
+                ("Tank Z (body)", _fmt(info.fuel_tank_z_m * 1000.0, 0, " mm")),
+            ],
+        )
 
     def _balance_reference_section(self) -> str:
         # Static cheat-sheets condensed from the Basic Setup Guide
         # (Moby / Cyber Racing) — no per-car data, but the most useful
         # references to keep next to the live setup snapshot.
         muted = MUTED_COLOR
-        th = ("padding:2px 8px;background:#222;color:#cfd;"
-              "text-align:left;font-weight:normal;")
+        th = "padding:2px 8px;background:#222;color:#cfd;text-align:left;font-weight:normal;"
         td = "padding:2px 8px;border-top:1px solid #2a2a2a;"
 
         def _balance_table(title: str, rows: list[tuple[str, str]]) -> str:
             head = (
-                f"<tr><th style='{th}'>Understeer fix</th>"
-                f"<th style='{th}'>Oversteer fix</th></tr>"
+                f"<tr><th style='{th}'>Understeer fix</th><th style='{th}'>Oversteer fix</th></tr>"
             )
             body = "".join(
-                f"<tr><td style='{td}'>{u}</td>"
-                f"<td style='{td}'>{o}</td></tr>"
-                for u, o in rows
+                f"<tr><td style='{td}'>{u}</td><td style='{td}'>{o}</td></tr>" for u, o in rows
             )
             return (
                 f"<h4 style='margin:8px 0 2px 0;color:#cfd;'>{title}</h4>"
@@ -635,40 +589,45 @@ class SetupBaselineTab(QWidget):
                 f"min-width:520px;'>{head}{body}</table>"
             )
 
-        entry = _balance_table("Corner entry", [
-            ("Soften front comp. damp", "Harden front comp. damp"),
-            ("Soften rear rebound damp", "Harden rear rebound damp"),
-            ("More caster", "Less caster"),
-            ("Softer front ARB", "Harder front ARB"),
-            ("Harder rear ARB", "Softer rear ARB"),
-        ])
-        mid = _balance_table("Mid corner", [
-            ("Soften front ARB", "Harden front ARB"),
-            ("Harder rear ARB", "Softer rear ARB"),
-            ("More camber", "Less camber"),
-            ("More front downforce", "Less front downforce"),
-            ("Less rear downforce", "More rear downforce"),
-        ])
-        exit_ = _balance_table("Corner exit", [
-            ("Harder front rebound damp", "Softer front rebound damp"),
-            ("Harder rear comp. damp", "Softer rear comp. damp"),
-            ("Less caster", "More caster"),
-            ("Softer front ARB", "Harder front ARB"),
-            ("Harder rear ARB", "Softer rear ARB"),
-        ])
+        entry = _balance_table(
+            "Corner entry",
+            [
+                ("Soften front comp. damp", "Harden front comp. damp"),
+                ("Soften rear rebound damp", "Harden rear rebound damp"),
+                ("More caster", "Less caster"),
+                ("Softer front ARB", "Harder front ARB"),
+                ("Harder rear ARB", "Softer rear ARB"),
+            ],
+        )
+        mid = _balance_table(
+            "Mid corner",
+            [
+                ("Soften front ARB", "Harden front ARB"),
+                ("Harder rear ARB", "Softer rear ARB"),
+                ("More camber", "Less camber"),
+                ("More front downforce", "Less front downforce"),
+                ("Less rear downforce", "More rear downforce"),
+            ],
+        )
+        exit_ = _balance_table(
+            "Corner exit",
+            [
+                ("Harder front rebound damp", "Softer front rebound damp"),
+                ("Harder rear comp. damp", "Softer rear comp. damp"),
+                ("Less caster", "More caster"),
+                ("Softer front ARB", "Harder front ARB"),
+                ("Harder rear ARB", "Softer rear ARB"),
+            ],
+        )
 
         # Camber heuristic from tyre temps (outer / middle / inner).
         camber_rows = [
-            ("Inner hot, outer cool (e.g. 110 / 81 / 70)",
-             "Too much negative camber"),
-            ("Outer hot, inner cool (e.g. 90 / 80 / 55)",
-             "Not enough negative camber"),
+            ("Inner hot, outer cool (e.g. 110 / 81 / 70)", "Too much negative camber"),
+            ("Outer hot, inner cool (e.g. 90 / 80 / 55)", "Not enough negative camber"),
             ("Even across the tread", "Camber is on target"),
         ]
         camber_html = "".join(
-            f"<tr><td style='{td}'>{a}</td>"
-            f"<td style='{td}'>{b}</td></tr>"
-            for a, b in camber_rows
+            f"<tr><td style='{td}'>{a}</td><td style='{td}'>{b}</td></tr>" for a, b in camber_rows
         )
         camber_block = (
             f"<h4 style='margin:8px 0 2px 0;color:#cfd;'>"
@@ -712,7 +671,12 @@ class SetupBaselineTab(QWidget):
             "<h3 style='margin:14px 0 4px 0;'>Setup balance reference"
             " <span style='color:#9aa;font-weight:normal;'>"
             "(LFS Basic Setup Guide cheat-sheet)</span></h3>"
-            + entry + mid + exit_ + camber_block + order_block + aero_note
+            + entry
+            + mid
+            + exit_
+            + camber_block
+            + order_block
+            + aero_note
         )
 
 

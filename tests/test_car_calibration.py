@@ -31,27 +31,49 @@ def _build_outsim2(
     parts.append(struct.pack("<I", time_ms))
     # MAIN: 12 floats + 3 ints. Layout: ang_vel(3), heading,pitch,roll,
     # accel(3), vel(3), pos_xyz_int(3). Index of accel: floats 6,7,8.
-    parts.append(struct.pack(
-        "<12f3i",
-        0.0, 0.0, 0.0,        # ang_vel
-        0.0, 0.0, 0.0,        # heading,pitch,roll
-        ax, ay, GRAVITY,      # accel
-        0.0, 0.0, 0.0,        # velocity
-        0, 0, 0,
-    ))
-    parts.append(struct.pack("<5f", 0.0, 0.0, 0.0, 0.0, 0.0))   # INPUTS
+    parts.append(
+        struct.pack(
+            "<12f3i",
+            0.0,
+            0.0,
+            0.0,  # ang_vel
+            0.0,
+            0.0,
+            0.0,  # heading,pitch,roll
+            ax,
+            ay,
+            GRAVITY,  # accel
+            0.0,
+            0.0,
+            0.0,  # velocity
+            0,
+            0,
+            0,
+        )
+    )
+    parts.append(struct.pack("<5f", 0.0, 0.0, 0.0, 0.0, 0.0))  # INPUTS
     parts.append(struct.pack("<4B2f", 0, 0, 0, 0, 800.0, 250.0))  # DRIVE
-    parts.append(struct.pack("<2f", 0.0, 0.0))                  # DISTANCE
-    for load in loads_n:                                         # WHEELS x4
-        parts.append(struct.pack(
-            "<7f4B2f",
-            0.0, 0.0, 0.0, 0.0,
-            float(load),
-            0.0, 0.0,
-            20, 0, touching, 0,
-            0.0, 0.0,
-        ))
-    parts.append(struct.pack("<2f", 0.0, 0.0))                  # EXTRA_1
+    parts.append(struct.pack("<2f", 0.0, 0.0))  # DISTANCE
+    for load in loads_n:  # WHEELS x4
+        parts.append(
+            struct.pack(
+                "<7f4B2f",
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                float(load),
+                0.0,
+                0.0,
+                20,
+                0,
+                touching,
+                0,
+                0.0,
+                0.0,
+            )
+        )
+    parts.append(struct.pack("<2f", 0.0, 0.0))  # EXTRA_1
     return b"".join(parts)
 
 
@@ -69,15 +91,30 @@ def _make_rest_sample(
     basic = _outsim2_to_basic(pkt2)
     assert basic is not None
     og = OutGaugePacket(
-        time_ms=time_ms, car=car, flags=0, gear=1, player_id=0,
-        speed_ms=speed_ms, rpm=1500.0, turbo_bar=0.0,
-        eng_temp_c=80.0, fuel=0.5, oil_pressure_bar=3.0,
-        oil_temp_c=80.0, dash_lights=0, show_lights=0,
-        throttle=throttle, brake=brake, clutch=1.0,
-        display1="", display2="", packet_id=0,
+        time_ms=time_ms,
+        car=car,
+        flags=0,
+        gear=1,
+        player_id=0,
+        speed_ms=speed_ms,
+        rpm=1500.0,
+        turbo_bar=0.0,
+        eng_temp_c=80.0,
+        fuel=0.5,
+        oil_pressure_bar=3.0,
+        oil_temp_c=80.0,
+        dash_lights=0,
+        show_lights=0,
+        throttle=throttle,
+        brake=brake,
+        clutch=1.0,
+        display1="",
+        display2="",
+        packet_id=0,
     )
-    return TelemetrySample(time_ms=time_ms, outsim=basic, outgauge=og,
-                           outsim2=pkt2, race_context=None)
+    return TelemetrySample(
+        time_ms=time_ms, outsim=basic, outgauge=og, outsim2=pkt2, race_context=None
+    )
 
 
 def test_calibrator_emits_after_window_at_rest() -> None:
@@ -92,7 +129,7 @@ def test_calibrator_emits_after_window_at_rest() -> None:
             break
     assert result is not None
     assert result.car_id == "FBM"
-    total = sum(loads)                                      # 5400 N
+    total = sum(loads)  # 5400 N
     assert result.sum_load_n == pytest.approx(total, rel=1e-6)
     assert result.mass_kg == pytest.approx(total / GRAVITY, rel=1e-6)
     # front fraction = (FL+FR)/total = 2400/5400
@@ -117,9 +154,13 @@ def test_store_roundtrip_persists_calibration(tmp_path: Path) -> None:
     p = tmp_path / "cars.json"
     store = CarSpecStore(p)
     cal = CarCalibration(
-        car_id="MOD1", mass_kg=720.5, weight_dist_front=0.48,
-        sample_count=100, sum_load_n=720.5 * GRAVITY,
-        front_fraction=0.48, left_fraction=0.501,
+        car_id="MOD1",
+        mass_kg=720.5,
+        weight_dist_front=0.48,
+        sample_count=100,
+        sum_load_n=720.5 * GRAVITY,
+        front_fraction=0.48,
+        left_fraction=0.501,
     )
     store.put(cal)
     store.save()
@@ -136,9 +177,13 @@ def test_spec_for_uses_calibration_over_defaults(tmp_path: Path) -> None:
     p = tmp_path / "cars.json"
     store = CarSpecStore(p)
     cal = CarCalibration(
-        car_id="FBM", mass_kg=999.0, weight_dist_front=0.5,
-        sample_count=100, sum_load_n=999.0 * GRAVITY,
-        front_fraction=0.5, left_fraction=0.5,
+        car_id="FBM",
+        mass_kg=999.0,
+        weight_dist_front=0.5,
+        sample_count=100,
+        sum_load_n=999.0 * GRAVITY,
+        front_fraction=0.5,
+        left_fraction=0.5,
     )
     store.put(cal)
     spec = store.spec_for("FBM")
@@ -152,9 +197,13 @@ def test_spec_for_unknown_mod_uses_generic_geometry(tmp_path: Path) -> None:
     p = tmp_path / "cars.json"
     store = CarSpecStore(p)
     cal = CarCalibration(
-        car_id="X1ABCD", mass_kg=820.0, weight_dist_front=0.55,
-        sample_count=100, sum_load_n=820.0 * GRAVITY,
-        front_fraction=0.55, left_fraction=0.5,
+        car_id="X1ABCD",
+        mass_kg=820.0,
+        weight_dist_front=0.55,
+        sample_count=100,
+        sum_load_n=820.0 * GRAVITY,
+        front_fraction=0.55,
+        left_fraction=0.5,
     )
     store.put(cal)
     spec = store.spec_for("X1ABCD")

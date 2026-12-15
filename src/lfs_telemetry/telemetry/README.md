@@ -101,11 +101,12 @@ unrelated values, and creates a `.bak` backup.
 ```python
 from lfs_telemetry.telemetry import LiveTelemetry
 
+
 async def main():
     live = LiveTelemetry(
         outsim_port=30000,
         outgauge_port=30001,
-        outsim_opts=0x1ff,
+        outsim_opts=0x1FF,
         insim_host="127.0.0.1",
         insim_port=29999,
     )
@@ -184,8 +185,7 @@ Views and helpers:
 ```python
 from lfs_telemetry.telemetry import LapComparison
 
-cmp = LapComparison.from_laps(lap_ref, lap_chal,
-                              channels=("speed_ms", "throttle"))
+cmp = LapComparison.from_laps(lap_ref, lap_chal, channels=("speed_ms", "throttle"))
 cmp.distance_m
 cmp.reference["speed_ms"]
 cmp.challenger["speed_ms"]
@@ -201,7 +201,10 @@ Distance alignment and interpolation are handled internally by
 
 ```python
 from lfs_telemetry.telemetry import (
-    Sector, lap_sectors, sector_times_s, insim_split_distances_m,
+    Sector,
+    lap_sectors,
+    sector_times_s,
+    insim_split_distances_m,
     TrackMap,
 )
 
@@ -218,9 +221,11 @@ xy = track.xy_along_distance(d_m=750.0)
 
 ```python
 from lfs_telemetry.telemetry import traffic_snapshot
+
 snap = traffic_snapshot(local_sample, neighbours)
 
 from lfs_telemetry.telemetry import build_lap_records
+
 records = build_lap_records(insim_events)
 ```
 
@@ -233,8 +238,11 @@ one row per lap, including validity flags.
 
 ```python
 from lfs_telemetry.telemetry import (
-    CHANNELS, channel_info, channels_by_group,
-    discover_captures, captures_to_dataframe,
+    CHANNELS,
+    channel_info,
+    channels_by_group,
+    discover_captures,
+    captures_to_dataframe,
 )
 
 CHANNELS["speed_ms"].group
@@ -250,9 +258,14 @@ Groups include: `Driver`, `Engine`, `Vehicle`, `Chassis`, `Suspension`,
 
 ```python
 from lfs_telemetry.telemetry import (
-    car_spec_for, observe_sample, observe_window,
-    estimate_mu_lat, estimate_mu_long, estimate_mass_kg,
-    calibrate_spec, CarSpecStore,
+    car_spec_for,
+    observe_sample,
+    observe_window,
+    estimate_mu_lat,
+    estimate_mu_long,
+    estimate_mass_kg,
+    calibrate_spec,
+    CarSpecStore,
 )
 
 spec = car_spec_for("FOX")
@@ -335,8 +348,7 @@ from lfs_telemetry.telemetry import StintTelemetry, LapComparison
 stint = StintTelemetry.from_dir("captures/session_01/")
 best = stint.laps[stint.per_lap["time_s"].idxmin()]
 last = stint.laps[-1]
-cmp = LapComparison.from_laps(best, last,
-                              channels=("speed_ms", "throttle"))
+cmp = LapComparison.from_laps(best, last, channels=("speed_ms", "throttle"))
 ```
 
 ### Full live-to-CSV pipeline
@@ -344,6 +356,7 @@ cmp = LapComparison.from_laps(best, last,
 ```python
 import asyncio
 from lfs_telemetry.telemetry import LiveTelemetry, write_csv_replay
+
 
 async def run():
     live = LiveTelemetry(insim_host="127.0.0.1")
@@ -353,8 +366,8 @@ async def run():
             samples.append(s)
             if len(samples) > 36000:
                 break
-    write_csv_replay(samples, "captures/session.csv",
-                     metadata={"driver": "F", "track": "BL1"})
+    write_csv_replay(samples, "captures/session.csv", metadata={"driver": "F", "track": "BL1"})
+
 
 asyncio.run(run())
 ```

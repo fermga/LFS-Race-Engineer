@@ -39,12 +39,21 @@ from .lap_arrays import LapArrayCache
 # Palette used for channels overlayed in the same row (overlay mode
 # only). Distinct from `trace_color`, which encodes lap index.
 _OVERLAY_CHANNEL_PALETTE: tuple[str, ...] = (
-    "#4ea3ff", "#ff6b6b", "#ffd166", "#06d6a0",
-    "#a78bfa", "#ff9f43", "#48cae4", "#ef476f",
+    "#4ea3ff",
+    "#ff6b6b",
+    "#ffd166",
+    "#06d6a0",
+    "#a78bfa",
+    "#ff9f43",
+    "#48cae4",
+    "#ef476f",
 )
 # Line styles used to disambiguate laps when channel colour is taken.
 _OVERLAY_LAP_STYLES: tuple = (
-    Qt.SolidLine, Qt.DashLine, Qt.DotLine, Qt.DashDotLine,
+    Qt.SolidLine,
+    Qt.DashLine,
+    Qt.DotLine,
+    Qt.DashDotLine,
 )
 
 
@@ -84,7 +93,8 @@ class _Row(QObject):
             axis.setTextPen(pg.mkPen(MUTED_COLOR))
         # Crosshair (one per row; visibility toggled by parent on hover).
         self.cursor = pg.InfiniteLine(
-            angle=90, movable=False,
+            angle=90,
+            movable=False,
             pen=pg.mkPen(CURSOR_COLOR, width=1, style=Qt.DashLine),
         )
         self.cursor.setZValue(10)
@@ -104,7 +114,8 @@ class _Row(QObject):
     def ensure_legend(self) -> None:
         if self.legend is None:
             self.legend = self.plot.addLegend(
-                offset=(8, 4), labelTextColor=TEXT_COLOR,
+                offset=(8, 4),
+                labelTextColor=TEXT_COLOR,
             )
 
     def clear_legend(self) -> None:
@@ -257,10 +268,7 @@ class MultiChannelChart(QWidget):
             row = self._rows.get(key)
             if row is None:
                 continue
-            name = (
-                row.channels[0] if len(row.channels) == 1
-                else "+".join(row.channels)
-            )
+            name = row.channels[0] if len(row.channels) == 1 else "+".join(row.channels)
             out.append((name, row.plot))
         return out
 
@@ -288,10 +296,7 @@ class MultiChannelChart(QWidget):
                 order.append(units)
                 by_unit[units] = []
             by_unit[units].append(col)
-        return [
-            (f"__group__{u or 'nounit'}", by_unit[u], u)
-            for u in order
-        ]
+        return [(f"__group__{u or 'nounit'}", by_unit[u], u) for u in order]
 
     def _row_axis_label(self, channels: list[str], units: str) -> str:
         if self._normalize:
@@ -323,14 +328,10 @@ class MultiChannelChart(QWidget):
                 row = self._rows.pop(key)
                 row.plot.setParent(None)
                 row.plot.deleteLater()
-        existing_widgets = {
-            self._splitter.widget(i): i for i in range(self._splitter.count())
-        }
+        existing_widgets = {self._splitter.widget(i): i for i in range(self._splitter.count())}
         for position, (key, channels, units) in enumerate(groups):
             existing = self._rows.get(key)
-            if existing is not None and (
-                existing.channels != channels or existing.units != units
-            ):
+            if existing is not None and (existing.channels != channels or existing.units != units):
                 # Group composition changed (e.g. another channel of
                 # the same unit was added): rebuild the row in place.
                 existing.plot.setParent(None)
@@ -379,8 +380,7 @@ class MultiChannelChart(QWidget):
         want = len(self._laps) >= 2 and self._axis_kind == "distance"
         if want and self._delta_row is None:
             row = _Row("__delta__", ["__delta__"], "s", self)
-            row.plot.getAxis("left").setLabel("Δt vs ref [s]",
-                                              color=TEXT_COLOR)
+            row.plot.getAxis("left").setLabel("Δt vs ref [s]", color=TEXT_COLOR)
             self._delta_row = row
             self._splitter.insertWidget(0, row.plot)
             self._wire_cursor(row)
@@ -432,8 +432,12 @@ class MultiChannelChart(QWidget):
             pen.setWidthF(1.2)
             pen.setCosmetic(True)
             item = pg.PlotDataItem(
-                d, dt, pen=pen, antialias=True,
-                autoDownsample=False, clipToView=False,
+                d,
+                dt,
+                pen=pen,
+                antialias=True,
+                autoDownsample=False,
+                clipToView=False,
                 skipFiniteCheck=True,
                 name=f"delta_lap{lap_idx}",
             )
@@ -441,7 +445,9 @@ class MultiChannelChart(QWidget):
             row.items[(lap_idx, "__delta__")] = item
         # Zero baseline for reference.
         zero = pg.InfiniteLine(
-            angle=0, pos=0.0, movable=False,
+            angle=0,
+            pos=0.0,
+            movable=False,
             pen=pg.mkPen(MUTED_COLOR, width=1, style=Qt.DotLine),
         )
         row.plot.addItem(zero, ignoreBounds=True)
@@ -495,7 +501,8 @@ class MultiChannelChart(QWidget):
         # sector_times_s uses (n+1) sectors for n boundaries.
         try:
             ref_times = sector_times_s(
-                self._laps[0], boundaries_m=boundaries,
+                self._laps[0],
+                boundaries_m=boundaries,
             )
         except Exception:
             return
@@ -517,8 +524,7 @@ class MultiChannelChart(QWidget):
         # Cumulative gap vs reference, evaluated at each sector end.
         sector_ends = [*boundaries, total_d]
         cum_gap = np.cumsum(
-            np.array(per_sector_min, dtype=float)
-            - np.array(ref_times, dtype=float)
+            np.array(per_sector_min, dtype=float) - np.array(ref_times, dtype=float)
         )
         # Build a step curve starting at (0, 0).
         xs = np.concatenate(([0.0], np.asarray(sector_ends, dtype=float)))
@@ -528,7 +534,11 @@ class MultiChannelChart(QWidget):
         pen.setStyle(Qt.DashLine)
         pen.setCosmetic(True)
         item = pg.PlotDataItem(
-            xs, ys, pen=pen, stepMode="left", antialias=True,
+            xs,
+            ys,
+            pen=pen,
+            stepMode="left",
+            antialias=True,
             name="theoretical_best",
         )
         item.setZValue(5)
@@ -554,7 +564,10 @@ class MultiChannelChart(QWidget):
         for r in all_rows:
             for d in splits:
                 line = pg.InfiniteLine(
-                    pos=float(d), angle=90, movable=False, pen=pen,
+                    pos=float(d),
+                    angle=90,
+                    movable=False,
+                    pen=pen,
                 )
                 line.setZValue(2)
                 r.plot.addItem(line, ignoreBounds=True)
@@ -606,12 +619,8 @@ class MultiChannelChart(QWidget):
                         color = trace_color(lap_idx)
                         style = Qt.SolidLine
                     else:
-                        color = _OVERLAY_CHANNEL_PALETTE[
-                            ch_idx % len(_OVERLAY_CHANNEL_PALETTE)
-                        ]
-                        style = _OVERLAY_LAP_STYLES[
-                            lap_idx % len(_OVERLAY_LAP_STYLES)
-                        ]
+                        color = _OVERLAY_CHANNEL_PALETTE[ch_idx % len(_OVERLAY_CHANNEL_PALETTE)]
+                        style = _OVERLAY_LAP_STYLES[lap_idx % len(_OVERLAY_LAP_STYLES)]
                     pen = QPen(pg.mkColor(color))
                     pen.setWidthF(1.0)
                     pen.setStyle(style)
@@ -623,8 +632,12 @@ class MultiChannelChart(QWidget):
                     else:
                         name = col
                     item = pg.PlotDataItem(
-                        xs, ys, pen=pen, antialias=True,
-                        autoDownsample=False, clipToView=False,
+                        xs,
+                        ys,
+                        pen=pen,
+                        antialias=True,
+                        autoDownsample=False,
+                        clipToView=False,
                         skipFiniteCheck=True,
                         name=name,
                     )
@@ -692,6 +705,7 @@ class MultiChannelChart(QWidget):
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _axis_label(column: str, units: str) -> str:
     info = channel_info(column)

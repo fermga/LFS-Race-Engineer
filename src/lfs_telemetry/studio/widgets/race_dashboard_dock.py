@@ -73,21 +73,16 @@ class _BigValue(QFrame):
         super().__init__(parent)
         self.setFrameShape(QFrame.Shape.StyledPanel)
         self.setSizePolicy(
-            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred,
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Preferred,
         )
         lay = QVBoxLayout(self)
         lay.setContentsMargins(6, 4, 6, 4)
         lay.setSpacing(0)
         self._title = QLabel(title, self)
-        self._title.setStyleSheet(
-            f"color:{MUTED_COLOR}; font-size: 8pt;"
-        )
+        self._title.setStyleSheet(f"color:{MUTED_COLOR}; font-size: 8pt;")
         self._value = QLabel("—", self)
-        self._value.setStyleSheet(
-            f"color:{TEXT_COLOR};"
-            f" font-size:{size_pt}pt;"
-            f" font-weight:600;"
-        )
+        self._value.setStyleSheet(f"color:{TEXT_COLOR}; font-size:{size_pt}pt; font-weight:600;")
         self._value.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lay.addWidget(self._title)
         lay.addWidget(self._value)
@@ -96,9 +91,7 @@ class _BigValue(QFrame):
         self._value.setText(text)
         if colour is not None:
             self._value.setStyleSheet(
-                f"color:{colour};"
-                f" font-size:{self._value.font().pointSize()}pt;"
-                f" font-weight:600;"
+                f"color:{colour}; font-size:{self._value.font().pointSize()}pt; font-weight:600;"
             )
 
     def set_title(self, title: str) -> None:
@@ -141,13 +134,17 @@ class RaceDashboardDock(QWidget):
         self._avg_timer.timeout.connect(self._rotate_avg_mode)
         self._avg_timer.start()
         self._last_avg_snap: dict[str, int | None] = {
-            "stint": None, "clean": None, "total": None,
+            "stint": None,
+            "clean": None,
+            "total": None,
         }
         self._w_gap_ahead = _BigValue(tr("Gap ahead"), self, size_pt=20)
         self._w_gap_behind = _BigValue(tr("Gap behind"), self, size_pt=20)
         self._w_fuel_pct = _BigValue(tr("Fuel"), self, size_pt=20)
         self._w_fuel_laps = _BigValue(
-            tr("Fuel laps left"), self, size_pt=20,
+            tr("Fuel laps left"),
+            self,
+            size_pt=20,
         )
         self._w_speed = _BigValue(tr("Speed"), self, size_pt=20)
         self._w_gear = _BigValue(tr("Gear"), self, size_pt=28)
@@ -155,9 +152,7 @@ class RaceDashboardDock(QWidget):
         self._standings_table = QLabel(self)
         self._standings_table.setTextFormat(Qt.TextFormat.PlainText)
         self._standings_table.setWordWrap(False)
-        self._standings_table.setAlignment(
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
-        )
+        self._standings_table.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         self._standings_table.setStyleSheet(
             f"color:{TEXT_COLOR};"
             "font-family: Consolas, 'Courier New', monospace;"
@@ -204,9 +199,7 @@ class RaceDashboardDock(QWidget):
         # Context strip (track, weather, race status, capture state)
         self._context = QLabel(tr("Waiting for capture\u2026"), self)
         self._context.setWordWrap(True)
-        self._context.setStyleSheet(
-            f"color:{MUTED_COLOR}; padding:4px 6px;"
-        )
+        self._context.setStyleSheet(f"color:{MUTED_COLOR}; padding:4px 6px;")
         self._context.setTextFormat(Qt.TextFormat.RichText)
 
         # ----- Layout --------------------------------------------------
@@ -257,11 +250,21 @@ class RaceDashboardDock(QWidget):
 
     def _reset_values(self) -> None:
         for w in (
-            self._w_position, self._w_lap, self._w_current, self._w_last,
-            self._w_best, self._w_predicted, self._w_delta, self._w_spb,
+            self._w_position,
+            self._w_lap,
+            self._w_current,
+            self._w_last,
+            self._w_best,
+            self._w_predicted,
+            self._w_delta,
+            self._w_spb,
             self._w_avg,
-            self._w_gap_ahead, self._w_gap_behind, self._w_fuel_pct,
-            self._w_fuel_laps, self._w_speed, self._w_gear,
+            self._w_gap_ahead,
+            self._w_gap_behind,
+            self._w_fuel_pct,
+            self._w_fuel_laps,
+            self._w_speed,
+            self._w_gear,
         ):
             w.set_value("—", _NEUTRAL)
         self._standings_table.setText(tr("No classification data yet."))
@@ -296,10 +299,7 @@ class RaceDashboardDock(QWidget):
                 last = _fmt_lap_ms(row.get("last_lap_ms"))
                 best = _fmt_lap_ms(row.get("best_lap_ms"))
                 mark = ">" if bool(row.get("view")) else " "
-                lines.append(
-                    f"{mark}{pos:>2} {name[:14]:<14} {lap:>3}"
-                    f" {last:>10} {best:>10}"
-                )
+                lines.append(f"{mark}{pos:>2} {name[:14]:<14} {lap:>3} {last:>10} {best:>10}")
             except (TypeError, ValueError):
                 continue
         self._standings_table.setText("\n".join(lines))
@@ -353,13 +353,15 @@ class RaceDashboardDock(QWidget):
         if in_progress is True:
             bits.append(
                 "<span style='color:{c}'>{txt}</span>".format(
-                    c=_GOOD, txt=tr("race"),
+                    c=_GOOD,
+                    txt=tr("race"),
                 )
             )
         elif in_progress is False:
             bits.append(
                 "<span style='color:{c}'>{txt}</span>".format(
-                    c=_BAD, txt=tr("idle"),
+                    c=_BAD,
+                    txt=tr("idle"),
                 )
             )
         bits.append(

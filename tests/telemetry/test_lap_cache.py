@@ -18,7 +18,8 @@ def _isolate_cache(tmp_path, monkeypatch):
     # macOS / Linux fallbacks too
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "xdg"))
     monkeypatch.setattr(
-        lap_cache, "cache_dir",
+        lap_cache,
+        "cache_dir",
         lambda: _ensured(tmp_path / "cache"),
     )
     yield
@@ -99,7 +100,8 @@ def test_format_version_mismatch_invalidates(tmp_path, monkeypatch):
     with open(cache_file, "wb") as fp:
         pickle.dump(
             {"format": 999, "raw": raw, "enriched": enriched},
-            fp, protocol=pickle.HIGHEST_PROTOCOL,
+            fp,
+            protocol=pickle.HIGHEST_PROTOCOL,
         )
     assert lap_cache.load(src) is None
 
@@ -124,12 +126,7 @@ def test_lap_telemetry_uses_cache(tmp_path, monkeypatch):
 
     # Minimal CSV the loader accepts.
     csv = tmp_path / "stint.csv"
-    csv.write_text(
-        "# schema=v1\n"
-        "t_s,car,player_id\n"
-        "0.0,FBM,1\n"
-        "0.05,FBM,1\n"
-    )
+    csv.write_text("# schema=v1\nt_s,car,player_id\n0.0,FBM,1\n0.05,FBM,1\n")
 
     calls = {"n": 0}
     real = derived.enrich_dataframe
@@ -141,6 +138,7 @@ def test_lap_telemetry_uses_cache(tmp_path, monkeypatch):
     monkeypatch.setattr(derived, "enrich_dataframe", counting)
     # The lap module imported the symbol directly, patch there too.
     from lfs_telemetry.telemetry import lap as lap_mod
+
     monkeypatch.setattr(lap_mod, "enrich_dataframe", counting)
 
     lap1 = LapTelemetry.from_csv(csv)

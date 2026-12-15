@@ -1,4 +1,5 @@
 """Tests for the LFS folder bulk-import helpers."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -46,7 +47,8 @@ def test_find_lfs_car_info_bins_case_insensitive(tmp_path):
 
 
 def test_import_car_info_bins_from_lfs_invokes_import_per_file(
-    tmp_path, monkeypatch,
+    tmp_path,
+    monkeypatch,
 ):
     data = tmp_path / "data"
     data.mkdir()
@@ -70,14 +72,16 @@ def test_import_car_info_bins_from_lfs_invokes_import_per_file(
 
     assert failed == []
     assert {Path(p).name for p in calls} == {
-        "FBM_CAR_info.bin", "XRG_CAR_info.bin",
+        "FBM_CAR_info.bin",
+        "XRG_CAR_info.bin",
     }
     keys = sorted(k for k, _ in imported)
     assert keys == ["FBM", "XRG"]
 
 
 def test_import_car_info_bins_from_lfs_collects_failures(
-    tmp_path, monkeypatch,
+    tmp_path,
+    monkeypatch,
 ):
     data = tmp_path / "data"
     data.mkdir()

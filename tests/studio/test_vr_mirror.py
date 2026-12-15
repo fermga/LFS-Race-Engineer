@@ -30,6 +30,7 @@ def no_openvr(monkeypatch, qapp):
     import importlib
 
     from lfs_telemetry.studio.vr import openvr_overlay, vr_mirror
+
     importlib.reload(openvr_overlay)
     return importlib.reload(vr_mirror)
 

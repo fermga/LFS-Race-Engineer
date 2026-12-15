@@ -1,4 +1,5 @@
 """Tests for the PTH parser."""
+
 from __future__ import annotations
 
 import numpy as np
@@ -70,8 +71,7 @@ def test_all_pth_files_parse():
         p = parse_pth(f)
         # File size should equal header + N * node_size
         size = f.stat().st_size
-        assert size == HEADER_BYTES + p.num_nodes * NODE_BYTES, \
-            f"{f.name}: layout mismatch"
+        assert size == HEADER_BYTES + p.num_nodes * NODE_BYTES, f"{f.name}: layout mismatch"
 
 
 def test_directions_are_unit():
@@ -89,8 +89,9 @@ def test_profile_bl1_reasonable():
     # Blackwood GP (BL1) — PTH path length is the AI/centerline path,
     # not the official 2.046 km lap; it lands around 3.3 km after cutting
     # the pit lane teleport.
-    assert 1500.0 < prof.total_length_m < 5000.0, \
+    assert 1500.0 < prof.total_length_m < 5000.0, (
         f"BL1 length {prof.total_length_m:.0f}m out of range"
+    )
     zmin, zmax = prof.elevation_range_m
     assert (zmax - zmin) > 1.0, "BL1 should have elevation change"
     # Should have at least one tight corner (R < 60 m).
@@ -134,7 +135,9 @@ def test_asymmetric_edges_have_consistent_signs():
     # Total drivable width is positive and matches the property.
     assert (prof.width > 0.0).all()
     np.testing.assert_allclose(
-        prof.width, prof.drive_right_m - prof.drive_left_m, atol=1e-9,
+        prof.width,
+        prof.drive_right_m - prof.drive_left_m,
+        atol=1e-9,
     )
     # Reasonable magnitudes for an asphalt circuit (≤ 60 m total).
     assert prof.width.max() < 60.0

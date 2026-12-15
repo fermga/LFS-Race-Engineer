@@ -30,36 +30,65 @@ from lfs_telemetry.telemetry.setup_overrides import (
 def _synthetic_baseline() -> CarInfoBin:
     wheels = tuple(
         CarInfoWheel(
-            name=n, tyre_type=0,
+            name=n,
+            tyre_type=0,
             contact_x_m=0.75 * (1 if "R" in n else -1),
             contact_y_m=1.20 if n.startswith("F") else -1.20,
-            contact_z_m=0.0, unsprung_mass_kg=18.0,
-            tyre_width_m=0.22, sidewall_height_prop=0.55,
-            rim_radius_m=0.20, rim_width_m=0.18,
-            spring_const=42000.0, damping_comp=3200.0,
-            damping_rebound=3800.0, anti_roll=18000.0,
-            camber_rad=-0.035, inclination_rad=0.0, caster_rad=0.10,
+            contact_z_m=0.0,
+            unsprung_mass_kg=18.0,
+            tyre_width_m=0.22,
+            sidewall_height_prop=0.55,
+            rim_radius_m=0.20,
+            rim_width_m=0.18,
+            spring_const=42000.0,
+            damping_comp=3200.0,
+            damping_rebound=3800.0,
+            anti_roll=18000.0,
+            camber_rad=-0.035,
+            inclination_rad=0.0,
+            caster_rad=0.10,
             scrub_radius_m=0.01,
-            moment_inertia=1.2, susp_deflection_m=0.05,
+            moment_inertia=1.2,
+            susp_deflection_m=0.05,
             max_susp_deflection_m=0.12,
-            tyre_vert_spring=180000.0, tyre_vert_deflection=0.008,
-            tyre_pressure_kpa=160.0, air_temp_c=25.0, toe_in_rad=0.0,
+            tyre_vert_spring=180000.0,
+            tyre_vert_deflection=0.008,
+            tyre_pressure_kpa=160.0,
+            air_temp_c=25.0,
+            toe_in_rad=0.0,
         )
         for n in ("RL", "RR", "FL", "FR")
     )
     return CarInfoBin(
-        file_version=2, short_name="FBM", passengers=1,
-        cg_x_m=0.0, cg_y_m=0.0, cg_z_m=0.30,
-        cg_x_rel=0.5, cg_y_rel=0.5, cg_z_rel=0.30,
-        fuel_tank_x_m=0.0, fuel_tank_y_m=-0.5, fuel_tank_z_m=0.25,
-        max_torque_nm=180.0, max_torque_rpm=5500.0,
-        max_power_kw=110.0, max_power_rpm=7800.0,
-        fuel_capacity_l=40.0, mass_kg=525.0, wheelbase_m=2.40,
-        weight_dist_front=0.50, forward_gears=6, drive="RWD",
-        torque_split=0.0, drivetrain_efficiency=0.93,
+        file_version=2,
+        short_name="FBM",
+        passengers=1,
+        cg_x_m=0.0,
+        cg_y_m=0.0,
+        cg_z_m=0.30,
+        cg_x_rel=0.5,
+        cg_y_rel=0.5,
+        cg_z_rel=0.30,
+        fuel_tank_x_m=0.0,
+        fuel_tank_y_m=-0.5,
+        fuel_tank_z_m=0.25,
+        max_torque_nm=180.0,
+        max_torque_rpm=5500.0,
+        max_power_kw=110.0,
+        max_power_rpm=7800.0,
+        fuel_capacity_l=40.0,
+        mass_kg=525.0,
+        wheelbase_m=2.40,
+        weight_dist_front=0.50,
+        forward_gears=6,
+        drive="RWD",
+        torque_split=0.0,
+        drivetrain_efficiency=0.93,
         gear_ratios=(-3.0, 3.0, 2.1, 1.6, 1.3, 1.1, 0.9),
-        final_drive=4.0, parallel_steer=0.5,
-        brake_strength_nm=1100.0, brake_balance_front=0.60,
+        final_drive=4.0,
+        parallel_steer=0.5,
+        brake_strength_nm=1100.0,
+        brake_balance_front=0.60,
         wheels=wheels,
     )
 
@@ -69,17 +98,30 @@ def test_from_baseline_populates_every_field() -> None:
     baseline = _synthetic_baseline()
     ov = from_baseline(baseline)
     for name in (
-        "passengers", "weight_dist_front", "fuel_capacity_l",
-        "brake_strength_nm", "brake_balance_front", "parallel_steer",
-        "final_drive", "gear_ratios", "drivetrain_efficiency",
+        "passengers",
+        "weight_dist_front",
+        "fuel_capacity_l",
+        "brake_strength_nm",
+        "brake_balance_front",
+        "parallel_steer",
+        "final_drive",
+        "gear_ratios",
+        "drivetrain_efficiency",
         "torque_split",
-        "front_camber_rad", "rear_camber_rad",
-        "front_toe_in_rad", "rear_toe_in_rad",
-        "front_spring_const", "rear_spring_const",
-        "front_damping_comp", "rear_damping_comp",
-        "front_damping_rebound", "rear_damping_rebound",
-        "front_anti_roll", "rear_anti_roll",
-        "front_tyre_pressure_kpa", "rear_tyre_pressure_kpa",
+        "front_camber_rad",
+        "rear_camber_rad",
+        "front_toe_in_rad",
+        "rear_toe_in_rad",
+        "front_spring_const",
+        "rear_spring_const",
+        "front_damping_comp",
+        "rear_damping_comp",
+        "front_damping_rebound",
+        "rear_damping_rebound",
+        "front_anti_roll",
+        "rear_anti_roll",
+        "front_tyre_pressure_kpa",
+        "rear_tyre_pressure_kpa",
     ):
         assert getattr(ov, name) is not None, name
     # Reverse slot stripped from the forward gears view.
@@ -180,7 +222,7 @@ def test_gear_ratios_override_preserves_reverse_slot() -> None:
     baseline = _synthetic_baseline()
     new_forward = (3.2, 2.3, 1.7, 1.35, 1.10, 0.92)
     out = apply(baseline, SetupOverrides(gear_ratios=new_forward))
-    assert out.gear_ratios[0] == pytest.approx(-3.0)   # reverse kept
+    assert out.gear_ratios[0] == pytest.approx(-3.0)  # reverse kept
     assert out.gear_ratios[1:] == pytest.approx(new_forward)
 
 
@@ -188,6 +230,3 @@ def test_gear_ratios_wrong_length_raises() -> None:
     baseline = _synthetic_baseline()  # forward_gears == 6
     with pytest.raises(ValueError, match="gear_ratios override"):
         apply(baseline, SetupOverrides(gear_ratios=(3.0, 2.0, 1.5)))
-
-
-

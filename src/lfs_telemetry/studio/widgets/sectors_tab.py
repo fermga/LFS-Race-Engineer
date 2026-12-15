@@ -41,8 +41,12 @@ from ._format import format_finite
 
 # Stable per-sector colours (cycled if more than 6 sectors).
 _SECTOR_COLORS = (
-    "#4ea3ff", "#ffa040", "#7ed957",
-    "#ff5d6c", "#c58bff", "#ffe066",
+    "#4ea3ff",
+    "#ffa040",
+    "#7ed957",
+    "#ff5d6c",
+    "#c58bff",
+    "#ffe066",
 )
 
 
@@ -67,9 +71,7 @@ class SectorsTab(QWidget):
 
         self._summary = QLabel(tr("No laps selected."), self)
         self._summary.setWordWrap(True)
-        self._summary.setStyleSheet(
-            f"color:{MUTED_COLOR}; padding:4px 6px;"
-        )
+        self._summary.setStyleSheet(f"color:{MUTED_COLOR}; padding:4px 6px;")
         self._summary.setTextFormat(Qt.TextFormat.RichText)
 
         self._gfx = pg.GraphicsLayoutWidget(parent=self)
@@ -104,9 +106,7 @@ class SectorsTab(QWidget):
     def _on_laps_selected(self, paths: list[Path]) -> None:
         self._requested = list(paths)
         keep = set(paths)
-        self._loaded = {
-            p: lap for p, lap in self._loaded.items() if p in keep
-        }
+        self._loaded = {p: lap for p, lap in self._loaded.items() if p in keep}
         if not paths:
             self._reset()
             return
@@ -140,9 +140,7 @@ class SectorsTab(QWidget):
         self._summary.setText(tr("No laps selected."))
         self._clear_plot()
 
-    def _shared_boundaries(
-        self, laps: list[LapTelemetry]
-    ) -> list[float] | None:
+    def _shared_boundaries(self, laps: list[LapTelemetry]) -> list[float] | None:
         """Return median of per-lap InSim split distances if available."""
         per_lap = [insim_split_distances_m(lap) for lap in laps]
         per_lap = [p for p in per_lap if p]
@@ -156,9 +154,7 @@ class SectorsTab(QWidget):
         return [float(x) for x in np.median(arr, axis=0)]
 
     def _refresh(self) -> None:
-        ordered = [
-            self._loaded[p] for p in self._requested if p in self._loaded
-        ]
+        ordered = [self._loaded[p] for p in self._requested if p in self._loaded]
         if not ordered:
             self._summary.setText(
                 tr("Loading {n} lap(s)\u2026").format(
@@ -205,10 +201,7 @@ class SectorsTab(QWidget):
         best_per_sec = np.nanmin(times, axis=0)
         theo_best = float(np.nansum(best_per_sec))
 
-        src = (
-            tr("InSim splits") if boundaries
-            else tr("uniform \u00d7{n}").format(n=n_secs)
-        )
+        src = tr("InSim splits") if boundaries else tr("uniform \u00d7{n}").format(n=n_secs)
 
         # Header.
         head_lines: list[str] = []
@@ -223,18 +216,14 @@ class SectorsTab(QWidget):
                 best=_fmt_s(theo_best),
             )
         )
-        for _li, (lap_idx, secs) in enumerate(
-            zip(lap_indices, per_lap_sectors, strict=True)
-        ):
+        for _li, (lap_idx, secs) in enumerate(zip(lap_indices, per_lap_sectors, strict=True)):
             parts = [f"L{lap_idx}"]
             total = 0.0
             for si, sec in enumerate(secs):
                 is_best = np.isclose(sec.time_s, best_per_sec[si])
                 txt = _fmt_s(sec.time_s)
                 if is_best:
-                    parts.append(
-                        f"S{si + 1}=<b style='color:#7ed957'>{txt}</b>"
-                    )
+                    parts.append(f"S{si + 1}=<b style='color:#7ed957'>{txt}</b>")
                 else:
                     parts.append(f"S{si + 1}={txt}")
                 if np.isfinite(sec.time_s):
@@ -273,17 +262,17 @@ class SectorsTab(QWidget):
                 pen.setStyle(Qt.PenStyle.DashLine)
                 pen.setCosmetic(True)
                 line = pg.InfiniteLine(
-                    pos=best, angle=0, pen=pen, movable=False,
+                    pos=best,
+                    angle=0,
+                    pen=pen,
+                    movable=False,
                 )
                 self._plot.addItem(line)
                 self._dyn_items.append(line)
 
         # Replace numeric x-axis with lap labels.
         ax = self._plot.getAxis("bottom")
-        ax.setTicks(
-            [list(zip(x_lap.tolist(),
-                      [f"L{i}" for i in lap_indices], strict=True))]
-        )
+        ax.setTicks([list(zip(x_lap.tolist(), [f"L{i}" for i in lap_indices], strict=True))])
         self._plot.getViewBox().autoRange()
 
 

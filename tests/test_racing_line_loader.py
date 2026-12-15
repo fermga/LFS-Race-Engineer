@@ -40,7 +40,8 @@ def test_skip_invalid_rows(tmp_path: Path):
 
 def test_find_by_track_name(tmp_path: Path):
     (tmp_path / "BL1_racing.csv").write_text(
-        "x_center_m,y_center_m\n1,1\n2,2\n", encoding="utf-8",
+        "x_center_m,y_center_m\n1,1\n2,2\n",
+        encoding="utf-8",
     )
     line = find_racing_line_for_track(tmp_path, "BL1")
     assert not line.is_empty

@@ -96,18 +96,20 @@ class WorkspaceState:
         """Rows for the captures DataTable."""
         rows: list[dict] = []
         for info in self.captures:
-            rows.append({
-                "path": str(info.path),
-                "file": Path(info.path).name,
-                "car": info.car or "",
-                "track": info.track or "",
-                "samples": info.samples,
-                "lap_time_s": (
-                    round(info.lap_time_s, 3) if info.lap_time_s is not None else None
-                ),
-                "distance_m": (
-                    round(info.distance_m, 1) if info.distance_m is not None else None
-                ),
-                "size_kb": round(info.file_size_bytes / 1024.0, 1),
-            })
+            rows.append(
+                {
+                    "path": str(info.path),
+                    "file": Path(info.path).name,
+                    "car": info.car or "",
+                    "track": info.track or "",
+                    "samples": info.samples,
+                    "lap_time_s": (
+                        round(info.lap_time_s, 3) if info.lap_time_s is not None else None
+                    ),
+                    "distance_m": (
+                        round(info.distance_m, 1) if info.distance_m is not None else None
+                    ),
+                    "size_kb": round(info.file_size_bytes / 1024.0, 1),
+                }
+            )
         return rows

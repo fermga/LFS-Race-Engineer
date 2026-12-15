@@ -39,10 +39,12 @@ def main() -> None:
         _idx, d_unw, _t_unw = _unwrapped_lap_arrays(lap)
         post_line = d_unw[d_unw >= 0]
         coverage_pct = (post_line.max() / track_length_m * 100.0) if post_line.size else 0.0
-        print(f"  lap {i}:  duration={s.get('lap_time_s'):.3f}s  "
-              f"raw d=[{d_raw.min():.1f},{d_raw.max():.1f}]m  "
-              f"unwrapped post-line=[0,{post_line.max():.1f}]m  "
-              f"coverage={coverage_pct:.1f}% of PTH track")
+        print(
+            f"  lap {i}:  duration={s.get('lap_time_s'):.3f}s  "
+            f"raw d=[{d_raw.min():.1f},{d_raw.max():.1f}]m  "
+            f"unwrapped post-line=[0,{post_line.max():.1f}]m  "
+            f"coverage={coverage_pct:.1f}% of PTH track"
+        )
     print()
 
     stint = StintTelemetry.from_laps(laps)
@@ -60,21 +62,29 @@ def main() -> None:
     print("=== E. Track map averaged from telemetry (post-line common window) ===")
     tmap = stint.track_map(n_points=200)
     b = tmap.bounds()
-    print(f"  n_points={tmap.n_points}  length_m={tmap.length_m:.1f}  "
-          f"({tmap.length_m / track_length_m * 100.0:.1f}% of PTH)")
+    print(
+        f"  n_points={tmap.n_points}  length_m={tmap.length_m:.1f}  "
+        f"({tmap.length_m / track_length_m * 100.0:.1f}% of PTH)"
+    )
     print(f"  bounds: x=[{b.x_min:.1f},{b.x_max:.1f}] y=[{b.y_min:.1f},{b.y_max:.1f}]\n")
 
     print("=== F. Verdict ===")
-    sum(1 for lap in laps
-                if pd.to_numeric(lap.raw["current_lap_dist_m"],
-                                 errors="coerce").max() < 0.95 * track_length_m)
-    if all(pd.to_numeric(lap.raw["current_lap_dist_m"],
-                         errors="coerce").max() >= 0.95 * track_length_m
-           for lap in laps):
+    sum(
+        1
+        for lap in laps
+        if pd.to_numeric(lap.raw["current_lap_dist_m"], errors="coerce").max()
+        < 0.95 * track_length_m
+    )
+    if all(
+        pd.to_numeric(lap.raw["current_lap_dist_m"], errors="coerce").max() >= 0.95 * track_length_m
+        for lap in laps
+    ):
         # raw d covers full track at least once → good
         pass
-    print(f"  Captures cover full track (raw d reaches >= 95% of PTH): "
-          f"{all(pd.to_numeric(lap.raw['current_lap_dist_m'], errors='coerce').max() >= 0.95 * track_length_m for lap in laps)}")
+    print(
+        f"  Captures cover full track (raw d reaches >= 95% of PTH): "
+        f"{all(pd.to_numeric(lap.raw['current_lap_dist_m'], errors='coerce').max() >= 0.95 * track_length_m for lap in laps)}"
+    )
     print("  But each CSV is a 75s sliding window containing ONE line crossing,")
     print("  so the 'post-line' window per lap is partial. Sectors and theoretical")
     print("  best are computed only over that post-line slice → results are valid")

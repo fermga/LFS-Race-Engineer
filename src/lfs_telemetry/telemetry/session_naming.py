@@ -21,6 +21,7 @@ Keeping the helper here (instead of in :mod:`cli`) means the test
 suite, the CLI and the Studio runner all converge on the same
 sanitisation rules.
 """
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -41,9 +42,7 @@ def safe_token(value: str | None, *, extra_allowed: str = "") -> str:
     if not value:
         return "unknown"
     allowed = set(extra_allowed)
-    cleaned = "".join(
-        c if (c.isalnum() or c in allowed) else "_" for c in str(value)
-    )
+    cleaned = "".join(c if (c.isalnum() or c in allowed) else "_" for c in str(value))
     return cleaned.strip("_") or "unknown"
 
 
@@ -52,8 +51,7 @@ def timestamp_tag(now: datetime | None = None) -> str:
     return (now or datetime.now()).strftime("%Y%m%d-%H%M%S")
 
 
-def session_tag(samples: list[TelemetrySample],
-                *, now: datetime | None = None) -> str:
+def session_tag(samples: list[TelemetrySample], *, now: datetime | None = None) -> str:
     """Build ``YYYYMMDD-HHMMSS_CAR_TRACK`` from the first sample that
     carries the relevant attribute. Missing values become ``unknown``.
     """

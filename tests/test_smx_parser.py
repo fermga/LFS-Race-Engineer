@@ -1,4 +1,5 @@
 """Tests for the SMX parser and elevation helpers."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -23,13 +24,13 @@ def _expected_track_id(stem: str) -> str:
     """LFS env id encoded in the SMX filename prefix (Aston_3DH → AS, …)."""
     prefix = stem.split("_", 1)[0].lower()
     return {
-        "aston":      "AS",
-        "autocross":  "AU",
-        "blackwood":  "BL",
-        "fern bay":   "FE",
+        "aston": "AS",
+        "autocross": "AU",
+        "blackwood": "BL",
+        "fern bay": "FE",
         "kyoto ring": "KY",
         "south city": "SO",
-        "westhill":   "WE",
+        "westhill": "WE",
     }.get(prefix, "")
 
 
@@ -40,9 +41,7 @@ def first_mesh() -> SmxMesh:
     return parse_smx(SMX_FILES[0])
 
 
-@pytest.mark.skipif(
-    not SMX_FILES, reason="no SMX files in DEFAULT_SMX_DIR"
-)
+@pytest.mark.skipif(not SMX_FILES, reason="no SMX files in DEFAULT_SMX_DIR")
 def test_bundled_smx_files_present() -> None:
     assert SMX_FILES
     assert len(SMX_FILES) >= 6
@@ -61,8 +60,7 @@ def test_parse_smx_all_bundled(smx_path: Path) -> None:
     assert mesh.num_objects > 0
     # The track label is the LFS-internal env name; not necessarily
     # equal to the filename, but it must be non-empty ASCII.
-    assert mesh.track_label.strip(), \
-        f"empty track_label in {smx_path.name}"
+    assert mesh.track_label.strip(), f"empty track_label in {smx_path.name}"
     # Geometry sanity.
     assert mesh.num_vertices > 0
     assert mesh.num_triangles > 0
@@ -75,8 +73,7 @@ def test_parse_smx_all_bundled(smx_path: Path) -> None:
     # (Autocross is the smallest at ~150 m).
     lo, hi = mesh.bounds_xyz()
     extent_xy = max(hi[0] - lo[0], hi[1] - lo[1])
-    assert 50.0 < extent_xy < 20_000.0, (
-        f"{smx_path.name}: implausible XY extent {extent_xy:.1f} m")
+    assert 50.0 < extent_xy < 20_000.0, f"{smx_path.name}: implausible XY extent {extent_xy:.1f} m"
     # Z (altitude) is finite and reasonable: -200 m to +400 m.
     z_lo, z_hi = mesh.elevation_range_m()
     assert np.isfinite(z_lo) and np.isfinite(z_hi)
@@ -125,8 +122,7 @@ def test_elevation_envelope_on_synthetic_centreline(
     ys = np.full(n, cy)
     centreline = np.column_stack((xs, ys))
     s = np.linspace(0.0, 100.0, n)
-    s_out, z_lo, z_hi = elevation_envelope(
-        first_mesh, centreline, s, half_width_m=30.0)
+    s_out, z_lo, z_hi = elevation_envelope(first_mesh, centreline, s, half_width_m=30.0)
     assert s_out is s
     assert z_lo.shape == z_hi.shape == (n,)
     # At least one bin must have been touched (the mesh covers the
@@ -142,8 +138,11 @@ def test_cross_section_returns_sorted_by_lateral_offset(
 ) -> None:
     centre = first_mesh.vertices.mean(axis=0)[:2]
     cs = cross_section_at(
-        first_mesh, centre, np.array([1.0, 0.0]),
-        half_width_m=50.0, slice_thickness_m=10.0,
+        first_mesh,
+        centre,
+        np.array([1.0, 0.0]),
+        half_width_m=50.0,
+        slice_thickness_m=10.0,
     )
     if cs.size == 0:
         pytest.skip("no vertices in the test slice for this mesh")

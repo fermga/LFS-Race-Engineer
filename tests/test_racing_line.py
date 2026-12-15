@@ -1,4 +1,5 @@
 """Tests for racing-line and target-speed estimation."""
+
 from __future__ import annotations
 
 import numpy as np
@@ -14,7 +15,8 @@ from lfs_telemetry.telemetry.track.racing_line import (
 
 SMX = DEFAULT_SMX_DIR
 pytestmark = pytest.mark.skipif(
-    not SMX.exists(), reason="LFS install not available at C:/LFS",
+    not SMX.exists(),
+    reason="LFS install not available at C:/LFS",
 )
 
 
@@ -56,8 +58,7 @@ def test_apex_offsets_have_correct_sign():
     """Inside the apex of a left turn → positive offset; right turn → negative."""
     prof = _bl1()
     segs = segment_track(prof)
-    line = compute_geometric_line(prof, segs, edge_margin_m=0.4,
-                                  smooth_nodes=0.0)
+    line = compute_geometric_line(prof, segs, edge_margin_m=0.4, smooth_nodes=0.0)
     # Use raw (un-smoothed) offsets so sign at the pinned apex is exact.
     for seg in segs:
         if seg.kind == "straight":
@@ -73,10 +74,8 @@ def test_apex_offsets_have_correct_sign():
 def test_aero_curve_increases_corner_speed():
     """Positive ``mu_lat_aero_k`` must raise (or equal) cornering speeds vs k=0."""
     prof = _bl1()
-    v_flat = compute_target_speed(prof, mu_lat=1.4, mu_long=1.2,
-                                  v_cap_ms=100.0, mu_lat_aero_k=0.0)
-    v_aero = compute_target_speed(prof, mu_lat=1.4, mu_long=1.2,
-                                  v_cap_ms=100.0, mu_lat_aero_k=2e-4)
+    v_flat = compute_target_speed(prof, mu_lat=1.4, mu_long=1.2, v_cap_ms=100.0, mu_lat_aero_k=0.0)
+    v_aero = compute_target_speed(prof, mu_lat=1.4, mu_long=1.2, v_cap_ms=100.0, mu_lat_aero_k=2e-4)
     # Aero never makes you slower; must beat or match the flat curve.
     assert (v_aero >= v_flat - 1e-6).all()
     # And on at least some nodes it should be strictly higher.

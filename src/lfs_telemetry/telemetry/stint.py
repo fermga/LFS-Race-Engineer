@@ -81,8 +81,7 @@ class StintTelemetry:
         directory = Path(directory)
         paths = sorted(directory.glob(pattern))
         if not paths:
-            raise FileNotFoundError(
-                f"no CSVs matching {pattern!r} in {directory}")
+            raise FileNotFoundError(f"no CSVs matching {pattern!r} in {directory}")
         return cls.from_csvs(paths, car=car)
 
     @classmethod
@@ -133,7 +132,9 @@ class StintTelemetry:
             "num_laps": len(df),
             "excluded_lap_indices": excluded,
             "car": str(full["car"].iloc[0]) if "car" in full else None,
-            "track": str(full["track"].iloc[0]) if "track" in full and full["track"].notna().any() else None,
+            "track": str(full["track"].iloc[0])
+            if "track" in full and full["track"].notna().any()
+            else None,
         }
         if df.empty:
             return out
@@ -176,9 +177,7 @@ class StintTelemetry:
             col = f"grip_idx_{c}"
             if col in df:
                 out[f"grip_idx_mean_{c}"] = float(df[col].mean())
-                out[f"grip_idx_slope_per_lap_{c}"] = _slope(
-                    df["lap_index"], df[col]
-                )
+                out[f"grip_idx_slope_per_lap_{c}"] = _slope(df["lap_index"], df[col])
 
         # Aid usage trend (TC/ABS fraction per lap).
         for col in ("tc_active_fraction", "abs_active_fraction"):
@@ -219,10 +218,10 @@ class StintTelemetry:
         consumers (e.g. :meth:`theoretical_best_lap`) skip them.
         """
         from .sectors import lap_sectors  # local import avoids cycle
+
         rows: list[dict[str, Any]] = []
         for i, lap in enumerate(self.laps, start=1):
-            secs = lap_sectors(
-                lap, boundaries_m=boundaries_m, n_equal=n_equal)
+            secs = lap_sectors(lap, boundaries_m=boundaries_m, n_equal=n_equal)
             row: dict[str, Any] = {
                 "lap_index": i,
                 "is_race_start": bool(lap.is_race_start),
@@ -260,8 +259,7 @@ class StintTelemetry:
 
         Empty dict if no usable laps.
         """
-        df = self.sector_times_per_lap(
-            boundaries_m=boundaries_m, n_equal=n_equal)
+        df = self.sector_times_per_lap(boundaries_m=boundaries_m, n_equal=n_equal)
         if df.empty:
             return {}
         excluded = df.index[df["is_race_start"]].astype(int).tolist()
@@ -303,6 +301,7 @@ class StintTelemetry:
         lap is a race start.
         """
         from .track_map import TrackMap  # local import avoids cycle
+
         flying = [lap for lap in self.laps if not lap.is_race_start]
         source = flying or self.laps
         return TrackMap.from_laps(source, n_points=n_points)
@@ -335,10 +334,7 @@ class StintTelemetry:
         Cached because lap membership is fixed for a given
         :class:`StintTelemetry` instance.
         """
-        return frozenset(
-            i for i, lap in enumerate(self.laps, start=1)
-            if lap.is_race_start
-        )
+        return frozenset(i for i, lap in enumerate(self.laps, start=1) if lap.is_race_start)
 
     @property
     def clean_lap_indices(self) -> list[int]:
@@ -384,9 +380,7 @@ class StintTelemetry:
                 raise ValueError("rolling mode requires rolling > 0")
             sel = full[full["lap_index"].isin(self.clean_lap_indices)].tail(rolling)
         else:
-            raise ValueError(
-                f"unknown mode {mode!r} "
-                "(expected stint/clean/total/rolling)")
+            raise ValueError(f"unknown mode {mode!r} (expected stint/clean/total/rolling)")
         t = sel["lap_time_s"].dropna()
         return float(t.mean()) if not t.empty else None
 
@@ -411,10 +405,8 @@ class StintTelemetry:
         flying_use = full.loc[flying_mask, "fuel_pct_used"].dropna()
         out: dict[str, Any] = {
             "per_lap_pct": per_lap,
-            "mean_pct": (float(flying_use.mean())
-                         if not flying_use.empty else None),
-            "stdev_pct": (float(flying_use.std(ddof=0))
-                          if len(flying_use) > 1 else None),
+            "mean_pct": (float(flying_use.mean()) if not flying_use.empty else None),
+            "stdev_pct": (float(flying_use.std(ddof=0)) if len(flying_use) > 1 else None),
         }
         if "fuel_pct_end" in full.columns:
             last = full["fuel_pct_end"].dropna()
@@ -478,8 +470,9 @@ def _lap_metrics(idx: int, lap: LapTelemetry) -> dict[str, Any]:
 
     # Sample dt for time-integrated quantities.
     if "time_ms" in raw and len(raw) > 1:
-        dt_s = float((raw["time_ms"].iloc[-1] - raw["time_ms"].iloc[0]) / 1000.0
-                     / max(1, len(raw) - 1))
+        dt_s = float(
+            (raw["time_ms"].iloc[-1] - raw["time_ms"].iloc[0]) / 1000.0 / max(1, len(raw) - 1)
+        )
     else:
         dt_s = 0.01
 
@@ -580,8 +573,10 @@ def _lap_metrics(idx: int, lap: LapTelemetry) -> dict[str, Any]:
             row["brake_bias_front_mean"] = float(bb.mean())
 
     # Aid active fraction (TC / ABS).
-    for src, key in (("dl_tc_active", "tc_active_fraction"),
-                     ("dl_abs_active", "abs_active_fraction")):
+    for src, key in (
+        ("dl_tc_active", "tc_active_fraction"),
+        ("dl_abs_active", "abs_active_fraction"),
+    ):
         if src in enr:
             v = enr[src].astype(float)
             row[key] = float(v.mean()) if len(v) else float("nan")

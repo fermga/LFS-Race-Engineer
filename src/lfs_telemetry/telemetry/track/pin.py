@@ -21,6 +21,7 @@ Per-env layout counts confirmed against shipped *.pth inventory:
 
 Coordinate system matches OutSim and PTH: X east, Y north, Z up.
 """
+
 from __future__ import annotations
 
 import struct
@@ -37,8 +38,9 @@ PIN_BYTES = 32
 @dataclass(slots=True, frozen=True)
 class PinInfo:
     """Per-environment header parsed from a PIN file."""
-    env: str                # e.g. "BL"
-    layout_count: int       # number of base layouts (reverses excluded)
+
+    env: str  # e.g. "BL"
+    layout_count: int  # number of base layouts (reverses excluded)
     x_min_m: float
     x_max_m: float
     y_min_m: float
@@ -93,6 +95,7 @@ def parse_pin_bytes(data: bytes, env: str = "") -> PinInfo:
 # ----------------------------------------------------------------------------
 # Discovery helpers
 # ----------------------------------------------------------------------------
+
 
 def list_pin_files(smx_dir: _Path | str = DEFAULT_SMX_DIR) -> list[_Path]:
     """Return all *.pin files in the LFS smx directory, sorted."""

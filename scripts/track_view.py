@@ -11,6 +11,7 @@ Outputs (under <out_dir>/):
     <NAME>_profile.csv       — per-node geometry table
     _summary.csv             — one row per variant when running --all
 """
+
 from __future__ import annotations
 
 import argparse
@@ -33,20 +34,22 @@ from lfs_telemetry.telemetry.track.pth import (
 
 
 def profile_to_df(prof) -> pd.DataFrame:
-    return pd.DataFrame({
-        "s_m": prof.s,
-        "x_m": prof.pos[:, 0],
-        "y_m": prof.pos[:, 1],
-        "z_m": prof.pos[:, 2],
-        "dir_x": prof.direction[:, 0],
-        "dir_y": prof.direction[:, 1],
-        "dir_z": prof.direction[:, 2],
-        "heading_rad": prof.heading_rad,
-        "slope_pct": prof.slope_pct,
-        "curvature_1_per_m": prof.curvature_1_per_m,
-        "radius_m": prof.radius_m,
-        "width_m": prof.width,
-    })
+    return pd.DataFrame(
+        {
+            "s_m": prof.s,
+            "x_m": prof.pos[:, 0],
+            "y_m": prof.pos[:, 1],
+            "z_m": prof.pos[:, 2],
+            "dir_x": prof.direction[:, 0],
+            "dir_y": prof.direction[:, 1],
+            "dir_z": prof.direction[:, 2],
+            "heading_rad": prof.heading_rad,
+            "slope_pct": prof.slope_pct,
+            "curvature_1_per_m": prof.curvature_1_per_m,
+            "radius_m": prof.radius_m,
+            "width_m": prof.width,
+        }
+    )
 
 
 def plot_overview(prof, out_path: Path, title: str | None = None) -> None:
@@ -55,9 +58,9 @@ def plot_overview(prof, out_path: Path, title: str | None = None) -> None:
 
     # --- track map coloured by slope ---
     ax_map = fig.add_subplot(gs[0, :])
-    sc = ax_map.scatter(prof.pos[:, 0], prof.pos[:, 1],
-                        c=prof.slope_pct, cmap="RdBu_r",
-                        s=6, vmin=-10, vmax=10)
+    sc = ax_map.scatter(
+        prof.pos[:, 0], prof.pos[:, 1], c=prof.slope_pct, cmap="RdBu_r", s=6, vmin=-10, vmax=10
+    )
     plt.colorbar(sc, ax=ax_map, label="slope %  (red = uphill)")
     # Mark start (S) and finish-direction arrow.
     ax_map.plot(prof.pos[0, 0], prof.pos[0, 1], "go", ms=10, label="start")
@@ -119,8 +122,7 @@ def plot_overview(prof, out_path: Path, title: str | None = None) -> None:
     plt.close(fig)
 
 
-def process_one(name_or_file: str, out_dir: Path,
-                smx_dir: Path = DEFAULT_SMX_DIR) -> dict:
+def process_one(name_or_file: str, out_dir: Path, smx_dir: Path = DEFAULT_SMX_DIR) -> dict:
     if Path(name_or_file).suffix.lower() == ".pth":
         pth_file = Path(name_or_file)
     else:
@@ -143,10 +145,12 @@ def process_one(name_or_file: str, out_dir: Path,
     plot_overview(prof, png_path)
 
     L = prof.total_length_m
-    print(f"  {p.name}: nodes={p.num_nodes}  L={L:7.0f} m  "
-          f"Rmin={float(np.min(prof.radius_m)):5.0f} m  "
-          f"slope±={float(np.max(np.abs(prof.slope_pct))):4.1f}%  "
-          f"-> {png_path.name}")
+    print(
+        f"  {p.name}: nodes={p.num_nodes}  L={L:7.0f} m  "
+        f"Rmin={float(np.min(prof.radius_m)):5.0f} m  "
+        f"slope±={float(np.max(np.abs(prof.slope_pct))):4.1f}%  "
+        f"-> {png_path.name}"
+    )
     return {
         "variant": p.name,
         "nodes": p.num_nodes,
@@ -160,14 +164,17 @@ def process_one(name_or_file: str, out_dir: Path,
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("variant", nargs="?", help="track variant (e.g. BL1) or path to .pth file")
     ap.add_argument("--all", action="store_true", help="process every PTH in --smx-dir")
-    ap.add_argument("--smx-dir", default=str(DEFAULT_SMX_DIR),
-                    help=f"LFS smx directory (default: {DEFAULT_SMX_DIR})")
-    ap.add_argument("--out", default="tracks",
-                    help="output directory (default: tracks/)")
+    ap.add_argument(
+        "--smx-dir",
+        default=str(DEFAULT_SMX_DIR),
+        help=f"LFS smx directory (default: {DEFAULT_SMX_DIR})",
+    )
+    ap.add_argument("--out", default="tracks", help="output directory (default: tracks/)")
     args = ap.parse_args(argv)
 
     smx_dir = Path(args.smx_dir)

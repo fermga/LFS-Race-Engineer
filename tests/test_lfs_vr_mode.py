@@ -5,6 +5,7 @@ LFS as well as the legacy discrete ``OpenVR Mode N`` lines. The field
 positions in ``G3D_OPTIONS`` (device index 4, VR-system index 5) are
 those confirmed against LFS's own language strings.
 """
+
 from __future__ import annotations
 
 from lfs_telemetry import lfs_config
@@ -22,9 +23,7 @@ def test_modern_openvr_headset(tmp_path):
     # Real-world sample: device=2 (VR headset), vr_system=1 (OpenVR).
     _write_cfg(
         tmp_path,
-        "View Smooth 0.2\n"
-        "G3D_OPTIONS 0 0 0 0 2 1 1\n"
-        "G3D_VR_FLAGS 2\n",
+        "View Smooth 0.2\nG3D_OPTIONS 0 0 0 0 2 1 1\nG3D_VR_FLAGS 2\n",
     )
     assert lfs_config.read_lfs_vr_mode(tmp_path) == ("OpenVR", 1)
 
@@ -51,8 +50,7 @@ def test_modern_line_is_authoritative_over_stale_legacy(tmp_path):
     # A leftover legacy line must not override the modern device flag.
     _write_cfg(
         tmp_path,
-        "OpenVR Mode 1\n"
-        "G3D_OPTIONS 0 0 0 0 0 1 1\n",
+        "OpenVR Mode 1\nG3D_OPTIONS 0 0 0 0 0 1 1\n",
     )
     assert lfs_config.read_lfs_vr_mode(tmp_path) is None
 
@@ -71,8 +69,6 @@ def test_malformed_g3d_options_falls_through(tmp_path):
     # Too few fields / non-integer → ignored, legacy line still wins.
     _write_cfg(
         tmp_path,
-        "G3D_OPTIONS 0 0\n"
-        "G3D_OPTIONS 0 0 0 0 x y z\n"
-        "OpenVR Mode 1\n",
+        "G3D_OPTIONS 0 0\nG3D_OPTIONS 0 0 0 0 x y z\nOpenVR Mode 1\n",
     )
     assert lfs_config.read_lfs_vr_mode(tmp_path) == ("OpenVR", 1)

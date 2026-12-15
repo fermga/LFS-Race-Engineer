@@ -21,8 +21,17 @@ from ...telemetry import channels_by_group
 from ..i18n import LANG_SPANISH, current_language, tr
 
 _GROUP_ORDER: tuple[str, ...] = (
-    "Driver", "Vehicle", "Engine", "Chassis",
-    "Suspension", "Tyre", "Derived", "Track", "Aids", "Lap", "Context",
+    "Driver",
+    "Vehicle",
+    "Engine",
+    "Chassis",
+    "Suspension",
+    "Tyre",
+    "Derived",
+    "Track",
+    "Aids",
+    "Lap",
+    "Context",
 )
 
 _GROUP_INTRO: dict[str, str] = {
@@ -84,10 +93,7 @@ _GROUP_INTRO: dict[str, str] = {
         "Frequent TC/ABS activations mean you are demanding more "
         "longitudinal grip than the tyres can supply."
     ),
-    "Lap": (
-        "Lap-relative distances and indices used to align traces "
-        "across multiple laps."
-    ),
+    "Lap": ("Lap-relative distances and indices used to align traces across multiple laps."),
     "Context": (
         "Session context: car, track, weather, wind. Used as "
         "metadata to filter and compare captures."

@@ -52,31 +52,61 @@ _SETTINGS_NORMALIZE = "chartsdock/normalize"
 # by the dock, so presets that reference advanced channels degrade
 # gracefully on stripped-down captures.
 _CANONICAL_PAIRS: tuple[tuple[str, tuple[str, ...], bool, bool], ...] = (
-    ("Throttle + Brake",
-     ("throttle", "brake"), True, False),
-    ("Throttle + Brake + Clutch",
-     ("throttle", "brake", "clutch"), True, False),
-    ("Speed + Throttle + Brake (norm.)",
-     ("speed_ms", "throttle", "brake"), True, True),
-    ("Steer + Lat. accel (norm.)",
-     ("input_steer", "accel_y"), True, True),
-    ("Slip ratio × 4 wheels",
-     ("wheel_FL_slip_ratio", "wheel_FR_slip_ratio",
-      "wheel_RL_slip_ratio", "wheel_RR_slip_ratio"), True, False),
-    ("Vert. load × 4 wheels",
-     ("wheel_FL_vertical_load_n", "wheel_FR_vertical_load_n",
-      "wheel_RL_vertical_load_n", "wheel_RR_vertical_load_n"), True, False),
-    ("Tyre temp × 4 wheels",
-     ("wheel_FL_air_temp_c", "wheel_FR_air_temp_c",
-      "wheel_RL_air_temp_c", "wheel_RR_air_temp_c"), True, False),
-    ("Susp. travel × 4 wheels",
-     ("wheel_FL_susp_deflect_m", "wheel_FR_susp_deflect_m",
-      "wheel_RL_susp_deflect_m", "wheel_RR_susp_deflect_m"), True, False),
-    ("Friction use × 4 wheels",
-     ("friction_use_FL", "friction_use_FR",
-      "friction_use_RL", "friction_use_RR"), True, False),
-    ("Brake bias + Brake pedal (norm.)",
-     ("brake_bias_front_real", "brake"), True, True),
+    ("Throttle + Brake", ("throttle", "brake"), True, False),
+    ("Throttle + Brake + Clutch", ("throttle", "brake", "clutch"), True, False),
+    ("Speed + Throttle + Brake (norm.)", ("speed_ms", "throttle", "brake"), True, True),
+    ("Steer + Lat. accel (norm.)", ("input_steer", "accel_y"), True, True),
+    (
+        "Slip ratio × 4 wheels",
+        (
+            "wheel_FL_slip_ratio",
+            "wheel_FR_slip_ratio",
+            "wheel_RL_slip_ratio",
+            "wheel_RR_slip_ratio",
+        ),
+        True,
+        False,
+    ),
+    (
+        "Vert. load × 4 wheels",
+        (
+            "wheel_FL_vertical_load_n",
+            "wheel_FR_vertical_load_n",
+            "wheel_RL_vertical_load_n",
+            "wheel_RR_vertical_load_n",
+        ),
+        True,
+        False,
+    ),
+    (
+        "Tyre temp × 4 wheels",
+        (
+            "wheel_FL_air_temp_c",
+            "wheel_FR_air_temp_c",
+            "wheel_RL_air_temp_c",
+            "wheel_RR_air_temp_c",
+        ),
+        True,
+        False,
+    ),
+    (
+        "Susp. travel × 4 wheels",
+        (
+            "wheel_FL_susp_deflect_m",
+            "wheel_FR_susp_deflect_m",
+            "wheel_RL_susp_deflect_m",
+            "wheel_RR_susp_deflect_m",
+        ),
+        True,
+        False,
+    ),
+    (
+        "Friction use × 4 wheels",
+        ("friction_use_FL", "friction_use_FR", "friction_use_RL", "friction_use_RR"),
+        True,
+        False,
+    ),
+    ("Brake bias + Brake pedal (norm.)", ("brake_bias_front_real", "brake"), True, True),
 )
 
 
@@ -98,11 +128,8 @@ class _LapLegend(QFrame):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setFrameShape(QFrame.Shape.NoFrame)
-        self.setStyleSheet(
-            f"background-color: {PANEL_COLOR}; border-radius: 3px;"
-        )
-        self.setSizePolicy(QSizePolicy.Policy.Expanding,
-                           QSizePolicy.Policy.Maximum)
+        self.setStyleSheet(f"background-color: {PANEL_COLOR}; border-radius: 3px;")
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
         self._layout = QHBoxLayout(self)
         self._layout.setContentsMargins(8, 4, 8, 4)
         self._layout.setSpacing(14)
@@ -169,15 +196,15 @@ class ChartsDock(QWidget):
         toolbar.addSeparator()
 
         self._chk_overlay = QCheckBox(tr("Overlay"), self)
-        self._chk_overlay.setToolTip(
-            tr("Group channels with the same units into one chart row")
-        )
+        self._chk_overlay.setToolTip(tr("Group channels with the same units into one chart row"))
         toolbar.addWidget(self._chk_overlay)
 
         self._chk_normalize = QCheckBox(tr("Normalize"), self)
         self._chk_normalize.setToolTip(
-            tr("Rescale every trace to its own 0–1 range so channels "
-               "with very different magnitudes stay comparable")
+            tr(
+                "Rescale every trace to its own 0–1 range so channels "
+                "with very different magnitudes stay comparable"
+            )
         )
         toolbar.addWidget(self._chk_normalize)
 
@@ -185,8 +212,7 @@ class ChartsDock(QWidget):
         self._pairs_btn = QToolButton(self)
         self._pairs_btn.setText(tr("Canonical pairs…"))
         self._pairs_btn.setToolTip(
-            tr("Apply a recommended channel overlay (e.g. Throttle + "
-               "Brake, Slip ratio × 4 wheels)")
+            tr("Apply a recommended channel overlay (e.g. Throttle + Brake, Slip ratio × 4 wheels)")
         )
         self._pairs_btn.setPopupMode(QToolButton.InstantPopup)
         self._pairs_menu = QMenu(self._pairs_btn)
@@ -219,12 +245,8 @@ class ChartsDock(QWidget):
         self._scroll.setWidget(self._chart)
         self._scroll.setWidgetResizable(True)
         self._scroll.setFrameShape(QFrame.Shape.NoFrame)
-        self._scroll.setHorizontalScrollBarPolicy(
-            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
-        )
-        self._scroll.setVerticalScrollBarPolicy(
-            Qt.ScrollBarPolicy.ScrollBarAsNeeded
-        )
+        self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(6, 6, 6, 6)
@@ -320,21 +342,17 @@ class ChartsDock(QWidget):
     def _on_laps_selected(self, paths: list[Path]) -> None:
         self._requested_paths = [Path(p) for p in paths]
         wanted = set(self._requested_paths)
-        self._loaded_laps = {
-            p: lap for p, lap in self._loaded_laps.items() if p in wanted
-        }
+        self._loaded_laps = {p: lap for p, lap in self._loaded_laps.items() if p in wanted}
         if not self._requested_paths:
             self._caption.setText(tr("No laps selected"))
             self._chart.set_laps([])
             return
-        missing = [
-            p for p in self._requested_paths
-            if p not in self._loaded_laps
-        ]
+        missing = [p for p in self._requested_paths if p not in self._loaded_laps]
         if missing:
             self._caption.setText(
                 tr("Loading {n} of {total} lap(s)…").format(
-                    n=len(missing), total=len(self._requested_paths),
+                    n=len(missing),
+                    total=len(self._requested_paths),
                 )
             )
             for path in missing:
@@ -355,17 +373,14 @@ class ChartsDock(QWidget):
     def _on_lap_failed(self, path: Path, message: str) -> None:
         self._signals.status_message.emit(
             tr("Failed to load {name}: {error}").format(
-                name=Path(path).name, error=message,
+                name=Path(path).name,
+                error=message,
             ),
             8000,
         )
 
     def _refresh_chart(self) -> None:
-        laps = [
-            self._loaded_laps[p]
-            for p in self._requested_paths
-            if p in self._loaded_laps
-        ]
+        laps = [self._loaded_laps[p] for p in self._requested_paths if p in self._loaded_laps]
         if laps:
             cols = list(laps[0].enriched.columns)
             self._signals.available_columns_changed.emit(cols)
@@ -380,7 +395,8 @@ class ChartsDock(QWidget):
         else:
             self._caption.setText(
                 tr("{n} of {total} lap(s) loaded").format(
-                    n=len(laps), total=len(self._requested_paths),
+                    n=len(laps),
+                    total=len(self._requested_paths),
                 )
             )
 
@@ -416,11 +432,7 @@ class ChartsDock(QWidget):
         )
 
     def _export_all_csv(self) -> None:
-        laps = [
-            self._loaded_laps[p]
-            for p in self._requested_paths
-            if p in self._loaded_laps
-        ]
+        laps = [self._loaded_laps[p] for p in self._requested_paths if p in self._loaded_laps]
         if not laps or not self._channels:
             QMessageBox.information(
                 self,
@@ -446,12 +458,8 @@ class ChartsDock(QWidget):
                 if channel not in lap.enriched.columns:
                     continue
                 lap_name = self._lap_name(lap.source_path, idx)
-                series_map[f"{lap_name}__{x_col}"] = pd.Series(
-                    lap.enriched[x_col].to_numpy()
-                )
-                series_map[f"{lap_name}__{channel}"] = pd.Series(
-                    lap.enriched[channel].to_numpy()
-                )
+                series_map[f"{lap_name}__{x_col}"] = pd.Series(lap.enriched[x_col].to_numpy())
+                series_map[f"{lap_name}__{channel}"] = pd.Series(lap.enriched[channel].to_numpy())
             if not series_map:
                 continue
             file_name = self._safe_file_name(f"telemetry_{channel}.csv")

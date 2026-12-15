@@ -21,6 +21,7 @@ behave like real data so downstream tests have a credible fixture. It is
 NOT a vehicle-dynamics engine — slip curves are linearised, the engine is
 a torque-by-gear table, and the driver is a v-target PID.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -45,14 +46,14 @@ GRAV = GRAVITY
 # Suspension natural frequency / damping per corner (typical race-tuned setup).
 SUSP_FN_HZ = 2.5
 SUSP_ZETA = 0.35
-ROAD_NOISE_STD = 2.5    # vertical input m/s² white-noise RMS (road texture)
-KERB_PROB = 0.005       # per-step probability of a curb hit (small spike)
-KERB_AMP = 8.0          # curb spike m/s² (occasional, e.g. apex/exit kerb)
+ROAD_NOISE_STD = 2.5  # vertical input m/s² white-noise RMS (road texture)
+KERB_PROB = 0.005  # per-step probability of a curb hit (small spike)
+KERB_AMP = 8.0  # curb spike m/s² (occasional, e.g. apex/exit kerb)
 
 # Driver model
-V_FRAC_TARGET = 0.96    # fraction of racing-line v_target the driver achieves
-A_LONG_FRAC = 0.92      # fraction of available μ·g used longitudinally
-BRAKE_BIAS_FRONT = 0.58 # static bias
+V_FRAC_TARGET = 0.96  # fraction of racing-line v_target the driver achieves
+A_LONG_FRAC = 0.92  # fraction of available μ·g used longitudinally
+BRAKE_BIAS_FRONT = 0.58  # static bias
 
 # Tyre kinematic constants
 PEAK_SLIP_RATIO = 0.10
@@ -62,28 +63,28 @@ PEAK_SLIP_ANGLE_RAD = 0.12
 # Maps to LFS setup: tyre compound (R1/R2/R3/R4) sets the operating window,
 # pressure shifts the slip-power → ΔT gain. Channel: wheel_<c>_air_temp_c.
 T_AMB_C = 22.0
-T_CARCASS_INITIAL_C = 50.0   # cold tyres from grid/pit-out
-THERMAL_TAU_S = 25.0         # fast carcass time constant (s)
-THERMAL_GAIN_C_PER_KW = 12.0 # tuned so T_eq under load reaches ~90–100 °C
-T_CORE_TAU_S = 180.0         # slow core (≈3 min) → drives stint heat-soak
+T_CARCASS_INITIAL_C = 50.0  # cold tyres from grid/pit-out
+THERMAL_TAU_S = 25.0  # fast carcass time constant (s)
+THERMAL_GAIN_C_PER_KW = 12.0  # tuned so T_eq under load reaches ~90–100 °C
+T_CORE_TAU_S = 180.0  # slow core (≈3 min) → drives stint heat-soak
 
 # Understeer / oversteer model
-K_U_STATIC = 0.08            # base proportional understeer coefficient
-K_U_DYNAMIC = 0.0035         # transient: + on entry (dκ/dt rising), − on exit
+K_U_STATIC = 0.08  # base proportional understeer coefficient
+K_U_DYNAMIC = 0.0035  # transient: + on entry (dκ/dt rising), − on exit
 POWER_ON_REAR_LAT_LOSS = 0.18  # RWD: rear lat grip reduction on full power
-POWER_ON_THRESHOLD = 0.4     # throttle above which loss starts
+POWER_ON_THRESHOLD = 0.4  # throttle above which loss starts
 
 
 @dataclass
 class TrackProfile:
-    s: np.ndarray            # arc length (m)
-    x: np.ndarray            # racing-line x (m)
-    y: np.ndarray            # racing-line y (m)
-    heading: np.ndarray      # rad
-    curvature: np.ndarray    # 1/m, signed (+ left turn)
+    s: np.ndarray  # arc length (m)
+    x: np.ndarray  # racing-line x (m)
+    y: np.ndarray  # racing-line y (m)
+    heading: np.ndarray  # rad
+    curvature: np.ndarray  # 1/m, signed (+ left turn)
     slope_pct: np.ndarray
     width: np.ndarray
-    v_target: np.ndarray     # m/s
+    v_target: np.ndarray  # m/s
 
     @property
     def length(self) -> float:
@@ -118,6 +119,7 @@ def load_track(track_code: str) -> TrackProfile:
 # Per-wheel load and force allocation (quasi-static)
 # ---------------------------------------------------------------------------
 
+
 def wheel_vertical_loads(spec: CarSpec, a_x: float, a_y: float, fuel_kg: float) -> dict[str, float]:
     """Return Fz per wheel (N) including longitudinal+lateral transfer."""
     m = spec.mass_kg + fuel_kg
@@ -141,8 +143,7 @@ def wheel_vertical_loads(spec: CarSpec, a_x: float, a_y: float, fuel_kg: float) 
     fr = 0.5 * fz_front + dF_lat_front
     rl = 0.5 * fz_rear - dF_lat_rear
     rr = 0.5 * fz_rear + dF_lat_rear
-    return {"FL": max(fl, 50.0), "FR": max(fr, 50.0),
-            "RL": max(rl, 50.0), "RR": max(rr, 50.0)}
+    return {"FL": max(fl, 50.0), "FR": max(fr, 50.0), "RL": max(rl, 50.0), "RR": max(rr, 50.0)}
 
 
 def wheel_forces(
@@ -189,19 +190,23 @@ def wheel_forces(
     # tyre's lateral capacity drops (longitudinal slip eats the friction
     # circle). For RWD this transfers some yaw demand to the front.
     if throttle_frac > POWER_ON_THRESHOLD and a_x > 0:
-        loss = POWER_ON_REAR_LAT_LOSS * (throttle_frac - POWER_ON_THRESHOLD) / (1.0 - POWER_ON_THRESHOLD)
+        loss = (
+            POWER_ON_REAR_LAT_LOSS
+            * (throttle_frac - POWER_ON_THRESHOLD)
+            / (1.0 - POWER_ON_THRESHOLD)
+        )
         if spec.driven == "RWD":
             loss_rear = loss * (f_lat["RL"] + f_lat["RR"])
-            f_lat["RL"] *= (1.0 - loss)
-            f_lat["RR"] *= (1.0 - loss)
+            f_lat["RL"] *= 1.0 - loss
+            f_lat["RR"] *= 1.0 - loss
             # Reassign to front (vehicle still needs to corner).
             if abs(f_lat_front_total) > 1e-3:
                 scale = 1.0 + loss_rear / f_lat_front_total
                 f_lat["FL"] *= scale
                 f_lat["FR"] *= scale
         elif spec.driven == "FWD":
-            f_lat["FL"] *= (1.0 - loss * 0.5)  # FWD: milder, plus understeer signature
-            f_lat["FR"] *= (1.0 - loss * 0.5)
+            f_lat["FL"] *= 1.0 - loss * 0.5  # FWD: milder, plus understeer signature
+            f_lat["FR"] *= 1.0 - loss * 0.5
     # Longitudinal: RWD → rear only on accel, brake-bias on braking.
     f_long = dict.fromkeys(WHEEL_ORDER, 0.0)
     if total_long >= 0:
@@ -244,14 +249,19 @@ def wheel_forces(
 # One-DoF suspension dynamics per corner (semi-implicit Euler)
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class SuspensionState:
-    z: float = 0.0      # deflection (m), 0 at static
-    zdot: float = 0.0   # speed (m/s)
+    z: float = 0.0  # deflection (m), 0 at static
+    zdot: float = 0.0  # speed (m/s)
 
-    def step(self, force_input_n: float, dt: float, omega_n: float, zeta: float, mass_unsprung_kg: float) -> tuple[float, float]:
+    def step(
+        self, force_input_n: float, dt: float, omega_n: float, zeta: float, mass_unsprung_kg: float
+    ) -> tuple[float, float]:
         # m·zdd + 2ζω·zdot + ω²·z = F/m_unsprung (normalized input).
-        accel = force_input_n / mass_unsprung_kg - 2 * zeta * omega_n * self.zdot - omega_n ** 2 * self.z
+        accel = (
+            force_input_n / mass_unsprung_kg - 2 * zeta * omega_n * self.zdot - omega_n**2 * self.z
+        )
         self.zdot += accel * dt
         self.z += self.zdot * dt
         return self.z, self.zdot
@@ -260,6 +270,7 @@ class SuspensionState:
 # ---------------------------------------------------------------------------
 # Lap generator
 # ---------------------------------------------------------------------------
+
 
 def _gear_for_speed(v: float) -> tuple[int, float]:
     """Return (gear_index, rpm) for the FBM (5-speed)."""
@@ -314,7 +325,9 @@ def generate_lap(
     max_steps = 30000  # safety: 5 min cap at 100 Hz
     while s < L and step < max_steps:
         sample = track.sample(np.array([s]))
-        kappa = float(sample["curvature"][0]) * -1.0  # racing-line: positive curvature for right? we negate to align convention
+        kappa = (
+            float(sample["curvature"][0]) * -1.0
+        )  # racing-line: positive curvature for right? we negate to align convention
         # NOTE: the sign of curvature does not affect friction_use magnitudes.
         v_tgt = float(sample["v_target"][0]) * V_FRAC_TARGET * speed_scale
         heading = float(sample["heading"][0])
@@ -327,7 +340,7 @@ def generate_lap(
         mu_long = spec.mu_long
         # Reserved fraction for lateral: a_y/(μ_lat·g) used; remaining for a_x.
         lat_frac = min(abs(a_y) / (mu_lat * GRAV), 1.0)
-        long_budget = mu_long * GRAV * np.sqrt(max(0.0, 1.0 - lat_frac ** 2)) * A_LONG_FRAC
+        long_budget = mu_long * GRAV * np.sqrt(max(0.0, 1.0 - lat_frac**2)) * A_LONG_FRAC
 
         # Driver: PD on v_target, clipped by long_budget.
         err = v_tgt - v
@@ -482,36 +495,39 @@ def generate_lap(
             row[f"wheel_{c}_ang_vel_rads"] = v / 0.32 * (1.0 + sr)
             row[f"wheel_{c}_lean_rel_road_rad"] = 0.0
             row[f"wheel_{c}_air_temp_c"] = T_carcass[c]
-            row[f"wheel_{c}_slip_fraction"] = min(1.0, np.hypot(sr / PEAK_SLIP_RATIO,
-                                                                 tan_sa / PEAK_SLIP_ANGLE_RAD))
+            row[f"wheel_{c}_slip_fraction"] = min(
+                1.0, np.hypot(sr / PEAK_SLIP_RATIO, tan_sa / PEAK_SLIP_ANGLE_RAD)
+            )
             row[f"wheel_{c}_touching"] = 1
             # Per-wheel steer: front wheels follow steer input, rear=0.
             row[f"wheel_{c}_steer_rad"] = steer if c in ("FL", "FR") else 0.0
         # Context fields.
-        row.update({
-            "ctx_track": track_name,
-            "ctx_weather": 1,
-            "ctx_wind": 0,
-            "ctx_view_plid": 1,
-            "ctx_view_car": car_name,
-            "ctx_race_in_progress": 1,
-            "ctx_race_laps": 0,
-            "ctx_qual_minutes": 0,
-            "ctx_lfs_version": "0.7E",
-            "ctx_view_lap_count": lap_index,
-            "ctx_view_last_lap_ms": 0,
-            "ctx_view_last_split1_ms": 0,
-            "ctx_view_last_split2_ms": 0,
-            "ctx_view_last_split3_ms": 0,
-            "ctx_view_last_hlv_code": 0,
-            "ctx_view_last_hlv_name": "",
-            "ctx_view_last_hlv_speed_ms": 0.0,
-            "ctx_view_handicap_mass_kg": 0,
-            "ctx_view_handicap_t_res": 0,
-            "ctx_view_tyre_compounds": "R3R3R3R3",
-            "ctx_obh_count": 0,
-            "ctx_pit_stop_count": 0,
-        })
+        row.update(
+            {
+                "ctx_track": track_name,
+                "ctx_weather": 1,
+                "ctx_wind": 0,
+                "ctx_view_plid": 1,
+                "ctx_view_car": car_name,
+                "ctx_race_in_progress": 1,
+                "ctx_race_laps": 0,
+                "ctx_qual_minutes": 0,
+                "ctx_lfs_version": "0.7E",
+                "ctx_view_lap_count": lap_index,
+                "ctx_view_last_lap_ms": 0,
+                "ctx_view_last_split1_ms": 0,
+                "ctx_view_last_split2_ms": 0,
+                "ctx_view_last_split3_ms": 0,
+                "ctx_view_last_hlv_code": 0,
+                "ctx_view_last_hlv_name": "",
+                "ctx_view_last_hlv_speed_ms": 0.0,
+                "ctx_view_handicap_mass_kg": 0,
+                "ctx_view_handicap_t_res": 0,
+                "ctx_view_tyre_compounds": "R3R3R3R3",
+                "ctx_obh_count": 0,
+                "ctx_pit_stop_count": 0,
+            }
+        )
         rows.append(row)
 
         # Advance.
@@ -529,6 +545,7 @@ def generate_lap(
 # CSV writing (Schema 1.1 with header comment)
 # ---------------------------------------------------------------------------
 
+
 def write_lap_csv(df: pd.DataFrame, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", newline="", encoding="utf-8") as f:
@@ -539,6 +556,7 @@ def write_lap_csv(df: pd.DataFrame, path: Path) -> None:
 # ---------------------------------------------------------------------------
 # Self-validation
 # ---------------------------------------------------------------------------
+
 
 def validate_lap(path: Path, car_name: str) -> dict:
     """Run the critical checks that the v1 synthetic failed."""
@@ -562,12 +580,11 @@ def validate_lap(path: Path, car_name: str) -> dict:
             spreads_per_t = np.nanstd(fr, axis=1)
         peaks = {c: float(df[c].quantile(0.95)) for c in fr_cols}
         report["friction_peaks_p95"] = peaks
-        report["friction_cross_wheel_std_p90"] = float(np.nanpercentile(spreads_per_t, 90)) if len(spreads_per_t) else float("nan")
-        report["friction_max_peak"] = float(max(peaks.values()))
-        ok = (
-            report["friction_max_peak"] <= 1.05
-            and report["friction_cross_wheel_std_p90"] > 0.08
+        report["friction_cross_wheel_std_p90"] = (
+            float(np.nanpercentile(spreads_per_t, 90)) if len(spreads_per_t) else float("nan")
         )
+        report["friction_max_peak"] = float(max(peaks.values()))
+        ok = report["friction_max_peak"] <= 1.05 and report["friction_cross_wheel_std_p90"] > 0.08
         report["friction_ok"] = bool(ok)
     else:
         report["friction_ok"] = False
@@ -604,7 +621,7 @@ def validate_lap(path: Path, car_name: str) -> dict:
         if len(v) < 200:
             susp_ok = False
             continue
-        rms = float(np.sqrt(np.mean(v ** 2)))
+        rms = float(np.sqrt(np.mean(v**2)))
         rms_by_corner[c] = rms
         if rms < 0.03:
             susp_ok = False
@@ -640,25 +657,32 @@ def print_report(report: dict) -> None:
 # CLI
 # ---------------------------------------------------------------------------
 
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("track", help="Track code (e.g. BL1, FE1, KY3R)")
     parser.add_argument("car", help="Car short name (e.g. FBM, XRR)")
     parser.add_argument("--laps", type=int, default=5, help="Number of laps to generate")
-    parser.add_argument("--out", type=str, default="assets",
-                        help="Output directory (default: assets/)")
-    parser.add_argument("--fuel-kg", type=float, default=20.0,
-                        help="Starting fuel (default: 20 kg)")
+    parser.add_argument(
+        "--out", type=str, default="assets", help="Output directory (default: assets/)"
+    )
+    parser.add_argument(
+        "--fuel-kg", type=float, default=20.0, help="Starting fuel (default: 20 kg)"
+    )
     parser.add_argument("--seed", type=int, default=42, help="RNG seed")
     parser.add_argument("--no-validate", action="store_true", help="Skip self-validation")
     args = parser.parse_args(argv)
 
     track = load_track(args.track)
     spec = car_spec_for(args.car)
-    print(f"Loaded track {args.track}: length={track.length:.1f} m, "
-          f"v_target range [{track.v_target.min():.1f}, {track.v_target.max():.1f}] m/s")
-    print(f"Car {args.car}: mass={spec.mass_kg} kg, wheelbase={spec.wheelbase_m} m, "
-          f"mu_lat={spec.mu_lat}, mu_long={spec.mu_long}, driven={spec.driven}")
+    print(
+        f"Loaded track {args.track}: length={track.length:.1f} m, "
+        f"v_target range [{track.v_target.min():.1f}, {track.v_target.max():.1f}] m/s"
+    )
+    print(
+        f"Car {args.car}: mass={spec.mass_kg} kg, wheelbase={spec.wheelbase_m} m, "
+        f"mu_lat={spec.mu_lat}, mu_long={spec.mu_long}, driven={spec.driven}"
+    )
 
     out_dir = Path(args.out)
     rng = np.random.default_rng(args.seed)
@@ -666,16 +690,16 @@ def main(argv: list[str] | None = None) -> int:
     t_offset_ms = 0
     written: list[Path] = []
     for lap_i in range(1, args.laps + 1):
-        df = generate_lap(
-            track, spec, args.car, args.track, lap_i, t_offset_ms, fuel_kg, rng
-        )
+        df = generate_lap(track, spec, args.car, args.track, lap_i, t_offset_ms, fuel_kg, rng)
         path = out_dir / f"synthetic_{args.track}_{args.car}_v2_lap{lap_i:02d}.csv"
         write_lap_csv(df, path)
         lap_ms = int(df["time_ms"].iloc[-1] - df["time_ms"].iloc[0])
         v_avg = float(df["speed_ms"].mean())
-        print(f"  lap {lap_i}: {len(df)} samples, "
-              f"time={lap_ms/1000:.2f}s, v_avg={v_avg*3.6:.1f} km/h "
-              f"-> {path.name}")
+        print(
+            f"  lap {lap_i}: {len(df)} samples, "
+            f"time={lap_ms / 1000:.2f}s, v_avg={v_avg * 3.6:.1f} km/h "
+            f"-> {path.name}"
+        )
         written.append(path)
         t_offset_ms += lap_ms + 100  # small inter-lap gap
         fuel_kg = float(df["fuel"].iloc[-1])

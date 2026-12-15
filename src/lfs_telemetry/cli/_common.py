@@ -1,4 +1,5 @@
 """Shared CLI helpers: flag parsing, stream hardening, signal handler."""
+
 from __future__ import annotations
 
 import argparse
@@ -30,25 +31,35 @@ def _request_stop(*_args) -> None:
 
 def _add_lfs_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
-        "--outsim-port", type=int, default=OUTSIM_DEFAULT_PORT,
+        "--outsim-port",
+        type=int,
+        default=OUTSIM_DEFAULT_PORT,
     )
     parser.add_argument(
-        "--outgauge-port", type=int, default=OUTGAUGE_DEFAULT_PORT,
+        "--outgauge-port",
+        type=int,
+        default=OUTGAUGE_DEFAULT_PORT,
     )
     parser.add_argument(
-        "--outsim-opts", type=lambda s: int(s, 0), default=OSO_ALL,
-        help="OutSim Opts hex flags (default 0x1ff = full extended packets)")
-    parser.add_argument(
-        "--insim-host", default=None,
-        help="enable InSim TCP client by host (e.g. 127.0.0.1)")
-    parser.add_argument(
-        "--insim-port", type=int, default=INSIM_DEFAULT_PORT,
+        "--outsim-opts",
+        type=lambda s: int(s, 0),
+        default=OSO_ALL,
+        help="OutSim Opts hex flags (default 0x1ff = full extended packets)",
     )
-    parser.add_argument("--insim-admin", default="",
-                        help="LFS admin password (if required)")
     parser.add_argument(
-        "--car", default=None,
-        help="LFS car short name (FOX, FO8, BF1, MRT). Overrides auto-detect.")
+        "--insim-host", default=None, help="enable InSim TCP client by host (e.g. 127.0.0.1)"
+    )
+    parser.add_argument(
+        "--insim-port",
+        type=int,
+        default=INSIM_DEFAULT_PORT,
+    )
+    parser.add_argument("--insim-admin", default="", help="LFS admin password (if required)")
+    parser.add_argument(
+        "--car",
+        default=None,
+        help="LFS car short name (FOX, FO8, BF1, MRT). Overrides auto-detect.",
+    )
 
 
 class _ResilientTextStream(io.TextIOBase):
@@ -90,7 +101,6 @@ class _ResilientTextStream(io.TextIOBase):
             return bool(self._inner.isatty())
         except (OSError, ValueError):
             return False
-
 
 
 def _harden_std_streams() -> None:

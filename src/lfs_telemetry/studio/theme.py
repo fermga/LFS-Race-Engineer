@@ -42,15 +42,15 @@ CURSOR_COLOR = "#ffd166"
 
 # Semantic status / overlay colours. Keep these here so widgets never
 # hard-code raw hex/RGB. Shades match the dark palette above.
-STATUS_ERROR_COLOR = "#c0392b"          # validation/error text
-LED_IDLE_COLOR = "#5a5f66"              # grey LED (idle)
-LED_ERROR_COLOR = "#d04848"             # red LED (failure)
-LED_OK_COLOR = "#3fbf5a"                # green LED (connected)
-PROXIMITY_RED = QColor(255, 60, 60)     # imminent collision
-PROXIMITY_YELLOW = QColor(255, 220, 60) # within yellow band
-PROXIMITY_WHITE = QColor(230, 230, 230) # within white band
-PROXIMITY_FAR = QColor(140, 140, 140)   # outside detection ring
-COMPARE_OUTLINE_COLOR = "#ffffff"       # damper-histogram compare lap
+STATUS_ERROR_COLOR = "#c0392b"  # validation/error text
+LED_IDLE_COLOR = "#5a5f66"  # grey LED (idle)
+LED_ERROR_COLOR = "#d04848"  # red LED (failure)
+LED_OK_COLOR = "#3fbf5a"  # green LED (connected)
+PROXIMITY_RED = QColor(255, 60, 60)  # imminent collision
+PROXIMITY_YELLOW = QColor(255, 220, 60)  # within yellow band
+PROXIMITY_WHITE = QColor(230, 230, 230)  # within white band
+PROXIMITY_FAR = QColor(140, 140, 140)  # outside detection ring
+COMPARE_OUTLINE_COLOR = "#ffffff"  # damper-histogram compare lap
 
 
 def trace_color(index: int) -> str:
@@ -66,10 +66,10 @@ WHEEL_ORDER_UI: tuple[str, ...] = ("FL", "FR", "RL", "RR")
 
 # Stable per-wheel colours for the multi-line / histogram plots.
 WHEEL_COLORS: dict[str, str] = {
-    "FL": "#4ea3ff",   # blue
-    "FR": "#ffa040",   # orange
-    "RL": "#7ed957",   # green
-    "RR": "#ff5d6c",   # red
+    "FL": "#4ea3ff",  # blue
+    "FR": "#ffa040",  # orange
+    "RL": "#7ed957",  # green
+    "RR": "#ff5d6c",  # red
 }
 
 # (corner, row, col) layout for 2×2 per-wheel grids (driver's view).
@@ -87,7 +87,7 @@ def configure_pyqtgraph() -> None:
         background=BG_COLOR,
         foreground=TEXT_COLOR,
         antialias=True,
-        useOpenGL=False,        # Qt's 2D backend is plenty fast with LTTB
+        useOpenGL=False,  # Qt's 2D backend is plenty fast with LTTB
         enableExperimental=False,
         crashWarning=True,
     )
@@ -110,13 +110,9 @@ def apply_dark_palette(app: QApplication) -> None:
     palette.setColor(QPalette.Highlight, QColor("#3a86ff"))
     palette.setColor(QPalette.HighlightedText, QColor("#ffffff"))
     palette.setColor(QPalette.Link, QColor("#5dade2"))
-    palette.setColor(
-        QPalette.Disabled, QPalette.WindowText, QColor(MUTED_COLOR)
-    )
+    palette.setColor(QPalette.Disabled, QPalette.WindowText, QColor(MUTED_COLOR))
     palette.setColor(QPalette.Disabled, QPalette.Text, QColor(MUTED_COLOR))
-    palette.setColor(
-        QPalette.Disabled, QPalette.ButtonText, QColor(MUTED_COLOR)
-    )
+    palette.setColor(QPalette.Disabled, QPalette.ButtonText, QColor(MUTED_COLOR))
     app.setPalette(palette)
     app.setStyleSheet(_QSS)
 
@@ -186,10 +182,25 @@ QScrollBar::add-line, QScrollBar::sub-line {
 
 
 __all__ = [
-    "BG_COLOR", "CAND_COLOR", "COMPARE_OUTLINE_COLOR", "CURSOR_COLOR",
-    "GRID_COLOR", "LED_ERROR_COLOR", "LED_IDLE_COLOR", "LED_OK_COLOR",
-    "MUTED_COLOR", "PANEL_COLOR", "PROXIMITY_FAR", "PROXIMITY_RED",
-    "PROXIMITY_WHITE", "PROXIMITY_YELLOW", "REF_COLOR", "STATUS_ERROR_COLOR",
-    "TEXT_COLOR", "TRACE_COLORS",
-    "apply_dark_palette", "configure_pyqtgraph", "trace_color",
+    "BG_COLOR",
+    "CAND_COLOR",
+    "COMPARE_OUTLINE_COLOR",
+    "CURSOR_COLOR",
+    "GRID_COLOR",
+    "LED_ERROR_COLOR",
+    "LED_IDLE_COLOR",
+    "LED_OK_COLOR",
+    "MUTED_COLOR",
+    "PANEL_COLOR",
+    "PROXIMITY_FAR",
+    "PROXIMITY_RED",
+    "PROXIMITY_WHITE",
+    "PROXIMITY_YELLOW",
+    "REF_COLOR",
+    "STATUS_ERROR_COLOR",
+    "TEXT_COLOR",
+    "TRACE_COLORS",
+    "apply_dark_palette",
+    "configure_pyqtgraph",
+    "trace_color",
 ]

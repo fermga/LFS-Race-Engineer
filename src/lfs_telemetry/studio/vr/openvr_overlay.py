@@ -138,7 +138,9 @@ def _process_name_for_pid(pid: int) -> str | None:
         OpenProcess.restype = wintypes.HANDLE
         QueryFullProcessImageNameW = kernel32.QueryFullProcessImageNameW
         QueryFullProcessImageNameW.argtypes = [
-            wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR,
+            wintypes.HANDLE,
+            wintypes.DWORD,
+            wintypes.LPWSTR,
             ctypes.POINTER(wintypes.DWORD),
         ]
         QueryFullProcessImageNameW.restype = wintypes.BOOL
@@ -155,6 +157,7 @@ def _process_name_for_pid(pid: int) -> str | None:
             if not QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size)):
                 return None
             from pathlib import Path as _Path
+
             return _Path(buf.value).name or None
         finally:
             CloseHandle(h)
@@ -227,7 +230,10 @@ class OpenVROverlaySink:
     # ----- Overlay lifecycle ------------------------------------------
 
     def ensure_overlay(
-        self, module_id: str, *, pose: OverlayPose | None = None,
+        self,
+        module_id: str,
+        *,
+        pose: OverlayPose | None = None,
     ) -> bool:
         """Create the IVROverlay for ``module_id`` if missing.
 
@@ -246,7 +252,8 @@ class OpenVROverlaySink:
                 friendly = f"LFS RE — {module_id}"
                 handle = self._vr_overlay.createOverlay(key, friendly)
                 self._vr_overlay.setOverlayWidthInMeters(
-                    handle, pose.width_m,
+                    handle,
+                    pose.width_m,
                 )
                 # Anchor in the *seated* tracking space so each panel
                 # stays fixed in the cockpit instead of following the
@@ -260,13 +267,16 @@ class OpenVROverlaySink:
                     self._build_transform(pose),
                 )
                 self._entries[module_id] = _OverlayEntry(
-                    handle=handle, width_m=pose.width_m,
+                    handle=handle,
+                    width_m=pose.width_m,
                 )
                 log.info("Created VR overlay '%s' (handle=%s)", key, handle)
                 return True
             except Exception as exc:  # pragma: no cover - runtime
                 log.warning(
-                    "Failed to create VR overlay for %s: %s", module_id, exc,
+                    "Failed to create VR overlay for %s: %s",
+                    module_id,
+                    exc,
                 )
                 return False
 
@@ -384,11 +394,13 @@ class OpenVROverlaySink:
                     try:
                         prop = self._openvr.Prop_TrackingSystemName_String
                         hmd_model = vrsys.getStringTrackedDeviceProperty(
-                            0, prop,
+                            0,
+                            prop,
                         )
                         if isinstance(hmd_model, bytes):
                             hmd_model = hmd_model.decode(
-                                "utf-8", errors="replace",
+                                "utf-8",
+                                errors="replace",
                             )
                         hmd_model = (hmd_model or "").strip() or None
                     except Exception:  # pragma: no cover - runtime
@@ -405,9 +417,7 @@ class OpenVROverlaySink:
             except Exception:  # pragma: no cover - runtime
                 pass
 
-        is_lfs = bool(
-            scene_name and scene_name.lower() in {"lfs.exe", "lfs"}
-        )
+        is_lfs = bool(scene_name and scene_name.lower() in {"lfs.exe", "lfs"})
         return VRRuntimeStatus(
             hmd_connected=hmd_connected,
             hmd_model=hmd_model,

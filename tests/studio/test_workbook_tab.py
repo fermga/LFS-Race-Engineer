@@ -105,16 +105,18 @@ def test_bar_component_renders_without_error(tab):
     idx = len(tab._workbook.worksheets) - 1
     tab._ws_tabs.setCurrentIndex(idx)
     ws = tab._workbook.worksheets[idx]
-    ws.components.append(Component(
-        type="bar",
-        title="tyre temps",
-        channels=[
-            "wheel_FL_air_temp_c",
-            "wheel_FR_air_temp_c",
-            "wheel_RL_air_temp_c",
-            "wheel_RR_air_temp_c",
-        ],
-    ))
+    ws.components.append(
+        Component(
+            type="bar",
+            title="tyre temps",
+            channels=[
+                "wheel_FL_air_temp_c",
+                "wheel_FR_air_temp_c",
+                "wheel_RL_air_temp_c",
+                "wheel_RR_air_temp_c",
+            ],
+        )
+    )
     tab._rebuild_worksheet_tabs()
     tab._ws_tabs.setCurrentIndex(idx)
     _splitter, cards = tab._worksheet_widgets[idx]
@@ -192,6 +194,7 @@ def test_component_editor_dialog_round_trip(qapp):
         item = dlg._channels_list.item(i)
         if item.data(0x0100) == "brake":  # Qt.UserRole == 0x0100
             from PySide6.QtCore import Qt as _Qt
+
             item.setCheckState(_Qt.CheckState.Checked)
     assert "brake" in dlg.channels
 
@@ -214,6 +217,7 @@ def test_component_editor_caps_at_max(qapp):
     cols = [f"col_{i}" for i in range(12)]
     dlg = _ComponentEditorDialog(comp, cols)
     from PySide6.QtCore import Qt as _Qt
+
     for i in range(9):  # tick 9 — over the cap of 8
         dlg._channels_list.item(i).setCheckState(_Qt.CheckState.Checked)
     # Direct accept must be blocked; _maybe_accept won't call accept().
@@ -223,10 +227,9 @@ def test_component_editor_caps_at_max(qapp):
     from PySide6.QtWidgets import QMessageBox
 
     import lfs_telemetry.studio.widgets.workbook_tab as wt_mod
+
     original = wt_mod.QMessageBox.warning
-    wt_mod.QMessageBox.warning = staticmethod(
-        lambda *a, **kw: QMessageBox.StandardButton.Ok
-    )
+    wt_mod.QMessageBox.warning = staticmethod(lambda *a, **kw: QMessageBox.StandardButton.Ok)
     try:
         dlg._maybe_accept()
     finally:
@@ -260,15 +263,24 @@ def test_card_edit_updates_component_in_place(tab):
     class _StubDlg:
         def __init__(self, comp, cols, parent=None):
             self._comp = comp
+
         def exec(self):
             from PySide6.QtWidgets import QDialog as _QD
+
             return _QD.DialogCode.Accepted
+
         @property
-        def title(self): return "renamed"
+        def title(self):
+            return "renamed"
+
         @property
-        def type(self): return self._comp.type
+        def type(self):
+            return self._comp.type
+
         @property
-        def channels(self): return ["throttle"]
+        def channels(self):
+            return ["throttle"]
+
         @property
         def options(self):
             return {"overlay": False, "normalize": True}
@@ -342,7 +354,8 @@ def test_save_workbook_clears_dirty(tab, monkeypatch):
 
     saved: list = []
     monkeypatch.setattr(
-        wt_mod, "save_user_workbook",
+        wt_mod,
+        "save_user_workbook",
         lambda wb: saved.append(wb) or Path("dummy.json"),
     )
     tab._workbook.name = "test_wb"
@@ -369,9 +382,7 @@ def test_flush_on_close_cancel_aborts(tab):
             self.ignored = True
 
     original = wt_mod.QMessageBox.question
-    wt_mod.QMessageBox.question = staticmethod(
-        lambda *a, **kw: QMessageBox.StandardButton.Cancel
-    )
+    wt_mod.QMessageBox.question = staticmethod(lambda *a, **kw: QMessageBox.StandardButton.Cancel)
     try:
         evt = _Evt()
         proceed = tab.flush_on_close(evt)
@@ -390,9 +401,7 @@ def test_flush_on_close_discard_proceeds(tab):
 
     tab._mark_dirty()
     original = wt_mod.QMessageBox.question
-    wt_mod.QMessageBox.question = staticmethod(
-        lambda *a, **kw: QMessageBox.StandardButton.Discard
-    )
+    wt_mod.QMessageBox.question = staticmethod(lambda *a, **kw: QMessageBox.StandardButton.Discard)
     try:
         proceed = tab.flush_on_close(None)
     finally:
@@ -414,7 +423,8 @@ def test_confirm_discard_save_path(tab, monkeypatch):
 
     saved: list = []
     monkeypatch.setattr(
-        wt_mod, "save_user_workbook",
+        wt_mod,
+        "save_user_workbook",
         lambda wb: saved.append(wb) or Path("dummy.json"),
     )
     tab._workbook.name = "confirm_wb"
@@ -422,9 +432,7 @@ def test_confirm_discard_save_path(tab, monkeypatch):
     tab._mark_dirty()
 
     original = wt_mod.QMessageBox.question
-    wt_mod.QMessageBox.question = staticmethod(
-        lambda *a, **kw: QMessageBox.StandardButton.Save
-    )
+    wt_mod.QMessageBox.question = staticmethod(lambda *a, **kw: QMessageBox.StandardButton.Save)
     try:
         ok = tab._confirm_discard_if_dirty()
     finally:

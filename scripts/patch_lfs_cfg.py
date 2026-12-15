@@ -11,6 +11,7 @@ Run with LFS CLOSED::
 If no folder is passed, the script auto-detects common LFS install
 locations (C:\\LFS, C:\\Program Files\\LFS, ...).
 """
+
 from __future__ import annotations
 
 import sys

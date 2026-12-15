@@ -61,13 +61,13 @@ class SetupOverrides:
 
     # ---- Chassis / fuel ------------------------------------------------
     passengers: int | None = None
-    weight_dist_front: float | None = None      # 0..1 fraction
-    fuel_capacity_l: float | None = None        # tank size, litres
+    weight_dist_front: float | None = None  # 0..1 fraction
+    fuel_capacity_l: float | None = None  # tank size, litres
 
     # ---- Brakes / steering --------------------------------------------
     brake_strength_nm: float | None = None
-    brake_balance_front: float | None = None    # 0..1 fraction
-    parallel_steer: float | None = None         # 0..1 fraction
+    brake_balance_front: float | None = None  # 0..1 fraction
+    parallel_steer: float | None = None  # 0..1 fraction
 
     # ---- Drivetrain ---------------------------------------------------
     final_drive: float | None = None
@@ -76,7 +76,7 @@ class SetupOverrides:
     # ``baseline.forward_gears`` when applied.
     gear_ratios: tuple[float, ...] | None = None
     drivetrain_efficiency: float | None = None  # 0..1
-    torque_split: float | None = None           # AWD only, 0..1
+    torque_split: float | None = None  # AWD only, 0..1
 
     # ---- Suspension geometry (per axle, symmetric) --------------------
     front_camber_rad: float | None = None
@@ -85,13 +85,13 @@ class SetupOverrides:
     rear_toe_in_rad: float | None = None
 
     # ---- Suspension rates (per axle, symmetric) -----------------------
-    front_spring_const: float | None = None     # N/m
+    front_spring_const: float | None = None  # N/m
     rear_spring_const: float | None = None
-    front_damping_comp: float | None = None     # N·s/m
+    front_damping_comp: float | None = None  # N·s/m
     rear_damping_comp: float | None = None
     front_damping_rebound: float | None = None
     rear_damping_rebound: float | None = None
-    front_anti_roll: float | None = None        # N/m
+    front_anti_roll: float | None = None  # N/m
     rear_anti_roll: float | None = None
 
     # ---- Tyres (per axle, symmetric) ----------------------------------
@@ -238,9 +238,7 @@ def apply(baseline: CarInfoBin, overrides: SetupOverrides) -> CarInfoBin:
     if overrides.final_drive is not None:
         patch["final_drive"] = float(overrides.final_drive)
     if overrides.drivetrain_efficiency is not None:
-        patch["drivetrain_efficiency"] = float(
-            overrides.drivetrain_efficiency
-        )
+        patch["drivetrain_efficiency"] = float(overrides.drivetrain_efficiency)
     if overrides.torque_split is not None:
         patch["torque_split"] = float(overrides.torque_split)
     if overrides.gear_ratios is not None:

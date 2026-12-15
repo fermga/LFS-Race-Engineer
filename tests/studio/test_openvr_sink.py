@@ -25,6 +25,7 @@ def no_openvr(monkeypatch):
     import importlib
 
     from lfs_telemetry.studio.vr import openvr_overlay
+
     return importlib.reload(openvr_overlay)
 
 
@@ -87,7 +88,10 @@ class _FakeOverlay:
         self.width = width
 
     def setOverlayTransformAbsolute(
-        self, handle, tracking_origin, transform,
+        self,
+        handle,
+        tracking_origin,
+        transform,
     ):
         self.tracking_origin = tracking_origin
         self.transform = transform

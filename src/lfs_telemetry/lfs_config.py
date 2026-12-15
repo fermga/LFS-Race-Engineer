@@ -5,6 +5,7 @@ This module is GUI-independent so it can be used both from the Studio
 "Configure LFS…" dialog and from the standalone ``scripts/patch_lfs_cfg.py``
 helper.
 """
+
 from __future__ import annotations
 
 import shutil
@@ -19,17 +20,17 @@ from pathlib import Path
 # ``LFS.exe /insim=29999``. Writing an ``InSim Port`` entry makes LFS
 # show a red "unknown setting" warning at the top of the screen.
 REQUIRED_SETTINGS: dict[str, str] = {
-    "OutSim Mode":     "2",      # 0=off 1=driving 2=driving+replay
-    "OutSim Opts":     "1ff",    # OutSimPack2 extended payload (all blocks)
-    "OutSim Delay":    "1",      # ~10 ms (LFS ticks at 100 Hz)
-    "OutSim IP":       "127.0.0.1",
-    "OutSim Port":     "30000",
-    "OutSim ID":       "0",
-    "OutGauge Mode":   "1",
-    "OutGauge Delay":  "1",
-    "OutGauge IP":     "127.0.0.1",
-    "OutGauge Port":   "30001",
-    "OutGauge ID":     "0",
+    "OutSim Mode": "2",  # 0=off 1=driving 2=driving+replay
+    "OutSim Opts": "1ff",  # OutSimPack2 extended payload (all blocks)
+    "OutSim Delay": "1",  # ~10 ms (LFS ticks at 100 Hz)
+    "OutSim IP": "127.0.0.1",
+    "OutSim Port": "30000",
+    "OutSim ID": "0",
+    "OutGauge Mode": "1",
+    "OutGauge Delay": "1",
+    "OutGauge IP": "127.0.0.1",
+    "OutGauge Port": "30001",
+    "OutGauge ID": "0",
 }
 
 # Candidate install folders are owned by :mod:`lfs_paths`
@@ -54,9 +55,9 @@ class PatchResult:
             lines.append(f"Backup: {self.backup_path}")
         lines.append("")
         for key, value in self.final_values.items():
-            tag = ("UPDATED" if key in self.updated
-                   else "ADDED  " if key in self.added
-                   else "OK     ")
+            tag = (
+                "UPDATED" if key in self.updated else "ADDED  " if key in self.added else "OK     "
+            )
             lines.append(f"  [{tag}] {key:18s} {value}")
         return "\n".join(lines)
 
@@ -149,8 +150,7 @@ def preview_cfg_patch(lfs_dir: Path) -> dict[str, tuple[str | None, str]]:
     cfg = cfg_path_for(lfs_dir)
     if not cfg.exists():
         raise FileNotFoundError(
-            f"{cfg} does not exist. Launch LFS once to generate "
-            "cfg.txt, then quit and try again.",
+            f"{cfg} does not exist. Launch LFS once to generate cfg.txt, then quit and try again.",
         )
     text = cfg.read_text(encoding="latin-1")
     current: dict[str, str] = {}
@@ -161,11 +161,8 @@ def preview_cfg_patch(lfs_dir: Path) -> dict[str, tuple[str | None, str]]:
             if line == key:
                 current[key] = ""
             elif line.startswith(key + " "):
-                current[key] = line[len(key) + 1:]
-    return {
-        key: (current.get(key), target)
-        for key, target in REQUIRED_SETTINGS.items()
-    }
+                current[key] = line[len(key) + 1 :]
+    return {key: (current.get(key), target) for key, target in REQUIRED_SETTINGS.items()}
 
 
 def patch_cfg(lfs_dir: Path) -> PatchResult:
@@ -181,8 +178,7 @@ def patch_cfg(lfs_dir: Path) -> PatchResult:
     cfg = cfg_path_for(lfs_dir)
     if not cfg.exists():
         raise FileNotFoundError(
-            f"{cfg} does not exist. Launch LFS once to generate cfg.txt, "
-            "then quit and try again.",
+            f"{cfg} does not exist. Launch LFS once to generate cfg.txt, then quit and try again.",
         )
 
     backup = cfg.with_suffix(".txt.bak")
@@ -294,11 +290,7 @@ def read_lfs_vr_mode(lfs_dir: Path) -> tuple[str, int] | None:
             return backend, vr_system
 
         # Legacy discrete form: "OpenVR Mode 1" / "Oculus Mode 0".
-        if (
-            len(parts) >= 3
-            and parts[0] in {"OpenVR", "Oculus", "VR"}
-            and parts[1] == "Mode"
-        ):
+        if len(parts) >= 3 and parts[0] in {"OpenVR", "Oculus", "VR"} and parts[1] == "Mode":
             try:
                 value = int(parts[2])
             except ValueError:
@@ -337,8 +329,7 @@ if __name__ == "__main__":  # pragma: no cover - small CLI helper
         guess = autodetect_lfs_dir()
         if guess is None:
             print(
-                "Usage: python -m lfs_telemetry.lfs_config "
-                "<LFS install folder>",
+                "Usage: python -m lfs_telemetry.lfs_config <LFS install folder>",
             )
             sys.exit(1)
         target = guess

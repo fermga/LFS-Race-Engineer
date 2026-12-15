@@ -10,6 +10,7 @@ field (which is the LFS short name for stock cars and the mod ID for mods).
 At observe-time, we prefer (1) a saved calibration, (2) the bundled
 ``_CAR_SPECS`` defaults, (3) generic Formula-class defaults.
 """
+
 from __future__ import annotations
 
 import json
@@ -68,11 +69,11 @@ class CarCalibration:
     mass_kg: float
     weight_dist_front: float
     sample_count: int
-    sum_load_n: float          # mean total static load observed (≈ mass·g)
-    front_fraction: float      # mean (FL+FR) / total
-    left_fraction: float       # mean (FL+RL) / total — for asymmetry detection
-    mu_lat: float | None = None      # measured peak lateral grip (a_y/g)
-    mu_long: float | None = None     # measured peak longitudinal grip
+    sum_load_n: float  # mean total static load observed (≈ mass·g)
+    front_fraction: float  # mean (FL+FR) / total
+    left_fraction: float  # mean (FL+RL) / total — for asymmetry detection
+    mu_lat: float | None = None  # measured peak lateral grip (a_y/g)
+    mu_long: float | None = None  # measured peak longitudinal grip
     mu_lat_aero_k: float | None = None  # μ_lat slope vs v², (m/s)^-2
     mu_sample_count: int = 0
 
@@ -106,12 +107,11 @@ class CarCalibration:
             sum_load_n=float(data.get("sum_load_n", 0.0)),
             front_fraction=float(data.get("front_fraction", 0.5)),
             left_fraction=float(data.get("left_fraction", 0.5)),
-            mu_lat=(float(data["mu_lat"]) if data.get("mu_lat") is not None
-                    else None),
-            mu_long=(float(data["mu_long"]) if data.get("mu_long") is not None
-                     else None),
-            mu_lat_aero_k=(float(data["mu_lat_aero_k"])
-                           if data.get("mu_lat_aero_k") is not None else None),
+            mu_lat=(float(data["mu_lat"]) if data.get("mu_lat") is not None else None),
+            mu_long=(float(data["mu_long"]) if data.get("mu_long") is not None else None),
+            mu_lat_aero_k=(
+                float(data["mu_lat_aero_k"]) if data.get("mu_lat_aero_k") is not None else None
+            ),
             mu_sample_count=int(data.get("mu_sample_count", 0)),
         )
 
@@ -126,16 +126,21 @@ class CarCalibration:
         key = self.car_id[:4]
         bundled = _CAR_SPECS.get(key, {})
         merged = dict(_GENERIC_FALLBACK)
-        merged.update({k: v for k, v in bundled.items()
-                       if k in {"wheelbase_m", "track_front_m",
-                                "track_rear_m", "cg_height_m", "driven"}})
+        merged.update(
+            {
+                k: v
+                for k, v in bundled.items()
+                if k in {"wheelbase_m", "track_front_m", "track_rear_m", "cg_height_m", "driven"}
+            }
+        )
         if self.mass_kg > 0:
             merged["mass_kg"] = self.mass_kg
         elif "mass_kg" in bundled:
             merged["mass_kg"] = bundled["mass_kg"]
         if self.sample_count > 0 or "weight_dist_front" not in bundled:
             merged["weight_dist_front"] = (
-                self.weight_dist_front if self.sample_count > 0
+                self.weight_dist_front
+                if self.sample_count > 0
                 else bundled.get("weight_dist_front", 0.5)
             )
         else:
@@ -206,6 +211,7 @@ class CarSpecStore:
             return cal.to_spec()
         # fall through to bundled / defaults
         from .observables import car_spec_for
+
         return car_spec_for(car_id)
 
     def update_mu_from_df(self, car_id: str, df) -> CarCalibration | None:
@@ -235,14 +241,17 @@ class CarSpecStore:
         existing = self.get(key)
         if existing is None:
             existing = CarCalibration(
-                car_id=key, mass_kg=0.0, weight_dist_front=0.5,
-                sample_count=0, sum_load_n=0.0,
-                front_fraction=0.5, left_fraction=0.5,
+                car_id=key,
+                mass_kg=0.0,
+                weight_dist_front=0.5,
+                sample_count=0,
+                sum_load_n=0.0,
+                front_fraction=0.5,
+                left_fraction=0.5,
             )
         if math.isfinite(mu_lat):
             existing.mu_lat = mu_lat * 0.95
-            existing.mu_lat_aero_k = (k_aero * 0.95
-                                      if math.isfinite(k_aero) else 0.0)
+            existing.mu_lat_aero_k = k_aero * 0.95 if math.isfinite(k_aero) else 0.0
         if math.isfinite(mu_long):
             existing.mu_long = mu_long * 0.95
         existing.mu_sample_count = len(df)

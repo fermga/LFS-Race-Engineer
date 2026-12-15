@@ -37,12 +37,14 @@ def qapp():
 def source(qapp):
     src = LiveDataSource()
     # Inject a minimal snapshot so paint paths run with realistic data.
-    src.snapshot.update({
-        "speed_kmh": 142.7,
-        "gear": 4,
-        "rpm": 7250,
-        "rpm_max": 9500,
-    })
+    src.snapshot.update(
+        {
+            "speed_kmh": 142.7,
+            "gear": 4,
+            "rpm": 7250,
+            "rpm_max": 9500,
+        }
+    )
     return src
 
 

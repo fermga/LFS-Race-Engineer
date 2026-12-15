@@ -1,4 +1,5 @@
 """Auto-split from live_modules.py — MH1."""
+
 from __future__ import annotations
 
 import math
@@ -24,11 +25,16 @@ class FlagsWindow(_LiveModuleWindow):
     """Big BLUE/YELLOW flag indicator."""
 
     def __init__(
-        self, source: LiveDataSource, *, opacity: float = 0.85,
+        self,
+        source: LiveDataSource,
+        *,
+        opacity: float = 0.85,
     ) -> None:
         super().__init__(
-            source, size=(160, 90),
-            title="LFS Live - flags", opacity=opacity,
+            source,
+            size=(160, 90),
+            title="LFS Live - flags",
+            opacity=opacity,
         )
 
     def paintEvent(self, event) -> None:
@@ -66,14 +72,20 @@ class PitLimiterWindow(_LiveModuleWindow):
     DEFAULT_LIMIT_KMH = 80.0
 
     def __init__(
-        self, source: LiveDataSource, *, opacity: float = 0.85,
+        self,
+        source: LiveDataSource,
+        *,
+        opacity: float = 0.85,
     ) -> None:
         super().__init__(
-            source, size=(240, 90),
-            title="LFS Live - pit limiter", opacity=opacity,
+            source,
+            size=(240, 90),
+            title="LFS Live - pit limiter",
+            opacity=opacity,
         )
         raw = self._settings().value(
-            "overlay/pit_limiter/limit_kmh", self.DEFAULT_LIMIT_KMH,
+            "overlay/pit_limiter/limit_kmh",
+            self.DEFAULT_LIMIT_KMH,
         )
         try:
             self._limit_kmh = max(20.0, min(200.0, float(raw)))
@@ -83,7 +95,8 @@ class PitLimiterWindow(_LiveModuleWindow):
     def set_limit_kmh(self, value: float) -> None:
         self._limit_kmh = max(20.0, min(200.0, float(value)))
         self._settings().setValue(
-            "overlay/pit_limiter/limit_kmh", self._limit_kmh,
+            "overlay/pit_limiter/limit_kmh",
+            self._limit_kmh,
         )
         self.update()
 
@@ -100,9 +113,7 @@ class PitLimiterWindow(_LiveModuleWindow):
         active = bool(self._snap.get("view_pit_limiter"))
         speed = self._snap.get("view_speed_kmh")
         limit = float(self._limit_kmh)
-        delta = (
-            float(speed) - limit if isinstance(speed, (int, float)) else None
-        )
+        delta = float(speed) - limit if isinstance(speed, (int, float)) else None
 
         m = 6
         band = QRectF(m, m, self.width() - 2 * m, self.height() * 0.42)
@@ -114,16 +125,16 @@ class PitLimiterWindow(_LiveModuleWindow):
             if delta is not None and delta > 1.0:
                 base = QColor(220, 40, 40) if phase else QColor(120, 20, 20)
             else:
-                base = (
-                    QColor(255, 200, 40) if phase else QColor(150, 110, 20)
-                )
+                base = QColor(255, 200, 40) if phase else QColor(150, 110, 20)
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(base)
             p.drawRoundedRect(band, 6, 6)
             p.setPen(QPen(QColor(20, 20, 24)))
             p.setFont(self._font(13, QFont.Weight.Black))
             p.drawText(
-                band, int(Qt.AlignmentFlag.AlignCenter), "PIT LIMITER",
+                band,
+                int(Qt.AlignmentFlag.AlignCenter),
+                "PIT LIMITER",
             )
         else:
             p.setPen(Qt.PenStyle.NoPen)
@@ -132,7 +143,9 @@ class PitLimiterWindow(_LiveModuleWindow):
             p.setPen(QPen(QColor(120, 120, 130)))
             p.setFont(self._font(12, QFont.Weight.Bold))
             p.drawText(
-                band, int(Qt.AlignmentFlag.AlignCenter), "PIT LIMITER OFF",
+                band,
+                int(Qt.AlignmentFlag.AlignCenter),
+                "PIT LIMITER OFF",
             )
 
         # ----- Bottom row: SPEED / LIMIT and DELTA --------------------
@@ -140,8 +153,10 @@ class PitLimiterWindow(_LiveModuleWindow):
         row_h = self.height() - row_top - 4
         left = QRectF(m, row_top, (self.width() - 2 * m) * 0.55, row_h)
         right = QRectF(
-            left.right() + 4, row_top,
-            self.width() - m - left.right() - 4, row_h,
+            left.right() + 4,
+            row_top,
+            self.width() - m - left.right() - 4,
+            row_h,
         )
 
         if isinstance(speed, (int, float)):
@@ -149,9 +164,13 @@ class PitLimiterWindow(_LiveModuleWindow):
         else:
             speed_txt = f"-- / {limit:3.0f}"
         p.setPen(QPen(QColor(220, 220, 230)))
-        p.setFont(QFont(
-            "Consolas", self._scale_pt(15), QFont.Weight.Bold,
-        ))
+        p.setFont(
+            QFont(
+                "Consolas",
+                self._scale_pt(15),
+                QFont.Weight.Bold,
+            )
+        )
         p.drawText(
             left,
             int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
@@ -171,9 +190,13 @@ class PitLimiterWindow(_LiveModuleWindow):
             else:
                 delta_col = QColor(120, 230, 140)
         p.setPen(QPen(delta_col))
-        p.setFont(QFont(
-            "Consolas", self._scale_pt(18), QFont.Weight.Black,
-        ))
+        p.setFont(
+            QFont(
+                "Consolas",
+                self._scale_pt(18),
+                QFont.Weight.Black,
+            )
+        )
         p.drawText(
             right,
             int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
@@ -196,12 +219,17 @@ class GMeterWindow(_LiveModuleWindow):
     """Lateral/longitudinal G dot inside a friction circle."""
 
     def __init__(
-        self, source: LiveDataSource, *,
-        opacity: float = 0.85, full_scale_g: float = 2.0,
+        self,
+        source: LiveDataSource,
+        *,
+        opacity: float = 0.85,
+        full_scale_g: float = 2.0,
     ) -> None:
         super().__init__(
-            source, size=(180, 180),
-            title="LFS Live - g-meter", opacity=opacity,
+            source,
+            size=(180, 180),
+            title="LFS Live - g-meter",
+            opacity=opacity,
         )
         self._full_scale_g = max(0.5, float(full_scale_g))
 
@@ -215,8 +243,7 @@ class GMeterWindow(_LiveModuleWindow):
         self._paint_card(p)
         m = 8
         side = min(self.width(), self.height()) - 2 * m
-        rect = QRectF((self.width() - side) / 2,
-                      (self.height() - side) / 2, side, side)
+        rect = QRectF((self.width() - side) / 2, (self.height() - side) / 2, side, side)
         cx = rect.center().x()
         cy = rect.center().y()
         radius = side / 2.0 - 4
@@ -252,13 +279,15 @@ class GMeterWindow(_LiveModuleWindow):
             p.setPen(QPen(QColor(20, 20, 24), 1))
             p.drawEllipse(QPointF(px, py), 6, 6)
             p.setPen(QPen(QColor(220, 220, 230)))
-            p.setFont(QFont(
-                "Consolas", self._scale_pt(11), QFont.Weight.Bold,
-            ))
+            p.setFont(
+                QFont(
+                    "Consolas",
+                    self._scale_pt(11),
+                    QFont.Weight.Bold,
+                )
+            )
             p.drawText(
                 QRectF(0, rect.bottom() - 18, self.width(), 16),
                 int(Qt.AlignmentFlag.AlignCenter),
                 f"{mag:4.2f} g",
             )
-
-

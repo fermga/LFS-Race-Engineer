@@ -12,6 +12,7 @@ Note: this module is intentionally separate from :mod:`lfs_paths`,
 which is specifically about the user's *LFS install* folder — a
 distinct concept from the app's own bundled assets.
 """
+
 from __future__ import annotations
 
 import os
@@ -68,9 +69,7 @@ def candidate_search_roots() -> list[Path]:
     return _dedup(roots)
 
 
-def candidate_asset_dirs(
-    *subpath: str, env_var: str | None = None
-) -> list[Path]:
+def candidate_asset_dirs(*subpath: str, env_var: str | None = None) -> list[Path]:
     """Search dirs/files for an asset under ``<root>/<subpath>``.
 
     If ``env_var`` names a set environment variable, that value is
@@ -155,9 +154,7 @@ def mod_database_path() -> Path:
 
 def cars_json_path() -> Path | None:
     """First existing ``./config/cars.json`` under the search roots."""
-    for p in candidate_asset_dirs(
-        "config", "cars.json", env_var="LFS_TELEMETRY_CARS_JSON"
-    ):
+    for p in candidate_asset_dirs("config", "cars.json", env_var="LFS_TELEMETRY_CARS_JSON"):
         if p.exists():
             return p
     return None
@@ -165,9 +162,7 @@ def cars_json_path() -> Path | None:
 
 def car_info_bin_dirs() -> list[Path]:
     """Search dirs for ``<KEY>_CAR_info.bin`` exports."""
-    dirs = candidate_asset_dirs(
-        "assets", "source", "cars", env_var="LFS_TELEMETRY_CAR_INFO_DIR"
-    )
+    dirs = candidate_asset_dirs("assets", "source", "cars", env_var="LFS_TELEMETRY_CAR_INFO_DIR")
     # LFS exports may sit at either ``assets/source/cars/`` or
     # ``assets/source/`` directly — probe the parent too.
     dirs.extend([d.parent for d in list(dirs) if d.name == "cars"])

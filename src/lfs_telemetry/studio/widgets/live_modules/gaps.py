@@ -1,4 +1,5 @@
 """Auto-split from live_modules.py — MH1."""
+
 from __future__ import annotations
 
 from PySide6.QtCore import QRectF, Qt
@@ -21,11 +22,16 @@ class _GapWindow(_LiveModuleWindow):
     LABEL = "AHEAD"
 
     def __init__(
-        self, source: LiveDataSource, *, opacity: float = 0.85,
+        self,
+        source: LiveDataSource,
+        *,
+        opacity: float = 0.85,
     ) -> None:
         super().__init__(
-            source, size=(200, 90),
-            title=f"LFS Live - gap {self.DIRECTION}", opacity=opacity,
+            source,
+            size=(200, 90),
+            title=f"LFS Live - gap {self.DIRECTION}",
+            opacity=opacity,
         )
 
     def paintEvent(self, event) -> None:
@@ -44,14 +50,16 @@ class _GapWindow(_LiveModuleWindow):
             int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
             head,
         )
-        p.setPen(QPen(QColor(235, 235, 245) if gap_s is not None
-                      else QColor(180, 180, 190)))
-        p.setFont(QFont(
-            "Consolas", self._scale_pt(22), QFont.Weight.Bold,
-        ))
+        p.setPen(QPen(QColor(235, 235, 245) if gap_s is not None else QColor(180, 180, 190)))
+        p.setFont(
+            QFont(
+                "Consolas",
+                self._scale_pt(22),
+                QFont.Weight.Bold,
+            )
+        )
         p.drawText(
-            QRectF(8, self.height() * 0.25,
-                   self.width() - 16, self.height() * 0.45),
+            QRectF(8, self.height() * 0.25, self.width() - 16, self.height() * 0.45),
             int(Qt.AlignmentFlag.AlignCenter),
             _fmt_gap(gap_s),
         )
@@ -59,9 +67,9 @@ class _GapWindow(_LiveModuleWindow):
         p.setFont(QFont("Consolas", self._scale_pt(10)))
         m_txt = f"{gap_m:6.1f} m" if gap_m is not None else "--"
         p.drawText(
-            QRectF(8, self.height() * 0.70,
-                   self.width() - 16, self.height() * 0.30),
-            int(Qt.AlignmentFlag.AlignCenter), m_txt,
+            QRectF(8, self.height() * 0.70, self.width() - 16, self.height() * 0.30),
+            int(Qt.AlignmentFlag.AlignCenter),
+            m_txt,
         )
 
 
@@ -75,5 +83,3 @@ class GapBehindWindow(_GapWindow):
     MODULE_ID = "gap_behind"
     DIRECTION = "behind"
     LABEL = "BEHIND"
-
-

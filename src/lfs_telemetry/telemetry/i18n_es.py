@@ -3,6 +3,7 @@
 Extracted from :mod:`lfs_telemetry.telemetry.channels` to keep that
 module focused on the channel registry and rendering logic.
 """
+
 from __future__ import annotations
 
 __all__ = [
@@ -186,7 +187,6 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " lentas a baja rpm son lag de turbo; caídas bruscas con"
         " gas medio son blow-off o flameo de wastegate."
     ),
-
     # -------- Entradas del piloto (OutGauge) --------
     "throttle": (
         "Posición del pedal de gas (0..1) desde OutGauge. La forma"
@@ -230,7 +230,6 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " mano, drift o rallycross. Un pico en carrera normal es"
         " casi siempre un error."
     ),
-
     # -------- Chasis (OutSim — IMU en ejes del vehículo) --------
     "accel_x": (
         "Aceleración longitudinal en el marco del vehículo (m/s²)."
@@ -289,7 +288,6 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " Útil sobre todo al superponer sobre el mapa del circuito;"
         " poco informativo como traza temporal por sí solo."
     ),
-
     # -------- Vuelta / distancia en pista (InSim + derivados) --------
     "current_lap_dist_m": (
         "Distancia recorrida desde la línea de salida/meta (m). Se"
@@ -301,7 +299,6 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " resetea en la línea. Preferida para datasets de temporada"
         " que abarcan varios stints."
     ),
-
     # -------- Dinámica de chasis derivada --------
     "yaw_rate_rads": (
         "Tasa de guiñada medida (rad/s). Comparada con la teórica"
@@ -490,7 +487,6 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " pista; positivo cuando el trasero se va en curva a"
         " derechas, negativo en curva a izquierdas."
     ),
-
     # -------- Geometría de pista (racing_lines/<TRACK>_racing.csv) --------
     "track_node": (
         "Índice del nodo más cercano de la trazada. Entero discreto;"
@@ -501,9 +497,7 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " ideal como eje X cuando se comparan vueltas que cruzan la"
         " línea en posiciones distintas."
     ),
-    "track_z_m": (
-        "Elevación de la pista en el nodo actual de la trazada (m)."
-    ),
+    "track_z_m": ("Elevación de la pista en el nodo actual de la trazada (m)."),
     "track_heading_rad": (
         "Heading tangente de la trazada en este nodo (rad). La"
         " diferencia entre la guiñada del chasis y este valor es"
@@ -526,26 +520,19 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " eliminar el efecto de la pendiente."
     ),
     "track_width_m": (
-        "Ancho del corredor de conducción de la IA (m) en este"
-        " nodo — el asfalto utilizable."
+        "Ancho del corredor de conducción de la IA (m) en este nodo — el asfalto utilizable."
     ),
     "drive_left_local": (
         "Distancia de la trazada al borde izquierdo del corredor de"
         " la IA (≤0). Úsala junto con track_offset_m para ver lo"
         " cerca del borde que vas."
     ),
-    "drive_right_local": (
-        "Distancia de la trazada al borde derecho del corredor de"
-        " la IA (≥0)."
-    ),
+    "drive_right_local": ("Distancia de la trazada al borde derecho del corredor de la IA (≥0)."),
     "limit_left_local": (
         "Distancia al límite duro de la izquierda (borde del asfalto)"
         " (≤0). Cruzarlo es oficialmente 'fuera de pista'."
     ),
-    "limit_right_local": (
-        "Distancia al límite duro de la derecha (borde del asfalto)"
-        " (≥0)."
-    ),
+    "limit_right_local": ("Distancia al límite duro de la derecha (borde del asfalto) (≥0)."),
     "track_offset_m": (
         "Offset lateral (m) del coche respecto a la trazada"
         " (línea central). Compáralo con los canales drive/limit"
@@ -560,7 +547,6 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         "ID entero del segmento actual (recta o curva). Permite"
         " agregar métricas por curva entre vueltas y stints."
     ),
-
     # -------- Ayudas / testigos del salpicadero (bits ShowLights de OutGauge) --------
     "dl_tc_active": (
         "Bandera de intervención del control de tracción."
@@ -589,107 +575,152 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
     "dl_signal_r": "Intermitente derecho.",
 }
 _INTERP_BY_SUFFIX_ES: tuple[tuple[str, str], ...] = (
-    ("_susp_deflect_m", (
-        "Recorrido de suspensión en esta esquina (m). Positivo ="
-        " comprimida respecto a la altura de reposo. Picos cortos"
-        " son baches; compresiones sostenidas reflejan transferencia"
-        " de peso estable. Mirar las cuatro esquinas a la vez revela"
-        " balanceo, cabeceo y carga diagonal."
-    )),
-    ("_vertical_load_n", (
-        "Carga vertical (N) sobre esta goma. Si toca 0, la rueda"
-        " está en el aire (sin agarre). Un desequilibrio"
-        " izquierda/derecha estable indica balanceo; uno"
-        " delantero/trasero indica cabeceo."
-    )),
-    ("_slip_ratio", (
-        "Slip longitudinal (adimensional). 0 = rodadura pura;"
-        " positivo = tracción (la goma gira más rápido que el"
-        " suelo), negativo = frenada (la goma gira más despacio)."
-        " El pico de agarre longitudinal está en torno a |0,10–0,15|;"
-        " valores sostenidos por encima significan que la goma está"
-        " deslizando."
-    )),
-    ("_tan_slip_angle", (
-        "tan(α), donde α es el ángulo de deriva de la goma — el"
-        " ángulo entre el heading de la goma y su vector velocidad."
-        " El pico de agarre lateral vive en torno a α ≈ 6–8°"
-        " (tan ≈ 0,10–0,14). Más significa que la goma desliza"
-        " lateralmente en vez de agarrar."
-    )),
-    ("_x_force_n", (
-        "Fuerza lateral generada por la huella de la goma (N). El"
-        " signo sigue al sentido de la curva. La saturación en una"
-        " meseta plana es el máximo agarre lateral que puede"
-        " entregar."
-    )),
-    ("_y_force_n", (
-        "Fuerza longitudinal en la huella (N): positiva traccionando"
-        " hacia delante, negativa frenando. Según la elipse de"
-        " fricción, generar mucha fuerza lateral reduce la fuerza"
-        " longitudinal máxima que puedes añadir al mismo tiempo."
-    )),
-    ("_ang_vel_rads", (
-        "Velocidad angular de la rueda (rad/s). Multiplicada por el"
-        " radio de la goma da la velocidad de rodadura; comparada"
-        " con la velocidad del coche da el slip ratio."
-    )),
-    ("_lean_rel_road_rad", (
-        "Caída (camber) de la rueda relativa al asfalto (rad). El"
-        " camber dinámico — lo que realmente ve la goma — y la"
-        " entrada clave para el agarre lateral de una goma"
-        " camberada."
-    )),
-    ("_air_temp_c", (
-        "Temperatura del aire interno de la goma (°C) según el"
-        " modelo de LFS. Sube con la energía de entrada y es el"
-        " indicador más estable del trabajo de la goma; una subida"
-        " repentina señala maltrato (bloqueos, deslizamientos). Las"
-        " temperaturas de carcasa y superficie no están disponibles"
-        " por separado en OutSim/OutGauge."
-    )),
-    ("_slip_fraction", (
-        "Fracción de la huella que está deslizando (0..1). Valores"
-        " cerca de 1 indican que la goma está más allá de la zona"
-        " lineal; muy útil para detectar 'scrubbing' en el límite."
-    )),
-    ("_touching", (
-        "1 cuando la goma está en contacto con una superficie, 0"
-        " cuando está en el aire. Úsalo para enmascarar otros"
-        " canales de la goma que pierden sentido en el aire."
-    )),
-    ("_steer_rad", (
-        "Ángulo de dirección de esta rueda (rad). Difiere del ángulo"
-        " del volante por la relación de dirección y la geometría"
-        " Ackermann (la rueda interior gira más que la exterior en"
-        " curva cerrada)."
-    )),
-    ("_susp_speed_mps", (
-        "Velocidad del amortiguador (m/s). Positiva = comprimiendo"
-        " (bump); negativa = extendiendo (rebound). El histograma"
-        " HS/LS en la pestaña Damper lo divide en régimen de alta"
-        " velocidad (golpes de bache) y baja velocidad (movimiento"
-        " del chasis); un coche equilibrado tiene lóbulos de baja"
-        " velocidad bien llenos y colas de alta velocidad breves y"
-        " contenidas."
-    )),
+    (
+        "_susp_deflect_m",
+        (
+            "Recorrido de suspensión en esta esquina (m). Positivo ="
+            " comprimida respecto a la altura de reposo. Picos cortos"
+            " son baches; compresiones sostenidas reflejan transferencia"
+            " de peso estable. Mirar las cuatro esquinas a la vez revela"
+            " balanceo, cabeceo y carga diagonal."
+        ),
+    ),
+    (
+        "_vertical_load_n",
+        (
+            "Carga vertical (N) sobre esta goma. Si toca 0, la rueda"
+            " está en el aire (sin agarre). Un desequilibrio"
+            " izquierda/derecha estable indica balanceo; uno"
+            " delantero/trasero indica cabeceo."
+        ),
+    ),
+    (
+        "_slip_ratio",
+        (
+            "Slip longitudinal (adimensional). 0 = rodadura pura;"
+            " positivo = tracción (la goma gira más rápido que el"
+            " suelo), negativo = frenada (la goma gira más despacio)."
+            " El pico de agarre longitudinal está en torno a |0,10–0,15|;"
+            " valores sostenidos por encima significan que la goma está"
+            " deslizando."
+        ),
+    ),
+    (
+        "_tan_slip_angle",
+        (
+            "tan(α), donde α es el ángulo de deriva de la goma — el"
+            " ángulo entre el heading de la goma y su vector velocidad."
+            " El pico de agarre lateral vive en torno a α ≈ 6–8°"
+            " (tan ≈ 0,10–0,14). Más significa que la goma desliza"
+            " lateralmente en vez de agarrar."
+        ),
+    ),
+    (
+        "_x_force_n",
+        (
+            "Fuerza lateral generada por la huella de la goma (N). El"
+            " signo sigue al sentido de la curva. La saturación en una"
+            " meseta plana es el máximo agarre lateral que puede"
+            " entregar."
+        ),
+    ),
+    (
+        "_y_force_n",
+        (
+            "Fuerza longitudinal en la huella (N): positiva traccionando"
+            " hacia delante, negativa frenando. Según la elipse de"
+            " fricción, generar mucha fuerza lateral reduce la fuerza"
+            " longitudinal máxima que puedes añadir al mismo tiempo."
+        ),
+    ),
+    (
+        "_ang_vel_rads",
+        (
+            "Velocidad angular de la rueda (rad/s). Multiplicada por el"
+            " radio de la goma da la velocidad de rodadura; comparada"
+            " con la velocidad del coche da el slip ratio."
+        ),
+    ),
+    (
+        "_lean_rel_road_rad",
+        (
+            "Caída (camber) de la rueda relativa al asfalto (rad). El"
+            " camber dinámico — lo que realmente ve la goma — y la"
+            " entrada clave para el agarre lateral de una goma"
+            " camberada."
+        ),
+    ),
+    (
+        "_air_temp_c",
+        (
+            "Temperatura del aire interno de la goma (°C) según el"
+            " modelo de LFS. Sube con la energía de entrada y es el"
+            " indicador más estable del trabajo de la goma; una subida"
+            " repentina señala maltrato (bloqueos, deslizamientos). Las"
+            " temperaturas de carcasa y superficie no están disponibles"
+            " por separado en OutSim/OutGauge."
+        ),
+    ),
+    (
+        "_slip_fraction",
+        (
+            "Fracción de la huella que está deslizando (0..1). Valores"
+            " cerca de 1 indican que la goma está más allá de la zona"
+            " lineal; muy útil para detectar 'scrubbing' en el límite."
+        ),
+    ),
+    (
+        "_touching",
+        (
+            "1 cuando la goma está en contacto con una superficie, 0"
+            " cuando está en el aire. Úsalo para enmascarar otros"
+            " canales de la goma que pierden sentido en el aire."
+        ),
+    ),
+    (
+        "_steer_rad",
+        (
+            "Ángulo de dirección de esta rueda (rad). Difiere del ángulo"
+            " del volante por la relación de dirección y la geometría"
+            " Ackermann (la rueda interior gira más que la exterior en"
+            " curva cerrada)."
+        ),
+    ),
+    (
+        "_susp_speed_mps",
+        (
+            "Velocidad del amortiguador (m/s). Positiva = comprimiendo"
+            " (bump); negativa = extendiendo (rebound). El histograma"
+            " HS/LS en la pestaña Damper lo divide en régimen de alta"
+            " velocidad (golpes de bache) y baja velocidad (movimiento"
+            " del chasis); un coche equilibrado tiene lóbulos de baja"
+            " velocidad bien llenos y colas de alta velocidad breves y"
+            " contenidas."
+        ),
+    ),
 )
 _INTERP_BY_PATTERN_ES: tuple[tuple[str, str], ...] = (
-    ("friction_use_", (
-        "Uso de la elipse de fricción de la goma (0..1) ="
-        " sqrt(Fx² + Fy²) / (μ · Fz). 1,0 significa que la huella"
-        " está plenamente usada y no puedes añadir más fuerza"
-        " lateral o longitudinal sin perder agarre en otro lado. Si"
-        " sólo una rueda satura mientras las demás se quedan cortas,"
-        " el setup está desequilibrado (anti-roll, altura, presiones,"
-        " alineación)."
-    )),
-    ("tyre_work_w_", (
-        "Potencia mecánica disipada por la goma (W) — la energía que"
-        " se va a calor y desgaste. Intégrala por vuelta y reparte"
-        " entre las cuatro gomas para ver cuál es la esquina más"
-        " trabajada y la primera en degradarse."
-    )),
+    (
+        "friction_use_",
+        (
+            "Uso de la elipse de fricción de la goma (0..1) ="
+            " sqrt(Fx² + Fy²) / (μ · Fz). 1,0 significa que la huella"
+            " está plenamente usada y no puedes añadir más fuerza"
+            " lateral o longitudinal sin perder agarre en otro lado. Si"
+            " sólo una rueda satura mientras las demás se quedan cortas,"
+            " el setup está desequilibrado (anti-roll, altura, presiones,"
+            " alineación)."
+        ),
+    ),
+    (
+        "tyre_work_w_",
+        (
+            "Potencia mecánica disipada por la goma (W) — la energía que"
+            " se va a calor y desgaste. Intégrala por vuelta y reparte"
+            " entre las cuatro gomas para ver cuál es la esquina más"
+            " trabajada y la primera en degradarse."
+        ),
+    ),
 )
 _INTERP_BY_GROUP_ES: dict[str, str] = {
     "Vehicle": (
@@ -729,18 +760,14 @@ _INTERP_BY_GROUP_ES: dict[str, str] = {
         " brutos de OutSim/OutGauge — índice de subviraje,"
         " transferencias de peso, uso de fricción, etc."
     ),
-    "Lap": (
-        "Distancias e índices relativos a la vuelta usados para"
-        " alinear trazas entre vueltas."
-    ),
+    "Lap": ("Distancias e índices relativos a la vuelta usados para alinear trazas entre vueltas."),
     "Track": (
         "Geometría estática de pista muestreada en el nodo actual"
         " de la trazada: curvatura, radio, pendiente, ancho y"
         " offset lateral del coche dentro del corredor."
     ),
     "Context": (
-        "Contexto de sesión: coche, pista, clima, viento. Se usa"
-        " para filtrar y agrupar capturas."
+        "Contexto de sesión: coche, pista, clima, viento. Se usa para filtrar y agrupar capturas."
     ),
 }
 _FOCUS_BY_COLUMN_ES: dict[str, tuple[str, str]] = {
@@ -753,14 +780,12 @@ _FOCUS_BY_COLUMN_ES: dict[str, tuple[str, str]] = {
     "throttle": (
         "Ingeniero: mide suavidad de gas y tiempo a fondo; picos suelen"
         " correlacionar con falta de tracción.",
-        "Piloto: construye una rampa limpia de gas en salida, evita"
-        " golpecitos repetidos.",
+        "Piloto: construye una rampa limpia de gas en salida, evita golpecitos repetidos.",
     ),
     "brake": (
         "Ingeniero: revisa mordida inicial, velocidad de liberación y"
         " consistencia para ajustar reparto y mapa de freno.",
-        "Piloto: frena fuerte al inicio y suelta de forma progresiva"
-        " al empezar el giro.",
+        "Piloto: frena fuerte al inicio y suelta de forma progresiva al empezar el giro.",
     ),
     "input_steer": (
         "Ingeniero: oscilaciones de dirección apuntan a inestabilidad"
@@ -769,32 +794,27 @@ _FOCUS_BY_COLUMN_ES: dict[str, tuple[str, str]] = {
         " rápido que varias correcciones pequeñas.",
     ),
     "steer_torque_nm": (
-        "Ingeniero: vigila saturación/clipping para mantener calidad de"
-        " información en el FFB.",
+        "Ingeniero: vigila saturación/clipping para mantener calidad de información en el FFB.",
         "Piloto: si el volante se queda 'muerto' en ápice, pide menos"
         " ángulo y reequilibra la entrada.",
     ),
     "accel_x": (
         "Ingeniero: compara pico de deceleración y timing de liberación"
         " de freno para evaluar rendimiento de frenada.",
-        "Piloto: maximiza frenada en recta y libera progresivamente al"
-        " añadir dirección.",
+        "Piloto: maximiza frenada en recta y libera progresivamente al añadir dirección.",
     ),
     "accel_y": (
         "Ingeniero: usa pico de g lateral por curva para detectar dónde"
         " no se está explotando el agarre.",
-        "Piloto: busca picos de g lateral repetibles sin arrastrar"
-        " velocidad en mitad de curva.",
+        "Piloto: busca picos de g lateral repetibles sin arrastrar velocidad en mitad de curva.",
     ),
     "understeer_index": (
         "Ingeniero: localiza picos por fase de curva para decidir si"
         " tocar geometría delantera, apoyo trasero o diferencial.",
-        "Piloto: picos positivos piden esperar rotación; negativos"
-        " piden suavizar gas/dirección.",
+        "Piloto: picos positivos piden esperar rotación; negativos piden suavizar gas/dirección.",
     ),
     "brake_bias_front_real": (
-        "Ingeniero: sigue la deriva del reparto bajo carga para validar"
-        " setup y actuación del ABS.",
+        "Ingeniero: sigue la deriva del reparto bajo carga para validar setup y actuación del ABS.",
         "Piloto: si el eje trasero se mueve en entrada, adelanta un"
         " poco; si bloquea delante, atrasa.",
     ),

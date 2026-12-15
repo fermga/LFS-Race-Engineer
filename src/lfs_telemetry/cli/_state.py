@@ -4,6 +4,7 @@ Lives here so signal handlers (set up in :mod:`._common`) and the
 capture coroutine (:mod:`.capture`) can share the same flags without
 import-cycles.
 """
+
 from __future__ import annotations
 
 import asyncio

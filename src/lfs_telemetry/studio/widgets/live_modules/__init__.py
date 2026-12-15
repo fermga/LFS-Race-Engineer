@@ -6,6 +6,7 @@ public window class so legacy imports ``from
 lfs_telemetry.studio.widgets.live_modules import XxxWindow`` keep
 working after the MH1 split.
 """
+
 from __future__ import annotations
 
 from ._base import (

@@ -69,32 +69,26 @@ class MainWindow(QMainWindow):
         # ----- Docks -----------------------------------------------
         self._captures_dock = QDockWidget(tr("Captures"), self)
         self._captures_dock.setObjectName("CapturesDock")
-        self._captures = CapturesDock(self._workspace, self._signals,
-                                      self._captures_dock)
+        self._captures = CapturesDock(self._workspace, self._signals, self._captures_dock)
         self._captures_dock.setWidget(self._captures)
         self._captures_dock.setAllowedAreas(
-            Qt.DockWidgetArea.LeftDockWidgetArea
-            | Qt.DockWidgetArea.RightDockWidgetArea,
+            Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea,
         )
-        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea,
-                           self._captures_dock)
+        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self._captures_dock)
 
         self._channels_dock = QDockWidget(tr("Telemetry"), self)
         self._channels_dock.setObjectName("ChannelsDock")
         self._channels = ChannelsDock(self._signals, self._channels_dock)
         self._channels_dock.setWidget(self._channels)
         self._channels_dock.setAllowedAreas(
-            Qt.DockWidgetArea.LeftDockWidgetArea
-            | Qt.DockWidgetArea.RightDockWidgetArea,
+            Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea,
         )
-        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea,
-                           self._channels_dock)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self._channels_dock)
 
         # Track-map dock (bottom; consumes cursor_moved).
         self._track_dock = QDockWidget(tr("Track map"), self)
         self._track_dock.setObjectName("TrackMapDock")
-        self._track_map = TrackMapDock(self._loader, self._signals,
-                                       self._track_dock)
+        self._track_map = TrackMapDock(self._loader, self._signals, self._track_dock)
         self._track_dock.setWidget(self._track_map)
         self._track_dock.setAllowedAreas(
             Qt.DockWidgetArea.LeftDockWidgetArea
@@ -102,31 +96,30 @@ class MainWindow(QMainWindow):
             | Qt.DockWidgetArea.BottomDockWidgetArea,
         )
         # Stack under Captures (bottom-left corner) via vertical split.
-        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea,
-                           self._track_dock)
-        self.splitDockWidget(self._captures_dock, self._track_dock,
-                             Qt.Orientation.Vertical)
+        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self._track_dock)
+        self.splitDockWidget(self._captures_dock, self._track_dock, Qt.Orientation.Vertical)
 
         # Track-elevation dock (tabbed with the top-down map so the two
         # 3D-related views share the same screen real-estate).
         self._elev_dock = QDockWidget(tr("Elevation"), self)
         self._elev_dock.setObjectName("TrackElevationDock")
-        self._track_elev = TrackElevationDock(self._loader, self._signals,
-                                              self._elev_dock)
+        self._track_elev = TrackElevationDock(self._loader, self._signals, self._elev_dock)
         self._elev_dock.setWidget(self._track_elev)
         self._elev_dock.setAllowedAreas(
             Qt.DockWidgetArea.LeftDockWidgetArea
             | Qt.DockWidgetArea.RightDockWidgetArea
             | Qt.DockWidgetArea.BottomDockWidgetArea,
         )
-        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea,
-                           self._elev_dock)
+        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self._elev_dock)
         self.tabifyDockWidget(self._track_dock, self._elev_dock)
         self._track_dock.raise_()
 
         # Central area: tabbed (Channels / Stint / Capture).
         self._center = CenterTabs(
-            self._loader, self._signals, self._workspace.workspace, self,
+            self._loader,
+            self._signals,
+            self._workspace.workspace,
+            self,
         )
         self._center.setMinimumWidth(480)
         self._charts = self._center.charts  # backwards-compat alias
@@ -137,15 +130,15 @@ class MainWindow(QMainWindow):
         self._dash_dock = QDockWidget(tr("Race dashboard"), self)
         self._dash_dock.setObjectName("RaceDashboardDock")
         self._dash = RaceDashboardDock(
-            self._center.capture.runner, self._signals, self._dash_dock,
+            self._center.capture.runner,
+            self._signals,
+            self._dash_dock,
         )
         self._dash_dock.setWidget(self._dash)
         self._dash_dock.setAllowedAreas(
-            Qt.DockWidgetArea.LeftDockWidgetArea
-            | Qt.DockWidgetArea.RightDockWidgetArea,
+            Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea,
         )
-        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea,
-                           self._dash_dock)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self._dash_dock)
         self.tabifyDockWidget(self._channels_dock, self._dash_dock)
         self._channels_dock.raise_()
 
@@ -347,6 +340,7 @@ class MainWindow(QMainWindow):
         out_dir = self._workspace.workspace / f"{raf_path.stem}_raf_laps"
         try:
             from ..telemetry.raf import raf_to_lap_csvs
+
             written = raf_to_lap_csvs(raf_path, out_dir=out_dir)
         except Exception as exc:
             QMessageBox.warning(
@@ -367,7 +361,8 @@ class MainWindow(QMainWindow):
             self,
             tr("Import RAF"),
             tr("Imported {0} lap(s) into {1}.").format(
-                len(written), out_dir,
+                len(written),
+                out_dir,
             ),
         )
 
@@ -377,19 +372,13 @@ class MainWindow(QMainWindow):
         self.removeDockWidget(self._track_dock)
         self.removeDockWidget(self._elev_dock)
         self.removeDockWidget(self._dash_dock)
-        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea,
-                           self._captures_dock)
-        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea,
-                           self._channels_dock)
-        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea,
-                           self._dash_dock)
+        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self._captures_dock)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self._channels_dock)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self._dash_dock)
         self.tabifyDockWidget(self._channels_dock, self._dash_dock)
-        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea,
-                           self._track_dock)
-        self.splitDockWidget(self._captures_dock, self._track_dock,
-                             Qt.Orientation.Vertical)
-        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea,
-                           self._elev_dock)
+        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self._track_dock)
+        self.splitDockWidget(self._captures_dock, self._track_dock, Qt.Orientation.Vertical)
+        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self._elev_dock)
         self.tabifyDockWidget(self._track_dock, self._elev_dock)
         self._track_dock.raise_()
         self._channels_dock.raise_()
@@ -411,8 +400,10 @@ class MainWindow(QMainWindow):
 
     def _action_about(self) -> None:
         from . import __version__
+
         QMessageBox.information(
-            self, tr("About"),
+            self,
+            tr("About"),
             tr(
                 "LFS Telemetry Studio {version}\n"
                 "Native dockable analyser built on PySide6 + pyqtgraph.\n\n"
@@ -425,6 +416,7 @@ class MainWindow(QMainWindow):
 
     def _action_configure_lfs(self) -> None:
         from .widgets.lfs_config_dialog import LfsConfigDialog
+
         dlg = LfsConfigDialog(self)
         dlg.exec()
 
@@ -433,20 +425,22 @@ class MainWindow(QMainWindow):
         for c, act in self._lang_actions.items():
             act.setChecked(c == code)
         QMessageBox.information(
-            self, tr("Restart required"),
+            self,
+            tr("Restart required"),
             tr(
-                "Language will change the next time you start "
-                "the application.",
+                "Language will change the next time you start the application.",
             ),
         )
 
     def _action_channel_guide(self) -> None:
         from .widgets.help_dialog import HelpDialog
+
         dlg = HelpDialog(self)
         dlg.exec()
 
     def _action_user_manual(self) -> None:
         from .widgets.manual_dialog import ManualDialog
+
         dlg = ManualDialog(self)
         dlg.show()
 

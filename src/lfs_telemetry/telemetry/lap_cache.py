@@ -82,8 +82,7 @@ class CacheKey:
         # basename do not collide; mtime+size make the key change
         # whenever the source bytes change.
         h = hashlib.sha1(
-            f"{self.path}|{self.mtime_ns}|{self.size}|"
-            f"v{_CACHE_FORMAT_VERSION}".encode()
+            f"{self.path}|{self.mtime_ns}|{self.size}|v{_CACHE_FORMAT_VERSION}".encode()
         ).hexdigest()[:16]
         stem = self.path.stem[:32].replace(" ", "_")
         return f"{stem}__{h}{_CACHE_SUFFIX}"
@@ -105,10 +104,7 @@ def load(path: str | Path) -> tuple[pd.DataFrame, pd.DataFrame] | None:
         with contextlib.suppress(OSError):
             target.unlink()
         return None
-    if (
-        not isinstance(payload, dict)
-        or payload.get("format") != _CACHE_FORMAT_VERSION
-    ):
+    if not isinstance(payload, dict) or payload.get("format") != _CACHE_FORMAT_VERSION:
         return None
     raw = payload.get("raw")
     enriched = payload.get("enriched")
@@ -118,7 +114,9 @@ def load(path: str | Path) -> tuple[pd.DataFrame, pd.DataFrame] | None:
 
 
 def save(
-    path: str | Path, raw: pd.DataFrame, enriched: pd.DataFrame,
+    path: str | Path,
+    raw: pd.DataFrame,
+    enriched: pd.DataFrame,
 ) -> None:
     """Persist ``(raw, enriched)`` for ``path``. Best-effort; errors swallowed."""
     key = CacheKey.for_path(path)

@@ -57,14 +57,14 @@ def _build_header(
     struct.pack_into("<H", buf, 16, _WHEEL_BLOCK_SIZE)
     struct.pack_into("<H", buf, 18, _WHEEL_BLOCK_OFFSET)
     struct.pack_into("<i", buf, 20, num_blocks)
-    buf[24:24 + len(short_track)] = short_track.encode("latin-1")
+    buf[24 : 24 + len(short_track)] = short_track.encode("latin-1")
     struct.pack_into("<f", buf, 28, track_ruler_length_m)
-    buf[32:32 + len(player)] = player.encode("latin-1")
-    buf[64:64 + len(car)] = car.encode("latin-1")
-    buf[96:96 + len(track)] = track.encode("latin-1")
+    buf[32 : 32 + len(player)] = player.encode("latin-1")
+    buf[64 : 64 + len(car)] = car.encode("latin-1")
+    buf[96 : 96 + len(track)] = track.encode("latin-1")
     # config @128, weather @144, lfs version @160
-    buf[144:144 + len(weather)] = weather.encode("latin-1")
-    buf[160:160 + len(lfs_version)] = lfs_version.encode("latin-1")
+    buf[144 : 144 + len(weather)] = weather.encode("latin-1")
+    buf[160 : 160 + len(lfs_version)] = lfs_version.encode("latin-1")
     buf[168] = 0  # player flags
     buf[169] = 4  # num wheels
     buf[170] = 1  # HLVC legal
@@ -77,8 +77,16 @@ def _build_header(
     struct.pack_into("<f", buf, 204, 3.5)  # final drive
     buf[208] = 6  # num gears
     struct.pack_into(
-        "<7f", buf, 212,
-        3.5, 2.5, 1.8, 1.4, 1.1, 0.9, 0.0,
+        "<7f",
+        buf,
+        212,
+        3.5,
+        2.5,
+        1.8,
+        1.4,
+        1.1,
+        0.9,
+        0.0,
     )
     return bytes(buf)
 
@@ -91,9 +99,9 @@ def _build_block(
     clutch: float = 0.0,
     handbrake: float = 0.0,
     gear: int = 3,
-    lat_g_q: int = 20,    # -> 1 g
-    fwd_g_q: int = -40,   # -> -2 g (braking)
-    up_g_q: int = 20,     # -> 1 g (vertical)
+    lat_g_q: int = 20,  # -> 1 g
+    fwd_g_q: int = -40,  # -> -2 g (braking)
+    up_g_q: int = 20,  # -> 1 g (vertical)
     speed_ms: float = 40.0,
     car_distance_m: float = 0.0,
     pos_x_m: float = 100.0,
@@ -115,10 +123,9 @@ def _build_block(
     struct.pack_into("<b", buf, 23, up_g_q)
     struct.pack_into("<f", buf, 24, speed_ms)
     struct.pack_into("<f", buf, 28, car_distance_m)
-    struct.pack_into("<iii", buf, 32,
-                     int(pos_x_m * 65536),
-                     int(pos_y_m * 65536),
-                     int(pos_z_m * 65536))
+    struct.pack_into(
+        "<iii", buf, 32, int(pos_x_m * 65536), int(pos_y_m * 65536), int(pos_z_m * 65536)
+    )
     struct.pack_into("<f", buf, 44, engine_rads)
     struct.pack_into("<f", buf, 48, index_distance_m)
     # Right vector = (cos(h), sin(h), 0), forward = (-sin(h), cos(h), 0)
@@ -132,15 +139,15 @@ def _build_block(
     # 4× wheel dynamic blocks: leave zero except small markers
     for i in range(4):
         wb = _WHEEL_BLOCK_OFFSET + i * _WHEEL_BLOCK_SIZE
-        struct.pack_into("<f", buf, wb + 0, -0.05)   # susp deflect
-        struct.pack_into("<f", buf, wb + 4, 0.0)     # steer
+        struct.pack_into("<f", buf, wb + 0, -0.05)  # susp deflect
+        struct.pack_into("<f", buf, wb + 4, 0.0)  # steer
         struct.pack_into("<f", buf, wb + 8, 1500.0)  # vertical load
-        struct.pack_into("<f", buf, wb + 12, 0.0)    # x force
+        struct.pack_into("<f", buf, wb + 12, 0.0)  # x force
         struct.pack_into("<f", buf, wb + 16, 200.0)  # y force
         struct.pack_into("<f", buf, wb + 20, 100.0)  # ang vel
-        struct.pack_into("<f", buf, wb + 24, 0.0)    # lean
-        buf[wb + 28] = 25      # air temp
-        buf[wb + 29] = 50      # slip fraction
+        struct.pack_into("<f", buf, wb + 24, 0.0)  # lean
+        buf[wb + 28] = 25  # air temp
+        buf[wb + 29] = 50  # slip fraction
     return bytes(buf)
 
 
@@ -193,8 +200,12 @@ def test_rejects_undersized_block_size():
 def test_parse_block_g_and_position(tmp_path):
     blob = _build_header(num_blocks=2)
     body = _build_block(
-        lat_g_q=20, fwd_g_q=-40, up_g_q=20,
-        pos_x_m=12.5, pos_y_m=-3.25, pos_z_m=0.5,
+        lat_g_q=20,
+        fwd_g_q=-40,
+        up_g_q=20,
+        pos_x_m=12.5,
+        pos_y_m=-3.25,
+        pos_z_m=0.5,
         engine_rads=2.0 * math.pi * 100.0,  # → 6000 rpm
         heading_rad=0.0,
     ) + _build_block(index_distance_m=10.0)
@@ -226,16 +237,18 @@ def test_parse_block_g_and_position(tmp_path):
 def test_split_into_laps_wraps_on_index_distance(tmp_path):
     """Two laps separated by a ruler wrap should split cleanly."""
     blob = _build_header(num_blocks=6, track_ruler_length_m=1000.0)
-    body = b"".join([
-        # lap 1
-        _build_block(index_distance_m=100.0, car_distance_m=100.0),
-        _build_block(index_distance_m=500.0, car_distance_m=500.0),
-        _build_block(index_distance_m=950.0, car_distance_m=950.0),
-        # wrap → lap 2
-        _build_block(index_distance_m=20.0, car_distance_m=1020.0),
-        _build_block(index_distance_m=600.0, car_distance_m=1600.0),
-        _build_block(index_distance_m=980.0, car_distance_m=1980.0),
-    ])
+    body = b"".join(
+        [
+            # lap 1
+            _build_block(index_distance_m=100.0, car_distance_m=100.0),
+            _build_block(index_distance_m=500.0, car_distance_m=500.0),
+            _build_block(index_distance_m=950.0, car_distance_m=950.0),
+            # wrap → lap 2
+            _build_block(index_distance_m=20.0, car_distance_m=1020.0),
+            _build_block(index_distance_m=600.0, car_distance_m=1600.0),
+            _build_block(index_distance_m=980.0, car_distance_m=1980.0),
+        ]
+    )
     path = tmp_path / "wrap.raf"
     path.write_bytes(blob + body)
     head, rows = parse_raf(path)
@@ -256,15 +269,19 @@ def test_raf_to_lap_csvs_writes_loadable_csvs(tmp_path):
     # wrap, then 220 samples covering only ~110 m (a partial in-lap
     # fragment that the replay was cut short on).
     for i in range(200):
-        blocks.append(_build_block(
-            index_distance_m=float(i) * 5.0,         # 0 → 995 m (≈ ruler)
-            car_distance_m=float(i) * 5.0,
-        ))
+        blocks.append(
+            _build_block(
+                index_distance_m=float(i) * 5.0,  # 0 → 995 m (≈ ruler)
+                car_distance_m=float(i) * 5.0,
+            )
+        )
     for i in range(220):
-        blocks.append(_build_block(
-            index_distance_m=float(i) * 0.5,         # 0 → 109.5 m
-            car_distance_m=1000.0 + float(i) * 0.5,
-        ))
+        blocks.append(
+            _build_block(
+                index_distance_m=float(i) * 0.5,  # 0 → 109.5 m
+                car_distance_m=1000.0 + float(i) * 0.5,
+            )
+        )
     path = tmp_path / "stint.raf"
     path.write_bytes(blob + b"".join(blocks))
     written = raf_to_lap_csvs(path, out_dir=tmp_path / "out")
@@ -290,19 +307,24 @@ def test_raf_to_lap_csvs_keeps_partials_with_zero_frac(tmp_path):
     blob = _build_header(num_blocks=420, track_ruler_length_m=1000.0)
     blocks = []
     for i in range(200):
-        blocks.append(_build_block(
-            index_distance_m=float(i) * 5.0,
-            car_distance_m=float(i) * 5.0,
-        ))
+        blocks.append(
+            _build_block(
+                index_distance_m=float(i) * 5.0,
+                car_distance_m=float(i) * 5.0,
+            )
+        )
     for i in range(220):
-        blocks.append(_build_block(
-            index_distance_m=float(i) * 0.5,
-            car_distance_m=1000.0 + float(i) * 0.5,
-        ))
+        blocks.append(
+            _build_block(
+                index_distance_m=float(i) * 0.5,
+                car_distance_m=1000.0 + float(i) * 0.5,
+            )
+        )
     path = tmp_path / "stint.raf"
     path.write_bytes(blob + b"".join(blocks))
     written = raf_to_lap_csvs(
-        path, out_dir=tmp_path / "out",
+        path,
+        out_dir=tmp_path / "out",
         min_lap_distance_frac=0.0,
     )
     assert len(written) == 2
@@ -314,15 +336,19 @@ def test_raf_to_lap_csvs_loads_into_lap_telemetry(tmp_path):
     blob = _build_header(num_blocks=300, track_ruler_length_m=1000.0)
     blocks = []
     for i in range(150):
-        blocks.append(_build_block(
-            index_distance_m=float(i) * 6.0,
-            car_distance_m=float(i) * 6.0,
-        ))
+        blocks.append(
+            _build_block(
+                index_distance_m=float(i) * 6.0,
+                car_distance_m=float(i) * 6.0,
+            )
+        )
     for i in range(150):
-        blocks.append(_build_block(
-            index_distance_m=float(i) * 6.0,
-            car_distance_m=900.0 + float(i) * 6.0,
-        ))
+        blocks.append(
+            _build_block(
+                index_distance_m=float(i) * 6.0,
+                car_distance_m=900.0 + float(i) * 6.0,
+            )
+        )
     path = tmp_path / "stint.raf"
     path.write_bytes(blob + b"".join(blocks))
     written = raf_to_lap_csvs(path, out_dir=tmp_path / "laps")

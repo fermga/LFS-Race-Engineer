@@ -50,9 +50,9 @@ class TrackMap:
     averages multiple laps for a smoother canonical line).
     """
 
-    distance_m: np.ndarray   # shape (n,), monotone from 0 to length_m
-    x_m: np.ndarray          # shape (n,)
-    y_m: np.ndarray          # shape (n,)
+    distance_m: np.ndarray  # shape (n,), monotone from 0 to length_m
+    x_m: np.ndarray  # shape (n,)
+    y_m: np.ndarray  # shape (n,)
     track: str | None = None
 
     # ------------------------------------------------------------------
@@ -218,20 +218,25 @@ class TrackMap:
         d_arr = np.asarray(list(d_m), dtype=float)
         if self.distance_m.size < 2:
             return pd.DataFrame(
-                {"distance_m": d_arr,
-                 "x_m": np.full(d_arr.size, np.nan),
-                 "y_m": np.full(d_arr.size, np.nan)})
+                {
+                    "distance_m": d_arr,
+                    "x_m": np.full(d_arr.size, np.nan),
+                    "y_m": np.full(d_arr.size, np.nan),
+                }
+            )
         x = np.interp(d_arr, self.distance_m, self.x_m)
         y = np.interp(d_arr, self.distance_m, self.y_m)
         return pd.DataFrame({"distance_m": d_arr, "x_m": x, "y_m": y})
 
     def to_dataframe(self) -> pd.DataFrame:
         """Return ``(distance_m, x_m, y_m)`` as a DataFrame for plotting."""
-        return pd.DataFrame({
-            "distance_m": self.distance_m,
-            "x_m": self.x_m,
-            "y_m": self.y_m,
-        })
+        return pd.DataFrame(
+            {
+                "distance_m": self.distance_m,
+                "x_m": self.x_m,
+                "y_m": self.y_m,
+            }
+        )
 
 
 # ---------------------------------------------------------------------------

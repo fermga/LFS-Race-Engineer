@@ -27,14 +27,10 @@ _COLUMNS: tuple[_Col, ...] = (
     _Col("file", "File"),
     _Col("car", "Car"),
     _Col("track", "Track"),
-    _Col("samples", "Samples",
-         Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
-    _Col("lap_time_s", "Lap (s)",
-         Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
-    _Col("distance_m", "Dist (m)",
-         Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
-    _Col("size_kb", "Size (KB)",
-         Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
+    _Col("samples", "Samples", Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
+    _Col("lap_time_s", "Lap (s)", Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
+    _Col("distance_m", "Dist (m)", Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
+    _Col("size_kb", "Size (KB)", Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
 )
 
 
@@ -77,7 +73,9 @@ class CapturesTableModel(QAbstractTableModel):
         return 0 if parent.isValid() else len(_COLUMNS)
 
     def headerData(  # type: ignore[override]
-        self, section: int, orientation: Qt.Orientation,
+        self,
+        section: int,
+        orientation: Qt.Orientation,
         role: int = Qt.ItemDataRole.DisplayRole,
     ) -> Any:
         if role != Qt.ItemDataRole.DisplayRole:
@@ -87,7 +85,8 @@ class CapturesTableModel(QAbstractTableModel):
         return section + 1
 
     def data(  # type: ignore[override]
-        self, index: QModelIndex,
+        self,
+        index: QModelIndex,
         role: int = Qt.ItemDataRole.DisplayRole,
     ) -> Any:
         if not index.isValid():

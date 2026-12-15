@@ -88,11 +88,13 @@ async def test_live_outsim_outgauge_fused_sample_arrives() -> None:
         outgauge_port=_outgauge_port(),
         outsim_opts=OSO_ALL,
     ) as live:
+
         async def _first() -> object:
             async for sample in live.samples():
                 if sample.is_complete:
                     return sample
             return None
+
         sample = await asyncio.wait_for(_first(), timeout=timeout)
     assert sample is not None
     assert sample.is_complete
@@ -112,13 +114,14 @@ async def test_live_outsim_pack2_carries_wheels() -> None:
         outgauge_port=_outgauge_port(),
         outsim_opts=OSO_ALL,
     ) as live:
+
         async def _first_with_wheels() -> object:
             async for sample in live.samples():
                 if sample.outsim2 is not None and sample.outsim2.wheels:
                     return sample
             return None
-        sample = await asyncio.wait_for(
-            _first_with_wheels(), timeout=timeout)
+
+        sample = await asyncio.wait_for(_first_with_wheels(), timeout=timeout)
     assert sample is not None
     pkt2 = sample.outsim2
     assert pkt2 is not None
@@ -126,8 +129,7 @@ async def test_live_outsim_pack2_carries_wheels() -> None:
     assert len(pkt2.wheels) == 4
     # At least one wheel should be on the ground while moving.
     touching = [w.touching for w in pkt2.wheels]
-    assert any(t for t in touching), \
-        f"no wheel reports touching road (got {touching})"
+    assert any(t for t in touching), f"no wheel reports touching road (got {touching})"
 
 
 @pytest.mark.asyncio
@@ -143,17 +145,18 @@ async def test_live_insim_handshake_returns_version() -> None:
     )
     await client.start()
     try:
+
         async def _wait_for_ver() -> InSimVersion | None:
             async for evt in client.events():
                 if isinstance(evt, InSimVersion):
                     return evt
             return None
+
         ver = await asyncio.wait_for(_wait_for_ver(), timeout=timeout)
     finally:
         await client.stop()
     assert ver is not None
-    assert ver.insim_version >= 9, \
-        f"InSim version {ver.insim_version} < 9 (server too old)"
+    assert ver.insim_version >= 9, f"InSim version {ver.insim_version} < 9 (server too old)"
     assert ver.product  # non-empty product name
 
 
@@ -170,11 +173,13 @@ async def test_live_insim_state_populates_track() -> None:
     )
     await client.start()
     try:
+
         async def _wait_for_state() -> InSimState | None:
             async for evt in client.events():
                 if isinstance(evt, InSimState):
                     return evt
             return None
+
         sta = await asyncio.wait_for(_wait_for_state(), timeout=timeout)
     finally:
         await client.stop()
@@ -197,11 +202,13 @@ async def test_live_insim_player_event_arrives() -> None:
     )
     await client.start()
     try:
+
         async def _wait_for_npl() -> InSimNewPlayer | None:
             async for evt in client.events():
                 if isinstance(evt, InSimNewPlayer):
                     return evt
             return None
+
         try:
             npl = await asyncio.wait_for(_wait_for_npl(), timeout=timeout)
         except TimeoutError:
@@ -210,7 +217,7 @@ async def test_live_insim_player_event_arrives() -> None:
         await client.stop()
     assert npl is not None
     assert npl.player_name  # e.g. "Driver"
-    assert npl.car_name     # e.g. "FOX"
+    assert npl.car_name  # e.g. "FOX"
 
 
 @pytest.mark.asyncio
@@ -226,6 +233,7 @@ async def test_live_full_pipeline_with_insim_attaches_context() -> None:
         insim_port=_insim_port(),
         insim_admin_password=os.getenv("LFS_TELEMETRY_ADMIN", ""),
     ) as live:
+
         async def _first_with_ctx() -> object:
             async for sample in live.samples():
                 if (
@@ -235,6 +243,7 @@ async def test_live_full_pipeline_with_insim_attaches_context() -> None:
                 ):
                     return sample
             return None
+
         sample = await asyncio.wait_for(_first_with_ctx(), timeout=timeout)
     assert sample is not None
     assert sample.race_context is not None

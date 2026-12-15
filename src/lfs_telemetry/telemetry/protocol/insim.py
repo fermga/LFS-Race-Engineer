@@ -123,14 +123,14 @@ class PitStopRecord:
 
     player_id: int
     laps_done: int
-    fuel_add: int                                # 0..255 (raw IS_PIT field)
-    penalty: int                                 # PENALTY_* served by the stop
-    num_stops: int                               # cumulative stops so far
-    tyres: tuple[int, int, int, int]             # compounds after the stop
-    work: int                                    # PSE_* bitfield
-    work_labels: tuple[str, ...]                 # decode_pit_work(work)
-    flags: int                                   # PIF_* snapshot at IS_PIT
-    stop_time_ms: int | None = None              # filled when IS_PSF arrives
+    fuel_add: int  # 0..255 (raw IS_PIT field)
+    penalty: int  # PENALTY_* served by the stop
+    num_stops: int  # cumulative stops so far
+    tyres: tuple[int, int, int, int]  # compounds after the stop
+    work: int  # PSE_* bitfield
+    work_labels: tuple[str, ...]  # decode_pit_work(work)
+    flags: int  # PIF_* snapshot at IS_PIT
+    stop_time_ms: int | None = None  # filled when IS_PSF arrives
 
     @property
     def completed(self) -> bool:
@@ -188,9 +188,7 @@ class RaceContext:
     # we merge by PLID so ``last_mci.cars`` reflects the FULL grid
     # instead of just the last batch (a missing view car in the
     # surviving batch silently froze the radar / gap modules).
-    _mci_cars_by_plid: dict[int, tuple[CompCar, float]] = field(
-        default_factory=dict
-    )
+    _mci_cars_by_plid: dict[int, tuple[CompCar, float]] = field(default_factory=dict)
     # Last NLP snapshot (compact node/lap for every car).
     last_nlp: InSimNodeLap | None = None
     # Rolling list of HLV (hot-lap-valid lost) events with full payload.
@@ -319,26 +317,17 @@ class RaceContext:
             # (radar, gap-ahead/behind, speed-delta-vs-PB) silently
             # disables. Fall back to the local UCID==0 player here so
             # those overlays light up as soon as the car appears.
-            if (
-                not self.view_player_id
-                and packet.connection_id == 0
-            ):
+            if not self.view_player_id and packet.connection_id == 0:
                 self.view_player_id = packet.player_id
         elif isinstance(packet, InSimLap):
             self.last_lap_ms[packet.player_id] = packet.lap_time_ms
-            self.lap_count[packet.player_id] = (
-                self.lap_count.get(packet.player_id, 0) + 1
-            )
-            self.lap_times_ms.setdefault(packet.player_id, []).append(
-                packet.lap_time_ms)
-            self.lap_fuel_pct.setdefault(packet.player_id, []).append(
-                packet.fuel200 / FUEL_SCALE)
+            self.lap_count[packet.player_id] = self.lap_count.get(packet.player_id, 0) + 1
+            self.lap_times_ms.setdefault(packet.player_id, []).append(packet.lap_time_ms)
+            self.lap_fuel_pct.setdefault(packet.player_id, []).append(packet.fuel200 / FUEL_SCALE)
             pending = self._pending_splits.pop(packet.player_id, {})
             self.split_times_ms.setdefault(packet.player_id, []).append(pending)
         elif isinstance(packet, InSimSplit):
-            self.last_split_ms.setdefault(packet.player_id, {})[packet.split] = (
-                packet.split_time_ms
-            )
+            self.last_split_ms.setdefault(packet.player_id, {})[packet.split] = packet.split_time_ms
             self._pending_splits.setdefault(packet.player_id, {})[packet.split] = (
                 packet.split_time_ms
             )
@@ -368,13 +357,20 @@ class RaceContext:
             else:
                 # No matching IS_PIT seen (e.g. we joined mid-stop) — still
                 # record the duration so callers can count stops correctly.
-                self.pit_stops.append(PitStopRecord(
-                    player_id=packet.player_id, laps_done=0,
-                    fuel_add=0, penalty=0, num_stops=0,
-                    tyres=(0, 0, 0, 0), work=0,
-                    work_labels=(), flags=0,
-                    stop_time_ms=packet.stop_time_ms,
-                ))
+                self.pit_stops.append(
+                    PitStopRecord(
+                        player_id=packet.player_id,
+                        laps_done=0,
+                        fuel_add=0,
+                        penalty=0,
+                        num_stops=0,
+                        tyres=(0, 0, 0, 0),
+                        work=0,
+                        work_labels=(),
+                        flags=0,
+                        stop_time_ms=packet.stop_time_ms,
+                    )
+                )
         elif isinstance(packet, InSimMCI):
             # LFS caps IS_MCI at 16 cars per packet; with >16 cars on
             # track the server emits multiple back-to-back packets to
@@ -391,16 +387,10 @@ class RaceContext:
             # was kicked, lost connection). 2 s is generous relative to
             # the 100 ms MCI cadence so a couple of dropped packets
             # don't evict still-on-track cars.
-            stale = [
-                plid
-                for plid, (_, t) in self._mci_cars_by_plid.items()
-                if now_t - t > 2.0
-            ]
+            stale = [plid for plid, (_, t) in self._mci_cars_by_plid.items() if now_t - t > 2.0]
             for plid in stale:
                 self._mci_cars_by_plid.pop(plid, None)
-            self.last_mci = InSimMCI(
-                cars=[c for c, _ in self._mci_cars_by_plid.values()]
-            )
+            self.last_mci = InSimMCI(cars=[c for c, _ in self._mci_cars_by_plid.values()])
         elif isinstance(packet, InSimNodeLap):
             self.last_nlp = packet
         elif isinstance(packet, InSimNewConnection):
@@ -449,20 +439,17 @@ class RaceContext:
             # snapshot rebuild doesn't keep showing a ghost car.
             self._mci_cars_by_plid.pop(packet.player_id, None)
             if self.last_mci is not None:
-                self.last_mci = InSimMCI(
-                    cars=[
-                        c for c, _ in self._mci_cars_by_plid.values()
-                    ]
-                )
+                self.last_mci = InSimMCI(cars=[c for c, _ in self._mci_cars_by_plid.values()])
         elif isinstance(packet, InSimCameraChange):
             self.camera[packet.player_id] = packet.camera
         elif isinstance(packet, InSimInterfaceMode):
             self.interface_mode[packet.connection_id] = (
-                packet.mode, packet.sub_mode, packet.sel_type,
+                packet.mode,
+                packet.sub_mode,
+                packet.sel_type,
             )
         elif isinstance(packet, InSimCarStateChanged):
-            self.engine_events.append(
-                (packet.player_id, packet.action, packet.time_ms))
+            self.engine_events.append((packet.player_id, packet.action, packet.time_ms))
 
     def snapshot(self) -> dict[str, object]:
         return {
@@ -478,7 +465,8 @@ class RaceContext:
             "num_players": len(self.players),
             "view_player": (
                 self.players.get(self.view_player_id).car_name
-                if self.view_player_id in self.players else None
+                if self.view_player_id in self.players
+                else None
             ),
             "view_lap_count": self.lap_count.get(self.view_player_id, 0),
             "view_last_lap_ms": self.last_lap_ms.get(self.view_player_id),
@@ -495,15 +483,12 @@ class RaceContext:
             "view_player_flags": self.player_flags.get(self.view_player_id),
             "view_in_tele_pit": self.view_player_id in self.tele_pits,
             "host_flags_decoded": (
-                decode_host_flags(self.host_flags)
-                if self.host_flags is not None else []
+                decode_host_flags(self.host_flags) if self.host_flags is not None else []
             ),
-            "view_penalty_name": penalty_name(
-                self.penalties.get(self.view_player_id, 0)),
+            "view_penalty_name": penalty_name(self.penalties.get(self.view_player_id, 0)),
             "view_last_pit_work": (
                 list(self.pit_stops[-1].work_labels)
-                if self.pit_stops
-                and self.pit_stops[-1].player_id == self.view_player_id
+                if self.pit_stops and self.pit_stops[-1].player_id == self.view_player_id
                 else []
             ),
             "num_pit_stops": len(self.pit_stops),
@@ -666,13 +651,20 @@ class InSimClient:
         while True:
             try:
                 return await asyncio.open_connection(self.host, self.port)
-            except (ConnectionRefusedError, ConnectionResetError,
-                    ConnectionAbortedError, OSError) as exc:
+            except (
+                ConnectionRefusedError,
+                ConnectionResetError,
+                ConnectionAbortedError,
+                OSError,
+            ) as exc:
                 attempts += 1
                 if attempts == 1 or attempts % 10 == 0:
                     _LOG.warning(
                         "waiting for LFS on %s:%d (%s; attempt %d)",
-                        self.host, self.port, type(exc).__name__, attempts,
+                        self.host,
+                        self.port,
+                        type(exc).__name__,
+                        attempts,
                     )
                 await asyncio.sleep(self.connect_retry_interval_s)
 
@@ -686,7 +678,8 @@ class InSimClient:
                 pass
             except Exception as exc:
                 _LOG.debug(
-                    "InSim background task raised on shutdown: %s", exc,
+                    "InSim background task raised on shutdown: %s",
+                    exc,
                 )
         self._tasks.clear()
         if self._writer is not None:
@@ -745,8 +738,7 @@ class InSimClient:
             try:
                 evt = parser(packet)
             except Exception as exc:
-                _LOG.warning("InSim parse error type=%d size=%d: %s",
-                             ptype, size, exc)
+                _LOG.warning("InSim parse error type=%d size=%d: %s", ptype, size, exc)
                 continue
             try:
                 self.context.update(evt)
@@ -759,14 +751,18 @@ class InSimClient:
                 # data. Swallow and keep going.
                 _LOG.warning(
                     "InSim context.update failed type=%d size=%d: %s",
-                    ptype, size, exc,
+                    ptype,
+                    size,
+                    exc,
                 )
                 continue
-            _LOG.info("InSim ctx after type=%d: view_plid=%s "
-                      "race_in_progress=%s lap_count=%s",
-                      ptype, self.context.view_player_id,
-                      self.context.race_in_progress,
-                      dict(self.context.lap_count))
+            _LOG.info(
+                "InSim ctx after type=%d: view_plid=%s race_in_progress=%s lap_count=%s",
+                ptype,
+                self.context.view_player_id,
+                self.context.race_in_progress,
+                dict(self.context.lap_count),
+            )
             with contextlib.suppress(asyncio.QueueFull):
                 self._queue.put_nowait(evt)
 

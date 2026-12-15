@@ -34,9 +34,9 @@ def _percentile(arr: np.ndarray, q: float) -> float:
     return float(np.percentile(arr, q))
 
 
-def estimate_mu_lat(df: pd.DataFrame, *,
-                    speed_min_ms: float = 8.0,
-                    percentile: float = 98.0) -> float:
+def estimate_mu_lat(
+    df: pd.DataFrame, *, speed_min_ms: float = 8.0, percentile: float = 98.0
+) -> float:
     """Estimate the peak lateral grip coefficient from telemetry.
 
     Uses ``|lat_accel| / g`` at samples where the car is moving and the
@@ -55,9 +55,9 @@ def estimate_mu_lat(df: pd.DataFrame, *,
     return _percentile(a, percentile)
 
 
-def estimate_mu_long(df: pd.DataFrame, *,
-                     speed_min_ms: float = 8.0,
-                     percentile: float = 98.0) -> float:
+def estimate_mu_long(
+    df: pd.DataFrame, *, speed_min_ms: float = 8.0, percentile: float = 98.0
+) -> float:
     """Estimate the peak longitudinal grip coefficient from telemetry.
 
     Considers both braking (deceleration) and traction (acceleration) and
@@ -82,11 +82,14 @@ def estimate_mu_long(df: pd.DataFrame, *,
     return max(candidates)
 
 
-def estimate_mu_lat_curve(df: pd.DataFrame, *,
-                          speed_min_ms: float = 8.0,
-                          percentile: float = 98.0,
-                          n_bins: int = 8,
-                          min_per_bin: int = 30) -> tuple[float, float, int]:
+def estimate_mu_lat_curve(
+    df: pd.DataFrame,
+    *,
+    speed_min_ms: float = 8.0,
+    percentile: float = 98.0,
+    n_bins: int = 8,
+    min_per_bin: int = 30,
+) -> tuple[float, float, int]:
     """Fit μ_lat(v) ≈ μ0 + k·v² from telemetry.
 
     Bins samples by speed, takes the high percentile of |a_y|/g per bin
@@ -100,8 +103,7 @@ def estimate_mu_lat_curve(df: pd.DataFrame, *,
         return (estimate_mu_lat(df, percentile=percentile), 0.0, 0)
     speed = df["speed_ms"].to_numpy()
     a_lat = np.abs(df["lat_accel"].to_numpy()) / GRAVITY
-    brake = (df["brake"].to_numpy() if "brake" in df
-             else np.zeros(len(df)))
+    brake = df["brake"].to_numpy() if "brake" in df else np.zeros(len(df))
     mask = (speed >= speed_min_ms) & (brake < 0.5) & np.isfinite(a_lat)
     if mask.sum() < min_per_bin * 3:
         return (estimate_mu_lat(df, percentile=percentile), 0.0, 0)
@@ -131,7 +133,7 @@ def estimate_mu_lat_curve(df: pd.DataFrame, *,
     # Linear regression mu = mu0 + k * v²; clamp k to be non-negative
     # (negative k means tyres losing grip at speed → not the aero model
     # we want; in that case fall back to constant μ).
-    v2 = v_arr ** 2
+    v2 = v_arr**2
     slope, intercept = np.polyfit(v2, mu_arr, 1)
     if slope < 0:
         return (float(np.mean(mu_arr)), 0.0, len(v_centres))
@@ -155,8 +157,7 @@ def estimate_mass_kg(df: pd.DataFrame) -> float:
         return float("nan")
     if "lat_accel" in df and "long_accel" in df:
         # Filter for near-static samples (no transfer).
-        mask = ((np.abs(df["lat_accel"]) < 1.0)
-                & (np.abs(df["long_accel"]) < 1.0))
+        mask = (np.abs(df["lat_accel"]) < 1.0) & (np.abs(df["long_accel"]) < 1.0)
         sub = df.loc[mask, cols] if mask.any() else df[cols]
     else:
         sub = df[cols]
@@ -166,11 +167,13 @@ def estimate_mass_kg(df: pd.DataFrame) -> float:
     return float(total_n / GRAVITY)
 
 
-def calibrate_spec(df: pd.DataFrame,
-                   car_name: str | None = None,
-                   *,
-                   percentile: float = 98.0,
-                   safety_factor: float = 0.95) -> CarSpec:
+def calibrate_spec(
+    df: pd.DataFrame,
+    car_name: str | None = None,
+    *,
+    percentile: float = 98.0,
+    safety_factor: float = 0.95,
+) -> CarSpec:
     """Return a :class:`CarSpec` whose μ (and mass, if measurable) come from
     telemetry rather than the static table.
 
@@ -200,8 +203,7 @@ def calibrate_spec(df: pd.DataFrame,
     return replace(base, **overrides)
 
 
-def calibration_report(df: pd.DataFrame,
-                       car_name: str | None = None) -> dict[str, float]:
+def calibration_report(df: pd.DataFrame, car_name: str | None = None) -> dict[str, float]:
     """Return a dict of raw estimates (no safety factor) for diagnostics."""
     mu0, k_aero, n_bins = estimate_mu_lat_curve(df, percentile=98.0)
     return {

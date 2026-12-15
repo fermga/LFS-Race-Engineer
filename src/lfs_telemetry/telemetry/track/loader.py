@@ -10,6 +10,7 @@ longitudinal acceleration, yaw-misalignment and per-segment columns to
 the enriched DataFrame whenever a racing-line file exists for the
 captured track.
 """
+
 from __future__ import annotations
 
 import logging
@@ -61,17 +62,18 @@ def find_racing_line_csv(track: str) -> Path | None:
 @dataclass(slots=True)
 class TrackGeometry:
     """All per-node columns of a racing_lines CSV plus a KDTree over (X, Y)."""
+
     track: str
-    s_m: np.ndarray              # (N,)
-    xy: np.ndarray               # (N, 2)
+    s_m: np.ndarray  # (N,)
+    xy: np.ndarray  # (N, 2)
     z_m: np.ndarray
     heading_rad: np.ndarray
     curvature_1_per_m: np.ndarray
     radius_m: np.ndarray
     slope_pct: np.ndarray
     width_m: np.ndarray
-    segment_id: np.ndarray       # int64
-    segment_kind: np.ndarray     # object (strings)
+    segment_id: np.ndarray  # int64
+    segment_kind: np.ndarray  # object (strings)
     _tree: cKDTree
 
     @property
@@ -106,8 +108,7 @@ class TrackGeometry:
         }
 
 
-def load_track_geometry(track: str, *,
-                        path: Path | str | None = None) -> TrackGeometry | None:
+def load_track_geometry(track: str, *, path: Path | str | None = None) -> TrackGeometry | None:
     """Load ``<TRACK>_racing.csv`` and return a :class:`TrackGeometry`.
 
     Returns ``None`` if no CSV is found, the file is empty or any
@@ -125,15 +126,25 @@ def load_track_geometry(track: str, *,
         _LOG.warning("could not read %s: %s", p, exc)
         return None
     required = (
-        "x_center_m", "y_center_m", "s_m", "z_center_m",
-        "heading_rad", "curvature_1_per_m", "radius_m",
-        "slope_pct", "width_m", "segment_id", "segment_kind",
+        "x_center_m",
+        "y_center_m",
+        "s_m",
+        "z_center_m",
+        "heading_rad",
+        "curvature_1_per_m",
+        "radius_m",
+        "slope_pct",
+        "width_m",
+        "segment_id",
+        "segment_kind",
     )
     missing = [c for c in required if c not in df.columns]
     if missing:
-        _LOG.info("racing line %s lacks columns %s; "
-                  "regenerate with scripts/racing_line_view.py --all",
-                  p.name, missing)
+        _LOG.info(
+            "racing line %s lacks columns %s; regenerate with scripts/racing_line_view.py --all",
+            p.name,
+            missing,
+        )
         return None
     if len(df) < 2:
         return None

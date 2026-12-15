@@ -65,10 +65,7 @@ class ChannelInfo:
             # translating the base label and re-appending the corner code.
             if label == self.label:
                 parts_lbl = self.label.rsplit(" ", 1)
-                if (
-                    len(parts_lbl) == 2
-                    and parts_lbl[1] in ("FL", "FR", "RL", "RR")
-                ):
+                if len(parts_lbl) == 2 and parts_lbl[1] in ("FL", "FR", "RL", "RR"):
                     base = _LABEL_ES_FALLBACK.get(parts_lbl[0], parts_lbl[0])
                     label = f"{base} {parts_lbl[1]}"
         units_value = tr(self.units)
@@ -118,54 +115,17 @@ class ChannelInfo:
             parts.append(description)
         if interpretation:
             parts.append(
-                "<div style='margin-top:4px;'>"
-                f"<u>{how_to_read}</u>: {interpretation}"
-                "</div>"
+                f"<div style='margin-top:4px;'><u>{how_to_read}</u>: {interpretation}</div>"
             )
         if engineer_focus:
             parts.append(
-                "<div style='margin-top:4px;'>"
-                f"<u>{engineer_header}</u>: {engineer_focus}"
-                "</div>"
+                f"<div style='margin-top:4px;'><u>{engineer_header}</u>: {engineer_focus}</div>"
             )
         if driver_focus:
             parts.append(
-                "<div style='margin-top:4px;'>"
-                f"<u>{driver_header}</u>: {driver_focus}"
-                "</div>"
+                f"<div style='margin-top:4px;'><u>{driver_header}</u>: {driver_focus}</div>"
             )
         return "<div style='max-width:380px;'>" + "<br>".join(parts) + "</div>"
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 # (column, label, units, group, description)
@@ -173,8 +133,7 @@ _BASE: tuple[tuple[str, str, str, str, str], ...] = (
     # --- Vehicle (chassis) ---
     ("speed_ms", "Speed", "m/s", "Vehicle", "Wheel-derived speed"),
     ("rpm", "RPM", "rpm", "Engine", "Engine speed"),
-    ("gear_lfs", "Gear", "", "Engine",
-     "Canonical LFS gear (-1=R, 0=N, 1..N=forward)"),
+    ("gear_lfs", "Gear", "", "Engine", "Canonical LFS gear (-1=R, 0=N, 1..N=forward)"),
     ("fuel", "Fuel", "frac", "Engine", "Fuel level (0..1)"),
     ("turbo_bar", "Turbo", "bar", "Engine", "Turbo boost"),
     # --- Driver inputs ---
@@ -202,8 +161,13 @@ _BASE: tuple[tuple[str, str, str, str, str], ...] = (
     ("pos_z", "Pos. Z", "m", "Chassis", "World Z position"),
     # --- Derived (chassis dynamics) ---
     ("yaw_rate_rads", "Yaw rate", "rad/s", "Derived", "Body yaw rate (z)"),
-    ("yaw_rate_theoretical_rads", "Yaw rate (th)", "rad/s", "Derived",
-     "Neutral-steer yaw rate from steered angle"),
+    (
+        "yaw_rate_theoretical_rads",
+        "Yaw rate (th)",
+        "rad/s",
+        "Derived",
+        "Neutral-steer yaw rate from steered angle",
+    ),
     ("understeer_index", "Understeer idx", "", "Derived", "+= understeer"),
     ("transfer_long_n_real", "Long. transfer", "N", "Derived", "Real long. load Δ"),
     ("transfer_lat_n_real", "Lat. transfer", "N", "Derived", "Real lat. load Δ"),
@@ -218,30 +182,77 @@ _BASE: tuple[tuple[str, str, str, str, str], ...] = (
     ("steer_rate_rads", "Steer rate", "rad/s", "Derived", "d(input_steer)/dt"),
     ("steer_reversal_rate_hz", "Steer reversals", "Hz", "Derived", ""),
     # --- Derived (combined / synergy channels) ---
-    ("g_total_g", "g-force total", "g", "Derived",
-     "sqrt(ax²+ay²)/g; friction-circle headline magnitude"),
-    ("susp_compression_front_avg_m", "Front compression", "m", "Derived",
-     "Mean front-axle suspension compression"),
-    ("susp_compression_rear_avg_m", "Rear compression", "m", "Derived",
-     "Mean rear-axle suspension compression"),
-    ("rake_compression_m", "Rake (Δ compression)", "m", "Derived",
-     "Front − rear axle compression; +ve = nose-down"),
-    ("slip_angle_balance_rad", "Slip balance (F−R)", "rad", "Derived",
-     "mean|α_front|−mean|α_rear|; +ve=understeer"),
-    ("brake_power_w", "Brake power", "W", "Derived",
-     "|F_long_total|·v while braking; brake-heat proxy"),
-    ("throttle_reversal_rate_hz", "Throttle reversals", "Hz", "Derived",
-     "Throttle direction changes per second"),
-    ("coasting", "Coasting", "bool", "Derived",
-     "throttle<0.05 ∧ brake<0.05 ∧ v>3 m/s"),
-    ("trail_brake_intensity", "Trail-brake intensity", "", "Derived",
-     "brake × |input_steer|; combined corner-entry load"),
-    ("chassis_roll_per_lat_g_rad_per_g", "Roll compliance",
-     "rad/g", "Derived",
-     "Instantaneous roll/ay; ARB/spring tuning probe"),
-    ("chassis_pitch_per_long_g_rad_per_g", "Pitch compliance",
-     "rad/g", "Derived",
-     "Instantaneous pitch/ax; brake-dive / squat probe"),
+    (
+        "g_total_g",
+        "g-force total",
+        "g",
+        "Derived",
+        "sqrt(ax²+ay²)/g; friction-circle headline magnitude",
+    ),
+    (
+        "susp_compression_front_avg_m",
+        "Front compression",
+        "m",
+        "Derived",
+        "Mean front-axle suspension compression",
+    ),
+    (
+        "susp_compression_rear_avg_m",
+        "Rear compression",
+        "m",
+        "Derived",
+        "Mean rear-axle suspension compression",
+    ),
+    (
+        "rake_compression_m",
+        "Rake (Δ compression)",
+        "m",
+        "Derived",
+        "Front − rear axle compression; +ve = nose-down",
+    ),
+    (
+        "slip_angle_balance_rad",
+        "Slip balance (F−R)",
+        "rad",
+        "Derived",
+        "mean|α_front|−mean|α_rear|; +ve=understeer",
+    ),
+    (
+        "brake_power_w",
+        "Brake power",
+        "W",
+        "Derived",
+        "|F_long_total|·v while braking; brake-heat proxy",
+    ),
+    (
+        "throttle_reversal_rate_hz",
+        "Throttle reversals",
+        "Hz",
+        "Derived",
+        "Throttle direction changes per second",
+    ),
+    ("coasting", "Coasting", "bool", "Derived", "throttle<0.05 ∧ brake<0.05 ∧ v>3 m/s"),
+    (
+        "trail_brake_intensity",
+        "Trail-brake intensity",
+        "",
+        "Derived",
+        "brake × |input_steer|; combined corner-entry load",
+    ),
+    (
+        "chassis_roll_per_lat_g_rad_per_g",
+        "Roll compliance",
+        "rad/g",
+        "Derived",
+        "Instantaneous roll/ay; ARB/spring tuning probe",
+    ),
+    (
+        "chassis_pitch_per_long_g_rad_per_g",
+        "Pitch compliance",
+        "rad/g",
+        "Derived",
+        "Instantaneous pitch/ax; brake-dive / squat probe",
+    ),
     # --- Derived (track geometry; require a racing_lines/<TRACK>_racing.csv) ---
     ("track_node", "Track node", "", "Track", "Nearest centerline node index"),
     ("track_s_m", "Track s", "m", "Track", "Arc length along centerline"),
@@ -253,10 +264,20 @@ _BASE: tuple[tuple[str, str, str, str, str], ...] = (
     ("track_width_m", "Track width", "m", "Track", "drive_right - drive_left at node"),
     ("track_offset_m", "Lateral offset", "m", "Track", "Perp. distance to centerline"),
     ("segment_id", "Segment id", "", "Track", "Geometry segment index"),
-    ("accel_x_road_mps2", "Long. accel (road)", "m/s²", "Derived",
-     "accel_x with road-grade gravity removed (+engine, -brake)"),
-    ("yaw_misalign_rad", "Yaw misalignment", "rad", "Derived",
-     "vel-heading − track-heading; trajectory slip proxy"),
+    (
+        "accel_x_road_mps2",
+        "Long. accel (road)",
+        "m/s²",
+        "Derived",
+        "accel_x with road-grade gravity removed (+engine, -brake)",
+    ),
+    (
+        "yaw_misalign_rad",
+        "Yaw misalignment",
+        "rad",
+        "Derived",
+        "vel-heading − track-heading; trajectory slip proxy",
+    ),
     # --- Dash lights (booleans 0/1) ---
     ("dl_tc_active", "TC active", "bool", "Aids", ""),
     ("dl_abs_active", "ABS active", "bool", "Aids", ""),
@@ -294,10 +315,20 @@ _WHEEL_TEMPLATE: tuple[tuple[str, str, str, str, str], ...] = (
 _WHEEL_DERIVED: tuple[tuple[str, str, str, str, str], ...] = (
     ("friction_use_{c}", "Friction use", "", "Derived", "Used / available μ"),
     ("tyre_work_w_{c}", "Tyre work", "W", "Derived", "Mech. power into tyre"),
-    ("wheel_{c}_susp_speed_mps", "Susp. speed", "m/s", "Suspension",
-     "Damper velocity (>0 bump, <0 rebound)"),
-    ("wheel_{c}_lockup", "Lockup", "bool", "Derived",
-     "Braking ∧ slip_ratio<−0.3; ABS event detector"),
+    (
+        "wheel_{c}_susp_speed_mps",
+        "Susp. speed",
+        "m/s",
+        "Suspension",
+        "Damper velocity (>0 bump, <0 rebound)",
+    ),
+    (
+        "wheel_{c}_lockup",
+        "Lockup",
+        "bool",
+        "Derived",
+        "Braking ∧ slip_ratio<−0.3; ABS event detector",
+    ),
 )
 
 
@@ -318,31 +349,29 @@ _WHEEL_DERIVED: tuple[tuple[str, str, str, str, str], ...] = (
 # ---------------------------------------------------------------------------
 
 
-
-
-
-
-
-
-
-
 def _build_registry() -> dict[str, ChannelInfo]:
     out: dict[str, ChannelInfo] = {}
     for col, lbl, units, group, desc in _BASE:
-        out[col] = ChannelInfo(
-            col, lbl, units, group, desc, _interpretation_for(col, group)
-        )
+        out[col] = ChannelInfo(col, lbl, units, group, desc, _interpretation_for(col, group))
     for c in WHEEL_ORDER:
         for suffix, lbl, units, group, desc in _WHEEL_TEMPLATE:
             col = f"wheel_{c}_{suffix}"
             out[col] = ChannelInfo(
-                col, f"{lbl} {c}", units, group, desc,
+                col,
+                f"{lbl} {c}",
+                units,
+                group,
+                desc,
                 _interpretation_for(col, group),
             )
         for tmpl, lbl, units, group, desc in _WHEEL_DERIVED:
             col = tmpl.format(c=c)
             out[col] = ChannelInfo(
-                col, f"{lbl} {c}", units, group, desc,
+                col,
+                f"{lbl} {c}",
+                units,
+                group,
+                desc,
                 _interpretation_for(col, group),
             )
     return out
@@ -358,7 +387,10 @@ def channel_info(column: str) -> ChannelInfo:
         return info
     # Unknown column → best-effort fallback so the UI never blows up.
     return ChannelInfo(
-        column=column, label=column, units="", group="Other",
+        column=column,
+        label=column,
+        units="",
+        group="Other",
         interpretation=_INTERP_BY_GROUP.get("Other", ""),
     )
 

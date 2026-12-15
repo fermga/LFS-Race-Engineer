@@ -1,4 +1,5 @@
 """Auto-split from live_modules.py — MH1."""
+
 from __future__ import annotations
 
 from PySide6.QtGui import (
@@ -67,5 +68,3 @@ class SpeedWindow(_LabeledValueWindow):
     def _value_text(self) -> str:
         v = self._snap.get("view_speed_kmh")
         return f"{v:5.1f}" if v is not None else "--"
-
-

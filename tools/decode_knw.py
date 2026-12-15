@@ -3,6 +3,7 @@
 Hypothesis: header 12 B (magic 6 + version u16 + 4 B) then N records of 24 B.
 Cross-check across multiple files to identify the record schema.
 """
+
 from __future__ import annotations
 
 import struct
@@ -19,14 +20,14 @@ def split_records(path: Path, hdr: int = 12, rec: int = 24):
     pad = data[8:hdr]
     body = data[hdr:]
     n_full, rem = divmod(len(body), rec)
-    return ver, pad, n_full, rem, [body[i*rec:(i+1)*rec] for i in range(n_full)]
+    return ver, pad, n_full, rem, [body[i * rec : (i + 1) * rec] for i in range(n_full)]
 
 
 def decode_record(b: bytes) -> dict:
     """Try a couple of plausible decodings."""
     as_u32 = struct.unpack("<6I", b)
     as_f32 = struct.unpack("<6f", b)
-    as_mix_uffff_u = struct.unpack("<I4fI", b)   # (u32, f×4, u32)
+    as_mix_uffff_u = struct.unpack("<I4fI", b)  # (u32, f×4, u32)
     as_mix_ufuuff = struct.unpack("<IfIIff", b)
     return {
         "u32x6": as_u32,
@@ -38,8 +39,10 @@ def decode_record(b: bytes) -> dict:
 
 def dump(path: Path, *, max_rec: int = 6):
     ver, pad, n, rem, recs = split_records(path)
-    print(f"\n=== {path.name} ({path.stat().st_size} B, ver={ver}, header_pad={pad.hex()}, "
-          f"records={n}, leftover={rem}) ===")
+    print(
+        f"\n=== {path.name} ({path.stat().st_size} B, ver={ver}, header_pad={pad.hex()}, "
+        f"records={n}, leftover={rem}) ==="
+    )
     if rem != 0:
         # Try other header sizes
         for hdr in (8, 16, 20, 24, 28, 32):
@@ -64,9 +67,11 @@ def cross_field_summary(files: list[Path], field_idx: int, fmt: str):
         if not vals:
             continue
         fvals = [v if not isinstance(v, float) else round(v, 3) for v in vals]
-        print(f"  {p.name:20s} n={len(vals):3d} "
-              f"min={min(fvals)!s:>14s} max={max(fvals)!s:>14s} "
-              f"first6={fvals[:6]}")
+        print(
+            f"  {p.name:20s} n={len(vals):3d} "
+            f"min={min(fvals)!s:>14s} max={max(fvals)!s:>14s} "
+            f"first6={fvals[:6]}"
+        )
 
 
 if __name__ == "__main__":

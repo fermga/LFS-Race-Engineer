@@ -1,4 +1,5 @@
 """Tests for SplitPredictor (live SPB / predicted lap)."""
+
 from __future__ import annotations
 
 from lfs_telemetry.telemetry.predict import SplitPredictor
@@ -21,8 +22,8 @@ def test_first_lap_populates_all_segments():
 
 def test_spb_strictly_le_actual_best():
     p = SplitPredictor(n_splits=2)
-    _feed_lap(p, [28_500, 58_200], 86_500)   # lap 1
-    _feed_lap(p, [28_300, 58_500], 87_100)   # lap 2: better S1, worse S2/S3
+    _feed_lap(p, [28_500, 58_200], 86_500)  # lap 1
+    _feed_lap(p, [28_300, 58_500], 87_100)  # lap 2: better S1, worse S2/S3
     # SPB = best S1 (28.3) + best S2 (29.7) + best S3 (28.3) = 86.3
     assert p.spb_ms() == 86_300
     assert p.spb_ms() <= p.best_lap_ms
@@ -47,10 +48,10 @@ def test_predicted_falls_back_to_best_lap_when_segments_missing():
 
 def test_observe_split_ignores_out_of_range():
     p = SplitPredictor(n_splits=2)
-    p.observe_split(0, 10_000)         # invalid
-    p.observe_split(3, 80_000)         # invalid (only 2 splits)
-    p.observe_split(-1, 1_000)         # invalid
-    p.observe_lap(-5)                  # invalid
+    p.observe_split(0, 10_000)  # invalid
+    p.observe_split(3, 80_000)  # invalid (only 2 splits)
+    p.observe_split(-1, 1_000)  # invalid
+    p.observe_lap(-5)  # invalid
     assert p.best_segments_ms == {}
     assert p.best_lap_ms is None
 
@@ -79,8 +80,8 @@ def test_roundtrip_persistence():
 def test_reset_lap_drops_transient_only():
     p = SplitPredictor(n_splits=2)
     _feed_lap(p, [28_500, 58_200], 86_500)
-    p.observe_split(1, 50_000)        # absurdly slow
-    p.reset_lap()                      # restart sim
+    p.observe_split(1, 50_000)  # absurdly slow
+    p.reset_lap()  # restart sim
     # Best segments must NOT include the absurd 50s (already worse than PB).
     assert p.best_segments_ms[1] == 28_500
     # Transient buffer cleared:

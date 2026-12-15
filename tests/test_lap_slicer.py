@@ -5,6 +5,7 @@ that ``find_line_crossings`` and ``slice_into_laps`` behave as
 documented, then validate the helpers against a real BL1 FBM stint
 capture if it is available on disk.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -27,9 +28,15 @@ def _mk(time_ms: int, d: float | None) -> TelemetrySample:
     return TelemetrySample(time_ms=time_ms, outsim2=pkt2)
 
 
-def _build_buffer(track_len_m: float, lap_dt_ms: int, samples_per_lap: int,
-                  laps: int, *, leading_offset_m: float = 1500.0,
-                  trailing_offset_m: float = 0.0) -> list[TelemetrySample]:
+def _build_buffer(
+    track_len_m: float,
+    lap_dt_ms: int,
+    samples_per_lap: int,
+    laps: int,
+    *,
+    leading_offset_m: float = 1500.0,
+    trailing_offset_m: float = 0.0,
+) -> list[TelemetrySample]:
     """Build a synthetic buffer of ``laps`` full laps preceded by a
     partial pre-lap and (optionally) followed by a partial post-lap.
     Sample distances march linearly from 0 to ``track_len_m`` then wrap.
@@ -59,8 +66,7 @@ def _build_buffer(track_len_m: float, lap_dt_ms: int, samples_per_lap: int,
 
 
 def test_find_line_crossings_basic():
-    s = _build_buffer(3000.0, 75000, 200, laps=3,
-                      leading_offset_m=1800.0, trailing_offset_m=600.0)
+    s = _build_buffer(3000.0, 75000, 200, laps=3, leading_offset_m=1800.0, trailing_offset_m=600.0)
     xs = find_line_crossings(s)
     # 1 from pre→lap1, 2 between full laps, 1 from lap3→post = 4 total
     assert len(xs) == 4
@@ -82,19 +88,18 @@ def test_find_line_crossings_skips_missing():
     # missing OutSimPack2 samples must be transparently skipped
     s: list[TelemetrySample] = []
     s.append(_mk(0, 1000.0))
-    s.append(_mk(10, None))     # gap
+    s.append(_mk(10, None))  # gap
     s.append(_mk(20, 1500.0))
     s.append(_mk(30, None))
-    s.append(_mk(40, 50.0))     # crossing
+    s.append(_mk(40, 50.0))  # crossing
     s.append(_mk(50, 200.0))
     xs = find_line_crossings(s)
     assert xs == [4]
 
 
 def test_slice_into_laps_drops_partial_tails():
-    track = 3285.6   # BL1 length
-    s = _build_buffer(track, 75000, 200, laps=3,
-                      leading_offset_m=2350.0, trailing_offset_m=500.0)
+    track = 3285.6  # BL1 length
+    s = _build_buffer(track, 75000, 200, laps=3, leading_offset_m=2350.0, trailing_offset_m=500.0)
     laps = slice_into_laps(s)
     assert len(laps) == 3
     for n, lap in enumerate(laps, start=1):
@@ -107,14 +112,13 @@ def test_slice_into_laps_drops_partial_tails():
 
 
 def test_slice_into_laps_zero_laps_when_no_crossings():
-    s = [_mk(i * 10, float(i)) for i in range(50)]   # monotonic, no wrap
+    s = [_mk(i * 10, float(i)) for i in range(50)]  # monotonic, no wrap
     assert slice_into_laps(s) == []
 
 
 def test_slice_into_laps_zero_laps_when_only_one_crossing():
     # one crossing = pre-lap + partial lap1 → no full lap recoverable
-    s = _build_buffer(3000.0, 75000, 100, laps=1,
-                      leading_offset_m=1500.0)
+    s = _build_buffer(3000.0, 75000, 100, laps=1, leading_offset_m=1500.0)
     # remove the trailing partial → still has 1 crossing only
     crossings = find_line_crossings(s)
     if len(crossings) == 1:
@@ -128,11 +132,9 @@ def test_slice_into_laps_zero_laps_when_only_one_crossing():
 REAL_AGGREGATE = Path("captures") / "stint.csv"
 
 
-@pytest.mark.skipif(not REAL_AGGREGATE.exists(),
-                    reason="real BL1 FBM stint not on disk")
+@pytest.mark.skipif(not REAL_AGGREGATE.exists(), reason="real BL1 FBM stint not on disk")
 def test_real_stint_yields_three_canonical_laps(tmp_path: Path):
-    written = reslice_csv(REAL_AGGREGATE, out_dir=tmp_path,
-                          stem="stint_canonical")
+    written = reslice_csv(REAL_AGGREGATE, out_dir=tmp_path, stem="stint_canonical")
     # The BL1 FBM stint has 4 line crossings → 3 full laps.
     assert len(written) == 3
     for path, lap, n in written:

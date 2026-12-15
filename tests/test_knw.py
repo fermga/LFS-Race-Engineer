@@ -1,4 +1,5 @@
 """Tests for the LFS ``.knw`` (AI knowledge) parser."""
+
 from __future__ import annotations
 
 import struct
@@ -39,16 +40,17 @@ def _build_knw(
 ) -> bytes:
     """Pack a synthetic .knw file. ``segments`` items: (flags, n_start, n_end, delta, lat)."""
     if segments is None:
-        segments = [(0xF8, 4, 13, 0.01, -0.4),
-                    (0x108, 13, 28, -0.02, 0.8),
-                    (0x208, 28, 4, 0.0, 1.6)]   # closes the loop
+        segments = [
+            (0xF8, 4, 13, 0.01, -0.4),
+            (0x108, 13, 28, -0.02, 0.8),
+            (0x208, 28, 4, 0.0, 1.6),
+        ]  # closes the loop
     packed = (pth_nodes & 0xFFFF) | ((len(segments) & 0xFFFF) << 16)
     out = bytearray()
     out += KNW_MAGIC
     out += struct.pack("<H", version)
     out += build_stamp
-    out += struct.pack("<IffffI", ai_seed, lap_factor, sm_a, sm_b,
-                       car_constant, packed)
+    out += struct.pack("<IffffI", ai_seed, lap_factor, sm_a, sm_b, car_constant, packed)
     for flags, n_start, n_end, delta, lat in segments:
         out += struct.pack("<IIIIff", 0, flags, n_start, n_end, delta, lat)
     return bytes(out)
@@ -134,9 +136,7 @@ def test_parse_file_round_trip(tmp_path: Path):
 # ---------------------------------------------------------------------------
 
 _HAS_INSTALL = DEFAULT_KNW_DIR.exists()
-pytestmark_install = pytest.mark.skipif(
-    not _HAS_INSTALL, reason="LFS install knw dir not found"
-)
+pytestmark_install = pytest.mark.skipif(not _HAS_INSTALL, reason="LFS install knw dir not found")
 
 
 @pytestmark_install

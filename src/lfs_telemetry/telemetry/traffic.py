@@ -76,11 +76,7 @@ def _gap_on_track_m(
     (other is behind).
     """
     eu = _euclidean(view, other)
-    if (
-        node_to_s_m
-        and track_length_m > 0.0
-        and len(node_to_s_m) > 0
-    ):
+    if node_to_s_m and track_length_m > 0.0 and len(node_to_s_m) > 0:
         n = len(node_to_s_m)
         vi = int(view.node) % n
         oi = int(other.node) % n
@@ -107,7 +103,8 @@ def _gap_on_track_m(
 
 
 def _find_nearest_neighbours(
-    view: CompCar, cars: Iterable[CompCar],
+    view: CompCar,
+    cars: Iterable[CompCar],
 ) -> tuple[CompCar | None, CompCar | None]:
     """Return ``(ahead, behind)`` cars by spatial proximity around ``view``.
 
@@ -155,7 +152,9 @@ def _find_nearest_neighbours(
 
 
 def traffic_snapshot(
-    ctx: RaceContext, *, view_player_id: int | None = None,
+    ctx: RaceContext,
+    *,
+    view_player_id: int | None = None,
     node_to_s_m: list[float] | None = None,
     track_length_m: float = 0.0,
 ) -> TrafficSnapshot | None:
@@ -174,13 +173,16 @@ def traffic_snapshot(
     if view is None:
         return None
     return _build_snapshot(
-        view, mci.cars,
-        node_to_s_m=node_to_s_m, track_length_m=track_length_m,
+        view,
+        mci.cars,
+        node_to_s_m=node_to_s_m,
+        track_length_m=track_length_m,
     )
 
 
 def _build_snapshot(
-    view: CompCar, cars: Iterable[CompCar],
+    view: CompCar,
+    cars: Iterable[CompCar],
     *,
     node_to_s_m: list[float] | None = None,
     track_length_m: float = 0.0,
@@ -201,11 +203,7 @@ def _build_snapshot(
     # a disconnect/DNF leaving a gap in the position table (e.g. 1, 2,
     # 4, 5) still resolves to the *actually* adjacent car instead of
     # silently falling through to the spatial fallback.
-    by_pos = {
-        c.position: c
-        for c in cars_list
-        if c.player_id != view.player_id and c.position > 0
-    }
+    by_pos = {c.position: c for c in cars_list if c.player_id != view.player_id and c.position > 0}
     ahead = behind = None
     if view.position > 0 and by_pos:
         above = [p for p in by_pos if p < view.position]
@@ -222,7 +220,8 @@ def _build_snapshot(
     # useful for finding clear track.
     if ahead is None or behind is None:
         spatial_ahead, spatial_behind = _find_nearest_neighbours(
-            view, cars_list,
+            view,
+            cars_list,
         )
         if ahead is None:
             ahead = spatial_ahead
@@ -232,8 +231,11 @@ def _build_snapshot(
         snap.car_ahead_plid = ahead.player_id
         snap.car_ahead_position = ahead.position
         snap.gap_to_ahead_m = _gap_on_track_m(
-            view, ahead, forward=True,
-            node_to_s_m=node_to_s_m, track_length_m=track_length_m,
+            view,
+            ahead,
+            forward=True,
+            node_to_s_m=node_to_s_m,
+            track_length_m=track_length_m,
         )
         snap.closing_speed_to_ahead_ms = view.speed_ms - ahead.speed_ms
         # Time gap: closure / view_speed; canonical when both cars
@@ -244,8 +246,11 @@ def _build_snapshot(
         snap.car_behind_plid = behind.player_id
         snap.car_behind_position = behind.position
         snap.gap_to_behind_m = _gap_on_track_m(
-            view, behind, forward=False,
-            node_to_s_m=node_to_s_m, track_length_m=track_length_m,
+            view,
+            behind,
+            forward=False,
+            node_to_s_m=node_to_s_m,
+            track_length_m=track_length_m,
         )
         snap.closing_speed_to_behind_ms = behind.speed_ms - view.speed_ms
         # Convention: both ahead/behind time gaps use the view car's

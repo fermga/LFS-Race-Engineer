@@ -89,9 +89,7 @@ class StintTab(QWidget):
         # Header summary
         self._summary = QLabel(tr("No laps selected."), self)
         self._summary.setWordWrap(True)
-        self._summary.setStyleSheet(
-            f"color:{MUTED_COLOR}; padding:4px 6px;"
-        )
+        self._summary.setStyleSheet(f"color:{MUTED_COLOR}; padding:4px 6px;")
 
         # Stacked plots in a single GraphicsLayoutWidget so they share
         # width and align cleanly.
@@ -103,30 +101,54 @@ class StintTab(QWidget):
         self._p_times = _styled_plot(self._gfx, tr("Lap times"), "s", row=0)
         self._p_fuel = _styled_plot(self._gfx, tr("Fuel"), "%", row=1)
         self._p_tyre = _styled_plot(
-            self._gfx, tr("Tyre temp end-of-lap"), "\u00b0C", row=2,
+            self._gfx,
+            tr("Tyre temp end-of-lap"),
+            "\u00b0C",
+            row=2,
         )
         self._p_susp = _styled_plot(
-            self._gfx, tr("Peak vertical load (suspension)"), "kN", row=3,
+            self._gfx,
+            tr("Peak vertical load (suspension)"),
+            "kN",
+            row=3,
         )
         self._p_friction = _styled_plot(
             self._gfx,
-            tr("Friction use p95 (circle saturation)"), "", row=4,
+            tr("Friction use p95 (circle saturation)"),
+            "",
+            row=4,
         )
         self._p_grip = _styled_plot(
             self._gfx,
-            tr("Grip index (per wheel)"), "%", row=5,
+            tr("Grip index (per wheel)"),
+            "%",
+            row=5,
         )
         self._p_damper = _styled_plot(
-            self._gfx, tr("Damper work \u2014 RMS shaft speed"),
-            "mm/s", row=6,
+            self._gfx,
+            tr("Damper work \u2014 RMS shaft speed"),
+            "mm/s",
+            row=6,
         )
         # Link x-axes so zoom/pan stays in sync per lap index.
-        for p in (self._p_fuel, self._p_tyre, self._p_susp,
-                  self._p_friction, self._p_grip, self._p_damper):
+        for p in (
+            self._p_fuel,
+            self._p_tyre,
+            self._p_susp,
+            self._p_friction,
+            self._p_grip,
+            self._p_damper,
+        ):
             p.setXLink(self._p_times)
-        for p in (self._p_times, self._p_fuel, self._p_tyre,
-                  self._p_susp, self._p_friction, self._p_grip,
-                  self._p_damper):
+        for p in (
+            self._p_times,
+            self._p_fuel,
+            self._p_tyre,
+            self._p_susp,
+            self._p_friction,
+            self._p_grip,
+            self._p_damper,
+        ):
             p.setMinimumHeight(140)
         # The stacked plots together need ~7 * 140 px + spacing. Give
         # the GraphicsLayoutWidget an explicit minimum so the scroll
@@ -144,12 +166,8 @@ class StintTab(QWidget):
         # scroll to them).
         self._scroll = QScrollArea(self)
         self._scroll.setWidgetResizable(True)
-        self._scroll.setHorizontalScrollBarPolicy(
-            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
-        )
-        self._scroll.setVerticalScrollBarPolicy(
-            Qt.ScrollBarPolicy.ScrollBarAsNeeded
-        )
+        self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self._scroll.setFrameShape(QScrollArea.Shape.NoFrame)
         self._scroll.setWidget(self._gfx)
 
@@ -170,9 +188,7 @@ class StintTab(QWidget):
     def _on_laps_selected(self, paths: list[Path]) -> None:
         self._requested = list(paths)
         keep = set(paths)
-        self._loaded = {
-            p: lap for p, lap in self._loaded.items() if p in keep
-        }
+        self._loaded = {p: lap for p, lap in self._loaded.items() if p in keep}
         if not paths:
             self._reset()
             return
@@ -192,9 +208,15 @@ class StintTab(QWidget):
     # ------------------------------------------------------------------
 
     def _all_plots(self) -> list[pg.PlotItem]:
-        return [self._p_times, self._p_fuel, self._p_tyre,
-                self._p_susp, self._p_friction, self._p_grip,
-                self._p_damper]
+        return [
+            self._p_times,
+            self._p_fuel,
+            self._p_tyre,
+            self._p_susp,
+            self._p_friction,
+            self._p_grip,
+            self._p_damper,
+        ]
 
     def _clear_plots(self) -> None:
         for it in self._dyn_items:
@@ -218,9 +240,7 @@ class StintTab(QWidget):
         self._clear_plots()
 
     def _refresh(self) -> None:
-        ordered = [
-            self._loaded[p] for p in self._requested if p in self._loaded
-        ]
+        ordered = [self._loaded[p] for p in self._requested if p in self._loaded]
         if not ordered:
             self._summary.setText(
                 tr("Loading {n} lap(s)\u2026").format(
@@ -244,9 +264,7 @@ class StintTab(QWidget):
         track = trends.get("track") or "?"
         line1 = [f"<b>{n}</b> lap(s) — {car} @ {track}"]
         if "lap_time_best_s" in trends:
-            line1.append(
-                f"best <b>{_fmt_time(trends['lap_time_best_s'])}</b>"
-            )
+            line1.append(f"best <b>{_fmt_time(trends['lap_time_best_s'])}</b>")
         if "lap_time_mean_s" in trends:
             line1.append(f"mean {_fmt_time(trends['lap_time_mean_s'])}")
         try:
@@ -259,9 +277,7 @@ class StintTab(QWidget):
                 f" (gap {_fmt_gap(tb.get('gap_s'))})"
             )
         if "pace_dropoff_s_per_lap" in trends:
-            line1.append(
-                f"drop-off {trends['pace_dropoff_s_per_lap']:+.3f} s/lap"
-            )
+            line1.append(f"drop-off {trends['pace_dropoff_s_per_lap']:+.3f} s/lap")
 
         # Line 2 — fuel + Gs.
         line2: list[str] = []
@@ -269,13 +285,9 @@ class StintTab(QWidget):
             total = float(df["fuel_pct_used"].fillna(0.0).sum())
             line2.append(f"fuel total <b>{total:.2f}</b> %")
         if "fuel_pct_per_lap_mean" in trends:
-            line2.append(
-                f"avg {trends['fuel_pct_per_lap_mean'] * 100:.2f} %/lap"
-            )
+            line2.append(f"avg {trends['fuel_pct_per_lap_mean'] * 100:.2f} %/lap")
         if "fuel_laps_remaining" in trends:
-            line2.append(
-                f"≈{trends['fuel_laps_remaining']:.1f} laps left"
-            )
+            line2.append(f"≈{trends['fuel_laps_remaining']:.1f} laps left")
         if "peak_long_g" in df.columns:
             v = df["peak_long_g"].dropna()
             if not v.empty:
@@ -289,13 +301,10 @@ class StintTab(QWidget):
             if not v.empty:
                 line2.append(f"top {float(v.max()):.1f} km/h")
         if "pit_in_lap" in df.columns:
-            pit_laps = df.loc[df["pit_in_lap"].astype(bool),
-                              "lap_index"].tolist()
+            pit_laps = df.loc[df["pit_in_lap"].astype(bool), "lap_index"].tolist()
             if pit_laps:
                 laps_txt = ", ".join(f"L{int(i)}" for i in pit_laps)
-                line2.append(
-                    f"🔧 pit ×<b>{len(pit_laps)}</b> ({laps_txt})"
-                )
+                line2.append(f"🔧 pit ×<b>{len(pit_laps)}</b> ({laps_txt})")
 
         # Line 3 — per-wheel tyre temperature trend across the stint
         # (last lap end vs first lap end). Positive = heat soak, negative
@@ -312,10 +321,7 @@ class StintTab(QWidget):
                 delta = float(arr.iloc[-1]) - float(arr.iloc[0])
                 arrow = "↑" if delta > 0.5 else ("↓" if delta < -0.5 else "→")
                 line3.append(f"{c} {arrow}{delta:+.1f}")
-        tyre_trend = (
-            "tyres Δ°C (last − first):  " + "   ".join(line3)
-            if line3 else ""
-        )
+        tyre_trend = "tyres Δ°C (last − first):  " + "   ".join(line3) if line3 else ""
 
         # Line 4 — grip index summary per wheel and degradation slope.
         line4: list[str] = []
@@ -334,18 +340,17 @@ class StintTab(QWidget):
             else:
                 slope_txt = "--"
             line4.append(f"{c} {mean_g:5.1f}% ({slope_txt})")
-        grip_summary = (
-            "grip avg / trend:  " + "   ".join(line4)
-            if line4 else ""
-        )
+        grip_summary = "grip avg / trend:  " + "   ".join(line4) if line4 else ""
 
         html = "<br/>".join(
-            seg for seg in (
+            seg
+            for seg in (
                 "  •  ".join(line1),
                 "  •  ".join(line2) if line2 else "",
                 tyre_trend,
                 grip_summary,
-            ) if seg
+            )
+            if seg
         )
         self._summary.setText(html)
 
@@ -372,15 +377,15 @@ class StintTab(QWidget):
         y = df["lap_time_s"].to_numpy(dtype=float)
         if "is_race_start" in df:
             mask = ~df["is_race_start"].fillna(False).astype(bool).to_numpy()
-            mean_y = (
-                float(np.nanmean(y[mask])) if mask.any()
-                else float(np.nanmean(y))
-            )
+            mean_y = float(np.nanmean(y[mask])) if mask.any() else float(np.nanmean(y))
         else:
             mean_y = float(np.nanmean(y))
         brushes = [pg.mkBrush(trace_color(int(i) - 1)) for i in x]
         bars = pg.BarGraphItem(
-            x=x, height=y, width=0.6, brushes=brushes,
+            x=x,
+            height=y,
+            width=0.6,
+            brushes=brushes,
             pen=pg.mkPen(color="#202830", width=1),
         )
         self._p_times.addItem(bars)
@@ -390,7 +395,10 @@ class StintTab(QWidget):
             pen.setStyle(Qt.PenStyle.DashLine)
             pen.setCosmetic(True)
             self._mean_line = pg.InfiniteLine(
-                pos=mean_y, angle=0, pen=pen, movable=False,
+                pos=mean_y,
+                angle=0,
+                pen=pen,
+                movable=False,
             )
             self._p_times.addItem(self._mean_line)
         # Pit-stop markers: red wrench above bars of laps where a stop
@@ -402,16 +410,17 @@ class StintTab(QWidget):
                 y_marker = y_top * 1.06 if y_top > 0 else 1.0
                 pit_x = x[pit_mask]
                 pit_scatter = pg.ScatterPlotItem(
-                    pit_x, np.full(pit_x.shape, y_marker),
-                    symbol="t1", size=14,
+                    pit_x,
+                    np.full(pit_x.shape, y_marker),
+                    symbol="t1",
+                    size=14,
                     brush=pg.mkBrush("#ff5d6c"),
                     pen=pg.mkPen("#202830", width=1),
                 )
                 self._p_times.addItem(pit_scatter)
                 self._dyn_items.append(pit_scatter)
                 for xi in pit_x:
-                    txt = pg.TextItem("PIT", color="#ff5d6c",
-                                      anchor=(0.5, 1.4))
+                    txt = pg.TextItem("PIT", color="#ff5d6c", anchor=(0.5, 1.4))
                     txt.setPos(float(xi), y_marker)
                     self._p_times.addItem(txt)
                     self._dyn_items.append(txt)
@@ -425,7 +434,9 @@ class StintTab(QWidget):
             used = df["fuel_pct_used"].to_numpy(dtype=float)
             if np.isfinite(used).any():
                 bars = pg.BarGraphItem(
-                    x=x, height=used, width=0.55,
+                    x=x,
+                    height=used,
+                    width=0.55,
                     brush=pg.mkBrush("#4ea3ff"),
                     pen=pg.mkPen(color="#202830", width=1),
                 )
@@ -440,10 +451,13 @@ class StintTab(QWidget):
             end = df["fuel_pct_end"].to_numpy(dtype=float)
             if np.isfinite(end).any():
                 curve = plot.plot(
-                    x, end,
+                    x,
+                    end,
                     pen=pg.mkPen("#ffa040", width=2),
-                    symbol="o", symbolSize=6,
-                    symbolBrush="#ffa040", symbolPen=None,
+                    symbol="o",
+                    symbolSize=6,
+                    symbolBrush="#ffa040",
+                    symbolPen=None,
                     name=tr("remaining @ end"),
                 )
                 self._dyn_items.append(curve)
@@ -462,10 +476,13 @@ class StintTab(QWidget):
                 continue
             color = _WHEEL_COLORS[c]
             curve = plot.plot(
-                x, y,
+                x,
+                y,
                 pen=pg.mkPen(color, width=2),
-                symbol="o", symbolSize=5,
-                symbolBrush=color, symbolPen=None,
+                symbol="o",
+                symbolSize=5,
+                symbolBrush=color,
+                symbolPen=None,
                 name=c,
             )
             self._dyn_items.append(curve)
@@ -489,10 +506,13 @@ class StintTab(QWidget):
                 continue
             color = _WHEEL_COLORS[c]
             curve = plot.plot(
-                x, y_n / 1000.0,  # display in kN
+                x,
+                y_n / 1000.0,  # display in kN
                 pen=pg.mkPen(color, width=2),
-                symbol="o", symbolSize=5,
-                symbolBrush=color, symbolPen=None,
+                symbol="o",
+                symbolSize=5,
+                symbolBrush=color,
+                symbolPen=None,
                 name=c,
             )
             self._dyn_items.append(curve)
@@ -519,10 +539,13 @@ class StintTab(QWidget):
             any_data = True
             color = _WHEEL_COLORS[c]
             curve = plot.plot(
-                x, y,
+                x,
+                y,
                 pen=pg.mkPen(color, width=2),
-                symbol="o", symbolSize=5,
-                symbolBrush=color, symbolPen=None,
+                symbol="o",
+                symbolSize=5,
+                symbolBrush=color,
+                symbolPen=None,
                 name=c,
             )
             self._dyn_items.append(curve)
@@ -531,14 +554,15 @@ class StintTab(QWidget):
             ref_pen = QPen(pg.mkColor(MUTED_COLOR))
             ref_pen.setStyle(Qt.PenStyle.DashLine)
             ref_pen.setCosmetic(True)
-            ref = pg.InfiniteLine(pos=1.0, angle=0, pen=ref_pen,
-                                  movable=False)
+            ref = pg.InfiniteLine(pos=1.0, angle=0, pen=ref_pen, movable=False)
             plot.addItem(ref)
             self._dyn_items.append(ref)
         plot.getViewBox().autoRange()
 
     def _render_dampers(
-        self, df, ordered: list[LapTelemetry],
+        self,
+        df,
+        ordered: list[LapTelemetry],
     ) -> None:
         """Per-lap RMS damper shaft speed per wheel (mm/s).
 
@@ -578,10 +602,13 @@ class StintTab(QWidget):
                 continue
             color = _WHEEL_COLORS[c]
             curve = plot.plot(
-                x, ys,
+                x,
+                ys,
                 pen=pg.mkPen(color, width=2),
-                symbol="o", symbolSize=5,
-                symbolBrush=color, symbolPen=None,
+                symbol="o",
+                symbolSize=5,
+                symbolBrush=color,
+                symbolPen=None,
                 name=c,
             )
             self._dyn_items.append(curve)
@@ -603,10 +630,13 @@ class StintTab(QWidget):
             any_data = True
             color = _WHEEL_COLORS[c]
             curve = plot.plot(
-                x, y,
+                x,
+                y,
                 pen=pg.mkPen(color, width=2),
-                symbol="o", symbolSize=5,
-                symbolBrush=color, symbolPen=None,
+                symbol="o",
+                symbolSize=5,
+                symbolBrush=color,
+                symbolPen=None,
                 name=c,
             )
             self._dyn_items.append(curve)
@@ -615,8 +645,7 @@ class StintTab(QWidget):
             ref_pen = QPen(pg.mkColor(MUTED_COLOR))
             ref_pen.setStyle(Qt.PenStyle.DashLine)
             ref_pen.setCosmetic(True)
-            ref = pg.InfiniteLine(pos=70.0, angle=0, pen=ref_pen,
-                                  movable=False)
+            ref = pg.InfiniteLine(pos=70.0, angle=0, pen=ref_pen, movable=False)
             plot.addItem(ref)
             self._dyn_items.append(ref)
         plot.getViewBox().autoRange()

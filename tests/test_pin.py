@@ -1,4 +1,5 @@
 """Tests for the PIN parser."""
+
 from __future__ import annotations
 
 import struct
@@ -20,8 +21,7 @@ from lfs_telemetry.telemetry.track.pth import DEFAULT_SMX_DIR, FIXED_POINT_DIVIS
 # ---------------------------------------------------------------------------
 
 
-def _build_pin(layout_count: int, xmin: float, xmax: float,
-               ymin: float, ymax: float) -> bytes:
+def _build_pin(layout_count: int, xmin: float, xmax: float, ymin: float, ymax: float) -> bytes:
     return (
         PIN_MAGIC
         + b"\x00" * 6
@@ -119,7 +119,8 @@ def test_pin_layout_counts_match_pth_inventory():
     pth_files = list(DEFAULT_SMX_DIR.glob("*.pth"))
     for env, info in pins.items():
         base = [
-            f for f in pth_files
+            f
+            for f in pth_files
             if f.stem.upper().startswith(env) and not f.stem.upper().endswith("R")
         ]
         # AU is "AU" prefix but variant stems are "AU1..AU4"; same prefix logic
@@ -147,6 +148,7 @@ def test_blackwood_pin_bbox_matches_published_layout():
 def test_pin_bbox_contains_pth_centerline():
     """Every PTH centerline should fit within its env's PIN bbox."""
     from lfs_telemetry.telemetry.track.pth import parse_pth
+
     pins = load_all()
     for env, info in pins.items():
         for pth_file in DEFAULT_SMX_DIR.glob(f"{env}*.pth"):
@@ -159,9 +161,9 @@ def test_pin_bbox_contains_pth_centerline():
             xy = path.pos[:, :2]
             # Allow a small tolerance — some PTH segments (pit lane) can poke
             # marginally outside the published bbox.
-            assert info.contains_xy(
-                float(xy[:, 0].min()), float(xy[:, 1].min()), margin_m=20.0
-            ), f"{pth_file.stem} min outside {env} bbox"
-            assert info.contains_xy(
-                float(xy[:, 0].max()), float(xy[:, 1].max()), margin_m=20.0
-            ), f"{pth_file.stem} max outside {env} bbox"
+            assert info.contains_xy(float(xy[:, 0].min()), float(xy[:, 1].min()), margin_m=20.0), (
+                f"{pth_file.stem} min outside {env} bbox"
+            )
+            assert info.contains_xy(float(xy[:, 0].max()), float(xy[:, 1].max()), margin_m=20.0), (
+                f"{pth_file.stem} max outside {env} bbox"
+            )

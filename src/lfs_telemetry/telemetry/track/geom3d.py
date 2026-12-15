@@ -25,6 +25,7 @@ shipped LFS environments. It is documented at the top of
 :func:`classify_surface` and is intentionally generous on the asphalt
 side (low-saturation greys) so the banking fit gets enough points.
 """
+
 from __future__ import annotations
 
 from collections.abc import Iterable
@@ -57,11 +58,13 @@ __all__ = [
 # ---------------------------------------------------------------------------
 
 SURFACE_CLASSES: tuple[str, ...] = (
-    "asphalt", "kerb", "runoff", "grass", "other",
+    "asphalt",
+    "kerb",
+    "runoff",
+    "grass",
+    "other",
 )
-SURFACE_INDEX: dict[str, int] = {
-    name: i for i, name in enumerate(SURFACE_CLASSES)
-}
+SURFACE_INDEX: dict[str, int] = {name: i for i, name in enumerate(SURFACE_CLASSES)}
 
 
 def classify_surface(mesh: SmxMesh) -> np.ndarray:
@@ -92,15 +95,14 @@ def classify_surface(mesh: SmxMesh) -> np.ndarray:
     b = rgb[:, 2]
     out = np.full(rgb.shape[0], SURFACE_INDEX["other"], dtype=np.uint8)
 
-    lfs = b >= 240          # real LFS shipped meshes use B = 255 as sentinel
+    lfs = b >= 240  # real LFS shipped meshes use B = 255 as sentinel
     syn = ~lfs
 
     # --- LFS real-track palette (B = 255) ---
     lfs_white = lfs & (r >= 240) & (g >= 240)
     lfs_red_kerb = lfs & ((r - g) >= 60) & (r >= 150) & ~lfs_white
     lfs_grass = lfs & ((g - r) >= 30) & (g >= 80) & ~lfs_white
-    lfs_runoff = lfs & ((r - g) >= 20) & ((r - g) < 60) & (r >= 150) \
-        & ~lfs_white & ~lfs_red_kerb
+    lfs_runoff = lfs & ((r - g) >= 20) & ((r - g) < 60) & (r >= 150) & ~lfs_white & ~lfs_red_kerb
     lfs_asphalt = lfs & (np.abs(r - g) <= 25) & ~lfs_white
 
     # --- Synthetic / standalone palette ---
@@ -110,20 +112,27 @@ def classify_surface(mesh: SmxMesh) -> np.ndarray:
     syn_runoff = syn & (r >= 140) & (g >= 110) & (g <= 200) & (b <= r - 30)
     cmax = np.maximum(np.maximum(r, g), b)
     cmin = np.minimum(np.minimum(r, g), b)
-    syn_asphalt = syn & ((cmax - cmin) <= 25) & (cmax <= 160) \
-        & ~syn_red_kerb & ~syn_white_kerb & ~syn_grass & ~syn_runoff
+    syn_asphalt = (
+        syn
+        & ((cmax - cmin) <= 25)
+        & (cmax <= 160)
+        & ~syn_red_kerb
+        & ~syn_white_kerb
+        & ~syn_grass
+        & ~syn_runoff
+    )
 
     out[lfs_asphalt | syn_asphalt] = SURFACE_INDEX["asphalt"]
     out[lfs_runoff | syn_runoff] = SURFACE_INDEX["runoff"]
     out[lfs_grass | syn_grass] = SURFACE_INDEX["grass"]
-    out[lfs_red_kerb | lfs_white | syn_red_kerb | syn_white_kerb] = \
-        SURFACE_INDEX["kerb"]
+    out[lfs_red_kerb | lfs_white | syn_red_kerb | syn_white_kerb] = SURFACE_INDEX["kerb"]
     return out
 
 
 # ---------------------------------------------------------------------------
 # Banking from cross-sections
 # ---------------------------------------------------------------------------
+
 
 def _centreline_tangents(centreline_xy: np.ndarray) -> np.ndarray:
     """Return unit tangents per centreline node by central difference."""
@@ -184,19 +193,23 @@ def compute_banking_profile(
 
     if classes is None:
         classes = classify_surface(mesh)
-    asphalt_mask = (classes == SURFACE_INDEX["asphalt"])
+    asphalt_mask = classes == SURFACE_INDEX["asphalt"]
     if not asphalt_mask.any():
         return out
     asphalt_verts = mesh.vertices[asphalt_mask]
     shim_mesh = SmxMesh(
-        name=mesh.name, track_label=mesh.track_label,
-        smx_version=mesh.smx_version, game_version=mesh.game_version,
-        game_revision=mesh.game_revision, resolution=mesh.resolution,
+        name=mesh.name,
+        track_label=mesh.track_label,
+        smx_version=mesh.smx_version,
+        game_version=mesh.game_version,
+        game_revision=mesh.game_revision,
+        resolution=mesh.resolution,
         ground_rgb=mesh.ground_rgb,
         vertices=asphalt_verts,
         colors=mesh.colors[asphalt_mask],
         triangles=np.empty((0, 3), dtype=np.uint32),
-        objects=[], cp_object_indices=np.empty(0, dtype=np.int64),
+        objects=[],
+        cp_object_indices=np.empty(0, dtype=np.int64),
     )
 
     tangents = _centreline_tangents(centreline_xyz[:, :2])
@@ -220,6 +233,7 @@ def compute_banking_profile(
 # Surface distribution and kerb mask along the centreline
 # ---------------------------------------------------------------------------
 
+
 def _nearest_station_index(
     centreline_xy: np.ndarray,
     points_xy: np.ndarray,
@@ -227,12 +241,14 @@ def _nearest_station_index(
     """Return ``(idx, dist)`` of the nearest centreline node per point."""
     try:
         from scipy.spatial import cKDTree  # type: ignore
+
         tree = cKDTree(centreline_xy)
         dist, idx = tree.query(points_xy, k=1)
         return idx.astype(np.int64), dist
-    except ImportError:                                  # pragma: no cover
-        d2 = ((points_xy[:, None, 0] - centreline_xy[None, :, 0]) ** 2
-              + (points_xy[:, None, 1] - centreline_xy[None, :, 1]) ** 2)
+    except ImportError:  # pragma: no cover
+        d2 = (points_xy[:, None, 0] - centreline_xy[None, :, 0]) ** 2 + (
+            points_xy[:, None, 1] - centreline_xy[None, :, 1]
+        ) ** 2
         idx = d2.argmin(axis=1).astype(np.int64)
         dist = np.sqrt(d2[np.arange(points_xy.shape[0]), idx])
         return idx, dist
@@ -330,14 +346,16 @@ def kerb_mask_along(
 # Checkpoint geometry
 # ---------------------------------------------------------------------------
 
+
 @dataclass(slots=True, frozen=True)
 class CheckpointGeom:
     """3D geometry of one LFS physics checkpoint object."""
+
     object_index: int
-    centre: np.ndarray              # (3,)
-    polygon_xy: np.ndarray          # (K, 2) convex hull, CCW
-    normal_xy: np.ndarray           # (2,) unit, principal axis of the polygon
-    half_width_m: float             # half of the major-axis extent
+    centre: np.ndarray  # (3,)
+    polygon_xy: np.ndarray  # (K, 2) convex hull, CCW
+    normal_xy: np.ndarray  # (2,) unit, principal axis of the polygon
+    half_width_m: float  # half of the major-axis extent
 
 
 def _convex_hull_2d(points: np.ndarray) -> np.ndarray:
@@ -380,7 +398,7 @@ def extract_checkpoint_geometry(mesh: SmxMesh) -> list[CheckpointGeom]:
         obj = mesh.objects[cp_idx]
         if obj.num_points == 0:
             continue
-        v = mesh.vertices[obj.vertex_start:obj.vertex_end]
+        v = mesh.vertices[obj.vertex_start : obj.vertex_end]
         xy = v[:, :2]
         hull = _convex_hull_2d(xy)
         # 2D PCA on the hull to recover the principal axis.
@@ -392,19 +410,22 @@ def extract_checkpoint_geometry(mesh: SmxMesh) -> list[CheckpointGeom]:
         axis = axis / max(np.linalg.norm(axis), 1e-9)
         projections = centred @ axis
         half_width = float(0.5 * (projections.max() - projections.min()))
-        out.append(CheckpointGeom(
-            object_index=cp_idx,
-            centre=obj.centre.copy(),
-            polygon_xy=hull,
-            normal_xy=axis,
-            half_width_m=half_width,
-        ))
+        out.append(
+            CheckpointGeom(
+                object_index=cp_idx,
+                centre=obj.centre.copy(),
+                polygon_xy=hull,
+                normal_xy=axis,
+                half_width_m=half_width,
+            )
+        )
     return out
 
 
 # ---------------------------------------------------------------------------
 # Corridor heightmap
 # ---------------------------------------------------------------------------
+
 
 @dataclass(slots=True)
 class CorridorHeightmap:
@@ -414,16 +435,20 @@ class CorridorHeightmap:
     offset axis (m, positive = LFS-right). ``z`` is altitude (m).
     NaN where no SMX asphalt vertex was found nearby.
     """
-    s: np.ndarray            # (N_s,)
-    t: np.ndarray            # (n_t,)
-    z: np.ndarray            # (N_s, n_t)
+
+    s: np.ndarray  # (N_s,)
+    t: np.ndarray  # (n_t,)
+    z: np.ndarray  # (N_s, n_t)
     half_width_m: float
 
     def save_npz(self, path: str | Path) -> Path:
         p = Path(path)
         p.parent.mkdir(parents=True, exist_ok=True)
         np.savez_compressed(
-            p, s=self.s, t=self.t, z=self.z,
+            p,
+            s=self.s,
+            t=self.t,
+            z=self.z,
             half_width_m=np.array([self.half_width_m]),
         )
         return p
@@ -432,7 +457,9 @@ class CorridorHeightmap:
     def load_npz(cls, path: str | Path) -> CorridorHeightmap:
         data = np.load(Path(path))
         return cls(
-            s=data["s"], t=data["t"], z=data["z"],
+            s=data["s"],
+            t=data["t"],
+            z=data["z"],
             half_width_m=float(data["half_width_m"][0]),
         )
 
@@ -472,19 +499,26 @@ def corridor_heightmap(
         return CorridorHeightmap(s=s, t=t_grid, z=z, half_width_m=half_width_m)
     sub_verts = mesh.vertices[keep_idx]
     sub_mesh = SmxMesh(
-        name=mesh.name, track_label=mesh.track_label,
-        smx_version=mesh.smx_version, game_version=mesh.game_version,
-        game_revision=mesh.game_revision, resolution=mesh.resolution,
-        ground_rgb=mesh.ground_rgb, vertices=sub_verts,
+        name=mesh.name,
+        track_label=mesh.track_label,
+        smx_version=mesh.smx_version,
+        game_version=mesh.game_version,
+        game_revision=mesh.game_revision,
+        resolution=mesh.resolution,
+        ground_rgb=mesh.ground_rgb,
+        vertices=sub_verts,
         colors=mesh.colors[keep_idx],
         triangles=np.empty((0, 3), dtype=np.uint32),
-        objects=[], cp_object_indices=np.empty(0, dtype=np.int64),
+        objects=[],
+        cp_object_indices=np.empty(0, dtype=np.int64),
     )
 
     tangents = _centreline_tangents(centreline_xyz[:, :2])
     for i in range(n):
         cs = cross_section_at(
-            sub_mesh, centreline_xyz[i, :2], tangents[i],
+            sub_mesh,
+            centreline_xyz[i, :2],
+            tangents[i],
             half_width_m=half_width_m,
             slice_thickness_m=slice_thickness_m,
         )
@@ -509,6 +543,7 @@ def corridor_heightmap(
 # ---------------------------------------------------------------------------
 # Apex visibility distance (1D, centreline-only)
 # ---------------------------------------------------------------------------
+
 
 def compute_barrier_offsets(
     centreline_xy: np.ndarray,
@@ -549,6 +584,7 @@ def compute_barrier_offsets(
     # KDTree over mesh vertices for O(log V) nearest-neighbour lookup.
     try:
         from scipy.spatial import cKDTree  # type: ignore
+
         tree = cKDTree(mesh.vertices[:, :2])
     except ImportError:  # pragma: no cover
         tree = None
@@ -574,8 +610,9 @@ def compute_barrier_offsets(
             if tree is not None:
                 dist, idx = tree.query(flat, k=1)
             else:  # pragma: no cover
-                d2 = ((flat[:, None, 0] - mesh.vertices[None, :, 0]) ** 2
-                      + (flat[:, None, 1] - mesh.vertices[None, :, 1]) ** 2)
+                d2 = (flat[:, None, 0] - mesh.vertices[None, :, 0]) ** 2 + (
+                    flat[:, None, 1] - mesh.vertices[None, :, 1]
+                ) ** 2
                 idx = d2.argmin(axis=1)
                 dist = np.sqrt(d2[np.arange(flat.shape[0]), idx])
             cls = classes[idx]
@@ -648,6 +685,7 @@ def apex_visibility_distance(
 # Convenience iterator (mainly for tests)
 # ---------------------------------------------------------------------------
 
+
 def iter_surface_classes(mesh: SmxMesh) -> Iterable[tuple[str, int]]:
     """Yield ``(class_name, vertex_count)`` for each surface class."""
     classes = classify_surface(mesh)
@@ -660,6 +698,7 @@ def iter_surface_classes(mesh: SmxMesh) -> Iterable[tuple[str, int]]:
 # ---------------------------------------------------------------------------
 # One-shot enrichment of a TrackProfile
 # ---------------------------------------------------------------------------
+
 
 def enrich_profile_with_smx(
     profile: TrackProfile,
@@ -678,33 +717,47 @@ def enrich_profile_with_smx(
     """
     classes = classify_surface(mesh)
     banking = compute_banking_profile(
-        profile.pos, mesh, classes,
+        profile.pos,
+        mesh,
+        classes,
         half_width_m=half_width_m,
         slice_thickness_m=banking_slice_thickness_m,
     )
     fractions = surface_distribution_along(
-        profile.pos[:, :2], mesh, classes, half_width_m=half_width_m,
+        profile.pos[:, :2],
+        mesh,
+        classes,
+        half_width_m=half_width_m,
     )
     visibility = apex_visibility_distance(
-        profile.s, profile.pos[:, 2],
+        profile.s,
+        profile.pos[:, 2],
         eye_height_m=apex_eye_height_m,
         look_height_m=apex_look_height_m,
     )
     # BVH-style barrier scan (left + right corridor margins).
     tangents = _centreline_tangents(profile.pos[:, :2])
     barrier_left, barrier_right = compute_barrier_offsets(
-        profile.pos[:, :2], tangents, mesh, classes,
+        profile.pos[:, :2],
+        tangents,
+        mesh,
+        classes,
         max_search_m=max(half_width_m * 3.0, 30.0),
     )
     effective_width = barrier_left + barrier_right
     return TrackProfile(
         name=profile.name,
-        s=profile.s, pos=profile.pos, direction=profile.direction,
+        s=profile.s,
+        pos=profile.pos,
+        direction=profile.direction,
         slope_pct=profile.slope_pct,
         curvature_1_per_m=profile.curvature_1_per_m,
-        radius_m=profile.radius_m, heading_rad=profile.heading_rad,
-        drive_left_m=profile.drive_left_m, drive_right_m=profile.drive_right_m,
-        limit_left_m=profile.limit_left_m, limit_right_m=profile.limit_right_m,
+        radius_m=profile.radius_m,
+        heading_rad=profile.heading_rad,
+        drive_left_m=profile.drive_left_m,
+        drive_right_m=profile.drive_right_m,
+        limit_left_m=profile.limit_left_m,
+        limit_right_m=profile.limit_right_m,
         banking_rad=banking,
         surface_fractions=fractions,
         surface_classes=SURFACE_CLASSES,

@@ -136,9 +136,7 @@ class TrackMapDock(QWidget):
 
         # Track-map TIF overlay (per-environment top-down image).
         self._overlay_item: pg.ImageItem | None = None
-        self._overlay_calibrations: dict[str, OverlayCalibration] = (
-            load_overlay_calibrations()
-        )
+        self._overlay_calibrations: dict[str, OverlayCalibration] = load_overlay_calibrations()
         self._overlay_image_cache: dict[Path, np.ndarray | None] = {}
         self._overlay_extent_cache: dict[str, OverlayExtent | None] = {}
         self._overlay_visible: bool = True
@@ -177,7 +175,12 @@ class TrackMapDock(QWidget):
         # ``cursor_moved`` signal used by the chart crosshairs, so every
         # dock follows in lockstep — no extra wiring needed.
         self._playback_speeds: tuple[float, ...] = (
-            0.25, 0.5, 1.0, 2.0, 4.0, 8.0,
+            0.25,
+            0.5,
+            1.0,
+            2.0,
+            4.0,
+            8.0,
         )
         self._playback_speed_idx: int = 2  # 1.0×
         self._playback_t_s: float = 0.0
@@ -242,8 +245,7 @@ class TrackMapDock(QWidget):
         self._scrub_slider.setRange(0, 1000)
         self._scrub_slider.setValue(0)
         self._scrub_slider.setToolTip(
-            "Scrub through the lap. Drag to seek; the cursor and chart"
-            " crosshairs follow.",
+            "Scrub through the lap. Drag to seek; the cursor and chart crosshairs follow.",
         )
         # While the user drags, suspend autoplay so the slider position
         # isn't fought by the timer.
@@ -324,11 +326,7 @@ class TrackMapDock(QWidget):
         # ignore that lap.
         try:
             df = lap.raw
-            if (
-                "time_ms" in df.columns
-                and "current_lap_dist_m" in df.columns
-                and len(df) >= 2
-            ):
+            if "time_ms" in df.columns and "current_lap_dist_m" in df.columns and len(df) >= 2:
                 t_ms = np.asarray(df["time_ms"], dtype=float)
                 d_m = np.asarray(df["current_lap_dist_m"], dtype=float)
                 mask = np.isfinite(t_ms) & np.isfinite(d_m)
@@ -418,7 +416,10 @@ class TrackMapDock(QWidget):
             pen.setWidthF(1.4)
             pen.setCosmetic(True)
             line = pg.PlotDataItem(
-                tmap.x_m, tmap.y_m, pen=pen, antialias=True,
+                tmap.x_m,
+                tmap.y_m,
+                pen=pen,
+                antialias=True,
                 skipFiniteCheck=True,
                 name=f"trackline_{idx}",
             )
@@ -472,9 +473,14 @@ class TrackMapDock(QWidget):
 
     def _set_replay_enabled(self, enabled: bool) -> None:
         for w in (
-            self._btn_skip_back, self._btn_slow, self._btn_play,
-            self._btn_stop, self._btn_fast, self._btn_skip_fwd,
-            self._loop_check, self._scrub_slider,
+            self._btn_skip_back,
+            self._btn_slow,
+            self._btn_play,
+            self._btn_stop,
+            self._btn_fast,
+            self._btn_skip_fwd,
+            self._loop_check,
+            self._scrub_slider,
         ):
             w.setEnabled(enabled)
 
@@ -504,9 +510,7 @@ class TrackMapDock(QWidget):
             s = t - 60 * m
             return f"{m:02d}:{s:06.3f}"
 
-        self._time_label.setText(
-            f"{fmt(self._playback_t_s)} / {fmt(dur)}"
-        )
+        self._time_label.setText(f"{fmt(self._playback_t_s)} / {fmt(dur)}")
 
     def _sync_slider_from_time(self) -> None:
         dur = self._anchor_duration_s()
@@ -700,9 +704,7 @@ class TrackMapDock(QWidget):
     def _set_speed_index(self, idx: int) -> None:
         idx = max(0, min(len(self._playback_speeds) - 1, idx))
         self._playback_speed_idx = idx
-        self._speed_label.setText(
-            f"{self._playback_speeds[idx]:g}×"
-        )
+        self._speed_label.setText(f"{self._playback_speeds[idx]:g}×")
 
     def _on_slower(self) -> None:
         self._set_speed_index(self._playback_speed_idx - 1)
@@ -767,6 +769,7 @@ class TrackMapDock(QWidget):
     def _racing_line_dirs() -> list[Path]:
         """Search dirs for ``racing_lines/<TRACK>_racing.csv``."""
         from ...app_paths import candidate_racing_lines_dirs
+
         return candidate_racing_lines_dirs()
 
     def _load_racing_line(self, track: str) -> RacingLine | None:
@@ -783,7 +786,9 @@ class TrackMapDock(QWidget):
             cand = d / f"{track}_racing.csv"
             if cand.exists():
                 rl = load_racing_line(
-                    cand, x_col="x_line_m", y_col="y_line_m",
+                    cand,
+                    x_col="x_line_m",
+                    y_col="y_line_m",
                     value_col="v_target_kmh",
                 )
                 line = None if rl.is_empty else rl
@@ -809,8 +814,7 @@ class TrackMapDock(QWidget):
         x_line = pts[:, 0]
         y_line = pts[:, 1]
         v_target = (
-            np.asarray(data.values, dtype=float)
-            if data.values else np.full(x_line.shape, np.nan)
+            np.asarray(data.values, dtype=float) if data.values else np.full(x_line.shape, np.nan)
         )
         # Dashed ideal-line polyline, low z so lap traces stay on top.
         pen = QPen(pg.mkColor("#ffffff"))
@@ -818,8 +822,12 @@ class TrackMapDock(QWidget):
         pen.setStyle(Qt.PenStyle.DashLine)
         pen.setCosmetic(True)
         self._rline_item = pg.PlotDataItem(
-            x_line, y_line, pen=pen, antialias=True,
-            skipFiniteCheck=True, name="racing_line",
+            x_line,
+            y_line,
+            pen=pen,
+            antialias=True,
+            skipFiniteCheck=True,
+            name="racing_line",
         )
         self._rline_item.setOpacity(0.55)
         self._rline_item.setZValue(-1)
@@ -831,7 +839,8 @@ class TrackMapDock(QWidget):
             mask = np.isfinite(v_target) & (v_target <= thr)
             if mask.any():
                 self._apex_item = pg.ScatterPlotItem(
-                    x=x_line[mask], y=y_line[mask],
+                    x=x_line[mask],
+                    y=y_line[mask],
                     size=6,
                     brush=pg.mkBrush("#ff5d6c"),
                     pen=pg.mkPen("#202830", width=0.8),
@@ -847,6 +856,7 @@ class TrackMapDock(QWidget):
     @staticmethod
     def _pth_search_paths(track: str) -> list[Path]:
         from ...lfs_paths import get_lfs_dir
+
         out: list[Path] = []
         # User-configured LFS install (portable across drives).
         lfs_dir = get_lfs_dir()
@@ -870,6 +880,7 @@ class TrackMapDock(QWidget):
     @staticmethod
     def _knw_search_paths(track: str, car: str) -> list[Path]:
         from ...lfs_paths import get_lfs_dir
+
         out: list[Path] = []
         stem = f"{track}_{car}.knw"
         # User-configured LFS install (portable across drives).
@@ -886,7 +897,9 @@ class TrackMapDock(QWidget):
         return out
 
     def _load_knw_line(
-        self, track: str, car: str,
+        self,
+        track: str,
+        car: str,
     ) -> np.ndarray | None:
         """Return shape (N, 2) x/y of the KNW AI line, or None."""
         key = (track.upper(), car.upper())
@@ -907,6 +920,7 @@ class TrackMapDock(QWidget):
             from ...telemetry.track.knw import parse_knw
             from ...telemetry.track.pth import compute_profile
             from ...telemetry.track.racing_line import compute_knw_line
+
             profile = compute_profile(pth_path)
             knw = parse_knw(knw_path)
             line = compute_knw_line(profile, knw)
@@ -922,7 +936,9 @@ class TrackMapDock(QWidget):
         return xy
 
     def _render_knw_line(
-        self, track: str | None, car: str | None,
+        self,
+        track: str | None,
+        car: str | None,
     ) -> None:
         if self._knw_item is not None:
             self._plot.removeItem(self._knw_item)
@@ -939,8 +955,12 @@ class TrackMapDock(QWidget):
         pen.setStyle(Qt.PenStyle.DotLine)
         pen.setCosmetic(True)
         self._knw_item = pg.PlotDataItem(
-            xy[:, 0], xy[:, 1], pen=pen, antialias=True,
-            skipFiniteCheck=True, name=f"knw_{car}",
+            xy[:, 0],
+            xy[:, 1],
+            pen=pen,
+            antialias=True,
+            skipFiniteCheck=True,
+            name=f"knw_{car}",
         )
         self._knw_item.setOpacity(0.85)
         self._knw_item.setZValue(-0.5)
@@ -992,7 +1012,9 @@ class TrackMapDock(QWidget):
         return self._overlay_calibrations.get(env, DEFAULT_CALIBRATION)
 
     def _overlay_extent_for(
-        self, env: str, image: np.ndarray | None = None,
+        self,
+        env: str,
+        image: np.ndarray | None = None,
     ) -> OverlayExtent | None:
         if env in self._overlay_extent_cache:
             return self._overlay_extent_cache[env]
@@ -1032,11 +1054,18 @@ class TrackMapDock(QWidget):
         # which made the overlay vanish after the user panned/zoomed
         # and then changed laps.
         item = pg.ImageItem(
-            img_to_show, axisOrder="row-major", autoDownsample=True,
+            img_to_show,
+            axisOrder="row-major",
+            autoDownsample=True,
         )
-        item.setRect(QRectF(
-            extent.x0_m, extent.y0_m, extent.width_m, extent.height_m,
-        ))
+        item.setRect(
+            QRectF(
+                extent.x0_m,
+                extent.y0_m,
+                extent.width_m,
+                extent.height_m,
+            )
+        )
         item.setOpacity(self._overlay_opacity)
         # Sit underneath every other item (racing line is at z=-1).
         item.setZValue(-10)
@@ -1064,7 +1093,9 @@ class TrackMapDock(QWidget):
     # ------------------------------------------------------------------
 
     def _apply_calibration_preview(
-        self, env: str, cal: OverlayCalibration,
+        self,
+        env: str,
+        cal: OverlayCalibration,
     ) -> None:
         """Swap in *cal* for *env* and re-render the overlay."""
         self._overlay_calibrations[env] = cal
@@ -1096,7 +1127,11 @@ class TrackMapDock(QWidget):
         form = QFormLayout()
 
         def _spin(
-            value: float, lo: float, hi: float, step: float, decimals: int,
+            value: float,
+            lo: float,
+            hi: float,
+            step: float,
+            decimals: int,
         ) -> QDoubleSpinBox:
             sp = QDoubleSpinBox(dlg)
             sp.setRange(lo, hi)

@@ -1,4 +1,5 @@
 """``lfs-telemetry reslice`` subcommand."""
+
 from __future__ import annotations
 
 import argparse
@@ -27,13 +28,13 @@ def _cmd_reslice(args: argparse.Namespace) -> int:
         min_drop_m=args.min_drop_m,
     )
     if not written:
-        print("[reslice] no full lap recovered (need >= 2 line crossings).",
-              file=sys.stderr)
+        print("[reslice] no full lap recovered (need >= 2 line crossings).", file=sys.stderr)
         return 1
     for path, lap, n in written:
         tag = f" ({lap.lap_ms / 1000.0:.3f}s)" if lap.lap_ms else ""
-        print(f"[reslice] wrote {n:5d} rows to {path}"
-              f" [d_max={lap.distance_m:.1f}m, dur={lap.duration_s:.2f}s]"
-              f"{tag}")
+        print(
+            f"[reslice] wrote {n:5d} rows to {path}"
+            f" [d_max={lap.distance_m:.1f}m, dur={lap.duration_s:.2f}s]"
+            f"{tag}"
+        )
     return 0
-

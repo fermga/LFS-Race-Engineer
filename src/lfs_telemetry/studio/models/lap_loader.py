@@ -19,8 +19,8 @@ from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal, Slot
 
 
 class _LoaderSignals(QObject):
-    lap_loaded = Signal(Path, object)   # (path, LapTelemetry)
-    lap_failed = Signal(Path, str)      # (path, error message)
+    lap_loaded = Signal(Path, object)  # (path, LapTelemetry)
+    lap_failed = Signal(Path, str)  # (path, error message)
 
 
 class _LoaderTask(QRunnable):

@@ -1,4 +1,5 @@
 """Auto-split from live_modules.py — MH1."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -40,8 +41,10 @@ class DeltaBarWindow(_LiveModuleWindow):
         opacity: float = 0.85,
     ) -> None:
         super().__init__(
-            source, size=(360, 70),
-            title="LFS Live - delta", opacity=opacity,
+            source,
+            size=(360, 70),
+            title="LFS Live - delta",
+            opacity=opacity,
         )
         self._full_scale_ms = max(100, int(full_scale_ms))
         self._delta_smoothed: float | None = None
@@ -61,9 +64,7 @@ class DeltaBarWindow(_LiveModuleWindow):
                 self._delta_smoothed = x
             else:
                 a = self._DELTA_ALPHA
-                self._delta_smoothed = (
-                    self._delta_smoothed + a * (x - self._delta_smoothed)
-                )
+                self._delta_smoothed = self._delta_smoothed + a * (x - self._delta_smoothed)
         super()._on_snapshot(snap)
 
     def paintEvent(self, event) -> None:
@@ -72,16 +73,19 @@ class DeltaBarWindow(_LiveModuleWindow):
         self._paint_card(p)
         margin = 12
         bar_h = max(14, int(self.height() * 0.32))
-        rect = QRectF(margin, self.height() - margin - bar_h - 4,
-                      self.width() - 2 * margin, bar_h)
+        rect = QRectF(margin, self.height() - margin - bar_h - 4, self.width() - 2 * margin, bar_h)
         cx = rect.center().x()
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QColor(40, 40, 50))
         p.drawRoundedRect(rect, 4, 4)
         delta = self._delta_smoothed
-        p.setFont(QFont(
-            "Consolas", self._scale_pt(14), QFont.Weight.Bold,
-        ))
+        p.setFont(
+            QFont(
+                "Consolas",
+                self._scale_pt(14),
+                QFont.Weight.Bold,
+            )
+        )
         if delta is None:
             p.setPen(QPen(QColor(180, 180, 190)))
             value_text = "--.-"
@@ -92,26 +96,22 @@ class DeltaBarWindow(_LiveModuleWindow):
             p.setPen(QPen(QColor(255, 120, 120)))
             value_text = f"{delta / 1000.0:+.1f}"
         p.drawText(
-            QRectF(margin, 6, self.width() - 2 * margin,
-                   self.height() - bar_h - 16),
+            QRectF(margin, 6, self.width() - 2 * margin, self.height() - bar_h - 16),
             int(Qt.AlignmentFlag.AlignCenter),
             f"DELTA  {value_text}",
         )
         if delta is not None:
-            clamped = max(-self._full_scale_ms,
-                          min(self._full_scale_ms, int(delta)))
+            clamped = max(-self._full_scale_ms, min(self._full_scale_ms, int(delta)))
             frac = clamped / self._full_scale_ms
             half_w = rect.width() / 2.0
             if frac < 0:
-                fill = QRectF(cx + frac * half_w, rect.top(),
-                              -frac * half_w, rect.height())
+                fill = QRectF(cx + frac * half_w, rect.top(), -frac * half_w, rect.height())
                 grad = QLinearGradient(fill.right(), 0, fill.left(), 0)
                 grad.setColorAt(0.0, QColor(120, 230, 140))
                 grad.setColorAt(1.0, QColor(40, 160, 80))
                 p.setBrush(QBrush(grad))
             else:
-                fill = QRectF(cx, rect.top(),
-                              frac * half_w, rect.height())
+                fill = QRectF(cx, rect.top(), frac * half_w, rect.height())
                 grad = QLinearGradient(fill.left(), 0, fill.right(), 0)
                 grad.setColorAt(0.0, QColor(255, 120, 120))
                 grad.setColorAt(1.0, QColor(200, 40, 40))
@@ -119,8 +119,7 @@ class DeltaBarWindow(_LiveModuleWindow):
             p.setPen(Qt.PenStyle.NoPen)
             p.drawRoundedRect(fill, 4, 4)
         p.setPen(QPen(QColor(220, 220, 230), 2))
-        p.drawLine(int(cx), int(rect.top() - 2),
-                   int(cx), int(rect.bottom() + 2))
+        p.drawLine(int(cx), int(rect.top() - 2), int(cx), int(rect.bottom() + 2))
 
 
 class SpeedDeltaBarWindow(_LiveModuleWindow):
@@ -153,8 +152,10 @@ class SpeedDeltaBarWindow(_LiveModuleWindow):
         opacity: float = 0.85,
     ) -> None:
         super().__init__(
-            source, size=(360, 70),
-            title="LFS Live - speed delta", opacity=opacity,
+            source,
+            size=(360, 70),
+            title="LFS Live - speed delta",
+            opacity=opacity,
         )
         self._full_scale_kmh = max(1.0, float(full_scale_kmh))
         self._delta_smoothed: float | None = None
@@ -173,9 +174,7 @@ class SpeedDeltaBarWindow(_LiveModuleWindow):
                 self._delta_smoothed = x
             else:
                 a = self._DELTA_ALPHA
-                self._delta_smoothed = (
-                    self._delta_smoothed + a * (x - self._delta_smoothed)
-                )
+                self._delta_smoothed = self._delta_smoothed + a * (x - self._delta_smoothed)
         super()._on_snapshot(snap)
 
     def paintEvent(self, event) -> None:
@@ -184,16 +183,19 @@ class SpeedDeltaBarWindow(_LiveModuleWindow):
         self._paint_card(p)
         margin = 12
         bar_h = max(14, int(self.height() * 0.32))
-        rect = QRectF(margin, self.height() - margin - bar_h - 4,
-                      self.width() - 2 * margin, bar_h)
+        rect = QRectF(margin, self.height() - margin - bar_h - 4, self.width() - 2 * margin, bar_h)
         cx = rect.center().x()
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QColor(40, 40, 50))
         p.drawRoundedRect(rect, 4, 4)
         delta = self._delta_smoothed
-        p.setFont(QFont(
-            "Consolas", self._scale_pt(14), QFont.Weight.Bold,
-        ))
+        p.setFont(
+            QFont(
+                "Consolas",
+                self._scale_pt(14),
+                QFont.Weight.Bold,
+            )
+        )
         if delta is None:
             p.setPen(QPen(QColor(180, 180, 190)))
             value_text = "--.-"
@@ -204,28 +206,24 @@ class SpeedDeltaBarWindow(_LiveModuleWindow):
             p.setPen(QPen(QColor(255, 120, 120)))
             value_text = f"{delta:+.1f}"
         p.drawText(
-            QRectF(margin, 6, self.width() - 2 * margin,
-                   self.height() - bar_h - 16),
+            QRectF(margin, 6, self.width() - 2 * margin, self.height() - bar_h - 16),
             int(Qt.AlignmentFlag.AlignCenter),
             f"\u0394V  {value_text} km/h",
         )
         if delta is not None:
-            clamped = max(-self._full_scale_kmh,
-                          min(self._full_scale_kmh, float(delta)))
+            clamped = max(-self._full_scale_kmh, min(self._full_scale_kmh, float(delta)))
             frac = clamped / self._full_scale_kmh
             half_w = rect.width() / 2.0
             if frac >= 0:
                 # Faster than PB -> grow to the RIGHT, green.
-                fill = QRectF(cx, rect.top(),
-                              frac * half_w, rect.height())
+                fill = QRectF(cx, rect.top(), frac * half_w, rect.height())
                 grad = QLinearGradient(fill.left(), 0, fill.right(), 0)
                 grad.setColorAt(0.0, QColor(120, 230, 140))
                 grad.setColorAt(1.0, QColor(40, 160, 80))
                 p.setBrush(QBrush(grad))
             else:
                 # Slower than PB -> grow to the LEFT, red.
-                fill = QRectF(cx + frac * half_w, rect.top(),
-                              -frac * half_w, rect.height())
+                fill = QRectF(cx + frac * half_w, rect.top(), -frac * half_w, rect.height())
                 grad = QLinearGradient(fill.right(), 0, fill.left(), 0)
                 grad.setColorAt(0.0, QColor(255, 120, 120))
                 grad.setColorAt(1.0, QColor(200, 40, 40))
@@ -233,5 +231,4 @@ class SpeedDeltaBarWindow(_LiveModuleWindow):
             p.setPen(Qt.PenStyle.NoPen)
             p.drawRoundedRect(fill, 4, 4)
         p.setPen(QPen(QColor(220, 220, 230), 2))
-        p.drawLine(int(cx), int(rect.top() - 2),
-                   int(cx), int(rect.bottom() + 2))
+        p.drawLine(int(cx), int(rect.top() - 2), int(cx), int(rect.bottom() + 2))

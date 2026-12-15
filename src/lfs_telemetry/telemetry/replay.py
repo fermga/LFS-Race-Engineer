@@ -96,17 +96,37 @@ def _wheel_columns() -> list[str]:
 _FIELDS = [
     "time_ms",
     # OutSim
-    "ang_vel_x", "ang_vel_y", "ang_vel_z",
-    "heading", "pitch", "roll",
-    "accel_x", "accel_y", "accel_z",
-    "vel_x", "vel_y", "vel_z",
-    "pos_x", "pos_y", "pos_z",
+    "ang_vel_x",
+    "ang_vel_y",
+    "ang_vel_z",
+    "heading",
+    "pitch",
+    "roll",
+    "accel_x",
+    "accel_y",
+    "accel_z",
+    "vel_x",
+    "vel_y",
+    "vel_z",
+    "pos_x",
+    "pos_y",
+    "pos_z",
     # OutGauge
-    "car", "gear", "speed_ms", "rpm",
-    "throttle", "brake", "clutch",
-    "fuel", "eng_temp_c", "oil_temp_c", "oil_pressure_bar",
+    "car",
+    "gear",
+    "speed_ms",
+    "rpm",
+    "throttle",
+    "brake",
+    "clutch",
+    "fuel",
+    "eng_temp_c",
+    "oil_temp_c",
+    "oil_pressure_bar",
     "turbo_bar",
-    "og_flags", "dash_lights", "show_lights",
+    "og_flags",
+    "dash_lights",
+    "show_lights",
     "og_player_id",
     # OutSimPack2 scalar extensions
     *_OUTSIM2_FIELDS,
@@ -186,9 +206,7 @@ def _sample_to_row(sample: TelemetrySample) -> dict[str, object]:
     os_pkt = sample.outsim
     og_pkt = sample.outgauge
     if os_pkt is None or og_pkt is None:
-        raise ValueError(
-            "incomplete sample: outsim/outgauge are required to serialize a row"
-        )
+        raise ValueError("incomplete sample: outsim/outgauge are required to serialize a row")
     row: dict[str, object] = {
         "time_ms": sample.time_ms,
         "ang_vel_x": os_pkt.ang_vel[0],
@@ -276,14 +294,24 @@ def _fill_race_context(row: dict[str, object], ctx) -> None:
     row["ctx_track"] = snap.get("track") or ""
     row["ctx_weather"] = snap.get("weather") if snap.get("weather") is not None else ""
     row["ctx_wind"] = snap.get("wind") if snap.get("wind") is not None else ""
-    row["ctx_view_plid"] = snap.get("view_player_id") if snap.get("view_player_id") is not None else ""
+    row["ctx_view_plid"] = (
+        snap.get("view_player_id") if snap.get("view_player_id") is not None else ""
+    )
     row["ctx_view_car"] = snap.get("view_player") or ""
-    row["ctx_race_in_progress"] = snap.get("race_in_progress") if snap.get("race_in_progress") is not None else ""
+    row["ctx_race_in_progress"] = (
+        snap.get("race_in_progress") if snap.get("race_in_progress") is not None else ""
+    )
     row["ctx_race_laps"] = snap.get("race_laps") if snap.get("race_laps") is not None else ""
-    row["ctx_qual_minutes"] = snap.get("qual_minutes") if snap.get("qual_minutes") is not None else ""
+    row["ctx_qual_minutes"] = (
+        snap.get("qual_minutes") if snap.get("qual_minutes") is not None else ""
+    )
     row["ctx_lfs_version"] = snap.get("lfs_version") or ""
-    row["ctx_view_lap_count"] = snap.get("view_lap_count") if snap.get("view_lap_count") is not None else ""
-    row["ctx_view_last_lap_ms"] = snap.get("view_last_lap_ms") if snap.get("view_last_lap_ms") is not None else ""
+    row["ctx_view_lap_count"] = (
+        snap.get("view_lap_count") if snap.get("view_lap_count") is not None else ""
+    )
+    row["ctx_view_last_lap_ms"] = (
+        snap.get("view_last_lap_ms") if snap.get("view_last_lap_ms") is not None else ""
+    )
     plid = ctx.view_player_id
     splits = ctx.last_split_ms.get(plid, {}) if plid is not None else {}
     row["ctx_view_last_split1_ms"] = splits.get(1, "")
@@ -292,6 +320,7 @@ def _fill_race_context(row: dict[str, object], ctx) -> None:
     last_hlv = ctx.last_hlv.get(plid) if plid is not None else None
     if last_hlv is not None:
         from .protocol.packets import hlvc_name  # local import avoids cycle
+
         row["ctx_view_last_hlv_code"] = last_hlv.hlvc
         row["ctx_view_last_hlv_name"] = hlvc_name(last_hlv.hlvc)
         row["ctx_view_last_hlv_speed_ms"] = last_hlv.car_speed_ms
@@ -366,8 +395,7 @@ def _row_to_outsim2(row: dict[str, str], time_ms: int) -> OutSimPack2 | None:
                 ang_vel_rads=_fnum(row.get(f"wheel_{c}_ang_vel_rads", 0.0)),
                 lean_rel_road_rad=_fnum(row.get(f"wheel_{c}_lean_rel_road_rad", 0.0)),
                 air_temp_c=int(_fnum(row.get(f"wheel_{c}_air_temp_c", 0))),
-                slip_fraction_byte=round(
-                    _fnum(row.get(f"wheel_{c}_slip_fraction", 0.0)) * 255.0),
+                slip_fraction_byte=round(_fnum(row.get(f"wheel_{c}_slip_fraction", 0.0)) * 255.0),
                 touching=int(_fnum(row.get(f"wheel_{c}_touching", 0))),
                 slip_ratio=_fnum(row[f"wheel_{c}_slip_ratio"]),
                 tan_slip_angle=_fnum(row[f"wheel_{c}_tan_slip_angle"]),

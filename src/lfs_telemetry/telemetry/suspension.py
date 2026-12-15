@@ -67,14 +67,14 @@ _REAR = ("RL", "RR")
 class CornerSuspension:
     """Static suspension metrics for a single corner."""
 
-    wheel: str                          # "FL"|"FR"|"RL"|"RR"
+    wheel: str  # "FL"|"FR"|"RL"|"RR"
     sprung_mass_kg: float
-    wheel_rate_n_per_m: float           # spring at the wheel
+    wheel_rate_n_per_m: float  # spring at the wheel
     tyre_rate_n_per_m: float
-    ride_rate_n_per_m: float            # spring & tyre in series
-    natural_freq_hz: float              # uses ride rate + sprung mass
-    damping_ratio_bump: float           # ζ for compression stroke
-    damping_ratio_rebound: float        # ζ for extension stroke
+    ride_rate_n_per_m: float  # spring & tyre in series
+    natural_freq_hz: float  # uses ride rate + sprung mass
+    damping_ratio_bump: float  # ζ for compression stroke
+    damping_ratio_rebound: float  # ζ for extension stroke
     arb_wheel_rate_n_per_m: float
 
 
@@ -82,8 +82,8 @@ class CornerSuspension:
 class AxleSuspension:
     """Per-axle aggregates."""
 
-    axle: str                           # "front"|"rear"
-    natural_freq_hz: float              # mean of corner f_n
+    axle: str  # "front"|"rear"
+    natural_freq_hz: float  # mean of corner f_n
     roll_stiffness_springs_nm_per_rad: float
     roll_stiffness_arb_nm_per_rad: float
     roll_stiffness_total_nm_per_rad: float
@@ -97,7 +97,7 @@ class SuspensionStatic:
     corners: dict[str, CornerSuspension]
     front: AxleSuspension
     rear: AxleSuspension
-    flat_ride_ratio: float              # f_rear / f_front
+    flat_ride_ratio: float  # f_rear / f_front
     front_roll_stiffness_fraction: float
     total_roll_stiffness_nm_per_rad: float
 
@@ -110,9 +110,9 @@ class WheelDynamics:
     dominant_freq_hz: float
     psd_peak_power: float
     energy_band_pct: dict[str, float]
-    damper_speed_p10_mps: float          # rebound side (negative)
+    damper_speed_p10_mps: float  # rebound side (negative)
     damper_speed_p50_mps: float
-    damper_speed_p90_mps: float          # bump side (positive)
+    damper_speed_p90_mps: float  # bump side (positive)
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,7 +132,7 @@ class AssessmentItem:
     units: str
     target_low: float
     target_high: float
-    status: str                          # "green"|"amber"|"red"|"info"
+    status: str  # "green"|"amber"|"red"|"info"
     note: str = ""
 
 
@@ -140,10 +140,10 @@ class AssessmentItem:
 # used for natural-frequency assessment; the rest of the targets are
 # fairly universal.
 TARGETS_BY_CLASS: dict[str, tuple[float, float]] = {
-    "road":     (1.0, 1.6),
-    "sport":    (1.5, 2.5),
-    "race":     (2.5, 4.0),    # formula / GT without significant aero
-    "aero":     (4.0, 7.0),    # high downforce open-wheel / proto
+    "road": (1.0, 1.6),
+    "sport": (1.5, 2.5),
+    "race": (2.5, 4.0),  # formula / GT without significant aero
+    "aero": (4.0, 7.0),  # high downforce open-wheel / proto
 }
 _DAMPING_BUMP_TARGET = (0.25, 0.55)
 _DAMPING_REBOUND_TARGET = (0.45, 0.75)
@@ -180,7 +180,9 @@ def _damping_ratio(c_ns_per_m: float, k_n_per_m: float, m_kg: float) -> float:
 
 
 def _axle_roll_stiffness_nm_per_rad(
-    k_left: float, k_right: float, track_m: float,
+    k_left: float,
+    k_right: float,
+    track_m: float,
 ) -> float:
     """Wheel-rate-based roll stiffness for one axle.
 
@@ -233,8 +235,12 @@ def compute_static(car: CarInfoBin) -> SuspensionStatic:
     wd_f = car.weight_dist_front
     m_front_axle = m_total * wd_f
     m_rear_axle = m_total * (1.0 - wd_f)
-    axle_total = {"FL": m_front_axle / 2.0, "FR": m_front_axle / 2.0,
-                  "RL": m_rear_axle / 2.0,  "RR": m_rear_axle / 2.0}
+    axle_total = {
+        "FL": m_front_axle / 2.0,
+        "FR": m_front_axle / 2.0,
+        "RL": m_rear_axle / 2.0,
+        "RR": m_rear_axle / 2.0,
+    }
 
     corners: dict[str, CornerSuspension] = {}
     for name in WHEEL_ORDER:
@@ -259,15 +265,18 @@ def compute_static(car: CarInfoBin) -> SuspensionStatic:
         )
 
     # ---- Per-axle aggregates -------------------------------------------
-    def _axle(axle_name: str, corner_names: tuple[str, str],
-              track_m: float) -> AxleSuspension:
+    def _axle(axle_name: str, corner_names: tuple[str, str], track_m: float) -> AxleSuspension:
         c_l, c_r = corners[corner_names[0]], corners[corner_names[1]]
         f_n_avg = 0.5 * (c_l.natural_freq_hz + c_r.natural_freq_hz)
         k_phi_spring = _axle_roll_stiffness_nm_per_rad(
-            c_l.wheel_rate_n_per_m, c_r.wheel_rate_n_per_m, track_m,
+            c_l.wheel_rate_n_per_m,
+            c_r.wheel_rate_n_per_m,
+            track_m,
         )
         k_phi_arb = _axle_roll_stiffness_nm_per_rad(
-            c_l.arb_wheel_rate_n_per_m, c_r.arb_wheel_rate_n_per_m, track_m,
+            c_l.arb_wheel_rate_n_per_m,
+            c_r.arb_wheel_rate_n_per_m,
+            track_m,
         )
         return AxleSuspension(
             axle=axle_name,
@@ -281,15 +290,14 @@ def compute_static(car: CarInfoBin) -> SuspensionStatic:
     front = _axle("front", _FRONT, car.track_front_m)
     rear = _axle("rear", _REAR, car.track_rear_m)
 
-    flat = (rear.natural_freq_hz / front.natural_freq_hz
-            if front.natural_freq_hz > 0 else 0.0)
+    flat = rear.natural_freq_hz / front.natural_freq_hz if front.natural_freq_hz > 0 else 0.0
     k_total = front.roll_stiffness_total_nm_per_rad + rear.roll_stiffness_total_nm_per_rad
-    front_frac = (front.roll_stiffness_total_nm_per_rad / k_total
-                  if k_total > 0 else 0.0)
+    front_frac = front.roll_stiffness_total_nm_per_rad / k_total if k_total > 0 else 0.0
 
     return SuspensionStatic(
         corners=corners,
-        front=front, rear=rear,
+        front=front,
+        rear=rear,
         flat_ride_ratio=flat,
         front_roll_stiffness_fraction=front_frac,
         total_roll_stiffness_nm_per_rad=k_total,
@@ -302,7 +310,8 @@ def compute_static(car: CarInfoBin) -> SuspensionStatic:
 
 
 def assess_static(
-    static: SuspensionStatic, car_class: str = "race",
+    static: SuspensionStatic,
+    car_class: str = "race",
 ) -> list[AssessmentItem]:
     """Compare static metrics against canonical engineering ranges.
 
@@ -313,52 +322,71 @@ def assess_static(
     items: list[AssessmentItem] = []
 
     for axle, label in ((static.front, "front"), (static.rear, "rear")):
-        items.append(AssessmentItem(
-            name=f"natural_freq_{label}",
-            value=axle.natural_freq_hz, units="Hz",
-            target_low=fn_lo, target_high=fn_hi,
-            status=_status_within(axle.natural_freq_hz, fn_lo, fn_hi),
-            note=f"Average ride frequency on the {label} axle.",
-        ))
+        items.append(
+            AssessmentItem(
+                name=f"natural_freq_{label}",
+                value=axle.natural_freq_hz,
+                units="Hz",
+                target_low=fn_lo,
+                target_high=fn_hi,
+                status=_status_within(axle.natural_freq_hz, fn_lo, fn_hi),
+                note=f"Average ride frequency on the {label} axle.",
+            )
+        )
 
-    items.append(AssessmentItem(
-        name="flat_ride_ratio",
-        value=static.flat_ride_ratio, units="",
-        target_low=_FLAT_RIDE_TARGET[0], target_high=_FLAT_RIDE_TARGET[1],
-        status=_status_within(static.flat_ride_ratio, *_FLAT_RIDE_TARGET),
-        note="f_rear / f_front; >1 keeps the chassis flat over bumps.",
-    ))
+    items.append(
+        AssessmentItem(
+            name="flat_ride_ratio",
+            value=static.flat_ride_ratio,
+            units="",
+            target_low=_FLAT_RIDE_TARGET[0],
+            target_high=_FLAT_RIDE_TARGET[1],
+            status=_status_within(static.flat_ride_ratio, *_FLAT_RIDE_TARGET),
+            note="f_rear / f_front; >1 keeps the chassis flat over bumps.",
+        )
+    )
 
     for name, corner in static.corners.items():
-        items.append(AssessmentItem(
-            name=f"damping_bump_{name}",
-            value=corner.damping_ratio_bump, units="ζ",
-            target_low=_DAMPING_BUMP_TARGET[0],
-            target_high=_DAMPING_BUMP_TARGET[1],
-            status=_status_within(
-                corner.damping_ratio_bump, *_DAMPING_BUMP_TARGET),
-            note="Compression damping ratio.",
-        ))
-        items.append(AssessmentItem(
-            name=f"damping_rebound_{name}",
-            value=corner.damping_ratio_rebound, units="ζ",
-            target_low=_DAMPING_REBOUND_TARGET[0],
-            target_high=_DAMPING_REBOUND_TARGET[1],
-            status=_status_within(
-                corner.damping_ratio_rebound, *_DAMPING_REBOUND_TARGET),
-            note="Rebound damping ratio.",
-        ))
+        items.append(
+            AssessmentItem(
+                name=f"damping_bump_{name}",
+                value=corner.damping_ratio_bump,
+                units="ζ",
+                target_low=_DAMPING_BUMP_TARGET[0],
+                target_high=_DAMPING_BUMP_TARGET[1],
+                status=_status_within(corner.damping_ratio_bump, *_DAMPING_BUMP_TARGET),
+                note="Compression damping ratio.",
+            )
+        )
+        items.append(
+            AssessmentItem(
+                name=f"damping_rebound_{name}",
+                value=corner.damping_ratio_rebound,
+                units="ζ",
+                target_low=_DAMPING_REBOUND_TARGET[0],
+                target_high=_DAMPING_REBOUND_TARGET[1],
+                status=_status_within(corner.damping_ratio_rebound, *_DAMPING_REBOUND_TARGET),
+                note="Rebound damping ratio.",
+            )
+        )
 
     # Front roll-stiffness fraction is reported but not graded — the
     # right value depends on drivetrain and aero balance, not a single
     # universal range.
-    items.append(AssessmentItem(
-        name="front_roll_stiffness_fraction",
-        value=static.front_roll_stiffness_fraction, units="frac",
-        target_low=0.0, target_high=1.0, status="info",
-        note=("Share of total roll stiffness on the front axle. "
-              "Raise to add understeer, lower to add oversteer."),
-    ))
+    items.append(
+        AssessmentItem(
+            name="front_roll_stiffness_fraction",
+            value=static.front_roll_stiffness_fraction,
+            units="frac",
+            target_low=0.0,
+            target_high=1.0,
+            status="info",
+            note=(
+                "Share of total roll stiffness on the front axle. "
+                "Raise to add understeer, lower to add oversteer."
+            ),
+        )
+    )
 
     return items
 
@@ -369,9 +397,9 @@ def assess_static(
 
 
 _BANDS: tuple[tuple[str, float, float], ...] = (
-    ("<1Hz",   0.0,  1.0),
-    ("1-3Hz",  1.0,  3.0),
-    ("3-8Hz",  3.0,  8.0),
+    ("<1Hz", 0.0, 1.0),
+    ("1-3Hz", 1.0, 3.0),
+    ("3-8Hz", 3.0, 8.0),
     ("8-20Hz", 8.0, 20.0),
 )
 
@@ -387,7 +415,9 @@ def _estimate_sample_rate_hz(df: pd.DataFrame) -> float | None:
 
 
 def _analyse_wheel(
-    name: str, speed: np.ndarray, fs: float,
+    name: str,
+    speed: np.ndarray,
+    fs: float,
 ) -> WheelDynamics | None:
     speed = speed[np.isfinite(speed)]
     if speed.size < 32 or fs <= 0:
@@ -453,8 +483,10 @@ def compute_dynamic(df: pd.DataFrame) -> SuspensionDynamic | None:
 
 
 def compare(
-    static: SuspensionStatic, dynamic: SuspensionDynamic,
-    *, resonance_tol: float = 0.15,
+    static: SuspensionStatic,
+    dynamic: SuspensionDynamic,
+    *,
+    resonance_tol: float = 0.15,
 ) -> list[AssessmentItem]:
     """Cross-check the static targets against the observed lap dynamics.
 
@@ -476,32 +508,37 @@ def compare(
         f_n = corner.natural_freq_hz
         if f_n > 0:
             rel = abs(wd.dominant_freq_hz - f_n) / f_n
-            status = ("red" if rel <= resonance_tol
-                      else "amber" if rel <= 2 * resonance_tol
-                      else "green")
-            items.append(AssessmentItem(
-                name=f"resonance_{name}",
-                value=wd.dominant_freq_hz, units="Hz",
-                target_low=f_n * (1 - resonance_tol),
-                target_high=f_n * (1 + resonance_tol),
-                status=status,
-                note=(f"Observed dominant frequency vs corner natural "
-                      f"frequency ({f_n:.2f} Hz)."),
-            ))
+            status = (
+                "red" if rel <= resonance_tol else "amber" if rel <= 2 * resonance_tol else "green"
+            )
+            items.append(
+                AssessmentItem(
+                    name=f"resonance_{name}",
+                    value=wd.dominant_freq_hz,
+                    units="Hz",
+                    target_low=f_n * (1 - resonance_tol),
+                    target_high=f_n * (1 + resonance_tol),
+                    status=status,
+                    note=(
+                        f"Observed dominant frequency vs corner natural frequency ({f_n:.2f} Hz)."
+                    ),
+                )
+            )
 
         if wd.damper_speed_p90_mps > 1e-4:
             ratio = abs(wd.damper_speed_p10_mps) / wd.damper_speed_p90_mps
-            status = ("green" if 0.7 <= ratio <= 1.5
-                      else "amber" if 0.5 <= ratio <= 2.0
-                      else "red")
-            items.append(AssessmentItem(
-                name=f"damper_bias_{name}",
-                value=ratio, units="|P10|/P90",
-                target_low=0.7, target_high=1.5,
-                status=status,
-                note=("Rebound-vs-bump damper-speed balance from the "
-                      "observed histogram."),
-            ))
+            status = "green" if 0.7 <= ratio <= 1.5 else "amber" if 0.5 <= ratio <= 2.0 else "red"
+            items.append(
+                AssessmentItem(
+                    name=f"damper_bias_{name}",
+                    value=ratio,
+                    units="|P10|/P90",
+                    target_low=0.7,
+                    target_high=1.5,
+                    status=status,
+                    note=("Rebound-vs-bump damper-speed balance from the observed histogram."),
+                )
+            )
     return items
 
 

@@ -62,47 +62,33 @@ _ModuleFactory = Callable[[LiveDataSource, float], QWidget]
 def _factory(cls: type, **kw: Any) -> _ModuleFactory:
     def make(src: LiveDataSource, op: float) -> QWidget:
         return cls(src, opacity=op, **kw)
+
     return make
 
 
 _MODULES: list[tuple[str, str, _ModuleFactory]] = [
     # Visual aids
-    ("radar", "Radar",
-     _factory(RadarWindow)),
-    ("gmeter", "G-meter (friction circle)",
-     _factory(GMeterWindow)),
+    ("radar", "Radar", _factory(RadarWindow)),
+    ("gmeter", "G-meter (friction circle)", _factory(GMeterWindow)),
     # Headline timing
-    ("delta", "Delta bar vs personal best",
-     _factory(DeltaBarWindow)),
-    ("speed_delta", "Speed delta vs PB (same track point)",
-     _factory(SpeedDeltaBarWindow)),
-    ("session_info", "Session info (dynamic)",
-     _factory(SessionInfoWindow)),
-    ("grip", "Grip (per wheel)",
-     _factory(TyreRiskWindow)),
+    ("delta", "Delta bar vs personal best", _factory(DeltaBarWindow)),
+    ("speed_delta", "Speed delta vs PB (same track point)", _factory(SpeedDeltaBarWindow)),
+    ("session_info", "Session info (dynamic)", _factory(SessionInfoWindow)),
+    ("grip", "Grip (per wheel)", _factory(TyreRiskWindow)),
     # Gaps
-    ("gap_ahead", "Gap to driver ahead",
-     _factory(GapAheadWindow)),
-    ("gap_behind", "Gap to driver behind",
-     _factory(GapBehindWindow)),
+    ("gap_ahead", "Gap to driver ahead", _factory(GapAheadWindow)),
+    ("gap_behind", "Gap to driver behind", _factory(GapBehindWindow)),
     # Drivetrain / dash
-    ("gear", "Gear (big digit)",
-     _factory(GearWindow)),
-    ("rpm", "RPM bar",
-     _factory(RpmWindow)),
-    ("speed", "Speed (km/h)",
-     _factory(SpeedWindow)),
+    ("gear", "Gear (big digit)", _factory(GearWindow)),
+    ("rpm", "RPM bar", _factory(RpmWindow)),
+    ("speed", "Speed (km/h)", _factory(SpeedWindow)),
     # Fuel
-    ("fuel_pct", "Fuel %",
-     _factory(FuelPctWindow)),
-    ("fuel_laps", "Fuel laps remaining",
-     _factory(FuelLapsRemainingWindow)),
+    ("fuel_pct", "Fuel %", _factory(FuelPctWindow)),
+    ("fuel_laps", "Fuel laps remaining", _factory(FuelLapsRemainingWindow)),
     # Flags
-    ("flags", "Flags (BLUE / YELLOW)",
-     _factory(FlagsWindow)),
+    ("flags", "Flags (BLUE / YELLOW)", _factory(FlagsWindow)),
     # Pit lane
-    ("pit_limiter", "Pit limiter (flashing + speed delta)",
-     _factory(PitLimiterWindow)),
+    ("pit_limiter", "Pit limiter (flashing + speed delta)", _factory(PitLimiterWindow)),
 ]
 
 
@@ -122,9 +108,7 @@ class LiveTab(QWidget):
         self._source = LiveDataSource(parent=self)
         self._source.start()
 
-        self._widgets: dict[str, QWidget | None] = {
-            mid: None for mid, _label, _f in _MODULES
-        }
+        self._widgets: dict[str, QWidget | None] = {mid: None for mid, _label, _f in _MODULES}
         self._checkboxes: dict[str, QCheckBox] = {}
         self._opacity_spins: dict[str, QSpinBox] = {}
 
@@ -155,18 +139,14 @@ class LiveTab(QWidget):
         # useful when the screen is cluttered or when switching
         # between configurations (race vs hot-lap vs setup work).
         self._deselect_all_btn = QPushButton(tr("Deselect all"), self)
-        self._deselect_all_btn.setToolTip(
-            tr("Hide every overlay module.")
-        )
+        self._deselect_all_btn.setToolTip(tr("Hide every overlay module."))
         self._deselect_all_btn.clicked.connect(self._deselect_all_modules)
         modules_layout.addWidget(self._deselect_all_btn, 0, 0, 1, 2)
         row_offset = 1
 
         for row, (mid, label, _f) in enumerate(_MODULES):
             cb = QCheckBox(tr(label), self)
-            cb.toggled.connect(
-                lambda on, m=mid: self._toggle_module(m, on)
-            )
+            cb.toggled.connect(lambda on, m=mid: self._toggle_module(m, on))
             self._checkboxes[mid] = cb
             modules_layout.addWidget(cb, row + row_offset, 0)
 
@@ -175,24 +155,19 @@ class LiveTab(QWidget):
             spin.setSuffix(" %")
             spin.setToolTip(
                 tr(
-                    "Opacity for this overlay module \u2014 persisted "
-                    "between sessions.",
+                    "Opacity for this overlay module \u2014 persisted between sessions.",
                 ),
             )
             stored = settings.value(
-                f"overlay/{mid}/opacity", None,
+                f"overlay/{mid}/opacity",
+                None,
             )
             try:
-                pct = (
-                    round(float(stored) * 100)
-                    if stored is not None else 85
-                )
+                pct = round(float(stored) * 100) if stored is not None else 85
             except (TypeError, ValueError):
                 pct = 85
             spin.setValue(max(20, min(100, pct)))
-            spin.valueChanged.connect(
-                lambda v, m=mid: self._apply_module_opacity(m, v)
-            )
+            spin.valueChanged.connect(lambda v, m=mid: self._apply_module_opacity(m, v))
             self._opacity_spins[mid] = spin
             modules_layout.addWidget(spin, row + row_offset, 1)
         modules_layout.setRowStretch(len(_MODULES) + row_offset, 1)
@@ -302,9 +277,7 @@ class LiveTab(QWidget):
             tr("Show condensed session info in the session overlay module."),
         )
         compact_raw = settings.value("overlay/session_info/compact", False)
-        compact_on = str(compact_raw).strip().lower() in {
-            "1", "true", "yes", "on"
-        }
+        compact_on = str(compact_raw).strip().lower() in {"1", "true", "yes", "on"}
         self._session_compact.setChecked(compact_on)
         session_form = QFormLayout()
         session_form.addRow("", self._session_compact)
@@ -313,7 +286,8 @@ class LiveTab(QWidget):
 
         # ----- Display compatibility ----------------------------------
         self._fullscreen_compat = QCheckBox(
-            tr("Borderless / windowed-fullscreen compat"), self,
+            tr("Borderless / windowed-fullscreen compat"),
+            self,
         )
         self._fullscreen_compat.setToolTip(
             tr(
@@ -327,9 +301,7 @@ class LiveTab(QWidget):
             ),
         )
         fs_raw = settings.value("overlay/fullscreen_compat", True)
-        fs_on = str(fs_raw).strip().lower() in {
-            "1", "true", "yes", "on"
-        }
+        fs_on = str(fs_raw).strip().lower() in {"1", "true", "yes", "on"}
         self._fullscreen_compat.setChecked(fs_on)
 
         self._fullscreen_hint = QLabel(
@@ -355,7 +327,8 @@ class LiveTab(QWidget):
         # SteamVR as an IVROverlay. Toggle is a no-op if SteamVR isn't
         # running or the optional ``openvr`` dep isn't installed.
         self._vr_enable = QCheckBox(
-            tr("Mirror overlays to VR (SteamVR / OpenVR)"), self,
+            tr("Mirror overlays to VR (SteamVR / OpenVR)"),
+            self,
         )
         self._vr_enable.setToolTip(
             tr(
@@ -390,18 +363,18 @@ class LiveTab(QWidget):
         layout.addWidget(scroll, 1)
         grid = QGridLayout()
         # Row 0: visual aids / timing
-        grid.addWidget(radar_box,   0, 0)
-        grid.addWidget(delta_box,   0, 1)
+        grid.addWidget(radar_box, 0, 0)
+        grid.addWidget(delta_box, 0, 1)
         # Row 1: drivetrain / forces
-        grid.addWidget(rpm_box,     1, 0)
-        grid.addWidget(gmeter_box,  1, 1)
+        grid.addWidget(rpm_box, 1, 0)
+        grid.addWidget(gmeter_box, 1, 1)
         # Row 2: situational / pit
         grid.addWidget(session_box, 2, 0)
-        grid.addWidget(pit_box,     2, 1)
+        grid.addWidget(pit_box, 2, 1)
         # Row 3: window-mode plumbing (full-width, applies to every module)
         grid.addWidget(display_box, 3, 0, 1, 2)
         # Row 4: VR mirror (full-width, applies to every module)
-        grid.addWidget(vr_box,      4, 0, 1, 2)
+        grid.addWidget(vr_box, 4, 0, 1, 2)
         layout.addLayout(grid)
         layout.addWidget(self._status)
 
@@ -463,9 +436,7 @@ class LiveTab(QWidget):
                     if self._vr_mirror._sink is not None
                     else "unavailable"
                 )
-                self._vr_status.setText(
-                    tr("VR mirror unavailable: ") + str(err or "")
-                )
+                self._vr_status.setText(tr("VR mirror unavailable: ") + str(err or ""))
                 # Bounce the checkbox back so the UI matches reality.
                 self._vr_enable.blockSignals(True)
                 self._vr_enable.setChecked(False)
@@ -502,9 +473,7 @@ class LiveTab(QWidget):
         """
         lines: list[str] = [tr("VR mirror active (SteamVR overlay).")]
 
-        sink = (
-            self._vr_mirror._sink if self._vr_mirror else None
-        )
+        sink = self._vr_mirror._sink if self._vr_mirror else None
         status = sink.runtime_status() if sink is not None else None
 
         if status is not None:
@@ -520,8 +489,7 @@ class LiveTab(QWidget):
 
             if status.scene_app_is_lfs:
                 lines.append(
-                    tr("LFS scene detected — overlays will composite "
-                       "over your VR view."),
+                    tr("LFS scene detected — overlays will composite over your VR view."),
                 )
             elif status.scene_app_name:
                 lines.append(
@@ -529,8 +497,10 @@ class LiveTab(QWidget):
                 )
             else:
                 lines.append(
-                    tr("No VR scene focused — start LFS in VR mode "
-                       "to see overlays in your headset."),
+                    tr(
+                        "No VR scene focused — start LFS in VR mode "
+                        "to see overlays in your headset."
+                    ),
                 )
 
         # Read LFS cfg.txt for the selected display device (best-effort).
@@ -545,15 +515,16 @@ class LiveTab(QWidget):
             if vr_mode is not None:
                 backend, _system = vr_mode
                 lines.append(
-                    tr("LFS display device: VR headset (")
-                    + backend + ").",
+                    tr("LFS display device: VR headset (") + backend + ").",
                 )
             else:
                 lines.append(
-                    tr("LFS is not set to a VR headset (Options \u2192 "
-                       "Display \u2192 3D/VR). It renders to the flat "
-                       "monitor, so SteamVR shows the desktop, not your "
-                       "overlays."),
+                    tr(
+                        "LFS is not set to a VR headset (Options \u2192 "
+                        "Display \u2192 3D/VR). It renders to the flat "
+                        "monitor, so SteamVR shows the desktop, not your "
+                        "overlays."
+                    ),
                 )
 
         return "\n".join(lines)
@@ -665,7 +636,8 @@ class LiveTab(QWidget):
             # Module not instantiated yet — still persist so the next
             # toggle picks the user's intent up.
             QSettings(ORG, APP).setValue(
-                f"overlay/{mid}/opacity", pct / 100.0,
+                f"overlay/{mid}/opacity",
+                pct / 100.0,
             )
 
     def _apply_fullscreen_compat_mode(self, on: bool) -> None:
@@ -696,8 +668,7 @@ class LiveTab(QWidget):
             self._status.setText(f"Capture stopped. Last file: {path}")
         else:
             self._status.setText(
-                "Start a capture in the Capture tab, then enable the "
-                "modules you want."
+                "Start a capture in the Capture tab, then enable the modules you want."
             )
 
     # ------------------------------------------------------------------

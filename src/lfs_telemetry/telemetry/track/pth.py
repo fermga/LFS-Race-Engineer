@@ -44,6 +44,7 @@ elsewhere (mesh files / OutSim car roll in steady-state cornering).
 LFS coordinate system (matches OutSim pos_x/pos_y/pos_z):
   X = east (m), Y = north (m), Z = up (m).
 """
+
 from __future__ import annotations
 
 import struct
@@ -66,13 +67,14 @@ SPLIT_OFFSETS = (28, 32, 36)
 @dataclass(slots=True, frozen=True)
 class PthNode:
     """One sample along the centreline."""
-    flags: int                  # bytes 0..3
-    pos: np.ndarray             # shape (3,) — x, y, z (m)
-    direction: np.ndarray       # shape (3,) unit tangent
-    limit_left: float           # outer track limit, LFS-left side (≤ 0)
-    limit_right: float          # outer track limit, LFS-right side (≥ 0)
-    drive_left: float           # drivable asphalt edge, LFS-left side (≤ 0)
-    drive_right: float          # drivable asphalt edge, LFS-right side (≥ 0)
+
+    flags: int  # bytes 0..3
+    pos: np.ndarray  # shape (3,) — x, y, z (m)
+    direction: np.ndarray  # shape (3,) unit tangent
+    limit_left: float  # outer track limit, LFS-left side (≤ 0)
+    limit_right: float  # outer track limit, LFS-right side (≥ 0)
+    drive_left: float  # drivable asphalt edge, LFS-left side (≤ 0)
+    drive_right: float  # drivable asphalt edge, LFS-right side (≥ 0)
 
     @property
     def width(self) -> float:
@@ -83,6 +85,7 @@ class PthNode:
 @dataclass(slots=True)
 class Path:
     """Parsed PTH file."""
+
     name: str
     version: int
     raw_header: bytes
@@ -159,14 +162,10 @@ def parse_pth_bytes(data: bytes, name: str = "") -> Path:
     version = data[7]
     body = data[HEADER_BYTES:]
     if len(body) % NODE_BYTES != 0:
-        raise ValueError(
-            f"PTH body {len(body)} bytes is not a multiple of {NODE_BYTES}"
-        )
+        raise ValueError(f"PTH body {len(body)} bytes is not a multiple of {NODE_BYTES}")
     n_nodes = len(body) // NODE_BYTES
     finish_raw = struct.unpack_from("<i", data, FINISH_LINE_OFFSET)[0]
-    finish_line_node: int | None = (
-        int(finish_raw) if 0 <= finish_raw < n_nodes else None
-    )
+    finish_line_node: int | None = int(finish_raw) if 0 <= finish_raw < n_nodes else None
     split_nodes: tuple[int, ...] = tuple(
         int(struct.unpack_from("<i", data, off)[0])
         for off in SPLIT_OFFSETS
@@ -182,9 +181,7 @@ def parse_pth_bytes(data: bytes, name: str = "") -> Path:
             PthNode(
                 flags=int(flags),
                 pos=np.array(
-                    [ix / FIXED_POINT_DIVISOR,
-                     iy / FIXED_POINT_DIVISOR,
-                     iz / FIXED_POINT_DIVISOR],
+                    [ix / FIXED_POINT_DIVISOR, iy / FIXED_POINT_DIVISOR, iz / FIXED_POINT_DIVISOR],
                     dtype=np.float64,
                 ),
                 direction=np.array([dx, dy, dz], dtype=np.float64),
@@ -194,31 +191,37 @@ def parse_pth_bytes(data: bytes, name: str = "") -> Path:
                 drive_right=float(drv_r),
             )
         )
-    return Path(name=name, version=version,
-                raw_header=data[:HEADER_BYTES], nodes=nodes,
-                finish_line_node=finish_line_node,
-                split_nodes=split_nodes)
+    return Path(
+        name=name,
+        version=version,
+        raw_header=data[:HEADER_BYTES],
+        nodes=nodes,
+        finish_line_node=finish_line_node,
+        split_nodes=split_nodes,
+    )
 
 
 # ----------------------------------------------------------------------------
 # Derived geometric profile
 # ----------------------------------------------------------------------------
 
+
 @dataclass(slots=True)
 class TrackProfile:
     """Per-node geometric properties derived from a Path."""
+
     name: str
-    s: np.ndarray                  # cumulative arc-length (m)
-    pos: np.ndarray                # (N, 3)
-    direction: np.ndarray          # (N, 3) unit tangent
-    slope_pct: np.ndarray          # 100 * dz/ds (positive = uphill)
+    s: np.ndarray  # cumulative arc-length (m)
+    pos: np.ndarray  # (N, 3)
+    direction: np.ndarray  # (N, 3) unit tangent
+    slope_pct: np.ndarray  # 100 * dz/ds (positive = uphill)
     curvature_1_per_m: np.ndarray  # signed; positive = left turn
-    radius_m: np.ndarray           # 1/|curvature|; clipped at 1e6 in straights
-    heading_rad: np.ndarray        # atan2(dir_y, dir_x) in radians
-    drive_left_m: np.ndarray       # drive edge, LFS-left  (≤ 0)
-    drive_right_m: np.ndarray      # drive edge, LFS-right (≥ 0)
-    limit_left_m: np.ndarray       # outer limit, LFS-left
-    limit_right_m: np.ndarray      # outer limit, LFS-right
+    radius_m: np.ndarray  # 1/|curvature|; clipped at 1e6 in straights
+    heading_rad: np.ndarray  # atan2(dir_y, dir_x) in radians
+    drive_left_m: np.ndarray  # drive edge, LFS-left  (≤ 0)
+    drive_right_m: np.ndarray  # drive edge, LFS-right (≥ 0)
+    limit_left_m: np.ndarray  # outer limit, LFS-left
+    limit_right_m: np.ndarray  # outer limit, LFS-right
     # Optional enrichments populated from a parsed SMX mesh
     # (see ``lfs_telemetry.telemetry.track.geom3d.enrich_profile_with_smx``).
     banking_rad: np.ndarray | None = None  # (N,) signed transverse slope
@@ -231,10 +234,10 @@ class TrackProfile:
     # = barrier_left_m + barrier_right_m. ``los_apex_m`` is the
     # line-of-sight distance to the next apex (mirrors ``apex_visibility_m``
     # but updated when wall-aware logic is in place).
-    barrier_left_m: np.ndarray | None = None     # (N,) positive
-    barrier_right_m: np.ndarray | None = None    # (N,) positive
+    barrier_left_m: np.ndarray | None = None  # (N,) positive
+    barrier_right_m: np.ndarray | None = None  # (N,) positive
     effective_width_m: np.ndarray | None = None  # (N,) positive
-    los_apex_m: np.ndarray | None = None         # (N,) positive
+    los_apex_m: np.ndarray | None = None  # (N,) positive
 
     @property
     def width(self) -> np.ndarray:
@@ -260,7 +263,9 @@ class TrackProfile:
 
 
 def compute_profile(
-    path: Path, *, max_segment_m: float = 50.0,
+    path: Path,
+    *,
+    max_segment_m: float = 50.0,
 ) -> TrackProfile:
     """Derive arc length, slope, curvature, heading from a Path.
 
@@ -271,12 +276,18 @@ def compute_profile(
     """
     if path.num_nodes < 2:
         return TrackProfile(
-            name=path.name, s=np.empty(0), pos=np.empty((0, 3)),
-            direction=np.empty((0, 3)), slope_pct=np.empty(0),
-            curvature_1_per_m=np.empty(0), radius_m=np.empty(0),
+            name=path.name,
+            s=np.empty(0),
+            pos=np.empty((0, 3)),
+            direction=np.empty((0, 3)),
+            slope_pct=np.empty(0),
+            curvature_1_per_m=np.empty(0),
+            radius_m=np.empty(0),
             heading_rad=np.empty(0),
-            drive_left_m=np.empty(0), drive_right_m=np.empty(0),
-            limit_left_m=np.empty(0), limit_right_m=np.empty(0),
+            drive_left_m=np.empty(0),
+            drive_right_m=np.empty(0),
+            limit_left_m=np.empty(0),
+            limit_right_m=np.empty(0),
         )
     pos = path.pos
     dirs = path.direction
@@ -316,11 +327,7 @@ def compute_profile(
     # and (c) the loop is closed enough that the wrap segment stays
     # comparable to its neighbours; otherwise we leave the path as-is.
     finish = path.finish_line_node
-    if (
-        finish is not None
-        and 0 < finish < len(pos)
-        and len(pos) >= 4
-    ):
+    if finish is not None and 0 < finish < len(pos) and len(pos) >= 4:
         wrap_seg = float(np.linalg.norm(pos[0] - pos[-1]))
         median_seg = float(np.median(seg)) if seg.size else 0.0
         if median_seg > 0.0 and wrap_seg < max(10.0 * median_seg, 5.0):
@@ -350,11 +357,18 @@ def compute_profile(
     radius = np.where(abs_k > 1e-6, 1.0 / np.maximum(abs_k, 1e-12), 1e6)
 
     return TrackProfile(
-        name=path.name, s=s, pos=pos, direction=dirs,
-        slope_pct=slope_pct, curvature_1_per_m=curvature,
-        radius_m=radius, heading_rad=heading,
-        drive_left_m=drv_l, drive_right_m=drv_r,
-        limit_left_m=lim_l, limit_right_m=lim_r,
+        name=path.name,
+        s=s,
+        pos=pos,
+        direction=dirs,
+        slope_pct=slope_pct,
+        curvature_1_per_m=curvature,
+        radius_m=radius,
+        heading_rad=heading,
+        drive_left_m=drv_l,
+        drive_right_m=drv_r,
+        limit_left_m=lim_l,
+        limit_right_m=lim_r,
     )
 
 
@@ -387,23 +401,20 @@ def summary_table(paths: Iterable[Path]) -> list[dict]:
     for p in paths:
         prof = compute_profile(p)
         zmin, zmax = prof.elevation_range_m
-        rows.append({
-            "variant": p.name,
-            "nodes": p.num_nodes,
-            "length_m": prof.total_length_m,
-            "elev_min_m": zmin,
-            "elev_max_m": zmax,
-            "elev_delta_m": zmax - zmin,
-            "total_climb_m": prof.total_climb_m,
-            "min_radius_m": (
-                float(np.min(prof.radius_m)) if prof.radius_m.size else 0.0
-            ),
-            "max_slope_pct": (
-                float(np.max(np.abs(prof.slope_pct)))
-                if prof.slope_pct.size else 0.0
-            ),
-            "mean_width": (
-                float(np.mean(prof.width)) if prof.width.size else 0.0
-            ),
-        })
+        rows.append(
+            {
+                "variant": p.name,
+                "nodes": p.num_nodes,
+                "length_m": prof.total_length_m,
+                "elev_min_m": zmin,
+                "elev_max_m": zmax,
+                "elev_delta_m": zmax - zmin,
+                "total_climb_m": prof.total_climb_m,
+                "min_radius_m": (float(np.min(prof.radius_m)) if prof.radius_m.size else 0.0),
+                "max_slope_pct": (
+                    float(np.max(np.abs(prof.slope_pct))) if prof.slope_pct.size else 0.0
+                ),
+                "mean_width": (float(np.mean(prof.width)) if prof.width.size else 0.0),
+            }
+        )
     return rows

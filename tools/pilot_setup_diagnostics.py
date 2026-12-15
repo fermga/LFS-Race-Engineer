@@ -220,9 +220,7 @@ def check_brake_bias(laps: list[LapTelemetry]) -> dict:
         "stint_median_pct_F": round(mu, 2),
         "spread_pct_F": round(spread, 2),
         "flag": "FLAG" if spread > 2.0 else "OK",
-        "msg": (
-            f"brake bias drifts by {spread:.1f}%F across laps" if spread > 2.0 else ""
-        ),
+        "msg": (f"brake bias drifts by {spread:.1f}%F across laps" if spread > 2.0 else ""),
     }
 
 
@@ -396,11 +394,15 @@ def main() -> int:
         print("  -> GO: 3+ accionables, stint consistente.")
         return 0
     if n_flag >= 1:
-        print("  -> CAUTIOUS GO: pocas señales; las sintéticas dan margen estrecho. "
-              "Plantear vueltas reales antes de invertir en Fase 1.")
+        print(
+            "  -> CAUTIOUS GO: pocas señales; las sintéticas dan margen estrecho. "
+            "Plantear vueltas reales antes de invertir en Fase 1."
+        )
         return 0
-    print("  -> NO-GO: el método físico no separa señal del ruido sintético. "
-          "Replantear el alcance o conseguir un stint real.")
+    print(
+        "  -> NO-GO: el método físico no separa señal del ruido sintético. "
+        "Replantear el alcance o conseguir un stint real."
+    )
     return 1
 
 

@@ -36,6 +36,7 @@ layouts × 20 cars):
 The chain of (``node_start``, ``node_end``) intervals wraps around the
 closed PTH loop, so the file is one full lap.
 """
+
 from __future__ import annotations
 
 import logging
@@ -53,7 +54,7 @@ KNW_MAGIC = b"LFSKNW"
 #   0x0600 (1536) — FE/KY layouts
 # Both parse identically; treat both as canonical.
 KNW_VERSIONS_KNOWN: frozenset[int] = frozenset({0x0700, 0x0600})
-KNW_VERSION = 0x0700   # the most common; kept for backward compatibility
+KNW_VERSION = 0x0700  # the most common; kept for backward compatibility
 HEADER_SIZE = 12
 RECORD_SIZE = 24
 
@@ -63,6 +64,7 @@ DEFAULT_KNW_DIR = Path(r"C:\LFS\data\knw")
 @dataclass(slots=True)
 class KnwSegment:
     """One coarse segment of the AI's racing line."""
+
     index: int
     flags: int
     node_start: int
@@ -74,6 +76,7 @@ class KnwSegment:
 @dataclass(slots=True)
 class KnwInfo:
     """Parsed contents of one ``.knw`` file."""
+
     layout: str
     car: str
     version: int
@@ -108,29 +111,28 @@ def parse_knw_bytes(data: bytes, *, layout: str = "", car: str = "") -> KnwInfo:
     """Parse a raw ``.knw`` byte string."""
     if len(data) < HEADER_SIZE + RECORD_SIZE:
         raise ValueError(
-            f"knw file too short ({len(data)} B); need at least "
-            f"{HEADER_SIZE + RECORD_SIZE} B"
+            f"knw file too short ({len(data)} B); need at least {HEADER_SIZE + RECORD_SIZE} B"
         )
     if data[:6] != KNW_MAGIC:
-        raise ValueError(
-            f"not an LFS .knw file (magic {data[:6]!r} != {KNW_MAGIC!r})"
-        )
+        raise ValueError(f"not an LFS .knw file (magic {data[:6]!r} != {KNW_MAGIC!r})")
     version = struct.unpack_from("<H", data, 6)[0]
     if version not in KNW_VERSIONS_KNOWN:
-        _LOG.warning("unexpected .knw version 0x%04X (known: %s)",
-                     version,
-                     ", ".join(f"0x{v:04X}" for v in sorted(KNW_VERSIONS_KNOWN)))
+        _LOG.warning(
+            "unexpected .knw version 0x%04X (known: %s)",
+            version,
+            ", ".join(f"0x{v:04X}" for v in sorted(KNW_VERSIONS_KNOWN)),
+        )
     build_stamp = bytes(data[8:HEADER_SIZE])
 
     body = data[HEADER_SIZE:]
     if len(body) % RECORD_SIZE != 0:
-        raise ValueError(
-            f"knw body length {len(body)} not a multiple of {RECORD_SIZE} B"
-        )
+        raise ValueError(f"knw body length {len(body)} not a multiple of {RECORD_SIZE} B")
     n_records = len(body) // RECORD_SIZE
 
     ai_seed, lap_factor, sm_a, sm_b, car_constant, packed = struct.unpack_from(
-        "<IffffI", body, 0,
+        "<IffffI",
+        body,
+        0,
     )
     pth_node_count = packed & 0xFFFF
     segment_count = (packed >> 16) & 0xFFFF
@@ -139,7 +141,10 @@ def parse_knw_bytes(data: bytes, *, layout: str = "", car: str = "") -> KnwInfo:
         # Non-fatal: trust the on-disk records, warn for visibility.
         _LOG.warning(
             "segment_count in header (%d) != records-1 (%d) for %s_%s",
-            segment_count, n_records - 1, layout, car,
+            segment_count,
+            n_records - 1,
+            layout,
+            car,
         )
         segment_count = n_records - 1
 
@@ -147,18 +152,22 @@ def parse_knw_bytes(data: bytes, *, layout: str = "", car: str = "") -> KnwInfo:
     for i in range(segment_count):
         off = (i + 1) * RECORD_SIZE
         reserved, flags, n_start, n_end, delta, lat = struct.unpack_from(
-            "<IIIIff", body, off,
+            "<IIIIff",
+            body,
+            off,
         )
         if reserved != 0:
             _LOG.debug("segment %d reserved=%d (non-zero)", i, reserved)
-        segments.append(KnwSegment(
-            index=i,
-            flags=flags,
-            node_start=n_start,
-            node_end=n_end,
-            offset_delta=delta,
-            lateral_offset_m=lat,
-        ))
+        segments.append(
+            KnwSegment(
+                index=i,
+                flags=flags,
+                node_start=n_start,
+                node_end=n_end,
+                offset_delta=delta,
+                lateral_offset_m=lat,
+            )
+        )
 
     return KnwInfo(
         layout=layout,

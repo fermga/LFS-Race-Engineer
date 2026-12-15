@@ -21,6 +21,7 @@ Signals consumed:
 * ``cursor_left``    → hide the cursor dot.
 * ``x_axis_changed`` → the cursor dot only follows in ``distance`` mode.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -46,16 +47,15 @@ from ..theme import CURSOR_COLOR, MUTED_COLOR, TEXT_COLOR, trace_color
 # traces. Order matches :data:`geom3d.SURFACE_CLASSES`. ``other`` is
 # rendered fully transparent so non-track stations leave the strip blank.
 _SURFACE_RGBA: tuple[tuple[int, int, int, int], ...] = (
-    (70, 70, 70, 220),     # asphalt — dark grey
-    (210, 70, 70, 220),    # kerb    — red
+    (70, 70, 70, 220),  # asphalt — dark grey
+    (210, 70, 70, 220),  # kerb    — red
     (210, 175, 110, 220),  # runoff  — sand
-    (80, 145, 80, 220),    # grass   — green
-    (0, 0, 0, 0),          # other   — transparent
+    (80, 145, 80, 220),  # grass   — green
+    (0, 0, 0, 0),  # other   — transparent
 )
 
 
-def _elevation_arrays(lap: LapTelemetry) -> tuple[np.ndarray, np.ndarray,
-                                                  np.ndarray, np.ndarray]:
+def _elevation_arrays(lap: LapTelemetry) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Return ``(distance_m, pos_z_m, pos_x_m, pos_y_m)`` for one lap.
 
     Uses :func:`_unwrapped_lap_arrays` so the distance axis matches every
@@ -67,10 +67,16 @@ def _elevation_arrays(lap: LapTelemetry) -> tuple[np.ndarray, np.ndarray,
     if "pos_z" not in df.columns or idx.size == 0:
         return (np.empty(0), np.empty(0), np.empty(0), np.empty(0))
     z = df["pos_z"].to_numpy()[idx].astype(np.float64)
-    x = (df["pos_x"].to_numpy()[idx].astype(np.float64)
-         if "pos_x" in df.columns else np.full(idx.size, np.nan))
-    y = (df["pos_y"].to_numpy()[idx].astype(np.float64)
-         if "pos_y" in df.columns else np.full(idx.size, np.nan))
+    x = (
+        df["pos_x"].to_numpy()[idx].astype(np.float64)
+        if "pos_x" in df.columns
+        else np.full(idx.size, np.nan)
+    )
+    y = (
+        df["pos_y"].to_numpy()[idx].astype(np.float64)
+        if "pos_y" in df.columns
+        else np.full(idx.size, np.nan)
+    )
     return d, z, x, y
 
 
@@ -90,16 +96,14 @@ class TrackElevationDock(QWidget):
 
         # Per-lap arrays keyed by capture path.
         self._loaded: dict[Path, LapTelemetry] = {}
-        self._arrays: dict[Path, tuple[np.ndarray, np.ndarray,
-                                       np.ndarray, np.ndarray]] = {}
+        self._arrays: dict[Path, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = {}
         self._lines: dict[Path, pg.PlotDataItem] = {}
         self._anchor_path: Path | None = None
 
         # SMX overlay state (one envelope per file; reused across laps
         # that share the same track id). Cache stores XY, Z and the
         # per-vertex surface classification.
-        self._smx_cache: dict[str, tuple[np.ndarray, np.ndarray,
-                                         np.ndarray]] = {}
+        self._smx_cache: dict[str, tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
         self._envelope_item: pg.FillBetweenItem | None = None
         self._env_lo: pg.PlotDataItem | None = None
         self._env_hi: pg.PlotDataItem | None = None
@@ -178,8 +182,7 @@ class TrackElevationDock(QWidget):
         self._redraw()
 
     def _on_cursor_moved(self, x: float) -> None:
-        if (self._anchor_path is None
-                or self._axis_kind != "distance"):
+        if self._anchor_path is None or self._axis_kind != "distance":
             self._dot.hide()
             return
         arr = self._arrays.get(self._anchor_path)
@@ -229,9 +232,9 @@ class TrackElevationDock(QWidget):
             pen = QPen(pg.mkColor(color))
             pen.setWidthF(1.6)
             pen.setCosmetic(True)
-            line = pg.PlotDataItem(d, z, pen=pen, antialias=True,
-                                   skipFiniteCheck=True,
-                                   name=f"elev_{idx}")
+            line = pg.PlotDataItem(
+                d, z, pen=pen, antialias=True, skipFiniteCheck=True, name=f"elev_{idx}"
+            )
             self._plot.addItem(line)
             self._lines[path] = line
             if self._anchor_path is None:
@@ -267,21 +270,28 @@ class TrackElevationDock(QWidget):
         env = self._smx_envelope_for_track(str(track), d, x, y)
         if env is None:
             return
-        (d_grid, z_lo, z_hi, classes_pred, z_grid, banking, apex_vis,
-         barrier_left, barrier_right) = env
+        (
+            d_grid,
+            z_lo,
+            z_hi,
+            classes_pred,
+            z_grid,
+            banking,
+            apex_vis,
+            barrier_left,
+            barrier_right,
+        ) = env
 
         # FillBetweenItem requires two curves of identical X.
-        terrain_pen = pg.mkPen(QColor(150, 150, 150, 160), width=1.0,
-                               style=pg.QtCore.Qt.PenStyle.DotLine)
-        self._env_lo = pg.PlotDataItem(d_grid, z_lo, pen=terrain_pen,
-                                       connect="finite")
-        self._env_hi = pg.PlotDataItem(d_grid, z_hi, pen=terrain_pen,
-                                       connect="finite")
+        terrain_pen = pg.mkPen(
+            QColor(150, 150, 150, 160), width=1.0, style=pg.QtCore.Qt.PenStyle.DotLine
+        )
+        self._env_lo = pg.PlotDataItem(d_grid, z_lo, pen=terrain_pen, connect="finite")
+        self._env_hi = pg.PlotDataItem(d_grid, z_hi, pen=terrain_pen, connect="finite")
         self._plot.addItem(self._env_lo)
         self._plot.addItem(self._env_hi)
         brush = pg.mkBrush(QColor(140, 140, 140, 60))
-        self._envelope_item = pg.FillBetweenItem(
-            self._env_lo, self._env_hi, brush=brush)
+        self._envelope_item = pg.FillBetweenItem(self._env_lo, self._env_hi, brush=brush)
         self._envelope_item.setZValue(-10)
         self._plot.addItem(self._envelope_item)
 
@@ -293,21 +303,24 @@ class TrackElevationDock(QWidget):
             banking_deg = np.rad2deg(banking)
             pen = pg.mkPen(QColor(120, 200, 255, 220), width=1.4)
             self._banking_item = pg.PlotDataItem(
-                d_grid, banking_deg, pen=pen, antialias=True,
-                connect="finite", name="banking_deg",
+                d_grid,
+                banking_deg,
+                pen=pen,
+                antialias=True,
+                connect="finite",
+                name="banking_deg",
             )
             self._banking_vb.addItem(self._banking_item)
             self._banking_zero = pg.InfiniteLine(
-                pos=0.0, angle=0,
-                pen=pg.mkPen(QColor(120, 200, 255, 60),
-                             style=pg.QtCore.Qt.PenStyle.DashLine),
+                pos=0.0,
+                angle=0,
+                pen=pg.mkPen(QColor(120, 200, 255, 60), style=pg.QtCore.Qt.PenStyle.DashLine),
             )
             self._banking_vb.addItem(self._banking_zero)
             finite = banking_deg[np.isfinite(banking_deg)]
             if finite.size:
                 bmax = max(float(np.nanmax(np.abs(finite))), 2.0)
-                self._banking_vb.setYRange(-bmax * 1.2, bmax * 1.2,
-                                           padding=0)
+                self._banking_vb.setYRange(-bmax * 1.2, bmax * 1.2, padding=0)
 
         # Apex visibility: highlight blind crests as orange markers
         # on the anchor elevation curve.
@@ -316,8 +329,10 @@ class TrackElevationDock(QWidget):
             mask = np.isfinite(z_grid) & (apex_vis < thr) & (apex_vis > 0.0)
             if mask.any():
                 self._blind_apex_item = pg.ScatterPlotItem(
-                    x=d_grid[mask], y=z_grid[mask],
-                    size=7, symbol="t",
+                    x=d_grid[mask],
+                    y=z_grid[mask],
+                    size=7,
+                    symbol="t",
                     brush=pg.mkBrush("#ffa040"),
                     pen=pg.mkPen("#202830", width=0.8),
                 )
@@ -328,16 +343,22 @@ class TrackElevationDock(QWidget):
         # surface edge) on either side is under the narrow-margin
         # threshold. Drawn as red squares above the elevation curve so
         # the user can spot pinch points without leaving the plot.
-        if (barrier_left is not None and barrier_right is not None
-                and barrier_left.size == z_grid.size):
+        if (
+            barrier_left is not None
+            and barrier_right is not None
+            and barrier_left.size == z_grid.size
+        ):
             margin = np.minimum(barrier_left, barrier_right)
             narrow_thr = 4.0  # metres of free space on the worst side
-            mask = (np.isfinite(z_grid) & np.isfinite(margin)
-                    & (margin > 0.0) & (margin < narrow_thr))
+            mask = (
+                np.isfinite(z_grid) & np.isfinite(margin) & (margin > 0.0) & (margin < narrow_thr)
+            )
             if mask.any():
                 self._narrow_wall_item = pg.ScatterPlotItem(
-                    x=d_grid[mask], y=z_grid[mask],
-                    size=8, symbol="s",
+                    x=d_grid[mask],
+                    y=z_grid[mask],
+                    size=8,
+                    symbol="s",
                     brush=pg.mkBrush("#ff5d6c"),
                     pen=pg.mkPen("#202830", width=0.8),
                 )
@@ -381,9 +402,14 @@ class TrackElevationDock(QWidget):
         self._strip_item = img
 
     def _clear_envelope(self) -> None:
-        for item in (self._envelope_item, self._env_lo, self._env_hi,
-                     self._strip_item, self._blind_apex_item,
-                     self._narrow_wall_item):
+        for item in (
+            self._envelope_item,
+            self._env_lo,
+            self._env_hi,
+            self._strip_item,
+            self._blind_apex_item,
+            self._narrow_wall_item,
+        ):
             if item is not None:
                 self._plot.removeItem(item)
         if self._banking_item is not None:
@@ -404,7 +430,8 @@ class TrackElevationDock(QWidget):
         vb = self._plot.plotItem.vb
         self._banking_vb.setGeometry(vb.sceneBoundingRect())
         self._banking_vb.linkedViewChanged(
-            vb, self._banking_vb.XAxis,
+            vb,
+            self._banking_vb.XAxis,
         )
 
     def _smx_envelope_for_track(
@@ -413,10 +440,20 @@ class TrackElevationDock(QWidget):
         distance: np.ndarray,
         x: np.ndarray,
         y: np.ndarray,
-    ) -> tuple[np.ndarray, np.ndarray, np.ndarray,
-               np.ndarray, np.ndarray,
-               np.ndarray, np.ndarray,
-               np.ndarray, np.ndarray] | None:
+    ) -> (
+        tuple[
+            np.ndarray,
+            np.ndarray,
+            np.ndarray,
+            np.ndarray,
+            np.ndarray,
+            np.ndarray,
+            np.ndarray,
+            np.ndarray,
+            np.ndarray,
+        ]
+        | None
+    ):
         """Best-effort SMX overlay payload for the lap's path.
 
         Returns ``(d_grid, z_lo, z_hi, classes_pred, z_grid, banking_rad,
@@ -436,14 +473,18 @@ class TrackElevationDock(QWidget):
             smx_path = find_smx_for_track(key)
             if smx_path is None:
                 self._smx_cache[key] = (
-                    np.empty(0), np.empty(0), np.empty(0, dtype=np.uint8),
+                    np.empty(0),
+                    np.empty(0),
+                    np.empty(0, dtype=np.uint8),
                 )
                 return None
             try:
                 mesh = parse_smx(smx_path)
             except (OSError, ValueError):
                 self._smx_cache[key] = (
-                    np.empty(0), np.empty(0), np.empty(0, dtype=np.uint8),
+                    np.empty(0),
+                    np.empty(0),
+                    np.empty(0, dtype=np.uint8),
                 )
                 return None
             # Store mesh XY, Z and per-vertex surface class so envelope
@@ -474,17 +515,20 @@ class TrackElevationDock(QWidget):
 
         # Build a tiny ad-hoc mesh shim so we can reuse elevation_envelope().
         from types import SimpleNamespace
+
         verts3 = np.column_stack((verts_xy, verts_z))
         shim = SimpleNamespace(vertices=verts3)
-        _, z_lo, z_hi = elevation_envelope(
-            shim, centreline, d_grid, half_width_m=25.0)
+        _, z_lo, z_hi = elevation_envelope(shim, centreline, d_grid, half_width_m=25.0)
         if not np.isfinite(z_lo).any():
             return None
 
         # Surface-class strip: per-station predominant class via
         # nearest-centreline lookup over the (already cached) classes.
         classes_pred = _predominant_surface_per_station(
-            centreline, verts_xy, classes, half_width_m=15.0,
+            centreline,
+            verts_xy,
+            classes,
+            half_width_m=15.0,
         )
 
         # Centreline elevation along the same stations (interpolated
@@ -503,20 +547,28 @@ class TrackElevationDock(QWidget):
         # Banking profile via SMX asphalt cross-section fit.
         try:
             from ...telemetry.track.smx import SmxMesh  # type: ignore
+
             mesh_full = SmxMesh(
-                name=key, track_label=key,
-                smx_version=0, game_version=0, game_revision=0,
+                name=key,
+                track_label=key,
+                smx_version=0,
+                game_version=0,
+                game_revision=0,
                 resolution=1.0,
                 ground_rgb=(0, 0, 0),
                 vertices=np.column_stack((verts_xy, verts_z)),
                 colors=np.zeros((verts_xy.shape[0], 3), dtype=np.uint8),
                 triangles=np.empty((0, 3), dtype=np.uint32),
-                objects=[], cp_object_indices=np.empty(0, dtype=np.int64),
+                objects=[],
+                cp_object_indices=np.empty(0, dtype=np.int64),
             )
             centreline_xyz = np.column_stack((centreline, z_lap))
             banking = geom3d.compute_banking_profile(
-                centreline_xyz, mesh_full, classes=classes,
-                half_width_m=12.0, slice_thickness_m=3.0,
+                centreline_xyz,
+                mesh_full,
+                classes=classes,
+                half_width_m=12.0,
+                slice_thickness_m=3.0,
             )
         except (ValueError, IndexError, AttributeError):
             # Sparse/degenerate mesh — banking profile not computable.
@@ -534,7 +586,10 @@ class TrackElevationDock(QWidget):
         try:
             tangents = geom3d._centreline_tangents(centreline)
             barrier_left, barrier_right = geom3d.compute_barrier_offsets(
-                centreline, tangents, mesh_full, classes=classes,
+                centreline,
+                tangents,
+                mesh_full,
+                classes=classes,
                 max_search_m=40.0,
             )
         except (ValueError, IndexError, AttributeError):
@@ -542,8 +597,17 @@ class TrackElevationDock(QWidget):
             barrier_left = np.full(d_grid.size, np.nan)
             barrier_right = np.full(d_grid.size, np.nan)
 
-        return (d_grid, z_lo, z_hi, classes_pred, z_lap, banking, apex_vis,
-                barrier_left, barrier_right)
+        return (
+            d_grid,
+            z_lo,
+            z_hi,
+            classes_pred,
+            z_lap,
+            banking,
+            apex_vis,
+            barrier_left,
+            barrier_right,
+        )
 
 
 def _predominant_surface_per_station(
@@ -563,11 +627,13 @@ def _predominant_surface_per_station(
         return out
     try:
         from scipy.spatial import cKDTree  # type: ignore
+
         tree = cKDTree(centreline_xy)
         dist, idx = tree.query(verts_xy, k=1)
     except ImportError:  # pragma: no cover
-        d2 = ((verts_xy[:, None, 0] - centreline_xy[None, :, 0]) ** 2
-              + (verts_xy[:, None, 1] - centreline_xy[None, :, 1]) ** 2)
+        d2 = (verts_xy[:, None, 0] - centreline_xy[None, :, 0]) ** 2 + (
+            verts_xy[:, None, 1] - centreline_xy[None, :, 1]
+        ) ** 2
         idx = d2.argmin(axis=1)
         dist = np.sqrt(d2[np.arange(verts_xy.shape[0]), idx])
     keep = dist <= half_width_m

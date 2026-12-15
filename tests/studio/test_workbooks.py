@@ -32,6 +32,7 @@ from lfs_telemetry.studio.workbooks import (
 # Component / Worksheet / Workbook validation
 # ---------------------------------------------------------------------------
 
+
 def test_component_rejects_unknown_type():
     with pytest.raises(ValueError):
         Component(type="not-a-real-type", title="x")
@@ -74,8 +75,7 @@ def test_worksheet_drops_invalid_components(caplog):
 
 
 def test_workbook_rejects_future_schema():
-    raw = {"name": "Future", "schema_version": SCHEMA_VERSION + 99,
-           "worksheets": []}
+    raw = {"name": "Future", "schema_version": SCHEMA_VERSION + 99, "worksheets": []}
     with pytest.raises(ValueError):
         Workbook.from_dict(raw)
 
@@ -87,14 +87,10 @@ def test_workbook_roundtrip_json(tmp_path: Path):
     assert target.exists()
     restored = load_workbook(target)
     assert restored.name == wb.name
-    assert [w.title for w in restored.worksheets] == [
-        w.title for w in wb.worksheets
-    ]
+    assert [w.title for w in restored.worksheets] == [w.title for w in wb.worksheets]
     # Component ids survive the round-trip.
     for orig_ws, new_ws in zip(wb.worksheets, restored.worksheets, strict=True):
-        assert [c.id for c in orig_ws.components] == [
-            c.id for c in new_ws.components
-        ]
+        assert [c.id for c in orig_ws.components] == [c.id for c in new_ws.components]
 
 
 def test_save_workbook_is_atomic_tmp_cleaned(tmp_path: Path):
@@ -109,6 +105,7 @@ def test_save_workbook_is_atomic_tmp_cleaned(tmp_path: Path):
 # ---------------------------------------------------------------------------
 # Built-in templates
 # ---------------------------------------------------------------------------
+
 
 def test_builtin_template_names_non_empty():
     names = builtin_template_names()
@@ -162,6 +159,7 @@ def test_unknown_template_raises():
 # User-dir I/O (depends on PySide6 for QStandardPaths)
 # ---------------------------------------------------------------------------
 
+
 def test_save_user_workbook_lands_in_workbooks_dir(tmp_path, monkeypatch):
     pytest.importorskip("PySide6")
     from lfs_telemetry.studio import workbooks as wb_mod
@@ -171,9 +169,11 @@ def test_save_user_workbook_lands_in_workbooks_dir(tmp_path, monkeypatch):
     path = save_user_workbook(wb)
     assert path.parent == tmp_path
     assert path.name == "My Setup.json"
-    assert path in list_user_workbooks.__wrapped__() if hasattr(
-        list_user_workbooks, "__wrapped__"
-    ) else True
+    assert (
+        path in list_user_workbooks.__wrapped__()
+        if hasattr(list_user_workbooks, "__wrapped__")
+        else True
+    )
     assert wb_mod.list_user_workbooks() == [path]
 
 

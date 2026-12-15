@@ -19,18 +19,33 @@ from lfs_telemetry.telemetry.protocol.packets import CompCar, InSimMCI
 
 
 def _car(
-    *, plid: int, x: float = 0.0, y: float = 0.0, heading_rad: float = 0.0,
-    speed_ms: float = 0.0, position: int = 1, lap: int = 0,
+    *,
+    plid: int,
+    x: float = 0.0,
+    y: float = 0.0,
+    heading_rad: float = 0.0,
+    speed_ms: float = 0.0,
+    position: int = 1,
+    lap: int = 0,
 ) -> CompCar:
     return CompCar(
-        node=0, lap=lap, player_id=plid, position=position, info=0,
-        x_m=x, y_m=y, z_m=0.0,
-        speed_ms=speed_ms, direction_rad=0.0,
-        heading_rad=heading_rad, ang_vel_rads=0.0,
+        node=0,
+        lap=lap,
+        player_id=plid,
+        position=position,
+        info=0,
+        x_m=x,
+        y_m=y,
+        z_m=0.0,
+        speed_ms=speed_ms,
+        direction_rad=0.0,
+        heading_rad=heading_rad,
+        ang_vel_rads=0.0,
     )
 
 
 # ---------------------------------------------------------------- projection
+
 
 def test_project_to_local_north_facing_returns_world_offset() -> None:
     """heading=0 (facing +y world) → local frame == world offset."""
@@ -77,12 +92,18 @@ def test_build_radar_cars_marks_view_and_computes_distance() -> None:
 
 
 def test_radar_car_to_dict_uses_short_keys() -> None:
-    rc = RadarCar(plid=7, x_local_m=1.234, y_local_m=-2.345,
-                  distance_m=2.6, relative_speed_ms=1.1, is_view=False,
-                  node=42, lap=3)
+    rc = RadarCar(
+        plid=7,
+        x_local_m=1.234,
+        y_local_m=-2.345,
+        distance_m=2.6,
+        relative_speed_ms=1.1,
+        is_view=False,
+        node=42,
+        lap=3,
+    )
     d = rc.to_dict()
-    assert set(d) == {"plid", "x", "y", "d", "rel_v", "view",
-                      "node", "lap"}
+    assert set(d) == {"plid", "x", "y", "d", "rel_v", "view", "node", "lap"}
     assert d["plid"] == 7
     assert d["view"] is False
     assert d["node"] == 42
@@ -91,12 +112,18 @@ def test_radar_car_to_dict_uses_short_keys() -> None:
 
 # ---------------------------------------------------------------- snapshot
 
+
 def test_build_snapshot_no_ctx_only_view_sample_fields() -> None:
     snap = build_snapshot(
-        None, armed=False, samples_count=0,
-        last_sample_speed_ms=20.0, last_sample_rpm=4500.0,
-        last_sample_gear=3, last_sample_fuel_pct=50.0,
-        last_sample_throttle=0.5, last_sample_brake=0.0,
+        None,
+        armed=False,
+        samples_count=0,
+        last_sample_speed_ms=20.0,
+        last_sample_rpm=4500.0,
+        last_sample_gear=3,
+        last_sample_fuel_pct=50.0,
+        last_sample_throttle=0.5,
+        last_sample_brake=0.0,
         monotonic_ts=1.5,
     )
     assert snap["ts"] == 1.5
@@ -127,8 +154,11 @@ def test_build_snapshot_with_mci_populates_cars_and_traffic() -> None:
     ctx.last_mci = InSimMCI(cars=[view, behind])
 
     snap = build_snapshot(
-        ctx, armed=True, samples_count=42,
-        current_lap_ms=89_900, monotonic_ts=10.0,
+        ctx,
+        armed=True,
+        samples_count=42,
+        current_lap_ms=89_900,
+        monotonic_ts=10.0,
     )
     assert snap["track"] == "BL1"
     assert snap["view_plid"] == 1
@@ -154,6 +184,7 @@ def test_build_snapshot_with_mci_populates_cars_and_traffic() -> None:
 
 # ---------------------------------------------------------------- I/O
 
+
 def test_write_snapshot_atomic_roundtrip(tmp_path: Path) -> None:
     target = tmp_path / "live.json"
     snap = {"ts": 0.0, "armed": True, "samples": 1, "cars": []}
@@ -176,7 +207,10 @@ def test_write_snapshot_atomic_creates_parent_dir(tmp_path: Path) -> None:
 
 def test_module_exposes_expected_public_api() -> None:
     for name in (
-        "RadarCar", "project_to_local", "build_radar_cars",
-        "build_snapshot", "write_snapshot_atomic",
+        "RadarCar",
+        "project_to_local",
+        "build_radar_cars",
+        "build_snapshot",
+        "write_snapshot_atomic",
     ):
         assert hasattr(live_publisher, name), name

@@ -22,18 +22,30 @@ from lfs_telemetry.telemetry.replay import (
 
 def _build_outsim2_full(time_ms: int = 5000) -> bytes:
     parts: list[bytes] = []
-    parts.append(b"LFST")                            # HEADER
-    parts.append(struct.pack("<i", 1))               # ID
-    parts.append(struct.pack("<I", time_ms))         # TIME
+    parts.append(b"LFST")  # HEADER
+    parts.append(struct.pack("<i", 1))  # ID
+    parts.append(struct.pack("<I", time_ms))  # TIME
     # MAIN: 12 floats + 3 ints (60 bytes)
-    parts.append(struct.pack(
-        "<12f3i",
-        0.0, 0.0, 0.5,
-        0.0, 0.0, 0.0,
-        2.0, 0.5, 9.81,
-        25.0, 0.0, 0.0,
-        (0 * 65536), (0 * 65536), 0,
-    ))
+    parts.append(
+        struct.pack(
+            "<12f3i",
+            0.0,
+            0.0,
+            0.5,
+            0.0,
+            0.0,
+            0.0,
+            2.0,
+            0.5,
+            9.81,
+            25.0,
+            0.0,
+            0.0,
+            (0 * 65536),
+            (0 * 65536),
+            0,
+        )
+    )
     # INPUTS: 5f
     parts.append(struct.pack("<5f", 0.7, 0.0, 0.05, 0.0, 0.0))
     # DRIVE: 4B 2f
@@ -42,18 +54,24 @@ def _build_outsim2_full(time_ms: int = 5000) -> bytes:
     parts.append(struct.pack("<2f", 1234.5, 200000.0))
     # WHEELS: 4 × (7f 4B 2f) = 4 × 40
     for i in range(4):
-        parts.append(struct.pack(
-            "<7f4B2f",
-            0.01 * (i + 1),       # susp_deflect
-            0.0,                  # steer
-            10.0, 5.0,            # x_force, y_force
-            1500.0 + 100.0 * i,   # vertical_load_n
-            50.0,                 # ang_vel
-            0.0,                  # lean
-            20, 128, 1, 0,        # air_temp, slip_fraction, touching, _pad
-            0.05 * (i + 1),
-            0.10 * (i + 1),
-        ))
+        parts.append(
+            struct.pack(
+                "<7f4B2f",
+                0.01 * (i + 1),  # susp_deflect
+                0.0,  # steer
+                10.0,
+                5.0,  # x_force, y_force
+                1500.0 + 100.0 * i,  # vertical_load_n
+                50.0,  # ang_vel
+                0.0,  # lean
+                20,
+                128,
+                1,
+                0,  # air_temp, slip_fraction, touching, _pad
+                0.05 * (i + 1),
+                0.10 * (i + 1),
+            )
+        )
     # EXTRA_1: 2f
     parts.append(struct.pack("<2f", 0.0, 0.0))
     return b"".join(parts)
@@ -83,13 +101,27 @@ def test_pending_by_time_add_outsim2_releases_with_outgauge() -> None:
 
     # Now feed an OutGauge with the same time stamp.
     from lfs_telemetry.telemetry.protocol.packets import OutGaugePacket
+
     og = OutGaugePacket(
-        time_ms=8000, car="FOX", flags=0, gear=4, player_id=0,
-        speed_ms=25.0, rpm=8500.0, turbo_bar=0.0, eng_temp_c=90.0,
-        fuel=0.5, oil_pressure_bar=4.5, oil_temp_c=95.0,
-        dash_lights=0, show_lights=0,
-        throttle=0.7, brake=0.0, clutch=0.0,
-        display1="", display2="",
+        time_ms=8000,
+        car="FOX",
+        flags=0,
+        gear=4,
+        player_id=0,
+        speed_ms=25.0,
+        rpm=8500.0,
+        turbo_bar=0.0,
+        eng_temp_c=90.0,
+        fuel=0.5,
+        oil_pressure_bar=4.5,
+        oil_temp_c=95.0,
+        dash_lights=0,
+        show_lights=0,
+        throttle=0.7,
+        brake=0.0,
+        clutch=0.0,
+        display1="",
+        display2="",
     )
     sample = buf.add_outgauge(og)
     assert sample is not None
@@ -106,15 +138,30 @@ def test_observe_sample_uses_real_wheel_loads() -> None:
     basic = _outsim2_to_basic(pkt2)
     assert basic is not None
     from lfs_telemetry.telemetry.protocol.packets import OutGaugePacket
+
     og = OutGaugePacket(
-        time_ms=basic.time_ms, car="FOX", flags=0, gear=4, player_id=0,
-        speed_ms=25.0, rpm=8500.0, turbo_bar=0.0, eng_temp_c=90.0,
-        fuel=0.5, oil_pressure_bar=4.5, oil_temp_c=95.0,
-        dash_lights=0, show_lights=0,
-        throttle=0.7, brake=0.0, clutch=0.0,
-        display1="", display2="",
+        time_ms=basic.time_ms,
+        car="FOX",
+        flags=0,
+        gear=4,
+        player_id=0,
+        speed_ms=25.0,
+        rpm=8500.0,
+        turbo_bar=0.0,
+        eng_temp_c=90.0,
+        fuel=0.5,
+        oil_pressure_bar=4.5,
+        oil_temp_c=95.0,
+        dash_lights=0,
+        show_lights=0,
+        throttle=0.7,
+        brake=0.0,
+        clutch=0.0,
+        display1="",
+        display2="",
     )
     from lfs_telemetry.telemetry.live import TelemetrySample
+
     sample = TelemetrySample(
         time_ms=basic.time_ms,
         outsim=basic,
@@ -135,15 +182,30 @@ def test_csv_roundtrip_preserves_wheels_and_context() -> None:
     basic = _outsim2_to_basic(pkt2)
     assert basic is not None
     from lfs_telemetry.telemetry.protocol.packets import OutGaugePacket
+
     og = OutGaugePacket(
-        time_ms=basic.time_ms, car="FOX", flags=0, gear=4, player_id=0,
-        speed_ms=25.0, rpm=8500.0, turbo_bar=0.0, eng_temp_c=90.0,
-        fuel=0.5, oil_pressure_bar=4.5, oil_temp_c=95.0,
-        dash_lights=0, show_lights=0,
-        throttle=0.7, brake=0.0, clutch=0.0,
-        display1="", display2="",
+        time_ms=basic.time_ms,
+        car="FOX",
+        flags=0,
+        gear=4,
+        player_id=0,
+        speed_ms=25.0,
+        rpm=8500.0,
+        turbo_bar=0.0,
+        eng_temp_c=90.0,
+        fuel=0.5,
+        oil_pressure_bar=4.5,
+        oil_temp_c=95.0,
+        dash_lights=0,
+        show_lights=0,
+        throttle=0.7,
+        brake=0.0,
+        clutch=0.0,
+        display1="",
+        display2="",
     )
     from lfs_telemetry.telemetry.live import TelemetrySample
+
     ctx = RaceContext()
     ctx.track = "BL1"
     ctx.weather = 2

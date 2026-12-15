@@ -102,8 +102,7 @@ def parse_raf_header(buf: bytes) -> RafHeader:
     """Parse the first :data:`_HEADER_SIZE` bytes of a RAF file."""
     if len(buf) < _HEADER_SIZE:
         raise ValueError(
-            f"RAF header truncated: got {len(buf)} bytes, "
-            f"need at least {_HEADER_SIZE}",
+            f"RAF header truncated: got {len(buf)} bytes, need at least {_HEADER_SIZE}",
         )
     if buf[:6] != _MAGIC:
         raise ValueError("not a RAF file (missing LFSRAF magic)")
@@ -120,8 +119,7 @@ def parse_raf_header(buf: bytes) -> RafHeader:
     num_blocks = struct.unpack_from("<i", buf, 20)[0]
     if block_size < _BLOCK_SIZE:
         raise ValueError(
-            f"RAF block_size {block_size} < expected {_BLOCK_SIZE}; "
-            "file is malformed or truncated",
+            f"RAF block_size {block_size} < expected {_BLOCK_SIZE}; file is malformed or truncated",
         )
     short_track_name = _cstr(buf[24:28])
     track_ruler_length_m = struct.unpack_from("<f", buf, 28)[0]
@@ -175,7 +173,9 @@ def parse_raf_header(buf: bytes) -> RafHeader:
 
 
 def _parse_data_block(
-    buf: bytes, off: int, header: RafHeader,
+    buf: bytes,
+    off: int,
+    header: RafHeader,
 ) -> dict[str, Any]:
     """Decode one fixed-size data block at ``buf[off:off+block_size]``."""
     throttle = struct.unpack_from("<f", buf, off + 0)[0]
@@ -198,7 +198,7 @@ def _parse_data_block(
     # Quantised G → m/s² (signed char * 20 means ±6 g range, see spec)
     accel_y = (lat_g_q / 20.0) * _G  # lateral (X = right)
     accel_x = (fwd_g_q / 20.0) * _G  # forward
-    accel_z = (up_g_q / 20.0) * _G   # vertical
+    accel_z = (up_g_q / 20.0) * _G  # vertical
 
     # Position scale: 1 m = 65536 in RAF
     pos_x = pos_x_q / 65536.0
@@ -318,7 +318,8 @@ def parse_raf(path: str | Path) -> tuple[RafHeader, list[dict[str, Any]]]:
 
 
 def split_into_laps(
-    header: RafHeader, rows: list[dict[str, Any]],
+    header: RafHeader,
+    rows: list[dict[str, Any]],
 ) -> list[list[dict[str, Any]]]:
     """Group samples into laps using the ``indexed_distance_m`` channel.
 
@@ -345,9 +346,7 @@ def split_into_laps(
             lap_start_time = int(row.get("time_ms", 0))
         # Anchor per-lap distance/time so each lap CSV starts at 0
         row = dict(row)
-        row["current_lap_dist_m"] = (
-            float(row.get("_car_distance_m", 0.0)) - lap_start_dist
-        )
+        row["current_lap_dist_m"] = float(row.get("_car_distance_m", 0.0)) - lap_start_dist
         row["time_ms"] = int(row.get("time_ms", 0)) - int(lap_start_time)
         laps[-1].append(row)
         prev_idx = cur_idx
@@ -449,7 +448,9 @@ def raf_to_lap_csvs(
         with csv_path.open("w", newline="", encoding="utf-8") as fp:
             fp.write(_SCHEMA_HEADER + "\n")
             writer = csv.DictWriter(
-                fp, fieldnames=_FIELDS, extrasaction="ignore",
+                fp,
+                fieldnames=_FIELDS,
+                extrasaction="ignore",
             )
             writer.writeheader()
             for row in lap:

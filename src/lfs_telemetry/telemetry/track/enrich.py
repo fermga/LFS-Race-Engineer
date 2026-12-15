@@ -24,6 +24,7 @@ Usage
 >>> profile = compute_profile(path)
 >>> df = enrich_dataframe(df, profile)
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -61,6 +62,7 @@ def _pins_for(smx_dir: _Path) -> dict[str, PinInfo]:
 @dataclass(slots=True)
 class TrackIndex:
     """KDTree over a profile's (X, Y) centerline."""
+
     profile: TrackProfile
     tree: cKDTree
 
@@ -77,8 +79,7 @@ class TrackIndex:
 
     def query(self, x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """Return (node_idx, distance_to_centerline) for each (x, y) point."""
-        pts = np.column_stack([np.asarray(x, dtype=float),
-                               np.asarray(y, dtype=float)])
+        pts = np.column_stack([np.asarray(x, dtype=float), np.asarray(y, dtype=float)])
         dist, idx = self.tree.query(pts, k=1)
         return idx.astype(np.int64), dist.astype(np.float64)
 
@@ -117,8 +118,7 @@ def enrich_dataframe(df: pd.DataFrame, profile: TrackProfile) -> pd.DataFrame:
         out["barrier_left_local"] = profile.barrier_left_m[idx_]
     if profile.barrier_right_m is not None:
         out["barrier_right_local"] = profile.barrier_right_m[idx_]
-    if (profile.barrier_left_m is not None
-            and profile.barrier_right_m is not None):
+    if profile.barrier_left_m is not None and profile.barrier_right_m is not None:
         out["margin_to_wall_m"] = np.minimum(
             profile.barrier_left_m[idx_], profile.barrier_right_m[idx_]
         )
@@ -127,14 +127,13 @@ def enrich_dataframe(df: pd.DataFrame, profile: TrackProfile) -> pd.DataFrame:
     return out
 
 
-def enrich_csv(in_csv: str | _Path,
-               profile: TrackProfile,
-               out_csv: str | _Path | None = None) -> _Path:
+def enrich_csv(
+    in_csv: str | _Path, profile: TrackProfile, out_csv: str | _Path | None = None
+) -> _Path:
     """Read *in_csv*, enrich with track columns, write to *out_csv* (or
     ``<stem>_enriched.csv`` next to it)."""
     in_p = _Path(in_csv)
-    out_p = (_Path(out_csv) if out_csv else
-             in_p.with_name(f"{in_p.stem}_enriched{in_p.suffix}"))
+    out_p = _Path(out_csv) if out_csv else in_p.with_name(f"{in_p.stem}_enriched{in_p.suffix}")
     df = pd.read_csv(in_p)
     enriched = enrich_dataframe(df, profile)
     enriched.to_csv(out_p, index=False)
@@ -149,13 +148,14 @@ def enrich_csv(in_csv: str | _Path,
 @dataclass(slots=True)
 class TrackSegment:
     """One physical segment of the track."""
+
     index: int
-    kind: str                # "straight" | "left" | "right" | "brake"
+    kind: str  # "straight" | "left" | "right" | "brake"
     s_start_m: float
     s_end_m: float
     length_m: float
     node_start: int
-    node_end: int            # inclusive
+    node_end: int  # inclusive
     mean_radius_m: float
     mean_slope_pct: float
     mean_curvature: float
@@ -183,7 +183,8 @@ def segment_track(
 
     n = len(s)
     kind_per_node = np.where(
-        np.abs(r) > straight_radius_m, "straight",
+        np.abs(r) > straight_radius_m,
+        "straight",
         np.where(k > 0, "left", "right"),
     )
 
@@ -201,9 +202,9 @@ def segment_track(
             length_m=float(s[j] - s[i]),
             node_start=int(i),
             node_end=int(j),
-            mean_radius_m=float(np.mean(r[i:j + 1])),
-            mean_slope_pct=float(np.mean(slope[i:j + 1])),
-            mean_curvature=float(np.mean(k[i:j + 1])),
+            mean_radius_m=float(np.mean(r[i : j + 1])),
+            mean_slope_pct=float(np.mean(slope[i : j + 1])),
+            mean_curvature=float(np.mean(k[i : j + 1])),
         )
         segments.append(seg)
         i = j + 1
@@ -223,9 +224,9 @@ def segment_track(
                 length_m=float(s[j1] - s[i0]),
                 node_start=i0,
                 node_end=j1,
-                mean_radius_m=float(np.mean(r[i0:j1 + 1])),
-                mean_slope_pct=float(np.mean(slope[i0:j1 + 1])),
-                mean_curvature=float(np.mean(k[i0:j1 + 1])),
+                mean_radius_m=float(np.mean(r[i0 : j1 + 1])),
+                mean_slope_pct=float(np.mean(slope[i0 : j1 + 1])),
+                mean_curvature=float(np.mean(k[i0 : j1 + 1])),
             )
         else:
             merged.append(seg)
@@ -233,18 +234,22 @@ def segment_track(
     # Re-index after merging.
     return [
         TrackSegment(
-            index=k_, kind=s_.kind,
-            s_start_m=s_.s_start_m, s_end_m=s_.s_end_m, length_m=s_.length_m,
-            node_start=s_.node_start, node_end=s_.node_end,
-            mean_radius_m=s_.mean_radius_m, mean_slope_pct=s_.mean_slope_pct,
+            index=k_,
+            kind=s_.kind,
+            s_start_m=s_.s_start_m,
+            s_end_m=s_.s_end_m,
+            length_m=s_.length_m,
+            node_start=s_.node_start,
+            node_end=s_.node_end,
+            mean_radius_m=s_.mean_radius_m,
+            mean_slope_pct=s_.mean_slope_pct,
             mean_curvature=s_.mean_curvature,
         )
         for k_, s_ in enumerate(merged)
     ]
 
 
-def assign_segment(df_enriched: pd.DataFrame,
-                   segments: list[TrackSegment]) -> pd.DataFrame:
+def assign_segment(df_enriched: pd.DataFrame, segments: list[TrackSegment]) -> pd.DataFrame:
     """Add a ``segment_id`` column to an enriched DataFrame.
 
     Assignment is by ``track_node`` index, which is robust regardless of how
@@ -263,8 +268,8 @@ def assign_segment(df_enriched: pd.DataFrame,
     seg_id_lut = np.full(max_node, -1, dtype=np.int64)
     seg_kind_lut = np.empty(max_node, dtype=object)
     for seg in segments:
-        seg_id_lut[seg.node_start:seg.node_end + 1] = seg.index
-        seg_kind_lut[seg.node_start:seg.node_end + 1] = seg.kind
+        seg_id_lut[seg.node_start : seg.node_end + 1] = seg.index
+        seg_kind_lut[seg.node_start : seg.node_end + 1] = seg.kind
 
     nodes = df_enriched["track_node"].to_numpy()
     nodes = np.clip(nodes, 0, max_node - 1)
@@ -283,10 +288,11 @@ def assign_segment(df_enriched: pd.DataFrame,
 @dataclass(slots=True)
 class TrackMatch:
     """Result of an auto-detection lookup against the LFS smx directory."""
-    name: str                # short variant name (e.g. "BL1")
-    source: str              # "ctx_track" | "bbox" | "centroid"
-    score: float             # mean nearest-neighbour distance (m); lower=better
-    confidence: str          # "high" | "medium" | "low"
+
+    name: str  # short variant name (e.g. "BL1")
+    source: str  # "ctx_track" | "bbox" | "centroid"
+    score: float  # mean nearest-neighbour distance (m); lower=better
+    confidence: str  # "high" | "medium" | "low"
     candidates: list[tuple[str, float]]  # (name, score) sorted by score asc
 
 
@@ -338,8 +344,11 @@ def detect_track(
         pth_file = smx / f"{ctx_name}.pth"
         if pth_file.exists() or not require_pth:
             return TrackMatch(
-                name=ctx_name, source="ctx_track",
-                score=0.0, confidence="high", candidates=[(ctx_name, 0.0)],
+                name=ctx_name,
+                source="ctx_track",
+                score=0.0,
+                confidence="high",
+                candidates=[(ctx_name, 0.0)],
             )
 
     # --- Step 2: spatial match against every PTH --------------------------
@@ -349,7 +358,7 @@ def detect_track(
     xy = df[["pos_x", "pos_y"]].to_numpy(dtype=float)
     # Filter out all-zero / sentinel rows.
     finite = np.isfinite(xy).all(axis=1)
-    nonzero = (np.abs(xy).sum(axis=1) > 1e-6)
+    nonzero = np.abs(xy).sum(axis=1) > 1e-6
     xy = xy[finite & nonzero]
     if len(xy) < 4:
         return None
@@ -369,8 +378,7 @@ def detect_track(
         x_med = float(np.median(xy[:, 0]))
         y_med = float(np.median(xy[:, 1]))
         candidate_envs = {
-            env for env, info in pins.items()
-            if info.contains_xy(x_med, y_med, margin_m=50.0)
+            env for env, info in pins.items() if info.contains_xy(x_med, y_med, margin_m=50.0)
         }
         if not candidate_envs:
             candidate_envs = None  # no env matched -> don't filter
@@ -414,7 +422,9 @@ def detect_track(
         confidence = "low"
 
     return TrackMatch(
-        name=best_name, source="bbox",
-        score=best_score, confidence=confidence,
+        name=best_name,
+        source="bbox",
+        score=best_score,
+        confidence=confidence,
         candidates=scores[:5],
     )

@@ -38,45 +38,47 @@ def qapp():
 @pytest.fixture()
 def source(qapp):
     src = LiveDataSource()
-    src.snapshot.update({
-        "speed_kmh": 142.7,
-        "gear": 4,
-        "rpm": 7250,
-        "rpm_max": 9500,
-        "throttle": 0.8,
-        "brake": 0.1,
-        "clutch": 0.0,
-        "fuel_pct": 0.72,
-        "fuel_laps_remaining": 12.4,
-        "position": 3,
-        "num_players": 16,
-        "gap_ahead_s": 1.234,
-        "gap_behind_s": 0.567,
-        "flags": 0,
-        "pit_limiter": False,
-        "tc_active": False,
-        "abs_active": False,
-        "g_lat": 1.2,
-        "g_lon": -0.5,
-        "g_vert": 1.0,
-        "lap_num": 7,
-        "lap_total": 20,
-        "lap_time_ms": 92345,
-        "last_lap_ms": 91876,
-        "best_lap_ms": 91500,
-        "delta_pb_ms": -469,
-        "delta_speed_kmh": 2.3,
-        "tyre_temp_fl_c": 92.0,
-        "tyre_temp_fr_c": 95.0,
-        "tyre_temp_rl_c": 88.0,
-        "tyre_temp_rr_c": 89.0,
-        "tyre_wear_fl": 0.18,
-        "tyre_wear_fr": 0.19,
-        "tyre_wear_rl": 0.22,
-        "tyre_wear_rr": 0.21,
-        "session_clock_ms": 1234567,
-        "session_remaining_ms": 600000,
-    })
+    src.snapshot.update(
+        {
+            "speed_kmh": 142.7,
+            "gear": 4,
+            "rpm": 7250,
+            "rpm_max": 9500,
+            "throttle": 0.8,
+            "brake": 0.1,
+            "clutch": 0.0,
+            "fuel_pct": 0.72,
+            "fuel_laps_remaining": 12.4,
+            "position": 3,
+            "num_players": 16,
+            "gap_ahead_s": 1.234,
+            "gap_behind_s": 0.567,
+            "flags": 0,
+            "pit_limiter": False,
+            "tc_active": False,
+            "abs_active": False,
+            "g_lat": 1.2,
+            "g_lon": -0.5,
+            "g_vert": 1.0,
+            "lap_num": 7,
+            "lap_total": 20,
+            "lap_time_ms": 92345,
+            "last_lap_ms": 91876,
+            "best_lap_ms": 91500,
+            "delta_pb_ms": -469,
+            "delta_speed_kmh": 2.3,
+            "tyre_temp_fl_c": 92.0,
+            "tyre_temp_fr_c": 95.0,
+            "tyre_temp_rl_c": 88.0,
+            "tyre_temp_rr_c": 89.0,
+            "tyre_wear_fl": 0.18,
+            "tyre_wear_fr": 0.19,
+            "tyre_wear_rl": 0.22,
+            "tyre_wear_rr": 0.21,
+            "session_clock_ms": 1234567,
+            "session_remaining_ms": 600000,
+        }
+    )
     return src
 
 
@@ -119,10 +121,7 @@ def test_window_constructs_and_renders(source, cls):
 
 def test_all_public_window_classes_listed():
     """Guard: every public *Window symbol re-exported is covered above."""
-    exported = {
-        name for name in lm.__all__
-        if name.endswith("Window") and not name.startswith("_")
-    }
+    exported = {name for name in lm.__all__ if name.endswith("Window") and not name.startswith("_")}
     covered = {cls.__name__ for cls in WINDOW_CLASSES}
     missing = exported - covered
     assert not missing, f"uncovered window classes: {sorted(missing)}"

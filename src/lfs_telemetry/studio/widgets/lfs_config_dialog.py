@@ -4,6 +4,7 @@ It can either patch ``cfg.txt`` automatically once the user points us to
 their LFS install folder, or simply display the manual snippet to paste
 into the file by hand.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -83,7 +84,8 @@ class LfsConfigDialog(QDialog):
         # ---- Action row ----------------------------------------------
         actions_row = QHBoxLayout()
         self._patch_btn = QPushButton(
-            tr("Patch cfg.txt automatically"), self,
+            tr("Patch cfg.txt automatically"),
+            self,
         )
         self._patch_btn.clicked.connect(self._on_patch)
         actions_row.addWidget(self._patch_btn)
@@ -131,7 +133,9 @@ class LfsConfigDialog(QDialog):
     def _on_browse(self) -> None:
         start = self._path_edit.text().strip() or str(Path.home())
         chosen = QFileDialog.getExistingDirectory(
-            self, tr("Select LFS install folder"), start,
+            self,
+            tr("Select LFS install folder"),
+            start,
         )
         if chosen:
             self._path_edit.setText(chosen)
@@ -146,14 +150,16 @@ class LfsConfigDialog(QDialog):
         text = self._path_edit.text().strip()
         if not text:
             QMessageBox.warning(
-                self, tr("Configure LFS"),
+                self,
+                tr("Configure LFS"),
                 tr("Please choose your LFS install folder first."),
             )
             return
         lfs_dir = Path(text)
         if not is_valid_lfs_dir(lfs_dir):
             QMessageBox.warning(
-                self, tr("Configure LFS"),
+                self,
+                tr("Configure LFS"),
                 tr(
                     "{path}\n\nDoes not look like an LFS install folder "
                     "(no LFS.exe or cfg.txt found).",
@@ -168,7 +174,8 @@ class LfsConfigDialog(QDialog):
             return
         except OSError as exc:
             QMessageBox.critical(
-                self, tr("Configure LFS"),
+                self,
+                tr("Configure LFS"),
                 tr(
                     "Could not write cfg.txt:\n\n{error}\n\n"
                     "Make sure LFS is closed and that the file is not "
@@ -181,9 +188,9 @@ class LfsConfigDialog(QDialog):
         self._settings.setValue(_KEY_LFS_DIR, str(lfs_dir))
 
         QMessageBox.information(
-            self, tr("Configure LFS"),
-            result.summary_text()
-            + tr("\n\nDone. Launch LFS and enter a session."),
+            self,
+            tr("Configure LFS"),
+            result.summary_text() + tr("\n\nDone. Launch LFS and enter a session."),
         )
         self._refresh_status()
 
@@ -223,9 +230,7 @@ class LfsConfigDialog(QDialog):
             self._patch_btn.setEnabled(False)
             return
         self._status_label.setText(
-            "<span style='color:#27ae60'>"
-            + tr("Ready: {cfg}").format(cfg=cfg)
-            + "</span>",
+            "<span style='color:#27ae60'>" + tr("Ready: {cfg}").format(cfg=cfg) + "</span>",
         )
         self._patch_btn.setEnabled(True)
 

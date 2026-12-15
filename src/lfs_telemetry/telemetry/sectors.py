@@ -68,22 +68,20 @@ def _lap_distance_time(lap: LapTelemetry) -> tuple[np.ndarray, np.ndarray]:
 class Sector:
     """One sector of a lap, in distance and time."""
 
-    index: int          # 0-based sector index
-    start_d_m: float    # distance from line at sector start (m)
-    end_d_m: float      # distance from line at sector end (m)
-    start_t_s: float    # time from line at sector start (s, may be negative)
-    end_t_s: float      # time from line at sector end (s)
+    index: int  # 0-based sector index
+    start_d_m: float  # distance from line at sector start (m)
+    end_d_m: float  # distance from line at sector end (m)
+    start_t_s: float  # time from line at sector start (s, may be negative)
+    end_t_s: float  # time from line at sector end (s)
 
     def __post_init__(self) -> None:
         if self.end_d_m < self.start_d_m:
             raise ValueError(
-                f"Sector {self.index}: end_d_m ({self.end_d_m}) < "
-                f"start_d_m ({self.start_d_m})"
+                f"Sector {self.index}: end_d_m ({self.end_d_m}) < start_d_m ({self.start_d_m})"
             )
         if self.end_t_s < self.start_t_s:
             raise ValueError(
-                f"Sector {self.index}: end_t_s ({self.end_t_s}) < "
-                f"start_t_s ({self.start_t_s})"
+                f"Sector {self.index}: end_t_s ({self.end_t_s}) < start_t_s ({self.start_t_s})"
             )
 
     @property
@@ -161,8 +159,7 @@ def sector_times_s(
     n_equal: int = 3,
 ) -> list[float]:
     """Convenience: just the per-sector durations (s)."""
-    return [s.time_s for s in lap_sectors(
-        lap, boundaries_m=boundaries_m, n_equal=n_equal)]
+    return [s.time_s for s in lap_sectors(lap, boundaries_m=boundaries_m, n_equal=n_equal)]
 
 
 def insim_split_distances_m(lap: LapTelemetry) -> list[float]:
@@ -179,9 +176,7 @@ def insim_split_distances_m(lap: LapTelemetry) -> list[float]:
     if d.size < 2:
         return []
     out: list[float] = []
-    for col in ("ctx_view_last_split1_ms",
-                "ctx_view_last_split2_ms",
-                "ctx_view_last_split3_ms"):
+    for col in ("ctx_view_last_split1_ms", "ctx_view_last_split2_ms", "ctx_view_last_split3_ms"):
         if col not in df.columns:
             continue
         try:

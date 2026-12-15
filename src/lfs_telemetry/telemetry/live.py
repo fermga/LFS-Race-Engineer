@@ -78,15 +78,11 @@ class _PendingByTime:
     pending: dict[int, TelemetrySample] = field(default_factory=dict)
 
     def add_outsim(self, pkt: OutSimPacket) -> TelemetrySample | None:
-        sample = self.pending.setdefault(
-            pkt.time_ms, TelemetrySample(pkt.time_ms)
-        )
+        sample = self.pending.setdefault(pkt.time_ms, TelemetrySample(pkt.time_ms))
         sample.outsim = pkt
         return self._maybe_release(sample)
 
-    def add_outsim2(
-        self, pkt: OutSimPack2, basic: OutSimPacket
-    ) -> TelemetrySample | None:
+    def add_outsim2(self, pkt: OutSimPack2, basic: OutSimPacket) -> TelemetrySample | None:
         time_ms = basic.time_ms
         sample = self.pending.setdefault(time_ms, TelemetrySample(time_ms))
         sample.outsim = basic
@@ -94,15 +90,11 @@ class _PendingByTime:
         return self._maybe_release(sample)
 
     def add_outgauge(self, pkt: OutGaugePacket) -> TelemetrySample | None:
-        sample = self.pending.setdefault(
-            pkt.time_ms, TelemetrySample(pkt.time_ms)
-        )
+        sample = self.pending.setdefault(pkt.time_ms, TelemetrySample(pkt.time_ms))
         sample.outgauge = pkt
         return self._maybe_release(sample)
 
-    def _maybe_release(
-        self, sample: TelemetrySample
-    ) -> TelemetrySample | None:
+    def _maybe_release(self, sample: TelemetrySample) -> TelemetrySample | None:
         if sample.is_complete:
             self.pending.pop(sample.time_ms, None)
             self._evict_old(sample.time_ms)
@@ -149,9 +141,7 @@ class LiveTelemetry:
         self.insim_request_nlp = insim_request_nlp
         self.insim_mci_interval_ms = insim_mci_interval_ms
         self.insim_nlp_interval_ms = insim_nlp_interval_ms
-        self.insim_connect_retry_interval_s = float(
-            insim_connect_retry_interval_s
-        )
+        self.insim_connect_retry_interval_s = float(insim_connect_retry_interval_s)
         self._queue: asyncio.Queue[TelemetrySample] = asyncio.Queue(queue_size)
         self._buffer = _PendingByTime(window_ms=join_window_ms)
         self._tasks: list[asyncio.Task] = []

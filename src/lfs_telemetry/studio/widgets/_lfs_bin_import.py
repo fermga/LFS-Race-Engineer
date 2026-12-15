@@ -9,6 +9,7 @@ It also exposes :func:`launch_lfs_programmer_mode`, a one-click helper
 that spawns ``LFS.exe /prog`` so the user can save the bin from inside
 the simulator without going to the command line.
 """
+
 from __future__ import annotations
 
 import subprocess
@@ -32,7 +33,8 @@ def import_bins_from_lfs_folder(parent: QWidget) -> int:
     bins = find_lfs_car_info_bins(lfs_dir)
     if not bins:
         QMessageBox.information(
-            parent, "Import from LFS folder",
+            parent,
+            "Import from LFS folder",
             f"No <code>*_CAR_info.bin</code> files were found in "
             f"<code>{lfs_dir / 'data'}</code>.<br><br>"
             "Click <b>Generate CAR_info.bin (LFS)…</b> to launch LFS"
@@ -53,17 +55,14 @@ def import_bins_from_lfs_folder(parent: QWidget) -> int:
             f"<code>{user_car_info_bin_dir()}</code>:<br>{keys}"
         )
     if failed:
-        details = "<br>".join(
-            f"\u2022 {p.name}: {msg}" for p, msg in failed
-        )
-        parts.append(
-            f"<br><b>{len(failed)}</b> file(s) could not be imported:"
-            f"<br>{details}"
-        )
+        details = "<br>".join(f"\u2022 {p.name}: {msg}" for p, msg in failed)
+        parts.append(f"<br><b>{len(failed)}</b> file(s) could not be imported:<br>{details}")
     if not parts:
         parts.append("Nothing to import.")
     QMessageBox.information(
-        parent, "Import from LFS folder", "<br>".join(parts),
+        parent,
+        "Import from LFS folder",
+        "<br>".join(parts),
     )
     return len(imported)
 
@@ -82,7 +81,8 @@ def launch_lfs_programmer_mode(parent: QWidget) -> bool:
     exe = lfs_exe(lfs_dir)
     if not exe.is_file():
         QMessageBox.warning(
-            parent, "Generate CAR_info.bin",
+            parent,
+            "Generate CAR_info.bin",
             f"<code>{exe}</code> not found.<br>"
             "The configured LFS folder no longer contains LFS.exe.",
         )
@@ -95,13 +95,14 @@ def launch_lfs_programmer_mode(parent: QWidget) -> bool:
         )
     except OSError as exc:
         QMessageBox.critical(
-            parent, "Generate CAR_info.bin",
-            f"Could not launch LFS:<br><code>{type(exc).__name__}:"
-            f" {exc}</code>",
+            parent,
+            "Generate CAR_info.bin",
+            f"Could not launch LFS:<br><code>{type(exc).__name__}: {exc}</code>",
         )
         return False
     QMessageBox.information(
-        parent, "Generate CAR_info.bin",
+        parent,
+        "Generate CAR_info.bin",
         "LFS is starting in <b>Programmer Mode</b>.<br><br>"
         "For each car you want to advise on:<br>"
         "&nbsp;1. Pick the car in Single Player.<br>"

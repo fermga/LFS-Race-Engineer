@@ -71,10 +71,12 @@ class _WheelHistogramPlot(QWidget):
         self._plot.setMouseEnabled(x=False, y=False)
         self._plot.setTitle(
             tr("Damper velocity {corner}").format(corner=corner),
-            color=TEXT_COLOR, size="9pt",
+            color=TEXT_COLOR,
+            size="9pt",
         )
         self._plot.getAxis("left").setLabel(
-            tr("samples"), color=MUTED_COLOR,
+            tr("samples"),
+            color=MUTED_COLOR,
         )
         self._plot.getAxis("bottom").setLabel("m/s", color=MUTED_COLOR)
         for ax in ("left", "bottom"):
@@ -88,9 +90,7 @@ class _WheelHistogramPlot(QWidget):
 
         self._summary = QLabel("—", self)
         self._summary.setTextFormat(Qt.TextFormat.RichText)
-        self._summary.setStyleSheet(
-            f"color:{TEXT_COLOR}; padding:2px 6px;"
-        )
+        self._summary.setStyleSheet(f"color:{TEXT_COLOR}; padding:2px 6px;")
         self._color = color
 
         layout = QVBoxLayout(self)
@@ -127,11 +127,12 @@ class _WheelHistogramPlot(QWidget):
         light = base.lighter(140).name()
         brushes = []
         for x in hist.bins:
-            brushes.append(self._color if abs(x) > hist.low_speed_boundary_mps
-                           else light)
+            brushes.append(self._color if abs(x) > hist.low_speed_boundary_mps else light)
         self._bars = pg.BarGraphItem(
-            x=hist.bins, height=hist.counts.astype(float),
-            width=width, brushes=brushes,
+            x=hist.bins,
+            height=hist.counts.astype(float),
+            width=width,
+            brushes=brushes,
             pen=pg.mkPen(0, 0, 0, 0),
         )
         self._plot.addItem(self._bars)
@@ -139,10 +140,14 @@ class _WheelHistogramPlot(QWidget):
         # Low-speed boundary markers.
         bnd_pen = pg.mkPen(MUTED_COLOR, width=1, style=Qt.PenStyle.DashLine)
         self._low_left = pg.InfiniteLine(
-            pos=-hist.low_speed_boundary_mps, angle=90, pen=bnd_pen,
+            pos=-hist.low_speed_boundary_mps,
+            angle=90,
+            pen=bnd_pen,
         )
         self._low_right = pg.InfiniteLine(
-            pos=hist.low_speed_boundary_mps, angle=90, pen=bnd_pen,
+            pos=hist.low_speed_boundary_mps,
+            angle=90,
+            pen=bnd_pen,
         )
         self._plot.addItem(self._low_left)
         self._plot.addItem(self._low_right)
@@ -158,18 +163,23 @@ class _WheelHistogramPlot(QWidget):
 
         # Compare lap overlay as a thin stepped outline.
         if compare is not None and compare.bins.size:
-            cpen = pg.mkPen(COMPARE_OUTLINE_COLOR, width=1.5,
-                            style=Qt.PenStyle.DashLine)
+            cpen = pg.mkPen(COMPARE_OUTLINE_COLOR, width=1.5, style=Qt.PenStyle.DashLine)
             # Build a stepped curve aligned with bin centres.
-            x_edges = np.concatenate([
-                compare.bins - compare.bin_width_mps / 2.0,
-                compare.bins[-1:] + compare.bin_width_mps / 2.0,
-            ])
-            y_step = np.concatenate([compare.counts.astype(float),
-                                     compare.counts[-1:].astype(float)])
+            x_edges = np.concatenate(
+                [
+                    compare.bins - compare.bin_width_mps / 2.0,
+                    compare.bins[-1:] + compare.bin_width_mps / 2.0,
+                ]
+            )
+            y_step = np.concatenate(
+                [compare.counts.astype(float), compare.counts[-1:].astype(float)]
+            )
             self._compare_curve = pg.PlotDataItem(
-                x_edges, y_step, pen=cpen,
-                stepMode="left", antialias=True,
+                x_edges,
+                y_step,
+                pen=cpen,
+                stepMode="left",
+                antialias=True,
             )
             self._compare_curve.setZValue(5)
             self._plot.addItem(self._compare_curve)
@@ -271,9 +281,7 @@ class DampersTab(QWidget):
     def _on_laps_selected(self, paths: list[Path]) -> None:
         self._requested = list(paths)
         keep = set(paths)
-        self._loaded = {
-            p: lap for p, lap in self._loaded.items() if p in keep
-        }
+        self._loaded = {p: lap for p, lap in self._loaded.items() if p in keep}
         if not paths:
             self._caption.setText(tr("No lap loaded."))
             self._clear_tiles()
@@ -307,7 +315,8 @@ class DampersTab(QWidget):
 
     def _clear_tiles(self) -> None:
         empty = damper_histogram(
-            np.zeros(0), low_speed_mps=self._low_speed_mps,
+            np.zeros(0),
+            low_speed_mps=self._low_speed_mps,
             bin_width_mps=self._bin_width_mps,
             max_abs_mps=self._max_abs_mps,
         )
@@ -322,12 +331,8 @@ class DampersTab(QWidget):
         if lap is None:
             return
         # Optional compare lap.
-        compare_path: Path | None = (
-            self._requested[1] if len(self._requested) >= 2 else None
-        )
-        compare_lap = (
-            self._loaded.get(compare_path) if compare_path else None
-        )
+        compare_path: Path | None = self._requested[1] if len(self._requested) >= 2 else None
+        compare_lap = self._loaded.get(compare_path) if compare_path else None
         df_b = compare_lap.enriched if compare_lap is not None else None
         df = lap.enriched
         missing = []
@@ -356,7 +361,8 @@ class DampersTab(QWidget):
         if missing:
             self._caption.setText(
                 tr("{name} \u2014 missing damper data for: {wheels}").format(
-                    name=first.name, wheels=", ".join(missing),
+                    name=first.name,
+                    wheels=", ".join(missing),
                 ),
             )
         else:

@@ -39,7 +39,7 @@ class CaptureInfo:
     lap_time_s: float | None
     distance_m: float | None
     file_size_bytes: int
-    mtime: float           # POSIX timestamp (file modification time)
+    mtime: float  # POSIX timestamp (file modification time)
 
     def as_dict(self) -> dict[str, Any]:
         d = asdict(self)
@@ -111,9 +111,15 @@ def inspect_capture(path: str | Path) -> CaptureInfo | None:
             first = next(reader, None)
             if first is None:
                 info = CaptureInfo(
-                    path=path, schema_version=schema, car=None, track=None,
-                    samples=0, lap_time_s=None, distance_m=None,
-                    file_size_bytes=stat.st_size, mtime=stat.st_mtime,
+                    path=path,
+                    schema_version=schema,
+                    car=None,
+                    track=None,
+                    samples=0,
+                    lap_time_s=None,
+                    distance_m=None,
+                    file_size_bytes=stat.st_size,
+                    mtime=stat.st_mtime,
                 )
                 _INSPECT_CACHE[cache_key] = info
                 return info
@@ -209,6 +215,7 @@ def captures_to_dataframe(items: Iterable[CaptureInfo]):
     Imported lazily so :mod:`pandas` is not required just for the scan.
     """
     import pandas as pd  # local import keeps catalog dependency-light
+
     return pd.DataFrame([i.as_dict() for i in items])
 
 

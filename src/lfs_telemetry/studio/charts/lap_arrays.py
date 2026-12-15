@@ -62,7 +62,10 @@ class LapArrayCache:
         return arr
 
     def xy_decimated(
-        self, lap, column: str, axis_kind: str,
+        self,
+        lap,
+        column: str,
+        axis_kind: str,
     ) -> tuple[np.ndarray, np.ndarray]:
         x = self.x(lap, axis_kind)
         key = (id(lap), column, axis_kind, x.size)

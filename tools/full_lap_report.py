@@ -8,6 +8,7 @@ real lap recording.
 Usage:
     python tools/full_lap_report.py stint_bl1_fbm_lap01.csv reports/
 """
+
 from __future__ import annotations
 
 import json
@@ -42,9 +43,11 @@ def _stats(s: pd.Series) -> dict:
 def _fmt_row(name: str, st: dict) -> str:
     if st["n"] == 0:
         return f"| `{name}` | — | — | — | — | — | — | — |"
-    return (f"| `{name}` | {st['n']} | {st['min']:.4g} | {st['max']:.4g} "
-            f"| {st['mean']:.4g} | {st['std']:.4g} "
-            f"| {st['p05']:.4g} | {st['p95']:.4g} |")
+    return (
+        f"| `{name}` | {st['n']} | {st['min']:.4g} | {st['max']:.4g} "
+        f"| {st['mean']:.4g} | {st['std']:.4g} "
+        f"| {st['p05']:.4g} | {st['p95']:.4g} |"
+    )
 
 
 def _section(title: str, df: pd.DataFrame, cols: list[str]) -> tuple[str, dict]:
@@ -52,7 +55,7 @@ def _section(title: str, df: pd.DataFrame, cols: list[str]) -> tuple[str, dict]:
     missing = [c for c in cols if c not in df.columns]
     lines = [f"### {title}", ""]
     if missing:
-        lines.append(f"_Missing in capture: {', '.join('`'+c+'`' for c in missing)}_")
+        lines.append(f"_Missing in capture: {', '.join('`' + c + '`' for c in missing)}_")
         lines.append("")
     if present:
         lines.append("| channel | n | min | max | mean | std | p05 | p95 |")
@@ -88,7 +91,8 @@ def main(csv_path: str, out_dir: str) -> int:
     sample_hz = 1.0 / dt_med if dt_med > 0 else float("nan")
     dist_m = (
         float(df["current_lap_dist_m"].max() - df["current_lap_dist_m"].min())
-        if "current_lap_dist_m" in df.columns else float("nan")
+        if "current_lap_dist_m" in df.columns
+        else float("nan")
     )
 
     # Derived enrichment.
@@ -96,51 +100,97 @@ def main(csv_path: str, out_dir: str) -> int:
     n_derived = len(rich.columns) - len(df.columns)
 
     # Section catalogues.
-    chassis = ["time_ms", "speed_ms", "rpm", "gear",
-               "ang_vel_x", "ang_vel_y", "ang_vel_z",
-               "heading", "pitch", "roll",
-               "accel_x", "accel_y", "accel_z",
-               "vel_x", "vel_y", "vel_z",
-               "pos_x", "pos_y", "pos_z",
-               "current_lap_dist_m", "indexed_distance_m"]
-    inputs = ["throttle", "brake", "clutch",
-              "input_throttle", "input_brake", "input_steer",
-              "input_clutch", "input_handbrake",
-              "steer_torque_nm", "engine_ang_vel_rads",
-              "max_torque_at_vel_nm"]
-    engine = ["fuel", "eng_temp_c", "oil_temp_c",
-              "oil_pressure_bar", "turbo_bar"]
+    chassis = [
+        "time_ms",
+        "speed_ms",
+        "rpm",
+        "gear",
+        "ang_vel_x",
+        "ang_vel_y",
+        "ang_vel_z",
+        "heading",
+        "pitch",
+        "roll",
+        "accel_x",
+        "accel_y",
+        "accel_z",
+        "vel_x",
+        "vel_y",
+        "vel_z",
+        "pos_x",
+        "pos_y",
+        "pos_z",
+        "current_lap_dist_m",
+        "indexed_distance_m",
+    ]
+    inputs = [
+        "throttle",
+        "brake",
+        "clutch",
+        "input_throttle",
+        "input_brake",
+        "input_steer",
+        "input_clutch",
+        "input_handbrake",
+        "steer_torque_nm",
+        "engine_ang_vel_rads",
+        "max_torque_at_vel_nm",
+    ]
+    engine = ["fuel", "eng_temp_c", "oil_temp_c", "oil_pressure_bar", "turbo_bar"]
     dash = ["og_flags", "dash_lights", "show_lights", "og_player_id"]
     wheel_cols = []
     for c in WHEEL_ORDER:
-        wheel_cols += [f"wheel_{c}_susp_deflect_m",
-                       f"wheel_{c}_vertical_load_n",
-                       f"wheel_{c}_slip_ratio",
-                       f"wheel_{c}_tan_slip_angle",
-                       f"wheel_{c}_x_force_n",
-                       f"wheel_{c}_y_force_n",
-                       f"wheel_{c}_ang_vel_rads",
-                       f"wheel_{c}_lean_rel_road_rad",
-                       f"wheel_{c}_air_temp_c",
-                       f"wheel_{c}_slip_fraction",
-                       f"wheel_{c}_touching",
-                       f"wheel_{c}_steer_rad"]
-    derived_chassis = ["yaw_rate_rads", "yaw_rate_theoretical_rads",
-                       "understeer_index", "beta_rad", "beta_deg"]
-    derived_load = ["transfer_long_n_theoretical", "transfer_lat_n_theoretical",
-                    "transfer_long_n_real", "transfer_lat_n_real",
-                    "load_total_n", "load_front_frac",
-                    "load_left_frac", "load_diag_fl_rr_frac"]
+        wheel_cols += [
+            f"wheel_{c}_susp_deflect_m",
+            f"wheel_{c}_vertical_load_n",
+            f"wheel_{c}_slip_ratio",
+            f"wheel_{c}_tan_slip_angle",
+            f"wheel_{c}_x_force_n",
+            f"wheel_{c}_y_force_n",
+            f"wheel_{c}_ang_vel_rads",
+            f"wheel_{c}_lean_rel_road_rad",
+            f"wheel_{c}_air_temp_c",
+            f"wheel_{c}_slip_fraction",
+            f"wheel_{c}_touching",
+            f"wheel_{c}_steer_rad",
+        ]
+    derived_chassis = [
+        "yaw_rate_rads",
+        "yaw_rate_theoretical_rads",
+        "understeer_index",
+        "beta_rad",
+        "beta_deg",
+    ]
+    derived_load = [
+        "transfer_long_n_theoretical",
+        "transfer_lat_n_theoretical",
+        "transfer_long_n_real",
+        "transfer_lat_n_real",
+        "load_total_n",
+        "load_front_frac",
+        "load_left_frac",
+        "load_diag_fl_rr_frac",
+    ]
     derived_friction = [f"friction_use_{c}" for c in WHEEL_ORDER]
     derived_work = [f"tyre_work_w_{c}" for c in WHEEL_ORDER]
     derived_brake = ["brake_bias_front_real"]
-    derived_dash = ["dl_shift_light", "dl_handbrake", "dl_pit_limiter",
-                    "dl_tc_active", "dl_oil_warn", "dl_battery_warn",
-                    "dl_abs_active"]
+    derived_dash = [
+        "dl_shift_light",
+        "dl_handbrake",
+        "dl_pit_limiter",
+        "dl_tc_active",
+        "dl_oil_warn",
+        "dl_battery_warn",
+        "dl_abs_active",
+    ]
     derived_ffb = ["ffb_load_pct"]
-    derived_smooth = ["steer_rate_rads", "steer_reversal_rate_hz",
-                      "throttle_rate_per_s", "brake_rate_per_s",
-                      "overlap_brake_throttle"]
+    derived_smooth = [
+        "steer_rate_rads",
+        "steer_reversal_rate_hz",
+        "throttle_rate_per_s",
+        "brake_rate_per_s",
+        "overlap_brake_throttle",
+    ]
     ctx = [c for c in df.columns if c.startswith("ctx_")]
 
     # Build sections.
@@ -169,13 +219,16 @@ def main(csv_path: str, out_dir: str) -> int:
     avg_speed = float(df["speed_ms"].mean()) if "speed_ms" in df.columns else float("nan")
     top_speed = float(df["speed_ms"].max()) if "speed_ms" in df.columns else float("nan")
     max_brake = float(df["brake"].max()) if "brake" in df.columns else float("nan")
-    max_long_g = (float(df["accel_x"].abs().max()) / spec.g
-                  if "accel_x" in df.columns else float("nan"))
-    max_lat_g = (float(df["accel_y"].abs().max()) / spec.g
-                 if "accel_y" in df.columns else float("nan"))
+    max_long_g = (
+        float(df["accel_x"].abs().max()) / spec.g if "accel_x" in df.columns else float("nan")
+    )
+    max_lat_g = (
+        float(df["accel_y"].abs().max()) / spec.g if "accel_y" in df.columns else float("nan")
+    )
     max_friction = {
         c: float(rich[f"friction_use_{c}"].max())
-        for c in WHEEL_ORDER if f"friction_use_{c}" in rich.columns
+        for c in WHEEL_ORDER
+        if f"friction_use_{c}" in rich.columns
     }
     coverage_total = len(df.columns)
     coverage_pct = 100.0 * coverage_total / 95.0  # 95 = max canonical schema width
@@ -192,10 +245,10 @@ def main(csv_path: str, out_dir: str) -> int:
         f"μ_lat={spec.mu_lat}, μ_long={spec.mu_long}, drive={spec.driven}) |",
         f"| Rows | {n_rows:,} |",
         f"| Duration | {duration_s:.2f} s |",
-        f"| Sample rate | {sample_hz:.1f} Hz (median Δt = {dt_med*1000:.1f} ms) |",
+        f"| Sample rate | {sample_hz:.1f} Hz (median Δt = {dt_med * 1000:.1f} ms) |",
         f"| Lap distance | {dist_m:.1f} m |",
-        f"| Avg speed | {avg_speed:.2f} m/s ({avg_speed*3.6:.1f} km/h) |",
-        f"| Top speed | {top_speed:.2f} m/s ({top_speed*3.6:.1f} km/h) |",
+        f"| Avg speed | {avg_speed:.2f} m/s ({avg_speed * 3.6:.1f} km/h) |",
+        f"| Top speed | {top_speed:.2f} m/s ({top_speed * 3.6:.1f} km/h) |",
         f"| Peak |a_x| | {max_long_g:.2f} g |",
         f"| Peak |a_y| | {max_lat_g:.2f} g |",
         f"| Peak brake input | {max_brake:.2f} |",
@@ -211,31 +264,32 @@ def main(csv_path: str, out_dir: str) -> int:
     for c in WHEEL_ORDER:
         col = f"friction_use_{c}"
         if col in rich.columns:
-            header.append(
-                f"| {c} | {rich[col].max():.3f} | {rich[col].mean():.3f} |")
+            header.append(f"| {c} | {rich[col].max():.3f} | {rich[col].mean():.3f} |")
     header.append("")
 
-    body = "\n".join(header) + "\n## Channels\n\n" + "\n".join(
-        s for s, _ in sections)
+    body = "\n".join(header) + "\n## Channels\n\n" + "\n".join(s for s, _ in sections)
 
     md_path = out / (csv.stem + "_full_report.md")
     json_path = out / (csv.stem + "_full_report.json")
     md_path.write_text(body, encoding="utf-8")
     json_path.write_text(
-        json.dumps({
-            "source_csv": str(csv.name),
-            "car": car_name,
-            "rows": n_rows,
-            "duration_s": duration_s,
-            "sample_hz": sample_hz,
-            "lap_distance_m": dist_m,
-            "avg_speed_ms": avg_speed,
-            "top_speed_ms": top_speed,
-            "peak_friction_use": max_friction,
-            "raw_columns": coverage_total,
-            "derived_columns_added": n_derived,
-            "channel_stats": all_stats,
-        }, indent=2),
+        json.dumps(
+            {
+                "source_csv": str(csv.name),
+                "car": car_name,
+                "rows": n_rows,
+                "duration_s": duration_s,
+                "sample_hz": sample_hz,
+                "lap_distance_m": dist_m,
+                "avg_speed_ms": avg_speed,
+                "top_speed_ms": top_speed,
+                "peak_friction_use": max_friction,
+                "raw_columns": coverage_total,
+                "derived_columns_added": n_derived,
+                "channel_stats": all_stats,
+            },
+            indent=2,
+        ),
         encoding="utf-8",
     )
     print(f"Report written: {md_path}")

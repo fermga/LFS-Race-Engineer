@@ -1,4 +1,5 @@
 """Auto-split from live_modules.py — MH1."""
+
 from __future__ import annotations
 
 from PySide6.QtCore import QRectF, Qt
@@ -22,11 +23,16 @@ class GearWindow(_LiveModuleWindow):
     """Big gear digit (no label)."""
 
     def __init__(
-        self, source: LiveDataSource, *, opacity: float = 0.85,
+        self,
+        source: LiveDataSource,
+        *,
+        opacity: float = 0.85,
     ) -> None:
         super().__init__(
-            source, size=(110, 130),
-            title="LFS Live - gear", opacity=opacity,
+            source,
+            size=(110, 130),
+            title="LFS Live - gear",
+            opacity=opacity,
         )
 
     def paintEvent(self, event) -> None:
@@ -43,11 +49,17 @@ class GearWindow(_LiveModuleWindow):
         else:
             text = str(gear - 1)
         p.setPen(QPen(QColor(235, 235, 245)))
-        p.setFont(QFont(
-            "Segoe UI", self._scale_pt(72), QFont.Weight.Black,
-        ))
+        p.setFont(
+            QFont(
+                "Segoe UI",
+                self._scale_pt(72),
+                QFont.Weight.Black,
+            )
+        )
         p.drawText(
-            self.rect(), int(Qt.AlignmentFlag.AlignCenter), text,
+            self.rect(),
+            int(Qt.AlignmentFlag.AlignCenter),
+            text,
         )
 
 
@@ -56,12 +68,17 @@ class RpmWindow(_LiveModuleWindow):
     """Horizontal RPM bar + numeric readout."""
 
     def __init__(
-        self, source: LiveDataSource, *,
-        opacity: float = 0.85, redline: float = 8000.0,
+        self,
+        source: LiveDataSource,
+        *,
+        opacity: float = 0.85,
+        redline: float = 8000.0,
     ) -> None:
         super().__init__(
-            source, size=(220, 80),
-            title="LFS Live - rpm", opacity=opacity,
+            source,
+            size=(220, 80),
+            title="LFS Live - rpm",
+            opacity=opacity,
         )
         self._redline = max(2000.0, float(redline))
 
@@ -81,8 +98,7 @@ class RpmWindow(_LiveModuleWindow):
         p.drawRoundedRect(bar, 4, 4)
         if rpm:
             frac = max(0.0, min(1.0, float(rpm) / self._redline))
-            fill = QRectF(bar.left() + 1, bar.top() + 1,
-                          (bar.width() - 2) * frac, bar.height() - 2)
+            fill = QRectF(bar.left() + 1, bar.top() + 1, (bar.width() - 2) * frac, bar.height() - 2)
             grad = QLinearGradient(fill.left(), 0, fill.right(), 0)
             grad.setColorAt(0.0, QColor(120, 230, 140))
             grad.setColorAt(0.7, QColor(255, 220, 60))
@@ -91,14 +107,18 @@ class RpmWindow(_LiveModuleWindow):
             p.setPen(Qt.PenStyle.NoPen)
             p.drawRoundedRect(fill, 3, 3)
         p.setPen(QPen(QColor(220, 220, 230)))
-        p.setFont(QFont(
-            "Consolas", self._scale_pt(18), QFont.Weight.Bold,
-        ))
+        p.setFont(
+            QFont(
+                "Consolas",
+                self._scale_pt(18),
+                QFont.Weight.Bold,
+            )
+        )
         text = f"{int(rpm) if rpm else 0:>5d} RPM"
         p.drawText(
-            QRectF(m, bar.bottom(), self.width() - 2 * m,
-                   self.height() - bar.bottom() - m),
-            int(Qt.AlignmentFlag.AlignCenter), text,
+            QRectF(m, bar.bottom(), self.width() - 2 * m, self.height() - bar.bottom() - m),
+            int(Qt.AlignmentFlag.AlignCenter),
+            text,
         )
 
 
@@ -113,11 +133,16 @@ class _PedalWindow(_LiveModuleWindow):
     BAR_COLOR = QColor(220, 220, 220)
 
     def __init__(
-        self, source: LiveDataSource, *, opacity: float = 0.85,
+        self,
+        source: LiveDataSource,
+        *,
+        opacity: float = 0.85,
     ) -> None:
         super().__init__(
-            source, size=(70, 160),
-            title=f"LFS Live - {self.LABEL}", opacity=opacity,
+            source,
+            size=(70, 160),
+            title=f"LFS Live - {self.LABEL}",
+            opacity=opacity,
         )
 
     def paintEvent(self, event) -> None:
@@ -130,10 +155,13 @@ class _PedalWindow(_LiveModuleWindow):
         p.setFont(self._font(11, QFont.Weight.Normal))
         p.drawText(
             QRectF(m, 2, self.width() - 2 * m, label_h),
-            int(Qt.AlignmentFlag.AlignCenter), self.LABEL,
+            int(Qt.AlignmentFlag.AlignCenter),
+            self.LABEL,
         )
         track = QRectF(
-            m, label_h + 4, self.width() - 2 * m,
+            m,
+            label_h + 4,
+            self.width() - 2 * m,
             self.height() - label_h - m - 6,
         )
         p.setPen(QPen(QColor(80, 80, 90), 1))
@@ -144,17 +172,23 @@ class _PedalWindow(_LiveModuleWindow):
         if frac > 0:
             fh = (track.height() - 2) * frac
             fill = QRectF(
-                track.left() + 1, track.bottom() - 1 - fh,
-                track.width() - 2, fh,
+                track.left() + 1,
+                track.bottom() - 1 - fh,
+                track.width() - 2,
+                fh,
             )
             p.setBrush(self.BAR_COLOR)
             p.setPen(Qt.PenStyle.NoPen)
             p.drawRoundedRect(fill, 3, 3)
         pct = round(frac * 100.0)
         p.setPen(QPen(QColor(235, 235, 245)))
-        p.setFont(QFont(
-            "Consolas", self._scale_pt(12), QFont.Weight.Bold,
-        ))
+        p.setFont(
+            QFont(
+                "Consolas",
+                self._scale_pt(12),
+                QFont.Weight.Bold,
+            )
+        )
         p.drawText(
             QRectF(m, track.bottom() - 18, track.width(), 16),
             int(Qt.AlignmentFlag.AlignCenter),
@@ -183,5 +217,3 @@ class ClutchWindow(_PedalWindow):
 # ---------------------------------------------------------------------------
 # Gap modules
 # ---------------------------------------------------------------------------
-
-

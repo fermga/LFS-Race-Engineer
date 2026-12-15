@@ -58,9 +58,9 @@ _WHEEL_NAMES = ("RL", "RR", "FL", "FR")
 class CarInfoWheel:
     """One wheel block from CAR_info.bin (subset)."""
 
-    name: str                  # "RL" / "RR" / "FL" / "FR"
-    tyre_type: int             # byte, LFS-internal tyre compound id
-    contact_x_m: float         # body-frame coordinates of the contact patch
+    name: str  # "RL" / "RR" / "FL" / "FR"
+    tyre_type: int  # byte, LFS-internal tyre compound id
+    contact_x_m: float  # body-frame coordinates of the contact patch
     contact_y_m: float
     contact_z_m: float
     unsprung_mass_kg: float
@@ -68,10 +68,10 @@ class CarInfoWheel:
     sidewall_height_prop: float
     rim_radius_m: float
     rim_width_m: float
-    spring_const: float        # N/m
-    damping_comp: float        # N·s/m
+    spring_const: float  # N/m
+    damping_comp: float  # N·s/m
     damping_rebound: float
-    anti_roll: float           # N/m (per official RAF spec)
+    anti_roll: float  # N/m (per official RAF spec)
     camber_rad: float
     inclination_rad: float
     caster_rad: float
@@ -98,7 +98,7 @@ class CarInfoBin:
     """
 
     file_version: int
-    short_name: str            # 4-letter LFS short name ("XFG", "FBM", ...)
+    short_name: str  # 4-letter LFS short name ("XFG", "FBM", ...)
     passengers: int
     # Centre of gravity in body frame, metres. The X axis points right, Y
     # forward, Z up (LFS convention).
@@ -128,10 +128,10 @@ class CarInfoBin:
     weight_dist_front: float
     # Drivetrain.
     forward_gears: int
-    drive: str                 # one of DRIVE_NAMES values
-    torque_split: float        # AWD only (fraction to front, 0..1)
+    drive: str  # one of DRIVE_NAMES values
+    torque_split: float  # AWD only (fraction to front, 0..1)
     drivetrain_efficiency: float
-    gear_ratios: tuple[float, ...]   # [reverse, 1st, 2nd, ...]
+    gear_ratios: tuple[float, ...]  # [reverse, 1st, 2nd, ...]
     final_drive: float
     # Steering / brakes.
     parallel_steer: float
@@ -187,25 +187,31 @@ def _parse_wheel(buf: bytes, off: int, name: str) -> CarInfoWheel:
     (pressure, air_temp, toe_in) = struct.unpack_from("<fff", buf, off + 4)
     (cx, cy, cz, unsprung) = struct.unpack_from("<ffff", buf, off + 16)
     (tw, sw_h, rim_r, rim_w) = struct.unpack_from("<ffff", buf, off + 32)
-    (spring, damp_c, damp_r, anti_roll) = struct.unpack_from(
-        "<ffff", buf, off + 48)
-    (camber, incl, caster, scrub) = struct.unpack_from(
-        "<ffff", buf, off + 64)
-    (moi, susp_def, max_susp_def, _) = struct.unpack_from(
-        "<ffff", buf, off + 80)
-    (tyre_vert_spr, tyre_vert_def, _, _) = struct.unpack_from(
-        "<ffff", buf, off + 96)
+    (spring, damp_c, damp_r, anti_roll) = struct.unpack_from("<ffff", buf, off + 48)
+    (camber, incl, caster, scrub) = struct.unpack_from("<ffff", buf, off + 64)
+    (moi, susp_def, max_susp_def, _) = struct.unpack_from("<ffff", buf, off + 80)
+    (tyre_vert_spr, tyre_vert_def, _, _) = struct.unpack_from("<ffff", buf, off + 96)
     return CarInfoWheel(
-        name=name, tyre_type=tyre_type,
-        contact_x_m=cx, contact_y_m=cy, contact_z_m=cz,
+        name=name,
+        tyre_type=tyre_type,
+        contact_x_m=cx,
+        contact_y_m=cy,
+        contact_z_m=cz,
         unsprung_mass_kg=unsprung,
-        tyre_width_m=tw, sidewall_height_prop=sw_h,
-        rim_radius_m=rim_r, rim_width_m=rim_w,
-        spring_const=spring, damping_comp=damp_c, damping_rebound=damp_r,
+        tyre_width_m=tw,
+        sidewall_height_prop=sw_h,
+        rim_radius_m=rim_r,
+        rim_width_m=rim_w,
+        spring_const=spring,
+        damping_comp=damp_c,
+        damping_rebound=damp_r,
         anti_roll=anti_roll,
-        camber_rad=camber, inclination_rad=incl, caster_rad=caster,
+        camber_rad=camber,
+        inclination_rad=incl,
+        caster_rad=caster,
         scrub_radius_m=scrub,
-        moment_inertia=moi, susp_deflection_m=susp_def,
+        moment_inertia=moi,
+        susp_deflection_m=susp_def,
         max_susp_deflection_m=max_susp_def,
         tyre_vert_spring=tyre_vert_spr,
         tyre_vert_deflection=tyre_vert_def,
@@ -223,8 +229,7 @@ def parse_car_info_bin(path: str | Path) -> CarInfoBin:
     """
     buf = Path(path).read_bytes()
     if len(buf) < 384 + 4 * _WHEEL_BLOCK_SIZE:
-        raise ValueError(
-            f"{path}: file too small ({len(buf)} bytes) for CAR_info.bin")
+        raise ValueError(f"{path}: file too small ({len(buf)} bytes) for CAR_info.bin")
     if not buf.startswith(CarInfoBin._MAGIC):
         raise ValueError(f"{path}: missing 'LFS_CI' magic header")
 
@@ -245,8 +250,7 @@ def parse_car_info_bin(path: str | Path) -> CarInfoBin:
     (ft_x, ft_y, ft_z) = struct.unpack_from("<fff", buf, 88)
 
     # Engine.
-    (max_torque, t_rpm, max_power, p_rpm) = struct.unpack_from(
-        "<ffff", buf, 256)
+    (max_torque, t_rpm, max_power, p_rpm) = struct.unpack_from("<ffff", buf, 256)
 
     # Chassis.
     (fuel_cap, mass, wb, wdf) = struct.unpack_from("<ffff", buf, 272)
@@ -262,27 +266,36 @@ def parse_car_info_bin(path: str | Path) -> CarInfoBin:
     final_drive = struct.unpack_from("<f", buf, 336)[0]
 
     # Steering / brakes.
-    (parallel_steer, brake_str, brake_bal) = struct.unpack_from(
-        "<fff", buf, 352)
+    (parallel_steer, brake_str, brake_bal) = struct.unpack_from("<fff", buf, 352)
 
     # Wheels — 4 blocks of 128 bytes starting at 384, order RL, RR, FL, FR.
     wheels = tuple(
-        _parse_wheel(buf, 384 + i * _WHEEL_BLOCK_SIZE, _WHEEL_NAMES[i])
-        for i in range(4)
+        _parse_wheel(buf, 384 + i * _WHEEL_BLOCK_SIZE, _WHEEL_NAMES[i]) for i in range(4)
     )
 
     return CarInfoBin(
         file_version=file_version,
         short_name=short_name,
         passengers=passengers,
-        cg_x_m=cg_x_m, cg_y_m=cg_y_m, cg_z_m=cg_z_m,
-        cg_x_rel=cg_x_rel, cg_y_rel=cg_y_rel, cg_z_rel=cg_z_rel,
-        fuel_tank_x_m=ft_x, fuel_tank_y_m=ft_y, fuel_tank_z_m=ft_z,
-        max_torque_nm=max_torque, max_torque_rpm=t_rpm,
-        max_power_kw=max_power, max_power_rpm=p_rpm,
-        fuel_capacity_l=fuel_cap, mass_kg=mass,
-        wheelbase_m=wb, weight_dist_front=wdf,
-        forward_gears=forward_gears, drive=drive,
+        cg_x_m=cg_x_m,
+        cg_y_m=cg_y_m,
+        cg_z_m=cg_z_m,
+        cg_x_rel=cg_x_rel,
+        cg_y_rel=cg_y_rel,
+        cg_z_rel=cg_z_rel,
+        fuel_tank_x_m=ft_x,
+        fuel_tank_y_m=ft_y,
+        fuel_tank_z_m=ft_z,
+        max_torque_nm=max_torque,
+        max_torque_rpm=t_rpm,
+        max_power_kw=max_power,
+        max_power_rpm=p_rpm,
+        fuel_capacity_l=fuel_cap,
+        mass_kg=mass,
+        wheelbase_m=wb,
+        weight_dist_front=wdf,
+        forward_gears=forward_gears,
+        drive=drive,
         torque_split=torque_split,
         drivetrain_efficiency=drive_eff,
         gear_ratios=tuple(gear_floats[: 1 + max(forward_gears, 0)]),

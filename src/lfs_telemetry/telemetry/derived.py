@@ -54,16 +54,16 @@ from .protocol.packets import (
 from .track.loader import cached_track_geometry
 
 _DASH_LIGHT_COLS: tuple[tuple[int, str], ...] = (
-    (DL_SHIFT,     "dl_shift_light"),
+    (DL_SHIFT, "dl_shift_light"),
     (DL_HANDBRAKE, "dl_handbrake"),
-    (DL_PITSPEED,  "dl_pit_limiter"),
-    (DL_TC,        "dl_tc_active"),
-    (DL_OILWARN,   "dl_oil_warn"),
-    (DL_BATTERY,   "dl_battery_warn"),
-    (DL_ABS,       "dl_abs_active"),
-    (DL_FULLBEAM,  "dl_fullbeam"),
-    (DL_SIGNAL_L,  "dl_signal_l"),
-    (DL_SIGNAL_R,  "dl_signal_r"),
+    (DL_PITSPEED, "dl_pit_limiter"),
+    (DL_TC, "dl_tc_active"),
+    (DL_OILWARN, "dl_oil_warn"),
+    (DL_BATTERY, "dl_battery_warn"),
+    (DL_ABS, "dl_abs_active"),
+    (DL_FULLBEAM, "dl_fullbeam"),
+    (DL_SIGNAL_L, "dl_signal_l"),
+    (DL_SIGNAL_R, "dl_signal_r"),
 )
 
 
@@ -233,8 +233,7 @@ def _add_friction_circle(df: pd.DataFrame, spec: CarSpec) -> None:
         airborne = df[fz_col] < 50.0
         # μ at this speed (single value), use scalar fallback.
         if speed is not None and spec.mu_lat_aero_k != 0.0:
-            mu_l = pd.Series(
-                np.asarray(spec.mu_lat_at(speed.to_numpy())), index=df.index)
+            mu_l = pd.Series(np.asarray(spec.mu_lat_at(speed.to_numpy())), index=df.index)
         else:
             mu_l = pd.Series(spec.mu_lat, index=df.index)
         mu_x = spec.mu_long
@@ -267,8 +266,7 @@ def _add_tyre_work(df: pd.DataFrame) -> None:
         v_slip_long = v * df[sr_col]
         # Power dissipated [W]: |F · v_slip|.
         df[f"tyre_work_w_{c}"] = (
-            df[f_lat_col].abs() * v_slip_lat.abs()
-            + df[f_long_col].abs() * v_slip_long.abs()
+            df[f_lat_col].abs() * v_slip_lat.abs() + df[f_long_col].abs() * v_slip_long.abs()
         )
 
 
@@ -335,9 +333,7 @@ def _add_dash_lights(df: pd.DataFrame) -> None:
 def _add_ffb(df: pd.DataFrame, ffb_max_torque_nm: float) -> None:
     if "steer_torque_nm" not in df.columns:
         return
-    df["ffb_load_pct"] = (
-        df["steer_torque_nm"].abs() / ffb_max_torque_nm
-    ).clip(upper=1.5)
+    df["ffb_load_pct"] = (df["steer_torque_nm"].abs() / ffb_max_torque_nm).clip(upper=1.5)
 
 
 # ---------------------------------------------------------------------------
@@ -354,16 +350,13 @@ def _add_smoothness(df: pd.DataFrame, window_s: float) -> None:
         sign = np.sign(steer.where(steer.abs() > 0.01, 0))
         reversals = (sign.diff().abs() > 0).astype(int)
         win = max(int(window_s / max(dt.median(), 1e-3)), 1)
-        df["steer_reversal_rate_hz"] = reversals.rolling(
-            win, min_periods=1).sum() / window_s
+        df["steer_reversal_rate_hz"] = reversals.rolling(win, min_periods=1).sum() / window_s
     for col in ("throttle", "brake"):
         if col in df.columns:
             df[f"{col}_rate_per_s"] = df[col].diff().fillna(0) / dt
     # trail braking: throttle and brake both > 0.05 at the same time.
     if _has(df, "throttle", "brake"):
-        df["overlap_brake_throttle"] = (
-            (df["throttle"] > 0.05) & (df["brake"] > 0.05)
-        )
+        df["overlap_brake_throttle"] = (df["throttle"] > 0.05) & (df["brake"] > 0.05)
 
 
 # ---------------------------------------------------------------------------
@@ -390,7 +383,8 @@ def _add_gear_lfs(df: pd.DataFrame) -> None:
     valid = ~nan_mask
     iv = raw_arr[valid].astype(int)
     labels = np.where(
-        iv == 0, "R",
+        iv == 0,
+        "R",
         np.where(iv == 1, "N", (iv - 1).astype(str)),
     )
     out[valid] = labels
@@ -405,7 +399,9 @@ def _add_gear_lfs(df: pd.DataFrame) -> None:
 
 
 def _add_combined_channels(
-    df: pd.DataFrame, spec: CarSpec, smoothness_window_s: float,
+    df: pd.DataFrame,
+    spec: CarSpec,
+    smoothness_window_s: float,
 ) -> None:
     """Append cross-channel synergy metrics.
 
@@ -467,14 +463,8 @@ def _add_combined_channels(
     # --- Kinematic slip-angle balance --------------------------------
     sa_cols = [f"wheel_{c}_tan_slip_angle" for c in WHEEL_ORDER]
     if _has(df, *sa_cols):
-        af = 0.5 * (
-            df["wheel_FL_tan_slip_angle"].abs()
-            + df["wheel_FR_tan_slip_angle"].abs()
-        )
-        ar = 0.5 * (
-            df["wheel_RL_tan_slip_angle"].abs()
-            + df["wheel_RR_tan_slip_angle"].abs()
-        )
+        af = 0.5 * (df["wheel_FL_tan_slip_angle"].abs() + df["wheel_FR_tan_slip_angle"].abs())
+        ar = 0.5 * (df["wheel_RL_tan_slip_angle"].abs() + df["wheel_RR_tan_slip_angle"].abs())
         # tan(α) ≈ α for the small angles typical here, so reusing the
         # tan column as a near-angle is acceptable for a balance metric.
         df["slip_angle_balance_rad"] = af - ar
@@ -528,8 +518,8 @@ def _add_combined_channels(
 
     # --- Trail-brake intensity ---------------------------------------
     if _has(df, "brake", "input_steer"):
-        df["trail_brake_intensity"] = (
-            df["brake"].astype(float) * df["input_steer"].abs().astype(float)
+        df["trail_brake_intensity"] = df["brake"].astype(float) * df["input_steer"].abs().astype(
+            float
         )
 
     # --- Chassis compliance ratios -----------------------------------
@@ -540,16 +530,12 @@ def _add_combined_channels(
         ay = df["accel_y"].astype(float)
         roll = df["roll"].astype(float)
         loaded = ay.abs() > 2.0  # ~0.2 g
-        df["chassis_roll_per_lat_g_rad_per_g"] = (
-            (roll / (ay / g)).where(loaded, np.nan)
-        )
+        df["chassis_roll_per_lat_g_rad_per_g"] = (roll / (ay / g)).where(loaded, np.nan)
     if _has(df, "pitch", "accel_x"):
         ax = df["accel_x"].astype(float)
         pitch = df["pitch"].astype(float)
         loaded = ax.abs() > 2.0
-        df["chassis_pitch_per_long_g_rad_per_g"] = (
-            (pitch / (ax / g)).where(loaded, np.nan)
-        )
+        df["chassis_pitch_per_long_g_rad_per_g"] = (pitch / (ax / g)).where(loaded, np.nan)
 
 
 # ---------------------------------------------------------------------------
@@ -606,7 +592,7 @@ def _add_track_geometry(df: pd.DataFrame) -> None:
         return
     pos = df[["pos_x", "pos_y"]].to_numpy(dtype=float)
     finite = np.isfinite(pos).all(axis=1)
-    nonzero = (np.abs(pos).sum(axis=1) > 1e-6)
+    nonzero = np.abs(pos).sum(axis=1) > 1e-6
     if not (finite & nonzero).any():
         return  # no usable positions
 
@@ -628,9 +614,7 @@ def _add_track_geometry(df: pd.DataFrame) -> None:
     # Slope-corrected longitudinal acceleration.
     if "accel_x" in df.columns:
         slope_rad = np.arctan(df["track_slope_pct"].astype(float) / 100.0)
-        df["accel_x_road_mps2"] = (
-            df["accel_x"].astype(float) + GRAVITY_MS2 * np.sin(slope_rad)
-        )
+        df["accel_x_road_mps2"] = df["accel_x"].astype(float) + GRAVITY_MS2 * np.sin(slope_rad)
 
     # Trajectory yaw misalignment.
     if _has(df, "vel_x", "vel_y"):

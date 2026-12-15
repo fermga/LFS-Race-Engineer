@@ -10,6 +10,7 @@ Run with LFS already in a session:
     .\.venv\Scripts\python.exe scripts\live_inspect.py
     .\.venv\Scripts\python.exe scripts\live_inspect.py --insim 127.0.0.1
 """
+
 from __future__ import annotations
 
 import argparse
@@ -58,48 +59,59 @@ async def run(host: str | None) -> int:
             og_p = sample.outgauge
             p2 = sample.outsim2
             ctx = sample.race_context
-            ax, ay, az = (os_p.accel if os_p else (0, 0, 0))
+            ax, ay, az = os_p.accel if os_p else (0, 0, 0)
             print("\033[2J\033[H", end="")  # clear screen
-            print(f"=== LFS-Telemetry live inspector  (samples={n})  "
-                  f"t={sample.time_ms} ms ===")
+            print(f"=== LFS-Telemetry live inspector  (samples={n})  t={sample.time_ms} ms ===")
             if og_p:
-                print(f"\nCAR  : {og_p.car!r:8}  gear={og_p.gear:>2}  "
-                      f"speed={og_p.speed_ms * 3.6:6.1f} km/h  "
-                      f"rpm={og_p.rpm:6.0f}  fuel={og_p.fuel * 100:5.1f}%")
-                print(f"INPUT: thr={og_p.throttle:.2f}  brk={og_p.brake:.2f}  "
-                      f"clu={og_p.clutch:.2f}  "
-                      f"engT={og_p.eng_temp_c:5.1f}C  "
-                      f"oilT={og_p.oil_temp_c:5.1f}C")
+                print(
+                    f"\nCAR  : {og_p.car!r:8}  gear={og_p.gear:>2}  "
+                    f"speed={og_p.speed_ms * 3.6:6.1f} km/h  "
+                    f"rpm={og_p.rpm:6.0f}  fuel={og_p.fuel * 100:5.1f}%"
+                )
+                print(
+                    f"INPUT: thr={og_p.throttle:.2f}  brk={og_p.brake:.2f}  "
+                    f"clu={og_p.clutch:.2f}  "
+                    f"engT={og_p.eng_temp_c:5.1f}C  "
+                    f"oilT={og_p.oil_temp_c:5.1f}C"
+                )
             if os_p:
-                print(f"ACCEL: long={ax:+6.2f}  lat={ay:+6.2f}  "
-                      f"vert={az:+6.2f}  m/s^2   "
-                      f"yaw_rate={os_p.ang_vel[2]:+6.3f} rad/s")
-                print(f"POSE : pitch={math.degrees(os_p.pitch):+5.2f}deg  "
-                      f"roll={math.degrees(os_p.roll):+5.2f}deg  "
-                      f"hdg={math.degrees(os_p.heading):+6.1f}deg")
-                print(f"POS  : x={os_p.pos[0]:+8.2f}  y={os_p.pos[1]:+8.2f}  "
-                      f"z={os_p.pos[2]:+7.2f} m")
+                print(
+                    f"ACCEL: long={ax:+6.2f}  lat={ay:+6.2f}  "
+                    f"vert={az:+6.2f}  m/s^2   "
+                    f"yaw_rate={os_p.ang_vel[2]:+6.3f} rad/s"
+                )
+                print(
+                    f"POSE : pitch={math.degrees(os_p.pitch):+5.2f}deg  "
+                    f"roll={math.degrees(os_p.roll):+5.2f}deg  "
+                    f"hdg={math.degrees(os_p.heading):+6.1f}deg"
+                )
+                print(
+                    f"POS  : x={os_p.pos[0]:+8.2f}  y={os_p.pos[1]:+8.2f}  z={os_p.pos[2]:+7.2f} m"
+                )
             if p2 is not None and p2.current_lap_dist_m is not None:
-                print(f"DIST : lap={p2.current_lap_dist_m:8.1f} m   "
-                      f"steerTorque={p2.steer_torque_nm or 0:+6.2f} Nm   "
-                      f"engRPM={(p2.engine_ang_vel_rads or 0) * 60 / (2 * math.pi):6.0f}")
+                print(
+                    f"DIST : lap={p2.current_lap_dist_m:8.1f} m   "
+                    f"steerTorque={p2.steer_torque_nm or 0:+6.2f} Nm   "
+                    f"engRPM={(p2.engine_ang_vel_rads or 0) * 60 / (2 * math.pi):6.0f}"
+                )
             print("\nWHEELS (remapped FL/FR/RL/RR):")
             print(fmt_wheels(p2))
             if ctx is not None:
                 snap = ctx.snapshot()
-                print(f"\nINSIM: track={snap.get('track')!r}  "
-                      f"weather={snap.get('weather')}  "
-                      f"wind={snap.get('wind')}  "
-                      f"race={snap.get('race_in_progress')}  "
-                      f"players={len(snap.get('players') or {})}  "
-                      f"lfs={snap.get('lfs_version')!r}")
+                print(
+                    f"\nINSIM: track={snap.get('track')!r}  "
+                    f"weather={snap.get('weather')}  "
+                    f"wind={snap.get('wind')}  "
+                    f"race={snap.get('race_in_progress')}  "
+                    f"players={len(snap.get('players') or {})}  "
+                    f"lfs={snap.get('lfs_version')!r}"
+                )
     return 0
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--insim", default=None,
-                    help="enable InSim TCP (e.g. 127.0.0.1)")
+    ap.add_argument("--insim", default=None, help="enable InSim TCP (e.g. 127.0.0.1)")
     args = ap.parse_args()
     try:
         return asyncio.run(run(args.insim))

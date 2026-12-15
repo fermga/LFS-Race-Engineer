@@ -64,7 +64,7 @@ from ..signals import SignalBus
 from ..theme import MUTED_COLOR, TEXT_COLOR
 
 # Unit conversions (LFS internal SI ⇄ garage display).
-_KPA_PER_PSI = 6.894757293168361     # psi → kPa
+_KPA_PER_PSI = 6.894757293168361  # psi → kPa
 _RAD_PER_DEG = math.pi / 180.0
 
 
@@ -140,10 +140,7 @@ class SetupEditorTab(QWidget):
         self._apply_btn.clicked.connect(self._on_apply_clicked)
         self._reset_btn = QPushButton(tr("Reset to imported"))
         self._reset_btn.setToolTip(
-            tr(
-                "Re-read the values from the on-disk CAR_info.bin"
-                " export and discard local edits."
-            )
+            tr("Re-read the values from the on-disk CAR_info.bin export and discard local edits.")
         )
         self._reset_btn.clicked.connect(self._on_reset_clicked)
         self._status = QLabel("", self)
@@ -301,15 +298,11 @@ class SetupEditorTab(QWidget):
         if not paths:
             self._car_key = ""
             self._baseline = None
-            self._hint.setText(
-                tr("Select a lap on the left to load the car's garage.")
-            )
+            self._hint.setText(tr("Select a lap on the left to load the car's garage."))
             self._set_enabled(False)
             return
         self._loader.request(paths[0])
-        self._hint.setText(
-            tr("Loading garage for {name}\u2026").format(name=paths[0].name)
-        )
+        self._hint.setText(tr("Loading garage for {name}\u2026").format(name=paths[0].name))
 
     def _on_lap_loaded(self, path: Path, lap: LapTelemetry) -> None:
         if path != self._first_path:
@@ -319,9 +312,7 @@ class SetupEditorTab(QWidget):
         if lap.summary:
             car_key = str(lap.summary.get("car") or "").upper().strip()
         if not car_key:
-            self._hint.setText(
-                tr("Lap has no car id in its summary \u2014 cannot load garage.")
-            )
+            self._hint.setText(tr("Lap has no car id in its summary \u2014 cannot load garage."))
             self._baseline = None
             self._car_key = ""
             self._set_enabled(False)
@@ -357,17 +348,15 @@ class SetupEditorTab(QWidget):
     # ------------------------------------------------------------------
 
     def _populate_from(
-        self, ov: SetupOverrides, forward_gears: int,
+        self,
+        ov: SetupOverrides,
+        forward_gears: int,
     ) -> None:
         """Push the SI values from ``ov`` into the display spinboxes."""
         # Brakes / steering
         self._brake_strength.setValue(float(ov.brake_strength_nm or 0.0))
-        self._brake_balance.setValue(
-            float((ov.brake_balance_front or 0.0) * 100.0)
-        )
-        self._parallel_steer.setValue(
-            float((ov.parallel_steer or 0.0) * 100.0)
-        )
+        self._brake_balance.setValue(float((ov.brake_balance_front or 0.0) * 100.0))
+        self._parallel_steer.setValue(float((ov.parallel_steer or 0.0) * 100.0))
         # Suspension geometry — rad → deg.
         self._fr_camber.setValue(math.degrees(ov.front_camber_rad or 0.0))
         self._rr_camber.setValue(math.degrees(ov.rear_camber_rad or 0.0))
@@ -384,20 +373,12 @@ class SetupEditorTab(QWidget):
         self._fr_rebound.setValue(float(ov.front_damping_rebound or 0.0))
         self._rr_rebound.setValue(float(ov.rear_damping_rebound or 0.0))
         # Tyres — kPa → psi.
-        self._fr_press.setValue(
-            (ov.front_tyre_pressure_kpa or 0.0) / _KPA_PER_PSI
-        )
-        self._rr_press.setValue(
-            (ov.rear_tyre_pressure_kpa or 0.0) / _KPA_PER_PSI
-        )
+        self._fr_press.setValue((ov.front_tyre_pressure_kpa or 0.0) / _KPA_PER_PSI)
+        self._rr_press.setValue((ov.rear_tyre_pressure_kpa or 0.0) / _KPA_PER_PSI)
         # Drivetrain
         self._final_drive.setValue(float(ov.final_drive or 0.0))
-        self._drive_eff.setValue(
-            float((ov.drivetrain_efficiency or 0.0) * 100.0)
-        )
-        self._torque_split.setValue(
-            float((ov.torque_split or 0.0) * 100.0)
-        )
+        self._drive_eff.setValue(float((ov.drivetrain_efficiency or 0.0) * 100.0))
+        self._torque_split.setValue(float((ov.torque_split or 0.0) * 100.0))
         # Gears (rebuild + fill)
         self._rebuild_gear_boxes(forward_gears)
         gears = list(ov.gear_ratios or ())
@@ -405,9 +386,7 @@ class SetupEditorTab(QWidget):
             box.setValue(float(gears[i]) if i < len(gears) else 1.0)
         # Chassis
         self._passengers.setValue(int(ov.passengers or 0))
-        self._weight_dist.setValue(
-            float((ov.weight_dist_front or 0.0) * 100.0)
-        )
+        self._weight_dist.setValue(float((ov.weight_dist_front or 0.0) * 100.0))
         self._fuel_capacity.setValue(float(ov.fuel_capacity_l or 0.0))
 
     def _collect(self) -> SetupOverrides:
@@ -451,16 +430,15 @@ class SetupEditorTab(QWidget):
         except ValueError as exc:
             self._status.setText(tr("Invalid setup: {error}").format(error=exc))
             return
-        self._status.setText(
-            tr("Overrides applied \u2014 other tabs will use the new values.")
-        )
+        self._status.setText(tr("Overrides applied \u2014 other tabs will use the new values."))
         self._signals.setup_overrides_changed.emit(self._car_key, patched)
 
     def _on_reset_clicked(self) -> None:
         if self._baseline is None:
             return
         self._populate_from(
-            from_baseline(self._baseline), self._baseline.forward_gears,
+            from_baseline(self._baseline),
+            self._baseline.forward_gears,
         )
         self._status.setText(tr("Reset to imported CAR_info.bin values."))
         # Broadcast a None so listeners fall back to the raw bin.
@@ -472,8 +450,12 @@ class SetupEditorTab(QWidget):
 
     def _set_enabled(self, enabled: bool) -> None:
         for g in (
-            self._brakes_group, self._suspension_group, self._tyres_group,
-            self._drivetrain_group, self._gears_group, self._chassis_group,
+            self._brakes_group,
+            self._suspension_group,
+            self._tyres_group,
+            self._drivetrain_group,
+            self._gears_group,
+            self._chassis_group,
         ):
             g.setEnabled(enabled)
         self._apply_btn.setEnabled(enabled)

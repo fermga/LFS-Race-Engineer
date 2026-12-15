@@ -15,11 +15,21 @@ def _make_outsim(time_ms: int = 1234) -> bytes:
     return struct.pack(
         "<I" + "f" * 3 + "f" * 3 + "f" * 3 + "f" * 3 + "i" * 3,
         time_ms,
-        0.0, 0.0, 0.5,                # ang_vel
-        0.1, 0.02, -0.03,             # heading, pitch, roll
-        2.0, 1.5, 9.81,               # accel (long, lat, vert)
-        25.0, 0.0, 0.0,               # vel
-        (100 * 65536), (50 * 65536), 0,  # pos
+        0.0,
+        0.0,
+        0.5,  # ang_vel
+        0.1,
+        0.02,
+        -0.03,  # heading, pitch, roll
+        2.0,
+        1.5,
+        9.81,  # accel (long, lat, vert)
+        25.0,
+        0.0,
+        0.0,  # vel
+        (100 * 65536),
+        (50 * 65536),
+        0,  # pos
     )
 
 
@@ -31,9 +41,18 @@ def _make_outgauge(time_ms: int = 1234) -> bytes:
         0,
         4,
         0,
-        25.0, 8500.0, 0.0, 90.0, 0.6, 4.5, 95.0,
-        0, 0,
-        0.8, 0.0, 0.0,
+        25.0,
+        8500.0,
+        0.0,
+        90.0,
+        0.6,
+        4.5,
+        95.0,
+        0,
+        0,
+        0.8,
+        0.0,
+        0.0,
         b"GEAR 3".ljust(16, b"\x00"),
         b"".ljust(16, b"\x00"),
     )
@@ -99,14 +118,26 @@ def _build_outsimpack2_all() -> bytes:
     # TIME (4)
     parts.append(struct.pack("<I", 12345))
     # MAIN (60): 12 floats + 3 ints
-    parts.append(struct.pack(
-        "<12f3i",
-        0.0, 0.0, 0.5,
-        0.1, 0.02, -0.03,
-        2.0, 1.5, 9.81,
-        25.0, 0.0, 0.0,
-        (100 * 65536), (50 * 65536), 0,
-    ))
+    parts.append(
+        struct.pack(
+            "<12f3i",
+            0.0,
+            0.0,
+            0.5,
+            0.1,
+            0.02,
+            -0.03,
+            2.0,
+            1.5,
+            9.81,
+            25.0,
+            0.0,
+            0.0,
+            (100 * 65536),
+            (50 * 65536),
+            0,
+        )
+    )
     # INPUTS (20): 5 floats
     parts.append(struct.pack("<5f", 0.8, 0.1, 0.05, 0.0, 0.0))
     # DRIVE (12): 4 bytes + 2 floats
@@ -115,22 +146,24 @@ def _build_outsimpack2_all() -> bytes:
     parts.append(struct.pack("<2f", 1234.5, 9876.0))
     # WHEELS (160): 4 × 40
     for i in range(4):
-        parts.append(struct.pack(
-            "<7f4B2f",
-            0.01 * (i + 1),  # susp_deflect
-            0.0,             # steer
-            100.0 * i,       # x_force
-            -50.0 * i,       # y_force
-            1500.0 + i * 100.0,  # vertical_load
-            45.0,            # ang_vel
-            0.0,             # lean_rel_road
-            65 + i,          # air_temp
-            128,             # slip_fraction byte
-            1,               # touching
-            0,               # spare
-            0.05 * (i + 1),  # slip_ratio
-            0.10 * (i + 1),  # tan_slip_angle
-        ))
+        parts.append(
+            struct.pack(
+                "<7f4B2f",
+                0.01 * (i + 1),  # susp_deflect
+                0.0,  # steer
+                100.0 * i,  # x_force
+                -50.0 * i,  # y_force
+                1500.0 + i * 100.0,  # vertical_load
+                45.0,  # ang_vel
+                0.0,  # lean_rel_road
+                65 + i,  # air_temp
+                128,  # slip_fraction byte
+                1,  # touching
+                0,  # spare
+                0.05 * (i + 1),  # slip_ratio
+                0.10 * (i + 1),  # tan_slip_angle
+            )
+        )
     # EXTRA_1 (8): 2 floats
     parts.append(struct.pack("<2f", 12.5, 0.0))
     return b"".join(parts)
@@ -181,20 +214,21 @@ def test_insim_state_parse():
     # Size=28, Type=ISP_STA, ReqI=0, Zero=0; payload = 24 bytes.
     payload = struct.pack(
         "<fHBBBBBBBB BB 6s BB",
-        1.0,        # replay speed
-        0x0008,     # flags
-        0,          # in_game_cam
-        2,          # view_plid
-        4,          # num_players
-        4,          # num_connections
-        0,          # num_finished
-        1,          # race_in_progress
-        0,          # qual_minutes
-        10,         # race_laps
-        0, 0,
+        1.0,  # replay speed
+        0x0008,  # flags
+        0,  # in_game_cam
+        2,  # view_plid
+        4,  # num_players
+        4,  # num_connections
+        0,  # num_finished
+        1,  # race_in_progress
+        0,  # qual_minutes
+        10,  # race_laps
+        0,
+        0,
         b"BL1\x00\x00\x00",
-        2,          # weather
-        1,          # wind
+        2,  # weather
+        1,  # wind
     )
     packet = struct.pack("<BBBB", 28, ISP_STA, 0, 0) + payload
     sta = InSimState.parse(packet)
@@ -209,17 +243,29 @@ def test_insim_state_parse():
 def test_insim_npl_parse():
     payload = struct.pack(
         "<BBH 24s 8s 4s 16s 4B 4B 4B 4B",
-        1,          # UCID
-        1,          # PType
-        0x0040,     # Flags (PIF_AUTOGEARS)
+        1,  # UCID
+        1,  # PType
+        0x0040,  # Flags (PIF_AUTOGEARS)
         b"Driver".ljust(24, b"\x00"),
         b"AB12CDE".ljust(8, b"\x00"),
         b"FOX\x00",
         b"default".ljust(16, b"\x00"),
-        2, 2, 2, 2,         # tyres
-        0, 0, 0, 0,         # H_Mass, H_TRes, Model, Pass
-        0, 0, 0, 0,         # RWAdj, FWAdj, sp[2]
-        0x01, 1, 0, 50,     # SetF (SETF_SYMM_WHEELS), NumP, Config, Fuel%
+        2,
+        2,
+        2,
+        2,  # tyres
+        0,
+        0,
+        0,
+        0,  # H_Mass, H_TRes, Model, Pass
+        0,
+        0,
+        0,
+        0,  # RWAdj, FWAdj, sp[2]
+        0x01,
+        1,
+        0,
+        50,  # SetF (SETF_SYMM_WHEELS), NumP, Config, Fuel%
     )
     plid = 7
     packet = struct.pack("<BBBB", 76, ISP_NPL, 0, plid) + payload
@@ -236,11 +282,14 @@ def test_insim_npl_parse():
 def test_insim_lap_parse():
     payload = struct.pack(
         "<IIHH BBBB",
-        93450,          # lap time ms
-        279310,         # elapsed time ms
-        3,              # laps_done
-        0,              # flags
-        0, 0, 1, 100,   # sp0, penalty, num_stops, fuel200
+        93450,  # lap time ms
+        279310,  # elapsed time ms
+        3,  # laps_done
+        0,  # flags
+        0,
+        0,
+        1,
+        100,  # sp0, penalty, num_stops, fuel200
     )
     plid = 5
     packet = struct.pack("<BBBB", 20, ISP_LAP, 0, plid) + payload
@@ -313,10 +362,21 @@ def test_outgauge_with_mod_car():
         "<I4sHBB" + "f" * 7 + "II" + "fff" + "16s16s",
         2000,
         bytes([0xFE, 0xF1, 0x56, 0x00]),  # mod 56f1fe
-        0, 4, 0,
-        25.0, 8500.0, 0.0, 90.0, 0.6, 4.5, 95.0,
-        0, 0,
-        0.8, 0.0, 0.0,
+        0,
+        4,
+        0,
+        25.0,
+        8500.0,
+        0.0,
+        90.0,
+        0.6,
+        4.5,
+        95.0,
+        0,
+        0,
+        0.8,
+        0.0,
+        0.0,
         b"".ljust(16, b"\x00"),
         b"".ljust(16, b"\x00"),
     )
@@ -327,15 +387,29 @@ def test_outgauge_with_mod_car():
 def test_insim_npl_with_mod():
     payload = struct.pack(
         "<BBH 24s 8s 4s 16s 4B 4B 4B 4B",
-        2, 1, 0,
+        2,
+        1,
+        0,
         b"Driver".ljust(24, b"\x00"),
         b"".ljust(8, b"\x00"),
         bytes([0x0B, 0x35, 0x7C, 0x00]),  # mod 7c350b
         b"default".ljust(16, b"\x00"),
-        2, 2, 2, 2,
-        0, 0, 0, 0,
-        0, 0, 0, 0,
-        0, 1, 0, 50,
+        2,
+        2,
+        2,
+        2,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        50,
     )
     packet = struct.pack("<BBBB", 76, ISP_NPL, 0, 3) + payload
     npl = InSimNewPlayer.parse(packet)
@@ -347,9 +421,9 @@ def test_insim_ncn_parse():
         "<24s24sBBBB",
         b"alice".ljust(24, b"\x00"),
         b"Alice".ljust(24, b"\x00"),
-        1,    # admin
-        3,    # total
-        4,    # flags (remote)
+        1,  # admin
+        3,  # total
+        4,  # flags (remote)
         0,
     )
     packet = struct.pack("<BBBB", 14, ISP_NCN, 0, 7) + payload
@@ -372,33 +446,27 @@ def test_insim_cnl_parse():
 
 def test_insim_slc_stock_and_mod():
     # Stock
-    pkt_stock = struct.pack(
-        "<BBBB 4s", 2, ISP_SLC, 0, 4, b"FBM\x00")
+    pkt_stock = struct.pack("<BBBB 4s", 2, ISP_SLC, 0, 4, b"FBM\x00")
     slc = InSimSelectedCar.parse(pkt_stock)
     assert slc.connection_id == 4
     assert slc.car_name == "FBM"
     # Mod
-    pkt_mod = struct.pack(
-        "<BBBB 4s", 2, ISP_SLC, 0, 9,
-        bytes([0xC6, 0xFE, 0xCC, 0x00]))
+    pkt_mod = struct.pack("<BBBB 4s", 2, ISP_SLC, 0, 9, bytes([0xC6, 0xFE, 0xCC, 0x00]))
     slc = InSimSelectedCar.parse(pkt_mod)
     assert slc.connection_id == 9
     assert slc.car_name == "ccfec6"
     # Empty
-    pkt_empty = struct.pack(
-        "<BBBB 4s", 2, ISP_SLC, 0, 0, b"\x00\x00\x00\x00")
+    pkt_empty = struct.pack("<BBBB 4s", 2, ISP_SLC, 0, 0, b"\x00\x00\x00\x00")
     slc = InSimSelectedCar.parse(pkt_empty)
     assert slc.car_name == ""
 
 
 def test_insim_pla_parse():
-    pkt = struct.pack(
-        "<BBBB BBBB", 2, ISP_PLA, 0, 6, PITLANE_ENTER, 0, 0, 0)
+    pkt = struct.pack("<BBBB BBBB", 2, ISP_PLA, 0, 6, PITLANE_ENTER, 0, 0, 0)
     pla = InSimPitLane.parse(pkt)
     assert pla.player_id == 6
     assert pla.fact == PITLANE_ENTER
-    pkt = struct.pack(
-        "<BBBB BBBB", 2, ISP_PLA, 0, 6, PITLANE_EXIT, 0, 0, 0)
+    pkt = struct.pack("<BBBB BBBB", 2, ISP_PLA, 0, 6, PITLANE_EXIT, 0, 0, 0)
     pla = InSimPitLane.parse(pkt)
     assert pla.fact == PITLANE_EXIT
 
@@ -408,8 +476,9 @@ def test_insim_mal_parse_mixed_ids():
     payload_header = struct.pack("<BBBB", 2, 0xFF, 0, 0)  # UCID, Flags, Sp2, Sp3
     payload_mods = b"".join(struct.pack("<I", i) for i in ids)
     size_bytes = 8 + 4 * len(ids)  # 20
-    packet = struct.pack("<BBBB", size_bytes // 4, ISP_MAL, 0, len(ids)) \
-        + payload_header + payload_mods
+    packet = (
+        struct.pack("<BBBB", size_bytes // 4, ISP_MAL, 0, len(ids)) + payload_header + payload_mods
+    )
     mal = InSimModsAllowed.parse(packet)
     assert mal.connection_id == 2
     assert mal.flags == 0xFF
@@ -433,10 +502,7 @@ def test_insim_mal_truncated_clamps_to_buffer():
     payload_header = struct.pack("<BBBB", 3, 0, 0, 0)  # UCID, Flags, Sp2, Sp3
     payload_mods = b"".join(struct.pack("<I", i) for i in ids)
     # NumM claims 5 but only 2 mods' worth of bytes actually follow.
-    packet = (
-        struct.pack("<BBBB", 1, ISP_MAL, 0, 5)
-        + payload_header + payload_mods
-    )
+    packet = struct.pack("<BBBB", 1, ISP_MAL, 0, 5) + payload_header + payload_mods
     mal = InSimModsAllowed.parse(packet)
     assert mal.connection_id == 3
     assert mal.mod_ids == ("123456", "abcdef")

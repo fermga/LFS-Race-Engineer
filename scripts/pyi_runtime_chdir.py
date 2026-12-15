@@ -7,6 +7,7 @@ or similar, which obviously does not contain those folders.  Forcing cwd
 to the directory holding ``lfs-race-engineer.exe`` keeps the lookup
 logic working without touching the application code.
 """
+
 from __future__ import annotations
 
 import os

@@ -14,7 +14,9 @@ DECIMATE_TARGET = 1_500
 
 
 def lttb(
-    x: np.ndarray, y: np.ndarray, n_out: int = DECIMATE_TARGET,
+    x: np.ndarray,
+    y: np.ndarray,
+    n_out: int = DECIMATE_TARGET,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Largest-Triangle-Three-Buckets downsample, NaN-safe.
 
@@ -71,7 +73,8 @@ def lttb(
 
 
 def maybe_decimate(
-    x: np.ndarray, y: np.ndarray,
+    x: np.ndarray,
+    y: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Apply LTTB only when the series exceeds the threshold."""
     if x.size <= DECIMATE_THRESHOLD:

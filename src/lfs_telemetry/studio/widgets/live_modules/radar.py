@@ -1,4 +1,5 @@
 """Auto-split from live_modules.py — MH1."""
+
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, Qt
@@ -31,8 +32,10 @@ class RadarWindow(_LiveModuleWindow):
         opacity: float = 0.85,
     ) -> None:
         super().__init__(
-            source, size=(220, 220),
-            title="LFS Live - radar", opacity=opacity,
+            source,
+            size=(220, 220),
+            title="LFS Live - radar",
+            opacity=opacity,
         )
         self._radar_scale_m = float(radar_scale_m)
         self._red_m = float(red_m)
@@ -44,7 +47,11 @@ class RadarWindow(_LiveModuleWindow):
         self.update()
 
     def set_thresholds(
-        self, *, red_m: float, yellow_m: float, white_m: float,
+        self,
+        *,
+        red_m: float,
+        yellow_m: float,
+        white_m: float,
     ) -> None:
         self._red_m = float(red_m)
         self._yellow_m = float(yellow_m)
@@ -57,18 +64,15 @@ class RadarWindow(_LiveModuleWindow):
         self._paint_card(p)
         m = 10
         side = min(self.width(), self.height()) - 2 * m
-        rect = QRectF((self.width() - side) / 2,
-                      (self.height() - side) / 2, side, side)
+        rect = QRectF((self.width() - side) / 2, (self.height() - side) / 2, side, side)
         cx, cy = rect.center().x(), rect.center().y()
         scale_px = (rect.width() / 2.0 - 8.0) / self._radar_scale_m
         p.setPen(QPen(QColor(80, 80, 90), 1))
         p.setBrush(QColor(28, 28, 34, 220))
         p.drawEllipse(rect)
         p.setPen(QPen(QColor(70, 70, 80), 1, Qt.PenStyle.DashLine))
-        p.drawLine(int(cx), int(rect.top() + 8),
-                   int(cx), int(rect.bottom() - 8))
-        p.drawLine(int(rect.left() + 8), int(cy),
-                   int(rect.right() - 8), int(cy))
+        p.drawLine(int(cx), int(rect.top() + 8), int(cx), int(rect.bottom() - 8))
+        p.drawLine(int(rect.left() + 8), int(cy), int(rect.right() - 8), int(cy))
         for radius_m, col in (
             (self._red_m, QColor(255, 60, 60, 180)),
             (self._yellow_m, QColor(255, 220, 60, 160)),
@@ -83,11 +87,13 @@ class RadarWindow(_LiveModuleWindow):
         p.setBrush(QColor(120, 200, 255))
         p.setPen(QPen(QColor(40, 40, 50), 1))
         size = 7
-        triangle = QPolygonF([
-            QPointF(cx, cy - size),
-            QPointF(cx - size * 0.7, cy + size * 0.7),
-            QPointF(cx + size * 0.7, cy + size * 0.7),
-        ])
+        triangle = QPolygonF(
+            [
+                QPointF(cx, cy - size),
+                QPointF(cx - size * 0.7, cy + size * 0.7),
+                QPointF(cx + size * 0.7, cy + size * 0.7),
+            ]
+        )
         p.drawPolygon(triangle)
         cars = self._snap.get("cars") or []
         traffic = self._snap.get("traffic") or {}
@@ -110,8 +116,7 @@ class RadarWindow(_LiveModuleWindow):
             # and 3 m to the side because their hypotenuse exceeds
             # ``yellow_m``. Checking ``abs(x_local)`` directly fixes
             # that and matches helicorsa's intent.
-            if abs(y_local) <= max(self._yellow_m, 5.0) \
-                    and abs(x_local) <= self._yellow_m:
+            if abs(y_local) <= max(self._yellow_m, 5.0) and abs(x_local) <= self._yellow_m:
                 if x_local < -0.3:
                     warn_left = True
                 elif x_local > 0.3:
@@ -122,7 +127,9 @@ class RadarWindow(_LiveModuleWindow):
             px = cx + x_local * scale_px
             py = cy - y_local * scale_px
             col = proximity_color(
-                d, red_m=self._red_m, yellow_m=self._yellow_m,
+                d,
+                red_m=self._red_m,
+                yellow_m=self._yellow_m,
                 white_m=self._white_m,
             )
             plid = car.get("plid")
@@ -136,41 +143,40 @@ class RadarWindow(_LiveModuleWindow):
                 radius = 5.0
             p.setBrush(col)
             p.setPen(QPen(outline, 1.5))
-            p.drawEllipse(QRectF(px - radius, py - radius,
-                                 radius * 2, radius * 2))
+            p.drawEllipse(QRectF(px - radius, py - radius, radius * 2, radius * 2))
         if not any_drawn:
             ahead_d = traffic.get("ahead_gap_m")
             behind_d = traffic.get("behind_gap_m")
             if ahead_d is not None and ahead_d > 0:
                 d = float(ahead_d)
                 py = cy - min(d, self._radar_scale_m) * scale_px
-                p.setBrush(proximity_color(
-                    d, red_m=self._red_m, yellow_m=self._yellow_m,
-                    white_m=self._white_m))
+                p.setBrush(
+                    proximity_color(
+                        d, red_m=self._red_m, yellow_m=self._yellow_m, white_m=self._white_m
+                    )
+                )
                 p.setPen(QPen(QColor(80, 200, 255), 1.5))
                 p.drawEllipse(QRectF(cx - 4, py - 4, 8, 8))
             if behind_d is not None and behind_d > 0:
                 d = float(behind_d)
                 py = cy + min(d, self._radar_scale_m) * scale_px
-                p.setBrush(proximity_color(
-                    d, red_m=self._red_m, yellow_m=self._yellow_m,
-                    white_m=self._white_m))
+                p.setBrush(
+                    proximity_color(
+                        d, red_m=self._red_m, yellow_m=self._yellow_m, white_m=self._white_m
+                    )
+                )
                 p.setPen(QPen(QColor(255, 180, 80), 1.5))
                 p.drawEllipse(QRectF(cx - 4, py - 4, 8, 8))
         if warn_left:
             p.setBrush(QColor(255, 80, 80))
             p.setPen(Qt.PenStyle.NoPen)
-            p.drawRect(QRectF(rect.left() + 2,
-                              rect.center().y() - 18, 6, 36))
+            p.drawRect(QRectF(rect.left() + 2, rect.center().y() - 18, 6, 36))
         if warn_right:
             p.setBrush(QColor(255, 80, 80))
             p.setPen(Qt.PenStyle.NoPen)
-            p.drawRect(QRectF(rect.right() - 8,
-                              rect.center().y() - 18, 6, 36))
+            p.drawRect(QRectF(rect.right() - 8, rect.center().y() - 18, 6, 36))
 
 
 # ---------------------------------------------------------------------------
 # Delta bar
 # ---------------------------------------------------------------------------
-
-

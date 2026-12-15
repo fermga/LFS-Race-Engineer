@@ -56,13 +56,17 @@ class LapTelemetry:
     # caching across the multiple call sites (figures, sectors, track
     # map, comparison) that hit it on every UI interaction.
     _unwrapped_cache: tuple | None = field(
-        default=None, repr=False, compare=False,
+        default=None,
+        repr=False,
+        compare=False,
     )
     # Memoized LTTB-decimated (x, y) arrays per (column, x_axis_kind).
     # Channel toggling re-renders the same lap many times; without this
     # cache every toggle re-runs LTTB on every visible channel.
     _decimate_cache: dict = field(
-        default_factory=dict, repr=False, compare=False,
+        default_factory=dict,
+        repr=False,
+        compare=False,
     )
 
     # ------------------------------------------------------------------
@@ -132,7 +136,9 @@ class LapTelemetry:
             # to open the same CSV gets a warm hit.
             if self.source_path is not None:
                 _lap_cache.save(
-                    self.source_path, self.raw, self._enriched_cache,
+                    self.source_path,
+                    self.raw,
+                    self._enriched_cache,
                 )
         return self._enriched_cache
 
@@ -246,12 +252,13 @@ class LapTelemetry:
         Defaults to a 3-sector equal-distance split.
         """
         from .sectors import lap_sectors  # local import avoids cycle
-        return lap_sectors(
-            self, boundaries_m=boundaries_m, n_equal=n_equal)
+
+        return lap_sectors(self, boundaries_m=boundaries_m, n_equal=n_equal)
 
     def track_map(self, *, n_points: int = 1000):
         """Return a :class:`TrackMap` built from this lap's pos_x/pos_y."""
         from .track_map import TrackMap  # local import avoids cycle
+
         return TrackMap.from_lap(self, n_points=n_points)
 
     def channel_vs_distance(

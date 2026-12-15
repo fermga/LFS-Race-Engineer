@@ -14,6 +14,7 @@ These tests pin that contract:
 * Laps not in the skip set still produce real CSVs.
 * The skip set never affects which lap indices the slicer assigns.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -39,25 +40,41 @@ def _mk(time_ms: int, d: float) -> TelemetrySample:
         outsim=OutSimPacket(
             time_ms=time_ms,
             ang_vel=(0.0, 0.0, 0.0),
-            heading=0.0, pitch=0.0, roll=0.0,
+            heading=0.0,
+            pitch=0.0,
+            roll=0.0,
             accel=(0.0, 0.0, 0.0),
             vel=(0.0, 0.0, 0.0),
             pos=(0.0, 0.0, 0.0),
         ),
         outgauge=OutGaugePacket(
-            time_ms=time_ms, car="FBM", flags=0, gear=2, player_id=1,
-            speed_ms=30.0, rpm=7000.0, turbo_bar=0.0, eng_temp_c=80.0,
-            fuel=0.5, oil_pressure_bar=4.0, oil_temp_c=90.0,
-            dash_lights=0, show_lights=0,
-            throttle=0.5, brake=0.0, clutch=0.0,
-            display1="", display2="",
+            time_ms=time_ms,
+            car="FBM",
+            flags=0,
+            gear=2,
+            player_id=1,
+            speed_ms=30.0,
+            rpm=7000.0,
+            turbo_bar=0.0,
+            eng_temp_c=80.0,
+            fuel=0.5,
+            oil_pressure_bar=4.0,
+            oil_temp_c=90.0,
+            dash_lights=0,
+            show_lights=0,
+            throttle=0.5,
+            brake=0.0,
+            clutch=0.0,
+            display1="",
+            display2="",
         ),
         outsim2=OutSimPack2(opts=0, current_lap_dist_m=float(d)),
     )
 
 
-def _three_lap_buffer(track_len_m: float = 2000.0,
-                      samples_per_lap: int = 100) -> list[TelemetrySample]:
+def _three_lap_buffer(
+    track_len_m: float = 2000.0, samples_per_lap: int = 100
+) -> list[TelemetrySample]:
     """Three flying laps preceded by a partial pre-lap. Distances march
     linearly from 0 to ``track_len_m`` then wrap, exactly like real
     OutSim2 ``current_lap_dist_m``.
@@ -87,7 +104,10 @@ def test_skip_lap_indices_skips_existing_files(tmp_path: Path) -> None:
     # then deleting lap2 so we can prove the second pass leaves it
     # alone (skip wins) rather than overwriting it.
     first = write_per_lap_files(
-        samples, out_dir=tmp_path, stem="cap", session_tag="t",
+        samples,
+        out_dir=tmp_path,
+        stem="cap",
+        session_tag="t",
     )
     lap_paths = {lap.lap_index: path for path, lap, _ in first}
     assert {1, 2, 3}.issubset(lap_paths)
@@ -98,7 +118,10 @@ def test_skip_lap_indices_skips_existing_files(tmp_path: Path) -> None:
 
     # Second pass: tell the slicer laps 1 & 2 are already on disk.
     second = write_per_lap_files(
-        samples, out_dir=tmp_path, stem="cap", session_tag="t",
+        samples,
+        out_dir=tmp_path,
+        stem="cap",
+        session_tag="t",
         skip_lap_indices=[1, 2],
     )
 
@@ -117,7 +140,9 @@ def test_skip_lap_indices_does_not_shift_lap_numbering(
 ) -> None:
     samples = _three_lap_buffer()
     result = write_per_lap_files(
-        samples, out_dir=tmp_path, stem="cap",
+        samples,
+        out_dir=tmp_path,
+        stem="cap",
         skip_lap_indices=[1],
     )
     indices = sorted(lap.lap_index for _, lap, _ in result)
@@ -128,7 +153,9 @@ def test_skip_lap_indices_does_not_shift_lap_numbering(
 def test_empty_skip_set_writes_everything(tmp_path: Path) -> None:
     samples = _three_lap_buffer()
     result = write_per_lap_files(
-        samples, out_dir=tmp_path, stem="cap",
+        samples,
+        out_dir=tmp_path,
+        stem="cap",
     )
     rows_per_lap = {lap.lap_index: rows for _, lap, rows in result}
     assert all(r > 0 for r in rows_per_lap.values())

@@ -68,9 +68,7 @@ def _fmt_gap(seconds: float | None) -> str:
     return format_gap_seconds(seconds)
 
 
-def proximity_color(
-    distance_m: float, *, red_m: float, yellow_m: float, white_m: float
-) -> QColor:
+def proximity_color(distance_m: float, *, red_m: float, yellow_m: float, white_m: float) -> QColor:
     """Detect&Monitor / helicorsa proximity ramp."""
     if distance_m <= red_m:
         return QColor(PROXIMITY_RED)
@@ -107,16 +105,8 @@ class _LiveModuleWindow(QWidget):
         self._default_size = size
         self._fullscreen_compat = self._load_fullscreen_compat()
 
-        win_kind = (
-            Qt.WindowType.Window
-            if self._fullscreen_compat
-            else Qt.WindowType.Tool
-        )
-        flags = (
-            Qt.WindowType.FramelessWindowHint
-            | Qt.WindowType.WindowStaysOnTopHint
-            | win_kind
-        )
+        win_kind = Qt.WindowType.Window if self._fullscreen_compat else Qt.WindowType.Tool
+        flags = Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | win_kind
         if self._fullscreen_compat:
             flags |= Qt.WindowType.WindowDoesNotAcceptFocus
         self.setWindowFlags(flags)
@@ -164,7 +154,8 @@ class _LiveModuleWindow(QWidget):
         if not self.MODULE_ID:
             return
         self._settings().setValue(
-            self._settings_key("opacity"), self.windowOpacity(),
+            self._settings_key("opacity"),
+            self.windowOpacity(),
         )
 
     def _restore_geometry(self) -> None:
@@ -179,7 +170,8 @@ class _LiveModuleWindow(QWidget):
         if not self.MODULE_ID:
             return
         self._settings().setValue(
-            self._settings_key("geometry"), self.saveGeometry(),
+            self._settings_key("geometry"),
+            self.saveGeometry(),
         )
 
     # ----- API ---------------------------------------------------------
@@ -198,8 +190,7 @@ class _LiveModuleWindow(QWidget):
 
     def _in_resize_zone(self, pos: QPoint) -> bool:
         return (
-            pos.x() >= self.width() - RESIZE_GRIP_PX
-            and pos.y() >= self.height() - RESIZE_GRIP_PX
+            pos.x() >= self.width() - RESIZE_GRIP_PX and pos.y() >= self.height() - RESIZE_GRIP_PX
         )
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
@@ -208,8 +199,7 @@ class _LiveModuleWindow(QWidget):
                 self._resizing = True
             else:
                 self._drag_offset = (
-                    event.globalPosition().toPoint()
-                    - self.frameGeometry().topLeft()
+                    event.globalPosition().toPoint() - self.frameGeometry().topLeft()
                 )
             event.accept()
         elif event.button() == Qt.MouseButton.RightButton:
@@ -223,10 +213,7 @@ class _LiveModuleWindow(QWidget):
             new_h = max(MIN_H, local.y())
             self.resize(new_w, new_h)
             event.accept()
-        elif (
-            self._drag_offset is not None
-            and event.buttons() & Qt.MouseButton.LeftButton
-        ):
+        elif self._drag_offset is not None and event.buttons() & Qt.MouseButton.LeftButton:
             self.move(event.globalPosition().toPoint() - self._drag_offset)
             event.accept()
         else:
@@ -275,8 +262,7 @@ class _LiveModuleWindow(QWidget):
         cur = min(self.width(), self.height())
         return max(6, round(base_pt * cur / ref_dim))
 
-    def _font(self, base_pt: int, weight=QFont.Weight.Bold,
-              family: str = "Segoe UI") -> QFont:
+    def _font(self, base_pt: int, weight=QFont.Weight.Bold, family: str = "Segoe UI") -> QFont:
         return QFont(family, self._scale_pt(base_pt), weight)
 
     # ----- Off-screen render (for VR / capture sinks) ------------------
@@ -296,6 +282,7 @@ class _LiveModuleWindow(QWidget):
         the window is currently visible.
         """
         from PySide6.QtCore import QSize
+
         size = self.size()
         if size.width() <= 0 or size.height() <= 0:
             size = QSize(*self._default_size)
@@ -322,7 +309,10 @@ class _LabeledValueWindow(_LiveModuleWindow):
     DEFAULT_SIZE: tuple[int, int] = (140, 80)
 
     def __init__(
-        self, source: LiveDataSource, *, opacity: float = 0.85,
+        self,
+        source: LiveDataSource,
+        *,
+        opacity: float = 0.85,
     ) -> None:
         super().__init__(
             source,
@@ -349,12 +339,15 @@ class _LabeledValueWindow(_LiveModuleWindow):
             self.LABEL,
         )
         p.setPen(QPen(self._value_color()))
-        p.setFont(QFont(
-            "Consolas", self._scale_pt(28), QFont.Weight.Bold,
-        ))
+        p.setFont(
+            QFont(
+                "Consolas",
+                self._scale_pt(28),
+                QFont.Weight.Bold,
+            )
+        )
         p.drawText(
-            QRectF(8, self.height() * 0.28,
-                   self.width() - 16, self.height() * 0.70),
+            QRectF(8, self.height() * 0.28, self.width() - 16, self.height() * 0.70),
             int(Qt.AlignmentFlag.AlignCenter),
             self._value_text(),
         )
@@ -363,4 +356,3 @@ class _LabeledValueWindow(_LiveModuleWindow):
 # ---------------------------------------------------------------------------
 # Atomic value modules
 # ---------------------------------------------------------------------------
-

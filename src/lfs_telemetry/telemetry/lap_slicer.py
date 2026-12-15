@@ -18,6 +18,7 @@ The IS_LAP-derived ``last_lap_ms`` from LFS, when available on the first
 sample of the next lap, is exposed as :pyattr:`LapSlice.lap_ms` so the
 official LFS lap time stays attached to each canonical slice.
 """
+
 from __future__ import annotations
 
 import itertools
@@ -199,7 +200,9 @@ def write_per_lap_files(
     written: list[tuple[Path, LapSlice, int]] = []
     skip = frozenset(int(i) for i in skip_lap_indices)
     laps = slice_into_laps(
-        samples, min_drop_m=min_drop_m, include_out_lap=include_out_lap,
+        samples,
+        min_drop_m=min_drop_m,
+        include_out_lap=include_out_lap,
     )
     for lap in laps:
         tag = f"_{session_tag}" if session_tag else ""

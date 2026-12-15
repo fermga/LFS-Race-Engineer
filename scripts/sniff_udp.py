@@ -4,6 +4,7 @@ Run with LFS already streaming:
     .\.venv\Scripts\python.exe scripts\sniff_udp.py
 Press Ctrl-C to stop. Should print packet sizes within ~1 second.
 """
+
 from __future__ import annotations
 
 import select
@@ -25,10 +26,10 @@ def open_udp(port: int) -> socket.socket:
 def main() -> int:
     sims = open_udp(OUTSIM_PORT)
     gauges = open_udp(OUTGAUGE_PORT)
-    seen = {OUTSIM_PORT: {"count": 0, "sizes": set()},
-            OUTGAUGE_PORT: {"count": 0, "sizes": set()}}
-    print(f"Listening on UDP {OUTSIM_PORT} (OutSim) and "
-          f"{OUTGAUGE_PORT} (OutGauge). Ctrl-C to stop.")
+    seen = {OUTSIM_PORT: {"count": 0, "sizes": set()}, OUTGAUGE_PORT: {"count": 0, "sizes": set()}}
+    print(
+        f"Listening on UDP {OUTSIM_PORT} (OutSim) and {OUTGAUGE_PORT} (OutGauge). Ctrl-C to stop."
+    )
     t_start = time.time()
     t_last = t_start
     try:
@@ -45,10 +46,12 @@ def main() -> int:
                 el = now - t_start
                 os_n = seen[OUTSIM_PORT]["count"]
                 og_n = seen[OUTGAUGE_PORT]["count"]
-                print(f"[{el:5.1f}s] OutSim: {os_n:5d} pkts "
-                      f"sizes={sorted(seen[OUTSIM_PORT]['sizes'])} | "
-                      f"OutGauge: {og_n:5d} pkts "
-                      f"sizes={sorted(seen[OUTGAUGE_PORT]['sizes'])}")
+                print(
+                    f"[{el:5.1f}s] OutSim: {os_n:5d} pkts "
+                    f"sizes={sorted(seen[OUTSIM_PORT]['sizes'])} | "
+                    f"OutGauge: {og_n:5d} pkts "
+                    f"sizes={sorted(seen[OUTGAUGE_PORT]['sizes'])}"
+                )
     except KeyboardInterrupt:
         return 0
 

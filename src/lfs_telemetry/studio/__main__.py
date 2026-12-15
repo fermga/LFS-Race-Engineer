@@ -14,11 +14,10 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         description="Native LFS telemetry analyser (PySide6 + pyqtgraph).",
     )
     parser.add_argument(
-        "workspace", nargs="?", default="captures",
-        help=(
-            "Workspace folder containing capture .csv files "
-            "(default: ./captures)."
-        ),
+        "workspace",
+        nargs="?",
+        default="captures",
+        help=("Workspace folder containing capture .csv files (default: ./captures)."),
     )
     return parser.parse_args(argv)
 
@@ -31,6 +30,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     # ...`` and we delegate straight to the regular CLI dispatcher.
     if raw and raw[0] == "--cli":
         from lfs_telemetry.cli import main as cli_main
+
         return cli_main(raw[1:])
 
     args = _parse_args(raw)

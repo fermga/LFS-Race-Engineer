@@ -1,6 +1,7 @@
 """Tests for the Detect&Monitor-style additions: fuel_usage,
 clean/stint/total/rolling averages, and traffic time gaps.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -13,8 +14,12 @@ from lfs_telemetry.telemetry.traffic import _build_snapshot
 
 
 def _synthetic_lap_df(
-    *, n: int = 600, fuel_start: float = 0.50, fuel_end: float = 0.45,
-    speed_ms: float = 30.0, race_start: bool = False,
+    *,
+    n: int = 600,
+    fuel_start: float = 0.50,
+    fuel_end: float = 0.45,
+    speed_ms: float = 30.0,
+    race_start: bool = False,
 ) -> pd.DataFrame:
     t_ms = np.arange(n, dtype=np.int64) * 10
     fuel = np.linspace(fuel_start, fuel_end, n)
@@ -25,25 +30,46 @@ def _synthetic_lap_df(
         speed[:n_zero] = 0.0
     cols: dict[str, np.ndarray] = {
         "time_ms": t_ms,
-        "ang_vel_x": np.zeros(n), "ang_vel_y": np.zeros(n), "ang_vel_z": np.full(n, 0.05),
-        "heading": np.zeros(n), "pitch": np.zeros(n), "roll": np.zeros(n),
-        "accel_x": np.full(n, 0.5), "accel_y": np.full(n, 0.3), "accel_z": np.full(n, 9.81),
-        "vel_x": speed, "vel_y": np.zeros(n), "vel_z": np.zeros(n),
-        "pos_x": np.arange(n, dtype=float), "pos_y": np.zeros(n), "pos_z": np.zeros(n),
+        "ang_vel_x": np.zeros(n),
+        "ang_vel_y": np.zeros(n),
+        "ang_vel_z": np.full(n, 0.05),
+        "heading": np.zeros(n),
+        "pitch": np.zeros(n),
+        "roll": np.zeros(n),
+        "accel_x": np.full(n, 0.5),
+        "accel_y": np.full(n, 0.3),
+        "accel_z": np.full(n, 9.81),
+        "vel_x": speed,
+        "vel_y": np.zeros(n),
+        "vel_z": np.zeros(n),
+        "pos_x": np.arange(n, dtype=float),
+        "pos_y": np.zeros(n),
+        "pos_z": np.zeros(n),
         "car": np.array(["FBM"] * n, dtype=object),
-        "gear": np.full(n, 4), "speed_ms": speed, "rpm": np.full(n, 8000.0),
-        "throttle": np.full(n, 0.7), "brake": np.zeros(n), "clutch": np.zeros(n),
-        "fuel": fuel, "eng_temp_c": np.full(n, 85.0), "oil_temp_c": np.full(n, 92.0),
-        "oil_pressure_bar": np.full(n, 4.5), "turbo_bar": np.zeros(n),
-        "og_flags": np.zeros(n, dtype=int), "dash_lights": np.zeros(n, dtype=int),
-        "show_lights": np.zeros(n, dtype=int), "og_player_id": np.ones(n, dtype=int),
+        "gear": np.full(n, 4),
+        "speed_ms": speed,
+        "rpm": np.full(n, 8000.0),
+        "throttle": np.full(n, 0.7),
+        "brake": np.zeros(n),
+        "clutch": np.zeros(n),
+        "fuel": fuel,
+        "eng_temp_c": np.full(n, 85.0),
+        "oil_temp_c": np.full(n, 92.0),
+        "oil_pressure_bar": np.full(n, 4.5),
+        "turbo_bar": np.zeros(n),
+        "og_flags": np.zeros(n, dtype=int),
+        "dash_lights": np.zeros(n, dtype=int),
+        "show_lights": np.zeros(n, dtype=int),
+        "og_player_id": np.ones(n, dtype=int),
         "current_lap_dist_m": np.arange(n, dtype=float),
         "indexed_distance_m": np.arange(n, dtype=float),
         "steer_torque_nm": np.full(n, 5.0),
         "engine_ang_vel_rads": np.full(n, 800.0),
         "max_torque_at_vel_nm": np.full(n, 200.0),
-        "input_throttle": np.full(n, 0.7), "input_brake": np.zeros(n),
-        "input_steer": np.full(n, 0.05), "input_clutch": np.zeros(n),
+        "input_throttle": np.full(n, 0.7),
+        "input_brake": np.zeros(n),
+        "input_steer": np.full(n, 0.05),
+        "input_clutch": np.zeros(n),
         "input_handbrake": np.zeros(n),
     }
     for c in WHEEL_ORDER:
@@ -105,10 +131,10 @@ def test_fuel_usage_excludes_race_start_from_mean():
 
 
 def test_average_lap_time_modes():
-    rs = _make_lap(race_start=True)                          # lap 1 (slow)
-    flying = [_make_lap() for _ in range(4)]                 # laps 2..5
+    rs = _make_lap(race_start=True)  # lap 1 (slow)
+    flying = [_make_lap() for _ in range(4)]  # laps 2..5
     stint = StintTelemetry.from_laps([rs, *flying])
-    stint.mark_lap_invalid(3)                                # OBH on lap 3
+    stint.mark_lap_invalid(3)  # OBH on lap 3
 
     total = stint.average_lap_time("total")
     stint_avg = stint.average_lap_time("stint")
@@ -140,11 +166,13 @@ def test_mark_invalid_from_records():
             self.valid = valid
             self.obh_count = obh
 
-    stint.mark_invalid_from_records([
-        _Rec(valid=True),                # lap 1 ok
-        _Rec(valid=False),               # lap 2 invalid (HLV)
-        _Rec(valid=True, obh=2),         # lap 3 invalid (object hits)
-    ])
+    stint.mark_invalid_from_records(
+        [
+            _Rec(valid=True),  # lap 1 ok
+            _Rec(valid=False),  # lap 2 invalid (HLV)
+            _Rec(valid=True, obh=2),  # lap 3 invalid (object hits)
+        ]
+    )
     assert stint.invalid_lap_indices == {2, 3}
     assert stint.clean_lap_indices == [1]
 
@@ -155,9 +183,20 @@ def test_mark_invalid_from_records():
 
 
 def _cc(plid: int, pos: int, x: float, y: float, speed: float) -> CompCar:
-    return CompCar(node=0, lap=1, player_id=plid, position=pos,
-                   info=0, x_m=x, y_m=y, z_m=0.0, speed_ms=speed,
-                   direction_rad=0.0, heading_rad=0.0, ang_vel_rads=0.0)
+    return CompCar(
+        node=0,
+        lap=1,
+        player_id=plid,
+        position=pos,
+        info=0,
+        x_m=x,
+        y_m=y,
+        z_m=0.0,
+        speed_ms=speed,
+        direction_rad=0.0,
+        heading_rad=0.0,
+        ang_vel_rads=0.0,
+    )
 
 
 def test_traffic_time_gap_ahead_and_behind():
@@ -211,6 +250,7 @@ def test_traffic_gap_arclength_falls_back_to_euclidean_on_lap_wrap():
     # the node table → node arclength would wrap to ~track_length.
     # Sanity check must return the euclidean value instead.
     from lfs_telemetry.telemetry.traffic import _gap_on_track_m
+
     track_length = 3000.0
     node_to_s = [float(i) for i in range(int(track_length))]
     view = _cc(plid=1, pos=0, x=0.0, y=0.0, speed=50.0)
@@ -218,8 +258,11 @@ def test_traffic_gap_arclength_falls_back_to_euclidean_on_lap_wrap():
     other = _cc(plid=2, pos=0, x=5.0, y=0.0, speed=50.0)
     other.node = 2995  # s=2995.0 → forward gap by node ≈ 2990 m
     gap = _gap_on_track_m(
-        view, other, forward=True,
-        node_to_s_m=node_to_s, track_length_m=track_length,
+        view,
+        other,
+        forward=True,
+        node_to_s_m=node_to_s,
+        track_length_m=track_length,
     )
     assert gap == pytest.approx(5.0)  # euclidean, not 2990
 
@@ -234,6 +277,7 @@ def test_resilient_text_stream_swallows_oserror():
     class _Brokenstream(_io.StringIO):
         def write(self, s):
             raise OSError(22, "Invalid argument")
+
         def flush(self):
             raise OSError(22, "Invalid argument")
 

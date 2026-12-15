@@ -17,6 +17,7 @@ Plus 2 standalone diagnostics:
 Usage:
     python scripts/wheel_view.py stint_bl1_fbm_lap01.csv [--save out]
 """
+
 from __future__ import annotations
 
 import argparse
@@ -42,30 +43,29 @@ def plot_wheels(df: pd.DataFrame, title: str) -> plt.Figure:
     df = _prep(df)
     t = df["t"].values
 
-    fig, axes = plt.subplots(8, 1, figsize=(14, 18), sharex=True,
-                             gridspec_kw={"hspace": 0.20})
+    fig, axes = plt.subplots(8, 1, figsize=(14, 18), sharex=True, gridspec_kw={"hspace": 0.20})
     fig.suptitle(title, fontsize=13, y=0.995)
 
     panels = [
-        ("vertical_load_n",        "Vertical load (N)",      1.0),
-        ("susp_deflect_m",         "Susp. defl. (mm)",       1000.0),
-        ("slip_ratio",             "Slip ratio (long.)",     1.0),
-        ("tan_slip_angle",         "tan(slip angle) (lat.)", 1.0),
-        ("x_force_n",              "Fx tyre (N)  long.",     1.0),
-        ("y_force_n",              "Fy tyre (N)  lat.",      1.0),
-        ("ang_vel_rads",           "Wheel ω (rad/s)",        1.0),
-        ("air_temp_c",             "Tyre air temp (°C)",     1.0),
+        ("vertical_load_n", "Vertical load (N)", 1.0),
+        ("susp_deflect_m", "Susp. defl. (mm)", 1000.0),
+        ("slip_ratio", "Slip ratio (long.)", 1.0),
+        ("tan_slip_angle", "tan(slip angle) (lat.)", 1.0),
+        ("x_force_n", "Fx tyre (N)  long.", 1.0),
+        ("y_force_n", "Fy tyre (N)  lat.", 1.0),
+        ("ang_vel_rads", "Wheel ω (rad/s)", 1.0),
+        ("air_temp_c", "Tyre air temp (°C)", 1.0),
     ]
     for ax, (suffix, ylabel, scale) in zip(axes, panels, strict=False):
         for w in WHEELS:
-            ax.plot(t, df[f"wheel_{w}_{suffix}"].values * scale,
-                    color=COLORS[w], lw=0.7, label=w)
+            ax.plot(t, df[f"wheel_{w}_{suffix}"].values * scale, color=COLORS[w], lw=0.7, label=w)
         ax.set_ylabel(ylabel)
         ax.grid(alpha=0.3)
     # Overlay vehicle speed-derived "expected ω" on the wheel-ω panel.
     expected_w = df["speed_ms"].values / TYRE_R
-    axes[6].plot(t, expected_w, color="black", lw=0.6, ls="--",
-                 alpha=0.6, label=f"v/R (R={TYRE_R}m)")
+    axes[6].plot(
+        t, expected_w, color="black", lw=0.6, ls="--", alpha=0.6, label=f"v/R (R={TYRE_R}m)"
+    )
     axes[0].legend(loc="upper left", fontsize=8, ncol=4)
     axes[6].legend(loc="upper left", fontsize=8, ncol=5)
     axes[-1].set_xlabel("Lap time (s)")
@@ -87,12 +87,12 @@ def plot_friction_circles(df: pd.DataFrame, title: str) -> plt.Figure:
         # 1 g friction circle reference
         theta = np.linspace(0, 2 * np.pi, 200)
         for r in (0.5, 1.0, 1.5):
-            ax.plot(r * np.cos(theta), r * np.sin(theta),
-                    color="#aaa", lw=0.4, ls="--")
+            ax.plot(r * np.cos(theta), r * np.sin(theta), color="#aaa", lw=0.4, ls="--")
         ax.axhline(0, color="black", lw=0.3)
         ax.axvline(0, color="black", lw=0.3)
         ax.set_aspect("equal")
-        ax.set_xlim(-2, 2); ax.set_ylim(-2, 2)
+        ax.set_xlim(-2, 2)
+        ax.set_ylim(-2, 2)
         ax.set_xlabel("Fy/Fz  (lateral μ)")
         ax.set_ylabel("Fx/Fz  (long μ)")
         ax.set_title(f"{w}", color=COLORS[w], fontweight="bold")
@@ -121,20 +121,23 @@ def plot_load_balance(df: pd.DataFrame, title: str) -> plt.Figure:
     ax.plot(t, front_pct, color="#1f77b4", lw=0.9, label="Front load %")
     ax.axhline(50, color="black", lw=0.4, ls="--")
     ax.set_ylabel("Front load (%)")
-    ax.grid(alpha=0.3); ax.legend(loc="upper left", fontsize=8)
+    ax.grid(alpha=0.3)
+    ax.legend(loc="upper left", fontsize=8)
 
     ax = axes[1]
     ax.plot(t, left_pct, color="#2ca02c", lw=0.9, label="Left load %")
     ax.axhline(50, color="black", lw=0.4, ls="--")
     ax.set_ylabel("Left load (%)")
-    ax.grid(alpha=0.3); ax.legend(loc="upper left", fontsize=8)
+    ax.grid(alpha=0.3)
+    ax.legend(loc="upper left", fontsize=8)
 
     ax = axes[2]
     ax.plot(t, diag1, color="#d62728", lw=0.9, label="Diagonal FL+RR %")
     ax.axhline(50, color="black", lw=0.4, ls="--")
     ax.set_ylabel("Diagonal (%)")
     ax.set_xlabel("Lap time (s)")
-    ax.grid(alpha=0.3); ax.legend(loc="upper left", fontsize=8)
+    ax.grid(alpha=0.3)
+    ax.legend(loc="upper left", fontsize=8)
 
     return fig
 

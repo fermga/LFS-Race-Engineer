@@ -24,8 +24,8 @@ from typing import ClassVar
 #   int32  Pos[3]      (1/65536 m, world)
 #   int32  ID          (only if "OutSim ID" != 0)
 _OUTSIM_FMT = "<I" + "f" * 3 + "f" * 3 + "f" * 3 + "f" * 3 + "i" * 3
-OUTSIM_SIZE = struct.calcsize(_OUTSIM_FMT)              # 64
-OUTSIM_SIZE_WITH_ID = OUTSIM_SIZE + 4                   # 68
+OUTSIM_SIZE = struct.calcsize(_OUTSIM_FMT)  # 64
+OUTSIM_SIZE_WITH_ID = OUTSIM_SIZE + 4  # 68
 
 
 @dataclass(slots=True)
@@ -33,13 +33,13 @@ class OutSimPacket:
     """Decoded OutSim physics packet (SI units, world frame unless noted)."""
 
     time_ms: int
-    ang_vel: tuple[float, float, float]      # rad/s
-    heading: float                            # rad
-    pitch: float                              # rad
-    roll: float                               # rad
-    accel: tuple[float, float, float]         # m/s^2 (local car frame)
-    vel: tuple[float, float, float]           # m/s   (world)
-    pos: tuple[float, float, float]           # meters (world)
+    ang_vel: tuple[float, float, float]  # rad/s
+    heading: float  # rad
+    pitch: float  # rad
+    roll: float  # rad
+    accel: tuple[float, float, float]  # m/s^2 (local car frame)
+    vel: tuple[float, float, float]  # m/s   (world)
+    pos: tuple[float, float, float]  # meters (world)
     packet_id: int | None = None
 
     _STRUCT: ClassVar[struct.Struct] = struct.Struct(_OUTSIM_FMT)
@@ -51,11 +51,21 @@ class OutSimPacket:
         unpacked = cls._STRUCT.unpack_from(data, 0)
         (
             t,
-            ax, ay, az,
-            hd, pt, rl,
-            acx, acy, acz,
-            vx, vy, vz,
-            px, py, pz,
+            ax,
+            ay,
+            az,
+            hd,
+            pt,
+            rl,
+            acx,
+            acy,
+            acz,
+            vx,
+            vy,
+            vz,
+            px,
+            py,
+            pz,
         ) = unpacked
         pid = None
         if len(data) == OUTSIM_SIZE_WITH_ID:
@@ -71,8 +81,6 @@ class OutSimPacket:
             pos=(px / 65536.0, py / 65536.0, pz / 65536.0),
             packet_id=pid,
         )
-
-
 
 
 # ---------------------------------------------------------------------------
@@ -91,12 +99,19 @@ OSO_WHEELS = 0x080
 OSO_EXTRA_1 = 0x100
 
 OSO_ALL = (
-    OSO_HEADER | OSO_ID | OSO_TIME | OSO_MAIN | OSO_INPUTS
-    | OSO_DRIVE | OSO_DISTANCE | OSO_WHEELS | OSO_EXTRA_1
+    OSO_HEADER
+    | OSO_ID
+    | OSO_TIME
+    | OSO_MAIN
+    | OSO_INPUTS
+    | OSO_DRIVE
+    | OSO_DISTANCE
+    | OSO_WHEELS
+    | OSO_EXTRA_1
 )  # 0x1ff — recommended config
 
 OUTSIM_WHEEL_FMT = "<7f4B2f"
-OUTSIM_WHEEL_SIZE = struct.calcsize(OUTSIM_WHEEL_FMT)        # 40
+OUTSIM_WHEEL_SIZE = struct.calcsize(OUTSIM_WHEEL_FMT)  # 40
 assert OUTSIM_WHEEL_SIZE == 40, OUTSIM_WHEEL_SIZE
 OUTSIMPACK2_FULL_SIZE = 280
 
@@ -109,18 +124,18 @@ class OutSimWheel:
     (RL, RR, FL, FR).
     """
 
-    susp_deflect_m: float       # compression from unloaded
-    steer_rad: float            # incl. Ackermann + toe
-    x_force_n: float            # right (lateral, car frame)
-    y_force_n: float            # forward (longitudinal, car frame)
-    vertical_load_n: float      # perpendicular to surface
+    susp_deflect_m: float  # compression from unloaded
+    steer_rad: float  # incl. Ackermann + toe
+    x_force_n: float  # right (lateral, car frame)
+    y_force_n: float  # forward (longitudinal, car frame)
+    vertical_load_n: float  # perpendicular to surface
     ang_vel_rads: float
-    lean_rel_road_rad: float    # anti-clockwise viewed from rear
-    air_temp_c: int             # tyre air temperature (degrees C)
-    slip_fraction_byte: int     # 0..255, fraction of contact patch sliding
-    touching: int               # 1 if touching ground else 0
+    lean_rel_road_rad: float  # anti-clockwise viewed from rear
+    air_temp_c: int  # tyre air temperature (degrees C)
+    slip_fraction_byte: int  # 0..255, fraction of contact patch sliding
+    touching: int  # 1 if touching ground else 0
     slip_ratio: float
-    tan_slip_angle: float       # tan(slip angle)
+    tan_slip_angle: float  # tan(slip angle)
 
     @property
     def slip_fraction(self) -> float:
@@ -187,8 +202,9 @@ class OutSimPack2:
             (out.time_ms,) = struct.unpack_from("<I", data, off)
             off += 4
         if opts & OSO_MAIN:
-            (avx, avy, avz, hd, pt, rl, acx, acy, acz,
-             vx, vy, vz, px, py, pz) = struct.unpack_from("<12f3i", data, off)
+            (avx, avy, avz, hd, pt, rl, acx, acy, acz, vx, vy, vz, px, py, pz) = struct.unpack_from(
+                "<12f3i", data, off
+            )
             off += struct.calcsize("<12f3i")
             out.ang_vel = (avx, avy, avz)
             out.heading = hd
@@ -198,8 +214,7 @@ class OutSimPack2:
             out.vel = (vx, vy, vz)
             out.pos = (px / 65536.0, py / 65536.0, pz / 65536.0)
         if opts & OSO_INPUTS:
-            (thr, brk, ist, clu, hnd) = struct.unpack_from(
-                "<5f", data, off)
+            (thr, brk, ist, clu, hnd) = struct.unpack_from("<5f", data, off)
             off += 20
             out.throttle = thr
             out.brake = brk
@@ -207,8 +222,7 @@ class OutSimPack2:
             out.clutch = clu
             out.handbrake = hnd
         if opts & OSO_DRIVE:
-            (gear, _sp1, _sp2, _sp3, eng, mxt) = struct.unpack_from(
-                "<4B2f", data, off)
+            (gear, _sp1, _sp2, _sp3, eng, mxt) = struct.unpack_from("<4B2f", data, off)
             off += struct.calcsize("<4B2f")
             out.gear = gear
             out.engine_ang_vel_rads = eng
@@ -221,16 +235,26 @@ class OutSimPack2:
         if opts & OSO_WHEELS:
             wheels: list[OutSimWheel] = []
             for _ in range(4):
-                (sd, st, xf, yf, vl, av, lr, at, sf, tc, _sp,
-                 sr, ta) = struct.unpack_from(OUTSIM_WHEEL_FMT, data, off)
+                (sd, st, xf, yf, vl, av, lr, at, sf, tc, _sp, sr, ta) = struct.unpack_from(
+                    OUTSIM_WHEEL_FMT, data, off
+                )
                 off += OUTSIM_WHEEL_SIZE
-                wheels.append(OutSimWheel(
-                    susp_deflect_m=sd, steer_rad=st,
-                    x_force_n=xf, y_force_n=yf, vertical_load_n=vl,
-                    ang_vel_rads=av, lean_rel_road_rad=lr,
-                    air_temp_c=at, slip_fraction_byte=sf, touching=tc,
-                    slip_ratio=sr, tan_slip_angle=ta,
-                ))
+                wheels.append(
+                    OutSimWheel(
+                        susp_deflect_m=sd,
+                        steer_rad=st,
+                        x_force_n=xf,
+                        y_force_n=yf,
+                        vertical_load_n=vl,
+                        ang_vel_rads=av,
+                        lean_rel_road_rad=lr,
+                        air_temp_c=at,
+                        slip_fraction_byte=sf,
+                        touching=tc,
+                        slip_ratio=sr,
+                        tan_slip_angle=ta,
+                    )
+                )
             out.wheels = wheels
         if opts & OSO_EXTRA_1:
             (stq, _spare) = struct.unpack_from("<2f", data, off)
@@ -265,7 +289,6 @@ def outsim2_size(opts: int) -> int:
 
 # Sanity check at import time — fail loud if a constant drifts.
 assert outsim2_size(OSO_ALL) == OUTSIMPACK2_FULL_SIZE, (
-    outsim2_size(OSO_ALL), OUTSIMPACK2_FULL_SIZE
+    outsim2_size(OSO_ALL),
+    OUTSIMPACK2_FULL_SIZE,
 )
-
-

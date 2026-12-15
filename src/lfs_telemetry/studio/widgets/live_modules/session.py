@@ -1,4 +1,5 @@
 """Auto-split from live_modules.py — MH1."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -28,7 +29,10 @@ class SessionInfoWindow(_LiveModuleWindow):
     MODULE_ID = "session_info"
 
     def __init__(
-        self, source: LiveDataSource, *, opacity: float = 0.85,
+        self,
+        source: LiveDataSource,
+        *,
+        opacity: float = 0.85,
     ) -> None:
         super().__init__(
             source,
@@ -49,7 +53,8 @@ class SessionInfoWindow(_LiveModuleWindow):
 
     def _save_compact_mode(self) -> None:
         self._settings().setValue(
-            self._settings_key("compact"), bool(self._compact),
+            self._settings_key("compact"),
+            bool(self._compact),
         )
 
     def set_compact_mode(self, on: bool) -> None:
@@ -102,13 +107,8 @@ class SessionInfoWindow(_LiveModuleWindow):
         if not self._compact:
             standings = snap.get("standings")
             n = len(standings) if isinstance(standings, list) else 0
-            needed = (
-                self._HEADER_HINT_PX
-                + max(1, n) * self._ROW_HINT_PX
-                + self._FOOTER_HINT_PX
-            )
-            needed = max(self._DETAILED_MIN_H,
-                         min(self._DETAILED_MAX_H, needed))
+            needed = self._HEADER_HINT_PX + max(1, n) * self._ROW_HINT_PX + self._FOOTER_HINT_PX
+            needed = max(self._DETAILED_MIN_H, min(self._DETAILED_MAX_H, needed))
             # Only grow, never override a smaller user-chosen size.
             if needed > self.height():
                 self.resize(self.width(), needed)
@@ -195,8 +195,7 @@ class SessionInfoWindow(_LiveModuleWindow):
 
     def _paint_shortcut_hint(self, p: QPainter, area: QRectF) -> None:
         p.setPen(QPen(QColor(130, 130, 140)))
-        f = QFont("Segoe UI", max(7, int(area.height() * 0.7)),
-                  QFont.Weight.Normal)
+        f = QFont("Segoe UI", max(7, int(area.height() * 0.7)), QFont.Weight.Normal)
         p.setFont(f)
         p.drawText(
             area,
@@ -225,8 +224,8 @@ class SessionInfoWindow(_LiveModuleWindow):
             if isinstance(n_from_traffic, int) and n_from_traffic > 0:
                 n_cars = n_from_traffic
 
-        pos_txt = "--" if pos is None else (
-            f"P{int(pos)}" if n_cars <= 0 else f"P{int(pos)}/{n_cars}"
+        pos_txt = (
+            "--" if pos is None else (f"P{int(pos)}" if n_cars <= 0 else f"P{int(pos)}/{n_cars}")
         )
         lap_txt = "--" if lap is None else str(int(lap))
         ahead = _fmt_gap(traffic.get("ahead_gap_s")) if traffic else "--"
@@ -250,16 +249,24 @@ class SessionInfoWindow(_LiveModuleWindow):
             avail_h = max(20, h - 2 * margin)
             avail_w = inner_w
             big_font, _big_fm, big_lh = self._fit_font_pt(
-                [lines[1]], avail_w, max(16, int(avail_h * 0.45)),
-                family="Consolas", weight=QFont.Weight.Bold,
-                min_pt=10, max_pt=32,
+                [lines[1]],
+                avail_w,
+                max(16, int(avail_h * 0.45)),
+                family="Consolas",
+                weight=QFont.Weight.Bold,
+                min_pt=10,
+                max_pt=32,
             )
             other = [lines[0], lines[2], lines[3]]
             small_avail_h = max(12, avail_h - big_lh)
             small_font, _small_fm, small_lh = self._fit_font_pt(
-                other, avail_w, small_avail_h,
-                family="Consolas", weight=QFont.Weight.Normal,
-                min_pt=7, max_pt=16,
+                other,
+                avail_w,
+                small_avail_h,
+                family="Consolas",
+                weight=QFont.Weight.Normal,
+                min_pt=7,
+                max_pt=16,
             )
             y = float(margin)
             p.setPen(QPen(QColor(150, 150, 160)))
@@ -285,10 +292,7 @@ class SessionInfoWindow(_LiveModuleWindow):
                     break
                 p.drawText(
                     QRectF(margin, y, inner_w, small_lh),
-                    int(
-                        Qt.AlignmentFlag.AlignLeft
-                        | Qt.AlignmentFlag.AlignVCenter
-                    ),
+                    int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
                     txt,
                 )
                 y += small_lh
@@ -309,9 +313,7 @@ class SessionInfoWindow(_LiveModuleWindow):
         # a label row reserving the same height as a small text line).
         # We then assign the rest of the vertical space to the
         # leaderboard rows.
-        is_race = (
-            str(self._snap.get("session_mode") or "practice") == "race"
-        )
+        is_race = str(self._snap.get("session_mode") or "practice") == "race"
 
         standings_raw = self._snap.get("standings") or []
         standings = standings_raw if isinstance(standings_raw, list) else []
@@ -385,8 +387,7 @@ class SessionInfoWindow(_LiveModuleWindow):
             min_pt=7,
             max_pt=max(8, small_lh_target),
         )
-        big_target_pt = max(small_font.pointSize() + 2,
-                            int(small_font.pointSize() * 1.6))
+        big_target_pt = max(small_font.pointSize() + 2, int(small_font.pointSize() * 1.6))
         big_font, _big_fm, big_lh = self._fit_font_pt(
             [f"{pos_txt}   LAP {lap_txt}"],
             inner_w,
@@ -425,10 +426,12 @@ class SessionInfoWindow(_LiveModuleWindow):
         # useful pieces of info at a glance.
         # Compute available width for name column = inner_w - left_w
         # - tail_w - 2 separators.
-        left_w = max(lb_fm.horizontalAdvance(left) for left, _, _ in rendered) \
-            if rendered else lb_fm.horizontalAdvance("  P99")
-        tail_w = max(lb_fm.horizontalAdvance(tail) for _, _, tail in rendered) \
-            if rendered else 0
+        left_w = (
+            max(lb_fm.horizontalAdvance(left) for left, _, _ in rendered)
+            if rendered
+            else lb_fm.horizontalAdvance("  P99")
+        )
+        tail_w = max(lb_fm.horizontalAdvance(tail) for _, _, tail in rendered) if rendered else 0
         sep_w = lb_fm.horizontalAdvance("  ")
         name_w = max(
             lb_fm.horizontalAdvance("AAA"),
@@ -502,37 +505,36 @@ class SessionInfoWindow(_LiveModuleWindow):
                 # Left column
                 p.drawText(
                     QRectF(margin, row_y, left_w, lb_lh),
-                    int(
-                        Qt.AlignmentFlag.AlignLeft
-                        | Qt.AlignmentFlag.AlignVCenter
-                    ),
+                    int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
                     left,
                 )
                 # Name (elided to available width)
                 name_rect = QRectF(
-                    margin + left_w + sep_w, row_y, name_w, lb_lh,
+                    margin + left_w + sep_w,
+                    row_y,
+                    name_w,
+                    lb_lh,
                 )
                 elided = lb_fm.elidedText(
-                    name, Qt.TextElideMode.ElideRight, int(name_w),
+                    name,
+                    Qt.TextElideMode.ElideRight,
+                    int(name_w),
                 )
                 p.drawText(
                     name_rect,
-                    int(
-                        Qt.AlignmentFlag.AlignLeft
-                        | Qt.AlignmentFlag.AlignVCenter
-                    ),
+                    int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
                     elided,
                 )
                 # Tail (right-aligned so gap/interval columns line up)
                 tail_rect = QRectF(
-                    margin + inner_w - tail_w, row_y, tail_w, lb_lh,
+                    margin + inner_w - tail_w,
+                    row_y,
+                    tail_w,
+                    lb_lh,
                 )
                 p.drawText(
                     tail_rect,
-                    int(
-                        Qt.AlignmentFlag.AlignLeft
-                        | Qt.AlignmentFlag.AlignVCenter
-                    ),
+                    int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
                     tail,
                 )
                 row_y += lb_lh
@@ -547,5 +549,3 @@ class SessionInfoWindow(_LiveModuleWindow):
 # ---------------------------------------------------------------------------
 # Flags + TC/ABS LED
 # ---------------------------------------------------------------------------
-
-

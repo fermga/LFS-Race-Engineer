@@ -83,7 +83,9 @@ def damper_histogram(
     # Symmetric bin edges around 0.
     n_half = int(np.ceil(max_abs_mps / bin_width_mps))
     edges = np.linspace(
-        -n_half * bin_width_mps, n_half * bin_width_mps, 2 * n_half + 1,
+        -n_half * bin_width_mps,
+        n_half * bin_width_mps,
+        2 * n_half + 1,
     )
     bins = 0.5 * (edges[:-1] + edges[1:])
     clamped = np.clip(arr, edges[0], edges[-1])
@@ -96,12 +98,8 @@ def damper_histogram(
     rebound = arr[arr < 0]
     bump_low_pct = 100.0 * float((bump <= low).sum()) / total if bump.size else 0.0
     bump_high_pct = 100.0 * float((bump > low).sum()) / total if bump.size else 0.0
-    rebound_low_pct = (
-        100.0 * float((rebound >= -low).sum()) / total if rebound.size else 0.0
-    )
-    rebound_high_pct = (
-        100.0 * float((rebound < -low).sum()) / total if rebound.size else 0.0
-    )
+    rebound_low_pct = 100.0 * float((rebound >= -low).sum()) / total if rebound.size else 0.0
+    rebound_high_pct = 100.0 * float((rebound < -low).sum()) / total if rebound.size else 0.0
     bump_avg = float(bump.mean()) if bump.size else 0.0
     rebound_avg = float(-rebound.mean()) if rebound.size else 0.0
 

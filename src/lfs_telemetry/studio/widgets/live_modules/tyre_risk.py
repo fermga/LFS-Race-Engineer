@@ -1,4 +1,5 @@
 """Auto-split from live_modules.py — MH1."""
+
 from __future__ import annotations
 
 import math
@@ -24,7 +25,10 @@ class TyreRiskWindow(_LiveModuleWindow):
     MODULE_ID = "grip"
 
     def __init__(
-        self, source: LiveDataSource, *, opacity: float = 0.85,
+        self,
+        source: LiveDataSource,
+        *,
+        opacity: float = 0.85,
     ) -> None:
         super().__init__(
             source,
@@ -111,10 +115,7 @@ class TyreRiskWindow(_LiveModuleWindow):
     def _on_snapshot(self, snap: dict[str, Any]) -> None:
         rows = snap.get("tyres")
         tyres = rows if isinstance(rows, list) else []
-        by_corner = {
-            str(r.get("corner") or "?"): r
-            for r in tyres if isinstance(r, dict)
-        }
+        by_corner = {str(r.get("corner") or "?"): r for r in tyres if isinstance(r, dict)}
         speed_kmh = float(snap.get("view_speed_kmh") or 0.0)
         brake = float(snap.get("view_brake") or 0.0)
         handbrake = float(snap.get("view_handbrake") or 0.0)
@@ -124,10 +125,7 @@ class TyreRiskWindow(_LiveModuleWindow):
             hold["L"] = max(0, int(hold.get("L", 0)) - 1)
 
             row = by_corner.get(corner)
-            raw_risk = (
-                self._risk_level(row)
-                if isinstance(row, dict) else 0.0
-            )
+            raw_risk = self._risk_level(row) if isinstance(row, dict) else 0.0
             raw_grip = max(0.0, min(1.0, 1.0 - raw_risk))
 
             # Demand weighting: trend is only meaningful when tyres are
@@ -154,15 +152,9 @@ class TyreRiskWindow(_LiveModuleWindow):
 
             prev_s = self._grip_short.get(corner, raw_grip)
             prev_l = self._grip_long.get(corner, raw_grip)
-            self._grip_short[corner] = (
-                prev_s + self._short_alpha * (raw_grip - prev_s)
-            )
-            self._grip_long[corner] = (
-                prev_l + self._long_alpha * (raw_grip - prev_l)
-            )
-            self._trend[corner] = (
-                (self._grip_short[corner] - self._grip_long[corner]) * demand
-            )
+            self._grip_short[corner] = prev_s + self._short_alpha * (raw_grip - prev_s)
+            self._grip_long[corner] = prev_l + self._long_alpha * (raw_grip - prev_l)
+            self._trend[corner] = (self._grip_short[corner] - self._grip_long[corner]) * demand
 
             prev = self._grip_smoothed.get(corner, raw_grip)
             a = self._ema_alpha
@@ -170,8 +162,7 @@ class TyreRiskWindow(_LiveModuleWindow):
                 0.0,
                 min(
                     1.0,
-                    0.70 * self._grip_short[corner]
-                    + 0.30 * self._grip_long[corner],
+                    0.70 * self._grip_short[corner] + 0.30 * self._grip_long[corner],
                 ),
             )
             self._grip_smoothed[corner] = prev + a * (blended - prev)
@@ -230,10 +221,7 @@ class TyreRiskWindow(_LiveModuleWindow):
 
         rows = self._snap.get("tyres")
         tyres = rows if isinstance(rows, list) else []
-        by_corner = {
-            str(r.get("corner") or "?"): r
-            for r in tyres if isinstance(r, dict)
-        }
+        by_corner = {str(r.get("corner") or "?"): r for r in tyres if isinstance(r, dict)}
         order = ("FL", "FR", "RL", "RR")
 
         p.setPen(QPen(QColor(150, 150, 160)))
@@ -246,9 +234,7 @@ class TyreRiskWindow(_LiveModuleWindow):
 
         if not by_corner:
             p.setPen(QPen(QColor(180, 180, 190)))
-            p.setFont(
-                QFont("Consolas", self._scale_pt(10), QFont.Weight.Normal)
-            )
+            p.setFont(QFont("Consolas", self._scale_pt(10), QFont.Weight.Normal))
             p.drawText(
                 QRectF(10, 30, self.width() - 20, self.height() - 40),
                 int(Qt.AlignmentFlag.AlignCenter),
@@ -302,10 +288,7 @@ class TyreRiskWindow(_LiveModuleWindow):
                     rect.width() - 12,
                     12,
                 ),
-                int(
-                    Qt.AlignmentFlag.AlignLeft
-                    | Qt.AlignmentFlag.AlignVCenter
-                ),
+                int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
                 corner,
             )
 
@@ -326,10 +309,8 @@ class TyreRiskWindow(_LiveModuleWindow):
                 p.setPen(QPen(QColor(28, 28, 32), 1))
                 p.setBrush(active_col if active else QColor(48, 48, 56))
                 p.drawRoundedRect(led_rect, 3, 3)
-                p.setPen(QPen(QColor(20, 20, 24) if active
-                              else QColor(155, 155, 165)))
-                p.setFont(QFont("Consolas", self._scale_pt(7),
-                                QFont.Weight.Bold))
+                p.setPen(QPen(QColor(20, 20, 24) if active else QColor(155, 155, 165)))
+                p.setFont(QFont("Consolas", self._scale_pt(7), QFont.Weight.Bold))
                 p.drawText(
                     led_rect,
                     int(Qt.AlignmentFlag.AlignCenter),
@@ -356,9 +337,7 @@ class TyreRiskWindow(_LiveModuleWindow):
                 trend_txt = "→"
 
             p.setPen(QPen(QColor(190, 190, 205)))
-            p.setFont(
-                QFont("Consolas", self._scale_pt(9), QFont.Weight.Normal)
-            )
+            p.setFont(QFont("Consolas", self._scale_pt(9), QFont.Weight.Normal))
             p.drawText(
                 QRectF(
                     rect.left() + 6,
@@ -377,5 +356,3 @@ class TyreRiskWindow(_LiveModuleWindow):
             int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
             f"low: {lowest_corner}",
         )
-
-

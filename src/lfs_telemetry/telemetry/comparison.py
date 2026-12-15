@@ -33,9 +33,9 @@ from .lap import LapTelemetry
 class LapComparison:
     """Distance-aligned overlay between two laps."""
 
-    reference: LapTelemetry          # lap A (baseline)
-    candidate: LapTelemetry          # lap B (compared against A)
-    n_points: int = 1000             # samples in the distance grid
+    reference: LapTelemetry  # lap A (baseline)
+    candidate: LapTelemetry  # lap B (compared against A)
+    n_points: int = 1000  # samples in the distance grid
     restrict_post_line: bool | None = None  # None = auto (True if any race start)
 
     # ------------------------------------------------------------------
@@ -158,8 +158,7 @@ class LapComparison:
             "reference_lap_time_s": ref_time,
             "candidate_lap_time_s": cand_time,
             "lap_time_delta_s": (
-                None if (ref_time is None or cand_time is None)
-                else float(cand_time - ref_time)
+                None if (ref_time is None or cand_time is None) else float(cand_time - ref_time)
             ),
             "total_delta_s_at_grid_end": self.total_delta_s,
             "grid_start_m": float(d_grid[0]) if d_grid.size else 0.0,
@@ -172,8 +171,8 @@ class LapComparison:
         }
         d = self.delta_time_s
         if d.size:
-            out["max_gain_s"] = float(-d.min())     # max time the candidate gained
-            out["max_loss_s"] = float(d.max())      # max time the candidate lost
+            out["max_gain_s"] = float(-d.min())  # max time the candidate gained
+            out["max_loss_s"] = float(d.max())  # max time the candidate lost
             out["max_swing_s"] = float(d.max() - d.min())
         return out
 
@@ -253,7 +252,7 @@ def _unwrapped_lap_arrays(
         # slice as one continuous lap from the checkpoint cut.
         track_len = float(d[wrap_pos[0]])
         d_un = d.copy()
-        d_un[wrap_pos[0] + 1:] += track_len
+        d_un[wrap_pos[0] + 1 :] += track_len
         d_rel = d_un - d_un[0]
         t_rel = t - t[0]
         result = _enforce_monotone(idx_all, d_rel, t_rel)
@@ -287,7 +286,9 @@ def _store_unwrapped_cache(
 
 
 def _enforce_monotone(
-    idx: np.ndarray, d_rel: np.ndarray, t_rel: np.ndarray,
+    idx: np.ndarray,
+    d_rel: np.ndarray,
+    t_rel: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Drop samples that break strict monotone increase of ``d_rel``."""
     if d_rel.size < 2:

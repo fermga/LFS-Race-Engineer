@@ -58,7 +58,7 @@ _LOADED = False
 class ModInfo:
     """Bounding-box footprint and provenance for a single mod car."""
 
-    skin_id: str            # 6-char lowercase hex
+    skin_id: str  # 6-char lowercase hex
     length_m: float
     width_m: float
     name: str | None = None
@@ -98,6 +98,7 @@ def mod_database_path() -> Path:
     and falls back to the bundled copy alongside the package.
     """
     from ..app_paths import mod_database_path as _mod_database_path
+
     return _mod_database_path()
 
 
@@ -114,11 +115,7 @@ def _coerce_entry(skin_id: str, raw: dict) -> ModInfo | None:
         length_m=length,
         width_m=width,
         name=raw.get("name") if isinstance(raw.get("name"), str) else None,
-        source=(
-            raw.get("source")
-            if isinstance(raw.get("source"), str)
-            else None
-        ),
+        source=(raw.get("source") if isinstance(raw.get("source"), str) else None),
     )
 
 
@@ -144,9 +141,7 @@ def load_mod_database(
                 raw_doc = json.loads(target.read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError):
                 raw_doc = {}
-            entries = (
-                raw_doc.get("mods") if isinstance(raw_doc, dict) else None
-            )
+            entries = raw_doc.get("mods") if isinstance(raw_doc, dict) else None
             if isinstance(entries, dict):
                 for skin_id, value in entries.items():
                     if not isinstance(skin_id, str):

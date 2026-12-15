@@ -1,4 +1,5 @@
 """Tests for the racing_lines-backed track geometry enrichment."""
+
 from __future__ import annotations
 
 import numpy as np
@@ -18,24 +19,26 @@ def _write_synthetic_racing_csv(path):
     """Write a minimal racing_lines CSV: a 100 m straight along +X with 1% climb."""
     n = 21
     s = np.linspace(0.0, 100.0, n)
-    df = pd.DataFrame({
-        "s_m": s,
-        "x_center_m": s,                # heading along +X
-        "y_center_m": np.zeros(n),
-        "z_center_m": s * 0.01,         # 1% climb
-        "x_line_m": s,
-        "y_line_m": np.zeros(n),
-        "offset_m": np.zeros(n),
-        "heading_rad": np.zeros(n),     # straight along +X => heading 0
-        "curvature_1_per_m": np.zeros(n),
-        "radius_m": np.full(n, 1e6),
-        "slope_pct": np.full(n, 1.0),   # 1% uphill
-        "width_m": np.full(n, 12.0),
-        "segment_id": np.zeros(n, dtype=np.int64),
-        "segment_kind": np.array(["straight"] * n, dtype=object),
-        "v_target_ms": np.full(n, 80.0),
-        "v_target_kmh": np.full(n, 288.0),
-    })
+    df = pd.DataFrame(
+        {
+            "s_m": s,
+            "x_center_m": s,  # heading along +X
+            "y_center_m": np.zeros(n),
+            "z_center_m": s * 0.01,  # 1% climb
+            "x_line_m": s,
+            "y_line_m": np.zeros(n),
+            "offset_m": np.zeros(n),
+            "heading_rad": np.zeros(n),  # straight along +X => heading 0
+            "curvature_1_per_m": np.zeros(n),
+            "radius_m": np.full(n, 1e6),
+            "slope_pct": np.full(n, 1.0),  # 1% uphill
+            "width_m": np.full(n, 12.0),
+            "segment_id": np.zeros(n, dtype=np.int64),
+            "segment_kind": np.array(["straight"] * n, dtype=object),
+            "v_target_ms": np.full(n, 80.0),
+            "v_target_kmh": np.full(n, 288.0),
+        }
+    )
     df.to_csv(path, index=False)
 
 
@@ -64,27 +67,35 @@ def patched_racing_lines(tmp_path, monkeypatch):
 def _base_df(track: str = "XX1") -> pd.DataFrame:
     """Synthetic 5-row stint sitting on the racing line."""
     n = 5
-    return pd.DataFrame({
-        "time_ms": np.arange(n) * 100,
-        "ctx_track": [track] * n,
-        "car": ["FBM"] * n,
-        "pos_x": np.linspace(10.0, 50.0, n),
-        "pos_y": np.zeros(n),
-        "pos_z": np.linspace(0.10, 0.50, n),
-        "vel_x": np.full(n, 30.0),       # 30 m/s along +X
-        "vel_y": np.zeros(n),
-        "speed_ms": np.full(n, 30.0),
-        "accel_x": np.full(n, 2.0),      # 2 m/s² measured
-        "accel_y": np.zeros(n),
-        "ang_vel_z": np.zeros(n),
-    })
+    return pd.DataFrame(
+        {
+            "time_ms": np.arange(n) * 100,
+            "ctx_track": [track] * n,
+            "car": ["FBM"] * n,
+            "pos_x": np.linspace(10.0, 50.0, n),
+            "pos_y": np.zeros(n),
+            "pos_z": np.linspace(0.10, 0.50, n),
+            "vel_x": np.full(n, 30.0),  # 30 m/s along +X
+            "vel_y": np.zeros(n),
+            "speed_ms": np.full(n, 30.0),
+            "accel_x": np.full(n, 2.0),  # 2 m/s² measured
+            "accel_y": np.zeros(n),
+            "ang_vel_z": np.zeros(n),
+        }
+    )
 
 
 def test_track_columns_added_when_csv_exists(patched_racing_lines):
     df = enrich_dataframe(_base_df(), car_spec_for("FBM"))
-    for col in ("track_s_m", "track_z_m", "track_heading_rad",
-                "track_slope_pct", "segment_id", "segment_kind",
-                "track_offset_m"):
+    for col in (
+        "track_s_m",
+        "track_z_m",
+        "track_heading_rad",
+        "track_slope_pct",
+        "segment_id",
+        "segment_kind",
+        "track_offset_m",
+    ):
         assert col in df.columns, f"missing {col}"
     # Centerline runs along +X with width 12 → offset must be ~0.
     assert np.allclose(df["track_offset_m"], 0.0, atol=1e-6)
@@ -121,8 +132,7 @@ def test_yaw_misalignment_detects_sideways_drift(patched_racing_lines):
 
 
 def test_enrich_skips_track_columns_when_no_csv(tmp_path, monkeypatch):
-    monkeypatch.setattr(tg_loader, "candidate_racing_lines_dirs",
-                        lambda: [tmp_path / "missing"])
+    monkeypatch.setattr(tg_loader, "candidate_racing_lines_dirs", lambda: [tmp_path / "missing"])
     tg_loader._CACHE.clear()
     df = enrich_dataframe(_base_df("UNKNOWN_TRACK"), car_spec_for("FBM"))
     # No racing line → no track columns; existing physics columns still there.

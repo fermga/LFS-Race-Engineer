@@ -33,20 +33,32 @@ MAX_SELECTED_CHANNELS = 8
 
 # Suggested defaults — same set the Dash viewer started with.
 DEFAULT_CHANNELS: tuple[str, ...] = (
-    "speed_ms", "throttle", "brake", "input_steer", "rpm", "gear_lfs",
+    "speed_ms",
+    "throttle",
+    "brake",
+    "input_steer",
+    "rpm",
+    "gear_lfs",
 )
 
 # Pre-canned analytical channel groups for one-click engineering views.
 FRICTION_CIRCLE_CHANNELS: tuple[str, ...] = (
-    "accel_x", "accel_y",
-    "friction_use_FL", "friction_use_FR",
-    "friction_use_RL", "friction_use_RR",
+    "accel_x",
+    "accel_y",
+    "friction_use_FL",
+    "friction_use_FR",
+    "friction_use_RL",
+    "friction_use_RR",
 )
 LOAD_TRANSFER_CHANNELS: tuple[str, ...] = (
-    "wheel_FL_vertical_load_n", "wheel_FR_vertical_load_n",
-    "wheel_RL_vertical_load_n", "wheel_RR_vertical_load_n",
-    "transfer_long_n_real", "transfer_lat_n_real",
-    "load_front_frac", "load_left_frac",
+    "wheel_FL_vertical_load_n",
+    "wheel_FR_vertical_load_n",
+    "wheel_RL_vertical_load_n",
+    "wheel_RR_vertical_load_n",
+    "transfer_long_n_real",
+    "transfer_lat_n_real",
+    "load_front_frac",
+    "load_left_frac",
 )
 
 _PRESETS_KEY = "telemetry/presets"
@@ -89,8 +101,7 @@ class ChannelsDock(QWidget):
         load = QPushButton(tr("Load transfer"), self)
         load.setToolTip(
             tr(
-                "Show vertical-load per wheel plus longitudinal / "
-                "lateral transfer.",
+                "Show vertical-load per wheel plus longitudinal / lateral transfer.",
             ),
         )
         load.clicked.connect(self.apply_load_transfer)
@@ -223,8 +234,7 @@ class ChannelsDock(QWidget):
                 self._suppress_signal = False
             self._status.setText(
                 tr(
-                    "Maximum {n} channels at once \u2014 untick one "
-                    "before adding another.",
+                    "Maximum {n} channels at once \u2014 untick one before adding another.",
                 ).format(n=MAX_SELECTED_CHANNELS),
             )
             self._status.setStyleSheet(
@@ -238,7 +248,8 @@ class ChannelsDock(QWidget):
         n = len(self._model.checked_columns())
         self._status.setText(
             tr("{n} / {max} channels selected.").format(
-                n=n, max=MAX_SELECTED_CHANNELS,
+                n=n,
+                max=MAX_SELECTED_CHANNELS,
             ),
         )
         self._status.setStyleSheet("color: #888; padding: 2px;")
@@ -272,9 +283,7 @@ class ChannelsDock(QWidget):
                 self._preset_combo.addItem(name, name)
         finally:
             self._preset_combo.blockSignals(False)
-        self._preset_delete.setEnabled(
-            self._preset_combo.count() > 1
-        )
+        self._preset_delete.setEnabled(self._preset_combo.count() > 1)
 
     def _on_preset_activated(self, _idx: int) -> None:
         name = self._preset_combo.currentData()
@@ -290,16 +299,17 @@ class ChannelsDock(QWidget):
         cols = self.checked_columns()
         if not cols:
             QMessageBox.information(
-                self, tr("Save preset"),
+                self,
+                tr("Save preset"),
                 tr("Tick at least one channel before saving a preset."),
             )
             return
         current = self._preset_combo.currentData() or ""
         name, ok = QInputDialog.getText(
-            self, tr("Save channel preset"),
+            self,
+            tr("Save channel preset"),
             tr(
-                "Preset name (e.g. Qualifying, Race start, Brake "
-                "balance):",
+                "Preset name (e.g. Qualifying, Race start, Brake balance):",
             ),
             text=current if isinstance(current, str) else "",
         )
@@ -311,10 +321,10 @@ class ChannelsDock(QWidget):
         presets = self._load_presets()
         if name in presets:
             resp = QMessageBox.question(
-                self, tr("Overwrite preset?"),
+                self,
+                tr("Overwrite preset?"),
                 tr(
-                    "A preset named \u2018{name}\u2019 already exists. "
-                    "Overwrite it?",
+                    "A preset named \u2018{name}\u2019 already exists. Overwrite it?",
                 ).format(name=name),
             )
             if resp != QMessageBox.StandardButton.Yes:
@@ -331,7 +341,8 @@ class ChannelsDock(QWidget):
         if not name:
             return
         resp = QMessageBox.question(
-            self, tr("Delete preset?"),
+            self,
+            tr("Delete preset?"),
             tr("Delete preset \u2018{name}\u2019?").format(name=name),
         )
         if resp != QMessageBox.StandardButton.Yes:

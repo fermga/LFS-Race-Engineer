@@ -35,6 +35,7 @@ Example::
     pred.spb_ms                               # → e.g. 86_100
     pred.predicted_lap_ms(elapsed_ms=30_000, last_split_idx=1)
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -76,8 +77,7 @@ class SplitPredictor:
         self._current_splits_ms[split_idx] = int(cumulative_ms)
         # Update best for this segment if the previous split is known
         # (or this is the first segment).
-        prev = (self._current_splits_ms.get(split_idx - 1, 0)
-                if split_idx > 1 else 0)
+        prev = self._current_splits_ms.get(split_idx - 1, 0) if split_idx > 1 else 0
         seg_ms = int(cumulative_ms) - prev
         if seg_ms > 0:
             cur_best = self.best_segments_ms.get(split_idx)
@@ -177,10 +177,7 @@ class SplitPredictor:
 
         Positive = slower than PB, negative = faster.
         """
-        cum_best = (
-            self.best_cumulative_at_split(last_split_idx)
-            if last_split_idx > 0 else 0
-        )
+        cum_best = self.best_cumulative_at_split(last_split_idx) if last_split_idx > 0 else 0
         if cum_best is None:
             return None
         # Add the partial elapsed since the last split to the cumulative
@@ -206,19 +203,17 @@ class SplitPredictor:
         return {
             "n_splits": self.n_splits,
             "best_lap_ms": self.best_lap_ms,
-            "best_segments_ms": {str(k): int(v)
-                                 for k, v in self.best_segments_ms.items()},
+            "best_segments_ms": {str(k): int(v) for k, v in self.best_segments_ms.items()},
         }
 
     @classmethod
     def from_dict(cls, data: dict) -> SplitPredictor:
         return cls(
             n_splits=int(data["n_splits"]),
-            best_lap_ms=(int(data["best_lap_ms"])
-                         if data.get("best_lap_ms") is not None else None),
-            best_segments_ms={int(k): int(v)
-                              for k, v in (data.get("best_segments_ms")
-                                           or {}).items()},
+            best_lap_ms=(int(data["best_lap_ms"]) if data.get("best_lap_ms") is not None else None),
+            best_segments_ms={
+                int(k): int(v) for k, v in (data.get("best_segments_ms") or {}).items()
+            },
         )
 
 
