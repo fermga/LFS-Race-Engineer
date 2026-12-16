@@ -118,6 +118,31 @@ def test_all_writes_tables_summary_and_manifest_without_matplotlib(script, lfs_d
     assert xx1.set_index("pth_node").loc[20, "offset_m"] == pytest.approx(1.5, abs=0.1)
 
 
+def test_tables_are_written_with_nine_significant_digits(script, lfs_data):
+    """Stable text: the last bits of a float must not reach the committed files."""
+    assert _run(script, lfs_data, "--all", "--no-png") == 0
+    out = lfs_data["out"]
+    number = re.compile(r"^-?(\d+)(?:\.(\d+))?(?:e[-+]\d+)?$")
+    checked = 0
+    for name in ("XX1_racing.csv", "XX2_racing.csv", "_racing_summary.csv"):
+        for line in (out / name).read_text(encoding="utf-8").splitlines()[1:]:
+            for field in line.split(","):
+                match = number.match(field)
+                if not match or match.group(2) is None:
+                    continue
+                digits = (match.group(1) + match.group(2)).lstrip("0")
+                assert len(digits) <= 9, (name, field)
+                checked += 1
+    assert checked > 1000
+    # Nothing the loader needs is lost: a path node stored by LFS as a 32-bit
+    # float comes back exactly.
+    table = pd.read_csv(out / "XX1_racing.csv")
+    ring = circle_xyz(100.0, 100).astype(np.float32)
+    row_of_node_0 = table.set_index("pth_node").loc[0]
+    assert np.float32(row_of_node_0["x_center_m"]) == ring[0, 0]
+    assert np.float32(row_of_node_0["y_center_m"]) == ring[0, 1]
+
+
 def test_manifest_records_where_the_tables_came_from(script, lfs_data):
     assert _run(script, lfs_data, "--all", "--no-png", "--mu-lat", "1.3") == 0
     manifest = json.loads((lfs_data["out"] / "_manifest.json").read_text(encoding="utf-8"))

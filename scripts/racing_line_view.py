@@ -87,6 +87,14 @@ from lfs_telemetry.telemetry.track.racing_line import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+# Nine significant digits in the tables. That is what a 32-bit float needs
+# to survive the round trip (the path nodes LFS stores are 32-bit), it is
+# a hundredth of a millimetre on a coordinate, and it keeps the committed
+# files identical when the last bits of a computation change with the
+# numpy version or the platform. Full 17-digit output made the files 40 %
+# larger and different on every such change.
+FLOAT_FORMAT = "%.9g"
+
 SUMMARY_NAME = "_racing_summary.csv"
 MANIFEST_NAME = "_manifest.json"
 MANIFEST_FORMAT = 1
@@ -358,7 +366,10 @@ def process_one(
     # the raw PTH node id of the row (what InSim calls Node).
     # LF line endings whatever the platform, like the rest of the repository.
     build_racing_table(profile, segments, line, v_target).to_csv(
-        out_dir / f"{name}_racing.csv", index=False, lineterminator="\n"
+        out_dir / f"{name}_racing.csv",
+        index=False,
+        lineterminator="\n",
+        float_format=FLOAT_FORMAT,
     )
 
     z_min, z_max = profile.elevation_range_m
@@ -412,7 +423,7 @@ def write_summary(out_dir: Path, rows: list[dict], *, replace_all: bool) -> Path
         kept = old[~old["variant"].isin(frame["variant"])]
         frame = summary_frame([*kept.to_dict("records"), *frame.to_dict("records")])
     out_dir.mkdir(parents=True, exist_ok=True)
-    frame.to_csv(out_csv, index=False, lineterminator="\n")
+    frame.to_csv(out_csv, index=False, lineterminator="\n", float_format=FLOAT_FORMAT)
     return out_csv
 
 
