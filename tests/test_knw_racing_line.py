@@ -2,15 +2,11 @@
 
 from __future__ import annotations
 
-import struct
-
 import numpy as np
 import pytest
 
 from lfs_telemetry.telemetry.track.knw import (
     DEFAULT_KNW_DIR,
-    KNW_MAGIC,
-    KNW_VERSION,
     load_for,
     parse_knw_bytes,
 )
@@ -23,6 +19,7 @@ from lfs_telemetry.telemetry.track.racing_line import (
     RacingLine,
     compute_knw_line,
 )
+from tests.track_builders import build_knw
 
 # ---------------------------------------------------------------------------
 # Synthetic profile + knw builder
@@ -43,13 +40,7 @@ class _Profile:
 
 
 def _build_knw(*, pth_nodes: int, segments) -> bytes:
-    packed = (pth_nodes & 0xFFFF) | ((len(segments) & 0xFFFF) << 16)
-    out = bytearray()
-    out += KNW_MAGIC + struct.pack("<H", KNW_VERSION) + b"\x00\x00\x00\x00"
-    out += struct.pack("<IffffI", 0, 0.5, 60.0, 50.0, 42.0, packed)
-    for flags, n0, n1, delta, lat in segments:
-        out += struct.pack("<IIIIff", 0, flags, n0, n1, delta, lat)
-    return bytes(out)
+    return build_knw(pth_nodes=pth_nodes, segments=segments)
 
 
 def test_compute_knw_line_basic_offsets():

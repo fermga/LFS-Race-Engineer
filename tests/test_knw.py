@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import struct
 from pathlib import Path
 
 import pytest
@@ -10,7 +9,6 @@ import pytest
 from lfs_telemetry.telemetry.track.knw import (
     DEFAULT_KNW_DIR,
     HEADER_SIZE,
-    KNW_MAGIC,
     KNW_VERSION,
     RECORD_SIZE,
     KnwSegment,
@@ -21,40 +19,8 @@ from lfs_telemetry.telemetry.track.knw import (
     parse_knw_bytes,
 )
 
-# ---------------------------------------------------------------------------
-# Synthetic file builder
-# ---------------------------------------------------------------------------
-
-
-def _build_knw(
-    *,
-    version: int = KNW_VERSION,
-    build_stamp: bytes = b"\x01\x02\x03\x04",
-    ai_seed: int = 12345,
-    lap_factor: float = 0.5,
-    sm_a: float = 60.0,
-    sm_b: float = 50.0,
-    car_constant: float = 42.0,
-    pth_nodes: int = 100,
-    segments: list[tuple[int, int, int, float, float]] | None = None,
-) -> bytes:
-    """Pack a synthetic .knw file. ``segments`` items: (flags, n_start, n_end, delta, lat)."""
-    if segments is None:
-        segments = [
-            (0xF8, 4, 13, 0.01, -0.4),
-            (0x108, 13, 28, -0.02, 0.8),
-            (0x208, 28, 4, 0.0, 1.6),
-        ]  # closes the loop
-    packed = (pth_nodes & 0xFFFF) | ((len(segments) & 0xFFFF) << 16)
-    out = bytearray()
-    out += KNW_MAGIC
-    out += struct.pack("<H", version)
-    out += build_stamp
-    out += struct.pack("<IffffI", ai_seed, lap_factor, sm_a, sm_b, car_constant, packed)
-    for flags, n_start, n_end, delta, lat in segments:
-        out += struct.pack("<IIIIff", 0, flags, n_start, n_end, delta, lat)
-    return bytes(out)
-
+# Synthetic file builder (shared with the other track tests).
+from tests.track_builders import build_knw as _build_knw
 
 # ---------------------------------------------------------------------------
 # Synthetic tests

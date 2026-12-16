@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import struct
-
 import pytest
 
 from lfs_telemetry.telemetry.track.pin import (
@@ -14,26 +12,11 @@ from lfs_telemetry.telemetry.track.pin import (
     parse_pin,
     parse_pin_bytes,
 )
-from lfs_telemetry.telemetry.track.pth import DEFAULT_SMX_DIR, FIXED_POINT_DIVISOR
+from lfs_telemetry.telemetry.track.pth import DEFAULT_SMX_DIR
 
-# ---------------------------------------------------------------------------
-# Synthetic-data tests (no LFS install required)
-# ---------------------------------------------------------------------------
-
-
-def _build_pin(layout_count: int, xmin: float, xmax: float, ymin: float, ymax: float) -> bytes:
-    return (
-        PIN_MAGIC
-        + b"\x00" * 6
-        + struct.pack("<I", layout_count)
-        + struct.pack(
-            "<4i",
-            int(xmin * FIXED_POINT_DIVISOR),
-            int(xmax * FIXED_POINT_DIVISOR),
-            int(ymin * FIXED_POINT_DIVISOR),
-            int(ymax * FIXED_POINT_DIVISOR),
-        )
-    )
+# Synthetic file builder (shared with the other track tests); no LFS
+# install is needed for the tests that use it.
+from tests.track_builders import build_pin as _build_pin
 
 
 def test_parse_pin_bytes_synthetic():
