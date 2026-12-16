@@ -2,8 +2,8 @@
 
 The PTH file gives us the centreline plus *scalar horizontal* drive
 limits. The SMX mesh adds the real 3D geometry of the track surface
-(per-vertex ARGB colour, grouped into objects, checkpoint object
-indices in the footer). From those two sources combined we can compute:
+(per-vertex colour, grouped into objects, checkpoint object indices in
+the footer). From those two sources combined we can compute:
 
 * **banking** — transverse slope of the asphalt cross-section
   (radians, signed: positive = peraltado hacia LFS-right).
@@ -20,10 +20,9 @@ indices in the footer). From those two sources combined we can compute:
 
 All helpers are stdlib + numpy + scipy. No Qt, no pandas.
 
-The classifier palette is a heuristic calibrated against the seven
-shipped LFS environments. It is documented at the top of
-:func:`classify_surface` and is intentionally generous on the asphalt
-side (low-saturation greys) so the banking fit gets enough points.
+The classifier palette is a heuristic, checked against the seven meshes
+of the official SMX pack with the PTH corridor as the reference for where
+the asphalt is. It is documented at the top of :func:`classify_surface`.
 """
 
 from __future__ import annotations
@@ -35,7 +34,7 @@ from pathlib import Path
 import numpy as np
 
 from .pth import TrackProfile
-from .smx import SmxMesh, cross_section_at
+from .smx import SmxMesh, cross_section_at, estimate_height_datum
 
 __all__ = [
     "SURFACE_CLASSES",
@@ -73,65 +72,79 @@ def classify_surface(mesh: SmxMesh) -> np.ndarray:
     Returns ``np.ndarray`` of shape ``(V,)`` and dtype ``uint8`` with
     indices into :data:`SURFACE_CLASSES`.
 
-    LFS uses two different effective palettes:
+    One palette, on the real red / green / blue channels
+    (:attr:`SmxMesh.colors` is R, G, B, A). The vertex colours of the
+    official meshes are muted, lit textures, not flat paint, so the rules
+    work on *differences* between channels:
 
-    * **Real shipped tracks** — Blue channel is universally pinned to 255
-      and the surface class is encoded in ``(R, G)``: greyscale-ish
-      ``R ≈ G`` rows are tarmac (lighting/normal shading varies the
-      brightness), ``R >> G`` is red kerb, ``G >> R`` is grass, and
-      ``R = G = 255`` is white concrete / pit lane.
-    * **Standalone / synthetic** colours (used in our tests and ad-hoc
-      meshes) follow the obvious RGB intuition — saturated red is a
-      kerb, saturated green is grass, near-grey is asphalt, etc.
+    * ``asphalt`` — grey: the three channels within 20 of each other, and
+      not bright enough to be paint. Vertices inside the drivable corridor
+      of the PTH have a median spread of 1 to 9 on the seven official
+      meshes.
+    * ``kerb`` — clearly red (red at least 40 above green and blue), or
+      near-white (every channel at 200 or more: painted kerbs and lines).
+    * ``grass`` — green dominant, or "olive": blue at least 15 below both
+      red and green with green not below red. That is what the verges of
+      the official meshes look like (around ``(112, 121, 96)``); a pure
+      "green above red" test misses them.
+    * ``runoff`` — sand and gravel: blue at least 15 below red and green,
+      red above green, and light.
+    * ``other`` — everything else (blue-ish, dark mixed colours ...).
 
-    The classifier dispatches per-vertex on ``B >= 240`` to pick the
-    appropriate rule set, so both palettes work in one call.
+    Before the byte order of the colours was fixed (see
+    :mod:`~lfs_telemetry.telemetry.track.smx`) this function had a second
+    rule set for "real" meshes, keyed on the opacity byte it took for
+    blue; with red and green swapped it called green vertices kerb and
+    red ones grass, and it never looked at the real blue channel.
     """
     if mesh.colors.size == 0:
         return np.empty(0, dtype=np.uint8)
-    rgb = mesh.colors[:, 1:4].astype(np.int16)  # drop alpha
+    rgb = mesh.colors[:, :3].astype(np.int16)  # drop alpha
     r = rgb[:, 0]
     g = rgb[:, 1]
     b = rgb[:, 2]
     out = np.full(rgb.shape[0], SURFACE_INDEX["other"], dtype=np.uint8)
 
-    lfs = b >= 240  # real LFS shipped meshes use B = 255 as sentinel
-    syn = ~lfs
-
-    # --- LFS real-track palette (B = 255) ---
-    lfs_white = lfs & (r >= 240) & (g >= 240)
-    lfs_red_kerb = lfs & ((r - g) >= 60) & (r >= 150) & ~lfs_white
-    lfs_grass = lfs & ((g - r) >= 30) & (g >= 80) & ~lfs_white
-    lfs_runoff = lfs & ((r - g) >= 20) & ((r - g) < 60) & (r >= 150) & ~lfs_white & ~lfs_red_kerb
-    lfs_asphalt = lfs & (np.abs(r - g) <= 25) & ~lfs_white
-
-    # --- Synthetic / standalone palette ---
-    syn_red_kerb = syn & (r >= 170) & (g <= 90) & (b <= 90)
-    syn_white_kerb = syn & (r >= 210) & (g >= 210) & (b >= 210)
-    syn_grass = syn & (g > r + 15) & (g > b + 15) & (g >= 80)
-    syn_runoff = syn & (r >= 140) & (g >= 110) & (g <= 200) & (b <= r - 30)
     cmax = np.maximum(np.maximum(r, g), b)
     cmin = np.minimum(np.minimum(r, g), b)
-    syn_asphalt = (
-        syn
-        & ((cmax - cmin) <= 25)
-        & (cmax <= 160)
-        & ~syn_red_kerb
-        & ~syn_white_kerb
-        & ~syn_grass
-        & ~syn_runoff
-    )
+    warm = np.minimum(r, g) - b  # how far blue sits below red and green
 
-    out[lfs_asphalt | syn_asphalt] = SURFACE_INDEX["asphalt"]
-    out[lfs_runoff | syn_runoff] = SURFACE_INDEX["runoff"]
-    out[lfs_grass | syn_grass] = SURFACE_INDEX["grass"]
-    out[lfs_red_kerb | lfs_white | syn_red_kerb | syn_white_kerb] = SURFACE_INDEX["kerb"]
+    white = cmin >= 200
+    red_kerb = ((r - np.maximum(g, b)) >= 40) & (r >= 120)
+    green = ((g - np.maximum(r, b)) >= 15) & (g >= 80)
+    olive = (warm >= 15) & (g >= r)
+    sandy = (warm >= 15) & (r > g) & (cmax >= 140)
+    grey = ((cmax - cmin) <= 20) & ~white
+
+    out[grey] = SURFACE_INDEX["asphalt"]
+    out[sandy & ~grey] = SURFACE_INDEX["runoff"]
+    out[(green | olive) & ~grey] = SURFACE_INDEX["grass"]
+    out[red_kerb | white] = SURFACE_INDEX["kerb"]
     return out
 
 
 # ---------------------------------------------------------------------------
 # Banking from cross-sections
 # ---------------------------------------------------------------------------
+
+
+def _height_windows(
+    centreline_xyz: np.ndarray,
+    mesh: SmxMesh,
+    z_gate_m: float | None,
+) -> list[tuple[float, float] | None]:
+    """Per-station ``(z_lo, z_hi)`` for the optional height gate (``None`` = no gate)."""
+    n = centreline_xyz.shape[0]
+    if z_gate_m is None or centreline_xyz.shape[1] < 3:
+        return [None] * n
+    datum = estimate_height_datum(mesh, centreline_xyz)
+    if not np.isfinite(datum):
+        return [None] * n
+    out: list[tuple[float, float] | None] = []
+    for z in centreline_xyz[:, 2]:
+        ref = float(z) + datum
+        out.append((ref - z_gate_m, ref + z_gate_m) if np.isfinite(ref) else None)
+    return out
 
 
 def _centreline_tangents(centreline_xy: np.ndarray) -> np.ndarray:
@@ -156,6 +169,7 @@ def compute_banking_profile(
     half_width_m: float = 12.0,
     slice_thickness_m: float = 3.0,
     min_points: int = 6,
+    z_gate_m: float | None = None,
 ) -> np.ndarray:
     """Return banking angle (rad) per centreline station.
 
@@ -179,6 +193,18 @@ def compute_banking_profile(
     min_points
         Minimum asphalt vertices required for the fit; stations with
         fewer return ``NaN``.
+    z_gate_m
+        Optional height gate, off by default: only fit the vertices
+        within this many metres of the centreline height at the station
+        (the Z column of ``centreline_xyz``, corrected by
+        :func:`~lfs_telemetry.telemetry.track.smx.estimate_height_datum`).
+        Without it a bridge over the track, or a road under it, lands in
+        the same cross-section and tilts the fit. It is not on by default
+        because no single value is right everywhere on the official
+        meshes: the banking of the Kyoto oval lifts the outer edge of the
+        corridor about 5.5 m above the line, and roads pass 5.5 m
+        (Westhill) and 8.6 m (Kyoto GP) under the track. Stations
+        without a finite Z are not gated.
 
     Returns
     -------
@@ -212,6 +238,7 @@ def compute_banking_profile(
         cp_object_indices=np.empty(0, dtype=np.int64),
     )
 
+    windows = _height_windows(centreline_xyz, shim_mesh, z_gate_m)
     tangents = _centreline_tangents(centreline_xyz[:, :2])
     for i in range(n):
         cs = cross_section_at(
@@ -220,6 +247,7 @@ def compute_banking_profile(
             tangents[i],
             half_width_m=half_width_m,
             slice_thickness_m=slice_thickness_m,
+            z_window=windows[i],
         )
         if cs.shape[0] < min_points:
             continue
@@ -474,13 +502,15 @@ def corridor_heightmap(
     half_width_m: float = 12.0,
     slice_thickness_m: float = 4.0,
     surface_filter: tuple[str, ...] = ("asphalt", "kerb"),
+    z_gate_m: float | None = None,
 ) -> CorridorHeightmap:
     """Sample the SMX surface on a regular ``(N_s, n_t)`` corridor grid.
 
     For each station we slice the mesh perpendicular to the tangent,
     keep vertices belonging to the requested surface classes, and
     interpolate Z linearly onto ``t ∈ linspace(-hw, +hw, n_t)``.
-    Stations with too few hits return a row of NaNs.
+    Stations with too few hits return a row of NaNs. ``z_gate_m`` is the
+    optional height gate of :func:`compute_banking_profile`.
     """
     if centreline_xyz.shape[0] != s.shape[0]:
         raise ValueError("centreline_xyz and s must have the same length")
@@ -513,6 +543,7 @@ def corridor_heightmap(
         cp_object_indices=np.empty(0, dtype=np.int64),
     )
 
+    windows = _height_windows(centreline_xyz, sub_mesh, z_gate_m)
     tangents = _centreline_tangents(centreline_xyz[:, :2])
     for i in range(n):
         cs = cross_section_at(
@@ -521,6 +552,7 @@ def corridor_heightmap(
             tangents[i],
             half_width_m=half_width_m,
             slice_thickness_m=slice_thickness_m,
+            z_window=windows[i],
         )
         if cs.shape[0] < 2:
             continue

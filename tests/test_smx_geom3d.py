@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from lfs_telemetry.telemetry.track import geom3d
+from lfs_telemetry.telemetry.track import geom3d, smx
 from lfs_telemetry.telemetry.track.pth import TrackProfile
 from lfs_telemetry.telemetry.track.smx import (
     DEFAULT_SMX_DIR,
@@ -64,10 +64,11 @@ def _plane_strip(
     s_max: float = 100.0,
     half_width: float = 6.0,
     z_func=None,
-    color=(255, 80, 80, 80),
+    color=(80, 80, 80, 255),
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Build a flat XY rectangular strip aligned with +X.
 
+    ``color`` is R, G, B, A (mid grey = asphalt by default).
     Returns (vertices, colors, centreline_xyz).
     """
     s = np.linspace(0, s_max, n_s)
@@ -86,32 +87,44 @@ def _plane_strip(
 
 
 def test_classify_surface_palette():
-    # ARGB
-    colors = np.array(
-        [
-            [255, 80, 80, 80],  # mid grey -> asphalt
-            [255, 30, 30, 30],  # dark grey -> asphalt
-            [255, 220, 40, 40],  # bright red -> kerb
-            [255, 230, 230, 230],  # near-white -> kerb
-            [255, 60, 160, 60],  # green -> grass
-            [255, 200, 170, 90],  # sandy -> runoff
-            [255, 0, 0, 200],  # blue -> other
-        ],
-        dtype=np.uint8,
-    )
-    mesh = _make_synthetic_mesh(
-        np.zeros((colors.shape[0], 3)),
-        colors,
-    )
+    """One palette on the real R, G, B channels (colours are R, G, B, A).
+
+    The muted rows are colours measured on the official meshes: asphalt
+    inside the PTH corridor and the olive of the verges next to it.
+    """
+    cases = [
+        ((80, 80, 80), "asphalt"),  # mid grey
+        ((30, 30, 30), "asphalt"),  # dark grey
+        ((109, 112, 112), "asphalt"),  # Westhill, inside the corridor
+        ((124, 123, 118), "asphalt"),  # Aston, inside the corridor
+        ((220, 40, 40), "kerb"),  # bright red
+        ((170, 90, 80), "kerb"),  # muted red kerb
+        ((230, 230, 230), "kerb"),  # near-white paint
+        ((60, 160, 60), "grass"),  # saturated green
+        ((112, 121, 96), "grass"),  # Westhill verge: olive, blue lowest
+        ((110, 113, 90), "grass"),  # Kyoto verge
+        ((200, 170, 90), "runoff"),  # sand
+        ((0, 0, 200), "other"),  # blue
+        ((90, 100, 130), "other"),  # blue-ish grey: not a track surface
+    ]
+    colors = np.array([[*rgb, 255] for rgb, _ in cases], dtype=np.uint8)
+    mesh = _make_synthetic_mesh(np.zeros((colors.shape[0], 3)), colors)
     out = geom3d.classify_surface(mesh)
+    got = [geom3d.SURFACE_CLASSES[i] for i in out]
+    assert got == [name for _, name in cases]
+
+
+def test_classify_surface_ignores_the_opacity_byte():
+    """The class depends on R, G, B only, whatever the fourth byte holds."""
+    rgb = np.array([[80, 80, 80], [112, 121, 96], [220, 40, 40], [200, 170, 90]], dtype=np.uint8)
+    classes = []
+    for alpha in (255, 0, 17):
+        colors = np.column_stack([rgb, np.full(len(rgb), alpha, dtype=np.uint8)])
+        mesh = _make_synthetic_mesh(np.zeros((len(rgb), 3)), colors)
+        classes.append(geom3d.classify_surface(mesh).tolist())
+    assert classes[0] == classes[1] == classes[2]
     si = geom3d.SURFACE_INDEX
-    assert out[0] == si["asphalt"]
-    assert out[1] == si["asphalt"]
-    assert out[2] == si["kerb"]
-    assert out[3] == si["kerb"]
-    assert out[4] == si["grass"]
-    assert out[5] == si["runoff"]
-    assert out[6] == si["other"]
+    assert classes[0] == [si["asphalt"], si["grass"], si["kerb"], si["runoff"]]
 
 
 # ---------------------------------------------------------------------------
@@ -183,7 +196,7 @@ def test_kerb_mask_side_selection():
     n_s = 40
     s = np.linspace(0, 100, n_s)
     kerb_verts = np.column_stack([s, np.full_like(s, -5.0), np.zeros_like(s)])
-    kerb_cols = np.tile(np.array([255, 220, 40, 40], dtype=np.uint8), (n_s, 1))
+    kerb_cols = np.tile(np.array([220, 40, 40, 255], dtype=np.uint8), (n_s, 1))
     verts = np.vstack([verts_a, kerb_verts])
     cols = np.vstack([cols_a, kerb_cols])
     mesh = _make_synthetic_mesh(verts, cols)
@@ -220,7 +233,7 @@ def test_extract_checkpoint_geometry_synthetic_rect():
             [10.2, 4.0, 0.0],
         ]
     )
-    cols = np.tile(np.array([255, 0, 0, 200], dtype=np.uint8), (4, 1))
+    cols = np.tile(np.array([0, 0, 200, 255], dtype=np.uint8), (4, 1))
     obj = SmxObject(
         index=0,
         centre=pts.mean(axis=0),
@@ -352,6 +365,82 @@ def test_enrich_profile_with_smx_synthetic():
     assert enriched.apex_visibility_m.shape == (n,)
     # Original profile is unchanged.
     assert profile.banking_rad is None
+
+
+# ---------------------------------------------------------------------------
+# Optional height gate (bridges over the track)
+# ---------------------------------------------------------------------------
+
+
+def _strip_with_bridge(datum: float = -0.5):
+    """Flat road at z = 0 with a bridge 7 m above it between s = 40 and 60.
+
+    The centreline runs ``-datum`` metres above the road, like a PTH line
+    over an official mesh.
+    """
+    verts, cols, centre = _plane_strip(n_s=101, n_t=13)
+    bridge, bridge_cols, _ = _plane_strip(n_s=101, n_t=13, z_func=lambda s, t: 7.0 + 0.4 * t)
+    on_bridge = (bridge[:, 0] >= 40.0) & (bridge[:, 0] <= 60.0)
+    mesh = _make_synthetic_mesh(
+        np.vstack([verts, bridge[on_bridge]]), np.vstack([cols, bridge_cols[on_bridge]])
+    )
+    centre = centre.copy()
+    centre[:, 2] = -datum
+    return mesh, centre
+
+
+def test_height_datum_is_the_offset_between_line_and_mesh():
+    mesh, centre = _strip_with_bridge(datum=-2.5)
+    assert smx.estimate_height_datum(mesh, centre) == pytest.approx(-2.5)
+    # Without heights there is nothing to compare.
+    assert np.isnan(smx.estimate_height_datum(mesh, centre[:, :2]))
+    far = centre + np.array([0.0, 500.0, 0.0])
+    assert np.isnan(smx.estimate_height_datum(mesh, far))
+
+
+def test_banking_gate_keeps_a_bridge_out_of_the_fit():
+    mesh, centre = _strip_with_bridge()
+    under = (centre[:, 0] >= 42.0) & (centre[:, 0] <= 58.0)
+    plain = geom3d.compute_banking_profile(centre, mesh, half_width_m=8.0, slice_thickness_m=2.0)
+    gated = geom3d.compute_banking_profile(
+        centre, mesh, half_width_m=8.0, slice_thickness_m=2.0, z_gate_m=3.0
+    )
+    # The road is flat everywhere. Without the gate the bridge's vertices
+    # are fitted together with the road's and tilt the result.
+    assert np.abs(plain[under]).min() > np.deg2rad(5.0)
+    assert np.nanmax(np.abs(gated[5:-5])) < np.deg2rad(0.5)
+    # Away from the bridge the gate changes nothing.
+    clear = (centre[:, 0] < 37.0) | (centre[:, 0] > 63.0)
+    np.testing.assert_allclose(gated[clear][5:-5], plain[clear][5:-5], atol=1e-12)
+
+
+def test_envelope_gate_keeps_a_bridge_out_of_the_band():
+    mesh, centre = _strip_with_bridge()
+    s = centre[:, 0].copy()
+    under = (s >= 42.0) & (s <= 58.0)
+    _, _, hi_plain = smx.elevation_envelope(mesh, centre[:, :2], s, half_width_m=8.0)
+    _, lo, hi = smx.elevation_envelope(
+        mesh, centre[:, :2], s, half_width_m=8.0, centreline_z=centre[:, 2], z_gate_m=3.0
+    )
+    assert hi_plain[under].min() > 4.0  # the bridge is in the band
+    assert np.nanmax(hi) == pytest.approx(0.0, abs=1e-9)  # only the road is
+    assert np.nanmin(lo) == pytest.approx(0.0, abs=1e-9)
+    # Stations without a height are left ungated, not emptied.
+    z_partial = centre[:, 2].copy()
+    z_partial[under] = np.nan
+    _, _, hi_partial = smx.elevation_envelope(
+        mesh, centre[:, :2], s, half_width_m=8.0, centreline_z=z_partial, z_gate_m=3.0
+    )
+    assert hi_partial[under].min() > 4.0
+
+
+def test_heightmap_gate_keeps_a_bridge_out():
+    mesh, centre = _strip_with_bridge()
+    s = centre[:, 0].copy()
+    plain = geom3d.corridor_heightmap(centre, s, mesh, n_t=9, half_width_m=5.0)
+    gated = geom3d.corridor_heightmap(centre, s, mesh, n_t=9, half_width_m=5.0, z_gate_m=3.0)
+    assert np.nanmax(plain.z) > 4.0
+    assert np.nanmax(np.abs(gated.z)) < 1e-9
 
 
 # ---------------------------------------------------------------------------

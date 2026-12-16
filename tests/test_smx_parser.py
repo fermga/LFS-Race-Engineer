@@ -15,7 +15,9 @@ from lfs_telemetry.telemetry.track.smx import (
     find_smx_for_track,
     list_smx_files,
     parse_smx,
+    parse_smx_bytes,
 )
+from tests.track_builders import argb, build_smx, quad_strip
 
 SMX_FILES = list_smx_files(DEFAULT_SMX_DIR)
 
@@ -84,6 +86,35 @@ def test_parse_smx_all_bundled(smx_path: Path) -> None:
         assert obj.num_triangles >= 0
         assert 0 <= obj.vertex_start <= obj.vertex_end <= mesh.num_vertices
         assert 0 <= obj.tri_start <= obj.tri_end <= mesh.num_triangles
+
+
+def test_vertex_colour_bytes_are_b_g_r_a_on_disk() -> None:
+    """The colour is one 32-bit ARGB value, lowest byte first.
+
+    A vertex written as the bytes 10, 20, 30, 255 is blue 10, green 20,
+    red 30, opaque. The parser used to label those four bytes A, R, G, B,
+    so its "blue" was the opacity (always 255) and red and green were
+    swapped.
+    """
+    pts, tris = quad_strip(0.0, 10.0, 4.0)
+    disk_bytes = np.array(
+        [[10, 20, 30, 255], [0, 0, 200, 255], [200, 0, 0, 128], [1, 2, 3, 4]], dtype=np.uint8
+    )
+    mesh = parse_smx_bytes(build_smx([(pts, disk_bytes, tris)]))
+    # SmxMesh.colors is R, G, B, A.
+    np.testing.assert_array_equal(
+        mesh.colors, [[30, 20, 10, 255], [200, 0, 0, 255], [0, 0, 200, 128], [3, 2, 1, 4]]
+    )
+    # The same through the documented 0xAARRGGBB value.
+    as_ints = [argb(30, 20, 10), argb(200, 0, 0), argb(0, 0, 200, 128), argb(3, 2, 1, 4)]
+    again = parse_smx_bytes(build_smx([(pts, as_ints, tris)]))
+    np.testing.assert_array_equal(again.colors, mesh.colors)
+
+
+def test_ground_colour_header_bytes_are_r_g_b() -> None:
+    pts, tris = quad_strip(0.0, 10.0, 4.0)
+    data = build_smx([(pts, [argb(80, 80, 80)] * 4, tris)], ground_rgb=(65, 86, 107))
+    assert parse_smx_bytes(data).ground_rgb == (65, 86, 107)
 
 
 def test_bad_magic_rejected(tmp_path: Path) -> None:

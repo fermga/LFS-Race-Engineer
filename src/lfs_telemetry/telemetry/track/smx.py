@@ -1,10 +1,37 @@
-"""Parser for LFS SMX (Simple Mesh eXport) files in ``C:/LFS/data/smx``.
+"""Parser for LFS SMX (Simple Mesh eXport) files.
 
-The format spec below is reproduced verbatim from the ``SMX.txt`` shipped
-by LFS in its own ``data/smx`` directory:
+LFS itself does not ship these files: its ``data/smx`` folder holds only
+``.pth`` and ``.pin`` files. The meshes are a separate download for
+programmers ("S2 version SMX meshes", ``LFS_SMX_6H.zip`` on
+https://www.lfs.net/programmer/lfs_file_formats), last updated for LFS
+0.6H: seven environments (no Rockingham, no Layout Square) as they were
+between 2005 and 2015. Everything built on a mesh is therefore optional,
+and a mesh may be older than the track it is laid over.
+
+The format below follows the ``SMX.txt`` in that archive ("Simple Mesh
+Export VERSION 0"):
 
   X, Y, Z fixed-point: ``1 m == 65536`` (Q16.16, signed int32).
-  Vertex colours: ``ARGB`` (4 × byte = opacity, R, G, B).
+  Vertex colours: "4 bytes - Opacity, R, G, B".
+
+Byte order of the vertex colour
+-------------------------------
+The colour is the fourth ``int`` of a point block, i.e. one 32-bit value
+``0xAARRGGBB`` stored lowest byte first like every other ``int`` of the
+format. On disk the four bytes are therefore **B, G, R, A**, not the
+A, R, G, B that a left-to-right reading of the note suggests (and that
+this parser used until it was noticed that its "blue" was always 255).
+
+This was checked against the seven meshes of ``LFS_SMX_6H.zip``: the
+fourth byte is 255 in every one of their 1,739,338 vertices (it is the
+opacity), and with the third byte read as red the surroundings come out
+in warm tones with red kerbs (strongly "third-byte" vertices outnumber
+strongly "first-byte" ones 21,805 to 395); the other way round grass
+would be cyan and the kerbs blue. It has not been checked against a mesh
+of any later LFS version, because none is published.
+
+:attr:`SmxMesh.colors` holds the colours in the usual **R, G, B, A**
+order.
 
   HEADER  (64 B)
     0   6 B  ASCII  ``LFSSMX``           — magic; reject if mismatch.
@@ -29,14 +56,15 @@ by LFS in its own ``data/smx`` directory:
     12  4 B  int32  radius (Q16.16).
     16  4 B  int32  num_points (P).
     20  4 B  int32  num_tris   (T).
-    .. P × 16 B  point blocks  (X, Y, Z, ARGB).
+    .. P × 16 B  point blocks  (X, Y, Z, colour: B, G, R, A on disk).
     .. T ×  8 B  triangle blocks (a, b, c, _pad — uint16 each).
 
   FOOTER (after every object):
     0   4 B  int32  num_cp_objects (M).
     4   M × 4 B  int32  object indices of checkpoint objects.
 
-The parser is stdlib + numpy only. No Qt / scipy import here.
+The parser itself is stdlib + numpy only (no Qt); the sampling helpers
+further down use scipy.
 
 Coordinate convention: world frame matches OutSim (X = east, Y = north,
 Z = up), in metres after the Q16.16 divide.
@@ -57,6 +85,7 @@ __all__ = [
     "SmxObject",
     "cross_section_at",
     "elevation_envelope",
+    "estimate_height_datum",
     "find_smx_for_track",
     "list_smx_files",
     "parse_smx",
@@ -75,10 +104,11 @@ _POINT_DTYPE = np.dtype(
         ("x", "<i4"),
         ("y", "<i4"),
         ("z", "<i4"),
-        ("a", "u1"),
-        ("r", "u1"),
-        ("g", "u1"),
+        # One int 0xAARRGGBB, lowest byte first.
         ("b", "u1"),
+        ("g", "u1"),
+        ("r", "u1"),
+        ("a", "u1"),
     ]
 )
 _TRI_DTYPE = np.dtype(
@@ -90,8 +120,9 @@ _TRI_DTYPE = np.dtype(
     ]
 )
 
-# Default SMX directory — the live LFS install path. Tests and dev tools
-# pass an explicit ``smx_dir`` when they need to point elsewhere.
+# Default SMX directory: where a user would unpack the SMX download, next
+# to the PTH files of the LFS install. Tests and dev tools pass an
+# explicit ``smx_dir`` when they need to point elsewhere.
 DEFAULT_SMX_DIR = Path(r"C:\LFS\data\smx")
 
 
@@ -138,7 +169,7 @@ class SmxMesh:
     resolution: int  # 0 high, 1 low
     ground_rgb: tuple[int, int, int]
     vertices: np.ndarray  # shape (V, 3)  float64 (m)
-    colors: np.ndarray  # shape (V, 4)  uint8 — A,R,G,B
+    colors: np.ndarray  # shape (V, 4)  uint8 — R, G, B, A
     triangles: np.ndarray  # shape (T, 3)  uint32 — global indices
     objects: list[SmxObject] = field(default_factory=list)
     cp_object_indices: np.ndarray = field(default_factory=lambda: np.empty(0, dtype=np.int64))
@@ -240,10 +271,10 @@ def parse_smx_bytes(data: bytes, name: str = "") -> SmxMesh:
             vertices[vcur : vcur + np_, 0] = pts["x"] / FIXED_POINT_DIVISOR
             vertices[vcur : vcur + np_, 1] = pts["y"] / FIXED_POINT_DIVISOR
             vertices[vcur : vcur + np_, 2] = pts["z"] / FIXED_POINT_DIVISOR
-            colors[vcur : vcur + np_, 0] = pts["a"]
-            colors[vcur : vcur + np_, 1] = pts["r"]
-            colors[vcur : vcur + np_, 2] = pts["g"]
-            colors[vcur : vcur + np_, 3] = pts["b"]
+            colors[vcur : vcur + np_, 0] = pts["r"]
+            colors[vcur : vcur + np_, 1] = pts["g"]
+            colors[vcur : vcur + np_, 2] = pts["b"]
+            colors[vcur : vcur + np_, 3] = pts["a"]
         cursor += np_ * POINT_BYTES
 
         # --- triangles --- (local 0..np_-1 indices → offset by vcur)
@@ -328,7 +359,7 @@ def find_smx_for_track(
 ) -> Path | None:
     """Locate the SMX whose stem starts with the LFS track id.
 
-    LFS official SMX filenames are e.g. ``Blackwood_3DH.smx`` — the prefix
+    The official SMX filenames are e.g. ``Blackwood_3DH.smx`` — the prefix
     is the full track *name*, not the 3-char id. We match conservatively:
 
     * exact stem match
@@ -356,7 +387,7 @@ def find_smx_for_track(
         "WE": "Westhill",
         "AS": "Aston",
         "RO": "Rockingham",
-        "LA": "Las Vegas",
+        "LA": "Layout Square",
     }
     env = env_map.get(tid[:2])
     if env is None:
@@ -372,12 +403,46 @@ def find_smx_for_track(
 # ---------------------------------------------------------------------------
 
 
+def estimate_height_datum(
+    mesh: SmxMesh,
+    centreline_xyz: np.ndarray,
+    *,
+    radius_m: float = 3.0,
+) -> float:
+    """Median height of the mesh relative to a centreline laid over it (m).
+
+    A path, and the position of a car driving it, are not at the height of
+    the mesh surface: over the official meshes the PTH line of LFS 0.8
+    runs 0.50 m above the road in Blackwood, Kyoto and Westhill and
+    2.50 m above it in Aston, Autocross, Fern Bay and South City. This
+    returns that offset (negative when the mesh is below the line), from
+    the vertices within ``radius_m`` of a centreline point in plan; NaN
+    when there are none or the centreline carries no heights.
+    """
+    pts = np.asarray(centreline_xyz, dtype=float)
+    if mesh.vertices.size == 0 or pts.ndim != 2 or pts.shape[1] < 3 or pts.shape[0] == 0:
+        return float("nan")
+    usable = np.isfinite(pts).all(axis=1)
+    if not usable.any():
+        return float("nan")
+    pts = pts[usable]
+    from scipy.spatial import cKDTree
+
+    dist, idx = cKDTree(pts[:, :2]).query(mesh.vertices[:, :2], k=1)
+    near = dist <= radius_m
+    if not near.any():
+        return float("nan")
+    return float(np.median(mesh.vertices[near, 2] - pts[idx[near], 2]))
+
+
 def elevation_envelope(
     mesh: SmxMesh,
     centreline_xy: np.ndarray,
     s: np.ndarray,
     *,
     half_width_m: float = 25.0,
+    centreline_z: np.ndarray | None = None,
+    z_gate_m: float | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Project SMX vertices onto a centreline and return (z_lo, z_hi) bands.
 
@@ -393,19 +458,24 @@ def elevation_envelope(
         Vertices farther than this from the centreline (XY distance to
         the nearest node) are discarded — they belong to background
         scenery, not the track corridor.
+    centreline_z, z_gate_m
+        Optional height gate, off by default. With both given, a vertex
+        only counts if its height is within ``z_gate_m`` of the centreline
+        height at its station (corrected by :func:`estimate_height_datum`),
+        which keeps a bridge over the track, or a road under it, out of
+        the band. Stations without a finite ``centreline_z`` are not gated.
 
     Returns
     -------
     (s_out, z_lo, z_hi)
         Three arrays of shape ``(N,)`` — the input ``s`` plus the
         min / max Z over the vertices binned to each station. Stations
-        with no vertices in range inherit the previous bin (or NaN at the
-        very start). ``z_lo`` and ``z_hi`` form a fill band suitable for
+        with no vertex in range are NaN; nothing is carried over from the
+        neighbours. ``z_lo`` and ``z_hi`` form a fill band suitable for
         a side-elevation silhouette plot.
 
     Implementation: a ``scipy.spatial.cKDTree`` over the centreline XY
-    gives an O((V + N) log N) lookup. A linear-scan fallback runs when
-    scipy is unavailable so the helper still works in minimal environments.
+    gives an O((V + N) log N) lookup.
     """
     if centreline_xy.shape[1] != 2:
         raise ValueError("centreline_xy must be (N, 2)")
@@ -431,6 +501,15 @@ def elevation_envelope(
         dist = np.sqrt(d2[np.arange(verts.shape[0]), idx])
 
     mask = dist <= half_width_m
+    if centreline_z is not None and z_gate_m is not None:
+        cz = np.asarray(centreline_z, dtype=float)
+        if cz.shape[0] != n:
+            raise ValueError("centreline_z must have one height per centreline sample")
+        datum = estimate_height_datum(mesh, np.column_stack((centreline_xy, cz)))
+        if np.isfinite(datum):
+            ref = cz[idx] + datum
+            # Stations without a height are left ungated rather than emptied.
+            mask &= ~np.isfinite(ref) | (np.abs(verts[:, 2] - ref) <= z_gate_m)
     z_lo = np.full(n, np.nan)
     z_hi = np.full(n, np.nan)
     if not mask.any():
@@ -459,6 +538,7 @@ def cross_section_at(
     *,
     half_width_m: float = 15.0,
     slice_thickness_m: float = 2.0,
+    z_window: tuple[float, float] | None = None,
 ) -> np.ndarray:
     """Return the SMX cross-section at a given station as ``(t, z)`` pairs.
 
@@ -466,6 +546,10 @@ def cross_section_at(
     is intersected with the mesh; vertices inside the slab and within
     ``half_width_m`` laterally are returned, sorted by lateral offset ``t``
     (positive = LFS-right). This is the building block for banking analysis.
+
+    ``z_window=(z_lo, z_hi)`` additionally keeps only the vertices whose
+    height is in that range, to leave out another level of road (a bridge
+    over the track, a road under it).
     """
     if mesh.vertices.size == 0:
         return np.empty((0, 2))
@@ -482,6 +566,9 @@ def cross_section_at(
     s_along = dx * tx + dy * ty
     t_perp = dx * nx + dy * ny
     mask = (np.abs(s_along) <= 0.5 * slice_thickness_m) & (np.abs(t_perp) <= half_width_m)
+    if z_window is not None:
+        z = mesh.vertices[:, 2]
+        mask &= (z >= z_window[0]) & (z <= z_window[1])
     if not mask.any():
         return np.empty((0, 2))
     out = np.column_stack((t_perp[mask], mesh.vertices[mask, 2]))
