@@ -1,0 +1,449 @@
+"""The overlay and the race dashboard show the same, correct values (ERR-22).
+
+Both read the same snapshot. They used to disagree with each other and
+with the game: the dashboard showed the raw OutGauge gear, the header
+counted completed laps while the car's own row showed the lap in
+progress, an unknown position was "P0", the session chip compared an
+integer with ``True`` and never appeared, the tyre panel used thresholds
+no tyre can reach, the radar's side bars followed the colour setting and
+the G-meter dot could leave its dial.
+
+Every case below uses rows of a real capture (see ``_live_fixtures``).
+"""
+
+from __future__ import annotations
+
+import math
+import sys
+
+import pytest
+
+pytest.importorskip("PySide6")
+pytest.importorskip("pyqtgraph")
+
+from lfs_telemetry.app.capture_runner import CaptureRunner
+from lfs_telemetry.studio.app import create_app
+from lfs_telemetry.studio.i18n import tr
+from lfs_telemetry.studio.signals import SignalBus
+from lfs_telemetry.studio.widgets import _format as fmt
+from lfs_telemetry.studio.widgets import live_modules as lm
+from lfs_telemetry.studio.widgets import race_dashboard_dock as dash_mod
+from lfs_telemetry.studio.widgets.live_data_source import (
+    LiveDataSource,
+    snapshot_car_count,
+    snapshot_observed_lap,
+)
+from lfs_telemetry.studio.widgets.live_modules import diagnostics, radar, tyre_risk
+from lfs_telemetry.studio.widgets.live_modules._base import level_color
+from lfs_telemetry.studio.widgets.live_modules.session import build_session_view
+from lfs_telemetry.studio.widgets.race_dashboard_dock import RaceDashboardDock
+from lfs_telemetry.telemetry.constants import GRAVITY
+from tests.studio._live_fixtures import TYRE_ROWS, real_snapshot
+
+
+@pytest.fixture(scope="module")
+def qapp():
+    return create_app([sys.argv[0]])
+
+
+@pytest.fixture()
+def source(qapp):
+    return LiveDataSource()
+
+
+@pytest.fixture()
+def dashboard(qapp):
+    dock = RaceDashboardDock(CaptureRunner(), SignalBus())
+    try:
+        yield dock
+    finally:
+        dock.close()
+        dock.deleteLater()
+
+
+def _show(dock: RaceDashboardDock, snap: dict) -> None:
+    dock._source.feed(snap)
+
+
+def _tile(tile) -> str:
+    return tile._value.text()
+
+
+# ---------------------------------------------------------------------------
+# Formatters
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("raw", "label"),
+    [
+        (0, "R"),  # OutGauge: 0 is reverse...
+        (1, "N"),  # ...1 is neutral...
+        (2, "1"),  # ...and 2 is first gear (the real snapshot, 27 km/h)
+        (3, "2"),
+        (7, "6"),
+        (None, fmt.NO_VALUE),
+        (-1, fmt.NO_VALUE),
+    ],
+)
+def test_format_gear_reads_the_outgauge_byte(raw, label):
+    assert fmt.format_gear(raw) == label
+
+
+@pytest.mark.parametrize(
+    ("position", "total", "text"),
+    [
+        (11, 11, "P11/11"),  # the real snapshot
+        (1, 11, "P1/11"),
+        (3, 0, "P3"),
+        (3, None, "P3"),
+        (0, 12, fmt.NO_VALUE),  # LFS: position not known yet
+        (None, 12, fmt.NO_VALUE),
+    ],
+)
+def test_format_position_never_shows_p0(position, total, text):
+    assert fmt.format_position(position, total) == text
+
+
+@pytest.mark.parametrize(
+    ("lap", "text"),
+    [(3, "3"), (12, "12"), (0, fmt.NO_VALUE), (None, fmt.NO_VALUE)],
+)
+def test_format_lap_number(lap, text):
+    assert fmt.format_lap_number(lap) == text
+
+
+@pytest.mark.parametrize(
+    ("pct", "laps", "pct_level", "laps_level"),
+    [
+        (47.29, 38.3, fmt.LEVEL_OK, fmt.LEVEL_OK),  # the real snapshot
+        (10.0, 1.5, fmt.LEVEL_LOW, fmt.LEVEL_LOW),
+        (3.0, 0.4, fmt.LEVEL_CRITICAL, fmt.LEVEL_CRITICAL),
+        (None, None, None, None),
+    ],
+)
+def test_fuel_levels(pct, laps, pct_level, laps_level):
+    assert fmt.fuel_pct_level(pct) == pct_level
+    assert fmt.fuel_laps_level(laps) == laps_level
+
+
+# ---------------------------------------------------------------------------
+# Gear, lap and position: the overlay and the dashboard agree
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("raw", [0, 1, 2, 5, None])
+def test_gear_is_the_same_in_the_overlay_and_in_the_dashboard(source, dashboard, raw):
+    snap = real_snapshot(view_gear=raw)
+    win = lm.GearWindow(source)
+    try:
+        source.feed(snap)
+        _show(dashboard, snap)
+        assert _tile(dashboard._w_gear) == fmt.format_gear(raw)
+        if raw is not None:
+            assert win._build_view() == fmt.format_gear(raw)
+    finally:
+        win.deleteLater()
+
+
+def test_dashboard_shows_reverse_and_neutral(dashboard):
+    """It used to show "N" in reverse and "1" in neutral."""
+    _show(dashboard, real_snapshot(view_gear=0))
+    assert _tile(dashboard._w_gear) == "R"
+    _show(dashboard, real_snapshot(view_gear=1))
+    assert _tile(dashboard._w_gear) == "N"
+
+
+def test_header_lap_is_the_lap_of_the_cars_own_row(dashboard):
+    """Real snapshot: two laps completed (``view_lap`` 2), third in progress."""
+    snap = real_snapshot()
+    own = next(r for r in snap["standings"] if r["view"])
+    assert (snap["view_lap"], own["lap"]) == (2, 3)
+
+    view = build_session_view(snap)
+    own_row = next(r for r in view.rows if r.is_view)
+    assert view.lap == "3"
+    assert "L 3" in own_row.tail
+
+    _show(dashboard, snap)
+    assert _tile(dashboard._w_lap) == "3"
+    assert snapshot_observed_lap(snap) == 3
+
+
+def test_lap_of_a_capture_started_mid_race(dashboard):
+    """``view_lap`` restarts at 0 when InSim connects; the row keeps the race lap."""
+    snap = real_snapshot(view_lap=0)
+    for row in snap["standings"]:
+        row["lap"] = 12
+    assert build_session_view(snap).lap == "12"
+    _show(dashboard, snap)
+    assert _tile(dashboard._w_lap) == "12"
+
+
+def test_lap_is_a_dash_without_a_classification(dashboard):
+    snap = real_snapshot(standings=[], view_lap=2)
+    assert build_session_view(snap).lap == fmt.NO_VALUE
+    _show(dashboard, snap)
+    assert _tile(dashboard._w_lap) == fmt.NO_VALUE
+
+
+@pytest.mark.parametrize(
+    ("position", "text"),
+    [(11, "P11/11"), (1, "P1/11"), (0, fmt.NO_VALUE), (None, fmt.NO_VALUE)],
+)
+def test_position_is_the_same_in_the_overlay_and_in_the_dashboard(dashboard, position, text):
+    snap = real_snapshot(view_position=position)
+    assert snapshot_car_count(snap) == 11
+    assert build_session_view(snap).position == text
+    _show(dashboard, snap)
+    assert _tile(dashboard._w_position) == text
+    assert "P0" not in _tile(dashboard._w_position)
+
+
+def test_unknown_position_in_a_leaderboard_row_is_a_dash():
+    snap = real_snapshot()
+    snap["standings"][3]["pos"] = 0
+    view = build_session_view(snap)
+    assert view.rows[3].left.strip() == fmt.NO_VALUE
+    assert view.rows[0].left.strip() == "1"
+    assert view.rows[-1].left == ">11"
+
+
+def test_times_and_fuel_read_the_same_in_both(source, dashboard):
+    snap = real_snapshot()
+    view = build_session_view(snap)
+    _show(dashboard, snap)
+    assert _tile(dashboard._w_current) == view.current == "0:23.298"
+    assert _tile(dashboard._w_last) == view.last == "1:46.582"
+    assert _tile(dashboard._w_best) == view.best == "1:46.582"
+    assert _tile(dashboard._w_delta) == view.delta == "+2.749"
+
+    fuel = lm.FuelPctWindow(source)
+    laps = lm.FuelLapsRemainingWindow(source)
+    speed = lm.SpeedWindow(source)
+    gap = lm.GapAheadWindow(source)
+    try:
+        source.feed(snap)
+        assert _tile(dashboard._w_fuel_pct) == fuel._value_text() == "47.3%"
+        assert _tile(dashboard._w_fuel_laps) == laps._value_text() == "38.3"
+        assert _tile(dashboard._w_speed) == f"{speed._value_text()} km/h" == "27.3 km/h"
+        header, _seconds, metres, has_car = gap._build_view()
+        assert (header, metres, has_car) == ("AHEAD  P10", "49.2 m", True)
+        assert _tile(dashboard._w_gap_ahead) == metres
+    finally:
+        for w in (fuel, laps, speed, gap):
+            w.deleteLater()
+
+
+@pytest.mark.parametrize(
+    ("pct", "level"),
+    [(47.29, fmt.LEVEL_OK), (10.0, fmt.LEVEL_LOW), (3.0, fmt.LEVEL_CRITICAL)],
+)
+def test_fuel_warning_starts_at_the_same_value_in_both(source, dashboard, pct, level):
+    """The overlay warned below 15 % and 5 %, the dashboard below 20 % and 8 %."""
+    snap = real_snapshot(view_fuel_pct=pct)
+    win = lm.FuelPctWindow(source)
+    try:
+        source.feed(snap)
+        _show(dashboard, snap)
+        assert win._value_color() == level_color(level)
+        assert dash_mod._level_colour(level) in dashboard._w_fuel_pct._value.styleSheet()
+    finally:
+        win.deleteLater()
+
+
+# ---------------------------------------------------------------------------
+# Session chip
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("race_in_progress", "mode", "colour"),
+    [
+        (1, "race", dash_mod._GOOD),
+        (2, "qualifying", dash_mod._WARN),
+        (0, "practice", None),
+    ],
+)
+def test_session_chip_follows_the_session(dashboard, race_in_progress, mode, colour):
+    """``race_in_progress`` is 0, 1 or 2: ``is True`` never matched, no chip."""
+    _show(dashboard, real_snapshot(race_in_progress=race_in_progress, session_mode=mode))
+    text = dashboard._context.text()
+    assert tr(mode) in text
+    if colour is None:
+        assert "<span" not in text
+    else:
+        assert f"<span style='color:{colour}'>{tr(mode)}</span>" in text
+
+
+# ---------------------------------------------------------------------------
+# Tyre grip: thresholds in physical units
+# ---------------------------------------------------------------------------
+
+_GOOD, _MARGINAL, _SLIDING = (
+    tyre_risk._BAND_GOOD,
+    tyre_risk._BAND_MARGINAL,
+    tyre_risk._BAND_SLIDING,
+)
+
+
+@pytest.mark.parametrize(
+    ("state", "band"),
+    [
+        ("coasting", _GOOD),
+        ("straight", _GOOD),
+        ("rear_cornering", _GOOD),
+        ("threshold_braking", _GOOD),  # at 98 % of the grip, but not sliding
+        ("at_the_limit", _MARGINAL),
+        ("locked", _SLIDING),
+        ("understeer", _SLIDING),
+        ("wheelspin", _SLIDING),
+    ],
+)
+def test_risk_level_of_real_tyre_rows(state, band):
+    row = TYRE_ROWS[state]
+    risk = tyre_risk.TyreRiskWindow._risk_level(row)
+    assert 0.0 <= risk <= 1.0
+    assert tyre_risk.TyreRiskWindow._grip_band(1.0 - risk, touching=True) == band
+
+
+def test_risk_orders_the_real_rows_by_how_much_they_slide():
+    risk = {k: tyre_risk.TyreRiskWindow._risk_level(r) for k, r in TYRE_ROWS.items()}
+    assert risk["coasting"] == 0.0
+    assert risk["straight"] == 0.0
+    assert risk["airborne"] == 0.0
+    assert (
+        risk["rear_cornering"]
+        < risk["threshold_braking"]
+        < risk["at_the_limit"]
+        < risk["locked"]
+        < risk["understeer"]
+    )
+
+
+def test_saturation_and_demand_follow_real_friction_use():
+    """They started at 4 and 1.5 times the load: no tyre gets there."""
+    use = {k: tyre_risk.friction_use(r) for k, r in TYRE_ROWS.items()}
+    assert max(use.values()) < 1.5  # the whole real lap stays below the old thresholds
+    assert use["airborne"] == 0.0
+    demand = {
+        k: tyre_risk._ramp(u, tyre_risk.MU_DEMAND_LOW, tyre_risk.MU_DEMAND_HIGH)
+        for k, u in use.items()
+    }
+    assert demand["coasting"] == 0.0
+    assert 0.0 < demand["rear_cornering"] < 1.0
+    assert demand["at_the_limit"] == 1.0
+    saturation = {
+        k: tyre_risk._ramp(u, tyre_risk.MU_SATURATION_START, tyre_risk.MU_SATURATION_FULL)
+        for k, u in use.items()
+    }
+    assert saturation["straight"] == 0.0
+    assert 0.0 < saturation["threshold_braking"] < saturation["at_the_limit"] < 1.0
+
+
+def _tyres(state: str) -> list[dict]:
+    return [dict(TYRE_ROWS[state], corner=c) for c in ("RL", "RR", "FL", "FR")]
+
+
+def test_grip_panel_starts_full_and_its_trend_moves(source):
+    """It started at 0 % (red) and its trend arrow never left the centre."""
+    win = lm.TyreRiskWindow(source)
+    try:
+        source.feed(real_snapshot())
+        wheels, _lowest = win._build_view()
+        assert [w[1] for w in wheels] == [100, 100, 100, 100]
+        assert {w[2] for w in wheels} == {_GOOD}
+        assert {w[6] for w in wheels} == {0}
+
+        # The fronts wash out: grip falls while the tyres are loaded.
+        for _ in range(4):
+            source.feed(real_snapshot(tyres=_tyres("understeer"), view_speed_kmh=82.0))
+        wheels, _lowest = win._build_view()
+        assert all(w[1] < 100 for w in wheels)
+        assert {w[6] for w in wheels} == {-1}, "the arrow points down while grip is being lost"
+        assert all(w[3] for w in wheels), "the sliding light is on"
+    finally:
+        win.deleteLater()
+
+
+# ---------------------------------------------------------------------------
+# Radar: side warnings
+# ---------------------------------------------------------------------------
+
+
+def _car(x: float, y: float, **extra) -> dict:
+    return {"plid": 9, "x": x, "y": y, "d": math.hypot(x, y), "view": False, **extra}
+
+
+@pytest.mark.parametrize(
+    ("cars", "expected"),
+    [
+        ([_car(2.0, 0.5)], (False, True)),  # door to door on the right
+        ([_car(-2.2, -3.0)], (True, False)),  # overlapping, half a length back, on the left
+        ([_car(-2.0, 1.0), _car(2.5, -2.0)], (True, True)),  # three wide
+        ([_car(0.4, 4.8)], (False, False)),  # nose to tail: the car in front
+        ([_car(0.4, 3.0)], (False, False)),  # same line, touching distance
+        ([_car(3.0, 9.0)], (False, False)),  # a car length clear ahead
+        ([_car(10.0, 0.0)], (False, False)),  # two lanes away
+        ([_car(40.58, 46.18)], (False, False)),  # nearest car of the real snapshot
+        ([dict(_car(0.0, 0.0), view=True)], (False, False)),  # the observed car itself
+    ],
+)
+def test_side_warnings(cars, expected):
+    assert radar.side_warnings(cars) == expected
+
+
+def test_real_snapshot_has_nobody_alongside():
+    assert radar.side_warnings(real_snapshot()["cars"]) == (False, False)
+
+
+@pytest.mark.parametrize("yellow_m", [1.0, 5.0, 10.0, 60.0])
+def test_side_warning_does_not_follow_the_colour_threshold(source, yellow_m):
+    """With "Yellow" at 10 m a car 10 m to the side used to light the bar."""
+    win = lm.RadarWindow(source, yellow_m=yellow_m)
+    try:
+        source.feed(real_snapshot(cars=[_car(10.0, 0.0)]))
+        assert win._build_view()[1:3] == (False, False)
+        source.feed(real_snapshot(cars=[_car(2.0, 0.5)]))
+        assert win._build_view()[1:3] == (False, True)
+    finally:
+        win.deleteLater()
+
+
+# ---------------------------------------------------------------------------
+# G-meter: the dot stays on the dial
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("x", "y"),
+    [(1.0, 0.8), (-3.0, 0.1), (0.0, -2.5), (0.7, 0.7), (0.2, -0.3), (0.0, 0.0)],
+)
+def test_clip_to_circle_keeps_the_direction(x, y):
+    cx, cy = diagnostics.clip_to_circle(x, y, 1.0)
+    assert math.hypot(cx, cy) <= 1.0 + 1e-12
+    assert math.isclose(math.atan2(cy, cx), math.atan2(y, x), abs_tol=1e-12)
+    if math.hypot(x, y) <= 1.0:
+        assert (cx, cy) == (x, y)
+
+
+def test_g_dot_cannot_leave_the_dial(source):
+    """1 g lateral with 0.8 g longitudinal on a 1 g dial sat on the square's corner."""
+    win = lm.GMeterWindow(source, full_scale_g=1.0)
+    try:
+        source.feed(
+            real_snapshot(view_accel_lat_ms2=1.0 * GRAVITY, view_accel_lon_ms2=0.8 * GRAVITY)
+        )
+        x, y, readout, _level = win._build_view()
+        assert math.hypot(x, y) <= 1.0 + 1e-3
+        assert math.isclose(y / x, 0.8, rel_tol=1e-2), "still along the direction of the load"
+        assert readout == "1.28 g"
+
+        # Inside the dial nothing is moved: the real snapshot, 0.08 g.
+        source.feed(real_snapshot())
+        x, y, readout, _level = win._build_view()
+        assert math.isclose(x, -0.196 / GRAVITY, abs_tol=1e-3)
+        assert math.isclose(y, 0.799 / GRAVITY, abs_tol=1e-3)
+        assert readout == "0.08 g"
+    finally:
+        win.deleteLater()

@@ -10,10 +10,60 @@ own screen position without affecting the others.
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QObject, QTimer, Signal
+
+# ---------------------------------------------------------------------------
+# Reading the snapshot
+# ---------------------------------------------------------------------------
+#
+# Facts about the published snapshot that more than one view needs. They
+# live next to the reader so that the overlay and the dashboard cannot
+# answer the same question in two ways.
+
+
+def snapshot_car_count(snap: Mapping[str, Any]) -> int:
+    """Cars in the session: ``traffic.num_cars``, else the length of ``cars``."""
+    traffic = snap.get("traffic")
+    if isinstance(traffic, Mapping):
+        n = traffic.get("num_cars")
+        if isinstance(n, int) and not isinstance(n, bool) and n > 0:
+            return n
+    cars = snap.get("cars")
+    return len(cars) if isinstance(cars, list) else 0
+
+
+def snapshot_observed_row(snap: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    """The row of the observed car in ``standings`` (the one marked ``view``)."""
+    standings = snap.get("standings")
+    if not isinstance(standings, list):
+        return None
+    for row in standings:
+        if isinstance(row, Mapping) and row.get("view"):
+            return row
+    return None
+
+
+def snapshot_observed_lap(snap: Mapping[str, Any]) -> int | None:
+    """The lap the observed car is on, taken from its own row.
+
+    ``standings[].lap`` is ``CompCar.Lap`` (the lap in progress) for every
+    car, the observed one included, so a header that shows this number
+    always agrees with the row below it. The top-level ``view_lap`` is a
+    different quantity (laps *completed* since InSim connected: one less
+    during a race, and unrelated to the race lap when the capture starts
+    mid-race), which is why no view reads it.
+    """
+    row = snapshot_observed_row(snap)
+    if row is None:
+        return None
+    lap = row.get("lap")
+    if isinstance(lap, bool) or not isinstance(lap, int | float):
+        return None
+    return int(lap)
 
 
 class LiveDataSource(QObject):
@@ -55,6 +105,15 @@ class LiveDataSource(QObject):
         self._last_stat = None
         self.snapshot_changed.emit(self._last_snap)
         self._update_available(False)
+
+    def feed(self, snap: dict[str, Any]) -> None:
+        """Publish *snap* as if it had just been read from the file.
+
+        For tests and demonstrations: the views cannot tell it from a
+        snapshot of a running capture.
+        """
+        self._last_snap = snap
+        self.snapshot_changed.emit(snap)
 
     def start(self) -> None:
         if not self._timer.isActive():
@@ -110,4 +169,9 @@ class LiveDataSource(QObject):
         self.snapshot_changed.emit(snap)
 
 
-__all__ = ["LiveDataSource"]
+__all__ = [
+    "LiveDataSource",
+    "snapshot_car_count",
+    "snapshot_observed_lap",
+    "snapshot_observed_row",
+]

@@ -1,7 +1,9 @@
-"""Auto-split from live_modules.py — MH1."""
+"""Session summary overlay: position, lap, times, gaps and leaderboard."""
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Any
 
 from PySide6.QtCore import QRectF, Qt
@@ -14,13 +16,156 @@ from PySide6.QtGui import (
     QPen,
 )
 
-from ..live_data_source import LiveDataSource
+from .._format import (
+    format_clock_ms,
+    format_gap_seconds,
+    format_lap_number,
+    format_position,
+    format_signed_delta_ms,
+)
+from ..live_data_source import (
+    LiveDataSource,
+    snapshot_car_count,
+    snapshot_observed_lap,
+)
 from ._base import (
-    _fmt_clock,
-    _fmt_delta,
-    _fmt_gap,
     _LiveModuleWindow,
 )
+
+# ---------------------------------------------------------------------------
+# What the window shows (no painter involved: tested as data)
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class SessionRow:
+    """One leaderboard line."""
+
+    left: str  # marker of the observed car + position
+    name: str
+    tail: str  # lap or best time, gaps, pit state
+    is_view: bool
+
+
+@dataclass(frozen=True)
+class SessionView:
+    """Every text of the session window for one snapshot."""
+
+    mode: str
+    position: str
+    lap: str
+    delta: str
+    ahead: str
+    behind: str
+    current: str
+    last: str
+    best: str
+    leader: str
+    rows: tuple[SessionRow, ...]
+
+
+_MODE_LABELS = {"race": "RACE", "qualifying": "QUALIFYING"}
+
+
+def _leader_gap_text(row: Mapping[str, Any]) -> str:
+    laps_down = int(row.get("laps_down") or 0)
+    if laps_down >= 1:
+        return f"+{laps_down}L"
+    s = row.get("gap_to_leader_s")
+    if isinstance(s, int | float):
+        return f"+{float(s):.1f}"
+    ms = row.get("gap_to_leader_ms")
+    if isinstance(ms, int):
+        return f"+{ms / 1000:.2f}"
+    return ""
+
+
+def _interval_text(row: Mapping[str, Any]) -> str:
+    s = row.get("interval_s")
+    if isinstance(s, int | float):
+        return f"+{float(s):.1f}"
+    ms = row.get("interval_ms")
+    if isinstance(ms, int):
+        return f"+{ms / 1000:.2f}"
+    return ""
+
+
+def _pit_tag(row: Mapping[str, Any]) -> str:
+    # ``P`` = currently in pit lane; trailing digit = total stops
+    # so far. Empty when the driver hasn't pitted and isn't in
+    # the pits, so the column stays uncluttered for the leader.
+    in_pit = bool(row.get("in_pit"))
+    n = int(row.get("pit_stops") or 0)
+    if in_pit and n > 0:
+        return f"PIT{n}"
+    if in_pit:
+        return "PIT"
+    if n > 0:
+        return f"P{n}"
+    return ""
+
+
+def _row_view(row: Mapping[str, Any], *, is_race: bool) -> SessionRow:
+    """Leaderboard line for one ``standings`` entry.
+
+    Column model: ``[mark][pos] [name]  [tail]`` where the tail is
+    ``L{lap} {last lap}`` in a race and ``BEST {best lap}`` otherwise,
+    followed by the gap to the leader, the interval and the pit state.
+    """
+    is_view = bool(row.get("view"))
+    mark = ">" if is_view else " "
+    left = f"{mark}{format_position(row.get('pos'), prefix=''):>2}"
+    if is_race:
+        parts = [
+            f"L{format_lap_number(row.get('lap')):>2}",
+            format_clock_ms(row.get("last_lap_ms")),
+        ]
+    else:
+        parts = [f"BEST {format_clock_ms(row.get('best_lap_ms'))}"]
+    parts += [t for t in (_leader_gap_text(row), _interval_text(row), _pit_tag(row)) if t]
+    return SessionRow(
+        left=left,
+        name=str(row.get("name") or "?"),
+        tail="  ".join(parts),
+        is_view=is_view,
+    )
+
+
+def build_session_view(snap: Mapping[str, Any]) -> SessionView:
+    """The texts of the session window for *snap*.
+
+    The lap in the header is the lap of the observed car's own row, so
+    the header and the leaderboard cannot disagree; an unknown position
+    (0) is a dash, never ``P0``.
+    """
+    mode = str(snap.get("session_mode") or "practice")
+    traffic = snap.get("traffic")
+    if not isinstance(traffic, Mapping):
+        traffic = {}
+    standings_raw = snap.get("standings")
+    standings = [
+        r for r in (standings_raw if isinstance(standings_raw, list) else []) if isinstance(r, dict)
+    ]
+    return SessionView(
+        mode=_MODE_LABELS.get(mode, "PRACTICE"),
+        position=format_position(snap.get("view_position"), snapshot_car_count(snap)),
+        lap=format_lap_number(snapshot_observed_lap(snap)),
+        delta=format_signed_delta_ms(snap.get("delta_vs_best_ms")),
+        ahead=format_gap_seconds(traffic.get("ahead_gap_s")),
+        behind=format_gap_seconds(traffic.get("behind_gap_s")),
+        current=format_clock_ms(snap.get("current_lap_ms")),
+        last=format_clock_ms(snap.get("last_lap_ms")),
+        best=format_clock_ms(snap.get("best_lap_ms")),
+        leader=str(standings[0].get("name") or "?") if standings else "--",
+        rows=tuple(_row_view(r, is_race=mode == "race") for r in standings),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Window
+# ---------------------------------------------------------------------------
+
+_LEFT = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
 
 
 class SessionInfoWindow(_LiveModuleWindow):
@@ -83,7 +228,7 @@ class SessionInfoWindow(_LiveModuleWindow):
     # Layout constants for the detailed leaderboard. Minimum/maximum
     # window heights so the auto-resize on snapshot is bounded; the
     # actual per-element sizing is computed proportionally inside
-    # :meth:`paintEvent` from ``self.width()``/``self.height()`` and
+    # :meth:`_paint_content` from ``self.width()``/``self.height()`` and
     # the number of standings rows, so the overlay reflows to whatever
     # footprint the user gives it (you no longer need a huge window
     # to read the leaderboard, it auto-shrinks fonts to fit).
@@ -102,7 +247,7 @@ class SessionInfoWindow(_LiveModuleWindow):
         # detailed mode. Compact mode keeps its fixed size so users
         # who pin it as a small HUD don't see it grow unexpectedly.
         # If the user shrank the window manually below the hint, we
-        # honour their choice — :meth:`paintEvent` will scale fonts
+        # honour their choice — :meth:`_paint_content` will scale fonts
         # down to fit anyway.
         if not self._compact:
             standings = snap.get("standings")
@@ -113,14 +258,6 @@ class SessionInfoWindow(_LiveModuleWindow):
             if needed > self.height():
                 self.resize(self.width(), needed)
         super()._on_snapshot(snap)
-
-    def _mode_text(self) -> str:
-        mode = str(self._snap.get("session_mode") or "practice")
-        if mode == "race":
-            return "RACE"
-        if mode == "qualifying":
-            return "QUALIFYING"
-        return "PRACTICE"
 
     @staticmethod
     def _fit_font_pt(
@@ -155,44 +292,6 @@ class SessionInfoWindow(_LiveModuleWindow):
         fm = QFontMetrics(f)
         return f, fm, fm.height()
 
-    @staticmethod
-    def _fmt_leader_gap(row: dict[str, Any]) -> str:
-        laps_down = int(row.get("laps_down") or 0)
-        if laps_down >= 1:
-            return f"+{laps_down}L"
-        s = row.get("gap_to_leader_s")
-        if isinstance(s, int | float):
-            return f"+{float(s):.1f}"
-        ms = row.get("gap_to_leader_ms")
-        if isinstance(ms, int):
-            return f"+{ms / 1000:.2f}"
-        return ""
-
-    @staticmethod
-    def _fmt_interval(row: dict[str, Any]) -> str:
-        s = row.get("interval_s")
-        if isinstance(s, int | float):
-            return f"+{float(s):.1f}"
-        ms = row.get("interval_ms")
-        if isinstance(ms, int):
-            return f"+{ms / 1000:.2f}"
-        return ""
-
-    @staticmethod
-    def _fmt_pit_tag(row: dict[str, Any]) -> str:
-        # ``P`` = currently in pit lane; trailing digit = total stops
-        # so far. Empty when the driver hasn't pitted and isn't in
-        # the pits, so the column stays uncluttered for the leader.
-        in_pit = bool(row.get("in_pit"))
-        n = int(row.get("pit_stops") or 0)
-        if in_pit and n > 0:
-            return f"PIT{n}"
-        if in_pit:
-            return "PIT"
-        if n > 0:
-            return f"P{n}"
-        return ""
-
     def _paint_shortcut_hint(self, p: QPainter, area: QRectF) -> None:
         p.setPen(QPen(QColor(130, 130, 140)))
         f = QFont("Segoe UI", max(7, int(area.height() * 0.7)), QFont.Weight.Normal)
@@ -203,181 +302,95 @@ class SessionInfoWindow(_LiveModuleWindow):
             "double-click: compact / detailed",
         )
 
-    def paintEvent(self, event) -> None:
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        self._paint_card(p)
+    # ----- View + painting ---------------------------------------------
 
+    def _build_view(self) -> SessionView:
+        return build_session_view(self._snap)
+
+    def _paint_content(self, p: QPainter, view: SessionView) -> None:
+        if self._compact:
+            self._paint_compact(p, view)
+        else:
+            self._paint_detailed(p, view)
+
+    def _paint_compact(self, p: QPainter, view: SessionView) -> None:
+        """Three lines plus the big position/lap line, fonts scale to the widget."""
         w = max(40, self.width())
         h = max(40, self.height())
         margin = max(4, int(w * 0.025))
         inner_w = max(20, w - 2 * margin)
 
-        mode_txt = self._mode_text()
-        pos = self._snap.get("view_position")
-        lap = self._snap.get("view_lap")
-        cars = self._snap.get("cars") or []
-        n_cars = len(cars)
-        traffic = self._snap.get("traffic") or {}
-        if isinstance(traffic, dict):
-            n_from_traffic = traffic.get("num_cars")
-            if isinstance(n_from_traffic, int) and n_from_traffic > 0:
-                n_cars = n_from_traffic
-
-        pos_txt = (
-            "--" if pos is None else (f"P{int(pos)}" if n_cars <= 0 else f"P{int(pos)}/{n_cars}")
+        lines = [
+            f"SESSION  {view.mode}",
+            f"{view.position}   LAP {view.lap}",
+            f"DELTA {view.delta}   A {view.ahead}   B {view.behind}",
+            f"LEAD {view.leader[:24]}",
+        ]
+        avail_h = max(20, h - 2 * margin)
+        big_font, _big_fm, big_lh = self._fit_font_pt(
+            [lines[1]],
+            inner_w,
+            max(16, int(avail_h * 0.45)),
+            family="Consolas",
+            weight=QFont.Weight.Bold,
+            min_pt=10,
+            max_pt=32,
         )
-        lap_txt = "--" if lap is None else str(int(lap))
-        ahead = _fmt_gap(traffic.get("ahead_gap_s")) if traffic else "--"
-        behind = _fmt_gap(traffic.get("behind_gap_s")) if traffic else "--"
-
-        # ---- Compact mode: 3 lines, fonts scale to widget --------------
-        if self._compact:
-            delta = _fmt_delta(self._snap.get("delta_vs_best_ms"))
-            top_name = "--"
-            standings = self._snap.get("standings")
-            if isinstance(standings, list) and standings:
-                top = standings[0]
-                if isinstance(top, dict):
-                    top_name = str(top.get("name") or "?")
-            lines = [
-                f"SESSION  {mode_txt}",
-                f"{pos_txt}   LAP {lap_txt}",
-                f"DELTA {delta}   A {ahead}   B {behind}",
-                f"LEAD {top_name[:24]}",
-            ]
-            avail_h = max(20, h - 2 * margin)
-            avail_w = inner_w
-            big_font, _big_fm, big_lh = self._fit_font_pt(
-                [lines[1]],
-                avail_w,
-                max(16, int(avail_h * 0.45)),
-                family="Consolas",
-                weight=QFont.Weight.Bold,
-                min_pt=10,
-                max_pt=32,
-            )
-            other = [lines[0], lines[2], lines[3]]
-            small_avail_h = max(12, avail_h - big_lh)
-            small_font, _small_fm, small_lh = self._fit_font_pt(
-                other,
-                avail_w,
-                small_avail_h,
-                family="Consolas",
-                weight=QFont.Weight.Normal,
-                min_pt=7,
-                max_pt=16,
-            )
-            y = float(margin)
-            p.setPen(QPen(QColor(150, 150, 160)))
-            p.setFont(small_font)
-            p.drawText(
-                QRectF(margin, y, inner_w, small_lh),
-                int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
-                lines[0],
-            )
+        small_font, _small_fm, small_lh = self._fit_font_pt(
+            [lines[0], lines[2], lines[3]],
+            inner_w,
+            max(12, avail_h - big_lh),
+            family="Consolas",
+            weight=QFont.Weight.Normal,
+            min_pt=7,
+            max_pt=16,
+        )
+        y = float(margin)
+        p.setPen(QPen(QColor(150, 150, 160)))
+        p.setFont(small_font)
+        p.drawText(QRectF(margin, y, inner_w, small_lh), _LEFT, lines[0])
+        y += small_lh
+        p.setPen(QPen(QColor(235, 235, 245)))
+        p.setFont(big_font)
+        p.drawText(QRectF(margin, y, inner_w, big_lh), _LEFT, lines[1])
+        y += big_lh
+        p.setPen(QPen(QColor(205, 205, 215)))
+        p.setFont(small_font)
+        for txt in (lines[2], lines[3]):
+            if y + small_lh > h - margin:
+                break
+            p.drawText(QRectF(margin, y, inner_w, small_lh), _LEFT, txt)
             y += small_lh
-            p.setPen(QPen(QColor(235, 235, 245)))
-            p.setFont(big_font)
-            p.drawText(
-                QRectF(margin, y, inner_w, big_lh),
-                int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
-                lines[1],
-            )
-            y += big_lh
-            p.setPen(QPen(QColor(205, 205, 215)))
-            p.setFont(small_font)
-            for txt in (lines[2], lines[3]):
-                if y + small_lh > h - margin:
-                    break
-                p.drawText(
-                    QRectF(margin, y, inner_w, small_lh),
-                    int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
-                    txt,
-                )
-                y += small_lh
-            hint_h = max(12, int(h * 0.08))
-            self._paint_shortcut_hint(
-                p,
-                QRectF(margin, h - hint_h - 2, inner_w, hint_h),
-            )
-            return
+        hint_h = max(12, int(h * 0.08))
+        self._paint_shortcut_hint(
+            p,
+            QRectF(margin, h - hint_h - 2, inner_w, hint_h),
+        )
 
-        # ---- Detailed mode: header band + flexible leaderboard --------
-        current = _fmt_clock(self._snap.get("current_lap_ms"))
-        last = _fmt_clock(self._snap.get("last_lap_ms"))
-        best = _fmt_clock(self._snap.get("best_lap_ms"))
-
-        # Four header text lines, each on its own row band; sizes
-        # derived from the band height (~6% / 14% / 8% / 8% of h, with
-        # a label row reserving the same height as a small text line).
-        # We then assign the rest of the vertical space to the
-        # leaderboard rows.
-        is_race = str(self._snap.get("session_mode") or "practice") == "race"
-
-        standings_raw = self._snap.get("standings") or []
-        standings = standings_raw if isinstance(standings_raw, list) else []
-        n_rows = max(1, len(standings))
+    def _paint_detailed(self, p: QPainter, view: SessionView) -> None:
+        """Header band plus a leaderboard that takes the rest of the height."""
+        w = max(40, self.width())
+        h = max(40, self.height())
+        margin = max(4, int(w * 0.025))
+        inner_w = max(20, w - 2 * margin)
+        rows = view.rows
+        n_rows = max(1, len(rows))
 
         hint_h = max(12, int(h * 0.06))
         footer_y = h - hint_h - 2
 
-        # Build leaderboard rows up-front so we can size the column
-        # widths to actual content (otherwise long names compress
-        # everything else). Column model:
-        #   [mark][pos] [name]  [info_tail]
-        # info_tail in race  = "L{lap} {last_lap} {pit} {gap_leader} {int}"
-        # info_tail in qual  = "BEST {best} {pit} {gap_leader} {int}"
-        rendered: list[tuple[str, str, str]] = []  # (left, name, tail)
-        for row in standings:
-            if not isinstance(row, dict):
-                continue
-            try:
-                rpos = int(row.get("pos", 0))
-            except (TypeError, ValueError):
-                rpos = 0
-            mark = ">" if bool(row.get("view")) else " "
-            left = f"{mark}{rpos:>2}"
-            name = str(row.get("name") or "?")
-            pit_tag = self._fmt_pit_tag(row)
-            gap_l = self._fmt_leader_gap(row)
-            interval = self._fmt_interval(row)
-            if is_race:
-                lap_n = int(row.get("lap", 0) or 0)
-                clk = _fmt_clock(row.get("last_lap_ms"))
-                parts = [f"L{lap_n:>2}", clk]
-            else:
-                clk = _fmt_clock(row.get("best_lap_ms"))
-                parts = [f"BEST {clk}"]
-            if gap_l:
-                parts.append(gap_l)
-            if interval:
-                parts.append(interval)
-            if pit_tag:
-                parts.append(pit_tag)
-            tail = "  ".join(parts)
-            rendered.append((left, name, tail))
-
-        # Header proportions. Each band is its own row in a virtual 7
-        # row grid: 1 small (SESSION), 2 big (POS LAP), 1 small (times),
-        # 1 small (ahead/behind), 1 small label (LEADERBOARD), 1 row
-        # placeholder; the rest is leaderboard.
-        avail_h = footer_y - margin
-        # Sized fonts: big row gets ~2x small_lh.
-        # Pick small font first based on the widest of the small lines.
+        # Header: four small lines plus one big line (~2x a small one),
+        # about 45 % of the height; the leaderboard takes the rest.
+        big_line = f"{view.position}   LAP {view.lap}"
         small_lines = [
-            f"SESSION  {mode_txt}",
-            f"CUR {current}   LAST {last}   BEST {best}",
-            f"AHEAD {ahead}   BEHIND {behind}",
+            f"SESSION  {view.mode}",
+            f"CUR {view.current}   LAST {view.last}   BEST {view.best}",
+            f"AHEAD {view.ahead}   BEHIND {view.behind}",
             "LEADERBOARD",
         ]
-        # Tentatively allocate ~45% of height to header, rest to rows.
+        avail_h = footer_y - margin
         header_h_target = max(60, int(avail_h * 0.45))
-        # The header has 4 small lines + 1 big line (~2x small height) =
-        # ~6 small-line-equivalents. Solve small_lh = header_h_target / 6.
         small_lh_target = max(10, header_h_target // 6)
-        # Now pick the actual font that doesn't overflow horizontally
-        # and stays close to that target line-height.
         small_font, _small_fm, small_lh = self._fit_font_pt(
             small_lines,
             inner_w,
@@ -389,7 +402,7 @@ class SessionInfoWindow(_LiveModuleWindow):
         )
         big_target_pt = max(small_font.pointSize() + 2, int(small_font.pointSize() * 1.6))
         big_font, _big_fm, big_lh = self._fit_font_pt(
-            [f"{pos_txt}   LAP {lap_txt}"],
+            [big_line],
             inner_w,
             big_target_pt * 3,
             family="Consolas",
@@ -399,16 +412,12 @@ class SessionInfoWindow(_LiveModuleWindow):
         )
         header_h = small_lh * 4 + big_lh + max(2, int(small_lh * 0.3))
 
-        # Leaderboard area.
+        # Leaderboard: a monospace font in which the widest line fits
+        # the width and every row fits the height that is left.
         lb_top = margin + header_h
         lb_h = max(20, footer_y - lb_top)
         row_h_target = max(8, lb_h // n_rows)
-        # Pick a monospace font where one line fits inner_w and row
-        # height fits lb_h / n_rows. Use the widest rendered row as
-        # the horizontal constraint, including 4-char separators.
-        sample_lines = []
-        for left, name, tail in rendered:
-            sample_lines.append(f"{left} {name:<14} {tail}")
+        sample_lines = [f"{r.left} {r.name:<14} {r.tail}" for r in rows]
         if not sample_lines:
             sample_lines = ["-- no classification yet --"]
         lb_font, lb_fm, lb_lh = self._fit_font_pt(
@@ -421,131 +430,66 @@ class SessionInfoWindow(_LiveModuleWindow):
             max_pt=max(7, row_h_target),
         )
         # When the leaderboard still doesn't fit horizontally at
-        # min_pt we let the painter elide the name column instead of
-        # truncating gaps/lap time, since position + gap are the most
-        # useful pieces of info at a glance.
-        # Compute available width for name column = inner_w - left_w
-        # - tail_w - 2 separators.
+        # min_pt the name column is elided instead of the gaps and the
+        # lap time: position + gap are the most useful at a glance.
         left_w = (
-            max(lb_fm.horizontalAdvance(left) for left, _, _ in rendered)
-            if rendered
+            max(lb_fm.horizontalAdvance(r.left) for r in rows)
+            if rows
             else lb_fm.horizontalAdvance("  P99")
         )
-        tail_w = max(lb_fm.horizontalAdvance(tail) for _, _, tail in rendered) if rendered else 0
+        tail_w = max(lb_fm.horizontalAdvance(r.tail) for r in rows) if rows else 0
         sep_w = lb_fm.horizontalAdvance("  ")
         name_w = max(
             lb_fm.horizontalAdvance("AAA"),
             inner_w - left_w - tail_w - 2 * sep_w,
         )
 
-        # ---- Now paint the header band ---------------------------------
+        # ---- Header band -------------------------------------------------
         y = float(margin)
-        # SESSION
         p.setPen(QPen(QColor(150, 150, 160)))
         p.setFont(small_font)
-        p.drawText(
-            QRectF(margin, y, inner_w, small_lh),
-            int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
-            f"SESSION  {mode_txt}",
-        )
+        p.drawText(QRectF(margin, y, inner_w, small_lh), _LEFT, small_lines[0])
         y += small_lh
-        # POS + LAP (big)
         p.setPen(QPen(QColor(235, 235, 245)))
         p.setFont(big_font)
-        p.drawText(
-            QRectF(margin, y, inner_w, big_lh),
-            int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
-            f"{pos_txt}   LAP {lap_txt}",
-        )
+        p.drawText(QRectF(margin, y, inner_w, big_lh), _LEFT, big_line)
         y += big_lh
-        # Times
         p.setPen(QPen(QColor(205, 205, 215)))
         p.setFont(small_font)
-        p.drawText(
-            QRectF(margin, y, inner_w, small_lh),
-            int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
-            f"CUR {current}   LAST {last}   BEST {best}",
-        )
+        p.drawText(QRectF(margin, y, inner_w, small_lh), _LEFT, small_lines[1])
         y += small_lh
-        # Ahead / behind
-        p.drawText(
-            QRectF(margin, y, inner_w, small_lh),
-            int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
-            f"AHEAD {ahead}   BEHIND {behind}",
-        )
+        p.drawText(QRectF(margin, y, inner_w, small_lh), _LEFT, small_lines[2])
         y += small_lh
-        # LEADERBOARD label
         p.setPen(QPen(QColor(150, 150, 160)))
-        p.drawText(
-            QRectF(margin, y, inner_w, small_lh),
-            int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
-            "LEADERBOARD",
-        )
+        p.drawText(QRectF(margin, y, inner_w, small_lh), _LEFT, small_lines[3])
 
-        # ---- Leaderboard rows -----------------------------------------
-        if not rendered:
+        # ---- Leaderboard rows -------------------------------------------
+        p.setFont(lb_font)
+        if not rows:
             p.setPen(QPen(QColor(180, 180, 190)))
-            p.setFont(lb_font)
             p.drawText(
                 QRectF(margin, lb_top, inner_w, lb_h),
                 int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop),
                 "-- no classification yet --",
             )
-        else:
-            p.setFont(lb_font)
-            row_y = float(lb_top)
-            for left, name, tail in rendered:
-                if row_y + lb_lh > footer_y:
-                    break
-                # Per-row colour: highlight the view car.
-                if left.startswith(">"):
-                    p.setPen(QPen(QColor(255, 215, 90)))
-                else:
-                    p.setPen(QPen(QColor(220, 220, 230)))
-                # Left column
-                p.drawText(
-                    QRectF(margin, row_y, left_w, lb_lh),
-                    int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
-                    left,
-                )
-                # Name (elided to available width)
-                name_rect = QRectF(
-                    margin + left_w + sep_w,
-                    row_y,
-                    name_w,
-                    lb_lh,
-                )
-                elided = lb_fm.elidedText(
-                    name,
-                    Qt.TextElideMode.ElideRight,
-                    int(name_w),
-                )
-                p.drawText(
-                    name_rect,
-                    int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
-                    elided,
-                )
-                # Tail (right-aligned so gap/interval columns line up)
-                tail_rect = QRectF(
-                    margin + inner_w - tail_w,
-                    row_y,
-                    tail_w,
-                    lb_lh,
-                )
-                p.drawText(
-                    tail_rect,
-                    int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
-                    tail,
-                )
-                row_y += lb_lh
+        row_y = float(lb_top)
+        for row in rows:
+            if row_y + lb_lh > footer_y:
+                break
+            # Highlight the observed car.
+            p.setPen(QPen(QColor(255, 215, 90) if row.is_view else QColor(220, 220, 230)))
+            p.drawText(QRectF(margin, row_y, left_w, lb_lh), _LEFT, row.left)
+            p.drawText(
+                QRectF(margin + left_w + sep_w, row_y, name_w, lb_lh),
+                _LEFT,
+                lb_fm.elidedText(row.name, Qt.TextElideMode.ElideRight, int(name_w)),
+            )
+            # Tail starts at a fixed x so gap/interval columns line up.
+            p.drawText(QRectF(margin + inner_w - tail_w, row_y, tail_w, lb_lh), _LEFT, row.tail)
+            row_y += lb_lh
 
-        # ---- Footer hint ----------------------------------------------
+        # ---- Footer hint ------------------------------------------------
         self._paint_shortcut_hint(
             p,
             QRectF(margin, footer_y, inner_w, hint_h),
         )
-
-
-# ---------------------------------------------------------------------------
-# Flags + TC/ABS LED
-# ---------------------------------------------------------------------------

@@ -1,4 +1,4 @@
-"""Auto-split from live_modules.py — MH1."""
+"""Drivetrain and pedal overlay modules: gear, RPM bar, pedal bars."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from PySide6.QtGui import (
     QPen,
 )
 
+from .._format import NO_VALUE, format_gear, format_rpm
 from ..live_data_source import LiveDataSource
 from ._base import (
     _LiveModuleWindow,
@@ -19,8 +20,9 @@ from ._base import (
 
 
 class GearWindow(_LiveModuleWindow):
-    MODULE_ID = "gear"
     """Big gear digit (no label)."""
+
+    MODULE_ID = "gear"
 
     def __init__(
         self,
@@ -35,19 +37,10 @@ class GearWindow(_LiveModuleWindow):
             opacity=opacity,
         )
 
-    def paintEvent(self, event) -> None:
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        self._paint_card(p)
-        gear = self._snap.get("view_gear")
-        if gear is None:
-            text = "-"
-        elif gear == 0:
-            text = "R"
-        elif gear == 1:
-            text = "N"
-        else:
-            text = str(gear - 1)
+    def _build_view(self) -> str:
+        return format_gear(self._snap.get("view_gear"), fallback="-")
+
+    def _paint_content(self, p: QPainter, view: str) -> None:
         p.setPen(QPen(QColor(235, 235, 245)))
         p.setFont(
             QFont(
@@ -59,13 +52,14 @@ class GearWindow(_LiveModuleWindow):
         p.drawText(
             self.rect(),
             int(Qt.AlignmentFlag.AlignCenter),
-            text,
+            view,
         )
 
 
 class RpmWindow(_LiveModuleWindow):
-    MODULE_ID = "rpm"
     """Horizontal RPM bar + numeric readout."""
+
+    MODULE_ID = "rpm"
 
     def __init__(
         self,
@@ -86,18 +80,22 @@ class RpmWindow(_LiveModuleWindow):
         self._redline = max(2000.0, float(rpm))
         self.update()
 
-    def paintEvent(self, event) -> None:
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        self._paint_card(p)
+    def _build_view(self) -> tuple[str, float]:
+        """(readout, fraction of the redline)."""
         rpm = self._snap.get("view_rpm")
+        if isinstance(rpm, bool) or not isinstance(rpm, int | float):
+            return (f"{NO_VALUE} RPM", 0.0)
+        frac = max(0.0, min(1.0, float(rpm) / self._redline))
+        return (f"{format_rpm(rpm):>5} RPM", frac)
+
+    def _paint_content(self, p: QPainter, view: tuple[str, float]) -> None:
+        text, frac = view
         m = 10
         bar = QRectF(m, m, self.width() - 2 * m, self.height() * 0.45)
         p.setPen(QPen(QColor(80, 80, 90), 1))
         p.setBrush(QColor(28, 28, 34, 220))
         p.drawRoundedRect(bar, 4, 4)
-        if rpm:
-            frac = max(0.0, min(1.0, float(rpm) / self._redline))
+        if frac > 0.0:
             fill = QRectF(bar.left() + 1, bar.top() + 1, (bar.width() - 2) * frac, bar.height() - 2)
             grad = QLinearGradient(fill.left(), 0, fill.right(), 0)
             grad.setColorAt(0.0, QColor(120, 230, 140))
@@ -114,7 +112,6 @@ class RpmWindow(_LiveModuleWindow):
                 QFont.Weight.Bold,
             )
         )
-        text = f"{int(rpm) if rpm else 0:>5d} RPM"
         p.drawText(
             QRectF(m, bar.bottom(), self.width() - 2 * m, self.height() - bar.bottom() - m),
             int(Qt.AlignmentFlag.AlignCenter),
@@ -145,10 +142,13 @@ class _PedalWindow(_LiveModuleWindow):
             opacity=opacity,
         )
 
-    def paintEvent(self, event) -> None:
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        self._paint_card(p)
+    def _build_view(self) -> float:
+        """Pedal travel, 0 to 1."""
+        v = self._snap.get(self.KEY)
+        return max(0.0, min(1.0, float(v))) if v is not None else 0.0
+
+    def _paint_content(self, p: QPainter, view: float) -> None:
+        frac = view
         m = 8
         label_h = max(14, int(self.height() * 0.16))
         p.setPen(QPen(QColor(170, 170, 180)))
@@ -167,8 +167,6 @@ class _PedalWindow(_LiveModuleWindow):
         p.setPen(QPen(QColor(80, 80, 90), 1))
         p.setBrush(QColor(28, 28, 34, 220))
         p.drawRoundedRect(track, 4, 4)
-        v = self._snap.get(self.KEY)
-        frac = max(0.0, min(1.0, float(v))) if v is not None else 0.0
         if frac > 0:
             fh = (track.height() - 2) * frac
             fill = QRectF(
@@ -212,8 +210,3 @@ class ClutchWindow(_PedalWindow):
     LABEL = "CLU"
     KEY = "view_clutch"
     BAR_COLOR = QColor(140, 180, 255)
-
-
-# ---------------------------------------------------------------------------
-# Gap modules
-# ---------------------------------------------------------------------------

@@ -26,6 +26,7 @@ from lfs_telemetry.studio.widgets.live_modules import (  # noqa: E402
     RpmWindow,
     SpeedWindow,
 )
+from tests.studio._live_fixtures import real_snapshot  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -36,15 +37,8 @@ def qapp():
 @pytest.fixture()
 def source(qapp):
     src = LiveDataSource()
-    # Inject a minimal snapshot so paint paths run with realistic data.
-    src.snapshot.update(
-        {
-            "speed_kmh": 142.7,
-            "gear": 4,
-            "rpm": 7250,
-            "rpm_max": 9500,
-        }
-    )
+    # The snapshot of a real capture, so the paint paths run with data.
+    src.feed(real_snapshot())
     return src
 
 

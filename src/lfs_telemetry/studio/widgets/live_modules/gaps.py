@@ -1,4 +1,4 @@
-"""Auto-split from live_modules.py — MH1."""
+"""Gap to the car ahead / behind (seconds, metres and its position)."""
 
 from __future__ import annotations
 
@@ -10,9 +10,9 @@ from PySide6.QtGui import (
     QPen,
 )
 
+from .._format import NO_VALUE, format_gap_meters, format_gap_seconds, format_position
 from ..live_data_source import LiveDataSource
 from ._base import (
-    _fmt_gap,
     _LiveModuleWindow,
 )
 
@@ -34,23 +34,28 @@ class _GapWindow(_LiveModuleWindow):
             opacity=opacity,
         )
 
-    def paintEvent(self, event) -> None:
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        self._paint_card(p)
+    def _build_view(self) -> tuple[str, str, str, bool]:
+        """(header, gap in seconds, gap in metres, is there a car)."""
         traffic = self._snap.get("traffic") or {}
         gap_s = traffic.get(f"{self.DIRECTION}_gap_s")
-        gap_m = traffic.get(f"{self.DIRECTION}_gap_m")
-        pos = traffic.get(f"{self.DIRECTION}_pos")
+        rival = format_position(traffic.get(f"{self.DIRECTION}_pos"), fallback="")
+        return (
+            f"{self.LABEL}  {rival}" if rival else self.LABEL,
+            format_gap_seconds(gap_s),
+            format_gap_meters(traffic.get(f"{self.DIRECTION}_gap_m"), fallback=NO_VALUE),
+            gap_s is not None,
+        )
+
+    def _paint_content(self, p: QPainter, view: tuple[str, str, str, bool]) -> None:
+        head, seconds, metres, has_car = view
         p.setPen(QPen(QColor(150, 150, 160)))
         p.setFont(self._font(11, QFont.Weight.Normal))
-        head = self.LABEL + (f"  P{pos}" if pos else "")
         p.drawText(
             QRectF(8, 4, self.width() - 16, self.height() * 0.28),
             int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
             head,
         )
-        p.setPen(QPen(QColor(235, 235, 245) if gap_s is not None else QColor(180, 180, 190)))
+        p.setPen(QPen(QColor(235, 235, 245) if has_car else QColor(180, 180, 190)))
         p.setFont(
             QFont(
                 "Consolas",
@@ -61,15 +66,14 @@ class _GapWindow(_LiveModuleWindow):
         p.drawText(
             QRectF(8, self.height() * 0.25, self.width() - 16, self.height() * 0.45),
             int(Qt.AlignmentFlag.AlignCenter),
-            _fmt_gap(gap_s),
+            seconds,
         )
         p.setPen(QPen(QColor(180, 180, 190)))
         p.setFont(QFont("Consolas", self._scale_pt(10)))
-        m_txt = f"{gap_m:6.1f} m" if gap_m is not None else "--"
         p.drawText(
             QRectF(8, self.height() * 0.70, self.width() - 16, self.height() * 0.30),
             int(Qt.AlignmentFlag.AlignCenter),
-            m_txt,
+            metres,
         )
 
 

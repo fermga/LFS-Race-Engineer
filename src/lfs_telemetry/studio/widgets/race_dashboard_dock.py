@@ -32,32 +32,61 @@ from ..i18n import tr
 from ..signals import SignalBus
 from ..theme import MUTED_COLOR, TEXT_COLOR
 from ._format import (
+    LEVEL_CRITICAL,
+    LEVEL_LOW,
+    NO_VALUE,
+    format_clock_ms,
+    format_fuel_laps,
+    format_fuel_pct,
     format_gap_meters,
-    format_lap_time_ms,
-    format_signed_delta_s,
+    format_gear,
+    format_lap_number,
+    format_position,
+    format_signed_delta_ms,
+    format_speed_kmh,
+    fuel_laps_level,
+    fuel_pct_level,
 )
-from .live_data_source import LiveDataSource
+from .live_data_source import (
+    LiveDataSource,
+    snapshot_car_count,
+    snapshot_observed_lap,
+)
 
 _GOOD = "#7ed957"
 _WARN = "#ffe066"
 _BAD = "#ff5d6c"
 _NEUTRAL = TEXT_COLOR
 
+# Colour of the session chip in the context strip, by ``session_mode``.
+_SESSION_COLOURS = {"race": _GOOD, "qualifying": _WARN}
+
 
 def _fmt_lap_ms(ms: int | None) -> str:
-    return format_lap_time_ms(ms)
+    """Lap time as the overlay shows it (``M:SS.mmm``, dashed when missing)."""
+    return format_clock_ms(ms if ms else None)
 
 
 def _fmt_delta_ms(ms: int | None) -> tuple[str, str]:
     if ms is None:
-        return "—", _NEUTRAL
-    s = float(ms) / 1000.0
-    colour = _GOOD if s < 0 else (_BAD if s > 0 else _NEUTRAL)
-    return format_signed_delta_s(s), colour
+        return format_signed_delta_ms(None), _NEUTRAL
+    colour = _GOOD if ms < 0 else (_BAD if ms > 0 else _NEUTRAL)
+    return format_signed_delta_ms(ms), colour
 
 
 def _fmt_gap_m(m: float | None) -> str:
-    return format_gap_meters(m)
+    return format_gap_meters(m, fallback=NO_VALUE)
+
+
+def _level_colour(level: str | None) -> str:
+    """Dashboard colour of a ``_format`` fuel level."""
+    if level is None:
+        return _NEUTRAL
+    if level == LEVEL_CRITICAL:
+        return _BAD
+    if level == LEVEL_LOW:
+        return _WARN
+    return _GOOD
 
 
 class _BigValue(QFrame):
@@ -81,7 +110,7 @@ class _BigValue(QFrame):
         lay.setSpacing(0)
         self._title = QLabel(title, self)
         self._title.setStyleSheet(f"color:{MUTED_COLOR}; font-size: 8pt;")
-        self._value = QLabel("—", self)
+        self._value = QLabel(NO_VALUE, self)
         self._value.setStyleSheet(f"color:{TEXT_COLOR}; font-size:{size_pt}pt; font-weight:600;")
         self._value.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lay.addWidget(self._title)
@@ -266,7 +295,7 @@ class RaceDashboardDock(QWidget):
             self._w_speed,
             self._w_gear,
         ):
-            w.set_value("—", _NEUTRAL)
+            w.set_value(NO_VALUE, _NEUTRAL)
         self._standings_table.setText(tr("No classification data yet."))
 
     def _set_standings(self, snap: dict[str, Any]) -> None:
@@ -292,16 +321,15 @@ class RaceDashboardDock(QWidget):
         lines: list[str] = [head]
         max_rows = 10
         for row in standings[:max_rows]:
-            try:
-                pos = int(row.get("pos", 0))
-                name = str(row.get("name") or "?")
-                lap = int(row.get("lap", 0))
-                last = _fmt_lap_ms(row.get("last_lap_ms"))
-                best = _fmt_lap_ms(row.get("best_lap_ms"))
-                mark = ">" if bool(row.get("view")) else " "
-                lines.append(f"{mark}{pos:>2} {name[:14]:<14} {lap:>3} {last:>10} {best:>10}")
-            except (TypeError, ValueError):
+            if not isinstance(row, dict):
                 continue
+            pos = format_position(row.get("pos"), prefix="")
+            name = str(row.get("name") or "?")
+            lap = format_lap_number(row.get("lap"))
+            last = _fmt_lap_ms(row.get("last_lap_ms"))
+            best = _fmt_lap_ms(row.get("best_lap_ms"))
+            mark = ">" if bool(row.get("view")) else " "
+            lines.append(f"{mark}{pos:>2} {name[:14]:<14} {lap:>3} {last:>10} {best:>10}")
         self._standings_table.setText("\n".join(lines))
 
     # ------------------------------------------------------------------
@@ -342,28 +370,20 @@ class RaceDashboardDock(QWidget):
         # ----- Context strip ------------------------------------------
         track = snap.get("track") or "?"
         weather = snap.get("weather")
-        in_progress = snap.get("race_in_progress")
         armed = bool(snap.get("armed"))
         samples = int(snap.get("samples") or 0)
         bits: list[str] = [f"<b>{track}</b>"]
+        # The kind of session comes from ``session_mode`` (the producer
+        # derives it from InSim ``RaceInProg``: 0 none, 1 race, 2
+        # qualifying). A race is green, qualifying amber.
         mode = str(snap.get("session_mode") or "practice")
-        bits.append(tr(mode))
+        mode_colour = _SESSION_COLOURS.get(mode)
+        if mode_colour is None:
+            bits.append(tr(mode))
+        else:
+            bits.append(f"<span style='color:{mode_colour}'>{tr(mode)}</span>")
         if weather:
             bits.append(tr("weather {value}").format(value=weather))
-        if in_progress is True:
-            bits.append(
-                "<span style='color:{c}'>{txt}</span>".format(
-                    c=_GOOD,
-                    txt=tr("race"),
-                )
-            )
-        elif in_progress is False:
-            bits.append(
-                "<span style='color:{c}'>{txt}</span>".format(
-                    c=_BAD,
-                    txt=tr("idle"),
-                )
-            )
         bits.append(
             tr("capture {state} \u00b7 {n} samples").format(
                 state=tr("ARMED") if armed else tr("off"),
@@ -374,21 +394,13 @@ class RaceDashboardDock(QWidget):
 
         # ----- Position / lap -----------------------------------------
         pos = snap.get("view_position")
-        cars = snap.get("cars") or []
-        n_cars = len(cars) if cars else 0
-        traffic = snap.get("traffic")
-        if isinstance(traffic, dict):
-            n_from_traffic = traffic.get("num_cars")
-            if isinstance(n_from_traffic, int) and n_from_traffic > 0:
-                n_cars = n_from_traffic
-        if pos is not None:
-            tag = f"P{int(pos)}" if n_cars == 0 else f"P{int(pos)}/{n_cars}"
-            colour = _GOOD if int(pos) == 1 else _NEUTRAL
-            self._w_position.set_value(tag, colour)
-        else:
-            self._w_position.set_value("—", _NEUTRAL)
-        lap = snap.get("view_lap")
-        self._w_lap.set_value(str(int(lap)) if lap is not None else "—")
+        self._w_position.set_value(
+            format_position(pos, snapshot_car_count(snap)),
+            _GOOD if pos == 1 else _NEUTRAL,
+        )
+        # The lap of the observed car's own row: the tile and the
+        # classification below always show the same number.
+        self._w_lap.set_value(format_lap_number(snapshot_observed_lap(snap)))
 
         # ----- Timing -------------------------------------------------
         self._w_current.set_value(_fmt_lap_ms(snap.get("current_lap_ms")))
@@ -419,37 +431,13 @@ class RaceDashboardDock(QWidget):
 
         # ----- Fuel / drive -------------------------------------------
         fpct = snap.get("view_fuel_pct")
-        if fpct is not None:
-            fcol = _GOOD
-            if float(fpct) < 8.0:
-                fcol = _BAD
-            elif float(fpct) < 20.0:
-                fcol = _WARN
-            self._w_fuel_pct.set_value(f"{float(fpct):.1f}%", fcol)
-        else:
-            self._w_fuel_pct.set_value("—", _NEUTRAL)
+        self._w_fuel_pct.set_value(format_fuel_pct(fpct), _level_colour(fuel_pct_level(fpct)))
         flaps = snap.get("fuel_laps_remaining")
-        if flaps is not None:
-            lcol = _GOOD
-            if float(flaps) < 1.0:
-                lcol = _BAD
-            elif float(flaps) < 3.0:
-                lcol = _WARN
-            self._w_fuel_laps.set_value(f"{float(flaps):.2f}", lcol)
-        else:
-            self._w_fuel_laps.set_value("—", _NEUTRAL)
+        self._w_fuel_laps.set_value(format_fuel_laps(flaps), _level_colour(fuel_laps_level(flaps)))
 
-        sp = snap.get("view_speed_kmh")
-        self._w_speed.set_value(
-            f"{float(sp):.0f} km/h" if sp is not None else "—",
-        )
-        gear = snap.get("view_gear")
-        if gear is None:
-            self._w_gear.set_value("—")
-        else:
-            g = int(gear)
-            label = "R" if g < 0 else ("N" if g == 0 else str(g))
-            self._w_gear.set_value(label)
+        speed = format_speed_kmh(snap.get("view_speed_kmh"))
+        self._w_speed.set_value(speed if speed == NO_VALUE else f"{speed} km/h")
+        self._w_gear.set_value(format_gear(snap.get("view_gear")))
 
     # ------------------------------------------------------------------
     # Cleanup

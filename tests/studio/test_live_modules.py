@@ -1,9 +1,10 @@
 """T1 — Broad smoke tests for live overlay window classes.
 
 Instantiates every public overlay window in
-``lfs_telemetry.studio.widgets.live_modules`` against a populated
-``LiveDataSource`` snapshot, calls ``render_to_image()`` once, and
-verifies no exception escapes and the resulting image is non-null.
+``lfs_telemetry.studio.widgets.live_modules`` against a
+``LiveDataSource`` holding the snapshot of a real capture (and against
+an empty one), calls ``render_to_image()`` once, and verifies no
+exception escapes and the resulting image is non-null.
 
 The deeper paint-path test for the three core windows
 (Speed/Gear/Rpm) lives in ``test_live_modules_offscreen.py``; this
@@ -28,6 +29,7 @@ from lfs_telemetry.studio.widgets import live_modules as lm  # noqa: E402
 from lfs_telemetry.studio.widgets.live_data_source import (  # noqa: E402
     LiveDataSource,
 )
+from tests.studio._live_fixtures import real_snapshot  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -37,48 +39,9 @@ def qapp():
 
 @pytest.fixture()
 def source(qapp):
+    """A source that has just read the snapshot of a real capture."""
     src = LiveDataSource()
-    src.snapshot.update(
-        {
-            "speed_kmh": 142.7,
-            "gear": 4,
-            "rpm": 7250,
-            "rpm_max": 9500,
-            "throttle": 0.8,
-            "brake": 0.1,
-            "clutch": 0.0,
-            "fuel_pct": 0.72,
-            "fuel_laps_remaining": 12.4,
-            "position": 3,
-            "num_players": 16,
-            "gap_ahead_s": 1.234,
-            "gap_behind_s": 0.567,
-            "flags": 0,
-            "pit_limiter": False,
-            "tc_active": False,
-            "abs_active": False,
-            "g_lat": 1.2,
-            "g_lon": -0.5,
-            "g_vert": 1.0,
-            "lap_num": 7,
-            "lap_total": 20,
-            "lap_time_ms": 92345,
-            "last_lap_ms": 91876,
-            "best_lap_ms": 91500,
-            "delta_pb_ms": -469,
-            "delta_speed_kmh": 2.3,
-            "tyre_temp_fl_c": 92.0,
-            "tyre_temp_fr_c": 95.0,
-            "tyre_temp_rl_c": 88.0,
-            "tyre_temp_rr_c": 89.0,
-            "tyre_wear_fl": 0.18,
-            "tyre_wear_fr": 0.19,
-            "tyre_wear_rl": 0.22,
-            "tyre_wear_rr": 0.21,
-            "session_clock_ms": 1234567,
-            "session_remaining_ms": 600000,
-        }
-    )
+    src.feed(real_snapshot())
     return src
 
 
@@ -115,6 +78,16 @@ def test_window_constructs_and_renders(source, cls):
         assert not img.isNull()
         assert img.width() > 0
         assert img.height() > 0
+    finally:
+        win.deleteLater()
+
+
+@pytest.mark.parametrize("cls", WINDOW_CLASSES, ids=lambda c: c.__name__)
+def test_window_renders_without_data(qapp, cls):
+    """No capture yet: every module paints its placeholders."""
+    win = cls(LiveDataSource())
+    try:
+        assert not win.render_to_image().isNull()
     finally:
         win.deleteLater()
 

@@ -12,6 +12,12 @@ All windows share :class:`_LiveModuleWindow`, which provides:
 * drag-bottom-right-corner-to-resize (within ``MIN_W/MIN_H``..)
 * automatic font/element scaling driven by current widget dimensions
 
+A module is written in two halves: :meth:`_LiveModuleWindow._build_view`
+turns the snapshot into the values it shows (texts already formatted by
+:mod:`.._format`, colour levels, positions) and
+:meth:`_LiveModuleWindow._paint_content` draws that view. The first half
+has no painter in it, so what a module shows can be tested as data.
+
 Painting helpers (``_scale_pt``, ``_paint_card``) keep every module
 visually consistent regardless of size.
 """
@@ -40,6 +46,9 @@ from ...theme import (
     PROXIMITY_YELLOW,
 )
 from .._format import (
+    LEVEL_CRITICAL,
+    LEVEL_LOW,
+    NO_VALUE,
     format_clock_ms,
     format_gap_seconds,
     format_signed_delta_ms,
@@ -65,6 +74,21 @@ def _fmt_delta(ms: int | None) -> str:
 
 def _fmt_gap(seconds: float | None) -> str:
     return format_gap_seconds(seconds)
+
+
+#: Colour of a plain value and of the two warning levels of ``_format``.
+VALUE_COLOR = QColor(220, 220, 230)
+LOW_COLOR = QColor(255, 220, 60)
+CRITICAL_COLOR = QColor(255, 80, 80)
+
+
+def level_color(level: str | None) -> QColor:
+    """Colour of a value for a ``_format`` warning level (``None`` = plain)."""
+    if level == LEVEL_CRITICAL:
+        return QColor(CRITICAL_COLOR)
+    if level == LEVEL_LOW:
+        return QColor(LOW_COLOR)
+    return QColor(VALUE_COLOR)
 
 
 def proximity_color(distance_m: float, *, red_m: float, yellow_m: float, white_m: float) -> QColor:
@@ -245,7 +269,28 @@ class _LiveModuleWindow(QWidget):
         self._snap = snap
         self.update()
 
-    # ----- Painting helpers -------------------------------------------
+    # ----- View + painting ---------------------------------------------
+
+    def _build_view(self) -> Any:
+        """What the window shows for ``self._snap``: plain, comparable data.
+
+        Everything that depends on the snapshot is decided here (texts,
+        colour levels, positions in physical units), so that
+        :meth:`_paint_content` only draws.
+        """
+        return None
+
+    def _paint_content(self, p: QPainter, view: Any) -> None:
+        """Draw *view* (the result of :meth:`_build_view`) over the card."""
+
+    def paintEvent(self, event) -> None:
+        p = QPainter(self)
+        try:
+            p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            self._paint_card(p)
+            self._paint_content(p, self._build_view())
+        finally:
+            p.end()
 
     def _paint_card(self, p: QPainter) -> None:
         p.setPen(Qt.PenStyle.NoPen)
@@ -321,15 +366,16 @@ class _LabeledValueWindow(_LiveModuleWindow):
         )
 
     def _value_text(self) -> str:
-        return "--"
+        return NO_VALUE
 
     def _value_color(self) -> QColor:
         return QColor(235, 235, 245)
 
-    def paintEvent(self, event) -> None:
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        self._paint_card(p)
+    def _build_view(self) -> tuple[str, int]:
+        return (self._value_text(), self._value_color().rgba())
+
+    def _paint_content(self, p: QPainter, view: tuple[str, int]) -> None:
+        text, rgba = view
         p.setPen(QPen(QColor(150, 150, 160)))
         p.setFont(self._font(11, QFont.Weight.Normal))
         p.drawText(
@@ -337,7 +383,7 @@ class _LabeledValueWindow(_LiveModuleWindow):
             int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
             self.LABEL,
         )
-        p.setPen(QPen(self._value_color()))
+        p.setPen(QPen(QColor.fromRgba(rgba)))
         p.setFont(
             QFont(
                 "Consolas",
@@ -348,7 +394,7 @@ class _LabeledValueWindow(_LiveModuleWindow):
         p.drawText(
             QRectF(8, self.height() * 0.28, self.width() - 16, self.height() * 0.70),
             int(Qt.AlignmentFlag.AlignCenter),
-            self._value_text(),
+            text,
         )
 
 
