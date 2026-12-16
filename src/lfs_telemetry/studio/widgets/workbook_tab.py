@@ -1,19 +1,17 @@
 """MoTeC-inspired Telemetry tab built on the workbook data model.
 
-Replaces the legacy single-chart :class:`ChartsDock` central widget.
 A *workbook* contains one or more *worksheets*; each worksheet is a
 vertical stack of *component cards*. Each card renders one slice of
-telemetry (graph, bar, …) and owns its own channel list, so the user
-can lay out multiple synchronized views per worksheet à la MoTeC i2.
+telemetry (graph, bar, XY scatter) and owns its own channel list, so the
+user can lay out multiple synchronized views per worksheet à la MoTeC i2.
 
-Phase 2 scope (this file):
-
-* `graph` components are rendered with the existing
-  :class:`MultiChannelChart` so we inherit overlay/normalize, cursor
-  sync, delta-vs-reference and PNG export.
+* `graph` components are rendered with :class:`MultiChannelChart`
+  (overlay/normalize, cursor sync, delta-vs-reference).
 * `bar` components render lap-mean values per channel as grouped bars
-  (one group per lap, one bar per channel) — useful for per-wheel
+  (one group per channel, one bar per lap) — useful for per-wheel
   comparisons like tyre temps or vertical-load means.
+* `xy` components plot one channel against another, one cloud per lap
+  (the G-G diagram).
 * The :class:`ChannelsDock` is the channel picker of the *active* card
   (the one whose header was last clicked, always on the visible
   worksheet). The two directions are separate: a card becoming active
@@ -21,22 +19,33 @@ Phase 2 scope (this file):
   makes in the dock comes back and edits the card. Loading a lap never
   edits a card.
 * Cards can be reordered within a worksheet via up/down arrows on the
-  header. Splitter sizes persist per (workbook, worksheet) so the
-  user's manual height tweaks survive across launches.
-* The active workbook + worksheet index persist across launches.
+  header, worksheets by dragging their tab. Splitter sizes persist per
+  (workbook, worksheet) so the user's manual height tweaks survive
+  across launches.
+* The active workbook + worksheet index persist across launches. A
+  workbook is identified by where it comes from (its *origin*): a
+  built-in template or a file in the user's workbooks folder. "Save"
+  writes back to that file; "Save as…" asks for a name, never silently
+  replaces another workbook and never takes the name of a template.
+* One card failing to draw (a damaged workbook, an odd capture) is
+  reported on that card and does not stop the others.
 
-A proper channel browser, per-component editor dialog and the
-remaining component types (histogram, xy, gauge, trackmap, report)
-land in subsequent commits.
+Component types the model knows but nothing draws yet (histogram,
+gauge, trackmap, report) show a placeholder and keep their type when
+edited.
 """
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import math
+import os
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pyqtgraph as pg
 from PySide6.QtCore import QSettings, Qt, Signal
 from PySide6.QtGui import QAction
@@ -58,6 +67,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSplitter,
+    QTabWidget,
     QToolBar,
     QToolButton,
     QVBoxLayout,
@@ -66,40 +76,70 @@ from PySide6.QtWidgets import (
 
 from ...lfs_paths import settings as app_settings
 from ...telemetry import LapTelemetry, channel_info
-from ..charts import MultiChannelChart
+from ...telemetry.channels import CHANNELS
+from ..charts import MultiChannelChart, XYScatterPanel
 from ..i18n import tr
 from ..models import LapLoader
 from ..signals import SignalBus
-from ..theme import MUTED_COLOR, PANEL_COLOR, TEXT_COLOR, trace_color
+from ..theme import MUTED_COLOR, PANEL_COLOR, STATUS_ERROR_COLOR, TEXT_COLOR, trace_color
 from ..workbooks import (
     MAX_CHANNELS_PER_COMPONENT,
     Component,
     Workbook,
+    WorkbookError,
     Worksheet,
     builtin_template,
     builtin_template_names,
     default_workbook,
+    is_builtin_template_name,
     list_user_workbooks,
     load_workbook,
     save_user_workbook,
+    user_workbook_path,
 )
 
 LOG = logging.getLogger(__name__)
 
 
 # QSettings keys --------------------------------------------------------
-_SETTINGS_WORKBOOK = "workbooktab/workbook"  # last workbook file name
+# Origin of the last workbook: "builtin:<template name>" or
+# "user:<file name>" (relative to the user's workbooks folder, so the
+# setting survives that folder being moved). Versions up to 0.5.2 stored
+# the display name instead; see ``_load_persisted_or_default``.
+_SETTINGS_WORKBOOK = "workbooktab/workbook"
 _SETTINGS_WS_INDEX = "workbooktab/worksheet_index"  # last worksheet idx
 _SETTINGS_AXIS = "workbooktab/axis_kind"  # "distance" | "time"
 # Per-(workbook, worksheet) splitter sizes live under
-# ``workbooktab/sizes/<workbook>/<sheet_idx>`` as a comma-joined list
+# ``workbooktab/sizes/<origin>/<sheet_idx>`` as a comma-joined list
 # of integers so QSettings doesn't have to round-trip lists.
 _SETTINGS_SIZES_PREFIX = "workbooktab/sizes"
+
+_BUILTIN_PREFIX = "builtin:"
+_USER_PREFIX = "user:"
 
 # Hard cap on channels per component — the same constant ChannelsDock
 # enforces, so a hand-edited component doesn't blow past what the chart
 # stack can handle.
 _MAX_CHANNELS_PER_COMPONENT = MAX_CHANNELS_PER_COMPONENT
+
+# Component types the Studio draws and the editor can switch between.
+_EDITABLE_TYPES: tuple[str, ...] = ("graph", "bar", "xy")
+
+
+def _builtin_key(name: str) -> str:
+    return f"{_BUILTIN_PREFIX}{name}"
+
+
+def _user_key(path: str | Path) -> str:
+    return f"{_USER_PREFIX}{Path(path).name}"
+
+
+def _same_file(a: Path, b: Path) -> bool:
+    """True if ``a`` and ``b`` name the same file (case rules of the OS)."""
+    try:
+        return os.path.samefile(a, b)
+    except OSError:
+        return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
 
 
 # ---------------------------------------------------------------------------
@@ -110,13 +150,15 @@ _MAX_CHANNELS_PER_COMPONENT = MAX_CHANNELS_PER_COMPONENT
 class _ComponentEditorDialog(QDialog):
     """Modal editor for one :class:`Component`.
 
-    Lets the user rename the card, change its type (graph ↔ bar),
-    toggle graph-only options and pick channels from the columns that
-    the currently loaded laps actually expose.
+    Lets the user rename the card, change its type (graph, bar, XY
+    scatter), toggle graph-only options and pick channels from the
+    numeric columns of the loaded laps (or, with no lap loaded, from the
+    channel registry).
 
-    The dialog mutates its own internal copy on accept; callers read
-    ``title``, ``type``, ``channels`` and ``options`` from the dialog
-    to apply back onto the live :class:`Component`.
+    The dialog mutates nothing; callers read ``title``, ``type``,
+    ``channels`` and ``options`` from it on accept and apply them to the
+    live :class:`Component`. A component of a type the Studio cannot
+    draw keeps that type unless the user picks another one.
     """
 
     def __init__(
@@ -131,7 +173,7 @@ class _ComponentEditorDialog(QDialog):
         self._available = list(available_columns)
         self._original = component
 
-        form = QFormLayout()
+        self._form = form = QFormLayout()
 
         self._title_edit = QLineEdit(component.title, self)
         form.addRow(tr("Title"), self._title_edit)
@@ -139,7 +181,12 @@ class _ComponentEditorDialog(QDialog):
         self._type_combo = QComboBox(self)
         self._type_combo.addItem(tr("Graph"), "graph")
         self._type_combo.addItem(tr("Bar"), "bar")
-        self._type_combo.setCurrentIndex(0 if component.type != "bar" else 1)
+        self._type_combo.addItem(tr("XY scatter"), "xy")
+        if component.type not in _EDITABLE_TYPES:
+            # A type nothing draws yet. List it, so that accepting the
+            # dialog keeps the component what it is.
+            self._type_combo.addItem(component.type, component.type)
+        self._type_combo.setCurrentIndex(max(0, self._type_combo.findData(component.type)))
         self._type_combo.currentIndexChanged.connect(self._on_type_changed)
         form.addRow(tr("Type"), self._type_combo)
 
@@ -152,18 +199,29 @@ class _ComponentEditorDialog(QDialog):
         self._chk_normalize.setChecked(bool(component.options.get("normalize", False)))
         form.addRow("", self._chk_normalize)
 
+        current = list(component.channels)
+        columns = list(dict.fromkeys(current + self._available))
+
+        # XY-only: one channel per axis. An XY component holds exactly
+        # two channels, the horizontal one first.
+        self._x_combo = QComboBox(self)
+        self._y_combo = QComboBox(self)
+        for combo in (self._x_combo, self._y_combo):
+            for col in columns:
+                combo.addItem(self._channel_label(col), col)
+        if columns:
+            self._x_combo.setCurrentIndex(0)
+            self._y_combo.setCurrentIndex(min(1, len(columns) - 1))
+        form.addRow(tr("X channel"), self._x_combo)
+        form.addRow(tr("Y channel"), self._y_combo)
+
         # Channels: list of available columns with check states.
         # If the loaded laps don't expose the column the component
         # currently references, show it greyed-out but still checked so
         # the user can decide explicitly to keep or drop it.
         self._channels_list = QListWidget(self)
         self._channels_list.setSelectionMode(QListWidget.SelectionMode.NoSelection)
-        current = list(component.channels)
-        seen: set[str] = set()
-        for col in current + self._available:
-            if col in seen:
-                continue
-            seen.add(col)
+        for col in columns:
             item = QListWidgetItem(
                 self._channel_label(col),
                 self._channels_list,
@@ -183,12 +241,11 @@ class _ComponentEditorDialog(QDialog):
 
         layout = QVBoxLayout(self)
         layout.addLayout(form)
-        layout.addWidget(
-            QLabel(
-                tr("Channels (max {n}):").format(n=_MAX_CHANNELS_PER_COMPONENT),
-                self,
-            )
+        self._channels_caption = QLabel(
+            tr("Channels (max {n}):").format(n=_MAX_CHANNELS_PER_COMPONENT),
+            self,
         )
+        layout.addWidget(self._channels_caption)
         layout.addWidget(self._channels_list, 1)
         layout.addWidget(self._cap_label)
 
@@ -213,9 +270,15 @@ class _ComponentEditorDialog(QDialog):
         return f"{info.label}{units}  ·  {col}"
 
     def _on_type_changed(self) -> None:
-        is_graph = self.type == "graph"
-        self._chk_overlay.setVisible(is_graph)
-        self._chk_normalize.setVisible(is_graph)
+        kind = self.type
+        is_graph = kind == "graph"
+        is_xy = kind == "xy"
+        self._form.setRowVisible(self._chk_overlay, is_graph)
+        self._form.setRowVisible(self._chk_normalize, is_graph)
+        self._form.setRowVisible(self._x_combo, is_xy)
+        self._form.setRowVisible(self._y_combo, is_xy)
+        for widget in (self._channels_caption, self._channels_list, self._cap_label):
+            widget.setVisible(not is_xy)
 
     def _checked_columns(self) -> list[str]:
         cols: list[str] = []
@@ -241,7 +304,15 @@ class _ComponentEditorDialog(QDialog):
             self._cap_label.setStyleSheet(f"color: {MUTED_COLOR};")
 
     def _maybe_accept(self) -> None:
-        if len(self._checked_columns()) > _MAX_CHANNELS_PER_COMPONENT:
+        if self.type == "xy":
+            if len(self.channels) != 2:
+                QMessageBox.warning(
+                    self,
+                    tr("XY scatter"),
+                    tr("An XY scatter needs one channel for each axis."),
+                )
+                return
+        elif len(self._checked_columns()) > _MAX_CHANNELS_PER_COMPONENT:
             QMessageBox.warning(
                 self,
                 tr("Too many channels"),
@@ -264,6 +335,9 @@ class _ComponentEditorDialog(QDialog):
 
     @property
     def channels(self) -> list[str]:
+        if self.type == "xy":
+            pair = (self._x_combo.currentData(), self._y_combo.currentData())
+            return [c for c in pair if isinstance(c, str) and c]
         return self._checked_columns()
 
     @property
@@ -272,6 +346,10 @@ class _ComponentEditorDialog(QDialog):
         if self.type == "graph":
             opts["overlay"] = self._chk_overlay.isChecked()
             opts["normalize"] = self._chk_normalize.isChecked()
+        elif self.type == "xy":
+            channels = self.channels
+            if len(channels) == 2:
+                opts["x"], opts["y"] = channels
         return opts
 
 
@@ -340,7 +418,10 @@ class _BarPanel(QWidget):
             for ch_idx, ch in enumerate(self._channels):
                 if ch not in df.columns:
                     continue
-                arr = df[ch].to_numpy(dtype=float)
+                try:
+                    arr = df[ch].to_numpy(dtype=float)
+                except (TypeError, ValueError):
+                    continue  # a text column has no mean
                 if not np.isfinite(arr).any():
                     continue
                 mean = float(np.nanmean(arr))
@@ -386,11 +467,11 @@ class _BarPanel(QWidget):
 
 
 class _ComponentCard(QFrame):
-    """One renderable telemetry component (graph, bar, …).
+    """One renderable telemetry component (graph, bar, XY scatter).
 
     A card is the unit of MoTeC-style composition: it has its own
-    title bar (drag handle placeholder, title, options, close button)
-    and a body widget chosen by ``component.type``.
+    title bar (title, options, move/edit/close buttons) and a body
+    widget chosen by ``component.type``.
     """
 
     # Emitted when the user clicks anywhere in the header so the parent
@@ -415,6 +496,10 @@ class _ComponentCard(QFrame):
         super().__init__(parent)
         self.component = component
         self._active = False
+        self._error: str | None = None
+        self._chart: MultiChannelChart | None = None
+        self._bar: _BarPanel | None = None
+        self._xy: XYScatterPanel | None = None
 
         self.setFrameShape(QFrame.Shape.StyledPanel)
         self.setObjectName("componentCard")
@@ -446,6 +531,13 @@ class _ComponentCard(QFrame):
         self._title_lbl.setStyleSheet(f"color: {TEXT_COLOR}; font-weight: 600;")
         h.addWidget(self._title_lbl)
 
+        # Shown only while the card's last update failed; the tooltip
+        # carries the reason.
+        self._error_lbl = QLabel("⚠", hdr)
+        self._error_lbl.setStyleSheet(f"color: {STATUS_ERROR_COLOR}; font-weight: 700;")
+        self._error_lbl.hide()
+        h.addWidget(self._error_lbl)
+
         self._channels_lbl = QLabel("", hdr)
         self._channels_lbl.setStyleSheet(f"color: {MUTED_COLOR};")
         self._refresh_channels_label()
@@ -453,6 +545,8 @@ class _ComponentCard(QFrame):
 
         # Per-component overlay / normalize options live on the header
         # (graph components only — other types ignore them).
+        self._chk_overlay: QCheckBox | None = None
+        self._chk_normalize: QCheckBox | None = None
         if self.component.type == "graph":
             self._chk_overlay = QCheckBox(tr("Overlay"), hdr)
             self._chk_overlay.setChecked(bool(self.component.options.get("overlay", True)))
@@ -463,9 +557,6 @@ class _ComponentCard(QFrame):
             self._chk_normalize.setChecked(bool(self.component.options.get("normalize", False)))
             self._chk_normalize.toggled.connect(self._on_normalize_toggled)
             h.addWidget(self._chk_normalize)
-        else:
-            self._chk_overlay = None
-            self._chk_normalize = None
 
         close_btn = QToolButton(hdr)
         close_btn.setText("×")
@@ -502,24 +593,28 @@ class _ComponentCard(QFrame):
     # ---- body ---------------------------------------------------------
 
     def _build_body(self) -> QWidget:
-        if self.component.type == "graph":
+        kind = self.component.type
+        if kind == "graph":
             chart = MultiChannelChart(self)
             chart.set_channels(list(self.component.channels))
             chart.set_overlay_mode(bool(self.component.options.get("overlay", True)))
             chart.set_normalize(bool(self.component.options.get("normalize", False)))
-            self._chart: MultiChannelChart | None = chart
-            self._bar: _BarPanel | None = None
+            self._chart = chart
             return chart
-        if self.component.type == "bar":
+        if kind == "bar":
             bar = _BarPanel(self)
             bar.set_channels(list(self.component.channels))
-            self._chart = None
             self._bar = bar
             return bar
-        # Placeholder for not-yet-implemented component types
-        # (gauge, histogram, xy, trackmap, report).
+        if kind == "xy":
+            xy = XYScatterPanel(self)
+            xy.set_channels(list(self.component.channels))
+            self._xy = xy
+            return xy
+        # Types the model knows but nothing draws yet (gauge,
+        # histogram, trackmap, report).
         ph = QLabel(
-            tr("{kind!r} components arrive in a later commit.").format(kind=self.component.type),
+            tr("‘{kind}’ components cannot be shown by this version.").format(kind=kind),
             self,
         )
         ph.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -527,8 +622,6 @@ class _ComponentCard(QFrame):
             f"color: {MUTED_COLOR}; padding: 18px; "
             f"background-color: {PANEL_COLOR}; border-radius: 3px;"
         )
-        self._chart = None
-        self._bar = None
         return ph
 
     # ---- public api ---------------------------------------------------
@@ -547,6 +640,8 @@ class _ComponentCard(QFrame):
             self._chart.set_laps(laps)
         if self._bar is not None:
             self._bar.set_laps(laps)
+        if self._xy is not None:
+            self._xy.set_laps(laps)
 
     def set_axis_kind(self, kind: str) -> None:
         if self._chart is not None:
@@ -563,18 +658,55 @@ class _ComponentCard(QFrame):
     def set_channels(self, channels: list[str]) -> None:
         # Update the model first so it persists.
         self.component.channels = list(channels)
+        self._refresh_channels_label()
         if self._chart is not None:
             self._chart.set_channels(list(channels))
         if self._bar is not None:
             self._bar.set_channels(list(channels))
-        self._refresh_channels_label()
+        if self._xy is not None:
+            self._xy.set_channels(list(channels))
 
     def set_title(self, title: str) -> None:
         self.component.title = title
         self._title_lbl.setText(title)
 
+    def sync_options(self) -> None:
+        """Bring the header check boxes and the chart in line with the model.
+
+        Called after something other than the check boxes changed
+        ``component.options`` (the editor dialog).
+        """
+        overlay = bool(self.component.options.get("overlay", True))
+        normalize = bool(self.component.options.get("normalize", False))
+        for box, value in ((self._chk_overlay, overlay), (self._chk_normalize, normalize)):
+            if box is not None and box.isChecked() != value:
+                box.blockSignals(True)
+                box.setChecked(value)
+                box.blockSignals(False)
+        if self._chart is not None:
+            self._chart.set_overlay_mode(overlay)
+            self._chart.set_normalize(normalize)
+
+    def set_error(self, message: str | None) -> None:
+        """Show (or clear) the "this card failed to update" marker."""
+        self._error = message or None
+        if self._error is None:
+            self._error_lbl.hide()
+            self._error_lbl.setToolTip("")
+        else:
+            self._error_lbl.setToolTip(
+                tr("This component could not be updated: {error}").format(error=self._error)
+            )
+            self._error_lbl.show()
+
+    def error(self) -> str | None:
+        return self._error
+
     def chart(self) -> MultiChannelChart | None:
         return self._chart
+
+    def xy_panel(self) -> XYScatterPanel | None:
+        return self._xy
 
     # ---- helpers ------------------------------------------------------
 
@@ -611,18 +743,67 @@ class _ComponentCard(QFrame):
 
 
 # ---------------------------------------------------------------------------
+# Worksheet page
+# ---------------------------------------------------------------------------
+
+
+class _WorksheetPage(QScrollArea):
+    """One worksheet tab: a scroll area around a splitter of cards.
+
+    The page carries its :class:`Worksheet`. The tab therefore never
+    translates a tab index into a position in the model: whatever the
+    user does to the tab bar, the page still knows which worksheet it
+    shows.
+    """
+
+    def __init__(
+        self,
+        worksheet: Worksheet,
+        cards: list[_ComponentCard],
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self.worksheet = worksheet
+        self.cards: list[_ComponentCard] = list(cards)
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+
+        host = QWidget(self)
+        vbox = QVBoxLayout(host)
+        vbox.setContentsMargins(0, 0, 0, 0)
+        vbox.setSpacing(0)
+
+        self.splitter = QSplitter(Qt.Orientation.Vertical, host)
+        self.splitter.setChildrenCollapsible(False)
+        self.splitter.setHandleWidth(4)
+        vbox.addWidget(self.splitter)
+
+        for card in self.cards:
+            self.splitter.addWidget(card)
+        if not self.cards:
+            placeholder = QLabel(
+                tr("This worksheet is empty. Add a component with “+ Graph”."),
+                host,
+            )
+            placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            placeholder.setStyleSheet(f"color: {MUTED_COLOR}; padding: 24px;")
+            self.splitter.addWidget(placeholder)
+
+        self.setWidget(host)
+
+
+# ---------------------------------------------------------------------------
 # Workbook tab
 # ---------------------------------------------------------------------------
 
 
 class WorkbookTab(QWidget):
-    """The new MoTeC-style Telemetry tab.
+    """The MoTeC-style Telemetry tab.
 
-    Owns lap loading, the active :class:`Workbook` and the per-worksheet
-    splitter of :class:`_ComponentCard` widgets. Forwards cursor sync
-    across every card and routes the global :class:`ChannelsDock`
-    selection to the *active* card so the dock keeps being useful
-    while we work on a proper channel browser (Phase 3).
+    Owns lap loading, the active :class:`Workbook` and one
+    :class:`_WorksheetPage` per worksheet. Forwards cursor sync across
+    every card and routes the :class:`ChannelsDock` selection to the
+    *active* card.
     """
 
     def __init__(
@@ -635,17 +816,13 @@ class WorkbookTab(QWidget):
         self._loader = loader
         self._signals = signals
 
-        # Active workbook state.
-        self._workbook: Workbook = self._load_persisted_or_default()
-        # Origin of the active workbook so we know whether to
-        # overwrite (user file) or prompt for a name (built-in
-        # template / brand-new default) when saving.
-        self._workbook_origin: tuple[str, str] | None = None
+        # Active workbook and where it comes from ("builtin:<name>" or
+        # "user:<file name>"): the origin decides whether Save overwrites
+        # a file or has to ask for a name first.
+        self._workbook, self._origin, startup_problem = self._load_persisted_or_default()
         # ``True`` when the in-memory workbook diverges from the on
         # disk version (or has no on-disk version yet).
         self._dirty: bool = False
-        # Map worksheet index -> (splitter, [card,...]).
-        self._worksheet_widgets: dict[int, tuple[QSplitter, list[_ComponentCard]]] = {}
         self._active_card: _ComponentCard | None = None
         # True while the active card's channels are being shown in the
         # channels dock, so nothing that answers on the bus during that
@@ -655,6 +832,7 @@ class WorkbookTab(QWidget):
         self._requested_paths: list[Path] = []
         self._loaded_laps: dict[Path, LapTelemetry] = {}
         self._axis_kind: str = self._restore_axis_kind()
+        self._purge_legacy_size_keys()
 
         # ---- top toolbar ---------------------------------------------
         toolbar = QToolBar(self)
@@ -662,7 +840,7 @@ class WorkbookTab(QWidget):
         toolbar.addWidget(QLabel(tr("Workbook:"), self))
         self._wb_combo = QComboBox(self)
         self._wb_combo.setMinimumWidth(180)
-        self._reload_workbook_combo(select_name=self._workbook.name)
+        self._reload_workbook_combo()
         self._wb_combo.currentIndexChanged.connect(self._on_workbook_changed)
         toolbar.addWidget(self._wb_combo)
 
@@ -677,9 +855,17 @@ class WorkbookTab(QWidget):
         templates_btn.setMenu(templates_menu)
         toolbar.addWidget(templates_btn)
 
-        self._save_btn = QPushButton(tr("Save as…"), self)
-        self._save_btn.clicked.connect(self._save_workbook_as)
+        self._save_btn = QPushButton(tr("Save"), self)
+        self._save_btn.setToolTip(
+            tr("Save the workbook to its file. A template is saved as a new workbook.")
+        )
+        self._save_btn.clicked.connect(lambda: self._save_workbook(prompt_name=False))
         toolbar.addWidget(self._save_btn)
+
+        self._save_as_btn = QPushButton(tr("Save as…"), self)
+        self._save_as_btn.setToolTip(tr("Save a copy of the workbook under another name."))
+        self._save_as_btn.clicked.connect(self._save_workbook_as)
+        toolbar.addWidget(self._save_as_btn)
 
         toolbar.addSeparator()
 
@@ -709,33 +895,49 @@ class WorkbookTab(QWidget):
         self._caption.setStyleSheet(f"color: {MUTED_COLOR};")
         toolbar.addWidget(self._caption)
 
-        # ---- worksheet tabs ------------------------------------------
-        # A QTabWidget keeps things simple; each tab hosts a
-        # QScrollArea wrapping a QSplitter of component cards.
-        from PySide6.QtWidgets import QTabWidget  # local import: keep
+        # ---- notice strip ----------------------------------------------
+        # Something the user has to know and that must not vanish with a
+        # status-bar timeout (a saved workbook that could not be opened).
+        self._notice = QFrame(self)
+        self._notice.setObjectName("workbookNotice")
+        self._notice.setStyleSheet(
+            f"#workbookNotice {{ border: 1px solid {STATUS_ERROR_COLOR}; border-radius: 3px; }}"
+        )
+        notice_row = QHBoxLayout(self._notice)
+        notice_row.setContentsMargins(8, 4, 4, 4)
+        self._notice_lbl = QLabel("", self._notice)
+        self._notice_lbl.setWordWrap(True)
+        self._notice_lbl.setTextFormat(Qt.TextFormat.PlainText)
+        notice_row.addWidget(self._notice_lbl, 1)
+        notice_close = QToolButton(self._notice)
+        notice_close.setText("×")
+        notice_close.clicked.connect(self._hide_notice)
+        notice_row.addWidget(notice_close)
+        self._notice.hide()
 
-        # top-of-file imports tidy.
+        # ---- worksheet tabs ------------------------------------------
+        # A QTabWidget keeps things simple; each tab is a
+        # ``_WorksheetPage``.
         self._ws_tabs = QTabWidget(self)
         self._ws_tabs.setDocumentMode(True)
         self._ws_tabs.setMovable(True)
         self._ws_tabs.setTabsClosable(True)
         self._ws_tabs.tabCloseRequested.connect(self._on_close_worksheet)
         self._ws_tabs.currentChanged.connect(self._on_worksheet_changed)
+        self._ws_tabs.tabBar().tabMoved.connect(self._on_worksheet_moved)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
         layout.setSpacing(3)
         layout.addWidget(toolbar)
+        layout.addWidget(self._notice)
         layout.addWidget(self._ws_tabs, 1)
 
-        self._rebuild_worksheet_tabs()
-        # Restore last-used worksheet index.
-        idx = int(self._settings().value(_SETTINGS_WS_INDEX, 0) or 0)
-        if 0 <= idx < self._ws_tabs.count():
-            self._ws_tabs.setCurrentIndex(idx)
-        # Reflect the restored workbook's origin (user / builtin) on
-        # the Save button label.
+        # Build the pages, on the worksheet last used.
+        self._rebuild_worksheet_tabs(select=self._restore_worksheet_index())
         self._refresh_dirty_indicator()
+        if startup_problem:
+            self._show_notice(startup_problem)
 
         # ---- signal wiring -------------------------------------------
         signals.laps_selected.connect(self._on_laps_selected)
@@ -744,6 +946,36 @@ class WorkbookTab(QWidget):
         loader.lap_failed.connect(self._on_lap_failed)
         signals.cursor_moved.connect(self._on_external_cursor)
         signals.cursor_left.connect(self._on_external_cursor_left)
+
+    # ------------------------------------------------------------------
+    # Pages
+    # ------------------------------------------------------------------
+
+    def _pages(self) -> list[_WorksheetPage]:
+        """The worksheet pages in tab order (the order on screen)."""
+        return [self._ws_tabs.widget(i) for i in range(self._ws_tabs.count())]
+
+    def _page_at(self, index: int) -> _WorksheetPage | None:
+        if 0 <= index < self._ws_tabs.count():
+            return self._ws_tabs.widget(index)
+        return None
+
+    def _current_page(self) -> _WorksheetPage | None:
+        return self._page_at(self._ws_tabs.currentIndex())
+
+    def _page_of(self, card: _ComponentCard) -> _WorksheetPage | None:
+        for page in self._pages():
+            if any(c is card for c in page.cards):
+                return page
+        return None
+
+    def _all_cards(self) -> list[_ComponentCard]:
+        return [card for page in self._pages() for card in page.cards]
+
+    @property
+    def _worksheet_widgets(self) -> dict[int, tuple[QSplitter, list[_ComponentCard]]]:
+        """Tab index -> (splitter, cards), in tab order. A read-only view."""
+        return {i: (page.splitter, page.cards) for i, page in enumerate(self._pages())}
 
     # ------------------------------------------------------------------
     # Persistence helpers
@@ -756,36 +988,105 @@ class WorkbookTab(QWidget):
         val = self._settings().value(_SETTINGS_AXIS, "distance")
         return "time" if str(val) == "time" else "distance"
 
-    def _load_persisted_or_default(self) -> Workbook:
-        # Hydrates ``self._workbook_origin`` as a side-effect so
-        # ``flush_on_close`` knows whether to overwrite or prompt.
-        self._workbook_origin = None
-        name = self._settings().value(_SETTINGS_WORKBOOK, "")
-        if name:
-            for path in list_user_workbooks():
-                if path.stem == name or path.name == name:
-                    try:
-                        wb = load_workbook(path)
-                        self._workbook_origin = ("user", str(path))
-                        return wb
-                    except Exception:
-                        LOG.warning(
-                            "failed to load persisted workbook %s; falling back to default",
-                            path,
-                        )
-                        break
-            # Try built-in by name.
-            if name in builtin_template_names():
-                try:
-                    wb = builtin_template(name)
-                    self._workbook_origin = ("builtin", name)
-                    return wb
-                except Exception:
-                    pass
-        return default_workbook()
+    def _restore_worksheet_index(self) -> int:
+        try:
+            return int(self._settings().value(_SETTINGS_WS_INDEX, 0) or 0)
+        except (TypeError, ValueError):
+            return 0
 
-    def _persist_active_workbook_name(self) -> None:
-        self._settings().setValue(_SETTINGS_WORKBOOK, self._workbook.name)
+    @staticmethod
+    def _find_user_file(filename: str) -> Path | None:
+        """The user workbook stored as ``filename``, if it is there.
+
+        Falls back to a case-insensitive match: Windows treats
+        ``Mine.json`` and ``mine.json`` as one file.
+        """
+        files = list_user_workbooks()
+        for path in files:
+            if path.name == filename:
+                return path
+        folded = filename.casefold()
+        for path in files:
+            if path.name.casefold() == folded:
+                return path
+        return None
+
+    @staticmethod
+    def _find_legacy_user_file(name: str) -> Path | None:
+        """The file a pre-0.6 setting meant by the display name ``name``.
+
+        Those versions stored ``Workbook.name`` and derived the file
+        name from it with a lossy replacement, so "Suspensión" was saved
+        as ``Suspensi_n.json`` and never found again. Look at the file
+        names first, then inside the files.
+        """
+        files = list_user_workbooks()
+        for path in files:
+            if path.stem == name or path.name == name:
+                return path
+        for path in files:
+            with contextlib.suppress(WorkbookError):
+                if load_workbook(path).name == name:
+                    return path
+        return None
+
+    @staticmethod
+    def _load_user_file(path: Path) -> Workbook:
+        """Load a user workbook. Its display name is the file's stem."""
+        workbook = load_workbook(path)
+        workbook.name = path.stem
+        return workbook
+
+    def _load_persisted_or_default(self) -> tuple[Workbook, str, str | None]:
+        """Return ``(workbook, origin, problem)`` for the last session.
+
+        ``problem`` is a message for the user when the workbook saved
+        last time is there but cannot be opened. The Default template is
+        shown in that case; the file and the setting pointing at it are
+        left as they are, so nothing is lost and the next start says so
+        again until the user picks or repairs a workbook.
+        """
+        stored = str(self._settings().value(_SETTINGS_WORKBOOK, "") or "")
+        path: Path | None = None
+        if stored.startswith(_BUILTIN_PREFIX):
+            name = stored[len(_BUILTIN_PREFIX) :]
+            if name in builtin_template_names():
+                return builtin_template(name), stored, None
+        elif stored.startswith(_USER_PREFIX):
+            path = self._find_user_file(stored[len(_USER_PREFIX) :])
+        elif stored:
+            path = self._find_legacy_user_file(stored)
+            if path is None and stored in builtin_template_names():
+                return builtin_template(stored), _builtin_key(stored), None
+        if path is None:
+            return default_workbook(), _builtin_key("Default"), None
+        try:
+            return self._load_user_file(path), _user_key(path), None
+        except Exception as exc:
+            LOG.warning("could not open the saved workbook %s: %s", path, exc)
+            problem = tr(
+                "The workbook ‘{file}’ could not be opened and was left untouched "
+                "({err}). The Default template is shown instead."
+            ).format(file=path.name, err=exc)
+            return default_workbook(), _builtin_key("Default"), problem
+
+    def _persist_active_workbook(self) -> None:
+        self._settings().setValue(_SETTINGS_WORKBOOK, self._origin)
+
+    def _origin_path(self) -> Path | None:
+        """The file of the active workbook, or ``None`` for a template."""
+        if not self._origin.startswith(_USER_PREFIX):
+            return None
+        filename = self._origin[len(_USER_PREFIX) :]
+        return self._find_user_file(filename) or user_workbook_path(Path(filename).stem)
+
+    def _show_notice(self, text: str) -> None:
+        self._notice_lbl.setText(text)
+        self._notice.show()
+
+    def _hide_notice(self) -> None:
+        self._notice.hide()
+        self._notice_lbl.setText("")
 
     # ------------------------------------------------------------------
     # Dirty / unsaved-changes tracking
@@ -798,20 +1099,12 @@ class WorkbookTab(QWidget):
         self._refresh_dirty_indicator()
 
     def _mark_clean(self) -> None:
-        if not self._dirty:
-            self._refresh_dirty_indicator()
-            return
         self._dirty = False
         self._refresh_dirty_indicator()
 
     def _refresh_dirty_indicator(self) -> None:
-        # Save button: append a bullet when there are unsaved changes
-        # and switch the label from "Save as…" to "Save" once the
-        # workbook has a known on-disk file we can overwrite.
-        if self._workbook_origin and self._workbook_origin[0] == "user":
-            base = tr("Save")
-        else:
-            base = tr("Save as…")
+        # Save button: append a bullet when there are unsaved changes.
+        base = tr("Save")
         self._save_btn.setText(f"{base} •" if self._dirty else base)
 
     def _confirm_discard_if_dirty(self) -> bool:
@@ -839,44 +1132,89 @@ class WorkbookTab(QWidget):
         # Discard.
         return True
 
-    def _save_workbook(self, *, prompt_name: bool) -> bool:
-        """Persist the active workbook to disk.
+    def _ask_save_target(self) -> Path | None:
+        """Ask for a workbook name and return the file to write, or ``None``.
 
-        When the workbook was loaded from a user file we overwrite
-        silently; otherwise (built-in template or freshly-created
-        default) we prompt for a name so the user can't accidentally
-        clobber a template. Returns ``True`` on success.
+        Keeps asking until the name is usable or the user gives up: the
+        name of a built-in template is refused, and a name that belongs
+        to another saved workbook needs an explicit "replace it".
         """
-        name = self._workbook.name
-        is_user = bool(self._workbook_origin and self._workbook_origin[0] == "user")
-        if prompt_name or not is_user:
-            new_name, ok = QInputDialog.getText(
+        current = self._origin_path()
+        if current is not None:
+            suggestion = self._workbook.name
+        else:
+            suggestion = tr("{n} (copy)").format(n=self._workbook.name)
+        while True:
+            text, ok = QInputDialog.getText(
                 self,
                 tr("Save workbook"),
                 tr("Workbook name:"),
-                text=name,
+                text=suggestion,
             )
-            if not ok or not new_name.strip():
+            name = text.strip()
+            if not ok or not name:
+                return None
+            suggestion = name
+            if is_builtin_template_name(name):
+                QMessageBox.warning(
+                    self,
+                    tr("Save workbook"),
+                    tr("‘{n}’ is the name of a built-in template. Choose another name.").format(
+                        n=name
+                    ),
+                )
+                continue
+            target = user_workbook_path(name)
+            if target.exists() and (current is None or not _same_file(target, current)):
+                resp = QMessageBox.question(
+                    self,
+                    tr("Save workbook"),
+                    tr("A workbook named ‘{n}’ already exists. Replace it?").format(n=target.stem),
+                )
+                if resp != QMessageBox.StandardButton.Yes:
+                    continue
+            return target
+
+    def _save_workbook(self, *, prompt_name: bool) -> bool:
+        """Persist the active workbook to disk.
+
+        A workbook that lives in a user file is written back to that
+        file. A built-in template (or ``prompt_name``, the "Save as…"
+        button) asks for a name first. Returns ``True`` when the file
+        was written; on any other outcome nothing changes, not even the
+        workbook's name.
+        """
+        path = None if prompt_name else self._origin_path()
+        if path is None:
+            path = self._ask_save_target()
+            if path is None:
                 return False
-            name = new_name.strip()
-        self._workbook.name = name
+        previous_name = self._workbook.name
+        # The display name of a saved workbook is its file's stem.
+        self._workbook.name = path.stem
         try:
-            path = save_user_workbook(self._workbook)
+            save_user_workbook(self._workbook, path)
         except Exception as exc:
+            self._workbook.name = previous_name
             QMessageBox.warning(
                 self,
                 tr("Save workbook"),
                 tr("Failed to save: {err}").format(err=exc),
             )
             return False
-        self._workbook_origin = ("user", str(path))
+        previous_origin = self._origin
+        self._origin = _user_key(self._find_user_file(path.name) or path)
+        if self._origin != previous_origin:
+            # Same cards on screen, new identity: the heights go with it.
+            self._copy_persisted_sizes(previous_origin, self._origin)
+        self._hide_notice()
         self._mark_clean()
         self._signals.status_message.emit(
             tr("Saved workbook ‘{n}’.").format(n=self._workbook.name),
             4000,
         )
-        self._reload_workbook_combo(select_name=self._workbook.name)
-        self._persist_active_workbook_name()
+        self._reload_workbook_combo()
+        self._persist_active_workbook()
         return True
 
     def flush_on_close(self, event=None) -> bool:
@@ -910,72 +1248,46 @@ class WorkbookTab(QWidget):
     # Worksheet / component construction
     # ------------------------------------------------------------------
 
-    def _rebuild_worksheet_tabs(self) -> None:
-        # Clear existing tabs.
-        self._ws_tabs.blockSignals(True)
-        while self._ws_tabs.count():
-            w = self._ws_tabs.widget(0)
-            self._ws_tabs.removeTab(0)
-            if w is not None:
-                w.deleteLater()
-        self._worksheet_widgets.clear()
-        self._active_card = None
+    def _rebuild_worksheet_tabs(self, select: int | None = None) -> None:
+        """Rebuild every page from the model and show worksheet ``select``."""
+        tabs = self._ws_tabs
+        tabs.blockSignals(True)
+        try:
+            while tabs.count():
+                w = tabs.widget(0)
+                tabs.removeTab(0)
+                if w is not None:
+                    w.deleteLater()
+            self._active_card = None
 
-        if not self._workbook.worksheets:
-            # Ensure at least one empty worksheet exists so users have
-            # somewhere to drop a component.
-            self._workbook.worksheets.append(Worksheet(title=tr("Sheet 1")))
+            if not self._workbook.worksheets:
+                # Ensure at least one empty worksheet exists so users have
+                # somewhere to drop a component.
+                self._workbook.worksheets.append(Worksheet(title=tr("Sheet 1")))
 
-        for idx, ws in enumerate(self._workbook.worksheets):
-            page = self._build_worksheet_page(idx, ws)
-            self._ws_tabs.addTab(page, ws.title)
-        self._ws_tabs.blockSignals(False)
-        # The tab signals were blocked, so nothing has chosen an active
-        # card yet: it must be one of the worksheet now on screen.
-        self._activate_first_card(self._ws_tabs.currentIndex())
+            for idx, ws in enumerate(self._workbook.worksheets):
+                tabs.addTab(self._build_worksheet_page(idx, ws), ws.title)
+            if select is not None and 0 <= select < tabs.count():
+                tabs.setCurrentIndex(select)
+        finally:
+            tabs.blockSignals(False)
+        # The tab signals were blocked, so nothing has recorded the
+        # worksheet on screen or chosen an active card on it yet.
+        self._on_worksheet_changed(tabs.currentIndex())
 
-    def _build_worksheet_page(self, idx: int, ws: Worksheet) -> QWidget:
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-
-        host = QWidget()
-        vbox = QVBoxLayout(host)
-        vbox.setContentsMargins(0, 0, 0, 0)
-        vbox.setSpacing(0)
-
-        splitter = QSplitter(Qt.Orientation.Vertical, host)
-        splitter.setChildrenCollapsible(False)
-        splitter.setHandleWidth(4)
-        vbox.addWidget(splitter)
-
-        cards: list[_ComponentCard] = []
-        for comp in ws.components:
-            card = self._make_card(comp)
-            cards.append(card)
-            splitter.addWidget(card)
-
+    def _build_worksheet_page(self, idx: int, ws: Worksheet) -> _WorksheetPage:
+        cards = [self._make_card(comp) for comp in ws.components]
+        page = _WorksheetPage(ws, cards)
         if cards:
-            sizes = self._restore_splitter_sizes(idx, len(cards))
-            splitter.setSizes(sizes)
-        else:
-            placeholder = QLabel(
-                tr("This worksheet is empty. Add a component with “+ Graph”."),
-                host,
-            )
-            placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            placeholder.setStyleSheet(f"color: {MUTED_COLOR}; padding: 24px;")
-            splitter.addWidget(placeholder)
-
-        scroll.setWidget(host)
-        self._worksheet_widgets[idx] = (splitter, cards)
-        # Persist splitter sizes whenever the user drags a handle.
-        splitter.splitterMoved.connect(
-            lambda _pos, _idx, s=splitter, sheet_idx=idx: self._persist_splitter_sizes(
-                sheet_idx, s.sizes()
+            page.splitter.setSizes(self._restore_splitter_sizes(idx, len(cards)))
+        # Persist splitter sizes whenever the user drags a handle. The
+        # index is looked up at that moment: the tab may have moved.
+        page.splitter.splitterMoved.connect(
+            lambda _pos, _handle, p=page: self._persist_splitter_sizes(
+                self._ws_tabs.indexOf(p), p.splitter.sizes()
             )
         )
-        return scroll
+        return page
 
     def _make_card(self, comp: Component) -> _ComponentCard:
         card = _ComponentCard(comp, parent=self)
@@ -983,106 +1295,125 @@ class WorkbookTab(QWidget):
         card.remove_requested.connect(self._on_card_remove)
         card.move_requested.connect(self._on_card_move)
         card.edit_requested.connect(self._on_card_edit)
+        card.options_changed.connect(self._on_card_options_changed)
         # Push current lap / axis state so newly-created cards render
         # immediately even mid-session.
+        card.set_axis_kind(self._axis_kind)
         laps = self._ordered_loaded_laps()
         if laps:
-            card.set_laps(laps)
-        card.set_axis_kind(self._axis_kind)
+            self._update_card(card, lambda: card.set_laps(laps))
         if card.chart() is not None:
             card.chart().cursor_moved.connect(self._signals.cursor_moved)
             card.chart().cursor_left.connect(self._signals.cursor_left)
         return card
 
+    def _update_card(self, card: _ComponentCard, update: Callable[[], None]) -> bool:
+        """Run ``update`` on ``card``; a failure stays on that card.
+
+        The error is logged, shown on the card and announced once in the
+        status bar. Returns ``True`` when the update went through.
+        """
+        try:
+            update()
+        except Exception as exc:
+            LOG.exception("component %r could not be updated", card.component.title)
+            if card.error() is None:
+                self._signals.status_message.emit(
+                    tr("Component ‘{title}’ could not be updated: {error}").format(
+                        title=card.component.title,
+                        error=exc,
+                    ),
+                    8000,
+                )
+            card.set_error(str(exc) or type(exc).__name__)
+            return False
+        card.set_error(None)
+        return True
+
     # ------------------------------------------------------------------
     # Toolbar handlers
     # ------------------------------------------------------------------
 
-    def _reload_workbook_combo(self, select_name: str | None = None) -> None:
-        self._wb_combo.blockSignals(True)
-        self._wb_combo.clear()
-        # Built-in templates first.
-        for name in builtin_template_names():
-            self._wb_combo.addItem(tr("[Template] {n}").format(n=name), ("builtin", name))
-        # Then user workbooks from disk.
-        for path in list_user_workbooks():
-            self._wb_combo.addItem(path.stem, ("user", str(path)))
-        # Try to re-select the requested name (template or user file stem).
-        target_idx = -1
-        for i in range(self._wb_combo.count()):
-            kind, payload = self._wb_combo.itemData(i)
-            if kind == "builtin" and payload == select_name:
-                target_idx = i
-                break
-            if kind == "user" and Path(payload).stem == select_name:
-                target_idx = i
-                break
-        if target_idx < 0 and self._wb_combo.count():
-            target_idx = 0
-        if target_idx >= 0:
-            self._wb_combo.setCurrentIndex(target_idx)
-        self._wb_combo.blockSignals(False)
+    def _reload_workbook_combo(self) -> None:
+        """List the templates and the saved workbooks; select the active one."""
+        combo = self._wb_combo
+        combo.blockSignals(True)
+        try:
+            combo.clear()
+            # Built-in templates first.
+            for name in builtin_template_names():
+                combo.addItem(tr("[Template] {n}").format(n=name), _builtin_key(name))
+            # Then user workbooks from disk, by file.
+            for path in list_user_workbooks():
+                combo.addItem(path.stem, _user_key(path))
+            combo.setCurrentIndex(combo.findData(self._origin))
+        finally:
+            combo.blockSignals(False)
+
+    def _reselect_origin(self) -> None:
+        """Point the combo back at the active workbook, without side effects."""
+        combo = self._wb_combo
+        combo.blockSignals(True)
+        try:
+            combo.setCurrentIndex(combo.findData(self._origin))
+        finally:
+            combo.blockSignals(False)
+
+    def _open_origin(self, origin: str) -> Workbook:
+        """Load the workbook ``origin`` names (may raise)."""
+        if origin.startswith(_BUILTIN_PREFIX):
+            return builtin_template(origin[len(_BUILTIN_PREFIX) :])
+        filename = origin[len(_USER_PREFIX) :]
+        path = self._find_user_file(filename)
+        if path is None:
+            raise WorkbookError(f"{filename} is no longer in the workbooks folder")
+        return self._load_user_file(path)
+
+    def _activate_workbook(self, workbook: Workbook, origin: str) -> None:
+        """Make ``workbook`` the active one and show it, clean."""
+        self._workbook = workbook
+        self._origin = origin
+        self._rebuild_worksheet_tabs()
+        self._persist_active_workbook()
+        self._hide_notice()
+        self._mark_clean()
+        self._reselect_origin()
 
     def _on_workbook_changed(self, index: int) -> None:
-        if index < 0:
-            return
-        data = self._wb_combo.itemData(index)
-        if not data:
+        origin = self._wb_combo.itemData(index) if index >= 0 else None
+        if not isinstance(origin, str) or origin == self._origin:
             return
         # Guard against losing unsaved edits when the user picks a
         # different workbook from the combo. If they cancel we restore
         # the combo's previous selection.
         if not self._confirm_discard_if_dirty():
-            prev_idx = self._wb_combo.findData(self._current_combo_data())
-            if prev_idx >= 0 and prev_idx != index:
-                self._wb_combo.blockSignals(True)
-                self._wb_combo.setCurrentIndex(prev_idx)
-                self._wb_combo.blockSignals(False)
+            self._reselect_origin()
             return
-        kind, payload = data
         try:
-            if kind == "builtin":
-                self._workbook = builtin_template(payload)
-                self._workbook_origin = ("builtin", payload)
-            else:
-                self._workbook = load_workbook(Path(payload))
-                self._workbook_origin = ("user", payload)
+            workbook = self._open_origin(origin)
         except Exception as exc:
             QMessageBox.warning(
                 self,
                 tr("Workbook"),
                 tr("Failed to load workbook: {err}").format(err=exc),
             )
+            # The workbook on screen is still the previous one.
+            self._reselect_origin()
             return
-        self._rebuild_worksheet_tabs()
-        self._persist_active_workbook_name()
-        self._mark_clean()
-
-    def _current_combo_data(self) -> tuple[str, str] | None:
-        """Return the combo entry matching the active workbook origin."""
-        return self._workbook_origin
+        self._activate_workbook(workbook, origin)
 
     def _load_template(self, name: str) -> None:
         if not self._confirm_discard_if_dirty():
             return
         try:
-            self._workbook = builtin_template(name)
+            workbook = builtin_template(name)
         except KeyError:
             return
-        self._workbook_origin = ("builtin", name)
-        self._rebuild_worksheet_tabs()
-        idx = self._wb_combo.findData(("builtin", name))
-        if idx >= 0:
-            self._wb_combo.blockSignals(True)
-            self._wb_combo.setCurrentIndex(idx)
-            self._wb_combo.blockSignals(False)
-        self._persist_active_workbook_name()
-        self._mark_clean()
+        self._activate_workbook(workbook, _builtin_key(name))
 
     def _save_workbook_as(self) -> None:
-        # Toolbar button: always prompt for a name so the user can
-        # fork a workbook off a template even when the active one is
-        # already a user file. ``_save_workbook`` does the real work.
+        # "Save as…" always asks for a name, so the user can fork a
+        # workbook even when the active one already has a file.
         self._save_workbook(prompt_name=True)
 
     def _on_axis_changed(self, index: int) -> None:
@@ -1090,14 +1421,12 @@ class WorkbookTab(QWidget):
         if kind == self._axis_kind:
             return
         self._axis_kind = kind
-        for _splitter, cards in self._worksheet_widgets.values():
-            for card in cards:
-                card.set_axis_kind(kind)
+        for card in self._all_cards():
+            self._update_card(card, lambda c=card: c.set_axis_kind(kind))
         self._signals.x_axis_changed.emit(kind)
+        # The axis kind is a view preference, not part of the workbook:
+        # it goes to the settings and does not mark the workbook dirty.
         self._settings().setValue(_SETTINGS_AXIS, kind)
-        # Axis kind is a user-tweak that should travel with the
-        # workbook on disk in a future revision; for now we only mark
-        # the workbook dirty so the user is prompted to persist.
 
     def _add_worksheet(self) -> None:
         name, ok = QInputDialog.getText(
@@ -1110,21 +1439,21 @@ class WorkbookTab(QWidget):
             return
         ws = Worksheet(title=name.strip())
         self._workbook.worksheets.append(ws)
-        self._rebuild_worksheet_tabs()
-        self._ws_tabs.setCurrentIndex(self._ws_tabs.count() - 1)
+        self._rebuild_worksheet_tabs(select=len(self._workbook.worksheets) - 1)
         self._mark_dirty()
 
     def _on_close_worksheet(self, index: int) -> None:
-        if not (0 <= index < len(self._workbook.worksheets)):
+        page = self._page_at(index)
+        if page is None:
             return
-        if len(self._workbook.worksheets) <= 1:
+        if self._ws_tabs.count() <= 1:
             QMessageBox.information(
                 self,
                 tr("Worksheet"),
                 tr("A workbook needs at least one worksheet."),
             )
             return
-        ws = self._workbook.worksheets[index]
+        ws = page.worksheet
         resp = QMessageBox.question(
             self,
             tr("Close worksheet"),
@@ -1132,37 +1461,54 @@ class WorkbookTab(QWidget):
         )
         if resp != QMessageBox.StandardButton.Yes:
             return
-        self._workbook.worksheets.pop(index)
-        self._rebuild_worksheet_tabs()
+        current = self._ws_tabs.currentIndex()
+        self._workbook.worksheets[:] = [w for w in self._workbook.worksheets if w is not ws]
+        self._drop_persisted_sizes(index)
+        # Stay on the worksheet the user was looking at when it survives.
+        if current > index or current >= len(self._workbook.worksheets):
+            current -= 1
+        self._rebuild_worksheet_tabs(select=max(current, 0))
+        self._mark_dirty()
+
+    def _on_worksheet_moved(self, from_index: int, to_index: int) -> None:
+        """The user dragged a worksheet tab: follow it in the model.
+
+        The pages carry their worksheets, so the tab order on screen is
+        the truth and the model is realigned with it. The stored
+        splitter heights move along with their worksheet.
+        """
+        self._workbook.worksheets[:] = [page.worksheet for page in self._pages()]
+        self._move_persisted_sizes(from_index, to_index)
+        self._settings().setValue(_SETTINGS_WS_INDEX, int(self._ws_tabs.currentIndex()))
         self._mark_dirty()
 
     def _on_worksheet_changed(self, index: int) -> None:
         self._settings().setValue(_SETTINGS_WS_INDEX, int(index))
+        page = self._page_at(index)
+        if page is not None and any(c is self._active_card for c in page.cards):
+            return  # the active card is already on this worksheet
         self._activate_first_card(index)
 
     def _activate_first_card(self, ws_index: int) -> None:
         """Make the first card of worksheet ``ws_index`` the active one."""
-        bundle = self._worksheet_widgets.get(ws_index)
-        cards = bundle[1] if bundle else []
+        page = self._page_at(ws_index)
+        cards = page.cards if page is not None else []
         self._set_active_card(cards[0] if cards else None)
 
     def _set_active_card(self, card: _ComponentCard | None) -> None:
         """Mark ``card`` (and only it) as active and show it in the dock."""
-        for _splitter, cards in self._worksheet_widgets.values():
-            for c in cards:
-                c.set_active(c is card)
+        for c in self._all_cards():
+            c.set_active(c is card)
         self._active_card = card
         self._push_active_card_channels_to_dock()
 
     def _add_component(self, kind: str = "graph") -> None:
-        ws_idx = self._ws_tabs.currentIndex()
-        if not (0 <= ws_idx < len(self._workbook.worksheets)):
+        page = self._current_page()
+        if page is None:
             return
-        ws = self._workbook.worksheets[ws_idx]
         title = tr("New graph") if kind == "graph" else tr("New {k}").format(k=kind)
-        ws.components.append(Component(type=kind, title=title, channels=[]))
-        self._rebuild_worksheet_tabs()
-        self._ws_tabs.setCurrentIndex(ws_idx)
+        page.worksheet.components.append(Component(type=kind, title=title, channels=[]))
+        self._rebuild_worksheet_tabs(select=self._ws_tabs.currentIndex())
         self._mark_dirty()
 
     # ------------------------------------------------------------------
@@ -1174,46 +1520,52 @@ class WorkbookTab(QWidget):
             return
         self._set_active_card(card)
 
+    def _on_card_options_changed(self, _card: _ComponentCard) -> None:
+        # Overlay / Norm. on the card header are part of the workbook.
+        self._mark_dirty()
+
+    def _locate(self, card: _ComponentCard) -> tuple[_WorksheetPage, int, int] | None:
+        """``(page, tab index, component index)`` of ``card``, by identity."""
+        page = self._page_of(card)
+        if page is None:
+            return None
+        # Component is unhashable (dataclass with mutable fields), so
+        # compare by ``is``.
+        for comp_idx, comp in enumerate(page.worksheet.components):
+            if comp is card.component:
+                return page, self._ws_tabs.indexOf(page), comp_idx
+        return None
+
     def _on_card_remove(self, card: _ComponentCard) -> None:
-        ws_idx = self._ws_tabs.currentIndex()
-        if not (0 <= ws_idx < len(self._workbook.worksheets)):
+        found = self._locate(card)
+        if found is None:
             return
-        ws = self._workbook.worksheets[ws_idx]
-        # Identify the component by identity (Component is unhashable
-        # because dataclass with mutable fields → compare by ``is``).
-        try:
-            comp_idx = next(i for i, c in enumerate(ws.components) if c is card.component)
-        except StopIteration:
-            return
-        ws.components.pop(comp_idx)
-        self._rebuild_worksheet_tabs()
-        self._ws_tabs.setCurrentIndex(ws_idx)
+        page, ws_idx, comp_idx = found
+        page.worksheet.components.pop(comp_idx)
+        self._rebuild_worksheet_tabs(select=ws_idx)
         self._mark_dirty()
 
     def _on_card_move(self, card: _ComponentCard, delta: int) -> None:
-        ws_idx = self._ws_tabs.currentIndex()
-        if not (0 <= ws_idx < len(self._workbook.worksheets)):
+        found = self._locate(card)
+        if found is None:
             return
-        ws = self._workbook.worksheets[ws_idx]
-        try:
-            comp_idx = next(i for i, c in enumerate(ws.components) if c is card.component)
-        except StopIteration:
-            return
+        page, ws_idx, comp_idx = found
+        components = page.worksheet.components
         new_idx = comp_idx + int(delta)
-        if not (0 <= new_idx < len(ws.components)) or new_idx == comp_idx:
+        if not (0 <= new_idx < len(components)) or new_idx == comp_idx:
             return
-        ws.components.insert(new_idx, ws.components.pop(comp_idx))
+        components.insert(new_idx, components.pop(comp_idx))
         # Drop persisted sizes for this sheet — the layout changed and
         # the old per-index heights no longer match the new card order.
         self._clear_splitter_sizes(ws_idx)
-        self._rebuild_worksheet_tabs()
-        self._ws_tabs.setCurrentIndex(ws_idx)
+        self._rebuild_worksheet_tabs(select=ws_idx)
         self._mark_dirty()
 
     def _on_card_edit(self, card: _ComponentCard) -> None:
-        ws_idx = self._ws_tabs.currentIndex()
-        if not (0 <= ws_idx < len(self._workbook.worksheets)):
+        found = self._locate(card)
+        if found is None:
             return
+        _page, ws_idx, _comp_idx = found
         cols = self._available_columns()
         dlg = _ComponentEditorDialog(card.component, cols, parent=self)
         if dlg.exec() != QDialog.DialogCode.Accepted:
@@ -1226,38 +1578,51 @@ class WorkbookTab(QWidget):
         comp.channels = list(dlg.channels)
         self._mark_dirty()
         if type_changed:
-            # Body widget must be rebuilt (graph ↔ bar); also discard
-            # persisted sizes since the renderer changed.
+            # Body widget must be rebuilt (another renderer); also
+            # discard persisted sizes since the renderer changed.
             self._clear_splitter_sizes(ws_idx)
-            self._rebuild_worksheet_tabs()
-            self._ws_tabs.setCurrentIndex(ws_idx)
+            self._rebuild_worksheet_tabs(select=ws_idx)
         else:
-            card.set_channels(comp.channels)
             card.set_title(comp.title)
-            chart = card.chart()
-            if chart is not None:
-                chart.set_overlay_mode(bool(comp.options.get("overlay", True)))
-                chart.set_normalize(bool(comp.options.get("normalize", False)))
+
+            def apply() -> None:
+                card.set_channels(comp.channels)
+                card.sync_options()
+
+            self._update_card(card, apply)
             if card is self._active_card:
                 self._push_active_card_channels_to_dock()
 
     def _available_columns(self) -> list[str]:
-        """Columns exposed by the currently loaded laps (first lap wins)."""
+        """Channels a component can plot.
+
+        With laps loaded: the numeric columns of the reference lap (a
+        text column such as ``car`` or ``ctx_track`` cannot be drawn).
+        With none loaded: every channel of the registry, so a workbook
+        can be laid out before any capture is opened.
+        """
         laps = self._ordered_loaded_laps()
         if not laps:
-            return []
-        return list(laps[0].enriched.columns)
+            return list(CHANNELS)
+        df = laps[0].enriched
+        return [str(c) for c in df.columns if pd.api.types.is_numeric_dtype(df[c].dtype)]
 
     # ------------------------------------------------------------------
     # Splitter-size persistence helpers
     # ------------------------------------------------------------------
 
+    @staticmethod
+    def _sizes_group(origin: str) -> str:
+        # "/" separates groups in QSettings; a template is called
+        # "Chassis / Aero".
+        safe = origin.replace("/", "_").replace("\\", "_")
+        return f"{_SETTINGS_SIZES_PREFIX}/{safe}"
+
     def _sizes_key(self, ws_idx: int) -> str:
-        wb_name = self._workbook.name or "_"
-        return f"{_SETTINGS_SIZES_PREFIX}/{wb_name}/{ws_idx}"
+        return f"{self._sizes_group(self._origin)}/{ws_idx}"
 
     def _persist_splitter_sizes(self, ws_idx: int, sizes: list[int]) -> None:
-        if not sizes:
+        if not sizes or ws_idx < 0:
             return
         self._settings().setValue(self._sizes_key(ws_idx), ",".join(str(int(s)) for s in sizes))
 
@@ -1275,6 +1640,64 @@ class WorkbookTab(QWidget):
 
     def _clear_splitter_sizes(self, ws_idx: int) -> None:
         self._settings().remove(self._sizes_key(ws_idx))
+
+    def _stored_sizes(self, count: int) -> list[str]:
+        settings = self._settings()
+        return [str(settings.value(self._sizes_key(i), "") or "") for i in range(count)]
+
+    def _store_sizes(self, values: list[str], old_count: int) -> None:
+        settings = self._settings()
+        for i in range(max(old_count, len(values))):
+            if i < len(values) and values[i]:
+                settings.setValue(self._sizes_key(i), values[i])
+            else:
+                settings.remove(self._sizes_key(i))
+
+    def _move_persisted_sizes(self, from_index: int, to_index: int) -> None:
+        """Keep the stored heights with their worksheet after a tab drag."""
+        count = self._ws_tabs.count()
+        if not (0 <= from_index < count and 0 <= to_index < count):
+            return
+        values = self._stored_sizes(count)
+        values.insert(to_index, values.pop(from_index))
+        self._store_sizes(values, count)
+
+    def _drop_persisted_sizes(self, index: int) -> None:
+        """Forget the heights of a closed worksheet; the later ones shift."""
+        count = self._ws_tabs.count()
+        if not (0 <= index < count):
+            return
+        values = self._stored_sizes(count)
+        values.pop(index)
+        self._store_sizes(values, count)
+
+    def _copy_persisted_sizes(self, old_origin: str, new_origin: str) -> None:
+        settings = self._settings()
+        old_group = self._sizes_group(old_origin)
+        new_group = self._sizes_group(new_origin)
+        settings.remove(new_group)
+        for i in range(self._ws_tabs.count()):
+            value = settings.value(f"{old_group}/{i}", "")
+            if value:
+                settings.setValue(f"{new_group}/{i}", value)
+
+    def _purge_legacy_size_keys(self) -> None:
+        """Remove the heights stored by display name (versions <= 0.5.2).
+
+        They were never cleaned up and cannot be matched to an origin.
+        """
+        settings = self._settings()
+        settings.beginGroup(_SETTINGS_SIZES_PREFIX)
+        try:
+            stale = [
+                name
+                for name in (*settings.childGroups(), *settings.childKeys())
+                if not name.startswith((_BUILTIN_PREFIX, _USER_PREFIX))
+            ]
+            for name in stale:
+                settings.remove(name)
+        finally:
+            settings.endGroup()
 
     def _push_active_card_channels_to_dock(self) -> None:
         """Show the active card's channels in the dock. One way only.
@@ -1294,12 +1717,13 @@ class WorkbookTab(QWidget):
     def _on_channels_changed(self, channels: list[str]) -> None:
         # The user changed the selection in the channels dock — apply
         # it to the active card.
-        if self._pushing_to_dock or self._active_card is None:
+        card = self._active_card
+        if self._pushing_to_dock or card is None:
             return
         new = list(channels)
-        if new == list(self._active_card.component.channels):
+        if new == list(card.component.channels):
             return
-        self._active_card.set_channels(new)
+        self._update_card(card, lambda: card.set_channels(new))
         self._mark_dirty()
 
     # ------------------------------------------------------------------
@@ -1315,9 +1739,7 @@ class WorkbookTab(QWidget):
         self._loaded_laps = {p: lap for p, lap in self._loaded_laps.items() if p in wanted}
         if not self._requested_paths:
             self._caption.setText(tr("No laps selected"))
-            for _s, cards in self._worksheet_widgets.values():
-                for c in cards:
-                    c.set_laps([])
+            self._push_laps_to_cards([])
             return
         missing = [p for p in self._requested_paths if p not in self._loaded_laps]
         if missing:
@@ -1347,14 +1769,17 @@ class WorkbookTab(QWidget):
             8000,
         )
 
+    def _push_laps_to_cards(self, laps: list[LapTelemetry]) -> None:
+        """Hand ``laps`` to every card; one card failing stops only itself."""
+        for card in self._all_cards():
+            self._update_card(card, lambda c=card: c.set_laps(laps))
+
     def _refresh_all_cards(self) -> None:
         laps = self._ordered_loaded_laps()
         if laps:
             cols = list(laps[0].enriched.columns)
             self._signals.available_columns_changed.emit(cols)
-        for _s, cards in self._worksheet_widgets.values():
-            for c in cards:
-                c.set_laps(laps)
+        self._push_laps_to_cards(laps)
         if not laps:
             return
         if len(laps) == len(self._requested_paths):
@@ -1370,14 +1795,12 @@ class WorkbookTab(QWidget):
     def _on_external_cursor(self, x: float) -> None:
         # A chart elsewhere moved its crosshair → mirror across every
         # card in every worksheet so the whole workbook stays in lockstep.
-        for _s, cards in self._worksheet_widgets.values():
-            for c in cards:
-                c.set_cursor_x(x)
+        for card in self._all_cards():
+            card.set_cursor_x(x)
 
     def _on_external_cursor_left(self) -> None:
-        for _s, cards in self._worksheet_widgets.values():
-            for c in cards:
-                c.hide_cursor()
+        for card in self._all_cards():
+            card.hide_cursor()
 
 
 __all__ = ["WorkbookTab"]

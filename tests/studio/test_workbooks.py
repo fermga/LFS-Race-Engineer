@@ -18,14 +18,17 @@ from lfs_telemetry.studio.workbooks import (
     SCHEMA_VERSION,
     Component,
     Workbook,
+    WorkbookError,
     Worksheet,
     builtin_template,
     builtin_template_names,
     default_workbook,
-    list_user_workbooks,
+    is_builtin_template_name,
     load_workbook,
     save_user_workbook,
     save_workbook,
+    user_workbook_path,
+    workbook_filename,
 )
 
 # ---------------------------------------------------------------------------
@@ -169,11 +172,6 @@ def test_save_user_workbook_lands_in_workbooks_dir(tmp_path, monkeypatch):
     path = save_user_workbook(wb)
     assert path.parent == tmp_path
     assert path.name == "My Setup.json"
-    assert (
-        path in list_user_workbooks.__wrapped__()
-        if hasattr(list_user_workbooks, "__wrapped__")
-        else True
-    )
     assert wb_mod.list_user_workbooks() == [path]
 
 
@@ -187,3 +185,152 @@ def test_save_user_workbook_sanitises_filename(tmp_path, monkeypatch):
     assert "/" not in path.name
     assert "?" not in path.name
     assert "*" not in path.name
+
+
+# ---------------------------------------------------------------------------
+# ERR-51 (c): file names and identity
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("name", "filename"),
+    [
+        ("Suspensión", "Suspensión.json"),  # letters of any alphabet are kept
+        ("Tyres (wet)", "Tyres (wet).json"),
+        ("A/B", "A_B.json"),
+        ("A:B", "A_B.json"),
+        ("  ..x.. ", "x.json"),
+        ("", "workbook.json"),
+        ("CON", "_CON.json"),  # device names Windows reserves
+        ("nul", "_nul.json"),
+        ("com1.backup", "_com1.backup.json"),
+    ],
+)
+def test_workbook_filename(name, filename):
+    assert workbook_filename(name) == filename
+
+
+def test_workbook_filename_has_a_bounded_length():
+    assert len(workbook_filename("a" * 500)) <= 130
+
+
+def test_save_user_workbook_to_an_explicit_file(tmp_path, monkeypatch):
+    from lfs_telemetry.studio import workbooks as wb_mod
+
+    monkeypatch.setattr(wb_mod, "user_workbooks_dir", lambda: tmp_path)
+    target = tmp_path / "Copy of Mine.json"
+    wb = Workbook(name="Mine", worksheets=[Worksheet(title="t")])
+
+    assert save_user_workbook(wb, target) == target
+
+    # The file given wins over the file the name would map to.
+    assert [p.name for p in tmp_path.iterdir()] == ["Copy of Mine.json"]
+    assert user_workbook_path("Mine") == tmp_path / "Mine.json"
+
+
+@pytest.mark.parametrize(
+    ("name", "reserved"),
+    [
+        ("Default", True),
+        (" default ", True),
+        ("Chassis / Aero", True),
+        ("Chassis _ Aero", True),  # what "Chassis / Aero" becomes as a file name
+        ("Suspensión", False),
+        ("My default", False),
+    ],
+)
+def test_builtin_template_names_are_reserved(name, reserved):
+    assert is_builtin_template_name(name) is reserved
+
+
+# ---------------------------------------------------------------------------
+# ERR-51 (f): loading validates the shape of the file
+# ---------------------------------------------------------------------------
+
+
+def _component(**fields):
+    return {"name": "x", "worksheets": [{"title": "T", "components": [fields]}]}
+
+
+@pytest.mark.parametrize(
+    ("raw", "message"),
+    [
+        ({"name": "x", "worksheets": ["oops"]}, "worksheet 1 must be an object"),
+        ({"name": "x", "worksheets": {"a": 1}}, "'worksheets' must be a list"),
+        ({"name": "x", "schema_version": None, "worksheets": []}, "'schema_version'"),
+        ({"name": "x", "schema_version": "1", "worksheets": []}, "'schema_version'"),
+        ({"name": "x", "schema_version": True, "worksheets": []}, "'schema_version'"),
+        ({"name": 3, "worksheets": []}, "'name' must be text"),
+        (_component(type="graph", title="c", channels="abc"), "'channels' must be a list"),
+        (_component(type="graph", title="c", channels=[1, 2]), "'channels' must be a list"),
+        (_component(type="graph", title="c", options=[1]), "'options' must be an object"),
+        (_component(title="no type"), "'type' must be text"),
+        ({"name": "x", "worksheets": [{"title": "T", "components": ["c"]}]}, "must be an object"),
+        ({"name": "x", "worksheets": [{"title": "T", "components": 5}]}, "'components'"),
+        ([1, 2], "a workbook must be an object"),
+    ],
+)
+def test_a_malformed_workbook_is_rejected_with_a_message(raw, message):
+    with pytest.raises(WorkbookError) as excinfo:
+        Workbook.from_dict(raw)
+    assert message in str(excinfo.value)
+
+
+def test_text_is_not_taken_for_a_list_of_channels():
+    # "abc" used to load as the three channels 'a', 'b' and 'c'.
+    with pytest.raises(WorkbookError) as excinfo:
+        Workbook.from_dict(_component(type="graph", title="Speed", channels="abc"))
+    assert "worksheet 1 'T', component 1" in str(excinfo.value)
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("{not json", "is not valid JSON"),
+        ("[1, 2]", "is not a workbook"),
+        ('{"name": "x", "worksheets": ["oops"]}', "worksheet 1 must be an object"),
+    ],
+)
+def test_load_workbook_names_the_file_and_the_problem(tmp_path: Path, text, message):
+    path = tmp_path / "Broken.json"
+    path.write_text(text, encoding="utf-8")
+
+    with pytest.raises(WorkbookError) as excinfo:
+        load_workbook(path)
+
+    assert "Broken.json" in str(excinfo.value)
+    assert message in str(excinfo.value)
+
+
+def test_load_workbook_reports_a_missing_file(tmp_path: Path):
+    with pytest.raises(WorkbookError) as excinfo:
+        load_workbook(tmp_path / "gone.json")
+    assert "gone.json" in str(excinfo.value)
+
+
+def test_a_loaded_workbook_carries_the_current_schema_version():
+    wb = Workbook.from_dict({"name": "old", "worksheets": []})  # no version: an old file
+    assert wb.schema_version == SCHEMA_VERSION
+    assert wb.to_dict()["schema_version"] == SCHEMA_VERSION
+
+
+def test_duplicate_component_ids_are_made_unique():
+    block = {"type": "graph", "title": "a", "id": "same"}
+    wb = Workbook.from_dict(
+        {
+            "name": "x",
+            "worksheets": [
+                {"title": "one", "components": [dict(block), dict(block)]},
+                {"title": "two", "components": [dict(block)]},
+            ],
+        }
+    )
+    ids = [c.id for ws in wb.worksheets for c in ws.components]
+    assert ids[0] == "same"
+    assert len(set(ids)) == 3
+
+
+def test_an_unknown_component_type_is_skipped_not_fatal():
+    # A workbook saved by a newer version still opens.
+    wb = Workbook.from_dict(_component(type="hologram", title="future", channels=["speed_ms"]))
+    assert wb.worksheets[0].components == []

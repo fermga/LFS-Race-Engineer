@@ -609,8 +609,10 @@ class MultiChannelChart(QWidget):
                 for lap_idx, lap in enumerate(self._laps):
                     try:
                         xs, ys = self._cache.xy_decimated(lap, col, kind)
-                    except KeyError:
-                        continue  # column missing on this lap
+                    except (KeyError, TypeError):
+                        # Column missing on this lap, or not numeric:
+                        # no trace, and the other traces still draw.
+                        continue
                     if xs.size == 0:
                         continue
                     if self._normalize:

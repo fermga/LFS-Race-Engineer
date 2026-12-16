@@ -32,13 +32,21 @@ def lap_x_array(lap, axis_kind: str) -> np.ndarray:
 
 
 def lap_y_array(lap, column: str) -> np.ndarray:
-    """Return one channel's values aligned with ``lap_x_array``."""
+    """Return one channel's values (float) aligned with ``lap_x_array``.
+
+    Raises ``KeyError`` if the lap has no such column and ``TypeError``
+    if the column is not numeric (``car``, ``ctx_track``…): a text
+    column cannot be drawn as a trace.
+    """
     idx, _, _ = _unwrapped_lap_arrays(lap)
     df = lap.enriched
     if column not in df.columns:
         raise KeyError(column)
-    series = df[column].to_numpy()
-    return series[idx]
+    try:
+        values = df[column].to_numpy(dtype=float, na_value=np.nan)
+    except (TypeError, ValueError) as exc:
+        raise TypeError(f"channel {column!r} is not numeric") from exc
+    return values[idx]
 
 
 class LapArrayCache:

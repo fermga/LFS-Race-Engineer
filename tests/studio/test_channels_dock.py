@@ -34,6 +34,7 @@ from tests.studio._workbook_fixtures import (
     all_cards,
     channels_snapshot,
     deliver_laps,
+    forbid_modal_dialogs,
     make_lap,
 )
 
@@ -41,6 +42,14 @@ from tests.studio._workbook_fixtures import (
 @pytest.fixture(scope="module")
 def qapp():
     return create_app([sys.argv[0]])
+
+
+@pytest.fixture(autouse=True)
+def _no_unanswered_dialogs(monkeypatch):
+    """An unexpected modal dialog fails the test instead of hanging the run."""
+    opened = forbid_modal_dialogs(monkeypatch)
+    yield
+    assert opened == []
 
 
 @pytest.fixture

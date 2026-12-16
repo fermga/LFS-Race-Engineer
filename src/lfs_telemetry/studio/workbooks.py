@@ -23,6 +23,17 @@ Path is resolved via :func:`user_workbooks_dir`, which uses
 setting. A handful of read-only **built-in templates** ship inside the
 package (see :func:`builtin_templates`); the user can clone any of them
 into the writable dir to start tweaking.
+
+A saved workbook is identified by its **file**, not by the ``name``
+written inside it: the display name is the file stem. Names that are not
+valid file names are adjusted when saving (:func:`workbook_filename`),
+and the names of the built-in templates are reserved
+(:func:`is_builtin_template_name`), so the list never shows two entries
+that look the same.
+
+Loading validates the shape of the file. Anything that is not a workbook
+raises :class:`WorkbookError` with a message for the user; a component
+of a type this version does not know is skipped so the rest still opens.
 """
 
 from __future__ import annotations
@@ -30,6 +41,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import unicodedata
 import uuid
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
@@ -59,6 +71,13 @@ COMPONENT_TYPES: tuple[str, ...] = (
 # Hard cap on channels per component: above this the chart stack
 # degrades. The channels dock and the component editor both enforce it.
 MAX_CHANNELS_PER_COMPONENT = 8
+
+
+class WorkbookError(ValueError):
+    """A workbook file that cannot be used: unreadable, not JSON, wrong shape.
+
+    The message is written for the user and names what is wrong.
+    """
 
 
 # ---------------------------------------------------------------------------
@@ -97,13 +116,44 @@ class Component:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, raw: dict[str, Any]) -> Component:
+    def from_dict(cls, raw: dict[str, Any], *, where: str = "component") -> Component:
+        """Build a component from parsed JSON, checking every field's type.
+
+        ``where`` locates the component in error messages. Raises
+        :class:`WorkbookError` for a malformed entry and ``ValueError``
+        for a well-formed one of an unknown ``type``.
+        """
+        if not isinstance(raw, dict):
+            raise WorkbookError(f"{where} must be an object, not {_kind(raw)}")
+        ctype = raw.get("type")
+        if not isinstance(ctype, str):
+            raise WorkbookError(f"{where}: 'type' must be text, not {_kind(ctype)}")
+        title = raw.get("title")
+        if title is None:
+            title = ""
+        if not isinstance(title, str):
+            raise WorkbookError(f"{where}: 'title' must be text, not {_kind(title)}")
+        channels = raw.get("channels")
+        if channels is None:
+            channels = []
+        # A string is iterable: without this check "abc" loads as the
+        # three channels 'a', 'b' and 'c'.
+        if not isinstance(channels, list) or not all(isinstance(c, str) for c in channels):
+            raise WorkbookError(f"{where}: 'channels' must be a list of channel names")
+        options = raw.get("options")
+        if options is None:
+            options = {}
+        if not isinstance(options, dict):
+            raise WorkbookError(f"{where}: 'options' must be an object, not {_kind(options)}")
+        ident = raw.get("id")
+        if ident is not None and not isinstance(ident, str):
+            raise WorkbookError(f"{where}: 'id' must be text, not {_kind(ident)}")
         return cls(
-            type=str(raw["type"]),
-            title=str(raw.get("title", "")),
-            channels=list(raw.get("channels", []) or []),
-            options=dict(raw.get("options", {}) or {}),
-            id=str(raw.get("id") or _new_id()),
+            type=ctype,
+            title=title,
+            channels=list(channels),
+            options=dict(options),
+            id=ident or _new_id(),
         )
 
 
@@ -121,18 +171,34 @@ class Worksheet:
         }
 
     @classmethod
-    def from_dict(cls, raw: dict[str, Any]) -> Worksheet:
+    def from_dict(cls, raw: dict[str, Any], *, where: str = "worksheet") -> Worksheet:
+        """Build a worksheet from parsed JSON.
+
+        A malformed entry raises :class:`WorkbookError`. A component of a
+        type this version does not know is skipped with a warning, so a
+        workbook saved by a newer version still opens.
+        """
+        if not isinstance(raw, dict):
+            raise WorkbookError(f"{where} must be an object, not {_kind(raw)}")
+        title = raw.get("title")
+        if title is None:
+            title = ""
+        if not isinstance(title, str):
+            raise WorkbookError(f"{where}: 'title' must be text, not {_kind(title)}")
+        entries = raw.get("components")
+        if entries is None:
+            entries = []
+        if not isinstance(entries, list):
+            raise WorkbookError(f"{where}: 'components' must be a list, not {_kind(entries)}")
         comps: list[Component] = []
-        for entry in raw.get("components", []) or []:
-            try:
-                comps.append(Component.from_dict(entry))
-            except (KeyError, TypeError, ValueError) as exc:
-                logger.warning(
-                    "Skipping invalid component on worksheet %r: %s",
-                    raw.get("title"),
-                    exc,
-                )
-        return cls(title=str(raw.get("title", "")), components=comps)
+        for number, entry in enumerate(entries, start=1):
+            spot = f"{where} {title!r}, component {number}"
+            ctype = entry.get("type") if isinstance(entry, dict) else None
+            if isinstance(ctype, str) and ctype not in COMPONENT_TYPES:
+                logger.warning("Skipping %s: unknown component type %r", spot, ctype)
+                continue
+            comps.append(Component.from_dict(entry, where=spot))
+        return cls(title=title, components=comps)
 
 
 @dataclass
@@ -152,37 +218,113 @@ class Workbook:
 
     @classmethod
     def from_dict(cls, raw: dict[str, Any]) -> Workbook:
-        version = int(raw.get("schema_version", 1))
+        """Build a workbook from parsed JSON, or raise :class:`WorkbookError`.
+
+        The result always carries the current ``SCHEMA_VERSION``: an
+        older file is converted in memory and written back as current.
+        """
+        if not isinstance(raw, dict):
+            raise WorkbookError(f"a workbook must be an object, not {_kind(raw)}")
+        version = raw.get("schema_version", 1)
+        # bool is an int in Python; "true" is not a version number.
+        if isinstance(version, bool) or not isinstance(version, int) or version < 1:
+            raise WorkbookError(f"'schema_version' must be a whole number from 1, not {version!r}")
         if version > SCHEMA_VERSION:
-            raise ValueError(
+            raise WorkbookError(
                 f"workbook schema_version {version} is newer than "
                 f"supported {SCHEMA_VERSION}; please upgrade the app"
             )
-        return cls(
-            name=str(raw.get("name", "")),
-            worksheets=[Worksheet.from_dict(w) for w in raw.get("worksheets", []) or []],
-            schema_version=version,
-        )
+        name = raw.get("name")
+        if name is None:
+            name = ""
+        if not isinstance(name, str):
+            raise WorkbookError(f"'name' must be text, not {_kind(name)}")
+        sheets = raw.get("worksheets")
+        if sheets is None:
+            sheets = []
+        if not isinstance(sheets, list):
+            raise WorkbookError(f"'worksheets' must be a list, not {_kind(sheets)}")
+        worksheets = [
+            Worksheet.from_dict(entry, where=f"worksheet {number}")
+            for number, entry in enumerate(sheets, start=1)
+        ]
+        # Ids identify a component; a copy-pasted block must not share one.
+        seen: set[str] = set()
+        for sheet in worksheets:
+            for comp in sheet.components:
+                while comp.id in seen:
+                    comp.id = _new_id()
+                seen.add(comp.id)
+        return cls(name=name, worksheets=worksheets, schema_version=SCHEMA_VERSION)
+
+
+def _kind(value: object) -> str:
+    """Plain-language JSON type of ``value`` for error messages."""
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "true/false"
+    if isinstance(value, (int, float)):
+        return "a number"
+    if isinstance(value, str):
+        return "text"
+    if isinstance(value, list):
+        return "a list"
+    if isinstance(value, dict):
+        return "an object"
+    return type(value).__name__
 
 
 # ---------------------------------------------------------------------------
 # JSON I/O
 # ---------------------------------------------------------------------------
 
-_SAFE_NAME = re.compile(r"[^A-Za-z0-9._\- ]+")
+# Characters no Windows file name may contain, plus control characters.
+# Letters of any alphabet are kept: "Suspensión" stays "Suspensión".
+_UNSAFE_FILENAME_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]+')
+# Device names Windows reserves, with or without an extension.
+_RESERVED_STEMS = frozenset(
+    {"CON", "PRN", "AUX", "NUL"}
+    | {f"COM{i}" for i in range(1, 10)}
+    | {f"LPT{i}" for i in range(1, 10)}
+)
+_MAX_STEM_LENGTH = 120
 
 
-def _safe_filename(name: str) -> str:
-    cleaned = _SAFE_NAME.sub("_", name).strip(" .") or "workbook"
-    return cleaned + ".json"
+def workbook_filename(name: str) -> str:
+    """File name (``<stem>.json``) under which a workbook called ``name`` is saved.
+
+    The stem is ``name`` with the characters a file name cannot hold
+    replaced by ``_``; it is also the display name of the saved workbook.
+    """
+    stem = unicodedata.normalize("NFC", name)
+    stem = _UNSAFE_FILENAME_CHARS.sub("_", stem).strip(" .")[:_MAX_STEM_LENGTH].strip(" .")
+    if not stem:
+        stem = "workbook"
+    if stem.split(".")[0].upper() in _RESERVED_STEMS:
+        stem = f"_{stem}"
+    return stem + ".json"
 
 
 def load_workbook(path: Path) -> Workbook:
-    """Parse a workbook JSON file into a :class:`Workbook` instance."""
-    raw = json.loads(Path(path).read_text(encoding="utf-8"))
-    if not isinstance(raw, dict):
-        raise ValueError(f"workbook file {path} is not a JSON object")
-    return Workbook.from_dict(raw)
+    """Parse a workbook JSON file into a :class:`Workbook` instance.
+
+    Raises :class:`WorkbookError` when the file cannot be read, is not
+    JSON or does not have the shape of a workbook.
+    """
+    path = Path(path)
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise WorkbookError(f"{path.name} cannot be read: {exc}") from exc
+    try:
+        raw = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise WorkbookError(f"{path.name} is not valid JSON: {exc}") from exc
+    try:
+        return Workbook.from_dict(raw)
+    except WorkbookError as exc:
+        raise WorkbookError(f"{path.name} is not a workbook: {exc}") from exc
 
 
 def save_workbook(workbook: Workbook, path: Path) -> None:
@@ -212,9 +354,19 @@ def list_user_workbooks() -> list[Path]:
     return sorted(p for p in folder.glob("*.json") if p.is_file())
 
 
-def save_user_workbook(workbook: Workbook) -> Path:
-    """Save *workbook* under the user dir using its ``name`` as filename."""
-    target = user_workbooks_dir() / _safe_filename(workbook.name)
+def user_workbook_path(name: str) -> Path:
+    """Where a user workbook called ``name`` is (or would be) stored."""
+    return user_workbooks_dir() / workbook_filename(name)
+
+
+def save_user_workbook(workbook: Workbook, path: Path | None = None) -> Path:
+    """Save *workbook* under the user dir and return the file written.
+
+    ``path`` is the file the workbook was loaded from; pass it to save
+    back to that same file whatever ``workbook.name`` says. Without it
+    the file is derived from the name (:func:`user_workbook_path`).
+    """
+    target = Path(path) if path is not None else user_workbook_path(workbook.name)
     save_workbook(workbook, target)
     return target
 
@@ -409,6 +561,20 @@ def builtin_template_names() -> list[str]:
     return list(_default_workbook_factories().keys())
 
 
+def is_builtin_template_name(name: str) -> bool:
+    """True if a user workbook called ``name`` would pass for a template.
+
+    Compared without regard to case, and also after the adjustment a
+    file name goes through, so "default" and "Chassis _ Aero" count.
+    """
+    wanted = name.strip().casefold()
+    wanted_file = workbook_filename(name).casefold()
+    return any(
+        wanted == builtin.casefold() or wanted_file == workbook_filename(builtin).casefold()
+        for builtin in builtin_template_names()
+    )
+
+
 def builtin_template(name: str) -> Workbook:
     """Return a fresh copy of the built-in template called *name*."""
     factories = _default_workbook_factories()
@@ -430,13 +596,17 @@ __all__ = [
     "SCHEMA_VERSION",
     "Component",
     "Workbook",
+    "WorkbookError",
     "Worksheet",
     "builtin_template",
     "builtin_template_names",
     "default_workbook",
+    "is_builtin_template_name",
     "list_user_workbooks",
     "load_workbook",
     "save_user_workbook",
     "save_workbook",
+    "user_workbook_path",
     "user_workbooks_dir",
+    "workbook_filename",
 ]

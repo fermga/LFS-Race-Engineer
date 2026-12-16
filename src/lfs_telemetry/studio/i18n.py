@@ -417,6 +417,30 @@ _ES: dict[str, str] = {
     "Overwrite it?": "Ya existe un preajuste llamado \u2018{name}\u2019. \u00bfSobrescribirlo?",
     "Delete preset?": "\u00bfEliminar preajuste?",
     "Delete preset \u2018{name}\u2019?": "\u00bfEliminar el preajuste \u2018{name}\u2019?",
+    # --- Workbook tab (Telemetry) --------------------------------------
+    "XY scatter": "Dispersión XY",
+    "X channel": "Canal X",
+    "Y channel": "Canal Y",
+    "An XY scatter needs one channel for each axis.": "Una dispersión XY necesita un canal "
+    "para cada eje.",
+    "‘{kind}’ components cannot be shown by this version.": "Esta versión no puede "
+    "mostrar componentes de tipo ‘{kind}’.",
+    "This component could not be updated: {error}": "No se pudo actualizar este componente: {error}",
+    "Component ‘{title}’ could not be updated: {error}": "No se pudo actualizar el "
+    "componente ‘{title}’: {error}",
+    "Save the workbook to its file. A template is saved as a new workbook.": "Guarda el libro de "
+    "trabajo en su archivo. Una plantilla se guarda como un libro nuevo.",
+    "Save a copy of the workbook under another name.": "Guarda una copia del libro de trabajo "
+    "con otro nombre.",
+    "The workbook ‘{file}’ could not be opened and was left untouched "
+    "({err}). The Default template is shown instead.": "No se pudo abrir el libro de trabajo "
+    "‘{file}’ y se ha dejado intacto ({err}). En su lugar se muestra la plantilla "
+    "Default.",
+    "{n} (copy)": "{n} (copia)",
+    "‘{n}’ is the name of a built-in template. Choose another name.": "‘{n}’ es "
+    "el nombre de una plantilla integrada. Elige otro nombre.",
+    "A workbook named ‘{n}’ already exists. Replace it?": "Ya existe un libro de trabajo "
+    "llamado ‘{n}’. ¿Reemplazarlo?",
     # --- Captures dock ------------------------------------------------
     "Filter (file, car, track)\u2026": "Filtrar (archivo, coche, circuito)\u2026",
     "Refresh": "Refrescar",

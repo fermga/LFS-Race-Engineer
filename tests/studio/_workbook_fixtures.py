@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from PySide6.QtCore import QObject, Signal
+from PySide6.QtWidgets import QDialog, QFileDialog, QInputDialog, QMessageBox
 
 from lfs_telemetry.telemetry.car_calibration import CarSpec
 from lfs_telemetry.telemetry.channels import CHANNELS
@@ -86,3 +87,38 @@ def all_cards(tab) -> list:
 def channels_snapshot(tab) -> list[list[list[str]]]:
     """The channel lists of the tab's workbook: worksheets > components."""
     return [[list(c.channels) for c in ws.components] for ws in tab._workbook.worksheets]
+
+
+_MODAL_ENTRY_POINTS = (
+    (QDialog, ("exec",)),
+    (QInputDialog, ("getText",)),
+    (QMessageBox, ("question", "warning", "information", "critical")),
+    (QFileDialog, ("getSaveFileName", "getOpenFileName", "getExistingDirectory")),
+)
+
+
+def forbid_modal_dialogs(monkeypatch) -> list[str]:
+    """Make every modal dialog raise instead of waiting for an answer.
+
+    Off-screen nobody can answer a dialog, so an unexpected one hangs the
+    whole run. A test that expects a dialog patches that entry point
+    again with its scripted answer. Returns the list of dialogs that were
+    opened without being expected: check it is empty at teardown, because
+    an exception raised inside a Qt slot does not reach the test.
+    """
+    opened: list[str] = []
+
+    def guard(label: str):
+        def unexpected(*_args, **_kwargs):
+            opened.append(label)
+            raise AssertionError(f"unexpected modal dialog: {label}")
+
+        return unexpected
+
+    for cls, names in _MODAL_ENTRY_POINTS:
+        for name in names:
+            label = f"{cls.__name__}.{name}"
+            # ``exec`` is an instance method; the rest are static.
+            patched = guard(label) if name == "exec" else staticmethod(guard(label))
+            monkeypatch.setattr(cls, name, patched)
+    return opened

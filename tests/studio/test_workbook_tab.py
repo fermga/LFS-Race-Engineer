@@ -14,6 +14,7 @@ pytest.importorskip("pyqtgraph")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from lfs_telemetry.studio.app import create_app
+from lfs_telemetry.studio.i18n import _ES, tr
 from lfs_telemetry.studio.models import LapLoader
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.widgets.workbook_tab import (
@@ -23,14 +24,30 @@ from lfs_telemetry.studio.widgets.workbook_tab import (
 )
 from lfs_telemetry.studio.workbooks import (
     Component,
+    Workbook,
     Worksheet,
     builtin_template_names,
+)
+from tests.studio._workbook_fixtures import (
+    FakeLoader,
+    all_cards,
+    deliver_laps,
+    forbid_modal_dialogs,
+    make_lap,
 )
 
 
 @pytest.fixture(scope="module")
 def qapp():
     return create_app([sys.argv[0]])
+
+
+@pytest.fixture(autouse=True)
+def _no_unanswered_dialogs(monkeypatch):
+    """An unexpected modal dialog fails the test instead of hanging the run."""
+    opened = forbid_modal_dialogs(monkeypatch)
+    yield
+    assert opened == []
 
 
 @pytest.fixture
@@ -44,6 +61,19 @@ def tab(qapp, tmp_path, monkeypatch):
     loader = LapLoader(bus)
     tab = WorkbookTab(loader, bus)
     yield tab
+    tab.deleteLater()
+
+
+@pytest.fixture
+def studio_tab(qapp, tmp_path, monkeypatch):
+    """A tab whose laps the test delivers by hand: ``(tab, bus, loader)``."""
+    from lfs_telemetry.studio import workbooks as wb_mod
+
+    monkeypatch.setattr(wb_mod, "user_workbooks_dir", lambda: tmp_path)
+    bus = SignalBus()
+    loader = FakeLoader()
+    tab = WorkbookTab(loader, bus)
+    yield tab, bus, loader
     tab.deleteLater()
 
 
@@ -347,24 +377,36 @@ def test_channels_changed_marks_dirty(tab):
     assert tab._dirty is False
 
 
-def test_save_workbook_clears_dirty(tab, monkeypatch):
-    # Force the workbook to look like a user file so _save_workbook
-    # overwrites silently without prompting.
-    from lfs_telemetry.studio.widgets import workbook_tab as wt_mod
+def _open_user_workbook(tab, name: str) -> Path:
+    """Save a small user workbook called ``name`` and open it in ``tab``."""
+    from lfs_telemetry.studio import workbooks as wb_mod
 
-    saved: list = []
+    path = wb_mod.save_user_workbook(Workbook(name=name, worksheets=[Worksheet(title="before")]))
+    tab._reload_workbook_combo()
+    tab._wb_combo.setCurrentIndex(tab._wb_combo.findData(f"user:{path.name}"))
+    assert tab._origin == f"user:{path.name}"
+    return path
+
+
+def test_save_workbook_clears_dirty(tab, monkeypatch):
+    # A workbook that lives in a user file is written back to that
+    # file, without asking for a name.
+    from PySide6.QtWidgets import QInputDialog
+
+    from lfs_telemetry.studio import workbooks as wb_mod
+
+    path = _open_user_workbook(tab, "test_wb")
     monkeypatch.setattr(
-        wt_mod,
-        "save_user_workbook",
-        lambda wb: saved.append(wb) or Path("dummy.json"),
+        QInputDialog,
+        "getText",
+        staticmethod(lambda *a, **k: pytest.fail("Save must not ask for a name")),
     )
-    tab._workbook.name = "test_wb"
-    tab._workbook_origin = ("user", "test_wb.json")
+    tab._workbook.worksheets[0].title = "after"
     tab._mark_dirty()
     ok = tab._save_workbook(prompt_name=False)
     assert ok is True
     assert tab._dirty is False
-    assert len(saved) == 1
+    assert wb_mod.load_workbook(path).worksheets[0].title == "after"
 
 
 def test_flush_on_close_cancel_aborts(tab):
@@ -419,16 +461,11 @@ def test_flush_on_close_clean_is_noop(tab):
 def test_confirm_discard_save_path(tab, monkeypatch):
     from PySide6.QtWidgets import QMessageBox
 
+    from lfs_telemetry.studio import workbooks as wb_mod
     from lfs_telemetry.studio.widgets import workbook_tab as wt_mod
 
-    saved: list = []
-    monkeypatch.setattr(
-        wt_mod,
-        "save_user_workbook",
-        lambda wb: saved.append(wb) or Path("dummy.json"),
-    )
-    tab._workbook.name = "confirm_wb"
-    tab._workbook_origin = ("user", "confirm_wb.json")
+    path = _open_user_workbook(tab, "confirm_wb")
+    tab._workbook.worksheets[0].title = "after"
     tab._mark_dirty()
 
     original = wt_mod.QMessageBox.question
@@ -440,4 +477,263 @@ def test_confirm_discard_save_path(tab, monkeypatch):
 
     assert ok is True
     assert tab._dirty is False
-    assert len(saved) == 1
+    assert wb_mod.load_workbook(path).worksheets[0].title == "after"
+
+
+# ---------------------------------------------------------------------------
+# ERR-51 (a): dragging a worksheet tab
+# ---------------------------------------------------------------------------
+
+
+def _tab_titles(tab) -> list[str]:
+    return [tab._ws_tabs.tabText(i) for i in range(tab._ws_tabs.count())]
+
+
+def _model_titles(tab) -> list[str]:
+    return [ws.title for ws in tab._workbook.worksheets]
+
+
+def test_dragging_a_worksheet_tab_reorders_the_workbook(tab, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+
+    before = _model_titles(tab)
+    assert _tab_titles(tab) == before and len(before) >= 4
+
+    tab._ws_tabs.tabBar().moveTab(0, 2)  # what a drag does
+
+    moved = [before[1], before[2], before[0], *before[3:]]
+    assert _tab_titles(tab) == moved
+    assert _model_titles(tab) == moved, "the model must follow the tab bar"
+    assert tab._dirty is True
+
+    # "+ Graph" goes to the worksheet on screen ...
+    tab._ws_tabs.setCurrentIndex(0)
+    tab._add_component(kind="graph")
+    shown = tab._workbook.worksheets[0]
+    assert shown.title == moved[0]
+    assert shown.components[-1].title == tr("New graph")
+    assert tab._ws_tabs.currentIndex() == 0
+
+    # ... and the close button removes the worksheet it sits on.
+    asked: list[str] = []
+
+    def question(_parent, _title, text, *_a, **_k):
+        asked.append(text)
+        return QMessageBox.StandardButton.Yes
+
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(question))
+    tab._on_close_worksheet(2)
+    assert before[0] in asked[0], "the question names the worksheet being closed"
+    assert _model_titles(tab) == [moved[0], moved[1], *moved[3:]]
+    assert _tab_titles(tab) == _model_titles(tab)
+
+
+def test_card_actions_still_work_after_a_tab_drag(tab):
+    tab._ws_tabs.tabBar().moveTab(0, 1)
+    tab._ws_tabs.setCurrentIndex(1)
+    cards = tab._worksheet_widgets[1][1]
+    first, second = cards[0].component, cards[1].component
+
+    tab._on_card_move(cards[0], +1)
+
+    assert tab._workbook.worksheets[1].components[:2] == [second, first]
+    assert tab._ws_tabs.currentIndex() == 1
+
+
+def test_splitter_heights_follow_a_dragged_worksheet(tab):
+    n_first = len(tab._worksheet_widgets[0][1])
+    sizes = [130, 250] + [100] * (n_first - 2)
+    tab._persist_splitter_sizes(0, sizes)
+
+    tab._ws_tabs.tabBar().moveTab(0, 2)
+
+    assert tab._restore_splitter_sizes(2, n_first) == sizes
+    n_now_first = len(tab._worksheet_widgets[0][1])
+    assert tab._restore_splitter_sizes(0, n_now_first) == [100] * n_now_first
+
+
+def test_closing_a_worksheet_shifts_the_stored_heights(tab, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+
+    n_second = len(tab._worksheet_widgets[1][1])
+    sizes = [90, 210] + [100] * (n_second - 2)
+    tab._persist_splitter_sizes(1, sizes)
+    monkeypatch.setattr(
+        QMessageBox, "question", staticmethod(lambda *a, **k: QMessageBox.StandardButton.Yes)
+    )
+
+    tab._on_close_worksheet(0)
+
+    assert tab._restore_splitter_sizes(0, n_second) == sizes
+
+
+# ---------------------------------------------------------------------------
+# ERR-51 (d): options changed on the card
+# ---------------------------------------------------------------------------
+
+
+def test_card_option_boxes_mark_the_workbook_dirty(tab):
+    card = next(c for c in all_cards(tab) if c.component.type == "graph")
+    assert tab._dirty is False
+
+    card._chk_overlay.setChecked(not card._chk_overlay.isChecked())
+
+    assert tab._dirty is True
+    assert tab._save_btn.text().endswith("•")
+
+
+def test_an_edit_in_the_dialog_reaches_the_card_header(tab, monkeypatch):
+    from PySide6.QtWidgets import QDialog
+
+    card = next(c for c in all_cards(tab) if c.component.type == "graph")
+    assert card._chk_overlay.isChecked() is True
+    assert card._chk_normalize.isChecked() is False
+
+    def accept(dialog) -> QDialog.DialogCode:
+        dialog._chk_overlay.setChecked(False)
+        dialog._chk_normalize.setChecked(True)
+        return QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(_ComponentEditorDialog, "exec", accept)
+    tab._on_card_edit(card)
+
+    assert card.component.options == {"overlay": False, "normalize": True}
+    assert card._chk_overlay.isChecked() is False
+    assert card._chk_normalize.isChecked() is True
+    assert card.chart()._overlay is False
+    assert card.chart()._normalize is True
+
+
+# ---------------------------------------------------------------------------
+# ERR-51 (e): component types, channel lists, one card failing
+# ---------------------------------------------------------------------------
+
+
+def test_editing_the_gg_card_keeps_it_an_xy_component(tab, monkeypatch):
+    from PySide6.QtWidgets import QDialog
+
+    card = next(c for c in all_cards(tab) if c.component.type == "xy")
+    assert card.component.channels == ["accel_y", "accel_x"]
+
+    dlg = _ComponentEditorDialog(card.component, ["accel_x", "accel_y", "speed_ms"])
+    assert dlg.type == "xy"
+    assert dlg.channels == ["accel_y", "accel_x"]  # X first, as in the card
+
+    # Pressing OK without touching anything must change nothing.
+    monkeypatch.setattr(_ComponentEditorDialog, "exec", lambda _self: QDialog.DialogCode.Accepted)
+    tab._on_card_edit(card)
+    assert card.component.type == "xy"
+    assert card.component.channels == ["accel_y", "accel_x"]
+    assert any(c is card for c in all_cards(tab)), "same type: the card is not rebuilt"
+
+
+def test_the_editor_builds_an_xy_from_one_channel_per_axis(qapp):
+    comp = Component(type="graph", title="g", channels=["throttle"], options={"overlay": True})
+    dlg = _ComponentEditorDialog(comp, ["throttle", "brake", "speed_ms"])
+
+    dlg._type_combo.setCurrentIndex(dlg._type_combo.findData("xy"))
+    dlg._x_combo.setCurrentIndex(dlg._x_combo.findData("speed_ms"))
+    dlg._y_combo.setCurrentIndex(dlg._y_combo.findData("brake"))
+
+    assert dlg.type == "xy"
+    assert dlg.channels == ["speed_ms", "brake"]
+    assert dlg.options["x"] == "speed_ms" and dlg.options["y"] == "brake"
+
+
+def test_the_editor_keeps_a_type_nothing_draws_yet(qapp):
+    comp = Component(type="histogram", title="h", channels=["speed_ms"])
+    dlg = _ComponentEditorDialog(comp, ["speed_ms", "rpm"])
+
+    assert dlg.type == "histogram"
+    assert dlg.channels == ["speed_ms"]
+
+
+def test_text_columns_are_not_offered_as_channels(studio_tab):
+    tab, bus, loader = studio_tab
+    # No lap loaded: the registry, so a workbook can be laid out offline.
+    assert "speed_ms" in tab._available_columns()
+
+    lap = make_lap(columns=["throttle", "brake"], extra={"car": "XFG", "ctx_track": "BL1"})
+    deliver_laps(bus, loader, [lap])
+
+    offered = tab._available_columns()
+    assert {"throttle", "brake", "speed_ms"} <= set(offered)
+    assert "car" not in offered and "ctx_track" not in offered
+
+
+def test_a_text_channel_on_a_card_does_not_stop_the_other_cards(studio_tab):
+    tab, bus, loader = studio_tab
+    cards = all_cards(tab)
+    first = cards[0]
+    first.set_channels(["car", "throttle"])  # e.g. saved by an older version
+    # Long enough to go through every code path of the trace builder.
+    lap = make_lap(n=7000, extra={"car": "XFG"})
+
+    deliver_laps(bus, loader, [lap])
+
+    for card in cards:
+        assert card.error() is None
+        if card.chart() is not None:
+            assert card.chart()._laps == [lap], card.component.title
+
+
+def test_one_failing_card_does_not_block_the_others(studio_tab, monkeypatch):
+    tab, bus, loader = studio_tab
+    cards = all_cards(tab)
+    bad = cards[0]
+    healthy = bad.set_laps
+
+    def boom(_laps):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(bad, "set_laps", boom)
+    messages: list[str] = []
+    bus.status_message.connect(lambda text, _ms: messages.append(text))
+    lap = make_lap()
+
+    deliver_laps(bus, loader, [lap])
+
+    assert bad.error() == "boom"
+    assert not bad._error_lbl.isHidden()
+    assert "boom" in bad._error_lbl.toolTip()
+    for card in cards[1:]:
+        assert card.error() is None
+        if card.chart() is not None:
+            assert card.chart()._laps == [lap], card.component.title
+    assert len(messages) == 1, "said once, not on every lap event"
+
+    # Once the card works again the marker goes away.
+    monkeypatch.setattr(bad, "set_laps", healthy)
+    loader.lap_loaded.emit(lap.source_path, lap)
+    assert bad.error() is None
+    assert bad._error_lbl.isHidden()
+
+
+def test_the_xy_card_draws_one_cloud_per_lap(studio_tab):
+    tab, bus, loader = studio_tab
+    card = next(c for c in all_cards(tab) if c.component.type == "xy")
+    assert card.xy_panel() is not None, "the G-G card is a real plot, not a placeholder"
+
+    deliver_laps(bus, loader, [make_lap("a.csv"), make_lap("b.csv", seed=1)])
+
+    assert card.xy_panel().point_counts() == [600, 600]
+
+
+def test_err51_strings_have_spanish_entries():
+    for text in (
+        "XY scatter",
+        "X channel",
+        "Y channel",
+        "An XY scatter needs one channel for each axis.",
+        "\u2018{kind}\u2019 components cannot be shown by this version.",
+        "This component could not be updated: {error}",
+        "Component \u2018{title}\u2019 could not be updated: {error}",
+        "Save the workbook to its file. A template is saved as a new workbook.",
+        "Save a copy of the workbook under another name.",
+        "The workbook \u2018{file}\u2019 could not be opened and was left untouched "
+        "({err}). The Default template is shown instead.",
+        "{n} (copy)",
+        "\u2018{n}\u2019 is the name of a built-in template. Choose another name.",
+        "A workbook named \u2018{n}\u2019 already exists. Replace it?",
+    ):
+        assert text in _ES, text
