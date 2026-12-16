@@ -244,7 +244,24 @@ _ES: dict[str, str] = {
     "parchearlas autom\u00e1ticamente o copia el fragmento a mano.",
     # --- Dampers tab --------------------------------------------------
     "Damper velocity {corner}": "Velocidad amortiguador {corner}",
-    "samples": "muestras",
+    "% of samples": "% de las muestras",
+    "← rebound  ·  damper speed [mm/s]  ·  bump →": "← extensión  ·  "
+    "velocidad del amortiguador [mm/s]  ·  compresión →",
+    "Rebound": "Extensión",
+    "Bump": "Compresión",
+    "Rebound: avg <b>{avg:.1f}</b> mm/s · low <b>{low:.1f}</b> % "
+    "· high <b>{high:.1f}</b> %": "Extensión: media <b>{avg:.1f}</b> mm/s · baja "
+    "<b>{low:.1f}</b> % · alta <b>{high:.1f}</b> %",
+    "Bump: avg <b>{avg:.1f}</b> mm/s · low <b>{low:.1f}</b> % "
+    "· high <b>{high:.1f}</b> %": "Compresión: media <b>{avg:.1f}</b> mm/s · baja "
+    "<b>{low:.1f}</b> % · alta <b>{high:.1f}</b> %",
+    "{side} — A: avg <b>{a_avg:.1f}</b> mm/s, high <b>{a_high:.1f}</b> % "
+    "│ B: avg <b>{b_avg:.1f}</b> mm/s, high <b>{b_high:.1f}</b> % "
+    "(<i>Δ {d_avg:+.1f} mm/s, {d_high:+.1f} %</i>)": "{side} — A: media "
+    "<b>{a_avg:.1f}</b> mm/s, alta <b>{a_high:.1f}</b> % │ B: media <b>{b_avg:.1f}</b> mm/s, "
+    "alta <b>{b_high:.1f}</b> % (<i>Δ {d_avg:+.1f} mm/s, {d_high:+.1f} %</i>)",
+    "Standing still: {pct:.1f} % of the samples (not in the histogram)": "Parado: {pct:.1f} % "
+    "de las muestras (fuera del histograma)",
     "<i>no data</i>": "<i>sin datos</i>",
     "Low-speed boundary: ": "Umbral de baja velocidad: ",
     "No lap loaded.": "Ninguna vuelta cargada.",

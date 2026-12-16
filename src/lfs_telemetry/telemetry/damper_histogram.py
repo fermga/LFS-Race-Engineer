@@ -20,7 +20,8 @@ Definitions used here:
   different length or sampling rate.
 
 The module is pure ``numpy`` + ``pandas`` so it can be reused from the
-Studio dock or from a notebook / batch report.
+Studio's Dampers tab (which draws ``percent`` and prints the quadrant
+percentages as they are) or from a notebook / batch report.
 """
 
 from __future__ import annotations

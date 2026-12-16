@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...telemetry import channels_by_group
+from ...telemetry.damper_histogram import DEFAULT_LOW_SPEED_MPS
 from ..i18n import LANG_SPANISH, current_language, tr
 
 _GROUP_ORDER: tuple[str, ...] = (
@@ -63,9 +64,9 @@ _GROUP_INTRO: dict[str, str] = {
     "Suspension": (
         "Per-corner suspension state: travel, vertical load, damper "
         "velocity, dynamic camber and the steered wheel angle. The "
-        "Dampers tab summarises HS/LS damper histograms (the "
-        "industry-standard ~50 mm/s threshold separating chassis "
-        "motions from bump strikes)."
+        "Dampers tab summarises HS/LS damper histograms (low and high "
+        "speed split at {low_speed} mm/s unless you change it: the "
+        "usual threshold separating chassis motions from bump strikes)."
     ),
     "Tyre": (
         "Per-corner tyre channels — slip ratio, slip angle, "
@@ -115,7 +116,8 @@ _HOW_TO_READ = """
   <li><b>Sectors tab</b>: splits the lap into sectors, marking your
       personal best sector and the theoretical best.</li>
   <li><b>Dampers tab</b>: high-speed / low-speed damper velocity
-      histogram (cross-over near ~50 mm/s). A balanced car has
+      histogram (cross-over at {low_speed} mm/s unless you change
+      it). A balanced car has
       well-filled low-speed lobes and brief, capped high-speed
       tails; if one wheel never fills the HS bin it is over-damped,
       if it only fills HS it is under-damped.</li>
@@ -218,8 +220,9 @@ _GROUP_INTRO_ES: dict[str, str] = {
         "Estado de la suspensi\u00f3n por rueda: recorrido, carga "
         "vertical, velocidad de amortiguador, c\u00e1ida din\u00e1mica "
         "y \u00e1ngulo de la rueda dirigida. La pesta\u00f1a "
-        "Amortiguadores resume histogramas HS/LS (umbral est\u00e1ndar "
-        "~50 mm/s que separa movimientos de chasis de los impactos)."
+        "Amortiguadores resume histogramas HS/LS (alta y baja velocidad "
+        "separadas en {low_speed} mm/s salvo que lo cambies: el umbral "
+        "habitual entre movimientos de chasis e impactos)."
     ),
     "Tyre": (
         "Canales por rueda \u2014 slip ratio, \u00e1ngulo de deriva, "
@@ -277,7 +280,8 @@ _HOW_TO_READ_ES = """
   <li><b>Pesta\u00f1a Sectores</b>: divide la vuelta en sectores,
       marcando tu mejor sector personal y el mejor te\u00f3rico.</li>
   <li><b>Pesta\u00f1a Amortiguadores</b>: histograma de velocidad de
-      amortiguador alta/baja (cruce cerca de ~50 mm/s). Un coche
+      amortiguador alta/baja (cruce en {low_speed} mm/s salvo que lo
+      cambies). Un coche
       equilibrado tiene l\u00f3bulos de baja velocidad bien rellenos
       y colas cortas en alta velocidad; si una rueda nunca llena la
       zona HS est\u00e1 sobre-amortiguada, si s\u00f3lo llena HS
@@ -398,8 +402,14 @@ class HelpDialog(QDialog):
     def _build_html(self) -> str:
         groups = channels_by_group()
         is_es = current_language() == LANG_SPANISH
-        intros = _GROUP_INTRO_ES if is_es else _GROUP_INTRO
-        how_to = _HOW_TO_READ_ES if is_es else _HOW_TO_READ
+        # The low/high damper speed split is the one the Dampers tab and
+        # the histogram use: the text takes it from the same constant.
+        low_speed = f"{DEFAULT_LOW_SPEED_MPS * 1000.0:g}"
+        intros = {
+            group: text.replace("{low_speed}", low_speed)
+            for group, text in (_GROUP_INTRO_ES if is_es else _GROUP_INTRO).items()
+        }
+        how_to = (_HOW_TO_READ_ES if is_es else _HOW_TO_READ).replace("{low_speed}", low_speed)
         parts: list[str] = [
             "<h1>{title}</h1>".format(
                 title=tr("Channel &amp; telemetry guide"),
