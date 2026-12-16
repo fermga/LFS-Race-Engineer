@@ -27,7 +27,7 @@ import numpy as np
 import pandas as pd
 
 from .lap import LapTelemetry
-from .lap_position import LapAxis, lap_axis_from_frame
+from .lap_position import LapAxis
 
 PthLike = str | _FsPath
 
@@ -37,13 +37,12 @@ AXIS_TIME = "time"
 
 
 def _lap_axis(lap: LapTelemetry) -> LapAxis:
-    """The continuous lap position of ``lap``.
+    """The continuous lap position of ``lap``: the lap's own cached axis.
 
-    The one place the map and elevation code takes it from.
-    ``LapTelemetry`` is to get a cached accessor for this same axis: when
-    it has one, return it here and nothing else changes.
+    The one place the map and elevation code takes it from, so charts,
+    map and elevation place a sample at the same point of the lap.
     """
-    return lap_axis_from_frame(lap.raw)
+    return lap.axis
 
 
 def _column(df: pd.DataFrame, name: str, rows: np.ndarray) -> np.ndarray:

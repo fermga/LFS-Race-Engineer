@@ -143,6 +143,15 @@ versioning; dates are UTC.
 - Workbook cards: normalised channels share one row whatever their
   units; the bar card shows the value at the cursor or the lap mean, as
   its option says.
+- **The captures list no longer reads the captures.** New files say
+  what they are in their first lines; older ones are read once in the
+  background and remembered. The list tells session files from laps,
+  shows the lap time LFS reported and the length of the lap, marks
+  partial laps and race starts, sorts numbers as numbers and keeps the
+  selection when it refreshes.
+- Opening laps no longer blocks the window: the derived channels are
+  computed in the loading thread, each file is loaded once however many
+  panels ask for it, and a selection is announced once.
 - **Channel list.** Every column of a capture has a name, unit, group
   and help text in English and Spanish (200 channels, 139 before). New
   channels: `accel_long_mps2`, `accel_lat_mps2`, `vel_long_mps` and
@@ -345,6 +354,26 @@ versioning; dates are UTC.
   and state the `/insim` step; the help takes its formulas from the
   channel list and no longer loses fragments such as "<0.05"; the VR
   help says what the mirror really does; Ctrl+Q quits on Windows.
+- **Charts by distance, lap comparison and sectors place every sample
+  on the track ruler, measured from the finish line.** They used the
+  distance travelled, which LFS leaves at 0 for the whole first lap of
+  a race and which depends on the line driven. The first lap of a race
+  is now drawn by distance like any other, with its run from the grid
+  before 0, and two laps line up at the same point of the track
+  wherever each file was cut.
+- Session files, partial laps and launches from the grid no longer
+  enter averages, trends or the theoretical best, and laps are ordered
+  by when they were driven, not by the order of selection. The lap time
+  is the one LFS reported.
+- Stint: the grip index takes the tyre temperature into account, laps
+  keep their own number, and a lap with a refuel no longer counts as a
+  lap that used no fuel. Top speed is the speed over the ground.
+- A capture with a damaged row, an empty or header-only file, or a
+  damaged track table no longer stops a lap from loading.
+- Captures made with the basic 64-byte OutSim packet are drawn by time,
+  and the channels they do not have are no longer shown as zeros.
+- F5 refreshes the captures again (it was bound to two actions), and
+  the charts are cleared when another workspace is opened.
 - Starting a capture failed when the app was installed for all users,
   because the default captures folder was inside the (read-only)
   install directory.

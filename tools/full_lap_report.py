@@ -99,9 +99,13 @@ def build_report(csv: Path) -> tuple[str, dict]:
     speed_column = "ground_speed_ms" if "ground_speed_ms" in rich.columns else "speed_ms"
     speed = pd.to_numeric(rich[speed_column], errors="coerce")
 
-    schema = [c for c in SCHEMA_COLUMNS if c in raw.columns]
-    with_data = [c for c in schema if raw[c].notna().any()]
-    other = [c for c in raw.columns if c not in SCHEMA_COLUMNS]
+    # ``lap.raw`` holds the columns that have data: a column without a
+    # single value is a channel the capture does not have. What the file
+    # itself declares is its header.
+    header = list(pd.read_csv(csv, comment="#", nrows=0, encoding="utf-8-sig").columns)
+    schema = [c for c in SCHEMA_COLUMNS if c in header]
+    with_data = [c for c in schema if c in raw.columns]
+    other = [c for c in header if c not in SCHEMA_COLUMNS]
     derived = [c for c in rich.columns if c not in raw.columns]
     friction = {
         w: _stats(rich[f"friction_use_{w}"])
