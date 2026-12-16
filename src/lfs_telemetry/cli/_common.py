@@ -47,6 +47,13 @@ def _add_lfs_flags(parser: argparse.ArgumentParser) -> None:
         help="OutSim Opts hex flags (default 0x1ff = full extended packets)",
     )
     parser.add_argument(
+        "--bind-host",
+        default=None,
+        help="local address to receive OutSim / OutGauge on. Default: 127.0.0.1, "
+        "or every interface (0.0.0.0) when --insim-host names another machine. "
+        "Pass 0.0.0.0 to capture from an LFS on another machine without InSim.",
+    )
+    parser.add_argument(
         "--insim-host", default=None, help="enable InSim TCP client by host (e.g. 127.0.0.1)"
     )
     parser.add_argument(

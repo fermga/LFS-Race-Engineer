@@ -163,6 +163,7 @@ async def _cmd_capture(args: argparse.Namespace) -> int:
         async with LiveTelemetry(
             args.outsim_port,
             args.outgauge_port,
+            bind_host=getattr(args, "bind_host", None),
             outsim_opts=args.outsim_opts,
             insim_host=args.insim_host,
             insim_port=args.insim_port,

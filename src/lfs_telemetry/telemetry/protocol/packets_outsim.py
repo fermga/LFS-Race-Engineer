@@ -15,14 +15,20 @@ from typing import ClassVar
 # OutSim
 # ---------------------------------------------------------------------------
 
-# Layout (LFS default OutSim Opts = 0):
-#   uint32 Time
-#   float  AngVel[3]   (rad/s, world)
-#   float  Heading, Pitch, Roll  (rad)
-#   float  Accel[3]    (m/s^2, local car frame)
-#   float  Vel[3]      (m/s,  world)
-#   int32  Pos[3]      (1/65536 m, world)
-#   int32  ID          (only if "OutSim ID" != 0)
+# Layout with ``OutSim Opts 0`` (struct OutSimPack of InSim.txt):
+#   unsigned Time            ms
+#   Vector   AngVel          rad/s
+#   float    Heading, Pitch, Roll   rad (heading anticlockwise from above)
+#   Vector   Accel           m/s^2, world axes
+#   Vector   Vel             m/s, world axes
+#   Vec      Pos             1/65536 m, world axes
+#   int      ID              only if "OutSim ID" != 0
+#
+# ``Accel`` and ``Vel`` are in WORLD axes (X east, Y north, Z up), not in the
+# car's frame: checked against a real capture. With heading ``h`` (0 = +Y,
+# anticlockwise) the car's unit vectors are forward = (-sin h, cos h) and
+# right = (cos h, sin h); project onto them to get longitudinal and lateral
+# values.
 _OUTSIM_FMT = "<I" + "f" * 3 + "f" * 3 + "f" * 3 + "f" * 3 + "i" * 3
 OUTSIM_SIZE = struct.calcsize(_OUTSIM_FMT)  # 64
 OUTSIM_SIZE_WITH_ID = OUTSIM_SIZE + 4  # 68
@@ -30,16 +36,16 @@ OUTSIM_SIZE_WITH_ID = OUTSIM_SIZE + 4  # 68
 
 @dataclass(slots=True)
 class OutSimPacket:
-    """Decoded OutSim physics packet (SI units, world frame unless noted)."""
+    """Decoded OutSim physics packet (SI units, world axes)."""
 
     time_ms: int
     ang_vel: tuple[float, float, float]  # rad/s
     heading: float  # rad
     pitch: float  # rad
     roll: float  # rad
-    accel: tuple[float, float, float]  # m/s^2 (local car frame)
-    vel: tuple[float, float, float]  # m/s   (world)
-    pos: tuple[float, float, float]  # meters (world)
+    accel: tuple[float, float, float]  # m/s^2 (world axes, not the car's)
+    vel: tuple[float, float, float]  # m/s   (world axes)
+    pos: tuple[float, float, float]  # meters (world axes)
     packet_id: int | None = None
 
     _STRUCT: ClassVar[struct.Struct] = struct.Struct(_OUTSIM_FMT)
@@ -114,6 +120,7 @@ OUTSIM_WHEEL_FMT = "<7f4B2f"
 OUTSIM_WHEEL_SIZE = struct.calcsize(OUTSIM_WHEEL_FMT)  # 40
 assert OUTSIM_WHEEL_SIZE == 40, OUTSIM_WHEEL_SIZE
 OUTSIMPACK2_FULL_SIZE = 280
+OUTSIM2_HEADER = b"LFST"  # the four chars sent when OSO_HEADER is set
 
 
 @dataclass(slots=True)
@@ -153,7 +160,7 @@ class OutSimPack2:
     """
 
     opts: int
-    header: str | None = None
+    header: str | None = None  # always "LFST" when OSO_HEADER is set
     packet_id: int | None = None
     time_ms: int | None = None
     # OSO_MAIN
@@ -192,9 +199,16 @@ class OutSimPack2:
         off = 0
         out = cls(opts=opts)
         if opts & OSO_HEADER:
-            (raw,) = struct.unpack_from("<4s", data, off)
+            # OutSimPack.txt: "char L; char F; char S; char T;". Anything
+            # else means the bytes were not produced with these Opts.
+            raw = data[off : off + 4]
+            if raw != OUTSIM2_HEADER:
+                raise ValueError(
+                    f"OutSimPack2 does not start with 'LFST' (got {raw!r}): "
+                    f"it was not sent with OutSim Opts 0x{opts:x}"
+                )
             off += 4
-            out.header = raw.split(b"\x00", 1)[0].decode("latin-1", "replace")
+            out.header = "LFST"
         if opts & OSO_ID:
             (out.packet_id,) = struct.unpack_from("<i", data, off)
             off += 4

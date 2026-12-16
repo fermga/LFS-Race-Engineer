@@ -198,16 +198,26 @@ def test_outsimpack2_full_roundtrip():
 
 
 def test_outsimpack2_partial_opts():
-    # Header + ID + TIME only (12 bytes).
+    # Header + ID + TIME only (12 bytes). OutSimPack.txt fixes the header as
+    # the four chars 'L', 'F', 'S', 'T'; this test used to send "OSP2" and
+    # expect it back, which is not a packet LFS can produce.
     OSO_BASIC = 0x001 | 0x002 | 0x004
     assert outsim2_size(OSO_BASIC) == 12
-    raw = b"OSP2" + struct.pack("<i", 42) + struct.pack("<I", 9999)
+    raw = b"LFST" + struct.pack("<i", 42) + struct.pack("<I", 9999)
     pkt = OutSimPack2.parse(raw, OSO_BASIC)
-    assert pkt.header == "OSP2"
+    assert pkt.header == "LFST"
     assert pkt.packet_id == 42
     assert pkt.time_ms == 9999
     assert pkt.wheels is None
     assert pkt.gear is None
+
+
+def test_outsimpack2_rejects_a_packet_without_the_lfst_header():
+    """Twelve bytes that are not an OutSimPack2 of these Opts must not decode."""
+    OSO_BASIC = 0x001 | 0x002 | 0x004
+    raw = b"OSP2" + struct.pack("<i", 42) + struct.pack("<I", 9999)
+    with pytest.raises(ValueError, match="LFST"):
+        OutSimPack2.parse(raw, OSO_BASIC)
 
 
 def test_insim_state_parse():
