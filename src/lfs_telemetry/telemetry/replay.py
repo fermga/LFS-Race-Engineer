@@ -15,6 +15,7 @@ import csv
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
+from .csv_meta import SCHEMA_PREFIX, read_preamble
 from .live import TelemetrySample
 from .protocol.packets import (
     WHEEL_ORDER,
@@ -27,7 +28,7 @@ from .protocol.packets import (
 # Bumped whenever the canonical column set changes. Old readers ignore the
 # preamble comment line; new readers can warn or migrate as needed.
 SCHEMA_VERSION = "1.1"
-_SCHEMA_HEADER = f"# lfs-telemetry telemetry schema={SCHEMA_VERSION}"
+_SCHEMA_HEADER = f"{SCHEMA_PREFIX}{SCHEMA_VERSION}"
 
 
 # CORNERS used in the CSV column names: F[L/R] / R[L/R].
@@ -183,17 +184,9 @@ def read_csv_dataframe(path: str | Path):
 
 def detect_schema_version(path: str | Path) -> str | None:
     """Return the schema version embedded in the CSV preamble, or ``None``
-    if the file predates schema versioning.
+    if the file is not ours or predates schema versioning.
     """
-    path = Path(path)
-    # ``utf-8-sig`` drops a byte-order mark (files re-saved by a spreadsheet
-    # or an editor have one); undecodable bytes in a foreign CSV must not
-    # raise here, the caller only wants to know whether this is ours.
-    with path.open("r", encoding="utf-8-sig", errors="replace") as fp:
-        first = fp.readline().strip()
-    if first.startswith("# lfs-telemetry telemetry schema="):
-        return first.split("=", 1)[1]
-    return None
+    return read_preamble(path).schema_version
 
 
 def _iter_no_preamble(fp):
