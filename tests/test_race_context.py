@@ -414,20 +414,41 @@ def _busy_context() -> RaceContext:
     )
 
 
-@pytest.mark.parametrize("sub_t", [TINY_CLR, TINY_REN])
-def test_clear_race_and_race_end_empty_the_track(sub_t):
-    ctx = feed(_busy_context(), InSimTiny(req_i=0, sub_t=sub_t))
+def test_clearing_the_race_removes_every_player():
+    """TINY_CLR: "all players cleared from race (e.g. /clear)"."""
+    ctx = feed(_busy_context(), InSimTiny(req_i=0, sub_t=TINY_CLR))
 
     assert ctx.players == {}
     assert ctx.last_mci is None  # no ghost cars on the radar
     assert ctx.pit_lane == {}
     assert ctx.view_player_id is None
     assert ctx.snapshot()["num_players"] == 0
-    # The session itself is still there: laps driven, track, rules.
-    assert ctx.lap_times_ms == {1: [91_000]}
+    # The session itself is still there: track, rules, connections.
     assert ctx.track == "BL1"
     assert ctx.host_flags == 64 | 128
     assert ctx.connections != {}
+    # A player who joins afterwards gets a PLID that may have been used.
+    feed(ctx, npl(1, name="Newcomer"))
+    assert 1 not in ctx.lap_times_ms
+
+
+def test_a_race_end_empties_the_track_and_keeps_the_grid():
+    """TINY_REN: "race end (return to race setup screen)"."""
+    ctx = feed(_busy_context(), InSimTiny(req_i=0, sub_t=TINY_REN))
+
+    assert ctx.last_mci is None  # no ghost cars on the radar
+    assert ctx.pit_lane == {}
+    # The players keep their slot and PLID on the setup screen ...
+    assert set(ctx.players) == {1, 2}
+    assert ctx.view_player_id == 1
+    # ... so the laps of the race that ended stay theirs, also after the
+    # 5 s player listing, until the next race starts.
+    feed(ctx, npl(1, req_i=1), npl(2, ptype=PTYPE_AI, req_i=1))
+    assert ctx.lap_times_ms == {1: [91_000]}
+    assert ctx.session_generation == 0
+    feed(ctx, rst())
+    assert ctx.lap_times_ms == {}
+    assert set(ctx.players) == {1, 2}
 
 
 def test_leaving_a_host_forgets_the_host():

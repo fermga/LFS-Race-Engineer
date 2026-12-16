@@ -585,12 +585,9 @@ class RaceContext:
         if self._mci_cars_by_plid.pop(plid, None) is not None and self.last_mci is not None:
             self.last_mci = InSimMCI(cars=[car for car, _ in self._mci_cars_by_plid.values()])
 
-    def _clear_players(self) -> None:
-        """Nobody is in the race any more (TINY_CLR, TINY_REN, TINY_MPE)."""
-        self.players.clear()
-        self.player_flags.clear()
+    def _clear_track(self) -> None:
+        """No car is on the track any more: drop what only a car on track has."""
         self.tele_pits.clear()
-        self.camera.clear()
         self.pit_lane.clear()
         self.penalties.clear()
         self.flag_state.clear()
@@ -598,13 +595,25 @@ class RaceContext:
         self._pending_splits.clear()
         self._mci_cars_by_plid.clear()
         self.last_mci = None
+
+    def _clear_players(self) -> None:
+        """Nobody is in the race any more (TINY_CLR, TINY_MPE)."""
+        self._clear_track()
+        self.players.clear()
+        self.player_flags.clear()
+        self.camera.clear()
         self.view_player_id = None
 
     def _on_tiny(self, packet: InSimTiny) -> None:
         sub_t = packet.sub_t
-        if sub_t in (TINY_CLR, TINY_REN):
-            # TINY_CLR: "all players cleared from race (e.g. /clear)".
-            # TINY_REN: "race end (return to race setup screen)".
+        if sub_t == TINY_REN:
+            # "race end (return to race setup screen)". The cars are gone
+            # from the track, but the players stay on the grid with their
+            # PLIDs (only IS_PLL and TINY_CLR take a slot away), and so do
+            # their laps until the next race starts.
+            self._clear_track()
+        elif sub_t == TINY_CLR:
+            # "all players cleared from race (e.g. /clear)".
             self._clear_players()
         elif sub_t == TINY_MPE:
             # "On ending or leaving a host": the connection list and the rules
