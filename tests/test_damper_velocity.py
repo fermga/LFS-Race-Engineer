@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from lfs_telemetry.telemetry.car_calibration import CarSpec
 from lfs_telemetry.telemetry.damper_histogram import (
+    DEFAULT_BIN_WIDTH_MPS,
     DEFAULT_LOW_SPEED_MPS,
     damper_histogram,
 )
@@ -79,12 +81,87 @@ def test_damper_histogram_basic_shape_and_metrics():
     # Bump average is positive, rebound average is positive (it's |·|).
     assert hist.bump_avg_mps > 0
     assert hist.rebound_avg_mps > 0
-    # Quadrant percentages sum to ~100 (samples exactly at zero are rare
-    # given the random draw but allow tiny slack).
+    # Quadrant percentages sum to 100.
     total = hist.bump_low_pct + hist.bump_high_pct + hist.rebound_low_pct + hist.rebound_high_pct
-    assert 99.0 < total <= 100.5
+    assert total == pytest.approx(100.0)
     # Most samples are low-speed in this setup.
     assert (hist.bump_low_pct + hist.rebound_low_pct) > (hist.bump_high_pct + hist.rebound_high_pct)
+
+
+def _mixed_speeds(seed: int = 1) -> np.ndarray:
+    rng = np.random.default_rng(seed)
+    return np.concatenate(
+        [
+            rng.normal(0.006, 0.008, 3000),
+            rng.normal(0.070, 0.015, 300),
+            rng.normal(-0.055, 0.012, 250),
+        ]
+    )
+
+
+def test_stationary_samples_do_not_break_the_percentages():
+    """A pit stop adds exact zeros: neither bump nor rebound."""
+    moving = _mixed_speeds()
+    with_stop = np.concatenate([moving, np.zeros(1500)])
+    hist = damper_histogram(with_stop)
+    quadrants = (
+        hist.bump_low_pct + hist.bump_high_pct + hist.rebound_low_pct + hist.rebound_high_pct
+    )
+    assert quadrants == pytest.approx(100.0)
+    assert hist.zero_samples == 1500
+    assert hist.samples == moving.size
+    assert int(hist.counts.sum()) == moving.size
+    assert hist.zero_pct == pytest.approx(100.0 * 1500 / with_stop.size)
+    # ...and it is the same histogram as without the stop: no spike in the
+    # first bump bin.
+    reference = damper_histogram(moving)
+    np.testing.assert_array_equal(hist.counts, reference.counts)
+    assert hist.bump_low_pct == pytest.approx(reference.bump_low_pct)
+
+
+def test_only_stationary_samples_is_an_empty_histogram():
+    hist = damper_histogram(np.zeros(200))
+    assert hist.bins.size == 0
+    assert hist.zero_samples == 200
+    assert hist.zero_pct == 100.0
+
+
+@pytest.mark.parametrize("low_mm_s", [5, 10, 15, 25, 30, 50, 100])
+def test_low_speed_boundary_is_a_bin_edge(low_mm_s):
+    low = low_mm_s / 1000.0
+    hist = damper_histogram(_mixed_speeds(), low_speed_mps=low)
+    edges = np.append(hist.bins - hist.bin_width_mps / 2, hist.bins[-1] + hist.bin_width_mps / 2)
+    assert hist.bin_width_mps == pytest.approx(DEFAULT_BIN_WIDTH_MPS)
+    for edge in (-low, 0.0, low):
+        assert np.isclose(edges, edge, atol=1e-12).any(), edge
+    # Each quadrant is exactly the bars on its side of the boundary.
+    assert hist.bump_high_pct == pytest.approx(hist.percent[hist.bins > low].sum())
+    assert hist.rebound_high_pct == pytest.approx(hist.percent[hist.bins < -low].sum())
+    assert hist.bump_low_pct == pytest.approx(
+        hist.percent[(hist.bins > 0) & (hist.bins < low)].sum()
+    )
+
+
+def test_bin_width_adapts_when_the_boundary_would_fall_inside_a_bin():
+    # 10 mm/s bins with a 25 mm/s boundary: 25 would sit in the middle of
+    # the 20-30 mm/s bar, so the bins become 12.5 mm/s wide.
+    hist = damper_histogram(_mixed_speeds(), bin_width_mps=0.010, low_speed_mps=0.025)
+    assert hist.bin_width_mps == pytest.approx(0.0125)
+    edges = hist.bins - hist.bin_width_mps / 2
+    assert np.isclose(edges, 0.025).any()
+    assert np.isclose(edges, 0.0).any()
+
+
+def test_fractions_make_laps_of_different_length_comparable():
+    one_lap = _mixed_speeds()
+    three_laps = np.tile(one_lap, 3)
+    a = damper_histogram(one_lap)
+    b = damper_histogram(three_laps)
+    assert a.fractions.sum() == pytest.approx(1.0)
+    assert a.percent.sum() == pytest.approx(100.0)
+    np.testing.assert_array_equal(b.counts, 3 * a.counts)  # raw counts differ...
+    np.testing.assert_allclose(b.fractions, a.fractions)  # ...the fractions do not
+    np.testing.assert_allclose(b.percent, a.percent)
 
 
 def test_damper_histogram_handles_empty_input():
