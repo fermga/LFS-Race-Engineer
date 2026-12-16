@@ -64,19 +64,6 @@ def test_get_returns_none_when_saved_path_invalid(tmp_path):
     assert lfs_paths.get_lfs_dir() is None
 
 
-def test_forget_lfs_dir(tmp_path):
-    root = _make_valid_lfs(tmp_path)
-    lfs_paths.set_lfs_dir(root)
-    lfs_paths.forget_lfs_dir()
-    assert lfs_paths.get_lfs_dir() is None
-
-
-def test_first_run_complete_roundtrip():
-    assert not lfs_paths.first_run_complete()
-    lfs_paths.mark_first_run_complete()
-    assert lfs_paths.first_run_complete()
-
-
 def test_autodetect_prefers_saved_path(tmp_path, monkeypatch):
     saved = _make_valid_lfs(tmp_path)
     lfs_paths.set_lfs_dir(saved)
@@ -109,9 +96,4 @@ def test_autodetect_candidates_dedup(tmp_path, monkeypatch):
 def test_path_helpers(tmp_path):
     root = _make_valid_lfs(tmp_path)
     assert lfs_paths.lfs_exe(root) == root / "LFS.exe"
-    assert lfs_paths.cfg_path(root) == root / "cfg.txt"
     assert lfs_paths.data_dir(root) == root / "data"
-    assert lfs_paths.veh_dir(root) == root / "data" / "veh"
-    assert lfs_paths.setups_dir(root) == root / "data" / "setups"
-    assert lfs_paths.setups_dir(root, "xrt") == root / "data" / "setups" / "XRT"
-    assert lfs_paths.car_info_bin_path(root, "fbm") == root / "data" / "FBM_CAR_info.bin"

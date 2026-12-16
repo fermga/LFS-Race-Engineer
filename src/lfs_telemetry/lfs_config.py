@@ -87,20 +87,6 @@ def lfs_data_dir(lfs_dir: Path) -> Path:
     return Path(lfs_dir) / "data"
 
 
-def lfs_setups_dir(lfs_dir: Path, car_key: str | None = None) -> Path:
-    """Return ``<lfs_dir>/data/setups[/<CAR>]``.
-
-    When ``car_key`` is provided the per-car subfolder is returned;
-    otherwise the root setups folder is returned. The path may not
-    exist on disk yet — this is purely a path helper used to seed
-    the default location of a file-picker dialog.
-    """
-    root = lfs_data_dir(lfs_dir) / "setups"
-    if car_key:
-        return root / car_key.upper()
-    return root
-
-
 def find_lfs_car_info_bins(lfs_dir: Path) -> list[Path]:
     """Return every ``*_CAR_info.bin`` file found under ``<lfs_dir>/data``.
 
@@ -397,7 +383,6 @@ __all__ = [
     "find_lfs_car_info_bins",
     "is_valid_lfs_dir",
     "lfs_data_dir",
-    "lfs_setups_dir",
     "manual_instructions",
     "patch_cfg",
     "preview_cfg_patch",

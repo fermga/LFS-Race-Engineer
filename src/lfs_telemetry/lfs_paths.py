@@ -1,8 +1,8 @@
 """Single source of truth for the user's LFS install folder.
 
 Stores the chosen path in ``QSettings`` under ``lfs/install_dir`` so the
-configure-LFS dialog, the bin importer, the live telemetry pipeline and
-the first-run wizard all agree on which folder to read/write.
+configure-LFS dialog, the bin importer and the live telemetry pipeline
+all agree on which folder to read/write.
 
 The module also knows how to probe sensible defaults so the user rarely
 has to type a path by hand: it consults the previously saved value, the
@@ -23,14 +23,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from . import user_dirs
-from .lfs_config import (
-    cfg_path_for,
-    lfs_data_dir,
-    lfs_setups_dir,
-)
-from .lfs_config import (
-    is_valid_lfs_dir as _is_valid_lfs_dir,
-)
+from .lfs_config import is_valid_lfs_dir as _is_valid_lfs_dir
+from .lfs_config import lfs_data_dir
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from PySide6.QtCore import QSettings
@@ -49,12 +43,8 @@ QSETTINGS_APP = "LFS Telemetry Studio"
 QSETTINGS_DOMAIN = "lfs-race-engineer.local"
 LEGACY_QSETTINGS_ORGS = (QSETTINGS_ORG, "TNFR-LFS")
 
-# Internal aliases kept for readability inside this module.
-_ORG = QSETTINGS_ORG
-_APP = QSETTINGS_APP
 KEY_LFS_DIR = "lfs/install_dir"
 _KEY_LFS_DIR = KEY_LFS_DIR
-_KEY_FIRST_RUN_DONE = "lfs/first_run_complete"
 _KEY_MIGRATED = "migration/from_registry_done"
 KEY_LAST_WORKSPACE = "workspace/last"
 
@@ -185,22 +175,6 @@ def set_lfs_dir(path: Path) -> None:
     _static_autodetect_candidates.cache_clear()
 
 
-def forget_lfs_dir() -> None:
-    """Remove the saved LFS install dir from settings."""
-    _settings().remove(_KEY_LFS_DIR)
-    _static_autodetect_candidates.cache_clear()
-
-
-def first_run_complete() -> bool:
-    """True once the setup wizard has been finished at least once."""
-    return bool(_settings().value(_KEY_FIRST_RUN_DONE, False, type=bool))
-
-
-def mark_first_run_complete() -> None:
-    """Remember that the user has been through the setup wizard."""
-    _settings().setValue(_KEY_FIRST_RUN_DONE, True)
-
-
 # ---------------------------------------------------------------------------
 # Auto-detection
 # ---------------------------------------------------------------------------
@@ -253,9 +227,9 @@ def autodetect_candidates() -> list[Path]:
     entries are skipped.
 
     The registry/static probes are cached because they touch the
-    filesystem; the cache is cleared whenever :func:`set_lfs_dir` or
-    :func:`forget_lfs_dir` is called (the saved value is *not* cached
-    because it can change independently via QSettings).
+    filesystem; the cache is cleared whenever :func:`set_lfs_dir` is
+    called (the saved value is *not* cached because it can change
+    independently via QSettings).
     """
     out: list[Path] = []
     seen: set[Path] = set()
@@ -311,29 +285,9 @@ def lfs_exe(lfs_dir: Path) -> Path:
     return Path(lfs_dir) / "LFS.exe"
 
 
-def cfg_path(lfs_dir: Path) -> Path:
-    """Path to ``<lfs>/cfg.txt`` (may not exist on disk)."""
-    return cfg_path_for(Path(lfs_dir))
-
-
 def data_dir(lfs_dir: Path) -> Path:
     """Path to ``<lfs>/data`` (may not exist on disk)."""
     return lfs_data_dir(Path(lfs_dir))
-
-
-def veh_dir(lfs_dir: Path) -> Path:
-    """Path to ``<lfs>/data/veh`` where downloaded mod vehicles live."""
-    return data_dir(lfs_dir) / "veh"
-
-
-def setups_dir(lfs_dir: Path, car_key: str | None = None) -> Path:
-    """Return the setups folder, optionally under a per-car subfolder."""
-    return lfs_setups_dir(Path(lfs_dir), car_key)
-
-
-def car_info_bin_path(lfs_dir: Path, car_key: str) -> Path:
-    """Path to ``<lfs>/data/<CAR>_CAR_info.bin``."""
-    return data_dir(lfs_dir) / f"{car_key.upper()}_CAR_info.bin"
 
 
 # ---------------------------------------------------------------------------
@@ -404,17 +358,10 @@ __all__ = [
     "ask_for_lfs_dir",
     "autodetect_candidates",
     "autodetect_lfs_dir",
-    "car_info_bin_path",
-    "cfg_path",
     "data_dir",
-    "first_run_complete",
-    "forget_lfs_dir",
     "get_lfs_dir",
     "is_valid_lfs_dir",
     "lfs_exe",
-    "mark_first_run_complete",
     "require_lfs_dir",
     "set_lfs_dir",
-    "setups_dir",
-    "veh_dir",
 ]
