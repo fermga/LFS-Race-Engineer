@@ -16,6 +16,8 @@ Layout philosophy mirrors MoTeC i2 / AIM RaceStudio:
 from __future__ import annotations
 
 import contextlib
+import json
+import logging
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, Qt
@@ -52,9 +54,15 @@ from .widgets import (
 )
 from .workspace_state import WorkspaceState
 
+LOG = logging.getLogger(__name__)
+
 # Bump when the dock layout changes so users don't restore a stale
 # (and possibly broken) geometry from a previous build.
 _LAYOUT_VERSION = 5
+
+# The laps selected in the captures panel, as a JSON list of absolute
+# paths: what the next start selects again (see ``_restore_selection``).
+KEY_SELECTED_LAPS = "session/selected_laps"
 
 
 class MainWindow(QMainWindow):
@@ -187,6 +195,9 @@ class MainWindow(QMainWindow):
         # a new lap CSV mid-session, refresh the captures dock so the
         # user sees it appear without manual F5.
         self._signals.capture_lap_streamed.connect(self._captures.refresh)
+        # Select the laps of the previous session again (the workbook tab
+        # restores its own workbook, worksheet and x-axis).
+        self._restore_selection()
 
         # Restore window geometry / dock state if available.
         self._restore_state()
@@ -280,6 +291,7 @@ class MainWindow(QMainWindow):
         view_menu.addAction(self._channels_dock.toggleViewAction())
         view_menu.addAction(self._track_dock.toggleViewAction())
         view_menu.addAction(self._elev_dock.toggleViewAction())
+        view_menu.addAction(self._dash_dock.toggleViewAction())
         view_menu.addSeparator()
         reset_act = QAction(tr("Reset Layout"), self)
         reset_act.triggered.connect(self._action_reset_layout)
@@ -483,6 +495,8 @@ class MainWindow(QMainWindow):
     def open_capture(self, path: Path) -> bool:
         """Select *path* in the captures list (used when a CSV is opened
         from the command line or by file association)."""
+        # An explicit request wins over the selection of the last session.
+        self._pending_selection = []
         return self._captures.select_paths([Path(path)]) > 0
 
     # ------------------------------------------------------------------
@@ -506,6 +520,7 @@ class MainWindow(QMainWindow):
         s.setValue("geometry", self.saveGeometry())
         s.setValue("windowState", self.saveState())
         s.setValue(KEY_LAST_WORKSPACE, str(self._workspace.workspace))
+        self._save_selection()
 
     def _restore_state(self) -> None:
         s = self._settings()
@@ -520,5 +535,86 @@ class MainWindow(QMainWindow):
         if state is not None:
             self.restoreState(state)
 
+    # ------------------------------------------------------------------
+    # Session: the laps selected
+    # ------------------------------------------------------------------
+    #
+    # The workspace folder is remembered under ``KEY_LAST_WORKSPACE`` and
+    # the workbook, its worksheet and the x-axis by the workbook tab. The
+    # channel selection is the channel list of each workbook card, so it
+    # comes back with the workbook. What is left is which laps were open.
 
-__all__ = ["MainWindow"]
+    def _in_workspace(self, path: Path) -> bool:
+        try:
+            return path.resolve().is_relative_to(self._workspace.workspace.resolve())
+        except (OSError, ValueError):
+            return False
+
+    def _saved_selection(self) -> list[Path]:
+        """The laps selected when the window last closed.
+
+        Only those that are still files of this workspace: a lap deleted
+        since, or one of another folder, is not something to wait for.
+        """
+        raw = self._settings().value(KEY_SELECTED_LAPS, "", type=str)
+        try:
+            names = json.loads(raw) if raw else []
+        except ValueError:
+            LOG.warning("the saved lap selection is not readable: %r", raw)
+            return []
+        if not isinstance(names, list):
+            return []
+        paths = [Path(name) for name in names if isinstance(name, str) and name]
+        return [path for path in paths if self._in_workspace(path) and path.is_file()]
+
+    def _save_selection(self) -> None:
+        names = [str(path) for path in self._selected_laps]
+        self._settings().setValue(KEY_SELECTED_LAPS, json.dumps(names))
+
+    def _restore_selection(self) -> None:
+        """Select the laps of the previous session and keep track from now on.
+
+        The saved laps are selected now. If the captures panel does not
+        list all of them yet (its list is still being filled), they are
+        selected once more when it next announces a refresh, and that is
+        the last attempt. The restore also stops as soon as the user
+        selects something, opens a capture or changes workspace.
+        """
+        self._selected_laps: list[Path] = []
+        self._pending_selection: list[Path] = self._saved_selection()
+        self._restoring_selection = False
+        self._signals.laps_selected.connect(self._on_laps_selected)
+        self._signals.captures_refreshed.connect(self._on_captures_refreshed)
+        self._signals.workspace_changed.connect(self._on_workspace_changed)
+        if self._select_pending() >= len(self._pending_selection):
+            self._pending_selection = []  # all there: nothing left to wait for
+
+    def _select_pending(self) -> int:
+        """Select the laps still to restore; return how many were found."""
+        if not self._pending_selection:
+            return 0
+        self._restoring_selection = True
+        try:
+            return self._captures.select_paths(self._pending_selection)
+        finally:
+            self._restoring_selection = False
+
+    def _on_captures_refreshed(self) -> None:
+        self._select_pending()
+        self._pending_selection = []
+
+    def _on_laps_selected(self, paths: list[Path]) -> None:
+        self._selected_laps = [Path(path) for path in paths]
+        if self._restoring_selection:
+            return  # our own doing: the saved selection is what it was
+        self._pending_selection = []
+        self._save_selection()
+
+    def _on_workspace_changed(self, _path: Path) -> None:
+        # The laps of the previous folder are not in this one.
+        self._pending_selection = []
+        self._selected_laps = []
+        self._save_selection()
+
+
+__all__ = ["KEY_SELECTED_LAPS", "MainWindow"]

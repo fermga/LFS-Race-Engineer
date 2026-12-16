@@ -119,3 +119,18 @@ def lines_of(plot) -> dict[str, tuple[np.ndarray, np.ndarray]]:
         if item.name() and x is not None:
             out[item.name()] = (np.asarray(x, dtype=float), np.asarray(y, dtype=float))
     return out
+
+
+def write_lap_csv(path: Path, **lap_options) -> Path:
+    """Write a capture file holding ``analysis_lap(**lap_options)`` and return it.
+
+    The file has the schema line a capture starts with, so the catalogue
+    lists it and the loader reads it like a recorded lap.
+    """
+    from lfs_telemetry.telemetry.replay import _SCHEMA_HEADER
+
+    lap = analysis_lap(path.name, **lap_options)
+    with path.open("w", encoding="utf-8", newline="") as fp:
+        fp.write(_SCHEMA_HEADER + "\n")
+        lap.raw.to_csv(fp, index=False)
+    return path

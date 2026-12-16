@@ -7,9 +7,17 @@ adjacent traces are unambiguously distinguishable on a near-black canvas
 
 from __future__ import annotations
 
+import logging
+from pathlib import Path
+
 import pyqtgraph as pg
-from PySide6.QtGui import QColor, QPalette
+from PySide6.QtCore import QBuffer, QIODevice, QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QImage, QPainter, QPalette, QPen
 from PySide6.QtWidgets import QApplication
+
+from .. import user_dirs
+
+LOG = logging.getLogger(__name__)
 
 # Qualitative palette tuned for dark backgrounds. The first 12 are the
 # canonical MoTeC i2 / Tableau 10 hues with contrast-boosted variants.
@@ -114,26 +122,131 @@ def apply_dark_palette(app: QApplication) -> None:
     palette.setColor(QPalette.Disabled, QPalette.Text, QColor(MUTED_COLOR))
     palette.setColor(QPalette.Disabled, QPalette.ButtonText, QColor(MUTED_COLOR))
     app.setPalette(palette)
-    app.setStyleSheet(_QSS)
+    app.setStyleSheet(style_sheet())
+
+
+# ---------------------------------------------------------------------------
+# Dock title-bar buttons
+# ---------------------------------------------------------------------------
+#
+# The close and float glyphs Qt draws on a dock title bar are dark grey:
+# on this theme they cannot be seen (which is why they used to be blanked
+# out altogether, leaving two invisible buttons). A style sheet takes an
+# icon only from a file, so light glyphs are drawn once into the user's
+# cache folder and the style sheet points at them.
+
+# Drawn at twice the 16 px they are shown at, for high-DPI screens.
+_DOCK_ICON_PX = 32
+DOCK_ICON_NAMES: tuple[str, ...] = ("close", "float")
+
+
+def _draw_dock_icon(name: str) -> QImage:
+    """The ``close`` cross or the ``float`` pair of windows, in the text colour."""
+    image = QImage(_DOCK_ICON_PX, _DOCK_ICON_PX, QImage.Format.Format_ARGB32_Premultiplied)
+    image.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(image)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    pen = QPen(QColor(TEXT_COLOR))
+    pen.setWidthF(3.0)
+    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+    painter.setPen(pen)
+    if name == "close":
+        painter.drawLine(QPointF(9.0, 9.0), QPointF(23.0, 23.0))
+        painter.drawLine(QPointF(23.0, 9.0), QPointF(9.0, 23.0))
+    else:
+        # A window in front of another one: "take this panel out".
+        painter.drawRect(QRectF(13.0, 7.0, 12.0, 12.0))
+        painter.fillRect(QRectF(7.0, 13.0, 12.0, 12.0), QColor("#1c232c"))
+        painter.drawRect(QRectF(7.0, 13.0, 12.0, 12.0))
+    painter.end()
+    return image
+
+
+def _png_bytes(image: QImage) -> bytes:
+    buffer = QBuffer()
+    buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+    image.save(buffer, "PNG")
+    return bytes(buffer.data())
+
+
+def dock_icon_files() -> dict[str, Path]:
+    """Write the dock title-bar icons and return ``{name: file}``.
+
+    The files live in ``<cache>/theme`` and are rewritten only when their
+    content changes. Needs a ``QGuiApplication``. Returns an empty dict
+    when the folder cannot be written: the style's own icons are used
+    then.
+    """
+    try:
+        folder = user_dirs.cache_dir() / "theme"
+        folder.mkdir(parents=True, exist_ok=True)
+        files: dict[str, Path] = {}
+        for name in DOCK_ICON_NAMES:
+            data = _png_bytes(_draw_dock_icon(name))
+            path = folder / f"dock-{name}.png"
+            if not path.is_file() or path.read_bytes() != data:
+                path.write_bytes(data)
+            files[name] = path
+    except OSError:
+        LOG.warning("the dock title-bar icons could not be written", exc_info=True)
+        return {}
+    return files
+
+
+def _qss_url(path: Path) -> str | None:
+    """``path`` as a style-sheet ``url("...")``, or ``None`` if it cannot be quoted."""
+    text = path.as_posix()
+    if any(ch in text for ch in '"\\\n'):
+        return None
+    return f'url("{text}")'
+
+
+def style_sheet() -> str:
+    """The application style sheet, with the dock title-bar icons in place."""
+    files = dock_icon_files()
+    urls = {name: _qss_url(path) for name, path in files.items()}
+    close, floating = urls.get("close"), urls.get("float")
+    if not close or not floating:
+        # No rule: the style draws its own (dim) glyphs.
+        return _QSS.replace(_DOCK_ICON_RULES, "")
+    return _QSS.replace(_DOCK_ICON_RULES, _DOCK_ICON_RULES.format(close=close, floating=floating))
 
 
 # Touch-up specific widgets (dock title bars, splitter handles, scroll
 # bars) so the whole window feels like one product, not "Qt with a dark
 # palette". Kept short on purpose — every selector that grows here makes
 # theming harder when we add new widgets later.
-_QSS = """
+# The two icon lines of the QDockWidget rule; ``style_sheet`` fills in the
+# files or drops the lines.
+_DOCK_ICON_RULES = """    titlebar-close-icon: {close};
+    titlebar-normal-icon: {floating};
+"""
+
+_QSS = (
+    """
 QMainWindow, QDialog { background-color: #101418; }
 QDockWidget {
     color: #d8dde3;
-    titlebar-close-icon: url(none);
-    titlebar-normal-icon: url(none);
-}
+"""
+    + _DOCK_ICON_RULES
+    + """}
 QDockWidget::title {
     background: #1c232c;
     padding: 6px 10px;
     border-bottom: 1px solid #262d36;
     text-align: left;
     font-weight: 600;
+}
+QDockWidget::close-button, QDockWidget::float-button {
+    border: 1px solid transparent;
+    border-radius: 3px;
+    background: transparent;
+    padding: 0px;
+}
+QDockWidget::close-button:hover, QDockWidget::float-button:hover {
+    background: #2c3542;
+    border-color: #3a4453;
 }
 QSplitter::handle { background: #262d36; }
 QSplitter::handle:horizontal { width: 4px; }
@@ -179,6 +292,7 @@ QScrollBar::add-line, QScrollBar::sub-line {
     background: none; height: 0; width: 0;
 }
 """
+)
 
 
 __all__ = [
@@ -202,5 +316,7 @@ __all__ = [
     "TRACE_COLORS",
     "apply_dark_palette",
     "configure_pyqtgraph",
+    "dock_icon_files",
+    "style_sheet",
     "trace_color",
 ]
