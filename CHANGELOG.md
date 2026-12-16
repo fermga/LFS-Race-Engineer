@@ -36,6 +36,12 @@ versioning; dates are UTC.
 - Starting a capture failed when the app was installed for all users,
   because the default captures folder was inside the (read-only)
   install directory.
+- *Configure LFS* no longer damages `cfg.txt` lines that contain
+  unusual characters (a player name with byte 0x85 was split in two),
+  keeps the file's line endings, writes the file atomically and uses
+  the ports selected in the Capture tab. It refuses to patch while LFS
+  is running, because LFS rewrites `cfg.txt` on exit and the patch was
+  silently lost. The confirmation now mentions the `/insim` step.
 
 ## [0.5.3] — 2026-12-16
 

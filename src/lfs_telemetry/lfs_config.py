@@ -1,5 +1,6 @@
-"""Helpers to read and patch the LFS ``cfg.txt`` with the OutSim, OutGauge
-and InSim settings required by lfs-telemetry.
+"""Helpers to read and patch the LFS ``cfg.txt`` with the OutSim and
+OutGauge settings the capture needs. (InSim has no cfg.txt key: it is
+opened at runtime with ``/insim <port>``.)
 
 This module is GUI-independent so it can be used both from the Studio
 "Configure LFS…" dialog and from the standalone ``scripts/patch_lfs_cfg.py``
@@ -8,7 +9,11 @@ helper.
 
 from __future__ import annotations
 
+import os
 import shutil
+import subprocess
+import sys
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -122,6 +127,76 @@ def find_lfs_car_info_bins(lfs_dir: Path) -> list[Path]:
     return found
 
 
+class LfsRunningError(RuntimeError):
+    """Raised when cfg.txt would be patched while LFS is running.
+
+    LFS keeps its settings in memory and rewrites ``cfg.txt`` when it
+    exits, so a patch applied while it runs is silently lost.
+    """
+
+
+def is_lfs_running() -> bool:
+    """True if an ``LFS.exe`` process is running (Windows only)."""
+    if not sys.platform.startswith("win"):
+        return False
+    try:
+        out = subprocess.run(
+            ["tasklist", "/FI", "IMAGENAME eq LFS.exe", "/NH", "/FO", "CSV"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            check=False,
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return "lfs.exe" in out.lower()
+
+
+def _split_cfg_lines(data: bytes) -> tuple[list[bytes], bytes, bool]:
+    """Split cfg.txt into lines on ``\\r\\n`` / ``\\n`` only.
+
+    Returns ``(lines, eol, ends_with_eol)``. ``str.splitlines`` must not
+    be used here: it also breaks on bytes such as 0x85 (NEL in latin-1),
+    0x0b, 0x0c and 0x1c-0x1e, which are legal inside an LFS value (a
+    player name, for instance) and would cut that line in two.
+    """
+    eol = b"\r\n" if b"\r\n" in data else b"\n"
+    ends_with_eol = data.endswith(b"\n")
+    raw = data.split(b"\n")
+    if ends_with_eol:
+        raw.pop()
+    lines = [ln[:-1] if ln.endswith(b"\r") else ln for ln in raw]
+    return lines, eol, ends_with_eol
+
+
+def _current_values(lines: list[bytes], keys: Mapping[str, str]) -> dict[str, tuple[int, str]]:
+    """Map each required key present in *lines* to ``(line index, value)``."""
+    found: dict[str, tuple[int, str]] = {}
+    for i, line in enumerate(lines):
+        for key in keys:
+            if key in found:
+                continue
+            kb = key.encode("latin-1")
+            if line == kb:
+                found[key] = (i, "")
+                break
+            if line.startswith(kb + b" "):
+                found[key] = (i, line[len(kb) + 1 :].decode("latin-1"))
+                break
+    return found
+
+
+def required_settings(overrides: Mapping[str, str] | None = None) -> dict[str, str]:
+    """:data:`REQUIRED_SETTINGS` with caller overrides (ports, address)."""
+    merged = dict(REQUIRED_SETTINGS)
+    for key, value in (overrides or {}).items():
+        if key not in REQUIRED_SETTINGS:
+            raise KeyError(f"not a setting this module manages: {key!r}")
+        merged[key] = str(value)
+    return merged
+
+
 def manual_instructions() -> str:
     """Return the copy/paste-ready snippet shown to users."""
     blocks: list[str] = []
@@ -135,7 +210,9 @@ def manual_instructions() -> str:
     return "\n".join(blocks)
 
 
-def preview_cfg_patch(lfs_dir: Path) -> dict[str, tuple[str | None, str]]:
+def preview_cfg_patch(
+    lfs_dir: Path, overrides: Mapping[str, str] | None = None
+) -> dict[str, tuple[str | None, str]]:
     """Return a dry-run preview of what :func:`patch_cfg` would change.
 
     The mapping is keyed by setting name and the value is
@@ -152,77 +229,88 @@ def preview_cfg_patch(lfs_dir: Path) -> dict[str, tuple[str | None, str]]:
         raise FileNotFoundError(
             f"{cfg} does not exist. Launch LFS once to generate cfg.txt, then quit and try again.",
         )
-    text = cfg.read_text(encoding="latin-1")
-    current: dict[str, str] = {}
-    for line in text.splitlines():
-        for key in REQUIRED_SETTINGS:
-            if key in current:
-                continue
-            if line == key:
-                current[key] = ""
-            elif line.startswith(key + " "):
-                current[key] = line[len(key) + 1 :]
-    return {key: (current.get(key), target) for key, target in REQUIRED_SETTINGS.items()}
+    wanted = required_settings(overrides)
+    lines, _eol, _ends = _split_cfg_lines(cfg.read_bytes())
+    current = _current_values(lines, wanted)
+    return {
+        key: (current[key][1] if key in current else None, target) for key, target in wanted.items()
+    }
 
 
-def patch_cfg(lfs_dir: Path) -> PatchResult:
+def patch_cfg(
+    lfs_dir: Path,
+    overrides: Mapping[str, str] | None = None,
+    *,
+    allow_running: bool = False,
+) -> PatchResult:
     """Patch ``<lfs_dir>/cfg.txt`` with :data:`REQUIRED_SETTINGS`.
 
-    * Existing keys are updated in place.
-    * Missing keys are appended at the end under a marker comment.
-    * On the first call a ``cfg.txt.bak`` backup is created next to it.
+    * Existing keys are updated in place; missing keys are appended at
+      the end under a marker comment. Every other byte of the file is
+      preserved, including its line-ending style.
+    * *overrides* replaces individual values, e.g. the ports chosen in
+      the Capture tab: ``{"OutSim Port": "30010"}``.
+    * The file is only rewritten when something changes. Before that,
+      the current file is copied to ``cfg.txt.bak`` (the state before our
+      last modification), and the new content is written to a temporary
+      file and moved into place, so a crash cannot leave half a file.
 
     Raises :class:`FileNotFoundError` if the cfg file does not exist
-    (LFS must be launched once to generate it).
+    (LFS must be launched once to generate it) and
+    :class:`LfsRunningError` if LFS is running, unless *allow_running*:
+    LFS rewrites cfg.txt on exit and would discard the patch.
     """
     cfg = cfg_path_for(lfs_dir)
     if not cfg.exists():
         raise FileNotFoundError(
             f"{cfg} does not exist. Launch LFS once to generate cfg.txt, then quit and try again.",
         )
+    if not allow_running and is_lfs_running():
+        raise LfsRunningError(
+            "LFS is running. It rewrites cfg.txt when it exits, which would undo the "
+            "patch: close LFS and try again."
+        )
+
+    wanted = required_settings(overrides)
+    original = cfg.read_bytes()
+    lines, eol, ends_with_eol = _split_cfg_lines(original)
+    current = _current_values(lines, wanted)
+
+    updated: list[str] = []
+    for key, value in wanted.items():
+        if key in current and current[key][1] != value:
+            lines[current[key][0]] = f"{key} {value}".encode("latin-1")
+            updated.append(key)
+
+    added = [key for key in wanted if key not in current]
+    if added:
+        if lines and lines[-1].strip():
+            lines.append(b"")
+        lines.append(b"// Added by LFS Race Engineer (lfs_config.patch_cfg)")
+        lines.extend(f"{key} {wanted[key]}".encode("latin-1") for key in added)
 
     backup = cfg.with_suffix(".txt.bak")
     backup_made: Path | None = None
-    if not backup.exists():
+    if updated or added:
+        new_bytes = eol.join(lines) + (eol if ends_with_eol or added else b"")
         shutil.copy2(cfg, backup)
         backup_made = backup
-
-    text = cfg.read_text(encoding="latin-1")
-    # Preserve the file's original line ending style.
-    eol = "\r\n" if "\r\n" in text else "\n"
-    lines = text.splitlines()
-
-    seen: dict[str, int] = {}
-    updated: list[str] = []
-
-    for i, line in enumerate(lines):
-        for key, value in REQUIRED_SETTINGS.items():
-            if key in seen:
-                continue
-            if line == key or line.startswith(key + " "):
-                if line != f"{key} {value}":
-                    lines[i] = f"{key} {value}"
-                    updated.append(key)
-                seen[key] = i
-                break
-
-    added = [k for k in REQUIRED_SETTINGS if k not in seen]
-    if added:
-        if lines and lines[-1].strip():
-            lines.append("")
-        lines.append("// Added by lfs-telemetry (lfs_config.patch_cfg)")
-        for key in added:
-            lines.append(f"{key} {REQUIRED_SETTINGS[key]}")
-
-    new_text = eol.join(lines) + eol
-    cfg.write_text(new_text, encoding="latin-1")
+        tmp = cfg.with_suffix(".txt.tmp")
+        try:
+            tmp.write_bytes(new_bytes)
+            os.replace(tmp, cfg)
+        finally:
+            if tmp.exists():
+                tmp.unlink()
 
     return PatchResult(
         cfg_path=cfg,
-        backup_path=backup_made if backup_made is not None else backup,
+        backup_path=backup_made
+        if backup_made is not None
+        else (backup if backup.exists() else None),
         updated=updated,
         added=added,
-        final_values=dict(REQUIRED_SETTINGS),
+        final_values=dict(wanted),
     )
 
 
@@ -318,8 +406,6 @@ __all__ = [
 
 # Allow ``python -m lfs_telemetry.lfs_config <lfs_dir>``.
 if __name__ == "__main__":  # pragma: no cover - small CLI helper
-    import sys
-
     from .lfs_paths import autodetect_lfs_dir
 
     target: Path
@@ -336,7 +422,7 @@ if __name__ == "__main__":  # pragma: no cover - small CLI helper
 
     try:
         result = patch_cfg(target)
-    except FileNotFoundError as exc:
+    except (FileNotFoundError, LfsRunningError) as exc:
         print(f"ERROR: {exc}")
         sys.exit(1)
     print(result.summary_text())

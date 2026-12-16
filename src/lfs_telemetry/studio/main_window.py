@@ -423,7 +423,13 @@ class MainWindow(QMainWindow):
     def _action_configure_lfs(self) -> None:
         from .widgets.lfs_config_dialog import LfsConfigDialog
 
-        dlg = LfsConfigDialog(self)
+        ports = self._center.capture.ports()
+        dlg = LfsConfigDialog(
+            self,
+            outsim_port=ports["outsim"],
+            outgauge_port=ports["outgauge"],
+            insim_port=ports["insim"],
+        )
         dlg.exec()
 
     def _action_set_language(self, code: str) -> None:

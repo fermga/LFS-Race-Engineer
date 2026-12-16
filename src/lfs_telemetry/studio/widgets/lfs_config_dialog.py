@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...lfs_config import (
+    LfsRunningError,
     cfg_path_for,
     is_valid_lfs_dir,
     manual_instructions,
@@ -40,8 +41,23 @@ from ..i18n import tr
 class LfsConfigDialog(QDialog):
     """Configure LFS dialog (LFS path picker + auto-patch + manual block)."""
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        parent: QWidget | None = None,
+        *,
+        outsim_port: int | None = None,
+        outgauge_port: int | None = None,
+        insim_port: int = 29999,
+    ) -> None:
         super().__init__(parent)
+        # Ports chosen in the Capture tab: cfg.txt must send to the ports
+        # the capture actually listens on.
+        self._overrides: dict[str, str] = {}
+        if outsim_port is not None:
+            self._overrides["OutSim Port"] = str(int(outsim_port))
+        if outgauge_port is not None:
+            self._overrides["OutGauge Port"] = str(int(outgauge_port))
+        self._insim_port = int(insim_port)
         self.setWindowTitle(tr("Configure LFS for telemetry"))
         self.setModal(True)
         self.resize(640, 520)
@@ -166,9 +182,19 @@ class LfsConfigDialog(QDialog):
             return
 
         try:
-            result = patch_cfg(lfs_dir)
+            result = patch_cfg(lfs_dir, self._overrides)
         except FileNotFoundError as exc:
             QMessageBox.warning(self, tr("Configure LFS"), str(exc))
+            return
+        except LfsRunningError:
+            QMessageBox.warning(
+                self,
+                tr("Configure LFS"),
+                tr(
+                    "LFS is running. It rewrites cfg.txt when it exits, which "
+                    "would undo the changes.\n\nClose LFS and press the button again."
+                ),
+            )
             return
         except OSError as exc:
             QMessageBox.critical(
@@ -188,7 +214,11 @@ class LfsConfigDialog(QDialog):
         QMessageBox.information(
             self,
             tr("Configure LFS"),
-            result.summary_text() + tr("\n\nDone. Launch LFS and enter a session."),
+            result.summary_text()
+            + tr(
+                "\n\nDone. Launch LFS, type /insim {port} in the chat (or start LFS "
+                "with /insim={port}) and enter a session."
+            ).format(port=self._insim_port),
         )
         self._refresh_status()
 

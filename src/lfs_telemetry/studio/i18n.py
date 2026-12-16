@@ -213,7 +213,12 @@ _ES: dict[str, str] = {
     "read-only.": "No se pudo escribir cfg.txt:\n\n{error}\n\n"
     "Aseg\u00farate de que LFS est\u00e1 cerrado y de que el "
     "archivo no es de s\u00f3lo lectura.",
-    "\n\nDone. Launch LFS and enter a session.": "\n\nListo. Inicia LFS y entra en una sesi\u00f3n.",
+    "\n\nDone. Launch LFS, type /insim {port} in the chat (or start LFS "
+    "with /insim={port}) and enter a session.": "\n\nHecho. Abre LFS, escribe /insim {port} en el chat (o inicia LFS "
+    "con /insim={port}) y entra en una sesi\u00f3n.",
+    "LFS is running. It rewrites cfg.txt when it exits, which "
+    "would undo the changes.\n\nClose LFS and press the button again.": "LFS est\u00e1 abierto. Al salir reescribe cfg.txt "
+    "y deshar\u00eda los cambios.\n\nCierra LFS y vuelve a pulsar el bot\u00f3n.",
     "<i>No folder selected.</i>": "<i>Sin carpeta seleccionada.</i>",
     "Folder does not look like an LFS install: {path}": "La carpeta no parece una instalaci\u00f3n de LFS: {path}",
     "{cfg} does not exist yet \u2014 launch LFS once to "

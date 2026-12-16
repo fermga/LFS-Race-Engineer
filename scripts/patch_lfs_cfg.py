@@ -1,8 +1,9 @@
 """Patch LFS ``cfg.txt`` with the settings LFS-Telemetry needs.
 
-Writes the OutSim/OutGauge/InSim entries required for telemetry capture.
+Writes the OutSim and OutGauge entries required for telemetry capture
+(InSim has no cfg.txt entry: open it in LFS with ``/insim 29999``).
 Idempotent: existing keys are updated in place; missing keys are appended.
-Original file is backed up to cfg.txt.bak (only the first time).
+Before a change, the current file is copied to cfg.txt.bak.
 
 Run with LFS CLOSED::
 
@@ -17,7 +18,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from lfs_telemetry.lfs_config import patch_cfg
+from lfs_telemetry.lfs_config import LfsRunningError, patch_cfg
 from lfs_telemetry.lfs_paths import autodetect_lfs_dir
 
 
@@ -38,7 +39,7 @@ def main() -> int:
 
     try:
         result = patch_cfg(lfs_dir)
-    except FileNotFoundError as exc:
+    except (FileNotFoundError, LfsRunningError) as exc:
         print(f"ERROR: {exc}")
         return 1
 

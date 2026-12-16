@@ -292,6 +292,14 @@ class CaptureTab(QWidget):
             ),
         )
 
+    def ports(self) -> dict[str, int]:
+        """Ports currently selected in the form (InSim TCP, OutSim/OutGauge UDP)."""
+        return {
+            "insim": int(self._insim_port.value()),
+            "outsim": int(self._outsim_port.value()),
+            "outgauge": int(self._outgauge_port.value()),
+        }
+
     def _poll(self) -> None:
         st = self._runner.status()
         log_lines = list(st["log"])
