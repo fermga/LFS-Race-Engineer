@@ -348,7 +348,7 @@ class HelpDialog(QDialog):
         browser.document().setDefaultStyleSheet(_DOCUMENT_CSS)
         browser.setHtml(self._build_html())
 
-        buttons = QDialogButtonBox(QDialogButtonBox.Close, self)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, self)
         buttons.rejected.connect(self.reject)
         buttons.accepted.connect(self.accept)
 
@@ -356,7 +356,7 @@ class HelpDialog(QDialog):
         layout.addWidget(browser, 1)
         layout.addWidget(buttons)
 
-        self.setWindowFlag(Qt.WindowContextHelpButtonHint, False)
+        self.setWindowFlag(Qt.WindowType.WindowContextHelpButtonHint, False)
 
     def _build_html(self) -> str:
         return build_help_html()

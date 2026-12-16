@@ -443,7 +443,7 @@ def extract_checkpoint_geometry(mesh: SmxMesh) -> list[CheckpointGeom]:
         axis = eigvecs[:, -1]
         axis = axis / max(np.linalg.norm(axis), 1e-9)
         projections = centred @ axis
-        half_width = float(0.5 * (projections.max() - projections.min()))
+        half_width = float(0.5 * np.ptp(projections))
         out.append(
             CheckpointGeom(
                 object_index=cp_idx,

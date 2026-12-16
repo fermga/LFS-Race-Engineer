@@ -103,7 +103,7 @@ class DictTranslator(QTranslator):
         super().__init__()
         self._map = mapping
 
-    def translate(  # type: ignore[override]
+    def translate(
         self,
         context: bytes | str,
         sourceText: bytes | str,

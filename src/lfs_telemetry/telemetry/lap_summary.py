@@ -120,7 +120,7 @@ def build_lap_records(
             split3_ms=splits.get(3),
             fuel_pct_end=fuel_end,
             fuel_pct_used=used,
-            tyre_compounds=tuple(player.tyres) if player else None,
+            tyre_compounds=player.tyres if player else None,
             handicap_mass_kg=player.handicap_mass_kg if player else None,
             handicap_t_res=player.handicap_t_res if player else None,
             car_name=player.car_name if player else None,

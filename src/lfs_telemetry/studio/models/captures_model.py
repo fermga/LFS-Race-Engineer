@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt
+from PySide6.QtCore import QAbstractTableModel, QModelIndex, QPersistentModelIndex, Qt
 
 from ...telemetry import CaptureInfo
 from ...telemetry.csv_meta import KIND_IMPORT, KIND_SESSION
@@ -202,13 +202,19 @@ class CapturesTableModel(QAbstractTableModel):
     # QAbstractTableModel
     # ------------------------------------------------------------------
 
-    def rowCount(self, parent: QModelIndex = QModelIndex()) -> int:  # noqa: B008 - Qt override signature
+    def rowCount(
+        self,
+        parent: QModelIndex | QPersistentModelIndex = QModelIndex(),  # noqa: B008 - Qt override signature
+    ) -> int:
         return 0 if parent.isValid() else len(self._rows)
 
-    def columnCount(self, parent: QModelIndex = QModelIndex()) -> int:  # noqa: B008 - Qt override signature
+    def columnCount(
+        self,
+        parent: QModelIndex | QPersistentModelIndex = QModelIndex(),  # noqa: B008 - Qt override signature
+    ) -> int:
         return 0 if parent.isValid() else len(_COLUMNS)
 
-    def headerData(  # type: ignore[override]
+    def headerData(
         self,
         section: int,
         orientation: Qt.Orientation,
@@ -220,9 +226,9 @@ class CapturesTableModel(QAbstractTableModel):
             return _headers()[section]
         return section + 1
 
-    def data(  # type: ignore[override]
+    def data(
         self,
-        index: QModelIndex,
+        index: QModelIndex | QPersistentModelIndex,
         role: int = Qt.ItemDataRole.DisplayRole,
     ) -> Any:
         if not index.isValid():

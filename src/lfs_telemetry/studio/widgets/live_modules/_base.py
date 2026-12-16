@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import math
 from typing import Any
 
 from PySide6.QtCore import QPoint, QRectF, QSettings, Qt
@@ -58,6 +59,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QWidget
 
 from ....lfs_paths import settings as app_settings
+from ....lfs_paths import settings_bool, settings_float
 from ...i18n import tr
 from ...theme import (
     PROXIMITY_FAR,
@@ -87,19 +89,6 @@ KEY_LOCKED = "overlay/locked"
 
 #: Opacity of everything a module paints while there is no live data.
 STALE_OPACITY = 0.45
-
-
-def settings_bool(raw: object, default: bool) -> bool:
-    """A boolean as it comes back from the settings file.
-
-    An INI file stores text: ``true`` is read back as the string
-    ``"true"``. A missing value (``None``) is *default*.
-    """
-    if raw is None:
-        return default
-    if isinstance(raw, bool):
-        return raw
-    return str(raw).strip().lower() in {"1", "true", "yes", "on"}
 
 
 #: Colour of a plain value and of the two warning levels of ``_format``.
@@ -202,10 +191,8 @@ class _LiveModuleWindow(QWidget):
         raw = self._settings().value(self._settings_key("opacity"), None)
         if raw is None:
             return default
-        try:
-            return max(0.1, min(1.0, float(raw)))
-        except (TypeError, ValueError):
-            return default
+        stored = settings_float(raw, math.nan)
+        return default if math.isnan(stored) else max(0.1, min(1.0, stored))
 
     def _load_fullscreen_compat(self) -> bool:
         return settings_bool(self._settings().value("overlay/fullscreen_compat"), True)

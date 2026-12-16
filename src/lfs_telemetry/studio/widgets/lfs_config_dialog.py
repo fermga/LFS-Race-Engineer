@@ -138,7 +138,7 @@ class LfsConfigDialog(QDialog):
         self._settings = app_settings()
         saved = self._settings.value(_KEY_LFS_DIR, "", type=str)
         if saved:
-            self._path_edit.setText(saved)
+            self._path_edit.setText(str(saved))
         else:
             guess = autodetect_lfs_dir()
             if guess is not None:

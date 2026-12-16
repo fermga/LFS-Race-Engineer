@@ -109,13 +109,13 @@ def test_a_snapshot_card_follows_the_cursor(studio):
     assert panel.follows_cursor()
 
     # No cursor yet: lap means, and the axis says so.
-    assert panel.cursor() is None
+    assert panel.bar_cursor() is None
     _assert_heights(panel, [[55.0, 56.0, 57.0, 58.0], [70.0, 71.0, 72.0, 73.0]])
     assert _left_label(panel) == panel.axis_label() == tr("lap mean") + " [°C]"
 
     bus.cursor_moved.emit(750.0)  # a quarter of the lap
 
-    assert panel.cursor() == (750.0, "distance")
+    assert panel.bar_cursor() == (750.0, "distance")
     _assert_heights(panel, [[47.5, 48.5, 49.5, 50.5], [60.0, 61.0, 62.0, 63.0]])
     assert _left_label(panel) == tr("value at {where}").format(where="750 m") + " [°C]"
 
@@ -124,7 +124,7 @@ def test_a_snapshot_card_follows_the_cursor(studio):
 
     # The cursor leaving the graphs does not empty the snapshot.
     bus.cursor_left.emit()
-    assert panel.cursor() == (2250.0, "distance")
+    assert panel.bar_cursor() == (2250.0, "distance")
     assert _heights(panel)[0] == pytest.approx([62.5, 63.5, 64.5, 65.5])
 
 
@@ -170,13 +170,13 @@ def test_a_cursor_in_metres_is_dropped_when_the_axis_turns_to_seconds(studio, qa
     tab._axis_combo.setCurrentIndex(tab._axis_combo.findData("time"))
     qapp.processEvents()
 
-    assert panel.cursor() is None, "750 m is not 750 s"
+    assert panel.bar_cursor() is None, "750 m is not 750 s"
     _assert_heights(panel, [[55.0, 56.0, 57.0, 58.0]])
     assert _left_label(panel) == tr("lap mean") + " [°C]"
 
     bus.cursor_moved.emit(15.0)  # seconds now
 
-    assert panel.cursor() == (15.0, "time")
+    assert panel.bar_cursor() == (15.0, "time")
     _assert_heights(panel, [[47.5, 48.5, 49.5, 50.5]])
     assert _left_label(panel) == tr("value at {where}").format(where="15.00 s") + " [°C]"
 
@@ -248,7 +248,7 @@ def test_a_plain_bar_card_shows_lap_means_and_ignores_the_cursor(studio):
 
     bus.cursor_moved.emit(750.0)
 
-    assert panel.cursor() is None
+    assert panel.bar_cursor() is None
     _assert_heights(panel, [[55.0, 56.0], [70.0, 71.0]])
     # The unit comes from the channels when the component declares none.
     assert _left_label(panel) == tr("lap mean") + " [°C]"

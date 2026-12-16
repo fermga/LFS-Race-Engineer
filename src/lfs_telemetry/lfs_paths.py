@@ -103,6 +103,42 @@ def settings() -> QSettings:
     return _settings()
 
 
+def settings_bool(raw: object, default: bool) -> bool:
+    """A boolean as it comes back from the settings file.
+
+    An INI file stores text: ``true`` is read back as the string
+    ``"true"``. A missing value (``None``) is *default*.
+    """
+    if raw is None:
+        return default
+    if isinstance(raw, bool):
+        return raw
+    return str(raw).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def settings_float(raw: object, default: float) -> float:
+    """A number as it comes back from the settings file (text in an INI file).
+
+    *default* for a missing value and for one that is not a number.
+    """
+    if isinstance(raw, int | float | str):
+        try:
+            return float(raw)
+        except ValueError:
+            return default
+    return default
+
+
+def settings_int(raw: object, default: int) -> int:
+    """A whole number as it comes back from the settings file; see :func:`settings_float`."""
+    if isinstance(raw, int | float | str):
+        try:
+            return int(raw)
+        except (ValueError, OverflowError):
+            return default
+    return default
+
+
 def migrate_legacy_settings(legacy: list[QSettings] | None = None) -> list[str]:
     """Copy settings of versions up to 0.5.x from the registry, once.
 
@@ -383,5 +419,9 @@ __all__ = [
     "lfs_exe",
     "require_lfs_dir",
     "set_lfs_dir",
+    "settings",
+    "settings_bool",
+    "settings_float",
+    "settings_int",
     "smx_dir",
 ]

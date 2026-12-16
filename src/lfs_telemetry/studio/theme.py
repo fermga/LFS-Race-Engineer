@@ -101,22 +101,26 @@ def apply_dark_palette(app: QApplication) -> None:
     """Apply a dark Fusion palette consistent with the chart canvas."""
     app.setStyle("Fusion")
     palette = QPalette()
-    palette.setColor(QPalette.Window, QColor(BG_COLOR))
-    palette.setColor(QPalette.WindowText, QColor(TEXT_COLOR))
-    palette.setColor(QPalette.Base, QColor(PANEL_COLOR))
-    palette.setColor(QPalette.AlternateBase, QColor("#1a2028"))
-    palette.setColor(QPalette.ToolTipBase, QColor(PANEL_COLOR))
-    palette.setColor(QPalette.ToolTipText, QColor(TEXT_COLOR))
-    palette.setColor(QPalette.Text, QColor(TEXT_COLOR))
-    palette.setColor(QPalette.Button, QColor("#1c232c"))
-    palette.setColor(QPalette.ButtonText, QColor(TEXT_COLOR))
-    palette.setColor(QPalette.BrightText, QColor("#ff5252"))
-    palette.setColor(QPalette.Highlight, QColor("#3a86ff"))
-    palette.setColor(QPalette.HighlightedText, QColor("#ffffff"))
-    palette.setColor(QPalette.Link, QColor("#5dade2"))
-    palette.setColor(QPalette.Disabled, QPalette.WindowText, QColor(MUTED_COLOR))
-    palette.setColor(QPalette.Disabled, QPalette.Text, QColor(MUTED_COLOR))
-    palette.setColor(QPalette.Disabled, QPalette.ButtonText, QColor(MUTED_COLOR))
+    palette.setColor(QPalette.ColorRole.Window, QColor(BG_COLOR))
+    palette.setColor(QPalette.ColorRole.WindowText, QColor(TEXT_COLOR))
+    palette.setColor(QPalette.ColorRole.Base, QColor(PANEL_COLOR))
+    palette.setColor(QPalette.ColorRole.AlternateBase, QColor("#1a2028"))
+    palette.setColor(QPalette.ColorRole.ToolTipBase, QColor(PANEL_COLOR))
+    palette.setColor(QPalette.ColorRole.ToolTipText, QColor(TEXT_COLOR))
+    palette.setColor(QPalette.ColorRole.Text, QColor(TEXT_COLOR))
+    palette.setColor(QPalette.ColorRole.Button, QColor("#1c232c"))
+    palette.setColor(QPalette.ColorRole.ButtonText, QColor(TEXT_COLOR))
+    palette.setColor(QPalette.ColorRole.BrightText, QColor("#ff5252"))
+    palette.setColor(QPalette.ColorRole.Highlight, QColor("#3a86ff"))
+    palette.setColor(QPalette.ColorRole.HighlightedText, QColor("#ffffff"))
+    palette.setColor(QPalette.ColorRole.Link, QColor("#5dade2"))
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.WindowText, QColor(MUTED_COLOR)
+    )
+    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text, QColor(MUTED_COLOR))
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.ButtonText, QColor(MUTED_COLOR)
+    )
     app.setPalette(palette)
     app.setStyleSheet(style_sheet())
 
@@ -162,8 +166,10 @@ def _draw_dock_icon(name: str) -> QImage:
 def _png_bytes(image: QImage) -> bytes:
     buffer = QBuffer()
     buffer.open(QIODevice.OpenModeFlag.WriteOnly)
-    image.save(buffer, "PNG")
-    return bytes(buffer.data())
+    # PySide6's stubs declare the format as bytes, but the call only takes a
+    # str at run time ("called with wrong argument values" for b"PNG").
+    image.save(buffer, "PNG")  # type: ignore[call-overload]
+    return bytes(buffer.data().data())
 
 
 def dock_icon_files() -> dict[str, Path]:

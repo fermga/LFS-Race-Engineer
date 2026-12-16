@@ -67,10 +67,10 @@ _OVERLAY_CHANNEL_PALETTE: tuple[str, ...] = (
 )
 # Line styles used to disambiguate laps when channel colour is taken.
 _OVERLAY_LAP_STYLES: tuple = (
-    Qt.SolidLine,
-    Qt.DashLine,
-    Qt.DotLine,
-    Qt.DashDotLine,
+    Qt.PenStyle.SolidLine,
+    Qt.PenStyle.DashLine,
+    Qt.PenStyle.DotLine,
+    Qt.PenStyle.DashDotLine,
 )
 
 _ROW_MIN_HEIGHT = 110
@@ -100,7 +100,7 @@ class _Row:
         # PlotWidget and the chart does not use it.
         self.plot = pg.PlotWidget(enableMenu=False)
         self.plot.setMinimumHeight(_ROW_MIN_HEIGHT)
-        self.plot.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self.plot.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.plot.showGrid(x=True, y=True, alpha=0.18)
         self.plot.getAxis("bottom").setStyle(showValues=False)
         self.plot.setMouseEnabled(x=True, y=False)
@@ -123,7 +123,7 @@ class _Row:
         self.cursor = pg.InfiniteLine(
             angle=90,
             movable=False,
-            pen=pg.mkPen(CURSOR_COLOR, width=1, style=Qt.DashLine),
+            pen=pg.mkPen(CURSOR_COLOR, width=1, style=Qt.PenStyle.DashLine),
         )
         self.cursor.setZValue(10)
         self.cursor.hide()
@@ -246,7 +246,7 @@ class MultiChannelChart(QWidget):
         self._stale: bool = False
         self._stale_laps: bool = False
         # Splitter so the user can drag row heights to taste.
-        self._splitter = QSplitter(Qt.Vertical, self)
+        self._splitter = QSplitter(Qt.Orientation.Vertical, self)
         self._splitter.setChildrenCollapsible(False)
         self._splitter.setHandleWidth(2)
         layout = QVBoxLayout(self)
@@ -402,7 +402,7 @@ class MultiChannelChart(QWidget):
     # Refresh pipeline
     # ------------------------------------------------------------------
 
-    def showEvent(self, event) -> None:  # type: ignore[override]
+    def showEvent(self, event) -> None:
         super().showEvent(event)
         self._refresh()
 
@@ -565,7 +565,7 @@ class MultiChannelChart(QWidget):
                 angle=0,
                 pos=0.0,
                 movable=False,
-                pen=pg.mkPen(MUTED_COLOR, width=1, style=Qt.DotLine),
+                pen=pg.mkPen(MUTED_COLOR, width=1, style=Qt.PenStyle.DotLine),
             )
             row.plot.addItem(row.zero_line, ignoreBounds=True)
             self._delta_row = row
@@ -671,7 +671,7 @@ class MultiChannelChart(QWidget):
         """``(colour, line style, legend name)`` of one trace."""
         if len(row.channels) == 1:
             # One channel per row: colour tells the laps apart.
-            return trace_color(lap_idx), Qt.SolidLine, col
+            return trace_color(lap_idx), Qt.PenStyle.SolidLine, col
         color = _OVERLAY_CHANNEL_PALETTE[ch_idx % len(_OVERLAY_CHANNEL_PALETTE)]
         style = _OVERLAY_LAP_STYLES[lap_idx % len(_OVERLAY_LAP_STYLES)]
         name = f"L{lap_idx + 1} · {col}" if len(self._laps) > 1 else col
@@ -770,7 +770,7 @@ class MultiChannelChart(QWidget):
                 item = row.items.get(item_key)
                 if item is None:
                     item = pg.PlotDataItem(
-                        pen=self._make_pen(trace_color(lap_idx), Qt.SolidLine, 1.2),
+                        pen=self._make_pen(trace_color(lap_idx), Qt.PenStyle.SolidLine, 1.2),
                         antialias=True,
                         name=f"delta_lap{lap_idx}",
                         dynamicRangeLimit=None,
@@ -842,7 +842,7 @@ class MultiChannelChart(QWidget):
         ys = np.concatenate(([0.0], cum_gap))
         pen = QPen(pg.mkColor("#ffd166"))
         pen.setWidthF(1.5)
-        pen.setStyle(Qt.DashLine)
+        pen.setStyle(Qt.PenStyle.DashLine)
         pen.setCosmetic(True)
         item = pg.PlotDataItem(
             xs,
@@ -862,7 +862,7 @@ class MultiChannelChart(QWidget):
     def _sync_sector_markers(self) -> None:
         """Show the InSim split markers of the reference lap on every row."""
         signature = (self._axis_kind, tuple(self._splits))
-        pen = pg.mkPen("#ffd166", width=1, style=Qt.DotLine)
+        pen = pg.mkPen("#ffd166", width=1, style=Qt.PenStyle.DotLine)
         for row in self._all_rows():
             if row.sector_signature == signature:
                 continue
@@ -908,7 +908,7 @@ class MultiChannelChart(QWidget):
         # the scene.
         plot.installEventFilter(self)
 
-    def eventFilter(self, watched, event):  # type: ignore[override]
+    def eventFilter(self, watched, event):
         if event.type() in (event.Type.Leave,):
             # Use a short timer so a fast hop between rows doesn't blink
             # the cursor off-then-on.

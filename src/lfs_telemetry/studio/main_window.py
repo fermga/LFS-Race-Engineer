@@ -68,6 +68,11 @@ KEY_SELECTED_LAPS = "session/selected_laps"
 class MainWindow(QMainWindow):
     """The Studio shell."""
 
+    #: The laps selected now, and those of the last session still to be
+    #: selected again (see ``_restore_selection``).
+    _selected_laps: list[Path]
+    _pending_selection: list[Path]
+
     def __init__(self, workspace_root: Path) -> None:
         super().__init__()
         self.setWindowTitle(APP)
@@ -206,7 +211,7 @@ class MainWindow(QMainWindow):
     # Lifecycle
     # ------------------------------------------------------------------
 
-    def closeEvent(self, event) -> None:  # type: ignore[override]
+    def closeEvent(self, event) -> None:
         # Offer to save unsaved workbook edits before we tear anything
         # down. ``flush_on_close`` returns False when the user cancels
         # *or* when they chose Save and the save did not happen (name
@@ -239,9 +244,8 @@ class MainWindow(QMainWindow):
         # them and Qt keeps the process alive with the overlay frozen
         # on screen. Explicitly close every other top-level widget so
         # the app shuts down cleanly.
-        app = QApplication.instance()
-        if app is not None:
-            for w in list(app.topLevelWidgets()):
+        if QApplication.instance() is not None:
+            for w in list(QApplication.topLevelWidgets()):
                 if w is not self and not w.isHidden():
                     w.close()
         super().closeEvent(event)
@@ -255,7 +259,7 @@ class MainWindow(QMainWindow):
         file_menu = menubar.addMenu(tr("&File"))
 
         open_act = QAction(tr("Open Workspace\u2026"), self)
-        open_act.setShortcut(QKeySequence.Open)
+        open_act.setShortcut(QKeySequence.StandardKey.Open)
         open_act.triggered.connect(self._action_open_workspace)
         file_menu.addAction(open_act)
 
@@ -560,7 +564,7 @@ class MainWindow(QMainWindow):
         """
         raw = self._settings().value(KEY_SELECTED_LAPS, "", type=str)
         try:
-            names = json.loads(raw) if raw else []
+            names = json.loads(str(raw)) if raw else []
         except ValueError:
             LOG.warning("the saved lap selection is not readable: %r", raw)
             return []
@@ -582,8 +586,8 @@ class MainWindow(QMainWindow):
         the last attempt. The restore also stops as soon as the user
         selects something, opens a capture or changes workspace.
         """
-        self._selected_laps: list[Path] = []
-        self._pending_selection: list[Path] = self._saved_selection()
+        self._selected_laps = []
+        self._pending_selection = self._saved_selection()
         self._restoring_selection = False
         self._signals.laps_selected.connect(self._on_laps_selected)
         self._signals.captures_refreshed.connect(self._on_captures_refreshed)

@@ -19,7 +19,7 @@ and safe for all widget code paths.
 from __future__ import annotations
 
 import math
-from typing import SupportsFloat
+from typing import SupportsFloat, TypeGuard
 
 __all__ = [
     "EMDASH",
@@ -59,7 +59,7 @@ EMDASH = "—"
 NO_VALUE = "--"
 
 
-def _is_finite(v: float | int | None) -> bool:
+def _is_finite(v: float | int | None) -> TypeGuard[float | int]:
     if v is None:
         return False
     try:

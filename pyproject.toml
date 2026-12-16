@@ -131,10 +131,8 @@ line-ending = "lf"
 "tools/**/*.py" = ["E702", "E741", "RUF059", "B905"]
 "scripts/**/*.py" = ["E702", "SIM105", "F841"]
 
-# TG3 — gradual mypy. Advisory only: missing imports and untyped defs are
-# permitted while we incrementally add annotations. Enable stricter knobs
-# (`disallow_untyped_defs`, `no_implicit_optional`) per-module as coverage
-# improves.
+# Gradual mypy: untyped defs are permitted in general, and the modules
+# listed in the override below are checked strictly.
 [tool.mypy]
 python_version = "3.11"
 # The application targets Windows (winreg, CTRL_BREAK_EVENT, OpenVR): check
@@ -155,39 +153,26 @@ exclude = [
     "tests/",
 ]
 
-# MEJ-01 baseline: these modules had type errors when mypy joined CI.
-# They are tolerated here and nowhere else, so new modules and clean
-# modules must stay clean. MEJ-03 removes entries as they are fixed.
+# There is no baseline of tolerated modules any more (MEJ-03): `mypy src`
+# checks every module, and none may be exempted with `ignore_errors`.
+
+# Stricter checking, module by module. Everything here must be fully
+# annotated and may not return `Any` from a typed function. Add a module
+# when it gets there; never take one out.
 [[tool.mypy.overrides]]
 module = [
-    "lfs_telemetry.studio.app",
-    "lfs_telemetry.studio.charts.multi_chart",
-    "lfs_telemetry.studio.i18n",
-    "lfs_telemetry.studio.main_window",
-    "lfs_telemetry.studio.models.captures_model",
-    "lfs_telemetry.studio.models.lap_loader",
-    "lfs_telemetry.studio.theme",
-    "lfs_telemetry.studio.vr.openvr_overlay",
-    "lfs_telemetry.studio.widgets._format",
-    "lfs_telemetry.studio.widgets.captures_dock",
-    "lfs_telemetry.studio.widgets.channels_dock",
-    "lfs_telemetry.studio.widgets.help_dialog",
-    "lfs_telemetry.studio.widgets.lfs_config_dialog",
-    "lfs_telemetry.studio.widgets.live_modules._base",
-    "lfs_telemetry.studio.widgets.live_modules.diagnostics",
-    "lfs_telemetry.studio.widgets.live_tab",
-    "lfs_telemetry.studio.widgets.manual_dialog",
-    "lfs_telemetry.studio.widgets.track_elevation_dock",
-    "lfs_telemetry.studio.widgets.track_map_dock",
-    "lfs_telemetry.studio.widgets.workbook_tab",
-    "lfs_telemetry.studio.workbooks",
-    "lfs_telemetry.telemetry.calibrate",
-    "lfs_telemetry.telemetry.lap_summary",
-    "lfs_telemetry.telemetry.protocol.insim",
-    "lfs_telemetry.telemetry.track.geom3d",
-    "lfs_telemetry.telemetry.track.smx",
+    "lfs_telemetry.build_info",
+    "lfs_telemetry.user_dirs",
+    "lfs_telemetry.telemetry.csv_meta",
+    "lfs_telemetry.telemetry.dsp",
+    "lfs_telemetry.telemetry.frames",
+    "lfs_telemetry.telemetry.lap_position",
+    "lfs_telemetry.telemetry.protocol.*",
 ]
-ignore_errors = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+warn_return_any = true
 
 [tool.coverage.run]
 source = ["lfs_telemetry"]

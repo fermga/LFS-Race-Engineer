@@ -43,7 +43,7 @@ import logging
 import re
 import unicodedata
 import uuid
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -528,7 +528,7 @@ def _engine() -> Worksheet:
     )
 
 
-def _default_workbook_factories() -> dict[str, callable]:
+def _default_workbook_factories() -> dict[str, Callable[[], Workbook]]:
     """Map of template-name → factory producing a fresh :class:`Workbook`.
 
     Factories so each call returns a brand-new, mutable instance — never

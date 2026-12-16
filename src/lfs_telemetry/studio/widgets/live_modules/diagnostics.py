@@ -13,6 +13,7 @@ from PySide6.QtGui import (
     QPen,
 )
 
+from ....lfs_paths import settings_float
 from ....telemetry.constants import GRAVITY
 from .._format import NO_VALUE, format_speed_kmh
 from ..live_data_source import LiveDataSource
@@ -123,10 +124,7 @@ class PitLimiterWindow(_LiveModuleWindow):
             "overlay/pit_limiter/limit_kmh",
             self.DEFAULT_LIMIT_KMH,
         )
-        try:
-            self._limit_kmh = max(20.0, min(200.0, float(raw)))
-        except (TypeError, ValueError):
-            self._limit_kmh = self.DEFAULT_LIMIT_KMH
+        self._limit_kmh = max(20.0, min(200.0, settings_float(raw, self.DEFAULT_LIMIT_KMH)))
         # Clock of the flashing band (tests replace it).
         self._clock = time.monotonic
 

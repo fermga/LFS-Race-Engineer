@@ -56,6 +56,7 @@ import logging
 import math
 import os
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -90,6 +91,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...lfs_paths import settings as app_settings
+from ...lfs_paths import settings_int
 from ...telemetry import LapTelemetry, channel_info
 from ...telemetry.channels import CHANNELS
 from ..charts import LapLegend, MultiChannelChart, XYScatterPanel, lap_display_name
@@ -483,7 +485,7 @@ class _BarPanel(QWidget):
         # included: the kind in force is read from the tab.
         QTimer.singleShot(0, self, self._update_bars)
 
-    def showEvent(self, event) -> None:  # type: ignore[override]
+    def showEvent(self, event) -> None:
         super().showEvent(event)
         if self._stale:
             self._update_bars()
@@ -496,7 +498,7 @@ class _BarPanel(QWidget):
             return self._at_cursor
         return bool(self._options().get("at_cursor", False))
 
-    def cursor(self) -> tuple[float, str] | None:
+    def bar_cursor(self) -> tuple[float, str] | None:
         """``(x, axis kind)`` the bars are read at, or ``None`` for lap means.
 
         ``None`` in mean mode, before any cursor exists, and after the
@@ -508,7 +510,7 @@ class _BarPanel(QWidget):
 
     def axis_label(self) -> str:
         """The y-axis label: what the bars are, and in which unit."""
-        cursor = self.cursor()
+        cursor = self.bar_cursor()
         if cursor is None:
             text = tr("lap mean")
         else:
@@ -526,7 +528,7 @@ class _BarPanel(QWidget):
         where. Empty when there are no channels or no laps.
         """
         channels = list(dict.fromkeys(self._channels))
-        cursor = self.cursor()
+        cursor = self.bar_cursor()
         where: dict[str, float] = {}
         if cursor is not None:
             where = {"distance_m" if cursor[1] == "distance" else "time_s": cursor[0]}
@@ -666,7 +668,7 @@ class _BarPanel(QWidget):
     def _update_bars(self) -> None:
         """Give every bar its height for the current mode and cursor."""
         self._stale = False
-        cursor = self.cursor()
+        cursor = self.bar_cursor()
         n_laps = len(self._bars)
         bar_width = 0.8 / max(n_laps, 1)
         for lap_idx, (lap, bars) in enumerate(zip(self._laps, self._bars, strict=True)):
@@ -804,7 +806,8 @@ class _ComponentCard(QFrame):
         h.addWidget(close_btn)
 
         # Clicking anywhere in the header (except controls) activates.
-        hdr.mousePressEvent = self._header_clicked  # type: ignore[assignment]
+        # The handler of this one frame: Qt calls the instance attribute.
+        hdr.mousePressEvent = self._header_clicked  # type: ignore[method-assign]
         return hdr
 
     def _header_clicked(self, _event) -> None:
@@ -1129,7 +1132,7 @@ class WorkbookTab(QWidget):
 
         templates_btn = QToolButton(self)
         templates_btn.setText(tr("Templates"))
-        templates_btn.setPopupMode(QToolButton.InstantPopup)
+        templates_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         templates_menu = QMenu(templates_btn)
         for name in builtin_template_names():
             act = QAction(name, templates_menu)
@@ -1290,12 +1293,12 @@ class WorkbookTab(QWidget):
 
     def _pages(self) -> list[_WorksheetPage]:
         """The worksheet pages in tab order (the order on screen)."""
-        return [self._ws_tabs.widget(i) for i in range(self._ws_tabs.count())]
+        widgets = (self._ws_tabs.widget(i) for i in range(self._ws_tabs.count()))
+        return [page for page in widgets if isinstance(page, _WorksheetPage)]
 
     def _page_at(self, index: int) -> _WorksheetPage | None:
-        if 0 <= index < self._ws_tabs.count():
-            return self._ws_tabs.widget(index)
-        return None
+        page = self._ws_tabs.widget(index) if 0 <= index < self._ws_tabs.count() else None
+        return page if isinstance(page, _WorksheetPage) else None
 
     def _current_page(self) -> _WorksheetPage | None:
         return self._page_at(self._ws_tabs.currentIndex())
@@ -1326,10 +1329,7 @@ class WorkbookTab(QWidget):
         return "time" if str(val) == "time" else "distance"
 
     def _restore_worksheet_index(self) -> int:
-        try:
-            return int(self._settings().value(_SETTINGS_WS_INDEX, 0) or 0)
-        except (TypeError, ValueError):
-            return 0
+        return settings_int(self._settings().value(_SETTINGS_WS_INDEX, 0), 0)
 
     @staticmethod
     def _find_user_file(filename: str) -> Path | None:
@@ -1813,7 +1813,7 @@ class WorkbookTab(QWidget):
     def _apply_axis_kind(self, kind: str) -> None:
         self._axis_kind = kind
         for card in self._all_cards():
-            self._update_card(card, lambda c=card: c.set_axis_kind(kind))
+            self._update_card(card, partial(card.set_axis_kind, kind))
 
     def _on_external_axis_kind(self, kind: str) -> None:
         """The axis kind was set elsewhere on the bus: follow it.
@@ -2437,7 +2437,7 @@ class WorkbookTab(QWidget):
     def _push_laps_to_cards(self, laps: list[LapTelemetry]) -> None:
         """Hand ``laps`` to every card; one card failing stops only itself."""
         for card in self._all_cards():
-            self._update_card(card, lambda c=card: c.set_laps(laps))
+            self._update_card(card, partial(card.set_laps, laps))
 
     def _refresh_all_cards(self) -> None:
         laps = self._ordered_loaded_laps()

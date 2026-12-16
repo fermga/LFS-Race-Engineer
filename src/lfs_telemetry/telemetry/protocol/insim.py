@@ -815,7 +815,8 @@ class RaceContext:
 
     def snapshot(self) -> dict[str, object]:
         """The scalar facts of the session, for logs and CSV columns."""
-        view = self.players.get(self.view_player_id) if self.view_player_id is not None else None
+        view_id = self.view_player_id
+        view = self.players.get(view_id) if view_id is not None else None
         return {
             "lfs_version": self.lfs_version,
             "insim_version": self.insim_version,
@@ -828,8 +829,8 @@ class RaceContext:
             "view_player_id": self.view_player_id,
             "num_players": len(self.players),
             "view_player": view.car_name if view is not None else None,
-            "view_lap_count": self.lap_count.get(self.view_player_id, 0),
-            "view_last_lap_ms": self.last_lap_ms.get(self.view_player_id),
+            "view_lap_count": self.lap_count.get(view_id, 0) if view_id is not None else 0,
+            "view_last_lap_ms": self.last_lap_ms.get(view_id) if view_id is not None else None,
             "host_flags": self.host_flags,
             "num_splits": self.num_splits,
             "insim_connected": self.connected,
@@ -1024,7 +1025,7 @@ class InSimClient:
         await self.start()
         return self
 
-    async def __aexit__(self, *exc) -> None:
+    async def __aexit__(self, *exc: object) -> None:
         await self.stop()
 
     async def start(self) -> None:

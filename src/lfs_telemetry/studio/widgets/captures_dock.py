@@ -89,7 +89,7 @@ class _IndexTask(QRunnable):
             # The dock (and its signal object) was deleted meanwhile.
             self._closing.set()
 
-    def run(self) -> None:  # type: ignore[override]
+    def run(self) -> None:
         def report(path: Path, info: CaptureInfo | None) -> None:
             self._emit(self._signals.indexed, self._run_id, path, info)
 
@@ -130,17 +130,17 @@ class CapturesDock(QWidget):
 
         self._view = QTableView(self)
         self._view.setModel(self._proxy)
-        self._view.setSelectionMode(QAbstractItemView.ExtendedSelection)
-        self._view.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self._view.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self._view.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self._view.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self._view.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self._view.setSortingEnabled(True)
         self._view.setAlternatingRowColors(True)
         self._view.setShowGrid(False)
         self._view.verticalHeader().setVisible(False)
-        self._view.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
+        self._view.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         self._view.horizontalHeader().setStretchLastSection(False)
         self._view.horizontalHeader().setDefaultAlignment(
-            Qt.AlignLeft | Qt.AlignVCenter,
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
         )
         # The user's selection changes are announced once they settle:
         # dragging over ten rows is one selection, not ten.

@@ -97,3 +97,24 @@ def test_path_helpers(tmp_path):
     root = _make_valid_lfs(tmp_path)
     assert lfs_paths.lfs_exe(root) == root / "LFS.exe"
     assert lfs_paths.data_dir(root) == root / "data"
+
+
+def test_settings_values_are_read_back_from_text():
+    """An INI file hands back text: one conversion each for the whole application."""
+    assert lfs_paths.settings_bool("true", False) is True
+    assert lfs_paths.settings_bool("0", True) is False
+    assert lfs_paths.settings_bool(None, True) is True
+    assert lfs_paths.settings_bool(True, False) is True
+
+    assert lfs_paths.settings_float("0.5", 1.0) == 0.5
+    assert lfs_paths.settings_float(3, 1.0) == 3.0
+    assert lfs_paths.settings_float(None, 0.85) == 0.85
+    assert lfs_paths.settings_float("not a number", 0.85) == 0.85
+    assert lfs_paths.settings_float(object(), 80.0) == 80.0
+
+    assert lfs_paths.settings_int("3", 0) == 3
+    assert lfs_paths.settings_int(2.7, 0) == 2
+    assert lfs_paths.settings_int("", 0) == 0
+    assert lfs_paths.settings_int(None, 4) == 4
+    assert lfs_paths.settings_int("x", 0) == 0
+    assert lfs_paths.settings_int(float("inf"), 0) == 0

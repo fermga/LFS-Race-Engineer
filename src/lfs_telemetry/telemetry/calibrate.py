@@ -19,6 +19,7 @@ maximum to suppress single-frame outliers (curb hits, contacts).
 from __future__ import annotations
 
 from dataclasses import replace
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -182,7 +183,7 @@ def calibrate_spec(
     overridden — everything else stays from the official table.
     """
     base = car_spec_for(car_name)
-    overrides: dict[str, float] = {}
+    overrides: dict[str, Any] = {}
     mu0, k_aero, _n_bins = estimate_mu_lat_curve(df, percentile=percentile)
     if np.isfinite(mu0):
         overrides["mu_lat"] = mu0 * safety_factor
@@ -203,7 +204,9 @@ def calibrate_spec(
     return replace(base, **overrides)
 
 
-def calibration_report(df: pd.DataFrame, car_name: str | None = None) -> dict[str, float]:
+def calibration_report(
+    df: pd.DataFrame, car_name: str | None = None
+) -> dict[str, float | int | str]:
     """Return a dict of raw estimates (no safety factor) for diagnostics."""
     mu0, k_aero, n_bins = estimate_mu_lat_curve(df, percentile=98.0)
     return {

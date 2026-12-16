@@ -56,7 +56,7 @@ log = logging.getLogger(__name__)
 
 def _try_import_openvr() -> Any | None:
     try:
-        import openvr  # type: ignore[import-not-found]
+        import openvr
     except Exception as exc:  # pragma: no cover - environment dependent
         log.info("openvr not importable: %s", exc)
         return None
@@ -235,15 +235,16 @@ class OpenVROverlaySink:
 
     # ----- Internal helpers -------------------------------------------
 
-    def _build_transform(self, pose: OverlayPose) -> Any:
-        """Convert an :class:`OverlayPose` into an ``HmdMatrix34_t``.
+    @staticmethod
+    def _build_transform(openvr: Any, pose: OverlayPose) -> Any:
+        """Convert an :class:`OverlayPose` into an ``HmdMatrix34_t`` of ``openvr``.
 
         pyopenvr forwards this structure through ``ctypes.byref``, so it
         must be a real ctypes structure. A plain Python tuple raises
         ``TypeError`` inside pyopenvr, which would silently disable the
         overlay (handle created but never positioned or shown).
         """
-        matrix = self._openvr.HmdMatrix34_t()
+        matrix = openvr.HmdMatrix34_t()
         rows = pose.to_matrix34()
         for i in range(3):
             for j in range(4):
@@ -268,14 +269,19 @@ class OpenVROverlaySink:
         if not self.available:
             return False
         with self._lock:
+            # Read under the lock: a shutdown may have ended the session
+            # since ``available`` was checked.
+            openvr, overlay = self._openvr, self._vr_overlay
+            if openvr is None or overlay is None:
+                return False
             if module_id in self._entries:
                 return True
             handle = None
             try:
                 key = f"{self.APP_KEY}.{module_id}"
                 friendly = f"LFS RE — {module_id}"
-                handle = self._vr_overlay.createOverlay(key, friendly)
-                self._vr_overlay.setOverlayWidthInMeters(
+                handle = overlay.createOverlay(key, friendly)
+                overlay.setOverlayWidthInMeters(
                     handle,
                     pose.width_m,
                 )
@@ -285,10 +291,10 @@ class OpenVROverlaySink:
                 # recenter point): looking around leaves the overlays
                 # put, and a SteamVR/LFS view-recenter re-places them in
                 # front of the new forward direction.
-                self._vr_overlay.setOverlayTransformAbsolute(
+                overlay.setOverlayTransformAbsolute(
                     handle,
-                    self._openvr.TrackingUniverseSeated,
-                    self._build_transform(pose),
+                    openvr.TrackingUniverseSeated,
+                    self._build_transform(openvr, pose),
                 )
                 self._entries[module_id] = _OverlayEntry(
                     handle=handle,
@@ -302,18 +308,21 @@ class OpenVROverlaySink:
                     # Created but not placed: destroy it, or the key stays
                     # taken and every later attempt fails for good.
                     with contextlib.suppress(Exception):
-                        self._vr_overlay.destroyOverlay(handle)
+                        overlay.destroyOverlay(handle)
                 return False
 
     def destroy_overlay(self, module_id: str) -> None:
         if not self.available:
             return
         with self._lock:
+            overlay = self._vr_overlay
+            if overlay is None:
+                return
             entry = self._entries.pop(module_id, None)
             if entry is None:
                 return
             try:
-                self._vr_overlay.destroyOverlay(entry.handle)
+                overlay.destroyOverlay(entry.handle)
             except Exception as exc:  # pragma: no cover - runtime
                 log.debug("destroyOverlay(%s) failed: %s", module_id, exc)
 
@@ -364,10 +373,13 @@ class OpenVROverlaySink:
         )
 
         with self._lock:
+            overlay = self._vr_overlay
+            if overlay is None:
+                return False
             try:
-                self._vr_overlay.setOverlayRaw(entry.handle, buf, w, h, 4)
+                overlay.setOverlayRaw(entry.handle, buf, w, h, 4)
                 if not entry.visible:
-                    self._vr_overlay.showOverlay(entry.handle)
+                    overlay.showOverlay(entry.handle)
                     entry.visible = True
                 self._last_error = None
                 return True
@@ -384,11 +396,14 @@ class OpenVROverlaySink:
         if entry is None:
             return
         with self._lock:
+            overlay = self._vr_overlay
+            if overlay is None:
+                return
             try:
                 if visible and not entry.visible:
-                    self._vr_overlay.showOverlay(entry.handle)
+                    overlay.showOverlay(entry.handle)
                 elif not visible and entry.visible:
-                    self._vr_overlay.hideOverlay(entry.handle)
+                    overlay.hideOverlay(entry.handle)
                 entry.visible = visible
             except Exception as exc:  # pragma: no cover - runtime
                 log.debug("set_visible(%s) failed: %s", module_id, exc)
@@ -404,15 +419,16 @@ class OpenVROverlaySink:
         and may be killed by it. The caller must :meth:`shutdown` the
         sink when this returns ``True``.
         """
-        if not self.available or self._openvr is None:
+        openvr = self._openvr
+        if not self.available or openvr is None:
             return False
-        quit_type = getattr(self._openvr, "VREvent_Quit", None)
+        quit_type = getattr(openvr, "VREvent_Quit", None)
         if quit_type is None:
             return False
         with self._lock:
             try:
-                vrsys = self._openvr.VRSystem()
-                event = self._openvr.VREvent_t()
+                vrsys = openvr.VRSystem()
+                event = openvr.VREvent_t()
                 quitting = False
                 while vrsys.pollNextEvent(event):
                     if event.eventType == quit_type:
@@ -435,7 +451,8 @@ class OpenVROverlaySink:
         on older versions never breaks the call. The result is meant
         for the UI status label, never for control-flow decisions.
         """
-        if not self.available or self._openvr is None:
+        openvr = self._openvr
+        if not self.available or openvr is None:
             return VRRuntimeStatus()
 
         hmd_connected = False
@@ -445,12 +462,12 @@ class OpenVROverlaySink:
 
         with self._lock:
             try:
-                vrsys = self._openvr.VRSystem()
+                vrsys = openvr.VRSystem()
                 # k_unTrackedDeviceIndex_Hmd == 0
                 hmd_connected = bool(vrsys.isTrackedDeviceConnected(0))
                 if hmd_connected:
                     try:
-                        prop = self._openvr.Prop_TrackingSystemName_String
+                        prop = openvr.Prop_TrackingSystemName_String
                         hmd_model = vrsys.getStringTrackedDeviceProperty(
                             0,
                             prop,
@@ -467,7 +484,7 @@ class OpenVROverlaySink:
                 pass
 
             try:
-                vrapps = self._openvr.VRApplications()
+                vrapps = openvr.VRApplications()
                 pid = int(vrapps.getCurrentSceneProcessId() or 0)
                 if pid > 0:
                     scene_pid = pid
@@ -490,9 +507,11 @@ class OpenVROverlaySink:
         if not self._initialized:
             return
         with self._lock:
-            for entry in list(self._entries.values()):
-                with contextlib.suppress(Exception):  # pragma: no cover
-                    self._vr_overlay.destroyOverlay(entry.handle)
+            overlay = self._vr_overlay
+            if overlay is not None:
+                for entry in list(self._entries.values()):
+                    with contextlib.suppress(Exception):  # pragma: no cover
+                        overlay.destroyOverlay(entry.handle)
             self._entries.clear()
             try:
                 if self._openvr is not None:

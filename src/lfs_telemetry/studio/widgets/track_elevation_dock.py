@@ -586,8 +586,8 @@ class TrackElevationDock(QWidget):
         """
         if not self._lines:
             return
-        subject = self._track_of(self._anchor_path) if self._anchor_path else None
-        subject = subject or self._anchor_path
+        track = self._track_of(self._anchor_path) if self._anchor_path else None
+        subject: str | Path | None = track or self._anchor_path
         if subject == self._fitted_for:
             return
         self._fitted_for = subject

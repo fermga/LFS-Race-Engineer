@@ -147,7 +147,7 @@ def create_app(argv: Sequence[str] | None = None) -> QApplication:
     :class:`GuiThreadCollector`).
     """
     app = QApplication.instance()
-    if app is None:
+    if not isinstance(app, QApplication):
         app = QApplication(list(argv or []))
     _confine_garbage_collection(app)
     app.setApplicationName(APP_NAME)

@@ -17,6 +17,7 @@ from PySide6.QtGui import (
     QPen,
 )
 
+from ....lfs_paths import settings_bool
 from .._format import (
     format_clock_ms,
     format_gap_seconds,
@@ -31,7 +32,6 @@ from ..live_data_source import (
 )
 from ._base import (
     _LiveModuleWindow,
-    settings_bool,
 )
 
 # ---------------------------------------------------------------------------

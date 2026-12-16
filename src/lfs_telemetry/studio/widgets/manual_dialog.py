@@ -81,10 +81,10 @@ class ManualDialog(QDialog):
 
         layout.addWidget(browser, 1)
 
-        buttons = QDialogButtonBox(QDialogButtonBox.Close, parent=self)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, parent=self)
         buttons.rejected.connect(self.reject)
         buttons.accepted.connect(self.accept)
-        layout.addWidget(buttons, 0, Qt.AlignRight)
+        layout.addWidget(buttons, 0, Qt.AlignmentFlag.AlignRight)
 
 
 __all__ = ["ManualDialog"]

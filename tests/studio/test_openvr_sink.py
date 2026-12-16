@@ -167,3 +167,56 @@ def test_upload_passes_ctypes_pixel_buffer():
     assert len(bytes(fake.raw_buffer)) == 8 * 4 * 4
     # First upload also shows the overlay.
     assert fake.shown
+
+
+class _SessionEndsAtTheLock:
+    """A lock under which the session turns out to be gone.
+
+    What a ``shutdown()`` from another thread does to a call that checked
+    ``available`` first and took the lock afterwards.
+    """
+
+    def __init__(self, sink) -> None:
+        self._sink = sink
+
+    def __enter__(self):
+        self._sink._vr_overlay = None
+        return self
+
+    def __exit__(self, *exc) -> bool:
+        return False
+
+
+def test_a_session_that_ends_between_the_check_and_the_call_is_not_a_failure():
+    """MEJ-03: the calls read the session under the lock, not before it.
+
+    They used to check ``available`` outside the lock and then use
+    ``self._vr_overlay`` inside it: a shutdown in between made them call a
+    method of ``None``, which was caught and recorded as a failed overlay
+    call. The session being over is not a failure of the call.
+    """
+    QImage = pytest.importorskip("PySide6.QtGui").QImage
+    image = QImage(8, 4, QImage.Format.Format_RGBA8888)
+    image.fill(0xFF112233)
+
+    def sink_with_an_overlay():
+        fake = _FakeOverlay()
+        sink = _make_live_sink(types.SimpleNamespace(), fake)
+        sink._entries["speed"] = sink_module._OverlayEntry(handle=7, width_m=0.3)
+        return sink
+
+    from lfs_telemetry.studio.vr import openvr_overlay as sink_module
+
+    for call in (
+        lambda sink: sink.upload("speed", image),
+        lambda sink: sink.ensure_overlay("rpm"),
+        lambda sink: sink.set_visible("speed", True),
+        lambda sink: sink.destroy_overlay("speed"),
+    ):
+        sink = sink_with_an_overlay()
+        sink._lock = _SessionEndsAtTheLock(sink)
+
+        assert not call(sink)  # False or None: nothing was done
+
+        assert sink.last_error is None
+        assert "speed" in sink._entries  # and nothing was forgotten half-way

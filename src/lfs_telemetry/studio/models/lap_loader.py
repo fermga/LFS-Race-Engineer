@@ -120,7 +120,7 @@ class _LoaderTask(QRunnable):
         self._key = key
         self._path = path
 
-    def run(self) -> None:  # type: ignore[override]
+    def run(self) -> None:
         lap: LapTelemetry | None = None
         error = ""
         try:
@@ -231,6 +231,7 @@ class LapLoader(QObject):
                 self._batch_failed[path] = error
                 self.lap_failed.emit(path, error)
             else:
+                # The signal carries ``object``: the worker sends a lap or None.
                 self._batch_laps[path] = lap  # type: ignore[assignment]
                 self.lap_loaded.emit(path, lap)
         if self._pending:

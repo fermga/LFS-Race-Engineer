@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
 
 from ...app.capture_runner import CaptureRunner
 from ...lfs_paths import settings as app_settings
+from ...lfs_paths import settings_bool, settings_float
 from ..i18n import tr
 from ..signals import SignalBus
 from ..vr import VrMirror
@@ -59,15 +60,15 @@ from .live_modules import (
     SpeedWindow,
     TyreRiskWindow,
 )
-from .live_modules._base import KEY_LOCKED, settings_bool
+from .live_modules._base import KEY_LOCKED, _LiveModuleWindow
 
 # Registry: (id, label, factory(source, opacity) -> widget).
 # Order = display order in the scroll list.
-_ModuleFactory = Callable[[LiveDataSource, float], QWidget]
+_ModuleFactory = Callable[[LiveDataSource, float], _LiveModuleWindow]
 
 
-def _factory(cls: type, **kw: Any) -> _ModuleFactory:
-    def make(src: LiveDataSource, op: float) -> QWidget:
+def _factory(cls: type[_LiveModuleWindow], **kw: Any) -> _ModuleFactory:
+    def make(src: LiveDataSource, op: float) -> _LiveModuleWindow:
         return cls(src, opacity=op, **kw)
 
     return make
@@ -147,7 +148,9 @@ class LiveTab(QWidget):
         # screen: the modules register as viewers when they are shown.
         self._source = source if source is not None else shared_live_source(runner)
 
-        self._widgets: dict[str, QWidget | None] = {mid: None for mid, _label, _f in _MODULES}
+        self._widgets: dict[str, _LiveModuleWindow | None] = {
+            mid: None for mid, _label, _f in _MODULES
+        }
         self._checkboxes: dict[str, QCheckBox] = {}
         self._opacity_spins: dict[str, QSpinBox] = {}
         self._reset_buttons: dict[str, QToolButton] = {}
@@ -205,10 +208,7 @@ class LiveTab(QWidget):
                 f"overlay/{mid}/opacity",
                 None,
             )
-            try:
-                pct = round(float(stored) * 100) if stored is not None else 85
-            except (TypeError, ValueError):
-                pct = 85
+            pct = round(settings_float(stored, 0.85) * 100)
             spin.setValue(max(20, min(100, pct)))
             spin.valueChanged.connect(lambda v, m=mid: self._apply_module_opacity(m, v))
             self._opacity_spins[mid] = spin
@@ -304,10 +304,7 @@ class LiveTab(QWidget):
         self._pit_limit_kmh.setDecimals(1)
         self._pit_limit_kmh.setSuffix(" km/h")
         pit_raw = settings.value("overlay/pit_limiter/limit_kmh", 80.0)
-        try:
-            pit_default = max(20.0, min(200.0, float(pit_raw)))
-        except (TypeError, ValueError):
-            pit_default = 80.0
+        pit_default = max(20.0, min(200.0, settings_float(pit_raw, 80.0)))
         self._pit_limit_kmh.setValue(pit_default)
         self._pit_limit_kmh.setToolTip(
             tr(
@@ -648,7 +645,7 @@ class LiveTab(QWidget):
         else:
             w.hide()
 
-    def _ensure_module(self, mid: str) -> QWidget | None:
+    def _ensure_module(self, mid: str) -> _LiveModuleWindow | None:
         """The window of module *mid*, created (hidden) on first use."""
         w = self._widgets.get(mid)
         if w is not None:
@@ -665,9 +662,7 @@ class LiveTab(QWidget):
         # Sync the spinner with whatever the module actually
         # ended up with (restored from disk on first creation).
         try:
-            pct = int(
-                w.current_opacity_pct()  # type: ignore[attr-defined]
-            )
+            pct = int(w.current_opacity_pct())
             spin = self._opacity_spins[mid]
             spin.blockSignals(True)
             spin.setValue(max(20, min(100, pct)))
@@ -676,7 +671,7 @@ class LiveTab(QWidget):
             pass
         return w
 
-    def _configure_freshly_created(self, mid: str, w: QWidget) -> None:
+    def _configure_freshly_created(self, mid: str, w: _LiveModuleWindow) -> None:
         """Push current config values into a newly-instantiated widget."""
         if mid == "radar" and isinstance(w, RadarWindow):
             w.set_radar_scale(self._radar_scale.value())
@@ -702,7 +697,7 @@ class LiveTab(QWidget):
         """Original size for module *mid*, also when it is not on screen."""
         w = self._ensure_module(mid)
         if w is not None:
-            w.reset_size()  # type: ignore[attr-defined]
+            w.reset_size()
 
     def _on_session_compact_changed(self, compact: bool) -> None:
         self._session_compact.blockSignals(True)
@@ -717,7 +712,7 @@ class LiveTab(QWidget):
         app_settings().setValue(KEY_LOCKED, bool(locked))
         for w in self._widgets.values():
             if w is not None:
-                w.set_locked(bool(locked))  # type: ignore[attr-defined]
+                w.set_locked(bool(locked))
 
     def _apply_radar_config(self) -> None:
         s = app_settings()
@@ -773,7 +768,7 @@ class LiveTab(QWidget):
     def _apply_module_opacity(self, mid: str, pct: int) -> None:
         w = self._widgets.get(mid)
         if w is not None:
-            w.set_opacity_pct(pct)  # type: ignore[attr-defined]
+            w.set_opacity_pct(pct)
         else:
             # Module not instantiated yet — still persist so the next
             # toggle picks the user's intent up.

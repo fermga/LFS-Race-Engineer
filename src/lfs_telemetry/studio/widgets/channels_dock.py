@@ -92,13 +92,13 @@ class ChannelsDock(QWidget):
         self._view = QTreeView(self)
         self._view.setModel(self._model)
         self._view.setAlternatingRowColors(True)
-        self._view.setSelectionMode(QTreeView.NoSelection)
+        self._view.setSelectionMode(QTreeView.SelectionMode.NoSelection)
         self._view.setUniformRowHeights(True)
         self._view.setHeaderHidden(False)
         self._view.expandAll()
         header = self._view.header()
-        header.setSectionResizeMode(0, QHeaderView.Stretch)
-        header.setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         # Suppress the indicator column (the tree branch) so the layout
         # is more compact — channel names and check marks are enough.
 

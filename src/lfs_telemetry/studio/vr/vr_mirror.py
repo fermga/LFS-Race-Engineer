@@ -36,7 +36,7 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QObject, QTimer, Signal
@@ -101,7 +101,8 @@ _DEFAULT_POSES: dict[str, OverlayPose] = {
 # ---------------------------------------------------------------------------
 
 
-WidgetProvider = Callable[[], "dict[str, _LiveModuleWindow]"]
+#: The modules by id; ``None`` for one whose window has not been created.
+WidgetProvider = Callable[[], "Mapping[str, _LiveModuleWindow | None]"]
 
 
 class VrMirror(QObject):
