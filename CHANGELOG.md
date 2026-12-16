@@ -152,6 +152,20 @@ versioning; dates are UTC.
 - Opening laps no longer blocks the window: the derived channels are
   computed in the loading thread, each file is loaded once however many
   panels ask for it, and a selection is announced once.
+- **Command line.** A failed capture exits with a non-zero code (1 on
+  an error, 3 when the time limit passes without a sample; 0 for a
+  normal end or a stop). Options that contradict each other are refused
+  with the reason instead of being ignored. `--laps` works without
+  InSim, a session file given without an extension gets `.csv`, and
+  every option is documented in `--help`. `--car` is removed (it never
+  had an effect). `--outsim-opts` is always read as hexadecimal, as in
+  `cfg.txt` (`511` used to be taken as decimal). `--seconds` and
+  `calibrate --timeout` hold when LFS sends nothing, and Ctrl+C
+  interrupts `calibrate`, `reslice` and `raf-import`.
+- Lap files beyond lap 99 are named `_lap100`, `_lap101`…, and
+  unfinished lap files left by a killed capture are removed at the next
+  start. The live snapshot carries only what the overlay and the race
+  dashboard read (about a third smaller).
 - **Channel list.** Every column of a capture has a name, unit, group
   and help text in English and Spanish (200 channels, 139 before). New
   channels: `accel_long_mps2`, `accel_lat_mps2`, `vel_long_mps` and
@@ -374,6 +388,28 @@ versioning; dates are UTC.
   and the channels they do not have are no longer shown as zeros.
 - F5 refreshes the captures again (it was bound to two actions), and
   the charts are cleared when another workspace is opened.
+- The overlay's G-meter shows longitudinal and lateral acceleration in
+  the car's own axes; it used to turn with the compass.
+- Predicted lap and sum of best sectors work on tracks with any number
+  of splits (with two splits there was never a value), and the
+  prediction no longer climbs with the clock between two splits.
+- The live delta to the best lap is measured on the track ruler, sample
+  by sample: no more sawtooth, no positive bias in slow corners.
+- Fuel range: the stretch before the first finish crossing no longer
+  counts as a lap (the range came out up to 3.3 times too long), a lap
+  with a pit stop is left out, and the estimate starts again with each
+  session.
+- The overlay is fed from the moment the capture starts (waiting for
+  LFS, on the grid, in the garage, on pause) and goes blank at once
+  when the capture ends. A car crossing the finish line is no longer
+  shown one lap down for a moment.
+- **Stop works while the capture is still waiting for LFS.** A capture
+  that does not obey is terminated, so Start is never blocked by a
+  leftover process holding the ports.
+- Capture tab: the LFS light is grey, amber (waiting for LFS or
+  reconnecting) or green; the lap count and the captures list keep up
+  however long the session (the count stalled around the eighth lap);
+  an error stays on screen until the next action.
 - Starting a capture failed when the app was installed for all users,
   because the default captures folder was inside the (read-only)
   install directory.

@@ -77,10 +77,10 @@ from lfs_telemetry.telemetry.protocol.packets import (  # noqa: E402
 # The column list and the schema line of a capture file. ``replay`` has no
 # public name for them yet; they are what its writer puts in a file.
 from lfs_telemetry.telemetry.replay import (  # noqa: E402
-    _FIELDS as SCHEMA_COLUMNS,
+    SCHEMA_COLUMNS as SCHEMA_COLUMNS,
 )
 from lfs_telemetry.telemetry.replay import (  # noqa: E402
-    _SCHEMA_HEADER,
+    SCHEMA_HEADER,
     read_csv_dataframe,
 )
 from lfs_telemetry.telemetry.track.loader import (  # noqa: E402
@@ -1051,7 +1051,7 @@ def write_lap_csv(lap: SyntheticLap, path: Path) -> None:
     """Write ``lap`` as a capture file: schema line, ``# meta`` line, table."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="", encoding="utf-8") as fh:
-        fh.write(_SCHEMA_HEADER + "\n")
+        fh.write(SCHEMA_HEADER + "\n")
         fh.write(format_meta_line(lap.meta) + "\n")
         lap.frame.to_csv(fh, index=False, lineterminator="\n")
 

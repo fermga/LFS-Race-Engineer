@@ -839,11 +839,11 @@ def raf_table(raf: RafData, *, step: int = 1) -> pd.DataFrame:
 
     One row per data block, or one every ``step`` blocks (see
     :func:`sample_step`), with the columns and order of
-    :data:`lfs_telemetry.telemetry.replay._FIELDS`; see the module
+    :data:`lfs_telemetry.telemetry.replay.SCHEMA_COLUMNS`; see the module
     docstring for the conventions. Channels a RAF does not have are NaN.
     Only the rows asked for are computed.
     """
-    from .replay import _FIELDS  # local: replay imports the capture stack
+    from .replay import SCHEMA_COLUMNS  # local: replay imports the capture stack
 
     header = raf.header
     blocks = raf.blocks
@@ -958,7 +958,7 @@ def raf_table(raf: RafData, *, step: int = 1) -> pd.DataFrame:
     cols["ctx_lfs_version"] = np.full(rows, header.lfs_version, dtype=object)
 
     table = pd.DataFrame({name: np.asarray(values) for name, values in cols.items()})
-    return table.reindex(columns=_FIELDS)
+    return table.reindex(columns=SCHEMA_COLUMNS)
 
 
 def parse_raf(path: str | Path) -> tuple[RafHeader, pd.DataFrame]:
@@ -1061,13 +1061,13 @@ def _write_lap_csv(
     all of them are there, so a cancelled or failed import leaves nothing
     that looks like a lap.
     """
-    from .replay import _SCHEMA_HEADER  # local: replay imports the capture stack
+    from .replay import SCHEMA_HEADER  # local: replay imports the capture stack
 
     part = path.with_name(path.name + ".part")
     total = len(table)
     try:
         with part.open("w", newline="", encoding="utf-8") as fp:
-            fp.write(_SCHEMA_HEADER + "\n")
+            fp.write(SCHEMA_HEADER + "\n")
             fp.write(format_meta_line(meta) + "\n")
             for start in range(0, max(total, 1), _WRITE_CHUNK_ROWS):
                 check_cancelled()

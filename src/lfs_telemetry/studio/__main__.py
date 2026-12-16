@@ -194,7 +194,7 @@ def _functional_checks(app, scratch: Path) -> dict[str, object]:
     from PySide6.QtGui import QImage
 
     from lfs_telemetry.telemetry.lap import LapTelemetry
-    from lfs_telemetry.telemetry.replay import _SCHEMA_HEADER
+    from lfs_telemetry.telemetry.replay import SCHEMA_HEADER
     from lfs_telemetry.telemetry.track.loader import cached_track_geometry
     from lfs_telemetry.telemetry.track.overlay import find_overlay_image
 
@@ -228,7 +228,7 @@ def _functional_checks(app, scratch: Path) -> dict[str, object]:
     )
     csv = scratch / "selftest_lap.csv"
     with csv.open("w", encoding="utf-8", newline="") as fp:
-        fp.write(_SCHEMA_HEADER + "\n")
+        fp.write(SCHEMA_HEADER + "\n")
         frame.to_csv(fp, index=False)
     lap = LapTelemetry.from_csv(csv)
     enriched = lap.enriched

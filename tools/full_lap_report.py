@@ -33,7 +33,7 @@ from lfs_telemetry.telemetry.protocol.packets import WHEEL_ORDER_CANON
 
 # The columns of a capture file. ``replay`` has no public name for the
 # list yet; it is what its writer puts in a file.
-from lfs_telemetry.telemetry.replay import _FIELDS as SCHEMA_COLUMNS
+from lfs_telemetry.telemetry.replay import SCHEMA_COLUMNS as SCHEMA_COLUMNS
 
 
 def _stats(series: pd.Series) -> dict:

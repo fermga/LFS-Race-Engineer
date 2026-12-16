@@ -16,7 +16,7 @@ into a richer DataFrame with derived signals useful for driver coaching:
 * per-axle real brake bias.
 
 All inputs are read from the canonical CSV schema (see
-``lfs_telemetry.telemetry.replay._FIELDS``); columns missing in older captures
+``lfs_telemetry.telemetry.replay.SCHEMA_COLUMNS``); columns missing in older captures
 are silently skipped, and so are columns that are there but empty. The
 function always returns a *new* DataFrame.
 
