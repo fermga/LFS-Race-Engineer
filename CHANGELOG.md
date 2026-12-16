@@ -47,6 +47,14 @@ versioning; dates are UTC.
 - The track map images are WebP instead of TIFF: 6 MB instead of 66 MB,
   same size in pixels. You can still drop your own `<ENV>.png`, `.jpg`
   or `.tif` next to them.
+- Track files load about ten times faster and are cached; banking and
+  height maps are about twenty times faster; blind-crest markers no
+  longer flag the end of every lap.
+- `racing_lines/` is regenerated from LFS 0.8C with the corrected code
+  and has a manifest (`_manifest.json`) that records the LFS version,
+  the parameters and the generator commit. The tables gain the columns
+  `pth_node` and `lap_length_m`, and `offset_m` is now positive to the
+  right.
 - **Channel list.** Every column of a capture has a name, unit, group
   and help text in English and Spanish (200 channels, 139 before). New
   channels: `accel_long_mps2`, `accel_lat_mps2`, `vel_long_mps` and
@@ -103,6 +111,28 @@ versioning; dates are UTC.
   gradients come from the suspension and ignore banking and gradient.
 - Damper histogram: percentages add up to 100, samples at rest are left
   out, and the low/high-speed limit always falls on a bar edge.
+- **Track geometry.** Pit-lane nodes no longer leak into six reversed
+  layouts (BL3R, FE2R, FE3R, FE5R, FE6R, WE2R); every circuit starts at
+  its finish line and reports its real lap length.
+- The AI reference line read from the LFS `.knw` files is placed on the
+  right corners and on the right side of the track. It was shifted along
+  the lap (about 330 m on Blackwood) and mirrored, and the per-car AI
+  line of the Track map, which never appeared, is now drawn.
+- Track edges are drawn on their own side and the reference line stays
+  inside the drivable corridor (it left it at 5.7 % of the nodes).
+- Target speed is continuous across the start/finish line (15 circuits
+  had a jump of more than 20 km/h there). It is documented as what it
+  is: an upper bound from tyre friction alone.
+- Corners and straights are split consistently and the start/finish
+  straight is one segment instead of two.
+- Track channels are continuous along the lap instead of jumping from
+  node to node (steps of up to 11 m): the car is projected onto the
+  track line. `track_offset_m` is the signed lateral distance to that
+  line (+ right). A lap with an unusable position row still loads.
+- Live gaps and "laps down" are right around the start/finish line (a
+  gap published as 360 m was 527 m).
+- SMX track meshes: colours are read in the right byte order and
+  surfaces are told apart on their real colours.
 - Starting a capture failed when the app was installed for all users,
   because the default captures folder was inside the (read-only)
   install directory.
