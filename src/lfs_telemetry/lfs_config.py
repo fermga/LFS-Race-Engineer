@@ -405,28 +405,31 @@ __all__ = [
 ]
 
 
-# Allow ``python -m lfs_telemetry.lfs_config <lfs_dir>``.
-if __name__ == "__main__":  # pragma: no cover - small CLI helper
+def main(argv: list[str] | None = None) -> int:
+    """``python -m lfs_telemetry.lfs_config [<LFS install folder>]``."""
     from .lfs_paths import autodetect_lfs_dir
 
+    args = sys.argv[1:] if argv is None else argv
     target: Path
-    if len(sys.argv) >= 2:
-        target = Path(sys.argv[1])
+    if args:
+        target = Path(args[0])
     else:
         guess = autodetect_lfs_dir()
         if guess is None:
-            print(
-                "Usage: python -m lfs_telemetry.lfs_config <LFS install folder>",
-            )
-            sys.exit(1)
+            print("Usage: python -m lfs_telemetry.lfs_config <LFS install folder>")
+            return 1
         target = guess
 
     try:
         result = patch_cfg(target)
     except (FileNotFoundError, LfsRunningError) as exc:
         print(f"ERROR: {exc}")
-        sys.exit(1)
+        return 1
     print(result.summary_text())
     print()
     print("Done. Now launch LFS and enter a session.")
-    sys.exit(0)
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover - entry point
+    sys.exit(main())

@@ -133,6 +133,16 @@ versioning; dates are UTC.
   there are no official lap times then). `reslice` gains
   `--include-out-lap` and loses `--min-drop-m`. New column
   `ctx_session_generation`, which changes when a new session starts.
+- Studio reopens the laps and the workbook of the last session, the
+  *View* menu lists the Race dashboard, and the close and float buttons
+  of the docks are visible on the dark theme. The channels dock is
+  called "Channels" (it shared the name "Telemetry" with the tab).
+- Dampers tab: the histograms show the share of samples per 5 mm/s
+  bar, so two laps of different length can be compared; the low/high
+  speed limit is 25 mm/s everywhere (the help said 50).
+- Workbook cards: normalised channels share one row whatever their
+  units; the bar card shows the value at the cursor or the lap mean, as
+  its option says.
 - **Channel list.** Every column of a capture has a name, unit, group
   and help text in English and Spanish (200 channels, 139 before). New
   channels: `accel_long_mps2`, `accel_lat_mps2`, `vel_long_mps` and
@@ -320,6 +330,21 @@ versioning; dates are UTC.
   files and lap numbers of the capture.
 - Mod car ids stay text when a capture is read, and a `#` inside a
   text cell no longer truncates the row.
+- **Studio could freeze for good while laps were loading.** Python's
+  garbage collector could start in a loading thread and deadlock with
+  the interface; it now runs on the interface thread only.
+- Stint and Sectors tabs: fuel use per lap was multiplied by 100 twice
+  (2.5 % was shown as 250 %), every lap was labelled "L0", the
+  damper-work chart was always empty and the theoretical-best line was
+  never drawn. Both tabs now give the same theoretical best, and a lap
+  from a standing start no longer sets a best sector.
+- Dampers, Sectors and Stint no longer stay on "Loading…" when a lap
+  cannot be loaded: they say which lap failed and why.
+- Texts that did not match what the app does: *Configure LFS*, *About*
+  and the status bar no longer say that `cfg.txt` needs InSim entries
+  and state the `/insim` step; the help takes its formulas from the
+  channel list and no longer loses fragments such as "<0.05"; the VR
+  help says what the mirror really does; Ctrl+Q quits on Windows.
 - Starting a capture failed when the app was installed for all users,
   because the default captures folder was inside the (read-only)
   install directory.

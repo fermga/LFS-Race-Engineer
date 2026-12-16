@@ -50,16 +50,13 @@ def test_saved_lfs_dir_is_simply_unknown_without_qt():
 
 def test_config_helper_patches_cfg_without_qt(tmp_path):
     (tmp_path / "cfg.txt").write_bytes(b"OutSim Mode 0\r\n")
+    # The helper refuses to patch while LFS runs; the test must not depend on
+    # whether it happens to be running on this machine.
     proc = _run_without_pyside(
         f"""
-        import runpy, sys
         from lfs_telemetry import lfs_config
         lfs_config.is_lfs_running = lambda: False
-        sys.argv = ["lfs_config", r"{tmp_path}"]
-        try:
-            runpy.run_module("lfs_telemetry.lfs_config", run_name="__main__", alter_sys=True)
-        except SystemExit as exc:
-            assert exc.code == 0, exc.code
+        assert lfs_config.main([r"{tmp_path}"]) == 0
         """
     )
     assert proc.returncode == 0, proc.stderr
