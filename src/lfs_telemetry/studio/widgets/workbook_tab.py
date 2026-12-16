@@ -14,10 +14,12 @@ Phase 2 scope (this file):
 * `bar` components render lap-mean values per channel as grouped bars
   (one group per lap, one bar per channel) — useful for per-wheel
   comparisons like tyre temps or vertical-load means.
-* The legacy :class:`ChannelsDock` keeps working as a global channel
-  picker: its emissions are routed to the *active* card (the one whose
-  header was last clicked); becoming active pushes the card's current
-  channels back to the dock so the two stay in sync.
+* The :class:`ChannelsDock` is the channel picker of the *active* card
+  (the one whose header was last clicked, always on the visible
+  worksheet). The two directions are separate: a card becoming active
+  is *shown* in the dock, which emits nothing; only a change the user
+  makes in the dock comes back and edits the card. Loading a lap never
+  edits a card.
 * Cards can be reordered within a worksheet via up/down arrows on the
   header. Splitter sizes persist per (workbook, worksheet) so the
   user's manual height tweaks survive across launches.
@@ -70,6 +72,7 @@ from ..models import LapLoader
 from ..signals import SignalBus
 from ..theme import MUTED_COLOR, PANEL_COLOR, TEXT_COLOR, trace_color
 from ..workbooks import (
+    MAX_CHANNELS_PER_COMPONENT,
     Component,
     Workbook,
     Worksheet,
@@ -93,10 +96,10 @@ _SETTINGS_AXIS = "workbooktab/axis_kind"  # "distance" | "time"
 # of integers so QSettings doesn't have to round-trip lists.
 _SETTINGS_SIZES_PREFIX = "workbooktab/sizes"
 
-# Hard cap on channels per component — same limit ChannelsDock enforces
-# so a hand-edited component doesn't blow past what the chart stack can
-# handle.
-_MAX_CHANNELS_PER_COMPONENT = 8
+# Hard cap on channels per component — the same constant ChannelsDock
+# enforces, so a hand-edited component doesn't blow past what the chart
+# stack can handle.
+_MAX_CHANNELS_PER_COMPONENT = MAX_CHANNELS_PER_COMPONENT
 
 
 # ---------------------------------------------------------------------------
@@ -644,6 +647,10 @@ class WorkbookTab(QWidget):
         # Map worksheet index -> (splitter, [card,...]).
         self._worksheet_widgets: dict[int, tuple[QSplitter, list[_ComponentCard]]] = {}
         self._active_card: _ComponentCard | None = None
+        # True while the active card's channels are being shown in the
+        # channels dock, so nothing that answers on the bus during that
+        # push can be mistaken for an edit by the user.
+        self._pushing_to_dock: bool = False
         # Lap state.
         self._requested_paths: list[Path] = []
         self._loaded_laps: dict[Path, LapTelemetry] = {}
@@ -923,6 +930,9 @@ class WorkbookTab(QWidget):
             page = self._build_worksheet_page(idx, ws)
             self._ws_tabs.addTab(page, ws.title)
         self._ws_tabs.blockSignals(False)
+        # The tab signals were blocked, so nothing has chosen an active
+        # card yet: it must be one of the worksheet now on screen.
+        self._activate_first_card(self._ws_tabs.currentIndex())
 
     def _build_worksheet_page(self, idx: int, ws: Worksheet) -> QWidget:
         scroll = QScrollArea()
@@ -948,8 +958,6 @@ class WorkbookTab(QWidget):
         if cards:
             sizes = self._restore_splitter_sizes(idx, len(cards))
             splitter.setSizes(sizes)
-            cards[0].set_active(True)
-            self._active_card = cards[0]
         else:
             placeholder = QLabel(
                 tr("This worksheet is empty. Add a component with “+ Graph”."),
@@ -1130,13 +1138,21 @@ class WorkbookTab(QWidget):
 
     def _on_worksheet_changed(self, index: int) -> None:
         self._settings().setValue(_SETTINGS_WS_INDEX, int(index))
-        bundle = self._worksheet_widgets.get(index)
-        if bundle:
-            _splitter, cards = bundle
-            self._active_card = cards[0] if cards else None
+        self._activate_first_card(index)
+
+    def _activate_first_card(self, ws_index: int) -> None:
+        """Make the first card of worksheet ``ws_index`` the active one."""
+        bundle = self._worksheet_widgets.get(ws_index)
+        cards = bundle[1] if bundle else []
+        self._set_active_card(cards[0] if cards else None)
+
+    def _set_active_card(self, card: _ComponentCard | None) -> None:
+        """Mark ``card`` (and only it) as active and show it in the dock."""
+        for _splitter, cards in self._worksheet_widgets.values():
             for c in cards:
-                c.set_active(c is self._active_card)
-            self._push_active_card_channels_to_dock()
+                c.set_active(c is card)
+        self._active_card = card
+        self._push_active_card_channels_to_dock()
 
     def _add_component(self, kind: str = "graph") -> None:
         ws_idx = self._ws_tabs.currentIndex()
@@ -1156,11 +1172,7 @@ class WorkbookTab(QWidget):
     def _on_card_activated(self, card: _ComponentCard) -> None:
         if card is self._active_card:
             return
-        if self._active_card is not None:
-            self._active_card.set_active(False)
-        self._active_card = card
-        card.set_active(True)
-        self._push_active_card_channels_to_dock()
+        self._set_active_card(card)
 
     def _on_card_remove(self, card: _ComponentCard) -> None:
         ws_idx = self._ws_tabs.currentIndex()
@@ -1265,15 +1277,24 @@ class WorkbookTab(QWidget):
         self._settings().remove(self._sizes_key(ws_idx))
 
     def _push_active_card_channels_to_dock(self) -> None:
-        if self._active_card is None:
-            return
-        # Mirror the active card's channels back to the global picker
-        # so the user sees what's currently plotted.
-        self._signals.channels_requested.emit(list(self._active_card.component.channels))
+        """Show the active card's channels in the dock. One way only.
+
+        The dock mirrors the list without answering. The flag makes that
+        independent of the listener: whatever is emitted on the bus while
+        the push is in flight is not an edit by the user.
+        """
+        card = self._active_card
+        channels = list(card.component.channels) if card is not None else []
+        self._pushing_to_dock = True
+        try:
+            self._signals.channels_requested.emit(channels)
+        finally:
+            self._pushing_to_dock = False
 
     def _on_channels_changed(self, channels: list[str]) -> None:
-        # The global channels dock toggled — apply to the active card.
-        if self._active_card is None:
+        # The user changed the selection in the channels dock — apply
+        # it to the active card.
+        if self._pushing_to_dock or self._active_card is None:
             return
         new = list(channels)
         if new == list(self._active_card.component.channels):

@@ -8,8 +8,15 @@ A ``QStandardItemModel`` of three levels:
 
 We keep the model storage simple (no database) because the registry
 fits in a few hundred items; the dock view renders it via ``QTreeView``.
-The currently-checked column names are exposed via :meth:`checked_columns`
-so the chart dock can subscribe directly to ``itemChanged``.
+
+Two independent properties are shown per channel:
+
+* *enabled* — the loaded lap has that column (:meth:`set_available_columns`);
+* *ticked* — the channel belongs to the selection being shown
+  (:meth:`set_checked_columns`).
+
+They are deliberately not coupled: a ticked channel the loaded lap lacks
+stays ticked and greyed out, so showing a selection never changes it.
 """
 
 from __future__ import annotations
@@ -45,6 +52,8 @@ class ChannelTreeModel(QStandardItemModel):
         super().__init__(parent)
         self.setHorizontalHeaderLabels([tr("Channel"), tr("Units")])
         self._available_columns: set[str] = set()
+        # column name -> (name item, units item), in tree order.
+        self._items: dict[str, tuple[QStandardItem, QStandardItem]] = {}
         self._populate(channels_by_group())
 
     # ------------------------------------------------------------------
@@ -57,65 +66,52 @@ class ChannelTreeModel(QStandardItemModel):
         Disabled rows stay visible (greyed out) so the user understands
         which signals would appear with a richer capture; this matches
         MoTeC's behaviour and avoids a panel that mutates wildly across
-        captures.
+        captures. Tick marks are left alone: see the module docstring.
         """
         cols = set(columns)
         if cols == self._available_columns:
             return
         self._available_columns = cols
-        for group_row in range(self.rowCount()):
-            group_item = self.item(group_row, 0)
-            if group_item is None:
-                continue
-            for ch_row in range(group_item.rowCount()):
-                name_item = group_item.child(ch_row, 0)
-                units_item = group_item.child(ch_row, 1)
-                column = name_item.data(self.ColumnRole)
-                enabled = column in cols
-                flags = (
-                    (
-                        Qt.ItemFlag.ItemIsEnabled
-                        | Qt.ItemFlag.ItemIsSelectable
-                        | Qt.ItemFlag.ItemIsUserCheckable
-                    )
-                    if enabled
-                    else Qt.ItemFlag.NoItemFlags
+        for column, (name_item, units_item) in self._items.items():
+            flags = (
+                (
+                    Qt.ItemFlag.ItemIsEnabled
+                    | Qt.ItemFlag.ItemIsSelectable
+                    | Qt.ItemFlag.ItemIsUserCheckable
                 )
-                name_item.setFlags(flags)
-                if units_item is not None:
-                    units_item.setFlags(flags)
-                if not enabled and name_item.checkState() != Qt.CheckState.Unchecked:
-                    name_item.setCheckState(Qt.CheckState.Unchecked)
+                if column in cols
+                else Qt.ItemFlag.NoItemFlags
+            )
+            name_item.setFlags(flags)
+            units_item.setFlags(flags)
+
+    def available_columns(self) -> set[str]:
+        """Columns of the loaded lap (empty until a lap is loaded)."""
+        return set(self._available_columns)
+
+    def known_columns(self) -> set[str]:
+        """Every channel the tree has a row for (the registry)."""
+        return set(self._items)
 
     def set_checked_columns(self, columns: Iterable[str]) -> None:
-        """Programmatically tick a set of channels (used for defaults)."""
+        """Make the tick marks mirror ``columns`` exactly.
+
+        Channels the loaded lap lacks are ticked as well (they show as
+        ticked and greyed out); every other row is unticked.
+        """
         wanted = set(columns)
-        for group_row in range(self.rowCount()):
-            group_item = self.item(group_row, 0)
-            if group_item is None:
-                continue
-            for ch_row in range(group_item.rowCount()):
-                name_item = group_item.child(ch_row, 0)
-                if name_item is None:
-                    continue
-                column = name_item.data(self.ColumnRole)
-                if column in wanted and column in self._available_columns:
-                    name_item.setCheckState(Qt.CheckState.Checked)
+        for column, (name_item, _units_item) in self._items.items():
+            state = Qt.CheckState.Checked if column in wanted else Qt.CheckState.Unchecked
+            if name_item.checkState() != state:
+                name_item.setCheckState(state)
 
     def checked_columns(self) -> list[str]:
         """Return checked channel column names in tree order (stable)."""
-        out: list[str] = []
-        for group_row in range(self.rowCount()):
-            group_item = self.item(group_row, 0)
-            if group_item is None:
-                continue
-            for ch_row in range(group_item.rowCount()):
-                name_item = group_item.child(ch_row, 0)
-                if name_item is None:
-                    continue
-                if name_item.checkState() == Qt.CheckState.Checked:
-                    out.append(name_item.data(self.ColumnRole))
-        return out
+        return [
+            column
+            for column, (name_item, _units_item) in self._items.items()
+            if name_item.checkState() == Qt.CheckState.Checked
+        ]
 
     # ------------------------------------------------------------------
     # Population
@@ -154,6 +150,7 @@ class ChannelTreeModel(QStandardItemModel):
                 )
                 units.setFlags(Qt.ItemFlag.NoItemFlags)
                 group_item.appendRow([name, units])
+                self._items[info.column] = (name, units)
             self.appendRow([group_item, blank])
 
 

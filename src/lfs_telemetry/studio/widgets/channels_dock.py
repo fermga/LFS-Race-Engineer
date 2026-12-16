@@ -1,4 +1,20 @@
-"""Channel browser dock: tree of groups → channels with checkboxes."""
+"""Channel browser dock: tree of groups → channels with checkboxes.
+
+The dock edits the channel list of whichever workbook card is active. Two
+directions, kept strictly apart:
+
+* **Showing** a selection (``SignalBus.channels_requested``, sent when a
+  card becomes active): the dock mirrors the list and emits nothing.
+* **Changing** it (a tick, a preset button, "Clear all"): the dock emits
+  ``SignalBus.channels_changed`` with the new list.
+
+The dock keeps the selection as an ordered list of its own, not as "the
+ticked rows of the tree". A card may hold channels the tree cannot tick
+normally (absent from the loaded lap, or not in the registry at all);
+they must survive when the user ticks something else, and the order the
+card was built with must survive too, because the chart assigns colours
+by position.
+"""
 
 from __future__ import annotations
 
@@ -25,10 +41,11 @@ from ..i18n import tr
 from ..models import ChannelTreeModel
 from ..signals import SignalBus
 from ..theme import STATUS_ERROR_COLOR
+from ..workbooks import MAX_CHANNELS_PER_COMPONENT
 
 # Hard cap on simultaneously plotted channels: above this the chart
 # stack and the track-map overlay degrade. Enforced at tick time.
-MAX_SELECTED_CHANNELS = 8
+MAX_SELECTED_CHANNELS = MAX_CHANNELS_PER_COMPONENT
 
 # Suggested defaults — same set the Dash viewer started with.
 DEFAULT_CHANNELS: tuple[str, ...] = (
@@ -93,7 +110,7 @@ class ChannelsDock(QWidget):
             tr(
                 "Show the channels needed to read a friction-circle / "
                 "g-g diagram: long+lat acceleration and per-wheel "
-                "\u03bc-use.",
+                "μ-use.",
             ),
         )
         friction.clicked.connect(self.apply_friction_circle)
@@ -117,7 +134,7 @@ class ChannelsDock(QWidget):
         self._preset_combo.setToolTip(
             tr("Saved channel selections. Pick one to apply it."),
         )
-        self._preset_save = QPushButton(tr("Save\u2026"), self)
+        self._preset_save = QPushButton(tr("Save…"), self)
         self._preset_save.setToolTip(
             tr("Save the current channel selection as a named preset."),
         )
@@ -146,11 +163,13 @@ class ChannelsDock(QWidget):
         layout.addWidget(self._view, 1)
         layout.addWidget(self._status)
 
+        # The selection being shown and edited, in the order the card
+        # holds it. The tree's tick marks are a view of this list.
+        self._selection: list[str] = []
         self._model.itemChanged.connect(self._on_item_changed)
         self._suppress_signal = False
-        self._defaults_applied = False
         signals.available_columns_changed.connect(self.set_available_columns)
-        signals.channels_requested.connect(self._apply_preset)
+        signals.channels_requested.connect(self.show_selection)
         self._reload_presets()
         self._update_status()
 
@@ -159,18 +178,30 @@ class ChannelsDock(QWidget):
     # ------------------------------------------------------------------
 
     def set_available_columns(self, columns: Iterable[str]) -> None:
+        """Enable the channels the loaded lap has. Never changes the selection.
+
+        Loading a lap only decides which rows can be ticked; it emits
+        nothing, so it cannot reach a workbook card.
+        """
         cols = list(columns)
         self._suppress_signal = True
         try:
             self._model.set_available_columns(cols)
         finally:
             self._suppress_signal = False
-        # First time we know the schema: auto-tick the default set so
-        # the user immediately sees traces. Subsequent capture changes
-        # respect whatever the user has on screen.
-        if cols and not self._defaults_applied:
-            self._defaults_applied = True
-            self.apply_defaults()
+
+    def show_selection(self, columns: Iterable[str]) -> None:
+        """Mirror ``columns`` in the tree without emitting anything.
+
+        This is the "a card became active" direction. Channels the tree
+        cannot tick (absent from the lap or from the registry) are kept
+        in the selection and counted in the status line.
+        """
+        self._set_selection(columns)
+
+    def selection(self) -> list[str]:
+        """The selection being shown, in card order."""
+        return list(self._selection)
 
     def apply_defaults(self) -> None:
         self._apply_preset(DEFAULT_CHANNELS)
@@ -184,48 +215,56 @@ class ChannelsDock(QWidget):
         self._apply_preset(LOAD_TRANSFER_CHANNELS)
 
     def _apply_preset(self, columns: Iterable[str]) -> None:
-        self._suppress_signal = True
-        try:
-            # Clear first so unchecked channels actually go off.
-            self.clear_all(emit=False)
-            # Enforce the same cap when applying presets so they don't
-            # silently exceed the limit either.
-            cols = list(columns)[:MAX_SELECTED_CHANNELS]
-            self._model.set_checked_columns(cols)
-        finally:
-            self._suppress_signal = False
-        self._update_status()
+        """Replace the selection with a preset (a user action: it emits).
+
+        With a lap loaded, channels that lap lacks are skipped. With no
+        lap loaded nothing is known to be missing, so every registered
+        channel of the preset is taken. The cap applies here as well.
+        """
+        available = self._model.available_columns()
+        known = self._model.known_columns()
+        cols = [c for c in dict.fromkeys(columns) if (c in available if available else c in known)]
+        self._set_selection(cols[:MAX_SELECTED_CHANNELS])
         self._emit()
 
     def clear_all(self, *, emit: bool = True) -> None:
-        for group_row in range(self._model.rowCount()):
-            group_item = self._model.item(group_row, 0)
-            if group_item is None:
-                continue
-            for ch_row in range(group_item.rowCount()):
-                name_item = group_item.child(ch_row, 0)
-                if name_item.checkState() != Qt.CheckState.Unchecked:
-                    name_item.setCheckState(Qt.CheckState.Unchecked)
+        self._set_selection([])
         if emit:
             self._emit()
 
     def checked_columns(self) -> list[str]:
-        return self._model.checked_columns()
+        """The selected channels, in card order (see :meth:`selection`)."""
+        return self.selection()
 
     # ------------------------------------------------------------------
     # Internals
     # ------------------------------------------------------------------
 
+    def _set_selection(self, columns: Iterable[str]) -> None:
+        """Store the selection and repaint the tick marks, silently."""
+        self._selection = list(dict.fromkeys(str(c) for c in columns))
+        self._suppress_signal = True
+        try:
+            self._model.set_checked_columns(self._selection)
+        finally:
+            self._suppress_signal = False
+        self._update_status()
+
     def _on_item_changed(self, item: QStandardItem) -> None:
-        if self._suppress_signal:
+        if self._suppress_signal or not item.isCheckable():
             return
-        # Enforce the hard cap. If the user just ticked a 9th channel,
-        # revert it and warn via the status label.
-        if (
-            item.isCheckable()
-            and item.checkState() == Qt.CheckState.Checked
-            and len(self._model.checked_columns()) > MAX_SELECTED_CHANNELS
-        ):
+        column = item.data(ChannelTreeModel.ColumnRole)
+        if not isinstance(column, str):
+            return
+        checked = item.checkState() == Qt.CheckState.Checked
+        if checked == (column in self._selection):
+            return  # not a tick change (e.g. the row was enabled or disabled)
+        if not checked:
+            self._selection.remove(column)
+        elif len(self._selection) >= MAX_SELECTED_CHANNELS:
+            # Enforce the hard cap: revert the tick and warn via the
+            # status label. The whole selection counts, including the
+            # channels the tree cannot show.
             self._suppress_signal = True
             try:
                 item.setCheckState(Qt.CheckState.Unchecked)
@@ -233,24 +272,36 @@ class ChannelsDock(QWidget):
                 self._suppress_signal = False
             self._status.setText(
                 tr(
-                    "Maximum {n} channels at once \u2014 untick one before adding another.",
+                    "Maximum {n} channels at once — untick one before adding another.",
                 ).format(n=MAX_SELECTED_CHANNELS),
             )
             self._status.setStyleSheet(
                 f"color: {STATUS_ERROR_COLOR}; padding: 2px; font-weight: bold;"
             )
             return
+        else:
+            # A new channel goes last, so the existing ones keep their
+            # position (and therefore their colour on the chart).
+            self._selection.append(column)
         self._update_status()
         self._emit()
 
     def _update_status(self) -> None:
-        n = len(self._model.checked_columns())
-        self._status.setText(
-            tr("{n} / {max} channels selected.").format(
+        n = len(self._selection)
+        known = self._model.known_columns()
+        hidden = sum(1 for c in self._selection if c not in known)
+        if hidden:
+            text = tr("{n} / {max} channels selected ({hidden} not in this list).").format(
                 n=n,
                 max=MAX_SELECTED_CHANNELS,
-            ),
-        )
+                hidden=hidden,
+            )
+        else:
+            text = tr("{n} / {max} channels selected.").format(
+                n=n,
+                max=MAX_SELECTED_CHANNELS,
+            )
+        self._status.setText(text)
         self._status.setStyleSheet("color: #888; padding: 2px;")
 
     # ------------------------------------------------------------------
@@ -323,7 +374,7 @@ class ChannelsDock(QWidget):
                 self,
                 tr("Overwrite preset?"),
                 tr(
-                    "A preset named \u2018{name}\u2019 already exists. Overwrite it?",
+                    "A preset named ‘{name}’ already exists. Overwrite it?",
                 ).format(name=name),
             )
             if resp != QMessageBox.StandardButton.Yes:
@@ -342,7 +393,7 @@ class ChannelsDock(QWidget):
         resp = QMessageBox.question(
             self,
             tr("Delete preset?"),
-            tr("Delete preset \u2018{name}\u2019?").format(name=name),
+            tr("Delete preset ‘{name}’?").format(name=name),
         )
         if resp != QMessageBox.StandardButton.Yes:
             return
@@ -352,7 +403,7 @@ class ChannelsDock(QWidget):
         self._reload_presets()
 
     def _emit(self) -> None:
-        self._signals.channels_changed.emit(self.checked_columns())
+        self._signals.channels_changed.emit(self.selection())
 
 
 __all__ = [

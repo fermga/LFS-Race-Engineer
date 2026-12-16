@@ -56,6 +56,10 @@ COMPONENT_TYPES: tuple[str, ...] = (
     "report",  # tabular summary (min/max/avg per sector)
 )
 
+# Hard cap on channels per component: above this the chart stack
+# degrades. The channels dock and the component editor both enforce it.
+MAX_CHANNELS_PER_COMPONENT = 8
+
 
 # ---------------------------------------------------------------------------
 # Dataclasses
@@ -422,6 +426,7 @@ def default_workbook() -> Workbook:
 
 __all__ = [
     "COMPONENT_TYPES",
+    "MAX_CHANNELS_PER_COMPONENT",
     "SCHEMA_VERSION",
     "Component",
     "Workbook",

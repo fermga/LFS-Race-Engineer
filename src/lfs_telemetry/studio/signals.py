@@ -43,11 +43,11 @@ class SignalBus(QObject):
     """User toggled channel checkboxes. Argument: list[str] (column names)."""
 
     channels_requested = Signal(list)
-    """A sibling dock requests a specific channel selection (e.g. the
-    charts dock applying a canonical overlay preset). The channels dock
-    listens and ticks the requested columns, which in turn re-emits
-    ``channels_changed`` through the normal path. Argument:
-    list[str] (column names)."""
+    """Show this channel selection in the channels dock (sent by the
+    workbook tab when a card becomes active). The dock mirrors the list
+    and emits nothing: only a change the user makes in the dock goes out
+    as ``channels_changed``. Argument: list[str] (column names, in the
+    card's order)."""
 
     available_columns_changed = Signal(list)
     """Columns present on the currently-loaded reference lap. Argument: list[str]."""

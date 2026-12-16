@@ -395,6 +395,8 @@ _ES: dict[str, str] = {
     "before adding another.": "M\u00e1ximo {n} canales a la vez \u2014 desmarca uno "
     "antes de a\u00f1adir otro.",
     "{n} / {max} channels selected.": "{n} / {max} canales seleccionados.",
+    "{n} / {max} channels selected ({hidden} not in this list).": "{n} / {max} canales "
+    "seleccionados ({hidden} fuera de esta lista).",
     "Save preset": "Guardar preajuste",
     "Tick at least one channel before saving a preset.": "Marca al menos un canal antes de guardar un preajuste.",
     "Save channel preset": "Guardar preajuste de canales",
