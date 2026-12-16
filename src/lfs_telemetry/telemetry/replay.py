@@ -38,8 +38,9 @@ from __future__ import annotations
 
 import csv
 import struct
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
+from typing import Any
 
 from .csv_meta import SCHEMA_PREFIX, read_preamble
 from .live import ContextSnapshot, TelemetrySample
@@ -358,8 +359,8 @@ def _context_text(ctx: ContextSnapshot | None) -> str:
 class RowFormatter:
     """Turns samples into the lines of a telemetry CSV.
 
-    ``head`` is what a file starts with (the schema line and the column
-    header); :meth:`line` gives the row of a sample, line ending included.
+    ``schema_line`` and ``header_line`` are what a file starts with;
+    :meth:`line` gives the row of a sample, line ending included.
     The numbers are written as the module docstring says. The cells of the
     race context are made once per context snapshot, not once per row (the
     listener hands the same snapshot to consecutive samples), so a
@@ -367,7 +368,9 @@ class RowFormatter:
     """
 
     def __init__(self) -> None:
-        self.head: str = _SCHEMA_HEADER + "\n" + ",".join(_FIELDS) + _LINE_END
+        #: First line of a file, and its column header (line breaks included).
+        self.schema_line: str = _SCHEMA_HEADER + "\n"
+        self.header_line: str = ",".join(_FIELDS) + _LINE_END
         self._context: ContextSnapshot | None = None
         self._context_text = _NO_CONTEXT
 
@@ -387,25 +390,55 @@ class RowFormatter:
         )
 
 
-def write_csv_replay(path: str | Path, samples: Iterable[TelemetrySample]) -> int:
+def write_csv_replay(
+    path: str | Path,
+    samples: Iterable[TelemetrySample],
+    *,
+    meta: Mapping[str, Any] | None = None,
+) -> int:
     """Write fused samples to ``path`` and return the row count.
 
-    The first line is a ``# lfs-telemetry telemetry schema=<v>`` comment that
-    :func:`csv.DictReader` and :func:`pandas.read_csv` (with the helper
-    :func:`read_csv_dataframe` below) both skip transparently.
+    The file starts with the schema line and a ``# meta`` line
+    (:mod:`lfs_telemetry.telemetry.csv_meta`), which every reader of this
+    module skips. The meta line always says ``samples``, ``car``,
+    ``track``, ``duration_s`` and ``created_utc``; ``meta`` adds what only
+    the caller knows (``kind``, ``lap_index``, ``lap_time_ms``,
+    ``complete``...) and wins over those.
     """
+    from .lap_files import StreamedCsv, span_seconds, utc_now_text
+
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     formatter = RowFormatter()
-    rows = 0
-    with path.open("w", newline="", encoding="utf-8") as fp:
-        fp.write(formatter.head)
+    given = dict(meta or {})
+    out = StreamedCsv(path, formatter.schema_line, formatter.header_line, given)
+    car: str | None = None
+    track: str | None = None
+    first_ms: int | None = None
+    last_ms: int | None = None
+    try:
         for sample in samples:
             if not sample.is_complete:
                 continue
-            fp.write(formatter.line(sample))
-            rows += 1
-    return rows
+            out.write(formatter.line(sample))
+            if first_ms is None:
+                first_ms = sample.time_ms
+            last_ms = sample.time_ms
+            if car is None and sample.outgauge is not None:
+                car = sample.outgauge.car or None
+            if track is None:
+                context = sample.recorded_context
+                track = (context.track or None) if context is not None else None
+    finally:
+        facts = {
+            "samples": out.rows,
+            "car": car,
+            "track": track,
+            "duration_s": span_seconds(first_ms, last_ms),
+            "created_utc": utc_now_text(),
+        }
+        out.close({**facts, **given})
+    return out.rows
 
 
 def read_csv_replay(path: str | Path) -> Iterator[TelemetrySample]:

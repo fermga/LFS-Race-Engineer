@@ -66,7 +66,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .csv_meta import SCHEMA_PREFIX
+from .csv_meta import KIND_LAP, SCHEMA_PREFIX, read_preamble
 from .lap_position import finish_crossings
 from .replay import write_csv_replay
 
@@ -337,6 +337,9 @@ class LapTracker:
     _awaiting_since_ms: int = 0
     # An IS_LAP seen with no crossing yet: (when, lap time).
     _pending: tuple[int, int | None] | None = None
+    # Time of the first sample of a stream that starts at the line: the
+    # IS_LAP of that crossing may still come, and belongs to no lap of ours.
+    _line_start_ms: int | None = None
     _finished: bool = False
 
     # -- reading ------------------------------------------------------------
@@ -354,6 +357,8 @@ class LapTracker:
             begins = FINISH if self.starts_at_line else START
             self.laps.append(LapRecord(self.first_lap_index, row, begins))
             self._session, self._plid, self._lap_count = obs.session, obs.plid, obs.lap_count
+            if self.starts_at_line:
+                self._line_start_ms = obs.time_ms
             cut = True
         else:
             cut = self._new_stint(obs, row)
@@ -476,6 +481,10 @@ class LapTracker:
             awaiting.lap_time_ms = obs.last_lap_ms
             self._seal_awaiting()
             return False
+        if self._line_start_ms is not None:
+            started, self._line_start_ms = self._line_start_ms, None
+            if self._within(obs.time_ms - started, LAP_PACKET_AFTER_MS):
+                return False  # the packet of the crossing the stream starts at
         if obs.ruler_m is None:
             # No ruler in this capture: the packet is all there is.
             self._cut_at_lap_packet(obs, row, obs.last_lap_ms)
@@ -636,7 +645,13 @@ def write_per_lap_files(
         if lap.lap_index in skip:
             written.append((path, lap, 0))
             continue
-        rows = write_csv_replay(path, lap.samples)
+        meta = {
+            "kind": KIND_LAP,
+            "lap_index": lap.lap_index,
+            "lap_time_ms": lap.lap_ms,
+            "complete": lap.complete,
+        }
+        rows = write_csv_replay(path, lap.samples, meta=meta)
         written.append((path, lap, rows))
     return written
 
@@ -648,33 +663,40 @@ def _split_row(line: str) -> list[str]:
     return next(csv.reader([line]))
 
 
-def _session_rows(src_csv: Path) -> Iterator[tuple[str, list[str] | None]]:
-    """The lines of a session file: first the head, then each row.
+class _SessionFile:
+    """A session file opened for reslicing: its head, then its rows."""
 
-    Yields ``(head, None)`` once, where ``head`` is the schema line (if the
-    file has one) and the column header, then ``(line, cells)`` for every
-    data row, the line as it is in the file. A last row that was cut short
-    (a capture that was killed) is left out.
-    """
-    with src_csv.open("r", newline="", encoding="utf-8-sig") as fp:
-        schema = ""
-        header = ""
-        for line in fp:
+    def __init__(self, src_csv: Path) -> None:
+        self.path = src_csv
+        self.schema_line = ""
+        self.header_line = ""
+        self._fp = src_csv.open("r", newline="", encoding="utf-8-sig")
+        for line in self._fp:
             if not line.startswith("#"):
-                header = line
+                self.header_line = line
                 break
             if line.startswith(SCHEMA_PREFIX):
-                schema = line
-        if not header.strip():
+                self.schema_line = line
+        if not self.header_line.strip():
+            self._fp.close()
             raise ValueError(f"{src_csv}: not a telemetry CSV (no column header)")
-        columns = _split_row(header)
-        yield schema + header, columns
-        for line in fp:
+        self.columns = _split_row(self.header_line)
+
+    def rows(self) -> Iterator[tuple[str, list[str]]]:
+        """``(line, cells)`` of every data row, the line as it is in the file.
+
+        A last row that was cut short (a capture that was killed) is left
+        out.
+        """
+        for line in self._fp:
             if not line.endswith("\n"):
                 break  # the file ends in the middle of a row
             cells = _split_row(line)
-            if len(cells) == len(columns):
+            if len(cells) == len(self.columns):
                 yield line, cells
+
+    def close(self) -> None:
+        self._fp.close()
 
 
 def reslice_csv(
@@ -702,17 +724,25 @@ def reslice_csv(
     from .lap_files import LapFileSet  # it imports this module
 
     src_csv = Path(src_csv)
-    rows = _session_rows(src_csv)
-    head, columns = next(rows)
-    assert columns is not None
-    observer = RowObserver(columns)
-    tracker = LapTracker()
+    # A capture that discarded its first laps says where its file starts.
+    first_lap = read_preamble(src_csv).meta.get("first_lap_index")
+    first_lap = first_lap if isinstance(first_lap, int) and first_lap > 0 else 0
+    source = _SessionFile(src_csv)
+    try:
+        observer = RowObserver(source.columns)
+    except ValueError:
+        source.close()
+        raise
+    car_at = source.columns.index("car") if "car" in source.columns else None
+    track_at = source.columns.index("ctx_track") if "ctx_track" in source.columns else None
+    tracker = LapTracker(first_lap_index=first_lap, starts_at_line=first_lap > 0)
     files = LapFileSet(
         out_dir if out_dir is not None else src_csv.parent,
         stem if stem is not None else src_csv.stem,
         suffix=suffix,
         session_tag=session_tag,
-        head=head,
+        schema_line=source.schema_line,
+        header_line=source.header_line,
         include_incomplete=include_out_lap,
     )
 
@@ -722,18 +752,21 @@ def reslice_csv(
                 files.seal(event.lap)
 
     try:
-        for line, cells in rows:
-            assert cells is not None
+        for line, cells in source.rows():
             try:
                 obs = observer.observe(cells)
             except ValueError:
                 continue  # a row with a number cut in the middle
+            # Each lap file says the car and the track of its own rows.
+            files.car = _cell(cells, car_at) or files.car
+            files.track = _cell(cells, track_at) or files.track
             files.write(tracker.feed(obs).index, line)
             seal_laps()
         tracker.finish()
         seal_laps()
     finally:
         files.close()
+        source.close()
     return [
         (
             path,

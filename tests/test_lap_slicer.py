@@ -467,6 +467,26 @@ def test_a_stream_that_starts_at_the_line():
     assert _shape(tracker.laps) == [(3, 0, 200, True), (4, 200, 250, False)]
 
 
+def test_the_packet_of_the_crossing_a_stream_starts_at_is_not_a_lap():
+    """A session file that begins at the line: the IS_LAP of that crossing follows."""
+    tracker = LapTracker(first_lap_index=2, starts_at_line=True)
+    for i in range(260):
+        tracker.feed(
+            LapObservation(
+                time_ms=i * 100,
+                ruler_m=(i * 5.0) % 1000.0,
+                session=0,
+                plid=1,
+                lap_count=1 if i < 2 else (2 if i < 202 else 3),
+                last_lap_ms=None if i < 2 else 20_000,
+            )
+        )
+    tracker.finish()
+
+    assert _shape(tracker.laps) == [(2, 0, 200, True), (3, 200, 260, False)]
+    assert [lap.lap_time_ms for lap in tracker.laps] == [20_000, None]
+
+
 def test_an_empty_stream():
     tracker = LapTracker()
     tracker.finish()

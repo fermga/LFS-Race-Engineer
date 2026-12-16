@@ -104,18 +104,21 @@ class CaptureOptions:
         return self.use_laps or self.per_lap
 
     @property
-    def record_from_lap(self) -> int:
-        """Number of the first lap that is recorded (see ``lap_slicer``).
+    def laps_to_discard(self) -> int | None:
+        """How the start of the capture is discarded, if it is.
 
-        0 records everything. ``--trim-out-lap`` starts at lap 1, the first
-        finish crossing; each warm-up lap moves the start one lap further.
-        Both only apply when laps matter (``follows_laps``).
+        ``None`` records everything. A number ``n`` starts recording at the
+        lap after the first ``n`` laps that begin at the finish line:
+        ``--trim-out-lap`` gives 0 (start at the first crossing), each
+        warm-up lap one more. Both only apply when laps matter
+        (``follows_laps``). Once recording has started, everything is
+        recorded.
         """
         if not self.follows_laps:
-            return 0
+            return None
         if self.warmup_laps > 0:
-            return 1 + self.warmup_laps
-        return 1 if self.trim_out_lap else 0
+            return self.warmup_laps
+        return 0 if self.trim_out_lap else None
 
 
 class Verdict(enum.Enum):
@@ -172,6 +175,12 @@ class CaptureSession:
         self.completed_laps = 0
         #: The car the capture follows: the one LFS reports as viewed.
         self.view_plid: int | None = None
+        #: Number of the first lap that is recorded; ``None`` until recording
+        #: starts (a capture that discards its first laps).
+        self.first_recorded_lap: int | None = None
+        self._warmup_left = options.laps_to_discard
+        self._warmup_done = 0
+        self._last_lap_index = -1
         self._debug_lap_counts: dict[int, int] = {}
         self._last_heartbeat: float | None = None
 
@@ -200,7 +209,7 @@ class CaptureSession:
         if context is not None:
             self._follow_view(context)
         lap = self.tracker.feed(LapObservation.from_sample(sample, context))
-        if self.files is not None and lap.index >= self.options.record_from_lap:
+        if self._recording(lap) and self.files is not None:
             self.files.add(sample, lap.index)
         if self._apply(self.tracker.drain(), sample, now):
             return Verdict.FINISHED
@@ -306,8 +315,28 @@ class CaptureSession:
         # A change of the viewed car is reported by _follow_view.
         self.live_feed.on_counter_reset()
 
+    def _recording(self, lap: LapRecord) -> bool:
+        """Whether the sample just fed, of ``lap``, is recorded.
+
+        Recording starts at the first sample, or at the finish line once
+        the laps to discard are over (``CaptureOptions.laps_to_discard``).
+        """
+        if self.first_recorded_lap is not None:
+            return True
+        if lap.index != self._last_lap_index:
+            self._last_lap_index = lap.index
+            if self._warmup_left is None:
+                self.first_recorded_lap = lap.index
+            elif lap.started_at_line:
+                if self._warmup_left == 0:
+                    self.first_recorded_lap = lap.index
+                else:
+                    self._warmup_left -= 1
+        return self.first_recorded_lap is not None
+
     def _recorded(self, lap: LapRecord) -> bool:
-        return self.files is not None and lap.index >= self.options.record_from_lap
+        first = self.first_recorded_lap
+        return self.files is not None and first is not None and lap.index >= first
 
     def _on_lap_closed(self, lap: LapRecord) -> None:
         """A lap ended at this sample (its time may still be on its way)."""
@@ -321,8 +350,9 @@ class CaptureSession:
                 "out_lap_completed",
                 lap_index=lap.index,
             )
-        elif lap.index < options.record_from_lap:
-            left = options.record_from_lap - lap.index - 1
+        elif self.first_recorded_lap is None or lap.index < self.first_recorded_lap:
+            self._warmup_done += 1
+            left = max(0, options.warmup_laps - self._warmup_done)
             self.status.say(f"warmup lap done, {left} more to skip", "warmup_lap")
 
     def _on_lap_sealed(self, lap: LapRecord) -> bool:

@@ -18,9 +18,10 @@ import queue
 import threading
 import time
 from pathlib import Path
-from typing import IO, Any
+from typing import Any
 
-from ..telemetry.lap_files import LapFileSet
+from ..telemetry.csv_meta import KIND_SESSION
+from ..telemetry.lap_files import LapFileSet, StreamedCsv, span_seconds, utc_now_text
 from ..telemetry.lap_slicer import LapRecord
 from ..telemetry.live import TelemetrySample
 from ..telemetry.replay import RowFormatter
@@ -72,8 +73,11 @@ class CaptureFiles:
         self.error: BaseException | None = None
         self._write_session = session_file
         self._formatter = RowFormatter()
-        self._session_fp: IO[str] | None = None
+        self._session: StreamedCsv | None = None
         self._session_rows = 0
+        self._session_meta: dict[str, Any] = {}
+        self._first_ms: int | None = None
+        self._last_ms: int | None = None
         self._car = ""
         self._track = ""
         self._started = timestamp_tag()
@@ -84,7 +88,8 @@ class CaptureFiles:
                 output.stem,
                 suffix=output.suffix or ".csv",
                 session_tag=self._session_tag,
-                head=self._formatter.head,
+                schema_line=self._formatter.schema_line,
+                header_line=self._formatter.header_line,
                 include_incomplete=include_incomplete,
                 part_token=self._started,
             )
@@ -191,23 +196,48 @@ class CaptureFiles:
         self._note_identity(sample)
         line = self._formatter.line(sample)
         if self._write_session:
-            if self._session_fp is None:
-                self.output.parent.mkdir(parents=True, exist_ok=True)
-                self._session_fp = self.output.open("w", newline="", encoding="utf-8")
-                self._session_fp.write(self._formatter.head)
-            self._session_fp.write(line)
+            if self._session is None:
+                self._open_session(lap_index)
+            assert self._session is not None
+            self._session.write(line)
             self._session_rows += 1
+            if self._first_ms is None:
+                self._first_ms = sample.time_ms
+            self._last_ms = sample.time_ms
         if self._laps is not None:
             self._laps.write(lap_index, line)
 
+    def _open_session(self, first_lap_index: int) -> None:
+        """Create the session file, with what is known of it so far."""
+        self.output.parent.mkdir(parents=True, exist_ok=True)
+        self._session_meta = {
+            "kind": KIND_SESSION,
+            "car": self._car or None,
+            "track": self._track or None,
+            "created_utc": utc_now_text(),
+            # A capture that discards its first laps starts its file at a
+            # finish crossing: reslice must know which lap that is.
+            "first_lap_index": first_lap_index if first_lap_index > 0 else None,
+        }
+        self._session = StreamedCsv(
+            self.output,
+            self._formatter.schema_line,
+            self._formatter.header_line,
+            self._session_meta,
+        )
+
     def _note_identity(self, sample: TelemetrySample) -> None:
-        """Remember the car and the track, for the names of the lap files."""
-        if not self._car and sample.outgauge is not None:
-            self._car = sample.outgauge.car or ""
-        if not self._track:
-            context = sample.recorded_context
-            if context is not None and context.track:
-                self._track = context.track
+        """Follow the car and the track: file names and ``# meta`` lines."""
+        car = sample.outgauge.car if sample.outgauge is not None else ""
+        context = sample.recorded_context
+        track = context.track if context is not None else None
+        if not self._car and car:
+            self._car = car  # the first ones name the lap files
+        if not self._track and track:
+            self._track = track
+        if self._laps is not None:
+            self._laps.car = car or self._laps.car
+            self._laps.track = track or self._laps.track
 
     def _seal(self, lap: LapRecord) -> None:
         assert self._laps is not None
@@ -235,15 +265,22 @@ class CaptureFiles:
         )
 
     def _flush(self) -> None:
-        if self._session_fp is not None:
-            self._session_fp.flush()
+        if self._session is not None:
+            self._session.flush()
         if self._laps is not None:
             self._laps.flush()
 
     def _finish(self) -> None:
-        if self._session_fp is not None:
+        if self._session is not None:
+            final = {
+                **self._session_meta,
+                "car": self._car or None,
+                "track": self._track or None,
+                "samples": self._session_rows,
+                "duration_s": span_seconds(self._first_ms, self._last_ms),
+            }
+            session, self._session = self._session, None
             with contextlib.suppress(OSError):
-                self._session_fp.close()
-            self._session_fp = None
+                session.close(final)
         if self._laps is not None:
             self._laps.close()

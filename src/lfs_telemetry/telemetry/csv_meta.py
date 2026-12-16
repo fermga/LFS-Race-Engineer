@@ -35,6 +35,23 @@ key             type   meaning
                        ``raf`` for an import, ``synthetic`` for a generated lap
 ==============  =====  =====================================================
 
+Session files only:
+
+===================  ====  ================================================
+key                  type  meaning
+===================  ====  ================================================
+``first_lap_index``  int   number of the lap the first row belongs to, when
+                           the capture discarded its first laps: the file
+                           then starts at a finish crossing. Absent: the
+                           file starts where the capture did (lap 0)
+===================  ====  ================================================
+
+A file that is written while its data arrives (the session file of a
+capture, a lap file in the making) reserves the ``# meta`` line, padded
+with spaces to a fixed width, and writes it again when it is closed: if
+the capture was killed, the line holds only what was known at the start
+(no ``samples``, no ``duration_s``).
+
 A writer that needs another key adds it to this table.
 """
 

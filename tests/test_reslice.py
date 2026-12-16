@@ -103,6 +103,7 @@ async def test_no_column_is_lost(tmp_path, monkeypatch):
     assert (lap.start_idx, lap.end_idx, rows) == (20, 220, 200)
     with path.open(encoding="utf-8", newline="") as fp:
         assert fp.readline().startswith("# lfs-telemetry telemetry schema=")
+        assert fp.readline().startswith("# meta {")
         table = list(csv.DictReader(fp))
     assert list(table[0]) == list(_FIELDS)
     for name in _FIELDS:
@@ -134,7 +135,8 @@ async def test_a_file_from_before_the_session_column_is_cut_the_same(tmp_path, m
         session.open(encoding="utf-8", newline="") as src,
         old.open("w", encoding="utf-8", newline="") as dst,
     ):
-        dst.write(src.readline())
+        dst.write(src.readline())  # the schema line
+        src.readline()  # no "# meta" line either, in those days
         reader = csv.reader(src)
         writer = csv.writer(dst)
         for row in reader:
@@ -162,8 +164,9 @@ def test_rows_are_copied_as_they_are(tmp_path):
     written = reslice_csv(src, out_dir=tmp_path / "out", include_out_lap=True)
 
     assert [(lap.lap_index, rows) for _, lap, rows in written] == [(0, 20), (1, 40)]
-    first = written[0][0].read_bytes().decode("utf-8")
-    assert first == "".join(lines[:2] + lines[2:22])
+    first = written[0][0].read_bytes().decode("utf-8").splitlines(keepends=True)
+    assert first[0] == lines[0] and first[1].startswith("# meta {")
+    assert first[2:] == lines[1:22]
 
 
 def test_a_file_that_is_not_a_capture_is_refused(tmp_path):
@@ -259,5 +262,5 @@ def test_the_real_stint_gives_back_its_two_laps_with_every_column(tmp_path):
         assert data_rows(path) == rows[lap.start_idx : lap.end_idx]
         assert count == lap.end_idx - lap.start_idx
         with path.open(encoding="utf-8", newline="") as fp:
-            fp.readline()
-            assert len(next(csv.reader(fp))) == 112
+            header = next(line for line in fp if not line.startswith("#"))
+            assert len(next(csv.reader([header]))) == 112

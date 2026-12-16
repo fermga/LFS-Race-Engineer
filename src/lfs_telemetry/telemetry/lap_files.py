@@ -1,34 +1,119 @@
-"""The per-lap files of a capture, written row by row.
+"""Telemetry files written row by row: the session file and the lap files.
 
-A lap file is filled while its lap is driven, under a temporary name, and
-gets its real name once the lap is final (sealed by the
+A file that is written while its data arrives does not know, when it is
+opened, what its ``# meta`` line will say (how many rows, how long, the lap
+time). :class:`StreamedCsv` therefore reserves the line, padded with spaces
+to a fixed width, and writes it again when the file is closed. Until then
+the line holds what was known at the start, so a file whose capture was
+killed still says what it is.
+
+A lap file is filled under a temporary name and gets its real name once
+the lap is final (sealed by the
 :class:`~lfs_telemetry.telemetry.lap_slicer.LapTracker`): a reader that
-lists the folder sees whole laps only, and nothing has to be kept in
-memory. The live capture and ``reslice`` both write their lap files
-through :class:`LapFileSet`, with the same rows, so they write the same
-files.
+lists the folder sees whole laps only. The live capture and ``reslice``
+both write their lap files through :class:`LapFileSet`, with the same
+rows, so they write the same files.
 """
 
 from __future__ import annotations
 
 import contextlib
 import os
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import IO
+from typing import Any
 
+from .csv_meta import KIND_LAP, format_meta_line
 from .lap_slicer import LapRecord, lap_file_path, lap_gets_file
 
 #: Suffix of a lap file that is still being written.
 PART_SUFFIX = ".part"
+#: Characters reserved for the ``# meta`` line, its line break included.
+META_WIDTH = 256
+# Keys left out, in this order, if a meta line would not fit in the width.
+_DROP_IF_TOO_LONG = ("track", "car", "created_utc", "duration_s")
 
 
-@dataclass(slots=True)
+def utc_now_text() -> str:
+    """The time now, as written in ``created_utc``: ``2026-07-05T10:59:53Z``."""
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def reserved_meta_line(meta: Mapping[str, Any]) -> str:
+    """The ``# meta`` line of ``meta`` padded to :data:`META_WIDTH` characters.
+
+    The padding is spaces before the line break, which every reader of the
+    preamble strips. In the (unexpected) case that the line is too long,
+    the least important keys are left out until it fits.
+    """
+    values = dict(meta)
+    text = format_meta_line(values)
+    for key in _DROP_IF_TOO_LONG:
+        if len(text) < META_WIDTH:
+            break
+        values.pop(key, None)
+        text = format_meta_line(values)
+    return text[: META_WIDTH - 1].ljust(META_WIDTH - 1) + "\n"
+
+
+def span_seconds(first_time_ms: int | None, last_time_ms: int | None) -> float | None:
+    """``duration_s`` of rows from ``first_time_ms`` to ``last_time_ms``."""
+    if first_time_ms is None or last_time_ms is None or last_time_ms < first_time_ms:
+        return None
+    return round((last_time_ms - first_time_ms) / 1000.0, 3)
+
+
+class StreamedCsv:
+    """A telemetry CSV that is written a row at a time.
+
+    ``schema_line`` and ``header_line`` are the first and the third line of
+    the file, line breaks included (``schema_line`` may be empty for a file
+    that has none). ``meta`` is what is known when the file is opened; give
+    the final facts to :meth:`close`.
+    """
+
+    def __init__(
+        self, path: Path, schema_line: str, header_line: str, meta: Mapping[str, Any]
+    ) -> None:
+        self.path = path
+        self.rows = 0
+        self._fp = path.open("w", newline="", encoding="utf-8")
+        self._fp.write(schema_line)
+        self._meta_at = self._fp.tell()
+        self._fp.write(reserved_meta_line(meta))
+        self._fp.write(header_line)
+
+    def write(self, line: str) -> None:
+        """Append one row (with its line ending)."""
+        self._fp.write(line)
+        self.rows += 1
+
+    def flush(self) -> None:
+        """Hand what was written so far to the operating system."""
+        self._fp.flush()
+
+    def close(self, meta: Mapping[str, Any] | None = None) -> None:
+        """Close the file; with ``meta``, write the ``# meta`` line again first."""
+        if self._fp.closed:
+            return
+        try:
+            if meta is not None:
+                self._fp.seek(self._meta_at)
+                self._fp.write(reserved_meta_line(meta))
+        finally:
+            self._fp.close()
+
+
 class _OpenLap:
-    path: Path
-    fp: IO[str]
-    rows: int = 0
+    """A lap file in the making, and what its rows said about car and track."""
+
+    __slots__ = ("car", "file", "track")
+
+    def __init__(self, file: StreamedCsv, car: str | None, track: str | None) -> None:
+        self.file = file
+        self.car = car
+        self.track = track
 
 
 class LapFileSet:
@@ -37,11 +122,15 @@ class LapFileSet:
     ``session_tag`` goes into the file names
     (``<stem>[_<tag>]_lapNN<suffix>``); it may be a function, called when
     the first file gets its name, for a tag that is not known when the
-    capture starts (the car and the track). ``head`` is the text every file
-    starts with: the preamble and the column header. ``include_incomplete``
-    says whether the pieces that are not complete laps get a file
+    capture starts (the car and the track). ``schema_line`` and
+    ``header_line`` are what every file starts with, around its ``# meta``
+    line. ``include_incomplete`` says whether the pieces that are not
+    complete laps get a file
     (:func:`~lfs_telemetry.telemetry.lap_slicer.lap_gets_file`).
     ``part_token`` makes the temporary names of this capture its own.
+
+    Set :attr:`car` and :attr:`track` to what the rows being written say;
+    each lap file records in its ``# meta`` line the ones of its own rows.
     """
 
     def __init__(
@@ -51,15 +140,20 @@ class LapFileSet:
         *,
         suffix: str = ".csv",
         session_tag: str | Callable[[], str] = "",
-        head: str,
+        schema_line: str,
+        header_line: str,
         include_incomplete: bool = False,
         part_token: str = "",
     ) -> None:
         self.out_dir = out_dir
         self.stem = stem
         self.suffix = suffix
-        self.head = head
+        self.schema_line = schema_line
+        self.header_line = header_line
         self.include_incomplete = include_incomplete
+        #: Car and track of the rows being written now, when known.
+        self.car: str | None = None
+        self.track: str | None = None
         self._session_tag = session_tag
         self._part_token = part_token
         self._open: dict[int, _OpenLap] = {}
@@ -82,18 +176,20 @@ class LapFileSet:
         lap = self._open.get(lap_index)
         if lap is None:
             self.out_dir.mkdir(parents=True, exist_ok=True)
-            path = self._part_path(lap_index)
-            lap = self._open[lap_index] = _OpenLap(
-                path, path.open("w", newline="", encoding="utf-8")
-            )
-            lap.fp.write(self.head)
-        lap.fp.write(line)
-        lap.rows += 1
+            meta = {"kind": KIND_LAP, "lap_index": lap_index, "car": self.car, "track": self.track}
+            file = StreamedCsv(self._part_path(lap_index), self.schema_line, self.header_line, meta)
+            lap = self._open[lap_index] = _OpenLap(file, self.car, self.track)
+        else:
+            if lap.car is None:
+                lap.car = self.car
+            if lap.track is None:
+                lap.track = self.track
+        lap.file.write(line)
 
     def flush(self) -> None:
         """Hand what was written so far to the operating system."""
         for lap in self._open.values():
-            lap.fp.flush()
+            lap.file.flush()
 
     def seal(self, lap: LapRecord) -> Path | None:
         """``lap`` is final: give its file its name, or drop it.
@@ -104,20 +200,33 @@ class LapFileSet:
         current = self._open.pop(lap.index, None)
         if current is None:
             return None
-        current.fp.close()
         if not lap_gets_file(lap, include_incomplete=self.include_incomplete):
+            current.file.close()
             with contextlib.suppress(OSError):
-                current.path.unlink()
+                current.file.path.unlink()
             return None
+        current.file.close(
+            {
+                "kind": KIND_LAP,
+                "samples": current.file.rows,
+                "car": current.car,
+                "track": current.track,
+                "lap_index": lap.index,
+                "lap_time_ms": lap.lap_time_ms,
+                "complete": lap.complete,
+                "duration_s": span_seconds(lap.first_time_ms, lap.last_time_ms),
+                "created_utc": utc_now_text(),
+            }
+        )
         path = lap_file_path(self.out_dir, self.stem, self.session_tag, lap.index, self.suffix)
-        os.replace(current.path, path)
-        self.written.append((path, lap, current.rows))
+        os.replace(current.file.path, path)
+        self.written.append((path, lap, current.file.rows))
         return path
 
     def close(self) -> None:
         """Drop the files of laps that were never sealed."""
         for lap in self._open.values():
-            lap.fp.close()
+            lap.file.close()
             with contextlib.suppress(OSError):
-                lap.path.unlink()
+                lap.file.path.unlink()
         self._open.clear()

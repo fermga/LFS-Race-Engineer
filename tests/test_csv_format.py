@@ -9,6 +9,7 @@ character, which made pandas scan every cell: half of the reading time.
 from __future__ import annotations
 
 import csv
+import json
 import struct
 
 import numpy as np
@@ -233,13 +234,22 @@ def test_positions_and_slip_fractions_give_back_the_wire_integers(random_file):
         assert np.rint(cells * 255).astype(int).tolist() == sent
 
 
+def _without_created(path) -> list[str]:
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert lines[1].startswith("# meta ")
+    meta = json.loads(lines[1][len("# meta ") :])
+    assert meta.pop("created_utc")
+    return [lines[0], json.dumps(meta, sort_keys=True), *lines[2:]]
+
+
 def test_writing_what_was_read_gives_the_same_file(random_file, tmp_path):
     path, _samples = random_file
 
     again = tmp_path / "again.csv"
     write_csv_replay(again, read_csv_replay(path))
 
-    assert again.read_bytes() == path.read_bytes()
+    # Everything but the time of writing in the "# meta" line.
+    assert _without_created(again) == _without_created(path)
 
 
 def test_a_row_is_a_third_shorter_than_with_17_digits():
