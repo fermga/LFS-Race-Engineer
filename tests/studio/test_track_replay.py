@@ -172,13 +172,28 @@ def test_loop_wraps_at_end_of_lap(qapp):
     dock._loop_check.setChecked(True)
     assert dock._playback_loop is True
 
-    # Park near the end then start: a single tick must wrap, not pause.
-    dock._playback_t_s = dur - 1e-4
+    # The replay advances by the time that really passed: give it a clock
+    # the test controls (it used to add the timer's nominal 33 ms per tick).
+    now = [100.0]
+    dock._clock = lambda: now[0]
+
+    # Park near the end then start: a tick that passes the end must wrap,
+    # not pause.
+    dock._playback_t_s = dur - 0.010
     dock._on_play_pause()
     assert dock._is_playing()
+    now[0] += 0.050
     dock._on_playback_tick()
     assert dock._is_playing()
-    assert dock._playback_t_s < dur
+    assert dock._playback_t_s == pytest.approx(0.040, abs=1e-6)
+
+    # Without the loop the same tick stops at the end of the lap.
+    dock._loop_check.setChecked(False)
+    dock._playback_t_s = dur - 0.010
+    now[0] += 0.050
+    dock._on_playback_tick()
+    assert not dock._is_playing()
+    assert dock._playback_t_s == pytest.approx(dur)
 
     dock._on_stop()
     dock.deleteLater()

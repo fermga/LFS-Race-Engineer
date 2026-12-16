@@ -10,17 +10,44 @@ Why a singleton-via-attribute instead of qApp dependency injection?
 Subclassing :class:`QApplication` works but breaks isolated widget tests;
 a plain :class:`QObject` you instantiate once in :func:`run` is trivial
 to mock in unit tests.
+
+The x-axis kind
+---------------
+Whether the charts run along distance or time is one fact for the whole
+window: a cursor value on the bus is metres of lap position in one case
+and seconds in the other. The bus is its single owner. It keeps the
+current kind (:meth:`SignalBus.x_axis_kind`), so a widget asks for it
+when it needs it instead of keeping a copy that may never have heard the
+first announcement, and it tells every listener when it changes
+(``x_axis_changed``). The bus rather than the main window because every
+dock and tab is handed the bus, and is built and tested without a window.
 """
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
 
+from ..telemetry.track_map import AXIS_DISTANCE, AXIS_TIME
+
+_LOG = logging.getLogger(__name__)
+
+#: The two kinds of x axis. Cursor values are metres of lap position on
+#: the first and seconds since the start of the file on the second.
+AXIS_KINDS = (AXIS_DISTANCE, AXIS_TIME)
+
 
 class SignalBus(QObject):
     """Cross-dock signal hub. Created once per :class:`QApplication`."""
+
+    def __init__(self, parent: QObject | None = None) -> None:
+        super().__init__(parent)
+        self._x_axis_kind = AXIS_DISTANCE
+        # Connected first, so the kind is up to date before any other
+        # listener runs, whoever emitted the signal and however.
+        self.x_axis_changed.connect(self._remember_x_axis_kind)
 
     # ----- Workspace / capture catalog -----------------------------
     workspace_changed = Signal(Path)
@@ -54,7 +81,34 @@ class SignalBus(QObject):
 
     # ----- X-axis kind ---------------------------------------------
     x_axis_changed = Signal(str)
-    """X-axis radio toggled. Argument: 'distance' or 'time'."""
+    """The x-axis kind is now this one. Argument: 'distance' or 'time'.
+
+    Emit it through :meth:`set_x_axis_kind`. Listeners refresh what they
+    show; the current kind is always available from :meth:`x_axis_kind`."""
+
+    def x_axis_kind(self) -> str:
+        """The x-axis kind in force: ``"distance"`` or ``"time"``."""
+        return self._x_axis_kind
+
+    def set_x_axis_kind(self, kind: str, *, announce: bool = False) -> None:
+        """Make ``kind`` the x-axis kind and tell every listener.
+
+        Nothing is emitted when it already is, unless ``announce`` is set:
+        the window does that once at start-up, when every listener is
+        connected, with the kind restored from the settings. An unknown
+        kind is refused (logged, nothing changes).
+        """
+        if kind not in AXIS_KINDS:
+            _LOG.warning("x-axis kind %r refused: it is not one of %s", kind, AXIS_KINDS)
+            return
+        if kind != self._x_axis_kind or announce:
+            self.x_axis_changed.emit(kind)
+
+    def _remember_x_axis_kind(self, kind: str) -> None:
+        if kind in AXIS_KINDS:
+            self._x_axis_kind = kind
+        else:
+            _LOG.warning("x_axis_changed emitted with unknown kind %r: ignored", kind)
 
     # ----- Cursor sync ---------------------------------------------
     cursor_moved = Signal(float)
@@ -80,4 +134,4 @@ class SignalBus(QObject):
     """Show ``msg`` in the status bar for ``timeout_ms`` (0 = persistent)."""
 
 
-__all__ = ["SignalBus"]
+__all__ = ["AXIS_DISTANCE", "AXIS_KINDS", "AXIS_TIME", "SignalBus"]

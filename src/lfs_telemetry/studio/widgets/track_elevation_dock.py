@@ -46,9 +46,13 @@ moves one dot. :attr:`TrackElevationDock.stats` counts the rebuilds.
 Signals consumed:
 
 * ``laps_selected``  → rebuild the elevation traces.
-* ``cursor_moved``   → move the cursor dot to that lap position.
+* ``cursor_moved``   → move the cursor dot to where the first selected
+  lap was at that cursor value: a lap position or a time, depending on
+  the x-axis kind the signal bus holds. The plot itself always runs
+  along lap position: it is a side view of the track.
 * ``cursor_left``    → hide the cursor dot.
-* ``x_axis_changed`` → the cursor dot only follows in ``distance`` mode.
+* ``x_axis_changed`` → the unit of the cursor changed; the dot is hidden
+  until the next cursor value arrives in it.
 """
 
 from __future__ import annotations
@@ -70,7 +74,7 @@ from ...telemetry.track import geom3d
 from ...telemetry.track.loader import cached_track_geometry
 from ...telemetry.track.overlay import track_to_environment
 from ...telemetry.track.smx import SmxMesh, find_smx_for_track, parse_smx
-from ...telemetry.track_map import AXIS_DISTANCE, LapTrace, lap_trace
+from ...telemetry.track_map import LapTrace, lap_trace
 from ..i18n import tr
 from ..models import LapLoader
 from ..signals import SignalBus
@@ -324,7 +328,6 @@ class TrackElevationDock(QWidget):
         super().__init__(parent)
         self._loader = loader
         self._signals = signals
-        self._axis_kind = AXIS_DISTANCE
         # How often each part of the plot was rebuilt (see the module docstring).
         self.stats: Counter[str] = Counter()
         self._jobs = BackgroundJobs(self)
@@ -466,12 +469,19 @@ class TrackElevationDock(QWidget):
                 store.pop(p, None)
         self._refresh()
 
+    @property
+    def _axis_kind(self) -> str:
+        """The x-axis kind in force: the signal bus holds it, not this dock."""
+        return self._signals.x_axis_kind()
+
     def _on_cursor_moved(self, x: float) -> None:
         trace = self._traces.get(self._anchor_path) if self._anchor_path is not None else None
-        if trace is None or self._axis_kind != AXIS_DISTANCE:
+        if trace is None:
             self._dot.hide()
             return
-        t = trace.time_at(AXIS_DISTANCE, float(x))
+        # ``x`` is a lap position or a time: the bus says which. Either
+        # way the dot goes where the car was on the lap at that moment.
+        t = trace.time_at(self._axis_kind, float(x))
         position = trace.position_at_time(t)
         z = trace.z_at_time(t)
         if not (np.isfinite(position) and np.isfinite(z)):
@@ -482,10 +492,9 @@ class TrackElevationDock(QWidget):
     def _on_cursor_left(self) -> None:
         self._dot.hide()
 
-    def _on_axis_changed(self, kind: str) -> None:
-        self._axis_kind = kind
-        if kind != AXIS_DISTANCE:
-            self._dot.hide()
+    def _on_axis_changed(self, _kind: str) -> None:
+        # The last cursor value was in the other unit.
+        self._dot.hide()
 
     # ------------------------------------------------------------------
     # Drawing

@@ -172,11 +172,13 @@ class MainWindow(QMainWindow):
         self._cursor_label.setMinimumWidth(220)
         self._status.addPermanentWidget(self._cursor_label)
         self._status.showMessage(f"Workspace: {workspace_root}")
-        self._x_axis_kind = "distance"
         self._signals.cursor_moved.connect(self._on_cursor_moved)
         self._signals.cursor_left.connect(lambda: self._cursor_label.setText(""))
-        self._signals.x_axis_changed.connect(self._on_axis_changed)
         self._signals.status_message.connect(self._status.showMessage)
+        # The signal bus owns the x-axis kind. The Telemetry tab restored
+        # the saved one before anything listened: announce it now that
+        # every dock and tab does.
+        self._signals.set_x_axis_kind(self._charts.axis_kind(), announce=True)
         # Streaming per-lap captures: when the capture subprocess writes
         # a new lap CSV mid-session, refresh the captures dock so the
         # user sees it appear without manual F5.
@@ -472,11 +474,8 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------
 
     def _on_cursor_moved(self, x: float) -> None:
-        unit = "m" if self._x_axis_kind == "distance" else "s"
+        unit = "m" if self._signals.x_axis_kind() == "distance" else "s"
         self._cursor_label.setText(f"x = {x:,.2f} {unit}")
-
-    def _on_axis_changed(self, kind: str) -> None:
-        self._x_axis_kind = kind
 
     # ------------------------------------------------------------------
     # State persistence

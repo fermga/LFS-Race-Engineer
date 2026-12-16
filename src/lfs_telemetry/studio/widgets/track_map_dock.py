@@ -4,11 +4,17 @@ Subscribes to:
 
 * ``laps_selected``  → draws the path of every selected lap.
 * ``cursor_moved``   → moves the cursor dot to where the first selected
-  lap was at that lap position (see
+  lap was at that cursor value: a lap position or a time, depending on
+  the x-axis kind the signal bus holds (see
   :class:`lfs_telemetry.telemetry.track_map.LapTrace`).
 * ``cursor_left``    → hides the cursor dot.
-* ``x_axis_changed`` → tracks distance vs time mode; the cursor dot is
-  only drawn in distance mode.
+* ``x_axis_changed`` → the unit of the cursor changed; the dot is hidden
+  until the next cursor value arrives in it.
+
+The transport bar replays the first selected lap in real time (or slower,
+or faster) by sending cursor values on the bus, in whichever kind is in
+force, so the charts and the elevation dock follow. The other selected
+laps run alongside as ghost dots, started from the same place on the lap.
 
 Under the laps it draws what belongs to the track: the picture of the
 environment, the reference line of the bundled racing-line table and,
@@ -39,7 +45,9 @@ Renders with ``pyqtgraph`` so panning/zoom comes for free.
 from __future__ import annotations
 
 import logging
+import time
 from collections import Counter, OrderedDict
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
@@ -77,7 +85,7 @@ from ...telemetry.track.overlay import (
     save_user_overlay_calibration,
     track_to_environment,
 )
-from ...telemetry.track_map import AXIS_DISTANCE, LapTrace, lap_trace
+from ...telemetry.track_map import LapTrace, lap_trace
 from ..i18n import tr
 from ..models import LapLoader
 from ..signals import SignalBus
@@ -93,6 +101,11 @@ _IDEAL_LINE_COLOR = "#ffffff"
 _KNW_LINE_COLOR = "#ffd166"
 _APEX_COLOR = "#ff5d6c"
 
+
+#: Longest step of lap time one tick of the replay may take, in seconds of
+#: wall clock. A tick that comes later than this (the window was busy, the
+#: laptop slept) does not make the replay jump.
+_MAX_TICK_S = 0.25
 
 #: Points of a lap's polyline. A lap has some 10 000 samples; this many
 #: draw the same line on any screen and repaint several times faster.
@@ -147,7 +160,6 @@ class TrackMapDock(QWidget):
         super().__init__(parent)
         self._loader = loader
         self._signals = signals
-        self._axis_kind = AXIS_DISTANCE
         self._selection_order: list[Path] = []
         self._traces: dict[Path, LapTrace] = {}
         self._loaded_laps: dict[Path, LapTelemetry] = {}
@@ -300,7 +312,12 @@ class TrackMapDock(QWidget):
         self._playback_speed_idx: int = 2  # 1.0×
         self._playback_t_s: float = 0.0
         self._playback_loop: bool = False
-        self._playback_axis_kind_before: str | None = None
+        # Wall clock of the replay (a test puts its own in) and its last tick.
+        self._clock: Callable[[], float] = time.perf_counter
+        self._last_tick: float | None = None
+        # How far ahead of the anchor lap's clock each ghost lap's is, so
+        # that all of them are at the same lap position at the same moment.
+        self._ghost_lead_s: dict[Path, float] = {}
         self._anchor_path: Path | None = None
         # Ghost dots for non-anchor selected laps, keyed by capture path.
         self._ghost_dots: dict[Path, CursorDot] = {}
@@ -456,16 +473,26 @@ class TrackMapDock(QWidget):
                 store.pop(p, None)
         # Selection changed → reset playback so the slider/label reflect
         # the new anchor lap and ghosts vanish until the user replays.
-        self._stop_playback(restore_axis=False)
+        self._stop_playback()
         self._refresh()
         self._refresh_replay_ui()
 
+    @property
+    def _axis_kind(self) -> str:
+        """The x-axis kind in force: the signal bus holds it, not this dock."""
+        return self._signals.x_axis_kind()
+
     def _on_cursor_moved(self, x: float) -> None:
         trace = self._anchor_trace
-        if trace is None or self._axis_kind != AXIS_DISTANCE:
+        if trace is None:
             self._dot.hide()
             return
-        xm, ym = trace.xy_at_time(trace.time_at(AXIS_DISTANCE, float(x)))
+        # ``x`` is a lap position or a time: the bus says which.
+        self._place_dot(trace, trace.time_at(self._axis_kind, float(x)))
+
+    def _place_dot(self, trace: LapTrace, time_s: float) -> None:
+        """Put the cursor dot where the car was ``time_s`` into the lap."""
+        xm, ym = trace.xy_at_time(time_s) if np.isfinite(time_s) else (np.nan, np.nan)
         if not (np.isfinite(xm) and np.isfinite(ym)):
             self._dot.hide()
             return
@@ -474,10 +501,12 @@ class TrackMapDock(QWidget):
     def _on_cursor_left(self) -> None:
         self._dot.hide()
 
-    def _on_axis_changed(self, kind: str) -> None:
-        self._axis_kind = kind
-        if kind != AXIS_DISTANCE:
-            self._dot.hide()
+    def _on_axis_changed(self, _kind: str) -> None:
+        # The last cursor value was in the other unit. During a replay the
+        # dock knows where it is and says it again in the new one.
+        self._dot.hide()
+        if self._is_playing():
+            self._emit_anchor_cursor()
 
     # ------------------------------------------------------------------
     # Internals
@@ -585,7 +614,7 @@ class TrackMapDock(QWidget):
     def _anchor_duration_s(self) -> float:
         """Lap duration of the anchor lap, or 0 if not playable."""
         trace = self._traces.get(self._anchor_path) if self._anchor_path is not None else None
-        if trace is None or not trace.has_position:
+        if trace is None or not trace.has_xy:
             return 0.0
         return trace.duration_s
 
@@ -608,7 +637,7 @@ class TrackMapDock(QWidget):
         playable = dur > 0.0
         self._set_replay_enabled(playable)
         if not playable:
-            self._stop_playback(restore_axis=False)
+            self._stop_playback()
             self._time_label.setText("00:00.000 / 00:00.000")
             self._scrub_slider.blockSignals(True)
             self._scrub_slider.setValue(0)
@@ -641,39 +670,57 @@ class TrackMapDock(QWidget):
         self._scrub_slider.setValue(val)
         self._scrub_slider.blockSignals(False)
 
-    def _t_to_distance(self, path: Path, t_s: float) -> float | None:
-        """Lap position of the lap ``path`` at elapsed time ``t_s``."""
-        trace = self._traces.get(path)
-        if trace is None or not trace.has_position:
-            return None
-        position = trace.position_at_time(t_s)
-        return position if np.isfinite(position) else None
-
     def _emit_anchor_cursor(self) -> None:
-        """Drive the shared cursor signal from current ``_playback_t_s``.
+        """Send the replay position on the bus, in the x-axis kind in force.
 
-        Reuses the existing ``cursor_moved`` channel so the chart
-        crosshairs and the track-map dot move in lockstep — the dock
-        already handles the dot when the x-axis is in distance mode.
+        ``_playback_t_s`` is seconds into the anchor lap. On the time axis
+        that is the cursor value itself; on the distance axis it is the
+        continuous lap position the car had then. Every chart and dock,
+        this one included, follows the same ``cursor_moved``.
         """
-        if self._anchor_path is None:
+        trace = self._traces.get(self._anchor_path) if self._anchor_path is not None else None
+        if trace is None:
             return
-        d = self._t_to_distance(self._anchor_path, self._playback_t_s)
-        if d is None:
+        value = trace.value_at(self._axis_kind, self._playback_t_s)
+        if np.isfinite(value):
+            self._signals.cursor_moved.emit(float(value))
+        else:
+            # A lap without lap position on the distance axis: nobody else
+            # can follow it, but the map knows where the car was.
+            self._place_dot(trace, self._playback_t_s)
+
+    def _sync_ghost_clocks(self) -> None:
+        """Start every lap of the replay from the same place on the lap.
+
+        The files of two laps are cut at different places (one from the
+        grid, the next a few metres after the line), so "the same time
+        since the first sample" puts them apart before they move. The
+        laps are lined up at the first lap position all of them have; a
+        lap without position, or sharing none, runs from its own start.
+        """
+        self._ghost_lead_s = {}
+        anchor = self._traces.get(self._anchor_path) if self._anchor_path is not None else None
+        if anchor is None:
             return
-        # Make sure the dot is visible: distance-mode is required by
-        # ``_on_cursor_moved``. Switch the global axis kind on first
-        # play; restore on stop.
-        if self._axis_kind != "distance":
-            self._signals.x_axis_changed.emit("distance")
-        self._signals.cursor_moved.emit(d)
+        others = {
+            p: t for p in self._selection_order if (t := self._traces.get(p)) and t is not anchor
+        }
+        ranges = [t.position_range for t in (anchor, *others.values())]
+        if any(r is None for r in ranges):
+            return
+        meet_at = max(r[0] for r in ranges if r is not None)
+        if any(r is not None and r[1] < meet_at for r in ranges):
+            return
+        anchor_time = anchor.time_at_position(meet_at)
+        for path, trace in others.items():
+            self._ghost_lead_s[path] = trace.time_at_position(meet_at) - anchor_time
 
     def _update_ghost_dots(self) -> None:
         """Place a ghost dot on each non-anchor selected lap.
 
-        Each lap is sampled at the *same* elapsed playback time on its
-        own ``(time_ms, current_lap_dist_m)`` mapping, so the dots
-        race along the geometry just like a MoTeC overlay replay.
+        Each lap is sampled on its own clock, lined up with the anchor's
+        by :meth:`_sync_ghost_clocks`, so the dots race along the track
+        like a MoTeC overlay replay.
         """
         order = self._selection_order
         if not order or self._anchor_path is None:
@@ -687,7 +734,8 @@ class TrackMapDock(QWidget):
             if trace is None or not trace.has_xy or trace.duration_s <= 0.0:
                 self._drop_ghost(path)
                 continue
-            xm, ym = trace.xy_at_time(self._playback_t_s)
+            own_time = self._playback_t_s + self._ghost_lead_s.get(path, 0.0)
+            xm, ym = trace.xy_at_time(min(max(own_time, 0.0), trace.duration_s))
             ghost = self._ghost_dots.get(path)
             if ghost is None:
                 # Just below the anchor cursor.
@@ -714,8 +762,8 @@ class TrackMapDock(QWidget):
     def _start_playback(self) -> None:
         if self._anchor_duration_s() <= 0:
             return
-        if self._playback_axis_kind_before is None:
-            self._playback_axis_kind_before = self._axis_kind
+        self._sync_ghost_clocks()
+        self._last_tick = self._clock()
         self._playback_timer.start()
         self._btn_play.setIcon(
             self.style().standardIcon(QStyle.StandardPixmap.SP_MediaPause),
@@ -728,31 +776,19 @@ class TrackMapDock(QWidget):
 
     def _pause_playback(self) -> None:
         self._playback_timer.stop()
+        self._last_tick = None
         self._btn_play.setIcon(
             self.style().standardIcon(QStyle.StandardPixmap.SP_MediaPlay),
         )
         self._btn_play.setToolTip("Play animation along the lap")
 
-    def _stop_playback(self, *, restore_axis: bool = True) -> None:
-        self._playback_timer.stop()
-        self._btn_play.setIcon(
-            self.style().standardIcon(QStyle.StandardPixmap.SP_MediaPlay),
-        )
-        self._btn_play.setToolTip("Play animation along the lap")
+    def _stop_playback(self) -> None:
+        self._pause_playback()
         self._playback_t_s = 0.0
         self._update_time_label()
         self._sync_slider_from_time()
         self._hide_ghost_dots()
         self._signals.cursor_left.emit()
-        if (
-            restore_axis
-            and self._playback_axis_kind_before is not None
-            and self._playback_axis_kind_before != self._axis_kind
-        ):
-            self._signals.x_axis_changed.emit(
-                self._playback_axis_kind_before,
-            )
-        self._playback_axis_kind_before = None
 
     def closeEvent(self, event) -> None:
         # Stop the ~30 Hz playback timer so it can't fire _on_playback_tick
@@ -776,25 +812,24 @@ class TrackMapDock(QWidget):
             self._start_playback()
 
     def _on_stop(self) -> None:
-        self._stop_playback(restore_axis=True)
+        self._stop_playback()
 
     def _on_skip_back(self) -> None:
-        was_playing = self._is_playing()
+        # Skip-back parks at t=0 paused, like a video player rewind.
         self._pause_playback()
+        self._sync_ghost_clocks()
         self._playback_t_s = 0.0
         self._update_time_label()
         self._sync_slider_from_time()
         self._emit_anchor_cursor()
         self._update_ghost_dots()
-        # Skip-back parks at t=0 paused, like a video player rewind.
-        # Honour user expectation: don't auto-resume.
-        del was_playing
 
     def _on_skip_forward(self) -> None:
         dur = self._anchor_duration_s()
         if dur <= 0:
             return
         self._pause_playback()
+        self._sync_ghost_clocks()
         self._playback_t_s = dur
         self._update_time_label()
         self._sync_slider_from_time()
@@ -831,6 +866,7 @@ class TrackMapDock(QWidget):
             return
         frac = float(value) / float(self._scrub_slider.maximum() or 1)
         self._playback_t_s = max(0.0, min(dur, frac * dur))
+        self._sync_ghost_clocks()
         self._update_time_label()
         self._emit_anchor_cursor()
         self._update_ghost_dots()
@@ -838,11 +874,16 @@ class TrackMapDock(QWidget):
     def _on_playback_tick(self) -> None:
         dur = self._anchor_duration_s()
         if dur <= 0:
-            self._stop_playback(restore_axis=True)
+            self._stop_playback()
             return
-        dt = self._playback_timer.interval() / 1000.0
+        # Advance by the time that really went by since the last tick,
+        # not by the timer's nominal interval: ticks come late whenever
+        # the window is busy, and the replay would run slow.
+        now = self._clock()
+        elapsed = now - self._last_tick if self._last_tick is not None else 0.0
+        self._last_tick = now
         speed = self._playback_speeds[self._playback_speed_idx]
-        self._playback_t_s += dt * speed
+        self._playback_t_s += min(max(elapsed, 0.0), _MAX_TICK_S) * speed
         if self._playback_t_s >= dur:
             if self._playback_loop:
                 # Wrap modulo lap duration so high speeds don't skip a
