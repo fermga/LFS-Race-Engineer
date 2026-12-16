@@ -14,8 +14,14 @@ Outputs (under <out_dir>/):
                                 x_line_m, y_line_m, offset_m,
                                 heading_rad, curvature_1_per_m, radius_m,
                                 slope_pct, width_m,
+                                drive_left_m, drive_right_m,
+                                limit_left_m, limit_right_m,
                                 segment_id, segment_kind,
-                                v_target_ms, v_target_kmh.
+                                v_target_ms, v_target_kmh,
+                                pth_node, lap_length_m.
+                              Rows follow the lap from the finish line;
+                              pth_node is the raw PTH node id of each
+                              row and lateral values are + to the right.
 
 NOTE
 ----
@@ -39,13 +45,14 @@ from matplotlib.collections import LineCollection
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from lfs_telemetry.telemetry.track.enrich import segment_labels, segment_track
+from lfs_telemetry.telemetry.track.enrich import segment_track
 from lfs_telemetry.telemetry.track.knw import (
     DEFAULT_KNW_DIR,
 )
 from lfs_telemetry.telemetry.track.knw import (
     load_for as load_knw_for,
 )
+from lfs_telemetry.telemetry.track.loader import build_racing_table
 from lfs_telemetry.telemetry.track.pin import (
     PinInfo,
 )
@@ -217,40 +224,16 @@ def process_one(
         profile, mu_lat=mu_lat, mu_long=mu_long, v_cap_ms=v_cap_ms, mu_lat_aero_k=mu_lat_aero_k
     )
 
-    # Per-node segment lookup.
     n_nodes = int(profile.s.size)
-    seg_id, seg_kind = segment_labels(segments, n_nodes)
 
     out_dir.mkdir(parents=True, exist_ok=True)
     png = out_dir / f"{name}_racing.png"
     csv = out_dir / f"{name}_racing.csv"
     render(profile, segments, line, v_target, name, png)
 
-    df = pd.DataFrame(
-        {
-            "s_m": profile.s,
-            "x_center_m": profile.pos[:, 0],
-            "y_center_m": profile.pos[:, 1],
-            "z_center_m": profile.pos[:, 2],
-            "x_line_m": line.line_xy[:, 0],
-            "y_line_m": line.line_xy[:, 1],
-            "offset_m": line.offset_m,
-            "heading_rad": profile.heading_rad,
-            "curvature_1_per_m": profile.curvature_1_per_m,
-            "radius_m": profile.radius_m,
-            "slope_pct": profile.slope_pct,
-            "width_m": profile.width,
-            "drive_left_m": profile.drive_left_m,
-            "drive_right_m": profile.drive_right_m,
-            "limit_left_m": profile.limit_left_m,
-            "limit_right_m": profile.limit_right_m,
-            "segment_id": seg_id,
-            "segment_kind": seg_kind,
-            "v_target_ms": v_target,
-            "v_target_kmh": v_target * 3.6,
-        }
-    )
-    df.to_csv(csv, index=False)
+    # One row per main-path node, from the finish line; ``pth_node`` is
+    # the raw PTH node id of the row (what InSim calls Node).
+    build_racing_table(profile, segments, line, v_target).to_csv(csv, index=False)
 
     z_min, z_max = profile.elevation_range_m
     row = {

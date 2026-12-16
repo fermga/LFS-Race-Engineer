@@ -19,7 +19,7 @@ from ..telemetry.predict import SplitPredictor
 from ..telemetry.protocol.packets import DL_PITSPEED, WHEEL_ORDER
 from ..telemetry.replay import write_csv_replay
 from ..telemetry.session_naming import session_tag as _session_tag
-from ..telemetry.track.loader import find_racing_line_csv
+from ..telemetry.track.loader import load_node_distances
 from . import _state
 
 
@@ -234,11 +234,12 @@ async def _cmd_capture(args: argparse.Namespace) -> int:
             node_delta_tracker = NodeDeltaTracker()
             split_predictor = SplitPredictor(n_splits=3)
             fuel_tracker = FuelTracker(window=3)
-            # Per-track racing-line cache: maps LFS path-node index ->
-            # cumulative arclength in metres. Lets traffic.py compute
-            # on-track gaps (instead of straight-line euclidean) which
-            # is critical in curvy sections. Lazy-loaded the first
-            # time we see a track name and reloaded on track changes.
+            # Per-track racing-line cache: maps the raw LFS path-node id
+            # (CompCar.node) -> distance from the finish line in metres.
+            # Lets traffic.py compute on-track gaps (instead of
+            # straight-line euclidean) which is critical in curvy
+            # sections. Lazy-loaded the first time we see a track name
+            # and reloaded on track changes.
             _rl_cache_track: str | None = None
             _rl_node_to_s_m: list[float] = []
             _rl_total_length_m: float = 0.0
@@ -490,30 +491,14 @@ async def _cmd_capture(args: argparse.Namespace) -> int:
                             _rl_node_to_s_m = []
                             _rl_total_length_m = 0.0
                             try:
-                                csv_path = find_racing_line_csv(track_now)
-                                if csv_path is not None:
-                                    import csv as _csv
-
-                                    with csv_path.open(
-                                        "r",
-                                        newline="",
-                                        encoding="utf-8",
-                                    ) as fh:
-                                        reader = _csv.DictReader(fh)
-                                        for row in reader:
-                                            try:
-                                                _rl_node_to_s_m.append(float(row["s_m"]))
-                                            except (KeyError, TypeError, ValueError):
-                                                continue
-                                    if len(_rl_node_to_s_m) >= 2:
-                                        # Close the loop: assume the
-                                        # gap from last node back to
-                                        # node 0 equals the average
-                                        # inter-node spacing (good
-                                        # enough for wraparound
-                                        # bookkeeping).
-                                        avg = _rl_node_to_s_m[-1] / max(len(_rl_node_to_s_m) - 1, 1)
-                                        _rl_total_length_m = _rl_node_to_s_m[-1] + avg
+                                # The file's rows start at the finish
+                                # node, so the table is built by raw
+                                # node id; the lap length is the real
+                                # one, closing segment included.
+                                node_table = load_node_distances(track_now)
+                                if node_table is not None:
+                                    _rl_node_to_s_m = list(node_table.s_m)
+                                    _rl_total_length_m = node_table.lap_length_m
                             except Exception as exc:
                                 print(
                                     f"[capture] racing-line load failed "

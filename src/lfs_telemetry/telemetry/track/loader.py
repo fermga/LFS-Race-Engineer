@@ -1,21 +1,36 @@
-"""Per-row lookup of track geometry from a precomputed racing_lines CSV.
+"""The racing-line table ``racing_lines/<TRACK>_racing.csv``: written and read here.
 
-Loads ``racing_lines/<TRACK>_racing.csv`` (produced by
-``scripts/racing_line_view.py``) and exposes a KDTree over the
-centerline so any (pos_x, pos_y) sample can be projected to its
-nearest centerline node.
+The table has one row per node of the main path of a track, in the order
+of the :class:`~lfs_telemetry.telemetry.track.pth.TrackProfile` it was
+made from: on a closed circuit row 0 is the **finish-line node**, not PTH
+node 0, and ``s_m`` is the distance from the line. The column
+``pth_node`` holds the raw PTH node id of each row, which is what InSim
+reports as ``Node``; ``lap_length_m`` (the same on every row) is the
+length of one lap, the closing segment included.
 
-Used by :mod:`lfs_telemetry.telemetry.derived` to add slope-corrected
-longitudinal acceleration, yaw-misalignment and per-segment columns to
-the enriched DataFrame whenever a racing-line file exists for the
-captured track.
+Three things read it:
+
+* :func:`load_track_geometry` / :class:`TrackGeometry` exposes a KDTree
+  over the centerline so any (pos_x, pos_y) sample can be projected to
+  its nearest centerline node. :mod:`lfs_telemetry.telemetry.derived`
+  uses it to add slope-corrected longitudinal acceleration,
+  yaw-misalignment and per-segment columns to the enriched DataFrame.
+* :func:`load_node_distances` builds the table "raw node -> distance from
+  the finish line" for the live standings and traffic gaps.
+* Studio draws the reference line from ``x_line_m`` / ``y_line_m``.
+
+:func:`build_racing_table` is the only writer
+(``scripts/racing_line_view.py`` calls it).
 """
 
 from __future__ import annotations
 
 import logging
+import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
@@ -25,7 +40,56 @@ from ...app_paths import (
     candidate_racing_lines_dirs as _candidate_racing_lines_dirs,
 )
 
+if TYPE_CHECKING:
+    from .enrich import TrackSegment
+    from .pth import TrackProfile
+    from .racing_line import RacingLine
+
 _LOG = logging.getLogger(__name__)
+
+#: Columns the geometry lookup needs.
+GEOMETRY_COLUMNS: tuple[str, ...] = (
+    "x_center_m",
+    "y_center_m",
+    "s_m",
+    "z_center_m",
+    "heading_rad",
+    "curvature_1_per_m",
+    "radius_m",
+    "slope_pct",
+    "width_m",
+    "segment_id",
+    "segment_kind",
+)
+#: Columns the live node table needs on top of ``s_m``.
+NODE_TABLE_COLUMNS: tuple[str, ...] = ("pth_node", "lap_length_m")
+#: Every column a generated file must have for all readers to work.
+REQUIRED_COLUMNS: tuple[str, ...] = GEOMETRY_COLUMNS + NODE_TABLE_COLUMNS
+#: Column order of a generated file.
+RACING_TABLE_COLUMNS: tuple[str, ...] = (
+    "s_m",
+    "x_center_m",
+    "y_center_m",
+    "z_center_m",
+    "x_line_m",
+    "y_line_m",
+    "offset_m",
+    "heading_rad",
+    "curvature_1_per_m",
+    "radius_m",
+    "slope_pct",
+    "width_m",
+    "drive_left_m",
+    "drive_right_m",
+    "limit_left_m",
+    "limit_right_m",
+    "segment_id",
+    "segment_kind",
+    "v_target_ms",
+    "v_target_kmh",
+    "pth_node",
+    "lap_length_m",
+)
 
 
 # ---------------------------------------------------------------------------
@@ -125,20 +189,7 @@ def load_track_geometry(track: str, *, path: Path | str | None = None) -> TrackG
     except Exception as exc:
         _LOG.warning("could not read %s: %s", p, exc)
         return None
-    required = (
-        "x_center_m",
-        "y_center_m",
-        "s_m",
-        "z_center_m",
-        "heading_rad",
-        "curvature_1_per_m",
-        "radius_m",
-        "slope_pct",
-        "width_m",
-        "segment_id",
-        "segment_kind",
-    )
-    missing = [c for c in required if c not in df.columns]
+    missing = [c for c in GEOMETRY_COLUMNS if c not in df.columns]
     if missing:
         _LOG.info(
             "racing line %s lacks columns %s; regenerate with scripts/racing_line_view.py --all",
@@ -183,10 +234,171 @@ def cached_track_geometry(track: str) -> TrackGeometry | None:
     return _CACHE[key]
 
 
+# ---------------------------------------------------------------------------
+# Writing the table
+# ---------------------------------------------------------------------------
+
+
+def build_racing_table(
+    profile: TrackProfile,
+    segments: list[TrackSegment],
+    line: RacingLine,
+    v_target_ms: np.ndarray,
+) -> pd.DataFrame:
+    """The per-node table of a track, ready for ``to_csv(index=False)``.
+
+    Columns are :data:`RACING_TABLE_COLUMNS`. Lateral quantities
+    (``offset_m``, ``drive_*``, ``limit_*``) are positive to the right of
+    the direction of travel.
+    """
+    from .enrich import segment_labels
+
+    n = int(profile.s.size)
+    seg_id, seg_kind = segment_labels(segments, n)
+    v = np.asarray(v_target_ms, dtype=float)
+    table = pd.DataFrame(
+        {
+            "s_m": profile.s,
+            "x_center_m": profile.pos[:, 0],
+            "y_center_m": profile.pos[:, 1],
+            "z_center_m": profile.pos[:, 2],
+            "x_line_m": line.line_xy[:, 0],
+            "y_line_m": line.line_xy[:, 1],
+            "offset_m": line.offset_m,
+            "heading_rad": profile.heading_rad,
+            "curvature_1_per_m": profile.curvature_1_per_m,
+            "radius_m": profile.radius_m,
+            "slope_pct": profile.slope_pct,
+            "width_m": profile.width,
+            "drive_left_m": profile.drive_left_m,
+            "drive_right_m": profile.drive_right_m,
+            "limit_left_m": profile.limit_left_m,
+            "limit_right_m": profile.limit_right_m,
+            "segment_id": seg_id,
+            "segment_kind": seg_kind,
+            "v_target_ms": v,
+            "v_target_kmh": v * 3.6,
+            "pth_node": np.asarray(profile.node_index, dtype=np.int64),
+            "lap_length_m": np.full(n, float(profile.lap_length_m)),
+        }
+    )
+    return table[list(RACING_TABLE_COLUMNS)]
+
+
+# ---------------------------------------------------------------------------
+# Raw node -> distance from the finish line (live standings, traffic gaps)
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class NodeDistanceTable:
+    """Distance from the finish line of every raw PTH node of one track.
+
+    ``s_m[node]`` is indexed by the raw node id InSim reports
+    (``CompCar.Node``, ``IS_RST.Finish``), **not** by the row of the
+    racing-line file: the file starts at the finish node. ``NaN`` marks a
+    node the file does not have.
+    """
+
+    track: str
+    s_m: tuple[float, ...]
+    lap_length_m: float
+    closed: bool
+
+    @property
+    def num_nodes(self) -> int:
+        return len(self.s_m)
+
+    def distance_m(self, node: int) -> float | None:
+        """Distance from the finish line of ``node``, ``None`` when unknown."""
+        return node_distance_m(self.s_m, node)
+
+
+def node_distance_m(node_to_s_m: Sequence[float] | None, node: int) -> float | None:
+    """Look ``node`` up in a table indexed by raw PTH node id.
+
+    Returns ``None`` instead of a made-up distance when there is no table,
+    when the node is outside it (a car on a path the table does not
+    describe) or when the table has a hole there.
+    """
+    if not node_to_s_m:
+        return None
+    try:
+        i = int(node)
+    except (TypeError, ValueError):
+        return None
+    if not 0 <= i < len(node_to_s_m):
+        return None
+    s = float(node_to_s_m[i])
+    return s if math.isfinite(s) else None
+
+
+def load_node_distances(track: str, *, path: Path | str | None = None) -> NodeDistanceTable | None:
+    """Build the :class:`NodeDistanceTable` of ``track`` from its racing-line file.
+
+    Returns ``None`` when there is no file, or when the file predates the
+    ``pth_node`` / ``lap_length_m`` columns: its rows start at the finish
+    node, so without the node ids they cannot be matched to InSim nodes
+    (callers then fall back to straight-line gaps).
+    """
+    if path is None:
+        path = find_racing_line_csv(track)
+        if path is None:
+            return None
+    p = Path(path)
+    wanted = ("s_m", *NODE_TABLE_COLUMNS)
+    try:
+        df = pd.read_csv(p, usecols=lambda c: c in wanted)
+    except Exception as exc:
+        _LOG.warning("could not read %s: %s", p, exc)
+        return None
+    missing = [c for c in wanted if c not in df.columns]
+    if missing:
+        _LOG.info(
+            "racing line %s lacks columns %s; regenerate with scripts/racing_line_view.py --all",
+            p.name,
+            missing,
+        )
+        return None
+    try:
+        s = df["s_m"].to_numpy(dtype=float)
+        nodes = df["pth_node"].to_numpy(dtype=np.int64)
+        lap_length = float(df["lap_length_m"].iloc[0]) if len(df) else float("nan")
+    except (TypeError, ValueError) as exc:
+        _LOG.warning("racing line %s has unusable node columns: %s", p.name, exc)
+        return None
+    if (
+        nodes.size < 2
+        or nodes.min() < 0
+        or np.unique(nodes).size != nodes.size
+        or not np.isfinite(s).all()
+        or not math.isfinite(lap_length)
+        or lap_length <= 0.0
+    ):
+        _LOG.warning("racing line %s has inconsistent node columns; ignoring it", p.name)
+        return None
+    by_node = np.full(int(nodes.max()) + 1, np.nan)
+    by_node[nodes] = s
+    return NodeDistanceTable(
+        track=(track or p.stem.replace("_racing", "")).upper(),
+        s_m=tuple(float(v) for v in by_node),
+        lap_length_m=lap_length,
+        closed=bool(lap_length > float(s.max()) + 1e-6),
+    )
+
+
 __all__ = [
+    "GEOMETRY_COLUMNS",
+    "NODE_TABLE_COLUMNS",
+    "RACING_TABLE_COLUMNS",
+    "REQUIRED_COLUMNS",
+    "NodeDistanceTable",
     "TrackGeometry",
+    "build_racing_table",
     "cached_track_geometry",
     "candidate_racing_lines_dirs",
     "find_racing_line_csv",
+    "load_node_distances",
     "load_track_geometry",
+    "node_distance_m",
 ]

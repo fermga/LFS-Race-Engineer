@@ -4,6 +4,11 @@ Parses a track's reference line into a :class:`RacingLine` (points +
 bounding box, optional arclength and an optional per-row scalar such as
 target speed). Used by the Track map dock to draw the ideal line and
 apex markers. Pure logic (CSV parsing + bbox), no Qt dependency.
+
+The rows of the file follow the lap from the finish line, so a row index
+is *not* an LFS path node: the file's ``pth_node`` column gives the raw
+node id of each row, and ``lap_length_m`` the length of the lap (see
+:mod:`lfs_telemetry.telemetry.track.loader`).
 """
 
 from __future__ import annotations
@@ -14,22 +19,30 @@ import math
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from ...telemetry.track.loader import node_distance_m
+
 _LOG = logging.getLogger(__name__)
 
 
 @dataclass
 class RacingLine:
-    points: list[tuple[float, float]]  # (x_m, y_m) along the centerline
+    points: list[tuple[float, float]]  # (x_m, y_m), one per CSV row
     bbox: tuple[float, float, float, float]  # (xmin, ymin, xmax, ymax)
-    # Cumulative arclength in metres per CSV row (== LFS path node).
-    # Empty list when not available. ``total_length_m`` is the last
-    # value plus the closing segment (loop back to point 0).
+    # Distance from the first row in metres, one per CSV row. Empty list
+    # when not available.
     s_m: list[float] = field(default_factory=list)
+    # Length of one lap: the file's ``lap_length_m`` (which includes the
+    # closing segment of a circuit) or, for files without that column,
+    # the distance of the last row.
     total_length_m: float = 0.0
     # Optional per-row scalar (e.g. target speed) captured when
     # ``value_col`` is requested in :func:`load_racing_line`; empty
     # otherwise. Aligned 1:1 with :attr:`points`.
     values: list[float] = field(default_factory=list)
+    # Distance from the finish line indexed by raw LFS path node
+    # (``CompCar.node``); NaN where the file has no such node. Empty
+    # when the file has no ``pth_node`` column.
+    node_to_s_m: list[float] = field(default_factory=list)
 
     @classmethod
     def empty(cls) -> RacingLine:
@@ -42,25 +55,30 @@ class RacingLine:
     def arclength_gap_m(self, view_node: int, other_node: int) -> float | None:
         """On-track distance from ``view_node`` to ``other_node`` (forward).
 
-        Returns ``None`` if arclength data is unavailable or the node
-        indices fall outside the racing-line table. The result is in
-        the ``[0, total_length_m)`` range and wraps around the
-        start/finish line so a car one node behind the view appears
+        Both are raw LFS path nodes (``CompCar.node``). Returns ``None``
+        if the file carries no node ids or either node is not in it. The
+        result is in the ``[0, total_length_m)`` range and wraps around
+        the start/finish line so a car one node behind the view appears
         almost a full lap ahead (which is exactly what you want when
         you are about to lap them or be lapped).
         """
-        if not self.s_m or self.total_length_m <= 0.0:
+        if self.total_length_m <= 0.0:
             return None
-        n = len(self.s_m)
-        if n == 0:
+        s_view = node_distance_m(self.node_to_s_m, view_node)
+        s_other = node_distance_m(self.node_to_s_m, other_node)
+        if s_view is None or s_other is None:
             return None
-        # CompCar.node from LFS is 0-indexed; tolerate small drift.
-        vi = int(view_node) % n
-        oi = int(other_node) % n
-        gap = self.s_m[oi] - self.s_m[vi]
+        gap = s_other - s_view
         if gap < 0.0:
             gap += self.total_length_m
         return gap
+
+
+def _float(row: dict[str, str], col: str) -> float:
+    try:
+        return float(row[col])
+    except (KeyError, TypeError, ValueError):
+        return math.nan
 
 
 def load_racing_line(
@@ -84,27 +102,25 @@ def load_racing_line(
     pts: list[tuple[float, float]] = []
     s_vals: list[float] = []
     vals: list[float] = []
+    nodes: list[float] = []
+    lap_length = math.nan
     try:
         with p.open("r", newline="", encoding="utf-8") as fh:
             reader = csv.DictReader(fh)
             for row in reader:
-                try:
-                    x = float(row[x_col])
-                    y = float(row[y_col])
-                except (KeyError, TypeError, ValueError):
+                x = _float(row, x_col)
+                y = _float(row, y_col)
+                if math.isnan(x) or math.isnan(y):
                     continue
                 pts.append((x, y))
                 # ``s_m`` is optional; if missing we'll synthesise it
                 # below from euclidean segment lengths.
-                try:
-                    s_vals.append(float(row[s_col]))
-                except (KeyError, TypeError, ValueError):
-                    s_vals.append(math.nan)
+                s_vals.append(_float(row, s_col))
+                nodes.append(_float(row, "pth_node"))
+                if math.isnan(lap_length):
+                    lap_length = _float(row, "lap_length_m")
                 if value_col is not None:
-                    try:
-                        vals.append(float(row[value_col]))
-                    except (KeyError, TypeError, ValueError):
-                        vals.append(math.nan)
+                    vals.append(_float(row, value_col))
     except OSError:
         return RacingLine.empty()
     if not pts:
@@ -120,19 +136,23 @@ def load_racing_line(
             dx = pts[i][0] - pts[i - 1][0]
             dy = pts[i][1] - pts[i - 1][1]
             s_vals.append(s_vals[-1] + math.hypot(dx, dy))
-    # Total length closes the loop back to point 0.
-    if len(pts) >= 2:
-        dx = pts[0][0] - pts[-1][0]
-        dy = pts[0][1] - pts[-1][1]
-        total = s_vals[-1] + math.hypot(dx, dy)
-    else:
-        total = s_vals[-1] if s_vals else 0.0
+    # The lap length is a fact of the track (a circuit closes, an
+    # autocross path does not): take it from the file, never guess it
+    # from the gap between the last row and the first.
+    total = lap_length if math.isfinite(lap_length) and lap_length > 0.0 else s_vals[-1]
+    # Raw node -> distance from the finish line.
+    node_to_s: list[float] = []
+    if nodes and all(math.isfinite(v) and v >= 0 and v == int(v) for v in nodes):
+        node_to_s = [math.nan] * (int(max(nodes)) + 1)
+        for node, s in zip(nodes, s_vals, strict=True):
+            node_to_s[int(node)] = s
     return RacingLine(
         points=pts,
         bbox=(min(xs), min(ys), max(xs), max(ys)),
         s_m=s_vals,
         total_length_m=total,
         values=vals,
+        node_to_s_m=node_to_s,
     )
 
 

@@ -33,6 +33,7 @@ from .constants import SPEED_MS_TO_KMH
 from .lap_averages import compute_lap_averages
 from .protocol.insim import RaceContext
 from .protocol.packets import CompCar
+from .track.loader import node_distance_m
 from .traffic import _build_snapshot
 
 _LOG = logging.getLogger(__name__)
@@ -96,17 +97,19 @@ def _build_standings(
     # the loop below can emit gap_to_leader / interval consistently.
     # Progress = laps_completed * track_length + s_along_lap, so a car
     # one lap up is always ahead of a car on the lead lap regardless of
-    # node position. Falls back to euclidean-only ordering when no
-    # arclength table is available.
+    # node position. ``node_to_s_m`` is indexed by the raw path node
+    # (CompCar.node) and holds the distance from the finish line, which
+    # is where the lap count changes. A car whose node is not in the
+    # table gets no progress (and no gap) rather than a made-up one.
+    # Falls back to euclidean-only ordering when no arclength table is
+    # available.
     # ------------------------------------------------------------------
     progress_m: dict[int, float] = {}
     if session_mode == "race" and node_to_s_m and track_length_m > 0.0:
-        n_nodes = len(node_to_s_m)
         for c in ordered:
-            try:
-                s = float(node_to_s_m[int(c.node) % n_nodes])
-            except (IndexError, TypeError, ValueError):
-                s = 0.0
+            s = node_distance_m(node_to_s_m, c.node)
+            if s is None:
+                continue
             progress_m[c.player_id] = float(c.lap) * track_length_m + s
 
     best_lap_for: dict[int, int | None] = {}

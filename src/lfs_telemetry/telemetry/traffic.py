@@ -22,6 +22,7 @@ from dataclasses import asdict, dataclass
 from .heading import project_to_local
 from .protocol.insim import RaceContext
 from .protocol.packets import CCI_BLUE, CCI_YELLOW, CompCar
+from .track.loader import node_distance_m
 
 
 @dataclass(slots=True)
@@ -64,24 +65,23 @@ def _gap_on_track_m(
 ) -> float:
     """Best-effort on-track distance from ``view`` to ``other``.
 
-    If a per-node arclength table is provided (one entry per LFS path
-    node, e.g. loaded from ``racing_lines/<TRACK>_racing.csv``), the
-    gap is computed along the track using ``CompCar.node`` and wraps
-    around the start/finish line. Otherwise falls back to straight-line
-    euclidean distance, which is correct on straights but underestimates
-    the real gap inside curves (chicanes, hairpins).
+    If a per-node arclength table is provided (indexed by the raw LFS
+    path node, see
+    :func:`lfs_telemetry.telemetry.track.loader.load_node_distances`),
+    the gap is computed along the track using ``CompCar.node`` and wraps
+    around the start/finish line. Otherwise, or when either node is not
+    in the table, falls back to straight-line euclidean distance, which
+    is correct on straights but underestimates the real gap inside
+    curves (chicanes, hairpins).
 
     ``forward=True`` returns ``(s_other - s_view) mod L``  (other is
     ahead). ``forward=False`` returns ``(s_view - s_other) mod L``
     (other is behind).
     """
     eu = _euclidean(view, other)
-    if node_to_s_m and track_length_m > 0.0 and len(node_to_s_m) > 0:
-        n = len(node_to_s_m)
-        vi = int(view.node) % n
-        oi = int(other.node) % n
-        s_view = node_to_s_m[vi]
-        s_other = node_to_s_m[oi]
+    s_view = node_distance_m(node_to_s_m, view.node)
+    s_other = node_distance_m(node_to_s_m, other.node)
+    if s_view is not None and s_other is not None and track_length_m > 0.0:
         gap = s_other - s_view if forward else s_view - s_other
         if gap < 0.0:
             gap += track_length_m
