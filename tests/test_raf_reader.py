@@ -409,6 +409,27 @@ def test_wheels_that_cannot_be_told_apart_are_not_imported(tmp_path, caplog):
     assert table["speed_ms"].notna().all(), "the rest of the lap is still imported"
 
 
+def test_a_vehicle_without_four_wheels_keeps_its_other_channels(tmp_path, caplog):
+    """A trike has no RL / RR / FL / FR: nothing is forced into those names."""
+    wheels = tuple(build_wheel(vertical_load=2500.0 + 100 * slot) for slot in range(3))
+    path = tmp_path / "trike.raf"
+    path.write_bytes(
+        build_header(num_blocks=4, num_wheels=3, wheel_order=("FL", "RL", "RR"), mass_kg=800.0)
+        + build_block(speed_ms=21.0, wheels=wheels) * 4
+    )
+
+    with caplog.at_level(logging.WARNING):
+        raf = read_raf(path)
+    table = raf_table(raf)
+
+    assert raf.header.num_wheels == 3
+    assert raf.wheel_slots is None
+    assert "3 wheels" in caplog.text
+    assert raf.blocks["wheels"]["vertical_load"].shape == (4, 3), "still decoded, not named"
+    assert table["wheel_FL_vertical_load_n"].isna().all()
+    assert table["speed_ms"].tolist() == pytest.approx([21.0] * 4)
+
+
 # ---------------------------------------------------------------------------
 # Time base
 # ---------------------------------------------------------------------------

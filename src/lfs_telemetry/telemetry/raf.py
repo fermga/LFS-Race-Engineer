@@ -775,9 +775,13 @@ def read_raf(path: str | Path) -> RafData:
         )
 
     slots = _wheel_slots(header)
-    if slots is None and header.num_wheels:
+    if slots is None and header.num_wheels == _MAX_WHEELS:
         warnings.append(
-            f"the header does not say where the {header.num_wheels} wheels are; "
+            "the header does not say where each wheel is; the wheel channels are not imported"
+        )
+    elif slots is None and header.num_wheels:
+        warnings.append(
+            f"the vehicle has {header.num_wheels} wheels, not four; "
             "the wheel channels are not imported"
         )
     elif slots is not None and count:
