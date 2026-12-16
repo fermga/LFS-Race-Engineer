@@ -91,7 +91,13 @@ def test_capture_starts_with_comment_lines_a_plain_read_trips_on(capture):
     import pandas as pd
 
     assert capture.read_text(encoding="utf-8").startswith("# lfs-telemetry telemetry schema=")
-    assert "time_ms" not in pd.read_csv(capture, nrows=5).columns
+    # Depending on what the comment lines contain, a plain read either fails
+    # outright or returns a table without the real columns.
+    try:
+        columns = list(pd.read_csv(capture, nrows=5).columns)
+    except pd.errors.ParserError:
+        columns = []
+    assert "time_ms" not in columns
 
 
 def test_motec_view_writes_its_three_figures(agg, lap_csv, tmp_path, capsys):

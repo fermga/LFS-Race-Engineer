@@ -963,6 +963,7 @@ def generate_lap(
         "ctx_view_handicap_mass_kg": 0,
         "ctx_view_handicap_t_res": 0,
         "ctx_view_tyre_compounds": "2|2|2|2",  # InSim compound 2 = R3 slick, per wheel
+        "ctx_session_generation": 0,  # one session, never restarted
         "ctx_obh_count": 0,
         "ctx_pit_stop_count": 0,
     }
