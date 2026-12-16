@@ -250,3 +250,183 @@ def test_a_lap_much_shorter_than_the_others_is_not_a_lap_of_the_stint() -> None:
     assert stint.stint_lap_indices == [1, 2, 3]
     assert stint.trends["excluded_lap_indices"] == [4]
     assert stint.average_lap_time("stint") == pytest.approx(6.0, abs=0.02)
+
+
+# ---------------------------------------------------------------------------
+# What the Stint and Sectors tabs read from the core (ERR-21)
+# ---------------------------------------------------------------------------
+
+
+def _lap_with_tyres(*, end_temp_c: float, slip_ratio: float = 0.05) -> LapTelemetry:
+    df = _synthetic_lap_df(n=600)
+    for c in WHEEL_ORDER:
+        df[f"wheel_{c}_air_temp_c"] = np.linspace(80.0, end_temp_c, len(df))
+        df[f"wheel_{c}_slip_ratio"] = slip_ratio
+    return LapTelemetry.from_dataframe(df, car="FBM")
+
+
+def test_grip_index_takes_the_tyre_temperature_into_account() -> None:
+    cool = StintTelemetry.from_laps([_lap_with_tyres(end_temp_c=95.0)]).per_lap.iloc[0]
+    hot = StintTelemetry.from_laps([_lap_with_tyres(end_temp_c=130.0)]).per_lap.iloc[0]
+
+    for c in WHEEL_ORDER:
+        assert cool[f"tyre_temp_end_c_{c}"] == pytest.approx(95.0)
+        assert hot[f"tyre_temp_end_c_{c}"] == pytest.approx(130.0)
+        # Nothing else differs between the two laps: the overheated tyre
+        # must read less grip. (The index used to read the temperature
+        # before it was computed, so both laps came out the same.)
+        assert hot[f"grip_idx_{c}"] < cool[f"grip_idx_{c}"]
+        # 130 degC is the full-risk end of the temperature term, which
+        # weighs 0.10 of the five terms; the other four are at no risk.
+        assert cool[f"grip_idx_{c}"] == pytest.approx(100.0)
+        assert hot[f"grip_idx_{c}"] == pytest.approx(90.0)
+
+
+def test_grip_index_weighs_the_terms_it_has() -> None:
+    # Slip ratio at its full-risk value (0.22), tyres cool: only that term
+    # is at risk, with its weight of 0.24 out of 1.
+    sliding = StintTelemetry.from_laps([_lap_with_tyres(end_temp_c=90.0, slip_ratio=0.22)])
+    assert sliding.per_lap.iloc[0]["grip_idx_FL"] == pytest.approx(76.0)
+
+    # Without tyre temperatures the other four terms share the weight.
+    df = _synthetic_lap_df(n=600)
+    for c in WHEEL_ORDER:
+        df[f"wheel_{c}_slip_ratio"] = 0.22
+        df[f"wheel_{c}_air_temp_c"] = np.nan
+    row = StintTelemetry.from_laps([LapTelemetry.from_dataframe(df, car="FBM")]).per_lap.iloc[0]
+    assert "tyre_temp_end_c_FL" not in row.index
+    assert row["grip_idx_FL"] == pytest.approx((1 - 0.24 / 0.90) * 100.0)
+
+
+def test_lap_index_is_the_laps_own_number(tmp_path: Path) -> None:
+    from tests.lap_builders import flying_lap, write_capture
+
+    paths = []
+    for number, speed, t0 in ((3, 42.0, 100_000), (4, 41.6, 200_000), (7, 41.2, 300_000)):
+        lap = flying_lap(speed=lambda s, v=speed: v, t0_ms=t0)
+        paths.append(write_capture(tmp_path / f"s_XFG_BL1_lap{number:02d}.csv", lap))
+    laps = [LapTelemetry.from_csv(p) for p in paths]
+    assert [lap.summary["lap_index"] for lap in laps] == [3, 4, 7]
+
+    stint = StintTelemetry.from_laps(laps)
+    assert stint.lap_indices == [3, 4, 7]
+    assert stint.per_lap["lap_index"].tolist() == [3, 4, 7]
+    assert stint.stint_lap_indices == [3, 4, 7]
+    assert stint.sector_times_per_lap().index.tolist() == [3, 4, 7]
+    stint.mark_lap_invalid(4)
+    assert stint.clean_lap_indices == [3, 7]
+    assert stint.theoretical_best_lap()["best_sector_lap"] == [3, 3, 3]
+
+
+def test_lap_index_falls_back_to_the_place_in_the_stint() -> None:
+    # Built in memory: no file name, no preamble, no number.
+    laps = [_make_lap() for _ in range(3)]
+    assert all("lap_index" not in lap.summary for lap in laps)
+    assert StintTelemetry.from_laps(laps).lap_indices == [1, 2, 3]
+
+    # Numbers that repeat (laps of two sessions) cannot be used either.
+    from tests.lap_builders import as_lap, flying_lap
+
+    frame = flying_lap(speed=lambda s: 40.0)
+    two_sessions = [
+        as_lap(frame, name="a/s_lap01.csv"),
+        as_lap(frame.assign(time_ms=frame["time_ms"] + 60_000), name="a/s_lap02.csv"),
+        as_lap(frame, name="b/t_lap01.csv"),
+    ]
+    stint = StintTelemetry.from_laps(two_sessions)
+    assert [lap.summary["lap_index"] for lap in stint.laps] == [1, 2, 1]
+    assert stint.lap_indices == [1, 2, 3]
+
+
+def test_theoretical_best_trace_is_position_and_time_on_the_lap_axis() -> None:
+    from tests.lap_builders import LENGTH, as_lap, drive, flying_lap
+
+    def fast_in(third: int):
+        return lambda s: 36.0 if (s % LENGTH) // (LENGTH / 3) == third else 30.0
+
+    laps = [as_lap(flying_lap(speed=fast_in(k), t0_ms=k * 100_000)) for k in range(3)]
+    stint = StintTelemetry.from_laps(laps)
+
+    position_m, time_s = stint.theoretical_best_trace()
+
+    np.testing.assert_allclose(position_m, [0.0, LENGTH / 3, 2 * LENGTH / 3, LENGTH], atol=0.05)
+    assert time_s[0] == 0.0
+    assert time_s[-1] == pytest.approx(stint.theoretical_best_lap()["theoretical_best_s"])
+    np.testing.assert_allclose(np.diff(time_s), [LENGTH / 3 / 36.0] * 3, atol=0.02)
+    # With boundaries of the caller's choice (the split lines, say).
+    position_m, time_s = stint.theoretical_best_trace(boundaries_m=[500.0])
+    np.testing.assert_allclose(position_m, [0.0, 500.0, LENGTH], atol=0.05)
+    assert time_s.shape == position_m.shape
+
+    # Nothing to draw without a flying lap.
+    only_a_launch = StintTelemetry.from_laps(
+        [as_lap(drive(start_m=-70.0, end_m=LENGTH + 8.0, travelled="zero"))]
+    )
+    position_m, time_s = only_a_launch.theoretical_best_trace()
+    assert position_m.size == 0 and time_s.size == 0
+
+
+def test_fuel_per_lap_is_a_fraction_of_the_tank() -> None:
+    laps = [
+        _make_lap(fuel_start=0.50, fuel_end=0.475),
+        _make_lap(fuel_start=0.475, fuel_end=0.45),
+    ]
+    assert laps[0].summary["fuel_used_frac"] == pytest.approx(0.025)
+    assert laps[0].summary["fuel_start_frac"] == pytest.approx(0.50)
+    assert laps[0].summary["fuel_end_frac"] == pytest.approx(0.475)
+
+    stint = StintTelemetry.from_laps(laps)
+    df = stint.per_lap
+    assert df["fuel_used_frac"].tolist() == pytest.approx([0.025, 0.025])
+    assert df["fuel_end_frac"].tolist() == pytest.approx([0.475, 0.45])
+    # The percent columns are the same numbers times 100, once.
+    assert df["fuel_pct_used"].tolist() == pytest.approx([2.5, 2.5])
+    assert stint.trends["fuel_used_frac_mean"] == pytest.approx(0.025)
+    assert stint.trends["fuel_pct_per_lap_mean"] == pytest.approx(2.5)
+    assert stint.trends["fuel_laps_remaining"] == pytest.approx(18.0)
+    assert stint.fuel_usage["mean_frac"] == pytest.approx(0.025)
+    assert stint.fuel_usage["per_lap_frac"] == pytest.approx([0.025, 0.025])
+
+
+def test_a_lap_with_a_refuel_does_not_count_as_a_lap_that_used_nothing() -> None:
+    def lap(levels: np.ndarray) -> LapTelemetry:
+        df = _synthetic_lap_df(n=len(levels))
+        df["fuel"] = levels
+        return LapTelemetry.from_dataframe(df, car="FBM")
+
+    burn = [lap(np.linspace(start, start - 0.04, 600)) for start in (0.30, 0.26, 0.22)]
+    # Fourth lap: 0.18 -> 0.16, a stop that adds fuel, then down to 0.56.
+    refuel_levels = np.concatenate((np.linspace(0.18, 0.16, 300), np.linspace(0.60, 0.56, 300)))
+    stint = StintTelemetry.from_laps([*burn, lap(refuel_levels)])
+
+    df = stint.per_lap
+    assert df["refuel"].tolist() == [False, False, False, True]
+    assert np.isnan(df["fuel_used_frac"].iloc[3]) and np.isnan(df["fuel_pct_used"].iloc[3])
+    assert "fuel_used_frac" not in stint.laps[3].summary and stint.laps[3].summary["refuel"]
+    # The mean is that of the three laps that only burnt fuel (4 %), not
+    # 3 % with the refuel lap counted as zero.
+    assert stint.trends["fuel_pct_per_lap_mean"] == pytest.approx(4.0)
+    assert stint.trends["fuel_laps_remaining"] == pytest.approx(0.56 / 0.04)
+    assert stint.fuel_usage["mean_pct"] == pytest.approx(4.0)
+
+
+def test_per_lap_row_keeps_every_group_of_columns() -> None:
+    row = StintTelemetry.from_laps([_lap_with_tyres(end_temp_c=100.0)]).per_lap.iloc[0]
+    expected = {
+        "lap_index", "car", "track", "lap_time_s", "distance_m", "top_speed_kmh",
+        "peak_long_g", "peak_lat_g", "is_race_start", "kind", "complete", "is_flying",
+        "pit_in_lap", "fuel_start_frac", "fuel_end_frac", "fuel_used_frac", "refuel",
+        "fuel_pct_start", "fuel_pct_end", "fuel_pct_used", "ffb_reference_nm",
+        "ffb_clip_fraction", "eng_temp_max_c", "eng_temp_end_c", "oil_temp_max_c",
+        "oil_temp_end_c", "tc_active_fraction", "abs_active_fraction",
+    }  # fmt: skip
+    for c in WHEEL_ORDER:
+        expected |= {
+            f"tyre_work_kj_{c}", f"friction_use_p95_{c}", f"friction_use_max_{c}",
+            f"slip_ratio_p95_{c}", f"slip_fraction_p95_{c}", f"tan_slip_p95_{c}",
+            f"grip_idx_{c}", f"tyre_temp_mean_c_{c}", f"tyre_temp_max_c_{c}",
+            f"tyre_temp_end_c_{c}", f"vert_load_max_n_{c}",
+        }  # fmt: skip
+    assert expected <= set(row.index)
+    assert row["eng_temp_max_c"] == 85.0 and row["oil_temp_end_c"] == 92.0
+    assert row["vert_load_max_n_FL"] == 1500.0

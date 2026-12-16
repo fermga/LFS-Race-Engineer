@@ -206,6 +206,22 @@ def insim_split_distances_m(lap: LapTelemetry) -> list[float]:
     return sorted(out)
 
 
+def shared_split_distances_m(laps: Sequence[LapTelemetry]) -> list[float] | None:
+    """Split positions that a set of laps agree on, to use as common boundaries.
+
+    Each lap gives its own estimate of where the track's split lines are
+    (:func:`insim_split_distances_m`). When more than half of the laps
+    have splits, and all of those the same number of them, the median of
+    each is returned; otherwise ``None`` (use uniform sectors).
+    """
+    per_lap = [splits for lap in laps if (splits := insim_split_distances_m(lap))]
+    if not per_lap or len(per_lap) < len(laps) // 2 + 1:
+        return None
+    if len({len(splits) for splits in per_lap}) != 1:
+        return None
+    return [float(x) for x in np.median(np.array(per_lap, dtype=float), axis=0)]
+
+
 # ---------------------------------------------------------------------------
 # Theoretical best lap
 # ---------------------------------------------------------------------------
@@ -379,5 +395,6 @@ __all__ = [
     "insim_split_distances_m",
     "lap_sectors",
     "sector_times_s",
+    "shared_split_distances_m",
     "theoretical_best",
 ]

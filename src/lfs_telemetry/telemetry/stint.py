@@ -34,6 +34,7 @@ to ship inside the future standalone visualization app.
 
 from __future__ import annotations
 
+import itertools
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from functools import cached_property
@@ -134,7 +135,13 @@ class StintTelemetry:
 
     @cached_property
     def per_lap(self) -> pd.DataFrame:
-        """One row per lap with the metrics needed for stint trends."""
+        """One row per lap with the metrics needed for stint trends.
+
+        ``lap_index`` identifies the lap (see :attr:`lap_indices`); rows
+        are in the order of :attr:`laps`. Fuel comes as a fraction of the
+        tank (``fuel_start_frac``, ``fuel_end_frac``, ``fuel_used_frac``:
+        0..1) and, for the same numbers, in percent (``fuel_pct_*``).
+        """
         if not self.laps:
             return pd.DataFrame()
         rows = [
@@ -184,15 +191,20 @@ class StintTelemetry:
                 out["lap_time_stdev_s"] = float(t.std(ddof=0))
                 out["pace_dropoff_s_per_lap"] = _slope(df["lap_index"], df["lap_time_s"])
 
-        # Fuel: mean per-lap consumption; projected laps remaining at last reading.
-        if "fuel_pct_used" in df:
-            f = df["fuel_pct_used"].dropna()
+        # Fuel: mean per-lap consumption; projected laps remaining at last
+        # reading. A lap with a refuel has no consumption (NaN) and is not
+        # averaged. The same figures as a fraction of the tank (0..1, the
+        # unit of the ``fuel`` channel) and in percent.
+        if "fuel_used_frac" in df:
+            f = df["fuel_used_frac"].dropna()
             if not f.empty:
                 mean_use = float(f.mean())
-                out["fuel_pct_per_lap_mean"] = mean_use
-                out["fuel_pct_per_lap_stdev"] = float(f.std(ddof=0))
-                last_fuel = df["fuel_pct_end"].dropna()
-                if not last_fuel.empty and mean_use > 1e-6:
+                out["fuel_used_frac_mean"] = mean_use
+                out["fuel_used_frac_stdev"] = float(f.std(ddof=0))
+                out["fuel_pct_per_lap_mean"] = mean_use * 100.0
+                out["fuel_pct_per_lap_stdev"] = out["fuel_used_frac_stdev"] * 100.0
+                last_fuel = df["fuel_end_frac"].dropna()
+                if not last_fuel.empty and mean_use > 1e-8:
                     out["fuel_laps_remaining"] = float(last_fuel.iloc[-1] / mean_use)
 
         # Tyre work integral progression — slope per wheel (W·s gained per lap).
@@ -241,17 +253,44 @@ class StintTelemetry:
     # MoTeC-style helpers: theoretical best lap + track map
     # ------------------------------------------------------------------
 
-    def _theoretical_best(
+    def theoretical_best(
         self,
-        boundaries_m: Sequence[float] | None,
-        n_equal: int,
+        *,
+        boundaries_m: Sequence[float] | None = None,
+        n_equal: int = 3,
     ) -> TheoreticalBest | None:
-        """The stint's laps through :func:`sectors.theoretical_best`."""
+        """Best sectors of the stint, as a :class:`~.sectors.TheoreticalBest`.
+
+        The stint's laps through
+        :func:`lfs_telemetry.telemetry.sectors.theoretical_best`, with only
+        the laps of the stint proper competing. Row ``i`` of the result is
+        ``laps[i]`` (lap ``lap_indices[i]``). ``None`` when no lap has
+        position data.
+        """
         competing = set(self.stint_lap_indices)
         include = [index in competing for index in self._lap_indices]
         return theoretical_best(
             self.laps, boundaries_m=boundaries_m, n_equal=n_equal, include=include
         )
+
+    def theoretical_best_trace(
+        self,
+        *,
+        boundaries_m: Sequence[float] | None = None,
+        n_equal: int = 3,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """The theoretical best lap as ``(position_m, time_s)`` arrays.
+
+        Positions are the sector edges on the lap axis (metres from the
+        finish line, the x of every chart by distance) and times the lap
+        clock of a lap made of the best sectors: ``[0, s1, s1 + s2, ...]``.
+        Both are empty when the stint has no theoretical best (no flying
+        lap, or a sector that none of them holds).
+        """
+        best = self.theoretical_best(boundaries_m=boundaries_m, n_equal=n_equal)
+        if best is None or not np.isfinite(best.theoretical_best_s):
+            return np.zeros(0), np.zeros(0)
+        return best.position_m, best.time_s
 
     def sector_times_per_lap(
         self,
@@ -273,7 +312,7 @@ class StintTelemetry:
             {"is_race_start": [bool(lap.is_race_start) for lap in self.laps]},
             index=pd.Index(indices, name="lap_index"),
         )
-        best = self._theoretical_best(boundaries_m, n_equal)
+        best = self.theoretical_best(boundaries_m=boundaries_m, n_equal=n_equal)
         if best is not None:
             for k in range(best.n_sectors):
                 frame[f"sector_{k + 1}_s"] = best.sector_times_s[:, k]
@@ -311,7 +350,7 @@ class StintTelemetry:
         if not self.laps:
             return {}
         indices = self._lap_indices
-        best = self._theoretical_best(boundaries_m, n_equal)
+        best = self.theoretical_best(boundaries_m=boundaries_m, n_equal=n_equal)
         if best is None:
             return {}
         excluded = [index for index, used in zip(indices, best.took_part, strict=True) if not used]
@@ -357,13 +396,30 @@ class StintTelemetry:
     # Validity / averages (Detect&Monitor-style)
     # ------------------------------------------------------------------
 
-    @property
-    def _lap_indices(self) -> list[int]:
-        """``lap_index`` of every lap, in the order of :attr:`laps`."""
+    @cached_property
+    def lap_indices(self) -> list[int]:
+        """``lap_index`` of every lap, in the order of :attr:`laps`.
+
+        The laps' own numbers (``lap.summary["lap_index"]``: the one in
+        the file name or in its preamble) when every lap has one and they
+        grow along the stint, so that lap 7 of the session is lap 7 in
+        every table and chart. Otherwise (laps built in memory, laps of
+        several sessions) the place of each lap in the stint, from 1.
+        Every index used by this class (:attr:`per_lap`, the invalid and
+        excluded laps, the best-sector laps) is one of these.
+        """
+        own = [lap.facts.lap_index for lap in self.laps]
+        numbered = [index for index in own if index is not None]
+        if len(numbered) == len(own) and all(b > a for a, b in itertools.pairwise(numbered)):
+            return numbered
         return list(range(1, len(self.laps) + 1))
 
+    @property
+    def _lap_indices(self) -> list[int]:
+        return self.lap_indices
+
     def mark_lap_invalid(self, lap_index: int) -> None:
-        """Flag ``lap_index`` (1-based) as invalid for ``clean`` averages."""
+        """Flag the lap ``lap_index`` (see :attr:`lap_indices`) as invalid for ``clean`` averages."""
         self.invalid_lap_indices.add(int(lap_index))
 
     def mark_invalid_from_records(self, records) -> None:
@@ -499,6 +555,11 @@ class StintTelemetry:
         * ``last_fuel_pct`` — fuel level at the end of the last lap.
         * ``laps_remaining`` — last_fuel_pct / mean_pct (None if no
           consumption observed yet).
+        * ``per_lap_frac`` / ``mean_frac`` — the same per-lap figures and
+          their mean as fractions of the tank (0..1).
+
+        A lap with a refuel has no consumption: NaN in the lists, and
+        left out of the mean.
         """
         full = self.per_lap
         if full.empty or "fuel_pct_used" not in full.columns:
@@ -510,6 +571,8 @@ class StintTelemetry:
             "per_lap_pct": per_lap,
             "mean_pct": (float(flying_use.mean()) if not flying_use.empty else None),
             "stdev_pct": (float(flying_use.std(ddof=0)) if len(flying_use) > 1 else None),
+            "per_lap_frac": full["fuel_used_frac"].tolist(),
+            "mean_frac": (float(flying_use.mean()) / 100.0 if not flying_use.empty else None),
         }
         if "fuel_pct_end" in full.columns:
             last = full["fuel_pct_end"].dropna()
@@ -570,7 +633,12 @@ def _aid_usage(lamp: pd.Series, raw: pd.DataFrame, mask: int) -> tuple[float, bo
 
 
 def _lap_metrics(idx: int, lap: LapTelemetry) -> dict[str, Any]:
-    """Extract one tidy row for ``per_lap``."""
+    """Extract one tidy row for ``per_lap``.
+
+    Each group of columns has its own small function below; the order
+    matters only where one group reads another (the grip index needs the
+    friction and temperature columns of its wheel).
+    """
     raw = lap.raw
     enr = lap.enriched
     s = lap.summary
@@ -591,144 +659,190 @@ def _lap_metrics(idx: int, lap: LapTelemetry) -> dict[str, Any]:
         "pit_in_lap": bool(s.get("pit_in_lap", False)),
         "pit_count_end": s.get("pit_count_end"),
     }
-
-    # Fuel: start/end + used. Schema column 'fuel' is a 0..1 fraction.
-    if "fuel" in raw and len(raw):
-        f0 = float(raw["fuel"].iloc[0])
-        f1 = float(raw["fuel"].iloc[-1])
-        row["fuel_pct_start"] = f0 * 100.0
-        row["fuel_pct_end"] = f1 * 100.0
-        row["fuel_pct_used"] = max(0.0, (f0 - f1) * 100.0)
-
-    # Per-wheel tyre work: integrate W → kJ over the lap, each sample
-    # weighted by its own time step.
-    dt_s = sample_period_s(raw).to_numpy(dtype=float)
-    for c in WHEEL_ORDER:
-        col = f"tyre_work_w_{c}"
-        if col in enr:
-            power_w = enr[col].to_numpy(dtype=float)
-            row[f"tyre_work_kj_{c}"] = float(np.nansum(power_w * dt_s) / 1000.0)
-
-    # Per-wheel friction-circle utilisation summary.
-    for c in WHEEL_ORDER:
-        col = f"friction_use_{c}"
-        if col in enr:
-            arr = enr[col].to_numpy()
-            arr = arr[np.isfinite(arr)]
-            if arr.size:
-                row[f"friction_use_p95_{c}"] = float(np.percentile(arr, 95))
-                row[f"friction_use_max_{c}"] = float(arr.max())
-
-    # Per-wheel slip summaries + grip index (0..100, high=better).
-    for c in WHEEL_ORDER:
-        slip_ratio_col = f"wheel_{c}_slip_ratio"
-        slip_frac_col = f"wheel_{c}_slip_fraction"
-        tan_slip_col = f"wheel_{c}_tan_slip_angle"
-        temp_end = row.get(f"tyre_temp_end_c_{c}")
-        fric_p95 = row.get(f"friction_use_p95_{c}")
-
-        slip_ratio_p95 = np.nan
-        if slip_ratio_col in raw and len(raw):
-            arr = np.abs(pd.to_numeric(raw[slip_ratio_col], errors="coerce"))
-            arr = arr.dropna()
-            if not arr.empty:
-                slip_ratio_p95 = float(np.percentile(arr.to_numpy(), 95))
-                row[f"slip_ratio_p95_{c}"] = slip_ratio_p95
-
-        slip_frac_p95 = np.nan
-        if slip_frac_col in raw and len(raw):
-            arr = np.abs(pd.to_numeric(raw[slip_frac_col], errors="coerce"))
-            arr = arr.dropna()
-            if not arr.empty:
-                slip_frac_p95 = float(np.percentile(arr.to_numpy(), 95))
-                row[f"slip_fraction_p95_{c}"] = slip_frac_p95
-
-        tan_slip_p95 = np.nan
-        if tan_slip_col in raw and len(raw):
-            arr = np.abs(pd.to_numeric(raw[tan_slip_col], errors="coerce"))
-            arr = arr.dropna()
-            if not arr.empty:
-                tan_slip_p95 = float(np.percentile(arr.to_numpy(), 95))
-                row[f"tan_slip_p95_{c}"] = tan_slip_p95
-
-        # Grip proxy from multiple tyre stress indicators.
-        risk_terms: list[float] = []
-        if isinstance(fric_p95, (int, float)) and np.isfinite(fric_p95):
-            risk_terms.append(min(1.0, max(0.0, (float(fric_p95) - 0.78) / 0.25)))
-        if np.isfinite(slip_ratio_p95):
-            risk_terms.append(min(1.0, max(0.0, (float(slip_ratio_p95) - 0.08) / 0.14)))
-        if np.isfinite(slip_frac_p95):
-            risk_terms.append(min(1.0, max(0.0, (float(slip_frac_p95) - 0.10) / 0.25)))
-        if np.isfinite(tan_slip_p95):
-            risk_terms.append(min(1.0, max(0.0, (float(tan_slip_p95) - 0.07) / 0.12)))
-        if isinstance(temp_end, (int, float)) and np.isfinite(float(temp_end)):
-            risk_terms.append(min(1.0, max(0.0, (float(temp_end) - 102.0) / 28.0)))
-
-        if risk_terms:
-            # weighted mean (front-load tyre-dynamics terms over temp).
-            if len(risk_terms) >= 5:
-                w = np.array([0.30, 0.24, 0.20, 0.16, 0.10], dtype=float)
-                risk = float(np.average(np.array(risk_terms[:5]), weights=w))
-            else:
-                risk = float(np.mean(risk_terms))
-            row[f"grip_idx_{c}"] = max(0.0, min(100.0, (1.0 - risk) * 100.0))
-
-    # Per-wheel tyre temperature: mean over the lap + end-of-lap value.
-    # Source channel is OutSim's per-wheel air temperature (`wheel_{c}_air_temp_c`).
-    for c in WHEEL_ORDER:
-        col = f"wheel_{c}_air_temp_c"
-        if col in raw and len(raw):
-            arr = pd.to_numeric(raw[col], errors="coerce").dropna()
-            if not arr.empty:
-                row[f"tyre_temp_mean_c_{c}"] = float(arr.mean())
-                row[f"tyre_temp_max_c_{c}"] = float(arr.max())
-                row[f"tyre_temp_end_c_{c}"] = float(arr.iloc[-1])
-
-    # Per-wheel peak vertical load (proxy for kerb hits / chassis stress).
-    for c in WHEEL_ORDER:
-        col = f"wheel_{c}_vertical_load_n"
-        if col in raw and len(raw):
-            arr = pd.to_numeric(raw[col], errors="coerce").dropna()
-            if not arr.empty:
-                row[f"vert_load_max_n_{c}"] = float(arr.max())
-
+    row.update(_fuel_metrics(s))
+    row.update(_tyre_work_metrics(raw, enr))
+    for wheel in WHEEL_ORDER:
+        row.update(_friction_metrics(enr, wheel))
+        row.update(_tyre_temperature_metrics(raw, wheel))
+        row.update(_slip_metrics(raw, wheel))
+        grip = _grip_index(row, wheel)
+        if grip is not None:
+            row[f"grip_idx_{wheel}"] = grip
+        peak_load = _finite(raw, f"wheel_{wheel}_vertical_load_n")
+        if peak_load.size:
+            # Proxy for kerb hits / chassis stress.
+            row[f"vert_load_max_n_{wheel}"] = float(peak_load.max())
+    row.update(_aid_metrics(raw, enr))
+    row.update(_ffb_metrics(raw, lap.car))
+    row.update(_engine_metrics(raw))
     # Brake bias mean across the lap (only braking samples).
     if "brake_bias_front_real" in enr:
-        bb = enr["brake_bias_front_real"].dropna()
-        if not bb.empty:
-            row["brake_bias_front_mean"] = float(bb.mean())
+        bias = enr["brake_bias_front_real"].dropna()
+        if not bias.empty:
+            row["brake_bias_front_mean"] = float(bias.mean())
+    return row
 
-    # Aid usage (TC / ABS) from the dashboard lamps.
+
+def _finite(df: pd.DataFrame, column: str) -> np.ndarray:
+    """Finite values of a numeric column; empty when the table lacks it."""
+    if column not in df.columns or not len(df):
+        return np.zeros(0)
+    values = pd.to_numeric(df[column], errors="coerce").to_numpy(dtype=float)
+    return values[np.isfinite(values)]
+
+
+def _fuel_metrics(summary: dict[str, Any]) -> dict[str, Any]:
+    """Fuel at both ends of the lap and what it used.
+
+    As fractions of the tank (``*_frac``, 0..1, the unit of the ``fuel``
+    channel) and, for the same numbers, in percent (``fuel_pct_*``). A lap
+    during which the car was refuelled has no consumption (NaN), not zero.
+    """
+    start = summary.get("fuel_start_frac")
+    end = summary.get("fuel_end_frac")
+    if start is None or end is None:
+        return {}
+    used = summary.get("fuel_used_frac")
+    used = float("nan") if used is None else float(used)
+    return {
+        "fuel_start_frac": float(start),
+        "fuel_end_frac": float(end),
+        "fuel_used_frac": used,
+        "refuel": bool(summary.get("refuel", False)),
+        "fuel_pct_start": float(start) * 100.0,
+        "fuel_pct_end": float(end) * 100.0,
+        "fuel_pct_used": used * 100.0,
+    }
+
+
+def _tyre_work_metrics(raw: pd.DataFrame, enr: pd.DataFrame) -> dict[str, Any]:
+    """Per-wheel tyre work: W integrated to kJ, each sample by its own time step."""
+    out: dict[str, Any] = {}
+    dt_s = sample_period_s(raw).to_numpy(dtype=float)
+    for wheel in WHEEL_ORDER:
+        col = f"tyre_work_w_{wheel}"
+        if col in enr:
+            power_w = enr[col].to_numpy(dtype=float)
+            out[f"tyre_work_kj_{wheel}"] = float(np.nansum(power_w * dt_s) / 1000.0)
+    return out
+
+
+def _friction_metrics(enr: pd.DataFrame, wheel: str) -> dict[str, Any]:
+    """Friction-circle utilisation of one wheel: 95th percentile and maximum."""
+    use = _finite(enr, f"friction_use_{wheel}")
+    if not use.size:
+        return {}
+    return {
+        f"friction_use_p95_{wheel}": float(np.percentile(use, 95)),
+        f"friction_use_max_{wheel}": float(use.max()),
+    }
+
+
+def _tyre_temperature_metrics(raw: pd.DataFrame, wheel: str) -> dict[str, Any]:
+    """Tyre temperature of one wheel: mean, maximum and value at the end of the lap.
+
+    Source channel is OutSim's per-wheel air temperature
+    (``wheel_<c>_air_temp_c``).
+    """
+    temperature = _finite(raw, f"wheel_{wheel}_air_temp_c")
+    if not temperature.size:
+        return {}
+    return {
+        f"tyre_temp_mean_c_{wheel}": float(temperature.mean()),
+        f"tyre_temp_max_c_{wheel}": float(temperature.max()),
+        f"tyre_temp_end_c_{wheel}": float(temperature[-1]),
+    }
+
+
+def _slip_metrics(raw: pd.DataFrame, wheel: str) -> dict[str, Any]:
+    """95th percentile of the magnitude of each slip channel of one wheel."""
+    out: dict[str, Any] = {}
+    for channel, key in (
+        ("slip_ratio", "slip_ratio_p95"),
+        ("slip_fraction", "slip_fraction_p95"),
+        ("tan_slip_angle", "tan_slip_p95"),
+    ):
+        magnitude = np.abs(_finite(raw, f"wheel_{wheel}_{channel}"))
+        if magnitude.size:
+            out[f"{key}_{wheel}"] = float(np.percentile(magnitude, 95))
+    return out
+
+
+# Grip index: each sign of tyre stress becomes a risk between 0 (well
+# inside the tyre's comfort zone) and 1 (at or beyond its limit), with the
+# two values that bound that range, and a weight. Tyre-dynamics terms weigh
+# more than the temperature.
+_GRIP_RISK_TERMS: tuple[tuple[str, float, float, float], ...] = (
+    # (row key, value of no risk, value of full risk, weight)
+    ("friction_use_p95", 0.78, 1.03, 0.30),
+    ("slip_ratio_p95", 0.08, 0.22, 0.24),
+    ("slip_fraction_p95", 0.10, 0.35, 0.20),
+    ("tan_slip_p95", 0.07, 0.19, 0.16),
+    ("tyre_temp_end_c", 102.0, 130.0, 0.10),
+)
+
+
+def _grip_index(row: dict[str, Any], wheel: str) -> float | None:
+    """Grip index of one wheel, 0..100 (100 = plenty of grip in hand).
+
+    Weighted mean of the risks of :data:`_GRIP_RISK_TERMS` that the lap
+    has for this wheel, read from ``row`` (so the friction, slip and
+    temperature columns must be there already). ``None`` when it has none.
+    """
+    total = 0.0
+    weight_sum = 0.0
+    for key, safe, limit, weight in _GRIP_RISK_TERMS:
+        value = row.get(f"{key}_{wheel}")
+        if value is None or not np.isfinite(value):
+            continue
+        risk = min(1.0, max(0.0, (float(value) - safe) / (limit - safe)))
+        total += weight * risk
+        weight_sum += weight
+    if weight_sum <= 0.0:
+        return None
+    return max(0.0, min(100.0, (1.0 - total / weight_sum) * 100.0))
+
+
+def _aid_metrics(raw: pd.DataFrame, enr: pd.DataFrame) -> dict[str, Any]:
+    """Aid usage (TC / ABS) from the dashboard lamps."""
+    out: dict[str, Any] = {}
     for src, aid, mask in (
         ("dl_tc_active", "tc", DL_TC),
         ("dl_abs_active", "abs", DL_ABS),
     ):
         if src in enr:
             fraction, switched_off = _aid_usage(enr[src], raw, mask)
-            row[f"{aid}_active_fraction"] = fraction
-            row[f"{aid}_switched_off"] = switched_off
+            out[f"{aid}_active_fraction"] = fraction
+            out[f"{aid}_switched_off"] = switched_off
+    return out
 
-    # Steering-torque (FFB) load. The clip fraction is the share of the
-    # lap at or above the reference torque, i.e. ``ffb_load_ratio >= 1``.
-    # It only says something when that reference is a fixed torque for
-    # the car; a lap normalised by its own peak is above 1.0 for the same
-    # sliver of samples whatever the driver did, so it gets NaN.
-    if "steer_torque_nm" in raw and len(raw):
-        torque = pd.to_numeric(raw["steer_torque_nm"], errors="coerce")
-        reference, origin = steer_torque_reference_nm(torque, lap.car)
-        row["ffb_reference_nm"] = reference
-        finite = torque.abs().dropna()
-        if origin == "car" and not finite.empty:
-            row["ffb_clip_fraction"] = float((finite >= reference).mean())
-        else:
-            row["ffb_clip_fraction"] = float("nan")
 
-    # Engine / oil endpoint values (degradation / heat soak indicators).
-    if "eng_temp_c" in raw and len(raw):
-        row["eng_temp_max_c"] = float(raw["eng_temp_c"].max())
-        row["eng_temp_end_c"] = float(raw["eng_temp_c"].iloc[-1])
-    if "oil_temp_c" in raw and len(raw):
-        row["oil_temp_max_c"] = float(raw["oil_temp_c"].max())
-        row["oil_temp_end_c"] = float(raw["oil_temp_c"].iloc[-1])
+def _ffb_metrics(raw: pd.DataFrame, car: CarSpec) -> dict[str, Any]:
+    """Steering-torque (FFB) load.
 
-    return row
+    The clip fraction is the share of the lap at or above the reference
+    torque, i.e. ``ffb_load_ratio >= 1``. It only says something when that
+    reference is a fixed torque for the car; a lap normalised by its own
+    peak is above 1.0 for the same sliver of samples whatever the driver
+    did, so it gets NaN.
+    """
+    if "steer_torque_nm" not in raw or not len(raw):
+        return {}
+    torque = pd.to_numeric(raw["steer_torque_nm"], errors="coerce")
+    reference, origin = steer_torque_reference_nm(torque, car)
+    finite = torque.abs().dropna()
+    clip = float("nan")
+    if origin == "car" and not finite.empty:
+        clip = float((finite >= reference).mean())
+    return {"ffb_reference_nm": reference, "ffb_clip_fraction": clip}
+
+
+def _engine_metrics(raw: pd.DataFrame) -> dict[str, Any]:
+    """Engine / oil temperatures: maximum and value at the end of the lap."""
+    out: dict[str, Any] = {}
+    for column, key in (("eng_temp_c", "eng_temp"), ("oil_temp_c", "oil_temp")):
+        values = _finite(raw, column)
+        if values.size:
+            out[f"{key}_max_c"] = float(values.max())
+            out[f"{key}_end_c"] = float(values[-1])
+    return out

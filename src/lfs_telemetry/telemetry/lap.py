@@ -611,21 +611,27 @@ class LapTelemetry:
     def summary(self) -> dict[str, Any]:
         """Compact dict of headline numbers for UI / list views.
 
-        The keys of :attr:`facts` (``kind``, ``complete``, ``lap_time_s``
-        with its ``lap_time_source``, ``distance_m``, ...) plus the peaks
-        of the lap. ``lap_time_s`` is the time LFS reported for the lap
-        whenever the file has it; ``distance_m`` is the length of the lap
-        on the track ruler. Keys without a value are left out.
+        The keys of :attr:`facts` (``kind``, ``lap_index``, ``complete``,
+        ``lap_time_s`` with its ``lap_time_source``, ``distance_m``, ...)
+        plus the peaks of the lap and its fuel. ``lap_time_s`` is the time
+        LFS reported for the lap whenever the file has it; ``distance_m``
+        is the length of the lap on the track ruler. ``lap_index`` is the
+        number of the lap in its session (the one in the file name or in
+        the preamble). Keys without a value are left out, except ``car``.
+
+        Fuel is in fractions of the tank, the unit of the ``fuel``
+        channel: ``fuel_start_frac``, ``fuel_end_frac`` and
+        ``fuel_used_frac`` (0..1; absent on a lap with a refuel, which
+        has ``refuel`` set instead).
         """
         df = self.raw
         facts = self.facts
         out: dict[str, Any] = {
-            key: value
-            for key, value in asdict(facts).items()
-            if value is not None and key != "lap_index"
+            key: value for key, value in asdict(facts).items() if value is not None
         }
         out.setdefault("car", None)
         out["schema_version"] = self.schema_version
+        out.update(_fuel_of_the_lap(df))
         speed = _speed_over_ground(df)
         if speed is not None and np.isfinite(speed).any():
             out["top_speed_kmh"] = float(np.nanmax(speed) * SPEED_MS_TO_KMH)
@@ -818,6 +824,29 @@ def _speed_over_ground(df: pd.DataFrame) -> np.ndarray | None:
     if speedo is None:
         return ground
     return np.where(np.isfinite(ground), ground, speedo)
+
+
+# The fuel level never rises while driving: a step up of more than this
+# fraction of the tank between two samples is a refuel.
+_REFUEL_STEP_FRAC = 0.001
+
+
+def _fuel_of_the_lap(df: pd.DataFrame) -> dict[str, Any]:
+    """Fuel at both ends of the table and what was used, in fractions of the tank."""
+    if "fuel" not in df.columns or not len(df):
+        return {}
+    level = pd.to_numeric(df["fuel"], errors="coerce").to_numpy(dtype=float)
+    level = level[np.isfinite(level)]
+    if not level.size:
+        return {}
+    out: dict[str, Any] = {
+        "fuel_start_frac": float(level[0]),
+        "fuel_end_frac": float(level[-1]),
+        "refuel": bool(level.size > 1 and float(np.diff(level).max()) > _REFUEL_STEP_FRAC),
+    }
+    if not out["refuel"]:
+        out["fuel_used_frac"] = max(float(level[0] - level[-1]), 0.0)
+    return out
 
 
 def _starts_from_the_grid(lap: LapTelemetry) -> bool:
