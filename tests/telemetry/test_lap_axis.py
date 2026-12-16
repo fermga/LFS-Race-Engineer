@@ -100,6 +100,34 @@ def test_a_capture_without_position_still_has_a_time_axis():
     assert np.isnan(lap.axis.position_m).all()
 
 
+def test_elapsed_time_counts_from_the_first_sample_wherever_the_file_starts():
+    # The time axis of the charts and docks: 0 is the first sample, not the
+    # line. From the grid, from just after the line, without any position.
+    from_the_grid = as_lap(drive(start_m=-70.0, end_m=LENGTH + 8.0, travelled="zero"))
+    after_the_line = as_lap(drive(start_m=7.0, end_m=LENGTH + 8.0))
+    blind = as_lap(drive(start_m=0.0, end_m=300.0, travelled=None).assign(**{RULER_COLUMN: np.nan}))
+    for lap in (from_the_grid, after_the_line, blind):
+        elapsed = lap.elapsed_s
+        assert elapsed.shape == lap.time_s.shape
+        assert elapsed[0] == 0.0 and np.all(np.diff(elapsed) > 0)
+        # The same clock as the lap's, set to zero somewhere else.
+        np.testing.assert_allclose(elapsed - lap.time_s, -lap.time_s[0], atol=1e-9)
+    assert from_the_grid.time_s[0] < -2.0 < 0.0 == from_the_grid.elapsed_s[0]
+    assert after_the_line.time_s[0] > 0.15
+
+    # A row without a time stamp has no elapsed time; the count starts at
+    # the first row that has one.
+    frame = drive(start_m=0.0, end_m=100.0)
+    frame["time_ms"] = frame["time_ms"].astype(float)
+    frame.loc[[0, 5], "time_ms"] = np.nan
+    gappy = as_lap(frame)
+    assert np.isnan(gappy.elapsed_s[[0, 5]]).all()
+    assert gappy.elapsed_s[1] == 0.0 and gappy.elapsed_s[2] == pytest.approx(0.01)
+    gappy.raw.loc[1, "time_ms"] = np.nan
+    gappy.reset_cache()
+    assert gappy.elapsed_s[2] == 0.0, "reset_cache forgets it with the rest"
+
+
 def test_the_travelled_distance_is_only_used_when_there_is_no_ruler():
     both = drive(start_m=5.0, end_m=400.0, line_factor=1.05)
     assert as_lap(both).axis.source == RULER_COLUMN

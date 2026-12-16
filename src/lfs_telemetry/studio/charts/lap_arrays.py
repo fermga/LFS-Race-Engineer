@@ -12,12 +12,14 @@ either. A car standing on the grid or reversing out of the gravel is
 part of the lap; by distance its samples pile up at one position, by
 time they are drawn as they happened.
 
-Both axes come from the lap itself
-(:attr:`LapTelemetry.axis <lfs_telemetry.telemetry.lap.LapTelemetry.axis>`
-and :attr:`~lfs_telemetry.telemetry.lap.LapTelemetry.time_s`), the same
-ones the lap comparison, the sectors and the map use, so the studio's
-distance axis lines up with every delta the rest of the package
-produces: 0 is the finish line, the run from the grid is negative.
+Both axes come from the lap itself. The distance axis is
+:attr:`LapTelemetry.axis <lfs_telemetry.telemetry.lap.LapTelemetry.axis>`,
+the one the lap comparison, the sectors and the map use, so it lines up
+with every delta the rest of the package produces: 0 is the finish line,
+the run from the grid is negative. The time axis is
+:attr:`~lfs_telemetry.telemetry.lap.LapTelemetry.elapsed_s`, seconds
+since the first sample of the file, which is how the map and elevation
+docks read a cursor by time.
 """
 
 from __future__ import annotations
@@ -31,12 +33,16 @@ def lap_x_array(lap, axis_kind: str) -> np.ndarray:
     ``distance`` is the position of each sample on the lap axis, in
     metres from the finish line (NaN for a sample without position: all
     of them in a capture made with the basic OutSim packet); ``time`` is
-    its time on the lap clock, in seconds from the crossing of the line.
-    The time axis never depends on the lap having positions.
+    the seconds since the first sample of the file. The time axis never
+    depends on the lap having positions.
+
+    Every consumer of a cursor value (the map, the elevation profile, the
+    replay) must read it the same way; the lap clock, with 0 at the
+    finish line, is ``lap.time_s`` and is what the analyses use.
     """
     if axis_kind == "distance":
         return lap.axis.position_m
-    return lap.time_s
+    return lap.elapsed_s
 
 
 def lap_y_array(lap, column: str) -> np.ndarray:

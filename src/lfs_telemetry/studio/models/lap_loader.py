@@ -93,6 +93,7 @@ def _prepare(lap: LapTelemetry) -> None:
     _ = lap.summary
     _ = lap.axis
     _ = lap.time_s  # also builds lap.progress
+    _ = lap.elapsed_s
     _ = lap.lap_span
 
 

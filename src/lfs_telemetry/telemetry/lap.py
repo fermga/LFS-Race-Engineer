@@ -33,12 +33,17 @@ comparison, sectors, the map) reads the same three accessors:
     after the next crossing.
 ``lap.time_s``
     One time per sample on the *lap clock*: 0 when the car crossed the
-    finish line into the lap. It never depends on the samples having a
-    position, so a capture without one is still drawn by time.
+    finish line into the lap. What the analyses count with: two files of
+    one lap give every sample the same time, wherever each was cut.
 ``lap.progress``
     The samples at which the car was further along than ever before:
     strictly increasing positions with their times, which is what an
     interpolation "time at position" needs.
+``lap.elapsed_s``
+    One time per sample counted from the first sample of the file: the
+    time axis of the Studio charts and docks. Neither time depends on
+    the samples having a position, so a capture without one is still
+    drawn by time.
 
 No analysis-engine imports are touched — the consumer pulls only
 ``pandas`` + ``numpy``.
@@ -101,6 +106,7 @@ _DERIVED_VIEWS: tuple[str, ...] = (
     "track_length_m",
     "axis",
     "_timeline",
+    "elapsed_s",
     "lap_window",
     "lap_span",
     "facts",
@@ -543,6 +549,21 @@ class LapTelemetry:
         sample. Every sample has a time: nothing is filtered by position.
         """
         return self._timeline[0]
+
+    @cached_property
+    def elapsed_s(self) -> np.ndarray:
+        """Seconds since the first sample of the file, one value per sample (cached).
+
+        The time axis of the Studio charts, and the one the map and
+        elevation docks read a cursor by time with: 0 is the first sample
+        that has a time stamp, whatever the file knows about position.
+        It differs from :attr:`time_s` by a constant, the lap-clock time
+        of that first sample (negative for a file that starts on the
+        grid, a fraction of a second for one cut just after the line).
+        """
+        clock = self.time_s
+        timed = clock[np.isfinite(clock)]
+        return clock - float(timed[0]) if timed.size else clock
 
     @property
     def progress(self) -> LapProgress:

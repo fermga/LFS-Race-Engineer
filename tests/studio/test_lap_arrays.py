@@ -127,8 +127,13 @@ def test_the_run_from_the_grid_is_drawn_before_zero():
 
     low, high = cache.x_extent(lap, "distance")
     assert low == pytest.approx(-70.0) and high == pytest.approx(1008.0, abs=0.5)
+    # By time the axis counts from the first sample of the file, as the map
+    # and elevation docks read a cursor: the launch is at 0, the line later.
     low_t, high_t = cache.x_extent(lap, "time")
-    assert low_t < -2.0 and high_t > 30.0
+    assert low_t == 0.0 and high_t > 30.0
+    on_the_line = int(np.argmin(np.abs(cache.x(lap, "distance"))))
+    assert cache.x(lap, "time")[on_the_line] == pytest.approx(-lap.time_s[0], abs=0.01)
+    assert cache.x(lap, "time")[on_the_line] > 2.0
     x, speed = cache.xy(lap, "speed_ms", "distance")
     assert x.size == speed.size == len(lap.raw)
 
