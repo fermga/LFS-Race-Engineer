@@ -236,29 +236,3 @@ def test_delta_extrapolates_with_endpoints() -> None:
     assert tracker.delta_ms(node=5, elapsed_ms=1_500) == 500
     # Node 95 > last known key 90 → use endpoint 9_000.
     assert tracker.delta_ms(node=95, elapsed_ms=8_500) == -500
-
-
-def test_ghost_node_returns_none_before_first_lap() -> None:
-    tracker = NodeDeltaTracker()
-    assert tracker.ghost_node_at(elapsed_ms=1_000) is None
-
-
-def test_ghost_node_finds_closest_pb_node() -> None:
-    tracker = NodeDeltaTracker()
-    for node, t in [(0, 0), (50, 5_000), (100, 10_000)]:
-        tracker.record(node=node, elapsed_ms=t)
-    tracker.complete_lap(10_000)
-    # Exact match.
-    assert tracker.ghost_node_at(elapsed_ms=5_000) == 50
-    # Closer to node 50 than to node 100.
-    assert tracker.ghost_node_at(elapsed_ms=6_000) == 50
-    # Closer to node 100.
-    assert tracker.ghost_node_at(elapsed_ms=9_500) == 100
-
-
-def test_ghost_node_negative_elapsed_returns_none() -> None:
-    tracker = NodeDeltaTracker()
-    for node, t in [(0, 0), (10, 1_000)]:
-        tracker.record(node=node, elapsed_ms=t)
-    tracker.complete_lap(1_000)
-    assert tracker.ghost_node_at(elapsed_ms=-1) is None

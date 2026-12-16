@@ -56,7 +56,6 @@ from __future__ import annotations
 import copy
 import json
 import logging
-import math
 import os
 import threading
 from collections import deque
@@ -228,18 +227,6 @@ class CarCalibration:
         if not self.mu_sample_count:
             merged.mu_sample_count = older.mu_sample_count
         return merged
-
-    def to_spec(self) -> CarSpec:
-        """The :class:`CarSpec` of this car with this calibration applied.
-
-        The calibration is one layer of
-        :func:`~lfs_telemetry.telemetry.observables.resolve_car_spec`:
-        everything it did not measure comes from the layers below (the
-        stock table, a ``CAR_info.bin``, the user's ``cars.json``).
-        """
-        cars = read_cars_file()
-        calibrations = {**cars.calibrations, car_key(self.car_id): self}
-        return resolve_car_spec(self.car_id, cars=replace(cars, calibrations=calibrations)).spec
 
 
 # ---------------------------------------------------------------------------
@@ -525,49 +512,6 @@ class CarSpecStore:
         in for the user's ``cars.json``.
         """
         return resolve_car_spec(car_id, cars=self.view()).spec
-
-    def update_mu_from_df(self, car_id: str, df) -> CarCalibration | None:
-        """Estimate μ_lat/μ_long from an observed-telemetry DataFrame and
-        merge them into the saved (or default) calibration for ``car_id``.
-
-        Returns the updated :class:`CarCalibration` (also persisted in
-        memory; call :meth:`save` to write to disk) or ``None`` if there
-        was insufficient data to estimate either coefficient.
-
-        The DataFrame must contain at least ``lat_accel`` and
-        ``long_accel`` columns (the output of :func:`observe_window`).
-        Mass and weight distribution are taken from any prior rest
-        calibration; without one only the grip is stored.
-        """
-        from .calibrate import estimate_mu_lat, estimate_mu_lat_curve, estimate_mu_long
-
-        mu0, k_aero, _n_bins = estimate_mu_lat_curve(df)
-        mu_lat = mu0 if math.isfinite(mu0) else estimate_mu_lat(df)
-        mu_long = estimate_mu_long(df)
-        if not (math.isfinite(mu_lat) or math.isfinite(mu_long)):
-            return None
-        key = car_key(car_id)
-        existing = self.get(key)
-        if existing is None:
-            existing = CarCalibration(
-                car_id=key,
-                mass_kg=0.0,
-                weight_dist_front=0.5,
-                sample_count=0,
-                sum_load_n=0.0,
-                front_fraction=0.5,
-                left_fraction=0.5,
-            )
-        else:
-            existing = replace(existing)
-        if math.isfinite(mu_lat):
-            existing.mu_lat = mu_lat * 0.95
-            existing.mu_lat_aero_k = k_aero * 0.95 if math.isfinite(k_aero) else 0.0
-        if math.isfinite(mu_long):
-            existing.mu_long = mu_long * 0.95
-        existing.mu_sample_count = len(df)
-        self._pending[key] = existing
-        return existing
 
 
 def _is_at_rest(samples: Iterable[TelemetrySample]) -> bool:

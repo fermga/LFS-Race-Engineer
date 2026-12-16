@@ -182,26 +182,3 @@ class LapComparison:
             out["max_loss_s"] = float(d.max())  # max time the candidate lost
             out["max_swing_s"] = float(d.max() - d.min())
         return out
-
-
-# ---------------------------------------------------------------------------
-# Compatibility
-# ---------------------------------------------------------------------------
-
-
-def _unwrapped_lap_arrays(
-    lap: LapTelemetry,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """``(index, position_m, time_s)`` of one lap, for older callers.
-
-    The same data as :attr:`LapTelemetry.progress`, restricted to
-    :attr:`LapTelemetry.lap_window` (the lap and the fragments around
-    it): strictly increasing positions on the lap axis (0 = finish line,
-    negative before it), their lap-clock times and the rows they come
-    from. Nothing is detected or aligned here any more; new code reads
-    ``lap.axis``, ``lap.time_s`` and ``lap.progress`` directly.
-    """
-    progress = lap.progress
-    window = lap.lap_window
-    inside = (progress.index >= window.start) & (progress.index < window.stop)
-    return progress.index[inside], progress.position_m[inside], progress.time_s[inside]

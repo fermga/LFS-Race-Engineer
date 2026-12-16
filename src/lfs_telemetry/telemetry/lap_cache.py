@@ -306,16 +306,6 @@ def _prune_locked(limit: int | None = None) -> int:
     return removed
 
 
-def prune(limit: int | None = None) -> int:
-    """Delete least recently used entries until the folder fits *limit*.
-
-    Returns the number of files removed. Called after every save; callable
-    directly (for example at start-up).
-    """
-    with _write_lock:
-        return _prune_locked(limit)
-
-
 def clear() -> int:
     """Delete every cached entry. Returns the count removed."""
     n = 0
@@ -337,7 +327,6 @@ __all__ = [
     "enrichment_signature",
     "load",
     "max_bytes",
-    "prune",
     "save",
     "total_bytes",
 ]

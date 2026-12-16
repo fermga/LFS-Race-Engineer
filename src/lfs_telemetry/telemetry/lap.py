@@ -219,11 +219,6 @@ class LapProgress:
         return np.interp(wanted, self.position_m[valid], picked[valid])
 
 
-_NO_PROGRESS = LapProgress(
-    index=np.zeros(0, dtype=np.intp), position_m=np.zeros(0), time_s=np.zeros(0)
-)
-
-
 #: ``lap_time_source`` values: the time LFS reported, the time between the
 #: two crossings of the line in the file, the time the rows cover.
 LAP_TIME_OFFICIAL = "official"

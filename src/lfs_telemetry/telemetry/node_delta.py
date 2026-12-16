@@ -332,38 +332,5 @@ class NodeDeltaTracker:
                 best_at = v_lo + frac * (v_hi - v_lo)
         return float(speed_ms) - float(best_at)
 
-    def ghost_node_at(self, *, elapsed_ms: int) -> int | None:
-        """Find the PB node whose recorded clock matches ``elapsed_ms``.
-
-        Used by the track-map replay ghost dots: where on the
-        racing line you would be right now if you were on PB pace.
-        Falls back to the last completed valid lap when no PB exists
-        yet, mirroring :meth:`delta_ms`. Returns ``None`` until at
-        least one full lap has been recorded.
-        """
-        if elapsed_ms < 0:
-            return None
-        if self._best_keys_sorted:
-            keys = self._best_keys_sorted
-            table = self.best_node_to_ms
-        elif self._last_keys_sorted:
-            keys = self._last_keys_sorted
-            table = self._last_node_to_ms
-        else:
-            return None
-        # Pairs are (best_time_ms, node), sorted by node. We want the
-        # node whose best_time is closest to elapsed_ms; do a linear
-        # scan because n_nodes is small (~few hundred for any LFS
-        # track) and ticks are 10 Hz.
-        best_diff = None
-        best_node = None
-        for node in keys:
-            t = table[node]
-            diff = abs(int(elapsed_ms) - t)
-            if best_diff is None or diff < best_diff:
-                best_diff = diff
-                best_node = node
-        return best_node
-
 
 __all__ = ["LapDeltaTracker", "NodeDeltaTracker"]
