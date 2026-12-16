@@ -6,14 +6,14 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from lfs_telemetry.telemetry.track.enrich import (
+from lfs_telemetry.experimental.track_enrich import (
     TrackIndex,
     assign_segment,
     detect_track,
     enrich_dataframe,
-    segment_track,
 )
 from lfs_telemetry.telemetry.track.pth import DEFAULT_SMX_DIR, compute_profile, parse_pth
+from lfs_telemetry.telemetry.track.segments import segment_track
 
 SMX = DEFAULT_SMX_DIR
 pytestmark = pytest.mark.skipif(

@@ -20,7 +20,6 @@ from lfs_telemetry.studio.widgets.racing_line_loader import load_racing_line
 from lfs_telemetry.telemetry.live_publisher import build_snapshot
 from lfs_telemetry.telemetry.protocol.insim import RaceContext
 from lfs_telemetry.telemetry.protocol.packets import CompCar, InSimMCI
-from lfs_telemetry.telemetry.track.enrich import segment_track
 from lfs_telemetry.telemetry.track.loader import (
     NODE_TABLE_COLUMNS,
     RACING_TABLE_COLUMNS,
@@ -38,6 +37,7 @@ from lfs_telemetry.telemetry.track.pth import (
     parse_pth_bytes,
 )
 from lfs_telemetry.telemetry.track.racing_line import compute_geometric_line, compute_target_speed
+from lfs_telemetry.telemetry.track.segments import segment_track
 from lfs_telemetry.telemetry.traffic import _gap_on_track_m
 from tests.track_builders import build_pth, circle_xyz, straight_xyz
 

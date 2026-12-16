@@ -18,7 +18,7 @@ derive two physically meaningful quantities:
    banking in it; see :func:`compute_target_speed`.
 
 2. **Heuristic geometric racing line** — for each turn segment (left or
-   right, classified by :func:`lfs_telemetry.telemetry.track.enrich.segment_track`) the
+   right, classified by :func:`lfs_telemetry.telemetry.track.segments.segment_track`) the
    line goes from the *outside* edge of the drivable corridor at entry to
    the *inside* edge at the apex and back to the outside at exit. Long
    straights are anchored on the middle of the corridor. The resulting
@@ -47,9 +47,9 @@ import numpy as np
 
 from ..constants import GRAVITY
 from ..dsp import gaussian_smooth
-from .enrich import TrackSegment
 from .knw import KnwInfo
 from .pth import TrackProfile
+from .segments import TrackSegment
 
 # ---------------------------------------------------------------------------
 # Track edges

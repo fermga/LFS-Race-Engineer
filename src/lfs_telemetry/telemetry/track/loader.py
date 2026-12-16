@@ -41,9 +41,9 @@ from ...app_paths import (
 from .projection import PathProjector
 
 if TYPE_CHECKING:
-    from .enrich import TrackSegment
     from .pth import TrackProfile
     from .racing_line import RacingLine
+    from .segments import TrackSegment
 
 _LOG = logging.getLogger(__name__)
 
@@ -313,7 +313,7 @@ def build_racing_table(
     (``offset_m``, ``drive_*``, ``limit_*``) are positive to the right of
     the direction of travel.
     """
-    from .enrich import segment_labels
+    from .segments import segment_labels
 
     n = int(profile.s.size)
     seg_id, seg_kind = segment_labels(segments, n)

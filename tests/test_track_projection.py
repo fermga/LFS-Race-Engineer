@@ -13,8 +13,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from lfs_telemetry.telemetry.track import enrich as track_enrich
-from lfs_telemetry.telemetry.track.enrich import TrackIndex, segment_track
+from lfs_telemetry.experimental import track_enrich
+from lfs_telemetry.experimental.track_enrich import TrackIndex
 from lfs_telemetry.telemetry.track.loader import (
     NODE_TABLE_COLUMNS,
     TrackGeometry,
@@ -24,6 +24,7 @@ from lfs_telemetry.telemetry.track.loader import (
 from lfs_telemetry.telemetry.track.projection import PathProjector
 from lfs_telemetry.telemetry.track.pth import TrackProfile, compute_profile, parse_pth_bytes
 from lfs_telemetry.telemetry.track.racing_line import compute_geometric_line, compute_target_speed
+from lfs_telemetry.telemetry.track.segments import segment_track
 from tests.track_builders import build_pth, circle_xyz
 
 # ---------------------------------------------------------------------------
@@ -279,7 +280,7 @@ def test_loaded_geometry_keeps_the_raw_node_ids(ring):
 
 
 # ---------------------------------------------------------------------------
-# PTH-based enrichment (track.enrich) shares the projection
+# PTH-based enrichment (experimental.track_enrich) shares the projection
 # ---------------------------------------------------------------------------
 
 

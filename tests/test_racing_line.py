@@ -5,7 +5,6 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from lfs_telemetry.telemetry.track.enrich import segment_track
 from lfs_telemetry.telemetry.track.pth import DEFAULT_SMX_DIR, compute_profile, parse_pth
 from lfs_telemetry.telemetry.track.racing_line import (
     compute_edges,
@@ -13,6 +12,7 @@ from lfs_telemetry.telemetry.track.racing_line import (
     compute_target_speed,
     corridor_bounds,
 )
+from lfs_telemetry.telemetry.track.segments import segment_track
 
 SMX = DEFAULT_SMX_DIR
 pytestmark = pytest.mark.skipif(

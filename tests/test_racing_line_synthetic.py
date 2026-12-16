@@ -10,7 +10,6 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from lfs_telemetry.telemetry.track.enrich import segment_track
 from lfs_telemetry.telemetry.track.pth import TrackProfile, compute_profile, parse_pth_bytes
 from lfs_telemetry.telemetry.track.racing_line import (
     compute_edges,
@@ -18,6 +17,7 @@ from lfs_telemetry.telemetry.track.racing_line import (
     corridor_bounds,
     offsets_to_xy,
 )
+from lfs_telemetry.telemetry.track.segments import segment_track
 from tests.track_builders import build_pth, circle_xyz, stadium_xyz, straight_xyz
 
 DRIVE_LEFT = -1.5

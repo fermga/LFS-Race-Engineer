@@ -98,6 +98,10 @@ versioning; dates are UTC.
 
 ### Removed
 
+- `telemetry.track.enrich`: the track segmentation it contained is now
+  `telemetry.track.segments`; its second, unused way of adding track
+  columns to a table (straight from the `.pth` files of an LFS install)
+  is no longer part of the application.
 - `assets/source/mods/mod_sizes.json`, a table of mod-car dimensions
   derived from another tool's database. Nothing in the application read
   it. `CREDITS.md` now lists every piece of third-party material that

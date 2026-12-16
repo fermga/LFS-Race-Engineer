@@ -1,3 +1,3 @@
-"""Track geometry: .pth/.pin parsers, spatial enrichment, racing line."""
+"""Track geometry: .pth / .knw / .pin readers, projection, segments, racing line."""
 
-from . import enrich, knw, loader, pin, pth, racing_line  # noqa: F401
+from . import knw, loader, pin, pth, racing_line, segments  # noqa: F401

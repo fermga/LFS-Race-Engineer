@@ -6,14 +6,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from lfs_telemetry.telemetry.track.enrich import (
-    TrackSegment,
-    assign_segment,
-    segment_labels,
-    segment_track,
-)
+from lfs_telemetry.experimental.track_enrich import assign_segment
 from lfs_telemetry.telemetry.track.pth import TrackProfile, compute_profile, parse_pth_bytes
 from lfs_telemetry.telemetry.track.racing_line import compute_geometric_line, corridor_bounds
+from lfs_telemetry.telemetry.track.segments import TrackSegment, segment_labels, segment_track
 from tests.track_builders import build_pth, stadium_xyz
 
 STEP = 10.0  # metres between nodes of the hand-made profiles

@@ -59,7 +59,6 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from lfs_telemetry.telemetry.track.enrich import segment_track
 from lfs_telemetry.telemetry.track.knw import (
     DEFAULT_KNW_DIR,
 )
@@ -85,6 +84,7 @@ from lfs_telemetry.telemetry.track.racing_line import (
     compute_knw_line,
     compute_target_speed,
 )
+from lfs_telemetry.telemetry.track.segments import segment_track
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 # Nine significant digits in the tables. That is what a 32-bit float needs
