@@ -38,12 +38,29 @@ temperatures, dashboard lights, steering torque, and per wheel the slip
 ratio, the slip angle and the "touching" flag. ``speed_ms`` holds the
 RAF speed, which is the speed of the car over the ground (a native
 capture has the speedometer there).
+
+Sampling
+--------
+LFS 0.8 writes a block per physics step: 1000 per second, 88,000 for a
+lap of Blackwood. A native capture has 100 samples per second, and that
+is what :func:`import_raf` writes by default: every tenth block, as it
+is (the same instants OutSim would have sent; nothing is averaged).
+``sample_rate_hz=None`` keeps every block.
+
+Everything is decoded with numpy straight from the file's bytes
+(:func:`read_raf`), so reading a lap takes milliseconds; almost all the
+time of an import goes into writing the CSV, which is done in slices so
+that :func:`import_raf` can report progress and be cancelled from
+another thread.
 """
 
 from __future__ import annotations
 
+import contextlib
 import logging
+import os
 import struct
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -52,6 +69,7 @@ import numpy as np
 import pandas as pd
 
 from .constants import GRAVITY
+from .csv_meta import KIND_IMPORT, format_meta_line
 from .lap_position import lap_axis
 from .protocol.packets import WHEEL_ORDER
 from .session_naming import safe_token
@@ -88,6 +106,27 @@ _DEFAULT_INTERVAL_MS = 10.0
 #: positions (1/65536 m) and orientation vectors (1/32767) to give a quiet
 #: rate, close enough to follow anything a car does.
 _RATE_HALF_WINDOW_MS = 5.0
+
+#: Samples per second of an imported lap unless asked otherwise: the rate
+#: of a native OutSim capture.
+DEFAULT_SAMPLE_RATE_HZ = 100.0
+
+#: Rows written between two progress reports / cancellation checks.
+_WRITE_CHUNK_ROWS = 2000
+
+#: Decimals kept for the columns computed here (the others are the file's
+#: own float32 values, written with their shortest exact representation).
+#: Each is well below what the source resolves: positions are stored in
+#: 1/65536 m, orientation in 1/32767, G forces in steps of 0.05 g.
+_DECIMALS = {
+    "pos": 6,
+    "vel": 4,
+    "accel": 4,
+    "ang_vel": 5,
+    "angle": 6,
+    "rpm": 2,
+    "slip_fraction": 6,
+}
 
 #: A plausible sum of the four vertical loads, as a fraction of the weight.
 _LOAD_SUM_RANGE = (0.6, 1.6)
@@ -780,19 +819,33 @@ def _frames(blocks: np.ndarray, index: np.ndarray) -> tuple[np.ndarray, np.ndarr
     return right, forward, up
 
 
-def raf_table(raf: RafData) -> pd.DataFrame:
+def sample_step(raf: RafData, sample_rate_hz: float | None) -> int:
+    """Blocks per output sample for the wanted ``sample_rate_hz``.
+
+    ``None`` (or zero) keeps every block. A file slower than the wanted
+    rate is never interpolated: the step is then 1.
+    """
+    if not sample_rate_hz or sample_rate_hz <= 0:
+        return 1
+    return max(1, round(1000.0 / float(sample_rate_hz) / raf.block_interval_ms))
+
+
+def raf_table(raf: RafData, *, step: int = 1) -> pd.DataFrame:
     """Return the blocks of ``raf`` as a table in the project's CSV schema.
 
-    One row per data block, columns and order of
+    One row per data block, or one every ``step`` blocks (see
+    :func:`sample_step`), with the columns and order of
     :data:`lfs_telemetry.telemetry.replay._FIELDS`; see the module
     docstring for the conventions. Channels a RAF does not have are NaN.
+    Only the rows asked for are computed.
     """
     from .replay import _FIELDS  # local: replay imports the capture stack
 
     header = raf.header
     blocks = raf.blocks
     n = raf.num_blocks
-    index = np.arange(n)
+    index = np.arange(0, n, max(int(step), 1))
+    rows = int(index.size)
     dt_s = raf.block_interval_ms / 1000.0
 
     # Rates are central differences over about 10 ms around each block.
@@ -806,11 +859,14 @@ def raf_table(raf: RafData) -> pd.DataFrame:
     cols["time_ms"] = np.rint(index * raf.block_interval_ms).astype(np.int64)
 
     # --- Position and velocity (world axes) --------------------------------
-    pos = blocks["pos"].astype(np.float64) / _POSITION_SCALE
-    velocity = (pos[after] - pos[before]) / span_s[:, None]
+    def position(at: np.ndarray) -> np.ndarray:
+        return blocks["pos"][at].astype(np.float64) / _POSITION_SCALE
+
+    pos = position(index)
+    velocity = (position(after) - position(before)) / span_s[:, None]
     for axis, name in enumerate("xyz"):
-        cols[f"pos_{name}"] = pos[index, axis]
-        cols[f"vel_{name}"] = velocity[:, axis]
+        cols[f"pos_{name}"] = pos[:, axis].round(_DECIMALS["pos"])
+        cols[f"vel_{name}"] = velocity[:, axis].round(_DECIMALS["vel"])
 
     # --- Orientation ---------------------------------------------------------
     # "To work out heading from the forward-vector":
@@ -822,9 +878,10 @@ def raf_table(raf: RafData) -> pd.DataFrame:
     # (+ right side down) below. Checked on a real OutSim capture: the
     # angular velocity rebuilt from these angles matches ``AngVel``.
     right, forward, up = _frames(blocks, index)
-    cols["heading"] = np.arctan2(-forward[:, 0], forward[:, 1])
-    cols["pitch"] = np.arcsin(np.clip(forward[:, 2], -1.0, 1.0))
-    cols["roll"] = np.arctan2(-right[:, 2], up[:, 2])
+    angle = _DECIMALS["angle"]
+    cols["heading"] = np.arctan2(-forward[:, 0], forward[:, 1]).round(angle)
+    cols["pitch"] = np.arcsin(np.clip(forward[:, 2], -1.0, 1.0)).round(angle)
+    cols["roll"] = np.arctan2(-right[:, 2], up[:, 2]).round(angle)
 
     # Angular velocity of a rigid frame: w = (R x R' + F x F' + U x U') / 2,
     # a world-frame vector like OutSim's AngVel.
@@ -836,7 +893,7 @@ def raf_table(raf: RafData) -> pd.DataFrame:
         / span_s[:, None]
     )
     for axis, name in enumerate("xyz"):
-        cols[f"ang_vel_{name}"] = omega[:, axis]
+        cols[f"ang_vel_{name}"] = omega[:, axis].round(_DECIMALS["ang_vel"])
 
     # --- Acceleration (world axes, gravity removed) --------------------------
     # The three G bytes are what an accelerometer fixed to the car reads
@@ -846,35 +903,36 @@ def raf_table(raf: RafData) -> pd.DataFrame:
     # vector is rebuilt in world axes with the car's own unit vectors and
     # the reaction to the weight (1 g upwards) is taken out. On a level
     # road this is ``frames.car_to_world(forward, lateral, heading)``.
-    g_force = blocks["g"].astype(np.float64) * (GRAVITY / _G_SCALE)
+    g_force = blocks["g"][index].astype(np.float64) * (GRAVITY / _G_SCALE)
     accel = g_force[:, 0:1] * right + g_force[:, 1:2] * forward + g_force[:, 2:3] * up
     accel[:, 2] -= GRAVITY
     for axis, name in enumerate("xyz"):
-        cols[f"accel_{name}"] = accel[:, axis]
+        cols[f"accel_{name}"] = accel[:, axis].round(_DECIMALS["accel"])
 
     # --- Driver, engine, distances -------------------------------------------
-    cols["car"] = np.full(n, header.car, dtype=object)
-    cols["gear"] = blocks["gear"]  # 0 = R, 1 = N, 2 = first: as OutGauge
-    cols["speed_ms"] = blocks["speed"]
-    cols["rpm"] = blocks["engine_speed"].astype(np.float64) * (60.0 / (2.0 * np.pi))
-    cols["engine_ang_vel_rads"] = blocks["engine_speed"]
+    cols["car"] = np.full(rows, header.car, dtype=object)
+    cols["gear"] = blocks["gear"][index]  # 0 = R, 1 = N, 2 = first: as OutGauge
+    cols["speed_ms"] = blocks["speed"][index]
+    engine_speed = blocks["engine_speed"][index]
+    cols["rpm"] = (engine_speed.astype(np.float64) * (60.0 / (2.0 * np.pi))).round(_DECIMALS["rpm"])
+    cols["engine_ang_vel_rads"] = engine_speed
     for raf_name, ours in (("throttle", "throttle"), ("brake", "brake"), ("clutch", "clutch")):
-        cols[ours] = blocks[raf_name]
-        cols[f"input_{ours}"] = blocks[raf_name]
-    cols["input_steer"] = blocks["input_steer"]
-    cols["input_handbrake"] = blocks["handbrake"]
+        cols[ours] = blocks[raf_name][index]
+        cols[f"input_{ours}"] = cols[ours]
+    cols["input_steer"] = blocks["input_steer"][index]
+    cols["input_handbrake"] = blocks["handbrake"][index]
     # "car distance: m - travelled by car" is CurrentLapDist of OutSim: it
     # starts at the finish line, like the file. "index distance" is the
     # position on the track ruler, IndexedDistance.
     distance = blocks["car_distance"]
-    cols["current_lap_dist_m"] = distance - distance[0] if n else distance
-    cols["indexed_distance_m"] = blocks["index_distance"]
+    cols["current_lap_dist_m"] = distance[index] - (distance[0] if n else 0.0)
+    cols["indexed_distance_m"] = blocks["index_distance"][index]
 
     # --- Wheels ---------------------------------------------------------------
     if raf.wheel_slots is not None:
         wheels = blocks["wheels"]
         for corner in WHEEL_ORDER:
-            w = wheels[:, raf.wheel_slots[corner]]
+            w = wheels[index, raf.wheel_slots[corner]]
             prefix = f"wheel_{corner}_"
             cols[prefix + "susp_deflect_m"] = w["susp_deflect"]
             cols[prefix + "steer_rad"] = w["steer"]
@@ -886,12 +944,14 @@ def raf_table(raf: RafData) -> pd.DataFrame:
             cols[prefix + "air_temp_c"] = w["air_temp"]
             # 0 to 254 = slip rising to the one of greatest force, 255 =
             # beyond it; the native CSV stores the byte divided by 255.
-            cols[prefix + "slip_fraction"] = w["slip_fraction"].astype(np.float64) / 255.0
+            cols[prefix + "slip_fraction"] = (w["slip_fraction"].astype(np.float64) / 255.0).round(
+                _DECIMALS["slip_fraction"]
+            )
 
     # --- Context ----------------------------------------------------------------
-    cols["ctx_track"] = np.full(n, header.short_track_name or header.track, dtype=object)
-    cols["ctx_view_car"] = np.full(n, header.car, dtype=object)
-    cols["ctx_lfs_version"] = np.full(n, header.lfs_version, dtype=object)
+    cols["ctx_track"] = np.full(rows, header.short_track_name or header.track, dtype=object)
+    cols["ctx_view_car"] = np.full(rows, header.car, dtype=object)
+    cols["ctx_lfs_version"] = np.full(rows, header.lfs_version, dtype=object)
 
     table = pd.DataFrame({name: np.asarray(values) for name, values in cols.items()})
     return table.reindex(columns=_FIELDS)
@@ -919,21 +979,131 @@ def split_into_laps(header: RafHeader, table: pd.DataFrame) -> list[pd.DataFrame
     return [table] if len(table) else []
 
 
-def raf_to_lap_csvs(
+# ---------------------------------------------------------------------------
+# Import: RAF -> lap CSV
+# ---------------------------------------------------------------------------
+
+#: ``progress(fraction, stage)``: ``fraction`` goes from 0 to 1 and never
+#: back; ``stage`` is one of :data:`STAGE_READ`, :data:`STAGE_CONVERT`,
+#: :data:`STAGE_WRITE`, :data:`STAGE_DONE`.
+ProgressCallback = Callable[[float, str], None]
+#: Returns true when the import must stop.
+CancelCheck = Callable[[], bool]
+
+STAGE_READ = "read"
+STAGE_CONVERT = "convert"
+STAGE_WRITE = "write"
+STAGE_DONE = "done"
+
+#: Share of the progress bar given to reading and converting; writing the
+#: CSV takes the rest (it is where the time goes).
+_PROGRESS_READ = 0.05
+_PROGRESS_CONVERT = 0.15
+
+
+class RafImportCancelled(Exception):
+    """:func:`import_raf` was stopped by its ``cancelled`` callback.
+
+    Nothing is left behind: the lap is written to a temporary file that
+    only takes its final name when it is complete.
+    """
+
+
+@dataclass(frozen=True)
+class RafImportResult:
+    """What :func:`import_raf` did."""
+
+    header: RafHeader
+    #: The lap CSV written; empty when the file holds no lap worth writing.
+    paths: tuple[Path, ...]
+    #: Why nothing was written (``None`` when a file was written).
+    skipped: str | None
+    #: Rows of the CSV.
+    samples: int
+    #: Milliseconds between two rows of the CSV.
+    sample_interval_ms: float
+    #: Data blocks in the RAF and the milliseconds between them.
+    source_blocks: int
+    block_interval_ms: float
+    #: Lap time of the header, when the file holds that whole lap.
+    lap_time_ms: int | None
+    complete: bool
+    warnings: tuple[str, ...]
+
+
+def default_output_dir(raf_path: str | Path) -> Path:
+    """Folder an import writes to unless told otherwise: next to the RAF."""
+    raf_path = Path(raf_path)
+    return raf_path.parent / f"{raf_path.stem}_raf_laps"
+
+
+def _lap_file_name(header: RafHeader) -> str:
+    track = safe_token(header.short_track_name or header.track or "TRACK", extra_allowed="-_.")
+    car = safe_token(header.car or "CAR", extra_allowed="-_.")
+    player = safe_token(header.player or "RAF", extra_allowed="-_.")
+    return f"raf_{player}_{track}_{car}_lap01.csv"
+
+
+def _write_lap_csv(
+    path: Path,
+    table: pd.DataFrame,
+    meta: dict[str, Any],
+    report: Callable[[float], None],
+    check_cancelled: Callable[[], None],
+) -> None:
+    """Write ``table`` to ``path`` in slices, atomically.
+
+    The rows go to ``<path>.part`` and the file takes its name only when
+    all of them are there, so a cancelled or failed import leaves nothing
+    that looks like a lap.
+    """
+    from .replay import _SCHEMA_HEADER  # local: replay imports the capture stack
+
+    part = path.with_name(path.name + ".part")
+    total = len(table)
+    try:
+        with part.open("w", newline="", encoding="utf-8") as fp:
+            fp.write(_SCHEMA_HEADER + "\n")
+            fp.write(format_meta_line(meta) + "\n")
+            for start in range(0, max(total, 1), _WRITE_CHUNK_ROWS):
+                check_cancelled()
+                chunk = table.iloc[start : start + _WRITE_CHUNK_ROWS]
+                chunk.to_csv(fp, index=False, header=start == 0, lineterminator="\n")
+                report(min(start + _WRITE_CHUNK_ROWS, total) / max(total, 1))
+        check_cancelled()
+        os.replace(part, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            part.unlink()
+        raise
+
+
+def import_raf(
     raf_path: str | Path,
     out_dir: str | Path | None = None,
     *,
-    skip_outlap: bool = True,
-    min_samples_per_lap: int = 100,
+    sample_rate_hz: float | None = DEFAULT_SAMPLE_RATE_HZ,
+    skip_incomplete: bool = True,
+    min_samples: int = 100,
     min_lap_distance_frac: float = 0.8,
-) -> list[Path]:
-    """Convert ``raf_path`` into a lap CSV and return the paths written.
+    progress: ProgressCallback | None = None,
+    cancelled: CancelCheck | None = None,
+) -> RafImportResult:
+    """Convert the RAF at ``raf_path`` into a lap CSV of the project.
 
     The CSV has the schema of
-    :func:`lfs_telemetry.telemetry.replay.write_csv_replay`, so
-    :meth:`LapTelemetry.from_csv` loads it like any capture. A RAF holds
-    one lap, hence one file: ``raf_<player>_<track>_<car>_lap01.csv``. The
-    list is empty when the file has no lap worth writing.
+    :func:`lfs_telemetry.telemetry.replay.write_csv_replay` and a ``# meta``
+    line (``kind`` = ``import``, ``source`` = ``raf``, ``samples``, ``car``,
+    ``track``, ``lap_index``, ``duration_s``, ``complete`` and, for a
+    complete lap, the ``lap_time_ms`` of the header), so
+    :meth:`LapTelemetry.from_csv` and the capture catalog treat it like
+    any lap. A RAF holds one lap, hence one file:
+    ``raf_<player>_<track>_<car>_lap01.csv``.
+
+    The function is safe to run in a worker thread: it touches nothing
+    but its arguments, calls ``progress(fraction, stage)`` as it advances
+    and stops with :class:`RafImportCancelled` soon after ``cancelled()``
+    returns true, leaving no file behind.
 
     Parameters
     ----------
@@ -941,57 +1111,152 @@ def raf_to_lap_csvs(
         Source ``.raf`` file.
     out_dir:
         Destination folder, created if missing. Defaults to
-        ``<raf name>_raf_laps`` next to the input file.
-    skip_outlap:
+        :func:`default_output_dir`.
+    sample_rate_hz:
+        Samples per second of the CSV: 100 by default, the rate of a
+        native capture. ``None`` keeps every block of the file (1000 per
+        second with LFS 0.8, a CSV ten times larger). See
+        :func:`sample_step`.
+    skip_incomplete:
         Write nothing for a file that stops well before the end of the
         lap (LFS was closed, or the file was cut): one that covers less
         than ``min_lap_distance_frac`` of the track ruler. ``False``
         writes whatever the file holds.
-    min_samples_per_lap:
-        Write nothing for a file with fewer data blocks than this.
+    min_samples:
+        Write nothing when the CSV would have fewer rows than this.
     min_lap_distance_frac:
-        See ``skip_outlap``. Between this fraction and the whole lap the
-        file is written; :attr:`RafData.complete` says which it is.
+        See ``skip_incomplete``. Between this fraction and the whole lap
+        the file is written and marked ``complete: false``.
+
+    Raises ``ValueError`` for a file that is not a readable RAF and
+    ``OSError`` when a file cannot be read or written.
     """
     raf_path = Path(raf_path)
-    if out_dir is None:
-        out_dir = raf_path.parent / f"{raf_path.stem}_raf_laps"
-    out_dir = Path(out_dir)
+    out_dir = default_output_dir(raf_path) if out_dir is None else Path(out_dir)
+    done = 0.0
 
+    def report(fraction: float, stage: str) -> None:
+        nonlocal done
+        done = max(done, min(float(fraction), 1.0))
+        if progress is not None:
+            progress(done, stage)
+
+    def check_cancelled() -> None:
+        if cancelled is not None and cancelled():
+            raise RafImportCancelled(str(raf_path))
+
+    report(0.0, STAGE_READ)
+    check_cancelled()
     raf = read_raf(raf_path)
     header = raf.header
-    if raf.num_blocks < max(int(min_samples_per_lap), 1):
-        return []
+    step = sample_step(raf, sample_rate_hz)
+    samples = len(range(0, raf.num_blocks, step))
+    complete = raf.complete
+
+    def result(paths: tuple[Path, ...], skipped: str | None) -> RafImportResult:
+        return RafImportResult(
+            header=header,
+            paths=paths,
+            skipped=skipped,
+            samples=samples if paths else 0,
+            sample_interval_ms=step * raf.block_interval_ms,
+            source_blocks=raf.num_blocks,
+            block_interval_ms=raf.block_interval_ms,
+            lap_time_ms=raf.lap_time_ms if complete else None,
+            complete=complete,
+            warnings=raf.warnings,
+        )
+
+    if samples < max(int(min_samples), 1):
+        report(1.0, STAGE_DONE)
+        return result((), f"only {samples} samples")
     ruler = header.track_ruler_length_m
-    if skip_outlap and ruler > 0:
+    if skip_incomplete and ruler > 0:
         needed = ruler * max(0.0, min(float(min_lap_distance_frac), 1.0))
-        if raf.covered_m < needed:
-            return []
+        covered = raf.covered_m
+        if covered < needed:
+            report(1.0, STAGE_DONE)
+            return result((), f"the file covers {covered:.0f} m of a {ruler:.0f} m lap")
 
-    from .replay import _SCHEMA_HEADER  # local: replay imports the capture stack
+    report(_PROGRESS_READ, STAGE_CONVERT)
+    check_cancelled()
+    table = raf_table(raf, step=step)
+    meta = {
+        "kind": KIND_IMPORT,
+        "source": "raf",
+        "samples": samples,
+        "car": header.car or None,
+        "track": (header.short_track_name or header.track) or None,
+        "lap_index": 1,
+        "lap_time_ms": raf.lap_time_ms if complete else None,
+        "complete": complete,
+        "duration_s": round(raf.duration_ms / 1000.0, 3),
+    }
 
-    table = raf_table(raf)
-    track = safe_token(header.short_track_name or header.track or "TRACK", extra_allowed="-_.")
-    car = safe_token(header.car or "CAR", extra_allowed="-_.")
-    player = safe_token(header.player or "RAF", extra_allowed="-_.")
     out_dir.mkdir(parents=True, exist_ok=True)
-    csv_path = out_dir / f"raf_{player}_{track}_{car}_lap01.csv"
-    with csv_path.open("w", newline="", encoding="utf-8") as fp:
-        fp.write(_SCHEMA_HEADER + "\n")
-        table.to_csv(fp, index=False, lineterminator="\n")
-    return [csv_path]
+    csv_path = out_dir / _lap_file_name(header)
+    written = _PROGRESS_READ + _PROGRESS_CONVERT
+    report(written, STAGE_WRITE)
+    _write_lap_csv(
+        csv_path,
+        table,
+        meta,
+        lambda fraction: report(written + (1.0 - written) * fraction, STAGE_WRITE),
+        check_cancelled,
+    )
+    report(1.0, STAGE_DONE)
+    return result((csv_path,), None)
+
+
+def raf_to_lap_csvs(
+    raf_path: str | Path,
+    out_dir: str | Path | None = None,
+    *,
+    skip_outlap: bool = True,
+    min_samples_per_lap: int = 100,
+    min_lap_distance_frac: float = 0.8,
+    sample_rate_hz: float | None = DEFAULT_SAMPLE_RATE_HZ,
+) -> list[Path]:
+    """Convert ``raf_path`` into a lap CSV and return the paths written.
+
+    :func:`import_raf` under its earlier name and argument names
+    (``skip_outlap`` is ``skip_incomplete``, ``min_samples_per_lap`` is
+    ``min_samples``), for callers that only want the files. The list has
+    one path, or none when the file holds no lap worth writing.
+    """
+    result = import_raf(
+        raf_path,
+        out_dir,
+        sample_rate_hz=sample_rate_hz,
+        skip_incomplete=skip_outlap,
+        min_samples=min_samples_per_lap,
+        min_lap_distance_frac=min_lap_distance_frac,
+    )
+    return list(result.paths)
 
 
 __all__ = [
+    "DEFAULT_SAMPLE_RATE_HZ",
     "LAYOUT_OUTSIM",
     "LAYOUT_PRINTED",
+    "STAGE_CONVERT",
+    "STAGE_DONE",
+    "STAGE_READ",
+    "STAGE_WRITE",
+    "CancelCheck",
+    "ProgressCallback",
     "RafData",
     "RafHeader",
+    "RafImportCancelled",
+    "RafImportResult",
     "RafStaticWheel",
+    "default_output_dir",
+    "import_raf",
     "parse_raf",
     "parse_raf_header",
     "raf_table",
     "raf_to_lap_csvs",
     "read_raf",
+    "sample_step",
     "split_into_laps",
 ]

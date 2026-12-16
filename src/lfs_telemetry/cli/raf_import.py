@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import logging
 import sys
 from pathlib import Path
 
@@ -78,7 +79,12 @@ def _raf_inspect(src: Path, n: int) -> int:
 
 def _cmd_raf_import(args: argparse.Namespace) -> int:
     """Convert an LFS RAF replay-analyser file into a lap CSV."""
-    from ..telemetry.raf import parse_raf_header, raf_to_lap_csvs
+    from ..telemetry.raf import DEFAULT_SAMPLE_RATE_HZ, import_raf, parse_raf_header
+
+    # What the reader has to say about a file is printed by this command,
+    # once and in its own format; without a handler of its own the logger
+    # would also send it to stderr through logging's last-resort handler.
+    logging.getLogger("lfs_telemetry.telemetry.raf").addHandler(logging.NullHandler())
 
     src: Path = args.input
     if not src.exists():
@@ -100,22 +106,24 @@ def _cmd_raf_import(args: argparse.Namespace) -> int:
     try:
         if args.inspect:
             return _raf_inspect(src, args.inspect)
-        written = raf_to_lap_csvs(
+        result = import_raf(
             src,
             out_dir=args.out_dir,
-            skip_outlap=not args.keep_outlap,
-            min_samples_per_lap=args.min_samples,
+            sample_rate_hz=None if args.full_rate else DEFAULT_SAMPLE_RATE_HZ,
+            skip_incomplete=not args.keep_outlap,
+            min_samples=args.min_samples,
         )
     except (OSError, ValueError) as exc:
         print(f"[raf-import] failed: {exc}", file=sys.stderr)
         return 1
-    if not written:
-        print(
-            "[raf-import] nothing written: the file does not hold a whole lap "
-            "(use --keep-outlap to convert it anyway).",
-            file=sys.stderr,
-        )
+    for message in result.warnings:
+        print(f"[raf-import] warning: {message}", file=sys.stderr)
+    if not result.paths:
+        hint = "" if args.keep_outlap else " (use --keep-outlap to convert an unfinished lap)"
+        print(f"[raf-import] nothing written: {result.skipped}{hint}.", file=sys.stderr)
         return 1
-    for p in written:
-        print(f"[raf-import] wrote {p}")
+    kind = "complete lap" if result.complete else "unfinished lap"
+    rate = 1000.0 / result.sample_interval_ms
+    for p in result.paths:
+        print(f"[raf-import] wrote {p} ({result.samples} samples at {rate:g} Hz, {kind})")
     return 0

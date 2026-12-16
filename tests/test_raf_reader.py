@@ -629,10 +629,10 @@ def test_raf_to_lap_csvs_writes_one_loadable_lap(tmp_path):
     assert lines[0].startswith("# lfs-telemetry telemetry schema=")
     header_row = next(i for i, line in enumerate(lines) if not line.startswith("#"))
     assert lines[header_row].split(",") == _FIELDS
-    assert len(lines) - header_row - 1 == lap.num_blocks
+    assert len(lines) - header_row - 1 == lap.num_blocks // 10, "100 samples per second"
 
     loaded = LapTelemetry.from_csv(written[0])
-    assert len(loaded.raw) == lap.num_blocks
+    assert len(loaded.raw) == lap.num_blocks // 10
     assert loaded.summary["car"] == "LX4"
     assert loaded.summary["track"] == "BL1"
     rich = loaded.enriched
@@ -650,14 +650,14 @@ def test_a_file_that_stops_early_is_skipped_unless_asked(tmp_path):
 
     kept = raf_to_lap_csvs(path, out_dir=tmp_path / "b", skip_outlap=False)
     assert len(kept) == 1
-    assert len(pd.read_csv(kept[0], comment="#")) == 2000
+    assert len(pd.read_csv(kept[0], comment="#")) == 200
 
     lenient = raf_to_lap_csvs(path, out_dir=tmp_path / "c", min_lap_distance_frac=0.2)
     assert len(lenient) == 1
 
 
-def test_a_file_with_too_few_blocks_is_skipped(tmp_path):
-    lap = synthetic_lap(lap_time_s=8.0, blocks_written=50)
+def test_a_file_with_too_few_samples_is_skipped(tmp_path):
+    lap = synthetic_lap(lap_time_s=8.0, blocks_written=500)  # 50 samples at 100 Hz
     path = lap.write(tmp_path / "tiny.raf")
 
     assert raf_to_lap_csvs(path, out_dir=tmp_path / "a", skip_outlap=False) == []

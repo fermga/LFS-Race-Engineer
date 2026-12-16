@@ -168,9 +168,9 @@ def main(argv: list[str] | None = None) -> int:
 
     p_raf = sub.add_parser(
         "raf-import",
-        help="convert an LFS RAF (Replay Analyser File) v2 into one CSV "
-        "per detected lap, using the app's standard schema so they "
-        "can be loaded by the Studio for cross-driver comparison.",
+        help="convert an LFS RAF (Replay Analyser File) v2, which holds one "
+        "lap, into a lap CSV in the app's standard schema, so it can be "
+        "loaded by the Studio for cross-driver comparison.",
     )
     p_raf.add_argument("input", type=Path, help=".raf file produced by LFS")
     p_raf.add_argument(
@@ -182,13 +182,19 @@ def main(argv: list[str] | None = None) -> int:
     p_raf.add_argument(
         "--keep-outlap",
         action="store_true",
-        help="also export the lead-in partial lap (before the first start/finish crossing)",
+        help="also convert a file that stops before the end of the lap",
     )
     p_raf.add_argument(
         "--min-samples",
         type=int,
         default=100,
-        help="discard lap segments shorter than this many samples (default 100)",
+        help="write nothing when the CSV would have fewer samples than this (default 100)",
+    )
+    p_raf.add_argument(
+        "--full-rate",
+        action="store_true",
+        help="keep every sample of the file (1000 per second with LFS 0.8) "
+        "instead of 100 per second, the rate of a native capture",
     )
     p_raf.add_argument(
         "--inspect",

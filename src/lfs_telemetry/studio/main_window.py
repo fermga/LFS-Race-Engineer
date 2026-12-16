@@ -353,35 +353,15 @@ class MainWindow(QMainWindow):
             return
         raf_path = Path(path)
         # Convert into <workspace>/<raf-stem>_raf_laps/ so the captures
-        # panel picks the lap CSVs up on the next refresh.
+        # panel picks the lap CSV up. The conversion runs on a worker
+        # thread behind a progress dialog (a 1 kHz lap takes a while);
+        # the job reports the outcome to the user itself.
         out_dir = self._workspace.workspace / f"{raf_path.stem}_raf_laps"
-        try:
-            from ..telemetry.raf import raf_to_lap_csvs
+        from .widgets.raf_import_dialog import RafImportJob
 
-            written = raf_to_lap_csvs(raf_path, out_dir=out_dir)
-        except Exception as exc:
-            QMessageBox.warning(
-                self,
-                tr("Import RAF"),
-                tr("Failed to read RAF: {0}").format(exc),
-            )
-            return
-        if not written:
-            QMessageBox.information(
-                self,
-                tr("Import RAF"),
-                tr("No full lap recovered from this RAF."),
-            )
-            return
-        self._captures.refresh()
-        QMessageBox.information(
-            self,
-            tr("Import RAF"),
-            tr("Imported {0} lap(s) into {1}.").format(
-                len(written),
-                out_dir,
-            ),
-        )
+        job = RafImportJob(raf_path, out_dir, self)
+        job.imported.connect(lambda _paths: self._captures.refresh())
+        job.start()
 
     def _action_reset_layout(self) -> None:
         self.removeDockWidget(self._captures_dock)
