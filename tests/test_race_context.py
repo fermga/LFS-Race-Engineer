@@ -592,6 +592,17 @@ def test_event_logs_are_bounded():
     assert ctx.car_state_events[0].time_ms == 50
 
 
+def test_is_sta_state_flags_and_camera_are_kept():
+    """What tells whether LFS is sending OutSim / OutGauge at the moment."""
+    ctx = RaceContext()
+    assert (ctx.state_flags, ctx.in_game_cam) == (None, None)
+    packet = sta(view_plid=1)
+    packet.flags = 1 | 4 | 512  # ISS_GAME | ISS_PAUSED | ISS_MULTI
+    packet.in_game_cam = 4  # VIEW_CUSTOM
+    feed(ctx, packet)
+    assert (ctx.state_flags, ctx.in_game_cam) == (517, 4)
+
+
 def test_snapshot_keys():
     ctx = feed(
         RaceContext(),

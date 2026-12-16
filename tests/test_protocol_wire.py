@@ -521,6 +521,34 @@ DEFINED_VALUES = {
     # IS_FLG Flag: "1 = given blue / 2 = causing yellow"
     "FLG_BLUE": 1,
     "FLG_YELLOW": 2,
+    # ISS state flags (IS_STA Flags)
+    "ISS_GAME": 1,
+    "ISS_REPLAY": 2,
+    "ISS_PAUSED": 4,
+    "ISS_SHIFTU": 8,
+    "ISS_DIALOG": 16,
+    "ISS_SHIFTU_FOLLOW": 32,
+    "ISS_SHIFTU_NO_OPT": 64,
+    "ISS_SHOW_2D": 128,
+    "ISS_FRONT_END": 256,
+    "ISS_MULTI": 512,
+    "ISS_MPSPEEDUP": 1024,
+    "ISS_WINDOWED": 2048,
+    "ISS_SOUND_MUTE": 4096,
+    "ISS_VIEW_OVERRIDE": 8192,
+    "ISS_VISIBLE": 16384,
+    "ISS_TEXT_ENTRY": 32768,
+    # View identifiers, and "const int VIEW_ANOTHER = 255"
+    "VIEW_FOLLOW": 0,
+    "VIEW_HELI": 1,
+    "VIEW_CAM": 2,
+    "VIEW_DRIVER": 3,
+    "VIEW_CUSTOM": 4,
+    "VIEW_ANOTHER": 255,
+    # IS_NPL PType: "bit 0: female / bit 1: AI / bit 2: remote"
+    "PTYPE_FEMALE": 1,
+    "PTYPE_AI": 2,
+    "PTYPE_REMOTE": 4,
     # "bits outside the numerical range above"
     "DLF_ENGINE_SEVERE": 0x10000000,
     # OutSimPack.txt: bits for "OutSim Opts"
@@ -544,7 +572,8 @@ def test_defined_constants_match_the_documents():
         module = packets_outsim if name.startswith("OSO_") else packets
         assert getattr(module, name) == value, name
     # Every constant of these families is covered by the table above.
-    for prefix in ("ISF_", "SETF_", "OBH_", "HLVC_", "PIF_", "CIM_", "FLG_"):
+    families = ("ISF_", "SETF_", "OBH_", "HLVC_", "PIF_", "CIM_", "FLG_", "ISS_", "VIEW_", "PTYPE_")
+    for prefix in families:
         assert set(_defined(prefix)) == {n for n in DEFINED_VALUES if n.startswith(prefix)}, prefix
 
 

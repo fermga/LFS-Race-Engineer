@@ -11,6 +11,8 @@ from __future__ import annotations
 import asyncio
 import socket
 import sys
+import threading
+import time
 
 import pytest
 
@@ -24,8 +26,8 @@ from lfs_telemetry.telemetry.live import (
 )
 from lfs_telemetry.telemetry.protocol.insim import InSimVersionError
 from lfs_telemetry.telemetry.protocol.packets import OutGaugePacket, OutSimPacket
-from tests._fake_insim import FakeInSim, is_ver, until
-from tests._wire import cstruct
+from tests._fake_insim import FakeInSim, is_npl, is_sta, is_ver, until
+from tests._wire import TINY, cstruct
 
 OS_MAIN = (
     ("Vector", "AngVel", (0.0, 0.0, 0.5)),
@@ -124,9 +126,19 @@ def warnings_of(caplog) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("second_host", ["127.0.0.1", "0.0.0.0"])
-def test_a_second_listener_on_the_same_port_is_refused(second_host):
-    first = open_udp_listener("127.0.0.1", 0, "OutSim")
+@pytest.mark.parametrize(
+    ("first_host", "second_host"),
+    [
+        ("127.0.0.1", "127.0.0.1"),
+        ("127.0.0.1", "0.0.0.0"),
+        # A capture of a remote LFS, then one of a local LFS: Windows answers
+        # this order with "access denied" (WSAEACCES), not "address in use".
+        ("0.0.0.0", "127.0.0.1"),
+        ("0.0.0.0", "0.0.0.0"),
+    ],
+)
+def test_a_second_listener_on_the_same_port_is_refused(first_host, second_host):
+    first = open_udp_listener(first_host, 0, "OutSim")
     port = first.getsockname()[1]
     try:
         with pytest.raises(UdpPortInUseError, match=rf"UDP port {port} \(OutSim\)") as failure:
@@ -232,11 +244,12 @@ def test_an_outsim_only_stream_keeps_the_pairing_buffer_bounded():
     largest = 0
     for n in range(10_000):
         assert buffer.add_outsim(_outsim(n * 10)) is None
-        largest = max(largest, len(buffer.pending))
+        largest = max(largest, len(buffer))
 
-    assert largest <= 6  # 50 ms of packets 10 ms apart
-    assert buffer.unpaired_outsim == 10_000 - len(buffer.pending)
+    assert largest == buffer.max_pending == 1024  # ten seconds of packets, no more
+    assert buffer.unpaired_outsim == 10_000 - 1024
     assert buffer.unpaired_outgauge == 0
+    assert sorted(buffer.pending)[0] == (10_000 - 1024) * 10  # the newest are the ones kept
 
 
 def test_the_pairing_buffer_is_also_bounded_in_size():
@@ -244,7 +257,7 @@ def test_the_pairing_buffer_is_also_bounded_in_size():
     buffer = _PendingByTime(window_ms=10**9, max_pending=64)
     for n in range(1_000):
         buffer.add_outgauge(_outgauge(n * 10))
-        assert len(buffer.pending) <= 64
+        assert len(buffer) <= 64
     assert sorted(buffer.pending)[0] == (1_000 - 64) * 10  # the newest are the ones kept
     assert buffer.unpaired_outgauge == 1_000 - 64
 
@@ -263,18 +276,66 @@ def test_packets_with_the_same_time_stamp_are_paired_in_either_order():
     assert (buffer.unpaired_outsim, buffer.unpaired_outgauge) == (0, 0)
 
 
-def test_a_partner_that_comes_too_late_is_not_paired():
+@pytest.mark.parametrize("backlog", [30, 150, 1000])
+def test_a_backlog_of_one_stream_waits_for_the_other(backlog):
+    """After a stall the sockets are not read in step.
+
+    The capture loop writes each lap to disk inside the loop, most of a
+    second during which both sockets fill up. One reader then delivers its
+    whole backlog before the other delivers anything. Measuring a packet's
+    age against the newest packet of either stream threw the backlog away
+    (150 + 150 packets gave no pair at all).
+    """
     buffer = _PendingByTime(window_ms=50)
-    buffer.add_outsim(_outsim(100))
+    times = [1_000 + n * 10 for n in range(backlog)]
+    for t in times:
+        assert buffer.add_outsim(_outsim(t)) is None
+    paired = [buffer.add_outgauge(_outgauge(t)) for t in times]
+
+    assert [sample.time_ms for sample in paired if sample is not None] == times
+    assert len(buffer) == 0
+    assert (buffer.unpaired_outsim, buffer.unpaired_outgauge) == (0, 0)
+
+
+def test_a_backlog_read_in_alternating_bursts_loses_nothing():
+    buffer = _PendingByTime(window_ms=50)
+    paired = []
+    for start in range(0, 6_000, 600):  # bursts of 60 packets, OutGauge first
+        burst = range(start, start + 600, 10)
+        paired += [buffer.add_outgauge(_outgauge(t)) for t in burst]
+        paired += [buffer.add_outsim(_outsim(t)) for t in burst]
+    assert sum(sample is not None for sample in paired) == 600
+    assert (buffer.unpaired_outsim, buffer.unpaired_outgauge) == (0, 0)
+
+
+def test_a_packet_is_given_up_when_the_other_stream_has_passed_it():
+    buffer = _PendingByTime(window_ms=50)
+    buffer.add_outsim(_outsim(100))  # its OutGauge partner was lost on the way
     for t in range(110, 200, 10):
         buffer.add_outsim(_outsim(t))
         buffer.add_outgauge(_outgauge(t))
-    assert 100 not in buffer.pending  # gave up waiting: more than 50 ms old
+    assert 100 not in buffer.pending  # OutGauge is at 190: more than 50 ms past it
     assert buffer.unpaired_outsim == 1
 
-    assert buffer.add_outgauge(_outgauge(100)) is None
+    # The other way round: an OutGauge packet whose OutSim partner never came.
+    buffer.add_outgauge(_outgauge(205))
+    for t in range(210, 300, 10):
+        buffer.add_outgauge(_outgauge(t))
+        buffer.add_outsim(_outsim(t))
     assert buffer.pending == {}
     assert buffer.unpaired_outgauge == 1
+
+
+def test_streams_at_different_rates_pair_what_can_be_paired():
+    """OutSim Delay 1 with OutGauge Delay 2: every other OutSim packet has a partner."""
+    buffer = _PendingByTime(window_ms=50)
+    paired = 0
+    for t in range(0, 10_000, 10):
+        buffer.add_outsim(_outsim(t))
+        if t % 20 == 0:
+            paired += buffer.add_outgauge(_outgauge(t)) is not None
+        assert len(buffer) <= 8  # the ones left over do not accumulate
+    assert paired == 500
 
 
 def test_lfs_time_going_back_starts_afresh():
@@ -282,13 +343,37 @@ def test_lfs_time_going_back_starts_afresh():
     buffer = _PendingByTime(window_ms=50)
     for t in (500_000, 500_010, 500_020):
         buffer.add_outsim(_outsim(t))
-    assert len(buffer.pending) == 3
+    assert len(buffer) == 3
 
     assert buffer.add_outsim(_outsim(40)) is None
-    assert list(buffer.pending) == [40]
+    assert list(buffer.pending) == [40]  # nothing of the old clock left to pair by mistake
     assert buffer.unpaired_outsim == 3
     paired = buffer.add_outgauge(_outgauge(40))
     assert paired is not None and paired.time_ms == 40
+
+
+@pytest.mark.parametrize("step_back_ms", [800, 5_000, 2**32 - 3_000])
+def test_pairing_goes_on_after_the_clock_steps_back(step_back_ms):
+    """Both streams restart together, by little or by a lot (or wrap at 2**32)."""
+    buffer = _PendingByTime(window_ms=50)
+    top = 2**32 - 1_000 if step_back_ms > 10_000 else 100_000
+    paired = 0
+    for t in [*range(top - 500, top, 10), *range(top - step_back_ms, top - step_back_ms + 500, 10)]:
+        buffer.add_outsim(_outsim(t % 2**32))
+        paired += buffer.add_outgauge(_outgauge(t % 2**32)) is not None
+    assert paired == 100
+    assert (buffer.unpaired_outsim, buffer.unpaired_outgauge) == (0, 0)
+
+
+def test_a_long_window_keeps_a_partner_that_is_a_second_late():
+    buffer = _PendingByTime(window_ms=3_000)
+    paired = 0
+    for t in range(0, 5_000, 10):
+        buffer.add_outsim(_outsim(t))
+        if t >= 1_200:  # OutGauge runs 1.2 s behind
+            paired += buffer.add_outgauge(_outgauge(t - 1_200)) is not None
+    assert paired == 380
+    assert buffer.unpaired_outsim == 0
 
 
 def test_outsim_without_outgauge_is_reported(caplog, clock):
@@ -298,17 +383,55 @@ def test_outsim_without_outgauge_is_reported(caplog, clock):
             clock.advance(0.01)
             assert live._on_outsim_datagram(outsim_pack2(n * 10)) is None
 
-    assert len(live._buffer.pending) <= 6
+    assert len(live._buffer) == 700
     messages = warnings_of(caplog)
     assert len(messages) == 1  # said once, not for each of the 200 packets after 5 s
-    assert "no sample for 5 s" in messages[0]
+    assert "arriving for 5 s without a single sample" in messages[0]
+    assert "OutSim datagram(s) arrived on port 30000" in messages[0]
     assert "no OutGauge datagram on port 30001" in messages[0]
-    assert "OutGauge Mode" in messages[0]
+    assert "'OutGauge Mode'" in messages[0]
 
-    clock.advance(10.0)
     with caplog.at_level("WARNING", logger=live_module.__name__):
-        live._on_outsim_datagram(outsim_pack2(7_010))
-    assert len(warnings_of(caplog)) == 2  # and again while it lasts, every 10 s
+        for n in range(700, 1_800):  # 11 s more: said again while it lasts, every 10 s
+            clock.advance(0.01)
+            live._on_outsim_datagram(outsim_pack2(n * 10))
+    assert len(warnings_of(caplog)) == 2
+    assert len(live._buffer) == live._buffer.max_pending
+    assert live.unpaired_datagrams == {"OutSim": 1_800 - 1_024, "OutGauge": 0}
+
+
+def test_the_first_datagram_after_a_pause_is_no_cause_for_alarm(caplog, clock):
+    """Back on track after a minute in the garage: a healthy stream, no warning."""
+    live = LiveTelemetry(outsim_port=30000, outgauge_port=30001)
+    with caplog.at_level("WARNING", logger=live_module.__name__):
+        for episode_start in (0, 100_000, 300_000):
+            for n in range(50):
+                time_ms = episode_start + n * 10
+                clock.advance(0.01)
+                assert live._on_outsim_datagram(outsim_pack2(time_ms)) is None
+                assert live._on_outgauge_datagram(outgauge_pack(time_ms)) is not None
+            # LFS sends the last OutSim packet of the stint, then nothing for a while.
+            clock.advance(0.01)
+            live._on_outsim_datagram(outsim_pack2(episode_start + 500))
+            clock.advance(60.0)
+    assert warnings_of(caplog) == []
+
+
+def test_ignored_outsim_is_not_reported_as_missing_or_out_of_step(caplog, clock):
+    """A wrong 'OutSim Opts': one explanation, not two that contradict each other."""
+    live = LiveTelemetry(outsim_port=30000, outgauge_port=30001)
+    with caplog.at_level("WARNING", logger=live_module.__name__):
+        for n in range(600):  # 6 s
+            clock.advance(0.01)
+            live._on_outsim_datagram(bytes(276))
+            live._on_outgauge_datagram(outgauge_pack(n * 10))
+
+    ignored, starved = warnings_of(caplog)
+    assert "OutSim: ignored 1 datagram(s)" in ignored and "276 bytes" in ignored
+    assert "OutGauge datagram(s) wait for a partner" in starved
+    assert "OutSim datagram(s) on port 30000 were ignored" in starved
+    assert "never match" not in starved
+    assert "no OutSim datagram" not in starved
 
 
 # ---------------------------------------------------------------------------
@@ -498,3 +621,113 @@ async def test_a_failed_start_releases_the_udp_ports():
         open_udp_listener("127.0.0.1", live.outsim_port).close()  # ... and are free again
         open_udp_listener("127.0.0.1", live.outgauge_port).close()
         await live.stop()  # harmless after a failed start
+
+
+async def test_a_stall_of_the_consumer_loses_no_sample():
+    """The capture loop blocks for most of a second each time it writes a lap."""
+    count, period_s = 120, 0.005
+    times = [10_000 + n * 10 for n in range(count)]
+    async with LiveTelemetry(outsim_port=0, outgauge_port=0) as live:
+        ports = (live.outsim_port, live.outgauge_port)
+
+        def send_all() -> None:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sender:
+                for time_ms in times:
+                    sender.sendto(outsim_pack2(time_ms), ("127.0.0.1", ports[0]))
+                    sender.sendto(outgauge_pack(time_ms), ("127.0.0.1", ports[1]))
+                    time.sleep(period_s)
+
+        sender_thread = threading.Thread(target=send_all)
+        sender_thread.start()
+        received = []
+        try:
+            async for sample in live.samples():
+                received.append(sample.time_ms)
+                if len(received) == 1:
+                    time.sleep(0.4)  # noqa: ASYNC251 - the point: a blocked event loop
+                if sample.time_ms == times[-1]:
+                    break
+        finally:
+            sender_thread.join()
+
+    assert received == times  # every one, in order
+    assert live.unpaired_datagrams == {"OutSim": 0, "OutGauge": 0}
+
+
+# ---------------------------------------------------------------------------
+# Nothing arrives at all
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def quick_watchdog(monkeypatch):
+    monkeypatch.setattr(live_module, "_SILENCE_CHECK_S", 0.02)
+    monkeypatch.setattr(live_module, "_SILENT_AFTER_S", 0.08)
+
+
+def silence_warnings(caplog) -> list[str]:
+    return [
+        m for m in warnings_of(caplog) if "nothing received" in m or "no OutSim / OutGauge" in m
+    ]
+
+
+async def test_without_insim_total_silence_is_reported_once(caplog, quick_watchdog):
+    with caplog.at_level("WARNING", logger=live_module.__name__):
+        async with LiveTelemetry(outsim_port=0, outgauge_port=0) as live:
+            await until(lambda: silence_warnings(caplog))
+            await asyncio.sleep(0.3)  # it does not repeat itself
+            (message,) = silence_warnings(caplog)
+            assert f"nothing received on 127.0.0.1 (OutSim port {live.outsim_port}" in message
+            assert "'OutSim Mode' and 'OutGauge Mode' must be 1 or 2" in message
+            assert "internal view" in message
+
+
+async def test_datagrams_that_arrive_keep_the_watchdog_quiet(caplog, quick_watchdog):
+    with caplog.at_level("WARNING", logger=live_module.__name__):
+        async with LiveTelemetry(outsim_port=0, outgauge_port=0) as live:
+            for n in range(20):
+                send_udp(live.outsim_port, outsim_pack2(n * 10))
+                send_udp(live.outgauge_port, outgauge_pack(n * 10))
+                await asyncio.sleep(0.02)
+            # Without InSim a later silence (the garage) is not known to be wrong.
+            await asyncio.sleep(0.3)
+    assert silence_warnings(caplog) == []
+
+
+@pytest.mark.parametrize(
+    ("flags", "in_game_cam", "expected"),
+    [
+        (1, 3, True),  # ISS_GAME, VIEW_DRIVER: LFS must be sending
+        (1, 4, True),  # VIEW_CUSTOM
+        (1, 0, False),  # VIEW_FOLLOW: an external view, nothing is sent
+        (1 | 4, 3, False),  # ISS_PAUSED
+        (1 | 2, 3, False),  # ISS_REPLAY
+        (1 | 8, 3, False),  # ISS_SHIFTU: free view
+        (256, 3, False),  # ISS_FRONT_END: the entry screen
+    ],
+)
+async def test_with_insim_silence_is_reported_only_when_lfs_should_be_sending(
+    caplog, quick_watchdog, flags, in_game_cam, expected
+):
+    on_tiny = {
+        TINY["TINY_SST"]: lambda req_i: [
+            is_sta(req_i=req_i, view_plid=1, flags=flags, in_game_cam=in_game_cam)
+        ],
+        TINY["TINY_NPL"]: lambda req_i: [is_npl(1, req_i=req_i)],
+    }
+    async with FakeInSim(on_tiny=on_tiny) as lfs:
+        live = LiveTelemetry(
+            outsim_port=0, outgauge_port=0, insim_host="127.0.0.1", insim_port=lfs.port
+        )
+        with caplog.at_level("WARNING", logger=live_module.__name__):
+            async with live:
+                ctx = live.race_context
+                await until(lambda: ctx.state_flags == flags and 1 in ctx.players)
+                if expected:
+                    await until(lambda: silence_warnings(caplog))
+                await asyncio.sleep(0.3)
+    messages = silence_warnings(caplog)
+    assert len(messages) == (1 if expected else 0)
+    if expected:
+        assert "InSim shows the car on track in an internal view" in messages[0]
+        assert "--bind-host 0.0.0.0" in messages[0]

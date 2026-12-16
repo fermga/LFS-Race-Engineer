@@ -278,6 +278,10 @@ class RaceContext:
     qual_minutes: int | None = None
     race_in_progress: int | None = None
     view_player_id: int | None = None
+    # From IS_STA: the ISS_* state flags (in game, replay, paused, free view
+    # ...) and the camera selected in game (VIEW_*).
+    state_flags: int | None = None
+    in_game_cam: int | None = None
     # Session facts from IS_RST. The client asks for one at connect (TINY_RST),
     # so they are known without waiting for the next race start.
     host_flags: int | None = None  # HOSTF_* race rules
@@ -430,6 +434,8 @@ class RaceContext:
         self.track = packet.track
         self.weather = packet.weather
         self.wind = packet.wind
+        self.state_flags = packet.flags
+        self.in_game_cam = packet.in_game_cam
         # IS_STA arrives before the car is on track during the
         # initial InSim handshake — ViewPLID is 0 then. Don't let
         # that zero clobber a real PLID we may already have

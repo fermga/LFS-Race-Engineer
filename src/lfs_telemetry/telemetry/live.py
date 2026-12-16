@@ -39,11 +39,19 @@ from .constants import (
 )
 from .protocol.insim import InSimClient, RaceContext
 from .protocol.packets import (
+    ISS_FRONT_END,
+    ISS_GAME,
+    ISS_PAUSED,
+    ISS_REPLAY,
+    ISS_SHIFTU,
     OSO_ALL,
     OUTGAUGE_SIZE,
     OUTGAUGE_SIZE_WITH_ID,
     OUTSIM_SIZE,
     OUTSIM_SIZE_WITH_ID,
+    PTYPE_REMOTE,
+    VIEW_CUSTOM,
+    VIEW_DRIVER,
     OutGaugePacket,
     OutSimPack2,
     OutSimPacket,
@@ -68,21 +76,45 @@ _WARN_INTERVAL_S = 10.0
 # Seconds of datagrams arriving without a single fused sample before the
 # listener says so.
 _STARVED_AFTER_S = 5.0
-# LFS time going back by more than this (ms) is a new clock, not a late packet.
-_TIME_REWIND_MS = 1000
+# A pause this long between two datagrams means LFS had stopped sending (the
+# garage, a pause, an external view) and has started again.
+_STREAM_GAP_S = 1.0
+# How often the listener checks that datagrams arrive at all, and how long
+# their absence must last, while LFS should be sending, before it says so.
+_SILENCE_CHECK_S = 5.0
+_SILENT_AFTER_S = 15.0
 
-# bind() errors that mean "somebody else has this port".
-_IN_USE_ERRNOS = frozenset(
-    code
-    for code in (
-        errno.EADDRINUSE,
-        getattr(errno, "WSAEADDRINUSE", None),
-        # Windows answers "access denied" when the other socket holds the
-        # port exclusively, and for ports in a range reserved by the system.
-        getattr(errno, "WSAEACCES", None),
-    )
-    if code is not None
-)
+
+def _port_in_use(exc: OSError) -> bool:
+    """Whether a ``bind()`` error means that somebody else holds the port."""
+    if exc.errno == errno.EADDRINUSE:
+        return True
+    # Windows: WSAEADDRINUSE (10048), and WSAEACCES (10013) when the other
+    # socket holds the port exclusively or on every address. Python reports
+    # the latter as errno EACCES, so it has to be told by its Windows code.
+    return getattr(exc, "winerror", None) in (10048, 10013)
+
+
+def _telemetry_expected(context: RaceContext) -> bool:
+    """Whether LFS, by what InSim says, is sending OutSim / OutGauge now.
+
+    InSim.txt: "The user's car in multiplayer or the viewed car in single
+    player or single player replay can output data to an external program
+    while in VIEW_DRIVER or VIEW_CUSTOM". Replays and pauses are left out:
+    whether anything is sent then depends on settings InSim does not show.
+    """
+    flags = context.state_flags
+    if not context.connected or flags is None or not flags & ISS_GAME:
+        return False
+    if flags & (ISS_REPLAY | ISS_PAUSED | ISS_SHIFTU | ISS_FRONT_END):
+        return False
+    if context.in_game_cam not in (VIEW_DRIVER, VIEW_CUSTOM):
+        return False
+    plid = context.view_player_id
+    player = context.players.get(plid) if plid is not None else None
+    if player is None or player.player_type & PTYPE_REMOTE:
+        return False
+    return plid not in context.tele_pits
 
 
 class UdpPortInUseError(OSError):
@@ -113,7 +145,7 @@ def open_udp_listener(host: str, port: int, purpose: str = "UDP") -> socket.sock
         sock.setblocking(False)
     except OSError as exc:
         sock.close()
-        if exc.errno in _IN_USE_ERRNOS:
+        if _port_in_use(exc):
             failure: OSError = UdpPortInUseError(
                 f"UDP port {port} ({purpose}) on {host} is already in use: is another "
                 f"capture, or another program that listens to {purpose}, running? ({exc})"
@@ -187,86 +219,133 @@ class _PendingByTime:
     """Join buffer that pairs OutSim and OutGauge packets by LFS ``time_ms``.
 
     A packet waits here until the packet of the other stream with the same
-    time stamp arrives. It waits for ``window_ms`` of LFS time at most,
-    measured against the newest time stamp seen on either stream, and the
-    buffer never holds more than ``max_pending`` packets. A stream that
-    never comes (OutGauge switched off, a wrong port) therefore costs a few
-    kilobytes, not a gigabyte per hour, and is counted in ``unpaired_*``.
+    time stamp arrives. Each stream delivers its packets in order, so a
+    waiting packet is given up when the *other* stream has moved
+    ``window_ms`` past its time stamp: its partner can no longer come.
+
+    The comparison is with the other stream, not with the newest packet of
+    either, because the two sockets are not read in step. After a stall of
+    the consumer (writing a lap to disk takes most of a second) one stream
+    can deliver its whole backlog before the other delivers anything, and
+    all of it must be kept for the partners that follow.
+
+    When a stream is missing altogether (OutGauge switched off, a wrong
+    port) nothing ever moves past the waiting packets, and ``max_pending``
+    bounds each side instead, oldest dropped first. It holds the backlog of
+    a ten second stall at 100 Hz; a missing stream then costs about 3 MB,
+    not a gigabyte per hour. What is dropped is counted in
+    ``unpaired_outsim`` / ``unpaired_outgauge``.
     """
 
     window_ms: int = 50
-    max_pending: int = 64
-    pending: dict[int, TelemetrySample] = field(default_factory=dict)
+    max_pending: int = 1024
     # Packets dropped without ever meeting their partner, per stream.
     unpaired_outsim: int = 0
     unpaired_outgauge: int = 0
-    _newest_ms: int | None = None
+    # Waiting packets by time stamp: OutSim waiting for OutGauge, and the
+    # reverse. Each is in arrival order, which is time order.
+    _outsim: dict[int, TelemetrySample] = field(default_factory=dict)
+    _outgauge: dict[int, TelemetrySample] = field(default_factory=dict)
+    # Time stamp of the last packet of each stream.
+    _last_outsim_ms: int | None = None
+    _last_outgauge_ms: int | None = None
+
+    @property
+    def pending(self) -> dict[int, TelemetrySample]:
+        """Every waiting packet by time stamp (a copy, for inspection)."""
+        return {**self._outsim, **self._outgauge}
+
+    def __len__(self) -> int:
+        return len(self._outsim) + len(self._outgauge)
 
     def add_outsim(self, pkt: OutSimPacket) -> TelemetrySample | None:
-        sample = self._slot(pkt.time_ms)
-        sample.outsim = pkt
-        return self._release(sample)
+        return self._add_outsim(pkt, None)
 
     def add_outsim2(self, pkt: OutSimPack2, basic: OutSimPacket) -> TelemetrySample | None:
-        sample = self._slot(basic.time_ms)
+        return self._add_outsim(basic, pkt)
+
+    def _add_outsim(self, basic: OutSimPacket, pkt2: OutSimPack2 | None) -> TelemetrySample | None:
+        time_ms = basic.time_ms
+        if self._went_back(self._last_outsim_ms, time_ms):
+            self._drop_old_clock(time_ms)
+        self._last_outsim_ms = time_ms
+        sample = self._outgauge.pop(time_ms, None)
+        paired = sample is not None
+        if sample is None:
+            sample = self._outsim[time_ms] = TelemetrySample(time_ms)
         sample.outsim = basic
-        sample.outsim2 = pkt
-        return self._release(sample)
+        sample.outsim2 = pkt2
+        # OutSim is at time_ms: an OutGauge packet that still waits for an
+        # OutSim one from more than the window before will never get it.
+        self.unpaired_outgauge += self._give_up(self._outgauge, time_ms - self.window_ms)
+        self.unpaired_outsim += self._cap(self._outsim)
+        return sample if paired else None
 
     def add_outgauge(self, pkt: OutGaugePacket) -> TelemetrySample | None:
-        sample = self._slot(pkt.time_ms)
+        time_ms = pkt.time_ms
+        if self._went_back(self._last_outgauge_ms, time_ms):
+            self._drop_old_clock(time_ms)
+        self._last_outgauge_ms = time_ms
+        sample = self._outsim.pop(time_ms, None)
+        paired = sample is not None
+        if sample is None:
+            sample = self._outgauge[time_ms] = TelemetrySample(time_ms)
         sample.outgauge = pkt
-        return self._release(sample)
+        self.unpaired_outsim += self._give_up(self._outsim, time_ms - self.window_ms)
+        self.unpaired_outgauge += self._cap(self._outgauge)
+        return sample if paired else None
 
     def clear(self) -> None:
         """Forget what is waiting (it is not counted as unpaired)."""
-        self.pending.clear()
-        self._newest_ms = None
+        self._outsim.clear()
+        self._outgauge.clear()
+        self._last_outsim_ms = None
+        self._last_outgauge_ms = None
 
-    def _slot(self, time_ms: int) -> TelemetrySample:
-        newest = self._newest_ms
-        if newest is None or time_ms > newest:
-            self._newest_ms = time_ms
-        elif newest - time_ms > _TIME_REWIND_MS:
-            # LFS time went back: a new session, a replay rewound, or the
-            # counter wrapped. What is waiting belongs to the old clock and
-            # can never be paired.
-            self._drop(list(self.pending))
-            self._newest_ms = time_ms
-        sample = self.pending.get(time_ms)
-        if sample is None:
-            sample = self.pending[time_ms] = TelemetrySample(time_ms)
-        return sample
+    def _went_back(self, last_ms: int | None, time_ms: int) -> bool:
+        """Whether a stream's clock restarted (a new session, a wrap at 2**32).
 
-    def _release(self, sample: TelemetrySample) -> TelemetrySample | None:
-        complete = sample.is_complete
-        if complete:
-            self.pending.pop(sample.time_ms, None)
-        # Evict on every packet, not only when a pair completes: when one
-        # stream is missing no pair ever does.
-        self._evict()
-        return sample if complete else None
+        A packet that is merely late or out of order is a few milliseconds
+        behind the one before; more than the window behind is a new clock.
+        """
+        return last_ms is not None and last_ms - time_ms > self.window_ms
 
-    def _evict(self) -> None:
-        newest = self._newest_ms
-        if newest is None or not self.pending:
-            return
-        cutoff = newest - self.window_ms
-        doomed = [t for t in self.pending if t < cutoff]
-        excess = len(self.pending) - len(doomed) - self.max_pending
-        if excess > 0:
-            doomed.extend(sorted(t for t in self.pending if t >= cutoff)[:excess])
-        self._drop(doomed)
+    def _drop_old_clock(self, time_ms: int) -> None:
+        """Drop what waits with a time stamp ahead of a restarted clock.
 
-    def _drop(self, times: list[int]) -> None:
-        for t in times:
-            sample = self.pending.pop(t, None)
-            if sample is None:
-                continue
-            if sample.outsim is not None:
-                self.unpaired_outsim += 1
-            else:
-                self.unpaired_outgauge += 1
+        Those packets belong to the old clock. Their partners will never
+        come, and left in place they would be paired with packets of the new
+        clock when it reaches the same value.
+        """
+        limit = time_ms + self.window_ms
+        ahead = [t for t in self._outsim if t > limit]
+        for t in ahead:
+            del self._outsim[t]
+        self.unpaired_outsim += len(ahead)
+        ahead = [t for t in self._outgauge if t > limit]
+        for t in ahead:
+            del self._outgauge[t]
+        self.unpaired_outgauge += len(ahead)
+
+    @staticmethod
+    def _give_up(side: dict[int, TelemetrySample], before_ms: int) -> int:
+        """Drop the packets of ``side`` older than ``before_ms``; count them."""
+        dropped = 0
+        while side:
+            oldest = next(iter(side))
+            if oldest >= before_ms:
+                break
+            del side[oldest]
+            dropped += 1
+        return dropped
+
+    def _cap(self, side: dict[int, TelemetrySample]) -> int:
+        """Keep ``side`` within ``max_pending``, oldest dropped first."""
+        dropped = 0
+        while len(side) > self.max_pending:
+            del side[next(iter(side))]
+            dropped += 1
+        return dropped
 
 
 class LiveTelemetry:
@@ -287,6 +366,12 @@ class LiveTelemetry:
     (:class:`~lfs_telemetry.telemetry.protocol.insim.InSimVersionError`
     after a reconnection). A lost InSim connection is not such a failure:
     the client reconnects and ``race_context.connected`` tells the state.
+
+    Whatever keeps samples from being produced is logged as a warning, at
+    most every 10 s: datagrams of a size that cannot be decoded
+    (``ignored_datagrams``), datagrams that arrive without ever pairing
+    (``unpaired_datagrams``), and no datagram at all while LFS should be
+    sending.
     """
 
     def __init__(
@@ -333,18 +418,29 @@ class LiveTelemetry:
         self._sockets: list[socket.socket] = []
         self._insim: InSimClient | None = None
         self._failure: BaseException | None = None
-        # Bookkeeping of the rate-limited warnings.
+        # Bookkeeping of the rate-limited warnings (monotonic clock).
         self._ignored_unreported: dict[str, int] = {"OutSim": 0, "OutGauge": 0}
         self._last_ignored_warning: dict[str, float] = {}
-        self._received_since_sample: dict[str, int] = {"OutSim": 0, "OutGauge": 0}
-        # When the last sample was fused (or, before the first one, when the
-        # listeners started), on the monotonic clock.
-        self._last_sample_t: float | None = None
+        self._started_t = 0.0
+        self._last_datagram_t: float | None = None
+        # A run of datagrams that gave no sample: when it began and what came
+        # in it. A fused sample ends it, and so does a pause in the arrivals.
+        self._run_started_t: float | None = None
+        self._run_usable: dict[str, int] = {"OutSim": 0, "OutGauge": 0}
+        self._run_ignored: dict[str, int] = {"OutSim": 0, "OutGauge": 0}
         self._last_starved_warning_t: float | None = None
 
     @property
     def race_context(self) -> RaceContext | None:
         return self._insim.context if self._insim is not None else None
+
+    @property
+    def unpaired_datagrams(self) -> dict[str, int]:
+        """Datagrams dropped because their partner never came, per stream."""
+        return {
+            "OutSim": self._buffer.unpaired_outsim,
+            "OutGauge": self._buffer.unpaired_outgauge,
+        }
 
     # -- lifecycle ----------------------------------------------------------
 
@@ -392,18 +488,20 @@ class LiveTelemetry:
         if stale:
             _LOG.info("[udp] discarded %d datagram(s) received before the capture started", stale)
         self._buffer.clear()
-        self._last_sample_t = time.monotonic()
+        self._started_t = time.monotonic()
         self._spawn(self._read_outsim(outsim_sock), "OutSim reader")
         self._spawn(self._read_outgauge(outgauge_sock), "OutGauge reader")
+        self._spawn(self._watch_silence(), "silence watchdog")
         if self._insim is not None:
             self._spawn(self._insim.wait_closed(), "InSim client")
 
     async def stop(self) -> None:
         tasks, self._tasks = self._tasks, []
-        for task in tasks:
-            task.cancel()
-        if tasks:
-            await asyncio.wait(tasks)
+        pending = {task for task in tasks if not task.done()}
+        while pending:  # cancel until they have ended: see InSimClient.stop()
+            for task in pending:
+                task.cancel()
+            _, pending = await asyncio.wait(pending, timeout=1.0)
         sockets, self._sockets = self._sockets, []
         for sock in sockets:
             sock.close()
@@ -486,15 +584,29 @@ class LiveTelemetry:
     async def _emit(self, sample: TelemetrySample) -> None:
         if self._insim is not None:
             sample.race_context = self._insim.context
-        self._last_sample_t = time.monotonic()
-        self._received_since_sample["OutSim"] = 0
-        self._received_since_sample["OutGauge"] = 0
+        self._end_run()
         await self._queue.put(sample)
+
+    def _arrived(self) -> float:
+        """Note the arrival of a datagram, usable or not; return the time."""
+        now = time.monotonic()
+        last = self._last_datagram_t
+        if last is not None and now - last > _STREAM_GAP_S:
+            # LFS is sending again after a pause: what did not pair before
+            # it says nothing about now.
+            self._end_run()
+        self._last_datagram_t = now
+        return now
+
+    def _end_run(self) -> None:
+        self._run_started_t = None
+        for counts in (self._run_usable, self._run_ignored):
+            counts["OutSim"] = counts["OutGauge"] = 0
 
     def _on_outsim_datagram(self, data: bytes) -> TelemetrySample | None:
         """Decode one OutSim datagram; return the fused sample it completes."""
         size = len(data)
-        self._received_since_sample["OutSim"] += 1
+        now = self._arrived()
         sample: TelemetrySample | None = None
         # The extended layout first: with Opts such as 0x0d or 0x0e it is 68
         # bytes long, like a basic packet with an ID, but laid out differently.
@@ -514,20 +626,22 @@ class LiveTelemetry:
         else:
             self._ignore("OutSim", size)
             return None
+        self._run_usable["OutSim"] += 1
         if sample is None:
-            self._check_starved()
+            self._check_starved(now)
         return sample
 
     def _on_outgauge_datagram(self, data: bytes) -> TelemetrySample | None:
         """Decode one OutGauge datagram; return the fused sample it completes."""
         size = len(data)
-        self._received_since_sample["OutGauge"] += 1
+        now = self._arrived()
         if size not in (OUTGAUGE_SIZE, OUTGAUGE_SIZE_WITH_ID):
             self._ignore("OutGauge", size)
             return None
         sample = self._buffer.add_outgauge(OutGaugePacket.parse(data))
+        self._run_usable["OutGauge"] += 1
         if sample is None:
-            self._check_starved()
+            self._check_starved(now)
         return sample
 
     def _expected_sizes(self, stream: str) -> str:
@@ -548,6 +662,7 @@ class LiveTelemetry:
         """
         self.ignored_datagrams[stream] += 1
         self._ignored_unreported[stream] += 1
+        self._run_ignored[stream] += 1
         now = time.monotonic()
         last = self._last_ignored_warning.get(stream)
         if last is not None and now - last < _WARN_INTERVAL_S:
@@ -572,43 +687,112 @@ class LiveTelemetry:
             hint,
         )
 
-    def _check_starved(self) -> None:
+    def _check_starved(self, now: float) -> None:
         """Say so when datagrams keep arriving but none can be paired.
 
         The usual cause is one stream missing altogether (OutGauge Mode 0,
         or a different port in cfg.txt), which used to give an empty capture
-        with no hint of why.
+        with no hint of why. What counts is how long datagrams have been
+        arriving without a sample, not how long ago the last sample was:
+        after a pause in the garage the first datagram is no cause for alarm.
         """
-        now = time.monotonic()
-        if self._last_sample_t is None:
-            self._last_sample_t = now
-        quiet_s = now - self._last_sample_t
-        last_warning = self._last_starved_warning_t
-        if quiet_s < _STARVED_AFTER_S:
+        if self._run_started_t is None:
+            self._run_started_t = now
             return
+        waited_s = now - self._run_started_t
+        if waited_s < _STARVED_AFTER_S:
+            return
+        last_warning = self._last_starved_warning_t
         if last_warning is not None and now - last_warning < _WARN_INTERVAL_S:
             return
         self._last_starved_warning_t = now
-        outsim_n = self._received_since_sample["OutSim"]
-        outgauge_n = self._received_since_sample["OutGauge"]
-        if outgauge_n == 0:
-            detail = (
-                f"{outsim_n} OutSim datagram(s) arrived on port {self.outsim_port} but no OutGauge "
-                f"datagram on port {self.outgauge_port}: check 'OutGauge Mode', 'OutGauge IP' "
-                "and 'OutGauge Port' in cfg.txt"
+        _LOG.warning(
+            "[udp] datagrams have been arriving for %.0f s without a single sample: %s",
+            waited_s,
+            self._starved_detail(),
+        )
+
+    def _starved_detail(self) -> str:
+        usable, ignored = self._run_usable, self._run_ignored
+        ports = {"OutSim": self.outsim_port, "OutGauge": self.outgauge_port}
+        for missing, present in (("OutGauge", "OutSim"), ("OutSim", "OutGauge")):
+            if usable[missing]:
+                continue
+            if ignored[missing]:
+                return (
+                    f"{usable[present]} {present} datagram(s) wait for a partner, but all "
+                    f"{ignored[missing]} {missing} datagram(s) on port {ports[missing]} were "
+                    "ignored (see the warning about them)"
+                )
+            return (
+                f"{usable[present]} {present} datagram(s) arrived on port {ports[present]} but "
+                f"no {missing} datagram on port {ports[missing]}: check '{missing} Mode', "
+                f"'{missing} IP' and '{missing} Port' in cfg.txt"
             )
-        elif outsim_n == 0:
-            detail = (
-                f"{outgauge_n} OutGauge datagram(s) arrived on port {self.outgauge_port} but no "
-                f"OutSim datagram on port {self.outsim_port}: check 'OutSim Mode', 'OutSim IP' "
-                "and 'OutSim Port' in cfg.txt"
+        return (
+            f"{usable['OutSim']} OutSim and {usable['OutGauge']} OutGauge datagram(s) arrived "
+            "but their time stamps never match: 'OutSim Delay' and 'OutGauge Delay' in "
+            "cfg.txt must be equal"
+        )
+
+    async def _watch_silence(self) -> None:
+        """Say so when LFS should be sending and nothing arrives at all.
+
+        The checks above can only speak when datagrams come. When none does
+        (OutSim / OutGauge Mode 0, another IP or port in cfg.txt, or LFS
+        sending to an address this listener is not bound to) the capture
+        would stay empty without a word. With InSim the listener knows when
+        the car is on track in an internal view, which is when LFS sends;
+        without InSim it can only note that nothing came since the start.
+        Said once per silence: datagrams arriving re-arm it.
+        """
+        expected_since: float | None = None
+        reported = False
+        where = (
+            f"{self.bind_host} (OutSim port {self.outsim_port}, OutGauge port {self.outgauge_port})"
+        )
+        settings = (
+            "in cfg.txt 'OutSim Mode' and 'OutGauge Mode' must be 1 or 2, and 'OutSim IP' / "
+            "'OutGauge IP' and the two ports must point here"
+        )
+        while True:
+            await asyncio.sleep(_SILENCE_CHECK_S)
+            now = time.monotonic()
+            last = self._last_datagram_t
+            if last is not None and now - last < _SILENT_AFTER_S:
+                expected_since, reported = None, False
+                continue
+            if reported:
+                continue
+            context = self._insim.context if self._insim is not None else None
+            if context is None:
+                if last is not None or now - self._started_t < _SILENT_AFTER_S:
+                    continue  # they did arrive once: the settings are right
+                reported = True
+                _LOG.warning(
+                    "[udp] nothing received on %s in the first %.0f s. LFS sends only while "
+                    "you drive in an internal view; %s.",
+                    where,
+                    now - self._started_t,
+                    settings,
+                )
+                continue
+            if not _telemetry_expected(context):
+                expected_since = None
+                continue
+            if expected_since is None:
+                expected_since = now
+            if now - expected_since < _SILENT_AFTER_S:
+                continue
+            reported = True
+            _LOG.warning(
+                "[udp] InSim shows the car on track in an internal view, but no OutSim / "
+                "OutGauge datagram has arrived on %s for %.0f s: %s. If LFS sends to another "
+                "address of this machine, listen on all of them (--bind-host 0.0.0.0).",
+                where,
+                now - expected_since,
+                settings,
             )
-        else:
-            detail = (
-                f"{outsim_n} OutSim and {outgauge_n} OutGauge datagram(s) arrived but their time "
-                "stamps never match: 'OutSim Delay' and 'OutGauge Delay' in cfg.txt must be equal"
-            )
-        _LOG.warning("[udp] no sample for %.0f s: %s", quiet_s, detail)
 
 
 def _outsim2_to_basic(pkt2: OutSimPack2) -> OutSimPacket | None:

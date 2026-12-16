@@ -46,15 +46,23 @@ def is_tiny(sub_t: int, *, req_i: int = 0) -> bytes:
     )
 
 
-def is_sta(*, req_i: int = 0, track: bytes = b"BL1", view_plid: int = 0, race_in_prog: int = 1):
+def is_sta(
+    *,
+    req_i: int = 0,
+    track: bytes = b"BL1",
+    view_plid: int = 0,
+    race_in_prog: int = 1,
+    flags: int = 1,  # ISS_GAME
+    in_game_cam: int = 3,  # VIEW_DRIVER
+):
     return insim_packet(
         ("byte", "Size", 28 // 4),
         ("byte", "Type", ISP["ISP_STA"]),
         ("byte", "ReqI", req_i),
         ("byte", "Zero", 0),
         ("float", "ReplaySpeed", 1.0),
-        ("word", "Flags", 1),  # ISS_GAME
-        ("byte", "InGameCam", 3),
+        ("word", "Flags", flags),
+        ("byte", "InGameCam", in_game_cam),
         ("byte", "ViewPLID", view_plid),
         ("byte", "NumP", 1),
         ("byte", "NumConns", 1),
