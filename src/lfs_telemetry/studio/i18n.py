@@ -264,7 +264,27 @@ _ES: dict[str, str] = {
     "<b>{n}</b> lap(s) \u00b7 <b>{secs}</b> sectors ({src}) "
     "\u00b7 theoretical best <b>{best} s</b>": "<b>{n}</b> vuelta(s) \u00b7 <b>{secs}</b> sectores ({src}) "
     "\u00b7 mejor te\u00f3rica <b>{best} s</b>",
+    "Not shown (no complete set of sector times): {laps}": "No se muestran (sin todos los "
+    "tiempos de sector): {laps}",
     # --- Stint tab ----------------------------------------------------
+    "<b>{n}</b> lap(s) \u2014 {car} @ {track}": "<b>{n}</b> vuelta(s) \u2014 {car} en {track}",
+    "{n} from a standing start (not in the averages)": "{n} con salida parada (fuera de las medias)",
+    "best <b>{time}</b>": "mejor <b>{time}</b>",
+    "mean {time}": "media {time}",
+    "theoretical {time}": "te\u00f3rica {time}",
+    " (gap {gap})": " (diferencia {gap})",
+    "drop-off {slope} s/lap": "ca\u00edda de ritmo {slope} s/vuelta",
+    "fuel total <b>{total:.2f}</b> %": "combustible total <b>{total:.2f}</b> %",
+    "avg {mean:.2f} %/lap": "media {mean:.2f} %/vuelta",
+    "\u2248{laps:.1f} laps left": "quedan \u2248{laps:.1f} vueltas",
+    "peak long {g:.2f} g": "pico long. {g:.2f} g",
+    "peak lat {g:.2f} g": "pico lat. {g:.2f} g",
+    "top {speed:.1f} km/h": "m\u00e1x. {speed:.1f} km/h",
+    "\U0001f527 pit \u00d7<b>{n}</b> ({laps})": "\U0001f527 boxes \u00d7<b>{n}</b> ({laps})",
+    "PIT": "BOXES",
+    "tyres \u0394\u00b0C (last \u2212 first):": "neum\u00e1ticos \u0394\u00b0C (\u00faltima \u2212 primera):",
+    "grip avg / trend:": "agarre medio / tendencia:",
+    "{slope:+.2f}/lap": "{slope:+.2f}/vuelta",
     "Lap times": "Tiempos por vuelta",
     "Fuel": "Combustible",
     "Tyre temp end-of-lap": "Temperatura de neum\u00e1ticos fin de vuelta",

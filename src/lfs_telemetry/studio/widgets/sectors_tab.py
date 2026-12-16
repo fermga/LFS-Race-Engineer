@@ -6,23 +6,34 @@ the sector decomposition via :func:`telemetry.sectors.lap_sectors`.
 
 Sector boundaries source (in order of preference):
 
-1. InSim per-lap geometric splits, when at least two laps agree on the
-   distance offsets (``insim_split_distances_m``).
-2. Uniform 3-equal sectors (``n_equal=3``).
+1. InSim per-lap geometric splits (``insim_split_distances_m``), when
+   more than half of the selected laps have the same number of them; the
+   boundaries are the median over those laps.
+2. Uniform 3-equal sectors (``n_equal=3``), each lap split into thirds
+   of its own length.
 
 The view shows:
 
 * a header line per lap with sector times (best sector in bold) plus
-  the theoretical-best sector sum across the stint,
+  the theoretical-best sector sum across the selection,
 * a grouped bar chart (one bar per sector × lap) with one stable colour
   per sector,
 * a thin dashed line per sector marking the best time in that sector
-  across the stint.
+  across the selection.
+
+Laps are labelled with :func:`.stint_tab.lap_numbers`, the same numbers
+the Stint tab uses. A lap that does not cover every sector (a partial
+lap) is left out and named in the header: its shorter last sector would
+otherwise pass for the best one.
 """
 
 from __future__ import annotations
 
 import contextlib
+import logging
+from collections import Counter
+from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -38,6 +49,9 @@ from ..models import LapLoader
 from ..signals import SignalBus
 from ..theme import MUTED_COLOR, PANEL_COLOR, TEXT_COLOR
 from ._format import format_finite
+from .stint_tab import lap_numbers
+
+LOG = logging.getLogger(__name__)
 
 # Stable per-sector colours (cycled if more than 6 sectors).
 _SECTOR_COLORS = (
@@ -48,10 +62,131 @@ _SECTOR_COLORS = (
     "#c58bff",
     "#ffe066",
 )
+_BEST_COLOR = "#7ed957"
+# Sectors used when the laps carry no InSim splits.
+_UNIFORM_SECTORS = 3
 
 
 def _fmt_s(v: float) -> str:
     return format_finite(v, digits=3)
+
+
+def shared_boundaries(laps: Sequence[LapTelemetry]) -> list[float] | None:
+    """Sector boundaries (m from the line) common to ``laps``, if they have any.
+
+    The laps vote with their InSim split distances: the boundaries are
+    the median over the laps that have the most common number of splits,
+    provided those laps are more than half of the selection. A lap cut
+    short (fewer splits) therefore does not decide for the others.
+    ``None`` means "no usable splits": the caller falls back to equal
+    sectors.
+    """
+    per_lap = [splits for splits in (insim_split_distances_m(lap) for lap in laps) if splits]
+    if not per_lap:
+        return None
+    count, _votes = Counter(len(splits) for splits in per_lap).most_common(1)[0]
+    agreeing = [splits for splits in per_lap if len(splits) == count]
+    if 2 * len(agreeing) <= len(laps):
+        return None
+    return [float(x) for x in np.median(np.array(agreeing, dtype=float), axis=0)]
+
+
+@dataclass(frozen=True)
+class SectorTable:
+    """Sector times of the laps that cover every sector.
+
+    Attributes
+    ----------
+    numbers:
+        The number each row's lap is shown with (see ``lap_numbers``).
+    times:
+        Seconds, one row per lap and one column per sector.
+    best:
+        Fastest time of each sector over the rows.
+    from_insim:
+        True when the boundaries are the InSim splits, False for equal
+        sectors.
+    skipped:
+        Numbers of the selected laps that are not in the table: no
+        usable distance or time, or not every sector covered.
+    """
+
+    numbers: list[int]
+    times: np.ndarray
+    best: np.ndarray
+    from_insim: bool
+    skipped: list[int]
+
+    @property
+    def theoretical_best_s(self) -> float:
+        """Sum of the best sectors."""
+        return float(np.nansum(self.best))
+
+
+def sector_table(laps: Sequence[LapTelemetry]) -> SectorTable | None:
+    """Split ``laps`` into sectors; ``None`` when no lap can be split."""
+    boundaries = shared_boundaries(laps)
+    expected = len(boundaries) + 1 if boundaries else _UNIFORM_SECTORS
+    rows: list[list[float]] = []
+    kept: list[int] = []
+    skipped: list[int] = []
+    for number, lap in zip(lap_numbers(laps), laps, strict=True):
+        try:
+            sectors = lap_sectors(lap, boundaries_m=boundaries, n_equal=_UNIFORM_SECTORS)
+        except Exception:
+            LOG.warning("lap %s could not be split into sectors", number, exc_info=True)
+            sectors = []
+        if len(sectors) != expected:
+            skipped.append(number)
+            continue
+        rows.append([sector.time_s for sector in sectors])
+        kept.append(number)
+    if not rows:
+        return None
+    times = np.array(rows, dtype=float)
+    # Best per sector across the laps; NaN where no lap has a time.
+    masked = np.where(np.isfinite(times), times, np.inf)
+    best = masked.min(axis=0)
+    best[~np.isfinite(best)] = np.nan
+    return SectorTable(
+        numbers=kept,
+        times=times,
+        best=best,
+        from_insim=bool(boundaries),
+        skipped=skipped,
+    )
+
+
+def sectors_summary_html(table: SectorTable) -> str:
+    """The header of the tab: totals, then one line per lap."""
+    n_laps, n_sectors = table.times.shape
+    source = tr("InSim splits") if table.from_insim else tr("uniform ×{n}").format(n=n_sectors)
+    lines = [
+        tr(
+            "<b>{n}</b> lap(s) · <b>{secs}</b> sectors ({src}) · theoretical best <b>{best} s</b>",
+        ).format(
+            n=n_laps,
+            secs=n_sectors,
+            src=source,
+            best=_fmt_s(table.theoretical_best_s),
+        )
+    ]
+    for number, row in zip(table.numbers, table.times, strict=True):
+        parts = [f"L{number}"]
+        for index, seconds in enumerate(row):
+            text = _fmt_s(seconds)
+            if np.isfinite(seconds) and np.isclose(seconds, table.best[index]):
+                text = f"<b style='color:{_BEST_COLOR}'>{text}</b>"
+            parts.append(f"S{index + 1}={text}")
+        parts.append(f"Σ={_fmt_s(float(np.nansum(row)))}")
+        lines.append("  ·  ".join(parts))
+    if table.skipped:
+        lines.append(
+            tr("Not shown (no complete set of sector times): {laps}").format(
+                laps=", ".join(f"L{number}" for number in table.skipped)
+            )
+        )
+    return "<br/>".join(lines)
 
 
 class SectorsTab(QWidget):
@@ -84,6 +219,8 @@ class SectorsTab(QWidget):
         self._plot.showGrid(x=False, y=True, alpha=0.12)
         self._plot.getAxis("left").setLabel("s", color=TEXT_COLOR)
         self._plot.getAxis("bottom").setLabel(tr("Lap #"), color=TEXT_COLOR)
+        # Lap positions are not a quantity to rescale ("Lap # (x0.001)").
+        self._plot.getAxis("bottom").enableAutoSIPrefix(False)
         self._plot.getAxis("left").setTextPen(TEXT_COLOR)
         self._plot.getAxis("bottom").setTextPen(TEXT_COLOR)
         self._plot.setMinimumHeight(220)
@@ -135,118 +272,46 @@ class SectorsTab(QWidget):
             with contextlib.suppress(Exception):
                 legend.scene().removeItem(legend)
             self._plot.legend = None
+        self._plot.getAxis("bottom").setTicks(None)
 
     def _reset(self) -> None:
         self._summary.setText(tr("No laps selected."))
         self._clear_plot()
 
-    def _shared_boundaries(self, laps: list[LapTelemetry]) -> list[float] | None:
-        """Return median of per-lap InSim split distances if available."""
-        per_lap = [insim_split_distances_m(lap) for lap in laps]
-        per_lap = [p for p in per_lap if p]
-        if len(per_lap) < max(1, len(laps) // 2 + 1):
-            return None
-        # All laps must agree on the number of splits.
-        n = len(per_lap[0])
-        if any(len(p) != n for p in per_lap):
-            return None
-        arr = np.array(per_lap, dtype=float)
-        return [float(x) for x in np.median(arr, axis=0)]
-
     def _refresh(self) -> None:
         ordered = [self._loaded[p] for p in self._requested if p in self._loaded]
         if not ordered:
+            # Nothing of this selection is here yet: the bars of the
+            # previous one must not stay under a "Loading" header.
+            self._clear_plot()
             self._summary.setText(
-                tr("Loading {n} lap(s)\u2026").format(
+                tr("Loading {n} lap(s)…").format(
                     n=len(self._requested),
                 ),
             )
             return
-
-        boundaries = self._shared_boundaries(ordered)
-        per_lap_sectors: list[list] = []
-        lap_indices: list[int] = []
-        for lap in ordered:
-            try:
-                secs = lap_sectors(
-                    lap,
-                    boundaries_m=boundaries,
-                    n_equal=3,
-                )
-            except Exception:
-                secs = []
-            if not secs:
-                continue
-            per_lap_sectors.append(secs)
-            lap_indices.append(int(lap.summary.get("lap_index", 0) or 0))
-
-        if not per_lap_sectors:
+        table = sector_table(ordered)
+        self._clear_plot()
+        if table is None:
             self._summary.setText(
                 tr("Sectors unavailable (no usable distance/time data)."),
             )
-            self._clear_plot()
             return
+        self._summary.setText(sectors_summary_html(table))
+        self._draw(table)
 
-        # Normalise sector count across laps (drop laps with mismatching
-        # sector counts — usually means a partial lap snuck in).
-        n_secs = min(len(s) for s in per_lap_sectors)
-        per_lap_sectors = [s[:n_secs] for s in per_lap_sectors]
-
-        # Build matrix: rows=laps, cols=sectors.
-        times = np.array(
-            [[s.time_s for s in row] for row in per_lap_sectors],
-            dtype=float,
-        )
-        # Best per sector across laps.
-        best_per_sec = np.nanmin(times, axis=0)
-        theo_best = float(np.nansum(best_per_sec))
-
-        src = tr("InSim splits") if boundaries else tr("uniform \u00d7{n}").format(n=n_secs)
-
-        # Header.
-        head_lines: list[str] = []
-        head_lines.append(
-            tr(
-                "<b>{n}</b> lap(s) \u00b7 <b>{secs}</b> sectors ({src}) "
-                "\u00b7 theoretical best <b>{best} s</b>",
-            ).format(
-                n=len(per_lap_sectors),
-                secs=n_secs,
-                src=src,
-                best=_fmt_s(theo_best),
-            )
-        )
-        for _li, (lap_idx, secs) in enumerate(zip(lap_indices, per_lap_sectors, strict=True)):
-            parts = [f"L{lap_idx}"]
-            total = 0.0
-            for si, sec in enumerate(secs):
-                is_best = np.isclose(sec.time_s, best_per_sec[si])
-                txt = _fmt_s(sec.time_s)
-                if is_best:
-                    parts.append(f"S{si + 1}=<b style='color:#7ed957'>{txt}</b>")
-                else:
-                    parts.append(f"S{si + 1}={txt}")
-                if np.isfinite(sec.time_s):
-                    total += sec.time_s
-            parts.append(f"Σ={_fmt_s(total)}")
-            head_lines.append("  ·  ".join(parts))
-        self._summary.setText("<br/>".join(head_lines))
-
-        # Plot — grouped bars: each lap is a cluster of n_secs bars.
-        self._clear_plot()
+    def _draw(self, table: SectorTable) -> None:
+        """Grouped bars: each lap is a cluster of one bar per sector."""
+        n_laps, n_sectors = table.times.shape
         self._plot.addLegend(offset=(8, 4), labelTextColor=TEXT_COLOR)
-        n_laps = len(per_lap_sectors)
-        group_w = 0.8
-        bar_w = group_w / n_secs
+        bar_width = 0.8 / n_sectors
         x_lap = np.arange(n_laps, dtype=float)
-        for si in range(n_secs):
-            colour = _SECTOR_COLORS[si % len(_SECTOR_COLORS)]
-            offsets = (si - (n_secs - 1) / 2.0) * bar_w
-            y_sec = times[:, si]
+        for index in range(n_sectors):
+            colour = _SECTOR_COLORS[index % len(_SECTOR_COLORS)]
             bars = pg.BarGraphItem(
-                x=x_lap + offsets,
-                height=y_sec,
-                width=bar_w * 0.9,
+                x=x_lap + (index - (n_sectors - 1) / 2.0) * bar_width,
+                height=table.times[:, index],
+                width=bar_width * 0.9,
                 brush=pg.mkBrush(colour),
                 pen=pg.mkPen(color="#202830", width=1),
             )
@@ -254,26 +319,21 @@ class SectorsTab(QWidget):
             self._dyn_items.append(bars)
             # Legend proxy (BarGraphItem isn't picked up automatically).
             sample = pg.PlotDataItem(pen=pg.mkPen(colour, width=6))
-            self._plot.legend.addItem(sample, f"S{si + 1}")
+            self._plot.legend.addItem(sample, f"S{index + 1}")
             # Best-in-sector dashed reference line.
-            best = float(best_per_sec[si])
+            best = float(table.best[index])
             if np.isfinite(best):
                 pen = QPen(pg.mkColor(colour))
                 pen.setStyle(Qt.PenStyle.DashLine)
                 pen.setCosmetic(True)
-                line = pg.InfiniteLine(
-                    pos=best,
-                    angle=0,
-                    pen=pen,
-                    movable=False,
-                )
+                line = pg.InfiniteLine(pos=best, angle=0, pen=pen, movable=False)
                 self._plot.addItem(line)
                 self._dyn_items.append(line)
 
-        # Replace numeric x-axis with lap labels.
-        ax = self._plot.getAxis("bottom")
-        ax.setTicks([list(zip(x_lap.tolist(), [f"L{i}" for i in lap_indices], strict=True))])
+        # Replace the numeric x-axis with the lap labels.
+        ticks = [(float(x), f"L{number}") for x, number in zip(x_lap, table.numbers, strict=True)]
+        self._plot.getAxis("bottom").setTicks([ticks])
         self._plot.getViewBox().autoRange()
 
 
-__all__ = ["SectorsTab"]
+__all__ = ["SectorTable", "SectorsTab", "sector_table", "sectors_summary_html", "shared_boundaries"]

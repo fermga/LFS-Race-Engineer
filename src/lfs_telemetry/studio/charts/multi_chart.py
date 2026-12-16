@@ -784,18 +784,15 @@ class MultiChannelChart(QWidget):
             return []
 
     def _ref_total_distance(self) -> float:
+        """Where the reference lap ends on the distance axis (0 if unknown).
+
+        Read from the same x array the traces are drawn with, so the last
+        sector of the theoretical-best line ends where the lap does.
+        """
         if not self._laps:
             return 0.0
-        ref = self._laps[0]
-        try:
-            d = ref.enriched.get("distance_m")
-            if d is None:
-                return 0.0
-            arr = d.to_numpy(dtype=float)
-            arr = arr[np.isfinite(arr)] if arr.size else arr
-            return float(arr[-1]) if arr.size else 0.0
-        except Exception:
-            return 0.0
+        extent = self._cache.x_extent(self._laps[0], "distance")
+        return extent[1] if extent is not None else 0.0
 
     def _rebuild_theo_best_trace(self) -> None:
         """Stepped trace of theoretical-best cumulative gap vs ref lap.
@@ -824,8 +821,8 @@ class MultiChannelChart(QWidget):
             )
         except Exception:
             return
-        if not ref_times:
-            return
+        if len(ref_times) != len(boundaries) + 1:
+            return  # the reference lap does not cover every sector
         per_sector_min = list(ref_times)
         for lap in self._laps:
             if getattr(lap, "is_race_start", False):

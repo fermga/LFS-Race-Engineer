@@ -2,24 +2,36 @@
 
 Listens for ``laps_selected`` on the shared :class:`SignalBus` and, as
 the :class:`LapLoader` finishes loading each lap, rebuilds a stack of
-charts:
+charts, one point or bar per lap:
 
-* lap times (bar chart, mean dashed)
-* fuel: % used per lap (bars) and % remaining at lap end (line)
+* lap times (bars in the lap's colour, mean of the flying laps dashed,
+  pit stops marked)
+* fuel: % of the tank used per lap (bars) and % left at lap end (line)
 * tyre temperature at end-of-lap, per wheel (FL/FR/RL/RR)
 * peak vertical load per wheel — proxy for suspension / chassis stress
   (LFS OutSim does not expose dynamic tyre pressures)
+* friction use (95th percentile) per wheel
+* grip index per wheel
+* damper work: RMS damper speed per wheel
 
 A text header above the plots aggregates the most useful stint-wide
 numbers: best / mean / theoretical lap, pace drop-off, total fuel
 used and laps remaining, peak Gs and the per-wheel tyre-temperature
 trend across the stint (warm-up vs heat soak).
+
+Units, as the stint table gives them: every ``fuel_pct_*`` value is a
+percentage of the tank (0..100), in ``per_lap`` and in ``trends`` alike.
 """
 
 from __future__ import annotations
 
 import contextlib
+import html
+import logging
+import math
+from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -46,6 +58,19 @@ from ..theme import (
 )
 from ._format import format_lap_time_s, format_signed_delta_s
 
+LOG = logging.getLogger(__name__)
+
+# Separator between the items of one header line.
+_SEP = "  •  "
+# A theoretical best cannot be slower than the best lap; a gap below zero
+# by more than rounding means the sector table had holes, so it is not shown.
+_GAP_TOLERANCE_S = 1e-3
+_PIT_COLOR = "#ff5d6c"
+_BAR_EDGE_COLOR = "#202830"
+# Up to this many laps every lap gets its tick on the x-axes; beyond it
+# pyqtgraph spaces the ticks itself.
+_MAX_LAP_TICKS = 25
+
 
 def _fmt_time(s: float | None) -> str:
     return format_lap_time_s(s)
@@ -53,6 +78,222 @@ def _fmt_time(s: float | None) -> str:
 
 def _fmt_gap(s: float | None) -> str:
     return format_signed_delta_s(s)
+
+
+def _number(value: object) -> float | None:
+    """``value`` as a float when it is a finite real number, else ``None``.
+
+    The stint table has NaN where a figure could not be worked out (the
+    slope of a one-lap stint, for instance) and keys that may be absent.
+    """
+    if isinstance(value, bool) or not isinstance(value, (int, float, np.integer, np.floating)):
+        return None
+    number = float(value)
+    return number if math.isfinite(number) else None
+
+
+def _own_lap_number(lap: LapTelemetry) -> int | None:
+    """The lap's number in its session, when its summary carries one."""
+    value = lap.summary.get("lap_index")
+    if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
+        return None
+    return int(value) if int(value) >= 0 else None
+
+
+def lap_numbers(laps: Sequence[LapTelemetry]) -> list[int]:
+    """The number each lap is shown with ("L3"), in the order given.
+
+    A lap's own number in its session (``summary["lap_index"]``) is used
+    when every lap of the selection has one and no two share it. In any
+    other case (laps without a number, or laps of different sessions) the
+    laps are numbered by their position in the selection, from 1, so two
+    laps never get the same label.
+    """
+    own = [_own_lap_number(lap) for lap in laps]
+    if own and None not in own and len(set(own)) == len(own):
+        return [int(number) for number in own if number is not None]
+    return list(range(1, len(laps) + 1))
+
+
+def damper_rms_mm_s(lap: LapTelemetry) -> dict[str, float]:
+    """RMS damper speed of each wheel over the lap, in mm/s.
+
+    The damper speed is a derived channel (``wheel_<c>_susp_speed_mps``,
+    in m/s), so it is read from the enriched table. A wheel without data
+    is left out.
+    """
+    df = lap.enriched
+    out: dict[str, float] = {}
+    for corner in _UI_WHEEL_ORDER:
+        column = f"wheel_{corner}_susp_speed_mps"
+        if column not in df.columns:
+            continue
+        speeds = pd.to_numeric(df[column], errors="coerce").to_numpy(dtype=float)
+        speeds = speeds[np.isfinite(speeds)]
+        if speeds.size:
+            out[corner] = float(np.sqrt(np.mean(speeds * speeds))) * 1000.0
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Header text
+# ---------------------------------------------------------------------------
+
+
+def _column(df: pd.DataFrame, name: str) -> np.ndarray | None:
+    """A column of the per-lap table as floats, or ``None`` if it has no value."""
+    if name not in df.columns:
+        return None
+    values = pd.to_numeric(df[name], errors="coerce").to_numpy(dtype=float)
+    return values if np.isfinite(values).any() else None
+
+
+def _theoretical_best_text(stint: StintTelemetry) -> str:
+    try:
+        best = stint.theoretical_best_lap()
+    except Exception:
+        LOG.warning("theoretical best lap could not be computed", exc_info=True)
+        return ""
+    theoretical = _number(best.get("theoretical_best_s")) if best else None
+    if theoretical is None or theoretical <= 0.0:
+        return ""
+    text = tr("theoretical {time}").format(time=_fmt_time(theoretical))
+    gap = _number(best.get("gap_s"))
+    if gap is not None and gap >= -_GAP_TOLERANCE_S:
+        text += tr(" (gap {gap})").format(gap=_fmt_gap(max(gap, 0.0)))
+    return text
+
+
+def _pace_line(stint: StintTelemetry, df: pd.DataFrame, trends: dict[str, Any]) -> str:
+    """Laps shown, car and track, best / mean / theoretical lap and drop-off."""
+    shown = len(df)
+    parts = [
+        tr("<b>{n}</b> lap(s) — {car} @ {track}").format(
+            n=shown,
+            car=html.escape(str(trends.get("car") or "?")),
+            track=html.escape(str(trends.get("track") or "?")),
+        )
+    ]
+    # The charts show every lap; the averages leave out the laps started
+    # from the grid. Say so instead of counting only the laps averaged.
+    averaged = _number(trends.get("num_laps"))
+    if averaged is not None and 0 <= averaged < shown:
+        parts.append(
+            tr("{n} from a standing start (not in the averages)").format(n=shown - int(averaged))
+        )
+    best = _number(trends.get("lap_time_best_s"))
+    if best is not None:
+        parts.append(tr("best <b>{time}</b>").format(time=_fmt_time(best)))
+    mean = _number(trends.get("lap_time_mean_s"))
+    if mean is not None:
+        parts.append(tr("mean {time}").format(time=_fmt_time(mean)))
+    theoretical = _theoretical_best_text(stint)
+    if theoretical:
+        parts.append(theoretical)
+    # A slope needs two laps: with one it is NaN and says nothing.
+    drop_off = _number(trends.get("pace_dropoff_s_per_lap"))
+    if drop_off is not None:
+        parts.append(tr("drop-off {slope} s/lap").format(slope=_fmt_gap(drop_off)))
+    return _SEP.join(parts)
+
+
+def _fuel_parts(df: pd.DataFrame, trends: dict[str, Any]) -> list[str]:
+    """Fuel used in total and per lap (% of the tank) and laps left."""
+    parts: list[str] = []
+    used = _column(df, "fuel_pct_used")
+    if used is not None:
+        parts.append(tr("fuel total <b>{total:.2f}</b> %").format(total=float(np.nansum(used))))
+    # Already a percentage, like the per-lap column it is the mean of.
+    mean = _number(trends.get("fuel_pct_per_lap_mean"))
+    if mean is not None:
+        parts.append(tr("avg {mean:.2f} %/lap").format(mean=mean))
+    left = _number(trends.get("fuel_laps_remaining"))
+    if left is not None:
+        parts.append(tr("≈{laps:.1f} laps left").format(laps=left))
+    return parts
+
+
+def _fuel_and_peaks_line(df: pd.DataFrame, trends: dict[str, Any], numbers: Sequence[int]) -> str:
+    """Fuel, peak accelerations, top speed and the laps with a pit stop."""
+    parts = _fuel_parts(df, trends)
+    for column, text in (
+        ("peak_long_g", tr("peak long {g:.2f} g")),
+        ("peak_lat_g", tr("peak lat {g:.2f} g")),
+    ):
+        values = _column(df, column)
+        if values is not None:
+            parts.append(text.format(g=float(np.nanmax(np.abs(values)))))
+    top = _column(df, "top_speed_kmh")
+    if top is not None:
+        parts.append(tr("top {speed:.1f} km/h").format(speed=float(np.nanmax(top))))
+    if "pit_in_lap" in df.columns:
+        stops = df["pit_in_lap"].fillna(False).astype(bool).to_numpy()
+        pit_laps = [f"L{number}" for number, stop in zip(numbers, stops, strict=False) if stop]
+        if pit_laps:
+            parts.append(
+                tr("🔧 pit ×<b>{n}</b> ({laps})").format(n=len(pit_laps), laps=", ".join(pit_laps))
+            )
+    return _SEP.join(parts)
+
+
+def _tyre_trend_line(df: pd.DataFrame) -> str:
+    """End-of-lap tyre temperature of the last lap against the first.
+
+    Positive = heat soak, negative = the tyres cooled down (a wet patch,
+    a slower pace).
+    """
+    if len(df) < 2:
+        return ""
+    parts: list[str] = []
+    for corner in _UI_WHEEL_ORDER:
+        column = f"tyre_temp_end_c_{corner}"
+        if column not in df.columns:
+            continue
+        temps = pd.to_numeric(df[column], errors="coerce").dropna()
+        if len(temps) < 2:
+            continue
+        delta = float(temps.iloc[-1]) - float(temps.iloc[0])
+        arrow = "↑" if delta > 0.5 else ("↓" if delta < -0.5 else "→")
+        parts.append(f"{corner} {arrow}{delta:+.1f}")
+    if not parts:
+        return ""
+    return tr("tyres Δ°C (last − first):") + "  " + "   ".join(parts)
+
+
+def _grip_line(df: pd.DataFrame, trends: dict[str, Any]) -> str:
+    """Mean grip index of each wheel and how it changes per lap."""
+    parts: list[str] = []
+    for corner in _UI_WHEEL_ORDER:
+        values = _column(df, f"grip_idx_{corner}")
+        if values is None:
+            continue
+        slope = _number(trends.get(f"grip_idx_slope_per_lap_{corner}"))
+        slope_text = "--"
+        if slope is not None:
+            # Adding 0.0 turns a rounded "-0.0" into "+0.00".
+            slope_text = tr("{slope:+.2f}/lap").format(slope=round(slope, 2) + 0.0)
+        parts.append(f"{corner} {float(np.nanmean(values)):5.1f}% ({slope_text})")
+    if not parts:
+        return ""
+    return tr("grip avg / trend:") + "  " + "   ".join(parts)
+
+
+def stint_summary_html(stint: StintTelemetry, numbers: Sequence[int]) -> str:
+    """The header of the tab for ``stint``; ``numbers`` label its laps."""
+    df = stint.per_lap
+    trends = stint.trends
+    lines = (
+        _pace_line(stint, df, trends),
+        _fuel_and_peaks_line(df, trends, numbers),
+        _tyre_trend_line(df),
+        _grip_line(df, trends),
+    )
+    return "<br/>".join(line for line in lines if line)
+
+
+# ---------------------------------------------------------------------------
+# Plots
+# ---------------------------------------------------------------------------
 
 
 def _styled_plot(
@@ -66,9 +307,18 @@ def _styled_plot(
     plot.showGrid(x=False, y=True, alpha=0.12)
     plot.getAxis("left").setLabel(ylabel, color=TEXT_COLOR)
     plot.getAxis("bottom").setLabel(tr("Lap #"), color=TEXT_COLOR)
+    # Lap numbers are not a quantity to rescale ("Lap # (x0.001)").
+    plot.getAxis("bottom").enableAutoSIPrefix(False)
     plot.getAxis("left").setTextPen(TEXT_COLOR)
     plot.getAxis("bottom").setTextPen(TEXT_COLOR)
     return plot
+
+
+def _dashed_pen(color: str) -> QPen:
+    pen = QPen(pg.mkColor(color))
+    pen.setStyle(Qt.PenStyle.DashLine)
+    pen.setCosmetic(True)
+    return pen
 
 
 class StintTab(QWidget):
@@ -103,7 +353,7 @@ class StintTab(QWidget):
         self._p_tyre = _styled_plot(
             self._gfx,
             tr("Tyre temp end-of-lap"),
-            "\u00b0C",
+            "°C",
             row=2,
         )
         self._p_susp = _styled_plot(
@@ -126,29 +376,14 @@ class StintTab(QWidget):
         )
         self._p_damper = _styled_plot(
             self._gfx,
-            tr("Damper work \u2014 RMS shaft speed"),
+            tr("Damper work — RMS shaft speed"),
             "mm/s",
             row=6,
         )
         # Link x-axes so zoom/pan stays in sync per lap index.
-        for p in (
-            self._p_fuel,
-            self._p_tyre,
-            self._p_susp,
-            self._p_friction,
-            self._p_grip,
-            self._p_damper,
-        ):
+        for p in self._all_plots()[1:]:
             p.setXLink(self._p_times)
-        for p in (
-            self._p_times,
-            self._p_fuel,
-            self._p_tyre,
-            self._p_susp,
-            self._p_friction,
-            self._p_grip,
-            self._p_damper,
-        ):
+        for p in self._all_plots():
             p.setMinimumHeight(140)
         # The stacked plots together need ~7 * 140 px + spacing. Give
         # the GraphicsLayoutWidget an explicit minimum so the scroll
@@ -234,6 +469,15 @@ class StintTab(QWidget):
                 with contextlib.suppress(Exception):
                     legend.scene().removeItem(legend)
                 plot.legend = None
+        self._set_lap_ticks([])
+
+    def _set_lap_ticks(self, numbers: Sequence[int]) -> None:
+        """Tick the x-axes at the laps themselves: there is no lap 1.5."""
+        ticks = None
+        if 0 < len(numbers) <= _MAX_LAP_TICKS:
+            ticks = [[(float(number), str(number)) for number in numbers]]
+        for plot in self._all_plots():
+            plot.getAxis("bottom").setTicks(ticks)
 
     def _reset(self) -> None:
         self._summary.setText(tr("No laps selected."))
@@ -242,8 +486,11 @@ class StintTab(QWidget):
     def _refresh(self) -> None:
         ordered = [self._loaded[p] for p in self._requested if p in self._loaded]
         if not ordered:
+            # Nothing of this selection is here yet: the charts of the
+            # previous one must not stay under a "Loading" header.
+            self._clear_plots()
             self._summary.setText(
-                tr("Loading {n} lap(s)\u2026").format(
+                tr("Loading {n} lap(s)…").format(
                     n=len(self._requested),
                 ),
             )
@@ -251,404 +498,190 @@ class StintTab(QWidget):
         try:
             stint = StintTelemetry.from_laps(ordered)
             df = stint.per_lap
-            trends = stint.trends
+            numbers = lap_numbers(stint.laps)
+            header = stint_summary_html(stint, numbers)
         except Exception as exc:
+            LOG.warning("the stint could not be built", exc_info=True)
+            self._clear_plots()
             self._summary.setText(
                 tr("Stint build failed: {error}").format(error=exc),
             )
             return
+        self._summary.setText(header)
 
-        # Header summary — stint-wide overview.
-        n = trends.get("num_laps", len(ordered))
-        car = trends.get("car") or "?"
-        track = trends.get("track") or "?"
-        line1 = [f"<b>{n}</b> lap(s) — {car} @ {track}"]
-        if "lap_time_best_s" in trends:
-            line1.append(f"best <b>{_fmt_time(trends['lap_time_best_s'])}</b>")
-        if "lap_time_mean_s" in trends:
-            line1.append(f"mean {_fmt_time(trends['lap_time_mean_s'])}")
-        try:
-            tb = stint.theoretical_best_lap()
-        except Exception:
-            tb = {}
-        if tb and np.isfinite(tb.get("theoretical_best_s", float("nan"))):
-            line1.append(
-                f"theoretical {_fmt_time(tb['theoretical_best_s'])}"
-                f" (gap {_fmt_gap(tb.get('gap_s'))})"
-            )
-        if "pace_dropoff_s_per_lap" in trends:
-            line1.append(f"drop-off {trends['pace_dropoff_s_per_lap']:+.3f} s/lap")
-
-        # Line 2 — fuel + Gs.
-        line2: list[str] = []
-        if "fuel_pct_used" in df.columns:
-            total = float(df["fuel_pct_used"].fillna(0.0).sum())
-            line2.append(f"fuel total <b>{total:.2f}</b> %")
-        if "fuel_pct_per_lap_mean" in trends:
-            line2.append(f"avg {trends['fuel_pct_per_lap_mean'] * 100:.2f} %/lap")
-        if "fuel_laps_remaining" in trends:
-            line2.append(f"≈{trends['fuel_laps_remaining']:.1f} laps left")
-        if "peak_long_g" in df.columns:
-            v = df["peak_long_g"].dropna()
-            if not v.empty:
-                line2.append(f"peak long {float(v.abs().max()):.2f} g")
-        if "peak_lat_g" in df.columns:
-            v = df["peak_lat_g"].dropna()
-            if not v.empty:
-                line2.append(f"peak lat {float(v.abs().max()):.2f} g")
-        if "top_speed_kmh" in df.columns:
-            v = df["top_speed_kmh"].dropna()
-            if not v.empty:
-                line2.append(f"top {float(v.max()):.1f} km/h")
-        if "pit_in_lap" in df.columns:
-            pit_laps = df.loc[df["pit_in_lap"].astype(bool), "lap_index"].tolist()
-            if pit_laps:
-                laps_txt = ", ".join(f"L{int(i)}" for i in pit_laps)
-                line2.append(f"🔧 pit ×<b>{len(pit_laps)}</b> ({laps_txt})")
-
-        # Line 3 — per-wheel tyre temperature trend across the stint
-        # (last lap end vs first lap end). Positive = heat soak, negative
-        # = tyres cooled down (e.g. wet patch, slowing pace).
-        line3: list[str] = []
-        if len(df) >= 2:
-            for c in _UI_WHEEL_ORDER:
-                col = f"tyre_temp_end_c_{c}"
-                if col not in df.columns:
-                    continue
-                arr = df[col].dropna()
-                if len(arr) < 2:
-                    continue
-                delta = float(arr.iloc[-1]) - float(arr.iloc[0])
-                arrow = "↑" if delta > 0.5 else ("↓" if delta < -0.5 else "→")
-                line3.append(f"{c} {arrow}{delta:+.1f}")
-        tyre_trend = "tyres Δ°C (last − first):  " + "   ".join(line3) if line3 else ""
-
-        # Line 4 — grip index summary per wheel and degradation slope.
-        line4: list[str] = []
-        for c in _UI_WHEEL_ORDER:
-            g_col = f"grip_idx_{c}"
-            if g_col not in df.columns:
-                continue
-            arr = pd.to_numeric(df[g_col], errors="coerce").dropna()
-            if arr.empty:
-                continue
-            mean_g = float(arr.mean())
-            slope_key = f"grip_idx_slope_per_lap_{c}"
-            slope = trends.get(slope_key)
-            if isinstance(slope, (int, float)) and np.isfinite(float(slope)):
-                slope_txt = f"{float(slope):+.2f}/lap"
-            else:
-                slope_txt = "--"
-            line4.append(f"{c} {mean_g:5.1f}% ({slope_txt})")
-        grip_summary = "grip avg / trend:  " + "   ".join(line4) if line4 else ""
-
-        html = "<br/>".join(
-            seg
-            for seg in (
-                "  •  ".join(line1),
-                "  •  ".join(line2) if line2 else "",
-                tyre_trend,
-                grip_summary,
-            )
-            if seg
-        )
-        self._summary.setText(html)
-
+        x = np.asarray(numbers, dtype=float)
         self._clear_plots()
-        self._render_lap_times(df)
-        self._render_fuel(df)
-        self._render_tyre_temps(df)
-        self._render_suspension(df)
-        self._render_friction(df)
-        self._render_grip(df)
-        self._render_dampers(df, ordered)
+        self._set_lap_ticks(numbers)
+        self._render_lap_times(df, x, self._lap_colors(stint.laps, ordered))
+        self._render_fuel(df, x)
+        self._render_per_wheel(self._p_tyre, df, x, "tyre_temp_end_c_{c}")
+        # Peak vertical load per wheel, in kN: the closest thing to a
+        # "suspension" indicator OutSim allows per lap.
+        self._render_per_wheel(self._p_susp, df, x, "vert_load_max_n_{c}", scale=1e-3)
+        # 1.0 = the whole friction circle in use on that wheel.
+        self._render_per_wheel(self._p_friction, df, x, "friction_use_p95_{c}", guide=1.0)
+        # 100 = plenty of grip in hand, 0 = none; 70 is a healthy level.
+        self._render_per_wheel(self._p_grip, df, x, "grip_idx_{c}", guide=70.0)
+        self._render_dampers(x, stint.laps)
 
     # ------------------------------------------------------------------
     # Plot builders
     # ------------------------------------------------------------------
 
-    def _x_axis(self, df) -> np.ndarray:
-        return df["lap_index"].to_numpy(dtype=float)
+    @staticmethod
+    def _lap_colors(laps: Sequence[LapTelemetry], selection: Sequence[LapTelemetry]) -> list[str]:
+        """Colour of each lap: the one it has in the Telemetry tab.
 
-    def _render_lap_times(self, df) -> None:
-        if "lap_time_s" not in df or df["lap_time_s"].dropna().empty:
+        That colour goes with the position of the lap in the selection,
+        whatever order or numbering the stint gives its laps.
+        """
+        position = {id(lap): index for index, lap in enumerate(selection)}
+        return [trace_color(position.get(id(lap), index)) for index, lap in enumerate(laps)]
+
+    def _add(self, plot: pg.PlotItem, item: pg.GraphicsObject) -> None:
+        plot.addItem(item)
+        self._dyn_items.append(item)
+
+    def _plot_wheel_line(
+        self, plot: pg.PlotItem, x: np.ndarray, y: np.ndarray, corner: str
+    ) -> None:
+        color = _WHEEL_COLORS[corner]
+        curve = plot.plot(
+            x,
+            y,
+            pen=pg.mkPen(color, width=2),
+            symbol="o",
+            symbolSize=5,
+            symbolBrush=color,
+            symbolPen=None,
+            name=corner,
+        )
+        self._dyn_items.append(curve)
+
+    def _render_lap_times(self, df: pd.DataFrame, x: np.ndarray, colors: Sequence[str]) -> None:
+        y = _column(df, "lap_time_s")
+        if y is None:
             return
-        x = self._x_axis(df)
-        y = df["lap_time_s"].to_numpy(dtype=float)
-        if "is_race_start" in df:
-            mask = ~df["is_race_start"].fillna(False).astype(bool).to_numpy()
-            mean_y = float(np.nanmean(y[mask])) if mask.any() else float(np.nanmean(y))
-        else:
-            mean_y = float(np.nanmean(y))
-        brushes = [pg.mkBrush(trace_color(int(i) - 1)) for i in x]
         bars = pg.BarGraphItem(
             x=x,
             height=y,
             width=0.6,
-            brushes=brushes,
-            pen=pg.mkPen(color="#202830", width=1),
+            brushes=[pg.mkBrush(color) for color in colors],
+            pen=pg.mkPen(color=_BAR_EDGE_COLOR, width=1),
         )
-        self._p_times.addItem(bars)
-        self._dyn_items.append(bars)
-        if np.isfinite(mean_y):
-            pen = QPen(pg.mkColor(MUTED_COLOR))
-            pen.setStyle(Qt.PenStyle.DashLine)
-            pen.setCosmetic(True)
+        self._add(self._p_times, bars)
+        # Mean of the flying laps: a lap started from the grid is not pace.
+        flying = np.ones(len(df), dtype=bool)
+        if "is_race_start" in df.columns:
+            flying = ~df["is_race_start"].fillna(False).astype(bool).to_numpy()
+        pool = y[flying] if flying.any() else y
+        if np.isfinite(pool).any():
             self._mean_line = pg.InfiniteLine(
-                pos=mean_y,
+                pos=float(np.nanmean(pool)),
                 angle=0,
-                pen=pen,
+                pen=_dashed_pen(MUTED_COLOR),
                 movable=False,
             )
             self._p_times.addItem(self._mean_line)
-        # Pit-stop markers: red wrench above bars of laps where a stop
-        # happened (count_end > count_start in the lap's CSV).
-        if "pit_in_lap" in df.columns:
-            pit_mask = df["pit_in_lap"].fillna(False).astype(bool).to_numpy()
-            if pit_mask.any():
-                y_top = float(np.nanmax(y)) if np.isfinite(y).any() else 0.0
-                y_marker = y_top * 1.06 if y_top > 0 else 1.0
-                pit_x = x[pit_mask]
-                pit_scatter = pg.ScatterPlotItem(
-                    pit_x,
-                    np.full(pit_x.shape, y_marker),
-                    symbol="t1",
-                    size=14,
-                    brush=pg.mkBrush("#ff5d6c"),
-                    pen=pg.mkPen("#202830", width=1),
-                )
-                self._p_times.addItem(pit_scatter)
-                self._dyn_items.append(pit_scatter)
-                for xi in pit_x:
-                    txt = pg.TextItem("PIT", color="#ff5d6c", anchor=(0.5, 1.4))
-                    txt.setPos(float(xi), y_marker)
-                    self._p_times.addItem(txt)
-                    self._dyn_items.append(txt)
+        self._render_pit_markers(df, x, float(np.nanmax(y)))
         self._p_times.getViewBox().autoRange()
 
-    def _render_fuel(self, df) -> None:
-        x = self._x_axis(df)
+    def _render_pit_markers(self, df: pd.DataFrame, x: np.ndarray, y_top: float) -> None:
+        """A red marker above the bar of each lap with a pit stop."""
+        if "pit_in_lap" not in df.columns:
+            return
+        pit_x = x[df["pit_in_lap"].fillna(False).astype(bool).to_numpy()]
+        if pit_x.size == 0:
+            return
+        y_marker = y_top * 1.06 if y_top > 0 else 1.0
+        scatter = pg.ScatterPlotItem(
+            pit_x,
+            np.full(pit_x.shape, y_marker),
+            symbol="t1",
+            size=14,
+            brush=pg.mkBrush(_PIT_COLOR),
+            pen=pg.mkPen(_BAR_EDGE_COLOR, width=1),
+        )
+        self._add(self._p_times, scatter)
+        for xi in pit_x:
+            label = pg.TextItem(tr("PIT"), color=_PIT_COLOR, anchor=(0.5, 1.4))
+            label.setPos(float(xi), y_marker)
+            self._add(self._p_times, label)
+
+    def _render_fuel(self, df: pd.DataFrame, x: np.ndarray) -> None:
         plot = self._p_fuel
         plot.addLegend(offset=(8, 4), labelTextColor=TEXT_COLOR)
-        if "fuel_pct_used" in df:
-            used = df["fuel_pct_used"].to_numpy(dtype=float)
-            if np.isfinite(used).any():
-                bars = pg.BarGraphItem(
-                    x=x,
-                    height=used,
-                    width=0.55,
-                    brush=pg.mkBrush("#4ea3ff"),
-                    pen=pg.mkPen(color="#202830", width=1),
-                )
-                plot.addItem(bars)
-                self._dyn_items.append(bars)
-                # BarGraphItem isn't picked up automatically by legend.
-                sample = pg.PlotDataItem(
-                    pen=pg.mkPen("#4ea3ff", width=6),
-                )
-                plot.legend.addItem(sample, tr("used / lap"))
-        if "fuel_pct_end" in df:
-            end = df["fuel_pct_end"].to_numpy(dtype=float)
-            if np.isfinite(end).any():
-                curve = plot.plot(
-                    x,
-                    end,
-                    pen=pg.mkPen("#ffa040", width=2),
-                    symbol="o",
-                    symbolSize=6,
-                    symbolBrush="#ffa040",
-                    symbolPen=None,
-                    name=tr("remaining @ end"),
-                )
-                self._dyn_items.append(curve)
-        plot.getViewBox().autoRange()
-
-    def _render_tyre_temps(self, df) -> None:
-        x = self._x_axis(df)
-        plot = self._p_tyre
-        plot.addLegend(offset=(8, 4), labelTextColor=TEXT_COLOR)
-        for c in _UI_WHEEL_ORDER:
-            col = f"tyre_temp_end_c_{c}"
-            if col not in df.columns:
-                continue
-            y = df[col].to_numpy(dtype=float)
-            if not np.isfinite(y).any():
-                continue
-            color = _WHEEL_COLORS[c]
+        used = _column(df, "fuel_pct_used")
+        if used is not None:
+            bars = pg.BarGraphItem(
+                x=x,
+                height=used,
+                width=0.55,
+                brush=pg.mkBrush("#4ea3ff"),
+                pen=pg.mkPen(color=_BAR_EDGE_COLOR, width=1),
+            )
+            self._add(plot, bars)
+            # BarGraphItem isn't picked up automatically by legend.
+            sample = pg.PlotDataItem(pen=pg.mkPen("#4ea3ff", width=6))
+            plot.legend.addItem(sample, tr("used / lap"))
+        end = _column(df, "fuel_pct_end")
+        if end is not None:
             curve = plot.plot(
                 x,
-                y,
-                pen=pg.mkPen(color, width=2),
+                end,
+                pen=pg.mkPen("#ffa040", width=2),
                 symbol="o",
-                symbolSize=5,
-                symbolBrush=color,
+                symbolSize=6,
+                symbolBrush="#ffa040",
                 symbolPen=None,
-                name=c,
+                name=tr("remaining @ end"),
             )
             self._dyn_items.append(curve)
         plot.getViewBox().autoRange()
 
-    def _render_suspension(self, df) -> None:
-        """Peak vertical load per wheel as a proxy for chassis stress.
-
-        OutSim does not expose dynamic tyre pressures, so this is the
-        closest "suspension" indicator we can compute per lap.
-        """
-        x = self._x_axis(df)
-        plot = self._p_susp
-        plot.addLegend(offset=(8, 4), labelTextColor=TEXT_COLOR)
-        for c in _UI_WHEEL_ORDER:
-            col = f"vert_load_max_n_{c}"
-            if col not in df.columns:
-                continue
-            y_n = df[col].to_numpy(dtype=float)
-            if not np.isfinite(y_n).any():
-                continue
-            color = _WHEEL_COLORS[c]
-            curve = plot.plot(
-                x,
-                y_n / 1000.0,  # display in kN
-                pen=pg.mkPen(color, width=2),
-                symbol="o",
-                symbolSize=5,
-                symbolBrush=color,
-                symbolPen=None,
-                name=c,
-            )
-            self._dyn_items.append(curve)
-        plot.getViewBox().autoRange()
-
-    def _render_friction(self, df) -> None:
-        """Friction-circle utilisation p95 per wheel across laps.
-
-        Saturation toward 1.0 means the tyre is consistently working
-        near its grip envelope on that wheel. A rising trend across
-        laps signals overdriving or grip loss.
-        """
-        x = self._x_axis(df)
-        plot = self._p_friction
-        plot.addLegend(offset=(8, 4), labelTextColor=TEXT_COLOR)
-        any_data = False
-        for c in _UI_WHEEL_ORDER:
-            col = f"friction_use_p95_{c}"
-            if col not in df.columns:
-                continue
-            y = df[col].to_numpy(dtype=float)
-            if not np.isfinite(y).any():
-                continue
-            any_data = True
-            color = _WHEEL_COLORS[c]
-            curve = plot.plot(
-                x,
-                y,
-                pen=pg.mkPen(color, width=2),
-                symbol="o",
-                symbolSize=5,
-                symbolBrush=color,
-                symbolPen=None,
-                name=c,
-            )
-            self._dyn_items.append(curve)
-        if any_data:
-            # Reference line at 1.0 = full friction-circle saturation.
-            ref_pen = QPen(pg.mkColor(MUTED_COLOR))
-            ref_pen.setStyle(Qt.PenStyle.DashLine)
-            ref_pen.setCosmetic(True)
-            ref = pg.InfiniteLine(pos=1.0, angle=0, pen=ref_pen, movable=False)
-            plot.addItem(ref)
-            self._dyn_items.append(ref)
-        plot.getViewBox().autoRange()
-
-    def _render_dampers(
+    def _render_per_wheel(
         self,
-        df,
-        ordered: list[LapTelemetry],
+        plot: pg.PlotItem,
+        df: pd.DataFrame,
+        x: np.ndarray,
+        column: str,
+        *,
+        scale: float = 1.0,
+        guide: float | None = None,
     ) -> None:
-        """Per-lap RMS damper shaft speed per wheel (mm/s).
+        """One line per wheel from the per-lap columns named by ``column``.
+
+        ``column`` holds ``{c}`` where the wheel code goes. ``guide``
+        draws a dashed horizontal reference when anything was plotted.
+        """
+        plot.addLegend(offset=(8, 4), labelTextColor=TEXT_COLOR)
+        drawn = False
+        for corner in _UI_WHEEL_ORDER:
+            y = _column(df, column.format(c=corner))
+            if y is None:
+                continue
+            self._plot_wheel_line(plot, x, y * scale, corner)
+            drawn = True
+        if drawn and guide is not None:
+            line = pg.InfiniteLine(pos=guide, angle=0, pen=_dashed_pen(MUTED_COLOR), movable=False)
+            self._add(plot, line)
+        plot.getViewBox().autoRange()
+
+    def _render_dampers(self, x: np.ndarray, laps: Sequence[LapTelemetry]) -> None:
+        """Per-lap RMS damper speed per wheel (mm/s).
 
         Proxy for the work done by the dampers over the lap — high
-        values flag harsh kerb usage / rough surface. Computed live
-        from each lap's ``wheel_<c>_susp_speed_mps`` (m/s) channel.
+        values flag harsh kerb usage / a rough surface. ``laps`` are the
+        laps of the stint, one per value of ``x``.
         """
-        x = self._x_axis(df)
         plot = self._p_damper
         plot.addLegend(offset=(8, 4), labelTextColor=TEXT_COLOR)
-        # Build a {lap_index: {wheel: rms_mm_s}} table.
-        per_lap_rms: dict[int, dict[str, float]] = {}
-        for lap in ordered:
-            idx = int(lap.summary.get("lap_index", 0))
-            raw = lap.raw
-            row: dict[str, float] = {}
-            for c in _UI_WHEEL_ORDER:
-                col = f"wheel_{c}_susp_speed_mps"
-                if col not in raw.columns:
-                    continue
-                arr = raw[col].to_numpy(dtype=float)
-                arr = arr[np.isfinite(arr)]
-                if arr.size == 0:
-                    continue
-                # RMS in mm/s (×1000 to go from m/s).
-                row[c] = float(np.sqrt(np.mean(arr * arr))) * 1000.0
-            if row:
-                per_lap_rms[idx] = row
-        if not per_lap_rms:
-            return
-        for c in _UI_WHEEL_ORDER:
-            ys = np.array(
-                [per_lap_rms.get(int(i), {}).get(c, np.nan) for i in x],
-                dtype=float,
-            )
-            if not np.isfinite(ys).any():
-                continue
-            color = _WHEEL_COLORS[c]
-            curve = plot.plot(
-                x,
-                ys,
-                pen=pg.mkPen(color, width=2),
-                symbol="o",
-                symbolSize=5,
-                symbolBrush=color,
-                symbolPen=None,
-                name=c,
-            )
-            self._dyn_items.append(curve)
-        plot.getViewBox().autoRange()
-
-    def _render_grip(self, df) -> None:
-        """Per-wheel grip index (100 high grip, 0 low grip)."""
-        x = self._x_axis(df)
-        plot = self._p_grip
-        plot.addLegend(offset=(8, 4), labelTextColor=TEXT_COLOR)
-        any_data = False
-        for c in _UI_WHEEL_ORDER:
-            col = f"grip_idx_{c}"
-            if col not in df.columns:
-                continue
-            y = pd.to_numeric(df[col], errors="coerce").to_numpy(dtype=float)
-            if not np.isfinite(y).any():
-                continue
-            any_data = True
-            color = _WHEEL_COLORS[c]
-            curve = plot.plot(
-                x,
-                y,
-                pen=pg.mkPen(color, width=2),
-                symbol="o",
-                symbolSize=5,
-                symbolBrush=color,
-                symbolPen=None,
-                name=c,
-            )
-            self._dyn_items.append(curve)
-        if any_data:
-            # Typical "healthy" grip guide.
-            ref_pen = QPen(pg.mkColor(MUTED_COLOR))
-            ref_pen.setStyle(Qt.PenStyle.DashLine)
-            ref_pen.setCosmetic(True)
-            ref = pg.InfiniteLine(pos=70.0, angle=0, pen=ref_pen, movable=False)
-            plot.addItem(ref)
-            self._dyn_items.append(ref)
+        per_lap = [damper_rms_mm_s(lap) for lap in laps]
+        for corner in _UI_WHEEL_ORDER:
+            y = np.array([rms.get(corner, np.nan) for rms in per_lap], dtype=float)
+            if np.isfinite(y).any():
+                self._plot_wheel_line(plot, x, y, corner)
         plot.getViewBox().autoRange()
 
 
-__all__ = ["StintTab"]
+__all__ = ["StintTab", "damper_rms_mm_s", "lap_numbers", "stint_summary_html"]

@@ -16,6 +16,7 @@ pytest.importorskip("PySide6")
 
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.charts import MultiChannelChart
+from tests.studio._tab_fixtures import analysis_lap
 from tests.studio._workbook_fixtures import (
     dispose,
     make_lap,
@@ -345,6 +346,50 @@ def test_the_pointer_on_the_delta_lane_keeps_the_cursor(chart, monkeypatch):
 
     assert left == []
     assert chart._delta_row.cursor.isVisible()
+
+
+def test_the_theoretical_best_line_is_drawn_on_the_delta_lane(chart):
+    # ERR-21: the line was never drawn, because the length of the reference
+    # lap was read from a column no lap has.
+    a = analysis_lap("a.csv", sector_times_s=(20.0, 20.0, 20.0))  # the reference
+    b = analysis_lap("b.csv", sector_times_s=(19.0, 21.0, 20.5))
+    c = analysis_lap("c.csv", sector_times_s=(20.0, 19.5, 20.0))
+    chart.set_channels(["throttle"])
+
+    chart.set_laps([a, b, c])
+
+    assert chart._ref_total_distance() == pytest.approx(3000.0)
+    item = chart._delta_row.theo_best_item
+    assert item is not None
+    x, y = item.getOriginalDataset()
+    # Best sectors 19.0, 19.5 and 20.0 against the reference's 20.0 each:
+    # the gap is known at the end of every sector and held until the next.
+    np.testing.assert_allclose(x, [0.0, 1000.0, 2000.0, 3000.0])
+    np.testing.assert_allclose(y, [0.0, -1.0, -1.5, -1.5])
+    assert item.opts["stepMode"] == "left"
+
+    chart.set_laps([a, b])  # without the lap that had the best second sector
+
+    replaced = chart._delta_row.theo_best_item
+    assert replaced is not None and replaced is not item
+    np.testing.assert_allclose(replaced.getOriginalDataset()[1], [0.0, -1.0, -1.0, -1.0])
+    lines = [i for i in chart._delta_row.plot.listDataItems() if i.name() == "theoretical_best"]
+    assert lines == [replaced], "the old line is gone, not piled up"
+
+
+def test_no_theoretical_best_line_without_splits_or_without_a_second_lap(chart):
+    plain = [
+        analysis_lap("a.csv", with_splits=False),
+        analysis_lap("b.csv", sector_times_s=(19.0, 21.0, 20.5), with_splits=False),
+    ]
+    chart.set_channels(["throttle"])
+
+    chart.set_laps(plain)
+    assert chart._delta_row is not None
+    assert chart._delta_row.theo_best_item is None
+
+    chart.set_laps([analysis_lap("only.csv")])
+    assert chart._delta_row is None
 
 
 # ---------------------------------------------------------------------------
