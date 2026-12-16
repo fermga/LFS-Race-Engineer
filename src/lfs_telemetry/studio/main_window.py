@@ -224,6 +224,8 @@ class MainWindow(QMainWindow):
         with contextlib.suppress(Exception):
             if self._center.capture.runner.running:
                 self._center.capture.runner.stop()
+        # The captures dock reads old captures on a worker thread.
+        self._captures.shutdown()
         self._loader.shutdown()
         # Widgets inside the window get no close event of their own (Qt only
         # sends it to the window being closed): stop their timers and

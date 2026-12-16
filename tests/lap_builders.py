@@ -13,11 +13,18 @@ the lap analysis reads:
 * ``speed_ms`` and the OutSim velocity (``vel_x`` / ``vel_y``).
 
 Nothing here needs a capture file or an LFS install.
+
+At the end, two helpers for tests of code that computes on worker threads
+(:class:`GarbageWitness`, :func:`eager_collector`, :func:`settle_worker_gc`).
 """
 
 from __future__ import annotations
 
+import contextlib
+import gc
 import math
+import threading
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -220,3 +227,68 @@ def schema_frame(n: int = 400, *, outsim2: bool = True, speed_ms: float = 30.0) 
                 }
             )
     return pd.DataFrame(data, index=range(n))[list(_FIELDS)]
+
+
+class GarbageWitness:
+    """Cyclic garbage that says on which thread the collector freed it.
+
+    ``GarbageWitness.scatter()`` leaves a handful of unreachable cycles
+    behind, as closed windows and dialogs do; only the cyclic collector
+    can free them, and each one records the thread that did in
+    ``freed_on``. Use it with :func:`eager_collector`: a collection that
+    starts on a worker thread shows up as a worker in that list.
+    """
+
+    def __init__(self, freed_on: list[threading.Thread]) -> None:
+        self._freed_on = freed_on
+        self._me = self  # the cycle
+
+    def __del__(self) -> None:
+        self._freed_on.append(threading.current_thread())
+
+    @classmethod
+    def scatter(cls, count: int = 20) -> list[threading.Thread]:
+        freed_on: list[threading.Thread] = []
+        for _ in range(count):
+            cls(freed_on)
+        return freed_on
+
+
+def settle_worker_gc(timeout_s: float = 10.0) -> None:
+    """Wait until no worker of an earlier test keeps the collector paused.
+
+    A window that a test built and did not close may still have laps or
+    captures on their way; their results are delivered here. Fails if the
+    pause does not end, because nothing can then be said about it.
+    """
+    from PySide6.QtCore import QCoreApplication
+
+    from lfs_telemetry.studio import worker_gc
+
+    deadline = time.monotonic() + timeout_s
+    while worker_gc.paused() and time.monotonic() < deadline:
+        QCoreApplication.processEvents()
+        time.sleep(0.005)
+    assert not worker_gc.paused(), "an earlier test left workers running"
+
+
+@contextlib.contextmanager
+def eager_collector():
+    """A garbage collector that runs after very few allocations, on whoever makes them.
+
+    Starts from a clean slate (nothing is due) and puts everything back at
+    the end. With it, a thread that allocates a few dozen objects is sure
+    to trigger a collection, which is what a test needs to tell on which
+    thread collections happen.
+    """
+    was_enabled = gc.isenabled()
+    thresholds = gc.get_threshold()
+    gc.collect()
+    gc.set_threshold(50, 2, 2)
+    gc.enable()
+    try:
+        yield
+    finally:
+        gc.set_threshold(*thresholds)
+        if not was_enabled:
+            gc.disable()

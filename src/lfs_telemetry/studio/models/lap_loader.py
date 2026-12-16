@@ -30,6 +30,11 @@ Signals (all emitted on the GUI thread):
 
 The worker re-uses :meth:`WorkspaceState.load_lap`, so the in-memory and
 on-disk caches are shared with the rest of the app.
+
+While laps are being loaded Python's automatic garbage collector is
+switched off (:mod:`lfs_telemetry.studio.worker_gc`): a collection that
+started on a worker thread would destroy Qt objects there. It is switched
+on again, and runs, when the batch is announced on the GUI thread.
 """
 
 from __future__ import annotations
@@ -53,6 +58,7 @@ from PySide6.QtCore import (
 )
 
 from ..i18n import tr
+from ..worker_gc import GcPause
 
 if TYPE_CHECKING:
     from ...telemetry import LapTelemetry
@@ -159,6 +165,10 @@ class LapLoader(QObject):
         self._batch_laps: dict[Path, LapTelemetry] = {}
         self._batch_failed: dict[Path, str] = {}
         self._closed = False
+        # No garbage collection on the workers: held while laps are loading.
+        self._gc_pause = GcPause()
+        # Not a method of ``self``: this runs while it is being destroyed.
+        self.destroyed.connect(lambda *_, pause=self._gc_pause: pause.release())
 
     def request(self, path: str | Path) -> None:
         """Queue a lap load.
@@ -177,6 +187,7 @@ class LapLoader(QObject):
                 waiting.append(path)
             return
         self._pending[key] = [path]
+        self._gc_pause.hold()
         self._pool.start(_LoaderTask(self, key, path))
 
     def request_many(self, paths) -> None:
@@ -206,6 +217,7 @@ class LapLoader(QObject):
         self._pending.clear()
         self._pool.clear()
         self._pool.waitForDone(int(wait_ms))
+        self._gc_pause.release()
 
     # ------------------------------------------------------------------
     # Results (GUI thread)
@@ -221,7 +233,12 @@ class LapLoader(QObject):
             else:
                 self._batch_laps[path] = lap  # type: ignore[assignment]
                 self.lap_loaded.emit(path, lap)
-        if not self._pending and (self._batch_laps or self._batch_failed):
+        if self._pending:
+            return
+        # Every worker is done: the collector can run again, and what is
+        # due is collected here, on the GUI thread.
+        self._gc_pause.release()
+        if self._batch_laps or self._batch_failed:
             batch = LapBatch(laps=self._batch_laps, failed=self._batch_failed)
             self._batch_laps, self._batch_failed = {}, {}
             self.batch_loaded.emit(batch)

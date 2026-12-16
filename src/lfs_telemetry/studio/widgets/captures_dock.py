@@ -6,6 +6,11 @@ new files, see :mod:`lfs_telemetry.telemetry.catalog`) and shows that at
 once; captures that still have to be read get a placeholder row and are
 read by a worker thread, which fills the rows in as it goes and leaves
 the result in the index for the next time.
+
+While that worker reads, Python's automatic garbage collector is switched
+off (:mod:`lfs_telemetry.studio.worker_gc`): a collection that started on
+the worker would destroy Qt objects there. The window that owns the dock
+calls :meth:`CapturesDock.shutdown` when it closes.
 """
 
 from __future__ import annotations
@@ -42,6 +47,7 @@ from ...telemetry.catalog import CaptureInfo, index_captures
 from ..i18n import tr
 from ..models import CapturesTableModel
 from ..signals import SignalBus
+from ..worker_gc import GcPause
 from ..workspace_state import WorkspaceState
 
 #: How long a selection the user is making must stay unchanged before
@@ -187,13 +193,23 @@ class CapturesDock(QWidget):
         self._index_stop: threading.Event | None = None
         self._index_closing = threading.Event()
         self._index_left = 0
+        # Tasks handed to the pool that have not reported back, whatever
+        # their run: while there is one, no garbage collection (it would
+        # start on the worker and destroy Qt objects there).
+        self._index_tasks = 0
+        self._gc_pause = GcPause()
         self._columns_sized = False
         self._listed_root: Path | None = None
         app = QCoreApplication.instance()
         if app is not None:
             app.aboutToQuit.connect(self.shutdown)
         # No reference to ``self`` here: this runs while it is being destroyed.
-        self.destroyed.connect(lambda *_, closing=self._index_closing: closing.set())
+        self.destroyed.connect(
+            lambda *_, closing=self._index_closing, pause=self._gc_pause: (
+                closing.set(),
+                pause.release(),
+            )
+        )
 
         self.refresh()
 
@@ -303,6 +319,8 @@ class CapturesDock(QWidget):
         self._index_closing.set()
         self._stop_indexing()
         self._index_pool.waitForDone(3000)
+        self._index_tasks = 0
+        self._gc_pause.release()
 
     # ------------------------------------------------------------------
     # Background reading
@@ -323,6 +341,8 @@ class CapturesDock(QWidget):
             return
         self._index_stop = threading.Event()
         self._index_left = len(pending)
+        self._index_tasks += 1
+        self._gc_pause.hold()
         self._index_pool.start(
             _IndexTask(
                 self._index_run,
@@ -334,6 +354,7 @@ class CapturesDock(QWidget):
         )
 
     def _on_indexed(self, run_id: int, path: Path, info: CaptureInfo | None) -> None:
+        self._gc_pause.collect_young()  # here, on the GUI thread
         if run_id != self._index_run:
             return  # a result of a listing that was replaced
         self._index_left = max(self._index_left - 1, 0)
@@ -344,6 +365,11 @@ class CapturesDock(QWidget):
         self._update_summary()
 
     def _on_index_finished(self, run_id: int) -> None:
+        # Every task reports here once, also the ones a newer listing
+        # replaced: the collector comes back when none is left running.
+        self._index_tasks = max(self._index_tasks - 1, 0)
+        if not self._index_tasks:
+            self._gc_pause.release()
         if run_id != self._index_run:
             return
         self._index_left = 0
