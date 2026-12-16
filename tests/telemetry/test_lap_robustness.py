@@ -21,7 +21,7 @@ from lfs_telemetry.telemetry.derived import (
 )
 from lfs_telemetry.telemetry.lap import LapTelemetry
 from lfs_telemetry.telemetry.observables import car_spec_for
-from lfs_telemetry.telemetry.replay import _SCHEMA_HEADER, read_csv_dataframe
+from lfs_telemetry.telemetry.replay import _SCHEMA_HEADER
 from lfs_telemetry.telemetry.track import loader
 from tests.lap_builders import drive, write_capture
 
@@ -132,7 +132,9 @@ def test_enrichment_takes_a_table_with_a_bad_cell(tmp_path: Path):
     path = write_capture(tmp_path / "x_lap01.csv", drive(start_m=0.0, end_m=60.0))
     with path.open("a", encoding="utf-8", newline="") as fp:
         fp.write("9990,12.5,1e")
-    table = read_csv_dataframe(path)  # as a script would read it
+    # As a script reads it with pandas alone: the cell that is not a number
+    # turns its whole column into text.
+    table = pd.read_csv(path, comment="#", encoding="utf-8-sig")
     assert not pd.api.types.is_numeric_dtype(table["speed_ms"])
 
     enriched = enrich_dataframe(table, car_spec_for("XFG"))
@@ -196,8 +198,9 @@ def test_a_mod_car_whose_id_looks_like_a_number_keeps_its_name(tmp_path: Path, c
 
 def test_a_cache_entry_written_with_the_car_as_a_number_is_not_used(tmp_path: Path):
     path = write_capture(tmp_path / "mod_lap01.csv", drive(start_m=0.0, end_m=60.0, car="012345"))
-    # What an earlier version left in the cache: the car read as 12345.
-    mistyped = read_csv_dataframe(path)
+    # What an earlier version left in the cache: the car read as 12345,
+    # which is what pandas makes of it when nobody says it is text.
+    mistyped = pd.read_csv(path, comment="#", encoding="utf-8-sig")
     assert mistyped["car"].iloc[0] == 12345
     lap_cache.save(path, mistyped, mistyped.assign(marker=1.0), "whatever")
 
