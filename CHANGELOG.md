@@ -39,7 +39,7 @@ versioning; dates are UTC.
   freed; it used to clear only the laps held in memory.
 - Studio keeps at most 12 loaded laps in memory instead of every lap
   opened during the session.
-- The installed app is smaller again (about 286 MB on disk, from 334 MB
+- The installed app is smaller again (about 225 MB on disk, from 334 MB
   in 0.5.3 and 375 MB in 0.5.2): it no longer carries the test-suites of
   SciPy, the examples of pyqtgraph, the software OpenGL renderer, Qt
   Network, unused Qt translations or the OpenVR libraries of other
@@ -47,6 +47,16 @@ versioning; dates are UTC.
 - The track map images are WebP instead of TIFF: 6 MB instead of 66 MB,
   same size in pixels. You can still drop your own `<ENV>.png`, `.jpg`
   or `.tif` next to them.
+- **Channel list.** Every column of a capture has a name, unit, group
+  and help text in English and Spanish (200 channels, 139 before). New
+  channels: `accel_long_mps2`, `accel_lat_mps2`, `vel_long_mps` and
+  `vel_lat_mps` (in the car's own axes), `ground_speed_ms` (true speed),
+  `roll_rate_rads`, `pitch_rate_rads`, and the force along and across
+  each tyre (`wheel_*_tyre_long_force_n`, `wheel_*_tyre_lat_force_n`).
+  `accel_x/y` and `vel_x/y` are labelled as what they are: components
+  in the axes of the map. `ffb_load_pct` is replaced by
+  `ffb_load_ratio`; a workbook card that used the old name has to be
+  pointed at the new one.
 - Installer: it asks you to close the app instead of replacing files in
   use, requires Windows 10 1809 or newer, ships the licence texts of
   every bundled library (`THIRD_PARTY_NOTICES.txt`), and the uninstaller
@@ -61,6 +71,38 @@ versioning; dates are UTC.
 
 ### Fixed
 
+- **Longitudinal and lateral acceleration were read in the wrong
+  axes.** OutSim sends acceleration and velocity in the axes of the
+  map, not of the car, and the app treated them as the car's. Lateral
+  g, load transfers, the slope-corrected acceleration and the peak g of
+  a lap or a stint therefore changed with the direction the car was
+  facing. They are now rotated into the car's frame first. On a real
+  lap the lateral acceleration now matches the tyre forces (correlation
+  0.997; it was -0.15).
+- The sideslip angle is the real body slip angle (median 1 degree on a
+  clean lap; it used to read about 80), positive when the car moves
+  towards its right and blank below 2 m/s.
+- Yaw-rate, tyre-work, brake-power and coasting channels use the true
+  speed instead of the speedometer, which drops when the wheels lock
+  and overshoots with wheelspin.
+- Dash-light channels show the lamps that are lit, not the lamps the
+  dashboard has (handbrake, oil, battery, full beam and indicators used
+  to read "on" for the whole lap).
+- FFB load no longer sits pegged at its limit: it is the steering
+  torque relative to a per-car reference, or to the lap's own 99.5th
+  percentile.
+- Friction use is computed with the tyre's friction coefficient and the
+  measured wheel load (downforce was counted twice) and is blank while
+  a wheel is in the air.
+- Brake bias, brake power, friction use and tyre work use the forces
+  along and across each tyre. The wheel forces LFS sends are in car
+  axes and were used as if the front wheels were never steered.
+- The understeer index reads the same in left and right corners; real
+  and theoretical load transfers share sign and definition; steering
+  and throttle reversal rates count real reversals; roll and pitch
+  gradients come from the suspension and ignore banking and gradient.
+- Damper histogram: percentages add up to 100, samples at rest are left
+  out, and the low/high-speed limit always falls on a bar edge.
 - Starting a capture failed when the app was installed for all users,
   because the default captures folder was inside the (read-only)
   install directory.
