@@ -113,8 +113,10 @@ _LABEL_ES_FALLBACK: dict[str, str] = {
     "Vert. load": "Carga vertical",
     "Slip ratio": "Slip ratio",
     "tan(α)": "tan(α)",
-    "Lat. force": "Fuerza lateral",
-    "Long. force": "Fuerza long.",
+    "Force X (car)": "Fuerza X (coche)",
+    "Force Y (car)": "Fuerza Y (coche)",
+    "Tyre long. force": "Fuerza long. neumático",
+    "Tyre lat. force": "Fuerza lat. neumático",
     "Wheel ω": "ω rueda",
     "Camber rel.": "Camber rel.",
     "Tyre air temp": "Temp. aire neum.",
@@ -158,6 +160,16 @@ _DESCRIPTION_ES_FALLBACK: dict[str, str] = {
         "atan2(v_lat, v_long); + = el coche se desplaza hacia su derecha; NaN por debajo de 2 m/s"
     ),
     "Fuel level (0..1)": "Nivel de combustible (0..1)",
+    "Wheel force towards the car's right (car axes)": (
+        "Fuerza de la rueda hacia la derecha del coche (ejes del coche)"
+    ),
+    "Wheel force forwards (car axes)": "Fuerza de la rueda hacia delante (ejes del coche)",
+    "Force along the tyre's rolling direction (+drive, -brake)": (
+        "Fuerza en la dirección de rodadura del neumático (+tracción, -frenada)"
+    ),
+    "Force across the tyre (+ = towards its right)": (
+        "Fuerza perpendicular al neumático (+ = hacia su derecha)"
+    ),
     "Share of the tyre's friction ellipse in use (tyre μ × measured load); NaN when unloaded": (
         "Parte de la elipse de fricción de la goma en uso (μ del neumático × carga medida);"
         " NaN sin carga"
@@ -729,17 +741,43 @@ _INTERP_BY_SUFFIX_ES: tuple[tuple[str, str], ...] = (
     (
         "_x_force_n",
         (
-            "Fuerza lateral generada por la huella de la goma (N). El"
+            "Fuerza de esta rueda sobre el coche hacia la derecha del"
+            " coche (N), en ejes del coche, tal como la envía OutSim. En"
+            " las ruedas traseras es la fuerza lateral de la goma; en"
+            " una delantera girada mezcla fuerza lateral y longitudinal"
+            " de la goma: usa los canales tyre_lat_force /"
+            " tyre_long_force para leer el neumático."
+        ),
+    ),
+    (
+        "_y_force_n",
+        (
+            "Fuerza de esta rueda sobre el coche hacia delante (N), en"
+            " ejes del coche, tal como la envía OutSim. En una rueda"
+            " girada aparece aquí parte de la fuerza de paso por curva"
+            " (F_lat·sin(giro)) y parece frenada: usa el canal"
+            " tyre_long_force para leer tracción y frenada."
+        ),
+    ),
+    (
+        "_tyre_lat_force_n",
+        (
+            "Fuerza lateral generada por la huella de la goma (N),"
+            " perpendicular al neumático: la fuerza de la rueda en ejes"
+            " del coche rotada con el ángulo de dirección de esa rueda."
+            " Positiva = hacia la derecha del neumático, así que su"
             " signo sigue al sentido de la curva. La saturación en una"
             " meseta plana es el máximo agarre lateral que puede"
             " entregar."
         ),
     ),
     (
-        "_y_force_n",
+        "_tyre_long_force_n",
         (
-            "Fuerza longitudinal en la huella (N): positiva traccionando"
-            " hacia delante, negativa frenando. Según la elipse de"
+            "Fuerza longitudinal en la huella (N), en la dirección de"
+            " rodadura del neumático: positiva traccionando hacia"
+            " delante, negativa frenando; casi cero en una rueda que"
+            " rueda libre aunque esté en curva. Según la elipse de"
             " fricción, generar mucha fuerza lateral reduce la fuerza"
             " longitudinal máxima que puedes añadir al mismo tiempo."
         ),

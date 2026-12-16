@@ -375,8 +375,9 @@ _WHEEL_TEMPLATE: tuple[tuple[str, str, str, str, str], ...] = (
     ("vertical_load_n", "Vert. load", "N", "Suspension", ""),
     ("slip_ratio", "Slip ratio", "", "Tyre", ""),
     ("tan_slip_angle", "tan(α)", "", "Tyre", ""),
-    ("x_force_n", "Lat. force", "N", "Tyre", "Tyre lateral force"),
-    ("y_force_n", "Long. force", "N", "Tyre", "Tyre longitudinal force"),
+    # OutSim wheel forces are in car axes; the tyre-frame split is derived.
+    ("x_force_n", "Force X (car)", "N", "Tyre", "Wheel force towards the car's right (car axes)"),
+    ("y_force_n", "Force Y (car)", "N", "Tyre", "Wheel force forwards (car axes)"),
     ("ang_vel_rads", "Wheel ω", "rad/s", "Tyre", ""),
     ("lean_rel_road_rad", "Camber rel.", "rad", "Suspension", ""),
     ("air_temp_c", "Tyre air temp", "°C", "Tyre", ""),
@@ -388,6 +389,20 @@ _WHEEL_TEMPLATE: tuple[tuple[str, str, str, str, str], ...] = (
 
 # Per-wheel template for *derived* columns.
 _WHEEL_DERIVED: tuple[tuple[str, str, str, str, str], ...] = (
+    (
+        "wheel_{c}_tyre_long_force_n",
+        "Tyre long. force",
+        "N",
+        "Tyre",
+        "Force along the tyre's rolling direction (+drive, -brake)",
+    ),
+    (
+        "wheel_{c}_tyre_lat_force_n",
+        "Tyre lat. force",
+        "N",
+        "Tyre",
+        "Force across the tyre (+ = towards its right)",
+    ),
     (
         "friction_use_{c}",
         "Friction use",

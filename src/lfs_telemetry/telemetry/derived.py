@@ -60,7 +60,7 @@ import pandas as pd
 from pandas.errors import PerformanceWarning
 
 from .constants import GRAVITY as GRAVITY_MS2  # re-export for back-compat
-from .frames import world_to_car
+from .frames import car_to_tyre, world_to_car
 from .observables import CarSpec, car_spec_for
 from .protocol.packets import (
     DL_ABS,
@@ -148,6 +148,7 @@ def enrich_dataframe(
         _add_sideslip(out)
         _add_chassis_dynamics(out, spec)
         _add_load_transfer(out, spec)
+        _add_tyre_forces(out)
         _add_friction_circle(out, spec)
         _add_tyre_work(out)
         _add_brake_bias(out)
@@ -352,6 +353,40 @@ def _add_load_transfer(df: pd.DataFrame, spec: CarSpec) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Tyre-frame forces
+# ---------------------------------------------------------------------------
+
+
+def _add_tyre_forces(df: pd.DataFrame) -> None:
+    """Add each wheel's force along and across the tyre.
+
+    OutSim gives ``XForce`` / ``YForce`` per wheel in **car** axes (right
+    / forward). On a steered wheel those are not the tyre's lateral and
+    longitudinal forces: at 15° of steer a quarter of the cornering force
+    shows up in Y and looks like braking. Rotating by the wheel's own
+    steer angle gives
+
+    * ``wheel_<c>_tyre_long_force_n`` — along the rolling direction
+      (+ = driving, − = braking),
+    * ``wheel_<c>_tyre_lat_force_n`` — across the tyre (+ = to its right),
+
+    which is what brake bias, brake power, friction use and tyre work
+    are computed from. A wheel without a ``steer_rad`` column is taken as
+    not steered.
+    """
+    for c in WHEEL_ORDER:
+        x_col = f"wheel_{c}_x_force_n"
+        y_col = f"wheel_{c}_y_force_n"
+        if not _has(df, x_col, y_col):
+            continue
+        steer_col = f"wheel_{c}_steer_rad"
+        steer = _num(df, steer_col) if steer_col in df.columns else 0.0
+        f_long, f_lat = car_to_tyre(_num(df, x_col), _num(df, y_col), steer)
+        df[f"wheel_{c}_tyre_long_force_n"] = f_long
+        df[f"wheel_{c}_tyre_lat_force_n"] = f_lat
+
+
+# ---------------------------------------------------------------------------
 # Friction circle utilization
 # ---------------------------------------------------------------------------
 
@@ -363,6 +398,8 @@ def _add_friction_circle(df: pd.DataFrame, spec: CarSpec) -> None:
 
         friction_use = sqrt( (F_long / (mu_long · Fz))² + (F_lat / (mu_lat · Fz))² )
 
+    * ``F_long`` / ``F_lat`` are the forces along and across the tyre
+      (``wheel_<c>_tyre_long_force_n`` / ``..._tyre_lat_force_n``).
     * ``Fz`` is the wheel's measured vertical load. It already contains
       the load transfer and the aerodynamic downforce.
     * ``mu_long`` / ``mu_lat`` are the car's *tyre* coefficients
@@ -387,11 +424,8 @@ def _add_friction_circle(df: pd.DataFrame, spec: CarSpec) -> None:
         return
     for c in WHEEL_ORDER:
         fz_col = f"wheel_{c}_vertical_load_n"
-        # NOTE: the wheel X/Y forces are in car axes; they are used here as
-        # the tyre's lateral/longitudinal forces, which holds for a wheel
-        # that is not steered.
-        f_long_col = f"wheel_{c}_y_force_n"
-        f_lat_col = f"wheel_{c}_x_force_n"
+        f_long_col = f"wheel_{c}_tyre_long_force_n"
+        f_lat_col = f"wheel_{c}_tyre_lat_force_n"
         if not _has(df, fz_col, f_long_col, f_lat_col):
             continue
         fz = df[fz_col].astype(float)
@@ -419,9 +453,8 @@ def _add_tyre_work(df: pd.DataFrame) -> None:
     for c in WHEEL_ORDER:
         sa_col = f"wheel_{c}_tan_slip_angle"
         sr_col = f"wheel_{c}_slip_ratio"
-        # See _add_friction_circle: LFS swaps long/lat names per wheel.
-        f_long_col = f"wheel_{c}_y_force_n"
-        f_lat_col = f"wheel_{c}_x_force_n"
+        f_long_col = f"wheel_{c}_tyre_long_force_n"
+        f_lat_col = f"wheel_{c}_tyre_lat_force_n"
         if not _has(df, sa_col, sr_col, f_long_col, f_lat_col):
             continue
         # Slip velocities (approx): v_slip_lat ≈ v · tan(slip_angle);
@@ -440,11 +473,14 @@ def _add_tyre_work(df: pd.DataFrame) -> None:
 
 
 def _add_brake_bias(df: pd.DataFrame) -> None:
-    cols = [f"wheel_{c}_y_force_n" for c in WHEEL_ORDER]
+    # Braking force = the tyres' own longitudinal force. On a steered wheel
+    # the car-frame Y force also contains F_lat·sin(steer), which is
+    # cornering, not braking.
+    cols = [f"wheel_{c}_tyre_long_force_n" for c in WHEEL_ORDER]
     if not _has(df, *cols, "brake"):
         return
-    front_brake = -(df["wheel_FL_y_force_n"] + df["wheel_FR_y_force_n"])
-    rear_brake = -(df["wheel_RL_y_force_n"] + df["wheel_RR_y_force_n"])
+    front_brake = -(df["wheel_FL_tyre_long_force_n"] + df["wheel_FR_tyre_long_force_n"])
+    rear_brake = -(df["wheel_RL_tyre_long_force_n"] + df["wheel_RR_tyre_long_force_n"])
     total = (front_brake + rear_brake).where(df["brake"] > 0.05, np.nan)
     df["brake_bias_front_real"] = _safe_div(front_brake, total)
 
@@ -707,16 +743,16 @@ def _add_combined_channels(
             df[f"wheel_{c}_lockup"] = (braking & (sr < -0.3)).astype(bool)
 
     # --- Brake power dissipation -------------------------------------
-    long_cols = [f"wheel_{c}_y_force_n" for c in WHEEL_ORDER]
+    long_cols = [f"wheel_{c}_tyre_long_force_n" for c in WHEEL_ORDER]
     speed = _physical_speed(df)
     if speed is not None and _has(df, *long_cols, "brake"):
         # Total longitudinal tyre force; negative under braking. Power
         # bled into brakes ≈ |F_brake_total| · v while pedal is down.
         f_total_long = (
-            df["wheel_FL_y_force_n"]
-            + df["wheel_FR_y_force_n"]
-            + df["wheel_RL_y_force_n"]
-            + df["wheel_RR_y_force_n"]
+            df["wheel_FL_tyre_long_force_n"]
+            + df["wheel_FR_tyre_long_force_n"]
+            + df["wheel_RL_tyre_long_force_n"]
+            + df["wheel_RR_tyre_long_force_n"]
         ).astype(float)
         braking_mask = df["brake"].astype(float) > 0.05
         power = (-f_total_long).clip(lower=0.0) * speed

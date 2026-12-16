@@ -26,6 +26,19 @@ Car frame
     lateral acceleration. The rotation uses the heading only, so both axes
     stay horizontal (pitch and roll are a few hundredths of a radian).
 
+Tyre frame
+    OutSim reports each wheel's ``XForce`` / ``YForce`` in the **car**
+    frame (X right, Y forward), not along and across the tyre. A wheel
+    steered by ``steer`` (positive = steered to the left, the same
+    anticlockwise sense as the heading) has, in car axes::
+
+        tyre forward = (-sin steer,  cos steer)
+        tyre right   = ( cos steer,  sin steer)
+
+    so the same rotation, with the steer angle, splits the force into
+    the tyre's longitudinal (+ = driving, - = braking) and lateral
+    (+ = towards the tyre's right) components.
+
 Other signs that follow from the above and are used across the package:
 the yaw rate (``ang_vel_z``) and steering angles are positive to the
 left; ``pitch`` is positive nose up and ``roll`` positive right side down
@@ -84,4 +97,18 @@ def car_to_world(
     return -lon * s + lat * c, lon * c + lat * s
 
 
-__all__ = ["FloatArray", "car_to_world", "world_to_car"]
+def car_to_tyre(
+    x_right: npt.ArrayLike, y_forward: npt.ArrayLike, steer_rad: npt.ArrayLike
+) -> tuple[FloatArray, FloatArray]:
+    """Rotate a car-frame horizontal vector into a steered wheel's frame.
+
+    ``x_right`` / ``y_forward`` are the components OutSim gives for a
+    wheel (``XForce`` / ``YForce``); ``steer_rad`` is that wheel's steer
+    angle (positive to the left). Returns ``(longitudinal,
+    lateral_right)``: along the tyre's rolling direction and towards its
+    right side.
+    """
+    return _along_and_right(x_right, y_forward, steer_rad)
+
+
+__all__ = ["FloatArray", "car_to_tyre", "car_to_world", "world_to_car"]
