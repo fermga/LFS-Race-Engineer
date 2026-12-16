@@ -30,16 +30,27 @@ from lfs_telemetry.telemetry.protocol.packets import (
     decode_host_flags,
     decode_pit_work,
 )
-from tests._wire import cstruct, enum_masks, insim_packet
+from tests._wire import (
+    ISP,
+    SMALL,
+    TINY,
+    cstruct,
+    enum_masks,
+    enum_values,
+    insim_packet,
+    read_cstruct,
+)
 
-# Packet identifiers, from the ISP_ enum of InSim.txt (written out here so the
-# tests do not depend on the constants of the module under test).
-ISP_CON = 50
-ISP_OBH = 51
-ISP_HLV = 52
-ISP_CSC = 63
+# Packet identifiers come from the ISP_ enum of InSim.txt as written out in
+# tests/_wire.py, so the fixtures do not depend on the constants under test.
+ISP_CON = ISP["ISP_CON"]
+ISP_OBH = ISP["ISP_OBH"]
+ISP_HLV = ISP["ISP_HLV"]
+ISP_CSC = ISP["ISP_CSC"]
 
 BYTE_ANGLE = math.tau / 256.0  # "0 = world y direction, 128 = 180 deg"
+WORD_ANGLE = math.tau / 65536.0  # "0 = world y direction, 32768 = 180 deg"
+SPARE = 0xEE  # noise for spare bytes: a parser must never read them
 
 
 def car_cont_obj(*, direction: int, heading: int, speed: int, zbyte: int, x: int, y: int) -> bytes:
@@ -415,3 +426,943 @@ def test_player_and_car_info_flags_match_insim_txt():
         assert getattr(packets, name) == value, name
     defined = {name for name in vars(packets) if name.startswith("CCI_")}
     assert defined == set(cci)
+
+
+# ---------------------------------------------------------------------------
+# MEJ-05: constants the review found correct, pinned against the spec
+# ---------------------------------------------------------------------------
+
+
+def _defined(prefix: str) -> dict[str, int]:
+    return {name: value for name, value in vars(packets).items() if name.startswith(prefix)}
+
+
+@pytest.mark.parametrize(("prefix", "table"), [("ISP_", ISP), ("TINY_", TINY), ("SMALL_", SMALL)])
+def test_packet_type_and_subtype_constants_follow_the_enums(prefix, table):
+    defined = _defined(prefix)
+    assert defined, prefix
+    for name, value in defined.items():
+        assert value == table[name], name
+
+
+# Plain C enums of InSim.txt (values 0, 1, 2, ...), in document order.
+PLAIN_ENUMS = {
+    "VOTE_": "VOTE_NONE VOTE_END VOTE_RESTART VOTE_QUALIFY",
+    "PITLANE_": "PITLANE_EXIT PITLANE_ENTER PITLANE_NO_PURPOSE PITLANE_DT PITLANE_SG",
+    "PENALTY_": (
+        "PENALTY_NONE PENALTY_DT PENALTY_DT_VALID PENALTY_SG PENALTY_SG_VALID PENALTY_30 PENALTY_45"
+    ),
+    "PENR_": (
+        "PENR_UNKNOWN PENR_ADMIN PENR_WRONG_WAY PENR_FALSE_START PENR_SPEEDING "
+        "PENR_STOP_SHORT PENR_STOP_LATE"
+    ),
+    "CSC_": "CSC_STOP CSC_START",
+}
+
+
+@pytest.mark.parametrize("prefix", sorted(PLAIN_ENUMS))
+def test_plain_enums_follow_insim_txt(prefix):
+    table = enum_values(PLAIN_ENUMS[prefix])
+    defined = _defined(prefix)
+    assert defined, prefix
+    for name, value in defined.items():
+        assert value == table[name], name
+
+
+# #define tables and bit-index enums of InSim.txt / OutSimPack.txt, by value.
+DEFINED_VALUES = {
+    # ISI flags
+    "ISF_LOCAL": 4,
+    "ISF_NLP": 16,
+    "ISF_MCI": 32,
+    "ISF_CON": 64,
+    "ISF_OBH": 128,
+    "ISF_HLV": 256,
+    "ISF_AXM_LOAD": 512,
+    "ISF_AXM_EDIT": 1024,
+    "ISF_REQ_JOIN": 2048,
+    # Setup flags (IS_NPL SetF)
+    "SETF_SYMM_WHEELS": 1,
+    "SETF_TC_ENABLE": 2,
+    "SETF_ABS_ENABLE": 4,
+    # OBHFlags byte (OBH_LAYOUT is OBH_LAYOUT_OBJECT here)
+    "OBH_LAYOUT_OBJECT": 1,
+    "OBH_CAN_MOVE": 2,
+    "OBH_WAS_MOVING": 4,
+    "OBH_ON_SPOT": 8,
+    # IS_HLV HLVC: "0: ground / 1: wall / 4: speeding / 5: out of bounds"
+    "HLVC_GROUND": 0,
+    "HLVC_WALL": 1,
+    "HLVC_SPEEDING": 4,
+    "HLVC_OUT_OF_BOUNDS": 5,
+    # Player flags
+    "PIF_LEFTSIDE": 1,
+    "PIF_RESERVED_2": 2,
+    "PIF_RESERVED_4": 4,
+    "PIF_AUTOGEARS": 8,
+    "PIF_SHIFTER": 0x10,
+    "PIF_FLEXIBLE_STEER": 0x20,
+    "PIF_HELP_B": 0x40,
+    "PIF_AXIS_CLUTCH": 0x80,
+    "PIF_INPITS": 0x0100,
+    "PIF_AUTOCLUTCH": 0x0200,
+    "PIF_MOUSE": 0x0400,
+    "PIF_KB_NO_HELP": 0x0800,
+    "PIF_KB_STABILISED": 0x1000,
+    "PIF_CUSTOM_VIEW": 0x2000,
+    # Connection interface modes (CIM_HOST_OPTIONS is CIM_HOST_OPTS here)
+    "CIM_NORMAL": 0,
+    "CIM_OPTIONS": 1,
+    "CIM_HOST_OPTS": 2,
+    "CIM_GARAGE": 3,
+    "CIM_CAR_SELECT": 4,
+    "CIM_TRACK_SELECT": 5,
+    "CIM_SHIFTU": 6,
+    # IS_FLG Flag: "1 = given blue / 2 = causing yellow"
+    "FLG_BLUE": 1,
+    "FLG_YELLOW": 2,
+    # "bits outside the numerical range above"
+    "DLF_ENGINE_SEVERE": 0x10000000,
+    # OutSimPack.txt: bits for "OutSim Opts"
+    "OSO_HEADER": 1,
+    "OSO_ID": 2,
+    "OSO_TIME": 4,
+    "OSO_MAIN": 8,
+    "OSO_INPUTS": 16,
+    "OSO_DRIVE": 32,
+    "OSO_DISTANCE": 64,
+    "OSO_WHEELS": 128,
+    "OSO_EXTRA_1": 256,
+    "OSO_ALL": 0x1FF,  # "for all fields set OutSim Opts to 1ff"
+}
+
+
+def test_defined_constants_match_the_documents():
+    from lfs_telemetry.telemetry.protocol import packets_outsim
+
+    for name, value in DEFINED_VALUES.items():
+        module = packets_outsim if name.startswith("OSO_") else packets
+        assert getattr(module, name) == value, name
+    # Every constant of these families is covered by the table above.
+    for prefix in ("ISF_", "SETF_", "OBH_", "HLVC_", "PIF_", "CIM_", "FLG_"):
+        assert set(_defined(prefix)) == {n for n in DEFINED_VALUES if n.startswith(prefix)}, prefix
+
+
+def test_dash_light_bits_follow_the_dl_enum():
+    # "DL_x - bits for OutGaugePack DashLights and ShowLights": bit indices.
+    masks = enum_masks(
+        """
+        DL_SHIFT DL_FULLBEAM DL_HANDBRAKE DL_PITSPEED DL_TC DL_SIGNAL_L
+        DL_SIGNAL_R DL_SIGNAL_ANY DL_OILWARN DL_BATTERY DL_ABS DL_ENGINE
+        DL_FOG_REAR DL_FOG_FRONT DL_DIPPED DL_FUELWARN DL_SIDELIGHTS DL_NEUTRAL
+        """
+    )
+    assert masks["DL_NEUTRAL"] == 1 << 17
+    defined = _defined("DL_")
+    assert set(defined) == set(masks)
+    for name, mask in masks.items():
+        assert defined[name] == mask, name
+    lit = packets.decode_dash_lights(masks["DL_PITSPEED"] | masks["DL_ABS"] | 0x10000000)
+    assert lit == ["pit_limiter", "abs", "engine_severe"]
+
+
+@pytest.mark.parametrize(
+    ("race_laps", "expected"),
+    [
+        (0, ("practice", None)),  # "0 : practice"
+        (1, ("laps", 1)),  # "1-99 : number of laps"
+        (99, ("laps", 99)),
+        (100, ("laps", 100)),  # "100-190 : laps = (rl - 100) * 10 + 100"
+        (190, ("laps", 1000)),
+        (191, ("hours", 1)),  # "191-238 : hours = rl - 190"
+        (238, ("hours", 48)),
+        (255, ("no_timing", None)),  # "255 : no lap timing"
+        (239, ("unknown", None)),
+    ],
+)
+def test_race_laps_byte_ranges(race_laps, expected):
+    assert packets.race_laps_kind(race_laps) == expected
+
+
+# ---------------------------------------------------------------------------
+# MEJ-05: packets the client builds
+# ---------------------------------------------------------------------------
+
+
+def test_is_isi_is_built_as_the_spec_struct():
+    raw = packets.build_isi_packet(
+        udp_port=30123,
+        flags=4 | 32 | 64 | 128 | 256,  # ISF_LOCAL | ISF_MCI | ISF_CON | ISF_OBH | ISF_HLV
+        prefix="$",
+        interval_ms=150,
+        admin_password="s3cret",
+        iname="unit-test",
+    )
+    assert len(raw) == 44
+
+    isi = read_cstruct(
+        raw,
+        ("byte", "Size"),
+        ("byte", "Type"),
+        ("byte", "ReqI"),
+        ("byte", "Zero"),
+        ("word", "UDPPort"),
+        ("word", "Flags"),
+        ("byte", "InSimVer"),
+        ("byte", "Prefix"),
+        ("word", "Interval"),
+        ("char[16]", "Admin"),
+        ("char[16]", "IName"),
+    )
+
+    assert isi == {
+        "Size": 44 // 4,
+        "Type": ISP["ISP_ISI"],
+        "ReqI": 0,
+        "Zero": 0,
+        "UDPPort": 30123,
+        "Flags": 484,
+        "InSimVer": 10,  # const int INSIM_VERSION = 10;
+        "Prefix": ord("$"),
+        "Interval": 150,
+        "Admin": b"s3cret".ljust(16, b"\x00"),
+        "IName": b"unit-test".ljust(16, b"\x00"),
+    }
+
+
+def test_is_tiny_is_built_as_the_spec_struct():
+    raw = packets.build_tiny_packet(TINY["TINY_NPL"], req_i=7)
+    tiny = read_cstruct(raw, ("byte", "Size"), ("byte", "Type"), ("byte", "ReqI"), ("byte", "SubT"))
+    assert tiny == {"Size": 4 // 4, "Type": ISP["ISP_TINY"], "ReqI": 7, "SubT": 14}
+    # The keep-alive: "ReqI: 0 / SubT: TINY_NONE".
+    assert packets.build_tiny_packet(TINY["TINY_NONE"]) == bytes([1, 3, 0, 0])
+
+
+# ---------------------------------------------------------------------------
+# MEJ-05: packets the client parses
+# ---------------------------------------------------------------------------
+
+
+def test_is_ver():
+    raw = insim_packet(
+        ("byte", "Size", 20 // 4),
+        ("byte", "Type", ISP["ISP_VER"]),
+        ("byte", "ReqI", 9),
+        ("byte", "Zero", 0),
+        ("char[8]", "Version", b"0.8B3"),
+        ("char[6]", "Product", b"S3"),
+        ("byte", "InSimVer", 10),
+        ("byte", "Spare", SPARE),
+    )
+    assert len(raw) == 20
+    assert packets.InSimVersion.parse(raw) == packets.InSimVersion(
+        req_i=9, version="0.8B3", product="S3", insim_ver=10
+    )
+
+
+def test_is_sta():
+    raw = insim_packet(
+        ("byte", "Size", 28 // 4),
+        ("byte", "Type", ISP["ISP_STA"]),
+        ("byte", "ReqI", 1),
+        ("byte", "Zero", 0),
+        ("float", "ReplaySpeed", 0.5),
+        ("word", "Flags", 1 | 512),  # ISS_GAME | ISS_MULTI
+        ("byte", "InGameCam", 3),
+        ("byte", "ViewPLID", 14),
+        ("byte", "NumP", 23),
+        ("byte", "NumConns", 31),
+        ("byte", "NumFinished", 6),
+        ("byte", "RaceInProg", 2),
+        ("byte", "QualMins", 45),
+        ("byte", "RaceLaps", 110),
+        ("byte", "Sp2", SPARE),
+        ("byte", "ServerStatus", 1),
+        ("char[6]", "Track", b"KY2R"),
+        ("byte", "Weather", 2),
+        ("byte", "Wind", 1),
+    )
+    assert len(raw) == 28
+    assert packets.InSimState.parse(raw) == packets.InSimState(
+        replay_speed=0.5,
+        flags=513,
+        in_game_cam=3,
+        view_plid=14,
+        num_players=23,
+        num_connections=31,
+        num_finished=6,
+        race_in_progress=2,
+        qual_minutes=45,
+        race_laps=110,
+        track="KY2R",
+        weather=2,
+        wind=1,
+    )
+
+
+def test_is_rst():
+    raw = insim_packet(
+        ("byte", "Size", 28 // 4),
+        ("byte", "Type", ISP["ISP_RST"]),
+        ("byte", "ReqI", 5),
+        ("byte", "Zero", 0),
+        ("byte", "RaceLaps", 12),
+        ("byte", "QualMins", 30),
+        ("byte", "NumP", 18),
+        ("byte", "Timing", 0x40 | 2),  # standard lap timing, 2 checkpoints
+        ("char[6]", "Track", b"BL1"),
+        ("byte", "Weather", 1),
+        ("byte", "Wind", 2),
+        ("word", "Flags", 64 | 128 | 0x400),  # MUST_PIT | CAN_RESET | SHOW_FUEL
+        ("word", "NumNodes", 402),
+        ("word", "Finish", 364),
+        ("word", "Split1", 120),
+        ("word", "Split2", 250),
+        ("word", "Split3", 65535),
+    )
+    assert len(raw) == 28
+    assert packets.InSimRaceStart.parse(raw) == packets.InSimRaceStart(
+        req_i=5,
+        race_laps=12,
+        qual_minutes=30,
+        num_players=18,
+        timing=0x42,
+        track="BL1",
+        weather=1,
+        wind=2,
+        flags=0x4C0,
+        num_nodes=402,
+        finish_node=364,
+        split1_node=120,
+        split2_node=250,
+        split3_node=65535,
+    )
+
+
+def test_is_ncn():
+    raw = insim_packet(
+        ("byte", "Size", 56 // 4),
+        ("byte", "Type", ISP["ISP_NCN"]),
+        ("byte", "ReqI", 1),
+        ("byte", "UCID", 12),
+        ("char[24]", "UName", b"some_user"),
+        ("char[24]", "PName", b"Nick Name"),
+        ("byte", "Admin", 1),
+        ("byte", "Total", 17),
+        ("byte", "Flags", 4),  # bit 2: remote
+        ("byte", "Sp3", SPARE),
+    )
+    assert len(raw) == 56
+    assert packets.InSimNewConnection.parse(raw) == packets.InSimNewConnection(
+        connection_id=12,
+        user_name="some_user",
+        player_name="Nick Name",
+        admin=1,
+        total=17,
+        flags=4,
+    )
+
+
+def test_is_cnl():
+    raw = insim_packet(
+        ("byte", "Size", 8 // 4),
+        ("byte", "Type", ISP["ISP_CNL"]),
+        ("byte", "ReqI", 0),
+        ("byte", "UCID", 12),
+        ("byte", "Reason", 3),  # LEAVR_KICKED
+        ("byte", "Total", 16),
+        ("byte", "Sp2", SPARE),
+        ("byte", "Sp3", SPARE),
+    )
+    assert len(raw) == 8
+    assert packets.InSimConnectionLeft.parse(raw) == packets.InSimConnectionLeft(
+        connection_id=12, reason=3, total=16
+    )
+
+
+def test_is_npl():
+    raw = insim_packet(
+        ("byte", "Size", 76 // 4),
+        ("byte", "Type", ISP["ISP_NPL"]),
+        ("byte", "ReqI", 0),
+        ("byte", "PLID", 21),
+        ("byte", "UCID", 12),
+        ("byte", "PType", 2 | 4),  # bit 1: AI / bit 2: remote
+        ("word", "Flags", 0x2000 | 0x0200 | 0x40 | 8),
+        ("char[24]", "PName", b"Nick Name"),
+        ("char[8]", "Plate", b"LFS-1234"),  # "NO ZERO AT END!"
+        ("char[4]", "CName", b"XRT"),
+        ("char[16]", "SName", b"XRT_DEFAULT"),
+        ("byte[4]", "Tyres", (0, 1, 2, 3)),  # rear L, rear R, front L, front R
+        ("byte", "H_Mass", 40),
+        ("byte", "H_TRes", 15),
+        ("byte", "Model", 2),
+        ("byte", "Pass", 0x51),
+        ("byte", "RWAdj", 3),
+        ("byte", "FWAdj", 2),
+        ("byte", "RIFlags", 0x21),
+        ("byte", "Sp3", SPARE),
+        ("byte", "SetF", 2 | 4),  # SETF_TC_ENABLE | SETF_ABS_ENABLE
+        ("byte", "NumP", 19),
+        ("byte", "Config", 1),
+        ("byte", "Fuel", 87),
+    )
+    assert len(raw) == 76
+    assert packets.InSimNewPlayer.parse(raw) == packets.InSimNewPlayer(
+        player_id=21,
+        connection_id=12,
+        player_type=6,
+        flags=0x2248,
+        player_name="Nick Name",
+        plate="LFS-1234",
+        car_name="XRT",
+        skin_name="XRT_DEFAULT",
+        tyres=(0, 1, 2, 3),
+        handicap_mass_kg=40,
+        handicap_t_res=15,
+        model=2,
+        passengers=0x51,
+        rear_wheel_adjust=3,
+        front_wheel_adjust=2,
+        set_flags=6,
+        num_in_race=19,
+        config=1,
+        fuel_pct=87,
+    )
+    # The compounds are stored in the order of the wire, which is WHEEL_ORDER.
+    assert packets.WHEEL_ORDER_WIRE == ("RL", "RR", "FL", "FR")
+
+
+@pytest.mark.parametrize(
+    ("isp", "parser"),
+    [("ISP_PLP", "InSimPlayerTelepit"), ("ISP_PLL", "InSimPlayerLeaves")],
+)
+def test_is_plp_and_is_pll(isp, parser):
+    raw = insim_packet(
+        ("byte", "Size", 4 // 4),
+        ("byte", "Type", ISP[isp]),
+        ("byte", "ReqI", 0),
+        ("byte", "PLID", 33),
+    )
+    assert len(raw) == 4
+    cls = getattr(packets, parser)
+    assert cls.parse(raw) == cls(player_id=33)
+
+
+def test_is_lap():
+    raw = insim_packet(
+        ("byte", "Size", 20 // 4),
+        ("byte", "Type", ISP["ISP_LAP"]),
+        ("byte", "ReqI", 0),
+        ("byte", "PLID", 21),
+        ("unsigned", "LTime", 93_456),
+        ("unsigned", "ETime", 1_234_567),
+        ("word", "LapsDone", 300),
+        ("word", "Flags", 0x0248),
+        ("byte", "Sp0", SPARE),
+        ("byte", "Penalty", 3),  # PENALTY_SG
+        ("byte", "NumStops", 2),
+        ("byte", "Fuel200", 137),
+    )
+    assert len(raw) == 20
+    assert packets.InSimLap.parse(raw) == packets.InSimLap(
+        player_id=21,
+        laps_done=300,
+        lap_time_ms=93_456,
+        elapsed_time_ms=1_234_567,
+        flags=0x0248,
+        penalty=3,
+        num_stops=2,
+        fuel200=137,
+    )
+
+
+def test_is_spx():
+    raw = insim_packet(
+        ("byte", "Size", 16 // 4),
+        ("byte", "Type", ISP["ISP_SPX"]),
+        ("byte", "ReqI", 0),
+        ("byte", "PLID", 21),
+        ("unsigned", "STime", 31_415),
+        ("unsigned", "ETime", 9_876_543),
+        ("byte", "Split", 2),
+        ("byte", "Penalty", 1),  # PENALTY_DT
+        ("byte", "NumStops", 4),
+        ("byte", "Fuel200", 55),
+    )
+    assert len(raw) == 16
+    assert packets.InSimSplit.parse(raw) == packets.InSimSplit(
+        player_id=21,
+        split_time_ms=31_415,
+        elapsed_time_ms=9_876_543,
+        split=2,
+        penalty=1,
+        num_stops=4,
+        fuel200=55,
+    )
+
+
+def test_is_pit():
+    work = enum_masks(PSE_ENUM)
+    raw = insim_packet(
+        ("byte", "Size", 24 // 4),
+        ("byte", "Type", ISP["ISP_PIT"]),
+        ("byte", "ReqI", 0),
+        ("byte", "PLID", 21),
+        ("word", "LapsDone", 260),
+        ("word", "Flags", 0x0100 | 8),  # PIF_INPITS | PIF_AUTOGEARS
+        ("byte", "FuelAdd", 35),
+        ("byte", "Penalty", 4),  # PENALTY_SG_VALID
+        ("byte", "NumStops", 3),
+        ("byte", "Sp3", SPARE),
+        ("byte[4]", "Tyres", (255, 255, 1, 1)),  # NOT_CHANGED = 255 on the rears
+        ("unsigned", "Work", work["PSE_STOP"] | work["PSE_FR_WHL"] | work["PSE_REFUEL"]),
+        ("unsigned", "Spare", 0xDEADBEEF),
+    )
+    assert len(raw) == 24
+    pit = packets.InSimPit.parse(raw)
+    assert pit == packets.InSimPit(
+        player_id=21,
+        laps_done=260,
+        flags=0x0108,
+        fuel_add=35,
+        penalty=4,
+        num_stops=3,
+        tyres=(255, 255, 1, 1),
+        work=0x2000A,
+    )
+    assert decode_pit_work(pit.work) == ["stop", "front_wheels", "refuel"]
+
+
+def test_is_psf():
+    raw = insim_packet(
+        ("byte", "Size", 12 // 4),
+        ("byte", "Type", ISP["ISP_PSF"]),
+        ("byte", "ReqI", 0),
+        ("byte", "PLID", 21),
+        ("unsigned", "STime", 12_345),
+        ("unsigned", "Spare", 0xDEADBEEF),
+    )
+    assert len(raw) == 12
+    assert packets.InSimPitStopFinish.parse(raw) == packets.InSimPitStopFinish(
+        player_id=21, stop_time_ms=12_345
+    )
+
+
+def test_is_pla():
+    raw = insim_packet(
+        ("byte", "Size", 8 // 4),
+        ("byte", "Type", ISP["ISP_PLA"]),
+        ("byte", "ReqI", 0),
+        ("byte", "PLID", 21),
+        ("byte", "Fact", 3),  # PITLANE_DT
+        ("byte", "Sp1", SPARE),
+        ("byte", "Sp2", SPARE),
+        ("byte", "Sp3", SPARE),
+    )
+    assert len(raw) == 8
+    assert packets.InSimPitLane.parse(raw) == packets.InSimPitLane(player_id=21, fact=3)
+
+
+def test_is_cch():
+    raw = insim_packet(
+        ("byte", "Size", 8 // 4),
+        ("byte", "Type", ISP["ISP_CCH"]),
+        ("byte", "ReqI", 0),
+        ("byte", "PLID", 21),
+        ("byte", "Camera", 4),  # VIEW_CUSTOM
+        ("byte", "Sp1", SPARE),
+        ("byte", "Sp2", SPARE),
+        ("byte", "Sp3", SPARE),
+    )
+    assert len(raw) == 8
+    assert packets.InSimCameraChange.parse(raw) == packets.InSimCameraChange(player_id=21, camera=4)
+
+
+def test_is_pen():
+    raw = insim_packet(
+        ("byte", "Size", 8 // 4),
+        ("byte", "Type", ISP["ISP_PEN"]),
+        ("byte", "ReqI", 0),
+        ("byte", "PLID", 21),
+        ("byte", "OldPen", 1),  # PENALTY_DT
+        ("byte", "NewPen", 2),  # PENALTY_DT_VALID
+        ("byte", "Reason", 4),  # PENR_SPEEDING
+        ("byte", "Sp3", SPARE),
+    )
+    assert len(raw) == 8
+    assert packets.InSimPenalty.parse(raw) == packets.InSimPenalty(
+        player_id=21, old_penalty=1, new_penalty=2, reason=4
+    )
+
+
+def test_is_toc():
+    raw = insim_packet(
+        ("byte", "Size", 8 // 4),
+        ("byte", "Type", ISP["ISP_TOC"]),
+        ("byte", "ReqI", 0),
+        ("byte", "PLID", 21),
+        ("byte", "OldUCID", 12),
+        ("byte", "NewUCID", 13),
+        ("byte", "Sp2", SPARE),
+        ("byte", "Sp3", SPARE),
+    )
+    assert len(raw) == 8
+    assert packets.InSimTakeOverCar.parse(raw) == packets.InSimTakeOverCar(
+        player_id=21, old_connection_id=12, new_connection_id=13
+    )
+
+
+def test_is_flg():
+    raw = insim_packet(
+        ("byte", "Size", 8 // 4),
+        ("byte", "Type", ISP["ISP_FLG"]),
+        ("byte", "ReqI", 0),
+        ("byte", "PLID", 21),
+        ("byte", "OffOn", 1),
+        ("byte", "Flag", 2),  # causing yellow
+        ("byte", "CarBehind", 9),
+        ("byte", "Sp3", SPARE),
+    )
+    assert len(raw) == 8
+    assert packets.InSimFlag.parse(raw) == packets.InSimFlag(
+        player_id=21, off_on=1, flag=2, car_behind=9
+    )
+
+
+def test_is_pfl():
+    raw = insim_packet(
+        ("byte", "Size", 8 // 4),
+        ("byte", "Type", ISP["ISP_PFL"]),
+        ("byte", "ReqI", 0),
+        ("byte", "PLID", 21),
+        ("word", "Flags", 0x1A08),
+        ("word", "Spare", 0xFFFF),
+    )
+    assert len(raw) == 8
+    assert packets.InSimPlayerFlags.parse(raw) == packets.InSimPlayerFlags(
+        player_id=21, flags=0x1A08
+    )
+
+
+def test_is_fin():
+    raw = insim_packet(
+        ("byte", "Size", 20 // 4),
+        ("byte", "Type", ISP["ISP_FIN"]),
+        ("byte", "ReqI", 0),
+        ("byte", "PLID", 21),
+        ("unsigned", "TTime", 3_600_123),
+        ("unsigned", "BTime", 88_777),
+        ("byte", "SpA", SPARE),
+        ("byte", "NumStops", 2),
+        ("byte", "Confirm", 2 | 64),  # CONF_CONFIRMED | CONF_DID_NOT_PIT
+        ("byte", "SpB", SPARE),
+        ("word", "LapsDone", 301),
+        ("word", "Flags", 0x2000),
+    )
+    assert len(raw) == 20
+    assert packets.InSimFinish.parse(raw) == packets.InSimFinish(
+        player_id=21,
+        total_time_ms=3_600_123,
+        best_lap_ms=88_777,
+        num_stops=2,
+        confirm=66,
+        laps_done=301,
+        flags=0x2000,
+    )
+
+
+def test_is_res():
+    raw = insim_packet(
+        ("byte", "Size", 84 // 4),
+        ("byte", "Type", ISP["ISP_RES"]),
+        ("byte", "ReqI", 3),
+        ("byte", "PLID", 21),
+        ("char[24]", "UName", b"some_user"),
+        ("char[24]", "PName", b"Nick Name"),
+        ("char[8]", "Plate", b"LFS-1234"),  # "NO ZERO AT END!"
+        ("char[4]", "CName", b"FZ5"),
+        ("unsigned", "TTime", 3_600_123),
+        ("unsigned", "BTime", 88_777),
+        ("byte", "SpA", SPARE),
+        ("byte", "NumStops", 2),
+        ("byte", "Confirm", 2 | 16),  # CONF_CONFIRMED | CONF_PENALTY_30
+        ("byte", "SpB", SPARE),
+        ("word", "LapsDone", 301),
+        ("word", "Flags", 0x0A00),
+        ("byte", "ResultNum", 4),
+        ("byte", "NumRes", 22),
+        ("word", "PSeconds", 30),
+    )
+    assert len(raw) == 84
+    assert packets.InSimResult.parse(raw) == packets.InSimResult(
+        player_id=21,
+        user_name="some_user",
+        player_name="Nick Name",
+        plate="LFS-1234",
+        car_name="FZ5",
+        total_time_ms=3_600_123,
+        best_lap_ms=88_777,
+        num_stops=2,
+        confirm=18,
+        laps_done=301,
+        flags=0x0A00,
+        result_num=4,
+        num_results=22,
+        penalty_seconds=30,
+    )
+
+
+def node_lap(*, node: int, lap: int, plid: int, position: int) -> bytes:
+    """``struct NodeLap // Car info in 6 bytes``."""
+    raw = cstruct(
+        ("word", "Node", node),
+        ("word", "Lap", lap),
+        ("byte", "PLID", plid),
+        ("byte", "Position", position),
+    )
+    assert len(raw) == 6
+    return raw
+
+
+def test_is_nlp_with_padding():
+    # "Size: 4 + NumP * 6 (PLUS 2 if needed to make it a multiple of 4)":
+    # three cars are 22 bytes, padded to 24.
+    raw = insim_packet(
+        ("byte", "Size", 24 // 4),
+        ("byte", "Type", ISP["ISP_NLP"]),
+        ("byte", "ReqI", 0),
+        ("byte", "NumP", 3),
+        (
+            "NodeLap[3]",
+            "Info",
+            [
+                node_lap(node=310, lap=7, plid=21, position=2),
+                node_lap(node=1024, lap=300, plid=4, position=1),
+                node_lap(node=5, lap=6, plid=40, position=0),
+            ],
+        ),
+        ("byte[2]", "padding", (SPARE, SPARE)),
+    )
+    assert len(raw) == 24
+    assert packets.InSimNodeLap.parse(raw) == packets.InSimNodeLap(
+        entries=[
+            packets.NodeLap(node=310, lap=7, player_id=21, position=2),
+            packets.NodeLap(node=1024, lap=300, player_id=4, position=1),
+            packets.NodeLap(node=5, lap=6, player_id=40, position=0),
+        ]
+    )
+
+
+def comp_car(
+    *,
+    node: int,
+    lap: int,
+    plid: int,
+    position: int,
+    info: int,
+    x: int,
+    y: int,
+    z: int,
+    speed: int,
+    direction: int,
+    heading: int,
+    ang_vel: int,
+) -> bytes:
+    """``struct CompCar // Car info in 28 bytes``."""
+    raw = cstruct(
+        ("word", "Node", node),
+        ("word", "Lap", lap),
+        ("byte", "PLID", plid),
+        ("byte", "Position", position),
+        ("byte", "Info", info),
+        ("byte", "Sp3", SPARE),
+        ("int", "X", x),
+        ("int", "Y", y),
+        ("int", "Z", z),
+        ("word", "Speed", speed),
+        ("word", "Direction", direction),
+        ("word", "Heading", heading),
+        ("short", "AngVel", ang_vel),
+    )
+    assert len(raw) == 28
+    return raw
+
+
+def test_is_mci_and_compcar_scales():
+    raw = insim_packet(
+        ("byte", "Size", (4 + 2 * 28) // 4),
+        ("byte", "Type", ISP["ISP_MCI"]),
+        ("byte", "ReqI", 0),
+        ("byte", "NumC", 2),
+        (
+            "CompCar[2]",
+            "Info",
+            [
+                comp_car(
+                    node=301,
+                    lap=12,
+                    plid=21,
+                    position=3,
+                    info=64 | 1,  # CCI_FIRST | CCI_BLUE
+                    x=150 * 65536 + 32768,  # "65536 = 1 metre"
+                    y=-75 * 65536,
+                    z=2 * 65536 + 16384,
+                    speed=16384,  # "32768 = 100 m/s"
+                    direction=16384,  # "32768 = 180 deg"
+                    heading=49152,
+                    ang_vel=-4096,  # "16384 = 360 deg/s"
+                ),
+                comp_car(
+                    node=17,
+                    lap=11,
+                    plid=4,
+                    position=40,
+                    info=128 | 32 | 4,  # CCI_LAST | CCI_LAG | CCI_OOB
+                    x=-1,
+                    y=65536,
+                    z=0,
+                    speed=32768,
+                    direction=0,
+                    heading=32768,
+                    ang_vel=8192,
+                ),
+            ],
+        ),
+    )
+    assert len(raw) == 60
+
+    first, second = packets.InSimMCI.parse(raw).cars
+
+    assert (first.node, first.lap, first.player_id, first.position) == (301, 12, 21, 3)
+    assert first.info == 65
+    assert (first.x_m, first.y_m, first.z_m) == (150.5, -75.0, 2.25)
+    assert first.speed_ms == pytest.approx(50.0)
+    assert first.direction_rad == pytest.approx(math.pi / 2)
+    assert first.heading_rad == pytest.approx(3 * math.pi / 2)
+    assert first.ang_vel_rads == pytest.approx(-math.pi / 2)
+
+    assert (second.node, second.lap, second.player_id, second.position) == (17, 11, 4, 40)
+    assert second.info == 164
+    assert (second.x_m, second.y_m, second.z_m) == (-1 / 65536, 1.0, 0.0)
+    assert second.speed_ms == pytest.approx(100.0)
+    assert second.direction_rad == 0.0
+    assert second.heading_rad == pytest.approx(math.pi)
+    # "8192 = 180 degrees per second anticlockwise"
+    assert second.ang_vel_rads == pytest.approx(math.pi)
+    assert second.heading_rad == pytest.approx(32768 * WORD_ANGLE)
+
+
+def test_is_slc():
+    raw = insim_packet(
+        ("byte", "Size", 8 // 4),
+        ("byte", "Type", ISP["ISP_SLC"]),
+        ("byte", "ReqI", 1),
+        ("byte", "UCID", 12),
+        ("char[4]", "CName", b"UF1"),
+    )
+    assert len(raw) == 8
+    assert packets.InSimSelectedCar.parse(raw) == packets.InSimSelectedCar(
+        connection_id=12, car_name="UF1"
+    )
+
+
+def test_is_cim():
+    raw = insim_packet(
+        ("byte", "Size", 8 // 4),
+        ("byte", "Type", ISP["ISP_CIM"]),
+        ("byte", "ReqI", 0),
+        ("byte", "UCID", 12),
+        ("byte", "Mode", 3),  # CIM_GARAGE
+        ("byte", "SubMode", 6),  # GRG_TYRES
+        ("byte", "SelType", 253),  # MARSH_IS_AREA
+        ("byte", "Sp3", SPARE),
+    )
+    assert len(raw) == 8
+    assert packets.InSimInterfaceMode.parse(raw) == packets.InSimInterfaceMode(
+        connection_id=12, mode=3, sub_mode=6, sel_type=253
+    )
+
+
+def test_is_mal():
+    raw = insim_packet(
+        ("byte", "Size", (8 + 3 * 4) // 4),
+        ("byte", "Type", ISP["ISP_MAL"]),
+        ("byte", "ReqI", 1),
+        ("byte", "NumM", 3),
+        ("byte", "UCID", 12),
+        ("byte", "Flags", 0),
+        ("byte", "Sp2", SPARE),
+        ("byte", "Sp3", SPARE),
+        ("unsigned[3]", "SkinID", (0x56F1FE, 0x7C350B, 0x00000A)),
+    )
+    assert len(raw) == 20
+    assert packets.InSimModsAllowed.parse(raw) == packets.InSimModsAllowed(
+        connection_id=12, flags=0, mod_ids=("56f1fe", "7c350b", "00000a")
+    )
+
+
+def test_is_small():
+    raw = insim_packet(
+        ("byte", "Size", 8 // 4),
+        ("byte", "Type", ISP["ISP_SMALL"]),
+        ("byte", "ReqI", 2),
+        ("byte", "SubT", SMALL["SMALL_RTP"]),
+        ("unsigned", "UVal", 3_723_004),
+    )
+    assert len(raw) == 8
+    small = packets.InSimSmall.parse(raw)
+    assert type(small) is packets.InSimSmall
+    assert small == packets.InSimSmall(sub_t=6, u_val=3_723_004)
+
+
+def test_is_small_vote_action():
+    raw = insim_packet(
+        ("byte", "Size", 8 // 4),
+        ("byte", "Type", ISP["ISP_SMALL"]),
+        ("byte", "ReqI", 0),
+        ("byte", "SubT", SMALL["SMALL_VTA"]),
+        ("unsigned", "UVal", 2),  # VOTE_RESTART
+    )
+    assert packets.InSimSmall.parse(raw) == packets.InSimVoteAction(sub_t=3, u_val=2, action=2)
+
+
+def test_every_parser_of_the_client_has_a_wire_test():
+    """The dispatch table of the client and this file must not drift apart."""
+    from lfs_telemetry.telemetry.protocol import insim
+
+    names = {value: name for name, value in ISP.items()}
+    dispatched = {names[ptype] for ptype in insim._PACKET_PARSERS}
+    covered = {
+        "ISP_VER",
+        "ISP_STA",
+        "ISP_RST",
+        "ISP_NCN",
+        "ISP_CNL",
+        "ISP_NPL",
+        "ISP_PLP",
+        "ISP_PLL",
+        "ISP_LAP",
+        "ISP_SPX",
+        "ISP_PIT",
+        "ISP_PSF",
+        "ISP_PLA",
+        "ISP_CCH",
+        "ISP_PEN",
+        "ISP_TOC",
+        "ISP_FLG",
+        "ISP_PFL",
+        "ISP_FIN",
+        "ISP_RES",
+        "ISP_NLP",
+        "ISP_MCI",
+        "ISP_CON",
+        "ISP_OBH",
+        "ISP_HLV",
+        "ISP_SLC",
+        "ISP_CSC",
+        "ISP_CIM",
+        "ISP_MAL",
+        "ISP_SMALL",
+    }
+    assert dispatched == covered

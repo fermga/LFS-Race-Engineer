@@ -110,6 +110,74 @@ def insim_packet(*fields: Field) -> bytes:
     return raw
 
 
-def enum_masks(names: Iterable[str]) -> dict[str, int]:
+def read_cstruct(raw: bytes, *fields: tuple[str, str]) -> dict[str, object]:
+    """Split ``raw`` into the fields of a C struct given as ``(ctype, name)``.
+
+    The inverse of :func:`cstruct`, for checking the packets the code
+    *builds*. Scalars come back as numbers and ``char[N]`` arrays as their
+    ``N`` raw bytes, padding included. The struct must account for every
+    byte of ``raw``.
+    """
+    out: dict[str, object] = {}
+    offset = 0
+    for ctype, name in fields:
+        if ctype in _SCALARS:
+            code = "<" + _SCALARS[ctype]
+            (out[name],) = struct.unpack_from(code, raw, offset)
+            offset += struct.calcsize(code)
+            continue
+        array = _ARRAY.match(ctype)
+        assert array is not None and array.group(1) == "char", f"{name}: cannot read {ctype!r}"
+        count = int(array.group(2))
+        out[name] = raw[offset : offset + count]
+        offset += count
+    assert offset == len(raw), f"struct covers {offset} bytes, packet has {len(raw)}"
+    return out
+
+
+def _names(names: str | Iterable[str]) -> list[str]:
+    """Enum names in document order, from a list or from whitespace-separated text."""
+    return names.split() if isinstance(names, str) else list(names)
+
+
+def enum_values(names: str | Iterable[str]) -> dict[str, int]:
+    """Value of each name of a plain C enum (0, 1, 2, ...)."""
+    return {name: index for index, name in enumerate(_names(names))}
+
+
+def enum_masks(names: str | Iterable[str]) -> dict[str, int]:
     """Bit mask of each name of a C enum whose values are bit indices."""
-    return {name: 1 << index for index, name in enumerate(names)}
+    return {name: 1 << index for index, name in enumerate(_names(names))}
+
+
+# "enum // the second byte of any packet is one of these" (InSim.txt).
+ISP = enum_values(
+    """
+    ISP_NONE ISP_ISI ISP_VER ISP_TINY ISP_SMALL ISP_STA ISP_SCH ISP_SFP ISP_SCC
+    ISP_CPP ISP_ISM ISP_MSO ISP_III ISP_MST ISP_MTC ISP_MOD ISP_VTN ISP_RST
+    ISP_NCN ISP_CNL ISP_CPR ISP_NPL ISP_PLP ISP_PLL ISP_LAP ISP_SPX ISP_PIT
+    ISP_PSF ISP_PLA ISP_CCH ISP_PEN ISP_TOC ISP_FLG ISP_PFL ISP_FIN ISP_RES
+    ISP_REO ISP_NLP ISP_MCI ISP_MSX ISP_MSL ISP_CRS ISP_BFN ISP_AXI ISP_AXO
+    ISP_BTN ISP_BTC ISP_BTT ISP_RIP ISP_SSH ISP_CON ISP_OBH ISP_HLV ISP_PLC
+    ISP_AXM ISP_ACR ISP_HCP ISP_NCI ISP_JRR ISP_UCO ISP_OCO ISP_TTC ISP_SLC
+    ISP_CSC ISP_CIM ISP_MAL ISP_PLH ISP_IPB ISP_AIC ISP_AII
+    """
+)
+
+# "enum // the fourth byte of an IS_TINY packet is one of these".
+TINY = enum_values(
+    """
+    TINY_NONE TINY_VER TINY_CLOSE TINY_PING TINY_REPLY TINY_VTC TINY_SCP
+    TINY_SST TINY_GTM TINY_MPE TINY_ISM TINY_REN TINY_CLR TINY_NCN TINY_NPL
+    TINY_RES TINY_NLP TINY_MCI TINY_REO TINY_RST TINY_AXI TINY_AXC TINY_RIP
+    TINY_NCI TINY_ALC TINY_AXM TINY_SLC TINY_MAL TINY_PLH TINY_IPB TINY_LCL
+    """
+)
+
+# "enum // the fourth byte of an IS_SMALL packet is one of these".
+SMALL = enum_values(
+    """
+    SMALL_NONE SMALL_SSP SMALL_SSG SMALL_VTA SMALL_TMS SMALL_STP SMALL_RTP
+    SMALL_NLI SMALL_ALC SMALL_LCS SMALL_LCL SMALL_AII
+    """
+)
