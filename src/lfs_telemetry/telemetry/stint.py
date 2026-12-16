@@ -435,7 +435,7 @@ class StintTelemetry:
 
     @cached_property
     def race_start_lap_indices(self) -> frozenset[int]:
-        """1-based indices of laps flagged as race-start (launch from grid).
+        """Indices (see :attr:`lap_indices`) of the laps that are a launch from the grid.
 
         Cached because lap membership is fixed for a given
         :class:`StintTelemetry` instance.
