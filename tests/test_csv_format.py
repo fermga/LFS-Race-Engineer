@@ -26,7 +26,7 @@ from lfs_telemetry.telemetry.protocol.packets import (
     OutSimWheel,
 )
 from lfs_telemetry.telemetry.replay import (
-    _FIELDS,
+    SCHEMA_COLUMNS,
     SCHEMA_VERSION,
     TEXT_FIELDS,
     RowFormatter,
@@ -143,7 +143,7 @@ def _random_sample(values: _Values, time_ms: int) -> TelemetrySample:
 def _float_columns() -> list[str]:
     return [
         name
-        for name in _FIELDS
+        for name in SCHEMA_COLUMNS
         if not name.startswith("ctx_")
         and name not in TEXT_FIELDS
         and name not in _INTEGERS
@@ -173,7 +173,9 @@ def test_every_float_comes_back_as_the_same_32_bit_float(random_file):
 
     floats = _float_columns()
     assert len(floats) == 68
-    wrote = pd.DataFrame([dict(zip(_FIELDS, _cells(sample), strict=True)) for sample in samples])
+    wrote = pd.DataFrame(
+        [dict(zip(SCHEMA_COLUMNS, _cells(sample), strict=True)) for sample in samples]
+    )
     for name in floats:
         original = [float(cell) for cell in wrote[name]]
         assert (_bits(frame[name]) == _bits(original)).all(), name
@@ -257,7 +259,7 @@ def test_a_row_is_a_third_shorter_than_with_17_digits():
     new = old = 0
     for i in range(200):
         sample = _random_sample(values, i)
-        for name, cell in zip(_FIELDS, _cells(sample), strict=True):
+        for name, cell in zip(SCHEMA_COLUMNS, _cells(sample), strict=True):
             new += len(cell) + 1
             is_float = name in _float_columns() or name in _POSITIONS
             old += (len(repr(float(np.float32(float(cell))))) if is_float else len(cell)) + 1
@@ -269,7 +271,7 @@ def test_cells_are_as_short_as_they_can_be(tmp_path):
     sample = make_sample(1234, ruler_m=250.0)
     sample.outsim.pos = (1.5, -2.0, 123456 / 65536)
 
-    cells = dict(zip(_FIELDS, _cells(sample), strict=True))
+    cells = dict(zip(SCHEMA_COLUMNS, _cells(sample), strict=True))
 
     assert cells["time_ms"] == "1234"
     assert cells["vel_y"] == "50" and cells["accel_z"] == "9.75"
@@ -308,10 +310,10 @@ def _old_style_file(path, samples: list[TelemetrySample]) -> None:
     with path.open("w", newline="", encoding="utf-8") as fp:
         fp.write("# lfs-telemetry telemetry schema=1.1\n")
         writer = csv.writer(fp)
-        writer.writerow(_FIELDS)
+        writer.writerow(SCHEMA_COLUMNS)
         for sample in samples:
             row = []
-            for name, cell in zip(_FIELDS, _cells(sample), strict=True):
+            for name, cell in zip(SCHEMA_COLUMNS, _cells(sample), strict=True):
                 if name in _POSITIONS:
                     row.append(repr(sample.outsim.pos[_POSITIONS.index(name)]))
                 elif name.endswith("_slip_fraction"):
@@ -441,7 +443,7 @@ def test_an_empty_capture_reads_as_an_empty_table(tmp_path):
 
     frame = read_csv_dataframe(path)
 
-    assert list(frame.columns) == list(_FIELDS) and len(frame) == 0
+    assert list(frame.columns) == list(SCHEMA_COLUMNS) and len(frame) == 0
 
 
 def test_a_text_cell_with_a_comma_or_a_quote_is_quoted(tmp_path):
@@ -485,3 +487,20 @@ def test_the_real_lap_is_a_third_smaller_and_reads_the_same(tmp_path):
         else:
             assert (_bits(old[name]) == _bits(new[name])).all(), name
     assert old["car"].tolist() == new["car"].tolist()
+
+
+def test_the_schema_has_public_names_and_the_private_ones_still_work():
+    """Other modules imported ``_FIELDS`` and ``_SCHEMA_HEADER``, private names."""
+    from lfs_telemetry.telemetry import replay
+
+    assert f"# lfs-telemetry telemetry schema={SCHEMA_VERSION}" == replay.SCHEMA_HEADER
+    assert isinstance(replay.SCHEMA_COLUMNS, tuple)
+    assert replay.SCHEMA_COLUMNS[0] == "time_ms" and len(set(replay.SCHEMA_COLUMNS)) == len(
+        replay.SCHEMA_COLUMNS
+    )
+    formatter = RowFormatter()
+    assert formatter.schema_line == replay.SCHEMA_HEADER + "\n"
+    assert formatter.header_line.strip().split(",") == list(replay.SCHEMA_COLUMNS)
+    # The old names, for the code that has not been switched yet.
+    assert replay._SCHEMA_HEADER == replay.SCHEMA_HEADER
+    assert list(replay.SCHEMA_COLUMNS) == replay._FIELDS

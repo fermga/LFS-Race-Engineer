@@ -55,7 +55,8 @@ from .protocol.packets import (
 # Bumped whenever the canonical column set changes. Old readers ignore the
 # preamble comment line; new readers can warn or migrate as needed.
 SCHEMA_VERSION = "1.1"
-_SCHEMA_HEADER = f"{SCHEMA_PREFIX}{SCHEMA_VERSION}"
+#: The first line of every telemetry CSV: ``# lfs-telemetry telemetry schema=1.1``.
+SCHEMA_HEADER = f"{SCHEMA_PREFIX}{SCHEMA_VERSION}"
 
 
 # CORNERS used in the CSV column names: F[L/R] / R[L/R].
@@ -122,7 +123,8 @@ def _wheel_columns() -> list[str]:
     return cols
 
 
-_FIELDS = [
+#: The columns of a telemetry CSV, in the order they are written.
+SCHEMA_COLUMNS: tuple[str, ...] = (
     "time_ms",
     # OutSim
     "ang_vel_x",
@@ -163,7 +165,12 @@ _FIELDS = [
     *_wheel_columns(),
     # InSim race context snapshot
     *_RACE_FIELDS,
-]
+)
+
+# The names these had while they were private; kept for the code that still
+# imports them. ``_FIELDS`` is a list, as it always was.
+_SCHEMA_HEADER = SCHEMA_HEADER
+_FIELDS = list(SCHEMA_COLUMNS)
 
 
 #: Columns that hold text. A reader must not turn them into numbers: a mod's
@@ -192,7 +199,7 @@ INTEGER_FIELDS = frozenset(
     - set(TEXT_FIELDS)
 )
 #: Columns that hold decimal numbers: 32-bit floats and fixed-point values.
-FLOAT_FIELDS = tuple(f for f in _FIELDS if f not in INTEGER_FIELDS and f not in TEXT_FIELDS)
+FLOAT_FIELDS = tuple(f for f in SCHEMA_COLUMNS if f not in INTEGER_FIELDS and f not in TEXT_FIELDS)
 
 _LINE_END = "\r\n"  # what the csv module writes
 # A 32-bit float in the fewest digits that give the same float back.
@@ -303,7 +310,7 @@ def _wheels_text(wheels: list[OutSimWheel] | None) -> str:
 
 
 def _outsim2_text(pkt2: OutSimPack2 | None) -> str:
-    """The cells of the extended OutSim packet (in the order of ``_FIELDS``)."""
+    """The cells of the extended OutSim packet (in the order of ``SCHEMA_COLUMNS``)."""
     if pkt2 is None:
         return _NO_OUTSIM2
     scalars = (
@@ -369,8 +376,8 @@ class RowFormatter:
 
     def __init__(self) -> None:
         #: First line of a file, and its column header (line breaks included).
-        self.schema_line: str = _SCHEMA_HEADER + "\n"
-        self.header_line: str = ",".join(_FIELDS) + _LINE_END
+        self.schema_line: str = SCHEMA_HEADER + "\n"
+        self.header_line: str = ",".join(SCHEMA_COLUMNS) + _LINE_END
         self._context: ContextSnapshot | None = None
         self._context_text = _NO_CONTEXT
 
@@ -548,7 +555,7 @@ def _iter_no_preamble(fp):
 def _sample_to_row(sample: TelemetrySample) -> dict[str, str]:
     """The cells of the row of ``sample`` by column name, as written."""
     line = RowFormatter().line(sample)
-    return dict(zip(_FIELDS, next(csv.reader([line])), strict=True))
+    return dict(zip(SCHEMA_COLUMNS, next(csv.reader([line])), strict=True))
 
 
 def _wire_float(value: float) -> float:

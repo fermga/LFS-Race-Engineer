@@ -16,7 +16,7 @@ import pytest
 from lfs_telemetry.cli import main
 from lfs_telemetry.cli.capture import _cmd_capture
 from lfs_telemetry.telemetry.lap_slicer import reslice_csv
-from lfs_telemetry.telemetry.replay import _FIELDS, read_csv_replay, write_csv_replay
+from lfs_telemetry.telemetry.replay import SCHEMA_COLUMNS, read_csv_replay, write_csv_replay
 from tests._capture_sim import Drive, FakeLive, capture_args, column, data_rows, new_context
 from tests._fake_insim import is_lap
 
@@ -105,8 +105,8 @@ async def test_no_column_is_lost(tmp_path, monkeypatch):
         assert fp.readline().startswith("# lfs-telemetry telemetry schema=")
         assert fp.readline().startswith("# meta {")
         table = list(csv.DictReader(fp))
-    assert list(table[0]) == list(_FIELDS)
-    for name in _FIELDS:
+    assert list(table[0]) == list(SCHEMA_COLUMNS)
+    for name in SCHEMA_COLUMNS:
         assert [row[name] for row in table] == column(session, name)[20:220], name
     # The ones that used to come out empty.
     for name in ("steer_torque_nm", "engine_ang_vel_rads", "input_throttle", "ctx_track"):
