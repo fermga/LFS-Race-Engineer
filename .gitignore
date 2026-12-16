@@ -15,7 +15,11 @@ venv/
 .ruff_cache/
 .mypy_cache/
 .coverage
+.coverage.*
+coverage.xml
 htmlcov/
+.benchmarks/
+.tmp_ws/
 
 # IDE
 .vscode/
@@ -25,9 +29,6 @@ htmlcov/
 captures/
 *.raf
 *.csv.gz
-
-# Vendored sub-repo internals (keep code, drop noise)
-vendor/tnfr-engine/.git/
 
 # Runtime logs
 stderr.txt
