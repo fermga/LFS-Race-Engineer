@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import socket
 import subprocess
 import sys
@@ -10,7 +11,12 @@ from pathlib import Path
 
 import pytest
 
-from lfs_telemetry.app.capture_runner import INSIM_WAITING, CaptureRunner, cli_launch_prefix
+from lfs_telemetry.app.capture_runner import (
+    INSIM_CONNECTED,
+    INSIM_WAITING,
+    CaptureRunner,
+    cli_launch_prefix,
+)
 from lfs_telemetry.telemetry.live import UdpPortInUseError, open_udp_listener
 
 # A stand-in for the capture that obeys nothing but the operating system.
@@ -36,6 +42,17 @@ def _until(condition, timeout_s: float, what: str) -> None:
 
 def _log(runner: CaptureRunner) -> str:
     return "\n".join(runner.status()["log"])
+
+
+def _rows(csv_file: Path) -> int:
+    """Data rows of a telemetry CSV (no preamble, no header)."""
+    lines = csv_file.read_text(encoding="utf-8").splitlines()
+    return len([line for line in lines if not line.startswith("#")]) - 1
+
+
+def _snapshot(live_file: Path) -> dict:
+    """The live snapshot on disk now."""
+    return json.loads(live_file.read_text(encoding="utf-8"))
 
 
 def _start_child(tmp_path: Path, code: str, **waits: float) -> CaptureRunner:
@@ -181,3 +198,98 @@ def test_stop_without_a_capture():
 
     assert runner.stop() == "Not running"
     assert runner.wait(0.1) is True
+
+
+# ---------------------------------------------------------------------------
+# End to end: a real capture process against a scripted LFS
+# ---------------------------------------------------------------------------
+
+
+async def _eventually(condition, timeout_s: float, what: str) -> None:
+    """Like ``_until``, without holding the event loop the scripted LFS runs on."""
+    import asyncio
+
+    deadline = time.monotonic() + timeout_s
+    while not condition():
+        if time.monotonic() > deadline:
+            raise AssertionError(f"timed out waiting for {what}")
+        await asyncio.sleep(0.02)
+
+
+async def test_a_real_capture_tells_studio_what_happens_to_it(tmp_path):
+    """Process, pipes, InSim over TCP and telemetry over UDP: nothing stands in.
+
+    The runner starts the real command, which connects to a scripted InSim,
+    receives OutSim and OutGauge datagrams and is stopped. What Studio shows
+    comes from the events of the capture; the live snapshot is there from
+    before LFS answers until after the capture has gone.
+    """
+    import asyncio
+
+    from tests._fake_insim import FakeInSim, is_npl, is_rst, is_sta
+    from tests._wire import TINY
+    from tests.test_live_udp import outgauge_pack, outsim_pack2, send_udp
+
+    on_tiny = {
+        TINY["TINY_SST"]: lambda req_i: [is_sta(req_i=req_i, view_plid=1)],
+        TINY["TINY_NPL"]: lambda req_i: [is_npl(1, req_i=req_i)],
+        TINY["TINY_RST"]: lambda req_i: [is_rst(req_i=req_i)],
+    }
+    outsim, outgauge = _free_port(socket.SOCK_DGRAM), _free_port(socket.SOCK_DGRAM)
+    insim_port = _free_port(socket.SOCK_STREAM)
+    runner = CaptureRunner()
+    runner.start(
+        workspace=tmp_path, insim_port=insim_port, outsim_port=outsim, outgauge_port=outgauge
+    )
+    live_file = Path(runner.status()["live_file"])
+    try:
+        # LFS is not running yet: the capture waits, and says so.
+        await _eventually(
+            lambda: runner.status()["insim"] == INSIM_WAITING or not runner.running,
+            90,
+            "the capture to wait for LFS",
+        )
+        assert runner.running, _log(runner)
+        await _eventually(live_file.exists, 10, "the first live snapshot")
+        waiting = _snapshot(live_file)
+        assert waiting["insim_connected"] is False and waiting["armed"] is False
+
+        # LFS starts.
+        lfs = FakeInSim(on_tiny=on_tiny)
+        lfs.port = insim_port
+        async with lfs:
+            await _eventually(
+                lambda: runner.status()["insim"] == INSIM_CONNECTED, 20, "the insim_connected event"
+            )
+            assert runner.status()["armed"] is False
+
+            # The car drives: 22 m/s in the datagrams, well over the arming speed.
+            async def drive() -> None:
+                for time_ms in range(10_000, 14_000, 10):
+                    send_udp(outsim, outsim_pack2(time_ms))
+                    send_udp(outgauge, outgauge_pack(time_ms))
+                    if time_ms % 50 == 0:
+                        await asyncio.sleep(0.005)
+
+            driving = asyncio.ensure_future(drive())
+            await _eventually(lambda: runner.status()["armed"], 20, "the armed event")
+            await _eventually(lambda: runner.status()["samples"] >= 200, 20, "a progress event")
+            live = _snapshot(live_file)
+            assert live["insim_connected"] is True and live["armed"] is True
+            assert live["view_rpm"] == 5000.0 and live["track"] == "BL1"
+            await driving
+
+            assert runner.stop() == "Stopping\u2026"
+            await _eventually(lambda: not runner.running, 10, "the capture to stop")
+    finally:
+        if runner.running:
+            runner._proc.kill()
+
+    _until(lambda: runner.status()["exit_code"] is not None, 5, "the exit code")
+    final = runner.status()
+    assert final["exit_code"] == 0 and final["finished"] and final["error"] == "", _log(runner)
+    assert final["samples"] == 400
+    assert final["partial_laps"] == 1, "the piece that was driven got its lap file"
+    assert _rows(Path(final["output"])) == 400
+    assert _snapshot(live_file)["capture_ended"] is True
+    assert "armed: car moving" in _log(runner)
