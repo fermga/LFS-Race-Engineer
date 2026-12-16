@@ -27,10 +27,10 @@ from lfs_telemetry.telemetry import car_spec_for, enrich_dataframe
 from lfs_telemetry.telemetry.csv_meta import KIND_LAP, read_preamble
 from lfs_telemetry.telemetry.lap_position import lap_axis_from_frame
 from lfs_telemetry.telemetry.replay import _FIELDS, SCHEMA_VERSION, read_csv_dataframe
-from lfs_telemetry.telemetry.track.segments import segment_track
 from lfs_telemetry.telemetry.track.loader import build_racing_table, load_track_geometry
 from lfs_telemetry.telemetry.track.pth import compute_profile, parse_pth_bytes
 from lfs_telemetry.telemetry.track.racing_line import compute_geometric_line, compute_target_speed
+from lfs_telemetry.telemetry.track.segments import segment_track
 from tests.track_builders import build_pth, circle_xyz, stadium_xyz
 
 REPO = Path(__file__).resolve().parents[1]
