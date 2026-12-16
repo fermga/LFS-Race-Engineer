@@ -1275,7 +1275,7 @@ class InSimClient:
             await _close_writer(writer)
             if lasted_s >= _STABLE_CONNECTION_S:
                 delay = self.reconnect_initial_delay_s
-            elif reason == _LFS_CLOSED and lasted_s < 2.0:
+            elif reason.startswith(_LFS_CLOSED) and lasted_s < 2.0:
                 # LFS took IS_ISI, answered and hung up: it does not want us.
                 reason += " right after the handshake: wrong admin password?"
             if not self.reconnect:
@@ -1302,6 +1302,12 @@ class InSimClient:
             await self._read_loop(reader, writer)
         except asyncio.IncompleteReadError:
             return _LFS_CLOSED
+        except ConnectionError as exc:
+            # The same event seen from the other end: LFS hung up and we found
+            # out by writing (EPIPE) or by a reset instead of by reading the
+            # end of the stream. Which comes first depends on the platform
+            # and on timing (Linux usually reports the write).
+            return f"{_LFS_CLOSED} ({type(exc).__name__})"
         except TimeoutError as exc:
             if str(exc):  # the network stack gave up (ETIMEDOUT), not our watchdog
                 return f"{type(exc).__name__}: {exc}"

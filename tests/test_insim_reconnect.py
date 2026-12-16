@@ -299,6 +299,31 @@ async def test_a_connection_that_keeps_dropping_is_retried_ever_more_slowly(capl
     assert "right after the handshake: wrong admin password?" in lost[0]
 
 
+async def test_a_hang_up_noticed_while_writing_gets_the_same_diagnosis(monkeypatch, caplog):
+    """A close is not always seen as the end of the stream: on Linux it usually
+    surfaces as EPIPE on the next write. The diagnosis must not depend on that."""
+
+    async def hang_up_seen_by_a_write(self, reader, writer):
+        raise BrokenPipeError(32, "Broken pipe")
+
+    monkeypatch.setattr(InSimClient, "_read_loop", hang_up_seen_by_a_write)
+    async with FakeInSim() as lfs:
+        client = quick_client(lfs, reconnect_initial_delay_s=0.02, reconnect_max_delay_s=0.16)
+        with caplog.at_level("WARNING", logger=insim.__name__):
+            await client.start()
+            try:
+                await until(lambda: len(_announced_delays(caplog)) >= 2)
+            finally:
+                await client.stop()
+
+    assert _announced_delays(caplog)[:2] == [0.02, 0.04]
+    lost = [r.getMessage() for r in caplog.records if "connection to LFS lost" in r.getMessage()]
+    assert (
+        "(LFS closed the connection (BrokenPipeError) right after the handshake: "
+        "wrong admin password?)" in lost[0]
+    )
+
+
 async def test_a_connection_that_proved_stable_restarts_the_delay(monkeypatch, caplog):
     monkeypatch.setattr(insim, "_STABLE_CONNECTION_S", 0.0)  # every connection counts as stable
     answer = lambda req_i: [is_ver(req_i=req_i), "close"]  # noqa: E731
