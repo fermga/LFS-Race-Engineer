@@ -14,12 +14,14 @@ it, and its result is announced once.
 Signals (all emitted on the GUI thread):
 
 ``lap_loaded(path, lap)``
-    A requested lap is ready. Once per file.
+    A requested lap is ready. Once per file, with the path as it was
+    requested (a file asked for under two spellings of its path is
+    loaded once and announced under both).
 ``lap_failed(path, message)``
     A requested lap could not be loaded: the file cannot be read, it has
-    no samples, or deriving its channels failed. Once per file. Every
-    consumer that waits for a lap must listen to this, or it waits for
-    ever.
+    no samples, or deriving its channels failed. Once per file, like
+    ``lap_loaded``. Every consumer that waits for a lap must listen to
+    this, or it waits for ever.
 ``batch_loaded(batch)``
     Nothing is left to load. ``batch`` is a :class:`LapBatch` with every
     lap that arrived (and every failure) since the previous one: a tab
@@ -194,6 +196,7 @@ class LapLoader(QObject):
             if time.monotonic() > deadline:
                 return False
             QCoreApplication.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 50)
+            time.sleep(0.002)  # leave the processor (and the GIL) to the workers
         return True
 
     def shutdown(self, wait_ms: int = 2000) -> None:

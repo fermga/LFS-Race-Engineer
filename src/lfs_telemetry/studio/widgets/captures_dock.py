@@ -280,6 +280,7 @@ class CapturesDock(QWidget):
             if time.monotonic() > deadline:
                 return False
             QCoreApplication.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 50)
+            time.sleep(0.002)  # leave the processor (and the GIL) to the worker
         return True
 
     def shutdown(self) -> None:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -254,8 +255,15 @@ def _meta_capture(folder: Path, name: str, **meta) -> Path:
     )
 
 
-def _wait(ms: int) -> None:
-    QTest.qWait(ms)
+def _settle(dock: CapturesDock) -> None:
+    """Let a change of selection settle (and be announced, if it is to be)."""
+    assert dock._selection_timer.interval() == SELECTION_SETTLE_MS == 100
+    deadline = time.monotonic() + 3.0
+    while True:
+        QTest.qWait(10)  # at least once: whatever is queued gets its turn
+        if not dock._selection_timer.isActive() or time.monotonic() > deadline:
+            break
+    assert not dock._selection_timer.isActive()
 
 
 def test_numeric_columns_sort_as_numbers(qapp, tmp_path: Path):
@@ -319,7 +327,7 @@ def test_the_selection_survives_a_refresh_that_brings_a_new_lap(qapp, tmp_path: 
         third = _meta_capture(tmp_path, "s_lap03.csv", lap_time_ms=59_000)
         dock.refresh()
         dock.refresh_action.trigger()
-        _wait(SELECTION_SETTLE_MS + 80)
+        _settle(dock)
 
         assert dock._model.rowCount() == 3 and dock._model.row_of(third) >= 0
         assert dock.selected_paths() == [second], "the selection is by file, not by row"
@@ -329,7 +337,7 @@ def test_the_selection_survives_a_refresh_that_brings_a_new_lap(qapp, tmp_path: 
         # The selected file is deleted: its row goes, and that is announced.
         second.unlink()
         dock.refresh()
-        _wait(SELECTION_SETTLE_MS + 80)
+        _settle(dock)
         assert dock.selected_paths() == [] and announced == [[second], []]
         assert first.exists() and dock._model.rowCount() == 2
     finally:
@@ -348,7 +356,7 @@ def test_a_selection_is_announced_once_it_settles(qapp, tmp_path: Path):
         for upto in range(1, 5):
             dock.select_paths(paths[:upto])
         assert announced == [], "not while the selection is still changing"
-        _wait(SELECTION_SETTLE_MS + 80)
+        _settle(dock)
         assert len(announced) == 1 and sorted(announced[0]) == paths
 
         # Code that needs the laps now does not have to wait.
@@ -358,7 +366,7 @@ def test_a_selection_is_announced_once_it_settles(qapp, tmp_path: Path):
         # Announcing again what was announced adds nothing.
         dock.flush_selection()
         dock.select_paths(paths[:1])
-        _wait(SELECTION_SETTLE_MS + 80)
+        _settle(dock)
         assert len(announced) == 2
     finally:
         dock.shutdown()
