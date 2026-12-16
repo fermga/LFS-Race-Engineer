@@ -33,8 +33,6 @@ class _CenteredBarWindow(_LiveModuleWindow):
 
     #: Snapshot key of the value.
     KEY = ""
-    #: Text in front of the readout.
-    CAPTION = ""
     #: Sign of a gain: -1 when a smaller value is better (time), +1 when a
     #: larger one is (speed). A gain is drawn green. The bar always grows
     #: to the right for a positive value and to the left for a negative one.
@@ -196,10 +194,6 @@ class SpeedDeltaBarWindow(_CenteredBarWindow):
             opacity=opacity,
             full_scale=max(1.0, float(full_scale_kmh)),
         )
-
-    def set_full_scale_kmh(self, kmh: float) -> None:
-        self._full_scale = max(1.0, float(kmh))
-        self._invalidate()
 
     def _readout(self, value: float | None) -> str:
         return "ΔV  --.- km/h" if value is None else f"ΔV  {value:+.1f} km/h"

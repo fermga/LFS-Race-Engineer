@@ -13,9 +13,6 @@ from ._base import (
     MIN_H,
     MIN_W,
     RESIZE_GRIP_PX,
-    _fmt_clock,
-    _fmt_delta,
-    _fmt_gap,
     _LabeledValueWindow,
     _LiveModuleWindow,
     proximity_color,
@@ -28,19 +25,14 @@ from .diagnostics import (
 )
 from .gaps import GapAheadWindow, GapBehindWindow, _GapWindow
 from .inputs import (
-    BrakeWindow,
-    ClutchWindow,
     GearWindow,
     RpmWindow,
-    ThrottleWindow,
-    _PedalWindow,
 )
 from .radar import RadarWindow
 from .session import SessionInfoWindow
 from .simple import (
     FuelLapsRemainingWindow,
     FuelPctWindow,
-    PositionWindow,
     SpeedWindow,
 )
 from .tyre_risk import TyreRiskWindow
@@ -49,8 +41,6 @@ __all__ = [
     "MIN_H",
     "MIN_W",
     "RESIZE_GRIP_PX",
-    "BrakeWindow",
-    "ClutchWindow",
     "DeltaBarWindow",
     "FlagsWindow",
     "FuelLapsRemainingWindow",
@@ -60,20 +50,14 @@ __all__ = [
     "GapBehindWindow",
     "GearWindow",
     "PitLimiterWindow",
-    "PositionWindow",
     "RadarWindow",
     "RpmWindow",
     "SessionInfoWindow",
     "SpeedDeltaBarWindow",
     "SpeedWindow",
-    "ThrottleWindow",
     "TyreRiskWindow",
     "_GapWindow",
     "_LabeledValueWindow",
     "_LiveModuleWindow",
-    "_PedalWindow",
-    "_fmt_clock",
-    "_fmt_delta",
-    "_fmt_gap",
     "proximity_color",
 ]

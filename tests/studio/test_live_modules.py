@@ -47,15 +47,11 @@ def source(qapp):
 
 # Every public overlay window class shipped in the live_modules package.
 WINDOW_CLASSES = [
-    lm.PositionWindow,
     lm.FuelPctWindow,
     lm.FuelLapsRemainingWindow,
     lm.SpeedWindow,
     lm.GearWindow,
     lm.RpmWindow,
-    lm.ThrottleWindow,
-    lm.BrakeWindow,
-    lm.ClutchWindow,
     lm.GapAheadWindow,
     lm.GapBehindWindow,
     lm.TyreRiskWindow,

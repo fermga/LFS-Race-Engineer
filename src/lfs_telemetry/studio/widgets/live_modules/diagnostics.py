@@ -138,9 +138,6 @@ class PitLimiterWindow(_LiveModuleWindow):
         )
         self._invalidate()
 
-    def limit_kmh(self) -> float:
-        return self._limit_kmh
-
     def _build_view(self) -> tuple[bool, int, str, str, int | None]:
         """(limiter on, blink phase, speed / limit, delta, delta level).
 

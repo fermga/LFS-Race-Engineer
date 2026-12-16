@@ -1,4 +1,4 @@
-"""Single-value overlay modules: position, fuel and speed."""
+"""Single-value overlay modules: fuel and speed."""
 
 from __future__ import annotations
 
@@ -9,7 +9,6 @@ from PySide6.QtGui import (
 from .._format import (
     format_fuel_laps,
     format_fuel_pct,
-    format_position,
     format_speed_kmh,
     fuel_laps_level,
     fuel_pct_level,
@@ -18,14 +17,6 @@ from ._base import (
     _LabeledValueWindow,
     level_color,
 )
-
-
-class PositionWindow(_LabeledValueWindow):
-    LABEL = "POS"
-    DEFAULT_SIZE = (110, 90)
-
-    def _value_text(self) -> str:
-        return format_position(self._snap.get("view_position"))
 
 
 class FuelPctWindow(_LabeledValueWindow):

@@ -50,7 +50,6 @@
   "view_accel_lat_ms2": 7.123,
   "view_accel_lon_ms2": -2.5,
   "view_brake": 0.012,
-  "view_clutch": 0.5,
   "view_fuel_pct": 43.22,
   "view_gear": 4,
   "view_handbrake": 0.0,
@@ -58,7 +57,6 @@
   "view_position": null,
   "view_rpm": 6543.0,
   "view_speed_kmh": 173.2,
-  "view_throttle": 0.988,
   "weather": null
  },
  "practice_no_table": {
@@ -191,7 +189,6 @@
   "view_accel_lat_ms2": null,
   "view_accel_lon_ms2": null,
   "view_brake": null,
-  "view_clutch": null,
   "view_fuel_pct": null,
   "view_gear": null,
   "view_handbrake": null,
@@ -199,7 +196,6 @@
   "view_position": 2,
   "view_rpm": null,
   "view_speed_kmh": null,
-  "view_throttle": null,
   "weather": 1
  },
  "qualifying": {
@@ -355,7 +351,6 @@
   "view_accel_lat_ms2": 7.123,
   "view_accel_lon_ms2": -2.5,
   "view_brake": 0.012,
-  "view_clutch": 0.5,
   "view_fuel_pct": 43.22,
   "view_gear": 4,
   "view_handbrake": 0.0,
@@ -363,7 +358,6 @@
   "view_position": 2,
   "view_rpm": 6543.0,
   "view_speed_kmh": 173.2,
-  "view_throttle": 0.988,
   "weather": 1
  },
  "race": {
@@ -519,7 +513,6 @@
   "view_accel_lat_ms2": 7.123,
   "view_accel_lon_ms2": -2.5,
   "view_brake": 0.012,
-  "view_clutch": 0.5,
   "view_fuel_pct": 43.22,
   "view_gear": 4,
   "view_handbrake": 0.0,
@@ -527,7 +520,6 @@
   "view_position": 2,
   "view_rpm": 6543.0,
   "view_speed_kmh": 173.2,
-  "view_throttle": 0.988,
   "weather": 1
  }
 }

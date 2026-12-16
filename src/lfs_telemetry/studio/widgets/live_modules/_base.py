@@ -69,9 +69,6 @@ from .._format import (
     LEVEL_CRITICAL,
     LEVEL_LOW,
     NO_VALUE,
-    format_clock_ms,
-    format_gap_seconds,
-    format_signed_delta_ms,
 )
 from ..live_data_source import LiveDataSource
 
@@ -103,18 +100,6 @@ def settings_bool(raw: object, default: bool) -> bool:
     if isinstance(raw, bool):
         return raw
     return str(raw).strip().lower() in {"1", "true", "yes", "on"}
-
-
-def _fmt_clock(ms: int | None) -> str:
-    return format_clock_ms(ms)
-
-
-def _fmt_delta(ms: int | None) -> str:
-    return format_signed_delta_ms(ms)
-
-
-def _fmt_gap(seconds: float | None) -> str:
-    return format_gap_seconds(seconds)
 
 
 #: Colour of a plain value and of the two warning levels of ``_format``.

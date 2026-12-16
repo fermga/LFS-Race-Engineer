@@ -139,24 +139,12 @@ READERS: dict[str, tuple[str, ...]] = {
     "cars[].view": ("radar",),
 }
 
-#: Window classes that exist but are not in the Live tab's registry, so
-#: the user cannot open them (RED-03 decides whether they are removed).
-#: Their keys do not count as read.
-UNWIRED: dict[type, tuple[str, ...]] = {
-    lm.PositionWindow: ("view_position",),
-    lm.ThrottleWindow: ("view_throttle",),
-    lm.BrakeWindow: ("view_brake",),
-    lm.ClutchWindow: ("view_clutch",),
-}
-
 #: Published today, read by nobody. Shrink it as the producer is pruned.
 UNREAD: frozenset[str] = frozenset(
     {
         "ts",  # the heartbeat: it makes every file differ; staleness is judged from the file
         "capture_ended",  # the last snapshot of a capture; the views go by the file going stale
         "insim_connected",  # for a "connection to LFS lost" notice: no view shows one yet
-        "view_throttle",  # only the unwired pedal windows
-        "view_clutch",  # idem
     }
 )
 
@@ -169,6 +157,8 @@ RETIRED: frozenset[str] = frozenset(
         "view_plid",
         "view_lap",  # completed laps; the views show the lap of the car's own row
         "view_speed_ms",
+        "view_throttle",  # only the pedal windows read them, and no view offered those (RED-03)
+        "view_clutch",
         "view_max_slip",
         "view_max_slip_ratio",
         "view_x_m",
@@ -268,18 +258,15 @@ def test_each_view_reads_exactly_its_keys_of_the_table(qapp, consumer):
     assert _reads(_make(consumer)) == _expected_reads(consumer)
 
 
-@pytest.mark.parametrize("cls", list(UNWIRED), ids=lambda c: c.__name__)
-def test_unwired_windows_read_what_is_noted(qapp, cls):
-    assert _reads(lambda source: cls(source)) == set(UNWIRED[cls])
-
-
-def test_unwired_windows_are_not_in_the_live_tab(qapp):
+def test_every_window_class_is_offered_by_the_live_tab(qapp):
+    """A window nobody can open is dead code (RED-03 removed four of them)."""
     registered = set()
     for _mid, _label, factory in _MODULES:
         window = factory(LiveDataSource(), 0.85)
-        registered.add(type(window))
+        registered.add(type(window).__name__)
         window.deleteLater()
-    assert registered.isdisjoint(UNWIRED)
+    exported = {name for name in lm.__all__ if name.endswith("Window") and not name.startswith("_")}
+    assert exported == registered
 
 
 # ---------------------------------------------------------------------------
@@ -349,9 +336,7 @@ def _produced_snapshot() -> dict:
         last_sample_rpm=4129.0,
         last_sample_gear=2,
         last_sample_fuel_pct=47.29,
-        last_sample_throttle=0.0,
         last_sample_brake=0.0,
-        last_sample_clutch=0.0,
         last_sample_handbrake=0.0,
         last_sample_accel_lat_ms2=-0.196,
         last_sample_accel_lon_ms2=0.799,

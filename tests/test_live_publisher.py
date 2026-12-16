@@ -118,7 +118,6 @@ def test_build_snapshot_no_ctx_only_view_sample_fields() -> None:
         last_sample_rpm=4500.0,
         last_sample_gear=3,
         last_sample_fuel_pct=50.0,
-        last_sample_throttle=0.5,
         last_sample_brake=0.0,
         monotonic_ts=1.5,
     )

@@ -475,14 +475,11 @@ class LiveFeed:
         """The ``last_sample_*`` arguments of the snapshot for ``sample``."""
         og = sample.outgauge
         values: dict[str, Any] = {"last_sample_speed_ms": _speed_ms(sample)}
-        clutch: float | None = None
         if og is not None:
-            clutch = og.clutch
             values.update(
                 last_sample_rpm=og.rpm,
                 last_sample_gear=og.gear,
                 last_sample_fuel_pct=og.fuel * 100.0,
-                last_sample_throttle=og.throttle,
                 last_sample_brake=og.brake,
                 last_sample_pit_limiter=bool(og.show_lights & DL_PITSPEED),
             )
@@ -496,14 +493,11 @@ class LiveFeed:
             )
         os2 = sample.outsim2
         if os2 is not None:
-            # The extended packet has the real pedal positions.
+            # The extended packet has the real handbrake position.
             if os2.handbrake is not None:
                 values["last_sample_handbrake"] = float(os2.handbrake)
-            if os2.clutch is not None:
-                clutch = float(os2.clutch)
             if os2.wheels:
                 values.update(LiveFeed._wheel_values(os2.wheels))
-        values["last_sample_clutch"] = clutch
         return values
 
     @staticmethod
