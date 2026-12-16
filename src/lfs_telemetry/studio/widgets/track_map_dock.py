@@ -237,7 +237,6 @@ class TrackMapDock(QWidget):
         self._rline_cache: dict[tuple, RacingLine | None] = {}
         self._rline_paths: dict[str, Path] = {}
         self._reference_key: object = None
-        self._current_track: str | None = None
 
         # Per-car KNW AI line overlay. The cache is keyed by the two files
         # and their dates: nothing is remembered about files that are not
@@ -976,7 +975,6 @@ class TrackMapDock(QWidget):
         self._render_racing_line(track)
 
     def _render_racing_line(self, track: str | None) -> None:
-        self._current_track = track
         data = self._load_racing_line(track) if track else None
         if data is None or data.is_empty:
             self._rline_curve.hide()

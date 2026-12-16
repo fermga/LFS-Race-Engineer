@@ -36,10 +36,6 @@ TRACE_COLORS: tuple[str, ...] = (
     "#d2b4de",  # lavender
 )
 
-# Reference vs. candidate in the Compare view.
-REF_COLOR = "#ffffff"
-CAND_COLOR = "#ec7063"
-
 # Background / grid / axis pen.
 BG_COLOR = "#101418"
 PANEL_COLOR = "#161b21"
@@ -52,7 +48,6 @@ CURSOR_COLOR = "#ffd166"
 # hard-code raw hex/RGB. Shades match the dark palette above.
 STATUS_ERROR_COLOR = "#c0392b"  # validation/error text
 LED_IDLE_COLOR = "#5a5f66"  # grey LED (idle)
-LED_ERROR_COLOR = "#d04848"  # red LED (failure)
 LED_OK_COLOR = "#3fbf5a"  # green LED (connected)
 PROXIMITY_RED = QColor(255, 60, 60)  # imminent collision
 PROXIMITY_YELLOW = QColor(255, 220, 60)  # within yellow band
@@ -297,11 +292,9 @@ QScrollBar::add-line, QScrollBar::sub-line {
 
 __all__ = [
     "BG_COLOR",
-    "CAND_COLOR",
     "COMPARE_OUTLINE_COLOR",
     "CURSOR_COLOR",
     "GRID_COLOR",
-    "LED_ERROR_COLOR",
     "LED_IDLE_COLOR",
     "LED_OK_COLOR",
     "MUTED_COLOR",
@@ -310,7 +303,6 @@ __all__ = [
     "PROXIMITY_RED",
     "PROXIMITY_WHITE",
     "PROXIMITY_YELLOW",
-    "REF_COLOR",
     "STATUS_ERROR_COLOR",
     "TEXT_COLOR",
     "TRACE_COLORS",

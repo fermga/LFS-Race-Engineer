@@ -157,7 +157,6 @@ class _WheelHistogramPlot(QWidget):
 
     def __init__(self, corner: str, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self._corner = corner
         color = _WHEEL_COLORS[corner]
 
         self._plot = pg.PlotWidget(self)

@@ -101,7 +101,6 @@ class _OverlayEntry:
     handle: int
     width_m: float
     visible: bool = False
-    last_size: tuple[int, int] = (0, 0)
 
 
 @dataclass(frozen=True)
@@ -367,7 +366,6 @@ class OpenVROverlaySink:
         with self._lock:
             try:
                 self._vr_overlay.setOverlayRaw(entry.handle, buf, w, h, 4)
-                entry.last_size = (w, h)
                 if not entry.visible:
                     self._vr_overlay.showOverlay(entry.handle)
                     entry.visible = True
