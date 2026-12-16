@@ -6,10 +6,13 @@ each module on/off independently so users can build whatever overlay
 layout they want.
 
 All windows share :class:`_LiveModuleWindow`, which provides:
-* frameless / always-on-top / translucent chrome
+* frameless / always-on-top / translucent chrome that never takes the
+  keyboard focus from the game
 * configurable opacity
 * drag-anywhere-to-move (left-click anywhere on the window body)
 * drag-bottom-right-corner-to-resize (within ``MIN_W/MIN_H``..)
+* a *locked* state in which the window ignores the mouse altogether and
+  clicks reach whatever is underneath (the game)
 * automatic font/element scaling driven by current widget dimensions
 
 A module is written in two halves: :meth:`_LiveModuleWindow._build_view`
@@ -79,8 +82,24 @@ MIN_W = 60
 MIN_H = 40
 RESIZE_GRIP_PX = 14
 
+#: Settings key of the lock shared by every overlay window.
+KEY_LOCKED = "overlay/locked"
+
 #: Opacity of everything a module paints while there is no live data.
 STALE_OPACITY = 0.45
+
+
+def settings_bool(raw: object, default: bool) -> bool:
+    """A boolean as it comes back from the settings file.
+
+    An INI file stores text: ``true`` is read back as the string
+    ``"true"``. A missing value (``None``) is *default*.
+    """
+    if raw is None:
+        return default
+    if isinstance(raw, bool):
+        return raw
+    return str(raw).strip().lower() in {"1", "true", "yes", "on"}
 
 
 def _fmt_clock(ms: int | None) -> str:
@@ -153,14 +172,17 @@ class _LiveModuleWindow(QWidget):
         self._resizing = False
         self._default_size = size
         self._fullscreen_compat = self._load_fullscreen_compat()
+        self._locked = settings_bool(self._settings().value(KEY_LOCKED), False)
+        # True while the window is re-created for new flags: it leaves
+        # the screen for an instant but is still a viewer of the source.
+        self._reflagging = False
 
-        win_kind = Qt.WindowType.Window if self._fullscreen_compat else Qt.WindowType.Tool
-        flags = Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | win_kind
-        if self._fullscreen_compat:
-            flags |= Qt.WindowType.WindowDoesNotAcceptFocus
-        self.setWindowFlags(flags)
+        self.setWindowFlags(self._window_flags())
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
+        # Without tracking, move events only arrive with a button down
+        # and the resize cursor over the corner never showed.
+        self.setMouseTracking(True)
         self.setMinimumSize(MIN_W, MIN_H)
         self.resize(*size)
         self.setWindowTitle(title)
@@ -193,11 +215,26 @@ class _LiveModuleWindow(QWidget):
             return default
 
     def _load_fullscreen_compat(self) -> bool:
-        raw = self._settings().value("overlay/fullscreen_compat", True)
-        if isinstance(raw, bool):
-            return raw
-        txt = str(raw).strip().lower()
-        return txt in {"1", "true", "yes", "on"}
+        return settings_bool(self._settings().value("overlay/fullscreen_compat"), True)
+
+    def _window_flags(self) -> Qt.WindowType:
+        """Flags of an overlay window in its current mode.
+
+        ``WindowDoesNotAcceptFocus`` in every mode: clicking a module
+        (to drag it) must not take the keyboard away from the game.
+        Locked, the window is also transparent for input (on Windows
+        ``WS_EX_TRANSPARENT``): the mouse does not see it at all.
+        """
+        kind = Qt.WindowType.Window if self._fullscreen_compat else Qt.WindowType.Tool
+        flags = (
+            Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint
+            | Qt.WindowType.WindowDoesNotAcceptFocus
+            | kind
+        )
+        if self._locked:
+            flags |= Qt.WindowType.WindowTransparentForInput
+        return flags
 
     def _save_opacity(self) -> None:
         if not self.MODULE_ID:
@@ -233,7 +270,37 @@ class _LiveModuleWindow(QWidget):
         return round(self.windowOpacity() * 100)
 
     def reset_size(self) -> None:
+        """Back to the size the module was designed for (and remember it)."""
         self.resize(*self._default_size)
+        self._save_geometry()
+
+    @property
+    def is_locked(self) -> bool:
+        return self._locked
+
+    def set_locked(self, locked: bool) -> None:
+        """Lock the window: it ignores the mouse, clicks go to the game.
+
+        Unlocked it can be dragged and resized again. Changing the flags
+        of a window re-creates it, so it is shown again if it was on
+        screen; its place, size and data are kept.
+        """
+        locked = bool(locked)
+        if locked == self._locked:
+            return
+        self._locked = locked
+        self._drag_offset = None
+        self._resizing = False
+        self.unsetCursor()
+        was_visible = self.isVisible()
+        self._reflagging = True
+        try:
+            self.setWindowFlags(self._window_flags())
+            if was_visible:
+                self.show()
+        finally:
+            self._reflagging = False
+        self._invalidate()  # the resize grip is only drawn while unlocked
 
     # ----- Drag + resize ----------------------------------------------
 
@@ -251,9 +318,9 @@ class _LiveModuleWindow(QWidget):
                     event.globalPosition().toPoint() - self.frameGeometry().topLeft()
                 )
             event.accept()
-        elif event.button() == Qt.MouseButton.RightButton:
-            self.reset_size()
-            event.accept()
+        # Any other button does nothing: a stray right click over the
+        # game used to reset the size of the module under the pointer
+        # (the Live tab has a button for that).
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
         if self._resizing and event.buttons() & Qt.MouseButton.LeftButton:
@@ -274,9 +341,14 @@ class _LiveModuleWindow(QWidget):
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         if self._drag_offset is not None or self._resizing:
             self._save_geometry()
+        if self._resizing:
+            self._on_user_resized()
         self._drag_offset = None
         self._resizing = False
         self.unsetCursor()
+
+    def _on_user_resized(self) -> None:
+        """Hook: the user has just given the window a size by dragging."""
 
     def closeEvent(self, event) -> None:
         # Persist the final spot so re-enabling brings the module back
@@ -287,7 +359,8 @@ class _LiveModuleWindow(QWidget):
     def hideEvent(self, event) -> None:
         if self.isVisible() or self.geometry().isValid():
             self._save_geometry()
-        self._source.remove_viewer(self)
+        if not self._reflagging:
+            self._source.remove_viewer(self)
         super().hideEvent(event)
 
     def showEvent(self, event) -> None:
@@ -398,6 +471,8 @@ class _LiveModuleWindow(QWidget):
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QColor(15, 15, 18, 230))
         p.drawRoundedRect(self.rect(), 12, 12)
+        if self._locked:
+            return  # nothing to grab: no resize grip
         p.setPen(QPen(QColor(120, 120, 130, 180), 1))
         x0 = self.width() - 4
         y0 = self.height() - 4

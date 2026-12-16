@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, ClassVar
 
-from PySide6.QtCore import QRectF, Qt
+from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import (
     QColor,
     QFont,
@@ -31,6 +31,7 @@ from ..live_data_source import (
 )
 from ._base import (
     _LiveModuleWindow,
+    settings_bool,
 )
 
 # ---------------------------------------------------------------------------
@@ -170,9 +171,20 @@ _LEFT = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
 
 
 class SessionInfoWindow(_LiveModuleWindow):
-    """Compact dynamic session summary for the floating overlay."""
+    """Compact dynamic session summary for the floating overlay.
+
+    Size: in the detailed layout the height follows the number of
+    classified cars (it is set when that number changes, not with every
+    snapshot) until the user drags the corner; from then on the size is
+    theirs, and the fonts shrink to fit instead. Changing the layout, or
+    resetting the size from the Live tab, hands the height back to the
+    window.
+    """
 
     MODULE_ID = "session_info"
+
+    compact_changed = Signal(bool)
+    """Emitted when the layout changes, from the Live tab or by a double click."""
 
     def __init__(
         self,
@@ -187,15 +199,15 @@ class SessionInfoWindow(_LiveModuleWindow):
             opacity=opacity,
         )
         self._compact = self._load_compact_mode(default=False)
+        # Has the user sized the window by hand? Then it is left alone.
+        self._user_sized = settings_bool(
+            self._settings().value(self._settings_key("user_sized")), False
+        )
+        # Number of leaderboard rows the height was last fitted to.
+        self._fitted_rows: int | None = None
 
     def _load_compact_mode(self, *, default: bool) -> bool:
-        raw = self._settings().value(self._settings_key("compact"), None)
-        if raw is None:
-            return default
-        if isinstance(raw, bool):
-            return raw
-        txt = str(raw).strip().lower()
-        return txt in {"1", "true", "yes", "on"}
+        return settings_bool(self._settings().value(self._settings_key("compact")), default)
 
     def _save_compact_mode(self) -> None:
         self._settings().setValue(
@@ -203,18 +215,33 @@ class SessionInfoWindow(_LiveModuleWindow):
             bool(self._compact),
         )
 
+    def _set_user_sized(self, value: bool) -> None:
+        self._user_sized = bool(value)
+        self._settings().setValue(self._settings_key("user_sized"), self._user_sized)
+
     def set_compact_mode(self, on: bool) -> None:
-        self._compact = bool(on)
+        """Switch between the compact and the detailed layout.
+
+        Nothing happens when the layout is already *on*: in particular
+        the window keeps the size it was restored with (creating the
+        window used to force the compact height every time).
+        """
+        on = bool(on)
+        if on == self._compact:
+            return
+        self._compact = on
         self._save_compact_mode()
-        # Re-trigger sizing logic so switching to detailed mode grows
-        # the window immediately (without waiting for the next 10 Hz
-        # snapshot) and switching back to compact restores the small
-        # default footprint.
-        if self._compact:
-            self.resize(self.width(), self._DETAILED_MIN_H)
+        # A new layout starts at its own size; the next drag of the
+        # corner makes it the user's again.
+        self._set_user_sized(False)
+        self._fitted_rows = None
+        if on:
+            self.resize(self.width(), self._COMPACT_H)
         else:
-            self._ingest(self._snap)
+            self._fit_to_rows(self._row_count(self._snap))
+        self._save_geometry()
         self._invalidate()
+        self.compact_changed.emit(on)
 
     def compact_mode(self) -> bool:
         return bool(self._compact)
@@ -226,38 +253,54 @@ class SessionInfoWindow(_LiveModuleWindow):
             return
         super().mouseDoubleClickEvent(event)
 
-    # Layout constants for the detailed leaderboard. Minimum/maximum
-    # window heights so the auto-resize on snapshot is bounded; the
-    # actual per-element sizing is computed proportionally inside
-    # :meth:`_paint_content` from ``self.width()``/``self.height()`` and
-    # the number of standings rows, so the overlay reflows to whatever
-    # footprint the user gives it (you no longer need a huge window
-    # to read the leaderboard, it auto-shrinks fonts to fit).
+    # Heights the window gives itself. The per-element sizing is computed
+    # proportionally inside :meth:`_paint_content` from the current size
+    # and the number of standings rows, so the overlay reflows to
+    # whatever footprint the user gives it (fonts shrink to fit).
+    _COMPACT_H = 200
     _DETAILED_MIN_H = 200
     _DETAILED_MAX_H = 720
-    # Heuristic minimum pixels per leaderboard row before we'd rather
-    # grow the window (used by :meth:`_ingest`).
+    # Pixels per leaderboard row, and reserved for the header (SESSION /
+    # POS / times / AHEAD-BEHIND / "LEADERBOARD" label) and the footer.
     _ROW_HINT_PX = 14
-    # Pixels reserved at the top for header (SESSION / POS / times /
-    # AHEAD-BEHIND / "LEADERBOARD" label) when sizing the window.
     _HEADER_HINT_PX = 110
     _FOOTER_HINT_PX = 24
 
+    @staticmethod
+    def _row_count(snap: Mapping[str, Any]) -> int:
+        standings = snap.get("standings")
+        return len(standings) if isinstance(standings, list) else 0
+
+    def _fit_to_rows(self, n: int) -> None:
+        """Give the detailed layout the height of *n* leaderboard rows."""
+        if n <= 0 or n == self._fitted_rows:
+            # No classification (no data, or between sessions) is not a
+            # reason to shrink: the rows will be back.
+            return
+        self._fitted_rows = n
+        needed = self._HEADER_HINT_PX + n * self._ROW_HINT_PX + self._FOOTER_HINT_PX
+        needed = max(self._DETAILED_MIN_H, min(self._DETAILED_MAX_H, needed))
+        if needed != self.height():
+            self.resize(self.width(), needed)
+
     def _ingest(self, snap: dict[str, Any]) -> None:
-        # Resize the window so every classified driver fits when in
-        # detailed mode. Compact mode keeps its fixed size so users
-        # who pin it as a small HUD don't see it grow unexpectedly.
-        # If the user shrank the window manually below the hint, we
-        # honour their choice — :meth:`_paint_content` will scale fonts
-        # down to fit anyway.
+        # The height follows the grid only when the number of cars
+        # changes (it used to be pushed back up with every snapshot,
+        # fighting the user's drag ten times a second), and never once
+        # the user has chosen a size.
+        if not self._compact and not self._user_sized:
+            self._fit_to_rows(self._row_count(snap))
+
+    def _on_user_resized(self) -> None:
+        self._set_user_sized(True)
+
+    def reset_size(self) -> None:
+        self._set_user_sized(False)
+        self._fitted_rows = None
+        super().reset_size()
         if not self._compact:
-            standings = snap.get("standings")
-            n = len(standings) if isinstance(standings, list) else 0
-            needed = self._HEADER_HINT_PX + max(1, n) * self._ROW_HINT_PX + self._FOOTER_HINT_PX
-            needed = max(self._DETAILED_MIN_H, min(self._DETAILED_MAX_H, needed))
-            # Only grow, never override a smaller user-chosen size.
-            if needed > self.height():
-                self.resize(self.width(), needed)
+            self._fit_to_rows(self._row_count(self._snap))
+            self._save_geometry()
 
     # Results of :meth:`_fit_font_pt` for a fixed-pitch family, by
     # (family, weight, point range, box, number of lines, longest line).

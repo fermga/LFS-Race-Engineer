@@ -2,12 +2,18 @@
 
 Every datum in the live snapshot is exposed as its own toggleable,
 draggable, **resizable** frameless top-most window. Tick a module's
-checkbox to show it; right-click any window to reset its size; drag
-the bottom-right corner to resize.
+checkbox to show it; drag it to move it and drag its bottom-right corner
+to resize it. "Lock overlays" makes every module ignore the mouse, so
+that clicks over the game reach the game.
+
+What is ticked, every setting of this page and each module's place, size
+and opacity are kept in the application settings: the overlay comes back
+as it was the next time Studio starts.
 """
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -23,6 +29,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSpinBox,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -52,6 +59,7 @@ from .live_modules import (
     SpeedWindow,
     TyreRiskWindow,
 )
+from .live_modules._base import KEY_LOCKED, settings_bool
 
 # Registry: (id, label, factory(source, opacity) -> widget).
 # Order = display order in the scroll list.
@@ -91,6 +99,33 @@ _MODULES: list[tuple[str, str, _ModuleFactory]] = [
 ]
 
 
+# Settings keys of the values of this page (the per-module opacity,
+# geometry and "enabled" keys are ``overlay/<module id>/...``).
+_KEY_RADAR_SCALE = "overlay/radar/scale_m"
+_KEY_RADAR_RED = "overlay/radar/red_m"
+_KEY_RADAR_YELLOW = "overlay/radar/yellow_m"
+_KEY_RADAR_WHITE = "overlay/radar/white_m"
+_KEY_DELTA_SCALE = "overlay/delta/full_scale_ms"
+_KEY_RPM_REDLINE = "overlay/rpm/redline"
+_KEY_G_SCALE = "overlay/gmeter/full_scale_g"
+
+
+def _stored_number(key: str, default: float) -> float:
+    """A number of this page as saved, or *default* (the spin box clamps it)."""
+    raw = app_settings().value(key)
+    if raw is None:
+        return default
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return default
+    return value if math.isfinite(value) else default
+
+
+def _enabled_key(module_id: str) -> str:
+    return f"overlay/{module_id}/enabled"
+
+
 class LiveTab(QWidget):
     """Per-module enable/disable + light configuration."""
 
@@ -115,6 +150,7 @@ class LiveTab(QWidget):
         self._widgets: dict[str, QWidget | None] = {mid: None for mid, _label, _f in _MODULES}
         self._checkboxes: dict[str, QCheckBox] = {}
         self._opacity_spins: dict[str, QSpinBox] = {}
+        self._reset_buttons: dict[str, QToolButton] = {}
 
         # VR mirror is created lazily on first enable so absence of
         # SteamVR / openvr is silent when the user never opts in.
@@ -132,9 +168,9 @@ class LiveTab(QWidget):
         # ----- Scrollable module toggles ------------------------------
         modules_box = QGroupBox(
             tr(
-                "Overlay modules \u2014 drag body to move, "
-                "drag bottom-right corner to resize, right-click to "
-                "reset. Position and opacity persist per module.",
+                "Overlay modules \u2014 drag a module to move it, drag its "
+                "bottom-right corner to resize it. What is ticked and each "
+                "module's place, size and opacity are remembered.",
             ),
             self,
         )
@@ -148,7 +184,7 @@ class LiveTab(QWidget):
         self._deselect_all_btn = QPushButton(tr("Deselect all"), self)
         self._deselect_all_btn.setToolTip(tr("Hide every overlay module."))
         self._deselect_all_btn.clicked.connect(self._deselect_all_modules)
-        modules_layout.addWidget(self._deselect_all_btn, 0, 0, 1, 2)
+        modules_layout.addWidget(self._deselect_all_btn, 0, 0, 1, 3)
         row_offset = 1
 
         for row, (mid, label, _f) in enumerate(_MODULES):
@@ -177,6 +213,13 @@ class LiveTab(QWidget):
             spin.valueChanged.connect(lambda v, m=mid: self._apply_module_opacity(m, v))
             self._opacity_spins[mid] = spin
             modules_layout.addWidget(spin, row + row_offset, 1)
+
+            reset = QToolButton(self)
+            reset.setText("\u21ba")
+            reset.setToolTip(tr("Give this module its original size back."))
+            reset.clicked.connect(lambda _checked=False, m=mid: self._reset_module_size(m))
+            self._reset_buttons[mid] = reset
+            modules_layout.addWidget(reset, row + row_offset, 2)
         modules_layout.setRowStretch(len(_MODULES) + row_offset, 1)
 
         scroll = QScrollArea(self)
@@ -189,25 +232,25 @@ class LiveTab(QWidget):
         self._radar_scale.setRange(5.0, 200.0)
         self._radar_scale.setSingleStep(5.0)
         self._radar_scale.setSuffix(" m")
-        self._radar_scale.setValue(30.0)
+        self._radar_scale.setValue(_stored_number(_KEY_RADAR_SCALE, 30.0))
 
         self._red_m = QDoubleSpinBox(self)
         self._red_m.setRange(0.5, 50.0)
         self._red_m.setSingleStep(0.5)
         self._red_m.setSuffix(" m")
-        self._red_m.setValue(2.0)
+        self._red_m.setValue(_stored_number(_KEY_RADAR_RED, 2.0))
 
         self._yellow_m = QDoubleSpinBox(self)
         self._yellow_m.setRange(1.0, 80.0)
         self._yellow_m.setSingleStep(0.5)
         self._yellow_m.setSuffix(" m")
-        self._yellow_m.setValue(5.0)
+        self._yellow_m.setValue(_stored_number(_KEY_RADAR_YELLOW, 5.0))
 
         self._white_m = QDoubleSpinBox(self)
         self._white_m.setRange(2.0, 200.0)
         self._white_m.setSingleStep(1.0)
         self._white_m.setSuffix(" m")
-        self._white_m.setValue(12.0)
+        self._white_m.setValue(_stored_number(_KEY_RADAR_WHITE, 12.0))
 
         radar_form = QFormLayout()
         radar_form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
@@ -223,7 +266,7 @@ class LiveTab(QWidget):
         self._delta_scale.setRange(200, 10_000)
         self._delta_scale.setSingleStep(100)
         self._delta_scale.setSuffix(" ms")
-        self._delta_scale.setValue(2000)
+        self._delta_scale.setValue(round(_stored_number(_KEY_DELTA_SCALE, 2000)))
         delta_form = QFormLayout()
         delta_form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
         delta_form.addRow(tr("Full scale (\u00b1):"), self._delta_scale)
@@ -235,7 +278,7 @@ class LiveTab(QWidget):
         self._rpm_redline.setRange(2000, 20_000)
         self._rpm_redline.setSingleStep(500)
         self._rpm_redline.setSuffix(" rpm")
-        self._rpm_redline.setValue(8000)
+        self._rpm_redline.setValue(round(_stored_number(_KEY_RPM_REDLINE, 8000)))
         rpm_form = QFormLayout()
         rpm_form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
         rpm_form.addRow(tr("Redline:"), self._rpm_redline)
@@ -247,7 +290,7 @@ class LiveTab(QWidget):
         self._g_full_scale.setRange(0.5, 4.0)
         self._g_full_scale.setSingleStep(0.25)
         self._g_full_scale.setSuffix(" g")
-        self._g_full_scale.setValue(2.0)
+        self._g_full_scale.setValue(_stored_number(_KEY_G_SCALE, 2.0))
         gmeter_form = QFormLayout()
         gmeter_form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
         gmeter_form.addRow(tr("Full scale:"), self._g_full_scale)
@@ -283,9 +326,9 @@ class LiveTab(QWidget):
         self._session_compact.setToolTip(
             tr("Show condensed session info in the session overlay module."),
         )
-        compact_raw = settings.value("overlay/session_info/compact", False)
-        compact_on = str(compact_raw).strip().lower() in {"1", "true", "yes", "on"}
-        self._session_compact.setChecked(compact_on)
+        self._session_compact.setChecked(
+            settings_bool(settings.value("overlay/session_info/compact"), False)
+        )
         session_form = QFormLayout()
         session_form.addRow("", self._session_compact)
         session_box = QGroupBox(tr("Session info"), self)
@@ -307,9 +350,20 @@ class LiveTab(QWidget):
                 "in LFS\\cfg.txt or use windowed mode.",
             ),
         )
-        fs_raw = settings.value("overlay/fullscreen_compat", True)
-        fs_on = str(fs_raw).strip().lower() in {"1", "true", "yes", "on"}
-        self._fullscreen_compat.setChecked(fs_on)
+        self._fullscreen_compat.setChecked(
+            settings_bool(settings.value("overlay/fullscreen_compat"), True)
+        )
+
+        self._lock = QCheckBox(tr("Lock overlays (clicks go through to the game)"), self)
+        self._lock.setToolTip(
+            tr(
+                "Locked, the overlay modules ignore the mouse: a click or a "
+                "drag over a module reaches the game underneath, and nothing "
+                "can be moved or resized by accident. Untick to arrange the "
+                "modules.",
+            ),
+        )
+        self._lock.setChecked(settings_bool(settings.value(KEY_LOCKED), False))
 
         self._fullscreen_hint = QLabel(
             tr(
@@ -323,6 +377,7 @@ class LiveTab(QWidget):
         self._fullscreen_hint.setStyleSheet("color: #888; font-size: 10px;")
 
         display_layout = QVBoxLayout()
+        display_layout.addWidget(self._lock)
         display_layout.addWidget(self._fullscreen_compat)
         display_layout.addWidget(self._fullscreen_hint)
         display_box = QGroupBox(tr("Display compatibility"), self)
@@ -398,6 +453,7 @@ class LiveTab(QWidget):
         self._fullscreen_compat.toggled.connect(
             self._apply_fullscreen_compat_mode,
         )
+        self._lock.toggled.connect(self._apply_lock)
 
         # Capture lifecycle, for the status line. Only while this page is
         # on screen (see showEvent / hideEvent).
@@ -406,13 +462,20 @@ class LiveTab(QWidget):
         self._timer.timeout.connect(self._poll_runner)
         self._poll_runner()
 
+        # The overlay as the user left it: the modules that were ticked
+        # come back, each where it was (the module restores its own
+        # place, size and opacity).
+        for mid, cb in self._checkboxes.items():
+            if settings_bool(settings.value(_enabled_key(mid)), False):
+                cb.setChecked(True)
+
     # ------------------------------------------------------------------
     # Toggle dispatch
     # ------------------------------------------------------------------
 
     def _deselect_all_modules(self) -> None:
-        """Untick every module checkbox; the toggle handler closes
-        each open window and persists the off state.
+        """Untick every module checkbox; the toggle handler hides each
+        open window and remembers that it is off.
         """
         for cb in self._checkboxes.values():
             if cb.isChecked():
@@ -567,36 +630,46 @@ class LiveTab(QWidget):
         return "\n".join(lines)
 
     def _toggle_module(self, mid: str, on: bool) -> None:
-        w = self._widgets.get(mid)
-        if on and w is None:
-            for k, _label, factory in _MODULES:
-                if k != mid:
-                    continue
-                # Pass the spinbox value as fallback; the module will
-                # prefer its persisted per-module opacity if present.
-                op = self._opacity_spins[mid].value() / 100.0
-                w = factory(self._source, op)
-                self._widgets[mid] = w
-                self._configure_freshly_created(mid, w)
-                # Sync the spinner with whatever the module actually
-                # ended up with (restored from disk on first creation).
-                try:
-                    pct = int(
-                        w.current_opacity_pct()  # type: ignore[attr-defined]
-                    )
-                    spin = self._opacity_spins[mid]
-                    spin.blockSignals(True)
-                    spin.setValue(max(20, min(100, pct)))
-                    spin.blockSignals(False)
-                except (AttributeError, TypeError, ValueError):
-                    pass
-                break
+        # Ticked or not is remembered here, where the user decides it;
+        # closing the application does not untick anything.
+        app_settings().setValue(_enabled_key(mid), bool(on))
+        if not on and self._widgets.get(mid) is None:
+            return
+        w = self._ensure_module(mid)
         if w is None:
             return
         if on:
             w.show()
         else:
             w.hide()
+
+    def _ensure_module(self, mid: str) -> QWidget | None:
+        """The window of module *mid*, created (hidden) on first use."""
+        w = self._widgets.get(mid)
+        if w is not None:
+            return w
+        factory = next((f for k, _label, f in _MODULES if k == mid), None)
+        if factory is None:
+            return None
+        # Pass the spinbox value as fallback; the module will
+        # prefer its persisted per-module opacity if present.
+        op = self._opacity_spins[mid].value() / 100.0
+        w = factory(self._source, op)
+        self._widgets[mid] = w
+        self._configure_freshly_created(mid, w)
+        # Sync the spinner with whatever the module actually
+        # ended up with (restored from disk on first creation).
+        try:
+            pct = int(
+                w.current_opacity_pct()  # type: ignore[attr-defined]
+            )
+            spin = self._opacity_spins[mid]
+            spin.blockSignals(True)
+            spin.setValue(max(20, min(100, pct)))
+            spin.blockSignals(False)
+        except (AttributeError, TypeError, ValueError):
+            pass
+        return w
 
     def _configure_freshly_created(self, mid: str, w: QWidget) -> None:
         """Push current config values into a newly-instantiated widget."""
@@ -617,12 +690,36 @@ class LiveTab(QWidget):
             w.set_limit_kmh(self._pit_limit_kmh.value())
         elif mid == "session_info" and isinstance(w, SessionInfoWindow):
             w.set_compact_mode(self._session_compact.isChecked())
+            # A double click on the module changes the layout too.
+            w.compact_changed.connect(self._on_session_compact_changed)
+
+    def _reset_module_size(self, mid: str) -> None:
+        """Original size for module *mid*, also when it is not on screen."""
+        w = self._ensure_module(mid)
+        if w is not None:
+            w.reset_size()  # type: ignore[attr-defined]
+
+    def _on_session_compact_changed(self, compact: bool) -> None:
+        self._session_compact.blockSignals(True)
+        self._session_compact.setChecked(bool(compact))
+        self._session_compact.blockSignals(False)
 
     # ------------------------------------------------------------------
     # Config propagation
     # ------------------------------------------------------------------
 
+    def _apply_lock(self, locked: bool) -> None:
+        app_settings().setValue(KEY_LOCKED, bool(locked))
+        for w in self._widgets.values():
+            if w is not None:
+                w.set_locked(bool(locked))  # type: ignore[attr-defined]
+
     def _apply_radar_config(self) -> None:
+        s = app_settings()
+        s.setValue(_KEY_RADAR_SCALE, float(self._radar_scale.value()))
+        s.setValue(_KEY_RADAR_RED, float(self._red_m.value()))
+        s.setValue(_KEY_RADAR_YELLOW, float(self._yellow_m.value()))
+        s.setValue(_KEY_RADAR_WHITE, float(self._white_m.value()))
         w = self._widgets.get("radar")
         if isinstance(w, RadarWindow):
             w.set_radar_scale(self._radar_scale.value())
@@ -633,16 +730,19 @@ class LiveTab(QWidget):
             )
 
     def _apply_delta_config(self) -> None:
+        app_settings().setValue(_KEY_DELTA_SCALE, int(self._delta_scale.value()))
         w = self._widgets.get("delta")
         if isinstance(w, DeltaBarWindow):
             w.set_full_scale_ms(self._delta_scale.value())
 
     def _apply_rpm_config(self) -> None:
+        app_settings().setValue(_KEY_RPM_REDLINE, int(self._rpm_redline.value()))
         w = self._widgets.get("rpm")
         if isinstance(w, RpmWindow):
             w.set_rpm_redline(self._rpm_redline.value())
 
     def _apply_g_config(self) -> None:
+        app_settings().setValue(_KEY_G_SCALE, float(self._g_full_scale.value()))
         w = self._widgets.get("gmeter")
         if isinstance(w, GMeterWindow):
             w.set_full_scale_g(self._g_full_scale.value())
@@ -685,6 +785,7 @@ class LiveTab(QWidget):
                 continue
             was_visible = w.isVisible()
             w.close()
+            w.deleteLater()  # replaced: it must not stay connected to the source
             self._widgets[mid] = None
             if was_visible:
                 self._toggle_module(mid, True)

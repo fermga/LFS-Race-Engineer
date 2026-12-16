@@ -327,12 +327,20 @@ _ES: dict[str, str] = {
     "\u25cf Recording \u2192 {file}{state}": "\u25cf Grabando \u2192 {file}{state}",
     "\u25a0 Finished (code={code}) \u2192 {file}": "\u25a0 Finalizado (c\u00f3digo={code}) \u2192 {file}",
     # --- Live tab -----------------------------------------------------
-    "Overlay modules \u2014 drag body to move, "
-    "drag bottom-right corner to resize, right-click to "
-    "reset. Position and opacity persist per module.": "M\u00f3dulos de overlay \u2014 arrastra el cuerpo para "
-    "mover, la esquina inferior derecha para redimensionar, "
-    "clic derecho para restablecer. La posici\u00f3n y la "
-    "opacidad se guardan por m\u00f3dulo.",
+    "Overlay modules \u2014 drag a module to move it, drag its "
+    "bottom-right corner to resize it. What is ticked and each "
+    "module's place, size and opacity are remembered.": "M\u00f3dulos de overlay \u2014 arrastra "
+    "un m\u00f3dulo para moverlo y su esquina inferior derecha para cambiar su tama\u00f1o. "
+    "Se recuerda qu\u00e9 m\u00f3dulos est\u00e1n marcados y la posici\u00f3n, el tama\u00f1o "
+    "y la opacidad de cada uno.",
+    "Give this module its original size back.": "Devolver a este m\u00f3dulo su tama\u00f1o original.",
+    "Lock overlays (clicks go through to the game)": "Bloquear el overlay (los clics pasan al juego)",
+    "Locked, the overlay modules ignore the mouse: a click or a "
+    "drag over a module reaches the game underneath, and nothing "
+    "can be moved or resized by accident. Untick to arrange the "
+    "modules.": "Con el overlay bloqueado, los m\u00f3dulos ignoran el rat\u00f3n: un clic o un "
+    "arrastre sobre un m\u00f3dulo llega al juego que hay debajo y nada se mueve ni cambia de "
+    "tama\u00f1o por accidente. Desm\u00e1rcalo para colocar los m\u00f3dulos.",
     "Opacity for this overlay module \u2014 persisted "
     "between sessions.": "Opacidad de este m\u00f3dulo de overlay \u2014 se guarda entre sesiones.",
     "Deselect all": "Deseleccionar todos",
