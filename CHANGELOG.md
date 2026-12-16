@@ -12,6 +12,11 @@ versioning; dates are UTC.
   a dialog that names the file, instead of vanishing silently.
 - *Help → User manual…* (Shift+F1) opens the manual inside the app. The
   viewer existed but was not connected to any menu.
+- Telemetry tab: *Export PNG* and *Export CSV* for the active card, a
+  lap legend that marks the reference lap, *Reset zoom* (also by double
+  click), *Link X* to zoom all the graphs of a worksheet together,
+  renaming a worksheet from its tab and deleting a saved workbook.
+- The G-G card of the default workbook is drawn (it was a placeholder).
 
 ### Changed
 
@@ -55,6 +60,14 @@ versioning; dates are UTC.
   the parameters and the generator commit. The tables gain the columns
   `pth_node` and `lap_length_m`, and `offset_m` is now positive to the
   right.
+- **Telemetry charts draw every sample.** Zooming in shows the real
+  data (a 3 s braking zone used to show about 37 of its 300 samples),
+  the zoom survives ticking a channel or the arrival of a new lap, and
+  editing one card no longer rebuilds the whole workbook. Opening the
+  tab takes about 0.15 s instead of 1.3 s.
+- The G-G diagram and the "Long. + Lat. acceleration" card of the
+  default workbook, and the *Friction circle* preset, plot the
+  acceleration in the car's axes.
 - **Channel list.** Every column of a capture has a name, unit, group
   and help text in English and Spanish (200 channels, 139 before). New
   channels: `accel_long_mps2`, `accel_lat_mps2`, `vel_long_mps` and
@@ -133,6 +146,19 @@ versioning; dates are UTC.
   gap published as 360 m was 527 m).
 - SMX track meshes: colours are read in the right byte order and
   surfaces are told apart on their real colours.
+- **Selecting a card no longer rewrites its channels.** A card keeps
+  its channels, their order and their colours with or without a lap
+  loaded, the first lap no longer replaces a card with the default
+  channels, and the app stops asking to save a workbook you did not
+  change.
+- Workbooks: dragging worksheet tabs is safe (closing or adding a graph
+  used to hit another worksheet afterwards); a saved workbook reopens
+  with its file, so *Save* does not ask for a name; names with accents
+  or symbols are saved and restored; *Save as…* asks before replacing a
+  file and does not take the name of a template; the Overlay and Norm.
+  options are saved; editing the G-G card keeps it a G-G card; a broken
+  workbook file is reported instead of being replaced by Default; one
+  faulty card no longer blanks the others.
 - Starting a capture failed when the app was installed for all users,
   because the default captures folder was inside the (read-only)
   install directory.
