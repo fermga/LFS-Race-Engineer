@@ -16,19 +16,37 @@ when the LFS folder is known, the line the LFS AI drives with the car of
 the lap (``data/knw/<TRACK>_<CAR>.knw``). The legend names what is drawn
 and says why a layer is missing.
 
+What is redrawn when
+--------------------
+Every item of the plot is created once and then updated:
+
+* moving the cursor moves one dot (``setPos``): nothing is rebuilt;
+* a lap added to or dropped from the selection changes its own polyline;
+* the layers of the track are touched only when the track, the car, the
+  LFS folder or one of their files changes, the picture only when the
+  environment or its calibration does;
+* the view is fitted when the track changes, not at every lap, so a zoom
+  survives selecting another lap.
+
+The picture of an environment (26 MB once decoded) is decoded on a worker
+thread and kept for the last :attr:`TrackMapDock.PICTURE_CACHE_SIZE`
+environments. :attr:`TrackMapDock.stats` counts every rebuild, for the
+tests and the benchmark.
+
 Renders with ``pyqtgraph`` so panning/zoom comes for free.
 """
 
 from __future__ import annotations
 
 import logging
+from collections import Counter, OrderedDict
 from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 import pyqtgraph as pg
-from PySide6.QtCore import QRectF, Qt, QTimer
-from PySide6.QtGui import QImage, QPen
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QImage, QImageReader, QPen, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -64,6 +82,8 @@ from ..i18n import tr
 from ..models import LapLoader
 from ..signals import SignalBus
 from ..theme import CURSOR_COLOR, MUTED_COLOR, TEXT_COLOR, trace_color
+from ._background import BackgroundJobs
+from ._plot_items import CursorDot, TrackPictureItem
 from .racing_line_loader import RacingLine, load_racing_line
 
 _LOG = logging.getLogger(__name__)
@@ -74,14 +94,49 @@ _KNW_LINE_COLOR = "#ffd166"
 _APEX_COLOR = "#ff5d6c"
 
 
+#: Points of a lap's polyline. A lap has some 10 000 samples; this many
+#: draw the same line on any screen and repaint several times faster.
+_OUTLINE_POINTS = 1500
+
+
 def _file_stamp(path: Path) -> tuple[int, int]:
     """Date and size of ``path``: changes when the file does (raises if absent)."""
     st = path.stat()
     return st.st_mtime_ns, st.st_size
 
 
+def _first_existing(candidates: list[Path]) -> tuple[Path, tuple[int, int]] | None:
+    """The first of ``candidates`` that exists, with its stamp."""
+    for candidate in candidates:
+        try:
+            return candidate, _file_stamp(candidate)
+        except OSError:
+            continue
+    return None
+
+
+def _decode_picture(path: Path) -> QImage:
+    """Decode a picture file. Runs on a worker thread: no widgets, no pixmaps."""
+    reader = QImageReader(str(path))
+    image = reader.read()
+    if image.isNull():
+        raise ValueError(reader.errorString() or "not a picture Qt can read")
+    return image
+
+
+def _dashed_pen(colour: str, width: float, style: Qt.PenStyle) -> QPen:
+    pen = QPen(pg.mkColor(colour))
+    pen.setWidthF(width)
+    pen.setStyle(style)
+    pen.setCosmetic(True)
+    return pen
+
+
 class TrackMapDock(QWidget):
     """Top-down racing-line view with a moving cursor dot."""
+
+    #: Decoded pictures kept: the environment on screen and the one before.
+    PICTURE_CACHE_SIZE = 2
 
     def __init__(
         self,
@@ -110,15 +165,14 @@ class TrackMapDock(QWidget):
             axis = self._plot.getAxis(ax)
             axis.setTextPen(pg.mkPen(MUTED_COLOR))
 
-        # Cursor dot.
-        self._dot = pg.ScatterPlotItem(
-            size=10,
-            pen=pg.mkPen(CURSOR_COLOR, width=1.5),
-            brush=pg.mkBrush(CURSOR_COLOR),
-        )
-        self._dot.setZValue(20)
-        self._dot.hide()
-        self._plot.addItem(self._dot)
+        # How often each part of the map was rebuilt (see the module docstring).
+        self.stats: Counter[str] = Counter()
+        self._jobs = BackgroundJobs(self)
+        view_box = self._plot.getViewBox()
+
+        # Cursor dot: moved, never rebuilt, and no part of the view's range.
+        self._dot = CursorDot(CURSOR_COLOR)
+        view_box.addItem(self._dot, ignoreBounds=True)
 
         self._legend = QLabel(self)
         self._legend.setTextFormat(Qt.TextFormat.RichText)
@@ -141,26 +195,65 @@ class TrackMapDock(QWidget):
         self._overlay_problem: str = ""
         self._legend_plain: str = ""
 
-        # Per-lap polyline items, keyed by capture path.
+        # Per-lap polylines. The items are kept in a pool and reused;
+        # ``_lines`` maps the laps on screen to theirs.
+        self._lap_items: list[pg.PlotDataItem] = []
+        self._lap_item_content: list[tuple | None] = []
         self._lines: dict[Path, pg.PlotDataItem] = {}
+        # Laps whose trace could not be built (not retried for the same object).
+        self._bad_laps: dict[Path, LapTelemetry] = {}
+        # What the view was last fitted to (a track, or a lap without one).
+        self._fitted_for: object = None
 
         # Reference racing line (ideal line from racing_lines/<TRACK>).
-        self._rline_item: pg.PlotDataItem | None = None
-        self._apex_item: pg.ScatterPlotItem | None = None
-        self._rline_cache: dict[str, RacingLine | None] = {}
+        self._rline_curve = pg.PlotDataItem(
+            pen=_dashed_pen(_IDEAL_LINE_COLOR, 1.0, Qt.PenStyle.DashLine),
+            antialias=True,
+            skipFiniteCheck=True,
+            name="racing_line",
+        )
+        self._rline_curve.setOpacity(0.55)
+        self._rline_curve.setZValue(-1)  # under the lap traces
+        self._apex_scatter = pg.ScatterPlotItem(
+            size=6,
+            brush=pg.mkBrush(_APEX_COLOR),
+            pen=pg.mkPen("#202830", width=0.8),
+        )
+        self._apex_scatter.setZValue(-1)
+        self._apex_scatter.setOpacity(0.7)
+        # Parsed tables, by file and date.
+        self._rline_cache: dict[tuple, RacingLine | None] = {}
+        self._rline_paths: dict[str, Path] = {}
+        self._reference_key: object = None
         self._current_track: str | None = None
 
         # Per-car KNW AI line overlay. The cache is keyed by the two files
         # and their dates: nothing is remembered about files that are not
         # there, so an LFS folder set later is found.
-        self._knw_item: pg.PlotDataItem | None = None
+        self._knw_curve = pg.PlotDataItem(
+            pen=_dashed_pen(_KNW_LINE_COLOR, 1.2, Qt.PenStyle.DotLine),
+            antialias=True,
+            skipFiniteCheck=True,
+            name="knw",
+        )
+        self._knw_curve.setOpacity(0.85)
+        self._knw_curve.setZValue(-0.5)  # just above the reference line
         self._knw_cache: dict[tuple, np.ndarray] = {}
+        self._ai_key: object = None
         self._current_car: str | None = None
+        for layer in (self._rline_curve, self._apex_scatter, self._knw_curve):
+            layer.hide()
+            self._plot.addItem(layer)
 
-        # Track-map TIF overlay (per-environment top-down image).
-        self._overlay_item: pg.ImageItem | None = None
+        # Picture of the environment. It stays out of the view's range: the
+        # view fits the laps, not the 2.5 km of scenery around them.
+        self._picture_item = TrackPictureItem()
+        view_box.addItem(self._picture_item, ignoreBounds=True)
         self._overlay_calibrations: dict[str, OverlayCalibration] = load_overlay_calibrations()
-        self._overlay_image_cache: dict[Path, np.ndarray | None] = {}
+        self._pixmaps: OrderedDict[Path, QPixmap] = OrderedDict()
+        self._picture_paths: dict[str, Path] = {}
+        # Files that could not be decoded, with their stamp: not tried again.
+        self._picture_failures: dict[Path, tuple[tuple[int, int], str]] = {}
         self._overlay_visible: bool = True
         self._overlay_opacity: float = 0.35
         self._current_env: str | None = None
@@ -210,7 +303,7 @@ class TrackMapDock(QWidget):
         self._playback_axis_kind_before: str | None = None
         self._anchor_path: Path | None = None
         # Ghost dots for non-anchor selected laps, keyed by capture path.
-        self._ghost_dots: dict[Path, pg.ScatterPlotItem] = {}
+        self._ghost_dots: dict[Path, CursorDot] = {}
 
         self._playback_timer = QTimer(self)
         self._playback_timer.setInterval(33)  # ~30 Hz
@@ -334,16 +427,19 @@ class TrackMapDock(QWidget):
         path = Path(path)
         if path not in self._selection_order:
             return
-        self._loaded_laps[path] = lap
-        try:
-            trace = lap_trace(lap)
-        except Exception:
-            # Whatever is wrong with this file, the other laps are still drawn.
-            _LOG.exception("track map: %s cannot be drawn", path.name)
-            self._traces.pop(path, None)
-        else:
-            self._traces[path] = trace
-        self._redraw()
+        # The same lap delivered again (every tab asks for it) is not new.
+        known = self._loaded_laps.get(path) is lap
+        if not (known and (path in self._traces or self._bad_laps.get(path) is lap)):
+            self._loaded_laps[path] = lap
+            self._bad_laps.pop(path, None)
+            try:
+                self._traces[path] = lap_trace(lap)
+            except Exception:
+                # Whatever is wrong with this file, the other laps are still drawn.
+                _LOG.exception("track map: %s cannot be drawn", path.name)
+                self._traces.pop(path, None)
+                self._bad_laps[path] = lap
+        self._refresh()
         self._refresh_replay_ui()
 
     # ------------------------------------------------------------------
@@ -355,15 +451,13 @@ class TrackMapDock(QWidget):
         self._selection_order = [Path(p) for p in paths]
         wanted = set(self._selection_order)
         # Drop everything kept for laps no longer selected.
-        for store in (self._traces, self._loaded_laps):
+        for store in (self._traces, self._loaded_laps, self._bad_laps):
             for p in [p for p in store if p not in wanted]:
                 store.pop(p, None)
-        for p in [p for p in self._ghost_dots if p not in wanted]:
-            self._plot.removeItem(self._ghost_dots.pop(p))
         # Selection changed → reset playback so the slider/label reflect
         # the new anchor lap and ghosts vanish until the user replays.
         self._stop_playback(restore_axis=False)
-        self._redraw()
+        self._refresh()
         self._refresh_replay_ui()
 
     def _on_cursor_moved(self, x: float) -> None:
@@ -375,8 +469,7 @@ class TrackMapDock(QWidget):
         if not (np.isfinite(xm) and np.isfinite(ym)):
             self._dot.hide()
             return
-        self._dot.setData([xm], [ym])
-        self._dot.show()
+        self._dot.move_to(xm, ym)
 
     def _on_cursor_left(self) -> None:
         self._dot.hide()
@@ -390,54 +483,100 @@ class TrackMapDock(QWidget):
     # Internals
     # ------------------------------------------------------------------
 
-    def _redraw(self) -> None:
-        # Remove existing polylines.
-        for line in self._lines.values():
-            self._plot.removeItem(line)
-        self._lines.clear()
-        # Anchor = first selected lap that can be drawn.
+    def wait_until_idle(self, timeout_ms: int = 30_000) -> bool:
+        """Block until the picture being decoded, if any, is on the map.
+
+        For tests and benchmarks; the application never waits.
+        """
+        return self._jobs.wait(timeout_ms)
+
+    def _refresh(self) -> None:
+        """Bring the map in line with the selection, changing only what differs."""
+        self._sync_lap_lines()
+        if self._selection_order and not any(p in self._loaded_laps for p in self._selection_order):
+            # A new selection whose laps are still being loaded: what the
+            # map shows of the track stays until the first of them arrives
+            # (it is most often a lap of the same track).
+            return
+        track, car = self._anchor_track_and_car()
+        self._sync_reference_line(track)
+        self._sync_ai_line(track, car)
+        self._sync_picture(track)
+        self._update_legend()
+        self._fit_view_to(track or self._anchor_path)
+        # Showing or hiding an item does not tell the view its content
+        # changed; this does, and only acts while the user has not zoomed.
+        self._plot.getViewBox().updateAutoRange()
+
+    def _lap_item(self, slot: int) -> pg.PlotDataItem:
+        """The polyline item number ``slot``, created the first time it is needed."""
+        while len(self._lap_items) <= slot:
+            item = pg.PlotDataItem(antialias=True, skipFiniteCheck=True)
+            item.hide()
+            self._plot.addItem(item)
+            self._lap_items.append(item)
+            self._lap_item_content.append(None)
+            self.stats["items_created"] += 1
+        return self._lap_items[slot]
+
+    def _sync_lap_lines(self) -> None:
+        """One polyline per selected lap that has a path; the first is the anchor."""
+        shown: dict[Path, pg.PlotDataItem] = {}
         self._anchor_trace = None
-        anchor_path: Path | None = None
-        for idx, path in enumerate(self._selection_order):
+        self._anchor_path = None
+        slot = 0
+        for index, path in enumerate(self._selection_order):
             trace = self._traces.get(path)
             if trace is None or not trace.has_xy:
                 continue
-            x, y = trace.outline()
-            pen = QPen(pg.mkColor(trace_color(idx)))
-            pen.setWidthF(1.4)
-            pen.setCosmetic(True)
-            line = pg.PlotDataItem(
-                x,
-                y,
-                pen=pen,
-                antialias=True,
-                skipFiniteCheck=True,
-                name=f"trackline_{idx}",
-            )
-            self._plot.addItem(line)
-            self._lines[path] = line
+            item = self._lap_item(slot)
+            before = self._lap_item_content[slot]
+            if before is None or before[0] is not trace:
+                x, y = trace.outline(_OUTLINE_POINTS)
+                item.setData(x, y)
+                self.stats["lap_lines"] += 1
+            if before is None or before[1] != index:
+                pen = QPen(pg.mkColor(trace_color(index)))
+                pen.setWidthF(1.4)
+                pen.setCosmetic(True)
+                item.setPen(pen)
+            self._lap_item_content[slot] = (trace, index)
+            item.show()
+            shown[path] = item
             if self._anchor_trace is None:
                 self._anchor_trace = trace
-                anchor_path = path
+                self._anchor_path = path
+            slot += 1
+        for extra in range(slot, len(self._lap_items)):
+            if self._lap_item_content[extra] is not None:
+                self._lap_items[extra].hide()
+                self._lap_items[extra].setData([], [])
+                self._lap_item_content[extra] = None
+        self._lines = shown
         if self._anchor_trace is None:
             self._dot.hide()
-        self._anchor_path = anchor_path
 
-        # What belongs to the track of the anchor lap.
-        track = None
-        car = None
-        if anchor_path is not None:
-            summary = getattr(self._loaded_laps.get(anchor_path), "summary", None) or {}
-            track = str(summary.get("track") or "").strip().upper() or None
-            car = str(summary.get("car") or "").strip().upper() or None
-        self._render_racing_line(track)
-        self._render_knw_line(track, car)
-        self._render_track_overlay(track)
-        self._update_legend()
+    def _anchor_track_and_car(self) -> tuple[str | None, str | None]:
+        """Track and car of the anchor lap, upper case; ``None`` when unknown."""
+        if self._anchor_path is None:
+            return None, None
+        summary = getattr(self._loaded_laps.get(self._anchor_path), "summary", None) or {}
+        track = str(summary.get("track") or "").strip().upper() or None
+        car = str(summary.get("car") or "").strip().upper() or None
+        return track, car
 
-        # Re-fit the view to the new geometry.
+    def _fit_view_to(self, subject: object) -> None:
+        """Fit the view when the map shows another track; leave a zoom alone otherwise.
+
+        An empty map changes nothing: replacing the selection empties it
+        for a moment, and the zoom must survive that.
+        """
+        if not self._lines or subject == self._fitted_for:
+            return
+        self._fitted_for = subject
+        # The view then follows its content until the user zooms or pans.
         self._plot.getViewBox().enableAutoRange()
-        self._plot.getViewBox().autoRange()
+        self.stats["view_fits"] += 1
 
     # ------------------------------------------------------------------
     # Replay transport (play / pause / stop / scrub / ghosts)
@@ -538,9 +677,7 @@ class TrackMapDock(QWidget):
         """
         order = self._selection_order
         if not order or self._anchor_path is None:
-            for p, item in list(self._ghost_dots.items()):
-                self._plot.removeItem(item)
-                self._ghost_dots.pop(p, None)
+            self._hide_ghost_dots()
             return
 
         for idx, path in enumerate(order):
@@ -548,36 +685,31 @@ class TrackMapDock(QWidget):
                 continue
             trace = self._traces.get(path)
             if trace is None or not trace.has_xy or trace.duration_s <= 0.0:
-                ghost = self._ghost_dots.pop(path, None)
-                if ghost is not None:
-                    self._plot.removeItem(ghost)
+                self._drop_ghost(path)
                 continue
             xm, ym = trace.xy_at_time(self._playback_t_s)
             ghost = self._ghost_dots.get(path)
             if ghost is None:
-                color = trace_color(idx)
-                ghost = pg.ScatterPlotItem(
-                    size=9,
-                    pen=pg.mkPen(color, width=1.0),
-                    brush=pg.mkBrush(color),
-                )
-                ghost.setZValue(19)  # just below the anchor cursor
-                self._plot.addItem(ghost, ignoreBounds=True)
+                # Just below the anchor cursor.
+                ghost = CursorDot(trace_color(idx), size_px=9.0, z=19.0)
+                self._plot.getViewBox().addItem(ghost, ignoreBounds=True)
                 self._ghost_dots[path] = ghost
-            ghost.setData([xm], [ym])
-            ghost.show()
+                self.stats["items_created"] += 1
+            ghost.move_to(xm, ym)
 
         # Drop ghosts for laps no longer selected.
         keep = set(order)
-        for p, item in list(self._ghost_dots.items()):
-            if p not in keep or p == self._anchor_path:
-                self._plot.removeItem(item)
-                self._ghost_dots.pop(p, None)
+        for p in [p for p in self._ghost_dots if p not in keep or p == self._anchor_path]:
+            self._drop_ghost(p)
+
+    def _drop_ghost(self, path: Path) -> None:
+        ghost = self._ghost_dots.pop(path, None)
+        if ghost is not None:
+            self._plot.getViewBox().removeItem(ghost)
 
     def _hide_ghost_dots(self) -> None:
-        for p, item in list(self._ghost_dots.items()):
-            self._plot.removeItem(item)
-            self._ghost_dots.pop(p, None)
+        for p in list(self._ghost_dots):
+            self._drop_ghost(p)
 
     def _start_playback(self) -> None:
         if self._anchor_duration_s() <= 0:
@@ -733,80 +865,87 @@ class TrackMapDock(QWidget):
     # Racing line overlay
     # ------------------------------------------------------------------
 
+    @property
+    def _rline_item(self) -> pg.PlotDataItem | None:
+        """The reference line when it is on the map, else ``None``."""
+        return self._rline_curve if self._rline_curve.isVisible() else None
+
+    @property
+    def _apex_item(self) -> pg.ScatterPlotItem | None:
+        """The slow-point markers when they are on the map, else ``None``."""
+        return self._apex_scatter if self._apex_scatter.isVisible() else None
+
+    def _racing_line_file(self, track: str) -> Path | None:
+        """The bundled table of ``track`` (the folder search is done once per track)."""
+        path = self._rline_paths.get(track)
+        if path is None or not path.exists():
+            path = find_racing_line_csv(track)
+            if path is None:
+                self._rline_paths.pop(track, None)
+                return None
+            self._rline_paths[track] = path
+        return path
+
     def _load_racing_line(self, track: str) -> RacingLine | None:
         """Return the reference :class:`RacingLine` for ``track`` or None.
 
         Reuses :func:`racing_line_loader.load_racing_line`, requesting
         the driven line (``x_line_m`` / ``y_line_m``) plus the target
-        speed (``v_target_kmh``) used to pick apex markers.
+        speed (``v_target_kmh``) used to pick apex markers. Parsed once
+        per file.
         """
-        if track in self._rline_cache:
-            return self._rline_cache[track]
-        line: RacingLine | None = None
-        csv = find_racing_line_csv(track)
-        if csv is not None:
+        csv = self._racing_line_file(track)
+        if csv is None:
+            return None
+        try:
+            key = (csv, _file_stamp(csv))
+        except OSError:
+            return None
+        if key not in self._rline_cache:
             rl = load_racing_line(
                 csv,
                 x_col="x_line_m",
                 y_col="y_line_m",
                 value_col="v_target_kmh",
             )
-            line = None if rl.is_empty else rl
-        self._rline_cache[track] = line
-        return line
+            self._rline_cache[key] = None if rl.is_empty else rl
+        return self._rline_cache[key]
+
+    def _sync_reference_line(self, track: str | None) -> None:
+        """Show the reference line of ``track``; nothing to do while it is the same."""
+        csv = self._racing_line_file(track) if track else None
+        key = (track, csv)
+        if key == self._reference_key:
+            return
+        self._reference_key = key
+        self._render_racing_line(track)
 
     def _render_racing_line(self, track: str | None) -> None:
-        # Clear previous overlay.
-        if self._rline_item is not None:
-            self._plot.removeItem(self._rline_item)
-            self._rline_item = None
-        if self._apex_item is not None:
-            self._plot.removeItem(self._apex_item)
-            self._apex_item = None
         self._current_track = track
-        if not track:
-            return
-        data = self._load_racing_line(track)
+        data = self._load_racing_line(track) if track else None
         if data is None or data.is_empty:
+            self._rline_curve.hide()
+            self._apex_scatter.hide()
             return
+        self.stats["reference_line"] += 1
         pts = np.asarray(data.points, dtype=float)
         x_line = pts[:, 0]
         y_line = pts[:, 1]
         v_target = (
             np.asarray(data.values, dtype=float) if data.values else np.full(x_line.shape, np.nan)
         )
-        # Dashed ideal-line polyline, low z so lap traces stay on top.
-        pen = QPen(pg.mkColor(_IDEAL_LINE_COLOR))
-        pen.setWidthF(1.0)
-        pen.setStyle(Qt.PenStyle.DashLine)
-        pen.setCosmetic(True)
-        self._rline_item = pg.PlotDataItem(
-            x_line,
-            y_line,
-            pen=pen,
-            antialias=True,
-            skipFiniteCheck=True,
-            name="racing_line",
-        )
-        self._rline_item.setOpacity(0.55)
-        self._rline_item.setZValue(-1)
-        self._plot.addItem(self._rline_item)
+        self._rline_curve.setData(x_line, y_line)
+        self._rline_curve.show()
         # Apex markers = slowest decile of the target-speed signal.
         v_clean = v_target[np.isfinite(v_target)]
+        mask = np.zeros(x_line.shape, dtype=bool)
         if v_clean.size >= 10:
-            thr = float(np.percentile(v_clean, 10.0))
-            mask = np.isfinite(v_target) & (v_target <= thr)
-            if mask.any():
-                self._apex_item = pg.ScatterPlotItem(
-                    x=x_line[mask],
-                    y=y_line[mask],
-                    size=6,
-                    brush=pg.mkBrush(_APEX_COLOR),
-                    pen=pg.mkPen("#202830", width=0.8),
-                )
-                self._apex_item.setZValue(-1)
-                self._apex_item.setOpacity(0.7)
-                self._plot.addItem(self._apex_item)
+            mask = np.isfinite(v_target) & (v_target <= float(np.percentile(v_clean, 10.0)))
+        if mask.any():
+            self._apex_scatter.setData(x=x_line[mask], y=y_line[mask])
+            self._apex_scatter.show()
+        else:
+            self._apex_scatter.hide()
 
     # ------------------------------------------------------------------
     # Per-car KNW AI line overlay
@@ -886,37 +1025,41 @@ class TrackMapDock(QWidget):
         self._knw_cache[cache_key] = xy
         return xy
 
+    @property
+    def _knw_item(self) -> pg.PlotDataItem | None:
+        """The AI line when it is on the map, else ``None``."""
+        return self._knw_curve if self._knw_curve.isVisible() else None
+
+    def _sync_ai_line(self, track: str | None, car: str | None) -> None:
+        """Show the AI line of ``car`` on ``track``.
+
+        Nothing is read again while the track, the car, the folders
+        searched and the two files (by date and size) are the same.
+        """
+        key: object = None
+        if track and car:
+            pth = self._pth_search_paths(track)
+            knw = self._knw_search_paths(track, car)
+            key = (track, car, tuple(pth), tuple(knw), _first_existing(pth), _first_existing(knw))
+        if key == self._ai_key:
+            return
+        self._ai_key = key
+        self._render_knw_line(track, car)
+
     def _render_knw_line(
         self,
         track: str | None,
         car: str | None,
     ) -> None:
-        if self._knw_item is not None:
-            self._plot.removeItem(self._knw_item)
-            self._knw_item = None
         self._current_car = car
         self._knw_problem = ""
-        if not track or not car:
-            return
-        xy = self._load_knw_line(track, car)
+        xy = self._load_knw_line(track, car) if track and car else None
         if xy is None:
+            self._knw_curve.hide()
             return
-        # Dotted golden line just above the reference line.
-        pen = QPen(pg.mkColor(_KNW_LINE_COLOR))
-        pen.setWidthF(1.2)
-        pen.setStyle(Qt.PenStyle.DotLine)
-        pen.setCosmetic(True)
-        self._knw_item = pg.PlotDataItem(
-            xy[:, 0],
-            xy[:, 1],
-            pen=pen,
-            antialias=True,
-            skipFiniteCheck=True,
-            name=f"knw_{car}",
-        )
-        self._knw_item.setOpacity(0.85)
-        self._knw_item.setZValue(-0.5)
-        self._plot.addItem(self._knw_item)
+        self.stats["ai_line"] += 1
+        self._knw_curve.setData(xy[:, 0], xy[:, 1])
+        self._knw_curve.show()
 
     # ------------------------------------------------------------------
     # Legend
@@ -963,115 +1106,106 @@ class TrackMapDock(QWidget):
     # Per-environment top-down image overlay (image of the LFS map view)
     # ------------------------------------------------------------------
 
-    @staticmethod
-    def _qimage_to_array(qimg: QImage) -> np.ndarray | None:
-        """Convert a QImage to an (H, W, 4) RGBA uint8 ndarray."""
-        if qimg.isNull():
-            return None
-        rgba = qimg.convertToFormat(QImage.Format.Format_RGBA8888)
-        w = rgba.width()
-        h = rgba.height()
-        if w <= 0 or h <= 0:
-            return None
-        bpl = rgba.bytesPerLine()
-        ptr = rgba.constBits()
-        if ptr is None:
-            return None
-        buf = bytes(ptr)
-        arr = np.frombuffer(buf, dtype=np.uint8)
-        try:
-            arr = arr.reshape((h, bpl // 4, 4))[:, :w, :]
-        except ValueError:
-            return None
-        return np.ascontiguousarray(arr)
+    @property
+    def _overlay_item(self) -> TrackPictureItem | None:
+        """The picture when it is on the map, else ``None``."""
+        return self._picture_item if self._picture_item.isVisible() else None
 
-    def _load_overlay_image(self, env: str) -> np.ndarray | None:
-        path = find_overlay_image(env)
-        if path is None:
-            return None
-        cached = self._overlay_image_cache.get(path)
-        if cached is not None:
-            return cached
-        qimg = QImage(str(path))
-        arr = self._qimage_to_array(qimg)
-        # Only cache successful decodes; otherwise a transient failure
-        # would poison the cache and the overlay would never recover
-        # for the rest of the session.
-        if arr is not None:
-            self._overlay_image_cache[path] = arr
-        else:
-            _LOG.warning("track picture %s could not be decoded", path)
-            self._overlay_problem = tr("Track picture not shown: {file} could not be read.").format(
-                file=path
-            )
-        return arr
+    def picture_cache_bytes(self) -> int:
+        """Memory held by the decoded pictures (4 bytes per pixel)."""
+        return sum(4 * pm.width() * pm.height() for pm in self._pixmaps.values())
+
+    def _picture_path(self, env: str) -> Path | None:
+        """The picture file of ``env`` (the folder search is done once per environment)."""
+        path = self._picture_paths.get(env)
+        if path is None or not path.exists():
+            path = find_overlay_image(env)
+            if path is None:
+                self._picture_paths.pop(env, None)
+                return None
+            self._picture_paths[env] = path
+        return path
 
     def _calibration_for(self, env: str) -> OverlayCalibration:
         return self._overlay_calibrations.get(env, DEFAULT_CALIBRATION)
 
-    def _overlay_extent_for(
-        self,
-        env: str,
-        image: np.ndarray,
-    ) -> OverlayExtent:
+    def _overlay_extent_for(self, env: str, pixmap: QPixmap) -> OverlayExtent:
         """World rectangle of the picture of ``env`` (see ``telemetry.track.overlay``)."""
-        h_px, w_px = int(image.shape[0]), int(image.shape[1])
-        return compute_overlay_extent_for_image((w_px, h_px), self._calibration_for(env))
+        return compute_overlay_extent_for_image(
+            (pixmap.width(), pixmap.height()), self._calibration_for(env)
+        )
 
-    def _render_track_overlay(self, track: str | None) -> None:
-        if self._overlay_item is not None:
-            self._plot.removeItem(self._overlay_item)
-            self._overlay_item = None
+    def _sync_picture(self, track: str | None) -> None:
+        """Show the picture of the environment of ``track``.
+
+        A picture already decoded is only placed; one that is not is
+        decoded on the worker thread and shown when it arrives.
+        """
         env = track_to_environment(track or "")
         self._current_env = env
         self._overlay_problem = ""
         if not env or not self._overlay_visible:
+            self._picture_item.hide()
             return
-        img = self._load_overlay_image(env)
-        if img is None:
+        path = self._picture_path(env)
+        if path is None:
+            self._picture_item.hide()
             return
-        extent = self._overlay_extent_for(env, img)
-        img_to_show = np.ascontiguousarray(img[::-1, :, :]) if extent.flip_y else img
-        # ``autoDownsample=True`` is required for the 2560×2560 LFS
-        # track images: without it pyqtgraph keeps a full-resolution
-        # QPixmap cache that silently drops at large zoom factors,
-        # which made the overlay vanish after the user panned/zoomed
-        # and then changed laps.
-        item = pg.ImageItem(
-            img_to_show,
-            axisOrder="row-major",
-            autoDownsample=True,
+        pixmap = self._pixmaps.get(path)
+        if pixmap is None:
+            self._picture_item.hide()
+            self._request_picture(path)
+            return
+        self._pixmaps.move_to_end(path)
+        if self._picture_item.pixmap().cacheKey() != pixmap.cacheKey():
+            self.stats["picture"] += 1
+        self._picture_item.show_picture(pixmap, self._overlay_extent_for(env, pixmap))
+        self._picture_item.setOpacity(self._overlay_opacity)
+
+    def _request_picture(self, path: Path) -> None:
+        """Have ``path`` decoded off the GUI thread, unless it already failed."""
+        try:
+            stamp = _file_stamp(path)
+        except OSError:
+            return
+        failure = self._picture_failures.get(path)
+        if failure is not None and failure[0] == stamp:
+            self._overlay_problem = failure[1]
+            return
+        if self._jobs.is_running(path):
+            return
+        self.stats["picture_decodes"] += 1
+        self._jobs.submit(
+            path,
+            lambda: _decode_picture(path),
+            lambda image, error: self._on_picture_decoded(path, stamp, image, error),
         )
-        item.setRect(
-            QRectF(
-                extent.x0_m,
-                extent.y0_m,
-                extent.width_m,
-                extent.height_m,
-            )
-        )
-        item.setOpacity(self._overlay_opacity)
-        # Sit underneath every other item (racing line is at z=-1).
-        item.setZValue(-10)
-        # Keep the image out of pyqtgraph's autoRange computation so a
-        # previously-zoomed ViewBox doesn't try to re-fit a 2.5 km box
-        # and end up clipping the overlay off-screen.
-        self._plot.addItem(item, ignoreBounds=True)
-        self._overlay_item = item
+
+    def _on_picture_decoded(
+        self, path: Path, stamp: tuple[int, int], image: QImage | None, error: BaseException | None
+    ) -> None:
+        if error is not None or image is None:
+            _LOG.warning("track picture %s could not be decoded: %s", path, error)
+            message = tr("Track picture not shown: {file} could not be read.").format(file=path)
+            self._picture_failures[path] = (stamp, message)
+        else:
+            self._pixmaps[path] = QPixmap.fromImage(image)
+            self._pixmaps.move_to_end(path)
+            while len(self._pixmaps) > self.PICTURE_CACHE_SIZE:
+                self._pixmaps.popitem(last=False)
+        # Still the picture the map is waiting for?
+        if self._current_env and self._picture_paths.get(self._current_env) == path:
+            self._sync_picture(self._current_env)
+            self._update_legend()
 
     def _on_overlay_toggled(self, checked: bool) -> None:
         self._overlay_visible = bool(checked)
-        if not self._overlay_visible and self._overlay_item is not None:
-            self._plot.removeItem(self._overlay_item)
-            self._overlay_item = None
-        elif self._overlay_visible and self._overlay_item is None:
-            self._render_track_overlay(self._current_env)
+        self._sync_picture(self._current_env)
         self._update_legend()
 
     def _on_overlay_opacity(self, value: int) -> None:
         self._overlay_opacity = max(0.0, min(1.0, float(value) / 100.0))
-        if self._overlay_item is not None:
-            self._overlay_item.setOpacity(self._overlay_opacity)
+        self._picture_item.setOpacity(self._overlay_opacity)
 
     # ------------------------------------------------------------------
     # Interactive overlay calibration
@@ -1082,11 +1216,10 @@ class TrackMapDock(QWidget):
         env: str,
         cal: OverlayCalibration,
     ) -> None:
-        """Swap in *cal* for *env* and re-render the overlay."""
+        """Swap in *cal* for *env* and move the picture: nothing is decoded or copied."""
         self._overlay_calibrations[env] = cal
-        if self._overlay_visible:
-            self._render_track_overlay(self._current_env)
-            self._update_legend()
+        self._sync_picture(self._current_env)
+        self._update_legend()
 
     def _on_calibrate_overlay(self) -> None:
         env = self._current_env
@@ -1098,7 +1231,7 @@ class TrackMapDock(QWidget):
                 " (BL, AS, KY, …) you want to calibrate.",
             )
             return
-        if find_overlay_image(env) is None:
+        if self._picture_path(env) is None:
             QMessageBox.information(
                 self,
                 "Calibrate map",

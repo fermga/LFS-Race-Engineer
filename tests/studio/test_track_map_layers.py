@@ -171,9 +171,8 @@ def test_cursor_dot_is_where_the_car_was_at_that_lap_position(scene):
     for position in (-25.0, 0.0, 123.4, LAP - 5.0):
         bus.cursor_moved.emit(position)
         assert dock._dot.isVisible()
-        x, y = dock._dot.getData()
         expected = track.at(position)[0]
-        assert (x[0], y[0]) == pytest.approx((expected[0], expected[1]), abs=0.02)
+        assert dock._dot.position() == pytest.approx((expected[0], expected[1]), abs=0.02)
     bus.cursor_left.emit()
     assert not dock._dot.isVisible()
 
@@ -216,9 +215,10 @@ def test_picture_of_the_environment_is_placed_by_its_calibration(scene):
     """One metre per pixel, centred on the world origin, north up."""
     track, _lfs, dock, bus, loader = scene
     deliver(bus, loader, [make_lap(track, track_name="BL1")])
+    assert dock.wait_until_idle()  # the picture is decoded on a worker thread
     item = dock._overlay_item
     assert item is not None, "the bundled picture of Blackwood should be on the map"
-    rect = item.mapRectToParent(item.boundingRect())
+    rect = item.world_rect()
     assert (rect.left(), rect.right()) == pytest.approx((-1280.0, 1280.0))
     assert (rect.top(), rect.bottom()) == pytest.approx((-1280.0, 1280.0))
     assert dock._overlay_problem == ""
@@ -234,6 +234,7 @@ def test_picture_that_cannot_be_decoded_is_reported(scene, tmp_path, monkeypatch
     monkeypatch.setattr(dock_module, "find_overlay_image", lambda env: broken)
     with caplog.at_level("WARNING"):
         deliver(bus, loader, [make_lap(track, track_name="BL1")])
+        assert dock.wait_until_idle()
     assert dock._overlay_item is None
     assert tr("Track picture not shown: {file} could not be read.").format(file=broken) in (
         dock.legend_text()
@@ -246,7 +247,8 @@ def test_legend_shows_the_cursor_in_the_colour_it_is_drawn_in(scene):
     _track, _lfs, dock, _bus, _loader = scene
     assert f"color:{CURSOR_COLOR}" in dock._legend.text()
     assert tr("cursor") in dock.legend_text()
-    assert dock._dot.opts["brush"].color().name() == CURSOR_COLOR
+    assert dock._dot.colour == CURSOR_COLOR
+    assert dock._dot.brush().color().name() == CURSOR_COLOR
 
 
 # ---------------------------------------------------------------------------

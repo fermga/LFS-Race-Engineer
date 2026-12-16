@@ -588,6 +588,7 @@ _ES: dict[str, str] = {
     "trazado {track}: solo se dibujan las vueltas.",
     "Orange triangles: blind crests (less than {metres} m of road in sight).": "Triángulos "
     "naranjas: cambios de rasante (menos de {metres} m de pista a la vista).",
+    "Reading the terrain of {name}…": "Leyendo el terreno de {name}…",
     "Terrain off: no LFS folder is set (Tools → Configure LFS…), so the "
     "SMX mesh of {name} cannot be looked for.": "Terreno desactivado: no hay carpeta de LFS "
     "configurada (Herramientas → Configurar LFS…), así que no se puede buscar la "

@@ -128,9 +128,9 @@ def test_cursor_dot_sits_on_the_lap_at_that_position(scene):
     deliver(bus, loader, [lap])
     bus.cursor_moved.emit(400.0)
     assert dock._dot.isVisible()
-    x, z = dock._dot.getData()
-    assert x[0] == pytest.approx(400.0, abs=0.01)
-    assert z[0] == pytest.approx(track.at(400.0)[0, 2] - 0.4, abs=0.02)
+    x, z = dock._dot.position()
+    assert x == pytest.approx(400.0, abs=0.01)
+    assert z == pytest.approx(track.at(400.0)[0, 2] - 0.4, abs=0.02)
     bus.cursor_left.emit()
     assert not dock._dot.isVisible()
 
@@ -228,6 +228,8 @@ def test_mesh_unpacked_while_the_application_runs_is_picked_up(scene, tmp_path, 
     assert dock._envelope_item is None
     write_mesh(folder, track)
     deliver(bus, loader, [lap])  # the user selects the lap again
+    assert tr("Reading the terrain of {name}…").format(name="XX1") in dock.status_text()
+    assert dock.wait_until_idle()  # the mesh is read on a worker thread
     assert dock._envelope_item is not None
     assert tr("Terrain, surface and banking from {file}.").format(file="XX1.smx") in (
         dock.status_text()
@@ -243,6 +245,7 @@ def test_unreadable_mesh_is_reported_in_the_dock_and_the_log(scene, tmp_path, mo
     _use_meshes_in(monkeypatch, folder)
     with caplog.at_level("WARNING"):
         deliver(bus, loader, [make_lap(track)])
+        assert dock.wait_until_idle()
     assert str(bad) in dock.status_text()
     assert any("XX1.smx" in r.getMessage() for r in caplog.records)
     assert len(dock._lines) == 1
@@ -288,6 +291,7 @@ def test_surface_strip_runs_along_the_lap_not_across_it(scene, tmp_path, monkeyp
     write_mesh(folder, track, road_colour=lambda s: GREY if s < 0.5 * LAP else GREEN)
     _use_meshes_in(monkeypatch, folder)
     deliver(bus, loader, [make_lap(track)])
+    assert dock.wait_until_idle()
     strip = dock._strip_item
     assert strip is not None
     # As pyqtgraph sees it: many pixels wide, one pixel high.
@@ -307,6 +311,7 @@ def test_surface_strip_runs_along_the_lap_not_across_it(scene, tmp_path, monkeyp
 
     r, g, b = colour_at(0.25 * LAP)
     assert abs(r - g) < 12 and abs(g - b) < 12, f"asphalt half is not grey: {(r, g, b)}"
+    assert min(r, g, b) > 45, f"asphalt half shows the background: {(r, g, b)}"
     r, g, b = colour_at(0.75 * LAP)
     assert g > r + 25 and g > b + 25, f"grass half is not green: {(r, g, b)}"
 
@@ -318,6 +323,7 @@ def test_terrain_band_strip_and_banking_are_drawn_from_the_mesh(scene, tmp_path,
     _use_meshes_in(monkeypatch, folder)
     lap = make_lap(track, start_m=-40.0, length_m=LAP + 60.0)
     deliver(bus, loader, [lap])
+    assert dock.wait_until_idle()
     view = dock._side_view
     assert view is not None and view.terrain is not None and view.terrain.has_terrain
     assert dock._envelope_item is not None and dock._strip_item is not None
@@ -457,6 +463,7 @@ def test_real_lap_on_the_official_blackwood_mesh(qapp, monkeypatch):
     dock = TrackElevationDock(loader, bus)
     try:
         deliver(bus, loader, [lap])
+        assert dock.wait_until_idle()
         x, _z = dock._lines[csv].getData()
         assert x[0] == pytest.approx(-68.6, abs=0.5)  # from the grid
         view = dock._side_view
