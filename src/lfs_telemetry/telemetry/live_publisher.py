@@ -500,12 +500,26 @@ def build_snapshot(
     speed_delta_ms_vs_best: float | None = None,
     node_to_s_m: list[float] | None = None,
     track_length_m: float = 0.0,
+    ended: bool = False,
 ) -> dict[str, Any]:
     """Build a JSON-ready snapshot dict from the live race state.
 
     The ``last_sample_*`` values come from the newest telemetry sample; the
     rest from ``ctx``. Without a context (a capture without InSim) only the
     per-sample part is filled.
+
+    Three keys are about the capture itself rather than the race:
+
+    * ``ts`` is the clock of the capture process when the snapshot was
+      built (``monotonic_ts``). It is the heartbeat of the file: it differs
+      in every snapshot, so the file changes even when nothing else does.
+      It cannot be compared with a clock of another process.
+    * ``insim_connected`` says whether the capture has a connection to
+      LFS's InSim *now*: ``False`` while it waits for LFS and after the
+      connection is lost (the race state is then the last one seen, or
+      none), ``None`` for a capture without InSim.
+    * ``capture_ended`` is ``True`` only in the last snapshot of a capture
+      (``ended``), which holds no values.
     """
     speed_kmh = (
         float(last_sample_speed_ms) * SPEED_MS_TO_KMH if last_sample_speed_ms is not None else None
@@ -517,6 +531,8 @@ def build_snapshot(
     )
     snap: dict[str, Any] = {
         "ts": round(float(monotonic_ts), 3),
+        "capture_ended": bool(ended),
+        "insim_connected": bool(ctx.connected) if ctx is not None else None,
         "armed": bool(armed),
         "samples": int(samples_count),
         "view_plid": None,

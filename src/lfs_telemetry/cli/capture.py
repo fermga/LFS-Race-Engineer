@@ -14,6 +14,7 @@ import logging
 from pathlib import Path
 
 from ..capture import CaptureOptions, CaptureSession, StatusReporter
+from ..capture.live_feed import PUBLISH_INTERVAL_S
 from ..telemetry.live import LiveTelemetry
 from . import _state
 
@@ -73,6 +74,34 @@ async def _watch_stop_file(path: Path, target: asyncio.Task | None, status: Stat
         await asyncio.sleep(STOP_FILE_POLL_S)
 
 
+async def _publish_snapshots(session: CaptureSession, live: LiveTelemetry) -> None:
+    """Write the live snapshot ten times a second, whatever else happens.
+
+    It runs from the start of the command to its end, on its own clock:
+    while the capture waits for LFS, while it waits for the car to move,
+    and while no samples arrive (the garage, a pause). ``live`` gives the
+    InSim context as soon as there is one.
+    """
+    loop = asyncio.get_running_loop()
+    due = loop.time()
+    while True:
+        session.publish(live.race_context, now=loop.time())
+        due += PUBLISH_INTERVAL_S
+        delay = due - loop.time()
+        if delay < 0.0:  # the loop was held up: do not make up for it in a burst
+            due, delay = loop.time(), 0.0
+        await asyncio.sleep(delay)
+
+
+async def _end_task(task: asyncio.Task[None] | None) -> None:
+    """Cancel a helper task of the command and wait until it is gone."""
+    if task is None:
+        return
+    task.cancel()
+    with contextlib.suppress(asyncio.CancelledError, Exception):
+        await task
+
+
 async def _finish(session: CaptureSession) -> None:
     """Let the session write what is left, without holding the loop.
 
@@ -107,9 +136,11 @@ async def _cmd_capture(args: argparse.Namespace) -> int:
     _announce(args, options, status)
 
     session = CaptureSession(options, status=status)
-    stop_watcher: asyncio.Task[None] | None = None
+    # What an earlier capture left in the live file is not the state of
+    # this one: a reader must not show it while this capture starts.
+    session.live_feed.remove_stale_files()
     try:
-        async with LiveTelemetry(
+        live = LiveTelemetry(
             args.outsim_port,
             args.outgauge_port,
             bind_host=getattr(args, "bind_host", None),
@@ -122,7 +153,16 @@ async def _cmd_capture(args: argparse.Namespace) -> int:
             # cheap (one packet per 100 ms).
             insim_request_mci=True,
             insim_mci_interval_ms=100,
-        ) as live:
+        )
+    except ValueError as exc:  # options the listener cannot work with
+        status.say(str(exc), "bad_arguments")
+        return 2
+    publisher: asyncio.Task[None] | None = None
+    if options.live_file is not None:
+        publisher = asyncio.create_task(_publish_snapshots(session, live))
+    stop_watcher: asyncio.Task[None] | None = None
+    try:
+        async with live:
             stop_file = getattr(args, "stop_file", None)
             if stop_file is not None:
                 stop_watcher = asyncio.create_task(
@@ -145,10 +185,10 @@ async def _cmd_capture(args: argparse.Namespace) -> int:
         # was interrupted.
         status.say(f"aborted: {type(exc).__name__}: {exc}", "aborted")
     finally:
-        if stop_watcher is not None:
-            stop_watcher.cancel()
-            with contextlib.suppress(asyncio.CancelledError, Exception):
-                await stop_watcher
+        await _end_task(stop_watcher)
+        # The session writes the last snapshot itself, when its files are
+        # closed: nothing else may write the live file from here on.
+        await _end_task(publisher)
 
     await _finish(session)
     return 0

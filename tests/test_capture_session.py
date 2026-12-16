@@ -132,24 +132,193 @@ def test_the_time_limit_and_progress_need_no_loop(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_the_feed_publishes_ten_times_a_second_at_most(tmp_path):
-    feed_ = LiveFeed(tmp_path / "live.json", StatusReporter(io.StringIO()))
+def _read(path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_a_snapshot_is_published_whether_or_not_samples_arrive(tmp_path):
+    """ERR-53: the file used to be written from the sample loop, once armed.
+
+    Nothing was published while the capture waited for the car to move,
+    in the garage or on pause, although InSim kept reporting the race.
+    """
+    live_file = tmp_path / "live.json"
+    session, _out, _clock = _session(tmp_path, live_file=live_file, wait_on_track=True)
     ctx = new_context()
-    sample = make_sample(1000, ctx=ctx)
+    feed(ctx, is_mci(1, 2))
 
-    written = [
-        feed_.publish(sample, ctx, armed=True, samples_count=1, now=now)
-        for now in (50.0, 50.05, 50.09, 50.1, 50.15, 50.2)
-    ]
+    assert session.publish(ctx)  # no sample has ever arrived
 
-    assert written == [True, False, False, True, False, True]
-    assert json.loads((tmp_path / "live.json").read_text(encoding="utf-8"))["ts"] == 50.2
+    snap = _read(live_file)
+    assert snap["armed"] is False and snap["samples"] == 0
+    assert snap["insim_connected"] is True and snap["capture_ended"] is False
+    assert snap["track"] == "BL1"
+    assert len(snap["standings"]) == 2 and snap["traffic"]["num_cars"] == 2
+    assert snap["view_rpm"] is None and snap["current_lap_ms"] is None
+
+
+def test_the_car_on_the_grid_shows_in_the_snapshot_before_the_capture_is_armed(tmp_path):
+    live_file = tmp_path / "live.json"
+    session, _out, clock = _session(tmp_path, live_file=live_file, wait_on_track=True)
+    drive = Drive(ctx=new_context())
+    drive.wait(5)
+
+    assert set(_play(session, drive, clock)) == {Verdict.WAITING}
+    session.publish(drive.ctx)
+
+    snap = _read(live_file)
+    assert snap["armed"] is False and snap["samples"] == 0
+    assert snap["view_rpm"] == 5000.0 and snap["view_gear"] == 3
+    assert snap["view_fuel_pct"] == 50.0 and snap["view_speed_kmh"] == 0.0
+
+
+def test_the_values_of_the_car_are_dropped_when_samples_stop(tmp_path):
+    """The garage, a pause: the last revs and speed are not the state of the car."""
+    live_file = tmp_path / "live.json"
+    session, _out, clock = _session(tmp_path, live_file=live_file)
+    ctx = new_context()
+    feed(ctx, is_mci(1, 2))
+    drive = Drive(ctx=ctx)
+    drive.run(50)
+    _play(session, drive, clock)
+
+    clock.now += 0.5
+    session.publish(ctx)
+    assert _read(live_file)["view_rpm"] == 5000.0
+
+    clock.now += 1.0  # LFS has sent nothing for a second and a half
+    session.publish(ctx)
+    snap = _read(live_file)
+    assert snap["view_rpm"] is None and snap["view_speed_kmh"] is None
+    assert snap["current_lap_ms"] is None and snap["tyres"] == []
+    assert snap["armed"] is True and snap["samples"] == 10
+    assert len(snap["standings"]) == 2, "what InSim reports is still published"
+
+
+def test_every_snapshot_differs_from_the_one_before(tmp_path):
+    """The heartbeat: an idle capture still rewrites a file that has changed."""
+    live_file = tmp_path / "live.json"
+    session, _out, clock = _session(tmp_path, live_file=live_file)
+    ctx = new_context()
+
+    texts = []
+    for _ in range(3):
+        clock.now += 0.1
+        session.publish(ctx)
+        texts.append(live_file.read_text(encoding="utf-8"))
+
+    assert len(set(texts)) == 3
+    assert [json.loads(text)["ts"] for text in texts] == pytest.approx([1000.1, 1000.2, 1000.3])
+
+
+def test_the_snapshot_says_when_insim_is_not_connected(tmp_path):
+    live_file = tmp_path / "live.json"
+    session, _out, _clock = _session(tmp_path, live_file=live_file)
+    ctx = new_context()
+
+    ctx.mark_disconnected()
+    session.publish(ctx)
+    assert _read(live_file)["insim_connected"] is False
+
+    session.publish(None)  # a capture without InSim
+    assert _read(live_file)["insim_connected"] is None
+
+
+def test_the_last_snapshot_says_that_the_capture_ended(tmp_path):
+    """ERR-53: the last moment of the session used to stay in the file for ever."""
+    live_file = tmp_path / "live.json"
+    session, _out, clock = _session(tmp_path, live_file=live_file)
+    ctx = new_context()
+    feed(ctx, is_mci(1, 2))
+    drive = Drive(ctx=ctx)
+    drive.run(200)
+    _play(session, drive, clock)
+    session.publish(ctx)
+    assert _read(live_file)["view_rpm"] == 5000.0
+
+    session.finish()
+
+    snap = _read(live_file)
+    assert snap["capture_ended"] is True
+    assert snap["armed"] is False and snap["samples"] == 40
+    assert snap["view_rpm"] is None and snap["track"] is None
+    assert snap["standings"] == [] and snap["cars"] == [] and snap["traffic"] is None
+
+
+def test_the_file_of_an_earlier_capture_is_removed(tmp_path):
+    live_file = tmp_path / "live.json"
+    live_file.write_text('{"view_rpm": 7000}', encoding="utf-8")
+    killed = tmp_path / "live.json.abc123.tmp"  # a capture killed while writing
+    killed.write_text("{", encoding="utf-8")
+    other = tmp_path / "stint.csv"
+    other.write_text("kept", encoding="utf-8")
+    feed_ = LiveFeed(live_file, StatusReporter(io.StringIO()))
+
+    feed_.remove_stale_files()
+
+    assert not live_file.exists() and not killed.exists()
+    assert other.exists()
+
+
+def test_a_failing_write_is_reported_once(tmp_path, monkeypatch):
+    from lfs_telemetry.telemetry import live_publisher
+
+    out = io.StringIO()
+    feed_ = LiveFeed(tmp_path / "live.json", StatusReporter(out))
+    working = live_publisher.write_snapshot_atomic
+
+    def full_disk(path, snap):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(live_publisher, "write_snapshot_atomic", full_disk)
+    assert not feed_.publish(None, armed=True, samples_count=0, now=1.0)
+    assert not feed_.publish(None, armed=True, samples_count=0, now=1.1)
+    monkeypatch.setattr(live_publisher, "write_snapshot_atomic", working)
+    assert feed_.publish(None, armed=True, samples_count=0, now=1.2)
+    monkeypatch.setattr(live_publisher, "write_snapshot_atomic", full_disk)
+    assert not feed_.publish(None, armed=True, samples_count=0, now=1.3)
+
+    assert out.getvalue().count("live snapshot write failed: OSError: disk full") == 2
 
 
 def test_without_a_live_file_nothing_is_published(tmp_path):
     feed_ = LiveFeed(None, StatusReporter(io.StringIO()))
+    feed_.take(make_sample(0), 9.0)
 
-    assert feed_.publish(make_sample(0), None, armed=True, samples_count=1, now=9.0) is False
+    assert feed_.publish(None, armed=True, samples_count=1, now=9.0) is False
+    assert feed_.close(samples_count=1, now=9.0) is False
+    feed_.remove_stale_files()
+
+
+def test_the_live_file_follows_the_lap_in_progress(tmp_path):
+    live_file = tmp_path / "live.json"
+    session, _out, clock = _session(tmp_path, live_file=live_file)
+    ctx = new_context()
+    drive = Drive(ctx=ctx, start_m=0.0)
+    drive.packets(is_mci(1, 2))
+    drive.run(1000, lap_packet_lag=0)  # a whole lap: 20.000 s, IS_LAP on the line
+    drive.packets(is_spx(1, 1, 7000))
+    drive.run(500)
+    drive.sample()
+
+    _play(session, drive, clock)
+    session.publish(ctx)
+
+    snap = _read(live_file)
+    assert snap["armed"] is True
+    assert snap["track"] == "BL1"
+    assert snap["view_plid"] == 1
+    assert snap["view_lap"] == 1
+    assert snap["last_lap_ms"] == snap["best_lap_ms"] == 20_000
+    # 100 samples after the line of the lap in progress: 10.0 s on LFS's clock.
+    assert snap["current_lap_ms"] == 10_000
+    assert snap["view_speed_kmh"] == 180.0
+    assert snap["view_gear"] == 3
+    assert snap["view_fuel_pct"] == 50.0
+    assert [tyre["corner"] for tyre in snap["tyres"]] == ["RL", "RR", "FL", "FR"]
+    assert len(snap["standings"]) == 2
+    assert snap["traffic"]["num_cars"] == 2
+    assert {car["plid"] for car in snap["cars"]} == {1, 2}
 
 
 def test_the_lap_clock_starts_when_the_car_is_armed(tmp_path):
@@ -468,7 +637,8 @@ def test_a_track_without_a_node_table_still_gives_a_snapshot(tmp_path, monkeypat
     feed_ = LiveFeed(tmp_path / "live.json", StatusReporter(out))
     ctx = new_context()
 
-    assert feed_.publish(make_sample(0, ctx=ctx), ctx, armed=True, samples_count=1, now=5.0)
+    feed_.take(make_sample(0, ctx=ctx), 5.0)
+    assert feed_.publish(ctx, armed=True, samples_count=1, now=5.0)
     assert "racing-line load failed for BL1: OSError: no such file" in out.getvalue()
 
 

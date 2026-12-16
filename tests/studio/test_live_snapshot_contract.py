@@ -150,7 +150,9 @@ UNWIRED: dict[type, tuple[str, ...]] = {
 #: Published today, read by nobody. Shrink it as the producer is pruned.
 UNREAD: frozenset[str] = frozenset(
     {
-        "ts",  # staleness is judged from the file, not from this clock
+        "ts",  # the heartbeat: it makes every file differ; staleness is judged from the file
+        "capture_ended",  # the last snapshot of a capture; the views go by the file going stale
+        "insim_connected",  # for a "connection to LFS lost" notice: no view shows one yet
         "view_plid",
         "view_lap",  # completed laps; the views show the lap of the car's own row
         "view_speed_ms",
@@ -183,6 +185,9 @@ UNREAD: frozenset[str] = frozenset(
         "cars_world[].view",
     }
 )
+
+#: Published today, but not yet by the capture that left the real snapshot.
+NEWER: frozenset[str] = frozenset({"capture_ended", "insim_connected"})
 
 CONSUMERS = [mid for mid, _label, _factory in _MODULES] + [DASHBOARD]
 
@@ -277,7 +282,7 @@ def test_unwired_windows_are_not_in_the_live_tab(qapp):
 def test_every_key_read_is_in_the_real_snapshot():
     published = key_paths(real_snapshot())
     assert set(READERS) <= published
-    assert published - set(READERS) == UNREAD
+    assert published - set(READERS) == UNREAD - NEWER
 
 
 def test_fixture_is_the_real_live_json():

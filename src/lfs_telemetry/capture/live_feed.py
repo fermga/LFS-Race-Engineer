@@ -1,14 +1,31 @@
 """The live side of a capture: lap clock, delta, prediction, fuel, snapshot.
 
-:class:`LiveFeed` is told what the session sees (the car armed, a lap
-completed, the lap count reset) and, about ten times a second, turns the
-newest sample and the InSim context into the snapshot the overlay reads
+:class:`LiveFeed` is told what the session sees (a sample, the car armed, a
+lap completed, the lap count reset) and turns the newest sample and the
+InSim context into the snapshot the overlay reads
 (:mod:`lfs_telemetry.telemetry.live_publisher`).
+
+When a snapshot is written is not up to the samples: the capture command
+calls :meth:`LiveFeed.publish` on a timer, :data:`PUBLISH_INTERVAL_S`
+apart, from the moment it starts. The file therefore exists, and keeps
+changing, while the capture waits for LFS, while the car stands on the
+grid before the capture is armed, in the garage and on pause (no samples
+arrive then, but the standings still do). Its ``ts`` field is the
+heartbeat: it differs in every snapshot, so even a capture with nothing
+new to say rewrites a file that is not the one before. A reader may take
+a file that stopped changing for a capture that stopped.
+
+When the capture ends it writes one last snapshot that says so
+(``capture_ended``) and holds no values, so that nothing of the session
+is left on show; a file left by an earlier capture is deleted at the
+start (:meth:`LiveFeed.remove_stale_files`).
 """
 
 from __future__ import annotations
 
+import contextlib
 import math
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +43,10 @@ from .status import StatusReporter
 
 #: Seconds between two snapshots.
 PUBLISH_INTERVAL_S = 0.1
+#: A sample older than this (seconds) is no longer the state of the car:
+#: LFS stopped sending (the garage, a pause, an outside view). The values
+#: of the car are then left out of the snapshot instead of being frozen.
+SAMPLE_FRESH_S = 1.0
 
 
 def _speed_ms(sample: TelemetrySample) -> float | None:
@@ -80,7 +101,11 @@ class LiveFeed:
         self._lap_start_og_ms: int | None = None
         # Wall-clock fallback for a capture without OutGauge.
         self._lap_started_at: float | None = None
-        self._last_publish_at = 0.0
+        # The newest sample received, recorded or not, and when it came.
+        self._newest: TelemetrySample | None = None
+        self._newest_at = 0.0
+        # The last write failed: said once, not ten times a second.
+        self._write_failing = False
         # Distance from the finish line of each path node of the track, so
         # that gaps are measured along the track and not in a straight line.
         self._track: str | None = None
@@ -88,6 +113,15 @@ class LiveFeed:
         self._track_length_m = 0.0
 
     # -- what the session tells -------------------------------------------
+
+    def take(self, sample: TelemetrySample, now: float) -> None:
+        """``sample`` is the newest one received, whether it is recorded or not.
+
+        The snapshot shows it (the revs, the gear, the fuel...) also while
+        the capture waits for the car to move.
+        """
+        self._newest = sample
+        self._newest_at = now
 
     def on_armed(self, sample: TelemetrySample, now: float) -> None:
         """Recording starts: the lap clock starts with it.
@@ -169,41 +203,101 @@ class LiveFeed:
 
     # -- publishing -------------------------------------------------------
 
+    def remove_stale_files(self) -> None:
+        """Delete the snapshot an earlier capture left at ``live_file``.
+
+        A reader would otherwise find the last moment of that capture
+        there until this one has something to publish. The temporary
+        files of a capture that was killed while writing go too.
+        """
+        if self.live_file is None:
+            return
+        leftovers = [self.live_file]
+        with contextlib.suppress(OSError):
+            leftovers += self.live_file.parent.glob(f"{self.live_file.name}.*.tmp")
+        for path in leftovers:
+            with contextlib.suppress(OSError):
+                path.unlink()
+
     def publish(
         self,
-        sample: TelemetrySample,
         ctx: RaceContext | None,
         *,
         armed: bool,
         samples_count: int,
         now: float,
     ) -> bool:
-        """Write a snapshot if one is due; return whether one was written."""
-        if self.live_file is None or now - self._last_publish_at < PUBLISH_INTERVAL_S:
+        """Write a snapshot of the state now; return whether one was written.
+
+        It is built from the newest sample if that one is fresh
+        (:data:`SAMPLE_FRESH_S`), and without the values of the car
+        otherwise: what InSim reports (track, standings, traffic) is
+        published whether or not samples arrive.
+        """
+        if self.live_file is None:
             return False
-        self._last_publish_at = now
+        sample = self._newest
+        if sample is not None and now - self._newest_at > SAMPLE_FRESH_S:
+            sample = None
         self._refresh_track(ctx.track if ctx is not None else None)
-        try:
-            snap = self.snapshot(sample, ctx, armed=armed, samples_count=samples_count, now=now)
-            live_publisher.write_snapshot_atomic(self.live_file, snap)
-        except Exception as exc:
-            self.status.say(
-                f"live snapshot write failed: {type(exc).__name__}: {exc}", "live_write_failed"
-            )
+        return self._write(
+            lambda: self.snapshot(sample, ctx, armed=armed, samples_count=samples_count, now=now)
+        )
+
+    def close(self, *, samples_count: int, now: float) -> bool:
+        """The capture is over: write the last snapshot, which says so.
+
+        It holds none of the values of the session: a reader that shows it
+        shows nothing, at once, instead of the last moment of the capture.
+        """
+        if self.live_file is None:
             return False
+        return self._write(
+            lambda: live_publisher.build_snapshot(
+                None, armed=False, samples_count=samples_count, monotonic_ts=now, ended=True
+            )
+        )
+
+    def _write(self, build: Callable[[], dict[str, Any]]) -> bool:
+        assert self.live_file is not None
+        try:
+            live_publisher.write_snapshot_atomic(self.live_file, build())
+        except Exception as exc:
+            if not self._write_failing:
+                self._write_failing = True
+                self.status.say(
+                    f"live snapshot write failed: {type(exc).__name__}: {exc}", "live_write_failed"
+                )
+            return False
+        self._write_failing = False
         return True
 
     def snapshot(
         self,
-        sample: TelemetrySample,
+        sample: TelemetrySample | None,
         ctx: RaceContext | None,
         *,
         armed: bool,
         samples_count: int,
         now: float,
     ) -> dict[str, Any]:
-        """The snapshot for ``sample``; also feeds the trackers with it."""
+        """The snapshot for ``sample``; also feeds the trackers with it.
+
+        Without a sample (none is fresh) the values of the car, its lap
+        clock and what is derived from them are left out.
+        """
         self._check_owner(ctx)
+        if sample is None:
+            _predicted, spb_ms = self._prediction(ctx, None)
+            return live_publisher.build_snapshot(
+                ctx,
+                armed=armed,
+                samples_count=samples_count,
+                monotonic_ts=now,
+                spb_ms=spb_ms,
+                node_to_s_m=self._node_to_s_m,
+                track_length_m=self._track_length_m,
+            )
         lap_ms = self._current_lap_ms(sample, ctx, now)
         delta_ms, speed_delta, ghost_node = self._delta(sample, ctx, lap_ms)
         predicted_ms, spb_ms = self._prediction(ctx, lap_ms)

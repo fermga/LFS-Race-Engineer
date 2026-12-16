@@ -186,19 +186,10 @@ class CaptureSession:
 
     # -- one sample -------------------------------------------------------
 
-    def handle_sample(
-        self,
-        sample: TelemetrySample,
-        *,
-        live_context: RaceContext | None = None,
-        now: float | None = None,
-    ) -> Verdict:
-        """Take one fused sample.
-
-        ``live_context`` is the context the snapshot is built from; left
-        out, it is the one of the sample.
-        """
+    def handle_sample(self, sample: TelemetrySample, *, now: float | None = None) -> Verdict:
+        """Take one fused sample."""
         now = self.clock() if now is None else now
+        self.live_feed.take(sample, now)
         if not self.armed and not self._arm(sample, now):
             return Verdict.WAITING
         self.samples_seen += 1
@@ -216,14 +207,22 @@ class CaptureSession:
             return Verdict.FINISHED
         if self.samples_seen % PROGRESS_EVERY == 0:
             self.status.say(f"{self.samples_seen} samples", "progress", samples=self.samples_seen)
-        self.live_feed.publish(
-            sample,
-            live_context if live_context is not None else rc,
+        return Verdict.RECORDED
+
+    def publish(self, context: RaceContext | None, *, now: float | None = None) -> bool:
+        """Write the live snapshot of the capture as it is now.
+
+        ``context`` is the InSim context of the capture (``None`` without
+        InSim). Not called by :meth:`handle_sample`: the snapshot is due
+        whether or not samples arrive, so whoever runs the capture calls
+        this on a timer (the ``capture`` command does, ten times a second).
+        """
+        return self.live_feed.publish(
+            context,
             armed=self.armed,
             samples_count=self.samples_seen,
-            now=now,
+            now=self.clock() if now is None else now,
         )
-        return Verdict.RECORDED
 
     def _arm(self, sample: TelemetrySample, now: float) -> bool:
         """Start recording once the car moves; samples before that are dropped."""
@@ -398,7 +397,7 @@ class CaptureSession:
         seconds = self.options.seconds
         deadline = None if seconds <= 0 else loop.time() + seconds
         async for sample in live.samples():
-            verdict = self.handle_sample(sample, live_context=live.race_context, now=loop.time())
+            verdict = self.handle_sample(sample, now=loop.time())
             if verdict is Verdict.WAITING:
                 continue
             if verdict is Verdict.FINISHED:
@@ -413,12 +412,15 @@ class CaptureSession:
         """The capture is over: write what is still to be written.
 
         Never raises: a capture that is being interrupted must not lose the
-        files it can still close. Errors are reported instead.
+        files it can still close. Errors are reported instead. The last
+        thing written is the final live snapshot: whoever watches it sees
+        the capture end once its files are complete.
         """
         try:
             self._finish()
         except Exception as exc:
             self.status.say(f"flush failed: {type(exc).__name__}: {exc}", "write_failed")
+        self.live_feed.close(samples_count=self.samples_seen, now=self.clock())
 
     def _finish(self) -> None:
         options = self.options

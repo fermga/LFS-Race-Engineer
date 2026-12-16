@@ -18,7 +18,7 @@ from tests._capture_sim import (
     FakeLive,
     capture_args,
     data_rows,
-    is_spx,
+    feed,
     new_context,
 )
 from tests._fake_insim import is_mci
@@ -241,7 +241,7 @@ async def test_overlay_only_mode_writes_no_csv(tmp_path, monkeypatch, capsys):
 
     assert list(tmp_path.glob("*.csv")) == []
     assert "overlay-only mode: no CSV written." in capsys.readouterr().err
-    assert json.loads(live_file.read_text(encoding="utf-8"))["view_plid"] == 1
+    assert json.loads(live_file.read_text(encoding="utf-8"))["capture_ended"] is True
 
 
 # ---------------------------------------------------------------------------
@@ -249,35 +249,82 @@ async def test_overlay_only_mode_writes_no_csv(tmp_path, monkeypatch, capsys):
 # ---------------------------------------------------------------------------
 
 
-async def test_the_live_file_follows_the_lap_in_progress(tmp_path, monkeypatch):
+def _published(monkeypatch) -> list[dict]:
+    """Every snapshot the command writes from now on, in order."""
+    from lfs_telemetry.telemetry import live_publisher
+
+    snapshots: list[dict] = []
+    write = live_publisher.write_snapshot_atomic
+
+    def recording(path, snap):
+        snapshots.append(snap)
+        write(path, snap)
+
+    monkeypatch.setattr(live_publisher, "write_snapshot_atomic", recording)
+    return snapshots
+
+
+async def test_snapshots_are_published_on_a_timer_while_nothing_is_received(tmp_path, monkeypatch):
+    """ERR-53: a connected capture with no samples keeps the live file changing."""
     ctx = new_context()
-    drive = Drive(ctx=ctx, start_m=0.0)
-    drive.packets(is_mci(1, 2))
-    drive.run(1000, lap_packet_lag=0)  # a whole lap: 20.000 s, IS_LAP on the line
-    drive.packets(is_spx(1, 1, 7000))
-    drive.run(500)
-    drive.do(lambda: time.sleep(0.12))  # the file is refreshed ten times a second
-    drive.run(50)
-    FakeLive.install(monkeypatch, drive.steps, ctx)
+    feed(ctx, is_mci(1, 2))
+    FakeLive.install(monkeypatch, [], ctx, hang=True)  # connected, and LFS sends nothing
+    snapshots = _published(monkeypatch)
     live_file = tmp_path / "live.json"
+    stop_file = tmp_path / ".stop"
 
-    await _cmd_capture(capture_args(tmp_path / "stint.csv", live_file=live_file))
+    task = asyncio.ensure_future(
+        _cmd_capture(capture_args(tmp_path / "stint.csv", live_file=live_file, stop_file=stop_file))
+    )
+    await asyncio.sleep(0.65)
+    stop_file.write_text("stop", encoding="utf-8")
+    assert await asyncio.wait_for(task, 10) == 0
 
-    snap = json.loads(live_file.read_text(encoding="utf-8"))
-    assert snap["armed"] is True
-    assert snap["track"] == "BL1"
-    assert snap["view_plid"] == 1
-    assert snap["view_lap"] == 1
-    assert snap["last_lap_ms"] == snap["best_lap_ms"] == 20_000
-    # 100 samples after the line of the lap in progress: 10.0 s on LFS's clock.
-    assert snap["current_lap_ms"] == 10_000
-    assert snap["view_speed_kmh"] == 180.0
-    assert snap["view_gear"] == 3
-    assert snap["view_fuel_pct"] == 50.0
-    assert [tyre["corner"] for tyre in snap["tyres"]] == ["RL", "RR", "FL", "FR"]
-    assert len(snap["standings"]) == 2
-    assert snap["traffic"]["num_cars"] == 2
-    assert {car["plid"] for car in snap["cars"]} == {1, 2}
+    live = [snap for snap in snapshots if not snap["capture_ended"]]
+    # Ten a second: 0.65 s give six or seven, less what a busy machine drops.
+    assert 4 <= len(live) <= 10
+    assert len({snap["ts"] for snap in live}) == len(live), "each one differs: the heartbeat"
+    assert all(snap["insim_connected"] and len(snap["standings"]) == 2 for snap in live)
+    assert all(snap["samples"] == 0 and snap["view_rpm"] is None for snap in live)
+    # The last word is that the capture ended, and it is what stays on disk.
+    assert [snap["capture_ended"] for snap in snapshots[-2:]] == [False, True]
+    assert json.loads(live_file.read_text(encoding="utf-8"))["capture_ended"] is True
+
+
+async def test_the_snapshot_of_an_earlier_capture_is_gone_before_lfs_is_there(
+    tmp_path, monkeypatch
+):
+    """Overlay-only captures reuse one file: it showed the session before."""
+    live_file = tmp_path / "live.json"
+    live_file.write_text('{"view_rpm": 7000, "view_gear": 5}', encoding="utf-8")
+    seen: list[dict] = []
+
+    class Waiting(FakeLive):
+        async def __aenter__(self):
+            # LFS is not running: this is where the capture waits for it.
+            await asyncio.sleep(0.25)
+            seen.append(json.loads(live_file.read_text(encoding="utf-8")))
+            return await super().__aenter__()
+
+    Waiting.install(monkeypatch, [], None)
+
+    await _cmd_capture(capture_args(tmp_path / "stint.csv", live_file=live_file, no_csv=True))
+
+    (while_waiting,) = seen
+    assert while_waiting["view_rpm"] is None and while_waiting["view_gear"] is None
+    assert while_waiting["capture_ended"] is False and while_waiting["armed"] is True
+
+
+async def test_without_a_live_file_no_snapshot_is_written(tmp_path, monkeypatch):
+    drive = Drive(ctx=new_context())
+    drive.run(100)
+    FakeLive.install(monkeypatch, drive.steps, drive.ctx)
+    snapshots = _published(monkeypatch)
+
+    assert await _cmd_capture(capture_args(tmp_path / "stint.csv")) == 0
+
+    assert snapshots == []
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["stint.csv"]
 
 
 # ---------------------------------------------------------------------------

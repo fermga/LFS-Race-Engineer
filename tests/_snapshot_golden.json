@@ -2,6 +2,7 @@
  "no_context": {
   "armed": true,
   "best_lap_ms": null,
+  "capture_ended": false,
   "cars": [],
   "cars_world": [],
   "current_lap_ms": 23456,
@@ -9,6 +10,7 @@
   "fuel_burn_pct_per_lap": 3.142,
   "fuel_laps_remaining": 12.35,
   "ghost_node": 22,
+  "insim_connected": null,
   "lap_averages_ms": {
    "clean": null,
    "stint": null,
@@ -75,6 +77,7 @@
  "practice_no_table": {
   "armed": false,
   "best_lap_ms": 60200,
+  "capture_ended": false,
   "cars": [
    {
     "d": 30.41,
@@ -160,6 +163,7 @@
   "fuel_burn_pct_per_lap": null,
   "fuel_laps_remaining": null,
   "ghost_node": null,
+  "insim_connected": true,
   "lap_averages_ms": {
    "clean": 60650,
    "stint": 60500,
@@ -296,6 +300,7 @@
  "qualifying": {
   "armed": true,
   "best_lap_ms": 60200,
+  "capture_ended": false,
   "cars": [
    {
     "d": 30.41,
@@ -381,6 +386,7 @@
   "fuel_burn_pct_per_lap": 3.142,
   "fuel_laps_remaining": 12.35,
   "ghost_node": 22,
+  "insim_connected": true,
   "lap_averages_ms": {
    "clean": 60650,
    "stint": 60500,
@@ -540,6 +546,7 @@
  "race": {
   "armed": true,
   "best_lap_ms": 60200,
+  "capture_ended": false,
   "cars": [
    {
     "d": 30.41,
@@ -625,6 +632,7 @@
   "fuel_burn_pct_per_lap": 3.142,
   "fuel_laps_remaining": 12.35,
   "ghost_node": 22,
+  "insim_connected": true,
   "lap_averages_ms": {
    "clean": 60650,
    "stint": 60500,
