@@ -15,7 +15,7 @@ from typing import Any
 from ..telemetry import live_publisher
 from ..telemetry.frames import world_to_car
 from ..telemetry.fuel_tracker import FuelTracker
-from ..telemetry.lap_slicer import LapRecord
+from ..telemetry.lap_slicer import NEW_STINT, LapRecord
 from ..telemetry.live import TelemetrySample
 from ..telemetry.node_delta import LapDeltaTracker, NodeDeltaTracker
 from ..telemetry.predict import SplitPredictor
@@ -33,6 +33,12 @@ def _speed_ms(sample: TelemetrySample) -> float | None:
         return None
     vx, vy, vz = sample.outsim.vel
     return float((vx * vx + vy * vy + vz * vz) ** 0.5)
+
+
+def _fuel_pct(sample: TelemetrySample) -> float | None:
+    """Fuel on board (percent of the tank), from the dashboard packet."""
+    og = sample.outgauge
+    return og.fuel * 100.0 if og is not None else None
 
 
 def _ruler_m(sample: TelemetrySample) -> float | None:
@@ -111,8 +117,6 @@ class LiveFeed:
             return
         self.node_delta.complete_lap(int(lap_ms))
         self._observe_lap_time(sample.race_context, int(lap_ms))
-        if og is not None:
-            self.fuel.observe_lap(og.fuel * 100.0)
 
     def observe(self, sample: TelemetrySample, lap: LapRecord) -> None:
         """Take a recorded sample, which belongs to ``lap`` of the capture.
@@ -122,6 +126,7 @@ class LiveFeed:
         delta exact between two snapshots.
         """
         self._check_owner(sample.race_context)
+        self.fuel.observe_fuel(_fuel_pct(sample))
         ruler = _ruler_m(sample)
         if ruler is None or not lap.started_at_line or lap.has_gap:
             # No ruler, or a lap that began somewhere on the track (its
@@ -134,6 +139,20 @@ class LiveFeed:
             return
         self._delta_lap = lap.index
         self.lap_delta.record(lap.index, ruler, sample.time_ms, _speed_ms(sample))
+
+    def on_lap_closed(self, lap: LapRecord, sample: TelemetrySample | None) -> None:
+        """``lap`` ended at ``sample``, the first one of the lap that follows.
+
+        The fuel on board at a finish crossing is where the burn of one lap
+        ends and that of the next begins; only a whole lap enters the mean
+        (``LapRecord.complete``: the run to the first crossing does not).
+        A new stint (a new session, another car viewed, a restart) starts
+        the fuel estimate again.
+        """
+        if lap.ends == NEW_STINT:
+            self.fuel.reset()
+        elif lap.ended_at_line and sample is not None:
+            self.fuel.observe_lap(_fuel_pct(sample), complete=lap.complete)
 
     def on_lap_sealed(self, lap: LapRecord) -> None:
         """``lap`` is final: it is the new reference if it is the best so far.
@@ -188,9 +207,7 @@ class LiveFeed:
         lap_ms = self._current_lap_ms(sample, ctx, now)
         delta_ms, speed_delta, ghost_node = self._delta(sample, ctx, lap_ms)
         predicted_ms, spb_ms = self._prediction(ctx, lap_ms)
-        og = sample.outgauge
-        fuel_pct = og.fuel * 100.0 if og is not None else None
-        self.fuel.observe_fuel(fuel_pct)
+        fuel_pct = _fuel_pct(sample)
         return live_publisher.build_snapshot(
             ctx,
             armed=armed,
@@ -302,6 +319,7 @@ class LiveFeed:
         self.lap_delta = LapDeltaTracker()
         self.node_delta = NodeDeltaTracker()
         self._delta_lap = None
+        self.fuel.reset()
 
     def _predictor_for(self, ctx: RaceContext) -> SplitPredictor | None:
         """The predictor of the viewed car on this track, or ``None``.

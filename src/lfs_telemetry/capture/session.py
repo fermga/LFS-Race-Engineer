@@ -295,6 +295,7 @@ class CaptureSession:
             elif event.kind == "lap_packet" and sample is not None:
                 self.live_feed.on_lap_completed(sample, event.lap_time_ms, now)
             elif event.kind == "closed" and event.lap is not None:
+                self.live_feed.on_lap_closed(event.lap, sample)
                 self._on_lap_closed(event.lap)
             elif event.kind == "sealed" and event.lap is not None:
                 self.live_feed.on_lap_sealed(event.lap)

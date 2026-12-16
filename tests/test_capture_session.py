@@ -389,6 +389,74 @@ def test_the_bests_are_forgotten_when_the_viewed_car_changes(tmp_path):
     assert _snap_at(feed_, ctx, 72_000)["spb_ms"] is None
 
 
+def _burn(drive: Drive, *, start: float, per_sample: float) -> None:
+    """Give the samples of ``drive`` a fuel level that falls evenly."""
+    for i, sample in enumerate(drive.samples):
+        sample.outgauge.fuel = start - per_sample * i
+
+
+def _fuel_laps(session: CaptureSession, drive: Drive, clock: Clock) -> list[float | None]:
+    """Play ``drive``; return ``fuel_laps_remaining`` of the snapshot at each sample."""
+    seen = []
+    for sample in drive.arrivals():
+        clock.now += drive.dt_ms / 1000.0
+        session.handle_sample(sample)
+        snap = session.live_feed.snapshot(
+            sample, sample.race_context, armed=True, samples_count=1, now=clock.now
+        )
+        seen.append(snap["fuel_laps_remaining"])
+    return seen
+
+
+def test_the_fuel_range_waits_for_a_whole_lap(tmp_path):
+    """ERR-23: the 100 m from the start of the capture to the line are not a lap."""
+    session, _out, clock = _session(tmp_path)
+    drive = Drive(ctx=new_context())
+    drive.run(100 + 2 * 1000 + 50)
+    _burn(drive, start=0.5, per_sample=0.0001)  # 200 samples a lap: 2 % per lap
+
+    seen = _fuel_laps(session, drive, clock)
+
+    # Sample 20 is the first crossing (the reference), sample 220 the second.
+    assert set(seen[:220]) == {None}
+    assert seen[220] == pytest.approx(47.8 / 2.0, abs=0.01)
+    assert session.live_feed.fuel.avg_burn_pct_per_lap == pytest.approx(2.0, abs=1e-3)
+
+
+def test_a_new_session_starts_the_fuel_estimate_again(tmp_path):
+    session, _out, clock = _session(tmp_path)
+    drive = Drive(ctx=new_context())
+    drive.run(100 + 2 * 1000 + 300)
+    restarted_at = len(drive.samples)
+    drive.restart()
+    drive.run(50 + 1000 + 100)
+    _burn(drive, start=0.5, per_sample=0.0001)
+    for sample in drive.samples[restarted_at:]:
+        sample.outgauge.fuel += 0.4  # the new race starts with a full tank
+
+    seen = _fuel_laps(session, drive, clock)
+
+    assert seen[restarted_at - 1] is not None
+    # After the restart: no range until a whole lap of the new session.
+    first_lap_done = restarted_at + 10 + 200
+    assert set(seen[restarted_at:first_lap_done]) == {None}
+    assert seen[first_lap_done] is not None
+    assert session.live_feed.fuel.avg_burn_pct_per_lap == pytest.approx(2.0, abs=1e-3)
+
+
+def test_a_lap_with_a_pit_stop_does_not_enter_the_fuel_mean(tmp_path):
+    session, _out, clock = _session(tmp_path)
+    drive = Drive(ctx=new_context())
+    drive.run(100 + 3 * 1000 + 50)
+    _burn(drive, start=0.5, per_sample=0.0001)
+    for sample in drive.samples[20 + 200 + 80 :]:
+        sample.outgauge.fuel += 0.01  # 1 % goes in during the second whole lap
+
+    _fuel_laps(session, drive, clock)
+
+    assert list(session.live_feed.fuel._per_lap_burn_pct) == pytest.approx([2.0, 2.0], abs=1e-3)
+
+
 def test_a_track_without_a_node_table_still_gives_a_snapshot(tmp_path, monkeypatch):
     from lfs_telemetry.capture import live_feed
 
