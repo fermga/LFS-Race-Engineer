@@ -1,0 +1,9 @@
+# The oldest versions pyproject.toml promises to support, as pip
+# constraints. CI runs the test-suite against them on the oldest
+# supported Python (job "minimum versions") so those promises stay true.
+# Keep in sync with the lower bounds in pyproject.toml.
+numpy==1.26.*
+pandas==2.1.*
+scipy==1.11.*
+PySide6-Essentials==6.7.*
+pyqtgraph==0.13.*

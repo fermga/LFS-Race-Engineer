@@ -163,8 +163,16 @@ def _remove_empty_registry_key(org: str) -> None:
 
 
 def get_lfs_dir() -> Path | None:
-    """Return the saved LFS install dir if it is still valid, else ``None``."""
-    raw = _settings().value(_KEY_LFS_DIR, "", type=str)
+    """Return the saved LFS install dir if it is still valid, else ``None``.
+
+    On a core-only install (no ``studio`` extra, hence no PySide6) there
+    are no saved settings to read: the answer is ``None`` and callers
+    fall back to auto-detection.
+    """
+    try:
+        raw = _settings().value(_KEY_LFS_DIR, "", type=str)
+    except ImportError:
+        return None
     if not raw:
         return None
     candidate = Path(str(raw))
