@@ -170,6 +170,8 @@ ignore_errors = true
 [tool.coverage.run]
 source = ["lfs_telemetry"]
 branch = false
+# Not shipped and not reachable from the application (RED-02).
+omit = ["*/lfs_telemetry/experimental/*"]
 
 [tool.coverage.report]
 # Floor measured on CI when coverage joined the pipeline (MEJ-01): 56.2 %

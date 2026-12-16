@@ -48,20 +48,20 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...telemetry import LapTelemetry
-from ...telemetry.car_info_bin import CarInfoBin
-from ...telemetry.observables import load_car_info_bin_for
-from ...telemetry.setup_overrides import (
+from ..studio.i18n import tr
+from ..studio.models import LapLoader
+from ..studio.signals import SignalBus
+from ..studio.theme import MUTED_COLOR, TEXT_COLOR
+from ..telemetry import LapTelemetry
+from ..telemetry.car_info_bin import CarInfoBin
+from ..telemetry.observables import load_car_info_bin_for
+from .setup_overrides import (
     SetupOverrides,
     from_baseline,
 )
-from ...telemetry.setup_overrides import (
+from .setup_overrides import (
     apply as apply_overrides,
 )
-from ..i18n import tr
-from ..models import LapLoader
-from ..signals import SignalBus
-from ..theme import MUTED_COLOR, TEXT_COLOR
 
 # Unit conversions (LFS internal SI ⇄ garage display).
 _KPA_PER_PSI = 6.894757293168361  # psi → kPa

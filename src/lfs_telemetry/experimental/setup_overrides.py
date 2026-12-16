@@ -35,7 +35,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
-from .car_info_bin import CarInfoBin, CarInfoWheel
+from ..telemetry.car_info_bin import CarInfoBin, CarInfoWheel
 
 __all__ = ["SetupOverrides", "apply", "from_baseline"]
 

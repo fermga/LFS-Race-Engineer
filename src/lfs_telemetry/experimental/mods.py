@@ -28,7 +28,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from .protocol.packets import _STOCK_CARS
+from ..telemetry.protocol.packets import _STOCK_CARS
 
 __all__ = [
     "STOCK_CARS",

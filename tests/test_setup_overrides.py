@@ -1,4 +1,4 @@
-"""Tests for ``telemetry.setup_overrides``.
+"""Tests for ``experimental.setup_overrides``.
 
 The module is the data layer that backs the in-app garage editor: it
 turns optional user edits into a modified :class:`CarInfoBin`. These
@@ -19,12 +19,12 @@ from dataclasses import replace
 
 import pytest
 
-from lfs_telemetry.telemetry.car_info_bin import CarInfoBin, CarInfoWheel
-from lfs_telemetry.telemetry.setup_overrides import (
+from lfs_telemetry.experimental.setup_overrides import (
     SetupOverrides,
     apply,
     from_baseline,
 )
+from lfs_telemetry.telemetry.car_info_bin import CarInfoBin, CarInfoWheel
 
 
 def _synthetic_baseline() -> CarInfoBin:

@@ -10,6 +10,8 @@ versioning; dates are UTC.
 - A log file. Studio writes `logs\studio.log` in its data folder; an
   unexpected error is recorded there with its traceback and reported in
   a dialog that names the file, instead of vanishing silently.
+- *Help → User manual…* (Shift+F1) opens the manual inside the app. The
+  viewer existed but was not connected to any menu.
 
 ### Changed
 

@@ -31,22 +31,16 @@ hiddenimports: list[str] = []
 datas: list[tuple[str, str]] = []
 binaries: list[tuple[str, str]] = []
 
-# Modules deliberately *not* shipped in the installable build. The
-# Setup tab and its in-app editor are unwired from ``CenterTabs`` (see
-# ``src/lfs_telemetry/studio/README.md``) and must not travel inside
-# the .exe until they are ready for end users.
-_EXCLUDED_STUDIO_MODULES = {
-    "lfs_telemetry.studio.widgets.setup_tab",
-    "lfs_telemetry.studio.widgets.setup_editor_tab",
-}
+# ``lfs_telemetry.experimental`` holds work that no menu, tab or command
+# reaches yet (see its docstring). It is not shipped.
+_NOT_SHIPPED = "lfs_telemetry.experimental"
 
 # Pull every Studio + telemetry submodule so dynamic imports survive,
-# minus the explicitly hidden modules above.
-hiddenimports += [
-    name
-    for name in collect_submodules("lfs_telemetry")
-    if name not in _EXCLUDED_STUDIO_MODULES
-]
+# minus the experimental package.
+hiddenimports += collect_submodules(
+    "lfs_telemetry",
+    filter=lambda name: name != _NOT_SHIPPED and not name.startswith(_NOT_SHIPPED + "."),
+)
 
 # pyqtgraph occasionally needs runtime templates that hooks miss.
 # Skip the optional ``pyqtgraph.opengl`` (PyOpenGL backend) and
@@ -152,11 +146,8 @@ a = Analysis(
     hooksconfig={},
     runtime_hooks=[str(ROOT / "scripts" / "pyi_runtime_chdir.py")],
     excludes=[
-        # Setup tab + in-app garage editor are not wired into the
-        # Studio UI yet (see studio/README.md). Keep them out of the
-        # installable build so they cannot be loaded at runtime.
-        "lfs_telemetry.studio.widgets.setup_tab",
-        "lfs_telemetry.studio.widgets.setup_editor_tab",
+        # Not wired into the application yet (see its docstring).
+        "lfs_telemetry.experimental",
         # Test-only deps.
         "pytest",
         "pytest_asyncio",

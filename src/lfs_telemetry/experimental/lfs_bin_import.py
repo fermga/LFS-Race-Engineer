@@ -16,9 +16,9 @@ import subprocess
 
 from PySide6.QtWidgets import QMessageBox, QWidget
 
-from ...lfs_config import find_lfs_car_info_bins
-from ...lfs_paths import lfs_exe, require_lfs_dir
-from ...telemetry.observables import (
+from ..lfs_config import find_lfs_car_info_bins
+from ..lfs_paths import lfs_exe, require_lfs_dir
+from ..telemetry.observables import (
     import_car_info_bins_from_lfs,
     user_car_info_bin_dir,
 )

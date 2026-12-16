@@ -49,8 +49,8 @@ import numpy as np
 import pandas as pd
 from scipy.signal import welch
 
-from .car_info_bin import CarInfoBin, CarInfoWheel
-from .protocol.packets import WHEEL_ORDER  # ("FL", "FR", "RL", "RR")
+from ..telemetry.car_info_bin import CarInfoBin, CarInfoWheel
+from ..telemetry.protocol.packets import WHEEL_ORDER  # ("FL", "FR", "RL", "RR")
 
 # Map LFS bin wheel index → canonical name.
 _BIN_INDEX_TO_NAME = {0: "RL", 1: "RR", 2: "FL", 3: "FR"}

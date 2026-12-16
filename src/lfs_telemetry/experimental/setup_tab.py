@@ -35,17 +35,17 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...telemetry import LapTelemetry
-from ...telemetry.car_info_bin import CarInfoBin
-from ...telemetry.observables import (
+from ..studio.models import LapLoader
+from ..studio.signals import SignalBus
+from ..studio.theme import MUTED_COLOR, PANEL_COLOR, TEXT_COLOR, WHEEL_ORDER_UI
+from ..studio.widgets._format import format_finite, format_signed_finite
+from ..telemetry import LapTelemetry
+from ..telemetry.car_info_bin import CarInfoBin
+from ..telemetry.observables import (
     import_car_info_bin,
     load_car_info_bin_for,
     user_car_info_bin_dir,
 )
-from ..models import LapLoader
-from ..signals import SignalBus
-from ..theme import MUTED_COLOR, PANEL_COLOR, TEXT_COLOR, WHEEL_ORDER_UI
-from ._format import format_finite, format_signed_finite
 
 _WHEEL_ORDER = WHEEL_ORDER_UI  # canonical UI order, re-exported locally
 
@@ -172,13 +172,13 @@ class SetupBaselineTab(QWidget):
         self._refresh()
 
     def _on_import_lfs_clicked(self) -> None:
-        from ._lfs_bin_import import import_bins_from_lfs_folder
+        from .lfs_bin_import import import_bins_from_lfs_folder
 
         if import_bins_from_lfs_folder(self) > 0:
             self._refresh()
 
     def _on_gen_lfs_clicked(self) -> None:
-        from ._lfs_bin_import import launch_lfs_programmer_mode
+        from .lfs_bin_import import launch_lfs_programmer_mode
 
         launch_lfs_programmer_mode(self)
 
