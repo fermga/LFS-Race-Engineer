@@ -12,7 +12,7 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QItemSelectionModel, Qt
 from PySide6.QtTest import QTest
 
 from lfs_telemetry.studio.app import create_app
@@ -255,6 +255,15 @@ def _meta_capture(folder: Path, name: str, **meta) -> Path:
     )
 
 
+def _user_adds(dock: CapturesDock, path: Path) -> None:
+    """Add the row of ``path`` to the selection, as a click or a drag over it does."""
+    index = dock._proxy.mapFromSource(dock._model.index(dock._model.row_of(path), 0))
+    assert index.isValid()
+    dock._view.selectionModel().select(
+        index, QItemSelectionModel.SelectionFlag.Select | QItemSelectionModel.SelectionFlag.Rows
+    )
+
+
 def _settle(dock: CapturesDock) -> None:
     """Let a change of selection settle (and be announced, if it is to be)."""
     assert dock._selection_timer.interval() == SELECTION_SETTLE_MS == 100
@@ -353,21 +362,30 @@ def test_a_selection_is_announced_once_it_settles(qapp, tmp_path: Path):
     dock = CapturesDock(WorkspaceState(tmp_path), bus)
     try:
         # The user drags over the rows: four changes of selection in a row.
-        for upto in range(1, 5):
-            dock.select_paths(paths[:upto])
+        for path in paths:
+            _user_adds(dock, path)
         assert announced == [], "not while the selection is still changing"
         _settle(dock)
         assert len(announced) == 1 and sorted(announced[0]) == paths
 
-        # Code that needs the laps now does not have to wait.
-        dock.select_paths(paths[:1])
-        dock.flush_selection()
+        # A selection made by code is one change: it is announced at once
+        # (opening a capture, restoring the laps of the last session).
+        assert dock.select_paths(paths[:1]) == 1
         assert announced[-1] == paths[:1] and len(announced) == 2
         # Announcing again what was announced adds nothing.
         dock.flush_selection()
         dock.select_paths(paths[:1])
         _settle(dock)
         assert len(announced) == 2
+
+        # The wait of a change the user made can be cut short (the window
+        # is closing, say), and what was announced then is not repeated.
+        _user_adds(dock, paths[2])
+        assert len(announced) == 2
+        dock.flush_selection()
+        assert len(announced) == 3 and sorted(announced[-1]) == [paths[0], paths[2]]
+        _settle(dock)
+        assert len(announced) == 3
     finally:
         dock.shutdown()
         dispose(dock)
@@ -438,8 +456,7 @@ def test_main_window_has_one_refresh_action_and_clears_laps_on_a_new_workspace(
         announced: list[list[Path]] = []
         win._signals.laps_selected.connect(lambda found: announced.append(list(found)))
         assert win.open_capture(lap)
-        win._captures.flush_selection()
-        assert announced == [[lap]]
+        assert announced == [[lap]], "a capture opened by code is announced at once"
         win.set_workspace(new)
         assert announced == [[lap], []]
         assert [cap.path.name for cap in win._captures._model.captures()] == ["b_lap01.csv"]

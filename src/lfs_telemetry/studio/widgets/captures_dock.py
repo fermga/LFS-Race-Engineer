@@ -44,8 +44,9 @@ from ..models import CapturesTableModel
 from ..signals import SignalBus
 from ..workspace_state import WorkspaceState
 
-#: How long the selection must stay unchanged before ``laps_selected`` is
-#: emitted (milliseconds).
+#: How long a selection the user is making must stay unchanged before
+#: ``laps_selected`` is emitted (milliseconds). A selection made by code
+#: (:meth:`CapturesDock.select_paths`) is announced at once.
 SELECTION_SETTLE_MS = 100
 
 
@@ -96,7 +97,13 @@ class _IndexTask(QRunnable):
 
 
 class CapturesDock(QWidget):
-    """Workspace browser. Multi-select → ``signals.laps_selected``."""
+    """Workspace browser. Multi-select → ``signals.laps_selected``.
+
+    ``laps_selected`` carries the selected paths and is emitted only when
+    they are not the ones already announced: once the selection has been
+    still for :data:`SELECTION_SETTLE_MS` when the user changes it in the
+    table, at once when code changes it with :meth:`select_paths`.
+    """
 
     def __init__(
         self,
@@ -129,8 +136,8 @@ class CapturesDock(QWidget):
         self._view.horizontalHeader().setDefaultAlignment(
             Qt.AlignLeft | Qt.AlignVCenter,
         )
-        # Selection changes are announced once they settle: dragging over
-        # ten rows is one selection, not ten.
+        # The user's selection changes are announced once they settle:
+        # dragging over ten rows is one selection, not ten.
         self._announced: list[Path] = []
         self._selection_timer = QTimer(self)
         self._selection_timer.setSingleShot(True)
@@ -229,7 +236,13 @@ class CapturesDock(QWidget):
         return out
 
     def select_paths(self, paths: list[Path]) -> int:
-        """Select the rows of *paths* (and scroll to the first); return how many."""
+        """Select the rows of *paths* (and scroll to the first); return how many.
+
+        A selection made by code is one change, not a drag: it is
+        announced before this returns (``laps_selected``, unless the
+        selection is the one already announced), so the caller can go on
+        to use the laps and whoever listens has them at once.
+        """
         from PySide6.QtCore import QItemSelection, QItemSelectionModel
 
         wanted = {Path(p).resolve() for p in paths}
@@ -253,15 +266,17 @@ class CapturesDock(QWidget):
         self._view.selectionModel().select(selection, flags)
         if first is not None:
             self._view.scrollTo(first)
+        self.flush_selection()
         return count
 
     def flush_selection(self) -> None:
         """Announce the current selection now, without waiting for it to settle.
 
-        ``laps_selected`` normally follows a change of selection by
-        :data:`SELECTION_SETTLE_MS`. Code that selects rows itself and
-        goes on to use the laps (start-up, tests) calls this. Nothing is
-        emitted when the selection is the one already announced.
+        ``laps_selected`` follows a change the user makes in the table by
+        :data:`SELECTION_SETTLE_MS`; this cuts the wait short (when the
+        window closes, when the workspace changes). :meth:`select_paths`
+        calls it itself. Nothing is emitted when the selection is the one
+        already announced.
         """
         self._selection_timer.stop()
         self._announce_selection()
