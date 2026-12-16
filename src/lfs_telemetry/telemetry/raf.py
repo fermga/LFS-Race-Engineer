@@ -1,63 +1,121 @@
-"""LFS Replay Analyser File (RAF) v2 reader + lap splitter.
+"""Reader for LFS Replay Analyser Files (RAF, version 2).
 
-The RAF format is documented at https://www.lfs.net/programmer/raf and
-is the file LFS generates when *analysing a replay* — it is the only
-official path for getting per-sample telemetry out of someone else's
-replay (``.mpr``/``.spr``). This module reads RAF v2 files and exports
-each detected lap as a CSV in the schema used by the rest of the app
-(see :mod:`lfs_telemetry.telemetry.replay`), so RAF-imported laps can
-be loaded by :class:`LapTelemetry` and compared like any other capture.
+A RAF is what LFS writes from "Output lap data" while a replay plays: the
+telemetry of **one lap** of one car. LFS opens the file when the car
+crosses the finish line and closes it when it crosses it again one lap
+later (``README.txt`` of LFS, "Replay Analyser File"), so the first data
+block is the start of the lap, the last one its end, and the header
+carries that lap's split and lap times. The format is specified at
+https://www.lfs.net/programmer/raf ; the parts read here are quoted next
+to the code that reads them.
 
-Key compatibility notes
------------------------
+This module turns a RAF into the table the rest of the project works
+with (the CSV schema of :mod:`lfs_telemetry.telemetry.replay`), following
+the same conventions as a native OutSim capture so that one analysis code
+serves both:
 
-* RAF axes (X right, Y forward, Z up) match the OutSim convention this
-  app uses internally; no axis remapping is needed.
-* RAF lap boundaries are detected from the ``index distance`` channel
-  (track-ruler measurement, monotonically increasing within a lap and
-  resetting to ~0 at the start/finish line). This is the same signal
-  LFS uses to anchor its sectors.
-* RAF gives one G value per axis quantised to ``signed char * 20``
-  (range ±6 g). We promote to m/s² using ``g = 9.80665`` to keep the
-  enriched view consistent with native captures.
-* The CSV columns we do not have a source for in RAF (per-wheel slip
-  ratio/tangential slip, OBH counts, pit-stop counts, FFB torque,
-  steer torque…) are written empty so downstream consumers fall back
-  to their default-when-missing behaviour. This is intentional: the
-  goal is to enable *comparison* of two drivers' laps, not to claim
-  feature parity with a live capture.
+==================  ==========================================================
+position, heading   as stored: map X / Y / altitude, heading anticlockwise
+                    from +Y (``atan2(-FX, FY)``, the official formula)
+``pitch`` / ``roll`` OutSim senses: nose up / right side down are positive
+``accel_*``         **world** axes, gravity removed. The RAF stores the G
+                    forces felt along the car's own right / forward / up
+                    axes (1 g upwards at rest); they are turned with the
+                    car's orientation vectors and the weight is taken out
+``vel_*``           world axes, from the change of position between blocks
+``ang_vel_*``       world axes, from the change of the orientation vectors
+wheels              named after where each wheel sits on the car (static
+                    wheel positions of the header) and written to the
+                    ``wheel_RL`` / ``RR`` / ``FL`` / ``FR`` columns
+``slip_fraction``   0 to 1, as in the native CSV (the byte divided by 255)
+``ctx_track``       the track code (``BL1``), not its long name
+``time_ms``         from the measured time between blocks, see
+                    :func:`read_raf`
+==================  ==========================================================
+
+What a RAF does not contain is left empty rather than invented: fuel,
+temperatures, dashboard lights, steering torque, and per wheel the slip
+ratio, the slip angle and the "touching" flag. ``speed_ms`` holds the
+RAF speed, which is the speed of the car over the ground (a native
+capture has the speedometer there).
 """
 
 from __future__ import annotations
 
-import csv
-import math
+import logging
 import struct
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+import pandas as pd
+
+from .constants import GRAVITY
+from .lap_position import lap_axis
 from .protocol.packets import WHEEL_ORDER
+from .session_naming import safe_token
 
-_G = 9.80665  # m/s² — same constant the rest of the package uses
+logger = logging.getLogger(__name__)
+
 _MAGIC = b"LFSRAF"
+_RAF_VERSION = 2
+#: Size of the version 2 header. ``header size`` in the file may be larger.
 _HEADER_SIZE = 1024
-_BLOCK_SIZE = 192
-_WHEEL_BLOCK_SIZE = 32
-_WHEEL_BLOCK_OFFSET = 64
-_NUM_WHEELS = 4
+#: Bytes of a data block before the dynamic wheel info starts.
+_BLOCK_FIXED_SIZE = 64
+#: Bytes of a dynamic wheel block that are read (the last two are zero).
+_WHEEL_BLOCK_USED = 30
+_STATIC_WHEEL_OFFSET = 512
+_STATIC_WHEEL_SIZE = 128
+_MAX_WHEELS = 4
 
-# RAF wheel order, as confirmed by reading the file alongside OutSim2
-# captures of the same car: RL, RR, FL, FR. This matches the wire
-# order used in :mod:`packets` (WHEEL_ORDER_WIRE), so we re-use that
-# tuple verbatim and the resulting CSV column names line up 1:1 with
-# native captures.
-_RAF_WHEEL_ORDER = WHEEL_ORDER
+#: 1 m = 65536 in the position integers.
+_POSITION_SCALE = 65536.0
+#: The orientation vectors are shorts, 32767 = 1.
+_VECTOR_SCALE = 32767.0
+#: The G bytes are G * 20.
+_G_SCALE = 20.0
+
+#: Time steps LFS has used between blocks: 1 ms since 0.8 (one block per
+#: physics step), 10 ms before, 100 ms for hot-lap validity files.
+_KNOWN_INTERVALS_MS = (1.0, 10.0, 100.0)
+#: Interval the format documents as normal, used when nothing can be measured.
+_DEFAULT_INTERVAL_MS = 10.0
+
+#: Rates (velocity, angular velocity) are differences between the blocks
+#: this far before and after a sample: far enough apart for the quantised
+#: positions (1/65536 m) and orientation vectors (1/32767) to give a quiet
+#: rate, close enough to follow anything a car does.
+_RATE_HALF_WINDOW_MS = 5.0
+
+#: A plausible sum of the four vertical loads, as a fraction of the weight.
+_LOAD_SUM_RANGE = (0.6, 1.6)
+
+LAYOUT_OUTSIM = "x_y_load"
+LAYOUT_PRINTED = "load_x_y"
+
+
+@dataclass(slots=True, frozen=True)
+class RafStaticWheel:
+    """One entry of the header's STATIC WHEEL INFO."""
+
+    x_m: float  # relative to the car's reference point, + = right
+    y_m: float  # + = forward
+    z_m: float  # + = up
+    radius_m: float  # unloaded
+    width_m: float
+    max_deflect_m: float  # suspension travel
+    tyre_type: int  # 0-3 race R1-R4, 4 road super, 5 road normal, 6 hybrid, 7 knobbly
+    spring_n_per_m: float
+    damping_bump_ns_per_m: float
+    damping_rebound_ns_per_m: float
+    max_brake_torque_nm: float
 
 
 @dataclass(slots=True, frozen=True)
 class RafHeader:
-    """Parsed RAF header (subset useful for downstream code)."""
+    """The header block of a RAF file."""
 
     raf_version: int
     update_interval_ms: int
@@ -86,61 +144,168 @@ class RafHeader:
     final_drive: float
     num_gears: int
     gear_ratios: tuple[float, ...]
+    static_wheels: tuple[RafStaticWheel, ...] = ()
+
+    @property
+    def lap_time_ms(self) -> int | None:
+        """Lap time of the lap in the file, or ``None`` if the header has none.
+
+        The header counts the lap time among its splits ("number of
+        splits: including lap time"), so it is the last one that is set.
+        """
+        if 1 <= self.num_splits <= len(self.splits_ms):
+            value = self.splits_ms[self.num_splits - 1]
+            if value > 0:
+                return int(value)
+        return None
 
 
 def _cstr(buf: bytes) -> str:
     end = buf.find(b"\x00")
     if end >= 0:
         buf = buf[:end]
-    try:
-        return buf.decode("latin-1").strip()
-    except UnicodeDecodeError:
-        return buf.decode("latin-1", errors="replace").strip()
+    return buf.decode("latin-1").strip()
 
 
 def parse_raf_header(buf: bytes) -> RafHeader:
-    """Parse the first :data:`_HEADER_SIZE` bytes of a RAF file."""
+    """Parse and validate the header at the start of ``buf``.
+
+    Raises ``ValueError`` when the bytes are not a RAF this reader can
+    decode: wrong magic, a newer format version, or sizes and offsets that
+    do not fit each other. Nothing else is raised for a malformed header.
+    """
     if len(buf) < _HEADER_SIZE:
         raise ValueError(
             f"RAF header truncated: got {len(buf)} bytes, need at least {_HEADER_SIZE}",
         )
     if buf[:6] != _MAGIC:
         raise ValueError("not a RAF file (missing LFSRAF magic)")
+
+    # HEADER BLOCK : 1024 bytes (A)                    https://www.lfs.net/programmer/raf
+    #
+    # num   unit    offset  description
+    # 6     char    0       LFSRAF              : do not read file if no match
+    # 1     byte    6       game version        : ignore
+    # 1     byte    7       game revision       : ignore
+    # 1     byte    8       RAF version (2)     : do not read if increased
+    # 1     byte    9       update interval     : ms (normally 10 / hlvc 100)
+    # 2     byte    10      0                   :
+    # 1     word    12      header size         : data blocks start    (A)
+    # 1     word    14      block size          : size of a data block (B)
+    # 1     word    16      wheel block size    : inside data block    (C)
+    # 1     word    18      wheel block offset  : within data block    (D)
+    # 1     int     20      number of blocks    : total number of data blocks
+    # 4     char    24      short track name    : e.g. BL2R
+    # 1     float   28      track ruler length  : total index distance
+    # 32    char    32      player              : text
+    # 32    char    64      car                 : text
+    # 32    char    96      track               : text
+    # 16    char    128     config              : text
+    # 16    char    144     weather             : text
+    # 8     char    160     LFS version         : text
+    # 1     byte    168     player flags        : driver aids etc (see NOTES)
+    # 1     byte    169     number of wheels    : usually 4
+    # 1     byte    170     HLVC legal          : 0=UNKNOWN 1=LEGAL 2=ILLEGAL
+    # 1     byte    171     number of splits    : including lap time
+    # 1     int     172     split 1             : ms
+    # 1     int     176     split 2             : ms
+    # 1     int     180     split 3             : ms
+    # 1     int     184     split 4             : ms
+    # 1     float   188     mass                : kg including driver
+    # 1     float   192     sprung mass         : kg including driver
+    # 1     float   196     R antiroll          : N/m
+    # 1     float   200     F antiroll          : N/m
+    # 1     float   204     final drive         : final drive ratio
+    # 1     byte    208     number of gears     : forward gears
+    # 3     byte    209     0                   :
+    # 7     float   212     gear ratios         : forward gear ratios
+    # 272   byte    240     0                   :
+    # 4     wheel   512     STATIC WHEEL INFO   : (see below)
     raf_version = buf[8]
-    if raf_version > 2:
+    if raf_version > _RAF_VERSION:
         raise ValueError(
-            f"unsupported RAF version {raf_version} (this reader handles v2)",
+            f"unsupported RAF version {raf_version} (this reader handles v{_RAF_VERSION})",
         )
     update_interval_ms = buf[9]
-    header_size = struct.unpack_from("<H", buf, 12)[0]
-    block_size = struct.unpack_from("<H", buf, 14)[0]
-    wheel_block_size = struct.unpack_from("<H", buf, 16)[0]
-    wheel_block_offset = struct.unpack_from("<H", buf, 18)[0]
+    header_size, block_size, wheel_block_size, wheel_block_offset = struct.unpack_from(
+        "<4H", buf, 12
+    )
     num_blocks = struct.unpack_from("<i", buf, 20)[0]
-    if block_size < _BLOCK_SIZE:
-        raise ValueError(
-            f"RAF block_size {block_size} < expected {_BLOCK_SIZE}; file is malformed or truncated",
-        )
-    short_track_name = _cstr(buf[24:28])
-    track_ruler_length_m = struct.unpack_from("<f", buf, 28)[0]
-    player = _cstr(buf[32:64])
-    car = _cstr(buf[64:96])
-    track = _cstr(buf[96:128])
-    config = _cstr(buf[128:144])
-    weather = _cstr(buf[144:160])
-    lfs_version = _cstr(buf[160:168])
-    player_flags = buf[168]
     num_wheels = buf[169]
-    hlvc_legal = buf[170]
+
+    # "The above numbers may be increased with no change to the RAF
+    # version" (NOTE 1): they may grow, never shrink below what version 2
+    # defines, and the wheel blocks must fit inside a data block.
+    if header_size < _HEADER_SIZE:
+        raise ValueError(
+            f"RAF header size {header_size} is smaller than the {_HEADER_SIZE} bytes "
+            "of a version 2 header; file is malformed",
+        )
+    if num_wheels > _MAX_WHEELS:
+        raise ValueError(f"RAF with {num_wheels} wheels is not supported (at most {_MAX_WHEELS})")
+    if wheel_block_offset < _BLOCK_FIXED_SIZE:
+        raise ValueError(
+            f"RAF wheel block offset {wheel_block_offset} overlaps the fixed part of a "
+            f"data block ({_BLOCK_FIXED_SIZE} bytes); file is malformed",
+        )
+    if num_wheels and wheel_block_size < _WHEEL_BLOCK_USED:
+        raise ValueError(
+            f"RAF wheel block size {wheel_block_size} is smaller than the "
+            f"{_WHEEL_BLOCK_USED} bytes of a dynamic wheel block; file is malformed",
+        )
+    if block_size < wheel_block_offset + num_wheels * wheel_block_size:
+        raise ValueError(
+            f"RAF block_size {block_size} cannot hold {num_wheels} wheel blocks of "
+            f"{wheel_block_size} bytes at offset {wheel_block_offset}; "
+            "file is malformed or truncated",
+        )
+
     num_splits = buf[171]
-    s1, s2, s3, s4 = struct.unpack_from("<iiii", buf, 172)
-    mass_kg = struct.unpack_from("<f", buf, 188)[0]
-    sprung_mass_kg = struct.unpack_from("<f", buf, 192)[0]
-    r_antiroll = struct.unpack_from("<f", buf, 196)[0]
-    f_antiroll = struct.unpack_from("<f", buf, 200)[0]
-    final_drive = struct.unpack_from("<f", buf, 204)[0]
+    splits = struct.unpack_from("<4i", buf, 172)
+    mass_kg, sprung_mass_kg, r_antiroll, f_antiroll, final_drive = struct.unpack_from(
+        "<5f", buf, 188
+    )
     num_gears = buf[208]
     gear_ratios = struct.unpack_from("<7f", buf, 212)
+
+    # STATIC WHEEL INFO : size 128 bytes per wheel
+    #
+    # 1     float   0       X                   : relative to reference point
+    # 1     float   4       Y                   : relative to reference point
+    # 1     float   8       Z                   : relative to reference point
+    # 1     float   12      radius              : unloaded
+    # 1     float   16      width               : at widest point
+    # 1     float   20      maximum deflect     : suspension travel
+    # 4     byte    24      0                   :
+    # 1     byte    28      0                   :
+    # 1     byte    29      tyre type           : (see NOTES)
+    # 2     byte    30      0                   :
+    # 1     float   32      spring constant     : N/m
+    # 1     float   36      damping (C)         : Ns/m
+    # 1     float   40      damping (R)         : Ns/m
+    # 1     float   44      max brake torque    : Nm
+    # 80    byte    48      0                   :
+    static_wheels = []
+    for i in range(num_wheels):
+        off = _STATIC_WHEEL_OFFSET + i * _STATIC_WHEEL_SIZE
+        x, y, z, radius, width, max_deflect = struct.unpack_from("<6f", buf, off)
+        spring, damp_bump, damp_rebound, brake = struct.unpack_from("<4f", buf, off + 32)
+        static_wheels.append(
+            RafStaticWheel(
+                x_m=x,
+                y_m=y,
+                z_m=z,
+                radius_m=radius,
+                width_m=width,
+                max_deflect_m=max_deflect,
+                tyre_type=buf[off + 29],
+                spring_n_per_m=spring,
+                damping_bump_ns_per_m=damp_bump,
+                damping_rebound_ns_per_m=damp_rebound,
+                max_brake_torque_nm=brake,
+            )
+        )
+
     return RafHeader(
         raf_version=raf_version,
         update_interval_ms=update_interval_ms,
@@ -149,19 +314,19 @@ def parse_raf_header(buf: bytes) -> RafHeader:
         wheel_block_size=wheel_block_size,
         wheel_block_offset=wheel_block_offset,
         num_blocks=num_blocks,
-        short_track_name=short_track_name,
-        track_ruler_length_m=track_ruler_length_m,
-        player=player,
-        car=car,
-        track=track,
-        config=config,
-        weather=weather,
-        lfs_version=lfs_version,
-        player_flags=player_flags,
+        short_track_name=_cstr(buf[24:28]),
+        track_ruler_length_m=float(struct.unpack_from("<f", buf, 28)[0]),
+        player=_cstr(buf[32:64]),
+        car=_cstr(buf[64:96]),
+        track=_cstr(buf[96:128]),
+        config=_cstr(buf[128:144]),
+        weather=_cstr(buf[144:160]),
+        lfs_version=_cstr(buf[160:168]),
+        player_flags=buf[168],
         num_wheels=num_wheels,
-        hlvc_legal=hlvc_legal,
+        hlvc_legal=buf[170],
         num_splits=num_splits,
-        splits_ms=(int(s1), int(s2), int(s3), int(s4)),
+        splits_ms=(int(splits[0]), int(splits[1]), int(splits[2]), int(splits[3])),
         mass_kg=float(mass_kg),
         sprung_mass_kg=float(sprung_mass_kg),
         rear_antiroll_n_per_m=float(r_antiroll),
@@ -169,189 +334,589 @@ def parse_raf_header(buf: bytes) -> RafHeader:
         final_drive=float(final_drive),
         num_gears=int(num_gears),
         gear_ratios=tuple(float(x) for x in gear_ratios[:num_gears]),
+        static_wheels=tuple(static_wheels),
     )
 
 
-def _parse_data_block(
-    buf: bytes,
-    off: int,
-    header: RafHeader,
-) -> dict[str, Any]:
-    """Decode one fixed-size data block at ``buf[off:off+block_size]``."""
-    throttle = struct.unpack_from("<f", buf, off + 0)[0]
-    brake = struct.unpack_from("<f", buf, off + 4)[0]
-    input_steer = struct.unpack_from("<f", buf, off + 8)[0]
-    clutch = struct.unpack_from("<f", buf, off + 12)[0]
-    handbrake = struct.unpack_from("<f", buf, off + 16)[0]
-    gear_raf = buf[off + 20]  # 0=R, 1=N, 2+=forward gear
-    lat_g_q = struct.unpack_from("<b", buf, off + 21)[0]
-    fwd_g_q = struct.unpack_from("<b", buf, off + 22)[0]
-    up_g_q = struct.unpack_from("<b", buf, off + 23)[0]
-    speed_ms = struct.unpack_from("<f", buf, off + 24)[0]
-    car_distance_m = struct.unpack_from("<f", buf, off + 28)[0]
-    pos_x_q, pos_y_q, pos_z_q = struct.unpack_from("<iii", buf, off + 32)
-    engine_rads = struct.unpack_from("<f", buf, off + 44)[0]
-    index_distance_m = struct.unpack_from("<f", buf, off + 48)[0]
-    _rx, _ry, rz = struct.unpack_from("<hhh", buf, off + 52)
-    fx, fy, fz = struct.unpack_from("<hhh", buf, off + 58)
+# ---------------------------------------------------------------------------
+# Data blocks
+# ---------------------------------------------------------------------------
 
-    # Quantised G → m/s² (signed char * 20 means ±6 g range, see spec)
-    accel_y = (lat_g_q / 20.0) * _G  # lateral (X = right)
-    accel_x = (fwd_g_q / 20.0) * _G  # forward
-    accel_z = (up_g_q / 20.0) * _G  # vertical
 
-    # Position scale: 1 m = 65536 in RAF
-    pos_x = pos_x_q / 65536.0
-    pos_y = pos_y_q / 65536.0
-    pos_z = pos_z_q / 65536.0
+def _wheel_dtype(header: RafHeader, layout: str) -> np.dtype:
+    """Structured type of one dynamic wheel block.
 
-    # Heading from forward-vector (spec: anti-clockwise from above)
-    fx_f = fx / 32767.0
-    fy_f = fy / 32767.0
-    heading = math.atan2(-fx_f, fy_f) if (fx or fy) else 0.0
-    # Pitch from forward-Z (right-handed, up positive)
-    fz_f = fz / 32767.0
-    pitch = math.asin(max(-1.0, min(1.0, fz_f)))
-    # Roll from right-vector Z (right is X axis)
-    rz_f = rz / 32767.0
-    roll = math.asin(max(-1.0, min(1.0, rz_f)))
+    The official page lists the block like this::
 
-    # OutSim convention: gear 0 = reverse, 1 = neutral, 2 = first.
-    # RAF uses the same convention, so pass it through directly.
-    gear = int(gear_raf)
+        DYNAMIC WHEEL INFO : size 32 bytes (C) per wheel
 
-    # rpm from engine_rads (rad/s → rpm)
-    rpm = engine_rads * 60.0 / (2.0 * math.pi) if engine_rads else 0.0
+        1     float   0       suspension deflect  : compression from unloaded
+        1     float   4       steer               : including Ackermann and toe
+        1     float   12      X force             : force right
+        1     float   16      Y force             : force forward
+        1     float   8       vertical load       : perpendicular to surface
+        1     float   20      angular velocity    : radians/s
+        1     float   24      lean rel. to road   : radians a-c viewed from rear
+        1     byte    28      air temperature     : degrees C
+        1     byte    29      slip fraction       : (0 to 255 - see below)
+        1     byte    30      0                   :
+        1     byte    31      0                   :
 
-    row: dict[str, Any] = {
-        "throttle": float(throttle),
-        "brake": float(brake),
-        "clutch": float(clutch),
-        "input_throttle": float(throttle),
-        "input_brake": float(brake),
-        "input_steer": float(input_steer),
-        "input_clutch": float(clutch),
-        "input_handbrake": float(handbrake),
-        "gear": gear,
-        "speed_ms": float(speed_ms),
-        "rpm": float(rpm),
-        "accel_x": float(accel_x),
-        "accel_y": float(accel_y),
-        "accel_z": float(accel_z),
-        "pos_x": float(pos_x),
-        "pos_y": float(pos_y),
-        "pos_z": float(pos_z),
-        "heading": float(heading),
-        "pitch": float(pitch),
-        "roll": float(roll),
-        "indexed_distance_m": float(index_distance_m),
-        "engine_ang_vel_rads": float(engine_rads),
-        "_car_distance_m": float(car_distance_m),  # internal helper
+    The rows are in the order of the fields of ``struct OutSimWheel``
+    (``OutSimPack.txt``: SuspDeflect, Steer, XForce, YForce, VerticalLoad,
+    AngVel, LeanRelToRoad, AirTemp, SlipFraction), but the offsets printed
+    for the three forces (12, 16, 8) are not in that order. Files written
+    by LFS 0.8 follow the **row order**: X force at +8, Y force at +12 and
+    the vertical load at +16. Measured on a real lap (LX4, 583.6 kg with
+    driver, LFS 0.8C8): the four floats at +16 add up to 5711 N on average
+    (the weight is 5723 N) and never go far below zero, the ones at +8
+    follow the lateral G and the ones at +12 the forward G; read with the
+    printed offsets the "vertical load" is negative half of the time.
+
+    ``layout`` selects that layout (:data:`LAYOUT_OUTSIM`) or the offsets
+    exactly as printed (:data:`LAYOUT_PRINTED`); :func:`read_raf` checks
+    the loads against the car's weight to tell which one a file uses.
+    """
+    force_offsets = (
+        {"x_force": 8, "y_force": 12, "vertical_load": 16}
+        if layout == LAYOUT_OUTSIM
+        else {"vertical_load": 8, "x_force": 12, "y_force": 16}
+    )
+    fields: dict[str, tuple[str, int]] = {
+        "susp_deflect": ("<f4", 0),
+        "steer": ("<f4", 4),
+        **{name: ("<f4", off) for name, off in force_offsets.items()},
+        "ang_vel": ("<f4", 20),
+        "lean": ("<f4", 24),
+        "air_temp": ("u1", 28),
+        "slip_fraction": ("u1", 29),
     }
-
-    # Per-wheel dynamic block
-    wb_off0 = off + header.wheel_block_offset
-    for i, corner in enumerate(_RAF_WHEEL_ORDER):
-        wb = wb_off0 + i * header.wheel_block_size
-        susp = struct.unpack_from("<f", buf, wb + 0)[0]
-        steer_rad = struct.unpack_from("<f", buf, wb + 4)[0]
-        vload = struct.unpack_from("<f", buf, wb + 8)[0]
-        x_force = struct.unpack_from("<f", buf, wb + 12)[0]
-        y_force = struct.unpack_from("<f", buf, wb + 16)[0]
-        ang_vel = struct.unpack_from("<f", buf, wb + 20)[0]
-        lean = struct.unpack_from("<f", buf, wb + 24)[0]
-        air_temp = buf[wb + 28]
-        slip_frac = buf[wb + 29]
-        row[f"wheel_{corner}_susp_deflect_m"] = float(susp)
-        row[f"wheel_{corner}_steer_rad"] = float(steer_rad)
-        row[f"wheel_{corner}_vertical_load_n"] = float(vload)
-        row[f"wheel_{corner}_x_force_n"] = float(x_force)
-        row[f"wheel_{corner}_y_force_n"] = float(y_force)
-        row[f"wheel_{corner}_ang_vel_rads"] = float(ang_vel)
-        row[f"wheel_{corner}_lean_rel_road_rad"] = float(lean)
-        row[f"wheel_{corner}_air_temp_c"] = int(air_temp)
-        row[f"wheel_{corner}_slip_fraction"] = int(slip_frac)
-        # Channels we have no RAF source for — left blank so the
-        # downstream enrichment falls back to its missing-data path.
-        row[f"wheel_{corner}_slip_ratio"] = ""
-        row[f"wheel_{corner}_tan_slip_angle"] = ""
-        row[f"wheel_{corner}_touching"] = ""
-
-    return row
+    names = sorted(fields, key=lambda name: fields[name][1])
+    return np.dtype(
+        {
+            "names": names,
+            "formats": [fields[n][0] for n in names],
+            "offsets": [fields[n][1] for n in names],
+            "itemsize": header.wheel_block_size,
+        }
+    )
 
 
-def parse_raf(path: str | Path) -> tuple[RafHeader, list[dict[str, Any]]]:
-    """Read a RAF file and return ``(header, rows)``.
+def _block_dtype(header: RafHeader, layout: str) -> np.dtype:
+    """Structured type of one data block, built from the header's sizes.
 
-    ``rows`` is a list of per-sample dicts, one per data block, each
-    carrying our CSV schema fields (plus the internal ``_car_distance_m``
-    helper). No lap splitting is performed here — call
-    :func:`split_into_laps` or :func:`raf_to_lap_csvs` for that.
+    ::
+
+        DATA BLOCKS : 192 bytes (B) every 100th of a second
+
+        1     float   0       throttle            : 0 to 1
+        1     float   4       brake               : 0 to 1
+        1     float   8       input steer         : radians
+        1     float   12      clutch              : 0 to 1
+        1     float   16      handbrake           : 0 to 1
+        1     byte    20      gear                : 0=R, 1=N, 2=first gear
+        1     char    21      lateral G * 20      : -120 to 120 = -6 to 6 G
+        1     char    22      forward G * 20      : -120 to 120 = -6 to 6 G
+        1     char    23      upwards G * 20      : -120 to 120 = -6 to 6 G
+        1     float   24      speed               : m/s
+        1     float   28      car distance        : m - travelled by car
+        1     int     32      position X          : map X    (1m = 65536)
+        1     int     36      position Y          : map Y    (1m = 65536)
+        1     int     40      position Z          : altitude (1m = 65536)
+        1     float   44      engine speed        : radians/s
+        1     float   48      index distance      : m - track ruler measurement
+        1     short   52      RX                  : x of right-vector
+        1     short   54      RY                  : y of right-vector
+        1     short   56      RZ                  : z of right-vector
+        1     short   58      FX                  : x of forward-vector
+        1     short   60      FY                  : y of forward-vector
+        1     short   62      FZ                  : z of forward-vector
+        4     wheel   64 (D)  DYNAMIC WHEEL INFO  : (see below)
+
+    Axes: X right, Y forward, Z up. The block size (B), the wheel block
+    size (C) and its offset (D) come from the header because they "may
+    be increased with no change to the RAF version".
     """
-    p = Path(path)
-    data = p.read_bytes()
+    names = [
+        "throttle",
+        "brake",
+        "input_steer",
+        "clutch",
+        "handbrake",
+        "gear",
+        "g",  # lateral, forward, upwards
+        "speed",
+        "car_distance",
+        "pos",
+        "engine_speed",
+        "index_distance",
+        "right",
+        "forward",
+    ]
+    formats: list[Any] = [
+        "<f4",
+        "<f4",
+        "<f4",
+        "<f4",
+        "<f4",
+        "u1",
+        ("i1", (3,)),
+        "<f4",
+        "<f4",
+        ("<i4", (3,)),
+        "<f4",
+        "<f4",
+        ("<i2", (3,)),
+        ("<i2", (3,)),
+    ]
+    offsets = [0, 4, 8, 12, 16, 20, 21, 24, 28, 32, 44, 48, 52, 58]
+    if header.num_wheels:
+        names.append("wheels")
+        formats.append((_wheel_dtype(header, layout), (header.num_wheels,)))
+        offsets.append(header.wheel_block_offset)
+    return np.dtype(
+        {"names": names, "formats": formats, "offsets": offsets, "itemsize": header.block_size}
+    )
+
+
+def _kinematic_interval_ms(blocks: np.ndarray) -> float | None:
+    """Time between two blocks, measured from how far the car moves.
+
+    A block gives the speed and the position; the distance between two
+    consecutive positions divided by the speed is the time that separates
+    them. The median over the moving samples is insensitive to the few
+    odd ones. Returns ``None`` when the car hardly moves in the file.
+    """
+    if blocks.size < 3:
+        return None
+    speed = blocks["speed"].astype(np.float64)
+    mean_speed = 0.5 * (speed[1:] + speed[:-1])
+    step_m = np.linalg.norm(np.diff(blocks["pos"].astype(np.float64), axis=0), axis=1)
+    step_m /= _POSITION_SCALE
+    usable = np.isfinite(mean_speed) & (mean_speed > 1.0) & (step_m > 0.0)
+    if int(usable.sum()) < 5:
+        # No usable positions: fall back to the travelled distance.
+        step_m = np.diff(blocks["car_distance"].astype(np.float64))
+        usable = np.isfinite(mean_speed) & (mean_speed > 1.0) & (step_m > 0.0)
+        if int(usable.sum()) < 5:
+            return None
+    return float(np.median(step_m[usable] / mean_speed[usable]) * 1000.0)
+
+
+def _block_interval_ms(header: RafHeader, blocks: np.ndarray) -> tuple[float, str]:
+    """Return ``(milliseconds between blocks, how it was found)``.
+
+    The header has an "update interval" byte ("ms (normally 10 / hlvc
+    100)"), but it cannot be trusted on its own: LFS 0.8 writes one block
+    per physics step, 1 ms apart, and still says 10. So the step is
+    measured from the data (:func:`_kinematic_interval_ms`) and then
+    matched with what the header offers, in this order:
+
+    ``"header"``
+        the update interval, when the measurement agrees with it;
+    ``"lap_time"``
+        the header's lap time divided by the number of blocks, when the
+        measurement agrees with that (the file holds exactly one lap, so
+        the times then add up to the official lap time);
+    ``"kinematics"``
+        the measurement itself, rounded to a step LFS is known to use
+        when it is close to one (a file that stops before the lap ends);
+    ``"default"``
+        nothing could be measured and the header says nothing: 10 ms.
+    """
+    n = int(blocks.size)
+    header_ms = float(header.update_interval_ms)
+    lap_ms = header.lap_time_ms
+    per_block = lap_ms / n if lap_ms and n else None
+    measured = _kinematic_interval_ms(blocks)
+
+    def agrees(candidate: float | None) -> bool:
+        return (
+            candidate is not None
+            and measured is not None
+            and candidate > 0
+            and abs(candidate - measured) <= 0.05 * measured
+        )
+
+    if agrees(header_ms):
+        return header_ms, "header"
+    if per_block is not None and agrees(per_block):
+        nearest = float(round(per_block))
+        if nearest > 0 and abs(per_block - nearest) <= 0.005 * per_block:
+            per_block = nearest
+        return per_block, "lap_time"
+    if measured is not None:
+        for known in _KNOWN_INTERVALS_MS:
+            if abs(measured - known) <= 0.1 * known:
+                return known, "kinematics"
+        return measured, "kinematics"
+    if header_ms > 0:
+        return header_ms, "header"
+    if per_block:
+        return per_block, "lap_time"
+    return _DEFAULT_INTERVAL_MS, "default"
+
+
+def _load_sum_ratio(blocks: np.ndarray, header: RafHeader) -> float | None:
+    """Median sum of the wheels' vertical loads as a fraction of the weight."""
+    if "wheels" not in (blocks.dtype.names or ()) or blocks.size == 0 or not header.mass_kg > 0:
+        return None
+    total = blocks["wheels"]["vertical_load"].astype(np.float64).sum(axis=1)
+    return float(np.median(total)) / (header.mass_kg * GRAVITY)
+
+
+def _plausible(ratio: float | None) -> bool:
+    return ratio is not None and _LOAD_SUM_RANGE[0] <= ratio <= _LOAD_SUM_RANGE[1]
+
+
+def _wheel_slots(header: RafHeader) -> dict[str, int] | None:
+    """Map ``RL`` / ``RR`` / ``FL`` / ``FR`` to the file's wheel index.
+
+    The format does not say in which order the wheels are stored (LFS 0.8
+    writes front left, front right, rear left, rear right; ``CAR_info.bin``
+    uses rear first). The header does say where each wheel is: X and Y of
+    the static wheel info, relative to the car's reference point, X to
+    the right and Y forwards. The two wheels furthest forward are the
+    front axle, and on each axle the one further to the left is the left
+    wheel. Returns ``None`` when that cannot be told (not four wheels, or
+    positions missing), in which case no wheel channel is imported: a
+    wheel under the wrong name is worse than no wheel.
+    """
+    wheels = header.static_wheels
+    if len(wheels) != _MAX_WHEELS:
+        return None
+    by_y = sorted(range(_MAX_WHEELS), key=lambda i: wheels[i].y_m)
+    rear, front = by_y[:2], by_y[2:]
+    axle_gap = min(wheels[i].y_m for i in front) - max(wheels[i].y_m for i in rear)
+    rear.sort(key=lambda i: wheels[i].x_m)
+    front.sort(key=lambda i: wheels[i].x_m)
+    widths = (
+        wheels[rear[1]].x_m - wheels[rear[0]].x_m,
+        wheels[front[1]].x_m - wheels[front[0]].x_m,
+    )
+    finite = all(np.isfinite([w.x_m, w.y_m]).all() for w in wheels)
+    if not finite or not axle_gap > 0.1 or not min(widths) > 0.1:
+        return None
+    return {"RL": rear[0], "RR": rear[1], "FL": front[0], "FR": front[1]}
+
+
+@dataclass(frozen=True)
+class RafData:
+    """A decoded RAF: the header and one record per data block.
+
+    ``blocks`` is a structured array laid out exactly as the file (it is
+    a view on the file's bytes, nothing is copied): fields ``throttle``,
+    ``brake``, ``input_steer``, ``clutch``, ``handbrake``, ``gear``, ``g``
+    (lateral, forward, upwards, in units of 1/20 g), ``speed``,
+    ``car_distance``, ``pos``, ``engine_speed``, ``index_distance``,
+    ``right``, ``forward`` and ``wheels`` (one record per wheel, in file
+    order). :func:`raf_table` converts it to the project's table.
+    """
+
+    header: RafHeader
+    blocks: np.ndarray
+    #: Milliseconds between two consecutive blocks (see ``time_base``).
+    block_interval_ms: float
+    #: How the interval was found: ``header``, ``lap_time``, ``kinematics``
+    #: or ``default``.
+    time_base: str
+    #: Project wheel name -> index in ``blocks["wheels"]``; ``None`` when
+    #: the wheels cannot be told apart.
+    wheel_slots: dict[str, int] | None
+    #: Order of the three force fields inside a wheel block.
+    wheel_layout: str
+    #: What a reader should know about this file (also logged).
+    warnings: tuple[str, ...] = ()
+
+    @property
+    def num_blocks(self) -> int:
+        return int(self.blocks.size)
+
+    @property
+    def duration_ms(self) -> float:
+        """Time covered by the blocks (each one stands for one interval)."""
+        return self.num_blocks * self.block_interval_ms
+
+    @property
+    def lap_time_ms(self) -> int | None:
+        return self.header.lap_time_ms
+
+    @property
+    def covered_m(self) -> float:
+        """Distance covered along the track ruler from the first block to the last."""
+        if self.num_blocks < 2:
+            return 0.0
+        ruler = self.header.track_ruler_length_m
+        axis = lap_axis(self.blocks["index_distance"], track_length_m=ruler if ruler > 0 else None)
+        finite = axis.position_m[np.isfinite(axis.position_m)]
+        if finite.size < 2:
+            return 0.0
+        return float(finite[-1] - finite[0])
+
+    @property
+    def complete(self) -> bool:
+        """Whether the file holds the whole lap, finish line to finish line.
+
+        The file starts on the finish line by construction. It ends on it
+        when the blocks add up to the lap time of the header; a header
+        without a lap time is judged by the ruler instead.
+        """
+        lap = self.lap_time_ms
+        if lap is not None:
+            return abs(self.duration_ms - lap) <= 1.5 * self.block_interval_ms + 5.0
+        ruler = self.header.track_ruler_length_m
+        return ruler > 0 and self.covered_m >= 0.995 * ruler
+
+
+def read_raf(path: str | Path) -> RafData:
+    """Read the RAF at ``path``.
+
+    Raises ``ValueError`` for a file that is not a readable RAF (see
+    :func:`parse_raf_header`) and ``OSError`` when it cannot be opened. A
+    file shorter than its header announces is read as far as it goes.
+
+    Two things the header does not settle are decided from the data, and
+    said in :attr:`RafData.warnings` when they are unusual:
+
+    * the time between blocks (:func:`_block_interval_ms`);
+    * which of the two possible orders the force fields of a wheel block
+      have (:func:`_wheel_dtype`): the one whose vertical loads add up to
+      about the weight of the car.
+    """
+    data = Path(path).read_bytes()
     header = parse_raf_header(data)
-    if header.block_size != _BLOCK_SIZE:
-        # The spec explicitly allows block_size to grow; degrade
-        # gracefully by treating any extra bytes per block as padding.
-        pass
-    rows: list[dict[str, Any]] = []
-    cursor = header.header_size
-    end = cursor + header.block_size * header.num_blocks
-    if end > len(data):
-        # Truncated file: read as many full blocks as we can.
-        end = len(data) - ((len(data) - cursor) % header.block_size)
-    dt_ms = max(int(header.update_interval_ms), 1)
-    sample = 0
-    while cursor + header.block_size <= end:
-        row = _parse_data_block(data, cursor, header)
-        row["time_ms"] = int(sample * dt_ms)
-        row["car"] = header.car
-        row["ctx_track"] = header.track
-        row["ctx_weather"] = header.weather
-        row["ctx_view_car"] = header.car
-        row["ctx_lfs_version"] = header.lfs_version
-        rows.append(row)
-        cursor += header.block_size
-        sample += 1
-    return header, rows
+    available = max(0, (len(data) - header.header_size) // header.block_size)
+    count = min(header.num_blocks, available) if header.num_blocks > 0 else available
+    warnings: list[str] = []
+    if 0 < header.num_blocks != count:
+        warnings.append(
+            f"the header announces {header.num_blocks} data blocks but the file "
+            f"holds {count}: it was cut short"
+        )
+
+    def view(layout: str) -> np.ndarray:
+        return np.frombuffer(
+            data, dtype=_block_dtype(header, layout), count=count, offset=header.header_size
+        )
+
+    layout = LAYOUT_OUTSIM
+    blocks = view(layout)
+    ratio = _load_sum_ratio(blocks, header)
+    if ratio is not None and not _plausible(ratio):
+        printed = view(LAYOUT_PRINTED)
+        printed_ratio = _load_sum_ratio(printed, header)
+        if _plausible(printed_ratio):
+            layout, blocks = LAYOUT_PRINTED, printed
+            warnings.append(
+                "the wheel forces are stored in the order printed in the format "
+                "description (vertical load first), not the one LFS 0.8 writes"
+            )
+        else:
+            warnings.append(
+                f"the vertical wheel loads add up to {ratio:.2f} times the weight "
+                "of the car: the wheel forces of this file may be unreliable"
+            )
+
+    interval_ms, time_base = _block_interval_ms(header, blocks)
+    header_ms = float(header.update_interval_ms)
+    if time_base != "header" and header_ms > 0 and abs(header_ms - interval_ms) > 0.05 * header_ms:
+        # Normal for LFS 0.8 (1 ms blocks, header says 10): worth a line in
+        # the log, not a warning to the user.
+        logger.info(
+            "RAF %s: blocks are %.4g ms apart (from %s); the header says %d ms",
+            path,
+            interval_ms,
+            time_base,
+            header.update_interval_ms,
+        )
+    if time_base == "default":
+        warnings.append(
+            "the time between samples could not be measured; "
+            f"{_DEFAULT_INTERVAL_MS:.0f} ms is assumed"
+        )
+
+    slots = _wheel_slots(header)
+    if slots is None and header.num_wheels:
+        warnings.append(
+            f"the header does not say where the {header.num_wheels} wheels are; "
+            "the wheel channels are not imported"
+        )
+    elif slots is not None and count:
+        steer = blocks["wheels"]["steer"].astype(np.float64).std(axis=0)
+        front = max(steer[slots["FL"]], steer[slots["FR"]])
+        rear = max(steer[slots["RL"]], steer[slots["RR"]])
+        if rear > front and rear > 1e-4:
+            warnings.append("the rear wheels steer more than the front ones in this file")
+
+    for message in warnings:
+        logger.warning("RAF %s: %s", path, message)
+    return RafData(
+        header=header,
+        blocks=blocks,
+        block_interval_ms=interval_ms,
+        time_base=time_base,
+        wheel_slots=slots,
+        wheel_layout=layout,
+        warnings=tuple(warnings),
+    )
 
 
-def split_into_laps(
-    header: RafHeader,
-    rows: list[dict[str, Any]],
-) -> list[list[dict[str, Any]]]:
-    """Group samples into laps using the ``indexed_distance_m`` channel.
+# ---------------------------------------------------------------------------
+# Conversion to the project's table
+# ---------------------------------------------------------------------------
 
-    A new lap begins whenever the track-ruler index distance resets
-    (drops by more than half the ruler length) compared with the
-    previous sample. The first segment before any reset is treated as
-    "lap 0" (out-lap / partial lap before the first start/finish
-    crossing), which downstream sectors logic discards if it lacks a
-    valid start anchor.
+
+def _unit(vectors: np.ndarray) -> np.ndarray:
+    """Normalise rows of ``vectors`` (they are quantised to 1/32767)."""
+    norm = np.linalg.norm(vectors, axis=1, keepdims=True)
+    return np.divide(vectors, norm, out=np.zeros_like(vectors), where=norm > 0)
+
+
+def _frames(blocks: np.ndarray, index: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Right, forward and up unit vectors of the car (world axes) at ``index``."""
+    right = _unit(blocks["right"][index].astype(np.float64) / _VECTOR_SCALE)
+    forward = _unit(blocks["forward"][index].astype(np.float64) / _VECTOR_SCALE)
+    up = _unit(np.cross(right, forward))
+    return right, forward, up
+
+
+def raf_table(raf: RafData) -> pd.DataFrame:
+    """Return the blocks of ``raf`` as a table in the project's CSV schema.
+
+    One row per data block, columns and order of
+    :data:`lfs_telemetry.telemetry.replay._FIELDS`; see the module
+    docstring for the conventions. Channels a RAF does not have are NaN.
     """
-    if not rows:
-        return []
-    ruler = max(float(header.track_ruler_length_m), 1.0)
-    laps: list[list[dict[str, Any]]] = [[]]
-    prev_idx = rows[0].get("indexed_distance_m", 0.0)
-    lap_start_dist = rows[0].get("_car_distance_m", 0.0)
-    lap_start_time = rows[0].get("time_ms", 0)
-    for row in rows:
-        cur_idx = float(row.get("indexed_distance_m", 0.0))
-        if prev_idx - cur_idx > 0.5 * ruler:
-            # Wrap → new lap
-            laps.append([])
-            lap_start_dist = float(row.get("_car_distance_m", 0.0))
-            lap_start_time = int(row.get("time_ms", 0))
-        # Anchor per-lap distance/time so each lap CSV starts at 0
-        row = dict(row)
-        row["current_lap_dist_m"] = float(row.get("_car_distance_m", 0.0)) - lap_start_dist
-        row["time_ms"] = int(row.get("time_ms", 0)) - int(lap_start_time)
-        laps[-1].append(row)
-        prev_idx = cur_idx
-    # Drop empty lists (can happen if the very first sample is a wrap)
-    return [lap for lap in laps if lap]
+    from .replay import _FIELDS  # local: replay imports the capture stack
+
+    header = raf.header
+    blocks = raf.blocks
+    n = raf.num_blocks
+    index = np.arange(n)
+    dt_s = raf.block_interval_ms / 1000.0
+
+    # Rates are central differences over about 10 ms around each block.
+    reach = max(1, round(_RATE_HALF_WINDOW_MS / raf.block_interval_ms))
+    before = np.clip(index - reach, 0, max(n - 1, 0))
+    after = np.clip(index + reach, 0, max(n - 1, 0))
+    span_s = ((after - before) * dt_s).astype(np.float64)
+    span_s[span_s <= 0] = np.nan
+
+    cols: dict[str, Any] = {}
+    cols["time_ms"] = np.rint(index * raf.block_interval_ms).astype(np.int64)
+
+    # --- Position and velocity (world axes) --------------------------------
+    pos = blocks["pos"].astype(np.float64) / _POSITION_SCALE
+    velocity = (pos[after] - pos[before]) / span_s[:, None]
+    for axis, name in enumerate("xyz"):
+        cols[f"pos_{name}"] = pos[index, axis]
+        cols[f"vel_{name}"] = velocity[:, axis]
+
+    # --- Orientation ---------------------------------------------------------
+    # "To work out heading from the forward-vector":
+    #     float heading = atan2(-b, e);   // heading (anti-clockwise from above)
+    # with b = FX / 32767, e = FY / 32767: the OutSim heading. With the
+    # OutSim rotation order (heading about Z, pitch about X, roll about Y)
+    # the forward vector is (-sin h cos p, cos h cos p, sin p) and the
+    # right vector has z = -cos p sin r, hence pitch (+ nose up) and roll
+    # (+ right side down) below. Checked on a real OutSim capture: the
+    # angular velocity rebuilt from these angles matches ``AngVel``.
+    right, forward, up = _frames(blocks, index)
+    cols["heading"] = np.arctan2(-forward[:, 0], forward[:, 1])
+    cols["pitch"] = np.arcsin(np.clip(forward[:, 2], -1.0, 1.0))
+    cols["roll"] = np.arctan2(-right[:, 2], up[:, 2])
+
+    # Angular velocity of a rigid frame: w = (R x R' + F x F' + U x U') / 2,
+    # a world-frame vector like OutSim's AngVel.
+    r0, f0, u0 = _frames(blocks, before)
+    r1, f1, u1 = _frames(blocks, after)
+    omega = (
+        0.5
+        * (np.cross(right, r1 - r0) + np.cross(forward, f1 - f0) + np.cross(up, u1 - u0))
+        / span_s[:, None]
+    )
+    for axis, name in enumerate("xyz"):
+        cols[f"ang_vel_{name}"] = omega[:, axis]
+
+    # --- Acceleration (world axes, gravity removed) --------------------------
+    # The three G bytes are what an accelerometer fixed to the car reads
+    # along its right, forward and up axes: at rest "upwards G" is +1, and
+    # on a slope the forward one shows the slope. OutSim's Accel is the
+    # change of velocity in world axes, with no gravity in it. So the
+    # vector is rebuilt in world axes with the car's own unit vectors and
+    # the reaction to the weight (1 g upwards) is taken out. On a level
+    # road this is ``frames.car_to_world(forward, lateral, heading)``.
+    g_force = blocks["g"].astype(np.float64) * (GRAVITY / _G_SCALE)
+    accel = g_force[:, 0:1] * right + g_force[:, 1:2] * forward + g_force[:, 2:3] * up
+    accel[:, 2] -= GRAVITY
+    for axis, name in enumerate("xyz"):
+        cols[f"accel_{name}"] = accel[:, axis]
+
+    # --- Driver, engine, distances -------------------------------------------
+    cols["car"] = np.full(n, header.car, dtype=object)
+    cols["gear"] = blocks["gear"]  # 0 = R, 1 = N, 2 = first: as OutGauge
+    cols["speed_ms"] = blocks["speed"]
+    cols["rpm"] = blocks["engine_speed"].astype(np.float64) * (60.0 / (2.0 * np.pi))
+    cols["engine_ang_vel_rads"] = blocks["engine_speed"]
+    for raf_name, ours in (("throttle", "throttle"), ("brake", "brake"), ("clutch", "clutch")):
+        cols[ours] = blocks[raf_name]
+        cols[f"input_{ours}"] = blocks[raf_name]
+    cols["input_steer"] = blocks["input_steer"]
+    cols["input_handbrake"] = blocks["handbrake"]
+    # "car distance: m - travelled by car" is CurrentLapDist of OutSim: it
+    # starts at the finish line, like the file. "index distance" is the
+    # position on the track ruler, IndexedDistance.
+    distance = blocks["car_distance"]
+    cols["current_lap_dist_m"] = distance - distance[0] if n else distance
+    cols["indexed_distance_m"] = blocks["index_distance"]
+
+    # --- Wheels ---------------------------------------------------------------
+    if raf.wheel_slots is not None:
+        wheels = blocks["wheels"]
+        for corner in WHEEL_ORDER:
+            w = wheels[:, raf.wheel_slots[corner]]
+            prefix = f"wheel_{corner}_"
+            cols[prefix + "susp_deflect_m"] = w["susp_deflect"]
+            cols[prefix + "steer_rad"] = w["steer"]
+            cols[prefix + "x_force_n"] = w["x_force"]  # force right (car axes)
+            cols[prefix + "y_force_n"] = w["y_force"]  # force forward
+            cols[prefix + "vertical_load_n"] = w["vertical_load"]
+            cols[prefix + "ang_vel_rads"] = w["ang_vel"]
+            cols[prefix + "lean_rel_road_rad"] = w["lean"]
+            cols[prefix + "air_temp_c"] = w["air_temp"]
+            # 0 to 254 = slip rising to the one of greatest force, 255 =
+            # beyond it; the native CSV stores the byte divided by 255.
+            cols[prefix + "slip_fraction"] = w["slip_fraction"].astype(np.float64) / 255.0
+
+    # --- Context ----------------------------------------------------------------
+    cols["ctx_track"] = np.full(n, header.short_track_name or header.track, dtype=object)
+    cols["ctx_view_car"] = np.full(n, header.car, dtype=object)
+    cols["ctx_lfs_version"] = np.full(n, header.lfs_version, dtype=object)
+
+    table = pd.DataFrame({name: np.asarray(values) for name, values in cols.items()})
+    return table.reindex(columns=_FIELDS)
+
+
+def parse_raf(path: str | Path) -> tuple[RafHeader, pd.DataFrame]:
+    """Read a RAF file and return ``(header, table)``.
+
+    ``table`` has one row per data block in the project's CSV schema; it
+    is :func:`raf_table` of :func:`read_raf`.
+    """
+    raf = read_raf(path)
+    return raf.header, raf_table(raf)
+
+
+def split_into_laps(header: RafHeader, table: pd.DataFrame) -> list[pd.DataFrame]:
+    """Return the laps in ``table``: the one lap a RAF holds.
+
+    LFS opens the file when the car crosses the finish line and closes it
+    when it crosses it again, so there is nothing to cut. Earlier versions
+    cut the table where the track ruler wraps, which is not the finish
+    line (Blackwood's ruler starts 7 m before it) and dropped the last
+    metres of every lap.
+    """
+    return [table] if len(table) else []
 
 
 def raf_to_lap_csvs(
@@ -362,107 +927,71 @@ def raf_to_lap_csvs(
     min_samples_per_lap: int = 100,
     min_lap_distance_frac: float = 0.8,
 ) -> list[Path]:
-    """Read ``raf_path``, split into laps, write one CSV per lap.
+    """Convert ``raf_path`` into a lap CSV and return the paths written.
 
-    Returns the list of CSV paths written. Each CSV uses the same
-    schema as :func:`lfs_telemetry.telemetry.replay.write_csv_replay`,
-    so :meth:`LapTelemetry.from_csv` can load them directly.
+    The CSV has the schema of
+    :func:`lfs_telemetry.telemetry.replay.write_csv_replay`, so
+    :meth:`LapTelemetry.from_csv` loads it like any capture. A RAF holds
+    one lap, hence one file: ``raf_<player>_<track>_<car>_lap01.csv``. The
+    list is empty when the file has no lap worth writing.
 
     Parameters
     ----------
     raf_path:
         Source ``.raf`` file.
     out_dir:
-        Destination folder. Defaults to ``<raf_path>.laps/`` next to
-        the input file. Created if missing.
+        Destination folder, created if missing. Defaults to
+        ``<raf name>_raf_laps`` next to the input file.
     skip_outlap:
-        Drop incomplete partial-lap segments (typical out-lap before
-        the first start/finish crossing AND in-lap fragment after the
-        last one). A segment is considered incomplete when it covers
-        less than ``min_lap_distance_frac`` of the track ruler.
-        Default ``True``.
+        Write nothing for a file that stops well before the end of the
+        lap (LFS was closed, or the file was cut): one that covers less
+        than ``min_lap_distance_frac`` of the track ruler. ``False``
+        writes whatever the file holds.
     min_samples_per_lap:
-        Discard lap segments shorter than this many samples (replay
-        cut at mid-lap, pause, etc.). Default 100 samples ≈ 1 s at
-        100 Hz RAF cadence.
+        Write nothing for a file with fewer data blocks than this.
     min_lap_distance_frac:
-        Minimum fraction of ``track_ruler_length_m`` a segment must
-        cover (measured along ``indexed_distance_m``) to be considered
-        a complete lap when ``skip_outlap`` is ``True``. Default
-        ``0.8`` (80 %). Set to ``0.0`` to keep every segment that
-        passes the sample-count filter.
+        See ``skip_outlap``. Between this fraction and the whole lap the
+        file is written; :attr:`RafData.complete` says which it is.
     """
     raf_path = Path(raf_path)
     if out_dir is None:
-        out_dir = raf_path.with_suffix("")
-        out_dir = out_dir.parent / f"{out_dir.name}_raf_laps"
+        out_dir = raf_path.parent / f"{raf_path.stem}_raf_laps"
     out_dir = Path(out_dir)
+
+    raf = read_raf(raf_path)
+    header = raf.header
+    if raf.num_blocks < max(int(min_samples_per_lap), 1):
+        return []
+    ruler = header.track_ruler_length_m
+    if skip_outlap and ruler > 0:
+        needed = ruler * max(0.0, min(float(min_lap_distance_frac), 1.0))
+        if raf.covered_m < needed:
+            return []
+
+    from .replay import _SCHEMA_HEADER  # local: replay imports the capture stack
+
+    table = raf_table(raf)
+    track = safe_token(header.short_track_name or header.track or "TRACK", extra_allowed="-_.")
+    car = safe_token(header.car or "CAR", extra_allowed="-_.")
+    player = safe_token(header.player or "RAF", extra_allowed="-_.")
     out_dir.mkdir(parents=True, exist_ok=True)
-
-    header, rows = parse_raf(raf_path)
-    laps = split_into_laps(header, rows)
-
-    # Drop incomplete segments (out-lap / in-lap fragments) by
-    # measuring how much of the track ruler each segment covers.
-    # A real flying lap covers ~100 % of the ruler; a partial
-    # fragment at start/end of the replay typically covers < 1 %.
-    # NOTE: a single segment may legitimately not start at idx ≈ 0
-    # (the replay can begin anywhere on track), so we use the span
-    # ``max(idx) − min(idx)`` rather than ``last − first``.
-    ruler = max(float(header.track_ruler_length_m), 1.0)
-    if skip_outlap:
-        min_span = ruler * max(0.0, min(min_lap_distance_frac, 1.0))
-        keep: list[list[dict[str, Any]]] = []
-        for lap in laps:
-            if not lap:
-                continue
-            idx_vals = [float(r.get("indexed_distance_m", 0.0)) for r in lap]
-            span = max(idx_vals) - min(idx_vals) if idx_vals else 0.0
-            if span >= min_span:
-                keep.append(lap)
-        laps = keep
-    laps = [lap for lap in laps if len(lap) >= min_samples_per_lap]
-
-    # Import locally to avoid a hard cyclic import at module load
-    from .replay import _FIELDS, _SCHEMA_HEADER
-
-    # Sanitize names for file system use
-    def _clean(s: str) -> str:
-        keep = "-_."
-        out = []
-        for ch in s:
-            if ch.isalnum() or ch in keep:
-                out.append(ch)
-            else:
-                out.append("_")
-        return "".join(out).strip("_") or "x"
-
-    track = _clean(header.short_track_name or header.track or "TRACK")
-    car = _clean(header.car or "CAR")
-    player = _clean(header.player or "RAF")
-    stem = f"raf_{player}_{track}_{car}"
-
-    written: list[Path] = []
-    for i, lap in enumerate(laps, start=1):
-        csv_path = out_dir / f"{stem}_lap{i:02d}.csv"
-        with csv_path.open("w", newline="", encoding="utf-8") as fp:
-            fp.write(_SCHEMA_HEADER + "\n")
-            writer = csv.DictWriter(
-                fp,
-                fieldnames=_FIELDS,
-                extrasaction="ignore",
-            )
-            writer.writeheader()
-            for row in lap:
-                writer.writerow(row)
-        written.append(csv_path)
-    return written
+    csv_path = out_dir / f"raf_{player}_{track}_{car}_lap01.csv"
+    with csv_path.open("w", newline="", encoding="utf-8") as fp:
+        fp.write(_SCHEMA_HEADER + "\n")
+        table.to_csv(fp, index=False, lineterminator="\n")
+    return [csv_path]
 
 
 __all__ = [
+    "LAYOUT_OUTSIM",
+    "LAYOUT_PRINTED",
+    "RafData",
     "RafHeader",
+    "RafStaticWheel",
     "parse_raf",
     "parse_raf_header",
+    "raf_table",
     "raf_to_lap_csvs",
+    "read_raf",
     "split_into_laps",
 ]
