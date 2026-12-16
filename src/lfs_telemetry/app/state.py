@@ -1,13 +1,16 @@
-"""Workspace state for the MoTeC-style viewer.
+"""Workspace state for the Studio: the captures of a folder and loaded laps.
 
-Wraps :func:`discover_captures` with a lap-cache so the Dash callbacks
-don't reload the same CSV on every interaction. All methods are
-lock-free and intended to be used from a single Dash worker process.
+Wraps :func:`discover_captures` with a small in-memory cache of loaded
+laps, so selecting the same capture again does not reload it. The cache
+is bounded (least recently used laps are dropped) and keyed by the
+file's identity, so a capture rewritten on disk is loaded afresh.
+Methods are safe to call from the lap-loader worker threads.
 """
 
 from __future__ import annotations
 
 import threading
+from collections import OrderedDict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -28,7 +31,12 @@ class WorkspaceState:
     pattern: str = "*.csv"
     recursive: bool = True
     _captures: list[CaptureInfo] = field(default_factory=list)
-    _lap_cache: dict[Path, LapTelemetry] = field(default_factory=dict)
+    #: Loaded laps kept in memory. Each one holds its raw and enriched frames
+    #: (about 25 MB for a two-minute lap), so the cache is small and LRU.
+    max_cached_laps: int = 12
+    _lap_cache: OrderedDict[tuple[Path, int, int], LapTelemetry] = field(
+        default_factory=OrderedDict
+    )
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
     # ------------------------------------------------------------------
@@ -62,14 +70,26 @@ class WorkspaceState:
 
     def load_lap(self, path: str | Path) -> LapTelemetry:
         """Return :class:`LapTelemetry` for ``path``, caching the result."""
-        key = Path(path).resolve()
+        resolved = Path(path).resolve()
+        try:
+            st = resolved.stat()
+            key = (resolved, st.st_mtime_ns, st.st_size)
+        except OSError:
+            key = (resolved, 0, 0)
         with self._lock:
             cached = self._lap_cache.get(key)
             if cached is not None:
+                self._lap_cache.move_to_end(key)
                 return cached
-        lap = LapTelemetry.from_csv(key)
+        lap = LapTelemetry.from_csv(resolved)
         with self._lock:
             self._lap_cache[key] = lap
+            self._lap_cache.move_to_end(key)
+            # An older version of the same file is never wanted again.
+            for stale in [k for k in self._lap_cache if k[0] == resolved and k != key]:
+                del self._lap_cache[stale]
+            while len(self._lap_cache) > max(1, self.max_cached_laps):
+                self._lap_cache.popitem(last=False)
         return lap
 
     def load_laps(self, paths: Iterable[str | Path]) -> list[LapTelemetry]:
@@ -79,10 +99,11 @@ class WorkspaceState:
         return StintTelemetry.from_laps(self.load_laps(paths))
 
     def clear_cache(self) -> None:
-        """Drop both the catalog and the lap cache.
+        """Drop the catalog and the laps held in memory.
 
         Called when the user switches workspace folder so that the
-        next access re-scans from disk.
+        next access re-scans from disk. The on-disk lap cache is a
+        separate thing: see :func:`lfs_telemetry.telemetry.lap_cache.clear`.
         """
         with self._lock:
             self._lap_cache.clear()
