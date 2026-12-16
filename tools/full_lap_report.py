@@ -1,16 +1,23 @@
-"""Generate a comprehensive telemetry report for a captured lap CSV.
+"""Write a report of every channel of one lap of a capture.
 
-Loads the canonical replay schema, runs ``enrich_dataframe`` and writes
-both a Markdown report and a JSON sidecar with every available signal
-summarized (raw + derived). Used to verify all telemetry plumbing on a
-real lap recording.
+Reads the lap with the package, enriches it and writes a Markdown report
+and a JSON file next to it: a summary of the lap, then one table per
+channel group with the range of every channel, first the columns the
+capture has and then the ones the enrichment adds. Useful to see at a
+glance which channels a capture carries and whether their values make
+sense.
 
 Usage:
-    python tools/full_lap_report.py stint_bl1_fbm_lap01.csv reports/
+    python tools/full_lap_report.py stint_lap01.csv reports/
+
+Which columns a capture has is taken from the package's schema and the
+groups from its channel registry, so the report follows them when they
+change.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -18,287 +25,196 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from lfs_telemetry.telemetry import car_spec_for, enrich_dataframe
-from lfs_telemetry.telemetry.protocol.packets import WHEEL_ORDER
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from lfs_telemetry.telemetry import LapTelemetry, channels_by_group
+from lfs_telemetry.telemetry.lap_position import lap_axis_from_frame
+from lfs_telemetry.telemetry.protocol.packets import WHEEL_ORDER_CANON
+
+# The columns of a capture file. ``replay`` has no public name for the
+# list yet; it is what its writer puts in a file.
+from lfs_telemetry.telemetry.replay import _FIELDS as SCHEMA_COLUMNS
 
 
-def _stats(s: pd.Series) -> dict:
-    if s.dtype == bool:
-        s = s.astype(int)
-    s = pd.to_numeric(s, errors="coerce").dropna().astype(float)
-    if s.empty:
+def _stats(series: pd.Series) -> dict:
+    """Count and range of the numbers in ``series`` (``{"n": 0}`` when it has none)."""
+    if series.dtype == bool:
+        series = series.astype(int)
+    values = pd.to_numeric(series, errors="coerce").dropna().astype(float)
+    if values.empty:
         return {"n": 0}
     return {
-        "n": int(s.size),
-        "min": float(s.min()),
-        "max": float(s.max()),
-        "mean": float(s.mean()),
-        "std": float(s.std(ddof=0)),
-        "p05": float(s.quantile(0.05)),
-        "p50": float(s.quantile(0.50)),
-        "p95": float(s.quantile(0.95)),
+        "n": int(values.size),
+        "min": float(values.min()),
+        "max": float(values.max()),
+        "mean": float(values.mean()),
+        "std": float(values.std(ddof=0)),
+        "p05": float(values.quantile(0.05)),
+        "p50": float(values.quantile(0.50)),
+        "p95": float(values.quantile(0.95)),
     }
 
 
-def _fmt_row(name: str, st: dict) -> str:
-    if st["n"] == 0:
-        return f"| `{name}` | — | — | — | — | — | — | — |"
-    return (
-        f"| `{name}` | {st['n']} | {st['min']:.4g} | {st['max']:.4g} "
-        f"| {st['mean']:.4g} | {st['std']:.4g} "
-        f"| {st['p05']:.4g} | {st['p95']:.4g} |"
+def _row(info, series: pd.Series, stats: dict) -> str:
+    head = f"| `{info.column}` | {info.label} | {info.units or ''} "
+    if stats["n"] == 0:
+        # Text channels (car, track...) and empty ones: say what is there.
+        seen = [str(v) for v in series.dropna().unique()[:3]]
+        return head + f"| {int(series.notna().sum())} | {', '.join(seen) or '(empty)'} |||||"
+    return head + (
+        f"| {stats['n']} | {stats['min']:.4g} | {stats['max']:.4g} "
+        f"| {stats['mean']:.4g} | {stats['std']:.4g} | {stats['p05']:.4g} | {stats['p95']:.4g} |"
     )
 
 
-def _section(title: str, df: pd.DataFrame, cols: list[str]) -> tuple[str, dict]:
-    present = [c for c in cols if c in df.columns]
-    missing = [c for c in cols if c not in df.columns]
-    lines = [f"### {title}", ""]
-    if missing:
-        lines.append(f"_Missing in capture: {', '.join('`' + c + '`' for c in missing)}_")
-        lines.append("")
-    if present:
-        lines.append("| channel | n | min | max | mean | std | p05 | p95 |")
-        lines.append("|---|---:|---:|---:|---:|---:|---:|---:|")
-        stats = {}
-        for c in present:
-            st = _stats(df[c])
-            stats[c] = st
-            lines.append(_fmt_row(c, st))
-        lines.append("")
-        return "\n".join(lines), stats
-    lines.append("_(no columns available)_\n")
-    return "\n".join(lines), {}
-
-
-def main(csv_path: str, out_dir: str) -> int:
-    csv = Path(csv_path)
-    out = Path(out_dir)
-    out.mkdir(parents=True, exist_ok=True)
-
-    df = pd.read_csv(csv)
-    n_rows = len(df)
-    if n_rows == 0:
-        print("empty CSV", file=sys.stderr)
-        return 1
-
-    # Identify car and time domain.
-    car_name = str(df["car"].dropna().iloc[0]) if "car" in df.columns else ""
-    spec = car_spec_for(car_name)
-    t_ms = df["time_ms"]
-    duration_s = float((t_ms.iloc[-1] - t_ms.iloc[0]) / 1000.0)
-    dt_med = float(np.median(np.diff(t_ms)) / 1000.0)
-    sample_hz = 1.0 / dt_med if dt_med > 0 else float("nan")
-    dist_m = (
-        float(df["current_lap_dist_m"].max() - df["current_lap_dist_m"].min())
-        if "current_lap_dist_m" in df.columns
-        else float("nan")
-    )
-
-    # Derived enrichment.
-    rich = enrich_dataframe(df, spec)
-    n_derived = len(rich.columns) - len(df.columns)
-
-    # Section catalogues.
-    chassis = [
-        "time_ms",
-        "speed_ms",
-        "rpm",
-        "gear",
-        "ang_vel_x",
-        "ang_vel_y",
-        "ang_vel_z",
-        "heading",
-        "pitch",
-        "roll",
-        "accel_x",
-        "accel_y",
-        "accel_z",
-        "vel_x",
-        "vel_y",
-        "vel_z",
-        "pos_x",
-        "pos_y",
-        "pos_z",
-        "current_lap_dist_m",
-        "indexed_distance_m",
-    ]
-    inputs = [
-        "throttle",
-        "brake",
-        "clutch",
-        "input_throttle",
-        "input_brake",
-        "input_steer",
-        "input_clutch",
-        "input_handbrake",
-        "steer_torque_nm",
-        "engine_ang_vel_rads",
-        "max_torque_at_vel_nm",
-    ]
-    engine = ["fuel", "eng_temp_c", "oil_temp_c", "oil_pressure_bar", "turbo_bar"]
-    dash = ["og_flags", "dash_lights", "show_lights", "og_player_id"]
-    wheel_cols = []
-    for c in WHEEL_ORDER:
-        wheel_cols += [
-            f"wheel_{c}_susp_deflect_m",
-            f"wheel_{c}_vertical_load_n",
-            f"wheel_{c}_slip_ratio",
-            f"wheel_{c}_tan_slip_angle",
-            f"wheel_{c}_x_force_n",
-            f"wheel_{c}_y_force_n",
-            f"wheel_{c}_ang_vel_rads",
-            f"wheel_{c}_lean_rel_road_rad",
-            f"wheel_{c}_air_temp_c",
-            f"wheel_{c}_slip_fraction",
-            f"wheel_{c}_touching",
-            f"wheel_{c}_steer_rad",
+def _tables(df: pd.DataFrame, columns: list[str], stats_out: dict) -> list[str]:
+    """One table per channel group for ``columns`` of ``df``."""
+    lines: list[str] = []
+    for group, infos in channels_by_group(columns).items():
+        lines += [
+            f"### {group}",
+            "",
+            "| channel | name | unit | n | min | max | mean | std | p05 | p95 |",
+            "|---|---|---|---:|---:|---:|---:|---:|---:|---:|",
         ]
-    derived_chassis = [
-        "yaw_rate_rads",
-        "yaw_rate_theoretical_rads",
-        "understeer_index",
-        "beta_rad",
-        "beta_deg",
-    ]
-    derived_load = [
-        "transfer_long_n_theoretical",
-        "transfer_lat_n_theoretical",
-        "transfer_long_n_real",
-        "transfer_lat_n_real",
-        "load_total_n",
-        "load_front_frac",
-        "load_left_frac",
-        "load_diag_fl_rr_frac",
-    ]
-    derived_friction = [f"friction_use_{c}" for c in WHEEL_ORDER]
-    derived_work = [f"tyre_work_w_{c}" for c in WHEEL_ORDER]
-    derived_brake = ["brake_bias_front_real"]
-    derived_dash = [
-        "dl_shift_light",
-        "dl_handbrake",
-        "dl_pit_limiter",
-        "dl_tc_active",
-        "dl_oil_warn",
-        "dl_battery_warn",
-        "dl_abs_active",
-    ]
-    derived_ffb = ["ffb_load_pct"]
-    derived_smooth = [
-        "steer_rate_rads",
-        "steer_reversal_rate_hz",
-        "throttle_rate_per_s",
-        "brake_rate_per_s",
-        "overlap_brake_throttle",
-    ]
-    ctx = [c for c in df.columns if c.startswith("ctx_")]
+        for info in infos:
+            stats = _stats(df[info.column])
+            stats_out[info.column] = stats
+            lines.append(_row(info, df[info.column], stats))
+        lines.append("")
+    return lines
 
-    # Build sections.
-    sections: list[tuple[str, dict]] = []
-    sections.append(_section("Chassis & motion (raw)", rich, chassis))
-    sections.append(_section("Driver inputs & wheel torques (raw)", rich, inputs))
-    sections.append(_section("Engine & fluids (raw)", rich, engine))
-    sections.append(_section("Dash lights & OutGauge flags (new)", rich, dash))
-    sections.append(_section("Per-wheel telemetry (raw)", rich, wheel_cols))
-    sections.append(_section("Derived chassis dynamics", rich, derived_chassis))
-    sections.append(_section("Derived load transfer", rich, derived_load))
-    sections.append(_section("Derived friction-circle utilization", rich, derived_friction))
-    sections.append(_section("Derived tyre work [W]", rich, derived_work))
-    sections.append(_section("Derived brake bias", rich, derived_brake))
-    sections.append(_section("Derived dash-light booleans", rich, derived_dash))
-    sections.append(_section("Derived FFB load", rich, derived_ffb))
-    sections.append(_section("Derived control smoothness", rich, derived_smooth))
-    sections.append(_section("Race context (snapshot)", rich, ctx))
 
-    # Aggregate stats for JSON sidecar.
-    all_stats: dict = {}
-    for _, st in sections:
-        all_stats.update(st)
+def build_report(csv: Path) -> tuple[str, dict]:
+    """The Markdown text and the JSON data of the report of the lap in ``csv``."""
+    lap = LapTelemetry.from_csv(csv)
+    raw, rich, spec = lap.raw, lap.enriched, lap.car
+    if raw.empty:
+        raise ValueError("the file has no samples")
+    summary = lap.summary
 
-    # Special pickups.
-    avg_speed = float(df["speed_ms"].mean()) if "speed_ms" in df.columns else float("nan")
-    top_speed = float(df["speed_ms"].max()) if "speed_ms" in df.columns else float("nan")
-    max_brake = float(df["brake"].max()) if "brake" in df.columns else float("nan")
-    max_long_g = (
-        float(df["accel_x"].abs().max()) / spec.g if "accel_x" in df.columns else float("nan")
-    )
-    max_lat_g = (
-        float(df["accel_y"].abs().max()) / spec.g if "accel_y" in df.columns else float("nan")
-    )
-    max_friction = {
-        c: float(rich[f"friction_use_{c}"].max())
-        for c in WHEEL_ORDER
-        if f"friction_use_{c}" in rich.columns
+    time_ms = raw["time_ms"].to_numpy(dtype=float)
+    step_s = float(np.median(np.diff(time_ms))) / 1000.0 if len(raw) > 1 else float("nan")
+    track_length = lap_axis_from_frame(raw).track_length_m
+    speed_column = "ground_speed_ms" if "ground_speed_ms" in rich.columns else "speed_ms"
+    speed = pd.to_numeric(rich[speed_column], errors="coerce")
+
+    schema = [c for c in SCHEMA_COLUMNS if c in raw.columns]
+    with_data = [c for c in schema if raw[c].notna().any()]
+    other = [c for c in raw.columns if c not in SCHEMA_COLUMNS]
+    derived = [c for c in rich.columns if c not in raw.columns]
+    friction = {
+        w: _stats(rich[f"friction_use_{w}"])
+        for w in WHEEL_ORDER_CANON
+        if f"friction_use_{w}" in rich.columns
     }
-    coverage_total = len(df.columns)
-    coverage_pct = 100.0 * coverage_total / 95.0  # 95 = max canonical schema width
 
-    # Header.
-    header = [
-        f"# Full telemetry report — `{csv.name}`",
+    def number(value: float | None, fmt: str) -> str:
+        return "—" if value is None or not np.isfinite(value) else format(value, fmt)
+
+    lines = [
+        f"# Lap report: `{csv.name}`",
         "",
-        "## Capture summary",
+        "## Summary",
         "",
         "| | |",
         "|---|---|",
-        f"| Car | `{car_name}` (spec: mass={spec.mass_kg} kg, WB={spec.wheelbase_m} m, "
-        f"μ_lat={spec.mu_lat}, μ_long={spec.mu_long}, drive={spec.driven}) |",
-        f"| Rows | {n_rows:,} |",
-        f"| Duration | {duration_s:.2f} s |",
-        f"| Sample rate | {sample_hz:.1f} Hz (median Δt = {dt_med * 1000:.1f} ms) |",
-        f"| Lap distance | {dist_m:.1f} m |",
-        f"| Avg speed | {avg_speed:.2f} m/s ({avg_speed * 3.6:.1f} km/h) |",
-        f"| Top speed | {top_speed:.2f} m/s ({top_speed * 3.6:.1f} km/h) |",
-        f"| Peak |a_x| | {max_long_g:.2f} g |",
-        f"| Peak |a_y| | {max_lat_g:.2f} g |",
-        f"| Peak brake input | {max_brake:.2f} |",
-        f"| Raw columns | {coverage_total} / 95 ({coverage_pct:.0f}%) |",
-        f"| Derived columns added | {n_derived} |",
-        f"| Total columns after enrich | {len(rich.columns)} |",
+        f"| Car | `{summary.get('car')}`: {spec.mass_kg:g} kg, wheelbase {spec.wheelbase_m:g} m, "
+        f"{spec.driven}, tyre grip {spec.mu_lat:g} lateral / {spec.mu_long:g} longitudinal |",
+        f"| Track | `{summary.get('track', '—')}` |",
+        f"| Samples | {len(raw):,} at {number(1.0 / step_s if step_s > 0 else None, '.0f')} Hz |",
+        f"| Time covered | {number(summary.get('lap_time_s'), '.3f')} s |",
+        f"| Distance driven | {number(summary.get('distance_m'), '.1f')} m |",
+        f"| Track ruler length | {number(track_length, '.1f')} m |",
+        f"| Speed over the ground | mean {number(speed.mean() * 3.6, '.1f')} km/h, "
+        f"top {number(speed.max() * 3.6, '.1f')} km/h |",
+        f"| Peak longitudinal acceleration | {number(summary.get('peak_long_g'), '.2f')} g "
+        "(car frame) |",
+        f"| Peak lateral acceleration | {number(summary.get('peak_lat_g'), '.2f')} g (car frame) |",
+        f"| Capture columns | {len(schema)} of the {len(SCHEMA_COLUMNS)} in the schema, "
+        f"{len(with_data)} with data"
+        + (f"; {len(other)} not in the schema" if other else "")
+        + " |",
+        f"| Derived columns | {len(derived)} |",
         "",
-        "### Per-wheel peak friction-circle utilization",
-        "",
-        "| wheel | peak | mean |",
-        "|---|---:|---:|",
     ]
-    for c in WHEEL_ORDER:
-        col = f"friction_use_{c}"
-        if col in rich.columns:
-            header.append(f"| {c} | {rich[col].max():.3f} | {rich[col].mean():.3f} |")
-    header.append("")
+    if friction:
+        lines += [
+            "### Friction use per wheel",
+            "",
+            "| wheel | peak | mean |",
+            "|---|---:|---:|",
+            *(
+                f"| {w} | {number(s.get('max'), '.3f')} | {number(s.get('mean'), '.3f')} |"
+                for w, s in friction.items()
+            ),
+            "",
+        ]
 
-    body = "\n".join(header) + "\n## Channels\n\n" + "\n".join(s for s, _ in sections)
+    channel_stats: dict[str, dict] = {}
+    lines += ["## Channels of the capture", ""]
+    lines += _tables(rich, list(raw.columns), channel_stats)
+    lines += ["## Channels added by the enrichment", ""]
+    lines += _tables(rich, derived, channel_stats)
 
-    md_path = out / (csv.stem + "_full_report.md")
-    json_path = out / (csv.stem + "_full_report.json")
-    md_path.write_text(body, encoding="utf-8")
-    json_path.write_text(
-        json.dumps(
-            {
-                "source_csv": str(csv.name),
-                "car": car_name,
-                "rows": n_rows,
-                "duration_s": duration_s,
-                "sample_hz": sample_hz,
-                "lap_distance_m": dist_m,
-                "avg_speed_ms": avg_speed,
-                "top_speed_ms": top_speed,
-                "peak_friction_use": max_friction,
-                "raw_columns": coverage_total,
-                "derived_columns_added": n_derived,
-                "channel_stats": all_stats,
-            },
-            indent=2,
-        ),
-        encoding="utf-8",
-    )
-    print(f"Report written: {md_path}")
-    print(f"JSON sidecar:   {json_path}")
+    data = {
+        "source_csv": csv.name,
+        "car": summary.get("car"),
+        "track": summary.get("track"),
+        "rows": len(raw),
+        "duration_s": summary.get("lap_time_s"),
+        "sample_hz": 1.0 / step_s if step_s > 0 else None,
+        "distance_driven_m": summary.get("distance_m"),
+        "track_length_m": track_length,
+        "mean_speed_ms": float(speed.mean()),
+        "top_speed_ms": float(speed.max()),
+        "peak_long_g": summary.get("peak_long_g"),
+        "peak_lat_g": summary.get("peak_lat_g"),
+        "schema_columns": len(SCHEMA_COLUMNS),
+        "capture_columns": len(schema),
+        "capture_columns_with_data": len(with_data),
+        "columns_not_in_schema": other,
+        "derived_columns": len(derived),
+        "peak_friction_use": {w: s.get("max") for w, s in friction.items()},
+        "channel_stats": channel_stats,
+    }
+    return "\n".join(lines) + "\n", data
+
+
+def _json_safe(value):
+    """NaN and infinities are not JSON: write them as null."""
+    if isinstance(value, dict):
+        return {key: _json_safe(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_json_safe(item) for item in value]
+    if isinstance(value, float) and not np.isfinite(value):
+        return None
+    return value
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    ap.add_argument("csv", type=Path, help="lap file of a capture")
+    ap.add_argument("out_dir", type=Path, help="folder the report is written to")
+    args = ap.parse_args(argv)
+    try:
+        text, data = build_report(args.csv)
+        args.out_dir.mkdir(parents=True, exist_ok=True)
+        report = args.out_dir / f"{args.csv.stem}_full_report.md"
+        sidecar = args.out_dir / f"{args.csv.stem}_full_report.json"
+        report.write_text(text, encoding="utf-8", newline="\n")
+        sidecar.write_text(
+            json.dumps(_json_safe(data), indent=2, allow_nan=False) + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+    except (OSError, KeyError, ValueError) as exc:
+        print(f"error: cannot report on {args.csv}: {exc}", file=sys.stderr)
+        return 1
+    print(f"Report: {report}")
+    print(f"Data:   {sidecar}")
     return 0
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 3:
-        print("usage: full_lap_report.py <input.csv> <out_dir>", file=sys.stderr)
-        sys.exit(2)
-    sys.exit(main(sys.argv[1], sys.argv[2]))
+    sys.exit(main())
