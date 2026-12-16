@@ -145,10 +145,10 @@ _FOCUS_BY_SUFFIX_ES: tuple[tuple[str, tuple[str, str]], ...] = (
     (
         "_slip_ratio",
         (
-            "Ingeniero: identifica dónde cada eje supera el slip óptimo en"
+            "Ingeniero: identifica dónde cada eje supera el deslizamiento óptimo en"
             " frenada/tracción para ajustar reparto, diferencial y mapas.",
             "Piloto: busca una suelta de freno y una apertura de gas limpias"
-            " para mantener el slip en zona productiva.",
+            " para mantener el deslizamiento en su zona útil.",
         ),
     ),
     (
@@ -157,7 +157,7 @@ _FOCUS_BY_SUFFIX_ES: tuple[tuple[str, tuple[str, str]], ...] = (
             "Ingeniero: compara demanda de deriva delante/detrás para localizar"
             " subviraje/sobreviraje por fase de curva.",
             "Piloto: evita pedir más volante cuando el neumático ya desliza;"
-            " prioriza el timing de rotación.",
+            " da prioridad al momento de la rotación.",
         ),
     ),
     (
@@ -204,7 +204,7 @@ _FOCUS_BY_PATTERN_ES: tuple[tuple[str, tuple[str, str]], ...] = (
         "friction_use_",
         (
             "Ingeniero: localiza qué rueda satura primero y redistribuye"
-            " carga/agarre con setup antes de corregir al piloto.",
+            " carga/agarre con los reglajes antes de corregir al piloto.",
             "Piloto: si una rueda satura pronto, retrasa el pico de mando y"
             " endereza más antes de gas a fondo.",
         ),
@@ -256,8 +256,8 @@ _FOCUS_BY_GROUP_EN: dict[str, tuple[str, str]] = {
 }
 _FOCUS_BY_GROUP_ES: dict[str, tuple[str, str]] = {
     "Driver": (
-        "Ingeniero: compara timing y suavidad de mandos curva a curva"
-        " para explicar deltas de vuelta.",
+        "Ingeniero: compara el momento y la suavidad de los mandos curva a"
+        " curva para explicar las diferencias de tiempo.",
         "Piloto: prioriza trazas repetibles frente a picos aislados;"
         " el ritmo llega por consistencia.",
     ),
@@ -266,7 +266,7 @@ _FOCUS_BY_GROUP_ES: dict[str, tuple[str, str]] = {
         "Piloto: mantén el motor en su banda útil y evita tiempo en limitador que no acelera más.",
     ),
     "Chassis": (
-        "Ingeniero: correlaciona canales inerciales con cambios de setup"
+        "Ingeniero: correlaciona canales inerciales con cambios de reglajes"
         " para aislar balance y plataforma.",
         "Piloto: identifica dónde rota y dónde empuja para ajustar"
         " velocidad de entrada y liberación.",
@@ -277,14 +277,14 @@ _FOCUS_BY_GROUP_ES: dict[str, tuple[str, str]] = {
         "Piloto: un uso más limpio de piano y volante preserva apoyo y tracción de salida.",
     ),
     "Tyre": (
-        "Ingeniero: vigila saturación, deriva térmica y equilibrio de"
+        "Ingeniero: vigila saturación, tendencia térmica y equilibrio de"
         " fuerzas para sostener agarre pico en el stint.",
-        "Piloto: evita sobreconducir fuera de la ventana de slip pico;"
+        "Piloto: evita forzar el neumático más allá del deslizamiento de máximo agarre;"
         " la suavidad conserva neumático y ritmo.",
     ),
     "Track": (
         "Ingeniero: segmenta rendimiento por curvatura/pendiente/radio"
-        " para enfocar setup y desarrollo.",
+        " para enfocar reglajes y desarrollos.",
         "Piloto: usa la geometría para fijar referencias consistentes de entrada, ápice y salida.",
     ),
 }
