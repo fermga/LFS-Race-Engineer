@@ -53,7 +53,7 @@ def test_dock_constructs_empty(qapp):
     try:
         assert dock._axis_kind == "distance"
         assert dock._loaded_laps == {}
-        assert dock._anchor_map is None
+        assert dock._anchor_trace is None
         assert dock._overlay_visible is True
         assert 0.0 <= dock._overlay_opacity <= 1.0
     finally:

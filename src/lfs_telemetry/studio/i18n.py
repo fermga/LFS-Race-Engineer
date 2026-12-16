@@ -568,6 +568,49 @@ _ES: dict[str, str] = {
     "Roll compliance": "Flexibilidad al balanceo",
     "Pitch compliance": "Flexibilidad al cabeceo",
     "Lockup": "Bloqueo",
+    # --- Track map dock -----------------------------------------------
+    "AI line not drawn: no LFS folder is set (Tools → Configure LFS…).": "Línea de la IA "
+    "no dibujada: no hay carpeta de LFS configurada (Herramientas → Configurar LFS…).",
+    "AI line not drawn: there is no {file} in {folder}.": "Línea de la IA no dibujada: no "
+    "existe {file} en {folder}.",
+    "AI line not drawn: {error}": "Línea de la IA no dibujada: {error}",
+    "AI line of {car}": "línea de la IA del {car}",
+    "Legend": "Leyenda",
+    "Track picture not shown: {file} could not be read.": "Imagen del circuito no mostrada: no "
+    "se pudo leer {file}.",
+    "cursor": "cursor",
+    "laps in the colours of the selection": "vueltas con los colores de la selección",
+    "reference line": "línea de referencia",
+    "slowest tenth of the reference line": "décima parte más lenta de la línea de referencia",
+    "the files hold no path": "los archivos no contienen ningún trazado",
+    # --- Elevation dock -----------------------------------------------
+    "No track geometry for {track}: only the laps are drawn.": "No hay geometría del "
+    "trazado {track}: solo se dibujan las vueltas.",
+    "Orange triangles: blind crests (less than {metres} m of road in sight).": "Triángulos "
+    "naranjas: cambios de rasante (menos de {metres} m de pista a la vista).",
+    "Terrain off: no LFS folder is set (Tools → Configure LFS…), so the "
+    "SMX mesh of {name} cannot be looked for.": "Terreno desactivado: no hay carpeta de LFS "
+    "configurada (Herramientas → Configurar LFS…), así que no se puede buscar la "
+    "malla SMX de {name}.",
+    "Terrain off: no SMX mesh of {name} in {folder}. LFS does not install "
+    "these files: they are a separate download (lfs.net, Programmer, SMX "
+    "meshes) to unpack into that folder.": "Terreno desactivado: no hay malla SMX de {name} en "
+    "{folder}. LFS no instala estos archivos: son una descarga aparte (lfs.net, Programmer, "
+    "SMX meshes) que se descomprime en esa carpeta.",
+    "Terrain off: {file} could not be read ({error}).": "Terreno desactivado: no se pudo leer "
+    "{file} ({error}).",
+    "Terrain off: {file} has nothing along {track}.": "Terreno desactivado: {file} no contiene "
+    "nada a lo largo de {track}.",
+    "Terrain, surface and banking from {file}.": "Terreno, superficie y peralte tomados de {file}.",
+    "The capture does not say which track it is: only the laps are drawn.": "La captura no "
+    "indica el circuito: solo se dibujan las vueltas.",
+    "Z [m]": "Z [m]",
+    "banking [deg]": "peralte [°]",
+    "lap position [m]": "posición en la vuelta [m]",
+    "{name} cannot be drawn: {error}": "{name} no se puede dibujar: {error}",
+    "{name} has no height data.": "{name} no tiene datos de altura.",
+    "{name} has no lap position, so it has no place on this axis.": "{name} no tiene posición "
+    "en la vuelta, así que no se puede situar en este eje.",
     # --- Setup editor tab --------------------------------------------
     "Select a lap on the left to load the car's garage.": "Selecciona una vuelta a la izquierda para cargar el garaje "
     "del coche.",

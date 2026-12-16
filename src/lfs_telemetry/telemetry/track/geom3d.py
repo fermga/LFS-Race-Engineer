@@ -47,6 +47,8 @@ __all__ = [
     "SURFACE_INDEX",
     "CheckpointGeom",
     "CorridorHeightmap",
+    "RoadSurface",
+    "TerrainProfile",
     "apex_visibility_distance",
     "classify_surface",
     "compute_banking_profile",
@@ -55,7 +57,9 @@ __all__ = [
     "enrich_profile_with_smx",
     "extract_checkpoint_geometry",
     "kerb_mask_along",
+    "road_banking_profile",
     "surface_distribution_along",
+    "terrain_profile",
 ]
 
 # ---------------------------------------------------------------------------
@@ -182,6 +186,16 @@ def compute_banking_profile(
     Banking = transverse slope of the asphalt cross-section, signed so
     that positive values mean the surface tilts up toward LFS-right
     (the same sign convention as PTH ``drive_right`` offsets).
+
+    .. note::
+       On the official meshes this fit is often wrong, because the
+       classifier calls every grey vertex asphalt and walls, kerb bases
+       and buildings are grey too: one wall in the slab turns a 2 degree
+       cross slope into a 60 degree one. It gives more than 15 degrees
+       at 5 to 64 stations of a lap and up to 85 degrees, with or
+       without the height gate. :func:`road_banking_profile` reads the
+       slope from the road triangles under the path instead and has
+       neither problem.
 
     Parameters
     ----------
@@ -599,6 +613,20 @@ def compute_barrier_offsets(
     (e.g. tyre stacks) the returned value is conservative — it stops
     at the grass edge — which is exactly what a driver perceives as
     "track width".
+
+    .. warning::
+       The scan needs a vertex within ``sample_radius_m`` of every
+       sample, i.e. a mesh whose surfaces are finely tessellated. The
+       official SMX meshes are not: their road is made of large
+       triangles with vertices only at the corners. On them this
+       function measures the spacing of the vertices, not the road: the
+       median width it finds (left + right) is 1.0 to 2.5 m on tracks
+       whose PTH says 12 to 21 m, and one side or the other reads less
+       than 4 m at 95 to 100 % of the stations. An exact answer needs
+       the triangles (the width of the drivable triangles cut by each
+       cross-section agrees with the PTH drive limits within 2 m at 60
+       to 85 % of the stations). The Studio elevation dock no longer
+       draws the result of this function for that reason.
     """
     n = centreline_xy.shape[0]
     left = np.full(n, max_search_m, dtype=np.float64)
@@ -743,6 +771,329 @@ def apex_visibility_distance(
             dist = np.where(open_end, max_lookahead_m, dist)
         out[i0:i1] = dist
     return out
+
+
+# ---------------------------------------------------------------------------
+# The road surface as triangles
+# ---------------------------------------------------------------------------
+
+#: A triangle is taken for the road under a point when its height there is
+#: within ``allowance + cross_slope * |lateral offset|`` of the road height
+#: expected from the path. 0.45 is a 24 degree bank; the steepest one in
+#: the official meshes, the Kyoto oval, is 17 degrees.
+_ROAD_HEIGHT_ALLOWANCE_M = 1.5
+_ROAD_MAX_CROSS_SLOPE = 0.45
+
+
+class RoadSurface:
+    """The road triangles of a mesh, indexed to answer "what is under this point?".
+
+    Only the triangles whose three vertices are of the ``surfaces``
+    classes are kept. Unlike the vertex cloud, a triangle says what the
+    surface does between its corners, which matters on the official
+    meshes: their road is made of triangles many metres across.
+
+    Build it once per mesh; :meth:`plane_under` can then be asked for any
+    number of points.
+    """
+
+    def __init__(
+        self,
+        mesh: SmxMesh,
+        classes: np.ndarray | None = None,
+        *,
+        surfaces: tuple[str, ...] = ("asphalt",),
+    ) -> None:
+        from scipy.spatial import cKDTree
+
+        if classes is None:
+            classes = classify_surface(mesh)
+        wanted = np.isin(classes, [SURFACE_INDEX[name] for name in surfaces])
+        tri = mesh.triangles
+        if tri.size and wanted.size:
+            tri = tri[wanted[tri].all(axis=1)]
+        else:
+            tri = np.empty((0, 3), dtype=np.int64)
+        corners = mesh.vertices[tri] if tri.size else np.empty((0, 3, 3))
+        # A triangle seen edge-on from above (a wall) covers no ground.
+        edge1 = corners[:, 1] - corners[:, 0]
+        edge2 = corners[:, 2] - corners[:, 0]
+        normal = np.cross(edge1, edge2)
+        flat = np.abs(normal[:, 2]) > 1e-9
+        self._corners = corners[flat]
+        self._normal = normal[flat]
+        xy = self._corners[:, :, :2]
+        centroid = xy.mean(axis=1) if xy.size else np.empty((0, 2))
+        radius = (
+            np.linalg.norm(xy - centroid[:, None, :], axis=2).max(axis=1)
+            if xy.size
+            else np.empty(0)
+        )
+        # The tree finds a triangle by its centroid, so the search radius
+        # must cover the largest triangle; a handful of huge ones would
+        # make every search slow, so those are checked for every point.
+        self._reach = float(np.percentile(radius, 99.0)) if radius.size else 0.0
+        self._huge = np.flatnonzero(radius > self._reach)
+        self._tree = cKDTree(centroid) if centroid.shape[0] else None
+
+    @property
+    def num_triangles(self) -> int:
+        return int(self._corners.shape[0])
+
+    def plane_under(
+        self,
+        xy: np.ndarray,
+        z_ref: np.ndarray,
+        z_tolerance_m: np.ndarray | float,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Height and normal of the road triangle under each point.
+
+        ``xy`` is ``(M, 2)``. Where several triangles lie over one another
+        (a bridge, an underpass) the one whose height at the point is
+        nearest to ``z_ref`` is taken, and none at all when that is further
+        than ``z_tolerance_m``. Returns ``(z, normal)`` of shapes ``(M,)``
+        and ``(M, 3)``, NaN where no road triangle is under the point.
+        """
+        points = np.asarray(xy, dtype=float).reshape(-1, 2)
+        m = points.shape[0]
+        z_out = np.full(m, np.nan)
+        n_out = np.full((m, 3), np.nan)
+        ref = np.broadcast_to(np.asarray(z_ref, dtype=float), (m,))
+        tol = np.broadcast_to(np.asarray(z_tolerance_m, dtype=float), (m,))
+        usable = np.flatnonzero(np.isfinite(points).all(axis=1) & np.isfinite(ref))
+        if self._tree is None or usable.size == 0:
+            return z_out, n_out
+        # A few hundred points at a time keeps the work arrays small.
+        for start in range(0, usable.size, 256):
+            rows = usable[start : start + 256]
+            hits = self._tree.query_ball_point(points[rows], self._reach)
+            counts = np.fromiter((len(h) for h in hits), dtype=np.int64, count=rows.size)
+            near = np.fromiter(
+                (t for h in hits for t in h), dtype=np.int64, count=int(counts.sum())
+            )
+            owner = np.repeat(np.arange(rows.size), counts)
+            if self._huge.size:
+                near = np.concatenate((near, np.tile(self._huge, rows.size)))
+                owner = np.concatenate((owner, np.repeat(np.arange(rows.size), self._huge.size)))
+            if near.size == 0:
+                continue
+            a = self._corners[near, 0]
+            v0 = self._corners[near, 1] - a
+            v1 = self._corners[near, 2] - a
+            v2 = points[rows][owner] - a[:, :2]
+            d00 = v0[:, 0] * v0[:, 0] + v0[:, 1] * v0[:, 1]
+            d01 = v0[:, 0] * v1[:, 0] + v0[:, 1] * v1[:, 1]
+            d11 = v1[:, 0] * v1[:, 0] + v1[:, 1] * v1[:, 1]
+            d20 = v2[:, 0] * v0[:, 0] + v2[:, 1] * v0[:, 1]
+            d21 = v2[:, 0] * v1[:, 0] + v2[:, 1] * v1[:, 1]
+            det = d00 * d11 - d01 * d01
+            det = np.where(np.abs(det) > 1e-12, det, np.nan)
+            u = (d11 * d20 - d01 * d21) / det
+            w = (d00 * d21 - d01 * d20) / det
+            with np.errstate(invalid="ignore"):
+                inside = (u >= -1e-9) & (w >= -1e-9) & (u + w <= 1.0 + 1e-9)
+            if not inside.any():
+                continue
+            near, owner, u, w = near[inside], owner[inside], u[inside], w[inside]
+            height = a[inside, 2] + u * v0[inside, 2] + w * v1[inside, 2]
+            off = np.abs(height - ref[rows][owner])
+            # Per point: the triangle nearest in height to the reference.
+            order = np.lexsort((off, owner))
+            first = np.concatenate(([True], owner[order][1:] != owner[order][:-1]))
+            best = order[first]
+            ok = off[best] <= tol[rows][owner[best]]
+            target = rows[owner[best][ok]]
+            z_out[target] = height[best][ok]
+            n_out[target] = self._normal[near[best][ok]]
+        return z_out, n_out
+
+
+def road_banking_profile(
+    centreline_xyz: np.ndarray,
+    mesh: SmxMesh,
+    classes: np.ndarray | None = None,
+    *,
+    road: RoadSurface | None = None,
+    probe_offsets_m: tuple[float, ...] = (-3.0, 0.0, 3.0),
+    road_datum_m: float | None = None,
+) -> np.ndarray:
+    """Banking angle (rad) per station, from the road triangles under the path.
+
+    At each station the road surface is probed at ``probe_offsets_m``
+    across the track (metres, positive to the right). The triangle under
+    each probe gives the slope of the road in the cross direction there;
+    the banking of the station is the median of the probes that found
+    road. Positive = the surface rises toward the right, like
+    :func:`compute_banking_profile`.
+
+    The heights of the centreline are needed (``centreline_xyz`` is
+    ``(N, 3)``): they say which level is the road where a bridge or an
+    underpass puts two over one another. Stations with no road triangle
+    under any probe, or without a height, return NaN.
+
+    Measured on the seven official meshes: a value at 97 to 100 % of the
+    stations (the vertex fit of :func:`compute_banking_profile` manages
+    50 to 75 %), never more than 6.3 degrees on the six road circuits
+    tried, and 17.3 degrees at most on the Kyoto oval, which is banked.
+
+    ``road`` is the :class:`RoadSurface` of the mesh when the caller
+    already has it, and ``road_datum_m`` the height of the asphalt
+    relative to the path when the caller already measured it (see
+    :func:`~lfs_telemetry.telemetry.track.smx.estimate_height_datum`).
+    """
+    centre = np.asarray(centreline_xyz, dtype=float)
+    n = centre.shape[0]
+    out = np.full(n, np.nan)
+    if n == 0 or centre.shape[1] < 3 or mesh.vertices.size == 0:
+        return out
+    if classes is None:
+        classes = classify_surface(mesh)
+    if road is None:
+        road = RoadSurface(mesh, classes)
+    if road.num_triangles == 0:
+        return out
+    # Height of the road relative to the path (the path runs above it).
+    datum = road_datum_m
+    if datum is None:
+        datum = estimate_height_datum(mesh.vertices[classes == SURFACE_INDEX["asphalt"]], centre)
+    if not np.isfinite(datum):
+        return out
+    tangents = _centreline_tangents(centre[:, :2])
+    right = np.column_stack((tangents[:, 1], -tangents[:, 0]))
+    slopes = np.full((n, len(probe_offsets_m)), np.nan)
+    for k, offset in enumerate(probe_offsets_m):
+        tolerance = _ROAD_HEIGHT_ALLOWANCE_M + _ROAD_MAX_CROSS_SLOPE * abs(float(offset))
+        _z, normal = road.plane_under(
+            centre[:, :2] + right * float(offset), centre[:, 2] + datum, tolerance
+        )
+        # Slope of the plane along the cross direction: -(n . right) / n_z.
+        with np.errstate(invalid="ignore", divide="ignore"):
+            slopes[:, k] = -(normal[:, 0] * right[:, 0] + normal[:, 1] * right[:, 1]) / normal[:, 2]
+    found = np.isfinite(slopes).any(axis=1)
+    out[found] = np.arctan(np.nanmedian(slopes[found], axis=1))
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Terrain along a path (what the Studio elevation dock draws)
+# ---------------------------------------------------------------------------
+
+
+@dataclass(slots=True, frozen=True)
+class TerrainProfile:
+    """What a mesh shows around a path, station by station.
+
+    Built by :func:`terrain_profile`. Every array has one value per
+    station of the path it was computed for; it depends on the path and
+    the mesh only, never on a lap.
+    """
+
+    s_m: np.ndarray  # (N,) position of each station along the path
+    z_lo_m: np.ndarray  # (N,) lowest mesh vertex near the station; NaN = none
+    z_hi_m: np.ndarray  # (N,) highest
+    surface: np.ndarray  # (N,) int16 index into SURFACE_CLASSES; -1 = no vertex near
+    banking_rad: np.ndarray  # (N,) cross slope of the road, + = rising to the right
+    #: Median height of the mesh relative to the path (the path of LFS 0.8
+    #: runs 0.5 m or 2.5 m above the official meshes); NaN when unknown.
+    height_datum_m: float = float("nan")
+
+    @property
+    def has_terrain(self) -> bool:
+        """The mesh has something near at least one station."""
+        return bool(np.isfinite(self.z_lo_m).any())
+
+
+def terrain_profile(
+    centreline_xyz: np.ndarray,
+    s: np.ndarray,
+    mesh: SmxMesh,
+    classes: np.ndarray | None = None,
+    *,
+    road: RoadSurface | None = None,
+    band_half_width_m: float = 25.0,
+    surface_half_width_m: float = 15.0,
+) -> TerrainProfile:
+    """Terrain band, commonest surface and banking along a path.
+
+    ``centreline_xyz`` are the ``(N, 3)`` stations of the path (the nodes
+    of a track) and ``s`` their positions along it.
+
+    * the **band** is the lowest and highest mesh vertex among those
+      nearest to each station, within ``band_half_width_m``: the
+      silhouette of whatever is around the road there;
+    * the **surface** is the commonest surface class within
+      ``surface_half_width_m``;
+    * the **banking** is the cross slope of the road triangles under the
+      path (:func:`road_banking_profile`).
+
+    ``classes`` and ``road`` are the :func:`classify_surface` result and
+    the :class:`RoadSurface` of the mesh, when the caller keeps them.
+
+    The optional height gate of
+    :func:`~lfs_telemetry.telemetry.track.smx.elevation_envelope` is
+    deliberately not used for the band. The band is meant to show
+    everything around the road, banks and bridges included, and on the
+    official meshes no window keeps the banks while leaving out the other
+    levels: the terrain within 25 m rises up to 13 m above and drops 10 m
+    below the path at Fern Bay, more than the 5.5 m and 8.6 m at which
+    roads pass under the track at Westhill and Kyoto. The banking does not
+    need a gate: it takes the triangle nearest in height to the path.
+    """
+    centre = np.asarray(centreline_xyz, dtype=float)
+    stations = np.asarray(s, dtype=float)
+    if centre.ndim != 2 or centre.shape[1] < 3 or centre.shape[0] != stations.shape[0]:
+        raise ValueError("centreline_xyz must be (N, 3) with one position s per station")
+    n = stations.shape[0]
+    if classes is None:
+        classes = classify_surface(mesh)
+    empty = TerrainProfile(
+        s_m=stations,
+        z_lo_m=np.full(n, np.nan),
+        z_hi_m=np.full(n, np.nan),
+        surface=np.full(n, -1, dtype=np.int16),
+        banking_rad=np.full(n, np.nan),
+    )
+    vertices = mesh.vertices
+    if n == 0 or vertices.shape[0] == 0 or not np.isfinite(centre[:, :2]).all():
+        return empty
+
+    # One search gives the station nearest to every vertex; the band, the
+    # surface and the height datum are all read off it.
+    station, distance = _nearest_station_index(centre[:, :2], vertices[:, :2])
+    vertex_z = vertices[:, 2]
+
+    in_band = distance <= band_half_width_m
+    lowest = np.full(n, np.inf)
+    highest = np.full(n, -np.inf)
+    np.minimum.at(lowest, station[in_band], vertex_z[in_band])
+    np.maximum.at(highest, station[in_band], vertex_z[in_band])
+    touched = np.isfinite(lowest)
+    z_lo = np.where(touched, lowest, np.nan)
+    z_hi = np.where(touched, highest, np.nan)
+
+    near = distance <= surface_half_width_m
+    counts = np.zeros((n, len(SURFACE_CLASSES)), dtype=np.int64)
+    np.add.at(counts, (station[near], classes[near].astype(np.int64)), 1)
+    surface = np.full(n, -1, dtype=np.int16)
+    seen = counts.sum(axis=1) > 0
+    surface[seen] = counts[seen].argmax(axis=1).astype(np.int16)
+
+    # Height of the mesh, and of its asphalt, relative to the path: from
+    # the vertices within 3 m of it in plan, as estimate_height_datum does.
+    above_path = vertex_z - centre[station, 2]
+    beside = (distance <= 3.0) & np.isfinite(above_path)
+    datum = float(np.median(above_path[beside])) if beside.any() else float("nan")
+    on_road = beside & (classes == SURFACE_INDEX["asphalt"])
+    road_datum = float(np.median(above_path[on_road])) if on_road.any() else float("nan")
+
+    return TerrainProfile(
+        s_m=stations,
+        z_lo_m=z_lo,
+        z_hi_m=z_hi,
+        surface=surface,
+        banking_rad=road_banking_profile(centre, mesh, classes, road=road, road_datum_m=road_datum),
+        height_datum_m=datum,
+    )
 
 
 # ---------------------------------------------------------------------------

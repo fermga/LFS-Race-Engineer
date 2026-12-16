@@ -1,10 +1,11 @@
 {
-  "AS": { "fill_fraction": 0.60, "flip_y": true },
-  "AU": { "fill_fraction": 0.55, "flip_y": true },
-  "BL": { "fill_fraction": 0.60, "flip_y": true },
-  "FE": { "fill_fraction": 0.60, "flip_y": true },
-  "KY": { "fill_fraction": 0.60, "flip_y": true },
-  "RO": { "fill_fraction": 0.60, "flip_y": true },
-  "SO": { "fill_fraction": 0.60, "flip_y": true },
-  "WE": { "fill_fraction": 0.60, "flip_y": true }
+  "_about": "Where each bundled picture assets/tracks/<ENV>.webp lies in LFS world coordinates. scale = metres per pixel; dx_m, dy_m = world position of the centre of the picture; flip_y = the first row of the picture is its northern edge. Measured by registering the paths of every configuration against the asphalt of each picture (see lfs_telemetry/telemetry/track/overlay.py): all eight are 1 m per pixel, centred on the world origin. tests/test_track_overlay_placement.py checks these values against the pictures.",
+  "AS": { "scale": 1.0, "dx_m": 0.0, "dy_m": 0.0, "flip_y": true },
+  "AU": { "scale": 1.0, "dx_m": 0.0, "dy_m": 0.0, "flip_y": true },
+  "BL": { "scale": 1.0, "dx_m": 0.0, "dy_m": 0.0, "flip_y": true },
+  "FE": { "scale": 1.0, "dx_m": 0.0, "dy_m": 0.0, "flip_y": true },
+  "KY": { "scale": 1.0, "dx_m": 0.0, "dy_m": 0.0, "flip_y": true },
+  "RO": { "scale": 1.0, "dx_m": 0.0, "dy_m": 0.0, "flip_y": true },
+  "SO": { "scale": 1.0, "dx_m": 0.0, "dy_m": 0.0, "flip_y": true },
+  "WE": { "scale": 1.0, "dx_m": 0.0, "dy_m": 0.0, "flip_y": true }
 }

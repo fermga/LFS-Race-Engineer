@@ -2,20 +2,26 @@
 
 Subscribes to:
 
-* ``laps_selected``  → rebuilds the track outline using the first lap.
-* ``cursor_moved``   → moves the cursor dot to ``(x, y)`` at that
-  distance along the racing line.
+* ``laps_selected``  → draws the path of every selected lap.
+* ``cursor_moved``   → moves the cursor dot to where the first selected
+  lap was at that lap position (see
+  :class:`lfs_telemetry.telemetry.track_map.LapTrace`).
 * ``cursor_left``    → hides the cursor dot.
 * ``x_axis_changed`` → tracks distance vs time mode; the cursor dot is
-  only drawn in distance mode (time → distance mapping per-lap is
-  expensive and ambiguous).
+  only drawn in distance mode.
+
+Under the laps it draws what belongs to the track: the picture of the
+environment, the reference line of the bundled racing-line table and,
+when the LFS folder is known, the line the LFS AI drives with the car of
+the lap (``data/knw/<TRACK>_<CAR>.knw``). The legend names what is drawn
+and says why a layer is missing.
 
 Renders with ``pyqtgraph`` so panning/zoom comes for free.
 """
 
 from __future__ import annotations
 
-import sys
+import logging
 from dataclasses import replace
 from pathlib import Path
 
@@ -41,22 +47,37 @@ from PySide6.QtWidgets import (
 )
 
 from ...telemetry import LapTelemetry
+from ...telemetry.track.loader import find_racing_line_csv
 from ...telemetry.track.overlay import (
     DEFAULT_CALIBRATION,
     OverlayCalibration,
     OverlayExtent,
-    compute_overlay_extent,
     compute_overlay_extent_for_image,
     find_overlay_image,
+    load_bundled_calibrations,
     load_overlay_calibrations,
     save_user_overlay_calibration,
     track_to_environment,
 )
-from ...telemetry.track_map import TrackMap
+from ...telemetry.track_map import AXIS_DISTANCE, LapTrace, lap_trace
+from ..i18n import tr
 from ..models import LapLoader
 from ..signals import SignalBus
 from ..theme import CURSOR_COLOR, MUTED_COLOR, TEXT_COLOR, trace_color
 from .racing_line_loader import RacingLine, load_racing_line
+
+_LOG = logging.getLogger(__name__)
+
+#: Colours of the layers that belong to the track (also used by the legend).
+_IDEAL_LINE_COLOR = "#ffffff"
+_KNW_LINE_COLOR = "#ffd166"
+_APEX_COLOR = "#ff5d6c"
+
+
+def _file_stamp(path: Path) -> tuple[int, int]:
+    """Date and size of ``path``: changes when the file does (raises if absent)."""
+    st = path.stat()
+    return st.st_mtime_ns, st.st_size
 
 
 class TrackMapDock(QWidget):
@@ -71,10 +92,11 @@ class TrackMapDock(QWidget):
         super().__init__(parent)
         self._loader = loader
         self._signals = signals
-        self._axis_kind = "distance"
-        self._maps: dict[Path, TrackMap] = {}
+        self._axis_kind = AXIS_DISTANCE
+        self._selection_order: list[Path] = []
+        self._traces: dict[Path, LapTrace] = {}
         self._loaded_laps: dict[Path, LapTelemetry] = {}
-        self._anchor_map: TrackMap | None = None  # for cursor dot
+        self._anchor_trace: LapTrace | None = None  # for cursor dot
 
         self._plot = pg.PlotWidget(self)
         self._plot.setBackground(None)  # inherit dark theme
@@ -111,14 +133,13 @@ class TrackMapDock(QWidget):
             " font-size: 11px;"
             "}"
         )
-        self._legend.setText(
-            "<b>Legend</b> · "
-            "<span style='color:#6ab0ff'>●</span> cursor · "
-            "<span style='color:#ffffff'>╌╌</span> ideal line · "
-            "<span style='color:#ffd166'>···</span> KNW AI line · "
-            "<span style='color:#ff5d6c'>●</span> apex/slowest decile · "
-            "lap traces: selected-lap colors"
-        )
+        # Why the AI line of the current track and car is not drawn ("" when
+        # it is, or when there is nothing to draw it for).
+        self._knw_problem: str = ""
+        # Why the picture of the current environment is not shown ("" when
+        # it is, or when there is none to show).
+        self._overlay_problem: str = ""
+        self._legend_plain: str = ""
 
         # Per-lap polyline items, keyed by capture path.
         self._lines: dict[Path, pg.PlotDataItem] = {}
@@ -129,16 +150,17 @@ class TrackMapDock(QWidget):
         self._rline_cache: dict[str, RacingLine | None] = {}
         self._current_track: str | None = None
 
-        # Per-car KNW AI line overlay.
+        # Per-car KNW AI line overlay. The cache is keyed by the two files
+        # and their dates: nothing is remembered about files that are not
+        # there, so an LFS folder set later is found.
         self._knw_item: pg.PlotDataItem | None = None
-        self._knw_cache: dict[tuple, np.ndarray | None] = {}
+        self._knw_cache: dict[tuple, np.ndarray] = {}
         self._current_car: str | None = None
 
         # Track-map TIF overlay (per-environment top-down image).
         self._overlay_item: pg.ImageItem | None = None
         self._overlay_calibrations: dict[str, OverlayCalibration] = load_overlay_calibrations()
         self._overlay_image_cache: dict[Path, np.ndarray | None] = {}
-        self._overlay_extent_cache: dict[str, OverlayExtent | None] = {}
         self._overlay_visible: bool = True
         self._overlay_opacity: float = 0.35
         self._current_env: str | None = None
@@ -187,9 +209,6 @@ class TrackMapDock(QWidget):
         self._playback_loop: bool = False
         self._playback_axis_kind_before: str | None = None
         self._anchor_path: Path | None = None
-        # Per-lap monotone (time_s, distance_m) arrays for time→dist
-        # interpolation. Populated from raw on lap-load.
-        self._lap_t_d: dict[Path, tuple[np.ndarray, np.ndarray]] = {}
         # Ghost dots for non-anchor selected laps, keyed by capture path.
         self._ghost_dots: dict[Path, pg.ScatterPlotItem] = {}
 
@@ -299,6 +318,8 @@ class TrackMapDock(QWidget):
         layout.addLayout(replay_row)
         layout.addWidget(self._legend)
 
+        self._update_legend()
+
         signals.laps_selected.connect(self._on_laps_selected)
         signals.cursor_moved.connect(self._on_cursor_moved)
         signals.cursor_left.connect(self._on_cursor_left)
@@ -311,34 +332,17 @@ class TrackMapDock(QWidget):
 
     def _on_lap_loaded(self, path: Path, lap: LapTelemetry) -> None:
         path = Path(path)
-        if path not in getattr(self, "_selection_order", []):
+        if path not in self._selection_order:
             return
         self._loaded_laps[path] = lap
         try:
-            tmap = TrackMap.from_lap(lap)
-        except (ValueError, KeyError, AttributeError):
-            # Lap is missing required telemetry columns or has bad data.
-            return
-        self._maps[path] = tmap
-        # Cache (t_s, distance_m) for playback. Both columns exist in
-        # every schema version since 1.0; if either is missing or the
-        # lap is too short, leave the entry out — playback will simply
-        # ignore that lap.
-        try:
-            df = lap.raw
-            if "time_ms" in df.columns and "current_lap_dist_m" in df.columns and len(df) >= 2:
-                t_ms = np.asarray(df["time_ms"], dtype=float)
-                d_m = np.asarray(df["current_lap_dist_m"], dtype=float)
-                mask = np.isfinite(t_ms) & np.isfinite(d_m)
-                if mask.sum() >= 2:
-                    t_s = (t_ms[mask] - t_ms[mask][0]) / 1000.0
-                    d = d_m[mask]
-                    # Force monotone t_s (sorted by time).
-                    order = np.argsort(t_s)
-                    self._lap_t_d[path] = (t_s[order], d[order])
-        except (KeyError, ValueError, AttributeError, IndexError):
-            # Missing/short t/distance columns — skip caching for this lap.
-            pass
+            trace = lap_trace(lap)
+        except Exception:
+            # Whatever is wrong with this file, the other laps are still drawn.
+            _LOG.exception("track map: %s cannot be drawn", path.name)
+            self._traces.pop(path, None)
+        else:
+            self._traces[path] = trace
         self._redraw()
         self._refresh_replay_ui()
 
@@ -347,18 +351,15 @@ class TrackMapDock(QWidget):
     # ------------------------------------------------------------------
 
     def _on_laps_selected(self, paths: list[Path]) -> None:
-        wanted = {Path(p) for p in paths}
-        # Drop maps for laps no longer selected.
-        for p in list(self._maps):
-            if p not in wanted:
-                self._maps.pop(p, None)
-                self._loaded_laps.pop(p, None)
-                self._lap_t_d.pop(p, None)
-                ghost = self._ghost_dots.pop(p, None)
-                if ghost is not None:
-                    self._plot.removeItem(ghost)
         # Track lap order so the first selected becomes the anchor.
         self._selection_order = [Path(p) for p in paths]
+        wanted = set(self._selection_order)
+        # Drop everything kept for laps no longer selected.
+        for store in (self._traces, self._loaded_laps):
+            for p in [p for p in store if p not in wanted]:
+                store.pop(p, None)
+        for p in [p for p in self._ghost_dots if p not in wanted]:
+            self._plot.removeItem(self._ghost_dots.pop(p))
         # Selection changed → reset playback so the slider/label reflect
         # the new anchor lap and ghosts vanish until the user replays.
         self._stop_playback(restore_axis=False)
@@ -366,22 +367,14 @@ class TrackMapDock(QWidget):
         self._refresh_replay_ui()
 
     def _on_cursor_moved(self, x: float) -> None:
-        if self._anchor_map is None or self._axis_kind != "distance":
+        trace = self._anchor_trace
+        if trace is None or self._axis_kind != AXIS_DISTANCE:
             self._dot.hide()
             return
-        d_arr = self._anchor_map.distance_m
-        if d_arr.size < 2:
+        xm, ym = trace.xy_at_time(trace.time_at(AXIS_DISTANCE, float(x)))
+        if not (np.isfinite(xm) and np.isfinite(ym)):
+            self._dot.hide()
             return
-        # Clamp + nearest neighbour. d_arr is monotonic.
-        x = float(np.clip(x, d_arr[0], d_arr[-1]))
-        i = int(np.searchsorted(d_arr, x))
-        if i >= d_arr.size:
-            i = d_arr.size - 1
-        # Pick the closer of i-1, i.
-        if i > 0 and (x - d_arr[i - 1]) < (d_arr[i] - x):
-            i -= 1
-        xm = float(self._anchor_map.x_m[i])
-        ym = float(self._anchor_map.y_m[i])
         self._dot.setData([xm], [ym])
         self._dot.show()
 
@@ -390,7 +383,7 @@ class TrackMapDock(QWidget):
 
     def _on_axis_changed(self, kind: str) -> None:
         self._axis_kind = kind
-        if kind != "distance":
+        if kind != AXIS_DISTANCE:
             self._dot.hide()
 
     # ------------------------------------------------------------------
@@ -402,22 +395,20 @@ class TrackMapDock(QWidget):
         for line in self._lines.values():
             self._plot.removeItem(line)
         self._lines.clear()
-        order = getattr(self, "_selection_order", list(self._maps))
-        # Anchor = first selected lap that has a map.
-        self._anchor_map = None
+        # Anchor = first selected lap that can be drawn.
+        self._anchor_trace = None
         anchor_path: Path | None = None
-        for path in order:
-            tmap = self._maps.get(path)
-            if tmap is None:
+        for idx, path in enumerate(self._selection_order):
+            trace = self._traces.get(path)
+            if trace is None or not trace.has_xy:
                 continue
-            idx = order.index(path)
-            color = trace_color(idx)
-            pen = QPen(pg.mkColor(color))
+            x, y = trace.outline()
+            pen = QPen(pg.mkColor(trace_color(idx)))
             pen.setWidthF(1.4)
             pen.setCosmetic(True)
             line = pg.PlotDataItem(
-                tmap.x_m,
-                tmap.y_m,
+                x,
+                y,
                 pen=pen,
                 antialias=True,
                 skipFiniteCheck=True,
@@ -425,30 +416,24 @@ class TrackMapDock(QWidget):
             )
             self._plot.addItem(line)
             self._lines[path] = line
-            if self._anchor_map is None:
-                self._anchor_map = tmap
+            if self._anchor_trace is None:
+                self._anchor_trace = trace
                 anchor_path = path
-        if self._anchor_map is None:
+        if self._anchor_trace is None:
             self._dot.hide()
         self._anchor_path = anchor_path
 
-        # Reference racing line overlay (ideal line from precomputed
-        # CSV in racing_lines/<TRACK>_racing.csv, if available).
+        # What belongs to the track of the anchor lap.
         track = None
         car = None
         if anchor_path is not None:
-            lap = self._loaded_laps.get(anchor_path)
-            if lap is not None:
-                try:
-                    track = str(lap.summary.get("track") or "") or None
-                    car = str(lap.summary.get("car") or "") or None
-                except (AttributeError, KeyError, TypeError):
-                    # Old lap summary schema or unexpected type — overlays off.
-                    track = None
-                    car = None
+            summary = getattr(self._loaded_laps.get(anchor_path), "summary", None) or {}
+            track = str(summary.get("track") or "").strip().upper() or None
+            car = str(summary.get("car") or "").strip().upper() or None
         self._render_racing_line(track)
         self._render_knw_line(track, car)
         self._render_track_overlay(track)
+        self._update_legend()
 
         # Re-fit the view to the new geometry.
         self._plot.getViewBox().enableAutoRange()
@@ -460,16 +445,10 @@ class TrackMapDock(QWidget):
 
     def _anchor_duration_s(self) -> float:
         """Lap duration of the anchor lap, or 0 if not playable."""
-        path = self._anchor_path
-        if path is None:
+        trace = self._traces.get(self._anchor_path) if self._anchor_path is not None else None
+        if trace is None or not trace.has_position:
             return 0.0
-        td = self._lap_t_d.get(path)
-        if td is None:
-            return 0.0
-        t_s = td[0]
-        if t_s.size < 2:
-            return 0.0
-        return float(t_s[-1] - t_s[0])
+        return trace.duration_s
 
     def _set_replay_enabled(self, enabled: bool) -> None:
         for w in (
@@ -524,14 +503,12 @@ class TrackMapDock(QWidget):
         self._scrub_slider.blockSignals(False)
 
     def _t_to_distance(self, path: Path, t_s: float) -> float | None:
-        td = self._lap_t_d.get(path)
-        if td is None:
+        """Lap position of the lap ``path`` at elapsed time ``t_s``."""
+        trace = self._traces.get(path)
+        if trace is None or not trace.has_position:
             return None
-        ts, ds = td
-        if ts.size < 2:
-            return None
-        t_clamped = float(np.clip(t_s, ts[0], ts[-1]))
-        return float(np.interp(t_clamped, ts, ds))
+        position = trace.position_at_time(t_s)
+        return position if np.isfinite(position) else None
 
     def _emit_anchor_cursor(self) -> None:
         """Drive the shared cursor signal from current ``_playback_t_s``.
@@ -559,7 +536,7 @@ class TrackMapDock(QWidget):
         own ``(time_ms, current_lap_dist_m)`` mapping, so the dots
         race along the geometry just like a MoTeC overlay replay.
         """
-        order = getattr(self, "_selection_order", [])
+        order = self._selection_order
         if not order or self._anchor_path is None:
             for p, item in list(self._ghost_dots.items()):
                 self._plot.removeItem(item)
@@ -569,22 +546,13 @@ class TrackMapDock(QWidget):
         for idx, path in enumerate(order):
             if path == self._anchor_path:
                 continue
-            tmap = self._maps.get(path)
-            d = self._t_to_distance(path, self._playback_t_s)
-            if tmap is None or d is None or tmap.distance_m.size < 2:
+            trace = self._traces.get(path)
+            if trace is None or not trace.has_xy or trace.duration_s <= 0.0:
                 ghost = self._ghost_dots.pop(path, None)
                 if ghost is not None:
                     self._plot.removeItem(ghost)
                 continue
-            d_arr = tmap.distance_m
-            d = float(np.clip(d, d_arr[0], d_arr[-1]))
-            i = int(np.searchsorted(d_arr, d))
-            if i >= d_arr.size:
-                i = d_arr.size - 1
-            if i > 0 and (d - d_arr[i - 1]) < (d_arr[i] - d):
-                i -= 1
-            xm = float(tmap.x_m[i])
-            ym = float(tmap.y_m[i])
+            xm, ym = trace.xy_at_time(self._playback_t_s)
             ghost = self._ghost_dots.get(path)
             if ghost is None:
                 color = trace_color(idx)
@@ -765,13 +733,6 @@ class TrackMapDock(QWidget):
     # Racing line overlay
     # ------------------------------------------------------------------
 
-    @staticmethod
-    def _racing_line_dirs() -> list[Path]:
-        """Search dirs for ``racing_lines/<TRACK>_racing.csv``."""
-        from ...app_paths import candidate_racing_lines_dirs
-
-        return candidate_racing_lines_dirs()
-
     def _load_racing_line(self, track: str) -> RacingLine | None:
         """Return the reference :class:`RacingLine` for ``track`` or None.
 
@@ -782,17 +743,15 @@ class TrackMapDock(QWidget):
         if track in self._rline_cache:
             return self._rline_cache[track]
         line: RacingLine | None = None
-        for d in self._racing_line_dirs():
-            cand = d / f"{track}_racing.csv"
-            if cand.exists():
-                rl = load_racing_line(
-                    cand,
-                    x_col="x_line_m",
-                    y_col="y_line_m",
-                    value_col="v_target_kmh",
-                )
-                line = None if rl.is_empty else rl
-                break
+        csv = find_racing_line_csv(track)
+        if csv is not None:
+            rl = load_racing_line(
+                csv,
+                x_col="x_line_m",
+                y_col="y_line_m",
+                value_col="v_target_kmh",
+            )
+            line = None if rl.is_empty else rl
         self._rline_cache[track] = line
         return line
 
@@ -817,7 +776,7 @@ class TrackMapDock(QWidget):
             np.asarray(data.values, dtype=float) if data.values else np.full(x_line.shape, np.nan)
         )
         # Dashed ideal-line polyline, low z so lap traces stay on top.
-        pen = QPen(pg.mkColor("#ffffff"))
+        pen = QPen(pg.mkColor(_IDEAL_LINE_COLOR))
         pen.setWidthF(1.0)
         pen.setStyle(Qt.PenStyle.DashLine)
         pen.setCosmetic(True)
@@ -842,7 +801,7 @@ class TrackMapDock(QWidget):
                     x=x_line[mask],
                     y=y_line[mask],
                     size=6,
-                    brush=pg.mkBrush("#ff5d6c"),
+                    brush=pg.mkBrush(_APEX_COLOR),
                     pen=pg.mkPen("#202830", width=0.8),
                 )
                 self._apex_item.setZValue(-1)
@@ -854,91 +813,77 @@ class TrackMapDock(QWidget):
     # ------------------------------------------------------------------
 
     @staticmethod
-    def _pth_search_paths(track: str) -> list[Path]:
-        from ...lfs_paths import get_lfs_dir
+    def _lfs_data_dirs() -> list[Path]:
+        """``<LFS>/data`` of the LFS folder set in the application, then of
+        any install found on the machine. Empty when there is none."""
+        from ...lfs_paths import autodetect_candidates
 
-        out: list[Path] = []
-        # User-configured LFS install (portable across drives).
-        lfs_dir = get_lfs_dir()
-        if lfs_dir is not None:
-            out.append(lfs_dir / "data" / "smx" / f"{track}.pth")
-        # Standard LFS install location (default install path).
-        out.append(Path(r"C:\LFS\data\smx") / f"{track}.pth")
-        # Workspace-bundled assets used by tests / dev.
-        cwd = Path.cwd()
-        for sub in (
-            "assets/source",
-            "assets",
-            "tracks",
-        ):
-            out.append(cwd / sub / f"{track}.pth")
-        meipass = getattr(sys, "_MEIPASS", None)
-        if meipass:
-            out.append(Path(meipass) / "tracks" / f"{track}.pth")
-        return out
+        return [lfs_dir / "data" for lfs_dir in autodetect_candidates()]
+
+    @staticmethod
+    def _pth_search_paths(track: str) -> list[Path]:
+        """Where the path file of ``track`` may be."""
+        return [d / "smx" / f"{track}.pth" for d in TrackMapDock._lfs_data_dirs()]
 
     @staticmethod
     def _knw_search_paths(track: str, car: str) -> list[Path]:
-        from ...lfs_paths import get_lfs_dir
-
-        out: list[Path] = []
-        stem = f"{track}_{car}.knw"
-        # User-configured LFS install (portable across drives).
-        lfs_dir = get_lfs_dir()
-        if lfs_dir is not None:
-            out.append(lfs_dir / "data" / "knw" / stem)
-        out.append(Path(r"C:\LFS\data\knw") / stem)
-        cwd = Path.cwd()
-        for sub in ("assets/knw", "assets", "tracks"):
-            out.append(cwd / sub / stem)
-        meipass = getattr(sys, "_MEIPASS", None)
-        if meipass:
-            out.append(Path(meipass) / "knw" / stem)
-        return out
+        """Where the AI knowledge file of ``car`` on ``track`` may be."""
+        return [d / "knw" / f"{track}_{car}.knw" for d in TrackMapDock._lfs_data_dirs()]
 
     def _load_knw_line(
         self,
         track: str,
         car: str,
     ) -> np.ndarray | None:
-        """Return shape (N, 2) x/y of the KNW AI line, or None."""
-        key = (track.upper(), car.upper())
-        if key in self._knw_cache:
-            return self._knw_cache[key]
-        pth_path: Path | None = next(
-            (p for p in self._pth_search_paths(key[0]) if p.exists()),
-            None,
-        )
-        knw_path: Path | None = next(
-            (p for p in self._knw_search_paths(*key) if p.exists()),
-            None,
-        )
-        if pth_path is None or knw_path is None:
-            self._knw_cache[key] = None
-            return None
-        try:
-            from ...telemetry.track.knw import parse_knw
-            from ...telemetry.track.pth import load_profile
-            from ...telemetry.track.racing_line import compute_knw_line
+        """Return shape (N, 2) x/y of the KNW AI line, or None.
 
+        When the line cannot be drawn, :attr:`_knw_problem` says why, in
+        words for the user; the log has the detail.
+        """
+        from ...telemetry.track.knw import parse_knw
+        from ...telemetry.track.pth import load_profile
+        from ...telemetry.track.racing_line import compute_knw_line
+
+        key = (track.upper(), car.upper())
+        self._knw_problem = ""
+        pth_candidates = self._pth_search_paths(key[0])
+        knw_candidates = self._knw_search_paths(*key)
+        if not pth_candidates or not knw_candidates:
+            self._knw_problem = tr(
+                "AI line not drawn: no LFS folder is set (Tools → Configure LFS…)."
+            )
+            return None
+        for candidates in (pth_candidates, knw_candidates):
+            if not any(p.exists() for p in candidates):
+                self._knw_problem = tr("AI line not drawn: there is no {file} in {folder}.").format(
+                    file=candidates[0].name, folder=candidates[0].parent
+                )
+                return None
+        pth_path = next(p for p in pth_candidates if p.exists())
+        knw_path = next(p for p in knw_candidates if p.exists())
+        try:
+            cache_key = (pth_path, _file_stamp(pth_path), knw_path, _file_stamp(knw_path))
+            cached = self._knw_cache.get(cache_key)
+            if cached is not None:
+                return cached
             # Parsed once per file: every car of a track shares the profile.
             profile = load_profile(pth_path)
             knw = parse_knw(knw_path)
             line = compute_knw_line(profile, knw)
             xy = np.asarray(line.line_xy, dtype=float)
         except (OSError, ValueError, KeyError) as exc:
-            # File-not-found, malformed KNW/PTH binary, or geometry mismatch.
-            import logging
-
-            logging.getLogger(__name__).warning(
-                "KNW line of %s for %s not drawn: %s", key[1], key[0], exc
-            )
-            self._knw_cache[key] = None
+            # File vanished, malformed KNW/PTH binary, or the two files do
+            # not belong together.
+            _LOG.warning("KNW line of %s for %s not drawn: %s", key[1], key[0], exc)
+            self._knw_problem = tr("AI line not drawn: {error}").format(error=exc)
             return None
         if xy.ndim != 2 or xy.shape[0] < 2:
-            self._knw_cache[key] = None
+            _LOG.warning("KNW line of %s for %s not drawn: no points", key[1], key[0])
+            self._knw_problem = tr("AI line not drawn: {error}").format(
+                error=tr("the files hold no path")
+            )
             return None
-        self._knw_cache[key] = xy
+        self._knw_cache[cache_key] = xy
         return xy
 
     def _render_knw_line(
@@ -950,13 +895,14 @@ class TrackMapDock(QWidget):
             self._plot.removeItem(self._knw_item)
             self._knw_item = None
         self._current_car = car
+        self._knw_problem = ""
         if not track or not car:
             return
         xy = self._load_knw_line(track, car)
         if xy is None:
             return
-        # Dotted golden line just above the FBM reference line.
-        pen = QPen(pg.mkColor("#ffd166"))
+        # Dotted golden line just above the reference line.
+        pen = QPen(pg.mkColor(_KNW_LINE_COLOR))
         pen.setWidthF(1.2)
         pen.setStyle(Qt.PenStyle.DotLine)
         pen.setCosmetic(True)
@@ -971,6 +917,47 @@ class TrackMapDock(QWidget):
         self._knw_item.setOpacity(0.85)
         self._knw_item.setZValue(-0.5)
         self._plot.addItem(self._knw_item)
+
+    # ------------------------------------------------------------------
+    # Legend
+    # ------------------------------------------------------------------
+
+    def legend_text(self) -> str:
+        """The legend as plain text: what is drawn and what is missing."""
+        return self._legend_plain
+
+    def _update_legend(self) -> None:
+        """Name the layers that are drawn; say why one that should be is not."""
+
+        def swatch(colour: str, glyph: str, label: str) -> tuple[str, str]:
+            return (
+                f"<span style='color:{colour}'>{glyph}</span> {label}",
+                f"{glyph} {label}",
+            )
+
+        parts = [swatch(CURSOR_COLOR, "●", tr("cursor"))]
+        if self._lines:
+            parts.append(("", tr("laps in the colours of the selection")))
+        if self._rline_item is not None:
+            parts.append(swatch(_IDEAL_LINE_COLOR, "╌╌", tr("reference line")))
+        if self._apex_item is not None:
+            parts.append(swatch(_APEX_COLOR, "●", tr("slowest tenth of the reference line")))
+        if self._knw_item is not None:
+            parts.append(
+                swatch(
+                    _KNW_LINE_COLOR,
+                    "···",
+                    tr("AI line of {car}").format(car=self._current_car or ""),
+                )
+            )
+        html = " · ".join(h or t for h, t in parts)
+        plain = " · ".join(t for _h, t in parts)
+        for problem in (self._knw_problem, self._overlay_problem):
+            if problem:
+                html += f"<br><span style='color:{MUTED_COLOR}'>{problem}</span>"
+                plain += "\n" + problem
+        self._legend_plain = plain
+        self._legend.setText(f"<b>{tr('Legend')}</b> · {html}")
 
     # ------------------------------------------------------------------
     # Per-environment top-down image overlay (image of the LFS map view)
@@ -1012,6 +999,11 @@ class TrackMapDock(QWidget):
         # for the rest of the session.
         if arr is not None:
             self._overlay_image_cache[path] = arr
+        else:
+            _LOG.warning("track picture %s could not be decoded", path)
+            self._overlay_problem = tr("Track picture not shown: {file} could not be read.").format(
+                file=path
+            )
         return arr
 
     def _calibration_for(self, env: str) -> OverlayCalibration:
@@ -1020,24 +1012,11 @@ class TrackMapDock(QWidget):
     def _overlay_extent_for(
         self,
         env: str,
-        image: np.ndarray | None = None,
-    ) -> OverlayExtent | None:
-        if env in self._overlay_extent_cache:
-            return self._overlay_extent_cache[env]
-        cal = self._calibration_for(env)
-        ext: OverlayExtent | None
-        if image is not None and image.ndim >= 2:
-            # Canonical placement: LFS renders every track image at
-            # exactly 1 m/px centred on the world origin (0, 0). So we
-            # derive the world rectangle from image dimensions alone.
-            h_px, w_px = int(image.shape[0]), int(image.shape[1])
-            ext = compute_overlay_extent_for_image((w_px, h_px), cal)
-        else:
-            # Fall back to the legacy bbox auto-fit when we don't yet
-            # have the image (e.g. preview without bundled TIF).
-            ext = compute_overlay_extent(env, cal)
-        self._overlay_extent_cache[env] = ext
-        return ext
+        image: np.ndarray,
+    ) -> OverlayExtent:
+        """World rectangle of the picture of ``env`` (see ``telemetry.track.overlay``)."""
+        h_px, w_px = int(image.shape[0]), int(image.shape[1])
+        return compute_overlay_extent_for_image((w_px, h_px), self._calibration_for(env))
 
     def _render_track_overlay(self, track: str | None) -> None:
         if self._overlay_item is not None:
@@ -1045,14 +1024,13 @@ class TrackMapDock(QWidget):
             self._overlay_item = None
         env = track_to_environment(track or "")
         self._current_env = env
+        self._overlay_problem = ""
         if not env or not self._overlay_visible:
             return
         img = self._load_overlay_image(env)
         if img is None:
             return
-        extent = self._overlay_extent_for(env, image=img)
-        if extent is None:
-            return
+        extent = self._overlay_extent_for(env, img)
         img_to_show = np.ascontiguousarray(img[::-1, :, :]) if extent.flip_y else img
         # ``autoDownsample=True`` is required for the 2560×2560 LFS
         # track images: without it pyqtgraph keeps a full-resolution
@@ -1088,6 +1066,7 @@ class TrackMapDock(QWidget):
             self._overlay_item = None
         elif self._overlay_visible and self._overlay_item is None:
             self._render_track_overlay(self._current_env)
+        self._update_legend()
 
     def _on_overlay_opacity(self, value: int) -> None:
         self._overlay_opacity = max(0.0, min(1.0, float(value) / 100.0))
@@ -1105,9 +1084,9 @@ class TrackMapDock(QWidget):
     ) -> None:
         """Swap in *cal* for *env* and re-render the overlay."""
         self._overlay_calibrations[env] = cal
-        self._overlay_extent_cache.pop(env, None)
         if self._overlay_visible:
             self._render_track_overlay(self._current_env)
+            self._update_legend()
 
     def _on_calibrate_overlay(self) -> None:
         env = self._current_env
@@ -1196,10 +1175,12 @@ class TrackMapDock(QWidget):
         flip_chk.toggled.connect(_on_change)
 
         def _on_reset() -> None:
-            dx_spin.setValue(DEFAULT_CALIBRATION.dx_m)
-            dy_spin.setValue(DEFAULT_CALIBRATION.dy_m)
-            scale_spin.setValue(DEFAULT_CALIBRATION.scale)
-            flip_chk.setChecked(DEFAULT_CALIBRATION.flip_y)
+            # Back to the placement that ships with the application.
+            bundled = load_bundled_calibrations().get(env, DEFAULT_CALIBRATION)
+            dx_spin.setValue(bundled.dx_m)
+            dy_spin.setValue(bundled.dy_m)
+            scale_spin.setValue(bundled.scale)
+            flip_chk.setChecked(bundled.flip_y)
 
         reset_btn = buttons.button(QDialogButtonBox.StandardButton.Reset)
         if reset_btn is not None:
