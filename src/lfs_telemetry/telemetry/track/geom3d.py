@@ -28,7 +28,6 @@ the asphalt is. It is documented at the top of :func:`classify_surface`.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -282,19 +281,11 @@ def _nearest_station_index(
     points_xy: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Return ``(idx, dist)`` of the nearest centreline node per point."""
-    try:
-        from scipy.spatial import cKDTree  # type: ignore
+    from scipy.spatial import cKDTree
 
-        tree = cKDTree(centreline_xy)
-        dist, idx = tree.query(points_xy, k=1)
-        return idx.astype(np.int64), dist
-    except ImportError:  # pragma: no cover
-        d2 = (points_xy[:, None, 0] - centreline_xy[None, :, 0]) ** 2 + (
-            points_xy[:, None, 1] - centreline_xy[None, :, 1]
-        ) ** 2
-        idx = d2.argmin(axis=1).astype(np.int64)
-        dist = np.sqrt(d2[np.arange(points_xy.shape[0]), idx])
-        return idx, dist
+    tree = cKDTree(centreline_xy)
+    dist, idx = tree.query(points_xy, k=1)
+    return idx.astype(np.int64), dist
 
 
 def surface_distribution_along(
@@ -637,12 +628,9 @@ def compute_barrier_offsets(
         classes = classify_surface(mesh)
     drivable_idx = {SURFACE_INDEX[c] for c in drivable if c in SURFACE_INDEX}
     # KDTree over mesh vertices for O(log V) nearest-neighbour lookup.
-    try:
-        from scipy.spatial import cKDTree  # type: ignore
+    from scipy.spatial import cKDTree
 
-        tree = cKDTree(mesh.vertices[:, :2])
-    except ImportError:  # pragma: no cover
-        tree = None
+    tree = cKDTree(mesh.vertices[:, :2])
     # Build (S, 2) array of right-hand normals (LFS-right is +).
     nrm = np.column_stack((tangents_xy[:, 1], -tangents_xy[:, 0]))
     nrm_norm = np.linalg.norm(nrm, axis=1, keepdims=True)
@@ -662,14 +650,7 @@ def compute_barrier_offsets(
             nv = nrm[i0:i1][:, None, :]
             samples = c + side * step_dists[None, :, None] * nv
             flat = samples.reshape(-1, 2)
-            if tree is not None:
-                dist, idx = tree.query(flat, k=1)
-            else:  # pragma: no cover
-                d2 = (flat[:, None, 0] - mesh.vertices[None, :, 0]) ** 2 + (
-                    flat[:, None, 1] - mesh.vertices[None, :, 1]
-                ) ** 2
-                idx = d2.argmin(axis=1)
-                dist = np.sqrt(d2[np.arange(flat.shape[0]), idx])
+            dist, idx = tree.query(flat, k=1)
             cls = classes[idx]
             is_drivable = np.isin(cls, list(drivable_idx))
             far = dist > sample_radius_m
@@ -1094,20 +1075,6 @@ def terrain_profile(
         banking_rad=road_banking_profile(centre, mesh, classes, road=road, road_datum_m=road_datum),
         height_datum_m=datum,
     )
-
-
-# ---------------------------------------------------------------------------
-# Convenience iterator (mainly for tests)
-# ---------------------------------------------------------------------------
-
-
-def iter_surface_classes(mesh: SmxMesh) -> Iterable[tuple[str, int]]:
-    """Yield ``(class_name, vertex_count)`` for each surface class."""
-    classes = classify_surface(mesh)
-    if classes.size == 0:
-        return
-    for name, idx in SURFACE_INDEX.items():
-        yield name, int((classes == idx).sum())
 
 
 # ---------------------------------------------------------------------------

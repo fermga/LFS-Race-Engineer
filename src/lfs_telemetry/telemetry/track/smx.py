@@ -73,7 +73,6 @@ Z = up), in metres after the Q16.16 divide.
 from __future__ import annotations
 
 import struct
-from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -492,18 +491,10 @@ def elevation_envelope(
         return s, nan_arr, nan_arr.copy()
 
     verts = mesh.vertices
-    try:
-        from scipy.spatial import cKDTree  # type: ignore
+    from scipy.spatial import cKDTree
 
-        tree = cKDTree(centreline_xy)
-        dist, idx = tree.query(verts[:, :2], k=1)
-    except ImportError:  # pragma: no cover
-        # Vectorised fallback: O(V × N). Acceptable for N < ~1000.
-        d2 = (verts[:, None, 0] - centreline_xy[None, :, 0]) ** 2 + (
-            verts[:, None, 1] - centreline_xy[None, :, 1]
-        ) ** 2
-        idx = d2.argmin(axis=1)
-        dist = np.sqrt(d2[np.arange(verts.shape[0]), idx])
+    tree = cKDTree(centreline_xy)
+    dist, idx = tree.query(verts[:, :2], k=1)
 
     mask = dist <= half_width_m
     if centreline_z is not None and z_gate_m is not None:
@@ -633,14 +624,3 @@ def vertices_near_stations(
     for i, h in zip(usable, hits, strict=True):
         out[int(i)] = np.asarray(h, dtype=np.int64)
     return out
-
-
-def iter_smx_directory(
-    smx_dir: str | Path | None = None,
-) -> Iterable[tuple[Path, SmxMesh]]:
-    """Yield ``(path, mesh)`` for every parseable SMX in ``smx_dir``."""
-    for p in list_smx_files(smx_dir):
-        try:
-            yield p, parse_smx(p)
-        except (OSError, ValueError):
-            continue

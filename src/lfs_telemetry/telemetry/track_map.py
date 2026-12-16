@@ -19,7 +19,7 @@ Only :mod:`numpy` and :mod:`pandas` are imported.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path as _FsPath
 
@@ -473,21 +473,6 @@ class TrackMap:
         x = float(np.interp(d_m, self.distance_m, self.x_m))
         y = float(np.interp(d_m, self.distance_m, self.y_m))
         return (x, y)
-
-    def xy_at_distances(self, d_m: Sequence[float]) -> pd.DataFrame:
-        """Interpolate ``[(x, y)]`` at multiple distances; returns DataFrame."""
-        d_arr = np.asarray(list(d_m), dtype=float)
-        if self.distance_m.size < 2:
-            return pd.DataFrame(
-                {
-                    "distance_m": d_arr,
-                    "x_m": np.full(d_arr.size, np.nan),
-                    "y_m": np.full(d_arr.size, np.nan),
-                }
-            )
-        x = np.interp(d_arr, self.distance_m, self.x_m)
-        y = np.interp(d_arr, self.distance_m, self.y_m)
-        return pd.DataFrame({"distance_m": d_arr, "x_m": x, "y_m": y})
 
     def to_dataframe(self) -> pd.DataFrame:
         """Return ``(distance_m, x_m, y_m)`` as a DataFrame for plotting."""

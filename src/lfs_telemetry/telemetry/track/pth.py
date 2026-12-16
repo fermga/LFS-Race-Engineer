@@ -64,7 +64,7 @@ import logging
 import math
 import os
 import struct
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path as _Path
 
@@ -676,39 +676,3 @@ DEFAULT_SMX_DIR = _Path(r"C:\LFS\data\smx")
 def list_path_files(smx_dir: _Path | str = DEFAULT_SMX_DIR) -> list[_Path]:
     """Return all *.pth files in the LFS smx directory, sorted."""
     return sorted(_Path(smx_dir).glob("*.pth"))
-
-
-def load_all(smx_dir: _Path | str = DEFAULT_SMX_DIR) -> dict[str, PthPath]:
-    """Load every PTH and return {variant_name: PthPath}."""
-    out: dict[str, PthPath] = {}
-    for f in list_path_files(smx_dir):
-        try:
-            out[f.stem] = parse_pth(f)
-        except Exception as exc:
-            out[f.stem] = exc  # type: ignore[assignment]
-    return out
-
-
-def summary_table(paths: Iterable[PthPath]) -> list[dict]:
-    """Build a summary row per path."""
-    rows = []
-    for p in paths:
-        prof = compute_profile(p)
-        zmin, zmax = prof.elevation_range_m
-        rows.append(
-            {
-                "variant": p.name,
-                "nodes": p.num_nodes,
-                "length_m": prof.total_length_m,
-                "elev_min_m": zmin,
-                "elev_max_m": zmax,
-                "elev_delta_m": zmax - zmin,
-                "total_climb_m": prof.total_climb_m,
-                "min_radius_m": (float(np.min(prof.radius_m)) if prof.radius_m.size else 0.0),
-                "max_slope_pct": (
-                    float(np.max(np.abs(prof.slope_pct))) if prof.slope_pct.size else 0.0
-                ),
-                "mean_width": (float(np.mean(prof.width)) if prof.width.size else 0.0),
-            }
-        )
-    return rows
