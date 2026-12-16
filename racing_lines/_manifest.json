@@ -2,10 +2,10 @@
   "format": 1,
   "generator": {
     "script": "scripts/racing_line_view.py",
-    "commit": "3e43a4210b4c307b7c9e3b9e6605c4e90503afb1",
+    "commit": "4f59e0ad10cf8d7b0169565c0597c444b023bf6a",
     "dirty": false
   },
-  "generated_utc": "2026-12-16T01:36:26Z",
+  "generated_utc": "2026-12-16T07:46:05Z",
   "source": {
     "lfs_version": "0.8C",
     "pth_files": 96,
