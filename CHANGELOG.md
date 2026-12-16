@@ -59,7 +59,11 @@ versioning; dates are UTC.
   and has a manifest (`_manifest.json`) that records the LFS version,
   the parameters and the generator commit. The tables gain the columns
   `pth_node` and `lap_length_m`, and `offset_m` is now positive to the
-  right.
+  right. Numbers are written with nine significant digits, which makes
+  the folder 10 MB instead of 17 MB and the files reproducible.
+- SciPy is used only for its spatial index. The Gaussian smoothing of
+  the reference line is done with numpy (same numbers), so the app no
+  longer loads `scipy.ndimage` and what it drags in.
 - **Telemetry charts draw every sample.** Zooming in shows the real
   data (a 3 s braking zone used to show about 37 of its 300 samples),
   the zoom survives ticking a channel or the arrival of a new lap, and

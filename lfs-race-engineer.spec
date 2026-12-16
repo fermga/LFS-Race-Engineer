@@ -61,7 +61,7 @@ def _own_modules() -> list[str]:
 hiddenimports += _own_modules()
 
 # scipy and pandas: nothing is forced. PyInstaller follows the imports the
-# code makes (scipy.spatial.cKDTree, scipy.ndimage) and its own hooks add
+# code makes (only scipy.spatial.cKDTree since OPT-05) and its own hooks add
 # the binary pieces those need. Forcing every scipy submodule used to pull
 # in 980 modules, 381 of them scipy's own tests.
 #
