@@ -55,6 +55,7 @@ from .protocol.packets import (
     OutGaugePacket,
     OutSimPack2,
     OutSimPacket,
+    hlvc_name,
     outsim2_size,
 )
 from .protocol.packets_outsim import OSO_MAIN, OSO_TIME
@@ -187,6 +188,139 @@ def _drain(sock: socket.socket) -> int:
     return dropped
 
 
+@dataclass(frozen=True, slots=True)
+class ContextSnapshot:
+    """The InSim facts that go with one sample, as they were when it arrived.
+
+    A :class:`RaceContext` changes with every InSim packet; this is a frozen
+    copy of the part of it that is recorded with the telemetry (the ``ctx_*``
+    columns of the CSV). Consecutive samples share one snapshot until
+    something in it changes, so comparing two snapshots with ``is`` tells
+    whether the context moved between two samples.
+
+    Everything named ``view_*`` is about the viewed car, the one the
+    telemetry comes from. The two counts are of that car only.
+    """
+
+    #: ``RaceContext.session_generation``: changes on a race (re)start and
+    #: on a reconnection, when the laps known so far are gone.
+    session_generation: int = 0
+    #: ``False`` while the InSim connection is down (the rest is then the
+    #: last state seen).
+    connected: bool = False
+    track: str | None = None
+    weather: int | None = None
+    wind: int | None = None
+    race_in_progress: int | None = None
+    race_laps: int | None = None
+    qual_minutes: int | None = None
+    lfs_version: str | None = None
+    view_plid: int | None = None
+    view_car: str | None = None
+    #: Laps completed by the viewed car (IS_LAP packets seen for it).
+    view_lap_count: int = 0
+    view_last_lap_ms: int | None = None
+    #: Last time seen at split 1, 2 and 3.
+    view_last_split_ms: tuple[int | None, int | None, int | None] = (None, None, None)
+    view_last_hlv_code: int | None = None
+    view_last_hlv_speed_ms: float | None = None
+    view_handicap_mass_kg: int | None = None
+    view_handicap_t_res: int | None = None
+    view_tyre_compounds: tuple[int, ...] | None = None
+    #: Objects hit (IS_OBH) and pit stops (IS_PIT / IS_PSF) of the viewed car.
+    view_obh_count: int = 0
+    view_pit_stop_count: int = 0
+
+    @property
+    def view_last_hlv_name(self) -> str | None:
+        code = self.view_last_hlv_code
+        return hlvc_name(code) if code is not None else None
+
+
+def _count_for(log: Any, plid: int | None) -> int:
+    """Entries of an event log that belong to ``plid``."""
+    if plid is None:
+        return 0
+    return sum(1 for entry in log if entry.player_id == plid)
+
+
+def snapshot_context(ctx: RaceContext) -> ContextSnapshot:
+    """Freeze the recorded part of ``ctx`` as it is now."""
+    plid = ctx.view_player_id
+    return _snapshot_with_counts(
+        ctx, _count_for(ctx.obh_events, plid), _count_for(ctx.pit_stops, plid)
+    )
+
+
+class _ContextSnapshots:
+    """Hands out one :class:`ContextSnapshot` per state of a context.
+
+    Called for every sample (100 times a second), so it must be cheap: the
+    snapshot is a couple of dozen look-ups, and the two event counts, which
+    mean walking logs of up to two thousand entries, are only redone when a
+    log or the viewed car changed.
+    """
+
+    def __init__(self) -> None:
+        self._last: ContextSnapshot | None = None
+        # What the counts were made from. The logs only grow at the end
+        # (and lose their oldest entry once full), so the length and the
+        # newest entry identify their content. The entry itself is kept,
+        # not its id: an id can be given to a new object.
+        self._counted_for: tuple[int | None, int, object, int, object] | None = None
+        self._counts = (0, 0)
+
+    def take(self, ctx: RaceContext) -> ContextSnapshot:
+        """The snapshot of ``ctx`` now; the previous object if nothing changed."""
+        plid = ctx.view_player_id
+        obh, pits = ctx.obh_events, ctx.pit_stops
+        state = (plid, len(obh), obh[-1] if obh else None, len(pits), pits[-1] if pits else None)
+        seen = self._counted_for
+        if seen is None or not (
+            state[0] == seen[0]
+            and state[1] == seen[1]
+            and state[2] is seen[2]
+            and state[3] == seen[3]
+            and state[4] is seen[4]
+        ):
+            self._counted_for = state
+            self._counts = (_count_for(obh, plid), _count_for(pits, plid))
+        fresh = _snapshot_with_counts(ctx, *self._counts)
+        if self._last is None or fresh != self._last:
+            self._last = fresh
+        return self._last
+
+
+def _snapshot_with_counts(ctx: RaceContext, obh_count: int, pit_count: int) -> ContextSnapshot:
+    plid = ctx.view_player_id
+    player = ctx.players.get(plid) if plid is not None else None
+    splits = ctx.last_split_ms.get(plid, {}) if plid is not None else {}
+    hlv = ctx.last_hlv.get(plid) if plid is not None else None
+    return ContextSnapshot(
+        session_generation=ctx.session_generation,
+        connected=ctx.connected,
+        track=ctx.track,
+        weather=ctx.weather,
+        wind=ctx.wind,
+        race_in_progress=ctx.race_in_progress,
+        race_laps=ctx.race_laps,
+        qual_minutes=ctx.qual_minutes,
+        lfs_version=ctx.lfs_version,
+        view_plid=plid,
+        view_car=player.car_name if player is not None else None,
+        view_lap_count=ctx.lap_count.get(plid, 0) if plid is not None else 0,
+        view_last_lap_ms=ctx.last_lap_ms.get(plid) if plid is not None else None,
+        view_last_split_ms=(splits.get(1), splits.get(2), splits.get(3)),
+        view_last_hlv_code=hlv.hlvc if hlv is not None else None,
+        view_last_hlv_speed_ms=hlv.car_speed_ms if hlv is not None else None,
+        view_handicap_mass_kg=player.handicap_mass_kg if player is not None else None,
+        view_handicap_t_res=player.handicap_t_res if player is not None else None,
+        view_tyre_compounds=tuple(player.tyres) if player is not None else None,
+        view_obh_count=obh_count,
+        view_pit_stop_count=pit_count,
+    )
+
+
 @dataclass(slots=True)
 class TelemetrySample:
     """Fused snapshot of physics + dashboard at a given LFS time.
@@ -197,10 +331,15 @@ class TelemetrySample:
     susp deflect, steer torque, lap distance) which the observables layer
     will prefer over quasi-static estimates.
 
-    ``race_context`` is a *live reference* to the InSim client's
-    :class:`RaceContext`; it mutates as new InSim packets arrive. Snapshot
-    fields (track, weather, view player, last lap, etc.) at consumption
-    time if you need a stable copy.
+    A capture with InSim attaches the race state twice:
+
+    * ``context`` is the state *at this sample*: an immutable
+      :class:`ContextSnapshot`. It is what gets recorded, and what anything
+      that looks at more than one sample must use.
+    * ``race_context`` is the *live* :class:`RaceContext` of the InSim
+      client, the same object for every sample: it keeps changing after
+      the sample was made. Use it for what is not in the snapshot (the
+      other cars, the event logs) at the moment the sample is received.
     """
 
     time_ms: int
@@ -208,10 +347,25 @@ class TelemetrySample:
     outgauge: OutGaugePacket | None = None
     outsim2: OutSimPack2 | None = None
     race_context: RaceContext | None = None
+    context: ContextSnapshot | None = None
 
     @property
     def is_complete(self) -> bool:
         return self.outsim is not None and self.outgauge is not None
+
+    @property
+    def recorded_context(self) -> ContextSnapshot | None:
+        """The context to record with this sample.
+
+        The snapshot taken when the sample arrived; for a sample that was
+        put together by hand with only a ``race_context``, the state of
+        that context now.
+        """
+        if self.context is not None:
+            return self.context
+        if self.race_context is not None:
+            return snapshot_context(self.race_context)
+        return None
 
 
 @dataclass(slots=True)
@@ -417,6 +571,7 @@ class LiveTelemetry:
         self._tasks: list[asyncio.Task[None]] = []
         self._sockets: list[socket.socket] = []
         self._insim: InSimClient | None = None
+        self._snapshots = _ContextSnapshots()
         self._failure: BaseException | None = None
         # Bookkeeping of the rate-limited warnings (monotonic clock).
         self._ignored_unreported: dict[str, int] = {"OutSim": 0, "OutGauge": 0}
@@ -584,6 +739,9 @@ class LiveTelemetry:
     async def _emit(self, sample: TelemetrySample) -> None:
         if self._insim is not None:
             sample.race_context = self._insim.context
+            # Frozen here, on arrival: the consumer may read the sample
+            # later, when the context has moved on.
+            sample.context = self._snapshots.take(self._insim.context)
         self._end_run()
         await self._queue.put(sample)
 
@@ -817,9 +975,11 @@ def _outsim2_to_basic(pkt2: OutSimPack2) -> OutSimPacket | None:
 
 
 __all__ = [
+    "ContextSnapshot",
     "LiveTelemetry",
     "TelemetrySample",
     "UdpPortInUseError",
     "default_bind_host",
     "open_udp_listener",
+    "snapshot_context",
 ]

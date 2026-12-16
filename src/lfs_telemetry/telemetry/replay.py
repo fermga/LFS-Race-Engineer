@@ -16,7 +16,7 @@ from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 from .csv_meta import SCHEMA_PREFIX, read_preamble
-from .live import TelemetrySample
+from .live import ContextSnapshot, TelemetrySample
 from .protocol.packets import (
     WHEEL_ORDER,
     OutGaugePacket,
@@ -246,8 +246,9 @@ def _sample_to_row(sample: TelemetrySample) -> dict[str, object]:
         row[col] = ""
     if sample.outsim2 is not None:
         _fill_outsim2(row, sample.outsim2)
-    if sample.race_context is not None:
-        _fill_race_context(row, sample.race_context)
+    context = sample.recorded_context
+    if context is not None:
+        _fill_race_context(row, context)
     return row
 
 
@@ -285,56 +286,37 @@ def _fill_outsim2(row: dict[str, object], pkt2: OutSimPack2) -> None:
             row[prefix + "steer_rad"] = w.steer_rad
 
 
-def _fill_race_context(row: dict[str, object], ctx) -> None:
-    snap = ctx.snapshot()
-    row["ctx_track"] = snap.get("track") or ""
-    row["ctx_weather"] = snap.get("weather") if snap.get("weather") is not None else ""
-    row["ctx_wind"] = snap.get("wind") if snap.get("wind") is not None else ""
-    row["ctx_view_plid"] = (
-        snap.get("view_player_id") if snap.get("view_player_id") is not None else ""
-    )
-    row["ctx_view_car"] = snap.get("view_player") or ""
-    row["ctx_race_in_progress"] = (
-        snap.get("race_in_progress") if snap.get("race_in_progress") is not None else ""
-    )
-    row["ctx_race_laps"] = snap.get("race_laps") if snap.get("race_laps") is not None else ""
-    row["ctx_qual_minutes"] = (
-        snap.get("qual_minutes") if snap.get("qual_minutes") is not None else ""
-    )
-    row["ctx_lfs_version"] = snap.get("lfs_version") or ""
-    row["ctx_view_lap_count"] = (
-        snap.get("view_lap_count") if snap.get("view_lap_count") is not None else ""
-    )
-    row["ctx_view_last_lap_ms"] = (
-        snap.get("view_last_lap_ms") if snap.get("view_last_lap_ms") is not None else ""
-    )
-    plid = ctx.view_player_id
-    splits = ctx.last_split_ms.get(plid, {}) if plid is not None else {}
-    row["ctx_view_last_split1_ms"] = splits.get(1, "")
-    row["ctx_view_last_split2_ms"] = splits.get(2, "")
-    row["ctx_view_last_split3_ms"] = splits.get(3, "")
-    last_hlv = ctx.last_hlv.get(plid) if plid is not None else None
-    if last_hlv is not None:
-        from .protocol.packets import hlvc_name  # local import avoids cycle
+def _cell(value: object) -> object:
+    """A CSV cell: empty for a value that is not known."""
+    return "" if value is None else value
 
-        row["ctx_view_last_hlv_code"] = last_hlv.hlvc
-        row["ctx_view_last_hlv_name"] = hlvc_name(last_hlv.hlvc)
-        row["ctx_view_last_hlv_speed_ms"] = last_hlv.car_speed_ms
-    else:
-        row["ctx_view_last_hlv_code"] = ""
-        row["ctx_view_last_hlv_name"] = ""
-        row["ctx_view_last_hlv_speed_ms"] = ""
-    player = ctx.players.get(plid) if plid is not None else None
-    if player is not None:
-        row["ctx_view_handicap_mass_kg"] = player.handicap_mass_kg
-        row["ctx_view_handicap_t_res"] = player.handicap_t_res
-        row["ctx_view_tyre_compounds"] = "|".join(str(t) for t in player.tyres)
-    else:
-        row["ctx_view_handicap_mass_kg"] = ""
-        row["ctx_view_handicap_t_res"] = ""
-        row["ctx_view_tyre_compounds"] = ""
-    row["ctx_obh_count"] = len(ctx.obh_events)
-    row["ctx_pit_stop_count"] = len(ctx.pit_stops)
+
+def _fill_race_context(row: dict[str, object], ctx: ContextSnapshot) -> None:
+    """Fill the ``ctx_*`` columns from the context of the sample."""
+    row["ctx_track"] = ctx.track or ""
+    row["ctx_weather"] = _cell(ctx.weather)
+    row["ctx_wind"] = _cell(ctx.wind)
+    row["ctx_view_plid"] = _cell(ctx.view_plid)
+    row["ctx_view_car"] = ctx.view_car or ""
+    row["ctx_race_in_progress"] = _cell(ctx.race_in_progress)
+    row["ctx_race_laps"] = _cell(ctx.race_laps)
+    row["ctx_qual_minutes"] = _cell(ctx.qual_minutes)
+    row["ctx_lfs_version"] = ctx.lfs_version or ""
+    row["ctx_view_lap_count"] = ctx.view_lap_count
+    row["ctx_view_last_lap_ms"] = _cell(ctx.view_last_lap_ms)
+    split1, split2, split3 = ctx.view_last_split_ms
+    row["ctx_view_last_split1_ms"] = _cell(split1)
+    row["ctx_view_last_split2_ms"] = _cell(split2)
+    row["ctx_view_last_split3_ms"] = _cell(split3)
+    row["ctx_view_last_hlv_code"] = _cell(ctx.view_last_hlv_code)
+    row["ctx_view_last_hlv_name"] = ctx.view_last_hlv_name or ""
+    row["ctx_view_last_hlv_speed_ms"] = _cell(ctx.view_last_hlv_speed_ms)
+    row["ctx_view_handicap_mass_kg"] = _cell(ctx.view_handicap_mass_kg)
+    row["ctx_view_handicap_t_res"] = _cell(ctx.view_handicap_t_res)
+    tyres = ctx.view_tyre_compounds
+    row["ctx_view_tyre_compounds"] = "|".join(str(t) for t in tyres) if tyres is not None else ""
+    row["ctx_obh_count"] = ctx.view_obh_count
+    row["ctx_pit_stop_count"] = ctx.view_pit_stop_count
 
 
 def _row_to_sample(row: dict[str, str]) -> TelemetrySample:
