@@ -561,25 +561,53 @@ _INTERP_BY_COLUMN: dict[str, str] = {
         "how to read it."
     ),
     "understeer_index": (
-        "(yaw_theoretical − yaw_measured) / yaw_theoretical. "
-        "Positive = understeer (front pushing wide), negative = "
-        "oversteer (rear yawing more than the steering asks for). "
-        "Note where the spikes happen: entry, mid-corner or exit "
+        "Share of the neutral-steer yaw rate the car does not "
+        "deliver: (yaw_theoretical − yaw_measured) / |yaw_theoretical|, "
+        "measured in the direction the car is actually turning, so it "
+        "reads the same in left- and right-handers. 0 = neutral; "
+        "towards +1 = understeer (front pushing wide; +1 = not "
+        "rotating at all); negative = oversteer (rear yawing more "
+        "than the steering asks for); below −1 = the car rotates "
+        "against the steering (opposite lock). Blank below 5 m/s and "
+        "with less than ~1° of steering. Most cars are set up to "
+        "understeer at speed, so expect positive values in fast "
+        "corners and watch how the level changes: entry, mid-corner or exit "
         "diagnose different setup problems (front geometry, weight "
         "transfer, diff)."
     ),
     "transfer_long_n_real": (
-        "Longitudinal weight transfer (N). The textbook value is "
-        "m · a_x · h_cg / wheelbase: positive under acceleration "
-        "(load shifts rearward), negative under braking (load shifts "
-        "forward). Compare to the static axle weights to see relative "
-        "load swing."
+        "Measured longitudinal weight transfer (N): the load moved "
+        "from the front axle to the rear axle, from the four wheel "
+        "loads (front static share × total − front). Positive under "
+        "acceleration (load shifts rearward), negative under braking "
+        "(load shifts forward). Overlay it with "
+        "transfer_long_n_theoretical, which is the same quantity from "
+        "m · a_long · h_cg / wheelbase: a lasting gap means the car "
+        "spec (mass, CG height, weight distribution) or the aero "
+        "balance is not what the formula assumes."
     ),
     "transfer_lat_n_real": (
-        "Lateral weight transfer (N). Driven by m · a_y · h_cg / "
-        "track. Its split between front and rear axles depends on "
-        "roll stiffness; biasing roll stiffness forward adds front "
-        "transfer (more understeer) and vice-versa."
+        "Measured lateral weight transfer (N): the load moved from "
+        "the right wheels to the left wheels, (left − right) / 2. "
+        "Positive in right-hand corners (the left side is the outside "
+        "one), negative in left-handers. Overlay it with "
+        "transfer_lat_n_theoretical (m · a_lat · h_cg / track). How "
+        "the total splits between the front and rear axles depends on "
+        "roll stiffness: biasing it forward adds front transfer (more "
+        "understeer) and vice-versa."
+    ),
+    "transfer_long_n_theoretical": (
+        "Longitudinal weight transfer a rigid car would have (N): "
+        "m · a_long · h_cg / wheelbase, positive under acceleration "
+        "(load to the rear), negative under braking. Same sign and "
+        "definition as transfer_long_n_real, so the two can be "
+        "overlaid."
+    ),
+    "transfer_lat_n_theoretical": (
+        "Lateral weight transfer a rigid car would have (N): "
+        "m · a_lat · h_cg / average track, positive in right-hand "
+        "corners (load to the left wheels). Same sign and definition "
+        "as transfer_lat_n_real, so the two can be overlaid."
     ),
     "load_total_n": (
         "Sum of all four wheel vertical loads (N). Should hover "
@@ -629,8 +657,12 @@ _INTERP_BY_COLUMN: dict[str, str] = {
         "fast corners."
     ),
     "steer_reversal_rate_hz": (
-        "Rate of steering-input sign changes (Hz). High values "
-        "(>2 Hz sustained) reveal hand-wrestling and corner exit "
+        "Steering reversals per second, counted over the last second. "
+        "A reversal is a change of steering direction followed by at "
+        "least 0.5° of road-wheel angle the other way, wherever the "
+        "wheel is: sawing at the wheel in the middle of a corner "
+        "counts, a steady turn-in does not. High values (>2 Hz "
+        "sustained) reveal hand-wrestling and corner exit "
         "instability; low and steady values characterise a clean, "
         "‘planted’ lap."
     ),
@@ -676,11 +708,14 @@ _INTERP_BY_COLUMN: dict[str, str] = {
         "where bias or cooling needs work."
     ),
     "throttle_reversal_rate_hz": (
-        "Throttle direction-change rate (Hz). Mirror of "
-        "steer_reversal_rate_hz for the right pedal: high sustained "
-        "values mean pedal-tap / lift-stab driving which upsets "
-        "longitudinal balance and burns rear tyres. Smooth drivers "
-        "keep this low except in clear traction-management bursts."
+        "Throttle reversals per second, counted over the last second "
+        "with the same definition as steer_reversal_rate_hz: a change "
+        "of pedal direction followed by at least 2 % of travel the "
+        "other way. A ramp applied in steps is not a reversal. High "
+        "sustained values mean pedal-tap / lift-stab driving which "
+        "upsets longitudinal balance and burns the driven tyres. "
+        "Smooth drivers keep this low except in clear "
+        "traction-management bursts."
     ),
     "coasting": (
         "Boolean flag: throttle < 0.05 ∧ brake < 0.05 ∧ ground speed "
@@ -696,18 +731,26 @@ _INTERP_BY_COLUMN: dict[str, str] = {
         "front-end overload."
     ),
     "chassis_roll_per_lat_g_rad_per_g": (
-        "Instantaneous roll compliance: roll / (accel_lat/g) in rad/g, "
-        "NaN below ~0.2 g lateral load. Direct probe for ARB and "
-        "spring choice — a sudden jump in this ratio at a given "
+        "Roll gradient in rad/g: how far the body rolls on its "
+        "suspension per g of lateral acceleration. The roll comes from "
+        "the left/right suspension deflections relative to the car at "
+        "rest, so road banking does not enter it. Positive = the body "
+        "rolls away from the corner, in left- and right-handers alike; "
+        "a road car shows roughly 0.03–0.10 rad/g (2–6°/g), a stiff "
+        "single-seater far less. Blank below ~0.2 g lateral. Direct "
+        "probe for ARB and spring choice — a sudden jump at a given "
         "corner phase usually means the suspension just hit a "
         "bump-stop or the inside wheel went light."
     ),
     "chassis_pitch_per_long_g_rad_per_g": (
-        "Instantaneous pitch compliance: pitch / (accel_long/g) in "
-        "rad/g, NaN below ~0.2 g longitudinal load. Quantifies "
-        "brake-dive (negative a_long) and power-squat (positive a_long) "
-        "behaviour; the right channel for judging bump/rebound "
-        "damping on the front and rear axles."
+        "Pitch gradient in rad/g: how far the body pitches on its "
+        "suspension per g of longitudinal acceleration. The pitch "
+        "comes from the front/rear suspension deflections relative to "
+        "the car at rest, so the road gradient does not enter it. "
+        "Positive = brake dive under braking and squat under power "
+        "(the normal behaviour); compare the two phases to judge "
+        "anti-dive / anti-squat and the springs of each axle. Blank "
+        "below ~0.2 g longitudinal."
     ),
     "accel_x_road_mps2": (
         "Longitudinal (car-frame) acceleration corrected for road "

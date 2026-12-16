@@ -1,11 +1,13 @@
 """Telemetry → structural observations.
 
-LFS exposes only a *subset* of true vehicle state through OutSim/OutGauge
-(no per-tyre forces, slip, temps). We therefore reconstruct **structural
+With the extended OutSim options LFS sends per-wheel loads, forces and
+slip, and those are used as they are. The basic 64-byte OutSim packet
+has none of them, so for such captures we reconstruct **structural
 proxies** that are consistent with the nodal equation:
 
-* per-corner *vertical load proxy* from longitudinal + lateral acceleration
-  (quasi-static load transfer with a Formula-class default mass distribution);
+* per-corner *vertical load proxy* from the car-frame longitudinal and
+  lateral acceleration (:func:`quasi_static_corner_loads_n`: rigid-body
+  load transfer with the car's mass distribution);
 * per-corner *lateral demand* from yaw-rate and steered axle geometry;
 * per-corner *longitudinal demand* from accel/brake plus driven-axle policy;
 * a *thermal proxy* that integrates ``demand²·dt`` per corner (since LFS
@@ -609,6 +611,47 @@ def import_car_info_bins_from_lfs(
     return imported, failed
 
 
+def quasi_static_corner_loads_n(
+    spec: CarSpec, long_accel: float, lat_accel: float
+) -> dict[str, float]:
+    """Per-wheel vertical loads of a rigid car under steady acceleration.
+
+    ``long_accel`` (m/s², + forwards) and ``lat_accel`` (m/s², + to the
+    right) are car-frame accelerations. Starting from the static loads:
+
+    * longitudinal: ``ΔF = m·a_long·h/L`` moves from the front axle to
+      the rear axle (it comes back under braking), half on each wheel;
+    * lateral: each axle moves its own ``ΔF = m_axle·a_lat·h/track_axle``
+      from its right wheel to its left wheel, so a right-hand corner
+      (``a_lat`` > 0) loads the left, outside, wheels. The outside wheel
+      gains the whole ``ΔF`` and the inside one loses it.
+
+    A wheel cannot pull on the road, so loads stop at zero. A spec
+    without a wheelbase or a track gives no transfer on that axis.
+
+    Only used for captures without per-wheel OutSim data; nothing in the
+    application calls this path at present.
+    """
+    static = spec.static_corner_loads_n()
+    m, h = spec.mass_kg, spec.cg_height_m
+    front_share = spec.weight_dist_front
+    d_long = m * long_accel * h / spec.wheelbase_m if spec.wheelbase_m > 0 else 0.0
+    d_lat_front = (
+        m * front_share * lat_accel * h / spec.track_front_m if spec.track_front_m > 0 else 0.0
+    )
+    d_lat_rear = (
+        m * (1.0 - front_share) * lat_accel * h / spec.track_rear_m
+        if spec.track_rear_m > 0
+        else 0.0
+    )
+    return {
+        "FL": max(0.0, static["FL"] - d_long / 2.0 + d_lat_front),
+        "FR": max(0.0, static["FR"] - d_long / 2.0 - d_lat_front),
+        "RL": max(0.0, static["RL"] + d_long / 2.0 + d_lat_rear),
+        "RR": max(0.0, static["RR"] + d_long / 2.0 - d_lat_rear),
+    }
+
+
 @dataclass(slots=True)
 class StructuralObservation:
     """Per-sample structural state for the car-as-NFR."""
@@ -668,24 +711,7 @@ def observe_sample(sample: TelemetrySample, spec: CarSpec) -> StructuralObservat
         }
     else:
         # Quasi-static fallback (basic OutSim only).
-        static = spec.static_corner_loads_n()
-        dF_long = spec.mass_kg * long_a * spec.cg_height_m / spec.wheelbase_m
-        dF_lat_front = (
-            spec.mass_kg * lat_a * spec.cg_height_m / spec.track_front_m * spec.weight_dist_front
-        )
-        dF_lat_rear = (
-            spec.mass_kg
-            * lat_a
-            * spec.cg_height_m
-            / spec.track_rear_m
-            * (1.0 - spec.weight_dist_front)
-        )
-        loads = {
-            "FL": max(0.0, static["FL"] - dF_long / 2.0 - dF_lat_front / 2.0),
-            "FR": max(0.0, static["FR"] - dF_long / 2.0 + dF_lat_front / 2.0),
-            "RL": max(0.0, static["RL"] + dF_long / 2.0 - dF_lat_rear / 2.0),
-            "RR": max(0.0, static["RR"] + dF_long / 2.0 + dF_lat_rear / 2.0),
-        }
+        loads = quasi_static_corner_loads_n(spec, long_a, lat_a)
         a_y_g = lat_a / spec.g
         lat_demand = {c: loads[c] * abs(a_y_g) for c in CORNERS}
         a_x_g = long_a / spec.g

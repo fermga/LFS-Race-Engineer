@@ -88,6 +88,26 @@ FFB_REFERENCE_PERCENTILE: float = 99.5
 FRICTION_MIN_LOAD_FRACTION: float = 0.10
 _FRICTION_MIN_LOAD_N: float = 50.0
 
+# understeer_index compares the yaw rate with the one the steering asks
+# for; with almost no speed or almost no steering there is nothing to
+# compare, and the ratio is left undefined.
+UNDERSTEER_MIN_SPEED_MS: float = 5.0
+UNDERSTEER_MIN_STEER_RAD: float = 0.02
+# Below this yaw rate (rad/s) the car is "not turning": the index is then
+# measured along the steered direction instead of along sign(yaw).
+_UNDERSTEER_MIN_YAW_RADS: float = 0.02
+
+# Smallest swing that counts as a reversal (see ``reversal_events``): half
+# a degree at the road wheels, 2 % of the throttle pedal travel.
+STEER_REVERSAL_GAP_RAD: float = float(np.radians(0.5))
+THROTTLE_REVERSAL_GAP: float = 0.02
+
+# Roll / pitch gradients: samples below the first threshold (m/s²) define
+# the attitude at rest, samples above the second get a gradient.
+_QUASI_STATIC_ACCEL_MS2: float = 1.0
+_MIN_QUASI_STATIC_SAMPLES: int = 20
+_GRADIENT_MIN_ACCEL_MS2: float = 2.0
+
 # Below this horizontal speed (m/s) the direction of the velocity vector is
 # not meaningful, so the sideslip angle is left undefined.
 SIDESLIP_MIN_SPEED_MS: float = 2.0
@@ -279,14 +299,59 @@ def _add_chassis_dynamics(df: pd.DataFrame, spec: CarSpec) -> None:
     df["yaw_rate_rads"] = yaw
 
     # Theoretical neutral-steer yaw rate from steered angle and wheelbase.
-    if _has(df, "input_steer"):
-        # input_steer is (typically) in radians at the wheel for OutSimPack2.
-        # For pure-pursuit at low slip: ω_th = v · tan(δ) / L.
-        delta = df["input_steer"].astype(float)
-        df["yaw_rate_theoretical_rads"] = speed * np.tan(delta) / spec.wheelbase_m
-        df["understeer_index"] = (
-            df["yaw_rate_theoretical_rads"] - yaw
-        )  # >0 → understeer; <0 → oversteer
+    if _has(df, "input_steer") and spec.wheelbase_m > 0:
+        # input_steer is the steer angle of the road wheels (rad, + left).
+        # A car without understeer or oversteer yaws at ω_th = v·tan(δ)/L.
+        delta = _num(df, "input_steer")
+        yaw_th = speed.to_numpy(dtype=float) * np.tan(delta) / spec.wheelbase_m
+        df["yaw_rate_theoretical_rads"] = yaw_th
+        df["understeer_index"] = understeer_index(
+            _num(df, "ang_vel_z"), yaw_th, speed.to_numpy(dtype=float), delta
+        )
+
+
+def understeer_index(
+    yaw_rate: np.ndarray,
+    yaw_rate_neutral: np.ndarray,
+    speed_ms: np.ndarray,
+    steer_rad: np.ndarray,
+) -> np.ndarray:
+    """Share of the neutral-steer yaw rate that the car does not deliver.
+
+    ::
+
+        index = d · (yaw_neutral − yaw) / |yaw_neutral|
+
+    where ``yaw_neutral = v·tan(steer)/wheelbase`` and ``d`` is ``+1`` or
+    ``−1``, the direction the car is actually turning (the sign of the
+    measured yaw rate; the steered direction while the car is barely
+    rotating). Measuring along the real turn direction makes the index
+    the same for a manoeuvre and its mirror image:
+
+    * ``0``            neutral: the car yaws exactly as the steering asks;
+    * ``0 … +1``       understeer (``+1`` = not rotating at all);
+    * ``< 0``          oversteer: it yaws more than the steering asks;
+    * ``< −1``         it yaws *against* the steering (opposite lock).
+
+    The ratio is undefined where there is nothing to compare with, so it
+    is NaN below :data:`UNDERSTEER_MIN_SPEED_MS` and with less steering
+    than :data:`UNDERSTEER_MIN_STEER_RAD`.
+    """
+    yaw = np.asarray(yaw_rate, dtype=float)
+    neutral = np.asarray(yaw_rate_neutral, dtype=float)
+    speed = np.asarray(speed_ms, dtype=float)
+    steer = np.asarray(steer_rad, dtype=float)
+    turning = np.abs(yaw) >= _UNDERSTEER_MIN_YAW_RADS
+    direction = np.where(turning, np.sign(yaw), np.sign(neutral))
+    valid = (
+        (speed >= UNDERSTEER_MIN_SPEED_MS)
+        & (np.abs(steer) >= UNDERSTEER_MIN_STEER_RAD)
+        & (np.abs(neutral) > 0)
+        & np.isfinite(yaw)
+    )
+    index = np.full(yaw.shape, np.nan)
+    np.divide(direction * (neutral - yaw), np.abs(neutral), out=index, where=valid)
+    return index
 
 
 def _add_sideslip(df: pd.DataFrame) -> None:
@@ -320,18 +385,39 @@ def _add_sideslip(df: pd.DataFrame) -> None:
 
 
 def _add_load_transfer(df: pd.DataFrame, spec: CarSpec) -> None:
-    g = spec.g
+    """Add the load-transfer channels, measured and rigid-body estimate.
+
+    Both members of each pair are the same quantity with the same sign,
+    so they can be drawn on one axis:
+
+    ``transfer_long_n_*``
+        Load moved from the front axle to the rear axle, in newtons:
+        positive under acceleration, negative under braking.
+        *theoretical* = ``m·a_long·h/L``; *real* = ``weight_dist_front ·
+        total − front``, i.e. how far the front axle is from its static
+        share of the load the four wheels carry right now.
+
+    ``transfer_lat_n_*``
+        Load moved from the right wheels to the left wheels: positive in
+        a right-hand corner (``a_lat`` > 0), negative in a left-hander.
+        *theoretical* = ``m·a_lat·h/track`` (average track); *real* =
+        ``(left − right) / 2``.
+
+    The real channels still carry what the rigid-body formula leaves out
+    (aero balance, banking, kerbs, a static left/right offset); that
+    difference is what the overlay is for.
+    """
     L = spec.wheelbase_m
     h = spec.cg_height_m
     m = spec.mass_kg
+    track_avg = 0.5 * (spec.track_front_m + spec.track_rear_m)
     # The rigid-body estimates need the acceleration along and across the
     # car, not along the world axes OutSim reports.
     if _has(df, "accel_long_mps2", "accel_lat_mps2"):
-        # Theoretical longitudinal transfer between axles: ΔF = m·a_long·h/L.
-        df["transfer_long_n_theoretical"] = m * df["accel_long_mps2"] * h / L
-        # Theoretical lateral transfer (whole car) uses the average track.
-        track_avg = 0.5 * (spec.track_front_m + spec.track_rear_m)
-        df["transfer_lat_n_theoretical"] = m * df["accel_lat_mps2"] * h / track_avg
+        if L > 0:
+            df["transfer_long_n_theoretical"] = m * df["accel_long_mps2"] * h / L
+        if track_avg > 0:
+            df["transfer_lat_n_theoretical"] = m * df["accel_lat_mps2"] * h / track_avg
 
     cols = [f"wheel_{c}_vertical_load_n" for c in WHEEL_ORDER]
     if not _has(df, *cols):
@@ -347,9 +433,8 @@ def _add_load_transfer(df: pd.DataFrame, spec: CarSpec) -> None:
     df["load_front_frac"] = _safe_div(front, total)
     df["load_left_frac"] = _safe_div(fl + rl, total)
     df["load_diag_fl_rr_frac"] = _safe_div(fl + rr, total)
-    static_front_n = m * g * spec.weight_dist_front
-    df["transfer_long_n_real"] = front - static_front_n
-    df["transfer_lat_n_real"] = (fr + rr) - (fl + rl)
+    df["transfer_long_n_real"] = spec.weight_dist_front * total - front
+    df["transfer_lat_n_real"] = 0.5 * ((fl + rl) - (fr + rr))
 
 
 # ---------------------------------------------------------------------------
@@ -602,16 +687,83 @@ def _add_ffb(df: pd.DataFrame, spec: CarSpec, override_nm: float | None) -> None
 # ---------------------------------------------------------------------------
 
 
+def reversal_events(signal: np.ndarray | pd.Series, gap: float) -> np.ndarray:
+    """Mark the samples at which ``signal`` reverses direction.
+
+    A reversal is a turning point after which the signal moves back by at
+    least ``gap`` (and had moved at least ``gap`` towards it): the usual
+    gap-based definition of steering reversals. Wiggles smaller than
+    ``gap`` are ignored, a signal that keeps going the same way (however
+    many times it pauses) has none, and a sine wave of amplitude above
+    ``gap / 2`` has two per period. The event is placed on the turning
+    point itself. NaN samples are skipped.
+
+    Returns a boolean array of the same length as ``signal``.
+    """
+    values = np.asarray(signal, dtype=float)
+    events = np.zeros(values.shape, dtype=bool)
+    finite_idx = np.flatnonzero(np.isfinite(values))
+    if finite_idx.size < 3 or not gap > 0:
+        return events
+    x = values[finite_idx]
+    # Keep only the turning points (plus both ends): between two of them
+    # the signal is monotonic, so nothing else can start or end a swing.
+    steps = np.diff(x)
+    moving = np.flatnonzero(steps != 0)
+    if moving.size == 0:
+        return events
+    direction = np.sign(steps[moving])
+    turns = moving[1:][direction[1:] != direction[:-1]]
+    knots = np.concatenate(([0], turns, [x.size - 1]))
+
+    state = 0  # 0 = no swing of `gap` seen yet, +1 = rising, -1 = falling
+    low = high = extreme = float(x[0])
+    low_at = high_at = extreme_at = 0
+    for k in knots[1:]:
+        v = float(x[k])
+        if state == 0:
+            if v > high:
+                high, high_at = v, int(k)
+            if v < low:
+                low, low_at = v, int(k)
+            if high - low >= gap:
+                state = 1 if high_at > low_at else -1
+                extreme, extreme_at = (high, high_at) if state == 1 else (low, low_at)
+        elif state == 1:
+            if v >= extreme:
+                extreme, extreme_at = v, int(k)
+            elif extreme - v >= gap:
+                events[finite_idx[extreme_at]] = True
+                state, extreme, extreme_at = -1, v, int(k)
+        else:
+            if v <= extreme:
+                extreme, extreme_at = v, int(k)
+            elif v - extreme >= gap:
+                events[finite_idx[extreme_at]] = True
+                state, extreme, extreme_at = 1, v, int(k)
+    return events
+
+
+def _reversal_rate_hz(df: pd.DataFrame, col: str, gap: float, window_s: float) -> pd.Series:
+    """Reversals of ``df[col]`` per second over the trailing ``window_s``."""
+    signal = _num(df, col)
+    events = pd.Series(reversal_events(signal, gap).astype(float), index=df.index)
+    dt = _dt_seconds(df).to_numpy(dtype=float)
+    step = float(np.median(dt)) if dt.size else 0.01
+    win = max(round(window_s / max(step, 1e-3)), 1)
+    rate = events.rolling(win, min_periods=1).sum() / window_s
+    return rate.where(np.isfinite(signal))
+
+
 def _add_smoothness(df: pd.DataFrame, window_s: float) -> None:
     dt = _dt_seconds(df)
     if "input_steer" in df.columns:
         steer = df["input_steer"].astype(float)
         d_steer = steer.diff().fillna(0)
         df["steer_rate_rads"] = d_steer / dt
-        sign = np.sign(steer.where(steer.abs() > 0.01, 0))
-        reversals = (sign.diff().abs() > 0).astype(int)
-        win = max(int(window_s / max(dt.median(), 1e-3)), 1)
-        df["steer_reversal_rate_hz"] = reversals.rolling(win, min_periods=1).sum() / window_s
+        df["steer_reversal_rate_hz"] = _reversal_rate_hz(
+            df, "input_steer", STEER_REVERSAL_GAP_RAD, window_s
+        )
     for col in ("throttle", "brake"):
         if col in df.columns:
             df[f"{col}_rate_per_s"] = df[col].diff().fillna(0) / dt
@@ -686,19 +838,24 @@ def _add_combined_channels(
     * ``brake_power_w`` — instantaneous mechanical brake power
       ``|F_long_total| · ground speed`` while braking. Integrates per
       lap to a reliable brake-heat / brake-pad-wear proxy.
-    * ``throttle_reversal_rate_hz`` — mirror of ``steer_reversal_rate``
-      for the throttle pedal: smoothness / pedal-tap detector.
+    * ``throttle_reversal_rate_hz`` — the counterpart of
+      ``steer_reversal_rate_hz`` for the throttle pedal, counted with the
+      same :func:`reversal_events` definition: pedal-tap detector.
     * ``coasting`` — ``throttle < 0.05 ∧ brake < 0.05 ∧ ground speed > 3 m/s``.
       Identifies mid-corner coasting (lift-off oversteer technique).
     * ``trail_brake_intensity`` — ``brake · |input_steer|``. Non-zero
       only on combined-load corner entry; rises with both pedal and
       hand engagement.
-    * ``chassis_roll_per_lat_g_rad_per_g`` — instantaneous roll
-      compliance ``roll / (accel_lat/g)`` (NaN at low lat. g). Direct
-      probe for ARB / spring choice.
-    * ``chassis_pitch_per_long_g_rad_per_g`` — analogous
-      ``pitch / (accel_long/g)`` (NaN at low long. g): brake-dive /
-      power-squat compliance.
+    * ``chassis_roll_per_lat_g_rad_per_g`` — roll gradient: how far the
+      body rolls on its suspension per g of lateral acceleration (NaN at
+      low lat. g). Direct probe for ARB / spring choice.
+    * ``chassis_pitch_per_long_g_rad_per_g`` — pitch gradient: brake dive
+      / power squat per g of longitudinal acceleration (NaN at low
+      long. g).
+
+    The last two use the roll and pitch of the body **relative to the
+    road**, from the four suspension deflections; see
+    :func:`_add_chassis_gradients`.
     """
     g = spec.g
 
@@ -758,18 +915,10 @@ def _add_combined_channels(
         power = (-f_total_long).clip(lower=0.0) * speed
         df["brake_power_w"] = power.where(braking_mask, 0.0)
 
-    # --- Throttle smoothness (mirror of steer reversal rate) ---------
+    # --- Throttle smoothness (same reversal definition as the steering) ---
     if "throttle" in df.columns:
-        thr = df["throttle"].astype(float)
-        # Direction change in pedal motion (Δ ↔ sign of throttle rate),
-        # debounced by a small deadband to ignore quantisation flutter.
-        d_thr = thr.diff().fillna(0.0)
-        sign = np.sign(d_thr.where(d_thr.abs() > 0.005, 0.0))
-        reversals = (sign.diff().abs() > 0).astype(int)
-        dt = _dt_seconds(df)
-        win = max(int(smoothness_window_s / max(dt.median(), 1e-3)), 1)
-        df["throttle_reversal_rate_hz"] = (
-            reversals.rolling(win, min_periods=1).sum() / smoothness_window_s
+        df["throttle_reversal_rate_hz"] = _reversal_rate_hz(
+            df, "throttle", THROTTLE_REVERSAL_GAP, smoothness_window_s
         )
 
     # --- Coasting flag (mid-corner technique) ------------------------
@@ -786,20 +935,71 @@ def _add_combined_channels(
             float
         )
 
-    # --- Chassis compliance ratios -----------------------------------
-    # Only meaningful when the axis is actually loaded; below the
-    # threshold the ratio is dominated by sensor noise and the divisor
-    # crosses zero, so we mask with NaN instead of reporting garbage.
-    if _has(df, "roll", "accel_lat_mps2"):
-        a_lat = df["accel_lat_mps2"].astype(float)
-        roll = df["roll"].astype(float)
-        loaded = a_lat.abs() > 2.0  # ~0.2 g
-        df["chassis_roll_per_lat_g_rad_per_g"] = (roll / (a_lat / g)).where(loaded, np.nan)
-    if _has(df, "pitch", "accel_long_mps2"):
-        a_long = df["accel_long_mps2"].astype(float)
-        pitch = df["pitch"].astype(float)
-        loaded = a_long.abs() > 2.0
-        df["chassis_pitch_per_long_g_rad_per_g"] = (pitch / (a_long / g)).where(loaded, np.nan)
+    # --- Roll / pitch gradients ----------------------------------------
+    _add_chassis_gradients(df, spec)
+
+
+def _rest_attitude(angle: np.ndarray, accel: np.ndarray) -> float:
+    """Attitude the car has when it is not being accelerated on that axis.
+
+    The median over the samples with less than ~0.1 g; zero (the
+    unloaded-suspension attitude) when the frame has too few of them.
+    """
+    quiet = np.isfinite(angle) & (np.abs(accel) < _QUASI_STATIC_ACCEL_MS2)
+    if int(quiet.sum()) >= _MIN_QUASI_STATIC_SAMPLES:
+        return float(np.median(angle[quiet]))
+    return 0.0
+
+
+def _add_chassis_gradients(df: pd.DataFrame, spec: CarSpec) -> None:
+    """Add the roll and pitch gradients (rad per g) from the suspension.
+
+    OutSim ``roll`` and ``pitch`` are absolute attitudes: they contain
+    the banking and the gradient of the road, which on a hilly track are
+    as large as the body movement itself, so they cannot be divided by an
+    acceleration. The body's attitude *relative to the road* comes from
+    the suspension deflections instead (same signs as OutSim: roll + =
+    right side down, pitch + = nose up)::
+
+        roll  = ((FR − FL)/track_front + (RR − RL)/track_rear) / 2
+        pitch = (rear_mean − front_mean) / wheelbase
+
+    Each is taken relative to its value at rest (see
+    :func:`_rest_attitude`), because springs are already compressed, and
+    not equally, with the car standing still. The gradients are then
+
+    * ``chassis_roll_per_lat_g_rad_per_g`` = ``−Δroll / (a_lat/g)``:
+      positive when the body rolls away from the corner, in left- and
+      right-handers alike;
+    * ``chassis_pitch_per_long_g_rad_per_g`` = ``Δpitch / (a_long/g)``:
+      positive when it dives under braking and squats under power.
+
+    Below ~0.2 g on the axis the ratio is noise over nearly zero: NaN.
+    """
+    susp_cols = [f"wheel_{c}_susp_deflect_m" for c in WHEEL_ORDER]
+    if not _has(df, *susp_cols):
+        return
+    g = spec.g
+    fl = _num(df, "wheel_FL_susp_deflect_m")
+    fr = _num(df, "wheel_FR_susp_deflect_m")
+    rl = _num(df, "wheel_RL_susp_deflect_m")
+    rr = _num(df, "wheel_RR_susp_deflect_m")
+    if "accel_lat_mps2" in df.columns and spec.track_front_m > 0 and spec.track_rear_m > 0:
+        a_lat = df["accel_lat_mps2"].to_numpy(dtype=float)
+        roll = 0.5 * ((fr - fl) / spec.track_front_m + (rr - rl) / spec.track_rear_m)
+        roll = roll - _rest_attitude(roll, a_lat)
+        loaded = np.abs(a_lat) > _GRADIENT_MIN_ACCEL_MS2
+        gradient = np.full(roll.shape, np.nan)
+        np.divide(-roll, a_lat / g, out=gradient, where=loaded)
+        df["chassis_roll_per_lat_g_rad_per_g"] = gradient
+    if "accel_long_mps2" in df.columns and spec.wheelbase_m > 0:
+        a_long = df["accel_long_mps2"].to_numpy(dtype=float)
+        pitch = (0.5 * (rl + rr) - 0.5 * (fl + fr)) / spec.wheelbase_m
+        pitch = pitch - _rest_attitude(pitch, a_long)
+        loaded = np.abs(a_long) > _GRADIENT_MIN_ACCEL_MS2
+        gradient = np.full(pitch.shape, np.nan)
+        np.divide(pitch, a_long / g, out=gradient, where=loaded)
+        df["chassis_pitch_per_long_g_rad_per_g"] = gradient
 
 
 # ---------------------------------------------------------------------------
@@ -897,4 +1097,9 @@ def _add_track_geometry(df: pd.DataFrame) -> None:
         df["yaw_misalign_rad"] = delta
 
 
-__all__ = ["enrich_dataframe", "steer_torque_reference_nm"]
+__all__ = [
+    "enrich_dataframe",
+    "reversal_events",
+    "steer_torque_reference_nm",
+    "understeer_index",
+]

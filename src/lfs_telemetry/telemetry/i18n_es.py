@@ -160,6 +160,33 @@ _DESCRIPTION_ES_FALLBACK: dict[str, str] = {
         "atan2(v_lat, v_long); + = el coche se desplaza hacia su derecha; NaN por debajo de 2 m/s"
     ),
     "Fuel level (0..1)": "Nivel de combustible (0..1)",
+    "Missing share of the neutral-steer yaw rate: + understeer, − oversteer": (
+        "Parte que falta de la guiñada de coche neutro: + subviraje, − sobreviraje"
+    ),
+    "Load moved front → rear, from the wheel loads (+accel, −brake)": (
+        "Carga que pasa de delante a atrás, según las cargas por rueda (+acel., −frenada)"
+    ),
+    "Load moved right → left, from the wheel loads (+ in right-handers)": (
+        "Carga que pasa de derecha a izquierda, según las cargas por rueda (+ a derechas)"
+    ),
+    "Load moved front → rear, rigid-body estimate m·a_long·h/L": (
+        "Carga que pasa de delante a atrás, estimación de sólido rígido m·a_long·h/L"
+    ),
+    "Load moved right → left, rigid-body estimate m·a_lat·h/track": (
+        "Carga que pasa de derecha a izquierda, estimación de sólido rígido m·a_lat·h/vía"
+    ),
+    "Steering direction changes of at least 0.5° (road wheels) per second": (
+        "Cambios de sentido de la dirección de al menos 0,5° (en rueda) por segundo"
+    ),
+    "Throttle direction changes of at least 2 % of travel per second": (
+        "Cambios de sentido del acelerador de al menos un 2 % de recorrido por segundo"
+    ),
+    "Suspension roll per g of lateral acceleration (+ = rolls away from the corner)": (
+        "Balanceo de suspensión por g de aceleración lateral (+ = hacia el exterior de la curva)"
+    ),
+    "Suspension pitch per g of longitudinal acceleration (+ = dive / squat)": (
+        "Cabeceo de suspensión por g de aceleración longitudinal (+ = hundimiento / squat)"
+    ),
     "Wheel force towards the car's right (car axes)": (
         "Fuerza de la rueda hacia la derecha del coche (ejes del coche)"
     ),
@@ -423,26 +450,54 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " el mismo canal que beta_deg; allí se explica cómo leerlo."
     ),
     "understeer_index": (
-        "(yaw_teórica − yaw_medida) / yaw_teórica."
-        " Positivo = subviraje (el delantero se va abierto),"
-        " negativo = sobreviraje (el trasero rota más de lo que"
-        " pide el volante). Fíjate dónde aparecen los picos:"
-        " entrada, mitad o salida diagnostican problemas distintos"
-        " (geometría delantera, transferencia, diferencial)."
+        "Parte de la guiñada de coche neutro que el coche no entrega:"
+        " (yaw_teórica − yaw_medida) / |yaw_teórica|, medida en el"
+        " sentido en que el coche gira realmente, así que se lee igual"
+        " en curvas a izquierdas y a derechas. 0 = neutro; hacia +1 ="
+        " subviraje (el delantero se va abierto; +1 = no rota nada);"
+        " negativo = sobreviraje (el trasero rota más de lo que pide"
+        " el volante); por debajo de −1 = el coche rota en contra de"
+        " la dirección (contravolante). En blanco por debajo de 5 m/s"
+        " y con menos de ~1° de dirección. La mayoría de coches se"
+        " ponen a punto para subvirar a alta velocidad, así que espera"
+        " valores positivos en curvas rápidas y fíjate en cómo cambia"
+        " el nivel: entrada, mitad o salida diagnostican problemas"
+        " distintos (geometría delantera, transferencia, diferencial)."
     ),
     "transfer_long_n_real": (
-        "Transferencia longitudinal de carga (N). El valor de libro"
-        " es m · a_x · h_cg / batalla: positiva en aceleración (la"
-        " carga va atrás), negativa en frenada (la carga va"
-        " adelante). Compárala con los pesos estáticos por eje para"
-        " ver la oscilación relativa."
+        "Transferencia longitudinal de carga medida (N): la carga que"
+        " pasa del eje delantero al trasero, a partir de las cuatro"
+        " cargas por rueda (parte estática delantera × total −"
+        " delantera). Positiva en aceleración (la carga va atrás),"
+        " negativa en frenada (la carga va adelante). Superponla con"
+        " transfer_long_n_theoretical, que es la misma magnitud"
+        " calculada como m · a_long · h_cg / batalla: una diferencia"
+        " sostenida indica que la ficha del coche (masa, altura del"
+        " CG, reparto de pesos) o el balance aerodinámico no son los"
+        " que supone la fórmula."
+    ),
+    "transfer_long_n_theoretical": (
+        "Transferencia longitudinal de carga que tendría un coche"
+        " rígido (N): m · a_long · h_cg / batalla, positiva en"
+        " aceleración (carga hacia atrás), negativa en frenada. Mismo"
+        " signo y definición que transfer_long_n_real, para poder"
+        " superponerlas."
+    ),
+    "transfer_lat_n_theoretical": (
+        "Transferencia lateral de carga que tendría un coche rígido"
+        " (N): m · a_lat · h_cg / vía media, positiva en curvas a"
+        " derechas (carga hacia las ruedas izquierdas). Mismo signo y"
+        " definición que transfer_lat_n_real, para poder superponerlas."
     ),
     "transfer_lat_n_real": (
-        "Transferencia lateral de carga (N). Guiada por m · a_y ·"
-        " h_cg / vía. Su reparto entre eje delantero y trasero"
-        " depende de la rigidez al balanceo; sesgar la rigidez al"
-        " balanceo hacia delante añade transferencia delantera (más"
-        " subviraje) y viceversa."
+        "Transferencia lateral de carga medida (N): la carga que pasa"
+        " de las ruedas derechas a las izquierdas, (izquierda −"
+        " derecha) / 2. Positiva en curvas a derechas (el lado"
+        " izquierdo es el exterior), negativa a izquierdas. Superponla"
+        " con transfer_lat_n_theoretical (m · a_lat · h_cg / vía). El"
+        " reparto del total entre eje delantero y trasero depende de"
+        " la rigidez al balanceo: sesgarla hacia delante añade"
+        " transferencia delantera (más subviraje) y viceversa."
     ),
     "load_total_n": (
         "Suma de las cuatro cargas verticales (N). Debe rondar el"
@@ -495,9 +550,13 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " los picos por debajo de ~4 rad/s en curvas rápidas."
     ),
     "steer_reversal_rate_hz": (
-        "Tasa de cambios de signo en la dirección (Hz). Valores"
-        " altos sostenidos (>2 Hz) revelan 'pelearse' con el volante"
-        " e inestabilidad a la salida; valores bajos y estables"
+        "Inversiones de dirección por segundo, contadas en el último"
+        " segundo. Una inversión es un cambio de sentido del volante"
+        " seguido de al menos 0,5° de ángulo de rueda en el otro"
+        " sentido, esté donde esté el volante: serrar en mitad de una"
+        " curva cuenta, un giro de entrada limpio no. Valores altos"
+        " sostenidos (>2 Hz) revelan 'pelearse' con el volante e"
+        " inestabilidad a la salida; valores bajos y estables"
         " caracterizan una vuelta limpia y 'plantada'."
     ),
     "g_total_g": (
@@ -546,12 +605,15 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " muestra dónde hay que ajustar reparto o refrigeración."
     ),
     "throttle_reversal_rate_hz": (
-        "Tasa de cambios de dirección del acelerador (Hz). Espejo de"
-        " steer_reversal_rate_hz para el pedal derecho: valores"
-        " altos sostenidos indican conducir a 'golpecitos' y lift,"
-        " lo que descompensa el balance longitudinal y castiga"
-        " neumáticos traseros. Los pilotos limpios la mantienen"
-        " baja salvo en gestiones puntuales de tracción."
+        "Inversiones del acelerador por segundo, contadas en el último"
+        " segundo con la misma definición que steer_reversal_rate_hz:"
+        " un cambio de sentido del pedal seguido de al menos un 2 % de"
+        " recorrido en el otro sentido. Una rampa aplicada a escalones"
+        " no es una inversión. Valores altos sostenidos indican"
+        " conducir a 'golpecitos' y lift, lo que descompensa el"
+        " balance longitudinal y castiga los neumáticos motrices. Los"
+        " pilotos limpios la mantienen baja salvo en gestiones"
+        " puntuales de tracción."
     ),
     "coasting": (
         "Bandera booleana: throttle < 0,05 ∧ brake < 0,05 ∧"
@@ -570,19 +632,29 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " delantero."
     ),
     "chassis_roll_per_lat_g_rad_per_g": (
-        "Flexibilidad instantánea al balanceo: roll / (accel_lat/g) en"
-        " rad/g, NaN por debajo de ~0,2 g lateral. Indicador directo"
-        " para barras estabilizadoras y muelles — un salto brusco"
-        " de esta ratio en una fase de curva suele significar que"
-        " la suspensión ha tocado tope o que la rueda interior se"
-        " ha aliviado."
+        "Gradiente de balanceo en rad/g: cuánto balancea la carrocería"
+        " sobre su suspensión por cada g de aceleración lateral. El"
+        " balanceo sale de los recorridos de suspensión"
+        " izquierda/derecha respecto al coche en reposo, así que el"
+        " peralte de la pista no entra. Positivo = la carrocería"
+        " balancea hacia el exterior de la curva, tanto a izquierdas"
+        " como a derechas; un coche de calle da aproximadamente"
+        " 0,03–0,10 rad/g (2–6°/g) y un monoplaza rígido mucho menos."
+        " En blanco por debajo de ~0,2 g lateral. Indicador directo"
+        " para barras estabilizadoras y muelles — un salto brusco en"
+        " una fase de curva suele significar que la suspensión ha"
+        " tocado tope o que la rueda interior se ha aliviado."
     ),
     "chassis_pitch_per_long_g_rad_per_g": (
-        "Flexibilidad instantánea al cabeceo: pitch / (accel_long/g) en"
-        " rad/g, NaN por debajo de ~0,2 g longitudinal. Cuantifica"
-        " el 'dive' al frenar (a_long negativa) y el 'squat' a tope"
-        " de gas (a_long positiva); es el canal adecuado para juzgar el"
-        " amortiguamiento bump/rebound delantero y trasero."
+        "Gradiente de cabeceo en rad/g: cuánto cabecea la carrocería"
+        " sobre su suspensión por cada g de aceleración longitudinal."
+        " El cabeceo sale de los recorridos de suspensión"
+        " delante/detrás respecto al coche en reposo, así que la"
+        " pendiente de la pista no entra. Positivo = hundimiento del"
+        " morro al frenar y 'squat' al acelerar (el comportamiento"
+        " normal); compara ambas fases para juzgar el anti-dive /"
+        " anti-squat y los muelles de cada eje. En blanco por debajo"
+        " de ~0,2 g longitudinal."
     ),
     "accel_x_road_mps2": (
         "Aceleración longitudinal (ejes del coche) corregida por la"
