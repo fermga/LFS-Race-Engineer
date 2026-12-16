@@ -29,7 +29,7 @@ side (low-saturation greys) so the banking fit gets enough points.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -745,19 +745,10 @@ def enrich_profile_with_smx(
         max_search_m=max(half_width_m * 3.0, 30.0),
     )
     effective_width = barrier_left + barrier_right
-    return TrackProfile(
-        name=profile.name,
-        s=profile.s,
-        pos=profile.pos,
-        direction=profile.direction,
-        slope_pct=profile.slope_pct,
-        curvature_1_per_m=profile.curvature_1_per_m,
-        radius_m=profile.radius_m,
-        heading_rad=profile.heading_rad,
-        drive_left_m=profile.drive_left_m,
-        drive_right_m=profile.drive_right_m,
-        limit_left_m=profile.limit_left_m,
-        limit_right_m=profile.limit_right_m,
+    # ``replace`` keeps every PTH-derived field (loop flag, lap length,
+    # raw node ids ...) without listing them here.
+    return replace(
+        profile,
         banking_rad=banking,
         surface_fractions=fractions,
         surface_classes=SURFACE_CLASSES,

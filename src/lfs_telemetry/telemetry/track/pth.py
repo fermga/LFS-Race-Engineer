@@ -1,80 +1,118 @@
-"""Parser for LFS PTH (path) files in C:/LFS/data/smx/*.pth.
+"""Parser for LFS PTH (path) files: ``<LFS>/data/smx/*.pth``.
 
-Format (reverse-engineered, validated against all 89 ship paths and
-verified visually against the BL1 layout):
+Layout, from the official "PTH VERSION 9" text
+(https://en.lfsmanual.net/wiki/File_Formats), checked against the 96
+files of an LFS 0.8 install: all of them are version 0, revision 252,
+mini-revision 9, and ``main + pit0 + pit1`` equals the number of nodes
+in the file in every one.
 
-  Bytes 0..5   : ASCII magic 'SRPATH'
-  Byte 6       : 0x00
-  Byte 7       : version byte (e.g. 0xFC for current LFS)
-  Bytes 8..55  : header — version dwords plus other metadata.
-                 The fields we have identified empirically are:
-                   bytes 24..27 : int32 ``finish_line_node``  (-1 = none)
-                   bytes 28..31 : int32 ``split_node_1``      (-1 = none)
-                   bytes 32..35 : int32 ``split_node_2``      (-1 = none)
-                   bytes 36..39 : int32 ``split_node_3``      (-1 = none)
-                 ``finish_line_node`` is the index of the LFS
-                 start/finish line within the path; PTH node 0 is
-                 typically NOT on the start/finish line, so callers
-                 that want ``s = 0`` to mean "crossing the line"
-                 must roll the node array by ``-finish_line_node``.
-                 The other header bytes (offsets 8..23, 40..55) carry
-                 version / flag dwords whose meaning is not required
-                 to decode the geometry; we surface them as raw bytes.
-  Bytes 56..   : N nodes of 44 bytes each.
+HEADER (56 bytes, little-endian)::
 
-Per-node layout (44 B), little-endian:
-  bytes  0..3  : int32 — node flags / surface index (often 0; not decoded)
-  bytes  4..7  : int32 centerline X * 65536   (Q16.16 fixed-point, metres)
-  bytes  8..11 : int32 centerline Y * 65536   (Q16.16 fixed-point, metres)
-  bytes 12..15 : int32 centerline Z * 65536   (Q16.16 fixed-point, metres)
-  bytes 16..27 : 3 × float32 — direction unit tangent (dx, dy, dz)
-  bytes 28..31 : float32 — outer track limit, LFS-left side  (always ≤ 0,
-                 magnitude can reach hundreds of metres on tracks with
-                 large infield run-off; “off-limits” boundary)
-  bytes 32..35 : float32 — outer track limit, LFS-right side (always ≥ 0)
-  bytes 36..39 : float32 — drive limit, LFS-left side  (always ≤ 0,
-                 magnitude is the actual asphalt half-width to that side)
-  bytes 40..43 : float32 — drive limit, LFS-right side (always ≥ 0)
+     0  char[6]   ``SRPATH``
+     6  byte      version        0   ("do not read file if > 0")
+     7  byte      revision       252 ("do not read file if > 252")
+     8  int       flags          PATHF_LOOP 1, PATHF_RECT 2,
+                                 PATHF_ROUTE 4, PATHF_ALLOW_FLIP 8
+    12  byte      mini-revision  9
+    13  byte[3]   zero
+    16  word      number of nodes on the main path
+    18  word      number of nodes on pit path 0
+    20  word      number of nodes on pit path 1
+    22  word      zero
+    24  int[4]    "approximate nodes near splits" 0..3 (-1 = none);
+                  split 0 is the finish line (IS_RST ``Finish``)
+    40  int[3]    start position X, Y, Z (fixed point)
+    52  float     start heading (radians)
 
-Note: PTH does NOT encode banking. Edge values are scalar lateral
-offsets in the horizontal plane perpendicular to the tangent; Z of the
-edge is implicitly the centerline Z. Banking has to be recovered from
-elsewhere (mesh files / OutSim car roll in steady-state cornering).
+NODE (44 bytes), in three consecutive groups: main, pit 0, pit 1::
+
+     0  byte      node flags     NF_LEFT 1, NF_RIGHT 2, NF_HIGH 4,
+                                 NF_WALLED 8
+     1  byte[3]   zero
+     4  int[3]    centre X, Y, Z (fixed point, 1 m = 65536)
+    16  float[3]  direction X, Y, Z (unit vector)
+    28  float     limit left     outer limit (<= 0)
+    32  float     limit right    outer limit (>= 0)
+    36  float     drive left     road limit  (<= 0)
+    40  float     drive right    road limit  (>= 0)
+
+"A node is represented by a line perpendicular to its direction"; the
+four limits are signed distances along that line, **positive to the
+right** of the direction of travel. That is the LFS convention and the
+one every lateral offset in this package uses. A real lap falls inside
+``[drive_left, drive_right]`` with that reading and not with its mirror.
+
+Things the text does not say, observed in the real files:
+
+* PTH node 0 is generally *not* on the finish line (BL1: node 364 of
+  402), so :func:`compute_profile` rotates closed paths to start there.
+* The pit paths are separate node groups after the main path. Only the
+  header counts tell them apart: in six reversed layouts the first pit
+  node is less than 50 m from the last main node.
+* The node flag byte also carries bits above ``NF_WALLED`` (values such
+  as 0xF8); it is exposed as read.
+* PTH does not encode banking: the limits are horizontal distances and
+  the edge height is implicitly the centre height.
 
 LFS coordinate system (matches OutSim pos_x/pos_y/pos_z):
-  X = east (m), Y = north (m), Z = up (m).
+X = east (m), Y = north (m), Z = up (m).
 """
 
 from __future__ import annotations
 
+import logging
+import math
 import struct
-from collections.abc import Iterable
-from dataclasses import dataclass
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path as _Path
 
 import numpy as np
+
+_LOG = logging.getLogger(__name__)
 
 PTH_MAGIC = b"SRPATH"
 HEADER_BYTES = 56
 NODE_BYTES = 44
 FIXED_POINT_DIVISOR = 65536.0  # Q16.16
 
-# Byte offsets of the checkpoint-node int32 fields inside the 56-byte header.
+# Highest file version / revision this parser was written against.
+PTH_VERSION = 0
+PTH_REVISION = 252
+
+# Byte offsets inside the 56-byte header.
+FLAGS_OFFSET = 8
+MINI_REV_OFFSET = 12
+NODE_COUNTS_OFFSET = 16
 FINISH_LINE_OFFSET = 24
 SPLIT_OFFSETS = (28, 32, 36)
+START_POS_OFFSET = 40
+START_HEADING_OFFSET = 52
+
+# Bits of the header ``flags`` field.
+PATHF_LOOP = 1
+PATHF_RECT = 2
+PATHF_ROUTE = 4
+PATHF_ALLOW_FLIP = 8
+
+# Bits of the per-node flag byte.
+NF_LEFT = 1
+NF_RIGHT = 2
+NF_HIGH = 4
+NF_WALLED = 8
 
 
 @dataclass(slots=True, frozen=True)
 class PthNode:
-    """One sample along the centreline."""
+    """One node of a path: a line across the track."""
 
-    flags: int  # bytes 0..3
+    flags: int  # node flag byte (NF_*)
     pos: np.ndarray  # shape (3,) — x, y, z (m)
     direction: np.ndarray  # shape (3,) unit tangent
-    limit_left: float  # outer track limit, LFS-left side (≤ 0)
-    limit_right: float  # outer track limit, LFS-right side (≥ 0)
-    drive_left: float  # drivable asphalt edge, LFS-left side (≤ 0)
-    drive_right: float  # drivable asphalt edge, LFS-right side (≥ 0)
+    limit_left: float  # outer track limit, left side (≤ 0)
+    limit_right: float  # outer track limit, right side (≥ 0)
+    drive_left: float  # drivable road edge, left side (≤ 0)
+    drive_right: float  # drivable road edge, right side (≥ 0)
 
     @property
     def width(self) -> float:
@@ -83,21 +121,33 @@ class PthNode:
 
 
 @dataclass(slots=True)
-class Path:
-    """Parsed PTH file."""
+class PthPath:
+    """Parsed PTH file.
+
+    ``nodes`` (and the array properties) hold every node in file order:
+    the main path first, then pit path 0, then pit path 1. Use
+    :attr:`main_slice` / :attr:`pit0_slice` / :attr:`pit1_slice` to take
+    one group; :func:`compute_profile` works on the main path only.
+    """
 
     name: str
-    version: int
+    version: int  # header byte 6
+    revision: int  # header byte 7
+    mini_rev: int  # header byte 12
+    flags: int  # PATHF_* bits
     raw_header: bytes
     nodes: list[PthNode]
-    # Index of the LFS start/finish line within ``nodes`` (-1 / ``None``
-    # for paths that have no defined finish line, e.g. autocross layouts).
-    # Note: PTH node 0 is generally NOT on the start/finish line; callers
-    # that want ``s = 0`` at the line must roll the centerline by
-    # ``-finish_line_node`` (``compute_profile`` does this automatically).
+    num_main_nodes: int
+    num_pit0_nodes: int = 0
+    num_pit1_nodes: int = 0
+    # Node of the main path nearest the start/finish line ("split 0"),
+    # ``None`` when the path has none (autocross areas, car parks). It is
+    # the value InSim reports as IS_RST ``Finish``.
     finish_line_node: int | None = None
-    # Indices of split / sector lines (``-1`` entries are dropped).
+    # Nodes nearest the intermediate split lines (absent ones dropped).
     split_nodes: tuple[int, ...] = ()
+    start_pos: tuple[float, float, float] = (0.0, 0.0, 0.0)  # metres
+    start_heading_rad: float = 0.0
 
     @property
     def pos(self) -> np.ndarray:
@@ -136,6 +186,11 @@ class Path:
         return np.array([n.limit_right for n in self.nodes])
 
     @property
+    def node_flags(self) -> np.ndarray:
+        """Node flag byte of every node (``NF_*`` bits)."""
+        return np.array([n.flags for n in self.nodes], dtype=np.uint8)
+
+    @property
     def width(self) -> np.ndarray:
         """Total drivable width per node (metres)."""
         if not self.nodes:
@@ -144,42 +199,98 @@ class Path:
 
     @property
     def num_nodes(self) -> int:
+        """Every node in the file: main path plus both pit paths."""
         return len(self.nodes)
 
+    @property
+    def is_loop(self) -> bool:
+        """``PATHF_LOOP``: the last main node connects back to the first."""
+        return bool(self.flags & PATHF_LOOP)
 
-def parse_pth(path: str | _Path) -> Path:
+    @property
+    def main_slice(self) -> slice:
+        return slice(0, self.num_main_nodes)
+
+    @property
+    def pit0_slice(self) -> slice:
+        return slice(self.num_main_nodes, self.num_main_nodes + self.num_pit0_nodes)
+
+    @property
+    def pit1_slice(self) -> slice:
+        start = self.num_main_nodes + self.num_pit0_nodes
+        return slice(start, start + self.num_pit1_nodes)
+
+
+def parse_pth(path: str | _Path) -> PthPath:
     """Parse a PTH file from disk."""
     p = _Path(path)
     data = p.read_bytes()
     return parse_pth_bytes(data, name=p.stem)
 
 
-def parse_pth_bytes(data: bytes, name: str = "") -> Path:
+def parse_pth_bytes(data: bytes, name: str = "") -> PthPath:
+    """Parse the bytes of a PTH file.
+
+    Raises :class:`ValueError` when the file is not an ``SRPATH`` file,
+    when its body is not a whole number of nodes, when the header counts
+    do not add up to that number (a truncated file, or a layout this
+    parser does not know) or when a node holds a non-finite direction or
+    limit. A version or revision newer than the one this parser was
+    written against is read anyway, with a warning in the log.
+    """
     if len(data) < HEADER_BYTES:
         raise ValueError(f"PTH too short ({len(data)} bytes)")
     if data[:6] != PTH_MAGIC:
         raise ValueError(f"PTH bad magic: {data[:6]!r}")
-    version = data[7]
+    version = data[6]
+    revision = data[7]
+    if version > PTH_VERSION or revision > PTH_REVISION:
+        _LOG.warning(
+            "PTH %s has version %d revision %d, newer than the %d/%d this parser "
+            "was written for; reading it anyway",
+            name or "<bytes>",
+            version,
+            revision,
+            PTH_VERSION,
+            PTH_REVISION,
+        )
+    flags = struct.unpack_from("<i", data, FLAGS_OFFSET)[0]
+    mini_rev = data[MINI_REV_OFFSET]
+    n_main, n_pit0, n_pit1 = struct.unpack_from("<HHH", data, NODE_COUNTS_OFFSET)
+
     body = data[HEADER_BYTES:]
     if len(body) % NODE_BYTES != 0:
         raise ValueError(f"PTH body {len(body)} bytes is not a multiple of {NODE_BYTES}")
     n_nodes = len(body) // NODE_BYTES
+    if n_main + n_pit0 + n_pit1 != n_nodes:
+        raise ValueError(
+            f"PTH header counts (main {n_main} + pit {n_pit0} + pit {n_pit1}) do not add up "
+            f"to the {n_nodes} nodes in the file: truncated, or not a version-9 path"
+        )
+
+    # The split nodes index the main path; anything else means "none".
     finish_raw = struct.unpack_from("<i", data, FINISH_LINE_OFFSET)[0]
-    finish_line_node: int | None = int(finish_raw) if 0 <= finish_raw < n_nodes else None
+    finish_line_node: int | None = int(finish_raw) if 0 <= finish_raw < n_main else None
     split_nodes: tuple[int, ...] = tuple(
-        int(struct.unpack_from("<i", data, off)[0])
-        for off in SPLIT_OFFSETS
-        if 0 <= struct.unpack_from("<i", data, off)[0] < n_nodes
+        int(v)
+        for v in (struct.unpack_from("<i", data, off)[0] for off in SPLIT_OFFSETS)
+        if 0 <= v < n_main
     )
+    sx, sy, sz = struct.unpack_from("<3i", data, START_POS_OFFSET)
+    start_heading = struct.unpack_from("<f", data, START_HEADING_OFFSET)[0]
+
     nodes: list[PthNode] = []
     for i in range(n_nodes):
         off = i * NODE_BYTES
-        flags, ix, iy, iz = struct.unpack_from("<i3i", body, off)
+        node_flags = body[off]
+        ix, iy, iz = struct.unpack_from("<3i", body, off + 4)
         dx, dy, dz = struct.unpack_from("<3f", body, off + 16)
         lim_l, lim_r, drv_l, drv_r = struct.unpack_from("<4f", body, off + 28)
+        if not all(math.isfinite(v) for v in (dx, dy, dz, lim_l, lim_r, drv_l, drv_r)):
+            raise ValueError(f"PTH node {i} has a non-finite direction or limit")
         nodes.append(
             PthNode(
-                flags=int(flags),
+                flags=int(node_flags),
                 pos=np.array(
                     [ix / FIXED_POINT_DIVISOR, iy / FIXED_POINT_DIVISOR, iz / FIXED_POINT_DIVISOR],
                     dtype=np.float64,
@@ -191,13 +302,21 @@ def parse_pth_bytes(data: bytes, name: str = "") -> Path:
                 drive_right=float(drv_r),
             )
         )
-    return Path(
+    return PthPath(
         name=name,
         version=version,
+        revision=revision,
+        mini_rev=mini_rev,
+        flags=int(flags),
         raw_header=data[:HEADER_BYTES],
         nodes=nodes,
+        num_main_nodes=int(n_main),
+        num_pit0_nodes=int(n_pit0),
+        num_pit1_nodes=int(n_pit1),
         finish_line_node=finish_line_node,
         split_nodes=split_nodes,
+        start_pos=(sx / FIXED_POINT_DIVISOR, sy / FIXED_POINT_DIVISOR, sz / FIXED_POINT_DIVISOR),
+        start_heading_rad=float(start_heading),
     )
 
 
@@ -206,22 +325,43 @@ def parse_pth_bytes(data: bytes, name: str = "") -> Path:
 # ----------------------------------------------------------------------------
 
 
+def _no_nodes() -> np.ndarray:
+    return np.empty(0, dtype=np.int64)
+
+
 @dataclass(slots=True)
 class TrackProfile:
-    """Per-node geometric properties derived from a Path."""
+    """Per-node geometry of the main path of a :class:`PthPath`.
+
+    Row ``i`` of every array describes one node. On a closed path
+    (:attr:`closed`) row 0 is the finish-line node and the rows run once
+    round the lap, so the last row is one node *before* the finish line;
+    :attr:`node_index` gives the raw PTH node id of each row, which is
+    what InSim ``Node`` and the ``.knw`` files count in.
+    """
 
     name: str
-    s: np.ndarray  # cumulative arc-length (m)
+    s: np.ndarray  # arc length from row 0 to each row (m)
     pos: np.ndarray  # (N, 3)
     direction: np.ndarray  # (N, 3) unit tangent
-    slope_pct: np.ndarray  # 100 * dz/ds (positive = uphill)
+    slope_pct: np.ndarray  # 100 * rise / horizontal run (positive = uphill)
     curvature_1_per_m: np.ndarray  # signed; positive = left turn
     radius_m: np.ndarray  # 1/|curvature|; clipped at 1e6 in straights
     heading_rad: np.ndarray  # atan2(dir_y, dir_x) in radians
-    drive_left_m: np.ndarray  # drive edge, LFS-left  (≤ 0)
-    drive_right_m: np.ndarray  # drive edge, LFS-right (≥ 0)
-    limit_left_m: np.ndarray  # outer limit, LFS-left
-    limit_right_m: np.ndarray  # outer limit, LFS-right
+    drive_left_m: np.ndarray  # drive edge, left  (≤ 0; offsets are + to the right)
+    drive_right_m: np.ndarray  # drive edge, right (≥ 0)
+    limit_left_m: np.ndarray  # outer limit, left
+    limit_right_m: np.ndarray  # outer limit, right
+    # ``PATHF_LOOP``: the last row connects back to row 0.
+    closed: bool = False
+    # Length of one lap: ``s[-1]`` plus, on a closed path, the closing
+    # segment from the last row back to row 0. Filled in from ``s`` when
+    # not given.
+    lap_length_m: float = float("nan")
+    # Raw PTH id of the finish-line node (``None`` = the path has none).
+    finish_node: int | None = None
+    # Raw PTH node id of every row; ``0..N-1`` when not given.
+    node_index: np.ndarray = field(default_factory=_no_nodes)
     # Optional enrichments populated from a parsed SMX mesh
     # (see ``lfs_telemetry.telemetry.track.geom3d.enrich_profile_with_smx``).
     banking_rad: np.ndarray | None = None  # (N,) signed transverse slope
@@ -239,6 +379,13 @@ class TrackProfile:
     effective_width_m: np.ndarray | None = None  # (N,) positive
     los_apex_m: np.ndarray | None = None  # (N,) positive
 
+    def __post_init__(self) -> None:
+        n = int(np.asarray(self.s).size)
+        if np.asarray(self.node_index).size != n:
+            self.node_index = np.arange(n, dtype=np.int64)
+        if not math.isfinite(self.lap_length_m):
+            self.lap_length_m = float(self.s[-1]) if n else 0.0
+
     @property
     def width(self) -> np.ndarray:
         """Total drivable width per node = ``drive_right - drive_left``."""
@@ -246,13 +393,64 @@ class TrackProfile:
 
     @property
     def total_length_m(self) -> float:
-        return float(self.s[-1]) if self.s.size else 0.0
+        """Length of the lap (closed path) or of the path (open path).
+
+        Same value as :attr:`lap_length_m`; kept under its old name.
+        """
+        return float(self.lap_length_m)
+
+    @property
+    def segment_lengths_m(self) -> np.ndarray:
+        """Arc length from each row to the next one, shape ``(N,)``.
+
+        The last entry is the closing segment back to row 0 on a closed
+        path and 0 on an open one.
+        """
+        if self.s.size == 0:
+            return np.empty(0)
+        closing = max(float(self.lap_length_m) - float(self.s[-1]), 0.0)
+        return np.append(np.diff(self.s), closing)
+
+    @property
+    def finish_index(self) -> int | None:
+        """Row holding the finish-line node (0 on a closed path), or ``None``."""
+        if self.finish_node is None:
+            return None
+        rows = np.flatnonzero(self.node_index == self.finish_node)
+        return int(rows[0]) if rows.size else None
+
+    def rows_of_nodes(self, nodes: Sequence[int] | np.ndarray) -> np.ndarray:
+        """Rows of the profile holding the given raw PTH node ids.
+
+        Raises :class:`ValueError` for an id that is not on the main path.
+        """
+        ids: np.ndarray = np.asarray(nodes, dtype=np.int64).reshape(-1)
+        n = int(self.node_index.size)
+        if ids.size == 0:
+            return np.empty(0, dtype=np.int64)
+        if n == 0:
+            raise ValueError(f"profile {self.name!r} has no nodes")
+        lut = np.full(int(np.max(self.node_index)) + 1, -1, dtype=np.int64)
+        lut[self.node_index] = np.arange(n, dtype=np.int64)
+        lo, hi = int(np.min(ids)), int(np.max(ids))
+        if lo < 0 or hi >= lut.size:
+            raise ValueError(
+                f"node id out of range for profile {self.name!r} "
+                f"(ids {lo}..{hi}, path has {n} main nodes)"
+            )
+        rows = lut[ids]
+        if (rows < 0).any():
+            raise ValueError(f"node id not on the main path of profile {self.name!r}")
+        return rows
 
     @property
     def total_climb_m(self) -> float:
         if self.pos.shape[0] < 2:
             return 0.0
-        dz = np.diff(self.pos[:, 2])
+        z = self.pos[:, 2]
+        dz = np.diff(z)
+        if self.closed:
+            dz = np.append(dz, z[0] - z[-1])
         return float(np.sum(np.clip(dz, 0.0, None)))
 
     @property
@@ -262,97 +460,115 @@ class TrackProfile:
         return (float(self.pos[:, 2].min()), float(self.pos[:, 2].max()))
 
 
-def compute_profile(
-    path: Path,
+def _empty_profile(name: str) -> TrackProfile:
+    return TrackProfile(
+        name=name,
+        s=np.empty(0),
+        pos=np.empty((0, 3)),
+        direction=np.empty((0, 3)),
+        slope_pct=np.empty(0),
+        curvature_1_per_m=np.empty(0),
+        radius_m=np.empty(0),
+        heading_rad=np.empty(0),
+        drive_left_m=np.empty(0),
+        drive_right_m=np.empty(0),
+        limit_left_m=np.empty(0),
+        limit_right_m=np.empty(0),
+    )
+
+
+def _cumulative(seg: np.ndarray) -> np.ndarray:
+    return np.concatenate(([0.0], np.cumsum(seg)))
+
+
+def _path_gradient(
+    y: np.ndarray,
+    x: np.ndarray,
     *,
-    max_segment_m: float = 50.0,
-) -> TrackProfile:
-    """Derive arc length, slope, curvature, heading from a Path.
+    closing_dx: float | None = None,
+    closing_dy: float = 0.0,
+) -> np.ndarray:
+    """``dy/dx`` along the path by second-order differences.
 
-    PTH files often include the pit lane appended to the main racing line,
-    separated by a large "teleport" segment.  `max_segment_m` truncates the
-    path at the first inter-node segment longer than this threshold so the
-    derived length and arc-distance reflect the racing line only.
+    With ``closing_dx`` the path is a loop: the node after the last one is
+    the first one again, ``closing_dx`` further along and ``closing_dy``
+    higher than the last, so the two ends get the same central difference
+    as every other node instead of a one-sided one.
     """
-    if path.num_nodes < 2:
-        return TrackProfile(
-            name=path.name,
-            s=np.empty(0),
-            pos=np.empty((0, 3)),
-            direction=np.empty((0, 3)),
-            slope_pct=np.empty(0),
-            curvature_1_per_m=np.empty(0),
-            radius_m=np.empty(0),
-            heading_rad=np.empty(0),
-            drive_left_m=np.empty(0),
-            drive_right_m=np.empty(0),
-            limit_left_m=np.empty(0),
-            limit_right_m=np.empty(0),
+    if closing_dx is None:
+        return np.gradient(y, x)
+    y_ext = np.concatenate(([y[0] - closing_dy], y, [y[-1] + closing_dy]))
+    x_ext = np.concatenate(([x[0] - closing_dx], x, [x[-1] + closing_dx]))
+    return np.gradient(y_ext, x_ext)[1:-1]
+
+
+def compute_profile(path: PthPath) -> TrackProfile:
+    """Derive arc length, slope, curvature and heading of the main path.
+
+    Only the main-path nodes are used (the header says how many there
+    are); the pit paths never enter the profile.
+
+    On a closed path (``PATHF_LOOP``) the rows are rotated so that row 0
+    is the finish-line node: ``s = 0`` then means "at the line", and the
+    slope and curvature of the first and last rows are differenced across
+    the join like any other node. :attr:`TrackProfile.node_index` keeps
+    the raw node id of every row. An open path is left in file order.
+    """
+    if not isinstance(path, PthPath):
+        raise TypeError(
+            "compute_profile() takes a parsed PthPath; call parse_pth(file) first "
+            f"(got {type(path).__name__})"
         )
-    pos = path.pos
-    dirs = path.direction
-    drv_l = path.drive_left
-    drv_r = path.drive_right
-    lim_l = path.limit_left
-    lim_r = path.limit_right
+    n = path.num_main_nodes
+    if n < 2:
+        return _empty_profile(path.name)
 
-    # Detect a teleport-style discontinuity and cut there.
-    deltas = np.diff(pos, axis=0)
-    seg_all = np.linalg.norm(deltas, axis=1)
-    big = np.where(seg_all > max_segment_m)[0]
-    # Only cut if it leaves at least 5 usable nodes; otherwise the file is
-    # likely an open / short path (autocross, drag) where every segment is
-    # legitimate.
-    if big.size and int(big[0]) + 1 >= 5:
-        cut = int(big[0]) + 1
-        pos = pos[:cut]
-        dirs = dirs[:cut]
-        drv_l = drv_l[:cut]
-        drv_r = drv_r[:cut]
-        lim_l = lim_l[:cut]
-        lim_r = lim_r[:cut]
-        deltas = deltas[: cut - 1]
-        seg = seg_all[: cut - 1]
-    else:
-        seg = seg_all
+    main = path.main_slice
+    pos = path.pos[main]
+    dirs = path.direction[main]
+    drv_l = path.drive_left[main]
+    drv_r = path.drive_right[main]
+    lim_l = path.limit_left[main]
+    lim_r = path.limit_right[main]
+    node_index = np.arange(n, dtype=np.int64)
 
-    # Roll the node ring so the LFS finish line sits at index 0.
-    # PTH node 0 is generally NOT on the start/finish line — for BL1
-    # for example node 0 is just before the hairpin while the actual
-    # finish line is at node 364 — so without this roll ``s = 0`` and
-    # the first row of any per-node table would land at an arbitrary
-    # point along the lap rather than at the line crossed by OutSim's
-    # ``current_lap_dist_m``. We only roll when (a) the parsed finish
-    # node is valid, (b) it falls inside the post-teleport racing loop,
-    # and (c) the loop is closed enough that the wrap segment stays
-    # comparable to its neighbours; otherwise we leave the path as-is.
+    closed = path.is_loop and n >= 3
     finish = path.finish_line_node
-    if finish is not None and 0 < finish < len(pos) and len(pos) >= 4:
-        wrap_seg = float(np.linalg.norm(pos[0] - pos[-1]))
-        median_seg = float(np.median(seg)) if seg.size else 0.0
-        if median_seg > 0.0 and wrap_seg < max(10.0 * median_seg, 5.0):
-            pos = np.roll(pos, -finish, axis=0)
-            dirs = np.roll(dirs, -finish, axis=0)
-            drv_l = np.roll(drv_l, -finish)
-            drv_r = np.roll(drv_r, -finish)
-            lim_l = np.roll(lim_l, -finish)
-            lim_r = np.roll(lim_r, -finish)
-            deltas = np.diff(pos, axis=0)
-            seg = np.linalg.norm(deltas, axis=1)
-    s = np.concatenate(([0.0], np.cumsum(seg)))
+    if closed and finish:
+        # PTH node 0 is generally not on the start/finish line (BL1: the
+        # line is at node 364 of 402), so start the lap there.
+        pos = np.roll(pos, -finish, axis=0)
+        dirs = np.roll(dirs, -finish, axis=0)
+        drv_l = np.roll(drv_l, -finish)
+        drv_r = np.roll(drv_r, -finish)
+        lim_l = np.roll(lim_l, -finish)
+        lim_r = np.roll(lim_r, -finish)
+        node_index = np.roll(node_index, -finish)
 
-    # Force strictly increasing s for stable np.gradient.
-    s_safe = s.copy()
-    for i in range(1, len(s_safe)):
-        if s_safe[i] <= s_safe[i - 1]:
-            s_safe[i] = s_safe[i - 1] + 1e-3
+    # Arc length (3-D) and horizontal run, with the closing segment of a loop.
+    deltas = np.diff(pos, axis=0)
+    closing_delta = pos[0] - pos[-1]
+    s = _cumulative(np.linalg.norm(deltas, axis=1))
+    closing = float(np.linalg.norm(closing_delta)) if closed else 0.0
+    lap_length = float(s[-1] + closing)
+
+    # Guard the differences against repeated nodes (zero-length segments).
+    tiny = 1e-3
+    s_safe = _cumulative(np.maximum(np.linalg.norm(deltas, axis=1), tiny))
+    run_safe = _cumulative(np.maximum(np.linalg.norm(deltas[:, :2], axis=1), tiny))
+    closing_s = max(closing, tiny) if closed else None
+    closing_run = max(float(np.linalg.norm(closing_delta[:2])), tiny) if closed else None
 
     z = pos[:, 2]
-    slope_pct = np.gradient(z, s_safe) * 100.0
+    slope_pct = 100.0 * _path_gradient(
+        z, run_safe, closing_dx=closing_run, closing_dy=float(z[0] - z[-1])
+    )
 
     heading = np.arctan2(dirs[:, 1], dirs[:, 0])
     h_unw = np.unwrap(heading)
-    curvature = np.gradient(h_unw, s_safe)
+    # Heading change over the closing segment, by the short way round.
+    closing_turn = float((heading[0] - heading[-1] + np.pi) % (2.0 * np.pi) - np.pi)
+    curvature = _path_gradient(h_unw, s_safe, closing_dx=closing_s, closing_dy=closing_turn)
     abs_k = np.abs(curvature)
     radius = np.where(abs_k > 1e-6, 1.0 / np.maximum(abs_k, 1e-12), 1e6)
 
@@ -369,6 +585,10 @@ def compute_profile(
         drive_right_m=drv_r,
         limit_left_m=lim_l,
         limit_right_m=lim_r,
+        closed=closed,
+        lap_length_m=lap_length,
+        finish_node=finish,
+        node_index=node_index,
     )
 
 
@@ -384,9 +604,9 @@ def list_path_files(smx_dir: _Path | str = DEFAULT_SMX_DIR) -> list[_Path]:
     return sorted(_Path(smx_dir).glob("*.pth"))
 
 
-def load_all(smx_dir: _Path | str = DEFAULT_SMX_DIR) -> dict[str, Path]:
-    """Load every PTH and return {variant_name: Path}."""
-    out: dict[str, Path] = {}
+def load_all(smx_dir: _Path | str = DEFAULT_SMX_DIR) -> dict[str, PthPath]:
+    """Load every PTH and return {variant_name: PthPath}."""
+    out: dict[str, PthPath] = {}
     for f in list_path_files(smx_dir):
         try:
             out[f.stem] = parse_pth(f)
@@ -395,8 +615,8 @@ def load_all(smx_dir: _Path | str = DEFAULT_SMX_DIR) -> dict[str, Path]:
     return out
 
 
-def summary_table(paths: Iterable[Path]) -> list[dict]:
-    """Build a summary row per Path."""
+def summary_table(paths: Iterable[PthPath]) -> list[dict]:
+    """Build a summary row per path."""
     rows = []
     for p in paths:
         prof = compute_profile(p)

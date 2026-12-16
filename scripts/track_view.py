@@ -106,7 +106,7 @@ def plot_overview(prof, out_path: Path, title: str | None = None) -> None:
     ax_w.plot(prof.s, prof.width, color="tab:green", lw=1.0)
     ax_w.set_xlabel("distance s (m)")
     ax_w.set_ylabel("width (m)")
-    ax_w.set_title("Path width (PTH trailing scalar)")
+    ax_w.set_title("Drivable width (drive_right - drive_left)")
     ax_w.grid(True, alpha=0.3)
 
     # global header
@@ -131,7 +131,8 @@ def process_one(name_or_file: str, out_dir: Path, smx_dir: Path = DEFAULT_SMX_DI
         raise FileNotFoundError(pth_file)
 
     p = parse_pth(pth_file)
-    if p.num_nodes == 0:
+    # Only the main path is profiled; the pit paths are separate node groups.
+    if p.num_main_nodes < 2:
         print(f"  {p.name}: empty PTH, skipped")
         return {"variant": p.name, "nodes": 0, "length_m": 0.0}
 
@@ -146,14 +147,15 @@ def process_one(name_or_file: str, out_dir: Path, smx_dir: Path = DEFAULT_SMX_DI
 
     L = prof.total_length_m
     print(
-        f"  {p.name}: nodes={p.num_nodes}  L={L:7.0f} m  "
+        f"  {p.name}: nodes={p.num_main_nodes}  L={L:7.0f} m  "
         f"Rmin={float(np.min(prof.radius_m)):5.0f} m  "
         f"slope±={float(np.max(np.abs(prof.slope_pct))):4.1f}%  "
         f"-> {png_path.name}"
     )
     return {
         "variant": p.name,
-        "nodes": p.num_nodes,
+        "nodes": p.num_main_nodes,
+        "closed": bool(prof.closed),
         "length_m": L,
         "elev_min_m": prof.elevation_range_m[0],
         "elev_max_m": prof.elevation_range_m[1],

@@ -918,15 +918,20 @@ class TrackMapDock(QWidget):
             return None
         try:
             from ...telemetry.track.knw import parse_knw
-            from ...telemetry.track.pth import compute_profile
+            from ...telemetry.track.pth import compute_profile, parse_pth
             from ...telemetry.track.racing_line import compute_knw_line
 
-            profile = compute_profile(pth_path)
+            profile = compute_profile(parse_pth(pth_path))
             knw = parse_knw(knw_path)
             line = compute_knw_line(profile, knw)
             xy = np.asarray(line.line_xy, dtype=float)
-        except (OSError, ValueError, KeyError, AttributeError):
+        except (OSError, ValueError, KeyError) as exc:
             # File-not-found, malformed KNW/PTH binary, or geometry mismatch.
+            import logging
+
+            logging.getLogger(__name__).warning(
+                "KNW line of %s for %s not drawn: %s", key[1], key[0], exc
+            )
             self._knw_cache[key] = None
             return None
         if xy.ndim != 2 or xy.shape[0] < 2:

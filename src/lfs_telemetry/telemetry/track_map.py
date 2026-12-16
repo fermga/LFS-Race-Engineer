@@ -136,11 +136,17 @@ class TrackMap:
         outline that is independent of how the player drove or how the
         capture window was clipped.
 
+        On a closed circuit the map starts at the finish line and ends
+        back on it: the first node is repeated at the lap length, so
+        :attr:`length_m` is the length of one lap and the outline is
+        drawn closed.
+
         Parameters
         ----------
         track
             Either a track id (``"BL1"``, ``"FE2R"``, …), a path to a
-            ``.pth`` file, or a parsed :class:`Path` / :class:`TrackProfile`.
+            ``.pth`` file, or a parsed :class:`PthPath` /
+            :class:`TrackProfile`.
         smx_dir
             Override LFS smx directory. Defaults to ``C:\\LFS\\data\\smx``.
         n_points
@@ -149,8 +155,7 @@ class TrackMap:
         """
         # Local import so the telemetry sub-package keeps no hard
         # runtime dependency on the LFS install.
-        from .track.pth import DEFAULT_SMX_DIR, TrackProfile, compute_profile, parse_pth
-        from .track.pth import Path as PthPath
+        from .track.pth import DEFAULT_SMX_DIR, PthPath, TrackProfile, compute_profile, parse_pth
 
         profile: TrackProfile
         if isinstance(track, TrackProfile):
@@ -176,6 +181,11 @@ class TrackMap:
         d = np.asarray(profile.s, dtype=float)
         x = np.asarray(profile.pos[:, 0], dtype=float)
         y = np.asarray(profile.pos[:, 1], dtype=float)
+        if profile.closed and d.size >= 2:
+            # The lap ends where it started: add the closing segment.
+            d = np.append(d, profile.lap_length_m)
+            x = np.append(x, x[0])
+            y = np.append(y, y[0])
         if n_points is not None and n_points >= 2 and d.size >= 2:
             grid = np.linspace(float(d[0]), float(d[-1]), int(n_points))
             x = np.interp(grid, d, x)

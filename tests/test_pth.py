@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import struct
+
 import numpy as np
 import pytest
 
@@ -72,6 +74,57 @@ def test_all_pth_files_parse():
         # File size should equal header + N * node_size
         size = f.stat().st_size
         assert size == HEADER_BYTES + p.num_nodes * NODE_BYTES, f"{f.name}: layout mismatch"
+        assert p.num_main_nodes + p.num_pit0_nodes + p.num_pit1_nodes == p.num_nodes
+        assert (p.version, p.revision) == (0, 252), f.name
+
+
+def test_every_real_path_profiles_exactly_its_main_nodes():
+    """The profile has one row per main-path node, whatever the pit lane does.
+
+    Six reversed layouts (BL3R, FE2R, FE3R, FE5R, FE6R, WE2R) start their
+    pit path less than 50 m from the last main node; the old distance
+    heuristic kept those pit nodes in the profile and did not roll the
+    lap to the finish line.
+    """
+    files = list_path_files(SMX_DIR)
+    assert len(files) >= 80
+    for f in files:
+        p = parse_pth(f)
+        # The counts read straight from the header, independently of the parser.
+        main, pit0, pit1 = struct.unpack_from("<HHH", f.read_bytes(), 16)
+        assert (p.num_main_nodes, p.num_pit0_nodes, p.num_pit1_nodes) == (main, pit0, pit1)
+        prof = compute_profile(p)
+        expected = main if main >= 2 else 0
+        assert prof.s.size == expected, f"{f.name}: {prof.s.size} rows for {main} main nodes"
+        if expected == 0:
+            continue
+        assert sorted(prof.node_index.tolist()) == list(range(main)), f.name
+        assert prof.closed == p.is_loop, f.name
+        if prof.closed:
+            assert p.finish_line_node is not None, f.name
+            assert prof.node_index[0] == p.finish_line_node, f.name
+            # The closing segment is one ordinary node spacing.
+            closing = prof.lap_length_m - float(prof.s[-1])
+            assert 0.5 < closing < 3.0 * float(np.median(np.diff(prof.s))), f.name
+        else:
+            assert prof.lap_length_m == pytest.approx(float(prof.s[-1])), f.name
+
+
+@pytest.mark.parametrize(
+    ("layout", "main_nodes"),
+    [("BL3R", 423), ("FE2R", 436), ("FE3R", 591), ("FE5R", 477), ("FE6R", 215), ("WE2R", 614)],
+)
+def test_reversed_layouts_with_a_close_pit_lane(layout, main_nodes):
+    pth_file = SMX_DIR / f"{layout}.pth"
+    if not pth_file.exists():
+        pytest.skip(f"{layout}.pth not present")
+    p = parse_pth(pth_file)
+    prof = compute_profile(p)
+    assert prof.s.size == main_nodes
+    assert prof.node_index[0] == p.finish_line_node
+    # Same lap as the forward layout, driven the other way: same length.
+    forward = compute_profile(parse_pth(SMX_DIR / f"{layout[:-1]}.pth"))
+    assert prof.lap_length_m == pytest.approx(forward.lap_length_m, rel=2e-3)
 
 
 def test_directions_are_unit():
@@ -86,11 +139,15 @@ def test_directions_are_unit():
 def test_profile_bl1_reasonable():
     p = parse_pth(SMX_DIR / "BL1.pth")
     prof = compute_profile(p)
-    # Blackwood GP (BL1) — PTH path length is the AI/centerline path,
-    # not the official 2.046 km lap; it lands around 3.3 km after cutting
-    # the pit lane teleport.
-    assert 1500.0 < prof.total_length_m < 5000.0, (
+    # Blackwood GP (BL1): 402 main nodes, a lap of about 3.3 km.
+    assert prof.s.size == 402
+    assert prof.closed
+    assert 3250.0 < prof.total_length_m < 3350.0, (
         f"BL1 length {prof.total_length_m:.0f}m out of range"
+    )
+    # The lap length includes the closing segment back to the finish node.
+    assert prof.lap_length_m - float(prof.s[-1]) == pytest.approx(
+        float(np.linalg.norm(prof.pos[0] - prof.pos[-1]))
     )
     zmin, zmax = prof.elevation_range_m
     assert (zmax - zmin) > 1.0, "BL1 should have elevation change"
