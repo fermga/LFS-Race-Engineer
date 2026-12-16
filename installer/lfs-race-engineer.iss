@@ -1,4 +1,4 @@
-; Inno Setup 6.3+ script for LFS Race Engineer.
+﻿; Inno Setup 6.3+ script for LFS Race Engineer.
 ;
 ; Build it through the one build script, which passes the version read
 ; from pyproject.toml:
@@ -28,6 +28,12 @@ AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}/issues
 AppUpdatesURL={#MyAppURL}/releases
 AppVerName={#MyAppName} {#MyAppVersion}
+
+; Windows 10 1809 or newer (what Qt 6 supports).
+MinVersion=10.0.17763
+; The running application holds this mutex: Setup and the uninstaller ask
+; the user to close it instead of replacing files in use.
+AppMutex=LFSRaceEngineer_Running
 
 ; === DIRECTORIES & LAYOUT ===
 ; Support both per-user and per-machine installs (user decides during setup).
@@ -61,6 +67,10 @@ ShowLanguageDialog=yes
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
+
+[CustomMessages]
+english.RemoveUserData=Do you also want to delete your LFS Race Engineer settings, workbooks, car calibration and lap cache?%n%nYour captures are not touched.
+spanish.RemoveUserData=¿Quieres borrar también los ajustes, workbooks, calibración de coches y caché de vueltas de LFS Race Engineer?%n%nTus capturas no se tocan.
 
 ; === SETUP TASKS ===
 [Tasks]
@@ -106,3 +116,21 @@ Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName}"; Flags: no
 ; Captures live in the user's Documents (or wherever the user chose) and
 ; settings in %LOCALAPPDATA%\LFS Race Engineer: neither is touched here.
 Type: dirifempty;  Name: "{app}"
+
+; === CODE ===
+[Code]
+// Everything the application stores about a user lives in one folder
+// (%LOCALAPPDATA%\LFS Race Engineer). Offer to remove it; the default
+// answer, and the answer of a silent uninstall, is No.
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  DataDir: String;
+begin
+  if CurUninstallStep = usPostUninstall then
+  begin
+    DataDir := ExpandConstant('{localappdata}\LFS Race Engineer');
+    if DirExists(DataDir) then
+      if MsgBox(ExpandConstant('{cm:RemoveUserData}'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+        DelTree(DataDir, True, True, True);
+  end;
+end;

@@ -94,3 +94,12 @@ def test_open_capture_selects_the_row(qapp, tmp_path: Path):
         assert win.open_capture(ws / "missing.csv") is False
     finally:
         win.close()
+
+
+def test_installer_and_application_agree_on_the_mutex_name():
+    """Setup refuses to run while the app holds this mutex: the names must match."""
+    from lfs_telemetry.studio.__main__ import APP_MUTEX_NAME
+
+    iss = Path(__file__).resolve().parents[2] / "installer" / "lfs-race-engineer.iss"
+    text = iss.read_text(encoding="utf-8-sig")
+    assert f"AppMutex={APP_MUTEX_NAME}" in text

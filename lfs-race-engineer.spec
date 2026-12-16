@@ -83,6 +83,10 @@ _BUILD_INFO = ROOT / "build" / "build_info.json"
 if _BUILD_INFO.exists():
     datas.append((str(_BUILD_INFO), "."))
 _VERSION_FILE = ROOT / "build" / "version_info.txt"
+# Licence texts of the bundled libraries (scripts/third_party_notices.py).
+_NOTICES = ROOT / "build" / "THIRD_PARTY_NOTICES.txt"
+if _NOTICES.exists():
+    datas.append((str(_NOTICES), "."))
 
 # Optional VR mirror (SteamVR / OpenVR). The ``openvr`` Python package
 # ships a native ``openvr_api.dll`` next to its module; PyInstaller's

@@ -99,6 +99,9 @@ VSVersionInfo(
 "@
 [System.IO.File]::WriteAllText((Join-Path $BuildDir "version_info.txt"), $versionInfo, (New-Object System.Text.UTF8Encoding($false)))
 
+# Licence texts of everything that gets bundled, taken from this environment.
+Invoke-Checked "Third-party notices" { & $Python (Join-Path $Root "scripts\third_party_notices.py") (Join-Path $BuildDir "THIRD_PARTY_NOTICES.txt") }
+
 # --- PyInstaller -----------------------------------------------------------
 Invoke-Checked "PyInstaller" { & $Python -m PyInstaller (Join-Path $Root "lfs-race-engineer.spec") --noconfirm --clean --log-level WARN }
 

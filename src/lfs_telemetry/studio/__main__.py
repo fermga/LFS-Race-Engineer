@@ -62,6 +62,26 @@ def resolve_workspace(arg: str | None, last_used: str | None = None) -> tuple[Pa
     return user_dirs.default_captures_dir(), None
 
 
+#: Named mutex held while Studio runs. The installer (``AppMutex`` in
+#: ``installer/lfs-race-engineer.iss``) checks it so it never replaces
+#: files of a running application. Keep the two names identical.
+APP_MUTEX_NAME = "LFSRaceEngineer_Running"
+_app_mutex_handle = None
+
+
+def _hold_app_mutex() -> None:
+    """Create the named mutex on Windows and keep it for the process lifetime."""
+    global _app_mutex_handle
+    if not sys.platform.startswith("win") or _app_mutex_handle is not None:
+        return
+    try:
+        import ctypes
+
+        _app_mutex_handle = ctypes.windll.kernel32.CreateMutexW(None, False, APP_MUTEX_NAME)
+    except Exception:  # never block start-up for this
+        _app_mutex_handle = None
+
+
 def _show_error_dialog(exc_type: type[BaseException], exc: BaseException, log_path: Path) -> None:
     """Tell the user something went wrong and where the details are."""
     from PySide6.QtWidgets import QApplication, QMessageBox
@@ -205,6 +225,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     from lfs_telemetry.studio.app import create_app
     from lfs_telemetry.studio.main_window import MainWindow
 
+    _hold_app_mutex()
     app = create_app(sys.argv)
     install_qt_message_handler()
     window = MainWindow(workspace)

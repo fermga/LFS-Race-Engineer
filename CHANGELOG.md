@@ -32,6 +32,10 @@ versioning; dates are UTC.
   choose another one. The installer no longer creates that folder.
 - Opening a capture `.csv` directly (command-line argument or the
   optional file association) opens its folder and selects the file.
+- Installer: it asks you to close the app instead of replacing files in
+  use, requires Windows 10 1809 or newer, ships the licence texts of
+  every bundled library (`THIRD_PARTY_NOTICES.txt`), and the uninstaller
+  offers to delete your settings folder (default: keep it).
 
 ### Fixed
 
