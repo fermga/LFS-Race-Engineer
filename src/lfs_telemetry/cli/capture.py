@@ -57,8 +57,10 @@ def _announce(args: argparse.Namespace, options: CaptureOptions, status: StatusR
 async def _watch_stop_file(path: Path, target: asyncio.Task | None, status: StatusReporter) -> None:
     """Stop the capture when the file ``path`` appears.
 
-    The capture task is cancelled, so that it stops even while it waits for
-    samples that do not come; the command then writes its files as usual.
+    The capture task is cancelled, so that it stops whatever it is waiting
+    for: LFS to accept the InSim connection, the car to move, samples that
+    do not come. The command then writes its files as usual. The watch
+    starts with the command, before anything else that can take time.
     """
     while not _state.STOP_REQUESTED:
         try:
@@ -118,6 +120,8 @@ async def _finish(session: CaptureSession) -> None:
 
 
 async def _cmd_capture(args: argparse.Namespace) -> int:
+    # A stop asked of an earlier capture in this process is not for this one.
+    _state.STOP_REQUESTED = False
     _state.CAPTURE_LOOP = asyncio.get_running_loop()
     _state.CAPTURE_TASK = asyncio.current_task()
     status = StatusReporter()
@@ -160,14 +164,16 @@ async def _cmd_capture(args: argparse.Namespace) -> int:
     publisher: asyncio.Task[None] | None = None
     if options.live_file is not None:
         publisher = asyncio.create_task(_publish_snapshots(session, live))
+    # Watched from here, not from the moment LFS answers: a capture that
+    # waits for LFS (for ever, if LFS is not running) must still obey Stop.
     stop_watcher: asyncio.Task[None] | None = None
+    stop_file = getattr(args, "stop_file", None)
+    if stop_file is not None:
+        stop_watcher = asyncio.create_task(
+            _watch_stop_file(stop_file, asyncio.current_task(), status)
+        )
     try:
         async with live:
-            stop_file = getattr(args, "stop_file", None)
-            if stop_file is not None:
-                stop_watcher = asyncio.create_task(
-                    _watch_stop_file(stop_file, asyncio.current_task(), status)
-                )
             if options.wait_on_track:
                 status.say(
                     "InSim ready. Waiting for car to start "

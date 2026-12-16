@@ -131,6 +131,42 @@ async def test_the_stop_file_ends_a_capture_that_receives_nothing(tmp_path, monk
     assert f"stop-file detected: {stop_file}" in err
 
 
+async def test_the_stop_file_ends_a_capture_that_still_waits_for_lfs(tmp_path, monkeypatch, capsys):
+    """ERR-43: the stop file was only looked at once InSim had connected."""
+    stop_file = tmp_path / ".stop"
+
+    class NoLfs(FakeLive):
+        async def __aenter__(self):
+            await asyncio.Event().wait()  # LFS is not running: the connection never comes
+
+    live = NoLfs.install(monkeypatch, [], None)
+    task = asyncio.ensure_future(
+        _cmd_capture(capture_args(tmp_path / "stint.csv", stop_file=stop_file, wait_on_track=True))
+    )
+    await asyncio.sleep(0.1)
+    assert not task.done()
+
+    stop_file.write_text("stop", encoding="utf-8")
+
+    assert await asyncio.wait_for(task, 3) == 0
+    err = capsys.readouterr().err
+    assert f"stop-file detected: {stop_file}" in err
+    assert "stopped by user" in err
+    assert len(live.created) == 1
+
+
+async def test_a_stop_asked_of_an_earlier_capture_does_not_stop_the_next(tmp_path, monkeypatch):
+    drive = Drive(ctx=new_context())
+    drive.run(100)
+    FakeLive.install(monkeypatch, drive.steps, drive.ctx)
+    _state.STOP_REQUESTED = True  # left behind by a capture that ran before in this process
+    out = tmp_path / "stint.csv"
+
+    assert await _cmd_capture(capture_args(out)) == 0
+
+    assert len(data_rows(out)) == 20
+
+
 async def test_a_second_stop_request_does_not_cut_the_closing_of_the_files(
     tmp_path, monkeypatch, capsys
 ):
