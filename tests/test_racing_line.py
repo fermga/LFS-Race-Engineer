@@ -104,3 +104,28 @@ def test_aero_curve_increases_corner_speed():
     assert (v_aero >= v_flat - 1e-6).all()
     # And on at least some nodes it should be strictly higher.
     assert (v_aero > v_flat + 0.1).any()
+
+
+def test_target_speed_is_consistent_across_every_finish_line():
+    """On every closed layout the last node and row 0 obey the grip limits.
+
+    The loop test used to be "first-to-last gap under 5 m", false for all
+    real circuits (the gap is one node spacing), so the sweeps stopped at
+    the array ends: 15 circuits jumped by more than 20 km/h at the line
+    (WE4R: 93 km/h on the last node, 190 km/h on the first).
+    """
+    from lfs_telemetry.telemetry.constants import GRAVITY
+    from lfs_telemetry.telemetry.track.pth import list_path_files
+
+    two_a = 2.0 * 1.2 * GRAVITY
+    checked = 0
+    for pth_file in list_path_files(SMX):
+        prof = compute_profile(parse_pth(pth_file))
+        if not prof.closed:
+            continue
+        v = compute_target_speed(prof, mu_lat=1.4, mu_long=1.2, v_cap_ms=80.0)
+        closing = prof.lap_length_m - float(prof.s[-1])
+        assert abs(v[0] ** 2 - v[-1] ** 2) <= two_a * closing + 1e-6, pth_file.stem
+        assert abs(v[0] - v[-1]) * 3.6 < 20.0, pth_file.stem
+        checked += 1
+    assert checked >= 80

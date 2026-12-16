@@ -1,4 +1,4 @@
-"""Geometric racing-line and quasi-static target-speed estimation.
+"""Geometric racing-line and friction-limited target-speed estimation.
 
 Honest scope
 ------------
@@ -6,14 +6,16 @@ The PTH centerline is the LFS *AI driving line*, not an optimised racing
 line. From the per-node geometry (position, tangent, width, radius) we can
 derive two physically meaningful quantities:
 
-1. **Target speed v(s)** — the maximum speed a vehicle can carry at every
-   node assuming a quasi-static friction circle::
+1. **Target speed v(s)** — a friction-only *upper bound* on the speed at
+   every node: the cornering limit::
 
         v_max(s) = sqrt(mu_lat · g · |R(s)|)
 
-   followed by a backward pass to limit braking deceleration to
-   ``mu_long · g`` and a forward pass to limit traction acceleration to the
-   same bound (standard QSS lap-time approximation).
+   lowered by a backward sweep that limits braking to ``mu_long · g`` and
+   a forward sweep that limits acceleration to the same figure. The
+   lateral and longitudinal limits are applied independently (this is not
+   a friction circle), and there is no engine power, drag, slope or
+   banking in it; see :func:`compute_target_speed`.
 
 2. **Heuristic geometric racing line** — for each turn segment (left or
    right, classified by :func:`lfs_telemetry.telemetry.track.enrich.segment_track`) the
@@ -103,7 +105,7 @@ def corridor_bounds(
 
 
 # ---------------------------------------------------------------------------
-# Quasi-static target speed
+# Friction-limited target speed
 # ---------------------------------------------------------------------------
 
 
@@ -116,27 +118,40 @@ def compute_target_speed(
     g: float = GRAVITY,
     mu_lat_aero_k: float = 0.0,
 ) -> np.ndarray:
-    """Quasi-static target speed (m/s) at every centerline node.
+    """Friction-limited target speed (m/s) at every node: an upper bound.
 
-    The result is the elementwise minimum of:
-      * cornering limit ``sqrt(mu_lat(v) · g · |R|)`` (capped at ``v_cap_ms``);
-      * a backward sweep limiting braking by ``mu_long·g``;
-      * a forward sweep limiting traction by ``mu_long·g``.
+    Three limits, the lowest of which applies at each node:
+      * cornering: ``sqrt(mu_lat(v) · g · |R|)``, capped at ``v_cap_ms``;
+      * braking: a backward sweep, so that the speed can be shed at
+        ``mu_long · g`` before the next slower node;
+      * traction: a forward sweep, so that the speed can be gained at
+        ``mu_long · g`` from the previous slower node.
 
-    When ``mu_lat_aero_k > 0``, μ_lat grows linearly with v² (downforce
-    model). The cornering limit is then resolved by fixed-point iteration
-    so the speed used to compute the effective μ matches the speed it
-    yields.
+    On a closed profile both sweeps run round the lap, over the closing
+    segment like over any other, so the speed is consistent across the
+    finish line: the last node brakes for whatever follows row 0. On an
+    open profile they stop at the two ends.
+
+    What the model is not. The lateral and longitudinal limits are
+    independent — it is not a friction circle, full braking is allowed at
+    the cornering limit — and it knows nothing about engine power, drag,
+    slope or banking. It therefore reaches ``v_cap_ms`` on most straights
+    and overestimates every car there; read it as "the tyres would allow
+    this much", and use it to compare places on a track, not as a lap-time
+    prediction.
+
+    With ``mu_lat_aero_k > 0`` the lateral grip grows with speed,
+    ``mu_lat(v) = mu_lat + k · v²`` (downforce). The cornering limit then
+    has the closed form ``v² = mu_lat · g · R / (1 − k · g · R)``; where the
+    denominator is not positive, grip grows faster than the demand and the
+    corner is limited by ``v_cap_ms`` only.
     """
-    s = profile.s.astype(float)
-    radius = np.abs(profile.radius_m).astype(float)
-    n = len(s)
+    n = int(profile.s.size)
     if n < 2:
         return np.zeros(n)
+    radius = np.abs(profile.radius_m).astype(float)
 
-    # Cornering limit. With aero, solve v² = μ(v)·g·R = (μ0 + k·v²)·g·R
-    #  → v² (1 - k·g·R) = μ0·g·R  → v² = μ0·g·R / (1 - k·g·R)
-    # Fall back to constant-μ formula when k=0 or denominator non-positive.
+    # Cornering limit. With aero: v² = (μ0 + k·v²)·g·R  →  v² = μ0·g·R / (1 − k·g·R).
     if mu_lat_aero_k > 0.0:
         denom = 1.0 - mu_lat_aero_k * g * radius
         v_corner = np.where(
@@ -146,30 +161,31 @@ def compute_target_speed(
         )
     else:
         v_corner = np.sqrt(mu_lat * g * radius)
-    v_corner = np.minimum(v_corner, v_cap_ms)
+    v = np.minimum(v_corner, v_cap_ms)
 
-    # Treat as cyclic if the path closes back on itself (start ≈ end).
-    closed = bool(np.linalg.norm(profile.pos[0, :2] - profile.pos[-1, :2]) < 5.0)
+    # ds[i] = distance from node i to the next one; the last entry is the
+    # closing segment of a loop (0 on an open path, where it is not used).
+    ds = profile.segment_lengths_m
+    two_a = 2.0 * mu_long * g
 
-    ds = np.diff(s)
-    ds = np.append(ds, ds[-1])  # length n
-    a_long = mu_long * g
-
-    # --- Backward pass (braking): walk the path in reverse so v[i] does
-    #     not exceed what we can decelerate to from v[i+1].
-    v_brake = v_corner.copy()
-    iters = 2 if closed else 1
-    for _ in range(iters):
-        for i in range(n - 2, -1, -1):
-            v_brake[i] = min(v_brake[i], np.sqrt(v_brake[i + 1] ** 2 + 2 * a_long * ds[i]))
-
-    # --- Forward pass (traction).
-    v_acc = v_brake.copy()
-    for _ in range(iters):
-        for i in range(1, n):
-            v_acc[i] = min(v_acc[i], np.sqrt(v_acc[i - 1] ** 2 + 2 * a_long * ds[i - 1]))
-
-    return v_acc
+    if profile.closed:
+        # The slowest node is never lowered by either sweep, so starting
+        # from it one trip round the lap settles every other node.
+        start = int(np.argmin(v))
+        for step in range(1, n):  # braking: walk backwards from it
+            i = (start - step) % n
+            nxt = (i + 1) % n
+            v[i] = min(v[i], float(np.sqrt(v[nxt] ** 2 + two_a * ds[i])))
+        for step in range(1, n):  # traction: walk forwards from it
+            i = (start + step) % n
+            prev = (i - 1) % n
+            v[i] = min(v[i], float(np.sqrt(v[prev] ** 2 + two_a * ds[prev])))
+    else:
+        for i in range(n - 2, -1, -1):  # braking
+            v[i] = min(v[i], float(np.sqrt(v[i + 1] ** 2 + two_a * ds[i])))
+        for i in range(1, n):  # traction
+            v[i] = min(v[i], float(np.sqrt(v[i - 1] ** 2 + two_a * ds[i - 1])))
+    return v
 
 
 # ---------------------------------------------------------------------------
