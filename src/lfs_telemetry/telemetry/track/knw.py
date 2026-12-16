@@ -27,14 +27,21 @@ layouts × 20 cars):
     Segment record (24 B) — repeated ``segment_count`` times:
         u32 reserved             # always 0 in the wild
         u32 flags                # bit-packed (low byte varies in a regular pattern)
-        u32 node_start           # start index on the PTH centerline
-        u32 node_end             # end index on the PTH centerline
+        u32 node_start           # raw PTH main-path node id
+        u32 node_end             # raw PTH main-path node id
                                  # invariant: node_end[i] == node_start[i+1]
         f32 offset_delta         # small correction (~±0.1)
-        f32 lateral_offset_m     # target lateral offset from centerline (m)
+        f32 lateral_offset_m     # lateral target at ``node_end`` (m),
+                                 # positive to the RIGHT of the PTH line
 
 The chain of (``node_start``, ``node_end``) intervals wraps around the
-closed PTH loop, so the file is one full lap.
+closed PTH loop, so the file is one full lap (exactly one record wraps in
+every file of a closed layout). The node ids count the PTH nodes as the
+file stores them, from node 0, not from the finish line; the boundaries
+fall on the turn-in, apex and exit nodes of each corner. The sign of the
+lateral offset and the node it applies to are not documented anywhere;
+see :func:`lfs_telemetry.telemetry.track.racing_line.compute_knw_line`
+for the measurement behind this reading.
 """
 
 from __future__ import annotations
@@ -49,12 +56,11 @@ from ..constants import SPEED_MS_TO_KMH
 _LOG = logging.getLogger(__name__)
 
 KNW_MAGIC = b"LFSKNW"
-# Two header u16 values are observed across the canonical install:
-#   0x0700 (1792) — AS/BL/SO/WE layouts
-#   0x0600 (1536) — FE/KY layouts
-# Both parse identically; treat both as canonical.
+# Two header u16 values are found in an LFS 0.8 install: 0x0600 (1264 of
+# the 1718 files) and 0x0700 (454). Both parse identically; treat both as
+# canonical.
 KNW_VERSIONS_KNOWN: frozenset[int] = frozenset({0x0700, 0x0600})
-KNW_VERSION = 0x0700  # the most common; kept for backward compatibility
+KNW_VERSION = 0x0700  # kept for backward compatibility
 HEADER_SIZE = 12
 RECORD_SIZE = 24
 

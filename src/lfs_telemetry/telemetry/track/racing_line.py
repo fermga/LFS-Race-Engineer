@@ -241,66 +241,90 @@ def compute_knw_line(
     profile: TrackProfile,
     knw: KnwInfo,
     *,
-    smooth_nodes: float = 4.0,
-    edge_margin_m: float = 0.2,
+    smooth_nodes: float = 1.0,
+    edge_margin_m: float | None = 0.2,
 ) -> RacingLine:
     """Build a per-node racing line from a parsed ``.knw`` AI knowledge file.
 
-    The ``.knw`` chain describes the LFS canonical AI line for one car as
-    a sequence of segments ``(node_start, node_end, lateral_offset_m)``
-    over the PTH centerline. We anchor each segment's offset at its
-    midpoint along the path arc-length, then linearly interpolate between
-    anchors and apply a light Gaussian smoothing to keep the line
-    continuous at segment boundaries.
+    The ``.knw`` chain describes the line the LFS AI drives with one car
+    as records ``(node_start, node_end, lateral_offset_m)``. The format is
+    not published; this reading was chosen by asking, over the 1718 files
+    of an LFS 0.8 install, which one keeps the line inside the drivable
+    corridor ``[drive_left, drive_right]`` of the PTH:
 
-    Sign convention matches :func:`compute_geometric_line`:
-    positive offset = **left** of travel.
+    * The node ids are **raw PTH node ids** (the header node count equals
+      the PTH main-path count in every file), not rows of the profile,
+      which starts at the finish line. They are mapped through
+      :meth:`TrackProfile.rows_of_nodes`.
+    * The lateral offset is **positive to the right** of the PTH line,
+      like the PTH limits.
+    * It is the target at the segment's **end node**, reached linearly
+      from the previous target. The segment boundaries are the turn-in,
+      apex and exit nodes; read this way, the FBM line at every apex of
+      BL1 is 1.9 to 3 m inside the inner drive limit.
+
+    Share of nodes inside the corridor on the 87 closed layouts (879,638
+    node checks): 99.95 % with this reading, against 99.2 % with the
+    offset placed at the segment midpoint, 95.8 % at its start node and
+    90.3 % with the sign flipped. Holding the offset constant over each
+    segment gives 96.8 % with raw ids and positive-right, and 92.7 % with
+    profile rows and positive-left, which is what this function assumed
+    before.
+
+    The targets are interpolated over arc length (periodically on a closed
+    path only), lightly smoothed over ``smooth_nodes`` nodes to round the
+    kinks at the targets, and clipped to ``±(half_width − edge_margin_m)``
+    (``edge_margin_m=None`` skips the clip).
+
+    Raises :class:`ValueError` when the ``.knw`` was not made for this
+    path: its node count differs from the main-path node count, or a
+    segment names a node that does not exist.
+
+    The returned ``offset_m`` follows :class:`RacingLine`: positive =
+    **left** of travel, i.e. the opposite sign of the file.
     """
     n = int(profile.s.size)
     if n < 2 or not knw.segments:
         line_xy = profile.pos[:, :2].copy()
         return RacingLine(profile=profile, offset_m=np.zeros(n), line_xy=line_xy)
 
-    half_w = profile.width / 2.0
-    max_offset = np.maximum(half_w - edge_margin_m, 0.0)
+    if knw.pth_node_count != n:
+        raise ValueError(
+            f"KNW {knw.layout or '?'}_{knw.car or '?'} was made for a path of "
+            f"{knw.pth_node_count} nodes, but {profile.name or 'this path'} has {n} "
+            "main nodes: the two files do not belong together"
+        )
+
     s = profile.s.astype(float)
-    total = float(s[-1] - s[0]) if s[-1] > s[0] else 0.0
-
-    # Anchor each segment at its midpoint (handling wrap around node 0).
-    anchor_s: list[float] = []
-    anchor_o: list[float] = []
-    for seg in knw.segments:
-        n0 = max(0, min(seg.node_start, n - 1))
-        n1 = max(0, min(seg.node_end, n - 1))
-        if n0 <= n1:
-            s_mid = 0.5 * (s[n0] + s[n1])
-        elif total > 0.0:
-            # Wraps past the end of the loop: walk from n0 → end → 0 → n1.
-            length = (s[-1] - s[n0]) + (s[n1] - s[0])
-            s_mid_raw = s[n0] + 0.5 * length
-            s_mid = s_mid_raw if s_mid_raw <= s[-1] else s_mid_raw - total
-        else:
-            s_mid = s[n0]
-        anchor_s.append(float(s_mid))
-        anchor_o.append(float(seg.lateral_offset_m))
-
-    # Sort anchors by s so np.interp can use them.
+    # One target per segment, at its end node (raw id -> profile row).
+    rows = profile.rows_of_nodes([seg.node_end for seg in knw.segments])
+    targets_right = np.asarray([seg.lateral_offset_m for seg in knw.segments], dtype=float)
+    # Later records win if two segments end on the same node.
+    _, last = np.unique(rows[::-1], return_index=True)
+    keep = np.sort(rows.size - 1 - last)
+    anchor_s = s[rows[keep]]
+    anchor_o = targets_right[keep]
     order = np.argsort(anchor_s)
-    a_s = np.asarray(anchor_s, dtype=float)[order]
-    a_o = np.asarray(anchor_o, dtype=float)[order]
+    anchor_s, anchor_o = anchor_s[order], anchor_o[order]
 
-    # Periodic interpolation: pad on both sides so np.interp wraps cleanly.
-    if total > 0.0 and len(a_s) >= 2:
-        a_s_pad = np.concatenate([a_s[-1:] - total, a_s, a_s[:1] + total])
-        a_o_pad = np.concatenate([a_o[-1:], a_o, a_o[:1]])
-        offsets = np.interp(s, a_s_pad, a_o_pad)
+    if profile.closed:
+        offsets_right = np.interp(s, anchor_s, anchor_o, period=float(profile.lap_length_m))
     else:
-        offsets = np.interp(s, a_s, a_o)
+        # Open path: hold the first / last target beyond the ends.
+        offsets_right = np.interp(s, anchor_s, anchor_o)
 
     if smooth_nodes > 0:
-        offsets = gaussian_filter1d(offsets, sigma=float(smooth_nodes), mode="wrap")
+        offsets_right = gaussian_filter1d(
+            offsets_right,
+            sigma=float(smooth_nodes),
+            mode="wrap" if profile.closed else "nearest",
+        )
 
-    offsets = np.clip(offsets, -max_offset, max_offset)
+    if edge_margin_m is not None:
+        max_offset = np.maximum(profile.width / 2.0 - edge_margin_m, 0.0)
+        offsets_right = np.clip(offsets_right, -max_offset, max_offset)
+
+    offsets = -offsets_right  # RacingLine offsets are positive to the left
     left_n = _unit_normals_xy(profile)
     line_xy = profile.pos[:, :2] + left_n * offsets[:, None]
     return RacingLine(profile=profile, offset_m=offsets, line_xy=line_xy)

@@ -91,9 +91,18 @@ def test_missing_knw_file_gives_no_line(dock):
     assert dock._knw_item is None
 
 
+def test_knw_of_another_path_is_reported_not_drawn(dock, tmp_path: Path, caplog):
+    """A .knw whose node count differs from the PTH is refused, not stretched."""
+    segments = [(0, 0, 100, 0.0, 1.0), (0, 100, 0, 0.0, 0.0)]
+    (tmp_path / "XX1_FBM.knw").write_bytes(build_knw(pth_nodes=N_NODES + 80, segments=segments))
+    with caplog.at_level("WARNING"):
+        assert dock._load_knw_line("XX1", "FBM") is None
+    assert any("do not belong together" in r.getMessage() for r in caplog.records)
+
+
 def test_corrupt_pth_is_reported_not_raised(dock, tmp_path: Path, caplog):
     (tmp_path / "XX1.pth").write_bytes(b"SRPATH" + b"\x00" * 20)
     (tmp_path / "XX1_FBM.knw").write_bytes(build_knw(pth_nodes=N_NODES))
     with caplog.at_level("WARNING"):
         assert dock._load_knw_line("XX1", "FBM") is None
-    assert any("not drawn" in r.message for r in caplog.records)
+    assert any("not drawn" in r.getMessage() for r in caplog.records)

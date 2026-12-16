@@ -192,17 +192,22 @@ def process_one(
     # Canonical source: .knw AI knowledge file for ``knw_car`` if present;
     # otherwise the heuristic outside-apex-outside line.
     line_used = "heuristic"
-    knw_info = None
+    line = None
     if line_source in ("auto", "knw"):
         knw_info = load_knw_for(name, knw_car, knw_dir=knw_dir)
-        if knw_info is not None:
-            line = compute_knw_line(profile, knw_info, edge_margin_m=edge_margin_m)
-            line_used = f"knw:{knw_car}"
-        elif line_source == "knw":
-            return {"variant": name, "status": f"no-knw-for-{knw_car}"}
+        if knw_info is None:
+            if line_source == "knw":
+                return {"variant": name, "status": f"no-knw-for-{knw_car}"}
         else:
-            line = compute_geometric_line(profile, segments, edge_margin_m=edge_margin_m)
-    else:
+            try:
+                line = compute_knw_line(profile, knw_info, edge_margin_m=edge_margin_m)
+                line_used = f"knw:{knw_car}"
+            except ValueError as exc:
+                # The .knw was not made for this path (node counts differ).
+                if line_source == "knw":
+                    return {"variant": name, "status": f"knw-mismatch-{knw_car}"}
+                print(f"[warn] {name}: {exc}; using the heuristic line", file=sys.stderr)
+    if line is None:
         line = compute_geometric_line(profile, segments, edge_margin_m=edge_margin_m)
     v_target = compute_target_speed(
         profile, mu_lat=mu_lat, mu_long=mu_long, v_cap_ms=v_cap_ms, mu_lat_aero_k=mu_lat_aero_k
