@@ -511,7 +511,10 @@ class LiveTab(QWidget):
         else:
             self._vr_status_timer.stop()
             if self._vr_mirror is not None:
-                self._vr_mirror.disable()
+                # Release the OpenVR session too: while it is open somebody
+                # has to answer SteamVR's quit request, and a mirror that is
+                # off no longer reads its events.
+                self._vr_mirror.shutdown()
             self._vr_status.setText("")
 
     def _set_vr_checkbox(self, on: bool) -> None:

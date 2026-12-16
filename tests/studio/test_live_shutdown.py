@@ -324,3 +324,44 @@ def test_status_text_when_vr_is_not_available(live_tab, monkeypatch):
     live_tab._vr_enable.setChecked(True)
     assert live_tab._vr_enable.isChecked() is False
     assert live_tab._vr_status.text().startswith(tr("VR mirror unavailable: "))
+
+
+def test_unticking_the_vr_box_releases_the_session(live_tab, openvr):
+    """A mirror that is off reads no events: it must not hold a session open."""
+    live_tab._checkboxes["gear"].setChecked(True)
+    live_tab._vr_enable.setChecked(True)
+    live_tab._vr_mirror._tick()
+    assert openvr.session_open
+
+    live_tab._vr_enable.setChecked(False)
+    assert not openvr.session_open
+    assert openvr.overlay.created == {}
+
+    live_tab._vr_enable.setChecked(True)  # a fresh session, not the old sink
+    assert openvr.inits == 2 and openvr.session_open
+    live_tab._vr_mirror._tick()
+    assert live_tab._vr_mirror.state == vm.STATE_ACTIVE
+
+
+def test_module_unticked_while_failing_does_not_leave_the_mirror_failing(mirror_setup, openvr):
+    mirror, clock, _source, _states = mirror_setup
+    windows = mirror._provider()
+    mirror.enable()
+    mirror._tick()
+    # SteamVR refuses to create the overlay of a third module...
+    from lfs_telemetry.studio.widgets.live_modules import RpmWindow
+
+    extra = show(RpmWindow(windows["gear"]._source))
+    mirror._provider = lambda: {**windows, "rpm": extra}
+    try:
+        openvr.overlay.fail_transform = RuntimeError("VROverlayError_RequestFailed")
+        mirror._tick()
+        assert mirror.state == vm.STATE_FAILING
+        # ...and the user unticks that module before the mirror gives up.
+        extra.hide()
+        clock.now += vm.RETRY_MAX_S
+        mirror._tick()
+        assert mirror.state == vm.STATE_ACTIVE
+        assert mirror.last_error is None
+    finally:
+        dispose(extra)

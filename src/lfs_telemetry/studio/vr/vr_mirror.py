@@ -198,7 +198,12 @@ class VrMirror(QObject):
         return True
 
     def disable(self) -> None:
-        """Stop mirroring and tear down every active overlay handle."""
+        """Stop mirroring and tear down every active overlay handle.
+
+        The OpenVR session stays open (and nobody answers SteamVR's quit
+        request any more): use :meth:`shutdown` unless mirroring resumes
+        at once.
+        """
         self._teardown()
         self._set_state(STATE_OFF)
 
@@ -320,8 +325,11 @@ class VrMirror(QObject):
             if mid not in seen and mid not in self._hidden:
                 sink.set_visible(mid, False)
                 self._hidden.add(mid)
-                self._failures.pop(mid, None)
-                self._retry_at.pop(mid, None)
+        # A module that left the screen is no longer failing, whether or
+        # not its overlay was ever created.
+        for mid in [m for m in self._failures if m not in seen]:
+            del self._failures[mid]
+            self._retry_at.pop(mid, None)
 
         if not self._failures:
             self._last_error = None
