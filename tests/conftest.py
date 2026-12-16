@@ -104,8 +104,25 @@ _BEFORE_REGISTRY = _registry_snapshot()
 _BEFORE_FILES = _real_user_files()
 
 
+def _quiet_pyqtgraph_exit() -> None:
+    """Keep pyqtgraph from writing one line per plot when the run ends.
+
+    Studio turns on pyqtgraph's ``crashWarning`` option, and with it
+    pyqtgraph writes "ViewBox should be closed before application exit" at
+    interpreter exit for every plot still alive: hundreds of lines after a
+    test run, where the process is about to go away anyway. (Destroying
+    the leftover windows here instead was tried and crashes Qt.) The
+    option stays on for the whole run and is only switched off for the
+    exit.
+    """
+    pyqtgraph = sys.modules.get("pyqtgraph")
+    if pyqtgraph is not None:
+        pyqtgraph.setConfigOption("crashWarning", False)
+
+
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     """Fail the run if any test wrote to the real registry or user folders."""
+    _quiet_pyqtgraph_exit()
     problems: list[str] = []
     after_registry = _registry_snapshot()
     if after_registry != _BEFORE_REGISTRY:
