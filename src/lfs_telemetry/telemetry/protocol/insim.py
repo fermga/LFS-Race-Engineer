@@ -536,7 +536,12 @@ class RaceContext:
             self.view_player_id = plid
 
     def _forget_player_history(self, plid: int) -> None:
-        """Drop everything recorded under ``plid`` for a previous owner."""
+        """Drop everything recorded under ``plid`` for a previous owner.
+
+        ``finishes`` and ``results`` stay: they are the outcome of the race,
+        a driver who finished and left keeps it, and each entry names its
+        driver. They are emptied by the next race start.
+        """
         for table in (
             self.last_lap_ms,
             self.last_split_ms,
@@ -547,8 +552,6 @@ class RaceContext:
             self._pending_splits,
             self.lap_fuel_pct,
             self._pending_pits,
-            self.finishes,
-            self.results,
             self.penalties,
             self.flag_state,
             self.pit_lane,
@@ -765,6 +768,14 @@ class RaceContext:
 
     def _on_take_over(self, packet: InSimTakeOverCar) -> None:
         self.driver_swaps.append(packet)
+        # The car now belongs to another connection: a later rename of the
+        # old one must not touch it, and one of the new driver must.
+        player = self.players.get(packet.player_id)
+        if player is not None:
+            player.connection_id = packet.new_connection_id
+            driver = self.connections.get(packet.new_connection_id)
+            if driver is not None:
+                player.player_name = driver.player_name
 
     def _on_penalty(self, packet: InSimPenalty) -> None:
         self.penalties[packet.player_id] = packet.new_penalty

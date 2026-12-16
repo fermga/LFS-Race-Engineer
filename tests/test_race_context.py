@@ -27,6 +27,7 @@ from lfs_telemetry.telemetry.protocol.packets import (
     InSimCarStateChanged,
     InSimConnectionLeft,
     InSimConnPlayerRename,
+    InSimFinish,
     InSimInterfaceMode,
     InSimLap,
     InSimMCI,
@@ -39,9 +40,11 @@ from lfs_telemetry.telemetry.protocol.packets import (
     InSimPlayerLeaves,
     InSimPlayerTelepit,
     InSimRaceStart,
+    InSimResult,
     InSimSelectedCar,
     InSimSplit,
     InSimState,
+    InSimTakeOverCar,
     InSimTiny,
     InSimVersion,
     InSimVoteAction,
@@ -317,6 +320,65 @@ def test_rename():
     assert (ctx.players[5].player_name, ctx.players[5].plate) == ("New", "NEW-0001")
     assert ctx.players[6].player_name == "AI 1"  # the connection's AI keeps its own name
     assert ctx.players[8].player_name == "Other"
+
+
+def test_a_driver_swap_moves_the_car_to_the_new_connection():
+    """IS_TOC: from then on the car is the new driver's, renames included."""
+    ctx = feed(
+        RaceContext(),
+        InSimNewConnection(
+            connection_id=3, user_name="a", player_name="Anna", admin=0, total=3, flags=0
+        ),
+        InSimNewConnection(
+            connection_id=4, user_name="b", player_name="Bert", admin=0, total=3, flags=0
+        ),
+        npl(5, ucid=3, name="Anna"),
+        InSimTakeOverCar(player_id=5, old_connection_id=3, new_connection_id=4),
+    )
+    assert (ctx.players[5].connection_id, ctx.players[5].player_name) == (4, "Bert")
+    assert len(ctx.driver_swaps) == 1
+
+    feed(ctx, InSimConnPlayerRename(connection_id=3, player_name="Anna B.", plate="A"))
+    assert ctx.players[5].player_name == "Bert"  # the old driver's rename is not the car's
+    feed(ctx, InSimConnPlayerRename(connection_id=4, player_name="Bert C.", plate="B"))
+    assert ctx.players[5].player_name == "Bert C."
+
+
+def test_a_result_survives_the_reuse_of_its_plid():
+    """A driver who finished and left keeps the result; the newcomer gets no laps."""
+    result = InSimResult(
+        player_id=7,
+        user_name="first",
+        player_name="First",
+        plate="",
+        car_name="XFG",
+        total_time_ms=600_000,
+        best_lap_ms=90_000,
+        num_stops=0,
+        confirm=2,
+        laps_done=5,
+        flags=0,
+        result_num=0,
+        num_results=1,
+        penalty_seconds=0,
+    )
+    finish = InSimFinish(
+        player_id=7,
+        total_time_ms=600_000,
+        best_lap_ms=90_000,
+        num_stops=0,
+        confirm=2,
+        laps_done=5,
+        flags=0,
+    )
+    ctx = feed(RaceContext(), npl(7, name="First"), lap(7), finish, result)
+    feed(ctx, InSimPlayerLeaves(player_id=7), npl(7, ucid=3, ptype=PTYPE_REMOTE, name="Second"))
+
+    assert ctx.results[7].player_name == "First"
+    assert ctx.finishes[7].laps_done == 5
+    assert 7 not in ctx.lap_times_ms
+    feed(ctx, rst())  # the next race starts with no results
+    assert (ctx.results, ctx.finishes) == ({}, {})
 
 
 def test_a_connection_that_leaves_takes_its_state_with_it():

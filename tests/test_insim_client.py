@@ -17,7 +17,9 @@ from lfs_telemetry.telemetry.protocol.insim import (
 from tests._fake_insim import (
     FakeInSim,
     is_lap,
+    is_mci,
     is_npl,
+    is_pll,
     is_rst,
     is_sta,
     is_tiny,
@@ -245,6 +247,44 @@ async def test_the_current_state_is_requested_at_connect():
         assert (ctx.num_nodes, ctx.finish_node) == (402, 364)
         assert (ctx.track, ctx.view_player_id) == ("BL1", 4)
         assert set(ctx.players) == {4}
+
+
+async def test_version_names_and_player_list_end_to_end():
+    """What LFS sends, over a socket: the version is recorded, a name in
+    another alphabet is readable, and IS_PLL and TINY_CLR leave a clean state.
+    """
+
+    def answer(req_i: int) -> list[bytes]:
+        return [is_ver(req_i=req_i, version=b"0.8B", product=b"S3")]
+
+    async with FakeInSim(answer_isi=answer) as lfs, InSimClient("127.0.0.1", lfs.port) as client:
+        ctx = client.context
+        assert (ctx.lfs_version, ctx.insim_version) == ("0.8B", 10)
+
+        conn = await lfs.connection(0)
+        await conn.send(
+            is_sta(track=b"BL1", view_plid=1),
+            is_npl(
+                1, pname=b"^1^C\xc8\xe2\xe0\xed ^7^LP.", plate=b"^E\x8a-1"
+            ),  # red Cyrillic "Ivan"
+            is_npl(2, ucid=5, ptype=4, pname=b"^J\x83^\x83i\x83J"),  # katakana "Tanaka"
+            is_mci(1, 2),
+        )
+        await until(lambda: set(ctx.players) == {1, 2} and ctx.last_mci is not None)
+        assert ctx.players[1].player_name == "\u0418\u0432\u0430\u043d P."
+        assert ctx.players[1].plate == "\u0160-1"
+        assert ctx.players[2].player_name == "\u30bf\u30ca\u30ab"
+
+        await conn.send(is_pll(2))
+        await until(lambda: set(ctx.players) == {1})
+        assert [car.player_id for car in ctx.last_mci.cars] == [1]
+        assert ctx.snapshot()["num_players"] == 1
+
+        await conn.send(is_tiny(TINY["TINY_CLR"]))
+        await until(lambda: ctx.players == {})
+        assert ctx.last_mci is None
+        assert ctx.view_player_id is None
+        assert ctx.snapshot()["num_players"] == 0
 
 
 async def test_stop_tells_lfs_to_close_the_connection():
