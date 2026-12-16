@@ -17,10 +17,10 @@ import pandas as pd
 
 from lfs_telemetry.telemetry.car_calibration import CarSpec
 from lfs_telemetry.telemetry.lap import LapTelemetry
-from lfs_telemetry.telemetry.track.enrich import segment_track
 from lfs_telemetry.telemetry.track.loader import build_racing_table
 from lfs_telemetry.telemetry.track.pth import TrackProfile, compute_profile, parse_pth_bytes
 from lfs_telemetry.telemetry.track.racing_line import compute_geometric_line, compute_target_speed
+from lfs_telemetry.telemetry.track.segments import segment_track
 from tests.track_builders import argb, build_knw, build_pth, build_smx, circle_xyz
 
 GREY = argb(100, 100, 100)  # classified as asphalt
