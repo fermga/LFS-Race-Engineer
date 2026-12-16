@@ -6,11 +6,38 @@ compatible with newer analyzer versions. One row per fused sample.
 The schema additionally covers extended OutSim (per-wheel) and InSim
 race-context columns; these are written empty when not available, and the
 reader tolerates older CSVs that lack them.
+
+How numbers are written
+-----------------------
+LFS sends 32-bit floats and fixed-point integers. A row holds exactly that
+information, in as few characters as it takes:
+
+* **32-bit floats** (every physics, input, wheel and gauge value) are
+  written with 9 significant digits (``%.9g``), which is enough to get the
+  same 32-bit float back: ``numpy.float32(cell)`` is bit for bit the value
+  LFS sent. Read as a 64-bit float, the cell is within 5e-9 (relative) of
+  it. Files written before this used 17 digits and were half as big again.
+  A whole number is written without a decimal point (``0``, ``50``).
+* **Positions** (``pos_x``, ``pos_y``, ``pos_z``) are integers of 1/65536 m
+  on the wire. They are written in metres with 6 decimals:
+  ``round(cell * 65536)`` is the integer LFS sent, and the cell is within
+  a micrometre of the position.
+* **Slip fraction** (``wheel_*_slip_fraction``) is a byte on the wire,
+  0..255. It is written as a fraction with 4 decimals:
+  ``round(cell * 255)`` is the byte.
+* Integers (times, gear, flags, lamps, temperatures of the tyre air,
+  counts) and text are written as they are.
+
+:func:`read_csv_replay` returns the exact values (it rounds each cell back
+to what was on the wire); :func:`read_csv_dataframe` returns 64-bit floats
+as parsed, in float columns also when every cell of the column is a whole
+number. Both read files of either precision.
 """
 
 from __future__ import annotations
 
 import csv
+import struct
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
@@ -138,31 +165,226 @@ _FIELDS = [
 ]
 
 
-class _Echo:
-    """A "file" for :func:`csv.writer` that hands the text back instead."""
+#: Columns that hold text. A reader must not turn them into numbers: a mod's
+#: car id such as ``012345`` or ``12e345`` would come back as another id.
+TEXT_FIELDS = (
+    "car",
+    "ctx_track",
+    "ctx_view_car",
+    "ctx_lfs_version",
+    "ctx_view_last_hlv_name",
+    "ctx_view_tyre_compounds",
+)
 
-    @staticmethod
-    def write(text: str) -> str:
-        return text
+#: Columns that hold whole numbers.
+INTEGER_FIELDS = frozenset(
+    {
+        "time_ms",
+        "gear",
+        "og_flags",
+        "dash_lights",
+        "show_lights",
+        "og_player_id",
+        *(f"wheel_{c}_{f}" for c in WHEEL_ORDER for f in ("air_temp_c", "touching")),
+        *(f for f in _RACE_FIELDS if f != "ctx_view_last_hlv_speed_ms"),
+    }
+    - set(TEXT_FIELDS)
+)
+#: Columns that hold decimal numbers: 32-bit floats and fixed-point values.
+FLOAT_FIELDS = tuple(f for f in _FIELDS if f not in INTEGER_FIELDS and f not in TEXT_FIELDS)
+
+_LINE_END = "\r\n"  # what the csv module writes
+# A 32-bit float in the fewest digits that give the same float back.
+_G = "%.9g"
+#: Decimals of a position in metres (1/65536 m on the wire).
+POSITION_DECIMALS = 6
+#: Decimals of a slip fraction (1/255 on the wire).
+SLIP_FRACTION_DECIMALS = 4
+_SLIP_TEXT = tuple(repr(round(byte / 255.0, SLIP_FRACTION_DECIMALS)) for byte in range(256))
+
+# time_ms | 12 OutSim floats | pos x, y, z | car | gear | 10 OutGauge floats | 4 integers
+_BASE_FORMAT = (
+    "%d," + ",".join([_G] * 12) + ",%s,%s,%s,%s,%d," + ",".join([_G] * 10) + ",%d,%d,%d,%d"
+)
+# One wheel, in the order of _WHEEL_FIELDS: 8 floats, air temperature, slip
+# fraction (text), touching, steer.
+_WHEEL_FORMAT = ",".join([_G] * 8) + ",%d,%s,%d," + _G
+_WHEELS_FORMAT = ",".join([_WHEEL_FORMAT] * len(WHEEL_ORDER))
+_NO_WHEELS = "," * (len(WHEEL_ORDER) * len(_WHEEL_FIELDS) - 1)
+_NO_OUTSIM2 = "," * (len(_OUTSIM2_FIELDS) - 1) + "," + _NO_WHEELS
+_NO_CONTEXT = "," * (len(_RACE_FIELDS) - 1)
+_FLOAT32 = struct.Struct("<f")
+
+
+def _text_cell(value: object) -> str:
+    """A text cell, quoted if it holds a comma, a quote or a line break."""
+    text = "" if value is None else str(value)
+    if any(ch in text for ch in ',"\r\n'):
+        return '"' + text.replace('"', '""') + '"'
+    return text
+
+
+def _float_cell(value: float | None) -> str:
+    return "" if value is None else _G % value
+
+
+def _int_cell(value: int | None) -> str:
+    return "" if value is None else str(int(value))
+
+
+def _position_cell(metres: float) -> str:
+    return repr(round(metres, POSITION_DECIMALS))
+
+
+def _slip_cell(wheel: OutSimWheel) -> str:
+    byte = wheel.slip_fraction_byte
+    if 0 <= byte <= 255:
+        return _SLIP_TEXT[byte]
+    return repr(round(wheel.slip_fraction, SLIP_FRACTION_DECIMALS))
+
+
+def _base_text(sample: TelemetrySample) -> str:
+    """The OutSim and OutGauge cells of a row."""
+    os_pkt = sample.outsim
+    og_pkt = sample.outgauge
+    if os_pkt is None or og_pkt is None:
+        raise ValueError("incomplete sample: outsim/outgauge are required to serialize a row")
+    return _BASE_FORMAT % (
+        sample.time_ms,
+        *os_pkt.ang_vel,
+        os_pkt.heading,
+        os_pkt.pitch,
+        os_pkt.roll,
+        *os_pkt.accel,
+        *os_pkt.vel,
+        _position_cell(os_pkt.pos[0]),
+        _position_cell(os_pkt.pos[1]),
+        _position_cell(os_pkt.pos[2]),
+        _text_cell(og_pkt.car),
+        og_pkt.gear,
+        og_pkt.speed_ms,
+        og_pkt.rpm,
+        og_pkt.throttle,
+        og_pkt.brake,
+        og_pkt.clutch,
+        og_pkt.fuel,
+        og_pkt.eng_temp_c,
+        og_pkt.oil_temp_c,
+        og_pkt.oil_pressure_bar,
+        og_pkt.turbo_bar,
+        og_pkt.flags,
+        og_pkt.dash_lights,
+        og_pkt.show_lights,
+        og_pkt.player_id,
+    )
+
+
+def _wheels_text(wheels: list[OutSimWheel] | None) -> str:
+    if wheels is None or len(wheels) != len(WHEEL_ORDER):
+        return _NO_WHEELS
+    values: list[object] = []
+    for w in wheels:
+        values += (
+            w.susp_deflect_m,
+            w.vertical_load_n,
+            w.slip_ratio,
+            w.tan_slip_angle,
+            w.x_force_n,
+            w.y_force_n,
+            w.ang_vel_rads,
+            w.lean_rel_road_rad,
+            w.air_temp_c,
+            _slip_cell(w),
+            w.touching,
+            w.steer_rad,
+        )
+    return _WHEELS_FORMAT % tuple(values)
+
+
+def _outsim2_text(pkt2: OutSimPack2 | None) -> str:
+    """The cells of the extended OutSim packet (in the order of ``_FIELDS``)."""
+    if pkt2 is None:
+        return _NO_OUTSIM2
+    scalars = (
+        pkt2.current_lap_dist_m,
+        pkt2.indexed_distance_m,
+        pkt2.steer_torque_nm,
+        pkt2.engine_ang_vel_rads,
+        pkt2.max_torque_at_vel_nm,
+        pkt2.throttle,
+        pkt2.brake,
+        pkt2.input_steer,
+        pkt2.clutch,
+        pkt2.handbrake,
+    )
+    return ",".join([_float_cell(v) for v in scalars]) + "," + _wheels_text(pkt2.wheels)
+
+
+def _context_text(ctx: ContextSnapshot | None) -> str:
+    """The ``ctx_*`` cells (in the order of ``_RACE_FIELDS``)."""
+    if ctx is None:
+        return _NO_CONTEXT
+    split1, split2, split3 = ctx.view_last_split_ms
+    tyres = ctx.view_tyre_compounds
+    return ",".join(
+        (
+            _text_cell(ctx.track),
+            _int_cell(ctx.weather),
+            _int_cell(ctx.wind),
+            _int_cell(ctx.view_plid),
+            _text_cell(ctx.view_car),
+            _int_cell(ctx.race_in_progress),
+            _int_cell(ctx.race_laps),
+            _int_cell(ctx.qual_minutes),
+            _text_cell(ctx.lfs_version),
+            _int_cell(ctx.view_lap_count),
+            _int_cell(ctx.view_last_lap_ms),
+            _int_cell(split1),
+            _int_cell(split2),
+            _int_cell(split3),
+            _int_cell(ctx.view_last_hlv_code),
+            _text_cell(ctx.view_last_hlv_name),
+            _float_cell(ctx.view_last_hlv_speed_ms),
+            _int_cell(ctx.view_handicap_mass_kg),
+            _int_cell(ctx.view_handicap_t_res),
+            _text_cell("|".join(str(t) for t in tyres) if tyres is not None else ""),
+            _int_cell(ctx.view_obh_count),
+            _int_cell(ctx.view_pit_stop_count),
+            _int_cell(ctx.session_generation),
+        )
+    )
 
 
 class RowFormatter:
     """Turns samples into the lines of a telemetry CSV.
 
-    One formatter serves one writer: it is not safe to share between
-    threads. ``head`` is what a file starts with (the schema line and the
-    column header); :meth:`line` gives the row of a sample, line ending
-    included.
+    ``head`` is what a file starts with (the schema line and the column
+    header); :meth:`line` gives the row of a sample, line ending included.
+    The numbers are written as the module docstring says. The cells of the
+    race context are made once per context snapshot, not once per row (the
+    listener hands the same snapshot to consecutive samples), so a
+    formatter should serve one stream of samples.
     """
 
     def __init__(self) -> None:
-        self._writer = csv.writer(_Echo())
-        self.head: str = _SCHEMA_HEADER + "\n" + self._writer.writerow(_FIELDS)
+        self.head: str = _SCHEMA_HEADER + "\n" + ",".join(_FIELDS) + _LINE_END
+        self._context: ContextSnapshot | None = None
+        self._context_text = _NO_CONTEXT
 
     def line(self, sample: TelemetrySample) -> str:
         """The CSV row of ``sample``; ``ValueError`` if it is not complete."""
-        row = _sample_to_row(sample)
-        return self._writer.writerow([row[name] for name in _FIELDS])
+        context = sample.recorded_context
+        if context is not self._context:
+            self._context = context
+            self._context_text = _context_text(context)
+        return (
+            _base_text(sample)
+            + ","
+            + _outsim2_text(sample.outsim2)
+            + ","
+            + self._context_text
+            + _LINE_END
+        )
 
 
 def write_csv_replay(path: str | Path, samples: Iterable[TelemetrySample]) -> int:
@@ -207,6 +429,33 @@ def read_csv_replay(path: str | Path) -> Iterator[TelemetrySample]:
                 continue  # a number cut in the middle
 
 
+def _scan_file(path: Path) -> tuple[int, list[str], bool]:
+    """Look at the start and the end of a telemetry CSV.
+
+    Returns the number of ``#`` lines before the column header, the names
+    in the header, and whether the file ends in the middle of a row (its
+    last byte is not a line break: the capture was killed while writing).
+    """
+    preamble = 0
+    header = ""
+    with path.open("r", newline="", encoding="utf-8-sig") as fp:
+        for line in fp:
+            if line.startswith("#"):
+                preamble += 1
+                continue
+            header = line
+            break
+    columns = next(csv.reader([header]), []) if header.strip() else []
+    with path.open("rb") as raw:
+        raw.seek(0, 2)
+        size = raw.tell()
+        cut_short = False
+        if size:
+            raw.seek(size - 1)
+            cut_short = raw.read(1) not in (b"\n", b"\r")
+    return preamble, columns, cut_short
+
+
 def read_csv_dataframe(path: str | Path):
     """Load a captured CSV directly as a :class:`pandas.DataFrame`.
 
@@ -214,10 +463,37 @@ def read_csv_dataframe(path: str | Path):
     only needs a tabular view (plotting, MoTeC-style analyzers, ML).
     Pandas is imported lazily so the live capture path does not pay the
     cost.
+
+    The preamble lines are counted and skipped by number. Asking pandas to
+    skip "comment" lines instead made it look for ``#`` in every cell of
+    the file, which took as long again as parsing it, and cut any text
+    cell that held a ``#``. The text columns (:data:`TEXT_FIELDS`) are read
+    as text whatever they hold and the decimal columns
+    (:data:`FLOAT_FIELDS`) as 64-bit floats; the rest get the type pandas
+    infers. A last row that was cut short is left out.
     """
     import pandas as pd  # local import keeps the live path lightweight
 
-    return pd.read_csv(path, comment="#", encoding="utf-8-sig")
+    path = Path(path)
+    preamble, columns, cut_short = _scan_file(path)
+    options: dict[str, object] = {
+        "skiprows": preamble,
+        "dtype": {name: str for name in TEXT_FIELDS if name in columns},
+    }
+    if cut_short:
+        import io
+
+        data = path.read_bytes()
+        source: object = io.BytesIO(data[: data.rfind(b"\n") + 1])
+    else:
+        source = path
+    frame = pd.read_csv(source, encoding="utf-8-sig", **options)
+    # A float column whose cells are all whole numbers ("0", "50") is
+    # inferred as integers: give it the type the column has.
+    for name in FLOAT_FIELDS:
+        if name in frame.columns and pd.api.types.is_integer_dtype(frame[name].dtype):
+            frame[name] = frame[name].astype("float64")
+    return frame
 
 
 def detect_schema_version(path: str | Path) -> str | None:
@@ -236,133 +512,33 @@ def _iter_no_preamble(fp):
     yield from fp
 
 
-def _sample_to_row(sample: TelemetrySample) -> dict[str, object]:
-    os_pkt = sample.outsim
-    og_pkt = sample.outgauge
-    if os_pkt is None or og_pkt is None:
-        raise ValueError("incomplete sample: outsim/outgauge are required to serialize a row")
-    row: dict[str, object] = {
-        "time_ms": sample.time_ms,
-        "ang_vel_x": os_pkt.ang_vel[0],
-        "ang_vel_y": os_pkt.ang_vel[1],
-        "ang_vel_z": os_pkt.ang_vel[2],
-        "heading": os_pkt.heading,
-        "pitch": os_pkt.pitch,
-        "roll": os_pkt.roll,
-        "accel_x": os_pkt.accel[0],
-        "accel_y": os_pkt.accel[1],
-        "accel_z": os_pkt.accel[2],
-        "vel_x": os_pkt.vel[0],
-        "vel_y": os_pkt.vel[1],
-        "vel_z": os_pkt.vel[2],
-        "pos_x": os_pkt.pos[0],
-        "pos_y": os_pkt.pos[1],
-        "pos_z": os_pkt.pos[2],
-        "car": og_pkt.car,
-        "gear": og_pkt.gear,
-        "speed_ms": og_pkt.speed_ms,
-        "rpm": og_pkt.rpm,
-        "throttle": og_pkt.throttle,
-        "brake": og_pkt.brake,
-        "clutch": og_pkt.clutch,
-        "fuel": og_pkt.fuel,
-        "eng_temp_c": og_pkt.eng_temp_c,
-        "oil_temp_c": og_pkt.oil_temp_c,
-        "oil_pressure_bar": og_pkt.oil_pressure_bar,
-        "turbo_bar": og_pkt.turbo_bar,
-        "og_flags": og_pkt.flags,
-        "dash_lights": og_pkt.dash_lights,
-        "show_lights": og_pkt.show_lights,
-        "og_player_id": og_pkt.player_id,
-    }
-    # Pre-fill empty cells for the extended schema.
-    for col in _OUTSIM2_FIELDS:
-        row[col] = ""
-    for col in _wheel_columns():
-        row[col] = ""
-    for col in _RACE_FIELDS:
-        row[col] = ""
-    if sample.outsim2 is not None:
-        _fill_outsim2(row, sample.outsim2)
-    context = sample.recorded_context
-    if context is not None:
-        _fill_race_context(row, context)
-    return row
+def _sample_to_row(sample: TelemetrySample) -> dict[str, str]:
+    """The cells of the row of ``sample`` by column name, as written."""
+    line = RowFormatter().line(sample)
+    return dict(zip(_FIELDS, next(csv.reader([line])), strict=True))
 
 
-def _fill_outsim2(row: dict[str, object], pkt2: OutSimPack2) -> None:
-    if pkt2.current_lap_dist_m is not None:
-        row["current_lap_dist_m"] = pkt2.current_lap_dist_m
-    if pkt2.indexed_distance_m is not None:
-        row["indexed_distance_m"] = pkt2.indexed_distance_m
-    if pkt2.steer_torque_nm is not None:
-        row["steer_torque_nm"] = pkt2.steer_torque_nm
-    if pkt2.engine_ang_vel_rads is not None:
-        row["engine_ang_vel_rads"] = pkt2.engine_ang_vel_rads
-    if pkt2.max_torque_at_vel_nm is not None:
-        row["max_torque_at_vel_nm"] = pkt2.max_torque_at_vel_nm
-    if pkt2.throttle is not None:
-        row["input_throttle"] = pkt2.throttle
-        row["input_brake"] = pkt2.brake
-        row["input_steer"] = pkt2.input_steer
-        row["input_clutch"] = pkt2.clutch
-        row["input_handbrake"] = pkt2.handbrake
-    if pkt2.wheels is not None and len(pkt2.wheels) == 4:
-        for c, w in zip(WHEEL_ORDER, pkt2.wheels, strict=True):
-            prefix = f"wheel_{c}_"
-            row[prefix + "susp_deflect_m"] = w.susp_deflect_m
-            row[prefix + "vertical_load_n"] = w.vertical_load_n
-            row[prefix + "slip_ratio"] = w.slip_ratio
-            row[prefix + "tan_slip_angle"] = w.tan_slip_angle
-            row[prefix + "x_force_n"] = w.x_force_n
-            row[prefix + "y_force_n"] = w.y_force_n
-            row[prefix + "ang_vel_rads"] = w.ang_vel_rads
-            row[prefix + "lean_rel_road_rad"] = w.lean_rel_road_rad
-            row[prefix + "air_temp_c"] = w.air_temp_c
-            row[prefix + "slip_fraction"] = w.slip_fraction
-            row[prefix + "touching"] = w.touching
-            row[prefix + "steer_rad"] = w.steer_rad
+def _wire_float(value: float) -> float:
+    """The 32-bit float nearest to ``value``: what LFS sent for this cell."""
+    try:
+        return _FLOAT32.unpack(_FLOAT32.pack(value))[0]
+    except OverflowError:  # beyond the range of a 32-bit float
+        return value
 
 
-def _cell(value: object) -> object:
-    """A CSV cell: empty for a value that is not known."""
-    return "" if value is None else value
-
-
-def _fill_race_context(row: dict[str, object], ctx: ContextSnapshot) -> None:
-    """Fill the ``ctx_*`` columns from the context of the sample."""
-    row["ctx_track"] = ctx.track or ""
-    row["ctx_weather"] = _cell(ctx.weather)
-    row["ctx_wind"] = _cell(ctx.wind)
-    row["ctx_view_plid"] = _cell(ctx.view_plid)
-    row["ctx_view_car"] = ctx.view_car or ""
-    row["ctx_race_in_progress"] = _cell(ctx.race_in_progress)
-    row["ctx_race_laps"] = _cell(ctx.race_laps)
-    row["ctx_qual_minutes"] = _cell(ctx.qual_minutes)
-    row["ctx_lfs_version"] = ctx.lfs_version or ""
-    row["ctx_view_lap_count"] = ctx.view_lap_count
-    row["ctx_view_last_lap_ms"] = _cell(ctx.view_last_lap_ms)
-    split1, split2, split3 = ctx.view_last_split_ms
-    row["ctx_view_last_split1_ms"] = _cell(split1)
-    row["ctx_view_last_split2_ms"] = _cell(split2)
-    row["ctx_view_last_split3_ms"] = _cell(split3)
-    row["ctx_view_last_hlv_code"] = _cell(ctx.view_last_hlv_code)
-    row["ctx_view_last_hlv_name"] = ctx.view_last_hlv_name or ""
-    row["ctx_view_last_hlv_speed_ms"] = _cell(ctx.view_last_hlv_speed_ms)
-    row["ctx_view_handicap_mass_kg"] = _cell(ctx.view_handicap_mass_kg)
-    row["ctx_view_handicap_t_res"] = _cell(ctx.view_handicap_t_res)
-    tyres = ctx.view_tyre_compounds
-    row["ctx_view_tyre_compounds"] = "|".join(str(t) for t in tyres) if tyres is not None else ""
-    row["ctx_obh_count"] = ctx.view_obh_count
-    row["ctx_pit_stop_count"] = ctx.view_pit_stop_count
-    row["ctx_session_generation"] = ctx.session_generation
+def _wire_position(metres: float) -> float:
+    """The position LFS sent: a whole number of 1/65536 m."""
+    return round(metres * 65536.0) / 65536.0
 
 
 def _row_to_sample(row: dict[str, str]) -> TelemetrySample:
     """Rebuild the sample a row was written from.
 
     Only ``time_ms`` is required. An empty cell of a physics column reads
-    as 0 (files converted from other formats leave some empty).
+    as 0 (files converted from other formats leave some empty). Each value
+    is rounded back to what was on the wire, a 32-bit float or a
+    fixed-point integer, so the sample is the one that was captured
+    whatever the number of digits in the file.
     """
     t = int(_fnum(row["time_ms"]))
     os_pkt = OutSimPacket(
@@ -373,14 +549,18 @@ def _row_to_sample(row: dict[str, str]) -> TelemetrySample:
         roll=_fcell(row, "roll"),
         accel=(_fcell(row, "accel_x"), _fcell(row, "accel_y"), _fcell(row, "accel_z")),
         vel=(_fcell(row, "vel_x"), _fcell(row, "vel_y"), _fcell(row, "vel_z")),
-        pos=(_fcell(row, "pos_x"), _fcell(row, "pos_y"), _fcell(row, "pos_z")),
+        pos=(
+            _wire_position(_fnum(row.get("pos_x"))),
+            _wire_position(_fnum(row.get("pos_y"))),
+            _wire_position(_fnum(row.get("pos_z"))),
+        ),
     )
     og_pkt = OutGaugePacket(
         time_ms=t,
         car=row.get("car") or "",
-        flags=int(_fcell(row, "og_flags")),
-        gear=int(_fcell(row, "gear")),
-        player_id=int(_fcell(row, "og_player_id")),
+        flags=int(_fnum(row.get("og_flags"))),
+        gear=int(_fnum(row.get("gear"))),
+        player_id=int(_fnum(row.get("og_player_id"))),
         speed_ms=_fcell(row, "speed_ms"),
         rpm=_fcell(row, "rpm"),
         turbo_bar=_fcell(row, "turbo_bar"),
@@ -388,8 +568,8 @@ def _row_to_sample(row: dict[str, str]) -> TelemetrySample:
         fuel=_fcell(row, "fuel"),
         oil_pressure_bar=_fcell(row, "oil_pressure_bar"),
         oil_temp_c=_fcell(row, "oil_temp_c"),
-        dash_lights=int(_fcell(row, "dash_lights")),
-        show_lights=int(_fcell(row, "show_lights")),
+        dash_lights=int(_fnum(row.get("dash_lights"))),
+        show_lights=int(_fnum(row.get("show_lights"))),
         throttle=_fcell(row, "throttle"),
         brake=_fcell(row, "brake"),
         clutch=_fcell(row, "clutch"),
@@ -418,9 +598,9 @@ def _row_to_wheels(row: dict[str, str]) -> list[OutSimWheel] | None:
             vertical_load_n=_fcell(row, f"wheel_{c}_vertical_load_n"),
             ang_vel_rads=_fcell(row, f"wheel_{c}_ang_vel_rads"),
             lean_rel_road_rad=_fcell(row, f"wheel_{c}_lean_rel_road_rad"),
-            air_temp_c=int(_fcell(row, f"wheel_{c}_air_temp_c")),
-            slip_fraction_byte=round(_fcell(row, f"wheel_{c}_slip_fraction") * 255.0),
-            touching=int(_fcell(row, f"wheel_{c}_touching")),
+            air_temp_c=int(_fnum(row.get(f"wheel_{c}_air_temp_c"))),
+            slip_fraction_byte=round(_fnum(row.get(f"wheel_{c}_slip_fraction")) * 255.0),
+            touching=int(_fnum(row.get(f"wheel_{c}_touching"))),
             slip_ratio=_fcell(row, f"wheel_{c}_slip_ratio"),
             tan_slip_angle=_fcell(row, f"wheel_{c}_tan_slip_angle"),
         )
@@ -496,13 +676,13 @@ def _fnum(value: object) -> float:
 
 
 def _fcell(row: dict[str, str], name: str) -> float:
-    """A cell as a number; 0 when the column is missing or the cell empty."""
-    return _fnum(row.get(name))
+    """A 32-bit float cell; 0 when the column is missing or the cell empty."""
+    return _wire_float(_fnum(row.get(name)))
 
 
 def _opt_float(row: dict[str, str], name: str) -> float | None:
     value = row.get(name)
-    return float(value) if value not in (None, "") else None
+    return _wire_float(float(value)) if value not in (None, "") else None
 
 
 def _opt_int(row: dict[str, str], name: str) -> int | None:

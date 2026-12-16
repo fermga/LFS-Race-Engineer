@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import math
+import struct
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, ClassVar
@@ -97,15 +98,20 @@ def new_context(*, plid: int = 1, track: bytes = b"BL1", car: bytes = b"XFG") ->
     return ctx
 
 
+def f32(value: float) -> float:
+    """``value`` as LFS would send it: the nearest 32-bit float."""
+    return struct.unpack("<f", struct.pack("<f", value))[0]
+
+
 def _wheel(n: int) -> OutSimWheel:
     return OutSimWheel(
-        susp_deflect_m=0.05 + 0.001 * n,
-        steer_rad=0.0125 * n,
+        susp_deflect_m=f32(0.05 + 0.001 * n),
+        steer_rad=f32(0.0125 * n),
         x_force_n=100.5 * n,
         y_force_n=-200.25 * n,
         vertical_load_n=3000.0 + n,
         ang_vel_rads=90.5,
-        lean_rel_road_rad=-0.02,
+        lean_rel_road_rad=f32(-0.02),
         air_temp_c=60 + n,
         slip_fraction_byte=10 * n,
         touching=1,
@@ -134,7 +140,7 @@ def make_sample(
         pitch=0.0,
         roll=0.0,
         accel=(0.5, 1.5, 9.75),
-        vel=(0.0, speed_ms, 0.0),
+        vel=(0.0, f32(speed_ms), 0.0),
         pos=(round(100.0 * math.cos(angle) * 65536) / 65536, 12345 / 65536, 0.0),
     )
     outgauge = OutGaugePacket(
@@ -143,11 +149,11 @@ def make_sample(
         flags=0,
         gear=3,
         player_id=1,
-        speed_ms=speed_ms,
+        speed_ms=f32(speed_ms),
         rpm=5000.0,
         turbo_bar=0.0,
         eng_temp_c=85.0,
-        fuel=fuel,
+        fuel=f32(fuel),
         oil_pressure_bar=4.0,
         oil_temp_c=95.0,
         dash_lights=0,
@@ -171,8 +177,8 @@ def make_sample(
             gear=3,
             engine_ang_vel_rads=523.5,
             max_torque_at_vel_nm=140.25,
-            current_lap_dist_m=ruler_m if travelled_m is None else travelled_m,
-            indexed_distance_m=ruler_m,
+            current_lap_dist_m=f32((ruler_m or 0.0) if travelled_m is None else travelled_m),
+            indexed_distance_m=f32(ruler_m) if ruler_m is not None else None,
             wheels=[_wheel(n) for n in (1, 2, 3, 4)],
             steer_torque_nm=-3.5,
         )
