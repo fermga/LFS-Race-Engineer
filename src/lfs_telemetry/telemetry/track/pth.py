@@ -62,6 +62,7 @@ from __future__ import annotations
 
 import logging
 import math
+import os
 import struct
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
@@ -120,14 +121,37 @@ class PthNode:
         return float(self.drive_right - self.drive_left)
 
 
+# One 44-byte node, read in a single ``np.frombuffer`` call.
+_NODE_DTYPE = np.dtype(
+    [
+        ("flags", "u1"),
+        ("pad", "u1", (3,)),
+        ("pos", "<i4", (3,)),
+        ("direction", "<f4", (3,)),
+        ("limit_left", "<f4"),
+        ("limit_right", "<f4"),
+        ("drive_left", "<f4"),
+        ("drive_right", "<f4"),
+    ]
+)
+assert _NODE_DTYPE.itemsize == NODE_BYTES
+
+
+def _frozen(arr: np.ndarray) -> np.ndarray:
+    """Mark ``arr`` read-only: parsed paths are cached and shared."""
+    arr.setflags(write=False)
+    return arr
+
+
 @dataclass(slots=True)
 class PthPath:
     """Parsed PTH file.
 
-    ``nodes`` (and the array properties) hold every node in file order:
-    the main path first, then pit path 0, then pit path 1. Use
-    :attr:`main_slice` / :attr:`pit0_slice` / :attr:`pit1_slice` to take
-    one group; :func:`compute_profile` works on the main path only.
+    The arrays hold every node in file order: the main path first, then
+    pit path 0, then pit path 1. Use :attr:`main_slice` /
+    :attr:`pit0_slice` / :attr:`pit1_slice` to take one group;
+    :func:`compute_profile` works on the main path only. The arrays are
+    read-only (a parsed path may be shared through :func:`load_pth`).
     """
 
     name: str
@@ -136,7 +160,13 @@ class PthPath:
     mini_rev: int  # header byte 12
     flags: int  # PATHF_* bits
     raw_header: bytes
-    nodes: list[PthNode]
+    pos: np.ndarray  # (N, 3) node centres, metres
+    direction: np.ndarray  # (N, 3) unit tangents
+    limit_left: np.ndarray  # (N,) outer track limit, left (≤ 0)
+    limit_right: np.ndarray  # (N,) outer track limit, right (≥ 0)
+    drive_left: np.ndarray  # (N,) drivable road edge, left (≤ 0)
+    drive_right: np.ndarray  # (N,) drivable road edge, right (≥ 0)
+    node_flags: np.ndarray  # (N,) uint8, NF_* bits
     num_main_nodes: int
     num_pit0_nodes: int = 0
     num_pit1_nodes: int = 0
@@ -148,59 +178,35 @@ class PthPath:
     split_nodes: tuple[int, ...] = ()
     start_pos: tuple[float, float, float] = (0.0, 0.0, 0.0)  # metres
     start_heading_rad: float = 0.0
+    _nodes: list[PthNode] | None = field(default=None, repr=False, compare=False)
 
     @property
-    def pos(self) -> np.ndarray:
-        if not self.nodes:
-            return np.empty((0, 3))
-        return np.array([n.pos for n in self.nodes])
-
-    @property
-    def direction(self) -> np.ndarray:
-        if not self.nodes:
-            return np.empty((0, 3))
-        return np.array([n.direction for n in self.nodes])
-
-    @property
-    def drive_left(self) -> np.ndarray:
-        if not self.nodes:
-            return np.empty(0)
-        return np.array([n.drive_left for n in self.nodes])
-
-    @property
-    def drive_right(self) -> np.ndarray:
-        if not self.nodes:
-            return np.empty(0)
-        return np.array([n.drive_right for n in self.nodes])
-
-    @property
-    def limit_left(self) -> np.ndarray:
-        if not self.nodes:
-            return np.empty(0)
-        return np.array([n.limit_left for n in self.nodes])
-
-    @property
-    def limit_right(self) -> np.ndarray:
-        if not self.nodes:
-            return np.empty(0)
-        return np.array([n.limit_right for n in self.nodes])
-
-    @property
-    def node_flags(self) -> np.ndarray:
-        """Node flag byte of every node (``NF_*`` bits)."""
-        return np.array([n.flags for n in self.nodes], dtype=np.uint8)
+    def nodes(self) -> list[PthNode]:
+        """The nodes as objects, built on first use (the arrays are the data)."""
+        if self._nodes is None:
+            self._nodes = [
+                PthNode(
+                    flags=int(self.node_flags[i]),
+                    pos=self.pos[i],
+                    direction=self.direction[i],
+                    limit_left=float(self.limit_left[i]),
+                    limit_right=float(self.limit_right[i]),
+                    drive_left=float(self.drive_left[i]),
+                    drive_right=float(self.drive_right[i]),
+                )
+                for i in range(self.num_nodes)
+            ]
+        return self._nodes
 
     @property
     def width(self) -> np.ndarray:
         """Total drivable width per node (metres)."""
-        if not self.nodes:
-            return np.empty(0)
         return self.drive_right - self.drive_left
 
     @property
     def num_nodes(self) -> int:
         """Every node in the file: main path plus both pit paths."""
-        return len(self.nodes)
+        return int(self.pos.shape[0])
 
     @property
     def is_loop(self) -> bool:
@@ -222,7 +228,7 @@ class PthPath:
 
 
 def parse_pth(path: str | _Path) -> PthPath:
-    """Parse a PTH file from disk."""
+    """Parse a PTH file from disk (always reads it; see :func:`load_pth`)."""
     p = _Path(path)
     data = p.read_bytes()
     return parse_pth_bytes(data, name=p.stem)
@@ -258,10 +264,10 @@ def parse_pth_bytes(data: bytes, name: str = "") -> PthPath:
     mini_rev = data[MINI_REV_OFFSET]
     n_main, n_pit0, n_pit1 = struct.unpack_from("<HHH", data, NODE_COUNTS_OFFSET)
 
-    body = data[HEADER_BYTES:]
-    if len(body) % NODE_BYTES != 0:
-        raise ValueError(f"PTH body {len(body)} bytes is not a multiple of {NODE_BYTES}")
-    n_nodes = len(body) // NODE_BYTES
+    body_bytes = len(data) - HEADER_BYTES
+    if body_bytes % NODE_BYTES != 0:
+        raise ValueError(f"PTH body {body_bytes} bytes is not a multiple of {NODE_BYTES}")
+    n_nodes = body_bytes // NODE_BYTES
     if n_main + n_pit0 + n_pit1 != n_nodes:
         raise ValueError(
             f"PTH header counts (main {n_main} + pit {n_pit0} + pit {n_pit1}) do not add up "
@@ -279,29 +285,19 @@ def parse_pth_bytes(data: bytes, name: str = "") -> PthPath:
     sx, sy, sz = struct.unpack_from("<3i", data, START_POS_OFFSET)
     start_heading = struct.unpack_from("<f", data, START_HEADING_OFFSET)[0]
 
-    nodes: list[PthNode] = []
-    for i in range(n_nodes):
-        off = i * NODE_BYTES
-        node_flags = body[off]
-        ix, iy, iz = struct.unpack_from("<3i", body, off + 4)
-        dx, dy, dz = struct.unpack_from("<3f", body, off + 16)
-        lim_l, lim_r, drv_l, drv_r = struct.unpack_from("<4f", body, off + 28)
-        if not all(math.isfinite(v) for v in (dx, dy, dz, lim_l, lim_r, drv_l, drv_r)):
-            raise ValueError(f"PTH node {i} has a non-finite direction or limit")
-        nodes.append(
-            PthNode(
-                flags=int(node_flags),
-                pos=np.array(
-                    [ix / FIXED_POINT_DIVISOR, iy / FIXED_POINT_DIVISOR, iz / FIXED_POINT_DIVISOR],
-                    dtype=np.float64,
-                ),
-                direction=np.array([dx, dy, dz], dtype=np.float64),
-                limit_left=float(lim_l),
-                limit_right=float(lim_r),
-                drive_left=float(drv_l),
-                drive_right=float(drv_r),
-            )
-        )
+    # Every node in one structured read instead of three unpacks per node.
+    rec = np.frombuffer(data, dtype=_NODE_DTYPE, count=n_nodes, offset=HEADER_BYTES)
+    direction = rec["direction"].astype(np.float64)
+    limits = [
+        rec[k].astype(np.float64)
+        for k in ("limit_left", "limit_right", "drive_left", "drive_right")
+    ]
+    finite = np.isfinite(direction).all(axis=1)
+    for arr in limits:
+        finite &= np.isfinite(arr)
+    if not finite.all():
+        bad = int(np.flatnonzero(~finite)[0])
+        raise ValueError(f"PTH node {bad} has a non-finite direction or limit")
     return PthPath(
         name=name,
         version=version,
@@ -309,7 +305,13 @@ def parse_pth_bytes(data: bytes, name: str = "") -> PthPath:
         mini_rev=mini_rev,
         flags=int(flags),
         raw_header=data[:HEADER_BYTES],
-        nodes=nodes,
+        pos=_frozen(rec["pos"].astype(np.float64) / FIXED_POINT_DIVISOR),
+        direction=_frozen(direction),
+        limit_left=_frozen(limits[0]),
+        limit_right=_frozen(limits[1]),
+        drive_left=_frozen(limits[2]),
+        drive_right=_frozen(limits[3]),
+        node_flags=_frozen(rec["flags"].copy()),
         num_main_nodes=int(n_main),
         num_pit0_nodes=int(n_pit0),
         num_pit1_nodes=int(n_pit1),
@@ -590,6 +592,78 @@ def compute_profile(path: PthPath) -> TrackProfile:
         finish_node=finish,
         node_index=node_index,
     )
+
+
+# ----------------------------------------------------------------------------
+# Cached loading
+# ----------------------------------------------------------------------------
+
+# Parsed paths and their profiles, per file. The stamp (mtime, size) makes
+# an entry stale as soon as the file changes. At most one entry per PTH
+# file of the install (about a hundred small ones).
+_PATH_CACHE: dict[str, tuple[tuple[int, int], PthPath]] = {}
+_PROFILE_CACHE: dict[str, tuple[tuple[int, int], TrackProfile]] = {}
+
+
+def _cache_key(path: str | _Path) -> tuple[str, tuple[int, int]]:
+    """Normalised file name and its (mtime, size) stamp; raises if missing."""
+    key = os.path.normcase(os.path.abspath(path))
+    st = os.stat(key)
+    return key, (st.st_mtime_ns, st.st_size)
+
+
+def load_pth(path: str | _Path) -> PthPath:
+    """Parse a PTH file, reusing the result while the file is unchanged.
+
+    The returned object is shared between callers; its arrays are
+    read-only. Raises like :func:`parse_pth` (failures are not cached).
+    """
+    key, stamp = _cache_key(path)
+    hit = _PATH_CACHE.get(key)
+    if hit is not None and hit[0] == stamp:
+        return hit[1]
+    parsed = parse_pth(path)
+    _PATH_CACHE[key] = (stamp, parsed)
+    return parsed
+
+
+def load_profile(path: str | _Path) -> TrackProfile:
+    """:func:`compute_profile` of a PTH file, cached like :func:`load_pth`.
+
+    The profile is shared between callers and its arrays are read-only;
+    derive a new one with :func:`dataclasses.replace` instead of writing
+    into it.
+    """
+    key, stamp = _cache_key(path)
+    hit = _PROFILE_CACHE.get(key)
+    if hit is not None and hit[0] == stamp:
+        return hit[1]
+    profile = compute_profile(load_pth(path))
+    for name in (
+        "s",
+        "pos",
+        "direction",
+        "slope_pct",
+        "curvature_1_per_m",
+        "radius_m",
+        "heading_rad",
+        "drive_left_m",
+        "drive_right_m",
+        "limit_left_m",
+        "limit_right_m",
+        "node_index",
+    ):
+        arr = getattr(profile, name)
+        if arr.flags.writeable:
+            arr.setflags(write=False)
+    _PROFILE_CACHE[key] = (stamp, profile)
+    return profile
+
+
+def clear_cache() -> None:
+    """Forget every cached path and profile."""
+    _PATH_CACHE.clear()
+    _PROFILE_CACHE.clear()
 
 
 # ----------------------------------------------------------------------------

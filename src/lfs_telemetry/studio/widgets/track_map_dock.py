@@ -918,10 +918,11 @@ class TrackMapDock(QWidget):
             return None
         try:
             from ...telemetry.track.knw import parse_knw
-            from ...telemetry.track.pth import compute_profile, parse_pth
+            from ...telemetry.track.pth import load_profile
             from ...telemetry.track.racing_line import compute_knw_line
 
-            profile = compute_profile(parse_pth(pth_path))
+            # Parsed once per file: every car of a track shares the profile.
+            profile = load_profile(pth_path)
             knw = parse_knw(knw_path)
             line = compute_knw_line(profile, knw)
             xy = np.asarray(line.line_xy, dtype=float)

@@ -155,28 +155,26 @@ class TrackMap:
         """
         # Local import so the telemetry sub-package keeps no hard
         # runtime dependency on the LFS install.
-        from .track.pth import DEFAULT_SMX_DIR, PthPath, TrackProfile, compute_profile, parse_pth
+        from .track.pth import DEFAULT_SMX_DIR, PthPath, TrackProfile, compute_profile, load_profile
 
         profile: TrackProfile
         if isinstance(track, TrackProfile):
             profile = track
-        else:
-            if isinstance(track, PthPath):
-                pth = track
+        elif isinstance(track, PthPath):
+            profile = compute_profile(track)
+        elif isinstance(track, (str, _FsPath)):
+            base = _FsPath(smx_dir) if smx_dir else DEFAULT_SMX_DIR
+            candidate = _FsPath(track)
+            if candidate.suffix.lower() == ".pth" and candidate.exists():
+                pth_path = candidate
             else:
-                base = _FsPath(smx_dir) if smx_dir else DEFAULT_SMX_DIR
-                if isinstance(track, (str, _FsPath)):
-                    candidate = _FsPath(track)
-                    if candidate.suffix.lower() == ".pth" and candidate.exists():
-                        pth_path = candidate
-                    else:
-                        pth_path = base / f"{str(track).upper()}.pth"
-                else:
-                    raise TypeError(f"unsupported track argument: {type(track)!r}")
-                if not pth_path.exists():
-                    raise FileNotFoundError(f"PTH file not found: {pth_path}")
-                pth = parse_pth(pth_path)
-            profile = compute_profile(pth)
+                pth_path = base / f"{str(track).upper()}.pth"
+            if not pth_path.exists():
+                raise FileNotFoundError(f"PTH file not found: {pth_path}")
+            # Parsed once per file and reused until the file changes.
+            profile = load_profile(pth_path)
+        else:
+            raise TypeError(f"unsupported track argument: {type(track)!r}")
 
         d = np.asarray(profile.s, dtype=float)
         x = np.asarray(profile.pos[:, 0], dtype=float)

@@ -84,11 +84,13 @@ __all__ = [
     "SmxMesh",
     "SmxObject",
     "cross_section_at",
+    "cross_section_of_vertices",
     "elevation_envelope",
     "estimate_height_datum",
     "find_smx_for_track",
     "list_smx_files",
     "parse_smx",
+    "vertices_near_stations",
 ]
 
 SMX_MAGIC = b"LFSSMX"
@@ -404,12 +406,14 @@ def find_smx_for_track(
 
 
 def estimate_height_datum(
-    mesh: SmxMesh,
+    mesh: SmxMesh | np.ndarray,
     centreline_xyz: np.ndarray,
     *,
     radius_m: float = 3.0,
 ) -> float:
     """Median height of the mesh relative to a centreline laid over it (m).
+
+    ``mesh`` is a :class:`SmxMesh` or a bare ``(V, 3)`` vertex array.
 
     A path, and the position of a car driving it, are not at the height of
     the mesh surface: over the official meshes the PTH line of LFS 0.8
@@ -419,8 +423,9 @@ def estimate_height_datum(
     the vertices within ``radius_m`` of a centreline point in plan; NaN
     when there are none or the centreline carries no heights.
     """
+    verts = mesh if isinstance(mesh, np.ndarray) else mesh.vertices
     pts = np.asarray(centreline_xyz, dtype=float)
-    if mesh.vertices.size == 0 or pts.ndim != 2 or pts.shape[1] < 3 or pts.shape[0] == 0:
+    if verts.size == 0 or pts.ndim != 2 or pts.shape[1] < 3 or pts.shape[0] == 0:
         return float("nan")
     usable = np.isfinite(pts).all(axis=1)
     if not usable.any():
@@ -428,11 +433,11 @@ def estimate_height_datum(
     pts = pts[usable]
     from scipy.spatial import cKDTree
 
-    dist, idx = cKDTree(pts[:, :2]).query(mesh.vertices[:, :2], k=1)
+    dist, idx = cKDTree(pts[:, :2]).query(verts[:, :2], k=1)
     near = dist <= radius_m
     if not near.any():
         return float("nan")
-    return float(np.median(mesh.vertices[near, 2] - pts[idx[near], 2]))
+    return float(np.median(verts[near, 2] - pts[idx[near], 2]))
 
 
 def elevation_envelope(
@@ -551,7 +556,31 @@ def cross_section_at(
     height is in that range, to leave out another level of road (a bridge
     over the track, a road under it).
     """
-    if mesh.vertices.size == 0:
+    return cross_section_of_vertices(
+        mesh.vertices,
+        centre_xy,
+        tangent_xy,
+        half_width_m=half_width_m,
+        slice_thickness_m=slice_thickness_m,
+        z_window=z_window,
+    )
+
+
+def cross_section_of_vertices(
+    vertices: np.ndarray,
+    centre_xy: np.ndarray,
+    tangent_xy: np.ndarray,
+    *,
+    half_width_m: float = 15.0,
+    slice_thickness_m: float = 2.0,
+    z_window: tuple[float, float] | None = None,
+) -> np.ndarray:
+    """:func:`cross_section_at` for a bare ``(V, 3)`` vertex array.
+
+    Callers that slice many stations pass only the vertices near each one
+    (see :func:`vertices_near_stations`) instead of the whole mesh.
+    """
+    if vertices.size == 0:
         return np.empty((0, 2))
     tx, ty = float(tangent_xy[0]), float(tangent_xy[1])
     norm = (tx * tx + ty * ty) ** 0.5
@@ -561,19 +590,49 @@ def cross_section_at(
     ty /= norm
     # Right-hand normal in the XY plane (rotate tangent -90°).
     nx, ny = ty, -tx
-    dx = mesh.vertices[:, 0] - float(centre_xy[0])
-    dy = mesh.vertices[:, 1] - float(centre_xy[1])
+    dx = vertices[:, 0] - float(centre_xy[0])
+    dy = vertices[:, 1] - float(centre_xy[1])
     s_along = dx * tx + dy * ty
     t_perp = dx * nx + dy * ny
     mask = (np.abs(s_along) <= 0.5 * slice_thickness_m) & (np.abs(t_perp) <= half_width_m)
     if z_window is not None:
-        z = mesh.vertices[:, 2]
+        z = vertices[:, 2]
         mask &= (z >= z_window[0]) & (z <= z_window[1])
     if not mask.any():
         return np.empty((0, 2))
-    out = np.column_stack((t_perp[mask], mesh.vertices[mask, 2]))
+    out = np.column_stack((t_perp[mask], vertices[mask, 2]))
     order = np.argsort(out[:, 0])
     return out[order]
+
+
+def vertices_near_stations(
+    vertices: np.ndarray,
+    centres_xy: np.ndarray,
+    *,
+    half_width_m: float,
+    slice_thickness_m: float,
+) -> list[np.ndarray]:
+    """Indices of the vertices that can fall in the slab of each station.
+
+    One KD-tree over the vertices replaces a scan of the whole mesh per
+    station. The radius covers the slab ``half_width_m`` wide and
+    ``slice_thickness_m`` thick whatever its orientation, and the indices
+    come back in ascending order, so slicing ``vertices[idx]`` gives
+    exactly the points, in the order, that slicing the whole array would.
+    """
+    from scipy.spatial import cKDTree
+
+    centres = np.asarray(centres_xy, dtype=float).reshape(-1, 2)
+    out: list[np.ndarray] = [np.empty(0, dtype=np.int64) for _ in range(centres.shape[0])]
+    usable = np.flatnonzero(np.isfinite(centres).all(axis=1))  # the tree rejects NaN
+    if vertices.shape[0] == 0 or usable.size == 0:
+        return out
+    radius = float(np.hypot(half_width_m, 0.5 * slice_thickness_m)) * (1.0 + 1e-9) + 1e-9
+    tree = cKDTree(vertices[:, :2])
+    hits = tree.query_ball_point(centres[usable], radius, return_sorted=True)
+    for i, h in zip(usable, hits, strict=True):
+        out[int(i)] = np.asarray(h, dtype=np.int64)
+    return out
 
 
 def iter_smx_directory(

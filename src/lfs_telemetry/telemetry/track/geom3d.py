@@ -16,7 +16,8 @@ the footer). From those two sources combined we can compute:
 * **corridor heightmap** — regular ``(N_s, n_t)`` Z grid of the track
   corridor, persistable as ``.npz`` for fast lookup at runtime.
 * **apex visibility distance** — line-of-sight clipping over crests
-  along the centreline (1D, no mesh needed beyond the PTH Z).
+  along the centreline (1D, no mesh needed beyond the PTH Z), round the
+  lap on a closed profile.
 
 All helpers are stdlib + numpy + scipy. No Qt, no pandas.
 
@@ -34,7 +35,12 @@ from pathlib import Path
 import numpy as np
 
 from .pth import TrackProfile
-from .smx import SmxMesh, cross_section_at, estimate_height_datum
+from .smx import (
+    SmxMesh,
+    cross_section_of_vertices,
+    estimate_height_datum,
+    vertices_near_stations,
+)
 
 __all__ = [
     "SURFACE_CLASSES",
@@ -130,14 +136,14 @@ def classify_surface(mesh: SmxMesh) -> np.ndarray:
 
 def _height_windows(
     centreline_xyz: np.ndarray,
-    mesh: SmxMesh,
+    vertices: np.ndarray,
     z_gate_m: float | None,
 ) -> list[tuple[float, float] | None]:
     """Per-station ``(z_lo, z_hi)`` for the optional height gate (``None`` = no gate)."""
     n = centreline_xyz.shape[0]
     if z_gate_m is None or centreline_xyz.shape[1] < 3:
         return [None] * n
-    datum = estimate_height_datum(mesh, centreline_xyz)
+    datum = estimate_height_datum(vertices, centreline_xyz)
     if not np.isfinite(datum):
         return [None] * n
     out: list[tuple[float, float] | None] = []
@@ -223,26 +229,21 @@ def compute_banking_profile(
     if not asphalt_mask.any():
         return out
     asphalt_verts = mesh.vertices[asphalt_mask]
-    shim_mesh = SmxMesh(
-        name=mesh.name,
-        track_label=mesh.track_label,
-        smx_version=mesh.smx_version,
-        game_version=mesh.game_version,
-        game_revision=mesh.game_revision,
-        resolution=mesh.resolution,
-        ground_rgb=mesh.ground_rgb,
-        vertices=asphalt_verts,
-        colors=mesh.colors[asphalt_mask],
-        triangles=np.empty((0, 3), dtype=np.uint32),
-        objects=[],
-        cp_object_indices=np.empty(0, dtype=np.int64),
-    )
 
-    windows = _height_windows(centreline_xyz, shim_mesh, z_gate_m)
+    windows = _height_windows(centreline_xyz, asphalt_verts, z_gate_m)
     tangents = _centreline_tangents(centreline_xyz[:, :2])
+    # Only the vertices near each station are sliced, not the whole mesh.
+    near = vertices_near_stations(
+        asphalt_verts,
+        centreline_xyz[:, :2],
+        half_width_m=half_width_m,
+        slice_thickness_m=slice_thickness_m,
+    )
     for i in range(n):
-        cs = cross_section_at(
-            shim_mesh,
+        if near[i].size < min_points:
+            continue
+        cs = cross_section_of_vertices(
+            asphalt_verts[near[i]],
             centreline_xyz[i, :2],
             tangents[i],
             half_width_m=half_width_m,
@@ -528,26 +529,20 @@ def corridor_heightmap(
     if not keep_idx.any():
         return CorridorHeightmap(s=s, t=t_grid, z=z, half_width_m=half_width_m)
     sub_verts = mesh.vertices[keep_idx]
-    sub_mesh = SmxMesh(
-        name=mesh.name,
-        track_label=mesh.track_label,
-        smx_version=mesh.smx_version,
-        game_version=mesh.game_version,
-        game_revision=mesh.game_revision,
-        resolution=mesh.resolution,
-        ground_rgb=mesh.ground_rgb,
-        vertices=sub_verts,
-        colors=mesh.colors[keep_idx],
-        triangles=np.empty((0, 3), dtype=np.uint32),
-        objects=[],
-        cp_object_indices=np.empty(0, dtype=np.int64),
-    )
 
-    windows = _height_windows(centreline_xyz, sub_mesh, z_gate_m)
+    windows = _height_windows(centreline_xyz, sub_verts, z_gate_m)
     tangents = _centreline_tangents(centreline_xyz[:, :2])
+    near = vertices_near_stations(
+        sub_verts,
+        centreline_xyz[:, :2],
+        half_width_m=half_width_m,
+        slice_thickness_m=slice_thickness_m,
+    )
     for i in range(n):
-        cs = cross_section_at(
-            sub_mesh,
+        if near[i].size < 2:
+            continue
+        cs = cross_section_of_vertices(
+            sub_verts[near[i]],
             centreline_xyz[i, :2],
             tangents[i],
             half_width_m=half_width_m,
@@ -657,9 +652,7 @@ def compute_barrier_offsets(
             # First True along each row sets the barrier distance.
             first = np.argmax(off, axis=1)
             any_off = off.any(axis=1)
-            for k, (hit, row) in enumerate(zip(any_off, first, strict=True)):
-                if hit:
-                    out[i0 + k] = float(step_dists[row])
+            out[i0:i1] = np.where(any_off, step_dists[first], out[i0:i1])
     return left, right
 
 
@@ -670,46 +663,85 @@ def apex_visibility_distance(
     eye_height_m: float = 1.0,
     look_height_m: float = 0.5,
     max_lookahead_m: float = 800.0,
+    closed: bool = False,
+    lap_length_m: float | None = None,
 ) -> np.ndarray:
     """Return the line-of-sight distance from each station to the next crest.
 
     Models the driver's eye at ``z[i] + eye_height_m`` looking at a
     target at ``z[j] + look_height_m``. The straight line between them
     must clear every intermediate Z by ``>= 0`` (i.e. no point pokes
-    above the chord). The visibility distance is the largest ``s[j]-s[i]``
-    for which this holds, capped at ``max_lookahead_m``.
+    above the chord). The visibility distance is the distance to the last
+    station seen before the first one that is hidden, capped at
+    ``max_lookahead_m``. ``s`` must be increasing.
 
-    Runs in O(N · k) where ``k`` is the average number of nodes within
-    ``max_lookahead_m`` — fast enough for any PTH (N < 2000).
+    The end of the data is not a crest:
+
+    * with ``closed`` (and ``lap_length_m``, the length of the lap with
+      its closing segment) the look-ahead continues round the lap;
+    * on an open path, a station that sees every station up to the last
+      one gets ``max_lookahead_m``: nothing hides the rest of the known
+      road. (It used to get the shrinking distance to the last station,
+      which flagged the last metres of every lap as a blind crest.)
+
+    The slope from the eye to each station ahead is compared with the
+    steepest slope met so far, which is O(N·k) for ``k`` stations within
+    the look-ahead and vectorised over the stations.
     """
+    s = np.asarray(s, dtype=float)
+    z = np.asarray(z, dtype=float)
     n = s.shape[0]
     out = np.zeros(n)
     if n < 2 or z.shape[0] != n:
         return out
-    for i in range(n):
-        eye = z[i] + eye_height_m
-        s_i = s[i]
-        last_ok_dist = 0.0
-        for j in range(i + 1, n):
-            ds = s[j] - s_i
-            if ds > max_lookahead_m:
-                break
-            target = z[j] + look_height_m
-            # Chord between (s_i, eye) and (s[j], target);
-            # check every intermediate k.
-
-            blocked = False
-            if j > i + 1:
-                ks = slice(i + 1, j)
-                frac = (s[ks] - s_i) / max(ds, 1e-9)
-                chord = eye + (target - eye) * frac
-                # If any z[k] (the surface) rises above the chord, blocked.
-                if np.any(z[ks] > chord):
-                    blocked = True
-            if blocked:
-                break
-            last_ok_dist = ds
-        out[i] = last_ok_dist
+    wrap = (
+        bool(closed) and lap_length_m is not None and n >= 3 and lap_length_m > float(s[-1] - s[0])
+    )
+    if wrap:
+        assert lap_length_m is not None
+        s_ext = np.concatenate([s, s + float(lap_length_m)])
+        z_ext = np.concatenate([z, z])
+        last_allowed = np.arange(n) + (n - 1)  # never look a whole lap ahead
+    else:
+        s_ext, z_ext = s, z
+        last_allowed = np.full(n, n - 1)
+    # Last station within the look-ahead of each station.
+    in_reach = np.searchsorted(s_ext, s + max_lookahead_m, side="right") - 1
+    ahead = np.minimum(in_reach, last_allowed) - np.arange(n)
+    k_max = int(ahead.max())
+    if k_max <= 0:
+        return out
+    offsets = np.arange(1, k_max + 1)
+    eye = z + eye_height_m
+    # Keep the (stations x look-ahead) work arrays to a few MB.
+    rows_per_block = max(1, 2_000_000 // k_max)
+    for i0 in range(0, n, rows_per_block):
+        i1 = min(i0 + rows_per_block, n)
+        rows = np.arange(i0, i1)
+        valid = offsets[None, :] <= ahead[rows, None]
+        j = np.minimum(rows[:, None] + offsets[None, :], s_ext.shape[0] - 1)
+        ds = np.maximum(s_ext[j] - s[rows, None], 1e-9)
+        rise = z_ext[j] - eye[rows, None]
+        with np.errstate(invalid="ignore"):
+            surface = rise / ds  # slope from the eye to the road at each station ahead
+            target = (rise + look_height_m) / ds  # ... and to the target above it
+            # A station without a height hides nothing.
+            surface = np.where(valid & np.isfinite(surface), surface, -np.inf)
+            steepest = np.maximum.accumulate(surface, axis=1)
+            # Only the stations strictly between the eye and the target can hide it.
+            between = np.concatenate([np.full((i1 - i0, 1), -np.inf), steepest[:, :-1]], axis=1)
+            seen = valid & ~(between > target)
+        all_seen = seen.all(axis=1)
+        n_seen = np.where(all_seen, k_max, np.argmin(seen, axis=1))
+        dist = np.where(n_seen > 0, ds[np.arange(i1 - i0), np.maximum(n_seen - 1, 0)], 0.0)
+        if not wrap:
+            # Saw everything up to the last station, with look-ahead to spare.
+            to_end = (n - 1) - rows
+            open_end = (
+                (n_seen >= to_end) & (to_end == ahead[rows]) & (s[-1] - s[rows] < max_lookahead_m)
+            )
+            dist = np.where(open_end, max_lookahead_m, dist)
+        out[i0:i1] = dist
     return out
 
 
@@ -766,6 +798,8 @@ def enrich_profile_with_smx(
         profile.pos[:, 2],
         eye_height_m=apex_eye_height_m,
         look_height_m=apex_look_height_m,
+        closed=profile.closed,
+        lap_length_m=profile.lap_length_m,
     )
     # BVH-style barrier scan (left + right corridor margins).
     tangents = _centreline_tangents(profile.pos[:, :2])

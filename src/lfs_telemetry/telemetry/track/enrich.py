@@ -21,10 +21,9 @@ segment the sample falls on:
 Usage
 -----
 
->>> from lfs_telemetry.telemetry.track.pth import parse_pth, compute_profile
+>>> from lfs_telemetry.telemetry.track.pth import load_profile
 >>> from lfs_telemetry.telemetry.track.enrich import enrich_dataframe
->>> path = parse_pth("C:/LFS/data/smx/BL1.pth")
->>> profile = compute_profile(path)
+>>> profile = load_profile("C:/LFS/data/smx/BL1.pth")
 >>> df = enrich_dataframe(df, profile)
 """
 
@@ -44,9 +43,8 @@ from .projection import PathProjection, PathProjector
 from .pth import (
     DEFAULT_SMX_DIR,
     TrackProfile,
-    compute_profile,
     list_path_files,
-    parse_pth,
+    load_profile,
 )
 
 # Map smx_dir -> {env: PinInfo}. Built lazily per directory.
@@ -80,7 +78,7 @@ class TrackIndex:
 
     @classmethod
     def from_pth(cls, pth_path: str | _Path) -> TrackIndex:
-        return cls.from_profile(compute_profile(parse_pth(pth_path)))
+        return cls.from_profile(load_profile(pth_path))
 
     @property
     def tree(self) -> cKDTree:
@@ -503,7 +501,8 @@ def detect_track(
             if env_prefix not in candidate_envs:
                 continue
         try:
-            prof = compute_profile(parse_pth(pth_file))
+            # Cached per file: a detection no longer re-parses every PTH.
+            prof = load_profile(pth_file)
         except (OSError, ValueError):
             # Skip unreadable / malformed PTH files.
             continue
