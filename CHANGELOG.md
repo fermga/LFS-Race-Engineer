@@ -37,6 +37,13 @@ versioning; dates are UTC.
   every bundled library (`THIRD_PARTY_NOTICES.txt`), and the uninstaller
   offers to delete your settings folder (default: keep it).
 
+### Removed
+
+- `assets/source/mods/mod_sizes.json`, a table of mod-car dimensions
+  derived from another tool's database. Nothing in the application read
+  it. `CREDITS.md` now lists every piece of third-party material that
+  is distributed, with its origin and terms.
+
 ### Fixed
 
 - Starting a capture failed when the app was installed for all users,

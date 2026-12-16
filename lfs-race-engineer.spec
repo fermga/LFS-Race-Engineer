@@ -120,9 +120,6 @@ datas += _bundle_dir("config", "*.json")
 datas += _bundle_dir("racing_lines", "*.csv")
 # User manual (English + Spanish). Exposed in-app via Help → User manual.
 datas += _bundle_dir("docs", "*.md")
-# Mod-car footprint database (seeded from Detect&Monitor) — keeps the
-# radar usable for opponents driving LFS mods.
-datas += _bundle_dir("assets/source/mods", "*.json")
 # Stock CAR_info.bin exports the user has dropped under
 # assets/source/cars/. The directory may be empty at build time; the
 # Studio "Import CAR_info.bin…" button writes new exports there at

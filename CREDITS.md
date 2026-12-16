@@ -48,6 +48,10 @@ gap and proximity information.
 * Licence: proprietary — *Copyright KingOfIce*. **No source code or
   binaries from Detect&Monitor are redistributed in this repository**;
   it is credited here for inspiration only.
+* Until version 0.5.3 the repository also carried
+  `assets/source/mods/mod_sizes.json`, a table of mod-car dimensions
+  seeded from Detect&Monitor's `mod_sizes.car`. The application never
+  read it; it was removed in the following version.
 
 ### MoTeC i2 Pro — Motec Pty Ltd
 
@@ -66,28 +70,42 @@ homage so that engineers already familiar with i2 feel at home.
   code, binaries or workbook files are redistributed in this
   repository**; it is credited here for UX inspiration only.
 
-### Live for Speed track geometry (`.smx`, `.pth`)
+## Third-party material distributed with this project
 
-Track geometry is parsed from files produced by Live for Speed itself.
-We rely on the documented `.pth` / `.smx` / `.knw` formats to compute
-per-segment racing-line nodes and width corridors.
+### Live for Speed track data and map images
 
 * Source: **Live for Speed** by Scawen Roberts, Eric Bailey and
-  Victor van Vlaardingen.
-* Upstream: <https://www.lfs.net/>
-* Licence: proprietary. Live for Speed track files are not
-  redistributed by this project — users must own a copy of LFS to
-  obtain them; the `assets/tracks/*.tif` top-down map images shipped
-  alongside this repository are screenshots of the official LFS map
-  view used as background overlays for the racing-line view.
+  Victor van Vlaardingen. Upstream: <https://www.lfs.net/>. Live for
+  Speed is proprietary software; this project is not affiliated with
+  or endorsed by its developers.
+* `racing_lines/*.csv` are **derived data**: per-node geometry,
+  corridor limits and a reference line computed from the `.pth` and
+  `.knw` files of an LFS installation, in the formats documented at
+  <https://en.lfsmanual.net/wiki/File_Formats>. The LFS files
+  themselves are not redistributed; `racing_lines/_manifest.json`
+  records how each file was generated.
+* `assets/tracks/*` are top-down images of the LFS environments taken
+  from the game's own map view. They are **© the Live for Speed
+  developers**, are included only as a background for the track map,
+  and are **not covered by this project's MIT licence**. They will be
+  removed at the developers' request.
+
+### Libraries bundled in the Windows installer
+
+The installer contains Python, Qt (through PySide6, under the LGPL),
+NumPy, pandas, SciPy, pyqtgraph and OpenVR, each under its own licence.
+Their licence texts ship with the application in
+`THIRD_PARTY_NOTICES.txt`, generated at build time by
+`scripts/third_party_notices.py`.
 
 ## Notes on history
 
-Earlier revisions of this repository included copies of some of the
-above projects under `assets/` while the codebase was being
-prototyped. Those copies have been removed from `HEAD`, and any blobs
-that lacked a redistribution licence have been purged from the git
-history.
+Earlier revisions of this repository included copies of LFSTelemetry
+and helicorsa under `assets/` while the codebase was being prototyped,
+and a sample lap recorded by another driver. They were removed from
+`HEAD` and, in December 2026, purged from the git history together with
+old installer binaries. The mod-car table mentioned above can still be
+seen in commits made before its removal.
 
 If a third-party project you authored still appears in any tag,
 release artifact or commit and you would like it removed, please file
