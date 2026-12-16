@@ -11,6 +11,7 @@ from lfs_telemetry.telemetry.track.racing_line import (
     compute_edges,
     compute_geometric_line,
     compute_target_speed,
+    corridor_bounds,
 )
 
 SMX = DEFAULT_SMX_DIR
@@ -24,12 +25,28 @@ def _bl1():
     return compute_profile(parse_pth(SMX / "BL1.pth"))
 
 
-def test_edges_match_width():
+def _lateral(prof, xy):
+    """Signed distance of ``xy`` from each node, positive to the right of travel."""
+    d = prof.direction[:, :2]
+    d = d / np.linalg.norm(d, axis=1, keepdims=True)
+    right = np.column_stack([d[:, 1], -d[:, 0]])
+    return ((xy - prof.pos[:, :2]) * right).sum(axis=1)
+
+
+def test_edges_match_width_and_side():
     prof = _bl1()
     left, right = compute_edges(prof)
     # Edge-to-edge distance ≈ width at every node.
     sep = np.linalg.norm(left - right, axis=1)
     np.testing.assert_allclose(sep, prof.width, atol=1e-6)
+    # And each edge is on its own side: the left limit (≤ 0) on the left.
+    np.testing.assert_allclose(_lateral(prof, left), prof.drive_left_m, atol=1e-5)
+    np.testing.assert_allclose(_lateral(prof, right), prof.drive_right_m, atol=1e-5)
+    # Raw node 0 is on the approach to the right-hand first corner, where
+    # the AI line runs along the left of a 16 m wide road.
+    row = int(prof.rows_of_nodes([0])[0])
+    assert prof.drive_left_m[row] == pytest.approx(-2.10, abs=0.05)
+    assert prof.drive_right_m[row] == pytest.approx(14.10, abs=0.05)
 
 
 def test_target_speed_bounded_and_positive():
@@ -42,33 +59,40 @@ def test_target_speed_bounded_and_positive():
     assert v.max() > 60.0
 
 
-def test_geometric_line_stays_within_track():
+def test_geometric_line_stays_within_the_drivable_corridor():
+    """Per side, not within half the width of the PTH line.
+
+    The PTH line is the AI's line, not the middle of the road, so the old
+    symmetric bound let the line out on the narrow side (BL1: 13 % of the
+    nodes of the committed file).
+    """
     prof = _bl1()
     segs = segment_track(prof)
     line = compute_geometric_line(prof, segs, edge_margin_m=0.4)
-    # Offset must respect the per-node half-width margin.
-    half_w = prof.width / 2.0
-    assert (np.abs(line.offset_m) <= half_w + 1e-6).all()
-    # Line points lie close to the centerline (within half a track width).
-    delta = np.linalg.norm(line.line_xy - prof.pos[:, :2], axis=1)
-    assert (delta <= half_w + 1e-6).all()
+    lo, hi = corridor_bounds(prof, 0.4)
+    assert (line.offset_m >= lo - 1e-9).all()
+    assert (line.offset_m <= hi + 1e-9).all()
+    assert (line.offset_m >= prof.drive_left_m - 1e-9).all()
+    assert (line.offset_m <= prof.drive_right_m + 1e-9).all()
+    np.testing.assert_allclose(_lateral(prof, line.line_xy), line.offset_m, atol=1e-5)
 
 
-def test_apex_offsets_have_correct_sign():
-    """Inside the apex of a left turn → positive offset; right turn → negative."""
+def test_apexes_sit_on_the_inside_limit():
+    """Left turn: the apex is on the left limit of the corridor; right turn, the right."""
     prof = _bl1()
     segs = segment_track(prof)
     line = compute_geometric_line(prof, segs, edge_margin_m=0.4, smooth_nodes=0.0)
-    # Use raw (un-smoothed) offsets so sign at the pinned apex is exact.
+    lo, hi = corridor_bounds(prof, 0.4)
+    checked = 0
+    # Use raw (un-smoothed) offsets so the pinned apex is exact.
     for seg in segs:
-        if seg.kind == "straight":
+        if seg.kind == "straight" or seg.node_end - seg.node_start < 2:
             continue
         mid = (seg.node_start + seg.node_end) // 2
-        off = line.offset_m[mid]
-        if seg.kind == "left":
-            assert off >= -1e-6, f"left apex {seg.index} offset={off}"
-        else:
-            assert off <= 1e-6, f"right apex {seg.index} offset={off}"
+        inside = lo if seg.kind == "left" else hi
+        assert line.offset_m[mid] == pytest.approx(inside[mid]), f"{seg.kind} apex {seg.index}"
+        checked += 1
+    assert checked >= 4
 
 
 def test_aero_curve_increases_corner_speed():

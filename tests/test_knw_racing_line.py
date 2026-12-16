@@ -128,7 +128,7 @@ def test_closed_path_interpolates_across_the_finish_line():
     # Targets either side of the finish line (raw node 40): +1 at 30, +3 at 50.
     knw = _knw(100, [(0, 50, 30, 0.0, +1.0), (0, 30, 50, 0.0, +3.0)])
     line = compute_knw_line(prof, knw, smooth_nodes=0.0, edge_margin_m=None)
-    right = -line.offset_m  # RacingLine offsets are positive to the left
+    right = line.offset_m
     by_node = right[np.argsort(prof.node_index)]
     assert by_node[30] == pytest.approx(1.0, abs=1e-6)
     assert by_node[50] == pytest.approx(3.0, abs=1e-6)
@@ -144,6 +144,27 @@ def test_line_is_clipped_to_the_track_width():
     assert np.abs(line.offset_m).max() == pytest.approx(1.8)
     unclipped = compute_knw_line(prof, knw, smooth_nodes=0.0, edge_margin_m=None)
     assert np.abs(unclipped.offset_m).max() == pytest.approx(5.0)
+
+
+def test_line_is_clipped_per_side_of_an_asymmetric_corridor():
+    """The PTH line is not the middle of the road: clip each side on its own.
+
+    A symmetric clip at half the width around the PTH line let a target
+    4.8 m to the left through where the road ends 1 m to the left, and cut
+    a legitimate one on the wide side.
+    """
+    xyz = straight_xyz((0.0, 0.0, 0.0), (19.0, 0.0, 0.0), 20)
+    data = build_pth(xyz, loop=False, drive_left=-1.0, drive_right=9.0)
+    prof = compute_profile(parse_pth_bytes(data))
+    knw = _knw(20, [(0, 0, 10, 0.0, -5.0), (0, 10, 19, 0.0, +8.5)])
+    line = compute_knw_line(prof, knw, smooth_nodes=0.0, edge_margin_m=0.2)
+    assert line.offset_m.min() == pytest.approx(-0.8)  # 0.2 m inside the left limit
+    assert line.offset_m.max() == pytest.approx(8.5)  # the wide side is not cut
+    assert (line.offset_m >= prof.drive_left_m + 0.2 - 1e-9).all()
+    assert (line.offset_m <= prof.drive_right_m - 0.2 + 1e-9).all()
+    # Right of +X travel is -Y.
+    assert line.line_xy[19, 1] == pytest.approx(-8.5, abs=1e-6)
+    assert line.line_xy[5, 1] == pytest.approx(+0.8, abs=1e-6)
 
 
 def test_smoothing_keeps_the_targets_close():
@@ -199,8 +220,8 @@ def test_install_bl1_lines_stay_inside_the_drivable_corridor():
     shares, mirrored = [], []
     for knw in cars.values():
         line = compute_knw_line(prof, knw, smooth_nodes=0.0, edge_margin_m=None)
-        shares.append(_inside_share(prof, -line.offset_m))
-        mirrored.append(_inside_share(prof, line.offset_m))
+        shares.append(_inside_share(prof, line.offset_m))
+        mirrored.append(_inside_share(prof, -line.offset_m))
     assert min(shares) > 0.99, f"worst car {min(shares):.3f}"
     assert max(mirrored) < 0.95, f"mirrored reading {max(mirrored):.3f}"
 
@@ -212,7 +233,7 @@ def test_install_bl1_fbm_apexes_are_inside_the_inner_limit():
         pytest.skip("BL1_FBM.knw missing")
     prof = compute_profile(parse_pth(DEFAULT_SMX_DIR / "BL1.pth"))
     line = compute_knw_line(prof, knw, smooth_nodes=0.0, edge_margin_m=None)
-    right = -line.offset_m
+    right = line.offset_m
     # Segment end nodes on tight bends are the apexes.
     rows = prof.rows_of_nodes([seg.node_end for seg in knw.segments])
     tight = np.abs(prof.curvature_1_per_m[rows]) > 0.01

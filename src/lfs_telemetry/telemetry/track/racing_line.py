@@ -16,16 +16,25 @@ derive two physically meaningful quantities:
    same bound (standard QSS lap-time approximation).
 
 2. **Heuristic geometric racing line** — for each turn segment (left or
-   right, classified by :func:`lfs_telemetry.telemetry.track.enrich.segment_track`) we set a
-   lateral offset relative to the centerline that goes from the *outside*
-   edge at entry, hits the *inside* edge at the apex, and returns to the
-   outside at exit. Straight segments interpolate linearly between
-   neighbouring turn offsets. The resulting offset profile is then
-   smoothed with a Gaussian filter so the line stays continuous.
+   right, classified by :func:`lfs_telemetry.telemetry.track.enrich.segment_track`) the
+   line goes from the *outside* edge of the drivable corridor at entry to
+   the *inside* edge at the apex and back to the outside at exit. Long
+   straights are anchored on the middle of the corridor. The resulting
+   offset profile is then smoothed with a Gaussian filter so the line
+   stays continuous.
 
 This is **not** a minimum-curvature optimal trajectory — that would
 require a constrained QP over the lateral offsets. It is a sensible
 visual reference and a starting point for the velocity profile.
+
+Sign convention
+---------------
+Every lateral offset here is measured from the PTH line along the node's
+cross-section and is **positive to the right** of the direction of
+travel, like the PTH limits themselves (``drive_left_m <= 0``,
+``drive_right_m >= 0``). The PTH line is the AI's nominal line, not the
+middle of the road: limits such as ``-2.1 / +14.1`` are normal, so
+anything "centred" has to be centred on the corridor, never on the line.
 """
 
 from __future__ import annotations
@@ -45,35 +54,52 @@ from .pth import TrackProfile
 # ---------------------------------------------------------------------------
 
 
-def _unit_normals_xy(profile: TrackProfile) -> np.ndarray:
-    """Per-node unit normal in the XY plane, pointing **left** of travel.
+def _unit_right_normals_xy(profile: TrackProfile) -> np.ndarray:
+    """Per-node unit normal in the XY plane, pointing **right** of travel.
 
     LFS uses a right-handed frame (X east, Y north, Z up). Rotating the XY
-    tangent (dx, dy) by +90° gives (-dy, dx), the left-hand normal.
+    tangent (dx, dy) by -90° gives (dy, -dx), the right-hand normal.
     """
     tan = profile.direction[:, :2].astype(float)
     norm = np.linalg.norm(tan, axis=1, keepdims=True)
     norm = np.where(norm < 1e-9, 1.0, norm)
     tan = tan / norm
-    left = np.column_stack([-tan[:, 1], tan[:, 0]])
-    return left
+    return np.column_stack([tan[:, 1], -tan[:, 0]])
+
+
+def offsets_to_xy(profile: TrackProfile, offset_m: np.ndarray | float) -> np.ndarray:
+    """World ``(x, y)`` of the points ``offset_m`` to the right of each node."""
+    off = np.broadcast_to(np.asarray(offset_m, dtype=float), (profile.pos.shape[0],))
+    return profile.pos[:, :2] + _unit_right_normals_xy(profile) * off[:, None]
 
 
 def compute_edges(profile: TrackProfile) -> tuple[np.ndarray, np.ndarray]:
     """Return ``(left_edge, right_edge)`` arrays of shape ``(N, 2)``.
 
-    Each edge is the centerline shifted along the lateral normal using the
-    per-side asymmetric drive limits stored in the PTH:
-    ``left_edge = center + drive_right_m * n``  (LFS-right side, n points left
-    in our convention so we use ``drive_right_m`` which is positive),
-    ``right_edge = center + drive_left_m * n`` (``drive_left_m`` is negative).
-    Separation equals ``drive_right_m - drive_left_m`` = ``profile.width``.
+    Each edge is the PTH line shifted along the node's cross-section by
+    its drive limit: ``drive_left_m`` (negative) puts the left edge on the
+    left of the direction of travel and ``drive_right_m`` (positive) the
+    right edge on the right. Their separation is ``profile.width``.
     """
-    n = _unit_normals_xy(profile)
-    center_xy = profile.pos[:, :2]
-    left = center_xy + n * profile.drive_right_m[:, None]
-    right = center_xy + n * profile.drive_left_m[:, None]
-    return left, right
+    return offsets_to_xy(profile, profile.drive_left_m), offsets_to_xy(
+        profile, profile.drive_right_m
+    )
+
+
+def corridor_bounds(
+    profile: TrackProfile, edge_margin_m: float = 0.0
+) -> tuple[np.ndarray, np.ndarray]:
+    """Lateral range ``(lo, hi)`` a line may use at every node.
+
+    ``lo = drive_left + margin`` and ``hi = drive_right - margin``, per
+    side. Where the corridor is narrower than two margins both collapse
+    onto its middle.
+    """
+    lo = profile.drive_left_m + edge_margin_m
+    hi = profile.drive_right_m - edge_margin_m
+    mid = 0.5 * (profile.drive_left_m + profile.drive_right_m)
+    pinched = lo > hi
+    return np.where(pinched, mid, lo), np.where(pinched, mid, hi)
 
 
 # ---------------------------------------------------------------------------
@@ -156,8 +182,32 @@ class RacingLine:
     """Per-node racing-line offset and absolute (X, Y) coordinates."""
 
     profile: TrackProfile
-    offset_m: np.ndarray  # (N,) lateral offset; +left, -right
+    offset_m: np.ndarray  # (N,) lateral offset from the PTH line; + right, - left
     line_xy: np.ndarray  # (N, 2)
+
+
+def _interpolate_targets(
+    profile: TrackProfile, target: np.ndarray, smooth_nodes: float
+) -> np.ndarray:
+    """Fill the NaN gaps of ``target`` along the path and smooth the result.
+
+    The interpolation and the filter wrap round the lap on a closed path
+    and stop at the ends of an open one (the first and last pins are held).
+    """
+    s = profile.s.astype(float)
+    pinned = ~np.isnan(target)
+    if not pinned.any():
+        return np.zeros(s.size)
+    if profile.closed:
+        offsets = np.interp(s, s[pinned], target[pinned], period=float(profile.lap_length_m))
+    else:
+        offsets = np.interp(s, s[pinned], target[pinned])
+    # Smooth to remove kinks (units = nodes, not metres).
+    if smooth_nodes > 0:
+        offsets = gaussian_filter1d(
+            offsets, sigma=float(smooth_nodes), mode="wrap" if profile.closed else "nearest"
+        )
+    return offsets
 
 
 def compute_geometric_line(
@@ -169,40 +219,45 @@ def compute_geometric_line(
 ) -> RacingLine:
     """Build a smoothed outside-apex-outside line through the segments.
 
-    For each turn segment:
-      * "left" turn  (curvature > 0) → outside is the **right** edge,
-        inside is the **left** edge. Offset goes ``-half_w → +half_w → -half_w``.
-      * "right" turn (curvature < 0) → mirrored.
-      * "straight" → offset is linearly interpolated between the surrounding
-        turn-exit and turn-entry offsets.
+    The line is laid out inside the drivable corridor
+    ``[drive_left + margin, drive_right - margin]`` (see
+    :func:`corridor_bounds`), not symmetrically around the PTH line:
 
-    Offsets are clipped to ``±(half_width − edge_margin_m)`` and the final
-    profile is smoothed with a Gaussian filter of width ``smooth_nodes``.
+      * "left" turn  (curvature > 0) → the inside is the **left** limit of
+        the corridor and the outside the **right** one. The line is pinned
+        on the outside at the first node, on the inside at the middle node
+        and on the outside again at the last node.
+      * "right" turn (curvature < 0) → mirrored.
+      * "straight" of five nodes or more → pinned on the middle of the
+        corridor at its middle node.
+
+    The pins are joined linearly over arc length — round the lap on a
+    closed path — smoothed with a Gaussian filter of ``smooth_nodes`` nodes
+    and clipped to the corridor again, so the line never leaves it.
+    Offsets are positive to the right.
     """
     n = profile.s.size
-    half_w = profile.width / 2.0
-    max_offset = np.maximum(half_w - edge_margin_m, 0.0)
-
-    target_offset = np.full(n, np.nan)
-
-    if not segments:
+    if not segments or n == 0:
         line_xy = profile.pos[:, :2].copy()
         return RacingLine(profile=profile, offset_m=np.zeros(n), line_xy=line_xy)
+
+    lo, hi = corridor_bounds(profile, edge_margin_m)
+    middle = 0.5 * (profile.drive_left_m + profile.drive_right_m)
+    target_offset = np.full(n, np.nan)
 
     # Pin offsets at segment start/middle/end for turn segments.
     for seg in segments:
         i0, i1 = seg.node_start, seg.node_end
         if seg.kind == "straight":
             continue
-        # Inside is +1 for left turn, -1 for right turn.
-        inside_sign = +1.0 if seg.kind == "left" else -1.0
-        outside_sign = -inside_sign
+        inside, outside = (lo, hi) if seg.kind == "left" else (hi, lo)
         mid = (i0 + i1) // 2
-        target_offset[i0] = outside_sign * max_offset[i0]
-        target_offset[mid] = inside_sign * max_offset[mid]
-        target_offset[i1] = outside_sign * max_offset[i1]
+        target_offset[i0] = outside[i0]
+        target_offset[mid] = inside[mid]
+        target_offset[i1] = outside[i1]
 
-    # Anchor straights with 0 offset midpoint to avoid flat-line drift.
+    # Anchor long straights on the middle of the road so the line does not
+    # run from one corner's exit straight to the next one's entry.
     for seg in segments:
         if seg.kind != "straight":
             continue
@@ -211,25 +266,13 @@ def compute_geometric_line(
             continue
         mid = (i0 + i1) // 2
         if np.isnan(target_offset[mid]):
-            target_offset[mid] = 0.0
+            target_offset[mid] = middle[mid]
 
-    # Linear interpolation across NaN gaps over the s axis.
-    s = profile.s
-    finite = ~np.isnan(target_offset)
-    offsets = np.zeros(n) if finite.sum() < 2 else np.interp(s, s[finite], target_offset[finite])
-
-    # Smooth to remove kinks (units = nodes, not metres).
-    if smooth_nodes > 0:
-        offsets = gaussian_filter1d(offsets, sigma=float(smooth_nodes), mode="nearest")
-
-    # Re-clip after smoothing.
-    offsets = np.clip(offsets, -max_offset, max_offset)
-
-    # Place along left-hand normal (positive = left).
-    left_n = _unit_normals_xy(profile)
-    line_xy = profile.pos[:, :2] + left_n * offsets[:, None]
-
-    return RacingLine(profile=profile, offset_m=offsets, line_xy=line_xy)
+    offsets = _interpolate_targets(profile, target_offset, smooth_nodes)
+    # The pins are inside the corridor, but smoothing and interpolation
+    # across a narrowing can push the line out again.
+    offsets = np.clip(offsets, lo, hi)
+    return RacingLine(profile=profile, offset_m=offsets, line_xy=offsets_to_xy(profile, offsets))
 
 
 # ---------------------------------------------------------------------------
@@ -273,15 +316,15 @@ def compute_knw_line(
 
     The targets are interpolated over arc length (periodically on a closed
     path only), lightly smoothed over ``smooth_nodes`` nodes to round the
-    kinks at the targets, and clipped to ``±(half_width − edge_margin_m)``
+    kinks at the targets, and clipped per side to the drivable corridor
+    ``[drive_left + edge_margin_m, drive_right − edge_margin_m]``
     (``edge_margin_m=None`` skips the clip).
 
     Raises :class:`ValueError` when the ``.knw`` was not made for this
     path: its node count differs from the main-path node count, or a
     segment names a node that does not exist.
 
-    The returned ``offset_m`` follows :class:`RacingLine`: positive =
-    **left** of travel, i.e. the opposite sign of the file.
+    The returned ``offset_m`` is positive to the right, like the file.
     """
     n = int(profile.s.size)
     if n < 2 or not knw.segments:
@@ -308,23 +351,19 @@ def compute_knw_line(
     anchor_s, anchor_o = anchor_s[order], anchor_o[order]
 
     if profile.closed:
-        offsets_right = np.interp(s, anchor_s, anchor_o, period=float(profile.lap_length_m))
+        offsets = np.interp(s, anchor_s, anchor_o, period=float(profile.lap_length_m))
     else:
         # Open path: hold the first / last target beyond the ends.
-        offsets_right = np.interp(s, anchor_s, anchor_o)
+        offsets = np.interp(s, anchor_s, anchor_o)
 
     if smooth_nodes > 0:
-        offsets_right = gaussian_filter1d(
-            offsets_right,
+        offsets = gaussian_filter1d(
+            offsets,
             sigma=float(smooth_nodes),
             mode="wrap" if profile.closed else "nearest",
         )
 
     if edge_margin_m is not None:
-        max_offset = np.maximum(profile.width / 2.0 - edge_margin_m, 0.0)
-        offsets_right = np.clip(offsets_right, -max_offset, max_offset)
+        offsets = np.clip(offsets, *corridor_bounds(profile, edge_margin_m))
 
-    offsets = -offsets_right  # RacingLine offsets are positive to the left
-    left_n = _unit_normals_xy(profile)
-    line_xy = profile.pos[:, :2] + left_n * offsets[:, None]
-    return RacingLine(profile=profile, offset_m=offsets, line_xy=line_xy)
+    return RacingLine(profile=profile, offset_m=offsets, line_xy=offsets_to_xy(profile, offsets))
