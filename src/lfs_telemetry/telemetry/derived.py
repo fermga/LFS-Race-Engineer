@@ -9,8 +9,9 @@ into a richer DataFrame with derived signals useful for driver coaching:
 * friction-circle utilization per wheel,
 * combined tyre work (energy proxy) per wheel,
 * steering-feedback (FFB) load %,
-* dash-light bitmasks decoded into boolean columns
-  (TC active, ABS active, pit limiter, redline shift, oil/battery warn),
+* the dash lights that are lit (OutGauge ``ShowLights``) decoded into
+  boolean columns (TC and ABS lamps, pit limiter, shift light, oil and
+  battery warnings, ...),
 * control smoothness metrics (steer reversal rate, throttle/brake rate),
 * per-axle real brake bias.
 
@@ -443,9 +444,26 @@ def _add_damper_velocities(df: pd.DataFrame) -> None:
 
 
 def _add_dash_lights(df: pd.DataFrame) -> None:
-    if "dash_lights" not in df.columns:
+    """Decode the dashboard lamps that are lit into the ``dl_*`` booleans.
+
+    OutGauge sends two bit masks with the same ``DL_x`` layout:
+    ``DashLights`` lists the lamps this car's dashboard *has*, and
+    ``ShowLights`` the ones that are *on* right now. Only the second one
+    says anything about the lap, so that is the one decoded here (the
+    first is constant for a car).
+
+    Two of the lamps do not mean what their column name suggests: LFS
+    lights the TC and ABS lamps while the aid intervenes **and** keeps
+    them lit when the aid is switched off ("TC active or switched off").
+
+    Captures without ``show_lights`` values get no ``dl_*`` columns.
+    """
+    if "show_lights" not in df.columns:
         return
-    bits = df["dash_lights"].fillna(0).astype("int64")
+    lit = pd.to_numeric(df["show_lights"], errors="coerce")
+    if lit.isna().all():
+        return
+    bits = lit.fillna(0).astype("int64")
     for mask, name in _DASH_LIGHT_COLS:
         df[name] = (bits & mask).astype(bool)
 

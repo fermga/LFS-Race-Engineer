@@ -778,15 +778,22 @@ _INTERP_BY_COLUMN: dict[str, str] = {
     ),
     # -------- Aids / dashboard lights (OutGauge ShowLights bits) --------
     "dl_tc_active": (
-        "Traction-control intervention flag. Frequent activations "
-        "indicate you are demanding more longitudinal grip than the "
+        "Traction-control lamp on the dashboard. LFS lights it while "
+        "TC is cutting power and also keeps it lit when TC is switched "
+        "off, so a lamp that never goes out means ‘TC off’, not ‘TC "
+        "working all lap’. Short flashes are interventions: frequent "
+        "ones mean you are asking for more longitudinal grip than the "
         "driven tyres can deliver — back off throttle on exits or "
-        "soften the diff."
+        "soften the diff. Always 0 on cars without the lamp."
     ),
     "dl_abs_active": (
-        "ABS intervention flag. Frequent activations mean brake "
+        "ABS lamp on the dashboard. LFS lights it while ABS is "
+        "releasing brake pressure and also keeps it lit when ABS is "
+        "switched off, so a lamp that never goes out means ‘ABS off’. "
+        "Short flashes are interventions: frequent ones mean brake "
         "pressure exceeds the locking threshold for those tyres — "
-        "ease off, or shift bias toward the saturating axle."
+        "ease off, or shift bias toward the saturating axle. Always 0 "
+        "on cars without the lamp."
     ),
     "dl_pit_limiter": "Pit-lane speed limiter engaged.",
     "dl_handbrake": "Handbrake engaged warning.",

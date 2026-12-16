@@ -329,9 +329,21 @@ _BASE: tuple[tuple[str, str, str, str, str], ...] = (
         "Derived",
         "vel-heading − track-heading; trajectory slip proxy",
     ),
-    # --- Dash lights (booleans 0/1) ---
-    ("dl_tc_active", "TC active", "bool", "Aids", ""),
-    ("dl_abs_active", "ABS active", "bool", "Aids", ""),
+    # --- Dash lights that are lit (OutGauge ShowLights; booleans 0/1) ---
+    (
+        "dl_tc_active",
+        "TC lamp",
+        "bool",
+        "Aids",
+        "Lit while traction control intervenes, and all the time when it is switched off",
+    ),
+    (
+        "dl_abs_active",
+        "ABS lamp",
+        "bool",
+        "Aids",
+        "Lit while ABS intervenes, and all the time when it is switched off",
+    ),
     ("dl_handbrake", "Handbrake on", "bool", "Aids", ""),
     ("dl_pit_limiter", "Pit limiter", "bool", "Aids", ""),
     ("dl_oil_warn", "Oil warning", "bool", "Aids", ""),

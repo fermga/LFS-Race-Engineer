@@ -418,7 +418,10 @@ def _synthetic_df() -> pd.DataFrame:
             "throttle": np.linspace(0.0, 1.0, n),
             "brake": np.linspace(1.0, 0.0, n),
             "steer_torque_nm": np.full(n, 8.0),
-            "dash_lights": np.full(n, DL_TC | DL_ABS, dtype=int),
+            # The dashboard has TC, ABS and pit-limiter lamps; TC and ABS
+            # are lit, the pit limiter is not.
+            "dash_lights": np.full(n, DL_TC | DL_ABS | DL_PITSPEED, dtype=int),
+            "show_lights": np.full(n, DL_TC | DL_ABS, dtype=int),
         }
     )
     # 4 wheels with simple equal vertical loads.
@@ -457,7 +460,7 @@ def test_enrich_dataframe_adds_columns():
         "dl_abs_active",
     ):
         assert col in out.columns, f"missing derived column: {col}"
-    # TC and ABS lights decoded as True.
+    # TC and ABS lamps are lit; the pit limiter one exists but is off.
     assert bool(out["dl_tc_active"].iloc[0]) is True
     assert bool(out["dl_abs_active"].iloc[0]) is True
     assert bool(out["dl_pit_limiter"].iloc[0]) is False

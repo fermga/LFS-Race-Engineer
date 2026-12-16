@@ -96,8 +96,8 @@ _LABEL_ES_FALLBACK: dict[str, str] = {
     "Lateral offset": "Offset lateral",
     "Segment id": "ID de segmento",
     # --- Aids ---
-    "TC active": "TC activo",
-    "ABS active": "ABS activo",
+    "TC lamp": "Testigo TC",
+    "ABS lamp": "Testigo ABS",
     "Handbrake on": "Freno de mano puesto",
     "Pit limiter": "Limitador de pit",
     "Oil warning": "Aviso de aceite",
@@ -153,6 +153,12 @@ _DESCRIPTION_ES_FALLBACK: dict[str, str] = {
         "atan2(v_lat, v_long); + = el coche se desplaza hacia su derecha; NaN por debajo de 2 m/s"
     ),
     "Fuel level (0..1)": "Nivel de combustible (0..1)",
+    "Lit while traction control intervenes, and all the time when it is switched off": (
+        "Encendido mientras actúa el control de tracción, y siempre cuando está desconectado"
+    ),
+    "Lit while ABS intervenes, and all the time when it is switched off": (
+        "Encendido mientras actúa el ABS, y siempre cuando está desconectado"
+    ),
 }
 _INTERP_BY_COLUMN_ES: dict[str, str] = {
     # -------- Vehículo / Motor (OutGauge + OutSim) --------
@@ -628,17 +634,25 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
     ),
     # -------- Ayudas / testigos del salpicadero (bits ShowLights de OutGauge) --------
     "dl_tc_active": (
-        "Bandera de intervención del control de tracción."
-        " Activaciones frecuentes indican que estás pidiendo más"
-        " agarre longitudinal del que las gomas motrices pueden"
-        " dar — levanta el gas a la salida o ablanda el"
-        " diferencial."
+        "Testigo del control de tracción en el salpicadero. LFS lo"
+        " enciende mientras el TC corta potencia y también lo deja"
+        " encendido cuando el TC está desconectado, así que un testigo"
+        " que no se apaga nunca significa 'TC desconectado', no 'TC"
+        " actuando toda la vuelta'. Los destellos cortos son"
+        " intervenciones: si son frecuentes, estás pidiendo más agarre"
+        " longitudinal del que las gomas motrices pueden dar — levanta"
+        " el gas a la salida o ablanda el diferencial. Siempre 0 en"
+        " coches sin ese testigo."
     ),
     "dl_abs_active": (
-        "Bandera de intervención del ABS. Activaciones frecuentes"
-        " significan que la presión de freno supera el umbral de"
-        " bloqueo de esas gomas — alivia o desplaza el reparto hacia"
-        " el eje que satura."
+        "Testigo del ABS en el salpicadero. LFS lo enciende mientras el"
+        " ABS suelta presión de freno y también lo deja encendido"
+        " cuando el ABS está desconectado, así que un testigo que no se"
+        " apaga nunca significa 'ABS desconectado'. Los destellos cortos"
+        " son intervenciones: si son frecuentes, la presión de freno"
+        " supera el umbral de bloqueo de esas gomas — alivia o desplaza"
+        " el reparto hacia el eje que satura. Siempre 0 en coches sin"
+        " ese testigo."
     ),
     "dl_pit_limiter": "Limitador de pit-lane activado.",
     "dl_handbrake": "Aviso de freno de mano accionado.",

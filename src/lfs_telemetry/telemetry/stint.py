@@ -9,7 +9,8 @@ exposes the trends a race engineer cares about:
 * per-wheel tyre work accumulation (proxy for thermal / wear load),
 * per-wheel friction-circle usage trend (saturation drift = grip loss),
 * peak G evolution,
-* aid usage per lap (TC / ABS active fraction).
+* aid usage per lap (share of the lap the TC / ABS lamp flashed, and
+  whether the aid was switched off).
 
 Inputs
 ------
@@ -44,7 +45,11 @@ import pandas as pd
 
 from .lap import LapTelemetry
 from .observables import CarSpec
-from .protocol.packets import WHEEL_ORDER
+from .protocol.packets import DL_ABS, DL_TC, WHEEL_ORDER
+
+# A TC/ABS lamp lit for at least this share of a lap is read as "aid
+# switched off" (LFS keeps the lamp on then) rather than "intervening".
+_AID_LAMP_ALWAYS_ON = 0.99
 
 
 @dataclass
@@ -179,7 +184,8 @@ class StintTelemetry:
                 out[f"grip_idx_mean_{c}"] = float(df[col].mean())
                 out[f"grip_idx_slope_per_lap_{c}"] = _slope(df["lap_index"], df[col])
 
-        # Aid usage trend (TC/ABS fraction per lap).
+        # Aid usage trend (TC/ABS intervention fraction per lap; NaN on
+        # cars without the lamp, 0 on laps driven with the aid off).
         for col in ("tc_active_fraction", "abs_active_fraction"):
             if col in df:
                 out[f"{col}_mean"] = float(df[col].mean())
@@ -441,6 +447,31 @@ def _slope(x: pd.Series, y: pd.Series) -> float:
     return float(np.polyfit(xa, ya, 1)[0])
 
 
+def _aid_usage(lamp: pd.Series, raw: pd.DataFrame, mask: int) -> tuple[float, bool]:
+    """Share of the lap an aid intervened, from its dashboard lamp.
+
+    ``lamp`` is the decoded ``ShowLights`` bit (``dl_tc_active`` /
+    ``dl_abs_active``). LFS lights that lamp while the aid intervenes and
+    keeps it lit when the aid is switched off, so:
+
+    * a lamp lit for (practically) the whole lap means the aid was
+      **off**: returns ``(0.0, True)``;
+    * a car whose dashboard has no such lamp (``DashLights`` bit clear)
+      cannot report the aid at all: returns ``(nan, False)``;
+    * otherwise returns the fraction of samples with the lamp lit.
+    """
+    if not len(lamp):
+        return float("nan"), False
+    if "dash_lights" in raw.columns:
+        available = pd.to_numeric(raw["dash_lights"], errors="coerce").dropna()
+        if not available.empty and not (available.astype("int64") & mask).any():
+            return float("nan"), False
+    lit_fraction = float(lamp.astype(float).mean())
+    if lit_fraction >= _AID_LAMP_ALWAYS_ON:
+        return 0.0, True
+    return lit_fraction, False
+
+
 def _lap_metrics(idx: int, lap: LapTelemetry) -> dict[str, Any]:
     """Extract one tidy row for ``per_lap``."""
     raw = lap.raw
@@ -572,14 +603,15 @@ def _lap_metrics(idx: int, lap: LapTelemetry) -> dict[str, Any]:
         if not bb.empty:
             row["brake_bias_front_mean"] = float(bb.mean())
 
-    # Aid active fraction (TC / ABS).
-    for src, key in (
-        ("dl_tc_active", "tc_active_fraction"),
-        ("dl_abs_active", "abs_active_fraction"),
+    # Aid usage (TC / ABS) from the dashboard lamps.
+    for src, aid, mask in (
+        ("dl_tc_active", "tc", DL_TC),
+        ("dl_abs_active", "abs", DL_ABS),
     ):
         if src in enr:
-            v = enr[src].astype(float)
-            row[key] = float(v.mean()) if len(v) else float("nan")
+            fraction, switched_off = _aid_usage(enr[src], raw, mask)
+            row[f"{aid}_active_fraction"] = fraction
+            row[f"{aid}_switched_off"] = switched_off
 
     # FFB clip fraction (>=0.99 means pegged).
     if "ffb_load_pct" in enr:
