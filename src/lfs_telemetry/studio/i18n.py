@@ -292,11 +292,17 @@ _ES: dict[str, str] = {
     "<b>{n}</b> lap(s) \u00b7 <b>{secs}</b> sectors ({src}) "
     "\u00b7 theoretical best <b>{best} s</b>": "<b>{n}</b> vuelta(s) \u00b7 <b>{secs}</b> sectores ({src}) "
     "\u00b7 mejor te\u00f3rica <b>{best} s</b>",
+    "<b>{n}</b> lap(s) \u00b7 <b>{secs}</b> sectors ({src})": "<b>{n}</b> vuelta(s) \u00b7 "
+    "<b>{secs}</b> sectores ({src})",
+    "Not counted for the best sectors (not flying laps): {laps}": "No cuentan para los mejores "
+    "sectores (no son vueltas lanzadas): {laps}",
     "Not shown (no complete set of sector times): {laps}": "No se muestran (sin todos los "
     "tiempos de sector): {laps}",
     # --- Stint tab ----------------------------------------------------
     "<b>{n}</b> lap(s) \u2014 {car} @ {track}": "<b>{n}</b> vuelta(s) \u2014 {car} en {track}",
     "{n} from a standing start (not in the averages)": "{n} con salida parada (fuera de las medias)",
+    "{n} not in the averages (standing start, pit stop or incomplete lap)": "{n} fuera de las "
+    "medias (salida parada, parada en boxes o vuelta incompleta)",
     "best <b>{time}</b>": "mejor <b>{time}</b>",
     "mean {time}": "media {time}",
     "theoretical {time}": "te\u00f3rica {time}",

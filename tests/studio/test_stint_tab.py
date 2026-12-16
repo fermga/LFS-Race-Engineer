@@ -20,6 +20,7 @@ from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.theme import trace_color
+from lfs_telemetry.studio.widgets.sectors_tab import sector_table
 from lfs_telemetry.studio.widgets.stint_tab import (
     StintTab,
     damper_rms_mm_s,
@@ -127,7 +128,7 @@ def test_a_theoretical_best_slower_than_the_best_lap_shows_no_gap(three_laps, mo
     monkeypatch.setattr(
         StintTelemetry,
         "theoretical_best_lap",
-        lambda self: {"theoretical_best_s": 59.5, "actual_best_s": 0.0, "gap_s": -59.5},
+        lambda self, **_cut: {"theoretical_best_s": 59.5, "actual_best_s": 0.0, "gap_s": -59.5},
     )
 
     text = stint_summary_html(stint, [1, 2, 3])
@@ -135,6 +136,50 @@ def test_a_theoretical_best_slower_than_the_best_lap_shows_no_gap(three_laps, mo
     assert tr("theoretical {time}").format(time="59.500") in text
     assert tr(" (gap {gap})").split("{")[0] not in text
     assert "-59.5" not in text
+
+
+def test_the_theoretical_best_is_the_one_of_the_sectors_tab(studio):
+    tab, bus, loader = studio
+    # Sectors of 500, 1000 and 1500 m. Cut in three equal parts instead,
+    # these laps have other "sectors" and their best add up to 59.5 s.
+    lengths = (500.0, 1000.0, 1500.0)
+    grid = analysis_lap(
+        "0_grid.csv",
+        sector_times_s=(15.0, 17.0, 29.0),
+        sector_lengths_m=lengths,
+        standing_start=True,
+    )
+    laps = [
+        grid,
+        analysis_lap("a.csv", sector_times_s=(10.0, 20.0, 30.0), sector_lengths_m=lengths),
+        analysis_lap("b.csv", sector_times_s=(11.0, 18.0, 31.5), sector_lengths_m=lengths),
+    ]
+
+    deliver_laps(bus, loader, laps)
+
+    # 10 + 18 + 30: the track's own sectors, and not the two quick ones
+    # of the lap started from the grid.
+    table = sector_table(laps)
+    assert table is not None and table.from_insim
+    assert table.theoretical_best_s == pytest.approx(58.0)
+    text = tab._summary.text()
+    assert tr("theoretical {time}").format(time="58.000") in text
+    assert tr(" (gap {gap})").format(gap="+2.000") in text
+
+
+def test_laps_left_out_for_another_reason_are_not_called_standing_starts(three_laps):
+    # A stint table that averages fewer laps than it has flying ones (it
+    # leaves out a pit stop, or a lap that is not whole).
+    stint = StintTelemetry.from_laps(three_laps)
+    stint.trends["num_laps"] = 2
+
+    text = stint_summary_html(stint, [1, 2, 3])
+
+    assert (
+        tr("{n} not in the averages (standing start, pit stop or incomplete lap)").format(n=1)
+        in text
+    )
+    assert tr("{n} from a standing start (not in the averages)").split("{n}")[1] not in text
 
 
 def test_pit_laps_are_listed_with_their_number(studio, three_laps):
@@ -206,6 +251,34 @@ def test_lap_time_bars_have_the_colours_of_the_telemetry_tab(studio, three_laps)
     assert tab._mean_line is not None and tab._mean_line.value() == pytest.approx(60.0)
 
 
+def test_the_dashed_line_is_the_mean_lap_of_the_header(studio, three_laps, monkeypatch):
+    tab, bus, loader = studio
+    # A stint table whose mean is not the mean of the bars: it averages
+    # only the laps of the stint proper.
+    computed = StintTelemetry.trends
+
+    def trends(stint):
+        return {**computed.func(stint), "num_laps": 1, "lap_time_mean_s": 60.5}
+
+    monkeypatch.setattr(StintTelemetry, "trends", property(trends))
+
+    deliver_laps(bus, loader, three_laps)
+
+    assert tr("mean {time}").format(time="1:00.500") in tab._summary.text()
+    assert tab._mean_line is not None and tab._mean_line.value() == pytest.approx(60.5)
+
+
+def test_a_stint_that_averages_no_lap_has_no_mean_line(studio):
+    tab, bus, loader = studio
+    grid = analysis_lap("grid.csv", sector_times_s=(25.0, 20.0, 20.0), standing_start=True)
+
+    deliver_laps(bus, loader, [grid])
+
+    assert len(bars_of(tab._p_times)[0].opts["x"]) == 1
+    assert tr("mean {time}").split("{")[0] not in tab._summary.text()
+    assert tab._mean_line is None
+
+
 def test_the_fuel_chart_is_in_percent_of_the_tank(studio, three_laps):
     tab, bus, loader = studio
 
@@ -275,19 +348,41 @@ def test_laps_are_numbered_by_position_when_they_carry_no_number():
     assert lap_numbers([]) == []
 
 
-def test_laps_keep_their_own_number_when_every_lap_has_a_different_one():
-    laps = [analysis_lap(f"{name}.csv") for name in "xyz"]
-    for lap, number in zip(laps, (3, 4, 7), strict=True):
+def _numbered(*numbers):
+    laps = [analysis_lap(f"{name}.csv") for name in "xyz"[: len(numbers)]]
+    for lap, number in zip(laps, numbers, strict=True):
         lap.summary["lap_index"] = number
+    return laps
 
-    assert lap_numbers(laps) == [3, 4, 7]
 
-    # Two laps called "lap 3" (two sessions): positions tell them apart.
-    laps[1].summary["lap_index"] = 3
-    assert lap_numbers(laps) == [1, 2, 3]
-    # A lap without a number among numbered ones: positions again.
-    laps[1].summary["lap_index"] = None
-    assert lap_numbers(laps) == [1, 2, 3]
+def test_laps_keep_their_own_number_when_the_numbers_grow_along_the_stint():
+    assert lap_numbers(_numbered(3, 4, 7)) == [3, 4, 7]
+    # The first lap of a session is "lap00" in its file name.
+    assert lap_numbers(_numbered(0, 1)) == [0, 1]
+
+    # Two laps called "lap 3" (two sessions): places tell them apart.
+    assert lap_numbers(_numbered(3, 3, 7)) == [1, 2, 3]
+    # Laps of two sessions, each with its own count: lap 2 of the second
+    # one was not driven before lap 5 of the first.
+    assert lap_numbers(_numbered(5, 6, 2)) == [1, 2, 3]
+    # A lap without a number among numbered ones: places again.
+    assert lap_numbers(_numbered(3, None, 7)) == [1, 2, 3]
+
+
+@pytest.mark.parametrize(
+    "names",
+    [
+        ("a.csv", "b.csv", "c.csv"),
+        ("run_lap03.csv", "run_lap05.csv"),
+        ("one_lap05.csv", "two_lap02.csv"),
+    ],
+)
+def test_the_tabs_number_the_laps_as_the_stint_table_does(names):
+    # Whatever the stint table takes its lap numbers from (the place in the
+    # stint, or the number in the file name), a lap is "L<that number>".
+    stint = StintTelemetry.from_laps([analysis_lap(name) for name in names])
+
+    assert lap_numbers(stint.laps) == [int(index) for index in stint.per_lap["lap_index"]]
 
 
 def test_the_charts_use_the_lap_numbers(studio):

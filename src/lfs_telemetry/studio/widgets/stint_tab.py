@@ -4,7 +4,7 @@ Listens for ``laps_selected`` on the shared :class:`SignalBus` and, as
 the :class:`LapLoader` finishes loading each lap, rebuilds a stack of
 charts, one point or bar per lap:
 
-* lap times (bars in the lap's colour, mean of the flying laps dashed,
+* lap times (bars in the lap's colour, the mean lap of the header dashed,
   pit stops marked)
 * fuel: % of the tank used per lap (bars) and % left at lap end (line)
 * tyre temperature at end-of-lap, per wheel (FL/FR/RL/RR)
@@ -27,8 +27,10 @@ from __future__ import annotations
 
 import contextlib
 import html
+import itertools
 import logging
 import math
+from collections import Counter
 from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -41,6 +43,7 @@ from PySide6.QtGui import QPen
 from PySide6.QtWidgets import QLabel, QScrollArea, QVBoxLayout, QWidget
 
 from ...telemetry import LapTelemetry, StintTelemetry
+from ...telemetry.sectors import insim_split_distances_m
 from ..i18n import tr
 from ..models import LapLoader
 from ..signals import SignalBus
@@ -102,19 +105,66 @@ def _own_lap_number(lap: LapTelemetry) -> int | None:
     return int(value) if int(value) >= 0 else None
 
 
-def lap_numbers(laps: Sequence[LapTelemetry]) -> list[int]:
-    """The number each lap is shown with ("L3"), in the order given.
+def stint_order(laps: Sequence[LapTelemetry]) -> list[LapTelemetry]:
+    """``laps`` in the order the stint table has them.
 
-    A lap's own number in its session (``summary["lap_index"]``) is used
-    when every lap of the selection has one and no two share it. In any
-    other case (laps without a number, or laps of different sessions) the
-    laps are numbered by their position in the selection, from 1, so two
-    laps never get the same label.
+    The Stint tab shows its laps in that order, whatever the order they
+    were selected in; a tab that shows the same laps asks here, so both
+    list them alike.
+    """
+    return list(StintTelemetry.from_laps(laps).laps)
+
+
+def lap_numbers(laps: Sequence[LapTelemetry]) -> list[int]:
+    """The number each lap is shown with ("L3"); ``laps`` in stint order.
+
+    The rule of the stint table, so a lap has one number wherever it is
+    shown: its own number in its session (``summary["lap_index"]``) when
+    every lap has one and the numbers grow along the list, as those of
+    the laps of one session do. In any other case (laps without a number,
+    laps of several sessions) each lap gets its place in the list, from
+    1, so two laps never share a label.
     """
     own = [_own_lap_number(lap) for lap in laps]
-    if own and None not in own and len(set(own)) == len(own):
-        return [int(number) for number in own if number is not None]
+    numbered = [number for number in own if number is not None]
+    if len(numbered) == len(own) and all(b > a for a, b in itertools.pairwise(numbered)):
+        return numbered
     return list(range(1, len(laps) + 1))
+
+
+def shared_boundaries(laps: Sequence[LapTelemetry]) -> list[float] | None:
+    """Sector boundaries (m from the line) common to ``laps``, if they have any.
+
+    The laps vote with their InSim split distances: the boundaries are
+    the median over the laps that have the most common number of splits,
+    provided those laps are more than half of the selection. A lap cut
+    short (fewer splits) therefore does not decide for the others.
+    ``None`` means "no usable splits": the caller falls back to equal
+    sectors. The Stint and Sectors tabs both cut the laps here, so the
+    theoretical best is the same figure in the two.
+    """
+    per_lap = [splits for splits in (insim_split_distances_m(lap) for lap in laps) if splits]
+    if not per_lap:
+        return None
+    count, _votes = Counter(len(splits) for splits in per_lap).most_common(1)[0]
+    agreeing = [splits for splits in per_lap if len(splits) == count]
+    if 2 * len(agreeing) <= len(laps):
+        return None
+    return [float(x) for x in np.median(np.array(agreeing, dtype=float), axis=0)]
+
+
+def sets_best_sectors(lap: LapTelemetry) -> bool:
+    """Whether the sectors of ``lap`` compete for the best of each sector.
+
+    Only those of a flying lap do, which is the rule of the stint's
+    theoretical best: a launch from the grid is not comparable. A lap
+    that says itself whether it is a flying one (``is_flying``) is
+    believed; otherwise it is, unless it is a race start.
+    """
+    flying = getattr(lap, "is_flying", None)
+    if isinstance(flying, (bool, np.bool_)):
+        return bool(flying)
+    return not bool(getattr(lap, "is_race_start", False))
 
 
 def damper_rms_mm_s(lap: LapTelemetry) -> dict[str, float]:
@@ -199,7 +249,9 @@ def _column(df: pd.DataFrame, name: str) -> np.ndarray | None:
 
 def _theoretical_best_text(stint: StintTelemetry) -> str:
     try:
-        best = stint.theoretical_best_lap()
+        # Over the sectors the Sectors tab shows (the track's splits when
+        # the laps have them), so the two tabs give the same figure.
+        best = stint.theoretical_best_lap(boundaries_m=shared_boundaries(stint.laps))
     except Exception:
         LOG.warning("theoretical best lap could not be computed", exc_info=True)
         return ""
@@ -213,6 +265,23 @@ def _theoretical_best_text(stint: StintTelemetry) -> str:
     return text
 
 
+def _left_out_text(df: pd.DataFrame, count: int) -> str:
+    """Why ``count`` of the laps shown are not in the averages.
+
+    When they are exactly the laps started from the grid, that is said;
+    a stint table that leaves out other laps as well (a pit stop, a lap
+    that is not whole) gets the general wording.
+    """
+    standing = 0
+    if "is_race_start" in df.columns:
+        standing = int(df["is_race_start"].fillna(False).astype(bool).sum())
+    if standing == count:
+        return tr("{n} from a standing start (not in the averages)").format(n=count)
+    return tr("{n} not in the averages (standing start, pit stop or incomplete lap)").format(
+        n=count
+    )
+
+
 def _pace_line(stint: StintTelemetry, df: pd.DataFrame, trends: dict[str, Any]) -> str:
     """Laps shown, car and track, best / mean / theoretical lap and drop-off."""
     shown = len(df)
@@ -223,13 +292,12 @@ def _pace_line(stint: StintTelemetry, df: pd.DataFrame, trends: dict[str, Any]) 
             track=html.escape(str(trends.get("track") or "?")),
         )
     ]
-    # The charts show every lap; the averages leave out the laps started
-    # from the grid. Say so instead of counting only the laps averaged.
+    # The charts show every lap; the averages leave some out (the laps
+    # started from the grid, at least). Say so instead of counting only
+    # the laps averaged.
     averaged = _number(trends.get("num_laps"))
     if averaged is not None and 0 <= averaged < shown:
-        parts.append(
-            tr("{n} from a standing start (not in the averages)").format(n=shown - int(averaged))
-        )
+        parts.append(_left_out_text(df, shown - int(averaged)))
     best = _number(trends.get("lap_time_best_s"))
     if best is not None:
         parts.append(tr("best <b>{time}</b>").format(time=_fmt_time(best)))
@@ -572,7 +640,12 @@ class StintTab(QWidget):
         x = np.asarray(numbers, dtype=float)
         self._clear_plots()
         self._set_lap_ticks(numbers)
-        self._render_lap_times(df, x, self._lap_colors(stint.laps, ordered))
+        self._render_lap_times(
+            df,
+            x,
+            self._lap_colors(stint.laps, ordered),
+            _number(stint.trends.get("lap_time_mean_s")),
+        )
         self._render_fuel(df, x)
         self._render_per_wheel(self._p_tyre, df, x, "tyre_temp_end_c_{c}")
         # Peak vertical load per wheel, in kN: the closest thing to a
@@ -618,7 +691,15 @@ class StintTab(QWidget):
         )
         self._dyn_items.append(curve)
 
-    def _render_lap_times(self, df: pd.DataFrame, x: np.ndarray, colors: Sequence[str]) -> None:
+    def _render_lap_times(
+        self, df: pd.DataFrame, x: np.ndarray, colors: Sequence[str], mean_s: float | None
+    ) -> None:
+        """A bar per lap and, dashed, ``mean_s``: the mean the header gives.
+
+        That is the mean of the laps the stint averages (a lap started
+        from the grid is not pace), not of every bar; a stint that
+        averages no lap has no line.
+        """
         y = _column(df, "lap_time_s")
         if y is None:
             return
@@ -630,14 +711,9 @@ class StintTab(QWidget):
             pen=pg.mkPen(color=_BAR_EDGE_COLOR, width=1),
         )
         self._add(self._p_times, bars)
-        # Mean of the flying laps: a lap started from the grid is not pace.
-        flying = np.ones(len(df), dtype=bool)
-        if "is_race_start" in df.columns:
-            flying = ~df["is_race_start"].fillna(False).astype(bool).to_numpy()
-        pool = y[flying] if flying.any() else y
-        if np.isfinite(pool).any():
+        if mean_s is not None:
             self._mean_line = pg.InfiniteLine(
-                pos=float(np.nanmean(pool)),
+                pos=mean_s,
                 angle=0,
                 pen=_dashed_pen(MUTED_COLOR),
                 movable=False,
@@ -750,6 +826,9 @@ __all__ = [
     "failed_laps_html",
     "lap_numbers",
     "selection_status_html",
+    "sets_best_sectors",
+    "shared_boundaries",
+    "stint_order",
     "stint_summary_html",
     "with_failures",
 ]

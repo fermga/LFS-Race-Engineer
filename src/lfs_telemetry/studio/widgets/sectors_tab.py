@@ -21,17 +21,21 @@ The view shows:
 * a thin dashed line per sector marking the best time in that sector
   across the selection.
 
-Laps are labelled with :func:`.stint_tab.lap_numbers`, the same numbers
-the Stint tab uses. A lap that does not cover every sector (a partial
-lap) is left out and named in the header: its shorter last sector would
-otherwise pass for the best one.
+The laps are listed and numbered as in the Stint tab
+(:func:`.stint_tab.stint_order`, :func:`.stint_tab.lap_numbers`), cut at
+the same boundaries (:func:`.stint_tab.shared_boundaries`) and ranked by
+the same rule (:func:`.stint_tab.sets_best_sectors`: only the sectors of
+flying laps compete for the best), so the theoretical best of this tab
+is the one of the Stint header. A lap that is not a flying one is shown
+with its times and named as such. A lap that does not cover every sector
+(a partial lap) is left out and named in the header: its shorter last
+sector would otherwise pass for the best one.
 """
 
 from __future__ import annotations
 
 import contextlib
 import logging
-from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -43,13 +47,20 @@ from PySide6.QtGui import QPen
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 from ...telemetry import LapTelemetry
-from ...telemetry.sectors import insim_split_distances_m, lap_sectors
+from ...telemetry.sectors import lap_sectors
 from ..i18n import tr
 from ..models import LapLoader
 from ..signals import SignalBus
 from ..theme import MUTED_COLOR, PANEL_COLOR, TEXT_COLOR
 from ._format import format_finite
-from .stint_tab import lap_numbers, selection_status_html, with_failures
+from .stint_tab import (
+    lap_numbers,
+    selection_status_html,
+    sets_best_sectors,
+    shared_boundaries,
+    stint_order,
+    with_failures,
+)
 
 LOG = logging.getLogger(__name__)
 
@@ -71,26 +82,6 @@ def _fmt_s(v: float) -> str:
     return format_finite(v, digits=3)
 
 
-def shared_boundaries(laps: Sequence[LapTelemetry]) -> list[float] | None:
-    """Sector boundaries (m from the line) common to ``laps``, if they have any.
-
-    The laps vote with their InSim split distances: the boundaries are
-    the median over the laps that have the most common number of splits,
-    provided those laps are more than half of the selection. A lap cut
-    short (fewer splits) therefore does not decide for the others.
-    ``None`` means "no usable splits": the caller falls back to equal
-    sectors.
-    """
-    per_lap = [splits for splits in (insim_split_distances_m(lap) for lap in laps) if splits]
-    if not per_lap:
-        return None
-    count, _votes = Counter(len(splits) for splits in per_lap).most_common(1)[0]
-    agreeing = [splits for splits in per_lap if len(splits) == count]
-    if 2 * len(agreeing) <= len(laps):
-        return None
-    return [float(x) for x in np.median(np.array(agreeing, dtype=float), axis=0)]
-
-
 @dataclass(frozen=True)
 class SectorTable:
     """Sector times of the laps that cover every sector.
@@ -101,8 +92,12 @@ class SectorTable:
         The number each row's lap is shown with (see ``lap_numbers``).
     times:
         Seconds, one row per lap and one column per sector.
+    competing:
+        One flag per row: whether the sectors of that lap compete for
+        the best (see ``sets_best_sectors``).
     best:
-        Fastest time of each sector over the rows.
+        Fastest time of each sector over the rows that compete; NaN when
+        none does.
     from_insim:
         True when the boundaries are the InSim splits, False for equal
         sectors.
@@ -113,22 +108,35 @@ class SectorTable:
 
     numbers: list[int]
     times: np.ndarray
+    competing: list[bool]
     best: np.ndarray
     from_insim: bool
     skipped: list[int]
 
     @property
     def theoretical_best_s(self) -> float:
-        """Sum of the best sectors."""
-        return float(np.nansum(self.best))
+        """Sum of the best sectors; NaN while a sector has no best."""
+        if not np.isfinite(self.best).all():
+            return float("nan")
+        return float(self.best.sum())
+
+    @property
+    def not_competing(self) -> list[int]:
+        """Numbers of the laps in the table whose sectors set no best."""
+        return [
+            number
+            for number, competes in zip(self.numbers, self.competing, strict=True)
+            if not competes
+        ]
 
 
 def sector_table(laps: Sequence[LapTelemetry]) -> SectorTable | None:
-    """Split ``laps`` into sectors; ``None`` when no lap can be split."""
+    """Split ``laps`` (in stint order) into sectors; ``None`` when none can be split."""
     boundaries = shared_boundaries(laps)
     expected = len(boundaries) + 1 if boundaries else _UNIFORM_SECTORS
     rows: list[list[float]] = []
     kept: list[int] = []
+    competing: list[bool] = []
     skipped: list[int] = []
     for number, lap in zip(lap_numbers(laps), laps, strict=True):
         try:
@@ -141,16 +149,18 @@ def sector_table(laps: Sequence[LapTelemetry]) -> SectorTable | None:
             continue
         rows.append([sector.time_s for sector in sectors])
         kept.append(number)
+        competing.append(sets_best_sectors(lap))
     if not rows:
         return None
     times = np.array(rows, dtype=float)
-    # Best per sector across the laps; NaN where no lap has a time.
-    masked = np.where(np.isfinite(times), times, np.inf)
-    best = masked.min(axis=0)
+    # Best per sector across the laps that compete; NaN where none has a time.
+    pool = times[np.array(competing, dtype=bool)]
+    best = np.where(np.isfinite(pool), pool, np.inf).min(axis=0, initial=np.inf)
     best[~np.isfinite(best)] = np.nan
     return SectorTable(
         numbers=kept,
         times=times,
+        competing=competing,
         best=best,
         from_insim=bool(boundaries),
         skipped=skipped,
@@ -161,25 +171,32 @@ def sectors_summary_html(table: SectorTable) -> str:
     """The header of the tab: totals, then one line per lap."""
     n_laps, n_sectors = table.times.shape
     source = tr("InSim splits") if table.from_insim else tr("uniform ×{n}").format(n=n_sectors)
-    lines = [
-        tr(
+    theoretical = table.theoretical_best_s
+    if np.isfinite(theoretical):
+        head = tr(
             "<b>{n}</b> lap(s) · <b>{secs}</b> sectors ({src}) · theoretical best <b>{best} s</b>",
-        ).format(
-            n=n_laps,
-            secs=n_sectors,
-            src=source,
-            best=_fmt_s(table.theoretical_best_s),
+        ).format(n=n_laps, secs=n_sectors, src=source, best=_fmt_s(theoretical))
+    else:
+        # No flying lap in the table: there is no best to add up.
+        head = tr("<b>{n}</b> lap(s) · <b>{secs}</b> sectors ({src})").format(
+            n=n_laps, secs=n_sectors, src=source
         )
-    ]
-    for number, row in zip(table.numbers, table.times, strict=True):
+    lines = [head]
+    for number, row, competes in zip(table.numbers, table.times, table.competing, strict=True):
         parts = [f"L{number}"]
         for index, seconds in enumerate(row):
             text = _fmt_s(seconds)
-            if np.isfinite(seconds) and np.isclose(seconds, table.best[index]):
+            if competes and np.isfinite(seconds) and np.isclose(seconds, table.best[index]):
                 text = f"<b style='color:{_BEST_COLOR}'>{text}</b>"
             parts.append(f"S{index + 1}={text}")
         parts.append(f"Σ={_fmt_s(float(np.nansum(row)))}")
         lines.append("  ·  ".join(parts))
+    if table.not_competing:
+        lines.append(
+            tr("Not counted for the best sectors (not flying laps): {laps}").format(
+                laps=", ".join(f"L{number}" for number in table.not_competing)
+            )
+        )
     if table.skipped:
         lines.append(
             tr("Not shown (no complete set of sector times): {laps}").format(
@@ -187,6 +204,15 @@ def sectors_summary_html(table: SectorTable) -> str:
             )
         )
     return "<br/>".join(lines)
+
+
+def _in_stint_order(laps: Sequence[LapTelemetry]) -> list[LapTelemetry]:
+    """``laps`` as the Stint tab lists them; as given if a stint cannot be built."""
+    try:
+        return stint_order(laps)
+    except Exception:
+        LOG.warning("the laps could not be put in stint order", exc_info=True)
+        return list(laps)
 
 
 class SectorsTab(QWidget):
@@ -300,7 +326,7 @@ class SectorsTab(QWidget):
                 selection_status_html(self._requested, self._loaded, self._failed)
             )
             return
-        table = sector_table(ordered)
+        table = sector_table(_in_stint_order(ordered))
         self._clear_plot()
         if table is None:
             self._summary.setText(

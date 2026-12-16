@@ -14,14 +14,18 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
+import pyqtgraph as pg
+
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.signals import SignalBus
+from lfs_telemetry.studio.widgets import sectors_tab
 from lfs_telemetry.studio.widgets.sectors_tab import (
     SectorsTab,
     sector_table,
     shared_boundaries,
 )
+from lfs_telemetry.studio.widgets.stint_tab import sets_best_sectors
 from tests.studio._tab_fixtures import analysis_lap, bars_of
 from tests.studio._workbook_fixtures import FakeLoader, deliver_laps, dispose
 
@@ -185,3 +189,102 @@ def test_a_new_selection_does_not_keep_the_previous_bars(studio, three_laps):
 
     bus.laps_selected.emit([])
     assert tab._summary.text() == tr("No laps selected.")
+
+
+# ---------------------------------------------------------------------------
+# Which laps set the best sectors, and in which order the laps are listed
+# ---------------------------------------------------------------------------
+
+
+def _best_lines(tab: SectorsTab) -> list[float]:
+    """Where the dashed "best of this sector" lines are drawn."""
+    return sorted(item.value() for item in tab._plot.items if isinstance(item, pg.InfiniteLine))
+
+
+def test_a_lap_from_the_grid_sets_no_best_sector(studio, three_laps):
+    tab, bus, loader = studio
+    # Its second sector is the quickest of all four laps.
+    grid = analysis_lap("0_grid.csv", sector_times_s=(25.0, 18.0, 20.25), standing_start=True)
+    assert grid.is_race_start and not sets_best_sectors(grid)
+    laps = [grid, *three_laps]
+
+    deliver_laps(bus, loader, laps)
+
+    table = sector_table(laps)
+    assert table is not None
+    assert table.numbers == [1, 2, 3, 4] and table.competing == [False, True, True, True]
+    np.testing.assert_allclose(table.best, [19.0, 19.5, 20.0])
+    header, first, *_others, note = tab._summary.text().split("<br/>")
+    assert header == tr(
+        "<b>{n}</b> lap(s) · <b>{secs}</b> sectors ({src}) · theoretical best <b>{best} s</b>",
+    ).format(n=4, secs=3, src=tr("InSim splits"), best="58.500")
+    # Shown with its times, none of them marked as a best.
+    assert first.split("  ·  ") == ["L1", "S1=25.000", "S2=18.000", "S3=20.250", "Σ=63.250"]
+    assert note == tr("Not counted for the best sectors (not flying laps): {laps}").format(
+        laps="L1"
+    )
+    assert len(bars_of(tab._plot)[0].opts["x"]) == 4, "its bars are drawn"
+    assert _best_lines(tab) == pytest.approx([19.0, 19.5, 20.0])
+
+
+def test_without_a_flying_lap_there_is_no_best_to_add_up(studio):
+    tab, bus, loader = studio
+    grid = analysis_lap("grid.csv", sector_times_s=(25.0, 20.0, 20.0), standing_start=True)
+
+    deliver_laps(bus, loader, [grid])
+
+    header, lap_line, note = tab._summary.text().split("<br/>")
+    assert header == tr("<b>{n}</b> lap(s) · <b>{secs}</b> sectors ({src})").format(
+        n=1, secs=3, src=tr("InSim splits")
+    )
+    assert lap_line.split("  ·  ") == ["L1", "S1=25.000", "S2=20.000", "S3=20.000", "Σ=65.000"]
+    assert note == tr("Not counted for the best sectors (not flying laps): {laps}").format(
+        laps="L1"
+    )
+    assert _best_lines(tab) == []
+    assert len(bars_of(tab._plot)) == 3
+
+
+def test_a_lap_that_says_it_is_not_a_flying_lap_is_believed(three_laps, monkeypatch):
+    # A lap that can tell (a session file, a lap cut short) says so itself.
+    quick = three_laps[1]
+    monkeypatch.setattr(
+        type(quick), "is_flying", property(lambda lap: lap is not quick), raising=False
+    )
+
+    table = sector_table(three_laps)
+
+    assert table is not None and table.competing == [True, False, True]
+    np.testing.assert_allclose(table.best, [20.0, 19.5, 20.0])  # not its 19.0
+    assert table.not_competing == [2]
+
+
+def test_the_laps_are_listed_in_the_order_of_the_stint(studio, three_laps, monkeypatch):
+    tab, bus, loader = studio
+    # A stint that puts the laps in another order than the selection.
+    monkeypatch.setattr(sectors_tab, "stint_order", lambda laps: list(reversed(laps)))
+
+    deliver_laps(bus, loader, three_laps)
+
+    lap_lines = tab._summary.text().split("<br/>")[1:]
+    assert [line.split("  ·  ")[:2] for line in lap_lines] == [
+        ["L1", "S1=20.000"],  # c.csv
+        ["L2", "S1=<b style='color:#7ed957'>19.000</b>"],  # b.csv
+        ["L3", "S1=20.000"],  # a.csv
+    ]
+    np.testing.assert_allclose(bars_of(tab._plot)[1].opts["height"], [19.5, 21.0, 20.0])
+
+
+def test_laps_that_make_no_stint_are_still_shown(studio, three_laps, monkeypatch):
+    tab, bus, loader = studio
+
+    def refuse(_laps):
+        raise ValueError("no stint from these laps")
+
+    monkeypatch.setattr(sectors_tab, "stint_order", refuse)
+
+    deliver_laps(bus, loader, three_laps)
+
+    lap_lines = tab._summary.text().split("<br/>")[1:]
+    assert [line.split("  ·  ")[0] for line in lap_lines] == ["L1", "L2", "L3"]
+    assert len(bars_of(tab._plot)) == 3
