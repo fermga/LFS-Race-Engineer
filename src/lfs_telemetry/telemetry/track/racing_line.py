@@ -44,9 +44,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.ndimage import gaussian_filter1d
 
 from ..constants import GRAVITY
+from ..dsp import gaussian_smooth
 from .enrich import TrackSegment
 from .knw import KnwInfo
 from .pth import TrackProfile
@@ -220,9 +220,7 @@ def _interpolate_targets(
         offsets = np.interp(s, s[pinned], target[pinned])
     # Smooth to remove kinks (units = nodes, not metres).
     if smooth_nodes > 0:
-        offsets = gaussian_filter1d(
-            offsets, sigma=float(smooth_nodes), mode="wrap" if profile.closed else "nearest"
-        )
+        offsets = gaussian_smooth(offsets, float(smooth_nodes), wrap=profile.closed)
     return offsets
 
 
@@ -371,11 +369,7 @@ def compute_knw_line(
         offsets = np.interp(s, anchor_s, anchor_o)
 
     if smooth_nodes > 0:
-        offsets = gaussian_filter1d(
-            offsets,
-            sigma=float(smooth_nodes),
-            mode="wrap" if profile.closed else "nearest",
-        )
+        offsets = gaussian_smooth(offsets, float(smooth_nodes), wrap=profile.closed)
 
     if edge_margin_m is not None:
         offsets = np.clip(offsets, *corridor_bounds(profile, edge_margin_m))

@@ -47,9 +47,9 @@ from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
-from scipy.signal import welch
 
 from ..telemetry.car_info_bin import CarInfoBin, CarInfoWheel
+from ..telemetry.dsp import welch_psd
 from ..telemetry.protocol.packets import WHEEL_ORDER  # ("FL", "FR", "RL", "RR")
 
 # Map LFS bin wheel index → canonical name.
@@ -424,7 +424,7 @@ def _analyse_wheel(
         return None
     # Welch PSD with a window short enough that even 1–2 s of data work.
     nper = min(256, max(16, speed.size // 4))
-    freqs, psd = welch(speed - speed.mean(), fs=fs, nperseg=nper)
+    freqs, psd = welch_psd(speed - speed.mean(), fs=fs, nperseg=nper)
     if psd.size == 0:
         return None
     # Dominant frequency: pick the strongest bin above 0.5 Hz to ignore
