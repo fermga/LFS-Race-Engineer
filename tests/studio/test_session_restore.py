@@ -20,12 +20,13 @@ pytest.importorskip("pyqtgraph")
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage
-from PySide6.QtWidgets import (, QMenu
+from PySide6.QtWidgets import (
     QAbstractButton,
     QDockWidget,
     QInputDialog,
     QLabel,
     QMainWindow,
+    QMenu,
     QMessageBox,
 )
 
