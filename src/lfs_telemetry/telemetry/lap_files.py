@@ -13,12 +13,20 @@ the lap is final (sealed by the
 lists the folder sees whole laps only. The live capture and ``reslice``
 both write their lap files through :class:`LapFileSet`, with the same
 rows, so they write the same files.
+
+The name of a lap file ends in ``_lapNN``: two digits up to lap 99, as
+many as it takes from lap 100 on (``_lap07``, ``_lap123``).
+:func:`lap_index_of` reads the number back; nothing else should parse
+the name by hand. A capture that is killed leaves the temporary file of
+its lap in progress behind: :func:`remove_unfinished_laps` clears them
+when the next capture starts in the same folder.
 """
 
 from __future__ import annotations
 
 import contextlib
 import os
+import re
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
@@ -29,10 +37,50 @@ from .lap_slicer import LapRecord, lap_file_path, lap_gets_file
 
 #: Suffix of a lap file that is still being written.
 PART_SUFFIX = ".part"
+#: The lap number at the end of a lap file's name, before the extension(s):
+#: at least two digits, more from lap 100 on.
+LAP_NAME_RE = re.compile(r"_lap(\d{2,})(?=(?:\.[A-Za-z0-9]+)+$)")
+# The token a capture puts in the temporary names of its laps: when it began.
+_PART_TOKEN = r"(?:_\d{8}-\d{6})?"
 #: Characters reserved for the ``# meta`` line, its line break included.
 META_WIDTH = 256
 # Keys left out, in this order, if a meta line would not fit in the width.
 _DROP_IF_TOO_LONG = ("track", "car", "created_utc", "duration_s")
+
+
+def lap_index_of(name: str | Path) -> int | None:
+    """The lap number in the name of a lap file, or ``None`` if it has none.
+
+    ``stint_20260705-105953_XFG_BL1_lap01.csv`` gives 1,
+    ``stint_lap123.csv`` 123, and so does the temporary name of either
+    (``....csv.part``). A session file (``stint.csv``) gives ``None``.
+    """
+    match = LAP_NAME_RE.search(Path(name).name)
+    return int(match.group(1)) if match else None
+
+
+def remove_unfinished_laps(out_dir: Path, stem: str, suffix: str = ".csv") -> int:
+    """Delete the temporary lap files a killed capture left in ``out_dir``.
+
+    Only the files of captures with the same ``stem`` and ``suffix`` are
+    touched (``<stem>[_<start time>]_lapNN<suffix>.part``): they are what
+    a capture started with the same output would otherwise leave lying
+    around for ever. A file that cannot be deleted is left alone. Returns
+    how many were deleted.
+    """
+    pattern = re.compile(
+        rf"{re.escape(stem)}{_PART_TOKEN}_lap\d{{2,}}{re.escape(suffix)}{re.escape(PART_SUFFIX)}"
+    )
+    removed = 0
+    try:
+        candidates = [p for p in out_dir.iterdir() if pattern.fullmatch(p.name)]
+    except OSError:
+        return 0
+    for path in candidates:
+        with contextlib.suppress(OSError):
+            path.unlink()
+            removed += 1
+    return removed
 
 
 def utc_now_text() -> str:

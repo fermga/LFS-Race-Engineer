@@ -107,6 +107,14 @@ def main(argv: list[str] | None = None) -> int:
         "child process when the parent has no console).",
     )
     p_cap.add_argument(
+        "--status-events",
+        action="store_true",
+        help="write one line of JSON per status event (connected, armed, "
+        "lap written, stopped...) to standard output, for a program that "
+        "supervises the capture (the Studio Capture tab). The text on "
+        "standard error stays as it is.",
+    )
+    p_cap.add_argument(
         "--live-file",
         type=Path,
         default=None,

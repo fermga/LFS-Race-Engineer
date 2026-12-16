@@ -11,6 +11,24 @@ with the hidden ``--cli`` switch, which delegates to
 the single source of truth (per-lap slicing, lap numbering…) instead of
 duplicating it inside Studio.
 
+Following the capture
+---------------------
+The capture tells what happens to it on two channels, and the runner
+keeps them apart:
+
+* its standard output carries the *events*: one line of JSON each
+  (``--status-events``; the format and the vocabulary are in
+  :mod:`lfs_telemetry.capture.status`). The runner folds them into a
+  :class:`CaptureProgress` as they arrive: is InSim connected, is the
+  capture armed, how many lap files are on disk, what went wrong. That
+  is what Studio shows; nothing is read back out of text;
+* its standard error carries the text for people, which the runner keeps
+  as a log of the last few hundred lines for the Capture tab to display.
+
+They are two pipes, each drained by its own thread, so a burst of text
+can neither delay nor garble an event, and a log that rotates loses no
+state.
+
 Stopping
 --------
 :meth:`CaptureRunner.stop` asks, and then insists:
@@ -31,13 +49,16 @@ while a capture that was told to stop may still hold the UDP ports.
 from __future__ import annotations
 
 import contextlib
+import json
 import os
 import subprocess
 import sys
 import threading
 from collections import deque
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Any
 
 from ..telemetry.constants import (
     INSIM_DEFAULT_PORT,
@@ -57,6 +78,83 @@ def cli_launch_prefix(frozen: bool | None = None) -> list[str]:
     if frozen is None:
         frozen = bool(getattr(sys, "frozen", False))
     return ["--cli"] if frozen else ["-m", "lfs_telemetry"]
+
+
+#: ``CaptureProgress.insim``: no InSim event yet (the capture is starting,
+#: or runs without InSim).
+INSIM_UNKNOWN = ""
+#: The capture waits for LFS to accept the connection.
+INSIM_WAITING = "waiting"
+INSIM_CONNECTED = "connected"
+#: The connection dropped; the capture reconnects by itself.
+INSIM_LOST = "lost"
+
+
+@dataclass
+class CaptureProgress:
+    """What the events of a capture say about it so far.
+
+    Built by feeding every event to :meth:`apply`, in order. It holds
+    counts and states only, so it stays right however long the capture
+    runs.
+    """
+
+    #: State of the InSim connection: one of the ``INSIM_*`` values.
+    insim: str = INSIM_UNKNOWN
+    #: The car has moved and samples are being recorded.
+    armed: bool = False
+    #: Samples taken, as of the last progress report.
+    samples: int = 0
+    #: Lap files on disk: complete laps, other pieces (the run to the first
+    #: finish crossing, the lap cut by Stop), and both together.
+    laps: int = 0
+    partial_laps: int = 0
+    lap_files: int = 0
+    #: Path of the newest lap file.
+    last_lap_file: str = ""
+    #: What went wrong, in the words of the capture; empty if nothing did.
+    error: str = ""
+    #: The capture said its last word (the ``finished`` event).
+    finished: bool = False
+    #: Events seen.
+    events: int = 0
+
+    def apply(self, event: Mapping[str, Any]) -> None:
+        """Take one event of the channel (a decoded line)."""
+        name = str(event.get("event") or "")
+        data = event.get("data")
+        if not isinstance(data, Mapping):
+            data = {}
+        self.events += 1
+        if name == "insim_waiting":
+            self.insim = INSIM_WAITING
+        elif name == "insim_connected":
+            self.insim = INSIM_CONNECTED
+        elif name == "insim_lost":
+            self.insim = INSIM_LOST
+        elif name == "armed":
+            self.armed = True
+        elif name == "progress":
+            self.samples = _as_int(data.get("samples"), self.samples)
+        elif name == "lap_written":
+            self.lap_files += 1
+            if data.get("complete"):
+                self.laps += 1
+            else:
+                self.partial_laps += 1
+            self.last_lap_file = str(data.get("path") or "")
+        elif name == "finished":
+            self.finished = True
+            self.samples = _as_int(data.get("samples"), self.samples)
+        if event.get("level") == "error":
+            self.error = str(event.get("text") or name)
+
+    def as_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def _as_int(value: Any, default: int) -> int:
+    return value if isinstance(value, int) and not isinstance(value, bool) else default
 
 
 #: Seconds a capture gets to stop by itself once it was asked to (close its
@@ -90,6 +188,9 @@ class CaptureRunner:
         self._proc: subprocess.Popen | None = None
         self._reader: threading.Thread | None = None
         self._stopper: threading.Thread | None = None
+        self._progress = CaptureProgress()
+        # Lines ever put in the log: tells a reader whether it changed.
+        self._log_total = 0
         self._lock = threading.Lock()
         self._log: deque[str] = deque(maxlen=log_lines)
         self._exit_code: int | None = None
@@ -108,12 +209,22 @@ class CaptureRunner:
             return self._proc is not None and self._proc.poll() is None
 
     def status(self) -> dict:
+        """The state of the capture now.
+
+        ``running``, ``exit_code`` (``None`` until the process has ended),
+        ``log`` (the last lines of its text), ``log_total`` (lines ever
+        logged), ``cmd``, ``output`` and ``live_file`` describe the
+        process; the rest are the fields of :class:`CaptureProgress`,
+        which come from its events.
+        """
         with self._lock:
             running = self._proc is not None and self._proc.poll() is None
             return {
+                **self._progress.as_dict(),
                 "running": running,
                 "exit_code": self._exit_code,
                 "log": list(self._log),
+                "log_total": self._log_total,
                 "cmd": self._cmd_str,
                 "output": str(self._out_path) if self._out_path else "",
                 "live_file": str(self._live_file or ""),
@@ -177,19 +288,27 @@ class CaptureRunner:
             str(int(outsim_port)),
             "--outgauge-port",
             str(int(outgauge_port)),
-            "--warmup-laps",
-            str(max(0, int(warmup_laps))),
+            # The events of the capture, one JSON line each, on its stdout.
+            "--status-events",
         ]
         if seconds and seconds > 0:
             argv += ["--seconds", str(float(seconds))]
         if laps and laps > 0:
             argv += ["--laps", str(int(laps))]
-        if per_lap:
-            argv += ["--per-lap"]
-        if include_out_lap:
-            argv += ["--include-out-lap"]
         if not write_csv:
-            argv += ["--no-csv"]
+            # Nothing is written, so nothing about files is asked for. The
+            # capture still waits for LFS, however long it takes.
+            argv += ["--no-csv", "--wait-on-track"]
+        else:
+            if per_lap:
+                argv += ["--per-lap"]
+            if per_lap and include_out_lap:
+                # Keeps every piece driven, and waits for LFS and the car.
+                argv += ["--include-out-lap"]
+            else:
+                argv += ["--wait-on-track"]
+                if warmup_laps and warmup_laps > 0 and (per_lap or laps > 0):
+                    argv += ["--warmup-laps", str(int(warmup_laps))]
 
         # Sentinel file used by stop(): when the GUI parent has no
         # console (PyInstaller windowed exe), GenerateConsoleCtrlEvent
@@ -220,54 +339,83 @@ class CaptureRunner:
 
         with self._lock:
             self._log.clear()
+            self._log_total = 0
+            self._progress = CaptureProgress()
             self._exit_code = None
             self._cmd_str = " ".join(cmd)
             self._out_path = out_path
             self._stop_file = stop_file
             self._live_file = live_file
             self._stopper = None
-            self._proc = subprocess.Popen(
+            self._proc = None  # if the launch fails, nothing is running
+            self._proc = proc = subprocess.Popen(
                 cmd,
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
+                stderr=subprocess.PIPE,
                 text=True,
                 encoding="utf-8",
                 errors="replace",
                 bufsize=1,
                 creationflags=creationflags,
             )
-            self._reader = threading.Thread(
-                target=self._pump_output,
-                name="capture-reader",
-                daemon=True,
+            events = threading.Thread(
+                target=self._pump_events, args=(proc,), name="capture-events", daemon=True
             )
+            self._reader = threading.Thread(
+                target=self._pump_log, args=(proc, events), name="capture-log", daemon=True
+            )
+            events.start()
             self._reader.start()
 
         return f"Started: {out_path.name}"
 
-    def _pump_output(self) -> None:
-        proc = self._proc
-        if proc is None or proc.stdout is None:
+    def _pump_events(self, proc: subprocess.Popen) -> None:
+        """Read the event channel of ``proc`` (its stdout) until it closes."""
+        if proc.stdout is None:
             return
         try:
             for line in proc.stdout:
-                self._log_line(proc, line.rstrip("\r\n"))
+                line = line.rstrip("\r\n")
+                if not line:
+                    continue
+                event = _decode_event(line)
+                if event is None:
+                    # Not an event: something printed to stdout. Keep it.
+                    self._log_line(proc, line)
+                    continue
+                with self._lock:
+                    if self._proc is proc:
+                        self._progress.apply(event)
+        except Exception as exc:
+            self._log_line(proc, f"[runner] event reader error: {exc}")
+
+    def _pump_log(self, proc: subprocess.Popen, events: threading.Thread) -> None:
+        """Read the text of ``proc`` (its stderr), then note how it ended."""
+        try:
+            if proc.stderr is not None:
+                for line in proc.stderr:
+                    self._log_line(proc, line.rstrip("\r\n"))
         except Exception as exc:
             self._log_line(proc, f"[runner] reader error: {exc}")
         finally:
             code = proc.wait()
+            # The last events first: whoever sees the exit code sees the
+            # whole story of the capture.
+            events.join(timeout=5.0)
             with self._lock:
                 # A reader that outlives its capture must not write into
                 # the state of the next one.
                 if self._proc is proc:
                     self._exit_code = code
                     self._log.append(f"[runner] process exited (code={code})")
+                    self._log_total += 1
 
     def _log_line(self, proc: subprocess.Popen, line: str) -> None:
         with self._lock:
             if self._proc is proc:
                 self._log.append(line)
+                self._log_total += 1
 
     def stop(self) -> str:
         """Ask the capture to stop, and see to it that it does.
@@ -338,3 +486,16 @@ class CaptureRunner:
             proc.wait()
             return True
         return self._ended_within(proc, timeout)
+
+
+def _decode_event(line: str) -> dict[str, Any] | None:
+    """The event in one line of the event channel, or ``None`` if it is none."""
+    if not line.startswith("{"):
+        return None
+    try:
+        event = json.loads(line)
+    except ValueError:
+        return None
+    if not isinstance(event, dict) or not isinstance(event.get("event"), str):
+        return None
+    return event

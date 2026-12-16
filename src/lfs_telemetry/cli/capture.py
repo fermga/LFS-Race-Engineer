@@ -11,6 +11,7 @@ import argparse
 import asyncio
 import contextlib
 import logging
+import sys
 from pathlib import Path
 
 from ..capture import CaptureOptions, CaptureSession, StatusReporter
@@ -76,18 +77,41 @@ async def _watch_stop_file(path: Path, target: asyncio.Task | None, status: Stat
         await asyncio.sleep(STOP_FILE_POLL_S)
 
 
-async def _publish_snapshots(session: CaptureSession, live: LiveTelemetry) -> None:
-    """Write the live snapshot ten times a second, whatever else happens.
+class _InSimWatch:
+    """Reports when the InSim connection comes up and when it drops."""
+
+    def __init__(self, status: StatusReporter) -> None:
+        self.status = status
+        self._connected = False
+
+    def look(self, live: LiveTelemetry) -> None:
+        context = live.race_context
+        connected = bool(context is not None and context.connected)
+        if connected == self._connected:
+            return
+        self._connected = connected
+        if connected:
+            self.status.say("InSim connected", "insim_connected")
+        else:
+            self.status.say("InSim connection lost; the capture goes on", "insim_lost")
+
+
+async def _keep_house(session: CaptureSession, live: LiveTelemetry, insim: _InSimWatch) -> None:
+    """What the command does ten times a second, whatever else happens.
 
     It runs from the start of the command to its end, on its own clock:
     while the capture waits for LFS, while it waits for the car to move,
-    and while no samples arrive (the garage, a pause). ``live`` gives the
-    InSim context as soon as there is one.
+    and while no samples arrive (the garage, a pause). It writes the live
+    snapshot (when the capture has a live file) and reports the state of
+    the InSim connection. ``live`` gives the InSim context as soon as
+    there is one.
     """
     loop = asyncio.get_running_loop()
     due = loop.time()
     while True:
-        session.publish(live.race_context, now=loop.time())
+        insim.look(live)
+        if session.options.live_file is not None:
+            session.publish(live.race_context, now=loop.time())
         due += PUBLISH_INTERVAL_S
         delay = due - loop.time()
         if delay < 0.0:  # the loop was held up: do not make up for it in a burst
@@ -124,7 +148,9 @@ async def _cmd_capture(args: argparse.Namespace) -> int:
     _state.STOP_REQUESTED = False
     _state.CAPTURE_LOOP = asyncio.get_running_loop()
     _state.CAPTURE_TASK = asyncio.current_task()
-    status = StatusReporter()
+    # The event channel: one JSON line per event on standard output, for
+    # the program that started the capture (see capture.status).
+    status = StatusReporter(events=sys.stdout if getattr(args, "status_events", False) else None)
     options = CaptureOptions.from_args(args)
     if options.warmup_overridden:
         status.say(
@@ -161,9 +187,7 @@ async def _cmd_capture(args: argparse.Namespace) -> int:
     except ValueError as exc:  # options the listener cannot work with
         status.say(str(exc), "bad_arguments")
         return 2
-    publisher: asyncio.Task[None] | None = None
-    if options.live_file is not None:
-        publisher = asyncio.create_task(_publish_snapshots(session, live))
+    housekeeper = asyncio.create_task(_keep_house(session, live, _InSimWatch(status)))
     # Watched from here, not from the moment LFS answers: a capture that
     # waits for LFS (for ever, if LFS is not running) must still obey Stop.
     stop_watcher: asyncio.Task[None] | None = None
@@ -173,6 +197,13 @@ async def _cmd_capture(args: argparse.Namespace) -> int:
             _watch_stop_file(stop_file, asyncio.current_task(), status)
         )
     try:
+        if args.insim_host:
+            status.say(
+                f"waiting for LFS InSim on {args.insim_host}:{args.insim_port}",
+                "insim_waiting",
+                host=args.insim_host,
+                port=args.insim_port,
+            )
         async with live:
             if options.wait_on_track:
                 status.say(
@@ -194,7 +225,20 @@ async def _cmd_capture(args: argparse.Namespace) -> int:
         await _end_task(stop_watcher)
         # The session writes the last snapshot itself, when its files are
         # closed: nothing else may write the live file from here on.
-        await _end_task(publisher)
+        await _end_task(housekeeper)
 
     await _finish(session)
-    return 0
+    return _report_end(session, status, 0)
+
+
+def _report_end(session: CaptureSession, status: StatusReporter, exit_code: int) -> int:
+    """Say the last word of the capture; return ``exit_code``."""
+    status.say(
+        f"capture finished: {session.samples_seen} samples, "
+        f"{session.completed_laps} complete lap(s) (exit code {exit_code})",
+        "finished",
+        exit_code=exit_code,
+        samples=session.samples_seen,
+        laps=session.completed_laps,
+    )
+    return exit_code

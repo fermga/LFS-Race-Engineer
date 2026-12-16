@@ -21,7 +21,13 @@ from pathlib import Path
 from typing import Any
 
 from ..telemetry.csv_meta import KIND_SESSION
-from ..telemetry.lap_files import LapFileSet, StreamedCsv, span_seconds, utc_now_text
+from ..telemetry.lap_files import (
+    LapFileSet,
+    StreamedCsv,
+    remove_unfinished_laps,
+    span_seconds,
+    utc_now_text,
+)
 from ..telemetry.lap_slicer import LapRecord
 from ..telemetry.live import TelemetrySample
 from ..telemetry.replay import RowFormatter
@@ -86,10 +92,19 @@ class CaptureFiles:
         self._started = timestamp_tag()
         self._laps: LapFileSet | None = None
         if per_lap:
+            suffix = output.suffix or ".csv"
+            # A capture that was killed could not tidy up after itself.
+            stale = remove_unfinished_laps(output.parent, output.stem, suffix)
+            if stale:
+                status.say(
+                    f"removed {stale} unfinished lap file(s) left by an earlier capture",
+                    "stale_parts_removed",
+                    files=stale,
+                )
             self._laps = LapFileSet(
                 output.parent,
                 output.stem,
-                suffix=output.suffix or ".csv",
+                suffix=suffix,
                 session_tag=self._session_tag,
                 schema_line=self._formatter.schema_line,
                 header_line=self._formatter.header_line,

@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from lfs_telemetry.app.capture_runner import CaptureRunner, cli_launch_prefix
+from lfs_telemetry.app.capture_runner import INSIM_WAITING, CaptureRunner, cli_launch_prefix
 from lfs_telemetry.telemetry.live import UdpPortInUseError, open_udp_listener
 
 # A stand-in for the capture that obeys nothing but the operating system.
@@ -95,6 +95,9 @@ def test_stop_ends_a_capture_that_is_still_waiting_for_lfs(tmp_path):
         assert runner.running, _log(runner)
         with pytest.raises(UdpPortInUseError):
             open_udp_listener("127.0.0.1", outsim, "OutSim")
+        # What the capture said on its event channel: it waits for LFS.
+        _until(lambda: runner.status()["insim"] == INSIM_WAITING, 10, "the insim_waiting event")
+        assert runner.status()["armed"] is False
 
         asked_at = time.monotonic()
         assert runner.stop() == "Stopping\u2026"
@@ -110,6 +113,10 @@ def test_stop_ends_a_capture_that_is_still_waiting_for_lfs(tmp_path):
     assert runner.status()["exit_code"] == 0, _log(runner)
     assert "stop-file detected" in _log(runner)
     assert "terminating" not in _log(runner), "it stopped by itself"
+    final = runner.status()
+    assert final["finished"] is True and final["error"] == ""
+    assert final["insim"] == INSIM_WAITING and final["lap_files"] == 0
+    assert not any(line.startswith("{") for line in final["log"]), "events are not text"
     for port, name in ((outsim, "OutSim"), (outgauge, "OutGauge")):
         open_udp_listener("127.0.0.1", port, name).close()  # free again
 

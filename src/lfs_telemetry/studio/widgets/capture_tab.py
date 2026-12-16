@@ -1,19 +1,30 @@
 """Capture tab — start / stop the bundled ``lfs-telemetry capture``
 subprocess from inside Studio.
 
-Records every completed lap to a separate CSV (including the out-lap
-from pit/grid exit to the first start/finish crossing as ``_lap00.csv``)
-and stops only when the user clicks Stop.  No warm-up trickery, no lap
-count cap: press Start, drive, press Stop — every full lap is on disk.
+Records every piece driven to a separate CSV (the run from the pits or
+the grid to the first start/finish crossing as ``_lap00.csv``, each lap,
+and the lap cut short by Stop) and stops only when the user clicks Stop.
+No warm-up trickery, no lap count cap: press Start, drive, press Stop.
 
-The lap-in-progress when Stop is pressed is intentionally discarded
-(it has no end line crossing, so no canonical lap-time can be derived).
+What the tab shows is what the capture *reported*: the runner folds the
+events of the capture's status channel into a
+:class:`~lfs_telemetry.app.capture_runner.CaptureProgress`, and the tab
+reads that. The log underneath is for people to read; nothing is worked
+out from its text, so nothing stops working when it rotates.
+
+* the LED is grey while no capture runs, amber while one runs without
+  its InSim connection (waiting for LFS, or reconnecting), green once
+  LFS is connected;
+* the lap counter counts the lap files written;
+* each lap file written refreshes the captures dock once;
+* a message about something that went wrong (a start that failed, a
+  capture that ended on an error) stays until the next Start or Stop.
 """
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
+from typing import Any
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
@@ -30,7 +41,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...app.capture_runner import CaptureRunner
+from ...app.capture_runner import INSIM_CONNECTED, INSIM_LOST, CaptureRunner
 from ...telemetry.constants import (
     INSIM_DEFAULT_PORT,
     OUTGAUGE_DEFAULT_PORT,
@@ -38,18 +49,12 @@ from ...telemetry.constants import (
 )
 from ..i18n import tr
 from ..signals import SignalBus
-from ..theme import LED_ERROR_COLOR, LED_IDLE_COLOR, LED_OK_COLOR, MUTED_COLOR
+from ..theme import LED_IDLE_COLOR, LED_OK_COLOR, MUTED_COLOR
 
-_LAP_DONE_RE = re.compile(r"flying lap (\d+)")
-_OUT_LAP_RE = re.compile(r"out-lap complete")
-_ARMED_RE = re.compile(r"\[capture\] armed:")
-_WAITING_RE = re.compile(r"Waiting for car to start moving")
-_INSIM_WAIT_RE = re.compile(r"\[insim\] waiting for LFS")
-_INSIM_READY_RE = re.compile(r"InSim ready\.|\[capture\] tracking PLID")
-# Streaming per-lap mode: the capture CLI emits one "wrote N rows to
-# /path/to/foo_lapNN.csv (streaming)" line per lap as it lands on disk.
-# We watch for these so the dock can rescan the workspace mid-session.
-_LAP_STREAMED_RE = re.compile(r"wrote\s+\d+\s+rows to .*?_lap\d{2}\.csv\s*\(streaming\)")
+#: Amber LED: a capture is running and has no InSim connection (yet).
+LED_WAITING_COLOR = "#e0a030"
+#: Milliseconds between two looks at the capture.
+POLL_INTERVAL_MS = 500
 
 
 def _led_qss(color: str) -> str:
@@ -73,20 +78,30 @@ class CaptureTab(QWidget):
         workspace: Path,
         signals: SignalBus,
         parent: QWidget | None = None,
+        *,
+        runner: Any = None,
     ) -> None:
         super().__init__(parent)
         self._workspace = Path(workspace)
         self._signals = signals
-        self._runner = CaptureRunner()
+        # ``runner`` is anything with the ``running``, ``start``, ``stop``
+        # and ``status`` of a CaptureRunner (a stand-in, in tests).
+        self._runner = runner if runner is not None else CaptureRunner()
         # Public alias so the Live tab can locate live.json without
         # poking at private state.
         self.runner = self._runner
-        self._was_running = False
-        self._completed_laps = 0
-        self._out_lap_done = False
-        # How many "(streaming)" lap-write lines we've already
-        # signalled, so each new one fires exactly one refresh.
-        self._streamed_seen = 0
+        # What the last Start or Stop had to say that the state of the
+        # capture does not: it stays on show until the next of them.
+        self._notice = ""
+        # Stop was pressed and the capture has not ended yet.
+        self._stopping = False
+        # The capture in progress (or the last one) records nothing.
+        self._overlay_run = False
+        # Lap files already announced to the captures dock, so that each
+        # one refreshes it exactly once.
+        self._lap_files_seen = 0
+        # ``log_total`` of the log on show: it is only redrawn when it grew.
+        self._log_shown = -1
 
         # ----- Form ----------------------------------------------------
         self._stem = QLineEdit("stint", self)
@@ -214,7 +229,7 @@ class CaptureTab(QWidget):
 
         # Polling timer.
         self._timer = QTimer(self)
-        self._timer.setInterval(500)
+        self._timer.setInterval(POLL_INTERVAL_MS)
         self._timer.timeout.connect(self._poll)
         self._timer.start()
 
@@ -228,10 +243,12 @@ class CaptureTab(QWidget):
 
     def _on_start(self) -> None:
         if self._runner.running:
-            self._status.setText(tr("Already running."))
             return
+        self._notice = ""
+        self._stopping = False
+        overlay_only = self._overlay_only.isChecked()
         try:
-            msg = self._runner.start(
+            self._runner.start(
                 workspace=self._workspace,
                 stem=self._stem.text() or "stint",
                 seconds=0.0,
@@ -246,51 +263,26 @@ class CaptureTab(QWidget):
                 insim_port=int(self._insim_port.value()),
                 outsim_port=int(self._outsim_port.value()),
                 outgauge_port=int(self._outgauge_port.value()),
-                write_csv=not self._overlay_only.isChecked(),
+                write_csv=not overlay_only,
             )
         except Exception as exc:
-            self._status.setText(
-                tr("Start failed: {error}").format(error=exc),
-            )
+            # Stays until the next Start or Stop: the next look at the
+            # runner must not replace it with "Idle.".
+            self._notice = tr("Start failed: {error}").format(error=exc)
+            self._poll()
             return
-        self._status.setText(msg)
+        self._overlay_run = overlay_only
+        self._lap_files_seen = 0
+        self._log_shown = -1
         self._log.clear()
-        self._completed_laps = 0
-        self._out_lap_done = False
-        self._streamed_seen = 0
-        self._lap_counter.setText(tr("Laps recorded: 0"))
-        self._btn_start.setEnabled(False)
-        self._btn_stop.setEnabled(True)
-        self._was_running = True
+        self._poll()
 
     def _on_stop(self) -> None:
-        msg = self._runner.stop()
-        self._status.setText(msg)
-
-    def _update_lap_counter_from_log(self, lines: list[str]) -> None:
-        """Parse the runner log to keep a live count of saved laps."""
-        max_flying = 0
-        out_done = False
-        for ln in lines:
-            m = _LAP_DONE_RE.search(ln)
-            if m:
-                try:
-                    n = int(m.group(1))
-                    if n > max_flying:
-                        max_flying = n
-                except ValueError:
-                    pass
-            elif _OUT_LAP_RE.search(ln):
-                out_done = True
-        self._completed_laps = max_flying
-        self._out_lap_done = out_done
-        out_tag = tr(" (+ out-lap)") if out_done else ""
-        self._lap_counter.setText(
-            tr("Laps recorded: {n}{out_tag}").format(
-                n=max_flying,
-                out_tag=out_tag,
-            ),
-        )
+        self._notice = ""
+        if self._runner.running:
+            self._stopping = True
+        self._runner.stop()
+        self._poll()
 
     def ports(self) -> dict[str, int]:
         """Ports currently selected in the form (InSim TCP, OutSim/OutGauge UDP)."""
@@ -300,74 +292,101 @@ class CaptureTab(QWidget):
             "outgauge": int(self._outgauge_port.value()),
         }
 
+    # ------------------------------------------------------------------
+    # Following the capture
+    # ------------------------------------------------------------------
+
     def _poll(self) -> None:
+        """Look at the capture and show what it says."""
         st = self._runner.status()
-        log_lines = list(st["log"])
-        text = "\n".join(log_lines)
-        if text != self._log.toPlainText():
-            self._log.setPlainText(text)
-            sb = self._log.verticalScrollBar()
-            sb.setValue(sb.maximum())
-        self._update_lap_counter_from_log(log_lines)
-        # Detect new "(streaming)" per-lap writes and refresh the
-        # captures dock once per new file.
-        streamed_now = sum(1 for ln in log_lines if _LAP_STREAMED_RE.search(ln))
-        if streamed_now > self._streamed_seen:
-            self._streamed_seen = streamed_now
+        self._show_log(st)
+        self._announce_lap_files(st)
+        self._show_led(st)
+        self._show_laps(st)
+        running = bool(st.get("running"))
+        if not running:
+            self._stopping = False
+        self._status.setText(self._status_text(st))
+        self._btn_start.setEnabled(not running)
+        self._btn_stop.setEnabled(running and not self._stopping)
+
+    def _show_log(self, st: dict[str, Any]) -> None:
+        lines = list(st.get("log") or ())
+        total = int(st.get("log_total", len(lines)))
+        if total == self._log_shown:
+            return
+        self._log_shown = total
+        self._log.setPlainText("\n".join(lines))
+        sb = self._log.verticalScrollBar()
+        sb.setValue(sb.maximum())
+
+    def _announce_lap_files(self, st: dict[str, Any]) -> None:
+        """Have the captures dock rescan once for every new lap file."""
+        written = int(st.get("lap_files") or 0)
+        new = written - self._lap_files_seen
+        self._lap_files_seen = written
+        for _ in range(max(0, new)):
             self._signals.capture_lap_streamed.emit()
-        running = bool(st["running"])
+
+    def _show_led(self, st: dict[str, Any]) -> None:
+        insim = st.get("insim") or ""
+        if not st.get("running"):
+            color = LED_IDLE_COLOR
+            tip = tr("LFS InSim status: idle")
+        elif insim == INSIM_CONNECTED:
+            color = LED_OK_COLOR
+            tip = tr("LFS InSim status: connected")
+        elif insim == INSIM_LOST:
+            color = LED_WAITING_COLOR
+            tip = tr("LFS InSim status: connection lost, reconnecting")
+        else:
+            color = LED_WAITING_COLOR
+            tip = tr("LFS InSim status: waiting for connection")
+        qss = _led_qss(color)
+        if qss != self._led.styleSheet():
+            self._led.setStyleSheet(qss)
+        self._led.setToolTip(tip)
+
+    def _show_laps(self, st: dict[str, Any]) -> None:
+        laps = int(st.get("laps") or 0)
+        out_tag = tr(" (+ out-lap)") if int(st.get("partial_laps") or 0) > 0 else ""
+        self._lap_counter.setText(tr("Laps recorded: {n}{out_tag}").format(n=laps, out_tag=out_tag))
+
+    def _status_text(self, st: dict[str, Any]) -> str:
         out = st.get("output") or ""
         out_name = Path(out).name if out else ""
-        # Determine sub-state from log tail.
-        sub_state = ""
-        armed = any(_ARMED_RE.search(ln) for ln in log_lines)
-        insim_ready = any(_INSIM_READY_RE.search(ln) for ln in log_lines)
-        tail = log_lines[-30:]
-        insim_waiting = any(_INSIM_WAIT_RE.search(ln) for ln in tail)
-        if running and not armed:
-            if insim_waiting:
-                sub_state = tr(" \u2014 waiting for LFS InSim")
-            elif any(_WAITING_RE.search(ln) for ln in tail):
-                sub_state = tr(" \u2014 waiting for car to move")
-        # LED color logic:
-        #   not running                -> grey
-        #   running, InSim not yet up  -> red
-        #   running, InSim up          -> green
-        if not running:
-            led_color = LED_IDLE_COLOR
-            led_tip = tr("LFS InSim status: idle")
-        elif insim_waiting and not insim_ready:
-            led_color = LED_ERROR_COLOR
-            led_tip = tr("LFS InSim status: waiting for connection")
-        else:
-            led_color = LED_OK_COLOR
-            led_tip = tr("LFS InSim status: connected")
-        self._led.setStyleSheet(_led_qss(led_color))
-        self._led.setToolTip(led_tip)
-        self._led_label.setText("LFS" if not running else ("LFS ●" if insim_ready else "LFS"))
-        if running:
-            self._status.setText(
-                tr("\u25cf Recording \u2192 {file}{state}").format(
-                    file=out_name,
-                    state=sub_state,
-                ),
-            )
-            self._btn_start.setEnabled(False)
-            self._btn_stop.setEnabled(True)
-        else:
-            code = st.get("exit_code")
-            if code is None and not out:
-                self._status.setText(tr("Idle."))
-            else:
-                self._status.setText(
-                    tr(
-                        "\u25a0 Finished (code={code}) \u2192 {file}",
-                    ).format(code=code, file=out_name),
+        if st.get("running"):
+            if self._stopping:
+                return tr("Stopping\u2026")
+            insim = st.get("insim") or ""
+            state = ""
+            if insim == INSIM_LOST:
+                state = tr(" \u2014 connection to LFS lost, reconnecting")
+            elif insim != INSIM_CONNECTED:
+                state = tr(" \u2014 waiting for LFS InSim")
+            elif not st.get("armed"):
+                state = tr(" \u2014 waiting for car to move")
+            if self._overlay_run:
+                return tr("\u25cf Overlay only, nothing is recorded{state}").format(state=state)
+            return tr("\u25cf Recording \u2192 {file}{state}").format(file=out_name, state=state)
+        if self._notice:
+            return self._notice
+        code = st.get("exit_code")
+        if not out:
+            return tr("Idle.")
+        if code is None:
+            # The process has just ended and its exit code is on its way.
+            return self._status.text()
+        error = str(st.get("error") or "")
+        if code != 0 or error:
+            if error:
+                return tr("\u2716 Capture failed (code={code}): {error}").format(
+                    code=code, error=error
                 )
-            self._btn_start.setEnabled(True)
-            self._btn_stop.setEnabled(False)
-        if self._was_running and not running:
-            self._was_running = False
+            return tr("\u2716 Capture failed (code={code}). See the log below.").format(code=code)
+        if self._overlay_run:
+            return tr("\u25a0 Overlay stopped.")
+        return tr("\u25a0 Finished (code={code}) \u2192 {file}").format(code=code, file=out_name)
 
 
-__all__ = ["CaptureTab"]
+__all__ = ["LED_WAITING_COLOR", "CaptureTab"]

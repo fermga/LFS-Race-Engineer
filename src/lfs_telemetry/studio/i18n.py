@@ -355,6 +355,9 @@ _ES: dict[str, str] = {
     "LFS InSim status: idle": "Estado InSim de LFS: inactivo",
     "LFS InSim status: waiting for connection": "Estado InSim de LFS: esperando conexi\u00f3n",
     "LFS InSim status: connected": "Estado InSim de LFS: conectado",
+    "LFS InSim status: connection lost, reconnecting": (
+        "Estado InSim de LFS: conexi\u00f3n perdida, reconectando"
+    ),
     "Idle.": "Inactivo.",
     "Laps recorded: 0": "Vueltas grabadas: 0",
     "Laps recorded: {n}{out_tag}": "Vueltas grabadas: {n}{out_tag}",
@@ -378,6 +381,20 @@ _ES: dict[str, str] = {
     "Start failed: {error}": "Fall\u00f3 el inicio: {error}",
     " \u2014 waiting for LFS InSim": " \u2014 esperando a LFS InSim",
     " \u2014 waiting for car to move": " \u2014 esperando a que el coche se mueva",
+    " \u2014 connection to LFS lost, reconnecting": (
+        " \u2014 conexi\u00f3n con LFS perdida, reconectando"
+    ),
+    "Stopping\u2026": "Deteniendo\u2026",
+    "\u25cf Overlay only, nothing is recorded{state}": (
+        "\u25cf Solo overlay, no se graba nada{state}"
+    ),
+    "\u25a0 Overlay stopped.": "\u25a0 Overlay detenido.",
+    "\u2716 Capture failed (code={code}): {error}": (
+        "\u2716 La captura fall\u00f3 (c\u00f3digo={code}): {error}"
+    ),
+    "\u2716 Capture failed (code={code}). See the log below.": (
+        "\u2716 La captura fall\u00f3 (c\u00f3digo={code}). Consulta el registro de abajo."
+    ),
     "\u25cf Recording \u2192 {file}{state}": "\u25cf Grabando \u2192 {file}{state}",
     "\u25a0 Finished (code={code}) \u2192 {file}": "\u25a0 Finalizado (c\u00f3digo={code}) \u2192 {file}",
     # --- Live tab -----------------------------------------------------
