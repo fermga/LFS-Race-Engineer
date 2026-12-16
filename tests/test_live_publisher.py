@@ -8,6 +8,7 @@ from pathlib import Path
 
 from lfs_telemetry.telemetry import live_publisher
 from lfs_telemetry.telemetry.live_publisher import (
+    FinishLineSeam,
     RadarCar,
     build_radar_cars,
     build_snapshot,
@@ -175,6 +176,133 @@ def test_build_snapshot_with_mci_populates_cars_and_traffic() -> None:
     assert traffic["num_cars"] == 2
 
 
+# ------------------------------------------- standings at the finish line
+
+TRACK_M = 1000.0
+NODE_TO_S_M = [10.0 * node for node in range(100)]  # node 0 is the finish node
+SPEED_MS = 50.0
+
+
+def _race(*cars: tuple[int, int, int, int]) -> RaceContext:
+    """A race with cars given as ``(plid, position, node, lap)``; car 2 is viewed."""
+    ctx = RaceContext()
+    ctx.track = "XX1"
+    ctx.race_in_progress = 1
+    ctx.view_player_id = 2
+    ctx.last_mci = InSimMCI(
+        cars=[
+            CompCar(
+                node=node,
+                lap=lap,
+                player_id=plid,
+                position=position,
+                info=0,
+                x_m=0.0,
+                y_m=float(10 * node),
+                z_m=0.0,
+                speed_ms=SPEED_MS,
+                direction_rad=0.0,
+                heading_rad=0.0,
+                ang_vel_rads=0.0,
+            )
+            for plid, position, node, lap in cars
+        ]
+    )
+    return ctx
+
+
+def _standings(ctx: RaceContext, seam: FinishLineSeam | None) -> dict[int, dict]:
+    """The standings rows of ``ctx`` by position."""
+    snap = build_snapshot(
+        ctx,
+        armed=True,
+        samples_count=1,
+        node_to_s_m=NODE_TO_S_M,
+        track_length_m=TRACK_M,
+        seam=seam,
+    )
+    return {row["pos"]: row for row in snap["standings"]}
+
+
+def test_a_car_between_the_finish_node_and_the_timing_line_is_not_a_lap_down() -> None:
+    """ERR-22: for an update or two it has the start of the ruler and the old lap.
+
+    The second car follows the leader by 300 m. When it passes the finish
+    node it is at ``s = 0`` and LFS has not counted its lap yet: a whole
+    lap less than a moment before.
+    """
+    seam = FinishLineSeam()
+    # (plid, position, node, lap): the leader is on lap 4, 300 m up the road.
+    before = _standings(_race((1, 1, 29, 4), (2, 2, 99, 3)), seam)
+    assert before[2]["laps_down"] == 0
+    assert before[2]["gap_to_leader_s"] == 300.0 / SPEED_MS
+
+    at_the_node = _standings(_race((1, 1, 30, 4), (2, 2, 0, 3)), seam)
+    assert at_the_node[2]["laps_down"] == 0
+    assert at_the_node[2]["gap_to_leader_s"] == 300.0 / SPEED_MS
+
+    counted = _standings(_race((1, 1, 30, 4), (2, 2, 0, 4)), seam)  # IS_LAP: lap 4
+    assert counted[2]["gap_to_leader_s"] == 300.0 / SPEED_MS
+    further = _standings(_race((1, 1, 31, 4), (2, 2, 1, 4)), seam)
+    assert further[2]["laps_down"] == 0
+    assert further[2]["gap_to_leader_s"] == 300.0 / SPEED_MS
+
+
+def test_without_the_seam_that_car_shows_a_lap_down() -> None:
+    """What one snapshot alone says: this is the fault the seam mends."""
+    _standings(_race((1, 1, 29, 4), (2, 2, 99, 3)), None)
+    at_the_node = _standings(_race((1, 1, 30, 4), (2, 2, 0, 3)), None)
+
+    assert at_the_node[2]["laps_down"] == 1
+
+
+def test_the_car_behind_the_leader_keeps_its_gap_while_the_leader_crosses() -> None:
+    """The leader at the finish node with its old lap: the car behind read "no gap"."""
+    seam = FinishLineSeam()
+    _standings(_race((1, 1, 99, 3), (2, 2, 94, 3)), seam)
+
+    crossing = _standings(_race((1, 1, 0, 3), (2, 2, 95, 3)), seam)
+
+    assert crossing[2]["gap_to_leader_s"] == 50.0 / SPEED_MS
+    assert crossing[2]["interval_s"] == 50.0 / SPEED_MS
+
+
+def test_the_same_update_seen_twice_changes_nothing() -> None:
+    """Snapshots are built more often than IS_MCI reports the cars."""
+    seam = FinishLineSeam()
+    _standings(_race((1, 1, 30, 4), (2, 2, 99, 3)), seam)
+    rows = [_standings(_race((1, 1, 30, 4), (2, 2, 0, 3)), seam) for _ in range(3)]
+
+    assert [row[2]["laps_down"] for row in rows] == [0, 0, 0]
+    assert [row[2]["gap_to_leader_s"] for row in rows] == [300.0 / SPEED_MS] * 3
+
+
+def test_the_credit_ends_when_the_car_drives_on_without_a_new_lap() -> None:
+    """A car whose lap LFS never counts is where its lap count says after 100 m."""
+    seam = FinishLineSeam()
+    assert seam.credit_m(7, 3, 990.0, TRACK_M) == 0.0
+    assert seam.credit_m(7, 3, 0.0, TRACK_M) == TRACK_M
+    assert seam.credit_m(7, 3, 90.0, TRACK_M) == TRACK_M
+    assert seam.credit_m(7, 3, 110.0, TRACK_M) == 0.0
+    assert seam.credit_m(7, 3, 120.0, TRACK_M) == 0.0
+
+
+def test_a_car_put_back_at_the_start_of_the_lap_gets_no_credit() -> None:
+    """A reset to the pits from the middle of the lap is not a finish crossing."""
+    seam = FinishLineSeam()
+    assert seam.credit_m(7, 3, 500.0, TRACK_M) == 0.0
+    assert seam.credit_m(7, 3, 20.0, TRACK_M) == 0.0
+
+
+def test_cars_that_left_are_forgotten() -> None:
+    seam = FinishLineSeam()
+    seam.credit_m(7, 3, 990.0, TRACK_M)
+    seam.keep_only([8])
+
+    # Back with the same number: nothing is known of where it was.
+    assert seam.credit_m(7, 3, 0.0, TRACK_M) == 0.0
+
+
 # ---------------------------------------------------------------- I/O
 
 
@@ -200,6 +328,7 @@ def test_write_snapshot_atomic_creates_parent_dir(tmp_path: Path) -> None:
 
 def test_module_exposes_expected_public_api() -> None:
     for name in (
+        "FinishLineSeam",
         "RadarCar",
         "project_to_local",
         "build_radar_cars",

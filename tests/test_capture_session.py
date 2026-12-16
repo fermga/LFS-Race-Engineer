@@ -245,6 +245,38 @@ def test_the_last_snapshot_says_that_the_capture_ended(tmp_path):
     assert snap["standings"] == [] and snap["cars"] == [] and snap["traffic"] is None
 
 
+def test_the_feed_remembers_the_cars_from_one_snapshot_to_the_next(tmp_path, monkeypatch):
+    """The standings at the finish line need where each car was a moment ago."""
+    from lfs_telemetry.capture import live_feed
+    from lfs_telemetry.telemetry.protocol.packets import CompCar, InSimMCI
+    from lfs_telemetry.telemetry.track.loader import NodeDistanceTable
+
+    table = NodeDistanceTable(
+        track="BL1", s_m=tuple(10.0 * node for node in range(100)), lap_length_m=1000.0, closed=True
+    )
+    monkeypatch.setattr(live_feed, "load_node_distances", lambda track: table)
+    live_file = tmp_path / "live.json"
+    session, _out, _clock = _session(tmp_path, live_file=live_file)
+    ctx = new_context()
+    ctx.race_in_progress = 1
+
+    def cars(*rows):
+        ctx.last_mci = InSimMCI(
+            cars=[
+                CompCar(node, lap, plid, position, 0, 0.0, 10.0 * node, 0.0, 50.0, 0.0, 0.0, 0.0)
+                for plid, position, node, lap in rows
+            ]
+        )
+
+    cars((2, 1, 30, 4), (1, 2, 99, 3))
+    session.publish(ctx)
+    cars((2, 1, 30, 4), (1, 2, 0, 3))  # at the finish node, the lap not counted yet
+    session.publish(ctx)
+
+    own = next(row for row in _read(live_file)["standings"] if row["view"])
+    assert own["laps_down"] == 0 and own["gap_to_leader_s"] == 6.0
+
+
 def test_the_file_of_an_earlier_capture_is_removed(tmp_path):
     live_file = tmp_path / "live.json"
     live_file.write_text('{"view_rpm": 7000}', encoding="utf-8")

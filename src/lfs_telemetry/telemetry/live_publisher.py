@@ -87,20 +87,82 @@ def _order_cars(ctx: RaceContext, cars: Iterable[CompCar], session_mode: str) ->
     return sorted(cars, key=by_best_lap)
 
 
+class FinishLineSeam:
+    """Keeps a car on its lap between the origin of the ruler and the timing line.
+
+    The distance raced by a car is ``lap * track length + s``, with ``s``
+    the distance of its path node from the origin of the track ruler
+    (the finish node). The two do not turn over at the same place: ``s``
+    goes back to 0 at the finish node, while LFS counts the lap at the
+    timing line, a few metres further on (7.3 m at Blackwood). In between,
+    for one or two IS_MCI updates, a car has ``s = 0`` with the lap count
+    of the lap it is finishing: a whole lap less than a moment before. In
+    the standings it showed a lap down, and the car behind it no gap.
+
+    One snapshot cannot tell such a car from one that started the lap a
+    moment ago, so this remembers where each car was at the last update.
+    A car seen at the end of the ruler and then at its start *without a
+    new lap count* is in that stretch, and is credited the lap it is about
+    to be given, until LFS counts it or the car leaves the stretch.
+
+    Keep one instance for the life of a capture and pass it to
+    :func:`build_snapshot`.
+    """
+
+    #: How far from the origin of the ruler, on either side, a car can be
+    #: while its lap count is behind (metres). The timing line is within a
+    #: few metres of the origin; IS_MCI can skip an update at 100 m/s.
+    WINDOW_M = 100.0
+
+    def __init__(self) -> None:
+        self._last: dict[int, tuple[int, float]] = {}  # plid -> (lap, s) last seen
+        self._pending: dict[int, int] = {}  # plid -> the lap count that is behind
+
+    def credit_m(self, plid: int, lap: int, s_m: float, track_length_m: float) -> float:
+        """Metres to add to the distance raced by car ``plid``, seen now at ``s_m``."""
+        window = min(self.WINDOW_M, 0.25 * track_length_m)
+        last = self._last.get(plid)
+        self._last[plid] = (lap, s_m)
+        pending = self._pending.get(plid)
+        if pending is not None and (lap != pending or s_m > window):
+            # LFS counted the lap, or the car is somewhere else by now.
+            del self._pending[plid]
+            pending = None
+        if (
+            pending is None
+            and last is not None
+            and last[0] == lap
+            and last[1] > track_length_m - window
+            and s_m < window
+        ):
+            self._pending[plid] = pending = lap
+        return track_length_m if pending is not None else 0.0
+
+    def keep_only(self, plids: Iterable[int]) -> None:
+        """Forget the cars that are no longer on track."""
+        present = set(plids)
+        for table in (self._last, self._pending):
+            for plid in [plid for plid in table if plid not in present]:
+                del table[plid]
+
+
 def _race_progress(
     ordered: list[CompCar],
     session_mode: str,
     node_to_s_m: list[float] | None,
     track_length_m: float,
+    seam: FinishLineSeam | None = None,
 ) -> dict[int, float]:
     """Metres raced by each car: completed laps plus the position in the lap.
 
     A car one lap up is therefore ahead of a car on the lead lap wherever
     the two are on the track. ``node_to_s_m`` is indexed by the raw path
-    node (``CompCar.node``) and holds the distance from the finish line,
-    which is where the lap count changes. A car whose node is not in the
-    table gets no progress (and no gap) rather than a made-up one. Empty
-    outside a race and when there is no table.
+    node (``CompCar.node``) and holds the distance from the finish node,
+    the origin of the track ruler. The lap count changes a few metres
+    after it, at the timing line; ``seam`` covers the stretch in between
+    (see :class:`FinishLineSeam`). A car whose node is not in the table
+    gets no progress (and no gap) rather than a made-up one. Empty outside
+    a race and when there is no table.
     """
     progress: dict[int, float] = {}
     if session_mode != "race" or not node_to_s_m or track_length_m <= 0.0:
@@ -108,7 +170,10 @@ def _race_progress(
     for c in ordered:
         s = node_distance_m(node_to_s_m, c.node)
         if s is not None:
-            progress[c.player_id] = float(c.lap) * track_length_m + s
+            credit = seam.credit_m(c.player_id, c.lap, s, track_length_m) if seam else 0.0
+            progress[c.player_id] = float(c.lap) * track_length_m + s + credit
+    if seam is not None:
+        seam.keep_only(c.player_id for c in ordered)
     return progress
 
 
@@ -211,6 +276,7 @@ def _build_standings(
     session_mode: str,
     node_to_s_m: list[float] | None = None,
     track_length_m: float = 0.0,
+    seam: FinishLineSeam | None = None,
 ) -> list[dict[str, Any]]:
     """One row per car in classification order, with gaps and pit facts.
 
@@ -226,7 +292,7 @@ def _build_standings(
     best_lap_for = _best_laps(ctx, ordered)
     pit_stop_count = _pit_stop_counts(ctx)
     in_pit = _cars_in_pit(ctx)
-    progress_m = _race_progress(ordered, session_mode, node_to_s_m, track_length_m)
+    progress_m = _race_progress(ordered, session_mode, node_to_s_m, track_length_m, seam)
     race_gaps = _RaceGaps(ordered[0], progress_m, track_length_m)
     lap_gaps = _BestLapGaps(ordered[0], best_lap_for)
 
@@ -426,6 +492,7 @@ def _fill_race_state(
     *,
     node_to_s_m: list[float] | None,
     track_length_m: float,
+    seam: FinishLineSeam | None,
 ) -> None:
     """Everything the snapshot takes from the InSim context."""
     snap["track"] = ctx.track
@@ -444,6 +511,7 @@ def _fill_race_state(
         session_mode=str(snap["session_mode"]),
         node_to_s_m=node_to_s_m,
         track_length_m=track_length_m,
+        seam=seam,
     )
     view = next((c for c in mci.cars if c.player_id == plid), None) if plid is not None else None
     if view is not None:
@@ -477,6 +545,7 @@ def build_snapshot(
     node_to_s_m: list[float] | None = None,
     track_length_m: float = 0.0,
     ended: bool = False,
+    seam: FinishLineSeam | None = None,
 ) -> dict[str, Any]:
     """Build a JSON-ready snapshot dict from the live race state.
 
@@ -496,6 +565,11 @@ def build_snapshot(
       none), ``None`` for a capture without InSim.
     * ``capture_ended`` is ``True`` only in the last snapshot of a capture
       (``ended``), which holds no values.
+
+    ``seam`` is the capture's :class:`FinishLineSeam`: with it the
+    standings of a race stay right while a car is between the origin of
+    the ruler and the timing line. It is state kept from one snapshot to
+    the next, so it must be the same object every time.
     """
     speed_kmh = (
         float(last_sample_speed_ms) * SPEED_MS_TO_KMH if last_sample_speed_ms is not None else None
@@ -547,7 +621,7 @@ def build_snapshot(
     }
     if ctx is None:
         return snap
-    _fill_race_state(snap, ctx, node_to_s_m=node_to_s_m, track_length_m=track_length_m)
+    _fill_race_state(snap, ctx, node_to_s_m=node_to_s_m, track_length_m=track_length_m, seam=seam)
     return snap
 
 
@@ -593,6 +667,7 @@ def write_snapshot_atomic(path: Path, snap: dict[str, Any]) -> None:
 
 
 __all__ = [
+    "FinishLineSeam",
     "RadarCar",
     "build_radar_cars",
     "build_snapshot",

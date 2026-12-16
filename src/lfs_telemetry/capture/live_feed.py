@@ -111,6 +111,9 @@ class LiveFeed:
         self._track: str | None = None
         self._node_to_s_m: list[float] = []
         self._track_length_m = 0.0
+        # Where each car was at the last snapshot, for the standings of a
+        # race while a car is between the finish node and the timing line.
+        self._seam = live_publisher.FinishLineSeam()
 
     # -- what the session tells -------------------------------------------
 
@@ -297,6 +300,7 @@ class LiveFeed:
                 spb_ms=spb_ms,
                 node_to_s_m=self._node_to_s_m,
                 track_length_m=self._track_length_m,
+                seam=self._seam,
             )
         lap_ms = self._current_lap_ms(sample, ctx, now)
         delta_ms, speed_delta = self._delta(sample, ctx, lap_ms)
@@ -315,6 +319,7 @@ class LiveFeed:
             speed_delta_ms_vs_best=speed_delta,
             node_to_s_m=self._node_to_s_m,
             track_length_m=self._track_length_m,
+            seam=self._seam,
             **self._sample_values(sample),
         )
 
@@ -325,6 +330,7 @@ class LiveFeed:
         self._track = track
         self._node_to_s_m = []
         self._track_length_m = 0.0
+        self._seam = live_publisher.FinishLineSeam()
         try:
             # The table is indexed by raw node id; the length is the real
             # lap length, closing segment included.
