@@ -21,11 +21,18 @@ LFS InSim notes (INSIM_VERSION 10):
 * LFS closes a connection it has not heard from for 70 s. The client asks
   for the current state every 5 s, which also keeps the link alive, and
   answers the keep-alive ``TINY_NONE`` that LFS sends every 30 s.
+* LFS closes the connection when it exits, on ``/insim=0`` and when it
+  leaves a host. The client notices, flags the context as disconnected
+  (``RaceContext.connected``), and reconnects with a growing delay; the
+  context starts again from nothing when the connection is back
+  (``RaceContext.session_generation`` changes).
 """
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import dataclasses
 import logging
 import socket
 import struct
@@ -148,6 +155,14 @@ _EVENT_LOG_MAX = 2048
 _EVENT_QUEUE_MAX = 2048
 # A car missing from IS_MCI for this long has left the track.
 _MCI_STALE_S = 2.0
+# With nothing received for this long the connection is taken for dead even
+# though TCP has not said so (LFS on another machine that vanished from the
+# network). It is the limit LFS applies to its own clients ("If InSim does
+# not receive a packet for 70 seconds, it will close your connection"). A
+# healthy LFS answers our state request every 5 s and sends a keep-alive
+# every 30 s; a much shorter limit could take a long track load, during
+# which LFS answers nothing, for a dead link and throw the session away.
+_SILENCE_TIMEOUT_S = 70.0
 
 
 class InSimError(Exception):
@@ -227,8 +242,22 @@ class RaceContext:
     Per-player tables are keyed by PLID. LFS reuses a PLID once its player
     has left the race, so everything recorded under a PLID is dropped when a
     new player takes it (see ``_on_new_player``).
+
+    Two fields tell a consumer how far to trust the rest. ``connected`` is
+    false while the client has no connection to LFS: nothing is being
+    refreshed then, and what is left is the last state seen. Whenever
+    ``session_generation`` differs from the value a consumer saw last, the
+    laps and timing it knew are gone (a race start, or a new connection) and
+    anything it derived from them must start again.
     """
 
+    # True while the client that feeds this context holds a connection to LFS
+    # on which the handshake completed. False before the first connection,
+    # after it drops and after stop().
+    connected: bool = False
+    # Incremented each time the laps and timing history is thrown away: a race
+    # (re)start (spontaneous IS_RST) and a reconnection.
+    session_generation: int = 0
     lfs_version: str | None = None  # IS_VER Version, e.g. "0.8B"
     lfs_product: str | None = None  # IS_VER Product: DEMO / S1 / S2 / S3
     insim_version: int | None = None  # the InSim version LFS agreed to speak
@@ -340,6 +369,34 @@ class RaceContext:
         """
         return dict(self._pending_splits.get(player_id, ()))
 
+    # -- connection state -----------------------------------------------------
+
+    def mark_disconnected(self) -> None:
+        """The connection to LFS is gone: nothing here is refreshed any more.
+
+        The cars last reported by IS_MCI are dropped at once, because a
+        frozen traffic snapshot shows as ghost cars on the radar. The rest
+        (laps, players, track) stays readable as the last known state until
+        a new connection replaces it.
+        """
+        self.connected = False
+        self._mci_cars_by_plid.clear()
+        self.last_mci = None
+
+    def reset_session(self) -> None:
+        """Start again from nothing, as the same object.
+
+        Called when a new connection replaces a lost one: LFS may have been
+        restarted, be on another track or in another session, so nothing of
+        the old state can be assumed. Consumers keep their reference to the
+        context and see ``session_generation`` change.
+        """
+        generation = self.session_generation
+        fresh = RaceContext()
+        for spec in dataclasses.fields(self):
+            setattr(self, spec.name, getattr(fresh, spec.name))
+        self.session_generation = generation + 1
+
     # -- packet handlers ------------------------------------------------------
 
     def update(self, packet: object) -> None:
@@ -437,6 +494,7 @@ class RaceContext:
         # session.
         self._mci_cars_by_plid.clear()
         self.last_mci = None
+        self.session_generation += 1
 
     def _on_new_player(self, packet: InSimNewPlayer) -> None:
         if packet.num_in_race == 0:
@@ -738,6 +796,8 @@ class RaceContext:
             "view_last_lap_ms": self.last_lap_ms.get(self.view_player_id),
             "host_flags": self.host_flags,
             "num_splits": self.num_splits,
+            "insim_connected": self.connected,
+            "session_generation": self.session_generation,
         }
 
 
@@ -861,6 +921,17 @@ class InSimClient:
     ``connect_retry_interval_s > 0`` makes :meth:`start` wait for LFS: a
     refused or unanswered connection is retried at that interval for as long
     as it takes. A host name that does not resolve is never retried.
+
+    Once started, the client survives LFS going away. When the connection
+    ends (LFS closed, ``/insim=0``, the network dropped, or 70 s of silence)
+    it sets ``context.connected`` to false, logs a warning and, unless
+    ``reconnect`` is false, connects again: first after
+    ``reconnect_initial_delay_s``, doubling the delay after every failed
+    attempt up to ``reconnect_max_delay_s``, logging each attempt. When the
+    handshake succeeds again the context is reset
+    (:meth:`RaceContext.reset_session`) and the state is requested anew.
+    Only an LFS that speaks another InSim version ends the client for good:
+    see :meth:`wait_closed` and :attr:`failure`.
     """
 
     def __init__(
@@ -878,6 +949,9 @@ class InSimClient:
         connect_retry_interval_s: float = 0.0,
         connect_timeout_s: float = 5.0,
         handshake_timeout_s: float = 5.0,
+        reconnect: bool = True,
+        reconnect_initial_delay_s: float = 0.5,
+        reconnect_max_delay_s: float = 10.0,
     ) -> None:
         self.host = host
         self.port = port
@@ -891,10 +965,15 @@ class InSimClient:
         self.connect_retry_interval_s = float(connect_retry_interval_s)
         self.connect_timeout_s = float(connect_timeout_s)
         self.handshake_timeout_s = float(handshake_timeout_s)
+        self.reconnect = bool(reconnect)
+        self.reconnect_initial_delay_s = float(reconnect_initial_delay_s)
+        self.reconnect_max_delay_s = float(reconnect_max_delay_s)
 
         self.context = RaceContext()
+        # The connection in use, if any, and the task that serves it and
+        # replaces it when it drops.
         self._writer: asyncio.StreamWriter | None = None
-        self._tasks: list[asyncio.Task] = []
+        self._task: asyncio.Task[None] | None = None
         # Created by the first call to events(): see there.
         self._queue: asyncio.Queue[object] | None = None
         self._parse_failures: dict[int, int] = {}
@@ -918,12 +997,7 @@ class InSimClient:
         """
         isi = self._isi_packet()
         reader, writer = await self._connect()
-        try:
-            version = await self._handshake(reader, writer, isi)
-        except BaseException:
-            await _close_writer(writer)
-            raise
-        self.context.update(version)
+        version = await self._handshake(reader, writer, isi)
         _LOG.info(
             "[insim] connected to LFS %s %s at %s:%d (InSim %d)",
             version.version,
@@ -932,13 +1006,43 @@ class InSimClient:
             self.port,
             version.insim_ver,
         )
+        self._connected(version, writer)
+        self._task = asyncio.get_running_loop().create_task(self._run(reader, writer, isi))
+
+    def _connected(self, version: InSimVersion, writer: asyncio.StreamWriter) -> None:
+        """A handshake completed on ``writer``: take it into use."""
+        self.context.update(version)
+        self.context.connected = True
         self._writer = writer
         self._request_state(writer)
-        loop = asyncio.get_running_loop()
-        self._tasks = [
-            loop.create_task(self._read_loop(reader, writer)),
-            loop.create_task(self._state_refresh_loop(writer)),
-        ]
+
+    @property
+    def failure(self) -> BaseException | None:
+        """The error that ended the client for good, or ``None``.
+
+        ``None`` while the client is running, reconnecting included, and
+        after an orderly :meth:`stop`.
+        """
+        task = self._task
+        if task is None or not task.done() or task.cancelled():
+            return None
+        return task.exception()
+
+    async def wait_closed(self) -> None:
+        """Return when the client has stopped serving; raise what stopped it.
+
+        A lost connection does not stop the client (it reconnects). This
+        returns only after :meth:`stop`, or when the connection dropped and
+        ``reconnect`` is false, and raises :class:`InSimVersionError` when a
+        reconnection found an LFS that speaks another InSim version.
+        """
+        task = self._task
+        if task is None:
+            return
+        await asyncio.wait({task})
+        failure = None if task.cancelled() else task.exception()
+        if failure is not None:
+            raise failure
 
     def _isi_packet(self) -> bytes:
         if not 0 < int(self.port) < 65536:
@@ -1026,6 +1130,19 @@ class InSimClient:
         with a later or earlier version. You will be sent a version packet
         on connection if you set ReqI in the IS_ISI packet."
         """
+        try:
+            return await self._exchange_versions(reader, writer, isi)
+        except BaseException:
+            # Whatever went wrong, this connection is of no use.
+            await _close_writer(writer)
+            raise
+
+    async def _exchange_versions(
+        self,
+        reader: asyncio.StreamReader,
+        writer: asyncio.StreamWriter,
+        isi: bytes,
+    ) -> InSimVersion:
         where = f"{self.host}:{self.port}"
         try:
             writer.write(isi)
@@ -1077,22 +1194,112 @@ class InSimClient:
             writer.write(build_tiny_packet(sub_t, req_i=_REQ_I))
 
     async def stop(self) -> None:
-        tasks, self._tasks = self._tasks, []
-        for task in tasks:
-            task.cancel()
-        for task in tasks:
-            try:
-                await task
-            except asyncio.CancelledError:
-                pass
-            except Exception as exc:
-                _LOG.debug(
-                    "InSim background task raised on shutdown: %s",
-                    exc,
-                )
+        """Stop serving and close the connection (LFS is told: TINY_CLOSE)."""
+        task = self._task
+        if task is not None:
+            if not task.done():
+                task.cancel()
+                await asyncio.wait({task})
+            if not task.cancelled():
+                # Mark a fatal error as seen (asyncio complains about task
+                # errors nobody looked at); ``failure`` still reports it.
+                task.exception()
         writer, self._writer = self._writer, None
         if writer is not None:
             await _close_writer(writer, goodbye=True)
+        self.context.connected = False
+
+    # -- supervision --------------------------------------------------------
+
+    async def _run(
+        self,
+        reader: asyncio.StreamReader,
+        writer: asyncio.StreamWriter,
+        isi: bytes,
+    ) -> None:
+        """Serve the connection; when it ends, get a new one and carry on."""
+        while True:
+            reason = await self._serve(reader, writer)
+            # Before anything else: consumers must stop trusting the context.
+            self.context.mark_disconnected()
+            self._writer = None
+            await _close_writer(writer)
+            if not self.reconnect:
+                _LOG.warning("[insim] connection to LFS lost (%s)", reason)
+                return
+            _LOG.warning(
+                "[insim] connection to LFS lost (%s); reconnecting to %s:%d",
+                reason,
+                self.host,
+                self.port,
+            )
+            try:
+                reader, writer = await self._reconnect(isi)
+            except InSimError as exc:
+                _LOG.error("[insim] giving up: %s", exc)
+                raise
+
+    async def _serve(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> str:
+        """Read packets until the connection ends; say why it ended."""
+        refresh = asyncio.get_running_loop().create_task(self._state_refresh_loop(writer))
+        try:
+            await self._read_loop(reader, writer)
+        except asyncio.IncompleteReadError:
+            return "LFS closed the connection"
+        except TimeoutError:
+            return f"nothing received for {_SILENCE_TIMEOUT_S:g} s"
+        except InSimProtocolError as exc:
+            return str(exc)
+        except OSError as exc:
+            return f"{type(exc).__name__}: {exc}"
+        finally:
+            refresh.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await refresh
+        raise AssertionError("the read loop only ends by raising")
+
+    async def _reconnect(self, isi: bytes) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
+        """Connect and shake hands again, however long it takes.
+
+        The delay before an attempt starts at ``reconnect_initial_delay_s``
+        and doubles after every failure, up to ``reconnect_max_delay_s``.
+        Everything is retried (LFS not running, InSim not enabled yet, a
+        handshake cut short while LFS starts or stops) except an LFS that
+        speaks another InSim version, which no retry can change.
+        """
+        delay = self.reconnect_initial_delay_s
+        attempt = 0
+        while True:
+            await asyncio.sleep(delay)
+            attempt += 1
+            try:
+                reader, writer = await self._open_connection()
+                version = await self._handshake(reader, writer, isi)
+            except InSimVersionError:
+                raise
+            except (InSimError, OSError) as exc:
+                delay = min(max(delay, 0.01) * 2, self.reconnect_max_delay_s)
+                _LOG.warning(
+                    "[insim] reconnect attempt %d to %s:%d failed (%s); next attempt in %.2f s",
+                    attempt,
+                    self.host,
+                    self.port,
+                    exc,
+                    delay,
+                )
+                continue
+            # The LFS that answers may be a new process, on another track, in
+            # another session: forget everything the old connection told us.
+            self.context.reset_session()
+            self._connected(version, writer)
+            _LOG.warning(
+                "[insim] reconnected to LFS %s at %s:%d after %d attempt(s); session state reset",
+                version.version,
+                self.host,
+                self.port,
+                attempt,
+            )
+            return reader, writer
 
     # -- consumption --------------------------------------------------------
 
@@ -1158,7 +1365,8 @@ class InSimClient:
 
     async def _read_loop(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         while True:
-            packet = await _read_packet(reader)
+            async with asyncio.timeout(_SILENCE_TIMEOUT_S):
+                packet = await _read_packet(reader)
             if packet[1] == ISP_TINY and packet[3] == TINY_NONE:
                 # "LFS will send a blank IS_TINY packet like this every 30
                 # seconds ... You should reply with a blank IS_TINY packet".

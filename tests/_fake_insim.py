@@ -253,17 +253,27 @@ class FakeInSim:
         self._accepted = asyncio.Condition()
 
     async def __aenter__(self) -> FakeInSim:
-        self._server = await asyncio.start_server(self._serve, "127.0.0.1", 0)
-        self.port = self._server.sockets[0].getsockname()[1]
+        await self.resume()
         return self
 
     async def __aexit__(self, *exc) -> None:
-        assert self._server is not None
-        self._server.close()
+        await self.pause()
+
+    async def resume(self) -> None:
+        """Listen (again): LFS is running with InSim enabled, on the same port."""
+        self._server = await asyncio.start_server(self._serve, "127.0.0.1", self.port)
+        self.port = self._server.sockets[0].getsockname()[1]
+
+    async def pause(self) -> None:
+        """Stop listening and drop every connection: LFS has gone away."""
+        server, self._server = self._server, None
+        if server is None:
+            return
+        server.close()
         for conn in self.connections:
             await conn.close()
         with contextlib.suppress(Exception):
-            await asyncio.wait_for(self._server.wait_closed(), 2.0)
+            await asyncio.wait_for(server.wait_closed(), 2.0)
 
     async def connection(self, index: int) -> FakeConnection:
         """The ``index``-th connection accepted so far, waiting for it if needed."""

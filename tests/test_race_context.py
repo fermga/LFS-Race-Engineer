@@ -534,5 +534,64 @@ def test_snapshot_keys():
         "view_last_lap_ms": 91_000,
         "host_flags": 64 | 128,
         "num_splits": 2,
+        "insim_connected": False,  # no client feeds this context
+        "session_generation": 0,
     }
     assert ctx.lfs_product == "S3"
+
+
+# ---------------------------------------------------------------------------
+# What a consumer can rely on across restarts and reconnections (ERR-45)
+# ---------------------------------------------------------------------------
+
+
+def test_session_generation_changes_when_the_laps_are_thrown_away():
+    ctx = feed(RaceContext(), npl(1), lap(1, 91_000))
+    assert ctx.session_generation == 0
+
+    feed(ctx, rst(req_i=1))  # the answer to TINY_RST: nothing is lost
+    assert ctx.session_generation == 0
+    assert ctx.lap_times_ms == {1: [91_000]}
+
+    feed(ctx, rst())  # a race start
+    assert ctx.session_generation == 1
+    assert ctx.lap_times_ms == {}
+
+    feed(ctx, InSimTiny(req_i=0, sub_t=TINY_REN))  # the laps driven stay readable
+    assert ctx.session_generation == 1
+
+
+def test_mark_disconnected_drops_the_traffic_and_keeps_the_rest():
+    ctx = feed(RaceContext(), npl(1), sta(view_plid=1), lap(1, 91_000), InSimMCI(cars=[car(1)]))
+    ctx.connected = True
+
+    ctx.mark_disconnected()
+
+    assert ctx.connected is False
+    assert ctx.last_mci is None
+    assert ctx.lap_times_ms == {1: [91_000]}
+    assert (ctx.track, ctx.view_player_id) == ("BL1", 1)
+    # A car that reappears after the reconnection is not merged with old ones.
+    feed(ctx, InSimMCI(cars=[car(7)]))
+    assert ctx.last_mci is not None and [c.player_id for c in ctx.last_mci.cars] == [7]
+
+
+def test_reset_session_returns_every_field_to_its_default():
+    import dataclasses
+
+    ctx = _busy_context()
+    feed(ctx, InSimVersion(req_i=1, version="0.8B", product="S3", insim_ver=10), pit(1))
+    ctx.connected = True
+    logs = (ctx.pit_stops, ctx.obh_events)
+    generation = ctx.session_generation
+
+    ctx.reset_session()
+
+    blank = RaceContext()
+    for spec in dataclasses.fields(RaceContext):
+        if spec.name != "session_generation":
+            assert getattr(ctx, spec.name) == getattr(blank, spec.name), spec.name
+    assert ctx.session_generation == generation + 1
+    # The event logs are still bounded after the reset.
+    assert ctx.pit_stops.maxlen == insim._EVENT_LOG_MAX
+    assert ctx.pit_stops is not logs[0]
