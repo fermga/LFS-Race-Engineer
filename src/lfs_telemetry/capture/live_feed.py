@@ -8,14 +8,16 @@ newest sample and the InSim context into the snapshot the overlay reads
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Any
 
 from ..telemetry import live_publisher
 from ..telemetry.frames import world_to_car
 from ..telemetry.fuel_tracker import FuelTracker
+from ..telemetry.lap_slicer import LapRecord
 from ..telemetry.live import TelemetrySample
-from ..telemetry.node_delta import NodeDeltaTracker
+from ..telemetry.node_delta import LapDeltaTracker, NodeDeltaTracker
 from ..telemetry.predict import SplitPredictor
 from ..telemetry.protocol.insim import RaceContext
 from ..telemetry.protocol.packets import DL_PITSPEED, WHEEL_ORDER
@@ -33,6 +35,15 @@ def _speed_ms(sample: TelemetrySample) -> float | None:
     return float((vx * vx + vy * vy + vz * vz) ** 0.5)
 
 
+def _ruler_m(sample: TelemetrySample) -> float | None:
+    """Position of the car on the track ruler, when the sample has one."""
+    os2 = sample.outsim2
+    ruler = os2.indexed_distance_m if os2 is not None else None
+    if ruler is None or not math.isfinite(ruler):
+        return None
+    return float(ruler)
+
+
 class LiveFeed:
     """Keeps the per-lap trackers and publishes the live snapshot.
 
@@ -43,7 +54,14 @@ class LiveFeed:
     def __init__(self, live_file: Path | None, status: StatusReporter) -> None:
         self.live_file = live_file
         self.status = status
+        #: Delta to the best lap by the track ruler (every sample has it with
+        #: the extended OutSim packet), and its stand-in by path node for a
+        #: capture without the ruler.
+        self.lap_delta = LapDeltaTracker()
         self.node_delta = NodeDeltaTracker()
+        # Number of the lap in progress if the ruler tracker follows it: a
+        # lap that began at the finish line, in a capture with the ruler.
+        self._delta_lap: int | None = None
         #: Best segments and lap projection; ``None`` until the number of
         #: splits of the track is known (``RaceContext.num_splits``).
         self.split_predictor: SplitPredictor | None = None
@@ -96,6 +114,35 @@ class LiveFeed:
         if og is not None:
             self.fuel.observe_lap(og.fuel * 100.0)
 
+    def observe(self, sample: TelemetrySample, lap: LapRecord) -> None:
+        """Take a recorded sample, which belongs to ``lap`` of the capture.
+
+        Called for every sample, not only when a snapshot is due: the best
+        lap is kept at the full rate of OutSim, which is what makes the
+        delta exact between two snapshots.
+        """
+        self._check_owner(sample.race_context)
+        ruler = _ruler_m(sample)
+        if ruler is None or not lap.started_at_line or lap.has_gap:
+            # No ruler, or a lap that began somewhere on the track (its
+            # clock does not start at the line), or one with a jump in it
+            # (a teleport to the pits, the line crossed backwards): what
+            # it took to get here says nothing about the pace.
+            if self._delta_lap is not None:
+                self.lap_delta.discard(self._delta_lap)
+            self._delta_lap = None
+            return
+        self._delta_lap = lap.index
+        self.lap_delta.record(lap.index, ruler, sample.time_ms, _speed_ms(sample))
+
+    def on_lap_sealed(self, lap: LapRecord) -> None:
+        """``lap`` is final: it is the new reference if it is the best so far.
+
+        Only a complete lap can be one (``LapRecord.complete``): started
+        and ended at the line, with the whole ruler covered and no hole.
+        """
+        self.lap_delta.end_lap(lap.index, lap.lap_time_ms, complete=lap.complete)
+
     def _reset_lap(self) -> None:
         self.node_delta.reset_lap()
         if self.split_predictor is not None:
@@ -137,8 +184,9 @@ class LiveFeed:
         now: float,
     ) -> dict[str, Any]:
         """The snapshot for ``sample``; also feeds the trackers with it."""
+        self._check_owner(ctx)
         lap_ms = self._current_lap_ms(sample, ctx, now)
-        delta_ms, speed_delta, ghost_node = self._node_delta(ctx, lap_ms)
+        delta_ms, speed_delta, ghost_node = self._delta(sample, ctx, lap_ms)
         predicted_ms, spb_ms = self._prediction(ctx, lap_ms)
         og = sample.outgauge
         fuel_pct = og.fuel * 100.0 if og is not None else None
@@ -197,10 +245,26 @@ class LiveFeed:
             return int((now - self._lap_started_at) * 1000.0)
         return None
 
+    def _delta(
+        self, sample: TelemetrySample, ctx: RaceContext | None, lap_ms: int | None
+    ) -> tuple[int | None, float | None, int | None]:
+        """Delta to the best lap, speed delta and ghost node for ``sample``."""
+        ruler = _ruler_m(sample)
+        if ruler is None:
+            return self._node_delta(ctx, lap_ms)
+        if self._delta_lap is None:
+            return None, None, None
+        speed = _speed_ms(sample)
+        return (
+            self.lap_delta.delta_ms(self._delta_lap, ruler, sample.time_ms),
+            self.lap_delta.speed_delta_ms(ruler, speed) if speed is not None else None,
+            None,
+        )
+
     def _node_delta(
         self, ctx: RaceContext | None, lap_ms: int | None
     ) -> tuple[int | None, float | None, int | None]:
-        """Delta to the best lap, speed delta and ghost node at the car's node."""
+        """The same from the path node of IS_MCI, for a capture without the ruler."""
         if lap_ms is None or ctx is None or ctx.last_mci is None or ctx.view_player_id is None:
             return None, None, None
         plid = ctx.view_player_id
@@ -215,25 +279,39 @@ class LiveFeed:
             self.node_delta.ghost_node_at(elapsed_ms=lap_ms),
         )
 
+    def _check_owner(self, ctx: RaceContext | None) -> None:
+        """Forget the bests when they are no longer those of the car on screen.
+
+        The best lap, its trace and the best segments belong to one car on
+        one track: when the track, the viewed car or its model changes,
+        comparing with them means nothing. A capture without InSim cannot
+        tell, and keeps them.
+        """
+        if ctx is None or ctx.view_player_id is None:
+            return
+        plid = ctx.view_player_id
+        player = ctx.players.get(plid)
+        owner = (ctx.track, plid, player.car_name if player is not None else None)
+        if owner == self._bests_of:
+            return
+        first = self._bests_of is None
+        self._bests_of = owner
+        if first:
+            return  # nothing was held for anybody else
+        self.split_predictor = None
+        self.lap_delta = LapDeltaTracker()
+        self.node_delta = NodeDeltaTracker()
+        self._delta_lap = None
+
     def _predictor_for(self, ctx: RaceContext) -> SplitPredictor | None:
         """The predictor of the viewed car on this track, or ``None``.
 
         The number of splits is a fact of the track configuration, which
         LFS tells in IS_RST (asked for at connect). While it is not known
         there is no predictor: one built for the wrong number of splits
-        never gives a sum of best segments. The bests belong to one car on
-        one track: when the track, the viewed car or its model changes, or
-        the track turns out to have another number of splits, they are
-        forgotten.
+        never gives a sum of best segments.
         """
-        plid = ctx.view_player_id
-        if plid is None:
-            return None
-        player = ctx.players.get(plid)
-        owner = (ctx.track, plid, player.car_name if player is not None else None)
-        if owner != self._bests_of:
-            self._bests_of = owner
-            self.split_predictor = None
+        self._check_owner(ctx)
         n_splits = ctx.num_splits
         if n_splits is None:
             return self.split_predictor

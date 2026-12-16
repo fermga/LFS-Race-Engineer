@@ -175,20 +175,118 @@ def test_the_lap_clock_falls_back_to_the_wall_clock_without_outgauge(tmp_path):
     assert snap["view_rpm"] is None and snap["view_fuel_pct"] is None
 
 
-def test_the_delta_to_the_best_lap_comes_from_the_node_table(tmp_path):
+def test_without_the_ruler_the_delta_comes_from_the_node_table(tmp_path):
+    """Basic OutSim has no position on the ruler: IS_MCI's node is all there is."""
     feed_ = LiveFeed(tmp_path / "live.json", StatusReporter(io.StringIO()))
     ctx = new_context()
     feed(ctx, is_mci(1))  # the car is at node 11
 
-    feed_.on_armed(make_sample(0, ctx=ctx), now=0.0)
-    feed_.snapshot(make_sample(4_000, ctx=ctx), ctx, armed=True, samples_count=1, now=4.0)
+    def sample(time_ms):
+        return make_sample(time_ms, ctx=ctx, extended=False)
+
+    feed_.on_armed(sample(0), now=0.0)
+    feed_.snapshot(sample(4_000), ctx, armed=True, samples_count=1, now=4.0)
     feed(ctx, is_lap(1, ltime=60_000))
-    feed_.on_lap_completed(make_sample(60_000, ctx=ctx), 60_000, now=60.0)
-    snap = feed_.snapshot(make_sample(64_500, ctx=ctx), ctx, armed=True, samples_count=2, now=64.5)
+    feed_.on_lap_completed(sample(60_000), 60_000, now=60.0)
+    snap = feed_.snapshot(sample(64_500), ctx, armed=True, samples_count=2, now=64.5)
 
     # The best lap passed node 11 after 4.0 s; this one is there after 4.5 s.
     assert snap["delta_vs_best_ms"] == 500
     assert snap["best_lap_ms"] == 60_000
+
+
+def _deltas(session: CaptureSession, drive: Drive, clock: Clock) -> list[tuple[int, int | None]]:
+    """Play ``drive``; return ``(lap number, delta in the snapshot)`` of each sample."""
+    seen = []
+    for sample in drive.arrivals():
+        clock.now += drive.dt_ms / 1000.0
+        session.handle_sample(sample)
+        lap = session.tracker.current
+        snap = session.live_feed.snapshot(
+            sample, sample.race_context, armed=True, samples_count=1, now=clock.now
+        )
+        seen.append((lap.index if lap is not None else -1, snap["delta_vs_best_ms"]))
+    return seen
+
+
+def test_a_lap_driven_like_the_best_one_has_no_delta_anywhere(tmp_path):
+    """ERR-15: the delta used to grow by 100 ms per snapshot inside each path node.
+
+    The car covers 5 m between two samples and IS_MCI reports the same
+    node all along: with one time per node the delta climbed for the whole
+    lap. By the ruler it is 0 at every sample.
+    """
+    session, _out, clock = _session(tmp_path)
+    ctx = new_context()
+    feed(ctx, is_mci(1))
+    drive = Drive(ctx=ctx)
+    drive.run(100 + 3 * 1000 + 500)  # the run to the line, three laps and a half
+
+    seen = _deltas(session, drive, clock)
+
+    # No reference until the first whole lap is final (its IS_LAP has come).
+    assert {delta for lap, delta in seen if lap <= 1} == {None}
+    lap2 = [delta for lap, delta in seen if lap == 2]
+    assert lap2[:2] == [None, None] and set(lap2[2:]) == {0}
+    assert {delta for lap, delta in seen if lap in (3, 4)} == {0}
+    assert session.live_feed.lap_delta.best_lap_ms == 20_000
+
+
+def test_the_delta_grows_through_a_slower_lap_and_starts_again_at_the_line(tmp_path):
+    session, _out, clock = _session(tmp_path)
+    drive = Drive(ctx=new_context())
+    drive.run(100 + 1000)  # lap 1 at 50 m/s: 20.0 s
+    drive.step_m = 4.0  # lap 2 at 40 m/s: 25.0 s
+    drive.run(1000)
+    drive.step_m = 5.0
+    drive.run(300)
+
+    seen = _deltas(session, drive, clock)
+
+    lap2 = [delta for lap, delta in seen if lap == 2 and delta is not None]
+    assert lap2 == sorted(lap2), "the time lost only grows"
+    assert lap2[len(lap2) // 2] == pytest.approx(2_500, abs=30)
+    assert lap2[-1] == pytest.approx(5_000, abs=30)
+    # Lap 3 is at the pace of the best lap again: nothing lost in it.
+    assert {delta for lap, delta in seen if lap == 3} == {0}
+
+
+def test_the_run_from_the_grid_has_no_delta_and_is_no_reference(tmp_path):
+    """Its clock does not start at the line, and it does not cover the track."""
+    session, _out, clock = _session(tmp_path)
+    drive = Drive(ctx=new_context(), start_m=100.0)
+    drive.run(900 + 300)
+
+    seen = _deltas(session, drive, clock)
+
+    assert {delta for _lap, delta in seen} == {None}
+    assert not session.live_feed.lap_delta.has_reference
+
+
+def test_a_lap_with_a_jump_in_it_has_no_delta_from_there_on(tmp_path):
+    """A teleport to the pits: the time to "get there" says nothing about the pace."""
+    session, _out, clock = _session(tmp_path)
+    drive = Drive(ctx=new_context())
+    drive.run(100 + 1000 + 300)
+    drive.teleport(700.0)
+    drive.run(200)
+
+    seen = _deltas(session, drive, clock)
+
+    lap2 = [delta for lap, delta in seen if lap == 2]
+    assert set(lap2[2:60]) == {0}
+    assert set(lap2[60:]) == {None}
+
+
+def test_a_capture_without_insim_still_has_a_delta(tmp_path):
+    """The laps are cut by the ruler, and so is the reference."""
+    session, _out, clock = _session(tmp_path)
+    drive = Drive(ctx=None)
+    drive.run(100 + 2 * 1000 + 200, lap_packet=False)
+
+    seen = _deltas(session, drive, clock)
+
+    assert {delta for lap, delta in seen if lap == 2} == {0}
 
 
 def test_a_restart_voids_the_lap_in_progress(tmp_path):

@@ -389,7 +389,7 @@ def _fill_view_laps(snap: dict[str, Any], ctx: RaceContext, plid: int) -> None:
         # a delta: it is the time left to match the best lap if the line
         # were crossed now, which runs from about minus the lap time to 0
         # along the lap. The real delta comes from the caller
-        # (``delta_to_best_ms``, computed by NodeDeltaTracker).
+        # (``delta_to_best_ms``, computed by LapDeltaTracker).
         snap["best_lap_ms"] = int(min(laps))
         pit_in_laps = [p.laps_done for p in ctx.pit_stops if p.player_id == plid]
         snap["lap_averages_ms"] = compute_lap_averages(laps, pit_in_laps)
@@ -543,7 +543,10 @@ def build_snapshot(
         "current_lap_ms": int(current_lap_ms) if current_lap_ms else None,
         "last_lap_ms": None,
         "best_lap_ms": None,
-        "delta_vs_best_ms": None,
+        # The delta to the best lap, when the caller has one (from the track
+        # ruler of OutSim, so also in a capture without InSim); the overlay
+        # shows "--.---" otherwise.
+        "delta_vs_best_ms": int(delta_to_best_ms) if delta_to_best_ms is not None else None,
         "predicted_lap_ms": int(predicted_lap_ms) if predicted_lap_ms is not None else None,
         "spb_ms": int(spb_ms) if spb_ms is not None else None,
         "fuel_laps_remaining": _rounded(fuel_laps_remaining, 2),
@@ -565,10 +568,6 @@ def build_snapshot(
     }
     if ctx is None:
         return snap
-    # The node-interpolated delta to the best lap, when the caller has one
-    # (it needs IS_MCI and a viewed car); the overlay shows "--.---" otherwise.
-    if delta_to_best_ms is not None:
-        snap["delta_vs_best_ms"] = int(delta_to_best_ms)
     _fill_race_state(snap, ctx, node_to_s_m=node_to_s_m, track_length_m=track_length_m)
     return snap
 

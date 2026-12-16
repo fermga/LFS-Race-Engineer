@@ -1,30 +1,154 @@
-"""Continuous lap-delta tracker keyed on LFS track *node* index.
+"""Live delta to the best lap: by the track ruler, or by path node.
 
-LFS publishes a track-node index (``CompCar.node`` / ``NodeLap.node``,
-0..``num_nodes-1``) for every car at every IS_MCI tick. By recording
-the *elapsed time since lap start* the first time the view car crossed
-each node during its personal-best lap, we can later compute a
-continuous "delta vs PB" by linearly interpolating the best-lap clock
-at the driver's current node and subtracting it from the live elapsed
-time.
+Two trackers answer "how much time have I gained or lost on my best lap
+at this point of the track":
 
-This is the same idea as the in-game LFS simple-delta and the
-RaceDeparture / ProDelta plugins: a per-node reference table replaces
-the much sparser per-split table, so the bar can oscillate every tick
-instead of jumping only at split lines.
+* :class:`LapDeltaTracker` is the one the capture uses for the car it
+  records. OutSim gives that car's position on the track ruler
+  (``IndexedDistance``) with every sample, a hundred times a second, so
+  the best lap is kept as (position, time) pairs and the time the best
+  lap needed to reach the present position is interpolated between two
+  of them. The delta is exact wherever the car is, and it is 0 all the
+  way round for a lap driven exactly like the best one.
+* :class:`NodeDeltaTracker` is what is left for a capture that has no
+  ruler (basic OutSim, ``OutSim Opts 0``): it only knows the path *node*
+  the car is in (``CompCar.node`` of IS_MCI, about one node every 8 m,
+  refreshed ten times a second) and keeps one time per node. Between two
+  nodes its delta grows with the clock and falls back at the next node;
+  it is a coarse stand-in, not a measurement.
 
 Pure logic (no I/O, no asyncio); easy to unit-test.
 """
 
 from __future__ import annotations
 
+from array import array
 from bisect import bisect_left
 from dataclasses import dataclass, field
+
+import numpy as np
+
+
+class _Trace:
+    """The samples of one lap: where the car was, when, and how fast."""
+
+    __slots__ = ("position_m", "speed_ms", "time_ms")
+
+    def __init__(self) -> None:
+        self.position_m = array("d")
+        self.time_ms = array("d")
+        self.speed_ms = array("d")
+
+    def __len__(self) -> int:
+        return len(self.position_m)
+
+
+class LapDeltaTracker:
+    """Delta to the best lap, from positions on the track ruler.
+
+    A *lap* here is what
+    :class:`~lfs_telemetry.telemetry.lap_slicer.LapTracker` calls one: the
+    samples from one finish crossing on the ruler to the next, so the
+    position runs from 0 to the track length without a seam in between,
+    and the samples are in the order they were driven. The caller gives
+    each lap a number, records its samples as they arrive and says when
+    the lap is over::
+
+        tracker.record(lap, position_m, time_ms, speed_ms)   # every sample
+        delta = tracker.delta_ms(lap, position_m, time_ms)   # when needed
+        tracker.end_lap(lap, lap_time_ms, complete=True)     # the lap is final
+
+    Only laps that start at the finish line may be recorded: the delta of
+    a lap is counted from its first sample.
+
+    ``time_ms`` is the clock of the samples (LFS's own, in milliseconds).
+    The best lap is the complete lap with the lowest ``lap_time_ms`` (the
+    time LFS gave it; without one, the time its samples span). A lap that
+    is not ``complete`` (cut short, or with a hole in it) is never a
+    reference: its times would be compared with positions it did not
+    cover.
+    """
+
+    def __init__(self) -> None:
+        #: Time of the reference lap, as given to :meth:`end_lap`.
+        self.best_lap_ms: int | None = None
+        self._best_position_m: np.ndarray | None = None
+        self._best_time_ms: np.ndarray | None = None
+        self._best_speed_ms: np.ndarray | None = None
+        self._laps: dict[int, _Trace] = {}
+
+    @property
+    def has_reference(self) -> bool:
+        return self._best_position_m is not None
+
+    def record(
+        self, lap: int, position_m: float, time_ms: float, speed_ms: float | None = None
+    ) -> None:
+        """Note where the car is in lap ``lap`` at ``time_ms``.
+
+        Positions must grow: a sample that is not ahead of the one before
+        (the car stands still, spins or reverses) is left out, so the lap
+        holds the first time the car reached each point.
+        """
+        trace = self._laps.get(lap)
+        if trace is None:
+            trace = self._laps[lap] = _Trace()
+        elif position_m <= trace.position_m[-1]:
+            return
+        trace.position_m.append(position_m)
+        trace.time_ms.append(time_ms)
+        trace.speed_ms.append(float("nan") if speed_ms is None else speed_ms)
+
+    def end_lap(self, lap: int, lap_ms: int | None, *, complete: bool) -> bool:
+        """Lap ``lap`` is over; return whether it became the reference."""
+        trace = self._laps.pop(lap, None)
+        if trace is None or not complete or len(trace) < 2:
+            return False
+        if lap_ms is None or lap_ms <= 0:
+            lap_ms = round(trace.time_ms[-1] - trace.time_ms[0])
+            if lap_ms <= 0:
+                return False
+        if self.best_lap_ms is not None and lap_ms >= self.best_lap_ms:
+            return False
+        self.best_lap_ms = int(lap_ms)
+        self._best_position_m = np.frombuffer(trace.position_m, dtype=np.float64).copy()
+        self._best_time_ms = np.frombuffer(trace.time_ms, dtype=np.float64).copy()
+        self._best_speed_ms = np.frombuffer(trace.speed_ms, dtype=np.float64).copy()
+        return True
+
+    def discard(self, lap: int) -> None:
+        """Forget what was recorded of lap ``lap`` (it will not be ended)."""
+        self._laps.pop(lap, None)
+
+    def delta_ms(self, lap: int, position_m: float, time_ms: float) -> int | None:
+        """Time lost (+) or gained (-) on the best lap, at ``position_m`` of ``lap``.
+
+        It is the time lap ``lap`` took from its first sample to here,
+        minus the time the best lap took over the same stretch of track.
+        ``None`` without a reference or before the lap has a sample.
+        """
+        trace = self._laps.get(lap)
+        positions, times = self._best_position_m, self._best_time_ms
+        if trace is None or positions is None or times is None:
+            return None
+        there, here = np.interp((trace.position_m[0], position_m), positions, times)
+        return round((time_ms - trace.time_ms[0]) - float(here - there))
+
+    def speed_delta_ms(self, position_m: float, speed_ms: float) -> float | None:
+        """Speed now minus the speed of the best lap at ``position_m`` (m/s)."""
+        positions, speeds = self._best_position_m, self._best_speed_ms
+        if positions is None or speeds is None:
+            return None
+        best = float(np.interp(position_m, positions, speeds))
+        return None if best != best else float(speed_ms) - best
 
 
 @dataclass
 class NodeDeltaTracker:
     """Per-node best-lap clock + live delta interpolation.
+
+    For a car whose position on the track ruler is not known; see the
+    module docstring for what that costs.
 
     Usage from the capture loop::
 
@@ -242,4 +366,4 @@ class NodeDeltaTracker:
         return best_node
 
 
-__all__ = ["NodeDeltaTracker"]
+__all__ = ["LapDeltaTracker", "NodeDeltaTracker"]

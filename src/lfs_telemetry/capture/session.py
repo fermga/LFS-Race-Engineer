@@ -209,6 +209,7 @@ class CaptureSession:
         if context is not None:
             self._follow_view(context)
         lap = self.tracker.feed(LapObservation.from_sample(sample, context))
+        self.live_feed.observe(sample, lap)
         if self._recording(lap) and self.files is not None:
             self.files.add(sample, lap.index)
         if self._apply(self.tracker.drain(), sample, now):
@@ -296,6 +297,7 @@ class CaptureSession:
             elif event.kind == "closed" and event.lap is not None:
                 self._on_lap_closed(event.lap)
             elif event.kind == "sealed" and event.lap is not None:
+                self.live_feed.on_lap_sealed(event.lap)
                 finished = self._on_lap_sealed(event.lap) or finished
         return finished
 

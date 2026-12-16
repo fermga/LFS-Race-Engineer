@@ -5,7 +5,7 @@
   "cars": [],
   "cars_world": [],
   "current_lap_ms": 23456,
-  "delta_vs_best_ms": null,
+  "delta_vs_best_ms": -321,
   "fuel_burn_pct_per_lap": 3.142,
   "fuel_laps_remaining": 12.35,
   "ghost_node": 22,

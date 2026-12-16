@@ -166,7 +166,7 @@ def test_build_snapshot_with_mci_populates_cars_and_traffic() -> None:
     assert snap["view_lap"] == 2
     assert snap["last_lap_ms"] == 90_500
     assert snap["best_lap_ms"] == 90_500
-    # Without a per-node ``delta_to_best_ms`` from NodeDeltaTracker
+    # Without a ``delta_to_best_ms`` from the capture's delta tracker
     # the snapshot leaves delta_vs_best_ms unset (None); the crude
     # ``current_lap_ms - best_lap_ms`` fallback was removed because it
     # behaves like "time-to-start/finish-line" rather than a real
