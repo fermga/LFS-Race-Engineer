@@ -123,6 +123,16 @@ versioning; dates are UTC.
 - Overlay modules never take the keyboard focus from LFS, a right click
   no longer resets a module's size, and the session window keeps the
   size you give it.
+- **Capture files are about 35 % smaller and load about twice as
+  fast**, with the same values at the precision LFS sends them. Every
+  file starts with a `# meta` line that says what it is (a lap or a
+  whole session, samples, car, track, lap number, official lap time,
+  whether the lap is complete). Older versions of the app still read
+  the new files.
+- `--per-lap` works without InSim (laps are cut on the track ruler;
+  there are no official lap times then). `reslice` gains
+  `--include-out-lap` and loses `--min-drop-m`. New column
+  `ctx_session_generation`, which changes when a new session starts.
 - **Channel list.** Every column of a capture has a name, unit, group
   and help text in English and Spanish (200 channels, 139 before). New
   channels: `accel_long_mps2`, `accel_lat_mps2`, `vel_long_mps` and
@@ -293,6 +303,23 @@ versioning; dates are UTC.
   The VR mirror shows upload failures in its status, retries with a
   delay instead of 30 times a second, and switches itself off when
   SteamVR closes.
+- **Laps are cut the same way while capturing, at stop and by
+  `reslice`**: at the finish line on the track ruler, timed by LFS's
+  own lap time. The last lap is no longer duplicated after a standing
+  start, the first lap of a race is found, and the capture follows the
+  car LFS reports as viewed instead of guessing from lap counts.
+- **A capture is written to disk as it arrives.** Memory no longer
+  grows with the length of the session, a killed capture keeps its
+  session file up to about a second before the kill and every finished
+  lap, and closing a lap no longer stalls reception.
+- The `ctx_*` columns hold the race state of each sample. They used to
+  hold the state at the moment the file was written, so the first row
+  of a lap already contained that lap's time. Object-hit and pit-stop
+  counts are those of the viewed car.
+- `reslice` keeps every column (it lost 30) and reproduces the lap
+  files and lap numbers of the capture.
+- Mod car ids stay text when a capture is read, and a `#` inside a
+  text cell no longer truncates the row.
 - Starting a capture failed when the app was installed for all users,
   because the default captures folder was inside the (read-only)
   install directory.
