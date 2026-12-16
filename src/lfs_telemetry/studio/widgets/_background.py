@@ -107,6 +107,11 @@ class BackgroundJobs(QObject):
         return key in self._numbers
 
     @property
+    def closed(self) -> bool:
+        """:meth:`shutdown` was called: nothing is started or delivered any more."""
+        return self._closed
+
+    @property
     def pending(self) -> int:
         """Jobs submitted whose result has not been delivered yet."""
         return len(self._callbacks)

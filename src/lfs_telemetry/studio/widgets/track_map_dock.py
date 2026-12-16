@@ -312,6 +312,7 @@ class TrackMapDock(QWidget):
         self._playback_speed_idx: int = 2  # 1.0×
         self._playback_t_s: float = 0.0
         self._playback_loop: bool = False
+        self._shut_down = False
         # Wall clock of the replay (a test puts its own in) and its last tick.
         self._clock: Callable[[], float] = time.perf_counter
         self._last_tick: float | None = None
@@ -760,7 +761,7 @@ class TrackMapDock(QWidget):
             self._drop_ghost(p)
 
     def _start_playback(self) -> None:
-        if self._anchor_duration_s() <= 0:
+        if self._shut_down or self._anchor_duration_s() <= 0:
             return
         self._sync_ghost_clocks()
         self._last_tick = self._clock()
@@ -790,10 +791,23 @@ class TrackMapDock(QWidget):
         self._hide_ghost_dots()
         self._signals.cursor_left.emit()
 
+    def shutdown(self) -> None:
+        """Stop the replay timer and the background work, for good.
+
+        The main window calls this when it closes: a dock inside it never
+        gets a close event of its own, so nothing else would stop the
+        ~30 Hz timer or wait for a picture still being decoded. Safe to
+        call more than once; afterwards the dock starts no replay and
+        no background job.
+        """
+        self._shut_down = True
+        self._pause_playback()
+        self._hide_ghost_dots()
+        self._jobs.shutdown()
+
     def closeEvent(self, event) -> None:
-        # Stop the ~30 Hz playback timer so it can't fire _on_playback_tick
-        # after the dock is torn down.
-        self._playback_timer.stop()
+        # Only reached when the dock is a window of its own (tests).
+        self.shutdown()
         super().closeEvent(event)
 
     def _is_playing(self) -> bool:
@@ -1215,8 +1229,7 @@ class TrackMapDock(QWidget):
             return
         if self._jobs.is_running(path):
             return
-        self.stats["picture_decodes"] += 1
-        self._jobs.submit(
+        self.stats["picture_decodes"] += self._jobs.submit(
             path,
             lambda: _decode_picture(path),
             lambda image, error: self._on_picture_decoded(path, stamp, image, error),

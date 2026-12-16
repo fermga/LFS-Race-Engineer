@@ -500,6 +500,21 @@ class TrackElevationDock(QWidget):
     # Drawing
     # ------------------------------------------------------------------
 
+    def shutdown(self) -> None:
+        """Stop the background work, for good.
+
+        The main window calls this when it closes: a dock inside it never
+        gets a close event of its own. A mesh being read is waited for
+        briefly and its result dropped. Safe to call more than once.
+        """
+        self._reading_terrain = None
+        self._jobs.shutdown()
+
+    def closeEvent(self, event) -> None:
+        # Only reached when the dock is a window of its own (tests).
+        self.shutdown()
+        super().closeEvent(event)
+
     def wait_until_idle(self, timeout_ms: int = 30_000) -> bool:
         """Block until the terrain being read, if any, is on the plot.
 
@@ -630,6 +645,8 @@ class TrackElevationDock(QWidget):
             self._side_view = self._side_views[key]
             return
         self._side_view = None
+        if self._jobs.closed:
+            return  # the window is closing: nothing is read any more
         self._reading_terrain = track
         self.stats["terrain_jobs"] += self._jobs.submit(
             key,

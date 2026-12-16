@@ -210,6 +210,10 @@ class MainWindow(QMainWindow):
             if self._center.capture.runner.running:
                 self._center.capture.runner.stop()
         self._loader.shutdown()
+        # Widgets inside the window get no close event of their own: stop
+        # their timers and background work here.
+        self._track_map.shutdown()
+        self._track_elev.shutdown()
         # Frameless overlay modules are independent top-level windows
         # (no parent), so closing the main window doesn't propagate to
         # them and Qt keeps the process alive with the overlay frozen
