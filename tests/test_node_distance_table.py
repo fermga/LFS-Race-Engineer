@@ -265,25 +265,36 @@ def test_capture_uses_the_shared_loader():
 # ---------------------------------------------------------------------------
 
 
-def test_studio_reader_takes_lap_length_and_nodes_from_the_file(ring, tmp_path: Path):
+def test_studio_reader_draws_every_row_of_the_file(ring, tmp_path: Path):
     _, csv_path = ring
-    line = load_racing_line(csv_path)
-    assert len(line.points) == N
-    assert line.total_length_m == near(LAP)
-    assert line.node_to_s_m[FINISH] == 0.0
-    assert line.arclength_gap_m(FINISH - 1, FINISH + 1) == near(2 * SPACING)
-    assert line.arclength_gap_m(N - 1, 1) == near(2 * SPACING)
-    assert line.arclength_gap_m(FINISH + 1, FINISH - 1) == near(LAP - 2 * SPACING)
-    assert line.arclength_gap_m(0, N + 5) is None
-    # A file without the two columns: no closing segment is invented and
-    # nodes cannot be matched.
-    old = pd.read_csv(csv_path).drop(columns=list(NODE_TABLE_COLUMNS))
-    old_path = tmp_path / "OLD_racing.csv"
-    old.to_csv(old_path, index=False)
-    old_line = load_racing_line(old_path)
-    assert old_line.total_length_m == near(LAP - SPACING)
-    assert old_line.node_to_s_m == []
-    assert old_line.arclength_gap_m(1, 2) is None
+    line = load_racing_line(csv_path, x_col="x_line_m", y_col="y_line_m", value_col="v_target_kmh")
+    table = pd.read_csv(csv_path)
+    assert len(line.points) == len(line.values) == N
+    assert line.points[FINISH] == (near(table["x_line_m"][FINISH]), near(table["y_line_m"][FINISH]))
+    assert line.values == [near(v) for v in table["v_target_kmh"]]
+
+
+def test_every_reader_opens_the_file_through_the_loader(ring, monkeypatch):
+    """One function opens a racing-line file: the geometry, the node table
+    and the line Studio draws all read through it."""
+    from lfs_telemetry.studio.widgets import racing_line_loader
+    from lfs_telemetry.telemetry.track import loader
+
+    _, csv_path = ring
+    opened: list[Path] = []
+    real = loader.read_racing_table
+
+    def spy(path, **kwargs):
+        opened.append(Path(path))
+        return real(path, **kwargs)
+
+    monkeypatch.setattr(loader, "read_racing_table", spy)
+    monkeypatch.setattr(racing_line_loader, "read_racing_table", spy)
+
+    assert loader.load_track_geometry("RING", path=csv_path) is not None
+    assert loader.load_node_distances("RING", path=csv_path) is not None
+    assert not racing_line_loader.load_racing_line(csv_path).is_empty
+    assert opened == [csv_path] * 3
 
 
 # ---------------------------------------------------------------------------

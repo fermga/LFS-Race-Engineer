@@ -16,6 +16,7 @@ from PySide6.QtGui import QColor, QImage, QPainter, QPalette, QPen
 from PySide6.QtWidgets import QApplication
 
 from .. import user_dirs
+from ..telemetry.constants import WHEEL_ORDER_CANON
 
 LOG = logging.getLogger(__name__)
 
@@ -61,11 +62,11 @@ def trace_color(index: int) -> str:
     return TRACE_COLORS[index % len(TRACE_COLORS)]
 
 
-# Canonical UI wheel order (driver's perspective, front row then rear row).
-# Note: the LFS binary wire order is RL,RR,FL,FR — see
-# ``telemetry.protocol.packets.WHEEL_ORDER``. Always remap between the two
+# UI wheel order (driver's perspective, front row then rear row): the
+# canonical order of ``telemetry.constants``. The LFS wire order is
+# RL,RR,FL,FR (``WHEEL_ORDER`` there): always remap between the two
 # explicitly; do not assume they are the same.
-WHEEL_ORDER_UI: tuple[str, ...] = ("FL", "FR", "RL", "RR")
+WHEEL_ORDER_UI: tuple[str, ...] = WHEEL_ORDER_CANON
 
 # Stable per-wheel colours for the multi-line / histogram plots.
 WHEEL_COLORS: dict[str, str] = {

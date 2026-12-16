@@ -1005,22 +1005,26 @@ class TrackMapDock(QWidget):
     # ------------------------------------------------------------------
 
     @staticmethod
-    def _lfs_data_dirs() -> list[Path]:
-        """``<LFS>/data`` of the LFS folder set in the application, then of
-        any install found on the machine. Empty when there is none."""
+    def _lfs_dirs() -> list[Path]:
+        """The LFS folder set in the application, then any install found on
+        the machine. Empty when there is none."""
         from ...lfs_paths import autodetect_candidates
 
-        return [lfs_dir / "data" for lfs_dir in autodetect_candidates()]
+        return autodetect_candidates()
 
     @staticmethod
     def _pth_search_paths(track: str) -> list[Path]:
         """Where the path file of ``track`` may be."""
-        return [d / "smx" / f"{track}.pth" for d in TrackMapDock._lfs_data_dirs()]
+        from ...lfs_paths import smx_dir
+
+        return [smx_dir(d) / f"{track}.pth" for d in TrackMapDock._lfs_dirs()]
 
     @staticmethod
     def _knw_search_paths(track: str, car: str) -> list[Path]:
         """Where the AI knowledge file of ``car`` on ``track`` may be."""
-        return [d / "knw" / f"{track}_{car}.knw" for d in TrackMapDock._lfs_data_dirs()]
+        from ...lfs_paths import knw_dir
+
+        return [knw_dir(d) / f"{track}_{car}.knw" for d in TrackMapDock._lfs_dirs()]
 
     def _load_knw_line(
         self,

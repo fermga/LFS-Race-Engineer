@@ -11,6 +11,22 @@ from __future__ import annotations
 # tyre-load computations should multiply / divide by this single value.
 GRAVITY: float = 9.80665
 
+# LFS fixed point. Every position LFS sends or stores (InSim, OutSim,
+# replays, PTH paths, SMX meshes, PIN bounds, CAR_info.bin) is an integer of
+# 1/65536 m, and the angles of IS_MCI are 1/65536 of a turn. This is the one
+# definition of that scale.
+FIXED_POINT_SCALE: float = 65536.0
+
+# Wheel order used by every per-wheel LFS data structure.
+#
+# LFS wire format orders wheels as (RL, RR, FL, FR). UI / engineering code
+# expects the "front-to-back" canonical order (FL, FR, RL, RR). Always remap
+# between the two using these names: never assume one matches the other.
+WHEEL_ORDER_WIRE: tuple[str, ...] = ("RL", "RR", "FL", "FR")
+WHEEL_ORDER_CANON: tuple[str, ...] = ("FL", "FR", "RL", "RR")
+# The order of the capture's columns and of every packet: the wire order.
+WHEEL_ORDER: tuple[str, ...] = WHEEL_ORDER_WIRE
+
 # Default LFS networking ports. Canonical defaults documented in
 # ``docs/InSim.txt`` and the LFS ``cfg.txt`` template:
 #   * InSim   = 29999 (TCP, runtime-enabled via ``/insim 29999``)
@@ -29,9 +45,13 @@ OUTGAUGE_DEFAULT_PORT: int = 30001
 SPEED_MS_TO_KMH: float = 3.6
 
 __all__ = [
+    "FIXED_POINT_SCALE",
     "GRAVITY",
     "INSIM_DEFAULT_PORT",
     "OUTGAUGE_DEFAULT_PORT",
     "OUTSIM_DEFAULT_PORT",
     "SPEED_MS_TO_KMH",
+    "WHEEL_ORDER",
+    "WHEEL_ORDER_CANON",
+    "WHEEL_ORDER_WIRE",
 ]

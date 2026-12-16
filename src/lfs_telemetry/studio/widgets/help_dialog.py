@@ -35,6 +35,7 @@ from PySide6.QtWidgets import (
 
 from ...lfs_config import manual_instructions
 from ...telemetry.channels import ChannelInfo, channel_info, channels_by_group, group_help
+from ...telemetry.constants import WHEEL_ORDER_CANON
 from ...telemetry.damper_histogram import DEFAULT_LOW_SPEED_MPS
 from ..i18n import LANG_SPANISH, current_language, tr
 
@@ -70,7 +71,6 @@ _KEY_CHANNELS: tuple[str, ...] = (
     "transfer_lat_n_real",
     "ffb_load_ratio",
 )
-_WHEEL_CODES: tuple[str, ...] = ("FL", "FR", "RL", "RR")
 
 # Applied to the document (a widget style sheet does not reach it).
 _DOCUMENT_CSS = (
@@ -236,7 +236,7 @@ def _wheel_family(info: ChannelInfo) -> tuple[str, str] | None:
     ``friction_use_FL`` / "Friction use FL" stand for the four wheels in
     the list of key channels: "Friction use", ``friction_use_<wheel>``.
     """
-    for code in _WHEEL_CODES:
+    for code in WHEEL_ORDER_CANON:
         if info.column.endswith(f"_{code}"):
             return code, f"{info.column[: -len(code)]}<wheel>"
         if f"_{code}_" in info.column:

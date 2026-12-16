@@ -1086,7 +1086,7 @@ class InSimClient:
             raise failure
 
     def _isi_packet(self) -> bytes:
-        if not 0 < int(self.port) < 65536:
+        if not 0 < int(self.port) <= 0xFFFF:
             raise ValueError(f"InSim port must be between 1 and 65535, got {self.port!r}")
         flags = ISF_LOCAL
         if self.request_hlv:

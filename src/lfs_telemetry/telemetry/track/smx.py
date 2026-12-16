@@ -78,8 +78,12 @@ from pathlib import Path
 
 import numpy as np
 
+from ...lfs_paths import smx_dir as _lfs_smx_dir
+from ..constants import FIXED_POINT_SCALE
+
 __all__ = [
     "DEFAULT_SMX_DIR",
+    "ENVIRONMENT_NAMES",
     "SmxMesh",
     "SmxObject",
     "cross_section_at",
@@ -97,7 +101,6 @@ HEADER_BYTES = 64
 OBJECT_HEADER_BYTES = 24
 POINT_BYTES = 16
 TRI_BYTES = 8
-FIXED_POINT_DIVISOR = 65536.0  # Q16.16 — 1 m == 65536
 
 # Numpy dtypes for bulk-decoding point and triangle blocks. Little-endian.
 _POINT_DTYPE = np.dtype(
@@ -124,7 +127,21 @@ _TRI_DTYPE = np.dtype(
 # Default SMX directory: where a user would unpack the SMX download, next
 # to the PTH files of the LFS install. Tests and dev tools pass an
 # explicit ``smx_dir`` when they need to point elsewhere.
-DEFAULT_SMX_DIR = Path(r"C:\LFS\data\smx")
+DEFAULT_SMX_DIR = _lfs_smx_dir()
+
+#: Names of the LFS environments by the two letters their tracks start with.
+#: The files of the SMX download are named after them (``Blackwood_3DH.smx``).
+ENVIRONMENT_NAMES: dict[str, str] = {
+    "AS": "Aston",
+    "AU": "Autocross",
+    "BL": "Blackwood",
+    "FE": "Fern Bay",
+    "KY": "Kyoto Ring",
+    "LA": "Layout Square",
+    "RO": "Rockingham",
+    "SO": "South City",
+    "WE": "Westhill",
+}
 
 
 @dataclass(slots=True, frozen=True)
@@ -269,9 +286,9 @@ def parse_smx_bytes(data: bytes, name: str = "") -> SmxMesh:
         # --- vertices ---
         if np_:
             pts = np.frombuffer(data, dtype=_POINT_DTYPE, count=np_, offset=cursor)
-            vertices[vcur : vcur + np_, 0] = pts["x"] / FIXED_POINT_DIVISOR
-            vertices[vcur : vcur + np_, 1] = pts["y"] / FIXED_POINT_DIVISOR
-            vertices[vcur : vcur + np_, 2] = pts["z"] / FIXED_POINT_DIVISOR
+            vertices[vcur : vcur + np_, 0] = pts["x"] / FIXED_POINT_SCALE
+            vertices[vcur : vcur + np_, 1] = pts["y"] / FIXED_POINT_SCALE
+            vertices[vcur : vcur + np_, 2] = pts["z"] / FIXED_POINT_SCALE
             colors[vcur : vcur + np_, 0] = pts["r"]
             colors[vcur : vcur + np_, 1] = pts["g"]
             colors[vcur : vcur + np_, 2] = pts["b"]
@@ -298,10 +315,10 @@ def parse_smx_bytes(data: bytes, name: str = "") -> SmxMesh:
             SmxObject(
                 index=i,
                 centre=np.array(
-                    [cx / FIXED_POINT_DIVISOR, cy / FIXED_POINT_DIVISOR, cz / FIXED_POINT_DIVISOR],
+                    [cx / FIXED_POINT_SCALE, cy / FIXED_POINT_SCALE, cz / FIXED_POINT_SCALE],
                     dtype=np.float64,
                 ),
-                radius_m=float(rad) / FIXED_POINT_DIVISOR,
+                radius_m=float(rad) / FIXED_POINT_SCALE,
                 vertex_start=vcur,
                 vertex_end=vcur + np_,
                 tri_start=tcur,
@@ -379,18 +396,7 @@ def find_smx_for_track(
         if stem == tid or stem.startswith(tid + "_"):
             return p
     # Fall back to the canonical LFS naming (env id → folder prefix).
-    env_map = {
-        "BL": "Blackwood",
-        "SO": "South City",
-        "FE": "Fern Bay",
-        "AU": "Autocross",
-        "KY": "Kyoto Ring",
-        "WE": "Westhill",
-        "AS": "Aston",
-        "RO": "Rockingham",
-        "LA": "Layout Square",
-    }
-    env = env_map.get(tid[:2])
+    env = ENVIRONMENT_NAMES.get(tid[:2])
     if env is None:
         return None
     for p in candidates:

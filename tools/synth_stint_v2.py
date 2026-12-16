@@ -87,6 +87,7 @@ from lfs_telemetry.telemetry.track.loader import (  # noqa: E402
     TrackGeometry,
     find_racing_line_csv,
     load_track_geometry,
+    read_racing_table,
 )
 
 # --- Output -----------------------------------------------------------------
@@ -225,7 +226,9 @@ def load_track_line(
     )
     if path is None or not path.exists():
         raise FileNotFoundError(f"no racing-line table for {code} (racing_lines/{code}_racing.csv)")
-    table = pd.read_csv(path)
+    table = read_racing_table(path)
+    if table is None:
+        raise ValueError(f"{path.name} cannot be read")
     missing = [c for c in ("x_line_m", "y_line_m") if c not in table.columns]
     if missing:
         raise ValueError(f"{path.name} has no reference line (columns {missing})")

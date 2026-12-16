@@ -42,6 +42,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
+from .constants import FIXED_POINT_SCALE
 from .csv_meta import SCHEMA_PREFIX, read_preamble
 from .live import ContextSnapshot, TelemetrySample
 from .protocol.packets import (
@@ -568,7 +569,7 @@ def _wire_float(value: float) -> float:
 
 def _wire_position(metres: float) -> float:
     """The position LFS sent: a whole number of 1/65536 m."""
-    return round(metres * 65536.0) / 65536.0
+    return round(metres * FIXED_POINT_SCALE) / FIXED_POINT_SCALE
 
 
 def _row_to_sample(row: dict[str, str]) -> TelemetrySample:

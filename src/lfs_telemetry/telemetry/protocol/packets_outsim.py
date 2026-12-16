@@ -11,6 +11,8 @@ import struct
 from dataclasses import dataclass
 from typing import ClassVar
 
+from ..constants import FIXED_POINT_SCALE
+
 # ---------------------------------------------------------------------------
 # OutSim
 # ---------------------------------------------------------------------------
@@ -84,7 +86,7 @@ class OutSimPacket:
             roll=rl,
             accel=(acx, acy, acz),
             vel=(vx, vy, vz),
-            pos=(px / 65536.0, py / 65536.0, pz / 65536.0),
+            pos=(px / FIXED_POINT_SCALE, py / FIXED_POINT_SCALE, pz / FIXED_POINT_SCALE),
             packet_id=pid,
         )
 
@@ -226,7 +228,7 @@ class OutSimPack2:
             out.roll = rl
             out.accel = (acx, acy, acz)
             out.vel = (vx, vy, vz)
-            out.pos = (px / 65536.0, py / 65536.0, pz / 65536.0)
+            out.pos = (px / FIXED_POINT_SCALE, py / FIXED_POINT_SCALE, pz / FIXED_POINT_SCALE)
         if opts & OSO_INPUTS:
             (thr, brk, ist, clu, hnd) = struct.unpack_from("<5f", data, off)
             off += 20

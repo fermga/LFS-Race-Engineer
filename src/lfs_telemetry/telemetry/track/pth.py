@@ -70,12 +70,14 @@ from pathlib import Path as _Path
 
 import numpy as np
 
+from ...lfs_paths import smx_dir as _lfs_smx_dir
+from ..constants import FIXED_POINT_SCALE
+
 _LOG = logging.getLogger(__name__)
 
 PTH_MAGIC = b"SRPATH"
 HEADER_BYTES = 56
 NODE_BYTES = 44
-FIXED_POINT_DIVISOR = 65536.0  # Q16.16
 
 # Highest file version / revision this parser was written against.
 PTH_VERSION = 0
@@ -305,7 +307,7 @@ def parse_pth_bytes(data: bytes, name: str = "") -> PthPath:
         mini_rev=mini_rev,
         flags=int(flags),
         raw_header=data[:HEADER_BYTES],
-        pos=_frozen(rec["pos"].astype(np.float64) / FIXED_POINT_DIVISOR),
+        pos=_frozen(rec["pos"].astype(np.float64) / FIXED_POINT_SCALE),
         direction=_frozen(direction),
         limit_left=_frozen(limits[0]),
         limit_right=_frozen(limits[1]),
@@ -317,7 +319,7 @@ def parse_pth_bytes(data: bytes, name: str = "") -> PthPath:
         num_pit1_nodes=int(n_pit1),
         finish_line_node=finish_line_node,
         split_nodes=split_nodes,
-        start_pos=(sx / FIXED_POINT_DIVISOR, sy / FIXED_POINT_DIVISOR, sz / FIXED_POINT_DIVISOR),
+        start_pos=(sx / FIXED_POINT_SCALE, sy / FIXED_POINT_SCALE, sz / FIXED_POINT_SCALE),
         start_heading_rad=float(start_heading),
     )
 
@@ -670,7 +672,8 @@ def clear_cache() -> None:
 # Discovery helpers
 # ----------------------------------------------------------------------------
 
-DEFAULT_SMX_DIR = _Path(r"C:\LFS\data\smx")
+#: ``data/smx`` of the default LFS folder (see :mod:`lfs_telemetry.lfs_paths`).
+DEFAULT_SMX_DIR = _lfs_smx_dir()
 
 
 def list_path_files(smx_dir: _Path | str = DEFAULT_SMX_DIR) -> list[_Path]:

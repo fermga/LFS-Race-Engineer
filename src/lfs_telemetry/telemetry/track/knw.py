@@ -51,6 +51,7 @@ import struct
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from ...lfs_paths import knw_dir as _lfs_knw_dir
 from ..constants import SPEED_MS_TO_KMH
 
 _LOG = logging.getLogger(__name__)
@@ -64,7 +65,8 @@ KNW_VERSION = 0x0700  # kept for backward compatibility
 HEADER_SIZE = 12
 RECORD_SIZE = 24
 
-DEFAULT_KNW_DIR = Path(r"C:\LFS\data\knw")
+#: ``data/knw`` of the default LFS folder (see :mod:`lfs_telemetry.lfs_paths`).
+DEFAULT_KNW_DIR = _lfs_knw_dir()
 
 
 @dataclass(slots=True)

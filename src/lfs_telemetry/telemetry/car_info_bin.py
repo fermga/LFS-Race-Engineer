@@ -21,6 +21,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
 
+from .constants import FIXED_POINT_SCALE, WHEEL_ORDER_WIRE
+
 __all__ = [
     "DRIVE_NAMES",
     "FILE_VERSION",
@@ -44,9 +46,8 @@ DRIVE_NAMES: dict[int, str] = {
 }
 
 # World positions are integers. The page says "65535=ONE"; every other LFS
-# format (and these files) use 65536 per metre. Nothing computed from the
-# file depends on it: the world position is where the car stood.
-_FX_SCALE = 65536.0
+# format (and these files) use FIXED_POINT_SCALE per metre. Nothing computed
+# from the file depends on it: the world position is where the car stood.
 
 # // offset 384 - wheels : rear then front
 #                          left then right
@@ -89,7 +90,6 @@ _FX_SCALE = 65536.0
 #         0
 _WHEELS_OFFSET = 384
 _WHEEL_BLOCK_SIZE = 128
-_WHEEL_NAMES = ("RL", "RR", "FL", "FR")
 _FILE_SIZE = _WHEELS_OFFSET + 4 * _WHEEL_BLOCK_SIZE
 
 
@@ -369,9 +369,9 @@ def parse_car_info_bin(path: str | Path) -> CarInfoBin:
     # 88      Fuel Tank Pos  rel to ref point, in LOCAL coordinates
     #                         x, y, z (float)
     (cg_x_fx, cg_y_fx, cg_z_fx) = struct.unpack_from("<iii", buf, 64)
-    cg_x_m = cg_x_fx / _FX_SCALE
-    cg_y_m = cg_y_fx / _FX_SCALE
-    cg_z_m = cg_z_fx / _FX_SCALE
+    cg_x_m = cg_x_fx / FIXED_POINT_SCALE
+    cg_y_m = cg_y_fx / FIXED_POINT_SCALE
+    cg_z_m = cg_z_fx / FIXED_POINT_SCALE
     (cg_x_rel, cg_y_rel, cg_z_rel) = struct.unpack_from("<fff", buf, 76)
     (ft_x, ft_y, ft_z) = struct.unpack_from("<fff", buf, 88)
 
@@ -414,7 +414,8 @@ def parse_car_info_bin(path: str | Path) -> CarInfoBin:
     (parallel_steer, brake_str, brake_bal) = struct.unpack_from("<fff", buf, 352)
 
     wheels = tuple(
-        _parse_wheel(buf, _WHEELS_OFFSET + i * _WHEEL_BLOCK_SIZE, _WHEEL_NAMES[i]) for i in range(4)
+        _parse_wheel(buf, _WHEELS_OFFSET + i * _WHEEL_BLOCK_SIZE, WHEEL_ORDER_WIRE[i])
+        for i in range(4)
     )
 
     return CarInfoBin(

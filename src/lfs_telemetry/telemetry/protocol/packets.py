@@ -56,6 +56,13 @@ import struct
 from dataclasses import dataclass
 from typing import ClassVar
 
+from ..constants import (  # noqa: F401  (the wheel orders are re-exported)
+    FIXED_POINT_SCALE,
+    WHEEL_ORDER,
+    WHEEL_ORDER_CANON,
+    WHEEL_ORDER_WIRE,
+)
+
 # ---------------------------------------------------------------------------
 # OutSim (basic + extended) — moved to packets_outsim.py for MH4.
 # ---------------------------------------------------------------------------
@@ -684,15 +691,9 @@ CSC_STOP = 0
 CSC_START = 1
 
 
-# Wheel order used by every per-wheel LFS data structure.
-#
-# LFS wire format orders wheels as (RL, RR, FL, FR). UI / engineering code
-# expects the "front-to-back" canonical order (FL, FR, RL, RR). Always remap
-# between the two using these aliases — never assume one matches the other.
-WHEEL_ORDER_WIRE: tuple[str, ...] = ("RL", "RR", "FL", "FR")
-WHEEL_ORDER_CANON: tuple[str, ...] = ("FL", "FR", "RL", "RR")
-# Backward-compatible alias (legacy name → wire order).
-WHEEL_ORDER: tuple[str, ...] = WHEEL_ORDER_WIRE
+# The wheel orders (wire: RL, RR, FL, FR; canonical: FL, FR, RL, RR) are
+# defined in ``telemetry.constants`` and re-exported from here, where every
+# per-wheel packet lives.
 
 
 def _isi_text(value: str, field: str, *, truncate: bool) -> bytes:
@@ -1452,12 +1453,12 @@ class CompCar:
             player_id=plid,
             position=pos,
             info=info,
-            x_m=x / 65536.0,
-            y_m=y / 65536.0,
-            z_m=z / 65536.0,
+            x_m=x / FIXED_POINT_SCALE,
+            y_m=y / FIXED_POINT_SCALE,
+            z_m=z / FIXED_POINT_SCALE,
             speed_ms=speed * 100.0 / 32768.0,
-            direction_rad=direction * (math.tau / 65536.0),
-            heading_rad=heading * (math.tau / 65536.0),
+            direction_rad=direction * (math.tau / FIXED_POINT_SCALE),
+            heading_rad=heading * (math.tau / FIXED_POINT_SCALE),
             ang_vel_rads=ang_vel * (math.tau / 16384.0),
         )
 

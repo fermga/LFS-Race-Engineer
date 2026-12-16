@@ -14,6 +14,7 @@ from PySide6.QtGui import (
     QPen,
 )
 
+from ....telemetry.constants import WHEEL_ORDER_CANON
 from ..live_data_source import LiveDataSource
 from ._base import (
     _LiveModuleWindow,
@@ -235,7 +236,7 @@ class TyreRiskWindow(_LiveModuleWindow):
 
     def _reset_smoothing(self) -> None:
         """Forget the grip history: the next rows start from full grip."""
-        for corner in ("FL", "FR", "RL", "RR"):
+        for corner in WHEEL_ORDER_CANON:
             self._grip_smoothed[corner] = 1.0
             self._grip_short[corner] = 1.0
             self._grip_long[corner] = 1.0
@@ -254,7 +255,7 @@ class TyreRiskWindow(_LiveModuleWindow):
         speed_kmh = float(snap.get("view_speed_kmh") or 0.0)
         brake = float(snap.get("view_brake") or 0.0)
         handbrake = float(snap.get("view_handbrake") or 0.0)
-        for corner in ("FL", "FR", "RL", "RR"):
+        for corner in WHEEL_ORDER_CANON:
             hold = self._state_hold.setdefault(corner, {"S": 0, "L": 0})
             hold["S"] = max(0, int(hold.get("S", 0)) - 1)
             hold["L"] = max(0, int(hold.get("L", 0)) - 1)
@@ -356,7 +357,7 @@ class TyreRiskWindow(_LiveModuleWindow):
         wheels: list[_WheelView] = []
         lowest_corner = "--"
         lowest_grip = 1e9
-        for corner in ("FL", "FR", "RL", "RR"):
+        for corner in WHEEL_ORDER_CANON:
             row = by_corner.get(corner) or {}
             grip = self._grip_smoothed.get(corner, 0.0)
             if grip < lowest_grip:

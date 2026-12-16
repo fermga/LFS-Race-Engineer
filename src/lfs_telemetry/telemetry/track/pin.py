@@ -29,7 +29,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path as _Path
 
-from .pth import DEFAULT_SMX_DIR, FIXED_POINT_DIVISOR
+from ..constants import FIXED_POINT_SCALE
+from .pth import DEFAULT_SMX_DIR
 
 PIN_MAGIC = b"LFSPIN"
 PIN_BYTES = 32
@@ -85,10 +86,10 @@ def parse_pin_bytes(data: bytes, env: str = "") -> PinInfo:
     return PinInfo(
         env=env,
         layout_count=int(layout_count),
-        x_min_m=xmin_i / FIXED_POINT_DIVISOR,
-        x_max_m=xmax_i / FIXED_POINT_DIVISOR,
-        y_min_m=ymin_i / FIXED_POINT_DIVISOR,
-        y_max_m=ymax_i / FIXED_POINT_DIVISOR,
+        x_min_m=xmin_i / FIXED_POINT_SCALE,
+        x_max_m=xmax_i / FIXED_POINT_SCALE,
+        y_min_m=ymin_i / FIXED_POINT_SCALE,
+        y_max_m=ymax_i / FIXED_POINT_SCALE,
     )
 
 

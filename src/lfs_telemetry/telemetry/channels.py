@@ -98,7 +98,7 @@ class ChannelInfo:
             # translating the base label and re-appending the corner code.
             if label == self.label:
                 parts_lbl = self.label.rsplit(" ", 1)
-                if len(parts_lbl) == 2 and parts_lbl[1] in ("FL", "FR", "RL", "RR"):
+                if len(parts_lbl) == 2 and parts_lbl[1] in WHEEL_ORDER:
                     base = tr(parts_lbl[0])
                     if base == parts_lbl[0]:
                         base = _LABEL_ES_FALLBACK.get(parts_lbl[0], parts_lbl[0])

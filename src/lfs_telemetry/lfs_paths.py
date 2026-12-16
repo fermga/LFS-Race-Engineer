@@ -48,9 +48,14 @@ _KEY_LFS_DIR = KEY_LFS_DIR
 _KEY_MIGRATED = "migration/from_registry_done"
 KEY_LAST_WORKSPACE = "workspace/last"
 
+#: Where LFS installs itself unless told otherwise. It is the first place
+#: probed, and the install the track parsers read when given no folder.
+#: This is the only place the path is written.
+DEFAULT_LFS_DIR = Path(r"C:\LFS")
+
 # Hand-picked locations to probe when nothing is saved yet.
 _STATIC_CANDIDATES: tuple[Path, ...] = (
-    Path(r"C:\LFS"),
+    DEFAULT_LFS_DIR,
     Path(r"C:\Program Files\LFS"),
     Path(r"C:\Program Files (x86)\LFS"),
     Path(r"D:\LFS"),
@@ -290,6 +295,19 @@ def data_dir(lfs_dir: Path) -> Path:
     return lfs_data_dir(Path(lfs_dir))
 
 
+def smx_dir(lfs_dir: Path | None = None) -> Path:
+    """``<lfs>/data/smx``: the PTH paths, SMX meshes and PIN bounds of the tracks.
+
+    Without *lfs_dir* it is the one of :data:`DEFAULT_LFS_DIR`.
+    """
+    return data_dir(DEFAULT_LFS_DIR if lfs_dir is None else lfs_dir) / "smx"
+
+
+def knw_dir(lfs_dir: Path | None = None) -> Path:
+    """``<lfs>/data/knw``: what the AI knows of each track and car."""
+    return data_dir(DEFAULT_LFS_DIR if lfs_dir is None else lfs_dir) / "knw"
+
+
 # ---------------------------------------------------------------------------
 # GUI helpers (lazy Qt imports happen at call time inside ask_for_lfs_dir)
 # ---------------------------------------------------------------------------
@@ -361,7 +379,9 @@ __all__ = [
     "data_dir",
     "get_lfs_dir",
     "is_valid_lfs_dir",
+    "knw_dir",
     "lfs_exe",
     "require_lfs_dir",
     "set_lfs_dir",
+    "smx_dir",
 ]

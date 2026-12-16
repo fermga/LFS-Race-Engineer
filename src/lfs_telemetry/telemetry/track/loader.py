@@ -8,7 +8,8 @@ node 0, and ``s_m`` is the distance from the line. The column
 reports as ``Node``; ``lap_length_m`` (the same on every row) is the
 length of one lap, the closing segment included.
 
-Three things read it:
+Three things read it, all through :func:`read_racing_table`, the one
+place the file is opened:
 
 * :func:`load_track_geometry` / :class:`TrackGeometry` projects any
   (pos_x, pos_y) sample onto the path the nodes draw and interpolates
@@ -17,7 +18,8 @@ Three things read it:
   yaw-misalignment and per-segment columns to the enriched DataFrame.
 * :func:`load_node_distances` builds the table "raw node -> distance from
   the finish line" for the live standings and traffic gaps.
-* Studio draws the reference line from ``x_line_m`` / ``y_line_m``.
+* Studio draws the reference line from ``x_line_m`` / ``y_line_m``
+  (:mod:`lfs_telemetry.studio.widgets.racing_line_loader`).
 
 :func:`build_racing_table` is the only writer
 (``scripts/racing_line_view.py`` calls it).
@@ -27,7 +29,7 @@ from __future__ import annotations
 
 import logging
 import math
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -38,6 +40,7 @@ import pandas as pd
 from ...app_paths import (
     candidate_racing_lines_dirs as _candidate_racing_lines_dirs,
 )
+from ..constants import SPEED_MS_TO_KMH
 from .projection import PathProjector
 
 if TYPE_CHECKING:
@@ -116,6 +119,26 @@ def find_racing_line_csv(track: str) -> Path | None:
         if candidate.exists():
             return candidate
     return None
+
+
+def read_racing_table(
+    path: Path | str, *, columns: Iterable[str] | None = None
+) -> pd.DataFrame | None:
+    """Read a racing-line file: every reader of the table goes through here.
+
+    ``columns`` limits what is parsed to the columns named that the file
+    has (a file may predate some of them: the caller checks which it got).
+    Returns ``None``, after a warning, when the file cannot be read.
+    """
+    p = Path(path)
+    try:
+        if columns is None:
+            return pd.read_csv(p)
+        wanted = frozenset(columns)
+        return pd.read_csv(p, usecols=lambda c: c in wanted)
+    except Exception as exc:
+        _LOG.warning("could not read %s: %s", p, exc)
+        return None
 
 
 # ---------------------------------------------------------------------------
@@ -226,10 +249,8 @@ def load_track_geometry(track: str, *, path: Path | str | None = None) -> TrackG
         if path is None:
             return None
     p = Path(path)
-    try:
-        df = pd.read_csv(p)
-    except Exception as exc:
-        _LOG.warning("could not read %s: %s", p, exc)
+    df = read_racing_table(p)
+    if df is None:
         return None
     missing = [c for c in GEOMETRY_COLUMNS if c not in df.columns]
     if missing:
@@ -352,7 +373,7 @@ def build_racing_table(
             "segment_id": seg_id,
             "segment_kind": seg_kind,
             "v_target_ms": v,
-            "v_target_kmh": v * 3.6,
+            "v_target_kmh": v * SPEED_MS_TO_KMH,
             "pth_node": np.asarray(profile.node_index, dtype=np.int64),
             "lap_length_m": np.full(n, float(profile.lap_length_m)),
         }
@@ -422,10 +443,8 @@ def load_node_distances(track: str, *, path: Path | str | None = None) -> NodeDi
             return None
     p = Path(path)
     wanted = ("s_m", *NODE_TABLE_COLUMNS)
-    try:
-        df = pd.read_csv(p, usecols=lambda c: c in wanted)
-    except Exception as exc:
-        _LOG.warning("could not read %s: %s", p, exc)
+    df = read_racing_table(p, columns=wanted)
+    if df is None:
         return None
     missing = [c for c in wanted if c not in df.columns]
     if missing:
@@ -476,4 +495,5 @@ __all__ = [
     "load_node_distances",
     "load_track_geometry",
     "node_distance_m",
+    "read_racing_table",
 ]

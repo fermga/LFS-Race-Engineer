@@ -73,7 +73,7 @@ from ...telemetry import LapTelemetry
 from ...telemetry.track import geom3d
 from ...telemetry.track.loader import cached_track_geometry
 from ...telemetry.track.overlay import track_to_environment
-from ...telemetry.track.smx import SmxMesh, find_smx_for_track, parse_smx
+from ...telemetry.track.smx import ENVIRONMENT_NAMES, SmxMesh, find_smx_for_track, parse_smx
 from ...telemetry.track_map import LapTrace, lap_trace
 from ..i18n import tr
 from ..models import LapLoader
@@ -98,19 +98,6 @@ _SURFACE_RGBA: tuple[tuple[int, int, int, int], ...] = (
 #: A station whose sight line along the path is shorter than this is marked.
 BLIND_CREST_SIGHT_M = 60.0
 
-#: Names of the LFS environments, for messages (track names are not translated).
-_ENVIRONMENT_NAMES = {
-    "AS": "Aston",
-    "AU": "Autocross",
-    "BL": "Blackwood",
-    "FE": "Fern Bay",
-    "KY": "Kyoto Ring",
-    "LA": "Layout Square",
-    "RO": "Rockingham",
-    "SO": "South City",
-    "WE": "Westhill",
-}
-
 
 # ---------------------------------------------------------------------------
 # Where the meshes are
@@ -123,9 +110,9 @@ def smx_search_dirs() -> list[Path]:
     The LFS folder set in the application first, then any install found on
     the machine (registry, usual locations). Empty when there is none.
     """
-    from ...lfs_paths import autodetect_candidates
+    from ...lfs_paths import autodetect_candidates, smx_dir
 
-    return [lfs_dir / "data" / "smx" for lfs_dir in autodetect_candidates()]
+    return [smx_dir(lfs_dir) for lfs_dir in autodetect_candidates()]
 
 
 @dataclass(frozen=True, slots=True)
@@ -874,7 +861,7 @@ class TrackElevationDock(QWidget):
         elif self._reading_terrain:
             env = track_to_environment(track) or ""
             lines.append(
-                tr("Reading the terrain of {name}…").format(name=_ENVIRONMENT_NAMES.get(env, track))
+                tr("Reading the terrain of {name}…").format(name=ENVIRONMENT_NAMES.get(env, track))
             )
         elif view is None:
             lines.append(
@@ -887,7 +874,7 @@ class TrackElevationDock(QWidget):
     @staticmethod
     def _terrain_status(view: TrackSideView) -> str:
         env = track_to_environment(view.track) or ""
-        name = _ENVIRONMENT_NAMES.get(env, view.track)
+        name = ENVIRONMENT_NAMES.get(env, view.track)
         if view.terrain is not None and view.terrain.has_terrain and view.mesh_path is not None:
             return tr("Terrain, surface and banking from {file}.").format(file=view.mesh_path.name)
         if view.mesh_path is not None and view.mesh_error:

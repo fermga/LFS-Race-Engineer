@@ -48,6 +48,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+from ..telemetry.constants import WHEEL_ORDER_CANON as _WHEELS
+
 logger = logging.getLogger(__name__)
 
 # Bump when an incompatible schema change is shipped. ``from_dict`` will
@@ -382,8 +384,6 @@ def delete_user_workbook(path: Path) -> None:
 # ---------------------------------------------------------------------------
 # Built-in templates
 # ---------------------------------------------------------------------------
-
-_WHEELS = ("FL", "FR", "RL", "RR")
 
 
 def _graph(

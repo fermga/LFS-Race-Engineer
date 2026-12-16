@@ -68,7 +68,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from .constants import GRAVITY
+from .constants import FIXED_POINT_SCALE, GRAVITY
 from .csv_meta import KIND_IMPORT, format_meta_line
 from .lap_position import lap_axis
 from .protocol.packets import WHEEL_ORDER
@@ -88,8 +88,6 @@ _STATIC_WHEEL_OFFSET = 512
 _STATIC_WHEEL_SIZE = 128
 _MAX_WHEELS = 4
 
-#: 1 m = 65536 in the position integers.
-_POSITION_SCALE = 65536.0
 #: The orientation vectors are shorts, 32767 = 1.
 _VECTOR_SCALE = 32767.0
 #: The G bytes are G * 20.
@@ -531,7 +529,7 @@ def _kinematic_interval_ms(blocks: np.ndarray) -> float | None:
     speed = blocks["speed"].astype(np.float64)
     mean_speed = 0.5 * (speed[1:] + speed[:-1])
     step_m = np.linalg.norm(np.diff(blocks["pos"].astype(np.float64), axis=0), axis=1)
-    step_m /= _POSITION_SCALE
+    step_m /= FIXED_POINT_SCALE
     usable = np.isfinite(mean_speed) & (mean_speed > 1.0) & (step_m > 0.0)
     if int(usable.sum()) < 5:
         # No usable positions: fall back to the travelled distance.
@@ -864,7 +862,7 @@ def raf_table(raf: RafData, *, step: int = 1) -> pd.DataFrame:
 
     # --- Position and velocity (world axes) --------------------------------
     def position(at: np.ndarray) -> np.ndarray:
-        return blocks["pos"][at].astype(np.float64) / _POSITION_SCALE
+        return blocks["pos"][at].astype(np.float64) / FIXED_POINT_SCALE
 
     pos = position(index)
     velocity = (position(after) - position(before)) / span_s[:, None]
