@@ -843,53 +843,67 @@ _INTERP_BY_COLUMN: dict[str, str] = {
         "angle see beta_deg."
     ),
     "yaw_misalign_rad": (
-        "Direction of travel minus the direction of the track at the "
-        "nearest centreline node (rad), wrapped to ±π. Positive = the "
-        "car is moving towards the left of the track's direction, "
+        "Direction of travel minus the direction of the track line at "
+        "the car's position (rad), wrapped to ±π. Positive = the car "
+        "is moving towards the left of the track's direction, "
         "negative = towards the right; it swings through zero as you "
         "cross from one side of the road to the other between entry, "
         "apex and exit. It describes the line, not the attitude of "
         "the car: the body slip angle is beta_deg."
     ),
     # -------- Track geometry (racing_lines/<TRACK>_racing.csv) --------
+    # The car is projected onto the track line (the path through the LFS
+    # nodes) and every value is interpolated between the two nodes around it.
     "track_node": (
-        "Nearest racing-line node index. Discrete integer; useful as "
-        "a join key but not as a y-axis."
+        "Nearest row of the track table, counted from the finish node "
+        "(row 0); it is not the node id LFS uses in its own files. "
+        "Discrete integer; useful as a join key but not as a y-axis."
     ),
     "track_s_m": (
-        "Arc-length distance along the racing line (m). Monotonic, "
-        "ideal for x-axis when comparing laps that re-cross start/"
-        "finish at different positions."
+        "Distance along the track line from the finish node (m), "
+        "found by projecting the car onto the line: continuous, 0 at "
+        "the finish node and the lap length just before it. Ideal as "
+        "x-axis when comparing laps; it follows indexed_distance_m "
+        "within centimetres."
     ),
-    "track_z_m": "Track elevation at the current racing-line node (m).",
+    "track_z_m": (
+        "Height of the track line at the car's position (m), "
+        "interpolated between the two nodes around it."
+    ),
     "track_heading_rad": (
-        "Direction of the track centreline at this node (rad), "
-        "measured anticlockwise from world +X like "
-        "velocity_heading_rad (the car's heading channel is measured "
-        "from +Y instead). yaw_misalign_rad is the direction of "
-        "travel relative to it."
+        "Direction of the track line at the car's position (rad), "
+        "interpolated between nodes and measured anticlockwise from "
+        "world +X like velocity_heading_rad (the car's heading channel "
+        "is measured from +Y instead). yaw_misalign_rad is the "
+        "direction of travel relative to it."
     ),
     "track_curvature_1_per_m": (
-        "Signed racing-line curvature κ (1/m); + = left-hander, − = "
+        "Signed curvature κ of the track line at the car's position "
+        "(1/m), interpolated between nodes; + = left-hander, − = "
         "right-hander, ~0 = straight. The reciprocal gives the local "
         "corner radius."
     ),
     "track_radius_m": (
-        "Local corner radius R = 1/|κ| (m). Smaller radius = tighter "
-        "corner. Sets the upper-bound cornering speed via "
-        "v = sqrt(μ · g · R) for given grip."
+        "Local corner radius R = 1/|κ| (m), capped at 1,000 km on a "
+        "straight. Smaller radius = tighter corner. Sets the "
+        "upper-bound cornering speed via v = sqrt(μ · g · R) for given "
+        "grip."
     ),
     "track_slope_pct": (
-        "Track gradient (%) along the racing line. Positive = uphill. "
+        "Track gradient (%) at the car's position: rise over "
+        "horizontal distance along the track line. Positive = uphill. "
         "Used together with accel_long_mps2 to remove slope effects."
     ),
     "track_width_m": (
-        "Width of the AI drive corridor (m) at this node — the usable racing surface."
+        "Width of the AI drive corridor (m) at the car's position — "
+        "the usable racing surface, interpolated between nodes."
     ),
     "track_offset_m": (
-        "Lateral offset (m) of the car from the track centre-line. "
-        "Compare it with track_width_m to see if you are clipping the "
-        "apex, running wide or going off."
+        "Lateral position of the car (m): perpendicular distance from "
+        "the track line, positive to the right of the direction of "
+        "travel and negative to the left. Compare it between laps to "
+        "see where you use more road; the corridor is track_width_m "
+        "wide but the line is not always in its middle."
     ),
     "segment_kind": (
         "Categorical tag for the current track segment: straight | "
@@ -897,7 +911,8 @@ _INTERP_BY_COLUMN: dict[str, str] = {
     ),
     "segment_id": (
         "Integer ID of the current segment (straight or corner). "
-        "Lets you aggregate metrics per corner across laps and "
+        "Segment 0 contains the finish line, so it covers both ends of "
+        "a lap. Lets you aggregate metrics per corner across laps and "
         "stints."
     ),
     # -------- Aids / dashboard lights (OutGauge ShowLights bits) --------

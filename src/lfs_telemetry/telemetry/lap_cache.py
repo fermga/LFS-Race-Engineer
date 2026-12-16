@@ -139,7 +139,14 @@ def _code_token() -> str:
         return f"{info.version}+{info.commit}"
     parts = [__version__]
     here = Path(__file__).resolve().parent
-    for rel in ("derived.py", "observables.py", "frames.py", "track/loader.py", "channels.py"):
+    for rel in (
+        "derived.py",
+        "observables.py",
+        "frames.py",
+        "channels.py",
+        "track/loader.py",
+        "track/projection.py",
+    ):
         try:
             st = (here / rel).stat()
         except OSError:

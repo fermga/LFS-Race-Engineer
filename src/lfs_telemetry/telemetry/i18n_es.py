@@ -1001,8 +1001,8 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " deriva del propio coche mira beta_deg."
     ),
     "yaw_misalign_rad": (
-        "Dirección de marcha menos la dirección de la pista en el nodo"
-        " más cercano del eje (rad), acotada a ±π. Positivo = el coche"
+        "Dirección de marcha menos la dirección de la línea de pista en"
+        " la posición del coche (rad), acotada a ±π. Positivo = el coche"
         " se mueve hacia la izquierda de la dirección de la pista,"
         " negativo = hacia la derecha; pasa por cero al cruzar de un"
         " lado a otro de la calzada entre entrada, ápice y salida."
@@ -1011,44 +1011,57 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
     ),
     # -------- Geometría de pista (racing_lines/<TRACK>_racing.csv) --------
     "track_node": (
-        "Índice del nodo más cercano de la trazada. Entero discreto;"
-        " útil como clave de unión pero no como eje Y."
+        "Fila más cercana de la tabla de pista, contada desde el nodo"
+        " de meta (fila 0); no es el identificador de nodo que usa LFS"
+        " en sus archivos. Entero discreto; útil como clave de unión"
+        " pero no como eje Y."
     ),
     "track_s_m": (
-        "Distancia de arco a lo largo de la trazada (m). Monótona,"
-        " ideal como eje X cuando se comparan vueltas que cruzan la"
-        " línea en posiciones distintas."
+        "Distancia a lo largo de la línea de pista desde el nodo de"
+        " meta (m), obtenida proyectando el coche sobre la línea:"
+        " continua, 0 en el nodo de meta y la longitud de la vuelta"
+        " justo antes de él. Ideal como eje X al comparar vueltas;"
+        " coincide con indexed_distance_m con un margen de centímetros."
     ),
-    "track_z_m": ("Elevación de la pista en el nodo actual de la trazada (m)."),
+    "track_z_m": (
+        "Altura de la línea de pista en la posición del coche (m),"
+        " interpolada entre los dos nodos que lo rodean."
+    ),
     "track_heading_rad": (
-        "Dirección del eje de la pista en este nodo (rad), medida en"
-        " sentido antihorario desde +X del mundo, igual que"
-        " velocity_heading_rad (el canal heading del coche se mide"
-        " desde +Y). yaw_misalign_rad es la dirección de marcha"
-        " respecto a ella."
+        "Dirección de la línea de pista en la posición del coche (rad),"
+        " interpolada entre nodos y medida en sentido antihorario desde"
+        " +X del mundo, igual que velocity_heading_rad (el canal heading"
+        " del coche se mide desde +Y). yaw_misalign_rad es la dirección"
+        " de marcha respecto a ella."
     ),
     "track_curvature_1_per_m": (
-        "Curvatura con signo de la trazada κ (1/m); + = curva a"
-        " izquierdas, − = a derechas, ~0 = recta. Su recíproco da"
-        " el radio local de la curva."
+        "Curvatura con signo κ de la línea de pista en la posición del"
+        " coche (1/m), interpolada entre nodos; + = curva a izquierdas,"
+        " − = a derechas, ~0 = recta. Su recíproco da el radio local de"
+        " la curva."
     ),
     "track_radius_m": (
-        "Radio local de curva R = 1/|κ| (m). Menor radio = curva más"
-        " cerrada. Acota la velocidad máxima de paso por curva vía"
-        " v = sqrt(μ · g · R) para un agarre dado."
+        "Radio local de curva R = 1/|κ| (m), limitado a 1 000 km en"
+        " recta. Menor radio = curva más cerrada. Acota la velocidad"
+        " máxima de paso por curva vía v = sqrt(μ · g · R) para un"
+        " agarre dado."
     ),
     "track_slope_pct": (
-        "Pendiente de la pista (%) a lo largo de la trazada."
+        "Pendiente de la pista (%) en la posición del coche: desnivel"
+        " entre distancia horizontal a lo largo de la línea de pista."
         " Positivo = cuesta arriba. Se usa junto con accel_long_mps2"
         " para eliminar el efecto de la pendiente."
     ),
     "track_width_m": (
-        "Ancho del corredor de conducción de la IA (m) en este nodo — el asfalto utilizable."
+        "Ancho del corredor de conducción de la IA (m) en la posición"
+        " del coche — el asfalto utilizable, interpolado entre nodos."
     ),
     "track_offset_m": (
-        "Offset lateral (m) del coche respecto al eje de la pista."
-        " Compáralo con track_width_m para ver si estás clavando"
-        " ápice, abriendo o saliéndote."
+        "Posición lateral del coche (m): distancia perpendicular a la"
+        " línea de pista, positiva a la derecha del sentido de marcha y"
+        " negativa a la izquierda. Compárala entre vueltas para ver"
+        " dónde usas más pista; el corredor mide track_width_m de"
+        " ancho, pero la línea no siempre va por su centro."
     ),
     "segment_kind": (
         "Etiqueta categórica del segmento de pista actual: recta |"
@@ -1056,8 +1069,10 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " tipo de segmento."
     ),
     "segment_id": (
-        "ID entero del segmento actual (recta o curva). Permite"
-        " agregar métricas por curva entre vueltas y stints."
+        "ID entero del segmento actual (recta o curva). El segmento 0"
+        " contiene la línea de meta, así que abarca los dos extremos de"
+        " la vuelta. Permite agregar métricas por curva entre vueltas y"
+        " stints."
     ),
     # -------- Ayudas / testigos del salpicadero (bits ShowLights de OutGauge) --------
     "dl_tc_active": (
