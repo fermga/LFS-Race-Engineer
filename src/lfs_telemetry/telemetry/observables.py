@@ -20,11 +20,13 @@ downstream analysis layers can consume corner observables uniformly.
 
 from __future__ import annotations
 
-import json
+import contextlib
+import logging
+import math
 import os
 import struct
 import threading
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -32,10 +34,17 @@ from typing import TYPE_CHECKING
 import numpy as np
 import pandas as pd
 
+from .. import user_dirs
 from .constants import GRAVITY
 from .frames import world_to_car
 from .live import TelemetrySample
 from .protocol.packets import WHEEL_ORDER, WHEEL_ORDER_CANON
+
+if TYPE_CHECKING:  # pragma: no cover
+    from .car_calibration import CarsFile
+    from .car_info_bin import CarInfoBin
+
+logger = logging.getLogger(__name__)
 
 # Canonical UI/engineering wheel order (FL, FR, RL, RR). Re-exported from
 # ``protocol.packets.WHEEL_ORDER_CANON`` for back-compat with the historical
@@ -305,15 +314,16 @@ _CAR_SPECS: dict[str, dict[str, float | str]] = {
 class CarSpec:
     """Static car parameters used to map global telemetry to per-corner load.
 
-    Defaults are tuned for an LFS *Formula* class (FOX/FO8). The mass split
-    and CG height are quasi-canonical; tweak per car for higher fidelity.
+    The defaults describe a generic single-seater (about a FOX). They are
+    what a car nobody knows gets, field by field: see
+    :func:`resolve_car_spec` for where the values of a known car come from.
     """
 
-    mass_kg: float = 600.0  # incl. driver, full tank
+    mass_kg: float = 600.0  # the car with its driver
     wheelbase_m: float = 2.55
     track_front_m: float = 1.50
     track_rear_m: float = 1.40
-    cg_height_m: float = 0.30
+    cg_height_m: float = 0.30  # above the ground
     weight_dist_front: float = 0.42  # fraction of static load on front axle
     driven: str = "RWD"  # "RWD" | "FWD" | "AWD"
     mu_lat: float = 1.40  # peak lateral tyre coefficient at v=0
@@ -351,180 +361,334 @@ class CarSpec:
         return {"FL": front, "FR": front, "RL": rear, "RR": rear}
 
 
-def car_spec_for(car_name: str | None) -> CarSpec:
-    """Return a :class:`CarSpec` tuned for the given LFS car short name.
+# ---------------------------------------------------------------------------
+# Where a car's values come from: one resolver, four layers
+# ---------------------------------------------------------------------------
 
-    Resolution order:
+LAYER_DEFAULT = "default"
+LAYER_STOCK = "stock"
+LAYER_CAR_INFO = "car_info"
+LAYER_USER = "user"
+LAYER_CALIBRATION = "calibration"
+#: The layers in the order they are applied: each one replaces, field by
+#: field, what the ones before it said.
+CAR_DATA_LAYERS: tuple[str, ...] = (LAYER_STOCK, LAYER_CAR_INFO, LAYER_USER, LAYER_CALIBRATION)
 
-    1. User registry at ``$LFS_TELEMETRY_CARS_JSON`` or ``./config/cars.json``
-       (entries here override or extend the built-in table — useful for
-       mod cars whose ``.vob`` files are encrypted and not parseable).
-    2. Official ``<car>_CAR_info.bin`` exported by LFS, located under
-       ``$LFS_TELEMETRY_CAR_INFO_DIR`` (or ``./assets/source/`` /
-       ``./assets/source/cars/`` as last-resort defaults). This is the
-       ground truth for mass / wheelbase / track / CG / drivetrain.
-    3. Built-in ``_CAR_SPECS`` table for the official 20 LFS cars.
-    4. Generic FOX-class defaults if nothing is found.
+_SPEC_FIELDS: tuple[str, ...] = tuple(CarSpec.__dataclass_fields__)
+
+# Accepted range of each numeric field (inclusive). Wide enough for a kart
+# and a truck, narrow enough to stop a value in the wrong unit (grams,
+# millimetres, percent) or a NaN from reaching the physics.
+_FIELD_RANGES: dict[str, tuple[float, float]] = {
+    "mass_kg": (50.0, 5000.0),
+    "wheelbase_m": (0.3, 6.0),
+    "track_front_m": (0.0, 3.5),  # 0 for a single front wheel
+    "track_rear_m": (0.0, 3.5),
+    "cg_height_m": (0.02, 2.0),
+    "weight_dist_front": (0.05, 0.95),
+    "mu_lat": (0.1, 5.0),
+    "mu_long": (0.1, 5.0),
+    "mu_lat_aero_k": (0.0, 0.01),
+    "g": (1.0, 30.0),
+    "steer_torque_ref_nm": (1.0, 5000.0),
+}
+_DRIVEN_VALUES = ("RWD", "FWD", "AWD")
+
+
+def car_key(car: object) -> str:
+    """Key under which a car is looked up: its id as text, trimmed, upper case.
+
+    A car id is text even when it looks like a number: mods are known by
+    six hexadecimal characters, so ``012345`` and ``12e345`` are valid ids
+    and are never turned into 12345 or into infinity. Lookups use the
+    whole key: ``BF1ABC`` is not a BF1.
     """
-    if not car_name:
-        return CarSpec()
-    key = car_name.strip().upper()
-    user = _load_user_registry()
-    data = user.get(key) or user.get(key[:4]) or user.get(key[:3])
-    if data is None:
-        bin_kwargs = _load_car_info_bin_kwargs(key)
-        if bin_kwargs is not None:
-            data = bin_kwargs
-    if data is None:
-        data = _CAR_SPECS.get(key[:4]) or _CAR_SPECS.get(key[:3])
-    if data is None:
-        return CarSpec()
-    # Filter to known fields so unknown JSON keys don't blow up the dataclass.
-    known = set(CarSpec.__dataclass_fields__)
-    clean = {k: v for k, v in data.items() if k in known}
-    return CarSpec(**clean)  # type: ignore[arg-type]
+    if car is None:
+        return ""
+    return str(car).strip().upper()
 
 
-_CAR_INFO_BIN_CACHE: dict[str, dict | None] = {}
-if TYPE_CHECKING:  # pragma: no cover
-    from .car_info_bin import CarInfoBin
-_CAR_INFO_BIN_FULL_CACHE: dict[str, CarInfoBin | None] = {}
-_PACKAGE_ROOT = Path(__file__).resolve().parents[3]
+def validate_spec_fields(
+    raw: Mapping[str, object], where: str
+) -> tuple[dict[str, float | str], list[str]]:
+    """Keep the entries of ``raw`` that are usable :class:`CarSpec` values.
 
-# Guards module-level caches (_CAR_INFO_BIN_CACHE, _CAR_INFO_BIN_FULL_CACHE,
-# _REGISTRY_CACHE, _REGISTRY_PATH_CACHE). Live capture and Studio UI run on
-# different threads, both of which can trigger registry lookups; the lock
-# turns the check-then-fill pattern into a critical section. Reentrant so
-# _load_car_info_bin_kwargs can call load_car_info_bin_for under the same
-# lock without deadlocking.
+    Returns ``(fields, problems)``: the accepted fields, and one sentence
+    for each value that was refused (wrong type, out of range, not
+    finite), starting with ``where``. Names that are not fields of
+    :class:`CarSpec` are ignored here; a ``null`` means "not given".
+    """
+    fields: dict[str, float | str] = {}
+    problems: list[str] = []
+    for name in _SPEC_FIELDS:
+        if name not in raw:
+            continue
+        value = raw[name]
+        if value is None:
+            continue
+        if name == "driven":
+            text = value.strip().upper() if isinstance(value, str) else ""
+            if text in _DRIVEN_VALUES:
+                fields[name] = text
+            else:
+                problems.append(f"{where}: driven={value!r} is not one of RWD, FWD, AWD")
+            continue
+        low, high = _FIELD_RANGES[name]
+        number = (
+            float(value) if isinstance(value, int | float) and not isinstance(value, bool) else None
+        )
+        if number is None or not math.isfinite(number) or not low <= number <= high:
+            problems.append(
+                f"{where}: {name}={value!r} is not a number between {low:g} and {high:g}"
+            )
+            continue
+        fields[name] = number
+    return fields, problems
+
+
+@dataclass(frozen=True)
+class ResolvedCarSpec:
+    """The values in use for a car and the layer each one came from."""
+
+    car: str
+    spec: CarSpec
+    #: Field name -> one of :data:`CAR_DATA_LAYERS`, or ``"default"`` for a
+    #: field no layer knows (the generic value of :class:`CarSpec`).
+    sources: dict[str, str]
+
+    @property
+    def known(self) -> bool:
+        """Whether any layer knows this car at all."""
+        return any(source != LAYER_DEFAULT for source in self.sources.values())
+
+
+def resolve_car_spec(car: object, *, cars: CarsFile | None = None) -> ResolvedCarSpec:
+    """Put together the :class:`CarSpec` of ``car`` from every source.
+
+    There is one way a car gets its values. Four layers are applied in
+    this order, and each one only replaces the fields it actually has:
+
+    1. ``stock``: the built-in table of the 20 LFS cars
+       (:data:`_CAR_SPECS`).
+    2. ``car_info``: the ``CAR_info.bin`` LFS exports from its garage,
+       found in the LFS folder or in the user data folder
+       (:func:`car_info_folders`). Mass, wheelbase, track widths, height
+       of the centre of gravity, weight distribution and driven wheels.
+    3. ``user``: the entry of the car in the user's ``cars.json``
+       (:func:`lfs_telemetry.user_dirs.cars_json_path`), with whatever
+       fields the user wrote.
+    4. ``calibration``: what ``lfs-telemetry calibrate`` measured on the
+       car, stored in the same file.
+
+    So a ``cars.json`` entry with only ``mu_lat`` changes only ``mu_lat``,
+    and a calibration (mass, weight distribution) keeps the geometry and
+    the grip of the layers below. A field no layer has keeps the generic
+    default of :class:`CarSpec` and is reported as ``"default"``.
+
+    The car is matched by its exact id (:func:`car_key`) in every layer.
+    Nothing here raises for bad data: an unreadable or wrong value is
+    logged and that value, or that layer, is left out.
+
+    ``cars`` replaces the user's ``cars.json`` (a store at another path,
+    or one with unsaved calibrations).
+    """
+    from .car_calibration import read_cars_file  # car_calibration imports this module
+
+    key = car_key(car)
+    if cars is None:
+        cars = read_cars_file()
+    layers: list[tuple[str, Mapping[str, float | str]]] = []
+    if key:
+        layers.append((LAYER_STOCK, _CAR_SPECS.get(key, {})))
+        layers.append((LAYER_CAR_INFO, _car_info_fields(key)))
+        layers.append((LAYER_USER, cars.user.get(key, {})))
+        calibration = cars.calibrations.get(key)
+        layers.append((LAYER_CALIBRATION, calibration.spec_fields() if calibration else {}))
+    values: dict[str, float | str] = {}
+    sources: dict[str, str] = dict.fromkeys(_SPEC_FIELDS, LAYER_DEFAULT)
+    for layer, layer_fields in layers:
+        for name, value in layer_fields.items():
+            values[name] = value
+            sources[name] = layer
+    return ResolvedCarSpec(car=key, spec=CarSpec(**values), sources=sources)  # type: ignore[arg-type]
+
+
+def car_spec_for(car_name: str | None) -> CarSpec:
+    """Return the :class:`CarSpec` in use for the given LFS car id.
+
+    Shorthand for ``resolve_car_spec(car_name).spec``: the built-in table,
+    then the car's ``CAR_info.bin``, then the user's ``cars.json``, then
+    the calibration, field by field. A car nobody knows gets the generic
+    defaults of :class:`CarSpec`.
+    """
+    return resolve_car_spec(car_name).spec
+
+
+# --- CAR_info.bin: where the exports are looked for ------------------------
+
+# Guards the module-level caches below. Laps are loaded on worker threads
+# while the GUI thread may be resolving a car too.
 _CACHE_LOCK = threading.RLock()
 
 
-def _asset_search_dirs(env_var: str, *subpath: str) -> list[Path]:
-    """Build the standard search path for asset files.
+@dataclass(frozen=True)
+class _CarInfoEntry:
+    path: Path
+    info: CarInfoBin
+    fields: dict[str, float | str]
 
-    Order: ``$env_var`` (if set) → ``./<subpath>`` → ``<package_root>/<subpath>``.
-    Thin wrapper around :func:`lfs_telemetry.app_paths.candidate_asset_dirs`.
+
+# Identity of the candidate files (path, mtime, size) -> what they hold.
+_CAR_INFO_CACHE: tuple[tuple[tuple[str, int, int], ...], dict[str, _CarInfoEntry]] | None = None
+# Identity of the settings file -> the LFS folder it names.
+_LFS_DIR_CACHE: tuple[tuple[str, int, int], Path | None] | None = None
+
+
+def _configured_lfs_dir() -> Path | None:
+    """The LFS folder chosen in the application (Tools > Configure LFS...).
+
+    Only the folder the user chose is used, never a guess: what a car
+    weighs must not depend on which folders happen to exist on the
+    machine. Without the Studio's settings there is no such folder.
     """
-    from ..app_paths import candidate_asset_dirs
-
-    return candidate_asset_dirs(*subpath, env_var=env_var)
-
-
-def _car_info_bin_search_dirs() -> list[Path]:
-    """Search dirs used to locate ``<key>_CAR_info.bin`` exports."""
-    search = _asset_search_dirs("LFS_TELEMETRY_CAR_INFO_DIR", "assets", "source", "cars")
-    # Fall back to the parent dir (assets/source) when the cars/ folder
-    # is absent — LFS exports may sit at either level.
-    search.extend([d.parent for d in list(search) if d.name == "cars"])
-    return search
-
-
-def _car_info_bin_candidates(key: str) -> tuple[str, ...]:
-    return (f"{key}_CAR_info.bin", f"{key[:4]}_CAR_info.bin", f"{key[:3]}_CAR_info.bin")
-
-
-def load_car_info_bin_for(key: str) -> CarInfoBin | None:
-    """Locate and parse ``<key>_CAR_info.bin``, returning the full record.
-
-    Mirrors :func:`_load_car_info_bin_kwargs` (same search path and
-    candidate filenames) but returns the entire :class:`CarInfoBin`
-    instead of just :class:`CarSpec` kwargs. Cached per ``key``.
-    """
-    key = (key or "").upper()
-    if not key:
-        return None
+    global _LFS_DIR_CACHE
+    settings_file = user_dirs.settings_path()
+    try:
+        stat = settings_file.stat()
+    except OSError:
+        return None  # no settings yet: nothing was chosen
+    ident = (str(settings_file), stat.st_mtime_ns, stat.st_size)
     with _CACHE_LOCK:
-        if key in _CAR_INFO_BIN_FULL_CACHE:
-            return _CAR_INFO_BIN_FULL_CACHE[key]
-        from .car_info_bin import parse_car_info_bin
+        if _LFS_DIR_CACHE is not None and _LFS_DIR_CACHE[0] == ident:
+            return _LFS_DIR_CACHE[1]
+    from .. import lfs_paths  # local: the settings need Qt, the telemetry core does not
 
-        for d in _car_info_bin_search_dirs():
-            for name in _car_info_bin_candidates(key):
-                p = d / name
-                if p.exists():
-                    try:
-                        info = parse_car_info_bin(p)
-                    except (OSError, ValueError, struct.error):
-                        continue
-                    _CAR_INFO_BIN_FULL_CACHE[key] = info
-                    return info
-        _CAR_INFO_BIN_FULL_CACHE[key] = None
-        return None
-
-
-def _load_car_info_bin_kwargs(key: str) -> dict | None:
-    """Locate ``<key>_CAR_info.bin`` and return CarSpec kwargs, or None.
-
-    Cached per ``key`` so repeated lookups are O(1). Use
-    :func:`reload_car_registry` to clear.
-    """
-    if key in _CAR_INFO_BIN_CACHE:
-        return _CAR_INFO_BIN_CACHE[key]
+    folder: Path | None = None
+    with contextlib.suppress(Exception):
+        folder = lfs_paths.get_lfs_dir()
     with _CACHE_LOCK:
-        if key in _CAR_INFO_BIN_CACHE:
-            return _CAR_INFO_BIN_CACHE[key]
-        info = load_car_info_bin_for(key)
-        if info is None:
-            _CAR_INFO_BIN_CACHE[key] = None
-            return None
-        kwargs = info.to_car_spec_kwargs()
-        _CAR_INFO_BIN_CACHE[key] = kwargs
-        return kwargs
-
-
-_REGISTRY_CACHE: dict[str, dict[str, float | str]] | None = None
-_REGISTRY_PATH_CACHE: Path | None = None
-
-
-def _load_user_registry() -> dict[str, dict[str, float | str]]:
-    """Load and cache the user JSON registry, if present.
-
-    Resolves the path from ``$LFS_TELEMETRY_CARS_JSON``, falling back to
-    ``<cwd>/config/cars.json`` and ``<package>/config/cars.json``.
-    """
-    global _REGISTRY_CACHE, _REGISTRY_PATH_CACHE
-    # Same env→cwd→package fallback order as _car_info_bin_search_dirs,
-    # but the env var is treated as a direct file path (not a dir).
-    candidates = _asset_search_dirs("LFS_TELEMETRY_CARS_JSON", "config", "cars.json")
-    path = next((p for p in candidates if p.exists()), None)
-    with _CACHE_LOCK:
-        if path != _REGISTRY_PATH_CACHE:
-            _REGISTRY_CACHE = None
-            _REGISTRY_PATH_CACHE = path
-        if _REGISTRY_CACHE is not None:
-            return _REGISTRY_CACHE
-        if path is None:
-            _REGISTRY_CACHE = {}
-            return _REGISTRY_CACHE
-        try:
-            with path.open("r", encoding="utf-8") as fh:
-                blob = json.load(fh)
-            cars = blob.get("cars", {}) if isinstance(blob, dict) else {}
-            _REGISTRY_CACHE = {str(k).upper(): v for k, v in cars.items() if isinstance(v, dict)}
-        except (OSError, json.JSONDecodeError):
-            _REGISTRY_CACHE = {}
-        return _REGISTRY_CACHE
-
-
-def reload_car_registry() -> None:
-    """Force the user registry to be re-read on the next lookup."""
-    global _REGISTRY_CACHE, _REGISTRY_PATH_CACHE
-    with _CACHE_LOCK:
-        _REGISTRY_CACHE = None
-        _REGISTRY_PATH_CACHE = None
-        _CAR_INFO_BIN_CACHE.clear()
-        _CAR_INFO_BIN_FULL_CACHE.clear()
+        _LFS_DIR_CACHE = (ident, folder)
+    return folder
 
 
 def user_car_info_bin_dir() -> Path:
-    """Return the writable directory where imported ``*_CAR_info.bin``
-    files are kept. Honours ``$LFS_TELEMETRY_CAR_INFO_DIR`` when set so
-    advanced users can keep the library outside the install folder."""
-    env = os.environ.get("LFS_TELEMETRY_CAR_INFO_DIR")
-    if env:
-        return Path(env)
-    return Path.cwd() / "assets" / "source" / "cars"
+    """Folder in the user data folder for copies of ``CAR_info.bin`` files.
+
+    For exports that are not in the LFS folder of this machine (LFS runs
+    on another computer, a file someone sent). Not created here.
+    """
+    return user_dirs.data_dir() / "car_info"
+
+
+def car_info_folders() -> list[Path]:
+    """Folders searched for ``CAR_info.bin`` exports, in order of preference.
+
+    The LFS folder first (``data`` and ``data/raf``, where LFS keeps what
+    it writes for analysis tools): that is the car as it is set up now.
+    Then :func:`user_car_info_bin_dir`. Never the application's own
+    install folder or the current directory.
+    """
+    folders: list[Path] = []
+    lfs_dir = _configured_lfs_dir()
+    if lfs_dir is not None:
+        folders += [lfs_dir / "data", lfs_dir / "data" / "raf"]
+    folders.append(user_car_info_bin_dir())
+    return folders
+
+
+def _car_info_key(path: Path, info: CarInfoBin) -> str:
+    """Car id a ``CAR_info.bin`` file is about.
+
+    From the file name when it carries one (``XFG_CAR_info.bin``,
+    ``XFG_info.bin``), otherwise from the short name stored inside the
+    file (a plain ``CAR_info.bin``).
+    """
+    stem = path.stem.upper()
+    name = ""
+    for suffix in ("_CAR_INFO", "_INFO"):
+        if stem.endswith(suffix):
+            name = stem[: -len(suffix)]
+            break
+    if name in ("", "CAR"):
+        name = info.short_name
+    return car_key(name)
+
+
+def _car_info_index() -> dict[str, _CarInfoEntry]:
+    """Every readable ``CAR_info.bin`` of :func:`car_info_folders`, by car id.
+
+    Listing three small folders costs well under a millisecond, so it is
+    done on every lookup and the files are parsed again only when one of
+    them changed: an export made while the application runs is picked up
+    by the next lap that is loaded.
+    """
+    global _CAR_INFO_CACHE
+    from .car_info_bin import parse_car_info_bin
+
+    candidates: list[tuple[str, int, int]] = []
+    for folder in car_info_folders():
+        try:
+            with os.scandir(folder) as entries:
+                found = sorted(
+                    (e for e in entries if e.name.lower().endswith("info.bin") and e.is_file()),
+                    key=lambda e: e.name.lower(),
+                )
+                for entry in found:
+                    stat = entry.stat()
+                    candidates.append((entry.path, stat.st_mtime_ns, stat.st_size))
+        except OSError:
+            continue  # the folder is not there
+    ident = tuple(candidates)
+    with _CACHE_LOCK:
+        if _CAR_INFO_CACHE is not None and _CAR_INFO_CACHE[0] == ident:
+            return _CAR_INFO_CACHE[1]
+    index: dict[str, _CarInfoEntry] = {}
+    for file_name, _mtime, _size in candidates:
+        path = Path(file_name)
+        try:
+            info = parse_car_info_bin(path)
+        except (OSError, ValueError, struct.error) as exc:
+            logger.warning("ignoring %s: not a readable CAR_info.bin (%s)", path, exc)
+            continue
+        key = _car_info_key(path, info)
+        if not key or key in index:
+            continue  # an earlier folder already has this car
+        fields, problems = validate_spec_fields(info.to_car_spec_kwargs(), str(path))
+        for problem in problems:
+            logger.warning("%s; the value is ignored", problem)
+        index[key] = _CarInfoEntry(path=path, info=info, fields=fields)
+    with _CACHE_LOCK:
+        _CAR_INFO_CACHE = (ident, index)
+    return index
+
+
+def _car_info_fields(key: str) -> dict[str, float | str]:
+    entry = _car_info_index().get(key)
+    return entry.fields if entry is not None else {}
+
+
+def load_car_info_bin_for(key: str) -> CarInfoBin | None:
+    """Return the parsed ``CAR_info.bin`` of the car ``key``, if there is one.
+
+    Looked up by the exact car id in :func:`car_info_folders`.
+    """
+    entry = _car_info_index().get(car_key(key))
+    return entry.info if entry is not None else None
+
+
+def reload_car_registry() -> None:
+    """Forget everything cached about car data files.
+
+    Not needed in normal use: ``cars.json`` and the ``CAR_info.bin`` files
+    are read again whenever they change on disk.
+    """
+    global _CAR_INFO_CACHE, _LFS_DIR_CACHE
+    from .car_calibration import forget_cars_files
+
+    with _CACHE_LOCK:
+        _CAR_INFO_CACHE = None
+        _LFS_DIR_CACHE = None
+    forget_cars_files()
 
 
 def import_car_info_bin(
@@ -532,12 +696,12 @@ def import_car_info_bin(
     *,
     target_key: str | None = None,
 ) -> tuple[Path, CarInfoBin]:
-    """Validate and copy a user-chosen ``CAR_info.bin`` into the search path.
+    """Validate a ``CAR_info.bin`` and copy it into the user data folder.
 
     The file is parsed first to make sure it really is a CAR_info.bin
     export; on success it is copied into :func:`user_car_info_bin_dir`
-    under the canonical ``<key>_CAR_info.bin`` filename, the per-key
-    caches are cleared, and ``(destination_path, parsed)`` is returned.
+    under the canonical ``<key>_CAR_info.bin`` filename and
+    ``(destination_path, parsed)`` is returned.
 
     Parameters
     ----------
@@ -555,13 +719,7 @@ def import_car_info_bin(
     if not src.is_file():
         raise FileNotFoundError(f"{src} does not exist")
     info = parse_car_info_bin(src)
-    key = (target_key or "").upper().strip()
-    if not key:
-        stem = src.stem.upper()
-        if stem.endswith("_CAR_INFO"):
-            key = stem[: -len("_CAR_INFO")]
-        else:
-            key = (info.short_name or "").upper().strip()
+    key = car_key(target_key) or _car_info_key(src, info)
     if not key:
         raise ValueError("Could not infer car short name; pass target_key explicitly.")
     dst_dir = user_car_info_bin_dir()
@@ -572,20 +730,16 @@ def import_car_info_bin(
     import shutil
 
     shutil.copyfile(src, dst)
-    with _CACHE_LOCK:
-        _CAR_INFO_BIN_CACHE.pop(key, None)
-        _CAR_INFO_BIN_FULL_CACHE.pop(key, None)
     return dst, info
 
 
 def import_car_info_bins_from_lfs(
     lfs_dir: Path,
 ) -> tuple[list[tuple[str, Path]], list[tuple[Path, str]]]:
-    """Bulk-import every ``*_CAR_info.bin`` from an LFS install.
+    """Copy every ``*_CAR_info.bin`` of an LFS install into the user data folder.
 
-    Scans ``<lfs_dir>/data`` for files written by LFS Programmer Mode
-    (``Save CAR_info.bin``) and copies each one into the writable
-    library returned by :func:`user_car_info_bin_dir`.
+    Only needed to keep copies: the exports of the configured LFS folder
+    are read where they are (:func:`car_info_folders`).
 
     Returns ``(imported, failed)`` where ``imported`` is a list of
     ``(car_key, destination_path)`` for successful copies and

@@ -13,12 +13,12 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from lfs_telemetry import user_dirs
 from lfs_telemetry.telemetry import (
     LapTelemetry,
     StintTelemetry,
     channel_info,
     enrich_dataframe,
-    observables,
 )
 from lfs_telemetry.telemetry.derived import FFB_REFERENCE_PERCENTILE, steer_torque_reference_nm
 from lfs_telemetry.telemetry.observables import CarSpec, car_spec_for
@@ -120,19 +120,17 @@ def test_registry_name_units_and_text_agree():
     assert "referencia" in info.tooltip_html(language="es")
 
 
-def test_cars_json_can_set_the_reference(tmp_path, monkeypatch):
-    registry = tmp_path / "cars.json"
+def test_cars_json_can_set_the_reference():
+    # The user's cars.json lives in the data folder (one per test here).
+    registry = user_dirs.cars_json_path()
+    registry.parent.mkdir(parents=True, exist_ok=True)
     registry.write_text(
-        json.dumps({"cars": {"XFG": {"mass_kg": 975.0, "steer_torque_ref_nm": 160.0}}}),
+        json.dumps({"cars": {"XFG": {"steer_torque_ref_nm": 160.0}}}),
         encoding="utf-8",
     )
-    monkeypatch.setenv("LFS_TELEMETRY_CARS_JSON", str(registry))
-    observables.reload_car_registry()
-    try:
-        assert car_spec_for("XFG").steer_torque_ref_nm == 160.0
-    finally:
-        monkeypatch.delenv("LFS_TELEMETRY_CARS_JSON")
-        observables.reload_car_registry()
+
+    assert car_spec_for("XFG").steer_torque_ref_nm == 160.0
+    assert car_spec_for("FBM").steer_torque_ref_nm is None
 
 
 def test_real_lap_ffb_load_is_a_ratio():

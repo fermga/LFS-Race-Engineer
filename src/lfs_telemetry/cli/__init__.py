@@ -138,10 +138,12 @@ def main(argv: list[str] | None = None) -> int:
         "--store",
         type=Path,
         default=None,
-        help="custom JSON store path (default ~/.lfs-telemetry/cars.json)",
+        help="another cars.json to read and write (default: cars.json in the user data folder)",
     )
     p_cal.add_argument(
-        "--show", action="store_true", help="just print existing store contents and exit"
+        "--show",
+        action="store_true",
+        help="print the cars of the store, with every value in use and where it comes from, and exit",
     )
 
     p_res = sub.add_parser(

@@ -1,43 +1,79 @@
-"""Auto-calibrate per-car physical specs from live LFS telemetry.
+"""The user's ``cars.json``: hand-written car values and measured calibrations.
 
-When the car is at rest on a flat surface, the four vertical wheel loads sum
-to ``mass·g`` and the front/rear ratio yields ``weight_dist_front`` directly.
-This works for *any* car including paid-content mods, because OutSim Mode 2
-emits the per-wheel vertical load regardless of the car model.
+One file in the user data folder
+(:func:`lfs_telemetry.user_dirs.cars_json_path`) holds everything the user
+has to say about cars. It is the third and fourth layer of
+:func:`lfs_telemetry.telemetry.observables.resolve_car_spec`::
 
-Calibrations are persisted to a small JSON store keyed by the OutGauge ``car``
-field (which is the LFS short name for stock cars and the mod ID for mods).
-At observe-time, we prefer (1) a saved calibration, (2) the bundled
-``_CAR_SPECS`` defaults, (3) generic Formula-class defaults.
+    {
+      "version": 2,
+      "cars": {
+        "XFG": {
+          "mu_lat": 1.02,                  <- typed by the user: any CarSpec field
+          "calibration": {                 <- written by `lfs-telemetry calibrate`
+            "mass_kg": 1029.4,
+            "weight_dist_front": 0.604,
+            "left_fraction": 0.501,
+            "sample_count": 100,
+            "sum_load_n": 10095.0,
+            "front_fraction": 0.604
+          }
+        }
+      }
+    }
+
+Keys under ``cars`` are car ids as LFS reports them (``XFG``, or the six
+characters of a mod), compared as text and without regard to case. A key
+that starts with ``_`` is ignored, which is how an example entry is kept
+switched off.
+
+Calibration
+-----------
+When the car is at rest on a flat surface, the four vertical wheel loads
+sum to ``mass·g`` and the front/rear ratio yields ``weight_dist_front``
+directly. This works for *any* car including mods, because OutSim with
+the wheel option sends the per-wheel vertical load regardless of the car
+model. :class:`RestCalibrator` detects the rest window and
+:class:`CarSpecStore` writes the result into the car's ``calibration``
+block, leaving everything else in the file as it was.
+
+The file is the user's
+----------------------
+It is read tolerantly (UTF-8 with or without a byte-order mark; a wrong
+value costs that value, not the file) and never raises into the analysis.
+A file that cannot be read at all is reported, left exactly as it is and
+**never overwritten**: :meth:`CarSpecStore.save` refuses with
+:class:`CarStoreUnreadableError` until the user has repaired or moved it.
+
+Files written by versions up to 0.5.x (``"version": 1``, one calibration
+record per car) are understood and rewritten in the layout above the next
+time a calibration is saved.
 """
 
 from __future__ import annotations
 
+import copy
 import json
 import logging
+import math
 import os
+import threading
 from collections import deque
-from collections.abc import Iterable
-from dataclasses import dataclass
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import Any
 
 from .. import user_dirs
 from .constants import GRAVITY
 from .live import TelemetrySample
-from .observables import _CAR_SPECS, CarSpec
+from .observables import CarSpec, car_key, resolve_car_spec, validate_spec_fields
 
 _LOG = logging.getLogger(__name__)
 
-# Defaults for unknown classes — wheelbase / track / CG cannot be observed
-# from telemetry, so we keep generic Formula values. mass + weight_dist
-# are overwritten by the rest-state measurement.
-_GENERIC_FALLBACK = {
-    "wheelbase_m": 2.55,
-    "track_front_m": 1.50,
-    "track_rear_m": 1.40,
-    "cg_height_m": 0.30,
-    "driven": "RWD",
-}
+#: Layout written by this version (see the module docstring).
+STORE_VERSION = 2
+_CALIBRATION_KEY = "calibration"
 
 # Window of samples used to detect "at rest". 1 s @ 100 Hz.
 _REST_WINDOW = 100
@@ -50,13 +86,7 @@ _REST_INPUT = 0.15
 
 
 def default_store_path() -> Path:
-    """Return the JSON store location: ``cars.json`` in the user data folder.
-
-    ``LFS_TELEMETRY_CAR_STORE`` overrides it with an explicit file.
-    """
-    env = os.environ.get("LFS_TELEMETRY_CAR_STORE")
-    if env:
-        return Path(env).expanduser()
+    """Return the location of the user's ``cars.json``: the user data folder."""
     return user_dirs.cars_json_path()
 
 
@@ -65,8 +95,8 @@ class CarCalibration:
     """A measured calibration for one car id.
 
     ``car_id`` is the raw OutGauge car field (uppercased, stripped). For stock
-    cars this is the 4-letter short name (e.g. ``FBM``); for mods it's the
-    LFS mod id (typically 4-6 alphanumeric chars).
+    cars this is the 3-letter short name (e.g. ``FBM``); for mods it's the
+    LFS mod id (six hexadecimal characters), always kept as text.
     """
 
     car_id: str
@@ -102,9 +132,9 @@ class CarCalibration:
         return d
 
     @classmethod
-    def from_dict(cls, data: dict) -> CarCalibration:
+    def from_dict(cls, data: Mapping[str, Any]) -> CarCalibration:
         return cls(
-            car_id=str(data["car_id"]).upper(),
+            car_id=car_key(data["car_id"]),
             mass_kg=float(data["mass_kg"]),
             weight_dist_front=float(data["weight_dist_front"]),
             sample_count=int(data.get("sample_count", 0)),
@@ -119,104 +149,346 @@ class CarCalibration:
             mu_sample_count=int(data.get("mu_sample_count", 0)),
         )
 
-    def to_spec(self) -> CarSpec:
-        """Promote this calibration to a full :class:`CarSpec`.
+    @property
+    def has_rest_measurement(self) -> bool:
+        """Whether mass and weight distribution were measured (car at rest)."""
+        return self.sample_count > 0 and self.mass_kg > 0
 
-        Uses bundled ``_CAR_SPECS`` for geometry (wheelbase/track/CG) when
-        the car id is a known stock car, otherwise falls back to generic
-        Formula geometry. Mass and weight distribution come from the
-        measurement itself.
+    def _measured(self) -> dict[str, object]:
+        raw: dict[str, object] = {}
+        if self.has_rest_measurement:
+            raw["mass_kg"] = self.mass_kg
+            raw["weight_dist_front"] = self.weight_dist_front
+        for name in ("mu_lat", "mu_long", "mu_lat_aero_k"):
+            value = getattr(self, name)
+            if value is not None:
+                raw[name] = value
+        return raw
+
+    def spec_fields(self) -> dict[str, float | str]:
+        """The :class:`CarSpec` fields this calibration measured, and only those.
+
+        Mass and weight distribution when the car was measured at rest;
+        the grip coefficients when they were estimated. Geometry is never
+        part of a calibration: it keeps coming from the layers below. A
+        value outside the accepted range (see
+        :func:`~lfs_telemetry.telemetry.observables.validate_spec_fields`)
+        is left out.
         """
-        key = self.car_id[:4]
-        bundled = _CAR_SPECS.get(key, {})
-        merged = dict(_GENERIC_FALLBACK)
-        merged.update(
-            {
-                k: v
-                for k, v in bundled.items()
-                if k in {"wheelbase_m", "track_front_m", "track_rear_m", "cg_height_m", "driven"}
-            }
+        fields, _problems = validate_spec_fields(self._measured(), self.car_id)
+        if self.has_rest_measurement and not {"mass_kg", "weight_dist_front"} <= fields.keys():
+            # One measurement: an impossible mass discredits the split too.
+            fields.pop("mass_kg", None)
+            fields.pop("weight_dist_front", None)
+        return fields
+
+    def merged_over(self, older: CarCalibration | None) -> CarCalibration:
+        """This calibration, keeping from ``older`` what this one did not measure.
+
+        A new rest measurement must not wipe the grip estimated earlier,
+        and a grip estimate must not wipe the measured mass.
+        """
+        if older is None:
+            return self
+        merged = replace(self)
+        if not self.has_rest_measurement and older.has_rest_measurement:
+            merged.mass_kg = older.mass_kg
+            merged.weight_dist_front = older.weight_dist_front
+            merged.sample_count = older.sample_count
+            merged.sum_load_n = older.sum_load_n
+            merged.front_fraction = older.front_fraction
+            merged.left_fraction = older.left_fraction
+        if self.mu_lat is None and older.mu_lat is not None:
+            merged.mu_lat = older.mu_lat
+            merged.mu_lat_aero_k = older.mu_lat_aero_k
+        if self.mu_long is None and older.mu_long is not None:
+            merged.mu_long = older.mu_long
+        if not self.mu_sample_count:
+            merged.mu_sample_count = older.mu_sample_count
+        return merged
+
+    def to_spec(self) -> CarSpec:
+        """The :class:`CarSpec` of this car with this calibration applied.
+
+        The calibration is one layer of
+        :func:`~lfs_telemetry.telemetry.observables.resolve_car_spec`:
+        everything it did not measure comes from the layers below (the
+        stock table, a ``CAR_info.bin``, the user's ``cars.json``).
+        """
+        cars = read_cars_file()
+        calibrations = {**cars.calibrations, car_key(self.car_id): self}
+        return resolve_car_spec(self.car_id, cars=replace(cars, calibrations=calibrations)).spec
+
+
+# ---------------------------------------------------------------------------
+# Reading cars.json
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class CarsFile:
+    """What a ``cars.json`` says, after validation. Never the raw text."""
+
+    path: Path
+    #: Whether the file is there at all.
+    exists: bool = False
+    #: Why the file could not be used (``None``: it is fine, or absent).
+    #: A file with an error is never written to.
+    error: str | None = None
+    #: Car id -> the :class:`CarSpec` fields the user wrote for it.
+    user: dict[str, dict[str, float | str]] = field(default_factory=dict)
+    #: Car id -> what ``calibrate`` measured.
+    calibrations: dict[str, CarCalibration] = field(default_factory=dict)
+    #: Values and entries that were left out, one sentence each.
+    problems: tuple[str, ...] = ()
+    #: The JSON document as read, to write it back without losing anything.
+    document: dict[str, Any] | None = None
+
+
+def _parse_cars_document(path: Path, document: dict[str, Any]) -> CarsFile:
+    cars = document.get("cars", {})
+    if cars is None:
+        cars = {}
+    if not isinstance(cars, dict):
+        return CarsFile(path, exists=True, error='has a "cars" value that is not an object')
+    known = set(CarSpec.__dataclass_fields__) | {_CALIBRATION_KEY}
+    # Up to 0.5.x the tool wrote one calibration record per car, flat.
+    legacy = document.get("version") == 1
+    user: dict[str, dict[str, float | str]] = {}
+    calibrations: dict[str, CarCalibration] = {}
+    problems: list[str] = []
+    for raw_key, entry in cars.items():
+        if raw_key.startswith("_"):
+            continue  # switched off (the example entry, comments)
+        key = car_key(raw_key)
+        where = f"{path}: car {raw_key!r}"
+        if not key:
+            continue
+        if not isinstance(entry, dict):
+            problems.append(f"{where}: the entry is not an object and is ignored")
+            continue
+        record = entry if legacy else entry.get(_CALIBRATION_KEY)
+        if record is not None:
+            try:
+                if not isinstance(record, dict):
+                    raise TypeError("not an object")
+                calibration = CarCalibration.from_dict({**record, "car_id": key})
+            except KeyError as exc:
+                problems.append(f"{where}: the calibration has no {exc.args[0]} and is ignored")
+            except (TypeError, ValueError) as exc:
+                problems.append(f"{where}: the calibration is not usable and is ignored ({exc})")
+            else:
+                calibrations[key] = calibration
+                _fields, issues = validate_spec_fields(
+                    calibration._measured(), f"{where}: calibration"
+                )
+                problems.extend(f"{issue}; the value is ignored" for issue in issues)
+        if legacy:
+            continue
+        fields, issues = validate_spec_fields(entry, where)
+        problems.extend(f"{issue}; the value is ignored" for issue in issues)
+        unknown = sorted(k for k in entry if k not in known and not k.startswith("_"))
+        if unknown:
+            problems.append(f"{where}: unknown field(s) {', '.join(unknown)} ignored")
+        if fields:
+            user[key] = fields
+    return CarsFile(
+        path,
+        exists=True,
+        user=user,
+        calibrations=calibrations,
+        problems=tuple(problems),
+        document=document,
+    )
+
+
+def _load_cars_file(path: Path) -> CarsFile:
+    """Read and validate ``path``. Never raises."""
+    try:
+        raw = path.read_bytes()
+    except FileNotFoundError:
+        return CarsFile(path)
+    except OSError as exc:
+        return CarsFile(path, exists=True, error=f"cannot be opened ({exc})")
+    try:
+        # ``utf-8-sig``: Notepad puts a byte-order mark in front.
+        text = raw.decode("utf-8-sig")
+        # An empty file says nothing and has nothing to lose.
+        document = json.loads(text) if text.strip() else {}
+    except UnicodeDecodeError:
+        return CarsFile(path, exists=True, error="is not UTF-8 text")
+    except ValueError as exc:
+        return CarsFile(path, exists=True, error=f"is not valid JSON ({exc})")
+    if not isinstance(document, dict):
+        return CarsFile(path, exists=True, error="does not hold a JSON object")
+    return _parse_cars_document(path, document)
+
+
+_FILES_LOCK = threading.Lock()
+# path -> ((mtime_ns, size) or None when absent, parsed file)
+_FILES_CACHE: dict[str, tuple[tuple[int, int] | None, CarsFile]] = {}
+
+
+def read_cars_file(path: Path | None = None) -> CarsFile:
+    """Return what the ``cars.json`` at ``path`` says (default: the user's).
+
+    Never raises: a file that is missing gives an empty result, and one
+    that cannot be read gives an empty result with ``error`` set. The
+    file is parsed again only when it changed on disk, and what is wrong
+    with it is logged once each time it changes.
+    """
+    path = default_store_path() if path is None else Path(path)
+    try:
+        stat = path.stat()
+        ident: tuple[int, int] | None = (stat.st_mtime_ns, stat.st_size)
+    except OSError:
+        ident = None
+    key = str(path)
+    with _FILES_LOCK:
+        cached = _FILES_CACHE.get(key)
+    if cached is not None and cached[0] == ident:
+        return cached[1]
+    loaded = _load_cars_file(path)
+    if loaded.error is not None:
+        _LOG.warning(
+            "%s %s. It is ignored and left untouched: fix it or move it away.", path, loaded.error
         )
-        if self.mass_kg > 0:
-            merged["mass_kg"] = self.mass_kg
-        elif "mass_kg" in bundled:
-            merged["mass_kg"] = bundled["mass_kg"]
-        if self.sample_count > 0 or "weight_dist_front" not in bundled:
-            merged["weight_dist_front"] = (
-                self.weight_dist_front
-                if self.sample_count > 0
-                else bundled.get("weight_dist_front", 0.5)
-            )
-        else:
-            merged["weight_dist_front"] = bundled["weight_dist_front"]
-        if self.mu_lat is not None:
-            merged["mu_lat"] = self.mu_lat
-        if self.mu_long is not None:
-            merged["mu_long"] = self.mu_long
-        if self.mu_lat_aero_k is not None:
-            merged["mu_lat_aero_k"] = self.mu_lat_aero_k
-        return CarSpec(**merged)  # type: ignore[arg-type]
+    for problem in loaded.problems:
+        _LOG.warning("%s", problem)
+    with _FILES_LOCK:
+        _FILES_CACHE[key] = (ident, loaded)
+    return loaded
+
+
+def forget_cars_files() -> None:
+    """Drop the parsed copies kept by :func:`read_cars_file`."""
+    with _FILES_LOCK:
+        _FILES_CACHE.clear()
+
+
+class CarStoreUnreadableError(Exception):
+    """``cars.json`` exists but cannot be read, so nothing was written to it.
+
+    Saving would replace whatever the user has in that file with the one
+    car just calibrated. The file is left as it is; the user must repair
+    it (or move it away) and save again.
+    """
+
+    def __init__(self, path: Path, reason: str) -> None:
+        super().__init__(f"{path} {reason}; it was left untouched and nothing was saved")
+        self.path = path
+        self.reason = reason
 
 
 class CarSpecStore:
-    """JSON-backed store of per-car calibrations."""
+    """The calibrations kept in a ``cars.json`` (by default the user's).
+
+    ``put`` records a calibration in memory and ``save`` writes it into
+    the ``calibration`` block of its car, touching nothing else in the
+    file. ``spec_for`` resolves a car with this store's content,
+    including calibrations that have not been saved yet.
+    """
 
     def __init__(self, path: Path | None = None) -> None:
-        self.path = path or default_store_path()
-        self._cache: dict[str, CarCalibration] = {}
-        self._loaded = False
+        self.path = Path(path) if path is not None else default_store_path()
+        self._file: CarsFile | None = None
+        self._pending: dict[str, CarCalibration] = {}
 
     def load(self) -> None:
-        if self._loaded:
-            return
-        self._loaded = True
-        if not self.path.exists():
-            return
-        try:
-            raw = json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
-            _LOG.warning("could not read %s: %s", self.path, exc)
-            return
-        for cid, data in (raw.get("cars") or {}).items():
-            try:
-                self._cache[cid.upper()] = CarCalibration.from_dict(data)
-            except (KeyError, TypeError, ValueError) as exc:
-                _LOG.warning("skipping invalid entry %s: %s", cid, exc)
+        if self._file is None:
+            self._file = read_cars_file(self.path)
 
-    def save(self) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        payload = {
-            "version": 1,
-            "cars": {cid: cal.to_dict() for cid, cal in self._cache.items()},
-        }
-        tmp = self.path.with_suffix(self.path.suffix + ".tmp")
-        tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-        tmp.replace(self.path)
+    @property
+    def error(self) -> str | None:
+        """Why the file cannot be used, or ``None`` (see :class:`CarsFile`)."""
+        self.load()
+        assert self._file is not None
+        return self._file.error
+
+    def _calibrations(self) -> dict[str, CarCalibration]:
+        self.load()
+        assert self._file is not None
+        return {**self._file.calibrations, **self._pending}
 
     def get(self, car_id: str | None) -> CarCalibration | None:
         if not car_id:
             return None
-        self.load()
-        return self._cache.get(car_id.strip().upper())
+        return self._calibrations().get(car_key(car_id))
 
     def put(self, calibration: CarCalibration) -> None:
-        self.load()
-        self._cache[calibration.car_id.upper()] = calibration
+        """Record ``calibration``, keeping what an earlier one measured and this one did not."""
+        key = car_key(calibration.car_id)
+        self._pending[key] = replace(calibration, car_id=key).merged_over(self.get(key))
 
     def all(self) -> dict[str, CarCalibration]:
+        return self._calibrations()
+
+    def user_cars(self) -> dict[str, dict[str, float | str]]:
+        """Car id -> the values the user wrote by hand for that car."""
+        return dict(self.view().user)
+
+    def view(self) -> CarsFile:
+        """The file's content plus the calibrations not saved yet."""
         self.load()
-        return dict(self._cache)
+        assert self._file is not None
+        return replace(self._file, calibrations=self._calibrations())
+
+    def save(self) -> None:
+        """Write the calibrations recorded with :meth:`put` into the file.
+
+        The file is read again first, so whatever the user changed in it
+        meanwhile is kept: only the ``calibration`` block of the cars
+        calibrated here is replaced. Raises
+        :class:`CarStoreUnreadableError`, and writes nothing, if the file
+        exists but cannot be read.
+        """
+        current = _load_cars_file(self.path)
+        if current.error is not None:
+            raise CarStoreUnreadableError(self.path, current.error)
+        document: dict[str, Any] = copy.deepcopy(current.document) if current.document else {}
+        cars = document.get("cars")
+        if not isinstance(cars, dict):
+            cars = {}
+        if document.get("version") == 1:
+            # 0.5.x layout: each entry *is* a calibration record.
+            cars = {
+                name: {_CALIBRATION_KEY: {k: v for k, v in record.items() if k != "car_id"}}
+                if isinstance(record, dict)
+                else record
+                for name, record in cars.items()
+            }
+        by_key = {car_key(name): name for name in cars if not name.startswith("_")}
+        for key, calibration in self._pending.items():
+            name = by_key.get(key, key)
+            entry = cars.get(name)
+            if not isinstance(entry, dict):
+                entry = {}
+            record = calibration.to_dict()
+            record.pop("car_id", None)  # the key of the entry is the id
+            entry[_CALIBRATION_KEY] = record
+            cars[name] = entry
+        ordered: dict[str, Any] = {
+            k: v for k, v in document.items() if k not in ("version", "cars")
+        }
+        ordered["version"] = STORE_VERSION
+        ordered["cars"] = cars
+
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(self.path.suffix + ".tmp")
+        tmp.write_text(json.dumps(ordered, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        os.replace(tmp, self.path)
+        self._file = _load_cars_file(self.path)
+        self._pending.clear()
 
     def spec_for(self, car_id: str | None) -> CarSpec:
-        """Resolve a CarSpec using (1) calibration store, (2) bundled
-        ``_CAR_SPECS``, (3) generic Formula defaults."""
-        cal = self.get(car_id)
-        if cal is not None:
-            return cal.to_spec()
-        # fall through to bundled / defaults
-        from .observables import car_spec_for
+        """The :class:`CarSpec` of ``car_id`` with this store's content.
 
-        return car_spec_for(car_id)
+        Same layers as everywhere else
+        (:func:`~lfs_telemetry.telemetry.observables.resolve_car_spec`),
+        with this store, including calibrations not saved yet, standing
+        in for the user's ``cars.json``.
+        """
+        return resolve_car_spec(car_id, cars=self.view()).spec
 
     def update_mu_from_df(self, car_id: str, df) -> CarCalibration | None:
         """Estimate μ_lat/μ_long from an observed-telemetry DataFrame and
@@ -229,11 +501,8 @@ class CarSpecStore:
         The DataFrame must contain at least ``lat_accel`` and
         ``long_accel`` columns (the output of :func:`observe_window`).
         Mass and weight distribution are taken from any prior rest
-        calibration; if none exists, generic placeholders are stored so
-        that μ values can still be queried via :meth:`spec_for`.
+        calibration; without one only the grip is stored.
         """
-        import math
-
         from .calibrate import estimate_mu_lat, estimate_mu_lat_curve, estimate_mu_long
 
         mu0, k_aero, _n_bins = estimate_mu_lat_curve(df)
@@ -241,7 +510,7 @@ class CarSpecStore:
         mu_long = estimate_mu_long(df)
         if not (math.isfinite(mu_lat) or math.isfinite(mu_long)):
             return None
-        key = car_id.strip().upper()
+        key = car_key(car_id)
         existing = self.get(key)
         if existing is None:
             existing = CarCalibration(
@@ -253,13 +522,15 @@ class CarSpecStore:
                 front_fraction=0.5,
                 left_fraction=0.5,
             )
+        else:
+            existing = replace(existing)
         if math.isfinite(mu_lat):
             existing.mu_lat = mu_lat * 0.95
             existing.mu_lat_aero_k = k_aero * 0.95 if math.isfinite(k_aero) else 0.0
         if math.isfinite(mu_long):
             existing.mu_long = mu_long * 0.95
         existing.mu_sample_count = len(df)
-        self.put(existing)
+        self._pending[key] = existing
         return existing
 
 
@@ -319,7 +590,7 @@ def _measure(samples: list[TelemetrySample], car_id: str) -> CarCalibration:
     front = means["FL"] + means["FR"]
     left = means["FL"] + means["RL"]
     return CarCalibration(
-        car_id=car_id.strip().upper(),
+        car_id=car_key(car_id),
         mass_kg=total / GRAVITY,
         weight_dist_front=front / total if total > 0 else 0.5,
         sample_count=n,
@@ -374,8 +645,13 @@ class RestCalibrator:
 
 
 __all__ = [
+    "STORE_VERSION",
     "CarCalibration",
     "CarSpecStore",
+    "CarStoreUnreadableError",
+    "CarsFile",
     "RestCalibrator",
     "default_store_path",
+    "forget_cars_files",
+    "read_cars_file",
 ]

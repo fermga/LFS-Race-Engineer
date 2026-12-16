@@ -1,17 +1,17 @@
-"""Parser for the official LFS ``CAR_info.bin`` export.
+"""Parser for the LFS ``CAR_info.bin`` export.
 
-LFS 0.7+ ships a small binary export per car that documents the canonical
-chassis / engine / drivetrain / wheels in a stable on-disk layout. The file
-is the ground-truth source for mass, weight distribution, wheelbase, track,
-CG height, drivetrain layout, gear ratios, and per-wheel suspension specs
-— values that we cannot infer from OutSim/OutGauge telemetry alone.
+Pressing **O** in the LFS garage writes a small binary file that describes
+the car as it stands there: mass, geometry, drivetrain, engine and the
+four wheels with the current setup. It is the best source for the numbers
+telemetry cannot give (wheelbase, track widths, height of the centre of
+gravity), and it also exists for cars that are not in the built-in table.
 
-Layout reference: https://www.lfs.net/programmer/carinfo (section
-"CAR_info.bin"). Offsets and units verified against LFS 0.7G files.
+The layout is published at https://www.lfs.net/programmer/carinfo ("File
+format for CAR_info.bin files (LFS 0.5U15)") and quoted next to the code
+that reads it.
 
-This module is read-only and stdlib-only: it intentionally does not depend
-on any other telemetry module so it can be exercised from `__main__` or
-tests without a running InSim session.
+This module is read-only and stdlib-only: it does not depend on any other
+telemetry module, so it can be used from a script or a test on its own.
 """
 
 from __future__ import annotations
@@ -23,10 +23,14 @@ from typing import ClassVar
 
 __all__ = [
     "DRIVE_NAMES",
+    "FILE_VERSION",
     "CarInfoBin",
     "CarInfoWheel",
     "parse_car_info_bin",
 ]
+
+#: "version : currently 1 - do not read file if increased"
+FILE_VERSION = 1
 
 DRIVE_NAMES: dict[int, str] = {
     0: "Unknown",
@@ -35,23 +39,54 @@ DRIVE_NAMES: dict[int, str] = {
     3: "AWD",
 }
 
-# ``CoG`` fixed-point uses 65536 = 1 metre per the spec.
+# World positions are integers. The page says "65535=ONE"; every other LFS
+# format (and these files) use 65536 per metre. Nothing computed from the
+# file depends on it: the world position is where the car stood.
 _FX_SCALE = 65536.0
 
-# Per-wheel block size and layout-derived field offsets (within each block).
-# Each wheel block is 128 bytes. Only the fields we actually surface are
-# unpacked here; the rest of the block (geometry helpers, debug flags) is
-# left untouched and can be added in a follow-up if needed.
+# // offset 384 - wheels : rear then front
+#                          left then right
+#                          128 bytes each
+#
+# 0       tyre type byte
+#         0 byte
+#         0 byte
+#         0 byte
+# 4       pressure
+#         air temperature
+#         toe in
+#
+# 16      centre of contact patch (local coords x, y, x)
+#         unsprung mass
+#
+# 32      width of tyre
+#         sidewall height proportion of width
+#         rim radius
+#         rim width
+#
+# 48      spring constant (vertical, at wheel)
+#         damping - compression
+#         damping - rebound
+#         anti roll
+#
+# 64      camber
+#         inclination
+#         caster
+#         scrub radius
+#
+# 80      moment of inertia
+#         current suspension deflection (vertical, at wheel)
+#         maximum suspension deflection
+#         0
+#
+# 96      tyre spring constant at current deflection / temperature
+#         current vertical tyre deflection
+#         0
+#         0
+_WHEELS_OFFSET = 384
 _WHEEL_BLOCK_SIZE = 128
-# Offset 0   : tyre type (byte)
-# Offset 4   : pressure(float, kPa), air temp, toe-in (rad)
-# Offset 16  : contact patch x,y,z (float, metres in body frame), unsprung mass
-# Offset 32  : tyre width, sidewall height proportion, rim radius, rim width
-# Offset 48  : spring const, damping (compression / rebound), anti-roll
-# Offset 64  : camber, inclination, caster, scrub radius
-# Offset 80  : moment of inertia, current susp deflection, max susp deflection
-# Offset 96  : tyre vertical spring rate, current vertical deflection
 _WHEEL_NAMES = ("RL", "RR", "FL", "FR")
+_FILE_SIZE = _WHEELS_OFFSET + 4 * _WHEEL_BLOCK_SIZE
 
 
 @dataclass(slots=True, frozen=True)
@@ -60,7 +95,9 @@ class CarInfoWheel:
 
     name: str  # "RL" / "RR" / "FL" / "FR"
     tyre_type: int  # byte, LFS-internal tyre compound id
-    contact_x_m: float  # body-frame coordinates of the contact patch
+    # Centre of the contact patch, metres, in the car's local axes (X
+    # right, Y forward, Z up) relative to its reference point.
+    contact_x_m: float
     contact_y_m: float
     contact_z_m: float
     unsprung_mass_kg: float
@@ -98,19 +135,23 @@ class CarInfoBin:
     """
 
     file_version: int
-    short_name: str  # 4-letter LFS short name ("XFG", "FBM", ...)
+    short_name: str  # LFS short name ("XFG", "FBM", ...): 3 chars in the file
+    #: Who is in the car, as bit flags: 1 driver, 2 front passenger, 4 rear
+    #: left, 8 rear middle, 16 rear right. Not a count.
     passengers: int
-    # Centre of gravity in body frame, metres. The X axis points right, Y
-    # forward, Z up (LFS convention).
+    # Position of the centre of gravity in WORLD coordinates, metres: where
+    # on the map (and at which altitude) the car stood when the file was
+    # written. It says nothing about the car; see ``cg_height_m``.
     cg_x_m: float
     cg_y_m: float
     cg_z_m: float
-    # CG expressed in chassis-relative fractions (0..1). Some cars only set
-    # the absolute CoG block, others only the relative one — we expose both.
+    # Centre of gravity relative to the car's reference point, in the car's
+    # LOCAL axes (X right, Y forward, Z up), metres. The name ``rel`` is
+    # historical: these are metres, not fractions.
     cg_x_rel: float
     cg_y_rel: float
     cg_z_rel: float
-    # Fuel tank position (body-frame metres).
+    # Fuel tank position, local axes, metres from the reference point.
     fuel_tank_x_m: float
     fuel_tank_y_m: float
     fuel_tank_z_m: float
@@ -125,6 +166,9 @@ class CarInfoBin:
     fuel_capacity_l: float
     mass_kg: float
     wheelbase_m: float
+    #: "approx weight distribution (at zero suspension compress)", as
+    #: stored. The format does not say of which axle: use
+    #: :attr:`front_weight_fraction`.
     weight_dist_front: float
     # Drivetrain.
     forward_gears: int
@@ -154,27 +198,66 @@ class CarInfoBin:
 
     @property
     def cg_height_m(self) -> float:
-        """CG height above ground.
+        """Height of the centre of gravity above the ground.
 
-        Prefer the absolute CoG (offset 64 fixed-point). If the file leaves
-        it zero we fall back to the relative-Z field, which is roughly the
-        fraction of body height above the chassis reference plane.
+        The file gives the centre of gravity and the contact patch of each
+        wheel in the same local axes, relative to the car's reference
+        point, so the height above the road is the difference of their Z:
+        the centre of gravity minus the mean of the four contact patches.
+        (The other position in the file, at offset 64, is in world
+        coordinates: its Z is the altitude of the place where the car was
+        exported, 7.8 m on the start line of Blackwood.)
         """
-        if self.cg_z_m:
-            return abs(self.cg_z_m)
-        return abs(self.cg_z_rel)
+        ground_z = sum(w.contact_z_m for w in self.wheels) / len(self.wheels)
+        return self.cg_z_rel - ground_z
 
-    def to_car_spec_kwargs(self) -> dict:
-        """Return kwargs ready for :class:`CarSpec(**kwargs)`."""
-        return {
+    def _geometric_front_fraction(self) -> float | None:
+        """Front axle's share of the weight from where the mass sits."""
+        rear_y = 0.5 * (self.wheels[0].contact_y_m + self.wheels[1].contact_y_m)
+        front_y = 0.5 * (self.wheels[2].contact_y_m + self.wheels[3].contact_y_m)
+        span = front_y - rear_y
+        if not span > 0.1:
+            return None
+        return (self.cg_y_rel - rear_y) / span
+
+    @property
+    def front_weight_fraction(self) -> float:
+        """Share of the car's weight carried by the front axle (0..1).
+
+        The file stores one "approx weight distribution" and the format
+        does not say whether it is the front or the rear share. The centre
+        of gravity and the wheels settle it: the front axle carries
+        ``(y_cg - y_rear) / (y_front - y_rear)`` of the weight. The stored
+        number is returned as it is when it agrees with that, and its
+        complement when the complement does.
+        """
+        stored = self.weight_dist_front
+        geometric = self._geometric_front_fraction()
+        if geometric is None:
+            return stored
+        if not 0.0 < stored < 1.0:
+            return geometric
+        if abs(stored - geometric) <= abs((1.0 - stored) - geometric):
+            return stored
+        return 1.0 - stored
+
+    def to_car_spec_kwargs(self) -> dict[str, float | str]:
+        """Return the :class:`CarSpec` fields this file knows.
+
+        ``driven`` is left out when the file does not say (drive byte
+        outside 1-3), so that it does not replace a value known elsewhere.
+        """
+        fields: dict[str, float | str] = {
             "mass_kg": self.mass_kg,
             "wheelbase_m": self.wheelbase_m,
             "track_front_m": self.track_front_m,
             "track_rear_m": self.track_rear_m,
             "cg_height_m": self.cg_height_m,
-            "weight_dist_front": self.weight_dist_front,
-            "driven": self.drive if self.drive in ("RWD", "FWD", "AWD") else "RWD",
+            "weight_dist_front": self.front_weight_fraction,
         }
+        if self.drive in ("RWD", "FWD", "AWD"):
+            fields["driven"] = self.drive
+        return fields
 
 
 # ---------------------------------------------------------------------------
@@ -224,53 +307,99 @@ def _parse_wheel(buf: bytes, off: int, name: str) -> CarInfoWheel:
 def parse_car_info_bin(path: str | Path) -> CarInfoBin:
     """Parse one CAR_info.bin file.
 
-    Raises ``ValueError`` if the magic header is missing or the file is too
-    small to be a valid export.
+    Raises ``ValueError`` if the file is not a CAR_info.bin this reader
+    understands: missing magic, too short, or a newer format version.
     """
     buf = Path(path).read_bytes()
-    if len(buf) < 384 + 4 * _WHEEL_BLOCK_SIZE:
+    if len(buf) < _FILE_SIZE:
         raise ValueError(f"{path}: file too small ({len(buf)} bytes) for CAR_info.bin")
     if not buf.startswith(CarInfoBin._MAGIC):
         raise ValueError(f"{path}: missing 'LFS_CI' magic header")
 
+    # offset  description
+    #
+    # 0       identifier : LFS_CI
+    # 6       0 byte
+    # 7       version : currently 1 - do not read file if increased
+    # 8       short car name (3 chars + zero)
+    # 12      byte : passengers - bit 0:driver, 1:front, 2:r_left,
+    #                                 3:r_midde, 4:r_right
+    # 13      0 byte
+    # 14      0 byte
+    # 15      0 byte
     file_version = buf[7]
+    if file_version > FILE_VERSION:
+        raise ValueError(
+            f"{path}: CAR_info.bin version {file_version} is newer than the "
+            f"version {FILE_VERSION} this reader understands"
+        )
     short_name = buf[8:12].split(b"\x00", 1)[0].decode("latin-1", "replace")
     passengers = buf[12]
 
-    # CoG absolute (fixed-point, 65536 = 1 m).
+    # // Body matrix - 9 floats - in LFS, X right, Y forward, Z up
+    #
+    # 16      Body matrix : (a, d, g) is right vector,
+    #                       (b, e, h) forward,
+    #                       (c, f, i) up
+    #
+    # // From this point, most values are 4 byte floating point or
+    #    4 byte integer values
+    #
+    # 52      Reference point position in WORLD coordinates
+    #                         x, y, z (integer : 65535=ONE)
+    # 64      CoG             position in WORLD coordinates
+    #                         x, y, z (integer : 65535=ONE)
+    # 76      CoG relative to reference point, in LOCAL coordinates
+    #                         x, y, z (float)
+    # 88      Fuel Tank Pos  rel to ref point, in LOCAL coordinates
+    #                         x, y, z (float)
     (cg_x_fx, cg_y_fx, cg_z_fx) = struct.unpack_from("<iii", buf, 64)
     cg_x_m = cg_x_fx / _FX_SCALE
     cg_y_m = cg_y_fx / _FX_SCALE
     cg_z_m = cg_z_fx / _FX_SCALE
-
-    # CoG relative (float fractions).
     (cg_x_rel, cg_y_rel, cg_z_rel) = struct.unpack_from("<fff", buf, 76)
-
-    # Fuel tank position (body-frame floats).
     (ft_x, ft_y, ft_z) = struct.unpack_from("<fff", buf, 88)
 
-    # Engine.
+    # 256     max torque (Nm)
+    #         @rpm
+    #         max power (kW)
+    #         @rpm
     (max_torque, t_rpm, max_power, p_rpm) = struct.unpack_from("<ffff", buf, 256)
 
-    # Chassis.
+    # 272     fuel litres
+    #         mass total
+    #         approx wheelbase in metres (at zero suspension compress)
+    #         approx weight distribution (at zero suspension compress)
     (fuel_cap, mass, wb, wdf) = struct.unpack_from("<ffff", buf, 272)
 
-    # Drivetrain header.
+    # 288     byte : number of forward gears
+    #         byte : Drive - 1=rwd, 2=fwd, 3=all
+    #         0 byte
+    #         0 byte
+    # 292     torque split
+    #         drivetrain efficiency
+    #         0
     forward_gears = buf[288]
     drive_byte = buf[289]
     drive = DRIVE_NAMES.get(drive_byte, "Unknown")
     (torque_split, drive_eff, _) = struct.unpack_from("<fff", buf, 292)
 
-    # 8 gear ratios at offset 304 (reverse + 7 forward slots).
+    # 304     reverse gear
+    #         1st gear
+    #         ...
+    #         7th gear
+    #
+    # 336     final drive ratio
     gear_floats = struct.unpack_from("<8f", buf, 304)
     final_drive = struct.unpack_from("<f", buf, 336)[0]
 
-    # Steering / brakes.
+    # 352     parallel steer (1 = parallel)
+    #         brake strength
+    #         brake balance
     (parallel_steer, brake_str, brake_bal) = struct.unpack_from("<fff", buf, 352)
 
-    # Wheels — 4 blocks of 128 bytes starting at 384, order RL, RR, FL, FR.
     wheels = tuple(
-        _parse_wheel(buf, 384 + i * _WHEEL_BLOCK_SIZE, _WHEEL_NAMES[i]) for i in range(4)
+        _parse_wheel(buf, _WHEELS_OFFSET + i * _WHEEL_BLOCK_SIZE, _WHEEL_NAMES[i]) for i in range(4)
     )
 
     return CarInfoBin(
