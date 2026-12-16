@@ -368,6 +368,40 @@ def test_listing_300_indexed_laps_takes_well_under_200_ms(tmp_path: Path, body_r
     assert min(timings) < 0.2, f"listing took {min(timings) * 1000:.0f} ms"
 
 
+def test_two_saves_of_the_index_do_not_write_its_file_at_once(tmp_path: Path, monkeypatch):
+    # The window lists while a worker reads: both end by saving the index,
+    # and both go through the same temporary file.
+    index = catalog._CaptureIndex(tmp_path / "capture_index.json")
+    st = tmp_path.stat()
+    writing = threading.Event()
+    writers: list[int] = []
+    most_at_once: list[int] = []
+    real_replace = os.replace
+
+    def slow_replace(src, dst):
+        writers.append(1)
+        most_at_once.append(len(writers))
+        writing.set()
+        time.sleep(0.2)
+        try:
+            real_replace(src, dst)
+        finally:
+            writers.pop()
+
+    monkeypatch.setattr(catalog.os, "replace", slow_replace)
+    index.store(tmp_path / "a.csv", st, None)
+    first = threading.Thread(target=index.save)
+    first.start()
+    assert writing.wait(5.0)
+    index.store(tmp_path / "b.csv", st, None)
+    index.save()  # while the other save is still writing
+    first.join(5.0)
+
+    assert not first.is_alive() and most_at_once == [1, 1]
+    on_disk = catalog._CaptureIndex(index.file)
+    assert all(on_disk.lookup(tmp_path / name, st)[0] for name in ("a.csv", "b.csv"))
+
+
 # ---------------------------------------------------------------------------
 # Order
 # ---------------------------------------------------------------------------

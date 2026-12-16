@@ -174,6 +174,7 @@ class _CaptureIndex:
     def __init__(self, file: Path) -> None:
         self.file = file
         self._lock = threading.RLock()
+        self._save_lock = threading.Lock()  # one writer of the file at a time
         self._entries: dict[str, dict[str, Any]] = {}
         self._dirty = False
         self._load()
@@ -232,6 +233,10 @@ class _CaptureIndex:
 
     def save(self) -> None:
         """Write the index if it changed. Best effort: failing only costs time later."""
+        with self._save_lock:
+            self._save()
+
+    def _save(self) -> None:
         with self._lock:
             if not self._dirty:
                 return
