@@ -84,6 +84,24 @@ versioning; dates are UTC.
 - LFS 0.8B or newer is required (InSim version 10). An older LFS is
   refused at start with a message that says so, instead of being read
   with the wrong packet layouts.
+- **Car data comes from one chain, value by value**: the built-in
+  table, the `CAR_info.bin` that LFS exports (press O in the garage),
+  your `cars.json` in the data folder, and calibration. A partial entry
+  in `cars.json` no longer turns the car into a generic single-seater,
+  and `lfs-telemetry calibrate --show` lists every value in use and
+  where it comes from. `config/cars.json` in the install folder is now
+  `config/cars.example.json`, an example to copy: nothing in the install
+  folder is read as car data. The environment variables
+  `LFS_TELEMETRY_CARS_JSON`, `LFS_TELEMETRY_CAR_STORE` and
+  `LFS_TELEMETRY_CAR_INFO_DIR` are gone.
+- Stock car masses are the official ones from lfs.net plus the 70 kg
+  driver (XFG 1012 kg instead of 975, XRG 1220 instead of 1100, RB4 1280
+  instead of 1180).
+- **RAF import writes 100 samples per second** (LFS 0.8 stores 1000): a
+  Blackwood lap goes from 73 MB and 4.7 s to 5.5 MB and 0.6 s.
+  `lfs-telemetry raf-import --full-rate` keeps every sample. In Studio
+  the import runs in the background with a progress window and a Cancel
+  button.
 - **Channel list.** Every column of a capture has a name, unit, group
   and help text in English and Spanish (200 channels, 139 before). New
   channels: `accel_long_mps2`, `accel_lat_mps2`, `vel_long_mps` and
@@ -208,6 +226,19 @@ versioning; dates are UTC.
 - The two synthetic sample laps in `assets/` follow the LFS conventions
   (motion in map axes, LFS heading, wheel order, track ruler), so tests
   on them can catch a frame mix-up; they shrink from 15 MB to 2 MB.
+- **Laps imported from LFS Replay Analyser Files were wrong**: wheels
+  under the wrong names, the lateral force in place of the vertical
+  load, a lap ten times too long with LFS 0.8 files and the last metres
+  cut off. Wheels, forces, time, roll, acceleration, velocity and yaw
+  rate now follow the conventions of a captured lap, so both can be
+  compared channel by channel.
+- `lfs-telemetry calibrate` has an effect: the analysis reads what it
+  measured (it wrote a file nothing read). `CAR_info.bin` gives the real
+  height of the centre of gravity instead of the height of the place
+  where the car stood.
+- Car ids are always text (a mod called `012345` or `12e345` is not a
+  number), and a `cars.json` that cannot be read is never overwritten:
+  `calibrate` refuses to save and says why.
 - Starting a capture failed when the app was installed for all users,
   because the default captures folder was inside the (read-only)
   install directory.

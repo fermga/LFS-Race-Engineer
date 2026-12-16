@@ -5,7 +5,10 @@ LFS reports two distances in OutSimPack2:
 * ``IndexedDistance`` (column ``indexed_distance_m``) is the position on
   the track's own ruler, measured along the path from the finish line.
   Two cars side by side have the same value whatever line they drove. It
-  jumps from the track length back to zero at the finish line.
+  jumps from the track length back to zero at the finish *node* of the
+  path, which is a few metres before the timing line (7.2 m on
+  Blackwood): the wrap comes a fraction of a second before LFS counts
+  the lap.
 * ``CurrentLapDist`` (column ``current_lap_dist_m``) is the distance the
   car has travelled in the current lap. It depends on the line driven
   (a real lap of Blackwood: 3329.9 m travelled on a 3296.6 m ruler), and
@@ -165,8 +168,9 @@ def finish_crossings(position: Any, *, track_length_m: float | None = None) -> n
     """Index of the first sample after each forward crossing of the finish line.
 
     This is the project's only detector of a finish crossing in recorded
-    positions. Lap *counting* belongs to InSim (``IS_LAP``); this says at
-    which sample the crossing happened.
+    positions. Lap *counting* and lap *times* belong to InSim (``IS_LAP``);
+    this says at which sample the ruler wrapped, which is the finish node
+    of the path, a few metres before the timing line.
     """
     forward, _backward, _length = _wraps(_as_array(position), track_length_m)
     return forward
