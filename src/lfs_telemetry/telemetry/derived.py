@@ -65,6 +65,10 @@ from .protocol.packets import (
 )
 from .track.loader import cached_track_geometry
 
+# Below this horizontal speed (m/s) the direction of the velocity vector is
+# not meaningful, so the sideslip angle is left undefined.
+SIDESLIP_MIN_SPEED_MS: float = 2.0
+
 _DASH_LIGHT_COLS: tuple[tuple[int, str], ...] = (
     (DL_SHIFT, "dl_shift_light"),
     (DL_HANDBRAKE, "dl_handbrake"),
@@ -115,6 +119,7 @@ def enrich_dataframe(
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", PerformanceWarning)
         _add_car_frame(out)
+        _add_sideslip(out)
         _add_chassis_dynamics(out, spec)
         _add_load_transfer(out, spec)
         _add_friction_circle(out, spec)
@@ -218,10 +223,31 @@ def _add_chassis_dynamics(df: pd.DataFrame, spec: CarSpec) -> None:
         df["understeer_index"] = (
             df["yaw_rate_theoretical_rads"] - yaw
         )  # >0 → understeer; <0 → oversteer
-    if _has(df, "vel_x", "vel_y"):
-        # Sideslip angle β = atan2(v_y, v_x) in car frame.
-        df["beta_rad"] = np.arctan2(df["vel_y"], df["vel_x"])
-        df["beta_deg"] = np.degrees(df["beta_rad"])
+
+
+def _add_sideslip(df: pd.DataFrame) -> None:
+    """Add the body sideslip angle ``beta_rad`` / ``beta_deg``.
+
+    β is the angle between where the car points and where it is going:
+    ``atan2(vel_lat, vel_long)`` with the car-frame velocity. With the
+    lateral axis positive to the right, **β is positive when the car
+    travels towards its right**, i.e. the nose points to the left of the
+    direction of travel (the attitude of a car rotating into a left-hand
+    corner), and negative in the mirrored case. A few degrees are normal
+    at the limit; a spin sweeps through ±180°.
+
+    The angle of a vector that is almost zero is noise, so samples slower
+    than :data:`SIDESLIP_MIN_SPEED_MS` are NaN.
+    """
+    if not _has(df, "vel_long_mps", "vel_lat_mps"):
+        return
+    v_long = df["vel_long_mps"].to_numpy(dtype=float)
+    v_lat = df["vel_lat_mps"].to_numpy(dtype=float)
+    beta = np.arctan2(v_lat, v_long)
+    moving = np.hypot(v_long, v_lat) >= SIDESLIP_MIN_SPEED_MS
+    beta = np.where(moving, beta, np.nan)
+    df["beta_rad"] = beta
+    df["beta_deg"] = np.degrees(beta)
 
 
 # ---------------------------------------------------------------------------

@@ -67,6 +67,8 @@ _LABEL_ES_FALLBACK: dict[str, str] = {
     # --- Derived ---
     "Yaw rate (th)": "Tasa de guiñada (teór.)",
     "Understeer idx": "Índice de subviraje",
+    "Sideslip β": "Deriva β",
+    "Sideslip β (rad)": "Deriva β (rad)",
     "Long. transfer": "Transferencia long.",
     "Lat. transfer": "Transferencia lat.",
     "Long. transfer (th)": "Transferencia long. (teór.)",
@@ -141,6 +143,9 @@ _DESCRIPTION_ES_FALLBACK: dict[str, str] = {
     "World Y (north) velocity": "Velocidad en Y del mundo (norte)",
     "Car frame: +forward": "Ejes del coche: +adelante",
     "Car frame: +right (sideways motion)": "Ejes del coche: +derecha (movimiento lateral)",
+    "atan2(v_lat, v_long); + = moving towards the car's right; NaN below 2 m/s": (
+        "atan2(v_lat, v_long); + = el coche se desplaza hacia su derecha; NaN por debajo de 2 m/s"
+    ),
     "Fuel level (0..1)": "Nivel de combustible (0..1)",
 }
 _INTERP_BY_COLUMN_ES: dict[str, str] = {
@@ -355,12 +360,23 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " entregando realmente los ejes delantero/trasero."
     ),
     "beta_deg": (
-        "Ángulo de deriva del vehículo (°) = atan(v_lateral /"
-        " v_long). En un coche de calle, un máximo sano es 3–6°;"
-        " un valor sostenido por encima de 8° significa que el"
-        " coche está derrapando notablemente y probablemente"
-        " perdiendo tiempo. Útil para detectar sobreviraje o"
-        " trail-braking agresivo."
+        "Ángulo de deriva de la carrocería (°): el ángulo entre hacia"
+        " dónde apunta el coche y hacia dónde va realmente,"
+        " atan2(v_lat, v_long) con la velocidad en ejes del coche."
+        " Positivo = el coche se desplaza hacia su derecha, es decir,"
+        " el morro apunta a la izquierda de la trayectoria (la actitud"
+        " habitual en una curva rápida a izquierdas); negativo = lo"
+        " simétrico (curva a derechas). Un par de grados es normal y"
+        " en el límite aparecen hasta ~6°; un valor sostenido por"
+        " encima de ~8° significa que el coche está derrapando y"
+        " probablemente perdiendo tiempo, y un trompo recorre hasta"
+        " ±180°. Sin definir (en blanco) por debajo de 2 m/s."
+    ),
+    "beta_rad": (
+        "Ángulo de deriva de la carrocería en radianes:"
+        " atan2(v_lat, v_long) con la velocidad en ejes del coche,"
+        " positivo cuando el coche se desplaza hacia su derecha. Es"
+        " el mismo canal que beta_deg; allí se explica cómo leerlo."
     ),
     "understeer_index": (
         "(yaw_teórica − yaw_medida) / yaw_teórica."

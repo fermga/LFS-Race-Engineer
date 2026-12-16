@@ -521,11 +521,22 @@ _INTERP_BY_COLUMN: dict[str, str] = {
         "delivering."
     ),
     "beta_deg": (
-        "Vehicle side-slip angle (°) = atan(v_lateral / v_long). On "
-        "a road car a healthy maximum is 3–6°; a sustained value "
-        "above 8° means the car is sliding noticeably and is likely "
-        "losing time. Useful to spot oversteer or aggressive trail-"
-        "braking."
+        "Body sideslip angle (°): the angle between where the car "
+        "points and where it is actually going, atan2(v_lat, v_long) "
+        "with the car-frame velocity. Positive = the car travels "
+        "towards its right, i.e. the nose points to the left of the "
+        "direction of travel (the usual attitude in a fast left-"
+        "hander); negative = mirrored (right-hander). A couple of "
+        "degrees is normal and up to ~6° appears at the limit; a "
+        "sustained value above ~8° means the car is sliding and "
+        "probably losing time, and a spin sweeps towards ±180°. "
+        "Undefined (blank) below 2 m/s."
+    ),
+    "beta_rad": (
+        "Body sideslip angle in radians: atan2(v_lat, v_long) with "
+        "the car-frame velocity, positive when the car travels "
+        "towards its right. Same channel as beta_deg; see there for "
+        "how to read it."
     ),
     "understeer_index": (
         "(yaw_theoretical − yaw_measured) / yaw_theoretical. "
