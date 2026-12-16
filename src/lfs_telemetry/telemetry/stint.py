@@ -43,10 +43,12 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from .derived import steer_torque_reference_nm
+from .derived import sample_period_s, steer_torque_reference_nm
 from .lap import LapTelemetry
+from .lap_averages import clean_lap_numbers, mean_lap_time, stint_lap_numbers
 from .observables import CarSpec
 from .protocol.packets import DL_ABS, DL_TC, WHEEL_ORDER
+from .sectors import TheoreticalBest, theoretical_best
 
 # A TC/ABS lamp lit for at least this share of a lap is read as "aid
 # switched off" (LFS keeps the lamp on then) rather than "intervening".
@@ -107,31 +109,31 @@ class StintTelemetry:
         """One row per lap with the metrics needed for stint trends."""
         if not self.laps:
             return pd.DataFrame()
-        rows = [_lap_metrics(i + 1, lap) for i, lap in enumerate(self.laps)]
+        rows = [
+            _lap_metrics(index, lap)
+            for index, lap in zip(self._lap_indices, self.laps, strict=True)
+        ]
         return pd.DataFrame(rows)
 
     @cached_property
     def trends(self) -> dict[str, Any]:
         """Scalar trend summary for the whole stint.
 
-        Race-start laps (``is_race_start == True``) are excluded from
-        every aggregate (means, slopes, projections) because the launch
-        from grid is not comparable to a flying lap; they are still
-        kept in :attr:`per_lap` with the flag set so the UI can show
-        them. ``num_laps`` reports the count used for trends; the raw
-        slice count is exposed as ``num_laps_total`` and the excluded
-        indices as ``excluded_lap_indices``.
+        Only the laps of the stint proper (:attr:`stint_lap_indices`)
+        enter the aggregates (means, slopes, projections): a launch from
+        the grid, a lap into the pits or the lap out of them is not
+        comparable to a flying lap. They are still kept in
+        :attr:`per_lap` so the UI can show them. ``num_laps`` reports the
+        count used for trends; the raw slice count is exposed as
+        ``num_laps_total`` and the excluded indices as
+        ``excluded_lap_indices``.
         """
         full = self.per_lap
         if full.empty:
             return {}
-        if "is_race_start" in full.columns:
-            mask = ~full["is_race_start"].fillna(False).astype(bool)
-            df = full.loc[mask].reset_index(drop=True)
-            excluded = full.loc[~mask, "lap_index"].astype(int).tolist()
-        else:
-            df = full
-            excluded = []
+        mask = full["lap_index"].isin(self.stint_lap_indices)
+        df = full.loc[mask].reset_index(drop=True)
+        excluded = full.loc[~mask, "lap_index"].astype(int).tolist()
 
         out: dict[str, Any] = {
             "num_laps_total": len(full),
@@ -211,6 +213,18 @@ class StintTelemetry:
     # MoTeC-style helpers: theoretical best lap + track map
     # ------------------------------------------------------------------
 
+    def _theoretical_best(
+        self,
+        boundaries_m: Sequence[float] | None,
+        n_equal: int,
+    ) -> TheoreticalBest | None:
+        """The stint's laps through :func:`sectors.theoretical_best`."""
+        competing = set(self.stint_lap_indices)
+        include = [index in competing for index in self._lap_indices]
+        return theoretical_best(
+            self.laps, boundaries_m=boundaries_m, n_equal=n_equal, include=include
+        )
+
     def sector_times_per_lap(
         self,
         *,
@@ -221,24 +235,21 @@ class StintTelemetry:
 
         Returns a DataFrame indexed by ``lap_index`` with one column
         per sector (``sector_1_s``, ``sector_2_s``, …) plus
-        ``is_race_start``. Race-start laps are kept; downstream
+        ``is_race_start``. The sectors are cut at the same positions of
+        the track for every lap; a lap whose file does not hold a sector
+        completely has NaN there. Race-start laps are kept; downstream
         consumers (e.g. :meth:`theoretical_best_lap`) skip them.
         """
-        from .sectors import lap_sectors  # local import avoids cycle
-
-        rows: list[dict[str, Any]] = []
-        for i, lap in enumerate(self.laps, start=1):
-            secs = lap_sectors(lap, boundaries_m=boundaries_m, n_equal=n_equal)
-            row: dict[str, Any] = {
-                "lap_index": i,
-                "is_race_start": bool(lap.is_race_start),
-            }
-            for s in secs:
-                row[f"sector_{s.index + 1}_s"] = s.time_s
-            rows.append(row)
-        if not rows:
-            return pd.DataFrame(columns=["is_race_start"]).rename_axis("lap_index")
-        return pd.DataFrame(rows).set_index("lap_index")
+        indices = self._lap_indices
+        frame = pd.DataFrame(
+            {"is_race_start": [bool(lap.is_race_start) for lap in self.laps]},
+            index=pd.Index(indices, name="lap_index"),
+        )
+        best = self._theoretical_best(boundaries_m, n_equal)
+        if best is not None:
+            for k in range(best.n_sectors):
+                frame[f"sector_{k + 1}_s"] = best.sector_times_s[:, k]
+        return frame
 
     def theoretical_best_lap(
         self,
@@ -248,8 +259,11 @@ class StintTelemetry:
     ) -> dict[str, Any]:
         """Sum of best sector times across the stint.
 
-        Race-start laps are excluded (their sectors include the launch
-        from grid, which is not comparable to a flying lap).
+        Only the laps of the stint proper compete
+        (:attr:`stint_lap_indices`): the sectors of a launch from the
+        grid or of a lap through the pits are not comparable to those of
+        a flying lap. The computation itself is
+        :func:`lfs_telemetry.telemetry.sectors.theoretical_best`.
 
         Returns a dict with::
 
@@ -266,12 +280,14 @@ class StintTelemetry:
 
         Empty dict if no usable laps.
         """
-        df = self.sector_times_per_lap(boundaries_m=boundaries_m, n_equal=n_equal)
-        if df.empty:
+        if not self.laps:
             return {}
-        excluded = df.index[df["is_race_start"]].astype(int).tolist()
-        usable = df.loc[~df["is_race_start"]].drop(columns=["is_race_start"])
-        if usable.empty:
+        indices = self._lap_indices
+        best = self._theoretical_best(boundaries_m, n_equal)
+        if best is None:
+            return {}
+        excluded = [index for index, used in zip(indices, best.took_part, strict=True) if not used]
+        if best.n_laps_used == 0:
             return {
                 "theoretical_best_s": float("nan"),
                 "actual_best_s": float("nan"),
@@ -282,40 +298,41 @@ class StintTelemetry:
                 "n_laps_used": 0,
                 "excluded_lap_indices": excluded,
             }
-        sec_cols = [c for c in usable.columns if c.startswith("sector_")]
-        if not sec_cols:
-            return {}
-        best_s = [float(usable[c].min()) for c in sec_cols]
-        best_lap = [int(usable[c].idxmin()) for c in sec_cols]
-        theoretical = float(np.nansum(best_s))
-        actual_best = float(usable[sec_cols].sum(axis=1).min())
         return {
-            "theoretical_best_s": theoretical,
-            "actual_best_s": actual_best,
-            "gap_s": float(actual_best - theoretical),
-            "best_sector_s": best_s,
-            "best_sector_lap": best_lap,
-            "n_sectors": len(sec_cols),
-            "n_laps_used": len(usable),
+            "theoretical_best_s": best.theoretical_best_s,
+            "actual_best_s": best.actual_best_s,
+            "gap_s": best.gap_s,
+            "best_sector_s": [float(t) for t in best.best_sector_s],
+            "best_sector_lap": [indices[row] if row >= 0 else -1 for row in best.best_sector_lap],
+            "n_sectors": best.n_sectors,
+            "n_laps_used": best.n_laps_used,
             "excluded_lap_indices": excluded,
         }
 
     def track_map(self, *, n_points: int = 1000):
-        """Build an averaged :class:`TrackMap` across all flying laps.
+        """Build an averaged :class:`TrackMap` across the laps of the stint proper.
 
-        Race-start laps are excluded so the launch from grid doesn't
-        skew the averaged racing line. Falls back to all laps if every
-        lap is a race start.
+        Launches from the grid and laps through the pits are left out so
+        they do not skew the averaged racing line. Falls back to all
+        laps if there is no other.
         """
         from .track_map import TrackMap  # local import avoids cycle
 
-        flying = [lap for lap in self.laps if not lap.is_race_start]
+        wanted = set(self.stint_lap_indices)
+        flying = [
+            lap for index, lap in zip(self._lap_indices, self.laps, strict=True) if index in wanted
+        ]
         source = flying or self.laps
         return TrackMap.from_laps(source, n_points=n_points)
 
     # ------------------------------------------------------------------
     # Validity / averages (Detect&Monitor-style)
     # ------------------------------------------------------------------
+
+    @property
+    def _lap_indices(self) -> list[int]:
+        """``lap_index`` of every lap, in the order of :attr:`laps`."""
+        return list(range(1, len(self.laps) + 1))
 
     def mark_lap_invalid(self, lap_index: int) -> None:
         """Flag ``lap_index`` (1-based) as invalid for ``clean`` averages."""
@@ -328,11 +345,9 @@ class StintTelemetry:
         flags ``self.laps[i]``. Laps with ``valid is False`` or any
         object hit (OBH) are marked invalid.
         """
-        for i, rec in enumerate(records, start=1):
-            if i > len(self.laps):
-                break
+        for index, rec in zip(self._lap_indices, records, strict=False):
             if not getattr(rec, "valid", True) or getattr(rec, "obh_count", 0) > 0:
-                self.invalid_lap_indices.add(i)
+                self.invalid_lap_indices.add(index)
 
     @cached_property
     def race_start_lap_indices(self) -> frozenset[int]:
@@ -341,19 +356,58 @@ class StintTelemetry:
         Cached because lap membership is fixed for a given
         :class:`StintTelemetry` instance.
         """
-        return frozenset(i for i, lap in enumerate(self.laps, start=1) if lap.is_race_start)
+        return frozenset(
+            index
+            for index, lap in zip(self._lap_indices, self.laps, strict=True)
+            if lap.is_race_start
+        )
+
+    @cached_property
+    def stint_lap_indices(self) -> list[int]:
+        """Indices of the laps of the stint proper.
+
+        Every lap except the out-laps (here: the launches from the grid,
+        and the lap after each pit stop) and the laps into the pits; the
+        definition is the one of :mod:`lfs_telemetry.telemetry.lap_averages`.
+        These are the laps that enter the trends, the fuel average and
+        the theoretical best.
+        """
+        indices = self._lap_indices
+        number_of = {index: number for number, index in enumerate(indices, start=1)}
+        pit_in = [
+            number
+            for number, lap in enumerate(self.laps, start=1)
+            if lap.summary.get("pit_in_lap", False)
+        ]
+        numbers = stint_lap_numbers(
+            len(indices),
+            out_laps=[number_of[index] for index in self.race_start_lap_indices],
+            pit_in_laps=pit_in,
+        )
+        return [indices[number - 1] for number in numbers]
 
     @property
     def clean_lap_indices(self) -> list[int]:
-        """Flying-only, validity-filtered 1-based lap indices.
+        """Indices of the clean laps of the stint.
 
-        Excludes race-start laps and any lap explicitly marked invalid
-        (via :meth:`mark_lap_invalid` or :meth:`mark_invalid_from_records`).
-        Recomputed on every call — cheap, and reflects mutations to
-        :attr:`invalid_lap_indices`.
+        The laps of the stint proper that were not marked invalid (via
+        :meth:`mark_lap_invalid` or :meth:`mark_invalid_from_records`)
+        and are within 103 % of the best of them; the definition is the
+        one of :mod:`lfs_telemetry.telemetry.lap_averages`. Recomputed on
+        every call, so it reflects changes to :attr:`invalid_lap_indices`.
         """
-        bad = self.invalid_lap_indices | self.race_start_lap_indices
-        return [i for i in range(1, len(self.laps) + 1) if i not in bad]
+        indices = self._lap_indices
+        kept = set(self.stint_lap_indices) - self.invalid_lap_indices
+        excluded = [number for number, index in enumerate(indices, start=1) if index not in kept]
+        return [indices[n - 1] for n in clean_lap_numbers(self._lap_times_s, excluded=excluded)]
+
+    @property
+    def _lap_times_s(self) -> list[float | None]:
+        """Lap time of every lap, in the order of :attr:`laps`."""
+        full = self.per_lap
+        if full.empty or "lap_time_s" not in full.columns:
+            return [None] * len(self.laps)
+        return [None if pd.isna(t) else float(t) for t in full["lap_time_s"]]
 
     def average_lap_time(
         self,
@@ -365,31 +419,30 @@ class StintTelemetry:
 
         Modes (matches Detect&Monitor's four buttons):
 
-        * ``"stint"`` — all flying laps (excludes race-start). Default.
-        * ``"clean"`` — flying minus laps marked invalid (HLV / OBH).
+        * ``"stint"`` — the laps of the stint proper
+          (:attr:`stint_lap_indices`). Default.
+        * ``"clean"`` — the clean laps (:attr:`clean_lap_indices`).
         * ``"total"`` — every lap including the race-start launch.
         * ``"rolling"`` — last ``rolling`` *clean* laps. Requires the
           ``rolling`` argument; falls back to all clean laps if smaller.
 
         Returns ``None`` if the selected slice is empty.
         """
-        full = self.per_lap
-        if full.empty or "lap_time_s" not in full.columns:
-            return None
+        indices = self._lap_indices
         if mode == "total":
-            sel = full
+            chosen = list(indices)
         elif mode == "stint":
-            sel = full[~full["lap_index"].isin(self.race_start_lap_indices)]
+            chosen = self.stint_lap_indices
         elif mode == "clean":
-            sel = full[full["lap_index"].isin(self.clean_lap_indices)]
+            chosen = self.clean_lap_indices
         elif mode == "rolling":
             if rolling is None or rolling <= 0:
                 raise ValueError("rolling mode requires rolling > 0")
-            sel = full[full["lap_index"].isin(self.clean_lap_indices)].tail(rolling)
+            chosen = self.clean_lap_indices[-rolling:]
         else:
             raise ValueError(f"unknown mode {mode!r} (expected stint/clean/total/rolling)")
-        t = sel["lap_time_s"].dropna()
-        return float(t.mean()) if not t.empty else None
+        number_of = {index: number for number, index in enumerate(indices, start=1)}
+        return mean_lap_time(self._lap_times_s, [number_of[index] for index in chosen])
 
     @cached_property
     def fuel_usage(self) -> dict[str, Any]:
@@ -399,7 +452,8 @@ class StintTelemetry:
 
         * ``per_lap_pct`` — list of per-lap fuel deltas (%); race-start
           and warmup laps included in the list but flagged via index.
-        * ``mean_pct`` / ``stdev_pct`` — across flying laps only.
+        * ``mean_pct`` / ``stdev_pct`` — across the laps of the stint
+          proper only (:attr:`stint_lap_indices`).
         * ``last_fuel_pct`` — fuel level at the end of the last lap.
         * ``laps_remaining`` — last_fuel_pct / mean_pct (None if no
           consumption observed yet).
@@ -408,7 +462,7 @@ class StintTelemetry:
         if full.empty or "fuel_pct_used" not in full.columns:
             return {}
         per_lap = full["fuel_pct_used"].tolist()
-        flying_mask = ~full["lap_index"].isin(self.race_start_lap_indices)
+        flying_mask = full["lap_index"].isin(self.stint_lap_indices)
         flying_use = full.loc[flying_mask, "fuel_pct_used"].dropna()
         out: dict[str, Any] = {
             "per_lap_pct": per_lap,
@@ -500,20 +554,14 @@ def _lap_metrics(idx: int, lap: LapTelemetry) -> dict[str, Any]:
         row["fuel_pct_end"] = f1 * 100.0
         row["fuel_pct_used"] = max(0.0, (f0 - f1) * 100.0)
 
-    # Sample dt for time-integrated quantities.
-    if "time_ms" in raw and len(raw) > 1:
-        dt_s = float(
-            (raw["time_ms"].iloc[-1] - raw["time_ms"].iloc[0]) / 1000.0 / max(1, len(raw) - 1)
-        )
-    else:
-        dt_s = 0.01
-
-    # Per-wheel tyre work: integrate W → kJ over the lap.
+    # Per-wheel tyre work: integrate W → kJ over the lap, each sample
+    # weighted by its own time step.
+    dt_s = sample_period_s(raw).to_numpy(dtype=float)
     for c in WHEEL_ORDER:
         col = f"tyre_work_w_{c}"
         if col in enr:
-            kj = float(np.nansum(enr[col].to_numpy()) * dt_s / 1000.0)
-            row[f"tyre_work_kj_{c}"] = kj
+            power_w = enr[col].to_numpy(dtype=float)
+            row[f"tyre_work_kj_{c}"] = float(np.nansum(power_w * dt_s) / 1000.0)
 
     # Per-wheel friction-circle utilisation summary.
     for c in WHEEL_ORDER:

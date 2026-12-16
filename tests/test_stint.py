@@ -121,3 +121,52 @@ def test_stint_empty_returns_empty_structures() -> None:
     assert len(stint) == 0
     assert stint.per_lap.empty
     assert stint.trends == {}
+
+
+# ---------------------------------------------------------------------------
+# Which laps count (one definition, shared with the live overlay: RED-05)
+# ---------------------------------------------------------------------------
+
+
+def _timed_lap(seconds: float, *, pit_stop: bool = False) -> LapTelemetry:
+    """A lap of ``seconds`` at constant speed; ``pit_stop`` ends it in the pits."""
+    n = round(seconds * 100)
+    df = _synthetic_lap_df(n=n)
+    stops = np.zeros(n, dtype=int)
+    if pit_stop:
+        stops[n // 2 :] = 1  # the stop is counted during this lap
+    df["ctx_pit_stop_count"] = stops
+    return LapTelemetry.from_dataframe(df, car="FBM")
+
+
+def test_stint_laps_leave_out_the_laps_into_and_out_of_the_pits() -> None:
+    stint = StintTelemetry.from_laps(
+        [
+            _timed_lap(20.0),
+            _timed_lap(20.2),
+            _timed_lap(25.0, pit_stop=True),  # in-lap
+            _timed_lap(23.0),  # out-lap
+            _timed_lap(20.4),
+        ]
+    )
+    assert stint.stint_lap_indices == [1, 2, 5]
+    assert stint.clean_lap_indices == [1, 2, 5]
+    assert stint.average_lap_time("stint") == pytest.approx((20.0 + 20.2 + 20.4) / 3, abs=0.02)
+    assert stint.average_lap_time("total") == pytest.approx(108.6 / 5, abs=0.02)
+    assert stint.average_lap_time("rolling", rolling=2) == pytest.approx(20.3, abs=0.02)
+    # Trends and the fuel average are about the same laps.
+    assert stint.trends["num_laps"] == 3 and stint.trends["num_laps_total"] == 5
+    assert stint.trends["excluded_lap_indices"] == [3, 4]
+    assert stint.trends["lap_time_mean_s"] == pytest.approx(20.2, abs=0.02)
+
+
+def test_clean_laps_are_the_valid_stint_laps_within_103_percent_of_the_best() -> None:
+    stint = StintTelemetry.from_laps(
+        [_timed_lap(20.0), _timed_lap(21.0), _timed_lap(20.1), _timed_lap(20.3)]
+    )
+    assert stint.clean_lap_indices == [1, 3, 4]  # 21.0 s is 5 % off the best
+    stint.mark_lap_invalid(1)
+    # Without lap 1 the best is 20.1 s; 21.0 s is still more than 3 % off.
+    assert stint.clean_lap_indices == [3, 4]
+    assert stint.average_lap_time("clean") == pytest.approx(20.2, abs=0.02)
+    assert stint.average_lap_time("stint") == pytest.approx(81.4 / 4, abs=0.02)

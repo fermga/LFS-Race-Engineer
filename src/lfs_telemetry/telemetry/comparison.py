@@ -1,16 +1,20 @@
 """Distance-aligned lap overlay and delta-time computation.
 
 This is the core MoTeC-style feature: pick *reference* lap A and
-*compare* lap B, resample both to a common distance grid, and compute
-the running delta time so the app can paint:
+*compare* lap B, put both on a common position grid, and compute the
+running delta time so the app can paint:
 
 * channel overlay (any signal vs distance from both laps), and
 * a delta-time trace (how much B is ahead/behind A vs distance).
 
-The math is straightforward:
+Both laps are placed on the project's lap axis
+(:attr:`LapTelemetry.axis <lfs_telemetry.telemetry.lap.LapTelemetry.axis>`:
+the track ruler, 0 at the finish line), so the same point of the track
+has the same position in both whatever line was driven and wherever each
+file was cut. The math is then straightforward:
 
-* distance grid: uniform from 0 to min(distance_a, distance_b),
-* time(distance) is monotonic-increasing → np.interp,
+* position grid: uniform over the stretch of the lap both files hold,
+* time(position) is monotonic-increasing → np.interp,
 * delta_t(d) = t_b(d) - t_a(d).  Negative means B is faster at d.
 
 Only :mod:`numpy` and :mod:`pandas` are imported.
@@ -18,7 +22,6 @@ Only :mod:`numpy` and :mod:`pandas` are imported.
 
 from __future__ import annotations
 
-import contextlib
 from dataclasses import dataclass
 from functools import cached_property
 from typing import Any
@@ -35,8 +38,11 @@ class LapComparison:
 
     reference: LapTelemetry  # lap A (baseline)
     candidate: LapTelemetry  # lap B (compared against A)
-    n_points: int = 1000  # samples in the distance grid
-    restrict_post_line: bool | None = None  # None = auto (True if any race start)
+    n_points: int = 1000  # samples in the position grid
+    # ``None`` / ``True``: compare the lap itself, from the finish line to
+    # the next crossing. ``False``: also the stretches before and after it
+    # that both files happen to hold.
+    restrict_post_line: bool | None = None
 
     # ------------------------------------------------------------------
     # Constructors
@@ -59,38 +65,36 @@ class LapComparison:
         )
 
     # ------------------------------------------------------------------
-    # Distance grid
+    # Position grid
     # ------------------------------------------------------------------
 
     @cached_property
     def _post_line_only(self) -> bool:
-        if self.restrict_post_line is not None:
-            return bool(self.restrict_post_line)
-        return bool(self.reference.is_race_start or self.candidate.is_race_start)
+        return True if self.restrict_post_line is None else bool(self.restrict_post_line)
 
     @cached_property
     def distance_grid_m(self) -> np.ndarray:
-        """Uniform distance axis over the overlap of both laps.
+        """Uniform positions over the part of the lap both files hold.
 
-        With the line-anchored unwrap (see :func:`_unwrapped_lap_arrays`),
-        each lap exposes negative distances for samples **before** the
-        first line crossing and positive distances after. The grid uses
-        the intersection of the two ranges so the comparison is always
-        defined.
-
-        If either lap is a race start (or ``restrict_post_line=True``
-        was forced), the grid is clipped to ``d >= 0`` because the
-        pre-line segment of a race-start lap is the launch from grid,
-        which is not comparable to the tail of a flying lap.
+        Positions are those of the lap axis: metres from the finish line
+        along the track ruler. Only where both laps have samples: nothing
+        is extrapolated, so two files of one lap cut at different places
+        compare as identical. By default the grid stays inside the lap
+        (from the line to the next crossing); the run from the grid of a
+        race start and the metres recorded after the line are left out.
+        Empty when the laps share no stretch or either has no position.
         """
-        _, d_a, _ = _unwrapped_lap_arrays(self.reference)
-        _, d_b, _ = _unwrapped_lap_arrays(self.candidate)
-        if d_a.size < 2 or d_b.size < 2:
+        ref = self.reference.progress
+        cand = self.candidate.progress
+        if not (ref.available and cand.available):
             return np.zeros(0, dtype=float)
-        d_lo = float(max(d_a[0], d_b[0]))
-        d_hi = float(min(d_a[-1], d_b[-1]))
+        d_lo = float(max(ref.position_m[0], cand.position_m[0]))
+        d_hi = float(min(ref.position_m[-1], cand.position_m[-1]))
         if self._post_line_only:
             d_lo = max(d_lo, 0.0)
+            length = self.reference.axis.track_length_m or self.candidate.axis.track_length_m
+            if length:
+                d_hi = min(d_hi, float(length))
         if not np.isfinite(d_lo) or not np.isfinite(d_hi) or d_hi <= d_lo:
             return np.zeros(0, dtype=float)
         return np.linspace(d_lo, d_hi, self.n_points)
@@ -105,16 +109,19 @@ class LapComparison:
 
         Negative values mean the candidate is **faster** than the
         reference at that point (further ahead in time). The trace is
-        re-anchored so that ``delta_time_s[0] == 0``: only the *change*
-        in time gap across the grid is meaningful when the start of the
-        grid is not necessarily the start/finish line.
+        anchored at the start of the grid (``delta_time_s[0] == 0``):
+        that is the finish line when both files contain it, and the
+        first common point otherwise, where only the *change* in the gap
+        is known.
         """
         d = self.distance_grid_m
         if d.size == 0:
             return np.zeros(0, dtype=float)
-        t_a = _time_at_distance(self.reference, d)
-        t_b = _time_at_distance(self.candidate, d)
-        delta = t_b - t_a
+        ref = self.reference.progress
+        cand = self.candidate.progress
+        delta = np.interp(d, cand.position_m, cand.time_s) - np.interp(
+            d, ref.position_m, ref.time_s
+        )
         if delta.size and np.isfinite(delta[0]):
             delta = delta - delta[0]
         return delta
@@ -133,13 +140,13 @@ class LapComparison:
     def channel(self, column: str, *, enriched: bool = True) -> pd.DataFrame:
         """Distance-aligned values of ``column`` for both laps.
 
-        Returns a DataFrame indexed by distance (m) with columns
+        Returns a DataFrame indexed by position (m) with columns
         ``reference`` and ``candidate``. Use ``enriched=False`` to
         sample from the raw schema instead of the derived columns.
         """
         d = self.distance_grid_m
-        ref = _resample_channel(self.reference, column, d, enriched=enriched)
-        cand = _resample_channel(self.candidate, column, d, enriched=enriched)
+        ref = self.reference.resample(column, d, enriched=enriched)
+        cand = self.candidate.resample(column, d, enriched=enriched)
         return pd.DataFrame(
             {"reference": ref, "candidate": cand},
             index=pd.Index(d, name="distance_m"),
@@ -178,165 +185,23 @@ class LapComparison:
 
 
 # ---------------------------------------------------------------------------
-# Internals
+# Compatibility
 # ---------------------------------------------------------------------------
 
 
 def _unwrapped_lap_arrays(
     lap: LapTelemetry,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Return ``(idx_kept, d_rel, t_rel)`` for one lap of telemetry.
+    """``(index, position_m, time_s)`` of one lap, for older callers.
 
-    Result is memoized on the lap instance (``lap._unwrapped_cache``)
-    so repeated calls from figures, sectors, comparison and track-map
-    factories reuse a single computation.
-
-    LFS captures slice per IS_LAP events. Those events fire at the
-    timing checkpoint, which is **not** always the geometric
-    start/finish line — so each per-lap CSV typically holds:
-
-        ``[ tail of lap N | line crossing | head of lap N+1 ]``
-
-    ``current_lap_dist_m`` resets to 0 at the line (the wraparound
-    inside the slice). To present this as a single coherent lap we:
-
-    * detect every wrap (``Δd < -10 m``);
-    * estimate ``track_len`` as the max distance reached just before the
-      first wrap (this is the geometric lap length);
-    * unwrap by adding ``track_len`` to every sample after each wrap so
-      the distance becomes strictly monotone;
-    * anchor at the slice's first sample (``d_rel`` starts at 0, the
-      checkpoint where the slicer cut, **not** the line).
-
-    For slices with no wrap we keep the slice as-is (anchored at 0).
-    For slices with multiple wraps (rare; multi-lap slice) we keep the
-    longest segment between consecutive wraps — that one is guaranteed
-    to be a clean line-to-line lap.
+    The same data as :attr:`LapTelemetry.progress`, restricted to
+    :attr:`LapTelemetry.lap_window` (the lap and the fragments around
+    it): strictly increasing positions on the lap axis (0 = finish line,
+    negative before it), their lap-clock times and the rows they come
+    from. Nothing is detected or aligned here any more; new code reads
+    ``lap.axis``, ``lap.time_s`` and ``lap.progress`` directly.
     """
-    cached = getattr(lap, "_unwrapped_cache", None)
-    if cached is not None:
-        return cached
-    df = lap.raw
-    # Prefer ``current_lap_dist_m`` (wraps at the line; we unwrap below).
-    # Fall back to ``indexed_distance_m`` if the primary column is
-    # missing or fully empty — robust against partial captures and
-    # third-party CSVs that only carry the indexed channel.
-    if "current_lap_dist_m" in df.columns:
-        d = pd.to_numeric(df["current_lap_dist_m"], errors="coerce").to_numpy()
-    else:
-        d = np.full(len(df), np.nan)
-    if not np.isfinite(d).any() and "indexed_distance_m" in df.columns:
-        d = pd.to_numeric(df["indexed_distance_m"], errors="coerce").to_numpy()
-    t = pd.to_numeric(df["time_ms"], errors="coerce").to_numpy() / 1000.0
-    mask = np.isfinite(d) & np.isfinite(t)
-    idx_all = np.where(mask)[0]
-    d = d[mask].astype(float)
-    t = t[mask].astype(float)
-    if d.size < 2:
-        result = (idx_all, d, t)
-        _store_unwrapped_cache(lap, result)
-        return result
-
-    diffs = np.diff(d)
-    wrap_pos = np.where(diffs < -10.0)[0]
-
-    if wrap_pos.size == 0:
-        d_rel = d - d[0]
-        t_rel = t - t[0]
-        result = _enforce_monotone(idx_all, d_rel, t_rel)
-        _store_unwrapped_cache(lap, result)
-        return result
-
-    if wrap_pos.size == 1:
-        # Single wrap: unwrap the trailing fragment and keep the whole
-        # slice as one continuous lap from the checkpoint cut.
-        track_len = float(d[wrap_pos[0]])
-        d_un = d.copy()
-        d_un[wrap_pos[0] + 1 :] += track_len
-        d_rel = d_un - d_un[0]
-        t_rel = t - t[0]
-        result = _enforce_monotone(idx_all, d_rel, t_rel)
-        _store_unwrapped_cache(lap, result)
-        return result
-
-    # Multiple wraps: slice spans 2+ laps. Pick the longest inter-wrap
-    # segment — that's a clean line-to-line lap.
-    starts = wrap_pos[:-1] + 1
-    ends = wrap_pos[1:]
-    spans = d[ends] - d[starts]
-    best = int(np.argmax(spans))
-    s, e = int(starts[best]), int(ends[best])
-    seg = slice(s, e + 1)
-    d_seg = d[seg]
-    t_seg = t[seg]
-    d_rel = d_seg - d_seg[0]
-    t_rel = t_seg - t_seg[0]
-    result = _enforce_monotone(idx_all[seg], d_rel, t_rel)
-    _store_unwrapped_cache(lap, result)
-    return result
-
-
-def _store_unwrapped_cache(
-    lap: LapTelemetry,
-    result: tuple[np.ndarray, np.ndarray, np.ndarray],
-) -> None:
-    """Best-effort memoization on the lap instance."""
-    with contextlib.suppress(AttributeError, TypeError):
-        lap._unwrapped_cache = result
-
-
-def _enforce_monotone(
-    idx: np.ndarray,
-    d_rel: np.ndarray,
-    t_rel: np.ndarray,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Drop samples that break strict monotone increase of ``d_rel``."""
-    if d_rel.size < 2:
-        return idx, d_rel, t_rel
-    mono = np.empty(d_rel.size, dtype=bool)
-    mono[0] = True
-    running = d_rel[0]
-    for i in range(1, d_rel.size):
-        if d_rel[i] > running:
-            mono[i] = True
-            running = d_rel[i]
-        else:
-            mono[i] = False
-    return idx[mono], d_rel[mono], t_rel[mono]
-
-
-def _lap_distance_m(lap: LapTelemetry) -> float:
-    _, d, _ = _unwrapped_lap_arrays(lap)
-    if d.size == 0:
-        return float("nan")
-    return float(d[-1])
-
-
-def _time_at_distance(lap: LapTelemetry, d_grid: np.ndarray) -> np.ndarray:
-    _, d, t = _unwrapped_lap_arrays(lap)
-    if d.size < 2:
-        return np.full_like(d_grid, np.nan, dtype=float)
-    return np.interp(d_grid, d, t)
-
-
-def _resample_channel(
-    lap: LapTelemetry,
-    column: str,
-    d_grid: np.ndarray,
-    *,
-    enriched: bool,
-) -> np.ndarray:
-    df = lap.enriched if enriched else lap.raw
-    if column not in df.columns:
-        return np.full_like(d_grid, np.nan, dtype=float)
-    idx, d, _ = _unwrapped_lap_arrays(lap)
-    if d.size < 2:
-        return np.full_like(d_grid, np.nan, dtype=float)
-    y_full = pd.to_numeric(df[column], errors="coerce").to_numpy()
-    if y_full.size <= idx.max():
-        return np.full_like(d_grid, np.nan, dtype=float)
-    y = y_full[idx]
-    valid = np.isfinite(y)
-    if valid.sum() < 2:
-        return np.full_like(d_grid, np.nan, dtype=float)
-    return np.interp(d_grid, d[valid], y[valid])
+    progress = lap.progress
+    window = lap.lap_window
+    inside = (progress.index >= window.start) & (progress.index < window.stop)
+    return progress.index[inside], progress.position_m[inside], progress.time_s[inside]

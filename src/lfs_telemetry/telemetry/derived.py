@@ -205,12 +205,28 @@ def _safe_div(num: pd.Series, den: pd.Series) -> pd.Series:
     return out.replace([np.inf, -np.inf], np.nan)
 
 
-def _dt_seconds(df: pd.DataFrame) -> pd.Series:
+#: Sample period assumed when a table says nothing about time (LFS sends
+#: OutSim at 100 Hz at most).
+DEFAULT_SAMPLE_PERIOD_S: float = 0.01
+
+
+def sample_period_s(df: pd.DataFrame) -> pd.Series:
+    """Time step of every sample, in seconds: the project's one estimator.
+
+    ``time_ms[i] - time_ms[i - 1]`` for each row. A row that has no usable
+    step of its own (the first one, a repeated or missing time stamp)
+    gets the typical step of the table, the median of the usable ones, so
+    the result is always positive and can be divided by or summed.
+    Derivatives (damper and steering speeds) and per-lap integrals (tyre
+    work) both use it.
+    """
     if "time_ms" not in df.columns:
-        return pd.Series(np.full(len(df), 0.01), index=df.index)
-    dt = df["time_ms"].diff().fillna(0).clip(lower=0) / 1000.0
-    dt = dt.where(dt > 0, 0.01)
-    return dt
+        return pd.Series(np.full(len(df), DEFAULT_SAMPLE_PERIOD_S), index=df.index)
+    stamps = pd.to_numeric(df["time_ms"], errors="coerce")
+    dt = stamps.diff() / 1000.0
+    usable = dt[dt > 0]
+    typical = float(usable.median()) if not usable.empty else DEFAULT_SAMPLE_PERIOD_S
+    return dt.where(dt > 0, typical)
 
 
 def _num(df: pd.DataFrame, col: str) -> np.ndarray:
@@ -603,7 +619,7 @@ def _add_damper_velocities(df: pd.DataFrame) -> None:
     sample noise is left untouched here; downstream histograms can bin
     it as-is, exactly like MoTeC's damper-velocity histogram.
     """
-    dt = _dt_seconds(df)
+    dt = sample_period_s(df)
     for c in WHEEL_ORDER:
         col = f"wheel_{c}_susp_deflect_m"
         if col not in df.columns:
@@ -763,15 +779,15 @@ def _reversal_rate_hz(df: pd.DataFrame, col: str, gap: float, window_s: float) -
     """Reversals of ``df[col]`` per second over the trailing ``window_s``."""
     signal = _num(df, col)
     events = pd.Series(reversal_events(signal, gap).astype(float), index=df.index)
-    dt = _dt_seconds(df).to_numpy(dtype=float)
-    step = float(np.median(dt)) if dt.size else 0.01
+    dt = sample_period_s(df).to_numpy(dtype=float)
+    step = float(np.median(dt)) if dt.size else DEFAULT_SAMPLE_PERIOD_S
     win = max(round(window_s / max(step, 1e-3)), 1)
     rate = events.rolling(win, min_periods=1).sum() / window_s
     return rate.where(np.isfinite(signal))
 
 
 def _add_smoothness(df: pd.DataFrame, window_s: float) -> None:
-    dt = _dt_seconds(df)
+    dt = sample_period_s(df)
     if "input_steer" in df.columns:
         steer = df["input_steer"].astype(float)
         d_steer = steer.diff().fillna(0)
@@ -1113,8 +1129,10 @@ def _add_track_geometry(df: pd.DataFrame) -> None:
 
 
 __all__ = [
+    "DEFAULT_SAMPLE_PERIOD_S",
     "enrich_dataframe",
     "reversal_events",
+    "sample_period_s",
     "steer_torque_reference_nm",
     "understeer_index",
 ]

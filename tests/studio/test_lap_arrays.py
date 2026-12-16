@@ -7,6 +7,7 @@ import pytest
 
 from lfs_telemetry.studio import charts
 from lfs_telemetry.studio.charts import LapArrayCache, lap_x_array, lap_y_array
+from tests.lap_builders import as_lap, drive
 from tests.studio._workbook_fixtures import make_lap
 
 
@@ -74,16 +75,62 @@ def test_a_missing_or_text_channel_is_an_error_not_a_trace():
 
 
 def test_an_out_of_order_x_axis_is_reported():
+    # The car backs up for a moment: by distance the trace returns on itself.
     lap = make_lap(n=50, columns=[])
-    lap._unwrapped_cache = (
-        np.arange(50),
-        np.linspace(0.0, 100.0, 50),
-        np.concatenate((np.linspace(5.0, 10.0, 25), np.linspace(0.0, 4.0, 25))),
+    lap.raw["current_lap_dist_m"] = np.concatenate(
+        (np.linspace(0.0, 60.0, 30), np.linspace(59.0, 40.0, 10), np.linspace(41.0, 100.0, 10))
     )
     cache = LapArrayCache()
 
+    assert cache.x_is_sorted(lap, "time") is True
+    assert cache.x_is_sorted(lap, "distance") is False
+    # The samples of the manoeuvre are data: none is dropped from either axis.
+    assert cache.x(lap, "distance").size == 50 and cache.x(lap, "time").size == 50
+
+
+def test_a_car_standing_still_stays_on_the_time_axis():
+    # Three seconds on the spot in the middle of a lap (a spin, a pit stop).
+    n = 900
+    distance = np.concatenate(
+        (np.linspace(0.0, 900.0, 300), np.full(300, 900.0), np.linspace(900.3, 1800.0, 300))
+    )
+    lap = make_lap(n=n, duration_s=9.0, columns=["throttle"])
+    lap.raw["current_lap_dist_m"] = distance
+    cache = LapArrayCache()
+
+    time, throttle = cache.xy(lap, "throttle", "time")
+    assert time.size == n and throttle.size == n
+    assert np.all(np.diff(time) > 0)
+    # By distance the same samples pile up at 900 m; they are still drawn.
+    position, _ = cache.xy(lap, "throttle", "distance")
+    assert position.size == n
+    assert np.count_nonzero(position == 900.0) == 301  # the arrival and the 300 on the spot
     assert cache.x_is_sorted(lap, "distance") is True
-    assert cache.x_is_sorted(lap, "time") is False
+
+
+def test_the_time_axis_does_not_need_a_position():
+    # Basic OutSim: the distance columns are written but empty.
+    lap = make_lap(n=200, duration_s=2.0, columns=["throttle"])
+    lap.raw["current_lap_dist_m"] = np.nan
+    cache = LapArrayCache()
+
+    assert cache.x_extent(lap, "time") == pytest.approx((0.0, 2.0))
+    assert cache.xy(lap, "throttle", "time")[0].size == 200
+    assert np.isnan(cache.x(lap, "distance")).all()
+    assert cache.x_extent(lap, "distance") is None
+
+
+def test_the_run_from_the_grid_is_drawn_before_zero():
+    lap = as_lap(drive(start_m=-70.0, end_m=1008.0, travelled="zero"))
+    lap._enriched_cache = lap.raw
+    cache = LapArrayCache()
+
+    low, high = cache.x_extent(lap, "distance")
+    assert low == pytest.approx(-70.0) and high == pytest.approx(1008.0, abs=0.5)
+    low_t, high_t = cache.x_extent(lap, "time")
+    assert low_t < -2.0 and high_t > 30.0
+    x, speed = cache.xy(lap, "speed_ms", "distance")
+    assert x.size == speed.size == len(lap.raw)
 
 
 def test_the_fixed_decimation_is_gone():

@@ -1,29 +1,36 @@
-"""Sector slicing for laps and stints.
+"""Sector slicing for laps and stints, and the theoretical best lap.
 
-A "sector" is a contiguous slice of a lap defined by distance
-boundaries (relative to the start/finish line). MoTeC-style apps use
-sectors for two things:
+A "sector" is a contiguous slice of a lap between two positions of the
+lap axis (metres from the finish line along the track ruler, see
+:attr:`LapTelemetry.axis <lfs_telemetry.telemetry.lap.LapTelemetry.axis>`).
+MoTeC-style apps use sectors for two things:
 
 * per-sector timing (so you can see *where* lap A is gaining/losing on
   lap B), and
 * theoretical-best-lap construction (sum of best sector times across
   the stint).
 
+Because the boundaries are positions on the track ruler, the same
+boundary is the same point of the track in every lap: sectors of two
+laps can be compared whatever line was driven and wherever each file was
+cut.
+
 Boundaries source — ranked by reliability for this codebase:
 
-1. **User-supplied** ``boundaries_m`` (list of distance offsets from
-   the start/finish line, in metres). This is what the UI will pass in
-   when the user drags sector markers on the track map.
+1. **User-supplied** ``boundaries_m`` (list of positions, in metres from
+   the finish line). This is what the UI will pass in when the user
+   drags sector markers on the track map.
 2. **InSim splits** persisted on the CSV (``ctx_view_last_splitN_ms``)
-   — currently only the *cumulative* values are stored, not the
-   per-sample geometric crossings, so this is opportunistic: if a lap
-   exposes monotone split times we use them, otherwise we fall back to
-   uniform segmentation.
+   — only the split *times* are stored, so :func:`insim_split_distances_m`
+   turns them into positions with the lap's own position/time relation.
 3. **Uniform** division into ``n_equal`` equal-distance sectors
    (default ``n_equal=3`` to match the typical 3-sector layout).
 
-Everything in this module depends only on :mod:`numpy` + :mod:`pandas`
-and the existing ``LapTelemetry`` / unwrap helpers in ``comparison``.
+:func:`theoretical_best` is the project's one computation of the
+theoretical best lap; the stint summary and the Studio tabs all read it.
+
+Everything in this module depends only on :mod:`numpy` and the
+``LapTelemetry`` accessors.
 """
 
 from __future__ import annotations
@@ -32,36 +39,18 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
+import pandas as pd
 
-from .comparison import _unwrapped_lap_arrays
 from .lap import LapTelemetry
 
+# Two positions closer than this are the same point of the track.
+_SAME_POINT_M: float = 1.0
 
-def _lap_distance_time(lap: LapTelemetry) -> tuple[np.ndarray, np.ndarray]:
-    """Return ``(d, t)`` for the lap's post-line slice, anchored at d=0, t=0.
-
-    Uses :func:`comparison._unwrapped_lap_arrays` to get a continuous
-    distance/time pair across any wraparound, then keeps only the
-    post-line portion (``d_rel >= 0``) and re-anchors so ``d[0] = 0``,
-    ``t[0] = 0``. This makes sectors comparable across captures even
-    when each CSV is a sliding window containing a single line crossing.
-
-    Returns empty arrays if the lap has no usable data.
-    """
-    _, d, t = _unwrapped_lap_arrays(lap)
-    if d.size < 2:
-        return np.zeros(0), np.zeros(0)
-    mask = d >= 0
-    if mask.sum() < 2:
-        return np.zeros(0), np.zeros(0)
-    d = d[mask]
-    t = t[mask]
-    # Re-anchor to (0, 0).
-    d = d - d[0]
-    t = t - t[0]
-    # Drop duplicate distances (numpy.interp requires strictly increasing).
-    keep = np.concatenate(([True], np.diff(d) > 0))
-    return d[keep], t[keep]
+_SPLIT_COLUMNS: tuple[str, ...] = (
+    "ctx_view_last_split1_ms",
+    "ctx_view_last_split2_ms",
+    "ctx_view_last_split3_ms",
+)
 
 
 @dataclass(frozen=True)
@@ -69,10 +58,10 @@ class Sector:
     """One sector of a lap, in distance and time."""
 
     index: int  # 0-based sector index
-    start_d_m: float  # distance from line at sector start (m)
-    end_d_m: float  # distance from line at sector end (m)
-    start_t_s: float  # time from line at sector start (s, may be negative)
-    end_t_s: float  # time from line at sector end (s)
+    start_d_m: float  # position on the lap axis at sector start (m)
+    end_d_m: float  # position on the lap axis at sector end (m)
+    start_t_s: float  # lap-clock time at sector start (s)
+    end_t_s: float  # lap-clock time at sector end (s)
 
     def __post_init__(self) -> None:
         if self.end_d_m < self.start_d_m:
@@ -95,6 +84,19 @@ class Sector:
         return float(self.end_d_m - self.start_d_m)
 
 
+def _edges(
+    span: tuple[float, float], boundaries_m: Sequence[float] | None, n_equal: int
+) -> np.ndarray:
+    """Sector edges over ``span``: its two ends and the boundaries inside it."""
+    d_lo, d_hi = span
+    if boundaries_m is None:
+        if n_equal < 1:
+            raise ValueError("n_equal must be >= 1")
+        return np.linspace(d_lo, d_hi, n_equal + 1)
+    inner = sorted({float(b) for b in boundaries_m if np.isfinite(b) and d_lo < b < d_hi})
+    return np.array([d_lo, *inner, d_hi], dtype=float)
+
+
 def lap_sectors(
     lap: LapTelemetry,
     *,
@@ -108,10 +110,10 @@ def lap_sectors(
     lap
         Source lap.
     boundaries_m
-        Interior boundaries (m from line). For a lap of length ``L``
-        and ``boundaries_m=[a, b]`` you get 3 sectors covering
-        ``[0, a]``, ``[a, b]``, ``[b, L]``. Values outside the lap are
-        clamped. Pass an empty list for a single sector.
+        Interior boundaries (m from the finish line). For a lap of length
+        ``L`` and ``boundaries_m=[a, b]`` you get 3 sectors covering
+        ``[0, a]``, ``[a, b]``, ``[b, L]``. Boundaries the file does not
+        reach are left out. Pass an empty list for a single sector.
     n_equal
         Used only when ``boundaries_m`` is ``None``. Number of equal-
         distance sectors (default 3).
@@ -119,34 +121,24 @@ def lap_sectors(
     Returns
     -------
     list[Sector]
-        Always at least one sector, ordered by distance. Empty list if
-        the lap has no usable distance/time data.
+        The sectors of the stretch of the lap the file holds
+        (:attr:`LapTelemetry.lap_span`), ordered by distance. Empty list
+        if the lap has no usable distance/time data.
     """
-    d, t = _lap_distance_time(lap)
-    if d.size < 2:
+    span = lap.lap_span
+    if span is None:
         return []
-    d_lo = float(d[0])
-    d_hi = float(d[-1])
-    if d_hi <= d_lo:
+    edges = _edges(span, boundaries_m, n_equal)
+    times = lap.progress.time_at(edges)
+    if not np.isfinite(times).all():
         return []
-
-    if boundaries_m is None:
-        if n_equal < 1:
-            raise ValueError("n_equal must be >= 1")
-        edges = np.linspace(d_lo, d_hi, n_equal + 1)
-    else:
-        cleaned = sorted(float(b) for b in boundaries_m if np.isfinite(b))
-        cleaned = [b for b in cleaned if d_lo < b < d_hi]
-        edges = np.array([d_lo, *cleaned, d_hi], dtype=float)
-
-    times = np.interp(edges, d, t)
     return [
         Sector(
             index=i,
             start_d_m=float(edges[i]),
             end_d_m=float(edges[i + 1]),
             start_t_s=float(times[i]),
-            end_t_s=float(times[i + 1]),
+            end_t_s=float(max(times[i + 1], times[i])),
         )
         for i in range(len(edges) - 1)
     ]
@@ -162,32 +154,229 @@ def sector_times_s(
     return [s.time_s for s in lap_sectors(lap, boundaries_m=boundaries_m, n_equal=n_equal)]
 
 
-def insim_split_distances_m(lap: LapTelemetry) -> list[float]:
-    """Best-effort geometric split distances from persisted InSim splits.
-
-    Returns a sorted list of distance offsets (m, from the line) where
-    each ``ctx_view_last_splitN_ms`` value lands when interpreted as
-    cumulative time-since-line. Splits that fall outside the lap window
-    or are NaN are skipped. May return ``[]`` if the lap has no usable
-    split data.
-    """
+def _last_number(lap: LapTelemetry, column: str) -> float | None:
+    """Last finite, positive value of ``column`` in the raw table."""
     df = lap.raw
-    d, t = _lap_distance_time(lap)
-    if d.size < 2:
+    if column not in df.columns:
+        return None
+    values = pd.to_numeric(df[column], errors="coerce").to_numpy(dtype=float)
+    values = values[np.isfinite(values) & (values > 0.0)]
+    return float(values[-1]) if values.size else None
+
+
+def insim_split_distances_m(lap: LapTelemetry) -> list[float]:
+    """Positions of the track's split lines, from the persisted InSim splits.
+
+    LFS reports each split as a time since its lap clock started
+    (``ctx_view_last_splitN_ms``). The file says how far the car was at
+    any moment, so each split time becomes a position on the lap axis.
+    LFS starts the clock of the first lap of a race at the green light,
+    not at the line, so when the file also holds the lap time
+    (``ctx_view_last_lap_ms``) and reaches the end of the lap, the splits
+    are counted back from that end; otherwise forward from the line.
+
+    Returns the positions sorted, in metres from the finish line. Splits
+    that fall outside the stretch of the lap the file holds are skipped;
+    ``[]`` when the lap has no usable split data.
+
+    The track ruler starts at the finish *node* of the track, a few
+    metres before the line where LFS takes the times (7 m at Blackwood),
+    and the file does not say how many; the positions are that
+    approximate.
+    """
+    span = lap.lap_span
+    if span is None:
         return []
-    out: list[float] = []
-    for col in ("ctx_view_last_split1_ms", "ctx_view_last_split2_ms", "ctx_view_last_split3_ms"):
-        if col not in df.columns:
+    progress = lap.progress
+    lap_time_ms = _last_number(lap, "ctx_view_last_lap_ms")
+    length = lap.axis.track_length_m
+    end_time = float(progress.time_at(length)) if length else float("nan")
+    out: set[float] = set()
+    for column in _SPLIT_COLUMNS:
+        split_ms = _last_number(lap, column)
+        if split_ms is None:
             continue
-        try:
-            v = float(df[col].dropna().iloc[-1])
-        except (IndexError, TypeError, ValueError):
+        if lap_time_ms is not None and np.isfinite(end_time) and split_ms < lap_time_ms:
+            at = end_time - (lap_time_ms - split_ms) / 1000.0
+        else:
+            at = split_ms / 1000.0
+        position = float(progress.position_at(at))
+        if np.isfinite(position) and span[0] < position < span[1]:
+            out.add(position)
+    return sorted(out)
+
+
+# ---------------------------------------------------------------------------
+# Theoretical best lap
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class TheoreticalBest:
+    """Best sector of each kind across a set of laps, and what they add up to.
+
+    Attributes
+    ----------
+    edges_m:
+        Sector edges on the lap axis, ``n_sectors + 1`` positions (m from
+        the finish line). The same for every lap.
+    sector_times_s:
+        ``(n_laps, n_sectors)``: time each lap took in each sector, NaN
+        where its file does not hold the whole sector. One row per lap
+        given, in the order given, whether it took part or not.
+    took_part:
+        ``(n_laps,)`` bool: laps whose sectors competed.
+    best_sector_s:
+        ``(n_sectors,)``: fastest time in each sector (NaN if no lap has it).
+    best_sector_lap:
+        ``(n_sectors,)``: row of the lap that set it, ``-1`` if none.
+    actual_best_s:
+        Fastest lap actually driven: smallest sum over the laps that took
+        part and have every sector. NaN if there is none.
+    """
+
+    edges_m: np.ndarray
+    sector_times_s: np.ndarray
+    took_part: np.ndarray
+    best_sector_s: np.ndarray
+    best_sector_lap: np.ndarray
+    actual_best_s: float
+
+    @property
+    def n_sectors(self) -> int:
+        return int(self.best_sector_s.size)
+
+    @property
+    def n_laps_used(self) -> int:
+        return int(self.took_part.sum())
+
+    @property
+    def theoretical_best_s(self) -> float:
+        """Sum of the best sectors; NaN while any sector has no time."""
+        if self.n_sectors == 0 or not np.isfinite(self.best_sector_s).all():
+            return float("nan")
+        return float(self.best_sector_s.sum())
+
+    @property
+    def gap_s(self) -> float:
+        """``actual_best_s - theoretical_best_s`` (never negative)."""
+        return float(self.actual_best_s - self.theoretical_best_s)
+
+    @property
+    def position_m(self) -> np.ndarray:
+        """Positions of the trace of the theoretical best lap: the sector edges."""
+        return self.edges_m
+
+    @property
+    def time_s(self) -> np.ndarray:
+        """Time of the theoretical best lap at each of :attr:`position_m`.
+
+        Counted from the first edge (0 at the finish line for whole
+        laps): ``[0, s1, s1 + s2, ...]``. Together with
+        :attr:`position_m` this is the lap the driver would have done
+        with every best sector in one go, on the lap axis.
+        """
+        return np.concatenate(([0.0], np.cumsum(self.best_sector_s)))
+
+    def gap_to(self, lap_row: int) -> np.ndarray:
+        """Theoretical best minus lap ``lap_row``, accumulated, at each edge.
+
+        ``[0, ...]`` ending at minus what that lap loses to the
+        theoretical best (never positive): the step trace drawn under a
+        delta chart whose reference is that lap.
+        """
+        own = self.sector_times_s[lap_row]
+        return np.concatenate(([0.0], np.cumsum(self.best_sector_s - own)))
+
+
+def _takes_part(lap: LapTelemetry) -> bool:
+    """Whether a lap's sectors may set a best: not a launch from the grid."""
+    return not bool(getattr(lap, "is_race_start", False))
+
+
+def theoretical_best(
+    laps: Sequence[LapTelemetry],
+    *,
+    boundaries_m: Sequence[float] | None = None,
+    n_equal: int = 3,
+    include: Sequence[bool] | None = None,
+) -> TheoreticalBest | None:
+    """Best sector of each kind across ``laps`` on common boundaries.
+
+    The sectors are cut at the same positions of the lap axis for every
+    lap, so a sector time always means the same piece of track: the lap
+    (from the finish line to the next crossing, as far as the files hold
+    it) is divided at ``boundaries_m``, the interior boundaries, or in
+    ``n_equal`` equal parts when they are ``None``.
+
+    ``include`` says, lap by lap, whose sectors compete; by default every
+    lap except the launches from the grid. A lap whose file does not hold
+    a sector completely has no time for it and cannot win it.
+
+    Returns ``None`` when no lap has usable position/time data.
+    """
+    laps = list(laps)
+    if include is None:
+        took_part = np.array([_takes_part(lap) for lap in laps], dtype=bool)
+    else:
+        took_part = np.array([bool(flag) for flag in include], dtype=bool)
+        if took_part.size != len(laps):
+            raise ValueError("include must have one entry per lap")
+    spans = [lap.lap_span for lap in laps]
+    took_part &= np.array([span is not None for span in spans], dtype=bool)
+    usable = [span for span in spans if span is not None]
+    if not usable:
+        return None
+    # The stretch that is divided in sectors is the lap as far as the laps
+    # that compete (else all of them) know it: a file that holds less of it
+    # does not shrink the sectors of the others, it just has no time for
+    # the ones it does not cover.
+    basis = [span for span, used in zip(spans, took_part, strict=True) if used and span] or usable
+    d_lo = min(span[0] for span in basis)
+    d_hi = max(span[1] for span in basis)
+    if not d_hi > d_lo:
+        return None
+    edges = _edges((d_lo, d_hi), boundaries_m, n_equal)
+    n_sectors = edges.size - 1
+
+    times = np.full((len(laps), n_sectors), np.nan)
+    for row, (lap, span) in enumerate(zip(laps, spans, strict=True)):
+        if span is None:
             continue
-        if not np.isfinite(v) or v <= 0:
-            continue
-        t_s = v / 1000.0
-        if t_s <= float(t[0]) or t_s >= float(t[-1]):
-            continue
-        d_at = float(np.interp(t_s, t, d))
-        out.append(d_at)
-    return sorted(set(out))
+        at = lap.progress.time_at(edges)
+        # An edge outside what the file holds has no time, even if the
+        # position/time relation could be carried on that far. (Two files
+        # can disagree on the length of the lap by centimetres when each
+        # measured it from its own data.)
+        outside = (edges < span[0] - _SAME_POINT_M) | (edges > span[1] + _SAME_POINT_M)
+        at[outside] = np.nan
+        times[row] = np.diff(at)
+
+    competing = np.where(took_part[:, None], times, np.nan)
+    best = np.full(n_sectors, np.nan)
+    best_lap = np.full(n_sectors, -1, dtype=int)
+    for k in range(n_sectors):
+        column = competing[:, k]
+        if np.isfinite(column).any():
+            best_lap[k] = int(np.nanargmin(column))
+            best[k] = float(column[best_lap[k]])
+    whole = competing[np.isfinite(competing).all(axis=1)]
+    actual = float(whole.sum(axis=1).min()) if whole.size else float("nan")
+    return TheoreticalBest(
+        edges_m=edges,
+        sector_times_s=times,
+        took_part=took_part,
+        best_sector_s=best,
+        best_sector_lap=best_lap,
+        actual_best_s=actual,
+    )
+
+
+__all__ = [
+    "Sector",
+    "TheoreticalBest",
+    "insim_split_distances_m",
+    "lap_sectors",
+    "sector_times_s",
+    "theoretical_best",
+]

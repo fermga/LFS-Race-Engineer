@@ -1,29 +1,101 @@
-"""Multi-mode average lap time helper (Detect&Monitor-style).
+"""Which laps count, and the lap-time averages built on that.
 
-Three averages are produced from a per-driver list of completed lap
-times in milliseconds plus the set of laps on which the driver entered
-the pit lane:
+The project has one definition of each kind of lap, used by the live
+overlay (lap times from InSim) and by the stint analysis (laps loaded
+from files) alike:
 
-* ``total``  — arithmetic mean of every completed lap.
-* ``clean``  — arithmetic mean of every lap within 103 % of the best
-               lap (the same threshold D&M uses, also a common
-               convention for "race pace" in endurance analysis).
-* ``stint``  — arithmetic mean excluding the lap 1 (initial out-lap
-               or grid-start lap), the in-lap of every pit stop, and
-               the immediately following out-lap. Approximates the
-               clean stint pace D&M reports.
+**stint lap**
+    A lap of the stint proper: every completed lap except the *out-laps*
+    (the first lap, driven out of the pits or off the grid, and the lap
+    after each pit stop) and the *in-laps* (the lap that ends in the
+    pits). :func:`stint_lap_numbers`.
 
-All values are pure ``int`` ms or ``None`` when not enough data is
-available. The helper is pure logic (no I/O, no Qt) and exists in its
-own module so it can be unit-tested in isolation and reused by both
-the live publisher and any future report.
+**clean lap**
+    A lap that was not thrown out (invalidated, or not a racing lap at
+    all) and whose time is within :data:`CLEAN_THRESHOLD` (103 %) of the
+    best such lap, the usual meaning of "race pace".
+    :func:`clean_lap_numbers`.
+
+Three averages come out of them (:func:`compute_lap_averages`):
+
+* ``total`` — arithmetic mean of every completed lap.
+* ``clean`` — arithmetic mean of the clean laps.
+* ``stint`` — arithmetic mean of the stint laps.
+
+Laps are identified by their number, starting at 1, which is also their
+place in the list of lap times: a lap without a usable time keeps its
+number (it is skipped, the others are not renumbered), so that pit-stop
+lap numbers keep pointing at the right laps.
+
+Everything here is pure logic (no I/O, no Qt).
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+import math
+from collections.abc import Iterable, Sequence
 
 CLEAN_THRESHOLD = 1.03
+
+
+def _usable(value: object) -> float | None:
+    """``value`` as a lap time, or ``None`` if it is not a positive number."""
+    if value is None:
+        return None
+    try:
+        number = float(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) and number > 0.0 else None
+
+
+def stint_lap_numbers(
+    n_laps: int,
+    *,
+    out_laps: Iterable[int] = (),
+    pit_in_laps: Iterable[int] = (),
+) -> list[int]:
+    """Numbers (1-based) of the laps that belong to the stint proper.
+
+    ``out_laps`` are laps known to start from the pits or the grid;
+    ``pit_in_laps`` the laps on which the driver entered the pit lane.
+    The lap after each in-lap is an out-lap too.
+    """
+    skip = {int(n) for n in out_laps}
+    for in_lap in pit_in_laps:
+        skip.add(int(in_lap))
+        skip.add(int(in_lap) + 1)
+    return [n for n in range(1, int(n_laps) + 1) if n not in skip]
+
+
+def clean_lap_numbers(
+    lap_times: Sequence[float | None],
+    *,
+    excluded: Iterable[int] = (),
+) -> list[int]:
+    """Numbers (1-based) of the clean laps among ``lap_times``.
+
+    ``excluded`` are the laps thrown out beforehand (invalidated by LFS,
+    marked by the user, not racing laps). Of the rest, the laps within
+    :data:`CLEAN_THRESHOLD` of the best one are clean. Any unit works, as
+    long as it is the same for all laps.
+    """
+    out = {int(n) for n in excluded}
+    times = {
+        n: t
+        for n, value in enumerate(lap_times, start=1)
+        if n not in out and (t := _usable(value)) is not None
+    }
+    if not times:
+        return []
+    limit = min(times.values()) * CLEAN_THRESHOLD
+    return [n for n, t in times.items() if t <= limit]
+
+
+def mean_lap_time(lap_times: Sequence[float | None], numbers: Iterable[int]) -> float | None:
+    """Mean time of the laps ``numbers`` (1-based) that have a usable time."""
+    picked = [t for n in numbers if 1 <= n <= len(lap_times) and (t := _usable(lap_times[n - 1]))]
+    return sum(picked) / len(picked) if picked else None
 
 
 def compute_lap_averages(
@@ -33,30 +105,25 @@ def compute_lap_averages(
     """Return ``{"stint", "clean", "total"}`` averages in ms.
 
     ``lap_times_ms`` is the chronological list of completed lap times
-    (lap 1 first). ``pit_in_laps`` are the 1-based lap indices on
-    which the driver entered the pit lane (i.e. the in-laps); the
-    out-lap (``in_lap + 1``) is also excluded from ``stint``.
+    (lap 1 first). ``pit_in_laps`` are the 1-based lap numbers on which
+    the driver entered the pit lane (i.e. the in-laps). Lap 1 is taken as
+    an out-lap: it starts in the pits or on the grid.
     """
-    laps = [int(t) for t in lap_times_ms if int(t) > 0]
-    if not laps:
-        return {"stint": None, "clean": None, "total": None}
-
-    total_avg = round(sum(laps) / len(laps))
-
-    best = min(laps)
-    threshold = best * CLEAN_THRESHOLD
-    clean_laps = [t for t in laps if t <= threshold]
-    clean_avg: int | None = round(sum(clean_laps) / len(clean_laps)) if clean_laps else None
-
-    skip: set[int] = {1}  # lap 1 is the out-lap from grid / pit-start
-    for in_lap in pit_in_laps:
-        in_lap = int(in_lap)
-        skip.add(in_lap)
-        skip.add(in_lap + 1)
-    stint_laps = [t for i, t in enumerate(laps, start=1) if i not in skip]
-    stint_avg: int | None = round(sum(stint_laps) / len(stint_laps)) if stint_laps else None
-
-    return {"stint": stint_avg, "clean": clean_avg, "total": total_avg}
+    times: list[float | None] = [_usable(t) for t in lap_times_ms]
+    everything = range(1, len(times) + 1)
+    stint = stint_lap_numbers(len(times), out_laps=(1,), pit_in_laps=pit_in_laps)
+    averages = {
+        "stint": mean_lap_time(times, stint),
+        "clean": mean_lap_time(times, clean_lap_numbers(times)),
+        "total": mean_lap_time(times, everything),
+    }
+    return {name: None if value is None else round(value) for name, value in averages.items()}
 
 
-__all__ = ["CLEAN_THRESHOLD", "compute_lap_averages"]
+__all__ = [
+    "CLEAN_THRESHOLD",
+    "clean_lap_numbers",
+    "compute_lap_averages",
+    "mean_lap_time",
+    "stint_lap_numbers",
+]
