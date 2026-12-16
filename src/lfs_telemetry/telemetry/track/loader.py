@@ -98,10 +98,10 @@ RACING_TABLE_COLUMNS: tuple[str, ...] = (
 
 
 def candidate_racing_lines_dirs() -> list[Path]:
-    """Return every plausible directory holding ``<TRACK>_racing.csv`` files.
+    """Folders searched for ``<TRACK>_racing.csv``, in order.
 
-    Thin wrapper around :func:`lfs_telemetry.app_paths.candidate_racing_lines_dirs`,
-    kept for backwards compatibility with the public import path.
+    The user's ``racing_lines`` folder in the data folder, then the tables
+    shipped with the package (see :mod:`lfs_telemetry.app_paths`).
     """
     return _candidate_racing_lines_dirs()
 

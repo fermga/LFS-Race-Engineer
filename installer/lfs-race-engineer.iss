@@ -86,6 +86,46 @@ Source: "{#MyAppSourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesub
 Source: "..\README.md";     DestDir: "{app}"; Flags: ignoreversion; DestName: "README.txt"
 Source: "..\LICENSE";       DestDir: "{app}"; Flags: ignoreversion; DestName: "LICENSE.txt"
 Source: "..\CREDITS.md";    DestDir: "{app}"; Flags: ignoreversion; DestName: "CREDITS.txt"
+; Licence texts of the bundled libraries, also at the top level where they are easy to find.
+Source: "{#MyAppSourceDir}\_internal\THIRD_PARTY_NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+
+; === LEFTOVERS OF OLDER VERSIONS ===
+; Up to 0.5.x the program was installed flat: the Python runtime, every
+; library and the data folders sat next to the .exe. Everything is under
+; _internal\ now, and a library left behind by an older version next to the
+; .exe would be loaded instead of the new one. Remove what those versions
+; installed. Never touched: captures\ and exports\ (the user's recordings)
+; and config\cars.json (a file the user may have edited).
+[InstallDelete]
+Type: filesandordirs; Name: "{app}\_internal"
+Type: files;          Name: "{app}\*.dll"
+Type: files;          Name: "{app}\*.pyd"
+Type: files;          Name: "{app}\base_library.zip"
+Type: files;          Name: "{app}\build_info.json"
+Type: filesandordirs; Name: "{app}\*.dist-info"
+Type: filesandordirs; Name: "{app}\PySide6"
+Type: filesandordirs; Name: "{app}\shiboken6"
+Type: filesandordirs; Name: "{app}\numpy"
+Type: filesandordirs; Name: "{app}\numpy.libs"
+Type: filesandordirs; Name: "{app}\pandas"
+Type: filesandordirs; Name: "{app}\pandas.libs"
+Type: filesandordirs; Name: "{app}\scipy"
+Type: filesandordirs; Name: "{app}\scipy.libs"
+Type: filesandordirs; Name: "{app}\pyqtgraph"
+Type: filesandordirs; Name: "{app}\openvr"
+Type: filesandordirs; Name: "{app}\tzdata"
+Type: filesandordirs; Name: "{app}\PIL"
+Type: filesandordirs; Name: "{app}\dateutil"
+Type: filesandordirs; Name: "{app}\charset_normalizer"
+Type: filesandordirs; Name: "{app}\markupsafe"
+Type: filesandordirs; Name: "{app}\setuptools"
+Type: filesandordirs; Name: "{app}\racing_lines"
+Type: filesandordirs; Name: "{app}\tracks"
+Type: filesandordirs; Name: "{app}\assets"
+Type: filesandordirs; Name: "{app}\docs"
+Type: files;          Name: "{app}\config\track_overlays.json"
+Type: files;          Name: "{app}\config\cars.example.json"
+Type: dirifempty;     Name: "{app}\config"
 
 ; === ICONS & SHORTCUTS ===
 [Icons]

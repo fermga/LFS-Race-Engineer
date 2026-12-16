@@ -25,7 +25,7 @@ from lfs_telemetry.telemetry.track.loader import (
 )
 from lfs_telemetry.telemetry.track.pth import DEFAULT_SMX_DIR
 
-RACING_DIR = Path(__file__).resolve().parents[1] / "racing_lines"
+RACING_DIR = Path(__file__).resolve().parents[1] / "src" / "lfs_telemetry" / "data" / "racing_lines"
 SUMMARY = RACING_DIR / "_racing_summary.csv"
 MANIFEST = RACING_DIR / "_manifest.json"
 

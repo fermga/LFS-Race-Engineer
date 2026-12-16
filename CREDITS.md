@@ -78,13 +78,13 @@ homage so that engineers already familiar with i2 feel at home.
   Victor van Vlaardingen. Upstream: <https://www.lfs.net/>. Live for
   Speed is proprietary software; this project is not affiliated with
   or endorsed by its developers.
-* `racing_lines/*.csv` are **derived data**: per-node geometry,
+* `src/lfs_telemetry/data/racing_lines/*.csv` are **derived data**: per-node geometry,
   corridor limits and a reference line computed from the `.pth` and
   `.knw` files of an LFS installation, in the formats documented at
   <https://en.lfsmanual.net/wiki/File_Formats>. The LFS files
-  themselves are not redistributed; `racing_lines/_manifest.json`
+  themselves are not redistributed; `_manifest.json` in the same folder
   records how each file was generated.
-* `assets/tracks/*` are top-down images of the LFS environments taken
+* `src/lfs_telemetry/data/tracks/*` are top-down images of the LFS environments taken
   from the game's own map view. They are **© the Live for Speed
   developers**, are included only as a background for the track map,
   and are **not covered by this project's MIT licence**. They will be

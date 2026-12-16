@@ -100,12 +100,12 @@ def test_real_measurements_agree_with_the_rule():
 
 def test_no_car_data_file_is_shipped_as_if_it_were_read():
     """``config/cars.json`` looked user-editable but lived in the install folder."""
-    assert not (REPO_ROOT / "config" / "cars.json").exists()
+    assert not (REPO_ROOT / "src" / "lfs_telemetry" / "data" / "config" / "cars.json").exists()
     assert not (REPO_ROOT / "assets" / "source" / "cars").exists()
 
 
 def test_the_shipped_example_is_a_valid_cars_json_with_everything_switched_off(tmp_path):
-    example = REPO_ROOT / "config" / "cars.example.json"
+    example = REPO_ROOT / "src" / "lfs_telemetry" / "data" / "config" / "cars.example.json"
     document = json.loads(example.read_text(encoding="utf-8"))
 
     as_shipped = read_cars_file(example)

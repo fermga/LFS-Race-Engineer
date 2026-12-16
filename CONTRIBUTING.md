@@ -47,7 +47,7 @@ CI runs the same four commands, plus a coverage floor
   English (`fix(capture): ...`, `feat(studio): ...`, `docs: ...`).
 - Add a line to the `Unreleased` section of `CHANGELOG.md` when the
   change is visible to users.
-- Do not commit generated files (`tracks/`, `racing_lines/*.png`,
+- Do not commit generated files (`tracks/`, `src/lfs_telemetry/data/racing_lines/*.png`,
   `reports/`, build output) or files over 2 MB; the pre-commit hook
   rejects them.
 

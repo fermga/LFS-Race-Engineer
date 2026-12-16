@@ -20,7 +20,7 @@ limits on anything else. All eight converge on the same placement:
 
 A 2560 x 2560 picture therefore covers ``x`` and ``y`` from -1280 m to
 +1280 m. That is :data:`DEFAULT_CALIBRATION`, and what the bundled
-``config/track_overlays.json`` states for each environment.
+``data/config/track_overlays.json`` states for each environment.
 
 Every configuration of the eight environments lies inside its picture
 except **KY8**, which sits west of the rest of Kyoto and reaches
@@ -32,7 +32,7 @@ Calibration
 :class:`OverlayCalibration` says where a picture lies: metres per pixel and
 the world position of its centre. The values come from, in this order,
 
-1. the bundled ``config/track_overlays.json`` (the measured placement);
+1. the bundled ``data/config/track_overlays.json`` (the measured placement);
 2. the user's ``track_overlays.json`` in the data folder, written by the
    dock's "Calibrate map" dialog, which overrides it per environment (for
    a picture the user replaced with another one, for example).
@@ -51,7 +51,7 @@ from typing import Any
 import numpy as np
 
 from ... import user_dirs
-from ...app_paths import candidate_search_roots
+from ...app_paths import candidate_track_image_dirs, config_dir
 
 _LOG = logging.getLogger(__name__)
 
@@ -109,30 +109,13 @@ def track_to_environment(track: str) -> str | None:
     return code if len(code) == 2 else None
 
 
-def _dedup(paths: list[Path]) -> list[Path]:
-    """Drop repeated folders, keeping the first of each."""
-    seen: set[Path] = set()
-    out: list[Path] = []
-    for p in paths:
-        rp = p.resolve() if p.exists() else p
-        if rp in seen:
-            continue
-        seen.add(rp)
-        out.append(p)
-    return out
-
-
 def candidate_overlay_dirs() -> list[Path]:
-    """Search dirs for the per-environment ``<ENV>.webp`` pictures.
+    """Folders searched for the per-environment ``<ENV>.webp`` pictures.
 
-    Built on :func:`lfs_telemetry.app_paths.candidate_search_roots`, like
-    every other bundled resource.
+    The user's ``tracks`` folder in the data folder, then the pictures
+    shipped with the package (see :mod:`lfs_telemetry.app_paths`).
     """
-    cands: list[Path] = []
-    for root in candidate_search_roots():
-        cands.append(root / "assets" / "tracks")
-        cands.append(root / "tracks")
-    return _dedup(cands)
+    return candidate_track_image_dirs()
 
 
 #: Image formats accepted for ``<ENV>.<ext>``, in order of preference.
@@ -155,8 +138,8 @@ def find_overlay_image(env: str) -> Path | None:
 
 
 def candidate_overlay_config_dirs() -> list[Path]:
-    """Search dirs for the bundled calibration JSON."""
-    return _dedup([root / "config" for root in candidate_search_roots()])
+    """Folder of the bundled calibration JSON."""
+    return [config_dir()]
 
 
 def user_overlay_config_path() -> Path:

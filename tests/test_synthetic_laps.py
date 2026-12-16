@@ -205,7 +205,9 @@ def test_bundled_lap_wheels_are_in_outsim_order_and_car_axes(path):
 @pytest.mark.parametrize("path", BUNDLED, ids=lambda p: p.stem[-5:])
 def test_bundled_lap_has_the_track_ruler_and_the_travelled_distance(path):
     raw, rich = _bundled(path)
-    geometry = load_track_geometry("BL1", path=REPO / "racing_lines" / "BL1_racing.csv")
+    geometry = load_track_geometry(
+        "BL1", path=REPO / "src" / "lfs_telemetry" / "data" / "racing_lines" / "BL1_racing.csv"
+    )
     assert geometry is not None
     length = geometry.lap_length_m
     ruler = raw["indexed_distance_m"].to_numpy()
@@ -387,7 +389,9 @@ def test_track_table_gives_the_ruler_its_lap_length_and_the_timing_line(tool, tm
 
 
 def test_known_timing_line_and_closed_circuits_only(tool, tmp_path):
-    bl1 = tool.load_track_line("BL1", racing_lines_dir=REPO / "racing_lines")
+    bl1 = tool.load_track_line(
+        "BL1", racing_lines_dir=REPO / "src" / "lfs_telemetry" / "data" / "racing_lines"
+    )
     assert bl1.timing_line_m == pytest.approx(7.2)
     assert bl1.ruler_length_m == pytest.approx(3296.53, abs=0.01)
     assert (

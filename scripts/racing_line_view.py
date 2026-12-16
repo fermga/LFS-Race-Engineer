@@ -2,7 +2,7 @@
 
 Usage:
     python scripts/racing_line_view.py BL1
-    python scripts/racing_line_view.py --all --out racing_lines --no-png
+    python scripts/racing_line_view.py --all --no-png
     python scripts/racing_line_view.py FE2 --mu-lat 1.4 --mu-long 1.2
 
 Outputs (under <out_dir>/):
@@ -94,6 +94,11 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 # numpy version or the platform. Full 17-digit output made the files 40 %
 # larger and different on every such change.
 FLOAT_FORMAT = "%.9g"
+
+# The tables are package data: the application reads them from here.
+DEFAULT_OUT_DIR = (
+    Path(__file__).resolve().parents[1] / "src" / "lfs_telemetry" / "data" / "racing_lines"
+)
 
 SUMMARY_NAME = "_racing_summary.csv"
 MANIFEST_NAME = "_manifest.json"
@@ -558,7 +563,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("track", nargs="?", default=None, help="LFS variant (e.g. BL1) or .pth file")
     ap.add_argument("--all", action="store_true", help="process every PTH in --smx-dir")
     ap.add_argument("--smx-dir", type=Path, default=DEFAULT_SMX_DIR)
-    ap.add_argument("--out", type=Path, default=Path("racing_lines"))
+    ap.add_argument("--out", type=Path, default=DEFAULT_OUT_DIR)
     ap.add_argument(
         "--no-png",
         action="store_true",

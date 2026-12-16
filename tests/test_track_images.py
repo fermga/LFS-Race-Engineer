@@ -8,7 +8,7 @@ import pytest
 
 from lfs_telemetry.telemetry.track import overlay
 
-ASSETS = Path(__file__).resolve().parents[1] / "assets" / "tracks"
+ASSETS = Path(__file__).resolve().parents[1] / "src" / "lfs_telemetry" / "data" / "tracks"
 ENVIRONMENTS = ("AS", "AU", "BL", "FE", "KY", "RO", "SO", "WE")
 
 

@@ -53,8 +53,8 @@ versioning; dates are UTC.
   pyqtgraph, the software OpenGL renderer, Qt Network, unused Qt
   translations or the OpenVR libraries of other platforms.
 - The track map images are WebP instead of TIFF: 6 MB instead of 66 MB,
-  same size in pixels. You can still drop your own `<ENV>.png`, `.jpg`
-  or `.tif` next to them.
+  same size in pixels. Your own `<ENV>.png`, `.jpg` or `.tif` is still
+  accepted (see where below).
 - Track files load about ten times faster and are cached; banking and
   height maps are about twenty times faster; blind-crest markers no
   longer flag the end of every lap.
@@ -166,6 +166,18 @@ versioning; dates are UTC.
   unfinished lap files left by a killed capture are removed at the next
   start. The live snapshot carries only what the overlay and the race
   dashboard read (about a third smaller).
+- **The program's own data is inside the package.** Track tables,
+  track pictures, bundled settings and the manual are found wherever the
+  program is started from: a `pip install` of the project now has maps
+  and reference lines, and the packaged app no longer changes the
+  current directory at start, so a relative path on the command line
+  means what you typed. The install folder has the program at the top
+  and everything else under `_internal\`; updating over an older
+  version removes what that version left next to the program (never
+  your captures). To use your own track picture or the table of a track
+  that is not shipped, put it in `tracks\` or `racing_lines\` inside
+  the data folder (`%LOCALAPPDATA%\LFS Race Engineer`), where updates
+  do not touch it.
 - **Channel list.** Every column of a capture has a name, unit, group
   and help text in English and Spanish (200 channels, 139 before). New
   channels: `accel_long_mps2`, `accel_lat_mps2`, `vel_long_mps` and

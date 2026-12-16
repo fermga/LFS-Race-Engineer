@@ -40,5 +40,5 @@ installer/Output/
 
 # Generated on demand by scripts/ and tools/ (not runtime data)
 /tracks/
-racing_lines/*.png
+src/lfs_telemetry/data/racing_lines/*.png
 reports/

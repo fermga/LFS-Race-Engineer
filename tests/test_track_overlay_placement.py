@@ -27,7 +27,7 @@ from lfs_telemetry.telemetry.track.overlay import (
 )
 
 REPO = Path(__file__).resolve().parents[1]
-RACING_LINES = REPO / "racing_lines"
+RACING_LINES = REPO / "src" / "lfs_telemetry" / "data" / "racing_lines"
 ENVIRONMENTS = ("AS", "AU", "BL", "FE", "KY", "RO", "SO", "WE")
 IMAGE_SIZE = (2560, 2560)
 
@@ -42,7 +42,9 @@ def _tables(env: str) -> list[Path]:
 
 @cache
 def _bundled() -> dict[str, OverlayCalibration]:
-    return load_bundled_calibrations(REPO / "config" / overlay.OVERLAY_CONFIG_FILENAME)
+    return load_bundled_calibrations(
+        REPO / "src" / "lfs_telemetry" / "data" / "config" / overlay.OVERLAY_CONFIG_FILENAME
+    )
 
 
 def _extent(env: str, **changes) -> OverlayExtent:

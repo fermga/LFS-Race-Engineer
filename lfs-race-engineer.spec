@@ -5,12 +5,10 @@ Produces a one-folder distributable at ``dist/lfs-race-engineer/``::
 
     dist/lfs-race-engineer/
         lfs-race-engineer.exe
-        build_info.json, THIRD_PARTY_NOTICES.txt
-        config/cars.json
-        racing_lines/*.csv
-        assets/tracks/*          (track map images)
-        docs/MANUAL.*.md
-        ...                      (Python runtime, PySide6, numpy, scipy...)
+        _internal/
+            build_info.json, THIRD_PARTY_NOTICES.txt
+            lfs_telemetry/data/  (track tables, pictures, settings, manual)
+            ...                  (Python runtime, PySide6, numpy, scipy...)
 
 Build it with ``scripts\\build.ps1`` (see its header) from a clean
 environment made from ``requirements/build-win.txt``: the script writes
@@ -98,21 +96,15 @@ except Exception:
     pass
 
 
-# Static data folders, next to the .exe.
-def _bundle_dir(folder: str, pattern: str = "*") -> list[tuple[str, str]]:
-    src = ROOT / folder
-    if not src.exists():
-        return []
-    return [(str(p), folder) for p in src.glob(pattern) if p.is_file()]
-
-
-datas += _bundle_dir("config", "*.json")
-datas += _bundle_dir("racing_lines", "*.csv")
-# User manual (English + Spanish), shown by Help > User manual.
-datas += _bundle_dir("docs", "MANUAL.*.md")
-# Per-environment top-down track images for the track-map dock.
-for _pattern in ("*.webp", "*.jpg", "*.png"):
-    datas += _bundle_dir("assets/tracks", _pattern)
+# Run-time data: package data of ``lfs_telemetry`` (tables, pictures, bundled
+# settings, the manual). It keeps its place inside the package, where
+# ``lfs_telemetry.app_paths`` looks for it with importlib.resources.
+_DATA_ROOT = ROOT / "src" / "lfs_telemetry" / "data"
+datas += [
+    (str(p), str(Path("lfs_telemetry") / "data" / p.relative_to(_DATA_ROOT).parent))
+    for p in sorted(_DATA_ROOT.rglob("*"))
+    if p.is_file() and "__pycache__" not in p.parts
+]
 
 
 # --- Analysis -----------------------------------------------------------------
@@ -127,7 +119,7 @@ a = Analysis(
     hiddenimports=hiddenimports,
     hookspath=[str(ROOT / "scripts" / "pyi_hooks")],
     hooksconfig={},
-    runtime_hooks=[str(ROOT / "scripts" / "pyi_runtime_chdir.py")],
+    runtime_hooks=[],
     # The build environment is clean (requirements/build-win.txt), so this
     # list only names what is installed there but must not be shipped.
     excludes=[
@@ -230,12 +222,9 @@ exe = EXE(
     entitlements_file=None,
     icon=str(ROOT / "assets" / "icon.ico") if (ROOT / "assets" / "icon.ico").exists() else None,
     version=str(_VERSION_FILE) if _VERSION_FILE.exists() else None,
-    # PyInstaller >=6 nests every collected file under ``_internal/`` by
-    # default; the runtime still looks for ``config/`` and
-    # ``racing_lines/`` next to the .exe, and the Inno Setup script copies
-    # this folder as it is. ``contents_directory='.'`` keeps the flat
-    # layout until the data moves into the package (MEJ-09).
-    contents_directory=".",
+    # PyInstaller's own layout: the .exe at the top and everything else
+    # under ``_internal/``. Nothing in the application depends on where
+    # the .exe is or on the current directory.
 )
 
 coll = COLLECT(

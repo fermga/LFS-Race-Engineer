@@ -84,6 +84,13 @@ lfs-race-engineer = "lfs_telemetry.studio.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+# Work in progress that no menu or command reaches: not installed.
+exclude = ["lfs_telemetry.experimental*"]
+
+# Run-time data inside the package (see lfs_telemetry/app_paths.py): a wheel
+# installed with pip has the track tables, pictures and manual.
+[tool.setuptools.package-data]
+lfs_telemetry = ["data/**/*.csv", "data/**/*.json", "data/**/*.webp", "data/**/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

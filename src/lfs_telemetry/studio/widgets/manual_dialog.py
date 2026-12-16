@@ -1,14 +1,13 @@
-"""User manual dialog: renders ``docs/MANUAL.<lang>.md`` inside the app.
+"""User manual dialog: renders the bundled ``MANUAL.<lang>.md`` inside the app.
 
-The manual ships bundled with the frozen application (see the
-PyInstaller spec ``_bundle_dir("docs", "MANUAL.*.md")``) and is also kept at
-``docs/`` in the source tree for development runs.
+The manual is package data (``lfs_telemetry/data/docs``), so it is there in
+a source checkout, in an installed wheel and in the packaged application.
 
 The file picked depends on the currently active UI language
 (``i18n.current_language``):
 
-* ``LANG_SPANISH`` → ``docs/MANUAL.es.md``
-* anything else → ``docs/MANUAL.en.md``
+* ``LANG_SPANISH`` → ``MANUAL.es.md``
+* anything else → ``MANUAL.en.md``
 
 If the localised file is missing, the dialog falls back to the English
 one, then to a short inline message so the action never fails.
