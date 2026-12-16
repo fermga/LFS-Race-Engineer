@@ -48,7 +48,7 @@ CI runs the same four commands, plus a coverage floor
 - Add a line to the `Unreleased` section of `CHANGELOG.md` when the
   change is visible to users.
 - Do not commit generated files (`tracks/`, `racing_lines/*.png`,
-  `reports/`, build output) or files over 1 MB; the pre-commit hook
+  `reports/`, build output) or files over 2 MB; the pre-commit hook
   rejects them.
 
 ## Releases

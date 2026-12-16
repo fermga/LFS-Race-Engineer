@@ -111,7 +111,7 @@ datas += _bundle_dir("racing_lines", "*.csv")
 # User manual (English + Spanish), shown by Help > User manual.
 datas += _bundle_dir("docs", "MANUAL.*.md")
 # Per-environment top-down track images for the track-map dock.
-for _pattern in ("*.tif", "*.png", "*.jpg", "*.webp"):
+for _pattern in ("*.webp", "*.jpg", "*.png"):
     datas += _bundle_dir("assets/tracks", _pattern)
 
 

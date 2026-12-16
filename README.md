@@ -519,7 +519,7 @@ the repo:
   the user store `~/.lfs-telemetry/cars.json`.
 * `assets/` — two synthetic sample laps (`synthetic_BL1_FBM_lap01/02.csv`)
   used by the test suite, the per-environment track map images
-  (`tracks/*.tif`, © the LFS developers, see [CREDITS.md](CREDITS.md))
+  (`tracks/*.webp`, © the LFS developers, see [CREDITS.md](CREDITS.md))
   and the application icon (`icon.ico`) embedded into the frozen `.exe`.
 * Track overviews (`scripts/track_view.py`), racing-line PNG renders
   (`scripts/racing_line_view.py`) and lap reports (`tools/full_lap_*.py`)
@@ -577,7 +577,7 @@ dist/lfs-race-engineer/
   build_info.json             (version, git commit, build date)
   config/cars.json            (bundled CarSpec defaults)
   racing_lines/*.csv          (reference racing lines)
-  assets/tracks/*.tif         (track map images)
+  assets/tracks/*.webp        (track map images)
   ...                         (Python runtime, PySide6, numpy, scipy, ...)
 ```
 

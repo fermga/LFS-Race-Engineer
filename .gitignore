@@ -39,6 +39,6 @@ pytest_*.txt
 installer/Output/
 
 # Generated on demand by scripts/ and tools/ (not runtime data)
-tracks/
+/tracks/
 racing_lines/*.png
 reports/

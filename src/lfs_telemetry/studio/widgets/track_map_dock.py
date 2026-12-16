@@ -967,7 +967,7 @@ class TrackMapDock(QWidget):
         self._plot.addItem(self._knw_item)
 
     # ------------------------------------------------------------------
-    # Per-environment top-down image overlay (LFS official .tif)
+    # Per-environment top-down image overlay (image of the LFS map view)
     # ------------------------------------------------------------------
 
     @staticmethod

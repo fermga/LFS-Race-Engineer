@@ -1,8 +1,8 @@
 """Top-down map overlay for the Studio track-map dock.
 
-Each LFS *environment* (BL, AS, KY…) ships as one square ``.tif``
+Each LFS *environment* (BL, AS, KY…) ships as one square ``.webp``
 top-down render. Tracks within an environment (BL1, BL2R, AS3…) all
-reuse the same image. The TIFs are plain rasters with no
+reuse the same image. The images are plain rasters with no
 georeferencing tags, so we anchor them to LFS world coordinates by:
 
 1. Locating the racing-line CSVs that share the environment prefix
@@ -101,7 +101,7 @@ def track_to_environment(track: str) -> str | None:
 
 
 def candidate_overlay_dirs() -> list[Path]:
-    """Search dirs for the per-environment ``<ENV>.tif`` images."""
+    """Search dirs for the per-environment ``<ENV>.webp`` images."""
     cands: list[Path] = []
     cwd = Path.cwd()
     cands.append(cwd / "assets" / "tracks")
@@ -129,13 +129,19 @@ def candidate_overlay_dirs() -> list[Path]:
     return out
 
 
+#: Image formats accepted for ``<ENV>.<ext>``, in order of preference.
+#: The bundled images are WebP; the others let a user drop in their own.
+OVERLAY_IMAGE_EXTENSIONS = (".webp", ".jpg", ".jpeg", ".png", ".tif", ".tiff")
+
+
 def find_overlay_image(env: str) -> Path | None:
-    """Locate ``<ENV>.tif`` (or .png) under any candidate dir."""
+    """Locate the top-down image ``<ENV>.webp`` (or another supported
+    format) under any candidate dir."""
     if not env:
         return None
     env_u = env.upper()
     for base in candidate_overlay_dirs():
-        for ext in (".tif", ".tiff", ".png"):
+        for ext in OVERLAY_IMAGE_EXTENSIONS:
             candidate = base / f"{env_u}{ext}"
             if candidate.exists():
                 return candidate

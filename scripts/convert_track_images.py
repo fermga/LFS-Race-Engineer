@@ -1,0 +1,63 @@
+"""Convert track map images to the format the application ships (WebP).
+
+The per-environment top-down images under ``assets/tracks/`` are large
+rasters (2560 x 2560). As TIFF they took 66 MB; as WebP at quality 85 they
+take about a tenth of that and Qt decodes them with a plugin that ships
+with PySide6. Pixel dimensions are preserved, so the track-map calibration
+(1 m per pixel, centred) does not change.
+
+Usage::
+
+    python scripts/convert_track_images.py SOURCE [SOURCE ...] [--out DIR] [--quality N]
+
+Each SOURCE is an image Qt can read (TIFF, PNG, JPEG...). The result is
+written as ``<stem>.webp`` in ``--out`` (default: ``assets/tracks``).
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def convert(source: Path, out_dir: Path, quality: int) -> Path:
+    from PySide6.QtGui import QImage
+
+    image = QImage(str(source))
+    if image.isNull():
+        raise ValueError(f"cannot read {source}")
+    target = out_dir / f"{source.stem.upper()}.webp"
+    if not image.save(str(target), "WEBP", quality):
+        raise OSError(f"cannot write {target}")
+    check = QImage(str(target))
+    if check.isNull() or check.size() != image.size():
+        raise OSError(f"{target} does not read back with the original size")
+    return target
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("sources", nargs="+", type=Path)
+    parser.add_argument("--out", type=Path, default=ROOT / "assets" / "tracks")
+    parser.add_argument("--quality", type=int, default=85)
+    args = parser.parse_args(argv)
+
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtGui import QGuiApplication
+
+    _app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])
+    args.out.mkdir(parents=True, exist_ok=True)
+    for source in args.sources:
+        target = convert(source, args.out, args.quality)
+        before = source.stat().st_size / 1e6
+        after = target.stat().st_size / 1e6
+        print(f"{source.name}: {before:.1f} MB -> {target.name}: {after:.2f} MB")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
