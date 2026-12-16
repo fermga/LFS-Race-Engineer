@@ -29,21 +29,85 @@ def test_spb_strictly_le_actual_best():
     assert p.spb_ms() <= p.best_lap_ms
 
 
-def test_predicted_uses_best_remaining():
+def test_the_prediction_holds_still_between_two_splits():
+    """It is the time at the last split plus the bests to come, not the clock plus them."""
     p = SplitPredictor(n_splits=2)
     _feed_lap(p, [28_500, 58_200], 86_500)
-    # Mid-lap: completed S1 in 28.0, query at 35s elapsed (mid S2).
+    # The second lap: split 1 in 28.0 s, half a second up on the best.
     p.observe_split(1, 28_000)
-    pred = p.predicted_lap_ms(elapsed_ms=35_000, last_split_idx=1)
-    # elapsed (35000) + best segments 2 (29700) + best segment 3 (28300) = 93000
-    assert pred == 35_000 + 29_700 + 28_300
+
+    # 28.0 + best segment 2 (29.7) + best segment 3 (28.3), whenever it is asked.
+    assert p.predicted_lap_ms(elapsed_ms=28_000) == 86_000
+    assert p.predicted_lap_ms(elapsed_ms=35_000) == 86_000
+    assert p.predicted_lap_ms(elapsed_ms=57_000, last_split_idx=1) == 86_000
+
+
+def test_the_prediction_follows_the_clock_once_a_segment_is_slower_than_its_best():
+    p = SplitPredictor(n_splits=2)
+    _feed_lap(p, [28_500, 58_200], 86_500)
+    p.observe_split(1, 28_000)
+
+    # 60 s into the lap and still in segment 2 (its best would have ended at
+    # 57.7 s): the time so far plus the best of the segment still to come.
+    assert p.predicted_lap_ms(elapsed_ms=60_000) == 60_000 + 28_300
+
+
+def test_at_the_start_of_a_lap_the_prediction_is_the_sum_of_the_best_segments():
+    p = SplitPredictor(n_splits=2)
+    _feed_lap(p, [28_500, 58_200], 86_500)
+    _feed_lap(p, [28_300, 58_500], 87_100)
+
+    assert p.predicted_lap_ms(elapsed_ms=0) == p.spb_ms() == 86_300
+    assert p.predicted_lap_ms(elapsed_ms=10_000) == 86_300
 
 
 def test_predicted_falls_back_to_best_lap_when_segments_missing():
     p = SplitPredictor(n_splits=2, best_lap_ms=86_500)
-    # No segments observed → fallback path used.
-    pred = p.predicted_lap_ms(elapsed_ms=10_000, last_split_idx=0)
-    assert pred == 10_000 + 86_500
+    # No segments observed → the best lap, until the clock passes it.
+    assert p.predicted_lap_ms(elapsed_ms=10_000) == 86_500
+    assert p.predicted_lap_ms(elapsed_ms=90_000) == 90_000
+
+
+def test_no_prediction_without_any_lap():
+    assert SplitPredictor(n_splits=2).predicted_lap_ms(elapsed_ms=10_000) is None
+
+
+def test_a_track_without_splits_has_one_segment():
+    p = SplitPredictor(n_splits=0)
+    p.observe_lap(61_000)
+    p.observe_lap(60_000)
+
+    assert p.spb_ms() == 60_000
+    assert p.predicted_lap_ms(elapsed_ms=5_000) == 60_000
+
+
+def test_a_lap_joined_half_way_gives_no_segment_it_did_not_time():
+    """Split 2 without split 1 is a time since the start of the lap, not a segment."""
+    p = SplitPredictor(n_splits=2)
+    p.observe_split(2, 58_200)
+    p.observe_lap(86_500)
+
+    assert p.best_segments_ms == {3: 28_300}
+    assert p.spb_ms() is None
+
+
+def test_the_last_segment_needs_the_last_split_of_the_same_lap():
+    p = SplitPredictor(n_splits=2)
+    p.observe_split(1, 28_500)  # split 2 was missed
+    p.observe_lap(86_500)
+
+    assert p.best_segments_ms == {1: 28_500}
+
+
+def test_feeding_a_split_twice_changes_nothing():
+    p = SplitPredictor(n_splits=2)
+    p.observe_split(1, 28_500)
+    p.observe_split(1, 28_500)
+    p.observe_split(2, 58_200)
+    p.observe_split(1, 28_500)
+
+    assert p.best_segments_ms == {1: 28_500, 2: 29_700}
+    assert p.last_split_idx == 2
 
 
 def test_observe_split_ignores_out_of_range():

@@ -44,8 +44,12 @@ class LiveFeed:
         self.live_file = live_file
         self.status = status
         self.node_delta = NodeDeltaTracker()
-        self.split_predictor = SplitPredictor(n_splits=3)
+        #: Best segments and lap projection; ``None`` until the number of
+        #: splits of the track is known (``RaceContext.num_splits``).
+        self.split_predictor: SplitPredictor | None = None
         self.fuel = FuelTracker(window=3)
+        # Whose bests the trackers hold: (track, viewed car, its model).
+        self._bests_of: tuple[str | None, int, str | None] | None = None
         # LFS's own clock (OutGauge time_ms) when the lap in progress began.
         # Preferred over the wall clock: it has neither the jitter of the
         # InSim connection nor the latency of the event loop.
@@ -53,7 +57,6 @@ class LiveFeed:
         # Wall-clock fallback for a capture without OutGauge.
         self._lap_started_at: float | None = None
         self._last_publish_at = 0.0
-        self._last_split_seen = 0
         # Distance from the finish line of each path node of the track, so
         # that gaps are measured along the track and not in a straight line.
         self._track: str | None = None
@@ -89,15 +92,14 @@ class LiveFeed:
             self._reset_lap()
             return
         self.node_delta.complete_lap(int(lap_ms))
-        self.split_predictor.observe_lap(int(lap_ms))
+        self._observe_lap_time(sample.race_context, int(lap_ms))
         if og is not None:
             self.fuel.observe_lap(og.fuel * 100.0)
-        self._last_split_seen = 0
 
     def _reset_lap(self) -> None:
         self.node_delta.reset_lap()
-        self.split_predictor.reset_lap()
-        self._last_split_seen = 0
+        if self.split_predictor is not None:
+            self.split_predictor.reset_lap()
 
     # -- publishing -------------------------------------------------------
 
@@ -213,25 +215,68 @@ class LiveFeed:
             self.node_delta.ghost_node_at(elapsed_ms=lap_ms),
         )
 
+    def _predictor_for(self, ctx: RaceContext) -> SplitPredictor | None:
+        """The predictor of the viewed car on this track, or ``None``.
+
+        The number of splits is a fact of the track configuration, which
+        LFS tells in IS_RST (asked for at connect). While it is not known
+        there is no predictor: one built for the wrong number of splits
+        never gives a sum of best segments. The bests belong to one car on
+        one track: when the track, the viewed car or its model changes, or
+        the track turns out to have another number of splits, they are
+        forgotten.
+        """
+        plid = ctx.view_player_id
+        if plid is None:
+            return None
+        player = ctx.players.get(plid)
+        owner = (ctx.track, plid, player.car_name if player is not None else None)
+        if owner != self._bests_of:
+            self._bests_of = owner
+            self.split_predictor = None
+        n_splits = ctx.num_splits
+        if n_splits is None:
+            return self.split_predictor
+        if self.split_predictor is None or self.split_predictor.n_splits != n_splits:
+            self.split_predictor = SplitPredictor(n_splits=n_splits)
+        return self.split_predictor
+
+    def _observe_lap_time(self, ctx: RaceContext | None, lap_ms: int) -> None:
+        """The viewed car completed a lap in ``lap_ms``: tell the predictor.
+
+        The splits of that lap are taken from the context once more, so
+        that the last segment gets its time even if no snapshot was built
+        between the last split and the line.
+        """
+        if ctx is None or ctx.view_player_id is None:
+            return
+        predictor = self._predictor_for(ctx)
+        if predictor is None:
+            return
+        laps = ctx.split_times_ms.get(ctx.view_player_id)
+        if laps:
+            for index, split_ms in sorted(laps[-1].items()):
+                predictor.observe_split(index, split_ms)
+        predictor.observe_lap(lap_ms)
+
     def _prediction(
         self, ctx: RaceContext | None, lap_ms: int | None
     ) -> tuple[int | None, int | None]:
-        """Predicted lap time and sum of best segments, from the IS_SPX seen."""
+        """Predicted lap time and sum of best segments, from the IS_SPX seen.
+
+        Only the splits of the lap in progress are fed
+        (``RaceContext.current_lap_splits``): ``last_split_ms`` still holds
+        those of the lap before, which are not splits of this one.
+        """
         if ctx is None or ctx.view_player_id is None:
             return None, None
-        splits = ctx.last_split_ms.get(ctx.view_player_id, {})
-        newest = max(splits) if splits else 0
-        if newest > self._last_split_seen:
-            for index in range(self._last_split_seen + 1, newest + 1):
-                if index in splits:
-                    self.split_predictor.observe_split(index, splits[index])
-            self._last_split_seen = newest
-        predicted = None
-        if lap_ms is not None:
-            predicted = self.split_predictor.predicted_lap_ms(
-                elapsed_ms=lap_ms, last_split_idx=self._last_split_seen
-            )
-        return predicted, self.split_predictor.spb_ms()
+        predictor = self._predictor_for(ctx)
+        if predictor is None:
+            return None, None
+        for index, split_ms in sorted(ctx.current_lap_splits(ctx.view_player_id).items()):
+            predictor.observe_split(index, split_ms)
+        predicted = predictor.predicted_lap_ms(elapsed_ms=lap_ms) if lap_ms is not None else None
+        return predicted, predictor.spb_ms()
 
     @staticmethod
     def _sample_values(sample: TelemetrySample) -> dict[str, Any]:

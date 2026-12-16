@@ -205,6 +205,92 @@ def test_a_restart_voids_the_lap_in_progress(tmp_path):
     assert snap["predicted_lap_ms"] is None
 
 
+def _lap_feed(tmp_path, ctx):
+    """A feed whose lap clock started at LFS time 0."""
+    feed_ = LiveFeed(tmp_path / "live.json", StatusReporter(io.StringIO()))
+    feed_.on_armed(make_sample(0, ctx=ctx), now=0.0)
+    return feed_
+
+
+def _snap_at(feed_, ctx, time_ms):
+    sample = make_sample(time_ms, ctx=ctx)
+    return feed_.snapshot(sample, ctx, armed=True, samples_count=1, now=time_ms / 1000.0)
+
+
+def _complete_lap(feed_, ctx, time_ms, lap_ms):
+    feed(ctx, is_lap(1, ltime=lap_ms))
+    feed_.on_lap_completed(make_sample(time_ms, ctx=ctx), lap_ms, now=time_ms / 1000.0)
+
+
+def test_two_laps_of_a_track_with_two_splits_give_the_sum_of_bests_and_a_prediction(tmp_path):
+    """The number of splits is the track's, and each lap is fed its own splits."""
+    ctx = new_context()  # IS_RST: Blackwood, two splits
+    assert ctx.num_splits == 2
+    feed_ = _lap_feed(tmp_path, ctx)
+
+    # Lap 1: splits at 20.0 and 45.0 s, the lap in 70.0 s.
+    assert _snap_at(feed_, ctx, 10_000)["spb_ms"] is None
+    feed(ctx, is_spx(1, 1, 20_000))
+    _snap_at(feed_, ctx, 21_000)
+    feed(ctx, is_spx(1, 2, 45_000))
+    _snap_at(feed_, ctx, 46_000)
+    _complete_lap(feed_, ctx, 70_000, 70_000)
+
+    # Lap 2 begins. Nothing of lap 1 is taken for a split of this lap: the
+    # prediction is the time so far plus the best of what is left to drive,
+    # which at the line is every segment.
+    snap = _snap_at(feed_, ctx, 70_000)
+    assert snap["spb_ms"] == 70_000
+    assert snap["predicted_lap_ms"] == 0 + 20_000 + 25_000 + 25_000
+    assert feed_.split_predictor.last_split_idx == 0
+
+    # Split 1 a second up: 19.0 s, plus the bests of segments 2 and 3.
+    feed(ctx, is_spx(1, 1, 19_000))
+    assert _snap_at(feed_, ctx, 70_000 + 19_500)["predicted_lap_ms"] == 19_000 + 25_000 + 25_000
+    # Segment 2 turns out slow: 50 s into the lap and split 2 not reached
+    # yet. Time so far plus the best of the segment still to come.
+    assert _snap_at(feed_, ctx, 70_000 + 50_000)["predicted_lap_ms"] == 50_000 + 25_000
+
+    feed(ctx, is_spx(1, 2, 52_000))
+    _complete_lap(feed_, ctx, 70_000 + 76_000, 76_000)
+    # Best segments: 19.0 (lap 2), 25.0 (lap 1), 24.0 (lap 2).
+    assert _snap_at(feed_, ctx, 70_000 + 76_000)["spb_ms"] == 68_000
+
+
+def test_the_last_segment_is_timed_even_if_no_snapshot_saw_the_last_split(tmp_path):
+    ctx = new_context()
+    feed_ = _lap_feed(tmp_path, ctx)
+
+    feed(ctx, is_spx(1, 1, 20_000), is_spx(1, 2, 45_000))  # no snapshot in between
+    _complete_lap(feed_, ctx, 70_000, 70_000)
+
+    assert feed_.split_predictor.best_segments_ms == {1: 20_000, 2: 25_000, 3: 25_000}
+
+
+def test_without_the_number_of_splits_there_is_no_prediction(tmp_path):
+    ctx = new_context()
+    ctx.timing = None  # IS_RST not seen yet
+    feed_ = _lap_feed(tmp_path, ctx)
+
+    feed(ctx, is_spx(1, 1, 20_000))
+    snap = _snap_at(feed_, ctx, 21_000)
+
+    assert snap["predicted_lap_ms"] is None and snap["spb_ms"] is None
+    assert feed_.split_predictor is None
+
+
+def test_the_bests_are_forgotten_when_the_viewed_car_changes(tmp_path):
+    ctx = new_context()
+    feed_ = _lap_feed(tmp_path, ctx)
+    feed(ctx, is_spx(1, 1, 20_000), is_spx(1, 2, 45_000))
+    _complete_lap(feed_, ctx, 70_000, 70_000)
+    assert _snap_at(feed_, ctx, 71_000)["spb_ms"] == 70_000
+
+    feed(ctx, is_npl(2), is_sta(view_plid=2))
+
+    assert _snap_at(feed_, ctx, 72_000)["spb_ms"] is None
+
+
 def test_a_track_without_a_node_table_still_gives_a_snapshot(tmp_path, monkeypatch):
     from lfs_telemetry.capture import live_feed
 
