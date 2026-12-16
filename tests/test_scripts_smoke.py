@@ -243,7 +243,12 @@ def _insim_state(track: bytes, weather: int, wind: int) -> bytes:
 def _insim_new_player(plid: int, name: bytes) -> bytes:
     """An IS_NPL packet (76 bytes)."""
     body = struct.pack("<BBH24s8s4s16s", 0, 0, 0, name, b"", b"XFG", b"")
-    return bytes([19, 21, 1, plid]) + body + bytes(16)
+    # Tyres[4], H_Mass, H_TRes, Model, Pass, RWAdj, FWAdj, Sp2, Sp3, SetF,
+    # NumP, Config, Fuel. NumP must not be 0: that marks a join request,
+    # which is not a car on the track.
+    tail = bytearray(16)
+    tail[13] = plid
+    return bytes([19, 21, 1, plid]) + body + bytes(tail)
 
 
 def test_live_inspect_screen_reads_the_packets_as_they_are():

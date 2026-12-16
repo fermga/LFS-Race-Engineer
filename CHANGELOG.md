@@ -199,6 +199,15 @@ versioning; dates are UTC.
   instead of recording nothing. A missing OutGauge stream or a wrong
   `OutSim Opts` no longer gives an empty capture without explanation,
   and no longer makes memory grow.
+- The stand-alone viewers (`scripts/motec_view.py`,
+  `scripts/wheel_view.py`, `tools/full_lap_plots.py`,
+  `tools/full_lap_report.py`) work again on current captures and plot
+  the acceleration in the car's axes and the forces along each tyre;
+  `scripts/live_inspect.py` shows the real number of players. They take
+  `--output` to write the figure without opening a window.
+- The two synthetic sample laps in `assets/` follow the LFS conventions
+  (motion in map axes, LFS heading, wheel order, track ruler), so tests
+  on them can catch a frame mix-up; they shrink from 15 MB to 2 MB.
 - Starting a capture failed when the app was installed for all users,
   because the default captures folder was inside the (read-only)
   install directory.

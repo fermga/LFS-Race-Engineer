@@ -154,7 +154,8 @@ jobs:
       - name: Install project
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[dev]"
+          # "scripts" adds matplotlib, so the viewer scripts are tested too.
+          python -m pip install -e ".[dev,scripts]"
 
       # The coverage floor lives in pyproject.toml ([tool.coverage.report]
       # fail_under): a change that drops below it fails here.

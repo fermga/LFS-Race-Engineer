@@ -31,7 +31,8 @@ key             type   meaning
 ``complete``    bool   the lap runs from one finish crossing to the next
 ``duration_s``  float  time covered by the rows
 ``created_utc`` str    ISO 8601 time the file was written
-``source``      str    for imports, where the data came from (``raf``)
+``source``      str    where the data came from when it was not captured:
+                       ``raf`` for an import, ``synthetic`` for a generated lap
 ==============  =====  =====================================================
 
 A writer that needs another key adds it to this table.
