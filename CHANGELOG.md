@@ -17,6 +17,9 @@ versioning; dates are UTC.
   click), *Link X* to zoom all the graphs of a worksheet together,
   renaming a worksheet from its tab and deleting a saved workbook.
 - The G-G card of the default workbook is drawn (it was a placeholder).
+- Overlay: a *Lock overlays* option makes the modules click-through,
+  and each module has a button to reset its size. The ticked modules and
+  every overlay setting come back when Studio starts.
 
 ### Changed
 
@@ -112,6 +115,14 @@ versioning; dates are UTC.
   markers, which marked nearly the whole lap, are removed. A status line
   says which SMX mesh is in use, or that there is none and where the
   download goes.
+- Overlay windows repaint, and the VR mirror uploads, only when what
+  they show changes (the mirror re-drew and uploaded every module 30
+  times a second for data that change 10 times). The Live tab and the
+  race dashboard share one reader of the live data, which runs only
+  while an overlay module or the dashboard is visible.
+- Overlay modules never take the keyboard focus from LFS, a right click
+  no longer resets a module's size, and the session window keeps the
+  size you give it.
 - **Channel list.** Every column of a capture has a name, unit, group
   and help text in English and Spanish (200 channels, 139 before). New
   channels: `accel_long_mps2`, `accel_lat_mps2`, `vel_long_mps` and
@@ -266,6 +277,22 @@ versioning; dates are UTC.
   work.
 - A `track_overlays.json` saved as UTF-16, or otherwise unreadable, no
   longer prevents Studio from starting and is never overwritten.
+- **The overlay and the race dashboard show the same values.** The
+  dashboard shows the real gear (it showed N in reverse and one gear too
+  many elsewhere), the lap is the lap in progress in both, an unknown
+  position is "--" instead of "P0", and the race/qualifying indicator
+  works. The tyre panel turns red for a locked or sliding wheel; the
+  radar's side warning no longer depends on the colour thresholds; the
+  G-meter dot stays inside its dial.
+- **Live data that stop arriving are no longer left on screen.** 1.5 s
+  after the last update every overlay module dims and shows dashes and
+  the dashboard empties. The last frame of a previous session is not
+  shown.
+- Closing Studio really stops the overlay and dashboard timers and
+  releases the SteamVR session (the fix announced in 0.5.1 never ran).
+  The VR mirror shows upload failures in its status, retries with a
+  delay instead of 30 times a second, and switches itself off when
+  SteamVR closes.
 - Starting a capture failed when the app was installed for all users,
   because the default captures folder was inside the (read-only)
   install directory.
