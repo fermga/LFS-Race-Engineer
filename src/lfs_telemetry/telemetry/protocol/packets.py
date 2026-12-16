@@ -21,9 +21,10 @@ We model the full set of LFS data sources useful for structural analysis:
       OutSim ID 0
       OutSim Opts 1ff
 
-  (``Mode 2`` selects the extended OutSimPack2 layout. ``InSim`` has no
-  cfg.txt entry — enable it at runtime with ``/insim 29999`` in the LFS
-  console or by launching ``LFS.exe /insim=29999``.)
+  (``OutSim Opts`` selects the extended OutSimPack2 layout; ``OutSim Mode``
+  only says when LFS sends: 1 = driving, 2 = driving + replay. ``InSim``
+  has no cfg.txt entry — enable it at runtime with ``/insim 29999`` in the
+  LFS console or by launching ``LFS.exe /insim=29999``.)
 
 * **OutGauge** – dashboard packet (UDP). Configured via ``cfg.txt``::
 
@@ -39,8 +40,12 @@ We model the full set of LFS data sources useful for structural analysis:
   IS_CCH, IS_PEN, IS_TOC, IS_FLG, IS_PFL, IS_FIN, IS_RES, IS_NLP,
   IS_MCI, IS_CON, IS_OBH, IS_HLV, IS_SLC, IS_CSC, IS_CIM, IS_MAL.
 
-We target InSim version 10 (LFS 0.7G+) but the wire format for the packets
-we parse is identical to v9 except for IS_VER reporting ``insim_ver=10``.
+We implement InSim version 10 (``INSIM_VERSION``, LFS 0.8B and later).
+Version 10 is not wire-compatible with version 9: IS_CON, IS_OBH and IS_HLV
+grew to carry an unsigned millisecond ``Time`` (LFS no longer sends them at
+all to a client that announces a lower version) and IS_CSC reports its time
+in milliseconds. :func:`build_isi_packet` announces version 10, so every
+parser below follows the version-10 layout of ``docs/InSim.txt``.
 """
 
 from __future__ import annotations
@@ -187,6 +192,10 @@ class OutGaugePacket:
 # InSim (minimal subset)
 # ---------------------------------------------------------------------------
 
+# InSim.txt: ``const int INSIM_VERSION = 10;`` (LFS 0.8B). Sent in IS_ISI;
+# LFS answers in IS_VER with the version it will actually speak.
+INSIM_VERSION = 10
+
 ISP_NONE = 0
 ISP_ISI = 1  # InSim init (client → host)
 ISP_VER = 2  # version info
@@ -313,12 +322,12 @@ def hlvc_name(code: int) -> str:
     return _HLVC_NAMES.get(code, f"hlvc_{code}")
 
 
-# OutGauge dash_lights / show_lights bits (DL_*).
+# OutGauge DashLights / ShowLights bits (DL_*).
 #
-# Source: InSim.txt v10 (LFS 0.7G) ``Dashboard Lights`` table. Bit 11 used
-# to be reserved (we previously called it ``DL_SPARE``) but LFS now uses
-# it for ENGINE damage — ``DLF_ENGINE_SEVERE`` (0x1000_0000) is the high
-# bit that escalates the warning.
+# Source: the ``DL_x`` enum at the end of InSim.txt (the enum values are bit
+# indices). ``DashLights`` lists the lights the dashboard has, ``ShowLights``
+# the ones currently lit. ``DLF_ENGINE_SEVERE`` (0x1000_0000) lies outside
+# the enum range and is set when the engine damage is severe.
 DL_SHIFT = 0x00000001
 DL_FULLBEAM = 0x00000002
 DL_HANDBRAKE = 0x00000004
@@ -368,42 +377,54 @@ def decode_dash_lights(bits: int) -> list[str]:
 
 
 # IS_OBH OBHFlags bits.
-OBH_LAYOUT_OBJECT = 0x01  # an autocross layout object
-OBH_CAN_MOVE = 0x02  # the object can be moved
-OBH_WAS_MOVING = 0x04  # was moving when hit
-OBH_ON_SPOT = 0x08  # was at its original spot
+OBH_LAYOUT_OBJECT = 0x01  # OBH_LAYOUT: an added (layout) object
+OBH_CAN_MOVE = 0x02  # a movable object
+OBH_WAS_MOVING = 0x04  # was moving before this hit
+OBH_ON_SPOT = 0x08  # object in original position
 
 
-# IS_MCI CCI_* (CompCar Info bits).
-CCI_BLUE = 0x01
-CCI_YELLOW = 0x02
-CCI_OOB = 0x04  # out-of-bounds (off track / spinning)
-CCI_RETIRED = 0x08  # retired from the race
-CCI_LAG = 0x20
-CCI_FIRST = 0x40
-CCI_LAST = 0x80
+# CCI_* bits of the ``Info`` byte in CompCar (IS_MCI) and CarContact (IS_CON).
+# InSim.txt defines exactly these six; bits 3 and 4 are unassigned.
+CCI_BLUE = 0x01  # in the way of a driver who is a lap ahead
+CCI_YELLOW = 0x02  # slow or stopped and in a dangerous place
+CCI_OOB = 0x04  # outside the path (new in InSim 10)
+CCI_LAG = 0x20  # lagging (missing or delayed position packets)
+CCI_FIRST = 0x40  # first CompCar in this set of MCI packets
+CCI_LAST = 0x80  # last CompCar in this set of MCI packets
 
 
 # ---------------------------------------------------------------------------
-# IS_PIT.Work bits (PSE_*) — what was changed during the pit stop.
+# IS_PIT.Work bits (PSE_*) — what was done during the pit stop.
 # ---------------------------------------------------------------------------
-PSE_NOTHING = 0x0000
-PSE_STOP = 0x0001
-PSE_FR_DAM = 0x0002
-PSE_FR_WHL = 0x0004
-PSE_LE_FR_DAM = 0x0008
-PSE_LE_FR_WHL = 0x0010
-PSE_RI_FR_DAM = 0x0020
-PSE_RI_FR_WHL = 0x0040
-PSE_LE_RE_DAM = 0x0080
-PSE_LE_RE_WHL = 0x0100
-PSE_RI_RE_DAM = 0x0200
-PSE_RI_RE_WHL = 0x0400
-PSE_BODY_MINOR = 0x0800
-PSE_BODY_MAJOR = 0x1000
-PSE_SETUP = 0x2000
-PSE_REFUEL = 0x4000
+# InSim.txt gives the ``PSE_`` enum as *bit indices*, starting with
+# ``PSE_NOTHING, // bit 0 (1)`` and ``PSE_STOP, // bit 1 (2)``:
+#
+#     PSE_NOTHING, PSE_STOP, PSE_FR_DAM, PSE_FR_WHL, PSE_LE_FR_DAM,
+#     PSE_LE_FR_WHL, PSE_RI_FR_DAM, PSE_RI_FR_WHL, PSE_RE_DAM, PSE_RE_WHL,
+#     PSE_LE_RE_DAM, PSE_LE_RE_WHL, PSE_RI_RE_DAM, PSE_RI_RE_WHL,
+#     PSE_BODY_MINOR, PSE_BODY_MAJOR, PSE_SETUP, PSE_REFUEL, PSE_NUM
+#
+# so the mask of each entry is ``1 << index``.
+PSE_NOTHING = 1 << 0
+PSE_STOP = 1 << 1
+PSE_FR_DAM = 1 << 2
+PSE_FR_WHL = 1 << 3
+PSE_LE_FR_DAM = 1 << 4
+PSE_LE_FR_WHL = 1 << 5
+PSE_RI_FR_DAM = 1 << 6
+PSE_RI_FR_WHL = 1 << 7
+PSE_RE_DAM = 1 << 8
+PSE_RE_WHL = 1 << 9
+PSE_LE_RE_DAM = 1 << 10
+PSE_LE_RE_WHL = 1 << 11
+PSE_RI_RE_DAM = 1 << 12
+PSE_RI_RE_WHL = 1 << 13
+PSE_BODY_MINOR = 1 << 14
+PSE_BODY_MAJOR = 1 << 15
+PSE_SETUP = 1 << 16
+PSE_REFUEL = 1 << 17
 
+# ``PSE_NOTHING`` is deliberately absent: it says that no work was done.
 _PSE_NAMES: tuple[tuple[int, str], ...] = (
     (PSE_STOP, "stop"),
     (PSE_FR_DAM, "front_damage"),
@@ -412,6 +433,8 @@ _PSE_NAMES: tuple[tuple[int, str], ...] = (
     (PSE_LE_FR_WHL, "front_left_wheel"),
     (PSE_RI_FR_DAM, "front_right_damage"),
     (PSE_RI_FR_WHL, "front_right_wheel"),
+    (PSE_RE_DAM, "rear_damage"),
+    (PSE_RE_WHL, "rear_wheels"),
     (PSE_LE_RE_DAM, "rear_left_damage"),
     (PSE_LE_RE_WHL, "rear_left_wheel"),
     (PSE_RI_RE_DAM, "rear_right_damage"),
@@ -424,29 +447,51 @@ _PSE_NAMES: tuple[tuple[int, str], ...] = (
 
 
 def decode_pit_work(bits: int) -> list[str]:
-    """Return active pit-work names for an ``IS_PIT.work`` bitfield."""
+    """Return the names of the work done, for an ``IS_PIT.Work`` bitfield.
+
+    ``PSE_NOTHING`` (bit 0) yields no name: an empty list means "no work".
+    """
     return [name for mask, name in _PSE_NAMES if bits & mask]
 
 
 # ---------------------------------------------------------------------------
 # IS_RST.Flags / host options (HOSTF_*) — race rules in force.
 # ---------------------------------------------------------------------------
-HOSTF_CAN_VOTE = 0x01
-HOSTF_CAN_SELECT = 0x02
-HOSTF_MID_RACE_JOIN = 0x04
-HOSTF_MUST_PIT = 0x08
-HOSTF_CAN_RESET = 0x10
-HOSTF_FCV = 0x20  # force cockpit view
-HOSTF_CRUISE = 0x40
+# InSim.txt ("Race flags"):
+#
+#     HOSTF_CAN_VOTE 1        HOSTF_CAN_SELECT 2
+#     HOSTF_MID_RACE 32       HOSTF_MUST_PIT 64       HOSTF_CAN_RESET 128
+#     HOSTF_FCV 0x100         HOSTF_CRUISE 0x200      HOSTF_SHOW_FUEL 0x400
+#     HOSTF_CAN_REFUEL 0x800  HOSTF_ALLOW_MODS 0x1000 HOSTF_UNAPPROVED 0x2000
+#     HOSTF_TEAMARROWS 0x4000 HOSTF_NO_FLOOD 0x8000
+HOSTF_CAN_VOTE = 0x0001
+HOSTF_CAN_SELECT = 0x0002
+HOSTF_MID_RACE = 0x0020  # mid-race join allowed
+HOSTF_MUST_PIT = 0x0040
+HOSTF_CAN_RESET = 0x0080
+HOSTF_FCV = 0x0100  # forced cockpit view
+HOSTF_CRUISE = 0x0200
+HOSTF_SHOW_FUEL = 0x0400  # /showfuel: fuel values are sent instead of 255
+HOSTF_CAN_REFUEL = 0x0800
+HOSTF_ALLOW_MODS = 0x1000
+HOSTF_UNAPPROVED = 0x2000
+HOSTF_TEAMARROWS = 0x4000
+HOSTF_NO_FLOOD = 0x8000
 
 _HOSTF_NAMES: tuple[tuple[int, str], ...] = (
     (HOSTF_CAN_VOTE, "can_vote"),
     (HOSTF_CAN_SELECT, "can_select"),
-    (HOSTF_MID_RACE_JOIN, "mid_race_join"),
+    (HOSTF_MID_RACE, "mid_race_join"),
     (HOSTF_MUST_PIT, "must_pit"),
     (HOSTF_CAN_RESET, "can_reset"),
     (HOSTF_FCV, "force_cockpit_view"),
     (HOSTF_CRUISE, "cruise"),
+    (HOSTF_SHOW_FUEL, "show_fuel"),
+    (HOSTF_CAN_REFUEL, "can_refuel"),
+    (HOSTF_ALLOW_MODS, "allow_mods"),
+    (HOSTF_UNAPPROVED, "unapproved_mods"),
+    (HOSTF_TEAMARROWS, "team_arrows"),
+    (HOSTF_NO_FLOOD, "no_flood"),
 )
 
 
@@ -537,13 +582,14 @@ def penalty_reason_name(code: int) -> str:
     return _PENR_NAMES.get(code, f"reason_{code}")
 
 
-# IS_PFL player flags (subset of IS_NPL PIF_*).
-PIF_SWAPSIDE = 0x0001
+# Player flags (PIF_*), as sent in IS_NPL, IS_PFL, IS_LAP, IS_PIT, IS_FIN
+# and IS_RES. Names and values as in InSim.txt ("Player flags").
+PIF_LEFTSIDE = 0x0001
 PIF_RESERVED_2 = 0x0002
 PIF_RESERVED_4 = 0x0004
 PIF_AUTOGEARS = 0x0008
 PIF_SHIFTER = 0x0010
-PIF_RESERVED_20 = 0x0020
+PIF_FLEXIBLE_STEER = 0x0020  # new in InSim 10
 PIF_HELP_B = 0x0040  # brake help
 PIF_AXIS_CLUTCH = 0x0080
 PIF_INPITS = 0x0100
@@ -578,17 +624,19 @@ def cim_mode_name(code: int) -> str:
     return _CIM_NAMES.get(code, f"cim_{code}")
 
 
-# IS_CIM garage submodes (when mode == CIM_GARAGE) — useful for context-aware
-# overlays: NRM_WHEEL_TEMPS means the driver is staring at the F9 panel etc.
+# IS_CIM ``SubMode`` when ``Mode == CIM_GARAGE`` (InSim.txt ``GRG_`` enum:
+# GRG_INFO, GRG_COLOURS, GRG_BRAKE_TC, GRG_SUSP, GRG_STEER, GRG_DRIVE,
+# GRG_TYRES, GRG_AERO, GRG_PASS). Other modes use other enums for the same
+# byte (``NRM_`` for CIM_NORMAL, ``FVM_`` for CIM_SHIFTU), not modelled here.
 GRG_INFO = 0
 GRG_COLOURS = 1
 GRG_BRAKE_TC = 2
-GRG_SUSPENSION = 3
-GRG_STEER_SUSPENSION = 4
+GRG_SUSP = 3
+GRG_STEER = 4
 GRG_DRIVE = 5
-GRG_GEARS = 6
-GRG_TYRES = 7
-GRG_PASSENGERS = 8
+GRG_TYRES = 6
+GRG_AERO = 7
+GRG_PASS = 8
 
 
 # IS_CSC action.
@@ -615,7 +663,7 @@ def build_isi_packet(
     interval_ms: int = 0,
     admin_password: str = "",
     iname: str = "lfs-telemetry",
-    insim_ver: int = 10,
+    insim_ver: int = INSIM_VERSION,
 ) -> bytes:
     """Build an IS_ISI (InSim init) packet (44 bytes).
 
@@ -627,13 +675,13 @@ def build_isi_packet(
         byte  Zero       (0)
         word  UDPPort
         word  Flags
-        byte  InSimVer   (10 for LFS 0.7G+; backward-compatible with 0.7E)
+        byte  InSimVer   (the INSIM_VERSION this program was written for)
         byte  Prefix
         word  Interval
         char  Admin[16]
         char  IName[16]
     """
-    # InSim v9+ encodes the Size field as bytes/4 (so 44 -> 11).
+    # Since InSim 9 the Size byte holds the size divided by 4 (44 -> 11).
     pkt = struct.pack(
         "<BBBBHHBBH16s16s",
         44 // 4,
@@ -670,7 +718,7 @@ class InSimHeader:
 # InSim packet payload parsers
 # ---------------------------------------------------------------------------
 #
-# Conventions (from InSim.txt, version 9, used by LFS 0.7E+):
+# Conventions (from InSim.txt, INSIM_VERSION 10):
 #
 # * Every InSim packet starts with: byte Size, byte Type, byte ReqI, byte X.
 # * The 4th header byte (``X``) is **packet-specific** — for many event
@@ -678,8 +726,24 @@ class InSimHeader:
 #   reserved zero. We therefore keep raw header parsing in :class:`InSimHeader`
 #   but each IS_xxx dataclass below is parsed from the **full packet bytes**
 #   (offset 0 = Size byte) so it can recover that 4th byte itself.
-# * Since v9, the ``Size`` byte is the packet size in **bytes** (previous
-#   versions stored size/4). All sizes documented below are in bytes.
+# * Since InSim 9 (LFS 0.7A) the ``Size`` byte holds the packet size
+#   **divided by 4** ("New size byte for packets - now represents packet
+#   size / 4"); earlier versions stored the size in bytes. The sizes quoted
+#   in the docstrings below are real sizes in bytes.
+
+
+def _require_size(data: bytes, expected: int, name: str) -> None:
+    """Reject a packet whose length is not the InSim 10 size of ``name``.
+
+    The parsers of packets whose layout changed in InSim 10 call this: an
+    older LFS sends the same packet type with a shorter, differently laid
+    out body, and unpacking that with the new layout yields plausible but
+    wrong numbers instead of an error.
+    """
+    if len(data) != expected:
+        raise ValueError(
+            f"{name}: expected {expected} bytes (InSim {INSIM_VERSION}), got {len(data)}"
+        )
 
 
 def _cstr(raw: bytes) -> str:
@@ -831,7 +895,7 @@ class InSimRaceStart:
     track: str
     weather: int
     wind: int
-    flags: int  # RACE_* bits
+    flags: int  # HOSTF_* bits (race rules: must pit, can reset, ...)
     num_nodes: int
     finish_node: int
     split1_node: int
@@ -871,8 +935,8 @@ class InSimRaceStart:
 class InSimNewPlayer:
     """IS_NPL — new player joining race. Size = 76.
 
-    Note: the trailing player-handicap fields (RWAdj, FWAdj) are exposed
-    as raw bytes since their byte layout is unstable across LFS revisions.
+    ``RWAdj`` / ``FWAdj`` are exposed as raw bytes; InSim.txt defines only
+    their low 4 bits (tyre width reduction, rear / front).
     """
 
     player_id: int
@@ -885,11 +949,11 @@ class InSimNewPlayer:
     skin_name: str
     tyres: tuple[int, int, int, int]  # compounds in WHEEL_ORDER (RL, RR, FL, FR)
     handicap_mass_kg: int
-    handicap_t_res: int  # tyre intake restriction %
+    handicap_t_res: int  # H_TRes: intake restriction
     model: int
     passengers: int  # bitfield
-    rear_wheel_adjust: int  # RWAdj (raw byte)
-    front_wheel_adjust: int  # FWAdj (raw byte)
+    rear_wheel_adjust: int  # RWAdj (raw byte; low 4 bits = tyre width reduction)
+    front_wheel_adjust: int  # FWAdj (raw byte; low 4 bits = tyre width reduction)
     set_flags: int  # SETF_*
     num_in_race: int
     config: int
@@ -1063,42 +1127,78 @@ class InSimPitStopFinish:
         return cls(player_id=plid, stop_time_ms=stime)
 
 
+# CarContOBJ (8 bytes) — the car's own state in IS_OBH, IS_HLV, IS_CSC and
+# IS_UCO. InSim.txt::
+#
+#     struct CarContOBJ // 8 bytes: car in a contact with an object
+#     {
+#         byte    Direction;  // car's motion if Speed > 0: 0 = world y direction, 128 = 180 deg
+#         byte    Heading;    // direction of forward axis: 0 = world y direction, 128 = 180 deg
+#         byte    Speed;      // m/s
+#         byte    Zbyte;
+#
+#         short   X;          // position (1 metre = 16)
+#         short   Y;          // position (1 metre = 16)
+#     };
+_CAR_CONT_OBJ = struct.Struct("<BBBB hh")
+_BYTE_ANGLE_TO_RAD = math.tau / 256.0  # byte angles: 128 = 180 degrees
+
+_IS_HLV_SIZE = 20
+_IS_OBH_SIZE = 28
+_IS_CON_SIZE = 44
+_IS_CSC_SIZE = 20
+
+
 @dataclass(slots=True)
 class InSimHotLapValid:
-    """IS_HLV — hot-lap validity broken. Size = 16.
+    """IS_HLV — an incident that would violate HLVC. Size = 20 (InSim 10).
 
-    Layout (post v9):
-      Size, Type, ReqI, PLID,                         (4 bytes header)
-      HLVC, Sp1, Time(word),                          (4 bytes)
-      CarContOBJ C (8 bytes): Direction byte, Heading byte,
-                              Speed byte, Zbyte, X short, Y short.
+    InSim.txt::
 
-    ``Time`` is a looping 16-bit counter in 10-ms ticks.
+        struct IS_HLV // Hot Lap Validity - off track / hit wall / speeding in pits / out of bounds
+        {
+            byte    Size;       // 20
+            byte    Type;       // ISP_HLV
+            byte    ReqI;       // 0
+            byte    PLID;       // player's unique id
+
+            byte    HLVC;       // 0: ground / 1: wall / 4: speeding / 5: out of bounds
+            byte    Sp1;
+            word    SpW;
+
+            unsigned    Time;   // time stamp
+
+            CarContOBJ  C;
+        };
+
+    Up to InSim 9 the packet was 16 bytes, with a looping ``word Time`` in
+    hundredths of a second where ``SpW`` is now and ``C`` four bytes earlier.
     """
 
     player_id: int
     hlvc: int  # HLVC_GROUND / WALL / SPEEDING / OUT_OF_BOUNDS
-    time_ms: int  # looping; multiply word by 10 to get ms
-    car_speed_ms: float  # Speed byte from CarContOBJ (1 unit = 1 m/s)
-    car_direction_rad: float  # Direction byte (256 = 360°)
-    car_heading_rad: float  # Heading byte
-    car_x_m: float  # X short / 16
-    car_y_m: float  # Y short / 16
+    time_ms: int  # Time: unsigned milliseconds
+    car_speed_ms: float  # C.Speed (m/s, whole numbers)
+    car_direction_rad: float  # C.Direction (byte, 256 = 360°)
+    car_heading_rad: float  # C.Heading (byte, 256 = 360°)
+    car_x_m: float  # C.X / 16
+    car_y_m: float  # C.Y / 16
 
     @classmethod
     def parse(cls, data: bytes) -> InSimHotLapValid:
+        _require_size(data, _IS_HLV_SIZE, "IS_HLV")
         plid = data[3]
-        # Offset 4: HLVC, Sp1, Time(word). Then CarContOBJ at offset 8.
-        (hlvc, _sp1, time_w, direction, heading, speed, _zbyte, x_s, y_s) = struct.unpack_from(
-            "<BBH BBBB hh", data, 4
-        )
+        # Offset 4: HLVC, Sp1, SpW(word); offset 8: Time(unsigned);
+        # offset 12: CarContOBJ.
+        (hlvc, _sp1, _spw, time_ms) = struct.unpack_from("<BBH I", data, 4)
+        (direction, heading, speed, _zbyte, x_s, y_s) = _CAR_CONT_OBJ.unpack_from(data, 12)
         return cls(
             player_id=plid,
             hlvc=hlvc,
-            time_ms=time_w * 10,
+            time_ms=time_ms,
             car_speed_ms=float(speed),
-            car_direction_rad=direction * (math.tau / 256.0),
-            car_heading_rad=heading * (math.tau / 256.0),
+            car_direction_rad=direction * _BYTE_ANGLE_TO_RAD,
+            car_heading_rad=heading * _BYTE_ANGLE_TO_RAD,
             car_x_m=x_s / 16.0,
             car_y_m=y_s / 16.0,
         )
@@ -1146,7 +1246,7 @@ class CompCar:
 
 @dataclass(slots=True)
 class InSimMCI:
-    """IS_MCI — multi-car info. Variable size (4 + 4 + N*28)."""
+    """IS_MCI — multi-car info. Variable size (4 + NumC * 28, at most 16 cars)."""
 
     cars: list[CompCar]
 
@@ -1190,38 +1290,69 @@ class InSimNodeLap:
 
 @dataclass(slots=True)
 class InSimObjectHit:
-    """IS_OBH — object hit (autocross object, kerb, wall mesh). Size = 24."""
+    """IS_OBH — a car hit an object. Size = 28 (InSim 10).
+
+    InSim.txt::
+
+        struct IS_OBH // OBject Hit - car hit an autocross object or an unknown object
+        {
+            byte    Size;       // 28
+            byte    Type;       // ISP_OBH
+            byte    ReqI;       // 0
+            byte    PLID;       // player's unique id
+
+            word    SpClose;    // high 4 bits: reserved / low 12 bits: closing speed (10 = 1 m/s)
+            word    SpW;
+
+            unsigned    Time;   // time stamp (ms)
+
+            CarContOBJ  C;
+
+            short   X;          // as in ObjectInfo
+            short   Y;          // as in ObjectInfo
+
+            byte    Zbyte;      // if OBH_LAYOUT is set: Zbyte as in ObjectInfo
+            byte    Sp1;
+            byte    Index;      // AXO_x as in ObjectInfo or zero if it is an unknown object
+            byte    OBHFlags;   // see below
+        };
+
+    Up to InSim 9 the packet was 24 bytes, with a looping ``word Time`` in
+    hundredths of a second where ``SpW`` is now and everything after it four
+    bytes earlier. ``ObjectInfo`` positions use 1 metre = 16 for X and Y
+    and 1 metre = 4 for ``Zbyte`` (layout file format).
+    """
 
     player_id: int
-    closing_speed_ms: float  # SpClose decoded as m/s (low 12 bits / 10.0)
-    time_ms: int  # 10 ms ticks (looping)
-    contact_direction_rad: float
-    contact_heading_rad: float
-    contact_speed_ms: int
-    contact_x_m: float
-    contact_y_m: float
-    map_x_m: float
-    map_y_m: float
-    map_z_m: float
-    object_index: int
-    flags: int
+    closing_speed_ms: float  # SpClose low 12 bits / 10
+    time_ms: int  # Time: unsigned milliseconds
+    contact_direction_rad: float  # C.Direction (byte, 256 = 360°)
+    contact_heading_rad: float  # C.Heading (byte, 256 = 360°)
+    contact_speed_ms: int  # C.Speed (m/s)
+    contact_x_m: float  # C.X / 16 (the car)
+    contact_y_m: float  # C.Y / 16
+    map_x_m: float  # X / 16 (the object; signed)
+    map_y_m: float  # Y / 16
+    map_z_m: float  # Zbyte / 4 (meaningful only with OBH_LAYOUT_OBJECT)
+    object_index: int  # AXO_x, or 0 for an unknown object
+    flags: int  # OBH_* bits
 
     @classmethod
     def parse(cls, data: bytes) -> InSimObjectHit:
+        _require_size(data, _IS_OBH_SIZE, "IS_OBH")
         plid = data[3]
-        # Payload at offset 4: SpClose(word), Time(word),
-        # CarContOBJ(8 B): Direction, Heading, Speed, Zbyte, X(short), Y(short)
-        # then map X(word), Y(word), Zbyte(byte), Sp1(byte), Index(byte), OBHFlags(byte).
-        (sp_close, time_w, cdir, chead, cspeed, _czb, cx, cy, mx, my, mz, _sp1, idx, flags) = (
-            struct.unpack_from("<HH BBBB hh HH BBBB", data, 4)
-        )
+        # Offset 4: SpClose(word), SpW(word); offset 8: Time(unsigned);
+        # offset 12: CarContOBJ; offset 20: X(short), Y(short), Zbyte, Sp1,
+        # Index, OBHFlags.
+        (sp_close, _spw, time_ms) = struct.unpack_from("<HH I", data, 4)
+        (cdir, chead, cspeed, _czb, cx, cy) = _CAR_CONT_OBJ.unpack_from(data, 12)
+        (mx, my, mz, _sp1, idx, flags) = struct.unpack_from("<hh BBBB", data, 20)
         return cls(
             player_id=plid,
-            # InSim.txt: SpClose low 12 bits, 10 units == 1 m/s.
             closing_speed_ms=(sp_close & 0x0FFF) / 10.0,
-            time_ms=time_w * 10,
-            contact_direction_rad=cdir * (math.tau / 256.0),
-            contact_heading_rad=chead * (math.tau / 256.0),
+            time_ms=time_ms,
+            contact_direction_rad=cdir * _BYTE_ANGLE_TO_RAD,
+            contact_heading_rad=chead * _BYTE_ANGLE_TO_RAD,
             contact_speed_ms=cspeed,
             contact_x_m=cx / 16.0,
             contact_y_m=cy / 16.0,
@@ -1366,29 +1497,53 @@ class InSimVoteAction(InSimSmall):
 def build_tiny_packet(sub_t: int, req_i: int = 0) -> bytes:
     """Build an IS_TINY packet (4 B). Used for keepalive (TINY_NONE) and queries.
 
-    InSim v9+ encodes Size as bytes/4 (so 4 -> 1).
+    Since InSim 9 the Size byte holds the size divided by 4 (4 -> 1).
     """
     return struct.pack("<BBBB", 1, ISP_TINY, req_i, sub_t)
 
 
 # ---------------------------------------------------------------------------
-# Race-event packets added in this revision (CON, FIN, RES, TOC, PEN, FLG,
-# PFL, PLP, PLL, CCH, CIM, CSC). All sizes verified against InSim.txt v10.
+# Race-event packets (CON, FIN, RES, TOC, PEN, FLG, PFL, PLP, PLL, CCH, CIM,
+# CSC). Each parser quotes or names the InSim.txt struct it follows.
 # ---------------------------------------------------------------------------
 
 
 @dataclass(slots=True)
 class CarContact:
-    """One side of an IS_CON car-to-car contact (16 B)."""
+    """One side of an IS_CON car-to-car contact (16 B).
+
+    InSim.txt::
+
+        struct CarContact // 16 bytes: one car in a contact - two of these in the IS_CON (below)
+        {
+            byte    PLID;
+            byte    Info;       // like Info byte in CompCar (CCI_BLUE / CCI_YELLOW / CCI_OOB / CCI_LAG)
+            byte    Sp2;        // spare
+            char    Steer;      // front wheel steer in degrees (right positive)
+
+            byte    ThrBrk;     // high 4 bits: throttle    / low 4 bits: brake (0 to 15)
+            byte    CluHan;     // high 4 bits: clutch      / low 4 bits: handbrake (0 to 15)
+            byte    GearSp;     // high 4 bits: gear (15=R) / low 4 bits: spare
+            byte    Speed;      // m/s
+
+            byte    Direction;  // car's motion if Speed > 0: 0 = world y direction, 128 = 180 deg
+            byte    Heading;    // direction of forward axis: 0 = world y direction, 128 = 180 deg
+            char    AccelF;     // m/s^2 longitudinal acceleration (forward positive)
+            char    AccelR;     // m/s^2 lateral acceleration (right positive)
+
+            short   X;          // position (1 metre = 16)
+            short   Y;          // position (1 metre = 16)
+        };
+    """
 
     player_id: int
     info: int  # CCI_* bits
-    steer: int  # signed byte (-127..127)
+    steer: int  # Steer: signed degrees, right positive
     throttle: int  # high nibble of ThrBrk (0..15)
     brake: int  # low nibble of ThrBrk (0..15)
     clutch: int  # high nibble of CluHan
     handbrake: int  # low nibble of CluHan
-    gear: int  # high nibble of GearSp (0=R, 1=N, 2..=fwd gears)
+    gear: int  # high nibble of GearSp (15 = reverse)
     speed_ms: int  # byte (m/s)
     direction_rad: float  # byte (256 = 360°)
     heading_rad: float  # byte (256 = 360°)
@@ -1430,8 +1585,8 @@ class CarContact:
             handbrake=cluhan & 0x0F,
             gear=(gearsp >> 4) & 0x0F,
             speed_ms=speed,
-            direction_rad=direction * (math.tau / 256.0),
-            heading_rad=heading * (math.tau / 256.0),
+            direction_rad=direction * _BYTE_ANGLE_TO_RAD,
+            heading_rad=heading * _BYTE_ANGLE_TO_RAD,
             accel_forward=accel_f,
             accel_right=accel_r,
             x_m=x_s / 16.0,
@@ -1441,22 +1596,47 @@ class CarContact:
 
 @dataclass(slots=True)
 class InSimCarContact:
-    """IS_CON — contact between two cars. Size = 40."""
+    """IS_CON — contact between two cars. Size = 44 (InSim 10).
 
-    closing_speed_ms: float  # SpClose low 12 bits / 10.0
-    time_ms: int  # word * 10
+    InSim.txt::
+
+        struct IS_CON // CONtact - between two cars (A and B are sorted by PLID)
+        {
+            byte    Size;       // 44
+            byte    Type;       // ISP_CON
+            byte    ReqI;       // 0
+            byte    Zero;
+
+            word    SpClose;    // high 4 bits: reserved / low 12 bits: closing speed (10 = 1 m/s)
+            word    SpW;
+
+            unsigned    Time;   // time stamp
+
+            CarContact  A;
+            CarContact  B;
+        };
+
+    Up to InSim 9 the packet was 40 bytes, with a looping ``word Time`` in
+    hundredths of a second where ``SpW`` is now, ``A`` at offset 8 and ``B``
+    at offset 24.
+    """
+
+    closing_speed_ms: float  # SpClose low 12 bits / 10
+    time_ms: int  # Time: unsigned milliseconds
     a: CarContact
     b: CarContact
 
     @classmethod
     def parse(cls, data: bytes) -> InSimCarContact:
-        # Offset 4: SpClose(word), Time(word) = 4 bytes.
-        sp_close, time_w = struct.unpack_from("<HH", data, 4)
+        _require_size(data, _IS_CON_SIZE, "IS_CON")
+        # Offset 4: SpClose(word), SpW(word); offset 8: Time(unsigned);
+        # offset 12: CarContact A; offset 28: CarContact B.
+        (sp_close, _spw, time_ms) = struct.unpack_from("<HH I", data, 4)
         return cls(
             closing_speed_ms=(sp_close & 0x0FFF) / 10.0,
-            time_ms=time_w * 10,
-            a=CarContact.parse(data, 8),
-            b=CarContact.parse(data, 24),
+            time_ms=time_ms,
+            a=CarContact.parse(data, 12),
+            b=CarContact.parse(data, 28),
         )
 
 
@@ -1584,7 +1764,7 @@ class InSimFlag:
     player_id: int
     off_on: int  # 0 = off, 1 = on
     flag: int  # FLG_BLUE / FLG_YELLOW
-    car_behind: int  # PLID of car causing the flag (blue flag)
+    car_behind: int  # CarBehind: unique id of the obstructed player
 
     @classmethod
     def parse(cls, data: bytes) -> InSimFlag:
@@ -1634,7 +1814,7 @@ class InSimCameraChange:
     """IS_CCH — camera changed for a player. Size = 8."""
 
     player_id: int
-    camera: int  # ISS_* view-camera index (in_game_cam)
+    camera: int  # VIEW_* identifier (0 follow, 1 heli, 2 TV, 3 driver, 4 custom)
 
     @classmethod
     def parse(cls, data: bytes) -> InSimCameraChange:
@@ -1649,8 +1829,8 @@ class InSimInterfaceMode:
 
     connection_id: int  # UCID
     mode: int  # CIM_*
-    sub_mode: int  # GRG_* when mode == CIM_GARAGE
-    sel_type: int  # context-specific (selected item index)
+    sub_mode: int  # NRM_* / GRG_* / FVM_* depending on mode
+    sel_type: int  # selected object type (AXO_x / MARSH_x), 0 if none
 
     @classmethod
     def parse(cls, data: bytes) -> InSimInterfaceMode:
@@ -1661,18 +1841,41 @@ class InSimInterfaceMode:
 
 @dataclass(slots=True)
 class InSimCarStateChanged:
-    """IS_CSC — car engine started or stopped. Size = 12."""
+    """IS_CSC — a car's state changed (currently: stop or start). Size = 20.
+
+    InSim.txt::
+
+        struct IS_CSC // Car State Changed - reports a change in a car's state (currently start or stop)
+        {
+            byte    Size;       // 20
+            byte    Type;       // ISP_CSC
+            byte    ReqI;       // 0
+            byte    PLID;       // player's unique id
+
+            byte    Sp0;
+            byte    CSCAction;
+            byte    Sp2;
+            byte    Sp3;
+
+            unsigned    Time;   // ms since start (as in SMALL_RTP)
+
+            CarContOBJ  C;
+        };
+
+    ``Time`` is in milliseconds since InSim 10 (hundredths of a second
+    before). The trailing ``CarContOBJ`` (where the car was) is not decoded.
+    """
 
     player_id: int
     action: int  # CSC_STOP / CSC_START
-    time_ms: int  # u32
+    time_ms: int  # Time: unsigned milliseconds since the session started
 
     @classmethod
     def parse(cls, data: bytes) -> InSimCarStateChanged:
+        _require_size(data, _IS_CSC_SIZE, "IS_CSC")
         plid = data[3]
-        # Layout (post v9): PLID at header[3]; payload at offset 4:
-        # CSCAction(byte), Sp1, Sp2, Sp3, Time(u32).
-        action, _sp1, _sp2, _sp3, time_ms = struct.unpack_from("<BBBB I", data, 4)
+        # Offset 4: Sp0, CSCAction, Sp2, Sp3; offset 8: Time(unsigned).
+        _sp0, action, _sp2, _sp3, time_ms = struct.unpack_from("<BBBB I", data, 4)
         return cls(player_id=plid, action=action, time_ms=time_ms)
 
 

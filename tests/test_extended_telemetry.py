@@ -33,6 +33,7 @@ from lfs_telemetry.telemetry.protocol.packets import (
     decode_dash_lights,
     hlvc_name,
 )
+from tests._wire import insim_packet
 from tests.synth import world_motion
 
 # ---------------------------------------------------------------------------
@@ -61,29 +62,33 @@ def test_hlvc_name():
 
 
 def test_object_hit_parse():
-    payload = struct.pack(
-        "<BBBB HH BBBB hh HH BBBB",
-        6,
-        51,
-        0,
-        7,  # Size/4=6, Type=ISP_OBH, ReqI=0, PLID=7
-        # SpClose is 12 bits; 10 units == 1 m/s per InSim.txt v10.
-        # 150 -> 15.0 m/s. Top nibble is OBH flag bits, leave zero here.
-        150,
-        1234,
-        128,
-        64,
-        25,
-        0,  # CarContOBJ Direction, Heading, Speed, Zb
-        100,
-        -50,  # contact X/Y * 16
-        300 * 16,
-        200 * 16,  # map X/Y in 1/16 m
-        4,
-        0,
-        17,
-        0x05,  # Zbyte, Sp1, Index, OBHFlags
+    # struct IS_OBH of InSim.txt, INSIM_VERSION 10 (28 bytes). The InSim 9
+    # layout this test used to pin had a 16-bit Time in hundredths of a
+    # second straight after SpClose and was 24 bytes long.
+    payload = insim_packet(
+        ("byte", "Size", 28 // 4),
+        ("byte", "Type", 51),  # ISP_OBH
+        ("byte", "ReqI", 0),
+        ("byte", "PLID", 7),
+        # low 12 bits: closing speed (10 = 1 m/s) -> 15.0 m/s
+        ("word", "SpClose", 150),
+        ("word", "SpW", 0),
+        ("unsigned", "Time", 12340),  # time stamp (ms)
+        # CarContOBJ C: Direction, Heading, Speed, Zbyte, X, Y (1 metre = 16)
+        ("byte", "C.Direction", 128),
+        ("byte", "C.Heading", 64),
+        ("byte", "C.Speed", 25),
+        ("byte", "C.Zbyte", 0),
+        ("short", "C.X", 100),
+        ("short", "C.Y", -50),
+        ("short", "X", 300 * 16),  # as in ObjectInfo
+        ("short", "Y", 200 * 16),
+        ("byte", "Zbyte", 4),
+        ("byte", "Sp1", 0),
+        ("byte", "Index", 17),
+        ("byte", "OBHFlags", 0x05),
     )
+    assert len(payload) == 28
     pkt = InSimObjectHit.parse(payload)
     assert pkt.player_id == 7
     assert pkt.closing_speed_ms == pytest.approx(15.0, rel=1e-3)

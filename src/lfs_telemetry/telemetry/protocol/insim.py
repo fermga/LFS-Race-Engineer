@@ -1,8 +1,10 @@
 """Async InSim TCP client.
 
 Connects to an LFS instance over TCP, sends an IS_ISI handshake, dispatches
-incoming packets to typed dataclasses and accumulates a thread-safe
-:class:`RaceContext` snapshot that the rest of the pipeline can consume.
+incoming packets to typed dataclasses and accumulates a :class:`RaceContext`
+that the rest of the pipeline can read. The context has no locks: it is
+updated and read on the event-loop thread only, so do not touch it from
+another thread.
 
 Usage::
 
@@ -11,9 +13,10 @@ Usage::
             if isinstance(event, InSimNewPlayer):
                 print(client.context.snapshot())
 
-LFS InSim notes (v9):
+LFS InSim notes (INSIM_VERSION 10):
 
-* Each TCP packet starts with a single ``Size`` byte (in bytes since v9).
+* Each TCP packet starts with a single ``Size`` byte holding the packet
+  size divided by 4 (since InSim 9; it was the size in bytes before).
 * Connections close if no packet is received within ~70 s; we keep the link
   alive by sending an empty ``IS_TINY`` (TINY_NONE) every 30 s.
 """
@@ -495,7 +498,7 @@ class RaceContext:
         }
 
 
-# Map packet type → (parser, fixed_size_or_None).
+# Map packet type → parser (each takes the whole packet, header included).
 _PACKET_PARSERS: dict[int, callable] = {
     ISP_VER: InSimVersion.parse,
     ISP_STA: InSimState.parse,
