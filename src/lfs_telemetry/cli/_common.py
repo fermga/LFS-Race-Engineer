@@ -95,43 +95,61 @@ def hex_flags(text: str) -> int:
     return value
 
 
-def _add_lfs_flags(parser: argparse.ArgumentParser) -> None:
+def _add_lfs_flags(parser: argparse.ArgumentParser, *, insim: str = "the race context") -> None:
+    """The options of the listener, shared by ``capture`` and ``calibrate``.
+
+    ``insim`` says, in the help, what the command gains from InSim.
+    """
     parser.add_argument(
         "--outsim-port",
         type=int,
         default=OUTSIM_DEFAULT_PORT,
+        metavar="PORT",
+        help="UDP port to receive OutSim on: 'OutSim Port' in LFS's cfg.txt",
     )
     parser.add_argument(
         "--outgauge-port",
         type=int,
         default=OUTGAUGE_DEFAULT_PORT,
+        metavar="PORT",
+        help="UDP port to receive OutGauge on: 'OutGauge Port' in cfg.txt",
     )
     parser.add_argument(
         "--outsim-opts",
         type=hex_flags,
         default=OSO_ALL,
-        help="OutSim Opts hex flags (default 0x1ff = full extended packets)",
+        metavar="HEX",
+        help="'OutSim Opts' as written in cfg.txt, in hexadecimal (default 1ff, "
+        "the full extended packet). It must be the value LFS uses: packets of "
+        "another layout are ignored.",
     )
     parser.add_argument(
         "--bind-host",
         default=None,
+        metavar="ADDRESS",
         help="local address to receive OutSim / OutGauge on. Default: 127.0.0.1, "
         "or every interface (0.0.0.0) when --insim-host names another machine. "
         "Pass 0.0.0.0 to capture from an LFS on another machine without InSim.",
     )
     parser.add_argument(
-        "--insim-host", default=None, help="enable InSim TCP client by host (e.g. 127.0.0.1)"
+        "--insim-host",
+        default=None,
+        metavar="HOST",
+        help=f"connect to LFS's InSim on this host (e.g. 127.0.0.1) for {insim}. "
+        "Optional: without it only OutSim and OutGauge are used.",
     )
     parser.add_argument(
         "--insim-port",
         type=int,
         default=INSIM_DEFAULT_PORT,
+        metavar="PORT",
+        help="TCP port of InSim (in LFS: /insim 29999); only used with --insim-host",
     )
-    parser.add_argument("--insim-admin", default="", help="LFS admin password (if required)")
     parser.add_argument(
-        "--car",
-        default=None,
-        help="LFS car short name (FOX, FO8, BF1, MRT). Overrides auto-detect.",
+        "--insim-admin",
+        default="",
+        metavar="PASSWORD",
+        help="LFS admin password (if the host has one); only used with --insim-host",
     )
 
 

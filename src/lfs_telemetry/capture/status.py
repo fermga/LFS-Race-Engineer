@@ -89,7 +89,6 @@ EVENTS: dict[str, str] = {
     "lap_write_failed": "writing one lap file failed (lap_index)",
     "live_write_failed": "the live snapshot cannot be written",
     "racing_line_failed": "the node table of the track could not be loaded (track)",
-    "warmup_overridden": "--include-out-lap cancelled --warmup-laps",
     "finished": "last event: the capture is over (exit_code, samples, laps)",
     "message": "text without a name of its own",
 }

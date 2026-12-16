@@ -402,7 +402,6 @@ def capture_args(output: Path, **overrides: Any) -> argparse.Namespace:
         "insim_host": "127.0.0.1",
         "insim_port": 29999,
         "insim_admin": "",
-        "car": None,
         "seconds": 0.0,
         "laps": 0,
         "warmup_laps": 0,
@@ -413,6 +412,7 @@ def capture_args(output: Path, **overrides: Any) -> argparse.Namespace:
         "wait_on_track": False,
         "debug_insim": False,
         "stop_file": None,
+        "status_events": False,
         "live_file": None,
         "no_csv": False,
     }

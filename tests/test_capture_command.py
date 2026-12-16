@@ -37,11 +37,15 @@ def _lap_files(folder) -> dict[str, int]:
 # ---------------------------------------------------------------------------
 
 
-async def test_a_lap_limit_needs_insim(tmp_path, capsys):
-    args = capture_args(tmp_path / "stint.csv", laps=2, insim_host=None)
+async def test_options_that_cannot_be_used_start_nothing(tmp_path, monkeypatch, capsys):
+    """Also for a program that builds the options itself (the command line refuses first)."""
+    live = FakeLive.install(monkeypatch, [], None)
+    args = capture_args(tmp_path / "stint.csv", laps=2, insim_host=None, outsim_opts=0)
 
     assert await _cmd_capture(args) == 2
-    assert "--laps requires --insim-host" in capsys.readouterr().err
+
+    assert "--laps needs to know where a lap ends" in capsys.readouterr().err
+    assert live.created == [] and list(tmp_path.iterdir()) == []
 
 
 async def test_the_listener_gets_the_ports_and_asks_for_traffic(tmp_path, monkeypatch):
@@ -274,7 +278,7 @@ async def test_overlay_only_mode_writes_no_csv(tmp_path, monkeypatch, capsys):
     out = tmp_path / "stint.csv"
     live_file = tmp_path / "live.json"
 
-    args = capture_args(out, no_csv=True, per_lap=True, live_file=live_file)
+    args = capture_args(out, no_csv=True, live_file=live_file)
     assert await _cmd_capture(args) == 0
 
     assert list(tmp_path.glob("*.csv")) == []

@@ -31,6 +31,7 @@ from pathlib import Path
 from ..capture import CaptureOptions, CaptureSession, StatusReporter
 from ..capture.live_feed import PUBLISH_INTERVAL_S
 from ..telemetry.live import LiveTelemetry
+from ..telemetry.protocol.packets_outsim import OSO_DISTANCE
 from . import _state
 from ._common import EXIT_FAILED, EXIT_NO_DATA, EXIT_OK, EXIT_USAGE
 
@@ -43,12 +44,57 @@ def _enable_insim_log() -> None:
     logging.getLogger("lfs_telemetry.telemetry.protocol.insim").setLevel(logging.INFO)
 
 
-def _check_arguments(args: argparse.Namespace, options: CaptureOptions) -> str | None:
-    """Why the capture cannot start with these options, or ``None``."""
-    if options.use_laps and not args.insim_host:
-        return "--laps requires --insim-host (need IS_LAP packets)"
-    # --per-lap works without InSim: the laps are then cut where the track
-    # ruler of OutSim wraps, and have no official time.
+def check_arguments(args: argparse.Namespace) -> str | None:
+    """Why the capture cannot start with these options, or ``None``.
+
+    Every option that would be ignored in silence, and every pair that
+    contradicts itself, is refused with the reason: the command does what
+    its help says, or it does not start. The command line reports the
+    problem as a usage error (exit code 2).
+    """
+    laps = int(args.laps)
+    warmup = int(getattr(args, "warmup_laps", 0) or 0)
+    per_lap = bool(args.per_lap)
+    trim = bool(getattr(args, "trim_out_lap", False))
+    include_out_lap = bool(getattr(args, "include_out_lap", False))
+    no_aggregate = bool(getattr(args, "no_aggregate", False))
+    no_csv = bool(getattr(args, "no_csv", False))
+    for name, value in (("--seconds", args.seconds), ("--laps", laps), ("--warmup-laps", warmup)):
+        if value < 0:
+            return f"{name} cannot be negative"
+    if no_csv:
+        if getattr(args, "live_file", None) is None:
+            return "--no-csv writes no file at all, so it needs --live-file: there would be nothing"
+        about_files = {
+            "--per-lap": per_lap,
+            "--no-aggregate": no_aggregate,
+            "--include-out-lap": include_out_lap,
+            "--trim-out-lap": trim,
+            "--warmup-laps": warmup > 0,
+        }
+        given = [name for name, used in about_files.items() if used]
+        if given:
+            return f"--no-csv writes no file, and {', '.join(given)} is about the files to write"
+    if no_aggregate and not per_lap:
+        return "--no-aggregate needs --per-lap: without the session file nothing would be written"
+    if include_out_lap and not per_lap:
+        return "--include-out-lap needs --per-lap: it says which lap files are written"
+    if include_out_lap and (warmup > 0 or trim):
+        other = "--warmup-laps" if warmup > 0 else "--trim-out-lap"
+        return (
+            f"--include-out-lap keeps every piece that is driven and {other} discards the "
+            "first ones: use one or the other"
+        )
+    if (warmup > 0 or trim) and not (per_lap or laps > 0):
+        name = "--warmup-laps" if warmup > 0 else "--trim-out-lap"
+        return f"{name} only acts on a capture that follows the laps: add --per-lap or --laps"
+    if laps > 0 and not args.insim_host and not int(args.outsim_opts) & OSO_DISTANCE:
+        # Without InSim the laps are counted where the track ruler of
+        # OutSim wraps; without the ruler either, nothing tells a lap.
+        return (
+            "--laps needs to know where a lap ends: give --insim-host, or have the distance "
+            f"block in --outsim-opts (0x{OSO_DISTANCE:x}; the default 1ff has it)"
+        )
     return None
 
 
@@ -197,14 +243,11 @@ async def _capture(args: argparse.Namespace, loop: asyncio.AbstractEventLoop) ->
     # the program that started the capture (see capture.status).
     status = StatusReporter(events=sys.stdout if getattr(args, "status_events", False) else None)
     options = CaptureOptions.from_args(args)
-    if options.warmup_overridden:
-        status.say(
-            "--include-out-lap overrides --warmup-laps; every completed lap will be kept.",
-            "warmup_overridden",
-        )
     if args.debug_insim:
         _enable_insim_log()
-    problem = _check_arguments(args, options)
+    # The command line has refused these already; a program that builds
+    # the options itself is told the same way.
+    problem = check_arguments(args)
     if problem is not None:
         status.say(problem, "bad_arguments")
         return EXIT_USAGE

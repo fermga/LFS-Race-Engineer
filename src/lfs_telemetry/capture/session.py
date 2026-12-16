@@ -61,19 +61,24 @@ class CaptureOptions:
     seconds: float = 0.0
     debug_insim: bool = False
     live_file: Path | None = None
-    #: ``--warmup-laps`` was given and ``--include-out-lap`` cancelled it.
-    warmup_overridden: bool = False
 
     @classmethod
     def from_args(cls, args: argparse.Namespace) -> CaptureOptions:
         """Read the options from the parsed command line.
 
-        ``--include-out-lap`` means "keep every sample": it switches the
-        warm-up laps and the trimming of the out-lap off and waits for the
-        car to move.
+        ``--include-out-lap`` means "keep every piece that is driven": it
+        waits for the car to move, and nothing is discarded (the command
+        line refuses it together with ``--warmup-laps`` or
+        ``--trim-out-lap``). A session file without an extension gets
+        ``.csv``.
         """
+        output = Path(args.output)
+        if not output.suffix:
+            # ``capture stint`` used to write a session file called
+            # ``stint``, which no catalog lists, next to ``stint_lap01.csv``.
+            output = output.with_name(output.name + ".csv")
         options = cls(
-            output=args.output,
+            output=output,
             laps=int(args.laps),
             warmup_laps=int(getattr(args, "warmup_laps", 0) or 0),
             trim_out_lap=bool(getattr(args, "trim_out_lap", False)),
@@ -87,7 +92,6 @@ class CaptureOptions:
             live_file=getattr(args, "live_file", None),
         )
         if options.include_out_lap:
-            options.warmup_overridden = options.warmup_laps > 0
             options.trim_out_lap = False
             options.warmup_laps = 0
             options.wait_on_track = True

@@ -92,7 +92,7 @@ def test_the_options_of_include_out_lap(tmp_path):
     options = CaptureOptions.from_args(args)
 
     assert options.wait_on_track and not options.trim_out_lap
-    assert options.warmup_laps == 0 and options.warmup_overridden
+    assert options.warmup_laps == 0
     assert options.follows_laps and not options.use_laps
 
 
