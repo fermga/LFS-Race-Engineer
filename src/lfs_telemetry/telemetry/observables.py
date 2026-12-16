@@ -56,11 +56,11 @@ CORNERS: tuple[str, ...] = WHEEL_ORDER_CANON
 # Stock cars
 # ---------------------------------------------------------------------------
 
-#: Mass of the LFS driver, added to the published mass of each car. LFS
-#: gives the driver 70 kg: the header of a real LX4 lap (RAF, "mass: kg
-#: including driver") says 583.6 kg for a 499 kg car with half of its 40 l
-#: tank, and the wheel loads of a real XFG capture with half a tank add up
-#: to 1029 kg for a 942 kg car; both are the published mass + 70 kg + fuel.
+#: Mass of the LFS driver, added to the published mass of each car: 70 kg.
+#: Two real files agree with it. The header of an LX4 lap (RAF, "mass: kg
+#: including driver") says 583.6 kg for a 499 kg car, and the wheel loads
+#: of an XFG capture with half a tank average 1024 kg over a lap for a
+#: 942 kg car: the published mass, the driver and 12 to 15 kg of fuel.
 DRIVER_MASS_KG: float = 70.0
 
 #: "Total Mass" of each of the 20 LFS cars as published on its official
@@ -100,7 +100,7 @@ STOCK_KERB_MASS_KG: dict[str, float] = {
 #   which is what the load-transfer channels need. The official page gives
 #   the distribution of the empty car, and the driver moves it by up to 4
 #   points either way (XFG: 56.9 % published, 60.7 % measured on a real
-#   capture; LX4: 46.0 % published, about 42 % measured).
+#   capture; LX4: 46.0 % published, 42.7 % measured on a real RAF lap).
 # * wheelbase, track widths and ``cg_height_m`` are estimates. A
 #   ``CAR_info.bin`` exported by LFS replaces them with the real ones.
 #

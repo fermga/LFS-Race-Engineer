@@ -83,14 +83,14 @@ def test_real_measurements_agree_with_the_rule():
     """The two real cars we have numbers for (see DRIVER_MASS_KG).
 
     LX4: the header of a real RAF lap says 583.62 kg "including driver".
-    XFG: the wheel loads of a real capture add up to about 1029 kg with
-    half a tank. Published mass + 70 kg + fuel in both cases, so the stock
-    value is below the running mass by the fuel on board and no more.
+    XFG: the wheel loads of a real capture with half a tank average
+    1024.3 kg over a lap. Published mass + 70 kg + fuel in both cases, so
+    the stock value is below the running mass by the fuel on board (12 to
+    15 kg here) and no more.
     """
-    for car, running_kg, tank_l in (("LX4", 583.62, 40.0), ("XFG", 1029.0, 45.0)):
-        stock = car_spec_for(car).mass_kg
-        fuel_kg = running_kg - stock
-        assert 0.0 < fuel_kg < tank_l * 0.75, car
+    for car, running_kg in (("LX4", 583.62), ("XFG", 1024.3)):
+        fuel_kg = running_kg - car_spec_for(car).mass_kg
+        assert 5.0 < fuel_kg < 25.0, car
 
 
 # ---------------------------------------------------------------------------
