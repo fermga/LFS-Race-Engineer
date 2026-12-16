@@ -356,33 +356,36 @@ class CaptureTab(QWidget):
         out = st.get("output") or ""
         out_name = Path(out).name if out else ""
         if st.get("running"):
-            if self._stopping:
-                return tr("Stopping\u2026")
-            insim = st.get("insim") or ""
-            state = ""
-            if insim == INSIM_LOST:
-                state = tr(" \u2014 connection to LFS lost, reconnecting")
-            elif insim != INSIM_CONNECTED:
-                state = tr(" \u2014 waiting for LFS InSim")
-            elif not st.get("armed"):
-                state = tr(" \u2014 waiting for car to move")
-            if self._overlay_run:
-                return tr("\u25cf Overlay only, nothing is recorded{state}").format(state=state)
-            return tr("\u25cf Recording \u2192 {file}{state}").format(file=out_name, state=state)
+            return self._running_text(st, out_name)
         if self._notice:
             return self._notice
-        code = st.get("exit_code")
         if not out:
             return tr("Idle.")
+        code = st.get("exit_code")
         if code is None:
             # The process has just ended and its exit code is on its way.
             return self._status.text()
-        error = str(st.get("error") or "")
-        if code != 0 or error:
-            if error:
-                return tr("\u2716 Capture failed (code={code}): {error}").format(
-                    code=code, error=error
-                )
+        return self._ended_text(code, str(st.get("error") or ""), out_name)
+
+    def _running_text(self, st: dict[str, Any], out_name: str) -> str:
+        if self._stopping:
+            return tr("Stopping\u2026")
+        insim = st.get("insim") or ""
+        state = ""
+        if insim == INSIM_LOST:
+            state = tr(" \u2014 connection to LFS lost, reconnecting")
+        elif insim != INSIM_CONNECTED:
+            state = tr(" \u2014 waiting for LFS InSim")
+        elif not st.get("armed"):
+            state = tr(" \u2014 waiting for car to move")
+        if self._overlay_run:
+            return tr("\u25cf Overlay only, nothing is recorded{state}").format(state=state)
+        return tr("\u25cf Recording \u2192 {file}{state}").format(file=out_name, state=state)
+
+    def _ended_text(self, code: int, error: str, out_name: str) -> str:
+        if error:
+            return tr("\u2716 Capture failed (code={code}): {error}").format(code=code, error=error)
+        if code != 0:
             return tr("\u2716 Capture failed (code={code}). See the log below.").format(code=code)
         if self._overlay_run:
             return tr("\u25a0 Overlay stopped.")

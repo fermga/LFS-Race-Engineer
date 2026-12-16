@@ -26,6 +26,7 @@ import asyncio
 import contextlib
 import logging
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 from ..capture import CaptureOptions, CaptureSession, StatusReporter
@@ -44,6 +45,110 @@ def _enable_insim_log() -> None:
     logging.getLogger("lfs_telemetry.telemetry.protocol.insim").setLevel(logging.INFO)
 
 
+@dataclass(frozen=True, slots=True)
+class _Asked:
+    """The options the rules below look at."""
+
+    seconds: float
+    laps: int
+    warmup: int
+    per_lap: bool
+    trim: bool
+    include_out_lap: bool
+    no_aggregate: bool
+    no_csv: bool
+    live_file: bool
+    insim: bool
+    ruler: bool
+
+    @classmethod
+    def of(cls, args: argparse.Namespace) -> _Asked:
+        return cls(
+            seconds=float(args.seconds),
+            laps=int(args.laps),
+            warmup=int(getattr(args, "warmup_laps", 0) or 0),
+            per_lap=bool(args.per_lap),
+            trim=bool(getattr(args, "trim_out_lap", False)),
+            include_out_lap=bool(getattr(args, "include_out_lap", False)),
+            no_aggregate=bool(getattr(args, "no_aggregate", False)),
+            no_csv=bool(getattr(args, "no_csv", False)),
+            live_file=getattr(args, "live_file", None) is not None,
+            insim=bool(args.insim_host),
+            ruler=bool(int(args.outsim_opts) & OSO_DISTANCE),
+        )
+
+    @property
+    def discards(self) -> str:
+        """The option that discards the start of the capture, if one was given."""
+        if self.warmup > 0:
+            return "--warmup-laps"
+        return "--trim-out-lap" if self.trim else ""
+
+
+def _negative_limit(asked: _Asked) -> str | None:
+    limits = (("--seconds", asked.seconds), ("--laps", asked.laps), ("--warmup-laps", asked.warmup))
+    for name, value in limits:
+        if value < 0:
+            return f"{name} cannot be negative"
+    return None
+
+
+def _overlay_only(asked: _Asked) -> str | None:
+    if not asked.no_csv:
+        return None
+    if not asked.live_file:
+        return "--no-csv writes no file at all, so it needs --live-file: there would be nothing"
+    about_files = {
+        "--per-lap": asked.per_lap,
+        "--no-aggregate": asked.no_aggregate,
+        "--include-out-lap": asked.include_out_lap,
+        "--trim-out-lap": asked.trim,
+        "--warmup-laps": asked.warmup > 0,
+    }
+    given = [name for name, used in about_files.items() if used]
+    if given:
+        return f"--no-csv writes no file, and {', '.join(given)} is about the files to write"
+    return None
+
+
+def _lap_files(asked: _Asked) -> str | None:
+    if asked.per_lap:
+        return None
+    if asked.no_aggregate:
+        return "--no-aggregate needs --per-lap: without the session file nothing would be written"
+    if asked.include_out_lap:
+        return "--include-out-lap needs --per-lap: it says which lap files are written"
+    return None
+
+
+def _discarded_start(asked: _Asked) -> str | None:
+    discards = asked.discards
+    if not discards:
+        return None
+    if asked.include_out_lap:
+        return (
+            f"--include-out-lap keeps every piece that is driven and {discards} discards the "
+            "first ones: use one or the other"
+        )
+    if not (asked.per_lap or asked.laps > 0):
+        return f"{discards} only acts on a capture that follows the laps: add --per-lap or --laps"
+    return None
+
+
+def _lap_limit(asked: _Asked) -> str | None:
+    if asked.laps > 0 and not asked.insim and not asked.ruler:
+        # Without InSim the laps are counted where the track ruler of
+        # OutSim wraps; without the ruler either, nothing tells a lap.
+        return (
+            "--laps needs to know where a lap ends: give --insim-host, or have the distance "
+            f"block in --outsim-opts (0x{OSO_DISTANCE:x}; the default 1ff has it)"
+        )
+    return None
+
+
+_RULES = (_negative_limit, _overlay_only, _lap_files, _discarded_start, _lap_limit)
+
+
 def check_arguments(args: argparse.Namespace) -> str | None:
     """Why the capture cannot start with these options, or ``None``.
 
@@ -52,49 +157,11 @@ def check_arguments(args: argparse.Namespace) -> str | None:
     its help says, or it does not start. The command line reports the
     problem as a usage error (exit code 2).
     """
-    laps = int(args.laps)
-    warmup = int(getattr(args, "warmup_laps", 0) or 0)
-    per_lap = bool(args.per_lap)
-    trim = bool(getattr(args, "trim_out_lap", False))
-    include_out_lap = bool(getattr(args, "include_out_lap", False))
-    no_aggregate = bool(getattr(args, "no_aggregate", False))
-    no_csv = bool(getattr(args, "no_csv", False))
-    for name, value in (("--seconds", args.seconds), ("--laps", laps), ("--warmup-laps", warmup)):
-        if value < 0:
-            return f"{name} cannot be negative"
-    if no_csv:
-        if getattr(args, "live_file", None) is None:
-            return "--no-csv writes no file at all, so it needs --live-file: there would be nothing"
-        about_files = {
-            "--per-lap": per_lap,
-            "--no-aggregate": no_aggregate,
-            "--include-out-lap": include_out_lap,
-            "--trim-out-lap": trim,
-            "--warmup-laps": warmup > 0,
-        }
-        given = [name for name, used in about_files.items() if used]
-        if given:
-            return f"--no-csv writes no file, and {', '.join(given)} is about the files to write"
-    if no_aggregate and not per_lap:
-        return "--no-aggregate needs --per-lap: without the session file nothing would be written"
-    if include_out_lap and not per_lap:
-        return "--include-out-lap needs --per-lap: it says which lap files are written"
-    if include_out_lap and (warmup > 0 or trim):
-        other = "--warmup-laps" if warmup > 0 else "--trim-out-lap"
-        return (
-            f"--include-out-lap keeps every piece that is driven and {other} discards the "
-            "first ones: use one or the other"
-        )
-    if (warmup > 0 or trim) and not (per_lap or laps > 0):
-        name = "--warmup-laps" if warmup > 0 else "--trim-out-lap"
-        return f"{name} only acts on a capture that follows the laps: add --per-lap or --laps"
-    if laps > 0 and not args.insim_host and not int(args.outsim_opts) & OSO_DISTANCE:
-        # Without InSim the laps are counted where the track ruler of
-        # OutSim wraps; without the ruler either, nothing tells a lap.
-        return (
-            "--laps needs to know where a lap ends: give --insim-host, or have the distance "
-            f"block in --outsim-opts (0x{OSO_DISTANCE:x}; the default 1ff has it)"
-        )
+    asked = _Asked.of(args)
+    for rule in _RULES:
+        problem = rule(asked)
+        if problem is not None:
+            return problem
     return None
 
 
@@ -245,6 +312,24 @@ async def _cmd_capture(args: argparse.Namespace) -> int:
         _state.CAPTURE_TASK = None
 
 
+def _listener(args: argparse.Namespace, options: CaptureOptions) -> LiveTelemetry:
+    """The connections to LFS the options ask for (nothing is opened yet)."""
+    return LiveTelemetry(
+        args.outsim_port,
+        args.outgauge_port,
+        bind_host=getattr(args, "bind_host", None),
+        outsim_opts=args.outsim_opts,
+        insim_host=args.insim_host,
+        insim_port=args.insim_port,
+        insim_admin_password=args.insim_admin,
+        insim_connect_retry_interval_s=2.0 if options.wait_on_track else 0.0,
+        # IS_MCI feeds the traffic and radar of the live overlay and is
+        # cheap (one packet per 100 ms).
+        insim_request_mci=True,
+        insim_mci_interval_ms=100,
+    )
+
+
 async def _capture(args: argparse.Namespace, loop: asyncio.AbstractEventLoop) -> int:
     # The event channel: one JSON line per event on standard output, for
     # the program that started the capture (see capture.status).
@@ -268,20 +353,7 @@ async def _capture(args: argparse.Namespace, loop: asyncio.AbstractEventLoop) ->
     # this one: a reader must not show it while this capture starts.
     session.live_feed.remove_stale_files()
     try:
-        live = LiveTelemetry(
-            args.outsim_port,
-            args.outgauge_port,
-            bind_host=getattr(args, "bind_host", None),
-            outsim_opts=args.outsim_opts,
-            insim_host=args.insim_host,
-            insim_port=args.insim_port,
-            insim_admin_password=args.insim_admin,
-            insim_connect_retry_interval_s=2.0 if options.wait_on_track else 0.0,
-            # IS_MCI feeds the traffic and radar of the live overlay and is
-            # cheap (one packet per 100 ms).
-            insim_request_mci=True,
-            insim_mci_interval_ms=100,
-        )
+        live = _listener(args, options)
     except ValueError as exc:  # options the listener cannot work with
         status.say(str(exc), "bad_arguments")
         return EXIT_USAGE

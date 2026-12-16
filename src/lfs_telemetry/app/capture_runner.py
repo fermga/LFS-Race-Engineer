@@ -291,24 +291,14 @@ class CaptureRunner:
             # The events of the capture, one JSON line each, on its stdout.
             "--status-events",
         ]
-        if seconds and seconds > 0:
-            argv += ["--seconds", str(float(seconds))]
-        if laps and laps > 0:
-            argv += ["--laps", str(int(laps))]
-        if not write_csv:
-            # Nothing is written, so nothing about files is asked for. The
-            # capture still waits for LFS, however long it takes.
-            argv += ["--no-csv", "--wait-on-track"]
-        else:
-            if per_lap:
-                argv += ["--per-lap"]
-            if per_lap and include_out_lap:
-                # Keeps every piece driven, and waits for LFS and the car.
-                argv += ["--include-out-lap"]
-            else:
-                argv += ["--wait-on-track"]
-                if warmup_laps and warmup_laps > 0 and (per_lap or laps > 0):
-                    argv += ["--warmup-laps", str(int(warmup_laps))]
+        argv += _what_to_record(
+            seconds=seconds,
+            laps=laps,
+            warmup_laps=warmup_laps,
+            per_lap=per_lap,
+            include_out_lap=include_out_lap,
+            write_csv=write_csv,
+        )
 
         # Sentinel file used by stop(): when the GUI parent has no
         # console (PyInstaller windowed exe), GenerateConsoleCtrlEvent
@@ -486,6 +476,40 @@ class CaptureRunner:
             proc.wait()
             return True
         return self._ended_within(proc, timeout)
+
+
+def _what_to_record(
+    *,
+    seconds: float,
+    laps: int,
+    warmup_laps: int,
+    per_lap: bool,
+    include_out_lap: bool,
+    write_csv: bool,
+) -> list[str]:
+    """The options of ``capture`` about its limits and its files.
+
+    Only combinations the command accepts: it refuses the ones that
+    contradict each other (see ``cli.capture.check_arguments``).
+    """
+    argv: list[str] = []
+    if seconds and seconds > 0:
+        argv += ["--seconds", str(float(seconds))]
+    if laps and laps > 0:
+        argv += ["--laps", str(int(laps))]
+    if not write_csv:
+        # Nothing is written, so nothing about files is asked for. The
+        # capture still waits for LFS, however long it takes.
+        return [*argv, "--no-csv", "--wait-on-track"]
+    if per_lap:
+        argv += ["--per-lap"]
+    if per_lap and include_out_lap:
+        # Keeps every piece driven, and waits for LFS and for the car.
+        return [*argv, "--include-out-lap"]
+    argv += ["--wait-on-track"]
+    if warmup_laps and warmup_laps > 0 and (per_lap or laps > 0):
+        argv += ["--warmup-laps", str(int(warmup_laps))]
+    return argv
 
 
 def _decode_event(line: str) -> dict[str, Any] | None:
