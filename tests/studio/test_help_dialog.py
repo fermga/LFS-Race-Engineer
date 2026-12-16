@@ -1,0 +1,169 @@
+"""The channel guide shows every registry text whole, in the UI language (CON-11).
+
+Registry text went into the page unescaped, so Qt's rich-text parser took
+"<0.05 ∧ brake<0.05 ∧ ground speed>" for a tag and dropped it; the rows
+were English in the Spanish interface; and the hand-written paragraphs
+still described the physics as it was before it was corrected.
+"""
+
+from __future__ import annotations
+
+import sys
+
+import pytest
+
+pytest.importorskip("PySide6")
+pytest.importorskip("pyqtgraph")
+
+from PySide6.QtGui import QTextDocument
+
+from lfs_telemetry.lfs_config import REQUIRED_SETTINGS
+from lfs_telemetry.studio.app import create_app
+from lfs_telemetry.studio.i18n import tr
+from lfs_telemetry.studio.widgets.help_dialog import (
+    _KEY_CHANNELS,
+    HelpDialog,
+    build_help_html,
+)
+from lfs_telemetry.telemetry.channels import (
+    CHANNELS,
+    channel_info,
+    channels_by_group,
+    group_help,
+)
+from tests.studio._workbook_fixtures import dispose
+
+LANGUAGES = ("en", "es")
+
+
+@pytest.fixture(scope="module")
+def qapp():
+    return create_app([sys.argv[0]])
+
+
+def _flat(text: str) -> str:
+    """Text with every run of white space (line breaks, no-break spaces) as one space."""
+    return " ".join(text.replace(" ", " ").split())
+
+
+def _rendered(html_text: str) -> str:
+    """What Qt's rich-text engine shows for ``html_text``, as flat plain text."""
+    document = QTextDocument()
+    document.setHtml(html_text)
+    return _flat(document.toPlainText())
+
+
+@pytest.fixture(scope="module")
+def pages(qapp):
+    """The guide in each language, as the browser shows it."""
+    return {lang: _rendered(build_help_html(lang)) for lang in LANGUAGES}
+
+
+def _listed_channels():
+    return [info for infos in channels_by_group().values() for info in infos]
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_every_registry_row_appears_whole(pages, language):
+    page = pages[language]
+    listed = _listed_channels()
+    assert len(listed) > 150, "the whole registry, not a sample"
+    for info in listed:
+        text = info.localized(translate=tr, language=language)
+        assert text.description and text.interpretation, info.column
+        for piece in (text.label, info.column, text.units, text.description, text.interpretation):
+            assert _flat(piece) in page, (language, info.column, piece)
+
+
+def test_text_with_angle_brackets_is_not_swallowed(pages):
+    # The fragments the old page lost: Qt read "<0.05 ... >" as a tag.
+    assert "throttle<0.05 ∧ brake<0.05 ∧ ground speed>3 m/s" in pages["en"]
+    assert "brake>0.1 ∧ slip_ratio<−0.3: the wheel is locking" in pages["en"]
+    assert "Damper velocity (>0 bump, <0 rebound)" in pages["en"]
+    spanish = channel_info("coasting").localized(language="es").description
+    assert "<" in spanish and spanish in pages["es"]
+
+
+def test_the_rows_are_in_the_language_of_the_page(pages):
+    brake_en = channel_info("brake").localized(language="en")
+    brake_es = channel_info("brake").localized(language="es")
+    assert brake_en.interpretation != brake_es.interpretation
+    assert _flat(brake_es.interpretation) in pages["es"]
+    assert _flat(brake_es.interpretation) not in pages["en"]
+    assert _flat(brake_en.interpretation) in pages["en"]
+    assert _flat(brake_en.interpretation) not in pages["es"]
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_group_introductions_are_the_registry_ones(pages, language):
+    groups = channels_by_group()
+    assert {"Driver", "Chassis", "Suspension", "Tyre", "Derived", "Lap"} <= set(groups)
+    for group in groups:
+        intro = group_help(group, language)
+        assert intro, group
+        assert _flat(intro) in pages[language], (language, group)
+    assert group_help("Chassis", "en") != group_help("Chassis", "es")
+    assert group_help("no such group") == ""
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_key_channels_are_explained_with_the_registry_text(pages, language):
+    page = pages[language]
+    assert set(_KEY_CHANNELS) <= set(CHANNELS)
+    for column in _KEY_CHANNELS:
+        text = channel_info(column).localized(translate=tr, language=language)
+        # Once in the list of key channels, once in the table of its group.
+        assert page.count(_flat(text.interpretation)) >= 2, (language, column)
+    # A per-wheel channel stands for its four wheels.
+    assert "friction_use_<wheel>" in page and "wheel_<wheel>_slip_ratio" in page
+
+
+def test_no_formula_from_before_the_physics_fixes_is_left():
+    for language in LANGUAGES:
+        raw = build_help_html(language)
+        # World-frame components presented as longitudinal / lateral g.
+        assert "accel_x vs accel_y" not in raw
+        for stale in ("a_x", "a_y", "m·a_x", "m·a_y"):
+            assert stale not in raw, (language, stale)
+        # The split of the damper histogram is not 50 mm/s.
+        assert "50 mm/s" not in raw
+    english = build_help_html("en")
+    # The page says what the registry says about the corrected channels.
+    assert "accel_long_mps2" in english and "accel_lat_mps2" in english
+    assert "atan2(v_lat, v_long)" in english
+    assert "(yaw_theoretical − yaw_measured) / |yaw_theoretical|" in english
+    assert "m · a_long · h_cg / wheelbase" in english
+    assert "99.5th percentile" in english
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_the_cfg_lines_are_the_ones_the_patch_writes(pages, language):
+    page = pages[language]
+    for key, value in REQUIRED_SETTINGS.items():
+        assert f"{key} {value}" in page
+    assert "/insim 29999" in page
+    assert "InSim Port" not in page, "InSim has no cfg.txt entry"
+
+
+def test_the_tooltips_keep_their_angle_brackets_too(qapp):
+    for column in ("coasting", "wheel_FL_lockup", "wheel_RR_susp_speed_mps"):
+        info = channel_info(column)
+        for language in LANGUAGES:
+            text = info.localized(translate=tr, language=language)
+            shown = _rendered(info.tooltip_html(translate=tr, language=language))
+            assert ("<" in text.description) or (">" in text.description), column
+            assert _flat(text.description) in shown, (column, language)
+            assert _flat(text.interpretation) in shown
+            assert _flat(text.engineer_focus) in shown and _flat(text.driver_focus) in shown
+
+
+def test_the_dialog_shows_the_page_with_its_style_sheet(qapp):
+    dialog = HelpDialog()
+    try:
+        shown = _flat(dialog._browser.toPlainText())
+        assert shown == _rendered(build_help_html())
+        assert "throttle<" in shown
+        css = dialog._browser.document().defaultStyleSheet()
+        assert "padding" in css and "border-collapse" in css
+    finally:
+        dispose(dialog)

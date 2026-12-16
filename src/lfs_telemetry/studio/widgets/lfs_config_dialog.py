@@ -1,8 +1,12 @@
-"""Modal dialog that helps the user configure LFS for lfs-telemetry.
+"""Modal dialog that helps the user configure LFS for the capture.
 
 It can either patch ``cfg.txt`` automatically once the user points us to
 their LFS install folder, or simply display the manual snippet to paste
 into the file by hand.
+
+``cfg.txt`` only holds the OutSim and OutGauge settings. InSim has no
+entry there: it is switched on inside LFS with ``/insim <port>``, and the
+dialog says so before and after patching.
 """
 
 from __future__ import annotations
@@ -66,14 +70,17 @@ class LfsConfigDialog(QDialog):
 
         intro = QLabel(
             tr(
-                "lfs-telemetry needs a few <b>OutSim</b>, <b>OutGauge</b> and "
-                "<b>InSim</b> entries in your LFS <code>cfg.txt</code>. Point "
-                "the app at your LFS install folder and click "
+                "The capture needs a few <b>OutSim</b> and <b>OutGauge</b> "
+                "entries in your LFS <code>cfg.txt</code>. Point the app at "
+                "your LFS install folder and click "
                 "<i>Patch cfg.txt automatically</i>, or copy the block below "
                 "into the file by hand.<br><br>"
                 "<b>LFS must be closed</b> while the file is patched, "
-                "otherwise it will overwrite your changes on exit.",
-            ),
+                "otherwise it will overwrite your changes on exit.<br><br>"
+                "<b>InSim</b> has no entry in cfg.txt: switch it on inside "
+                "LFS by typing <code>/insim {port}</code> each time you start "
+                "it (or start LFS with <code>/insim={port}</code>).",
+            ).format(port=self._insim_port),
             self,
         )
         intro.setWordWrap(True)

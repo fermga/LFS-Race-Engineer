@@ -149,9 +149,10 @@ _ES: dict[str, str] = {
     "Reset Layout": "Restablecer disposici\u00f3n",
     # --- Tools menu ---------------------------------------------------
     "Configure LFS\u2026": "Configurar LFS\u2026",
-    "Patch LFS cfg.txt with the OutSim/OutGauge/InSim settings "
-    "required by lfs-telemetry.": "Parchea cfg.txt de LFS con los ajustes de OutSim/OutGauge/InSim "
-    "necesarios para lfs-telemetry.",
+    "Write the OutSim and OutGauge settings the capture needs "
+    "into LFS cfg.txt. InSim is switched on inside LFS with /insim.": "Escribe en cfg.txt de LFS "
+    "los ajustes de OutSim y OutGauge que necesita la captura. InSim se activa dentro de LFS "
+    "con /insim.",
     # --- Help menu ----------------------------------------------------
     "User manual\u2026": "Manual de usuario\u2026",
     "Open the LFS Race Engineer user manual: how to "
@@ -170,6 +171,7 @@ _ES: dict[str, str] = {
     "y c\u00f3mo interpretarlo, en lenguaje claro.",
     # --- Dock titles --------------------------------------------------
     "Captures": "Capturas",
+    "Channels": "Canales",
     "Telemetry": "Telemetr\u00eda",
     "Track map": "Mapa del circuito",
     "Elevation": "Altimetr\u00eda",
@@ -183,19 +185,24 @@ _ES: dict[str, str] = {
     # --- Configure LFS dialog ----------------------------------------
     "Configure LFS for telemetry": "Configurar LFS para telemetr\u00eda",
     "Configure LFS": "Configurar LFS",
-    "lfs-telemetry needs a few <b>OutSim</b>, <b>OutGauge</b> and "
-    "<b>InSim</b> entries in your LFS <code>cfg.txt</code>. Point "
-    "the app at your LFS install folder and click "
+    "The capture needs a few <b>OutSim</b> and <b>OutGauge</b> "
+    "entries in your LFS <code>cfg.txt</code>. Point the app at "
+    "your LFS install folder and click "
     "<i>Patch cfg.txt automatically</i>, or copy the block below "
     "into the file by hand.<br><br>"
     "<b>LFS must be closed</b> while the file is patched, "
-    "otherwise it will overwrite your changes on exit.": "lfs-telemetry necesita unas pocas entradas de <b>OutSim</b>, "
-    "<b>OutGauge</b> e <b>InSim</b> en tu <code>cfg.txt</code> de "
-    "LFS. Indica la carpeta de instalaci\u00f3n de LFS y pulsa "
-    "<i>Parchear cfg.txt autom\u00e1ticamente</i>, o copia el "
-    "bloque inferior dentro del archivo a mano.<br><br>"
-    "<b>LFS debe estar cerrado</b> durante el parcheo, de lo "
-    "contrario sobrescribir\u00e1 tus cambios al salir.",
+    "otherwise it will overwrite your changes on exit.<br><br>"
+    "<b>InSim</b> has no entry in cfg.txt: switch it on inside "
+    "LFS by typing <code>/insim {port}</code> each time you start "
+    "it (or start LFS with <code>/insim={port}</code>).": "La captura necesita unas pocas "
+    "entradas de <b>OutSim</b> y <b>OutGauge</b> en tu <code>cfg.txt</code> de LFS. Indica la "
+    "carpeta de instalaci\u00f3n de LFS y pulsa <i>Parchear cfg.txt autom\u00e1ticamente</i>, "
+    "o copia el bloque inferior dentro del archivo a mano.<br><br>"
+    "<b>LFS debe estar cerrado</b> durante el parcheo, de lo contrario sobrescribir\u00e1 tus "
+    "cambios al salir.<br><br>"
+    "<b>InSim</b> no tiene entrada en cfg.txt: act\u00edvalo dentro de LFS escribiendo "
+    "<code>/insim {port}</code> cada vez que lo inicies (o inicia LFS con "
+    "<code>/insim={port}</code>).",
     "LFS folder:": "Carpeta de LFS:",
     "Browse\u2026": "Examinar\u2026",
     "Patch cfg.txt automatically": "Parchear cfg.txt autom\u00e1ticamente",
@@ -233,15 +240,15 @@ _ES: dict[str, str] = {
     # --- About dialog -------------------------------------------------
     "LFS Race Engineer {version}\n"
     "Native dockable analyser built on PySide6 + pyqtgraph.\n\n"
-    "To stream telemetry, LFS needs OutSim/OutGauge/InSim entries "
-    "in cfg.txt.\n"
-    "Use \u201cTools \u2192 Configure LFS\u2026\u201d to patch "
-    "them automatically or copy the snippet manually.": "LFS Race Engineer {version}\n"
-    "Analizador nativo con docks construido sobre PySide6 + "
-    "pyqtgraph.\n\nPara enviar telemetr\u00eda, LFS necesita "
-    "entradas de OutSim/OutGauge/InSim en cfg.txt.\nUsa "
-    "\u201cHerramientas \u2192 Configurar LFS\u2026\u201d para "
-    "parchearlas autom\u00e1ticamente o copia el fragmento a mano.",
+    "To stream telemetry, LFS needs OutSim and OutGauge entries "
+    "in cfg.txt: use \u201cTools \u2192 Configure LFS\u2026\u201d "
+    "to write them, or copy the snippet by hand.\n"
+    "InSim has no cfg.txt entry: type /insim {port} in LFS.": "LFS Race Engineer {version}\n"
+    "Analizador nativo con docks construido sobre PySide6 + pyqtgraph.\n\n"
+    "Para enviar telemetr\u00eda, LFS necesita entradas de OutSim y OutGauge en cfg.txt: usa "
+    "\u201cHerramientas \u2192 Configurar LFS\u2026\u201d para escribirlas, o copia el "
+    "fragmento a mano.\n"
+    "InSim no tiene entrada en cfg.txt: escribe /insim {port} en LFS.",
     # --- Dampers tab --------------------------------------------------
     "Damper velocity {corner}": "Velocidad amortiguador {corner}",
     "% of samples": "% de las muestras",
@@ -425,6 +432,16 @@ _ES: dict[str, str] = {
     "SteamVR sigue rechazando los overlays: ",
     "VR mirror: SteamVR is refusing the overlays, retrying: ": "Espejo de VR: SteamVR "
     "rechaza los overlays, reintentando: ",
+    "Show the same overlay modules inside your VR headset "
+    "via SteamVR. Requires SteamVR running and the optional "
+    "'openvr' Python package. Each module shows the same "
+    "content as on the desktop, at a fixed place in front of "
+    "the seat: the position, size and opacity chosen on the "
+    "desktop do not apply in VR.": "Muestra los mismos m\u00f3dulos de overlay dentro de tu visor "
+    "de VR mediante SteamVR. Requiere SteamVR en ejecuci\u00f3n y el paquete opcional de Python "
+    "'openvr'. Cada m\u00f3dulo muestra el mismo contenido que en el escritorio, en un lugar fijo "
+    "delante del asiento: la posici\u00f3n, el tama\u00f1o y la opacidad elegidos en el "
+    "escritorio no se aplican en VR.",
     # --- Channels dock ------------------------------------------------
     "Clear all": "Limpiar todo",
     "Defaults": "Por defecto",
@@ -583,6 +600,7 @@ _ES: dict[str, str] = {
     "gr\u00e1fico y qu\u00e9 mide cada canal. No hace falta saber "
     "de telemetr\u00eda.",
     "Channels by group": "Canales por grupo",
+    "Key channels and how to read them": "Canales clave y c\u00f3mo leerlos",
     "Channel": "Canal",
     "Units": "Unidades",
     "Unit": "Unidad",

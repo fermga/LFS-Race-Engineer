@@ -396,8 +396,10 @@ class LiveTab(QWidget):
             tr(
                 "Show the same overlay modules inside your VR headset "
                 "via SteamVR. Requires SteamVR running and the optional "
-                "'openvr' Python package. Layout, opacity and content "
-                "are identical to the desktop overlay.",
+                "'openvr' Python package. Each module shows the same "
+                "content as on the desktop, at a fixed place in front of "
+                "the seat: the position, size and opacity chosen on the "
+                "desktop do not apply in VR.",
             ),
         )
         self._vr_enable.toggled.connect(self._toggle_vr_mirror)

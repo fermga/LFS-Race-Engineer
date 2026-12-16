@@ -1,11 +1,14 @@
-"""Studio main window: dockable layout (Captures | Charts | Channels).
+"""Studio main window: dockable layout around the central tabs.
 
 Layout philosophy mirrors MoTeC i2 / AIM RaceStudio:
 
-* Captures (workspace browser) docks left.
-* Channels (signal selector) docks right.
-* Charts (the multi-channel stack) is the central widget — never
-  closable, always present.
+* Captures (workspace browser) docks left, with the track map and the
+  elevation profile tabbed under it.
+* Channels (the channel picker of the active workbook card) docks right,
+  tabbed with the race dashboard.
+* The central widget is the tab set of :class:`CenterTabs` (Telemetry,
+  Dampers, Sectors, Stint, Capture, Overlay) — never closable, always
+  present.
 * Status bar shows the live cursor position in the current x-axis unit
   plus transient messages from the signal bus.
 """
@@ -77,7 +80,8 @@ class MainWindow(QMainWindow):
         )
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self._captures_dock)
 
-        self._channels_dock = QDockWidget(tr("Telemetry"), self)
+        # "Channels", not "Telemetry": that is the name of the central tab.
+        self._channels_dock = QDockWidget(tr("Channels"), self)
         self._channels_dock.setObjectName("ChannelsDock")
         self._channels = ChannelsDock(self._signals, self._channels_dock)
         self._channels_dock.setWidget(self._channels)
@@ -115,7 +119,7 @@ class MainWindow(QMainWindow):
         self.tabifyDockWidget(self._track_dock, self._elev_dock)
         self._track_dock.raise_()
 
-        # Central area: tabbed (Channels / Stint / Capture).
+        # Central area: the analysis and capture tabs (see CenterTabs).
         self._center = CenterTabs(
             self._loader,
             self._signals,
@@ -265,7 +269,9 @@ class MainWindow(QMainWindow):
 
         file_menu.addSeparator()
         quit_act = QAction(tr("&Quit"), self)
-        quit_act.setShortcut(QKeySequence.Quit)
+        # Spelled out: the standard "Quit" key has no binding on Windows,
+        # so the documented Ctrl+Q did nothing there.
+        quit_act.setShortcut(QKeySequence("Ctrl+Q"))
         quit_act.triggered.connect(self.close)
         file_menu.addAction(quit_act)
 
@@ -299,8 +305,8 @@ class MainWindow(QMainWindow):
         configure_lfs_act = QAction(tr("Configure LFS\u2026"), self)
         configure_lfs_act.setStatusTip(
             tr(
-                "Patch LFS cfg.txt with the OutSim/OutGauge/InSim settings "
-                "required by lfs-telemetry.",
+                "Write the OutSim and OutGauge settings the capture needs "
+                "into LFS cfg.txt. InSim is switched on inside LFS with /insim.",
             ),
         )
         configure_lfs_act.triggered.connect(self._action_configure_lfs)
@@ -414,11 +420,11 @@ class MainWindow(QMainWindow):
             tr(
                 "LFS Race Engineer {version}\n"
                 "Native dockable analyser built on PySide6 + pyqtgraph.\n\n"
-                "To stream telemetry, LFS needs OutSim/OutGauge/InSim entries "
-                "in cfg.txt.\n"
-                "Use \u201cTools \u2192 Configure LFS\u2026\u201d to patch "
-                "them automatically or copy the snippet manually.",
-            ).format(version=__version__),
+                "To stream telemetry, LFS needs OutSim and OutGauge entries "
+                "in cfg.txt: use \u201cTools \u2192 Configure LFS\u2026\u201d "
+                "to write them, or copy the snippet by hand.\n"
+                "InSim has no cfg.txt entry: type /insim {port} in LFS.",
+            ).format(version=__version__, port=self._center.capture.ports()["insim"]),
         )
 
     def _action_configure_lfs(self) -> None:
@@ -432,6 +438,7 @@ class MainWindow(QMainWindow):
             insim_port=ports["insim"],
         )
         dlg.exec()
+        dlg.deleteLater()  # a child of the window would otherwise live as long as it
 
     def _action_set_language(self, code: str) -> None:
         set_language(code)
@@ -450,11 +457,13 @@ class MainWindow(QMainWindow):
 
         dlg = HelpDialog(self)
         dlg.exec()
+        dlg.deleteLater()
 
     def _action_user_manual(self) -> None:
         from .widgets.manual_dialog import ManualDialog
 
         dlg = ManualDialog(self)
+        dlg.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         dlg.show()
 
     # ------------------------------------------------------------------

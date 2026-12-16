@@ -1,7 +1,7 @@
 """User manual dialog: renders ``docs/MANUAL.<lang>.md`` inside the app.
 
 The manual ships bundled with the frozen application (see the
-PyInstaller spec ``_bundle_dir("docs", "*.md")``) and is also kept at
+PyInstaller spec ``_bundle_dir("docs", "MANUAL.*.md")``) and is also kept at
 ``docs/`` in the source tree for development runs.
 
 The file picked depends on the currently active UI language
@@ -38,7 +38,11 @@ def _resolve_manual_path(lang: str) -> Path | None:
 
 
 class ManualDialog(QDialog):
-    """Modal dialog that displays the bundled user manual."""
+    """Window that displays the bundled user manual.
+
+    It is not modal: the manual stays open next to the main window while
+    the user works.
+    """
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -63,7 +67,7 @@ class ManualDialog(QDialog):
             try:
                 text = path.read_text(encoding="utf-8")
                 browser.setMarkdown(text)
-            except OSError as exc:  # pragma: no cover - I/O edge case
+            except (OSError, UnicodeDecodeError) as exc:
                 browser.setPlainText(
                     tr("Could not open user manual: {err}").format(err=exc),
                 )

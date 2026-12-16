@@ -87,7 +87,7 @@ def configure_pyqtgraph() -> None:
         background=BG_COLOR,
         foreground=TEXT_COLOR,
         antialias=True,
-        useOpenGL=False,  # Qt's 2D backend is plenty fast with LTTB
+        useOpenGL=False,  # Qt's 2D backend is enough: plots thin their traces to the screen
         enableExperimental=False,
         crashWarning=True,
     )

@@ -24,6 +24,7 @@ Usage::
 
 from __future__ import annotations
 
+import html
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -41,6 +42,24 @@ from .protocol.packets import WHEEL_ORDER
 
 
 @dataclass(frozen=True, slots=True)
+class ChannelText:
+    """The texts of one channel in one language.
+
+    Plain text, not HTML: several of them contain ``<`` or ``>``
+    ("throttle<0.05 ∧ brake<0.05"), so whoever puts them into rich text
+    must escape them first.
+    """
+
+    label: str
+    units: str
+    group: str
+    description: str
+    interpretation: str
+    engineer_focus: str
+    driver_focus: str
+
+
+@dataclass(frozen=True, slots=True)
 class ChannelInfo:
     """Metadata for one telemetry channel."""
 
@@ -54,15 +73,20 @@ class ChannelInfo:
     # in the registry, but not something a chart can draw.
     plottable: bool = True
 
-    def tooltip_html(
+    def localized(
         self,
         *,
         translate: Callable[[str], str] | None = None,
         language: str | None = None,
-    ) -> str:
-        """Rich HTML tooltip combining label, units, description and
-        interpretation guidance. Safe to feed directly into Qt's
-        ``ToolTipRole`` (Qt auto-detects HTML by the leading ``<``).
+    ) -> ChannelText:
+        """This channel's texts in ``language`` (``"en"`` or ``"es"``).
+
+        ``translate`` is the caller's own translator (the Studio passes
+        its ``tr``): it is tried first, so an application can override a
+        text, and the built-in Spanish tables fill in what it leaves
+        untranslated. This is the one place that decides what a channel
+        is called and how it is explained in each language; tooltips and
+        the help dialog both render its result.
         """
         tr = translate or (lambda s: s)
         lang = (language or "en").lower()
@@ -79,7 +103,6 @@ class ChannelInfo:
                     if base == parts_lbl[0]:
                         base = _LABEL_ES_FALLBACK.get(parts_lbl[0], parts_lbl[0])
                     label = f"{base} {parts_lbl[1]}"
-        units_value = tr(self.units)
         group = tr(self.group)
         if lang == "es" and group == self.group:
             group = _GROUP_ES_FALLBACK.get(self.group, self.group)
@@ -106,6 +129,33 @@ class ChannelInfo:
             self.group,
             language=lang,
         )
+        return ChannelText(
+            label=label,
+            units=tr(self.units),
+            group=group,
+            description=description,
+            interpretation=interpretation,
+            engineer_focus=engineer_focus,
+            driver_focus=driver_focus,
+        )
+
+    def tooltip_html(
+        self,
+        *,
+        translate: Callable[[str], str] | None = None,
+        language: str | None = None,
+    ) -> str:
+        """Rich HTML tooltip combining label, units, description and
+        interpretation guidance. Safe to feed directly into Qt's
+        ``ToolTipRole`` (Qt auto-detects HTML by the leading ``<``).
+
+        The texts are escaped: unescaped, Qt's rich-text parser takes
+        "<0.05 ∧ brake<0.05 ∧ ground speed>" for a tag and drops it.
+        """
+        tr = translate or (lambda s: s)
+        lang = (language or "en").lower()
+        text = self.localized(translate=translate, language=language)
+
         engineer_header = tr("Engineer focus")
         driver_header = tr("Driver focus")
         how_to_read = tr("How to read it")
@@ -117,25 +167,25 @@ class ChannelInfo:
             if how_to_read == "How to read it":
                 how_to_read = "Cómo leerlo"
 
-        units = f" [{units_value}]" if units_value else ""
+        def esc(value: str) -> str:
+            return html.escape(value, quote=False)
+
+        units = f" [{esc(text.units)}]" if text.units else ""
         parts = [
-            f"<b>{label}</b>{units}",
-            f"<i>{group} &middot; <code>{self.column}</code></i>",
+            f"<b>{esc(text.label)}</b>{units}",
+            f"<i>{esc(text.group)} &middot; <code>{esc(self.column)}</code></i>",
         ]
-        if description:
-            parts.append(description)
-        if interpretation:
-            parts.append(
-                f"<div style='margin-top:4px;'><u>{how_to_read}</u>: {interpretation}</div>"
-            )
-        if engineer_focus:
-            parts.append(
-                f"<div style='margin-top:4px;'><u>{engineer_header}</u>: {engineer_focus}</div>"
-            )
-        if driver_focus:
-            parts.append(
-                f"<div style='margin-top:4px;'><u>{driver_header}</u>: {driver_focus}</div>"
-            )
+        if text.description:
+            parts.append(esc(text.description))
+        for header, body in (
+            (how_to_read, text.interpretation),
+            (engineer_header, text.engineer_focus),
+            (driver_header, text.driver_focus),
+        ):
+            if body:
+                parts.append(
+                    f"<div style='margin-top:4px;'><u>{esc(header)}</u>: {esc(body)}</div>"
+                )
         return "<div style='max-width:380px;'>" + "<br>".join(parts) + "</div>"
 
 
@@ -747,6 +797,16 @@ def channel_info(column: str) -> ChannelInfo:
     )
 
 
+def group_help(group: str, language: str | None = None) -> str:
+    """What a channel group is about, in ``language`` (``"en"`` or ``"es"``).
+
+    The paragraph the per-channel help falls back to for a channel
+    without a text of its own; empty for an unknown group.
+    """
+    # An empty column name matches no per-channel rule: the group's text is left.
+    return _interpretation_for_lang("", group, language=(language or "en").lower())
+
+
 def channels_by_group(columns: list[str] | None = None) -> dict[str, list[ChannelInfo]]:
     """Group known channels by ``group`` for tree-style channel browsers.
 
@@ -768,4 +828,11 @@ def channels_by_group(columns: list[str] | None = None) -> dict[str, list[Channe
     return groups
 
 
-__all__ = ["CHANNELS", "ChannelInfo", "channel_info", "channels_by_group"]
+__all__ = [
+    "CHANNELS",
+    "ChannelInfo",
+    "ChannelText",
+    "channel_info",
+    "channels_by_group",
+    "group_help",
+]

@@ -350,13 +350,13 @@ def test_the_help_places_the_split_where_the_tab_does(qapp, monkeypatch):
         text = dialog._build_html()
     finally:
         dispose(dialog)
-    assert text.count("25 mm/s") == 2, "the group introduction and the Dampers tab entry"
+    assert text.count("25 mm/s") == 1, "in the entry about the Dampers tab"
     assert "50 mm/s" not in text
 
     # It is the constant, not a second copy of its value.
     monkeypatch.setattr(help_dialog, "DEFAULT_LOW_SPEED_MPS", 0.030)
     dialog = help_dialog.HelpDialog()
     try:
-        assert dialog._build_html().count("30 mm/s") == 2
+        assert dialog._build_html().count("30 mm/s") == 1
     finally:
         dispose(dialog)
