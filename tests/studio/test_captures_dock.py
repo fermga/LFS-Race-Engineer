@@ -31,6 +31,7 @@ from lfs_telemetry.telemetry.csv_meta import format_meta_line
 from tests.lap_builders import (
     LENGTH,
     GarbageWitness,
+    automatic_collector,
     drive,
     eager_collector,
     flying_lap,
@@ -282,19 +283,19 @@ def test_closing_the_dock_while_it_reads_ends_the_pause(qapp, tmp_path: Path):
     for i in range(12):
         write_capture(tmp_path / f"old_lap{i:02d}.csv", flying_lap())
     settle_worker_gc()
-    assert gc.isenabled()
-    dock = CapturesDock(WorkspaceState(tmp_path), SignalBus())
-    assert dock.is_indexing() and not gc.isenabled()
-    dock.shutdown()
-    assert gc.isenabled()
-    dispose(dock)
+    with automatic_collector():
+        dock = CapturesDock(WorkspaceState(tmp_path), SignalBus())
+        assert dock.is_indexing() and not gc.isenabled()
+        dock.shutdown()
+        assert gc.isenabled()
+        dispose(dock)
 
-    # Deleted without shutdown(), as a window closed by a test is.
-    catalog.clear_index()
-    other = CapturesDock(WorkspaceState(tmp_path), SignalBus())
-    assert other.is_indexing() and not gc.isenabled()
-    dispose(other)
-    assert gc.isenabled()
+        # Deleted without shutdown(), as a window closed by a test is.
+        catalog.clear_index()
+        other = CapturesDock(WorkspaceState(tmp_path), SignalBus())
+        assert other.is_indexing() and not gc.isenabled()
+        dispose(other)
+        assert gc.isenabled()
 
 
 def test_closing_the_window_stops_the_background_reading(qapp, tmp_path: Path):
@@ -303,15 +304,17 @@ def test_closing_the_window_stops_the_background_reading(qapp, tmp_path: Path):
     for i in range(12):
         write_capture(tmp_path / f"old_lap{i:02d}.csv", flying_lap())
     settle_worker_gc()
+    collector_was_on = gc.isenabled()
     win = MainWindow(tmp_path)
     try:
         dock = win._captures
-        assert dock.is_indexing() and dock._gc_pause.held
+        assert dock.is_indexing() and dock._gc_pause.held and not gc.isenabled()
         # Closed, not deleted, and with no event loop to deliver what the
         # worker still had to say: the window itself must stop the dock.
         assert win.close() is True
         assert not dock.is_indexing() and dock._index_pool.activeThreadCount() == 0
-        assert not dock._gc_pause.held and gc.isenabled()
+        assert not dock._gc_pause.held and not worker_gc.paused()
+        assert gc.isenabled() == collector_was_on
     finally:
         dispose(win)
 

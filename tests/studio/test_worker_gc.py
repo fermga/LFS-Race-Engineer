@@ -15,7 +15,12 @@ import pytest
 
 from lfs_telemetry.studio import worker_gc
 from lfs_telemetry.studio.worker_gc import GcPause
-from tests.lap_builders import GarbageWitness, eager_collector, settle_worker_gc
+from tests.lap_builders import (
+    GarbageWitness,
+    automatic_collector,
+    eager_collector,
+    settle_worker_gc,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -29,30 +34,34 @@ def _collector_as_found():
 
 
 def test_the_collector_is_off_while_someone_holds_the_pause():
-    assert gc.isenabled()
     loader, dock = GcPause(), GcPause()
-
-    loader.hold()
-    assert not gc.isenabled() and worker_gc.paused() and loader.held
-    loader.hold()  # twice by the same owner counts once
-    dock.hold()
-    loader.release()
-    assert not gc.isenabled(), "the dock still has workers running"
-    loader.release()  # not held any more: nothing
-    assert not gc.isenabled()
-    dock.release()
-    assert gc.isenabled() and not worker_gc.paused() and not dock.held
+    with automatic_collector():
+        loader.hold()
+        assert not gc.isenabled() and worker_gc.paused() and loader.held
+        loader.hold()  # twice by the same owner counts once
+        dock.hold()
+        loader.release()
+        assert not gc.isenabled(), "the dock still has workers running"
+        loader.release()  # not held any more: nothing
+        assert not gc.isenabled()
+        dock.release()
+        assert gc.isenabled() and not worker_gc.paused() and not dock.held
 
 
 def test_a_collector_that_was_off_is_left_off():
+    # An application that collects on the GUI thread by other means keeps
+    # the automatic collector off for good: the pause must not undo that.
+    was_enabled = gc.isenabled()
     gc.disable()
     try:
         pause = GcPause()
         pause.hold()
+        assert worker_gc.paused()
         pause.release()
-        assert not gc.isenabled()
+        assert not gc.isenabled() and not worker_gc.paused()
     finally:
-        gc.enable()
+        if was_enabled:
+            gc.enable()
 
 
 def test_what_became_due_is_collected_by_the_one_who_lets_go():

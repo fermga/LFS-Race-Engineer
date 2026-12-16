@@ -15,7 +15,8 @@ the lap analysis reads:
 Nothing here needs a capture file or an LFS install.
 
 At the end, two helpers for tests of code that computes on worker threads
-(:class:`GarbageWitness`, :func:`eager_collector`, :func:`settle_worker_gc`).
+(:class:`GarbageWitness`, :func:`automatic_collector`, :func:`eager_collector`,
+:func:`settle_worker_gc`).
 """
 
 from __future__ import annotations
@@ -273,22 +274,37 @@ def settle_worker_gc(timeout_s: float = 10.0) -> None:
 
 
 @contextlib.contextmanager
+def automatic_collector():
+    """Python's automatic garbage collector switched on, and put back as it was.
+
+    It may be off when a test starts: an application can keep it off for
+    good and collect by other means. A test of what switches it off and
+    on needs it on.
+    """
+    was_enabled = gc.isenabled()
+    gc.enable()
+    try:
+        yield
+    finally:
+        if not was_enabled:
+            gc.disable()
+
+
+@contextlib.contextmanager
 def eager_collector():
     """A garbage collector that runs after very few allocations, on whoever makes them.
 
     Starts from a clean slate (nothing is due) and puts everything back at
     the end. With it, a thread that allocates a few dozen objects is sure
     to trigger a collection, which is what a test needs to tell on which
-    thread collections happen.
+    thread collections happen. Only for tests whose threads are all their
+    own: any other thread that computes would trigger collections too.
     """
-    was_enabled = gc.isenabled()
     thresholds = gc.get_threshold()
     gc.collect()
     gc.set_threshold(50, 2, 2)
-    gc.enable()
     try:
-        yield
+        with automatic_collector():
+            yield
     finally:
         gc.set_threshold(*thresholds)
-        if not was_enabled:
-            gc.disable()

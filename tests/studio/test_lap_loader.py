@@ -21,6 +21,7 @@ from lfs_telemetry.telemetry import lap_cache
 from lfs_telemetry.telemetry.lap import LapTelemetry
 from tests.lap_builders import (
     GarbageWitness,
+    automatic_collector,
     drive,
     eager_collector,
     flying_lap,
@@ -274,11 +275,11 @@ def test_a_loader_deleted_while_loading_does_not_leave_the_collector_off(qapp, t
 
     paths = [write_capture(tmp_path / f"s_lap{i:02d}.csv", flying_lap()) for i in range(2)]
     settle_worker_gc()
-    assert gc.isenabled()
-    loader = LapLoader(WorkspaceState(tmp_path))
-    loader.request_many(paths)
-    assert not gc.isenabled()
-    # Deleted without shutdown(), as a window closed by a test is.
-    loader.deleteLater()
-    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
-    assert gc.isenabled()
+    with automatic_collector():
+        loader = LapLoader(WorkspaceState(tmp_path))
+        loader.request_many(paths)
+        assert not gc.isenabled()
+        # Deleted without shutdown(), as a window closed by a test is.
+        loader.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
+        assert gc.isenabled()

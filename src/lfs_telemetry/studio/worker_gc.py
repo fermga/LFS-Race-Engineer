@@ -18,7 +18,10 @@ So while workers compute, the automatic collector is switched off, and it
 is switched on again from the GUI thread, where the collection that
 became due meanwhile runs at once. :class:`GcPause` is one holder of that
 process-wide pause; the collector runs again when the last holder lets
-go. Explicit ``gc.collect()`` calls are not affected.
+go. Explicit ``gc.collect()`` calls are not affected, and a collector
+that is already off when the first holder arrives (an application that
+collects on its GUI thread by its own means keeps it off for good) is
+left off: the pause then changes nothing.
 """
 
 from __future__ import annotations
