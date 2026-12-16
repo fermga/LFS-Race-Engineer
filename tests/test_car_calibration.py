@@ -408,6 +408,51 @@ def test_a_store_written_by_0_5_is_read_and_converted_on_save(tmp_path: Path) ->
     assert CarSpecStore(path).get("FBM").mass_kg == pytest.approx(549.87)
 
 
+def test_a_0_5_store_the_user_went_on_editing_by_hand(tmp_path: Path) -> None:
+    """The migrated file is the one the docs tell the user to edit."""
+    path = tmp_path / "cars.json"
+    record = {
+        "car_id": "FBM",
+        "mass_kg": 549.87,
+        "weight_dist_front": 0.4466,
+        "left_fraction": 0.5,
+        "sample_count": 100,
+        "sum_load_n": 5392.38,
+        "front_fraction": 0.4466,
+    }
+    by_hand = {
+        "version": 1,
+        "cars": {
+            "FBM": {**record, "wheelbase_m": 2.61},  # a value added to the old record
+            "XFG": {"mu_lat": 1.02},  # an entry written as the docs say
+        },
+    }
+    path.write_text(json.dumps(by_hand), encoding="utf-8")
+
+    cars = read_cars_file(path)
+
+    assert cars.problems == ()
+    assert cars.user == {"FBM": {"wheelbase_m": 2.61}, "XFG": {"mu_lat": 1.02}}
+    assert sorted(cars.calibrations) == ["FBM"]
+    store = CarSpecStore(path)
+    assert store.spec_for("XFG").mu_lat == 1.02
+    fbm = store.spec_for("FBM")
+    assert (fbm.mass_kg, fbm.wheelbase_m) == pytest.approx((549.87, 2.61))
+
+    store.put(_cal("LX4", mass_kg=585.0, front=0.43))
+    store.save()
+
+    saved = json.loads(path.read_text(encoding="utf-8"))["cars"]
+    assert saved["XFG"] == {"mu_lat": 1.02}
+    assert saved["FBM"] == {
+        "wheelbase_m": 2.61,
+        "calibration": {k: v for k, v in record.items() if k != "car_id"},
+    }
+    again = read_cars_file(path)
+    assert again.user == cars.user
+    assert again.calibrations["FBM"].mass_kg == pytest.approx(549.87)
+
+
 def test_a_new_rest_measurement_keeps_the_grip_measured_before(tmp_path: Path) -> None:
     path = tmp_path / "cars.json"
     store = CarSpecStore(path)

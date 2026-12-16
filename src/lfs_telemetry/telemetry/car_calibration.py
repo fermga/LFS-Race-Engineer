@@ -45,9 +45,10 @@ A file that cannot be read at all is reported, left exactly as it is and
 **never overwritten**: :meth:`CarSpecStore.save` refuses with
 :class:`CarStoreUnreadableError` until the user has repaired or moved it.
 
-Files written by versions up to 0.5.x (``"version": 1``, one calibration
-record per car) are understood and rewritten in the layout above the next
-time a calibration is saved.
+Up to 0.5.x the tool kept one flat calibration record per car where the
+car's entry now is. Such records are recognised entry by entry (they
+carry ``sample_count`` and the like), read as that car's calibration, and
+rewritten in the layout above the next time a calibration is saved.
 """
 
 from __future__ import annotations
@@ -74,6 +75,27 @@ _LOG = logging.getLogger(__name__)
 #: Layout written by this version (see the module docstring).
 STORE_VERSION = 2
 _CALIBRATION_KEY = "calibration"
+#: Keys of a calibration record (:meth:`CarCalibration.to_dict`).
+_RECORD_KEYS = frozenset(
+    {
+        "car_id",
+        "mass_kg",
+        "weight_dist_front",
+        "left_fraction",
+        "sample_count",
+        "sum_load_n",
+        "front_fraction",
+        "mu_lat",
+        "mu_long",
+        "mu_lat_aero_k",
+        "mu_sample_count",
+    }
+)
+#: The ones a user would not write by hand: an entry that has any of them
+#: at its top level is a record in the flat layout of 0.5.x.
+_RECORD_ONLY_KEYS = frozenset(
+    {"car_id", "left_fraction", "sample_count", "sum_load_n", "front_fraction", "mu_sample_count"}
+)
 
 # Window of samples used to detect "at rest". 1 s @ 100 Hz.
 _REST_WINDOW = 100
@@ -245,15 +267,27 @@ class CarsFile:
     document: dict[str, Any] | None = None
 
 
+def _split_entry(entry: dict[str, Any]) -> tuple[dict[str, Any], Any]:
+    """Split a car's entry into ``(what the user wrote, calibration record)``.
+
+    In the current layout the record is the ``calibration`` block. An
+    entry written by 0.5.x *is* the record; whatever else a user added to
+    it since (a wheelbase, say) is theirs.
+    """
+    if _CALIBRATION_KEY not in entry and not _RECORD_ONLY_KEYS.isdisjoint(entry):
+        record = {k: v for k, v in entry.items() if k in _RECORD_KEYS}
+        return {k: v for k, v in entry.items() if k not in _RECORD_KEYS}, record
+    own = {k: v for k, v in entry.items() if k != _CALIBRATION_KEY}
+    return own, entry.get(_CALIBRATION_KEY)
+
+
 def _parse_cars_document(path: Path, document: dict[str, Any]) -> CarsFile:
     cars = document.get("cars", {})
     if cars is None:
         cars = {}
     if not isinstance(cars, dict):
         return CarsFile(path, exists=True, error='has a "cars" value that is not an object')
-    known = set(CarSpec.__dataclass_fields__) | {_CALIBRATION_KEY}
-    # Up to 0.5.x the tool wrote one calibration record per car, flat.
-    legacy = document.get("version") == 1
+    known = set(CarSpec.__dataclass_fields__)
     user: dict[str, dict[str, float | str]] = {}
     calibrations: dict[str, CarCalibration] = {}
     problems: list[str] = []
@@ -267,7 +301,7 @@ def _parse_cars_document(path: Path, document: dict[str, Any]) -> CarsFile:
         if not isinstance(entry, dict):
             problems.append(f"{where}: the entry is not an object and is ignored")
             continue
-        record = entry if legacy else entry.get(_CALIBRATION_KEY)
+        own, record = _split_entry(entry)
         if record is not None:
             try:
                 if not isinstance(record, dict):
@@ -283,11 +317,9 @@ def _parse_cars_document(path: Path, document: dict[str, Any]) -> CarsFile:
                     calibration._measured(), f"{where}: calibration"
                 )
                 problems.extend(f"{issue}; the value is ignored" for issue in issues)
-        if legacy:
-            continue
-        fields, issues = validate_spec_fields(entry, where)
+        fields, issues = validate_spec_fields(own, where)
         problems.extend(f"{issue}; the value is ignored" for issue in issues)
-        unknown = sorted(k for k in entry if k not in known and not k.startswith("_"))
+        unknown = sorted(k for k in own if k not in known and not k.startswith("_"))
         if unknown:
             problems.append(f"{where}: unknown field(s) {', '.join(unknown)} ignored")
         if fields:
@@ -450,14 +482,14 @@ class CarSpecStore:
         cars = document.get("cars")
         if not isinstance(cars, dict):
             cars = {}
-        if document.get("version") == 1:
-            # 0.5.x layout: each entry *is* a calibration record.
-            cars = {
-                name: {_CALIBRATION_KEY: {k: v for k, v in record.items() if k != "car_id"}}
-                if isinstance(record, dict)
-                else record
-                for name, record in cars.items()
-            }
+        # Records in the flat layout of 0.5.x move into their car's block.
+        for name, entry in list(cars.items()):
+            if not isinstance(entry, dict) or _CALIBRATION_KEY in entry:
+                continue
+            own, record = _split_entry(entry)
+            if record is not None:
+                record.pop("car_id", None)
+                cars[name] = {**own, _CALIBRATION_KEY: record}
         by_key = {car_key(name): name for name in cars if not name.startswith("_")}
         for key, calibration in self._pending.items():
             name = by_key.get(key, key)
