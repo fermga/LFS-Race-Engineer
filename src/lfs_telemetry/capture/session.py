@@ -19,9 +19,17 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..telemetry.constants import SPEED_MS_TO_KMH
-from ..telemetry.live import TelemetrySample
+from ..telemetry.lap_slicer import (
+    LAP_COUNT_BACK,
+    SESSION_CHANGED,
+    LapEvent,
+    LapObservation,
+    LapRecord,
+    LapTracker,
+    lap_gets_file,
+)
+from ..telemetry.live import ContextSnapshot, TelemetrySample
 from ..telemetry.protocol.insim import RaceContext
-from .laps import CounterReset, LapCompleted, PlayerLapWatch, Tracking
 from .live_feed import LiveFeed
 from .status import StatusReporter
 from .store import SampleStore
@@ -96,6 +104,20 @@ class CaptureOptions:
         """Laps matter to what is recorded (a lap limit or per-lap files)."""
         return self.use_laps or self.per_lap
 
+    @property
+    def record_from_lap(self) -> int:
+        """Number of the first lap that is recorded (see ``lap_slicer``).
+
+        0 records everything. ``--trim-out-lap`` starts at lap 1, the first
+        finish crossing; each warm-up lap moves the start one lap further.
+        Both only apply when laps matter (``follows_laps``).
+        """
+        if not self.follows_laps:
+            return 0
+        if self.warmup_laps > 0:
+            return 1 + self.warmup_laps
+        return 1 if self.trim_out_lap else 0
+
 
 class Verdict(enum.Enum):
     """What :meth:`CaptureSession.handle_sample` did with a sample."""
@@ -110,6 +132,11 @@ class Verdict(enum.Enum):
 
 class CaptureSession:
     """The state of one capture and what each sample does to it.
+
+    The laps are cut by a :class:`~lfs_telemetry.telemetry.lap_slicer.LapTracker`
+    (``tracker``), the same rule ``reslice`` applies to a session file: the
+    per-lap files written while the capture runs, the ones written when it
+    stops and the ones ``reslice`` makes afterwards are the same files.
 
     ``clock`` gives the time (seconds, monotonic) used for the snapshot
     rate and the lap clock fallback when :meth:`handle_sample` is not given
@@ -128,13 +155,15 @@ class CaptureSession:
         self.clock = clock
         self.store = SampleStore(options.output, self.status)
         self.live_feed = LiveFeed(options.live_file, self.status)
-        self.watch = PlayerLapWatch()
+        self.tracker = LapTracker()
         #: ``False`` while the capture waits for the car to move.
         self.armed = not options.wait_on_track
-        #: The out-lap is over: what is recorded now are flying laps.
-        self.flying = False
+        #: Samples taken since the capture was armed.
+        self.samples_seen = 0
+        #: Complete laps recorded so far.
         self.completed_laps = 0
-        self.warmup_left = max(0, options.warmup_laps)
+        #: The car the capture follows: the one LFS reports as viewed.
+        self.view_plid: int | None = None
         self._debug_lap_counts: dict[int, int] = {}
         self._last_heartbeat: float | None = None
 
@@ -155,21 +184,26 @@ class CaptureSession:
         now = self.clock() if now is None else now
         if not self.armed and not self._arm(sample, now):
             return Verdict.WAITING
-        if not self.options.no_csv:
-            self.store.append(sample)
+        self.samples_seen += 1
         rc = sample.race_context
-        if rc is not None:
-            if self.options.debug_insim:
-                self._debug(rc, now)
-            if self._follow_laps(sample, rc, now):
-                return Verdict.FINISHED
-        if len(self.store) % PROGRESS_EVERY == 0:
-            self.status.say(f"{len(self.store)} samples", "progress", samples=len(self.store))
+        if rc is not None and self.options.debug_insim:
+            self._debug(rc, now)
+        context = sample.recorded_context
+        if context is not None:
+            self._follow_view(context)
+        row = self.samples_seen - 1
+        lap = self.tracker.feed(LapObservation.from_sample(sample, context))
+        if not self.options.no_csv and lap.index >= self.options.record_from_lap:
+            self.store.append(sample, row)
+        if self._apply(self.tracker.drain(), sample, now):
+            return Verdict.FINISHED
+        if self.samples_seen % PROGRESS_EVERY == 0:
+            self.status.say(f"{self.samples_seen} samples", "progress", samples=self.samples_seen)
         self.live_feed.publish(
             sample,
             live_context if live_context is not None else rc,
             armed=self.armed,
-            samples_count=len(self.store),
+            samples_count=self.samples_seen,
             now=now,
         )
         return Verdict.RECORDED
@@ -211,106 +245,99 @@ class CaptureSession:
 
     # -- laps -------------------------------------------------------------
 
-    def _follow_laps(self, sample: TelemetrySample, rc: RaceContext, now: float) -> bool:
-        """Apply what changed for the followed car; ``True`` ends the capture."""
-        for event in self.watch.poll(rc):
-            if isinstance(event, Tracking):
-                self._on_tracking(sample, event)
-            elif isinstance(event, CounterReset):
-                self._on_counter_reset(sample, event)
-            elif isinstance(event, LapCompleted) and self._on_lap_completed(sample, event, now):
-                return True
-        return False
+    def _follow_view(self, context: ContextSnapshot) -> None:
+        """Say which car is followed: always the one LFS reports as viewed.
 
-    def _restart_window(self, sample: TelemetrySample) -> None:
-        """``sample`` is the first of a lap: forget (or keep) what came before."""
-        if self.options.trim_out_lap:
-            self.store.restart_from(sample)
-        else:
-            self.store.start_lap_at_last_sample()
-
-    def _on_tracking(self, sample: TelemetrySample, event: Tracking) -> None:
-        if event.guessed:
-            # No IS_NPL arrived, so the car is known only after its first
-            # IS_LAP: that lap was the out-lap, flying laps start here.
-            if self.options.follows_laps:
-                self._restart_window(sample)
-                self.flying = True
+        The car is never guessed from lap counts: while LFS names no viewed
+        car, no car is followed and no IS_LAP is taken for a lap of ours.
+        """
+        plid = context.view_plid
+        if plid is None or plid == self.view_plid:
+            return
+        previous, self.view_plid = self.view_plid, plid
+        if previous is None:
             self.status.say(
-                f"tracking PLID {event.plid} "
-                f"(no IS_NPL; assuming first {event.lap_count} "
-                f"lap(s) were out-lap, starting flying now)",
+                f"tracking PLID {plid} (via view_plid, lap_count={context.view_lap_count})",
                 "tracking",
-                plid=event.plid,
-            )
-        elif event.previous is None:
-            self.status.say(
-                f"tracking PLID {event.plid} (via view_plid, lap_count={event.lap_count})",
-                "tracking",
-                plid=event.plid,
+                plid=plid,
             )
         else:
             self.status.say(
-                f"view_plid changed {event.previous} -> {event.plid} "
-                f"(lap_count={event.lap_count}); resyncing",
+                f"view_plid changed {previous} -> {plid} "
+                f"(lap_count={context.view_lap_count}); resyncing",
                 "tracking",
-                plid=event.plid,
+                plid=plid,
             )
 
-    def _on_counter_reset(self, sample: TelemetrySample, event: CounterReset) -> None:
-        self.status.say(
-            f"lap counter reset detected ({event.previous} -> {event.current}); resyncing",
-            "session_reset",
-        )
-        if self.options.follows_laps:
-            # The lap in progress is orphaned: the window starts again here
-            # and the next lap completed is an out-lap again.
-            self._restart_window(sample)
-            self.flying = False
+    def _apply(self, events: list[LapEvent], sample: TelemetrySample | None, now: float) -> bool:
+        """Act on what the tracker noticed; ``True`` ends the capture."""
+        finished = False
+        for event in events:
+            if event.kind == "new_stint":
+                self._on_new_stint(event)
+            elif event.kind == "lap_packet" and sample is not None:
+                self.live_feed.on_lap_completed(sample, event.lap_time_ms, now)
+            elif event.kind == "closed" and event.lap is not None:
+                self._on_lap_closed(event.lap)
+            elif event.kind == "sealed" and event.lap is not None:
+                finished = self._on_lap_sealed(event.lap) or finished
+        return finished
+
+    def _on_new_stint(self, event: LapEvent) -> None:
+        if event.reason == LAP_COUNT_BACK:
+            self.status.say(
+                f"lap counter reset detected ({event.before} -> {event.after}); resyncing",
+                "new_stint",
+                reason=event.reason,
+            )
+        elif event.reason == SESSION_CHANGED:
+            self.status.say(
+                "new session detected; the lap in progress is closed as incomplete",
+                "new_stint",
+                reason=event.reason,
+            )
+        # A change of the viewed car is reported by _follow_view.
         self.live_feed.on_counter_reset()
 
-    def _on_lap_completed(self, sample: TelemetrySample, event: LapCompleted, now: float) -> bool:
-        """A lap ended; the newest sample is the first of the next one."""
-        self.live_feed.on_lap_completed(sample, event.lap_ms, now)
+    def _recorded(self, lap: LapRecord) -> bool:
+        return not self.options.no_csv and lap.index >= self.options.record_from_lap
+
+    def _on_lap_closed(self, lap: LapRecord) -> None:
+        """A lap ended at this sample (its time may still be on its way)."""
         options = self.options
-        if not options.follows_laps:
+        if not options.follows_laps or not lap.ended_at_line:
+            return
+        if not lap.started_at_line:
+            self.status.say(
+                f"out-lap complete, starting flying laps "
+                f"(skipping {options.warmup_laps} warmup, recording {options.laps or 'all'})",
+                "out_lap_completed",
+                lap_index=lap.index,
+            )
+        elif lap.index < options.record_from_lap:
+            left = options.record_from_lap - lap.index - 1
+            self.status.say(f"warmup lap done, {left} more to skip", "warmup_lap")
+
+    def _on_lap_sealed(self, lap: LapRecord) -> bool:
+        """A lap is final: write its file; ``True`` if it was the last one asked for."""
+        options = self.options
+        if not options.follows_laps or not self._recorded(lap):
             return False
-        if not self.flying:
-            self._end_out_lap(sample, event.lap_ms)
+        if options.per_lap and lap_gets_file(lap, include_incomplete=options.include_out_lap):
+            self.store.write_lap(lap)
+        if not lap.complete:
             return False
-        if self.warmup_left > 0:
-            self.warmup_left -= 1
-            self.store.restart_from(sample)
-            self.status.say(f"warmup lap done, {self.warmup_left} more to skip", "warmup_lap")
-            return False
-        if options.per_lap:
-            self.store.close_lap(self.completed_laps + 1, event.lap_ms)
         self.completed_laps += 1
         of_total = f"/{options.laps}" if options.use_laps else ""
-        duration = f" ({event.lap_ms / 1000.0:.3f}s)" if event.lap_ms else ""
+        duration = f" ({lap.lap_time_ms / 1000.0:.3f}s)" if lap.lap_time_ms else ""
         self.status.say(
             f"flying lap {self.completed_laps}{of_total} complete{duration}",
             "lap_completed",
             lap=self.completed_laps,
-            lap_time_ms=event.lap_ms,
+            lap_index=lap.index,
+            lap_time_ms=lap.lap_time_ms,
         )
         return options.use_laps and self.completed_laps >= options.laps
-
-    def _end_out_lap(self, sample: TelemetrySample, lap_ms: int | None) -> None:
-        """The first lap completed ends the out-lap; flying laps start."""
-        options = self.options
-        out_lap = self.store.samples[: len(self.store) - 1]
-        if options.per_lap and options.include_out_lap and out_lap:
-            # Written before the window moves, so that it can be looked at
-            # while the capture goes on.
-            self.store.write_lap(0, list(out_lap), lap_ms)
-        self._restart_window(sample)
-        self.flying = True
-        self.status.say(
-            f"out-lap complete, starting flying laps "
-            f"(skipping {self.warmup_left} warmup, recording {options.laps or 'all'})",
-            "out_lap_completed",
-        )
 
     # -- the whole capture -------------------------------------------------
 
@@ -344,17 +371,19 @@ class CaptureSession:
     def finish(self) -> None:
         """The capture is over: write what is still to be written."""
         options = self.options
-        if options.follows_laps and not self.flying:
+        self.tracker.finish()
+        self._apply(self.tracker.drain(), None, self.clock())
+        if options.follows_laps and self.tracker.boundaries == 0:
             self.status.say(
                 "WARNING: no IS_LAP packet received. Drove past "
                 "start/finish? In LFS use S1 lap mode, not /restart loops.",
-                "no_lap_packet",
+                "no_lap_boundary",
             )
         if options.no_csv:
             self.status.say("overlay-only mode: no CSV written.", "overlay_only")
             return
-        self.store.flush(
-            per_lap=options.per_lap,
-            include_out_lap=options.include_out_lap,
-            aggregate=not (options.per_lap and options.no_aggregate),
-        )
+        if not len(self.store):
+            self.status.say("no samples buffered, nothing to write.", "nothing_to_write")
+            return
+        if not (options.per_lap and options.no_aggregate):
+            self.store.write_session()

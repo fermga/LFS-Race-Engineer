@@ -70,6 +70,7 @@ _RACE_FIELDS = (
     "ctx_view_tyre_compounds",
     "ctx_obh_count",
     "ctx_pit_stop_count",
+    "ctx_session_generation",
 )
 
 _OUTSIM2_FIELDS = (
@@ -317,6 +318,7 @@ def _fill_race_context(row: dict[str, object], ctx: ContextSnapshot) -> None:
     row["ctx_view_tyre_compounds"] = "|".join(str(t) for t in tyres) if tyres is not None else ""
     row["ctx_obh_count"] = ctx.view_obh_count
     row["ctx_pit_stop_count"] = ctx.view_pit_stop_count
+    row["ctx_session_generation"] = ctx.session_generation
 
 
 def _row_to_sample(row: dict[str, str]) -> TelemetrySample:

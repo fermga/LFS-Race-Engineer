@@ -600,6 +600,13 @@ _BASE: tuple[tuple[str, str, str, str, str], ...] = (
     ),
     ("ctx_obh_count", "Object hits", "", "Context", "Object hits counted so far in the capture"),
     ("ctx_pit_stop_count", "Pit stops", "", "Context", "Pit stops counted so far in the capture"),
+    (
+        "ctx_session_generation",
+        "Session number",
+        "",
+        "Context",
+        "Goes up by one at each race restart or InSim reconnection: laps before it are gone",
+    ),
 )
 
 # Columns that hold text (identifiers, labels). They have a ChannelInfo so

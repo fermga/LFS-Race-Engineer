@@ -3,10 +3,11 @@
 The ``capture`` command (:mod:`lfs_telemetry.cli.capture`) opens the
 connections and hands every fused sample to a :class:`CaptureSession`. The
 session is built from parts that work without sockets, so each can be
-tested by feeding it samples:
+tested by feeding it samples. Where a lap begins and ends is decided by
+:class:`lfs_telemetry.telemetry.lap_slicer.LapTracker`, which ``reslice``
+uses as well:
 
 * :mod:`.status` says what happens (the progress lines of the command);
-* :mod:`.laps` follows the viewed car and decides which laps are recorded;
 * :mod:`.store` keeps the samples and writes the CSV files;
 * :mod:`.live_feed` keeps the lap clock, the delta, the prediction and the
   fuel estimate, and publishes the live snapshot for the overlay.

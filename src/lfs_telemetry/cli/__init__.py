@@ -70,7 +70,9 @@ def main(argv: list[str] | None = None) -> int:
         "Files are tagged with capture timestamp + car + track to avoid "
         "overwriting earlier sessions, e.g. "
         "stint_20260514-153012_FBM_BL1_lap01.csv. "
-        "Requires --insim-host (uses IS_LAP boundaries).",
+        "Laps are cut where the car crosses the finish line (the track "
+        "ruler of OutSim); with --insim-host each lap also carries the "
+        "time LFS gave it.",
     )
     p_cap.add_argument(
         "--no-aggregate", action="store_true", help="with --per-lap, skip writing the combined CSV."
@@ -148,10 +150,11 @@ def main(argv: list[str] | None = None) -> int:
 
     p_res = sub.add_parser(
         "reslice",
-        help="re-slice an aggregate capture CSV into clean line-to-line "
-        "per-lap CSVs using the canonical current_lap_dist_m wraparound.",
+        help="cut a session CSV into per-lap CSVs, with the same rule and the "
+        "same lap numbers as a live capture (finish crossings on the track "
+        "ruler, lap times from the recorded IS_LAP).",
     )
-    p_res.add_argument("input", type=Path, help="aggregate CSV produced by `lfs-telemetry capture`")
+    p_res.add_argument("input", type=Path, help="session CSV produced by `lfs-telemetry capture`")
     p_res.add_argument(
         "--out-dir", type=Path, default=None, help="output directory (default: same as input)"
     )
@@ -161,11 +164,11 @@ def main(argv: list[str] | None = None) -> int:
         "--session-tag", default="", help="optional tag inserted between stem and lapNN"
     )
     p_res.add_argument(
-        "--min-drop-m",
-        type=float,
-        default=100.0,
-        help="minimum negative jump in current_lap_dist_m to "
-        "count as a line crossing (default 100 m)",
+        "--include-out-lap",
+        action="store_true",
+        help="also write the pieces that are not complete laps: the run to "
+        "the first finish crossing (_lap00) and the lap cut by the end of "
+        "the capture, as `capture --include-out-lap` does.",
     )
 
     p_raf = sub.add_parser(

@@ -168,6 +168,7 @@ _LABEL_ES_FALLBACK: dict[str, str] = {
     "Tyre compounds": "Compuestos",
     "Object hits": "Golpes a objetos",
     "Pit stops": "Paradas en boxes",
+    "Session number": "Número de sesión",
     # --- Suspension / Tyre (per wheel base labels) ---
     "Susp. travel": "Recorrido susp.",
     "Vert. load": "Carga vertical",
@@ -433,6 +434,10 @@ _DESCRIPTION_ES_FALLBACK: dict[str, str] = {
     ),
     "Object hits counted so far in the capture": "Golpes a objetos contados en la captura",
     "Pit stops counted so far in the capture": "Paradas en boxes contadas en la captura",
+    "Goes up by one at each race restart or InSim reconnection: laps before it are gone": (
+        "Sube en uno con cada reinicio de carrera o reconexión de InSim: "
+        "las vueltas anteriores ya no cuentan"
+    ),
     # --- Suspension / Tyre (per wheel) ---
     "Compression from unloaded": "Compresión desde la posición sin carga",
     "Load perpendicular to the surface": "Carga perpendicular a la superficie",

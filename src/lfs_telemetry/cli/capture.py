@@ -30,8 +30,8 @@ def _check_arguments(args: argparse.Namespace, options: CaptureOptions) -> str |
     """Why the capture cannot start with these options, or ``None``."""
     if options.use_laps and not args.insim_host:
         return "--laps requires --insim-host (need IS_LAP packets)"
-    if options.per_lap and not args.insim_host:
-        return "--per-lap requires --insim-host"
+    # --per-lap works without InSim: the laps are then cut where the track
+    # ruler of OutSim wraps, and have no official time.
     return None
 
 

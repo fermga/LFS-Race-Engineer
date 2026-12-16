@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, ClassVar
 
 from lfs_telemetry.cli import _state
-from lfs_telemetry.telemetry.live import TelemetrySample
+from lfs_telemetry.telemetry.live import TelemetrySample, snapshot_context
 from lfs_telemetry.telemetry.protocol import insim as insim_module
 from lfs_telemetry.telemetry.protocol.insim import RaceContext
 from lfs_telemetry.telemetry.protocol.packets import (
@@ -39,6 +39,13 @@ def feed(ctx: RaceContext, *raws: bytes) -> None:
     """Fold InSim packets, given as wire bytes, into ``ctx``."""
     for raw in raws:
         ctx.update(insim_module._PACKET_PARSERS[raw[1]](raw))
+
+
+def arrive(sample: TelemetrySample) -> TelemetrySample:
+    """Freeze the context of ``sample`` now, as the listener does on arrival."""
+    if sample.race_context is not None:
+        sample.context = snapshot_context(sample.race_context)
+    return sample
 
 
 def is_spx(plid: int, split: int, stime: int) -> bytes:
@@ -285,6 +292,19 @@ class Drive:
         self._lap_started_ms = self.time_ms
         return self
 
+    def arrivals(self):
+        """Play the script: yield each sample as it would arrive."""
+        for step in self.steps:
+            if callable(step):
+                step()
+            else:
+                yield arrive(step)
+
+    def recorded(self) -> list[TelemetrySample]:
+        """Play the whole script; return the samples, contexts frozen."""
+        self.flush_packets()
+        return list(self.arrivals())
+
     def flush_packets(self) -> Drive:
         """Deliver the packets still waiting for their sample."""
         for _, raws in self._pending_packets:
@@ -358,7 +378,7 @@ class FakeLive:
             if callable(step):
                 step()
                 continue
-            yield step
+            yield arrive(step)
             await asyncio.sleep(0)
         if self.hang:
             await asyncio.Event().wait()

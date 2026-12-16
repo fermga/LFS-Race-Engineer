@@ -95,7 +95,6 @@ from .derived import enrich_dataframe
 from .lap import LapTelemetry
 from .lap_slicer import (
     LapSlice,
-    find_line_crossings,
     reslice_csv,
     slice_into_laps,
     write_per_lap_files,
@@ -174,7 +173,6 @@ __all__ = [
     "estimate_mu_lat",
     "estimate_mu_lat_curve",
     "estimate_mu_long",
-    "find_line_crossings",
     "insim_split_distances_m",
     "inspect_capture",
     "lap_sectors",

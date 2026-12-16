@@ -33,12 +33,9 @@ def _session(tmp_path, **options) -> tuple[CaptureSession, io.StringIO, Clock]:
 
 def _play(session: CaptureSession, drive: Drive, clock: Clock) -> list[Verdict]:
     verdicts = []
-    for step in drive.steps:
-        if callable(step):
-            step()
-            continue
+    for sample in drive.arrivals():
         clock.now += drive.dt_ms / 1000.0
-        verdicts.append(session.handle_sample(step))
+        verdicts.append(session.handle_sample(sample))
     return verdicts
 
 
@@ -111,7 +108,7 @@ def test_the_capture_follows_the_viewed_car_when_the_view_changes(tmp_path):
 
     _play(session, drive, clock)
 
-    assert session.watch.plid == 2
+    assert session.view_plid == 2
     assert "view_plid changed 1 -> 2 (lap_count=0); resyncing" in out.getvalue()
 
 
