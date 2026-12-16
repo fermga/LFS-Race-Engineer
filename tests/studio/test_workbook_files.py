@@ -422,3 +422,59 @@ def test_picking_a_workbook_that_cannot_be_opened_keeps_the_current_one(
     assert tab._origin == "builtin:Default"
     assert tab._wb_combo.currentData() == "builtin:Default"
     assert _stored_origin() != "user:Broken.json"
+
+
+# ---------------------------------------------------------------------------
+# MEJ-12: deleting a saved workbook
+# ---------------------------------------------------------------------------
+
+
+def test_a_saved_workbook_can_be_deleted(make_tab, dialogs, user_dir):
+    tab = make_tab()
+    assert not tab._delete_btn.isEnabled(), "a template cannot be deleted"
+    tab._delete_workbook()  # ... and asking anyway does nothing
+    assert dialogs.questions == []
+
+    dialogs.names = [("Mine", True)]
+    assert tab._save_workbook(prompt_name=True) is True
+    assert tab._delete_btn.isEnabled()
+    tab._persist_splitter_sizes(0, [120, 240, 100, 100])
+    sizes_key = tab._sizes_key(0)
+    assert lfs_paths.settings().contains(sizes_key)
+
+    # "No" keeps everything.
+    dialogs.answers = [No]
+    tab._delete_btn.click()
+    assert (user_dir / "Mine.json").is_file()
+    assert tab._origin == "user:Mine.json"
+
+    dialogs.answers = [Yes]
+    tab._delete_btn.click()
+
+    assert "Mine" in dialogs.questions[-1]
+    assert list(user_dir.iterdir()) == []
+    assert tab._origin == "builtin:Default"
+    assert tab._workbook.name == "Default"
+    assert tab._wb_combo.currentData() == "builtin:Default"
+    assert tab._wb_combo.findData("user:Mine.json") == -1
+    assert _stored_origin() == "builtin:Default"
+    assert not lfs_paths.settings().contains(sizes_key), "its stored heights go with it"
+    assert not tab._delete_btn.isEnabled()
+    assert tab._dirty is False
+    assert make_tab()._origin == "builtin:Default"
+
+
+def test_a_workbook_that_cannot_be_deleted_stays_open(make_tab, dialogs, monkeypatch):
+    tab = make_tab()
+    dialogs.names = [("Mine", True)]
+    tab._save_workbook(prompt_name=True)
+
+    def refuse(_path):
+        raise PermissionError("in use")
+
+    monkeypatch.setattr(wt_mod, "delete_user_workbook", refuse)
+    dialogs.answers = [Yes]
+    tab._delete_workbook()
+
+    assert "in use" in dialogs.warnings[-1]
+    assert tab._origin == "user:Mine.json"

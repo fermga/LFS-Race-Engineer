@@ -432,6 +432,47 @@ _ES: dict[str, str] = {
     "el nombre de una plantilla integrada. Elige otro nombre.",
     "A workbook named ‘{n}’ already exists. Replace it?": "Ya existe un libro de trabajo "
     "llamado ‘{n}’. ¿Reemplazarlo?",
+    "Delete this saved workbook. Templates cannot be deleted.": "Elimina este libro de trabajo "
+    "guardado. Las plantillas no se pueden eliminar.",
+    "Delete workbook": "Eliminar libro de trabajo",
+    "Delete the saved workbook ‘{n}’? This cannot be undone.": "¿Eliminar el libro "
+    "de trabajo guardado ‘{n}’? Esta acción no se puede deshacer.",
+    "Could not delete the workbook: {err}": "No se pudo eliminar el libro de trabajo: {err}",
+    "Deleted workbook ‘{n}’.": "Libro de trabajo ‘{n}’ eliminado.",
+    "Rename worksheet": "Renombrar hoja",
+    "Rename worksheet…": "Renombrar hoja…",
+    "Double-click a tab to rename the worksheet; drag it to reorder.": "Haz doble clic en una "
+    "pesta\u00f1a para renombrar la hoja; arr\u00e1strala para reordenarla.",
+    "Link X": "Enlazar X",
+    "Zoom and pan every graph of the worksheet together.": "Aplica el zoom y el desplazamiento "
+    "a todas las gráficas de la hoja a la vez.",
+    "Reset zoom": "Restablecer zoom",
+    "Show the whole lap again on every graph of this worksheet. "
+    "Double-clicking a graph does it for that graph.": "Vuelve a mostrar la vuelta completa en "
+    "todas las gráficas de esta hoja. Un doble clic en una gráfica lo hace para esa "
+    "gráfica.",
+    "Export PNG…": "Exportar PNG…",
+    "Export CSV…": "Exportar CSV…",
+    "Save an image of the active component.": "Guarda una imagen del componente activo.",
+    "Save the data the active component shows as CSV: for a graph, "
+    "every sample of the visible range.": "Guarda como CSV los datos que muestra el componente "
+    "activo: en una gráfica, todas las muestras del rango visible.",
+    "Export": "Exportar",
+    "Select a component to export first.": "Selecciona primero el componente que quieres exportar.",
+    "Nothing to export: load a lap and give the component channels first.": "Nada que exportar: "
+    "carga antes una vuelta y asigna canales al componente.",
+    "Export component as PNG": "Exportar componente como PNG",
+    "PNG image (*.png)": "Imagen PNG (*.png)",
+    "Export component data as CSV": "Exportar datos del componente como CSV",
+    "CSV file (*.csv)": "Archivo CSV (*.csv)",
+    "Exported ‘{title}’ to {path}.": "‘{title}’ exportado a {path}.",
+    "Could not write {path}.": "No se pudo escribir {path}.",
+    " (ref)": " (ref)",
+    "Lap colours apply to lanes with a single channel. Lanes shared by "
+    "several channels use one colour per channel and the line style "
+    "shown here for each lap.": "Los colores de vuelta se aplican a los carriles con un solo "
+    "canal. Los carriles que comparten varios canales usan un color por canal y, para cada "
+    "vuelta, el estilo de línea que se muestra aquí.",
     # --- Captures dock ------------------------------------------------
     "Filter (file, car, track)\u2026": "Filtrar (archivo, coche, circuito)\u2026",
     "Refresh": "Refrescar",

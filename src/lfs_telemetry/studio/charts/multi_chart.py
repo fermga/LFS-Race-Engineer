@@ -25,6 +25,11 @@ How it stays fast, and what it guarantees:
   it is shown.
 * X arrays are cached per ``(lap, axis_kind)`` and y arrays per
   ``(lap, column)`` by :class:`LapArrayCache`.
+
+Mouse: wheel zooms x, drag pans x, a double click goes back to the whole
+lap. ``x_range_changed`` and ``zoom_reset`` report what the *user* did,
+so an owner can keep several charts on the same range without the charts
+echoing each other; ``clicked`` lets the owner react to a plain click.
 """
 
 from __future__ import annotations
@@ -34,6 +39,7 @@ import math
 from collections.abc import Sequence
 
 import numpy as np
+import pandas as pd
 import pyqtgraph as pg
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QPen
@@ -45,6 +51,7 @@ from ...telemetry.sectors import insim_split_distances_m, sector_times_s
 from ..i18n import current_language, tr
 from ..theme import CURSOR_COLOR, GRID_COLOR, MUTED_COLOR, TEXT_COLOR, trace_color
 from .lap_arrays import LapArrayCache
+from .lap_legend import lap_display_name
 
 # Palette used for channels overlayed in the same row (overlay mode
 # only). Distinct from `trace_color`, which encodes lap index.
@@ -198,6 +205,13 @@ class MultiChannelChart(QWidget):
     # External cursor sync (consumed by the dock owner).
     cursor_moved = Signal(float)
     cursor_left = Signal()
+    # The user zoomed or panned: the new x-range. Not emitted for
+    # ``set_x_range`` / ``reset_zoom`` or when the data changes.
+    x_range_changed = Signal(float, float)
+    # The user double-clicked: the chart has gone back to the whole lap.
+    zoom_reset = Signal()
+    # The user clicked on a row.
+    clicked = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -350,6 +364,36 @@ class MultiChannelChart(QWidget):
     def hide_cursor(self) -> None:
         for row in self._all_rows():
             row.cursor.hide()
+
+    def visible_frame(self) -> pd.DataFrame:
+        """The data on screen as a table: one row per sample and lap.
+
+        Columns: ``lap`` (its name), the x-axis (``distance_m`` or
+        ``time_s``) and one column per channel of the chart. Only the
+        samples inside the visible x-range are included, all of them:
+        this is the data, not the thinned set that gets painted, and
+        never the 0–1 normalised values. A channel a lap lacks is NaN.
+        A chart with no channels or no laps gives an empty table.
+        """
+        x_name = "distance_m" if self._axis_kind == "distance" else "time_s"
+        channels = list(dict.fromkeys(self._channels))
+        window = None if self._x_auto else self.x_range()
+        frames: list[pd.DataFrame] = []
+        for index, lap in enumerate(self._laps if channels else []):
+            x = self._cache.x(lap, self._axis_kind)
+            keep = np.ones(x.size, dtype=bool)
+            if window is not None:
+                keep = (x >= window[0]) & (x <= window[1])
+            data: dict[str, object] = {"lap": lap_display_name(lap, index), x_name: x[keep]}
+            for col in channels:
+                try:
+                    data[col] = self._cache.y(lap, col)[keep]
+                except (KeyError, TypeError):
+                    data[col] = np.full(int(keep.sum()), np.nan)
+            frames.append(pd.DataFrame(data))
+        if not frames:
+            return pd.DataFrame(columns=["lap", x_name, *channels])
+        return pd.concat(frames, ignore_index=True)
 
     # ------------------------------------------------------------------
     # Refresh pipeline
@@ -595,6 +639,17 @@ class MultiChannelChart(QWidget):
         if anchor is not None:
             lo, hi = anchor.view().viewRange()[0]
             self._x_range = (float(lo), float(hi))
+            self.x_range_changed.emit(float(lo), float(hi))
+
+    def _on_scene_clicked(self, event) -> None:
+        """A click on a row: double = back to the whole lap."""
+        if event.button() != Qt.MouseButton.LeftButton:
+            return
+        if event.double():
+            self.reset_zoom()
+            self.zoom_reset.emit()
+        else:
+            self.clicked.emit()
 
     # ------------------------------------------------------------------
     # Traces
@@ -851,6 +906,7 @@ class MultiChannelChart(QWidget):
                 self._cursor_throttle.start()
 
         scene.sigMouseMoved.connect(on_move)
+        scene.sigMouseClicked.connect(self._on_scene_clicked)
         # Wheel and drag go to the row under the pointer; whichever row
         # it is, the zoom now belongs to the user.
         row.view().sigRangeChangedManually.connect(self._on_range_changed_by_user)

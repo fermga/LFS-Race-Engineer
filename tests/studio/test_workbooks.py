@@ -334,3 +334,29 @@ def test_an_unknown_component_type_is_skipped_not_fatal():
     # A workbook saved by a newer version still opens.
     wb = Workbook.from_dict(_component(type="hologram", title="future", channels=["speed_ms"]))
     assert wb.worksheets[0].components == []
+
+
+# ---------------------------------------------------------------------------
+# MEJ-12: deleting a saved workbook
+# ---------------------------------------------------------------------------
+
+
+def test_delete_user_workbook_removes_only_files_of_the_user_dir(tmp_path, monkeypatch):
+    from lfs_telemetry.studio import workbooks as wb_mod
+
+    folder = tmp_path / "workbooks"
+    monkeypatch.setattr(wb_mod, "user_workbooks_dir", lambda: folder)
+    mine = save_user_workbook(Workbook(name="Mine", worksheets=[Worksheet(title="t")]))
+    outside = tmp_path / "elsewhere.json"
+    outside.write_text("{}", encoding="utf-8")
+
+    with pytest.raises(WorkbookError):
+        wb_mod.delete_user_workbook(outside)
+    assert outside.exists()
+
+    wb_mod.delete_user_workbook(mine)
+    assert not mine.exists()
+    assert wb_mod.list_user_workbooks() == []
+
+    with pytest.raises(OSError):
+        wb_mod.delete_user_workbook(mine)  # already gone

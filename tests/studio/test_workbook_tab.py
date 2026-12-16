@@ -1023,3 +1023,358 @@ def test_strings_only_the_deleted_dock_used_have_no_translation_left():
         "Exported {n} CSV chart(s) to {path}.",
     ):
         assert text not in _ES, text
+
+
+# ---------------------------------------------------------------------------
+# MEJ-12: export, lap legend, reset zoom, Link X, rename
+# ---------------------------------------------------------------------------
+
+
+def _user_zoom(chart, lo: float, hi: float) -> None:
+    """What a wheel turn or a drag on one of the chart's rows does."""
+    view = chart._all_rows()[-1].view()
+    view.setXRange(lo, hi, padding=0)
+    view.sigRangeChangedManually.emit([True, False])
+
+
+def _answer_file_dialog(monkeypatch, path) -> list[str]:
+    """Make the save dialog return ``path``; collect the suggested files."""
+    from PySide6.QtWidgets import QFileDialog
+
+    suggested: list[str] = []
+
+    def choose(_parent, _title, start, _filter):
+        suggested.append(start)
+        return (str(path) if path else "", "")
+
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(choose))
+    return suggested
+
+
+def test_export_png_writes_an_image_of_the_active_card(shown_tab, tmp_path, qapp):
+    from PySide6.QtGui import QImage
+
+    tab, _bus, _loader, _laps = shown_tab
+    qapp.processEvents()
+    card = tab._active_card
+    target = tmp_path / "card.png"
+
+    assert tab.export_active_card_png(target) is True
+
+    image = QImage(str(target))
+    assert not image.isNull()
+    assert (image.width(), image.height()) == (card.width(), card.height())
+    colours = {image.pixel(x, y) for x in range(0, image.width(), 7) for y in range(40, 200, 5)}
+    assert len(colours) > 3, "the plot is in the picture, not a blank rectangle"
+
+
+def test_export_csv_writes_every_visible_sample_of_a_graph(shown_tab, tmp_path):
+    import numpy as np
+    import pandas as pd
+
+    tab, _bus, _loader, laps = shown_tab
+    card = tab._active_card
+    assert card.component.channels == ["throttle", "brake"]
+    card.chart().set_x_range(1000.0, 1500.0)
+    target = tmp_path / "data.csv"
+
+    rows = tab.export_active_card_csv(target)
+
+    frame = pd.read_csv(target)
+    assert rows == len(frame) > 100
+    assert list(frame.columns) == ["lap", "distance_m", "throttle", "brake"]
+    assert list(frame["lap"].unique()) == ["a", "b"]
+    for name, lap in zip(("a", "b"), laps, strict=True):
+        distance = lap.raw["current_lap_dist_m"].to_numpy()
+        inside = (distance >= 1000.0) & (distance <= 1500.0)
+        part = frame[frame["lap"] == name]
+        assert len(part) == inside.sum()
+        np.testing.assert_allclose(part["distance_m"], distance[inside])
+        np.testing.assert_allclose(part["brake"], lap.enriched["brake"].to_numpy()[inside])
+
+
+def test_export_csv_of_a_bar_and_of_an_xy_card(shown_tab, tmp_path):
+    import numpy as np
+    import pandas as pd
+
+    tab, _bus, _loader, laps = shown_tab
+    bar = next(c for c in all_cards(tab) if c.component.type == "bar")
+    xy = next(c for c in all_cards(tab) if c.component.type == "xy")
+
+    tab._set_active_card(bar)
+    assert tab.export_active_card_csv(tmp_path / "bar.csv") == 2
+    means = pd.read_csv(tmp_path / "bar.csv")
+    assert list(means.columns) == ["lap", *bar.component.channels]
+    assert list(means["lap"]) == ["a", "b"]
+    first = bar.component.channels[0]
+    np.testing.assert_allclose(means[first], [lap.enriched[first].mean() for lap in laps])
+
+    tab._set_active_card(xy)
+    assert tab.export_active_card_csv(tmp_path / "xy.csv") == 1200
+    points = pd.read_csv(tmp_path / "xy.csv")
+    assert list(points.columns) == ["lap", "accel_y", "accel_x"]
+
+
+def test_the_export_buttons_ask_for_a_file_and_complete_its_name(shown_tab, tmp_path, monkeypatch):
+    tab, bus, _loader, _laps = shown_tab
+    messages: list[str] = []
+    bus.status_message.connect(lambda text, _ms: messages.append(text))
+
+    suggested = _answer_file_dialog(monkeypatch, tmp_path / "picture")
+    tab._export_png_btn.click()
+    assert (tmp_path / "picture.png").is_file()
+    # Suggested next to the laps, named after the card.
+    assert suggested == [str(Path("Throttle + Brake.png"))]
+
+    suggested = _answer_file_dialog(monkeypatch, tmp_path / "table.CSV")
+    tab._export_csv_btn.click()
+    assert (tmp_path / "table.CSV").is_file()
+    assert suggested == [str(Path("Throttle + Brake.csv"))]
+    assert len(messages) == 2 and all("Throttle + Brake" in text for text in messages)
+
+    # Cancelling the dialog writes nothing.
+    _answer_file_dialog(monkeypatch, None)
+    tab._export_png_btn.click()
+    tab._export_csv_btn.click()
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["picture.png", "table.CSV"]
+
+
+def test_export_csv_with_nothing_to_export_says_so(studio_tab, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+
+    tab, _bus, _loader = studio_tab
+    told: list[str] = []
+    monkeypatch.setattr(
+        QMessageBox,
+        "information",
+        staticmethod(lambda _p, _t, text, *a, **k: told.append(text)),
+    )
+    # No lap is loaded: the file dialog must not even open (it is guarded).
+    tab._action_export_csv()
+
+    nothing = tr("Nothing to export: load a lap and give the component channels first.")
+    assert told == [nothing]
+    assert tab.export_active_card_csv(tmp_path / "none.csv") == 0
+    assert not (tmp_path / "none.csv").exists()
+
+    # Laps but no channels is nothing to export either (graph and bar).
+    deliver_laps(_bus, _loader, [make_lap(columns=["throttle"])])
+    for kind in ("graph", "bar"):
+        tab._add_component(kind=kind)
+        assert tab._active_card.component.channels == []
+        tab._action_export_csv()
+        assert tab.export_active_card_csv(tmp_path / "none.csv") == 0
+    assert told == [nothing] * 3
+    assert not (tmp_path / "none.csv").exists()
+
+
+def test_the_legend_names_the_laps_and_marks_the_reference(shown_tab):
+    tab, bus, loader, laps = shown_tab
+
+    assert tab._legend.lap_names() == ["a", "b"]
+    assert tab._legend.reference_name() == "a"
+    assert tr(" (ref)") in tab._legend.text()
+
+    deliver_laps(bus, loader, [laps[1]])  # one lap: nothing to refer to
+    assert tab._legend.lap_names() == ["b"]
+    assert tab._legend.reference_name() is None
+
+    bus.laps_selected.emit([])
+    assert tab._legend.lap_names() == []
+
+
+def test_reset_zoom_shows_the_whole_lap_on_the_worksheet(shown_tab):
+    tab, _bus, _loader, _laps = shown_tab
+    charts = [c.chart() for c in tab._worksheet_widgets[0][1]]
+    _zoom_visible_charts(tab)
+    assert not any(chart.x_is_auto() for chart in charts)
+
+    tab._reset_zoom_btn.click()
+
+    for chart in charts:
+        assert chart.x_is_auto() is True
+        assert chart.x_range() == pytest.approx((0.0, 3000.0))
+
+
+def test_link_x_keeps_the_graphs_of_a_worksheet_together(shown_tab):
+    tab, _bus, _loader, _laps = shown_tab
+    assert tab._link_chk.isChecked(), "linked unless the user says otherwise"
+    first, second, third, fourth = (c.chart() for c in tab._worksheet_widgets[0][1])
+    elsewhere = tab._worksheet_widgets[1][1][0].chart()
+
+    _user_zoom(second, 500.0, 900.0)
+
+    for chart in (first, second, third, fourth):
+        assert chart.x_range() == pytest.approx((500.0, 900.0))
+        assert chart.x_is_auto() is False
+    assert elsewhere.x_is_auto() is True, "another worksheet keeps its own zoom"
+
+    # A double click on one graph takes the worksheet back to the whole lap.
+    third.reset_zoom()
+    third.zoom_reset.emit()
+    for chart in (first, second, third, fourth):
+        assert chart.x_is_auto() is True
+
+    # A component added to the worksheet joins its zoom.
+    _user_zoom(first, 100.0, 300.0)
+    tab._add_component(kind="graph")
+    assert tab._active_card.chart().x_range() == pytest.approx((100.0, 300.0))
+
+
+def test_link_x_can_be_turned_off_and_is_remembered(shown_tab, tmp_path):
+    from lfs_telemetry import lfs_paths
+
+    tab, _bus, _loader, _laps = shown_tab
+    first, second = (c.chart() for c in tab._worksheet_widgets[0][1][:2])
+
+    tab._link_chk.setChecked(False)
+    _user_zoom(first, 500.0, 900.0)
+
+    assert second.x_is_auto() is True
+    assert str(lfs_paths.settings().value("workbooktab/link_x")).lower() == "false"
+    again = WorkbookTab(FakeLoader(), SignalBus())
+    try:
+        assert again._link_chk.isChecked() is False
+    finally:
+        dispose(again)
+
+    # Turning it on again lines the worksheet up with the active card.
+    tab._set_active_card(tab._worksheet_widgets[0][1][0])
+    tab._link_chk.setChecked(True)
+    assert second.x_range() == pytest.approx((500.0, 900.0))
+
+
+def test_a_click_on_a_graph_makes_its_card_the_active_one(shown_tab):
+    tab, _bus, _loader, _laps = shown_tab
+    first, second = tab._worksheet_widgets[0][1][:2]
+    assert tab._active_card is first
+
+    second.chart().clicked.emit()
+
+    assert tab._active_card is second
+    assert second.is_active() and not first.is_active()
+
+
+def test_a_worksheet_is_renamed_from_its_tab(tab, monkeypatch):
+    from PySide6.QtWidgets import QInputDialog
+
+    prompts: list[str] = []
+
+    def ask(_parent, _title, _label, *_a, text="", **_k):
+        prompts.append(text)
+        return ("  Qualifying  ", True)
+
+    monkeypatch.setattr(QInputDialog, "getText", staticmethod(ask))
+    before = tab._workbook.worksheets[1].title
+
+    tab._ws_tabs.tabBarDoubleClicked.emit(1)  # a double click on the second tab
+
+    assert prompts == [before], "the current name is offered for editing"
+    assert tab._ws_tabs.tabText(1) == "Qualifying"
+    assert tab._workbook.worksheets[1].title == "Qualifying"
+    assert tab._dirty is True
+
+    # The empty part of the tab bar is not a worksheet; an empty or
+    # unchanged name changes nothing.
+    tab._mark_clean()
+    tab._ws_tabs.tabBarDoubleClicked.emit(-1)
+    monkeypatch.setattr(QInputDialog, "getText", staticmethod(lambda *a, **k: ("", True)))
+    tab._rename_worksheet(1)
+    monkeypatch.setattr(QInputDialog, "getText", staticmethod(lambda *a, **k: ("Qualifying", True)))
+    tab._rename_worksheet(1)
+    assert tab._ws_tabs.tabText(1) == "Qualifying"
+    assert tab._dirty is False
+
+
+def test_the_tab_context_menu_renames_and_closes_a_worksheet(shown_tab, monkeypatch):
+    from PySide6.QtCore import QPoint
+    from PySide6.QtWidgets import QInputDialog, QMessageBox
+
+    tab, _bus, _loader, _laps = shown_tab
+    bar = tab._ws_tabs.tabBar()
+    offered: list[list[str]] = []
+
+    def pick(position: int):
+        # Stands in for the user choosing the entry at ``position``.
+        def popup(menu, _global_pos):
+            offered.append([action.text() for action in menu.actions()])
+            return menu.actions()[position]
+
+        return popup
+
+    monkeypatch.setattr(tab, "_popup", pick(0))
+    monkeypatch.setattr(QInputDialog, "getText", staticmethod(lambda *a, **k: ("Race", True)))
+    tab._on_tab_bar_menu(bar.tabRect(2).center())
+    assert offered[-1] == [tr("Rename worksheet\u2026"), tr("Close worksheet")]
+    assert tab._ws_tabs.tabText(2) == "Race"
+    assert tab._workbook.worksheets[2].title == "Race"
+
+    monkeypatch.setattr(tab, "_popup", pick(1))
+    monkeypatch.setattr(
+        QMessageBox, "question", staticmethod(lambda *a, **k: QMessageBox.StandardButton.Yes)
+    )
+    tab._on_tab_bar_menu(bar.tabRect(2).center())
+    assert "Race" not in [ws.title for ws in tab._workbook.worksheets]
+
+    # Away from the tabs there is no worksheet to act on: no menu.
+    monkeypatch.setattr(tab, "_popup", lambda *_a: pytest.fail("no menu off the tabs"))
+    tab._on_tab_bar_menu(QPoint(-5, -5))
+
+
+def test_the_tab_follows_an_axis_kind_set_elsewhere(studio_tab):
+    from lfs_telemetry import lfs_paths
+
+    tab, bus, _loader = studio_tab
+    seen: list[str] = []
+    bus.x_axis_changed.connect(seen.append)
+    assert tab.axis_kind() == "distance"
+
+    bus.x_axis_changed.emit("time")  # e.g. another widget switching the axis
+
+    assert tab.axis_kind() == "time"
+    assert tab._axis_combo.currentData() == "time"
+    assert all(c.chart()._axis_kind == "time" for c in all_cards(tab) if c.chart() is not None)
+    assert seen == ["time"], "followed without announcing it again"
+    assert lfs_paths.settings().value("workbooktab/axis_kind") is None, "not the user's choice"
+
+    # The user's own choice is still announced once and remembered.
+    tab._axis_combo.setCurrentIndex(0)
+    assert seen == ["time", "distance"]
+    assert lfs_paths.settings().value("workbooktab/axis_kind") == "distance"
+
+
+def test_mej12_strings_have_spanish_entries():
+    for text in (
+        "Delete this saved workbook. Templates cannot be deleted.",
+        "Delete workbook",
+        "Delete the saved workbook \u2018{n}\u2019? This cannot be undone.",
+        "Could not delete the workbook: {err}",
+        "Deleted workbook \u2018{n}\u2019.",
+        "Rename worksheet",
+        "Rename worksheet\u2026",
+        "Double-click a tab to rename the worksheet; drag it to reorder.",
+        "Link X",
+        "Zoom and pan every graph of the worksheet together.",
+        "Reset zoom",
+        "Show the whole lap again on every graph of this worksheet. "
+        "Double-clicking a graph does it for that graph.",
+        "Export PNG\u2026",
+        "Export CSV\u2026",
+        "Save an image of the active component.",
+        "Save the data the active component shows as CSV: for a graph, "
+        "every sample of the visible range.",
+        "Export",
+        "Select a component to export first.",
+        "Nothing to export: load a lap and give the component channels first.",
+        "Export component as PNG",
+        "PNG image (*.png)",
+        "Export component data as CSV",
+        "CSV file (*.csv)",
+        "Exported \u2018{title}\u2019 to {path}.",
+        "Could not write {path}.",
+        " (ref)",
+        "Lap colours apply to lanes with a single channel. Lanes shared by "
+        "several channels use one colour per channel and the line style "
+        "shown here for each lap.",
+    ):
+        assert text in _ES, text

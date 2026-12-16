@@ -95,11 +95,12 @@ def test_the_distance_axis_zooms_to_the_real_samples_too(chart):
     assert np.isin(in_window, shown_x).all()
 
 
-def test_a_long_lap_is_thinned_to_the_screen_not_to_a_fixed_count(chart):
+def test_a_long_lap_is_thinned_to_the_screen_not_to_a_fixed_count(chart, qapp):
     lap = make_lap(n=60_001, duration_s=600.0, columns=["speed_ms"])
     chart.set_axis_kind("time")
     chart.set_channels(["speed_ms"])
     chart.set_laps([lap])
+    _settle(qapp)  # the plot gets its real width
     item = _item(chart, "speed_ms")
 
     full_view, _ = item.getData()
@@ -111,7 +112,7 @@ def test_a_long_lap_is_thinned_to_the_screen_not_to_a_fixed_count(chart):
     assert np.isin(t[(t >= 300.0) & (t <= 303.0)], zoomed).all()
 
 
-def test_no_cliff_between_a_lap_just_under_and_just_over_a_minute(chart):
+def test_no_cliff_between_a_lap_just_under_and_just_over_a_minute(chart, qapp):
     # The old pipeline drew 5 990 points for the first and 1 500 for the second.
     counts = []
     for n in (5_990, 6_010):
@@ -119,6 +120,7 @@ def test_no_cliff_between_a_lap_just_under_and_just_over_a_minute(chart):
         chart.set_axis_kind("time")
         chart.set_channels(["speed_ms"])
         chart.set_laps([lap])
+        _settle(qapp)  # the plot gets its real width
         counts.append(_item(chart, "speed_ms").getData()[0].size)
     assert abs(counts[0] - counts[1]) <= 100, counts
 
@@ -365,3 +367,154 @@ def test_a_hidden_chart_draws_only_when_shown(qapp):
         assert _item(chart, "throttle").getOriginalDataset()[0].size == 600
     finally:
         dispose(chart)
+
+
+# ---------------------------------------------------------------------------
+# MEJ-12: what the chart tells its owner, and the data it shows
+# ---------------------------------------------------------------------------
+
+
+def _user_zoom(chart: MultiChannelChart, lo: float, hi: float) -> None:
+    """What a wheel turn or a drag on a row does.
+
+    The view of that row moves, then pyqtgraph reports that the range was
+    changed by hand.
+    """
+    view = chart._all_rows()[-1].view()  # any row: they are linked
+    view.setXRange(lo, hi, padding=0)
+    view.sigRangeChangedManually.emit([True, False])
+
+
+class _Click:
+    """The part of pyqtgraph's mouse-click event the chart looks at."""
+
+    def __init__(self, *, double: bool, button=None) -> None:
+        from PySide6.QtCore import Qt
+
+        self._double = double
+        self._button = button or Qt.MouseButton.LeftButton
+
+    def double(self) -> bool:
+        return self._double
+
+    def button(self):
+        return self._button
+
+
+def test_only_a_zoom_by_the_user_is_announced(chart):
+    first = make_lap("a.csv", columns=["throttle", "brake"])
+    second = make_lap("b.csv", columns=["throttle", "brake"], seed=1)
+    chart.set_channels(["throttle", "brake"])
+    chart.set_laps([first])
+    seen: list[tuple[float, float]] = []
+    chart.x_range_changed.connect(lambda lo, hi: seen.append((lo, hi)))
+
+    chart.set_x_range(100.0, 200.0)  # an owner aligning charts
+    chart.reset_zoom()
+    chart.set_laps([first, second])  # the data changing
+    assert seen == []
+
+    _user_zoom(chart, 500.0, 900.0)
+
+    assert seen == [pytest.approx((500.0, 900.0))]
+    assert chart.x_is_auto() is False
+    assert chart.x_range() == pytest.approx((500.0, 900.0))
+
+
+def test_a_double_click_goes_back_to_the_whole_lap(chart):
+    from PySide6.QtCore import Qt
+
+    chart.set_channels(["throttle"])
+    chart.set_laps([make_lap(columns=["throttle"])])
+    chart.set_x_range(500.0, 900.0)
+    resets: list[int] = []
+    clicks: list[int] = []
+    chart.zoom_reset.connect(lambda: resets.append(1))
+    chart.clicked.connect(lambda: clicks.append(1))
+
+    chart._on_scene_clicked(_Click(double=False, button=Qt.MouseButton.RightButton))
+    assert (resets, clicks) == ([], []), "only the left button counts"
+    chart._on_scene_clicked(_Click(double=False))
+    assert (resets, clicks) == ([], [1])
+    assert chart.x_range() == pytest.approx((500.0, 900.0)), "a plain click keeps the zoom"
+
+    chart._on_scene_clicked(_Click(double=True))
+
+    assert resets == [1]
+    assert chart.x_is_auto() is True
+    assert chart.x_range() == pytest.approx((0.0, 3000.0))
+
+
+def test_a_real_double_click_on_a_row_resets_the_zoom(chart, qapp):
+    from PySide6.QtCore import QEvent, QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+
+    chart.set_channels(["throttle"])
+    chart.set_laps([make_lap(columns=["throttle"])])
+    chart.set_x_range(500.0, 900.0)
+    _settle(qapp)
+    viewport = chart._rows["throttle"].plot.viewport()
+    centre = viewport.rect().center()
+    resets: list[int] = []
+    chart.zoom_reset.connect(lambda: resets.append(1))
+
+    def send(kind: QEvent.Type, buttons: Qt.MouseButton) -> None:
+        event = QMouseEvent(
+            kind,
+            QPointF(centre),
+            QPointF(viewport.mapToGlobal(centre)),
+            Qt.MouseButton.LeftButton,
+            buttons,
+            Qt.KeyboardModifier.NoModifier,
+        )
+        qapp.sendEvent(viewport, event)
+
+    # What the window system delivers for a double click: a click, then
+    # a second press flagged as a double click, then its release.
+    send(QEvent.Type.MouseButtonPress, Qt.MouseButton.LeftButton)
+    send(QEvent.Type.MouseButtonRelease, Qt.MouseButton.NoButton)
+    send(QEvent.Type.MouseButtonDblClick, Qt.MouseButton.LeftButton)
+    send(QEvent.Type.MouseButtonRelease, Qt.MouseButton.NoButton)
+
+    assert resets == [1]
+    assert chart.x_is_auto() is True
+    assert chart.x_range() == pytest.approx((0.0, 3000.0))
+
+
+def test_visible_frame_is_every_sample_of_the_window(chart):
+    first = make_lap("a.csv", columns=["throttle", "brake"])
+    second = make_lap("b.csv", columns=["throttle"], seed=1)  # no brake channel
+    chart.set_channels(["throttle", "brake"])
+    chart.set_normalize(True)  # the export is the data, not the 0-1 view
+    chart.set_laps([first, second])
+
+    whole = chart.visible_frame()
+    assert list(whole.columns) == ["lap", "distance_m", "throttle", "brake"]
+    assert len(whole) == 1200
+    assert list(whole["lap"].unique()) == ["a", "b"]
+
+    chart.set_x_range(1000.0, 1500.0)
+    frame = chart.visible_frame()
+
+    distance = first.raw["current_lap_dist_m"].to_numpy()
+    inside = (distance >= 1000.0) & (distance <= 1500.0)
+    part = frame[frame["lap"] == "a"]
+    assert len(part) == inside.sum() > 50
+    np.testing.assert_allclose(part["distance_m"], distance[inside])
+    np.testing.assert_allclose(part["throttle"], first.enriched["throttle"].to_numpy()[inside])
+    np.testing.assert_allclose(part["brake"], first.enriched["brake"].to_numpy()[inside])
+    other = frame[frame["lap"] == "b"]
+    assert len(other) == inside.sum()
+    assert other["brake"].isna().all(), "a channel the lap lacks is empty, not dropped"
+
+
+def test_visible_frame_names_the_time_axis_and_copes_with_no_laps(chart):
+    chart.set_axis_kind("time")
+    chart.set_channels(["throttle"])
+
+    empty = chart.visible_frame()
+    assert list(empty.columns) == ["lap", "time_s", "throttle"] and empty.empty
+
+    chart.set_laps([make_lap(columns=["throttle"], duration_s=60.0)])
+    frame = chart.visible_frame()
+    assert frame["time_s"].iloc[[0, -1]].tolist() == pytest.approx([0.0, 60.0])

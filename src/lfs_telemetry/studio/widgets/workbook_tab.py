@@ -34,6 +34,15 @@ user can lay out multiple synchronized views per worksheet à la MoTeC i2.
   only. Every other card keeps its widgets and its zoom. The pages are
   rebuilt as a whole only when another workbook is opened.
 
+* Below the toolbar a strip names the loaded laps with their colours
+  (the first is the reference lap) and holds the view actions: "Link X"
+  keeps every graph of a worksheet on the same x-range, "Reset zoom"
+  (or a double click on a graph) shows the whole lap again, and "Export
+  PNG…" / "Export CSV…" save the active card as an image or its visible
+  data as a table.
+* A worksheet is renamed by double-clicking its tab (or from the tab's
+  context menu); a saved workbook is deleted with "Delete".
+
 Component types the model knows but nothing draws yet (histogram,
 gauge, trackmap, report) show a placeholder and keep their type when
 edited.
@@ -58,6 +67,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QDialogButtonBox,
+    QFileDialog,
     QFormLayout,
     QFrame,
     QHBoxLayout,
@@ -81,7 +91,7 @@ from PySide6.QtWidgets import (
 from ...lfs_paths import settings as app_settings
 from ...telemetry import LapTelemetry, channel_info
 from ...telemetry.channels import CHANNELS
-from ..charts import MultiChannelChart, XYScatterPanel
+from ..charts import LapLegend, MultiChannelChart, XYScatterPanel, lap_display_name
 from ..i18n import tr
 from ..models import LapLoader
 from ..signals import SignalBus
@@ -95,11 +105,13 @@ from ..workbooks import (
     builtin_template,
     builtin_template_names,
     default_workbook,
+    delete_user_workbook,
     is_builtin_template_name,
     list_user_workbooks,
     load_workbook,
     save_user_workbook,
     user_workbook_path,
+    workbook_filename,
 )
 
 LOG = logging.getLogger(__name__)
@@ -113,6 +125,7 @@ LOG = logging.getLogger(__name__)
 _SETTINGS_WORKBOOK = "workbooktab/workbook"
 _SETTINGS_WS_INDEX = "workbooktab/worksheet_index"  # last worksheet idx
 _SETTINGS_AXIS = "workbooktab/axis_kind"  # "distance" | "time"
+_SETTINGS_LINK_X = "workbooktab/link_x"  # graphs of a worksheet share the x-range
 # Per-(workbook, worksheet) splitter sizes live under
 # ``workbooktab/sizes/<origin>/<sheet_idx>`` as a comma-joined list
 # of integers so QSettings doesn't have to round-trip lists.
@@ -139,6 +152,19 @@ def _builtin_key(name: str) -> str:
 
 def _user_key(path: str | Path) -> str:
     return f"{_USER_PREFIX}{Path(path).name}"
+
+
+def _as_bool(value: object, default: bool) -> bool:
+    """A QSettings value as a bool (an INI file gives back text)."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        text = value.strip().lower()
+        if text in ("1", "true", "yes", "on"):
+            return True
+        if text in ("0", "false", "no", "off"):
+            return False
+    return default
 
 
 def _same_file(a: Path, b: Path) -> bool:
@@ -401,7 +427,36 @@ class _BarPanel(QWidget):
         self._channels = list(channels)
         self._rebuild()
 
+    def frame(self) -> pd.DataFrame:
+        """The bars as a table: one row per lap, the lap mean of each channel.
+
+        Empty when there are no channels or no laps.
+        """
+        channels = list(dict.fromkeys(self._channels))
+        rows = [
+            {
+                "lap": lap_display_name(lap, index),
+                **{ch: self._lap_mean(lap, ch) for ch in channels},
+            }
+            for index, lap in enumerate(self._laps if channels else [])
+        ]
+        return pd.DataFrame(rows, columns=["lap", *channels])
+
     # ------------------------------------------------------------------
+
+    @staticmethod
+    def _lap_mean(lap: LapTelemetry, ch: str) -> float:
+        """Mean of a channel over the lap; NaN if there is nothing to average."""
+        df = lap.enriched
+        if ch not in df.columns:
+            return math.nan
+        try:
+            arr = df[ch].to_numpy(dtype=float)
+        except (TypeError, ValueError):
+            return math.nan  # a text column has no mean
+        if not np.isfinite(arr).any():
+            return math.nan
+        return float(np.nanmean(arr))
 
     def _short_label(self, ch: str) -> str:
         # ``wheel_FL_air_temp_c`` -> ``FL`` when 4 channels share the
@@ -426,18 +481,9 @@ class _BarPanel(QWidget):
         for lap_idx, lap in enumerate(self._laps):
             heights: list[float] = []
             xs: list[float] = []
-            df = lap.enriched
             offset = (lap_idx - (n_laps - 1) / 2.0) * bar_w
             for ch_idx, ch in enumerate(self._channels):
-                if ch not in df.columns:
-                    continue
-                try:
-                    arr = df[ch].to_numpy(dtype=float)
-                except (TypeError, ValueError):
-                    continue  # a text column has no mean
-                if not np.isfinite(arr).any():
-                    continue
-                mean = float(np.nanmean(arr))
+                mean = self._lap_mean(lap, ch)
                 if math.isnan(mean):
                     continue
                 heights.append(mean)
@@ -447,7 +493,7 @@ class _BarPanel(QWidget):
             if not xs:
                 continue
             color = trace_color(lap_idx)
-            name = lap.source_path.name if lap.source_path else f"lap{lap_idx}"
+            name = lap_display_name(lap, lap_idx)
             bars = pg.BarGraphItem(
                 x=np.asarray(xs),
                 height=np.asarray(heights),
@@ -612,6 +658,8 @@ class _ComponentCard(QFrame):
             chart.set_channels(list(self.component.channels))
             chart.set_overlay_mode(bool(self.component.options.get("overlay", True)))
             chart.set_normalize(bool(self.component.options.get("normalize", False)))
+            # A click on the plot selects the card, like one on its header.
+            chart.clicked.connect(lambda: self.activated.emit(self))
             self._chart = chart
             return chart
         if kind == "bar":
@@ -720,6 +768,21 @@ class _ComponentCard(QFrame):
 
     def xy_panel(self) -> XYScatterPanel | None:
         return self._xy
+
+    def export_frame(self) -> pd.DataFrame:
+        """The data this card shows, as a table.
+
+        A graph gives the samples inside its visible x-range, a bar card
+        its lap means, an XY card its points. Empty if the card draws
+        nothing.
+        """
+        if self._chart is not None:
+            return self._chart.visible_frame()
+        if self._bar is not None:
+            return self._bar.frame()
+        if self._xy is not None:
+            return self._xy.frame()
+        return pd.DataFrame()
 
     # ---- helpers ------------------------------------------------------
 
@@ -886,6 +949,8 @@ class WorkbookTab(QWidget):
         self._requested_paths: list[Path] = []
         self._loaded_laps: dict[Path, LapTelemetry] = {}
         self._axis_kind: str = self._restore_axis_kind()
+        # Graphs of a worksheet zoom and pan together (a view preference).
+        self._link_x: bool = _as_bool(self._settings().value(_SETTINGS_LINK_X, True), True)
         self._purge_legacy_size_keys()
         # Overlay / Normalize of the single-chart dock this tab replaced.
         # Nothing reads them any more (they are per card now).
@@ -924,6 +989,11 @@ class WorkbookTab(QWidget):
         self._save_as_btn.clicked.connect(self._save_workbook_as)
         toolbar.addWidget(self._save_as_btn)
 
+        self._delete_btn = QPushButton(tr("Delete"), self)
+        self._delete_btn.setToolTip(tr("Delete this saved workbook. Templates cannot be deleted."))
+        self._delete_btn.clicked.connect(self._delete_workbook)
+        toolbar.addWidget(self._delete_btn)
+
         toolbar.addSeparator()
 
         toolbar.addWidget(QLabel(tr("X-axis: "), self))
@@ -951,6 +1021,45 @@ class WorkbookTab(QWidget):
         self._caption = QLabel(tr("No laps selected"), self)
         self._caption.setStyleSheet(f"color: {MUTED_COLOR};")
         toolbar.addWidget(self._caption)
+
+        # ---- view strip: lap legend + view / export actions -------------
+        view_strip = QWidget(self)
+        view_row = QHBoxLayout(view_strip)
+        view_row.setContentsMargins(4, 0, 0, 0)
+        view_row.setSpacing(6)
+        self._legend = LapLegend(view_strip)
+        view_row.addWidget(self._legend, 1)
+
+        self._link_chk = QCheckBox(tr("Link X"), view_strip)
+        self._link_chk.setToolTip(tr("Zoom and pan every graph of the worksheet together."))
+        self._link_chk.setChecked(self._link_x)
+        self._link_chk.toggled.connect(self._on_link_toggled)
+        view_row.addWidget(self._link_chk)
+
+        self._reset_zoom_btn = QPushButton(tr("Reset zoom"), view_strip)
+        self._reset_zoom_btn.setToolTip(
+            tr(
+                "Show the whole lap again on every graph of this worksheet. "
+                "Double-clicking a graph does it for that graph."
+            )
+        )
+        self._reset_zoom_btn.clicked.connect(self._reset_zoom)
+        view_row.addWidget(self._reset_zoom_btn)
+
+        self._export_png_btn = QPushButton(tr("Export PNG\u2026"), view_strip)
+        self._export_png_btn.setToolTip(tr("Save an image of the active component."))
+        self._export_png_btn.clicked.connect(self._action_export_png)
+        view_row.addWidget(self._export_png_btn)
+
+        self._export_csv_btn = QPushButton(tr("Export CSV\u2026"), view_strip)
+        self._export_csv_btn.setToolTip(
+            tr(
+                "Save the data the active component shows as CSV: for a graph, "
+                "every sample of the visible range."
+            )
+        )
+        self._export_csv_btn.clicked.connect(self._action_export_csv)
+        view_row.addWidget(self._export_csv_btn)
 
         # ---- notice strip ----------------------------------------------
         # Something the user has to know and that must not vanish with a
@@ -981,12 +1090,19 @@ class WorkbookTab(QWidget):
         self._ws_tabs.setTabsClosable(True)
         self._ws_tabs.tabCloseRequested.connect(self._on_close_worksheet)
         self._ws_tabs.currentChanged.connect(self._on_worksheet_changed)
-        self._ws_tabs.tabBar().tabMoved.connect(self._on_worksheet_moved)
+        tab_bar = self._ws_tabs.tabBar()
+        tab_bar.tabMoved.connect(self._on_worksheet_moved)
+        # Rename: double click on the tab, or its context menu.
+        tab_bar.setToolTip(tr("Double-click a tab to rename the worksheet; drag it to reorder."))
+        self._ws_tabs.tabBarDoubleClicked.connect(self._rename_worksheet)
+        tab_bar.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        tab_bar.customContextMenuRequested.connect(self._on_tab_bar_menu)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
         layout.setSpacing(3)
         layout.addWidget(toolbar)
+        layout.addWidget(view_strip)
         layout.addWidget(self._notice)
         layout.addWidget(self._ws_tabs, 1)
 
@@ -1003,6 +1119,9 @@ class WorkbookTab(QWidget):
         loader.lap_failed.connect(self._on_lap_failed)
         signals.cursor_moved.connect(self._on_external_cursor)
         signals.cursor_left.connect(self._on_external_cursor_left)
+        # Another widget may set the axis kind (the track-map playback
+        # switches everything to distance): follow it.
+        signals.x_axis_changed.connect(self._on_external_axis_kind)
 
     # ------------------------------------------------------------------
     # Pages
@@ -1070,7 +1189,7 @@ class WorkbookTab(QWidget):
 
     @staticmethod
     def _find_legacy_user_file(name: str) -> Path | None:
-        """The file a pre-0.6 setting meant by the display name ``name``.
+        """The file a setting of version 0.5.2 or earlier meant by ``name``.
 
         Those versions stored ``Workbook.name`` and derived the file
         name from it with a lossy replacement, so "Suspensión" was saved
@@ -1163,6 +1282,8 @@ class WorkbookTab(QWidget):
         # Save button: append a bullet when there are unsaved changes.
         base = tr("Save")
         self._save_btn.setText(f"{base} •" if self._dirty else base)
+        # Only a workbook that lives in a file can be deleted.
+        self._delete_btn.setEnabled(self._origin.startswith(_USER_PREFIX))
 
     def _confirm_discard_if_dirty(self) -> bool:
         """Prompt the user before discarding unsaved workbook edits.
@@ -1274,6 +1395,34 @@ class WorkbookTab(QWidget):
         self._persist_active_workbook()
         return True
 
+    def _delete_workbook(self) -> None:
+        """Delete the active saved workbook (after asking) and show Default."""
+        path = self._origin_path()
+        if path is None:
+            return  # a template: nothing on disk
+        name = self._workbook.name
+        resp = QMessageBox.question(
+            self,
+            tr("Delete workbook"),
+            tr("Delete the saved workbook ‘{n}’? This cannot be undone.").format(n=name),
+        )
+        if resp != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            delete_user_workbook(path)
+        except Exception as exc:
+            QMessageBox.warning(
+                self,
+                tr("Delete workbook"),
+                tr("Could not delete the workbook: {err}").format(err=exc),
+            )
+            return
+        # Its stored splitter heights go with it.
+        self._settings().remove(self._sizes_group(self._origin))
+        self._activate_workbook(default_workbook(), _builtin_key("Default"))
+        self._reload_workbook_combo()
+        self._signals.status_message.emit(tr("Deleted workbook ‘{n}’.").format(n=name), 4000)
+
     def flush_on_close(self, event=None) -> bool:
         """Offer to save unsaved changes when the main window closes.
 
@@ -1362,9 +1511,14 @@ class WorkbookTab(QWidget):
         laps = self._ordered_loaded_laps()
         if laps:
             self._update_card(card, lambda: card.set_laps(laps))
-        if card.chart() is not None:
-            card.chart().cursor_moved.connect(self._signals.cursor_moved)
-            card.chart().cursor_left.connect(self._on_chart_cursor_left)
+        chart = card.chart()
+        if chart is not None:
+            chart.cursor_moved.connect(self._signals.cursor_moved)
+            chart.cursor_left.connect(self._on_chart_cursor_left)
+            chart.x_range_changed.connect(
+                lambda lo, hi, c=card: self._on_card_zoomed(c, float(lo), float(hi))
+            )
+            chart.zoom_reset.connect(lambda c=card: self._on_card_zoom_reset(c))
         return card
 
     def _update_card(self, card: _ComponentCard, update: Callable[[], None]) -> bool:
@@ -1480,13 +1634,218 @@ class WorkbookTab(QWidget):
         kind = self._axis_combo.itemData(index) or "distance"
         if kind == self._axis_kind:
             return
-        self._axis_kind = kind
-        for card in self._all_cards():
-            self._update_card(card, lambda c=card: c.set_axis_kind(kind))
+        self._apply_axis_kind(kind)
         self._signals.x_axis_changed.emit(kind)
         # The axis kind is a view preference, not part of the workbook:
         # it goes to the settings and does not mark the workbook dirty.
         self._settings().setValue(_SETTINGS_AXIS, kind)
+
+    def axis_kind(self) -> str:
+        """The x-axis kind in use: ``"distance"`` or ``"time"``.
+
+        Restored from the settings before anything listens on the bus,
+        so whoever owns the bus can read it here once the window is
+        wired and announce it.
+        """
+        return self._axis_kind
+
+    def _apply_axis_kind(self, kind: str) -> None:
+        self._axis_kind = kind
+        for card in self._all_cards():
+            self._update_card(card, lambda c=card: c.set_axis_kind(kind))
+
+    def _on_external_axis_kind(self, kind: str) -> None:
+        """The axis kind was set elsewhere on the bus: follow it.
+
+        Cursor positions on the bus are in the unit of that kind, so a
+        tab left on the other kind would put its crosshair in the wrong
+        place. The user's own choice is what is stored in the settings,
+        so a temporary switch (the track-map playback) is not kept.
+        """
+        if kind not in ("distance", "time") or kind == self._axis_kind:
+            return
+        self._axis_combo.blockSignals(True)
+        try:
+            self._axis_combo.setCurrentIndex(self._axis_combo.findData(kind))
+        finally:
+            self._axis_combo.blockSignals(False)
+        self._apply_axis_kind(kind)
+
+    # ------------------------------------------------------------------
+    # Zoom: link across a worksheet, reset
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _page_charts(page: _WorksheetPage | None) -> list[MultiChannelChart]:
+        if page is None:
+            return []
+        return [chart for chart in (card.chart() for card in page.cards) if chart is not None]
+
+    def _on_card_zoomed(self, card: _ComponentCard, lo: float, hi: float) -> None:
+        """The user zoomed or panned ``card``; with Link X its worksheet follows."""
+        if not self._link_x:
+            return
+        for chart in self._page_charts(self._page_of(card)):
+            if chart is not card.chart():
+                chart.set_x_range(lo, hi)
+
+    def _on_card_zoom_reset(self, card: _ComponentCard) -> None:
+        """The user double-clicked ``card``; with Link X its worksheet follows."""
+        if not self._link_x:
+            return
+        for chart in self._page_charts(self._page_of(card)):
+            if chart is not card.chart():
+                chart.reset_zoom()
+
+    def _align_page(self, page: _WorksheetPage, source: MultiChannelChart | None = None) -> None:
+        """Give every graph of ``page`` the x-range of ``source``.
+
+        ``source`` defaults to the active card's graph if it is on the
+        page, else the first graph.
+        """
+        charts = self._page_charts(page)
+        if source is None:
+            active = self._active_card.chart() if self._active_card is not None else None
+            source = active if any(active is chart for chart in charts) else None
+        if source is None and charts:
+            source = charts[0]
+        if source is None:
+            return
+        window = None if source.x_is_auto() else source.x_range()
+        for chart in charts:
+            if chart is source:
+                continue
+            if window is None:
+                chart.reset_zoom()
+            else:
+                chart.set_x_range(*window)
+
+    def _join_page_zoom(
+        self,
+        page: _WorksheetPage,
+        card: _ComponentCard,
+        *,
+        leaving: _ComponentCard | None = None,
+    ) -> None:
+        """With Link X, a card about to join ``page`` takes the page's zoom.
+
+        Only the newcomer changes. ``leaving`` is the card it replaces,
+        whose graph is not a reference for the others.
+        """
+        chart = card.chart()
+        if not self._link_x or chart is None:
+            return
+        gone = leaving.chart() if leaving is not None else None
+        for other in self._page_charts(page):
+            if other is chart or other is gone:
+                continue
+            window = None if other.x_is_auto() else other.x_range()
+            if window is not None:
+                chart.set_x_range(*window)
+            return
+
+    def _on_link_toggled(self, checked: bool) -> None:
+        self._link_x = bool(checked)
+        self._settings().setValue(_SETTINGS_LINK_X, self._link_x)
+        if self._link_x:
+            for page in self._pages():
+                self._align_page(page)
+
+    def _reset_zoom(self) -> None:
+        """Show the whole lap on every graph of the worksheet on screen."""
+        for chart in self._page_charts(self._current_page()):
+            chart.reset_zoom()
+
+    # ------------------------------------------------------------------
+    # Export of the active card
+    # ------------------------------------------------------------------
+
+    def export_active_card_png(self, path: str | Path) -> bool:
+        """Write an image of the active card to ``path``. True on success."""
+        card = self._active_card
+        if card is None:
+            return False
+        return bool(card.grab().save(str(path), "PNG"))
+
+    def export_active_card_csv(self, path: str | Path) -> int:
+        """Write the data the active card shows to ``path`` as CSV.
+
+        Returns the number of rows written; ``0`` means there was nothing
+        to export and no file was created.
+        """
+        card = self._active_card
+        if card is None:
+            return 0
+        frame = card.export_frame()
+        if frame.empty:
+            return 0
+        frame.to_csv(Path(path), index=False)
+        return len(frame)
+
+    def _export_path(self, card: _ComponentCard, suffix: str) -> str:
+        """Suggested file for an export: next to the first lap, named after the card."""
+        stem = Path(workbook_filename(card.component.title)).stem
+        folder = self._requested_paths[0].parent if self._requested_paths else Path()
+        return str(folder / f"{stem}{suffix}")
+
+    def _action_export_png(self) -> None:
+        card = self._active_card
+        if card is None:
+            QMessageBox.information(self, tr("Export"), tr("Select a component to export first."))
+            return
+        chosen, _filter = QFileDialog.getSaveFileName(
+            self,
+            tr("Export component as PNG"),
+            self._export_path(card, ".png"),
+            tr("PNG image (*.png)"),
+        )
+        if not chosen:
+            return
+        path = Path(chosen)
+        if path.suffix.lower() != ".png":
+            path = path.with_name(path.name + ".png")
+        if self.export_active_card_png(path):
+            self._signals.status_message.emit(
+                tr("Exported ‘{title}’ to {path}.").format(title=card.component.title, path=path),
+                5000,
+            )
+        else:
+            QMessageBox.warning(self, tr("Export"), tr("Could not write {path}.").format(path=path))
+
+    def _action_export_csv(self) -> None:
+        card = self._active_card
+        if card is None:
+            QMessageBox.information(self, tr("Export"), tr("Select a component to export first."))
+            return
+        if card.export_frame().empty:
+            QMessageBox.information(
+                self,
+                tr("Export"),
+                tr("Nothing to export: load a lap and give the component channels first."),
+            )
+            return
+        chosen, _filter = QFileDialog.getSaveFileName(
+            self,
+            tr("Export component data as CSV"),
+            self._export_path(card, ".csv"),
+            tr("CSV file (*.csv)"),
+        )
+        if not chosen:
+            return
+        path = Path(chosen)
+        if path.suffix.lower() != ".csv":
+            path = path.with_name(path.name + ".csv")
+        try:
+            self.export_active_card_csv(path)
+        except OSError as exc:
+            QMessageBox.warning(
+                self, tr("Export"), tr("Could not write {path}.").format(path=path) + f"\n{exc}"
+            )
+            return
+        self._signals.status_message.emit(
+            tr("Exported ‘{title}’ to {path}.").format(title=card.component.title, path=path),
+            5000,
+        )
 
     def _add_worksheet(self) -> None:
         name, ok = QInputDialog.getText(
@@ -1503,6 +1862,43 @@ class WorkbookTab(QWidget):
         index = self._ws_tabs.addTab(self._build_worksheet_page(ws), ws.title)
         self._ws_tabs.setCurrentIndex(index)
         self._mark_dirty()
+
+    def _rename_worksheet(self, index: int) -> None:
+        """Ask for a new title for the worksheet at tab ``index``."""
+        page = self._page_at(index)
+        if page is None:
+            return  # a double click on the empty part of the tab bar
+        text, ok = QInputDialog.getText(
+            self,
+            tr("Rename worksheet"),
+            tr("Worksheet name:"),
+            text=page.worksheet.title,
+        )
+        name = text.strip()
+        if not ok or not name or name == page.worksheet.title:
+            return
+        page.worksheet.title = name
+        self._ws_tabs.setTabText(index, name)
+        self._mark_dirty()
+
+    def _on_tab_bar_menu(self, pos) -> None:
+        tab_bar = self._ws_tabs.tabBar()
+        index = tab_bar.tabAt(pos)
+        if index < 0:
+            return
+        menu = QMenu(self)
+        rename = menu.addAction(tr("Rename worksheet\u2026"))
+        close = menu.addAction(tr("Close worksheet"))
+        chosen = self._popup(menu, tab_bar.mapToGlobal(pos))
+        if chosen is rename:
+            self._rename_worksheet(index)
+        elif chosen is close:
+            self._on_close_worksheet(index)
+
+    @staticmethod
+    def _popup(menu: QMenu, global_pos) -> QAction | None:
+        """Show ``menu`` and return the action picked (a seam for tests)."""
+        return menu.exec(global_pos)
 
     def _on_close_worksheet(self, index: int) -> None:
         page = self._page_at(index)
@@ -1578,6 +1974,7 @@ class WorkbookTab(QWidget):
         # Only the new card is built. It becomes the active one, so the
         # channels dock is ready to fill it.
         card = self._make_card(comp)
+        self._join_page_zoom(page, card)
         page.add_card(card)
         self._set_active_card(card)
         self._persist_or_clear_sizes(page)
@@ -1663,6 +2060,7 @@ class WorkbookTab(QWidget):
             # the same height. Nothing else on the worksheet changes.
             replacement = self._make_card(comp)
             was_active = card is self._active_card
+            self._join_page_zoom(page, replacement, leaving=card)
             page.replace_card(card, replacement)
             if was_active:
                 self._set_active_card(replacement)
@@ -1844,6 +2242,7 @@ class WorkbookTab(QWidget):
         self._loaded_laps = {p: lap for p, lap in self._loaded_laps.items() if p in wanted}
         if not self._requested_paths:
             self._caption.setText(tr("No laps selected"))
+            self._legend.set_laps([])
             self._push_laps_to_cards([])
             return
         missing = [p for p in self._requested_paths if p not in self._loaded_laps]
@@ -1884,6 +2283,7 @@ class WorkbookTab(QWidget):
         if laps:
             cols = list(laps[0].enriched.columns)
             self._signals.available_columns_changed.emit(cols)
+        self._legend.set_laps(laps)
         self._push_laps_to_cards(laps)
         if not laps:
             return

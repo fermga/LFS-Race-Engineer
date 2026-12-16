@@ -371,6 +371,14 @@ def save_user_workbook(workbook: Workbook, path: Path | None = None) -> Path:
     return target
 
 
+def delete_user_workbook(path: Path) -> None:
+    """Delete a saved workbook. Only files of the user dir can be deleted."""
+    path = Path(path)
+    if path.resolve().parent != user_workbooks_dir().resolve():
+        raise WorkbookError(f"{path.name} is not in the workbooks folder")
+    path.unlink()
+
+
 # ---------------------------------------------------------------------------
 # Built-in templates
 # ---------------------------------------------------------------------------
@@ -601,6 +609,7 @@ __all__ = [
     "builtin_template",
     "builtin_template_names",
     "default_workbook",
+    "delete_user_workbook",
     "is_builtin_template_name",
     "list_user_workbooks",
     "load_workbook",

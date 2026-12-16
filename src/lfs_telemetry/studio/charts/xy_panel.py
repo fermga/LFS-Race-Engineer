@@ -18,6 +18,7 @@ from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from ...telemetry import LapTelemetry, channel_info
 from ..theme import PANEL_COLOR, TEXT_COLOR, trace_color
+from .lap_legend import lap_display_name
 
 # A scatter needs far fewer points than a trace to show the shape of the
 # cloud, and every point is a separate symbol to paint: thin each lap to
@@ -88,6 +89,17 @@ class XYScatterPanel(QWidget):
                 continue
             out.append((lap, pd.DataFrame({x_col: xy[0], y_col: xy[1]})))
         return out
+
+    def frame(self) -> pd.DataFrame:
+        """Every plotted sample as a table: ``lap``, then the two channels."""
+        frames = []
+        for lap, xy in self.lap_frames():
+            index = next(i for i, candidate in enumerate(self._laps) if candidate is lap)
+            xy.insert(0, "lap", lap_display_name(lap, index))
+            frames.append(xy)
+        if not frames:
+            return pd.DataFrame(columns=["lap", *self._channels[:2]])
+        return pd.concat(frames, ignore_index=True)
 
     def point_counts(self) -> list[int]:
         """Number of points painted per scatter item (one item per lap)."""
