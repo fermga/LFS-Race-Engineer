@@ -1,0 +1,220 @@
+"""The capture session and its parts, fed by hand: no sockets, no event loop."""
+
+from __future__ import annotations
+
+import io
+import json
+
+from lfs_telemetry.capture import CaptureOptions, CaptureSession, LiveFeed, StatusReporter, Verdict
+from tests._capture_sim import Drive, feed, is_spx, make_sample, new_context
+from tests._fake_insim import is_lap, is_mci, is_npl, is_sta
+
+
+class Clock:
+    """A clock the test moves."""
+
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def _session(tmp_path, **options) -> tuple[CaptureSession, io.StringIO, Clock]:
+    out = io.StringIO()
+    clock = Clock()
+    session = CaptureSession(
+        CaptureOptions(output=tmp_path / "stint.csv", **options),
+        status=StatusReporter(out),
+        clock=clock,
+    )
+    return session, out, clock
+
+
+def _play(session: CaptureSession, drive: Drive, clock: Clock) -> list[Verdict]:
+    verdicts = []
+    for step in drive.steps:
+        if callable(step):
+            step()
+            continue
+        clock.now += drive.dt_ms / 1000.0
+        verdicts.append(session.handle_sample(step))
+    return verdicts
+
+
+# ---------------------------------------------------------------------------
+# Status reporting
+# ---------------------------------------------------------------------------
+
+
+def test_the_reporter_prints_the_line_and_tells_its_listeners():
+    out = io.StringIO()
+    status = StatusReporter(out)
+    seen = []
+    status.subscribe(lambda event, data: seen.append((event, data)))
+
+    status.say("armed: car moving", "armed", speed_ms=12.5)
+    status.debug("hb")
+
+    assert out.getvalue() == "[capture] armed: car moving\n[debug] hb\n"
+    assert seen == [("armed", {"speed_ms": 12.5})]
+
+
+def test_the_session_reports_its_events_by_name(tmp_path):
+    session, _out, clock = _session(tmp_path, wait_on_track=True)
+    events = []
+    session.status.subscribe(lambda event, data: events.append(event))
+    drive = Drive(ctx=new_context())
+    drive.wait(3)
+    drive.run(200)
+
+    verdicts = _play(session, drive, clock)
+
+    assert verdicts[:3] == [Verdict.WAITING] * 3
+    assert set(verdicts[3:]) == {Verdict.RECORDED}
+    assert events[:2] == ["armed", "tracking"]
+    assert session.armed
+
+
+def test_the_options_of_include_out_lap(tmp_path):
+    import argparse
+
+    args = argparse.Namespace(
+        output=tmp_path / "s.csv",
+        laps=0,
+        per_lap=True,
+        seconds=0.0,
+        include_out_lap=True,
+        warmup_laps=2,
+        trim_out_lap=True,
+    )
+
+    options = CaptureOptions.from_args(args)
+
+    assert options.wait_on_track and not options.trim_out_lap
+    assert options.warmup_laps == 0 and options.warmup_overridden
+    assert options.follows_laps and not options.use_laps
+
+
+# ---------------------------------------------------------------------------
+# The followed car
+# ---------------------------------------------------------------------------
+
+
+def test_the_capture_follows_the_viewed_car_when_the_view_changes(tmp_path):
+    session, out, clock = _session(tmp_path)
+    ctx = new_context(plid=1)
+    drive = Drive(ctx=ctx)
+    drive.run(50)
+    drive.packets(is_npl(2), is_sta(view_plid=2))
+    drive.run(50)
+
+    _play(session, drive, clock)
+
+    assert session.watch.plid == 2
+    assert "view_plid changed 1 -> 2 (lap_count=0); resyncing" in out.getvalue()
+
+
+def test_the_time_limit_and_progress_need_no_loop(tmp_path):
+    session, out, clock = _session(tmp_path)
+    drive = Drive(ctx=None)
+    drive.run(2000, lap_packet=False)
+
+    _play(session, drive, clock)
+    session.finish()
+
+    assert "[capture] 400 samples\n" in out.getvalue()
+    assert (tmp_path / "stint.csv").exists()
+
+
+# ---------------------------------------------------------------------------
+# The live feed
+# ---------------------------------------------------------------------------
+
+
+def test_the_feed_publishes_ten_times_a_second_at_most(tmp_path):
+    feed_ = LiveFeed(tmp_path / "live.json", StatusReporter(io.StringIO()))
+    ctx = new_context()
+    sample = make_sample(1000, ctx=ctx)
+
+    written = [
+        feed_.publish(sample, ctx, armed=True, samples_count=1, now=now)
+        for now in (50.0, 50.05, 50.09, 50.1, 50.15, 50.2)
+    ]
+
+    assert written == [True, False, False, True, False, True]
+    assert json.loads((tmp_path / "live.json").read_text(encoding="utf-8"))["ts"] == 50.2
+
+
+def test_without_a_live_file_nothing_is_published(tmp_path):
+    feed_ = LiveFeed(None, StatusReporter(io.StringIO()))
+
+    assert feed_.publish(make_sample(0), None, armed=True, samples_count=1, now=9.0) is False
+
+
+def test_the_lap_clock_starts_when_the_car_is_armed(tmp_path):
+    feed_ = LiveFeed(tmp_path / "live.json", StatusReporter(io.StringIO()))
+    ctx = new_context()
+
+    feed_.on_armed(make_sample(5_000, ctx=ctx), now=1.0)
+    snap = feed_.snapshot(make_sample(7_500, ctx=ctx), ctx, armed=True, samples_count=1, now=3.5)
+
+    assert snap["current_lap_ms"] == 2_500
+
+
+def test_the_lap_clock_falls_back_to_the_wall_clock_without_outgauge(tmp_path):
+    feed_ = LiveFeed(tmp_path / "live.json", StatusReporter(io.StringIO()))
+    ctx = new_context()
+    no_gauge = make_sample(9_000, ctx=ctx)
+    no_gauge.outgauge = None
+
+    feed_.on_lap_completed(no_gauge, 60_000, now=10.0)
+    snap = feed_.snapshot(no_gauge, ctx, armed=True, samples_count=1, now=12.25)
+
+    assert snap["current_lap_ms"] == 2_250
+    assert snap["view_rpm"] is None and snap["view_fuel_pct"] is None
+
+
+def test_the_delta_to_the_best_lap_comes_from_the_node_table(tmp_path):
+    feed_ = LiveFeed(tmp_path / "live.json", StatusReporter(io.StringIO()))
+    ctx = new_context()
+    feed(ctx, is_mci(1))  # the car is at node 11
+
+    feed_.on_armed(make_sample(0, ctx=ctx), now=0.0)
+    feed_.snapshot(make_sample(4_000, ctx=ctx), ctx, armed=True, samples_count=1, now=4.0)
+    feed(ctx, is_lap(1, ltime=60_000))
+    feed_.on_lap_completed(make_sample(60_000, ctx=ctx), 60_000, now=60.0)
+    snap = feed_.snapshot(make_sample(64_500, ctx=ctx), ctx, armed=True, samples_count=2, now=64.5)
+
+    # The best lap passed node 11 after 4.0 s; this one is there after 4.5 s.
+    assert snap["delta_vs_best_ms"] == 500
+    assert snap["best_lap_ms"] == 60_000
+
+
+def test_a_restart_voids_the_lap_in_progress(tmp_path):
+    feed_ = LiveFeed(tmp_path / "live.json", StatusReporter(io.StringIO()))
+    ctx = new_context()
+    feed_.on_armed(make_sample(0, ctx=ctx), now=0.0)
+    feed(ctx, is_spx(1, 1, 20_000))
+    feed_.snapshot(make_sample(21_000, ctx=ctx), ctx, armed=True, samples_count=1, now=21.0)
+
+    feed_.on_counter_reset()
+    snap = feed_.snapshot(make_sample(22_000, ctx=ctx), ctx, armed=True, samples_count=2, now=22.0)
+
+    assert snap["current_lap_ms"] is None
+    assert snap["predicted_lap_ms"] is None
+
+
+def test_a_track_without_a_node_table_still_gives_a_snapshot(tmp_path, monkeypatch):
+    from lfs_telemetry.capture import live_feed
+
+    def broken(track):
+        raise OSError("no such file")
+
+    monkeypatch.setattr(live_feed, "load_node_distances", broken)
+    out = io.StringIO()
+    feed_ = LiveFeed(tmp_path / "live.json", StatusReporter(out))
+    ctx = new_context()
+
+    assert feed_.publish(make_sample(0, ctx=ctx), ctx, armed=True, samples_count=1, now=5.0)
+    assert "racing-line load failed for BL1: OSError: no such file" in out.getvalue()

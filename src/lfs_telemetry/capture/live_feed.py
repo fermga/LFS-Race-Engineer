@@ -1,0 +1,285 @@
+"""The live side of a capture: lap clock, delta, prediction, fuel, snapshot.
+
+:class:`LiveFeed` is told what the session sees (the car armed, a lap
+completed, the lap count reset) and, about ten times a second, turns the
+newest sample and the InSim context into the snapshot the overlay reads
+(:mod:`lfs_telemetry.telemetry.live_publisher`).
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from ..telemetry import live_publisher
+from ..telemetry.fuel_tracker import FuelTracker
+from ..telemetry.live import TelemetrySample
+from ..telemetry.node_delta import NodeDeltaTracker
+from ..telemetry.predict import SplitPredictor
+from ..telemetry.protocol.insim import RaceContext
+from ..telemetry.protocol.packets import DL_PITSPEED, WHEEL_ORDER
+from ..telemetry.track.loader import load_node_distances
+from .status import StatusReporter
+
+#: Seconds between two snapshots.
+PUBLISH_INTERVAL_S = 0.1
+
+
+def _speed_ms(sample: TelemetrySample) -> float | None:
+    if sample.outsim is None:
+        return None
+    vx, vy, vz = sample.outsim.vel
+    return float((vx * vx + vy * vy + vz * vz) ** 0.5)
+
+
+class LiveFeed:
+    """Keeps the per-lap trackers and publishes the live snapshot.
+
+    ``live_file`` is where the snapshot goes; with ``None`` nothing is
+    published, but the trackers still follow the laps.
+    """
+
+    def __init__(self, live_file: Path | None, status: StatusReporter) -> None:
+        self.live_file = live_file
+        self.status = status
+        self.node_delta = NodeDeltaTracker()
+        self.split_predictor = SplitPredictor(n_splits=3)
+        self.fuel = FuelTracker(window=3)
+        # LFS's own clock (OutGauge time_ms) when the lap in progress began.
+        # Preferred over the wall clock: it has neither the jitter of the
+        # InSim connection nor the latency of the event loop.
+        self._lap_start_og_ms: int | None = None
+        # Wall-clock fallback for a capture without OutGauge.
+        self._lap_started_at: float | None = None
+        self._last_publish_at = 0.0
+        self._last_split_seen = 0
+        # Distance from the finish line of each path node of the track, so
+        # that gaps are measured along the track and not in a straight line.
+        self._track: str | None = None
+        self._node_to_s_m: list[float] = []
+        self._track_length_m = 0.0
+
+    # -- what the session tells -------------------------------------------
+
+    def on_armed(self, sample: TelemetrySample, now: float) -> None:
+        """Recording starts: the lap clock starts with it.
+
+        Without this the clock would be unknown until the first IS_LAP, no
+        node would be recorded during the first lap and the delta would
+        only work from the third lap on.
+        """
+        og = sample.outgauge
+        if og is not None and self._lap_start_og_ms is None:
+            self._lap_start_og_ms = int(og.time_ms)
+            self._lap_started_at = now
+
+    def on_counter_reset(self) -> None:
+        """The lap count went back (a restart): the lap in progress is void."""
+        self._lap_started_at = None
+        self._lap_start_og_ms = None
+        self._reset_lap()
+
+    def on_lap_completed(self, sample: TelemetrySample, lap_ms: int | None, now: float) -> None:
+        """The followed car completed a lap with the time ``lap_ms``."""
+        self._lap_started_at = now
+        og = sample.outgauge
+        self._lap_start_og_ms = int(og.time_ms) if og is not None else None
+        if lap_ms is None:
+            self._reset_lap()
+            return
+        self.node_delta.complete_lap(int(lap_ms))
+        self.split_predictor.observe_lap(int(lap_ms))
+        if og is not None:
+            self.fuel.observe_lap(og.fuel * 100.0)
+        self._last_split_seen = 0
+
+    def _reset_lap(self) -> None:
+        self.node_delta.reset_lap()
+        self.split_predictor.reset_lap()
+        self._last_split_seen = 0
+
+    # -- publishing -------------------------------------------------------
+
+    def publish(
+        self,
+        sample: TelemetrySample,
+        ctx: RaceContext | None,
+        *,
+        armed: bool,
+        samples_count: int,
+        now: float,
+    ) -> bool:
+        """Write a snapshot if one is due; return whether one was written."""
+        if self.live_file is None or now - self._last_publish_at < PUBLISH_INTERVAL_S:
+            return False
+        self._last_publish_at = now
+        self._refresh_track(ctx.track if ctx is not None else None)
+        try:
+            snap = self.snapshot(sample, ctx, armed=armed, samples_count=samples_count, now=now)
+            live_publisher.write_snapshot_atomic(self.live_file, snap)
+        except Exception as exc:
+            self.status.say(
+                f"live snapshot write failed: {type(exc).__name__}: {exc}", "live_write_failed"
+            )
+            return False
+        return True
+
+    def snapshot(
+        self,
+        sample: TelemetrySample,
+        ctx: RaceContext | None,
+        *,
+        armed: bool,
+        samples_count: int,
+        now: float,
+    ) -> dict[str, Any]:
+        """The snapshot for ``sample``; also feeds the trackers with it."""
+        lap_ms = self._current_lap_ms(sample, ctx, now)
+        delta_ms, speed_delta, ghost_node = self._node_delta(ctx, lap_ms)
+        predicted_ms, spb_ms = self._prediction(ctx, lap_ms)
+        og = sample.outgauge
+        fuel_pct = og.fuel * 100.0 if og is not None else None
+        self.fuel.observe_fuel(fuel_pct)
+        return live_publisher.build_snapshot(
+            ctx,
+            armed=armed,
+            samples_count=samples_count,
+            current_lap_ms=lap_ms,
+            monotonic_ts=now,
+            delta_to_best_ms=delta_ms,
+            predicted_lap_ms=predicted_ms,
+            spb_ms=spb_ms,
+            fuel_laps_remaining=self.fuel.laps_remaining(fuel_pct),
+            fuel_burn_pct_per_lap=self.fuel.avg_burn_pct_per_lap,
+            ghost_node=ghost_node,
+            speed_delta_ms_vs_best=speed_delta,
+            node_to_s_m=self._node_to_s_m,
+            track_length_m=self._track_length_m,
+            **self._sample_values(sample),
+        )
+
+    def _refresh_track(self, track: str | None) -> None:
+        """Load the node distances of ``track`` the first time it is seen."""
+        if not track or track == self._track:
+            return
+        self._track = track
+        self._node_to_s_m = []
+        self._track_length_m = 0.0
+        try:
+            # The table is indexed by raw node id; the length is the real
+            # lap length, closing segment included.
+            table = load_node_distances(track)
+        except Exception as exc:
+            self.status.say(
+                f"racing-line load failed for {track}: {type(exc).__name__}: {exc}",
+                "racing_line_failed",
+                track=track,
+            )
+            return
+        if table is not None:
+            self._node_to_s_m = list(table.s_m)
+            self._track_length_m = table.lap_length_m
+
+    def _current_lap_ms(
+        self, sample: TelemetrySample, ctx: RaceContext | None, now: float
+    ) -> int | None:
+        """Time into the lap in progress, or ``None`` when it is not known."""
+        if ctx is None or ctx.view_player_id is None:
+            return None
+        og = sample.outgauge
+        if self._lap_start_og_ms is not None and og is not None:
+            # LFS's clock is an unsigned 32-bit count of milliseconds.
+            return int(og.time_ms - self._lap_start_og_ms) & 0xFFFFFFFF
+        if self._lap_started_at is not None:
+            return int((now - self._lap_started_at) * 1000.0)
+        return None
+
+    def _node_delta(
+        self, ctx: RaceContext | None, lap_ms: int | None
+    ) -> tuple[int | None, float | None, int | None]:
+        """Delta to the best lap, speed delta and ghost node at the car's node."""
+        if lap_ms is None or ctx is None or ctx.last_mci is None or ctx.view_player_id is None:
+            return None, None, None
+        plid = ctx.view_player_id
+        car = next((c for c in ctx.last_mci.cars if c.player_id == plid), None)
+        if car is None:
+            return None, None, None
+        speed = float(car.speed_ms)
+        self.node_delta.record(node=car.node, elapsed_ms=lap_ms, speed_ms=speed)
+        return (
+            self.node_delta.delta_ms(node=car.node, elapsed_ms=lap_ms),
+            self.node_delta.speed_delta_ms(node=car.node, speed_ms=speed),
+            self.node_delta.ghost_node_at(elapsed_ms=lap_ms),
+        )
+
+    def _prediction(
+        self, ctx: RaceContext | None, lap_ms: int | None
+    ) -> tuple[int | None, int | None]:
+        """Predicted lap time and sum of best segments, from the IS_SPX seen."""
+        if ctx is None or ctx.view_player_id is None:
+            return None, None
+        splits = ctx.last_split_ms.get(ctx.view_player_id, {})
+        newest = max(splits) if splits else 0
+        if newest > self._last_split_seen:
+            for index in range(self._last_split_seen + 1, newest + 1):
+                if index in splits:
+                    self.split_predictor.observe_split(index, splits[index])
+            self._last_split_seen = newest
+        predicted = None
+        if lap_ms is not None:
+            predicted = self.split_predictor.predicted_lap_ms(
+                elapsed_ms=lap_ms, last_split_idx=self._last_split_seen
+            )
+        return predicted, self.split_predictor.spb_ms()
+
+    @staticmethod
+    def _sample_values(sample: TelemetrySample) -> dict[str, Any]:
+        """The ``last_sample_*`` arguments of the snapshot for ``sample``."""
+        og = sample.outgauge
+        values: dict[str, Any] = {"last_sample_speed_ms": _speed_ms(sample)}
+        clutch: float | None = None
+        if og is not None:
+            clutch = og.clutch
+            values.update(
+                last_sample_rpm=og.rpm,
+                last_sample_gear=og.gear,
+                last_sample_fuel_pct=og.fuel * 100.0,
+                last_sample_throttle=og.throttle,
+                last_sample_brake=og.brake,
+                last_sample_pit_limiter=bool(og.show_lights & DL_PITSPEED),
+            )
+        if sample.outsim is not None:
+            ax, ay, _az = sample.outsim.accel
+            values.update(last_sample_accel_lat_ms2=float(ax), last_sample_accel_lon_ms2=float(ay))
+        os2 = sample.outsim2
+        if os2 is not None:
+            # The extended packet has the real pedal positions.
+            if os2.handbrake is not None:
+                values["last_sample_handbrake"] = float(os2.handbrake)
+            if os2.clutch is not None:
+                clutch = float(os2.clutch)
+            if os2.wheels:
+                values.update(LiveFeed._wheel_values(os2.wheels))
+        values["last_sample_clutch"] = clutch
+        return values
+
+    @staticmethod
+    def _wheel_values(wheels: list[Any]) -> dict[str, Any]:
+        return {
+            "last_sample_max_slip": max(w.slip_fraction for w in wheels),
+            "last_sample_max_slip_ratio": max(abs(w.slip_ratio) for w in wheels),
+            "last_sample_tyres": [
+                {
+                    "corner": corner,
+                    "temp_c": float(w.air_temp_c),
+                    "slip_frac": float(w.slip_fraction),
+                    "slip_ratio": float(w.slip_ratio),
+                    "load_n": float(w.vertical_load_n),
+                    "tan_slip": float(w.tan_slip_angle),
+                    "fx_n": float(w.x_force_n),
+                    "fy_n": float(w.y_force_n),
+                    "touching": bool(w.touching),
+                }
+                for corner, w in zip(WHEEL_ORDER, wheels, strict=True)
+            ],
+        }

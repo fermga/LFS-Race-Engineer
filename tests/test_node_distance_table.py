@@ -254,9 +254,9 @@ def test_gap_on_track_wraps_at_the_finish_line_not_at_node_zero(ring):
 
 
 def test_capture_uses_the_shared_loader():
-    from lfs_telemetry.cli import capture
+    from lfs_telemetry.capture import live_feed
 
-    assert capture.load_node_distances is load_node_distances
+    assert live_feed.load_node_distances is load_node_distances
 
 
 # ---------------------------------------------------------------------------

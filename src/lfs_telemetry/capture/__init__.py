@@ -1,0 +1,27 @@
+"""The capture session: from the live sample stream to files and a live snapshot.
+
+The ``capture`` command (:mod:`lfs_telemetry.cli.capture`) opens the
+connections and hands every fused sample to a :class:`CaptureSession`. The
+session is built from parts that work without sockets, so each can be
+tested by feeding it samples:
+
+* :mod:`.status` says what happens (the progress lines of the command);
+* :mod:`.laps` follows the viewed car and decides which laps are recorded;
+* :mod:`.store` keeps the samples and writes the CSV files;
+* :mod:`.live_feed` keeps the lap clock, the delta, the prediction and the
+  fuel estimate, and publishes the live snapshot for the overlay.
+"""
+
+from __future__ import annotations
+
+from .live_feed import LiveFeed
+from .session import CaptureOptions, CaptureSession, Verdict
+from .status import StatusReporter
+
+__all__ = [
+    "CaptureOptions",
+    "CaptureSession",
+    "LiveFeed",
+    "StatusReporter",
+    "Verdict",
+]
