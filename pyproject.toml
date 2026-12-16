@@ -167,7 +167,6 @@ module = [
     "lfs_telemetry.studio.widgets._format",
     "lfs_telemetry.studio.widgets.captures_dock",
     "lfs_telemetry.studio.widgets.channels_dock",
-    "lfs_telemetry.studio.widgets.charts_dock",
     "lfs_telemetry.studio.widgets.help_dialog",
     "lfs_telemetry.studio.widgets.lfs_config_dialog",
     "lfs_telemetry.studio.widgets.live_modules._base",

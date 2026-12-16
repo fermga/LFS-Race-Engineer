@@ -59,8 +59,10 @@ DEFAULT_CHANNELS: tuple[str, ...] = (
 
 # Pre-canned analytical channel groups for one-click engineering views.
 FRICTION_CIRCLE_CHANNELS: tuple[str, ...] = (
-    "accel_x",
-    "accel_y",
+    # Car-frame accelerations: the raw accel_x / accel_y are components in
+    # the axes of the map and say nothing about braking or cornering.
+    "accel_long_mps2",
+    "accel_lat_mps2",
     "friction_use_FL",
     "friction_use_FR",
     "friction_use_RL",

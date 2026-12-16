@@ -161,13 +161,13 @@ def test_a_tick_is_appended_and_an_untick_removed(bus, dock, emitted):
 
 def test_channels_the_tree_cannot_show_survive_an_edit(bus, dock, emitted):
     # One channel missing from the lap, one unknown to the registry.
-    assert "eng_temp_c" not in CHANNELS
-    bus.available_columns_changed.emit(["throttle", "brake", "eng_temp_c"])
-    bus.channels_requested.emit(["wheel_FL_air_temp_c", "eng_temp_c", "throttle"])
+    assert "custom_column" not in CHANNELS
+    bus.available_columns_changed.emit(["throttle", "brake", "custom_column"])
+    bus.channels_requested.emit(["wheel_FL_air_temp_c", "custom_column", "throttle"])
 
     _tick(dock, "brake")
 
-    assert emitted == [["wheel_FL_air_temp_c", "eng_temp_c", "throttle", "brake"]]
+    assert emitted == [["wheel_FL_air_temp_c", "custom_column", "throttle", "brake"]]
     # The status line counts the channel the tree has no row for.
     assert dock._status.text() == tr(
         "{n} / {max} channels selected ({hidden} not in this list)."

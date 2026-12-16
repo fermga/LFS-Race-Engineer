@@ -614,17 +614,17 @@ def test_editing_the_gg_card_keeps_it_an_xy_component(tab, monkeypatch):
     from PySide6.QtWidgets import QDialog
 
     card = next(c for c in all_cards(tab) if c.component.type == "xy")
-    assert card.component.channels == ["accel_y", "accel_x"]
+    assert card.component.channels == ["accel_lat_mps2", "accel_long_mps2"]
 
-    dlg = _ComponentEditorDialog(card.component, ["accel_x", "accel_y", "speed_ms"])
+    dlg = _ComponentEditorDialog(card.component, ["accel_long_mps2", "accel_lat_mps2", "speed_ms"])
     assert dlg.type == "xy"
-    assert dlg.channels == ["accel_y", "accel_x"]  # X first, as in the card
+    assert dlg.channels == ["accel_lat_mps2", "accel_long_mps2"]  # X first, as in the card
 
     # Pressing OK without touching anything must change nothing.
     monkeypatch.setattr(_ComponentEditorDialog, "exec", lambda _self: QDialog.DialogCode.Accepted)
     tab._on_card_edit(card)
     assert card.component.type == "xy"
-    assert card.component.channels == ["accel_y", "accel_x"]
+    assert card.component.channels == ["accel_lat_mps2", "accel_long_mps2"]
     assert any(c is card for c in all_cards(tab)), "same type: the card is not rebuilt"
 
 
@@ -1112,7 +1112,7 @@ def test_export_csv_of_a_bar_and_of_an_xy_card(shown_tab, tmp_path):
     tab._set_active_card(xy)
     assert tab.export_active_card_csv(tmp_path / "xy.csv") == 1200
     points = pd.read_csv(tmp_path / "xy.csv")
-    assert list(points.columns) == ["lap", "accel_y", "accel_x"]
+    assert list(points.columns) == ["lap", "accel_lat_mps2", "accel_long_mps2"]
 
 
 def test_the_export_buttons_ask_for_a_file_and_complete_its_name(shown_tab, tmp_path, monkeypatch):

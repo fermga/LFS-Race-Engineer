@@ -505,14 +505,14 @@ def _chassis() -> Worksheet:
         components=[
             _graph(
                 "Long. + Lat. acceleration",
-                ["accel_x", "accel_y"],
+                ["accel_long_mps2", "accel_lat_mps2"],
             ),
             _graph(
                 "Yaw rate vs Steer",
                 ["yaw_rate_rads", "input_steer"],
                 normalize=True,
             ),
-            _xy("G-G diagram", x="accel_y", y="accel_x"),
+            _xy("G-G diagram", x="accel_lat_mps2", y="accel_long_mps2"),
         ],
     )
 
