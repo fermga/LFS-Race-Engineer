@@ -52,9 +52,57 @@ logger = logging.getLogger(__name__)
 CORNERS: tuple[str, ...] = WHEEL_ORDER_CANON
 
 
-# Per-car physical defaults indexed by LFS short car name.
-# weight_dist_front comes from official LFS car data sheets; cg_height is a
-# best-effort estimate. Mass values are unladen + driver (~75 kg).
+# ---------------------------------------------------------------------------
+# Stock cars
+# ---------------------------------------------------------------------------
+
+#: Mass of the LFS driver, added to the published mass of each car. LFS
+#: gives the driver 70 kg: the header of a real LX4 lap (RAF, "mass: kg
+#: including driver") says 583.6 kg for a 499 kg car with half of its 40 l
+#: tank, and the wheel loads of a real XFG capture with half a tank add up
+#: to 1029 kg for a 942 kg car; both are the published mass + 70 kg + fuel.
+DRIVER_MASS_KG: float = 70.0
+
+#: "Total Mass" of each of the 20 LFS cars as published on its official
+#: page, https://www.lfs.net/cars/<CODE> (read on 2026-12-16). It is the
+#: car alone: no driver and no fuel (see :data:`DRIVER_MASS_KG`).
+STOCK_KERB_MASS_KG: dict[str, float] = {
+    "UF1": 600.0,
+    "XFG": 942.0,
+    "XRG": 1150.0,
+    "LX4": 499.0,
+    "LX6": 539.0,
+    "RB4": 1210.0,
+    "FXO": 1136.0,
+    "XRT": 1223.0,
+    "RAC": 800.0,
+    "FZ5": 1380.0,
+    "UFR": 600.0,
+    "XFR": 840.0,
+    "FXR": 1100.0,
+    "XRR": 1100.0,
+    "FZR": 1100.0,
+    "MRT": 221.0,
+    "FBM": 465.0,
+    "FOX": 490.0,
+    "FO8": 600.0,
+    "BF1": 530.0,
+}
+
+# Built-in values of the 20 LFS cars, by car code (the first of the layers
+# described in :func:`resolve_car_spec`).
+#
+# * ``mass_kg`` is not written here: it is the published mass plus the
+#   driver, set right below the table from :data:`STOCK_KERB_MASS_KG`. Fuel
+#   is not included (half a tank is 10 to 25 kg, 1 to 3 %).
+# * ``driven`` is the drivetrain of the official page.
+# * ``weight_dist_front`` is an estimate for the car *with its driver*,
+#   which is what the load-transfer channels need. The official page gives
+#   the distribution of the empty car, and the driver moves it by up to 4
+#   points either way (XFG: 56.9 % published, 60.7 % measured on a real
+#   capture; LX4: 46.0 % published, about 42 % measured).
+# * wheelbase, track widths and ``cg_height_m`` are estimates. A
+#   ``CAR_info.bin`` exported by LFS replaces them with the real ones.
 #
 # mu_lat / mu_long are *peak* tyre coefficients used by the quasi-static
 # racing-line model. They are conservative defaults derived from category:
@@ -62,12 +110,10 @@ CORNERS: tuple[str, ...] = WHEEL_ORDER_CANON
 #   - sport / road super   : ~1.10 / 1.00
 #   - GTR (slicks + aero)  : ~1.30 / 1.20
 #   - Formula (slicks+wing): ~1.45-1.70 / 1.25-1.45
-# Real values vary with setup, fuel and tyre wear; use ``calibrate.py`` to
-# refine them from telemetry per car/track.
+# Real values vary with setup, fuel and tyre wear.
 _CAR_SPECS: dict[str, dict[str, float | str]] = {
     # ---- Road / street ----
     "UF1": {
-        "mass_kg": 725.0,
         "wheelbase_m": 2.13,
         "track_front_m": 1.30,
         "track_rear_m": 1.30,
@@ -78,7 +124,6 @@ _CAR_SPECS: dict[str, dict[str, float | str]] = {
         "mu_long": 0.90,
     },
     "XFG": {
-        "mass_kg": 975.0,
         "wheelbase_m": 2.43,
         "track_front_m": 1.40,
         "track_rear_m": 1.40,
@@ -89,7 +134,6 @@ _CAR_SPECS: dict[str, dict[str, float | str]] = {
         "mu_long": 0.95,
     },
     "XRG": {
-        "mass_kg": 1100.0,
         "wheelbase_m": 2.55,
         "track_front_m": 1.42,
         "track_rear_m": 1.42,
@@ -100,7 +144,6 @@ _CAR_SPECS: dict[str, dict[str, float | str]] = {
         "mu_long": 0.95,
     },
     "LX4": {
-        "mass_kg": 620.0,
         "wheelbase_m": 2.30,
         "track_front_m": 1.45,
         "track_rear_m": 1.40,
@@ -111,7 +154,6 @@ _CAR_SPECS: dict[str, dict[str, float | str]] = {
         "mu_long": 1.00,
     },
     "LX6": {
-        "mass_kg": 665.0,
         "wheelbase_m": 2.30,
         "track_front_m": 1.45,
         "track_rear_m": 1.40,
@@ -122,7 +164,6 @@ _CAR_SPECS: dict[str, dict[str, float | str]] = {
         "mu_long": 1.05,
     },
     "RB4": {
-        "mass_kg": 1180.0,
         "wheelbase_m": 2.50,
         "track_front_m": 1.46,
         "track_rear_m": 1.46,
@@ -133,7 +174,6 @@ _CAR_SPECS: dict[str, dict[str, float | str]] = {
         "mu_long": 1.00,
     },
     "FXO": {
-        "mass_kg": 1180.0,
         "wheelbase_m": 2.55,
         "track_front_m": 1.48,
         "track_rear_m": 1.48,
@@ -144,7 +184,6 @@ _CAR_SPECS: dict[str, dict[str, float | str]] = {
         "mu_long": 1.00,
     },
     "XRT": {
-        "mass_kg": 1200.0,
         "wheelbase_m": 2.55,
         "track_front_m": 1.46,
         "track_rear_m": 1.46,
@@ -155,7 +194,6 @@ _CAR_SPECS: dict[str, dict[str, float | str]] = {
         "mu_long": 1.00,
     },
     "RAC": {
-        "mass_kg": 840.0,
         "wheelbase_m": 2.36,
         "track_front_m": 1.45,
         "track_rear_m": 1.42,
@@ -166,18 +204,6 @@ _CAR_SPECS: dict[str, dict[str, float | str]] = {
         "mu_long": 1.05,
     },
     "FZ5": {
-        "mass_kg": 1380.0,
-        "wheelbase_m": 2.27,
-        "track_front_m": 1.50,
-        "track_rear_m": 1.55,
-        "cg_height_m": 0.45,
-        "weight_dist_front": 0.40,
-        "driven": "RWD",
-        "mu_lat": 1.10,
-        "mu_long": 1.00,
-    },
-    "FZ50": {
-        "mass_kg": 1380.0,
         "wheelbase_m": 2.27,
         "track_front_m": 1.50,
         "track_rear_m": 1.55,
@@ -189,7 +215,6 @@ _CAR_SPECS: dict[str, dict[str, float | str]] = {
     },
     # ---- GTR (slicks + aero) ----
     "UFR": {
-        "mass_kg": 720.0,
         "wheelbase_m": 2.13,
         "track_front_m": 1.40,
         "track_rear_m": 1.40,
@@ -200,7 +225,6 @@ _CAR_SPECS: dict[str, dict[str, float | str]] = {
         "mu_long": 1.20,
     },
     "XFR": {
-        "mass_kg": 950.0,
         "wheelbase_m": 2.43,
         "track_front_m": 1.50,
         "track_rear_m": 1.50,
@@ -211,7 +235,6 @@ _CAR_SPECS: dict[str, dict[str, float | str]] = {
         "mu_long": 1.20,
     },
     "FXR": {
-        "mass_kg": 1180.0,
         "wheelbase_m": 2.55,
         "track_front_m": 1.55,
         "track_rear_m": 1.55,
@@ -223,7 +246,6 @@ _CAR_SPECS: dict[str, dict[str, float | str]] = {
         "mu_lat_aero_k": 5e-5,
     },
     "XRR": {
-        "mass_kg": 1180.0,
         "wheelbase_m": 2.55,
         "track_front_m": 1.55,
         "track_rear_m": 1.55,
@@ -235,7 +257,6 @@ _CAR_SPECS: dict[str, dict[str, float | str]] = {
         "mu_lat_aero_k": 5e-5,
     },
     "FZR": {
-        "mass_kg": 1180.0,
         "wheelbase_m": 2.27,
         "track_front_m": 1.55,
         "track_rear_m": 1.60,
@@ -247,10 +268,7 @@ _CAR_SPECS: dict[str, dict[str, float | str]] = {
         "mu_lat_aero_k": 5e-5,
     },
     # ---- Formula / single-seater ----
-    # FBM mass tuned from live LFS telemetry (~5400 N rest sum incl. ~50% fuel,
-    # 75 kg driver). LFS spec sheet: 455 kg dry, ~140 hp 1.2L turbo, RWD.
     "FBM": {
-        "mass_kg": 545.0,
         "wheelbase_m": 2.59,
         "track_front_m": 1.42,
         "track_rear_m": 1.36,
@@ -261,7 +279,6 @@ _CAR_SPECS: dict[str, dict[str, float | str]] = {
         "mu_long": 1.20,
     },
     "MRT": {
-        "mass_kg": 235.0,
         "wheelbase_m": 1.75,
         "track_front_m": 1.30,
         "track_rear_m": 1.30,
@@ -272,7 +289,6 @@ _CAR_SPECS: dict[str, dict[str, float | str]] = {
         "mu_long": 1.10,
     },
     "FOX": {
-        "mass_kg": 600.0,
         "wheelbase_m": 2.55,
         "track_front_m": 1.50,
         "track_rear_m": 1.40,
@@ -284,7 +300,6 @@ _CAR_SPECS: dict[str, dict[str, float | str]] = {
         "mu_lat_aero_k": 1e-4,
     },
     "FO8": {
-        "mass_kg": 640.0,
         "wheelbase_m": 2.80,
         "track_front_m": 1.65,
         "track_rear_m": 1.55,
@@ -296,7 +311,6 @@ _CAR_SPECS: dict[str, dict[str, float | str]] = {
         "mu_lat_aero_k": 1.5e-4,
     },
     "BF1": {
-        "mass_kg": 605.0,
         "wheelbase_m": 3.10,
         "track_front_m": 1.80,
         "track_rear_m": 1.55,
@@ -308,6 +322,9 @@ _CAR_SPECS: dict[str, dict[str, float | str]] = {
         "mu_lat_aero_k": 2.5e-4,
     },
 }
+# The one rule for the stock masses: published mass + driver.
+for _code, _kerb_kg in STOCK_KERB_MASS_KG.items():
+    _CAR_SPECS[_code]["mass_kg"] = _kerb_kg + DRIVER_MASS_KG
 
 
 @dataclass(slots=True, frozen=True)
@@ -319,7 +336,7 @@ class CarSpec:
     :func:`resolve_car_spec` for where the values of a known car come from.
     """
 
-    mass_kg: float = 600.0  # the car with its driver
+    mass_kg: float = 600.0  # the car with its driver (stock table: published mass + 70 kg)
     wheelbase_m: float = 2.55
     track_front_m: float = 1.50
     track_rear_m: float = 1.40

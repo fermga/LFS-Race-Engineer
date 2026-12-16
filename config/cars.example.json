@@ -1,0 +1,51 @@
+{
+  "_about": [
+    "Example of a car data file for LFS Race Engineer.",
+    "The application does NOT read this copy. Yours is cars.json in the data folder:",
+    "  Windows  %LOCALAPPDATA%\\LFS Race Engineer\\cars.json",
+    "  Linux    ~/.local/share/lfs-race-engineer/cars.json",
+    "  macOS    ~/Library/Application Support/LFS Race Engineer/cars.json",
+    "Copy this file there under the name cars.json and keep only the cars you need.",
+    "",
+    "Each key under \"cars\" is a car id exactly as LFS reports it: XFG, FBM... or the",
+    "six-character id of a mod. Upper or lower case does not matter. A key that starts",
+    "with _ is ignored: the two entries below are switched off that way.",
+    "",
+    "Write only the values you want to change. Every value you leave out keeps coming",
+    "from the built-in table or from a CAR_info.bin exported by LFS (press O in the",
+    "garage). A \"calibration\" block is written by `lfs-telemetry calibrate`; what it",
+    "measured wins over what is typed here. Delete the block to drop the calibration.",
+    "`lfs-telemetry calibrate --show` lists every value in use and where it comes from."
+  ],
+  "_fields": {
+    "mass_kg": "mass of the car with its driver, kg",
+    "wheelbase_m": "distance between the axles, m",
+    "track_front_m": "front track width, m",
+    "track_rear_m": "rear track width, m",
+    "cg_height_m": "height of the centre of gravity above the ground, m",
+    "weight_dist_front": "share of the weight on the front axle, 0 to 1",
+    "driven": "RWD, FWD or AWD",
+    "mu_lat": "peak lateral tyre grip (about 1.0 on road tyres, 1.4 on slicks)",
+    "mu_long": "peak longitudinal tyre grip",
+    "mu_lat_aero_k": "lateral grip gained per (m/s)^2 through downforce, 0 without wings",
+    "steer_torque_ref_nm": "steering torque at the front wheels that counts as full force feedback, Nm"
+  },
+  "version": 2,
+  "cars": {
+    "_XFG": {
+      "mu_lat": 1.02,
+      "steer_torque_ref_nm": 160.0
+    },
+    "_A1B2C3": {
+      "mass_kg": 720.0,
+      "wheelbase_m": 2.60,
+      "track_front_m": 1.50,
+      "track_rear_m": 1.48,
+      "cg_height_m": 0.30,
+      "weight_dist_front": 0.45,
+      "driven": "RWD",
+      "mu_lat": 1.35,
+      "mu_long": 1.25
+    }
+  }
+}
