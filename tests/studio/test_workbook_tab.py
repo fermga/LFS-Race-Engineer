@@ -968,3 +968,58 @@ def test_going_from_one_chart_to_the_next_does_not_announce_cursor_left(shown_ta
     monkeypatch.setattr(second, "underMouse", lambda: False)  # it left the charts altogether
     first.cursor_left.emit()
     assert left == [1]
+
+
+# ---------------------------------------------------------------------------
+# RED-02: the single-chart dock this tab replaced is gone
+# ---------------------------------------------------------------------------
+
+
+def test_the_unused_charts_dock_is_gone():
+    import importlib
+
+    from lfs_telemetry.studio import widgets
+    from lfs_telemetry.studio.charts import MultiChannelChart
+
+    with pytest.raises(ModuleNotFoundError):
+        importlib.import_module("lfs_telemetry.studio.widgets.charts_dock")
+    assert not hasattr(widgets, "ChartsDock")
+    assert "ChartsDock" not in widgets.__all__
+    # The widget that took its place is exported instead.
+    assert widgets.WorkbookTab is WorkbookTab
+    assert "WorkbookTab" in widgets.__all__
+    # Its only caller is gone, so the row accessor it used is too.
+    assert not hasattr(MultiChannelChart, "exportable_rows")
+
+
+def test_settings_of_the_old_charts_dock_are_removed(qapp, tmp_path, monkeypatch):
+    from lfs_telemetry import lfs_paths
+    from lfs_telemetry.studio import workbooks as wb_mod
+
+    monkeypatch.setattr(wb_mod, "user_workbooks_dir", lambda: tmp_path)
+    settings = lfs_paths.settings()
+    settings.setValue("chartsdock/overlay", True)
+    settings.setValue("chartsdock/normalize", False)
+    settings.setValue("workbooktab/axis_kind", "time")
+
+    tab = WorkbookTab(FakeLoader(), SignalBus())
+    try:
+        after = lfs_paths.settings()
+        assert not after.contains("chartsdock/overlay")
+        assert not after.contains("chartsdock/normalize")
+        assert after.value("workbooktab/axis_kind") == "time", "nothing else is touched"
+    finally:
+        dispose(tab)
+
+
+def test_strings_only_the_deleted_dock_used_have_no_translation_left():
+    for text in (
+        "Export charts",
+        "No telemetry charts available to export yet.",
+        "Choose folder for PNG export",
+        "Choose folder for CSV export",
+        "Load laps and select channels before exporting CSV.",
+        "Exported {n} PNG chart(s) to {path}.",
+        "Exported {n} CSV chart(s) to {path}.",
+    ):
+        assert text not in _ES, text

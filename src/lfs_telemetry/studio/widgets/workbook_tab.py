@@ -118,6 +118,9 @@ _SETTINGS_AXIS = "workbooktab/axis_kind"  # "distance" | "time"
 # of integers so QSettings doesn't have to round-trip lists.
 _SETTINGS_SIZES_PREFIX = "workbooktab/sizes"
 
+# Settings group of the old ChartsDock; only ever removed.
+_SETTINGS_OLD_CHARTS_DOCK = "chartsdock"
+
 _BUILTIN_PREFIX = "builtin:"
 _USER_PREFIX = "user:"
 
@@ -884,6 +887,9 @@ class WorkbookTab(QWidget):
         self._loaded_laps: dict[Path, LapTelemetry] = {}
         self._axis_kind: str = self._restore_axis_kind()
         self._purge_legacy_size_keys()
+        # Overlay / Normalize of the single-chart dock this tab replaced.
+        # Nothing reads them any more (they are per card now).
+        self._settings().remove(_SETTINGS_OLD_CHARTS_DOCK)
 
         # ---- top toolbar ---------------------------------------------
         toolbar = QToolBar(self)

@@ -403,15 +403,6 @@ _ES: dict[str, str] = {
     "Preset name (e.g. Qualifying, Race start, Brake "
     "balance):": "Nombre del preajuste (p. ej. Clasificaci\u00f3n, Salida "
     "de carrera, Reparto de frenada):",
-    "Export PNG\u2026": "Exportar PNG\u2026",
-    "Export CSV\u2026": "Exportar CSV\u2026",
-    "Export charts": "Exportar gr\u00e1ficas",
-    "No telemetry charts available to export yet.": "A\u00fan no hay gr\u00e1ficas de telemetr\u00eda para exportar.",
-    "Choose folder for PNG export": "Elige carpeta para exportar PNG",
-    "Choose folder for CSV export": "Elige carpeta para exportar CSV",
-    "Load laps and select channels before exporting CSV.": "Carga vueltas y selecciona canales antes de exportar CSV.",
-    "Exported {n} PNG chart(s) to {path}.": "Exportadas {n} gr\u00e1fica(s) PNG a {path}.",
-    "Exported {n} CSV chart(s) to {path}.": "Exportadas {n} gr\u00e1fica(s) CSV a {path}.",
     "Overwrite preset?": "\u00bfSobrescribir preajuste?",
     "A preset named \u2018{name}\u2019 already exists. "
     "Overwrite it?": "Ya existe un preajuste llamado \u2018{name}\u2019. \u00bfSobrescribirlo?",

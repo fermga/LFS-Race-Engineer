@@ -1,9 +1,8 @@
-"""Central tab widget hosting Channels / Stint / Capture views.
+"""Central tab widget: Telemetry, Dampers, Sectors, Stint, Capture, Overlay.
 
-Replaces the previous flat ChartsDock central widget so the Studio
-matches the Dash app's tabbed layout. Each tab is a self-contained
-``QWidget`` that subscribes to the shared :class:`SignalBus`; switching
-tabs has no side effects on lap loading or signal routing.
+Each tab is a self-contained ``QWidget`` that subscribes to the shared
+:class:`SignalBus`; switching tabs has no side effects on lap loading or
+signal routing. The Telemetry tab is the :class:`WorkbookTab`.
 """
 
 from __future__ import annotations
@@ -24,7 +23,7 @@ from .workbook_tab import WorkbookTab
 
 
 class CenterTabs(QTabWidget):
-    """Channels / Stint / Capture tabs in a single central widget."""
+    """The analysis and capture tabs in a single central widget."""
 
     def __init__(
         self,

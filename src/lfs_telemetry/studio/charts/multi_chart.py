@@ -351,21 +351,6 @@ class MultiChannelChart(QWidget):
         for row in self._all_rows():
             row.cursor.hide()
 
-    def exportable_rows(self) -> list[tuple[str, QWidget]]:
-        """Return visible telemetry rows as ``(name, widget)``.
-
-        Used by the charts dock to export each generated graph as PNG.
-        In overlay mode the name joins all channels in the group.
-        """
-        out: list[tuple[str, QWidget]] = []
-        for key in self._row_order:
-            row = self._rows.get(key)
-            if row is None:
-                continue
-            name = row.channels[0] if len(row.channels) == 1 else "+".join(row.channels)
-            out.append((name, row.plot))
-        return out
-
     # ------------------------------------------------------------------
     # Refresh pipeline
     # ------------------------------------------------------------------
