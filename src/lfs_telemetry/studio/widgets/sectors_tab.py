@@ -49,7 +49,7 @@ from ..models import LapLoader
 from ..signals import SignalBus
 from ..theme import MUTED_COLOR, PANEL_COLOR, TEXT_COLOR
 from ._format import format_finite
-from .stint_tab import lap_numbers
+from .stint_tab import lap_numbers, selection_status_html, with_failures
 
 LOG = logging.getLogger(__name__)
 
@@ -203,6 +203,8 @@ class SectorsTab(QWidget):
         self._signals = signals
         self._requested: list[Path] = []
         self._loaded: dict[Path, LapTelemetry] = {}
+        # Selected laps the loader could not read, with its message.
+        self._failed: dict[Path, str] = {}
 
         self._summary = QLabel(tr("No laps selected."), self)
         self._summary.setWordWrap(True)
@@ -235,6 +237,7 @@ class SectorsTab(QWidget):
 
         signals.laps_selected.connect(self._on_laps_selected)
         loader.lap_loaded.connect(self._on_lap_loaded)
+        loader.lap_failed.connect(self._on_lap_failed)
 
     # ------------------------------------------------------------------
     # Slots
@@ -244,6 +247,8 @@ class SectorsTab(QWidget):
         self._requested = list(paths)
         keep = set(paths)
         self._loaded = {p: lap for p, lap in self._loaded.items() if p in keep}
+        # Every lap that is not here is asked for again, failed or not.
+        self._failed = {}
         if not paths:
             self._reset()
             return
@@ -255,7 +260,14 @@ class SectorsTab(QWidget):
     def _on_lap_loaded(self, path: Path, lap: LapTelemetry) -> None:
         if path not in self._requested:
             return
+        self._failed.pop(path, None)
         self._loaded[path] = lap
+        self._refresh()
+
+    def _on_lap_failed(self, path: Path, message: str) -> None:
+        if path not in self._requested:
+            return
+        self._failed[path] = message
         self._refresh()
 
     # ------------------------------------------------------------------
@@ -285,19 +297,19 @@ class SectorsTab(QWidget):
             # previous one must not stay under a "Loading" header.
             self._clear_plot()
             self._summary.setText(
-                tr("Loading {n} lap(s)…").format(
-                    n=len(self._requested),
-                ),
+                selection_status_html(self._requested, self._loaded, self._failed)
             )
             return
         table = sector_table(ordered)
         self._clear_plot()
         if table is None:
             self._summary.setText(
-                tr("Sectors unavailable (no usable distance/time data)."),
+                with_failures(
+                    tr("Sectors unavailable (no usable distance/time data)."), self._failed
+                )
             )
             return
-        self._summary.setText(sectors_summary_html(table))
+        self._summary.setText(with_failures(sectors_summary_html(table), self._failed))
         self._draw(table)
 
     def _draw(self, table: SectorTable) -> None:

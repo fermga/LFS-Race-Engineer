@@ -29,7 +29,7 @@ import contextlib
 import html
 import logging
 import math
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -70,6 +70,8 @@ _BAR_EDGE_COLOR = "#202830"
 # Up to this many laps every lap gets its tick on the x-axes; beyond it
 # pyqtgraph spaces the ticks itself.
 _MAX_LAP_TICKS = 25
+# Laps that failed to load are named one per line, up to this many.
+_MAX_FAILURES_LISTED = 3
 
 
 def _fmt_time(s: float | None) -> str:
@@ -133,6 +135,53 @@ def damper_rms_mm_s(lap: LapTelemetry) -> dict[str, float]:
         if speeds.size:
             out[corner] = float(np.sqrt(np.mean(speeds * speeds))) * 1000.0
     return out
+
+
+# ---------------------------------------------------------------------------
+# Laps that are loading, or that could not be loaded
+# ---------------------------------------------------------------------------
+
+
+def failed_laps_html(failed: Mapping[Path, str]) -> str:
+    """The laps that could not be loaded and why, as rich text.
+
+    One line per lap (the first few; the rest are counted). Empty when
+    nothing failed.
+    """
+    lines = [
+        html.escape(tr("Failed to load {name}: {error}").format(name=path.name, error=error))
+        for path, error in list(failed.items())[:_MAX_FAILURES_LISTED]
+    ]
+    if len(failed) > _MAX_FAILURES_LISTED:
+        lines.append(
+            tr("\u2026 and {n} more lap(s) that could not be loaded.").format(
+                n=len(failed) - _MAX_FAILURES_LISTED
+            )
+        )
+    return "<br/>".join(lines)
+
+
+def selection_status_html(
+    requested: Sequence[Path], loaded: Collection[Path], failed: Mapping[Path, str]
+) -> str:
+    """What a tab says while none of the selected laps is there to show.
+
+    "Loading" for as long as a lap is still on its way; once every lap
+    has either arrived or failed, only the failures are left, so the tab
+    never sits on "Loading" for a lap that is not coming.
+    """
+    pending = sum(1 for path in requested if path not in loaded and path not in failed)
+    lines = []
+    if pending:
+        lines.append(tr("Loading {n} lap(s)\u2026").format(n=pending))
+    if failed:
+        lines.append(failed_laps_html(failed))
+    return "<br/>".join(lines)
+
+
+def with_failures(header: str, failed: Mapping[Path, str]) -> str:
+    """``header`` followed by the laps that could not be loaded, if any."""
+    return f"{header}<br/>{failed_laps_html(failed)}" if failed else header
 
 
 # ---------------------------------------------------------------------------
@@ -335,11 +384,14 @@ class StintTab(QWidget):
         self._signals = signals
         self._requested: list[Path] = []
         self._loaded: dict[Path, LapTelemetry] = {}
+        # Selected laps the loader could not read, with its message.
+        self._failed: dict[Path, str] = {}
 
         # Header summary
         self._summary = QLabel(tr("No laps selected."), self)
         self._summary.setWordWrap(True)
         self._summary.setStyleSheet(f"color:{MUTED_COLOR}; padding:4px 6px;")
+        self._summary.setTextFormat(Qt.TextFormat.RichText)
 
         # Stacked plots in a single GraphicsLayoutWidget so they share
         # width and align cleanly.
@@ -415,6 +467,7 @@ class StintTab(QWidget):
         # Wiring
         signals.laps_selected.connect(self._on_laps_selected)
         loader.lap_loaded.connect(self._on_lap_loaded)
+        loader.lap_failed.connect(self._on_lap_failed)
 
     # ------------------------------------------------------------------
     # Slots
@@ -424,6 +477,8 @@ class StintTab(QWidget):
         self._requested = list(paths)
         keep = set(paths)
         self._loaded = {p: lap for p, lap in self._loaded.items() if p in keep}
+        # Every lap that is not here is asked for again, failed or not.
+        self._failed = {}
         if not paths:
             self._reset()
             return
@@ -435,7 +490,14 @@ class StintTab(QWidget):
     def _on_lap_loaded(self, path: Path, lap: LapTelemetry) -> None:
         if path not in self._requested:
             return
+        self._failed.pop(path, None)
         self._loaded[path] = lap
+        self._refresh()
+
+    def _on_lap_failed(self, path: Path, message: str) -> None:
+        if path not in self._requested:
+            return
+        self._failed[path] = message
         self._refresh()
 
     # ------------------------------------------------------------------
@@ -490,9 +552,7 @@ class StintTab(QWidget):
             # previous one must not stay under a "Loading" header.
             self._clear_plots()
             self._summary.setText(
-                tr("Loading {n} lap(s)…").format(
-                    n=len(self._requested),
-                ),
+                selection_status_html(self._requested, self._loaded, self._failed)
             )
             return
         try:
@@ -504,10 +564,10 @@ class StintTab(QWidget):
             LOG.warning("the stint could not be built", exc_info=True)
             self._clear_plots()
             self._summary.setText(
-                tr("Stint build failed: {error}").format(error=exc),
+                html.escape(tr("Stint build failed: {error}").format(error=exc)),
             )
             return
-        self._summary.setText(header)
+        self._summary.setText(with_failures(header, self._failed))
 
         x = np.asarray(numbers, dtype=float)
         self._clear_plots()
@@ -684,4 +744,12 @@ class StintTab(QWidget):
         plot.getViewBox().autoRange()
 
 
-__all__ = ["StintTab", "damper_rms_mm_s", "lap_numbers", "stint_summary_html"]
+__all__ = [
+    "StintTab",
+    "damper_rms_mm_s",
+    "failed_laps_html",
+    "lap_numbers",
+    "selection_status_html",
+    "stint_summary_html",
+    "with_failures",
+]

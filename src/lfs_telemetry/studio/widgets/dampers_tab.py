@@ -28,6 +28,7 @@ the toolbar to match the convention of a team.
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 import numpy as np
@@ -66,6 +67,8 @@ from ..theme import (
 from ..theme import (
     WHEEL_GRID_LAYOUT as _GRID_LAYOUT,
 )
+
+LOG = logging.getLogger(__name__)
 
 # The histogram works in m/s; everything on screen is in mm/s.
 _MM = 1000.0
@@ -275,6 +278,8 @@ class DampersTab(QWidget):
         self._signals = signals
         self._requested: list[Path] = []
         self._loaded: dict[Path, LapTelemetry] = {}
+        # Selected laps the loader could not read, with its message.
+        self._failed: dict[Path, str] = {}
         self._low_speed_mps = DEFAULT_LOW_SPEED_MPS
         self._bin_width_mps = DEFAULT_BIN_WIDTH_MPS
         self._max_abs_mps = DEFAULT_MAX_ABS_MPS
@@ -318,6 +323,7 @@ class DampersTab(QWidget):
         # Wiring
         signals.laps_selected.connect(self._on_laps_selected)
         loader.lap_loaded.connect(self._on_lap_loaded)
+        loader.lap_failed.connect(self._on_lap_failed)
 
     # ------------------------------------------------------------------
     # Slots
@@ -327,6 +333,8 @@ class DampersTab(QWidget):
         self._requested = list(paths)
         keep = set(paths)
         self._loaded = {p: lap for p, lap in self._loaded.items() if p in keep}
+        # Every lap that is not here is asked for again, failed or not.
+        self._failed = {}
         if not paths:
             self._caption.setText(tr("No lap loaded."))
             self._clear_tiles()
@@ -334,25 +342,22 @@ class DampersTab(QWidget):
         # Request the first two laps (A and optional B for compare).
         for path in paths[:2]:
             if path not in self._loaded:
-                self._caption.setText(
-                    tr("Loading {name}…").format(name=path.name),
-                )
                 self._loader.request(path)
-        if paths[0] in self._loaded:
-            self._refresh()
-        else:
-            # The histograms of the previous lap must not stay on screen
-            # under the name of the one being loaded.
-            self._clear_tiles()
+        self._refresh()
 
     def _on_lap_loaded(self, path: Path, lap: LapTelemetry) -> None:
         if path not in self._requested:
             return
+        self._failed.pop(path, None)
         self._loaded[path] = lap
-        # Refresh once the primary (A) lap is loaded; refresh again if B
-        # arrives later so its overlay appears.
-        if self._requested and self._requested[0] in self._loaded:
-            self._refresh()
+        # Lap A draws the histograms; lap B, arriving later, adds its outline.
+        self._refresh()
+
+    def _on_lap_failed(self, path: Path, message: str) -> None:
+        if path not in self._requested:
+            return
+        self._failed[path] = message
+        self._refresh()
 
     def _on_lo_changed(self, mm_per_s: float) -> None:
         self._low_speed_mps = float(mm_per_s) / _MM
@@ -379,44 +384,78 @@ class DampersTab(QWidget):
         for corner, tile in self._tiles.items():
             tile.set_histogram(self._histogram(None, corner))
 
+    def _show_no_lap(self, path: Path, error: str | None) -> None:
+        """Lap A is not there to draw: it is loading, or it failed.
+
+        Either way the histograms of the previous lap do not belong
+        under its name.
+        """
+        self._clear_tiles()
+        if error is None:
+            self._caption.setText(tr("Loading {name}\u2026").format(name=path.name))
+        else:
+            self._caption.setText(
+                tr("Failed to load {name}: {error}").format(name=path.name, error=error)
+            )
+
     def _refresh(self) -> None:
         if not self._requested:
             return
         first = self._requested[0]
         lap = self._loaded.get(first)
         if lap is None:
+            self._show_no_lap(first, self._failed.get(first))
             return
         # Optional compare lap.
         compare_path: Path | None = self._requested[1] if len(self._requested) >= 2 else None
         compare_lap = self._loaded.get(compare_path) if compare_path else None
-        missing = []
-        for corner, tile in self._tiles.items():
-            hist = self._histogram(lap, corner)
-            if hist.bins.size == 0:
-                # No channel, no value, or a damper that never moved: the
-                # tile says "no data" instead of keeping the last lap's bars.
-                missing.append(corner)
-            compare_hist = self._histogram(compare_lap, corner) if compare_lap else None
-            tile.set_histogram(hist, compare=compare_hist)
+        try:
+            histograms = {
+                corner: (
+                    self._histogram(lap, corner),
+                    self._histogram(compare_lap, corner) if compare_lap else None,
+                )
+                for corner in self._tiles
+            }
+        except Exception as exc:
+            # A lap whose derived channels cannot be computed is a lap
+            # that failed to load, as far as this tab is concerned.
+            LOG.warning("no damper histograms for %s", first.name, exc_info=True)
+            self._show_no_lap(first, str(exc) or type(exc).__name__)
+            return
+        for corner, (hist, compare_hist) in histograms.items():
+            self._tiles[corner].set_histogram(hist, compare=compare_hist)
+        # No channel, no value, or a damper that never moved: such a tile
+        # says "no data" and the caption names the wheel.
+        missing = [corner for corner, (hist, _b) in histograms.items() if hist.bins.size == 0]
+        self._caption.setText(self._caption_text(first, missing, compare_path, compare_lap))
+
+    def _caption_text(
+        self,
+        first: Path,
+        missing: list[str],
+        compare_path: Path | None,
+        compare_lap: LapTelemetry | None,
+    ) -> str:
         if missing:
-            self._caption.setText(
-                tr("{name} — missing damper data for: {wheels}").format(
-                    name=first.name,
-                    wheels=", ".join(missing),
-                ),
+            text = tr("{name} \u2014 missing damper data for: {wheels}").format(
+                name=first.name,
+                wheels=", ".join(missing),
             )
         else:
-            base = tr(
-                "{name} — low-speed ±{boundary:.0f} mm/s",
-            ).format(
+            text = tr("{name} \u2014 low-speed \u00b1{boundary:.0f} mm/s").format(
                 name=first.name,
                 boundary=self._low_speed_mps * _MM,
             )
-            if compare_lap is not None and compare_path is not None:
-                base += tr("  │  compare B: {name}").format(
-                    name=compare_path.name,
-                )
-            self._caption.setText(base)
+        if compare_path is None:
+            return text
+        if compare_lap is not None:
+            return text + tr("  \u2502  compare B: {name}").format(name=compare_path.name)
+        if compare_path in self._failed:
+            return text + tr("  \u2502  B could not be loaded: {name} ({error})").format(
+                name=compare_path.name, error=self._failed[compare_path]
+            )
+        return text
 
 
 __all__ = ["DampersTab", "histogram_summary_html"]

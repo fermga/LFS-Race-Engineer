@@ -266,6 +266,10 @@ _ES: dict[str, str] = {
     "Low-speed boundary: ": "Umbral de baja velocidad: ",
     "No lap loaded.": "Ninguna vuelta cargada.",
     "Loading {name}\u2026": "Cargando {name}\u2026",
+    "Failed to load {name}: {error}": "No se pudo cargar {name}: {error}",
+    "\u2026 and {n} more lap(s) that could not be loaded.": "\u2026 y {n} vuelta(s) m\u00e1s que no se "
+    "pudieron cargar.",
+    "  \u2502  B could not be loaded: {name} ({error})": "  \u2502  no se pudo cargar B: {name} ({error})",
     "{name} \u2014 missing damper data for: {wheels}": "{name} \u2014 faltan datos de amortiguador en: {wheels}",
     "{name} \u2014 low-speed \u00b1{boundary:.0f} mm/s": "{name} \u2014 baja velocidad \u00b1{boundary:.0f} mm/s",
     "  \u2502  compare B: {name}": "  \u2502  comparar B: {name}",
