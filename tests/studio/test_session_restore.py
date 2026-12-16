@@ -20,7 +20,7 @@ pytest.importorskip("pyqtgraph")
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage
-from PySide6.QtWidgets import (
+from PySide6.QtWidgets import (, QMenu
     QAbstractButton,
     QDockWidget,
     QInputDialog,
@@ -313,7 +313,9 @@ def test_an_unreadable_saved_selection_is_ignored(qapp, workspace):
 def test_the_view_menu_lists_every_dock(qapp, workspace):
     win = MainWindow(workspace)
     try:
-        view = next(a.menu() for a in win.menuBar().actions() if a.text() == tr("&View"))
+        # Not ``action.menu()``: with PySide6 6.7 the wrapper it returns can
+        # outlive the C++ menu it was made for.
+        view = next(m for m in win.menuBar().findChildren(QMenu) if m.title() == tr("&View"))
         listed = {action.text(): action for action in view.actions()}
         docks = win.findChildren(QDockWidget)
         assert len(docks) == 5
