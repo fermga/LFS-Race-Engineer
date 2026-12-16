@@ -72,6 +72,15 @@ versioning; dates are UTC.
 - The G-G diagram and the "Long. + Lat. acceleration" card of the
   default workbook, and the *Friction circle* preset, plot the
   acceleration in the car's axes.
+- **Capture listens on this computer only by default.** The OutSim and
+  OutGauge listeners bind to 127.0.0.1, to every interface when
+  `--insim-host` names another machine, and to the address given with
+  the new `--bind-host` option. If LFS runs on this computer but its
+  `cfg.txt` sends to the LAN address, use `--bind-host 0.0.0.0` (or set
+  the addresses to 127.0.0.1, as *Configure LFS* does).
+- LFS 0.8B or newer is required (InSim version 10). An older LFS is
+  refused at start with a message that says so, instead of being read
+  with the wrong packet layouts.
 - **Channel list.** Every column of a capture has a name, unit, group
   and help text in English and Spanish (200 channels, 139 before). New
   channels: `accel_long_mps2`, `accel_lat_mps2`, `vel_long_mps` and
@@ -163,6 +172,26 @@ versioning; dates are UTC.
   options are saved; editing the G-G card keeps it a G-G card; a broken
   workbook file is reported instead of being replaced by Default; one
   faulty card no longer blanks the others.
+- **Collision and incident data from InSim were decoded with the
+  layout of an older InSim version.** Contacts between cars, object
+  hits and hot-lap-validity events had wrong time stamps and speeds (the
+  `ctx_view_last_hlv_speed_ms` column held a byte of the time stamp).
+  Pit-work and host-rule flags now decode to the right names.
+- The InSim connection is checked when a capture starts: the LFS
+  version is recorded (`ctx_lfs_version` is no longer empty), and a
+  wrong port or admin password is reported at once. The race rules and
+  the number of splits are known as soon as the capture connects.
+  Drivers who leave no longer stay in the standings.
+- Player names in Cyrillic, Greek, Central European, Turkish, Baltic,
+  Japanese, Chinese and Korean are shown correctly.
+- On a host, chat messages starting with "!" are no longer hidden.
+- **When LFS is closed or restarted during a capture, InSim reconnects
+  by itself** and the race state starts afresh. The capture used to go
+  on with frozen cars and no lap times.
+- A second capture on the same UDP ports fails with a clear message
+  instead of recording nothing. A missing OutGauge stream or a wrong
+  `OutSim Opts` no longer gives an empty capture without explanation,
+  and no longer makes memory grow.
 - Starting a capture failed when the app was installed for all users,
   because the default captures folder was inside the (read-only)
   install directory.
