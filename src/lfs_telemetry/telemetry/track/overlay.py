@@ -23,10 +23,12 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import sys
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -176,30 +178,114 @@ def user_overlay_config_path() -> Path:
     return user_dirs.overlay_config_path()
 
 
+class OverlayConfigError(OSError):
+    """A calibration file exists but cannot be used; it is left as it is.
+
+    Raised for anything that keeps the file from being read as a JSON
+    object: it cannot be opened, it is not text in an encoding JSON allows,
+    it is not valid JSON, or its top level is not an object.
+    """
+
+
+def _load_json_object(path: Path) -> dict[str, Any]:
+    """The JSON object stored in ``path``; :class:`OverlayConfigError` otherwise.
+
+    The file is decoded from its bytes: UTF-8 (with or without a byte-order
+    mark), UTF-16 and UTF-32 are all valid JSON and all recognised, so a
+    file saved from Notepad as "Unicode" reads like any other.
+    """
+    try:
+        data = path.read_bytes()
+    except OSError as exc:
+        raise OverlayConfigError(f"{path} cannot be read: {exc}") from exc
+    try:
+        raw = json.loads(data)
+    except (ValueError, RecursionError) as exc:
+        # ValueError covers both a decoding error and malformed JSON.
+        raise OverlayConfigError(f"{path} is not a readable JSON file: {exc}") from exc
+    if not isinstance(raw, dict):
+        raise OverlayConfigError(
+            f"{path} holds a JSON {type(raw).__name__}, not an object of environments"
+        )
+    return raw
+
+
+#: Calibration fields a file may set, and the type each must have.
+_NUMBER_FIELDS = ("fill_fraction", "scale", "dx_m", "dy_m", "rotate_deg")
+_FLAG_FIELDS = ("flip_y",)
+#: Number fields that only make sense above zero.
+_POSITIVE_FIELDS = ("fill_fraction", "scale")
+
+
+def _calibration_from_entry(env: str, entry: object, source: Path) -> OverlayCalibration | None:
+    """One environment's calibration from its JSON value.
+
+    A field of the wrong type or with an impossible value (a scale that is
+    a string, ``null``, zero, negative or not finite ...) is reported and
+    left at its default; the other fields of the entry are kept. Returns
+    ``None`` when the entry is not an object at all.
+    """
+    if not isinstance(entry, dict):
+        _LOG.warning("overlay config %s: entry %r is not an object; ignored", source, env)
+        return None
+    kwargs: dict[str, Any] = {}
+    for name in _NUMBER_FIELDS:
+        if name not in entry:
+            continue
+        value = entry[name]
+        usable = (
+            isinstance(value, (int, float))
+            and not isinstance(value, bool)
+            and math.isfinite(value)
+            and (value > 0 or name not in _POSITIVE_FIELDS)
+        )
+        if usable:
+            kwargs[name] = float(value)
+        else:
+            _LOG.warning(
+                "overlay config %s: %s.%s = %r is not a usable number; default kept",
+                source,
+                env,
+                name,
+                value,
+            )
+    for name in _FLAG_FIELDS:
+        if name not in entry:
+            continue
+        value = entry[name]
+        if isinstance(value, bool):
+            kwargs[name] = value
+        else:
+            _LOG.warning(
+                "overlay config %s: %s.%s = %r is not true or false; default kept",
+                source,
+                env,
+                name,
+                value,
+            )
+    return replace(DEFAULT_CALIBRATION, **kwargs)
+
+
 def _read_calibrations_from(
     path: Path,
 ) -> dict[str, OverlayCalibration]:
-    """Parse one calibration JSON file. Returns ``{}`` on any failure."""
+    """Parse one calibration JSON file. Never raises.
+
+    A file that cannot be read contributes nothing (the reason goes to the
+    log) and is not modified; inside a readable file every entry and every
+    field is checked on its own, see :func:`_calibration_from_entry`.
+    """
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        _LOG.warning("could not read overlay config %s: %s", path, exc)
-        return {}
-    if not isinstance(raw, dict):
+        raw = _load_json_object(path)
+    except OverlayConfigError as exc:
+        _LOG.warning("overlay calibration ignored: %s", exc)
         return {}
     out: dict[str, OverlayCalibration] = {}
     for key, value in raw.items():
-        if not isinstance(value, dict):
-            continue
-        kwargs = {
-            f.name: value[f.name]
-            for f in OverlayCalibration.__dataclass_fields__.values()
-            if f.name in value
-        }
-        try:
-            out[str(key).upper()] = replace(DEFAULT_CALIBRATION, **kwargs)
-        except TypeError as exc:
-            _LOG.debug("ignoring overlay entry %s: %s", key, exc)
+        env = str(key).upper()
+        calibration = _calibration_from_entry(env, value, path)
+        if calibration is not None:
+            out[env] = calibration
     return out
 
 
@@ -217,8 +303,10 @@ def load_overlay_calibrations(
        which is where the Track-map dock's "Calibrate map" dialog
        saves interactive nudges.
 
-    Missing files or malformed entries are tolerated — the caller
-    falls back to :data:`DEFAULT_CALIBRATION` for unknown envs.
+    Missing files, unreadable files (any encoding or content problem) and
+    malformed entries are tolerated: this function never raises, and the
+    caller falls back to :data:`DEFAULT_CALIBRATION` for unknown envs. An
+    unreadable user file is reported in the log and left untouched.
     """
     merged: dict[str, OverlayCalibration] = {}
 
@@ -249,29 +337,36 @@ def save_user_overlay_calibration(
 ) -> Path:
     """Persist *calibration* for *env* to :func:`user_overlay_config_path`.
 
-    Read-modify-write so other environments' overrides are preserved.
-    Returns the path written to. Raises :class:`OSError` on I/O errors.
+    Read-modify-write: the other environments, and anything else the file
+    holds, are written back as they were. Returns the path written to.
+
+    Raises :class:`OSError` on I/O errors. In particular, when the file
+    exists but cannot be read (:class:`OverlayConfigError`, an ``OSError``)
+    nothing is written: replacing it would throw away calibrations the
+    user may still be able to recover by fixing the file.
     """
     env_u = str(env).upper()
     path = user_overlay_config_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    raw: dict[str, dict] = {}
+    raw: dict[str, Any] = {}
     if path.exists():
-        try:
-            existing = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(existing, dict):
-                raw = {str(k).upper(): v for k, v in existing.items() if isinstance(v, dict)}
-        except json.JSONDecodeError:
-            # Corrupted file: start over rather than refuse to save.
-            raw = {}
-    raw[env_u] = {
-        "fill_fraction": float(calibration.fill_fraction),
-        "scale": float(calibration.scale),
-        "dx_m": float(calibration.dx_m),
-        "dy_m": float(calibration.dy_m),
-        "flip_y": bool(calibration.flip_y),
-        "rotate_deg": float(calibration.rotate_deg),
-    }
+        raw = _load_json_object(path)
+    # The same environment may be stored under another capitalisation.
+    previous: object = None
+    for key in [k for k in raw if str(k).upper() == env_u]:
+        previous = raw.pop(key)
+    entry: dict[str, Any] = dict(previous) if isinstance(previous, dict) else {}
+    entry.update(
+        {
+            "fill_fraction": float(calibration.fill_fraction),
+            "scale": float(calibration.scale),
+            "dx_m": float(calibration.dx_m),
+            "dy_m": float(calibration.dy_m),
+            "flip_y": bool(calibration.flip_y),
+            "rotate_deg": float(calibration.rotate_deg),
+        }
+    )
+    raw[env_u] = entry
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(
         json.dumps(raw, indent=2, sort_keys=True),
@@ -414,6 +509,7 @@ __all__ = [
     "DEFAULT_CALIBRATION",
     "OVERLAY_CONFIG_FILENAME",
     "OverlayCalibration",
+    "OverlayConfigError",
     "OverlayExtent",
     "candidate_overlay_config_dirs",
     "candidate_overlay_dirs",

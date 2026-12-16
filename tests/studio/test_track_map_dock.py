@@ -98,3 +98,54 @@ def test_dock_show_does_not_crash(qapp):
         dock.hide()
     finally:
         dock.deleteLater()
+
+
+# ---------------------------------------------------------------------------
+# The user's calibration file (ERR-55)
+# ---------------------------------------------------------------------------
+
+
+def _write_user_overlay_config(data: bytes):
+    from lfs_telemetry.telemetry.track.overlay import user_overlay_config_path
+
+    path = user_overlay_config_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    return path
+
+
+def test_dock_builds_with_a_utf16_calibration_file_and_uses_it(qapp):
+    """Saved from Notepad as "Unicode", the file used to stop the dock from being built."""
+    import json
+
+    path = _write_user_overlay_config(
+        json.dumps({"BL": {"dx_m": 12.5, "dy_m": -4.0, "scale": 1.1}}).encode("utf-16")
+    )
+    before = path.read_bytes()
+    dock = _make_dock(qapp)
+    try:
+        cal = dock._calibration_for("BL")
+        assert (cal.dx_m, cal.dy_m, cal.scale) == (12.5, -4.0, 1.1)
+        assert path.read_bytes() == before
+    finally:
+        dock.deleteLater()
+
+
+@pytest.mark.parametrize(
+    "content",
+    [b"\xff\xfe\x00\xd8", b'{"BL": {"scale": ', b"[]", b'{"BL": {"scale": null, "dx_m": "x"}}'],
+    ids=["undecodable", "truncated", "not-an-object", "bad-fields"],
+)
+def test_dock_builds_whatever_the_calibration_file_holds(qapp, caplog, content):
+    from lfs_telemetry.telemetry.track.overlay import DEFAULT_CALIBRATION
+
+    path = _write_user_overlay_config(content)
+    with caplog.at_level("WARNING"):
+        dock = _make_dock(qapp)
+    try:
+        # Nothing usable in the file: the bundled placement applies.
+        assert dock._calibration_for("BL").scale == DEFAULT_CALIBRATION.scale
+        assert path.read_bytes() == content, "the unreadable file must be left as it is"
+        assert any("overlay c" in r.getMessage() for r in caplog.records)
+    finally:
+        dock.deleteLater()
