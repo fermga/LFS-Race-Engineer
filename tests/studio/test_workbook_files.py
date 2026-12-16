@@ -32,6 +32,7 @@ from lfs_telemetry.studio.workbooks import (
 from tests.studio._workbook_fixtures import (
     FakeLoader,
     all_cards,
+    dispose,
     forbid_modal_dialogs,
 )
 
@@ -77,7 +78,7 @@ def make_tab(qapp, user_dir):
 
     yield factory
     for tab in tabs:
-        tab.deleteLater()
+        dispose(tab)
 
 
 class _Dialogs:

@@ -63,14 +63,6 @@ class LapTelemetry:
     )
     # True once ``reset_cache`` was called: ``raw`` may differ from the file.
     _raw_edited: bool = field(default=False, repr=False, compare=False)
-    # Memoized LTTB-decimated (x, y) arrays per (column, x_axis_kind).
-    # Channel toggling re-renders the same lap many times; without this
-    # cache every toggle re-runs LTTB on every visible channel.
-    _decimate_cache: dict = field(
-        default_factory=dict,
-        repr=False,
-        compare=False,
-    )
 
     # ------------------------------------------------------------------
     # Constructors
@@ -170,7 +162,6 @@ class LapTelemetry:
         self._raw_edited = True
         self._enriched_cache = None
         self._unwrapped_cache = None
-        self._decimate_cache = {}
 
     # ------------------------------------------------------------------
     # Quick metadata for app headers / lap selectors

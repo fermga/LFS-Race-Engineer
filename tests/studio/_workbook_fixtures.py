@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QCoreApplication, QEvent, QObject, Signal
 from PySide6.QtWidgets import QDialog, QFileDialog, QInputDialog, QMessageBox
 
 from lfs_telemetry.telemetry.car_calibration import CarSpec
@@ -122,3 +122,16 @@ def forbid_modal_dialogs(monkeypatch) -> list[str]:
             patched = guard(label) if name == "exec" else staticmethod(guard(label))
             monkeypatch.setattr(cls, name, patched)
     return opened
+
+
+def dispose(widget) -> None:
+    """Close and delete ``widget`` now.
+
+    A test run has no event loop, so ``deleteLater`` alone never runs and
+    every widget a test built stays alive until the process ends. They
+    are not harmless: ``create_app`` restyles all existing widgets each
+    time a test module calls it.
+    """
+    widget.close()
+    widget.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)

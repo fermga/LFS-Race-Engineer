@@ -34,6 +34,7 @@ from tests.studio._workbook_fixtures import (
     all_cards,
     channels_snapshot,
     deliver_laps,
+    dispose,
     forbid_modal_dialogs,
     make_lap,
 )
@@ -69,7 +70,7 @@ def emitted(bus):
 def dock(bus):
     dock = ChannelsDock(bus)
     yield dock
-    dock.deleteLater()
+    dispose(dock)
 
 
 @pytest.fixture
@@ -81,7 +82,7 @@ def studio(bus, dock, tmp_path, monkeypatch):
     loader = FakeLoader()
     tab = WorkbookTab(loader, bus)
     yield tab, dock, bus, loader
-    tab.deleteLater()
+    dispose(tab)
 
 
 def _item(dock: ChannelsDock, column: str):
@@ -290,9 +291,13 @@ def test_the_active_card_is_on_the_visible_worksheet(studio):
     check()
     tab._ws_tabs.setCurrentIndex(3)
     check()
-    tab._add_component(kind="graph")  # rebuilds, then returns to sheet 3
+    # A new component becomes the active card, on the same worksheet.
+    tab._add_component(kind="graph")
     assert tab._ws_tabs.currentIndex() == 3
-    check()
+    visible = tab._worksheet_widgets[3][1]
+    assert tab._active_card is visible[-1]
+    assert [c for c in all_cards(tab) if c.is_active()] == [tab._active_card]
+    assert dock.checked_columns() == []
 
 
 def test_a_tick_in_the_dock_edits_only_the_active_card(studio):

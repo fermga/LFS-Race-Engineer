@@ -1,8 +1,12 @@
 """Per-lap x/y array extraction with a tiny in-process cache.
 
 Channel toggles re-render the same lap many times; ``LapArrayCache``
-memoizes both the x-array (distance-unwrapped or time) and per-channel
-LTTB-decimated y-arrays keyed by ``(lap_id, axis_kind, n_samples)``.
+memoizes the x-array (distance-unwrapped or time) per ``(lap, axis
+kind)`` and each channel's y-array per ``(lap, column)``.
+
+The arrays are the lap at full resolution. Nothing is decimated here:
+thinning what gets painted is pyqtgraph's job, because only the plot
+knows how many pixels it has and which part of the lap is in view.
 
 The unwrap for the distance axis is identical to
 :func:`lfs_telemetry.telemetry.comparison._unwrapped_lap_arrays` — the
@@ -15,7 +19,6 @@ from __future__ import annotations
 import numpy as np
 
 from ...telemetry.comparison import _unwrapped_lap_arrays
-from .decimate import DECIMATE_TARGET, DECIMATE_THRESHOLD, lttb
 
 
 def lap_x_array(lap, axis_kind: str) -> np.ndarray:
@@ -50,15 +53,17 @@ def lap_y_array(lap, column: str) -> np.ndarray:
 
 
 class LapArrayCache:
-    """Per-lap memoization for x arrays and decimated (x, y) pairs.
+    """Per-lap memoization of the x arrays and the channel arrays.
 
     One instance is owned by :class:`MultiChannelChart`; it lives as
-    long as the chart panel. Bumping the lap drops stale entries.
+    long as the chart panel. Entries are keyed by ``id(lap)``, so the
+    owner must call :meth:`drop_lap` when it lets go of a lap.
     """
 
     def __init__(self) -> None:
         self._x: dict[tuple[int, str], np.ndarray] = {}
-        self._yz: dict[tuple[int, str, str, int], tuple[np.ndarray, np.ndarray]] = {}
+        self._y: dict[tuple[int, str], np.ndarray] = {}
+        self._sorted: dict[tuple[int, str], bool] = {}
 
     def x(self, lap, axis_kind: str) -> np.ndarray:
         key = (id(lap), axis_kind)
@@ -69,31 +74,53 @@ class LapArrayCache:
         self._x[key] = arr
         return arr
 
-    def xy_decimated(
-        self,
-        lap,
-        column: str,
-        axis_kind: str,
-    ) -> tuple[np.ndarray, np.ndarray]:
-        x = self.x(lap, axis_kind)
-        key = (id(lap), column, axis_kind, x.size)
-        hit = self._yz.get(key)
+    def y(self, lap, column: str) -> np.ndarray:
+        """The channel's values aligned with :meth:`x` (see ``lap_y_array``)."""
+        key = (id(lap), column)
+        hit = self._y.get(key)
         if hit is not None:
             return hit
-        y = lap_y_array(lap, column)
-        pair = (x, y) if x.size <= DECIMATE_THRESHOLD else lttb(x, y, DECIMATE_TARGET)
-        self._yz[key] = pair
-        return pair
+        arr = lap_y_array(lap, column)
+        self._y[key] = arr
+        return arr
+
+    def xy(self, lap, column: str, axis_kind: str) -> tuple[np.ndarray, np.ndarray]:
+        """Full-resolution ``(x, y)`` of one channel of one lap."""
+        return self.x(lap, axis_kind), self.y(lap, column)
+
+    def x_is_sorted(self, lap, axis_kind: str) -> bool:
+        """True if the x array never decreases.
+
+        pyqtgraph's clip-to-view searches the x array as a sorted one;
+        an out-of-order lap must be drawn without that optimisation.
+        """
+        key = (id(lap), axis_kind)
+        hit = self._sorted.get(key)
+        if hit is None:
+            x = self.x(lap, axis_kind)
+            hit = bool(x.size < 2 or np.all(np.diff(x) >= 0))
+            self._sorted[key] = hit
+        return hit
+
+    def x_extent(self, lap, axis_kind: str) -> tuple[float, float] | None:
+        """``(min, max)`` of the lap's finite x values, or ``None`` if it has none."""
+        x = self.x(lap, axis_kind)
+        finite = x[np.isfinite(x)]
+        if finite.size == 0:
+            return None
+        return float(finite.min()), float(finite.max())
 
     def drop_lap(self, lap) -> None:
         """Forget every entry owned by ``lap`` (call when lap is closed)."""
         ident = id(lap)
         self._x = {k: v for k, v in self._x.items() if k[0] != ident}
-        self._yz = {k: v for k, v in self._yz.items() if k[0] != ident}
+        self._y = {k: v for k, v in self._y.items() if k[0] != ident}
+        self._sorted = {k: v for k, v in self._sorted.items() if k[0] != ident}
 
     def clear(self) -> None:
         self._x.clear()
-        self._yz.clear()
+        self._y.clear()
+        self._sorted.clear()
 
 
 __all__ = ["LapArrayCache", "lap_x_array", "lap_y_array"]

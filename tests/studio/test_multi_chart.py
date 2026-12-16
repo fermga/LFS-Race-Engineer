@@ -1,0 +1,367 @@
+"""The multi-channel chart: resolution, incremental updates, zoom (OPT-12).
+
+The chart draws only while it is on screen, so every test shows it (the
+test session runs on Qt's off-screen platform).
+"""
+
+from __future__ import annotations
+
+import sys
+
+import numpy as np
+import pyqtgraph as pg
+import pytest
+
+pytest.importorskip("PySide6")
+
+from lfs_telemetry.studio.app import create_app
+from lfs_telemetry.studio.charts import MultiChannelChart
+from tests.studio._workbook_fixtures import (
+    dispose,
+    make_lap,
+)
+
+
+@pytest.fixture(scope="module")
+def qapp():
+    return create_app([sys.argv[0]])
+
+
+@pytest.fixture
+def chart(qapp):
+    chart = MultiChannelChart()
+    chart.resize(900, 500)
+    chart.show()
+    yield chart
+    dispose(chart)
+
+
+def _settle(qapp) -> None:
+    """Let Qt lay the rows out (resize events are posted, not immediate)."""
+    for _ in range(3):
+        qapp.processEvents()
+
+
+def _item(chart: MultiChannelChart, column: str, lap_idx: int = 0, row: str | None = None):
+    return chart._rows[row or column].items[(lap_idx, column)]
+
+
+def _infinite_lines(row) -> int:
+    return sum(isinstance(i, pg.InfiniteLine) for i in row.plot.getPlotItem().items)
+
+
+def _two_minute_lap(**kwargs):
+    """Two minutes at 100 Hz: 12 000 samples, one every 10 ms."""
+    return make_lap(n=12_001, duration_s=120.0, length_m=5000.0, **kwargs)
+
+
+# ---------------------------------------------------------------------------
+# Resolution: every sample goes in, pyqtgraph thins what it paints
+# ---------------------------------------------------------------------------
+
+
+def test_zooming_into_three_seconds_shows_every_sample(chart):
+    lap = _two_minute_lap(columns=["throttle"])
+    chart.set_axis_kind("time")
+    chart.set_channels(["throttle"])
+    chart.set_laps([lap])
+    item = _item(chart, "throttle")
+    t, _y = item.getOriginalDataset()
+    assert t.size == 12_001, "the trace holds the whole lap, not a decimated copy"
+
+    chart.set_x_range(60.0, 63.0)  # a braking zone
+
+    shown_x, _shown_y = item.getData()  # what pyqtgraph paints
+    in_window = t[(t >= 60.0) & (t <= 63.0)]
+    assert in_window.size == 301
+    assert np.isin(in_window, shown_x).all(), "every sample of the window is drawn"
+    painted = shown_x[(shown_x >= 60.0) & (shown_x <= 63.0)]
+    assert painted.size == in_window.size, "one point per sample, no averaging"
+    assert shown_x.size < 400, "and nothing far outside the window is sent to the painter"
+
+
+def test_the_distance_axis_zooms_to_the_real_samples_too(chart):
+    lap = _two_minute_lap(columns=["brake"])
+    chart.set_channels(["brake"])
+    chart.set_laps([lap])
+    item = _item(chart, "brake")
+    d, _y = item.getOriginalDataset()
+
+    chart.set_x_range(2000.0, 2125.0)
+
+    shown_x, _ = item.getData()
+    in_window = d[(d >= 2000.0) & (d <= 2125.0)]
+    assert in_window.size >= 300
+    assert np.isin(in_window, shown_x).all()
+
+
+def test_a_long_lap_is_thinned_to_the_screen_not_to_a_fixed_count(chart):
+    lap = make_lap(n=60_001, duration_s=600.0, columns=["speed_ms"])
+    chart.set_axis_kind("time")
+    chart.set_channels(["speed_ms"])
+    chart.set_laps([lap])
+    item = _item(chart, "speed_ms")
+
+    full_view, _ = item.getData()
+    assert 1_000 < full_view.size < 20_000, "whole lap in view: a few points per pixel"
+
+    chart.set_x_range(300.0, 303.0)
+    zoomed, _ = item.getData()
+    t, _ = item.getOriginalDataset()
+    assert np.isin(t[(t >= 300.0) & (t <= 303.0)], zoomed).all()
+
+
+def test_no_cliff_between_a_lap_just_under_and_just_over_a_minute(chart):
+    # The old pipeline drew 5 990 points for the first and 1 500 for the second.
+    counts = []
+    for n in (5_990, 6_010):
+        lap = make_lap(n=n, duration_s=n / 100.0, columns=["speed_ms"])
+        chart.set_axis_kind("time")
+        chart.set_channels(["speed_ms"])
+        chart.set_laps([lap])
+        counts.append(_item(chart, "speed_ms").getData()[0].size)
+    assert abs(counts[0] - counts[1]) <= 100, counts
+
+
+def test_nan_gaps_stay_gaps(chart):
+    # A derived channel that only exists while braking: NaN elsewhere.
+    y = np.linspace(0.0, 1.0, 600)
+    y[100:400] = np.nan
+    lap = make_lap(columns=["throttle"], extra={"brake_bias_front_real": y})
+    chart.set_channels(["brake_bias_front_real"])
+    chart.set_laps([lap])
+    item = _item(chart, "brake_bias_front_real")
+
+    assert item.opts["skipFiniteCheck"] is False
+    _x, original = item.getOriginalDataset()
+    assert np.isnan(original).sum() == 300, "the gaps reach pyqtgraph as NaN"
+    assert item.curve.opts["connect"] == "finite", "and are not bridged by a line"
+
+
+def test_a_text_channel_draws_no_trace_and_spares_the_others(chart):
+    lap = make_lap(columns=["throttle"], extra={"car": "XFG"})
+    chart.set_channels(["car", "throttle"])
+
+    chart.set_laps([lap])
+
+    assert chart._rows["car"].items == {}
+    assert (0, "throttle") in chart._rows["throttle"].items
+
+
+# ---------------------------------------------------------------------------
+# Incremental updates
+# ---------------------------------------------------------------------------
+
+
+def test_adding_a_channel_keeps_the_existing_rows_items_and_zoom(chart, qapp):
+    lap = make_lap(columns=["throttle", "brake", "speed_ms"])
+    chart.set_channels(["throttle", "brake"])
+    chart.set_laps([lap])
+    chart.set_x_range(500.0, 900.0)
+    _settle(qapp)
+    rows = {key: chart._rows[key] for key in ("throttle", "brake")}
+    items = {key: _item(chart, key) for key in ("throttle", "brake")}
+
+    chart.set_channels(["throttle", "brake", "speed_ms"])
+    _settle(qapp)
+
+    assert set(chart._rows) == {"throttle", "brake", "speed_ms"}
+    for key in ("throttle", "brake"):
+        assert chart._rows[key] is rows[key], "the row is the same object"
+        assert chart._rows[key].plot is rows[key].plot
+        assert _item(chart, key) is items[key], "and so is its trace"
+    assert chart.x_range() == pytest.approx((500.0, 900.0))
+    # Every row shows exactly that range: their plot areas line up.
+    for key in ("throttle", "brake", "speed_ms"):
+        assert chart._rows[key].view().viewRange()[0] == pytest.approx([500.0, 900.0])
+
+
+def test_removing_the_first_channel_keeps_the_zoom(chart):
+    # The first row owns the x-range; taking it away must not lose it.
+    lap = make_lap(columns=["throttle", "brake"])
+    chart.set_channels(["throttle", "brake"])
+    chart.set_laps([lap])
+    chart.set_x_range(500.0, 900.0)
+    brake_item = _item(chart, "brake")
+
+    chart.set_channels(["brake"])
+
+    assert list(chart._rows) == ["brake"]
+    assert _item(chart, "brake") is brake_item
+    assert chart.x_range() == pytest.approx((500.0, 900.0))
+
+
+def test_a_new_lap_reuses_the_traces_and_keeps_the_zoom(chart):
+    first = make_lap("a.csv", columns=["throttle"])
+    second = make_lap("b.csv", columns=["throttle"], seed=1, length_m=3100.0)
+    chart.set_channels(["throttle"])
+    chart.set_laps([first])
+    chart.set_x_range(500.0, 900.0)
+    item = _item(chart, "throttle", 0)
+
+    chart.set_laps([first, second])
+
+    assert _item(chart, "throttle", 0) is item
+    assert (1, "throttle") in chart._rows["throttle"].items
+    assert chart.x_range() == pytest.approx((500.0, 900.0)), "the user's zoom survives a lap"
+    assert chart.x_is_auto() is False
+
+
+def test_without_a_zoom_the_view_follows_the_data(chart):
+    short = make_lap("a.csv", columns=["throttle"], length_m=3000.0)
+    longer = make_lap("b.csv", columns=["throttle"], length_m=3400.0)
+    chart.set_channels(["throttle"])
+
+    chart.set_laps([short])
+    assert chart.x_range() == pytest.approx((0.0, 3000.0))
+    chart.set_laps([short, longer])
+    assert chart.x_range() == pytest.approx((0.0, 3400.0))
+
+    chart.set_x_range(100.0, 200.0)
+    chart.reset_zoom()
+    assert chart.x_is_auto() is True
+    assert chart.x_range() == pytest.approx((0.0, 3400.0))
+
+
+def test_changing_the_axis_kind_starts_from_the_whole_lap(chart):
+    lap = make_lap(columns=["throttle"], duration_s=60.0, length_m=3000.0)
+    chart.set_channels(["throttle"])
+    chart.set_laps([lap])
+    chart.set_x_range(500.0, 900.0)
+
+    chart.set_axis_kind("time")  # 500..900 m means nothing in seconds
+
+    assert chart.x_range() == pytest.approx((0.0, 60.0))
+
+
+def test_the_same_laps_again_change_nothing(chart, monkeypatch):
+    lap = make_lap(columns=["throttle"])
+    chart.set_channels(["throttle"])
+    chart.set_laps([lap])
+    item = _item(chart, "throttle")
+    calls: list[int] = []
+    monkeypatch.setattr(item, "setData", lambda *a, **k: calls.append(1))
+
+    chart.set_laps([lap])  # every lap event of the session ends up here
+    chart.set_channels(["throttle"])
+
+    assert calls == []
+
+
+def test_overlay_rows_keep_their_plot_when_a_channel_joins(chart):
+    lap = make_lap(columns=["throttle", "brake", "clutch"])
+    chart.set_overlay_mode(True)
+    chart.set_channels(["throttle", "brake"])  # same unit: one shared row
+    chart.set_laps([lap])
+    (key,) = chart._rows
+    row = chart._rows[key]
+    throttle = _item(chart, "throttle", row=key)
+
+    chart.set_channels(["throttle", "brake", "clutch"])
+
+    assert chart._rows[key] is row
+    assert _item(chart, "throttle", row=key) is throttle
+    assert len(row.items) == 3
+    assert [label.text for _sample, label in row.legend.items] == ["throttle", "brake", "clutch"]
+
+
+def test_normalised_traces_span_zero_to_one(chart):
+    lap = make_lap(columns=["throttle"])
+    chart.set_channels(["throttle"])
+    chart.set_laps([lap])
+    item = _item(chart, "throttle")
+
+    chart.set_normalize(True)
+
+    assert _item(chart, "throttle") is item
+    _x, y = item.getOriginalDataset()
+    assert y.min() == pytest.approx(0.0) and y.max() == pytest.approx(1.0)
+    assert chart._rows["throttle"].view().viewRange()[1] == pytest.approx([-0.02, 1.02])
+
+
+# ---------------------------------------------------------------------------
+# The delta lane
+# ---------------------------------------------------------------------------
+
+
+def test_the_delta_lane_stays_on_top_with_a_single_zero_line(chart):
+    columns = ["throttle", "brake", "speed_ms"]
+    a, b, c = (make_lap(f"{name}.csv", columns=columns, seed=i) for i, name in enumerate("abc"))
+    chart.set_channels(["throttle"])
+    chart.set_laps([a, b])
+    delta = chart._delta_row
+    assert delta is not None
+    assert chart._splitter.indexOf(delta.plot) == 0
+    lines = _infinite_lines(delta)  # the cursor and the zero baseline
+    assert lines == 2
+
+    steps = (
+        (["throttle", "brake"], [a, b, c]),
+        (["brake"], [a, b]),
+        (["speed_ms", "throttle", "brake"], [a, c]),
+        (["speed_ms"], [a, b, c]),
+    )
+    for channels, laps in steps:
+        chart.set_channels(channels)
+        chart.set_laps(laps)
+        assert chart._delta_row is delta, "the lane is kept, not rebuilt"
+        assert chart._splitter.indexOf(delta.plot) == 0, "and it stays first"
+        assert _infinite_lines(delta) == lines, "no zero line piles up"
+        assert [chart._splitter.indexOf(chart._rows[ch].plot) for ch in channels] == list(
+            range(1, len(channels) + 1)
+        )
+        assert sorted(delta.items) == [(i, "__delta__") for i in range(1, len(laps))]
+
+
+def test_the_delta_lane_comes_and_goes_with_the_second_lap(chart):
+    first = make_lap("a.csv", columns=["throttle"])
+    second = make_lap("b.csv", columns=["throttle"], seed=1)
+    chart.set_channels(["throttle"])
+    chart.set_laps([first])
+    assert chart._delta_row is None
+    chart.set_x_range(500.0, 900.0)
+
+    chart.set_laps([first, second])
+    assert chart._delta_row is not None
+    assert chart.x_range() == pytest.approx((500.0, 900.0)), "the new lane takes over the zoom"
+
+    chart.set_axis_kind("time")  # no delta against time
+    assert chart._delta_row is None
+    assert chart._splitter.count() == 1
+
+
+def test_the_pointer_on_the_delta_lane_keeps_the_cursor(chart, monkeypatch):
+    laps = [make_lap("a.csv", columns=["throttle"]), make_lap("b.csv", columns=["throttle"])]
+    chart.set_channels(["throttle"])
+    chart.set_laps(laps)
+    left: list[int] = []
+    chart.cursor_left.connect(lambda: left.append(1))
+    chart.set_cursor_x(100.0)
+    monkeypatch.setattr(chart._delta_row.plot, "underMouse", lambda: True)
+
+    chart._maybe_hide_cursor()
+
+    assert left == []
+    assert chart._delta_row.cursor.isVisible()
+
+
+# ---------------------------------------------------------------------------
+# Nothing is drawn off screen
+# ---------------------------------------------------------------------------
+
+
+def test_a_hidden_chart_draws_only_when_shown(qapp):
+    chart = MultiChannelChart()
+    chart.resize(900, 400)
+    lap = make_lap(columns=["throttle", "brake"])
+    try:
+        chart.set_channels(["throttle", "brake"])
+        chart.set_laps([lap])
+        assert chart._rows == {}, "no plot is built for a chart nobody sees"
+
+        chart.show()
+
+        assert list(chart._rows) == ["throttle", "brake"]
+        assert _item(chart, "throttle").getOriginalDataset()[0].size == 600
+    finally:
+        dispose(chart)

@@ -14,7 +14,10 @@ pytest.importorskip("pyqtgraph")
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.charts import XYScatterPanel
 from lfs_telemetry.studio.charts.xy_panel import MAX_POINTS_PER_LAP
-from tests.studio._workbook_fixtures import make_lap
+from tests.studio._workbook_fixtures import (
+    dispose,
+    make_lap,
+)
 
 
 @pytest.fixture(scope="module")
@@ -26,7 +29,7 @@ def qapp():
 def panel(qapp):
     panel = XYScatterPanel()
     yield panel
-    panel.deleteLater()
+    dispose(panel)
 
 
 def test_one_cloud_per_lap(panel):

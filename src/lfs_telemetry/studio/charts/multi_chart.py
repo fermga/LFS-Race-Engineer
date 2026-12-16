@@ -1,31 +1,41 @@
 """Stacked multi-channel chart with synchronized cursor and x-axis.
 
-Built on a vertical layout of :class:`pyqtgraph.PlotWidget` instances
-sharing one :class:`pyqtgraph.ViewBox` x-range. A single crosshair (x
-line) is drawn on each child plot; mouse moves on any chart broadcast
-``cursor_moved`` so sibling docks (a future track-map / GG-circle) can
-follow.
+A vertical splitter of :class:`pyqtgraph.PlotWidget` rows that share one
+x-range. A single crosshair (x line) is drawn on each row; mouse moves on
+any row broadcast ``cursor_moved`` so sibling docks (track map,
+elevation) can follow.
 
-Performance properties (validated empirically):
+How it stays fast, and what it guarantees:
 
-* Adding/removing a channel does **not** rebuild the other plots — only
-  the affected row's ``PlotDataItem`` is created or destroyed.
+* **Full resolution in, pyqtgraph decides what to paint.** Every trace
+  gets the lap's complete arrays. Each row asks pyqtgraph to downsample
+  automatically with the ``peak`` method (a min/max pair per bucket, so
+  spikes survive) and to clip to the visible range. The number of points
+  painted therefore follows the width of the plot on screen, not the
+  length of the lap, and zooming in always ends at the real samples.
+* **Incremental updates.** Rows and trace items are kept and updated in
+  place (``setData``); only what changed is created or removed. Toggling
+  a channel does not touch the other rows.
+* **The zoom belongs to the user.** The chart shows the whole lap until
+  the user zooms or pans; from then on the x-range is left alone by
+  channel changes and by laps arriving, until :meth:`reset_zoom` (or a
+  change of axis kind, since metres and seconds share no range).
+* **Nothing is drawn off screen.** State changes on a chart that is not
+  visible (another worksheet, another tab) are recorded and applied when
+  it is shown.
 * X arrays are cached per ``(lap, axis_kind)`` and y arrays per
-  ``(lap, column, axis_kind, n)`` via :class:`LapArrayCache`.
-* For series above 20k samples, LTTB downsamples to 4k points before
-  it ever crosses into the GUI thread.
-* Cross-trace hover does *not* aggregate (no Plotly ``x unified`` cost):
-  per-trace hover is opt-in via the chart context menu.
+  ``(lap, column)`` by :class:`LapArrayCache`.
 """
 
 from __future__ import annotations
 
 import contextlib
+import math
 from collections.abc import Sequence
 
 import numpy as np
 import pyqtgraph as pg
-from PySide6.QtCore import QObject, Qt, QTimer, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QPen
 from PySide6.QtWidgets import QSizePolicy, QSplitter, QVBoxLayout, QWidget
 
@@ -56,8 +66,16 @@ _OVERLAY_LAP_STYLES: tuple = (
     Qt.DashDotLine,
 )
 
+_ROW_MIN_HEIGHT = 110
+# Room for the tick labels of the y-axis, the same on every row of every
+# chart. With equal axes the plot areas line up exactly, so linked rows
+# show the same x-range to the sample (pyqtgraph links views by their
+# position on screen) and a crosshair is one straight line down the page.
+_LEFT_AXIS_WIDTH = 58
+_DELTA_KEY = "__delta__"
 
-class _Row(QObject):
+
+class _Row:
     """One PlotWidget + the trace items currently drawn on it.
 
     In stacked mode a row maps to a single channel. In overlay mode
@@ -65,32 +83,33 @@ class _Row(QObject):
     the channels and the y-axis is shared.
     """
 
-    def __init__(
-        self,
-        group_key: str,
-        channels: list[str],
-        units: str,
-        parent: MultiChannelChart,
-    ) -> None:
-        super().__init__(parent)
-        # ``column`` kept as alias for the group key so existing call
-        # sites that read it (e.g. exports) keep working.
+    def __init__(self, group_key: str, channels: list[str], units: str) -> None:
         self.group_key = group_key
-        self.column = group_key
         self.channels = list(channels)
         self.units = units
-        self.plot = pg.PlotWidget()
-        self.plot.setMinimumHeight(110)
+        # No context menu: building it is a large part of the cost of a
+        # PlotWidget and the chart does not use it.
+        self.plot = pg.PlotWidget(enableMenu=False)
+        self.plot.setMinimumHeight(_ROW_MIN_HEIGHT)
         self.plot.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.plot.showGrid(x=True, y=True, alpha=0.18)
         self.plot.getAxis("bottom").setStyle(showValues=False)
         self.plot.setMouseEnabled(x=True, y=False)
-        self.plot.setMenuEnabled(False)
         self.plot.hideButtons()
+        # Traces carry every sample; pyqtgraph thins what it paints to
+        # the pixels available and to the visible x-range. These are
+        # settings of the plot: it applies them to each curve added.
+        plot_item = self.plot.getPlotItem()
+        plot_item.setDownsampling(auto=True, mode="peak")
+        plot_item.setClipToView(True)
+        # The chart sets the x-range itself (see ``_apply_x_range``).
+        view = self.plot.getViewBox()
+        view.enableAutoRange(axis=view.XAxis, enable=False)
         for ax in ("left", "bottom"):
             axis = self.plot.getAxis(ax)
             axis.setPen(pg.mkPen(GRID_COLOR))
             axis.setTextPen(pg.mkPen(MUTED_COLOR))
+        self.plot.getAxis("left").setWidth(_LEFT_AXIS_WIDTH)
         # Crosshair (one per row; visibility toggled by parent on hover).
         self.cursor = pg.InfiniteLine(
             angle=90,
@@ -103,13 +122,26 @@ class _Row(QObject):
         # (lap_idx, column) → PlotDataItem. In stacked mode the column
         # is always the row's single channel.
         self.items: dict[tuple[int, str], pg.PlotDataItem] = {}
-        # InSim split markers (one InfiniteLine per split). Cleared and
-        # rebuilt whenever the lap set or x-axis kind changes.
+        # What each item currently shows, to skip updates that would
+        # change nothing: (data signature, style signature).
+        self.shown: dict[tuple[int, str], tuple[tuple, tuple]] = {}
+        # InSim split markers (one InfiniteLine per split) and what they
+        # were built from.
         self.sector_lines: list[pg.InfiniteLine] = []
-        # Optional theoretical-best overlay (delta row only).
+        self.sector_signature: tuple | None = None
+        # Delta row only: the zero baseline and the optional
+        # theoretical-best overlay.
+        self.zero_line: pg.InfiniteLine | None = None
         self.theo_best_item: pg.PlotDataItem | None = None
         # Lazily created when this row hosts >1 channel.
         self.legend: pg.LegendItem | None = None
+        self.legend_signature: tuple | None = None
+        # Axis texts as last set, so an unchanged row is not relabelled.
+        self.left_label: str | None = None
+        self.bottom_label: tuple[bool, str] | None = None
+
+    def view(self) -> pg.ViewBox:
+        return self.plot.getViewBox()
 
     def ensure_legend(self) -> None:
         if self.legend is None:
@@ -118,10 +150,38 @@ class _Row(QObject):
                 labelTextColor=TEXT_COLOR,
             )
 
-    def clear_legend(self) -> None:
-        if self.legend is not None:
-            with contextlib.suppress(Exception):
-                self.legend.clear()
+    def set_legend(self, entries: list[tuple[pg.PlotDataItem, str]]) -> None:
+        """Make the legend list exactly ``entries``, in that order."""
+        signature = tuple((id(item), name) for item, name in entries)
+        if signature == self.legend_signature:
+            return
+        self.legend_signature = signature
+        if self.legend is None:
+            if not entries:
+                return
+            self.ensure_legend()
+        assert self.legend is not None
+        with contextlib.suppress(Exception):
+            self.legend.clear()
+        for item, name in entries:
+            self.legend.addItem(item, name)
+
+    def add_item(self, key: tuple[int, str], item: pg.PlotDataItem) -> None:
+        self.plot.addItem(item)
+        self.items[key] = item
+        self.legend_signature = None  # the plot touched the legend itself
+
+    def remove_item(self, key: tuple[int, str]) -> None:
+        item = self.items.pop(key, None)
+        self.shown.pop(key, None)
+        if item is not None:
+            self.plot.removeItem(item)
+            self.legend_signature = None
+
+    def dispose(self) -> None:
+        """Take the row's widget out of the chart and schedule its deletion."""
+        self.plot.setParent(None)
+        self.plot.deleteLater()
 
 
 class MultiChannelChart(QWidget):
@@ -143,6 +203,10 @@ class MultiChannelChart(QWidget):
         super().__init__(parent)
         self._cache = LapArrayCache()
         self._laps: list[LapTelemetry] = []
+        # id(lap) -> a number unique to this stay of the lap in the
+        # chart. ``id`` alone can be reused by a later lap object.
+        self._lap_serial: dict[int, int] = {}
+        self._serial_counter: int = 0
         self._channels: list[str] = []
         self._axis_kind: str = "distance"
         # Overlay mode: group channels with the same units into a single
@@ -155,6 +219,16 @@ class MultiChannelChart(QWidget):
         # Optional delta-vs-reference row, shown above the channels
         # when there are >=2 laps and the x-axis is distance.
         self._delta_row: _Row | None = None
+        # X-range: the whole data until the user zooms (``_x_auto``),
+        # then whatever the user left it at.
+        self._x_auto: bool = True
+        self._x_range: tuple[float, float] | None = None
+        # InSim split distances of the reference lap (distance axis only).
+        self._splits: list[float] = []
+        # Set by the setters, cleared by ``_refresh``: the plots no
+        # longer match the state / the laps or the axis kind changed.
+        self._stale: bool = False
+        self._stale_laps: bool = False
         # Splitter so the user can drag row heights to taste.
         self._splitter = QSplitter(Qt.Vertical, self)
         self._splitter.setChildrenCollapsible(False)
@@ -162,13 +236,6 @@ class MultiChannelChart(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self._splitter)
-
-        # Defer linking + cursor wiring to a single shot post-show so
-        # the splitter has finalized its child geometry first.
-        self._link_timer = QTimer(self)
-        self._link_timer.setSingleShot(True)
-        self._link_timer.setInterval(0)
-        self._link_timer.timeout.connect(self._sync_x_link)
 
         # Throttle external cursor broadcasts to the screen refresh rate.
         self._cursor_throttle = QTimer(self)
@@ -187,27 +254,38 @@ class MultiChannelChart(QWidget):
         if kind == self._axis_kind:
             return
         self._axis_kind = kind
-        self._sync_delta_row()
-        self._rebuild_traces()
+        # Metres and seconds share no range: start from the whole lap.
+        self._x_auto = True
+        self._x_range = None
+        self._stale_laps = True
+        self._request_refresh()
 
     def set_laps(self, laps: Sequence[LapTelemetry]) -> None:
+        new = list(laps)
+        if len(new) == len(self._laps) and all(
+            a is b for a, b in zip(new, self._laps, strict=True)
+        ):
+            return  # the same laps: nothing to redraw
         # Drop cache entries for laps we're about to forget.
-        new_ids = {id(lap) for lap in laps}
+        kept = {id(lap) for lap in new}
         for lap in self._laps:
-            if id(lap) not in new_ids:
+            if id(lap) not in kept:
                 self._cache.drop_lap(lap)
-        self._laps = list(laps)
-        self._sync_delta_row()
-        self._rebuild_traces()
+                self._lap_serial.pop(id(lap), None)
+        for lap in new:
+            if id(lap) not in self._lap_serial:
+                self._serial_counter += 1
+                self._lap_serial[id(lap)] = self._serial_counter
+        self._laps = new
+        self._stale_laps = True
+        self._request_refresh()
 
     def set_channels(self, channels: Sequence[str]) -> None:
-        new_set = set(channels)
-        old_set = set(self._channels)
-        if new_set == old_set and list(channels) == self._channels:
+        new = list(channels)
+        if new == self._channels:
             return
-        self._channels = list(channels)
-        self._sync_rows()
-        self._rebuild_traces()
+        self._channels = new
+        self._request_refresh()
 
     def set_overlay_mode(self, enabled: bool) -> None:
         """Toggle overlay-by-units mode.
@@ -220,8 +298,7 @@ class MultiChannelChart(QWidget):
         if enabled == self._overlay:
             return
         self._overlay = enabled
-        self._sync_rows()
-        self._rebuild_traces()
+        self._request_refresh()
 
     def set_normalize(self, enabled: bool) -> None:
         """Toggle per-trace 0–1 normalisation.
@@ -233,29 +310,46 @@ class MultiChannelChart(QWidget):
         if enabled == self._normalize:
             return
         self._normalize = enabled
-        for row in self._rows.values():
-            row.plot.getAxis("left").setLabel(
-                self._row_axis_label(row.channels, row.units),
-                color=TEXT_COLOR,
-            )
-        self._rebuild_traces()
+        self._request_refresh()
+
+    def set_x_range(self, lo: float, hi: float) -> None:
+        """Zoom to ``[lo, hi]`` (axis units), as the user would with the mouse."""
+        lo, hi = float(lo), float(hi)
+        if not (math.isfinite(lo) and math.isfinite(hi)) or hi <= lo:
+            return
+        self._x_auto = False
+        self._x_range = (lo, hi)
+        self._apply_x_range()
+
+    def reset_zoom(self) -> None:
+        """Show the whole lap again and follow the data from now on."""
+        self._x_auto = True
+        self._x_range = None
+        self._apply_x_range()
+
+    def x_range(self) -> tuple[float, float] | None:
+        """The x-range on screen (axis units), or ``None`` before any plot exists."""
+        anchor = self._anchor()
+        if anchor is None:
+            return self._x_range
+        lo, hi = anchor.view().viewRange()[0]
+        return float(lo), float(hi)
+
+    def x_is_auto(self) -> bool:
+        """True while the chart follows the data (the user has not zoomed)."""
+        return self._x_auto
 
     def set_cursor_x(self, x: float, source: MultiChannelChart | None = None) -> None:
         """Set the crosshair on every row to ``x``. Re-entrancy safe."""
         if source is self:
             return
-        for row in self._rows.values():
+        for row in self._all_rows():
             row.cursor.setPos(x)
             row.cursor.show()
-        if self._delta_row is not None:
-            self._delta_row.cursor.setPos(x)
-            self._delta_row.cursor.show()
 
     def hide_cursor(self) -> None:
-        for row in self._rows.values():
+        for row in self._all_rows():
             row.cursor.hide()
-        if self._delta_row is not None:
-            self._delta_row.cursor.hide()
 
     def exportable_rows(self) -> list[tuple[str, QWidget]]:
         """Return visible telemetry rows as ``(name, widget)``.
@@ -273,7 +367,53 @@ class MultiChannelChart(QWidget):
         return out
 
     # ------------------------------------------------------------------
-    # Internals
+    # Refresh pipeline
+    # ------------------------------------------------------------------
+
+    def showEvent(self, event) -> None:  # type: ignore[override]
+        super().showEvent(event)
+        self._refresh()
+
+    def _request_refresh(self) -> None:
+        self._stale = True
+        self._refresh()
+
+    def _refresh(self) -> None:
+        """Bring the plots in line with the state, if the chart is on screen.
+
+        Every step compares what is there with what is wanted, so running
+        the whole sequence after a small change costs a small update.
+        """
+        if not self._stale or not self.isVisible():
+            return
+        laps_changed = self._stale_laps
+        self._stale = False
+        self._stale_laps = False
+        self._remember_x_range()
+        self._sync_delta_row()
+        self._sync_rows()
+        self._link_rows()
+        self._update_traces()
+        if laps_changed:
+            self._update_delta_traces()
+            self._splits = self._split_distances() if self._axis_kind == "distance" else []
+        self._sync_sector_markers()
+        self._apply_x_range()
+
+    def _all_rows(self) -> list[_Row]:
+        """Every row in display order (the delta row, if any, first)."""
+        rows = [self._rows[key] for key in self._row_order if key in self._rows]
+        if self._delta_row is not None:
+            rows.insert(0, self._delta_row)
+        return rows
+
+    def _anchor(self) -> _Row | None:
+        """The row that owns the x-range; the others are linked to it."""
+        rows = self._all_rows()
+        return rows[0] if rows else None
+
+    # ------------------------------------------------------------------
+    # Rows
     # ------------------------------------------------------------------
 
     def _compute_groups(self) -> list[tuple[str, list[str], str]]:
@@ -284,13 +424,13 @@ class MultiChannelChart(QWidget):
         """
         if not self._overlay:
             out: list[tuple[str, list[str], str]] = []
-            for col in self._channels:
+            for col in dict.fromkeys(self._channels):
                 info = channel_info(col)
                 out.append((col, [col], info.units))
             return out
         order: list[str] = []
         by_unit: dict[str, list[str]] = {}
-        for col in self._channels:
+        for col in dict.fromkeys(self._channels):
             units = channel_info(col).units or ""
             if units not in by_unit:
                 order.append(units)
@@ -318,59 +458,59 @@ class MultiChannelChart(QWidget):
             return np.zeros_like(y)
         return (y - lo) / (hi - lo)
 
+    def _new_row(self, key: str, channels: list[str], units: str) -> _Row:
+        row = _Row(key, channels, units)
+        self._wire_row(row)
+        return row
+
     def _sync_rows(self) -> None:
-        """Add/remove plot rows so they match the channel groups."""
+        """Add/remove plot rows so they match the channel groups.
+
+        Rows that stay are kept as they are, with their trace items; a
+        group that gained or lost a channel keeps its row too.
+        """
         groups = self._compute_groups()
         wanted_keys = [g[0] for g in groups]
         # Remove rows no longer needed.
         for key in list(self._rows):
             if key not in wanted_keys:
-                row = self._rows.pop(key)
-                row.plot.setParent(None)
-                row.plot.deleteLater()
-        existing_widgets = {self._splitter.widget(i): i for i in range(self._splitter.count())}
+                self._rows.pop(key).dispose()
+        # The delta row, when there is one, is the first widget.
+        offset = 1 if self._delta_row is not None else 0
         for position, (key, channels, units) in enumerate(groups):
-            existing = self._rows.get(key)
-            if existing is not None and (existing.channels != channels or existing.units != units):
-                # Group composition changed (e.g. another channel of
-                # the same unit was added): rebuild the row in place.
-                existing.plot.setParent(None)
-                existing.plot.deleteLater()
-                self._rows.pop(key)
-                existing = None
-            if existing is not None:
-                cur_index = existing_widgets.get(existing.plot)
-                if cur_index is not None and cur_index != position:
-                    self._splitter.insertWidget(position, existing.plot)
-                continue
-            row = _Row(key, channels, units, self)
-            row.plot.setToolTip(
-                channel_info(channels[0]).tooltip_html(
-                    translate=tr,
-                    language=current_language(),
+            row = self._rows.get(key)
+            if row is None:
+                row = self._new_row(key, channels, units)
+                self._rows[key] = row
+                row.plot.setToolTip(
+                    channel_info(channels[0]).tooltip_html(
+                        translate=tr,
+                        language=current_language(),
+                    )
                 )
-            )
-            row.plot.getAxis("left").setLabel(
-                self._row_axis_label(channels, units),
-                color=TEXT_COLOR,
-            )
-            if len(channels) > 1:
-                row.ensure_legend()
-            self._rows[key] = row
-            self._splitter.insertWidget(position, row.plot)
-            self._wire_cursor(row)
+            else:
+                row.channels = list(channels)
+                row.units = units
+            left = self._row_axis_label(channels, units)
+            if row.left_label != left:
+                row.plot.getAxis("left").setLabel(left, color=TEXT_COLOR)
+                row.left_label = left
+            if self._splitter.indexOf(row.plot) != position + offset:
+                self._splitter.insertWidget(position + offset, row.plot)
         self._row_order = wanted_keys
         # Bottom row gets x tick labels; everyone else hides them.
         for i, key in enumerate(self._row_order):
             row = self._rows[key]
             is_bottom = i == len(self._row_order) - 1
-            row.plot.getAxis("bottom").setStyle(showValues=is_bottom)
-            row.plot.getAxis("bottom").setLabel(
-                _x_axis_label(self._axis_kind) if is_bottom else None,
-                color=TEXT_COLOR,
-            )
+            bottom = (is_bottom, self._axis_kind)
+            if row.bottom_label != bottom:
+                row.plot.getAxis("bottom").setStyle(showValues=is_bottom)
+                row.plot.getAxis("bottom").setLabel(
+                    _x_axis_label(self._axis_kind) if is_bottom else None,
+                    color=TEXT_COLOR,
+                )
+                row.bottom_label = bottom
         self._update_min_height()
-        self._link_timer.start()
 
     def _sync_delta_row(self) -> None:
         """Insert/remove the delta-vs-reference row at index 0.
@@ -379,17 +519,35 @@ class MultiChannelChart(QWidget):
         """
         want = len(self._laps) >= 2 and self._axis_kind == "distance"
         if want and self._delta_row is None:
-            row = _Row("__delta__", ["__delta__"], "s", self)
+            row = self._new_row(_DELTA_KEY, [_DELTA_KEY], "s")
             row.plot.getAxis("left").setLabel("Δt vs ref [s]", color=TEXT_COLOR)
+            # Zero baseline for reference: one line for the row's life.
+            row.zero_line = pg.InfiniteLine(
+                angle=0,
+                pos=0.0,
+                movable=False,
+                pen=pg.mkPen(MUTED_COLOR, width=1, style=Qt.DotLine),
+            )
+            row.plot.addItem(row.zero_line, ignoreBounds=True)
             self._delta_row = row
             self._splitter.insertWidget(0, row.plot)
-            self._wire_cursor(row)
-            self._link_timer.start()
         elif not want and self._delta_row is not None:
-            self._delta_row.plot.setParent(None)
-            self._delta_row.plot.deleteLater()
+            self._delta_row.dispose()
             self._delta_row = None
         self._update_min_height()
+
+    def _link_rows(self) -> None:
+        """Link every row's x-axis to the anchor row's ViewBox."""
+        rows = self._all_rows()
+        if not rows:
+            return
+        anchor_view = rows[0].view()
+        if anchor_view.linkedView(anchor_view.XAxis) is not None:
+            anchor_view.setXLink(None)
+        for row in rows[1:]:
+            view = row.view()
+            if view.linkedView(view.XAxis) is not anchor_view:
+                view.setXLink(anchor_view)
 
     def _update_min_height(self) -> None:
         """Size hint = (rows * row-min) + handles, so a wrapping
@@ -399,62 +557,182 @@ class MultiChannelChart(QWidget):
         if n <= 0:
             self.setMinimumHeight(0)
             return
-        per_row = 110
         handle = self._splitter.handleWidth()
-        total = n * per_row + max(0, n - 1) * handle
+        total = n * _ROW_MIN_HEIGHT + max(0, n - 1) * handle
         self.setMinimumHeight(total)
 
-    def _rebuild_delta_traces(self) -> None:
+    # ------------------------------------------------------------------
+    # X-range
+    # ------------------------------------------------------------------
+
+    def _data_x_extent(self) -> tuple[float, float] | None:
+        """``(min, max)`` of the x arrays of every loaded lap, if any."""
+        lo = math.inf
+        hi = -math.inf
+        for lap in self._laps:
+            extent = self._cache.x_extent(lap, self._axis_kind)
+            if extent is not None:
+                lo = min(lo, extent[0])
+                hi = max(hi, extent[1])
+        if not (math.isfinite(lo) and math.isfinite(hi)):
+            return None
+        if hi <= lo:
+            hi = lo + 1.0
+        return lo, hi
+
+    def _remember_x_range(self) -> None:
+        """Note the user's x-range before the rows are rearranged.
+
+        The anchor row may be about to go away (its channel unticked, or
+        the delta row appearing above it); the range must survive it.
+        """
+        if self._x_auto:
+            return
+        anchor = self._anchor()
+        if anchor is not None:
+            lo, hi = anchor.view().viewRange()[0]
+            self._x_range = (float(lo), float(hi))
+
+    def _apply_x_range(self) -> None:
+        """Put the wanted x-range on the anchor row; the links do the rest."""
+        anchor = self._anchor()
+        if anchor is None:
+            return
+        wanted = self._data_x_extent() if self._x_auto else self._x_range
+        if wanted is None:
+            return
+        anchor.view().setXRange(wanted[0], wanted[1], padding=0)
+
+    def _on_range_changed_by_user(self, *_args) -> None:
+        """The user zoomed or panned a row: the x-range is theirs now."""
+        self._x_auto = False
+        anchor = self._anchor()
+        if anchor is not None:
+            lo, hi = anchor.view().viewRange()[0]
+            self._x_range = (float(lo), float(hi))
+
+    # ------------------------------------------------------------------
+    # Traces
+    # ------------------------------------------------------------------
+
+    def _trace_style(
+        self, row: _Row, ch_idx: int, col: str, lap_idx: int
+    ) -> tuple[str, Qt.PenStyle, str]:
+        """``(colour, line style, legend name)`` of one trace."""
+        if len(row.channels) == 1:
+            # One channel per row: colour tells the laps apart.
+            return trace_color(lap_idx), Qt.SolidLine, col
+        color = _OVERLAY_CHANNEL_PALETTE[ch_idx % len(_OVERLAY_CHANNEL_PALETTE)]
+        style = _OVERLAY_LAP_STYLES[lap_idx % len(_OVERLAY_LAP_STYLES)]
+        name = f"L{lap_idx + 1} · {col}" if len(self._laps) > 1 else col
+        return color, style, name
+
+    @staticmethod
+    def _make_pen(color: str, style: Qt.PenStyle, width: float = 1.0) -> QPen:
+        pen = QPen(pg.mkColor(color))
+        pen.setWidthF(width)
+        pen.setStyle(style)
+        pen.setCosmetic(True)
+        return pen
+
+    def _update_traces(self) -> None:
+        """Make every row show its (lap, channel) traces, reusing items.
+
+        An item is created once and then updated with ``setData``; an
+        item whose data and style are already right is not touched.
+        """
+        kind = self._axis_kind
+        for key in self._row_order:
+            row = self._rows.get(key)
+            if row is None:
+                continue
+            wanted: list[tuple[int, str]] = []
+            for ch_idx, col in enumerate(row.channels):
+                for lap_idx, lap in enumerate(self._laps):
+                    try:
+                        xs, ys = self._cache.xy(lap, col, kind)
+                    except (KeyError, TypeError):
+                        # Column missing on this lap, or not numeric:
+                        # no trace, and the other traces still draw.
+                        continue
+                    if xs.size == 0:
+                        continue
+                    item_key = (lap_idx, col)
+                    wanted.append(item_key)
+                    data_sig = (self._lap_serial[id(lap)], kind, self._normalize)
+                    style_sig = self._trace_style(row, ch_idx, col, lap_idx)
+                    color, style, name = style_sig
+                    shown_data, shown_style = row.shown.get(item_key, (None, None))
+                    item = row.items.get(item_key)
+                    if item is None:
+                        # Added empty, so that the plot's downsampling
+                        # and clipping are in place before the samples
+                        # arrive. The finite check stays at its default:
+                        # NaN gaps are data here (a channel that exists
+                        # only while braking) and must stay gaps.
+                        item = pg.PlotDataItem(
+                            pen=self._make_pen(color, style),
+                            antialias=True,
+                            name=name,
+                            dynamicRangeLimit=None,
+                        )
+                        row.add_item(item_key, item)
+                    elif shown_style != style_sig:
+                        item.setPen(self._make_pen(color, style))
+                        item.opts["name"] = name
+                    if shown_data != data_sig:
+                        # Clipping to the view needs ascending x.
+                        item.setClipToView(self._cache.x_is_sorted(lap, kind))
+                        item.setData(xs, self._normalize_array(ys) if self._normalize else ys)
+                    row.shown[item_key] = (data_sig, style_sig)
+            for item_key in [k for k in row.items if k not in wanted]:
+                row.remove_item(item_key)
+            # The legend names the channels of a shared row, in order.
+            if len(row.channels) > 1:
+                row.set_legend([(row.items[k], row.shown[k][1][2]) for k in wanted])
+            else:
+                row.set_legend([])
+            view = row.view()
+            if self._normalize:
+                view.setYRange(-0.02, 1.02, padding=0)
+            else:
+                view.enableAutoRange(axis=view.YAxis, enable=True)
+
+    def _update_delta_traces(self) -> None:
         """Recompute delta-vs-reference traces for every non-ref lap."""
         row = self._delta_row
         if row is None:
             return
-        for item in list(row.items.values()):
-            row.plot.removeItem(item)
-        row.items.clear()
+        wanted: list[tuple[int, str]] = []
+        if len(self._laps) >= 2 and self._axis_kind == "distance":
+            ref = self._laps[0]
+            for lap_idx, lap in enumerate(self._laps[1:], start=1):
+                try:
+                    cmp = LapComparison.from_laps(ref, lap)
+                    d = cmp.distance_grid_m
+                    dt = cmp.delta_time_s
+                except Exception:
+                    continue
+                if d.size < 2 or dt.size != d.size:
+                    continue
+                item_key = (lap_idx, _DELTA_KEY)
+                wanted.append(item_key)
+                item = row.items.get(item_key)
+                if item is None:
+                    item = pg.PlotDataItem(
+                        pen=self._make_pen(trace_color(lap_idx), Qt.SolidLine, 1.2),
+                        antialias=True,
+                        name=f"delta_lap{lap_idx}",
+                        dynamicRangeLimit=None,
+                    )
+                    row.add_item(item_key, item)
+                item.setData(d, dt)
+        for item_key in [k for k in row.items if k not in wanted]:
+            row.remove_item(item_key)
         if row.theo_best_item is not None:
             row.plot.removeItem(row.theo_best_item)
             row.theo_best_item = None
-        if len(self._laps) < 2 or self._axis_kind != "distance":
-            return
-        ref = self._laps[0]
-        for lap_idx, lap in enumerate(self._laps[1:], start=1):
-            try:
-                cmp = LapComparison.from_laps(ref, lap)
-                d = cmp.distance_grid_m
-                dt = cmp.delta_time_s
-            except Exception:
-                continue
-            if d.size < 2 or dt.size != d.size:
-                continue
-            color = trace_color(lap_idx)
-            pen = QPen(pg.mkColor(color))
-            pen.setWidthF(1.2)
-            pen.setCosmetic(True)
-            item = pg.PlotDataItem(
-                d,
-                dt,
-                pen=pen,
-                antialias=True,
-                autoDownsample=False,
-                clipToView=False,
-                skipFiniteCheck=True,
-                name=f"delta_lap{lap_idx}",
-            )
-            row.plot.addItem(item)
-            row.items[(lap_idx, "__delta__")] = item
-        # Zero baseline for reference.
-        zero = pg.InfiniteLine(
-            angle=0,
-            pos=0.0,
-            movable=False,
-            pen=pg.mkPen(MUTED_COLOR, width=1, style=Qt.DotLine),
-        )
-        row.plot.addItem(zero, ignoreBounds=True)
         self._rebuild_theo_best_trace()
-        vb = row.plot.getViewBox()
-        vb.enableAutoRange(axis=vb.YAxis, enable=True)
-        vb.autoRange()
 
     def _split_distances(self) -> list[float]:
         """Sorted split distances (m) from the reference lap, if any."""
@@ -543,26 +821,22 @@ class MultiChannelChart(QWidget):
         )
         item.setZValue(5)
         row.plot.addItem(item)
+        # A handful of points: nothing to thin, and a step must not be cut.
+        item.setDownsampling(auto=False)
+        item.setClipToView(False)
         row.theo_best_item = item
 
     def _sync_sector_markers(self) -> None:
-        """Refresh InSim split markers on every visible row."""
-        # Clear existing markers everywhere first.
-        all_rows: list[_Row] = list(self._rows.values())
-        if self._delta_row is not None:
-            all_rows.append(self._delta_row)
-        for r in all_rows:
-            for line in r.sector_lines:
-                r.plot.removeItem(line)
-            r.sector_lines.clear()
-        if self._axis_kind != "distance":
-            return
-        splits = self._split_distances()
-        if not splits:
-            return
+        """Show the InSim split markers of the reference lap on every row."""
+        signature = (self._axis_kind, tuple(self._splits))
         pen = pg.mkPen("#ffd166", width=1, style=Qt.DotLine)
-        for r in all_rows:
-            for d in splits:
+        for row in self._all_rows():
+            if row.sector_signature == signature:
+                continue
+            for line in row.sector_lines:
+                row.plot.removeItem(line)
+            row.sector_lines = []
+            for d in self._splits:
                 line = pg.InfiniteLine(
                     pos=float(d),
                     angle=90,
@@ -570,97 +844,13 @@ class MultiChannelChart(QWidget):
                     pen=pen,
                 )
                 line.setZValue(2)
-                r.plot.addItem(line, ignoreBounds=True)
-                r.sector_lines.append(line)
-
-    def _sync_x_link(self) -> None:
-        """Link every row's x-axis to the first row's ViewBox."""
-        if not self._row_order:
-            return
-        anchor = self._rows[self._row_order[0]].plot.getViewBox()
-        anchor.enableAutoRange(axis=anchor.XAxis, enable=True)
-        anchor.autoRange()
-        for col in self._row_order[1:]:
-            vb = self._rows[col].plot.getViewBox()
-            vb.setXLink(anchor)
-        if self._delta_row is not None:
-            self._delta_row.plot.getViewBox().setXLink(anchor)
-
-    def _rebuild_traces(self) -> None:
-        """Redraw every (lap, channel) trace from the cache."""
-        # Clear existing data items per row but keep the row itself.
-        for row in self._rows.values():
-            for item in list(row.items.values()):
-                row.plot.removeItem(item)
-            row.items.clear()
-            row.clear_legend()
-        self._rebuild_delta_traces()
-        if not self._laps or not self._channels:
-            return
-        kind = self._axis_kind
-        n_laps = len(self._laps)
-        for key in self._row_order:
-            row = self._rows.get(key)
-            if row is None:
-                continue
-            channels = row.channels
-            single = len(channels) == 1
-            for ch_idx, col in enumerate(channels):
-                for lap_idx, lap in enumerate(self._laps):
-                    try:
-                        xs, ys = self._cache.xy_decimated(lap, col, kind)
-                    except (KeyError, TypeError):
-                        # Column missing on this lap, or not numeric:
-                        # no trace, and the other traces still draw.
-                        continue
-                    if xs.size == 0:
-                        continue
-                    if self._normalize:
-                        ys = self._normalize_array(ys)
-                    if single:
-                        color = trace_color(lap_idx)
-                        style = Qt.SolidLine
-                    else:
-                        color = _OVERLAY_CHANNEL_PALETTE[ch_idx % len(_OVERLAY_CHANNEL_PALETTE)]
-                        style = _OVERLAY_LAP_STYLES[lap_idx % len(_OVERLAY_LAP_STYLES)]
-                    pen = QPen(pg.mkColor(color))
-                    pen.setWidthF(1.0)
-                    pen.setStyle(style)
-                    pen.setCosmetic(True)
-                    if single:
-                        name = col
-                    elif n_laps > 1:
-                        name = f"L{lap_idx + 1} · {col}"
-                    else:
-                        name = col
-                    item = pg.PlotDataItem(
-                        xs,
-                        ys,
-                        pen=pen,
-                        antialias=True,
-                        autoDownsample=False,
-                        clipToView=False,
-                        skipFiniteCheck=True,
-                        name=name,
-                    )
-                    row.plot.addItem(item)
-                    row.items[(lap_idx, col)] = item
-        # After the data is in, autoscale both axes; X is propagated
-        # through the link to the sibling rows.
-        for row in self._rows.values():
-            vb = row.plot.getViewBox()
-            if self._normalize:
-                vb.enableAutoRange(axis=vb.XAxis, enable=True)
-                vb.setYRange(-0.02, 1.02, padding=0)
-            else:
-                vb.enableAutoRange(axis=vb.XYAxes, enable=True)
-                vb.autoRange()
-        self._sync_sector_markers()
-        self._link_timer.start()
+                row.plot.addItem(line, ignoreBounds=True)
+                row.sector_lines.append(line)
+            row.sector_signature = signature
 
     # ----- Cursor wiring -----------------------------------------------
 
-    def _wire_cursor(self, row: _Row) -> None:
+    def _wire_row(self, row: _Row) -> None:
         plot = row.plot
         scene = plot.scene()
 
@@ -676,6 +866,9 @@ class MultiChannelChart(QWidget):
                 self._cursor_throttle.start()
 
         scene.sigMouseMoved.connect(on_move)
+        # Wheel and drag go to the row under the pointer; whichever row
+        # it is, the zoom now belongs to the user.
+        row.view().sigRangeChangedManually.connect(self._on_range_changed_by_user)
         # Hide cursor when the pointer leaves *all* rows; per-row leave
         # is too aggressive because moving between rows briefly leaves
         # the scene.
@@ -685,12 +878,13 @@ class MultiChannelChart(QWidget):
         if event.type() in (event.Type.Leave,):
             # Use a short timer so a fast hop between rows doesn't blink
             # the cursor off-then-on.
-            QTimer.singleShot(80, self._maybe_hide_cursor)
+            QTimer.singleShot(80, self, self._maybe_hide_cursor)
         return False
 
     def _maybe_hide_cursor(self) -> None:
-        # If the mouse is no longer inside any row's viewport, hide.
-        for row in self._rows.values():
+        # If the mouse is no longer inside any row's viewport (the delta
+        # row included), hide.
+        for row in self._all_rows():
             if row.plot.underMouse():
                 return
         self.hide_cursor()

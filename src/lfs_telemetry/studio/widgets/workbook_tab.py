@@ -29,6 +29,10 @@ user can lay out multiple synchronized views per worksheet à la MoTeC i2.
   replaces another workbook and never takes the name of a template.
 * One card failing to draw (a damaged workbook, an odd capture) is
   reported on that card and does not stop the others.
+* Edits are local: adding, removing, moving or retyping a component
+  touches that card only, and adding or closing a worksheet that page
+  only. Every other card keeps its widgets and its zoom. The pages are
+  rebuilt as a whole only when another workbook is opened.
 
 Component types the model knows but nothing draws yet (histogram,
 gauge, trackmap, report) show a placeholder and keep their type when
@@ -47,7 +51,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pyqtgraph as pg
-from PySide6.QtCore import QSettings, Qt, Signal
+from PySide6.QtCore import QSettings, Qt, QTimer, Signal
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -381,10 +385,16 @@ class _BarPanel(QWidget):
         layout.addWidget(self._plot)
 
     def set_laps(self, laps: list[LapTelemetry]) -> None:
+        if len(laps) == len(self._laps) and all(
+            a is b for a, b in zip(laps, self._laps, strict=True)
+        ):
+            return  # the same laps: the bars are already right
         self._laps = list(laps)
         self._rebuild()
 
     def set_channels(self, channels: list[str]) -> None:
+        if list(channels) == self._channels:
+            return
         self._channels = list(channels)
         self._rebuild()
 
@@ -778,18 +788,59 @@ class _WorksheetPage(QScrollArea):
         self.splitter.setHandleWidth(4)
         vbox.addWidget(self.splitter)
 
+        self._placeholder: QLabel | None = None
         for card in self.cards:
             self.splitter.addWidget(card)
         if not self.cards:
-            placeholder = QLabel(
-                tr("This worksheet is empty. Add a component with “+ Graph”."),
-                host,
-            )
-            placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            placeholder.setStyleSheet(f"color: {MUTED_COLOR}; padding: 24px;")
-            self.splitter.addWidget(placeholder)
+            self._show_placeholder()
 
         self.setWidget(host)
+
+    # Each of these changes one card and leaves the other widgets of the
+    # page (and of every other page) exactly as they are.
+
+    def _show_placeholder(self) -> None:
+        placeholder = QLabel(
+            tr("This worksheet is empty. Add a component with “+ Graph”."),
+            self.splitter,
+        )
+        placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        placeholder.setStyleSheet(f"color: {MUTED_COLOR}; padding: 24px;")
+        self.splitter.addWidget(placeholder)
+        self._placeholder = placeholder
+
+    def _index_of(self, card: _ComponentCard) -> int:
+        for index, candidate in enumerate(self.cards):
+            if candidate is card:
+                return index
+        raise ValueError("card is not on this worksheet")
+
+    def add_card(self, card: _ComponentCard) -> None:
+        """Append ``card`` below the existing ones."""
+        if self._placeholder is not None:
+            self._placeholder.setParent(None)
+            self._placeholder.deleteLater()
+            self._placeholder = None
+        self.cards.append(card)
+        self.splitter.addWidget(card)
+
+    def remove_card(self, card: _ComponentCard) -> None:
+        self.cards.pop(self._index_of(card))
+        card.setParent(None)
+        card.deleteLater()
+        if not self.cards:
+            self._show_placeholder()
+
+    def move_card(self, card: _ComponentCard, new_index: int) -> None:
+        self.cards.insert(new_index, self.cards.pop(self._index_of(card)))
+        self.splitter.insertWidget(new_index, card)
+
+    def replace_card(self, old: _ComponentCard, new: _ComponentCard) -> None:
+        """Put ``new`` where ``old`` is, with the same height."""
+        self.cards[self._index_of(old)] = new
+        self.splitter.replaceWidget(self.splitter.indexOf(old), new)
+        old.setParent(None)
+        old.deleteLater()
 
 
 # ---------------------------------------------------------------------------
@@ -1266,7 +1317,7 @@ class WorkbookTab(QWidget):
                 self._workbook.worksheets.append(Worksheet(title=tr("Sheet 1")))
 
             for idx, ws in enumerate(self._workbook.worksheets):
-                tabs.addTab(self._build_worksheet_page(idx, ws), ws.title)
+                tabs.addTab(self._build_worksheet_page(ws, sizes_index=idx), ws.title)
             if select is not None and 0 <= select < tabs.count():
                 tabs.setCurrentIndex(select)
         finally:
@@ -1275,11 +1326,14 @@ class WorkbookTab(QWidget):
         # worksheet on screen or chosen an active card on it yet.
         self._on_worksheet_changed(tabs.currentIndex())
 
-    def _build_worksheet_page(self, idx: int, ws: Worksheet) -> _WorksheetPage:
+    def _build_worksheet_page(
+        self, ws: Worksheet, *, sizes_index: int | None = None
+    ) -> _WorksheetPage:
+        """Build the page of ``ws``; ``sizes_index`` restores stored heights."""
         cards = [self._make_card(comp) for comp in ws.components]
         page = _WorksheetPage(ws, cards)
-        if cards:
-            page.splitter.setSizes(self._restore_splitter_sizes(idx, len(cards)))
+        if cards and sizes_index is not None:
+            page.splitter.setSizes(self._restore_splitter_sizes(sizes_index, len(cards)))
         # Persist splitter sizes whenever the user drags a handle. The
         # index is looked up at that moment: the tab may have moved.
         page.splitter.splitterMoved.connect(
@@ -1304,7 +1358,7 @@ class WorkbookTab(QWidget):
             self._update_card(card, lambda: card.set_laps(laps))
         if card.chart() is not None:
             card.chart().cursor_moved.connect(self._signals.cursor_moved)
-            card.chart().cursor_left.connect(self._signals.cursor_left)
+            card.chart().cursor_left.connect(self._on_chart_cursor_left)
         return card
 
     def _update_card(self, card: _ComponentCard, update: Callable[[], None]) -> bool:
@@ -1439,7 +1493,9 @@ class WorkbookTab(QWidget):
             return
         ws = Worksheet(title=name.strip())
         self._workbook.worksheets.append(ws)
-        self._rebuild_worksheet_tabs(select=len(self._workbook.worksheets) - 1)
+        # Only the new page is built; switching to it activates it.
+        index = self._ws_tabs.addTab(self._build_worksheet_page(ws), ws.title)
+        self._ws_tabs.setCurrentIndex(index)
         self._mark_dirty()
 
     def _on_close_worksheet(self, index: int) -> None:
@@ -1461,13 +1517,13 @@ class WorkbookTab(QWidget):
         )
         if resp != QMessageBox.StandardButton.Yes:
             return
-        current = self._ws_tabs.currentIndex()
         self._workbook.worksheets[:] = [w for w in self._workbook.worksheets if w is not ws]
         self._drop_persisted_sizes(index)
-        # Stay on the worksheet the user was looking at when it survives.
-        if current > index or current >= len(self._workbook.worksheets):
-            current -= 1
-        self._rebuild_worksheet_tabs(select=max(current, 0))
+        # Only this page goes; Qt keeps the user on the worksheet they
+        # were looking at when it survives.
+        self._ws_tabs.removeTab(index)
+        page.deleteLater()
+        self._on_worksheet_changed(self._ws_tabs.currentIndex())
         self._mark_dirty()
 
     def _on_worksheet_moved(self, from_index: int, to_index: int) -> None:
@@ -1487,6 +1543,10 @@ class WorkbookTab(QWidget):
         page = self._page_at(index)
         if page is not None and any(c is self._active_card for c in page.cards):
             return  # the active card is already on this worksheet
+        # A crosshair left on the worksheet now hidden would be stale
+        # when the user comes back to it.
+        for card in self._all_cards():
+            card.hide_cursor()
         self._activate_first_card(index)
 
     def _activate_first_card(self, ws_index: int) -> None:
@@ -1507,8 +1567,17 @@ class WorkbookTab(QWidget):
         if page is None:
             return
         title = tr("New graph") if kind == "graph" else tr("New {k}").format(k=kind)
-        page.worksheet.components.append(Component(type=kind, title=title, channels=[]))
-        self._rebuild_worksheet_tabs(select=self._ws_tabs.currentIndex())
+        comp = Component(type=kind, title=title, channels=[])
+        page.worksheet.components.append(comp)
+        # Only the new card is built. It becomes the active one, so the
+        # channels dock is ready to fill it.
+        card = self._make_card(comp)
+        page.add_card(card)
+        self._set_active_card(card)
+        self._persist_or_clear_sizes(page)
+        # Bring it into view once the page has laid it out (the card is
+        # the context: no call if it is gone by then).
+        QTimer.singleShot(0, card, lambda: page.ensureWidgetVisible(card))
         self._mark_dirty()
 
     # ------------------------------------------------------------------
@@ -1540,32 +1609,38 @@ class WorkbookTab(QWidget):
         found = self._locate(card)
         if found is None:
             return
-        page, ws_idx, comp_idx = found
+        page, _ws_idx, comp_idx = found
         page.worksheet.components.pop(comp_idx)
-        self._rebuild_worksheet_tabs(select=ws_idx)
+        was_active = card is self._active_card
+        page.remove_card(card)
+        if was_active:
+            # The neighbour takes over, on the same worksheet.
+            neighbour = page.cards[min(comp_idx, len(page.cards) - 1)] if page.cards else None
+            self._set_active_card(neighbour)
+        self._persist_or_clear_sizes(page)
         self._mark_dirty()
 
     def _on_card_move(self, card: _ComponentCard, delta: int) -> None:
         found = self._locate(card)
         if found is None:
             return
-        page, ws_idx, comp_idx = found
+        page, _ws_idx, comp_idx = found
         components = page.worksheet.components
         new_idx = comp_idx + int(delta)
         if not (0 <= new_idx < len(components)) or new_idx == comp_idx:
             return
         components.insert(new_idx, components.pop(comp_idx))
-        # Drop persisted sizes for this sheet — the layout changed and
-        # the old per-index heights no longer match the new card order.
-        self._clear_splitter_sizes(ws_idx)
-        self._rebuild_worksheet_tabs(select=ws_idx)
+        page.move_card(card, new_idx)
+        # The stored heights are per position: store the new order, or
+        # drop them if the page has no real heights to store.
+        self._persist_or_clear_sizes(page)
         self._mark_dirty()
 
     def _on_card_edit(self, card: _ComponentCard) -> None:
         found = self._locate(card)
         if found is None:
             return
-        _page, ws_idx, _comp_idx = found
+        page, _ws_idx, _comp_idx = found
         cols = self._available_columns()
         dlg = _ComponentEditorDialog(card.component, cols, parent=self)
         if dlg.exec() != QDialog.DialogCode.Accepted:
@@ -1578,10 +1653,13 @@ class WorkbookTab(QWidget):
         comp.channels = list(dlg.channels)
         self._mark_dirty()
         if type_changed:
-            # Body widget must be rebuilt (another renderer); also
-            # discard persisted sizes since the renderer changed.
-            self._clear_splitter_sizes(ws_idx)
-            self._rebuild_worksheet_tabs(select=ws_idx)
+            # Another renderer: this card is rebuilt, in place and at
+            # the same height. Nothing else on the worksheet changes.
+            replacement = self._make_card(comp)
+            was_active = card is self._active_card
+            page.replace_card(card, replacement)
+            if was_active:
+                self._set_active_card(replacement)
         else:
             card.set_title(comp.title)
 
@@ -1640,6 +1718,27 @@ class WorkbookTab(QWidget):
 
     def _clear_splitter_sizes(self, ws_idx: int) -> None:
         self._settings().remove(self._sizes_key(ws_idx))
+
+    def _persist_or_clear_sizes(self, page: _WorksheetPage) -> None:
+        """After a card was added, removed or moved on ``page``.
+
+        The stored heights are a list per worksheet, so the old list no
+        longer fits. Store the heights now on screen; if the page has
+        none to give (not laid out yet), forget the old list.
+        """
+        index = self._ws_tabs.indexOf(page)
+        if index < 0:
+            return
+        sizes = page.splitter.sizes()
+        if (
+            page.cards
+            and page.isVisible()
+            and len(sizes) == len(page.cards)
+            and all(size > 0 for size in sizes)
+        ):
+            self._persist_splitter_sizes(index, sizes)
+        else:
+            self._clear_splitter_sizes(index)
 
     def _stored_sizes(self, count: int) -> list[str]:
         settings = self._settings()
@@ -1793,14 +1892,30 @@ class WorkbookTab(QWidget):
             )
 
     def _on_external_cursor(self, x: float) -> None:
-        # A chart elsewhere moved its crosshair → mirror across every
-        # card in every worksheet so the whole workbook stays in lockstep.
-        for card in self._all_cards():
+        # A chart elsewhere moved its crosshair → mirror it on every
+        # card of the worksheet on screen. The hidden worksheets would
+        # only burn time: this arrives at up to 60 Hz.
+        page = self._current_page()
+        for card in page.cards if page is not None else []:
             card.set_cursor_x(x)
 
     def _on_external_cursor_left(self) -> None:
         for card in self._all_cards():
             card.hide_cursor()
+
+    def _on_chart_cursor_left(self) -> None:
+        """A chart says the pointer left it.
+
+        That is not "the pointer left the charts" when it went straight
+        to another card: announcing it would blank every crosshair until
+        the next move.
+        """
+        page = self._current_page()
+        for card in page.cards if page is not None else []:
+            chart = card.chart()
+            if chart is not None and chart.underMouse():
+                return
+        self._signals.cursor_left.emit()
 
 
 __all__ = ["WorkbookTab"]

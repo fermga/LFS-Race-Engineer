@@ -32,6 +32,7 @@ from tests.studio._workbook_fixtures import (
     FakeLoader,
     all_cards,
     deliver_laps,
+    dispose,
     forbid_modal_dialogs,
     make_lap,
 )
@@ -61,7 +62,7 @@ def tab(qapp, tmp_path, monkeypatch):
     loader = LapLoader(bus)
     tab = WorkbookTab(loader, bus)
     yield tab
-    tab.deleteLater()
+    dispose(tab)
 
 
 @pytest.fixture
@@ -74,7 +75,7 @@ def studio_tab(qapp, tmp_path, monkeypatch):
     loader = FakeLoader()
     tab = WorkbookTab(loader, bus)
     yield tab, bus, loader
-    tab.deleteLater()
+    dispose(tab)
 
 
 def test_workbook_tab_constructs_with_default(tab):
@@ -737,3 +738,233 @@ def test_err51_strings_have_spanish_entries():
         "A workbook named \u2018{n}\u2019 already exists. Replace it?",
     ):
         assert text in _ES, text
+
+
+# ---------------------------------------------------------------------------
+# OPT-12: edits are local and the zoom is the user's
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def shown_tab(studio_tab):
+    """A visible tab with two laps loaded: ``(tab, bus, loader, laps)``.
+
+    The charts draw only while they are on screen, so the tab is shown
+    (on Qt's off-screen platform).
+    """
+    tab, bus, loader = studio_tab
+    tab.resize(1100, 800)
+    tab.show()
+    laps = [make_lap("a.csv"), make_lap("b.csv", seed=1)]
+    deliver_laps(bus, loader, laps)
+    yield tab, bus, loader, laps
+    tab.hide()
+
+
+def _snapshot(tab) -> dict:
+    """What must survive an edit elsewhere: objects and x-range per card."""
+    state = {}
+    for card in all_cards(tab):
+        chart = card.chart()
+        rows = {} if chart is None else dict(chart._rows)
+        state[id(card)] = {
+            "card": card,
+            "chart": chart,
+            "x_range": None if chart is None else chart.x_range(),
+            "rows": rows,
+            "items": {key: dict(row.items) for key, row in rows.items()},
+        }
+    return state
+
+
+def _assert_same_range(now, then, what: str) -> None:
+    if then is None:  # a card with no chart, or a chart not drawn yet
+        assert now is None, what
+    else:
+        assert now == pytest.approx(then), what
+
+
+def _assert_untouched(tab, before: dict, *, skip=()) -> None:
+    after = _snapshot(tab)
+    for ident, old in before.items():
+        if any(old["card"] is card for card in skip):
+            continue
+        assert ident in after, f"{old['card'].component.title} was rebuilt"
+        new = after[ident]
+        assert new["chart"] is old["chart"]
+        _assert_same_range(new["x_range"], old["x_range"], old["card"].component.title)
+        assert new["rows"].keys() == old["rows"].keys()
+        for key, row in old["rows"].items():
+            assert new["rows"][key] is row
+            assert new["items"][key].keys() == old["items"][key].keys()
+            for item_key, item in old["items"][key].items():
+                assert new["items"][key][item_key] is item
+
+
+def _zoom_visible_charts(tab) -> None:
+    """Give every chart on screen its own zoom, as a user would."""
+    visible = tab._worksheet_widgets[tab._ws_tabs.currentIndex()][1]
+    for offset, card in enumerate(visible):
+        if card.chart() is not None:
+            card.chart().set_x_range(400.0 + 50.0 * offset, 900.0 + 50.0 * offset)
+
+
+def test_toggling_a_channel_leaves_every_other_card_alone(shown_tab):
+    tab, bus, _loader, _laps = shown_tab
+    _zoom_visible_charts(tab)
+    cards = all_cards(tab)
+    active = tab._active_card
+    assert active.component.channels == ["throttle", "brake"]
+    before = _snapshot(tab)
+    assert before[id(active)]["rows"], "the visible card is drawn"
+
+    bus.channels_changed.emit(["throttle", "brake", "speed_ms"])  # a tick in the dock
+
+    assert active.component.channels == ["throttle", "brake", "speed_ms"]
+    now = all_cards(tab)
+    assert len(now) == len(cards) and all(a is b for a, b in zip(now, cards, strict=True))
+    _assert_untouched(tab, before, skip=[active])
+    # The card that was edited keeps its chart, its zoom and the traces
+    # it already had; it only gains the new channel.
+    old = before[id(active)]
+    chart = active.chart()
+    assert chart is old["chart"]
+    assert chart.x_range() == pytest.approx(old["x_range"])
+    for key, row in old["rows"].items():
+        assert chart._rows[key] is row
+        for item_key, item in old["items"][key].items():
+            assert row.items[item_key] is item
+    assert len(chart._rows) == len(old["rows"]) + 1
+
+
+def test_structural_edits_touch_one_card_only(shown_tab, monkeypatch):
+    from PySide6.QtWidgets import QDialog
+
+    tab, _bus, _loader, _laps = shown_tab
+    _zoom_visible_charts(tab)
+    first, second, third, fourth = tab._worksheet_widgets[0][1]
+    before = _snapshot(tab)
+
+    tab._add_component(kind="graph")
+    added = tab._worksheet_widgets[0][1][-1]
+    assert tab._worksheet_widgets[0][1][:4] == [first, second, third, fourth]
+    assert tab._active_card is added, "the new card is ready for the channels dock"
+    _assert_untouched(tab, before)
+
+    tab._on_card_move(first, +1)
+    assert tab._worksheet_widgets[0][1] == [second, first, third, fourth, added]
+    assert [c.title for c in tab._workbook.worksheets[0].components][:2] == [
+        second.component.title,
+        first.component.title,
+    ]
+    assert tab._worksheet_widgets[0][0].indexOf(first) == 1, "moved in the splitter too"
+    _assert_untouched(tab, before)
+
+    tab._on_card_remove(third)
+    assert tab._worksheet_widgets[0][1] == [second, first, fourth, added]
+    assert third.component not in tab._workbook.worksheets[0].components
+    _assert_untouched(tab, before, skip=[third])
+
+    # Changing a card's type replaces that card, in place.
+    def to_bar(dialog) -> QDialog.DialogCode:
+        dialog._type_combo.setCurrentIndex(dialog._type_combo.findData("bar"))
+        return QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(_ComponentEditorDialog, "exec", to_bar)
+    tab._on_card_edit(fourth)
+    replaced = tab._worksheet_widgets[0][1][2]
+    assert replaced is not fourth and replaced.component is fourth.component
+    assert replaced.component.type == "bar" and replaced.chart() is None
+    assert tab._worksheet_widgets[0][1] == [second, first, replaced, added]
+    _assert_untouched(tab, before, skip=[third, fourth])
+
+
+def test_adding_and_closing_a_worksheet_keeps_the_other_pages(shown_tab, monkeypatch):
+    from PySide6.QtWidgets import QInputDialog, QMessageBox
+
+    tab, _bus, _loader, _laps = shown_tab
+    _zoom_visible_charts(tab)
+    pages = tab._pages()
+    before = _snapshot(tab)
+
+    monkeypatch.setattr(QInputDialog, "getText", staticmethod(lambda *a, **k: ("Extra", True)))
+    tab._add_worksheet()
+    assert tab._pages()[:-1] == pages
+    assert tab._ws_tabs.currentIndex() == len(pages)
+    assert tab._workbook.worksheets[-1].title == "Extra"
+    assert tab._active_card is None  # an empty worksheet
+    _assert_untouched(tab, before)
+
+    monkeypatch.setattr(
+        QMessageBox, "question", staticmethod(lambda *a, **k: QMessageBox.StandardButton.Yes)
+    )
+    closed = pages[1]
+    tab._on_close_worksheet(1)
+    assert tab._pages() == [pages[0], *pages[2:], tab._pages()[-1]]
+    assert closed.worksheet not in tab._workbook.worksheets
+    _assert_untouched(tab, before, skip=closed.cards)
+
+
+def test_a_worksheet_is_drawn_when_it_is_first_shown(shown_tab):
+    tab, _bus, _loader, laps = shown_tab
+    hidden = tab._worksheet_widgets[5][1][0]  # Engine > RPM
+    assert hidden.component.channels == ["rpm"]
+
+    # Its state is up to date, but no plot was built for it ...
+    assert hidden.chart()._laps == laps
+    assert hidden.chart()._rows == {}
+
+    tab._ws_tabs.setCurrentIndex(5)
+
+    # ... until the user opens the worksheet.
+    assert list(hidden.chart()._rows) == ["rpm"]
+    assert len(hidden.chart()._rows["rpm"].items) == 2
+
+
+def test_a_new_lap_keeps_the_zoom_and_the_traces(shown_tab):
+    tab, bus, loader, laps = shown_tab
+    _zoom_visible_charts(tab)
+    before = _snapshot(tab)
+    third = make_lap("c.csv", seed=2)
+
+    deliver_laps(bus, loader, [*laps, third])
+
+    after = _snapshot(tab)
+    for ident, old in before.items():
+        new = after[ident]
+        assert new["chart"] is old["chart"]
+        _assert_same_range(new["x_range"], old["x_range"], old["card"].component.title)
+        for key, row in old["rows"].items():
+            assert new["rows"][key] is row
+            for item_key, item in old["items"][key].items():
+                assert row.items[item_key] is item, "the traces of the first laps are reused"
+    drawn = tab._active_card.chart()
+    assert any(key[0] == 2 for row in drawn._rows.values() for key in row.items)
+
+
+def test_the_cursor_is_mirrored_on_the_visible_worksheet_only(shown_tab):
+    tab, bus, _loader, _laps = shown_tab
+    tab._ws_tabs.setCurrentIndex(5)  # draw the Engine worksheet once
+    tab._ws_tabs.setCurrentIndex(0)
+    engine_row = tab._worksheet_widgets[5][1][0].chart()._rows["rpm"]
+    shown_chart = tab._worksheet_widgets[0][1][0].chart()
+
+    bus.cursor_moved.emit(1234.0)
+
+    assert all(row.cursor.value() == 1234.0 for row in shown_chart._rows.values())
+    assert engine_row.cursor.value() != 1234.0
+
+
+def test_going_from_one_chart_to_the_next_does_not_announce_cursor_left(shown_tab, monkeypatch):
+    tab, bus, _loader, _laps = shown_tab
+    first, second = (card.chart() for card in tab._worksheet_widgets[0][1][:2])
+    left: list[int] = []
+    bus.cursor_left.connect(lambda: left.append(1))
+
+    monkeypatch.setattr(second, "underMouse", lambda: True)  # the pointer is on the next card
+    first.cursor_left.emit()
+    assert left == []
+
+    monkeypatch.setattr(second, "underMouse", lambda: False)  # it left the charts altogether
+    first.cursor_left.emit()
+    assert left == [1]
