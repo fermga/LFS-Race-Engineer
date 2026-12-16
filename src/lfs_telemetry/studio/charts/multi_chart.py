@@ -80,6 +80,8 @@ _ROW_MIN_HEIGHT = 110
 # position on screen) and a crosshair is one straight line down the page.
 _LEFT_AXIS_WIDTH = 58
 _DELTA_KEY = "__delta__"
+# Row of an overlaid, normalised chart: every channel, whatever its unit.
+_NORMALIZED_GROUP_KEY = "__group__normalized"
 
 
 class _Row:
@@ -318,7 +320,8 @@ class MultiChannelChart(QWidget):
         """Toggle per-trace 0–1 normalisation.
 
         Useful when overlaying channels with incompatible scales
-        (e.g. throttle % vs vertical load N).
+        (e.g. throttle % vs vertical load N): in overlay mode the
+        normalised channels then share one row, whatever their units.
         """
         enabled = bool(enabled)
         if enabled == self._normalize:
@@ -449,7 +452,9 @@ class MultiChannelChart(QWidget):
         """Return ``[(group_key, channels, units), ...]`` in display order.
 
         Stacked mode: one group per channel. Overlay mode: channels with
-        the same units share a group, ordered by first-occurrence.
+        the same units share a group, ordered by first-occurrence; with
+        normalisation on, every channel shares one group whatever its
+        unit, since each trace is then drawn on its own 0–1 scale.
         """
         if not self._overlay:
             out: list[tuple[str, list[str], str]] = []
@@ -457,6 +462,11 @@ class MultiChannelChart(QWidget):
                 info = channel_info(col)
                 out.append((col, [col], info.units))
             return out
+        if self._normalize:
+            # Normalising is what makes channels of different units
+            # comparable: splitting them by unit again would defeat it.
+            channels = list(dict.fromkeys(self._channels))
+            return [(_NORMALIZED_GROUP_KEY, channels, "")] if channels else []
         order: list[str] = []
         by_unit: dict[str, list[str]] = {}
         for col in dict.fromkeys(self._channels):

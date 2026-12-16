@@ -542,6 +542,10 @@ _ES: dict[str, str] = {
     "Exported ‘{title}’ to {path}.": "‘{title}’ exportado a {path}.",
     "Could not write {path}.": "No se pudo escribir {path}.",
     " (ref)": " (ref)",
+    "lap mean": "media de la vuelta",
+    "value at {where}": "valor en {where}",
+    "The bars follow the cursor of the graphs: move it over a graph.": "Las barras siguen al "
+    "cursor de las gr\u00e1ficas: mu\u00e9velo sobre una gr\u00e1fica.",
     "Lap colours apply to lanes with a single channel. Lanes shared by "
     "several channels use one colour per channel and the line style "
     "shown here for each lap.": "Los colores de vuelta se aplican a los carriles con un solo "

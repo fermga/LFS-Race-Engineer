@@ -282,6 +282,46 @@ def test_normalised_traces_span_zero_to_one(chart):
     assert chart._rows["throttle"].view().viewRange()[1] == pytest.approx([-0.02, 1.02])
 
 
+def test_normalised_channels_share_one_row_whatever_their_units(chart):
+    # "Yaw rate vs Steer" of the Default workbook: rad/s against rad. With
+    # "Norm." on the two were still drawn in two rows, one per unit.
+    lap = make_lap(columns=["yaw_rate_rads", "input_steer", "throttle"])
+    chart.set_overlay_mode(True)
+    chart.set_channels(["yaw_rate_rads", "input_steer", "throttle"])
+    chart.set_laps([lap])
+    assert len(chart._rows) == 3, "three units, three rows"
+
+    chart.set_normalize(True)
+
+    (key,) = chart._rows
+    row = chart._rows[key]
+    assert row.channels == ["yaw_rate_rads", "input_steer", "throttle"]
+    assert sorted(row.items) == [(0, "input_steer"), (0, "throttle"), (0, "yaw_rate_rads")]
+    for item in row.items.values():
+        _x, y = item.getOriginalDataset()
+        assert y.min() == pytest.approx(0.0) and y.max() == pytest.approx(1.0)
+    assert row.view().viewRange()[1] == pytest.approx([-0.02, 1.02])
+    assert [label.text for _sample, label in row.legend.items] == [
+        "yaw_rate_rads",
+        "input_steer",
+        "throttle",
+    ]
+    assert chart._splitter.count() == 1
+
+    chart.set_normalize(False)
+    assert len(chart._rows) == 3, "back to one row per unit"
+
+
+def test_normalising_a_stacked_chart_keeps_one_row_per_channel(chart):
+    lap = make_lap(columns=["yaw_rate_rads", "input_steer"])
+    chart.set_channels(["yaw_rate_rads", "input_steer"])  # overlay off
+    chart.set_laps([lap])
+
+    chart.set_normalize(True)
+
+    assert list(chart._rows) == ["yaw_rate_rads", "input_steer"]
+
+
 # ---------------------------------------------------------------------------
 # The delta lane
 # ---------------------------------------------------------------------------

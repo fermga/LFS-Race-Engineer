@@ -7,9 +7,10 @@ user can lay out multiple synchronized views per worksheet à la MoTeC i2.
 
 * `graph` components are rendered with :class:`MultiChannelChart`
   (overlay/normalize, cursor sync, delta-vs-reference).
-* `bar` components render lap-mean values per channel as grouped bars
-  (one group per channel, one bar per lap) — useful for per-wheel
-  comparisons like tyre temps or vertical-load means.
+* `bar` components render one group of bars per channel, one bar per
+  lap — useful for per-wheel comparisons like tyre temps or vertical
+  loads. A bar is the lap mean of the channel or, when the component
+  has the `at_cursor` option, its value where the cursor is.
 * `xy` components plot one channel against another, one cloud per lap
   (the G-G diagram).
 * The :class:`ChannelsDock` is the channel picker of the *active* card
@@ -387,22 +388,45 @@ class _ComponentEditorDialog(QDialog):
 
 
 # ---------------------------------------------------------------------------
-# Bar panel (lap-mean per channel, grouped by lap)
+# Bar panel (one group per channel, one bar per lap)
 # ---------------------------------------------------------------------------
 
 
 class _BarPanel(QWidget):
-    """Grouped bars showing each channel's lap-mean.
+    """Grouped bars: one group per channel along x, one bar per lap in it.
 
-    One group per channel along x, one bar per lap inside each group.
-    Useful for per-wheel comparisons (tyre temps, vertical load means)
+    What a bar stands for is the component's ``at_cursor`` option:
+
+    * on (the "snapshot" cards of the templates): the channel's value
+      where the cursor is, lap by lap. The cursor is the one of the
+      graphs and of the track map: it reaches this panel over the bus of
+      the workbook tab it sits in, and it stays where it was last put.
+      Until there is a cursor the bars are the lap means.
+    * off or absent (a card made with "+ Bar"): the channel's mean over
+      the lap.
+
+    The y-axis label says which of the two is drawn ("value at 1234 m",
+    "lap mean") and the unit: the component's ``units`` option, else the
+    unit the channels share.
+
+    Useful for per-wheel comparisons (tyre temperatures, vertical loads)
     where stacked line traces are hard to read at a glance.
     """
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        from ..charts import LapArrayCache
+
         self._laps: list[LapTelemetry] = []
         self._channels: list[str] = []
+        self._cache = LapArrayCache()
+        # ``None``: as the owning component's ``at_cursor`` option says.
+        self._at_cursor: bool | None = None
+        # Where the cursor was last put and the axis kind it was given in.
+        self._cursor: tuple[float, str] | None = None
+        self._bars: list[pg.BarGraphItem] = []
+        # A cursor move that arrived while the panel was not on screen.
+        self._stale = False
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -413,11 +437,22 @@ class _BarPanel(QWidget):
         self._plot.getPlotItem().getAxis("bottom").setTextPen(TEXT_COLOR)
         layout.addWidget(self._plot)
 
+        tab = self._owner_tab()
+        if tab is not None:
+            tab._signals.cursor_moved.connect(self.set_cursor_x)
+            tab._signals.x_axis_changed.connect(self._on_axis_kind_changed)
+
+    # ---- what the panel is told ----------------------------------------
+
     def set_laps(self, laps: list[LapTelemetry]) -> None:
         if len(laps) == len(self._laps) and all(
             a is b for a, b in zip(laps, self._laps, strict=True)
         ):
             return  # the same laps: the bars are already right
+        kept = {id(lap) for lap in laps}
+        for lap in self._laps:
+            if id(lap) not in kept:
+                self._cache.drop_lap(lap)
         self._laps = list(laps)
         self._rebuild()
 
@@ -427,22 +462,111 @@ class _BarPanel(QWidget):
         self._channels = list(channels)
         self._rebuild()
 
-    def frame(self) -> pd.DataFrame:
-        """The bars as a table: one row per lap, the lap mean of each channel.
+    def set_at_cursor(self, enabled: bool | None) -> None:
+        """Force the mode; ``None`` goes back to the component's option."""
+        self._at_cursor = enabled
+        self._rebuild()
 
-        Empty when there are no channels or no laps.
+    def set_cursor_x(self, x: float) -> None:
+        """The cursor moved to ``x``, in the unit of the tab's x-axis."""
+        self._cursor = (float(x), self._axis_kind())
+        if not self.follows_cursor():
+            return
+        if self.isVisible():
+            self._update_bars()
+        else:
+            self._stale = True  # another worksheet is on screen: draw when shown
+
+    def _on_axis_kind_changed(self, _kind: str) -> None:
+        # A cursor in metres means nothing once the axis is in seconds.
+        # Redrawn once every listener has seen the change, the tab
+        # included: the kind in force is read from the tab.
+        QTimer.singleShot(0, self, self._update_bars)
+
+    def showEvent(self, event) -> None:  # type: ignore[override]
+        super().showEvent(event)
+        if self._stale:
+            self._update_bars()
+
+    # ---- what the panel shows ------------------------------------------
+
+    def follows_cursor(self) -> bool:
+        """True when the bars are meant to show the value at the cursor."""
+        if self._at_cursor is not None:
+            return self._at_cursor
+        return bool(self._options().get("at_cursor", False))
+
+    def cursor(self) -> tuple[float, str] | None:
+        """``(x, axis kind)`` the bars are read at, or ``None`` for lap means.
+
+        ``None`` in mean mode, before any cursor exists, and after the
+        x-axis changed kind (a position in metres says nothing in seconds).
+        """
+        if not self.follows_cursor() or self._cursor is None:
+            return None
+        return self._cursor if self._cursor[1] == self._axis_kind() else None
+
+    def axis_label(self) -> str:
+        """The y-axis label: what the bars are, and in which unit."""
+        cursor = self.cursor()
+        if cursor is None:
+            text = tr("lap mean")
+        else:
+            x, kind = cursor
+            where = f"{x:.0f} m" if kind == "distance" else f"{x:.2f} s"
+            text = tr("value at {where}").format(where=where)
+        unit = self._unit()
+        return f"{text} [{unit}]" if unit else text
+
+    def frame(self) -> pd.DataFrame:
+        """The bars as a table: one row per lap, one column per channel.
+
+        The values are the ones drawn: lap means, or the values at the
+        cursor, in which case a ``distance_m`` / ``time_s`` column says
+        where. Empty when there are no channels or no laps.
         """
         channels = list(dict.fromkeys(self._channels))
+        cursor = self.cursor()
+        where: dict[str, float] = {}
+        if cursor is not None:
+            where = {"distance_m" if cursor[1] == "distance" else "time_s": cursor[0]}
         rows = [
             {
                 "lap": lap_display_name(lap, index),
-                **{ch: self._lap_mean(lap, ch) for ch in channels},
+                **where,
+                **{ch: self._value(lap, ch, cursor) for ch in channels},
             }
             for index, lap in enumerate(self._laps if channels else [])
         ]
-        return pd.DataFrame(rows, columns=["lap", *channels])
+        return pd.DataFrame(rows, columns=["lap", *where, *channels])
 
     # ------------------------------------------------------------------
+
+    def _owner_tab(self) -> WorkbookTab | None:
+        """The workbook tab this panel sits in (``None`` outside one)."""
+        widget = self.parentWidget()
+        while widget is not None and not isinstance(widget, WorkbookTab):
+            widget = widget.parentWidget()
+        return widget
+
+    def _options(self) -> dict:
+        """The options of the component this panel draws ({} outside a card)."""
+        widget = self.parentWidget()
+        while widget is not None and not isinstance(widget, _ComponentCard):
+            widget = widget.parentWidget()
+        return widget.component.options if widget is not None else {}
+
+    def _axis_kind(self) -> str:
+        tab = self._owner_tab()
+        return tab.axis_kind() if tab is not None else "distance"
+
+    def _unit(self) -> str:
+        """The unit of the bars: the component's, else the channels' common one."""
+        declared = self._options().get("units")
+        if isinstance(declared, str) and declared:
+            return declared
+        units = {channel_info(ch).units or "" for ch in self._channels}
+        return units.pop() if len(units) == 1 else ""
 
     @staticmethod
     def _lap_mean(lap: LapTelemetry, ch: str) -> float:
@@ -458,66 +582,103 @@ class _BarPanel(QWidget):
             return math.nan
         return float(np.nanmean(arr))
 
+    def _value_at(self, lap: LapTelemetry, ch: str, x: float, kind: str) -> float:
+        """The channel's value at the sample nearest to ``x``; NaN outside the lap."""
+        try:
+            xs = self._cache.x(lap, kind)
+            ys = self._cache.y(lap, ch)
+        except (KeyError, TypeError):
+            return math.nan  # the lap lacks the channel, or it is text
+        extent = self._cache.x_extent(lap, kind)
+        if extent is None or not (extent[0] <= x <= extent[1]):
+            return math.nan
+        if self._cache.x_is_sorted(lap, kind):
+            right = min(int(np.searchsorted(xs, x)), xs.size - 1)
+            left = max(right - 1, 0)
+            index = left if abs(xs[left] - x) <= abs(xs[right] - x) else right
+        else:
+            index = int(np.nanargmin(np.abs(xs - x)))
+        return float(ys[index])
+
+    def _value(self, lap: LapTelemetry, ch: str, cursor: tuple[float, str] | None) -> float:
+        if cursor is None:
+            return self._lap_mean(lap, ch)
+        return self._value_at(lap, ch, cursor[0], cursor[1])
+
     def _short_label(self, ch: str) -> str:
-        # ``wheel_FL_air_temp_c`` -> ``FL`` when 4 channels share the
-        # same suffix; otherwise use the channel's own short label.
         info = channel_info(ch)
         return info.label or ch
 
+    def _value_range(self) -> tuple[float, float] | None:
+        """``(lowest, highest)`` any bar can reach, zero included, over the laps."""
+        low, high = 0.0, 0.0
+        found = False
+        for lap in self._laps:
+            for ch in self._channels:
+                try:
+                    values = self._cache.y(lap, ch)
+                except (KeyError, TypeError):
+                    continue
+                finite = values[np.isfinite(values)]
+                if finite.size:
+                    low, high = min(low, float(finite.min())), max(high, float(finite.max()))
+                    found = True
+        return (low, high) if found and high > low else None
+
     def _rebuild(self) -> None:
+        """Lay the bars out again: the laps, the channels or the mode changed."""
         plot = self._plot
         plot.clear()
+        self._bars = []
         if not self._laps or not self._channels:
             return
-
-        n_chans = len(self._channels)
-        n_laps = len(self._laps)
-        # Bar width within each group: shrink with more laps.
-        group_width = 0.8
-        bar_w = group_width / max(n_laps, 1)
-
-        any_finite = False
-        units_seen: set[str] = set()
+        bar_width = 0.8 / len(self._laps)
         for lap_idx, lap in enumerate(self._laps):
-            heights: list[float] = []
-            xs: list[float] = []
-            offset = (lap_idx - (n_laps - 1) / 2.0) * bar_w
-            for ch_idx, ch in enumerate(self._channels):
-                mean = self._lap_mean(lap, ch)
-                if math.isnan(mean):
-                    continue
-                heights.append(mean)
-                xs.append(ch_idx + offset)
-                any_finite = True
-                units_seen.add(channel_info(ch).units or "")
-            if not xs:
-                continue
-            color = trace_color(lap_idx)
-            name = lap_display_name(lap, lap_idx)
             bars = pg.BarGraphItem(
-                x=np.asarray(xs),
-                height=np.asarray(heights),
-                width=bar_w * 0.9,
-                brush=pg.mkBrush(color),
+                x=np.zeros(0),
+                height=np.zeros(0),
+                width=bar_width * 0.9,
+                brush=pg.mkBrush(trace_color(lap_idx)),
                 pen=pg.mkPen("#202830", width=1),
-                name=name,
+                name=lap_display_name(lap, lap_idx),
             )
             plot.addItem(bars)
-
-        # X-axis ticks: one per channel, labelled with a short name.
-        ticks = [(i, self._short_label(self._channels[i])) for i in range(n_chans)]
+            self._bars.append(bars)
+        # X-axis ticks: one per channel, labelled with its name.
+        ticks = [(i, self._short_label(ch)) for i, ch in enumerate(self._channels)]
         plot.getPlotItem().getAxis("bottom").setTicks([ticks])
-
-        # Y-axis label: if every channel shares a unit, use it; else
-        # fall back to a generic label.
-        if len(units_seen) == 1 and next(iter(units_seen)):
-            unit = next(iter(units_seen))
-            plot.setLabel("left", f"mean [{unit}]", color=TEXT_COLOR)
+        plot.setToolTip(
+            tr("The bars follow the cursor of the graphs: move it over a graph.")
+            if self.follows_cursor()
+            else ""
+        )
+        self._update_bars()
+        view = plot.getViewBox()
+        span = self._value_range() if self.follows_cursor() else None
+        if span is not None:
+            # Bars that follow the cursor keep one scale, or the axis
+            # would jump with every move.
+            view.setXRange(-0.5, len(self._channels) - 0.5, padding=0)
+            view.setYRange(span[0], span[1], padding=0.05)
         else:
-            plot.setLabel("left", tr("lap mean"), color=TEXT_COLOR)
+            view.autoRange()
 
-        if any_finite:
-            plot.getViewBox().autoRange()
+    def _update_bars(self) -> None:
+        """Give every bar its height for the current mode and cursor."""
+        self._stale = False
+        cursor = self.cursor()
+        n_laps = len(self._bars)
+        bar_width = 0.8 / max(n_laps, 1)
+        for lap_idx, (lap, bars) in enumerate(zip(self._laps, self._bars, strict=True)):
+            offset = (lap_idx - (n_laps - 1) / 2.0) * bar_width
+            values = [self._value(lap, ch, cursor) for ch in self._channels]
+            # A channel without a value here gets no bar, not a zero.
+            shown = [(i + offset, v) for i, v in enumerate(values) if math.isfinite(v)]
+            bars.setOpts(
+                x=np.array([x for x, _v in shown], dtype=float),
+                height=np.array([v for _x, v in shown], dtype=float),
+            )
+        self._plot.setLabel("left", self.axis_label(), color=TEXT_COLOR)
 
 
 # ---------------------------------------------------------------------------
@@ -773,8 +934,8 @@ class _ComponentCard(QFrame):
         """The data this card shows, as a table.
 
         A graph gives the samples inside its visible x-range, a bar card
-        its lap means, an XY card its points. Empty if the card draws
-        nothing.
+        the values of its bars, an XY card its points. Empty if the card
+        draws nothing.
         """
         if self._chart is not None:
             return self._chart.visible_frame()
