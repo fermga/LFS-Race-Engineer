@@ -78,10 +78,12 @@ EVENTS: dict[str, str] = {
     "progress": "samples taken so far (samples); every couple of seconds",
     "stop_file": "the stop file appeared",
     "stop_requested": "a stop was asked for (Ctrl+C, the stop file)",
+    "time_limit": "the time limit of the capture was reached (seconds)",
     "stopped": "the capture was stopped on request",
     "aborted": "the capture ended on an error (error)",
     "bad_arguments": "the options cannot be used together; nothing was started",
     "no_lap_boundary": "laps were asked for and no finish crossing was seen",
+    "no_data": "the time limit passed and not a sample was recorded",
     "unwritable_samples": "samples that could not be written were left out (samples)",
     "write_failed": "writing the files failed",
     "lap_write_failed": "writing one lap file failed (lap_index)",
@@ -93,7 +95,7 @@ EVENTS: dict[str, str] = {
 }
 
 #: Events that report a failure: their text is what went wrong.
-FAILURES = frozenset({"aborted", "bad_arguments", "write_failed", "lap_write_failed"})
+FAILURES = frozenset({"aborted", "bad_arguments", "write_failed", "lap_write_failed", "no_data"})
 
 
 class StatusReporter:

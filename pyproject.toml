@@ -153,9 +153,6 @@ exclude = [
 # modules must stay clean. MEJ-03 removes entries as they are fixed.
 [[tool.mypy.overrides]]
 module = [
-    "lfs_telemetry.cli._common",
-    "lfs_telemetry.cli.calibrate",
-    "lfs_telemetry.cli.capture",
     "lfs_telemetry.studio.app",
     "lfs_telemetry.studio.charts.multi_chart",
     "lfs_telemetry.studio.i18n",

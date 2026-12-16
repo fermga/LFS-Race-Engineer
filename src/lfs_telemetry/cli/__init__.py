@@ -5,21 +5,29 @@ Subcommands:
     calibrate        Auto-measure car mass + weight distribution from rest.
     reslice          Re-slice an aggregate capture CSV into per-lap CSVs.
     raf-import       Convert an LFS RAF replay file into per-lap CSVs.
+
+Exit codes (the same for every subcommand; see :mod:`._common`):
+
+    0    done
+    1    it ended on an error (what could be written was written)
+    2    the options cannot be used
+    3    ``capture``: the time limit passed and not a sample was recorded
+    130  interrupted with Ctrl+C (``capture`` stops cleanly instead: 0)
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
-import contextlib
 import sys
 from pathlib import Path
 
 from ._common import (
+    EXIT_INTERRUPTED,
     _add_lfs_flags,
-    _harden_std_streams,
-    _request_stop,
     _ResilientTextStream,
+    protected_std_streams,
+    stop_signals,
 )
 from .calibrate import _cmd_calibrate
 from .capture import _cmd_capture
@@ -30,7 +38,14 @@ __all__ = ["_ResilientTextStream", "main"]
 
 
 def main(argv: list[str] | None = None) -> int:
-    _harden_std_streams()
+    """Run the command line ``argv`` (default: the process's); return the exit code."""
+    # In every mode, not only in the packaged executable: the program that
+    # started the command may close its end of the pipe at any moment.
+    with protected_std_streams():
+        return _main(argv)
+
+
+def _main(argv: list[str] | None) -> int:
     parser = argparse.ArgumentParser(prog="lfs-telemetry")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
@@ -222,32 +237,24 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
 
-    # On Windows, the Studio's Capture tab stops the child by sending
-    # CTRL_BREAK_EVENT to the new process group. Python does not turn
-    # SIGBREAK into KeyboardInterrupt by default (only SIGINT/Ctrl-C),
-    # so the asyncio loop would die with STATUS_CONTROL_C_EXIT and
-    # never reach the per-lap CSV writing block. Instead of raising
-    # KeyboardInterrupt (which would abandon the coroutine while it's
-    # suspended on an await), we set a stop flag that the capture loop
-    # polls each sample, so it unwinds cleanly and writes the CSVs.
-    if sys.platform == "win32":
-        import signal as _signal
-
-        for _name in ("SIGBREAK", "SIGINT"):
-            _sig = getattr(_signal, _name, None)
-            if _sig is None:
-                continue
-            with contextlib.suppress(ValueError, OSError):
-                _signal.signal(_sig, _request_stop)
-
     if args.cmd == "capture":
-        return asyncio.run(_cmd_capture(args))
-    if args.cmd == "calibrate":
-        return asyncio.run(_cmd_calibrate(args))
-    if args.cmd == "reslice":
-        return _cmd_reslice(args)
-    if args.cmd == "raf-import":
-        return _cmd_raf_import(args)
+        # Ctrl+C, Ctrl+Break and a termination request stop the capture
+        # cleanly: its loop is told to end and its files are closed. (On
+        # Windows, Python does not turn Ctrl+Break into anything by
+        # itself: the process would just die.) Only this command has a
+        # loop that listens; the others keep Python's own Ctrl+C.
+        with stop_signals():
+            return asyncio.run(_cmd_capture(args))
+    try:
+        if args.cmd == "calibrate":
+            return asyncio.run(_cmd_calibrate(args))
+        if args.cmd == "reslice":
+            return _cmd_reslice(args)
+        if args.cmd == "raf-import":
+            return _cmd_raf_import(args)
+    except KeyboardInterrupt:
+        print(f"[{args.cmd}] interrupted", file=sys.stderr)
+        return EXIT_INTERRUPTED
     parser.error(f"unknown command: {args.cmd}")
     return 2
 

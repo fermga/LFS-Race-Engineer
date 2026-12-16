@@ -11,4 +11,4 @@ import asyncio
 
 STOP_REQUESTED: bool = False
 CAPTURE_LOOP: asyncio.AbstractEventLoop | None = None
-CAPTURE_TASK: asyncio.Task | None = None
+CAPTURE_TASK: asyncio.Task[int] | None = None

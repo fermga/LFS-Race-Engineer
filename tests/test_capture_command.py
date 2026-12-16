@@ -239,7 +239,9 @@ async def test_an_error_of_the_listener_still_writes_what_was_captured(
     FakeLive.install(monkeypatch, drive.steps, drive.ctx)
     out = tmp_path / "stint.csv"
 
-    assert await _cmd_capture(capture_args(out)) == 0
+    # What was captured is written, and the exit code says it went wrong
+    # (it used to be 0: nobody could tell a failed capture from a good one).
+    assert await _cmd_capture(capture_args(out)) == 1
 
     assert len(data_rows(out)) == 10
     assert "aborted: OSError: socket gone" in capsys.readouterr().err

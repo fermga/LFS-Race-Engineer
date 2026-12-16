@@ -3,6 +3,20 @@
 The command opens the connections to LFS and hands the samples to a
 :class:`~lfs_telemetry.capture.CaptureSession`, which holds everything a
 capture does with them.
+
+How it ends, and with which exit code:
+
+* a stop that was asked for (Ctrl+C, the stop file, the lap limit, the
+  time limit once something was recorded): the files are closed, 0;
+* an error (a UDP port that is taken, InSim refusing the connection, a
+  failure while it ran): what was captured is still written, then 1;
+* options that cannot be used: 2, nothing is started;
+* the time limit passed and not a sample was recorded (LFS is not
+  running, or not sending): 3.
+
+The time limit, the stop file and the live snapshot do not depend on
+samples arriving: each runs on a clock of its own from the start of the
+command.
 """
 
 from __future__ import annotations
@@ -18,6 +32,7 @@ from ..capture import CaptureOptions, CaptureSession, StatusReporter
 from ..capture.live_feed import PUBLISH_INTERVAL_S
 from ..telemetry.live import LiveTelemetry
 from . import _state
+from ._common import EXIT_FAILED, EXIT_NO_DATA, EXIT_OK, EXIT_USAGE
 
 #: Seconds between two looks at the stop file.
 STOP_FILE_POLL_S = 0.25
@@ -96,15 +111,32 @@ class _InSimWatch:
             self.status.say("InSim connection lost; the capture goes on", "insim_lost")
 
 
-async def _keep_house(session: CaptureSession, live: LiveTelemetry, insim: _InSimWatch) -> None:
+class _Ending:
+    """Why the capture task was cancelled, when it was not the user."""
+
+    def __init__(self, task: asyncio.Task[int] | None) -> None:
+        self._task = task
+        self.time_is_up = False
+
+    def at_the_time_limit(self) -> None:
+        if self.time_is_up:
+            return
+        self.time_is_up = True
+        if self._task is not None and not self._task.done():
+            self._task.cancel()
+
+
+async def _keep_house(
+    session: CaptureSession, live: LiveTelemetry, insim: _InSimWatch, ending: _Ending
+) -> None:
     """What the command does ten times a second, whatever else happens.
 
     It runs from the start of the command to its end, on its own clock:
     while the capture waits for LFS, while it waits for the car to move,
     and while no samples arrive (the garage, a pause). It writes the live
-    snapshot (when the capture has a live file) and reports the state of
-    the InSim connection. ``live`` gives the InSim context as soon as
-    there is one.
+    snapshot (when the capture has a live file), reports the state of the
+    InSim connection and ends the capture at its time limit. ``live``
+    gives the InSim context as soon as there is one.
     """
     loop = asyncio.get_running_loop()
     due = loop.time()
@@ -112,6 +144,10 @@ async def _keep_house(session: CaptureSession, live: LiveTelemetry, insim: _InSi
         insim.look(live)
         if session.options.live_file is not None:
             session.publish(live.race_context, now=loop.time())
+        if not session.reached_time_limit and session.time_is_up(loop.time()):
+            # ``--seconds`` used to be looked at when a sample arrived:
+            # with LFS silent the capture never ended.
+            ending.at_the_time_limit()
         due += PUBLISH_INTERVAL_S
         delay = due - loop.time()
         if delay < 0.0:  # the loop was held up: do not make up for it in a burst
@@ -146,8 +182,17 @@ async def _finish(session: CaptureSession) -> None:
 async def _cmd_capture(args: argparse.Namespace) -> int:
     # A stop asked of an earlier capture in this process is not for this one.
     _state.STOP_REQUESTED = False
-    _state.CAPTURE_LOOP = asyncio.get_running_loop()
+    loop = asyncio.get_running_loop()
+    _state.CAPTURE_LOOP = loop
     _state.CAPTURE_TASK = asyncio.current_task()
+    try:
+        return await _capture(args, loop)
+    finally:
+        _state.CAPTURE_LOOP = None
+        _state.CAPTURE_TASK = None
+
+
+async def _capture(args: argparse.Namespace, loop: asyncio.AbstractEventLoop) -> int:
     # The event channel: one JSON line per event on standard output, for
     # the program that started the capture (see capture.status).
     status = StatusReporter(events=sys.stdout if getattr(args, "status_events", False) else None)
@@ -162,10 +207,13 @@ async def _cmd_capture(args: argparse.Namespace) -> int:
     problem = _check_arguments(args, options)
     if problem is not None:
         status.say(problem, "bad_arguments")
-        return 2
+        return EXIT_USAGE
     _announce(args, options, status)
 
     session = CaptureSession(options, status=status)
+    # The time limit counts from here (or, for a capture that waits for
+    # the car, from the moment it moves), not from the first sample.
+    session.begin(loop.time())
     # What an earlier capture left in the live file is not the state of
     # this one: a reader must not show it while this capture starts.
     session.live_feed.remove_stale_files()
@@ -186,16 +234,16 @@ async def _cmd_capture(args: argparse.Namespace) -> int:
         )
     except ValueError as exc:  # options the listener cannot work with
         status.say(str(exc), "bad_arguments")
-        return 2
-    housekeeper = asyncio.create_task(_keep_house(session, live, _InSimWatch(status)))
+        return EXIT_USAGE
+    ending = _Ending(_state.CAPTURE_TASK)
+    housekeeper = asyncio.create_task(_keep_house(session, live, _InSimWatch(status), ending))
     # Watched from here, not from the moment LFS answers: a capture that
     # waits for LFS (for ever, if LFS is not running) must still obey Stop.
     stop_watcher: asyncio.Task[None] | None = None
     stop_file = getattr(args, "stop_file", None)
     if stop_file is not None:
-        stop_watcher = asyncio.create_task(
-            _watch_stop_file(stop_file, asyncio.current_task(), status)
-        )
+        stop_watcher = asyncio.create_task(_watch_stop_file(stop_file, _state.CAPTURE_TASK, status))
+    failed = False
     try:
         if args.insim_host:
             status.say(
@@ -215,12 +263,21 @@ async def _cmd_capture(args: argparse.Namespace) -> int:
     except KeyboardInterrupt:
         status.say("stopped by user", "stopped")
     except asyncio.CancelledError:
-        status.say("stopped by user (cancelled)", "stopped")
-    except BaseException as exc:
-        # Anything else (a network error...): say so and go on to write
-        # what was captured. Four laps must not be lost because the fifth
-        # was interrupted.
-        status.say(f"aborted: {type(exc).__name__}: {exc}", "aborted")
+        if ending.time_is_up and not _state.STOP_REQUESTED:
+            _say_time_is_up(session, status)
+        else:
+            status.say("stopped by user (cancelled)", "stopped")
+    except Exception as exc:
+        # A port that is taken, a network error...: say so and go on to
+        # write what was captured. Four laps must not be lost because the
+        # fifth was interrupted. The exit code tells that it went wrong.
+        failed = True
+        status.say(f"aborted: {type(exc).__name__}: {exc}", "aborted", error=type(exc).__name__)
+    except BaseException:
+        # The interpreter is going down (SystemExit, a closed coroutine):
+        # nothing can be awaited any more, but the files can be closed.
+        session.finish()
+        raise
     finally:
         await _end_task(stop_watcher)
         # The session writes the last snapshot itself, when its files are
@@ -228,7 +285,28 @@ async def _cmd_capture(args: argparse.Namespace) -> int:
         await _end_task(housekeeper)
 
     await _finish(session)
-    return _report_end(session, status, 0)
+    return _report_end(session, status, _exit_code(session, status, failed=failed))
+
+
+def _say_time_is_up(session: CaptureSession, status: StatusReporter) -> None:
+    seconds = session.options.seconds
+    status.say(f"time limit of {seconds:g} s reached", "time_limit", seconds=seconds)
+
+
+def _exit_code(session: CaptureSession, status: StatusReporter, *, failed: bool) -> int:
+    """The exit code of a capture that has closed its files."""
+    if failed:
+        return EXIT_FAILED
+    if session.reached_time_limit and session.samples_seen == 0:
+        # Asked to capture for so long, and there is nothing: whoever
+        # started it (a script, Studio) must be able to tell.
+        status.say(
+            "the time limit passed and no telemetry was received: is LFS running, with the "
+            "car on track, and sending OutSim and OutGauge to these ports?",
+            "no_data",
+        )
+        return EXIT_NO_DATA
+    return EXIT_OK
 
 
 def _report_end(session: CaptureSession, status: StatusReporter, exit_code: int) -> int:

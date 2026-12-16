@@ -171,6 +171,11 @@ class CaptureSession:
         self.armed = not options.wait_on_track
         #: Samples taken since the capture was armed.
         self.samples_seen = 0
+        #: When the time limit started to count (see :meth:`begin`):
+        #: ``None`` while the capture waits for the car to move.
+        self.armed_at: float | None = None
+        #: The capture ended because its time limit was reached.
+        self.reached_time_limit = False
         #: Complete laps recorded so far.
         self.completed_laps = 0
         #: The car the capture follows: the one LFS reports as viewed.
@@ -186,9 +191,35 @@ class CaptureSession:
 
     # -- one sample -------------------------------------------------------
 
+    def begin(self, now: float | None = None) -> None:
+        """The capture starts now: its time limit counts from here.
+
+        For a capture that waits for the car to move it counts from that
+        moment instead (``--seconds 600 --wait-on-track`` records ten
+        minutes of driving, however long the wait was). Called by whoever
+        runs the capture before the first sample; a capture that is never
+        told starts its clock at its first sample.
+        """
+        if self.armed and self.armed_at is None:
+            self.armed_at = self.clock() if now is None else now
+
+    def time_is_up(self, now: float | None = None) -> bool:
+        """Whether the time limit (``--seconds``) has been reached.
+
+        It can be asked at any moment, samples or not: a capture that
+        receives nothing still ends on time.
+        """
+        seconds = self.options.seconds
+        if seconds <= 0 or self.armed_at is None:
+            return False
+        if (self.clock() if now is None else now) - self.armed_at >= seconds:
+            self.reached_time_limit = True
+        return self.reached_time_limit
+
     def handle_sample(self, sample: TelemetrySample, *, now: float | None = None) -> Verdict:
         """Take one fused sample."""
         now = self.clock() if now is None else now
+        self.begin(now)
         self.live_feed.take(sample, now)
         if not self.armed and not self._arm(sample, now):
             return Verdict.WAITING
@@ -233,6 +264,7 @@ class CaptureSession:
         if speed < ARM_SPEED_MS:
             return False  # standing in the pits, on the grid or in the countdown
         self.armed = True
+        self.armed_at = now
         self.live_feed.on_armed(sample, now)
         self.status.say(
             f"armed: car moving ({speed * SPEED_MS_TO_KMH:.1f} km/h) — recording starts now",
@@ -391,18 +423,24 @@ class CaptureSession:
 
         It is over when the laps asked for are done, when the time limit
         has passed or when ``stop_requested()`` says so. Both are looked at
-        after each recorded sample.
+        after each recorded sample; a caller that wants the time limit to
+        hold while no samples arrive asks :meth:`time_is_up` on a timer
+        and cancels this (the ``capture`` command does).
         """
         loop = asyncio.get_running_loop()
-        seconds = self.options.seconds
-        deadline = None if seconds <= 0 else loop.time() + seconds
+        self.begin(loop.time())
         async for sample in live.samples():
             verdict = self.handle_sample(sample, now=loop.time())
             if verdict is Verdict.WAITING:
                 continue
             if verdict is Verdict.FINISHED:
                 break
-            if deadline is not None and loop.time() >= deadline:
+            if self.time_is_up(loop.time()):
+                self.status.say(
+                    f"time limit of {self.options.seconds:g} s reached",
+                    "time_limit",
+                    seconds=self.options.seconds,
+                )
                 break
             if stop_requested():
                 self.status.say("stop flag set, ending capture loop", "stop_requested")

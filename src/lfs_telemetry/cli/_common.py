@@ -1,11 +1,14 @@
-"""Shared CLI helpers: flag parsing, stream hardening, signal handler."""
+"""Shared CLI helpers: flag parsing, stream hardening, signal handling."""
 
 from __future__ import annotations
 
 import argparse
 import contextlib
-import io
+import signal
 import sys
+from collections.abc import Iterator
+from types import FrameType
+from typing import Any, TextIO
 
 from ..telemetry.constants import (
     INSIM_DEFAULT_PORT,
@@ -15,18 +18,81 @@ from ..telemetry.constants import (
 from ..telemetry.protocol.packets import OSO_ALL
 from . import _state
 
+#: The command did what it was asked.
+EXIT_OK = 0
+#: It ended on an error (a port that is taken, a connection refused, a
+#: failure while it ran). What could be written was written.
+EXIT_FAILED = 1
+#: The options cannot be used (argparse's own code for a usage error).
+EXIT_USAGE = 2
+#: A capture reached its time limit without having recorded a sample.
+EXIT_NO_DATA = 3
+#: Interrupted with Ctrl+C (the shell convention: 128 + SIGINT).
+EXIT_INTERRUPTED = 130
 
-def _request_stop(*_args) -> None:
+
+def _request_stop(_signum: int = 0, _frame: FrameType | None = None) -> None:
+    """Ask the running capture to stop (the handler of Ctrl+C and friends).
+
+    The capture is not interrupted where it stands: a flag is set, which
+    its loop looks at after each sample, and its task is cancelled, which
+    wakes it when no samples arrive. It then closes its files as usual.
+    """
     _state.STOP_REQUESTED = True
-    print("[capture] stop requested, flushing…", file=sys.stderr)
-    # Wake up the asyncio loop even if no UDP samples are arriving:
-    # cancel the awaited operation so the `async for` raises and the
-    # `except BaseException` path runs cleanly.
     loop = _state.CAPTURE_LOOP
     task = _state.CAPTURE_TASK
     if loop is not None and task is not None and not task.done():
         with contextlib.suppress(RuntimeError):
             loop.call_soon_threadsafe(task.cancel)
+    # Said last, and never allowed to get in the way: stderr may be gone.
+    with contextlib.suppress(Exception):
+        print("[capture] stop requested, flushing…", file=sys.stderr)
+
+
+@contextlib.contextmanager
+def stop_signals() -> Iterator[None]:
+    """Turn Ctrl+C, Ctrl+Break and a termination request into a clean stop.
+
+    Only around ``capture``: it is the one command with something to
+    finish (files to close) and a loop that looks at the stop flag. The
+    other commands keep Python's own handling of Ctrl+C, which interrupts
+    them. The previous handlers are put back afterwards.
+
+    Without this, Ctrl+Break (Windows) and SIGTERM (elsewhere) would end
+    the process on the spot, and Ctrl+C would abandon the capture half
+    way through a write.
+    """
+    previous: dict[int, Any] = {}
+    for name in ("SIGINT", "SIGBREAK", "SIGTERM"):
+        signum = getattr(signal, name, None)
+        if signum is None:
+            continue
+        # ValueError: not the main thread (a capture run from a test or
+        # from another program's worker thread has no signals to handle).
+        with contextlib.suppress(ValueError, OSError):
+            previous[signum] = signal.signal(signum, _request_stop)
+    try:
+        yield
+    finally:
+        for signum, handler in previous.items():
+            with contextlib.suppress(ValueError, OSError, TypeError):
+                signal.signal(signum, handler)
+
+
+def hex_flags(text: str) -> int:
+    """An ``OutSim Opts`` value as LFS writes it in ``cfg.txt``: hexadecimal.
+
+    ``1ff``, ``1FF`` and ``0x1ff`` are the same value.
+    """
+    try:
+        value = int(text.strip(), 16)
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            f"{text!r} is not a hexadecimal number (write it as in cfg.txt, e.g. 1ff)"
+        ) from None
+    if value < 0:
+        raise argparse.ArgumentTypeError(f"{text!r}: the flags cannot be negative")
+    return value
 
 
 def _add_lfs_flags(parser: argparse.ArgumentParser) -> None:
@@ -42,7 +108,7 @@ def _add_lfs_flags(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--outsim-opts",
-        type=lambda s: int(s, 0),
+        type=hex_flags,
         default=OSO_ALL,
         help="OutSim Opts hex flags (default 0x1ff = full extended packets)",
     )
@@ -69,39 +135,43 @@ def _add_lfs_flags(parser: argparse.ArgumentParser) -> None:
     )
 
 
-class _ResilientTextStream(io.TextIOBase):
-    """Wrap a text stream so writes never raise.
+class _ResilientTextStream:
+    """A standard stream whose writes never raise.
 
-    PyInstaller windowed bundles attach ``sys.stdout`` / ``sys.stderr``
-    to a special handle that can fail with ``OSError [Errno 22] Invalid
-    argument`` after long-running sessions or large cumulative writes
-    (known PyInstaller + Windows windowed-mode issue). The capture
-    subprocess logs a lot of diagnostics through these streams, so a
-    single failed write must not crash the loop and lose the in-flight
-    capture. We swallow OSError / ValueError on write, flush and close.
+    The commands report what they do on ``sys.stdout`` / ``sys.stderr``,
+    and those can fail under them: the program that started the command
+    closes its end of the pipe (Studio is closed, ``... | head``), or a
+    windowed PyInstaller build hands out a handle that starts failing
+    with ``OSError [Errno 22]``. A message that cannot be delivered must
+    not decide what the command does next: an ``OSError`` out of a
+    ``print`` used to abort a capture before its files were closed.
+
+    Writes, flushes and ``isatty`` swallow ``OSError`` and ``ValueError``
+    (a closed stream); everything else is the wrapped stream's.
     """
 
-    def __init__(self, inner: io.TextIOBase | None) -> None:
+    def __init__(self, inner: Any) -> None:
         self._inner = inner
 
-    def writable(self) -> bool:  # type: ignore[override]
+    def writable(self) -> bool:
         return True
 
-    def write(self, s: str) -> int:  # type: ignore[override]
+    def write(self, s: str) -> int:
         if self._inner is None:
             return len(s)
         try:
-            return self._inner.write(s)
+            written = self._inner.write(s)
         except (OSError, ValueError):
             return len(s)
+        return len(s) if written is None else int(written)
 
-    def flush(self) -> None:  # type: ignore[override]
+    def flush(self) -> None:
         if self._inner is None:
             return
         with contextlib.suppress(OSError, ValueError):
             self._inner.flush()
 
-    def isatty(self) -> bool:  # type: ignore[override]
+    def isatty(self) -> bool:
         if self._inner is None:
             return False
         try:
@@ -109,18 +179,56 @@ class _ResilientTextStream(io.TextIOBase):
         except (OSError, ValueError):
             return False
 
+    def __getattr__(self, name: str) -> Any:
+        # ``encoding``, ``errors``, ``buffer``, ``fileno``...: the wrapped
+        # stream's own, for whoever asks (argparse, logging).
+        inner = self.__dict__.get("_inner")
+        if inner is None:
+            raise AttributeError(name)
+        return getattr(inner, name)
 
-def _harden_std_streams() -> None:
-    """Replace ``sys.stdout`` / ``sys.stderr`` with resilient wrappers.
 
-    Only acts when the bundled Studio launches the CLI as a child
-    process (frozen build on Windows). Idempotent: re-wrapping an
-    already-resilient stream is a no-op.
+def _as_utf8(stream: Any) -> None:
+    """Have a redirected standard stream written as UTF-8.
+
+    A pipe or a file gets the ANSI code page by default on Windows, and
+    the program on the other end of the pipe (Studio) reads UTF-8: every
+    dash and ellipsis of the messages arrived as a replacement character.
+    A console is left alone (it has its own encoding), and so is a stream
+    that somebody else put in place of the process's own.
     """
-    if not getattr(sys, "frozen", False):
+    if stream is None or stream not in (sys.__stdout__, sys.__stderr__):
         return
+    try:
+        if stream.isatty():
+            return
+        stream.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, OSError, ValueError):
+        return
+
+
+@contextlib.contextmanager
+def protected_std_streams() -> Iterator[None]:
+    """Run a command with standard streams that cannot fail under it.
+
+    In every mode, not only in the packaged executable: a command started
+    with ``python -m lfs_telemetry`` loses its pipe just the same when
+    Studio goes away. The streams that were there are put back
+    afterwards, so a program that calls :func:`lfs_telemetry.cli.main`
+    keeps its own.
+    """
+    saved: dict[str, TextIO | Any] = {}
     for name in ("stdout", "stderr"):
         stream = getattr(sys, name, None)
         if isinstance(stream, _ResilientTextStream):
             continue
+        _as_utf8(stream)
+        saved[name] = stream
         setattr(sys, name, _ResilientTextStream(stream))
+    try:
+        yield
+    finally:
+        for name, stream in saved.items():
+            with contextlib.suppress(Exception):
+                getattr(sys, name).flush()
+            setattr(sys, name, stream)
