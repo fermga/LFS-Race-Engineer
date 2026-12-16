@@ -261,13 +261,14 @@ def compute_geometric_line(
     middle = 0.5 * (profile.drive_left_m + profile.drive_right_m)
     target_offset = np.full(n, np.nan)
 
-    # Pin offsets at segment start/middle/end for turn segments.
+    # Pin offsets at segment start/middle/end for turn segments. A segment
+    # may run across the finish line, so take its ends and middle from the
+    # segment, not from index arithmetic.
     for seg in segments:
-        i0, i1 = seg.node_start, seg.node_end
         if seg.kind == "straight":
             continue
+        i0, mid, i1 = seg.node_start, seg.middle_node, seg.node_end
         inside, outside = (lo, hi) if seg.kind == "left" else (hi, lo)
-        mid = (i0 + i1) // 2
         target_offset[i0] = outside[i0]
         target_offset[mid] = inside[mid]
         target_offset[i1] = outside[i1]
@@ -275,12 +276,9 @@ def compute_geometric_line(
     # Anchor long straights on the middle of the road so the line does not
     # run from one corner's exit straight to the next one's entry.
     for seg in segments:
-        if seg.kind != "straight":
+        if seg.kind != "straight" or seg.num_nodes < 5:
             continue
-        i0, i1 = seg.node_start, seg.node_end
-        if i1 - i0 < 4:
-            continue
-        mid = (i0 + i1) // 2
+        mid = seg.middle_node
         if np.isnan(target_offset[mid]):
             target_offset[mid] = middle[mid]
 

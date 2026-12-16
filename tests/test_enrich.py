@@ -131,3 +131,29 @@ def test_detect_track_via_spatial_match():
 def test_detect_track_returns_none_for_unusable_positions():
     df = pd.DataFrame({"pos_x": [0.0] * 10, "pos_y": [0.0] * 10})
     assert detect_track(df) is None
+
+
+def test_no_real_layout_has_repeated_or_short_segments():
+    """Merging runs until stable on every shipped path, round the lap.
+
+    In the committed data 70 of 95 tracks had two neighbouring segments of
+    the same kind, and 79 split the start/finish straight in two.
+    """
+    from lfs_telemetry.telemetry.track.pth import list_path_files
+
+    checked = 0
+    for pth_file in list_path_files(SMX):
+        prof = compute_profile(parse_pth(pth_file))
+        if prof.s.size < 2:
+            continue
+        segs = segment_track(prof, straight_radius_m=250.0, min_segment_m=25.0)
+        nodes = np.concatenate([seg.node_indices() for seg in segs])
+        assert sorted(nodes.tolist()) == list(range(prof.s.size)), pth_file.stem
+        kinds = [seg.kind for seg in segs]
+        neighbours = kinds[1:] + (kinds[:1] if prof.closed else [])
+        if len(segs) > 1:
+            assert all(a != b for a, b in zip(kinds, neighbours, strict=False)), pth_file.stem
+            assert min(seg.length_m for seg in segs) >= 25.0, pth_file.stem
+        assert 0 in segs[0].node_indices(), pth_file.stem
+        checked += 1
+    assert checked >= 80

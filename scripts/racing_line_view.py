@@ -39,7 +39,7 @@ from matplotlib.collections import LineCollection
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from lfs_telemetry.telemetry.track.enrich import segment_track
+from lfs_telemetry.telemetry.track.enrich import segment_labels, segment_track
 from lfs_telemetry.telemetry.track.knw import (
     DEFAULT_KNW_DIR,
 )
@@ -119,7 +119,7 @@ def render(profile, segments, line, v_target_ms, name: str, out_path: Path) -> N
     for seg in segments:
         if seg.kind == "straight":
             continue
-        mid = (seg.node_start + seg.node_end) // 2
+        mid = seg.middle_node
         ax_map.plot(
             line.line_xy[mid, 0],
             line.line_xy[mid, 1],
@@ -150,7 +150,11 @@ def render(profile, segments, line, v_target_ms, name: str, out_path: Path) -> N
         if seg.kind == "straight":
             continue
         colour = "#ffd6d6" if seg.kind == "right" else "#d6e8ff"
-        ax_v.axvspan(seg.s_start_m, seg.s_end_m, color=colour, alpha=0.4)
+        if seg.wraps:  # a bend across the finish line: one band at each end
+            ax_v.axvspan(seg.s_start_m, profile.s[-1], color=colour, alpha=0.4)
+            ax_v.axvspan(profile.s[0], seg.s_end_m, color=colour, alpha=0.4)
+        else:
+            ax_v.axvspan(seg.s_start_m, seg.s_end_m, color=colour, alpha=0.4)
     ax_v.set_xlabel("s along path (m)")
     ax_v.set_ylabel("v_target (km/h)")
     ax_v.set_xlim(profile.s[0], profile.s[-1])
@@ -215,12 +219,7 @@ def process_one(
 
     # Per-node segment lookup.
     n_nodes = int(profile.s.size)
-    seg_id = np.full(n_nodes, -1, dtype=np.int64)
-    seg_kind = np.full(n_nodes, "", dtype=object)
-    for seg in segments:
-        i0, i1 = seg.node_start, min(seg.node_end, n_nodes - 1)
-        seg_id[i0 : i1 + 1] = seg.index
-        seg_kind[i0 : i1 + 1] = seg.kind
+    seg_id, seg_kind = segment_labels(segments, n_nodes)
 
     out_dir.mkdir(parents=True, exist_ok=True)
     png = out_dir / f"{name}_racing.png"
