@@ -150,3 +150,29 @@ def test_preview_reports_missing_wrong_and_correct_keys(tmp_path):
 def test_missing_cfg_is_a_clear_error(tmp_path):
     with pytest.raises(FileNotFoundError):
         patch_cfg(tmp_path)
+
+
+def test_is_lfs_running_survives_undecodable_tasklist_output(monkeypatch):
+    """tasklist answers in the OEM code page; a localised message must not crash."""
+    import subprocess
+    import sys
+
+    monkeypatch.undo()  # use the real is_lfs_running
+    monkeypatch.setattr(sys, "platform", "win32")
+
+    class _Done:
+        def __init__(self, stdout):
+            self.stdout = stdout
+
+    outputs = iter(
+        [
+            _Done(b"INFORMACI\xa2N: no hay tareas ejecutando.\r\n"),
+            _Done(b'"LFS.exe","4321","Console","1","210.000 KB"\r\n'),
+            _Done(None),
+        ]
+    )
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: next(outputs))
+
+    assert lfs_config.is_lfs_running() is False
+    assert lfs_config.is_lfs_running() is True
+    assert lfs_config.is_lfs_running() is False

@@ -140,17 +140,18 @@ def is_lfs_running() -> bool:
     if not sys.platform.startswith("win"):
         return False
     try:
+        # Bytes, not text: tasklist answers in the console code page, and its
+        # localised "no tasks" message does not decode in the ANSI one.
         out = subprocess.run(
             ["tasklist", "/FI", "IMAGENAME eq LFS.exe", "/NH", "/FO", "CSV"],
             capture_output=True,
-            text=True,
             timeout=5,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             check=False,
         ).stdout
     except (OSError, subprocess.SubprocessError):
         return False
-    return "lfs.exe" in out.lower()
+    return b"lfs.exe" in (out or b"").lower()
 
 
 def _split_cfg_lines(data: bytes) -> tuple[list[bytes], bytes, bool]:
