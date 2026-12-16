@@ -21,7 +21,7 @@ from lfs_telemetry.telemetry.derived import (
 )
 from lfs_telemetry.telemetry.lap import LapTelemetry
 from lfs_telemetry.telemetry.observables import car_spec_for
-from lfs_telemetry.telemetry.replay import _SCHEMA_HEADER
+from lfs_telemetry.telemetry.replay import SCHEMA_HEADER
 from lfs_telemetry.telemetry.track import loader
 from tests.lap_builders import drive, write_capture
 
@@ -91,7 +91,7 @@ def test_a_header_repeated_in_the_middle_is_a_missing_sample(tmp_path: Path):
     frame = drive(start_m=0.0, end_m=60.0, speed=lambda s: 30.0)
     path = tmp_path / "glued.csv"
     with path.open("w", encoding="utf-8", newline="") as fp:
-        fp.write(_SCHEMA_HEADER + "\n")
+        fp.write(SCHEMA_HEADER + "\n")
         frame.to_csv(fp, index=False, lineterminator="\n")
         frame.to_csv(fp, index=False, lineterminator="\n")
 
@@ -147,7 +147,7 @@ def test_enrichment_takes_a_table_with_a_bad_cell(tmp_path: Path):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("content", ["", _SCHEMA_HEADER + "\n", "header"])
+@pytest.mark.parametrize("content", ["", SCHEMA_HEADER + "\n", "header"])
 def test_a_file_without_samples_is_an_empty_lap_not_an_error(tmp_path: Path, content: str):
     path = tmp_path / "nothing_lap01.csv"
     if content == "header":

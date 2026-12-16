@@ -14,7 +14,7 @@ from lfs_telemetry.telemetry.csv_meta import (
     parse_preamble,
     read_preamble,
 )
-from lfs_telemetry.telemetry.replay import _SCHEMA_HEADER, detect_schema_version, read_csv_dataframe
+from lfs_telemetry.telemetry.replay import SCHEMA_HEADER, detect_schema_version, read_csv_dataframe
 
 
 def write(path, *lines, encoding="utf-8"):
@@ -36,7 +36,7 @@ def test_meta_line_is_one_ascii_line_and_round_trips():
     }
     line = format_meta_line(meta)
     assert line.startswith("# meta ") and "\n" not in line and line.isascii()
-    back = parse_preamble(_SCHEMA_HEADER + "\n" + line + "\ntime_ms\n").meta
+    back = parse_preamble(SCHEMA_HEADER + "\n" + line + "\ntime_ms\n").meta
     assert back["samples"] == 10637 and back["driver"] == "Jörg\nÑu"
     assert back["duration_s"] == pytest.approx(106.5)
     assert "nothing" not in back
@@ -50,14 +50,14 @@ def test_values_json_cannot_hold_are_refused():
 def test_read_preamble_of_a_file_of_ours(tmp_path):
     path = write(
         tmp_path / "lap.csv",
-        _SCHEMA_HEADER,
+        SCHEMA_HEADER,
         format_meta_line({"samples": 2}),
         "time_ms,speed_ms",
         "0,1",
         "10,2",
     )
     pre = read_preamble(path)
-    assert pre.is_ours and pre.schema_version == _SCHEMA_HEADER.split("=")[1]
+    assert pre.is_ours and pre.schema_version == SCHEMA_HEADER.split("=")[1]
     assert pre.meta == {"samples": 2}
     assert detect_schema_version(path) == pre.schema_version
     # The data readers skip both comment lines.
@@ -65,14 +65,14 @@ def test_read_preamble_of_a_file_of_ours(tmp_path):
 
 
 def test_files_written_before_the_meta_line_existed(tmp_path):
-    path = write(tmp_path / "old.csv", _SCHEMA_HEADER, "time_ms", "0")
-    assert read_preamble(path) == Preamble(schema_version=_SCHEMA_HEADER.split("=")[1], meta={})
+    path = write(tmp_path / "old.csv", SCHEMA_HEADER, "time_ms", "0")
+    assert read_preamble(path) == Preamble(schema_version=SCHEMA_HEADER.split("=")[1], meta={})
 
 
 def test_byte_order_mark_is_ignored(tmp_path):
     path = write(
         tmp_path / "bom.csv",
-        _SCHEMA_HEADER,
+        SCHEMA_HEADER,
         format_meta_line({"car": "XFG"}),
         "time_ms",
         encoding="utf-8-sig",
@@ -99,14 +99,14 @@ def test_foreign_or_damaged_files_never_raise(tmp_path, content):
 
 
 def test_a_meta_like_line_after_the_header_is_data_not_metadata():
-    text = _SCHEMA_HEADER + "\ntime_ms\n" + format_meta_line({"samples": 9}) + "\n"
+    text = SCHEMA_HEADER + "\ntime_ms\n" + format_meta_line({"samples": 9}) + "\n"
     assert parse_preamble(text).meta == {}
 
 
 def test_only_the_start_of_the_file_is_read(tmp_path, monkeypatch):
     path = tmp_path / "big.csv"
     with path.open("w", encoding="utf-8", newline="\n") as fp:
-        fp.write(_SCHEMA_HEADER + "\n" + format_meta_line({"samples": 200000}) + "\ntime_ms\n")
+        fp.write(SCHEMA_HEADER + "\n" + format_meta_line({"samples": 200000}) + "\ntime_ms\n")
         fp.write("0\n" * 200000)
 
     sizes: list[int] = []

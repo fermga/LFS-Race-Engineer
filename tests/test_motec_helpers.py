@@ -225,10 +225,10 @@ def _write_real_csv(path: Path, df: pd.DataFrame) -> None:
     """Persist via the real replay schema to keep the catalog test honest."""
     # Easier: just write a CSV that mirrors the schema preamble + header so
     # inspect_capture sees a valid file.
-    from lfs_telemetry.telemetry.replay import _SCHEMA_HEADER  # type: ignore[attr-defined]
+    from lfs_telemetry.telemetry.replay import SCHEMA_HEADER
 
     with path.open("w", encoding="utf-8", newline="") as fp:
-        fp.write(f"{_SCHEMA_HEADER}\n")
+        fp.write(f"{SCHEMA_HEADER}\n")
         df.to_csv(fp, index=False)
 
 

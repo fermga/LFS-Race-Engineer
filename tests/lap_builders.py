@@ -35,7 +35,7 @@ import pandas as pd
 from lfs_telemetry.telemetry.car_calibration import CarSpec
 from lfs_telemetry.telemetry.lap import LapTelemetry
 from lfs_telemetry.telemetry.lap_position import lap_axis_from_frame
-from lfs_telemetry.telemetry.replay import _SCHEMA_HEADER
+from lfs_telemetry.telemetry.replay import SCHEMA_HEADER
 
 #: Ruler length of the made-up track the builders use by default.
 LENGTH = 1000.0
@@ -137,7 +137,7 @@ def write_capture(path: Path, frame: pd.DataFrame, *, meta_line: str | None = No
     """Write ``frame`` as a capture file: schema line, optional meta line, table."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8", newline="") as fp:
-        fp.write(_SCHEMA_HEADER + "\n")
+        fp.write(SCHEMA_HEADER + "\n")
         if meta_line:
             fp.write(meta_line + "\n")
         frame.to_csv(fp, index=False, lineterminator="\n")
@@ -154,11 +154,11 @@ def schema_frame(n: int = 400, *, outsim2: bool = True, speed_ms: float = 30.0) 
     empty.
     """
     from lfs_telemetry.telemetry.protocol.packets import WHEEL_ORDER
-    from lfs_telemetry.telemetry.replay import _FIELDS
+    from lfs_telemetry.telemetry.replay import SCHEMA_COLUMNS
 
     t = np.arange(n) * 0.01
     weave = 0.05 * np.sin(2.0 * np.pi * t / 4.0)
-    data: dict[str, object] = dict.fromkeys(_FIELDS, np.nan)
+    data: dict[str, object] = dict.fromkeys(SCHEMA_COLUMNS, np.nan)
     data.update(
         {
             "time_ms": (t * 1000.0).round().astype(np.int64),
@@ -227,7 +227,7 @@ def schema_frame(n: int = 400, *, outsim2: bool = True, speed_ms: float = 30.0) 
                     f"wheel_{wheel}_steer_rad": 0.0,
                 }
             )
-    return pd.DataFrame(data, index=range(n))[list(_FIELDS)]
+    return pd.DataFrame(data, index=range(n))[list(SCHEMA_COLUMNS)]
 
 
 class GarbageWitness:

@@ -26,7 +26,7 @@ import pytest
 from lfs_telemetry.telemetry import car_spec_for, enrich_dataframe
 from lfs_telemetry.telemetry.csv_meta import KIND_LAP, read_preamble
 from lfs_telemetry.telemetry.lap_position import lap_axis_from_frame
-from lfs_telemetry.telemetry.replay import _FIELDS, SCHEMA_VERSION, read_csv_dataframe
+from lfs_telemetry.telemetry.replay import SCHEMA_COLUMNS, SCHEMA_VERSION, read_csv_dataframe
 from lfs_telemetry.telemetry.track.loader import build_racing_table, load_track_geometry
 from lfs_telemetry.telemetry.track.pth import compute_profile, parse_pth_bytes
 from lfs_telemetry.telemetry.track.racing_line import compute_geometric_line, compute_target_speed
@@ -126,7 +126,7 @@ def test_bundled_lap_is_a_small_capture_file_in_the_current_format(path):
     assert path.stat().st_size < LARGE_FILE_BYTES
     assert b"\r" not in path.read_bytes()
     raw, _ = _bundled(path)
-    assert list(raw.columns) == list(_FIELDS)
+    assert list(raw.columns) == list(SCHEMA_COLUMNS)
     preamble = read_preamble(path)
     assert preamble.schema_version == SCHEMA_VERSION
     meta = preamble.meta
@@ -332,7 +332,7 @@ def test_generated_lap_follows_lfs_conventions_either_way_round(tool, clockwise)
     line = tool.TrackLine(track="", xyz=_stadium(clockwise=clockwise))
     lap = tool.generate_lap(line, spec, car="FBM")
     df = lap.frame
-    assert list(df.columns) == list(_FIELDS)
+    assert list(df.columns) == list(SCHEMA_COLUMNS)
     _assert_motion_is_consistent(df)
     # The heading is anticlockwise: it grows by a turn on an anticlockwise lap.
     heading = np.unwrap(df["heading"].to_numpy(dtype=float))

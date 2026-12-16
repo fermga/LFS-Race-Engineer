@@ -18,8 +18,8 @@ from lfs_telemetry.telemetry import i18n_es as es
 from lfs_telemetry.telemetry.observables import car_spec_for
 from lfs_telemetry.telemetry.protocol.packets import DL_HANDBRAKE, DL_SHIFT, WHEEL_ORDER
 from lfs_telemetry.telemetry.replay import (
-    _FIELDS,
     _OUTSIM2_FIELDS,
+    SCHEMA_COLUMNS,
     _wheel_columns,
     read_csv_dataframe,
 )
@@ -106,11 +106,11 @@ def _raw_frame(wheel_data: str, n: int = 300) -> pd.DataFrame:
     for c in WHEEL_ORDER:
         for field, value in _WHEEL_VALUES.items():
             cols[f"wheel_{c}_{field}"] = value
-    for name in _FIELDS:
+    for name in SCHEMA_COLUMNS:
         if name.startswith("ctx_"):
             cols[name] = _TEXT_VALUES.get(name, 1)
     cols.update({k: v for k, v in _TEXT_VALUES.items() if not k.startswith("ctx_")})
-    frame = pd.DataFrame(cols)[list(_FIELDS)]  # KeyError if the schema grew
+    frame = pd.DataFrame(cols)[list(SCHEMA_COLUMNS)]  # KeyError if the schema grew
     extended = [*_OUTSIM2_FIELDS, *_wheel_columns()]
     if wheel_data == "empty":
         frame[extended] = np.nan

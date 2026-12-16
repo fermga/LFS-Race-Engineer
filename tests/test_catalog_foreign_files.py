@@ -6,13 +6,13 @@ import pandas as pd
 
 from lfs_telemetry.telemetry.catalog import discover_captures, inspect_capture
 from lfs_telemetry.telemetry.replay import (
-    _SCHEMA_HEADER,
+    SCHEMA_HEADER,
     detect_schema_version,
     read_csv_dataframe,
 )
 
 _CAPTURE = (
-    f"{_SCHEMA_HEADER}\n"
+    f"{SCHEMA_HEADER}\n"
     "time_ms,car,ctx_track,current_lap_dist_m,speed_ms\n"
     "0,XFG,BL1,0.0,10.0\n"
     "10,XFG,BL1,0.1,10.0\n"
@@ -48,7 +48,7 @@ def test_capture_saved_with_a_byte_order_mark_is_listed_and_loads(tmp_path):
     assert [i.path.name for i in items] == ["resaved.csv"]
     assert items[0].car == "XFG"
     assert items[0].track == "BL1"
-    assert detect_schema_version(bom) == _SCHEMA_HEADER.split("=", 1)[1]
+    assert detect_schema_version(bom) == SCHEMA_HEADER.split("=", 1)[1]
     df = read_csv_dataframe(bom)
     assert isinstance(df, pd.DataFrame)
     assert list(df["time_ms"]) == [0, 10, 20]

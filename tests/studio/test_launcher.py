@@ -14,10 +14,10 @@ from lfs_telemetry import lfs_paths, user_dirs
 from lfs_telemetry.studio.__main__ import resolve_workspace
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.main_window import MainWindow
-from lfs_telemetry.telemetry.replay import _SCHEMA_HEADER
+from lfs_telemetry.telemetry.replay import SCHEMA_HEADER
 
 _CAPTURE = (
-    f"{_SCHEMA_HEADER}\n"
+    f"{SCHEMA_HEADER}\n"
     "time_ms,car,ctx_track,current_lap_dist_m,speed_ms\n"
     "0,XFG,BL1,0.0,10.0\n"
     "10,XFG,BL1,0.1,10.0\n"

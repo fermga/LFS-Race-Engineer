@@ -168,11 +168,6 @@ SCHEMA_COLUMNS: tuple[str, ...] = (
     *_RACE_FIELDS,
 )
 
-# The names these had while they were private; kept for the code that still
-# imports them. ``_FIELDS`` is a list, as it always was.
-_SCHEMA_HEADER = SCHEMA_HEADER
-_FIELDS = list(SCHEMA_COLUMNS)
-
 
 #: Columns that hold text. A reader must not turn them into numbers: a mod's
 #: car id such as ``012345`` or ``12e345`` would come back as another id.

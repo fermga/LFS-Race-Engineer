@@ -27,7 +27,7 @@ from lfs_telemetry.telemetry import LapTelemetry
 from lfs_telemetry.telemetry.constants import GRAVITY
 from lfs_telemetry.telemetry.protocol.insim import RaceContext
 from lfs_telemetry.telemetry.protocol.packets import InSimNewPlayer, InSimState
-from lfs_telemetry.telemetry.replay import _FIELDS
+from lfs_telemetry.telemetry.replay import SCHEMA_COLUMNS
 from tests._capture_file import (
     LATERAL_MPS2,
     circle_samples,
@@ -191,9 +191,9 @@ def test_full_lap_report_lists_every_channel(lap_csv, tmp_path, capsys):
     data = json.loads((tmp_path / f"{lap_csv.stem}_full_report.json").read_text(encoding="utf-8"))
     lap = LapTelemetry.from_csv(lap_csv)
     # The column count comes from the schema, not from a number in the tool.
-    assert data["schema_columns"] == len(_FIELDS)
-    assert data["capture_columns"] == len(_FIELDS)
-    assert f"{len(_FIELDS)} of the {len(_FIELDS)} in the schema" in text
+    assert data["schema_columns"] == len(SCHEMA_COLUMNS)
+    assert data["capture_columns"] == len(SCHEMA_COLUMNS)
+    assert f"{len(SCHEMA_COLUMNS)} of the {len(SCHEMA_COLUMNS)} in the schema" in text
     assert data["derived_columns"] == len(lap.enriched.columns) - len(lap.raw.columns)
     assert data["rows"] == len(lap.raw)
     # Every column of the capture and of the enrichment has its line and its numbers.

@@ -489,8 +489,8 @@ def test_the_real_lap_is_a_third_smaller_and_reads_the_same(tmp_path):
     assert old["car"].tolist() == new["car"].tolist()
 
 
-def test_the_schema_has_public_names_and_the_private_ones_still_work():
-    """Other modules imported ``_FIELDS`` and ``_SCHEMA_HEADER``, private names."""
+def test_the_schema_has_public_names_only():
+    """``SCHEMA_HEADER`` and ``SCHEMA_COLUMNS``; the private aliases are gone."""
     from lfs_telemetry.telemetry import replay
 
     assert f"# lfs-telemetry telemetry schema={SCHEMA_VERSION}" == replay.SCHEMA_HEADER
@@ -501,6 +501,4 @@ def test_the_schema_has_public_names_and_the_private_ones_still_work():
     formatter = RowFormatter()
     assert formatter.schema_line == replay.SCHEMA_HEADER + "\n"
     assert formatter.header_line.strip().split(",") == list(replay.SCHEMA_COLUMNS)
-    # The old names, for the code that has not been switched yet.
-    assert replay._SCHEMA_HEADER == replay.SCHEMA_HEADER
-    assert list(replay.SCHEMA_COLUMNS) == replay._FIELDS
+    assert not hasattr(replay, "_SCHEMA_HEADER") and not hasattr(replay, "_FIELDS")

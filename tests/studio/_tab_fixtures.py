@@ -127,10 +127,10 @@ def write_lap_csv(path: Path, **lap_options) -> Path:
     The file has the schema line a capture starts with, so the catalogue
     lists it and the loader reads it like a recorded lap.
     """
-    from lfs_telemetry.telemetry.replay import _SCHEMA_HEADER
+    from lfs_telemetry.telemetry.replay import SCHEMA_HEADER
 
     lap = analysis_lap(path.name, **lap_options)
     with path.open("w", encoding="utf-8", newline="") as fp:
-        fp.write(_SCHEMA_HEADER + "\n")
+        fp.write(SCHEMA_HEADER + "\n")
         lap.raw.to_csv(fp, index=False)
     return path

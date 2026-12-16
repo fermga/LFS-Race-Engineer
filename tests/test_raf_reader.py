@@ -40,7 +40,7 @@ from lfs_telemetry.telemetry.raf import (
     read_raf,
     split_into_laps,
 )
-from lfs_telemetry.telemetry.replay import _FIELDS
+from lfs_telemetry.telemetry.replay import SCHEMA_COLUMNS
 from tests.raf_builders import (
     BLOCK_SIZE,
     HEADER_SIZE,
@@ -257,7 +257,7 @@ def test_block_fields_are_read_at_the_official_offsets(tmp_path):
     header, table = parse_raf(path)
 
     assert header.car == "FBM"
-    assert list(table.columns) == _FIELDS
+    assert list(table.columns) == list(SCHEMA_COLUMNS)
     row = table.iloc[0]
     assert row["throttle"] == pytest.approx(0.75)
     assert row["input_throttle"] == pytest.approx(0.75)
@@ -649,7 +649,7 @@ def test_raf_to_lap_csvs_writes_one_loadable_lap(tmp_path):
     lines = written[0].read_text(encoding="utf-8").splitlines()
     assert lines[0].startswith("# lfs-telemetry telemetry schema=")
     header_row = next(i for i, line in enumerate(lines) if not line.startswith("#"))
-    assert lines[header_row].split(",") == _FIELDS
+    assert lines[header_row].split(",") == list(SCHEMA_COLUMNS)
     assert len(lines) - header_row - 1 == lap.num_blocks // 10, "100 samples per second"
 
     loaded = LapTelemetry.from_csv(written[0])
