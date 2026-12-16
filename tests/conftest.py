@@ -138,6 +138,20 @@ def _isolated_user_state(tmp_path_factory: pytest.TempPathFactory, monkeypatch: 
 
 
 @pytest.fixture(autouse=True)
+def _garbage_collected_in_this_thread():
+    """Collect garbage after each test once Studio's application exists.
+
+    From then on the automatic collector is off and Studio collects from a
+    timer of the GUI thread (``studio.app.GuiThreadCollector``, which says
+    why). A test run has no event loop to fire that timer.
+    """
+    yield
+    studio_app = sys.modules.get("lfs_telemetry.studio.app")
+    if studio_app is not None:
+        studio_app.collect_due_garbage()
+
+
+@pytest.fixture(autouse=True)
 def _clear_static_autodetect_cache():
     """Reset the lru_cache so monkeypatched module attributes apply."""
     lfs_paths._static_autodetect_candidates.cache_clear()
