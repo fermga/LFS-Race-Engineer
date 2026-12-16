@@ -58,6 +58,12 @@ _WARN = "#ffe066"
 _BAD = "#ff5d6c"
 _NEUTRAL = TEXT_COLOR
 
+
+def _no_data_text() -> str:
+    """Context strip while there is no live data (never arrived, or stopped)."""
+    return tr("No live data. Waiting for the capture\u2026")
+
+
 # Colour of the session chip in the context strip, by ``session_mode``.
 _SESSION_COLOURS = {"race": _GOOD, "qualifying": _WARN}
 
@@ -226,7 +232,7 @@ class RaceDashboardDock(QWidget):
         gs.addWidget(self._standings_table)
 
         # Context strip (track, weather, race status, capture state)
-        self._context = QLabel(tr("Waiting for capture\u2026"), self)
+        self._context = QLabel(_no_data_text(), self)
         self._context.setWordWrap(True)
         self._context.setStyleSheet(f"color:{MUTED_COLOR}; padding:4px 6px;")
         self._context.setTextFormat(Qt.TextFormat.RichText)
@@ -243,8 +249,10 @@ class RaceDashboardDock(QWidget):
         lay.addStretch(1)
 
         # ----- Wiring --------------------------------------------------
+        # The source sends an empty snapshot when its data stop being
+        # live (capture stopped or paused, file gone): that is what
+        # empties the tiles, not a single failed read of the file.
         self._source.snapshot_changed.connect(self._on_snapshot)
-        self._source.available_changed.connect(self._on_available_changed)
 
         self._timer = QTimer(self)
         self._timer.setInterval(500)
@@ -273,11 +281,12 @@ class RaceDashboardDock(QWidget):
         )
         self._w_avg.set_value(_fmt_lap_ms(self._last_avg_snap.get(mode)))
 
-    def _on_available_changed(self, available: bool) -> None:
-        if not available:
-            self._reset_values()
-
     def _reset_values(self) -> None:
+        """The "no data" state: every tile a dash, nothing left from before."""
+        self._context.setText(_no_data_text())
+        # The average card rotates on a timer: it must not bring an old
+        # average back.
+        self._last_avg_snap = {"stint": None, "clean": None, "total": None}
         for w in (
             self._w_position,
             self._w_lap,

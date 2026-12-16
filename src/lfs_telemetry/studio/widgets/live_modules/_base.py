@@ -18,6 +18,11 @@ turns the snapshot into the values it shows (texts already formatted by
 :meth:`_LiveModuleWindow._paint_content` draws that view. The first half
 has no painter in it, so what a module shows can be tested as data.
 
+While the source has no live data (no capture, or one that stopped or
+paused) every module is in its *no data* state: the snapshot is empty,
+so every value is a dash, and the whole window is drawn dimmed with a
+"NO DATA" caption. Nothing a previous moment left behind stays on show.
+
 Painting helpers (``_scale_pt``, ``_paint_card``) keep every module
 visually consistent regardless of size.
 """
@@ -39,6 +44,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QWidget
 
 from ....lfs_paths import settings as app_settings
+from ...i18n import tr
 from ...theme import (
     PROXIMITY_FAR,
     PROXIMITY_RED,
@@ -62,6 +68,9 @@ from ..live_data_source import LiveDataSource
 MIN_W = 60
 MIN_H = 40
 RESIZE_GRIP_PX = 14
+
+#: Opacity of everything a module paints while there is no live data.
+STALE_OPACITY = 0.45
 
 
 def _fmt_clock(ms: int | None) -> str:
@@ -123,6 +132,7 @@ class _LiveModuleWindow(QWidget):
         super().__init__()
         self._source = source
         self._snap: dict[str, Any] = source.snapshot
+        self._stale = source.is_stale
         self._drag_offset: QPoint | None = None
         self._resizing = False
         self._default_size = size
@@ -267,7 +277,14 @@ class _LiveModuleWindow(QWidget):
 
     def _on_snapshot(self, snap: dict[str, Any]) -> None:
         self._snap = snap
+        # The source empties the snapshot when its data stop being live.
+        self._stale = self._source.is_stale
         self.update()
+
+    @property
+    def is_stale(self) -> bool:
+        """Is the window in its "no data" state?"""
+        return self._stale
 
     # ----- View + painting ---------------------------------------------
 
@@ -287,10 +304,25 @@ class _LiveModuleWindow(QWidget):
         p = QPainter(self)
         try:
             p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            if self._stale:
+                p.setOpacity(STALE_OPACITY)
             self._paint_card(p)
             self._paint_content(p, self._build_view())
+            if self._stale:
+                self._paint_no_data(p)
         finally:
             p.end()
+
+    def _paint_no_data(self, p: QPainter) -> None:
+        """Caption of the "no data" state, over the dimmed content."""
+        p.setOpacity(1.0)
+        p.setPen(QPen(QColor(200, 200, 210)))
+        p.setFont(QFont("Segoe UI", max(6, min(10, self.height() // 9)), QFont.Weight.DemiBold))
+        p.drawText(
+            QRectF(0, self.height() * 0.72, self.width(), self.height() * 0.26),
+            int(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom),
+            tr("NO DATA"),
+        )
 
     def _paint_card(self, p: QPainter) -> None:
         p.setPen(Qt.PenStyle.NoPen)

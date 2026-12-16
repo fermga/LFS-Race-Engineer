@@ -368,6 +368,7 @@ _ES: dict[str, str] = {
     "its last position and opacity.": "Inicia una captura y luego marca los m\u00f3dulos que "
     "quieras. Cada ventana es sin bordes, se mantiene encima y "
     "recuerda su \u00faltima posici\u00f3n y opacidad.",
+    "NO DATA": "SIN DATOS",
     "SteamVR closed: the VR mirror was turned off. "
     "Tick the box again when SteamVR is running.": "SteamVR se ha cerrado: el espejo de VR se ha "
     "desactivado. Vuelve a marcar la casilla cuando SteamVR est\u00e9 en marcha.",
@@ -515,6 +516,7 @@ _ES: dict[str, str] = {
     "Gaps to rivals": "Huecos a rivales",
     "Fuel / Drive": "Combustible / Conducci\u00f3n",
     "Waiting for capture\u2026": "Esperando captura\u2026",
+    "No live data. Waiting for the capture\u2026": "Sin datos en vivo. Esperando a la captura\u2026",
     "weather {value}": "tiempo {value}",
     "practice": "entrenamiento",
     "qualifying": "clasificaci\u00f3n",
