@@ -148,7 +148,14 @@ def enrich_dataframe(
         Leave it as ``None`` to use the car's ``steer_torque_ref_nm`` or,
         failing that, this frame's own peak torque; see
         :func:`steer_torque_reference_nm`.
+
+    A table without rows comes back as it is: there is nothing to derive
+    from. Cells of numeric columns that are not numbers (see
+    :func:`coerce_numeric_columns`) are treated as missing samples.
     """
+    if not len(df):
+        return df.copy()
+    df = coerce_numeric_columns(df)
     # Shallow BlockManager copy: we only ADD columns below, never mutate
     # existing ones, so we don't need a full deep copy of the raw blocks.
     out = df.copy(deep=False)
@@ -185,6 +192,52 @@ def enrich_dataframe(
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+#: Columns that hold text, in a capture file and in the enriched table.
+#: Every other column is a number.
+TEXT_COLUMNS: frozenset[str] = frozenset(
+    {
+        "car",
+        "ctx_track",
+        "ctx_view_car",
+        "ctx_lfs_version",
+        "ctx_view_last_hlv_name",
+        "ctx_view_tyre_compounds",
+        "gear_label",
+        "segment_kind",
+    }
+)
+
+
+def coerce_numeric_columns(df: pd.DataFrame) -> pd.DataFrame:
+    """``df`` with every numeric column really numeric.
+
+    A capture that was killed while it was being written ends in half a
+    row (``-`` or ``1e`` where a number was on its way), and two captures
+    glued together repeat the header in the middle. pandas then reads the
+    whole column as text and the first sum on it fails. Here such cells
+    become NaN, i.e. missing samples. The known text columns
+    (:data:`TEXT_COLUMNS`) are left alone, and so is a column in which
+    nothing is a number (text we do not know about).
+
+    Returns ``df`` itself when there is nothing to fix, a shallow copy
+    with the repaired columns otherwise.
+    """
+    suspects = [
+        column
+        for column in df.columns
+        if column not in TEXT_COLUMNS
+        and not pd.api.types.is_numeric_dtype(df[column])
+        and not pd.api.types.is_bool_dtype(df[column])
+    ]
+    out = df
+    for column in suspects:
+        numbers = pd.to_numeric(df[column], errors="coerce")
+        if numbers.notna().any() or not df[column].notna().any():
+            if out is df:
+                out = df.copy(deep=False)
+            out[column] = numbers
+    return out
 
 
 def _first_str(df: pd.DataFrame, col: str) -> str | None:
@@ -1142,6 +1195,8 @@ def _add_track_geometry(df: pd.DataFrame) -> None:
 
 __all__ = [
     "DEFAULT_SAMPLE_PERIOD_S",
+    "TEXT_COLUMNS",
+    "coerce_numeric_columns",
     "enrich_dataframe",
     "ground_speed_ms",
     "reversal_events",

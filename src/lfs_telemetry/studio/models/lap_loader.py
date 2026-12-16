@@ -17,6 +17,13 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal, Slot
 
+from ..i18n import tr
+
+
+def NO_SAMPLES_MESSAGE() -> str:
+    """What ``lap_failed`` says for a capture that has no samples."""
+    return tr("The file has no telemetry samples.")
+
 
 class _LoaderSignals(QObject):
     lap_loaded = Signal(Path, object)  # (path, LapTelemetry)
@@ -42,6 +49,11 @@ class _LoaderTask(QRunnable):
             lap = self._loader.workspace.load_lap(self._path)
         except Exception as exc:  # broad on purpose: any exc → status bar
             self._loader.signals.lap_failed.emit(self._path, str(exc))
+            return
+        if lap.is_empty:
+            # An empty or header-only file: nothing to draw, and nothing
+            # for the tabs to wait for.
+            self._loader.signals.lap_failed.emit(self._path, NO_SAMPLES_MESSAGE())
             return
         self._loader.signals.lap_loaded.emit(self._path, lap)
 

@@ -60,7 +60,7 @@ from . import lap_cache as _lap_cache
 from .channels import ChannelInfo, channel_info, channels_by_group
 from .constants import SPEED_MS_TO_KMH
 from .csv_meta import KIND_IMPORT, KIND_LAP, KIND_SESSION, read_preamble
-from .derived import enrich_dataframe, ground_speed_ms, sample_period_s
+from .derived import coerce_numeric_columns, enrich_dataframe, ground_speed_ms, sample_period_s
 from .frames import world_to_car
 from .lap_position import RULER_COLUMN, TRAVELLED_COLUMN, LapAxis, lap_axis_from_frame
 from .observables import CarSpec, car_spec_for
@@ -316,6 +316,10 @@ class LapTelemetry:
         path = Path(path)
         preamble = read_preamble(path)
         cached = _lap_cache.load(path)
+        if cached is not None and _guessed_text_columns(cached.raw()):
+            # Stored by a version that let pandas turn a car id into a
+            # number: read the file again.
+            cached = None
         if cached is not None:
             raw = cached.raw()
             spec = _resolve_car(car, raw)
@@ -330,7 +334,7 @@ class LapTelemetry:
                 inst._enriched_cache = cached.enriched
             return inst
 
-        df = read_csv_dataframe(path)
+        df = _read_capture(path)
         spec = _resolve_car(car, df)
         return cls(
             raw=df,
@@ -355,6 +359,16 @@ class LapTelemetry:
     # ------------------------------------------------------------------
 
     @property
+    def is_empty(self) -> bool:
+        """``True`` when the capture has no samples at all.
+
+        An empty file, one with only its header, or a capture that was
+        stopped before the first sample. Such a lap loads without error
+        and every view of it is empty; check this before drawing it.
+        """
+        return len(self.raw) == 0
+
+    @property
     def enriched(self) -> pd.DataFrame:
         """Enriched DataFrame (raw plus the derived channels). Cached."""
         if self._enriched_cache is None:
@@ -362,7 +376,8 @@ class LapTelemetry:
             # Persist on first compute so the next process to open the
             # same CSV gets a warm hit. Not after ``reset_cache``: the raw
             # frame may have been edited and no longer matches the file.
-            if self.source_path is not None and not self._raw_edited:
+            # Nor for a capture without samples: there is nothing to save.
+            if self.source_path is not None and not self._raw_edited and not self.is_empty:
                 _lap_cache.save(
                     self.source_path,
                     self.raw,
@@ -721,6 +736,53 @@ def _peak_abs(values: np.ndarray) -> float:
     """Largest magnitude among the finite samples (NaN when there are none)."""
     finite = np.abs(values[np.isfinite(values)])
     return float(finite.max()) if finite.size else float("nan")
+
+
+# Columns of a capture file that hold text (the ones of ``TEXT_COLUMNS``
+# that the schema has; the others are derived).
+_RAW_TEXT_COLUMNS: tuple[str, ...] = (
+    "car",
+    "ctx_track",
+    "ctx_view_car",
+    "ctx_lfs_version",
+    "ctx_view_last_hlv_name",
+    "ctx_view_tyre_compounds",
+)
+
+
+def _guessed_text_columns(df: pd.DataFrame) -> list[str]:
+    """Text columns that came out as numbers (``012345`` read as 12345)."""
+    return [
+        column
+        for column in _RAW_TEXT_COLUMNS
+        if column in df.columns
+        and pd.api.types.is_numeric_dtype(df[column])
+        and df[column].notna().any()
+    ]
+
+
+def _read_capture(path: Path) -> pd.DataFrame:
+    """The table of a capture file, typed: text as text, the rest as numbers.
+
+    * A file with no table at all (empty, or only its preamble) gives an
+      empty table instead of an error.
+    * The car is text even when it looks like a number: a mod is named by
+      six hexadecimal digits, and pandas reads ``012345`` as 12345 and
+      ``12e345`` as infinity. Such columns are read again as text.
+    * A cell of a numeric column that is not a number (the half-written
+      last row of a capture that was killed) is a missing sample.
+    """
+    try:
+        df = read_csv_dataframe(path)
+    except pd.errors.EmptyDataError:
+        return pd.DataFrame()
+    guessed = _guessed_text_columns(df)
+    if guessed:
+        text = pd.read_csv(path, comment="#", encoding="utf-8-sig", usecols=guessed, dtype=str)
+        if len(text) == len(df):
+            for column in guessed:
+                df[column] = text[column].to_numpy()
+    return coerce_numeric_columns(df)
 
 
 def _resolve_car(car: CarSpec | str | None, df: pd.DataFrame) -> CarSpec:

@@ -241,8 +241,14 @@ def load_track_geometry(track: str, *, path: Path | str | None = None) -> TrackG
         return None
     if len(df) < 2:
         return None
-    xy = df[["x_center_m", "y_center_m"]].to_numpy(dtype=float)
-    s_m = df["s_m"].to_numpy(dtype=float)
+
+    def numbers(column: str) -> np.ndarray:
+        # A cell that is not a number (a table edited by hand, a file cut
+        # short) is a missing value, not a reason to fail.
+        return pd.to_numeric(df[column], errors="coerce").to_numpy(dtype=float)
+
+    xy = np.column_stack((numbers("x_center_m"), numbers("y_center_m")))
+    s_m = numbers("s_m")
     if not np.isfinite(xy).all() or not np.isfinite(s_m).all():
         _LOG.warning("racing line %s has non-finite positions; ignoring it", p.name)
         return None
@@ -263,13 +269,14 @@ def load_track_geometry(track: str, *, path: Path | str | None = None) -> TrackG
         track=(track or p.stem.replace("_racing", "")).upper(),
         s_m=s_m,
         xy=xy,
-        z_m=df["z_center_m"].to_numpy(dtype=float),
-        heading_rad=df["heading_rad"].to_numpy(dtype=float),
-        curvature_1_per_m=df["curvature_1_per_m"].to_numpy(dtype=float),
-        radius_m=df["radius_m"].to_numpy(dtype=float),
-        slope_pct=df["slope_pct"].to_numpy(dtype=float),
-        width_m=df["width_m"].to_numpy(dtype=float),
-        segment_id=df["segment_id"].to_numpy(dtype=np.int64),
+        z_m=numbers("z_center_m"),
+        heading_rad=numbers("heading_rad"),
+        curvature_1_per_m=numbers("curvature_1_per_m"),
+        radius_m=numbers("radius_m"),
+        slope_pct=numbers("slope_pct"),
+        width_m=numbers("width_m"),
+        # -1 is "no segment", as for a sample that is off the table.
+        segment_id=np.nan_to_num(numbers("segment_id"), nan=-1.0).astype(np.int64),
         segment_kind=df["segment_kind"].fillna("").astype(str).to_numpy(),
         _projector=PathProjector(xy, closed=closed),
         closed=closed,
@@ -292,7 +299,13 @@ def cached_track_geometry(track: str) -> TrackGeometry | None:
         return None
     key = csv.resolve()
     if key not in _CACHE:
-        _CACHE[key] = load_track_geometry(track, path=csv)
+        try:
+            _CACHE[key] = load_track_geometry(track, path=csv)
+        except Exception:
+            # Whatever is wrong with the table, a lap must still load: it
+            # only goes without its track channels.
+            _LOG.exception("racing line %s could not be used", csv.name)
+            _CACHE[key] = None
     return _CACHE[key]
 
 

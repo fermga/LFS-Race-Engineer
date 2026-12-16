@@ -563,6 +563,7 @@ _ES: dict[str, str] = {
     "0 captures": "0 capturas",
     "{n} captures": "{n} capturas",
     "reading {n}\u2026": "leyendo {n}\u2026",
+    "The file has no telemetry samples.": "El archivo no tiene muestras de telemetr\u00eda.",
     "File": "Archivo",
     "Type": "Tipo",
     "Car": "Coche",
