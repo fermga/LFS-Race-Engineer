@@ -132,6 +132,9 @@ def _timed_lap(seconds: float, *, pit_stop: bool = False) -> LapTelemetry:
     """A lap of ``seconds`` at constant speed; ``pit_stop`` ends it in the pits."""
     n = round(seconds * 100)
     df = _synthetic_lap_df(n=n)
+    # The same 600 m of track every lap, however long it takes.
+    df["indexed_distance_m"] = np.linspace(0.0, 600.0, n)
+    df["current_lap_dist_m"] = df["indexed_distance_m"]
     stops = np.zeros(n, dtype=int)
     if pit_stop:
         stops[n // 2 :] = 1  # the stop is counted during this lap
@@ -170,3 +173,80 @@ def test_clean_laps_are_the_valid_stint_laps_within_103_percent_of_the_best() ->
     assert stint.clean_lap_indices == [3, 4]
     assert stint.average_lap_time("clean") == pytest.approx(20.2, abs=0.02)
     assert stint.average_lap_time("stint") == pytest.approx(81.4 / 4, abs=0.02)
+
+
+# ---------------------------------------------------------------------------
+# Order of the laps and what is not a lap (ERR-24)
+# ---------------------------------------------------------------------------
+
+
+def _session_on_disk(folder: Path, speeds: tuple[float, ...]) -> list[Path]:
+    """One drive of ``len(speeds)`` laps, each at its own speed, cut into lap files."""
+    from tests.lap_builders import LENGTH, drive, row_at, write_capture
+
+    def speed(position_m: float) -> float:
+        lap_number = min(max(int(position_m // LENGTH), 0), len(speeds) - 1)
+        return speeds[lap_number]
+
+    run = drive(start_m=-30.0, end_m=len(speeds) * LENGTH + 30.0, speed=speed)
+    paths = []
+    for k in range(len(speeds)):
+        rows = run.iloc[row_at(run, k * LENGTH - 20.0) : row_at(run, (k + 1) * LENGTH + 20.0)]
+        paths.append(write_capture(folder / f"stint_XFG_lap{k:02d}.csv", rows))
+    return paths
+
+
+def test_laps_are_put_in_the_order_they_were_driven(tmp_path: Path) -> None:
+    # Each lap slower than the one before: 20.0 s, 20.8 s, 21.7 s, 22.7 s.
+    paths = _session_on_disk(tmp_path, (50.0, 48.0, 46.0, 44.0))
+    # The Studio hands over the table selection; here sorted by lap time,
+    # slowest first, which is the session backwards.
+    stint = StintTelemetry.from_csvs(reversed(paths))
+
+    assert [lap.source_path for lap in stint.laps] == paths
+    times = stint.per_lap["lap_time_s"].tolist()
+    assert times == sorted(times)
+    # The pace falls off by about 0.9 s per lap; read backwards it "improved".
+    assert stint.trends["pace_dropoff_s_per_lap"] == pytest.approx(0.9, abs=0.1)
+
+
+def test_sessions_and_partial_laps_are_shown_but_not_averaged(tmp_path: Path) -> None:
+    from tests.lap_builders import LENGTH, as_lap, drive, flying_lap, row_at
+
+    whole_fast = as_lap(flying_lap(speed=lambda s: 50.0, t0_ms=100_000))
+    whole_slow = as_lap(flying_lap(speed=lambda s: 40.0, t0_ms=200_000))
+    session = as_lap(drive(start_m=-30.0, end_m=3 * LENGTH + 30.0, speed=lambda s: 60.0, t0_ms=0))
+    run = flying_lap(speed=lambda s: 80.0, t0_ms=300_000)
+    cut_short = as_lap(run.iloc[: row_at(run, 700.0)])
+    assert session.facts.is_session and not cut_short.facts.complete
+
+    stint = StintTelemetry.from_laps([whole_fast, whole_slow, session, cut_short])
+
+    # Chronological: the session file started first.
+    assert stint.laps == [session, whole_fast, whole_slow, cut_short]
+    assert len(stint.per_lap) == 4
+    assert stint.per_lap["kind"].tolist() == ["session", "lap", "lap", "lap"]
+    assert stint.per_lap["is_flying"].tolist() == [False, True, True, False]
+    assert stint.stint_lap_indices == [2, 3]
+    assert stint.trends["num_laps"] == 2 and stint.trends["excluded_lap_indices"] == [1, 4]
+    assert stint.trends["lap_time_best_s"] == pytest.approx(LENGTH / 50.0, abs=0.02)
+    assert stint.average_lap_time("stint") == pytest.approx((20.0 + 25.0) / 2, abs=0.02)
+    # Neither has a lap time at all: even the mean of "every lap" is of the two laps.
+    assert stint.average_lap_time("total") == pytest.approx((20.0 + 25.0) / 2, abs=0.02)
+    best = stint.theoretical_best_lap()
+    assert best["n_laps_used"] == 2 and best["excluded_lap_indices"] == [1, 4]
+    # The quick partial lap and the quick session do not set any sector.
+    assert set(best["best_sector_lap"]) == {2}
+
+
+def test_a_lap_much_shorter_than_the_others_is_not_a_lap_of_the_stint() -> None:
+    # No track code and no crossing of the line in the files: none of them
+    # can tell how long the track is. Together they can.
+    whole = [_make_lap(n=600) for _ in range(3)]  # 600 m each
+    stopped = _make_lap(n=450)  # the capture was stopped at 450 m
+    assert stopped.facts.complete, "on its own it looks like a lap"
+
+    stint = StintTelemetry.from_laps([*whole, stopped])
+    assert stint.stint_lap_indices == [1, 2, 3]
+    assert stint.trends["excluded_lap_indices"] == [4]
+    assert stint.average_lap_time("stint") == pytest.approx(6.0, abs=0.02)

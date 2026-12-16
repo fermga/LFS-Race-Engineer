@@ -288,13 +288,25 @@ def _add_ground_speed(df: pd.DataFrame) -> None:
     needs no heading. ``speed_ms`` stays what LFS shows on the
     speedometer, which follows the wheels rather than the car.
     """
+    speed = ground_speed_ms(df)
+    if speed is not None:
+        df["ground_speed_ms"] = speed
+
+
+def ground_speed_ms(df: pd.DataFrame) -> np.ndarray | None:
+    """Speed of the car over the ground, from the OutSim velocity vector.
+
+    One value per row (NaN where the velocity is missing); ``None`` when
+    the table has no OutSim velocity at all. This is the definition of the
+    ``ground_speed_ms`` channel, usable on a raw table as well.
+    """
     if not _has(df, "vel_x", "vel_y"):
-        return
+        return None
     squared = _num(df, "vel_x") ** 2 + _num(df, "vel_y") ** 2
     if "vel_z" in df.columns:
         vz = _num(df, "vel_z")
         squared = squared + np.where(np.isfinite(vz), vz, 0.0) ** 2
-    df["ground_speed_ms"] = np.sqrt(squared)
+    return np.sqrt(squared)
 
 
 def _physical_speed(df: pd.DataFrame) -> pd.Series | None:
@@ -1131,6 +1143,7 @@ def _add_track_geometry(df: pd.DataFrame) -> None:
 __all__ = [
     "DEFAULT_SAMPLE_PERIOD_S",
     "enrich_dataframe",
+    "ground_speed_ms",
     "reversal_events",
     "sample_period_s",
     "steer_torque_reference_nm",

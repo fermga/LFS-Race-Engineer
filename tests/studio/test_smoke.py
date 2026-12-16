@@ -57,7 +57,8 @@ def test_signal_bus_signals_exist():
 def test_captures_model_empty():
     model = CapturesTableModel()
     assert model.rowCount() == 0
-    assert model.columnCount() == 7
+    # File, Type (lap / session), Car, Track, Samples, Lap, Dist, Size.
+    assert model.columnCount() == 8
     assert model.path_at(0) is None
 
 

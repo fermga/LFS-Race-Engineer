@@ -22,8 +22,8 @@ A stint can be built from any of:
 * a directory + glob (e.g. ``StintTelemetry.from_dir("captures",
   "stint_bl1_fbm_lap*.csv")``).
 
-The lap order is the order of the inputs (sorted lexically when using
-``from_dir``). One row per lap is kept in :attr:`per_lap` (a
+The laps are put in the order they were driven, whatever the order of the
+inputs. One row per lap is kept in :attr:`per_lap` (a
 :class:`pandas.DataFrame`); :attr:`trends` exposes scalar fits
 (slopes, means).
 
@@ -43,12 +43,17 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from .catalog import chronological
 from .derived import sample_period_s, steer_torque_reference_nm
 from .lap import LapTelemetry
 from .lap_averages import clean_lap_numbers, mean_lap_time, stint_lap_numbers
 from .observables import CarSpec
 from .protocol.packets import DL_ABS, DL_TC, WHEEL_ORDER
 from .sectors import TheoreticalBest, theoretical_best
+
+# A lap of unknown track length that covers less than this share of the
+# longest lap of its stint is a lap cut short.
+_WHOLE_LAP_FRACTION = 0.97
 
 # A TC/ABS lamp lit for at least this share of a lap is read as "aid
 # switched off" (LFS keeps the lamp on then) rather than "intervening".
@@ -57,10 +62,33 @@ _AID_LAMP_ALWAYS_ON = 0.99
 
 @dataclass
 class StintTelemetry:
-    """A consecutive set of useful laps from one session."""
+    """The laps of a stint, in the order they were driven.
+
+    Whatever order the laps are given in (the Studio hands over the
+    table selection, which follows the sort of the table), they are put
+    in chronological order here: laps of one session by the session
+    clock, sessions by the time they were recorded
+    (:func:`lfs_telemetry.telemetry.catalog.chronological`). Trends such
+    as the pace drop-off only mean something in that order.
+
+    Session files and laps that are not whole can be part of the list
+    (they are shown) but never enter averages, trends or the theoretical
+    best: see :attr:`stint_lap_indices`.
+    """
 
     laps: list[LapTelemetry]
     invalid_lap_indices: set[int] = field(default_factory=set)
+
+    def __post_init__(self) -> None:
+        self.laps = chronological(
+            list(self.laps),
+            lambda lap: (
+                lap.source_path,
+                lap.written_at,
+                lap.facts.start_time_ms,
+                lap.facts.lap_index,
+            ),
+        )
 
     # ------------------------------------------------------------------
     # Constructors
@@ -73,7 +101,7 @@ class StintTelemetry:
         *,
         car: CarSpec | str | None = None,
     ) -> StintTelemetry:
-        """Load a stint from a list of per-lap CSVs (in order)."""
+        """Load a stint from a list of per-lap CSVs."""
         laps = [LapTelemetry.from_csv(p, car=car) for p in paths]
         return cls(laps=laps)
 
@@ -85,7 +113,7 @@ class StintTelemetry:
         *,
         car: CarSpec | str | None = None,
     ) -> StintTelemetry:
-        """Load all CSVs in ``directory`` matching ``pattern`` (sorted)."""
+        """Load all CSVs in ``directory`` matching ``pattern``."""
         directory = Path(directory)
         paths = sorted(directory.glob(pattern))
         if not paths:
@@ -366,24 +394,38 @@ class StintTelemetry:
     def stint_lap_indices(self) -> list[int]:
         """Indices of the laps of the stint proper.
 
-        Every lap except the out-laps (here: the launches from the grid,
-        and the lap after each pit stop) and the laps into the pits; the
-        definition is the one of :mod:`lfs_telemetry.telemetry.lap_averages`.
-        These are the laps that enter the trends, the fuel average and
-        the theoretical best.
+        Every lap except the ones that are not flying laps
+        (:attr:`LapTelemetry.is_flying`: session files, laps that are not
+        whole, launches from the grid), the laps into the pits and the
+        lap after each of those; the definition is the one of
+        :mod:`lfs_telemetry.telemetry.lap_averages`. These are the laps
+        that enter the trends, the fuel average and the theoretical best.
+
+        A file that says nothing about its track (no track code, no
+        crossing of the line) cannot know that it is short. Next to the
+        other laps it shows: one that covers less than 97 % of the
+        longest lap of the stint is left out as well.
         """
         indices = self._lap_indices
-        number_of = {index: number for number, index in enumerate(indices, start=1)}
+        not_flying = {number for number, lap in enumerate(self.laps, start=1) if not lap.is_flying}
+        lengths = {
+            number: lap.facts.distance_m
+            for number, lap in enumerate(self.laps, start=1)
+            if number not in not_flying and lap.facts.distance_m is not None
+        }
+        if lengths:
+            shortest_whole = _WHOLE_LAP_FRACTION * max(lengths.values())
+            not_flying |= {
+                number
+                for number, length in lengths.items()
+                if length < shortest_whole and self.laps[number - 1].axis.track_length_m is None
+            }
         pit_in = [
             number
             for number, lap in enumerate(self.laps, start=1)
             if lap.summary.get("pit_in_lap", False)
         ]
-        numbers = stint_lap_numbers(
-            len(indices),
-            out_laps=[number_of[index] for index in self.race_start_lap_indices],
-            pit_in_laps=pit_in,
-        )
+        numbers = stint_lap_numbers(len(indices), out_laps=not_flying, pit_in_laps=pit_in)
         return [indices[number - 1] for number in numbers]
 
     @property
@@ -542,6 +584,10 @@ def _lap_metrics(idx: int, lap: LapTelemetry) -> dict[str, Any]:
         "peak_long_g": s.get("peak_long_g"),
         "peak_lat_g": s.get("peak_lat_g"),
         "is_race_start": bool(s.get("is_race_start", False)),
+        "kind": s.get("kind"),
+        "complete": bool(s.get("complete", True)),
+        "is_flying": bool(lap.is_flying),
+        "lap_time_source": s.get("lap_time_source"),
         "pit_in_lap": bool(s.get("pit_in_lap", False)),
         "pit_count_end": s.get("pit_count_end"),
     }

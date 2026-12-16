@@ -21,6 +21,7 @@ from ..telemetry import (
     StintTelemetry,
     discover_captures,
 )
+from ..telemetry.catalog import CatalogScan, scan_captures
 
 
 @dataclass
@@ -43,8 +44,26 @@ class WorkspaceState:
     # Catalog
     # ------------------------------------------------------------------
 
+    def scan(self) -> CatalogScan:
+        """List the workspace without reading any capture: safe on a GUI thread.
+
+        Returns what the catalog knows now (placeholders for captures it
+        has not read yet) and the files that still have to be read with
+        :func:`lfs_telemetry.telemetry.catalog.index_captures`, which
+        belongs in a worker thread.
+        """
+        scan = scan_captures(self.workspace, self.pattern, recursive=self.recursive)
+        with self._lock:
+            self._captures = list(scan.captures)
+        return scan
+
     def refresh(self) -> list[CaptureInfo]:
-        """Re-scan the workspace and return the catalog."""
+        """Re-scan the workspace and return the catalog.
+
+        Reads every capture the catalog does not know yet, which can take
+        a while on a folder of old captures: interactive code uses
+        :meth:`scan` instead.
+        """
         with self._lock:
             self._captures = discover_captures(
                 self.workspace, self.pattern, recursive=self.recursive

@@ -69,7 +69,9 @@ def _synthetic_lap_df(
         "input_steer": np.zeros(n),
         "input_clutch": np.zeros(n),
         "input_handbrake": np.zeros(n),
-        "ctx_track": np.array(["BL1"] * n, dtype=object),
+        # A made-up track: these 600 m are a whole lap of it. (Labelled as
+        # Blackwood they would be 18 % of a lap, not a lap.)
+        "ctx_track": np.array(["TS1"] * n, dtype=object),
     }
     for c in WHEEL_ORDER:
         cols[f"wheel_{c}_susp_deflect_m"] = np.full(n, 0.02)
@@ -168,7 +170,9 @@ def test_stint_theoretical_best_is_min_per_sector() -> None:
 def test_stint_theoretical_best_excludes_race_start() -> None:
     # Lap 1 starts stopped (race start); laps 2-3 are flying.
     df_start = _synthetic_lap_df(n=600)
-    df_start.loc[:5, "speed_ms"] = 0.0  # first samples stopped → is_race_start
+    # First samples stopped → is_race_start. The car itself stands still,
+    # not only its speedometer (which also reads zero with locked wheels).
+    df_start.loc[:5, ["speed_ms", "vel_x", "vel_y"]] = 0.0
     lap_start = LapTelemetry.from_dataframe(df_start, car="FBM")
     flying = [_make_lap(time_scale=ts) for ts in (1.05, 1.10)]
     stint = StintTelemetry.from_laps([lap_start, *flying])
@@ -232,8 +236,9 @@ def test_track_map_to_dataframe_roundtrip() -> None:
 
 def test_stint_track_map_excludes_race_start_when_possible() -> None:
     df_start = _synthetic_lap_df(n=600)
-    df_start.loc[:5, "speed_ms"] = 0.0
+    df_start.loc[:5, ["speed_ms", "vel_x", "vel_y"]] = 0.0
     lap_start = LapTelemetry.from_dataframe(df_start, car="FBM")
+    assert lap_start.is_race_start
     flying = [_make_lap() for _ in range(2)]
     stint = StintTelemetry.from_laps([lap_start, *flying])
     tmap = stint.track_map(n_points=100)

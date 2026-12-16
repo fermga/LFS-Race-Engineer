@@ -290,8 +290,8 @@ class TheoreticalBest:
 
 
 def _takes_part(lap: LapTelemetry) -> bool:
-    """Whether a lap's sectors may set a best: not a launch from the grid."""
-    return not bool(getattr(lap, "is_race_start", False))
+    """Whether a lap's sectors may set a best: only those of a flying lap."""
+    return bool(lap.is_flying)
 
 
 def theoretical_best(
@@ -309,9 +309,10 @@ def theoretical_best(
     it) is divided at ``boundaries_m``, the interior boundaries, or in
     ``n_equal`` equal parts when they are ``None``.
 
-    ``include`` says, lap by lap, whose sectors compete; by default every
-    lap except the launches from the grid. A lap whose file does not hold
-    a sector completely has no time for it and cannot win it.
+    ``include`` says, lap by lap, whose sectors compete; by default the
+    flying laps (:attr:`LapTelemetry.is_flying`: not a session file, not
+    a lap cut short, not a launch from the grid). A lap whose file does
+    not hold a sector completely has no time for it and cannot win it.
 
     Returns ``None`` when no lap has usable position/time data.
     """

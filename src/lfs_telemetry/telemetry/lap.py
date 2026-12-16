@@ -46,7 +46,9 @@ No analysis-engine imports are touched — the consumer pulls only
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+import re
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
 from functools import cached_property
 from pathlib import Path
 from typing import Any
@@ -57,11 +59,12 @@ import pandas as pd
 from . import lap_cache as _lap_cache
 from .channels import ChannelInfo, channel_info, channels_by_group
 from .constants import SPEED_MS_TO_KMH
-from .derived import enrich_dataframe
+from .csv_meta import KIND_IMPORT, KIND_LAP, KIND_SESSION, read_preamble
+from .derived import enrich_dataframe, ground_speed_ms, sample_period_s
 from .frames import world_to_car
-from .lap_position import LapAxis, lap_axis_from_frame
+from .lap_position import RULER_COLUMN, TRAVELLED_COLUMN, LapAxis, lap_axis_from_frame
 from .observables import CarSpec, car_spec_for
-from .replay import detect_schema_version, read_csv_dataframe
+from .replay import read_csv_dataframe
 from .track.loader import cached_track_geometry
 
 #: How far beyond its first or last sample the position/time relation of a
@@ -83,7 +86,7 @@ _DERIVED_VIEWS: tuple[str, ...] = (
     "_timeline",
     "lap_window",
     "lap_span",
-    "is_race_start",
+    "facts",
     "summary",
     "channels",
 )
@@ -197,6 +200,76 @@ _NO_PROGRESS = LapProgress(
 )
 
 
+#: ``lap_time_source`` values: the time LFS reported, the time between the
+#: two crossings of the line in the file, the time the rows cover.
+LAP_TIME_OFFICIAL = "official"
+LAP_TIME_MEASURED = "measured"
+LAP_TIME_DURATION = "duration"
+
+
+@dataclass(frozen=True)
+class LapFacts:
+    """What a capture holds, from its preamble and from its samples.
+
+    Attributes
+    ----------
+    kind:
+        ``"lap"``, ``"session"`` (everything recorded in one run, several
+        laps) or ``"import"`` (a lap converted from another format).
+    lap_index:
+        Number of the lap in its session, the one in the file name;
+        ``None`` when nothing says it.
+    complete:
+        The file holds the lap from the finish line to the next crossing.
+        ``False`` for a lap cut short, an out-lap that joins the track
+        after the line, and for sessions.
+    is_race_start:
+        The lap starts from the grid (see :attr:`LapTelemetry.is_race_start`).
+    lap_time_s, lap_time_source:
+        Lap time and where it comes from: :data:`LAP_TIME_OFFICIAL` (what
+        LFS reported), :data:`LAP_TIME_MEASURED` (between the two
+        crossings of the line in the file) or :data:`LAP_TIME_DURATION`
+        (the time the rows cover, when the file has no position). ``None``
+        for a session and for a lap that is not complete.
+    duration_s:
+        Time the rows cover.
+    distance_m:
+        Length of the lap on the track ruler (of all that was driven, for
+        a session); ``None`` without position.
+    laps:
+        Whole laps in the file: 1 for a lap, the count for a session.
+    samples:
+        Number of rows.
+    start_time_ms:
+        Session clock of the first row: orders the laps of one session.
+    car, track:
+        LFS codes, as text.
+    """
+
+    kind: str
+    lap_index: int | None
+    complete: bool
+    is_race_start: bool
+    lap_time_s: float | None
+    lap_time_source: str | None
+    duration_s: float | None
+    distance_m: float | None
+    laps: int
+    samples: int
+    start_time_ms: float | None
+    car: str | None
+    track: str | None
+
+    @property
+    def is_session(self) -> bool:
+        return self.kind == KIND_SESSION
+
+    @property
+    def is_flying(self) -> bool:
+        """A whole lap started at speed: the kind that enters averages."""
+        return not self.is_session and self.complete and not self.is_race_start and self.samples > 0
+
+
 @dataclass
 class LapTelemetry:
     """One captured lap, ready for analysis or plotting.
@@ -209,6 +282,9 @@ class LapTelemetry:
     car: CarSpec
     source_path: Path | None = None
     schema_version: str | None = None
+    #: The ``# meta`` object of the file's preamble (see ``csv_meta``);
+    #: empty for files written before it existed and for in-memory laps.
+    meta: dict[str, Any] = field(default_factory=dict, repr=False)
     _enriched_cache: pd.DataFrame | None = field(default=None, repr=False)
     # True once ``reset_cache`` was called: ``raw`` may differ from the file.
     _raw_edited: bool = field(default=False, repr=False, compare=False)
@@ -238,6 +314,7 @@ class LapTelemetry:
         Warm hits return in roughly 10-30 ms.
         """
         path = Path(path)
+        preamble = read_preamble(path)
         cached = _lap_cache.load(path)
         if cached is not None:
             raw = cached.raw()
@@ -246,7 +323,8 @@ class LapTelemetry:
                 raw=raw,
                 car=spec,
                 source_path=path,
-                schema_version=detect_schema_version(path),
+                schema_version=preamble.schema_version,
+                meta=dict(preamble.meta),
             )
             if cached.signature == inst._enrichment_signature():
                 inst._enriched_cache = cached.enriched
@@ -258,7 +336,8 @@ class LapTelemetry:
             raw=df,
             car=spec,
             source_path=path,
-            schema_version=detect_schema_version(path),
+            schema_version=preamble.schema_version,
+            meta=dict(preamble.meta),
         )
 
     @classmethod
@@ -314,6 +393,9 @@ class LapTelemetry:
     @cached_property
     def track(self) -> str | None:
         """LFS track code of the lap (``"BL1"``), when the file says it."""
+        declared = self.meta.get("track")
+        if isinstance(declared, str) and declared.strip():
+            return declared.strip().upper()
         df = self.raw
         if "ctx_track" not in df.columns or not len(df):
             return None
@@ -471,54 +553,82 @@ class LapTelemetry:
     # ------------------------------------------------------------------
 
     @cached_property
-    def is_race_start(self) -> bool:
-        """``True`` if this lap starts from a stopped grid position.
+    def facts(self) -> LapFacts:
+        """What this capture is: a lap or a session, whole or not, how long.
 
-        Heuristic: somewhere in the **first 10 seconds** of the slice
-        the car is essentially stationary (``speed_ms < 1.0`` m/s).
-        This catches both:
-
-        * recording started before lights-out (sample 0 is stopped), and
-        * recording started moments before a standing restart (briefly
-          stopped within the first few seconds).
-
-        Race-start laps include the launch from grid → first line
-        crossing, so their **pre-line** segment is grid acceleration,
-        not the tail of a previous flying lap. Downstream consumers
-        (StintTelemetry) use this flag to leave the lap out of averages.
+        Cached. What the file's preamble declares (:attr:`meta`) wins;
+        everything it does not say is worked out from the samples. The
+        capture catalog shows the same record for a file it has not
+        loaded.
         """
-        df = self.raw
-        if "speed_ms" not in df.columns or df.empty or "time_ms" not in df.columns:
-            return False
+        return _describe(self)
+
+    @property
+    def is_race_start(self) -> bool:
+        """``True`` if the lap starts from the grid (or from a standstill).
+
+        Either the car is all but stationary somewhere in the first 10
+        seconds of the file (measured with the speed over the ground: the
+        speedometer follows the wheels and drops to zero when they lock),
+        or LFS left the travelled distance at 0 for the whole lap, which
+        is what it does on the first lap of a race.
+
+        The run to the line of such a lap is the launch, not the end of a
+        flying lap, and its lap time counts from the green light:
+        :class:`StintTelemetry` leaves it out of averages and trends.
+        """
+        return self.facts.is_race_start
+
+    @property
+    def is_flying(self) -> bool:
+        """``True`` for a lap whose time and sectors are representative.
+
+        A lap file (not a session), holding the lap from the finish line
+        to the next crossing, not started from the grid. Only these laps
+        enter averages, trends and the theoretical best.
+        """
+        return self.facts.is_flying
+
+    @cached_property
+    def written_at(self) -> float | None:
+        """When the capture was written (POSIX time), to order captures.
+
+        The ``created_utc`` of the preamble when it has one, else the
+        modification time of the file; ``None`` for a lap that is not a
+        file.
+        """
+        declared = _parse_utc(self.meta.get("created_utc"))
+        if declared is not None:
+            return declared
+        if self.source_path is None:
+            return None
         try:
-            t0 = float(df["time_ms"].iloc[0])
-        except (TypeError, ValueError):
-            return False
-        window = df.loc[df["time_ms"] < t0 + 10_000.0, "speed_ms"]
-        if window.empty:
-            return False
-        v_min = float(window.min())
-        return bool(np.isfinite(v_min) and v_min < 1.0)
+            return float(self.source_path.stat().st_mtime)
+        except OSError:
+            return None
 
     @cached_property
     def summary(self) -> dict[str, Any]:
-        """Compact dict of headline numbers for UI / list views."""
+        """Compact dict of headline numbers for UI / list views.
+
+        The keys of :attr:`facts` (``kind``, ``complete``, ``lap_time_s``
+        with its ``lap_time_source``, ``distance_m``, ...) plus the peaks
+        of the lap. ``lap_time_s`` is the time LFS reported for the lap
+        whenever the file has it; ``distance_m`` is the length of the lap
+        on the track ruler. Keys without a value are left out.
+        """
         df = self.raw
+        facts = self.facts
         out: dict[str, Any] = {
-            "samples": len(df),
-            "car": str(df["car"].iloc[0]) if "car" in df and len(df) else None,
-            "schema_version": self.schema_version,
-            "is_race_start": bool(self.is_race_start),
+            key: value
+            for key, value in asdict(facts).items()
+            if value is not None and key != "lap_index"
         }
-        if "time_ms" in df and len(df):
-            out["lap_time_s"] = float((df["time_ms"].iloc[-1] - df["time_ms"].iloc[0]) / 1000.0)
-        span = self.lap_span
-        if span is not None:
-            # Length of the lap on the track ruler (not the metres the car
-            # travelled, which depend on the line driven).
-            out["distance_m"] = float(span[1] - span[0])
-        if "speed_ms" in df and len(df):
-            out["top_speed_kmh"] = float(df["speed_ms"].max() * SPEED_MS_TO_KMH)
+        out.setdefault("car", None)
+        out["schema_version"] = self.schema_version
+        speed = _speed_over_ground(df)
+        if speed is not None and np.isfinite(speed).any():
+            out["top_speed_kmh"] = float(np.nanmax(speed) * SPEED_MS_TO_KMH)
         if "accel_x" in df and "accel_y" in df and "heading" in df and len(df):
             # OutSim acceleration is a world-frame vector: rotate it by the
             # heading before splitting it into longitudinal and lateral.
@@ -529,8 +639,6 @@ class LapTelemetry:
             )
             out["peak_long_g"] = _peak_abs(a_long) / self.car.g
             out["peak_lat_g"] = _peak_abs(a_lat) / self.car.g
-        if self.track:
-            out["track"] = self.track
         if "ctx_pit_stop_count" in df and len(df):
             pc = pd.to_numeric(df["ctx_pit_stop_count"], errors="coerce")
             pc = pc.dropna()
@@ -620,3 +728,265 @@ def _resolve_car(car: CarSpec | str | None, df: pd.DataFrame) -> CarSpec:
         if not s.empty:
             name = str(s.iloc[0])
     return car_spec_for(name)
+
+
+# ---------------------------------------------------------------------------
+# What a capture is: kind, completeness, lap time
+# ---------------------------------------------------------------------------
+
+_LAP_NAME = re.compile(r"_lap(\d+)$", re.IGNORECASE)
+_KINDS = (KIND_LAP, KIND_SESSION, KIND_IMPORT)
+
+# A lap that LFS timed differs from the same lap measured on the ruler by
+# hundredths of a second (the ruler does not start exactly on the timing
+# line). Further apart than this, the time in the file is another lap's.
+_OFFICIAL_TOLERANCE_S = 0.1
+# Without positions the only check is the time the rows cover, and the file
+# is cut when LFS reports the lap, which takes a moment.
+_OFFICIAL_TOLERANCE_NO_POSITION_S = 1.0
+# A file with one whole lap is still a lap while what was driven around it
+# is short (the run from the grid, the metres after the line).
+_FRAGMENTS_MAX_FRACTION = 0.25
+# "Standing" for the race-start test, and how far into the file it looks.
+_STANDING_SPEED_MS = 1.0
+_STANDING_WINDOW_S = 10.0
+# The travelled distance only says "first lap of a race" over a real stretch.
+_MIN_BODY_FOR_ZERO_TRAVEL_M = 100.0
+
+
+def lap_index_from_name(path: str | Path | None) -> int | None:
+    """Lap number in a capture's file name (``..._lap07.csv`` gives 7)."""
+    if path is None:
+        return None
+    found = _LAP_NAME.search(Path(path).stem)
+    return int(found.group(1)) if found else None
+
+
+def _parse_utc(value: Any) -> float | None:
+    """ISO 8601 text (``created_utc``) as POSIX seconds; ``None`` if it is not."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        moment = datetime.fromisoformat(value.strip())
+    except ValueError:
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=UTC)
+    return moment.timestamp()
+
+
+def _first_text(df: pd.DataFrame, column: str) -> str | None:
+    """First non-empty value of a text column."""
+    if column not in df.columns or not len(df):
+        return None
+    values = df[column].dropna().astype(str).str.strip()
+    values = values[values != ""]
+    return str(values.iloc[0]) if not values.empty else None
+
+
+def _positive(value: Any) -> float | None:
+    """``value`` as a positive finite float, else ``None`` (booleans are not numbers)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    number = float(value)
+    return number if np.isfinite(number) and number > 0.0 else None
+
+
+def _last_positive(df: pd.DataFrame, column: str) -> float | None:
+    """Last finite, positive value of a numeric column."""
+    if column not in df.columns:
+        return None
+    values = pd.to_numeric(df[column], errors="coerce").to_numpy(dtype=float)
+    values = values[np.isfinite(values) & (values > 0.0)]
+    return float(values[-1]) if values.size else None
+
+
+def _speed_over_ground(df: pd.DataFrame) -> np.ndarray | None:
+    """How fast the car moves, one value per row.
+
+    The OutSim ground speed; rows (or files) without it fall back to the
+    speedometer, which follows the wheels. ``None`` when there is neither.
+    """
+    ground = ground_speed_ms(df)
+    speedo = (
+        pd.to_numeric(df["speed_ms"], errors="coerce").to_numpy(dtype=float)
+        if "speed_ms" in df.columns
+        else None
+    )
+    if ground is None:
+        return speedo
+    if speedo is None:
+        return ground
+    return np.where(np.isfinite(ground), ground, speedo)
+
+
+def _starts_from_the_grid(lap: LapTelemetry) -> bool:
+    """See :attr:`LapTelemetry.is_race_start`."""
+    df = lap.raw
+    if not len(df):
+        return False
+    speed = _speed_over_ground(df)
+    if speed is not None and "time_ms" in df.columns:
+        stamps = pd.to_numeric(df["time_ms"], errors="coerce").to_numpy(dtype=float)
+        timed = stamps[np.isfinite(stamps)]
+        if timed.size:
+            early = speed[stamps < timed[0] + _STANDING_WINDOW_S * 1000.0]
+            early = early[np.isfinite(early)]
+            if early.size and float(early.min()) < _STANDING_SPEED_MS:
+                return True
+    # LFS reports 0 m travelled for the whole first lap of a race.
+    axis = lap.axis
+    if axis.source == RULER_COLUMN and TRAVELLED_COLUMN in df.columns:
+        body = axis.body
+        travelled = pd.to_numeric(df[TRAVELLED_COLUMN], errors="coerce").to_numpy(dtype=float)
+        travelled = travelled[body][np.isfinite(travelled[body])]
+        ruler = axis.position_m[body]
+        ruler = ruler[np.isfinite(ruler)]
+        if (
+            travelled.size
+            and ruler.size
+            and not travelled.any()
+            and float(ruler.max() - ruler.min()) > _MIN_BODY_FOR_ZERO_TRAVEL_M
+        ):
+            return True
+    return False
+
+
+def _kind_from_content(lap: LapTelemetry, name_index: int | None) -> str:
+    """Lap or session, for a file whose preamble does not say."""
+    df = lap.raw
+    axis = lap.axis
+    whole_laps = max(int(axis.crossings.size) - 1, 0) if axis.available else 0
+    if whole_laps >= 2:
+        return KIND_SESSION
+    if "ctx_view_lap_count" in df.columns:
+        # The lap counter of the driver: more than two values in one file
+        # means the file went through more than one lap.
+        counts = pd.to_numeric(df["ctx_view_lap_count"], errors="coerce").dropna().unique()
+        if counts.size > 2:
+            return KIND_SESSION
+    length = axis.track_length_m
+    if whole_laps == 1 and name_index is None and length:
+        finite = axis.position_m[np.isfinite(axis.position_m)]
+        around = max(-float(finite.min()), 0.0) + max(float(finite.max()) - length, 0.0)
+        if around > _FRAGMENTS_MAX_FRACTION * length:
+            return KIND_SESSION
+    return KIND_LAP
+
+
+def _lap_time(
+    lap: LapTelemetry, *, complete: bool, race_start: bool, duration_s: float | None
+) -> tuple[float | None, str | None]:
+    """Lap time of a lap file and where it comes from (see :class:`LapFacts`)."""
+    declared = _positive(lap.meta.get("lap_time_ms"))
+    if declared is not None:
+        return declared / 1000.0, LAP_TIME_OFFICIAL
+    if not complete:
+        return None, None
+    measured: float | None = None
+    length = lap.axis.track_length_m
+    if length and lap.lap_span is not None:
+        line_to_line = float(lap.progress.time_at(length) - lap.progress.time_at(0.0))
+        if np.isfinite(line_to_line) and line_to_line > 0.0:
+            measured = line_to_line
+    reported_ms = _last_positive(lap.raw, "ctx_view_last_lap_ms")
+    if reported_ms is not None:
+        reported = reported_ms / 1000.0
+        reference = measured if measured is not None else duration_s
+        tolerance = (
+            _OFFICIAL_TOLERANCE_S if measured is not None else _OFFICIAL_TOLERANCE_NO_POSITION_S
+        )
+        # The clock of a race's first lap starts at the green light, before
+        # the car reaches the line: that lap is longer than what the file
+        # shows between crossings, never shorter.
+        if (
+            reference is None
+            or abs(reported - reference) <= tolerance
+            or (race_start and reported > reference - tolerance)
+        ):
+            return reported, LAP_TIME_OFFICIAL
+    if measured is not None:
+        return measured, LAP_TIME_MEASURED
+    if duration_s is not None:
+        return duration_s, LAP_TIME_DURATION
+    return None, None
+
+
+def _describe(lap: LapTelemetry) -> LapFacts:
+    """Work out the :class:`LapFacts` of ``lap``."""
+    df = lap.raw
+    meta = lap.meta
+    axis = lap.axis
+    samples = len(df)
+
+    start_ms: float | None = None
+    duration: float | None = _positive(meta.get("duration_s"))
+    if "time_ms" in df.columns and samples:
+        stamps = pd.to_numeric(df["time_ms"], errors="coerce").to_numpy(dtype=float)
+        timed = stamps[np.isfinite(stamps)]
+        if timed.size:
+            start_ms = float(timed[0])
+            if duration is None:
+                # Every row stands for one sample period, the last one too.
+                period = float(np.median(sample_period_s(df).to_numpy(dtype=float)))
+                duration = float(timed[-1] - timed[0]) / 1000.0 + period
+
+    name_index = lap_index_from_name(lap.source_path)
+    declared_index = meta.get("lap_index")
+    lap_index = (
+        int(declared_index)
+        if isinstance(declared_index, int) and not isinstance(declared_index, bool)
+        else name_index
+    )
+    declared_kind = meta.get("kind")
+    kind = declared_kind if declared_kind in _KINDS else _kind_from_content(lap, name_index)
+    car = meta.get("car") if isinstance(meta.get("car"), str) else None
+    car = (car or "").strip() or _first_text(df, "car")
+
+    if kind == KIND_SESSION:
+        finite = axis.position_m[np.isfinite(axis.position_m)]
+        whole_laps = max(int(axis.crossings.size) - 1, 0) if axis.available else 0
+        return LapFacts(
+            kind=kind,
+            lap_index=lap_index,
+            complete=False,
+            is_race_start=False,
+            lap_time_s=None,
+            lap_time_source=None,
+            duration_s=duration,
+            distance_m=float(finite.max() - finite.min()) if finite.size else None,
+            laps=whole_laps,
+            samples=samples,
+            start_time_ms=start_ms,
+            car=car,
+            track=lap.track,
+        )
+
+    span = lap.lap_span
+    length = axis.track_length_m
+    declared_complete = meta.get("complete")
+    if isinstance(declared_complete, bool):
+        complete = declared_complete
+    elif not samples:
+        complete = False
+    elif span is None or not length:
+        complete = True  # nothing in the file says otherwise
+    else:
+        complete = span[0] <= 1e-6 and span[1] >= length - 1e-6
+    race_start = _starts_from_the_grid(lap)
+    lap_time, source = _lap_time(lap, complete=complete, race_start=race_start, duration_s=duration)
+    return LapFacts(
+        kind=kind,
+        lap_index=lap_index,
+        complete=complete,
+        is_race_start=race_start,
+        lap_time_s=lap_time,
+        lap_time_source=source,
+        duration_s=duration,
+        distance_m=float(span[1] - span[0]) if span is not None else None,
+        laps=1,
+        samples=samples,
+        start_time_ms=start_ms,
+        car=car,
+        track=lap.track,
+    )

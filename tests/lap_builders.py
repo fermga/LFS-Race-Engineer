@@ -105,8 +105,17 @@ def as_lap(frame: pd.DataFrame, *, name: str | None = None) -> LapTelemetry:
 
 
 def row_at(frame: pd.DataFrame, position_m: float) -> int:
-    """First row of ``frame`` at or beyond ``position_m`` of its lap axis."""
-    position = lap_axis_from_frame(frame).position_m
+    """First row of ``frame`` at or beyond ``position_m``.
+
+    Positions are counted as in :func:`drive`: 0 is the first crossing of
+    the finish line in ``frame`` (in a file of several laps the lap axis
+    may take a later lap as its origin).
+    """
+    axis = lap_axis_from_frame(frame)
+    position = axis.position_m
+    if axis.crossings.size and axis.track_length_m:
+        first = int(axis.crossings[0])
+        position = position - round(position[first] / axis.track_length_m) * axis.track_length_m
     return int(np.flatnonzero(position >= position_m)[0])
 
 

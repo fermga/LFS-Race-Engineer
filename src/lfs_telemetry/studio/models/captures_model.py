@@ -1,11 +1,20 @@
-"""``QAbstractTableModel`` over :class:`WorkspaceState` for the captures dock.
+"""``QAbstractTableModel`` over the capture catalog, for the captures dock.
 
-Columns mirror the Dash captures table so users keep the same mental
-model. Sorting is delegated to ``QSortFilterProxyModel`` in the view.
+The rows are :class:`~lfs_telemetry.telemetry.catalog.CaptureInfo`
+records, one per file, identified by path. The model is updated *in
+place*: :meth:`CapturesTableModel.sync` removes the rows of files that
+are gone, changes the rows that changed and adds the new ones, and
+:meth:`~CapturesTableModel.upsert` does the same for one file. It is never
+reset by a refresh, so the view keeps its selection, its scroll position
+and its sort while captures come and go (a lap written during a capture,
+a file read in the background).
+
+Sorting is delegated to ``QSortFilterProxyModel`` in the view.
 """
 
 from __future__ import annotations
 
+import os
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -14,44 +23,154 @@ from typing import Any
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt
 
 from ...telemetry import CaptureInfo
+from ...telemetry.csv_meta import KIND_IMPORT, KIND_SESSION
+from ..i18n import tr
+
+_LEFT = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+_RIGHT = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
 
 
 @dataclass(frozen=True)
 class _Col:
     key: str
-    header: str
-    align: Qt.AlignmentFlag = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+    align: Qt.AlignmentFlag = _LEFT
 
 
 _COLUMNS: tuple[_Col, ...] = (
-    _Col("file", "File"),
-    _Col("car", "Car"),
-    _Col("track", "Track"),
-    _Col("samples", "Samples", Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
-    _Col("lap_time_s", "Lap (s)", Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
-    _Col("distance_m", "Dist (m)", Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
-    _Col("size_kb", "Size (KB)", Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
+    _Col("file"),
+    _Col("kind"),
+    _Col("car"),
+    _Col("track"),
+    _Col("samples", _RIGHT),
+    _Col("lap_time_s", _RIGHT),
+    _Col("distance_m", _RIGHT),
+    _Col("size_kb", _RIGHT),
 )
 
 
+def _headers() -> tuple[str, ...]:
+    """Column titles, in the language of the application."""
+    return (
+        tr("File"),
+        tr("Type"),
+        tr("Car"),
+        tr("Track"),
+        tr("Samples"),
+        tr("Lap (s)"),
+        tr("Dist (m)"),
+        tr("Size (KB)"),
+    )
+
+
+def _path_key(path: str | Path) -> str:
+    """Identity of a file in the model (the same file whatever the spelling)."""
+    return os.path.normcase(os.path.abspath(path))
+
+
+def kind_text(cap: CaptureInfo) -> str:
+    """What the "Type" column says about a capture."""
+    if cap.pending:
+        return "…"  # not read yet
+    if cap.kind == KIND_SESSION:
+        return tr("Session")
+    name = tr("Import") if cap.kind == KIND_IMPORT else tr("Lap")
+    if cap.lap_index is not None:
+        name = f"{name} {cap.lap_index}"
+    if not cap.complete:
+        return tr("{lap} (partial)").format(lap=name)
+    if cap.race_start:
+        return tr("{lap} (start)").format(lap=name)
+    return name
+
+
 class CapturesTableModel(QAbstractTableModel):
-    """Read-only view of a list of :class:`CaptureInfo`."""
+    """Read-only view of a list of :class:`CaptureInfo`, updated in place."""
 
     PathRole = int(Qt.ItemDataRole.UserRole) + 1
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self._rows: list[CaptureInfo] = []
+        self._row_of: dict[str, int] = {}
 
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
 
     def set_captures(self, captures: Sequence[CaptureInfo]) -> None:
-        """Replace the entire row set in one ``modelReset`` cycle."""
+        """Replace the entire row set in one ``modelReset`` cycle.
+
+        The view loses its selection: use :meth:`sync` to refresh a list
+        the user is looking at.
+        """
         self.beginResetModel()
         self._rows = list(captures)
+        self._reindex()
         self.endResetModel()
+
+    def sync(self, captures: Sequence[CaptureInfo]) -> None:
+        """Make the rows be ``captures`` without resetting the model.
+
+        Rows are matched by path. A file that is still there keeps its
+        row (updated if its record changed), so a selection on it
+        survives; rows of files that are gone are removed and new files
+        are appended.
+        """
+        wanted = {_path_key(cap.path): cap for cap in captures}
+        # 1. Remove what is gone, from the bottom up, in runs.
+        row = len(self._rows) - 1
+        while row >= 0:
+            if _path_key(self._rows[row].path) in wanted:
+                row -= 1
+                continue
+            last = row
+            while row > 0 and _path_key(self._rows[row - 1].path) not in wanted:
+                row -= 1
+            self.beginRemoveRows(QModelIndex(), row, last)
+            del self._rows[row : last + 1]
+            self.endRemoveRows()
+            row -= 1
+        self._reindex()
+        # 2. Update what changed; 3. append what is new.
+        new: list[CaptureInfo] = []
+        for key, cap in wanted.items():
+            at = self._row_of.get(key)
+            if at is None:
+                new.append(cap)
+            elif self._rows[at] != cap:
+                self._replace(at, cap)
+        if new:
+            first = len(self._rows)
+            self.beginInsertRows(QModelIndex(), first, first + len(new) - 1)
+            self._rows.extend(new)
+            self.endInsertRows()
+            self._reindex()
+
+    def upsert(self, capture: CaptureInfo) -> None:
+        """Add ``capture``, or update the row of its file."""
+        at = self._row_of.get(_path_key(capture.path))
+        if at is None:
+            first = len(self._rows)
+            self.beginInsertRows(QModelIndex(), first, first)
+            self._rows.append(capture)
+            self.endInsertRows()
+            self._row_of[_path_key(capture.path)] = first
+        elif self._rows[at] != capture:
+            self._replace(at, capture)
+
+    def remove(self, path: str | Path) -> None:
+        """Drop the row of ``path``, if it has one."""
+        at = self._row_of.get(_path_key(path))
+        if at is None:
+            return
+        self.beginRemoveRows(QModelIndex(), at, at)
+        del self._rows[at]
+        self.endRemoveRows()
+        self._reindex()
+
+    def captures(self) -> list[CaptureInfo]:
+        """The records behind the rows, in row order."""
+        return list(self._rows)
 
     def capture_at(self, row: int) -> CaptureInfo | None:
         if 0 <= row < len(self._rows):
@@ -61,6 +180,17 @@ class CapturesTableModel(QAbstractTableModel):
     def path_at(self, row: int) -> Path | None:
         cap = self.capture_at(row)
         return Path(cap.path) if cap else None
+
+    def row_of(self, path: str | Path) -> int:
+        """Row of the file ``path``, ``-1`` if it is not listed."""
+        return self._row_of.get(_path_key(path), -1)
+
+    def _reindex(self) -> None:
+        self._row_of = {_path_key(cap.path): row for row, cap in enumerate(self._rows)}
+
+    def _replace(self, row: int, capture: CaptureInfo) -> None:
+        self._rows[row] = capture
+        self.dataChanged.emit(self.index(row, 0), self.index(row, len(_COLUMNS) - 1))
 
     # ------------------------------------------------------------------
     # QAbstractTableModel
@@ -81,7 +211,7 @@ class CapturesTableModel(QAbstractTableModel):
         if role != Qt.ItemDataRole.DisplayRole:
             return None
         if orientation == Qt.Orientation.Horizontal:
-            return _COLUMNS[section].header
+            return _headers()[section]
         return section + 1
 
     def data(  # type: ignore[override]
@@ -100,7 +230,7 @@ class CapturesTableModel(QAbstractTableModel):
         if role == self.PathRole:
             return str(cap.path)
         if role == Qt.ItemDataRole.ToolTipRole:
-            return str(cap.path)
+            return self._tooltip(cap)
         return None
 
     # ------------------------------------------------------------------
@@ -111,6 +241,8 @@ class CapturesTableModel(QAbstractTableModel):
     def _render(cap: CaptureInfo, key: str) -> str:
         if key == "file":
             return Path(cap.path).name
+        if key == "kind":
+            return kind_text(cap)
         if key == "car":
             return cap.car or ""
         if key == "track":
@@ -125,5 +257,22 @@ class CapturesTableModel(QAbstractTableModel):
             return f"{cap.file_size_bytes / 1024.0:.1f}"
         return ""
 
+    @staticmethod
+    def _tooltip(cap: CaptureInfo) -> str:
+        lines = [str(cap.path)]
+        if cap.pending:
+            lines.append(tr("Reading this capture…"))
+        elif cap.is_session:
+            lines.append(tr("Session file: everything recorded in one run, not a lap."))
+        elif not cap.complete:
+            lines.append(tr("Not a whole lap: left out of averages and trends."))
+        elif cap.lap_time_s is not None:
+            lines.append(
+                tr("Lap time reported by LFS.")
+                if cap.lap_time_official
+                else tr("Lap time measured in the file (LFS reported none).")
+            )
+        return "\n".join(lines)
 
-__all__ = ["CapturesTableModel"]
+
+__all__ = ["CapturesTableModel", "kind_text"]

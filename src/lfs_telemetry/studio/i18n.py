@@ -562,6 +562,26 @@ _ES: dict[str, str] = {
     "Refresh": "Refrescar",
     "0 captures": "0 capturas",
     "{n} captures": "{n} capturas",
+    "reading {n}\u2026": "leyendo {n}\u2026",
+    "File": "Archivo",
+    "Type": "Tipo",
+    "Car": "Coche",
+    "Samples": "Muestras",
+    "Lap (s)": "Vuelta (s)",
+    "Dist (m)": "Dist. (m)",
+    "Size (KB)": "Tama\u00f1o (KB)",
+    "Session": "Sesi\u00f3n",
+    "Import": "Importada",
+    "{lap} (partial)": "{lap} (parcial)",
+    "{lap} (start)": "{lap} (salida)",
+    "Reading this capture\u2026": "Leyendo esta captura\u2026",
+    "Session file: everything recorded in one run, not a lap.": "Archivo de sesi\u00f3n: "
+    "todo lo grabado de una vez, no una vuelta.",
+    "Not a whole lap: left out of averages and trends.": "No es una vuelta completa: "
+    "queda fuera de medias y tendencias.",
+    "Lap time reported by LFS.": "Tiempo de vuelta dado por LFS.",
+    "Lap time measured in the file (LFS reported none).": "Tiempo de vuelta medido en el "
+    "archivo (LFS no dio ninguno).",
     # --- Race dashboard dock ------------------------------------------
     "Position": "Posici\u00f3n",
     "Lap": "Vuelta",

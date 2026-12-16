@@ -80,7 +80,9 @@ def _synthetic_lap_df(
         "input_steer": np.full(n, 0.05),
         "input_clutch": np.zeros(n),
         "input_handbrake": np.zeros(n),
-        "ctx_track": np.array(["BL1"] * n, dtype=object),
+        # A made-up track: these 600 m are a whole lap of it. (Labelled as
+        # Blackwood they would be 18 % of a lap, not a lap.)
+        "ctx_track": np.array(["TS1"] * n, dtype=object),
     }
     for c in WHEEL_ORDER:
         cols[f"wheel_{c}_susp_deflect_m"] = np.full(n, 0.02)
@@ -237,9 +239,13 @@ def test_inspect_capture_reads_metadata(tmp_path: Path) -> None:
     info = inspect_capture(p)
     assert info is not None
     assert info.car == "FBM"
-    assert info.track == "BL1"
+    assert info.track == "TS1"
     assert info.samples == len(df)
-    assert info.lap_time_s == pytest.approx((len(df) - 1) * 0.01, abs=1e-3)
+    # The file has no crossing of the line and no lap time from LFS: the lap
+    # time is the time its rows cover, one sample period each (this used to
+    # be last minus first time stamp, one period short).
+    assert info.lap_time_s == pytest.approx(len(df) * 0.01, abs=1e-3)
+    assert info.lap_time_official is False
     assert info.distance_m == pytest.approx(len(df) - 1, abs=1.0)
     assert info.schema_version == "1.1"
 
