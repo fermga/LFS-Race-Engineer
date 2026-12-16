@@ -268,17 +268,28 @@ async def test_the_command_says_when_insim_connects_and_when_it_drops(
     task = asyncio.ensure_future(
         _cmd_capture(capture_args(tmp_path / "s.csv", stop_file=stop_file, status_events=True))
     )
-    await asyncio.sleep(0.25)
+    names: list[str] = []
+
+    async def reported(count: int) -> None:
+        """Wait until the capture has reported ``count`` changes of the connection."""
+        for _ in range(500):
+            names.extend(event["event"] for event in _events(capsys.readouterr().out))
+            if sum(name in ("insim_connected", "insim_lost") for name in names) >= count:
+                return
+            await asyncio.sleep(0.02)
+        raise AssertionError(f"only saw {names}")
+
+    await asyncio.sleep(0.25)  # nothing to report while it waits
     ctx.connected = True  # LFS answered
-    await asyncio.sleep(0.25)
+    await reported(1)
     ctx.mark_disconnected()  # LFS was closed
-    await asyncio.sleep(0.25)
+    await reported(2)
     ctx.connected = True  # and started again
-    await asyncio.sleep(0.25)
+    await reported(3)
     stop_file.write_text("stop", encoding="utf-8")
     await asyncio.wait_for(task, 10)
 
-    names = [event["event"] for event in _events(capsys.readouterr().out)]
+    names.extend(event["event"] for event in _events(capsys.readouterr().out))
     insim = [name for name in names if name.startswith("insim_") and name != "insim_ready"]
     assert insim == ["insim_waiting", "insim_connected", "insim_lost", "insim_connected"]
 

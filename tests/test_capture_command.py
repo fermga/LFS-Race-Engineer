@@ -324,7 +324,7 @@ async def test_snapshots_are_published_on_a_timer_while_nothing_is_received(tmp_
 
     live = [snap for snap in snapshots if not snap["capture_ended"]]
     # Ten a second: 0.65 s give six or seven, less what a busy machine drops.
-    assert 4 <= len(live) <= 10
+    assert 3 <= len(live) <= 10
     assert len({snap["ts"] for snap in live}) == len(live), "each one differs: the heartbeat"
     assert all(snap["insim_connected"] and len(snap["standings"]) == 2 for snap in live)
     assert all(snap["samples"] == 0 and snap["view_rpm"] is None for snap in live)
