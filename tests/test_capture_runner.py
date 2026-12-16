@@ -52,6 +52,14 @@ def _rows(csv_file: Path) -> int:
 
 def _snapshot(live_file: Path) -> dict:
     """The live snapshot on disk now."""
+    # The capture replaces the file ten times a second. On Windows a read
+    # that lands on a replacement is refused for an instant; a reader has
+    # to try again (Studio's own reader does).
+    for _ in range(50):
+        try:
+            return json.loads(live_file.read_text(encoding="utf-8"))
+        except (PermissionError, json.JSONDecodeError):
+            time.sleep(0.02)
     return json.loads(live_file.read_text(encoding="utf-8"))
 
 
