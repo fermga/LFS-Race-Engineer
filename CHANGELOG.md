@@ -44,11 +44,11 @@ versioning; dates are UTC.
   freed; it used to clear only the laps held in memory.
 - Studio keeps at most 12 loaded laps in memory instead of every lap
   opened during the session.
-- The installed app is smaller again (about 225 MB on disk, from 334 MB
+- The installed app is smaller again (about 192 MB on disk, from 334 MB
   in 0.5.3 and 375 MB in 0.5.2): it no longer carries the test-suites of
-  SciPy, the examples of pyqtgraph, the software OpenGL renderer, Qt
-  Network, unused Qt translations or the OpenVR libraries of other
-  platforms.
+  SciPy and the SciPy subpackages the app never loads, the examples of
+  pyqtgraph, the software OpenGL renderer, Qt Network, unused Qt
+  translations or the OpenVR libraries of other platforms.
 - The track map images are WebP instead of TIFF: 6 MB instead of 66 MB,
   same size in pixels. You can still drop your own `<ENV>.png`, `.jpg`
   or `.tif` next to them.

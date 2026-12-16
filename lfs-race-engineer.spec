@@ -146,6 +146,28 @@ a = Analysis(
         # Standard-library GUI toolkit. (unittest must stay: numpy.testing,
         # reached through the same namespace enumeration, imports it.)
         "tkinter",
+        # SciPy: the app uses scipy.spatial.cKDTree and nothing else
+        # (OPT-05). pandas names the subpackages below as optional back
+        # ends (interpolate(method=...), rolling(win_type=...), rank
+        # correlations, sparse matrices on disk), which is enough for
+        # PyInstaller to bundle them with everything they import; the app
+        # calls none of those. scipy.spatial itself needs linalg, sparse
+        # and special, which stay. The packaged self-test builds a KD-tree
+        # and enriches a lap, so a missing piece fails the build.
+        "scipy.cluster",
+        "scipy.datasets",
+        "scipy.differentiate",
+        "scipy.fft",
+        "scipy.fftpack",
+        "scipy.integrate",
+        "scipy.interpolate",
+        "scipy.io",
+        "scipy.misc",
+        "scipy.ndimage",
+        "scipy.odr",
+        "scipy.optimize",
+        "scipy.signal",
+        "scipy.stats",
     ],
     noarchive=False,
 )
