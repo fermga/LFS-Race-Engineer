@@ -252,8 +252,20 @@ def test_bundled_laps_follow_each_other():
     assert second["ctx_view_last_lap_ms"].iloc[-1] == lap_ms[1]
 
 
+@pytest.mark.skipif(
+    sys.platform != "win32",
+    reason=(
+        "the bundled laps are generated on Windows; the generator draws its road "
+        "noise in blocks whose length follows from a rounded duration, so another "
+        "platform's maths library can shift the random stream by one sample"
+    ),
+)
 def test_bundled_laps_are_what_the_generator_writes(tool, tmp_path):
-    """The command in the tool's docstring reproduces the files in ``assets/``."""
+    """The command in the tool's docstring reproduces the files in ``assets/``.
+
+    Checked on one platform only (see the skip reason); the physical
+    consistency of the bundled files is checked everywhere by the tests above.
+    """
     assert tool.main(["BL1", "FBM", "--laps", "2", "--out", str(tmp_path)]) == 0
     hint = (
         "assets/ and the generator have drifted apart; if the generator or "
