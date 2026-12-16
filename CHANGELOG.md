@@ -102,6 +102,16 @@ versioning; dates are UTC.
   `lfs-telemetry raf-import --full-rate` keeps every sample. In Studio
   the import runs in the background with a progress window and a Cancel
   button.
+- Track map and Elevation: selecting laps no longer redraws everything
+  or resets the zoom; the track picture and the mesh work no longer
+  block the window (a second lap on the Elevation dock blocked it for
+  0.6 s; now 7 ms); picture memory is limited to two environments.
+- Elevation: banking is read from the road surface under the path (the
+  old estimate took walls for asphalt and gave up to 85 degrees), the
+  blind-crest markers no longer need a mesh, and the "narrow wall"
+  markers, which marked nearly the whole lap, are removed. A status line
+  says which SMX mesh is in use, or that there is none and where the
+  download goes.
 - **Channel list.** Every column of a capture has a name, unit, group
   and help text in English and Spanish (200 channels, 139 before). New
   channels: `accel_long_mps2`, `accel_lat_mps2`, `vel_long_mps` and
@@ -239,6 +249,23 @@ versioning; dates are UTC.
 - Car ids are always text (a mod called `012345` or `12e345` is not a
   number), and a `cars.json` that cannot be read is never overwritten:
   `calibrate` refuses to save and says why.
+- **Track map and Elevation place laps on the track ruler**, so the
+  first lap of a race and laps started on the grid are drawn (they were
+  missing from the map).
+- The distance/time choice of the x axis is shared by charts, map,
+  elevation and status bar from start-up (with "time" restored from the
+  last session the map put its cursor at 45 m when the chart said
+  45 s). The lap replay runs in real time on the current axis without
+  switching it.
+- Track map: the AI line uses the configured LFS folder and the legend
+  says why it is missing; the legend shows the real colours. Elevation:
+  SMX meshes are looked for in the configured LFS folder, the surface
+  strip runs along the lap, and blind-crest markers no longer appear at
+  the end of every lap.
+- Closing Studio stops the map replay timer and the docks' background
+  work.
+- A `track_overlays.json` saved as UTF-16, or otherwise unreadable, no
+  longer prevents Studio from starting and is never overwritten.
 - Starting a capture failed when the app was installed for all users,
   because the default captures folder was inside the (read-only)
   install directory.
