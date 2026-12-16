@@ -193,7 +193,7 @@ def test_unusable_splits_are_left_out():
     assert insim_split_distances_m(as_lap(blind)) == []
 
 
-def test_shared_split_positions_are_the_median_of_the_laps_that_agree():
+def test_shared_split_positions_are_the_median_of_the_laps_that_most_agree_on():
     from lfs_telemetry.telemetry.sectors import shared_split_distances_m
 
     def lap(split1_ms: int, split2_ms: int | None):
@@ -207,9 +207,14 @@ def test_shared_split_positions_are_the_median_of_the_laps_that_agree():
     # A lap without splits does not spoil it while most laps have them...
     no_splits = as_lap(flying_lap(speed=lambda s: 40.0))
     assert shared_split_distances_m([*laps, no_splits]) == pytest.approx([400.0, 800.0], abs=0.5)
-    # ... but half is not most, and laps must agree on how many splits there are.
+    # ... nor does a lap that has fewer of them (one cut short before the
+    # second split): the three that agree are most of the four.
+    short = lap(10_000, None)
+    assert shared_split_distances_m([*laps, short]) == pytest.approx([400.0, 800.0], abs=0.5)
+    # Half is not most, whether the others have no splits or disagree.
     assert shared_split_distances_m([laps[0], no_splits]) is None
-    assert shared_split_distances_m([*laps, lap(10_000, None)]) is None
+    assert shared_split_distances_m([laps[0], short]) is None
+    assert shared_split_distances_m([laps[0], laps[1], short, lap(10_050, None)]) is None
     assert shared_split_distances_m([]) is None
 
 

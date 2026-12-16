@@ -35,6 +35,7 @@ Everything in this module depends only on :mod:`numpy` and the
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -199,19 +200,23 @@ def insim_split_distances_m(lap: LapTelemetry) -> list[float]:
 
 
 def shared_split_distances_m(laps: Sequence[LapTelemetry]) -> list[float] | None:
-    """Split positions that a set of laps agree on, to use as common boundaries.
+    """Split positions that most of a set of laps agree on, to use as common boundaries.
 
     Each lap gives its own estimate of where the track's split lines are
-    (:func:`insim_split_distances_m`). When more than half of the laps
-    have splits, and all of those the same number of them, the median of
-    each is returned; otherwise ``None`` (use uniform sectors).
+    (:func:`insim_split_distances_m`), and the laps vote with the number
+    of splits they have. When the laps with the most common number are
+    more than half of ``laps``, the median of their positions is
+    returned: a lap cut short, or one without splits, does not decide for
+    the others. Otherwise ``None`` (use uniform sectors).
     """
     per_lap = [splits for lap in laps if (splits := insim_split_distances_m(lap))]
-    if not per_lap or len(per_lap) < len(laps) // 2 + 1:
+    if not per_lap:
         return None
-    if len({len(splits) for splits in per_lap}) != 1:
+    count = Counter(len(splits) for splits in per_lap).most_common(1)[0][0]
+    agreeing = [splits for splits in per_lap if len(splits) == count]
+    if 2 * len(agreeing) <= len(laps):
         return None
-    return [float(x) for x in np.median(np.array(per_lap, dtype=float), axis=0)]
+    return [float(x) for x in np.median(np.array(agreeing, dtype=float), axis=0)]
 
 
 # ---------------------------------------------------------------------------
