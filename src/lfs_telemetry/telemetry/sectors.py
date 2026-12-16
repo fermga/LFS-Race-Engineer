@@ -39,9 +39,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
-import pandas as pd
 
-from .lap import LapTelemetry
+from .lap import LAP_TIME_OFFICIAL, LapTelemetry, _last_positive
 
 # Two positions closer than this are the same point of the track.
 _SAME_POINT_M: float = 1.0
@@ -154,16 +153,6 @@ def sector_times_s(
     return [s.time_s for s in lap_sectors(lap, boundaries_m=boundaries_m, n_equal=n_equal)]
 
 
-def _last_number(lap: LapTelemetry, column: str) -> float | None:
-    """Last finite, positive value of ``column`` in the raw table."""
-    df = lap.raw
-    if column not in df.columns:
-        return None
-    values = pd.to_numeric(df[column], errors="coerce").to_numpy(dtype=float)
-    values = values[np.isfinite(values) & (values > 0.0)]
-    return float(values[-1]) if values.size else None
-
-
 def insim_split_distances_m(lap: LapTelemetry) -> list[float]:
     """Positions of the track's split lines, from the persisted InSim splits.
 
@@ -171,9 +160,10 @@ def insim_split_distances_m(lap: LapTelemetry) -> list[float]:
     (``ctx_view_last_splitN_ms``). The file says how far the car was at
     any moment, so each split time becomes a position on the lap axis.
     LFS starts the clock of the first lap of a race at the green light,
-    not at the line, so when the file also holds the lap time
-    (``ctx_view_last_lap_ms``) and reaches the end of the lap, the splits
-    are counted back from that end; otherwise forward from the line.
+    not at the line, so when the lap has the time LFS gave it (see
+    :attr:`LapFacts.lap_time_source <lfs_telemetry.telemetry.lap.LapFacts>`)
+    and the file reaches the end of the lap, the splits are counted back
+    from that end; otherwise forward from the line.
 
     Returns the positions sorted, in metres from the finish line. Splits
     that fall outside the stretch of the lap the file holds are skipped;
@@ -188,18 +178,20 @@ def insim_split_distances_m(lap: LapTelemetry) -> list[float]:
     if span is None:
         return []
     progress = lap.progress
-    lap_time_ms = _last_number(lap, "ctx_view_last_lap_ms")
+    facts = lap.facts
+    official_s = facts.lap_time_s if facts.lap_time_source == LAP_TIME_OFFICIAL else None
     length = lap.axis.track_length_m
     end_time = float(progress.time_at(length)) if length else float("nan")
     out: set[float] = set()
     for column in _SPLIT_COLUMNS:
-        split_ms = _last_number(lap, column)
+        split_ms = _last_positive(lap.raw, column)
         if split_ms is None:
             continue
-        if lap_time_ms is not None and np.isfinite(end_time) and split_ms < lap_time_ms:
-            at = end_time - (lap_time_ms - split_ms) / 1000.0
+        split_s = split_ms / 1000.0
+        if official_s is not None and np.isfinite(end_time) and split_s < official_s:
+            at = end_time - (official_s - split_s)
         else:
-            at = split_ms / 1000.0
+            at = split_s
         position = float(progress.position_at(at))
         if np.isfinite(position) and span[0] < position < span[1]:
             out.add(position)

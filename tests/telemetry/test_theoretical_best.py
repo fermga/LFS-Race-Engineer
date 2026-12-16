@@ -211,3 +211,16 @@ def test_shared_split_positions_are_the_median_of_the_laps_that_agree():
     assert shared_split_distances_m([laps[0], no_splits]) is None
     assert shared_split_distances_m([*laps, lap(10_000, None)]) is None
     assert shared_split_distances_m([]) is None
+
+
+def test_a_lap_time_that_is_another_laps_is_not_used_to_place_the_splits():
+    # A file written at the end of the session carries the time of the last
+    # lap (40 s) in every row; this lap took 25 s. Counting the split back
+    # from an end that is not this lap's would put it before the start.
+    lap = as_lap(
+        flying_lap(speed=lambda s: 40.0).assign(
+            ctx_view_last_lap_ms=40_000, ctx_view_last_split1_ms=10_000
+        )
+    )
+    assert lap.facts.lap_time_source == "measured"
+    assert insim_split_distances_m(lap) == pytest.approx([400.0], abs=0.5)
