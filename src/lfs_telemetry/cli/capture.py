@@ -73,6 +73,21 @@ async def _watch_stop_file(path: Path, target: asyncio.Task | None, status: Stat
         await asyncio.sleep(STOP_FILE_POLL_S)
 
 
+async def _finish(session: CaptureSession) -> None:
+    """Let the session write what is left, without holding the loop.
+
+    The session waits for its writer thread, so it runs in a thread itself.
+    A second stop request while it works (Stop pressed twice, Ctrl+C again)
+    cancels this task again: the files are closed all the same.
+    """
+    closing = asyncio.ensure_future(asyncio.to_thread(session.finish))
+    while not closing.done():
+        try:
+            await asyncio.shield(closing)
+        except asyncio.CancelledError:
+            continue
+
+
 async def _cmd_capture(args: argparse.Namespace) -> int:
     _state.CAPTURE_LOOP = asyncio.get_running_loop()
     _state.CAPTURE_TASK = asyncio.current_task()
@@ -135,6 +150,5 @@ async def _cmd_capture(args: argparse.Namespace) -> int:
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await stop_watcher
 
-    # Off the loop: it waits for the writer thread to put the rest on disk.
-    await asyncio.to_thread(session.finish)
+    await _finish(session)
     return 0

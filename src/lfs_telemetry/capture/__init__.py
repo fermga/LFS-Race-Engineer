@@ -19,8 +19,10 @@ from __future__ import annotations
 from .live_feed import LiveFeed
 from .session import CaptureOptions, CaptureSession, Verdict
 from .status import StatusReporter
+from .store import CaptureFiles
 
 __all__ = [
+    "CaptureFiles",
     "CaptureOptions",
     "CaptureSession",
     "LiveFeed",

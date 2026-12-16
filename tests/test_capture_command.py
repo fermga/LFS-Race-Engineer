@@ -7,6 +7,7 @@ sends on the way.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 
@@ -128,6 +129,56 @@ async def test_the_stop_file_ends_a_capture_that_receives_nothing(tmp_path, monk
     assert len(data_rows(out)) == 10
     err = capsys.readouterr().err
     assert f"stop-file detected: {stop_file}" in err
+
+
+async def test_a_second_stop_request_does_not_cut_the_closing_of_the_files(
+    tmp_path, monkeypatch, capsys
+):
+    """Stop pressed twice: the second cancellation arrives while files are closed."""
+    from lfs_telemetry.capture import CaptureSession
+
+    received = asyncio.Event()
+    drive = Drive(ctx=new_context())
+    drive.run(100 + 1000 + 100)
+    drive.do(received.set)  # every sample was taken; LFS goes silent
+    FakeLive.install(monkeypatch, drive.steps, drive.ctx, hang=True)
+    slow_finish = CaptureSession.finish
+    closing = asyncio.Event()
+    loop = asyncio.get_running_loop()
+
+    def finish(self) -> None:
+        loop.call_soon_threadsafe(closing.set)
+        time.sleep(0.2)  # a slow disk
+        slow_finish(self)
+
+    monkeypatch.setattr(CaptureSession, "finish", finish)
+    out = tmp_path / "stint.csv"
+    task = asyncio.ensure_future(_cmd_capture(capture_args(out, per_lap=True)))
+    await asyncio.wait_for(received.wait(), 10)
+    await asyncio.sleep(0.05)
+
+    task.cancel()  # Stop
+    await asyncio.wait_for(closing.wait(), 5)
+    task.cancel()  # Stop again, while the files are being closed
+
+    assert await asyncio.wait_for(task, 10) == 0
+    assert len(data_rows(out)) == 240
+    assert len(list(tmp_path.glob("*_lap01.csv"))) == 1
+
+
+async def test_a_lap_limit_also_ends_an_overlay_only_capture(tmp_path, monkeypatch, capsys):
+    drive = Drive(ctx=new_context())
+    drive.run(100 + 5000)
+    FakeLive.install(monkeypatch, drive.steps, drive.ctx)
+    live_file = tmp_path / "live.json"
+
+    args = capture_args(tmp_path / "stint.csv", no_csv=True, laps=2, live_file=live_file)
+    assert await _cmd_capture(args) == 0
+
+    err = capsys.readouterr().err
+    assert "[capture] flying lap 2/2 complete (20.000s)" in err
+    assert "flying lap 3" not in err
+    assert list(tmp_path.glob("*.csv")) == []
 
 
 async def test_the_time_limit_ends_the_capture(tmp_path, monkeypatch):

@@ -334,9 +334,10 @@ class CaptureSession:
                     self._warmup_left -= 1
         return self.first_recorded_lap is not None
 
-    def _recorded(self, lap: LapRecord) -> bool:
+    def _counted(self, lap: LapRecord) -> bool:
+        """Whether ``lap`` is one of the laps the capture keeps (not discarded)."""
         first = self.first_recorded_lap
-        return self.files is not None and first is not None and lap.index >= first
+        return first is not None and lap.index >= first
 
     def _on_lap_closed(self, lap: LapRecord) -> None:
         """A lap ended at this sample (its time may still be on its way)."""
@@ -358,10 +359,10 @@ class CaptureSession:
     def _on_lap_sealed(self, lap: LapRecord) -> bool:
         """A lap is final: name its file; ``True`` if it was the last one asked for."""
         options = self.options
-        if not options.follows_laps or not self._recorded(lap):
+        if not options.follows_laps or not self._counted(lap):
             return False
-        assert self.files is not None
-        self.files.seal(lap)
+        if self.files is not None:
+            self.files.seal(lap)
         if not lap.complete:
             return False
         self.completed_laps += 1
@@ -406,7 +407,17 @@ class CaptureSession:
                 break
 
     def finish(self) -> None:
-        """The capture is over: write what is still to be written."""
+        """The capture is over: write what is still to be written.
+
+        Never raises: a capture that is being interrupted must not lose the
+        files it can still close. Errors are reported instead.
+        """
+        try:
+            self._finish()
+        except Exception as exc:
+            self.status.say(f"flush failed: {type(exc).__name__}: {exc}", "write_failed")
+
+    def _finish(self) -> None:
         options = self.options
         self.tracker.finish()
         self._apply(self.tracker.drain(), None, self.clock())
