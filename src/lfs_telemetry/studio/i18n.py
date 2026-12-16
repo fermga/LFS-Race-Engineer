@@ -107,7 +107,7 @@ class DictTranslator(QTranslator):
         self,
         context: bytes | str,
         sourceText: bytes | str,
-        disambiguation: bytes | str | None = None,
+        _disambiguation: bytes | str | None = None,
         n: int = -1,
     ) -> str:
         key = sourceText.decode("utf-8", "replace") if isinstance(sourceText, bytes) else sourceText

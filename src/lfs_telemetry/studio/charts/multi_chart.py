@@ -908,7 +908,7 @@ class MultiChannelChart(QWidget):
         # the scene.
         plot.installEventFilter(self)
 
-    def eventFilter(self, watched, event):
+    def eventFilter(self, _watched, event):
         if event.type() in (event.Type.Leave,):
             # Use a short timer so a fast hop between rows doesn't blink
             # the cursor off-then-on.
