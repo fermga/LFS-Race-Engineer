@@ -271,6 +271,16 @@ def test_only_complete_laps_get_a_file_unless_asked(tmp_path):
     assert f"wrote 280 rows to {tmp_path / 's.csv'}" in out.getvalue()
 
 
+def test_the_session_tag_is_safe_in_a_file_name():
+    from datetime import datetime
+
+    from lfs_telemetry.telemetry.session_naming import session_tag
+
+    when = datetime(2026, 7, 5, 10, 59, 53)
+    assert session_tag("XFG", "BL1", now=when) == "20260705-105953_XFG_BL1"
+    assert session_tag("A/B:C", None, timestamp="T") == "T_A_B_C_unknown"
+
+
 def test_lap_files_without_a_session_file(tmp_path):
     files = CaptureFiles(
         tmp_path / "s.csv", StatusReporter(io.StringIO()), session_file=False, per_lap=True
@@ -308,8 +318,24 @@ def test_a_disk_error_is_reported_and_does_not_stop_the_capture(tmp_path):
     files.sync()
     files.close()
 
-    assert files.error is not None
-    assert "[capture] flush failed:" in out.getvalue()
+    assert isinstance(files.error, OSError)
+    assert out.getvalue().count("[capture] flush failed:") == 1
+
+
+def test_a_sample_that_cannot_be_written_is_left_out_and_reported(tmp_path):
+    out = io.StringIO()
+    files = CaptureFiles(tmp_path / "s.csv", StatusReporter(out))
+    broken = make_sample(100)
+    broken.outgauge.rpm = None  # type: ignore[assignment]
+
+    files.add(make_sample(0), 0)
+    files.add(broken, 0)
+    files.add(make_sample(200), 0)
+    files.close()
+
+    assert files.error is None and files.unwritable == 1
+    assert len(data_rows(tmp_path / "s.csv")) == 2
+    assert "WARNING: 1 sample(s) could not be written" in out.getvalue()
 
 
 def test_an_incomplete_sample_is_not_recorded(tmp_path):

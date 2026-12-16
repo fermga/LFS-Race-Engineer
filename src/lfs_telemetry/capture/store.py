@@ -25,7 +25,7 @@ from ..telemetry.lap_files import LapFileSet, StreamedCsv, span_seconds, utc_now
 from ..telemetry.lap_slicer import LapRecord
 from ..telemetry.live import TelemetrySample
 from ..telemetry.replay import RowFormatter
-from ..telemetry.session_naming import safe_token, timestamp_tag
+from ..telemetry.session_naming import session_tag, timestamp_tag
 from .status import StatusReporter
 
 #: Seconds between two flushes of the open files to the operating system.
@@ -69,8 +69,11 @@ class CaptureFiles:
         self.flush_interval_s = flush_interval_s
         #: Rows handed over so far (they may not be on disk yet).
         self.rows = 0
-        #: The first error that stopped the writing, if any.
+        #: The first error of the writer thread, if any. After an ``OSError``
+        #: (disk full, folder gone) nothing more is written.
         self.error: BaseException | None = None
+        #: Samples that could not be turned into a row, and were left out.
+        self.unwritable = 0
         self._write_session = session_file
         self._formatter = RowFormatter()
         self._session: StreamedCsv | None = None
@@ -127,9 +130,11 @@ class CaptureFiles:
         if self._thread is not None:
             self._queue.put((_STOP,))
             self._thread.join()
-        if self.error is not None:
+        if self.unwritable:
             self.status.say(
-                f"flush failed: {type(self.error).__name__}: {self.error}", "write_failed"
+                f"WARNING: {self.unwritable} sample(s) could not be written and were left out",
+                "unwritable_samples",
+                samples=self.unwritable,
             )
         if self.rows == 0:
             self.status.say("no samples buffered, nothing to write.", "nothing_to_write")
@@ -151,7 +156,7 @@ class CaptureFiles:
 
     def _session_tag(self) -> str:
         """``YYYYMMDD-HHMMSS_CAR_TRACK``: when the capture began, what and where."""
-        return f"{self._started}_{safe_token(self._car)}_{safe_token(self._track)}"
+        return session_tag(self._car, self._track, timestamp=self._started)
 
     def _run(self) -> None:
         last_flush = time.monotonic()
@@ -172,9 +177,10 @@ class CaptureFiles:
                     self._finish()
             except BaseException as exc:
                 # Disk full, folder gone... Keep taking items so that the
-                # capture loop never blocks; report once, at the end.
+                # capture loop never blocks, and say so once.
                 if self.error is None:
                     self.error = exc
+                    self.status.say(f"flush failed: {type(exc).__name__}: {exc}", "write_failed")
             finally:
                 if item is not None and item[0] == _SYNC:
                     item[1].set()
@@ -191,10 +197,14 @@ class CaptureFiles:
             self._flush()
 
     def _write_row(self, sample: TelemetrySample, lap_index: int) -> None:
-        if self.error is not None:
+        if isinstance(self.error, OSError):
             return  # the disk failed: nothing more can be written
+        try:
+            line = self._formatter.line(sample)
+        except (TypeError, ValueError):
+            self.unwritable += 1  # a value that is not a number: skip the sample
+            return
         self._note_identity(sample)
-        line = self._formatter.line(sample)
         if self._write_session:
             if self._session is None:
                 self._open_session(lap_index)

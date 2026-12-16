@@ -74,8 +74,12 @@ if TYPE_CHECKING:
     from .live import ContextSnapshot, TelemetrySample
 
 #: An IS_LAP seen up to this long (LFS time) after the sample of a finish
-#: crossing is the packet of that crossing. Measured: about 0.2 s.
-LAP_PACKET_AFTER_MS = 3000
+#: crossing is the packet of that crossing. Measured on a real capture:
+#: about 0.2 s. The margin is wide on purpose: a packet that came later than
+#: this would be taken for a lap of its own and cut the lap in progress,
+#: while waiting costs nothing when the packet does come. A crossing that
+#: gets no packet (the first one after a start) is final after this long.
+LAP_PACKET_AFTER_MS = 10_000
 #: An IS_LAP seen up to this long before the sample of a finish crossing is
 #: the packet of that crossing (the samples can lag behind InSim).
 LAP_PACKET_BEFORE_MS = 2000
@@ -450,9 +454,14 @@ class LapTracker:
         self._prev_ruler = ruler
         crossed = gap = False
         if prev is not None:
-            length = max(self._max_ruler, _MIN_TRACK_M)
-            crossed = finish_crossings((prev, ruler), track_length_m=length).size > 0
-            gap = not crossed and abs(ruler - prev) > RULER_GAP_M
+            step = ruler - prev
+            # The wrap is a drop of more than half the track, and the track
+            # is taken to be at least _MIN_TRACK_M long: a smaller drop
+            # cannot be one, and the detector need not be asked.
+            if step < -0.5 * _MIN_TRACK_M:
+                length = max(self._max_ruler, _MIN_TRACK_M)
+                crossed = finish_crossings((prev, ruler), track_length_m=length).size > 0
+            gap = not crossed and abs(step) > RULER_GAP_M
         if ruler > self._max_ruler:
             self._max_ruler = ruler
         return crossed, gap
