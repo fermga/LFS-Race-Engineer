@@ -134,3 +134,89 @@ def write_capture(path: Path, frame: pd.DataFrame, *, meta_line: str | None = No
             fp.write(meta_line + "\n")
         frame.to_csv(fp, index=False, lineterminator="\n")
     return path
+
+
+def schema_frame(n: int = 400, *, outsim2: bool = True, speed_ms: float = 30.0) -> pd.DataFrame:
+    """A table with every column of the capture schema, as a capture writes it.
+
+    The car drives north at ``speed_ms`` in a gentle weave. With
+    ``outsim2=False`` the table is what LFS's basic 64-byte OutSim packet
+    gives: the per-wheel columns, the OutSim inputs, the steering torque
+    and the lap distances are there (the schema always writes them) but
+    empty.
+    """
+    from lfs_telemetry.telemetry.protocol.packets import WHEEL_ORDER
+    from lfs_telemetry.telemetry.replay import _FIELDS
+
+    t = np.arange(n) * 0.01
+    weave = 0.05 * np.sin(2.0 * np.pi * t / 4.0)
+    data: dict[str, object] = dict.fromkeys(_FIELDS, np.nan)
+    data.update(
+        {
+            "time_ms": (t * 1000.0).round().astype(np.int64),
+            "ang_vel_x": 0.0,
+            "ang_vel_y": 0.0,
+            "ang_vel_z": np.gradient(weave, t),
+            "heading": weave,
+            "pitch": 0.0,
+            "roll": 0.0,
+            "accel_x": 0.3 * np.cos(2.0 * np.pi * t / 4.0),
+            "accel_y": 0.2,
+            "accel_z": 0.0,
+            "vel_x": -speed_ms * np.sin(weave),
+            "vel_y": speed_ms * np.cos(weave),
+            "vel_z": 0.0,
+            "pos_x": np.cumsum(-speed_ms * np.sin(weave)) * 0.01,
+            "pos_y": np.cumsum(speed_ms * np.cos(weave)) * 0.01,
+            "pos_z": 0.0,
+            "car": "XFG",
+            "gear": 4,
+            "speed_ms": speed_ms,
+            "rpm": 5000.0,
+            "throttle": 0.5 + 0.4 * np.sin(2.0 * np.pi * t / 3.0),
+            "brake": 0.0,
+            "clutch": 0.0,
+            "fuel": np.linspace(0.5, 0.49, n),
+            "eng_temp_c": 85.0,
+            "oil_temp_c": 90.0,
+            "oil_pressure_bar": 4.0,
+            "turbo_bar": 0.0,
+            "og_flags": 0,
+            "dash_lights": 0,
+            "show_lights": 0,
+            "og_player_id": 1,
+        }
+    )
+    if outsim2:
+        data.update(
+            {
+                "current_lap_dist_m": speed_ms * t * 1.01,
+                "indexed_distance_m": speed_ms * t,
+                "steer_torque_nm": 20.0 * np.sin(2.0 * np.pi * t / 4.0),
+                "engine_ang_vel_rads": 520.0,
+                "max_torque_at_vel_nm": 150.0,
+                "input_throttle": 0.5 + 0.4 * np.sin(2.0 * np.pi * t / 3.0),
+                "input_brake": 0.0,
+                "input_steer": 0.03 * np.sin(2.0 * np.pi * t / 4.0),
+                "input_clutch": 0.0,
+                "input_handbrake": 0.0,
+            }
+        )
+        for wheel in WHEEL_ORDER:
+            data.update(
+                {
+                    f"wheel_{wheel}_susp_deflect_m": 0.02 + 0.004 * np.sin(2.0 * np.pi * t / 0.5),
+                    f"wheel_{wheel}_vertical_load_n": 2500.0,
+                    f"wheel_{wheel}_slip_ratio": 0.01,
+                    f"wheel_{wheel}_tan_slip_angle": 0.02,
+                    f"wheel_{wheel}_x_force_n": 100.0,
+                    f"wheel_{wheel}_y_force_n": 300.0,
+                    f"wheel_{wheel}_ang_vel_rads": 100.0,
+                    f"wheel_{wheel}_lean_rel_road_rad": 0.0,
+                    f"wheel_{wheel}_air_temp_c": 60.0,
+                    f"wheel_{wheel}_slip_fraction": 0.1,
+                    f"wheel_{wheel}_touching": 1,
+                    f"wheel_{wheel}_steer_rad": 0.0,
+                }
+            )
+    return pd.DataFrame(data, index=range(n))[list(_FIELDS)]

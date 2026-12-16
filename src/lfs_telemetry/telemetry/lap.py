@@ -78,6 +78,23 @@ EDGE_REACH_M: float = 50.0
 _EDGE_WINDOW_S: float = 0.2
 _EDGE_MIN_RUN_M: float = 1.0
 
+# Columns that only LFS's extended OutSim packet (OutSimPack2) fills,
+# besides the per-wheel ones (``wheel_*``).
+_OUTSIM2_COLUMNS: frozenset[str] = frozenset(
+    {
+        "current_lap_dist_m",
+        "indexed_distance_m",
+        "steer_torque_nm",
+        "engine_ang_vel_rads",
+        "max_torque_at_vel_nm",
+        "input_throttle",
+        "input_brake",
+        "input_steer",
+        "input_clutch",
+        "input_handbrake",
+    }
+)
+
 # Cached views that depend on ``raw`` (dropped by ``reset_cache``).
 _DERIVED_VIEWS: tuple[str, ...] = (
     "track",
@@ -88,6 +105,7 @@ _DERIVED_VIEWS: tuple[str, ...] = (
     "lap_span",
     "facts",
     "summary",
+    "is_basic_outsim",
     "channels",
 )
 
@@ -289,6 +307,18 @@ class LapTelemetry:
     # True once ``reset_cache`` was called: ``raw`` may differ from the file.
     _raw_edited: bool = field(default=False, repr=False, compare=False)
 
+    def __post_init__(self) -> None:
+        # A column without a single value is a channel this capture does
+        # not have: the file schema always writes every column, and LFS's
+        # basic OutSim packet (or a session without InSim) leaves whole
+        # groups of them empty. Kept in the table they would be offered as
+        # channels that draw nothing, and read by analyses as data.
+        raw = self.raw
+        if len(raw):
+            empty = [column for column in raw.columns if not raw[column].notna().any()]
+            if empty:
+                self.raw = raw.drop(columns=empty)
+
     # ------------------------------------------------------------------
     # Constructors
     # ------------------------------------------------------------------
@@ -357,6 +387,25 @@ class LapTelemetry:
     # ------------------------------------------------------------------
     # Derived views
     # ------------------------------------------------------------------
+
+    @cached_property
+    def is_basic_outsim(self) -> bool:
+        """``True`` for a capture made with LFS's basic (64-byte) OutSim packet.
+
+        Without ``OutSim Opts`` LFS sends position, velocity, acceleration
+        and attitude only. Such a capture has no per-wheel channels (load,
+        slip, suspension, tyre temperature), no driver inputs from OutSim,
+        no steering torque and no lap distance: none of those columns is
+        in :attr:`raw`, nothing is derived from them, and
+        ``axis.available`` is ``False``, so the lap can be drawn by time
+        but not by distance, compared or cut in sectors. A UI can say so
+        with this flag.
+        """
+        if self.is_empty:
+            return False
+        return not any(
+            column.startswith("wheel_") or column in _OUTSIM2_COLUMNS for column in self.raw.columns
+        )
 
     @property
     def is_empty(self) -> bool:
@@ -634,6 +683,9 @@ class LapTelemetry:
         number of the lap in its session (the one in the file name or in
         the preamble). Keys without a value are left out, except ``car``.
 
+        ``basic_outsim`` says the capture was made with the basic OutSim
+        packet (see :attr:`is_basic_outsim`).
+
         Fuel is in fractions of the tank, the unit of the ``fuel``
         channel: ``fuel_start_frac``, ``fuel_end_frac`` and
         ``fuel_used_frac`` (0..1; absent on a lap with a refuel, which
@@ -646,6 +698,7 @@ class LapTelemetry:
         }
         out.setdefault("car", None)
         out["schema_version"] = self.schema_version
+        out["basic_outsim"] = bool(self.is_basic_outsim)
         out.update(_fuel_of_the_lap(df))
         speed = _speed_over_ground(df)
         if speed is not None and np.isfinite(speed).any():

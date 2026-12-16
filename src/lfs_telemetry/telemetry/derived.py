@@ -17,7 +17,8 @@ into a richer DataFrame with derived signals useful for driver coaching:
 
 All inputs are read from the canonical CSV schema (see
 ``lfs_telemetry.telemetry.replay._FIELDS``); columns missing in older captures
-are silently skipped. The function always returns a *new* DataFrame.
+are silently skipped, and so are columns that are there but empty. The
+function always returns a *new* DataFrame.
 
 Frames
 ------
@@ -152,13 +153,25 @@ def enrich_dataframe(
     A table without rows comes back as it is: there is nothing to derive
     from. Cells of numeric columns that are not numbers (see
     :func:`coerce_numeric_columns`) are treated as missing samples.
+
+    A column without a single value counts as a column the table does not
+    have: the channels derived from it are left out of the result instead
+    of being computed from nothing. That is the case of every per-wheel,
+    input and distance column of a capture made with LFS's basic 64-byte
+    OutSim packet.
     """
     if not len(df):
         return df.copy()
     df = coerce_numeric_columns(df)
-    # Shallow BlockManager copy: we only ADD columns below, never mutate
-    # existing ones, so we don't need a full deep copy of the raw blocks.
-    out = df.copy(deep=False)
+    # A column without a single value is a channel the capture does not
+    # have (LFS's basic OutSim packet carries no wheel data, no inputs and
+    # no lap distance; the columns are written empty). Nothing is derived
+    # from it: the channels that need it are absent from the result, not
+    # filled with zeros. The empty columns themselves stay where they were.
+    empty = [column for column in df.columns if not df[column].notna().any()]
+    # Shallow copy: we only ADD columns below, never mutate existing ones,
+    # so we don't need a full deep copy of the raw blocks.
+    out = df.drop(columns=empty) if empty else df.copy(deep=False)
     if spec is None:
         car = _first_str(df, "car") or ""
         spec = car_spec_for(car)
@@ -186,6 +199,9 @@ def enrich_dataframe(
         _add_gear_lfs(out)
         _add_combined_channels(out, spec, smoothness_window_s)
         _add_track_geometry(out)
+    if empty:
+        derived = [column for column in out.columns if column not in df.columns]
+        return pd.concat([df, out[derived]], axis=1)
     return out.copy()
 
 
@@ -280,6 +296,21 @@ def sample_period_s(df: pd.DataFrame) -> pd.Series:
     usable = dt[dt > 0]
     typical = float(usable.median()) if not usable.empty else DEFAULT_SAMPLE_PERIOD_S
     return dt.where(dt > 0, typical)
+
+
+def _rate(values: pd.Series, dt: pd.Series) -> pd.Series:
+    """Time derivative of a channel, sample to sample.
+
+    The first sample has no predecessor and gets 0. Where the channel has
+    no value, at that sample or at the one before, the rate is unknown:
+    NaN. (Filling those with 0 would report "not moving" for data that is
+    simply not there.)
+    """
+    signal = pd.to_numeric(values, errors="coerce").astype(float)
+    step = signal.diff()
+    if len(step) and pd.notna(signal.iloc[0]):
+        step.iloc[0] = 0.0
+    return step / dt
 
 
 def _num(df: pd.DataFrame, col: str) -> np.ndarray:
@@ -680,17 +711,18 @@ def _add_damper_velocities(df: pd.DataFrame) -> None:
     * positive  → bump (compression, deflection increasing)
     * negative  → rebound (extension, deflection decreasing)
 
-    The first sample is set to 0 m/s (no previous frame). Sample-to-
-    sample noise is left untouched here; downstream histograms can bin
-    it as-is, exactly like MoTeC's damper-velocity histogram.
+    The first sample is set to 0 m/s (no previous frame); a sample
+    whose deflection, or the one before it, is missing has no speed
+    (NaN, not zero). Sample-to-sample noise is left untouched here;
+    downstream histograms can bin it as-is, exactly like MoTeC's
+    damper-velocity histogram.
     """
     dt = sample_period_s(df)
     for c in WHEEL_ORDER:
         col = f"wheel_{c}_susp_deflect_m"
         if col not in df.columns:
             continue
-        d = df[col].astype(float).diff().fillna(0.0)
-        df[f"wheel_{c}_susp_speed_mps"] = d / dt
+        df[f"wheel_{c}_susp_speed_mps"] = _rate(df[col], dt)
 
 
 # ---------------------------------------------------------------------------
@@ -854,15 +886,13 @@ def _reversal_rate_hz(df: pd.DataFrame, col: str, gap: float, window_s: float) -
 def _add_smoothness(df: pd.DataFrame, window_s: float) -> None:
     dt = sample_period_s(df)
     if "input_steer" in df.columns:
-        steer = df["input_steer"].astype(float)
-        d_steer = steer.diff().fillna(0)
-        df["steer_rate_rads"] = d_steer / dt
+        df["steer_rate_rads"] = _rate(df["input_steer"], dt)
         df["steer_reversal_rate_hz"] = _reversal_rate_hz(
             df, "input_steer", STEER_REVERSAL_GAP_RAD, window_s
         )
     for col in ("throttle", "brake"):
         if col in df.columns:
-            df[f"{col}_rate_per_s"] = df[col].diff().fillna(0) / dt
+            df[f"{col}_rate_per_s"] = _rate(df[col], dt)
     # trail braking: throttle and brake both > 0.05 at the same time.
     if _has(df, "throttle", "brake"):
         df["overlap_brake_throttle"] = (df["throttle"] > 0.05) & (df["brake"] > 0.05)
