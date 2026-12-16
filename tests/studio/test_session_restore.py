@@ -36,7 +36,7 @@ from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.main_window import KEY_SELECTED_LAPS, MainWindow
 from lfs_telemetry.studio.models import ChannelTreeModel
-from lfs_telemetry.studio.workspace_state import WorkspaceState
+from lfs_telemetry.studio.widgets.captures_dock import CapturesDock
 from tests.studio._tab_fixtures import write_lap_csv
 from tests.studio._workbook_fixtures import dispose, forbid_modal_dialogs
 
@@ -266,16 +266,23 @@ def test_laps_listed_late_are_selected_when_the_list_arrives(qapp, workspace, mo
     first._captures.select_paths([lap1, lap2])
     _close(first)
 
-    # A captures panel that has not listed anything when the window is built.
-    real_refresh = WorkspaceState.refresh
-    monkeypatch.setattr(WorkspaceState, "refresh", lambda self: [])
+    # A captures panel that has no row for these laps yet when the window is
+    # built: asked to select them, it finds none. However the panel fills
+    # its list, this is all the window sees of it.
+    listed: list[Path] = []
+    select_listed = CapturesDock.select_paths
+    monkeypatch.setattr(
+        CapturesDock,
+        "select_paths",
+        lambda dock, paths: select_listed(dock, [path for path in paths if path in listed]),
+    )
     second = MainWindow(workspace)
     try:
         assert second._captures.selected_paths() == []
         assert second._pending_selection == [lap1, lap2]
 
-        monkeypatch.setattr(WorkspaceState, "refresh", real_refresh)
-        second._captures.refresh()  # the list arrives
+        listed.extend(_laps(workspace))
+        second._captures.refresh()  # the list arrives, and the panel says so
 
         assert second._captures.selected_paths() == [lap1, lap2]
         assert second._pending_selection == []
