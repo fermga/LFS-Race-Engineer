@@ -42,9 +42,12 @@ def test_arrays_are_computed_once_per_lap_and_dropped_with_it():
     again = cache.xy(lap, "throttle", "distance")
     assert again[0] is first[0] and again[1] is first[1]
 
+    assert cache._x and cache._y
     cache.drop_lap(lap)
+    # Not ``fresh is not first``: whether a second read of a column gives a
+    # new array object depends on the pandas version.
+    assert not cache._x and not cache._y and not cache._sorted
     fresh = cache.xy(lap, "throttle", "distance")
-    assert fresh[1] is not first[1]
     np.testing.assert_array_equal(fresh[1], first[1])
 
 
