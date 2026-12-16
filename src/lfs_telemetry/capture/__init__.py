@@ -8,7 +8,8 @@ tested by feeding it samples. Where a lap begins and ends is decided by
 uses as well:
 
 * :mod:`.status` says what happens (the progress lines of the command);
-* :mod:`.store` keeps the samples and writes the CSV files;
+* :mod:`.store` writes the session file and the per-lap files as the samples
+  arrive, on a thread of its own;
 * :mod:`.live_feed` keeps the lap clock, the delta, the prediction and the
   fuel estimate, and publishes the live snapshot for the overlay.
 """

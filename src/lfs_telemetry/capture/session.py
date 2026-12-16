@@ -26,13 +26,12 @@ from ..telemetry.lap_slicer import (
     LapObservation,
     LapRecord,
     LapTracker,
-    lap_gets_file,
 )
 from ..telemetry.live import ContextSnapshot, TelemetrySample
 from ..telemetry.protocol.insim import RaceContext
 from .live_feed import LiveFeed
 from .status import StatusReporter
-from .store import SampleStore
+from .store import CaptureFiles
 
 if TYPE_CHECKING:
     from ..telemetry.live import LiveTelemetry
@@ -153,7 +152,16 @@ class CaptureSession:
         self.options = options
         self.status = status if status is not None else StatusReporter()
         self.clock = clock
-        self.store = SampleStore(options.output, self.status)
+        #: Where the samples go; ``None`` in overlay-only mode (``--no-csv``).
+        self.files: CaptureFiles | None = None
+        if not options.no_csv:
+            self.files = CaptureFiles(
+                options.output,
+                self.status,
+                session_file=not (options.per_lap and options.no_aggregate),
+                per_lap=options.per_lap,
+                include_incomplete=options.include_out_lap,
+            )
         self.live_feed = LiveFeed(options.live_file, self.status)
         self.tracker = LapTracker()
         #: ``False`` while the capture waits for the car to move.
@@ -191,10 +199,9 @@ class CaptureSession:
         context = sample.recorded_context
         if context is not None:
             self._follow_view(context)
-        row = self.samples_seen - 1
         lap = self.tracker.feed(LapObservation.from_sample(sample, context))
-        if not self.options.no_csv and lap.index >= self.options.record_from_lap:
-            self.store.append(sample, row)
+        if self.files is not None and lap.index >= self.options.record_from_lap:
+            self.files.add(sample, lap.index)
         if self._apply(self.tracker.drain(), sample, now):
             return Verdict.FINISHED
         if self.samples_seen % PROGRESS_EVERY == 0:
@@ -300,7 +307,7 @@ class CaptureSession:
         self.live_feed.on_counter_reset()
 
     def _recorded(self, lap: LapRecord) -> bool:
-        return not self.options.no_csv and lap.index >= self.options.record_from_lap
+        return self.files is not None and lap.index >= self.options.record_from_lap
 
     def _on_lap_closed(self, lap: LapRecord) -> None:
         """A lap ended at this sample (its time may still be on its way)."""
@@ -319,12 +326,12 @@ class CaptureSession:
             self.status.say(f"warmup lap done, {left} more to skip", "warmup_lap")
 
     def _on_lap_sealed(self, lap: LapRecord) -> bool:
-        """A lap is final: write its file; ``True`` if it was the last one asked for."""
+        """A lap is final: name its file; ``True`` if it was the last one asked for."""
         options = self.options
         if not options.follows_laps or not self._recorded(lap):
             return False
-        if options.per_lap and lap_gets_file(lap, include_incomplete=options.include_out_lap):
-            self.store.write_lap(lap)
+        assert self.files is not None
+        self.files.seal(lap)
         if not lap.complete:
             return False
         self.completed_laps += 1
@@ -379,11 +386,7 @@ class CaptureSession:
                 "start/finish? In LFS use S1 lap mode, not /restart loops.",
                 "no_lap_boundary",
             )
-        if options.no_csv:
+        if self.files is None:
             self.status.say("overlay-only mode: no CSV written.", "overlay_only")
-            return
-        if not len(self.store):
-            self.status.say("no samples buffered, nothing to write.", "nothing_to_write")
-            return
-        if not (options.per_lap and options.no_aggregate):
-            self.store.write_session()
+        else:
+            self.files.close()

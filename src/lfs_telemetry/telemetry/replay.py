@@ -138,6 +138,33 @@ _FIELDS = [
 ]
 
 
+class _Echo:
+    """A "file" for :func:`csv.writer` that hands the text back instead."""
+
+    @staticmethod
+    def write(text: str) -> str:
+        return text
+
+
+class RowFormatter:
+    """Turns samples into the lines of a telemetry CSV.
+
+    One formatter serves one writer: it is not safe to share between
+    threads. ``head`` is what a file starts with (the schema line and the
+    column header); :meth:`line` gives the row of a sample, line ending
+    included.
+    """
+
+    def __init__(self) -> None:
+        self._writer = csv.writer(_Echo())
+        self.head: str = _SCHEMA_HEADER + "\n" + self._writer.writerow(_FIELDS)
+
+    def line(self, sample: TelemetrySample) -> str:
+        """The CSV row of ``sample``; ``ValueError`` if it is not complete."""
+        row = _sample_to_row(sample)
+        return self._writer.writerow([row[name] for name in _FIELDS])
+
+
 def write_csv_replay(path: str | Path, samples: Iterable[TelemetrySample]) -> int:
     """Write fused samples to ``path`` and return the row count.
 
@@ -147,15 +174,14 @@ def write_csv_replay(path: str | Path, samples: Iterable[TelemetrySample]) -> in
     """
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
+    formatter = RowFormatter()
     rows = 0
     with path.open("w", newline="", encoding="utf-8") as fp:
-        fp.write(_SCHEMA_HEADER + "\n")
-        writer = csv.DictWriter(fp, fieldnames=_FIELDS, extrasaction="ignore")
-        writer.writeheader()
+        fp.write(formatter.head)
         for sample in samples:
             if not sample.is_complete:
                 continue
-            writer.writerow(_sample_to_row(sample))
+            fp.write(formatter.line(sample))
             rows += 1
     return rows
 

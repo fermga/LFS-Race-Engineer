@@ -1,88 +1,228 @@
-"""The samples of a capture and the CSV files written from them."""
+"""The files of a capture, written while it runs.
+
+Nothing of a capture is kept in memory: each sample is handed to
+:class:`CaptureFiles`, which appends its row to the session file and to
+the file of its lap. Formatting and writing happen on a thread of their
+own, so the loop that receives the samples never waits for the disk (a lap
+of 10 000 rows took 0.7 s to write, during which nothing was received).
+
+What is on disk is never more than :data:`FLUSH_INTERVAL_S` behind: a
+capture that is killed keeps its session file up to about a second before
+the kill, and every lap that had ended.
+"""
 
 from __future__ import annotations
 
 import contextlib
-import os
+import queue
+import threading
+import time
 from pathlib import Path
+from typing import IO, Any
 
-from ..telemetry.lap_slicer import LapRecord, lap_file_path
+from ..telemetry.lap_files import LapFileSet
+from ..telemetry.lap_slicer import LapRecord
 from ..telemetry.live import TelemetrySample
-from ..telemetry.replay import write_csv_replay
-from ..telemetry.session_naming import session_tag
+from ..telemetry.replay import RowFormatter
+from ..telemetry.session_naming import safe_token, timestamp_tag
 from .status import StatusReporter
 
+#: Seconds between two flushes of the open files to the operating system.
+FLUSH_INTERVAL_S = 1.0
 
-class SampleStore:
-    """Keeps the recorded samples and writes the per-lap and session files.
+# What the capture loop asks of the writer thread.
+_ROW = 0  # (kind, sample, lap index)
+_SEAL = 1  # (kind, lap record)
+_SYNC = 2  # (kind, threading.Event): flush, then set the event
+_STOP = 3  # (kind,)
+
+
+class CaptureFiles:
+    """Writes the session file and the per-lap files of one capture.
 
     ``output`` is the path of the session file; the per-lap files go next
-    to it as ``<stem>_<session tag>_lapNN<suffix>``. A lap is written when
-    the tracker has sealed it (:meth:`write_lap`), to a temporary name
-    first, so that a reader never sees half a file.
+    to it as ``<stem>_<YYYYMMDD-HHMMSS>_<CAR>_<TRACK>_lapNN<suffix>``.
+    ``session_file`` and ``per_lap`` say which of the two kinds are
+    written; ``include_incomplete`` whether the pieces that are not
+    complete laps get a file.
 
-    Recording may start after the first sample fed to the lap tracker (a
-    capture that discards its first laps): ``first_row`` is the tracker's
-    row number of the first sample kept.
+    The capture loop calls :meth:`add` for every recorded sample, with the
+    number of its lap, :meth:`seal` when the lap tracker has sealed a lap,
+    and :meth:`close` at the end. None of them waits for the disk, except
+    :meth:`close` (and :meth:`sync`), which return when everything is
+    written.
     """
 
-    def __init__(self, output: Path, status: StatusReporter) -> None:
+    def __init__(
+        self,
+        output: Path,
+        status: StatusReporter,
+        *,
+        session_file: bool = True,
+        per_lap: bool = False,
+        include_incomplete: bool = False,
+        flush_interval_s: float = FLUSH_INTERVAL_S,
+    ) -> None:
         self.output = output
         self.status = status
-        self.samples: list[TelemetrySample] = []
-        self.first_row: int | None = None
-        self.written_laps: set[int] = set()
-        self._tag = ""
+        self.flush_interval_s = flush_interval_s
+        #: Rows handed over so far (they may not be on disk yet).
+        self.rows = 0
+        #: The first error that stopped the writing, if any.
+        self.error: BaseException | None = None
+        self._write_session = session_file
+        self._formatter = RowFormatter()
+        self._session_fp: IO[str] | None = None
+        self._session_rows = 0
+        self._car = ""
+        self._track = ""
+        self._started = timestamp_tag()
+        self._laps: LapFileSet | None = None
+        if per_lap:
+            self._laps = LapFileSet(
+                output.parent,
+                output.stem,
+                suffix=output.suffix or ".csv",
+                session_tag=self._session_tag,
+                head=self._formatter.head,
+                include_incomplete=include_incomplete,
+                part_token=self._started,
+            )
+        self._queue: queue.SimpleQueue[tuple[Any, ...]] = queue.SimpleQueue()
+        self._thread: threading.Thread | None = None
+        self._closed = False
 
-    def __len__(self) -> int:
-        return len(self.samples)
+    # -- called by the capture loop ---------------------------------------
 
-    def append(self, sample: TelemetrySample, row: int) -> None:
-        """Keep ``sample``, the ``row``-th the tracker was fed."""
-        if self.first_row is None:
-            self.first_row = row
-        self.samples.append(sample)
-
-    def lap_samples(self, lap: LapRecord) -> list[TelemetrySample]:
-        """The recorded samples of ``lap``."""
-        if self.first_row is None or lap.end_row is None:
-            return []
-        start = max(0, lap.start_row - self.first_row)
-        end = max(0, lap.end_row - self.first_row)
-        return self.samples[start:end]
-
-    def session_tag(self) -> str:
-        """``YYYYMMDD-HHMMSS_CAR_TRACK``, worked out once per capture."""
-        if not self._tag:
-            self._tag = session_tag(self.samples)
-        return self._tag
-
-    def write_lap(self, lap: LapRecord) -> None:
-        """Write the file of a sealed lap atomically."""
-        samples = self.lap_samples(lap)
-        if not samples or lap.index in self.written_laps:
+    def add(self, sample: TelemetrySample, lap_index: int) -> None:
+        """Record ``sample`` as a row of the session and of lap ``lap_index``."""
+        if not sample.is_complete or self._closed:
             return
-        path = lap_file_path(
-            self.output.parent,
-            self.output.stem,
-            self.session_tag(),
-            lap.index,
-            self.output.suffix or ".csv",
-        )
-        tmp = path.with_name(path.name + ".part")
+        self.rows += 1
+        self._put((_ROW, sample, lap_index))
+
+    def seal(self, lap: LapRecord) -> None:
+        """``lap`` is final: its file gets its name (or is dropped)."""
+        if self._laps is not None and not self._closed:
+            self._put((_SEAL, lap))
+
+    def sync(self) -> None:
+        """Wait until everything handed over so far is on disk."""
+        if self._thread is None or self._closed:
+            return
+        done = threading.Event()
+        self._put((_SYNC, done))
+        done.wait()
+
+    def close(self) -> None:
+        """Write what is left, close the files and say what was written."""
+        if self._closed:
+            return
+        self._closed = True
+        if self._thread is not None:
+            self._queue.put((_STOP,))
+            self._thread.join()
+        if self.error is not None:
+            self.status.say(
+                f"flush failed: {type(self.error).__name__}: {self.error}", "write_failed"
+            )
+        if self.rows == 0:
+            self.status.say("no samples buffered, nothing to write.", "nothing_to_write")
+        elif self._write_session and self._session_rows:
+            self.status.say(
+                f"wrote {self._session_rows} rows to {self.output}",
+                "session_written",
+                path=str(self.output),
+                rows=self._session_rows,
+            )
+
+    def _put(self, item: tuple[Any, ...]) -> None:
+        if self._thread is None:
+            self._thread = threading.Thread(target=self._run, name="capture-writer", daemon=True)
+            self._thread.start()
+        self._queue.put(item)
+
+    # -- the writer thread ------------------------------------------------
+
+    def _session_tag(self) -> str:
+        """``YYYYMMDD-HHMMSS_CAR_TRACK``: when the capture began, what and where."""
+        return f"{self._started}_{safe_token(self._car)}_{safe_token(self._track)}"
+
+    def _run(self) -> None:
+        last_flush = time.monotonic()
+        while True:
+            try:
+                item = self._queue.get(timeout=self.flush_interval_s)
+            except queue.Empty:
+                item = None
+            stop = item is not None and item[0] == _STOP
+            try:
+                if item is not None and not stop:
+                    self._handle(item)
+                now = time.monotonic()
+                if stop or item is None or now - last_flush >= self.flush_interval_s:
+                    last_flush = now
+                    self._flush()
+                if stop:
+                    self._finish()
+            except BaseException as exc:
+                # Disk full, folder gone... Keep taking items so that the
+                # capture loop never blocks; report once, at the end.
+                if self.error is None:
+                    self.error = exc
+            finally:
+                if item is not None and item[0] == _SYNC:
+                    item[1].set()
+            if stop:
+                return
+
+    def _handle(self, item: tuple[Any, ...]) -> None:
+        kind = item[0]
+        if kind == _ROW:
+            self._write_row(item[1], item[2])
+        elif kind == _SEAL:
+            self._seal(item[1])
+        elif kind == _SYNC:
+            self._flush()
+
+    def _write_row(self, sample: TelemetrySample, lap_index: int) -> None:
+        if self.error is not None:
+            return  # the disk failed: nothing more can be written
+        self._note_identity(sample)
+        line = self._formatter.line(sample)
+        if self._write_session:
+            if self._session_fp is None:
+                self.output.parent.mkdir(parents=True, exist_ok=True)
+                self._session_fp = self.output.open("w", newline="", encoding="utf-8")
+                self._session_fp.write(self._formatter.head)
+            self._session_fp.write(line)
+            self._session_rows += 1
+        if self._laps is not None:
+            self._laps.write(lap_index, line)
+
+    def _note_identity(self, sample: TelemetrySample) -> None:
+        """Remember the car and the track, for the names of the lap files."""
+        if not self._car and sample.outgauge is not None:
+            self._car = sample.outgauge.car or ""
+        if not self._track:
+            context = sample.recorded_context
+            if context is not None and context.track:
+                self._track = context.track
+
+    def _seal(self, lap: LapRecord) -> None:
+        assert self._laps is not None
         try:
-            rows = write_csv_replay(tmp, samples)
-            os.replace(tmp, path)
-        except BaseException as exc:
+            path = self._laps.seal(lap)
+        except OSError as exc:
             self.status.say(
                 f"streaming lap{lap.index:02d} write failed: {type(exc).__name__}: {exc}",
                 "lap_write_failed",
                 lap_index=lap.index,
             )
-            with contextlib.suppress(OSError):
-                tmp.unlink()
             return
-        self.written_laps.add(lap.index)
+        if path is None:
+            return
+        rows = self._laps.written[-1][2]
         duration = f" ({lap.lap_time_ms / 1000.0:.3f}s)" if lap.lap_time_ms else ""
         self.status.say(
             f"wrote {rows} rows to {path} (streaming){duration}",
@@ -94,20 +234,16 @@ class SampleStore:
             complete=lap.complete,
         )
 
-    def write_session(self) -> None:
-        """Write the session file: every recorded sample.
+    def _flush(self) -> None:
+        if self._session_fp is not None:
+            self._session_fp.flush()
+        if self._laps is not None:
+            self._laps.flush()
 
-        Never raises: a capture that is being interrupted must not lose the
-        files it can still write. Errors are reported instead.
-        """
-        try:
-            rows = write_csv_replay(self.output, self.samples)
-        except BaseException as exc:
-            self.status.say(f"flush failed: {type(exc).__name__}: {exc}", "flush_failed")
-            return
-        self.status.say(
-            f"wrote {rows} rows to {self.output}",
-            "session_written",
-            path=str(self.output),
-            rows=rows,
-        )
+    def _finish(self) -> None:
+        if self._session_fp is not None:
+            with contextlib.suppress(OSError):
+                self._session_fp.close()
+            self._session_fp = None
+        if self._laps is not None:
+            self._laps.close()

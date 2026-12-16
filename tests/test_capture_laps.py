@@ -9,6 +9,7 @@ ones the same rule gives for the recorded samples.
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 from lfs_telemetry.cli.capture import _cmd_capture
@@ -56,9 +57,17 @@ async def test_a_studio_capture_writes_each_lap_as_it_ends(tmp_path, monkeypatch
 
 async def test_a_lap_file_is_on_disk_before_the_capture_stops(tmp_path, monkeypatch):
     seen: dict[str, int] = {}
+
+    def look() -> None:
+        # The files are written by another thread: give it a moment.
+        deadline = time.monotonic() + 5.0
+        while len(_lap_files(tmp_path)) < 2 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        seen.update(_lap_files(tmp_path))
+
     drive = Drive(ctx=new_context())
     drive.run(100 + 1000 + 100)
-    drive.do(lambda: seen.update(_lap_files(tmp_path)))
+    drive.do(look)
     drive.run(100)
     FakeLive.install(monkeypatch, drive.steps, drive.ctx)
 

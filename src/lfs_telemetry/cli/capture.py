@@ -135,5 +135,6 @@ async def _cmd_capture(args: argparse.Namespace) -> int:
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await stop_watcher
 
-    session.finish()
+    # Off the loop: it waits for the writer thread to put the rest on disk.
+    await asyncio.to_thread(session.finish)
     return 0
