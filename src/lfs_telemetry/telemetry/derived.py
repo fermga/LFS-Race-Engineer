@@ -82,6 +82,12 @@ from .track.loader import cached_track_geometry
 # lap's working range, low enough to ignore single-sample kerb spikes.
 FFB_REFERENCE_PERCENTILE: float = 99.5
 
+# friction_use_<c> is undefined while a wheel carries less than this share
+# of its static load (and never below the absolute floor in newtons): the
+# ratio force/load explodes as the load goes to zero.
+FRICTION_MIN_LOAD_FRACTION: float = 0.10
+_FRICTION_MIN_LOAD_N: float = 50.0
+
 # Below this horizontal speed (m/s) the direction of the velocity vector is
 # not meaningful, so the sideslip angle is left undefined.
 SIDESLIP_MIN_SPEED_MS: float = 2.0
@@ -351,29 +357,54 @@ def _add_load_transfer(df: pd.DataFrame, spec: CarSpec) -> None:
 
 
 def _add_friction_circle(df: pd.DataFrame, spec: CarSpec) -> None:
-    speed = _physical_speed(df)
+    """Add ``friction_use_<c>``: the share of a tyre's friction ellipse in use.
+
+    For each wheel::
+
+        friction_use = sqrt( (F_long / (mu_long · Fz))² + (F_lat / (mu_lat · Fz))² )
+
+    * ``Fz`` is the wheel's measured vertical load. It already contains
+      the load transfer and the aerodynamic downforce.
+    * ``mu_long`` / ``mu_lat`` are the car's *tyre* coefficients
+      (``CarSpec.mu_long`` / ``mu_lat``), constants. The speed-dependent
+      ``CarSpec.mu_lat_at`` is not used here: it is a whole-car model that
+      expresses downforce as extra grip per unit of weight, and applying
+      it to a load that already includes the downforce would count the
+      aero twice (a BF1 tyre at its limit at 80 m/s would read 0.5).
+
+    1.0 means the tyre is on the ellipse the car spec describes; values
+    above 1 mean it delivered more than the spec's coefficients (they are
+    conservative defaults) or that the load changed faster than the force.
+
+    The ratio is meaningless for a wheel that carries almost nothing, so
+    it is NaN while the wheel is off the ground or its load is below
+    :data:`FRICTION_MIN_LOAD_FRACTION` of that wheel's static load.
+    """
+    static_loads = spec.static_corner_loads_n()
+    mu_long = spec.mu_long
+    mu_lat = spec.mu_lat
+    if not (mu_long > 0 and mu_lat > 0):
+        return
     for c in WHEEL_ORDER:
         fz_col = f"wheel_{c}_vertical_load_n"
-        # Note: LFS stores wheel forces in the wheel's local frame with axes
-        # swapped relative to the car frame: y_force == longitudinal,
-        # x_force == lateral. We expose them with engineering-friendly names.
+        # NOTE: the wheel X/Y forces are in car axes; they are used here as
+        # the tyre's lateral/longitudinal forces, which holds for a wheel
+        # that is not steered.
         f_long_col = f"wheel_{c}_y_force_n"
         f_lat_col = f"wheel_{c}_x_force_n"
         if not _has(df, fz_col, f_long_col, f_lat_col):
             continue
-        fz = df[fz_col].clip(lower=1.0)
-        # Treat <50 N (effectively airborne) as missing to avoid spikes.
-        airborne = df[fz_col] < 50.0
-        # μ at this speed (single value), use scalar fallback.
-        if speed is not None and spec.mu_lat_aero_k != 0.0:
-            mu_l = pd.Series(np.asarray(spec.mu_lat_at(speed.to_numpy())), index=df.index)
-        else:
-            mu_l = pd.Series(spec.mu_lat, index=df.index)
-        mu_x = spec.mu_long
-        fx_norm = df[f_long_col] / (mu_x * fz)
-        fy_norm = df[f_lat_col] / (mu_l * fz)
-        use = np.sqrt(fx_norm**2 + fy_norm**2)
-        df[f"friction_use_{c}"] = use.where(~airborne, np.nan)
+        fz = df[fz_col].astype(float)
+        min_load = max(FRICTION_MIN_LOAD_FRACTION * static_loads[c], _FRICTION_MIN_LOAD_N)
+        loaded = fz >= min_load
+        touching_col = f"wheel_{c}_touching"
+        if touching_col in df.columns:
+            touching = pd.to_numeric(df[touching_col], errors="coerce")
+            loaded &= ~(touching == 0)
+        fz_safe = fz.where(loaded, np.nan)
+        long_share = df[f_long_col].astype(float) / (mu_long * fz_safe)
+        lat_share = df[f_lat_col].astype(float) / (mu_lat * fz_safe)
+        df[f"friction_use_{c}"] = np.sqrt(long_share**2 + lat_share**2)
 
 
 # ---------------------------------------------------------------------------

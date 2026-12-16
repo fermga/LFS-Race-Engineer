@@ -939,12 +939,18 @@ _INTERP_BY_PATTERN: tuple[tuple[str, str], ...] = (
     (
         "friction_use_",
         (
-            "Tyre friction-ellipse utilisation (0..1) = sqrt(Fx² + Fy²) / "
-            "(μ · Fz). 1.0 means the contact patch is fully used and you "
-            "cannot add more lateral or longitudinal force without losing "
-            "grip elsewhere. If just one wheel reaches saturation while "
-            "the others lag, the setup is unbalanced (anti-roll, ride "
-            "height, pressures, alignment)."
+            "Tyre friction-ellipse utilisation = sqrt((F_long / "
+            "(μ_long·Fz))² + (F_lat / (μ_lat·Fz))²), with the wheel's "
+            "measured vertical load Fz (downforce included) and the "
+            "tyre coefficients of the car spec. Around 1.0 the contact "
+            "patch is fully used and you cannot add more lateral or "
+            "longitudinal force without losing grip elsewhere. Peaks "
+            "above 1 mean the tyre delivered more than the spec's μ "
+            "(the defaults are conservative: calibrate the car) or a "
+            "load transient. Blank while the wheel is in the air or "
+            "carries under 10 % of its static load. If just one wheel "
+            "reaches saturation while the others lag, the setup is "
+            "unbalanced (anti-roll, ride height, pressures, alignment)."
         ),
     ),
     (

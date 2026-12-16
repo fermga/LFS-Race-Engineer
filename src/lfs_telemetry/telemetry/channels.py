@@ -388,7 +388,13 @@ _WHEEL_TEMPLATE: tuple[tuple[str, str, str, str, str], ...] = (
 
 # Per-wheel template for *derived* columns.
 _WHEEL_DERIVED: tuple[tuple[str, str, str, str, str], ...] = (
-    ("friction_use_{c}", "Friction use", "", "Derived", "Used / available μ"),
+    (
+        "friction_use_{c}",
+        "Friction use",
+        "",
+        "Derived",
+        "Share of the tyre's friction ellipse in use (tyre μ × measured load); NaN when unloaded",
+    ),
     ("tyre_work_w_{c}", "Tyre work", "W", "Derived", "Mech. power into tyre"),
     (
         "wheel_{c}_susp_speed_mps",

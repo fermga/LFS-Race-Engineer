@@ -158,6 +158,10 @@ _DESCRIPTION_ES_FALLBACK: dict[str, str] = {
         "atan2(v_lat, v_long); + = el coche se desplaza hacia su derecha; NaN por debajo de 2 m/s"
     ),
     "Fuel level (0..1)": "Nivel de combustible (0..1)",
+    "Share of the tyre's friction ellipse in use (tyre μ × measured load); NaN when unloaded": (
+        "Parte de la elipse de fricción de la goma en uso (μ del neumático × carga medida);"
+        " NaN sin carga"
+    ),
     "Lit while traction control intervenes, and all the time when it is switched off": (
         "Encendido mientras actúa el control de tracción, y siempre cuando está desconectado"
     ),
@@ -810,10 +814,17 @@ _INTERP_BY_PATTERN_ES: tuple[tuple[str, str], ...] = (
     (
         "friction_use_",
         (
-            "Uso de la elipse de fricción de la goma (0..1) ="
-            " sqrt(Fx² + Fy²) / (μ · Fz). 1,0 significa que la huella"
-            " está plenamente usada y no puedes añadir más fuerza"
-            " lateral o longitudinal sin perder agarre en otro lado. Si"
+            "Uso de la elipse de fricción de la goma = sqrt((F_long /"
+            " (μ_long·Fz))² + (F_lat / (μ_lat·Fz))²), con la carga"
+            " vertical medida de la rueda Fz (incluye la carga"
+            " aerodinámica) y los coeficientes del neumático de la ficha"
+            " del coche. En torno a 1,0 la huella está plenamente usada"
+            " y no puedes añadir más fuerza lateral o longitudinal sin"
+            " perder agarre en otro lado. Picos por encima de 1 indican"
+            " que la goma dio más que el μ de la ficha (los valores por"
+            " defecto son conservadores: calibra el coche) o un"
+            " transitorio de carga. En blanco mientras la rueda está en"
+            " el aire o lleva menos del 10 % de su carga estática. Si"
             " sólo una rueda satura mientras las demás se quedan cortas,"
             " el setup está desequilibrado (anti-roll, altura, presiones,"
             " alineación)."
