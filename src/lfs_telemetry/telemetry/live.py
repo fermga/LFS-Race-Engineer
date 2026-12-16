@@ -124,9 +124,7 @@ class LiveTelemetry:
         insim_port: int = INSIM_DEFAULT_PORT,
         insim_admin_password: str = "",
         insim_request_mci: bool = False,
-        insim_request_nlp: bool = False,
         insim_mci_interval_ms: int = 100,
-        insim_nlp_interval_ms: int = 100,
         insim_connect_retry_interval_s: float = 0.0,
     ) -> None:
         self.outsim_port = outsim_port
@@ -138,9 +136,7 @@ class LiveTelemetry:
         self.insim_port = insim_port
         self.insim_admin_password = insim_admin_password
         self.insim_request_mci = insim_request_mci
-        self.insim_request_nlp = insim_request_nlp
         self.insim_mci_interval_ms = insim_mci_interval_ms
-        self.insim_nlp_interval_ms = insim_nlp_interval_ms
         self.insim_connect_retry_interval_s = float(insim_connect_retry_interval_s)
         self._queue: asyncio.Queue[TelemetrySample] = asyncio.Queue(queue_size)
         self._buffer = _PendingByTime(window_ms=join_window_ms)
@@ -171,9 +167,7 @@ class LiveTelemetry:
                 admin_password=self.insim_admin_password,
                 request_hlv=True,
                 request_mci=self.insim_request_mci,
-                request_nlp=self.insim_request_nlp,
                 mci_interval_ms=self.insim_mci_interval_ms,
-                nlp_interval_ms=self.insim_nlp_interval_ms,
                 connect_retry_interval_s=self.insim_connect_retry_interval_s,
             )
             await self._insim.start()

@@ -36,9 +36,10 @@ We model the full set of LFS data sources useful for structural analysis:
 
 * **InSim** – control/event channel (TCP). Subset implemented:
   IS_ISI, IS_VER, IS_TINY, IS_SMALL, IS_STA, IS_RST, IS_NCN, IS_CNL,
-  IS_NPL, IS_PLP, IS_PLL, IS_LAP, IS_SPX, IS_PIT, IS_PSF, IS_PLA,
+  IS_CPR, IS_NPL, IS_PLP, IS_PLL, IS_LAP, IS_SPX, IS_PIT, IS_PSF, IS_PLA,
   IS_CCH, IS_PEN, IS_TOC, IS_FLG, IS_PFL, IS_FIN, IS_RES, IS_NLP,
   IS_MCI, IS_CON, IS_OBH, IS_HLV, IS_SLC, IS_CSC, IS_CIM, IS_MAL.
+  Text fields (names, number plates) go through :func:`decode_lfs_text`.
 
 We implement InSim version 10 (``INSIM_VERSION``, LFS 0.8B and later).
 Version 10 is not wire-compatible with version 9: IS_CON, IS_OBH and IS_HLV
@@ -205,6 +206,7 @@ ISP_STA = 5  # state info (race/replay/spr_x)
 ISP_RST = 17  # race start
 ISP_NCN = 18  # new connection (host)
 ISP_CNL = 19  # connection left
+ISP_CPR = 20  # connection renamed (player name / number plate)
 ISP_NPL = 21  # new player joining
 ISP_PLP = 22  # player pits (telepit, slot kept)
 ISP_PLL = 23  # player leaves (spectates, slot freed)
@@ -222,36 +224,35 @@ ISP_FIN = 34  # finished race (provisional)
 ISP_RES = 35  # race result confirmed
 ISP_NLP = 37  # node and lap info (compact, all players)
 ISP_MCI = 38  # multi-car info (CompCar array)
-ISP_MSL = 40  # message send local (display message in this LFS instance)
 ISP_CON = 50  # contact between cars
 ISP_OBH = 51  # object hit
 ISP_HLV = 52  # hot lap validity (off-track / wall etc.)
 ISP_SLC = 62  # connection selected a car
-ISP_CSC = 63  # car state changed (start/stop engine)
+ISP_CSC = 63  # car state changed (currently start or stop)
 ISP_CIM = 64  # connection interface mode (which screen the driver is on)
 ISP_MAL = 65  # mods allowed on host
 
-# Tiny SubTypes (values verified against LFS docs/InSim.txt)
-TINY_NONE = 0
+# Tiny SubTypes: "the fourth byte of an IS_TINY packet is one of these".
+TINY_NONE = 0  # keep-alive
 TINY_VER = 1
-TINY_CLOSE = 2
+TINY_CLOSE = 2  # instruction: close this InSim connection
 TINY_PING = 3
 TINY_REPLY = 4
-TINY_VTC = 5
+TINY_VTC = 5  # info: a vote was cancelled
 TINY_SCP = 6
 TINY_SST = 7  # request: send IS_STA (state info)
 TINY_GTM = 8
-TINY_MPE = 9
+TINY_MPE = 9  # info: multiplayer ended (host ended or left)
 TINY_ISM = 10
-TINY_REN = 11
-TINY_CLR = 12
+TINY_REN = 11  # info: race end (return to the race setup screen)
+TINY_CLR = 12  # info: all players cleared from the race
 TINY_NCN = 13
 TINY_NPL = 14  # request all current players (gets a flood of IS_NPL)
 TINY_RES = 15
 TINY_NLP = 16
 TINY_MCI = 17
 TINY_REO = 18
-TINY_RST = 19
+TINY_RST = 19  # request: send IS_RST (track, timing, race rules)
 TINY_AXI = 20
 TINY_AXC = 21
 TINY_RIP = 22
@@ -260,6 +261,9 @@ TINY_ALC = 24
 TINY_AXM = 25
 TINY_SLC = 26  # request IS_SLC for all connections
 TINY_MAL = 27  # request IS_MAL listing the allowed mods
+TINY_PLH = 28
+TINY_IPB = 29
+TINY_LCL = 30
 
 # Small SubTypes (4th byte of IS_SMALL packets)
 SMALL_NONE = 0
@@ -303,6 +307,15 @@ ISF_REQ_JOIN = 0x0800
 SETF_SYMM_WHEELS = 1
 SETF_TC_ENABLE = 2
 SETF_ABS_ENABLE = 4
+
+# IS_NPL PType bits: "bit 0: female / bit 1: AI / bit 2: remote".
+PTYPE_FEMALE = 1
+PTYPE_AI = 2
+PTYPE_REMOTE = 4
+
+# Fuel bytes (IS_NPL Fuel, IS_LAP / IS_SPX Fuel200, IS_PIT FuelAdd) hold this
+# value when the host hides fuel: "/showfuel yes: ... / no: 255".
+FUEL_UNKNOWN = 255
 
 # IS_HLV HLVC reasons
 HLVC_GROUND = 0
@@ -655,63 +668,81 @@ WHEEL_ORDER_CANON: tuple[str, ...] = ("FL", "FR", "RL", "RR")
 WHEEL_ORDER: tuple[str, ...] = WHEEL_ORDER_WIRE
 
 
+def _isi_text(value: str, field: str, *, truncate: bool) -> bytes:
+    """Encode an IS_ISI ``char[16]`` field (LFS default code page, CP1252)."""
+    try:
+        raw = value.encode("cp1252")
+    except UnicodeEncodeError:
+        raise ValueError(
+            f"IS_ISI {field} must be Latin-1 (code page 1252) text, got {value!r}"
+        ) from None
+    if len(raw) > 16:
+        if not truncate:
+            raise ValueError(f"IS_ISI {field} is limited to 16 bytes, got {len(raw)}")
+        raw = raw[:16]
+    return raw.ljust(16, b"\x00")
+
+
 def build_isi_packet(
     *,
     udp_port: int = 0,
     flags: int = ISF_LOCAL,
-    prefix: str = "!",
+    prefix: str = "",
     interval_ms: int = 0,
     admin_password: str = "",
     iname: str = "lfs-telemetry",
     insim_ver: int = INSIM_VERSION,
+    req_i: int = 0,
 ) -> bytes:
     """Build an IS_ISI (InSim init) packet (44 bytes).
 
-    Layout::
+    InSim.txt::
 
-        byte  Size       (44)
-        byte  Type       (ISP_ISI = 1)
-        byte  ReqI       (0)
-        byte  Zero       (0)
-        word  UDPPort
-        word  Flags
-        byte  InSimVer   (the INSIM_VERSION this program was written for)
-        byte  Prefix
-        word  Interval
-        char  Admin[16]
-        char  IName[16]
+        struct IS_ISI // InSim Init - packet to initialise the InSim system
+        {
+            byte    Size;       // 44
+            byte    Type;       // ISP_ISI
+            byte    ReqI;       // If non-zero LFS will send an IS_VER packet
+            byte    Zero;       // 0
+
+            word    UDPPort;    // Port for UDP replies from LFS (0 to 65535)
+            word    Flags;      // Bit flags for options (see below)
+
+            byte    InSimVer;   // The INSIM_VERSION used by your program
+            byte    Prefix;     // Special host message prefix character
+            word    Interval;   // Time in ms between NLP or MCI (0 = none)
+
+            char    Admin[16];  // Admin password (if set in LFS)
+            char    IName[16];  // A short name for your program
+        };
+
+    ``req_i`` must be non-zero for LFS to answer with IS_VER, which is the
+    only way to learn the InSim version it will speak. ``prefix`` defaults to
+    none: on a host, messages typed with the prefix character go to the InSim
+    program in IS_MSO "and [are] not displayed on anyone's screen", so a
+    prefix nobody reads would silently swallow chat commands.
+
+    Raises ``ValueError`` when the admin password cannot be sent as it is
+    (more than 16 bytes, or characters outside code page 1252): a truncated
+    password is a wrong password. A long ``iname`` is merely cut.
     """
+    if len(prefix) > 1 or (prefix and ord(prefix) > 0xFF):
+        raise ValueError(f"IS_ISI Prefix is a single byte character, got {prefix!r}")
     # Since InSim 9 the Size byte holds the size divided by 4 (44 -> 11).
-    pkt = struct.pack(
+    return struct.pack(
         "<BBBBHHBBH16s16s",
         44 // 4,
         ISP_ISI,
-        0,
+        int(req_i) & 0xFF,
         0,
         udp_port,
         flags,
         int(insim_ver) & 0xFF,
-        ord(prefix[0]) if prefix else 0,
+        ord(prefix) if prefix else 0,
         interval_ms,
-        admin_password.encode("latin-1")[:16].ljust(16, b"\x00"),
-        iname.encode("latin-1")[:16].ljust(16, b"\x00"),
+        _isi_text(admin_password, "Admin", truncate=False),
+        _isi_text(iname, "IName", truncate=True),
     )
-    return pkt
-
-
-@dataclass(slots=True)
-class InSimHeader:
-    size: int
-    type: int
-    req_i: int
-    data: bytes  # raw payload after the 4-byte header
-
-    @classmethod
-    def parse(cls, data: bytes) -> InSimHeader:
-        if len(data) < 4:
-            raise ValueError("short InSim packet")
-        size, ptype, reqi, _zero = struct.unpack_from("<BBBB", data, 0)
-        return cls(size=size, type=ptype, req_i=reqi, data=data[4:size])
 
 
 # ---------------------------------------------------------------------------
@@ -723,9 +754,8 @@ class InSimHeader:
 # * Every InSim packet starts with: byte Size, byte Type, byte ReqI, byte X.
 # * The 4th header byte (``X``) is **packet-specific** — for many event
 #   packets it carries the PLID (player id); for handshake packets it is a
-#   reserved zero. We therefore keep raw header parsing in :class:`InSimHeader`
-#   but each IS_xxx dataclass below is parsed from the **full packet bytes**
-#   (offset 0 = Size byte) so it can recover that 4th byte itself.
+#   reserved zero. Each IS_xxx dataclass below is therefore parsed from the
+#   **full packet bytes** (offset 0 = Size byte) and recovers that byte itself.
 # * Since InSim 9 (LFS 0.7A) the ``Size`` byte holds the packet size
 #   **divided by 4** ("New size byte for packets - now represents packet
 #   size / 4"); earlier versions stored the size in bytes. The sizes quoted
@@ -747,7 +777,141 @@ def _require_size(data: bytes, expected: int, name: str) -> None:
 
 
 def _cstr(raw: bytes) -> str:
+    """Decode a plain field (track, version, skin file name): bytes up to the first NUL."""
     return raw.split(b"\x00", 1)[0].decode("latin-1", "replace")
+
+
+# ---------------------------------------------------------------------------
+# LFS text: code pages, escaped characters and colours
+# ---------------------------------------------------------------------------
+#
+# Names and number plates are not plain Latin-1. LFS writes text as bytes of
+# a Windows code page that the text itself selects with two-character codes
+# starting with '^'; the same '^' introduces colours and a few characters
+# that LFS cannot store directly. InSim.txt does not describe this; the
+# tables below are the ones in the LFS manual, "LFS Programming", section
+# "LFS strings and escape codes" (https://en.lfsmanual.net/wiki/LFS_Programming):
+#
+#     Code pages    ^L Latin-1 (CP1252)   ^G Greek (CP1253)
+#                   ^C Cyrillic (CP1251)  ^J Japanese (CP932)
+#                   ^E Central Europe (CP1250)   ^T Turkish (CP1254)
+#                   ^B Baltic (CP1257)    ^H Traditional Chinese (CP950)
+#                   ^S Simplified Chinese (CP936)   ^K Korean (CP949)
+#
+#     Characters    ^v |   ^a *   ^c :   ^d \   ^s /   ^q ?   ^t "
+#                   ^l <   ^r >   ^h #   ^^ ^
+#
+#     Colours       ^0 black  ^1 red  ^2 light green  ^3 yellow  ^4 blue
+#                   ^5 purple  ^6 light blue  ^7 white
+#
+#     Resets        ^8 original text colour and codepage
+#                   ^9 original text colour
+#                   ^: original text colour and Latin-1 codepage
+#
+# A string that selects nothing is Latin-1, which is therefore the "original"
+# code page of the names LFS sends.
+_LFS_DEFAULT_CODEC = "cp1252"
+_LFS_CODEPAGES: dict[int, str] = {
+    ord("L"): "cp1252",
+    ord("G"): "cp1253",
+    ord("C"): "cp1251",
+    ord("J"): "cp932",
+    ord("E"): "cp1250",
+    ord("T"): "cp1254",
+    ord("B"): "cp1257",
+    ord("H"): "cp950",
+    ord("S"): "cp936",
+    ord("K"): "cp949",
+}
+_LFS_ESCAPES: dict[int, int] = {
+    ord("v"): ord("|"),
+    ord("a"): ord("*"),
+    ord("c"): ord(":"),
+    ord("d"): ord("\\"),
+    ord("s"): ord("/"),
+    ord("q"): ord("?"),
+    ord("t"): ord('"'),
+    ord("l"): ord("<"),
+    ord("r"): ord(">"),
+    ord("h"): ord("#"),
+    ord("^"): ord("^"),
+}
+# First bytes of two-byte characters in the East Asian code pages. The byte
+# after one belongs to the same character whatever its value, including 0x5E
+# ('^'): in CP932 the katakana TA is 0x83 0x5E.
+_LFS_LEAD_BYTES: dict[str, tuple[tuple[int, int], ...]] = {
+    "cp932": ((0x81, 0x9F), (0xE0, 0xFC)),
+    "cp936": ((0x81, 0xFE),),
+    "cp949": ((0x81, 0xFE),),
+    "cp950": ((0x81, 0xFE),),
+}
+_CARET = 0x5E
+
+
+def _decode_run(run: bytes, codec: str) -> str:
+    try:
+        return run.decode(codec, "replace")
+    except LookupError:  # codec missing from a stripped-down Python build
+        return run.decode("latin-1")
+
+
+def decode_lfs_text(raw: bytes) -> str:
+    """Decode an LFS text field (player name, user name, number plate).
+
+    The result is plain text ready to display: the bytes are read in the
+    code page the text selects (``^L``, ``^G``, ``^C``, ``^E``, ``^T``,
+    ``^B``, ``^J``, ``^S``, ``^K``, ``^H``; Latin-1 until one appears),
+    escaped characters are restored (``^v`` is ``|``, ``^^`` is ``^`` ...)
+    and colour codes are removed. ``^8`` also returns to the original code
+    page and ``^:`` to Latin-1, as LFS does; ``^9`` resets the colour only.
+
+    The field ends at the first NUL, or at its last byte when it has none
+    (number plates: "NO ZERO AT END!"). A ``^`` that starts no known code is
+    kept as it is, and bytes that are not valid in the current code page
+    become U+FFFD, so the function never raises.
+    """
+    data = raw.split(b"\x00", 1)[0]
+    if _CARET not in data and data.isascii():
+        return data.decode("ascii")
+    out: list[str] = []
+    run = bytearray()
+    codec = _LFS_DEFAULT_CODEC
+    lead_ranges = _LFS_LEAD_BYTES.get(codec)
+    i, n = 0, len(data)
+    while i < n:
+        byte = data[i]
+        if (
+            lead_ranges is not None
+            and i + 1 < n
+            and any(low <= byte <= high for low, high in lead_ranges)
+        ):
+            run += data[i : i + 2]  # a two-byte character: never an escape
+            i += 2
+            continue
+        if byte != _CARET or i + 1 >= n:
+            run.append(byte)
+            i += 1
+            continue
+        code = data[i + 1]
+        new_codec: str | None = None
+        if code in _LFS_ESCAPES:
+            run.append(_LFS_ESCAPES[code])
+        elif code in _LFS_CODEPAGES:
+            new_codec = _LFS_CODEPAGES[code]
+        elif code == 0x38 or code == 0x3A:  # ^8 and ^: also reset the code page
+            new_codec = _LFS_DEFAULT_CODEC
+        elif not 0x30 <= code <= 0x39:  # not a colour either: an ordinary '^'
+            run.append(byte)
+            i += 1
+            continue
+        i += 2
+        if new_codec is not None and new_codec != codec:
+            out.append(_decode_run(bytes(run), codec))
+            run.clear()
+            codec = new_codec
+            lead_ranges = _LFS_LEAD_BYTES.get(codec)
+    out.append(_decode_run(bytes(run), codec))
+    return "".join(out)
 
 
 # ---------------------------------------------------------------------------
@@ -823,10 +987,16 @@ def decode_car_id(raw: bytes) -> str:
 
 @dataclass(slots=True)
 class InSimVersion:
-    """IS_VER — server replies with this after IS_ISI handshake. Size = 20."""
+    """IS_VER — version info. Size = 20.
+
+    LFS sends it in answer to an IS_ISI whose ``ReqI`` is non-zero, or to a
+    ``TINY_VER``. ``insim_ver`` is the InSim version LFS will speak on this
+    connection: the one requested in IS_ISI when LFS can still provide it,
+    lower when LFS is older, higher when LFS has dropped that compatibility.
+    """
 
     req_i: int
-    version: str  # LFS version e.g. "0.7E"
+    version: str  # LFS version e.g. "0.8B"
     product: str  # "DEMO" / "S1" / "S2" / "S3"
     insim_ver: int
 
@@ -935,16 +1105,19 @@ class InSimRaceStart:
 class InSimNewPlayer:
     """IS_NPL — new player joining race. Size = 76.
 
+    "if PLID already exists, then leaving pits". ``req_i`` is non-zero when
+    the packet answers a ``TINY_NPL`` request, i.e. it lists a player who is
+    already in the race instead of announcing something that just happened.
     ``RWAdj`` / ``FWAdj`` are exposed as raw bytes; InSim.txt defines only
     their low 4 bits (tyre width reduction, rear / front).
     """
 
     player_id: int
     connection_id: int
-    player_type: int
+    player_type: int  # PTYPE_* bits (female / AI / remote)
     flags: int  # PIF_* bits
-    player_name: str
-    plate: str
+    player_name: str  # plain text (see decode_lfs_text)
+    plate: str  # plain text, up to 8 characters
     car_name: str  # short id e.g. "FOX", "FO8", "BF1"
     skin_name: str
     tyres: tuple[int, int, int, int]  # compounds in WHEEL_ORDER (RL, RR, FL, FR)
@@ -955,12 +1128,14 @@ class InSimNewPlayer:
     rear_wheel_adjust: int  # RWAdj (raw byte; low 4 bits = tyre width reduction)
     front_wheel_adjust: int  # FWAdj (raw byte; low 4 bits = tyre width reduction)
     set_flags: int  # SETF_*
-    num_in_race: int
+    num_in_race: int  # NumP: "number in race - ZERO if this is a join request"
     config: int
-    fuel_pct: int  # 0..100
+    fuel_pct: int | None  # Fuel: 0..100, None when the host hides it (255)
+    req_i: int = 0
 
     @classmethod
     def parse(cls, data: bytes) -> InSimNewPlayer:
+        reqi = data[2]
         plid = data[3]
         # Payload at offset 4: UCID, PType, Flags(word),
         # PName[24], Plate[8], CName[4], SName[16],
@@ -996,8 +1171,8 @@ class InSimNewPlayer:
             connection_id=ucid,
             player_type=ptype,
             flags=flags,
-            player_name=_cstr(pname),
-            plate=_cstr(plate),
+            player_name=decode_lfs_text(pname),
+            plate=decode_lfs_text(plate),
             car_name=decode_car_id(cname),
             skin_name=_cstr(sname),
             tyres=(t1, t2, t3, t4),
@@ -1010,13 +1185,19 @@ class InSimNewPlayer:
             set_flags=setf,
             num_in_race=nump,
             config=config,
-            fuel_pct=fuel,
+            fuel_pct=None if fuel == FUEL_UNKNOWN else fuel,
+            req_i=reqi,
         )
 
 
-# Scale factor to convert IS_LAP / IS_SPX ``fuel200`` (0..200) into a
-# percentage (0..100). Use as: ``fuel_pct = fuel200 / FUEL_SCALE``.
+# Scale factor to convert IS_LAP / IS_SPX ``Fuel200`` ("double fuel percent",
+# 0..200) into a percentage (0..100). Prefer the ``fuel_pct`` property of the
+# packets, which also knows the "unknown" value 255.
 FUEL_SCALE = 2.0
+
+
+def _fuel200_to_pct(fuel200: int) -> float | None:
+    return None if fuel200 == FUEL_UNKNOWN else fuel200 / FUEL_SCALE
 
 
 @dataclass(slots=True)
@@ -1030,7 +1211,12 @@ class InSimLap:
     flags: int
     penalty: int
     num_stops: int
-    fuel200: int  # fuel * 2 (0..200) — divide by FUEL_SCALE for %
+    fuel200: int  # Fuel200: "/showfuel yes: double fuel percent / no: 255"
+
+    @property
+    def fuel_pct(self) -> float | None:
+        """Fuel left in percent, or ``None`` when the host hides it."""
+        return _fuel200_to_pct(self.fuel200)
 
     @classmethod
     def parse(cls, data: bytes) -> InSimLap:
@@ -1062,7 +1248,12 @@ class InSimSplit:
     split: int  # 1, 2 or 3
     penalty: int
     num_stops: int
-    fuel200: int
+    fuel200: int  # Fuel200: "/showfuel yes: double fuel percent / no: 255"
+
+    @property
+    def fuel_pct(self) -> float | None:
+        """Fuel left in percent, or ``None`` when the host hides it."""
+        return _fuel200_to_pct(self.fuel200)
 
     @classmethod
     def parse(cls, data: bytes) -> InSimSplit:
@@ -1086,7 +1277,7 @@ class InSimPit:
     player_id: int
     laps_done: int
     flags: int  # PIF_* bits
-    fuel_add: int  # 0..255 (0 = no fuel added)
+    fuel_add: int | None  # FuelAdd: percent added, None when the host hides it (255)
     penalty: int
     num_stops: int
     tyres: tuple[int, int, int, int]
@@ -1104,7 +1295,7 @@ class InSimPit:
             player_id=plid,
             laps_done=lapsdone,
             flags=flags,
-            fuel_add=fuel_add,
+            fuel_add=None if fuel_add == FUEL_UNKNOWN else fuel_add,
             penalty=pen,
             num_stops=stops,
             tyres=(t1, t2, t3, t4),
@@ -1369,8 +1560,8 @@ class InSimNewConnection:
     """IS_NCN — new connection on the host. Size = 56."""
 
     connection_id: int  # UCID (0 = host)
-    user_name: str  # LFS account name (ASCII)
-    player_name: str  # nickname (may contain LFS colour codes)
+    user_name: str  # LFS account name
+    player_name: str  # nickname, plain text (see decode_lfs_text)
     admin: int  # 1 if admin
     total: int  # total connections incl. host
     flags: int  # bit 2 = remote
@@ -1382,8 +1573,8 @@ class InSimNewConnection:
         uname, pname, admin, total, flags, _sp3 = struct.unpack_from("<24s24sBBBB", data, 4)
         return cls(
             connection_id=ucid,
-            user_name=_cstr(uname),
-            player_name=_cstr(pname),
+            user_name=decode_lfs_text(uname),
+            player_name=decode_lfs_text(pname),
             admin=admin,
             total=total,
             flags=flags,
@@ -1403,6 +1594,39 @@ class InSimConnectionLeft:
         ucid = data[3]
         reason, total, _sp2, _sp3 = struct.unpack_from("<BBBB", data, 4)
         return cls(connection_id=ucid, reason=reason, total=total)
+
+
+@dataclass(slots=True)
+class InSimConnPlayerRename:
+    """IS_CPR — a connection changed its player name or number plate. Size = 36.
+
+    InSim.txt::
+
+        struct IS_CPR // Conn Player Rename
+        {
+            byte    Size;       // 36
+            byte    Type;       // ISP_CPR
+            byte    ReqI;       // 0
+            byte    UCID;       // unique id of the connection
+
+            char    PName[24];  // new name
+            char    Plate[8];   // number plate - NO ZERO AT END!
+        };
+    """
+
+    connection_id: int  # UCID
+    player_name: str  # plain text (see decode_lfs_text)
+    plate: str  # plain text, up to 8 characters
+
+    @classmethod
+    def parse(cls, data: bytes) -> InSimConnPlayerRename:
+        ucid = data[3]
+        pname, plate = struct.unpack_from("<24s8s", data, 4)
+        return cls(
+            connection_id=ucid,
+            player_name=decode_lfs_text(pname),
+            plate=decode_lfs_text(plate),
+        )
 
 
 @dataclass(slots=True)
@@ -1500,6 +1724,34 @@ def build_tiny_packet(sub_t: int, req_i: int = 0) -> bytes:
     Since InSim 9 the Size byte holds the size divided by 4 (4 -> 1).
     """
     return struct.pack("<BBBB", 1, ISP_TINY, req_i, sub_t)
+
+
+@dataclass(slots=True)
+class InSimTiny:
+    """IS_TINY — general purpose 4 byte packet, as received. Size = 4.
+
+    InSim.txt::
+
+        struct IS_TINY // General purpose 4 byte packet
+        {
+            byte    Size;       // 4
+            byte    Type;       // ISP_TINY
+            byte    ReqI;       // 0 unless it is an info request or a reply to an info request
+            byte    SubT;       // subtype, from TINY_ enumeration (e.g. TINY_RACE_END)
+        };
+
+    LFS sends it as a plain notification: ``TINY_NONE`` (keep-alive, every
+    30 seconds), ``TINY_REPLY``, ``TINY_VTC`` (vote cancelled), ``TINY_MPE``
+    (multiplayer ended), ``TINY_REN`` (race ended), ``TINY_CLR`` (all
+    players cleared from the race) and ``TINY_AXC`` (autocross cleared).
+    """
+
+    req_i: int
+    sub_t: int  # TINY_*
+
+    @classmethod
+    def parse(cls, data: bytes) -> InSimTiny:
+        return cls(req_i=data[2], sub_t=data[3])
 
 
 # ---------------------------------------------------------------------------
@@ -1710,9 +1962,9 @@ class InSimResult:
         ) = struct.unpack_from("<24s24s8s4s II BBBB HH BBH", data, 4)
         return cls(
             player_id=plid,
-            user_name=_cstr(uname),
-            player_name=_cstr(pname),
-            plate=_cstr(plate),
+            user_name=decode_lfs_text(uname),
+            player_name=decode_lfs_text(pname),
+            plate=decode_lfs_text(plate),
             car_name=decode_car_id(cname),
             total_time_ms=ttime,
             best_lap_ms=btime,
@@ -1877,25 +2129,3 @@ class InSimCarStateChanged:
         # Offset 4: Sp0, CSCAction, Sp2, Sp3; offset 8: Time(unsigned).
         _sp0, action, _sp2, _sp3, time_ms = struct.unpack_from("<BBBB I", data, 4)
         return cls(player_id=plid, action=action, time_ms=time_ms)
-
-
-# Sound codes for IS_MSL.
-SND_SILENT = 0
-SND_MESSAGE = 1
-SND_SYSMESSAGE = 2
-SND_INVALIDKEY = 3
-SND_ERROR = 4
-
-
-def build_msl_packet(message: str, sound: int = SND_MESSAGE) -> bytes:
-    """Build an IS_MSL packet (132 B) to display ``message`` locally in LFS.
-
-    The message is shown in this LFS instance only (does not broadcast on
-    multiplayer chat). Up to 127 ASCII bytes are sent (the 128th is a
-    null terminator). Non-ASCII characters are encoded with the LFS
-    color-tag fallback ``^7`` and silently truncated.
-    """
-    raw = message.encode("latin-1", errors="replace")[:127]
-    msg_field = raw + b"\x00" * (128 - len(raw))
-    # Size = 132 -> 132 / 4 = 33.
-    return struct.pack("<BBBB", 33, ISP_MSL, 0, int(sound) & 0xFF) + msg_field

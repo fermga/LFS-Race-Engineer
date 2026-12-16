@@ -589,6 +589,21 @@ def test_race_laps_byte_ranges(race_laps, expected):
 # ---------------------------------------------------------------------------
 
 
+IS_ISI = (
+    ("byte", "Size"),
+    ("byte", "Type"),
+    ("byte", "ReqI"),
+    ("byte", "Zero"),
+    ("word", "UDPPort"),
+    ("word", "Flags"),
+    ("byte", "InSimVer"),
+    ("byte", "Prefix"),
+    ("word", "Interval"),
+    ("char[16]", "Admin"),
+    ("char[16]", "IName"),
+)
+
+
 def test_is_isi_is_built_as_the_spec_struct():
     raw = packets.build_isi_packet(
         udp_port=30123,
@@ -597,28 +612,16 @@ def test_is_isi_is_built_as_the_spec_struct():
         interval_ms=150,
         admin_password="s3cret",
         iname="unit-test",
+        req_i=9,
     )
     assert len(raw) == 44
 
-    isi = read_cstruct(
-        raw,
-        ("byte", "Size"),
-        ("byte", "Type"),
-        ("byte", "ReqI"),
-        ("byte", "Zero"),
-        ("word", "UDPPort"),
-        ("word", "Flags"),
-        ("byte", "InSimVer"),
-        ("byte", "Prefix"),
-        ("word", "Interval"),
-        ("char[16]", "Admin"),
-        ("char[16]", "IName"),
-    )
+    isi = read_cstruct(raw, *IS_ISI)
 
     assert isi == {
         "Size": 44 // 4,
         "Type": ISP["ISP_ISI"],
-        "ReqI": 0,
+        "ReqI": 9,  # "If non-zero LFS will send an IS_VER packet"
         "Zero": 0,
         "UDPPort": 30123,
         "Flags": 484,
@@ -628,6 +631,29 @@ def test_is_isi_is_built_as_the_spec_struct():
         "Admin": b"s3cret".ljust(16, b"\x00"),
         "IName": b"unit-test".ljust(16, b"\x00"),
     }
+
+
+def test_is_isi_defaults_hide_no_chat_and_fill_both_text_fields():
+    isi = read_cstruct(
+        packets.build_isi_packet(admin_password="0123456789abcdef", iname="x" * 40), *IS_ISI
+    )
+    # "Messages typed with this prefix will be sent to your InSim program on
+    # the host (in IS_MSO) and not displayed on anyone's screen": none by default.
+    assert isi["Prefix"] == 0
+    assert isi["ReqI"] == 0
+    assert isi["Admin"] == b"0123456789abcdef"  # all 16 bytes of char Admin[16]
+    assert isi["IName"] == b"x" * 16  # a long program name is merely cut
+
+
+@pytest.mark.parametrize(
+    "password",
+    ["0123456789abcdefg", "contrase\u00f1a-muy-larga", "\u043f\u0430\u0440\u043e\u043b\u044c"],
+    ids=["17 bytes", "17 bytes in CP1252", "not CP1252"],
+)
+def test_is_isi_refuses_an_admin_password_it_cannot_send(password):
+    """A truncated or mangled password is a wrong password: fail before connecting."""
+    with pytest.raises(ValueError, match="Admin"):
+        packets.build_isi_packet(admin_password=password)
 
 
 def test_is_tiny_is_built_as_the_spec_struct():
@@ -784,7 +810,7 @@ def test_is_npl():
     raw = insim_packet(
         ("byte", "Size", 76 // 4),
         ("byte", "Type", ISP["ISP_NPL"]),
-        ("byte", "ReqI", 0),
+        ("byte", "ReqI", 5),  # "0 unless this is a reply to an TINY_NPL request"
         ("byte", "PLID", 21),
         ("byte", "UCID", 12),
         ("byte", "PType", 2 | 4),  # bit 1: AI / bit 2: remote
@@ -828,6 +854,7 @@ def test_is_npl():
         num_in_race=19,
         config=1,
         fuel_pct=87,
+        req_i=5,
     )
     # The compounds are stored in the order of the wire, which is WHEEL_ORDER.
     assert packets.WHEEL_ORDER_WIRE == ("RL", "RR", "FL", "FR")
@@ -1327,6 +1354,114 @@ def test_is_small_vote_action():
     assert packets.InSimSmall.parse(raw) == packets.InSimVoteAction(sub_t=3, u_val=2, action=2)
 
 
+def test_is_tiny_received():
+    raw = insim_packet(
+        ("byte", "Size", 4 // 4),
+        ("byte", "Type", ISP["ISP_TINY"]),
+        ("byte", "ReqI", 3),
+        ("byte", "SubT", TINY["TINY_REN"]),
+    )
+    assert len(raw) == 4
+    assert packets.InSimTiny.parse(raw) == packets.InSimTiny(req_i=3, sub_t=11)
+
+
+def test_is_cpr():
+    raw = insim_packet(
+        ("byte", "Size", 36 // 4),
+        ("byte", "Type", ISP["ISP_CPR"]),
+        ("byte", "ReqI", 0),
+        ("byte", "UCID", 12),
+        ("char[24]", "PName", b"New Name"),
+        ("char[8]", "Plate", b"NEW-0001"),  # "NO ZERO AT END!"
+    )
+    assert len(raw) == 36
+    assert packets.InSimConnPlayerRename.parse(raw) == packets.InSimConnPlayerRename(
+        connection_id=12, player_name="New Name", plate="NEW-0001"
+    )
+
+
+# "/showfuel yes: ... / no: 255": the fuel bytes of four packets.
+
+
+def _lap_packet(fuel200: int) -> bytes:
+    return insim_packet(
+        ("byte", "Size", 20 // 4),
+        ("byte", "Type", ISP["ISP_LAP"]),
+        ("byte", "ReqI", 0),
+        ("byte", "PLID", 21),
+        ("unsigned", "LTime", 93_456),
+        ("unsigned", "ETime", 1_234_567),
+        ("word", "LapsDone", 3),
+        ("word", "Flags", 0),
+        ("byte", "Sp0", SPARE),
+        ("byte", "Penalty", 0),
+        ("byte", "NumStops", 0),
+        ("byte", "Fuel200", fuel200),
+    )
+
+
+def _split_packet(fuel200: int) -> bytes:
+    return insim_packet(
+        ("byte", "Size", 16 // 4),
+        ("byte", "Type", ISP["ISP_SPX"]),
+        ("byte", "ReqI", 0),
+        ("byte", "PLID", 21),
+        ("unsigned", "STime", 31_415),
+        ("unsigned", "ETime", 9_876_543),
+        ("byte", "Split", 1),
+        ("byte", "Penalty", 0),
+        ("byte", "NumStops", 0),
+        ("byte", "Fuel200", fuel200),
+    )
+
+
+@pytest.mark.parametrize(("fuel200", "percent"), [(137, 68.5), (0, 0.0), (200, 100.0), (255, None)])
+def test_fuel200_is_double_percent_or_unknown(fuel200, percent):
+    assert packets.InSimLap.parse(_lap_packet(fuel200)).fuel_pct == percent
+    assert packets.InSimSplit.parse(_split_packet(fuel200)).fuel_pct == percent
+
+
+def test_fuel_hidden_by_the_host_is_unknown_in_npl_and_pit():
+    npl = insim_packet(
+        ("byte", "Size", 76 // 4),
+        ("byte", "Type", ISP["ISP_NPL"]),
+        ("byte", "ReqI", 0),
+        ("byte", "PLID", 21),
+        ("byte", "UCID", 0),
+        ("byte", "PType", 0),
+        ("word", "Flags", 0),
+        ("char[24]", "PName", b"Nick Name"),
+        ("char[8]", "Plate", b"LFS"),
+        ("char[4]", "CName", b"XRT"),
+        ("char[16]", "SName", b"XRT_DEFAULT"),
+        ("byte[4]", "Tyres", (0, 1, 2, 3)),
+        ("byte[4]", "H_Mass H_TRes Model Pass", (0, 0, 0, 0)),
+        ("byte[4]", "RWAdj FWAdj RIFlags Sp3", (0, 0, 0, 0)),
+        ("byte", "SetF", 0),
+        ("byte", "NumP", 1),
+        ("byte", "Config", 0),
+        ("byte", "Fuel", 255),  # "/showfuel yes: fuel percent / no: 255"
+    )
+    assert packets.InSimNewPlayer.parse(npl).fuel_pct is None
+
+    pit = insim_packet(
+        ("byte", "Size", 24 // 4),
+        ("byte", "Type", ISP["ISP_PIT"]),
+        ("byte", "ReqI", 0),
+        ("byte", "PLID", 21),
+        ("word", "LapsDone", 4),
+        ("word", "Flags", 0),
+        ("byte", "FuelAdd", 255),  # "/showfuel yes: fuel added percent / no: 255"
+        ("byte", "Penalty", 0),
+        ("byte", "NumStops", 1),
+        ("byte", "Sp3", SPARE),
+        ("byte[4]", "Tyres", (255, 255, 255, 255)),
+        ("unsigned", "Work", 2),
+        ("unsigned", "Spare", 0),
+    )
+    assert packets.InSimPit.parse(pit).fuel_add is None
+
+
 def test_every_parser_of_the_client_has_a_wire_test():
     """The dispatch table of the client and this file must not drift apart."""
     from lfs_telemetry.telemetry.protocol import insim
@@ -1364,5 +1499,7 @@ def test_every_parser_of_the_client_has_a_wire_test():
         "ISP_CIM",
         "ISP_MAL",
         "ISP_SMALL",
+        "ISP_TINY",
+        "ISP_CPR",
     }
     assert dispatched == covered

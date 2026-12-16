@@ -46,10 +46,10 @@ import pytest
 from lfs_telemetry.telemetry.live import LiveTelemetry
 from lfs_telemetry.telemetry.protocol.insim import InSimClient
 from lfs_telemetry.telemetry.protocol.packets import (
+    INSIM_VERSION,
     OSO_ALL,
     InSimNewPlayer,
     InSimState,
-    InSimVersion,
     outsim2_size,
 )
 
@@ -134,30 +134,28 @@ async def test_live_outsim_pack2_carries_wheels() -> None:
 
 @pytest.mark.asyncio
 async def test_live_insim_handshake_returns_version() -> None:
-    """InSim should reply to ISI with IS_VER and version >= 9."""
-    timeout = _timeout()
+    """``start()`` completes the IS_ISI / IS_VER exchange and records the answer.
+
+    The client sets ReqI in IS_ISI, LFS answers with IS_VER, and ``start()``
+    only returns once the InSim version has been checked: nothing to wait
+    for afterwards.
+    """
     client = InSimClient(
         host=_host(),
         port=_insim_port(),
         admin_password=os.getenv("LFS_TELEMETRY_ADMIN", ""),
         request_hlv=False,
         request_mci=False,
+        handshake_timeout_s=_timeout(),
     )
     await client.start()
     try:
-
-        async def _wait_for_ver() -> InSimVersion | None:
-            async for evt in client.events():
-                if isinstance(evt, InSimVersion):
-                    return evt
-            return None
-
-        ver = await asyncio.wait_for(_wait_for_ver(), timeout=timeout)
+        ctx = client.context
+        assert ctx.insim_version == INSIM_VERSION
+        assert ctx.lfs_version  # e.g. "0.8B"
+        assert ctx.lfs_product  # DEMO / S1 / S2 / S3
     finally:
         await client.stop()
-    assert ver is not None
-    assert ver.insim_version >= 9, f"InSim version {ver.insim_version} < 9 (server too old)"
-    assert ver.product  # non-empty product name
 
 
 @pytest.mark.asyncio
