@@ -15,7 +15,7 @@ import os
 import pandas as pd
 import pytest
 
-from lfs_telemetry import user_dirs
+from lfs_telemetry import lfs_paths, user_dirs
 from lfs_telemetry.telemetry import LapTelemetry, observables
 from lfs_telemetry.telemetry.car_calibration import CarCalibration, CarSpecStore, read_cars_file
 from lfs_telemetry.telemetry.constants import GRAVITY
@@ -234,10 +234,45 @@ def test_odd_ids_get_the_generic_car_without_raising(car):
 # ---------------------------------------------------------------------------
 
 
-def test_without_a_configured_lfs_folder_only_the_data_folder_is_searched():
+def test_in_portable_mode_the_machine_is_not_searched_for_lfs(tmp_path, monkeypatch):
+    """With LFS_RACE_ENGINEER_HOME set (as in every test) only a chosen folder counts."""
+    elsewhere = tmp_path / "LFS on this machine"
+    (elsewhere / "data").mkdir(parents=True)
+    (elsewhere / "data" / "XFG_CAR_info.bin").write_bytes(build_car_info_bin())
+    asked: list[bool] = []
+    monkeypatch.setattr(lfs_paths, "autodetect_lfs_dir", lambda: (asked.append(True), elsewhere)[1])
+    observables.reload_car_registry()
+
     assert car_info_folders() == [user_car_info_bin_dir()]
     assert user_car_info_bin_dir() == user_dirs.data_dir() / "car_info"
     assert resolve_car_spec("XFG").sources["wheelbase_m"] == LAYER_STOCK
+    assert asked == []
+
+
+def test_the_lfs_folder_found_on_the_machine_is_used_when_none_was_chosen(tmp_path, monkeypatch):
+    """Outside portable mode: the install LFS registered, or a usual location."""
+    found = tmp_path / "LFS"
+    (found / "data").mkdir(parents=True)
+    (found / "data" / "XFG_CAR_info.bin").write_bytes(build_car_info_bin())
+    # Not portable: the data folder is then the (redirected) per-user one.
+    monkeypatch.delenv(user_dirs.ENV_HOME)
+    monkeypatch.setattr(lfs_paths, "get_lfs_dir", lambda: None)
+    monkeypatch.setattr(lfs_paths, "autodetect_lfs_dir", lambda: found)
+    observables.reload_car_registry()
+    try:
+        assert car_info_folders()[:2] == [found / "data", found / "data" / "raf"]
+        resolved = resolve_car_spec("XFG")
+        assert resolved.sources["wheelbase_m"] == LAYER_CAR_INFO
+        assert resolved.spec.mass_kg == pytest.approx(1050.0)
+    finally:
+        observables.reload_car_registry()
+
+
+def test_a_chosen_lfs_folder_comes_before_the_one_found_on_the_machine(tmp_path, monkeypatch):
+    chosen = make_lfs_folder(tmp_path / "chosen")
+    monkeypatch.setattr(lfs_paths, "autodetect_lfs_dir", lambda: tmp_path / "found")
+
+    assert car_info_folders()[:2] == [chosen / "data", chosen / "data" / "raf"]
 
 
 @pytest.mark.parametrize(
@@ -265,6 +300,20 @@ def test_car_info_is_found_in_the_lfs_folder(tmp_path, subfolder, file_name):
     assert resolved.sources["mu_lat"] == LAYER_STOCK, "the file knows nothing about grip"
     assert load_car_info_bin_for("xfg").mass_kg == pytest.approx(1050.0)
     assert load_car_info_bin_for("FBM") is None
+
+
+def test_a_car_exported_without_its_driver_gets_the_driver_added(tmp_path):
+    """The passengers byte says who was on board; CarSpec.mass_kg includes the driver."""
+    lfs = make_lfs_folder(tmp_path / "LFS")
+    (lfs / "data" / "XFG_CAR_info.bin").write_bytes(build_car_info_bin(mass_kg=959.0, passengers=0))
+    (lfs / "data" / "FBM_CAR_info.bin").write_bytes(
+        build_car_info_bin(short_name="FBM", mass_kg=551.0, passengers=1)
+    )
+
+    assert not load_car_info_bin_for("XFG").driver_on_board
+    assert car_spec_for("XFG").mass_kg == pytest.approx(959.0 + observables.DRIVER_MASS_KG)
+    assert load_car_info_bin_for("FBM").driver_on_board
+    assert car_spec_for("FBM").mass_kg == pytest.approx(551.0)
 
 
 def test_car_info_copy_in_the_data_folder_is_used_when_lfs_has_none(tmp_path):
@@ -470,3 +519,26 @@ def test_an_empty_cars_json_is_just_empty():
 
     assert read_cars_file().error is None
     assert car_spec_for("XFG") == CarSpec(**observables._CAR_SPECS["XFG"])
+
+
+def test_car_data_resolves_without_qt(tmp_path):
+    """The command line and the telemetry core run without PySide6.
+
+    The saved LFS folder is a Studio setting: without Qt it is simply
+    unknown, and the other layers still apply.
+    """
+    from tests.test_core_without_qt import _run_without_pyside
+
+    write_cars_json({"cars": {"XFG": {"mu_lat": 1.03}}})
+    user_dirs.settings_path().write_text("[lfs]\ninstall_dir=C:/LFS\n", encoding="utf-8")
+
+    proc = _run_without_pyside(
+        """
+        from lfs_telemetry.telemetry.observables import resolve_car_spec
+        resolved = resolve_car_spec("XFG")
+        print(resolved.spec.mu_lat, resolved.sources["mu_lat"], resolved.sources["mass_kg"])
+        """
+    )
+
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout.split() == ["1.03", "user", "stock"]

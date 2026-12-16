@@ -24,6 +24,7 @@ from typing import ClassVar
 __all__ = [
     "DRIVE_NAMES",
     "FILE_VERSION",
+    "PASSENGER_DRIVER",
     "CarInfoBin",
     "CarInfoWheel",
     "parse_car_info_bin",
@@ -31,6 +32,9 @@ __all__ = [
 
 #: "version : currently 1 - do not read file if increased"
 FILE_VERSION = 1
+
+#: Bit of the ``passengers`` byte that says the driver is in the car.
+PASSENGER_DRIVER = 1
 
 DRIVE_NAMES: dict[int, str] = {
     0: "Unknown",
@@ -188,6 +192,15 @@ class CarInfoBin:
     _MAGIC: ClassVar[bytes] = b"LFS_CI"
 
     @property
+    def driver_on_board(self) -> bool:
+        """Whether the file describes the car with its driver in it.
+
+        The ``passengers`` byte says who was in the car when it was
+        exported, so it says whether "mass total" includes the driver.
+        """
+        return bool(self.passengers & PASSENGER_DRIVER)
+
+    @property
     def track_front_m(self) -> float:
         """Front track width from wheel contact patches."""
         return abs(self.wheels[2].contact_x_m - self.wheels[3].contact_x_m)
@@ -244,8 +257,10 @@ class CarInfoBin:
     def to_car_spec_kwargs(self) -> dict[str, float | str]:
         """Return the :class:`CarSpec` fields this file knows.
 
-        ``driven`` is left out when the file does not say (drive byte
-        outside 1-3), so that it does not replace a value known elsewhere.
+        ``mass_kg`` is the file's "mass total", with whoever was on board
+        (see :attr:`driver_on_board`). ``driven`` is left out when the
+        file does not say (drive byte outside 1-3), so that it does not
+        replace a value known elsewhere.
         """
         fields: dict[str, float | str] = {
             "mass_kg": self.mass_kg,

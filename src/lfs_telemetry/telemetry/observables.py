@@ -557,24 +557,29 @@ class _CarInfoEntry:
 
 # Identity of the candidate files (path, mtime, size) -> what they hold.
 _CAR_INFO_CACHE: tuple[tuple[tuple[str, int, int], ...], dict[str, _CarInfoEntry]] | None = None
-# Identity of the settings file -> the LFS folder it names.
+# Identity of the settings file -> the LFS folder in use (see _lfs_dir).
 _LFS_DIR_CACHE: tuple[tuple[str, int, int], Path | None] | None = None
 
 
-def _configured_lfs_dir() -> Path | None:
-    """The LFS folder chosen in the application (Tools > Configure LFS...).
+def _lfs_dir() -> Path | None:
+    """The user's LFS folder, or ``None`` when it is not known.
 
-    Only the folder the user chose is used, never a guess: what a car
-    weighs must not depend on which folders happen to exist on the
-    machine. Without the Studio's settings there is no such folder.
+    The folder chosen in the application (Tools > Configure LFS...) when
+    there is one, otherwise the install LFS itself registered in Windows
+    or one of the usual locations (:func:`lfs_paths.autodetect_lfs_dir`).
+
+    In portable mode (``LFS_RACE_ENGINEER_HOME`` set, which is also how
+    the test-suite runs) only the chosen folder counts: nothing outside
+    the data folder is probed, so the same data folder gives the same car
+    data on every machine.
     """
     global _LFS_DIR_CACHE
     settings_file = user_dirs.settings_path()
     try:
         stat = settings_file.stat()
+        ident = (str(settings_file), stat.st_mtime_ns, stat.st_size)
     except OSError:
-        return None  # no settings yet: nothing was chosen
-    ident = (str(settings_file), stat.st_mtime_ns, stat.st_size)
+        ident = (str(settings_file), -1, -1)  # no settings yet: nothing was chosen
     with _CACHE_LOCK:
         if _LFS_DIR_CACHE is not None and _LFS_DIR_CACHE[0] == ident:
             return _LFS_DIR_CACHE[1]
@@ -582,7 +587,10 @@ def _configured_lfs_dir() -> Path | None:
 
     folder: Path | None = None
     with contextlib.suppress(Exception):
-        folder = lfs_paths.get_lfs_dir()
+        if ident[1] >= 0:
+            folder = lfs_paths.get_lfs_dir()
+        if folder is None and user_dirs.home_override() is None:
+            folder = lfs_paths.autodetect_lfs_dir()
     with _CACHE_LOCK:
         _LFS_DIR_CACHE = (ident, folder)
     return folder
@@ -606,7 +614,7 @@ def car_info_folders() -> list[Path]:
     install folder or the current directory.
     """
     folders: list[Path] = []
-    lfs_dir = _configured_lfs_dir()
+    lfs_dir = _lfs_dir()
     if lfs_dir is not None:
         folders += [lfs_dir / "data", lfs_dir / "data" / "raf"]
     folders.append(user_car_info_bin_dir())
@@ -670,7 +678,12 @@ def _car_info_index() -> dict[str, _CarInfoEntry]:
         key = _car_info_key(path, info)
         if not key or key in index:
             continue  # an earlier folder already has this car
-        fields, problems = validate_spec_fields(info.to_car_spec_kwargs(), str(path))
+        raw = info.to_car_spec_kwargs()
+        if not info.driver_on_board:
+            # CarSpec.mass_kg is the car with its driver; the file says it
+            # was exported without one.
+            raw["mass_kg"] = float(raw["mass_kg"]) + DRIVER_MASS_KG
+        fields, problems = validate_spec_fields(raw, str(path))
         for problem in problems:
             logger.warning("%s; the value is ignored", problem)
         index[key] = _CarInfoEntry(path=path, info=info, fields=fields)

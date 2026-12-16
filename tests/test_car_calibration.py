@@ -475,3 +475,25 @@ def test_a_broken_calibration_block_costs_only_that_block(tmp_path: Path, caplog
     for car in ("XFG", "FBM", "RAC", "LX4"):
         assert f"'{car}'" in caplog.text
     assert "'LX6'" not in caplog.text
+
+
+def test_an_entry_that_is_not_an_object_is_not_replaced(tmp_path: Path) -> None:
+    path = tmp_path / "cars.json"
+    content = json.dumps({"cars": {"FBM": "to do: weigh it", "XFG": {"mu_lat": 1.02}}})
+    path.write_text(content, encoding="utf-8")
+
+    store = CarSpecStore(path)
+    assert store.error is None, "the rest of the file is usable"
+    assert store.spec_for("XFG").mu_lat == 1.02
+    store.put(_cal("FBM"))
+    with pytest.raises(CarStoreUnreadableError, match="FBM"):
+        store.save()
+    assert path.read_text(encoding="utf-8") == content
+
+    # Another car can still be saved, and the odd entry survives it.
+    other = CarSpecStore(path)
+    other.put(_cal("XFG", mass_kg=1030.0, front=0.6))
+    other.save()
+    saved = json.loads(path.read_text(encoding="utf-8"))["cars"]
+    assert saved["FBM"] == "to do: weigh it"
+    assert saved["XFG"]["calibration"]["mass_kg"] == 1030.0

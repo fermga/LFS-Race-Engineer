@@ -440,7 +440,8 @@ class CarSpecStore:
         meanwhile is kept: only the ``calibration`` block of the cars
         calibrated here is replaced. Raises
         :class:`CarStoreUnreadableError`, and writes nothing, if the file
-        exists but cannot be read.
+        exists but cannot be read (or the entry of a car to save is not
+        an object).
         """
         current = _load_cars_file(self.path)
         if current.error is not None:
@@ -460,9 +461,12 @@ class CarSpecStore:
         by_key = {car_key(name): name for name in cars if not name.startswith("_")}
         for key, calibration in self._pending.items():
             name = by_key.get(key, key)
-            entry = cars.get(name)
+            entry = cars.get(name, {})
             if not isinstance(entry, dict):
-                entry = {}
+                # Whatever the user put there, it is not ours to replace.
+                raise CarStoreUnreadableError(
+                    self.path, f"has an entry for {name!r} that is not an object"
+                )
             record = calibration.to_dict()
             record.pop("car_id", None)  # the key of the entry is the id
             entry[_CALIBRATION_KEY] = record
