@@ -60,6 +60,8 @@ class LapTelemetry:
         repr=False,
         compare=False,
     )
+    # True once ``reset_cache`` was called: ``raw`` may differ from the file.
+    _raw_edited: bool = field(default=False, repr=False, compare=False)
     # Memoized LTTB-decimated (x, y) arrays per (column, x_axis_kind).
     # Channel toggling re-renders the same lap many times; without this
     # cache every toggle re-runs LTTB on every visible channel.
@@ -86,14 +88,17 @@ class LapTelemetry:
         ``"FBM"``), or ``None`` to auto-detect from the first ``car``
         cell of the file.
 
-        A user-scoped on-disk cache (``lap_cache``) memoizes both the
-        parsed raw DataFrame and the enriched view keyed by file
-        ``(path, mtime, size)``. Warm hits return in roughly 10-30 ms.
+        A user-scoped on-disk cache (``lap_cache``) memoizes the enriched
+        view, keyed by file ``(path, mtime, size)``. It is only reused when
+        the car parameters, the track geometry and the code that derives
+        the channels are the same as when it was written; otherwise the
+        CSV is not parsed again but the derived channels are recomputed.
+        Warm hits return in roughly 10-30 ms.
         """
         path = Path(path)
         cached = _lap_cache.load(path)
         if cached is not None:
-            raw, enriched = cached
+            raw = cached.raw()
             spec = _resolve_car(car, raw)
             inst = cls(
                 raw=raw,
@@ -101,7 +106,8 @@ class LapTelemetry:
                 source_path=path,
                 schema_version=detect_schema_version(path),
             )
-            inst._enriched_cache = enriched
+            if cached.signature == inst._enrichment_signature():
+                inst._enriched_cache = cached.enriched
             return inst
 
         df = read_csv_dataframe(path)
@@ -132,18 +138,35 @@ class LapTelemetry:
         """Enriched DataFrame (raw + 28 derived columns). Cached."""
         if self._enriched_cache is None:
             self._enriched_cache = enrich_dataframe(self.raw, self.car)
-            # Persist (raw, enriched) on first compute so the next process
-            # to open the same CSV gets a warm hit.
-            if self.source_path is not None:
+            # Persist on first compute so the next process to open the
+            # same CSV gets a warm hit. Not after ``reset_cache``: the raw
+            # frame may have been edited and no longer matches the file.
+            if self.source_path is not None and not self._raw_edited:
                 _lap_cache.save(
                     self.source_path,
                     self.raw,
                     self._enriched_cache,
+                    self._enrichment_signature(),
                 )
         return self._enriched_cache
 
+    def _enrichment_signature(self) -> str:
+        """What the enriched view depends on besides the CSV (see lap_cache)."""
+        track = None
+        if "ctx_track" in self.raw.columns and len(self.raw):
+            values = self.raw["ctx_track"].dropna().astype(str).str.strip()
+            values = values[values != ""]
+            if not values.empty:
+                track = str(values.mode().iloc[0]).upper()
+        return _lap_cache.enrichment_signature(self.car, track)
+
     def reset_cache(self) -> None:
-        """Drop the cached enriched DataFrame (e.g. after editing ``raw``)."""
+        """Drop the cached enriched DataFrame (e.g. after editing ``raw``).
+
+        From then on the lap no longer mirrors its source file, so its
+        enriched view is not written to the disk cache.
+        """
+        self._raw_edited = True
         self._enriched_cache = None
         self._unwrapped_cache = None
         self._decimate_cache = {}

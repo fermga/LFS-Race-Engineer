@@ -1,24 +1,38 @@
-"""On-disk cache for parsed + enriched lap telemetry.
+"""On-disk cache of enriched lap telemetry.
 
-The CSV → DataFrame parse runs at ~125 ms per lap (pandas C engine
-ceiling) and the per-lap enrichment adds another ~20-150 ms depending
-on stint length. Both are pure functions of the source CSV bytes, so
-we memoize the result on disk keyed by ``(path, mtime, size)``.
+Opening a lap means parsing its CSV (about 50 ms) and computing the
+derived channels (about 55 ms). Both are pure functions of the CSV bytes,
+the car parameters, the track geometry and the code that derives the
+channels, so the enriched frame is memoised on disk. A warm hit unpickles
+in about 10 ms.
 
-A warm hit returns in roughly 10-30 ms (raw + enriched DataFrames
-unpickled in one go), which is what makes "click capture → chart"
-feel instantaneous on a second visit.
+What is stored and when it is valid
+-----------------------------------
+* One ``.pkl`` per capture, named after the capture's path, mtime and
+  size: editing or replacing the CSV makes a new entry.
+* Only the *enriched* frame is stored. Enrichment only adds columns, so
+  the raw frame is recovered as ``enriched[raw_columns]`` (this halves the
+  file compared with storing both).
+* Each entry carries a *signature* of everything else the derived channels
+  depend on (see :func:`enrichment_signature`): car parameters, the
+  racing-line geometry file of the track and the version of the code.
+  A calibration, a regenerated racing line or an application upgrade
+  changes the signature and the entry is recomputed instead of serving
+  stale channels.
 
-The cache lives under ``%LOCALAPPDATA%\\LFS Race Engineer\\cache\\`` on
-Windows (and the platform equivalent elsewhere). Each entry is a
-single ``.pkl`` file whose name encodes the source key, so stale
-entries can be evicted by simply deleting the directory.
+Size
+----
+The cache is bounded: after each save the least recently used entries are
+deleted until the folder is back under :func:`max_bytes` (512 MB by
+default, ``LFS_RACE_ENGINEER_CACHE_MB`` to change it). It lives in
+``cache/`` inside the user data folder
+(:func:`lfs_telemetry.user_dirs.cache_dir`) and is disposable: deleting
+it only costs the next load of each lap.
 
-We deliberately do *not* gzip-compress: benchmarks on a 14k-row /
-131-column enriched DataFrame show plain pickle dumps at ~16 ms vs
-gzip-1 at ~350 ms (writes happen on the hot cold-load path), and
-pickle loads at ~10 ms vs gzip-1 decompress at ~50 ms. The ~2x disk
-footprint is a fair trade for ~22x faster saves and ~5x faster loads.
+Pickle is used without compression on purpose: on a 14k-row enriched frame
+plain pickle writes in about 16 ms and reads in about 10 ms, gzip-1 takes
+350 ms and 50 ms. The files are only ever read back by this application
+from the user's own profile.
 """
 
 from __future__ import annotations
@@ -38,11 +52,16 @@ from .. import user_dirs
 
 logger = logging.getLogger(__name__)
 
-# Bumped when the on-disk format or any enrichment column set changes.
-# Mismatch invalidates every existing entry transparently.
-_CACHE_FORMAT_VERSION = 3
+# Bumped when the on-disk payload layout changes. Entries with another
+# value are ignored (and overwritten on the next save).
+_CACHE_FORMAT_VERSION = 4
 
 _CACHE_SUFFIX = ".pkl"
+_DEFAULT_MAX_MB = 512
+_ENV_MAX_MB = "LFS_RACE_ENGINEER_CACHE_MB"
+# After a prune the folder is left this far below the limit, so a burst of
+# loads does not prune on every save.
+_PRUNE_TARGET = 0.8
 
 # Single shared lock so concurrent writers can't race on the same key.
 # Reads are fine without locking (atomic file replace on write).
@@ -82,8 +101,87 @@ class CacheKey:
         return f"{stem}__{h}{_CACHE_SUFFIX}"
 
 
-def load(path: str | Path) -> tuple[pd.DataFrame, pd.DataFrame] | None:
-    """Return ``(raw, enriched)`` from cache, or ``None`` on miss/error."""
+@dataclass(frozen=True)
+class CacheEntry:
+    """A cache hit: the enriched frame and what it was computed from."""
+
+    enriched: pd.DataFrame
+    raw_columns: tuple[str, ...]
+    signature: str
+
+    def raw(self) -> pd.DataFrame:
+        """The raw frame, recovered from the enriched one."""
+        return self.enriched.loc[:, list(self.raw_columns)]
+
+
+def max_bytes() -> int:
+    """Size limit of the cache folder in bytes."""
+    raw = os.environ.get(_ENV_MAX_MB, "").strip()
+    try:
+        megabytes = float(raw) if raw else float(_DEFAULT_MAX_MB)
+    except ValueError:
+        megabytes = float(_DEFAULT_MAX_MB)
+    return int(max(megabytes, 0.0) * 1024 * 1024)
+
+
+def _code_token() -> str:
+    """Identify the code that computes the derived channels.
+
+    A packaged build is identified by its version and commit. In a source
+    checkout the version does not change between edits, so the modules
+    that define the derived channels are identified by mtime and size.
+    """
+    from .. import __version__
+    from ..build_info import get_build_info
+
+    info = get_build_info()
+    if info.commit:
+        return f"{info.version}+{info.commit}"
+    parts = [__version__]
+    here = Path(__file__).resolve().parent
+    for rel in ("derived.py", "observables.py", "frames.py", "track/loader.py", "channels.py"):
+        try:
+            st = (here / rel).stat()
+        except OSError:
+            continue
+        parts.append(f"{rel}:{st.st_mtime_ns}:{st.st_size}")
+    return "|".join(parts)
+
+
+def enrichment_signature(spec: object, track: str | None) -> str:
+    """Digest of everything, besides the CSV, that the enriched frame depends on.
+
+    *spec* is the car's ``CarSpec`` (any dataclass); *track* the LFS track
+    code of the lap, used to find its racing-line geometry file.
+    """
+    import dataclasses
+
+    from .track.loader import find_racing_line_csv
+
+    if dataclasses.is_dataclass(spec) and not isinstance(spec, type):
+        car_part = repr(sorted(dataclasses.asdict(spec).items()))
+    else:
+        car_part = repr(spec)
+    geometry_part = "no-geometry"
+    if track:
+        csv = find_racing_line_csv(track)
+        if csv is not None:
+            try:
+                st = Path(csv).stat()
+                geometry_part = f"{Path(csv).name}:{st.st_mtime_ns}:{st.st_size}"
+            except OSError:
+                geometry_part = "no-geometry"
+    blob = "\n".join((_code_token(), car_part, geometry_part))
+    return hashlib.sha1(blob.encode("utf-8", "replace")).hexdigest()
+
+
+def load(path: str | Path) -> CacheEntry | None:
+    """Return the cached entry for *path*, or ``None`` on a miss or error.
+
+    The caller must compare :attr:`CacheEntry.signature` with the current
+    :func:`enrichment_signature` before trusting ``enriched``; the raw
+    frame is valid either way.
+    """
     key = CacheKey.for_path(path)
     if key is None:
         return None
@@ -105,50 +203,134 @@ def load(path: str | Path) -> tuple[pd.DataFrame, pd.DataFrame] | None:
         return None
     if not isinstance(payload, dict) or payload.get("format") != _CACHE_FORMAT_VERSION:
         return None
-    raw = payload.get("raw")
     enriched = payload.get("enriched")
-    if not isinstance(raw, pd.DataFrame) or not isinstance(enriched, pd.DataFrame):
+    raw_columns = payload.get("raw_columns")
+    signature = payload.get("signature")
+    if (
+        not isinstance(enriched, pd.DataFrame)
+        or not isinstance(raw_columns, (list, tuple))
+        or not isinstance(signature, str)
+        or not set(raw_columns) <= set(enriched.columns)
+    ):
         return None
-    return raw, enriched
+    # Mark the entry as recently used for the size-based eviction.
+    with contextlib.suppress(OSError):
+        os.utime(target)
+    return CacheEntry(enriched=enriched, raw_columns=tuple(raw_columns), signature=signature)
 
 
 def save(
     path: str | Path,
     raw: pd.DataFrame,
     enriched: pd.DataFrame,
+    signature: str = "",
 ) -> None:
-    """Persist ``(raw, enriched)`` for ``path``. Best-effort; errors swallowed."""
+    """Persist the enriched frame of *path*. Best-effort; errors are swallowed.
+
+    *raw* only contributes its column names (enrichment never changes the
+    raw columns, it adds to them).
+    """
     key = CacheKey.for_path(path)
     if key is None:
+        return
+    raw_columns = [c for c in raw.columns if c in enriched.columns]
+    if len(raw_columns) != len(raw.columns):
+        # The enriched frame is not a superset of the raw one: recovering
+        # raw from it would lose columns, so do not cache.
         return
     target = cache_dir() / key.filename()
     tmp = target.with_suffix(target.suffix + ".tmp")
     payload = {
         "format": _CACHE_FORMAT_VERSION,
-        "raw": raw,
         "enriched": enriched,
+        "raw_columns": raw_columns,
+        "signature": signature,
     }
     try:
         with _write_lock:
             with open(tmp, "wb") as fp:
                 pickle.dump(payload, fp, protocol=pickle.HIGHEST_PROTOCOL)
             os.replace(tmp, target)
+            _prune_locked()
     except OSError:
         # Disk full / permission denied → silently skip caching.
         with contextlib.suppress(OSError):
             tmp.unlink()
 
 
+def _entries() -> list[tuple[float, int, Path]]:
+    """``(last used, size, path)`` of every entry in the cache folder."""
+    out: list[tuple[float, int, Path]] = []
+    for child in cache_dir().iterdir():
+        if child.suffix not in (_CACHE_SUFFIX, ".tmp"):
+            continue
+        try:
+            st = child.stat()
+        except OSError:
+            continue
+        out.append((st.st_mtime, st.st_size, child))
+    return out
+
+
+def total_bytes() -> int:
+    """Current size of the cache folder."""
+    return sum(size for _, size, _ in _entries())
+
+
+def _prune_locked(limit: int | None = None) -> int:
+    limit = max_bytes() if limit is None else limit
+    entries = _entries()
+    total = sum(size for _, size, _ in entries)
+    if total <= limit:
+        return 0
+    target = int(limit * _PRUNE_TARGET)
+    removed = 0
+    for _used, size, path in sorted(entries, key=lambda e: e[0]):  # oldest first
+        if total <= target:
+            break
+        try:
+            path.unlink()
+        except OSError:
+            continue
+        total -= size
+        removed += 1
+    if removed:
+        logger.info("lap cache: removed %d least recently used entries", removed)
+    return removed
+
+
+def prune(limit: int | None = None) -> int:
+    """Delete least recently used entries until the folder fits *limit*.
+
+    Returns the number of files removed. Called after every save; callable
+    directly (for example at start-up).
+    """
+    with _write_lock:
+        return _prune_locked(limit)
+
+
 def clear() -> int:
     """Delete every cached entry. Returns the count removed."""
     n = 0
-    for child in cache_dir().glob(f"*{_CACHE_SUFFIX}"):
-        try:
-            child.unlink()
-            n += 1
-        except OSError:
-            pass
+    with _write_lock:
+        for _used, _size, child in _entries():
+            try:
+                child.unlink()
+                n += 1
+            except OSError:
+                pass
     return n
 
 
-__all__ = ["CacheKey", "cache_dir", "clear", "load", "save"]
+__all__ = [
+    "CacheEntry",
+    "CacheKey",
+    "cache_dir",
+    "clear",
+    "enrichment_signature",
+    "load",
+    "max_bytes",
+    "prune",
+    "save",
+    "total_bytes",
+]

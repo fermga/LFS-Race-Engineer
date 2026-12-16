@@ -1,4 +1,4 @@
-"""Tests for the on-disk lap cache (pickle-based, no compression)."""
+"""The on-disk lap cache: validity, size limit and what it stores."""
 
 from __future__ import annotations
 
@@ -9,25 +9,6 @@ import pandas as pd
 import pytest
 
 from lfs_telemetry.telemetry import lap_cache
-
-
-@pytest.fixture(autouse=True)
-def _isolate_cache(tmp_path, monkeypatch):
-    """Redirect the cache directory to a per-test tmp folder."""
-    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
-    # macOS / Linux fallbacks too
-    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "xdg"))
-    monkeypatch.setattr(
-        lap_cache,
-        "cache_dir",
-        lambda: _ensured(tmp_path / "cache"),
-    )
-    yield
-
-
-def _ensured(p):
-    p.mkdir(parents=True, exist_ok=True)
-    return p
 
 
 def _csv(tmp_path, name="lap.csv", body="a,b\n1,2\n3,4\n"):
@@ -42,16 +23,41 @@ def _frames():
     return raw, enriched
 
 
+def test_cache_lives_in_the_user_data_folder():
+    from lfs_telemetry import user_dirs
+
+    assert lap_cache.cache_dir() == user_dirs.data_dir() / "cache"
+
+
 def test_save_then_load_roundtrip(tmp_path):
     src = _csv(tmp_path)
     raw, enriched = _frames()
-    lap_cache.save(src, raw, enriched)
+    lap_cache.save(src, raw, enriched, "sig-1")
 
-    loaded = lap_cache.load(src)
-    assert loaded is not None
-    raw2, enriched2 = loaded
-    pd.testing.assert_frame_equal(raw2, raw)
-    pd.testing.assert_frame_equal(enriched2, enriched)
+    entry = lap_cache.load(src)
+
+    assert entry is not None
+    assert entry.signature == "sig-1"
+    pd.testing.assert_frame_equal(entry.enriched, enriched)
+    pd.testing.assert_frame_equal(entry.raw(), raw)
+
+
+def test_only_the_enriched_frame_is_stored(tmp_path):
+    """ERR-12: raw is recovered from enriched instead of being stored twice."""
+    src = _csv(tmp_path)
+    raw, enriched = _frames()
+    lap_cache.save(src, raw, enriched, "sig")
+    with open(next(lap_cache.cache_dir().glob("*.pkl")), "rb") as fp:
+        payload = pickle.load(fp)
+    assert "raw" not in payload
+    assert payload["raw_columns"] == ["a", "b"]
+
+
+def test_not_cached_when_enriched_lost_a_raw_column(tmp_path):
+    src = _csv(tmp_path)
+    raw, enriched = _frames()
+    lap_cache.save(src, raw, enriched.drop(columns=["b"]), "sig")
+    assert lap_cache.load(src) is None
 
 
 def test_miss_when_file_missing(tmp_path):
@@ -90,65 +96,27 @@ def test_corrupt_entry_is_dropped(tmp_path):
     assert not cache_file.exists()  # dropped
 
 
-def test_format_version_mismatch_invalidates(tmp_path, monkeypatch):
+def test_entry_in_another_payload_format_is_ignored(tmp_path):
     src = _csv(tmp_path)
     raw, enriched = _frames()
     lap_cache.save(src, raw, enriched)
     cache_file = next(lap_cache.cache_dir().glob("*.pkl"))
-
-    # Hand-craft a payload with wrong format version.
     with open(cache_file, "wb") as fp:
-        pickle.dump(
-            {"format": 999, "raw": raw, "enriched": enriched},
-            fp,
-            protocol=pickle.HIGHEST_PROTOCOL,
-        )
+        pickle.dump({"format": 999, "raw": raw, "enriched": enriched}, fp)
     assert lap_cache.load(src) is None
 
 
-def test_clear_removes_entries(tmp_path):
+def test_clear_removes_entries_and_reports_the_count(tmp_path):
     src1 = _csv(tmp_path, name="a.csv")
     src2 = _csv(tmp_path, name="b.csv", body="a,b\n9,8\n")
     raw, enriched = _frames()
     lap_cache.save(src1, raw, enriched)
     lap_cache.save(src2, raw, enriched)
+    assert lap_cache.total_bytes() > 0
 
-    n = lap_cache.clear()
-    assert n == 2
+    assert lap_cache.clear() == 2
+    assert lap_cache.total_bytes() == 0
     assert lap_cache.load(src1) is None
-    assert lap_cache.load(src2) is None
-
-
-def test_lap_telemetry_uses_cache(tmp_path, monkeypatch):
-    """End-to-end: second LapTelemetry.from_csv hits the disk cache."""
-    from lfs_telemetry.telemetry import derived
-    from lfs_telemetry.telemetry.lap import LapTelemetry
-
-    # Minimal CSV the loader accepts.
-    csv = tmp_path / "stint.csv"
-    csv.write_text("# schema=v1\nt_s,car,player_id\n0.0,FBM,1\n0.05,FBM,1\n")
-
-    calls = {"n": 0}
-    real = derived.enrich_dataframe
-
-    def counting(df, spec):
-        calls["n"] += 1
-        return real(df, spec)
-
-    monkeypatch.setattr(derived, "enrich_dataframe", counting)
-    # The lap module imported the symbol directly, patch there too.
-    from lfs_telemetry.telemetry import lap as lap_mod
-
-    monkeypatch.setattr(lap_mod, "enrich_dataframe", counting)
-
-    lap1 = LapTelemetry.from_csv(csv)
-    _ = lap1.enriched
-    assert calls["n"] == 1
-
-    # Second load should pull (raw, enriched) from disk → no enrich call.
-    lap2 = LapTelemetry.from_csv(csv)
-    _ = lap2.enriched
-    assert calls["n"] == 1
 
 
 class _Unpicklable:
@@ -176,3 +144,156 @@ def test_load_treats_a_version_incompatible_pickle_as_a_miss(tmp_path):
     # The next save/load cycle works again.
     lap_cache.save(src, raw, enriched)
     assert lap_cache.load(src) is not None
+
+
+# --- size limit (ERR-12) ------------------------------------------------------
+
+
+def _big_frames(rows: int = 20_000):
+    raw = pd.DataFrame({"a": range(rows), "b": range(rows)})
+    return raw, raw.assign(c=1.0, d=2.0)
+
+
+def test_cache_is_bounded_and_drops_the_least_recently_used(tmp_path, monkeypatch):
+    raw, enriched = _big_frames()
+    sources = [_csv(tmp_path, name=f"lap{i}.csv", body=f"a,b\n{i},{i}\n") for i in range(6)]
+    lap_cache.save(sources[0], raw, enriched)
+    one = lap_cache.total_bytes()
+    # Room for about three entries.
+    monkeypatch.setenv("LFS_RACE_ENGINEER_CACHE_MB", str(3.5 * one / (1024 * 1024)))
+
+    now = 1_700_000_000
+    for i, src in enumerate(sources):
+        lap_cache.save(src, raw, enriched)
+        target = lap_cache.cache_dir() / lap_cache.CacheKey.for_path(src).filename()
+        if target.exists():
+            os.utime(target, (now + i, now + i))  # deterministic "last used" order
+
+    assert lap_cache.total_bytes() <= lap_cache.max_bytes()
+    assert lap_cache.load(sources[0]) is None, "the oldest entry is evicted first"
+    assert lap_cache.load(sources[-1]) is not None, "the newest entry survives"
+
+
+def test_a_hit_counts_as_use(tmp_path, monkeypatch):
+    raw, enriched = _big_frames()
+    old = _csv(tmp_path, name="old.csv", body="a,b\n0,0\n")
+    mid = _csv(tmp_path, name="mid.csv", body="a,b\n1,1\n")
+    new = _csv(tmp_path, name="new.csv", body="a,b\n2,2\n")
+    past = 1_600_000_000
+    for i, src in enumerate((old, mid)):
+        lap_cache.save(src, raw, enriched)
+        target = lap_cache.cache_dir() / lap_cache.CacheKey.for_path(src).filename()
+        os.utime(target, (past + i, past + i))
+    one = lap_cache.total_bytes() / 2
+    assert lap_cache.load(old) is not None  # touching "old" makes "mid" the oldest
+
+    monkeypatch.setenv("LFS_RACE_ENGINEER_CACHE_MB", str(2.9 * one / (1024 * 1024)))
+    lap_cache.save(new, raw, enriched)
+
+    assert lap_cache.load(mid) is None
+    assert lap_cache.load(old) is not None
+
+
+def test_limit_from_environment_and_bad_values(monkeypatch):
+    monkeypatch.setenv("LFS_RACE_ENGINEER_CACHE_MB", "64")
+    assert lap_cache.max_bytes() == 64 * 1024 * 1024
+    monkeypatch.setenv("LFS_RACE_ENGINEER_CACHE_MB", "not-a-number")
+    assert lap_cache.max_bytes() == 512 * 1024 * 1024
+
+
+# --- validity beyond the CSV itself (ERR-61) ----------------------------------
+
+_LAP_CSV = (
+    "# lfs-telemetry telemetry schema=1.1\n"
+    "time_ms,car,ctx_track,speed_ms,heading,accel_x,accel_y,accel_z\n"
+    + "".join(f"{i * 10},FBM,XX1,30.0,0.3,3.0,-8.0,0.0\n" for i in range(50))
+)
+
+
+@pytest.fixture
+def count_enrich(monkeypatch):
+    from lfs_telemetry.telemetry import lap as lap_mod
+
+    calls = {"n": 0}
+    real = lap_mod.enrich_dataframe
+
+    def counting(df, spec):
+        calls["n"] += 1
+        return real(df, spec)
+
+    monkeypatch.setattr(lap_mod, "enrich_dataframe", counting)
+    return calls
+
+
+def test_second_load_hits_the_cache_and_gives_the_same_frames(tmp_path, count_enrich):
+    from lfs_telemetry.telemetry.lap import LapTelemetry
+
+    csv = tmp_path / "lap.csv"
+    csv.write_text(_LAP_CSV)
+
+    first = LapTelemetry.from_csv(csv)
+    enriched_first = first.enriched
+    second = LapTelemetry.from_csv(csv)
+    enriched_second = second.enriched
+
+    assert count_enrich["n"] == 1
+    pd.testing.assert_frame_equal(second.raw, first.raw)
+    pd.testing.assert_frame_equal(enriched_second, enriched_first)
+
+
+def test_changing_the_car_parameters_recomputes_the_derived_channels(tmp_path, count_enrich):
+    """A calibration must not leave stale channels behind the cache."""
+    import dataclasses
+
+    from lfs_telemetry.telemetry.lap import LapTelemetry
+    from lfs_telemetry.telemetry.observables import car_spec_for
+
+    csv = tmp_path / "lap.csv"
+    csv.write_text(_LAP_CSV)
+    light = car_spec_for("FBM")
+    heavy = dataclasses.replace(light, mass_kg=light.mass_kg * 2.0)
+
+    a = LapTelemetry.from_csv(csv, car=light).enriched
+    b = LapTelemetry.from_csv(csv, car=heavy).enriched
+    again = LapTelemetry.from_csv(csv, car=heavy).enriched
+
+    assert count_enrich["n"] == 2, "a different CarSpec is a miss; the same one is a hit"
+    mass_dependent = [c for c in a.columns if c.startswith("transfer_") and "theoretical" in c]
+    assert mass_dependent, "expected a mass-dependent derived channel in the frame"
+    assert any(not a[c].equals(b[c]) for c in mass_dependent), "channels were not recomputed"
+    pd.testing.assert_frame_equal(again, b)
+
+
+def test_signature_depends_on_car_geometry_file_and_code(tmp_path, monkeypatch):
+    from lfs_telemetry.telemetry.observables import car_spec_for
+    from lfs_telemetry.telemetry.track import loader
+
+    spec = car_spec_for("FBM")
+    base = lap_cache.enrichment_signature(spec, "XX1")
+    assert lap_cache.enrichment_signature(spec, "XX1") == base
+    assert lap_cache.enrichment_signature(car_spec_for("XFG"), "XX1") != base
+
+    geometry = tmp_path / "XX1_racing.csv"
+    geometry.write_text("s_m\n0\n")
+    monkeypatch.setattr(loader, "find_racing_line_csv", lambda track: geometry)
+    with_geometry = lap_cache.enrichment_signature(spec, "XX1")
+    assert with_geometry != base
+    geometry.write_text("s_m\n0\n1\n")  # regenerated racing line
+    assert lap_cache.enrichment_signature(spec, "XX1") != with_geometry
+
+    monkeypatch.setattr(lap_cache, "_code_token", lambda: "another-build")
+    assert lap_cache.enrichment_signature(spec, "XX1") != with_geometry
+
+
+def test_an_edited_lap_is_not_written_back_under_the_files_key(tmp_path):
+    from lfs_telemetry.telemetry.lap import LapTelemetry
+
+    csv = tmp_path / "lap.csv"
+    csv.write_text(_LAP_CSV)
+    lap = LapTelemetry.from_csv(csv)
+    lap.raw["speed_ms"] = 0.0
+    lap.reset_cache()
+    _ = lap.enriched  # recomputed from the edited frame
+
+    fresh = LapTelemetry.from_csv(csv)
+    assert float(fresh.raw["speed_ms"].iloc[0]) == 30.0

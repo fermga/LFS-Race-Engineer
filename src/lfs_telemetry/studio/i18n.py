@@ -144,7 +144,7 @@ _ES: dict[str, str] = {
     "Refresh Captures": "Refrescar capturas",
     "Clear Lap Cache": "Vaciar cach\u00e9 de vueltas",
     "Choose workspace folder": "Elige la carpeta del espacio de trabajo",
-    "Lap cache cleared.": "Cach\u00e9 de vueltas vaciada.",
+    "Lap cache cleared: {n} files, {mb:.0f} MB freed.": "Cach\u00e9 de vueltas borrada: {n} archivos, {mb:.0f} MB liberados.",
     # --- View menu ----------------------------------------------------
     "Reset Layout": "Restablecer disposici\u00f3n",
     # --- Tools menu ---------------------------------------------------

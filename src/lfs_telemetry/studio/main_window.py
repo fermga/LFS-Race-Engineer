@@ -332,8 +332,15 @@ class MainWindow(QMainWindow):
         self.set_workspace(Path(path))
 
     def _action_clear_cache(self) -> None:
+        from ..telemetry import lap_cache
+
+        freed_mb = lap_cache.total_bytes() / (1024 * 1024)
+        removed = lap_cache.clear()
         self._workspace.clear_cache()
-        self._status.showMessage(tr("Lap cache cleared."), 4000)
+        self._status.showMessage(
+            tr("Lap cache cleared: {n} files, {mb:.0f} MB freed.").format(n=removed, mb=freed_mb),
+            6000,
+        )
 
     def _action_import_raf(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
@@ -467,6 +474,7 @@ class MainWindow(QMainWindow):
 
     def set_workspace(self, path: Path) -> None:
         self._workspace.workspace = path
+        self._workspace.clear_cache()
         self._captures.refresh()
         self._signals.workspace_changed.emit(path)
         self.setWindowTitle(f"{APP} — {path}")

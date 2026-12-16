@@ -32,6 +32,13 @@ versioning; dates are UTC.
   choose another one. The installer no longer creates that folder.
 - Opening a capture `.csv` directly (command-line argument or the
   optional file association) opens its folder and selects the file.
+- **The lap cache has a size limit** (512 MB; set
+  `LFS_RACE_ENGINEER_CACHE_MB` to change it) and drops the laps you have
+  not opened for longest. Each entry is about 40 % smaller. *File →
+  Clear Lap Cache* now deletes the cache on disk and says how much it
+  freed; it used to clear only the laps held in memory.
+- Studio keeps at most 12 loaded laps in memory instead of every lap
+  opened during the session.
 - Installer: it asks you to close the app instead of replacing files in
   use, requires Windows 10 1809 or newer, ships the licence texts of
   every bundled library (`THIRD_PARTY_NOTICES.txt`), and the uninstaller
@@ -49,6 +56,9 @@ versioning; dates are UTC.
 - Starting a capture failed when the app was installed for all users,
   because the default captures folder was inside the (read-only)
   install directory.
+- Derived channels are recomputed after a car calibration, a new
+  racing-line file or an app upgrade. The lap cache used to keep
+  serving the channels computed before the change.
 - *Configure LFS* no longer damages `cfg.txt` lines that contain
   unusual characters (a player name with byte 0x85 was split in two),
   keeps the file's line endings, writes the file atomically and uses
