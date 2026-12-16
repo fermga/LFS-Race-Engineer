@@ -330,3 +330,58 @@ def test_dashboard_restyles_a_tile_only_when_its_colour_changes(qapp):
     finally:
         dock.shutdown()
         dispose(dock)
+
+
+def test_session_font_search_measures_names_outside_the_font(qapp, monkeypatch):
+    """Such names are drawn in a wider fallback font: no answer is reused."""
+    monkeypatch.setitem(lm.SessionInfoWindow._fixed_pitch, "Consolas", True)
+    monkeypatch.setattr(lm.SessionInfoWindow, "_fit_cache", {})
+    lm.SessionInfoWindow._fit_font_pt([" 1 \u9234\u6728          L 3  1:41.259"], 340, 120)
+    assert lm.SessionInfoWindow._fit_cache == {}
+
+
+def test_small_moves_repaint_when_the_window_is_large_enough_to_show_them(qapp, overlay):
+    """The dots are rounded to half a pixel of the window, whatever its size."""
+    source, windows = overlay
+    radar = windows["radar"]
+    radar.set_radar_scale(5.0)
+
+    def dot_x(x_m: float) -> float:
+        snap = real_snapshot()
+        snap["cars"][0].update(x=x_m, y=1.0, d=(x_m**2 + 1.0) ** 0.5)
+        source.feed(snap)
+        return radar._build_view()[0][0][0]
+
+    radar.resize(220, 220)  # 5 m over 110 px: a pixel is 0.045 m
+    assert dot_x(2.00) != dot_x(2.05)
+    assert dot_x(2.000) == dot_x(2.004)
+
+    radar.resize(600, 600)  # a pixel is 0.017 m
+    assert dot_x(2.000) != dot_x(2.012)
+
+
+def test_snapshot_a_module_cannot_read_is_shown_as_no_data(qapp, overlay, caplog):
+    """It raised in the slot and the window kept its last picture, as if live."""
+    source, windows = overlay
+    gaps, radar, session = windows["gap_ahead"], windows["radar"], windows["session_info"]
+    assert not gaps.is_stale and gaps._build_view()[3]
+
+    broken = real_snapshot(traffic=["not", "a", "dict"])
+    broken["cars"][0]["d"] = None
+    broken["standings"][0]["laps_down"] = "two"
+    with caplog.at_level("ERROR"):
+        source.feed(broken)
+        qapp.processEvents()
+        source.feed(dict(broken, ts=1.0))
+    for win in (gaps, radar, session):
+        assert win.is_stale and win._snap == {}
+        assert not win.render_to_image().isNull()
+    assert not windows["gear"].is_stale, "the modules that can read it carry on"
+    # Logged once per module, not once per snapshot.
+    unreadable = sorted(mid for mid, win in windows.items() if win.is_stale)
+    logged = sorted(r.args[0] for r in caplog.records if "cannot read" in r.getMessage())
+    assert logged == unreadable
+    assert {"gap_ahead", "radar", "session_info"} <= set(unreadable)
+
+    source.feed(real_snapshot())
+    assert not gaps.is_stale and gaps._build_view()[3]

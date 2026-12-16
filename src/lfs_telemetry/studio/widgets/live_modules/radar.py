@@ -126,6 +126,12 @@ class RadarWindow(_LiveModuleWindow):
         traffic = self._snap.get("traffic") or {}
         ahead_plid = traffic.get("ahead_plid")
         behind_plid = traffic.get("behind_plid")
+        # Positions are kept to half a pixel of the window as it is now.
+        step = self._pixel_step(self._radar_scale_m)
+
+        def snap_to_pixel(metres: float) -> float:
+            return round(round(metres / step) * step, 3)
+
         dots: list[_RadarDot] = []
         for car in cars:
             if car.get("view"):
@@ -140,13 +146,11 @@ class RadarWindow(_LiveModuleWindow):
                 outline = _OUTLINE_BEHIND
             else:
                 outline = _OUTLINE_NONE
-            # 0.1 m is a third of a pixel at the default scale: smaller
-            # moves are not worth a repaint.
             dots.append(
                 (
-                    round(float(car.get("x", 0.0)), 1),
-                    round(float(car.get("y", 0.0)), 1),
-                    round(d, 1),
+                    snap_to_pixel(float(car.get("x", 0.0))),
+                    snap_to_pixel(float(car.get("y", 0.0))),
+                    snap_to_pixel(d),
                     outline,
                 )
             )
@@ -157,9 +161,9 @@ class RadarWindow(_LiveModuleWindow):
             ahead_d = traffic.get("ahead_gap_m")
             behind_d = traffic.get("behind_gap_m")
             if ahead_d is not None and ahead_d > 0:
-                rim_ahead = round(float(ahead_d), 1)
+                rim_ahead = snap_to_pixel(float(ahead_d))
             if behind_d is not None and behind_d > 0:
-                rim_behind = round(float(behind_d), 1)
+                rim_behind = snap_to_pixel(float(behind_d))
         return (tuple(dots), warn_left, warn_right, rim_ahead, rim_behind)
 
     def _proximity(self, distance_m: float) -> QColor:

@@ -43,6 +43,7 @@ visually consistent regardless of size.
 from __future__ import annotations
 
 import contextlib
+import logging
 from typing import Any
 
 from PySide6.QtCore import QPoint, QRectF, QSettings, Qt
@@ -77,6 +78,8 @@ from ..live_data_source import LiveDataSource
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+_LOG = logging.getLogger(__name__)
 
 MIN_W = 60
 MIN_H = 40
@@ -166,6 +169,10 @@ class _LiveModuleWindow(QWidget):
         # and after anything but the data changed the picture.
         self._shown_state: tuple[bool, Any] | None = None
         self._revision = 0
+        # Is a snapshot the module cannot read being shown as "no data"
+        # (logged once per run of them), and did the current one fail?
+        self._unreadable = False
+        self._failed_now = False
         #: Times the window has been painted (diagnostics, tests).
         self.paint_count = 0
         self._drag_offset: QPoint | None = None
@@ -386,8 +393,42 @@ class _LiveModuleWindow(QWidget):
         self._snap = snap
         # The source empties the snapshot when its data stop being live.
         self._stale = self._source.is_stale
-        self._ingest(snap)
+        self._failed_now = False
+        try:
+            self._ingest(snap)
+        except Exception:
+            self._show_unreadable()
         self._refresh()
+        if not self._failed_now:
+            self._unreadable = False
+
+    def _show_unreadable(self) -> None:
+        """The snapshot has something this module cannot read.
+
+        An exception here used to be an exception in the slot: the view
+        on screen was not replaced, so the window stayed frozen on its
+        last picture as if the data were live. It is shown as "no data"
+        instead, and logged once per run of such snapshots.
+        """
+        self._failed_now = True
+        if not self._unreadable:
+            self._unreadable = True
+            _LOG.exception(
+                "overlay module %s cannot read the live snapshot; showing no data",
+                self.MODULE_ID or type(self).__name__,
+            )
+        self._snap = {}
+        self._stale = True
+        with contextlib.suppress(Exception):
+            self._ingest(self._snap)
+
+    def _state_now(self) -> tuple[bool, Any]:
+        """(no data, view) for the current snapshot; never raises."""
+        try:
+            return (self._stale, self._build_view())
+        except Exception:
+            self._show_unreadable()
+            return (True, self._build_view())
 
     def _ingest(self, snap: dict[str, Any]) -> None:
         """Hook for modules that keep state between snapshots (smoothing)."""
@@ -399,7 +440,7 @@ class _LiveModuleWindow(QWidget):
         level, the gear, the flags), and a repaint of a translucent
         top-level window is not free.
         """
-        state = (self._stale, self._build_view())
+        state = self._state_now()
         if state != self._shown_state:
             self._shown_state = state
             self._revision += 1
@@ -418,7 +459,10 @@ class _LiveModuleWindow(QWidget):
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
-        self._revision += 1  # Qt repaints by itself; the VR copy must follow
+        # Qt repaints by itself; the VR copy must follow, and a view that
+        # is rounded to the pixel has to be rebuilt for the new size.
+        self._shown_state = None
+        self._revision += 1
 
     @property
     def is_stale(self) -> bool:
@@ -441,7 +485,7 @@ class _LiveModuleWindow(QWidget):
 
     def paintEvent(self, event) -> None:
         if self._shown_state is None:
-            self._shown_state = (self._stale, self._build_view())
+            self._shown_state = self._state_now()
         stale, view = self._shown_state
         self.paint_count += 1
         p = QPainter(self)
@@ -466,6 +510,12 @@ class _LiveModuleWindow(QWidget):
             int(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom),
             tr("NO DATA"),
         )
+
+    def _pixel_step(self, full_scale: float) -> float:
+        """About half a pixel, in the unit in which *full_scale* spans the
+        radius of a dial that fills the window: differences below it do
+        not show, so they are not worth a repaint."""
+        return full_scale / max(1.0, float(min(self.width(), self.height())))
 
     def _paint_card(self, p: QPainter) -> None:
         p.setPen(Qt.PenStyle.NoPen)

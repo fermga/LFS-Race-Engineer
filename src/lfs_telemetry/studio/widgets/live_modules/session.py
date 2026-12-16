@@ -332,7 +332,9 @@ class SessionInfoWindow(_LiveModuleWindow):
         fixed = cls._fixed_pitch.get(family)
         if fixed is None:
             fixed = cls._fixed_pitch[family] = QFontInfo(QFont(family)).fixedPitch()
-        if not fixed:
+        if not fixed or not all(t.isascii() for t in lines):
+            # A driver name with characters the family lacks is drawn in
+            # a fallback font of another width: measure it.
             return cls._search_font_pt(lines, max_w, max_h, family, weight, min_pt, max_pt)
         key = (
             family,

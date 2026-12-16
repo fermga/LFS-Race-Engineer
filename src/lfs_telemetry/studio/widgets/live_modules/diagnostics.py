@@ -292,9 +292,14 @@ class GMeterWindow(_LiveModuleWindow):
             level = _LEVEL_FIRM
         else:
             level = _LEVEL_HARD
-        # A hundredth of the dial radius is under a pixel: smaller moves
-        # are not worth a repaint.
-        return (round(x, 2), round(y, 2), f"{mag:4.2f} g", level)
+        # The dot is kept to half a pixel of the dial as it is now.
+        step = self._pixel_step(1.0)
+        return (
+            round(round(x / step) * step, 4),
+            round(round(y / step) * step, 4),
+            f"{mag:4.2f} g",
+            level,
+        )
 
     def _paint_content(self, p: QPainter, view: tuple[float, float, str, int] | None) -> None:
         m = 8
