@@ -120,17 +120,25 @@ class _BigValue(QFrame):
         self._title = QLabel(title, self)
         self._title.setStyleSheet(f"color:{MUTED_COLOR}; font-size: 8pt;")
         self._value = QLabel(NO_VALUE, self)
-        self._value.setStyleSheet(f"color:{TEXT_COLOR}; font-size:{size_pt}pt; font-weight:600;")
+        self._size_pt = size_pt
+        self._colour = TEXT_COLOR
+        self._value.setStyleSheet(self._style(TEXT_COLOR))
         self._value.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lay.addWidget(self._title)
         lay.addWidget(self._value)
 
+    def _style(self, colour: str) -> str:
+        return f"color:{colour}; font-size:{self._size_pt}pt; font-weight:600;"
+
     def set_value(self, text: str, colour: str | None = None) -> None:
         self._value.setText(text)
-        if colour is not None:
-            self._value.setStyleSheet(
-                f"color:{colour}; font-size:{self._value.font().pointSize()}pt; font-weight:600;"
-            )
+        # A style sheet is re-parsed and the label re-polished every time
+        # it is set, also when it is the same: only on a real change.
+        # (The size comes from the constructor: read back from the label
+        # it was the default size until the label had been polished.)
+        if colour is not None and colour != self._colour:
+            self._colour = colour
+            self._value.setStyleSheet(self._style(colour))
 
     def set_title(self, title: str) -> None:
         self._title.setText(title)

@@ -41,6 +41,11 @@ from typing import Any
 
 from PySide6.QtCore import QObject, QTimer, Signal
 
+#: Milliseconds between two looks at the file. The capture writes about
+#: every 100 ms; looking at the same rate makes the two clocks beat (a
+#: snapshot is shown up to 100 ms late, and now and then one is skipped).
+#: A look that finds the file unchanged is a single ``stat``.
+POLL_INTERVAL_MS = 40
 #: Seconds without a new snapshot after which the data are no longer live.
 STALE_AFTER_S = 1.5
 #: Seconds between two questions to the path provider (which file is live).
@@ -100,7 +105,7 @@ def snapshot_observed_lap(snap: Mapping[str, Any]) -> int | None:
 
 
 class LiveDataSource(QObject):
-    """Polls ``live.json`` at a fixed interval and emits the parsed dict."""
+    """Polls ``live.json`` every :data:`POLL_INTERVAL_MS` and emits the parsed dict."""
 
     # ``Signal(object)``, not ``Signal(dict)``: Qt would turn a ``dict``
     # argument into a QVariantMap and back, a fresh deep copy of the whole
@@ -118,7 +123,7 @@ class LiveDataSource(QObject):
 
     def __init__(
         self,
-        interval_ms: int = 100,
+        interval_ms: int = POLL_INTERVAL_MS,
         parent: QObject | None = None,
         *,
         stale_after_s: float = STALE_AFTER_S,
@@ -417,6 +422,7 @@ def shared_live_source(runner: Any) -> LiveDataSource:
 
 __all__ = [
     "PATH_POLL_S",
+    "POLL_INTERVAL_MS",
     "STALE_AFTER_S",
     "LiveDataSource",
     "shared_live_source",

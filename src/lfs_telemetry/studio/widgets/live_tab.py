@@ -28,12 +28,11 @@ from PySide6.QtWidgets import (
 )
 
 from ...app.capture_runner import CaptureRunner
-from ...lfs_config import read_lfs_vr_mode
-from ...lfs_paths import autodetect_lfs_dir, get_lfs_dir
 from ...lfs_paths import settings as app_settings
 from ..i18n import tr
 from ..signals import SignalBus
 from ..vr import VrMirror
+from ..vr.lfs_vr_mode import LfsVrModeReader
 from ..vr.vr_mirror import REASON_QUIT, STATE_FAILING, STATE_STOPPED
 from .live_data_source import LiveDataSource, shared_live_source
 from .live_modules import (
@@ -126,6 +125,9 @@ class LiveTab(QWidget):
         self._vr_status_timer = QTimer(self)
         self._vr_status_timer.setInterval(1500)
         self._vr_status_timer.timeout.connect(self._refresh_vr_status)
+        # The status also says what LFS's cfg.txt selects; the file is
+        # parsed again only when it changes.
+        self._vr_mode_reader = LfsVrModeReader()
 
         # ----- Scrollable module toggles ------------------------------
         modules_box = QGroupBox(
@@ -423,6 +425,8 @@ class LiveTab(QWidget):
         ``render_to_image()`` and uploads the bytes to OpenVR.
         """
         if on:
+            # The LFS folder may have been configured since the last time.
+            self._vr_mode_reader.forget()
             if self._vr_mirror is None:
                 # Pass a callable so the mirror always sees the *current*
                 # widget map, including modules toggled on after enable.
@@ -540,15 +544,11 @@ class LiveTab(QWidget):
                     ),
                 )
 
-        # Read LFS cfg.txt for the selected display device (best-effort).
+        # LFS cfg.txt, for the selected display device (best-effort).
         # This is the pre-flight complement to the runtime scene check:
         # it tells the user whether LFS will even try to enter VR.
-        lfs_dir = get_lfs_dir() or autodetect_lfs_dir()
-        if lfs_dir is not None:
-            try:
-                vr_mode = read_lfs_vr_mode(lfs_dir)
-            except Exception:
-                vr_mode = None
+        cfg_found, vr_mode = self._vr_mode_reader.read()
+        if cfg_found:
             if vr_mode is not None:
                 backend, _system = vr_mode
                 lines.append(

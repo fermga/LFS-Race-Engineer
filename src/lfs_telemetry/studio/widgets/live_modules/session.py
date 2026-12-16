@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, ClassVar
 
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import (
     QColor,
     QFont,
+    QFontInfo,
     QFontMetrics,
     QMouseEvent,
     QPainter,
@@ -212,8 +213,8 @@ class SessionInfoWindow(_LiveModuleWindow):
         if self._compact:
             self.resize(self.width(), self._DETAILED_MIN_H)
         else:
-            self._apply_snapshot(self._snap)
-        self.update()
+            self._ingest(self._snap)
+        self._invalidate()
 
     def compact_mode(self) -> bool:
         return bool(self._compact)
@@ -235,14 +236,14 @@ class SessionInfoWindow(_LiveModuleWindow):
     _DETAILED_MIN_H = 200
     _DETAILED_MAX_H = 720
     # Heuristic minimum pixels per leaderboard row before we'd rather
-    # grow the window (used by :meth:`_apply_snapshot`).
+    # grow the window (used by :meth:`_ingest`).
     _ROW_HINT_PX = 14
     # Pixels reserved at the top for header (SESSION / POS / times /
     # AHEAD-BEHIND / "LEADERBOARD" label) when sizing the window.
     _HEADER_HINT_PX = 110
     _FOOTER_HINT_PX = 24
 
-    def _apply_snapshot(self, snap: dict[str, Any]) -> None:
+    def _ingest(self, snap: dict[str, Any]) -> None:
         # Resize the window so every classified driver fits when in
         # detailed mode. Compact mode keeps its fixed size so users
         # who pin it as a small HUD don't see it grow unexpectedly.
@@ -257,10 +258,15 @@ class SessionInfoWindow(_LiveModuleWindow):
             # Only grow, never override a smaller user-chosen size.
             if needed > self.height():
                 self.resize(self.width(), needed)
-        super()._apply_snapshot(snap)
 
-    @staticmethod
+    # Results of :meth:`_fit_font_pt` for a fixed-pitch family, by
+    # (family, weight, point range, box, number of lines, longest line).
+    _fit_cache: ClassVar[dict[tuple, tuple[QFont, QFontMetrics, int]]] = {}
+    _fixed_pitch: ClassVar[dict[str, bool]] = {}
+
+    @classmethod
     def _fit_font_pt(
+        cls,
         lines: list[str],
         max_w: int,
         max_h: int,
@@ -274,7 +280,45 @@ class SessionInfoWindow(_LiveModuleWindow):
 
         Returns ``(font, metrics, line_height_px)``. Falls back to
         ``min_pt`` when even that doesn't fit (caller can then elide).
+
+        The search builds a font and measures every line for each point
+        size it tries; three searches ran on every repaint. In a
+        fixed-pitch font the answer only depends on the box and on the
+        number and length of the lines, so it is remembered.
         """
+        fixed = cls._fixed_pitch.get(family)
+        if fixed is None:
+            fixed = cls._fixed_pitch[family] = QFontInfo(QFont(family)).fixedPitch()
+        if not fixed:
+            return cls._search_font_pt(lines, max_w, max_h, family, weight, min_pt, max_pt)
+        key = (
+            family,
+            weight,
+            min_pt,
+            max_pt,
+            int(max_w),
+            int(max_h),
+            len(lines),
+            max((len(t) for t in lines), default=0),
+        )
+        hit = cls._fit_cache.get(key)
+        if hit is None:
+            if len(cls._fit_cache) >= 256:
+                cls._fit_cache.clear()
+            hit = cls._search_font_pt(lines, max_w, max_h, family, weight, min_pt, max_pt)
+            cls._fit_cache[key] = hit
+        return hit
+
+    @staticmethod
+    def _search_font_pt(
+        lines: list[str],
+        max_w: int,
+        max_h: int,
+        family: str,
+        weight: QFont.Weight,
+        min_pt: int,
+        max_pt: int,
+    ) -> tuple[QFont, QFontMetrics, int]:
         if not lines:
             f = QFont(family, min_pt, weight)
             fm = QFontMetrics(f)

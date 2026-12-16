@@ -4,8 +4,11 @@ Keeps the on-screen ``_LiveModuleWindow`` instances as the single source
 of truth for "what's enabled and how it looks". On every tick we:
 
 1. Inspect the live tab's widget map.
-2. For each *visible* module: ensure a SteamVR overlay exists and
-   upload its current ``render_to_image()``.
+2. For each *visible* module: ensure a SteamVR overlay exists and, if
+   the module's picture changed since the last upload
+   (``content_revision``), render and upload it. A SteamVR overlay keeps
+   its last frame, so a module that shows the same thing costs nothing:
+   the data change ten times a second at most, the tick runs at thirty.
 3. For each module that became hidden / was destroyed: hide or destroy
    the matching SteamVR overlay.
 
@@ -153,6 +156,10 @@ class VrMirror(QObject):
         # Per module: failures in a row, and when it may be tried again.
         self._failures: dict[str, int] = {}
         self._retry_at: dict[str, float] = {}
+        # Per module: the content revision SteamVR has, and the overlays
+        # hidden because their module left the screen.
+        self._uploaded: dict[str, int] = {}
+        self._hidden: set[str] = set()
 
     # ----- Lifecycle ---------------------------------------------------
 
@@ -200,6 +207,8 @@ class VrMirror(QObject):
         self._enabled = False
         self._failures.clear()
         self._retry_at.clear()
+        self._uploaded.clear()
+        self._hidden.clear()
         if self._sink is None:
             return
         for mid in list(self._known):
@@ -308,8 +317,9 @@ class VrMirror(QObject):
         # Hide overlays for modules that disappeared from the map or
         # were toggled off in the UI.
         for mid in list(self._known):
-            if mid not in seen:
+            if mid not in seen and mid not in self._hidden:
                 sink.set_visible(mid, False)
+                self._hidden.add(mid)
                 self._failures.pop(mid, None)
                 self._retry_at.pop(mid, None)
 
@@ -324,12 +334,25 @@ class VrMirror(QObject):
             if not sink.ensure_overlay(mid, pose=pose):
                 return False
             self._known.add(mid)
+            self._uploaded.pop(mid, None)
+        if mid in self._hidden:
+            # Back on screen: show the overlay again and send a frame.
+            self._hidden.discard(mid)
+            self._uploaded.pop(mid, None)
+            sink.set_visible(mid, True)
+        revision = getattr(win, "content_revision", None)
+        if revision is not None and self._uploaded.get(mid) == revision:
+            return True  # SteamVR already has this picture
         try:
             img = win.render_to_image()
         except Exception as exc:
             log.debug("render_to_image failed for %s: %s", mid, exc)
             return True  # nothing to do with SteamVR: try again next tick
-        return sink.upload(mid, img)
+        if not sink.upload(mid, img):
+            return False
+        if revision is not None:
+            self._uploaded[mid] = revision
+        return True
 
     def _note_failure(self, mid: str, now: float, error: str | None) -> bool:
         """Schedule the retry of *mid*; ``True`` when the mirror gave up."""

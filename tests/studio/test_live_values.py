@@ -433,16 +433,17 @@ def test_g_dot_cannot_leave_the_dial(source):
         source.feed(
             real_snapshot(view_accel_lat_ms2=1.0 * GRAVITY, view_accel_lon_ms2=0.8 * GRAVITY)
         )
+        # The dot is given in hundredths of the dial radius.
         x, y, readout, _level = win._build_view()
-        assert math.hypot(x, y) <= 1.0 + 1e-3
+        assert math.hypot(x, y) <= 1.0 + 5e-3
         assert math.isclose(y / x, 0.8, rel_tol=1e-2), "still along the direction of the load"
         assert readout == "1.28 g"
 
         # Inside the dial nothing is moved: the real snapshot, 0.08 g.
         source.feed(real_snapshot())
         x, y, readout, _level = win._build_view()
-        assert math.isclose(x, -0.196 / GRAVITY, abs_tol=1e-3)
-        assert math.isclose(y, 0.799 / GRAVITY, abs_tol=1e-3)
+        assert math.isclose(x, -0.196 / GRAVITY, abs_tol=5e-3)
+        assert math.isclose(y, 0.799 / GRAVITY, abs_tol=5e-3)
         assert readout == "0.08 g"
     finally:
         dispose(win)

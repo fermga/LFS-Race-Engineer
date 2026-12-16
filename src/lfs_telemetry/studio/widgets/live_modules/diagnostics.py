@@ -127,6 +127,8 @@ class PitLimiterWindow(_LiveModuleWindow):
             self._limit_kmh = max(20.0, min(200.0, float(raw)))
         except (TypeError, ValueError):
             self._limit_kmh = self.DEFAULT_LIMIT_KMH
+        # Clock of the flashing band (tests replace it).
+        self._clock = time.monotonic
 
     def set_limit_kmh(self, value: float) -> None:
         self._limit_kmh = max(20.0, min(200.0, float(value)))
@@ -134,7 +136,7 @@ class PitLimiterWindow(_LiveModuleWindow):
             "overlay/pit_limiter/limit_kmh",
             self._limit_kmh,
         )
-        self.update()
+        self._invalidate()
 
     def limit_kmh(self) -> float:
         return self._limit_kmh
@@ -160,12 +162,11 @@ class PitLimiterWindow(_LiveModuleWindow):
             level = -1
         return (active, self._blink_phase() if active else 0, speed_txt, f"{delta:+.1f}", level)
 
-    @staticmethod
-    def _blink_phase() -> int:
-        # The phase toggles every 400 ms of wall clock (1.25 Hz); the
-        # window is repainted with each snapshot, which is what makes
-        # the band flash.
-        return int(time.monotonic() * 2.5) % 2
+    def _blink_phase(self) -> int:
+        # The phase toggles every 400 ms of wall clock (1.25 Hz). It is
+        # part of the view, so the window is repainted when it flips:
+        # the view is rebuilt with every snapshot, ten times a second.
+        return int(self._clock() * 2.5) % 2
 
     def _paint_content(self, p: QPainter, view: tuple[bool, int, str, str, int | None]) -> None:
         active, phase, speed_txt, delta_txt, level = view
@@ -268,7 +269,7 @@ class GMeterWindow(_LiveModuleWindow):
 
     def set_full_scale_g(self, g: float) -> None:
         self._full_scale_g = max(0.5, float(g))
-        self.update()
+        self._invalidate()
 
     def _build_view(self) -> tuple[float, float, str, int] | None:
         """(dot x, dot y, readout, colour level), or ``None`` without data.
@@ -291,7 +292,9 @@ class GMeterWindow(_LiveModuleWindow):
             level = _LEVEL_FIRM
         else:
             level = _LEVEL_HARD
-        return (round(x, 3), round(y, 3), f"{mag:4.2f} g", level)
+        # A hundredth of the dial radius is under a pixel: smaller moves
+        # are not worth a repaint.
+        return (round(x, 2), round(y, 2), f"{mag:4.2f} g", level)
 
     def _paint_content(self, p: QPainter, view: tuple[float, float, str, int] | None) -> None:
         m = 8

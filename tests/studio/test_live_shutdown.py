@@ -26,6 +26,7 @@ from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.main_window import MainWindow
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.vr import vr_mirror as vm
+from lfs_telemetry.studio.vr.lfs_vr_mode import LfsVrModeReader
 from lfs_telemetry.studio.vr.openvr_overlay import OpenVROverlaySink
 from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
 from lfs_telemetry.studio.widgets.live_modules import GearWindow, SpeedWindow
@@ -48,6 +49,8 @@ def openvr(monkeypatch):
 @pytest.fixture()
 def live_tab(qapp):
     tab = LiveTab(CaptureRunner(), SignalBus())
+    # No LFS folder: the status text must not depend on the machine.
+    tab._vr_mode_reader = LfsVrModeReader(locate=lambda: None)
     try:
         yield tab
     finally:
@@ -57,19 +60,20 @@ def live_tab(qapp):
 
 @pytest.fixture()
 def mirror_setup(qapp, openvr):
-    """A mirror over two shown modules, with a clock the test advances."""
+    """A mirror over two shown modules (gear and speed), their source, and
+    a clock the test advances."""
     source = LiveDataSource()
-    source.feed(real_snapshot())
     windows: dict[str, QWidget] = {
         "gear": show(GearWindow(source)),
         "speed": show(SpeedWindow(source)),
     }
+    source.feed(real_snapshot())
     clock = ManualClock()
     mirror = vm.VrMirror(provider=lambda: dict(windows), clock=clock)
     states: list[str] = []
     mirror.state_changed.connect(states.append)
     try:
-        yield mirror, clock, windows, states
+        yield mirror, clock, source, states
     finally:
         mirror.shutdown()
         dispose(*windows.values())
@@ -149,8 +153,15 @@ def test_shutdown_can_be_called_twice(qapp, openvr):
 # ---------------------------------------------------------------------------
 
 
+def _change_both_modules(source) -> None:
+    """New data for the two modules: each has a new picture to upload."""
+    snap = source.snapshot
+    gear = 3 if snap.get("view_gear") != 3 else 4
+    source.feed(real_snapshot(view_gear=gear, view_speed_kmh=100.0 + gear))
+
+
 def test_mirror_uploads_the_visible_modules(mirror_setup, openvr):
-    mirror, _clock, _windows, states = mirror_setup
+    mirror, _clock, _source, states = mirror_setup
     assert mirror.enable() is True
     mirror._tick()
     assert mirror.state == vm.STATE_ACTIVE
@@ -161,7 +172,7 @@ def test_mirror_uploads_the_visible_modules(mirror_setup, openvr):
 
 
 def test_steamvr_quitting_closes_the_session(mirror_setup, openvr):
-    mirror, _clock, _windows, states = mirror_setup
+    mirror, _clock, _source, states = mirror_setup
     mirror.enable()
     mirror._tick()
     attempts = openvr.overlay.upload_attempts
@@ -186,13 +197,14 @@ def test_steamvr_quitting_closes_the_session(mirror_setup, openvr):
 
 def test_upload_failures_are_reported_and_retried_with_a_delay(mirror_setup, openvr):
     """They were logged at DEBUG and retried 30 times a second."""
-    mirror, clock, _windows, _states = mirror_setup
+    mirror, clock, source, _states = mirror_setup
     mirror.enable()
     mirror._tick()
     assert mirror.state == vm.STATE_ACTIVE
 
     openvr.overlay.fail_upload = RuntimeError("VROverlayError_RequestFailed")
     before = openvr.overlay.upload_attempts
+    _change_both_modules(source)
     mirror._tick()
     assert mirror.state == vm.STATE_FAILING
     assert "VROverlayError_RequestFailed" in (mirror.last_error or "")
@@ -213,10 +225,11 @@ def test_upload_failures_are_reported_and_retried_with_a_delay(mirror_setup, ope
 
 
 def test_mirror_gives_up_and_releases_the_session(mirror_setup, openvr):
-    mirror, clock, _windows, states = mirror_setup
+    mirror, clock, source, states = mirror_setup
     mirror.enable()
     mirror._tick()
     openvr.overlay.fail_upload = RuntimeError("VROverlayError_RequestFailed")
+    _change_both_modules(source)
 
     for _ in range(vm.GIVE_UP_AFTER + 2):
         mirror._tick()
@@ -233,7 +246,7 @@ def test_mirror_gives_up_and_releases_the_session(mirror_setup, openvr):
 
 def test_overlay_that_cannot_be_placed_is_destroyed_and_not_hammered(mirror_setup, openvr):
     """The handle used to leak, and its key then failed on every later tick."""
-    mirror, clock, _windows, _states = mirror_setup
+    mirror, clock, _source, _states = mirror_setup
     mirror.enable()
     openvr.overlay.fail_transform = TypeError("byref() argument must be a ctypes instance")
     mirror._tick()
@@ -276,6 +289,7 @@ def test_status_text_shows_upload_failures(live_tab, openvr):
     assert tr("VR mirror active (SteamVR overlay).") in live_tab._vr_status.text()
 
     openvr.overlay.fail_upload = RuntimeError("VROverlayError_RequestFailed")
+    live_tab._source.feed(real_snapshot(view_gear=4))  # a new picture to send
     mirror._tick()
     text = live_tab._vr_status.text()
     assert tr("VR mirror active (SteamVR overlay).") not in text

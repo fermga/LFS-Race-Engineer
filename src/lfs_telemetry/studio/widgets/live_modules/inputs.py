@@ -78,7 +78,7 @@ class RpmWindow(_LiveModuleWindow):
 
     def set_rpm_redline(self, rpm: float) -> None:
         self._redline = max(2000.0, float(rpm))
-        self.update()
+        self._invalidate()
 
     def _build_view(self) -> tuple[str, float]:
         """(readout, fraction of the redline)."""

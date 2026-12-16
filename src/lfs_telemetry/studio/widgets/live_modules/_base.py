@@ -27,6 +27,12 @@ A module only follows the snapshots while it is on screen: showing it
 registers it as a viewer of the source (which is what keeps the file
 being read) and takes the current snapshot; a hidden module ignores them.
 
+A window is repainted when what it shows changes, not with every
+snapshot: the view of the new snapshot is compared with the one on
+screen (the snapshot's ``ts`` is in no view, so it never counts). Each
+change of the picture also bumps :attr:`_LiveModuleWindow.content_revision`,
+which is how the VR mirror knows when a module has to be uploaded again.
+
 Painting helpers (``_scale_pt``, ``_paint_card``) keep every module
 visually consistent regardless of size.
 """
@@ -137,6 +143,12 @@ class _LiveModuleWindow(QWidget):
         self._source = source
         self._snap: dict[str, Any] = source.snapshot
         self._stale = source.is_stale
+        # (no data, view) as on screen; ``None`` until the first paint
+        # and after anything but the data changed the picture.
+        self._shown_state: tuple[bool, Any] | None = None
+        self._revision = 0
+        #: Times the window has been painted (diagnostics, tests).
+        self.paint_count = 0
         self._drag_offset: QPoint | None = None
         self._resizing = False
         self._default_size = size
@@ -301,7 +313,39 @@ class _LiveModuleWindow(QWidget):
         self._snap = snap
         # The source empties the snapshot when its data stop being live.
         self._stale = self._source.is_stale
+        self._ingest(snap)
+        self._refresh()
+
+    def _ingest(self, snap: dict[str, Any]) -> None:
+        """Hook for modules that keep state between snapshots (smoothing)."""
+
+    def _refresh(self) -> None:
+        """Repaint if what the window shows has changed.
+
+        Most snapshots change nothing a given module shows (the fuel
+        level, the gear, the flags), and a repaint of a translucent
+        top-level window is not free.
+        """
+        state = (self._stale, self._build_view())
+        if state != self._shown_state:
+            self._shown_state = state
+            self._revision += 1
+            self.update()
+
+    def _invalidate(self) -> None:
+        """The picture changed for a reason other than the data (a setting)."""
+        self._shown_state = None
+        self._revision += 1
         self.update()
+
+    @property
+    def content_revision(self) -> int:
+        """A number that changes whenever the picture of the window does."""
+        return self._revision
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._revision += 1  # Qt repaints by itself; the VR copy must follow
 
     @property
     def is_stale(self) -> bool:
@@ -323,14 +367,18 @@ class _LiveModuleWindow(QWidget):
         """Draw *view* (the result of :meth:`_build_view`) over the card."""
 
     def paintEvent(self, event) -> None:
+        if self._shown_state is None:
+            self._shown_state = (self._stale, self._build_view())
+        stale, view = self._shown_state
+        self.paint_count += 1
         p = QPainter(self)
         try:
             p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-            if self._stale:
+            if stale:
                 p.setOpacity(STALE_OPACITY)
             self._paint_card(p)
-            self._paint_content(p, self._build_view())
-            if self._stale:
+            self._paint_content(p, view)
+            if stale:
                 self._paint_no_data(p)
         finally:
             p.end()

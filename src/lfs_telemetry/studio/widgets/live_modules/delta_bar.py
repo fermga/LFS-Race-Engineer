@@ -55,7 +55,7 @@ class _CenteredBarWindow(_LiveModuleWindow):
         self._full_scale = float(full_scale)
         self._delta_smoothed: float | None = None
 
-    def _apply_snapshot(self, snap: dict[str, Any]) -> None:
+    def _ingest(self, snap: dict[str, Any]) -> None:
         raw = snap.get(self.KEY)
         if raw is None:
             # Reset so we don't carry a stale trend across laps/sessions.
@@ -67,7 +67,6 @@ class _CenteredBarWindow(_LiveModuleWindow):
             else:
                 a = self._DELTA_ALPHA
                 self._delta_smoothed = self._delta_smoothed + a * (x - self._delta_smoothed)
-        super()._apply_snapshot(snap)
 
     def _readout(self, value: float | None) -> str:
         """Text of the smoothed value (``None`` = no data)."""
@@ -157,7 +156,7 @@ class DeltaBarWindow(_CenteredBarWindow):
 
     def set_full_scale_ms(self, ms: int) -> None:
         self._full_scale = float(max(100, int(ms)))
-        self.update()
+        self._invalidate()
 
     def _readout(self, value: float | None) -> str:
         return "DELTA  --.-" if value is None else f"DELTA  {value / 1000.0:+.1f}"
@@ -200,7 +199,7 @@ class SpeedDeltaBarWindow(_CenteredBarWindow):
 
     def set_full_scale_kmh(self, kmh: float) -> None:
         self._full_scale = max(1.0, float(kmh))
-        self.update()
+        self._invalidate()
 
     def _readout(self, value: float | None) -> str:
         return "ΔV  --.- km/h" if value is None else f"ΔV  {value:+.1f} km/h"

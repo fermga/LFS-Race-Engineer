@@ -100,7 +100,7 @@ class RadarWindow(_LiveModuleWindow):
 
     def set_radar_scale(self, meters: float) -> None:
         self._radar_scale_m = max(5.0, float(meters))
-        self.update()
+        self._invalidate()
 
     def set_thresholds(
         self,
@@ -112,7 +112,7 @@ class RadarWindow(_LiveModuleWindow):
         self._red_m = float(red_m)
         self._yellow_m = float(yellow_m)
         self._white_m = float(white_m)
-        self.update()
+        self._invalidate()
 
     def _build_view(self) -> _RadarView:
         """(dots in range, warn left, warn right, rim ahead, rim behind).
@@ -140,7 +140,16 @@ class RadarWindow(_LiveModuleWindow):
                 outline = _OUTLINE_BEHIND
             else:
                 outline = _OUTLINE_NONE
-            dots.append((float(car.get("x", 0.0)), float(car.get("y", 0.0)), d, outline))
+            # 0.1 m is a third of a pixel at the default scale: smaller
+            # moves are not worth a repaint.
+            dots.append(
+                (
+                    round(float(car.get("x", 0.0)), 1),
+                    round(float(car.get("y", 0.0)), 1),
+                    round(d, 1),
+                    outline,
+                )
+            )
         warn_left, warn_right = side_warnings(cars)
         rim_ahead: float | None = None
         rim_behind: float | None = None
@@ -148,9 +157,9 @@ class RadarWindow(_LiveModuleWindow):
             ahead_d = traffic.get("ahead_gap_m")
             behind_d = traffic.get("behind_gap_m")
             if ahead_d is not None and ahead_d > 0:
-                rim_ahead = float(ahead_d)
+                rim_ahead = round(float(ahead_d), 1)
             if behind_d is not None and behind_d > 0:
-                rim_behind = float(behind_d)
+                rim_behind = round(float(behind_d), 1)
         return (tuple(dots), warn_left, warn_right, rim_ahead, rim_behind)
 
     def _proximity(self, distance_m: float) -> QColor:
