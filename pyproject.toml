@@ -175,11 +175,8 @@ module = [
     "lfs_telemetry.studio.widgets.workbook_tab",
     "lfs_telemetry.studio.workbooks",
     "lfs_telemetry.telemetry.calibrate",
-    "lfs_telemetry.telemetry.lap_slicer",
     "lfs_telemetry.telemetry.lap_summary",
-    "lfs_telemetry.telemetry.live_publisher",
     "lfs_telemetry.telemetry.protocol.insim",
-    "lfs_telemetry.telemetry.replay",
     "lfs_telemetry.telemetry.track.geom3d",
     "lfs_telemetry.telemetry.track.smx",
 ]
