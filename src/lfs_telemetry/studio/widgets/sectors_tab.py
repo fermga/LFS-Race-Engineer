@@ -2,15 +2,14 @@
 
 Mirrors :class:`StintTab` wiring: subscribes to ``laps_selected`` on the
 shared :class:`SignalBus` and, as each lap finishes loading, recomputes
-the sector decomposition via :func:`telemetry.sectors.lap_sectors`.
+the sector decomposition via :func:`telemetry.sectors.theoretical_best`.
 
 Sector boundaries source (in order of preference):
 
 1. InSim per-lap geometric splits (``insim_split_distances_m``), when
    more than half of the selected laps have the same number of them; the
    boundaries are the median over those laps.
-2. Uniform 3-equal sectors (``n_equal=3``), each lap split into thirds
-   of its own length.
+2. Uniform 3-equal sectors (``n_equal=3``): the lap split into thirds.
 
 The view shows:
 
@@ -21,15 +20,17 @@ The view shows:
 * a thin dashed line per sector marking the best time in that sector
   across the selection.
 
-The laps are listed and numbered as in the Stint tab
-(:func:`.stint_tab.stint_order`, :func:`.stint_tab.lap_numbers`), cut at
-the same boundaries (:func:`.stint_tab.shared_boundaries`) and ranked by
-the same rule (:func:`.stint_tab.sets_best_sectors`: only the sectors of
-flying laps compete for the best), so the theoretical best of this tab
-is the one of the Stint header. A lap that is not a flying one is shown
-with its times and named as such. A lap that does not cover every sector
-(a partial lap) is left out and named in the header: its shorter last
-sector would otherwise pass for the best one.
+Nothing about laps and sectors is decided here: the laps are listed and
+numbered as the stint has them (:class:`StintTelemetry`: its ``laps`` and
+``lap_indices``), cut at the boundaries most of them agree on
+(:func:`telemetry.sectors.shared_split_distances_m`), and the sector
+times and the best of each sector are those of the project's one
+computation of the theoretical best
+(:func:`telemetry.sectors.theoretical_best`: only the sectors of flying
+laps compete), which is also where the Stint header takes its figure
+from. A lap that is not a flying one is shown with its times and named
+as such. A lap that does not cover every sector (a partial lap) is left
+out and named in the header.
 """
 
 from __future__ import annotations
@@ -46,21 +47,14 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QPen
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
-from ...telemetry import LapTelemetry
-from ...telemetry.sectors import lap_sectors
+from ...telemetry import LapTelemetry, StintTelemetry
+from ...telemetry.sectors import shared_split_distances_m, theoretical_best
 from ..i18n import tr
 from ..models import LapLoader
 from ..signals import SignalBus
 from ..theme import MUTED_COLOR, PANEL_COLOR, TEXT_COLOR
 from ._format import format_finite
-from .stint_tab import (
-    lap_numbers,
-    selection_status_html,
-    sets_best_sectors,
-    shared_boundaries,
-    stint_order,
-    with_failures,
-)
+from .stint_tab import selection_status_html, with_failures
 
 LOG = logging.getLogger(__name__)
 
@@ -89,12 +83,12 @@ class SectorTable:
     Attributes
     ----------
     numbers:
-        The number each row's lap is shown with (see ``lap_numbers``).
+        The number each row's lap is shown with (``StintTelemetry.lap_indices``).
     times:
         Seconds, one row per lap and one column per sector.
     competing:
         One flag per row: whether the sectors of that lap compete for
-        the best (see ``sets_best_sectors``).
+        the best (only those of a flying lap do).
     best:
         Fastest time of each sector over the rows that compete; NaN when
         none does.
@@ -130,40 +124,42 @@ class SectorTable:
         ]
 
 
+def stint_view(laps: Sequence[LapTelemetry]) -> tuple[list[LapTelemetry], list[int]]:
+    """``laps`` in the order of the stint, and the number each is shown with.
+
+    As the Stint tab lists and numbers them. If no stint can be built
+    from them, they stay as given and are numbered from 1.
+    """
+    try:
+        stint = StintTelemetry.from_laps(laps)
+        return list(stint.laps), list(stint.lap_indices)
+    except Exception:
+        LOG.warning("the laps could not be put in stint order", exc_info=True)
+        return list(laps), list(range(1, len(laps) + 1))
+
+
 def sector_table(laps: Sequence[LapTelemetry]) -> SectorTable | None:
-    """Split ``laps`` (in stint order) into sectors; ``None`` when none can be split."""
-    boundaries = shared_boundaries(laps)
-    expected = len(boundaries) + 1 if boundaries else _UNIFORM_SECTORS
-    rows: list[list[float]] = []
-    kept: list[int] = []
-    competing: list[bool] = []
-    skipped: list[int] = []
-    for number, lap in zip(lap_numbers(laps), laps, strict=True):
-        try:
-            sectors = lap_sectors(lap, boundaries_m=boundaries, n_equal=_UNIFORM_SECTORS)
-        except Exception:
-            LOG.warning("lap %s could not be split into sectors", number, exc_info=True)
-            sectors = []
-        if len(sectors) != expected:
-            skipped.append(number)
-            continue
-        rows.append([sector.time_s for sector in sectors])
-        kept.append(number)
-        competing.append(sets_best_sectors(lap))
-    if not rows:
+    """Split ``laps`` into sectors, in stint order; ``None`` when none can be split."""
+    laps, numbers = stint_view(laps)
+    boundaries = shared_split_distances_m(laps)
+    try:
+        result = theoretical_best(laps, boundaries_m=boundaries, n_equal=_UNIFORM_SECTORS)
+    except Exception:
+        LOG.warning("the laps could not be split into sectors", exc_info=True)
+        result = None
+    if result is None:
         return None
-    times = np.array(rows, dtype=float)
-    # Best per sector across the laps that compete; NaN where none has a time.
-    pool = times[np.array(competing, dtype=bool)]
-    best = np.where(np.isfinite(pool), pool, np.inf).min(axis=0, initial=np.inf)
-    best[~np.isfinite(best)] = np.nan
+    # A lap whose file does not hold every sector has no row.
+    whole = np.isfinite(result.sector_times_s).all(axis=1)
+    if not whole.any():
+        return None
     return SectorTable(
-        numbers=kept,
-        times=times,
-        competing=competing,
-        best=best,
+        numbers=[number for number, kept in zip(numbers, whole, strict=True) if kept],
+        times=result.sector_times_s[whole],
+        competing=[bool(flag) for flag in result.took_part[whole]],
+        best=result.best_sector_s.copy(),
         from_insim=bool(boundaries),
-        skipped=skipped,
+        skipped=[number for number, kept in zip(numbers, whole, strict=True) if not kept],
     )
 
 
@@ -204,15 +200,6 @@ def sectors_summary_html(table: SectorTable) -> str:
             )
         )
     return "<br/>".join(lines)
-
-
-def _in_stint_order(laps: Sequence[LapTelemetry]) -> list[LapTelemetry]:
-    """``laps`` as the Stint tab lists them; as given if a stint cannot be built."""
-    try:
-        return stint_order(laps)
-    except Exception:
-        LOG.warning("the laps could not be put in stint order", exc_info=True)
-        return list(laps)
 
 
 class SectorsTab(QWidget):
@@ -326,7 +313,7 @@ class SectorsTab(QWidget):
                 selection_status_html(self._requested, self._loaded, self._failed)
             )
             return
-        table = sector_table(_in_stint_order(ordered))
+        table = sector_table(ordered)
         self._clear_plot()
         if table is None:
             self._summary.setText(
@@ -374,4 +361,4 @@ class SectorsTab(QWidget):
         self._plot.getViewBox().autoRange()
 
 
-__all__ = ["SectorTable", "SectorsTab", "sector_table", "sectors_summary_html", "shared_boundaries"]
+__all__ = ["SectorTable", "SectorsTab", "sector_table", "sectors_summary_html", "stint_view"]

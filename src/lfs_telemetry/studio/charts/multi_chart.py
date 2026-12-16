@@ -47,7 +47,7 @@ from PySide6.QtWidgets import QSizePolicy, QSplitter, QVBoxLayout, QWidget
 
 from ...telemetry import LapTelemetry, channel_info
 from ...telemetry.comparison import LapComparison
-from ...telemetry.sectors import insim_split_distances_m, sector_times_s
+from ...telemetry.sectors import insim_split_distances_m, theoretical_best
 from ..i18n import current_language, tr
 from ..theme import CURSOR_COLOR, GRID_COLOR, MUTED_COLOR, TEXT_COLOR, trace_color
 from .lap_arrays import LapArrayCache
@@ -807,11 +807,11 @@ class MultiChannelChart(QWidget):
     def _rebuild_theo_best_trace(self) -> None:
         """Stepped trace of theoretical-best cumulative gap vs ref lap.
 
-        For each sector boundary we take the *best* sector time across
-        all loaded laps (excluding race-start laps) and accumulate the
-        gap against the reference lap's sector times. Drawn as a step
-        curve so a sub-second improvement at a single sector is
-        instantly visible.
+        The best time of each sector across the loaded laps
+        (:func:`telemetry.sectors.theoretical_best`, cut at the splits of
+        the reference lap), accumulated against the reference lap's own
+        sector times. Drawn as a step curve so a sub-second improvement
+        at a single sector is instantly visible.
         """
         row = self._delta_row
         if row is None or len(self._laps) < 2:
@@ -822,35 +822,21 @@ class MultiChannelChart(QWidget):
         total_d = self._ref_total_distance()
         if total_d <= splits[-1]:
             return
-        boundaries: list[float] = list(splits)
-        # sector_times_s uses (n+1) sectors for n boundaries.
+        # The project's one computation of the theoretical best. The
+        # reference lap takes part whatever it is: the line shows what it
+        # loses to the best sectors, its own included.
+        include = [index == 0 or bool(lap.is_flying) for index, lap in enumerate(self._laps)]
         try:
-            ref_times = sector_times_s(
-                self._laps[0],
-                boundaries_m=boundaries,
-            )
+            best = theoretical_best(self._laps, boundaries_m=splits, include=include)
         except Exception:
             return
-        if len(ref_times) != len(boundaries) + 1:
+        if best is None or best.n_sectors != len(splits) + 1:
+            return
+        cum_gap = best.gap_to(0)[1:]
+        if not np.isfinite(cum_gap).all():
             return  # the reference lap does not cover every sector
-        per_sector_min = list(ref_times)
-        for lap in self._laps:
-            if getattr(lap, "is_race_start", False):
-                continue
-            try:
-                times = sector_times_s(lap, boundaries_m=boundaries)
-            except Exception:
-                continue
-            if len(times) != len(per_sector_min):
-                continue
-            for i, t in enumerate(times):
-                if np.isfinite(t) and t < per_sector_min[i]:
-                    per_sector_min[i] = float(t)
-        # Cumulative gap vs reference, evaluated at each sector end.
-        sector_ends = [*boundaries, total_d]
-        cum_gap = np.cumsum(
-            np.array(per_sector_min, dtype=float) - np.array(ref_times, dtype=float)
-        )
+        # The gap is known at the end of each sector.
+        sector_ends = [*splits, total_d]
         # Build a step curve starting at (0, 0).
         xs = np.concatenate(([0.0], np.asarray(sector_ends, dtype=float)))
         ys = np.concatenate(([0.0], cum_gap))

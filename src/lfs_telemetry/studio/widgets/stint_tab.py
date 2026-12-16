@@ -27,10 +27,8 @@ from __future__ import annotations
 
 import contextlib
 import html
-import itertools
 import logging
 import math
-from collections import Counter
 from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -43,7 +41,7 @@ from PySide6.QtGui import QPen
 from PySide6.QtWidgets import QLabel, QScrollArea, QVBoxLayout, QWidget
 
 from ...telemetry import LapTelemetry, StintTelemetry
-from ...telemetry.sectors import insim_split_distances_m
+from ...telemetry.sectors import shared_split_distances_m
 from ..i18n import tr
 from ..models import LapLoader
 from ..signals import SignalBus
@@ -95,76 +93,6 @@ def _number(value: object) -> float | None:
         return None
     number = float(value)
     return number if math.isfinite(number) else None
-
-
-def _own_lap_number(lap: LapTelemetry) -> int | None:
-    """The lap's number in its session, when its summary carries one."""
-    value = lap.summary.get("lap_index")
-    if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
-        return None
-    return int(value) if int(value) >= 0 else None
-
-
-def stint_order(laps: Sequence[LapTelemetry]) -> list[LapTelemetry]:
-    """``laps`` in the order the stint table has them.
-
-    The Stint tab shows its laps in that order, whatever the order they
-    were selected in; a tab that shows the same laps asks here, so both
-    list them alike.
-    """
-    return list(StintTelemetry.from_laps(laps).laps)
-
-
-def lap_numbers(laps: Sequence[LapTelemetry]) -> list[int]:
-    """The number each lap is shown with ("L3"); ``laps`` in stint order.
-
-    The rule of the stint table, so a lap has one number wherever it is
-    shown: its own number in its session (``summary["lap_index"]``) when
-    every lap has one and the numbers grow along the list, as those of
-    the laps of one session do. In any other case (laps without a number,
-    laps of several sessions) each lap gets its place in the list, from
-    1, so two laps never share a label.
-    """
-    own = [_own_lap_number(lap) for lap in laps]
-    numbered = [number for number in own if number is not None]
-    if len(numbered) == len(own) and all(b > a for a, b in itertools.pairwise(numbered)):
-        return numbered
-    return list(range(1, len(laps) + 1))
-
-
-def shared_boundaries(laps: Sequence[LapTelemetry]) -> list[float] | None:
-    """Sector boundaries (m from the line) common to ``laps``, if they have any.
-
-    The laps vote with their InSim split distances: the boundaries are
-    the median over the laps that have the most common number of splits,
-    provided those laps are more than half of the selection. A lap cut
-    short (fewer splits) therefore does not decide for the others.
-    ``None`` means "no usable splits": the caller falls back to equal
-    sectors. The Stint and Sectors tabs both cut the laps here, so the
-    theoretical best is the same figure in the two.
-    """
-    per_lap = [splits for splits in (insim_split_distances_m(lap) for lap in laps) if splits]
-    if not per_lap:
-        return None
-    count, _votes = Counter(len(splits) for splits in per_lap).most_common(1)[0]
-    agreeing = [splits for splits in per_lap if len(splits) == count]
-    if 2 * len(agreeing) <= len(laps):
-        return None
-    return [float(x) for x in np.median(np.array(agreeing, dtype=float), axis=0)]
-
-
-def sets_best_sectors(lap: LapTelemetry) -> bool:
-    """Whether the sectors of ``lap`` compete for the best of each sector.
-
-    Only those of a flying lap do, which is the rule of the stint's
-    theoretical best: a launch from the grid is not comparable. A lap
-    that says itself whether it is a flying one (``is_flying``) is
-    believed; otherwise it is, unless it is a race start.
-    """
-    flying = getattr(lap, "is_flying", None)
-    if isinstance(flying, (bool, np.bool_)):
-        return bool(flying)
-    return not bool(getattr(lap, "is_race_start", False))
 
 
 def damper_rms_mm_s(lap: LapTelemetry) -> dict[str, float]:
@@ -251,7 +179,7 @@ def _theoretical_best_text(stint: StintTelemetry) -> str:
     try:
         # Over the sectors the Sectors tab shows (the track's splits when
         # the laps have them), so the two tabs give the same figure.
-        best = stint.theoretical_best_lap(boundaries_m=shared_boundaries(stint.laps))
+        best = stint.theoretical_best_lap(boundaries_m=shared_split_distances_m(stint.laps))
     except Exception:
         LOG.warning("theoretical best lap could not be computed", exc_info=True)
         return ""
@@ -626,7 +554,7 @@ class StintTab(QWidget):
         try:
             stint = StintTelemetry.from_laps(ordered)
             df = stint.per_lap
-            numbers = lap_numbers(stint.laps)
+            numbers = stint.lap_indices
             header = stint_summary_html(stint, numbers)
         except Exception as exc:
             LOG.warning("the stint could not be built", exc_info=True)
@@ -824,11 +752,7 @@ __all__ = [
     "StintTab",
     "damper_rms_mm_s",
     "failed_laps_html",
-    "lap_numbers",
     "selection_status_html",
-    "sets_best_sectors",
-    "shared_boundaries",
-    "stint_order",
     "stint_summary_html",
     "with_failures",
 ]

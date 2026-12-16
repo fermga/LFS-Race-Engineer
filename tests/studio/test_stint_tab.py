@@ -20,11 +20,11 @@ from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.theme import trace_color
+from lfs_telemetry.studio.widgets import sectors_tab
 from lfs_telemetry.studio.widgets.sectors_tab import sector_table
 from lfs_telemetry.studio.widgets.stint_tab import (
     StintTab,
     damper_rms_mm_s,
-    lap_numbers,
     stint_summary_html,
 )
 from lfs_telemetry.telemetry import StintTelemetry
@@ -339,36 +339,6 @@ def test_a_new_selection_does_not_keep_the_previous_charts(studio, three_laps):
 # ---------------------------------------------------------------------------
 
 
-def test_laps_are_numbered_by_position_when_they_carry_no_number():
-    plain = [analysis_lap(f"{name}.csv") for name in "xyz"]
-    for lap in plain:
-        lap.summary.pop("lap_index", None)  # today's laps have none; be explicit
-
-    assert lap_numbers(plain) == [1, 2, 3]
-    assert lap_numbers([]) == []
-
-
-def _numbered(*numbers):
-    laps = [analysis_lap(f"{name}.csv") for name in "xyz"[: len(numbers)]]
-    for lap, number in zip(laps, numbers, strict=True):
-        lap.summary["lap_index"] = number
-    return laps
-
-
-def test_laps_keep_their_own_number_when_the_numbers_grow_along_the_stint():
-    assert lap_numbers(_numbered(3, 4, 7)) == [3, 4, 7]
-    # The first lap of a session is "lap00" in its file name.
-    assert lap_numbers(_numbered(0, 1)) == [0, 1]
-
-    # Two laps called "lap 3" (two sessions): places tell them apart.
-    assert lap_numbers(_numbered(3, 3, 7)) == [1, 2, 3]
-    # Laps of two sessions, each with its own count: lap 2 of the second
-    # one was not driven before lap 5 of the first.
-    assert lap_numbers(_numbered(5, 6, 2)) == [1, 2, 3]
-    # A lap without a number among numbered ones: places again.
-    assert lap_numbers(_numbered(3, None, 7)) == [1, 2, 3]
-
-
 @pytest.mark.parametrize(
     "names",
     [
@@ -379,17 +349,22 @@ def test_laps_keep_their_own_number_when_the_numbers_grow_along_the_stint():
 )
 def test_the_tabs_number_the_laps_as_the_stint_table_does(names):
     # Whatever the stint table takes its lap numbers from (the place in the
-    # stint, or the number in the file name), a lap is "L<that number>".
-    stint = StintTelemetry.from_laps([analysis_lap(name) for name in names])
+    # stint, or the number in the file name), a lap is "L<that number>" in
+    # both tabs. The rule itself is the stint's (tests/test_stint.py).
+    laps = [analysis_lap(name) for name in names]
+    stint = StintTelemetry.from_laps(laps)
+    in_the_table = [int(index) for index in stint.per_lap["lap_index"]]
 
-    assert lap_numbers(stint.laps) == [int(index) for index in stint.per_lap["lap_index"]]
+    assert stint.lap_indices == in_the_table
+    assert sectors_tab.stint_view(laps) == (stint.laps, in_the_table)
+    table = sectors_tab.sector_table(laps)
+    assert table is not None and table.numbers == in_the_table
 
 
 def test_the_charts_use_the_lap_numbers(studio):
     tab, bus, loader = studio
-    laps = [analysis_lap("x.csv"), analysis_lap("y.csv", pit_stop=True)]
-    for lap, number in zip(laps, (3, 7), strict=True):
-        lap.summary["lap_index"] = number
+    # The number of a lap in its session is the one in its file name.
+    laps = [analysis_lap("run_lap03.csv"), analysis_lap("run_lap07.csv", pit_stop=True)]
 
     deliver_laps(bus, loader, laps)
 

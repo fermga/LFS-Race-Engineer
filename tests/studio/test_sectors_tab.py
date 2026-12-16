@@ -20,12 +20,8 @@ from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.widgets import sectors_tab
-from lfs_telemetry.studio.widgets.sectors_tab import (
-    SectorsTab,
-    sector_table,
-    shared_boundaries,
-)
-from lfs_telemetry.studio.widgets.stint_tab import sets_best_sectors
+from lfs_telemetry.studio.widgets.sectors_tab import SectorsTab, sector_table
+from lfs_telemetry.telemetry.sectors import shared_split_distances_m
 from tests.studio._tab_fixtures import analysis_lap, bars_of
 from tests.studio._workbook_fixtures import FakeLoader, deliver_laps, dispose
 
@@ -117,9 +113,11 @@ def test_the_bars_are_the_sector_times(studio, three_laps):
 
 def test_laps_with_their_own_number_show_it(studio):
     tab, bus, loader = studio
-    laps = [analysis_lap("x.csv"), analysis_lap("y.csv", sector_times_s=(19.0, 20.0, 20.0))]
-    for lap, number in zip(laps, (3, 7), strict=True):
-        lap.summary["lap_index"] = number
+    # The number of a lap in its session is the one in its file name.
+    laps = [
+        analysis_lap("run_lap03.csv"),
+        analysis_lap("run_lap07.csv", sector_times_s=(19.0, 20.0, 20.0)),
+    ]
 
     deliver_laps(bus, loader, laps)
 
@@ -136,7 +134,7 @@ def test_a_partial_lap_is_left_out_and_named(studio, three_laps):
     )
     laps = [three_laps[0], partial, three_laps[1], three_laps[2]]
 
-    assert shared_boundaries(laps) == pytest.approx([1000.0, 2000.0])
+    assert shared_split_distances_m(laps) == pytest.approx([1000.0, 2000.0])
     deliver_laps(bus, loader, laps)
 
     table = sector_table(laps)
@@ -156,7 +154,7 @@ def test_without_splits_every_lap_is_cut_in_three(studio):
         analysis_lap("a.csv", sector_times_s=(20.0, 20.0, 20.0), with_splits=False),
         analysis_lap("b.csv", sector_times_s=(19.0, 21.0, 20.5), with_splits=False),
     ]
-    assert shared_boundaries(laps) is None
+    assert shared_split_distances_m(laps) is None
 
     deliver_laps(bus, loader, laps)
 
@@ -206,7 +204,7 @@ def test_a_lap_from_the_grid_sets_no_best_sector(studio, three_laps):
     tab, bus, loader = studio
     # Its second sector is the quickest of all four laps.
     grid = analysis_lap("0_grid.csv", sector_times_s=(25.0, 18.0, 20.25), standing_start=True)
-    assert grid.is_race_start and not sets_best_sectors(grid)
+    assert grid.is_race_start and not grid.is_flying
     laps = [grid, *three_laps]
 
     deliver_laps(bus, loader, laps)
@@ -263,7 +261,7 @@ def test_a_lap_that_says_it_is_not_a_flying_lap_is_believed(three_laps, monkeypa
 def test_the_laps_are_listed_in_the_order_of_the_stint(studio, three_laps, monkeypatch):
     tab, bus, loader = studio
     # A stint that puts the laps in another order than the selection.
-    monkeypatch.setattr(sectors_tab, "stint_order", lambda laps: list(reversed(laps)))
+    monkeypatch.setattr(sectors_tab, "stint_view", lambda laps: (list(reversed(laps)), [1, 2, 3]))
 
     deliver_laps(bus, loader, three_laps)
 
@@ -282,7 +280,7 @@ def test_laps_that_make_no_stint_are_still_shown(studio, three_laps, monkeypatch
     def refuse(_laps):
         raise ValueError("no stint from these laps")
 
-    monkeypatch.setattr(sectors_tab, "stint_order", refuse)
+    monkeypatch.setattr(sectors_tab.StintTelemetry, "from_laps", refuse)
 
     deliver_laps(bus, loader, three_laps)
 
