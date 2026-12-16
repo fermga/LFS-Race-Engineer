@@ -368,6 +368,13 @@ _ES: dict[str, str] = {
     "its last position and opacity.": "Inicia una captura y luego marca los m\u00f3dulos que "
     "quieras. Cada ventana es sin bordes, se mantiene encima y "
     "recuerda su \u00faltima posici\u00f3n y opacidad.",
+    "SteamVR closed: the VR mirror was turned off. "
+    "Tick the box again when SteamVR is running.": "SteamVR se ha cerrado: el espejo de VR se ha "
+    "desactivado. Vuelve a marcar la casilla cuando SteamVR est\u00e9 en marcha.",
+    "VR mirror stopped, SteamVR keeps refusing the overlays: ": "Espejo de VR detenido, "
+    "SteamVR sigue rechazando los overlays: ",
+    "VR mirror: SteamVR is refusing the overlays, retrying: ": "Espejo de VR: SteamVR "
+    "rechaza los overlays, reintentando: ",
     # --- Channels dock ------------------------------------------------
     "Clear all": "Limpiar todo",
     "Defaults": "Por defecto",

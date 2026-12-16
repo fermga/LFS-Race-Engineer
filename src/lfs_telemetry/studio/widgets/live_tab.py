@@ -34,6 +34,7 @@ from ...lfs_paths import settings as app_settings
 from ..i18n import tr
 from ..signals import SignalBus
 from ..vr import VrMirror
+from ..vr.vr_mirror import REASON_QUIT, STATE_FAILING, STATE_STOPPED
 from .live_data_source import LiveDataSource
 from .live_modules import (
     DeltaBarWindow,
@@ -424,27 +425,52 @@ class LiveTab(QWidget):
                     provider=lambda: dict(self._widgets),
                     parent=self,
                 )
+                self._vr_mirror.state_changed.connect(self._on_vr_state_changed)
             ok = self._vr_mirror.enable()
             if ok:
                 self._vr_status.setText(self._compose_vr_status_text())
                 self._vr_status_timer.start()
             else:
                 self._vr_status_timer.stop()
-                err = (
-                    self._vr_mirror._sink.init_error
-                    if self._vr_mirror._sink is not None
-                    else "unavailable"
-                )
-                self._vr_status.setText(tr("VR mirror unavailable: ") + str(err or ""))
+                err = self._vr_mirror.init_error or "unavailable"
+                self._vr_status.setText(tr("VR mirror unavailable: ") + str(err))
                 # Bounce the checkbox back so the UI matches reality.
-                self._vr_enable.blockSignals(True)
-                self._vr_enable.setChecked(False)
-                self._vr_enable.blockSignals(False)
+                self._set_vr_checkbox(False)
         else:
             self._vr_status_timer.stop()
             if self._vr_mirror is not None:
                 self._vr_mirror.disable()
             self._vr_status.setText("")
+
+    def _set_vr_checkbox(self, on: bool) -> None:
+        """Set the VR checkbox without running the toggle handler."""
+        self._vr_enable.blockSignals(True)
+        self._vr_enable.setChecked(on)
+        self._vr_enable.blockSignals(False)
+
+    def _on_vr_state_changed(self, state: str) -> None:
+        """Show at once what the mirror reports, above all when it stops."""
+        mirror = self._vr_mirror
+        if mirror is None:
+            return
+        if state == STATE_STOPPED:
+            # The mirror gave up by itself (SteamVR closed, or it keeps
+            # refusing the overlays): the box must not stay ticked over a
+            # mirror that is no longer running.
+            self._vr_status_timer.stop()
+            self._set_vr_checkbox(False)
+            if mirror.stop_reason == REASON_QUIT:
+                text = tr(
+                    "SteamVR closed: the VR mirror was turned off. "
+                    "Tick the box again when SteamVR is running."
+                )
+            else:
+                text = tr("VR mirror stopped, SteamVR keeps refusing the overlays: ") + str(
+                    mirror.last_error or ""
+                )
+            self._vr_status.setText(text)
+        elif mirror.is_enabled:
+            self._vr_status.setText(self._compose_vr_status_text())
 
     def _refresh_vr_status(self) -> None:
         """Live-update the VR status label while the mirror is enabled.
@@ -470,10 +496,17 @@ class LiveTab(QWidget):
         * the LFS ``cfg.txt`` VR-mode setting when LFS is configured
           for OpenVR/Oculus but isn't focused yet.
         """
-        lines: list[str] = [tr("VR mirror active (SteamVR overlay).")]
+        mirror = self._vr_mirror
+        if mirror is not None and mirror.state == STATE_FAILING:
+            # Not "active": the overlays are not reaching the headset.
+            lines: list[str] = [
+                tr("VR mirror: SteamVR is refusing the overlays, retrying: ")
+                + str(mirror.last_error or "")
+            ]
+        else:
+            lines = [tr("VR mirror active (SteamVR overlay).")]
 
-        sink = self._vr_mirror._sink if self._vr_mirror else None
-        status = sink.runtime_status() if sink is not None else None
+        status = mirror.runtime_status() if mirror is not None else None
 
         if status is not None:
             if status.hmd_connected:
@@ -674,7 +707,13 @@ class LiveTab(QWidget):
     # Cleanup
     # ------------------------------------------------------------------
 
-    def closeEvent(self, event) -> None:
+    def shutdown(self) -> None:
+        """Stop the timers, release the VR session and close the modules.
+
+        The main window calls this when it closes: a tab page is a child
+        widget and never receives a close event of its own. Safe to call
+        more than once.
+        """
         self._timer.stop()
         self._vr_status_timer.stop()
         if self._vr_mirror is not None:
@@ -684,6 +723,9 @@ class LiveTab(QWidget):
         for w in self._widgets.values():
             if w is not None:
                 w.close()
+
+    def closeEvent(self, event) -> None:
+        self.shutdown()
         super().closeEvent(event)
 
 

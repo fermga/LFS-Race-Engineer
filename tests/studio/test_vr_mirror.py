@@ -2,7 +2,8 @@
 
 Verifies that the mirror cleanly reports unavailability when ``openvr``
 is missing, and that enable/disable are safe no-ops in that case. The
-real upload tick is exercised manually with a live SteamVR session.
+upload tick is covered in ``test_live_shutdown.py`` with a fake
+``openvr`` module.
 """
 
 from __future__ import annotations
@@ -25,14 +26,16 @@ def qapp():
 
 @pytest.fixture()
 def no_openvr(monkeypatch, qapp):
-    """Make ``import openvr`` fail and reload the sink module."""
+    """Make ``import openvr`` fail, as on a machine without the package.
+
+    The sink imports ``openvr`` when it is built, not when its module is
+    loaded, so nothing needs reloading (reloading left two copies of
+    every class in the process).
+    """
     monkeypatch.setitem(sys.modules, "openvr", None)
-    import importlib
+    from lfs_telemetry.studio.vr import vr_mirror
 
-    from lfs_telemetry.studio.vr import openvr_overlay, vr_mirror
-
-    importlib.reload(openvr_overlay)
-    return importlib.reload(vr_mirror)
+    return vr_mirror
 
 
 def test_mirror_enable_returns_false_without_openvr(no_openvr):

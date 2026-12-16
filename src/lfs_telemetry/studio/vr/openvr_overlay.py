@@ -20,6 +20,10 @@ Design rules (kept deliberately small):
   reason, sets ``available=False``, and the rest of the studio keeps
   working. We never crash the main app because the user doesn't have
   a headset on.
+* **Failures are reported, not swallowed**: a call that fails after
+  init returns ``False`` and leaves the reason in ``last_error``, so
+  the orchestrator can back off and tell the user; ``poll_quit`` says
+  when SteamVR is closing, which is when the session must be released.
 * **Windows-only** in practice (matches the rest of this project's
   shipping target). The ``vr`` extra in ``pyproject.toml`` already
   guards the dep with ``sys_platform == 'win32'``.
@@ -182,20 +186,28 @@ class OpenVROverlaySink:
         self._vr_overlay: Any | None = None
         self._initialized = False
         self._init_error: str | None = None
+        self._last_error: str | None = None
         self._entries: dict[str, _OverlayEntry] = {}
 
         if self._openvr is None:
             self._init_error = "openvr package not installed"
             return
 
+        session_open = False
         try:
             self._openvr.init(self._openvr.VRApplication_Overlay)
+            session_open = True
             self._vr_overlay = self._openvr.VROverlay()
             self._initialized = True
             log.info("OpenVR overlay sink initialized")
-        except Exception as exc:  # pragma: no cover - runtime only
+        except Exception as exc:
             self._init_error = f"{type(exc).__name__}: {exc}"
             log.info("OpenVR init failed: %s", self._init_error)
+            if session_open:
+                # init() succeeded and the next step did not: without this
+                # the session would stay open with nobody left to close it.
+                with contextlib.suppress(Exception):
+                    self._openvr.shutdown()
             self._openvr = None
             self._vr_overlay = None
 
@@ -209,6 +221,18 @@ class OpenVROverlaySink:
     @property
     def init_error(self) -> str | None:
         return self._init_error
+
+    @property
+    def last_error(self) -> str | None:
+        """Why the most recent overlay call failed (``None`` after a success)."""
+        return self._last_error
+
+    def _failed(self, what: str, exc: BaseException) -> None:
+        """Record a failed call; log it once per run of identical failures."""
+        error = f"{what}: {type(exc).__name__}: {exc}"
+        if error != self._last_error:
+            log.warning("VR overlay call failed (%s)", error)
+        self._last_error = error
 
     # ----- Internal helpers -------------------------------------------
 
@@ -247,6 +271,7 @@ class OpenVROverlaySink:
         with self._lock:
             if module_id in self._entries:
                 return True
+            handle = None
             try:
                 key = f"{self.APP_KEY}.{module_id}"
                 friendly = f"LFS RE — {module_id}"
@@ -272,12 +297,13 @@ class OpenVROverlaySink:
                 )
                 log.info("Created VR overlay '%s' (handle=%s)", key, handle)
                 return True
-            except Exception as exc:  # pragma: no cover - runtime
-                log.warning(
-                    "Failed to create VR overlay for %s: %s",
-                    module_id,
-                    exc,
-                )
+            except Exception as exc:
+                self._failed(f"create overlay {module_id}", exc)
+                if handle is not None:
+                    # Created but not placed: destroy it, or the key stays
+                    # taken and every later attempt fails for good.
+                    with contextlib.suppress(Exception):
+                        self._vr_overlay.destroyOverlay(handle)
                 return False
 
     def destroy_overlay(self, module_id: str) -> None:
@@ -345,9 +371,10 @@ class OpenVROverlaySink:
                 if not entry.visible:
                     self._vr_overlay.showOverlay(entry.handle)
                     entry.visible = True
+                self._last_error = None
                 return True
-            except Exception as exc:  # pragma: no cover - runtime
-                log.debug("setOverlayRaw(%s) failed: %s", module_id, exc)
+            except Exception as exc:
+                self._failed(f"upload {module_id}", exc)
                 return False
 
     # ----- Visibility --------------------------------------------------
@@ -367,6 +394,39 @@ class OpenVROverlaySink:
                 entry.visible = visible
             except Exception as exc:  # pragma: no cover - runtime
                 log.debug("set_visible(%s) failed: %s", module_id, exc)
+
+    # ----- Runtime events ----------------------------------------------
+
+    def poll_quit(self) -> bool:
+        """Drain SteamVR's event queue; ``True`` when it asks us to quit.
+
+        SteamVR sends ``VREvent_Quit`` when it is closing. An application
+        that neither answers nor releases its session keeps calling into
+        a runtime that is going away (every upload then fails, for ever)
+        and may be killed by it. The caller must :meth:`shutdown` the
+        sink when this returns ``True``.
+        """
+        if not self.available or self._openvr is None:
+            return False
+        quit_type = getattr(self._openvr, "VREvent_Quit", None)
+        if quit_type is None:
+            return False
+        with self._lock:
+            try:
+                vrsys = self._openvr.VRSystem()
+                event = self._openvr.VREvent_t()
+                quitting = False
+                while vrsys.pollNextEvent(event):
+                    if event.eventType == quit_type:
+                        quitting = True
+                if quitting:
+                    log.info("SteamVR is quitting")
+                    with contextlib.suppress(Exception):
+                        vrsys.acknowledgeQuit_Exiting()
+                return quitting
+            except Exception as exc:
+                self._failed("poll events", exc)
+                return False
 
     # ----- Runtime introspection --------------------------------------
 

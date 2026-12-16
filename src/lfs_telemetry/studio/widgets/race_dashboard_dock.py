@@ -443,10 +443,19 @@ class RaceDashboardDock(QWidget):
     # Cleanup
     # ------------------------------------------------------------------
 
-    def closeEvent(self, event) -> None:
+    def shutdown(self) -> None:
+        """Stop the timers and the reader of ``live.json``.
+
+        The main window calls this when it closes: the content of a dock
+        is a child widget and never receives a close event of its own.
+        Safe to call more than once.
+        """
         self._avg_timer.stop()
         self._timer.stop()
         self._source.stop()
+
+    def closeEvent(self, event) -> None:
+        self.shutdown()
         super().closeEvent(event)
 
 

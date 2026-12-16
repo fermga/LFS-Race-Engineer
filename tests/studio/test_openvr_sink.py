@@ -19,14 +19,12 @@ import pytest
 @pytest.fixture()
 def no_openvr(monkeypatch):
     """Ensure ``import openvr`` fails inside the sink."""
-    # Hide any real openvr import.
+    # Hide any real openvr import. The sink imports it when it is built,
+    # so the module itself does not need reloading.
     monkeypatch.setitem(sys.modules, "openvr", None)
-    # Reload the module so the lazy importer re-runs with openvr blocked.
-    import importlib
-
     from lfs_telemetry.studio.vr import openvr_overlay
 
-    return importlib.reload(openvr_overlay)
+    return openvr_overlay
 
 
 def test_sink_reports_unavailable_without_openvr(no_openvr):
@@ -119,6 +117,7 @@ def _make_live_sink(openvr_mod, fake_overlay):
     sink._vr_overlay = fake_overlay
     sink._initialized = True
     sink._init_error = None
+    sink._last_error = None
     sink._entries = {}
     return sink
 
