@@ -33,6 +33,7 @@ _GROUP_ES_FALLBACK: dict[str, str] = {
 _LABEL_ES_FALLBACK: dict[str, str] = {
     # --- Vehicle / Engine ---
     "Speed": "Velocidad",
+    "Ground speed": "Velocidad sobre el suelo",
     "RPM": "RPM",
     "Gear": "Marcha",
     "Fuel": "Combustible",
@@ -125,7 +126,12 @@ _LABEL_ES_FALLBACK: dict[str, str] = {
     "Susp. speed": "Velocidad susp.",
 }
 _DESCRIPTION_ES_FALLBACK: dict[str, str] = {
-    "Wheel-derived speed": "Velocidad derivada de ruedas",
+    "Speedometer (from wheel rotation): drops under lock-up, overshoots under wheelspin": (
+        "Velocímetro (según el giro de las ruedas): cae al bloquear, se dispara al patinar"
+    ),
+    "Speed over the ground: magnitude of the OutSim velocity vector": (
+        "Velocidad sobre el suelo: módulo del vector velocidad de OutSim"
+    ),
     "Engine speed": "Régimen del motor",
     "Throttle pedal (0..1)": "Pedal de acelerador (0..1)",
     "Brake pedal (0..1)": "Pedal de freno (0..1)",
@@ -151,12 +157,21 @@ _DESCRIPTION_ES_FALLBACK: dict[str, str] = {
 _INTERP_BY_COLUMN_ES: dict[str, str] = {
     # -------- Vehículo / Motor (OutGauge + OutSim) --------
     "speed_ms": (
-        "Velocidad longitudinal sobre el suelo (m/s) desde OutGauge."
-        " Superpón dos vueltas en la misma curva: la que conserva más"
-        " velocidad en el ápice suele ser la mejor trazada. Caídas"
-        " bruscas indican frenada, bloqueo o pérdida de tracción; las"
-        " mesetas planas largas marcan tramos limitados por aero/drag"
-        " más que por agarre."
+        "Lo que marca el velocímetro (m/s), desde OutGauge. LFS lo"
+        " calcula con el giro de las ruedas, no con el movimiento del"
+        " coche: cae hacia cero cuando las ruedas se bloquean al frenar"
+        " y salta por encima de la velocidad real cuando patinan. Úsalo"
+        " para detectar justo esos episodios; para comparar velocidades"
+        " entre vueltas usa ground_speed_ms."
+    ),
+    "ground_speed_ms": (
+        "Velocidad real del coche sobre el suelo (m/s): el módulo del"
+        " vector velocidad de OutSim. Superpón dos vueltas en la misma"
+        " curva: la que conserva más velocidad en el ápice suele ser la"
+        " mejor trazada. Caídas bruscas indican frenada; las mesetas"
+        " planas largas marcan tramos limitados por aero/drag más que"
+        " por agarre. Una diferencia con speed_ms significa ruedas"
+        " bloqueadas (velocímetro bajo) o patinando (velocímetro alto)."
     ),
     "rpm": (
         "Régimen del motor (rev/min) desde OutGauge. Trazas planas"
@@ -489,7 +504,8 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
     "brake_power_w": (
         "Potencia mecánica instantánea hacia los frenos (W) mientras"
         " el pedal está pisado: |suma de fuerzas longitudinales| ×"
-        " velocidad. Integrada por vuelta o por zona de frenada da"
+        " velocidad sobre el suelo. Integrada por vuelta o por zona de"
+        " frenada da"
         " un proxy fiable de calor y desgaste de pastillas, y"
         " muestra dónde hay que ajustar reparto o refrigeración."
     ),
@@ -503,7 +519,8 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
     ),
     "coasting": (
         "Bandera booleana: throttle < 0,05 ∧ brake < 0,05 ∧"
-        " velocidad > 3 m/s. Marca las fases de rodadura libre /"
+        " velocidad sobre el suelo > 3 m/s. Marca las fases de rodadura"
+        " libre /"
         " lift-off en media curva — útil para estudiar la técnica"
         " de sobreviraje por levantar el pie y para cuantificar"
         " cuánta vuelta se pasa sin frenar ni acelerar."
@@ -834,6 +851,13 @@ _INTERP_BY_GROUP_ES: dict[str, str] = {
 }
 _FOCUS_BY_COLUMN_ES: dict[str, tuple[str, str]] = {
     "speed_ms": (
+        "Ingeniero: compáralo con ground_speed_ms para localizar bloqueos"
+        " (velocímetro bajo) y patinaje (velocímetro alto) antes de tocar"
+        " el reparto de frenada o el diferencial.",
+        "Piloto: un velocímetro que se hunde al frenar es una rueda"
+        " bloqueada; uno que salta a la salida es patinaje.",
+    ),
+    "ground_speed_ms": (
         "Ingeniero: compara velocidad mínima y de salida por vuelta y"
         " sector para separar pérdidas por trazada y por potencia.",
         "Piloto: prioriza conservar velocidad de entrada sin retrasar"

@@ -131,7 +131,20 @@ class ChannelInfo:
 # (column, label, units, group, description)
 _BASE: tuple[tuple[str, str, str, str, str], ...] = (
     # --- Vehicle (chassis) ---
-    ("speed_ms", "Speed", "m/s", "Vehicle", "Wheel-derived speed"),
+    (
+        "speed_ms",
+        "Speed",
+        "m/s",
+        "Vehicle",
+        "Speedometer (from wheel rotation): drops under lock-up, overshoots under wheelspin",
+    ),
+    (
+        "ground_speed_ms",
+        "Ground speed",
+        "m/s",
+        "Vehicle",
+        "Speed over the ground: magnitude of the OutSim velocity vector",
+    ),
     ("rpm", "RPM", "rpm", "Engine", "Engine speed"),
     ("gear_lfs", "Gear", "", "Engine", "Canonical LFS gear (-1=R, 0=N, 1..N=forward)"),
     ("fuel", "Fuel", "frac", "Engine", "Fuel level (0..1)"),
@@ -254,7 +267,7 @@ _BASE: tuple[tuple[str, str, str, str, str], ...] = (
         "Brake power",
         "W",
         "Derived",
-        "|F_long_total|·v while braking; brake-heat proxy",
+        "|F_long_total|·ground speed while braking; brake-heat proxy",
     ),
     (
         "throttle_reversal_rate_hz",
@@ -263,7 +276,13 @@ _BASE: tuple[tuple[str, str, str, str, str], ...] = (
         "Derived",
         "Throttle direction changes per second",
     ),
-    ("coasting", "Coasting", "bool", "Derived", "throttle<0.05 ∧ brake<0.05 ∧ v>3 m/s"),
+    (
+        "coasting",
+        "Coasting",
+        "bool",
+        "Derived",
+        "throttle<0.05 ∧ brake<0.05 ∧ ground speed>3 m/s",
+    ),
     (
         "trail_brake_intensity",
         "Trail-brake intensity",

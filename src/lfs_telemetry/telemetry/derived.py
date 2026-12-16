@@ -30,6 +30,17 @@ uses those channels:
 * ``accel_long_mps2`` / ``vel_long_mps`` — positive forwards,
 * ``accel_lat_mps2`` / ``vel_lat_mps`` — positive to the car's right.
 
+Speeds
+------
+
+``speed_ms`` is the OutGauge **speedometer**: LFS derives it from wheel
+rotation, so it collapses when the wheels lock and overshoots when they
+spin. ``ground_speed_ms`` is the magnitude of the OutSim velocity vector,
+i.e. how fast the car really moves. Every formula that means "how fast
+the car travels" (neutral-steer yaw rate, tyre slip power, brake power,
+the aero grip term, the coasting flag) uses the ground speed; only where
+a capture has no OutSim velocity do they fall back to the speedometer.
+
 Usage::
 
     from lfs_telemetry.telemetry import read_csv_dataframe, car_spec_for
@@ -118,6 +129,7 @@ def enrich_dataframe(
     # at the end, which is the remediation pandas itself recommends.
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", PerformanceWarning)
+        _add_ground_speed(out)
         _add_car_frame(out)
         _add_sideslip(out)
         _add_chassis_dynamics(out, spec)
@@ -202,16 +214,53 @@ def _add_car_frame(df: pd.DataFrame) -> None:
         df["vel_lat_mps"] = v_lat
 
 
+def _add_ground_speed(df: pd.DataFrame) -> None:
+    """Add ``ground_speed_ms``: the magnitude of the OutSim velocity vector.
+
+    This is the speed of the car over the ground (the vertical component
+    is included, so it is the speed along the road on a gradient). It
+    needs no heading. ``speed_ms`` stays what LFS shows on the
+    speedometer, which follows the wheels rather than the car.
+    """
+    if not _has(df, "vel_x", "vel_y"):
+        return
+    squared = _num(df, "vel_x") ** 2 + _num(df, "vel_y") ** 2
+    if "vel_z" in df.columns:
+        vz = _num(df, "vel_z")
+        squared = squared + np.where(np.isfinite(vz), vz, 0.0) ** 2
+    df["ground_speed_ms"] = np.sqrt(squared)
+
+
+def _physical_speed(df: pd.DataFrame) -> pd.Series | None:
+    """Speed to use where a formula means "how fast the car travels".
+
+    ``ground_speed_ms`` wherever OutSim provided a velocity; the
+    speedometer (``speed_ms``) only fills the rows, or the captures, that
+    have none. ``None`` when the frame has neither.
+    """
+    ground = df["ground_speed_ms"].astype(float) if "ground_speed_ms" in df.columns else None
+    speedo = (
+        pd.to_numeric(df["speed_ms"], errors="coerce").astype(float)
+        if "speed_ms" in df.columns
+        else None
+    )
+    if ground is None:
+        return speedo
+    if speedo is None:
+        return ground
+    return ground.where(ground.notna(), speedo)
+
+
 # ---------------------------------------------------------------------------
 # Chassis dynamics: yaw, beta, oversteer/understeer index
 # ---------------------------------------------------------------------------
 
 
 def _add_chassis_dynamics(df: pd.DataFrame, spec: CarSpec) -> None:
-    if not _has(df, "ang_vel_z", "speed_ms"):
+    speed = _physical_speed(df)
+    if speed is None or "ang_vel_z" not in df.columns:
         return
     yaw = df["ang_vel_z"]
-    speed = df["speed_ms"]
     df["yaw_rate_rads"] = yaw
 
     # Theoretical neutral-steer yaw rate from steered angle and wheelbase.
@@ -294,7 +343,7 @@ def _add_load_transfer(df: pd.DataFrame, spec: CarSpec) -> None:
 
 
 def _add_friction_circle(df: pd.DataFrame, spec: CarSpec) -> None:
-    speed = df["speed_ms"] if "speed_ms" in df.columns else None
+    speed = _physical_speed(df)
     for c in WHEEL_ORDER:
         fz_col = f"wheel_{c}_vertical_load_n"
         # Note: LFS stores wheel forces in the wheel's local frame with axes
@@ -325,9 +374,9 @@ def _add_friction_circle(df: pd.DataFrame, spec: CarSpec) -> None:
 
 
 def _add_tyre_work(df: pd.DataFrame) -> None:
-    if "speed_ms" not in df.columns:
+    v = _physical_speed(df)
+    if v is None:
         return
-    v = df["speed_ms"]
     for c in WHEEL_ORDER:
         sa_col = f"wheel_{c}_tan_slip_angle"
         sr_col = f"wheel_{c}_slip_ratio"
@@ -499,11 +548,11 @@ def _add_combined_channels(
       ratio at that wheel (``brake > 0.1`` and ``slip_ratio < −0.3``).
       Per-wheel ABS-event detector independent of any tyre radius.
     * ``brake_power_w`` — instantaneous mechanical brake power
-      ``|F_long_total| · speed`` while braking. Integrates per lap to a
-      reliable brake-heat / brake-pad-wear proxy.
+      ``|F_long_total| · ground speed`` while braking. Integrates per
+      lap to a reliable brake-heat / brake-pad-wear proxy.
     * ``throttle_reversal_rate_hz`` — mirror of ``steer_reversal_rate``
       for the throttle pedal: smoothness / pedal-tap detector.
-    * ``coasting`` — ``throttle < 0.05 ∧ brake < 0.05 ∧ speed > 3 m/s``.
+    * ``coasting`` — ``throttle < 0.05 ∧ brake < 0.05 ∧ ground speed > 3 m/s``.
       Identifies mid-corner coasting (lift-off oversteer technique).
     * ``trail_brake_intensity`` — ``brake · |input_steer|``. Non-zero
       only on combined-load corner entry; rises with both pedal and
@@ -559,7 +608,8 @@ def _add_combined_channels(
 
     # --- Brake power dissipation -------------------------------------
     long_cols = [f"wheel_{c}_y_force_n" for c in WHEEL_ORDER]
-    if _has(df, *long_cols, "speed_ms", "brake"):
+    speed = _physical_speed(df)
+    if speed is not None and _has(df, *long_cols, "brake"):
         # Total longitudinal tyre force; negative under braking. Power
         # bled into brakes ≈ |F_brake_total| · v while pedal is down.
         f_total_long = (
@@ -569,7 +619,7 @@ def _add_combined_channels(
             + df["wheel_RR_y_force_n"]
         ).astype(float)
         braking_mask = df["brake"].astype(float) > 0.05
-        power = (-f_total_long).clip(lower=0.0) * df["speed_ms"].astype(float)
+        power = (-f_total_long).clip(lower=0.0) * speed
         df["brake_power_w"] = power.where(braking_mask, 0.0)
 
     # --- Throttle smoothness (mirror of steer reversal rate) ---------
@@ -587,11 +637,11 @@ def _add_combined_channels(
         )
 
     # --- Coasting flag (mid-corner technique) ------------------------
-    if _has(df, "throttle", "brake", "speed_ms"):
+    if speed is not None and _has(df, "throttle", "brake"):
         df["coasting"] = (
             (df["throttle"].astype(float) < 0.05)
             & (df["brake"].astype(float) < 0.05)
-            & (df["speed_ms"].astype(float) > 3.0)
+            & (speed > 3.0)
         ).astype(bool)
 
     # --- Trail-brake intensity ---------------------------------------

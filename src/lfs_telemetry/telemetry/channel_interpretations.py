@@ -26,6 +26,13 @@ __all__ = [
 
 _FOCUS_BY_COLUMN_EN: dict[str, tuple[str, str]] = {
     "speed_ms": (
+        "Engineer: compare with ground_speed_ms to locate lock-ups"
+        " (speedometer low) and wheelspin (speedometer high) before"
+        " touching brake bias or the differential.",
+        "Driver: a speedometer that dives under braking is a locked wheel;"
+        " one that jumps on exit is wheelspin.",
+    ),
+    "ground_speed_ms": (
         "Engineer: compare minimum-speed and corner-exit speed by lap"
         " and sector to separate line losses from power losses.",
         "Driver: focus on carrying entry speed without delaying throttle pickup at the apex.",
@@ -325,11 +332,22 @@ def _focus_notes_for(
 _INTERP_BY_COLUMN: dict[str, str] = {
     # -------- Vehicle / Engine (OutGauge + OutSim) --------
     "speed_ms": (
-        "Forward ground speed (m/s) from OutGauge. Overlay two laps on "
-        "the same corner: the one carrying more speed at the apex is "
-        "usually the better line. Sudden drops mean braking, wheel "
-        "lock, or a traction loss; long flat plateaus mark sections "
-        "where you are speed-limited by aero/drag rather than grip."
+        "What the speedometer shows (m/s), from OutGauge. LFS derives "
+        "it from wheel rotation, not from the car's motion: it falls "
+        "towards zero when the wheels lock under braking and jumps "
+        "above the true speed with wheelspin. Use it to spot exactly "
+        "those events; for speed comparisons between laps use "
+        "ground_speed_ms."
+    ),
+    "ground_speed_ms": (
+        "True speed of the car over the ground (m/s): the magnitude of "
+        "the OutSim velocity vector. Overlay two laps on the same "
+        "corner: the one carrying more speed at the apex is usually "
+        "the better line. Sudden drops mean braking; long flat "
+        "plateaus mark sections where you are speed-limited by "
+        "aero/drag rather than grip. A gap to speed_ms means the "
+        "wheels are locked (speedometer low) or spinning (speedometer "
+        "high)."
     ),
     "rpm": (
         "Engine speed (revs/min) from OutGauge. Flat-top traces against "
@@ -643,7 +661,7 @@ _INTERP_BY_COLUMN: dict[str, str] = {
     "brake_power_w": (
         "Instantaneous mechanical power going into the brakes (W) "
         "while the pedal is down: |sum of longitudinal tyre force| × "
-        "speed. Integrate per lap or per braking zone to get a "
+        "ground speed. Integrate per lap or per braking zone to get a "
         "reliable brake-heat / pad-wear proxy and to spot zones "
         "where bias or cooling needs work."
     ),
@@ -655,8 +673,8 @@ _INTERP_BY_COLUMN: dict[str, str] = {
         "keep this low except in clear traction-management bursts."
     ),
     "coasting": (
-        "Boolean flag: throttle < 0.05 ∧ brake < 0.05 ∧ speed > "
-        "3 m/s. Marks mid-corner coasting / lift-off phases — useful "
+        "Boolean flag: throttle < 0.05 ∧ brake < 0.05 ∧ ground speed "
+        "> 3 m/s. Marks mid-corner coasting / lift-off phases — useful "
         "to study lift-off oversteer technique and to quantify how "
         "much of the lap is spent neither braking nor accelerating."
     ),
