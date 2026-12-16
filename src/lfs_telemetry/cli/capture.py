@@ -186,14 +186,21 @@ async def _keep_house(
     """
     loop = asyncio.get_running_loop()
     due = loop.time()
+    complained = False
     while True:
-        insim.look(live)
-        if session.options.live_file is not None:
-            session.publish(live.race_context, now=loop.time())
         if not session.reached_time_limit and session.time_is_up(loop.time()):
             # ``--seconds`` used to be looked at when a sample arrived:
             # with LFS silent the capture never ended.
             ending.at_the_time_limit()
+        try:
+            insim.look(live)
+            if session.options.live_file is not None:
+                session.publish(live.race_context, now=loop.time())
+        except Exception as exc:
+            # The time limit runs on this timer: nothing here may end it.
+            if not complained:
+                complained = True
+                session.status.say(f"live snapshot failed: {type(exc).__name__}: {exc}")
         due += PUBLISH_INTERVAL_S
         delay = due - loop.time()
         if delay < 0.0:  # the loop was held up: do not make up for it in a burst
