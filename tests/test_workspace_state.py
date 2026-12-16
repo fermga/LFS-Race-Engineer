@@ -64,3 +64,57 @@ def test_clear_cache_empties_memory(tmp_path):
     first = ws.load_lap(lap)
     ws.clear_cache()
     assert ws.load_lap(lap) is not first
+
+
+def test_two_threads_asking_for_one_file_parse_it_once(tmp_path, monkeypatch):
+    """OPT-11: simultaneous loads of one file are grouped."""
+    import threading
+    import time
+
+    from lfs_telemetry.telemetry.lap import LapTelemetry
+
+    (lap,) = _laps(tmp_path, 1)
+    parsed: list[str] = []
+    real = LapTelemetry.from_csv.__func__
+
+    def slow_from_csv(cls, path, **kwargs):
+        parsed.append(str(path))
+        time.sleep(0.2)  # long enough for the other thread to arrive
+        return real(cls, path, **kwargs)
+
+    monkeypatch.setattr(LapTelemetry, "from_csv", classmethod(slow_from_csv))
+    ws = WorkspaceState(tmp_path)
+    results: list[object] = []
+    threads = [threading.Thread(target=lambda: results.append(ws.load_lap(lap))) for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=10)
+
+    assert len(parsed) == 1
+    assert len(results) == 4 and all(r is results[0] for r in results)
+    assert ws._loading == {}, "no gate is left behind"
+
+
+def test_a_load_that_fails_does_not_block_the_next_one(tmp_path):
+    ws = WorkspaceState(tmp_path)
+    missing = tmp_path / "later.csv"
+    try:
+        ws.load_lap(missing)
+    except OSError:
+        pass
+    else:  # pragma: no cover
+        raise AssertionError("loading a missing file must fail")
+    assert ws._loading == {}
+    missing.write_text(_LAP)
+    assert len(ws.load_lap(missing).raw) == 2
+
+
+def test_scan_lists_without_reading_and_refresh_reads(tmp_path):
+    _laps(tmp_path, 2)
+    ws = WorkspaceState(tmp_path)
+    scan = ws.scan()
+    assert len(scan.captures) == 2 and all(info.pending for info in scan.captures)
+    assert len(scan.pending) == 2
+    assert [info.samples for info in ws.refresh()] == [2, 2]
+    assert ws.scan().pending == []

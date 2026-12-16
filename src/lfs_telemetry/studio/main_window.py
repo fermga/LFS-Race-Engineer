@@ -257,10 +257,10 @@ class MainWindow(QMainWindow):
         open_act.triggered.connect(self._action_open_workspace)
         file_menu.addAction(open_act)
 
-        refresh_act = QAction(tr("Refresh Captures"), self)
-        refresh_act.setShortcut("F5")
-        refresh_act.triggered.connect(self._captures.refresh)
-        file_menu.addAction(refresh_act)
+        # The captures dock owns the refresh action and its F5 shortcut;
+        # a second action on the same key would make the shortcut ambiguous
+        # and Qt would trigger neither.
+        file_menu.addAction(self._captures.refresh_action)
 
         clear_cache_act = QAction(tr("Clear Lap Cache"), self)
         clear_cache_act.triggered.connect(self._action_clear_cache)

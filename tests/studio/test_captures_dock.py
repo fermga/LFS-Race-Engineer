@@ -12,6 +12,7 @@ pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
 from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
 
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
@@ -19,6 +20,7 @@ from lfs_telemetry.studio.models import CapturesTableModel
 from lfs_telemetry.studio.models.captures_model import kind_text
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.widgets import CapturesDock
+from lfs_telemetry.studio.widgets.captures_dock import SELECTION_SETTLE_MS
 from lfs_telemetry.studio.workspace_state import WorkspaceState
 from lfs_telemetry.telemetry import catalog
 from lfs_telemetry.telemetry.catalog import CaptureInfo
@@ -236,3 +238,203 @@ def test_a_file_that_turns_out_not_to_be_a_capture_loses_its_row(qapp, tmp_path:
     finally:
         dock.shutdown()
         dispose(dock)
+
+
+# ---------------------------------------------------------------------------
+# Sorting, selection, F5 and the workspace (ERR-54), settled selection (OPT-11)
+# ---------------------------------------------------------------------------
+
+
+def _meta_capture(folder: Path, name: str, **meta) -> Path:
+    """A capture that needs no background reading: its preamble says it all."""
+    values = {"kind": "lap", "car": "XFG", "track": "BL1", "complete": True}
+    values.update(meta)
+    return write_capture(
+        folder / name, drive(start_m=0.0, end_m=20.0), meta_line=format_meta_line(values)
+    )
+
+
+def _wait(ms: int) -> None:
+    QTest.qWait(ms)
+
+
+def test_numeric_columns_sort_as_numbers(qapp, tmp_path: Path):
+    for name, lap_ms, samples in (
+        ("a_lap01.csv", 10_200, 12_345),
+        ("b_lap02.csv", 9_800, 9_876),
+        ("c_lap03.csv", 100_250, 100),
+    ):
+        _meta_capture(tmp_path, name, lap_time_ms=lap_ms, samples=samples)
+    _meta_capture(tmp_path, "session.csv", kind="session", samples=50_000)
+    dock = CapturesDock(WorkspaceState(tmp_path), SignalBus())
+    try:
+        model, proxy = dock._model, dock._proxy
+
+        def column_after_sorting_by(key: str, show: str, order=Qt.SortOrder.AscendingOrder):
+            proxy.sort(_column(model, key), order)
+            shown = _column(model, show)
+            return [proxy.data(proxy.index(row, shown)) for row in range(proxy.rowCount())]
+
+        # 9.8 s before 10.2 s before 100.25 s (as text "10.200" < "100.250" < "9.800");
+        # the session, which has no lap time, goes last.
+        assert column_after_sorting_by("Lap (s)", "Lap (s)") == ["9.800", "10.200", "100.250", ""]
+        assert column_after_sorting_by("Samples", "Samples") == [
+            "100",
+            "9,876",
+            "12,345",
+            "50,000",
+        ]
+        assert column_after_sorting_by("File", "File", Qt.SortOrder.DescendingOrder)[0] == (
+            "session.csv"
+        )
+        # By type: the session first, then the laps by number.
+        assert column_after_sorting_by("Type", "File") == [
+            "session.csv",
+            "a_lap01.csv",
+            "b_lap02.csv",
+            "c_lap03.csv",
+        ]
+        assert model.data(model.index(0, _column(model, "Lap (s)")), model.SortRole) == 10.2
+    finally:
+        dock.shutdown()
+        dispose(dock)
+
+
+def test_the_selection_survives_a_refresh_that_brings_a_new_lap(qapp, tmp_path: Path):
+    first = _meta_capture(tmp_path, "s_lap01.csv", lap_time_ms=61_000)
+    second = _meta_capture(tmp_path, "s_lap02.csv", lap_time_ms=60_000)
+    bus = SignalBus()
+    announced: list[list[Path]] = []
+    bus.laps_selected.connect(lambda paths: announced.append(list(paths)))
+    dock = CapturesDock(WorkspaceState(tmp_path), bus)
+    try:
+        resets: list[int] = []
+        dock._model.modelReset.connect(lambda: resets.append(1))
+        dock._proxy.sort(_column(dock._model, "Lap (s)"))
+        assert dock.select_paths([second]) == 1
+        dock.flush_selection()
+        assert announced == [[second]]
+
+        # A lap is written while a capture runs, and then the user presses F5.
+        third = _meta_capture(tmp_path, "s_lap03.csv", lap_time_ms=59_000)
+        dock.refresh()
+        dock.refresh_action.trigger()
+        _wait(SELECTION_SETTLE_MS + 80)
+
+        assert dock._model.rowCount() == 3 and dock._model.row_of(third) >= 0
+        assert dock.selected_paths() == [second], "the selection is by file, not by row"
+        assert resets == [], "the model is updated in place"
+        assert announced == [[second]], "nothing to announce: the selection did not change"
+
+        # The selected file is deleted: its row goes, and that is announced.
+        second.unlink()
+        dock.refresh()
+        _wait(SELECTION_SETTLE_MS + 80)
+        assert dock.selected_paths() == [] and announced == [[second], []]
+        assert first.exists() and dock._model.rowCount() == 2
+    finally:
+        dock.shutdown()
+        dispose(dock)
+
+
+def test_a_selection_is_announced_once_it_settles(qapp, tmp_path: Path):
+    paths = [_meta_capture(tmp_path, f"s_lap{i:02d}.csv", lap_index=i) for i in range(4)]
+    bus = SignalBus()
+    announced: list[list[Path]] = []
+    bus.laps_selected.connect(lambda found: announced.append(list(found)))
+    dock = CapturesDock(WorkspaceState(tmp_path), bus)
+    try:
+        # The user drags over the rows: four changes of selection in a row.
+        for upto in range(1, 5):
+            dock.select_paths(paths[:upto])
+        assert announced == [], "not while the selection is still changing"
+        _wait(SELECTION_SETTLE_MS + 80)
+        assert len(announced) == 1 and sorted(announced[0]) == paths
+
+        # Code that needs the laps now does not have to wait.
+        dock.select_paths(paths[:1])
+        dock.flush_selection()
+        assert announced[-1] == paths[:1] and len(announced) == 2
+        # Announcing again what was announced adds nothing.
+        dock.flush_selection()
+        dock.select_paths(paths[:1])
+        _wait(SELECTION_SETTLE_MS + 80)
+        assert len(announced) == 2
+    finally:
+        dock.shutdown()
+        dispose(dock)
+
+
+def test_opening_another_workspace_drops_the_laps_of_the_previous_one(qapp, tmp_path: Path):
+    old = tmp_path / "old"
+    new = tmp_path / "new"
+    selected = _meta_capture(old, "a_lap01.csv")
+    _meta_capture(new, "b_lap01.csv")
+    _meta_capture(new, "b_lap02.csv")
+    workspace = WorkspaceState(old)
+    bus = SignalBus()
+    announced: list[list[Path]] = []
+    bus.laps_selected.connect(lambda found: announced.append(list(found)))
+    dock = CapturesDock(workspace, bus)
+    try:
+        dock.select_paths([selected])
+        dock.flush_selection()
+        assert announced == [[selected]]
+
+        workspace.workspace = new
+        workspace.clear_cache()
+        dock.refresh()
+
+        # At once, not after the settle time: the charts must not keep
+        # showing laps of a folder that is no longer open.
+        assert announced == [[selected], []]
+        assert sorted(cap.path.name for cap in dock._model.captures()) == [
+            "b_lap01.csv",
+            "b_lap02.csv",
+        ]
+    finally:
+        dock.shutdown()
+        dispose(dock)
+
+
+def test_main_window_has_one_refresh_action_and_clears_laps_on_a_new_workspace(
+    qapp, tmp_path: Path
+):
+    from PySide6.QtGui import QAction, QKeySequence
+
+    from lfs_telemetry.studio.main_window import MainWindow
+
+    old = tmp_path / "old"
+    new = tmp_path / "new"
+    lap = _meta_capture(old, "a_lap01.csv")
+    _meta_capture(new, "b_lap01.csv")
+    win = MainWindow(old)
+    try:
+        # One action owns F5 (two would make the shortcut ambiguous, and Qt
+        # then triggers neither): the dock's, which the File menu reuses.
+        with_f5 = [
+            action
+            for action in win.findChildren(QAction)
+            if action.shortcut() == QKeySequence("F5")
+        ]
+        assert with_f5 == [win._captures.refresh_action]
+        file_menu = win.menuBar().actions()[0].menu()
+        assert win._captures.refresh_action in file_menu.actions()
+        assert win._captures.refresh_action.text() == tr("Refresh Captures")
+        scans: list[int] = []
+        real_scan = win._workspace.scan
+        win._workspace.scan = lambda: (scans.append(1), real_scan())[1]
+        win._captures.refresh_action.trigger()
+        assert scans == [1]
+
+        announced: list[list[Path]] = []
+        win._signals.laps_selected.connect(lambda found: announced.append(list(found)))
+        assert win.open_capture(lap)
+        win._captures.flush_selection()
+        assert announced == [[lap]]
+        win.set_workspace(new)
+        assert announced == [[lap], []]
+        assert [cap.path.name for cap in win._captures._model.captures()] == ["b_lap01.csv"]
+    finally:
+        win.close()
+        dispose(win)

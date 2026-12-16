@@ -1,8 +1,9 @@
-"""The background lap loader (ERR-55, OPT-11)."""
+"""The background lap loader (OPT-11, ERR-55)."""
 
 from __future__ import annotations
 
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -12,9 +13,12 @@ pytest.importorskip("PySide6")
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.models import LapLoader
-from lfs_telemetry.studio.models.lap_loader import _LoaderTask
+from lfs_telemetry.studio.models.lap_loader import LapBatch
 from lfs_telemetry.studio.workspace_state import WorkspaceState
-from tests.lap_builders import drive, write_capture
+from lfs_telemetry.telemetry import lap as lap_module
+from lfs_telemetry.telemetry import lap_cache
+from lfs_telemetry.telemetry.lap import LapTelemetry
+from tests.lap_builders import drive, flying_lap, schema_frame, write_capture
 
 
 @pytest.fixture(scope="module")
@@ -22,27 +26,203 @@ def qapp():
     return create_app([sys.argv[0]])
 
 
-def test_a_capture_without_samples_is_reported_as_failed_not_loaded(qapp, tmp_path: Path):
+class Listener:
+    """Records what a loader announces."""
+
+    def __init__(self, loader: LapLoader) -> None:
+        self.loaded: list[tuple[Path, LapTelemetry]] = []
+        self.failed: list[tuple[Path, str]] = []
+        self.batches: list[LapBatch] = []
+        self.threads: list[threading.Thread] = []
+        loader.lap_loaded.connect(self._on_loaded)
+        loader.lap_failed.connect(self._on_failed)
+        loader.batch_loaded.connect(self._on_batch)
+
+    def _on_loaded(self, path: Path, lap: LapTelemetry) -> None:
+        self.loaded.append((path, lap))
+        self.threads.append(threading.current_thread())
+
+    def _on_failed(self, path: Path, message: str) -> None:
+        self.failed.append((path, message))
+        self.threads.append(threading.current_thread())
+
+    def _on_batch(self, batch: LapBatch) -> None:
+        self.batches.append(batch)
+        self.threads.append(threading.current_thread())
+
+
+@pytest.fixture
+def loads(monkeypatch) -> list[Path]:
+    """Every file that is actually parsed."""
+    parsed: list[Path] = []
+    real = LapTelemetry.from_csv.__func__
+
+    def counting(cls, path, **kwargs):
+        parsed.append(Path(path))
+        return real(cls, path, **kwargs)
+
+    monkeypatch.setattr(LapTelemetry, "from_csv", classmethod(counting))
+    return parsed
+
+
+def test_selecting_ten_laps_is_ten_loads_and_one_batch(qapp, tmp_path: Path, loads: list[Path]):
+    paths = [
+        write_capture(tmp_path / f"s_lap{i:02d}.csv", drive(start_m=0.0, end_m=40.0 + i))
+        for i in range(10)
+    ]
+    loader = LapLoader(WorkspaceState(tmp_path))
+    listener = Listener(loader)
+    try:
+        # Five widgets react to the same selection, each asking for every lap.
+        for _widget in range(5):
+            for path in paths:
+                loader.request(path)
+        assert loader.is_loading()
+        assert listener.loaded == [], "results are announced from the event loop, not re-entrantly"
+        assert loader.wait_idle()
+    finally:
+        loader.shutdown()
+
+    assert sorted(loads) == sorted(p.resolve() for p in paths), "one load per file"
+    assert sorted(path for path, _lap in listener.loaded) == sorted(paths)
+    assert len(listener.loaded) == 10, "one announcement per lap, however many asked"
+    assert len(listener.batches) == 1
+    batch = listener.batches[0]
+    assert sorted(batch.laps) == sorted(paths) and batch.failed == {} and len(batch) == 10
+    assert all(batch.laps[path] is lap for path, lap in listener.loaded)
+    assert set(listener.threads) == {threading.main_thread()}
+
+
+def test_one_file_asked_for_under_two_spellings_is_still_one_load(
+    qapp, tmp_path: Path, loads: list[Path]
+):
+    path = write_capture(tmp_path / "s_lap01.csv", drive(start_m=0.0, end_m=40.0))
+    roundabout = tmp_path / "sub" / ".." / "s_lap01.csv"
+    loader = LapLoader(WorkspaceState(tmp_path))
+    listener = Listener(loader)
+    try:
+        loader.request(path)
+        loader.request(roundabout)
+        loader.request(str(path))
+        assert loader.wait_idle()
+    finally:
+        loader.shutdown()
+
+    assert len(loads) == 1
+    # Each spelling gets its answer (a widget recognises the path it asked for).
+    assert [p for p, _lap in listener.loaded] == [path, roundabout]
+    assert listener.loaded[0][1] is listener.loaded[1][1]
+    assert len(listener.batches) == 1
+
+
+def test_the_derived_channels_are_computed_and_cached_in_the_worker(
+    qapp, tmp_path: Path, monkeypatch
+):
+    path = write_capture(tmp_path / "full_lap01.csv", schema_frame(n=600))
+    enrich_threads: list[threading.Thread] = []
+    save_threads: list[threading.Thread] = []
+    real_enrich = lap_module.enrich_dataframe
+    real_save = lap_cache.save
+
+    def enrich(*args, **kwargs):
+        enrich_threads.append(threading.current_thread())
+        return real_enrich(*args, **kwargs)
+
+    def save(*args, **kwargs):
+        save_threads.append(threading.current_thread())
+        return real_save(*args, **kwargs)
+
+    monkeypatch.setattr(lap_module, "enrich_dataframe", enrich)
+    monkeypatch.setattr(lap_cache, "save", save)
+    loader = LapLoader(WorkspaceState(tmp_path))
+    listener = Listener(loader)
+    try:
+        loader.request(path)
+        assert loader.wait_idle()
+    finally:
+        loader.shutdown()
+
+    ((_path, lap),) = listener.loaded
+    assert len(enrich_threads) == 1 and len(save_threads) == 1
+    assert threading.main_thread() not in enrich_threads + save_threads
+    # Everything a tab reads first is there already: using the lap on the
+    # GUI thread computes nothing more.
+    assert lap._enriched_cache is not None
+    for name in ("facts", "summary", "axis", "_timeline", "lap_span"):
+        assert name in lap.__dict__, name
+    assert "wheel_FL_susp_speed_mps" in lap.enriched.columns
+    assert lap.axis.available and lap.time_s.size == 600 and lap.summary["samples"] == 600
+    assert len(enrich_threads) == 1
+
+
+def test_a_lap_that_cannot_be_loaded_is_announced_as_failed(qapp, tmp_path: Path, monkeypatch):
     header_only = write_capture(
         tmp_path / "empty_lap01.csv", drive(start_m=0.0, end_m=5.0).iloc[:0]
     )
     zero_bytes = tmp_path / "zero_lap02.csv"
     zero_bytes.write_bytes(b"")
-    good = write_capture(tmp_path / "good_lap03.csv", drive(start_m=0.0, end_m=50.0))
+    missing = tmp_path / "missing_lap03.csv"
+    breaks = write_capture(tmp_path / "breaks_lap04.csv", flying_lap())
+    good = write_capture(tmp_path / "good_lap05.csv", flying_lap())
+    real_enrich = lap_module.enrich_dataframe
 
-    loader = LapLoader(WorkspaceState(tmp_path))
-    loaded: list[Path] = []
-    failed: dict[Path, str] = {}
-    loader.lap_loaded.connect(lambda path, lap: loaded.append(path))
-    loader.lap_failed.connect(lambda path, message: failed.update({path: message}))
+    calls: list[int] = []
+
+    def enrich(df, *args, **kwargs):
+        calls.append(len(df))
+        if len(calls) == 1:  # the first lap that gets this far: ``breaks``
+            raise ValueError("cannot derive the channels of this lap")
+        return real_enrich(df, *args, **kwargs)
+
+    monkeypatch.setattr(lap_module, "enrich_dataframe", enrich)
+    # One worker: the laps are loaded in the order they are asked for.
+    loader = LapLoader(WorkspaceState(tmp_path), max_workers=1)
+    listener = Listener(loader)
     try:
-        # Run the worker's job here: same code, no thread to wait for.
-        for path in (header_only, zero_bytes, good, tmp_path / "missing.csv"):
-            _LoaderTask(loader, path).run()
+        for path in (header_only, zero_bytes, missing, breaks, good):
+            loader.request(path)
+        assert loader.wait_idle()
     finally:
         loader.shutdown()
 
-    assert loaded == [good]
+    failed = dict(listener.failed)
+    assert [path for path, _lap in listener.loaded] == [good]
     assert failed[header_only] == tr("The file has no telemetry samples.")
     assert failed[zero_bytes] == tr("The file has no telemetry samples.")
-    assert failed[tmp_path / "missing.csv"]  # the reason the file could not be read
+    assert failed[missing]  # the reason the file could not be read
+    # A failure while deriving the channels used to surface later, in a
+    # slot of whichever tab touched ``lap.enriched`` first.
+    assert failed[breaks] == "cannot derive the channels of this lap"
+    (batch,) = listener.batches
+    assert set(batch.failed) == {header_only, zero_bytes, missing, breaks}
+    assert set(batch.laps) == {good}
+
+
+def test_a_lap_asked_for_again_later_is_announced_again(qapp, tmp_path: Path, loads: list[Path]):
+    path = write_capture(tmp_path / "s_lap01.csv", drive(start_m=0.0, end_m=40.0))
+    loader = LapLoader(WorkspaceState(tmp_path))
+    listener = Listener(loader)
+    try:
+        loader.request(path)
+        assert loader.wait_idle()
+        loader.request(path)  # a widget that had dropped it wants it back
+        assert loader.wait_idle()
+    finally:
+        loader.shutdown()
+
+    assert len(loads) == 1, "the second answer comes from memory"
+    assert len(listener.loaded) == 2 and listener.loaded[0][1] is listener.loaded[1][1]
+    assert len(listener.batches) == 2
+
+
+def test_nothing_is_announced_after_shutdown(qapp, tmp_path: Path):
+    path = write_capture(tmp_path / "s_lap01.csv", drive(start_m=0.0, end_m=40.0))
+    loader = LapLoader(WorkspaceState(tmp_path))
+    listener = Listener(loader)
+    loader.request(path)
+    loader.shutdown()
+    loader.request(path)
+    assert loader.wait_idle(timeout_s=1.0)
+    qapp.processEvents()
+
+    assert listener.loaded == [] and listener.failed == [] and listener.batches == []

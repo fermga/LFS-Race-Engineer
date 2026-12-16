@@ -251,3 +251,43 @@ def test_a_track_table_that_cannot_be_used_never_stops_a_lap_from_loading(
     lap = LapTelemetry.from_csv(write_capture(tmp_path / "x_lap01.csv", frame))
     assert len(lap.enriched) == 40 and "track_s_m" not in lap.enriched.columns
     assert lap.track_length_m is None
+
+
+# ---------------------------------------------------------------------------
+# Enriching on worker threads (OPT-11)
+# ---------------------------------------------------------------------------
+
+
+def test_enrichment_does_not_swap_the_process_wide_warning_filters(monkeypatch):
+    """Laps are enriched two at a time on worker threads.
+
+    ``warnings.catch_warnings()`` replaces the filter list of the whole
+    process while its block runs and puts the old one back afterwards;
+    with two threads inside such a block, one of them loses its filters
+    half way (and warnings leak to the console). The enrichment must
+    silence pandas' fragmentation warning without doing that.
+    """
+    import warnings
+
+    from pandas.errors import PerformanceWarning
+
+    from lfs_telemetry.telemetry import derived
+    from lfs_telemetry.telemetry.car_calibration import CarSpec
+    from tests.lap_builders import schema_frame
+
+    inside: list[list] = []
+    real = derived._add_ground_speed
+
+    def spy(df):
+        inside.append(warnings.filters)
+        return real(df)
+
+    monkeypatch.setattr(derived, "_add_ground_speed", spy)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        current = warnings.filters
+        out = enrich_dataframe(schema_frame(n=60), CarSpec())
+
+    assert inside and inside[0] is current, "the filter list was replaced during the enrichment"
+    assert len(out.columns) > 150  # enough single-column inserts to make pandas complain
+    assert not [w for w in caught if issubclass(w.category, PerformanceWarning)]

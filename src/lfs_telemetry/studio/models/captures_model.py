@@ -9,7 +9,9 @@ reset by a refresh, so the view keeps its selection, its scroll position
 and its sort while captures come and go (a lap written during a capture,
 a file read in the background).
 
-Sorting is delegated to ``QSortFilterProxyModel`` in the view.
+Sorting is delegated to ``QSortFilterProxyModel`` in the view, which must
+sort by :attr:`CapturesTableModel.SortRole`: that role gives numbers for
+the numeric columns, so 9.8 s comes before 10.2 s.
 """
 
 from __future__ import annotations
@@ -87,6 +89,10 @@ class CapturesTableModel(QAbstractTableModel):
     """Read-only view of a list of :class:`CaptureInfo`, updated in place."""
 
     PathRole = int(Qt.ItemDataRole.UserRole) + 1
+    #: The value a column is sorted by: a number for the numeric columns
+    #: (the text shown would put "10.2" before "9.8"), lower-case text
+    #: for the others. Set it on the proxy with ``setSortRole``.
+    SortRole = int(Qt.ItemDataRole.UserRole) + 2
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -227,6 +233,8 @@ class CapturesTableModel(QAbstractTableModel):
             return self._render(cap, col.key)
         if role == Qt.ItemDataRole.TextAlignmentRole:
             return int(col.align)
+        if role == self.SortRole:
+            return self._sort_value(cap, col.key)
         if role == self.PathRole:
             return str(cap.path)
         if role == Qt.ItemDataRole.ToolTipRole:
@@ -255,6 +263,31 @@ class CapturesTableModel(QAbstractTableModel):
             return "" if cap.distance_m is None else f"{cap.distance_m:.1f}"
         if key == "size_kb":
             return f"{cap.file_size_bytes / 1024.0:.1f}"
+        return ""
+
+    @staticmethod
+    def _sort_value(cap: CaptureInfo, key: str) -> float | int | str:
+        """What a cell is sorted by. A cell without a value goes last."""
+        last = float("inf")
+        if key == "file":
+            return Path(cap.path).name.lower()
+        if key == "kind":
+            # Sessions first, then the laps by their number.
+            if cap.kind == KIND_SESSION:
+                return -1.0
+            return last if cap.lap_index is None else float(cap.lap_index)
+        if key == "car":
+            return (cap.car or "").lower()
+        if key == "track":
+            return (cap.track or "").lower()
+        if key == "samples":
+            return int(cap.samples)
+        if key == "lap_time_s":
+            return last if cap.lap_time_s is None else float(cap.lap_time_s)
+        if key == "distance_m":
+            return last if cap.distance_m is None else float(cap.distance_m)
+        if key == "size_kb":
+            return int(cap.file_size_bytes)
         return ""
 
     @staticmethod

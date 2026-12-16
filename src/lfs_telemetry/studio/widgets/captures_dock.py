@@ -22,6 +22,7 @@ from PySide6.QtCore import (
     QSortFilterProxyModel,
     Qt,
     QThreadPool,
+    QTimer,
     Signal,
 )
 from PySide6.QtGui import QAction
@@ -42,6 +43,10 @@ from ..i18n import tr
 from ..models import CapturesTableModel
 from ..signals import SignalBus
 from ..workspace_state import WorkspaceState
+
+#: How long the selection must stay unchanged before ``laps_selected`` is
+#: emitted (milliseconds).
+SELECTION_SETTLE_MS = 100
 
 
 class _IndexSignals(QObject):
@@ -108,6 +113,7 @@ class CapturesDock(QWidget):
         self._proxy.setSourceModel(self._model)
         self._proxy.setFilterCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         self._proxy.setFilterKeyColumn(-1)  # any column
+        self._proxy.setSortRole(CapturesTableModel.SortRole)  # numbers as numbers
 
         self._view = QTableView(self)
         self._view.setModel(self._proxy)
@@ -123,7 +129,14 @@ class CapturesDock(QWidget):
         self._view.horizontalHeader().setDefaultAlignment(
             Qt.AlignLeft | Qt.AlignVCenter,
         )
-        self._view.selectionModel().selectionChanged.connect(self._emit_selection)
+        # Selection changes are announced once they settle: dragging over
+        # ten rows is one selection, not ten.
+        self._announced: list[Path] = []
+        self._selection_timer = QTimer(self)
+        self._selection_timer.setSingleShot(True)
+        self._selection_timer.setInterval(SELECTION_SETTLE_MS)
+        self._selection_timer.timeout.connect(self._announce_selection)
+        self._view.selectionModel().selectionChanged.connect(self._on_selection_changed)
 
         # Search box.
         self._search = QLineEdit(self)
@@ -131,12 +144,15 @@ class CapturesDock(QWidget):
         self._search.setClearButtonEnabled(True)
         self._search.textChanged.connect(self._proxy.setFilterFixedString)
 
-        # Toolbar (refresh + counter).
+        # Toolbar (refresh + counter). The action is public: it is the one
+        # owner of F5, and the main window puts this same action in its
+        # File menu (two actions with one shortcut cancel each other out).
         self._toolbar = QToolBar(self)
-        refresh_action = QAction(tr("Refresh"), self)
-        refresh_action.triggered.connect(self.refresh)
-        refresh_action.setShortcut("F5")
-        self._toolbar.addAction(refresh_action)
+        self.refresh_action = QAction(tr("Refresh Captures"), self)
+        self.refresh_action.setIconText(tr("Refresh"))  # the short text of the toolbar button
+        self.refresh_action.setShortcut("F5")
+        self.refresh_action.triggered.connect(self.refresh)
+        self._toolbar.addAction(self.refresh_action)
         self._toolbar.addSeparator()
         self._summary_button = QPushButton(tr("0 captures"), self)
         self._summary_button.setFlat(True)
@@ -165,6 +181,7 @@ class CapturesDock(QWidget):
         self._index_closing = threading.Event()
         self._index_left = 0
         self._columns_sized = False
+        self._listed_root: Path | None = None
         app = QCoreApplication.instance()
         if app is not None:
             app.aboutToQuit.connect(self.shutdown)
@@ -178,12 +195,24 @@ class CapturesDock(QWidget):
     # ------------------------------------------------------------------
 
     def refresh(self) -> None:
-        """List the workspace again, keeping the rows of files that are still there."""
+        """List the workspace again, keeping the rows of files that are still there.
+
+        The table is updated in place, so the selection (which is by
+        file) survives: pressing F5, or a lap arriving during a capture,
+        does not deselect anything nor reload the laps on screen. When
+        the workspace is another folder, the laps of the previous one are
+        gone from the list, and that is announced at once.
+        """
+        root = Path(self._workspace.workspace)
+        moved = self._listed_root is not None and root != self._listed_root
+        self._listed_root = root
         scan = self._workspace.scan()
         self._model.sync(scan.captures)
         self._start_indexing(scan.pending)
         self._update_summary()
         self._signals.captures_refreshed.emit()
+        if moved:
+            self.flush_selection()
         if not self._columns_sized and self._model.rowCount():
             # Once: after that the widths are the user's.
             self._view.resizeColumnsToContents()
@@ -225,6 +254,17 @@ class CapturesDock(QWidget):
         if first is not None:
             self._view.scrollTo(first)
         return count
+
+    def flush_selection(self) -> None:
+        """Announce the current selection now, without waiting for it to settle.
+
+        ``laps_selected`` normally follows a change of selection by
+        :data:`SELECTION_SETTLE_MS`. Code that selects rows itself and
+        goes on to use the laps (start-up, tests) calls this. Nothing is
+        emitted when the selection is the one already announced.
+        """
+        self._selection_timer.stop()
+        self._announce_selection()
 
     def is_indexing(self) -> bool:
         """``True`` while captures are being read in the background."""
@@ -304,8 +344,15 @@ class CapturesDock(QWidget):
     # Internals
     # ------------------------------------------------------------------
 
-    def _emit_selection(self, *_args) -> None:
-        self._signals.laps_selected.emit(self.selected_paths())
+    def _on_selection_changed(self, *_args) -> None:
+        self._selection_timer.start()  # restarts the wait if it was running
+
+    def _announce_selection(self) -> None:
+        paths = self.selected_paths()
+        if paths == self._announced:
+            return
+        self._announced = list(paths)
+        self._signals.laps_selected.emit(paths)
 
 
-__all__ = ["CapturesDock"]
+__all__ = ["SELECTION_SETTLE_MS", "CapturesDock"]

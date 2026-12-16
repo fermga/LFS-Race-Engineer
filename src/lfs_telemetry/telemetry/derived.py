@@ -54,6 +54,7 @@ Usage::
 
 from __future__ import annotations
 
+import re
 import warnings
 
 import numpy as np
@@ -77,6 +78,9 @@ from .protocol.packets import (
     WHEEL_ORDER,
 )
 from .track.loader import cached_track_geometry
+
+# Name of this module as a pattern for ``warnings.filterwarnings``.
+_THIS_MODULE = re.escape(__name__)
 
 # Percentile of |steering torque| that stands for "full load" when the car
 # has no reference torque of its own. High enough to sit at the top of the
@@ -178,27 +182,26 @@ def enrich_dataframe(
 
     # The helpers below append ~80 derived columns one at a time. Pandas
     # emits ``PerformanceWarning: DataFrame is highly fragmented`` for
-    # each insertion past its block-manager threshold. We swallow those
-    # warnings here and defragment the result with a single ``copy()``
-    # at the end, which is the remediation pandas itself recommends.
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", PerformanceWarning)
-        _add_ground_speed(out)
-        _add_car_frame(out)
-        _add_sideslip(out)
-        _add_chassis_dynamics(out, spec)
-        _add_load_transfer(out, spec)
-        _add_tyre_forces(out)
-        _add_friction_circle(out, spec)
-        _add_tyre_work(out)
-        _add_brake_bias(out)
-        _add_damper_velocities(out)
-        _add_dash_lights(out)
-        _add_ffb(out, spec, ffb_max_torque_nm)
-        _add_smoothness(out, smoothness_window_s)
-        _add_gear_lfs(out)
-        _add_combined_channels(out, spec, smoothness_window_s)
-        _add_track_geometry(out)
+    # each insertion past its block-manager threshold; the result is
+    # defragmented with a single copy at the end, which is the remediation
+    # pandas itself recommends.
+    _silence_fragmentation_warning()
+    _add_ground_speed(out)
+    _add_car_frame(out)
+    _add_sideslip(out)
+    _add_chassis_dynamics(out, spec)
+    _add_load_transfer(out, spec)
+    _add_tyre_forces(out)
+    _add_friction_circle(out, spec)
+    _add_tyre_work(out)
+    _add_brake_bias(out)
+    _add_damper_velocities(out)
+    _add_dash_lights(out)
+    _add_ffb(out, spec, ffb_max_torque_nm)
+    _add_smoothness(out, smoothness_window_s)
+    _add_gear_lfs(out)
+    _add_combined_channels(out, spec, smoothness_window_s)
+    _add_track_geometry(out)
     if empty:
         derived = [column for column in out.columns if column not in df.columns]
         return pd.concat([df, out[derived]], axis=1)
@@ -208,6 +211,20 @@ def enrich_dataframe(
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+
+def _silence_fragmentation_warning() -> None:
+    """Tell pandas not to warn about the column-by-column inserts of this module.
+
+    The filter is registered for this module only and left in place. It is
+    not a ``warnings.catch_warnings()`` block around the enrichment: that
+    context manager saves and restores the process-wide filter list, which
+    is not safe when two laps are enriched at once on worker threads (one
+    thread restores the list while the other still relies on it).
+    Registering the same filter again is a no-op.
+    """
+    warnings.filterwarnings("ignore", category=PerformanceWarning, module=_THIS_MODULE)
+
 
 #: Columns that hold text, in a capture file and in the enriched table.
 #: Every other column is a number.

@@ -39,6 +39,8 @@ class WorkspaceState:
         default_factory=OrderedDict
     )
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+    #: One gate per file being loaded right now (see :meth:`load_lap`).
+    _loading: dict[tuple[Path, int, int], threading.Lock] = field(default_factory=dict, repr=False)
 
     # ------------------------------------------------------------------
     # Catalog
@@ -88,7 +90,12 @@ class WorkspaceState:
     # ------------------------------------------------------------------
 
     def load_lap(self, path: str | Path) -> LapTelemetry:
-        """Return :class:`LapTelemetry` for ``path``, caching the result."""
+        """Return :class:`LapTelemetry` for ``path``, caching the result.
+
+        Two threads that ask for the same file at the same time get the
+        same object: the second one waits for the first instead of parsing
+        the file again.
+        """
         resolved = Path(path).resolve()
         try:
             st = resolved.stat()
@@ -100,15 +107,26 @@ class WorkspaceState:
             if cached is not None:
                 self._lap_cache.move_to_end(key)
                 return cached
-        lap = LapTelemetry.from_csv(resolved)
-        with self._lock:
-            self._lap_cache[key] = lap
-            self._lap_cache.move_to_end(key)
-            # An older version of the same file is never wanted again.
-            for stale in [k for k in self._lap_cache if k[0] == resolved and k != key]:
-                del self._lap_cache[stale]
-            while len(self._lap_cache) > max(1, self.max_cached_laps):
-                self._lap_cache.popitem(last=False)
+            gate = self._loading.setdefault(key, threading.Lock())
+        with gate:
+            try:
+                with self._lock:
+                    cached = self._lap_cache.get(key)
+                    if cached is not None:  # loaded while this thread waited at the gate
+                        self._lap_cache.move_to_end(key)
+                        return cached
+                lap = LapTelemetry.from_csv(resolved)
+                with self._lock:
+                    self._lap_cache[key] = lap
+                    self._lap_cache.move_to_end(key)
+                    # An older version of the same file is never wanted again.
+                    for stale in [k for k in self._lap_cache if k[0] == resolved and k != key]:
+                        del self._lap_cache[stale]
+                    while len(self._lap_cache) > max(1, self.max_cached_laps):
+                        self._lap_cache.popitem(last=False)
+            finally:
+                with self._lock:
+                    self._loading.pop(key, None)
         return lap
 
     def load_laps(self, paths: Iterable[str | Path]) -> list[LapTelemetry]:
