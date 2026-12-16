@@ -1,31 +1,24 @@
 # PyInstaller override hook for ``pyqtgraph``.
 #
-# The bundled hook (``PyInstaller/hooks/hook-pyqtgraph.py``) calls
-# ``collect_submodules('pyqtgraph')`` without filtering, which causes
-# the submodule walker to import every subpackage. Two of them depend
-# on optional third-party libraries we never install:
+# pyqtgraph imports several of its modules by name at runtime (the Qt UI
+# templates of its dialogs, for instance), so the import analysis cannot
+# see them and its submodules have to be collected explicitly. The hook
+# bundled with PyInstaller does that without a filter, which also brings:
 #
-#   * ``pyqtgraph.opengl``  -> requires ``PyOpenGL`` (we use only 2D
-#     plots, the optional 3D backend is dead weight).
-#   * ``pyqtgraph.jupyter`` -> requires ``jupyter_rfb`` (we ship a
-#     desktop GUI, not a notebook widget).
+#   * ``pyqtgraph.examples``: 125 modules and their data, never used;
+#   * ``pyqtgraph.opengl``:   needs PyOpenGL (we only draw 2D plots);
+#   * ``pyqtgraph.jupyter``:  needs jupyter_rfb (this is a desktop app).
 #
-# Without filtering, PyInstaller logs a noisy
-# "Failed to collect submodules ... ModuleNotFoundError" for each
-# missing dependency on every build. This override applies the same
-# collection logic with those subtrees skipped at the source.
+# This override collects everything else.
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
-_SKIP_PREFIXES = ("pyqtgraph.opengl", "pyqtgraph.jupyter")
+_SKIP_PREFIXES = ("pyqtgraph.examples", "pyqtgraph.opengl", "pyqtgraph.jupyter")
 
-# ``on_error="ignore"`` suppresses the ImportError trace that
-# ``pkgutil.walk_packages`` reports when a subpackage fails to import
-# (e.g. ``pyqtgraph.jupyter`` requires ``jupyter_rfb``). Without it,
-# PyInstaller would still log the warning even after our filter drops
-# the name from the final hidden-import list.
+# ``on_error="ignore"``: the walker imports each subpackage to list its
+# children and would log a traceback for the optional ones.
 hiddenimports = collect_submodules(
     "pyqtgraph",
     filter=lambda name: not name.startswith(_SKIP_PREFIXES),
     on_error="ignore",
 )
-datas = collect_data_files("pyqtgraph")
+datas = collect_data_files("pyqtgraph", excludes=["examples", "examples/**", "**/examples/**"])

@@ -66,6 +66,12 @@ else { $Dirty = [bool](& git status --porcelain --untracked-files=no) }
 $BuiltUtc = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
 Write-Host "LFS Race Engineer $Version  commit=$Commit  dirty=$Dirty"
 
+# --- The build environment must hold this very version of the project ------
+$installed = (& $Python -c "import importlib.metadata as m; print(m.version('lfs-race-engineer'))" 2>$null)
+if ($LASTEXITCODE -ne 0 -or "$installed".Trim() -ne $Version) {
+    throw "The build environment has lfs-race-engineer '$installed' installed, but pyproject.toml says '$Version'. Install the project first (pip install --no-deps .)."
+}
+
 # --- Generated build inputs ------------------------------------------------
 $BuildDir = Join-Path $Root "build"
 New-Item -ItemType Directory -Force $BuildDir | Out-Null

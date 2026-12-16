@@ -39,6 +39,11 @@ versioning; dates are UTC.
   freed; it used to clear only the laps held in memory.
 - Studio keeps at most 12 loaded laps in memory instead of every lap
   opened during the session.
+- The installed app is smaller again (about 286 MB on disk, from 334 MB
+  in 0.5.3 and 375 MB in 0.5.2): it no longer carries the test-suites of
+  SciPy, the examples of pyqtgraph, the software OpenGL renderer, Qt
+  Network, unused Qt translations or the OpenVR libraries of other
+  platforms.
 - Installer: it asks you to close the app instead of replacing files in
   use, requires Windows 10 1809 or newer, ships the licence texts of
   every bundled library (`THIRD_PARTY_NOTICES.txt`), and the uninstaller

@@ -168,6 +168,11 @@ def _self_test(report_path: Path | None) -> int:
             raise RuntimeError("bundled racing_lines/BL1_racing.csv not found")
         if image is None:
             raise RuntimeError("bundled track image for BL not found")
+
+        # Exercise the libraries, not only their import: a module that is
+        # loaded lazily and missing from the bundle fails here, in the
+        # build, instead of in a user's session.
+        report["checks"] = _functional_checks(app, scratch)
         report["ok"] = True
         code = 0
     except Exception:  # the report must always be written
@@ -179,6 +184,77 @@ def _self_test(report_path: Path | None) -> int:
     else:
         print(text)
     return code
+
+
+def _functional_checks(app, scratch: Path) -> dict[str, object]:
+    """Run the numeric and drawing paths a real session uses."""
+    import numpy as np
+    import pandas as pd
+    import pyqtgraph as pg
+    from PySide6.QtGui import QImage
+
+    from lfs_telemetry.telemetry.lap import LapTelemetry
+    from lfs_telemetry.telemetry.replay import _SCHEMA_HEADER
+    from lfs_telemetry.telemetry.track.loader import cached_track_geometry
+    from lfs_telemetry.telemetry.track.overlay import find_overlay_image
+
+    out: dict[str, object] = {}
+
+    # scipy (spatial index) on the bundled track data.
+    geometry = cached_track_geometry("BL1")
+    if geometry is None:
+        raise RuntimeError("could not load the BL1 track geometry")
+    found = geometry.lookup(geometry.xy[:5, 0], geometry.xy[:5, 1])
+    if not np.all(np.isfinite(np.asarray(found["track_s_m"], dtype=float))):
+        raise RuntimeError("track lookup returned non-finite distances")
+    out["track_nodes"] = int(geometry.num_nodes)
+
+    # pandas CSV round trip + the derived channels.
+    n = 200
+    t = np.arange(n) * 10
+    frame = pd.DataFrame(
+        {
+            "time_ms": t,
+            "car": "XFG",
+            "ctx_track": "BL1",
+            "speed_ms": 30.0 + np.sin(t / 300.0),
+            "heading": 0.3,
+            "pos_x": geometry.xy[:n, 0] if geometry.num_nodes >= n else 0.0,
+            "pos_y": geometry.xy[:n, 1] if geometry.num_nodes >= n else 0.0,
+            "accel_x": 1.0,
+            "accel_y": -6.0,
+            "accel_z": 0.0,
+        }
+    )
+    csv = scratch / "selftest_lap.csv"
+    with csv.open("w", encoding="utf-8", newline="") as fp:
+        fp.write(_SCHEMA_HEADER + "\n")
+        frame.to_csv(fp, index=False)
+    lap = LapTelemetry.from_csv(csv)
+    enriched = lap.enriched
+    if len(enriched) != n or len(enriched.columns) <= len(frame.columns):
+        raise RuntimeError("enrichment produced no derived channels")
+    out["derived_columns"] = len(enriched.columns) - len(frame.columns)
+
+    # pyqtgraph: draw a chart off-screen and make sure something was painted.
+    plot = pg.PlotWidget()
+    plot.resize(400, 240)
+    plot.plot(t.astype(float), enriched["speed_ms"].to_numpy(dtype=float), pen="y")
+    plot.show()
+    app.processEvents()
+    image = plot.grab().toImage()
+    plot.close()
+    if image.isNull() or image.width() < 100:
+        raise RuntimeError("the chart could not be rendered")
+    out["chart_px"] = [image.width(), image.height()]
+
+    # The image plugin of the bundled track maps.
+    path = find_overlay_image("BL")
+    track_image = QImage(str(path))
+    if track_image.isNull():
+        raise RuntimeError(f"Qt could not decode the track image {path}")
+    out["track_image_px"] = [track_image.width(), track_image.height()]
+    return out
 
 
 def main(argv: Sequence[str] | None = None) -> int:
