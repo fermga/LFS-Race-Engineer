@@ -270,21 +270,23 @@ class TrackMapDock(QWidget):
         self._current_env: str | None = None
 
         # UI controls for the overlay (opacity slider + show toggle).
-        self._overlay_check = QCheckBox("Track image", self)
+        self._overlay_check = QCheckBox(tr("Track image"), self)
         self._overlay_check.setChecked(self._overlay_visible)
         self._overlay_check.toggled.connect(self._on_overlay_toggled)
         self._overlay_slider = QSlider(Qt.Orientation.Horizontal, self)
         self._overlay_slider.setRange(0, 100)
         self._overlay_slider.setValue(int(self._overlay_opacity * 100))
         self._overlay_slider.setFixedWidth(140)
-        self._overlay_slider.setToolTip("Track image opacity")
+        self._overlay_slider.setToolTip(tr("Track image opacity"))
         self._overlay_slider.valueChanged.connect(self._on_overlay_opacity)
-        overlay_label = QLabel("Opacity", self)
+        overlay_label = QLabel(tr("Opacity"), self)
         overlay_label.setStyleSheet(f"color: {MUTED_COLOR};")
-        self._overlay_calib_btn = QPushButton("Calibrate map…", self)
+        self._overlay_calib_btn = QPushButton(tr("Calibrate map…"), self)
         self._overlay_calib_btn.setToolTip(
-            "Nudge / scale the track image so it lines up with the racing"
-            " line. Saved per environment under your user profile."
+            tr(
+                "Nudge / scale the track image so it lines up with the racing"
+                " line. Saved per environment under your user profile."
+            )
         )
         self._overlay_calib_btn.clicked.connect(self._on_calibrate_overlay)
         controls_row = QHBoxLayout()
@@ -337,27 +339,27 @@ class TrackMapDock(QWidget):
 
         self._btn_skip_back = _tb(
             QStyle.StandardPixmap.SP_MediaSkipBackward,
-            "Back to start (keep paused)",
+            tr("Back to start (keep paused)"),
         )
         self._btn_slow = _tb(
             QStyle.StandardPixmap.SP_MediaSeekBackward,
-            "Slow motion (decrease playback speed)",
+            tr("Slow motion (decrease playback speed)"),
         )
         self._btn_play = _tb(
             QStyle.StandardPixmap.SP_MediaPlay,
-            "Play / Pause animation along the lap",
+            tr("Play / Pause animation along the lap"),
         )
         self._btn_stop = _tb(
             QStyle.StandardPixmap.SP_MediaStop,
-            "Stop and hide cursor",
+            tr("Stop and hide cursor"),
         )
         self._btn_fast = _tb(
             QStyle.StandardPixmap.SP_MediaSeekForward,
-            "Speed up playback",
+            tr("Speed up playback"),
         )
         self._btn_skip_fwd = _tb(
             QStyle.StandardPixmap.SP_MediaSkipForward,
-            "Jump to end of lap",
+            tr("Jump to end of lap"),
         )
 
         self._speed_label = QLabel("1.0×", self)
@@ -365,16 +367,16 @@ class TrackMapDock(QWidget):
         self._speed_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._speed_label.setStyleSheet(f"color: {TEXT_COLOR};")
 
-        self._loop_check = QCheckBox("Loop", self)
+        self._loop_check = QCheckBox(tr("Loop"), self)
         self._loop_check.setToolTip(
-            "Restart from t=0 when the end of the lap is reached.",
+            tr("Restart from t=0 when the end of the lap is reached."),
         )
 
         self._scrub_slider = QSlider(Qt.Orientation.Horizontal, self)
         self._scrub_slider.setRange(0, 1000)
         self._scrub_slider.setValue(0)
         self._scrub_slider.setToolTip(
-            "Scrub through the lap. Drag to seek; the cursor and chart crosshairs follow.",
+            tr("Scrub through the lap. Drag to seek; the cursor and chart crosshairs follow."),
         )
         # While the user drags, suspend autoplay so the slider position
         # isn't fought by the timer.
@@ -768,7 +770,7 @@ class TrackMapDock(QWidget):
         self._btn_play.setIcon(
             self.style().standardIcon(QStyle.StandardPixmap.SP_MediaPause),
         )
-        self._btn_play.setToolTip("Pause animation")
+        self._btn_play.setToolTip(tr("Pause animation"))
         # Push the cursor immediately so the user sees feedback even
         # before the first timer tick fires.
         self._emit_anchor_cursor()
@@ -780,7 +782,7 @@ class TrackMapDock(QWidget):
         self._btn_play.setIcon(
             self.style().standardIcon(QStyle.StandardPixmap.SP_MediaPlay),
         )
-        self._btn_play.setToolTip("Play animation along the lap")
+        self._btn_play.setToolTip(tr("Play animation along the lap"))
 
     def _stop_playback(self) -> None:
         self._pause_playback()
@@ -1282,22 +1284,24 @@ class TrackMapDock(QWidget):
         if not env:
             QMessageBox.information(
                 self,
-                "Calibrate map",
-                "Load a lap first so the map dock knows which environment"
-                " (BL, AS, KY, …) you want to calibrate.",
+                tr("Calibrate map"),
+                tr(
+                    "Load a lap first so the map dock knows which environment"
+                    " (BL, AS, KY, …) you want to calibrate."
+                ),
             )
             return
         if self._picture_path(env) is None:
             QMessageBox.information(
                 self,
-                "Calibrate map",
-                f"No track image is bundled for environment '{env}'.",
+                tr("Calibrate map"),
+                tr("No track image is bundled for environment '{env}'.").format(env=env),
             )
             return
         original = self._calibration_for(env)
 
         dlg = QDialog(self)
-        dlg.setWindowTitle(f"Calibrate map · {env}")
+        dlg.setWindowTitle(tr("Calibrate map · {env}").format(env=env))
         form = QFormLayout()
 
         def _spin(
@@ -1317,19 +1321,21 @@ class TrackMapDock(QWidget):
         dx_spin = _spin(original.dx_m, -5000.0, 5000.0, 1.0, 2)
         dy_spin = _spin(original.dy_m, -5000.0, 5000.0, 1.0, 2)
         scale_spin = _spin(original.scale, 0.5, 2.0, 0.001, 4)
-        flip_chk = QCheckBox("Flip image vertically", dlg)
+        flip_chk = QCheckBox(tr("Flip image vertically"), dlg)
         flip_chk.setChecked(bool(original.flip_y))
 
-        form.addRow("dx (m, +east)", dx_spin)
-        form.addRow("dy (m, +north)", dy_spin)
-        form.addRow("scale ×", scale_spin)
+        form.addRow(tr("dx (m, +east)"), dx_spin)
+        form.addRow(tr("dy (m, +north)"), dy_spin)
+        form.addRow(tr("scale ×"), scale_spin)
         form.addRow("", flip_chk)
 
         hint = QLabel(
-            "Track images are auto-aligned at 1 m/px centred on the"
-            " world origin. These spinners apply optional residual"
-            " nudges if a particular environment looks off. Save"
-            " writes them to your user profile.",
+            tr(
+                "Track images are auto-aligned at 1 m/px centred on the"
+                " world origin. These spinners apply optional residual"
+                " nudges if a particular environment looks off. Save"
+                " writes them to your user profile."
+            ),
             dlg,
         )
         hint.setWordWrap(True)
@@ -1386,14 +1392,14 @@ class TrackMapDock(QWidget):
             except OSError as exc:
                 QMessageBox.warning(
                     self,
-                    "Calibrate map",
-                    f"Could not save calibration: {exc}",
+                    tr("Calibrate map"),
+                    tr("Could not save calibration: {error}").format(error=exc),
                 )
                 return
             QMessageBox.information(
                 self,
-                "Calibrate map",
-                f"Saved calibration for {env} to:\n{path}",
+                tr("Calibrate map"),
+                tr("Saved calibration for {env} to:\n{path}").format(env=env, path=path),
             )
         else:
             # Roll back the live preview.

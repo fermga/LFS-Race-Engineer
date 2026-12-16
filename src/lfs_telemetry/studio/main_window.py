@@ -35,10 +35,12 @@ from PySide6.QtWidgets import (
 from ..lfs_paths import KEY_LAST_WORKSPACE
 from ..lfs_paths import settings as app_settings
 from ..user_dirs import APP_NAME as APP
+from . import i18n
 from .i18n import (
     LANG_ENGLISH,
     LANG_SPANISH,
     current_language,
+    preferred_language,
     set_language,
     tr,
 )
@@ -188,7 +190,7 @@ class MainWindow(QMainWindow):
         self._cursor_label = QLabel("", self)
         self._cursor_label.setMinimumWidth(220)
         self._status.addPermanentWidget(self._cursor_label)
-        self._status.showMessage(f"Workspace: {workspace_root}")
+        self._status.showMessage(tr("Workspace: {path}").format(path=workspace_root))
         self._signals.cursor_moved.connect(self._on_cursor_moved)
         self._signals.cursor_left.connect(lambda: self._cursor_label.setText(""))
         self._signals.status_message.connect(self._status.showMessage)
@@ -305,7 +307,7 @@ class MainWindow(QMainWindow):
         view_menu.addSeparator()
         lang_menu = view_menu.addMenu(tr("&Language"))
         self._lang_actions: dict[str, QAction] = {}
-        current = current_language()
+        current = preferred_language()
         for code, label in (
             (LANG_ENGLISH, tr("English")),
             (LANG_SPANISH, tr("Spanish")),
@@ -459,16 +461,35 @@ class MainWindow(QMainWindow):
         dlg.deleteLater()  # a child of the window would otherwise live as long as it
 
     def _action_set_language(self, code: str) -> None:
+        """Save the language and offer to restart.
+
+        The window is not retranslated in place: its texts were fixed
+        when it was built, and a half-translated window is worse than
+        waiting for the restart (``i18n.current_language`` keeps
+        answering the language on screen until then).
+        """
         set_language(code)
         for c, act in self._lang_actions.items():
             act.setChecked(c == code)
-        QMessageBox.information(
+        if code == current_language():
+            return  # back to the language on screen: nothing to restart
+        names = {LANG_ENGLISH: tr("English"), LANG_SPANISH: tr("Spanish")}
+        answer = QMessageBox.question(
             self,
-            tr("Restart required"),
+            tr("Language"),
             tr(
-                "Language will change the next time you start the application.",
-            ),
+                "Language: {language}. The change takes effect the next time the "
+                "application starts; until then the interface stays as it is."
+                "\n\nRestart now?",
+            ).format(language=names.get(code, code)),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
         )
+        # Closing goes through closeEvent, so an unsaved workbook is
+        # offered for saving and a running capture is stopped; if the
+        # user cancels that, the window stays and nothing is restarted.
+        if answer == QMessageBox.StandardButton.Yes and self.close():
+            i18n.restart_application()
 
     def _action_channel_guide(self) -> None:
         from .widgets.help_dialog import HelpDialog
@@ -494,7 +515,7 @@ class MainWindow(QMainWindow):
         self._captures.refresh()
         self._signals.workspace_changed.emit(path)
         self.setWindowTitle(f"{APP} — {path}")
-        self._status.showMessage(f"Workspace: {path}", 6000)
+        self._status.showMessage(tr("Workspace: {path}").format(path=path), 6000)
         # Remember it: the next start opens the same folder.
         self._settings().setValue(KEY_LAST_WORKSPACE, str(path))
 

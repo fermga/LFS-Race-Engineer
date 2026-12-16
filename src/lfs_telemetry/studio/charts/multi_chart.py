@@ -48,7 +48,7 @@ from PySide6.QtWidgets import QSizePolicy, QSplitter, QVBoxLayout, QWidget
 from ...telemetry import LapTelemetry, channel_info
 from ...telemetry.comparison import LapComparison
 from ...telemetry.sectors import insim_split_distances_m, theoretical_best
-from ..i18n import current_language, tr
+from ..i18n import channel_label, current_language, tr
 from ..theme import CURSOR_COLOR, GRID_COLOR, MUTED_COLOR, TEXT_COLOR, trace_color
 from .lap_arrays import LapArrayCache
 from .lap_legend import lap_display_name
@@ -480,10 +480,10 @@ class MultiChannelChart(QWidget):
     def _row_axis_label(self, channels: list[str], units: str) -> str:
         if self._normalize:
             tail = f" [{units}]" if units else ""
-            return f"normalized 0–1{tail}"
+            return tr("normalized 0–1") + tail
         if len(channels) == 1:
             return _axis_label(channels[0], units)
-        return f"[{units}]" if units else "(mixed)"
+        return f"[{units}]" if units else tr("(mixed)")
 
     @staticmethod
     def _normalize_array(y: np.ndarray) -> np.ndarray:
@@ -559,7 +559,7 @@ class MultiChannelChart(QWidget):
         want = len(self._laps) >= 2 and self._axis_kind == "distance"
         if want and self._delta_row is None:
             row = self._new_row(_DELTA_KEY, [_DELTA_KEY], "s")
-            row.plot.getAxis("left").setLabel("Δt vs ref [s]", color=TEXT_COLOR)
+            row.plot.getAxis("left").setLabel(tr("Δt vs ref [s]"), color=TEXT_COLOR)
             # Zero baseline for reference: one line for the row's life.
             row.zero_line = pg.InfiniteLine(
                 angle=0,
@@ -938,13 +938,12 @@ class MultiChannelChart(QWidget):
 
 
 def _axis_label(column: str, units: str) -> str:
-    info = channel_info(column)
-    label = info.label or column
+    label = channel_label(column)
     return f"{label} [{units}]" if units else label
 
 
 def _x_axis_label(kind: str) -> str:
-    return "Distance [m]" if kind == "distance" else "Time [s]"
+    return tr("Distance [m]") if kind == "distance" else tr("Time [s]")
 
 
 __all__ = ["MultiChannelChart"]

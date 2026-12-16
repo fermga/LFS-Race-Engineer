@@ -1,50 +1,172 @@
-"""Lightweight in-process i18n for the Studio.
+"""Studio's texts in Spanish, and the language the interface runs in.
 
-Avoids the round-trip through ``pyside6-lupdate`` / ``.qm`` files by
-installing a custom :class:`QTranslator` whose ``translate`` method
-looks up source strings in a Python dictionary.
-
-Usage from any widget::
+The code is written in English; every text a user can read goes through
+:func:`tr`, which looks it up in the table at the end of this module
+when the interface runs in Spanish::
 
     from .i18n import tr
-    self._btn = QPushButton(tr("Save"))
+    self._save = QPushButton(tr("Save"))
+    self._status.setText(tr("{n} laps loaded").format(n=count))
 
-Or, equivalent inside a ``QObject`` subclass::
+A text that exists before the application does (a class attribute, a
+module-level table) cannot be translated where it is written: mark it
+with :func:`tr_noop` and translate it where it is shown::
 
-    self._btn = QPushButton(self.tr("Save"))
+    LABEL = tr_noop("AHEAD")
+    ...
+    painter.drawText(rect, flags, tr(self.LABEL))
 
-Both routes go through :class:`DictTranslator.translate` and therefore
-return the localised string when the active language is Spanish, and
-the original English string otherwise.
+Channel names, units and explanations have their own Spanish tables in
+:mod:`lfs_telemetry.telemetry.i18n_es`, next to the channel registry;
+:func:`channel_label` and :func:`channel_text` give them in the language
+of the interface.
+
+``tests/studio/test_i18n_complete.py`` reads the source and fails when a
+text passed to ``tr()`` has no Spanish entry, when a text reaches a
+widget without ``tr()``, or when an entry is no longer used.
+
+The language is chosen once, when the application starts
+(:func:`install_translator`). Changing it in the menu saves the choice
+and offers to restart: nothing on screen changes language half-way.
+
+Glossary
+--------
+One Spanish word per thing, in this table and in the channel tables.
+Texts address the reader with the plain imperative ("Selecciona",
+"Arrastra") or impersonally ("Se guarda"), never with "usted".
+
+=========================  ===========================================
+English                    Spanish
+=========================  ===========================================
+lap                        vuelta
+out-lap / flying lap       vuelta de salida / vuelta lanzada
+standing start             salida parada
+stint                      stint (masculine, not translated)
+sector / split             sector / parcial
+session                    sesión
+practice / qualifying      práctica / clasificación (as in LFS)
+race                       carrera
+standings (race)           posiciones
+leaderboard (other modes)  tiempos de clasificación / de la sesión
+gap (to another car)       diferencia
+delta (to a reference)     delta
+personal best (PB)         mejor vuelta personal
+pit, pits / pit lane       boxes / calle de boxes
+pit stop / pit limiter     parada en boxes / limitador de boxes
+track (the venue)          circuito
+track (the road)           pista
+track line / racing line   línea de pista / trazada
+reference line / AI line   línea de referencia / línea de la IA
+track environment          entorno
+kerb                       piano
+blind crest                cambio de rasante
+banking / slope            peralte / pendiente
+capture                    captura
+workspace                  espacio de trabajo
+channel                    canal
+workbook                   libro de trabajo
+worksheet                  hoja
+component (card)           componente
+template                   plantilla
+graph, chart               gráfica
+bar chart / XY scatter     barras / dispersión XY
+trace / lane               traza / carril
+overlay (the HUD)          overlay (masculine, not translated)
+overlay module             módulo del overlay
+to overlay (traces)        superponer
+G-meter                    medidor de g
+full scale                 fondo de escala
+VR mirror                  espejo de VR
+preset                     preajuste
+layout                     disposición
+snippet (of cfg.txt)       fragmento
+to patch (cfg.txt)         parchear
+refresh                    actualizar
+expand / collapse          expandir / contraer
+tick / untick              marcar / desmarcar
+driver                     piloto
+car                        coche
+throttle / brake / clutch  acelerador / freno / embrague
+steering                   dirección
+gear                       marcha
+tyre                       neumático
+grip                       agarre
+friction circle            círculo de fricción
+sideslip (β), slip angle   deriva, ángulo de deriva
+slip ratio                 deslizamiento longitudinal
+understeer / oversteer     subviraje / sobreviraje
+lock-up / wheelspin        bloqueo / patinaje
+yaw / roll / pitch         guiñada / balanceo / cabeceo
+yaw rate                   velocidad de guiñada
+heading / course           rumbo / rumbo de marcha
+load transfer              transferencia de carga
+damper                     amortiguador
+bump / rebound             compresión / extensión
+spring / anti-roll bar     muelle / barra estabilizadora
+camber / toe               caída / convergencia
+ride height / rake         altura libre / rake
+setup                      reglajes
+brake bias                 reparto de frenada
+fuel                       combustible
+dash light                 testigo
+headset (VR)               visor de VR
+weather / wind             clima / viento
+=========================  ===========================================
+
+The explanations of the channels also use the everyday words of the
+paddock, "goma" (neumático) and "gas" (acelerador); labels, buttons and
+messages keep to the table.
+
+Not translated: LFS, InSim, OutSim, OutGauge, SteamVR, cfg.txt, file
+names and extensions, channel codes (``accel_long_mps2``), wheel codes
+(FL, FR, RL, RR), units, FFB, ABS, TC, RPM, trail-braking, and the
+window titles of the overlay modules ("LFS Live - gear": other programs
+find the windows by them).
 """
 
 from __future__ import annotations
 
-from typing import Final
+import logging
+import re
+import sys
+from pathlib import Path
+from typing import TYPE_CHECKING, Final
 
 from PySide6.QtCore import (
     QCoreApplication,
+    QLibraryInfo,
     QLocale,
+    QProcess,
     QTranslator,
 )
 
 from ..lfs_paths import settings as app_settings
+
+if TYPE_CHECKING:
+    from ..telemetry.channels import ChannelText
+
+_log = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------
 
 _SETTINGS_KEY: Final[str] = "ui/language"
+# Translation context of Studio's own texts.
+_CONTEXT: Final[str] = "app"
 LANG_ENGLISH: Final[str] = "en"
 LANG_SPANISH: Final[str] = "es"
 AVAILABLE_LANGS: Final[tuple[str, ...]] = (LANG_ENGLISH, LANG_SPANISH)
 
-# Module-level translator kept alive by reference so Qt doesn't drop
-# it. Installed by :func:`install_translator`.
+# The translator installed by :func:`install_translator`, kept alive by
+# reference so Qt does not drop it.
 _translator: DictTranslator | None = None
+# The language the interface was built in; ``None`` until the first
+# :func:`install_translator`.
+_active_language: str | None = None
 
 
-def tr(text: str, *, context: str = "app") -> str:
+def tr(text: str, *, context: str = _CONTEXT) -> str:
     """Translate ``text`` via the global translator.
 
     Safe to call before a :class:`QCoreApplication` exists: it then
@@ -56,7 +178,21 @@ def tr(text: str, *, context: str = "app") -> str:
     return QCoreApplication.translate(context, text)
 
 
-def current_language() -> str:
+def tr_noop(text: str) -> str:
+    """Mark ``text`` as interface text and return it unchanged.
+
+    For texts written where nothing can be translated yet (class
+    attributes, module tables): whoever shows them calls ``tr()`` on the
+    value. The completeness test requires a Spanish entry for them.
+    """
+    return text
+
+
+def preferred_language() -> str:
+    """The language the user chose, else the one of the system.
+
+    It is the language of the *next* start: see :func:`current_language`.
+    """
     s = app_settings()
     raw = s.value(_SETTINGS_KEY, "")
     lang = str(raw or "").lower()
@@ -67,41 +203,153 @@ def current_language() -> str:
     return LANG_SPANISH if sys_lang == "es" else LANG_ENGLISH
 
 
+def current_language() -> str:
+    """The language the interface is showing.
+
+    Fixed by :func:`install_translator`: a choice saved afterwards with
+    :func:`set_language` does not change it, so the texts built with
+    ``tr()`` and those picked by language (help, channel texts) never
+    disagree. Before any translator is installed it is the preferred one.
+    """
+    return _active_language or preferred_language()
+
+
 def set_language(lang: str) -> None:
     """Persist the user's language choice. Takes effect on restart."""
     if lang not in AVAILABLE_LANGS:
         lang = LANG_ENGLISH
-    app_settings().setValue(_SETTINGS_KEY, lang)
+    s = app_settings()
+    s.setValue(_SETTINGS_KEY, lang)
+    s.sync()  # a restarted application must read it
 
 
 def install_translator(app: QCoreApplication) -> None:
-    """Install the dict-backed translator on ``app``.
+    """Put ``app`` in the preferred language: Studio's texts and Qt's own.
 
-    Idempotent: removes the previously installed instance first.
+    Qt's catalogue translates what Qt itself writes: the buttons of the
+    standard dialogs (Yes, No, Save, Cancel), the context menu of a text
+    field, the names of the keys in a shortcut.
+
+    Idempotent: removes the previously installed translators first.
     """
-    global _translator
+    global _translator, _active_language
     if _translator is not None:
         app.removeTranslator(_translator)
         _translator = None
-    lang = current_language()
+    lang = preferred_language()
+    _active_language = lang
     if lang == LANG_ENGLISH:
         # No translator needed; fall through to the source strings.
         return
-    _translator = DictTranslator(_DICTS.get(lang, {}))
+    _translator = DictTranslator(_DICTS.get(lang, {}), qt_catalogue=_load_qt_translator(lang))
     app.installTranslator(_translator)
+
+
+def _load_qt_translator(lang: str) -> QTranslator | None:
+    """Qt's own ``qtbase_<lang>`` catalogue, or ``None`` if it is not installed.
+
+    Looked for where Qt says its translations are and, in case a
+    packaged application reports another prefix, next to PySide6 itself
+    (``translations`` on Windows, ``Qt/translations`` elsewhere).
+    """
+    import PySide6
+
+    package = Path(PySide6.__file__).resolve().parent
+    folders = [
+        Path(QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)),
+        package / "translations",
+        package / "Qt" / "translations",
+    ]
+    translator = QTranslator()
+    for folder in folders:
+        if translator.load(f"qtbase_{lang}", str(folder)):
+            return translator
+    _log.warning(
+        "no Qt translation qtbase_%s in %s: Qt's own buttons stay in English",
+        lang,
+        ", ".join(str(folder) for folder in folders),
+    )
+    return None
+
+
+def channel_text(column: str) -> ChannelText:
+    """Label, units, group and explanations of a channel, in the interface language."""
+    from ..telemetry.channels import channel_info
+
+    return channel_info(column).localized(translate=tr, language=current_language())
+
+
+def channel_label(column: str) -> str:
+    """Short name of a channel in the interface language (the column name if it has none)."""
+    return channel_text(column).label or column
+
+
+def channel_group(group: str) -> str:
+    """Name of a channel group ("Driver", "Tyre"...) in the interface language."""
+    if current_language() == LANG_SPANISH:
+        from ..telemetry.i18n_es import _GROUP_ES_FALLBACK
+
+        return _GROUP_ES_FALLBACK.get(group, group)
+    return group
+
+
+def restart_command() -> list[str]:
+    """Program and arguments that start this application again."""
+    if getattr(sys, "frozen", False):
+        return [sys.executable, *sys.argv[1:]]
+    return [sys.executable, "-m", "lfs_telemetry.studio", *sys.argv[1:]]
+
+
+def restart_application() -> bool:
+    """Start a second copy of the application; the caller closes this one.
+
+    Returns whether the new process could be started.
+    """
+    program, *arguments = restart_command()
+    result = QProcess.startDetached(program, arguments)
+    started = bool(result[0] if isinstance(result, tuple) else result)
+    if not started:
+        _log.warning("could not restart the application: %s", program)
+    return started
 
 
 # ---------------------------------------------------------------------
 # QTranslator backed by a Python dict
 # ---------------------------------------------------------------------
 
+# Contexts of Qt's own classes ("QPlatformTheme", "QShortcut"...).
+_QT_CONTEXT = re.compile(r"^Q[A-Z]")
+
+
+def _as_bytes(text: bytes | str | None) -> bytes | None:
+    return text.encode("utf-8") if isinstance(text, str) else text
+
+
+def _as_str(text: bytes | str | None) -> str | None:
+    return text.decode("utf-8", "replace") if isinstance(text, bytes) else text
+
 
 class DictTranslator(QTranslator):
-    """Trivial translator that returns ``mapping[source]`` if present."""
+    """Studio's texts from ``mapping``; Qt's own texts from Qt's catalogue.
 
-    def __init__(self, mapping: dict[str, str]) -> None:
+    Qt asks the installed translators for every text, its own included
+    ("Cancel" in context ``QPlatformTheme``, "Close Tab" in
+    ``CloseButton``, the key name "Delete" in ``QShortcut``). Outside
+    Studio's own context those are answered by ``qt_catalogue`` first,
+    and a text of a Qt class the catalogue does not have is left alone:
+    "Delete" is a key there, not our button.
+
+    One translator answers for both because a Python translator cannot
+    say "not mine" portably: only a null string makes Qt go on to the
+    next translator, and an empty Python string is not one (it shows as
+    an empty text). So a miss returns the source text, as Qt itself
+    would in the end.
+    """
+
+    def __init__(self, mapping: dict[str, str], qt_catalogue: QTranslator | None = None) -> None:
         super().__init__()
         self._map = mapping
+        self._qt = qt_catalogue
 
     def translate(
         self,
@@ -111,687 +359,960 @@ class DictTranslator(QTranslator):
         n: int = -1,
     ) -> str:
         key = sourceText.decode("utf-8", "replace") if isinstance(sourceText, bytes) else sourceText
+        where = context.decode("utf-8", "replace") if isinstance(context, bytes) else context
+        if where != _CONTEXT:
+            found = self._from_qt(context, sourceText, disambiguation, n)
+            if found:
+                return found
+            if _QT_CONTEXT.match(where or ""):
+                return key
         # If a key is missing, keep the source text visible.
         return self._map.get(key, key)
+
+    def _from_qt(
+        self,
+        context: bytes | str,
+        source: bytes | str,
+        disambiguation: bytes | str | None,
+        n: int,
+    ) -> str:
+        """What Qt's catalogue says, or ``""`` when it has nothing.
+
+        PySide6 has declared these arguments as ``bytes`` in some
+        versions and as ``str`` in others, and refuses the other form:
+        they go as they came, and in the other forms if that is refused.
+        """
+        if self._qt is None:
+            return ""
+        arguments = (context, source, disambiguation)
+        for convert in (lambda value: value, _as_str, _as_bytes):
+            try:
+                return self._qt.translate(*(convert(a) for a in arguments), n) or ""
+            except TypeError:
+                continue
+        return ""
 
 
 # ---------------------------------------------------------------------
 # Spanish dictionary
 # ---------------------------------------------------------------------
 #
-# Keep entries alphabetised within each block to make merge conflicts
-# obvious. Every key is the *exact* English source string as it appears
-# in the code (case + punctuation matter).
+# Every key is the *exact* English source string as it appears in the
+# code (case + punctuation matter). The blocks follow the interface;
+# within a block the order is that of the code.
 
 _ES: dict[str, str] = {
-    # --- Window / app -------------------------------------------------
-    "About": "Acerca de",
-    "Quit": "Salir",
+    # --- Main window and menus ---------------------------------------------
+    "Captures": "Capturas",
+    "Channels": "Canales",
+    "Track map": "Mapa del circuito",
+    "Elevation": "Altimetría",
+    "Race dashboard": "Panel de carrera",
+    "Workspace: {path}": "Espacio de trabajo: {path}",
     "&File": "&Archivo",
-    "&View": "&Ver",
-    "&Tools": "&Herramientas",
-    "&Help": "Ay&uda",
+    "Open Workspace…": "Abrir espacio de trabajo…",
+    "Clear Lap Cache": "Vaciar caché de vueltas",
+    "Import RAF…": "Importar RAF…",
+    (
+        "Convert an LFS RAF (Replay Analyser File) into per-lap CSVs inside the current "
+        "workspace, ready for comparison."
+    ): (
+        "Convierte un archivo RAF de LFS (Replay Analyser File) en un CSV por vuelta "
+        "dentro del espacio de trabajo actual, listos para comparar."
+    ),
     "&Quit": "&Salir",
+    "&View": "&Ver",
+    "Reset Layout": "Restablecer disposición",
     "&Language": "&Idioma",
     "English": "English",
     "Spanish": "Castellano",
-    "Restart required": "Reinicio necesario",
-    "Language will change the next time you start "
-    "the application.": "El idioma cambiar\u00e1 la pr\u00f3xima vez que inicies la "
-    "aplicaci\u00f3n.",
-    # --- File menu ----------------------------------------------------
-    "Open Workspace\u2026": "Abrir espacio de trabajo\u2026",
-    "Refresh Captures": "Refrescar capturas",
-    "Clear Lap Cache": "Vaciar cach\u00e9 de vueltas",
-    "Choose workspace folder": "Elige la carpeta del espacio de trabajo",
-    "Lap cache cleared: {n} files, {mb:.0f} MB freed.": "Cach\u00e9 de vueltas borrada: {n} archivos, {mb:.0f} MB liberados.",
-    # --- View menu ----------------------------------------------------
-    "Reset Layout": "Restablecer disposici\u00f3n",
-    # --- Tools menu ---------------------------------------------------
-    "Configure LFS\u2026": "Configurar LFS\u2026",
-    "Write the OutSim and OutGauge settings the capture needs "
-    "into LFS cfg.txt. InSim is switched on inside LFS with /insim.": "Escribe en cfg.txt de LFS "
-    "los ajustes de OutSim y OutGauge que necesita la captura. InSim se activa dentro de LFS "
-    "con /insim.",
-    # --- Help menu ----------------------------------------------------
-    "User manual\u2026": "Manual de usuario\u2026",
-    "Open the LFS Race Engineer user manual: how to "
-    "configure LFS and use each tab.": "Abre el manual de usuario de LFS Race Engineer: c\u00f3mo "
-    "configurar LFS y usar cada pesta\u00f1a.",
-    "User manual": "Manual de usuario",
-    "Could not open user manual: {err}": "No se pudo abrir el manual de usuario: {err}",
-    "User manual file not found. It should be at "
-    "'docs/MANUAL.en.md' or 'docs/MANUAL.es.md' next "
-    "to the application.": "No se encontr\u00f3 el archivo del manual. Deber\u00eda estar en "
-    "'docs/MANUAL.en.md' o 'docs/MANUAL.es.md' junto a la "
-    "aplicaci\u00f3n.",
-    "Channel guide\u2026": "Gu\u00eda de canales\u2026",
-    "Open the telemetry guide: what each channel measures "
-    "and how to read it, in plain language.": "Abre la gu\u00eda de telemetr\u00eda: qu\u00e9 mide cada canal "
-    "y c\u00f3mo interpretarlo, en lenguaje claro.",
-    # --- Dock titles --------------------------------------------------
-    "Captures": "Capturas",
-    "Channels": "Canales",
-    "Telemetry": "Telemetr\u00eda",
-    "Track map": "Mapa del circuito",
-    "Elevation": "Altimetr\u00eda",
-    "Race dashboard": "Panel de carrera",
-    # --- Center tabs --------------------------------------------------
+    "&Tools": "&Herramientas",
+    "Configure LFS…": "Configurar LFS…",
+    (
+        "Write the OutSim and OutGauge settings the capture needs into LFS cfg.txt. InSim "
+        "is switched on inside LFS with /insim."
+    ): (
+        "Escribe en cfg.txt de LFS los ajustes de OutSim y OutGauge que necesita la "
+        "captura. InSim se activa dentro de LFS con /insim."
+    ),
+    "&Help": "Ay&uda",
+    "Channel guide…": "Guía de canales…",
+    (
+        "Open the telemetry guide: what each channel measures and how to read it, in plain "
+        "language."
+    ): ("Abre la guía de telemetría: qué mide cada canal y cómo interpretarlo, en lenguaje claro."),
+    "User manual…": "Manual de usuario…",
+    "About": "Acerca de",
+    "Choose workspace folder": "Elegir la carpeta del espacio de trabajo",
+    "Lap cache cleared: {n} files, {mb:.0f} MB freed.": "Caché de vueltas vaciada: {n} archivos, {mb:.0f} MB liberados.",
+    "Import RAF replay-analyser file": "Importar un archivo RAF del analizador de repeticiones",
+    "LFS RAF files (*.raf);;All files (*)": "Archivos RAF de LFS (*.raf);;Todos los archivos (*)",
+    (
+        "LFS Race Engineer {version}\n"
+        "Native dockable analyser built on PySide6 + pyqtgraph.\n"
+        "\n"
+        "To stream telemetry, LFS needs OutSim and OutGauge entries in cfg.txt: use “Tools "
+        "→ Configure LFS…” to write them, or copy the snippet by hand.\n"
+        "InSim has no cfg.txt entry: type /insim {port} in LFS."
+    ): (
+        "LFS Race Engineer {version}\n"
+        "Analizador nativo de paneles acoplables, hecho con PySide6 y pyqtgraph.\n"
+        "\n"
+        "Para enviar telemetría, LFS necesita entradas de OutSim y OutGauge en cfg.txt: "
+        "usa “Herramientas → Configurar LFS…” para escribirlas, o copia el fragmento a "
+        "mano.\n"
+        "InSim no tiene entrada en cfg.txt: escribe /insim {port} en LFS."
+    ),
+    "Language": "Idioma",
+    (
+        "Language: {language}. The change takes effect the next time the application "
+        "starts; until then the interface stays as it is.\n"
+        "\n"
+        "Restart now?"
+    ): (
+        "Idioma: {language}. El cambio se aplica la próxima vez que se inicie la "
+        "aplicación; hasta entonces la interfaz sigue como está.\n"
+        "\n"
+        "¿Reiniciar ahora?"
+    ),
+    "Unexpected error": "Error inesperado",
+    (
+        "Something went wrong: {error}\n"
+        "\n"
+        "The application will keep running. Details were written to:\n"
+        "{path}"
+    ): ("Algo ha fallado: {error}\n\nLa aplicación sigue abierta. Los detalles están en:\n{path}"),
+    # --- Captures panel ----------------------------------------------------
+    "Filter (file, car, track)…": "Filtrar (archivo, coche, circuito)…",
+    "Refresh Captures": "Actualizar capturas",
+    "Refresh": "Actualizar",
+    "0 captures": "0 capturas",
+    "{n} captures": "{n} capturas",
+    "reading {n}…": "leyendo {n}…",
+    "File": "Archivo",
+    "Type": "Tipo",
+    "Car": "Coche",
+    "Track": "Circuito",
+    "Samples": "Muestras",
+    "Lap (s)": "Vuelta (s)",
+    "Dist (m)": "Dist. (m)",
+    "Size (KB)": "Tamaño (KB)",
+    "Session": "Sesión",
+    "Import": "Importada",
+    "Lap": "Vuelta",
+    "{lap} (partial)": "{lap} (parcial)",
+    "{lap} (start)": "{lap} (salida)",
+    "Reading this capture…": "Leyendo esta captura…",
+    "Session file: everything recorded in one run, not a lap.": "Archivo de sesión: todo lo grabado de una vez, no una vuelta.",
+    "Not a whole lap: left out of averages and trends.": "No es una vuelta completa: queda fuera de medias y tendencias.",
+    "Lap time reported by LFS.": "Tiempo de vuelta comunicado por LFS.",
+    "Lap time measured in the file (LFS reported none).": "Tiempo de vuelta medido en el archivo (LFS no comunicó ninguno).",
+    "The file has no telemetry samples.": "El archivo no tiene muestras de telemetría.",
+    # --- Channels panel ----------------------------------------------------
+    "Clear all": "Desmarcar todo",
+    "Defaults": "Predeterminados",
+    "Friction circle": "Círculo de fricción",
+    (
+        "Show the channels needed to read a friction-circle / g-g diagram: long+lat "
+        "acceleration and per-wheel μ-use."
+    ): (
+        "Muestra los canales para leer un diagrama de círculo de fricción / g-g: "
+        "aceleración longitudinal y lateral, y uso de μ por rueda."
+    ),
+    "Load transfer": "Transferencia de carga",
+    "Show vertical-load per wheel plus longitudinal / lateral transfer.": "Muestra la carga vertical por rueda y la transferencia longitudinal / lateral.",
+    "Expand": "Expandir",
+    "Collapse": "Contraer",
+    "Saved channel selections. Pick one to apply it.": "Selecciones de canales guardadas. Elige una para aplicarla.",
+    "Save…": "Guardar…",
+    "Save the current channel selection as a named preset.": "Guarda la selección actual de canales como un preajuste con nombre.",
+    "Delete": "Eliminar",
+    "Delete the selected preset.": "Elimina el preajuste seleccionado.",
+    "Preset:": "Preajuste:",
+    "Maximum {n} channels at once — untick one before adding another.": "Máximo {n} canales a la vez — desmarca uno antes de añadir otro.",
+    "{n} / {max} channels selected ({hidden} not in this list).": "{n} / {max} canales seleccionados ({hidden} fuera de esta lista).",
+    "{n} / {max} channels selected.": "{n} / {max} canales seleccionados.",
+    "(no preset)": "(sin preajuste)",
+    "Save preset": "Guardar preajuste",
+    "Tick at least one channel before saving a preset.": "Marca al menos un canal antes de guardar un preajuste.",
+    "Save channel preset": "Guardar preajuste de canales",
+    "Preset name (e.g. Qualifying, Race start, Brake balance):": "Nombre del preajuste (p. ej. Clasificación, Salida de carrera, Reparto de frenada):",
+    "Overwrite preset?": "¿Sobrescribir preajuste?",
+    "A preset named ‘{name}’ already exists. Overwrite it?": "Ya existe un preajuste llamado ‘{name}’. ¿Sobrescribirlo?",
+    "Delete preset?": "¿Eliminar preajuste?",
+    "Delete preset ‘{name}’?": "¿Eliminar el preajuste ‘{name}’?",
+    "Channel": "Canal",
+    "Units": "Unidades",
+    # --- Telemetry tab: workbooks, worksheets and components ---------------
+    "Edit component": "Editar componente",
+    "Title": "Título",
+    "Graph": "Gráfica",
+    "Bar": "Barras",
+    "XY scatter": "Dispersión XY",
+    "Overlay traces": "Superponer trazas",
+    "Normalize traces (0–1)": "Normalizar trazas (0–1)",
+    "X channel": "Canal X",
+    "Y channel": "Canal Y",
+    "Channels (max {n}):": "Canales (máx. {n}):",
+    "{n} / {max} selected — over the limit.": "{n} / {max} seleccionados — por encima del límite.",
+    "{n} / {max} selected.": "{n} / {max} seleccionados.",
+    "An XY scatter needs one channel for each axis.": "Una dispersión XY necesita un canal para cada eje.",
+    "Too many channels": "Demasiados canales",
+    "Pick at most {n} channels per component.": "Elige como máximo {n} canales por componente.",
+    "lap mean": "media de la vuelta",
+    "value at {where}": "valor en {where}",
+    "The bars follow the cursor of the graphs: move it over a graph.": "Las barras siguen al cursor de las gráficas: muévelo sobre una gráfica.",
+    "Overlaid": "Superpuestas",
+    "Norm.": "Norm.",
+    "Remove component": "Quitar componente",
+    "Move component up": "Subir componente",
+    "Move component down": "Bajar componente",
+    "Edit component…": "Editar componente…",
+    "‘{kind}’ components cannot be shown by this version.": "Esta versión no puede mostrar componentes de tipo ‘{kind}’.",
+    "This component could not be updated: {error}": "No se pudo actualizar este componente: {error}",
+    "(no channels)": "(sin canales)",
+    "{first} (+{rest} more)": "{first} (+{rest} más)",
+    "This worksheet is empty. Add a component with “+ Graph”.": "Esta hoja está vacía. Añade un componente con «+ Gráfica».",
+    "Workbook:": "Libro de trabajo:",
+    "Templates": "Plantillas",
+    "Save": "Guardar",
+    "Save the workbook to its file. A template is saved as a new workbook.": "Guarda el libro de trabajo en su archivo. Una plantilla se guarda como un libro nuevo.",
+    "Save as…": "Guardar como…",
+    "Save a copy of the workbook under another name.": "Guarda una copia del libro de trabajo con otro nombre.",
+    "Delete this saved workbook. Templates cannot be deleted.": "Elimina este libro de trabajo guardado. Las plantillas no se pueden eliminar.",
+    "X-axis: ": "Eje X: ",
+    "Distance": "Distancia",
+    "Time": "Tiempo",
+    "+ Worksheet": "+ Hoja",
+    "+ Graph": "+ Gráfica",
+    "+ Bar": "+ Barras",
+    "No laps selected": "Ninguna vuelta seleccionada",
+    "Link X": "Enlazar X",
+    "Zoom and pan every graph of the worksheet together.": "Aplica el zoom y el desplazamiento a todas las gráficas de la hoja a la vez.",
+    "Reset zoom": "Restablecer zoom",
+    (
+        "Show the whole lap again on every graph of this worksheet. Double-clicking a "
+        "graph does it for that graph."
+    ): (
+        "Vuelve a mostrar la vuelta completa en todas las gráficas de esta hoja. Un doble "
+        "clic en una gráfica lo hace para esa gráfica."
+    ),
+    "Export PNG…": "Exportar PNG…",
+    "Save an image of the active component.": "Guarda una imagen del componente activo.",
+    "Export CSV…": "Exportar CSV…",
+    (
+        "Save the data the active component shows as CSV: for a graph, every sample of the "
+        "visible range."
+    ): (
+        "Guarda como CSV los datos que muestra el componente activo: en una gráfica, todas "
+        "las muestras del rango visible."
+    ),
+    "Double-click a tab to rename the worksheet; drag it to reorder.": "Haz doble clic en una pestaña para renombrar la hoja; arrástrala para reordenarla.",
+    (
+        "The workbook ‘{file}’ could not be opened and was left untouched ({err}). The "
+        "Default template is shown instead."
+    ): (
+        "No se pudo abrir el libro de trabajo ‘{file}’ y se ha dejado intacto ({err}). En "
+        "su lugar se muestra la plantilla predeterminada."
+    ),
+    "Unsaved workbook": "Libro de trabajo sin guardar",
+    "Workbook ‘{n}’ has unsaved changes. Save before switching?": (
+        "El libro de trabajo ‘{n}’ tiene cambios sin guardar. ¿Guardarlos antes de cambiar "
+        "de libro?"
+    ),
+    "{n} (copy)": "{n} (copia)",
+    "Save workbook": "Guardar libro de trabajo",
+    "Workbook name:": "Nombre del libro de trabajo:",
+    "‘{n}’ is the name of a built-in template. Choose another name.": "‘{n}’ es el nombre de una plantilla integrada. Elige otro nombre.",
+    "A workbook named ‘{n}’ already exists. Replace it?": "Ya existe un libro de trabajo llamado ‘{n}’. ¿Reemplazarlo?",
+    "Failed to save: {err}": "No se pudo guardar: {err}",
+    "Saved workbook ‘{n}’.": "Libro de trabajo ‘{n}’ guardado.",
+    "Delete workbook": "Eliminar libro de trabajo",
+    "Delete the saved workbook ‘{n}’? This cannot be undone.": "¿Eliminar el libro de trabajo guardado ‘{n}’? Esta acción no se puede deshacer.",
+    "Could not delete the workbook: {err}": "No se pudo eliminar el libro de trabajo: {err}",
+    "Deleted workbook ‘{n}’.": "Libro de trabajo ‘{n}’ eliminado.",
+    "Workbook ‘{n}’ has unsaved changes. Save before exiting?": "El libro de trabajo ‘{n}’ tiene cambios sin guardar. ¿Guardarlos antes de salir?",
+    "Sheet 1": "Hoja 1",
+    "Component ‘{title}’ could not be updated: {error}": "No se pudo actualizar el componente ‘{title}’: {error}",
+    "[Template] {n}": "[Plantilla] {n}",
+    "Workbook": "Libro de trabajo",
+    "Failed to load workbook: {err}": "No se pudo cargar el libro de trabajo: {err}",
+    "Export": "Exportar",
+    "Select a component to export first.": "Selecciona primero el componente que quieres exportar.",
+    "Export component as PNG": "Exportar componente como PNG",
+    "PNG image (*.png)": "Imagen PNG (*.png)",
+    "Exported ‘{title}’ to {path}.": "‘{title}’ exportado a {path}.",
+    "Could not write {path}.": "No se pudo escribir {path}.",
+    "Nothing to export: load a lap and give the component channels first.": "Nada que exportar: carga antes una vuelta y asigna canales al componente.",
+    "Export component data as CSV": "Exportar datos del componente como CSV",
+    "CSV file (*.csv)": "Archivo CSV (*.csv)",
+    "New worksheet": "Nueva hoja",
+    "Worksheet name:": "Nombre de la hoja:",
+    "Sheet {n}": "Hoja {n}",
+    "Rename worksheet": "Renombrar hoja",
+    "Rename worksheet…": "Renombrar hoja…",
+    "Close worksheet": "Cerrar hoja",
+    "Worksheet": "Hoja",
+    "A workbook needs at least one worksheet.": "Un libro de trabajo necesita al menos una hoja.",
+    "Remove worksheet ‘{n}’ from this workbook?": "¿Quitar la hoja ‘{n}’ de este libro de trabajo?",
+    "New {k}": "Nuevo componente ({k})",
+    "New graph": "Nueva gráfica",
+    "New bars": "Nuevas barras",
+    "Loading {n} of {total} lap(s)…": "Cargando {n} de {total} vuelta(s)…",
+    "Failed to load {name}: {error}": "No se pudo cargar {name}: {error}",
+    "{n} lap(s)": "{n} vuelta(s)",
+    "{n} of {total} lap(s) loaded": "{n} de {total} vuelta(s) cargadas",
+    "Driver Inputs": "Mandos del piloto",
+    "Throttle + Brake": "Acelerador + freno",
+    "Steering": "Dirección",
+    "Speed": "Velocidad",
+    "Clutch": "Embrague",
+    "Tyres": "Neumáticos",
+    "Slip ratio (4 wheels)": "Deslizamiento longitudinal (4 ruedas)",
+    "Vertical load (4 wheels)": "Carga vertical (4 ruedas)",
+    "Tyre temperature (4 wheels)": "Temperatura de neumáticos (4 ruedas)",
+    "Tyre temp snapshot": "Temperatura de neumáticos (instantánea)",
+    "Suspension": "Suspensión",
+    "Suspension travel (4 wheels)": "Recorrido de suspensión (4 ruedas)",
+    "Damper velocity (4 wheels)": "Velocidad de amortiguador (4 ruedas)",
+    "Ride height": "Altura libre",
+    "Brakes": "Frenos",
+    "Brake pedal": "Pedal de freno",
+    "Brake bias (real) + Pedal": "Reparto de frenada (real) + pedal",
+    "Wheel lock indicator (4 wheels)": "Indicador de bloqueo (4 ruedas)",
+    "Chassis / Aero": "Chasis / Aero",
+    "Long. + Lat. acceleration": "Aceleración long. + lat.",
+    "Yaw rate vs Steer": "Velocidad de guiñada frente a dirección",
+    "G-G diagram": "Diagrama g-g",
+    "Engine": "Motor",
+    "RPM": "RPM",
+    "Gear": "Marcha",
+    "Throttle": "Acelerador",
+    "Default": "Predeterminada",
+    "normalized 0–1": "normalizado 0–1",
+    "(mixed)": "(varias unidades)",
+    "Δt vs ref [s]": "Δt frente a ref. [s]",
+    "Distance [m]": "Distancia [m]",
+    "Time [s]": "Tiempo [s]",
+    (
+        "Lap colours apply to lanes with a single channel. Lanes shared by several "
+        "channels use one colour per channel and the line style shown here for each lap."
+    ): (
+        "Los colores de vuelta se aplican a los carriles con un solo canal. Los carriles "
+        "que comparten varios canales usan un color por canal y, para cada vuelta, el "
+        "estilo de línea que se muestra aquí."
+    ),
+    " (ref)": " (ref)",
+    # --- Dampers tab -------------------------------------------------------
+    "Rebound: avg <b>{avg:.1f}</b> mm/s · low <b>{low:.1f}</b> % · high <b>{high:.1f}</b> %": (
+        "Extensión: media <b>{avg:.1f}</b> mm/s · baja <b>{low:.1f}</b> % · alta "
+        "<b>{high:.1f}</b> %"
+    ),
+    "Bump: avg <b>{avg:.1f}</b> mm/s · low <b>{low:.1f}</b> % · high <b>{high:.1f}</b> %": (
+        "Compresión: media <b>{avg:.1f}</b> mm/s · baja <b>{low:.1f}</b> % · alta "
+        "<b>{high:.1f}</b> %"
+    ),
+    (
+        "{side} — A: avg <b>{a_avg:.1f}</b> mm/s, high <b>{a_high:.1f}</b> % │ B: avg "
+        "<b>{b_avg:.1f}</b> mm/s, high <b>{b_high:.1f}</b> % (<i>Δ {d_avg:+.1f} mm/s, "
+        "{d_high:+.1f} %</i>)"
+    ): (
+        "{side} — A: media <b>{a_avg:.1f}</b> mm/s, alta <b>{a_high:.1f}</b> % │ B: media "
+        "<b>{b_avg:.1f}</b> mm/s, alta <b>{b_high:.1f}</b> % (<i>Δ {d_avg:+.1f} mm/s, "
+        "{d_high:+.1f} %</i>)"
+    ),
+    "<i>no data</i>": "<i>sin datos</i>",
+    "Rebound": "Extensión",
+    "Bump": "Compresión",
+    "Standing still: {pct:.1f} % of the samples (not in the histogram)": "Parado: {pct:.1f} % de las muestras (fuera del histograma)",
+    "Damper velocity {corner}": "Velocidad del amortiguador {corner}",
+    "% of samples": "% de las muestras",
+    "← rebound  ·  damper speed [mm/s]  ·  bump →": "← extensión  ·  velocidad del amortiguador [mm/s]  ·  compresión →",
+    "Low-speed boundary: ": "Umbral de baja velocidad: ",
+    "No lap loaded.": "Ninguna vuelta cargada.",
+    "Loading {name}…": "Cargando {name}…",
+    "{name} — missing damper data for: {wheels}": "{name} — faltan datos de amortiguador en: {wheels}",
+    "{name} — low-speed ±{boundary:.0f} mm/s": "{name} — baja velocidad ±{boundary:.0f} mm/s",
+    "  │  compare B: {name}": "  │  comparar B: {name}",
+    "  │  B could not be loaded: {name} ({error})": "  │  no se pudo cargar B: {name} ({error})",
+    # --- Sectors tab -------------------------------------------------------
+    "InSim splits": "Parciales de InSim",
+    "uniform ×{n}": "uniforme ×{n}",
+    "<b>{n}</b> lap(s) · <b>{secs}</b> sectors ({src}) · theoretical best <b>{best} s</b>": "<b>{n}</b> vuelta(s) · <b>{secs}</b> sectores ({src}) · mejor teórica <b>{best} s</b>",
+    "<b>{n}</b> lap(s) · <b>{secs}</b> sectors ({src})": "<b>{n}</b> vuelta(s) · <b>{secs}</b> sectores ({src})",
+    "Not counted for the best sectors (not flying laps): {laps}": "No cuentan para los mejores sectores (no son vueltas lanzadas): {laps}",
+    "Not shown (no complete set of sector times): {laps}": "No se muestran (sin todos los tiempos de sector): {laps}",
+    "No laps selected.": "Ninguna vuelta seleccionada.",
+    "Sector times": "Tiempos por sector",
+    "Lap #": "Vuelta n.º",
+    "Sectors unavailable (no usable distance/time data).": "Sectores no disponibles (sin datos utilizables de distancia/tiempo).",
+    # --- Stint tab ---------------------------------------------------------
+    "… and {n} more lap(s) that could not be loaded.": "… y {n} vuelta(s) más que no se pudieron cargar.",
+    "Loading {n} lap(s)…": "Cargando {n} vuelta(s)…",
+    "theoretical {time}": "teórica {time}",
+    " (gap {gap})": " (diferencia {gap})",
+    "{n} from a standing start (not in the averages)": "{n} con salida parada (fuera de las medias)",
+    "{n} not in the averages (standing start, pit stop or incomplete lap)": "{n} fuera de las medias (salida parada, parada en boxes o vuelta incompleta)",
+    "<b>{n}</b> lap(s) — {car} @ {track}": "<b>{n}</b> vuelta(s) — {car} en {track}",
+    "best <b>{time}</b>": "mejor <b>{time}</b>",
+    "mean {time}": "media {time}",
+    "drop-off {slope} s/lap": "caída de ritmo {slope} s/vuelta",
+    "fuel total <b>{total:.2f}</b> %": "combustible total <b>{total:.2f}</b> %",
+    "avg {mean:.2f} %/lap": "media {mean:.2f} %/vuelta",
+    "≈{laps:.1f} laps left": "quedan ≈{laps:.1f} vueltas",
+    "peak long {g:.2f} g": "pico long. {g:.2f} g",
+    "peak lat {g:.2f} g": "pico lat. {g:.2f} g",
+    "top {speed:.1f} km/h": "máx. {speed:.1f} km/h",
+    "🔧 pit ×<b>{n}</b> ({laps})": "🔧 boxes ×<b>{n}</b> ({laps})",
+    "tyres Δ°C (last − first):": "neumáticos Δ°C (última − primera):",
+    "{slope:+.2f}/lap": "{slope:+.2f}/vuelta",
+    "grip avg / trend:": "agarre medio / tendencia:",
+    "Lap times": "Tiempos por vuelta",
+    "Fuel": "Combustible",
+    "Tyre temp end-of-lap": "Temperatura de neumáticos al final de la vuelta",
+    "Peak vertical load (suspension)": "Carga vertical máxima (suspensión)",
+    "Friction use p95 (circle saturation)": "Uso de fricción p95 (saturación del círculo)",
+    "Grip index (per wheel)": "Índice de agarre (por rueda)",
+    "Damper work — RMS shaft speed": "Trabajo de amortiguadores — velocidad RMS del vástago",
+    "Stint build failed: {error}": "No se pudo calcular el stint: {error}",
+    "PIT": "BOXES",
+    "used / lap": "consumido / vuelta",
+    "remaining @ end": "restante al final",
+    # --- Capture tab -------------------------------------------------------
+    (
+        "TCP port LFS uses for InSim. Enable it inside LFS at runtime with  /insim 29999  "
+        "in the console (or launch LFS.exe with /insim=29999). InSim has no cfg.txt entry."
+    ): (
+        "Puerto TCP que LFS usa para InSim. Se activa dentro de LFS escribiendo  /insim "
+        "29999  en el chat (o iniciando LFS.exe con /insim=29999). InSim no tiene entrada "
+        "en cfg.txt."
+    ),
+    "Filename stem:": "Nombre base del archivo:",
+    "InSim host:": "Host de InSim:",
+    "InSim port:": "Puerto de InSim:",
+    "OutSim port:": "Puerto de OutSim:",
+    "OutGauge port:": "Puerto de OutGauge:",
+    "Overlay only (no CSV recording)": "Solo overlay (sin grabar CSV)",
+    (
+        "When enabled, the connection to LFS still drives the Overlay tab in real time, "
+        "but no telemetry is buffered in memory and no per-lap or aggregate CSV is written "
+        "to the workspace. Uncheck to record stints as usual."
+    ): (
+        "Con esta opción, la conexión con LFS sigue alimentando el overlay en tiempo real, "
+        "pero no se guarda telemetría en memoria ni se escribe ningún CSV, ni por vuelta "
+        "ni de sesión, en el espacio de trabajo. Desmárcala para grabar los stints como "
+        "siempre."
+    ),
+    "Capture": "Captura",
+    "Start": "Iniciar",
+    "Stop": "Detener",
+    "LFS InSim status: idle": "Estado de InSim en LFS: inactivo",
+    "LFS": "LFS",
+    "Idle.": "Inactivo.",
+    "Laps recorded: 0": "Vueltas grabadas: 0",
+    (
+        "Records LFS UDP telemetry. You can press Start at any time (menu, pre-race "
+        "countdown, pit, or already on track): the capture waits for LFS InSim to come up "
+        "and only begins recording when the car actually starts moving. Every completed "
+        "lap (out-lap included) is saved when you press Stop. Enable InSim in LFS first: "
+        "<code>/insim 29999</code>."
+    ): (
+        "Graba la telemetría UDP de LFS. Se puede pulsar Iniciar en cualquier momento "
+        "(menú, cuenta atrás de la carrera, boxes o ya en pista): la captura espera a que "
+        "InSim esté disponible en LFS y solo empieza a grabar cuando el coche se mueve. "
+        "Cada vuelta completada (incluida la de salida) se guarda al pulsar Detener. "
+        "Activa antes InSim en LFS: <code>/insim 29999</code>."
+    ),
+    "Log:": "Registro:",
+    "Start failed: {error}": "No se pudo iniciar: {error}",
+    "LFS InSim status: connected": "Estado de InSim en LFS: conectado",
+    "LFS InSim status: connection lost, reconnecting": "Estado de InSim en LFS: conexión perdida, reconectando",
+    "LFS InSim status: waiting for connection": "Estado de InSim en LFS: esperando conexión",
+    " (+ out-lap)": " (+ vuelta de salida)",
+    "Laps recorded: {n}{out_tag}": "Vueltas grabadas: {n}{out_tag}",
+    "Stopping…": "Deteniendo…",
+    " — connection to LFS lost, reconnecting": " — conexión con LFS perdida, reconectando",
+    " — waiting for LFS InSim": " — esperando a InSim de LFS",
+    " — waiting for car to move": " — esperando a que el coche se mueva",
+    "● Overlay only, nothing is recorded{state}": "● Solo overlay, no se graba nada{state}",
+    "● Recording → {file}{state}": "● Grabando → {file}{state}",
+    "✖ Capture failed (code={code}): {error}": "✖ La captura ha fallado (código={code}): {error}",
+    "✖ Capture failed (code={code}). See the log below.": "✖ La captura ha fallado (código={code}). Consulta el registro de abajo.",
+    "■ Overlay stopped.": "■ Overlay detenido.",
+    "■ Finished (code={code}) → {file}": "■ Finalizado (código={code}) → {file}",
+    "Telemetry": "Telemetría",
     "Dampers": "Amortiguadores",
     "Sectors": "Sectores",
     "Stint": "Stint",
-    "Capture": "Captura",
     "Overlay": "Overlay",
-    # --- Configure LFS dialog ----------------------------------------
-    "Configure LFS for telemetry": "Configurar LFS para telemetr\u00eda",
-    "Configure LFS": "Configurar LFS",
-    "The capture needs a few <b>OutSim</b> and <b>OutGauge</b> "
-    "entries in your LFS <code>cfg.txt</code>. Point the app at "
-    "your LFS install folder and click "
-    "<i>Patch cfg.txt automatically</i>, or copy the block below "
-    "into the file by hand.<br><br>"
-    "<b>LFS must be closed</b> while the file is patched, "
-    "otherwise it will overwrite your changes on exit.<br><br>"
-    "<b>InSim</b> has no entry in cfg.txt: switch it on inside "
-    "LFS by typing <code>/insim {port}</code> each time you start "
-    "it (or start LFS with <code>/insim={port}</code>).": "La captura necesita unas pocas "
-    "entradas de <b>OutSim</b> y <b>OutGauge</b> en tu <code>cfg.txt</code> de LFS. Indica la "
-    "carpeta de instalaci\u00f3n de LFS y pulsa <i>Parchear cfg.txt autom\u00e1ticamente</i>, "
-    "o copia el bloque inferior dentro del archivo a mano.<br><br>"
-    "<b>LFS debe estar cerrado</b> durante el parcheo, de lo contrario sobrescribir\u00e1 tus "
-    "cambios al salir.<br><br>"
-    "<b>InSim</b> no tiene entrada en cfg.txt: act\u00edvalo dentro de LFS escribiendo "
-    "<code>/insim {port}</code> cada vez que lo inicies (o inicia LFS con "
-    "<code>/insim={port}</code>).",
-    "LFS folder:": "Carpeta de LFS:",
-    "Browse\u2026": "Examinar\u2026",
-    "Patch cfg.txt automatically": "Parchear cfg.txt autom\u00e1ticamente",
-    "Copy snippet": "Copiar fragmento",
-    "Manual snippet (paste at the end of cfg.txt):": "Fragmento manual (p\u00e9galo al final de cfg.txt):",
-    "Select LFS install folder": "Selecciona la carpeta de instalaci\u00f3n de LFS",
-    "Snippet copied to clipboard. Paste it at the end of cfg.txt.": "Fragmento copiado al portapapeles. P\u00e9galo al final de "
-    "cfg.txt.",
-    "Please choose your LFS install folder first.": "Selecciona primero la carpeta de instalaci\u00f3n de LFS.",
-    "{path}\n\nDoes not look like an LFS install folder "
-    "(no LFS.exe or cfg.txt found).": "{path}\n\nNo parece una carpeta de instalaci\u00f3n de LFS "
-    "(no se encontr\u00f3 LFS.exe ni cfg.txt).",
-    "Could not write cfg.txt:\n\n{error}\n\n"
-    "Make sure LFS is closed and that the file is not "
-    "read-only.": "No se pudo escribir cfg.txt:\n\n{error}\n\n"
-    "Aseg\u00farate de que LFS est\u00e1 cerrado y de que el "
-    "archivo no es de s\u00f3lo lectura.",
-    "\n\nDone. Launch LFS, type /insim {port} in the chat (or start LFS "
-    "with /insim={port}) and enter a session.": "\n\nHecho. Abre LFS, escribe /insim {port} en el chat (o inicia LFS "
-    "con /insim={port}) y entra en una sesi\u00f3n.",
-    "LFS is running. It rewrites cfg.txt when it exits, which "
-    "would undo the changes.\n\nClose LFS and press the button again.": "LFS est\u00e1 abierto. Al salir reescribe cfg.txt "
-    "y deshar\u00eda los cambios.\n\nCierra LFS y vuelve a pulsar el bot\u00f3n.",
-    "<i>No folder selected.</i>": "<i>Sin carpeta seleccionada.</i>",
-    "Folder does not look like an LFS install: {path}": "La carpeta no parece una instalaci\u00f3n de LFS: {path}",
-    "{cfg} does not exist yet \u2014 launch LFS once to "
-    "generate cfg.txt, then quit and try again.": "{cfg} todav\u00eda no existe \u2014 inicia LFS una vez para "
-    "generar cfg.txt, luego ci\u00e9rralo y vuelve a intentarlo.",
-    "Ready: {cfg}": "Listo: {cfg}",
-    # --- Unexpected errors --------------------------------------------
-    "Unexpected error": "Error inesperado",
-    "Something went wrong: {error}\n\n"
-    "The application will keep running. Details were written to:\n{path}": "Algo ha fallado: {error}\n\n"
-    "La aplicaci\u00f3n sigue abierta. Los detalles est\u00e1n en:\n{path}",
-    # --- About dialog -------------------------------------------------
-    "LFS Race Engineer {version}\n"
-    "Native dockable analyser built on PySide6 + pyqtgraph.\n\n"
-    "To stream telemetry, LFS needs OutSim and OutGauge entries "
-    "in cfg.txt: use \u201cTools \u2192 Configure LFS\u2026\u201d "
-    "to write them, or copy the snippet by hand.\n"
-    "InSim has no cfg.txt entry: type /insim {port} in LFS.": "LFS Race Engineer {version}\n"
-    "Analizador nativo con docks construido sobre PySide6 + pyqtgraph.\n\n"
-    "Para enviar telemetr\u00eda, LFS necesita entradas de OutSim y OutGauge en cfg.txt: usa "
-    "\u201cHerramientas \u2192 Configurar LFS\u2026\u201d para escribirlas, o copia el "
-    "fragmento a mano.\n"
-    "InSim no tiene entrada en cfg.txt: escribe /insim {port} en LFS.",
-    # --- Dampers tab --------------------------------------------------
-    "Damper velocity {corner}": "Velocidad amortiguador {corner}",
-    "% of samples": "% de las muestras",
-    "← rebound  ·  damper speed [mm/s]  ·  bump →": "← extensión  ·  "
-    "velocidad del amortiguador [mm/s]  ·  compresión →",
-    "Rebound": "Extensión",
-    "Bump": "Compresión",
-    "Rebound: avg <b>{avg:.1f}</b> mm/s · low <b>{low:.1f}</b> % "
-    "· high <b>{high:.1f}</b> %": "Extensión: media <b>{avg:.1f}</b> mm/s · baja "
-    "<b>{low:.1f}</b> % · alta <b>{high:.1f}</b> %",
-    "Bump: avg <b>{avg:.1f}</b> mm/s · low <b>{low:.1f}</b> % "
-    "· high <b>{high:.1f}</b> %": "Compresión: media <b>{avg:.1f}</b> mm/s · baja "
-    "<b>{low:.1f}</b> % · alta <b>{high:.1f}</b> %",
-    "{side} — A: avg <b>{a_avg:.1f}</b> mm/s, high <b>{a_high:.1f}</b> % "
-    "│ B: avg <b>{b_avg:.1f}</b> mm/s, high <b>{b_high:.1f}</b> % "
-    "(<i>Δ {d_avg:+.1f} mm/s, {d_high:+.1f} %</i>)": "{side} — A: media "
-    "<b>{a_avg:.1f}</b> mm/s, alta <b>{a_high:.1f}</b> % │ B: media <b>{b_avg:.1f}</b> mm/s, "
-    "alta <b>{b_high:.1f}</b> % (<i>Δ {d_avg:+.1f} mm/s, {d_high:+.1f} %</i>)",
-    "Standing still: {pct:.1f} % of the samples (not in the histogram)": "Parado: {pct:.1f} % "
-    "de las muestras (fuera del histograma)",
-    "<i>no data</i>": "<i>sin datos</i>",
-    "Low-speed boundary: ": "Umbral de baja velocidad: ",
-    "No lap loaded.": "Ninguna vuelta cargada.",
-    "Loading {name}\u2026": "Cargando {name}\u2026",
-    "Failed to load {name}: {error}": "No se pudo cargar {name}: {error}",
-    "\u2026 and {n} more lap(s) that could not be loaded.": "\u2026 y {n} vuelta(s) m\u00e1s que no se "
-    "pudieron cargar.",
-    "  \u2502  B could not be loaded: {name} ({error})": "  \u2502  no se pudo cargar B: {name} ({error})",
-    "{name} \u2014 missing damper data for: {wheels}": "{name} \u2014 faltan datos de amortiguador en: {wheels}",
-    "{name} \u2014 low-speed \u00b1{boundary:.0f} mm/s": "{name} \u2014 baja velocidad \u00b1{boundary:.0f} mm/s",
-    "  \u2502  compare B: {name}": "  \u2502  comparar B: {name}",
-    # --- Sectors tab --------------------------------------------------
-    "No laps selected.": "Ninguna vuelta seleccionada.",
-    "Sector times": "Tiempos por sector",
-    "Lap #": "Vuelta n\u00ba",
-    "Loading {n} lap(s)\u2026": "Cargando {n} vuelta(s)\u2026",
-    "Sectors unavailable (no usable distance/time data).": "Sectores no disponibles (sin datos utilizables de "
-    "distancia/tiempo).",
-    "InSim splits": "Parciales InSim",
-    "uniform \u00d7{n}": "uniforme \u00d7{n}",
-    "<b>{n}</b> lap(s) \u00b7 <b>{secs}</b> sectors ({src}) "
-    "\u00b7 theoretical best <b>{best} s</b>": "<b>{n}</b> vuelta(s) \u00b7 <b>{secs}</b> sectores ({src}) "
-    "\u00b7 mejor te\u00f3rica <b>{best} s</b>",
-    "<b>{n}</b> lap(s) \u00b7 <b>{secs}</b> sectors ({src})": "<b>{n}</b> vuelta(s) \u00b7 "
-    "<b>{secs}</b> sectores ({src})",
-    "Not counted for the best sectors (not flying laps): {laps}": "No cuentan para los mejores "
-    "sectores (no son vueltas lanzadas): {laps}",
-    "Not shown (no complete set of sector times): {laps}": "No se muestran (sin todos los "
-    "tiempos de sector): {laps}",
-    # --- Stint tab ----------------------------------------------------
-    "<b>{n}</b> lap(s) \u2014 {car} @ {track}": "<b>{n}</b> vuelta(s) \u2014 {car} en {track}",
-    "{n} from a standing start (not in the averages)": "{n} con salida parada (fuera de las medias)",
-    "{n} not in the averages (standing start, pit stop or incomplete lap)": "{n} fuera de las "
-    "medias (salida parada, parada en boxes o vuelta incompleta)",
-    "best <b>{time}</b>": "mejor <b>{time}</b>",
-    "mean {time}": "media {time}",
-    "theoretical {time}": "te\u00f3rica {time}",
-    " (gap {gap})": " (diferencia {gap})",
-    "drop-off {slope} s/lap": "ca\u00edda de ritmo {slope} s/vuelta",
-    "fuel total <b>{total:.2f}</b> %": "combustible total <b>{total:.2f}</b> %",
-    "avg {mean:.2f} %/lap": "media {mean:.2f} %/vuelta",
-    "\u2248{laps:.1f} laps left": "quedan \u2248{laps:.1f} vueltas",
-    "peak long {g:.2f} g": "pico long. {g:.2f} g",
-    "peak lat {g:.2f} g": "pico lat. {g:.2f} g",
-    "top {speed:.1f} km/h": "m\u00e1x. {speed:.1f} km/h",
-    "\U0001f527 pit \u00d7<b>{n}</b> ({laps})": "\U0001f527 boxes \u00d7<b>{n}</b> ({laps})",
-    "PIT": "BOXES",
-    "tyres \u0394\u00b0C (last \u2212 first):": "neum\u00e1ticos \u0394\u00b0C (\u00faltima \u2212 primera):",
-    "grip avg / trend:": "agarre medio / tendencia:",
-    "{slope:+.2f}/lap": "{slope:+.2f}/vuelta",
-    "Lap times": "Tiempos por vuelta",
-    "Fuel": "Combustible",
-    "Tyre temp end-of-lap": "Temperatura de neum\u00e1ticos fin de vuelta",
-    "Peak vertical load (suspension)": "Carga vertical m\u00e1xima (suspensi\u00f3n)",
-    "Friction use p95 (circle saturation)": "Uso de fricci\u00f3n p95 (saturaci\u00f3n del c\u00edrculo)",
-    "Grip index (per wheel)": "\u00cdndice de agarre (por rueda)",
-    "Damper work \u2014 RMS shaft speed": "Trabajo de amortiguadores \u2014 velocidad RMS del v\u00e1stago",
-    "Stint build failed: {error}": "Fall\u00f3 la construcci\u00f3n del stint: {error}",
-    "used / lap": "usado / vuelta",
-    "remaining @ end": "restante al final",
-    # --- Capture tab --------------------------------------------------
-    "TCP port LFS uses for InSim. Enable it inside LFS at "
-    "runtime with  /insim 29999  in the console (or launch "
-    "LFS.exe with /insim=29999). InSim has no cfg.txt entry.": "Puerto TCP que LFS usa para InSim. Act\u00edvalo en LFS en "
-    "tiempo de ejecuci\u00f3n con  /insim 29999  en la consola "
-    "(o inicia LFS.exe con /insim=29999). InSim no tiene entrada "
-    "en cfg.txt.",
-    "Filename stem:": "Ra\u00edz del nombre de archivo:",
-    "InSim host:": "Host InSim:",
-    "InSim port:": "Puerto InSim:",
-    "OutSim port:": "Puerto OutSim:",
-    "OutGauge port:": "Puerto OutGauge:",
-    "Overlay only (no CSV recording)": "Solo overlay (sin grabar CSV)",
-    "When enabled, the connection to LFS still drives the "
-    "Overlay tab in real time, but no telemetry is buffered "
-    "in memory and no per-lap or aggregate CSV is written "
-    "to the workspace. Uncheck to record stints as usual.": "Cuando est\u00e1 activado, la conexi\u00f3n con LFS sigue "
-    "alimentando la pesta\u00f1a Overlay en tiempo real, pero "
-    "no se almacena telemetr\u00eda en memoria ni se escribe "
-    "ning\u00fan CSV por vuelta o agregado en el espacio de "
-    "trabajo. Desact\u00edvalo para grabar stints como siempre.",
-    "Start": "Iniciar",
-    "Stop": "Detener",
-    "LFS InSim status: idle": "Estado InSim de LFS: inactivo",
-    "LFS InSim status: waiting for connection": "Estado InSim de LFS: esperando conexi\u00f3n",
-    "LFS InSim status: connected": "Estado InSim de LFS: conectado",
-    "LFS InSim status: connection lost, reconnecting": (
-        "Estado InSim de LFS: conexi\u00f3n perdida, reconectando"
-    ),
-    "Idle.": "Inactivo.",
-    "Laps recorded: 0": "Vueltas grabadas: 0",
-    "Laps recorded: {n}{out_tag}": "Vueltas grabadas: {n}{out_tag}",
-    " (+ out-lap)": " (+ vuelta de salida)",
-    "Workspace: {path}": "Espacio de trabajo: {path}",
-    "Records LFS UDP telemetry. You can press Start at any "
-    "time (menu, pre-race countdown, pit, or already on "
-    "track): the capture waits for LFS InSim to come up and "
-    "only begins recording when the car actually starts "
-    "moving. Every completed lap (out-lap included) is saved "
-    "when you press Stop. Enable InSim in LFS first: "
-    "<code>/insim 29999</code>.": "Graba la telemetr\u00eda UDP de LFS. Puedes pulsar Iniciar "
-    "en cualquier momento (men\u00fa, cuenta atr\u00e1s previa a "
-    "la carrera, pit o ya en pista): la captura espera a que "
-    "LFS InSim est\u00e9 disponible y s\u00f3lo comienza a "
-    "grabar cuando el coche se mueve. Cada vuelta completada "
-    "(incluida la de salida) se guarda al pulsar Detener. "
-    "Activa antes InSim en LFS: <code>/insim 29999</code>.",
-    "Log:": "Registro:",
-    "Already running.": "Ya est\u00e1 en ejecuci\u00f3n.",
-    "Start failed: {error}": "Fall\u00f3 el inicio: {error}",
-    " \u2014 waiting for LFS InSim": " \u2014 esperando a LFS InSim",
-    " \u2014 waiting for car to move": " \u2014 esperando a que el coche se mueva",
-    " \u2014 connection to LFS lost, reconnecting": (
-        " \u2014 conexi\u00f3n con LFS perdida, reconectando"
-    ),
-    "Stopping\u2026": "Deteniendo\u2026",
-    "\u25cf Overlay only, nothing is recorded{state}": (
-        "\u25cf Solo overlay, no se graba nada{state}"
-    ),
-    "\u25a0 Overlay stopped.": "\u25a0 Overlay detenido.",
-    "\u2716 Capture failed (code={code}): {error}": (
-        "\u2716 La captura fall\u00f3 (c\u00f3digo={code}): {error}"
-    ),
-    "\u2716 Capture failed (code={code}). See the log below.": (
-        "\u2716 La captura fall\u00f3 (c\u00f3digo={code}). Consulta el registro de abajo."
-    ),
-    "\u25cf Recording \u2192 {file}{state}": "\u25cf Grabando \u2192 {file}{state}",
-    "\u25a0 Finished (code={code}) \u2192 {file}": "\u25a0 Finalizado (c\u00f3digo={code}) \u2192 {file}",
-    # --- Live tab -----------------------------------------------------
-    "Overlay modules \u2014 drag a module to move it, drag its "
-    "bottom-right corner to resize it. What is ticked and each "
-    "module's place, size and opacity are remembered.": "M\u00f3dulos de overlay \u2014 arrastra "
-    "un m\u00f3dulo para moverlo y su esquina inferior derecha para cambiar su tama\u00f1o. "
-    "Se recuerda qu\u00e9 m\u00f3dulos est\u00e1n marcados y la posici\u00f3n, el tama\u00f1o "
-    "y la opacidad de cada uno.",
-    "Give this module its original size back.": "Devolver a este m\u00f3dulo su tama\u00f1o original.",
-    "Lock overlays (clicks go through to the game)": "Bloquear el overlay (los clics pasan al juego)",
-    "Locked, the overlay modules ignore the mouse: a click or a "
-    "drag over a module reaches the game underneath, and nothing "
-    "can be moved or resized by accident. Untick to arrange the "
-    "modules.": "Con el overlay bloqueado, los m\u00f3dulos ignoran el rat\u00f3n: un clic o un "
-    "arrastre sobre un m\u00f3dulo llega al juego que hay debajo y nada se mueve ni cambia de "
-    "tama\u00f1o por accidente. Desm\u00e1rcalo para colocar los m\u00f3dulos.",
-    "Opacity for this overlay module \u2014 persisted "
-    "between sessions.": "Opacidad de este m\u00f3dulo de overlay \u2014 se guarda entre sesiones.",
-    "Deselect all": "Deseleccionar todos",
-    "Hide every overlay module.": "Ocultar todos los m\u00f3dulos del overlay.",
-    "Scale:": "Escala:",
-    "Red:": "Rojo:",
-    "Yellow:": "Amarillo:",
-    "White:": "Blanco:",
+    # --- Overlay tab -------------------------------------------------------
     "Radar": "Radar",
-    "G-meter (friction circle)": "G-metro (c\u00edrculo de fricci\u00f3n)",
-    "Delta bar vs personal best": "Barra de delta vs mejor personal",
-    "Session info (dynamic)": "Informaci\u00f3n de sesi\u00f3n (din\u00e1mica)",
+    "G-meter (friction circle)": "Medidor de g (círculo de fricción)",
+    "Delta bar vs personal best": "Barra de delta frente a la mejor vuelta personal",
+    "Speed delta vs PB (same track point)": "Delta de velocidad frente a la mejor vuelta personal (mismo punto del circuito)",
+    "Session info (dynamic)": "Información de sesión (dinámica)",
     "Grip (per wheel)": "Agarre (por rueda)",
     "Gap to driver ahead": "Diferencia con el coche de delante",
-    "Gap to driver behind": "Diferencia con el coche de detr\u00e1s",
-    "Gear (big digit)": "Marcha (d\u00edgito grande)",
+    "Gap to driver behind": "Diferencia con el coche de detrás",
+    "Gear (big digit)": "Marcha (dígito grande)",
     "RPM bar": "Barra de RPM",
     "Speed (km/h)": "Velocidad (km/h)",
     "Fuel %": "Combustible %",
     "Fuel laps remaining": "Vueltas de combustible restantes",
     "Flags (BLUE / YELLOW)": "Banderas (AZUL / AMARILLA)",
-    "Full scale (\u00b1):": "Escala completa (\u00b1):",
+    "Pit limiter (flashing + speed delta)": "Limitador de boxes (parpadeo + delta de velocidad)",
+    (
+        "Overlay modules — drag a module to move it, drag its bottom-right corner to "
+        "resize it. What is ticked and each module's place, size and opacity are "
+        "remembered."
+    ): (
+        "Módulos del overlay — arrastra un módulo para moverlo y su esquina inferior "
+        "derecha para cambiar su tamaño. Se recuerda qué módulos están marcados y la "
+        "posición, el tamaño y la opacidad de cada uno."
+    ),
+    "Deselect all": "Desmarcar todos",
+    "Hide every overlay module.": "Oculta todos los módulos del overlay.",
+    "Opacity for this overlay module — persisted between sessions.": "Opacidad de este módulo del overlay — se guarda entre sesiones.",
+    "Give this module its original size back.": "Devuelve a este módulo su tamaño original.",
+    "Scale:": "Escala:",
+    "Red:": "Rojo:",
+    "Yellow:": "Amarillo:",
+    "White:": "Blanco:",
+    "Full scale (±):": "Fondo de escala (±):",
     "Delta bar": "Barra de delta",
-    "Redline:": "L\u00ednea roja:",
-    "RPM": "RPM",
-    "G-meter full scale:": "Escala completa del g-metro:",
-    "G-meter": "G-metro",
-    "Session overlay compact": "Overlay de sesión compacto",
-    "Show condensed session info in the session overlay module.": "Muestra información de sesión condensada en el módulo"
-    " de overlay de sesión.",
-    "Start a capture, then tick the modules you want. "
-    "Each window is frameless, stays on top, and remembers "
-    "its last position and opacity.": "Inicia una captura y luego marca los m\u00f3dulos que "
-    "quieras. Cada ventana es sin bordes, se mantiene encima y "
-    "recuerda su \u00faltima posici\u00f3n y opacidad.",
+    "Redline:": "Línea roja:",
+    "Full scale:": "Fondo de escala:",
+    "G-meter": "Medidor de g",
+    (
+        "Pit-lane speed limit used by the pit-limiter overlay to compute the speed vs "
+        "limit delta. LFS default: 80 km/h."
+    ): (
+        "Límite de velocidad de la calle de boxes con el que el módulo del limitador "
+        "calcula la diferencia entre la velocidad y el límite. Valor por defecto de LFS: "
+        "80 km/h."
+    ),
+    "Speed limit:": "Límite de velocidad:",
+    "Pit limiter": "Limitador de boxes",
+    "Compact layout": "Disposición compacta",
+    "Show condensed session info in the session overlay module.": "Muestra la información de sesión resumida en el módulo de sesión del overlay.",
+    "Session info": "Información de sesión",
+    "Borderless / windowed-fullscreen compat": "Compatibilidad con ventana sin bordes o a pantalla completa",
+    (
+        "Use regular top-most windows for overlay modules. Helps visibility when LFS runs "
+        "in windowed or borderless (Full screen window) mode.\n"
+        "\n"
+        "NOTE: Windows cannot draw any overlay over a true DirectX exclusive-fullscreen "
+        "game. If overlays are invisible in LFS fullscreen, set 'Full screen window 1' in "
+        "LFS\\cfg.txt or use windowed mode."
+    ): (
+        "Usa ventanas normales, siempre visibles, para los módulos del overlay. Mejora la "
+        "visibilidad cuando LFS se ejecuta en ventana o en ventana sin bordes (Full screen "
+        "window).\n"
+        "\n"
+        "NOTA: Windows no puede dibujar ningún overlay sobre un juego en pantalla completa "
+        "exclusiva de DirectX. Si los módulos no se ven con LFS a pantalla completa, pon "
+        "'Full screen window 1' en LFS\\cfg.txt o usa el modo ventana."
+    ),
+    "Lock overlays (clicks go through to the game)": "Bloquear el overlay (los clics pasan al juego)",
+    (
+        "Locked, the overlay modules ignore the mouse: a click or a drag over a module "
+        "reaches the game underneath, and nothing can be moved or resized by accident. "
+        "Untick to arrange the modules."
+    ): (
+        "Con el overlay bloqueado, los módulos ignoran el ratón: un clic o un arrastre "
+        "sobre un módulo llega al juego que hay debajo y nada se mueve ni cambia de tamaño "
+        "por accidente. Desmárcalo para colocar los módulos."
+    ),
+    (
+        "Tip: for overlays over LFS fullscreen, set 'Full screen window 1' in LFS\\cfg.txt "
+        "(exclusive fullscreen blocks all overlays system-wide)."
+    ): (
+        "Consejo: para ver el overlay con LFS a pantalla completa, pon 'Full screen window "
+        "1' en LFS\\cfg.txt (la pantalla completa exclusiva bloquea todos los overlays del "
+        "sistema)."
+    ),
+    "Display compatibility": "Compatibilidad de pantalla",
+    "Mirror overlays to VR (SteamVR / OpenVR)": "Duplicar el overlay en VR (SteamVR / OpenVR)",
+    (
+        "Show the same overlay modules inside your VR headset via SteamVR. Requires "
+        "SteamVR running and the optional 'openvr' Python package. Each module shows the "
+        "same content as on the desktop, at a fixed place in front of the seat: the "
+        "position, size and opacity chosen on the desktop do not apply in VR."
+    ): (
+        "Muestra los mismos módulos del overlay dentro del visor de VR mediante SteamVR. "
+        "Requiere SteamVR en marcha y el paquete opcional de Python 'openvr'. Cada módulo "
+        "muestra el mismo contenido que en el escritorio, en un lugar fijo delante del "
+        "asiento: la posición, el tamaño y la opacidad elegidos en el escritorio no se "
+        "aplican en VR."
+    ),
+    "VR": "VR",
+    (
+        "Start a capture, then tick the modules you want. Each window is frameless, stays "
+        "on top, and remembers its last position and opacity."
+    ): (
+        "Inicia una captura y marca los módulos que quieras. Cada ventana no tiene bordes, "
+        "se mantiene encima de las demás y recuerda su última posición y opacidad."
+    ),
+    "unavailable": "no disponible",
+    "VR mirror unavailable: ": "Espejo de VR no disponible: ",
+    ("SteamVR closed: the VR mirror was turned off. Tick the box again when SteamVR is running."): (
+        "SteamVR se ha cerrado: el espejo de VR se ha desactivado. Vuelve a marcar la "
+        "casilla cuando SteamVR esté en marcha."
+    ),
+    "VR mirror stopped, SteamVR keeps refusing the overlays: ": "Espejo de VR detenido, SteamVR sigue rechazando los overlays: ",
+    "VR mirror: SteamVR is refusing the overlays, retrying: ": "Espejo de VR: SteamVR rechaza los overlays, reintentando: ",
+    "VR mirror active (SteamVR overlay).": "Espejo de VR activo (overlay de SteamVR).",
+    "HMD: ": "Visor: ",
+    "HMD connected.": "Visor conectado.",
+    "HMD not connected.": "Visor no conectado.",
+    "LFS scene detected — overlays will composite over your VR view.": "Escena de LFS detectada — el overlay se compondrá sobre la vista de VR.",
+    "Scene app: ": "Aplicación de la escena: ",
+    "No VR scene focused — start LFS in VR mode to see overlays in your headset.": (
+        "No hay ninguna escena de VR en primer plano — inicia LFS en modo VR para ver el "
+        "overlay en el visor."
+    ),
+    "LFS display device: VR headset (": "Dispositivo de pantalla de LFS: visor de VR (",
+    (
+        "LFS is not set to a VR headset (Options → Display → 3D/VR). It renders to the "
+        "flat monitor, so SteamVR shows the desktop, not your overlays."
+    ): (
+        "LFS no está configurado para un visor de VR (Options → Display → 3D/VR). Dibuja "
+        "en el monitor, así que SteamVR muestra el escritorio y no el overlay."
+    ),
+    "Capture running. Reading: {path}": "Captura en marcha. Leyendo: {path}",
+    "Capture stopped. Last file: {path}": "Captura detenida. Último archivo: {path}",
+    "Start a capture in the Capture tab, then enable the modules you want.": "Inicia una captura en la pestaña Captura y activa después los módulos que quieras.",
+    # --- Overlay modules (short texts: they are drawn in small windows) ----
     "NO DATA": "SIN DATOS",
-    "SteamVR closed: the VR mirror was turned off. "
-    "Tick the box again when SteamVR is running.": "SteamVR se ha cerrado: el espejo de VR se ha "
-    "desactivado. Vuelve a marcar la casilla cuando SteamVR est\u00e9 en marcha.",
-    "VR mirror stopped, SteamVR keeps refusing the overlays: ": "Espejo de VR detenido, "
-    "SteamVR sigue rechazando los overlays: ",
-    "VR mirror: SteamVR is refusing the overlays, retrying: ": "Espejo de VR: SteamVR "
-    "rechaza los overlays, reintentando: ",
-    "Show the same overlay modules inside your VR headset "
-    "via SteamVR. Requires SteamVR running and the optional "
-    "'openvr' Python package. Each module shows the same "
-    "content as on the desktop, at a fixed place in front of "
-    "the seat: the position, size and opacity chosen on the "
-    "desktop do not apply in VR.": "Muestra los mismos m\u00f3dulos de overlay dentro de tu visor "
-    "de VR mediante SteamVR. Requiere SteamVR en ejecuci\u00f3n y el paquete opcional de Python "
-    "'openvr'. Cada m\u00f3dulo muestra el mismo contenido que en el escritorio, en un lugar fijo "
-    "delante del asiento: la posici\u00f3n, el tama\u00f1o y la opacidad elegidos en el "
-    "escritorio no se aplican en VR.",
-    # --- Channels dock ------------------------------------------------
-    "Clear all": "Limpiar todo",
-    "Defaults": "Por defecto",
-    "Friction circle": "C\u00edrculo de fricci\u00f3n",
-    "Show the channels needed to read a friction-circle / "
-    "g-g diagram: long+lat acceleration and per-wheel "
-    "\u03bc-use.": "Muestra los canales para leer un diagrama de c\u00edrculo "
-    "de fricci\u00f3n / g-g: aceleraci\u00f3n longitudinal y "
-    "lateral, y uso de \u03bc por rueda.",
-    "Load transfer": "Transferencia de carga",
-    "Show vertical-load per wheel plus longitudinal / "
-    "lateral transfer.": "Muestra la carga vertical por rueda y la transferencia "
-    "longitudinal / lateral.",
-    "Expand": "Expandir",
-    "Collapse": "Colapsar",
-    "Saved channel selections. Pick one to apply it.": "Selecciones de canales guardadas. Elige una para aplicarla.",
-    "Save\u2026": "Guardar\u2026",
-    "Save the current channel selection as a named preset.": "Guarda la selecci\u00f3n actual de canales como un "
-    "preajuste con nombre.",
-    "Delete": "Eliminar",
-    "Delete the selected preset.": "Elimina el preajuste seleccionado.",
-    "Preset:": "Preajuste:",
-    "(no preset)": "(sin preajuste)",
-    "Maximum {n} channels at once \u2014 untick one "
-    "before adding another.": "M\u00e1ximo {n} canales a la vez \u2014 desmarca uno "
-    "antes de a\u00f1adir otro.",
-    "{n} / {max} channels selected.": "{n} / {max} canales seleccionados.",
-    "{n} / {max} channels selected ({hidden} not in this list).": "{n} / {max} canales "
-    "seleccionados ({hidden} fuera de esta lista).",
-    "Save preset": "Guardar preajuste",
-    "Tick at least one channel before saving a preset.": "Marca al menos un canal antes de guardar un preajuste.",
-    "Save channel preset": "Guardar preajuste de canales",
-    "Preset name (e.g. Qualifying, Race start, Brake "
-    "balance):": "Nombre del preajuste (p. ej. Clasificaci\u00f3n, Salida "
-    "de carrera, Reparto de frenada):",
-    "Overwrite preset?": "\u00bfSobrescribir preajuste?",
-    "A preset named \u2018{name}\u2019 already exists. "
-    "Overwrite it?": "Ya existe un preajuste llamado \u2018{name}\u2019. \u00bfSobrescribirlo?",
-    "Delete preset?": "\u00bfEliminar preajuste?",
-    "Delete preset \u2018{name}\u2019?": "\u00bfEliminar el preajuste \u2018{name}\u2019?",
-    # --- Workbook tab (Telemetry) --------------------------------------
-    "XY scatter": "Dispersión XY",
-    "X channel": "Canal X",
-    "Y channel": "Canal Y",
-    "An XY scatter needs one channel for each axis.": "Una dispersión XY necesita un canal "
-    "para cada eje.",
-    "‘{kind}’ components cannot be shown by this version.": "Esta versión no puede "
-    "mostrar componentes de tipo ‘{kind}’.",
-    "This component could not be updated: {error}": "No se pudo actualizar este componente: {error}",
-    "Component ‘{title}’ could not be updated: {error}": "No se pudo actualizar el "
-    "componente ‘{title}’: {error}",
-    "Save the workbook to its file. A template is saved as a new workbook.": "Guarda el libro de "
-    "trabajo en su archivo. Una plantilla se guarda como un libro nuevo.",
-    "Save a copy of the workbook under another name.": "Guarda una copia del libro de trabajo "
-    "con otro nombre.",
-    "The workbook ‘{file}’ could not be opened and was left untouched "
-    "({err}). The Default template is shown instead.": "No se pudo abrir el libro de trabajo "
-    "‘{file}’ y se ha dejado intacto ({err}). En su lugar se muestra la plantilla "
-    "Default.",
-    "{n} (copy)": "{n} (copia)",
-    "‘{n}’ is the name of a built-in template. Choose another name.": "‘{n}’ es "
-    "el nombre de una plantilla integrada. Elige otro nombre.",
-    "A workbook named ‘{n}’ already exists. Replace it?": "Ya existe un libro de trabajo "
-    "llamado ‘{n}’. ¿Reemplazarlo?",
-    "Delete this saved workbook. Templates cannot be deleted.": "Elimina este libro de trabajo "
-    "guardado. Las plantillas no se pueden eliminar.",
-    "Delete workbook": "Eliminar libro de trabajo",
-    "Delete the saved workbook ‘{n}’? This cannot be undone.": "¿Eliminar el libro "
-    "de trabajo guardado ‘{n}’? Esta acción no se puede deshacer.",
-    "Could not delete the workbook: {err}": "No se pudo eliminar el libro de trabajo: {err}",
-    "Deleted workbook ‘{n}’.": "Libro de trabajo ‘{n}’ eliminado.",
-    "Rename worksheet": "Renombrar hoja",
-    "Rename worksheet…": "Renombrar hoja…",
-    "Double-click a tab to rename the worksheet; drag it to reorder.": "Haz doble clic en una "
-    "pesta\u00f1a para renombrar la hoja; arr\u00e1strala para reordenarla.",
-    "Link X": "Enlazar X",
-    "Zoom and pan every graph of the worksheet together.": "Aplica el zoom y el desplazamiento "
-    "a todas las gráficas de la hoja a la vez.",
-    "Reset zoom": "Restablecer zoom",
-    "Show the whole lap again on every graph of this worksheet. "
-    "Double-clicking a graph does it for that graph.": "Vuelve a mostrar la vuelta completa en "
-    "todas las gráficas de esta hoja. Un doble clic en una gráfica lo hace para esa "
-    "gráfica.",
-    "Export PNG…": "Exportar PNG…",
-    "Export CSV…": "Exportar CSV…",
-    "Save an image of the active component.": "Guarda una imagen del componente activo.",
-    "Save the data the active component shows as CSV: for a graph, "
-    "every sample of the visible range.": "Guarda como CSV los datos que muestra el componente "
-    "activo: en una gráfica, todas las muestras del rango visible.",
-    "Export": "Exportar",
-    "Select a component to export first.": "Selecciona primero el componente que quieres exportar.",
-    "Nothing to export: load a lap and give the component channels first.": "Nada que exportar: "
-    "carga antes una vuelta y asigna canales al componente.",
-    "Export component as PNG": "Exportar componente como PNG",
-    "PNG image (*.png)": "Imagen PNG (*.png)",
-    "Export component data as CSV": "Exportar datos del componente como CSV",
-    "CSV file (*.csv)": "Archivo CSV (*.csv)",
-    "Exported ‘{title}’ to {path}.": "‘{title}’ exportado a {path}.",
-    "Could not write {path}.": "No se pudo escribir {path}.",
-    " (ref)": " (ref)",
-    "lap mean": "media de la vuelta",
-    "value at {where}": "valor en {where}",
-    "The bars follow the cursor of the graphs: move it over a graph.": "Las barras siguen al "
-    "cursor de las gr\u00e1ficas: mu\u00e9velo sobre una gr\u00e1fica.",
-    "Lap colours apply to lanes with a single channel. Lanes shared by "
-    "several channels use one colour per channel and the line style "
-    "shown here for each lap.": "Los colores de vuelta se aplican a los carriles con un solo "
-    "canal. Los carriles que comparten varios canales usan un color por canal y, para cada "
-    "vuelta, el estilo de línea que se muestra aquí.",
-    # --- Captures dock ------------------------------------------------
-    "Filter (file, car, track)\u2026": "Filtrar (archivo, coche, circuito)\u2026",
-    "Refresh": "Refrescar",
-    "0 captures": "0 capturas",
-    "{n} captures": "{n} capturas",
-    "reading {n}\u2026": "leyendo {n}\u2026",
-    "The file has no telemetry samples.": "El archivo no tiene muestras de telemetr\u00eda.",
-    "File": "Archivo",
-    "Type": "Tipo",
-    "Car": "Coche",
-    "Samples": "Muestras",
-    "Lap (s)": "Vuelta (s)",
-    "Dist (m)": "Dist. (m)",
-    "Size (KB)": "Tama\u00f1o (KB)",
-    "Session": "Sesi\u00f3n",
-    "Import": "Importada",
-    "{lap} (partial)": "{lap} (parcial)",
-    "{lap} (start)": "{lap} (salida)",
-    "Reading this capture\u2026": "Leyendo esta captura\u2026",
-    "Session file: everything recorded in one run, not a lap.": "Archivo de sesi\u00f3n: "
-    "todo lo grabado de una vez, no una vuelta.",
-    "Not a whole lap: left out of averages and trends.": "No es una vuelta completa: "
-    "queda fuera de medias y tendencias.",
-    "Lap time reported by LFS.": "Tiempo de vuelta dado por LFS.",
-    "Lap time measured in the file (LFS reported none).": "Tiempo de vuelta medido en el "
-    "archivo (LFS no dio ninguno).",
-    # --- Race dashboard dock ------------------------------------------
-    "Position": "Posici\u00f3n",
-    "Lap": "Vuelta",
-    "Current lap": "Vuelta actual",
-    "Last lap": "\u00daltima vuelta",
-    "Best lap": "Mejor vuelta",
-    "Predicted": "Estimada",
-    "\u0394 vs best": "\u0394 vs mejor",
-    "SPB": "SPB",
-    "Avg (stint)": "Media (stint)",
-    "Avg ({mode})": "Media ({mode})",
-    "stint": "stint",
-    "clean": "limpia",
-    "total": "total",
-    "Gap ahead": "Hueco delante",
-    "Gap behind": "Hueco detr\u00e1s",
-    "Fuel laps left": "Vueltas de combustible restantes",
-    "Speed": "Velocidad",
-    "Gear": "Marcha",
-    "Timing": "Cron\u00f3metros",
-    "Race classification": "Clasificación de carrera",
-    "Qualifying leaderboard": "Tabla de clasificación",
-    "Session leaderboard": "Tabla de sesión",
-    "No classification data yet.": "Aún no hay datos de clasificación.",
-    "Pos": "Pos",
-    "Last": "Última",
-    "Best": "Mejor",
-    "Gaps to rivals": "Huecos a rivales",
-    "Fuel / Drive": "Combustible / Conducci\u00f3n",
-    "Waiting for capture\u2026": "Esperando captura\u2026",
-    "No live data. Waiting for the capture\u2026": "Sin datos en vivo. Esperando a la captura\u2026",
-    "weather {value}": "tiempo {value}",
-    "practice": "entrenamiento",
-    "qualifying": "clasificaci\u00f3n",
-    "race": "carrera",
-    "idle": "inactivo",
-    "ARMED": "ARMADO",
-    "off": "apagado",
-    "capture {state} \u00b7 {n} samples": "captura {state} \u00b7 {n} muestras",
-    # --- Help dialog --------------------------------------------------
-    "Channel & telemetry guide": "Gu\u00eda de canales y telemetr\u00eda",
-    "Channel &amp; telemetry guide": "Gu\u00eda de canales y telemetr\u00eda",
-    "This panel explains, in plain language, how to "
-    "read every plot and what each channel measures. "
-    "No telemetry background required.": "Este panel explica, en lenguaje claro, c\u00f3mo leer cada "
-    "gr\u00e1fico y qu\u00e9 mide cada canal. No hace falta saber "
-    "de telemetr\u00eda.",
-    "Channels by group": "Canales por grupo",
-    "Key channels and how to read them": "Canales clave y c\u00f3mo leerlos",
-    "Channel": "Canal",
-    "Units": "Unidades",
-    "Unit": "Unidad",
-    "What it is &amp; how to read it": "Qu\u00e9 es y c\u00f3mo leerlo",
-    "How to read it": "C\u00f3mo leerlo",
-    "Engineer focus": "Enfoque de ingeniero",
-    "Driver focus": "Enfoque de piloto",
-    "Lat. accel": "Acel. lat.",
-    "+right": "+derecha",
-    "Lateral acceleration (m/s\u00b2, +left). Its absolute peak in a "
-    "corner equals the lateral grip you actually used. Cross-plot "
-    "against accel_x (a \u2018g\u2013g diagram\u2019) to see how well "
-    "you fill the friction ellipse \u2014 missing quadrants reveal "
-    "areas where you are leaving grip on the table.": "Aceleraci\u00f3n lateral (m/s\u00b2, +izquierda). Su pico "
-    "absoluto en curva equivale al agarre lateral que realmente "
-    "has usado. Comp\u00e1rala con accel_x "
-    "(diagrama \u2018g\u2013g\u2019) "
-    "para ver c\u00f3mo rellenas la elipse de fricci\u00f3n: "
-    "los cuadrantes vac\u00edos muestran d\u00f3nde est\u00e1s "
-    "dejando agarre sobre la mesa.",
-    "Driver": "Piloto",
-    "Vehicle": "Veh\u00edculo",
-    "Engine": "Motor",
-    "Chassis": "Chasis",
-    "Suspension": "Suspensi\u00f3n",
-    "Tyre": "Neum\u00e1ticos",
-    "Derived": "Derivados",
-    "Track": "Circuito",
-    "Aids": "Ayudas",
-    "Context": "Contexto",
-    # --- Derived (combined channels) ---------------------------------
-    "g-force total": "Fuerza g total",
-    "Front compression": "Compresi\u00f3n delantera",
-    "Rear compression": "Compresi\u00f3n trasera",
-    "Rake (\u0394 compression)": "Rake (\u0394 compresi\u00f3n)",
-    "Slip balance (F\u2212R)": "Balance de deriva (D\u2212T)",
-    "Brake power": "Potencia de frenado",
-    "Throttle reversals": "Inversiones de acelerador",
-    "Coasting": "Rodando libre",
-    "Trail-brake intensity": "Intensidad de trail-brake",
-    "Roll compliance": "Flexibilidad al balanceo",
-    "Pitch compliance": "Flexibilidad al cabeceo",
-    "Lockup": "Bloqueo",
-    # --- Track map dock -----------------------------------------------
-    "AI line not drawn: no LFS folder is set (Tools → Configure LFS…).": "Línea de la IA "
-    "no dibujada: no hay carpeta de LFS configurada (Herramientas → Configurar LFS…).",
-    "AI line not drawn: there is no {file} in {folder}.": "Línea de la IA no dibujada: no "
-    "existe {file} en {folder}.",
+    "POS": "POS",
+    "FUEL": "COMBUSTIBLE",
+    "LAPS LEFT": "VUELTAS RESTANTES",
+    "SPEED": "VELOCIDAD",
+    "AHEAD": "DELANTE",
+    "BEHIND": "DETRÁS",
+    "THR": "ACEL.",
+    "BRK": "FRENO",
+    "CLU": "EMBR.",
+    "BLUE": "AZUL",
+    "YELLOW": "AMARILLA",
+    "PIT LIMITER": "LIMITADOR DE BOXES",
+    "PIT LIMITER OFF": "LIMITADOR APAGADO",
+    "RACE": "CARRERA",
+    "QUALIFYING": "CLASIFICACIÓN",
+    "PRACTICE": "PRÁCTICA",
+    "PIT{n}": "BOX{n}",
+    "BEST {time}": "MEJOR {time}",
+    "double-click: compact / detailed": "doble clic: compacto / detallado",
+    "SESSION  {mode}": "SESIÓN  {mode}",
+    "{position}   LAP {lap}": "{position}   VUELTA {lap}",
+    "DELTA {delta}   A {ahead}   B {behind}": "DELTA {delta}   DEL {ahead}   DET {behind}",
+    "LEAD {name}": "LÍDER {name}",
+    "CUR {current}   LAST {last}   BEST {best}": "ACT {current}   ÚLT {last}   MEJ {best}",
+    "AHEAD {ahead}   BEHIND {behind}": "DELANTE {ahead}   DETRÁS {behind}",
+    "LEADERBOARD": "POSICIONES",
+    "-- no classification yet --": "-- aún sin posiciones --",
+    "GRIP": "AGARRE",
+    "no wheel telemetry": "sin telemetría de ruedas",
+    "low: {corner}": "menor: {corner}",
+    # --- Track map panel ---------------------------------------------------
+    "Track image": "Imagen del circuito",
+    "Track image opacity": "Opacidad de la imagen del circuito",
+    "Opacity": "Opacidad",
+    "Calibrate map…": "Calibrar mapa…",
+    (
+        "Nudge / scale the track image so it lines up with the racing line. Saved per "
+        "environment under your user profile."
+    ): (
+        "Desplaza o escala la imagen del circuito hasta que coincida con la trazada. Se "
+        "guarda por entorno en el perfil de usuario."
+    ),
+    "Back to start (keep paused)": "Volver al inicio (en pausa)",
+    "Slow motion (decrease playback speed)": "Cámara lenta (reduce la velocidad de reproducción)",
+    "Play / Pause animation along the lap": "Reproducir o pausar la animación a lo largo de la vuelta",
+    "Stop and hide cursor": "Detener y ocultar el cursor",
+    "Speed up playback": "Acelerar la reproducción",
+    "Jump to end of lap": "Saltar al final de la vuelta",
+    "Loop": "Bucle",
+    "Restart from t=0 when the end of the lap is reached.": "Vuelve a empezar desde t=0 al llegar al final de la vuelta.",
+    "Scrub through the lap. Drag to seek; the cursor and chart crosshairs follow.": (
+        "Recorre la vuelta. Arrastra para situarte; el cursor del mapa y el de las "
+        "gráficas se mueven a la vez."
+    ),
+    "Pause animation": "Pausar la animación",
+    "Play animation along the lap": "Reproducir la animación a lo largo de la vuelta",
+    "AI line not drawn: no LFS folder is set (Tools → Configure LFS…).": (
+        "Línea de la IA no dibujada: no hay carpeta de LFS configurada (Herramientas → "
+        "Configurar LFS…)."
+    ),
+    "AI line not drawn: there is no {file} in {folder}.": "Línea de la IA no dibujada: no existe {file} en {folder}.",
     "AI line not drawn: {error}": "Línea de la IA no dibujada: {error}",
-    "AI line of {car}": "línea de la IA del {car}",
-    "Legend": "Leyenda",
-    "Track picture not shown: {file} could not be read.": "Imagen del circuito no mostrada: no "
-    "se pudo leer {file}.",
+    "the files hold no path": "los archivos no contienen ningún trazado",
     "cursor": "cursor",
     "laps in the colours of the selection": "vueltas con los colores de la selección",
     "reference line": "línea de referencia",
     "slowest tenth of the reference line": "décima parte más lenta de la línea de referencia",
-    "the files hold no path": "los archivos no contienen ningún trazado",
-    # --- Elevation dock -----------------------------------------------
-    "No track geometry for {track}: only the laps are drawn.": "No hay geometría del "
-    "trazado {track}: solo se dibujan las vueltas.",
-    "Orange triangles: blind crests (less than {metres} m of road in sight).": "Triángulos "
-    "naranjas: cambios de rasante (menos de {metres} m de pista a la vista).",
-    "Reading the terrain of {name}…": "Leyendo el terreno de {name}…",
-    "Terrain off: no LFS folder is set (Tools → Configure LFS…), so the "
-    "SMX mesh of {name} cannot be looked for.": "Terreno desactivado: no hay carpeta de LFS "
-    "configurada (Herramientas → Configurar LFS…), así que no se puede buscar la "
-    "malla SMX de {name}.",
-    "Terrain off: no SMX mesh of {name} in {folder}. LFS does not install "
-    "these files: they are a separate download (lfs.net, Programmer, SMX "
-    "meshes) to unpack into that folder.": "Terreno desactivado: no hay malla SMX de {name} en "
-    "{folder}. LFS no instala estos archivos: son una descarga aparte (lfs.net, Programmer, "
-    "SMX meshes) que se descomprime en esa carpeta.",
-    "Terrain off: {file} could not be read ({error}).": "Terreno desactivado: no se pudo leer "
-    "{file} ({error}).",
-    "Terrain off: {file} has nothing along {track}.": "Terreno desactivado: {file} no contiene "
-    "nada a lo largo de {track}.",
-    "Terrain, surface and banking from {file}.": "Terreno, superficie y peralte tomados de {file}.",
-    "The capture does not say which track it is: only the laps are drawn.": "La captura no "
-    "indica el circuito: solo se dibujan las vueltas.",
+    "AI line of {car}": "línea de la IA del {car}",
+    "Legend": "Leyenda",
+    "Track picture not shown: {file} could not be read.": "Imagen del circuito no mostrada: no se pudo leer {file}.",
+    "Calibrate map": "Calibrar mapa",
+    (
+        "Load a lap first so the map dock knows which environment (BL, AS, KY, …) you want "
+        "to calibrate."
+    ): (
+        "Carga antes una vuelta para que el mapa sepa qué entorno (BL, AS, KY, …) se va a calibrar."
+    ),
+    "No track image is bundled for environment '{env}'.": "No se incluye ninguna imagen del circuito para el entorno '{env}'.",
+    "Calibrate map · {env}": "Calibrar mapa · {env}",
+    "Flip image vertically": "Voltear la imagen verticalmente",
+    "dx (m, +east)": "dx (m, +este)",
+    "dy (m, +north)": "dy (m, +norte)",
+    "scale ×": "escala ×",
+    (
+        "Track images are auto-aligned at 1 m/px centred on the world origin. These "
+        "spinners apply optional residual nudges if a particular environment looks off. "
+        "Save writes them to your user profile."
+    ): (
+        "Las imágenes de los circuitos se alinean solas a 1 m/px, centradas en el origen "
+        "del mundo. Estos campos aplican pequeños ajustes opcionales por si algún entorno "
+        "no encaja del todo. Guardar los escribe en el perfil de usuario."
+    ),
+    "Could not save calibration: {error}": "No se pudo guardar la calibración: {error}",
+    "Saved calibration for {env} to:\n{path}": "Calibración de {env} guardada en:\n{path}",
+    # --- Elevation panel ---------------------------------------------------
     "Z [m]": "Z [m]",
-    "banking [deg]": "peralte [°]",
     "lap position [m]": "posición en la vuelta [m]",
+    "banking [deg]": "peralte [°]",
     "{name} cannot be drawn: {error}": "{name} no se puede dibujar: {error}",
+    "{name} has no lap position, so it has no place on this axis.": "{name} no tiene posición en la vuelta, así que no se puede situar en este eje.",
     "{name} has no height data.": "{name} no tiene datos de altura.",
-    "{name} has no lap position, so it has no place on this axis.": "{name} no tiene posición "
-    "en la vuelta, así que no se puede situar en este eje.",
-    # --- Setup editor tab --------------------------------------------
-    "Select a lap on the left to load the car's garage.": "Selecciona una vuelta a la izquierda para cargar el garaje "
-    "del coche.",
-    "Apply overrides": "Aplicar ajustes",
-    "Broadcast the current values as the active setup"
-    " override. Other tabs that consume CAR_info will see"
-    " these numbers instead of the raw on-disk export.": "Publica los valores actuales como ajuste activo. Las dem\u00e1s "
-    "pesta\u00f1as que usan CAR_info ver\u00e1n estos n\u00fameros "
-    "en lugar del archivo exportado original.",
-    "Reset to imported": "Restablecer a importado",
-    "Re-read the values from the on-disk CAR_info.bin"
-    " export and discard local edits.": "Vuelve a leer los valores del archivo CAR_info.bin y descarta "
-    "las ediciones locales.",
-    "Brakes & steering": "Frenos y direcci\u00f3n",
-    "Max force": "Fuerza m\u00e1xima",
-    "Balance": "Balance",
-    "Parallel steer": "Direcci\u00f3n paralela",
-    "Suspension (per axle)": "Suspensi\u00f3n (por eje)",
-    "Front": "Delantero",
-    "Rear": "Trasero",
-    "Camber": "Ca\u00edda",
-    "Toe-in": "Convergencia",
-    "Spring rate": "Constante del muelle",
-    "Damper bump": "Amortiguador en compresi\u00f3n",
-    "Damper rebound": "Amortiguador en extensi\u00f3n",
+    "Orange triangles: blind crests (less than {metres} m of road in sight).": "Triángulos naranjas: cambios de rasante (menos de {metres} m de pista a la vista).",
+    "The capture does not say which track it is: only the laps are drawn.": "La captura no indica el circuito: solo se dibujan las vueltas.",
+    "Reading the terrain of {name}…": "Leyendo el terreno de {name}…",
+    "No track geometry for {track}: only the laps are drawn.": "No hay geometría del circuito {track}: solo se dibujan las vueltas.",
+    "Terrain, surface and banking from {file}.": "Terreno, superficie y peralte tomados de {file}.",
+    "Terrain off: {file} could not be read ({error}).": "Terreno desactivado: no se pudo leer {file} ({error}).",
+    "Terrain off: {file} has nothing along {track}.": "Terreno desactivado: {file} no contiene nada a lo largo de {track}.",
+    (
+        "Terrain off: no LFS folder is set (Tools → Configure LFS…), so the SMX mesh of "
+        "{name} cannot be looked for."
+    ): (
+        "Terreno desactivado: no hay carpeta de LFS configurada (Herramientas → Configurar "
+        "LFS…), así que no se puede buscar la malla SMX de {name}."
+    ),
+    (
+        "Terrain off: no SMX mesh of {name} in {folder}. LFS does not install these files: "
+        "they are a separate download (lfs.net, Programmer, SMX meshes) to unpack into "
+        "that folder."
+    ): (
+        "Terreno desactivado: no hay malla SMX de {name} en {folder}. LFS no instala estos "
+        "archivos: son una descarga aparte (lfs.net, Programmer, SMX meshes) que se "
+        "descomprime en esa carpeta."
+    ),
+    # --- Race dashboard panel ----------------------------------------------
+    "No live data. Waiting for the capture…": "Sin datos en directo. Esperando a la captura…",
+    "race": "carrera",
+    "qualifying": "clasificación",
+    "Position": "Posición",
+    "Current lap": "Vuelta actual",
+    "Last lap": "Última vuelta",
+    "Best lap": "Mejor vuelta",
+    "Predicted": "Estimada",
+    "Δ vs best": "Δ con la mejor",
+    "SPB": "SPB",
+    "Avg (stint)": "Media (stint)",
+    "stint": "stint",
+    "clean": "limpia",
+    "total": "total",
+    "Gap ahead": "Diferencia delante",
+    "Gap behind": "Diferencia detrás",
+    "Fuel laps left": "Vueltas de combustible restantes",
+    "Timing": "Tiempos",
+    "Gaps to rivals": "Diferencias con los rivales",
+    "Fuel / Drive": "Combustible / Conducción",
+    "Race classification": "Posiciones de carrera",
+    "Avg ({mode})": "Media ({mode})",
+    "No classification data yet.": "Aún no hay datos de posiciones.",
+    "Qualifying leaderboard": "Tiempos de clasificación",
+    "Session leaderboard": "Tiempos de la sesión",
+    "Pos": "Pos",
+    "Driver": "Piloto",
+    "Last": "Última",
+    "Best": "Mejor",
+    "practice": "práctica",
+    "weather {value}": "clima {value}",
+    "capture {state} · {n} samples": "captura {state} · {n} muestras",
+    "ARMED": "ARMADA",
+    "off": "apagada",
+    # --- Configure LFS dialog ----------------------------------------------
+    "Patched {path}": "Se ha modificado {path}",
+    "Backup: {path}": "Copia de seguridad: {path}",
+    "updated": "actualizado",
+    "added": "añadido",
+    "already set": "ya estaba",
+    "Configure LFS for telemetry": "Configurar LFS para telemetría",
+    (
+        "The capture needs a few <b>OutSim</b> and <b>OutGauge</b> entries in your LFS "
+        "<code>cfg.txt</code>. Point the app at your LFS install folder and click <i>Patch "
+        "cfg.txt automatically</i>, or copy the block below into the file by "
+        "hand.<br><br><b>LFS must be closed</b> while the file is patched, otherwise it "
+        "will overwrite your changes on exit.<br><br><b>InSim</b> has no entry in cfg.txt: "
+        "switch it on inside LFS by typing <code>/insim {port}</code> each time you start "
+        "it (or start LFS with <code>/insim={port}</code>)."
+    ): (
+        "La captura necesita unas pocas entradas de <b>OutSim</b> y <b>OutGauge</b> en el "
+        "<code>cfg.txt</code> de LFS. Indica la carpeta de instalación de LFS y pulsa "
+        "<i>Parchear cfg.txt automáticamente</i>, o copia a mano en el archivo el bloque "
+        "de abajo.<br><br><b>LFS debe estar cerrado</b> mientras se modifica el archivo; "
+        "si no, lo sobrescribirá al salir y se perderán los cambios.<br><br><b>InSim</b> "
+        "no tiene entrada en cfg.txt: se activa dentro de LFS escribiendo <code>/insim "
+        "{port}</code> cada vez que se inicia (o iniciando LFS con "
+        "<code>/insim={port}</code>)."
+    ),
+    "LFS folder:": "Carpeta de LFS:",
+    "e.g. C:\\LFS": "p. ej. C:\\LFS",
+    "Browse…": "Examinar…",
+    "Patch cfg.txt automatically": "Parchear cfg.txt automáticamente",
+    "Copy snippet": "Copiar fragmento",
+    "Manual snippet (paste at the end of cfg.txt):": "Fragmento manual (pégalo al final de cfg.txt):",
+    "Select LFS install folder": "Seleccionar la carpeta de instalación de LFS",
+    "Snippet copied to clipboard. Paste it at the end of cfg.txt.": "Fragmento copiado al portapapeles. Pégalo al final de cfg.txt.",
+    "Configure LFS": "Configurar LFS",
+    "Please choose your LFS install folder first.": "Selecciona primero la carpeta de instalación de LFS.",
+    "{path}\n\nDoes not look like an LFS install folder (no LFS.exe or cfg.txt found).": (
+        "{path}\n\nNo parece una carpeta de instalación de LFS (no se encontró LFS.exe ni cfg.txt)."
+    ),
+    (
+        "LFS is running. It rewrites cfg.txt when it exits, which would undo the changes.\n"
+        "\n"
+        "Close LFS and press the button again."
+    ): (
+        "LFS está abierto. Al salir reescribe cfg.txt y desharía los cambios.\n"
+        "\n"
+        "Cierra LFS y vuelve a pulsar el botón."
+    ),
+    (
+        "Could not write cfg.txt:\n"
+        "\n"
+        "{error}\n"
+        "\n"
+        "Make sure LFS is closed and that the file is not read-only."
+    ): (
+        "No se pudo escribir cfg.txt:\n"
+        "\n"
+        "{error}\n"
+        "\n"
+        "Comprueba que LFS está cerrado y que el archivo no es de solo lectura."
+    ),
+    (
+        "\n"
+        "\n"
+        "Done. Launch LFS, type /insim {port} in the chat (or start LFS with "
+        "/insim={port}) and enter a session."
+    ): (
+        "\n"
+        "\n"
+        "Hecho. Abre LFS, escribe /insim {port} en el chat (o inicia LFS con "
+        "/insim={port}) y entra en una sesión."
+    ),
+    "<i>No folder selected.</i>": "<i>Sin carpeta seleccionada.</i>",
+    "Folder does not look like an LFS install: {path}": "La carpeta no parece una instalación de LFS: {path}",
+    ("{cfg} does not exist yet — launch LFS once to generate cfg.txt, then quit and try again."): (
+        "{cfg} todavía no existe — inicia LFS una vez para generar cfg.txt, luego ciérralo "
+        "y vuelve a intentarlo."
+    ),
+    "Ready: {cfg}": "Listo: {cfg}",
+    # --- RAF import --------------------------------------------------------
+    "Importing {0}…": "Importando {0}…",
+    "Cancel": "Cancelar",
+    "Import RAF": "Importar RAF",
+    "Reading {0}…": "Leyendo {0}…",
+    "Converting {0}…": "Convirtiendo {0}…",
+    "Writing the lap of {0}…": "Escribiendo la vuelta de {0}…",
+    "No full lap recovered from this RAF.": "No se ha recuperado ninguna vuelta completa de este RAF.",
+    "Imported {0} lap(s) into {1}.": "Se han importado {0} vuelta(s) en {1}.",
+    "Failed to read RAF: {0}": "No se pudo leer el RAF: {0}",
+    # --- Channel guide and user manual -------------------------------------
+    "Unit": "Unidad",
+    "What it is &amp; how to read it": "Qué es y cómo leerlo",
+    "Channel &amp; telemetry guide": "Guía de canales y telemetría",
+    (
+        "This panel explains, in plain language, how to read every plot and what each "
+        "channel measures. No telemetry background required."
+    ): (
+        "Este panel explica, en lenguaje claro, cómo leer cada gráfica y qué mide cada "
+        "canal. No hace falta saber de telemetría."
+    ),
+    "Key channels and how to read them": "Canales clave y cómo leerlos",
+    "Channels by group": "Canales por grupo",
+    "Channel & telemetry guide": "Guía de canales y telemetría",
+    "User manual": "Manual de usuario",
+    "Could not open user manual: {err}": "No se pudo abrir el manual de usuario: {err}",
+    (
+        "User manual file not found. It should be at 'docs/MANUAL.en.md' or "
+        "'docs/MANUAL.es.md' next to the application."
+    ): (
+        "No se encontró el archivo del manual. Debería estar en 'docs/MANUAL.en.md' o "
+        "'docs/MANUAL.es.md' junto a la aplicación."
+    ),
+    "Driver focus": "Enfoque de piloto",
+    "Engineer focus": "Enfoque de ingeniero",
+    "How to read it": "Cómo leerlo",
+    # --- Setup editor (lfs_telemetry.experimental, not shipped yet) --------
+    (
+        "<b>{key}</b> — loaded from <code>{key}_CAR_info.bin</code>. Edit any field and "
+        "press <b>Apply overrides</b> to publish it as the active setup."
+    ): (
+        "<b>{key}</b> — cargado desde <code>{key}_CAR_info.bin</code>. Edita cualquier "
+        "campo y pulsa <b>Aplicar cambios</b> para publicarlo como reglaje activo."
+    ),
     "Anti-roll bar": "Barra estabilizadora",
-    "Tyres (per axle)": "Neum\u00e1ticos (por eje)",
-    "Pressure": "Presi\u00f3n",
-    "Drivetrain": "Transmisi\u00f3n",
+    "Apply overrides": "Aplicar cambios",
+    "Balance": "Reparto",
+    "Brakes & steering": "Frenos y dirección",
+    (
+        "Broadcast the current values as the active setup override. Other tabs that "
+        "consume CAR_info will see these numbers instead of the raw on-disk export."
+    ): (
+        "Publica los valores actuales como reglajes activos. Las demás pestañas que usan "
+        "CAR_info verán estos números en lugar de los del archivo exportado."
+    ),
+    "Camber": "Caída",
+    "Chassis & fuel": "Chasis y combustible",
+    "Damper bump": "Amortiguador en compresión",
+    "Damper rebound": "Amortiguador en extensión",
+    "Drivetrain": "Transmisión",
+    "Drivetrain efficiency": "Eficiencia de la transmisión",
     "Final drive": "Grupo final",
-    "Drivetrain efficiency": "Eficiencia de la transmisi\u00f3n",
-    "Torque split (AWD)": "Reparto de par (AWD)",
+    "Front": "Delantero",
+    "Fuel tank capacity": "Capacidad del depósito",
     "Gear ratios": "Relaciones de marchas",
     "Gear {n}": "Marcha {n}",
-    "Chassis & fuel": "Chasis y combustible",
+    "Invalid setup: {error}": "Reglajes no válidos: {error}",
+    "Lap has no car id in its summary — cannot load garage.": "La vuelta no tiene id de coche en su resumen — no se puede cargar el garaje.",
+    "Loading garage for {name}…": "Cargando garaje de {name}…",
+    "Max force": "Fuerza máxima",
+    (
+        "No <code>{key}_CAR_info.bin</code> found on the search path. Use <b>Import from "
+        "LFS folder…</b> on the Baseline tab first."
+    ): (
+        "No se encontró <code>{key}_CAR_info.bin</code> en la ruta de búsqueda. Usa "
+        "primero <b>Importar desde carpeta de LFS…</b> en la pestaña Baseline."
+    ),
+    "Overrides applied — other tabs will use the new values.": "Cambios aplicados — las demás pestañas usarán los nuevos valores.",
+    "Parallel steer": "Dirección paralela",
     "Passengers / ballast": "Pasajeros / lastre",
-    "Weight distribution": "Distribuci\u00f3n de peso",
-    "Fuel tank capacity": "Capacidad del dep\u00f3sito",
-    "Loading garage for {name}\u2026": "Cargando garaje de {name}\u2026",
-    "Lap has no car id in its summary \u2014 cannot load garage.": "La vuelta no tiene id de coche en su resumen \u2014 no se "
-    "puede cargar el garaje.",
-    "No <code>{key}_CAR_info.bin</code> found on the"
-    " search path. Use <b>Import from LFS folder\u2026</b>"
-    " on the Baseline tab first.": "No se encontr\u00f3 <code>{key}_CAR_info.bin</code> en la ruta "
-    "de b\u00fasqueda. Usa primero <b>Importar desde carpeta de "
-    "LFS\u2026</b> en la pesta\u00f1a Baseline.",
-    "<b>{key}</b> \u2014 loaded from"
-    " <code>{key}_CAR_info.bin</code>. Edit any field and"
-    " press <b>Apply overrides</b> to publish it as the"
-    " active setup.": "<b>{key}</b> \u2014 cargado desde "
-    "<code>{key}_CAR_info.bin</code>. Edita cualquier campo y pulsa "
-    "<b>Aplicar ajustes</b> para publicarlo como ajuste activo.",
-    "Invalid setup: {error}": "Ajuste no v\u00e1lido: {error}",
-    "Overrides applied \u2014 other tabs will use the new values.": "Ajustes aplicados \u2014 las dem\u00e1s pesta\u00f1as usar\u00e1n "
-    "los nuevos valores.",
+    "Pressure": "Presión",
+    "Re-read the values from the on-disk CAR_info.bin export and discard local edits.": "Vuelve a leer los valores del archivo CAR_info.bin y descarta las ediciones locales.",
+    "Rear": "Trasero",
+    "Reset to imported": "Restablecer a lo importado",
     "Reset to imported CAR_info.bin values.": "Restablecido a los valores importados de CAR_info.bin.",
+    "Select a lap on the left to load the car's garage.": "Selecciona una vuelta a la izquierda para cargar el garaje del coche.",
+    "Spring rate": "Constante del muelle",
+    "Suspension (per axle)": "Suspensión (por eje)",
+    "Toe-in": "Convergencia",
+    "Torque split (AWD)": "Reparto de par (AWD)",
+    "Tyres (per axle)": "Neumáticos (por eje)",
+    "Weight distribution": "Distribución de peso",
 }
 
 
@@ -802,8 +1323,15 @@ __all__ = [
     "AVAILABLE_LANGS",
     "LANG_ENGLISH",
     "LANG_SPANISH",
+    "channel_group",
+    "channel_label",
+    "channel_text",
     "current_language",
     "install_translator",
+    "preferred_language",
+    "restart_application",
+    "restart_command",
     "set_language",
     "tr",
+    "tr_noop",
 ]

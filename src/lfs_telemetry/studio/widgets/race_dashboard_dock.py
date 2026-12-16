@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...app.capture_runner import CaptureRunner
-from ..i18n import tr
+from ..i18n import tr, tr_noop
 from ..signals import SignalBus
 from ..theme import MUTED_COLOR, TEXT_COLOR
 from ._format import (
@@ -68,7 +68,7 @@ def _no_data_text() -> str:
 
 
 # Colour of the session chip in the context strip, by ``session_mode``.
-_SESSION_COLOURS = {"race": _GOOD, "qualifying": _WARN}
+_SESSION_COLOURS = {tr_noop("race"): _GOOD, tr_noop("qualifying"): _WARN}
 
 
 def _fmt_lap_ms(ms: int | None) -> str:
@@ -182,7 +182,11 @@ class RaceDashboardDock(QWidget):
         # Rotation mode for the Avg card: cycles stint→clean→total
         # every ~5 s, mirroring D&M's average_auto_interval. The
         # initial mode is the most useful one for race pace.
-        self._avg_modes: tuple[str, ...] = ("stint", "clean", "total")
+        self._avg_modes: tuple[str, ...] = (
+            tr_noop("stint"),
+            tr_noop("clean"),
+            tr_noop("total"),
+        )
         self._avg_idx: int = 0
         self._avg_timer = QTimer(self)
         self._avg_timer.setInterval(5000)
@@ -442,7 +446,7 @@ class RaceDashboardDock(QWidget):
         # The kind of session comes from ``session_mode`` (the producer
         # derives it from InSim ``RaceInProg``: 0 none, 1 race, 2
         # qualifying). A race is green, qualifying amber.
-        mode = str(snap.get("session_mode") or "practice")
+        mode = str(snap.get("session_mode") or tr_noop("practice"))
         mode_colour = _SESSION_COLOURS.get(mode)
         if mode_colour is None:
             bits.append(tr(mode))

@@ -15,6 +15,7 @@ from PySide6.QtGui import (
 
 from ....lfs_paths import settings_float
 from ....telemetry.constants import GRAVITY
+from ...i18n import tr
 from .._format import NO_VALUE, format_speed_kmh
 from ..live_data_source import LiveDataSource
 from ._base import (
@@ -92,8 +93,8 @@ class FlagsWindow(_LiveModuleWindow):
         p.drawRoundedRect(rect_y, 6, 6)
         p.setPen(QPen(QColor(20, 20, 28)))
         p.setFont(self._font(12, QFont.Weight.Bold))
-        p.drawText(rect_b, int(Qt.AlignmentFlag.AlignCenter), "BLUE")
-        p.drawText(rect_y, int(Qt.AlignmentFlag.AlignCenter), "YELLOW")
+        p.drawText(rect_b, int(Qt.AlignmentFlag.AlignCenter), tr("BLUE"))
+        p.drawText(rect_y, int(Qt.AlignmentFlag.AlignCenter), tr("YELLOW"))
 
 
 class PitLimiterWindow(_LiveModuleWindow):
@@ -180,7 +181,7 @@ class PitLimiterWindow(_LiveModuleWindow):
             p.drawText(
                 band,
                 int(Qt.AlignmentFlag.AlignCenter),
-                "PIT LIMITER",
+                tr("PIT LIMITER"),
             )
         else:
             p.setPen(Qt.PenStyle.NoPen)
@@ -191,7 +192,7 @@ class PitLimiterWindow(_LiveModuleWindow):
             p.drawText(
                 band,
                 int(Qt.AlignmentFlag.AlignCenter),
-                "PIT LIMITER OFF",
+                tr("PIT LIMITER OFF"),
             )
 
         # ----- Bottom row: SPEED / LIMIT and DELTA --------------------

@@ -228,7 +228,7 @@ def test_times_and_fuel_read_the_same_in_both(source, dashboard):
         assert _tile(dashboard._w_fuel_laps) == laps._value_text() == "38.3"
         assert _tile(dashboard._w_speed) == f"{speed._value_text()} km/h" == "27.3 km/h"
         header, _seconds, metres, has_car = gap._build_view()
-        assert (header, metres, has_car) == ("AHEAD  P10", "49.2 m", True)
+        assert (header, metres, has_car) == (f"{tr('AHEAD')}  P10", "49.2 m", True)
         assert _tile(dashboard._w_gap_ahead) == metres
     finally:
         dispose(fuel, laps, speed, gap)

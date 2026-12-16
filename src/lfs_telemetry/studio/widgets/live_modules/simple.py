@@ -6,6 +6,7 @@ from PySide6.QtGui import (
     QColor,
 )
 
+from ...i18n import tr_noop
 from .._format import (
     format_fuel_laps,
     format_fuel_pct,
@@ -21,7 +22,7 @@ from ._base import (
 
 class FuelPctWindow(_LabeledValueWindow):
     MODULE_ID = "fuel_pct"
-    LABEL = "FUEL"
+    LABEL = tr_noop("FUEL")
     DEFAULT_SIZE = (140, 80)
 
     def _value_text(self) -> str:
@@ -33,7 +34,7 @@ class FuelPctWindow(_LabeledValueWindow):
 
 class FuelLapsRemainingWindow(_LabeledValueWindow):
     MODULE_ID = "fuel_laps"
-    LABEL = "LAPS LEFT"
+    LABEL = tr_noop("LAPS LEFT")
     DEFAULT_SIZE = (170, 80)
 
     def _value_text(self) -> str:
@@ -45,7 +46,7 @@ class FuelLapsRemainingWindow(_LabeledValueWindow):
 
 class SpeedWindow(_LabeledValueWindow):
     MODULE_ID = "speed"
-    LABEL = "SPEED"
+    LABEL = tr_noop("SPEED")
     DEFAULT_SIZE = (160, 80)
 
     def _value_text(self) -> str:

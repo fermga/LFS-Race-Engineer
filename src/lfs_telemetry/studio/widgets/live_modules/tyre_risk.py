@@ -15,6 +15,7 @@ from PySide6.QtGui import (
 )
 
 from ....telemetry.constants import WHEEL_ORDER_CANON
+from ...i18n import tr
 from ..live_data_source import LiveDataSource
 from ._base import (
     _LiveModuleWindow,
@@ -387,7 +388,7 @@ class TyreRiskWindow(_LiveModuleWindow):
         p.drawText(
             QRectF(10, 6, self.width() - 20, 18),
             int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
-            "GRIP",
+            tr("GRIP"),
         )
 
         if wheels is None:
@@ -396,7 +397,7 @@ class TyreRiskWindow(_LiveModuleWindow):
             p.drawText(
                 QRectF(10, 30, self.width() - 20, self.height() - 40),
                 int(Qt.AlignmentFlag.AlignCenter),
-                "no wheel telemetry",
+                tr("no wheel telemetry"),
             )
             return
 
@@ -488,5 +489,5 @@ class TyreRiskWindow(_LiveModuleWindow):
         p.drawText(
             QRectF(10, self.height() - 16, self.width() - 20, 12),
             int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
-            f"low: {lowest_corner}",
+            tr("low: {corner}").format(corner=lowest_corner),
         )

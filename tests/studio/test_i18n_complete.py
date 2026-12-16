@@ -1,0 +1,1062 @@
+"""The Spanish interface is complete, and stays complete (MEJ-06).
+
+Studio is translated with a Python table (``studio/i18n.py``) that maps
+each English text of the code to its Spanish one. Nothing fails at run
+time when the two drift apart: a text missing from the table, or one
+that never goes through ``tr()``, simply shows in English. These tests
+read the source instead, so they need neither a display nor a given
+system language:
+
+* every text passed to ``tr()`` or ``tr_noop()`` has a Spanish entry;
+* no text reaches a widget without going through ``tr()``;
+* no Spanish entry is left behind by code that no longer uses it;
+* the two Spanish tables (interface and channels) use one vocabulary.
+
+The few tests at the end install the translators on a real (off-screen)
+application and force the language they check.
+"""
+
+from __future__ import annotations
+
+import ast
+import re
+import string
+import sys
+from collections.abc import Iterator
+from dataclasses import dataclass
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("PySide6")
+
+import lfs_telemetry
+import lfs_telemetry.studio as studio_package
+from lfs_telemetry.studio import i18n
+from lfs_telemetry.studio.i18n import _ES
+from lfs_telemetry.telemetry import channel_interpretations, i18n_es
+from lfs_telemetry.telemetry.channels import CHANNELS
+
+STUDIO = Path(studio_package.__file__).parent
+PACKAGE = Path(lfs_telemetry.__file__).parent
+
+# ---------------------------------------------------------------------------
+# What the scanner looks at
+# ---------------------------------------------------------------------------
+
+#: Calls that translate their literal argument on the spot.
+_TRANSLATING = {"tr"}
+#: Calls that only mark a literal: it is translated where it is shown
+#: (class attributes and module tables exist before the application).
+_MARKING = {"tr_noop"}
+
+#: ``tr(variable)`` calls: where each one's texts are marked.
+_DYNAMIC_TR = {
+    ("widgets/live_tab.py", "tr(label)"): "_MODULES, tr_noop",
+    ("widgets/live_modules/_base.py", "tr(self.LABEL)"): "LABEL of each module, tr_noop",
+    ("widgets/live_modules/gaps.py", "tr(self.LABEL)"): "LABEL of each module, tr_noop",
+    ("widgets/live_modules/inputs.py", "tr(self.LABEL)"): "LABEL of each module, tr_noop",
+    ("widgets/live_modules/session.py", "tr(_MODE_LABELS.get(mode, 'PRACTICE'))"): (
+        "_MODE_LABELS, tr_noop"
+    ),
+    ("widgets/race_dashboard_dock.py", "tr(mode)"): (
+        "_avg_modes, _SESSION_COLOURS and the default session mode, tr_noop"
+    ),
+    ("widgets/workbook_tab.py", "tr(name)"): (
+        "names of the built-in templates: workbooks.py builds them with tr()"
+    ),
+}
+
+#: Qt (and pyqtgraph) calls that put text on screen, with the positions
+#: of their text arguments (``None``: every string argument is text).
+_SINKS: dict[str, tuple[int, ...] | None] = {
+    # widgets built with their text
+    "QLabel": (0,),
+    "QPushButton": (0, 1),
+    "QToolButton": None,
+    "QCheckBox": (0,),
+    "QRadioButton": (0,),
+    "QGroupBox": (0,),
+    "QAction": (0, 1),
+    "QMenu": (0,),
+    "QDockWidget": (0,),
+    "QProgressDialog": (0, 1),
+    "QStandardItem": (0, 1),
+    "QTreeWidgetItem": None,
+    "QTableWidgetItem": (0,),
+    "QListWidgetItem": (0,),
+    "TextItem": None,
+    "InfiniteLine": None,
+    # text setters
+    "setText": None,
+    "setToolTip": None,
+    "setStatusTip": None,
+    "setWhatsThis": None,
+    "setWindowTitle": None,
+    "setTitle": (0,),
+    "setPlaceholderText": None,
+    "setLabelText": None,
+    "setInformativeText": None,
+    "setDetailedText": None,
+    "setCancelButtonText": None,
+    "setButtonText": None,
+    "setSpecialValueText": None,
+    "setSuffix": None,
+    "setPrefix": None,
+    "setFormat": None,
+    "setHtml": None,
+    "setPlainText": None,
+    "setMarkdown": None,
+    "appendPlainText": None,
+    "appendHtml": None,
+    "setAccessibleName": None,
+    "setAccessibleDescription": None,
+    "setTabText": (1,),
+    "setTabToolTip": (1,),
+    "setItemText": (1,),
+    "setHeaderLabel": None,
+    "setHeaderLabels": None,
+    "setHorizontalHeaderLabels": None,
+    "setVerticalHeaderLabels": None,
+    "showMessage": (0,),
+    # things added with their text
+    "addItem": (0,),
+    "addItems": None,
+    "insertItem": (1,),
+    "addTab": (1, 2),
+    "insertTab": (2, 3),
+    "addAction": (0, 1),
+    "addMenu": (0, 1),
+    "addSection": None,
+    "addButton": (0,),
+    "addRow": (0,),
+    # painting and plots
+    "drawText": None,
+    "drawStaticText": None,
+    "setLabel": (1, 2),
+    "addLegend": None,
+    # standard dialogs (static calls)
+    "QMessageBox.information": None,
+    "QMessageBox.warning": None,
+    "QMessageBox.critical": None,
+    "QMessageBox.question": None,
+    "QMessageBox.about": None,
+    "QInputDialog.getText": None,
+    "QInputDialog.getItem": None,
+    "QInputDialog.getInt": None,
+    "QInputDialog.getDouble": None,
+    "QInputDialog.getMultiLineText": None,
+    "QFileDialog.getOpenFileName": None,
+    "QFileDialog.getOpenFileNames": None,
+    "QFileDialog.getSaveFileName": None,
+    "QFileDialog.getExistingDirectory": None,
+    # Studio's own helpers that forward a text to a widget
+    "_tb": None,
+    "_styled_plot": None,
+    "_caption": None,
+    "set_value": None,
+    "set_caption": None,
+}
+#: Keyword arguments of those calls that carry text.
+_TEXT_KEYWORDS = {
+    "text",
+    "title",
+    "label",
+    "labelText",
+    "toolTip",
+    "statusTip",
+    "placeholderText",
+    "suffix",
+    "prefix",
+    "html",
+    "units",
+    "caption",
+}
+
+#: Words that are the same in every language: a literal made only of
+#: them (plus numbers, symbols and markup) needs no translation.
+_NOT_WORDS = {
+    # units and their prefixes
+    *("km", "mm", "cm", "ms", "rpm", "kN", "Nm", "Hz", "deg", "rad", "px", "pt", "kB", "KB"),
+    *("MB", "GB", "bar", "kPa", "psi", "kg", "kW", "kmh", "mps"),
+    # the simulator, its protocols and file types
+    *("LFS", "InSim", "OutSim", "OutGauge", "SteamVR", "OpenVR", "RAF", "PTH", "SMX", "KNW"),
+    *("CSV", "PNG", "JSON", "cfg", "txt", "exe", "csv", "png", "json", "raf"),
+    # wheel codes, as in the channel names
+    *("FL", "FR", "RL", "RR"),
+    # the application's name
+    *("Race", "Engineer", "Studio"),
+    # read the same in Spanish
+    *("RPM", "DELTA"),
+}
+
+#: Whole literals that stay as they are, with the reason.
+_NOT_TRANSLATED = {
+    "Consolas": "font family",
+    "Segoe UI": "font family",
+    "openvr package not installed": (
+        "diagnostic detail of the VR sink: logged, and shown after a translated "
+        "'VR mirror unavailable:' like the text of an exception"
+    ),
+}
+
+#: Functions whose strings are parts of exception texts (not translated).
+_NOT_TEXT_FUNCTIONS = {
+    ("workbooks.py", "_kind"): "names of JSON types for WorkbookError messages",
+}
+
+#: Constants whose literals are not interface text, with the reason:
+#: ``(file, name of the constant)``.
+_NOT_TEXT_CONSTANTS = {
+    ("models/channels_model.py", "_GROUP_ORDER"): (
+        "keys of the channel groups; shown through the channel registry's own Spanish table"
+    ),
+    ("widgets/help_dialog.py", "_GROUP_ORDER"): (
+        "keys of the channel groups; shown through the channel registry's own Spanish table"
+    ),
+    ("widgets/track_elevation_dock.py", "_ENVIRONMENT_NAMES"): (
+        "names LFS gives its track environments: proper names"
+    ),
+    ("vr/openvr_overlay.py", "APP_NAME"): "name registered with SteamVR: a product name",
+    ("workbooks.py", "_RESERVED_STEMS"): "file names Windows reserves",
+}
+
+#: Patterns of literals that are deliberately not translated.
+_NOT_TRANSLATED_PATTERNS = (
+    # Other programs pick the overlay windows by title (OBS window
+    # capture, SteamVR): a title that changed with the language would
+    # break their scenes.
+    (re.compile(r"^LFS (Live|RE) [-—] "), "window title of an overlay module: an identifier"),
+)
+
+#: Contexts in which a string is never interface text.
+_LOG_RECEIVERS = re.compile(r"^(_?log(ger)?|_?LOG(GER)?|logging|warnings)$")
+_NOT_UI_CALLS = {
+    "getLogger",
+    "setObjectName",
+    "setStyleSheet",
+    "setProperty",
+    "property",
+    "ArgumentParser",
+    "add_argument",
+    "compile",
+    "getattr",
+    "hasattr",
+    "setattr",
+    "RuntimeError",
+    "ValueError",
+    "TypeError",
+    "KeyError",
+    "OSError",
+    "WorkbookError",
+    "_failed",
+}
+
+
+@dataclass(frozen=True)
+class Found:
+    """One string literal of the source, and what the scanner made of it."""
+
+    file: str
+    line: int
+    text: str
+    kind: str  # "translated" | "sink" | "prose" | "dynamic"
+
+    def __str__(self) -> str:
+        return f"{self.file}:{self.line}: {self.text!r}"
+
+
+# ---------------------------------------------------------------------------
+# The scanner
+# ---------------------------------------------------------------------------
+
+_FIELD = re.compile(r"\{[^{}]*\}")
+_TAG = re.compile(r"</?[A-Za-z][^<>]*>")
+# The two ends of a tag an f-string cuts in half: ``<span style='color:`` ... ``'>``.
+_TAG_HEAD = re.compile(r"<[A-Za-z/][^<>]*$")
+_TAG_TAIL = re.compile(r"^[^<>]*>")
+_ENTITY = re.compile(r"&[A-Za-z]+;")
+_WORD = re.compile(r"[^\W\d_]{2,}")
+_CSS = re.compile(r"[a-z-]+\s*:\s*[^;{}]+;|\{\s*[a-z-]+\s*:")
+_IDENTIFIER = re.compile(r"^[A-Za-z0-9_./:\\#*%+-]*$")
+_CAMEL = re.compile(r"^_?[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]*)+$")
+
+
+def _plain(text: str) -> str:
+    """``text`` without format fields, markup and entities."""
+    text = _TAG.sub(" ", _FIELD.sub(" ", text))
+    text = _TAG_TAIL.sub(" ", _TAG_HEAD.sub(" ", text)) if ("<" in text or ">" in text) else text
+    return _ENTITY.sub(" ", text)
+
+
+def _words(text: str) -> list[str]:
+    """The words of ``text`` a translator would have to translate."""
+    return [word for word in _WORD.findall(_plain(text)) if word not in _NOT_WORDS]
+
+
+def _needs_translation(text: str) -> bool:
+    if text in _NOT_TRANSLATED or any(p.search(text) for p, _why in _NOT_TRANSLATED_PATTERNS):
+        return False
+    return bool(_words(text))
+
+
+def _looks_like_prose(text: str) -> bool:
+    """Is ``text`` something a person reads, rather than a key or markup?
+
+    Two words in a row, or one capitalised or upper-case word standing
+    alone ("Opacity", "AHEAD"). Lower-case single words are keys far
+    more often than text ("distance", "left"), so they are not flagged:
+    their only guard is the author's ``tr()``.
+    """
+    if _CSS.search(text):
+        return False
+    plain = _plain(text).strip()
+    words = _words(text)
+    if not words:
+        return False
+    if re.search(r"[^\W\d_]{2,}[ \t]+[^\W\d_]{2,}", plain):
+        return True
+    if _IDENTIFIER.match(plain) and ("_" in plain or "/" in plain or "." in plain.rstrip(".")):
+        return False
+    if _CAMEL.match(plain):
+        return False
+    return len(words) == 1 and words[0][0].isupper() and len(words[0]) >= 3
+
+
+def _callee(call: ast.Call) -> tuple[str, str]:
+    """``(name, receiver)`` of a call: ``("information", "QMessageBox")``."""
+    func = call.func
+    if isinstance(func, ast.Name):
+        return func.id, ""
+    if isinstance(func, ast.Attribute):
+        receiver = func.value
+        if isinstance(receiver, ast.Name):
+            return func.attr, receiver.id
+        if isinstance(receiver, ast.Attribute):
+            return func.attr, receiver.attr
+        return func.attr, "?"
+    return "", ""
+
+
+def _sink_positions(call: ast.Call) -> tuple[bool, tuple[int, ...] | None]:
+    name, receiver = _callee(call)
+    qualified = f"{receiver}.{name}"
+    if qualified in _SINKS:
+        return True, _SINKS[qualified]
+    if name in _SINKS and "." not in name:
+        return True, _SINKS[name]
+    return False, None
+
+
+def _text_literals(node: ast.AST) -> Iterator[ast.Constant]:
+    """String literals that end up, as text, in the value of ``node``.
+
+    Follows what builds a text (f-strings, ``+``, ``%``, ``a if c else
+    b``, ``.format()``, ``.join()``, lists and tuples) and stops at any
+    other call: its result is somebody else's text.
+    """
+    if isinstance(node, ast.Constant):
+        if isinstance(node.value, str):
+            yield node
+    elif isinstance(node, ast.JoinedStr):
+        for part in node.values:
+            if isinstance(part, ast.Constant):
+                yield from _text_literals(part)
+    elif isinstance(node, ast.BinOp):
+        yield from _text_literals(node.left)
+        if isinstance(node.op, ast.Add):
+            yield from _text_literals(node.right)
+    elif isinstance(node, ast.IfExp):
+        yield from _text_literals(node.body)
+        yield from _text_literals(node.orelse)
+    elif isinstance(node, ast.BoolOp):
+        for value in node.values:
+            yield from _text_literals(value)
+    elif isinstance(node, ast.List | ast.Tuple):
+        for element in node.elts:
+            yield from _text_literals(element)
+    elif (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr in {"format", "join"}
+    ):
+        yield from _text_literals(node.func.value)
+        if node.func.attr == "join":
+            for arg in node.args:
+                yield from _text_literals(arg)
+
+
+def _set_parents(tree: ast.AST) -> None:
+    for node in ast.walk(tree):
+        for child in ast.iter_child_nodes(node):
+            child.parent = node  # type: ignore[attr-defined]
+
+
+def _ancestors(node: ast.AST) -> Iterator[ast.AST]:
+    parent = getattr(node, "parent", None)
+    while parent is not None:
+        yield parent
+        parent = getattr(parent, "parent", None)
+
+
+def _assigned_name(node: ast.AST) -> str:
+    """Name of the constant a literal is (part of) the value of, or ''."""
+    for parent in _ancestors(node):
+        if isinstance(parent, ast.Assign) and len(parent.targets) == 1:
+            target = parent.targets[0]
+            return target.id if isinstance(target, ast.Name) else ""
+        if isinstance(parent, ast.AnnAssign):
+            return parent.target.id if isinstance(parent.target, ast.Name) else ""
+        if isinstance(parent, ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda):
+            return ""
+    return ""
+
+
+def _enclosing_function(node: ast.AST) -> str:
+    for parent in _ancestors(node):
+        if isinstance(parent, ast.FunctionDef | ast.AsyncFunctionDef):
+            return parent.name
+    return ""
+
+
+def _never_text(node: ast.Constant) -> bool:
+    """Is the literal in a place whose strings are never shown?"""
+    parent = getattr(node, "parent", None)
+    if isinstance(parent, ast.Expr):  # docstring
+        return True
+    if isinstance(parent, ast.Compare | ast.Subscript):  # a key being looked up
+        return True
+    if isinstance(parent, ast.Dict) and any(key is node for key in parent.keys):
+        return True
+    for ancestor in _ancestors(node):
+        if isinstance(ancestor, ast.Raise | ast.Assert):
+            return True
+        if isinstance(ancestor, ast.Call):
+            name, receiver = _callee(ancestor)
+            if name in _NOT_UI_CALLS or _LOG_RECEIVERS.match(receiver):
+                return True
+        if isinstance(ancestor, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            break
+    return False
+
+
+def _bilingual_constants(tree: ast.AST) -> set[str]:
+    """Module constants that come as ``NAME`` (English) and ``NAME_ES``."""
+    names = {
+        target.id
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Assign)
+        for target in node.targets
+        if isinstance(target, ast.Name)
+    }
+    spanish = {name for name in names if name.endswith("_ES") and name[:-3] in names}
+    return spanish | {name[:-3] for name in spanish}
+
+
+def scan_file(path: Path, root: Path) -> list[Found]:
+    """Every literal of ``path`` that is, or looks like, interface text."""
+    rel = path.relative_to(root).as_posix()
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    _set_parents(tree)
+    found: list[Found] = []
+    seen: set[int] = set()
+    bilingual = _bilingual_constants(tree)
+
+    # 1. Literals that are translated or marked; dynamic tr() calls.
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        name, _receiver = _callee(node)
+        if name not in _TRANSLATING | _MARKING or not node.args:
+            continue
+        first = node.args[0]
+        if isinstance(first, ast.Constant) and isinstance(first.value, str):
+            found.append(Found(rel, node.lineno, first.value, "translated"))
+        else:
+            found.append(Found(rel, node.lineno, ast.unparse(node), "dynamic"))
+        for inner in ast.walk(node):
+            seen.add(id(inner))
+
+    # 2. Literals handed to a call that shows text.
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call) or id(node) in seen:
+            continue
+        is_sink, positions = _sink_positions(node)
+        if not is_sink:
+            continue
+        arguments = [
+            arg for index, arg in enumerate(node.args) if positions is None or index in positions
+        ]
+        arguments += [kw.value for kw in node.keywords if kw.arg in _TEXT_KEYWORDS]
+        for argument in arguments:
+            for literal in _text_literals(argument):
+                if id(literal) in seen:
+                    continue
+                seen.add(id(literal))
+                if _needs_translation(literal.value):
+                    found.append(Found(rel, literal.lineno, literal.value, "sink"))
+
+    # 3. Anything else that reads like text.
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Constant) and isinstance(node.value, str)):
+            continue
+        if id(node) in seen or _never_text(node):
+            continue
+        constant = _assigned_name(node)
+        if constant == "__all__" or (rel, constant) in _NOT_TEXT_CONSTANTS:
+            continue
+        if (rel, _enclosing_function(node)) in _NOT_TEXT_FUNCTIONS:
+            continue
+        if constant in bilingual:
+            # A text kept in both languages side by side (``_GUIDE`` and
+            # ``_GUIDE_ES``), chosen by language where it is shown.
+            continue
+        parent = getattr(node, "parent", None)
+        direct_argument = isinstance(parent, ast.Call | ast.keyword)
+        if not _needs_translation(node.value) or not _looks_like_prose(node.value):
+            continue
+        if direct_argument and not re.search(r"[^\W\d_]{2,}[ \t]+[^\W\d_]{2,}", node.value):
+            # A lone word passed to an ordinary function: a font, a
+            # format, a style name. Sentences are flagged wherever
+            # they are.
+            continue
+        found.append(Found(rel, node.lineno, node.value, "prose"))
+    return found
+
+
+#: Files of the package that hold no interface text of their own.
+_SKIPPED_FILES = {
+    "i18n.py": "the Spanish table itself",
+    "theme.py": "style sheets and colours",
+}
+
+
+def scan_studio(root: Path = STUDIO) -> list[Found]:
+    found: list[Found] = []
+    for path in sorted(root.rglob("*.py")):
+        if path.relative_to(root).as_posix() in _SKIPPED_FILES:
+            continue
+        found.extend(scan_file(path, root))
+    return found
+
+
+def _command_line_only(item: Found) -> bool:
+    """``__main__.py`` builds the command line before any window exists."""
+    return item.file == "__main__.py" and item.kind == "prose"
+
+
+@pytest.fixture(scope="module")
+def scanned() -> list[Found]:
+    return scan_studio()
+
+
+# ---------------------------------------------------------------------------
+# (a) every translated text has its Spanish entry
+# ---------------------------------------------------------------------------
+
+
+def test_the_scanner_finds_the_interface(scanned):
+    """A scanner that finds nothing would pass every test below."""
+    translated = {item.text for item in scanned if item.kind == "translated"}
+    assert len(translated) > 400
+    assert {"Captures", "NO DATA", "Opacity", "Save as…"} <= translated
+
+
+_SAMPLE = '''
+"""A module docstring with several words is not interface text."""
+import logging
+
+from PySide6.QtWidgets import QLabel, QMessageBox, QPushButton
+
+from .i18n import tr, tr_noop
+
+log = logging.getLogger(__name__)
+_KEY = "overlay/locked"
+TITLES = {"file": tr_noop("Marked title")}
+
+
+class Panel:
+    LABEL = "AHEAD"
+    COLUMN = "speed_ms"
+    FONT = QFont("Consolas", 9)
+
+    def build(self, name, n):
+        QLabel(tr("Translated label"))
+        QLabel("Plain label")
+        QPushButton(f"Open {name}")
+        self.box.setToolTip("A tooltip nobody translated")
+        self.box.setSuffix(" km/h")
+        self.box.setText(f"<span style='color:{name}'>{n:.1f} ms</span>")
+        self.combo.addItem(tr("Shown"), "stored_value")
+        self.plot.setLabel("left", "Speed", units="m/s")
+        QMessageBox.warning(self, tr("Title"), "Something failed: " + name)
+        log.warning("not for the user: %s", name)
+        self.status = "A sentence kept for later."
+        self.title = tr(TITLES["file"])
+        if name == "Some Name":
+            raise ValueError("an exception text is not translated")
+        return {"Key Name": 1}[name]
+'''
+
+
+def test_the_scanner_tells_text_from_the_rest(tmp_path):
+    """What must be flagged is, and what must not is not."""
+    (tmp_path / "sample.py").write_text(_SAMPLE, encoding="utf-8")
+    found = scan_file(tmp_path / "sample.py", tmp_path)
+    by_kind: dict[str, set[str]] = {}
+    for item in found:
+        by_kind.setdefault(item.kind, set()).add(item.text)
+    assert by_kind["translated"] == {"Marked title", "Translated label", "Shown", "Title"}
+    assert by_kind["dynamic"] == {"tr(TITLES['file'])"}
+    assert by_kind["sink"] == {
+        "Plain label",
+        "Open ",
+        "A tooltip nobody translated",
+        "Speed",
+        "Something failed: ",
+    }
+    assert by_kind["prose"] == {"AHEAD", "A sentence kept for later."}
+
+
+def test_every_translated_text_has_a_spanish_entry(scanned):
+    missing = sorted(
+        {str(item) for item in scanned if item.kind == "translated" and item.text not in _ES}
+    )
+    assert missing == [], "texts passed to tr() without a Spanish entry"
+
+
+def test_dynamic_tr_calls_are_accounted_for(scanned):
+    """``tr(variable)`` is only as good as the table its values come from."""
+    dynamic = {(item.file, item.text) for item in scanned if item.kind == "dynamic"}
+    assert dynamic - set(_DYNAMIC_TR) == set(), "say where the texts of these calls are marked"
+    assert set(_DYNAMIC_TR) - dynamic == set(), "these tr(variable) calls are gone"
+
+
+# ---------------------------------------------------------------------------
+# (b) no interface text bypasses tr()
+# ---------------------------------------------------------------------------
+
+
+def test_no_interface_text_bypasses_tr(scanned):
+    outside = sorted(
+        str(item)
+        for item in scanned
+        if item.kind in {"sink", "prose"} and not _command_line_only(item)
+    )
+    assert outside == [], (
+        "interface texts that do not go through tr(): wrap them in tr() (or tr_noop() for a "
+        "constant translated where it is shown) and add the Spanish entry"
+    )
+
+
+def test_bilingual_constants_are_found():
+    """The help pages kept in both languages are what the scanner exempts."""
+    tree = ast.parse((STUDIO / "widgets" / "help_dialog.py").read_text(encoding="utf-8"))
+    assert _bilingual_constants(tree) == {
+        "_APP_GUIDE",
+        "_APP_GUIDE_ES",
+        "_DATA_SOURCES",
+        "_DATA_SOURCES_ES",
+    }
+
+
+def test_the_allow_lists_are_still_needed():
+    """An exemption nobody uses any more is a hole in the check."""
+    literals: set[str] = set()
+    constants: set[tuple[str, str]] = set()
+    for path in sorted(STUDIO.rglob("*.py")):
+        rel = path.relative_to(STUDIO).as_posix()
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                literals.add(node.value)
+            elif isinstance(node, ast.Assign):
+                constants |= {(rel, t.id) for t in node.targets if isinstance(t, ast.Name)}
+            elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+                constants.add((rel, node.target.id))
+    functions = {
+        (path.relative_to(STUDIO).as_posix(), node.name)
+        for path in sorted(STUDIO.rglob("*.py"))
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, ast.FunctionDef)
+    }
+    assert set(_NOT_TRANSLATED) - literals == set()
+    assert set(_NOT_TEXT_CONSTANTS) - constants == set()
+    assert set(_NOT_TEXT_FUNCTIONS) - functions == set()
+    for pattern, _why in _NOT_TRANSLATED_PATTERNS:
+        assert any(pattern.search(text) for text in literals), pattern.pattern
+    assert all((STUDIO / name).is_file() for name in _SKIPPED_FILES)
+
+
+# ---------------------------------------------------------------------------
+# (c) no Spanish entry is left behind
+# ---------------------------------------------------------------------------
+
+
+def _translator_literals(path: Path) -> set[str]:
+    """Literals a module passes to the translator it is given, or marks."""
+    found: set[str] = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if (
+            isinstance(node, ast.Call)
+            and _callee(node)[0] in _TRANSLATING | _MARKING
+            and node.args
+            and isinstance(node.args[0], ast.Constant)
+            and isinstance(node.args[0].value, str)
+        ):
+            found.add(node.args[0].value)
+    return found
+
+
+def test_every_spanish_entry_is_used(scanned):
+    used = {item.text for item in scanned if item.kind == "translated"}
+    # The channel registry translates its tooltip headings with the
+    # translator Studio hands it.
+    used |= _translator_literals(PACKAGE / "telemetry" / "channels.py")
+    # Modules that are not shipped yet keep their entries.
+    for path in sorted((PACKAGE / "experimental").glob("*.py")):
+        used |= _translator_literals(path)
+    unused = sorted(set(_ES) - used)
+    assert unused == [], "Spanish entries no code uses any more"
+
+
+# ---------------------------------------------------------------------------
+# The entries themselves
+# ---------------------------------------------------------------------------
+
+
+def _fields(text: str) -> set[str] | None:
+    try:
+        return {name for _lit, name, _spec, _conv in string.Formatter().parse(text) if name}
+    except ValueError:  # a lone brace: not a format string
+        return None
+
+
+#: Texts that read the same in Spanish: names, symbols, abbreviations.
+_SAME_IN_SPANISH = {
+    " (ref)",
+    "English",
+    "Norm.",
+    "Overlay",
+    "POS",
+    "Pos",
+    "Radar",
+    "SPB",
+    "Stint",
+    "VR",
+    "cursor",
+    "stint",
+    "total",
+}
+
+
+def test_placeholders_survive_translation():
+    for source, spanish in _ES.items():
+        wanted = _fields(source)
+        if wanted is None:
+            continue
+        assert _fields(spanish) == wanted, source
+        # Positional fields ({0}, {1}) and their format specs too.
+        assert sorted(_FIELD.findall(spanish)) == sorted(_FIELD.findall(source)), source
+
+
+def test_markup_and_layout_survive_translation():
+    for source, spanish in _ES.items():
+        assert sorted(_TAG.findall(spanish)) == sorted(_TAG.findall(source)), source
+        assert spanish.count("\n") == source.count("\n"), source
+        # Leading and trailing blanks glue texts together.
+        assert len(source) - len(source.lstrip(" ")) == len(spanish) - len(spanish.lstrip(" "))
+        assert len(source) - len(source.rstrip(" ")) == len(spanish) - len(spanish.rstrip(" "))
+        assert source.endswith("…") == spanish.endswith("…"), source
+        assert source.endswith(":") == spanish.endswith(":"), source
+        # A menu accelerator ("&File") stays one.
+        assert bool(re.search(r"&\w", _ENTITY.sub("", source))) == bool(
+            re.search(r"&\w", _ENTITY.sub("", spanish))
+        ), source
+
+
+def test_spanish_entries_are_spanish():
+    untranslated = sorted(
+        source
+        for source, spanish in _ES.items()
+        if source == spanish and source not in _SAME_IN_SPANISH and _words(source)
+    )
+    assert untranslated == [], "entries whose Spanish text is the English one"
+    assert _SAME_IN_SPANISH - set(_ES) == set()
+
+
+def _all_spanish_texts() -> Iterator[tuple[str, str]]:
+    """Every Spanish text Studio can show: interface, channels and help."""
+    yield from ((f"studio:{key[:40]}", value) for key, value in _ES.items())
+    tables = {name: getattr(i18n_es, name) for name in i18n_es.__all__}
+    # The focus notes of the wheel channels and of the groups live next
+    # to their English originals.
+    tables |= {
+        name: getattr(channel_interpretations, name)
+        for name in ("_FOCUS_BY_SUFFIX_ES", "_FOCUS_BY_PATTERN_ES", "_FOCUS_BY_GROUP_ES")
+    }
+    for name, table in tables.items():
+        rows = table.items() if isinstance(table, dict) else table
+        for key, value in rows:
+            for text in value if isinstance(value, tuple) else (value,):
+                yield f"{name}:{key[:40]}", text
+    from lfs_telemetry.studio.widgets import help_dialog
+
+    yield "help_dialog._APP_GUIDE_ES", help_dialog._APP_GUIDE_ES
+    yield "help_dialog._DATA_SOURCES_ES", help_dialog._DATA_SOURCES_ES
+
+
+def test_questions_and_exclamations_open_and_close():
+    for where, text in _all_spanish_texts():
+        assert text.count("?") == text.count("¿"), where
+        assert text.count("!") == text.count("¡"), where
+
+
+#: One vocabulary: wordings that were in use for the same thing, and the
+#: term of the glossary (top of ``studio/i18n.py``) that replaces them.
+_RETIRED_WORDINGS = {
+    r"\btasas? de (guiñada|balanceo|cabeceo)": "velocidad de guiñada / balanceo / cabeceo",
+    r"\bpit\b|pit-lane": "boxes, calle de boxes",
+    r"\bworkbooks?\b|\bworksheets?\b": "libro de trabajo, hoja",
+    r"hojas? de trabajo": "hoja",
+    r"\btarjetas?\b": "componente",
+    r"\brefrescar\b": "actualizar",
+    r"\bcolapsar\b": "contraer",
+    r"\bderrape lateral\b|\bángulo de deslizamiento\b": "deriva",
+    r"\bbordillos?\b|\bkerbs?\b": "piano",
+    r"\bsetups?\b": "reglajes",
+    r"\bcamber\b": "caída",
+    r"\boffset\b": "desplazamiento",
+    r"\bgráficos?\b": "gráfica",
+    r"\bsólo\b": "solo",
+    r"\bhuecos?\b": "diferencia (gap)",
+    r"(?<!\()\bslip( ratio)?\b": "deslizamiento longitudinal (the English term only in brackets)",
+    r"\bentrenamientos?\b": "práctica (the word LFS uses)",
+}
+
+
+def test_one_vocabulary():
+    for where, text in _all_spanish_texts():
+        for pattern, preferred in _RETIRED_WORDINGS.items():
+            found = re.search(pattern, text, flags=re.IGNORECASE)
+            assert found is None, f"{where}: {found.group(0)!r} (the glossary says: {preferred})"
+
+
+def test_the_two_tables_agree():
+    """A text present in both tables has one Spanish wording."""
+    channel_tables = {
+        **i18n_es._GROUP_ES_FALLBACK,
+        **i18n_es._LABEL_ES_FALLBACK,
+        **i18n_es._DESCRIPTION_ES_FALLBACK,
+    }
+    differing = {
+        source: (_ES[source], spanish)
+        for source, spanish in channel_tables.items()
+        if source in _ES and _ES[source] != spanish
+    }
+    assert differing == {}
+
+
+def test_every_channel_has_a_spanish_label():
+    """The channel tree shows these labels: none may fall back to English."""
+    same = {"RPM", "Turbo", "tan(α)", "Pos. X", "Pos. Y", "Pos. Z", "Vel. Z"}
+    wheel = re.compile(r" (FL|FR|RL|RR)$")
+    for column, info in CHANNELS.items():
+        text = info.localized(language="es")
+        assert text.group == i18n_es._GROUP_ES_FALLBACK[info.group], column
+        if wheel.sub("", info.label) not in same:
+            assert text.label != info.label, column
+    assert same <= {wheel.sub("", info.label) for info in CHANNELS.values()}
+
+
+# ---------------------------------------------------------------------------
+# With a running application
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def qapp():
+    from lfs_telemetry.studio.app import create_app
+
+    return create_app([sys.argv[0]])
+
+
+@pytest.fixture
+def language(qapp):
+    """Switch the interface language for one test, whatever the system's."""
+
+    def switch(code: str) -> None:
+        i18n.set_language(code)
+        i18n.install_translator(qapp)
+
+    yield switch
+    # The settings of the test are gone with it: back to the system's.
+    from lfs_telemetry.lfs_paths import settings
+
+    settings().remove(i18n._SETTINGS_KEY)
+    i18n.install_translator(qapp)
+
+
+def test_tr_follows_the_installed_language(language):
+    language("es")
+    assert i18n.current_language() == "es"
+    assert i18n.tr("Captures") == "Capturas"
+    assert i18n.tr("A text nobody translated") == "A text nobody translated"
+    language("en")
+    assert i18n.current_language() == "en"
+    assert i18n.tr("Captures") == "Captures"
+
+
+def test_qt_own_buttons_are_translated(language):
+    """Yes, No, Cancel and the standard dialogs come from Qt's own catalogue."""
+    from PySide6.QtCore import QCoreApplication, QLibraryInfo
+    from PySide6.QtWidgets import QMessageBox
+
+    folder = Path(QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath))
+    if not (folder / "qtbase_es.qm").is_file():
+        pytest.skip(f"this PySide6 installation has no qtbase_es.qm in {folder}")
+
+    language("es")
+    assert QCoreApplication.translate("QPlatformTheme", "Cancel") == "Cancelar"
+    box = QMessageBox(QMessageBox.Icon.Question, "t", "x")
+    box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel)
+    try:
+        assert box.button(QMessageBox.StandardButton.Yes).text().replace("&", "") == "Sí"
+        assert box.button(QMessageBox.StandardButton.Cancel).text() == "Cancelar"
+    finally:
+        box.deleteLater()
+
+    language("en")
+    assert QCoreApplication.translate("QPlatformTheme", "Cancel") == "Cancel"
+
+
+def test_translator_answers_each_context_from_the_right_place(qapp):
+    """Studio's texts from the table, Qt's from its catalogue, the rest untouched."""
+    from PySide6.QtCore import QTranslator
+
+    class Catalogue(QTranslator):
+        """Takes its arguments as text only, like the newer PySide6."""
+
+        def translate(self, context, sourceText, disambiguation=None, n=-1):
+            if not isinstance(context, str) or not isinstance(sourceText, str):
+                raise TypeError("called with wrong argument types")
+            known = {("CloseButton", "Close Tab"): "Cerrar pestaña", ("QShortcut", "Del"): "Supr"}
+            return known.get((context, sourceText), "")
+
+    table = {"Delete": "Eliminar", "Del": "Borrar"}
+    translator = i18n.DictTranslator(table, qt_catalogue=Catalogue())
+    assert translator.translate("app", "Delete") == "Eliminar"
+    assert translator.translate(b"app", b"Delete") == "Eliminar"
+    assert translator.translate("app", "Not in the table") == "Not in the table"
+    # Qt's own texts: its catalogue, and never the table (a key name is not our button).
+    assert translator.translate("QShortcut", "Del") == "Supr"
+    assert translator.translate("QShortcut", "Delete") == "Delete"
+    assert translator.translate("CloseButton", "Close Tab") == "Cerrar pestaña"
+    assert translator.translate(b"CloseButton", b"Close Tab") == "Cerrar pestaña"
+    # A context that is neither (self.tr() of a widget, a library): the table.
+    assert translator.translate("MainWindow", "Delete") == "Eliminar"
+    # Without Qt's catalogue (not installed), Qt's texts stay in English.
+    assert i18n.DictTranslator(table).translate("QShortcut", "Delete") == "Delete"
+
+
+def test_the_table_does_not_answer_for_qt(language):
+    """Qt asks every translator: ours must leave Qt's own texts alone."""
+    from PySide6.QtCore import QCoreApplication
+
+    language("es")
+    assert "Delete" in _ES
+    # A key name in a shortcut, not our "Delete" button.
+    assert QCoreApplication.translate("QShortcut", "Delete") != _ES["Delete"]
+
+
+def test_changing_the_language_does_not_mix_two_languages(language):
+    """The choice is saved; what is on screen keeps its language until restart."""
+    language("es")
+    i18n.set_language("en")
+    assert i18n.preferred_language() == "en"
+    assert i18n.current_language() == "es"
+    assert i18n.tr("Captures") == "Capturas"
+    assert i18n.channel_label("beta_deg") == "Deriva β"
+
+
+def test_channel_labels_follow_the_language(language):
+    language("es")
+    assert i18n.channel_label("accel_long_mps2") == "Acel. long."
+    assert i18n.channel_label("wheel_FL_tyre_lat_force_n").endswith(" FL")
+    assert i18n.channel_label("wheel_FL_tyre_lat_force_n") != "Tyre lat. force FL"
+    assert i18n.channel_label("not_a_channel") == "not_a_channel"
+    language("en")
+    assert i18n.channel_label("accel_long_mps2") == "Long. accel"
+
+
+def test_restart_command_runs_the_same_program(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["whatever", "C:/laps"])
+    monkeypatch.setattr(sys, "frozen", False, raising=False)
+    assert i18n.restart_command() == [sys.executable, "-m", "lfs_telemetry.studio", "C:/laps"]
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    assert i18n.restart_command() == [sys.executable, "C:/laps"]
+
+
+@pytest.fixture
+def window(qapp, tmp_path, monkeypatch):
+    from lfs_telemetry.studio.main_window import MainWindow
+    from tests.studio._workbook_fixtures import dispose, forbid_modal_dialogs
+
+    opened = forbid_modal_dialogs(monkeypatch)
+    workspace = tmp_path / "captures"
+    workspace.mkdir()
+    win = MainWindow(workspace)
+    yield win
+    dispose(win)
+    assert opened == []
+
+
+def test_language_menu_offers_to_restart(language, window, monkeypatch):
+    """Choosing a language saves it and offers a restart; "no" changes nothing on screen."""
+    from PySide6.QtWidgets import QMessageBox
+
+    asked: list[str] = []
+    restarted: list[bool] = []
+
+    def answer_no(_parent, _title, text, *_args, **_kwargs):
+        asked.append(text)
+        return QMessageBox.StandardButton.No
+
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(answer_no))
+    monkeypatch.setattr(i18n, "restart_application", lambda: restarted.append(True) or True)
+
+    shown = i18n.current_language()
+    other = "en" if shown == "es" else "es"
+    title = window.windowTitle()
+    menu_text = window.menuBar().actions()[0].text()
+
+    window._action_set_language(other)
+
+    assert len(asked) == 1
+    assert i18n.preferred_language() == other
+    assert i18n.current_language() == shown
+    assert window._lang_actions[other].isChecked()
+    assert not window._lang_actions[shown].isChecked()
+    assert (window.windowTitle(), window.menuBar().actions()[0].text()) == (title, menu_text)
+    assert restarted == []
+
+    # Back to the language on screen: nothing to restart, nothing to ask.
+    window._action_set_language(shown)
+    assert len(asked) == 1
+    assert i18n.preferred_language() == shown
+
+
+def test_language_menu_restarts_on_yes(language, window, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+
+    restarted: list[bool] = []
+    monkeypatch.setattr(
+        QMessageBox, "question", staticmethod(lambda *_a, **_k: QMessageBox.StandardButton.Yes)
+    )
+    monkeypatch.setattr(i18n, "restart_application", lambda: restarted.append(True) or True)
+    window.show()
+    other = "en" if i18n.current_language() == "es" else "es"
+
+    window._action_set_language(other)
+
+    assert restarted == [True]
+    assert not window.isVisible()

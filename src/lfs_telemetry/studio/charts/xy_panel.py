@@ -17,6 +17,7 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from ...telemetry import LapTelemetry, channel_info
+from ..i18n import channel_label
 from ..theme import PANEL_COLOR, TEXT_COLOR, trace_color
 from .lap_legend import lap_display_name
 
@@ -28,7 +29,7 @@ MAX_POINTS_PER_LAP = 4000
 
 def _axis_label(column: str) -> str:
     info = channel_info(column)
-    label = info.label or column
+    label = channel_label(column)
     return f"{label} [{info.units}]" if info.units else label
 
 

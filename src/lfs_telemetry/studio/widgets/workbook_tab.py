@@ -95,7 +95,7 @@ from ...lfs_paths import settings_int
 from ...telemetry import LapTelemetry, channel_info
 from ...telemetry.channels import CHANNELS
 from ..charts import LapLegend, MultiChannelChart, XYScatterPanel, lap_display_name
-from ..i18n import tr
+from ..i18n import channel_label, tr
 from ..models import LapLoader
 from ..signals import SignalBus
 from ..theme import MUTED_COLOR, PANEL_COLOR, STATUS_ERROR_COLOR, TEXT_COLOR, trace_color
@@ -303,7 +303,7 @@ class _ComponentEditorDialog(QDialog):
     def _channel_label(col: str) -> str:
         info = channel_info(col)
         units = f" [{info.units}]" if info.units else ""
-        return f"{info.label}{units}  ·  {col}"
+        return f"{channel_label(col)}{units}  ·  {col}"
 
     def _on_type_changed(self) -> None:
         kind = self.type
@@ -608,8 +608,7 @@ class _BarPanel(QWidget):
         return self._value_at(lap, ch, cursor[0], cursor[1])
 
     def _short_label(self, ch: str) -> str:
-        info = channel_info(ch)
-        return info.label or ch
+        return channel_label(ch)
 
     def _value_range(self) -> tuple[float, float] | None:
         """``(lowest, highest)`` any bar can reach, zero included, over the laps."""
@@ -770,7 +769,7 @@ class _ComponentCard(QFrame):
         self._chk_overlay: QCheckBox | None = None
         self._chk_normalize: QCheckBox | None = None
         if self.component.type == "graph":
-            self._chk_overlay = QCheckBox(tr("Overlay"), hdr)
+            self._chk_overlay = QCheckBox(tr("Overlaid"), hdr)
             self._chk_overlay.setChecked(bool(self.component.options.get("overlay", True)))
             self._chk_overlay.toggled.connect(self._on_overlay_toggled)
             h.addWidget(self._chk_overlay)
@@ -1135,7 +1134,7 @@ class WorkbookTab(QWidget):
         templates_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         templates_menu = QMenu(templates_btn)
         for name in builtin_template_names():
-            act = QAction(name, templates_menu)
+            act = QAction(tr(name), templates_menu)
             act.triggered.connect(lambda _checked=False, n=name: self._load_template(n))
             templates_menu.addAction(act)
         templates_btn.setMenu(templates_menu)
@@ -1717,7 +1716,7 @@ class WorkbookTab(QWidget):
             combo.clear()
             # Built-in templates first.
             for name in builtin_template_names():
-                combo.addItem(tr("[Template] {n}").format(n=name), _builtin_key(name))
+                combo.addItem(tr("[Template] {n}").format(n=tr(name)), _builtin_key(name))
             # Then user workbooks from disk, by file.
             for path in list_user_workbooks():
                 combo.addItem(path.stem, _user_key(path))
@@ -2129,7 +2128,9 @@ class WorkbookTab(QWidget):
         page = self._current_page()
         if page is None:
             return
-        title = tr("New graph") if kind == "graph" else tr("New {k}").format(k=kind)
+        title = {"graph": tr("New graph"), "bar": tr("New bars")}.get(kind) or tr("New {k}").format(
+            k=kind
+        )
         comp = Component(type=kind, title=title, channels=[])
         page.worksheet.components.append(comp)
         # Only the new card is built. It becomes the active one, so the

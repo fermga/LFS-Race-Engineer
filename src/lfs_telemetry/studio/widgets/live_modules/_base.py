@@ -586,7 +586,7 @@ class _LabeledValueWindow(_LiveModuleWindow):
         p.drawText(
             QRectF(8, 4, self.width() - 16, self.height() * 0.30),
             int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
-            self.LABEL,
+            tr(self.LABEL),
         )
         p.setPen(QPen(QColor.fromRgba(rgba)))
         p.setFont(

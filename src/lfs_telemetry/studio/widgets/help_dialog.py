@@ -37,7 +37,7 @@ from ...lfs_config import manual_instructions
 from ...telemetry.channels import ChannelInfo, channel_info, channels_by_group, group_help
 from ...telemetry.constants import WHEEL_ORDER_CANON
 from ...telemetry.damper_histogram import DEFAULT_LOW_SPEED_MPS
-from ..i18n import LANG_SPANISH, current_language, tr
+from ..i18n import LANG_SPANISH, channel_group, current_language, tr
 
 _GROUP_ORDER: tuple[str, ...] = (
     "Driver",
@@ -135,45 +135,45 @@ _APP_GUIDE_ES = """
 <h2>Cómo leer Studio</h2>
 <ul>
   <li><b>Pasa el ratón por cualquier canal</b> del panel Canales, o por
-      cualquier gráfico, para ver un tooltip con qué mide y cómo
-      interpretarlo.</li>
+      cualquier gráfica, para ver una ayuda emergente con lo que mide y
+      cómo interpretarlo.</li>
   <li><b>Pestaña Telemetría</b>: un libro de trabajo es un conjunto de
-      hojas (las pestañas de arriba), y cada hoja una pila de tarjetas:
-      gráficas, barras y diagramas X-Y. Haz clic en una tarjeta para
-      activarla; el panel Canales muestra entonces sus canales, y marcar
-      un canal allí lo añade a esa tarjeta.</li>
+      hojas (las pestañas de arriba), y cada hoja una pila de
+      componentes: gráficas, barras y dispersiones XY. Haz clic en un
+      componente para activarlo; el panel Canales muestra entonces sus
+      canales, y marcar un canal allí lo añade a ese componente.</li>
   <li><b>Eje X</b>: distancia (recomendado para comparar vueltas) o
       tiempo (mejor para inspeccionar transitorios individuales).</li>
-  <li><b>Δt vs ref</b>: con dos o más vueltas y eje X en distancia, la
-      primera fila de una gráfica muestra el delta de tiempo acumulado
-      contra la vuelta de referencia (la primera seleccionada). Sube =
-      pierdes tiempo; baja = ganas.</li>
+  <li><b>Δt frente a ref.</b>: con dos o más vueltas y eje X en
+      distancia, la primera fila de una gráfica muestra la diferencia de
+      tiempo acumulada con la vuelta de referencia (la primera
+      seleccionada). Sube = se pierde tiempo; baja = se gana.</li>
   <li>Botones <b>Círculo de fricción / Transferencia de carga</b> del
       panel Canales: selecciones de canales de un clic para las vistas
-      diagnósticas más habituales.</li>
+      de diagnóstico más habituales.</li>
   <li><b>Pestaña Sectores</b>: divide la vuelta en sectores y marca el
       mejor tiempo de cada sector y la mejor vuelta teórica.</li>
   <li><b>Pestaña Amortiguadores</b>: histograma de la velocidad del
       amortiguador de cada rueda, separado en baja y alta velocidad en
-      {low_speed} mm/s salvo que lo cambies. Un coche equilibrado tiene
-      lóbulos de baja velocidad bien rellenos y colas cortas en alta
+      {low_speed} mm/s salvo que se cambie. Un coche equilibrado tiene
+      lóbulos de baja velocidad bien llenos y colas cortas en alta
       velocidad; si una rueda nunca llena las barras de alta velocidad
-      está sobreamortiguada, si sólo llena esas está infraamortiguada.</li>
+      está sobreamortiguada, si solo llena esas está infraamortiguada.</li>
   <li><b>Pestaña Stint</b>: un punto por vuelta seleccionada: tiempos,
       combustible, temperaturas de neumáticos, cargas, uso de fricción,
       agarre y trabajo de amortiguadores.</li>
-  <li><b>Pestaña Captura</b>: arranca y detiene la grabación (UDP para
-      OutSim/OutGauge, TCP para InSim) y escribe un CSV por vuelta en tu
+  <li><b>Pestaña Captura</b>: inicia y detiene la grabación (UDP para
+      OutSim/OutGauge, TCP para InSim) y escribe un CSV por vuelta en el
       espacio de trabajo.</li>
-  <li><b>Pestaña Overlay</b>: habilita ventanas individuales de overlay
-      (barra de delta, radar, g-metro, marcha, RPM, velocidad,
-      combustible, huecos, banderas). Cada una es una ventana sin
-      bordes, siempre encima, que puedes arrastrar y redimensionar sobre
-      LFS.</li>
-  <li>Panel <b>Panel de carrera</b>: durante una captura muestra tu
-      posición, los tiempos de vuelta y la vuelta estimada, los huecos
-      con los coches de delante y de detrás, el combustible restante y
-      la clasificación.</li>
+  <li><b>Pestaña Overlay</b>: activa los módulos del overlay uno a uno
+      (barra de delta, radar, medidor de g, marcha, RPM, velocidad,
+      combustible, diferencias, banderas). Cada uno es una ventana sin
+      bordes, siempre visible, que se puede arrastrar y cambiar de
+      tamaño sobre LFS.</li>
+  <li><b>Panel de carrera</b>: durante una captura muestra la posición,
+      los tiempos de vuelta y la vuelta estimada, las diferencias con
+      los coches de delante y de detrás, el combustible restante y las
+      posiciones.</li>
 </ul>
 """
 
@@ -217,9 +217,9 @@ _DATA_SOURCES_ES = """
       paradas en boxes, dirección de carrera).</li>
 </ul>
 <p>OutSim y OutGauge se activan en <code>cfg.txt</code>
-(Herramientas → Configurar LFS… escribe estas líneas por ti):</p>
+(Herramientas → Configurar LFS… escribe estas líneas):</p>
 <pre>{cfg_snippet}</pre>
-<p>InSim no tiene entrada en <code>cfg.txt</code>: se arranca dentro de
+<p>InSim no tiene entrada en <code>cfg.txt</code>: se activa dentro de
 LFS con <code>/insim 29999</code> (o <code>LFS.exe /insim=29999</code>),
 con el puerto indicado en la pestaña Captura.</p>
 """
@@ -280,7 +280,9 @@ def _channel_row_html(info: ChannelInfo, language: str) -> str:
 
 def _group_html(group: str, infos: list[ChannelInfo], language: str) -> str:
     """Heading, introduction and channel table of one group."""
-    title = infos[0].localized(translate=tr, language=language).group if infos else tr(group)
+    title = (
+        infos[0].localized(translate=tr, language=language).group if infos else channel_group(group)
+    )
     parts = [f"<h3>{_esc(title)}</h3>"]
     intro = group_help(group, language)
     if intro:

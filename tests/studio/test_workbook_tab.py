@@ -88,7 +88,7 @@ def test_workbook_tab_constructs_with_default(tab):
 def test_workbook_tab_lists_every_builtin_template(tab):
     labels = [tab._wb_combo.itemText(i) for i in range(tab._wb_combo.count())]
     for name in builtin_template_names():
-        assert any(name in label for label in labels), name
+        assert any(tr(name) in label for label in labels), name
 
 
 def test_add_worksheet_and_component_round_trip(tab):
@@ -1124,13 +1124,14 @@ def test_the_export_buttons_ask_for_a_file_and_complete_its_name(shown_tab, tmp_
     tab._export_png_btn.click()
     assert (tmp_path / "picture.png").is_file()
     # Suggested next to the laps, named after the card.
-    assert suggested == [str(Path("Throttle + Brake.png"))]
+    title = tr("Throttle + Brake")  # the first component of the Default template
+    assert suggested == [str(Path(f"{title}.png"))]
 
     suggested = _answer_file_dialog(monkeypatch, tmp_path / "table.CSV")
     tab._export_csv_btn.click()
     assert (tmp_path / "table.CSV").is_file()
-    assert suggested == [str(Path("Throttle + Brake.csv"))]
-    assert len(messages) == 2 and all("Throttle + Brake" in text for text in messages)
+    assert suggested == [str(Path(f"{title}.csv"))]
+    assert len(messages) == 2 and all(title in text for text in messages)
 
     # Cancelling the dialog writes nothing.
     _answer_file_dialog(monkeypatch, None)

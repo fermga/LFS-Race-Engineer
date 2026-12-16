@@ -37,7 +37,7 @@ from PySide6.QtWidgets import (
 from ...app.capture_runner import CaptureRunner
 from ...lfs_paths import settings as app_settings
 from ...lfs_paths import settings_bool, settings_float
-from ..i18n import tr
+from ..i18n import tr, tr_noop
 from ..signals import SignalBus
 from ..vr import VrMirror
 from ..vr.lfs_vr_mode import LfsVrModeReader
@@ -76,27 +76,27 @@ def _factory(cls: type[_LiveModuleWindow], **kw: Any) -> _ModuleFactory:
 
 _MODULES: list[tuple[str, str, _ModuleFactory]] = [
     # Visual aids
-    ("radar", "Radar", _factory(RadarWindow)),
-    ("gmeter", "G-meter (friction circle)", _factory(GMeterWindow)),
+    ("radar", tr_noop("Radar"), _factory(RadarWindow)),
+    ("gmeter", tr_noop("G-meter (friction circle)"), _factory(GMeterWindow)),
     # Headline timing
-    ("delta", "Delta bar vs personal best", _factory(DeltaBarWindow)),
-    ("speed_delta", "Speed delta vs PB (same track point)", _factory(SpeedDeltaBarWindow)),
-    ("session_info", "Session info (dynamic)", _factory(SessionInfoWindow)),
-    ("grip", "Grip (per wheel)", _factory(TyreRiskWindow)),
+    ("delta", tr_noop("Delta bar vs personal best"), _factory(DeltaBarWindow)),
+    ("speed_delta", tr_noop("Speed delta vs PB (same track point)"), _factory(SpeedDeltaBarWindow)),
+    ("session_info", tr_noop("Session info (dynamic)"), _factory(SessionInfoWindow)),
+    ("grip", tr_noop("Grip (per wheel)"), _factory(TyreRiskWindow)),
     # Gaps
-    ("gap_ahead", "Gap to driver ahead", _factory(GapAheadWindow)),
-    ("gap_behind", "Gap to driver behind", _factory(GapBehindWindow)),
+    ("gap_ahead", tr_noop("Gap to driver ahead"), _factory(GapAheadWindow)),
+    ("gap_behind", tr_noop("Gap to driver behind"), _factory(GapBehindWindow)),
     # Drivetrain / dash
-    ("gear", "Gear (big digit)", _factory(GearWindow)),
-    ("rpm", "RPM bar", _factory(RpmWindow)),
-    ("speed", "Speed (km/h)", _factory(SpeedWindow)),
+    ("gear", tr_noop("Gear (big digit)"), _factory(GearWindow)),
+    ("rpm", tr_noop("RPM bar"), _factory(RpmWindow)),
+    ("speed", tr_noop("Speed (km/h)"), _factory(SpeedWindow)),
     # Fuel
-    ("fuel_pct", "Fuel %", _factory(FuelPctWindow)),
-    ("fuel_laps", "Fuel laps remaining", _factory(FuelLapsRemainingWindow)),
+    ("fuel_pct", tr_noop("Fuel %"), _factory(FuelPctWindow)),
+    ("fuel_laps", tr_noop("Fuel laps remaining"), _factory(FuelLapsRemainingWindow)),
     # Flags
-    ("flags", "Flags (BLUE / YELLOW)", _factory(FlagsWindow)),
+    ("flags", tr_noop("Flags (BLUE / YELLOW)"), _factory(FlagsWindow)),
     # Pit lane
-    ("pit_limiter", "Pit limiter (flashing + speed delta)", _factory(PitLimiterWindow)),
+    ("pit_limiter", tr_noop("Pit limiter (flashing + speed delta)"), _factory(PitLimiterWindow)),
 ]
 
 
@@ -503,7 +503,7 @@ class LiveTab(QWidget):
                 self._vr_status_timer.start()
             else:
                 self._vr_status_timer.stop()
-                err = self._vr_mirror.init_error or "unavailable"
+                err = self._vr_mirror.init_error or tr("unavailable")
                 self._vr_status.setText(tr("VR mirror unavailable: ") + str(err))
                 # Bounce the checkbox back so the UI matches reality.
                 self._set_vr_checkbox(False)
@@ -810,12 +810,12 @@ class LiveTab(QWidget):
         path = Path(path_str) if path_str else None
         running = bool(st.get("running"))
         if running and path is not None:
-            self._status.setText(f"Capture running. Reading: {path}")
+            self._status.setText(tr("Capture running. Reading: {path}").format(path=path))
         elif path is not None:
-            self._status.setText(f"Capture stopped. Last file: {path}")
+            self._status.setText(tr("Capture stopped. Last file: {path}").format(path=path))
         else:
             self._status.setText(
-                "Start a capture in the Capture tab, then enable the modules you want."
+                tr("Start a capture in the Capture tab, then enable the modules you want.")
             )
 
     # ------------------------------------------------------------------

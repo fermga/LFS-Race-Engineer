@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
 
 from ...lfs_config import (
     LfsRunningError,
+    PatchResult,
     cfg_path_for,
     is_valid_lfs_dir,
     manual_instructions,
@@ -40,6 +41,27 @@ from ...lfs_paths import KEY_LFS_DIR as _KEY_LFS_DIR
 from ...lfs_paths import autodetect_lfs_dir
 from ...lfs_paths import settings as app_settings
 from ..i18n import tr
+
+
+def _patch_summary(result: PatchResult) -> str:
+    """What the patch did, in the language of the interface.
+
+    The same lines as ``PatchResult.summary_text`` (which the command
+    line prints, in English).
+    """
+    lines = [tr("Patched {path}").format(path=result.cfg_path)]
+    if result.backup_path is not None:
+        lines.append(tr("Backup: {path}").format(path=result.backup_path))
+    lines.append("")
+    for key, value in result.final_values.items():
+        if key in result.updated:
+            tag = tr("updated")
+        elif key in result.added:
+            tag = tr("added")
+        else:
+            tag = tr("already set")
+        lines.append(f"  {key} {value}  ({tag})")
+    return "\n".join(lines)
 
 
 class LfsConfigDialog(QDialog):
@@ -91,7 +113,7 @@ class LfsConfigDialog(QDialog):
         path_row = QHBoxLayout()
         path_row.addWidget(QLabel(tr("LFS folder:"), self))
         self._path_edit = QLineEdit(self)
-        self._path_edit.setPlaceholderText(r"e.g. C:\LFS")
+        self._path_edit.setPlaceholderText(tr(r"e.g. C:\LFS"))
         path_row.addWidget(self._path_edit, 1)
         browse_btn = QPushButton(tr("Browse\u2026"), self)
         browse_btn.clicked.connect(self._on_browse)
@@ -221,7 +243,7 @@ class LfsConfigDialog(QDialog):
         QMessageBox.information(
             self,
             tr("Configure LFS"),
-            result.summary_text()
+            _patch_summary(result)
             + tr(
                 "\n\nDone. Launch LFS, type /insim {port} in the chat (or start LFS "
                 "with /insim={port}) and enter a session."

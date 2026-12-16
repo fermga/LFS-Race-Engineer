@@ -18,6 +18,7 @@ from PySide6.QtGui import (
 )
 
 from ....lfs_paths import settings_bool
+from ...i18n import tr, tr_noop
 from .._format import (
     format_clock_ms,
     format_gap_seconds,
@@ -66,7 +67,11 @@ class SessionView:
     rows: tuple[SessionRow, ...]
 
 
-_MODE_LABELS = {"race": "RACE", "qualifying": "QUALIFYING"}
+_MODE_LABELS = {
+    "race": tr_noop("RACE"),
+    "qualifying": tr_noop("QUALIFYING"),
+    "practice": tr_noop("PRACTICE"),
+}
 
 
 def _leader_gap_text(row: Mapping[str, Any]) -> str:
@@ -99,9 +104,9 @@ def _pit_tag(row: Mapping[str, Any]) -> str:
     in_pit = bool(row.get("in_pit"))
     n = int(row.get("pit_stops") or 0)
     if in_pit and n > 0:
-        return f"PIT{n}"
+        return tr("PIT{n}").format(n=n)
     if in_pit:
-        return "PIT"
+        return tr("PIT")
     if n > 0:
         return f"P{n}"
     return ""
@@ -123,7 +128,7 @@ def _row_view(row: Mapping[str, Any], *, is_race: bool) -> SessionRow:
             format_clock_ms(row.get("last_lap_ms")),
         ]
     else:
-        parts = [f"BEST {format_clock_ms(row.get('best_lap_ms'))}"]
+        parts = [tr("BEST {time}").format(time=format_clock_ms(row.get("best_lap_ms")))]
     parts += [t for t in (_leader_gap_text(row), _interval_text(row), _pit_tag(row)) if t]
     return SessionRow(
         left=left,
@@ -149,7 +154,7 @@ def build_session_view(snap: Mapping[str, Any]) -> SessionView:
         r for r in (standings_raw if isinstance(standings_raw, list) else []) if isinstance(r, dict)
     ]
     return SessionView(
-        mode=_MODE_LABELS.get(mode, "PRACTICE"),
+        mode=tr(_MODE_LABELS.get(mode, "PRACTICE")),
         position=format_position(snap.get("view_position"), snapshot_car_count(snap)),
         lap=format_lap_number(snapshot_observed_lap(snap)),
         delta=format_signed_delta_ms(snap.get("delta_vs_best_ms")),
@@ -407,7 +412,7 @@ class SessionInfoWindow(_LiveModuleWindow):
         p.drawText(
             area,
             int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
-            "double-click: compact / detailed",
+            tr("double-click: compact / detailed"),
         )
 
     # ----- View + painting ---------------------------------------------
@@ -429,10 +434,12 @@ class SessionInfoWindow(_LiveModuleWindow):
         inner_w = max(20, w - 2 * margin)
 
         lines = [
-            f"SESSION  {view.mode}",
-            f"{view.position}   LAP {view.lap}",
-            f"DELTA {view.delta}   A {view.ahead}   B {view.behind}",
-            f"LEAD {view.leader[:24]}",
+            tr("SESSION  {mode}").format(mode=view.mode),
+            tr("{position}   LAP {lap}").format(position=view.position, lap=view.lap),
+            tr("DELTA {delta}   A {ahead}   B {behind}").format(
+                delta=view.delta, ahead=view.ahead, behind=view.behind
+            ),
+            tr("LEAD {name}").format(name=view.leader[:24]),
         ]
         avail_h = max(20, h - 2 * margin)
         big_font, _big_fm, big_lh = self._fit_font_pt(
@@ -489,12 +496,14 @@ class SessionInfoWindow(_LiveModuleWindow):
 
         # Header: four small lines plus one big line (~2x a small one),
         # about 45 % of the height; the leaderboard takes the rest.
-        big_line = f"{view.position}   LAP {view.lap}"
+        big_line = tr("{position}   LAP {lap}").format(position=view.position, lap=view.lap)
         small_lines = [
-            f"SESSION  {view.mode}",
-            f"CUR {view.current}   LAST {view.last}   BEST {view.best}",
-            f"AHEAD {view.ahead}   BEHIND {view.behind}",
-            "LEADERBOARD",
+            tr("SESSION  {mode}").format(mode=view.mode),
+            tr("CUR {current}   LAST {last}   BEST {best}").format(
+                current=view.current, last=view.last, best=view.best
+            ),
+            tr("AHEAD {ahead}   BEHIND {behind}").format(ahead=view.ahead, behind=view.behind),
+            tr("LEADERBOARD"),
         ]
         avail_h = footer_y - margin
         header_h_target = max(60, int(avail_h * 0.45))
@@ -527,7 +536,7 @@ class SessionInfoWindow(_LiveModuleWindow):
         row_h_target = max(8, lb_h // n_rows)
         sample_lines = [f"{r.left} {r.name:<14} {r.tail}" for r in rows]
         if not sample_lines:
-            sample_lines = ["-- no classification yet --"]
+            sample_lines = [tr("-- no classification yet --")]
         lb_font, lb_fm, lb_lh = self._fit_font_pt(
             sample_lines,
             inner_w,
@@ -578,7 +587,7 @@ class SessionInfoWindow(_LiveModuleWindow):
             p.drawText(
                 QRectF(margin, lb_top, inner_w, lb_h),
                 int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop),
-                "-- no classification yet --",
+                tr("-- no classification yet --"),
             )
         row_y = float(lb_top)
         for row in rows:

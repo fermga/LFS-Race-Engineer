@@ -27,7 +27,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QStandardItem, QStandardItemModel
 
 from ...telemetry import ChannelInfo, channels_by_group
-from ..i18n import current_language, tr
+from ..i18n import channel_group, channel_text, current_language, tr
 
 # Display order of the groups in the channel tree.
 _GROUP_ORDER: tuple[str, ...] = (
@@ -123,7 +123,7 @@ class ChannelTreeModel(QStandardItemModel):
             g for g in sorted(groups) if g not in _GROUP_ORDER
         ]
         for group in ordered:
-            group_item = QStandardItem(tr(group))
+            group_item = QStandardItem(channel_group(group))
             group_item.setEditable(False)
             group_item.setSelectable(False)
             group_item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
@@ -131,7 +131,7 @@ class ChannelTreeModel(QStandardItemModel):
             blank.setEditable(False)
             blank.setFlags(Qt.ItemFlag.ItemIsEnabled)
             for info in groups[group]:
-                name = QStandardItem(tr(info.label))
+                name = QStandardItem(channel_text(info.column).label)
                 name.setEditable(False)
                 name.setData(info.column, self.ColumnRole)
                 name.setData(
@@ -143,7 +143,7 @@ class ChannelTreeModel(QStandardItemModel):
                 # selected lap actually has; ``set_available_columns``
                 # flips the right ones on.
                 name.setFlags(Qt.ItemFlag.NoItemFlags)
-                units = QStandardItem(tr(info.units))
+                units = QStandardItem(info.units)
                 units.setEditable(False)
                 units.setData(
                     info.tooltip_html(translate=tr, language=lang), Qt.ItemDataRole.ToolTipRole

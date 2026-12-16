@@ -386,6 +386,21 @@ def delete_user_workbook(path: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
+def tr(text: str) -> str:
+    """A template's name or title in the language of the interface.
+
+    The templates are built when they are asked for, so their titles can
+    be in the user's language from the start (a workbook saved from one
+    keeps them as its own). Imported here, and optional, because this
+    module is also used without Qt: the text then stays in English.
+    """
+    try:
+        from .i18n import tr as translate
+    except ImportError:  # no PySide6: data model only
+        return text
+    return translate(text)
+
+
 def _graph(
     title: str,
     channels: Iterable[str],
@@ -421,38 +436,38 @@ def _xy(title: str, x: str, y: str, *, color_by: str = "lap") -> Component:
 
 def _driver_inputs() -> Worksheet:
     return Worksheet(
-        title="Driver Inputs",
+        title=tr("Driver Inputs"),
         components=[
-            _graph("Throttle + Brake", ["throttle", "brake"]),
+            _graph(tr("Throttle + Brake"), ["throttle", "brake"]),
             _graph(
-                "Steering",
+                tr("Steering"),
                 ["input_steer"],
                 overlay=False,
             ),
-            _graph("Speed", ["speed_ms"], overlay=False),
-            _graph("Clutch", ["clutch"], overlay=False),
+            _graph(tr("Speed"), ["speed_ms"], overlay=False),
+            _graph(tr("Clutch"), ["clutch"], overlay=False),
         ],
     )
 
 
 def _tyres() -> Worksheet:
     return Worksheet(
-        title="Tyres",
+        title=tr("Tyres"),
         components=[
             _graph(
-                "Slip ratio (4 wheels)",
+                tr("Slip ratio (4 wheels)"),
                 [f"wheel_{c}_slip_ratio" for c in _WHEELS],
             ),
             _graph(
-                "Vertical load (4 wheels)",
+                tr("Vertical load (4 wheels)"),
                 [f"wheel_{c}_vertical_load_n" for c in _WHEELS],
             ),
             _graph(
-                "Tyre temperature (4 wheels)",
+                tr("Tyre temperature (4 wheels)"),
                 [f"wheel_{c}_air_temp_c" for c in _WHEELS],
             ),
             _bar(
-                "Tyre temp snapshot",
+                tr("Tyre temp snapshot"),
                 [f"wheel_{c}_air_temp_c" for c in _WHEELS],
                 units="°C",
             ),
@@ -462,18 +477,18 @@ def _tyres() -> Worksheet:
 
 def _suspension() -> Worksheet:
     return Worksheet(
-        title="Suspension",
+        title=tr("Suspension"),
         components=[
             _graph(
-                "Suspension travel (4 wheels)",
+                tr("Suspension travel (4 wheels)"),
                 [f"wheel_{c}_susp_deflect_m" for c in _WHEELS],
             ),
             _graph(
-                "Damper velocity (4 wheels)",
+                tr("Damper velocity (4 wheels)"),
                 [f"wheel_{c}_susp_speed_mps" for c in _WHEELS],
             ),
             _graph(
-                "Ride height",
+                tr("Ride height"),
                 [f"wheel_{c}_susp_deflect_m" for c in _WHEELS],
                 normalize=True,
             ),
@@ -483,16 +498,16 @@ def _suspension() -> Worksheet:
 
 def _brakes() -> Worksheet:
     return Worksheet(
-        title="Brakes",
+        title=tr("Brakes"),
         components=[
-            _graph("Brake pedal", ["brake"], overlay=False),
+            _graph(tr("Brake pedal"), ["brake"], overlay=False),
             _graph(
-                "Brake bias (real) + Pedal",
+                tr("Brake bias (real) + Pedal"),
                 ["brake_bias_front_real", "brake"],
                 normalize=True,
             ),
             _graph(
-                "Wheel lock indicator (4 wheels)",
+                tr("Wheel lock indicator (4 wheels)"),
                 [f"wheel_{c}_slip_ratio" for c in _WHEELS],
             ),
         ],
@@ -501,29 +516,29 @@ def _brakes() -> Worksheet:
 
 def _chassis() -> Worksheet:
     return Worksheet(
-        title="Chassis / Aero",
+        title=tr("Chassis / Aero"),
         components=[
             _graph(
-                "Long. + Lat. acceleration",
+                tr("Long. + Lat. acceleration"),
                 ["accel_long_mps2", "accel_lat_mps2"],
             ),
             _graph(
-                "Yaw rate vs Steer",
+                tr("Yaw rate vs Steer"),
                 ["yaw_rate_rads", "input_steer"],
                 normalize=True,
             ),
-            _xy("G-G diagram", x="accel_lat_mps2", y="accel_long_mps2"),
+            _xy(tr("G-G diagram"), x="accel_lat_mps2", y="accel_long_mps2"),
         ],
     )
 
 
 def _engine() -> Worksheet:
     return Worksheet(
-        title="Engine",
+        title=tr("Engine"),
         components=[
-            _graph("RPM", ["rpm"], overlay=False),
-            _graph("Gear", ["gear_lfs"], overlay=False),
-            _graph("Throttle", ["throttle"], overlay=False),
+            _graph(tr("RPM"), ["rpm"], overlay=False),
+            _graph(tr("Gear"), ["gear_lfs"], overlay=False),
+            _graph(tr("Throttle"), ["throttle"], overlay=False),
         ],
     )
 
@@ -536,7 +551,7 @@ def _default_workbook_factories() -> dict[str, Callable[[], Workbook]]:
     """
     return {
         "Default": lambda: Workbook(
-            name="Default",
+            name=tr("Default"),
             worksheets=[
                 _driver_inputs(),
                 _tyres(),
@@ -547,20 +562,20 @@ def _default_workbook_factories() -> dict[str, Callable[[], Workbook]]:
             ],
         ),
         "Driver Inputs": lambda: Workbook(
-            name="Driver Inputs",
+            name=tr("Driver Inputs"),
             worksheets=[_driver_inputs()],
         ),
-        "Tyres": lambda: Workbook(name="Tyres", worksheets=[_tyres()]),
+        "Tyres": lambda: Workbook(name=tr("Tyres"), worksheets=[_tyres()]),
         "Suspension": lambda: Workbook(
-            name="Suspension",
+            name=tr("Suspension"),
             worksheets=[_suspension()],
         ),
-        "Brakes": lambda: Workbook(name="Brakes", worksheets=[_brakes()]),
+        "Brakes": lambda: Workbook(name=tr("Brakes"), worksheets=[_brakes()]),
         "Chassis / Aero": lambda: Workbook(
-            name="Chassis / Aero",
+            name=tr("Chassis / Aero"),
             worksheets=[_chassis()],
         ),
-        "Engine": lambda: Workbook(name="Engine", worksheets=[_engine()]),
+        "Engine": lambda: Workbook(name=tr("Engine"), worksheets=[_engine()]),
     }
 
 

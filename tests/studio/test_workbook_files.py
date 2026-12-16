@@ -19,6 +19,7 @@ from PySide6.QtWidgets import QInputDialog, QMessageBox
 
 from lfs_telemetry import lfs_paths
 from lfs_telemetry.studio.app import create_app
+from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.widgets import workbook_tab as wt_mod
 from lfs_telemetry.studio.widgets.workbook_tab import WorkbookTab
@@ -216,14 +217,14 @@ def test_save_as_asks_before_replacing_another_workbook(make_tab, dialogs, user_
     assert len(dialogs.questions) == 1
     assert load_workbook(other).worksheets[0].title == "theirs"
     assert tab._origin == "builtin:Default"
-    assert tab._workbook.name == "Default"
+    assert tab._workbook.name == tr("Default")
 
     # "Yes" replaces it.
     dialogs.names = [("Other", True)]
     dialogs.answers = [Yes]
     assert tab._save_workbook(prompt_name=True) is True
     assert len(dialogs.questions) == 2
-    assert load_workbook(other).worksheets[0].title == "Driver Inputs"
+    assert load_workbook(other).worksheets[0].title == tr("Driver Inputs")
     assert tab._origin == "user:Other.json"
     assert [p.name for p in user_dir.iterdir()] == ["Other.json"]
 
@@ -249,8 +250,8 @@ def test_save_as_refuses_the_name_of_a_template(make_tab, dialogs, user_dir):
     assert len(dialogs.warnings) == 2
     assert [p.name for p in user_dir.iterdir()] == ["My default.json"]
     # The name suggested for a template is not the template's own.
-    assert dialogs.name_prompts[0] != "Default"
-    assert "Default" in dialogs.name_prompts[0]
+    assert dialogs.name_prompts[0] != tr("Default")
+    assert tr("Default") in dialogs.name_prompts[0]
     labels = [tab._wb_combo.itemText(i) for i in range(tab._wb_combo.count())]
     assert len(labels) == len(set(labels))
 
@@ -325,7 +326,7 @@ def test_a_failed_save_changes_nothing(make_tab, dialogs, monkeypatch):
     assert tab._save_workbook(prompt_name=True) is False
 
     assert "disk full" in dialogs.warnings[0]
-    assert tab._workbook.name == "Default"
+    assert tab._workbook.name == tr("Default")
     assert tab._origin == "builtin:Default"
     assert tab._dirty is True
 
@@ -340,7 +341,7 @@ def test_saving_from_the_switch_prompt_ends_on_the_workbook_picked(make_tab, dia
 
     assert (user_dir / "Mine.json").is_file()
     assert tab._origin == "builtin:Tyres"
-    assert tab._workbook.name == "Tyres"
+    assert tab._workbook.name == tr("Tyres")
     assert tab._wb_combo.currentData() == "builtin:Tyres"
     assert tab._dirty is False
     assert _stored_origin() == "builtin:Tyres"
@@ -354,7 +355,7 @@ def test_cancelling_a_switch_keeps_workbook_and_selection(make_tab, dialogs):
     _pick(tab, "builtin:Tyres")
 
     assert tab._origin == "builtin:Default"
-    assert tab._workbook.name == "Default"
+    assert tab._workbook.name == tr("Default")
     assert tab._wb_combo.currentData() == "builtin:Default"
     assert tab._dirty is True
 
@@ -454,7 +455,7 @@ def test_a_saved_workbook_can_be_deleted(make_tab, dialogs, user_dir):
     assert "Mine" in dialogs.questions[-1]
     assert list(user_dir.iterdir()) == []
     assert tab._origin == "builtin:Default"
-    assert tab._workbook.name == "Default"
+    assert tab._workbook.name == tr("Default")
     assert tab._wb_combo.currentData() == "builtin:Default"
     assert tab._wb_combo.findData("user:Mine.json") == -1
     assert _stored_origin() == "builtin:Default"

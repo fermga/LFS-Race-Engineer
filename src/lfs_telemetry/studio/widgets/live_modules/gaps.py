@@ -10,6 +10,7 @@ from PySide6.QtGui import (
     QPen,
 )
 
+from ...i18n import tr, tr_noop
 from .._format import NO_VALUE, format_gap_meters, format_gap_seconds, format_position
 from ..live_data_source import LiveDataSource
 from ._base import (
@@ -19,7 +20,7 @@ from ._base import (
 
 class _GapWindow(_LiveModuleWindow):
     DIRECTION = "ahead"
-    LABEL = "AHEAD"
+    LABEL = tr_noop("AHEAD")
 
     def __init__(
         self,
@@ -40,7 +41,7 @@ class _GapWindow(_LiveModuleWindow):
         gap_s = traffic.get(f"{self.DIRECTION}_gap_s")
         rival = format_position(traffic.get(f"{self.DIRECTION}_pos"), fallback="")
         return (
-            f"{self.LABEL}  {rival}" if rival else self.LABEL,
+            f"{tr(self.LABEL)}  {rival}" if rival else tr(self.LABEL),
             format_gap_seconds(gap_s),
             format_gap_meters(traffic.get(f"{self.DIRECTION}_gap_m"), fallback=NO_VALUE),
             gap_s is not None,
@@ -80,10 +81,10 @@ class _GapWindow(_LiveModuleWindow):
 class GapAheadWindow(_GapWindow):
     MODULE_ID = "gap_ahead"
     DIRECTION = "ahead"
-    LABEL = "AHEAD"
+    LABEL = tr_noop("AHEAD")
 
 
 class GapBehindWindow(_GapWindow):
     MODULE_ID = "gap_behind"
     DIRECTION = "behind"
-    LABEL = "BEHIND"
+    LABEL = tr_noop("BEHIND")
