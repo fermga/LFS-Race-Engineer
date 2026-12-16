@@ -129,9 +129,10 @@ def test_laps_with_their_own_number_show_it(studio):
 
 def test_a_partial_lap_is_left_out_and_named(studio, three_laps):
     tab, bus, loader = studio
-    # Stopped half-way through the second sector: 500 m in 10 s.
+    # Stopped half-way through the second sector: 500 m in 10 s. (Named to
+    # come second however the stint orders laps that say nothing else.)
     partial = analysis_lap(
-        "partial.csv", sector_times_s=(20.0, 10.0), sector_lengths_m=(1000.0, 500.0)
+        "ab_partial.csv", sector_times_s=(20.0, 10.0), sector_lengths_m=(1000.0, 500.0)
     )
     laps = [three_laps[0], partial, three_laps[1], three_laps[2]]
 
