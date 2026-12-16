@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from ..telemetry import live_publisher
+from ..telemetry.frames import world_to_car
 from ..telemetry.fuel_tracker import FuelTracker
 from ..telemetry.live import TelemetrySample
 from ..telemetry.node_delta import NodeDeltaTracker
@@ -249,8 +250,13 @@ class LiveFeed:
                 last_sample_pit_limiter=bool(og.show_lights & DL_PITSPEED),
             )
         if sample.outsim is not None:
+            # OutSim gives the acceleration in world axes: the G-meter wants
+            # it along the car and to its right, whatever way the car points.
             ax, ay, _az = sample.outsim.accel
-            values.update(last_sample_accel_lat_ms2=float(ax), last_sample_accel_lon_ms2=float(ay))
+            lon, lat = world_to_car(ax, ay, sample.outsim.heading)
+            values.update(
+                last_sample_accel_lat_ms2=float(lat), last_sample_accel_lon_ms2=float(lon)
+            )
         os2 = sample.outsim2
         if os2 is not None:
             # The extended packet has the real pedal positions.

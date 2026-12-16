@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import io
 import json
+import math
+
+import pytest
 
 from lfs_telemetry.capture import CaptureOptions, CaptureSession, LiveFeed, StatusReporter, Verdict
 from tests._capture_sim import Drive, feed, is_spx, make_sample, new_context
@@ -215,3 +218,27 @@ def test_a_track_without_a_node_table_still_gives_a_snapshot(tmp_path, monkeypat
 
     assert feed_.publish(make_sample(0, ctx=ctx), ctx, armed=True, samples_count=1, now=5.0)
     assert "racing-line load failed for BL1: OSError: no such file" in out.getvalue()
+
+
+# ---------------------------------------------------------------------------
+# The values of the sample
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("heading_deg", "longitudinal", "lateral"),
+    [(0.0, 5.0, 0.0), (90.0, 0.0, 5.0), (180.0, -5.0, 0.0), (-90.0, 0.0, -5.0)],
+)
+def test_the_g_meter_gets_the_acceleration_in_the_axes_of_the_car(
+    tmp_path, heading_deg, longitudinal, lateral
+):
+    """OutSim sends world axes: 5 m/s2 along world +Y is not always "forwards"."""
+    feed_ = LiveFeed(tmp_path / "live.json", StatusReporter(io.StringIO()))
+    sample = make_sample(1000)
+    sample.outsim.accel = (0.0, 5.0, 9.81)
+    sample.outsim.heading = math.radians(heading_deg)
+
+    snap = feed_.snapshot(sample, None, armed=True, samples_count=1, now=1.0)
+
+    assert snap["view_accel_lon_ms2"] == pytest.approx(longitudinal, abs=1e-3)
+    assert snap["view_accel_lat_ms2"] == pytest.approx(lateral, abs=1e-3)
