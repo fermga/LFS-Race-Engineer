@@ -1,19 +1,22 @@
 """Spatial join: telemetry CSV ↔ track geometry from PTH.
 
-Builds a KDTree over the (X, Y) centerline nodes of an LFS track and
-augments a telemetry DataFrame with track-relative columns:
+Projects every telemetry position onto the path drawn by the (X, Y)
+centerline nodes of an LFS track and augments the DataFrame with
+track-relative columns, interpolated between the two nodes of the
+segment the sample falls on:
 
-    track_node       int    nearest centerline node index
-    track_s_m        float  cumulative arc length along the path (m)
+    track_node       int    nearest centerline node index (-1 = no position)
+    track_s_m        float  arc length along the path (m)
     slope_local      float  local slope (%)
     radius_local     float  local turning radius (m)  (clipped at 1e6)
     curvature_local  float  signed curvature (1/m)    (+ left)
-    width_local      float  total drivable width at the node (m)
-    drive_left_local  float PTH drive-edge offset, LFS-left  (≤ 0, m)
-    drive_right_local float PTH drive-edge offset, LFS-right (≥ 0, m)
-    limit_left_local  float PTH outer-limit offset, LFS-left  (≤ 0, m)
-    limit_right_local float PTH outer-limit offset, LFS-right (≥ 0, m)
-    track_offset_m   float  perpendicular distance to centerline (m)
+    width_local      float  total drivable width (m)
+    drive_left_local  float PTH drive-edge offset, left  (≤ 0, m)
+    drive_right_local float PTH drive-edge offset, right (≥ 0, m)
+    limit_left_local  float PTH outer-limit offset, left  (≤ 0, m)
+    limit_right_local float PTH outer-limit offset, right (≥ 0, m)
+    track_offset_m   float  signed distance to the centerline (m),
+                            positive to the right of travel
 
 Usage
 -----
@@ -37,6 +40,7 @@ from scipy.spatial import cKDTree
 
 from .pin import PinInfo
 from .pin import load_all as _load_pins
+from .projection import PathProjection, PathProjector
 from .pth import (
     DEFAULT_SMX_DIR,
     TrackProfile,
@@ -62,69 +66,92 @@ def _pins_for(smx_dir: _Path) -> dict[str, PinInfo]:
 
 @dataclass(slots=True)
 class TrackIndex:
-    """KDTree over a profile's (X, Y) centerline."""
+    """Spatial index over a profile's (X, Y) centerline."""
 
     profile: TrackProfile
-    tree: cKDTree
+    projector: PathProjector
 
     @classmethod
     def from_profile(cls, profile: TrackProfile) -> TrackIndex:
         if profile.pos.shape[0] == 0:
             raise ValueError(f"profile {profile.name!r} has no nodes")
         xy = profile.pos[:, :2]
-        return cls(profile=profile, tree=cKDTree(xy))
+        return cls(profile=profile, projector=PathProjector(xy, closed=profile.closed))
 
     @classmethod
     def from_pth(cls, pth_path: str | _Path) -> TrackIndex:
         return cls.from_profile(compute_profile(parse_pth(pth_path)))
 
+    @property
+    def tree(self) -> cKDTree:
+        """KD-tree over the node positions."""
+        return self.projector.tree
+
+    def project(self, x: np.ndarray, y: np.ndarray) -> PathProjection:
+        """Project each (x, y) point onto the path (see :class:`PathProjector`)."""
+        return self.projector.project(x, y)
+
     def query(self, x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        """Return (node_idx, distance_to_centerline) for each (x, y) point."""
-        pts = np.column_stack([np.asarray(x, dtype=float), np.asarray(y, dtype=float)])
-        dist, idx = self.tree.query(pts, k=1)
-        return idx.astype(np.int64), dist.astype(np.float64)
+        """Return (nearest node index, distance to the centerline) per point.
+
+        The distance is to the path, not to the node. Points with a
+        non-finite coordinate get ``-1`` and NaN.
+        """
+        proj = self.projector.project(x, y)
+        return proj.node, proj.distance_m
 
 
 def enrich_dataframe(df: pd.DataFrame, profile: TrackProfile) -> pd.DataFrame:
     """Return a copy of *df* augmented with track-relative columns.
 
     Requires ``pos_x`` and ``pos_y`` columns (LFS world frame, metres).
+    Each sample is projected onto the path and the per-node values are
+    interpolated there; ``track_offset_m`` is signed, positive to the
+    right of the direction of travel. Rows without a finite position get
+    NaN (``-1`` for ``track_node``).
     """
     if "pos_x" not in df.columns or "pos_y" not in df.columns:
         raise KeyError("dataframe needs 'pos_x' and 'pos_y' columns")
     if profile.pos.shape[0] == 0:
         raise ValueError(f"profile {profile.name!r} has no nodes")
 
-    idx_, dist = TrackIndex.from_profile(profile).query(
-        df["pos_x"].to_numpy(), df["pos_y"].to_numpy()
+    proj = TrackIndex.from_profile(profile).project(
+        df["pos_x"].to_numpy(dtype=float), df["pos_y"].to_numpy(dtype=float)
     )
+    ok = proj.valid
+    curvature = proj.lerp(profile.curvature_1_per_m)
+    abs_k = np.abs(curvature)
+    radius = np.where(abs_k > 1e-6, 1.0 / np.maximum(abs_k, 1e-12), 1e6)
+    s = proj.along(profile.s, profile.segment_lengths_m)
+    if profile.closed and profile.lap_length_m > 0.0:
+        s = np.where(s >= profile.lap_length_m, s - profile.lap_length_m, s)
 
     out = df.copy()
-    out["track_node"] = idx_
-    out["track_s_m"] = profile.s[idx_]
-    out["slope_local"] = profile.slope_pct[idx_]
-    out["curvature_local"] = profile.curvature_1_per_m[idx_]
-    out["radius_local"] = profile.radius_m[idx_]
-    out["width_local"] = profile.width[idx_]
-    out["drive_left_local"] = profile.drive_left_m[idx_]
-    out["drive_right_local"] = profile.drive_right_m[idx_]
-    out["limit_left_local"] = profile.limit_left_m[idx_]
-    out["limit_right_local"] = profile.limit_right_m[idx_]
-    out["track_offset_m"] = dist
+    out["track_node"] = proj.node
+    out["track_s_m"] = s
+    out["slope_local"] = proj.lerp(profile.slope_pct)
+    out["curvature_local"] = curvature
+    out["radius_local"] = np.where(ok, radius, np.nan)
+    out["width_local"] = proj.lerp(profile.width)
+    out["drive_left_local"] = proj.lerp(profile.drive_left_m)
+    out["drive_right_local"] = proj.lerp(profile.drive_right_m)
+    out["limit_left_local"] = proj.lerp(profile.limit_left_m)
+    out["limit_right_local"] = proj.lerp(profile.limit_right_m)
+    out["track_offset_m"] = proj.offset_m
     # Optional BVH-derived barriers (populated by
     # ``geom3d.enrich_profile_with_smx``). When present, expose a
     # per-sample margin-to-wall channel so it shows up in ChartsDock
     # alongside the standard track-relative columns.
     if profile.barrier_left_m is not None:
-        out["barrier_left_local"] = profile.barrier_left_m[idx_]
+        out["barrier_left_local"] = proj.lerp(profile.barrier_left_m)
     if profile.barrier_right_m is not None:
-        out["barrier_right_local"] = profile.barrier_right_m[idx_]
+        out["barrier_right_local"] = proj.lerp(profile.barrier_right_m)
     if profile.barrier_left_m is not None and profile.barrier_right_m is not None:
         out["margin_to_wall_m"] = np.minimum(
-            profile.barrier_left_m[idx_], profile.barrier_right_m[idx_]
+            proj.lerp(profile.barrier_left_m), proj.lerp(profile.barrier_right_m)
         )
     if profile.effective_width_m is not None:
-        out["effective_width_local"] = profile.effective_width_m[idx_]
+        out["effective_width_local"] = proj.lerp(profile.effective_width_m)
     return out
 
 

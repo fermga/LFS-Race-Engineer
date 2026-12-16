@@ -180,6 +180,48 @@ def test_grid_sentinel_positions_become_nan(patched_racing_lines):
     assert np.isfinite(df["track_s_m"].iloc[-1])
 
 
+def test_nan_position_row_does_not_break_the_lap(patched_racing_lines):
+    """One unusable position must not make the whole lap fail to enrich.
+
+    A truncated last line of a killed capture is enough to produce one.
+    The lookup used to hand every row to the KD-tree, which raises
+    ``ValueError: 'x' must be finite`` for the lot.
+    """
+    raw = _base_df()
+    raw.loc[2, "pos_x"] = np.nan
+    raw.loc[3, "pos_y"] = np.inf
+    df = enrich_dataframe(raw, car_spec_for("FBM"))
+    assert len(df) == len(raw)
+    for row in (2, 3):
+        assert np.isnan(df["track_s_m"].iloc[row])
+        assert np.isnan(df["track_offset_m"].iloc[row])
+        assert df["segment_id"].iloc[row] == -1
+        assert df["segment_kind"].iloc[row] == ""
+    # The other rows are enriched as usual.
+    for row in (0, 1, 4):
+        assert np.isfinite(df["track_s_m"].iloc[row])
+        assert df["segment_kind"].iloc[row] == "straight"
+    assert np.isfinite(df["accel_x_road_mps2"].iloc[0])
+
+
+def test_track_channels_are_interpolated_between_nodes(patched_racing_lines):
+    """Between two nodes the distance is interpolated and the offset is signed.
+
+    The nodes of the fixture are 5 m apart along +X. A car at x = 12.5,
+    2 m to its right (y = -2), used to read s = 10 or 15 and an unsigned
+    "offset" of 3.2 m, the distance to the node.
+    """
+    raw = _base_df()
+    raw["pos_x"] = [12.5, 12.5, 12.5, 31.0, 49.0]
+    raw["pos_y"] = [0.0, -2.0, 3.0, -0.5, 0.0]
+    df = enrich_dataframe(raw, car_spec_for("FBM"))
+    np.testing.assert_allclose(df["track_s_m"], [12.5, 12.5, 12.5, 31.0, 49.0], atol=1e-9)
+    # Positive to the right of the direction of travel (+X here, so -Y).
+    np.testing.assert_allclose(df["track_offset_m"], [0.0, 2.0, -3.0, 0.5, 0.0], atol=1e-9)
+    np.testing.assert_allclose(df["track_z_m"], [0.125, 0.125, 0.125, 0.31, 0.49], atol=1e-9)
+    np.testing.assert_allclose(df["track_slope_pct"], 1.0)
+
+
 def test_real_install_fixture_loads_bl1():
     """Smoke test against the bundled racing_lines/BL1_racing.csv."""
     geom = tg_loader.cached_track_geometry("BL1")

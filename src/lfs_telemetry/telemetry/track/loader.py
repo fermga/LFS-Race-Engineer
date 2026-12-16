@@ -10,9 +10,9 @@ length of one lap, the closing segment included.
 
 Three things read it:
 
-* :func:`load_track_geometry` / :class:`TrackGeometry` exposes a KDTree
-  over the centerline so any (pos_x, pos_y) sample can be projected to
-  its nearest centerline node. :mod:`lfs_telemetry.telemetry.derived`
+* :func:`load_track_geometry` / :class:`TrackGeometry` projects any
+  (pos_x, pos_y) sample onto the path the nodes draw and interpolates
+  the per-node values there. :mod:`lfs_telemetry.telemetry.derived`
   uses it to add slope-corrected longitudinal acceleration,
   yaw-misalignment and per-segment columns to the enriched DataFrame.
 * :func:`load_node_distances` builds the table "raw node -> distance from
@@ -34,11 +34,11 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
-from scipy.spatial import cKDTree
 
 from ...app_paths import (
     candidate_racing_lines_dirs as _candidate_racing_lines_dirs,
 )
+from .projection import PathProjector
 
 if TYPE_CHECKING:
     from .enrich import TrackSegment
@@ -125,7 +125,12 @@ def find_racing_line_csv(track: str) -> Path | None:
 
 @dataclass(slots=True)
 class TrackGeometry:
-    """All per-node columns of a racing_lines CSV plus a KDTree over (X, Y)."""
+    """All per-node columns of a racing_lines CSV, ready to be looked up.
+
+    Row ``i`` is one node of the track; on a closed circuit row 0 is the
+    finish-line node. :meth:`lookup` projects telemetry positions onto the
+    path those nodes draw.
+    """
 
     track: str
     s_m: np.ndarray  # (N,)
@@ -138,38 +143,75 @@ class TrackGeometry:
     width_m: np.ndarray
     segment_id: np.ndarray  # int64
     segment_kind: np.ndarray  # object (strings)
-    _tree: cKDTree
+    _projector: PathProjector
+    # The last row joins the first one (the file says so through a
+    # ``lap_length_m`` longer than its last ``s_m``).
+    closed: bool = False
+    # Length of one lap; the last ``s_m`` when the file does not say.
+    lap_length_m: float = 0.0
+    # Raw PTH node id of each row, ``None`` for files without the column.
+    pth_node: np.ndarray | None = None
 
     @property
     def num_nodes(self) -> int:
         return self.s_m.size
 
     def lookup(self, pos_x, pos_y) -> dict[str, np.ndarray]:
-        """Return nearest-node values for an array-like of (x, y) samples.
+        """Track values at an array-like of (x, y) samples.
 
-        Output dict keys: ``track_node``, ``track_s_m``, ``track_z_m``,
-        ``track_heading_rad``, ``track_curvature_1_per_m``,
-        ``track_radius_m``, ``track_slope_pct``, ``track_width_m``,
-        ``segment_id``, ``segment_kind``, ``track_offset_m``.
+        Each sample is projected onto the path segment nearest to it and
+        the per-node values are interpolated between the two nodes of that
+        segment, so the channels are continuous along the lap instead of
+        stepping once per node.
+
+        Output dict keys:
+
+        * ``track_s_m``, ``track_z_m``, ``track_heading_rad``,
+          ``track_curvature_1_per_m``, ``track_slope_pct``,
+          ``track_width_m``: interpolated. ``track_s_m`` is the distance
+          from row 0 (the finish line of a circuit) and runs up to the lap
+          length over the closing segment. ``track_radius_m`` is
+          ``1/|curvature|`` of the interpolated curvature, capped at 1e6.
+        * ``track_offset_m``: **signed** distance from the sample to the
+          path, positive when the sample is to the right of the direction
+          of travel (the sign of ``drive_left_m`` / ``drive_right_m``).
+        * ``track_node``, ``segment_id``, ``segment_kind``: those of the
+          nearest node (a row of the file, not a raw PTH node id).
+
+        Samples whose position is not finite get NaN, ``-1`` for the two
+        integer keys and ``""`` for ``segment_kind``; they never make the
+        whole lookup fail.
         """
-        x = np.asarray(pos_x, dtype=float)
-        y = np.asarray(pos_y, dtype=float)
-        pts = np.column_stack([x, y])
-        dist, idx = self._tree.query(pts, k=1)
-        idx = idx.astype(np.int64)
+        proj = self._projector.project(pos_x, pos_y)
+        ok = proj.valid
+        node = proj.node
+        safe_node = np.where(ok, node, 0)
+        s = proj.along(self.s_m, self._segment_lengths())
+        if self.closed and self.lap_length_m > 0.0:
+            s = np.where(s >= self.lap_length_m, s - self.lap_length_m, s)
+        curvature = proj.lerp(self.curvature_1_per_m)
+        abs_k = np.abs(curvature)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            radius = np.where(abs_k > 1e-6, 1.0 / np.maximum(abs_k, 1e-12), 1e6)
+        radius = np.where(ok, radius, np.nan)
         return {
-            "track_node": idx,
-            "track_s_m": self.s_m[idx],
-            "track_z_m": self.z_m[idx],
-            "track_heading_rad": self.heading_rad[idx],
-            "track_curvature_1_per_m": self.curvature_1_per_m[idx],
-            "track_radius_m": self.radius_m[idx],
-            "track_slope_pct": self.slope_pct[idx],
-            "track_width_m": self.width_m[idx],
-            "segment_id": self.segment_id[idx],
-            "segment_kind": self.segment_kind[idx],
-            "track_offset_m": dist.astype(np.float64),
+            "track_node": node,
+            "track_s_m": s,
+            "track_z_m": proj.lerp(self.z_m),
+            "track_heading_rad": proj.lerp_angle(self.heading_rad),
+            "track_curvature_1_per_m": curvature,
+            "track_radius_m": radius,
+            "track_slope_pct": proj.lerp(self.slope_pct),
+            "track_width_m": proj.lerp(self.width_m),
+            "segment_id": np.where(ok, self.segment_id[safe_node], -1).astype(np.int64),
+            "segment_kind": np.where(ok, self.segment_kind[safe_node], "").astype(object),
+            "track_offset_m": proj.offset_m,
         }
+
+    def _segment_lengths(self) -> np.ndarray:
+        """Length of the segment leaving each row (the closing one for the last)."""
+        closing = max(self.lap_length_m - float(self.s_m[-1]), 0.0) if self.closed else 0.0
+        return np.append(np.diff(self.s_m), closing)
 
 
 def load_track_geometry(track: str, *, path: Path | str | None = None) -> TrackGeometry | None:
@@ -200,9 +242,26 @@ def load_track_geometry(track: str, *, path: Path | str | None = None) -> TrackG
     if len(df) < 2:
         return None
     xy = df[["x_center_m", "y_center_m"]].to_numpy(dtype=float)
+    s_m = df["s_m"].to_numpy(dtype=float)
+    if not np.isfinite(xy).all() or not np.isfinite(s_m).all():
+        _LOG.warning("racing line %s has non-finite positions; ignoring it", p.name)
+        return None
+    # Files written before ``lap_length_m`` existed do not say whether the
+    # path is a lap: treat them as open rather than guess.
+    lap_length = float(s_m[-1])
+    if "lap_length_m" in df.columns:
+        declared = float(pd.to_numeric(df["lap_length_m"], errors="coerce").iloc[0])
+        if math.isfinite(declared) and declared >= lap_length:
+            lap_length = declared
+    closed = lap_length > float(s_m[-1]) + 1e-6
+    pth_node = None
+    if "pth_node" in df.columns:
+        raw = pd.to_numeric(df["pth_node"], errors="coerce").to_numpy(dtype=float)
+        if np.isfinite(raw).all():
+            pth_node = raw.astype(np.int64)
     return TrackGeometry(
         track=(track or p.stem.replace("_racing", "")).upper(),
-        s_m=df["s_m"].to_numpy(dtype=float),
+        s_m=s_m,
         xy=xy,
         z_m=df["z_center_m"].to_numpy(dtype=float),
         heading_rad=df["heading_rad"].to_numpy(dtype=float),
@@ -212,7 +271,10 @@ def load_track_geometry(track: str, *, path: Path | str | None = None) -> TrackG
         width_m=df["width_m"].to_numpy(dtype=float),
         segment_id=df["segment_id"].to_numpy(dtype=np.int64),
         segment_kind=df["segment_kind"].fillna("").astype(str).to_numpy(),
-        _tree=cKDTree(xy),
+        _projector=PathProjector(xy, closed=closed),
+        closed=closed,
+        lap_length_m=lap_length,
+        pth_node=pth_node,
     )
 
 
