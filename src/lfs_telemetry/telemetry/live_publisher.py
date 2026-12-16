@@ -6,6 +6,17 @@ last sample). The capture CLI writes this to a ``live.json`` file every
 ~100 ms; the Studio Live tab tail-reads it to drive a helicorsa-style
 radar and a Detect&Monitor-style gauge stack.
 
+What is published
+-----------------
+Only what a view reads, plus the three keys that describe the capture
+itself (``ts``, ``insim_connected``, ``capture_ended``; see
+:func:`build_snapshot`). The readers' half of the contract is the table
+in ``tests/studio/test_live_snapshot_contract.py``, which fails when a
+key is published that nobody reads. The snapshot is rewritten ten times
+a second and read as often: with a full grid, the keys nobody read
+(world positions of every car, the same facts under two names) were
+close to half of the file.
+
 Design notes
 ------------
 * The snapshot is built by pure functions (no I/O, no global state);
@@ -156,7 +167,6 @@ class _RaceGaps:
     def _gap_to_leader(self, entry: dict[str, Any], c: CompCar, this_progress: float) -> None:
         assert self.leader_progress is not None
         gap_m = max(0.0, self.leader_progress - this_progress)
-        entry["gap_to_leader_m"] = round(gap_m, 1)
         laps_down = int(gap_m // self.track_length_m) if self.track_length_m > 0.0 else 0
         entry["laps_down"] = laps_down
         speed = self.leader_speed_ms
@@ -168,7 +178,6 @@ class _RaceGaps:
     def _interval(self, entry: dict[str, Any], c: CompCar, this_progress: float) -> None:
         assert self.prev_progress is not None
         interval_m = max(0.0, self.prev_progress - this_progress)
-        entry["interval_m"] = round(interval_m, 1)
         speed = self.prev_speed_ms
         if speed <= _MIN_GAP_SPEED_MS:
             speed = float(c.speed_ms)
@@ -205,9 +214,10 @@ def _build_standings(
 ) -> list[dict[str, Any]]:
     """One row per car in classification order, with gaps and pit facts.
 
-    In a race the gaps are distances along the track (and seconds at the
-    speed of the car in front); otherwise they are differences of best lap.
-    Without a node table a race has positions but no gaps.
+    In a race the gaps are distances along the track, published as seconds
+    at the speed of the car in front (and as ``laps_down`` once a lap or
+    more); otherwise they are differences of best lap. Without a node
+    table a race has positions but no gaps.
     """
     ordered = _order_cars(ctx, list(cars), session_mode)
     if not ordered:
@@ -226,18 +236,13 @@ def _build_standings(
         best = best_lap_for.get(c.player_id)
         entry: dict[str, Any] = {
             "pos": int(c.position),
-            "plid": plid,
             "name": _player_name_for(ctx, plid),
             "lap": int(c.lap),
             "last_lap_ms": ctx.last_lap_ms.get(c.player_id),
             "best_lap_ms": int(best) if best is not None else None,
-            "speed_kmh": round(float(c.speed_ms) * SPEED_MS_TO_KMH, 1),
-            "rank_mode": session_mode,
             "view": (view_plid is not None and c.player_id == view_plid),
-            "gap_to_leader_m": None,
             "gap_to_leader_s": None,
             "gap_to_leader_ms": None,
-            "interval_m": None,
             "interval_s": None,
             "interval_ms": None,
             "laps_down": 0,
@@ -278,19 +283,15 @@ class RadarCar:
     distance_m: float
     relative_speed_ms: float
     is_view: bool
-    node: int = 0
-    lap: int = 0
 
     def to_dict(self) -> dict:
+        """What the snapshot carries of the car: where it is around the view car."""
         return {
             "plid": self.plid,
             "x": round(self.x_local_m, 2),
             "y": round(self.y_local_m, 2),
             "d": round(self.distance_m, 2),
-            "rel_v": round(self.relative_speed_ms, 2),
             "view": self.is_view,
-            "node": int(self.node),
-            "lap": int(self.lap),
         }
 
 
@@ -321,8 +322,6 @@ def build_radar_cars(view: CompCar, cars: Iterable[CompCar]) -> list[RadarCar]:
                     distance_m=0.0,
                     relative_speed_ms=0.0,
                     is_view=True,
-                    node=int(c.node),
-                    lap=int(c.lap),
                 )
             )
             continue
@@ -336,8 +335,6 @@ def build_radar_cars(view: CompCar, cars: Iterable[CompCar]) -> list[RadarCar]:
                 distance_m=d,
                 relative_speed_ms=c.speed_ms - view.speed_ms,
                 is_view=False,
-                node=int(c.node),
-                lap=int(c.lap),
             )
         )
     return out
@@ -375,11 +372,12 @@ def _tyre_rows(rows: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
 
 
 def _fill_view_laps(snap: dict[str, Any], ctx: RaceContext, plid: int) -> None:
-    """Lap count, last and best lap and lap averages of the viewed car."""
-    snap["view_plid"] = int(plid)
-    lap_count = ctx.lap_count.get(plid)
-    if lap_count is not None:
-        snap["view_lap"] = int(lap_count)
+    """Last and best lap and lap averages of the viewed car.
+
+    The lap the car is on is not here: the views take it from the car's
+    own row of ``standings`` (``CompCar.Lap``, the lap in progress), so
+    that the header and the row below it cannot disagree.
+    """
     last = ctx.last_lap_ms.get(plid)
     if last is not None:
         snap["last_lap_ms"] = int(last)
@@ -404,12 +402,7 @@ def _fill_view_car(
     track_length_m: float,
 ) -> None:
     """Position of the viewed car, its neighbours on track and the radar."""
-    plid = view.player_id
     snap["view_position"] = int(view.position)
-    snap["view_x_m"] = round(float(view.x_m), 2)
-    snap["view_y_m"] = round(float(view.y_m), 2)
-    snap["view_heading_rad"] = round(float(view.heading_rad), 4)
-    snap["view_node"] = int(view.node)
     traffic = _build_snapshot(view, cars, node_to_s_m=node_to_s_m, track_length_m=track_length_m)
     snap["traffic"] = {
         "ahead_plid": traffic.car_ahead_plid,
@@ -425,18 +418,6 @@ def _fill_view_car(
         "num_cars": traffic.num_cars,
     }
     snap["cars"] = [c.to_dict() for c in build_radar_cars(view, cars)]
-    snap["cars_world"] = [
-        {
-            "plid": int(c.player_id),
-            "x": round(float(c.x_m), 2),
-            "y": round(float(c.y_m), 2),
-            "pos": int(c.position),
-            "node": int(c.node),
-            "lap": int(c.lap),
-            "view": c.player_id == plid,
-        }
-        for c in cars
-    ]
 
 
 def _fill_race_state(
@@ -449,7 +430,6 @@ def _fill_race_state(
     """Everything the snapshot takes from the InSim context."""
     snap["track"] = ctx.track
     snap["weather"] = ctx.weather
-    snap["race_in_progress"] = ctx.race_in_progress
     snap["session_mode"] = _session_mode(ctx)
     plid = ctx.view_player_id
     if plid is not None:
@@ -486,16 +466,12 @@ def build_snapshot(
     last_sample_handbrake: float | None = None,
     last_sample_accel_lat_ms2: float | None = None,
     last_sample_accel_lon_ms2: float | None = None,
-    last_sample_max_slip: float | None = None,
-    last_sample_max_slip_ratio: float | None = None,
     last_sample_tyres: list[dict[str, Any]] | None = None,
     monotonic_ts: float = 0.0,
     delta_to_best_ms: int | None = None,
     predicted_lap_ms: int | None = None,
     spb_ms: int | None = None,
     fuel_laps_remaining: float | None = None,
-    fuel_burn_pct_per_lap: float | None = None,
-    ghost_node: int | None = None,
     last_sample_pit_limiter: bool | None = None,
     speed_delta_ms_vs_best: float | None = None,
     node_to_s_m: list[float] | None = None,
@@ -535,10 +511,7 @@ def build_snapshot(
         "insim_connected": bool(ctx.connected) if ctx is not None else None,
         "armed": bool(armed),
         "samples": int(samples_count),
-        "view_plid": None,
         "view_position": None,
-        "view_lap": None,
-        "view_speed_ms": _rounded(last_sample_speed_ms, 3),
         "view_speed_kmh": _rounded(speed_kmh, 1),
         "view_rpm": _rounded(last_sample_rpm, 0),
         "view_gear": int(last_sample_gear) if last_sample_gear is not None else None,
@@ -549,13 +522,7 @@ def build_snapshot(
         "view_handbrake": _rounded(last_sample_handbrake, 3),
         "view_accel_lat_ms2": _rounded(last_sample_accel_lat_ms2, 3),
         "view_accel_lon_ms2": _rounded(last_sample_accel_lon_ms2, 3),
-        "view_max_slip": _rounded(last_sample_max_slip, 3),
-        "view_max_slip_ratio": _rounded(last_sample_max_slip_ratio, 3),
         "tyres": _tyre_rows(last_sample_tyres),
-        "view_x_m": None,
-        "view_y_m": None,
-        "view_heading_rad": None,
-        "view_node": None,
         "current_lap_ms": int(current_lap_ms) if current_lap_ms else None,
         "last_lap_ms": None,
         "best_lap_ms": None,
@@ -566,8 +533,6 @@ def build_snapshot(
         "predicted_lap_ms": int(predicted_lap_ms) if predicted_lap_ms is not None else None,
         "spb_ms": int(spb_ms) if spb_ms is not None else None,
         "fuel_laps_remaining": _rounded(fuel_laps_remaining, 2),
-        "fuel_burn_pct_per_lap": _rounded(fuel_burn_pct_per_lap, 3),
-        "ghost_node": int(ghost_node) if ghost_node is not None else None,
         "view_pit_limiter": (
             bool(last_sample_pit_limiter) if last_sample_pit_limiter is not None else None
         ),
@@ -575,12 +540,10 @@ def build_snapshot(
         "lap_averages_ms": {"stint": None, "clean": None, "total": None},
         "track": None,
         "weather": None,
-        "race_in_progress": None,
         "session_mode": "practice",
         "traffic": None,
         "standings": [],
         "cars": [],
-        "cars_world": [],
     }
     if ctx is None:
         return snap

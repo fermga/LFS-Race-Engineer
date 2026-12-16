@@ -38,12 +38,13 @@ def test_the_snapshot_is_what_it_was(case):
 
 
 def test_the_cases_cover_gaps_laps_down_and_pits():
-    race = {row["plid"]: row for row in GOLDEN["race"]["standings"]}
-    assert race[1]["laps_down"] == 1 and race[1]["in_pit"] is True
-    assert race[2]["gap_to_leader_s"] is not None and race[2]["pit_stops"] == 1
-    assert race[4]["gap_to_leader_m"] is None  # its node is not in the table
-    qualifying = {row["plid"]: row for row in GOLDEN["qualifying"]["standings"]}
-    assert qualifying[2]["gap_to_leader_ms"] == 200
+    race = {row["name"]: row for row in GOLDEN["race"]["standings"]}
+    assert race["Ann"]["laps_down"] == 1 and race["Ann"]["in_pit"] is True
+    assert race["Bo"]["gap_to_leader_s"] is not None and race["Bo"]["pit_stops"] == 1
+    # Its node is not in the table: no gap, rather than a made-up one.
+    assert race["PLID 4"]["gap_to_leader_s"] is None and race["PLID 4"]["laps_down"] == 0
+    qualifying = {row["name"]: row for row in GOLDEN["qualifying"]["standings"]}
+    assert qualifying["Bo"]["gap_to_leader_ms"] == 200
     assert len(GOLDEN["race"]["tyres"]) == 2  # the row that cannot be read is left out
 
 
@@ -54,4 +55,4 @@ def test_a_colour_code_like_text_in_a_name_is_kept():
 
     snap = build_snapshot(ctx, armed=True, samples_count=1)
 
-    assert {row["plid"]: row["name"] for row in snap["standings"]}[2] == "Bo ^1 Racing"
+    assert "Bo ^1 Racing" in [row["name"] for row in snap["standings"]]

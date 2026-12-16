@@ -105,8 +105,9 @@ def _race_snapshot(csv_path: Path, cars: list[CompCar], *, view_plid: int = 2) -
     )
 
 
-def _standing(snapshot: dict, plid: int) -> dict:
-    return next(e for e in snapshot["standings"] if e["plid"] == plid)
+def _standing(snapshot: dict, position: int) -> dict:
+    """The row of the car in ``position`` (the rows carry no PLID)."""
+    return next(e for e in snapshot["standings"] if e["pos"] == position)
 
 
 # ---------------------------------------------------------------------------
@@ -209,9 +210,9 @@ def test_two_cars_two_nodes_apart_are_on_the_same_lap(
     snap = _race_snapshot(csv_path, [leader, follower])
     entry = _standing(snap, 2)
     assert entry["laps_down"] == 0
-    assert entry["gap_to_leader_m"] == pytest.approx(2 * SPACING, abs=0.06)
-    assert entry["interval_m"] == pytest.approx(2 * SPACING, abs=0.06)
+    # The gaps are published as seconds at the speed of the car in front.
     assert entry["gap_to_leader_s"] == pytest.approx(2 * SPACING / 40.0, abs=0.01)
+    assert entry["interval_s"] == pytest.approx(2 * SPACING / 40.0, abs=0.01)
     # The traffic gauge of the follower sees the leader two nodes ahead.
     assert snap["traffic"]["ahead_plid"] == 1
     assert snap["traffic"]["ahead_gap_m"] == near(2 * SPACING)
@@ -223,7 +224,7 @@ def test_lapped_car_is_one_lap_down(ring):
     follower = _car(profile, plid=2, node=FINISH - 1, lap=2, position=2)
     entry = _standing(_race_snapshot(csv_path, [leader, follower]), 2)
     assert entry["laps_down"] == 1
-    assert entry["gap_to_leader_m"] == pytest.approx(LAP + 2 * SPACING, abs=0.06)
+    assert entry["gap_to_leader_s"] is None  # a lap and more is not told in seconds
 
 
 def test_car_on_an_unknown_node_gets_no_gap(ring):
@@ -233,7 +234,7 @@ def test_car_on_an_unknown_node_gets_no_gap(ring):
     follower.node = 250  # not a node of this path
     snap = _race_snapshot(csv_path, [leader, follower])
     entry = _standing(snap, 2)
-    assert entry["gap_to_leader_m"] is None
+    assert entry["gap_to_leader_s"] is None and entry["interval_s"] is None
     assert entry["laps_down"] == 0
     # The traffic gauge falls back to the straight-line distance.
     chord = math.hypot(leader.x_m - follower.x_m, leader.y_m - follower.y_m)

@@ -307,8 +307,6 @@ def test_the_live_file_follows_the_lap_in_progress(tmp_path):
     snap = _read(live_file)
     assert snap["armed"] is True
     assert snap["track"] == "BL1"
-    assert snap["view_plid"] == 1
-    assert snap["view_lap"] == 1
     assert snap["last_lap_ms"] == snap["best_lap_ms"] == 20_000
     # 100 samples after the line of the lap in progress: 10.0 s on LFS's clock.
     assert snap["current_lap_ms"] == 10_000

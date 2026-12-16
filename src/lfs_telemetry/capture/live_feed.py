@@ -299,7 +299,7 @@ class LiveFeed:
                 track_length_m=self._track_length_m,
             )
         lap_ms = self._current_lap_ms(sample, ctx, now)
-        delta_ms, speed_delta, ghost_node = self._delta(sample, ctx, lap_ms)
+        delta_ms, speed_delta = self._delta(sample, ctx, lap_ms)
         predicted_ms, spb_ms = self._prediction(ctx, lap_ms)
         fuel_pct = _fuel_pct(sample)
         return live_publisher.build_snapshot(
@@ -312,8 +312,6 @@ class LiveFeed:
             predicted_lap_ms=predicted_ms,
             spb_ms=spb_ms,
             fuel_laps_remaining=self.fuel.laps_remaining(fuel_pct),
-            fuel_burn_pct_per_lap=self.fuel.avg_burn_pct_per_lap,
-            ghost_node=ghost_node,
             speed_delta_ms_vs_best=speed_delta,
             node_to_s_m=self._node_to_s_m,
             track_length_m=self._track_length_m,
@@ -358,36 +356,34 @@ class LiveFeed:
 
     def _delta(
         self, sample: TelemetrySample, ctx: RaceContext | None, lap_ms: int | None
-    ) -> tuple[int | None, float | None, int | None]:
-        """Delta to the best lap, speed delta and ghost node for ``sample``."""
+    ) -> tuple[int | None, float | None]:
+        """Delta to the best lap and speed delta for ``sample``."""
         ruler = _ruler_m(sample)
         if ruler is None:
             return self._node_delta(ctx, lap_ms)
         if self._delta_lap is None:
-            return None, None, None
+            return None, None
         speed = _speed_ms(sample)
         return (
             self.lap_delta.delta_ms(self._delta_lap, ruler, sample.time_ms),
             self.lap_delta.speed_delta_ms(ruler, speed) if speed is not None else None,
-            None,
         )
 
     def _node_delta(
         self, ctx: RaceContext | None, lap_ms: int | None
-    ) -> tuple[int | None, float | None, int | None]:
+    ) -> tuple[int | None, float | None]:
         """The same from the path node of IS_MCI, for a capture without the ruler."""
         if lap_ms is None or ctx is None or ctx.last_mci is None or ctx.view_player_id is None:
-            return None, None, None
+            return None, None
         plid = ctx.view_player_id
         car = next((c for c in ctx.last_mci.cars if c.player_id == plid), None)
         if car is None:
-            return None, None, None
+            return None, None
         speed = float(car.speed_ms)
         self.node_delta.record(node=car.node, elapsed_ms=lap_ms, speed_ms=speed)
         return (
             self.node_delta.delta_ms(node=car.node, elapsed_ms=lap_ms),
             self.node_delta.speed_delta_ms(node=car.node, speed_ms=speed),
-            self.node_delta.ghost_node_at(elapsed_ms=lap_ms),
         )
 
     def _check_owner(self, ctx: RaceContext | None) -> None:
@@ -507,8 +503,6 @@ class LiveFeed:
     @staticmethod
     def _wheel_values(wheels: list[Any]) -> dict[str, Any]:
         return {
-            "last_sample_max_slip": max(w.slip_fraction for w in wheels),
-            "last_sample_max_slip_ratio": max(abs(w.slip_ratio) for w in wheels),
             "last_sample_tyres": [
                 {
                     "corner": corner,

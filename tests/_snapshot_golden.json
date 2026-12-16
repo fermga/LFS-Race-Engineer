@@ -4,12 +4,9 @@
   "best_lap_ms": null,
   "capture_ended": false,
   "cars": [],
-  "cars_world": [],
   "current_lap_ms": 23456,
   "delta_vs_best_ms": -321,
-  "fuel_burn_pct_per_lap": 3.142,
   "fuel_laps_remaining": 12.35,
-  "ghost_node": 22,
   "insim_connected": null,
   "lap_averages_ms": {
    "clean": null,
@@ -18,7 +15,6 @@
   },
   "last_lap_ms": null,
   "predicted_lap_ms": 60123,
-  "race_in_progress": null,
   "samples": 1234,
   "session_mode": "practice",
   "spb_ms": 59876,
@@ -58,20 +54,11 @@
   "view_fuel_pct": 43.22,
   "view_gear": 4,
   "view_handbrake": 0.0,
-  "view_heading_rad": null,
-  "view_lap": null,
-  "view_max_slip": 0.612,
-  "view_max_slip_ratio": 0.123,
-  "view_node": null,
   "view_pit_limiter": false,
-  "view_plid": null,
   "view_position": null,
   "view_rpm": 6543.0,
   "view_speed_kmh": 173.2,
-  "view_speed_ms": 48.123,
   "view_throttle": 0.988,
-  "view_x_m": null,
-  "view_y_m": null,
   "weather": null
  },
  "practice_no_table": {
@@ -81,88 +68,36 @@
   "cars": [
    {
     "d": 30.41,
-    "lap": 3,
-    "node": 80,
     "plid": 1,
-    "rel_v": -10.0,
     "view": false,
     "x": -23.93,
     "y": 18.77
    },
    {
     "d": 0.0,
-    "lap": 5,
-    "node": 20,
     "plid": 2,
-    "rel_v": 0.0,
     "view": true,
     "x": 0.0,
     "y": 0.0
    },
    {
     "d": 41.76,
-    "lap": 5,
-    "node": 45,
     "plid": 3,
-    "rel_v": 5.0,
     "view": false,
     "x": 29.71,
     "y": 29.35
    },
    {
     "d": 424.26,
-    "lap": 5,
-    "node": 500,
     "plid": 4,
-    "rel_v": -49.8,
     "view": false,
     "x": 407.1,
     "y": 119.45
    }
   ],
-  "cars_world": [
-   {
-    "lap": 3,
-    "node": 80,
-    "plid": 1,
-    "pos": 3,
-    "view": false,
-    "x": -30.0,
-    "y": 5.0
-   },
-   {
-    "lap": 5,
-    "node": 20,
-    "plid": 2,
-    "pos": 2,
-    "view": true,
-    "x": 0.0,
-    "y": 0.0
-   },
-   {
-    "lap": 5,
-    "node": 45,
-    "plid": 3,
-    "pos": 1,
-    "view": false,
-    "x": 12.0,
-    "y": 40.0
-   },
-   {
-    "lap": 5,
-    "node": 500,
-    "plid": 4,
-    "pos": 0,
-    "view": false,
-    "x": 300.0,
-    "y": 300.0
-   }
-  ],
   "current_lap_ms": null,
   "delta_vs_best_ms": null,
-  "fuel_burn_pct_per_lap": null,
   "fuel_laps_remaining": null,
-  "ghost_node": null,
   "insim_connected": true,
   "lap_averages_ms": {
    "clean": 60650,
@@ -171,7 +106,6 @@
   },
   "last_lap_ms": 60500,
   "predicted_lap_ms": null,
-  "race_in_progress": 0,
   "samples": 0,
   "session_mode": "practice",
   "spb_ms": null,
@@ -179,11 +113,9 @@
   "standings": [
    {
     "best_lap_ms": 60000,
-    "gap_to_leader_m": null,
     "gap_to_leader_ms": null,
     "gap_to_leader_s": null,
     "in_pit": false,
-    "interval_m": null,
     "interval_ms": null,
     "interval_s": null,
     "lap": 5,
@@ -191,19 +123,14 @@
     "last_lap_ms": 60100,
     "name": "Cy",
     "pit_stops": 0,
-    "plid": 3,
     "pos": 1,
-    "rank_mode": "practice",
-    "speed_kmh": 198.0,
     "view": false
    },
    {
     "best_lap_ms": 60200,
-    "gap_to_leader_m": null,
     "gap_to_leader_ms": 200,
     "gap_to_leader_s": null,
     "in_pit": false,
-    "interval_m": null,
     "interval_ms": 200,
     "interval_s": null,
     "lap": 5,
@@ -211,19 +138,14 @@
     "last_lap_ms": 60500,
     "name": "Bo",
     "pit_stops": 1,
-    "plid": 2,
     "pos": 2,
-    "rank_mode": "practice",
-    "speed_kmh": 180.0,
     "view": true
    },
    {
     "best_lap_ms": 62000,
-    "gap_to_leader_m": null,
     "gap_to_leader_ms": 2000,
     "gap_to_leader_s": null,
     "in_pit": true,
-    "interval_m": null,
     "interval_ms": 1800,
     "interval_s": null,
     "lap": 3,
@@ -231,19 +153,14 @@
     "last_lap_ms": 62000,
     "name": "Ann",
     "pit_stops": 1,
-    "plid": 1,
     "pos": 3,
-    "rank_mode": "practice",
-    "speed_kmh": 144.0,
     "view": false
    },
    {
     "best_lap_ms": null,
-    "gap_to_leader_m": null,
     "gap_to_leader_ms": null,
     "gap_to_leader_s": null,
     "in_pit": false,
-    "interval_m": null,
     "interval_ms": null,
     "interval_s": null,
     "lap": 5,
@@ -251,10 +168,7 @@
     "last_lap_ms": null,
     "name": "PLID 4",
     "pit_stops": 0,
-    "plid": 4,
     "pos": 0,
-    "rank_mode": "practice",
-    "speed_kmh": 0.7,
     "view": false
    }
   ],
@@ -281,20 +195,11 @@
   "view_fuel_pct": null,
   "view_gear": null,
   "view_handbrake": null,
-  "view_heading_rad": 0.5,
-  "view_lap": 4,
-  "view_max_slip": null,
-  "view_max_slip_ratio": null,
-  "view_node": 20,
   "view_pit_limiter": null,
-  "view_plid": 2,
   "view_position": 2,
   "view_rpm": null,
   "view_speed_kmh": null,
-  "view_speed_ms": null,
   "view_throttle": null,
-  "view_x_m": 0.0,
-  "view_y_m": 0.0,
   "weather": 1
  },
  "qualifying": {
@@ -304,88 +209,36 @@
   "cars": [
    {
     "d": 30.41,
-    "lap": 3,
-    "node": 80,
     "plid": 1,
-    "rel_v": -10.0,
     "view": false,
     "x": -23.93,
     "y": 18.77
    },
    {
     "d": 0.0,
-    "lap": 5,
-    "node": 20,
     "plid": 2,
-    "rel_v": 0.0,
     "view": true,
     "x": 0.0,
     "y": 0.0
    },
    {
     "d": 41.76,
-    "lap": 5,
-    "node": 45,
     "plid": 3,
-    "rel_v": 5.0,
     "view": false,
     "x": 29.71,
     "y": 29.35
    },
    {
     "d": 424.26,
-    "lap": 5,
-    "node": 500,
     "plid": 4,
-    "rel_v": -49.8,
     "view": false,
     "x": 407.1,
     "y": 119.45
    }
   ],
-  "cars_world": [
-   {
-    "lap": 3,
-    "node": 80,
-    "plid": 1,
-    "pos": 3,
-    "view": false,
-    "x": -30.0,
-    "y": 5.0
-   },
-   {
-    "lap": 5,
-    "node": 20,
-    "plid": 2,
-    "pos": 2,
-    "view": true,
-    "x": 0.0,
-    "y": 0.0
-   },
-   {
-    "lap": 5,
-    "node": 45,
-    "plid": 3,
-    "pos": 1,
-    "view": false,
-    "x": 12.0,
-    "y": 40.0
-   },
-   {
-    "lap": 5,
-    "node": 500,
-    "plid": 4,
-    "pos": 0,
-    "view": false,
-    "x": 300.0,
-    "y": 300.0
-   }
-  ],
   "current_lap_ms": 23456,
   "delta_vs_best_ms": -321,
-  "fuel_burn_pct_per_lap": 3.142,
   "fuel_laps_remaining": 12.35,
-  "ghost_node": 22,
   "insim_connected": true,
   "lap_averages_ms": {
    "clean": 60650,
@@ -394,7 +247,6 @@
   },
   "last_lap_ms": 60500,
   "predicted_lap_ms": 60123,
-  "race_in_progress": 2,
   "samples": 1234,
   "session_mode": "qualifying",
   "spb_ms": 59876,
@@ -402,11 +254,9 @@
   "standings": [
    {
     "best_lap_ms": 60000,
-    "gap_to_leader_m": null,
     "gap_to_leader_ms": null,
     "gap_to_leader_s": null,
     "in_pit": false,
-    "interval_m": null,
     "interval_ms": null,
     "interval_s": null,
     "lap": 5,
@@ -414,19 +264,14 @@
     "last_lap_ms": 60100,
     "name": "Cy",
     "pit_stops": 0,
-    "plid": 3,
     "pos": 1,
-    "rank_mode": "qualifying",
-    "speed_kmh": 198.0,
     "view": false
    },
    {
     "best_lap_ms": 60200,
-    "gap_to_leader_m": null,
     "gap_to_leader_ms": 200,
     "gap_to_leader_s": null,
     "in_pit": false,
-    "interval_m": null,
     "interval_ms": 200,
     "interval_s": null,
     "lap": 5,
@@ -434,19 +279,14 @@
     "last_lap_ms": 60500,
     "name": "Bo",
     "pit_stops": 1,
-    "plid": 2,
     "pos": 2,
-    "rank_mode": "qualifying",
-    "speed_kmh": 180.0,
     "view": true
    },
    {
     "best_lap_ms": 62000,
-    "gap_to_leader_m": null,
     "gap_to_leader_ms": 2000,
     "gap_to_leader_s": null,
     "in_pit": true,
-    "interval_m": null,
     "interval_ms": 1800,
     "interval_s": null,
     "lap": 3,
@@ -454,19 +294,14 @@
     "last_lap_ms": 62000,
     "name": "Ann",
     "pit_stops": 1,
-    "plid": 1,
     "pos": 3,
-    "rank_mode": "qualifying",
-    "speed_kmh": 144.0,
     "view": false
    },
    {
     "best_lap_ms": null,
-    "gap_to_leader_m": null,
     "gap_to_leader_ms": null,
     "gap_to_leader_s": null,
     "in_pit": false,
-    "interval_m": null,
     "interval_ms": null,
     "interval_s": null,
     "lap": 5,
@@ -474,10 +309,7 @@
     "last_lap_ms": null,
     "name": "PLID 4",
     "pit_stops": 0,
-    "plid": 4,
     "pos": 0,
-    "rank_mode": "qualifying",
-    "speed_kmh": 0.7,
     "view": false
    }
   ],
@@ -527,20 +359,11 @@
   "view_fuel_pct": 43.22,
   "view_gear": 4,
   "view_handbrake": 0.0,
-  "view_heading_rad": 0.5,
-  "view_lap": 4,
-  "view_max_slip": 0.612,
-  "view_max_slip_ratio": 0.123,
-  "view_node": 20,
   "view_pit_limiter": false,
-  "view_plid": 2,
   "view_position": 2,
   "view_rpm": 6543.0,
   "view_speed_kmh": 173.2,
-  "view_speed_ms": 48.123,
   "view_throttle": 0.988,
-  "view_x_m": 0.0,
-  "view_y_m": 0.0,
   "weather": 1
  },
  "race": {
@@ -550,88 +373,36 @@
   "cars": [
    {
     "d": 30.41,
-    "lap": 3,
-    "node": 80,
     "plid": 1,
-    "rel_v": -10.0,
     "view": false,
     "x": -23.93,
     "y": 18.77
    },
    {
     "d": 0.0,
-    "lap": 5,
-    "node": 20,
     "plid": 2,
-    "rel_v": 0.0,
     "view": true,
     "x": 0.0,
     "y": 0.0
    },
    {
     "d": 41.76,
-    "lap": 5,
-    "node": 45,
     "plid": 3,
-    "rel_v": 5.0,
     "view": false,
     "x": 29.71,
     "y": 29.35
    },
    {
     "d": 424.26,
-    "lap": 5,
-    "node": 500,
     "plid": 4,
-    "rel_v": -49.8,
     "view": false,
     "x": 407.1,
     "y": 119.45
    }
   ],
-  "cars_world": [
-   {
-    "lap": 3,
-    "node": 80,
-    "plid": 1,
-    "pos": 3,
-    "view": false,
-    "x": -30.0,
-    "y": 5.0
-   },
-   {
-    "lap": 5,
-    "node": 20,
-    "plid": 2,
-    "pos": 2,
-    "view": true,
-    "x": 0.0,
-    "y": 0.0
-   },
-   {
-    "lap": 5,
-    "node": 45,
-    "plid": 3,
-    "pos": 1,
-    "view": false,
-    "x": 12.0,
-    "y": 40.0
-   },
-   {
-    "lap": 5,
-    "node": 500,
-    "plid": 4,
-    "pos": 0,
-    "view": false,
-    "x": 300.0,
-    "y": 300.0
-   }
-  ],
   "current_lap_ms": 23456,
   "delta_vs_best_ms": -321,
-  "fuel_burn_pct_per_lap": 3.142,
   "fuel_laps_remaining": 12.35,
-  "ghost_node": 22,
   "insim_connected": true,
   "lap_averages_ms": {
    "clean": 60650,
@@ -640,7 +411,6 @@
   },
   "last_lap_ms": 60500,
   "predicted_lap_ms": 60123,
-  "race_in_progress": 1,
   "samples": 1234,
   "session_mode": "race",
   "spb_ms": 59876,
@@ -648,11 +418,9 @@
   "standings": [
    {
     "best_lap_ms": 60000,
-    "gap_to_leader_m": null,
     "gap_to_leader_ms": null,
     "gap_to_leader_s": null,
     "in_pit": false,
-    "interval_m": null,
     "interval_ms": null,
     "interval_s": null,
     "lap": 5,
@@ -660,19 +428,14 @@
     "last_lap_ms": 60100,
     "name": "Cy",
     "pit_stops": 0,
-    "plid": 3,
     "pos": 1,
-    "rank_mode": "race",
-    "speed_kmh": 198.0,
     "view": false
    },
    {
     "best_lap_ms": 60200,
-    "gap_to_leader_m": 250.0,
     "gap_to_leader_ms": null,
     "gap_to_leader_s": 4.55,
     "in_pit": false,
-    "interval_m": 250.0,
     "interval_ms": null,
     "interval_s": 4.55,
     "lap": 5,
@@ -680,19 +443,14 @@
     "last_lap_ms": 60500,
     "name": "Bo",
     "pit_stops": 1,
-    "plid": 2,
     "pos": 2,
-    "rank_mode": "race",
-    "speed_kmh": 180.0,
     "view": true
    },
    {
     "best_lap_ms": 62000,
-    "gap_to_leader_m": 1650.0,
     "gap_to_leader_ms": null,
     "gap_to_leader_s": null,
     "in_pit": true,
-    "interval_m": 1400.0,
     "interval_ms": null,
     "interval_s": null,
     "lap": 3,
@@ -700,19 +458,14 @@
     "last_lap_ms": 62000,
     "name": "Ann",
     "pit_stops": 1,
-    "plid": 1,
     "pos": 3,
-    "rank_mode": "race",
-    "speed_kmh": 144.0,
     "view": false
    },
    {
     "best_lap_ms": null,
-    "gap_to_leader_m": null,
     "gap_to_leader_ms": null,
     "gap_to_leader_s": null,
     "in_pit": false,
-    "interval_m": null,
     "interval_ms": null,
     "interval_s": null,
     "lap": 5,
@@ -720,10 +473,7 @@
     "last_lap_ms": null,
     "name": "PLID 4",
     "pit_stops": 0,
-    "plid": 4,
     "pos": 0,
-    "rank_mode": "race",
-    "speed_kmh": 0.7,
     "view": false
    }
   ],
@@ -773,20 +523,11 @@
   "view_fuel_pct": 43.22,
   "view_gear": 4,
   "view_handbrake": 0.0,
-  "view_heading_rad": 0.5,
-  "view_lap": 4,
-  "view_max_slip": 0.612,
-  "view_max_slip_ratio": 0.123,
-  "view_node": 20,
   "view_pit_limiter": false,
-  "view_plid": 2,
   "view_position": 2,
   "view_rpm": 6543.0,
   "view_speed_kmh": 173.2,
-  "view_speed_ms": 48.123,
   "view_throttle": 0.988,
-  "view_x_m": 0.0,
-  "view_y_m": 0.0,
   "weather": 1
  }
 }

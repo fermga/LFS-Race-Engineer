@@ -99,15 +99,10 @@ def test_radar_car_to_dict_uses_short_keys() -> None:
         distance_m=2.6,
         relative_speed_ms=1.1,
         is_view=False,
-        node=42,
-        lap=3,
     )
     d = rc.to_dict()
-    assert set(d) == {"plid", "x", "y", "d", "rel_v", "view", "node", "lap"}
-    assert d["plid"] == 7
-    assert d["view"] is False
-    assert d["node"] == 42
-    assert d["lap"] == 3
+    # Only what the radar reads: where the car is around the view car.
+    assert d == {"plid": 7, "x": 1.23, "y": -2.35, "d": 2.6, "view": False}
 
 
 # ---------------------------------------------------------------- snapshot
@@ -129,7 +124,6 @@ def test_build_snapshot_no_ctx_only_view_sample_fields() -> None:
     assert snap["ts"] == 1.5
     assert snap["armed"] is False
     assert snap["samples"] == 0
-    assert snap["view_speed_ms"] == 20.0
     assert snap["view_speed_kmh"] == 72.0
     assert snap["view_rpm"] == 4500
     assert snap["view_gear"] == 3
@@ -161,9 +155,8 @@ def test_build_snapshot_with_mci_populates_cars_and_traffic() -> None:
         monotonic_ts=10.0,
     )
     assert snap["track"] == "BL1"
-    assert snap["view_plid"] == 1
     assert snap["view_position"] == 2
-    assert snap["view_lap"] == 2
+    assert [row["view"] for row in snap["standings"]].count(True) == 1
     assert snap["last_lap_ms"] == 90_500
     assert snap["best_lap_ms"] == 90_500
     # Without a ``delta_to_best_ms`` from the capture's delta tracker

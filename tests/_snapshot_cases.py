@@ -94,8 +94,6 @@ SAMPLE_FIELDS: dict[str, Any] = {
     "last_sample_handbrake": 0.0,
     "last_sample_accel_lat_ms2": 7.123456,
     "last_sample_accel_lon_ms2": -2.5,
-    "last_sample_max_slip": 0.61234,
-    "last_sample_max_slip_ratio": 0.123456,
     "last_sample_tyres": [
         {
             "corner": "RL",
@@ -116,8 +114,6 @@ SAMPLE_FIELDS: dict[str, Any] = {
     "predicted_lap_ms": 60_123,
     "spb_ms": 59_876,
     "fuel_laps_remaining": 12.3456,
-    "fuel_burn_pct_per_lap": 3.14159,
-    "ghost_node": 22,
     "last_sample_pit_limiter": False,
     "speed_delta_ms_vs_best": 1.2345,
     "node_to_s_m": NODE_TO_S_M,

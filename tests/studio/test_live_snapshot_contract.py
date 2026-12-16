@@ -16,7 +16,9 @@ The tests check it three ways:
 :data:`UNREAD` lists what the producer publishes and nobody reads. The
 aim of RED-08 is an empty list: when the producer stops publishing an
 entry, delete it here. A key published without a reader that is *not*
-listed fails the test.
+listed fails the test. :data:`RETIRED` are the keys the producer has
+stopped publishing: the snapshot of the real capture, taken before, still
+has them.
 """
 
 from __future__ import annotations
@@ -153,11 +155,20 @@ UNREAD: frozenset[str] = frozenset(
         "ts",  # the heartbeat: it makes every file differ; staleness is judged from the file
         "capture_ended",  # the last snapshot of a capture; the views go by the file going stale
         "insim_connected",  # for a "connection to LFS lost" notice: no view shows one yet
+        "view_throttle",  # only the unwired pedal windows
+        "view_clutch",  # idem
+    }
+)
+
+#: Published today, but not yet by the capture that left the real snapshot.
+NEWER: frozenset[str] = frozenset({"capture_ended", "insim_connected"})
+
+#: In the real snapshot, and no longer published: nobody read them (RED-08).
+RETIRED: frozenset[str] = frozenset(
+    {
         "view_plid",
         "view_lap",  # completed laps; the views show the lap of the car's own row
         "view_speed_ms",
-        "view_throttle",  # only the unwired pedal windows
-        "view_clutch",  # idem
         "view_max_slip",
         "view_max_slip_ratio",
         "view_x_m",
@@ -185,9 +196,6 @@ UNREAD: frozenset[str] = frozenset(
         "cars_world[].view",
     }
 )
-
-#: Published today, but not yet by the capture that left the real snapshot.
-NEWER: frozenset[str] = frozenset({"capture_ended", "insim_connected"})
 
 CONSUMERS = [mid for mid, _label, _factory in _MODULES] + [DASHBOARD]
 
@@ -282,7 +290,7 @@ def test_unwired_windows_are_not_in_the_live_tab(qapp):
 def test_every_key_read_is_in_the_real_snapshot():
     published = key_paths(real_snapshot())
     assert set(READERS) <= published
-    assert published - set(READERS) == UNREAD - NEWER
+    assert published - set(READERS) == (UNREAD - NEWER) | RETIRED
 
 
 def test_fixture_is_the_real_live_json():
@@ -347,16 +355,12 @@ def _produced_snapshot() -> dict:
         last_sample_handbrake=0.0,
         last_sample_accel_lat_ms2=-0.196,
         last_sample_accel_lon_ms2=0.799,
-        last_sample_max_slip=0.098,
-        last_sample_max_slip_ratio=0.012,
         last_sample_tyres=real_snapshot()["tyres"],
         monotonic_ts=428_818.854,
         delta_to_best_ms=2749,
         predicted_lap_ms=55_164,
         spb_ms=None,
         fuel_laps_remaining=38.3,
-        fuel_burn_pct_per_lap=1.235,
-        ghost_node=53,
         last_sample_pit_limiter=False,
         speed_delta_ms_vs_best=-17.14,
         node_to_s_m=[float(10 * i) for i in range(100)],
