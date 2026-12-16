@@ -354,15 +354,21 @@ _DESCRIPTION_ES_FALLBACK: dict[str, str] = {
         "Dirección de marcha menos dirección de la pista (+ = hacia la izquierda de la pista)"
     ),
     # --- Track ---
-    "Nearest centerline node index": "Índice del nodo más cercano del eje de pista",
-    "Arc length along centerline": "Longitud de arco a lo largo del eje de pista",
-    "Centerline Z at this s": "Z del eje de pista en este punto",
-    "Centerline tangent heading": "Dirección de la tangente al eje de pista",
+    "Nearest row of the track table (0 = finish node)": (
+        "Fila más cercana de la tabla de pista (0 = nodo de meta)"
+    ),
+    "Distance along the track line from the finish node": (
+        "Distancia a lo largo de la línea de pista desde el nodo de meta"
+    ),
+    "Height of the track line, interpolated": "Altura de la línea de pista, interpolada",
+    "Direction of the track line, interpolated": "Dirección de la línea de pista, interpolada",
     "+left, -right": "+izquierda, -derecha",
-    "1/|curvature|, capped": "1/|curvatura|, acotado",
-    "100·dz/ds along centerline": "100·dz/ds a lo largo del eje de pista",
-    "drive_right - drive_left at node": "drive_right - drive_left en el nodo",
-    "Perp. distance to centerline": "Distancia perpendicular al eje de pista",
+    "1/|curvature|, capped at 1e6 m": "1/|curvatura|, limitado a 1e6 m",
+    "100 · rise / horizontal run": "100 · desnivel / distancia horizontal",
+    "Width of the drive corridor, interpolated": "Ancho del corredor de conducción, interpolado",
+    "Signed distance to the track line, + = right": (
+        "Distancia con signo a la línea de pista, + = derecha"
+    ),
     "Geometry segment index": "Índice del segmento de geometría",
     "straight, left or right": "recta, izquierda o derecha (straight / left / right)",
     # --- Aids ---
