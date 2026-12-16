@@ -235,14 +235,15 @@ class FakeInSim:
     ``answer_isi`` — the packets sent in answer to IS_ISI, given its ReqI
     (default: one IS_VER announcing InSim 10); return ``None`` to stay
     silent and ``"close"`` to hang up, as LFS does on a wrong admin password.
-    ``on_tiny`` maps a TINY subtype to the packets sent in answer to that
-    request, given its ReqI.
+    A list that ends with ``"close"`` is sent and the connection dropped
+    right after it. ``on_tiny`` maps a TINY subtype to the packets sent in
+    answer to that request, given its ReqI.
     """
 
     def __init__(
         self,
         *,
-        answer_isi: Callable[[int], list[bytes] | str | None] | None = None,
+        answer_isi: Callable[[int], list | str | None] | None = None,
         on_tiny: dict[int, Callable[[int], list[bytes]]] | None = None,
     ) -> None:
         self.answer_isi = answer_isi or (lambda req_i: [is_ver(req_i=req_i)])
@@ -298,7 +299,10 @@ class FakeInSim:
                     if answer == "close":
                         break
                     if answer:
-                        await conn.send(*answer)
+                        hang_up = answer[-1] == "close"
+                        await conn.send(*(answer[:-1] if hang_up else answer))
+                        if hang_up:
+                            break
                 elif packet[1] == ISP["ISP_TINY"]:
                     if packet[3] == TINY["TINY_CLOSE"]:
                         break

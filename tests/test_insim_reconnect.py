@@ -20,6 +20,7 @@ from tests._fake_insim import (
     is_mci,
     is_npl,
     is_sta,
+    is_tiny,
     is_ver,
     until,
 )
@@ -169,18 +170,49 @@ async def test_without_reconnect_the_client_stops_and_the_context_says_so():
         await client.stop()
 
 
-async def test_a_connection_that_falls_silent_is_taken_for_dead(monkeypatch):
+async def test_a_connection_that_falls_silent_is_taken_for_dead(monkeypatch, caplog):
     """No FIN ever arrives from an LFS machine that dropped off the network."""
     monkeypatch.setattr(insim, "_SILENCE_TIMEOUT_S", 0.1)
     async with FakeInSim() as lfs:  # answers the handshake, then never speaks
         client = quick_client(lfs)
+        with caplog.at_level("WARNING", logger=insim.__name__):
+            await client.start()
+            try:
+                first = await lfs.connection(0)
+                await lfs.connection(1)  # the client gave the first one up and came back
+                await asyncio.wait_for(first.closed.wait(), 5.0)
+            finally:
+                await client.stop()
+    lost = [r.getMessage() for r in caplog.records if "connection to LFS lost" in r.getMessage()]
+    assert "nothing received for 0.1 s" in lost[0]
+
+
+async def test_a_timeout_of_the_network_stack_is_reported_as_such(monkeypatch, caplog):
+    """ETIMEDOUT from the socket is not the silence watchdog: say what it was."""
+    real_read = insim._read_packet
+    failed = False
+
+    async def read_then_time_out(reader):
+        nonlocal failed
+        if failed:
+            return await real_read(reader)
+        failed = True
+        raise TimeoutError(10060, "the connected party did not respond")
+
+    async with FakeInSim() as lfs:
+        client = quick_client(lfs)
         await client.start()
         try:
             first = await lfs.connection(0)
-            await lfs.connection(1)  # the client gave the first one up and came back
-            await asyncio.wait_for(first.closed.wait(), 5.0)
+            monkeypatch.setattr(insim, "_read_packet", read_then_time_out)
+            with caplog.at_level("WARNING", logger=insim.__name__):
+                await first.send(is_tiny(TINY["TINY_NONE"]))  # ends the read in progress
+                await lfs.connection(1)
         finally:
             await client.stop()
+    lost = [r.getMessage() for r in caplog.records if "connection to LFS lost" in r.getMessage()]
+    assert "did not respond" in lost[0]
+    assert "nothing received" not in lost[0]
 
 
 async def test_a_stream_out_of_step_is_dropped_and_replaced():
@@ -207,3 +239,137 @@ async def test_stop_while_waiting_to_reconnect_returns_at_once():
 
         assert client.failure is None
         await asyncio.wait_for(client.wait_closed(), 2.0)
+
+
+# ---------------------------------------------------------------------------
+# Edge cases of the supervisor
+# ---------------------------------------------------------------------------
+
+
+async def test_stop_right_after_the_connection_dropped_does_not_hang(monkeypatch):
+    """A stop() that lands while the lost connection is being wound down.
+
+    The supervisor used to wait for its helper task under a blanket
+    ``suppress``, which swallowed the cancellation sent by stop(): it went on
+    to reconnect and stop() waited for it for ever.
+    """
+
+    async def slow_to_wind_down(self, writer):
+        try:
+            await asyncio.sleep(3600)
+        except asyncio.CancelledError:
+            await asyncio.sleep(0.2)  # still on its way out when stop() arrives
+            raise
+
+    monkeypatch.setattr(InSimClient, "_state_refresh_loop", slow_to_wind_down)
+    async with FakeInSim() as lfs:
+        client = quick_client(lfs)
+        await client.start()
+        first = await lfs.connection(0)
+        await first.close()
+        await asyncio.sleep(0.05)  # the read loop has seen the end of the stream
+
+        await asyncio.wait_for(client.stop(), 2.0)
+
+        await asyncio.wait_for(client.wait_closed(), 1.0)
+        await asyncio.sleep(0.2)
+        assert len(lfs.connections) == 1  # and it did not reconnect behind our back
+
+
+def _announced_delays(caplog) -> list[float]:
+    lost = [r.getMessage() for r in caplog.records if "connection to LFS lost" in r.getMessage()]
+    return [float(re.search(r" in ([\d.]+) s$", message).group(1)) for message in lost]
+
+
+async def test_a_connection_that_keeps_dropping_is_retried_ever_more_slowly(caplog):
+    """LFS answers IS_ISI and hangs up, every time: no storm of connections."""
+    answer = lambda req_i: [is_ver(req_i=req_i), "close"]  # noqa: E731
+    async with FakeInSim(answer_isi=answer) as lfs:
+        client = quick_client(lfs, reconnect_initial_delay_s=0.02, reconnect_max_delay_s=0.16)
+        with caplog.at_level("WARNING", logger=insim.__name__):
+            await client.start()  # the handshake itself succeeds
+            try:
+                await until(lambda: len(_announced_delays(caplog)) >= 5)
+            finally:
+                await client.stop()
+
+    # Each reconnection succeeded, yet the wait before the next one grew.
+    assert _announced_delays(caplog)[:5] == [0.02, 0.04, 0.08, 0.16, 0.16]
+    lost = [r.getMessage() for r in caplog.records if "connection to LFS lost" in r.getMessage()]
+    assert "right after the handshake: wrong admin password?" in lost[0]
+
+
+async def test_a_connection_that_proved_stable_restarts_the_delay(monkeypatch, caplog):
+    monkeypatch.setattr(insim, "_STABLE_CONNECTION_S", 0.0)  # every connection counts as stable
+    answer = lambda req_i: [is_ver(req_i=req_i), "close"]  # noqa: E731
+    async with FakeInSim(answer_isi=answer) as lfs:
+        client = quick_client(lfs, reconnect_initial_delay_s=0.02, reconnect_max_delay_s=0.16)
+        with caplog.at_level("WARNING", logger=insim.__name__):
+            await client.start()
+            try:
+                await until(lambda: len(_announced_delays(caplog)) >= 4)
+            finally:
+                await client.stop()
+    assert _announced_delays(caplog)[:4] == [0.02, 0.02, 0.02, 0.02]
+
+
+async def _listen(client: InSimClient, seen: list) -> None:
+    async for event in client.events():
+        seen.append(event)
+
+
+async def test_events_end_when_the_client_is_stopped():
+    async with FakeInSim() as lfs:
+        client = quick_client(lfs)
+        await client.start()
+        conn = await lfs.connection(0)
+        seen: list = []
+        listener = asyncio.ensure_future(_listen(client, seen))
+        await asyncio.sleep(0)
+        await conn.send(is_npl(3))
+        await until(lambda: len(seen) == 1)
+
+        await client.stop()
+
+        await asyncio.wait_for(listener, 2.0)  # the "async for" ended by itself
+        assert [event async for event in client.events()] == []  # and stays ended
+
+
+async def test_events_survive_a_reconnection_and_end_without_one():
+    async with FakeInSim() as lfs:
+        client = quick_client(lfs)
+        await client.start()
+        seen: list = []
+        listener = asyncio.ensure_future(_listen(client, seen))
+        await asyncio.sleep(0)
+        first = await lfs.connection(0)
+        await first.close()
+        second = await lfs.connection(1)
+        await until(lambda: client.context.connected)
+        await second.send(is_npl(4))
+        await until(lambda: len(seen) == 1)  # still listening on the new connection
+        assert not listener.done()
+
+        client.reconnect = False
+        await second.close()
+        await asyncio.wait_for(listener, 5.0)  # no connection, none to come: the end
+        await client.stop()
+
+
+async def test_events_raise_the_error_that_ended_the_client():
+    versions = iter([10, 9])
+
+    def answer(req_i: int) -> list[bytes]:
+        return [is_ver(req_i=req_i, insim_ver=next(versions))]
+
+    async with FakeInSim(answer_isi=answer) as lfs:
+        client = quick_client(lfs)
+        await client.start()
+        listener = asyncio.ensure_future(_listen(client, []))
+        await asyncio.sleep(0)
+        first = await lfs.connection(0)
+        await first.close()
+
+        with pytest.raises(InSimVersionError, match="InSim 9"):
+            await asyncio.wait_for(listener, 5.0)
+        await client.stop()

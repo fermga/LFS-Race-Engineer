@@ -31,7 +31,6 @@ LFS InSim notes (INSIM_VERSION 10):
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import dataclasses
 import logging
 import socket
@@ -163,6 +162,13 @@ _MCI_STALE_S = 2.0
 # every 30 s; a much shorter limit could take a long track load, during
 # which LFS answers nothing, for a dead link and throw the session away.
 _SILENCE_TIMEOUT_S = 70.0
+# A connection that lasted at least this long was a working one: when it
+# drops, reconnection starts again from the initial delay. One that dropped
+# sooner (LFS answering IS_ISI and hanging up at once, over and over) keeps
+# the delay growing, so that it cannot turn into a storm of connections.
+_STABLE_CONNECTION_S = 30.0
+# Put in the event queue to tell events() that no more events will come.
+_EVENTS_END = object()
 
 
 class InSimError(Exception):
@@ -191,6 +197,10 @@ class InSimVersionError(InSimHandshakeError):
 
 class InSimProtocolError(InSimError):
     """The byte stream is not a sequence of InSim packets."""
+
+
+# Why a connection ended, when LFS ended it (see InSimClient._serve).
+_LFS_CLOSED = "LFS closed the connection"
 
 
 @dataclass(slots=True)
@@ -904,15 +914,19 @@ async def _close_writer(writer: asyncio.StreamWriter, *, goodbye: bool = False) 
     InSim.txt, "CLOSING InSim": "You can send this IS_TINY to close the
     InSim connection to your program: ReqI: 0 / SubT: TINY_CLOSE".
     """
+    # asyncio.timeout, not asyncio.wait_for: on Python 3.11 wait_for can
+    # swallow a cancellation of the caller that arrives as the wait ends.
     if goodbye and not writer.is_closing():
         try:
             writer.write(build_tiny_packet(TINY_CLOSE))
-            await asyncio.wait_for(writer.drain(), 1.0)
+            async with asyncio.timeout(1.0):
+                await writer.drain()
         except Exception as exc:
             _LOG.debug("InSim TINY_CLOSE not sent: %s", exc)
     try:
         writer.close()
-        await asyncio.wait_for(writer.wait_closed(), 1.0)
+        async with asyncio.timeout(1.0):
+            await writer.wait_closed()
     except Exception as exc:
         _LOG.debug("InSim writer close failed: %s", exc)
 
@@ -1017,6 +1031,7 @@ class InSimClient:
         )
         self._connected(version, writer)
         self._task = asyncio.get_running_loop().create_task(self._run(reader, writer, isi))
+        self._task.add_done_callback(self._end_events)
 
     def _connected(self, version: InSimVersion, writer: asyncio.StreamWriter) -> None:
         """A handshake completed on ``writer``: take it into use."""
@@ -1110,7 +1125,8 @@ class InSimClient:
         where = f"{self.host}:{self.port}"
         timeout = self.connect_timeout_s if self.connect_timeout_s > 0 else None
         try:
-            return await asyncio.wait_for(asyncio.open_connection(self.host, self.port), timeout)
+            async with asyncio.timeout(timeout):
+                return await asyncio.open_connection(self.host, self.port)
         except (socket.gaierror, UnicodeError) as exc:
             # A name that does not resolve will not start resolving because
             # we ask again: most likely a typing mistake in the host.
@@ -1206,9 +1222,12 @@ class InSimClient:
         """Stop serving and close the connection (LFS is told: TINY_CLOSE)."""
         task = self._task
         if task is not None:
-            if not task.done():
+            # Cancel until it has ended: one cancellation is enough for the
+            # code here, but it must not be possible for stop() to wait for
+            # ever on a task that some await made deaf to the first one.
+            while not task.done():
                 task.cancel()
-                await asyncio.wait({task})
+                await asyncio.wait({task}, timeout=1.0)
             if not task.cancelled():
                 # Mark a fatal error as seen (asyncio complains about task
                 # errors nobody looked at); ``failure`` still reports it.
@@ -1227,23 +1246,34 @@ class InSimClient:
         isi: bytes,
     ) -> None:
         """Serve the connection; when it ends, get a new one and carry on."""
+        loop = asyncio.get_running_loop()
+        delay = self.reconnect_initial_delay_s
         while True:
+            connected_at = loop.time()
             reason = await self._serve(reader, writer)
+            lasted_s = loop.time() - connected_at
             # Before anything else: consumers must stop trusting the context.
             self.context.mark_disconnected()
             self._writer = None
             await _close_writer(writer)
+            if lasted_s >= _STABLE_CONNECTION_S:
+                delay = self.reconnect_initial_delay_s
+            elif reason == _LFS_CLOSED and lasted_s < 2.0:
+                # LFS took IS_ISI, answered and hung up: it does not want us.
+                reason += " right after the handshake: wrong admin password?"
             if not self.reconnect:
-                _LOG.warning("[insim] connection to LFS lost (%s)", reason)
+                _LOG.warning("[insim] connection to LFS lost after %.0f s (%s)", lasted_s, reason)
                 return
             _LOG.warning(
-                "[insim] connection to LFS lost (%s); reconnecting to %s:%d",
+                "[insim] connection to LFS lost after %.0f s (%s); reconnecting to %s:%d in %.2f s",
+                lasted_s,
                 reason,
                 self.host,
                 self.port,
+                delay,
             )
             try:
-                reader, writer = await self._reconnect(isi)
+                reader, writer, delay = await self._reconnect(isi, delay)
             except InSimError as exc:
                 _LOG.error("[insim] giving up: %s", exc)
                 raise
@@ -1254,8 +1284,10 @@ class InSimClient:
         try:
             await self._read_loop(reader, writer)
         except asyncio.IncompleteReadError:
-            return "LFS closed the connection"
-        except TimeoutError:
+            return _LFS_CLOSED
+        except TimeoutError as exc:
+            if str(exc):  # the network stack gave up (ETIMEDOUT), not our watchdog
+                return f"{type(exc).__name__}: {exc}"
             return f"nothing received for {_SILENCE_TIMEOUT_S:g} s"
         except InSimProtocolError as exc:
             return str(exc)
@@ -1263,20 +1295,27 @@ class InSimClient:
             return f"{type(exc).__name__}: {exc}"
         finally:
             refresh.cancel()
-            with contextlib.suppress(asyncio.CancelledError, Exception):
-                await refresh
+            # Not ``await refresh`` under a suppress: that would also swallow
+            # a cancellation of this task arriving while it waits, and stop()
+            # would then wait for a supervisor that carries on reconnecting.
+            await asyncio.wait({refresh})
         raise AssertionError("the read loop only ends by raising")
 
-    async def _reconnect(self, isi: bytes) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
+    def _next_delay(self, delay: float) -> float:
+        return min(max(delay, 0.01) * 2, self.reconnect_max_delay_s)
+
+    async def _reconnect(
+        self, isi: bytes, delay: float
+    ) -> tuple[asyncio.StreamReader, asyncio.StreamWriter, float]:
         """Connect and shake hands again, however long it takes.
 
-        The delay before an attempt starts at ``reconnect_initial_delay_s``
-        and doubles after every failure, up to ``reconnect_max_delay_s``.
-        Everything is retried (LFS not running, InSim not enabled yet, a
-        handshake cut short while LFS starts or stops) except an LFS that
-        speaks another InSim version, which no retry can change.
+        Waits ``delay`` before the first attempt and twice as long after
+        every failure, up to ``reconnect_max_delay_s``. Everything is
+        retried (LFS not running, InSim not enabled yet, a handshake cut
+        short while LFS starts or stops) except an LFS that speaks another
+        InSim version, which no retry can change. Returns the connection
+        and the delay to use if it, too, is lost before it proved stable.
         """
-        delay = self.reconnect_initial_delay_s
         attempt = 0
         while True:
             await asyncio.sleep(delay)
@@ -1287,7 +1326,7 @@ class InSimClient:
             except InSimVersionError:
                 raise
             except (InSimError, OSError) as exc:
-                delay = min(max(delay, 0.01) * 2, self.reconnect_max_delay_s)
+                delay = self._next_delay(delay)
                 _LOG.warning(
                     "[insim] reconnect attempt %d to %s:%d failed (%s); next attempt in %.2f s",
                     attempt,
@@ -1308,7 +1347,7 @@ class InSimClient:
                 self.port,
                 attempt,
             )
-            return reader, writer
+            return reader, writer, self._next_delay(delay)
 
     # -- consumption --------------------------------------------------------
 
@@ -1318,12 +1357,35 @@ class InSimClient:
         Events are buffered from the first call on: a client nobody listens
         to keeps none. If the consumer falls more than 2048 events behind,
         the oldest are dropped. Most users want :attr:`context` instead.
+
+        The iteration ends when the client has stopped for good: after
+        :meth:`stop`, or when the connection dropped with ``reconnect``
+        false; it raises the error instead when the client had to give up
+        (see :attr:`failure`). A lost connection that is being re-established
+        only pauses it.
         """
         if self._queue is None:
             self._queue = asyncio.Queue(_EVENT_QUEUE_MAX)
         queue = self._queue
         while True:
-            yield await queue.get()
+            if queue.empty() and self._task is not None and self._task.done():
+                break
+            event = await queue.get()
+            if event is _EVENTS_END:
+                queue.put_nowait(_EVENTS_END)  # for any other listener
+                break
+            yield event
+        failure = self.failure
+        if failure is not None:
+            raise failure
+
+    def _end_events(self, _task: asyncio.Task[None]) -> None:
+        """The supervisor ended: wake whoever waits in events()."""
+        queue = self._queue
+        if queue is not None:
+            if queue.full():
+                queue.get_nowait()
+            queue.put_nowait(_EVENTS_END)
 
     # -- internals ----------------------------------------------------------
 
