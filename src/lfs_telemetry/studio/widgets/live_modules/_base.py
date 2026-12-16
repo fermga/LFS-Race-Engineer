@@ -177,6 +177,7 @@ class _LiveModuleWindow(QWidget):
         self.paint_count = 0
         self._drag_offset: QPoint | None = None
         self._resizing = False
+        self._size_at_press = (0, 0)
         self._default_size = size
         self._fullscreen_compat = self._load_fullscreen_compat()
         self._locked = settings_bool(self._settings().value(KEY_LOCKED), False)
@@ -320,6 +321,7 @@ class _LiveModuleWindow(QWidget):
         if event.button() == Qt.MouseButton.LeftButton:
             if self._in_resize_zone(event.position().toPoint()):
                 self._resizing = True
+                self._size_at_press = (self.width(), self.height())
             else:
                 self._drag_offset = (
                     event.globalPosition().toPoint() - self.frameGeometry().topLeft()
@@ -348,7 +350,8 @@ class _LiveModuleWindow(QWidget):
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         if self._drag_offset is not None or self._resizing:
             self._save_geometry()
-        if self._resizing:
+        if self._resizing and (self.width(), self.height()) != self._size_at_press:
+            # A click on the corner that moved nothing is not a resize.
             self._on_user_resized()
         self._drag_offset = None
         self._resizing = False

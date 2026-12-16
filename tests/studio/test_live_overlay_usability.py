@@ -427,3 +427,44 @@ def test_live_tab_explains_the_lock(make_tab):
     assert tab._lock.text() == tr("Lock overlays (clicks go through to the game)")
     assert tab._lock.toolTip()
     assert set(tab._reset_buttons) == set(tab._checkboxes)
+
+
+def test_click_on_the_corner_without_dragging_is_not_a_resize(session):
+    source, win = session
+    source.feed(_grid(11))
+    fitted = win.height()
+    corner = QPoint(win.width() - 4, win.height() - 4)
+    win.mousePressEvent(_mouse(QEvent.Type.MouseButtonPress, win, corner))
+    win.mouseReleaseEvent(_mouse(QEvent.Type.MouseButtonRelease, win, corner))
+
+    source.feed(_grid(20))
+    assert win.height() > fitted, "the window still follows the grid"
+
+
+def test_layout_changed_while_the_session_window_did_not_exist(make_tab):
+    """The size that is restored belongs to the layout it was saved in."""
+    tab = make_tab()
+    tab._checkboxes["session_info"].setChecked(True)
+    tab._source.feed(_grid(20))
+    tall = tab._widgets["session_info"].height()
+    assert tall > 300
+    tab._checkboxes["session_info"].setChecked(False)
+    tab.shutdown()
+
+    # Next start: the layout is changed first, the module ticked afterwards.
+    again = make_tab()
+    again._session_compact.setChecked(True)
+    again._checkboxes["session_info"].setChecked(True)
+    compact = again._widgets["session_info"]
+    assert compact.compact_mode()
+    assert compact.height() == 200, "not the height of the leaderboard"
+    _drag_corner(compact, QPoint(360, 150))
+    again._checkboxes["session_info"].setChecked(False)
+    again.shutdown()
+
+    # And back: the detailed layout is not squeezed into the compact size.
+    third = make_tab()
+    third._session_compact.setChecked(False)
+    third._checkboxes["session_info"].setChecked(True)
+    third._source.feed(_grid(20))
+    assert third._widgets["session_info"].height() == tall

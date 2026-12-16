@@ -169,6 +169,9 @@ def build_session_view(snap: Mapping[str, Any]) -> SessionView:
 
 _LEFT = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
 
+_LAYOUT_COMPACT = "compact"
+_LAYOUT_DETAILED = "detailed"
+
 
 class SessionInfoWindow(_LiveModuleWindow):
     """Compact dynamic session summary for the floating overlay.
@@ -205,6 +208,14 @@ class SessionInfoWindow(_LiveModuleWindow):
         )
         # Number of leaderboard rows the height was last fitted to.
         self._fitted_rows: int | None = None
+        saved_for = self._settings().value(self._settings_key("geometry_layout"))
+        if saved_for is not None and (str(saved_for) == _LAYOUT_COMPACT) != self._compact:
+            # The layout was changed from the Live tab while this window
+            # did not exist: the size that was restored belongs to the
+            # other layout. Start this one at its own size.
+            self._set_user_sized(False)
+            if self._compact:
+                self.resize(self.width(), self._COMPACT_H)
 
     def _load_compact_mode(self, *, default: bool) -> bool:
         return settings_bool(self._settings().value(self._settings_key("compact")), default)
@@ -213,6 +224,14 @@ class SessionInfoWindow(_LiveModuleWindow):
         self._settings().setValue(
             self._settings_key("compact"),
             bool(self._compact),
+        )
+
+    def _save_geometry(self) -> None:
+        super()._save_geometry()
+        # Which layout the saved size belongs to (see __init__).
+        self._settings().setValue(
+            self._settings_key("geometry_layout"),
+            _LAYOUT_COMPACT if self._compact else _LAYOUT_DETAILED,
         )
 
     def _set_user_sized(self, value: bool) -> None:
