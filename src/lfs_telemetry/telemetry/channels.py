@@ -7,6 +7,13 @@ hard-coding everything.
 The registry is generated once from a small declaration table plus the
 per-wheel naming convention used in :mod:`.replay` and :mod:`.derived`.
 
+It is complete: every column of the capture schema and every column the
+enrichment adds has an entry, in English and in Spanish, and every help
+text is keyed by a registered channel (``tests/test_channel_registry.py``
+fails otherwise). Text columns such as ``car`` or ``ctx_track`` are
+registered with ``plottable=False`` and left out of the default
+:func:`channels_by_group` listing, which is the one channel browsers show.
+
 Usage::
 
     from lfs_telemetry.telemetry.channels import CHANNELS, channel_info, ChannelInfo
@@ -21,7 +28,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from .channel_interpretations import (
-    _INTERP_BY_GROUP,
     _focus_notes_for,
     _interpretation_for,
     _interpretation_for_lang,
@@ -44,6 +50,9 @@ class ChannelInfo:
     group: str
     description: str = ""
     interpretation: str = ""
+    # False for text columns (car, track code, gear label...): described
+    # in the registry, but not something a chart can draw.
+    plottable: bool = True
 
     def tooltip_html(
         self,
@@ -66,7 +75,9 @@ class ChannelInfo:
             if label == self.label:
                 parts_lbl = self.label.rsplit(" ", 1)
                 if len(parts_lbl) == 2 and parts_lbl[1] in ("FL", "FR", "RL", "RR"):
-                    base = _LABEL_ES_FALLBACK.get(parts_lbl[0], parts_lbl[0])
+                    base = tr(parts_lbl[0])
+                    if base == parts_lbl[0]:
+                        base = _LABEL_ES_FALLBACK.get(parts_lbl[0], parts_lbl[0])
                     label = f"{base} {parts_lbl[1]}"
         units_value = tr(self.units)
         group = tr(self.group)
@@ -130,7 +141,23 @@ class ChannelInfo:
 
 # (column, label, units, group, description)
 _BASE: tuple[tuple[str, str, str, str, str], ...] = (
-    # --- Vehicle (chassis) ---
+    # --- Lap position and time ---
+    ("time_ms", "Time", "ms", "Lap", "LFS clock of the sample"),
+    (
+        "current_lap_dist_m",
+        "Lap distance (driven)",
+        "m",
+        "Lap",
+        "Distance the car has travelled since the start/finish line",
+    ),
+    (
+        "indexed_distance_m",
+        "Track position",
+        "m",
+        "Lap",
+        "Position on the track ruler; wraps to 0 once per lap",
+    ),
+    # --- Vehicle ---
     (
         "speed_ms",
         "Speed",
@@ -145,16 +172,45 @@ _BASE: tuple[tuple[str, str, str, str, str], ...] = (
         "Vehicle",
         "Speed over the ground: magnitude of the OutSim velocity vector",
     ),
+    # --- Engine / drivetrain ---
     ("rpm", "RPM", "rpm", "Engine", "Engine speed"),
     ("gear_lfs", "Gear", "", "Engine", "Canonical LFS gear (-1=R, 0=N, 1..N=forward)"),
+    ("gear", "Gear (raw)", "", "Engine", "OutGauge gear byte: 0=R, 1=N, 2=1st (see gear_lfs)"),
+    ("gear_label", "Gear label", "text", "Engine", "Gear as text: R, N, 1, 2, ..."),
     ("fuel", "Fuel", "frac", "Engine", "Fuel level (0..1)"),
     ("turbo_bar", "Turbo", "bar", "Engine", "Turbo boost"),
+    ("eng_temp_c", "Engine temp", "°C", "Engine", "Always 0: LFS does not simulate it"),
+    ("oil_temp_c", "Oil temp", "°C", "Engine", "Always 0: LFS does not simulate it"),
+    ("oil_pressure_bar", "Oil pressure", "bar", "Engine", "Always 0: LFS does not simulate it"),
+    (
+        "engine_ang_vel_rads",
+        "Engine speed (OutSim)",
+        "rad/s",
+        "Engine",
+        "Engine angular velocity (rpm × 2π/60)",
+    ),
+    (
+        "max_torque_at_vel_nm",
+        "Max torque at revs",
+        "Nm",
+        "Engine",
+        "Engine torque available at full throttle at the current revs",
+    ),
     # --- Driver inputs ---
     ("throttle", "Throttle", "frac", "Driver", "Throttle pedal (0..1)"),
     ("brake", "Brake", "frac", "Driver", "Brake pedal (0..1)"),
     ("clutch", "Clutch", "frac", "Driver", "Clutch pedal (0..1)"),
-    ("input_steer", "Steer (raw)", "rad", "Driver", "Steering wheel angle"),
-    ("input_handbrake", "Handbrake", "frac", "Driver", ""),
+    ("input_throttle", "Throttle (OutSim)", "frac", "Driver", "Throttle input from OutSim (0..1)"),
+    ("input_brake", "Brake (OutSim)", "frac", "Driver", "Brake input from OutSim (0..1)"),
+    ("input_clutch", "Clutch (OutSim)", "frac", "Driver", "Clutch input from OutSim (0..1)"),
+    (
+        "input_steer",
+        "Steer (raw)",
+        "rad",
+        "Driver",
+        "Steering input as road-wheel angle (+ = left); not the steering-wheel angle",
+    ),
+    ("input_handbrake", "Handbrake", "frac", "Driver", "Handbrake input (0..1)"),
     (
         "steer_torque_nm",
         "Steer Torque",
@@ -163,14 +219,41 @@ _BASE: tuple[tuple[str, str, str, str, str], ...] = (
         "Steering torque on the front wheels (LFS force feedback is proportional to it)",
     ),
     # --- Chassis dynamics ---
-    ("ang_vel_x", "Roll rate", "rad/s", "Chassis", ""),
-    ("ang_vel_y", "Pitch rate", "rad/s", "Chassis", ""),
-    ("ang_vel_z", "Yaw rate", "rad/s", "Chassis", ""),
-    ("heading", "Heading", "rad", "Chassis", ""),
-    ("pitch", "Pitch", "rad", "Chassis", ""),
-    ("roll", "Roll", "rad", "Chassis", ""),
-    # OutSim sends acceleration and velocity as world-frame vectors; the
-    # car-frame channels are derived from them with the heading.
+    # OutSim sends the angular velocity, the acceleration and the velocity
+    # as world-frame vectors; the car-frame channels are derived from them
+    # with the heading.
+    (
+        "ang_vel_x",
+        "Ang. vel. X (world)",
+        "rad/s",
+        "Chassis",
+        "World X (east) component of the angular velocity; not a roll or pitch rate",
+    ),
+    (
+        "ang_vel_y",
+        "Ang. vel. Y (world)",
+        "rad/s",
+        "Chassis",
+        "World Y (north) component of the angular velocity; not a roll or pitch rate",
+    ),
+    ("ang_vel_z", "Yaw rate", "rad/s", "Chassis", "+ = anticlockwise from above (turning left)"),
+    (
+        "roll_rate_rads",
+        "Roll rate",
+        "rad/s",
+        "Chassis",
+        "Car frame: rotation about the car's nose (+ = right side going down)",
+    ),
+    (
+        "pitch_rate_rads",
+        "Pitch rate",
+        "rad/s",
+        "Chassis",
+        "Car frame: rotation about the car's lateral axis (+ = nose going up)",
+    ),
+    ("heading", "Heading", "rad", "Chassis", "Anticlockwise from above; 0 = nose along world +Y"),
+    ("pitch", "Pitch", "rad", "Chassis", "+ = nose up; includes the road gradient"),
+    ("roll", "Roll", "rad", "Chassis", "+ = right side down; includes the road banking"),
     (
         "accel_x",
         "Accel. X (world)",
@@ -185,17 +268,17 @@ _BASE: tuple[tuple[str, str, str, str, str], ...] = (
         "Chassis",
         "World Y (north) component; not the car's lateral axis",
     ),
-    ("accel_z", "Vert. accel", "m/s²", "Chassis", "+up"),
+    ("accel_z", "Vert. accel", "m/s²", "Chassis", "World Z, + = up (gravity not included)"),
     ("accel_long_mps2", "Long. accel", "m/s²", "Chassis", "Car frame: +forward, -brake"),
     ("accel_lat_mps2", "Lat. accel", "m/s²", "Chassis", "Car frame: +right"),
     ("vel_x", "Vel. X (world)", "m/s", "Chassis", "World X (east) velocity"),
     ("vel_y", "Vel. Y (world)", "m/s", "Chassis", "World Y (north) velocity"),
-    ("vel_z", "Vel. Z", "m/s", "Chassis", "World Z velocity"),
+    ("vel_z", "Vel. Z", "m/s", "Chassis", "World Z (up) velocity"),
     ("vel_long_mps", "Long. velocity", "m/s", "Chassis", "Car frame: +forward"),
     ("vel_lat_mps", "Lat. velocity", "m/s", "Chassis", "Car frame: +right (sideways motion)"),
-    ("pos_x", "Pos. X", "m", "Chassis", "World X position"),
-    ("pos_y", "Pos. Y", "m", "Chassis", "World Y position"),
-    ("pos_z", "Pos. Z", "m", "Chassis", "World Z position"),
+    ("pos_x", "Pos. X", "m", "Chassis", "World X (east) position"),
+    ("pos_y", "Pos. Y", "m", "Chassis", "World Y (north) position"),
+    ("pos_z", "Pos. Z", "m", "Chassis", "World Z (up) position"),
     # --- Derived (chassis dynamics) ---
     ("yaw_rate_rads", "Yaw rate", "rad/s", "Derived", "Body yaw rate (z)"),
     (
@@ -255,9 +338,15 @@ _BASE: tuple[tuple[str, str, str, str, str], ...] = (
         "Load moved right → left, rigid-body estimate m·a_lat·h/track",
     ),
     ("load_total_n", "Total load", "N", "Derived", "Sum of vertical loads"),
-    ("load_front_frac", "Front load frac", "", "Derived", ""),
-    ("load_left_frac", "Left load frac", "", "Derived", ""),
-    ("load_diag_fl_rr_frac", "Diag FL/RR frac", "", "Derived", ""),
+    ("load_front_frac", "Front load frac", "", "Derived", "Front axle share of the total load"),
+    ("load_left_frac", "Left load frac", "", "Derived", "Left side share of the total load"),
+    (
+        "load_diag_fl_rr_frac",
+        "Diag FL/RR frac",
+        "",
+        "Derived",
+        "FL + RR share of the total load (cross weight)",
+    ),
     ("brake_bias_front_real", "Brake bias front", "frac", "Derived", "Real, when braking"),
     (
         "ffb_load_ratio",
@@ -273,6 +362,15 @@ _BASE: tuple[tuple[str, str, str, str, str], ...] = (
         "Hz",
         "Derived",
         "Steering direction changes of at least 0.5° (road wheels) per second",
+    ),
+    ("throttle_rate_per_s", "Throttle rate", "1/s", "Derived", "d(throttle)/dt"),
+    ("brake_rate_per_s", "Brake rate", "1/s", "Derived", "d(brake)/dt"),
+    (
+        "overlap_brake_throttle",
+        "Brake/throttle overlap",
+        "bool",
+        "Derived",
+        "throttle>0.05 ∧ brake>0.05 at the same time",
     ),
     # --- Derived (combined / synergy channels) ---
     (
@@ -363,6 +461,7 @@ _BASE: tuple[tuple[str, str, str, str, str], ...] = (
     ("track_width_m", "Track width", "m", "Track", "drive_right - drive_left at node"),
     ("track_offset_m", "Lateral offset", "m", "Track", "Perp. distance to centerline"),
     ("segment_id", "Segment id", "", "Track", "Geometry segment index"),
+    ("segment_kind", "Segment kind", "text", "Track", "straight, left or right"),
     (
         "accel_x_road_mps2",
         "Long. accel (road)",
@@ -371,13 +470,34 @@ _BASE: tuple[tuple[str, str, str, str, str], ...] = (
         "Long. accel with road-grade gravity removed (+engine, -brake)",
     ),
     (
-        "yaw_misalign_rad",
-        "Yaw misalignment",
+        "velocity_heading_rad",
+        "Course",
         "rad",
         "Derived",
-        "vel-heading − track-heading; trajectory slip proxy",
+        "Direction of travel, atan2(vel_y, vel_x): anticlockwise from world +X",
     ),
-    # --- Dash lights that are lit (OutGauge ShowLights; booleans 0/1) ---
+    (
+        "yaw_misalign_rad",
+        "Course vs track",
+        "rad",
+        "Derived",
+        "Direction of travel minus track direction (+ = heading to the track's left)",
+    ),
+    # --- Dash lights (OutGauge; the dl_* are the lamps that are lit) ---
+    (
+        "dash_lights",
+        "Dash lights (fitted)",
+        "bits",
+        "Aids",
+        "OutGauge DashLights: lamps this dashboard has (DL_x bit mask)",
+    ),
+    (
+        "show_lights",
+        "Dash lights (lit)",
+        "bits",
+        "Aids",
+        "OutGauge ShowLights: lamps currently on (DL_x bit mask)",
+    ),
     (
         "dl_tc_active",
         "TC lamp",
@@ -392,34 +512,122 @@ _BASE: tuple[tuple[str, str, str, str, str], ...] = (
         "Aids",
         "Lit while ABS intervenes, and all the time when it is switched off",
     ),
-    ("dl_handbrake", "Handbrake on", "bool", "Aids", ""),
-    ("dl_pit_limiter", "Pit limiter", "bool", "Aids", ""),
-    ("dl_oil_warn", "Oil warning", "bool", "Aids", ""),
-    ("dl_battery_warn", "Battery warn", "bool", "Aids", ""),
-    ("dl_signal_l", "Indicator L", "bool", "Aids", ""),
-    ("dl_signal_r", "Indicator R", "bool", "Aids", ""),
-    ("dl_fullbeam", "Full beam", "bool", "Aids", ""),
-    ("dl_shift_light", "Shift light", "bool", "Aids", ""),
-    # --- Race context ---
-    ("ctx_wind", "Wind", "m/s", "Context", "Wind speed magnitude"),
+    ("dl_handbrake", "Handbrake on", "bool", "Aids", "Handbrake lamp lit"),
+    ("dl_pit_limiter", "Pit limiter", "bool", "Aids", "Pit speed limiter lamp lit"),
+    ("dl_oil_warn", "Oil warning", "bool", "Aids", "Oil pressure warning lamp lit"),
+    ("dl_battery_warn", "Battery warn", "bool", "Aids", "Battery warning lamp lit"),
+    ("dl_signal_l", "Indicator L", "bool", "Aids", "Left turn signal lit"),
+    ("dl_signal_r", "Indicator R", "bool", "Aids", "Right turn signal lit"),
+    ("dl_fullbeam", "Full beam", "bool", "Aids", "Full beam lamp lit"),
+    ("dl_shift_light", "Shift light", "bool", "Aids", "Shift light lit"),
+    # --- Session context (OutGauge identity + InSim state at capture time) ---
+    ("car", "Car", "text", "Context", "Car code from OutGauge (e.g. XFG, or a mod's id)"),
+    ("og_flags", "OutGauge flags", "bits", "Context", "OG_x bits: keys held, display units"),
+    ("og_player_id", "OutGauge PLID", "", "Context", "Player id of the car OutGauge reports"),
+    ("ctx_track", "Track", "text", "Context", "Track code from InSim (e.g. BL1)"),
+    ("ctx_weather", "Weather", "enum", "Context", "InSim weather index of the track (0, 1, 2...)"),
+    ("ctx_wind", "Wind", "enum", "Context", "InSim wind setting: 0 = off, 1 = weak, 2 = strong"),
+    ("ctx_view_plid", "Viewed PLID", "", "Context", "InSim player id of the viewed car"),
+    ("ctx_view_car", "Viewed car", "text", "Context", "Car of the viewed player"),
+    (
+        "ctx_race_in_progress",
+        "Session type",
+        "enum",
+        "Context",
+        "InSim RaceInProg: 0 = no race, 1 = race, 2 = qualifying",
+    ),
+    (
+        "ctx_race_laps",
+        "Race laps (code)",
+        "",
+        "Context",
+        "InSim RaceLaps code: 0 practice, 1-99 laps, 100-190 = 100-1000 laps, 191-238 hours",
+    ),
+    ("ctx_qual_minutes", "Qualifying length", "min", "Context", "InSim QualMins (0 in a race)"),
+    ("ctx_lfs_version", "LFS version", "text", "Context", "LFS version reported by InSim"),
+    ("ctx_view_lap_count", "Laps completed", "", "Context", "Laps completed by the viewed car"),
+    ("ctx_view_last_lap_ms", "Last lap time", "ms", "Context", "Last lap time from InSim"),
+    ("ctx_view_last_split1_ms", "Last split 1", "ms", "Context", "Last split 1 time from InSim"),
+    ("ctx_view_last_split2_ms", "Last split 2", "ms", "Context", "Last split 2 time from InSim"),
+    ("ctx_view_last_split3_ms", "Last split 3", "ms", "Context", "Last split 3 time from InSim"),
+    (
+        "ctx_view_last_hlv_code",
+        "Last HLVC code",
+        "enum",
+        "Context",
+        "Last hot-lap violation: 0 ground, 1 wall, 4 speeding, 5 out of bounds",
+    ),
+    (
+        "ctx_view_last_hlv_name",
+        "Last HLVC",
+        "text",
+        "Context",
+        "Last hot-lap violation, as text",
+    ),
+    (
+        "ctx_view_last_hlv_speed_ms",
+        "Last HLVC speed",
+        "m/s",
+        "Context",
+        "Car speed at the last hot-lap violation",
+    ),
+    ("ctx_view_handicap_mass_kg", "Handicap mass", "kg", "Context", "Added mass handicap"),
+    (
+        "ctx_view_handicap_t_res",
+        "Intake restriction",
+        "%",
+        "Context",
+        "Intake restriction handicap",
+    ),
+    (
+        "ctx_view_tyre_compounds",
+        "Tyre compounds",
+        "text",
+        "Context",
+        "InSim compound codes, rear-left|rear-right|front-left|front-right",
+    ),
+    ("ctx_obh_count", "Object hits", "", "Context", "Object hits counted so far in the capture"),
+    ("ctx_pit_stop_count", "Pit stops", "", "Context", "Pit stops counted so far in the capture"),
+)
+
+# Columns that hold text (identifiers, labels). They have a ChannelInfo so
+# that every column of an enriched frame is described, but a chart cannot
+# draw them: ``ChannelInfo.plottable`` is False.
+_TEXT_COLUMNS: frozenset[str] = frozenset(
+    {
+        "car",
+        "gear_label",
+        "segment_kind",
+        "ctx_track",
+        "ctx_view_car",
+        "ctx_lfs_version",
+        "ctx_view_last_hlv_name",
+        "ctx_view_tyre_compounds",
+    }
 )
 
 
 # Per-wheel template: (suffix, label, units, group, description).
 _WHEEL_TEMPLATE: tuple[tuple[str, str, str, str, str], ...] = (
-    ("susp_deflect_m", "Susp. travel", "m", "Suspension", ""),
-    ("vertical_load_n", "Vert. load", "N", "Suspension", ""),
-    ("slip_ratio", "Slip ratio", "", "Tyre", ""),
-    ("tan_slip_angle", "tan(α)", "", "Tyre", ""),
+    ("susp_deflect_m", "Susp. travel", "m", "Suspension", "Compression from unloaded"),
+    ("vertical_load_n", "Vert. load", "N", "Suspension", "Load perpendicular to the surface"),
+    ("slip_ratio", "Slip ratio", "", "Tyre", "Longitudinal slip (+drive, -brake)"),
+    ("tan_slip_angle", "tan(α)", "", "Tyre", "Tangent of the tyre slip angle"),
     # OutSim wheel forces are in car axes; the tyre-frame split is derived.
     ("x_force_n", "Force X (car)", "N", "Tyre", "Wheel force towards the car's right (car axes)"),
     ("y_force_n", "Force Y (car)", "N", "Tyre", "Wheel force forwards (car axes)"),
-    ("ang_vel_rads", "Wheel ω", "rad/s", "Tyre", ""),
-    ("lean_rel_road_rad", "Camber rel.", "rad", "Suspension", ""),
-    ("air_temp_c", "Tyre air temp", "°C", "Tyre", ""),
+    ("ang_vel_rads", "Wheel ω", "rad/s", "Tyre", "Wheel angular velocity"),
+    ("lean_rel_road_rad", "Camber rel.", "rad", "Suspension", "Wheel lean relative to the road"),
+    ("air_temp_c", "Tyre air temp", "°C", "Tyre", "Temperature of the air inside the tyre"),
     ("slip_fraction", "Slip frac", "", "Tyre", "Sliding contact fraction"),
-    ("touching", "Touching", "bool", "Tyre", ""),
-    ("steer_rad", "Wheel steer", "rad", "Suspension", ""),
+    ("touching", "Touching", "bool", "Tyre", "1 = the tyre touches the ground"),
+    (
+        "steer_rad",
+        "Wheel steer",
+        "rad",
+        "Suspension",
+        "Steer angle incl. Ackermann and toe (+ left)",
+    ),
 )
 
 
@@ -459,32 +667,23 @@ _WHEEL_DERIVED: tuple[tuple[str, str, str, str, str], ...] = (
         "Lockup",
         "bool",
         "Derived",
-        "Braking ∧ slip_ratio<−0.3; ABS event detector",
+        "brake>0.1 ∧ slip_ratio<−0.3: the wheel is locking",
     ),
 )
-
-
-# ---------------------------------------------------------------------------
-# Interpretation guide (English, plain language with telemetry context).
-#
-# These strings answer "what is this plot telling me?" for someone who
-# knows cars but not telemetry. Where relevant they cite the LFS source
-# (OutSim/OutGauge/InSim packet fields) and standard vehicle-dynamics
-# concepts (slip angle/ratio, friction ellipse, weight transfer, etc.).
-#
-# Resolution order:
-#   1. exact column-name match,
-#   2. suffix match (per-wheel channels),
-#   3. prefix match (derived patterns),
-#   4. group fallback,
-#   5. empty string.
-# ---------------------------------------------------------------------------
 
 
 def _build_registry() -> dict[str, ChannelInfo]:
     out: dict[str, ChannelInfo] = {}
     for col, lbl, units, group, desc in _BASE:
-        out[col] = ChannelInfo(col, lbl, units, group, desc, _interpretation_for(col, group))
+        out[col] = ChannelInfo(
+            col,
+            lbl,
+            units,
+            group,
+            desc,
+            _interpretation_for(col, group),
+            plottable=col not in _TEXT_COLUMNS,
+        )
     for c in WHEEL_ORDER:
         for suffix, lbl, units, group, desc in _WHEEL_TEMPLATE:
             col = f"wheel_{c}_{suffix}"
@@ -517,13 +716,15 @@ def channel_info(column: str) -> ChannelInfo:
     info = CHANNELS.get(column)
     if info is not None:
         return info
-    # Unknown column → best-effort fallback so the UI never blows up.
+    # Unknown column → best-effort fallback so the UI never blows up. The
+    # interpretation tables are still consulted: a column that follows a
+    # known naming pattern gets that pattern's help text.
     return ChannelInfo(
         column=column,
         label=column,
         units="",
         group="Other",
-        interpretation=_INTERP_BY_GROUP.get("Other", ""),
+        interpretation=_interpretation_for(column, "Other"),
     )
 
 
@@ -531,12 +732,17 @@ def channels_by_group(columns: list[str] | None = None) -> dict[str, list[Channe
     """Group known channels by ``group`` for tree-style channel browsers.
 
     If ``columns`` is given, restrict the listing to those (handy after
-    inspecting a real DataFrame's ``df.columns``).
+    inspecting a real DataFrame's ``df.columns``); every one of them is
+    returned. Without ``columns`` the whole registry is listed as a
+    channel browser needs it: only the channels a chart can draw
+    (``plottable``), not the text columns.
     """
-    cols = columns if columns is not None else list(CHANNELS)
+    if columns is not None:
+        infos = [channel_info(col) for col in columns]
+    else:
+        infos = [info for info in CHANNELS.values() if info.plottable]
     groups: dict[str, list[ChannelInfo]] = {}
-    for col in cols:
-        info = channel_info(col)
+    for info in infos:
         groups.setdefault(info.group, []).append(info)
     for items in groups.values():
         items.sort(key=lambda i: i.label)

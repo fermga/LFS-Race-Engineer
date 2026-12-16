@@ -224,7 +224,7 @@ def _num(df: pd.DataFrame, col: str) -> np.ndarray:
 
 
 def _add_car_frame(df: pd.DataFrame) -> None:
-    """Add the car-frame acceleration and velocity channels.
+    """Add the car-frame acceleration, velocity and rotation-rate channels.
 
     OutSim ``Accel`` and ``Vel`` are world-frame vectors, so ``accel_x``
     is *not* the longitudinal acceleration: it is the component along the
@@ -232,6 +232,17 @@ def _add_car_frame(df: pd.DataFrame) -> None:
 
     * ``accel_long_mps2`` / ``vel_long_mps`` — along the nose (+ forwards),
     * ``accel_lat_mps2`` / ``vel_lat_mps`` — across the car (+ to the right).
+
+    ``AngVel`` is a world-frame vector too (on a real lap ``ang_vel_x``
+    has a correlation of 0.15 with the pitch rate, the rotated component
+    0.9995). Its components along the nose and across the car are
+
+    * ``roll_rate_rads`` — about the car's longitudinal axis (+ = right
+      side going down, the sense in which ``roll`` grows),
+    * ``pitch_rate_rads`` — about its lateral axis (+ = nose going up,
+      the sense in which ``pitch`` grows).
+
+    The vertical component, ``ang_vel_z``, is the yaw rate as it is.
 
     Rows without a heading come out as NaN; without a ``heading`` column
     nothing is added and the channels that depend on these are skipped.
@@ -247,6 +258,10 @@ def _add_car_frame(df: pd.DataFrame) -> None:
         v_long, v_lat = world_to_car(_num(df, "vel_x"), _num(df, "vel_y"), heading)
         df["vel_long_mps"] = v_long
         df["vel_lat_mps"] = v_lat
+    if _has(df, "ang_vel_x", "ang_vel_y"):
+        roll_rate, pitch_rate = world_to_car(_num(df, "ang_vel_x"), _num(df, "ang_vel_y"), heading)
+        df["roll_rate_rads"] = roll_rate
+        df["pitch_rate_rads"] = pitch_rate
 
 
 def _add_ground_speed(df: pd.DataFrame) -> None:
@@ -834,7 +849,7 @@ def _add_combined_channels(
       ``understeer_index`` (yaw-rate based).
     * ``wheel_<c>_lockup`` — boolean: braking with deeply negative slip
       ratio at that wheel (``brake > 0.1`` and ``slip_ratio < −0.3``).
-      Per-wheel ABS-event detector independent of any tyre radius.
+      Per-wheel lock-up detector independent of any tyre radius.
     * ``brake_power_w`` — instantaneous mechanical brake power
       ``|F_long_total| · ground speed`` while braking. Integrates per
       lap to a reliable brake-heat / brake-pad-wear proxy.

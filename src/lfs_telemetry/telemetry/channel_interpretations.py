@@ -366,26 +366,42 @@ _INTERP_BY_COLUMN: dict[str, str] = {
     ),
     "fuel": (
         "Fuel level as a fraction of tank capacity (0..1) from "
-        "OutGauge. The slope is the instantaneous consumption rate; "
-        "the FuelTracker module turns it into laps-remaining and pit "
-        "windows. A sudden drop is usually a refuel event."
+        "OutGauge. The downward slope is the instantaneous "
+        "consumption rate; the FuelTracker module turns it into "
+        "laps-remaining and pit windows. A sudden rise is a refuel "
+        "at a pit stop."
     ),
     "eng_temp_c": (
-        "Coolant temperature (°C) from OutGauge. Steady creep above "
-        "the normal band signals blocked radiator vents, body damage, "
-        "or persistent over-revving. Most LFS engines tolerate up to "
-        "~110 °C before power loss; sustained higher figures shorten "
-        "engine life."
+        "OutGauge ‘EngTemp’ field (°C). LFS does not simulate coolant "
+        "temperature and always sends 0, so this channel carries no "
+        "information; it is kept because it is part of the capture "
+        "format."
     ),
     "oil_temp_c": (
-        "Oil temperature (°C). It reacts slower than coolant and is "
-        "the better proxy for long-term thermal stress. Healthy race "
-        "range is roughly 90–125 °C depending on the car."
+        "OutGauge ‘OilTemp’ field (°C). LFS does not simulate oil "
+        "temperature and always sends 0, so this channel carries no "
+        "information."
     ),
     "oil_pressure_bar": (
-        "Engine oil pressure (bar). Drops under high lateral g "
-        "indicate oil starvation (oil sloshing away from the pickup); "
-        "persistently low pressure suggests a hot, thin oil or wear."
+        "OutGauge ‘OilPressure’ field (bar). LFS does not simulate oil "
+        "pressure and always sends 0, so this channel carries no "
+        "information."
+    ),
+    "gear": (
+        "Gear byte exactly as OutGauge sends it: 0 = reverse, 1 = "
+        "neutral, 2 = first gear, and so on. Use gear_lfs (−1 = R, "
+        "0 = N, 1 = first) for plots and comparisons."
+    ),
+    "engine_ang_vel_rads": (
+        "Engine angular velocity (rad/s) from OutSim; rpm × 2π / 60. "
+        "The same information as rpm, at the full OutSim rate and "
+        "without the smoothing of the dashboard needle."
+    ),
+    "max_torque_at_vel_nm": (
+        "Torque (N·m) the engine would deliver at full throttle at "
+        "its current speed, from OutSim. Traced over a run through "
+        "the gears it draws the engine's torque curve; multiply by "
+        "engine_ang_vel_rads for the power available."
     ),
     "turbo_bar": (
         "Turbo boost pressure (bar) above atmospheric. A flat trace "
@@ -416,11 +432,15 @@ _INTERP_BY_COLUMN: dict[str, str] = {
         "clutch slipping (used deliberately to manage wheelspin)."
     ),
     "input_steer": (
-        "Steering wheel angle (rad), positive = left. Smooth, "
-        "single-arc traces indicate well-judged corner entry; a "
-        "‘sawtooth’ pattern of small reversals shows over-correction "
-        "or a nervous chassis. The peak amplitude tied to corner "
-        "radius hints at understeer/oversteer balance."
+        "Steering input (rad), positive = left, expressed as the "
+        "steer angle of the road wheels: it follows the mean of the "
+        "two front wheel_steer channels and its maximum is the car's "
+        "steering lock (20° on the FBM, 30° on the XFG), not the "
+        "angle of the steering wheel in your hands. Smooth, single-arc "
+        "traces indicate well-judged corner entry; a ‘sawtooth’ "
+        "pattern of small reversals shows over-correction or a "
+        "nervous chassis. The peak amplitude tied to corner radius "
+        "hints at understeer/oversteer balance."
     ),
     "steer_torque_nm": (
         "Steering torque acting on the front wheels (N·m), as OutSim "
@@ -482,53 +502,88 @@ _INTERP_BY_COLUMN: dict[str, str] = {
         "spin."
     ),
     "accel_z": (
-        "Vertical acceleration (m/s²). Spikes are bumps, curb hits, "
-        "or landings after a crest. Sustained values above 1 g "
-        "compression indicate a heavy aero load or a steep "
-        "compression."
+        "Vertical acceleration (m/s², + up) in world axes. It is the "
+        "acceleration of the car's motion: gravity is not included, "
+        "so it hovers around 0 on a smooth, flat road. Spikes are "
+        "bumps, curb hits, or landings after a crest; sustained "
+        "positive values mark a compression (dip), negative ones a "
+        "crest."
     ),
     "ang_vel_z": (
         "Yaw rate (rad/s) about the vertical axis — how fast the car "
-        "rotates in plan view. The pure-geometry expectation is "
+        "rotates in plan view; positive = anticlockwise seen from "
+        "above, i.e. turning left. The pure-geometry expectation is "
         "v / R (speed ÷ corner radius); see understeer_index for the "
         "deviation."
     ),
     "ang_vel_x": (
-        "Roll rate (rad/s) about the longitudinal axis. Big spikes "
-        "in fast direction changes (chicanes) indicate soft anti-roll "
-        "bars or springs and slow weight transfer."
+        "World-frame X component of the angular velocity vector "
+        "(rad/s), exactly as OutSim sends it. X points east on the "
+        "map whatever way the car faces, so this is neither the roll "
+        "rate nor the pitch rate: it is a heading-dependent mix of "
+        "both. Plot roll_rate_rads and pitch_rate_rads instead."
     ),
     "ang_vel_y": (
-        "Pitch rate (rad/s) about the lateral axis. Positive pulses "
-        "under braking (nose-dive), negative under throttle "
-        "(squat). Magnitude scales with brake/throttle force divided "
-        "by front/rear suspension stiffness."
+        "World-frame Y component of the angular velocity vector "
+        "(rad/s), exactly as OutSim sends it. Y points north on the "
+        "map whatever way the car faces, so this is neither the roll "
+        "rate nor the pitch rate. Plot roll_rate_rads and "
+        "pitch_rate_rads instead."
+    ),
+    "roll_rate_rads": (
+        "Roll rate (rad/s) about the car's longitudinal axis: the "
+        "OutSim angular velocity projected on the nose. Positive = "
+        "the right side is going down (the car is rolling to its "
+        "right, as on entry to a left-hander). Big spikes in fast "
+        "direction changes (chicanes) indicate soft anti-roll bars or "
+        "springs and slow weight transfer."
+    ),
+    "pitch_rate_rads": (
+        "Pitch rate (rad/s) about the car's lateral axis: the OutSim "
+        "angular velocity projected across the car. Positive = the "
+        "nose is rising. Negative pulses when the brakes go on "
+        "(nose-dive), positive ones under throttle (squat). The "
+        "magnitude scales with brake/throttle force divided by "
+        "front/rear suspension stiffness; it also follows the road "
+        "over crests and dips."
     ),
     "pitch": (
-        "Chassis pitch angle (rad). Positive in braking (nose down), "
-        "negative under acceleration. Excessive pitch hurts "
-        "aerodynamic platform and changes mechanical grip balance."
+        "Chassis pitch angle (rad) in world axes, positive = nose up. "
+        "It is an absolute attitude: it contains the gradient of the "
+        "road (uphill reads positive) on top of brake dive (negative) "
+        "and power squat (positive), so on a hilly track most of the "
+        "trace is the road. For the body's own movement use "
+        "rake_compression_m or chassis_pitch_per_long_g_rad_per_g."
     ),
     "roll": (
-        "Chassis roll angle (rad). Large roll in steady-state corners "
-        "points to soft springs or insufficient ARB; very stiff cars "
-        "will show almost flat traces but can skip on curbs."
+        "Chassis roll angle (rad) in world axes, positive = right "
+        "side down. It is an absolute attitude: it contains the "
+        "banking of the road on top of the body roll (a left-hander "
+        "rolls the body to the right: positive). For the body's own "
+        "roll on its suspension use chassis_roll_per_lat_g_rad_per_g "
+        "or the four susp_deflect channels."
     ),
     "heading": (
-        "Chassis yaw (heading) angle in world frame (rad). Mostly "
-        "useful when overlaid on the track map; not very informative "
-        "as a time-series trace by itself."
+        "Direction the car's nose points to in the world frame (rad): "
+        "measured anticlockwise seen from above, 0 = along world +Y "
+        "(north on the LFS map), wrapping at ±π. Mostly useful when "
+        "overlaid on the track map; not very informative as a "
+        "time-series trace by itself."
     ),
-    # -------- Lap / track distance (InSim + derived) --------
+    # -------- Lap / track distance (OutSim distance fields) --------
     "current_lap_dist_m": (
-        "Distance travelled since the start/finish line (m). Resets "
-        "to 0 each lap. Use it as an x-axis to align corners between "
-        "laps for direct comparison."
+        "Distance the car has travelled since it crossed the "
+        "start/finish line (m), from OutSim. It depends on the line "
+        "driven (a wide line makes a longer lap) and it stays at 0 "
+        "for the whole first lap of a race started from the grid. To "
+        "align corners between laps prefer indexed_distance_m."
     ),
     "indexed_distance_m": (
-        "Distance along the racing-line index (m); does not reset at "
-        "the line. Preferred for season-long datasets that span "
-        "multiple stints."
+        "Position of the car along the track's own ruler (m), from "
+        "OutSim: the same point of the track always reads the same "
+        "value whatever line was driven. It wraps back to 0 once per "
+        "lap, close to the start/finish line, and is valid from the "
+        "first lap. The preferred x-axis to compare laps."
     ),
     # -------- Derived chassis dynamics --------
     "yaw_rate_rads": (
@@ -652,9 +707,30 @@ _INTERP_BY_COLUMN: dict[str, str] = {
         "not compare laps by it."
     ),
     "steer_rate_rads": (
-        "Steering angular velocity (rad/s). High peaks are abrupt "
-        "corrections; pros usually keep peak rates below ~4 rad/s in "
-        "fast corners."
+        "Rate of change of the steering input (rad/s at the road "
+        "wheels, i.e. the steering-wheel speed divided by the "
+        "steering ratio). High peaks are abrupt corrections; a smooth "
+        "driver shows low, rounded peaks at turn-in."
+    ),
+    "throttle_rate_per_s": (
+        "How fast the throttle pedal is moving (pedal travel per "
+        "second): positive while it is being applied, negative while "
+        "lifting. 1/s means the whole travel in one second; sharp "
+        "positive spikes at corner exit are the stabs that break "
+        "traction."
+    ),
+    "brake_rate_per_s": (
+        "How fast the brake pedal is moving (pedal travel per "
+        "second): positive while pressure builds, negative on "
+        "release. The release rate into the corner is the signature "
+        "of trail braking: slow and steady is what keeps the front "
+        "loaded."
+    ),
+    "overlap_brake_throttle": (
+        "1 while both pedals are pressed more than 5 % at the same "
+        "time: left-foot braking, or a lazy foot. Deliberate on some "
+        "cars to settle the rear; otherwise it wastes fuel and "
+        "brakes."
     ),
     "steer_reversal_rate_hz": (
         "Steering reversals per second, counted over the last second. "
@@ -759,15 +835,21 @@ _INTERP_BY_COLUMN: dict[str, str] = {
         "for power-and-brake analysis on undulating tracks."
     ),
     "velocity_heading_rad": (
-        "Direction of the velocity vector in the world frame (rad). "
-        "Combined with the chassis heading it produces beta and "
-        "yaw_misalign."
+        "Course of the car (rad): the direction of its velocity "
+        "vector in the world frame, atan2(vel_y, vel_x), i.e. "
+        "anticlockwise from world +X (note that heading is measured "
+        "from +Y). Blank below 1 m/s. Compared with the track "
+        "direction it gives yaw_misalign_rad; for the car's own slip "
+        "angle see beta_deg."
     ),
     "yaw_misalign_rad": (
-        "Chassis-heading minus velocity-heading (rad). A practical "
-        "proxy for the vehicle slip angle on track; positive while "
-        "the rear is stepping out in a right-hander, negative in a "
-        "left-hander."
+        "Direction of travel minus the direction of the track at the "
+        "nearest centreline node (rad), wrapped to ±π. Positive = the "
+        "car is moving towards the left of the track's direction, "
+        "negative = towards the right; it swings through zero as you "
+        "cross from one side of the road to the other between entry, "
+        "apex and exit. It describes the line, not the attitude of "
+        "the car: the body slip angle is beta_deg."
     ),
     # -------- Track geometry (racing_lines/<TRACK>_racing.csv) --------
     "track_node": (
@@ -781,9 +863,11 @@ _INTERP_BY_COLUMN: dict[str, str] = {
     ),
     "track_z_m": "Track elevation at the current racing-line node (m).",
     "track_heading_rad": (
-        "Tangent heading of the racing line at this node (rad). The "
-        "difference between chassis heading and this is essentially "
-        "the car’s slip angle relative to the ideal line."
+        "Direction of the track centreline at this node (rad), "
+        "measured anticlockwise from world +X like "
+        "velocity_heading_rad (the car's heading channel is measured "
+        "from +Y instead). yaw_misalign_rad is the direction of "
+        "travel relative to it."
     ),
     "track_curvature_1_per_m": (
         "Signed racing-line curvature κ (1/m); + = left-hander, − = "
@@ -802,23 +886,10 @@ _INTERP_BY_COLUMN: dict[str, str] = {
     "track_width_m": (
         "Width of the AI drive corridor (m) at this node — the usable racing surface."
     ),
-    "drive_left_local": (
-        "Distance from racing line to the left edge of the AI drive "
-        "corridor (≤0). Use it together with track_offset_m to see "
-        "how close to the edge you are."
-    ),
-    "drive_right_local": (
-        "Distance from racing line to the right edge of the AI drive corridor (≥0)."
-    ),
-    "limit_left_local": (
-        "Distance to the hard left limit (asphalt edge) (≤0). "
-        "Crossing this is officially ‘off-track’."
-    ),
-    "limit_right_local": ("Distance to the hard right limit (asphalt edge) (≥0)."),
     "track_offset_m": (
-        "Lateral offset (m) of the car from the racing line "
-        "(centre-line). Compare with the drive/limit channels to see "
-        "if you are clipping the apex, running wide or going off."
+        "Lateral offset (m) of the car from the track centre-line. "
+        "Compare it with track_width_m to see if you are clipping the "
+        "apex, running wide or going off."
     ),
     "segment_kind": (
         "Categorical tag for the current track segment: straight | "
@@ -853,6 +924,23 @@ _INTERP_BY_COLUMN: dict[str, str] = {
     "dl_shift_light": (
         "Shift-light trigger (engine near its optimum upshift RPM). "
         "Use as a coaching aid against the rpm trace."
+    ),
+    "dash_lights": (
+        "OutGauge DashLights bit mask: the lamps this car's dashboard "
+        "is fitted with. It is constant for a car and says nothing "
+        "about the lap; the dl_* channels are decoded from "
+        "show_lights."
+    ),
+    "show_lights": (
+        "OutGauge ShowLights bit mask: the lamps that are lit right "
+        "now (same DL_x bits as dash_lights). The dl_* channels are "
+        "its individual bits."
+    ),
+    # -------- Session context (InSim) --------
+    "ctx_wind": (
+        "Wind setting of the session from InSim: 0 = off, 1 = weak, "
+        "2 = strong. It is a setting, not a measured wind speed; LFS "
+        "does not report the wind's speed or direction."
     ),
     "dl_oil_warn": "Oil warning (low pressure or high temperature).",
     "dl_battery_warn": "Battery / alternator warning.",
@@ -985,10 +1073,11 @@ _INTERP_BY_SUFFIX: tuple[tuple[str, str], ...] = (
     (
         "_steer_rad",
         (
-            "Steered angle of this road wheel (rad). Differs from the "
-            "steering-wheel angle by the steering ratio and the "
-            "Ackermann geometry (inner wheel steers more than outer in "
-            "a tight corner)."
+            "Steered angle of this road wheel (rad), positive = left, "
+            "including toe and Ackermann geometry (the inner wheel "
+            "steers more than the outer in a tight corner). input_steer "
+            "is the mean demand for the two front wheels; the rear "
+            "wheels only show their static toe."
         ),
     ),
     (
@@ -1033,17 +1122,25 @@ _INTERP_BY_PATTERN: tuple[tuple[str, str], ...] = (
 )
 _INTERP_BY_GROUP: dict[str, str] = {
     "Vehicle": (
-        "Basic car state — speed, position, lap times. Sourced from "
-        "the OutGauge UDP stream that LFS emits."
+        "Basic car state: the speedometer reading from OutGauge and "
+        "the true ground speed from OutSim."
     ),
-    "Engine": ("Powertrain channels: RPM, gear, fuel and engine/oil temperatures from OutGauge."),
+    "Engine": (
+        "Powertrain channels: RPM, gear, fuel and turbo from OutGauge, "
+        "engine speed and available torque from OutSim. The engine and "
+        "oil temperature and oil pressure fields exist but LFS leaves "
+        "them at 0."
+    ),
     "Driver": (
         "Driver inputs: throttle, brake, clutch, handbrake, steering "
         "and FFB torque. The cleanest indicator of driving style."
     ),
     "Chassis": (
-        "OutSim chassis dynamics: 3-axis acceleration (m/s²), "
-        "3-axis angular velocity (rad/s) and Euler attitude angles."
+        "OutSim chassis dynamics: acceleration (m/s²), velocity, "
+        "angular velocity (rad/s) and attitude angles. OutSim sends "
+        "the vectors in world axes (X east, Y north, Z up); the "
+        "longitudinal / lateral channels are those vectors rotated by "
+        "the heading."
     ),
     "Suspension": (
         "Per-corner suspension state: travel, vertical load, damper "
@@ -1062,17 +1159,28 @@ _INTERP_BY_GROUP: dict[str, str] = {
         "channels — understeer index, weight transfers, friction "
         "utilisation, etc."
     ),
-    "Lap": ("Lap-relative distances and indices used to align traces between laps."),
+    "Lap": ("Time and lap-relative distances used as x-axis and to align traces between laps."),
     "Track": (
         "Static track geometry sampled at the current racing-line "
         "node: curvature, radius, slope, width and the lateral "
         "offset of the car within the corridor."
     ),
-    "Context": ("Session context: car, track, weather, wind. Used to filter and group captures."),
+    "Context": (
+        "Session context recorded with each sample: car, track, "
+        "weather and wind settings, and what InSim last reported for "
+        "the viewed car (laps, splits, penalties). Used to filter and "
+        "group captures rather than to plot."
+    ),
 }
 
 
 def _interpretation_for(column: str, group: str) -> str:
+    """English "how to read it" text for a column.
+
+    Resolution order: exact column name, per-wheel suffix, derived-name
+    prefix, group fallback, empty string. Every key of these tables must
+    match at least one registered channel (see tests/test_channel_registry.py).
+    """
     if column in _INTERP_BY_COLUMN:
         return _INTERP_BY_COLUMN[column]
     for suffix, text in _INTERP_BY_SUFFIX:

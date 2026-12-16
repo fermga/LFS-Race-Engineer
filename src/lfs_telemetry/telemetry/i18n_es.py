@@ -29,23 +29,41 @@ _GROUP_ES_FALLBACK: dict[str, str] = {
     "Track": "Circuito",
     "Aids": "Ayudas",
     "Context": "Contexto",
+    "Lap": "Vuelta",
+    "Other": "Otros",
 }
 _LABEL_ES_FALLBACK: dict[str, str] = {
+    # --- Lap ---
+    "Time": "Tiempo",
+    "Lap distance (driven)": "Distancia de vuelta (recorrida)",
+    "Track position": "Posición en pista",
     # --- Vehicle / Engine ---
     "Speed": "Velocidad",
     "Ground speed": "Velocidad sobre el suelo",
     "RPM": "RPM",
     "Gear": "Marcha",
+    "Gear (raw)": "Marcha (bruta)",
+    "Gear label": "Marcha (texto)",
     "Fuel": "Combustible",
     "Turbo": "Turbo",
+    "Engine temp": "Temp. motor",
+    "Oil temp": "Temp. aceite",
+    "Oil pressure": "Presión de aceite",
+    "Engine speed (OutSim)": "Régimen motor (OutSim)",
+    "Max torque at revs": "Par máx. al régimen",
     # --- Driver inputs ---
     "Throttle": "Acelerador",
     "Brake": "Freno",
     "Clutch": "Embrague",
+    "Throttle (OutSim)": "Acelerador (OutSim)",
+    "Brake (OutSim)": "Freno (OutSim)",
+    "Clutch (OutSim)": "Embrague (OutSim)",
     "Steer (raw)": "Dirección (bruta)",
     "Handbrake": "Freno de mano",
     "Steer Torque": "Par de dirección",
     # --- Chassis ---
+    "Ang. vel. X (world)": "Vel. angular X (mundo)",
+    "Ang. vel. Y (world)": "Vel. angular Y (mundo)",
     "Roll rate": "Tasa de balanceo",
     "Pitch rate": "Tasa de cabeceo",
     "Yaw rate": "Tasa de guiñada",
@@ -82,8 +100,23 @@ _LABEL_ES_FALLBACK: dict[str, str] = {
     "FFB load": "Carga FFB",
     "Steer rate": "Velocidad de dirección",
     "Steer reversals": "Inversiones de dirección",
+    "Throttle rate": "Velocidad del acelerador",
+    "Brake rate": "Velocidad del freno",
+    "Brake/throttle overlap": "Solape freno/acelerador",
+    "g-force total": "Fuerza g total",
+    "Front compression": "Compresión delantera",
+    "Rear compression": "Compresión trasera",
+    "Rake (Δ compression)": "Rake (Δ compresión)",
+    "Slip balance (F−R)": "Balance de deriva (D−T)",
+    "Brake power": "Potencia de frenada",
+    "Throttle reversals": "Inversiones del acelerador",
+    "Coasting": "Rodadura libre",
+    "Trail-brake intensity": "Intensidad de trail-braking",
+    "Roll compliance": "Flexibilidad al balanceo",
+    "Pitch compliance": "Flexibilidad al cabeceo",
     "Long. accel (road)": "Acel. long. (pista)",
-    "Yaw misalignment": "Desalineación de guiñada",
+    "Course": "Rumbo de marcha",
+    "Course vs track": "Rumbo frente a la pista",
     # --- Track ---
     "Track node": "Nodo de pista",
     "Track s": "Distancia de pista",
@@ -95,7 +128,10 @@ _LABEL_ES_FALLBACK: dict[str, str] = {
     "Track width": "Ancho de pista",
     "Lateral offset": "Offset lateral",
     "Segment id": "ID de segmento",
+    "Segment kind": "Tipo de segmento",
     # --- Aids ---
+    "Dash lights (fitted)": "Testigos (existentes)",
+    "Dash lights (lit)": "Testigos (encendidos)",
     "TC lamp": "Testigo TC",
     "ABS lamp": "Testigo ABS",
     "Handbrake on": "Freno de mano puesto",
@@ -107,7 +143,31 @@ _LABEL_ES_FALLBACK: dict[str, str] = {
     "Full beam": "Luces largas",
     "Shift light": "Luz de cambio",
     # --- Context ---
+    "Car": "Coche",
+    "OutGauge flags": "Flags de OutGauge",
+    "OutGauge PLID": "PLID de OutGauge",
+    "Track": "Circuito",
+    "Weather": "Clima",
     "Wind": "Viento",
+    "Viewed PLID": "PLID observado",
+    "Viewed car": "Coche observado",
+    "Session type": "Tipo de sesión",
+    "Race laps (code)": "Vueltas de carrera (código)",
+    "Qualifying length": "Duración de la clasificación",
+    "LFS version": "Versión de LFS",
+    "Laps completed": "Vueltas completadas",
+    "Last lap time": "Última vuelta",
+    "Last split 1": "Último parcial 1",
+    "Last split 2": "Último parcial 2",
+    "Last split 3": "Último parcial 3",
+    "Last HLVC code": "Último HLVC (código)",
+    "Last HLVC": "Último HLVC",
+    "Last HLVC speed": "Velocidad en el último HLVC",
+    "Handicap mass": "Lastre",
+    "Intake restriction": "Restricción de admisión",
+    "Tyre compounds": "Compuestos",
+    "Object hits": "Golpes a objetos",
+    "Pit stops": "Paradas en boxes",
     # --- Suspension / Tyre (per wheel base labels) ---
     "Susp. travel": "Recorrido susp.",
     "Vert. load": "Carga vertical",
@@ -126,8 +186,18 @@ _LABEL_ES_FALLBACK: dict[str, str] = {
     "Friction use": "Uso de fricción",
     "Tyre work": "Trabajo del neum.",
     "Susp. speed": "Velocidad susp.",
+    "Lockup": "Bloqueo",
 }
 _DESCRIPTION_ES_FALLBACK: dict[str, str] = {
+    # --- Lap ---
+    "LFS clock of the sample": "Reloj de LFS de la muestra",
+    "Distance the car has travelled since the start/finish line": (
+        "Distancia recorrida por el coche desde la línea de meta"
+    ),
+    "Position on the track ruler; wraps to 0 once per lap": (
+        "Posición en la regla del circuito; vuelve a 0 una vez por vuelta"
+    ),
+    # --- Vehicle / Engine ---
     "Speedometer (from wheel rotation): drops under lock-up, overshoots under wheelspin": (
         "Velocímetro (según el giro de las ruedas): cae al bloquear, se dispara al patinar"
     ),
@@ -135,14 +205,58 @@ _DESCRIPTION_ES_FALLBACK: dict[str, str] = {
         "Velocidad sobre el suelo: módulo del vector velocidad de OutSim"
     ),
     "Engine speed": "Régimen del motor",
+    "Canonical LFS gear (-1=R, 0=N, 1..N=forward)": (
+        "Marcha canónica de LFS (-1=R, 0=N, 1..N=hacia delante)"
+    ),
+    "OutGauge gear byte: 0=R, 1=N, 2=1st (see gear_lfs)": (
+        "Byte de marcha de OutGauge: 0=R, 1=N, 2=1ª (ver gear_lfs)"
+    ),
+    "Gear as text: R, N, 1, 2, ...": "Marcha como texto: R, N, 1, 2, ...",
+    "Fuel level (0..1)": "Nivel de combustible (0..1)",
+    "Turbo boost": "Presión de soplado del turbo",
+    "Always 0: LFS does not simulate it": "Siempre 0: LFS no lo simula",
+    "Engine angular velocity (rpm × 2π/60)": "Velocidad angular del motor (rpm × 2π/60)",
+    "Engine torque available at full throttle at the current revs": (
+        "Par motor disponible a fondo al régimen actual"
+    ),
+    # --- Driver inputs ---
     "Throttle pedal (0..1)": "Pedal de acelerador (0..1)",
     "Brake pedal (0..1)": "Pedal de freno (0..1)",
-    "Steering wheel angle": "Ángulo del volante",
+    "Clutch pedal (0..1)": "Pedal de embrague (0..1)",
+    "Throttle input from OutSim (0..1)": "Acelerador según OutSim (0..1)",
+    "Brake input from OutSim (0..1)": "Freno según OutSim (0..1)",
+    "Clutch input from OutSim (0..1)": "Embrague según OutSim (0..1)",
+    "Steering input as road-wheel angle (+ = left); not the steering-wheel angle": (
+        "Dirección como ángulo de las ruedas (+ = izquierda); no es el ángulo del volante"
+    ),
+    "Handbrake input (0..1)": "Freno de mano (0..1)",
     "Steering torque on the front wheels (LFS force feedback is proportional to it)": (
         "Par de dirección en las ruedas delanteras (el force feedback de LFS es proporcional)"
     ),
-    "|steer torque| / reference (car's, else this lap's 99.5th percentile)": (
-        "|par de dirección| / referencia (la del coche; si no, el percentil 99,5 de esta vuelta)"
+    # --- Chassis ---
+    "World X (east) component of the angular velocity; not a roll or pitch rate": (
+        "Componente X del mundo (este) de la velocidad angular; no es balanceo ni cabeceo"
+    ),
+    "World Y (north) component of the angular velocity; not a roll or pitch rate": (
+        "Componente Y del mundo (norte) de la velocidad angular; no es balanceo ni cabeceo"
+    ),
+    "+ = anticlockwise from above (turning left)": (
+        "+ = antihorario visto desde arriba (girando a la izquierda)"
+    ),
+    "Car frame: rotation about the car's nose (+ = right side going down)": (
+        "Ejes del coche: giro en torno al eje longitudinal (+ = baja el lado derecho)"
+    ),
+    "Car frame: rotation about the car's lateral axis (+ = nose going up)": (
+        "Ejes del coche: giro en torno al eje transversal (+ = sube el morro)"
+    ),
+    "Anticlockwise from above; 0 = nose along world +Y": (
+        "Antihorario visto desde arriba; 0 = morro hacia +Y del mundo"
+    ),
+    "+ = nose up; includes the road gradient": (
+        "+ = morro arriba; incluye la pendiente de la pista"
+    ),
+    "+ = right side down; includes the road banking": (
+        "+ = lado derecho abajo; incluye el peralte de la pista"
     ),
     "World X (east) component; not the car's longitudinal axis": (
         "Componente X del mundo (este); no es el eje longitudinal del coche"
@@ -150,18 +264,27 @@ _DESCRIPTION_ES_FALLBACK: dict[str, str] = {
     "World Y (north) component; not the car's lateral axis": (
         "Componente Y del mundo (norte); no es el eje lateral del coche"
     ),
+    "World Z, + = up (gravity not included)": "Z del mundo, + = arriba (sin la gravedad)",
     "Car frame: +forward, -brake": "Ejes del coche: +adelante, -frenada",
     "Car frame: +right": "Ejes del coche: +derecha",
     "World X (east) velocity": "Velocidad en X del mundo (este)",
     "World Y (north) velocity": "Velocidad en Y del mundo (norte)",
+    "World Z (up) velocity": "Velocidad en Z del mundo (arriba)",
     "Car frame: +forward": "Ejes del coche: +adelante",
     "Car frame: +right (sideways motion)": "Ejes del coche: +derecha (movimiento lateral)",
-    "atan2(v_lat, v_long); + = moving towards the car's right; NaN below 2 m/s": (
-        "atan2(v_lat, v_long); + = el coche se desplaza hacia su derecha; NaN por debajo de 2 m/s"
+    "World X (east) position": "Posición en X del mundo (este)",
+    "World Y (north) position": "Posición en Y del mundo (norte)",
+    "World Z (up) position": "Posición en Z del mundo (arriba)",
+    # --- Derived ---
+    "Body yaw rate (z)": "Tasa de guiñada de la carrocería (z)",
+    "Neutral-steer yaw rate from steered angle": (
+        "Tasa de guiñada de coche neutro según el ángulo de dirección"
     ),
-    "Fuel level (0..1)": "Nivel de combustible (0..1)",
     "Missing share of the neutral-steer yaw rate: + understeer, − oversteer": (
         "Parte que falta de la guiñada de coche neutro: + subviraje, − sobreviraje"
+    ),
+    "atan2(v_lat, v_long); + = moving towards the car's right; NaN below 2 m/s": (
+        "atan2(v_lat, v_long); + = el coche se desplaza hacia su derecha; NaN por debajo de 2 m/s"
     ),
     "Load moved front → rear, from the wheel loads (+accel, −brake)": (
         "Carga que pasa de delante a atrás, según las cargas por rueda (+acel., −frenada)"
@@ -175,11 +298,45 @@ _DESCRIPTION_ES_FALLBACK: dict[str, str] = {
     "Load moved right → left, rigid-body estimate m·a_lat·h/track": (
         "Carga que pasa de derecha a izquierda, estimación de sólido rígido m·a_lat·h/vía"
     ),
+    "Sum of vertical loads": "Suma de las cargas verticales",
+    "Front axle share of the total load": "Parte de la carga total en el eje delantero",
+    "Left side share of the total load": "Parte de la carga total en el lado izquierdo",
+    "FL + RR share of the total load (cross weight)": (
+        "Parte de la carga total en FL + RR (peso cruzado)"
+    ),
+    "Real, when braking": "Real, al frenar",
+    "|steer torque| / reference (car's, else this lap's 99.5th percentile)": (
+        "|par de dirección| / referencia (la del coche; si no, el percentil 99,5 de esta vuelta)"
+    ),
+    "d(input_steer)/dt": "d(input_steer)/dt",
     "Steering direction changes of at least 0.5° (road wheels) per second": (
         "Cambios de sentido de la dirección de al menos 0,5° (en rueda) por segundo"
     ),
+    "d(throttle)/dt": "d(throttle)/dt",
+    "d(brake)/dt": "d(brake)/dt",
+    "throttle>0.05 ∧ brake>0.05 at the same time": "throttle>0,05 ∧ brake>0,05 a la vez",
+    "sqrt(a_long²+a_lat²)/g; friction-circle headline magnitude": (
+        "sqrt(a_long²+a_lat²)/g; magnitud titular del círculo de fricción"
+    ),
+    "Mean front-axle suspension compression": "Compresión media de la suspensión delantera",
+    "Mean rear-axle suspension compression": "Compresión media de la suspensión trasera",
+    "Front − rear axle compression; +ve = nose-down": (
+        "Compresión delantera − trasera; positivo = morro abajo"
+    ),
+    "mean|α_front|−mean|α_rear|; +ve=understeer": (
+        "media|α_delante|−media|α_detrás|; positivo = subviraje"
+    ),
+    "|F_long_total|·ground speed while braking; brake-heat proxy": (
+        "|F_long_total|·velocidad sobre el suelo al frenar; indicador del calor de frenos"
+    ),
     "Throttle direction changes of at least 2 % of travel per second": (
         "Cambios de sentido del acelerador de al menos un 2 % de recorrido por segundo"
+    ),
+    "throttle<0.05 ∧ brake<0.05 ∧ ground speed>3 m/s": (
+        "throttle<0,05 ∧ brake<0,05 ∧ velocidad sobre el suelo>3 m/s"
+    ),
+    "brake × |input_steer|; combined corner-entry load": (
+        "brake × |input_steer|; carga combinada en la entrada a curva"
     ),
     "Suspension roll per g of lateral acceleration (+ = rolls away from the corner)": (
         "Balanceo de suspensión por g de aceleración lateral (+ = hacia el exterior de la curva)"
@@ -187,10 +344,106 @@ _DESCRIPTION_ES_FALLBACK: dict[str, str] = {
     "Suspension pitch per g of longitudinal acceleration (+ = dive / squat)": (
         "Cabeceo de suspensión por g de aceleración longitudinal (+ = hundimiento / squat)"
     ),
+    "Long. accel with road-grade gravity removed (+engine, -brake)": (
+        "Acel. long. sin la gravedad de la pendiente (+motor, -freno)"
+    ),
+    "Direction of travel, atan2(vel_y, vel_x): anticlockwise from world +X": (
+        "Dirección de marcha, atan2(vel_y, vel_x): antihorario desde +X del mundo"
+    ),
+    "Direction of travel minus track direction (+ = heading to the track's left)": (
+        "Dirección de marcha menos dirección de la pista (+ = hacia la izquierda de la pista)"
+    ),
+    # --- Track ---
+    "Nearest centerline node index": "Índice del nodo más cercano del eje de pista",
+    "Arc length along centerline": "Longitud de arco a lo largo del eje de pista",
+    "Centerline Z at this s": "Z del eje de pista en este punto",
+    "Centerline tangent heading": "Dirección de la tangente al eje de pista",
+    "+left, -right": "+izquierda, -derecha",
+    "1/|curvature|, capped": "1/|curvatura|, acotado",
+    "100·dz/ds along centerline": "100·dz/ds a lo largo del eje de pista",
+    "drive_right - drive_left at node": "drive_right - drive_left en el nodo",
+    "Perp. distance to centerline": "Distancia perpendicular al eje de pista",
+    "Geometry segment index": "Índice del segmento de geometría",
+    "straight, left or right": "recta, izquierda o derecha (straight / left / right)",
+    # --- Aids ---
+    "OutGauge DashLights: lamps this dashboard has (DL_x bit mask)": (
+        "DashLights de OutGauge: testigos que tiene este salpicadero (máscara de bits DL_x)"
+    ),
+    "OutGauge ShowLights: lamps currently on (DL_x bit mask)": (
+        "ShowLights de OutGauge: testigos encendidos ahora (máscara de bits DL_x)"
+    ),
+    "Lit while traction control intervenes, and all the time when it is switched off": (
+        "Encendido mientras actúa el control de tracción, y siempre cuando está desconectado"
+    ),
+    "Lit while ABS intervenes, and all the time when it is switched off": (
+        "Encendido mientras actúa el ABS, y siempre cuando está desconectado"
+    ),
+    "Handbrake lamp lit": "Testigo del freno de mano encendido",
+    "Pit speed limiter lamp lit": "Testigo del limitador de pit encendido",
+    "Oil pressure warning lamp lit": "Testigo de presión de aceite encendido",
+    "Battery warning lamp lit": "Testigo de batería encendido",
+    "Left turn signal lit": "Intermitente izquierdo encendido",
+    "Right turn signal lit": "Intermitente derecho encendido",
+    "Full beam lamp lit": "Testigo de luces largas encendido",
+    "Shift light lit": "Luz de cambio encendida",
+    # --- Context ---
+    "Car code from OutGauge (e.g. XFG, or a mod's id)": (
+        "Código del coche según OutGauge (p. ej. XFG, o el id de un mod)"
+    ),
+    "OG_x bits: keys held, display units": "Bits OG_x: teclas pulsadas, unidades del marcador",
+    "Player id of the car OutGauge reports": "Id de jugador del coche que reporta OutGauge",
+    "Track code from InSim (e.g. BL1)": "Código del circuito según InSim (p. ej. BL1)",
+    "InSim weather index of the track (0, 1, 2...)": (
+        "Índice de clima del circuito según InSim (0, 1, 2...)"
+    ),
+    "InSim wind setting: 0 = off, 1 = weak, 2 = strong": (
+        "Ajuste de viento de InSim: 0 = sin viento, 1 = flojo, 2 = fuerte"
+    ),
+    "InSim player id of the viewed car": "Id de jugador (InSim) del coche observado",
+    "Car of the viewed player": "Coche del jugador observado",
+    "InSim RaceInProg: 0 = no race, 1 = race, 2 = qualifying": (
+        "RaceInProg de InSim: 0 = sin carrera, 1 = carrera, 2 = clasificación"
+    ),
+    "InSim RaceLaps code: 0 practice, 1-99 laps, 100-190 = 100-1000 laps, 191-238 hours": (
+        "Código RaceLaps de InSim: 0 práctica, 1-99 vueltas, 100-190 = 100-1000 vueltas,"
+        " 191-238 horas"
+    ),
+    "InSim QualMins (0 in a race)": "QualMins de InSim (0 en carrera)",
+    "LFS version reported by InSim": "Versión de LFS que reporta InSim",
+    "Laps completed by the viewed car": "Vueltas completadas por el coche observado",
+    "Last lap time from InSim": "Tiempo de la última vuelta según InSim",
+    "Last split 1 time from InSim": "Tiempo del último parcial 1 según InSim",
+    "Last split 2 time from InSim": "Tiempo del último parcial 2 según InSim",
+    "Last split 3 time from InSim": "Tiempo del último parcial 3 según InSim",
+    "Last hot-lap violation: 0 ground, 1 wall, 4 speeding, 5 out of bounds": (
+        "Última infracción HLVC: 0 suelo, 1 muro, 4 exceso de velocidad, 5 fuera de límites"
+    ),
+    "Last hot-lap violation, as text": "Última infracción HLVC, como texto",
+    "Car speed at the last hot-lap violation": "Velocidad del coche en la última infracción HLVC",
+    "Added mass handicap": "Hándicap de masa añadida",
+    "Intake restriction handicap": "Hándicap de restricción de admisión",
+    "InSim compound codes, rear-left|rear-right|front-left|front-right": (
+        "Códigos de compuesto de InSim, trasera izq.|trasera der.|delantera izq.|delantera der."
+    ),
+    "Object hits counted so far in the capture": "Golpes a objetos contados en la captura",
+    "Pit stops counted so far in the capture": "Paradas en boxes contadas en la captura",
+    # --- Suspension / Tyre (per wheel) ---
+    "Compression from unloaded": "Compresión desde la posición sin carga",
+    "Load perpendicular to the surface": "Carga perpendicular a la superficie",
+    "Longitudinal slip (+drive, -brake)": "Deslizamiento longitudinal (+tracción, -frenada)",
+    "Tangent of the tyre slip angle": "Tangente del ángulo de deriva del neumático",
     "Wheel force towards the car's right (car axes)": (
         "Fuerza de la rueda hacia la derecha del coche (ejes del coche)"
     ),
     "Wheel force forwards (car axes)": "Fuerza de la rueda hacia delante (ejes del coche)",
+    "Wheel angular velocity": "Velocidad angular de la rueda",
+    "Wheel lean relative to the road": "Inclinación de la rueda respecto al asfalto",
+    "Temperature of the air inside the tyre": "Temperatura del aire dentro del neumático",
+    "Sliding contact fraction": "Fracción de la huella que desliza",
+    "1 = the tyre touches the ground": "1 = el neumático toca el suelo",
+    "Steer angle incl. Ackermann and toe (+ left)": (
+        "Ángulo de dirección con Ackermann y convergencia (+ izquierda)"
+    ),
     "Force along the tyre's rolling direction (+drive, -brake)": (
         "Fuerza en la dirección de rodadura del neumático (+tracción, -frenada)"
     ),
@@ -201,11 +454,12 @@ _DESCRIPTION_ES_FALLBACK: dict[str, str] = {
         "Parte de la elipse de fricción de la goma en uso (μ del neumático × carga medida);"
         " NaN sin carga"
     ),
-    "Lit while traction control intervenes, and all the time when it is switched off": (
-        "Encendido mientras actúa el control de tracción, y siempre cuando está desconectado"
+    "Mech. power into tyre": "Potencia mecánica que entra en el neumático",
+    "Damper velocity (>0 bump, <0 rebound)": (
+        "Velocidad del amortiguador (>0 compresión, <0 extensión)"
     ),
-    "Lit while ABS intervenes, and all the time when it is switched off": (
-        "Encendido mientras actúa el ABS, y siempre cuando está desconectado"
+    "brake>0.1 ∧ slip_ratio<−0.3: the wheel is locking": (
+        "brake>0,1 ∧ slip_ratio<−0,3: la rueda se está bloqueando"
     ),
 }
 _INTERP_BY_COLUMN_ES: dict[str, str] = {
@@ -244,30 +498,43 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
     ),
     "fuel": (
         "Nivel de combustible como fracción de la capacidad del"
-        " depósito (0..1) desde OutGauge. La pendiente es el consumo"
-        " instantáneo; el módulo FuelTracker la convierte en vueltas"
-        " restantes y ventanas de parada. Una subida repentina suele"
-        " ser un repostaje."
+        " depósito (0..1) desde OutGauge. La pendiente de bajada es el"
+        " consumo instantáneo; el módulo FuelTracker la convierte en"
+        " vueltas restantes y ventanas de parada. Una subida repentina"
+        " es un repostaje en una parada en boxes."
     ),
     "eng_temp_c": (
-        "Temperatura del refrigerante (°C) desde OutGauge. Una"
-        " deriva sostenida por encima del rango normal indica"
-        " entradas de aire bloqueadas, daños de carrocería o exceso"
-        " de revoluciones. La mayoría de motores LFS toleran hasta"
-        " ~110 °C antes de perder potencia; cifras mayores y"
-        " sostenidas acortan la vida del motor."
+        "Campo 'EngTemp' de OutGauge (°C). LFS no simula la"
+        " temperatura del refrigerante y envía siempre 0, así que este"
+        " canal no aporta información; se conserva porque forma parte"
+        " del formato de captura."
     ),
     "oil_temp_c": (
-        "Temperatura del aceite (°C). Reacciona más lenta que el"
-        " refrigerante y es mejor indicador del estrés térmico de"
-        " largo plazo. Rango sano en carrera: aprox. 90–125 °C según"
-        " el coche."
+        "Campo 'OilTemp' de OutGauge (°C). LFS no simula la"
+        " temperatura del aceite y envía siempre 0, así que este canal"
+        " no aporta información."
     ),
     "oil_pressure_bar": (
-        "Presión de aceite del motor (bar). Caídas bajo g lateral"
-        " alto indican falta de pickup (el aceite se va al lado);"
-        " presión baja persistente sugiere aceite muy caliente o"
-        " desgaste."
+        "Campo 'OilPressure' de OutGauge (bar). LFS no simula la"
+        " presión de aceite y envía siempre 0, así que este canal no"
+        " aporta información."
+    ),
+    "gear": (
+        "Byte de marcha tal como lo envía OutGauge: 0 = marcha atrás,"
+        " 1 = punto muerto, 2 = primera, etc. Usa gear_lfs (−1 = R,"
+        " 0 = N, 1 = primera) para gráficas y comparaciones."
+    ),
+    "engine_ang_vel_rads": (
+        "Velocidad angular del motor (rad/s) desde OutSim; rpm × 2π /"
+        " 60. La misma información que rpm, a la cadencia completa de"
+        " OutSim y sin el suavizado de la aguja del cuadro."
+    ),
+    "max_torque_at_vel_nm": (
+        "Par (N·m) que entregaría el motor a fondo a su régimen"
+        " actual, desde OutSim. Trazado durante una aceleración por"
+        " todas las marchas dibuja la curva de par del motor;"
+        " multiplícalo por engine_ang_vel_rads para obtener la"
+        " potencia disponible."
     ),
     "turbo_bar": (
         "Presión de soplado del turbo (bar) sobre la atmosférica."
@@ -299,12 +566,15 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " el patinaje)."
     ),
     "input_steer": (
-        "Ángulo del volante (rad), positivo = izquierda. Trazas"
-        " suaves y en un solo arco indican entrada bien juzgada; un"
-        " patrón en 'sierra' de pequeñas inversiones muestra"
-        " corrección excesiva o un chasis nervioso. La amplitud pico"
-        " ligada al radio de curva apunta al balance de"
-        " subviraje/sobreviraje."
+        "Mando de dirección (rad), positivo = izquierda, expresado"
+        " como ángulo de giro de las ruedas: sigue a la media de los"
+        " dos canales wheel_steer delanteros y su máximo es el tope de"
+        " dirección del coche (20° en el FBM, 30° en el XFG), no el"
+        " ángulo del volante que tienes en las manos. Trazas suaves y"
+        " en un solo arco indican entrada bien juzgada; un patrón en"
+        " 'sierra' de pequeñas inversiones muestra corrección excesiva"
+        " o un chasis nervioso. La amplitud pico ligada al radio de"
+        " curva apunta al balance de subviraje/sobreviraje."
     ),
     "steer_torque_nm": (
         "Par de dirección que actúa sobre las ruedas delanteras (N·m),"
@@ -368,56 +638,93 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " indican un derrape o un trompo."
     ),
     "accel_z": (
-        "Aceleración vertical (m/s²). Los picos son baches, golpes"
-        " de piano o aterrizajes tras una cresta. Valores sostenidos"
-        " por encima de 1 g de compresión indican mucha carga aero"
-        " o una compresión pronunciada."
+        "Aceleración vertical (m/s², + arriba) en ejes del mundo. Es"
+        " la aceleración del movimiento del coche: no incluye la"
+        " gravedad, así que ronda 0 en una pista lisa y llana. Los"
+        " picos son baches, golpes de piano o aterrizajes tras una"
+        " cresta; valores positivos sostenidos marcan una compresión"
+        " (vaguada) y los negativos una cresta."
     ),
     "ang_vel_z": (
         "Tasa de guiñada (rad/s) sobre el eje vertical: con qué"
-        " rapidez gira el coche visto en planta. La expectativa pura"
-        " de geometría es v / R (velocidad ÷ radio de curva); ver"
-        " understeer_index para la desviación."
+        " rapidez gira el coche visto en planta; positiva = sentido"
+        " antihorario visto desde arriba, es decir, girando a la"
+        " izquierda. La expectativa pura de geometría es v / R"
+        " (velocidad ÷ radio de curva); ver understeer_index para la"
+        " desviación."
     ),
     "ang_vel_x": (
-        "Tasa de balanceo (rad/s) sobre el eje longitudinal. Picos"
-        " grandes en cambios rápidos de apoyo (chicanes) indican"
-        " barras estabilizadoras o muelles blandos y transferencia"
-        " lenta."
+        "Componente X, en ejes del mundo, del vector velocidad angular"
+        " (rad/s), tal como lo envía OutSim. X apunta al este del mapa"
+        " mire hacia donde mire el coche, así que no es ni la tasa de"
+        " balanceo ni la de cabeceo: es una mezcla de ambas que depende"
+        " del rumbo. Usa roll_rate_rads y pitch_rate_rads."
     ),
     "ang_vel_y": (
-        "Tasa de cabeceo (rad/s) sobre el eje lateral. Pulsos"
-        " positivos en frenada (clavada del morro), negativos en"
-        " aceleración (cuclillas). La magnitud escala con la fuerza"
-        " de freno/gas dividida por la rigidez delantera/trasera."
+        "Componente Y, en ejes del mundo, del vector velocidad angular"
+        " (rad/s), tal como lo envía OutSim. Y apunta al norte del mapa"
+        " mire hacia donde mire el coche, así que no es ni la tasa de"
+        " balanceo ni la de cabeceo. Usa roll_rate_rads y"
+        " pitch_rate_rads."
+    ),
+    "roll_rate_rads": (
+        "Tasa de balanceo (rad/s) sobre el eje longitudinal del coche:"
+        " la velocidad angular de OutSim proyectada sobre el morro."
+        " Positiva = el lado derecho baja (el coche balancea hacia su"
+        " derecha, como al entrar en una curva a izquierdas). Picos"
+        " grandes en cambios rápidos de apoyo (chicanes) indican barras"
+        " estabilizadoras o muelles blandos y transferencia lenta."
+    ),
+    "pitch_rate_rads": (
+        "Tasa de cabeceo (rad/s) sobre el eje transversal del coche: la"
+        " velocidad angular de OutSim proyectada a lo ancho del coche."
+        " Positiva = el morro sube. Pulsos negativos al pisar el freno"
+        " (clavada del morro), positivos al acelerar (cuclillas). La"
+        " magnitud escala con la fuerza de freno/gas dividida por la"
+        " rigidez delantera/trasera; también sigue a la pista en"
+        " crestas y vaguadas."
     ),
     "pitch": (
-        "Ángulo de cabeceo del chasis (rad). Positivo en frenada"
-        " (morro abajo), negativo en aceleración. El exceso de"
-        " cabeceo perjudica la plataforma aerodinámica y cambia el"
-        " balance mecánico."
+        "Ángulo de cabeceo del chasis (rad) en ejes del mundo, positivo"
+        " = morro arriba. Es una actitud absoluta: contiene la"
+        " pendiente de la pista (cuesta arriba lee positivo) además del"
+        " hundimiento en frenada (negativo) y el 'squat' al acelerar"
+        " (positivo), así que en un circuito con desnivel la mayor"
+        " parte de la traza es la pista. Para el movimiento propio de"
+        " la carrocería usa rake_compression_m o"
+        " chassis_pitch_per_long_g_rad_per_g."
     ),
     "roll": (
-        "Ángulo de balanceo del chasis (rad). Mucho roll en curvas"
-        " estables apunta a muelles blandos o ARB insuficiente;"
-        " coches muy rígidos mostrarán trazas casi planas pero"
-        " pueden saltar en los pianos."
+        "Ángulo de balanceo del chasis (rad) en ejes del mundo,"
+        " positivo = lado derecho abajo. Es una actitud absoluta:"
+        " contiene el peralte de la pista además del balanceo de la"
+        " carrocería (una curva a izquierdas la balancea a la derecha:"
+        " positivo). Para el balanceo propio de la carrocería sobre su"
+        " suspensión usa chassis_roll_per_lat_g_rad_per_g o los cuatro"
+        " canales susp_deflect."
     ),
     "heading": (
-        "Guiñada (heading) del chasis en el marco del mundo (rad)."
-        " Útil sobre todo al superponer sobre el mapa del circuito;"
+        "Dirección hacia la que apunta el morro en el marco del mundo"
+        " (rad): se mide en sentido antihorario visto desde arriba, 0"
+        " = hacia +Y del mundo (el norte del mapa de LFS), con salto en"
+        " ±π. Útil sobre todo al superponer sobre el mapa del circuito;"
         " poco informativo como traza temporal por sí solo."
     ),
-    # -------- Vuelta / distancia en pista (InSim + derivados) --------
+    # -------- Vuelta / distancia en pista (campos de distancia de OutSim) --------
     "current_lap_dist_m": (
-        "Distancia recorrida desde la línea de salida/meta (m). Se"
-        " resetea a 0 cada vuelta. Úsala como eje X para alinear"
-        " curvas entre vueltas y comparar directamente."
+        "Distancia que ha recorrido el coche desde que cruzó la línea"
+        " de meta (m), desde OutSim. Depende de la trazada (una línea"
+        " abierta hace una vuelta más larga) y se queda en 0 durante"
+        " toda la primera vuelta de una carrera con salida desde"
+        " parrilla. Para alinear curvas entre vueltas es preferible"
+        " indexed_distance_m."
     ),
     "indexed_distance_m": (
-        "Distancia a lo largo del índice de la trazada (m); no se"
-        " resetea en la línea. Preferida para datasets de temporada"
-        " que abarcan varios stints."
+        "Posición del coche a lo largo de la regla propia del circuito"
+        " (m), desde OutSim: el mismo punto de la pista da siempre el"
+        " mismo valor, sea cual sea la trazada. Vuelve a 0 una vez por"
+        " vuelta, cerca de la línea de meta, y es válida desde la"
+        " primera vuelta. Es el eje X preferido para comparar vueltas."
     ),
     # -------- Dinámica de chasis derivada --------
     "yaw_rate_rads": (
@@ -545,9 +852,31 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " forma, no el nivel, y no compares vueltas con este canal."
     ),
     "steer_rate_rads": (
-        "Velocidad angular de dirección (rad/s). Picos altos son"
-        " correcciones bruscas; los profesionales suelen mantener"
-        " los picos por debajo de ~4 rad/s en curvas rápidas."
+        "Velocidad de cambio del mando de dirección (rad/s en las"
+        " ruedas, es decir, la velocidad del volante dividida por la"
+        " relación de dirección). Picos altos son correcciones"
+        " bruscas; un piloto fino muestra picos bajos y redondeados"
+        " al girar."
+    ),
+    "throttle_rate_per_s": (
+        "Rapidez con que se mueve el pedal del acelerador (recorrido"
+        " de pedal por segundo): positiva mientras se pisa, negativa"
+        " al levantar. 1/s equivale a todo el recorrido en un segundo;"
+        " los picos positivos bruscos a la salida de curva son los"
+        " golpes de gas que rompen la tracción."
+    ),
+    "brake_rate_per_s": (
+        "Rapidez con que se mueve el pedal de freno (recorrido de"
+        " pedal por segundo): positiva mientras sube la presión,"
+        " negativa al soltar. La velocidad de suelta hacia la curva es"
+        " la firma del trail-braking: lenta y constante es lo que"
+        " mantiene cargado el tren delantero."
+    ),
+    "overlap_brake_throttle": (
+        "1 mientras ambos pedales están pisados más de un 5 % a la"
+        " vez: frenada con el pie izquierdo, o un pie perezoso."
+        " Deliberado en algunos coches para asentar el tren trasero;"
+        " si no, malgasta combustible y frenos."
     ),
     "steer_reversal_rate_hz": (
         "Inversiones de dirección por segundo, contadas en el último"
@@ -664,15 +993,21 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " ondulados."
     ),
     "velocity_heading_rad": (
-        "Dirección del vector velocidad en el marco del mundo (rad)."
-        " Combinada con la guiñada del chasis genera beta y"
-        " yaw_misalign."
+        "Rumbo de marcha del coche (rad): la dirección de su vector"
+        " velocidad en el marco del mundo, atan2(vel_y, vel_x), es"
+        " decir, antihorario desde +X del mundo (ojo: heading se mide"
+        " desde +Y). En blanco por debajo de 1 m/s. Comparado con la"
+        " dirección de la pista da yaw_misalign_rad; para el ángulo de"
+        " deriva del propio coche mira beta_deg."
     ),
     "yaw_misalign_rad": (
-        "Guiñada del chasis menos guiñada de la velocidad (rad)."
-        " Aproximación práctica al ángulo de deriva del coche en"
-        " pista; positivo cuando el trasero se va en curva a"
-        " derechas, negativo en curva a izquierdas."
+        "Dirección de marcha menos la dirección de la pista en el nodo"
+        " más cercano del eje (rad), acotada a ±π. Positivo = el coche"
+        " se mueve hacia la izquierda de la dirección de la pista,"
+        " negativo = hacia la derecha; pasa por cero al cruzar de un"
+        " lado a otro de la calzada entre entrada, ápice y salida."
+        " Describe la trazada, no la actitud del coche: el ángulo de"
+        " deriva de la carrocería es beta_deg."
     ),
     # -------- Geometría de pista (racing_lines/<TRACK>_racing.csv) --------
     "track_node": (
@@ -686,10 +1021,11 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
     ),
     "track_z_m": ("Elevación de la pista en el nodo actual de la trazada (m)."),
     "track_heading_rad": (
-        "Heading tangente de la trazada en este nodo (rad). La"
-        " diferencia entre la guiñada del chasis y este valor es"
-        " esencialmente el ángulo de deriva del coche respecto a la"
-        " línea ideal."
+        "Dirección del eje de la pista en este nodo (rad), medida en"
+        " sentido antihorario desde +X del mundo, igual que"
+        " velocity_heading_rad (el canal heading del coche se mide"
+        " desde +Y). yaw_misalign_rad es la dirección de marcha"
+        " respecto a ella."
     ),
     "track_curvature_1_per_m": (
         "Curvatura con signo de la trazada κ (1/m); + = curva a"
@@ -709,21 +1045,10 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
     "track_width_m": (
         "Ancho del corredor de conducción de la IA (m) en este nodo — el asfalto utilizable."
     ),
-    "drive_left_local": (
-        "Distancia de la trazada al borde izquierdo del corredor de"
-        " la IA (≤0). Úsala junto con track_offset_m para ver lo"
-        " cerca del borde que vas."
-    ),
-    "drive_right_local": ("Distancia de la trazada al borde derecho del corredor de la IA (≥0)."),
-    "limit_left_local": (
-        "Distancia al límite duro de la izquierda (borde del asfalto)"
-        " (≤0). Cruzarlo es oficialmente 'fuera de pista'."
-    ),
-    "limit_right_local": ("Distancia al límite duro de la derecha (borde del asfalto) (≥0)."),
     "track_offset_m": (
-        "Offset lateral (m) del coche respecto a la trazada"
-        " (línea central). Compáralo con los canales drive/limit"
-        " para ver si estás clavando ápice, abriendo o saliéndote."
+        "Offset lateral (m) del coche respecto al eje de la pista."
+        " Compáralo con track_width_m para ver si estás clavando"
+        " ápice, abriendo o saliéndote."
     ),
     "segment_kind": (
         "Etiqueta categórica del segmento de pista actual: recta |"
@@ -762,6 +1087,24 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         "Disparo del shift-light (motor cerca de su rpm óptima de"
         " cambio). Úsalo como ayuda de coaching contra la traza de"
         " rpm."
+    ),
+    "dash_lights": (
+        "Máscara de bits DashLights de OutGauge: los testigos que"
+        " tiene el salpicadero de este coche. Es constante para un"
+        " coche y no dice nada de la vuelta; los canales dl_* se"
+        " decodifican de show_lights."
+    ),
+    "show_lights": (
+        "Máscara de bits ShowLights de OutGauge: los testigos que"
+        " están encendidos en este instante (mismos bits DL_x que"
+        " dash_lights). Los canales dl_* son sus bits individuales."
+    ),
+    # -------- Contexto de sesión (InSim) --------
+    "ctx_wind": (
+        "Ajuste de viento de la sesión según InSim: 0 = sin viento,"
+        " 1 = flojo, 2 = fuerte. Es un ajuste, no una velocidad de"
+        " viento medida; LFS no informa de la velocidad ni de la"
+        " dirección del viento."
     ),
     "dl_oil_warn": "Aviso de aceite (presión baja o temperatura alta).",
     "dl_battery_warn": "Aviso de batería / alternador.",
@@ -901,10 +1244,12 @@ _INTERP_BY_SUFFIX_ES: tuple[tuple[str, str], ...] = (
     (
         "_steer_rad",
         (
-            "Ángulo de dirección de esta rueda (rad). Difiere del ángulo"
-            " del volante por la relación de dirección y la geometría"
+            "Ángulo de dirección de esta rueda (rad), positivo ="
+            " izquierda, incluidas la convergencia y la geometría"
             " Ackermann (la rueda interior gira más que la exterior en"
-            " curva cerrada)."
+            " curva cerrada). input_steer es la demanda media para las"
+            " dos ruedas delanteras; las traseras solo muestran su"
+            " convergencia estática."
         ),
     ),
     (
@@ -952,12 +1297,14 @@ _INTERP_BY_PATTERN_ES: tuple[tuple[str, str], ...] = (
 )
 _INTERP_BY_GROUP_ES: dict[str, str] = {
     "Vehicle": (
-        "Estado básico del coche — velocidad, posición, tiempos de"
-        " vuelta. Procede del stream UDP OutGauge que emite LFS."
+        "Estado básico del coche: la lectura del velocímetro desde"
+        " OutGauge y la velocidad real sobre el suelo desde OutSim."
     ),
     "Engine": (
-        "Canales del tren motriz: RPM, marcha, combustible y"
-        " temperaturas de motor/aceite desde OutGauge."
+        "Canales del tren motriz: RPM, marcha, combustible y turbo"
+        " desde OutGauge, régimen y par disponible desde OutSim. Los"
+        " campos de temperatura de motor y aceite y de presión de"
+        " aceite existen, pero LFS los deja en 0."
     ),
     "Driver": (
         "Entradas del piloto: gas, freno, embrague, freno de mano,"
@@ -965,9 +1312,11 @@ _INTERP_BY_GROUP_ES: dict[str, str] = {
         " estilo de conducción."
     ),
     "Chassis": (
-        "Dinámica de chasis OutSim: aceleración en 3 ejes (m/s²),"
-        " velocidad angular en 3 ejes (rad/s) y ángulos de actitud"
-        " Euler."
+        "Dinámica de chasis de OutSim: aceleración (m/s²), velocidad,"
+        " velocidad angular (rad/s) y ángulos de actitud. OutSim envía"
+        " los vectores en ejes del mundo (X este, Y norte, Z arriba);"
+        " los canales longitudinal / lateral son esos vectores rotados"
+        " con el rumbo."
     ),
     "Suspension": (
         "Estado por esquina de la suspensión: recorrido, carga"
@@ -988,14 +1337,20 @@ _INTERP_BY_GROUP_ES: dict[str, str] = {
         " brutos de OutSim/OutGauge — índice de subviraje,"
         " transferencias de peso, uso de fricción, etc."
     ),
-    "Lap": ("Distancias e índices relativos a la vuelta usados para alinear trazas entre vueltas."),
+    "Lap": (
+        "Tiempo y distancias relativas a la vuelta, usados como eje X"
+        " y para alinear trazas entre vueltas."
+    ),
     "Track": (
         "Geometría estática de pista muestreada en el nodo actual"
         " de la trazada: curvatura, radio, pendiente, ancho y"
         " offset lateral del coche dentro del corredor."
     ),
     "Context": (
-        "Contexto de sesión: coche, pista, clima, viento. Se usa para filtrar y agrupar capturas."
+        "Contexto de sesión grabado con cada muestra: coche, pista,"
+        " ajustes de clima y viento, y lo último que InSim informó"
+        " del coche observado (vueltas, parciales, penalizaciones). Se"
+        " usa para filtrar y agrupar capturas más que para graficar."
     ),
 }
 _FOCUS_BY_COLUMN_ES: dict[str, tuple[str, str]] = {
