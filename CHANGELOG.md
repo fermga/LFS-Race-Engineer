@@ -61,6 +61,9 @@ versioning; dates are UTC.
   `pth_node` and `lap_length_m`, and `offset_m` is now positive to the
   right. Numbers are written with nine significant digits, which makes
   the folder 10 MB instead of 17 MB and the files reproducible.
+- Studio starts faster: SciPy (178 modules, about a third of a second)
+  is loaded when the first lap on a known track is opened, not at
+  start-up.
 - SciPy is used only for its spatial index. The Gaussian smoothing of
   the reference line is done with numpy (same numbers), so the app no
   longer loads `scipy.ndimage` and what it drags in.

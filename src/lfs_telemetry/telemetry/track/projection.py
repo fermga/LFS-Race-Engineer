@@ -17,7 +17,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.spatial import cKDTree
 
 
 @dataclass(slots=True)
@@ -93,6 +92,11 @@ class PathProjector:
         self.xy = pts
         self.n = int(pts.shape[0])
         self.closed = bool(closed) and self.n >= 3
+        # Imported here, not at module level: scipy.spatial takes a third of
+        # a second to import, and Studio only needs it once a lap on a track
+        # with geometry is opened.
+        from scipy.spatial import cKDTree
+
         self.tree = cKDTree(pts)
         # Segment i runs from node i to node i + 1; the last one closes a loop.
         self._seg_vec = np.roll(pts, -1, axis=0) - pts
