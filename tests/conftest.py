@@ -50,7 +50,11 @@ except Exception:  # pragma: no cover - core-only install without Qt
 
 from lfs_telemetry import lfs_paths  # noqa: E402  (must follow the redirection)
 
-_REGISTRY_KEYS = (r"Software\LFS-Race-Engineer", r"Software\TNFR-LFS")
+_REGISTRY_KEYS = (
+    r"Software\LFS Race Engineer",
+    r"Software\LFS-Race-Engineer",
+    r"Software\TNFR-LFS",
+)
 
 
 def _registry_snapshot() -> dict[str, object] | None:
@@ -85,9 +89,9 @@ def _real_user_files() -> set[str]:
     if _REAL_LOCALAPPDATA:
         base = Path(_REAL_LOCALAPPDATA)
         roots += [
-            base / "lfs-telemetry-viewer",
-            base / "LFS-Race-Engineer",
-            base / "LFS Race Engineer",
+            base / "LFS Race Engineer",  # current data folder
+            base / "lfs-telemetry-viewer",  # legacy cache + overlay calibration
+            base / "LFS-Race-Engineer",  # legacy workbooks
         ]
     found: set[str] = set()
     for root in roots:

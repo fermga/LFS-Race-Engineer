@@ -5,6 +5,38 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+### Added
+
+- A log file. Studio writes `logs\studio.log` in its data folder; an
+  unexpected error is recorded there with its traceback and reported in
+  a dialog that names the file, instead of vanishing silently.
+
+### Changed
+
+- **One folder for everything the app stores about you**:
+  `%LOCALAPPDATA%\LFS Race Engineer` now holds the settings
+  (`settings.ini`), the lap cache, your workbooks, the car calibration
+  store, the track-image calibration and the logs. On first start the
+  app moves them there from the registry and from the three folders
+  older versions used (`lfs-telemetry-viewer`, `LFS-Race-Engineer`,
+  `~/.lfs-telemetry`). The old lap cache is deleted rather than moved:
+  it is rebuilt on demand.
+- **One product name.** The window title, *About* and the command-line
+  help say "LFS Race Engineer" (the window used to say "LFS Telemetry
+  Studio").
+- **Captures default to `Documents\LFS Race Engineer`**, and the app
+  reopens the workspace you used last. If an older version left a
+  `captures` folder next to the program, it keeps being used until you
+  choose another one. The installer no longer creates that folder.
+- Opening a capture `.csv` directly (command-line argument or the
+  optional file association) opens its folder and selects the file.
+
+### Fixed
+
+- Starting a capture failed when the app was installed for all users,
+  because the default captures folder was inside the (read-only)
+  install directory.
+
 ## [0.5.3] — 2026-12-16
 
 Maintenance release: three bugs that stopped the app or lost work, and

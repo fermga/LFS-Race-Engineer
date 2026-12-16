@@ -77,16 +77,10 @@ Source: "..\README.md";     DestDir: "{app}"; Flags: ignoreversion; DestName: "R
 Source: "..\LICENSE";       DestDir: "{app}"; Flags: ignoreversion; DestName: "LICENSE.txt"
 Source: "..\CREDITS.md";    DestDir: "{app}"; Flags: ignoreversion; DestName: "CREDITS.txt"
 
-; === DIRECTORIES ===
-[Dirs]
-; User-writable workspace for captures
-Name: "{app}\captures"
-
 ; === ICONS & SHORTCUTS ===
 [Icons]
 ; Start Menu
 Name: "{group}\{#MyAppName}";                   Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Comment: "Launch {#MyAppName}"
-Name: "{group}\Captures folder";                Filename: "{app}\captures"; Comment: "Your recorded stints"
 Name: "{group}\README";                         Filename: "{app}\README.txt"; Comment: "Documentation"
 Name: "{group}\{#MyAppName} on GitHub";         Filename: "{#MyAppURL}"; Comment: "Visit the project"
 Name: "{group}\Uninstall {#MyAppName}";         Filename: "{uninstallexe}"; Comment: "Remove {#MyAppName}"
@@ -109,5 +103,6 @@ Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName}"; Flags: no
 
 ; === UNINSTALL CLEANUP ===
 [UninstallDelete]
-; The captures folder is the user's data: it is left in place.
+; Captures live in the user's Documents (or wherever the user chose) and
+; settings in %LOCALAPPDATA%\LFS Race Engineer: neither is touched here.
 Type: dirifempty;  Name: "{app}"

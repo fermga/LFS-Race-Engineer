@@ -114,6 +114,33 @@ class CapturesDock(QWidget):
                 out.append(p)
         return out
 
+    def select_paths(self, paths: list[Path]) -> int:
+        """Select the rows of *paths* (and scroll to the first); return how many."""
+        from PySide6.QtCore import QItemSelection, QItemSelectionModel
+
+        wanted = {Path(p).resolve() for p in paths}
+        selection = QItemSelection()
+        first = None
+        count = 0
+        for row in range(self._model.rowCount()):
+            path = self._model.path_at(row)
+            if path is None or Path(path).resolve() not in wanted:
+                continue
+            proxy_idx = self._proxy.mapFromSource(self._model.index(row, 0))
+            if not proxy_idx.isValid():
+                continue
+            selection.select(proxy_idx, proxy_idx)
+            first = first or proxy_idx
+            count += 1
+        flags = (
+            QItemSelectionModel.SelectionFlag.ClearAndSelect
+            | QItemSelectionModel.SelectionFlag.Rows
+        )
+        self._view.selectionModel().select(selection, flags)
+        if first is not None:
+            self._view.scrollTo(first)
+        return count
+
     # ------------------------------------------------------------------
     # Internals
     # ------------------------------------------------------------------

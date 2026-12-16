@@ -75,7 +75,7 @@ def test_main_window_constructs(qapp, tmp_path: Path):
     ws.mkdir()
     win = MainWindow(ws)
     try:
-        assert win.windowTitle().startswith("LFS Telemetry Studio")
+        assert win.windowTitle().startswith("LFS Race Engineer")
         assert win.centralWidget() is not None
     finally:
         win.close()

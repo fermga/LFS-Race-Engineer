@@ -6,7 +6,8 @@ from collections.abc import Sequence
 
 from PySide6.QtWidgets import QApplication
 
-from ..lfs_paths import QSETTINGS_APP, QSETTINGS_DOMAIN, QSETTINGS_ORG
+from ..lfs_paths import QSETTINGS_DOMAIN
+from ..user_dirs import APP_NAME
 from . import __version__
 from .i18n import install_translator
 from .theme import apply_dark_palette, configure_pyqtgraph
@@ -21,9 +22,9 @@ def create_app(argv: Sequence[str] | None = None) -> QApplication:
     app = QApplication.instance()
     if app is None:
         app = QApplication(list(argv or []))
-    app.setApplicationName(QSETTINGS_APP)
+    app.setApplicationName(APP_NAME)
     app.setApplicationVersion(__version__)
-    app.setOrganizationName(QSETTINGS_ORG)
+    app.setOrganizationName(APP_NAME)
     app.setOrganizationDomain(QSETTINGS_DOMAIN)
     app.setStyle("Fusion")
     apply_dark_palette(app)

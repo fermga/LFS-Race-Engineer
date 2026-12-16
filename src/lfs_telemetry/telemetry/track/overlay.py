@@ -37,7 +37,6 @@ from .loader import candidate_racing_lines_dirs
 _LOG = logging.getLogger(__name__)
 
 OVERLAY_CONFIG_FILENAME = "track_overlays.json"
-_USER_DIRNAME = "lfs-telemetry-viewer"
 
 
 # ---------------------------------------------------------------------------
@@ -167,23 +166,8 @@ def candidate_overlay_config_dirs() -> list[Path]:
 
 
 def user_overlay_config_path() -> Path:
-    """User-writable per-environment overlay calibration JSON.
-
-    Lives next to the lap cache so all user-state for the viewer
-    converges in one place. The directory is created on demand.
-    """
-    override = user_dirs.home_override()
-    if override is not None:
-        return override / OVERLAY_CONFIG_FILENAME
-    if sys.platform.startswith("win"):
-        base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
-        root = Path(base) / _USER_DIRNAME
-    elif sys.platform == "darwin":
-        root = Path.home() / "Library" / "Application Support" / _USER_DIRNAME
-    else:
-        xdg = os.environ.get("XDG_CONFIG_HOME")
-        root = (Path(xdg) if xdg else Path.home() / ".config") / _USER_DIRNAME
-    return root / OVERLAY_CONFIG_FILENAME
+    """User-writable per-environment overlay calibration JSON."""
+    return user_dirs.overlay_config_path()
 
 
 def _read_calibrations_from(

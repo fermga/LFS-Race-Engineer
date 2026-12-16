@@ -16,7 +16,7 @@ Persistence
 Workbooks live as JSON files under the user's writable config dir,
 typically::
 
-    %APPDATA%/LFS-Race-Engineer/LFS Telemetry Studio/workbooks/*.json
+    %LOCALAPPDATA%/LFS Race Engineer/workbooks/*.json
 
 Path is resolved via :func:`user_workbooks_dir`, which uses
 ``QStandardPaths.AppConfigLocation`` so it matches every other Studio
@@ -194,27 +194,10 @@ def save_workbook(workbook: Workbook, path: Path) -> None:
 
 
 def user_workbooks_dir() -> Path:
-    """Writable folder where user-saved workbooks live.
-
-    Resolved lazily so importing this module never requires a running
-    QApplication (the constants module is loaded by headless tests too).
-    """
+    """Writable folder where user-saved workbooks live."""
     from .. import user_dirs
 
-    override = user_dirs.home_override()
-    if override is not None:
-        return override / "workbooks"
-    try:
-        from PySide6.QtCore import QStandardPaths
-    except Exception:  # pragma: no cover - PySide6 always present at runtime
-        from .. import lfs_paths
-
-        # Fallback for environments without Qt: drop next to QSettings ini.
-        return Path.home() / ".config" / lfs_paths.QSETTINGS_ORG / "workbooks"
-    base = QStandardPaths.writableLocation(QStandardPaths.AppConfigLocation)
-    if not base:  # pragma: no cover - QStandardPaths always returns something
-        base = str(Path.home() / ".config")
-    return Path(base) / "workbooks"
+    return user_dirs.workbooks_dir()
 
 
 def list_user_workbooks() -> list[Path]:

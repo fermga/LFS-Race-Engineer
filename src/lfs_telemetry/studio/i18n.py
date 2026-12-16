@@ -220,13 +220,18 @@ _ES: dict[str, str] = {
     "generate cfg.txt, then quit and try again.": "{cfg} todav\u00eda no existe \u2014 inicia LFS una vez para "
     "generar cfg.txt, luego ci\u00e9rralo y vuelve a intentarlo.",
     "Ready: {cfg}": "Listo: {cfg}",
+    # --- Unexpected errors --------------------------------------------
+    "Unexpected error": "Error inesperado",
+    "Something went wrong: {error}\n\n"
+    "The application will keep running. Details were written to:\n{path}": "Algo ha fallado: {error}\n\n"
+    "La aplicaci\u00f3n sigue abierta. Los detalles est\u00e1n en:\n{path}",
     # --- About dialog -------------------------------------------------
-    "LFS Telemetry Studio {version}\n"
+    "LFS Race Engineer {version}\n"
     "Native dockable analyser built on PySide6 + pyqtgraph.\n\n"
     "To stream telemetry, LFS needs OutSim/OutGauge/InSim entries "
     "in cfg.txt.\n"
     "Use \u201cTools \u2192 Configure LFS\u2026\u201d to patch "
-    "them automatically or copy the snippet manually.": "LFS Telemetry Studio {version}\n"
+    "them automatically or copy the snippet manually.": "LFS Race Engineer {version}\n"
     "Analizador nativo con docks construido sobre PySide6 + "
     "pyqtgraph.\n\nPara enviar telemetr\u00eda, LFS necesita "
     "entradas de OutSim/OutGauge/InSim en cfg.txt.\nUsa "

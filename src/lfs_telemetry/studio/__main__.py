@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import logging
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -10,16 +11,73 @@ from pathlib import Path
 
 def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        prog="lfs-telemetry-studio",
-        description="Native LFS telemetry analyser (PySide6 + pyqtgraph).",
+        prog="lfs-race-engineer",
+        description="LFS Race Engineer: capture and analyse Live for Speed telemetry.",
     )
     parser.add_argument(
-        "workspace",
+        "path",
         nargs="?",
-        default="captures",
-        help=("Workspace folder containing capture .csv files (default: ./captures)."),
+        default=None,
+        help=(
+            "Workspace folder with capture .csv files, or one capture .csv to open. "
+            "Default: the folder used last time, else Documents\\LFS Race Engineer."
+        ),
     )
     return parser.parse_args(argv)
+
+
+def _legacy_default_workspaces() -> list[Path]:
+    """Folders that versions up to 0.5.x used as the default workspace."""
+    out = [Path.cwd() / "captures"]
+    if getattr(sys, "frozen", False):
+        out.insert(0, Path(sys.executable).resolve().parent / "captures")
+    return out
+
+
+def resolve_workspace(arg: str | None, last_used: str | None = None) -> tuple[Path, Path | None]:
+    """Decide which folder to open, and which capture file to select in it.
+
+    * a folder argument is the workspace;
+    * a file argument (double-click on an associated ``.csv``) opens its
+      folder and selects the file;
+    * with no argument: the workspace used last time if it still exists,
+      else a ``captures`` folder left by an older version next to the
+      program (so existing recordings stay visible), else
+      ``Documents\\LFS Race Engineer``.
+    """
+    from lfs_telemetry import user_dirs
+
+    if arg:
+        path = Path(arg).expanduser().resolve()
+        if path.is_file():
+            return path.parent, path
+        return path, None
+    if last_used:
+        last = Path(last_used)
+        if last.is_dir():
+            return last, None
+    for legacy in _legacy_default_workspaces():
+        if legacy.is_dir() and any(legacy.rglob("*.csv")):
+            return legacy, None
+    return user_dirs.default_captures_dir(), None
+
+
+def _show_error_dialog(exc_type: type[BaseException], exc: BaseException, log_path: Path) -> None:
+    """Tell the user something went wrong and where the details are."""
+    from PySide6.QtWidgets import QApplication, QMessageBox
+
+    if QApplication.instance() is None:
+        return
+    from lfs_telemetry.studio.i18n import tr
+
+    QMessageBox.critical(
+        None,
+        tr("Unexpected error"),
+        tr(
+            "Something went wrong: {error}\n\n"
+            "The application will keep running. Details were written to:\n{path}"
+        ).format(error=f"{exc_type.__name__}: {exc}", path=log_path),
+    )
 
 
 def _self_test(report_path: Path | None) -> int:
@@ -120,7 +178,26 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _self_test(Path(raw[1]) if len(raw) > 1 else None)
 
     args = _parse_args(raw)
-    workspace = Path(args.workspace).expanduser().resolve()
+
+    from lfs_telemetry import lfs_paths, user_dirs
+    from lfs_telemetry.build_info import get_build_info
+    from lfs_telemetry.logging_setup import configure_logging, install_qt_message_handler
+
+    log_path = configure_logging("studio", on_uncaught=_show_error_dialog)
+    log = logging.getLogger("lfs_telemetry.studio")
+    log.info("starting LFS Race Engineer %s", get_build_info().describe())
+
+    # One-time move of the state that versions up to 0.5.x kept in the
+    # registry and in several folders.
+    user_dirs.migrate_legacy_files()
+    copied = lfs_paths.migrate_legacy_settings()
+    if copied:
+        log.info("migrated %d settings from the registry", len(copied))
+
+    last_used = lfs_paths.settings().value(lfs_paths.KEY_LAST_WORKSPACE, "", type=str)
+    workspace, capture_file = resolve_workspace(args.path, str(last_used) or None)
+    workspace.mkdir(parents=True, exist_ok=True)
+    log.info("workspace: %s (log file: %s)", workspace, log_path)
 
     # Imported lazily so ``--help`` stays snappy and a missing PySide6
     # gives a focused error instead of a dependency tower-of-babel
@@ -129,8 +206,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     from lfs_telemetry.studio.main_window import MainWindow
 
     app = create_app(sys.argv)
+    install_qt_message_handler()
     window = MainWindow(workspace)
     window.show()
+    if capture_file is not None:
+        window.open_capture(capture_file)
     return app.exec()
 
 

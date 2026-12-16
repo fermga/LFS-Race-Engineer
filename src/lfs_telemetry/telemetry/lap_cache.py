@@ -9,7 +9,7 @@ A warm hit returns in roughly 10-30 ms (raw + enriched DataFrames
 unpickled in one go), which is what makes "click capture → chart"
 feel instantaneous on a second visit.
 
-The cache lives under ``%LOCALAPPDATA%\\lfs-telemetry-viewer\\cache\\`` on
+The cache lives under ``%LOCALAPPDATA%\\LFS Race Engineer\\cache\\`` on
 Windows (and the platform equivalent elsewhere). Each entry is a
 single ``.pkl`` file whose name encodes the source key, so stale
 entries can be evicted by simply deleting the directory.
@@ -28,7 +28,6 @@ import hashlib
 import logging
 import os
 import pickle
-import sys
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -43,7 +42,6 @@ logger = logging.getLogger(__name__)
 # Mismatch invalidates every existing entry transparently.
 _CACHE_FORMAT_VERSION = 3
 
-_DEFAULT_DIRNAME = "lfs-telemetry-viewer"
 _CACHE_SUFFIX = ".pkl"
 
 # Single shared lock so concurrent writers can't race on the same key.
@@ -53,19 +51,7 @@ _write_lock = threading.Lock()
 
 def cache_dir() -> Path:
     """Return the user-scoped cache directory, creating it if needed."""
-    override = user_dirs.home_override()
-    if override is not None:
-        root = override / "cache"
-    elif sys.platform.startswith("win"):
-        base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
-        root = Path(base) / _DEFAULT_DIRNAME / "cache"
-    elif sys.platform == "darwin":
-        root = Path.home() / "Library" / "Caches" / _DEFAULT_DIRNAME
-    else:
-        xdg = os.environ.get("XDG_CACHE_HOME")
-        root = (Path(xdg) if xdg else Path.home() / ".cache") / _DEFAULT_DIRNAME
-    root.mkdir(parents=True, exist_ok=True)
-    return root
+    return user_dirs.cache_dir()
 
 
 @dataclass(frozen=True)

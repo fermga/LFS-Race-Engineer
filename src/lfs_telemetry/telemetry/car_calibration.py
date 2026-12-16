@@ -50,14 +50,14 @@ _REST_INPUT = 0.15
 
 
 def default_store_path() -> Path:
-    """Return the default JSON store location: ``~/.lfs-telemetry/cars.json``."""
+    """Return the JSON store location: ``cars.json`` in the user data folder.
+
+    ``LFS_TELEMETRY_CAR_STORE`` overrides it with an explicit file.
+    """
     env = os.environ.get("LFS_TELEMETRY_CAR_STORE")
     if env:
         return Path(env).expanduser()
-    override = user_dirs.home_override()
-    if override is not None:
-        return override / "cars.json"
-    return Path.home() / ".lfs-telemetry" / "cars.json"
+    return user_dirs.cars_json_path()
 
 
 @dataclass(slots=True)

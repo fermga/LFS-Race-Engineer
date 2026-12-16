@@ -27,8 +27,9 @@ from PySide6.QtWidgets import (
     QStatusBar,
 )
 
-from ..lfs_paths import QSETTINGS_APP as APP
+from ..lfs_paths import KEY_LAST_WORKSPACE
 from ..lfs_paths import settings as app_settings
+from ..user_dirs import APP_NAME as APP
 from .i18n import (
     LANG_ENGLISH,
     LANG_SPANISH,
@@ -410,7 +411,7 @@ class MainWindow(QMainWindow):
             self,
             tr("About"),
             tr(
-                "LFS Telemetry Studio {version}\n"
+                "LFS Race Engineer {version}\n"
                 "Native dockable analyser built on PySide6 + pyqtgraph.\n\n"
                 "To stream telemetry, LFS needs OutSim/OutGauge/InSim entries "
                 "in cfg.txt.\n"
@@ -459,6 +460,13 @@ class MainWindow(QMainWindow):
         self._signals.workspace_changed.emit(path)
         self.setWindowTitle(f"{APP} — {path}")
         self._status.showMessage(f"Workspace: {path}", 6000)
+        # Remember it: the next start opens the same folder.
+        self._settings().setValue(KEY_LAST_WORKSPACE, str(path))
+
+    def open_capture(self, path: Path) -> bool:
+        """Select *path* in the captures list (used when a CSV is opened
+        from the command line or by file association)."""
+        return self._captures.select_paths([Path(path)]) > 0
 
     # ------------------------------------------------------------------
     # Cursor / axis
@@ -483,6 +491,7 @@ class MainWindow(QMainWindow):
         s.setValue("layoutVersion", _LAYOUT_VERSION)
         s.setValue("geometry", self.saveGeometry())
         s.setValue("windowState", self.saveState())
+        s.setValue(KEY_LAST_WORKSPACE, str(self._workspace.workspace))
 
     def _restore_state(self) -> None:
         s = self._settings()
