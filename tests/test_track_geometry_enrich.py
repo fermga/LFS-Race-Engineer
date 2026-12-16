@@ -9,26 +9,33 @@ import pytest
 from lfs_telemetry.telemetry.derived import enrich_dataframe
 from lfs_telemetry.telemetry.observables import car_spec_for
 from lfs_telemetry.telemetry.track import loader as tg_loader
+from tests.synth import HEADING_EAST, world_motion
 
 # ---------------------------------------------------------------------------
 # Synthetic racing-line CSV fixture
 # ---------------------------------------------------------------------------
 
 
-def _write_synthetic_racing_csv(path):
-    """Write a minimal racing_lines CSV: a 100 m straight along +X with 1% climb."""
+def _write_synthetic_racing_csv(path, *, northbound: bool = False):
+    """Write a minimal racing_lines CSV: a 100 m straight with 1% climb.
+
+    The straight runs along world +X, or along +Y when ``northbound``.
+    """
     n = 21
     s = np.linspace(0.0, 100.0, n)
+    zeros = np.zeros(n)
+    x, y = (zeros, s) if northbound else (s, zeros)
     df = pd.DataFrame(
         {
             "s_m": s,
-            "x_center_m": s,  # heading along +X
-            "y_center_m": np.zeros(n),
+            "x_center_m": x,
+            "y_center_m": y,
             "z_center_m": s * 0.01,  # 1% climb
-            "x_line_m": s,
-            "y_line_m": np.zeros(n),
+            "x_line_m": x,
+            "y_line_m": y,
             "offset_m": np.zeros(n),
-            "heading_rad": np.zeros(n),  # straight along +X => heading 0
+            # Tangent direction as atan2(dy, dx): 0 along +X, pi/2 along +Y.
+            "heading_rad": np.full(n, np.pi / 2 if northbound else 0.0),
             "curvature_1_per_m": np.zeros(n),
             "radius_m": np.full(n, 1e6),
             "slope_pct": np.full(n, 1.0),  # 1% uphill
@@ -48,6 +55,7 @@ def patched_racing_lines(tmp_path, monkeypatch):
     rl_dir = tmp_path / "racing_lines"
     rl_dir.mkdir()
     _write_synthetic_racing_csv(rl_dir / "XX1_racing.csv")
+    _write_synthetic_racing_csv(rl_dir / "YY1_racing.csv", northbound=True)
 
     def _candidates() -> list:
         return [rl_dir]
@@ -65,7 +73,11 @@ def patched_racing_lines(tmp_path, monkeypatch):
 
 
 def _base_df(track: str = "XX1") -> pd.DataFrame:
-    """Synthetic 5-row stint sitting on the racing line."""
+    """Synthetic 5-row stint sitting on the racing line.
+
+    The car drives east (world +X, heading -90°) at 30 m/s while
+    accelerating at 2 m/s² along its nose.
+    """
     n = 5
     return pd.DataFrame(
         {
@@ -75,11 +87,8 @@ def _base_df(track: str = "XX1") -> pd.DataFrame:
             "pos_x": np.linspace(10.0, 50.0, n),
             "pos_y": np.zeros(n),
             "pos_z": np.linspace(0.10, 0.50, n),
-            "vel_x": np.full(n, 30.0),  # 30 m/s along +X
-            "vel_y": np.zeros(n),
+            **world_motion(n, heading=HEADING_EAST, v_long=30.0, a_long=2.0),
             "speed_ms": np.full(n, 30.0),
-            "accel_x": np.full(n, 2.0),  # 2 m/s² measured
-            "accel_y": np.zeros(n),
             "ang_vel_z": np.zeros(n),
         }
     )
@@ -112,6 +121,22 @@ def test_slope_corrected_accel_removes_gravity(patched_racing_lines):
     # acceleration is therefore measured (2.0) + that drag = ~2.098 m/s².
     expected = 2.0 + 9.80665 * np.sin(np.arctan(0.01))
     assert "accel_x_road_mps2" in df.columns
+    assert np.allclose(df["accel_x_road_mps2"], expected, atol=1e-6)
+
+
+def test_slope_corrected_accel_uses_the_car_frame(patched_racing_lines):
+    """Same climb driven northbound: the longitudinal axis is world +Y."""
+    n = 5
+    raw = _base_df("YY1")
+    raw["pos_x"] = np.zeros(n)
+    raw["pos_y"] = np.linspace(10.0, 50.0, n)
+    # Heading 0 = nose along +Y. Accelerating at 2 m/s² while something
+    # pushes the car sideways at 3 m/s² (world +X = its right).
+    raw["heading"] = 0.0
+    raw["vel_x"], raw["vel_y"] = 0.0, 30.0
+    raw["accel_x"], raw["accel_y"] = 3.0, 2.0
+    df = enrich_dataframe(raw, car_spec_for("FBM"))
+    expected = 2.0 + 9.80665 * np.sin(np.arctan(0.01))
     assert np.allclose(df["accel_x_road_mps2"], expected, atol=1e-6)
 
 

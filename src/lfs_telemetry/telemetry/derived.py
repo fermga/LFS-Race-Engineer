@@ -18,13 +18,24 @@ All inputs are read from the canonical CSV schema (see
 ``lfs_telemetry.telemetry.replay._FIELDS``); columns missing in older captures
 are silently skipped. The function always returns a *new* DataFrame.
 
+Frames
+------
+
+OutSim reports acceleration and velocity in **world** axes (``accel_x``,
+``accel_y``, ``vel_x``, ``vel_y``: X east, Y north). The enrichment first
+rotates them by the heading into the car frame (see
+:mod:`lfs_telemetry.telemetry.frames`) and every physical formula below
+uses those channels:
+
+* ``accel_long_mps2`` / ``vel_long_mps`` — positive forwards,
+* ``accel_lat_mps2`` / ``vel_lat_mps`` — positive to the car's right.
+
 Usage::
 
-    from lfs_telemetry.telemetry import read_csv_replay, observe_window, car_spec_for
+    from lfs_telemetry.telemetry import read_csv_dataframe, car_spec_for
     from lfs_telemetry.telemetry.derived import enrich_dataframe
-    import pandas as pd
 
-    df = pd.DataFrame([s.outsim.__dict__ | s.outgauge.__dict__ ...])
+    df = read_csv_dataframe("stint_lap01.csv")
     df_rich = enrich_dataframe(df, car_spec_for("FOX"))
 """
 
@@ -37,6 +48,7 @@ import pandas as pd
 from pandas.errors import PerformanceWarning
 
 from .constants import GRAVITY as GRAVITY_MS2  # re-export for back-compat
+from .frames import world_to_car
 from .observables import CarSpec, car_spec_for
 from .protocol.packets import (
     DL_ABS,
@@ -102,6 +114,7 @@ def enrich_dataframe(
     # at the end, which is the remediation pandas itself recommends.
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", PerformanceWarning)
+        _add_car_frame(out)
         _add_chassis_dynamics(out, spec)
         _add_load_transfer(out, spec)
         _add_friction_circle(out, spec)
@@ -148,6 +161,42 @@ def _dt_seconds(df: pd.DataFrame) -> pd.Series:
     return dt
 
 
+def _num(df: pd.DataFrame, col: str) -> np.ndarray:
+    """Column as a float array (non-numeric cells become NaN)."""
+    return pd.to_numeric(df[col], errors="coerce").to_numpy(dtype=float)
+
+
+# ---------------------------------------------------------------------------
+# Car frame: world-frame OutSim vectors rotated by the heading
+# ---------------------------------------------------------------------------
+
+
+def _add_car_frame(df: pd.DataFrame) -> None:
+    """Add the car-frame acceleration and velocity channels.
+
+    OutSim ``Accel`` and ``Vel`` are world-frame vectors, so ``accel_x``
+    is *not* the longitudinal acceleration: it is the component along the
+    map's X axis. Rotating by the heading gives
+
+    * ``accel_long_mps2`` / ``vel_long_mps`` — along the nose (+ forwards),
+    * ``accel_lat_mps2`` / ``vel_lat_mps`` — across the car (+ to the right).
+
+    Rows without a heading come out as NaN; without a ``heading`` column
+    nothing is added and the channels that depend on these are skipped.
+    """
+    if "heading" not in df.columns:
+        return
+    heading = _num(df, "heading")
+    if _has(df, "accel_x", "accel_y"):
+        a_long, a_lat = world_to_car(_num(df, "accel_x"), _num(df, "accel_y"), heading)
+        df["accel_long_mps2"] = a_long
+        df["accel_lat_mps2"] = a_lat
+    if _has(df, "vel_x", "vel_y"):
+        v_long, v_lat = world_to_car(_num(df, "vel_x"), _num(df, "vel_y"), heading)
+        df["vel_long_mps"] = v_long
+        df["vel_lat_mps"] = v_lat
+
+
 # ---------------------------------------------------------------------------
 # Chassis dynamics: yaw, beta, oversteer/understeer index
 # ---------------------------------------------------------------------------
@@ -181,17 +230,18 @@ def _add_chassis_dynamics(df: pd.DataFrame, spec: CarSpec) -> None:
 
 
 def _add_load_transfer(df: pd.DataFrame, spec: CarSpec) -> None:
-    if not _has(df, "accel_x", "accel_y"):
-        return
     g = spec.g
     L = spec.wheelbase_m
     h = spec.cg_height_m
     m = spec.mass_kg
-    # Theoretical longitudinal transfer per axle: ΔF = m·a_x·h/L.
-    df["transfer_long_n_theoretical"] = m * df["accel_x"] * h / L
-    # Theoretical lateral transfer per axle uses average track.
-    track_avg = 0.5 * (spec.track_front_m + spec.track_rear_m)
-    df["transfer_lat_n_theoretical"] = m * df["accel_y"] * h / track_avg
+    # The rigid-body estimates need the acceleration along and across the
+    # car, not along the world axes OutSim reports.
+    if _has(df, "accel_long_mps2", "accel_lat_mps2"):
+        # Theoretical longitudinal transfer between axles: ΔF = m·a_long·h/L.
+        df["transfer_long_n_theoretical"] = m * df["accel_long_mps2"] * h / L
+        # Theoretical lateral transfer (whole car) uses the average track.
+        track_avg = 0.5 * (spec.track_front_m + spec.track_rear_m)
+        df["transfer_lat_n_theoretical"] = m * df["accel_lat_mps2"] * h / track_avg
 
     cols = [f"wheel_{c}_vertical_load_n" for c in WHEEL_ORDER]
     if not _has(df, *cols):
@@ -409,7 +459,9 @@ def _add_combined_channels(
 
     * ``g_total_g`` — friction-circle magnitude
       ``sqrt(accel_x² + accel_y²) / g``. The classic g–g headline: how
-      close the car is to the total grip envelope at any instant.
+      close the car is to the total grip envelope at any instant. The
+      magnitude of the horizontal acceleration is the same in world and
+      in car axes, so this one needs no heading.
     * ``susp_compression_front_avg_m`` / ``..._rear_avg_m`` and
       ``rake_compression_m`` (front − rear) — axle-level ride-height
       proxies and dynamic rake. Aero-sensitive cars live or die by these.
@@ -431,10 +483,10 @@ def _add_combined_channels(
       only on combined-load corner entry; rises with both pedal and
       hand engagement.
     * ``chassis_roll_per_lat_g_rad_per_g`` — instantaneous roll
-      compliance ``roll / (accel_y/g)`` (NaN at low lat. g). Direct
+      compliance ``roll / (accel_lat/g)`` (NaN at low lat. g). Direct
       probe for ARB / spring choice.
     * ``chassis_pitch_per_long_g_rad_per_g`` — analogous
-      ``pitch / (accel_x/g)`` (NaN at low long. g): brake-dive /
+      ``pitch / (accel_long/g)`` (NaN at low long. g): brake-dive /
       power-squat compliance.
     """
     g = spec.g
@@ -526,16 +578,16 @@ def _add_combined_channels(
     # Only meaningful when the axis is actually loaded; below the
     # threshold the ratio is dominated by sensor noise and the divisor
     # crosses zero, so we mask with NaN instead of reporting garbage.
-    if _has(df, "roll", "accel_y"):
-        ay = df["accel_y"].astype(float)
+    if _has(df, "roll", "accel_lat_mps2"):
+        a_lat = df["accel_lat_mps2"].astype(float)
         roll = df["roll"].astype(float)
-        loaded = ay.abs() > 2.0  # ~0.2 g
-        df["chassis_roll_per_lat_g_rad_per_g"] = (roll / (ay / g)).where(loaded, np.nan)
-    if _has(df, "pitch", "accel_x"):
-        ax = df["accel_x"].astype(float)
+        loaded = a_lat.abs() > 2.0  # ~0.2 g
+        df["chassis_roll_per_lat_g_rad_per_g"] = (roll / (a_lat / g)).where(loaded, np.nan)
+    if _has(df, "pitch", "accel_long_mps2"):
+        a_long = df["accel_long_mps2"].astype(float)
         pitch = df["pitch"].astype(float)
-        loaded = ax.abs() > 2.0
-        df["chassis_pitch_per_long_g_rad_per_g"] = (pitch / (ax / g)).where(loaded, np.nan)
+        loaded = a_long.abs() > 2.0
+        df["chassis_pitch_per_long_g_rad_per_g"] = (pitch / (a_long / g)).where(loaded, np.nan)
 
 
 # ---------------------------------------------------------------------------
@@ -570,10 +622,11 @@ def _add_track_geometry(df: pd.DataFrame) -> None:
       ``track_radius_m``, ``track_slope_pct``, ``track_width_m``,
       ``segment_id``, ``segment_kind``, ``track_offset_m``;
 
-    * ``accel_x_road_mps2`` — body-frame longitudinal acceleration with
+    * ``accel_x_road_mps2`` — car-frame longitudinal acceleration with
       the road-grade gravity component removed:
-      ``accel_x + g · sin(arctan(slope_pct/100))``. Positive ⇒ engine,
-      negative ⇒ braking, regardless of road grade;
+      ``accel_long_mps2 + g · sin(arctan(slope_pct/100))``. Positive ⇒
+      engine, negative ⇒ braking, regardless of road grade (the ``x`` in
+      the name is historical: it is the longitudinal axis, not world X);
 
     * ``velocity_heading_rad`` and ``yaw_misalign_rad`` — angular delta
       between the car's velocity vector and the centerline tangent; a
@@ -611,10 +664,12 @@ def _add_track_geometry(df: pd.DataFrame) -> None:
             arr[~(finite & nonzero)] = np.nan
         df[name] = arr
 
-    # Slope-corrected longitudinal acceleration.
-    if "accel_x" in df.columns:
+    # Slope-corrected longitudinal acceleration (car frame, see _add_car_frame).
+    if "accel_long_mps2" in df.columns:
         slope_rad = np.arctan(df["track_slope_pct"].astype(float) / 100.0)
-        df["accel_x_road_mps2"] = df["accel_x"].astype(float) + GRAVITY_MS2 * np.sin(slope_rad)
+        df["accel_x_road_mps2"] = df["accel_long_mps2"].astype(float) + GRAVITY_MS2 * np.sin(
+            slope_rad
+        )
 
     # Trajectory yaw misalignment.
     if _has(df, "vel_x", "vel_y"):

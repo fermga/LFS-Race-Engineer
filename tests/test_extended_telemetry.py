@@ -33,6 +33,7 @@ from lfs_telemetry.telemetry.protocol.packets import (
     decode_dash_lights,
     hlvc_name,
 )
+from tests.synth import world_motion
 
 # ---------------------------------------------------------------------------
 # Bit decoders
@@ -393,18 +394,27 @@ def test_build_lap_records_basic():
 def _synthetic_df() -> pd.DataFrame:
     n = 50
     t = np.arange(n) * 20  # 50 Hz
-    speed = np.linspace(20, 30, n)
+    speed = np.linspace(30, 28, n)
+    yaw_rate = 0.5  # rad/s, anticlockwise: a left-hand corner
+    # In the car frame: 1.5 m/s² of braking, 5 m/s² towards the inside of
+    # the corner (the car's left, hence negative) and a little sideways
+    # motion. OutSim reports all of it in world axes.
+    motion = world_motion(
+        n,
+        heading=0.3 + yaw_rate * t / 1000.0,
+        v_long=speed,
+        v_lat=0.5,
+        a_long=-1.5,
+        a_lat=-5.0,
+    )
     df = pd.DataFrame(
         {
             "time_ms": t,
             "car": "FOX",
             "speed_ms": speed,
-            "ang_vel_z": np.full(n, 0.5),
+            "ang_vel_z": np.full(n, yaw_rate),
             "input_steer": np.full(n, 0.05),
-            "vel_x": speed,
-            "vel_y": np.full(n, 0.5),
-            "accel_x": np.full(n, -2.0),
-            "accel_y": np.full(n, 5.0),
+            **motion,
             "throttle": np.linspace(0.0, 1.0, n),
             "brake": np.linspace(1.0, 0.0, n),
             "steer_torque_nm": np.full(n, 8.0),
@@ -454,7 +464,7 @@ def test_enrich_dataframe_adds_columns():
     # Load total = 6000 N (4 × 1500) → front_frac = 0.5.
     assert out["load_total_n"].iloc[0] == pytest.approx(6000.0)
     assert out["load_front_frac"].iloc[0] == pytest.approx(0.5)
-    # Beta in deg = atan2(0.5, ~25) > 0.
+    # 0.5 m/s of sideways motion to the right at ~30 m/s forwards.
     assert out["beta_deg"].iloc[0] > 0
     # FFB = 8 / 25 = 0.32.
     assert out["ffb_load_pct"].iloc[0] == pytest.approx(0.32, rel=1e-3)
@@ -479,8 +489,8 @@ def test_enrich_dataframe_combined_channels():
 
     out = enrich_dataframe(df, CarSpec())
 
-    # g_total = sqrt(2² + 5²) / 9.80665 ≈ 0.549
-    assert out["g_total_g"].iloc[0] == pytest.approx(0.549, rel=1e-2)
+    # g_total = sqrt(1.5² + 5²) / 9.80665 ≈ 0.532
+    assert out["g_total_g"].iloc[0] == pytest.approx(0.532, rel=1e-2)
     # Front compression = 0.030, rear = 0.020 → rake = +0.010 (nose down).
     assert out["susp_compression_front_avg_m"].iloc[0] == pytest.approx(0.030)
     assert out["susp_compression_rear_avg_m"].iloc[0] == pytest.approx(0.020)
@@ -501,7 +511,8 @@ def test_enrich_dataframe_combined_channels():
     assert out["trail_brake_intensity"].iloc[0] == pytest.approx(0.04)
     # Throttle reversal rate is present.
     assert "throttle_reversal_rate_hz" in out.columns
-    # Compliance ratios: ay=5 m/s²>2 ⇒ defined; ax=-2 m/s² not >2 ⇒ NaN.
+    # Compliance ratios: |a_lat| = 5 m/s² > 2 ⇒ defined; |a_long| = 1.5 m/s²
+    # is below the 2 m/s² threshold ⇒ NaN.
     assert np.isfinite(out["chassis_roll_per_lat_g_rad_per_g"].iloc[0])
     assert np.isnan(out["chassis_pitch_per_long_g_rad_per_g"].iloc[0])
 

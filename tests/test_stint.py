@@ -10,6 +10,7 @@ import pytest
 
 from lfs_telemetry.telemetry import LapTelemetry, StintTelemetry
 from lfs_telemetry.telemetry.protocol.packets import WHEEL_ORDER
+from tests.synth import HEADING_EAST, world_motion
 
 
 def _synthetic_lap_df(
@@ -27,14 +28,12 @@ def _synthetic_lap_df(
         "ang_vel_x": np.zeros(n),
         "ang_vel_y": np.zeros(n),
         "ang_vel_z": np.full(n, 0.05),
-        "heading": np.zeros(n),
         "pitch": np.zeros(n),
         "roll": np.zeros(n),
-        "accel_x": np.full(n, 0.5),
-        "accel_y": np.full(n, 0.3),
-        "accel_z": np.full(n, 9.81),
-        "vel_x": np.full(n, speed_ms),
-        "vel_y": np.zeros(n),
+        # Driving east (world +X): OutSim reports velocity and acceleration
+        # in world axes, with a little acceleration forwards and to the left.
+        **world_motion(n, heading=HEADING_EAST, v_long=speed_ms, a_long=0.5, a_lat=-0.3),
+        "accel_z": np.zeros(n),
         "vel_z": np.zeros(n),
         "pos_x": np.arange(n, dtype=float),
         "pos_y": np.zeros(n),

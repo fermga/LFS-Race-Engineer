@@ -34,6 +34,7 @@ from . import lap_cache as _lap_cache
 from .channels import ChannelInfo, channel_info, channels_by_group
 from .constants import SPEED_MS_TO_KMH
 from .derived import enrich_dataframe
+from .frames import world_to_car
 from .observables import CarSpec, car_spec_for
 from .replay import detect_schema_version, read_csv_dataframe
 
@@ -223,9 +224,16 @@ class LapTelemetry:
             out["distance_m"] = float(d.max() - d.min())
         if "speed_ms" in df and len(df):
             out["top_speed_kmh"] = float(df["speed_ms"].max() * SPEED_MS_TO_KMH)
-        if "accel_x" in df and "accel_y" in df and len(df):
-            out["peak_long_g"] = float(df["accel_x"].abs().max() / self.car.g)
-            out["peak_lat_g"] = float(df["accel_y"].abs().max() / self.car.g)
+        if "accel_x" in df and "accel_y" in df and "heading" in df and len(df):
+            # OutSim acceleration is a world-frame vector: rotate it by the
+            # heading before splitting it into longitudinal and lateral.
+            a_long, a_lat = world_to_car(
+                pd.to_numeric(df["accel_x"], errors="coerce"),
+                pd.to_numeric(df["accel_y"], errors="coerce"),
+                pd.to_numeric(df["heading"], errors="coerce"),
+            )
+            out["peak_long_g"] = _peak_abs(a_long) / self.car.g
+            out["peak_lat_g"] = _peak_abs(a_lat) / self.car.g
         if "ctx_track" in df and len(df):
             track = df["ctx_track"].dropna()
             if not track.empty:
@@ -325,6 +333,12 @@ class LapTelemetry:
             index=pd.Index(d_grid, name="distance_m"),
             name=column,
         )
+
+
+def _peak_abs(values: np.ndarray) -> float:
+    """Largest magnitude among the finite samples (NaN when there are none)."""
+    finite = np.abs(values[np.isfinite(values)])
+    return float(finite.max()) if finite.size else float("nan")
 
 
 def _resolve_car(car: CarSpec | str | None, df: pd.DataFrame) -> CarSpec:

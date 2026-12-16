@@ -51,12 +51,16 @@ _LABEL_ES_FALLBACK: dict[str, str] = {
     "Heading": "Rumbo",
     "Pitch": "Cabeceo",
     "Roll": "Balanceo",
+    "Accel. X (world)": "Acel. X (mundo)",
+    "Accel. Y (world)": "Acel. Y (mundo)",
     "Long. accel": "Acel. long.",
     "Lat. accel": "Acel. lat.",
     "Vert. accel": "Acel. vertical",
-    "Vel. X": "Vel. X",
-    "Vel. Y": "Vel. Y",
+    "Vel. X (world)": "Vel. X (mundo)",
+    "Vel. Y (world)": "Vel. Y (mundo)",
     "Vel. Z": "Vel. Z",
+    "Long. velocity": "Velocidad long.",
+    "Lat. velocity": "Velocidad lat.",
     "Pos. X": "Pos. X",
     "Pos. Y": "Pos. Y",
     "Pos. Z": "Pos. Z",
@@ -125,8 +129,18 @@ _DESCRIPTION_ES_FALLBACK: dict[str, str] = {
     "Brake pedal (0..1)": "Pedal de freno (0..1)",
     "Steering wheel angle": "Ángulo del volante",
     "FFB steering torque": "Par de dirección FFB",
-    "+forward, -brake": "+adelante, -frenada",
-    "+right": "+derecha",
+    "World X (east) component; not the car's longitudinal axis": (
+        "Componente X del mundo (este); no es el eje longitudinal del coche"
+    ),
+    "World Y (north) component; not the car's lateral axis": (
+        "Componente Y del mundo (norte); no es el eje lateral del coche"
+    ),
+    "Car frame: +forward, -brake": "Ejes del coche: +adelante, -frenada",
+    "Car frame: +right": "Ejes del coche: +derecha",
+    "World X (east) velocity": "Velocidad en X del mundo (este)",
+    "World Y (north) velocity": "Velocidad en Y del mundo (norte)",
+    "Car frame: +forward": "Ejes del coche: +adelante",
+    "Car frame: +right (sideways motion)": "Ejes del coche: +derecha (movimiento lateral)",
     "Fuel level (0..1)": "Nivel de combustible (0..1)",
 }
 _INTERP_BY_COLUMN_ES: dict[str, str] = {
@@ -230,22 +244,52 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " mano, drift o rallycross. Un pico en carrera normal es"
         " casi siempre un error."
     ),
-    # -------- Chasis (OutSim — IMU en ejes del vehículo) --------
+    # -------- Chasis (OutSim — vectores en ejes del mundo + rotación a ejes del coche) --------
     "accel_x": (
-        "Aceleración longitudinal en el marco del vehículo (m/s²)."
-        " Positiva = acelerando, negativa = frenando. Una buena"
+        "Componente X de la aceleración en ejes del mundo (m/s²), tal"
+        " como la envía OutSim: X apunta al este del mapa, mire hacia"
+        " donde mire el coche. Mezcla frenada y paso por curva según"
+        " el rumbo, así que no es una aceleración longitudinal; usa"
+        " accel_long_mps2 y accel_lat_mps2."
+    ),
+    "accel_y": (
+        "Componente Y de la aceleración en ejes del mundo (m/s²), tal"
+        " como la envía OutSim: Y apunta al norte del mapa, mire hacia"
+        " donde mire el coche. No es una aceleración lateral; usa"
+        " accel_lat_mps2 y accel_long_mps2."
+    ),
+    "accel_long_mps2": (
+        "Aceleración longitudinal en ejes del coche (m/s²): la"
+        " aceleración de OutSim (ejes del mundo) proyectada sobre el"
+        " morro. Positiva = acelerando, negativa = frenando. Una buena"
         " traza de frenada muestra un escalón negativo nítido hasta"
         " el límite de fricción y se mantiene plana (deceleración"
         " constante) antes de bajar a 0 en el punto de giro."
         " Referencias: ~1 g de frenada = 9,81 m/s²; los slicks de"
         " carrera tiran de 1,5–2 g."
     ),
-    "accel_y": (
-        "Aceleración lateral (m/s², +izquierda). Su pico absoluto en"
-        " una curva equivale al agarre lateral realmente usado."
-        " Cruzada con accel_x (diagrama g–g) revela cómo llenas la"
-        " elipse de fricción — cuadrantes vacíos delatan zonas donde"
-        " dejas agarre sin usar."
+    "accel_lat_mps2": (
+        "Aceleración lateral en ejes del coche (m/s²): la aceleración"
+        " de OutSim (ejes del mundo) proyectada a lo ancho del coche."
+        " Positiva = hacia la derecha del coche (curva a derechas),"
+        " negativa = curva a izquierdas. Su pico absoluto en una curva"
+        " equivale al agarre lateral realmente usado. Cruzada con"
+        " accel_long_mps2 (diagrama g–g) revela cómo llenas la elipse"
+        " de fricción — cuadrantes vacíos delatan zonas donde dejas"
+        " agarre sin usar."
+    ),
+    "vel_long_mps": (
+        "Componente hacia delante de la velocidad del coche (m/s), a"
+        " partir de la velocidad de OutSim (ejes del mundo) y el rumbo."
+        " Coincide con la velocidad sobre el suelo mientras el coche"
+        " avanza hacia donde apunta; baja cuando desliza de lado y es"
+        " negativa marcha atrás."
+    ),
+    "vel_lat_mps": (
+        "Componente lateral de la velocidad del coche (m/s), positiva"
+        " hacia la derecha. Casi cero en recta; unos pocos m/s en"
+        " curva son deriva normal de la carrocería, valores grandes"
+        " indican un derrape o un trompo."
     ),
     "accel_z": (
         "Aceleración vertical (m/s²). Los picos son baches, golpes"
@@ -390,7 +434,8 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " caracterizan una vuelta limpia y 'plantada'."
     ),
     "g_total_g": (
-        "Magnitud total de aceleración en g, sqrt(ax²+ay²)/g. Es el"
+        "Magnitud total de la aceleración horizontal en g,"
+        " sqrt(a_long²+a_lat²)/g. Es el"
         " número titular del diagrama g–g: cuánto se acerca el coche"
         " a la envolvente de agarre combinado en cada instante."
         " Valores sostenidos cerca del límite del neumático/aero"
@@ -456,7 +501,7 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " delantero."
     ),
     "chassis_roll_per_lat_g_rad_per_g": (
-        "Flexibilidad instantánea al balanceo: roll / (accel_y/g) en"
+        "Flexibilidad instantánea al balanceo: roll / (accel_lat/g) en"
         " rad/g, NaN por debajo de ~0,2 g lateral. Indicador directo"
         " para barras estabilizadoras y muelles — un salto brusco"
         " de esta ratio en una fase de curva suele significar que"
@@ -464,17 +509,18 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " ha aliviado."
     ),
     "chassis_pitch_per_long_g_rad_per_g": (
-        "Flexibilidad instantánea al cabeceo: pitch / (accel_x/g) en"
+        "Flexibilidad instantánea al cabeceo: pitch / (accel_long/g) en"
         " rad/g, NaN por debajo de ~0,2 g longitudinal. Cuantifica"
-        " el 'dive' al frenar (ax negativo) y el 'squat' a tope de"
-        " gas (ax positivo); es el canal adecuado para juzgar el"
+        " el 'dive' al frenar (a_long negativa) y el 'squat' a tope"
+        " de gas (a_long positiva); es el canal adecuado para juzgar el"
         " amortiguamiento bump/rebound delantero y trasero."
     ),
     "accel_x_road_mps2": (
-        "Aceleración longitudinal corregida por la pendiente. Aísla"
-        " lo que hacen realmente frenos y motor de la ayuda o"
-        " penalización de la pendiente. Úsala en lugar de accel_x"
-        " para análisis de freno y motor en circuitos ondulados."
+        "Aceleración longitudinal (ejes del coche) corregida por la"
+        " pendiente. Aísla lo que hacen realmente frenos y motor de la"
+        " ayuda o penalización de la pendiente. Úsala en lugar de"
+        " accel_long_mps2 para análisis de freno y motor en circuitos"
+        " ondulados."
     ),
     "velocity_heading_rad": (
         "Dirección del vector velocidad en el marco del mundo (rad)."
@@ -516,8 +562,8 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
     ),
     "track_slope_pct": (
         "Pendiente de la pista (%) a lo largo de la trazada."
-        " Positivo = cuesta arriba. Se usa junto con accel_x para"
-        " eliminar el efecto de la pendiente."
+        " Positivo = cuesta arriba. Se usa junto con accel_long_mps2"
+        " para eliminar el efecto de la pendiente."
     ),
     "track_width_m": (
         "Ancho del corredor de conducción de la IA (m) en este nodo — el asfalto utilizable."
@@ -798,12 +844,12 @@ _FOCUS_BY_COLUMN_ES: dict[str, tuple[str, str]] = {
         "Piloto: si el volante se queda 'muerto' en ápice, pide menos"
         " ángulo y reequilibra la entrada.",
     ),
-    "accel_x": (
+    "accel_long_mps2": (
         "Ingeniero: compara pico de deceleración y timing de liberación"
         " de freno para evaluar rendimiento de frenada.",
         "Piloto: maximiza frenada en recta y libera progresivamente al añadir dirección.",
     ),
-    "accel_y": (
+    "accel_lat_mps2": (
         "Ingeniero: usa pico de g lateral por curva para detectar dónde"
         " no se está explotando el agarre.",
         "Piloto: busca picos de g lateral repetibles sin arrastrar velocidad en mitad de curva.",

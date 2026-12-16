@@ -31,6 +31,7 @@ import numpy as np
 import pandas as pd
 
 from .constants import GRAVITY
+from .frames import world_to_car
 from .live import TelemetrySample
 from .protocol.packets import WHEEL_ORDER, WHEEL_ORDER_CANON
 
@@ -611,9 +612,9 @@ class StructuralObservation:
     yaw_rate: float  # rad/s
     pitch: float  # rad
     roll: float  # rad
-    long_accel: float  # m/s² (car frame, +fwd)
-    lat_accel: float  # m/s² (car frame, +right)
-    vert_accel: float  # m/s² (car frame, +down approx)
+    long_accel: float  # m/s² (car frame, +fwd; rotated from world axes)
+    lat_accel: float  # m/s² (car frame, +right; rotated from world axes)
+    vert_accel: float  # m/s² (world Z, +up; gravity not included)
     throttle: float
     brake: float
     corner_load_n: dict[str, float] = field(default_factory=dict)
@@ -635,8 +636,13 @@ def observe_sample(sample: TelemetrySample, spec: CarSpec) -> StructuralObservat
     if os_pkt is None or og_pkt is None:
         raise ValueError("sample.is_complete returned True but outsim/outgauge are None")
 
-    # OutSim accel is in the car local frame: +x forward, +y right, +z down.
-    long_a, lat_a, vert_a = os_pkt.accel
+    # OutSim accel is a world-frame vector (X east, Y north, Z up); the
+    # heading rotates its horizontal part into the car frame (+forward,
+    # +right). See ``frames`` for the conventions.
+    world_ax, world_ay, vert_a = os_pkt.accel
+    long_arr, lat_arr = world_to_car(world_ax, world_ay, os_pkt.heading)
+    long_a = float(long_arr)
+    lat_a = float(lat_arr)
     yaw_rate = os_pkt.ang_vel[2]
 
     real_wheels = sample.outsim2.wheels if sample.outsim2 is not None else None

@@ -49,12 +49,12 @@ _FOCUS_BY_COLUMN_EN: dict[str, tuple[str, str]] = {
         "Engineer: monitor clipping/saturation to preserve FFB information quality.",
         "Driver: if steering goes numb at apex, reduce steering angle demand and re-balance entry.",
     ),
-    "accel_x": (
+    "accel_long_mps2": (
         "Engineer: compare peak decel and brake-release timing for"
         " braking performance benchmarking.",
         "Driver: maximize straight-line decel, then release progressively as steering is added.",
     ),
-    "accel_y": (
+    "accel_lat_mps2": (
         "Engineer: use peak lateral-g by corner to identify where grip is under-used.",
         "Driver: aim to reach consistent lateral-g peaks without scrubbing mid-corner speed.",
     ),
@@ -414,21 +414,50 @@ _INTERP_BY_COLUMN: dict[str, str] = {
         "or rallycross. A spike in normal racing is almost always a "
         "mistake."
     ),
-    # -------- Chassis (OutSim — vehicle-axis IMU) --------
+    # -------- Chassis (OutSim — world-frame vectors + car-frame rotations) --------
     "accel_x": (
-        "Longitudinal acceleration in the vehicle frame (m/s²). "
+        "World-frame X component of the acceleration (m/s²), exactly as "
+        "OutSim sends it: X points east on the map, whatever way the "
+        "car is facing. It mixes braking and cornering depending on "
+        "the heading, so it is not a longitudinal acceleration; plot "
+        "accel_long_mps2 and accel_lat_mps2 instead."
+    ),
+    "accel_y": (
+        "World-frame Y component of the acceleration (m/s²), exactly as "
+        "OutSim sends it: Y points north on the map, whatever way the "
+        "car is facing. It is not a lateral acceleration; plot "
+        "accel_lat_mps2 and accel_long_mps2 instead."
+    ),
+    "accel_long_mps2": (
+        "Longitudinal acceleration in the car frame (m/s²): the OutSim "
+        "world-frame acceleration projected on the car's nose. "
         "Positive = accelerating, negative = braking. A clean braking "
         "trace shows a sharp negative step to the friction limit and "
         "stays flat (constant deceleration) before bleeding to 0 at "
         "turn-in. Reference figures: ~1 g braking = 9.81 m/s²; race "
         "slicks can pull 1.5–2 g."
     ),
-    "accel_y": (
-        "Lateral acceleration (m/s², +left). Its absolute peak in a "
-        "corner equals the lateral grip you actually used. Cross-plot "
-        "against accel_x (a ‘g–g diagram’) to see how well you fill "
+    "accel_lat_mps2": (
+        "Lateral acceleration in the car frame (m/s²): the OutSim "
+        "world-frame acceleration projected across the car. Positive "
+        "= towards the car's right (right-hand corner), negative = "
+        "left-hand corner. Its absolute peak in a corner equals the "
+        "lateral grip you actually used. Cross-plot against "
+        "accel_long_mps2 (a ‘g–g diagram’) to see how well you fill "
         "the friction ellipse — missing quadrants reveal areas where "
         "you are leaving grip on the table."
+    ),
+    "vel_long_mps": (
+        "Forward component of the car's velocity (m/s), from the OutSim "
+        "world-frame velocity and the heading. Equal to the ground "
+        "speed while the car travels where it points; it drops below "
+        "it as the car slides sideways and turns negative in reverse."
+    ),
+    "vel_lat_mps": (
+        "Sideways component of the car's velocity (m/s), positive to "
+        "the car's right. Near zero on a straight; a few m/s in a "
+        "corner is normal body slip, large values mean a slide or a "
+        "spin."
     ),
     "accel_z": (
         "Vertical acceleration (m/s²). Spikes are bumps, curb hits, "
@@ -567,7 +596,8 @@ _INTERP_BY_COLUMN: dict[str, str] = {
         "‘planted’ lap."
     ),
     "g_total_g": (
-        "Total acceleration magnitude in g, sqrt(ax²+ay²)/g. The "
+        "Total horizontal acceleration magnitude in g, "
+        "sqrt(a_long²+a_lat²)/g. The "
         "headline number on a friction-circle plot: how close the "
         "car is to the combined-grip envelope at any instant. "
         "Sustained values close to the tyre/aero limit mean little "
@@ -627,24 +657,24 @@ _INTERP_BY_COLUMN: dict[str, str] = {
         "front-end overload."
     ),
     "chassis_roll_per_lat_g_rad_per_g": (
-        "Instantaneous roll compliance: roll / (accel_y/g) in rad/g, "
+        "Instantaneous roll compliance: roll / (accel_lat/g) in rad/g, "
         "NaN below ~0.2 g lateral load. Direct probe for ARB and "
         "spring choice — a sudden jump in this ratio at a given "
         "corner phase usually means the suspension just hit a "
         "bump-stop or the inside wheel went light."
     ),
     "chassis_pitch_per_long_g_rad_per_g": (
-        "Instantaneous pitch compliance: pitch / (accel_x/g) in "
+        "Instantaneous pitch compliance: pitch / (accel_long/g) in "
         "rad/g, NaN below ~0.2 g longitudinal load. Quantifies "
-        "brake-dive (negative ax) and power-squat (positive ax) "
+        "brake-dive (negative a_long) and power-squat (positive a_long) "
         "behaviour; the right channel for judging bump/rebound "
         "damping on the front and rear axles."
     ),
     "accel_x_road_mps2": (
-        "Longitudinal acceleration corrected for road slope. "
-        "Isolates what brakes/engine actually do from the help or "
-        "hindrance of a slope. Use this instead of accel_x for power-"
-        "and-brake analysis on undulating tracks."
+        "Longitudinal (car-frame) acceleration corrected for road "
+        "slope. Isolates what brakes/engine actually do from the help "
+        "or hindrance of a slope. Use this instead of accel_long_mps2 "
+        "for power-and-brake analysis on undulating tracks."
     ),
     "velocity_heading_rad": (
         "Direction of the velocity vector in the world frame (rad). "
@@ -685,7 +715,7 @@ _INTERP_BY_COLUMN: dict[str, str] = {
     ),
     "track_slope_pct": (
         "Track gradient (%) along the racing line. Positive = uphill. "
-        "Used together with accel_x to remove slope effects."
+        "Used together with accel_long_mps2 to remove slope effects."
     ),
     "track_width_m": (
         "Width of the AI drive corridor (m) at this node — the usable racing surface."

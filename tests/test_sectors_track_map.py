@@ -15,6 +15,7 @@ from lfs_telemetry.telemetry import (
     sector_times_s,
 )
 from lfs_telemetry.telemetry.protocol.packets import WHEEL_ORDER
+from tests.synth import world_motion
 
 
 def _synthetic_lap_df(
@@ -26,19 +27,18 @@ def _synthetic_lap_df(
     t_ms = (np.arange(n, dtype=np.int64) * 10 * time_scale).astype(np.int64)
     angle = np.linspace(0.0, 2 * np.pi, n)
     radius = 200.0
+    # The car laps the circle anticlockwise, so its nose (heading measured
+    # anticlockwise from world +Y) points along the tangent: heading = angle.
+    heading = np.arctan2(np.sin(angle), np.cos(angle))
     cols: dict[str, np.ndarray] = {
         "time_ms": t_ms,
         "ang_vel_x": np.zeros(n),
         "ang_vel_y": np.zeros(n),
         "ang_vel_z": np.zeros(n),
-        "heading": np.zeros(n),
         "pitch": np.zeros(n),
         "roll": np.zeros(n),
-        "accel_x": np.zeros(n),
-        "accel_y": np.zeros(n),
-        "accel_z": np.full(n, 9.81),
-        "vel_x": np.full(n, speed_ms),
-        "vel_y": np.zeros(n),
+        **world_motion(n, heading=heading, v_long=speed_ms),
+        "accel_z": np.zeros(n),
         "vel_z": np.zeros(n),
         "pos_x": radius * np.cos(angle),
         "pos_y": radius * np.sin(angle),
