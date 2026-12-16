@@ -156,7 +156,7 @@ def test_lap_channels_lists_all_enriched_columns() -> None:
     cols = {info.column for info in lap.channels}
     assert "speed_ms" in cols
     assert "friction_use_FL" in cols
-    assert "ffb_load_pct" in cols
+    assert "ffb_load_ratio" in cols
 
 
 def test_lap_channel_vs_distance_returns_aligned_series() -> None:

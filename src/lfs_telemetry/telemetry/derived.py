@@ -8,7 +8,7 @@ into a richer DataFrame with derived signals useful for driver coaching:
 * longitudinal & lateral load transfer (real vs theoretical),
 * friction-circle utilization per wheel,
 * combined tyre work (energy proxy) per wheel,
-* steering-feedback (FFB) load %,
+* steering-torque (FFB) load as a ratio to a reference torque,
 * the dash lights that are lit (OutGauge ``ShowLights``) decoded into
   boolean columns (TC and ABS lamps, pit limiter, shift light, oil and
   battery warnings, ...),
@@ -77,6 +77,11 @@ from .protocol.packets import (
 )
 from .track.loader import cached_track_geometry
 
+# Percentile of |steering torque| that stands for "full load" when the car
+# has no reference torque of its own. High enough to sit at the top of the
+# lap's working range, low enough to ignore single-sample kerb spikes.
+FFB_REFERENCE_PERCENTILE: float = 99.5
+
 # Below this horizontal speed (m/s) the direction of the velocity vector is
 # not meaningful, so the sideslip angle is left undefined.
 SIDESLIP_MIN_SPEED_MS: float = 2.0
@@ -100,7 +105,7 @@ def enrich_dataframe(
     spec: CarSpec | None = None,
     *,
     smoothness_window_s: float = 1.0,
-    ffb_max_torque_nm: float = 25.0,
+    ffb_max_torque_nm: float | None = None,
 ) -> pd.DataFrame:
     """Return ``df`` with all derived columns appended.
 
@@ -113,8 +118,10 @@ def enrich_dataframe(
     smoothness_window_s:
         Rolling window for steering reversal / input rate metrics.
     ffb_max_torque_nm:
-        Reference torque for normalizing ``steer_torque_nm`` into a 0..1
-        FFB-load metric. 25 Nm is a typical Formula peak.
+        Reference torque (N·m at the front wheels) for ``ffb_load_ratio``.
+        Leave it as ``None`` to use the car's ``steer_torque_ref_nm`` or,
+        failing that, this frame's own peak torque; see
+        :func:`steer_torque_reference_nm`.
     """
     # Shallow BlockManager copy: we only ADD columns below, never mutate
     # existing ones, so we don't need a full deep copy of the raw blocks.
@@ -140,7 +147,7 @@ def enrich_dataframe(
         _add_brake_bias(out)
         _add_damper_velocities(out)
         _add_dash_lights(out)
-        _add_ffb(out, ffb_max_torque_nm)
+        _add_ffb(out, spec, ffb_max_torque_nm)
         _add_smoothness(out, smoothness_window_s)
         _add_gear_lfs(out)
         _add_combined_channels(out, spec, smoothness_window_s)
@@ -473,10 +480,54 @@ def _add_dash_lights(df: pd.DataFrame) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _add_ffb(df: pd.DataFrame, ffb_max_torque_nm: float) -> None:
+def steer_torque_reference_nm(
+    torque_nm: pd.Series | np.ndarray,
+    spec: CarSpec | None = None,
+    override_nm: float | None = None,
+) -> tuple[float, str]:
+    """Reference torque that ``ffb_load_ratio`` divides by, and its origin.
+
+    OutSim ``SteerTorque`` is the torque on the **front wheels** about
+    their steering axes. LFS scales it into force feedback, but it is not
+    the torque at the steering column: a road car reaches 100-300 N·m.
+    No fixed number fits every car, so the reference is, in this order:
+
+    1. ``override_nm`` when given (origin ``"argument"``);
+    2. the car's ``steer_torque_ref_nm`` (origin ``"car"``);
+    3. the :data:`FFB_REFERENCE_PERCENTILE` percentile of ``|torque|``
+       over the samples passed in, normally one lap (origin ``"lap"``).
+
+    With a reference of the first two kinds a ratio of 1.0 is a fixed
+    physical torque and laps can be compared; with the third 1.0 only
+    means "about the highest torque of this lap". Returns ``(nan,
+    "none")`` when there is no usable torque.
+    """
+    if override_nm is not None and np.isfinite(override_nm) and override_nm > 0:
+        return float(override_nm), "argument"
+    car_ref = spec.steer_torque_ref_nm if spec is not None else None
+    if car_ref is not None and np.isfinite(car_ref) and car_ref > 0:
+        return float(car_ref), "car"
+    magnitude = np.abs(pd.to_numeric(pd.Series(torque_nm), errors="coerce").to_numpy(dtype=float))
+    magnitude = magnitude[np.isfinite(magnitude)]
+    if magnitude.size:
+        lap_ref = float(np.percentile(magnitude, FFB_REFERENCE_PERCENTILE))
+        if lap_ref > 0:
+            return lap_ref, "lap"
+    return float("nan"), "none"
+
+
+def _add_ffb(df: pd.DataFrame, spec: CarSpec, override_nm: float | None) -> None:
+    """Add ``ffb_load_ratio`` = ``|steer_torque_nm|`` / reference torque.
+
+    A plain ratio, not a percentage and not clipped: it stays between 0
+    and about 1, with kerb strikes and impacts reaching above 1. See
+    :func:`steer_torque_reference_nm` for what 1.0 stands for.
+    """
     if "steer_torque_nm" not in df.columns:
         return
-    df["ffb_load_pct"] = (df["steer_torque_nm"].abs() / ffb_max_torque_nm).clip(upper=1.5)
+    torque = pd.to_numeric(df["steer_torque_nm"], errors="coerce")
+    reference, _origin = steer_torque_reference_nm(torque, spec, override_nm)
+    df["ffb_load_ratio"] = torque.abs() / reference
 
 
 # ---------------------------------------------------------------------------
@@ -779,4 +830,4 @@ def _add_track_geometry(df: pd.DataFrame) -> None:
         df["yaw_misalign_rad"] = delta
 
 
-__all__ = ["enrich_dataframe"]
+__all__ = ["enrich_dataframe", "steer_torque_reference_nm"]

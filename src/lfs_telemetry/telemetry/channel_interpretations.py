@@ -53,7 +53,8 @@ _FOCUS_BY_COLUMN_EN: dict[str, tuple[str, str]] = {
         " faster than multiple small fixes.",
     ),
     "steer_torque_nm": (
-        "Engineer: monitor clipping/saturation to preserve FFB information quality.",
+        "Engineer: watch where the torque stops building with steering"
+        " angle; that is where the front axle runs out of grip.",
         "Driver: if steering goes numb at apex, reduce steering angle demand and re-balance entry.",
     ),
     "accel_long_mps2": (
@@ -422,10 +423,13 @@ _INTERP_BY_COLUMN: dict[str, str] = {
         "radius hints at understeer/oversteer balance."
     ),
     "steer_torque_nm": (
-        "Steering rack torque (N·m) — the physical FFB reaction that "
-        "would be felt at the wheel. Sudden sign changes denote rear "
-        "snap; large flat plateaus across mid-corner mean the front "
-        "tyres are saturated (understeer)."
+        "Steering torque acting on the front wheels (N·m), as OutSim "
+        "reports it. LFS force feedback is proportional to it, but it "
+        "is not the torque at the steering column or at your wheel: "
+        "a road car reaches 100–300 N·m here. Sudden sign changes "
+        "denote rear snap; torque that stops growing, or falls, while "
+        "you add lock mid-corner means the front tyres are saturated "
+        "(understeer)."
     ),
     "input_handbrake": (
         "Handbrake input (0..1). Only used for handbrake turns, drift, "
@@ -607,11 +611,17 @@ _INTERP_BY_COLUMN: dict[str, str] = {
         "tyres has locked up. Front-bias too high = front lock-up; "
         "too low = rear lock-up and snap oversteer."
     ),
-    "ffb_load_pct": (
-        "Force-feedback torque utilisation (0..1). 1.0 sustained = "
-        "the wheelbase is clipping; raise the in-game FFB setting "
-        "down or the wheelbase ‘strength’ up so the peaks fit. "
-        "Clipped FFB loses front-end information."
+    "ffb_load_ratio": (
+        "Steering torque as a ratio to a reference torque (0 to about "
+        "1; kerb strikes go higher). If the car has a reference "
+        "(steer_torque_ref_nm in cars.json, e.g. the torque at which "
+        "your wheel saturates), 1.0 is that torque and time at or "
+        "above 1.0 is force-feedback clipping: lower the FFB strength "
+        "until the peaks fit, because clipped FFB loses front-end "
+        "information. Without one the reference is this lap's 99.5th "
+        "percentile of |torque|, so 1.0 only means ‘about the highest "
+        "torque of this lap’: read the shape, not the level, and do "
+        "not compare laps by it."
     ),
     "steer_rate_rads": (
         "Steering angular velocity (rad/s). High peaks are abrupt "

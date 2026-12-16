@@ -451,7 +451,7 @@ def test_enrich_dataframe_adds_columns():
         "friction_use_RR",
         "tyre_work_w_FL",
         "brake_bias_front_real",
-        "ffb_load_pct",
+        "ffb_load_ratio",
         "steer_rate_rads",
         "steer_reversal_rate_hz",
         "throttle_rate_per_s",
@@ -469,8 +469,9 @@ def test_enrich_dataframe_adds_columns():
     assert out["load_front_frac"].iloc[0] == pytest.approx(0.5)
     # 0.5 m/s of sideways motion to the right at ~30 m/s forwards.
     assert out["beta_deg"].iloc[0] > 0
-    # FFB = 8 / 25 = 0.32.
-    assert out["ffb_load_pct"].iloc[0] == pytest.approx(0.32, rel=1e-3)
+    # Constant 8 N·m of steering torque and no reference for the car: the
+    # lap is its own reference, so the ratio is 1 (see test_ffb_load.py).
+    assert out["ffb_load_ratio"].iloc[0] == pytest.approx(1.0)
     # Friction use uses default mu_lat=1.40, mu_long=1.20:
     # fy_norm = 600 / (1.40·1500) ≈ 0.286; fx_norm = 400 / (1.20·1500) ≈ 0.222
     # → sqrt = 0.362.

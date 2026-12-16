@@ -43,6 +43,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from .derived import steer_torque_reference_nm
 from .lap import LapTelemetry
 from .observables import CarSpec
 from .protocol.packets import DL_ABS, DL_TC, WHEEL_ORDER
@@ -613,10 +614,20 @@ def _lap_metrics(idx: int, lap: LapTelemetry) -> dict[str, Any]:
             row[f"{aid}_active_fraction"] = fraction
             row[f"{aid}_switched_off"] = switched_off
 
-    # FFB clip fraction (>=0.99 means pegged).
-    if "ffb_load_pct" in enr:
-        ffb = enr["ffb_load_pct"].abs()
-        row["ffb_clip_fraction"] = float((ffb >= 0.99).mean()) if len(ffb) else float("nan")
+    # Steering-torque (FFB) load. The clip fraction is the share of the
+    # lap at or above the reference torque, i.e. ``ffb_load_ratio >= 1``.
+    # It only says something when that reference is a fixed torque for
+    # the car; a lap normalised by its own peak is above 1.0 for the same
+    # sliver of samples whatever the driver did, so it gets NaN.
+    if "steer_torque_nm" in raw and len(raw):
+        torque = pd.to_numeric(raw["steer_torque_nm"], errors="coerce")
+        reference, origin = steer_torque_reference_nm(torque, lap.car)
+        row["ffb_reference_nm"] = reference
+        finite = torque.abs().dropna()
+        if origin == "car" and not finite.empty:
+            row["ffb_clip_fraction"] = float((finite >= reference).mean())
+        else:
+            row["ffb_clip_fraction"] = float("nan")
 
     # Engine / oil endpoint values (degradation / heat soak indicators).
     if "eng_temp_c" in raw and len(raw):

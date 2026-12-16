@@ -136,7 +136,12 @@ _DESCRIPTION_ES_FALLBACK: dict[str, str] = {
     "Throttle pedal (0..1)": "Pedal de acelerador (0..1)",
     "Brake pedal (0..1)": "Pedal de freno (0..1)",
     "Steering wheel angle": "Ángulo del volante",
-    "FFB steering torque": "Par de dirección FFB",
+    "Steering torque on the front wheels (LFS force feedback is proportional to it)": (
+        "Par de dirección en las ruedas delanteras (el force feedback de LFS es proporcional)"
+    ),
+    "|steer torque| / reference (car's, else this lap's 99.5th percentile)": (
+        "|par de dirección| / referencia (la del coche; si no, el percentil 99,5 de esta vuelta)"
+    ),
     "World X (east) component; not the car's longitudinal axis": (
         "Componente X del mundo (este); no es el eje longitudinal del coche"
     ),
@@ -259,11 +264,13 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " subviraje/sobreviraje."
     ),
     "steer_torque_nm": (
-        "Par en la cremallera de dirección (N·m): la reacción física"
-        " del FFB que sentirías en el volante. Cambios bruscos de"
-        " signo delatan snap trasero; mesetas planas largas en mitad"
-        " de curva indican que las gomas delanteras están saturadas"
-        " (subviraje)."
+        "Par de dirección que actúa sobre las ruedas delanteras (N·m),"
+        " tal como lo da OutSim. El force feedback de LFS es"
+        " proporcional a él, pero no es el par en la columna ni en tu"
+        " volante: un coche de calle llega aquí a 100–300 N·m. Cambios"
+        " bruscos de signo delatan snap trasero; un par que deja de"
+        " crecer, o cae, mientras añades giro en mitad de curva indica"
+        " que las gomas delanteras están saturadas (subviraje)."
     ),
     "input_handbrake": (
         "Freno de mano (0..1). Solo se usa para giros de freno de"
@@ -453,11 +460,18 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " adelante = bloqueo delantero; demasiado atrás = bloqueo"
         " trasero y snap sobreviraje."
     ),
-    "ffb_load_pct": (
-        "Uso del rango de par del FFB (0..1). 1,0 sostenido = la"
-        " base está clipando; baja el FFB del juego o sube la"
-        " 'fuerza' de la base para que los picos quepan. El FFB"
-        " clipado pierde información del tren delantero."
+    "ffb_load_ratio": (
+        "Par de dirección como cociente respecto a un par de"
+        " referencia (de 0 a 1 aproximadamente; los golpes de piano"
+        " suben más). Si el coche tiene referencia"
+        " (steer_torque_ref_nm en cars.json, p. ej. el par al que"
+        " satura tu volante), 1,0 es ese par y el tiempo en 1,0 o por"
+        " encima es clipping del force feedback: baja la fuerza del"
+        " FFB hasta que quepan los picos, porque el FFB clipado pierde"
+        " información del tren delantero. Sin referencia se usa el"
+        " percentil 99,5 de |par| de esta vuelta, así que 1,0 solo"
+        " significa 'más o menos el par máximo de esta vuelta': mira la"
+        " forma, no el nivel, y no compares vueltas con este canal."
     ),
     "steer_rate_rads": (
         "Velocidad angular de dirección (rad/s). Picos altos son"
@@ -894,7 +908,8 @@ _FOCUS_BY_COLUMN_ES: dict[str, tuple[str, str]] = {
         " rápido que varias correcciones pequeñas.",
     ),
     "steer_torque_nm": (
-        "Ingeniero: vigila saturación/clipping para mantener calidad de información en el FFB.",
+        "Ingeniero: mira dónde el par deja de crecer con el ángulo de"
+        " dirección; ahí se queda sin agarre el tren delantero.",
         "Piloto: si el volante se queda 'muerto' en ápice, pide menos"
         " ángulo y reequilibra la entrada.",
     ),

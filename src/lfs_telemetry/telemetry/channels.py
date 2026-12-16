@@ -155,7 +155,13 @@ _BASE: tuple[tuple[str, str, str, str, str], ...] = (
     ("clutch", "Clutch", "frac", "Driver", "Clutch pedal (0..1)"),
     ("input_steer", "Steer (raw)", "rad", "Driver", "Steering wheel angle"),
     ("input_handbrake", "Handbrake", "frac", "Driver", ""),
-    ("steer_torque_nm", "Steer Torque", "Nm", "Driver", "FFB steering torque"),
+    (
+        "steer_torque_nm",
+        "Steer Torque",
+        "Nm",
+        "Driver",
+        "Steering torque on the front wheels (LFS force feedback is proportional to it)",
+    ),
     # --- Chassis dynamics ---
     ("ang_vel_x", "Roll rate", "rad/s", "Chassis", ""),
     ("ang_vel_y", "Pitch rate", "rad/s", "Chassis", ""),
@@ -223,7 +229,13 @@ _BASE: tuple[tuple[str, str, str, str, str], ...] = (
     ("load_left_frac", "Left load frac", "", "Derived", ""),
     ("load_diag_fl_rr_frac", "Diag FL/RR frac", "", "Derived", ""),
     ("brake_bias_front_real", "Brake bias front", "frac", "Derived", "Real, when braking"),
-    ("ffb_load_pct", "FFB load", "frac", "Derived", "|steer_torque|/max"),
+    (
+        "ffb_load_ratio",
+        "FFB load",
+        "ratio",
+        "Derived",
+        "|steer torque| / reference (car's, else this lap's 99.5th percentile)",
+    ),
     ("steer_rate_rads", "Steer rate", "rad/s", "Derived", "d(input_steer)/dt"),
     ("steer_reversal_rate_hz", "Steer reversals", "Hz", "Derived", ""),
     # --- Derived (combined / synergy channels) ---

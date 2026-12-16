@@ -322,6 +322,12 @@ class CarSpec:
     # :func:`lfs_telemetry.telemetry.calibrate.estimate_mu_lat_curve`.
     mu_lat_aero_k: float = 0.0
     g: float = GRAVITY
+    # Reference steering torque in N·m **at the front wheels** (what OutSim
+    # ``SteerTorque`` reports), used to normalise ``ffb_load_ratio``: set
+    # it to the torque at which your force feedback saturates and time
+    # above 1.0 is clipping. ``None`` = normalise each lap by its own
+    # peak torque instead (see ``derived.steer_torque_reference_nm``).
+    steer_torque_ref_nm: float | None = None
 
     def mu_lat_at(self, speed_ms: float | np.ndarray) -> float | np.ndarray:
         """Effective lateral grip coefficient at the given speed.
