@@ -58,14 +58,17 @@ number of the others.
 
 from __future__ import annotations
 
+import csv
 import math
-from collections.abc import Iterable, Sequence
+import struct
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .csv_meta import SCHEMA_PREFIX
 from .lap_position import finish_crossings
-from .replay import read_csv_replay, write_csv_replay
+from .replay import write_csv_replay
 
 if TYPE_CHECKING:
     from .live import ContextSnapshot, TelemetrySample
@@ -85,6 +88,15 @@ RULER_COVERAGE = 0.95
 MIN_FRAGMENT_MS = 1000
 #: While less ruler than this has been seen, a wrap is a drop of half of this.
 _MIN_TRACK_M = 2.0 * RULER_GAP_M
+
+# The columns of a session file the tracker reads.
+_COL_TIME = "time_ms"
+_COL_RULER = "indexed_distance_m"
+_COL_SESSION = "ctx_session_generation"
+_COL_PLID = "ctx_view_plid"
+_COL_LAP_COUNT = "ctx_view_lap_count"
+_COL_LAST_LAP = "ctx_view_last_lap_ms"
+_FLOAT32 = struct.Struct("<f")
 
 # How a lap began or ended.
 START = "start"  # the capture started
@@ -137,6 +149,57 @@ class LapObservation:
             plid=context.view_plid,
             lap_count=context.view_lap_count,
             last_lap_ms=context.view_last_lap_ms,
+        )
+
+
+def _cell(cells: Sequence[str], index: int | None) -> str:
+    return cells[index] if index is not None and index < len(cells) else ""
+
+
+class RowObserver:
+    """Makes the :class:`LapObservation` of each row of a session file.
+
+    ``columns`` is the header of the file. The observation of a row is the
+    one the live capture made of the sample the row was written from, so
+    the tracker cuts the file where it cut the capture.
+    """
+
+    def __init__(self, columns: Sequence[str]) -> None:
+        index = {name: position for position, name in enumerate(columns)}
+        if _COL_TIME not in index:
+            raise ValueError("not a telemetry CSV: no time_ms column")
+        self._time = index[_COL_TIME]
+        self._ruler = index.get(_COL_RULER)
+        self._session = index.get(_COL_SESSION)
+        self._plid = index.get(_COL_PLID)
+        self._lap_count = index.get(_COL_LAP_COUNT)
+        self._last_lap = index.get(_COL_LAST_LAP)
+
+    def observe(self, cells: Sequence[str]) -> LapObservation:
+        """Observe a row given as its cells; ``ValueError`` if it cannot be read."""
+        ruler: float | None = None
+        text = _cell(cells, self._ruler)
+        if text:
+            # The ruler is a 32-bit float on the wire, and the capture saw
+            # exactly that value whatever the number of digits in the file.
+            ruler = _FLOAT32.unpack(_FLOAT32.pack(float(text)))[0]
+            if not math.isfinite(ruler):
+                ruler = None
+        lap_count = _cell(cells, self._lap_count)
+        if not lap_count:
+            # No race context in this row: a capture without InSim.
+            return LapObservation(time_ms=int(float(cells[self._time])), ruler_m=ruler)
+        session = _cell(cells, self._session)
+        plid = _cell(cells, self._plid)
+        last_lap = _cell(cells, self._last_lap)
+        return LapObservation(
+            time_ms=int(float(cells[self._time])),
+            ruler_m=ruler,
+            # Files written before the column existed: one session.
+            session=int(float(session)) if session else 0,
+            plid=int(float(plid)) if plid else None,
+            lap_count=int(float(lap_count)),
+            last_lap_ms=int(float(last_lap)) if last_lap else None,
         )
 
 
@@ -578,6 +641,42 @@ def write_per_lap_files(
     return written
 
 
+def _split_row(line: str) -> list[str]:
+    """The cells of one CSV line."""
+    if '"' not in line:
+        return line.rstrip("\r\n").split(",")
+    return next(csv.reader([line]))
+
+
+def _session_rows(src_csv: Path) -> Iterator[tuple[str, list[str] | None]]:
+    """The lines of a session file: first the head, then each row.
+
+    Yields ``(head, None)`` once, where ``head`` is the schema line (if the
+    file has one) and the column header, then ``(line, cells)`` for every
+    data row, the line as it is in the file. A last row that was cut short
+    (a capture that was killed) is left out.
+    """
+    with src_csv.open("r", newline="", encoding="utf-8-sig") as fp:
+        schema = ""
+        header = ""
+        for line in fp:
+            if not line.startswith("#"):
+                header = line
+                break
+            if line.startswith(SCHEMA_PREFIX):
+                schema = line
+        if not header.strip():
+            raise ValueError(f"{src_csv}: not a telemetry CSV (no column header)")
+        columns = _split_row(header)
+        yield schema + header, columns
+        for line in fp:
+            if not line.endswith("\n"):
+                break  # the file ends in the middle of a row
+            cells = _split_row(line)
+            if len(cells) == len(columns):
+                yield line, cells
+
+
 def reslice_csv(
     src_csv: Path,
     *,
@@ -587,25 +686,71 @@ def reslice_csv(
     session_tag: str = "",
     include_out_lap: bool = False,
 ) -> list[tuple[Path, LapSlice, int]]:
-    """Cut a session file into per-lap files with the rule of this module.
+    """Cut a session file into the per-lap files of its capture.
+
+    The rows are read with the rule of this module and copied as they are,
+    so each lap file has every column of the session file, and the files
+    are the ones the capture wrote (or would have written) while it ran:
+    the complete laps, and with ``include_out_lap`` also the pieces that
+    are not complete laps.
 
     ``out_dir`` defaults to ``src_csv.parent``; ``stem`` defaults to
-    ``src_csv.stem``. The original file is left untouched.
+    ``src_csv.stem``. The original file is left untouched. Returns
+    ``(path, LapSlice, rows)`` per file written; the slices carry no
+    samples (``samples`` is empty), only the facts of each lap.
     """
+    from .lap_files import LapFileSet  # it imports this module
+
     src_csv = Path(src_csv)
-    if out_dir is None:
-        out_dir = src_csv.parent
-    if stem is None:
-        stem = src_csv.stem
-    samples: list[TelemetrySample] = list(read_csv_replay(src_csv))
-    return write_per_lap_files(
-        samples,
-        out_dir=out_dir,
-        stem=stem,
+    rows = _session_rows(src_csv)
+    head, columns = next(rows)
+    assert columns is not None
+    observer = RowObserver(columns)
+    tracker = LapTracker()
+    files = LapFileSet(
+        out_dir if out_dir is not None else src_csv.parent,
+        stem if stem is not None else src_csv.stem,
         suffix=suffix,
         session_tag=session_tag,
-        include_out_lap=include_out_lap,
+        head=head,
+        include_incomplete=include_out_lap,
     )
+
+    def seal_laps() -> None:
+        for event in tracker.drain():
+            if event.kind == "sealed" and event.lap is not None:
+                files.seal(event.lap)
+
+    try:
+        for line, cells in rows:
+            assert cells is not None
+            try:
+                obs = observer.observe(cells)
+            except ValueError:
+                continue  # a row with a number cut in the middle
+            files.write(tracker.feed(obs).index, line)
+            seal_laps()
+        tracker.finish()
+        seal_laps()
+    finally:
+        files.close()
+    return [
+        (
+            path,
+            LapSlice(
+                lap_index=lap.index,
+                samples=[],
+                start_idx=lap.start_row,
+                end_idx=lap.end_row if lap.end_row is not None else lap.start_row + lap.rows,
+                duration_s=lap.duration_s,
+                distance_m=lap.ruler_span_m,
+                lap_ms=lap.lap_time_ms,
+                complete=lap.complete,
+            ),
+            count,
+        )
+        for path, lap, count in files.written
+    ]
 
 
 __all__ = [
@@ -619,6 +764,7 @@ __all__ = [
     "LapRecord",
     "LapSlice",
     "LapTracker",
+    "RowObserver",
     "lap_file_path",
     "lap_gets_file",
     "reslice_csv",

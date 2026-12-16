@@ -10,7 +10,6 @@ reader tolerates older CSVs that lack them.
 
 from __future__ import annotations
 
-import contextlib
 import csv
 from collections.abc import Iterable, Iterator
 from pathlib import Path
@@ -162,12 +161,24 @@ def write_csv_replay(path: str | Path, samples: Iterable[TelemetrySample]) -> in
 
 
 def read_csv_replay(path: str | Path) -> Iterator[TelemetrySample]:
-    """Stream fused samples back from a previously captured CSV."""
+    """Stream fused samples back from a previously captured CSV.
+
+    Every column is restored, the race context included (as the
+    ``context`` of each sample), so that writing the samples again gives
+    the same rows. A last row cut short (a capture that was killed) is
+    left out.
+    """
     path = Path(path)
     with path.open("r", newline="", encoding="utf-8-sig") as fp:
         reader = csv.DictReader(_iter_no_preamble(fp))
+        columns = len(reader.fieldnames or ())
         for row in reader:
-            yield _row_to_sample(row)
+            if None in row.values() or len(row) != columns:
+                continue  # fewer cells than columns: a truncated row
+            try:
+                yield _row_to_sample(row)
+            except ValueError:
+                continue  # a number cut in the middle
 
 
 def read_csv_dataframe(path: str | Path):
@@ -322,83 +333,152 @@ def _fill_race_context(row: dict[str, object], ctx: ContextSnapshot) -> None:
 
 
 def _row_to_sample(row: dict[str, str]) -> TelemetrySample:
-    t = int(row["time_ms"])
+    """Rebuild the sample a row was written from.
+
+    Only ``time_ms`` is required. An empty cell of a physics column reads
+    as 0 (files converted from other formats leave some empty).
+    """
+    t = int(_fnum(row["time_ms"]))
     os_pkt = OutSimPacket(
         time_ms=t,
-        ang_vel=(float(row["ang_vel_x"]), float(row["ang_vel_y"]), float(row["ang_vel_z"])),
-        heading=float(row["heading"]),
-        pitch=float(row["pitch"]),
-        roll=float(row["roll"]),
-        accel=(float(row["accel_x"]), float(row["accel_y"]), float(row["accel_z"])),
-        vel=(float(row["vel_x"]), float(row["vel_y"]), float(row["vel_z"])),
-        pos=(float(row["pos_x"]), float(row["pos_y"]), float(row["pos_z"])),
+        ang_vel=(_fcell(row, "ang_vel_x"), _fcell(row, "ang_vel_y"), _fcell(row, "ang_vel_z")),
+        heading=_fcell(row, "heading"),
+        pitch=_fcell(row, "pitch"),
+        roll=_fcell(row, "roll"),
+        accel=(_fcell(row, "accel_x"), _fcell(row, "accel_y"), _fcell(row, "accel_z")),
+        vel=(_fcell(row, "vel_x"), _fcell(row, "vel_y"), _fcell(row, "vel_z")),
+        pos=(_fcell(row, "pos_x"), _fcell(row, "pos_y"), _fcell(row, "pos_z")),
     )
     og_pkt = OutGaugePacket(
         time_ms=t,
-        car=row["car"],
-        flags=int(_fnum(row.get("og_flags", 0))),
-        gear=int(row["gear"]),
-        player_id=int(_fnum(row.get("og_player_id", 0))),
-        speed_ms=float(row["speed_ms"]),
-        rpm=float(row["rpm"]),
-        turbo_bar=float(row.get("turbo_bar", 0.0) or 0.0),
-        eng_temp_c=float(row["eng_temp_c"]),
-        fuel=float(row["fuel"]),
-        oil_pressure_bar=float(row["oil_pressure_bar"]),
-        oil_temp_c=float(row["oil_temp_c"]),
-        dash_lights=int(_fnum(row.get("dash_lights", 0))),
-        show_lights=int(_fnum(row.get("show_lights", 0))),
-        throttle=float(row["throttle"]),
-        brake=float(row["brake"]),
-        clutch=float(row["clutch"]),
+        car=row.get("car") or "",
+        flags=int(_fcell(row, "og_flags")),
+        gear=int(_fcell(row, "gear")),
+        player_id=int(_fcell(row, "og_player_id")),
+        speed_ms=_fcell(row, "speed_ms"),
+        rpm=_fcell(row, "rpm"),
+        turbo_bar=_fcell(row, "turbo_bar"),
+        eng_temp_c=_fcell(row, "eng_temp_c"),
+        fuel=_fcell(row, "fuel"),
+        oil_pressure_bar=_fcell(row, "oil_pressure_bar"),
+        oil_temp_c=_fcell(row, "oil_temp_c"),
+        dash_lights=int(_fcell(row, "dash_lights")),
+        show_lights=int(_fcell(row, "show_lights")),
+        throttle=_fcell(row, "throttle"),
+        brake=_fcell(row, "brake"),
+        clutch=_fcell(row, "clutch"),
         display1="",
         display2="",
     )
-    pkt2 = _row_to_outsim2(row, t)
-    return TelemetrySample(time_ms=t, outsim=os_pkt, outgauge=og_pkt, outsim2=pkt2)
+    return TelemetrySample(
+        time_ms=t,
+        outsim=os_pkt,
+        outgauge=og_pkt,
+        outsim2=_row_to_outsim2(row, t),
+        context=_row_to_context(row),
+    )
+
+
+def _row_to_wheels(row: dict[str, str]) -> list[OutSimWheel] | None:
+    """The four wheels of a row, or ``None`` when it has no wheel data."""
+    if not row.get(f"wheel_{WHEEL_ORDER[0]}_vertical_load_n"):
+        return None
+    return [
+        OutSimWheel(
+            susp_deflect_m=_fcell(row, f"wheel_{c}_susp_deflect_m"),
+            steer_rad=_fcell(row, f"wheel_{c}_steer_rad"),
+            x_force_n=_fcell(row, f"wheel_{c}_x_force_n"),
+            y_force_n=_fcell(row, f"wheel_{c}_y_force_n"),
+            vertical_load_n=_fcell(row, f"wheel_{c}_vertical_load_n"),
+            ang_vel_rads=_fcell(row, f"wheel_{c}_ang_vel_rads"),
+            lean_rel_road_rad=_fcell(row, f"wheel_{c}_lean_rel_road_rad"),
+            air_temp_c=int(_fcell(row, f"wheel_{c}_air_temp_c")),
+            slip_fraction_byte=round(_fcell(row, f"wheel_{c}_slip_fraction") * 255.0),
+            touching=int(_fcell(row, f"wheel_{c}_touching")),
+            slip_ratio=_fcell(row, f"wheel_{c}_slip_ratio"),
+            tan_slip_angle=_fcell(row, f"wheel_{c}_tan_slip_angle"),
+        )
+        for c in WHEEL_ORDER
+    ]
 
 
 def _row_to_outsim2(row: dict[str, str], time_ms: int) -> OutSimPack2 | None:
-    """Reconstruct an :class:`OutSimPack2` from a CSV row, or ``None``."""
-    # Detect presence by looking for the first wheel column.
-    probe = row.get(f"wheel_{WHEEL_ORDER[0]}_vertical_load_n", "")
-    if probe in (None, ""):
+    """Reconstruct an :class:`OutSimPack2` from a CSV row, or ``None``.
+
+    Each part of the extended packet is restored on its own: a file can
+    have the lap distances without the wheels, or the reverse.
+    """
+    wheels = _row_to_wheels(row)
+    scalars = {name: _opt_float(row, name) for name in _OUTSIM2_FIELDS}
+    if wheels is None and all(value is None for value in scalars.values()):
         return None
-    try:
-        wheels = [
-            OutSimWheel(
-                susp_deflect_m=_fnum(row[f"wheel_{c}_susp_deflect_m"]),
-                steer_rad=_fnum(row.get(f"wheel_{c}_steer_rad", 0.0)),
-                x_force_n=_fnum(row.get(f"wheel_{c}_x_force_n", 0.0)),
-                y_force_n=_fnum(row.get(f"wheel_{c}_y_force_n", 0.0)),
-                vertical_load_n=_fnum(row[f"wheel_{c}_vertical_load_n"]),
-                ang_vel_rads=_fnum(row.get(f"wheel_{c}_ang_vel_rads", 0.0)),
-                lean_rel_road_rad=_fnum(row.get(f"wheel_{c}_lean_rel_road_rad", 0.0)),
-                air_temp_c=int(_fnum(row.get(f"wheel_{c}_air_temp_c", 0))),
-                slip_fraction_byte=round(_fnum(row.get(f"wheel_{c}_slip_fraction", 0.0)) * 255.0),
-                touching=int(_fnum(row.get(f"wheel_{c}_touching", 0))),
-                slip_ratio=_fnum(row[f"wheel_{c}_slip_ratio"]),
-                tan_slip_angle=_fnum(row[f"wheel_{c}_tan_slip_angle"]),
-            )
-            for c in WHEEL_ORDER
-        ]
-    except (KeyError, ValueError):
+    return OutSimPack2(
+        opts=0,
+        time_ms=time_ms,
+        wheels=wheels,
+        current_lap_dist_m=scalars["current_lap_dist_m"],
+        indexed_distance_m=scalars["indexed_distance_m"],
+        steer_torque_nm=scalars["steer_torque_nm"],
+        engine_ang_vel_rads=scalars["engine_ang_vel_rads"],
+        max_torque_at_vel_nm=scalars["max_torque_at_vel_nm"],
+        throttle=scalars["input_throttle"],
+        brake=scalars["input_brake"],
+        input_steer=scalars["input_steer"],
+        clutch=scalars["input_clutch"],
+        handbrake=scalars["input_handbrake"],
+    )
+
+
+def _row_to_context(row: dict[str, str]) -> ContextSnapshot | None:
+    """The race context recorded in a row, or ``None`` for a capture without InSim."""
+    if not any(row.get(name) for name in _RACE_FIELDS):
         return None
-    pkt2 = OutSimPack2(opts=0, time_ms=time_ms, wheels=wheels)
-    # Restore scalar OutSim2 channels that were persisted to CSV but
-    # would otherwise be lost on reload.
-    cld = row.get("current_lap_dist_m", "")
-    if cld not in (None, ""):
-        with contextlib.suppress(TypeError, ValueError):
-            pkt2.current_lap_dist_m = float(cld)
-    ixd = row.get("indexed_distance_m", "")
-    if ixd not in (None, ""):
-        with contextlib.suppress(TypeError, ValueError):
-            pkt2.indexed_distance_m = float(ixd)
-    return pkt2
+    tyres = row.get("ctx_view_tyre_compounds") or ""
+    return ContextSnapshot(
+        session_generation=_opt_int(row, "ctx_session_generation") or 0,
+        connected=True,
+        track=row.get("ctx_track") or None,
+        weather=_opt_int(row, "ctx_weather"),
+        wind=_opt_int(row, "ctx_wind"),
+        race_in_progress=_opt_int(row, "ctx_race_in_progress"),
+        race_laps=_opt_int(row, "ctx_race_laps"),
+        qual_minutes=_opt_int(row, "ctx_qual_minutes"),
+        lfs_version=row.get("ctx_lfs_version") or None,
+        view_plid=_opt_int(row, "ctx_view_plid"),
+        view_car=row.get("ctx_view_car") or None,
+        view_lap_count=_opt_int(row, "ctx_view_lap_count") or 0,
+        view_last_lap_ms=_opt_int(row, "ctx_view_last_lap_ms"),
+        view_last_split_ms=(
+            _opt_int(row, "ctx_view_last_split1_ms"),
+            _opt_int(row, "ctx_view_last_split2_ms"),
+            _opt_int(row, "ctx_view_last_split3_ms"),
+        ),
+        view_last_hlv_code=_opt_int(row, "ctx_view_last_hlv_code"),
+        view_last_hlv_speed_ms=_opt_float(row, "ctx_view_last_hlv_speed_ms"),
+        view_handicap_mass_kg=_opt_int(row, "ctx_view_handicap_mass_kg"),
+        view_handicap_t_res=_opt_int(row, "ctx_view_handicap_t_res"),
+        view_tyre_compounds=tuple(int(t) for t in tyres.split("|")) if tyres else None,
+        view_obh_count=_opt_int(row, "ctx_obh_count") or 0,
+        view_pit_stop_count=_opt_int(row, "ctx_pit_stop_count") or 0,
+    )
 
 
 def _fnum(value: object) -> float:
     if value in (None, ""):
         return 0.0
-    return float(value)
+    return float(value)  # type: ignore[arg-type]
+
+
+def _fcell(row: dict[str, str], name: str) -> float:
+    """A cell as a number; 0 when the column is missing or the cell empty."""
+    return _fnum(row.get(name))
+
+
+def _opt_float(row: dict[str, str], name: str) -> float | None:
+    value = row.get(name)
+    return float(value) if value not in (None, "") else None
+
+
+def _opt_int(row: dict[str, str], name: str) -> int | None:
+    value = row.get(name)
+    return int(float(value)) if value not in (None, "") else None
