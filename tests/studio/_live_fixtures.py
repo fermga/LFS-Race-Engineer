@@ -210,6 +210,111 @@ _REAL: dict[str, Any] = {
 }
 
 
+class SpyDict(dict):
+    """A snapshot (or one of its nested dicts) that notes every key read.
+
+    Paths are written ``key``, ``traffic.key`` and ``standings[].key``.
+    The views receive the snapshot by reference, so wrapping it shows
+    which of its keys a view really uses.
+    """
+
+    def __init__(self, data: dict[str, Any], log: set[str], prefix: str = "") -> None:
+        super().__init__(data)
+        self._log = log
+        self._prefix = prefix
+
+    def _seen(self, key: str, value: Any) -> Any:
+        path = f"{self._prefix}{key}"
+        self._log.add(path)
+        if isinstance(value, dict):
+            return SpyDict(value, self._log, f"{path}.")
+        if isinstance(value, list):
+            return SpyList(value, self._log, f"{path}[].")
+        return value
+
+    def get(self, key: str, default: Any = None) -> Any:  # type: ignore[override]
+        if dict.__contains__(self, key):
+            return self._seen(key, dict.__getitem__(self, key))
+        self._log.add(f"{self._prefix}{key}")
+        return default
+
+    def __getitem__(self, key: str) -> Any:
+        return self._seen(key, dict.__getitem__(self, key))
+
+
+class SpyList(list):
+    """A list of the snapshot whose dict items are :class:`SpyDict`."""
+
+    def __init__(self, data: list[Any], log: set[str], prefix: str) -> None:
+        super().__init__(data)
+        self._log = log
+        self._prefix = prefix
+
+    def _item(self, value: Any) -> Any:
+        return SpyDict(value, self._log, self._prefix) if isinstance(value, dict) else value
+
+    def __iter__(self):
+        for value in list.__iter__(self):
+            yield self._item(value)
+
+    def __getitem__(self, index):  # type: ignore[override]
+        value = list.__getitem__(self, index)
+        if isinstance(index, slice):
+            return SpyList(value, self._log, self._prefix)
+        return self._item(value)
+
+
+def key_paths(snap: dict[str, Any], prefix: str = "") -> set[str]:
+    """Every key of *snap*, nested ones as ``a.b`` and ``a[].b``."""
+    paths: set[str] = set()
+    for key, value in snap.items():
+        paths.add(f"{prefix}{key}")
+        if isinstance(value, dict):
+            paths |= key_paths(value, f"{prefix}{key}.")
+        elif isinstance(value, list):
+            for item in value:
+                if isinstance(item, dict):
+                    paths |= key_paths(item, f"{prefix}{key}[].")
+    return paths
+
+
+class ManualClock:
+    """A monotonic clock that only moves when the test says so."""
+
+    def __init__(self, now: float = 500.0) -> None:
+        self.now = now
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def go_stale(source: Any, clock: ManualClock) -> None:
+    """Let the stale timeout of *source* (built on *clock*) run out.
+
+    What happens when the capture stops or the game is paused: no new
+    snapshot arrives, and the next look at the clock drops the data.
+    """
+    clock.now += 2.0
+    source._tick()
+
+
+def show(widget: Any) -> Any:
+    """Put *widget* on (off-screen) screen and return it.
+
+    The views only follow the live source while they are shown: a
+    hidden module or dashboard ignores the snapshots.
+    """
+    widget.show()
+    return widget
+
+
+def dispose(*widgets: Any) -> None:
+    """Close and delete widgets created by a test."""
+    for widget in widgets:
+        widget.close()
+        widget.deleteLater()
+
+
 def real_snapshot(**changes: Any) -> dict[str, Any]:
     """A fresh copy of the real snapshot, with top-level *changes* applied."""
     snap = copy.deepcopy(_REAL)

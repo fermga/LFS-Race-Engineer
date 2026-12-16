@@ -1,0 +1,376 @@
+"""The contract between the producer of ``live.json`` and its readers (RED-08).
+
+The snapshot is written by the capture process
+(``telemetry.live_publisher.build_snapshot``) and read by the overlay
+modules of the Live tab and by the race dashboard. :data:`READERS` is the
+reader's half of the contract: every key a view reads, and who reads it.
+The tests check it three ways:
+
+* against the code: each view is fed a snapshot that records the keys
+  read from it, and must read exactly its keys of the table;
+* against real data: every key of the table is in the snapshot a real
+  capture published (and in the ``live.json`` itself, where present);
+* against the producer: every key of the table is in what
+  ``build_snapshot`` builds today.
+
+:data:`UNREAD` lists what the producer publishes and nobody reads. The
+aim of RED-08 is an empty list: when the producer stops publishing an
+entry, delete it here. A key published without a reader that is *not*
+listed fails the test.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+
+import pytest
+
+pytest.importorskip("PySide6")
+pytest.importorskip("pyqtgraph")
+
+from lfs_telemetry.app.capture_runner import CaptureRunner
+from lfs_telemetry.studio.app import create_app
+from lfs_telemetry.studio.signals import SignalBus
+from lfs_telemetry.studio.widgets import live_modules as lm
+from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
+from lfs_telemetry.studio.widgets.live_tab import _MODULES
+from lfs_telemetry.studio.widgets.race_dashboard_dock import RaceDashboardDock
+from lfs_telemetry.telemetry.live_publisher import build_snapshot
+from lfs_telemetry.telemetry.protocol.insim import RaceContext
+from lfs_telemetry.telemetry.protocol.packets import CompCar, InSimMCI
+from tests.studio._live_fixtures import (
+    SpyDict,
+    dispose,
+    key_paths,
+    real_snapshot,
+    real_snapshot_from_disk,
+    show,
+)
+
+DASHBOARD = "dashboard"
+
+#: Snapshot key -> the views that read it: ids of the Live tab's module
+#: registry, and the race dashboard.
+READERS: dict[str, tuple[str, ...]] = {
+    # --- observed car, from OutGauge / OutSim -----------------------------
+    "view_gear": ("gear", DASHBOARD),
+    "view_rpm": ("rpm",),
+    "view_speed_kmh": ("speed", "pit_limiter", "grip", DASHBOARD),
+    "view_fuel_pct": ("fuel_pct", DASHBOARD),
+    "fuel_laps_remaining": ("fuel_laps", DASHBOARD),
+    "view_brake": ("grip",),
+    "view_handbrake": ("grip",),
+    "view_accel_lat_ms2": ("gmeter",),
+    "view_accel_lon_ms2": ("gmeter",),
+    "view_pit_limiter": ("pit_limiter",),
+    "tyres": ("grip",),
+    "tyres[].corner": ("grip",),
+    "tyres[].temp_c": ("grip",),
+    "tyres[].slip_frac": ("grip",),
+    "tyres[].slip_ratio": ("grip",),
+    "tyres[].load_n": ("grip",),
+    "tyres[].tan_slip": ("grip",),
+    "tyres[].fx_n": ("grip",),
+    "tyres[].fy_n": ("grip",),
+    "tyres[].touching": ("grip",),
+    # --- timing -------------------------------------------------------------
+    "current_lap_ms": ("session_info", DASHBOARD),
+    "last_lap_ms": ("session_info", DASHBOARD),
+    "best_lap_ms": ("session_info", DASHBOARD),
+    "delta_vs_best_ms": ("delta", "session_info", DASHBOARD),
+    "speed_delta_kmh_vs_best": ("speed_delta",),
+    "predicted_lap_ms": (DASHBOARD,),
+    "spb_ms": (DASHBOARD,),
+    "lap_averages_ms": (DASHBOARD,),
+    "lap_averages_ms.stint": (DASHBOARD,),
+    "lap_averages_ms.clean": (DASHBOARD,),
+    "lap_averages_ms.total": (DASHBOARD,),
+    # --- session ------------------------------------------------------------
+    "track": (DASHBOARD,),
+    "weather": (DASHBOARD,),
+    "session_mode": ("session_info", DASHBOARD),
+    "armed": (DASHBOARD,),
+    "samples": (DASHBOARD,),
+    "view_position": ("session_info", DASHBOARD),
+    # --- traffic around the observed car -------------------------------------
+    "traffic": (
+        "radar",
+        "session_info",
+        "gap_ahead",
+        "gap_behind",
+        "flags",
+        DASHBOARD,
+    ),
+    "traffic.num_cars": ("session_info", DASHBOARD),
+    "traffic.ahead_plid": ("radar",),
+    "traffic.ahead_pos": ("gap_ahead",),
+    "traffic.ahead_gap_m": ("radar", "gap_ahead", DASHBOARD),
+    "traffic.ahead_gap_s": ("session_info", "gap_ahead"),
+    "traffic.behind_plid": ("radar",),
+    "traffic.behind_pos": ("gap_behind",),
+    "traffic.behind_gap_m": ("radar", "gap_behind", DASHBOARD),
+    "traffic.behind_gap_s": ("session_info", "gap_behind"),
+    "traffic.blue_flag": ("flags",),
+    "traffic.yellow_flag": ("flags",),
+    # --- classification -----------------------------------------------------
+    "standings": ("session_info", DASHBOARD),
+    "standings[].pos": ("session_info", DASHBOARD),
+    "standings[].name": ("session_info", DASHBOARD),
+    "standings[].lap": ("session_info", DASHBOARD),
+    "standings[].last_lap_ms": ("session_info", DASHBOARD),
+    "standings[].best_lap_ms": ("session_info", DASHBOARD),
+    "standings[].view": ("session_info", DASHBOARD),
+    "standings[].gap_to_leader_s": ("session_info",),
+    "standings[].gap_to_leader_ms": ("session_info",),
+    "standings[].interval_s": ("session_info",),
+    "standings[].interval_ms": ("session_info",),
+    "standings[].laps_down": ("session_info",),
+    "standings[].in_pit": ("session_info",),
+    "standings[].pit_stops": ("session_info",),
+    # --- radar --------------------------------------------------------------
+    "cars": ("radar",),
+    "cars[].plid": ("radar",),
+    "cars[].x": ("radar",),
+    "cars[].y": ("radar",),
+    "cars[].d": ("radar",),
+    "cars[].view": ("radar",),
+}
+
+#: Window classes that exist but are not in the Live tab's registry, so
+#: the user cannot open them (RED-03 decides whether they are removed).
+#: Their keys do not count as read.
+UNWIRED: dict[type, tuple[str, ...]] = {
+    lm.PositionWindow: ("view_position",),
+    lm.ThrottleWindow: ("view_throttle",),
+    lm.BrakeWindow: ("view_brake",),
+    lm.ClutchWindow: ("view_clutch",),
+}
+
+#: Published today, read by nobody. Shrink it as the producer is pruned.
+UNREAD: frozenset[str] = frozenset(
+    {
+        "ts",  # staleness is judged from the file, not from this clock
+        "view_plid",
+        "view_lap",  # completed laps; the views show the lap of the car's own row
+        "view_speed_ms",
+        "view_throttle",  # only the unwired pedal windows
+        "view_clutch",  # idem
+        "view_max_slip",
+        "view_max_slip_ratio",
+        "view_x_m",
+        "view_y_m",
+        "view_heading_rad",
+        "view_node",
+        "fuel_burn_pct_per_lap",
+        "ghost_node",
+        "race_in_progress",  # the views use session_mode, derived from it
+        "standings[].plid",
+        "standings[].speed_kmh",
+        "standings[].rank_mode",
+        "standings[].gap_to_leader_m",
+        "standings[].interval_m",
+        "cars[].rel_v",
+        "cars[].node",
+        "cars[].lap",
+        "cars_world",
+        "cars_world[].plid",
+        "cars_world[].x",
+        "cars_world[].y",
+        "cars_world[].pos",
+        "cars_world[].node",
+        "cars_world[].lap",
+        "cars_world[].view",
+    }
+)
+
+CONSUMERS = [mid for mid, _label, _factory in _MODULES] + [DASHBOARD]
+
+
+@pytest.fixture(scope="module")
+def qapp():
+    return create_app([sys.argv[0]])
+
+
+def _expected_reads(consumer: str) -> set[str]:
+    return {key for key, readers in READERS.items() if consumer in readers}
+
+
+def _variants() -> list[dict]:
+    """Real snapshot, plus the cases that take the other branches of the views."""
+    race = real_snapshot()
+
+    qualifying = real_snapshot(session_mode="qualifying", race_in_progress=2)
+    for row in qualifying["standings"]:
+        row.update(gap_to_leader_s=None, interval_s=None, gap_to_leader_ms=300, interval_ms=100)
+
+    close = real_snapshot(view_pit_limiter=True)  # a car inside the radar range
+    close["cars"][0].update(x=2.0, y=0.5, d=2.06)
+    close["traffic"]["ahead_plid"] = close["cars"][0]["plid"]
+
+    pits = real_snapshot()
+    pits["standings"][5].update(laps_down=1, in_pit=True, pit_stops=2)
+    return [race, qualifying, close, pits]
+
+
+def _reads(make) -> set[str]:
+    """Keys read by the view built by ``make(source)`` over every variant."""
+    log: set[str] = set()
+    for snap in _variants():
+        source = LiveDataSource()
+        widget = show(make(source))
+        try:
+            source.feed(SpyDict(snap, log))
+            if isinstance(widget, lm.SessionInfoWindow):
+                for compact in (True, False):
+                    widget.set_compact_mode(compact)
+                    widget.render_to_image()
+            elif hasattr(widget, "render_to_image"):
+                widget.render_to_image()
+        finally:
+            dispose(widget)
+    return log
+
+
+def _make(consumer: str):
+    if consumer == DASHBOARD:
+        return lambda source: RaceDashboardDock(CaptureRunner(), SignalBus(), source=source)
+    factory = next(f for mid, _label, f in _MODULES if mid == consumer)
+    return lambda source: factory(source, 0.85)
+
+
+# ---------------------------------------------------------------------------
+# The table against the code
+# ---------------------------------------------------------------------------
+
+
+def test_table_names_only_real_consumers():
+    named = {reader for readers in READERS.values() for reader in readers}
+    assert named <= set(CONSUMERS)
+    assert set(CONSUMERS) == named, "every module of the Live tab reads something"
+
+
+@pytest.mark.parametrize("consumer", CONSUMERS)
+def test_each_view_reads_exactly_its_keys_of_the_table(qapp, consumer):
+    assert _reads(_make(consumer)) == _expected_reads(consumer)
+
+
+@pytest.mark.parametrize("cls", list(UNWIRED), ids=lambda c: c.__name__)
+def test_unwired_windows_read_what_is_noted(qapp, cls):
+    assert _reads(lambda source: cls(source)) == set(UNWIRED[cls])
+
+
+def test_unwired_windows_are_not_in_the_live_tab(qapp):
+    registered = set()
+    for _mid, _label, factory in _MODULES:
+        window = factory(LiveDataSource(), 0.85)
+        registered.add(type(window))
+        window.deleteLater()
+    assert registered.isdisjoint(UNWIRED)
+
+
+# ---------------------------------------------------------------------------
+# The table against real data
+# ---------------------------------------------------------------------------
+
+
+def test_every_key_read_is_in_the_real_snapshot():
+    published = key_paths(real_snapshot())
+    assert set(READERS) <= published
+    assert published - set(READERS) == UNREAD
+
+
+def test_fixture_is_the_real_live_json():
+    on_disk = real_snapshot_from_disk()
+    if on_disk is None:
+        pytest.skip("the real capture is not on this machine")
+    assert real_snapshot() == on_disk
+    assert set(READERS) <= key_paths(on_disk)
+
+
+# ---------------------------------------------------------------------------
+# The table against the producer
+# ---------------------------------------------------------------------------
+
+
+def _car(plid: int, position: int, x: float, y: float, node: int) -> CompCar:
+    return CompCar(
+        node=node,
+        lap=3,
+        player_id=plid,
+        position=position,
+        info=0,
+        x_m=x,
+        y_m=y,
+        z_m=0.0,
+        speed_ms=30.0,
+        direction_rad=0.0,
+        heading_rad=0.0,
+        ang_vel_rads=0.0,
+    )
+
+
+def _produced_snapshot() -> dict:
+    """What the capture publishes for a three-car race, as read back from JSON."""
+    ctx = RaceContext()
+    ctx.track = "BL1"
+    ctx.weather = 0
+    ctx.race_in_progress = 1
+    ctx.view_player_id = 1
+    ctx.lap_count = {1: 2, 2: 2, 3: 2}
+    ctx.last_lap_ms = {1: 106_582, 2: 101_259, 3: 101_235}
+    ctx.lap_times_ms = {1: [110_766, 106_582], 2: [101_300, 101_259], 3: [101_400, 101_235]}
+    ctx.last_mci = InSimMCI(
+        cars=[
+            _car(2, 1, 0.0, 60.0, 30),
+            _car(1, 2, 0.0, 0.0, 20),
+            _car(3, 3, 2.0, -30.0, 10),
+        ]
+    )
+    snap = build_snapshot(
+        ctx,
+        armed=True,
+        samples_count=24_186,
+        current_lap_ms=23_298,
+        last_sample_speed_ms=7.587,
+        last_sample_rpm=4129.0,
+        last_sample_gear=2,
+        last_sample_fuel_pct=47.29,
+        last_sample_throttle=0.0,
+        last_sample_brake=0.0,
+        last_sample_clutch=0.0,
+        last_sample_handbrake=0.0,
+        last_sample_accel_lat_ms2=-0.196,
+        last_sample_accel_lon_ms2=0.799,
+        last_sample_max_slip=0.098,
+        last_sample_max_slip_ratio=0.012,
+        last_sample_tyres=real_snapshot()["tyres"],
+        monotonic_ts=428_818.854,
+        delta_to_best_ms=2749,
+        predicted_lap_ms=55_164,
+        spb_ms=None,
+        fuel_laps_remaining=38.3,
+        fuel_burn_pct_per_lap=1.235,
+        ghost_node=53,
+        last_sample_pit_limiter=False,
+        speed_delta_ms_vs_best=-17.14,
+        node_to_s_m=[float(10 * i) for i in range(100)],
+        track_length_m=1000.0,
+    )
+    return json.loads(json.dumps(snap))
+
+
+def test_every_key_read_is_published_by_the_producer():
+    published = key_paths(_produced_snapshot())
+    missing = set(READERS) - published
+    assert not missing, f"the views read keys the producer no longer publishes: {sorted(missing)}"
+
+
+def test_producer_publishes_no_new_key_without_a_reader():
+    published = key_paths(_produced_snapshot())
+    without_reader = published - set(READERS)
+    unexpected = without_reader - UNREAD
+    assert not unexpected, (
+        f"published without a reader: {sorted(unexpected)}. "
+        "Give the key a reader (and a line in READERS) or do not publish it."
+    )

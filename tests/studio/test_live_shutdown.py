@@ -32,7 +32,7 @@ from lfs_telemetry.studio.widgets.live_modules import GearWindow, SpeedWindow
 from lfs_telemetry.studio.widgets.live_tab import LiveTab
 from lfs_telemetry.studio.widgets.race_dashboard_dock import RaceDashboardDock
 from tests.studio import _fake_openvr
-from tests.studio._live_fixtures import real_snapshot
+from tests.studio._live_fixtures import ManualClock, dispose, real_snapshot, show
 
 
 @pytest.fixture(scope="module")
@@ -55,23 +55,16 @@ def live_tab(qapp):
         tab.deleteLater()
 
 
-class _Clock:
-    def __init__(self) -> None:
-        self.now = 1000.0
-
-    def __call__(self) -> float:
-        return self.now
-
-
 @pytest.fixture()
 def mirror_setup(qapp, openvr):
     """A mirror over two shown modules, with a clock the test advances."""
     source = LiveDataSource()
     source.feed(real_snapshot())
-    windows: dict[str, QWidget] = {"gear": GearWindow(source), "speed": SpeedWindow(source)}
-    for w in windows.values():
-        w.show()
-    clock = _Clock()
+    windows: dict[str, QWidget] = {
+        "gear": show(GearWindow(source)),
+        "speed": show(SpeedWindow(source)),
+    }
+    clock = ManualClock()
     mirror = vm.VrMirror(provider=lambda: dict(windows), clock=clock)
     states: list[str] = []
     mirror.state_changed.connect(states.append)
@@ -79,9 +72,7 @@ def mirror_setup(qapp, openvr):
         yield mirror, clock, windows, states
     finally:
         mirror.shutdown()
-        for w in windows.values():
-            w.close()
-            w.deleteLater()
+        dispose(*windows.values())
 
 
 # ---------------------------------------------------------------------------
@@ -92,13 +83,12 @@ def mirror_setup(qapp, openvr):
 def _live_timers(win: MainWindow) -> dict[str, bool]:
     live = win._center.live
     dash = win._dash
+    assert live._source is dash._source
     return {
-        "live runner poll": live._timer.isActive(),
+        "live status poll": live._timer.isActive(),
         "live VR status": live._vr_status_timer.isActive(),
-        "live source": live._source._timer.isActive(),
-        "dashboard runner poll": dash._timer.isActive(),
         "dashboard average rotation": dash._avg_timer.isActive(),
-        "dashboard source": dash._source._timer.isActive(),
+        "reader of live.json": live._source._timer.isActive(),
     }
 
 
@@ -108,8 +98,14 @@ def test_closing_the_window_stops_the_timers_and_the_vr_session(qapp, tmp_path: 
     win = MainWindow(ws)
     win.show()
     live = win._center.live
+    # Everything that can run is running: the Overlay page and the
+    # dashboard are in front, a module is on screen, the mirror is on.
+    win._center.setCurrentWidget(live)
+    win._dash_dock.raise_()
+    qapp.processEvents()
     live._checkboxes["gear"].setChecked(True)
     live._vr_enable.setChecked(True)
+    assert all(_live_timers(win).values()), _live_timers(win)
     mirror = live._vr_mirror
     assert mirror is not None and mirror.is_enabled
     mirror._tick()
@@ -140,8 +136,9 @@ def test_shutdown_can_be_called_twice(qapp, openvr):
             dock.shutdown()
         assert openvr.shutdowns == 1
         assert not tab._timer.isActive()
-        assert not dock._timer.isActive()
         assert not dock._avg_timer.isActive()
+        assert not tab._source._timer.isActive()
+        assert not dock._source._timer.isActive()
     finally:
         tab.deleteLater()
         dock.deleteLater()

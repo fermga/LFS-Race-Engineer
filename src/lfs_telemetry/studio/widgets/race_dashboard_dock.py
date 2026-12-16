@@ -6,18 +6,20 @@ keeps everything inside a single non-floating dock so the user does
 not have to enable individual floating overlay windows just to see
 position / gaps / fuel / predicted lap.
 
-The dock owns its own :class:`LiveDataSource` and polls the shared
-:class:`CaptureRunner` for the path to ``live.json`` — the exact same
-pattern used by :class:`LiveTab`.
+The dock reads the same :class:`LiveDataSource` as the overlay modules
+of :class:`LiveTab` (:func:`shared_live_source`: one reader per capture
+runner), and only while it can be seen: hidden, or behind another dock
+tab, it neither keeps the file being read nor updates its labels, and it
+catches up with the current snapshot when it comes back.
 """
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
+    QDockWidget,
     QFrame,
     QGridLayout,
     QGroupBox,
@@ -49,6 +51,7 @@ from ._format import (
 )
 from .live_data_source import (
     LiveDataSource,
+    shared_live_source,
     snapshot_car_count,
     snapshot_observed_lap,
 )
@@ -141,13 +144,22 @@ class RaceDashboardDock(QWidget):
         runner: CaptureRunner,
         signals: SignalBus,
         parent: QWidget | None = None,
+        *,
+        source: LiveDataSource | None = None,
     ) -> None:
         super().__init__(parent)
         self._runner = runner
         self._signals = signals
 
-        self._source = LiveDataSource(parent=self)
-        self._source.start()
+        self._source = source if source is not None else shared_live_source(runner)
+        # Seen = shown (between showEvent and hideEvent) and, when inside
+        # a dock, not behind another dock tab. Qt does not hide a dock
+        # that is tabbed behind another one, it moves it off screen, so
+        # the dock's own ``visibilityChanged`` is the only way to know.
+        self._shown = False
+        self._dock_visible = True
+        self._watching = False
+        self._watched_dock: QDockWidget | None = None
 
         # ----- Widgets -------------------------------------------------
         self._w_position = _BigValue(tr("Position"), self, size_pt=28)
@@ -167,7 +179,6 @@ class RaceDashboardDock(QWidget):
         self._avg_timer = QTimer(self)
         self._avg_timer.setInterval(5000)
         self._avg_timer.timeout.connect(self._rotate_avg_mode)
-        self._avg_timer.start()
         self._last_avg_snap: dict[str, int | None] = {
             "stint": None,
             "clean": None,
@@ -252,23 +263,61 @@ class RaceDashboardDock(QWidget):
         # The source sends an empty snapshot when its data stop being
         # live (capture stopped or paused, file gone): that is what
         # empties the tiles, not a single failed read of the file.
-        self._source.snapshot_changed.connect(self._on_snapshot)
-
-        self._timer = QTimer(self)
-        self._timer.setInterval(500)
-        self._timer.timeout.connect(self._poll_runner)
-        self._timer.start()
-        self._poll_runner()
+        self._source.snapshot_changed.connect(self._on_source_snapshot)
+        self._watch_dock()
 
     # ------------------------------------------------------------------
-    # Polling
+    # Watching the source only while the dashboard can be seen
     # ------------------------------------------------------------------
 
-    def _poll_runner(self) -> None:
-        st = self._runner.status()
-        path_str = st.get("live_file") or ""
-        path = Path(path_str) if path_str else None
-        self._source.set_path(path)
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self._shown = True
+        self._watch_dock()
+        self._update_watching()
+
+    def hideEvent(self, event) -> None:
+        # Also sent when the main window is minimised.
+        self._shown = False
+        self._update_watching()
+        super().hideEvent(event)
+
+    def _watch_dock(self) -> None:
+        """Follow the tab state of the dock this widget sits in, if any."""
+        dock = self.parentWidget()
+        while dock is not None and not isinstance(dock, QDockWidget):
+            dock = dock.parentWidget()
+        if dock is self._watched_dock:
+            return
+        if self._watched_dock is not None:
+            self._watched_dock.visibilityChanged.disconnect(self._on_dock_visibility)
+        self._watched_dock = dock
+        self._dock_visible = True
+        if dock is not None:
+            dock.visibilityChanged.connect(self._on_dock_visibility)
+
+    def _on_dock_visibility(self, visible: bool) -> None:
+        self._dock_visible = bool(visible)
+        self._update_watching()
+
+    def _update_watching(self) -> None:
+        watching = self._shown and self._dock_visible
+        if watching == self._watching:
+            return
+        self._watching = watching
+        if watching:
+            self._source.add_viewer(self)
+            self._avg_timer.start()
+            # Catch up: what the source holds now, not what was on the
+            # labels when the dashboard was last seen.
+            self._on_snapshot(self._source.snapshot)
+        else:
+            self._avg_timer.stop()
+            self._source.remove_viewer(self)
+
+    def _on_source_snapshot(self, snap: dict[str, Any]) -> None:
+        if self._watching:
+            self._on_snapshot(snap)
 
     def _rotate_avg_mode(self) -> None:
         self._avg_idx = (self._avg_idx + 1) % len(self._avg_modes)
@@ -453,15 +502,17 @@ class RaceDashboardDock(QWidget):
     # ------------------------------------------------------------------
 
     def shutdown(self) -> None:
-        """Stop the timers and the reader of ``live.json``.
+        """Stop the timer and leave the shared reader of ``live.json``.
 
         The main window calls this when it closes: the content of a dock
         is a child widget and never receives a close event of its own.
-        Safe to call more than once.
+        The reader stops polling when its last viewer has gone. Safe to
+        call more than once.
         """
         self._avg_timer.stop()
-        self._timer.stop()
-        self._source.stop()
+        self._shown = False
+        self._watching = False
+        self._source.remove_viewer(self)
 
     def closeEvent(self, event) -> None:
         self.shutdown()

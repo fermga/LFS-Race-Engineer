@@ -35,7 +35,7 @@ from ..i18n import tr
 from ..signals import SignalBus
 from ..vr import VrMirror
 from ..vr.vr_mirror import REASON_QUIT, STATE_FAILING, STATE_STOPPED
-from .live_data_source import LiveDataSource
+from .live_data_source import LiveDataSource, shared_live_source
 from .live_modules import (
     DeltaBarWindow,
     FlagsWindow,
@@ -100,13 +100,18 @@ class LiveTab(QWidget):
         runner: CaptureRunner,
         signals: SignalBus,
         parent: QWidget | None = None,
+        *,
+        source: LiveDataSource | None = None,
     ) -> None:
         super().__init__(parent)
         self._runner = runner
         self._signals = signals
 
-        self._source = LiveDataSource(parent=self)
-        self._source.start()
+        # The reader of live.json is shared with the race dashboard (one
+        # per capture runner). It follows the runner's live file by
+        # itself and only runs while a module, or the dashboard, is on
+        # screen: the modules register as viewers when they are shown.
+        self._source = source if source is not None else shared_live_source(runner)
 
         self._widgets: dict[str, QWidget | None] = {mid: None for mid, _label, _f in _MODULES}
         self._checkboxes: dict[str, QCheckBox] = {}
@@ -392,11 +397,11 @@ class LiveTab(QWidget):
             self._apply_fullscreen_compat_mode,
         )
 
-        # Poll for capture lifecycle / live.json path.
+        # Capture lifecycle, for the status line. Only while this page is
+        # on screen (see showEvent / hideEvent).
         self._timer = QTimer(self)
         self._timer.setInterval(500)
         self._timer.timeout.connect(self._poll_runner)
-        self._timer.start()
         self._poll_runner()
 
     # ------------------------------------------------------------------
@@ -688,11 +693,20 @@ class LiveTab(QWidget):
     # Runner polling
     # ------------------------------------------------------------------
 
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self._poll_runner()
+        self._timer.start()
+
+    def hideEvent(self, event) -> None:
+        self._timer.stop()
+        super().hideEvent(event)
+
     def _poll_runner(self) -> None:
+        """Refresh the status line (the source follows the file by itself)."""
         st = self._runner.status()
         path_str = st.get("live_file") or ""
         path = Path(path_str) if path_str else None
-        self._source.set_path(path)
         running = bool(st.get("running"))
         if running and path is not None:
             self._status.setText(f"Capture running. Reading: {path}")
@@ -719,7 +733,8 @@ class LiveTab(QWidget):
         if self._vr_mirror is not None:
             self._vr_mirror.shutdown()
             self._vr_mirror = None
-        self._source.stop()
+        # Closing a module takes it off the shared source; the source
+        # stops polling when its last viewer has gone.
         for w in self._widgets.values():
             if w is not None:
                 w.close()

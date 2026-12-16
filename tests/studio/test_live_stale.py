@@ -30,20 +30,19 @@ from lfs_telemetry.studio.widgets.live_modules.session import build_session_view
 from lfs_telemetry.studio.widgets.live_tab import _MODULES
 from lfs_telemetry.studio.widgets.race_dashboard_dock import RaceDashboardDock
 from lfs_telemetry.telemetry.live_publisher import write_snapshot_atomic
-from tests.studio._live_fixtures import real_snapshot
+from tests.studio._live_fixtures import (
+    TYRE_ROWS,
+    ManualClock,
+    dispose,
+    go_stale,
+    real_snapshot,
+    show,
+)
 
 
 @pytest.fixture(scope="module")
 def qapp():
     return create_app([sys.argv[0]])
-
-
-class _Clock:
-    def __init__(self) -> None:
-        self.now = 500.0
-
-    def __call__(self) -> float:
-        return self.now
 
 
 class _Recorder:
@@ -58,7 +57,7 @@ class _Recorder:
 
 @pytest.fixture()
 def clock():
-    return _Clock()
+    return ManualClock()
 
 
 @pytest.fixture()
@@ -133,7 +132,7 @@ def test_old_file_is_not_shown_at_start(qapp, live_file):
 
     source = LiveDataSource(interval_ms=20)
     seen = _Recorder(source)
-    speed = lm.SpeedWindow(source)
+    speed = show(lm.SpeedWindow(source))
     source.set_path(live_file)
     source.start()
     try:
@@ -150,7 +149,7 @@ def test_old_file_is_not_shown_at_start(qapp, live_file):
         assert speed._value_text() == "27.3"
     finally:
         source.stop()
-        speed.deleteLater()
+        dispose(speed)
 
 
 # ---------------------------------------------------------------------------
@@ -311,10 +310,10 @@ def _alpha_of_card(win) -> int:
 
 
 @pytest.mark.parametrize("module_id", [mid for mid, _label, _factory in _MODULES])
-def test_every_module_has_a_visible_no_data_state(qapp, module_id):
+def test_every_module_has_a_visible_no_data_state(qapp, clock, module_id):
     factory = next(f for mid, _label, f in _MODULES if mid == module_id)
-    source = LiveDataSource()
-    win = factory(source, 0.85)
+    source = LiveDataSource(clock=clock)
+    win = show(factory(source, 0.85))
     try:
         assert win.is_stale, "no data before the first snapshot"
         dimmed = _alpha_of_card(win)
@@ -325,27 +324,27 @@ def test_every_module_has_a_visible_no_data_state(qapp, module_id):
         assert live > 200
         assert dimmed < live * 0.6, "the window is drawn dimmed without data"
 
-        source.stop()  # the data are lost
+        go_stale(source, clock)
         assert win.is_stale
         assert win._snap == {}
         assert _alpha_of_card(win) == dimmed
     finally:
-        win.deleteLater()
+        dispose(win)
 
 
-def test_modules_show_dashes_once_the_data_are_stale(qapp):
-    source = LiveDataSource()
+def test_modules_show_dashes_once_the_data_are_stale(qapp, clock):
+    source = LiveDataSource(clock=clock)
     windows = {
-        "speed": lm.SpeedWindow(source),
-        "gear": lm.GearWindow(source),
-        "fuel": lm.FuelPctWindow(source),
-        "rpm": lm.RpmWindow(source),
-        "gap": lm.GapAheadWindow(source),
-        "session": lm.SessionInfoWindow(source),
-        "radar": lm.RadarWindow(source),
-        "gmeter": lm.GMeterWindow(source),
-        "grip": lm.TyreRiskWindow(source),
-        "delta": lm.DeltaBarWindow(source),
+        "speed": show(lm.SpeedWindow(source)),
+        "gear": show(lm.GearWindow(source)),
+        "fuel": show(lm.FuelPctWindow(source)),
+        "rpm": show(lm.RpmWindow(source)),
+        "gap": show(lm.GapAheadWindow(source)),
+        "session": show(lm.SessionInfoWindow(source)),
+        "radar": show(lm.RadarWindow(source)),
+        "gmeter": show(lm.GMeterWindow(source)),
+        "grip": show(lm.TyreRiskWindow(source)),
+        "delta": show(lm.DeltaBarWindow(source)),
     }
     try:
         source.feed(real_snapshot())
@@ -354,7 +353,7 @@ def test_modules_show_dashes_once_the_data_are_stale(qapp):
         assert windows["session"]._build_view().position == "P11/11"
         assert windows["delta"]._build_view()[0] == "DELTA  +2.7"
 
-        source.stop()
+        go_stale(source, clock)
 
         assert windows["speed"]._value_text() == fmt.NO_VALUE
         assert windows["gear"]._build_view() == "-"
@@ -368,32 +367,29 @@ def test_modules_show_dashes_once_the_data_are_stale(qapp):
         assert windows["grip"]._build_view() == (None, "--")
         assert windows["delta"]._build_view() == ("DELTA  --.-", None, 0.0)
     finally:
-        for w in windows.values():
-            w.deleteLater()
+        dispose(*windows.values())
 
 
-def test_grip_panel_forgets_its_history_when_the_data_stop(qapp):
-    from tests.studio._live_fixtures import TYRE_ROWS
-
-    source = LiveDataSource()
-    win = lm.TyreRiskWindow(source)
+def test_grip_panel_forgets_its_history_when_the_data_stop(qapp, clock):
+    source = LiveDataSource(clock=clock)
+    win = show(lm.TyreRiskWindow(source))
     try:
         sliding = [dict(TYRE_ROWS["understeer"], corner=c) for c in ("RL", "RR", "FL", "FR")]
         for _ in range(10):
             source.feed(real_snapshot(tyres=sliding, view_speed_kmh=82.0))
         assert all(w[1] < 60 for w in win._build_view()[0])
 
-        source.stop()
+        go_stale(source, clock)
         source.feed(real_snapshot())  # the car is back, rolling gently
         assert [w[1] for w in win._build_view()[0]] == [100, 100, 100, 100]
     finally:
-        win.deleteLater()
+        dispose(win)
 
 
-def test_dashboard_empties_when_the_data_are_stale(qapp):
-    dock = RaceDashboardDock(CaptureRunner(), SignalBus())
+def test_dashboard_empties_when_the_data_are_stale(qapp, clock):
+    source = LiveDataSource(clock=clock)
+    dock = show(RaceDashboardDock(CaptureRunner(), SignalBus(), source=source))
     try:
-        source = dock._source
         waiting = tr("No live data. Waiting for the capture…")
         assert dock._context.text() == waiting
 
@@ -401,7 +397,7 @@ def test_dashboard_empties_when_the_data_are_stale(qapp):
         assert dock._w_gear._value.text() == "1"
         assert "BL1" in dock._context.text()
 
-        source.stop()
+        go_stale(source, clock)
 
         assert dock._context.text() == waiting
         for tile in (dock._w_gear, dock._w_position, dock._w_lap, dock._w_speed, dock._w_fuel_pct):
@@ -412,4 +408,4 @@ def test_dashboard_empties_when_the_data_are_stale(qapp):
         assert dock._w_avg._value.text() == "--:--.---"
     finally:
         dock.shutdown()
-        dock.deleteLater()
+        dispose(dock)

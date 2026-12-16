@@ -23,6 +23,10 @@ paused) every module is in its *no data* state: the snapshot is empty,
 so every value is a dash, and the whole window is drawn dimmed with a
 "NO DATA" caption. Nothing a previous moment left behind stays on show.
 
+A module only follows the snapshots while it is on screen: showing it
+registers it as a viewer of the source (which is what keeps the file
+being read) and takes the current snapshot; a hidden module ignores them.
+
 Painting helpers (``_scale_pt``, ``_paint_card``) keep every module
 visually consistent regardless of size.
 """
@@ -271,11 +275,29 @@ class _LiveModuleWindow(QWidget):
     def hideEvent(self, event) -> None:
         if self.isVisible() or self.geometry().isValid():
             self._save_geometry()
+        self._source.remove_viewer(self)
         super().hideEvent(event)
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        # On screen: the source must be read for us, and what it holds
+        # now replaces whatever the window showed when it was hidden.
+        self._source.add_viewer(self)
+        self._apply_snapshot(self._source.snapshot)
 
     # ----- Data hook ---------------------------------------------------
 
     def _on_snapshot(self, snap: dict[str, Any]) -> None:
+        """Slot of ``snapshot_changed``: nothing to do while hidden."""
+        try:
+            visible = self.isVisible()
+        except RuntimeError:  # the C++ window is already gone
+            return
+        if visible:
+            self._apply_snapshot(snap)
+
+    def _apply_snapshot(self, snap: dict[str, Any]) -> None:
+        """Take *snap* as what the window shows."""
         self._snap = snap
         # The source empties the snapshot when its data stop being live.
         self._stale = self._source.is_stale
@@ -359,6 +381,9 @@ class _LiveModuleWindow(QWidget):
         """
         from PySide6.QtCore import QSize
 
+        if not self.isVisible():
+            # A hidden window does not follow the source: catch up first.
+            self._apply_snapshot(self._source.snapshot)
         size = self.size()
         if size.width() <= 0 or size.height() <= 0:
             size = QSize(*self._default_size)

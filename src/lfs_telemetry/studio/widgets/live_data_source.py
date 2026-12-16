@@ -1,10 +1,15 @@
 """Central poller for ``live.json``.
 
-A single :class:`LiveDataSource` is shared by every overlay module so we
-read the JSON file once per tick and broadcast the snapshot via Qt
-signals. This keeps the radar, delta bar, lap-info and gear/RPM modules
-fully independent — each one can be toggled on/off and dragged to its
-own screen position without affecting the others.
+A single :class:`LiveDataSource` is shared by every overlay module *and*
+by the race dashboard (:func:`shared_live_source`), so the JSON file is
+read and parsed once per snapshot and broadcast via Qt signals. This
+keeps the radar, delta bar, lap-info and gear/RPM modules fully
+independent — each one can be toggled on/off and dragged to its own
+screen position without affecting the others.
+
+The file is only polled while somebody is looking: every view registers
+as a *viewer* while it is on screen (:meth:`LiveDataSource.add_viewer`)
+and the timer stops when the last one leaves.
 
 Live or not
 -----------
@@ -26,8 +31,10 @@ clock of this process.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import time
+import weakref
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
@@ -36,6 +43,8 @@ from PySide6.QtCore import QObject, QTimer, Signal
 
 #: Seconds without a new snapshot after which the data are no longer live.
 STALE_AFTER_S = 1.5
+#: Seconds between two questions to the path provider (which file is live).
+PATH_POLL_S = 0.5
 
 # ---------------------------------------------------------------------------
 # Reading the snapshot
@@ -47,14 +56,17 @@ STALE_AFTER_S = 1.5
 
 
 def snapshot_car_count(snap: Mapping[str, Any]) -> int:
-    """Cars in the session: ``traffic.num_cars``, else the length of ``cars``."""
+    """Cars in the session (``traffic.num_cars``); 0 while it is not known.
+
+    ``traffic`` is published whenever the observed car is known, which
+    is also the only time a position can be shown next to this count.
+    """
     traffic = snap.get("traffic")
     if isinstance(traffic, Mapping):
         n = traffic.get("num_cars")
         if isinstance(n, int) and not isinstance(n, bool) and n > 0:
             return n
-    cars = snap.get("cars")
-    return len(cars) if isinstance(cars, list) else 0
+    return 0
 
 
 def snapshot_observed_row(snap: Mapping[str, Any]) -> Mapping[str, Any] | None:
@@ -90,8 +102,13 @@ def snapshot_observed_lap(snap: Mapping[str, Any]) -> int | None:
 class LiveDataSource(QObject):
     """Polls ``live.json`` at a fixed interval and emits the parsed dict."""
 
-    snapshot_changed = Signal(dict)
-    """Emitted with every new snapshot, and with ``{}`` when the data are lost."""
+    # ``Signal(object)``, not ``Signal(dict)``: Qt would turn a ``dict``
+    # argument into a QVariantMap and back, a fresh deep copy of the whole
+    # snapshot for every connected slot (2 ms per snapshot with sixteen
+    # views and an eleven-car grid). As an object it is the same dict for
+    # everybody: the views must not modify it.
+    snapshot_changed = Signal(object)
+    """Emitted with every new snapshot (a dict), and with ``{}`` when the data are lost."""
 
     available_changed = Signal(bool)
     """Emitted when the file appears or disappears."""
@@ -124,6 +141,15 @@ class LiveDataSource(QObject):
         # Has the file been looked at since we started looking? Until
         # then nothing is known about how old its content is.
         self._baseline_taken = False
+        # Who is on screen (by id): the file is polled while there is one.
+        self._viewers: set[int] = set()
+        # Viewers whose ``destroyed`` signal is already connected.
+        self._hooked: set[int] = set()
+        # Optional callable that names the live file (see set_path_provider).
+        self._path_provider: Callable[[], Path | None] | None = None
+        self._path_asked_at: float | None = None
+        #: Times the file has been read and parsed (diagnostics, tests).
+        self.reads = 0
         self._timer = QTimer(self)
         self._timer.setInterval(int(interval_ms))
         self._timer.timeout.connect(self._tick)
@@ -131,6 +157,68 @@ class LiveDataSource(QObject):
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
+
+    @property
+    def is_running(self) -> bool:
+        """Is the file being polled (is anybody looking)?"""
+        return self._timer.isActive()
+
+    @property
+    def has_viewers(self) -> bool:
+        return bool(self._viewers)
+
+    def add_viewer(self, viewer: object) -> None:
+        """*viewer* is on screen and shows live data.
+
+        The file is polled from the first viewer to the last. Adding a
+        viewer twice is the same as adding it once.
+        """
+        key = id(viewer)
+        if key in self._viewers:
+            return
+        self._viewers.add(key)
+        if isinstance(viewer, QObject) and viewer is not self and key not in self._hooked:
+            # A viewer deleted without having been hidden must not keep
+            # the reader running for ever.
+            self._hooked.add(key)
+            viewer.destroyed.connect(lambda *_args, k=key: self._viewer_destroyed(k))
+        if len(self._viewers) == 1:
+            self._resume()
+
+    def remove_viewer(self, viewer: object) -> None:
+        """*viewer* left the screen. With nobody looking the reader pauses."""
+        self._viewers.discard(id(viewer))
+        if not self._viewers:
+            self._pause()
+
+    def _viewer_destroyed(self, key: int) -> None:
+        self._hooked.discard(key)
+        if key not in self._viewers:
+            return  # it had left the screen first, as it should
+        self._viewers.discard(key)
+        if not self._viewers:
+            # Only stop: telling the views that the data are gone would
+            # call into the object that is being destroyed. They are told
+            # when the reader resumes. At application exit the timer may
+            # already have been destroyed.
+            with contextlib.suppress(RuntimeError):
+                self._timer.stop()
+
+    def set_path_provider(self, provider: Callable[[], Path | None] | None) -> None:
+        """Let *provider* name the live file instead of :meth:`set_path`.
+
+        It is asked when the reader resumes and every :data:`PATH_POLL_S`
+        while it runs: the capture names a new file for each session.
+        """
+        self._path_provider = provider
+        self._path_asked_at = None
+        if self._timer.isActive():
+            self._ask_path()
+
+    def shutdown(self) -> None:
+        """Forget every viewer and stop the timer. Idempotent."""
+        self._viewers.clear()
+        self._pause()
 
     @property
     def snapshot(self) -> dict[str, Any]:
@@ -161,19 +249,40 @@ class LiveDataSource(QObject):
         self._accept(snap)
 
     def start(self) -> None:
-        if not self._timer.isActive():
-            # Whatever is on disk now was written while nobody looked.
-            self._last_stat = None
-            self._baseline_taken = False
-            self._timer.start()
+        """Poll whether or not a view is on screen (the caller is the viewer)."""
+        self.add_viewer(self)
 
     def stop(self) -> None:
+        """Undo :meth:`start`; the reader pauses unless a view is on screen."""
+        self.remove_viewer(self)
+
+    def _resume(self) -> None:
         if self._timer.isActive():
-            self._timer.stop()
+            return
+        # Whatever was on show, and whatever is on disk now, dates from
+        # before anybody looked.
+        self._lose_data()
+        self._last_stat = None
+        self._baseline_taken = False
+        self._ask_path()
+        self._timer.start()
+
+    def _pause(self) -> None:
+        self._timer.stop()
         self._last_stat = None
         self._baseline_taken = False
         self._lose_data()
         self._update_available(False)
+
+    def _ask_path(self) -> None:
+        if self._path_provider is None:
+            return
+        self._path_asked_at = self._clock()
+        try:
+            path = self._path_provider()
+        except Exception:
+            return
+        self.set_path(path)
 
     # ------------------------------------------------------------------
     # Internal
@@ -212,6 +321,10 @@ class LiveDataSource(QObject):
             self._lose_data()
 
     def _tick(self) -> None:
+        if self._path_provider is not None and (
+            self._path_asked_at is None or self._clock() - self._path_asked_at >= PATH_POLL_S
+        ):
+            self._ask_path()
         path = self._path
         if path is None:
             # No capture has named a file yet (leaving a file drops the
@@ -256,6 +369,7 @@ class LiveDataSource(QObject):
         except OSError:
             self._check_stale()
             return
+        self.reads += 1
         self._last_stat = stat_key
         try:
             snap = json.loads(raw.decode("utf-8"))
@@ -267,9 +381,45 @@ class LiveDataSource(QObject):
         self._accept(snap)
 
 
+# ---------------------------------------------------------------------------
+# One reader per capture
+# ---------------------------------------------------------------------------
+
+# runner -> its reader. Weak keys: a reader does not keep its runner alive
+# (and the provider below only holds a weak reference to it).
+_SHARED: weakref.WeakKeyDictionary[Any, LiveDataSource] = weakref.WeakKeyDictionary()
+
+
+def shared_live_source(runner: Any) -> LiveDataSource:
+    """The one :class:`LiveDataSource` that follows *runner*'s live file.
+
+    The Live tab and the race dashboard are built on the same
+    ``CaptureRunner``; asking here gives both the same reader, so the
+    file is read once however many views show it. The reader asks the
+    runner which file is live (``status()["live_file"]``).
+    """
+    source = _SHARED.get(runner)
+    if source is None:
+        source = LiveDataSource()
+        runner_ref = weakref.ref(runner)
+
+        def live_file() -> Path | None:
+            current = runner_ref()
+            if current is None:
+                return None
+            name = current.status().get("live_file") or ""
+            return Path(name) if name else None
+
+        source.set_path_provider(live_file)
+        _SHARED[runner] = source
+    return source
+
+
 __all__ = [
+    "PATH_POLL_S",
     "STALE_AFTER_S",
     "LiveDataSource",
+    "shared_live_source",
     "snapshot_car_count",
     "snapshot_observed_lap",
     "snapshot_observed_row",

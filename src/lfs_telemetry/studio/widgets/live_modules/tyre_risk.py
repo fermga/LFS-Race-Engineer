@@ -242,7 +242,7 @@ class TyreRiskWindow(_LiveModuleWindow):
             self._trend[corner] = 0.0
             self._state_hold[corner] = {"S": 0, "L": 0}
 
-    def _on_snapshot(self, snap: dict[str, Any]) -> None:
+    def _apply_snapshot(self, snap: dict[str, Any]) -> None:
         rows = snap.get("tyres")
         tyres = rows if isinstance(rows, list) else []
         by_corner = {str(r.get("corner") or "?"): r for r in tyres if isinstance(r, dict)}
@@ -250,7 +250,7 @@ class TyreRiskWindow(_LiveModuleWindow):
             # No wheel data (or no data at all): what was measured before
             # says nothing about the tyres when the data come back.
             self._reset_smoothing()
-            super()._on_snapshot(snap)
+            super()._apply_snapshot(snap)
             return
         speed_kmh = float(snap.get("view_speed_kmh") or 0.0)
         brake = float(snap.get("view_brake") or 0.0)
@@ -297,7 +297,7 @@ class TyreRiskWindow(_LiveModuleWindow):
                 ),
             )
             self._grip_smoothed[corner] = prev + a * (blended - prev)
-        super()._on_snapshot(snap)
+        super()._apply_snapshot(snap)
 
     @staticmethod
     def _risk_level(row: Mapping[str, Any]) -> float:

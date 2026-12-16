@@ -212,7 +212,7 @@ class SessionInfoWindow(_LiveModuleWindow):
         if self._compact:
             self.resize(self.width(), self._DETAILED_MIN_H)
         else:
-            self._on_snapshot(self._snap)
+            self._apply_snapshot(self._snap)
         self.update()
 
     def compact_mode(self) -> bool:
@@ -235,14 +235,14 @@ class SessionInfoWindow(_LiveModuleWindow):
     _DETAILED_MIN_H = 200
     _DETAILED_MAX_H = 720
     # Heuristic minimum pixels per leaderboard row before we'd rather
-    # grow the window (used by :meth:`_on_snapshot`).
+    # grow the window (used by :meth:`_apply_snapshot`).
     _ROW_HINT_PX = 14
     # Pixels reserved at the top for header (SESSION / POS / times /
     # AHEAD-BEHIND / "LEADERBOARD" label) when sizing the window.
     _HEADER_HINT_PX = 110
     _FOOTER_HINT_PX = 24
 
-    def _on_snapshot(self, snap: dict[str, Any]) -> None:
+    def _apply_snapshot(self, snap: dict[str, Any]) -> None:
         # Resize the window so every classified driver fits when in
         # detailed mode. Compact mode keeps its fixed size so users
         # who pin it as a small HUD don't see it grow unexpectedly.
@@ -257,7 +257,7 @@ class SessionInfoWindow(_LiveModuleWindow):
             # Only grow, never override a smaller user-chosen size.
             if needed > self.height():
                 self.resize(self.width(), needed)
-        super()._on_snapshot(snap)
+        super()._apply_snapshot(snap)
 
     @staticmethod
     def _fit_font_pt(
