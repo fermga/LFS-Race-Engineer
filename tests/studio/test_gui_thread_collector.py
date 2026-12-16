@@ -9,6 +9,7 @@ automatic collector off and collects from a timer of the GUI thread.
 from __future__ import annotations
 
 import gc
+import subprocess
 import sys
 import threading
 import time
@@ -167,3 +168,94 @@ def test_without_an_application_there_is_nothing_to_collect_by_hand(qapp, monkey
     monkeypatch.setattr(studio_app, "_collector", None)
 
     assert collect_due_garbage() == -1
+
+
+# ---------------------------------------------------------------------------
+# The freeze itself, in a process of its own (a frozen one can be killed)
+# ---------------------------------------------------------------------------
+
+# Qt objects that only the cyclic collector can free (a widget, a child of
+# it and a plain QObject connected to both), then a worker thread that
+# allocates until a collection is due while the main thread runs Python
+# without allocating. With Python's automatic collector the collection
+# starts in the worker and this never gets to "DONE".
+_FREEZE_SCRIPT = r"""
+import gc
+import os
+import sys
+import threading
+import time
+
+from PySide6.QtCore import QObject, Signal
+from PySide6.QtWidgets import QWidget
+
+from lfs_telemetry.studio.app import collect_due_garbage, create_app
+
+app = create_app([])
+
+
+class Panel(QWidget):
+    changed = Signal(int)
+
+    def disconnectNotify(self, signal):  # Qt has to ask Python
+        super().disconnectNotify(signal)
+
+
+class Listener(QObject):
+    def on_changed(self, *_args):
+        pass
+
+
+collected_in = set()
+gc.callbacks.append(lambda phase, info: collected_in.add(threading.current_thread().name))
+gc.collect()
+collected_in.clear()
+# All of it is still garbage when the worker starts, whatever the collector.
+automatic = gc.isenabled()
+gc.disable()
+for _ in range(600):
+    panel, listener = Panel(), Listener()
+    panel.changed.connect(listener.on_changed)
+    QObject(panel).destroyed.connect(listener.on_changed)
+    panel.partner, listener.partner = listener, panel
+started, finished = [False], [False]
+
+
+def churn():
+    while not started[0]:
+        time.sleep(0.001)
+    keep = []
+    for _ in range(400):
+        keep.append([[i] for i in range(500)])
+        del keep[:-10]
+    finished[0] = True
+
+
+worker = threading.Thread(target=churn, name="worker")
+worker.start()
+if automatic:
+    gc.enable()
+started[0] = True
+while not finished[0]:
+    time.sleep(0.0005)
+worker.join()
+collect_due_garbage()
+print("DONE", "collections in:", sorted(collected_in), flush=True)
+os._exit(0)
+"""
+
+
+def test_a_busy_worker_thread_does_not_freeze_the_application():
+    try:
+        probe = subprocess.run(
+            [sys.executable, "-c", _FREEZE_SCRIPT],
+            capture_output=True,
+            text=True,
+            timeout=90,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        pytest.fail("the application froze: a collection in the worker thread met the GUI thread")
+
+    assert probe.returncode == 0, probe.stderr[-2000:]
+    assert "DONE collections in: ['MainThread']" in probe.stdout, probe.stdout
