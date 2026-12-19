@@ -456,3 +456,72 @@ def test_differential_locking_is_only_proposed_as_a_value_for_a_clutch_pack():
         None,
         None,
     )
+
+
+# ---------------------------------------------------------------------------
+# The order of the work
+# ---------------------------------------------------------------------------
+
+
+def _understeering() -> LapTelemetry:
+    steer = np.zeros(N)
+    steer[100:300] = math.radians(6.0)
+    return _lap(
+        input_steer=steer,
+        accel_lat_mps2=_on((100, 300)) * 0.9 * G,
+        slip_angle_balance_rad=np.full(N, math.radians(3.0)),
+        wheel_FL_sliding=_on((100, 160)),
+    )
+
+
+def test_a_calibration_changes_what_belongs_to_its_step_and_leaves_the_rest_for_later():
+    # The front locks first (the base) and the car understeers (the balance).
+    both = _understeering()
+    both._enriched_cache = both._enriched_cache.assign(
+        brake=_progressive((400, 500)), wheel_FR_lockup=_on((450, 480))
+    )
+    setup = parse_setup(build_setup())
+
+    first = sa.calibrate([both], setup)
+    assert first.step == sa.BASE and first.passed == () and not first.finished
+    assert [item.symptom.key for item in first.advice] == [sa.FRONT_LOCKS_FIRST]
+    assert [item.symptom.key for item in first.later] == [sa.UNDERSTEER]
+    assert first.later[0].step == sa.BALANCE
+
+    # The stint driven with the set-up of the first step is read for the second:
+    # what the base still asks for comes with it, the base first.
+    second = sa.calibrate([both], setup, done=1)
+    assert second.step == sa.BALANCE and second.later == ()
+    assert [item.symptom.key for item in second.advice] == [sa.FRONT_LOCKS_FIRST, sa.UNDERSTEER]
+
+
+def test_a_step_with_nothing_to_change_needs_no_stint_of_its_own():
+    setup = parse_setup(build_setup())
+    balance = sa.calibrate([_understeering()], setup)
+    assert balance.step == sa.BALANCE and balance.passed == (sa.BASE,)
+    assert [item.change.parameter for item in balance.advice] == [sa.FRONT_ANTI_ROLL]
+
+    spinning = _lap(
+        throttle=_progressive((100, 400), peak=1.0),
+        wheel_FR_wheelspin=_on((120, 160)),  # the inside wheel, alone
+        wheel_FL_wheelspin=_on((120, 125)),
+    )
+    trim = sa.calibrate([spinning], setup)
+    assert trim.step == sa.FINAL and trim.passed == (sa.BASE, sa.BALANCE)
+    assert [item.symptom.key for item in trim.advice] == [sa.ONE_WHEEL_SPIN]
+
+
+def test_a_set_up_the_laps_ask_nothing_of_is_the_base():
+    clean = _lap(brake=_progressive((100, 150)), throttle=_progressive((200, 400), peak=1.0))
+    done = sa.calibrate([clean], parse_setup(build_setup()))
+    assert done.finished and done.step == sa.FINAL and done.passed == (sa.BASE, sa.BALANCE)
+    assert done.advice == () and done.later == ()
+    # The last step is read as often as it is asked for, and no further.
+    assert sa.calibrate([clean], None, done=3).step == sa.FINAL
+    assert sa.calibrate([clean], None, done=9).step == sa.FINAL
+    assert sa.calibrate([_understeering()], None, done=3).step == sa.FINAL
+
+
+def test_every_symptom_has_its_step():
+    assert set(sa._STEP) == set(sa._ORDER)
+    assert set(sa._STEP.values()) == set(sa.CALIBRATIONS)

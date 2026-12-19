@@ -38,6 +38,31 @@ these symptoms in either), and a driver on a gamepad, who shows the
 driver's ones in every lap. They are few cars: the advice is a reading of
 the laps, not a verdict.
 
+The order of the work
+---------------------
+A set-up is not developed all at once: a change moves what the next one
+is read from. So the work is done in three *calibrations*, each read
+from a stint driven with the set-up of the one before
+(:func:`calibrate`):
+
+1. **Base** (:data:`BASE`): the brakes, the steering lock and the gearbox
+   for the track. What every later reading depends on: wheels that lock
+   on the way in, front tyres turned past their grip or an engine on its
+   limiter falsify what the laps say of the balance.
+2. **Balance** (:data:`BALANCE`): the grip of each axle in the corners,
+   with the anti-roll bars.
+3. **Final trim** (:data:`FINAL`): what happens on the way out of the
+   corners (the differential), and everything again with all the changes
+   in, because each of them moves the others a little.
+
+It is the order of the set-up guides of the LFS manual (brakes first; the
+anti-roll bars for the overall balance and what acts in the transitions
+after them; the gearbox fitted to what the car then does; and the list
+gone through more than once) and of race engineering practice: first what
+the rest is measured through, then the steady balance, then the
+transitions. A calibration proposes what belongs to its step and to the
+ones before it; what belongs to a later step is seen and left for it.
+
 The Set-up tab of Studio shows the advice (``studio.widgets.setup_page``);
 :func:`apply_change` makes the set-up a change asks for.
 """
@@ -77,6 +102,24 @@ FRONT_ANTI_ROLL = "front_anti_roll"
 REAR_ANTI_ROLL = "rear_anti_roll"
 DIFF_POWER_LOCK = "diff_power_lock"
 GEAR_RATIOS = "gear_ratios"
+
+# --- the order of the work ----------------------------------------------------
+#: The calibrations a set-up is developed in (see the module).
+BASE, BALANCE, FINAL = 1, 2, 3
+CALIBRATIONS = (BASE, BALANCE, FINAL)
+
+#: The calibration each symptom is put right in.
+_STEP = {
+    HARSH_BRAKING: BASE,
+    FRONT_LOCKS_FIRST: BASE,
+    REAR_LOCKS_FIRST: BASE,
+    STEERING_PAST_GRIP: BASE,
+    GEARING: BASE,
+    UNDERSTEER: BALANCE,
+    OVERSTEER: BALANCE,
+    ONE_WHEEL_SPIN: FINAL,
+    HARSH_THROTTLE: FINAL,
+}
 
 #: What unsettles a car most, first: the order of two symptoms as far past
 #: their thresholds as each other. The set-up proposed is meant as a stable
@@ -206,6 +249,31 @@ class Advice:
     symptom: Symptom
     #: ``None``: nothing in the set-up will do it; it is for the driver.
     change: Change | None
+
+    @property
+    def step(self) -> int:
+        """The calibration it belongs to: :data:`BASE`, :data:`BALANCE` or :data:`FINAL`."""
+        return _STEP[self.symptom.key]
+
+
+@dataclass(frozen=True, slots=True)
+class Calibration:
+    """What one stint asks of the set-up, at the step of the work it has reached."""
+
+    #: The step the laps are read for: :data:`BASE`, :data:`BALANCE` or :data:`FINAL`.
+    step: int
+    #: What it changes: what belongs to the step and to the ones before it,
+    #: the earliest step first.
+    advice: tuple[Advice, ...]
+    #: What the laps also show and is left for a later step.
+    later: tuple[Advice, ...]
+    #: The steps gone past on these same laps: they had nothing to change.
+    passed: tuple[int, ...]
+
+    @property
+    def finished(self) -> bool:
+        """Nothing left to change at any step: the set-up is the base."""
+        return not self.later and not any(item.change is not None for item in self.advice)
 
 
 # ---------------------------------------------------------------------------
@@ -563,6 +631,31 @@ def advise(laps: Sequence[LapTelemetry], setup: CarSetup | None = None) -> list[
     return [Advice(found, change_for(found, setup)) for found in symptoms(laps, setup)]
 
 
+def calibrate(
+    laps: Sequence[LapTelemetry], setup: CarSetup | None = None, done: int = 0
+) -> Calibration:
+    """What ``laps`` ask of the set-up at the next step of the work.
+
+    ``done`` is how many calibrations ``setup`` has been through already
+    (0 for a set-up the work starts from). The laps are read for the step
+    after it. A step with nothing to change needs no stint of its own:
+    it is gone past, and the same laps are read for the next one. The
+    last step is read as often as it is asked for.
+    """
+    found = advise(laps, setup)
+
+    def asks(step: int) -> bool:
+        return any(item.change is not None and item.step <= step for item in found)
+
+    first = min(max(int(done), 0) + 1, FINAL)
+    step = first
+    while step < FINAL and not asks(step):
+        step += 1
+    now = sorted((item for item in found if item.step <= step), key=lambda item: item.step)
+    later = tuple(item for item in found if item.step > step)
+    return Calibration(step, tuple(now), later, tuple(range(first, step)))
+
+
 def apply_change(setup: CarSetup, change: Change) -> CarSetup:
     """``setup`` with ``change`` made: one value moved, the rest as it was.
 
@@ -593,9 +686,13 @@ def apply_change(setup: CarSetup, change: Change) -> CarSetup:
 
 
 __all__ = [
+    "BALANCE",
+    "BASE",
     "BRAKE_BALANCE",
     "BRAKE_STRENGTH",
+    "CALIBRATIONS",
     "DIFF_POWER_LOCK",
+    "FINAL",
     "FRONT_ANTI_ROLL",
     "FRONT_LOCKS_FIRST",
     "GEARING",
@@ -610,11 +707,13 @@ __all__ = [
     "STEERING_PAST_GRIP",
     "UNDERSTEER",
     "Advice",
+    "Calibration",
     "Change",
     "GearChange",
     "Symptom",
     "advise",
     "apply_change",
+    "calibrate",
     "change_for",
     "gearing_worth_changing",
     "has_wheel_data",

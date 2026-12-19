@@ -166,3 +166,87 @@ def test_a_command_is_sent_and_what_lfs_says_comes_back():
     assert seen["hello"][:2] == bytes((11, 1)) and len(seen["hello"]) == 44
     assert seen["command"][:2] == bytes((17, 13)) and seen["command"][4:14] == b"/aiskill 5"
     assert seen["alive"] == struct.pack("<BBBB", 1, 3, 0, 0), "the keep-alive was answered"
+
+
+# ---------------------------------------------------------------------------
+# A development: the driver taken through the calibrations
+# ---------------------------------------------------------------------------
+
+
+def _stint(*, front_locks: bool = False, understeers: bool = False) -> list:
+    from tests.test_setup_advice import _lap as lap
+    from tests.test_setup_advice import _on, _progressive, _understeering
+
+    built = _understeering() if understeers else lap(throttle=_progressive((600, 800), peak=1.0))
+    if front_locks:
+        built._enriched_cache = built._enriched_cache.assign(
+            brake=_progressive((400, 500)), wheel_FR_lockup=_on((450, 480))
+        )
+    return [built, built, built]
+
+
+def test_the_next_step_is_what_the_application_proposes_for_the_stint():
+    base = parse_setup(build_setup())  # 64 % of the braking to the front
+    step, first, changes = bench.next_step(_stint(front_locks=True, understeers=True), base, 0)
+    assert step == 1 and first.brake_balance_front_pct == 62
+    assert first.front.anti_roll_n_per_m == base.front.anti_roll_n_per_m, "left for its step"
+    assert changes == ["brake balance: 64 -> 62 %"]
+
+    step, second, changes = bench.next_step(_stint(understeers=True), first, 1)
+    assert step == 2 and second.brake_balance_front_pct == 62
+    assert second.front.anti_roll_n_per_m == pytest.approx(0.9 * base.front.anti_roll_n_per_m, 1e-3)
+    assert len(changes) == 1 and changes[0].startswith("front anti roll: ")
+
+    assert bench.next_step(_stint(), second, 2) is None, "nothing more to ask for"
+
+
+def test_a_development_drives_each_calibration_between_two_controls(tmp_path: Path, monkeypatch):
+    lfs, out = tmp_path / "LFS", tmp_path / "out"
+    (lfs / "data" / "setups").mkdir(parents=True)
+    given = tmp_path / "XFG_mine.set"
+    given.write_bytes(build_setup())
+    driven: list[tuple[str, str, int, list[str]]] = []
+    stints = {
+        "01_control": _stint(front_locks=True, understeers=True),
+        "02_step1": _stint(understeers=True),
+        "03_step2": _stint(),
+    }
+
+    said: list[str] = []
+
+    class Link:
+        def command(self, text: str, wait_s: float = 1.0) -> list[str]:
+            said.append(text)
+            return []
+
+        def close(self) -> None:
+            said.append("closed")
+
+    def run(link, folder, car, track, setup, laps, where):
+        in_game = sorted(p.name for p in (folder / "data" / "setups").iterdir())
+        driven.append((where.name, setup, laps, in_game))
+        return [99.0 - 0.1 * len(driven)] * laps
+
+    monkeypatch.setattr(bench, "connect", lambda _lfs: (Link(), object()))
+    monkeypatch.setattr(bench, "run", run)
+    monkeypatch.setattr(bench, "flying_laps", lambda folder: stints[folder.name])
+    where = ["--lfs", str(lfs), "--base", str(given), "--out", str(out)]
+    assert bench.main(["develop", "--car", "XFG", "--track", "BL1", *where]) == 0
+    assert [(name, setup, laps) for name, setup, laps, _files in driven] == [
+        ("00_warm-up", "RE_base", 1),
+        ("01_control", "RE_base", 5),
+        ("02_step1", "RE_step1", 5),
+        ("03_step2", "RE_step2", 5),
+        ("04_control", "RE_base", 5),
+    ]
+    assert driven[3][3] == ["XFG_RE_base.set", "XFG_RE_step1.set", "XFG_RE_step2.set"]
+    assert list((lfs / "data" / "setups").iterdir()) == [], "what it wrote in the game is removed"
+    assert said[-2:] == ["/exit", "closed"], "it started LFS, so it closes it"
+
+    results = json.loads((out / "results.json").read_text(encoding="utf-8"))
+    assert list(results["runs"]) == ["step1", "step2"] and len(results["controls"]) == 2
+    assert [step["step"] for step in results["steps"]] == [1, 2]
+    kept = parse_setup((out / "XFG_RE_step2.set").read_bytes())
+    assert kept.brake_balance_front_pct == 62
+    text = (out / "results.md").read_text(encoding="utf-8")
+    assert "- step1: brake balance: 64 -> 62 %" in text and "| step2 |" in text

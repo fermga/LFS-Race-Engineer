@@ -1,21 +1,33 @@
-"""The test bench: the LFS AI as a test driver, one set-up change at a time.
+"""The test bench: the LFS AI as a test driver of the set-up work.
 
 A developer's tool, not part of the application (which reads nothing from
-the game and writes nothing to it). It answers one question with the
-stopwatch: what is a change of the set-up worth, in this car, on this
-track, with a driver who always drives the same?
+the game and writes nothing to it). It answers two questions with the
+stopwatch, with a driver who always drives the same:
 
-    python tools/test_bench.py sweep --lfs C:\\LFS --car XFG --track BL1 \\
-        --base XFG_race.set --vary brake_balance_front_pct=68,70,74,76 --out bench\\brakes
-    python tools/test_bench.py table bench\\brakes
+* what is one change of the set-up worth, in this car, on this track?
 
-A sweep is a row of runs, each a short race of the AI alone:
+      python tools/test_bench.py sweep --lfs C:\\LFS --car XFG --track BL1 \\
+          --base XFG_race.set --vary brake_balance_front_pct=68,70,74,76 --out bench\\brakes
+
+* what does the application make of a set-up, taking the driver through
+  its calibrations one after the other as it would a real one?
+
+      python tools/test_bench.py develop --lfs C:\\LFS --car XFG --track BL1 \\
+          --base XFG_race.set --out bench\\xfg_bl1
+
+  ``python tools/test_bench.py table <folder>`` prints the table of either again.
+
+Both are a row of runs, each a short race of the AI alone:
 
 1. a warm-up run that is thrown away: the first run after LFS starts was
    measured 0.2 s slower than its own repetition;
 2. the base set-up, the control;
-3. each variant: the base with one value moved;
-4. the base again. The variants are compared with the mean of the two
+3. what is tried. In a sweep, each variant: the base with one value moved.
+   In a development, the set-up of each calibration: the laps of the run
+   before are given to the adviser of the application
+   (``setup_advice.calibrate``), the set-up it proposes is driven, and its
+   laps are read for the next step, until no step asks for anything;
+4. the base again. The runs are compared with the mean of the two
    controls, and the gap between the two controls is the noise of the day.
 
 The AI is always at its highest level (:data:`AI_LEVEL`): a lesser one
@@ -47,8 +59,10 @@ from typing import Any
 
 #: The level of the AI, of the five LFS has. Not an option: see the module.
 AI_LEVEL = 5
-#: Flying laps measured in a run; the lap from the grid is not one.
+#: Flying laps measured in a run of a sweep; the lap from the grid is not one.
 FLYING_LAPS = 3
+#: Flying laps of a stint a calibration is read from: what the driver is asked for.
+CALIBRATION_LAPS = 5
 #: A difference from the controls is real from this many seconds a lap,
 #: when every lap of the run is on the same side of its control lap.
 REAL_GAIN_S = 0.10
@@ -182,6 +196,47 @@ def compare(runs: dict[str, list[float]], controls: list[list[float]]) -> tuple[
         verdict = ("faster" if delta < 0 else "slower") if real else ""
         rows.append(Row(tag, tuple(times), mean(times[:shared]), delta, deltas, verdict))
     return rows, noise
+
+
+def flying_laps(folder: Path) -> list[Any]:
+    """The whole flying laps captured in ``folder``, as the application reads them."""
+    from lfs_telemetry.telemetry import LapTelemetry
+
+    laps = [LapTelemetry.from_csv(path) for path in sorted(folder.glob("*_lap[0-9][0-9].csv"))]
+    return [lap for lap in laps if lap.facts.is_flying]
+
+
+def describe(change: Any) -> str:
+    """One change of the adviser (a ``setup_advice.Change``) in a line."""
+    if change.gears:
+        moved = [gear for gear in change.gears if gear.target != gear.current]
+        return "gear ratios: " + ", ".join(
+            f"{gear.gear}: {gear.current:.3f} -> {gear.target:.3f}" for gear in moved
+        )
+    name = change.parameter.replace("_", " ")
+    return f"{name}: {change.current:g} -> {change.target:g} {change.unit}".strip()
+
+
+def next_step(laps: list[Any], setup: Any, done: int) -> tuple[int, Any, list[str]] | None:
+    """The set-up of the next calibration: ``(step, set-up, what changed)``.
+
+    What the application would propose for ``laps``, driven with
+    ``setup``, which has been through ``done`` calibrations; every change
+    it can make is made. ``None`` when it asks for nothing more.
+    """
+    from lfs_telemetry.telemetry import setup_advice as sa
+
+    calibration = sa.calibrate(laps, setup, done)
+    changes = [
+        item.change
+        for item in calibration.advice
+        if item.change is not None and item.change.has_value
+    ]
+    if not changes:
+        return None
+    for change in changes:
+        setup = sa.apply_change(setup, change)
+    return calibration.step, setup, [describe(change) for change in changes]
 
 
 def table(rows: list[Row], controls: list[list[float]], noise: float) -> str:
@@ -346,26 +401,49 @@ def run(
     return lap_times(out)
 
 
+class GameSetups:
+    """The set-ups the bench puts in ``data/setups`` of LFS, as ``<CAR>_RE_<tag>.set``.
+
+    New files only, never over one that is there; :meth:`clear` removes
+    the ones it wrote.
+    """
+
+    def __init__(self, lfs: Path, car: str) -> None:
+        self.folder = lfs / "data" / "setups"
+        self.car = car
+        self.written: list[Path] = []
+
+    def put(self, tag: str, setup: Any) -> str:
+        """Write ``setup`` for LFS; returns the name LFS knows it by."""
+        from lfs_telemetry.telemetry.setup_file import write_setup
+
+        path = self.folder / f"{self.car}_RE_{tag}.set"
+        write_setup(path, setup)
+        self.written.append(path)
+        return f"RE_{tag}"
+
+    def clear(self) -> None:
+        for path in self.written:
+            path.unlink(missing_ok=True)
+
+
+def _keep(out: Path, results: dict[str, Any]) -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "results.json").write_text(json.dumps(results, indent=1), encoding="utf-8")
+
+
 def sweep(args: argparse.Namespace) -> int:
-    from lfs_telemetry.telemetry.setup_file import read_setup, write_setup
+    from lfs_telemetry.telemetry.setup_file import read_setup
 
     lfs, out = Path(args.lfs), Path(args.out)
     base = read_setup(args.base)
     variants = [variant for spec in args.vary for variant in parse_vary(spec)]
-    folder = lfs / "data" / "setups"
-    written: list[Path] = []
-
-    def put(tag: str, setup: Any) -> str:
-        path = folder / f"{args.car}_RE_{tag}.set"
-        write_setup(path, setup)  # never over a file that is there
-        written.append(path)
-        return f"RE_{tag}"
-
+    game = GameSetups(lfs, args.car)
     link, started = connect(lfs)
     results: dict[str, Any] = {"car": args.car, "track": args.track, "controls": [], "runs": {}}
     try:
-        names = {CONTROL: put("base", base)}
-        names.update({v.tag: put(v.tag, with_variant(base, v)) for v in variants})
+        names = {CONTROL: game.put("base", base)}
+        names.update({v.tag: game.put(v.tag, with_variant(base, v)) for v in variants})
         for index, tag in enumerate(run_order(variants)):
             setup = names[CONTROL] if tag in (WARM_UP, CONTROL) else names[tag]
             laps = 1 if tag == WARM_UP else args.laps
@@ -375,10 +453,62 @@ def sweep(args: argparse.Namespace) -> int:
                 results["controls"].append(times)
             elif tag != WARM_UP:
                 results["runs"][tag] = times
-            (out / "results.json").write_text(json.dumps(results, indent=1), encoding="utf-8")
+            _keep(out, results)
     finally:
-        for path in written:
-            path.unlink(missing_ok=True)
+        game.clear()
+        if started is not None:
+            link.command("/exit")
+        link.close()
+    print(report(out))
+    return 0
+
+
+def develop(args: argparse.Namespace) -> int:
+    """The AI taken through the calibrations of the application, one stint each."""
+    from lfs_telemetry.telemetry.setup_file import read_setup, write_setup
+
+    lfs, out = Path(args.lfs), Path(args.out)
+    setup = read_setup(args.base)
+    game = GameSetups(lfs, args.car)
+    link, started = connect(lfs)
+    results: dict[str, Any] = {
+        "car": args.car,
+        "track": args.track,
+        "controls": [],
+        "runs": {},
+        "steps": [],
+    }
+
+    def drive(index: int, tag: str, name: str, laps: int) -> tuple[Path, list[float]]:
+        folder = out / f"{index:02d}_{tag}"
+        times = run(link, lfs, args.car, args.track, name, laps, folder)
+        print(f"{tag}: {[round(t, 3) for t in times]}", flush=True)
+        return folder, times
+
+    try:
+        base = game.put("base", setup)
+        drive(0, WARM_UP, base, 1)
+        stint, times = drive(1, CONTROL, base, args.laps)
+        results["controls"].append(times)
+        _keep(out, results)
+        done, index = 0, 2
+        while (following := next_step(flying_laps(stint), setup, done)) is not None:
+            done, setup, changes = following
+            tag = f"step{done}"
+            with contextlib.suppress(FileExistsError):
+                write_setup(out / f"{args.car}_RE_{tag}.set", setup)  # kept with the results
+            stint, times = drive(index, tag, game.put(tag, setup), args.laps)
+            results["runs"][tag] = times
+            results["steps"].append({"tag": tag, "step": done, "changes": changes})
+            _keep(out, results)
+            index += 1
+            if done >= 3:  # the last calibration is driven once
+                break
+        _stint, times = drive(index, CONTROL, base, args.laps)
+        results["controls"].append(times)
+        _keep(out, results)
+    finally:
+        game.clear()
         if started is not None:
             link.command("/exit")
         link.close()
@@ -387,11 +517,16 @@ def sweep(args: argparse.Namespace) -> int:
 
 
 def report(out: Path) -> str:
-    """The table of a sweep already run (and ``results.md`` beside its figures)."""
+    """The table of a sweep or a development already run (and ``results.md`` beside it)."""
     results = json.loads((out / "results.json").read_text(encoding="utf-8"))
     rows, noise = compare(results["runs"], results["controls"])
     text = f"{results['car']} at {results['track']}, AI level {AI_LEVEL}\n\n"
     text += table(rows, results["controls"], noise)
+    steps = results.get("steps") or []
+    if steps:
+        text += "\n\nWhat each calibration changed, on the set-up of the one before:\n"
+        for step in steps:
+            text += f"\n- {step['tag']}: " + "; ".join(step["changes"])
     (out / "results.md").write_text(text + "\n", encoding="utf-8")
     return text
 
@@ -407,13 +542,20 @@ def main(argv: list[str] | None = None) -> int:
     one.add_argument("--vary", action="append", required=True, help="name=value[,value...]")
     one.add_argument("--laps", type=int, default=FLYING_LAPS)
     one.add_argument("--out", required=True)
-    two = commands.add_parser("table", help="the table of a sweep already run")
-    two.add_argument("out")
+    two = commands.add_parser("develop", help="take the AI through the calibrations")
+    two.add_argument("--lfs", required=True, help="the LFS folder (its owner has agreed)")
+    two.add_argument("--car", required=True)
+    two.add_argument("--track", required=True)
+    two.add_argument("--base", required=True, help="the set-up file the work starts from")
+    two.add_argument("--laps", type=int, default=CALIBRATION_LAPS)
+    two.add_argument("--out", required=True)
+    three = commands.add_parser("table", help="the table of a sweep or a development already run")
+    three.add_argument("out")
     args = parser.parse_args(argv)
     if args.command == "table":
         print(report(Path(args.out)))
         return 0
-    return sweep(args)
+    return develop(args) if args.command == "develop" else sweep(args)
 
 
 if __name__ == "__main__":
