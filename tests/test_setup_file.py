@@ -1,4 +1,4 @@
-"""Reading the set-up LFS saves from the garage (``experimental.setup_file``)."""
+"""Reading the set-up LFS saves from the garage (``telemetry.setup_file``)."""
 
 from __future__ import annotations
 
@@ -7,12 +7,14 @@ from pathlib import Path
 
 import pytest
 
-from lfs_telemetry.experimental.setup_file import (
+from lfs_telemetry.telemetry.setup_file import (
     SETUP_SIZE,
     SetupError,
     parse_setup,
     read_setup,
     setup_file_name,
+    with_values,
+    write_setup,
 )
 
 
@@ -186,3 +188,88 @@ def test_a_set_up_saved_by_lfs_reads_as_the_garage_shows_it():
     assert (setup.rear.pressure_left_kpa, setup.front.pressure_left_kpa) == (155, 160)
     assert setup.front.caster_deg == pytest.approx(6.0)
     assert setup.rear.diff_type == "clutch pack"
+
+
+# ---------------------------------------------------------------------------
+# Writing a changed set-up
+# ---------------------------------------------------------------------------
+
+#: Value to set -> the bytes of the file it may touch.
+_WRITABLE = {
+    "brake_strength_nm": (515.0, range(16, 20)),
+    "brake_balance_front_pct": (62, [26]),
+    "steering_lock_deg": (16, [24]),
+    "front_anti_roll_n_per_m": (22500.0, range(108, 112)),
+    "rear_anti_roll_n_per_m": (7200.0, range(68, 72)),
+    "front_diff_power_lock_pct": (35, [126]),
+    "rear_diff_power_lock_pct": (40, [86]),
+    "final_drive": (3.77, [34, 35]),
+}
+
+
+@pytest.mark.parametrize("name", sorted(_WRITABLE))
+def test_a_changed_value_touches_its_own_bytes_and_no_others(name):
+    setup = parse_setup(build_setup(), car="XFG", name="race")
+    value, where = _WRITABLE[name]
+    changed = with_values(setup, **{name: value})
+    differing = [i for i in range(SETUP_SIZE) if changed.raw[i] != setup.raw[i]]
+    assert differing, "the value was written"
+    assert set(differing) <= set(where)
+    assert (changed.car, changed.name, len(changed.raw)) == ("XFG", "race", SETUP_SIZE)
+
+
+def test_changed_values_read_back_as_they_were_set():
+    setup = parse_setup(build_setup())
+    changed = with_values(setup, **{name: value for name, (value, _where) in _WRITABLE.items()})
+    assert changed.brake_strength_nm == pytest.approx(515.0)
+    assert (changed.brake_balance_front_pct, changed.steering_lock_deg) == (62, 16)
+    assert changed.front.anti_roll_n_per_m == pytest.approx(22500.0)
+    assert changed.rear.anti_roll_n_per_m == pytest.approx(7200.0)
+    assert changed.front.diff_power_lock_pct == 35 and changed.rear.diff_power_lock_pct == 40
+    assert changed.final_drive == pytest.approx(3.77, abs=1e-3)
+    # What was not asked for is as it was.
+    assert changed.gears() == setup.gears()
+    assert changed.rear.spring_n_per_m == setup.rear.spring_n_per_m
+    assert changed.front.pressure_left_kpa == setup.front.pressure_left_kpa
+
+
+def test_nothing_to_change_is_the_same_set_up():
+    setup = parse_setup(build_setup())
+    assert with_values(setup).raw == setup.raw
+    assert with_values(setup, brake_balance_front_pct=61.6).brake_balance_front_pct == 62
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"brake_strength_nm": 0.0},
+        {"brake_strength_nm": float("nan")},
+        {"brake_strength_nm": float("inf")},
+        {"brake_balance_front_pct": 101},
+        {"brake_balance_front_pct": -1},
+        {"steering_lock_deg": 0},
+        {"steering_lock_deg": 200},
+        {"front_anti_roll_n_per_m": -1.0},
+        {"rear_diff_power_lock_pct": 120},
+        {"final_drive": 0.4},
+        {"final_drive": 8.0},
+    ],
+)
+def test_a_value_the_file_cannot_hold_is_refused(bad):
+    with pytest.raises(ValueError):
+        with_values(parse_setup(build_setup()), **bad)
+
+
+def test_a_set_up_is_written_as_a_new_file_and_never_over_one(tmp_path: Path):
+    setup = with_values(parse_setup(build_setup()), brake_strength_nm=515.0)
+    target = tmp_path / "XFG_RE_brake_515.set"
+    assert write_setup(target, setup) == target
+    assert target.read_bytes() == setup.raw
+    again = read_setup(target)
+    assert (again.car, again.name) == ("XFG", "RE_brake_515")
+    assert again.brake_strength_nm == pytest.approx(515.0)
+
+    other = with_values(setup, brake_strength_nm=400.0)
+    with pytest.raises(FileExistsError):
+        write_setup(target, other)
+    assert target.read_bytes() == setup.raw, "the file that was there is as it was"

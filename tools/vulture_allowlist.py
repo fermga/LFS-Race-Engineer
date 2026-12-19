@@ -282,6 +282,37 @@ game_revision  # variable. SMX / KNW / PIN field. Read by: tests (test_smx_geom3
 ground_rgb  # variable. SMX / KNW / PIN field. Read by: tests (test_smx_geom3d.py, test_smx_parser.py, ...)
 _.num_vertices  # property. SMX / KNW / PIN field. Read by: tests (test_smx_geom3d.py, test_smx_parser.py, ...)
 
+# telemetry/setup_file.py
+ride_height_m  # variable. SET field (an LFS set-up file). Read by: tests (test_setup_file.py)
+bump_damping_ns_per_m  # variable. SET field (an LFS set-up file). Read by: tests (test_setup_file.py)
+rebound_damping_ns_per_m  # variable. SET field (an LFS set-up file). Read by: tests (test_setup_file.py)
+toe_deg  # variable. SET field (an LFS set-up file). Read by: tests (test_setup_file.py)
+caster_deg  # variable. SET field (an LFS set-up file). Read by: tests (test_setup_file.py)
+camber_left_deg  # variable. SET field (an LFS set-up file). Read by: tests (test_setup_file.py)
+camber_right_deg  # variable. SET field (an LFS set-up file). Read by: tests (test_setup_file.py)
+pressure_left_kpa  # variable. SET field (an LFS set-up file). Read by: tests (test_setup_file.py)
+pressure_right_kpa  # variable. SET field (an LFS set-up file). Read by: tests (test_setup_file.py)
+diff_preload_nm  # variable. SET field (an LFS set-up file). Read by: tests (test_setup_file.py)
+diff_viscous_torque  # variable. SET field (an LFS set-up file). Read by: tests (test_setup_file.py)
+diff_coast_lock_pct  # variable. SET field (an LFS set-up file). Read by: tests (test_setup_file.py)
+format_version  # variable. SET field (an LFS set-up file). Read by: tests (test_setup_file.py)
+asymmetric  # variable. SET field (an LFS set-up file). Read by: tests (test_setup_file.py)
+abs_on  # variable. SET field (an LFS set-up file). Read by: tests (test_setup_file.py)
+traction_control_on  # variable. SET field (an LFS set-up file). Read by: tests (test_setup_file.py)
+tyre_brand  # variable. SET field (an LFS set-up file). Read by: tests (test_setup_file.py)
+handbrake_strength_nm  # variable. SET field (an LFS set-up file). Read by: tests (test_setup_file.py)
+engine_brake_reduction  # variable. SET field (an LFS set-up file). Read by: tests (test_setup_file.py)
+front_wing_deg  # variable. SET field (an LFS set-up file). Read by: tests (test_setup_file.py)
+rear_wing_deg  # variable. SET field (an LFS set-up file). Read by: tests (test_setup_file.py)
+parallel_steer_pct  # variable. SET field (an LFS set-up file). Read by: tests (test_setup_file.py)
+centre_diff_type  # variable. SET field (an LFS set-up file). Read by: tests (test_setup_file.py)
+centre_diff_viscous_torque  # variable. SET field (an LFS set-up file). Read by: tests (test_setup_file.py)
+centre_diff_front_pct  # variable. SET field (an LFS set-up file). Read by: tests (test_setup_file.py)
+traction_control_slip  # variable. SET field (an LFS set-up file). Read by: tests (test_setup_file.py)
+traction_control_engage_speed  # variable. SET field (an LFS set-up file). Read by: tests (test_setup_file.py)
+voluntary_mass_kg  # variable. SET field (an LFS set-up file). Read by: tests (test_setup_file.py)
+voluntary_intake_restriction_pct  # variable. SET field (an LFS set-up file). Read by: tests (test_setup_file.py)
+
 # ---------------------------------------------------------------------------
 # Fields of the records the capture and the analysis hand out
 # ---------------------------------------------------------------------------
@@ -491,6 +522,14 @@ _.compact_mode  # method. inspection hook. Read by: tests (test_live_overlay_usa
 
 # studio/widgets/observer_tab.py
 _.is_serving  # method. inspection hook. Read by: tests (test_observer_tab.py)
+
+# studio/widgets/setup_page.py
+_.title_text  # method. inspection hook. Read by: tests (test_setup_page.py)
+_.laps_text  # method. inspection hook. Read by: tests (test_setup_page.py)
+_.warning_text  # method. inspection hook. Read by: tests (test_setup_page.py)
+_.message_text  # method. inspection hook. Read by: tests (test_setup_page.py)
+_.set_objective  # method. inspection hook. Read by: tests (test_setup_page.py)
+_.file_names  # method. inspection hook. Read by: tests (test_setup_page.py)
 
 # studio/widgets/track_elevation_dock.py
 mesh_reads  # variable. inspection hook. Read by: tests (test_track_docks_rebuilds.py)

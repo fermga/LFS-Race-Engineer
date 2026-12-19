@@ -1,4 +1,4 @@
-"""What to change in the set-up, from what the laps show (``experimental.setup_advice``)."""
+"""What to change in the set-up, from what the laps show (``telemetry.setup_advice``)."""
 
 from __future__ import annotations
 
@@ -9,10 +9,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from lfs_telemetry.experimental import setup_advice as sa
-from lfs_telemetry.experimental.setup_file import parse_setup
 from lfs_telemetry.telemetry import LapTelemetry
+from lfs_telemetry.telemetry import setup_advice as sa
 from lfs_telemetry.telemetry.calibrate import CarSpec
+from lfs_telemetry.telemetry.setup_file import parse_setup
 from tests.test_setup_file import build_setup
 
 G = 9.80665
@@ -208,3 +208,85 @@ def test_a_symptom_counts_only_if_most_laps_show_it_and_the_objective_decides_th
     assert [a.symptom.key for a in sa.advise([busy], None, sa.BRAKING)] == [sa.FRONT_LOCKS_FIRST]
     assert [a.symptom.key for a in sa.advise([busy], None, sa.TOP_SPEED)] == [sa.ON_THE_LIMITER]
     assert [a.symptom.key for a in sa.advise([busy], None, sa.STABILITY)] == [sa.FRONT_LOCKS_FIRST]
+
+
+# ---------------------------------------------------------------------------
+# Making the change
+# ---------------------------------------------------------------------------
+
+
+def test_a_change_is_made_on_the_set_up_it_was_worked_out_for():
+    setup = parse_setup(build_setup())
+    harsh = _lap(brake=_switch((100, 300)), wheel_FL_lockup=_on((100, 300)))
+    (advice,) = sa.advise([harsh], setup, sa.BRAKING)
+    assert advice.change.target == pytest.approx(510.0)  # 15 % less than 600, to the nearest 5
+    changed = sa.apply_change(setup, advice.change)
+    assert changed.brake_strength_nm == pytest.approx(510.0)
+    assert changed.brake_balance_front_pct == setup.brake_balance_front_pct
+    assert setup.brake_strength_nm == pytest.approx(600.0), "the set-up given is not touched"
+
+
+@pytest.mark.parametrize(
+    ("change", "read"),
+    [
+        (
+            sa.Change(sa.BRAKE_BALANCE, -1, 64.0, 62.0, "%", 2.0),
+            lambda s: s.brake_balance_front_pct,
+        ),
+        (sa.Change(sa.STEERING_LOCK, -1, 20.0, 16.0, "°", 0.2), lambda s: s.steering_lock_deg),
+        (
+            sa.Change(sa.FRONT_ANTI_ROLL, -1, 25.0, 22.5, "kN/m", 0.1),
+            lambda s: s.front.anti_roll_n_per_m / 1000.0,
+        ),
+        (
+            sa.Change(sa.REAR_ANTI_ROLL, -1, 8.0, 7.2, "kN/m", 0.1),
+            lambda s: s.rear.anti_roll_n_per_m / 1000.0,
+        ),
+        (
+            sa.Change(sa.DIFF_POWER_LOCK, 1, 30.0, 40.0, "%", 10.0, "rear"),
+            lambda s: s.rear.diff_power_lock_pct,
+        ),
+        (
+            sa.Change(sa.DIFF_POWER_LOCK, 1, 25.0, 35.0, "%", 10.0, "front"),
+            lambda s: s.front.diff_power_lock_pct,
+        ),
+        (sa.Change(sa.FINAL_DRIVE, -1, 3.889, 3.772, "", 0.03), lambda s: s.final_drive),
+    ],
+    ids=["balance", "lock", "front bar", "rear bar", "rear diff", "front diff", "final drive"],
+)
+def test_every_change_sets_its_own_value(change, read):
+    changed = sa.apply_change(parse_setup(build_setup()), change)
+    assert read(changed) == pytest.approx(change.target, abs=1e-3)
+
+
+def test_a_change_without_a_value_cannot_be_made():
+    setup = parse_setup(build_setup())
+    with pytest.raises(ValueError):
+        sa.apply_change(setup, sa.Change(sa.BRAKE_STRENGTH, -1, None, None, "Nm", 0.15))
+    with pytest.raises(ValueError):
+        sa.apply_change(setup, sa.Change("ride_height", -1, 0.2, 0.1, "m", 0.1))
+
+
+def test_differential_locking_is_only_proposed_as_a_value_for_a_clutch_pack():
+    setup = parse_setup(build_setup())  # rear: clutch pack at 30 %; front: open
+    rear = _lap(
+        throttle=_progressive((100, 400), peak=1.0),
+        wheel_RR_wheelspin=_on((120, 160)),
+        wheel_RL_wheelspin=_on((120, 125)),
+    )
+    (advice,) = sa.advise([rear], setup, sa.TRACTION)
+    change = advice.change
+    assert (change.axle, change.current, change.target) == ("rear", 30.0, 40.0)
+    assert sa.apply_change(setup, change).rear.diff_power_lock_pct == 40
+
+    front = _lap(
+        throttle=_progressive((100, 400), peak=1.0),
+        wheel_FR_wheelspin=_on((120, 160)),
+        wheel_FL_wheelspin=_on((120, 125)),
+    )
+    (advice,) = sa.advise([front], setup, sa.TRACTION)
+    assert (advice.change.axle, advice.change.current, advice.change.target) == (
+        "front",
+        None,
+        None,
+    )

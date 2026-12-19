@@ -49,6 +49,24 @@ Found and measured in the first sessions against a running LFS (0.8D).
   The live snapshot gains, for each car of the standings, its place on
   the track, the flags it is shown and whether it has finished, and the
   laps of the race (`race_laps_total`).
+- **What to change in the set-up: the Set-up tab.** After the pages that
+  answer a question, one that asks what to change in the set-up. It
+  reads the selected laps for symptoms (a brake pedal used as a switch,
+  an axle that locks before the other, front tyres steered past their
+  grip, understeer or oversteer in the corners, a driven wheel that
+  spins alone, an engine on its limiter or short of revs in top gear),
+  keeps those most of the laps show and proposes one change of the LFS
+  garage for each, ranked by what the driver is after (stability,
+  braking, cornering, traction, top speed). A card gives the change,
+  the figures it was read from, what it should give, what it costs and
+  where the setting is. Symptoms that come from the inputs (a gamepad
+  is all or nothing) are marked as such. With the file of the set-up
+  the laps were driven with, the change is a value (604 → 515 Nm) and
+  can be saved as a new set-up file, a copy with that one value
+  changed; the driver's own file is never written over. The fixed
+  reference lap, starts from the grid and out-laps are not counted.
+  New modules `telemetry.setup_file` (reads and writes `.set` files)
+  and `telemetry.setup_advice`.
 - **A reference lap you fix.** Right-click a lap in the Captures panel,
   *Use as the reference lap*: from then on that lap goes in front of
   whatever is selected of the same car and track, selected or not, and

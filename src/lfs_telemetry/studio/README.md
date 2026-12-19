@@ -77,6 +77,7 @@ order:
 | Tab | Widget |
 | --- | --- |
 | Summary, Tyres, Handling balance, Brakes, Suspension, Engine | `widgets/question_page.py` (`QuestionPage`), one per `PageSpec` of `widgets/question_pages.py` |
+| Set-up | `widgets/setup_page.py` (`SetupPage`) |
 | Dampers | `widgets/dampers_tab.py` (`DampersTab`) |
 | Sectors | `widgets/sectors_tab.py` (`SectorsTab`) |
 | Stint | `widgets/stint_tab.py` (`StintTab`) |
@@ -269,6 +270,14 @@ module to SteamVR through `vr/openvr_overlay.py` (`OpenVROverlaySink`),
 only when the picture changed. `openvr` is optional (the `vr` extra) and
 imported lazily; without it, or without SteamVR, the mirror reports why
 and Studio works as before.
+
+The Set-up tab (`widgets/setup_page.py`) shares the `LapSet` of the question
+pages. It reads the selected laps with `telemetry.setup_advice` (the fixed
+reference lap and, when there are flying laps, the ones that are not, left
+out), ranks what they show by the aim chosen and shows a card for each thing.
+The sentences of the cards are in the module, one function per kind of text;
+the rules and their thresholds are not. A card can save the set-up of the laps
+with its change made (`telemetry.setup_file.write_setup`): always a new file.
 
 ### The observer page
 

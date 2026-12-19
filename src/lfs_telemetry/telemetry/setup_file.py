@@ -19,16 +19,19 @@ five leaves an old value in the sixth, so whoever uses the ratios must
 know the car. And which differentials it has: a front-wheel-drive car
 still carries numbers for a rear one.
 
-Not wired into the application yet: it is the first piece of the set-up
-advice to come.
-
-This module only reads. :func:`parse_setup` keeps the bytes it was given
-(:attr:`CarSetup.raw`), so that whoever writes a changed set-up later can
-leave untouched every byte this reader gives no name to.
+Writing is as careful as the format asks for, since nobody publishes it.
+:func:`parse_setup` keeps the bytes it was given (:attr:`CarSetup.raw`);
+:func:`with_values` changes the few values the set-up advice proposes
+(brake force and balance, steering lock, anti-roll bars, locking of a
+clutch-pack differential, final drive) and leaves every other byte as it
+was; :func:`write_setup` never writes over a file that exists. What is
+written is a new set-up under a new name, for the driver to pick in the
+garage: the one it was made from stays.
 """
 
 from __future__ import annotations
 
+import math
 import struct
 from dataclasses import dataclass
 from pathlib import Path
@@ -222,6 +225,80 @@ def read_setup(path: str | Path) -> CarSetup:
     return parse_setup(Path(path).read_bytes(), car=car, name=name)
 
 
+def _ratio_word(ratio: float) -> int:
+    """The 16-bit value of a gear ratio (see :func:`_gear`)."""
+    return round((ratio - 0.5) * 65534.0 / 7.0)
+
+
+def _checked(name: str, value: float, low: float, high: float) -> float:
+    number = float(value)
+    if not math.isfinite(number) or not low <= number <= high:
+        raise ValueError(f"{name} = {value!r} is outside {low:g} to {high:g}")
+    return number
+
+
+#: Where the values :func:`with_values` can change are, and the range each
+#: is kept in. The ranges are those of the bytes, wide enough for any car:
+#: what a car allows is narrower, and LFS is the one that knows it.
+_FRONT_BASE, _FRONT_TOE = 92, 116
+_REAR_BASE, _REAR_TOE = 52, 76
+
+
+def with_values(
+    setup: CarSetup,
+    *,
+    brake_strength_nm: float | None = None,
+    brake_balance_front_pct: float | None = None,
+    steering_lock_deg: float | None = None,
+    front_anti_roll_n_per_m: float | None = None,
+    rear_anti_roll_n_per_m: float | None = None,
+    front_diff_power_lock_pct: float | None = None,
+    rear_diff_power_lock_pct: float | None = None,
+    final_drive: float | None = None,
+) -> CarSetup:
+    """``setup`` with the values given changed, and every other byte as it was.
+
+    Raises ``ValueError`` for a value the file cannot hold. Whole-number
+    settings (balance, steering lock, differential locking) are rounded.
+    """
+    data = bytearray(setup.raw)
+    if brake_strength_nm is not None:
+        strength = _checked("brake strength", brake_strength_nm, 1.0, 100_000.0)
+        struct.pack_into("<f", data, 16, strength)
+    if brake_balance_front_pct is not None:
+        data[26] = round(_checked("brake balance", brake_balance_front_pct, 0.0, 100.0))
+    if steering_lock_deg is not None:
+        data[24] = round(_checked("steering lock", steering_lock_deg, 1.0, 90.0))
+    for bar, base, name in (
+        (front_anti_roll_n_per_m, _FRONT_BASE, "front anti-roll bar"),
+        (rear_anti_roll_n_per_m, _REAR_BASE, "rear anti-roll bar"),
+    ):
+        if bar is not None:
+            struct.pack_into("<f", data, base + 16, _checked(name, bar, 0.0, 1_000_000.0))
+    for locking, toe, name in (
+        (front_diff_power_lock_pct, _FRONT_TOE, "front differential locking"),
+        (rear_diff_power_lock_pct, _REAR_TOE, "rear differential locking"),
+    ):
+        if locking is not None:
+            data[toe + 10] = round(_checked(name, locking, 0.0, 100.0))
+    if final_drive is not None:
+        ratio = _checked("final drive", final_drive, 0.5, 7.5)
+        struct.pack_into("<H", data, 34, max(1, _ratio_word(ratio)))
+    return parse_setup(bytes(data), car=setup.car, name=setup.name)
+
+
+def write_setup(path: str | Path, setup: CarSetup) -> Path:
+    """Write ``setup`` as a new ``.set`` file. Never over one that exists.
+
+    Raises ``FileExistsError`` when ``path`` is taken: a set-up of the
+    driver is not something to replace.
+    """
+    target = Path(path)
+    with target.open("xb") as handle:
+        handle.write(setup.raw)
+    return target
+
+
 __all__ = [
     "CENTRE_DIFF_TYPES",
     "DIFF_TYPES",
@@ -236,4 +313,6 @@ __all__ = [
     "parse_setup",
     "read_setup",
     "setup_file_name",
+    "with_values",
+    "write_setup",
 ]

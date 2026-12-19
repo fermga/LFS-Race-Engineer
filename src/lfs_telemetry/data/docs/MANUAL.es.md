@@ -107,7 +107,8 @@ su `cfg.txt` la dirección de este en `OutSim IP` y `OutGauge IP`.
   responden cada una a una pregunta sobre las vueltas que seleccionas:
   **Resumen**, **Neumáticos**, **Balance**, **Frenos**, **Suspensión** y
   **Motor**.
-  Después vienen **Amortiguadores**, **Sectores**, **Stint**, el **Libro
+  Después vienen **Reglajes**, que dice qué cambiar en los reglajes
+  (sección 5.6), **Amortiguadores**, **Sectores**, **Stint**, el **Libro
   de trabajo**, donde organizas las gráficas a tu gusto, **Overlay** y
   **Observador**, la página para quien sigue la sesión a tu lado
   (sección 12).
@@ -437,6 +438,60 @@ distancia.
 
 Una hoja de cálculo abre estos archivos tal cual; en Python,
 `pandas.read_csv(ruta, comment="#")`.
+
+### 5.6. La pestaña Reglajes
+
+Tras las páginas que responden a una pregunta viene **Reglajes**: ¿qué
+cambio en los reglajes? Lee las vueltas que seleccionas y te dice lo que
+muestran la mayoría de ellas (un pedal de freno usado como un
+interruptor, un eje que bloquea antes que el otro, unos neumáticos
+delanteros más girados de lo que pueden agarrar, una rueda motriz que
+patina sola, un motor en el corte en la marcha más larga…) y, para cada
+cosa, un cambio en el garaje de LFS.
+
+1. Elige lo que buscas: un coche más estable, frenar mejor, más
+   velocidad de paso por curva, más tracción o más velocidad punta. Solo
+   se muestra lo que tiene que ver con ello; si las vueltas no dicen
+   nada sobre eso, la página nombra los objetivos para los que sí tienen
+   algo.
+2. Di con qué reglajes se dieron las vueltas. LFS no lo dice: elige su
+   archivo en la lista (los reglajes de ese coche en `data\setups` de tu
+   carpeta de LFS) o con **Examinar…**. Los reglajes que trae LFS no
+   tienen archivo hasta que los guardas con un nombre en el garaje. Sin
+   archivo el consejo es un sentido y un tamaño («un 15 % menos»); con
+   él, un valor («604 → 515 Nm»).
+3. Lee las tarjetas. Cada una dice qué cambiar, qué muestran las vueltas
+   con sus cifras, qué debería dar el cambio, qué cuesta y dónde está el
+   ajuste en el garaje. Una tarjeta marcada como pilotaje viene de los
+   mandos más que del coche (un mando o un teclado son todo o nada): el
+   cambio hace que el coche los perdone. Una cosa, el acelerador usado
+   como un interruptor, no tiene cambio alguno: está en el pedal.
+4. **Guardar unos reglajes con este cambio…** escribe una copia de tus
+   reglajes con ese único valor cambiado, con un nombre nuevo (el que se
+   propone empieza por `RE_`). Tus reglajes nunca se sobrescriben. En el
+   garaje de LFS, elige los nuevos en la lista.
+
+Cambia una sola cosa cada vez: la primera o las dos primeras tarjetas
+son las que hay que probar. Cambia una, da las mismas vueltas y
+compáralas en las demás páginas.
+
+Conviene saber:
+
+- Quiere tres vueltas lanzadas completas o más; con menos avisa de que lo
+  que ves es una primera impresión. Una vuelta desde la parrilla y una
+  vuelta de salida no se cuentan cuando hay vueltas lanzadas, y tampoco
+  la vuelta fijada como referencia.
+- Puede mover siete ajustes: la fuerza de frenado, el reparto de
+  frenada, el giro máximo de la dirección, las dos barras
+  estabilizadoras, el bloqueo al acelerar de un diferencial de discos y
+  la relación final.
+- Las reglas son sencillas y se midieron en pocos coches: toma las
+  tarjetas como el consejo de alguien que ha mirado tus vueltas, no como
+  un veredicto. Los valores propuestos son pasos a partir de los tuyos;
+  la página no conoce el rango que permite el garaje para cada coche.
+- Los desarrolladores de LFS no publican el formato del archivo de
+  reglajes. La aplicación cambia solo los valores citados y deja como
+  estaba cada uno de los demás bytes del archivo.
 
 ## 6. La pestaña Amortiguadores
 

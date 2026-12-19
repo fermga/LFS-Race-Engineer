@@ -25,7 +25,8 @@ The thresholds are the ones measured on real laps of 19 December 2026
 of the pedal and shows none of these symptoms, and a driver on a gamepad,
 who shows the two driver ones in every lap).
 
-Not wired into the application yet.
+The Set-up tab of Studio shows the advice (``studio.widgets.setup_page``);
+:func:`apply_change` makes the set-up a change asks for.
 """
 
 from __future__ import annotations
@@ -37,9 +38,9 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 
-from ..telemetry.lap import LapTelemetry
-from ..telemetry.lap_kpis import CORNERING_MIN_G, FRONT, PEDAL_FULL, PEDAL_ON, REAR
-from .setup_file import CarSetup
+from .lap import LapTelemetry
+from .lap_kpis import CORNERING_MIN_G, FRONT, PEDAL_FULL, PEDAL_ON, REAR
+from .setup_file import CarSetup, with_values
 
 _G = 9.80665
 
@@ -167,8 +168,12 @@ class Change:
     #: What to set it to, when it is known what it is now.
     target: float | None
     unit: str
-    #: The size of the step when there is no ``target``: a share for "%" steps.
+    #: The size of the step when there is no ``target``: a share of what it
+    #: is now (0.15: 15 % of it), or points for the settings given in "%"
+    #: or as an angle... see :func:`change_for`.
     step: float
+    #: The axle of the differential to change: "front" or "rear".
+    axle: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -319,7 +324,11 @@ def lap_symptoms(lap: LapTelemetry) -> dict[str, dict[str, float]]:
         more, less = max(left, right), min(left, right)
         if more < SPIN_MIN_S:
             continue
-        figures = {"spin_left_s": left, "spin_right_s": right}
+        figures = {
+            "spin_left_s": left,
+            "spin_right_s": right,
+            "front_axle": 1.0 if axle is FRONT else 0.0,
+        }
         if harsh_throttle:
             found[HARSH_THROTTLE] = figures
         if more >= SPIN_RATIO * max(less, 0.05):
@@ -413,7 +422,15 @@ def change_for(symptom: Symptom, setup: CarSetup | None) -> Change | None:
         target = _stepped(now, -0.10)
         return Change(REAR_ANTI_ROLL, -1, now, target, "kN/m", 0.10)
     if key == ONE_WHEEL_SPIN:
-        return Change(DIFF_POWER_LOCK, 1, None, None, "%", 10.0)
+        # Only a clutch-pack differential has a locking to raise: with any
+        # other the advice is the direction, and the garage the place.
+        front = symptom.figures.get("front_axle", 0.0) > 0.5
+        axle = "front" if front else "rear"
+        diff = (setup.front if front else setup.rear) if setup else None
+        if diff is None or diff.diff_type != "clutch pack":
+            return Change(DIFF_POWER_LOCK, 1, None, None, "%", 10.0, axle)
+        now = float(diff.diff_power_lock_pct)
+        return Change(DIFF_POWER_LOCK, 1, now, min(100.0, now + 10.0), "%", 10.0, axle)
     if key in (ON_THE_LIMITER, SHORT_OF_REVS):
         # A lower ratio is a longer gear: less revs at the same speed.
         direction = -1 if key == ON_THE_LIMITER else 1
@@ -423,12 +440,10 @@ def change_for(symptom: Symptom, setup: CarSetup | None) -> Change | None:
     return None  # HARSH_THROTTLE: the set-up cannot press the pedal more gently
 
 
-def advise(
-    laps: Sequence[LapTelemetry],
-    setup: CarSetup | None = None,
-    objective: str = STABILITY,
+def rank(
+    found: Sequence[Symptom], setup: CarSetup | None = None, objective: str = STABILITY
 ) -> list[Advice]:
-    """What to change for ``objective``, the most useful first.
+    """The advice for ``objective`` from symptoms already read, the most useful first.
 
     Only what bears on the objective is returned. With ``setup`` the
     changes say from what to what; without it, which way and by how much.
@@ -436,12 +451,51 @@ def advise(
     if objective not in _WEIGHTS:
         raise ValueError(f"unknown objective {objective!r}: one of {OBJECTIVES}")
     weights = _WEIGHTS[objective]
-    found = [
+    advice = [
         Advice(symptom, change_for(symptom, setup), weights[symptom.key])
-        for symptom in symptoms(laps)
+        for symptom in found
         if weights.get(symptom.key, 0.0) > 0.0
     ]
-    return sorted(found, key=lambda a: a.weight * (0.5 + 0.5 * a.symptom.severity), reverse=True)
+    return sorted(advice, key=lambda a: a.weight * (0.5 + 0.5 * a.symptom.severity), reverse=True)
+
+
+def advise(
+    laps: Sequence[LapTelemetry],
+    setup: CarSetup | None = None,
+    objective: str = STABILITY,
+) -> list[Advice]:
+    """What to change for ``objective``, the most useful first (see :func:`rank`)."""
+    if objective not in _WEIGHTS:
+        raise ValueError(f"unknown objective {objective!r}: one of {OBJECTIVES}")
+    return rank(symptoms(laps), setup, objective)
+
+
+def apply_change(setup: CarSetup, change: Change) -> CarSetup:
+    """``setup`` with ``change`` made: one value moved, the rest as it was.
+
+    Raises ``ValueError`` for a change without a target (the set-up it
+    was worked out for was not known, or it has no such setting).
+    """
+    if change.target is None:
+        raise ValueError(f"the change of {change.parameter} has no value to set")
+    target = float(change.target)
+    if change.parameter == BRAKE_STRENGTH:
+        return with_values(setup, brake_strength_nm=target)
+    if change.parameter == BRAKE_BALANCE:
+        return with_values(setup, brake_balance_front_pct=target)
+    if change.parameter == STEERING_LOCK:
+        return with_values(setup, steering_lock_deg=target)
+    if change.parameter == FRONT_ANTI_ROLL:
+        return with_values(setup, front_anti_roll_n_per_m=target * 1000.0)
+    if change.parameter == REAR_ANTI_ROLL:
+        return with_values(setup, rear_anti_roll_n_per_m=target * 1000.0)
+    if change.parameter == DIFF_POWER_LOCK:
+        if change.axle == "front":
+            return with_values(setup, front_diff_power_lock_pct=target)
+        return with_values(setup, rear_diff_power_lock_pct=target)
+    if change.parameter == FINAL_DRIVE:
+        return with_values(setup, final_drive=target)
+    raise ValueError(f"unknown set-up parameter {change.parameter!r}")
 
 
 __all__ = [
@@ -472,7 +526,9 @@ __all__ = [
     "Change",
     "Symptom",
     "advise",
+    "apply_change",
     "change_for",
     "lap_symptoms",
+    "rank",
     "symptoms",
 ]

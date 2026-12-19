@@ -27,6 +27,7 @@ from .observer_tab import ObserverTab
 from .question_page import QuestionPage
 from .question_pages import PAGES
 from .sectors_tab import SectorsTab
+from .setup_page import SetupPage
 from .stint_tab import StintTab
 from .workbook_tab import WorkbookTab
 
@@ -59,6 +60,9 @@ class CenterTabs(QTabWidget):
             page = QuestionPage(spec, self.lap_set, signals, self)
             self.pages[spec.key] = page
             self.addTab(page, tr(spec.title))
+        # What to change in the set-up, from the same laps.
+        self.setup = SetupPage(self.lap_set, signals, self)
+        self.addTab(self.setup, tr("Set-up"))
         self.addTab(self.dampers, tr("Dampers"))
         self.addTab(self.sectors, tr("Sectors"))
         self.addTab(self.stint, tr("Stint"))
