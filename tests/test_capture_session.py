@@ -385,6 +385,9 @@ def test_a_lock_up_between_two_snapshots_is_in_the_next_one(tmp_path):
     tyres = {tyre["corner"]: tyre for tyre in snap["tyres"]}
     assert tyres["FL"]["lock"] is True
     assert tyres["FL"]["slip_frac_peak"] == 1.0
+    # How far past its limit: 90 % of slip is 12.9 times the slip of the peak.
+    assert tyres["FL"]["slip_excess"] == pytest.approx(0.9 / 0.07, abs=0.05)
+    assert tyres["FR"]["slip_excess"] == 0.0
     assert tyres["FL"]["slip_frac"] == pytest.approx(30 / 255, abs=1e-3), "rolling again by now"
     assert (tyres["FL"]["spin"], tyres["FL"]["slide"]) == (False, False)
     for corner in ("RL", "RR", "FR"):
@@ -393,6 +396,7 @@ def test_a_lock_up_between_two_snapshots_is_in_the_next_one(tmp_path):
     # The next tenth of a second starts from nothing.
     after = {tyre["corner"]: tyre for tyre in drive(1_100)["tyres"]}
     assert after["FL"]["lock"] is False
+    assert after["FL"]["slip_excess"] == 0.0
     assert after["FL"]["slip_frac_peak"] == after["FL"]["slip_frac"]
 
 

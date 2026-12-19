@@ -410,8 +410,10 @@ def build_radar_cars(view: CompCar, cars: Iterable[CompCar]) -> list[RadarCar]:
 _TYRE_DECIMALS = {
     "temp_c": 1,
     "slip_frac": 3,
-    # The highest slip fraction since the snapshot before.
+    # The highest slip fraction since the snapshot before, and how far past
+    # its limit the tyre went in that time (slip in peaks; 0: it did not).
     "slip_frac_peak": 3,
+    "slip_excess": 2,
     "slip_ratio": 3,
     "load_n": 1,
     "tan_slip": 4,

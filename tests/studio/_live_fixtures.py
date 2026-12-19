@@ -105,6 +105,7 @@ def tyre_row(
         # What the capture adds for the time since the snapshot before: here
         # nothing happened in it but what this instant shows.
         "slip_frac_peak": slip_frac,
+        "slip_excess": 0.0,
         "lock": False,
         "spin": False,
         "slide": False,

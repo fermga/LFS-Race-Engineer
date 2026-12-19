@@ -30,8 +30,10 @@ Found and measured in the first sessions against a running LFS (0.8D).
   the share of its contact patch that slides. Measured on real laps, that
   share reaches 1 exactly where the tyre gives all it has (8 to 10 degrees
   of slip angle, 7 % of slip under braking). The number is the grip in
-  hand; green, yellow near the limit, red past it; and three lights say
-  how: locked, wheelspin, sliding. Before, the "sliding" light came on at
+  hand; green, yellow near the limit, orange past it and red far past it
+  (three times the slip of the tyre's best grip); and three lights say
+  how: locked, wheelspin, sliding. The colour is of the instant, the
+  lights stay on for a moment. Before, the "sliding" light came on at
   5.7 degrees, ordinary cornering: it was lit for 27 % of a lap in which
   no wheel ever slid, and with the front wheels sliding at 31 degrees the
   panel was red less than half of the time.

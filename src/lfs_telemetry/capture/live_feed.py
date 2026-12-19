@@ -39,7 +39,7 @@ from ..telemetry.predict import SplitPredictor
 from ..telemetry.protocol.insim import RaceContext
 from ..telemetry.protocol.packets import DL_PITSPEED, WHEEL_ORDER
 from ..telemetry.track.loader import load_node_distances
-from ..telemetry.tyre_state import classify
+from ..telemetry.tyre_state import classify, slip_in_peaks
 from .status import StatusReporter
 
 #: Seconds between two snapshots.
@@ -124,8 +124,9 @@ class LiveFeed:
         self._fuel_margin: float | None = None
         self._fuel_margin_hold_ms: int | None = None
         # What each tyre did since the last snapshot: [locked, spun, slid,
-        # highest slip fraction]. A snapshot shows one sample in ten, and a
-        # lock-up can be shorter than the tenth of a second between two.
+        # highest slip fraction, highest excess of an event]. A snapshot
+        # shows one sample in ten, and a lock-up can be shorter than the
+        # tenth of a second between two.
         self._tyre_window: dict[str, list[Any]] = {}
 
     # -- what the session tells -------------------------------------------
@@ -155,10 +156,13 @@ class LiveFeed:
                 wheel.touching,
                 speed_ms,
             )
-            seen = self._tyre_window.setdefault(corner, [False, False, False, 0.0])
+            seen = self._tyre_window.setdefault(corner, [False, False, False, 0.0, 0.0])
             seen[0] = seen[0] or bool(lock)
             seen[1] = seen[1] or bool(spin)
             seen[2] = seen[2] or bool(slide)
+            if lock or spin or slide:
+                excess = float(slip_in_peaks(wheel.slip_ratio, wheel.tan_slip_angle))
+                seen[4] = max(seen[4], excess)
             fraction = float(wheel.slip_fraction)
             if wheel.touching and math.isfinite(fraction):
                 seen[3] = max(seen[3], fraction)
@@ -171,6 +175,7 @@ class LiveFeed:
             if seen is None:
                 continue
             row["lock"], row["spin"], row["slide"] = seen[0], seen[1], seen[2]
+            row["slip_excess"] = float(seen[4])
             row["slip_frac_peak"] = max(float(seen[3]), float(row["slip_frac"]))
 
     def on_armed(self, sample: TelemetrySample, now: float) -> None:

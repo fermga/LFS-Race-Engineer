@@ -34,7 +34,9 @@ from ._base import (
 #   straight, 40 to 50 % in a corner taken well inside the limit, 0 % with
 #   the whole patch sliding;
 # * green while there is grip in hand, yellow near the limit (a fast lap
-#   is driven in yellow), red past it;
+#   is driven in yellow), orange past it and red far past it: with one
+#   colour for both, a driver with on-off controls saw the panel go from
+#   green to red with nothing in between;
 # * three lights say which way the tyre went past the limit: locked,
 #   spinning, sliding sideways.
 
@@ -45,7 +47,7 @@ MU_DEMAND_LOW = 0.3
 MU_DEMAND_HIGH = 1.0
 
 #: Snapshots (ten a second) a light stays on after its event, so that a
-#: lock-up of a tenth of a second can be read.
+#: lock-up of a tenth of a second can be read. The colour does not wait.
 LIGHT_HOLD_TICKS = 3
 
 #: The lights of a wheel, in the order they are drawn.
@@ -70,21 +72,25 @@ def friction_use(row: Mapping[str, Any]) -> float:
 _BAND_AIRBORNE = 0
 _BAND_GOOD = 1
 _BAND_MARGINAL = 2
-_BAND_SLIDING = 3
+_BAND_PAST = 3
+_BAND_SLIDING = 4
 _BAND_COLORS = {
     _BAND_AIRBORNE: QColor(120, 120, 130),
     _BAND_GOOD: QColor(120, 230, 140),
     _BAND_MARGINAL: QColor(255, 220, 60),
-    _BAND_SLIDING: QColor(255, 90, 90),
+    _BAND_PAST: QColor(255, 150, 50),
+    _BAND_SLIDING: QColor(255, 80, 80),
 }
 
 
-def band_of(state: TyreState, *, light_on: bool = False) -> int:
-    """Colour band of a wheel: airborne, good, near the limit or past it."""
+def band_of(state: TyreState) -> int:
+    """Colour band of a wheel: airborne, good, near the limit, past it or far past it."""
     if not state.on_ground:
         return _BAND_AIRBORNE
-    if state.past_limit or light_on:
+    if state.far_past_limit:
         return _BAND_SLIDING
+    if state.past_limit:
+        return _BAND_PAST
     if state.near_limit:
         return _BAND_MARGINAL
     return _BAND_GOOD
@@ -203,14 +209,16 @@ class TyreRiskWindow(_LiveModuleWindow):
             lights = (hold["lock"] > 0, hold["spin"] > 0, hold["slide"] > 0)
             temp_c = row.get("temp_c")
             trend = self._trend.get(corner, 0.0)
-            # The colour goes with the number shown (smoothed), except that
-            # a light that is on always means red.
+            # The colour is of this tenth of a second: what the tyre does now.
+            # The lights stay on a moment longer, so that a short event can be
+            # read; a colour that stayed with them made a driver who slides
+            # often see red half as long again as the tyres were far past.
             shown = self._state[corner]._replace(reserve=grip)
             wheels.append(
                 (
                     corner,
                     round(grip * 100.0),
-                    band_of(shown, light_on=any(lights)),
+                    band_of(shown),
                     lights,
                     f"{float(temp_c):.0f}°C" if temp_c is not None else "--",
                     1 if trend > TREND_DEADBAND else (-1 if trend < -TREND_DEADBAND else 0),

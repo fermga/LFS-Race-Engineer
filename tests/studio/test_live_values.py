@@ -313,10 +313,11 @@ def test_session_chip_follows_the_session(dashboard, race_in_progress, mode, col
 # Tyre grip: the state of each tyre, from real rows
 # ---------------------------------------------------------------------------
 
-_AIRBORNE, _GOOD, _MARGINAL, _SLIDING = (
+_AIRBORNE, _GOOD, _MARGINAL, _PAST, _SLIDING = (
     tyre_risk._BAND_AIRBORNE,
     tyre_risk._BAND_GOOD,
     tyre_risk._BAND_MARGINAL,
+    tyre_risk._BAND_PAST,
     tyre_risk._BAND_SLIDING,
 )
 # Speed of the car when each row of TYRE_ROWS was taken, km/h.
@@ -363,6 +364,30 @@ def test_state_and_band_of_real_tyre_rows(state, band, lights):
     )
     assert lit == lights
     assert tyre_risk.band_of(tyre) == band
+
+
+@pytest.mark.parametrize(
+    ("what", "changes", "band", "lights"),
+    [
+        # Past the limit, not far past it: orange. A driver who eases off
+        # from the red sees this before the yellow.
+        ("a slide at 15 degrees", {"slip_ratio": 0.0, "tan_slip": 0.268}, _PAST, "slide"),
+        ("12 % of wheelspin", {"slip_ratio": 0.12, "tan_slip": 0.0}, _PAST, "spin"),
+        ("braking at 15 % of slip", {"slip_ratio": -0.15, "tan_slip": 0.0}, _PAST, "lock"),
+        # Far past it: red.
+        ("a slide at 25 degrees", {"slip_ratio": 0.0, "tan_slip": 0.466}, _SLIDING, "slide"),
+        ("25 % of wheelspin", {"slip_ratio": 0.25, "tan_slip": 0.0}, _SLIDING, "spin"),
+    ],
+)
+def test_past_the_limit_is_orange_and_far_past_it_red(what, changes, band, lights):
+    row = dict(TYRE_ROWS["at_the_limit"], **changes)  # the whole patch slides
+    tyre = tyre_state.state_of(row, 75.0 / 3.6)
+    lit = " ".join(
+        name
+        for name, on in zip(tyre_risk.LIGHTS, (tyre.lock, tyre.spin, tyre.slide), strict=True)
+        if on
+    )
+    assert (tyre_risk.band_of(tyre), lit) == (band, lights), what
 
 
 def test_grip_in_hand_orders_the_real_rows():
@@ -425,15 +450,22 @@ def test_grip_panel_starts_full_and_its_trend_moves(source):
         dispose(win)
 
 
-def test_a_light_stays_on_long_enough_to_be_read(source):
+def test_a_light_stays_on_long_enough_to_be_read_and_the_colour_does_not_wait(source):
     win = show(lm.TyreRiskWindow(source))
     try:
         source.feed(real_snapshot(tyres=_tyres("locked"), view_speed_kmh=111.0))
-        for tick in range(tyre_risk.LIGHT_HOLD_TICKS):
+        wheels, _lowest = win._build_view()
+        assert {w[3] for w in wheels} == {(True, False, False)}
+        assert {w[2] for w in wheels} == {_SLIDING}
+
+        # The wheels turn again: the colour says so at once (the number is
+        # smoothed, so it passes through yellow), and the light stays on.
+        for tick in range(1, tyre_risk.LIGHT_HOLD_TICKS):
+            source.feed(real_snapshot(tyres=_tyres("coasting"), view_speed_kmh=111.0))
             wheels, _lowest = win._build_view()
             assert {w[3] for w in wheels} == {(True, False, False)}, tick
-            assert {w[2] for w in wheels} == {_SLIDING}, "a light that is on means red"
-            source.feed(real_snapshot(tyres=_tyres("coasting"), view_speed_kmh=111.0))
+            assert {w[2] for w in wheels} <= {_MARGINAL, _GOOD}, tick
+        source.feed(real_snapshot(tyres=_tyres("coasting"), view_speed_kmh=111.0))
         wheels, _lowest = win._build_view()
         assert {w[3] for w in wheels} == {(False, False, False)}
         assert {w[2] for w in wheels} == {_GOOD}
@@ -445,12 +477,19 @@ def test_what_happened_between_two_snapshots_reaches_the_panel(source):
     """A lock-up of 30 ms falls between two snapshots: the capture reports it."""
     win = show(lm.TyreRiskWindow(source))
     try:
-        rolling_now = _tyres("coasting", lock=True, slip_frac_peak=1.0)
+        rolling_now = _tyres("coasting", lock=True, slip_frac_peak=1.0, slip_excess=12.9)
         source.feed(real_snapshot(tyres=rolling_now, view_speed_kmh=129.0))
         wheels, _lowest = win._build_view()
         assert {w[3] for w in wheels} == {(True, False, False)}
         assert {w[2] for w in wheels} == {_SLIDING}
         assert all(w[1] <= 50 for w in wheels), "the number shows the worst of the interval"
+
+        # A small one in the next tenth of a second: orange, with its own light.
+        mild = _tyres("coasting", spin=True, slip_frac_peak=1.0, slip_excess=1.8)
+        source.feed(real_snapshot(tyres=mild, view_speed_kmh=129.0))
+        wheels, _lowest = win._build_view()
+        assert {w[2] for w in wheels} == {_PAST}
+        assert {w[3] for w in wheels} == {(True, True, False)}, "the first light is still on"
     finally:
         dispose(win)
 

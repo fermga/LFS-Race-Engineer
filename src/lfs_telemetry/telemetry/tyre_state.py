@@ -31,6 +31,15 @@ grip panel lit its "sliding" light at 5.7 degrees of slip angle, and it
 was on for 27 % of a lap in which no wheel ever slid. An event is a tyre
 whose whole patch slides *and* whose slip is half as much again as the
 slip of the peak.
+
+How far past the limit matters too. The slip of an event, counted in
+peaks, is its *excess*: 1.5 where an event begins, 3 with the wheel
+turning 21 % off the road speed or sliding at 23 degrees, 14 with the
+wheel locked. A driver with on-off controls (a gamepad: full throttle 80 %
+of the time, the steering at its stop in every corner) spent a quarter of
+a session past 3 and almost none between 1.5 and 3: with one colour for
+both, the panel went from green to red with nothing in between and gave
+nothing to learn from. So past the limit is told from far past it.
 """
 
 from __future__ import annotations
@@ -56,6 +65,8 @@ PEAK_TAN_SLIP = 0.14
 #: Slip, in peaks, from which a saturated tyre is past its limit and not
 #: at it: 10.5 % of slip ratio, 12 degrees of slip angle, or both together.
 PAST_PEAK = 1.5
+#: And from which it is far past it: 21 % of slip ratio, 23 degrees.
+FAR_PAST_PEAK = 3.0
 
 #: A wheel that stops with the car is not a lock-up, and a slip angle
 #: means nothing at walking pace.
@@ -98,6 +109,20 @@ def classify(
     return lock, spin, slide
 
 
+def slip_in_peaks(slip_ratio: Any, tan_slip: Any) -> Any:
+    """The slip of a tyre counted in peaks: 1 is the slip of its best grip.
+
+    The slip ratio and the slip angle together, each over the one at which
+    the tyre gives its peak force. For a tyre past its limit (an event of
+    :func:`classify`) this is its excess.
+    """
+    with np.errstate(invalid="ignore"):
+        return np.hypot(
+            np.abs(np.asarray(slip_ratio, dtype=float)) / PEAK_SLIP_RATIO,
+            np.abs(np.asarray(tan_slip, dtype=float)) / PEAK_TAN_SLIP,
+        )
+
+
 class TyreState(NamedTuple):
     """One wheel at one instant."""
 
@@ -108,10 +133,16 @@ class TyreState(NamedTuple):
     lock: bool
     spin: bool
     slide: bool
+    #: Slip in peaks while past the limit (1.5 and more); 0 otherwise.
+    excess: float = 0.0
 
     @property
     def past_limit(self) -> bool:
         return self.lock or self.spin or self.slide
+
+    @property
+    def far_past_limit(self) -> bool:
+        return self.past_limit and self.excess >= FAR_PAST_PEAK
 
     @property
     def near_limit(self) -> bool:
@@ -134,27 +165,32 @@ def state_of(row: Mapping[str, Any], speed_ms: float) -> TyreState:
     ``touching``. With ``slip_frac_peak`` (the highest slip fraction since
     the snapshot before) the reserve is the lowest of that time, and the
     events the row already carries (``lock``, ``spin``, ``slide``: any
-    sample since the snapshot before) are added to those of this instant.
+    sample since the snapshot before, with ``slip_excess``, the highest
+    excess among them) are added to those of this instant.
     """
     load_n = _number(row, "load_n")
     on_ground = bool(row.get("touching", False)) and load_n >= MIN_LOAD_N
     if not on_ground:
         return TyreState(False, 1.0, False, False, False)
     fraction = _number(row, "slip_frac")
-    lock, spin, slide = classify(
-        fraction, _number(row, "slip_ratio"), _number(row, "tan_slip"), load_n, True, speed_ms
-    )
-    worst = max(fraction, _number(row, "slip_frac_peak"))
-    return TyreState(
-        True,
-        max(0.0, min(1.0, 1.0 - worst)),
+    ratio, tan_slip = _number(row, "slip_ratio"), _number(row, "tan_slip")
+    lock, spin, slide = classify(fraction, ratio, tan_slip, load_n, True, speed_ms)
+    excess = _number(row, "slip_excess")
+    if lock or spin or slide:
+        excess = max(excess, float(slip_in_peaks(ratio, tan_slip)))
+    lock, spin, slide = (
         bool(lock) or bool(row.get("lock", False)),
         bool(spin) or bool(row.get("spin", False)),
         bool(slide) or bool(row.get("slide", False)),
     )
+    if (lock or spin or slide) and excess < PAST_PEAK:
+        excess = PAST_PEAK  # an event reported without its size: the least it can be
+    worst = max(fraction, _number(row, "slip_frac_peak"))
+    return TyreState(True, max(0.0, min(1.0, 1.0 - worst)), lock, spin, slide, excess)
 
 
 __all__ = [
+    "FAR_PAST_PEAK",
     "LOCK_MIN_SPEED_MS",
     "MIN_LOAD_N",
     "NEAR_LIMIT_SLIP_FRACTION",
@@ -165,5 +201,6 @@ __all__ = [
     "SLIDE_MIN_SPEED_MS",
     "TyreState",
     "classify",
+    "slip_in_peaks",
     "state_of",
 ]

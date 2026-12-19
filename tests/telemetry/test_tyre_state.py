@@ -152,3 +152,45 @@ def test_a_row_reports_what_happened_since_the_snapshot_before():
 def test_a_row_with_values_that_cannot_be_read_is_a_tyre_with_grip():
     state = state_of({"touching": True, "load_n": 3000.0, "slip_frac": None, "tan_slip": "x"}, 30.0)
     assert state.on_ground and state.reserve == 1.0 and not state.past_limit
+
+
+@pytest.mark.parametrize(
+    ("ratio", "tan_slip", "excess", "far"),
+    [
+        (-0.9637, 0.0253, 13.77, True),  # a locked wheel
+        (0.25, 0.0, 3.57, True),  # 25 % of wheelspin
+        (0.0, math.tan(math.radians(25)), 3.33, True),  # a slide at 25 degrees
+        (0.0, math.tan(math.radians(15)), 1.91, False),  # a slide at 15: past, not far past
+        (-0.15, 0.0, 2.14, False),
+        (0.1125, 0.6384, 4.84, True),  # full throttle with the front washing out
+    ],
+)
+def test_how_far_past_the_limit(ratio, tan_slip, excess, far):
+    state = state_of(_row(slip_frac=1.0, slip_ratio=ratio, tan_slip=tan_slip), 30.0)
+    assert state.past_limit
+    assert state.excess == pytest.approx(excess, abs=0.01)
+    assert state.far_past_limit is far
+
+
+def test_no_excess_without_an_event():
+    """A tyre at its peak has slip, about one peak of it, and no excess."""
+    at_the_peak = state_of(_row(slip_frac=1.0, slip_ratio=0.07, tan_slip=0.0), 30.0)
+    assert not at_the_peak.past_limit and at_the_peak.excess == 0.0
+    assert not at_the_peak.far_past_limit
+    assert state_of(_row(), 30.0).excess == 0.0
+
+
+def test_the_excess_of_the_interval_counts_and_an_event_without_size_is_the_least():
+    seen = state_of(_row(slip_frac=0.2, slip_frac_peak=1.0, lock=True, slip_excess=12.9), 30.0)
+    assert seen.lock and seen.excess == pytest.approx(12.9) and seen.far_past_limit
+    # A snapshot of a capture that does not report the size of its events.
+    unsized = state_of(_row(slip_frac=0.2, slip_frac_peak=1.0, spin=True), 30.0)
+    assert unsized.spin and unsized.excess == tyre_state.PAST_PEAK and not unsized.far_past_limit
+
+
+def test_slip_in_peaks_of_a_lap_at_once():
+    ratio = np.array([0.0, 0.07, -0.14, 0.0, np.nan])
+    tan_slip = np.array([0.0, 0.0, 0.0, 0.28, 0.1])
+    out = tyre_state.slip_in_peaks(ratio, tan_slip)
+    assert out[:4] == pytest.approx([0.0, 1.0, 2.0, 2.0])
+    assert np.isnan(out[4])

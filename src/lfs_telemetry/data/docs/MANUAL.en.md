@@ -409,7 +409,7 @@ modules you want.
 | **Delta bar vs personal best** | time gained (green) or lost (red) against your best lap of this capture, at this point of the track |
 | **Speed delta vs PB (same track point)** | how much faster (green) or slower (red) you are now than on your best lap at this point |
 | **Session info (dynamic)** | position, lap, lap times, gaps and the standings |
-| **Grip (per wheel)** | the grip each tyre has in hand: green, yellow near the limit, red past it. Three lights say how it went past: **L** locked, **W** wheelspin, **S** sliding sideways |
+| **Grip (per wheel)** | the grip each tyre has in hand: green, yellow near the limit, orange past it, red far past it (three times the slip of its best grip). Three lights say how it went past: **L** locked, **W** wheelspin, **S** sliding sideways |
 | **Gap to driver ahead**, **Gap to driver behind** | the gap to the car in front and to the one behind |
 | **Gear (big digit)** | the gear |
 | **RPM bar** | the revs, as a bar |
