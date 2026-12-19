@@ -1,0 +1,188 @@
+"""Reading the set-up LFS saves from the garage (``experimental.setup_file``)."""
+
+from __future__ import annotations
+
+import struct
+from pathlib import Path
+
+import pytest
+
+from lfs_telemetry.experimental.setup_file import (
+    SETUP_SIZE,
+    SetupError,
+    parse_setup,
+    read_setup,
+    setup_file_name,
+)
+
+
+def _ratio_word(ratio: float) -> int:
+    """The 16-bit value LFS stores for a gear ratio (0.5..7.5 over 0..65534)."""
+    return round((ratio - 0.5) * 65534.0 / 7.0)
+
+
+def _axle(
+    data: bytearray,
+    base: int,
+    toe: int,
+    *,
+    ride: float,
+    spring: float,
+    bump: float,
+    rebound: float,
+    bar: float,
+    toe_byte: int,
+    caster_byte: int,
+    tyre: int,
+    camber: tuple[int, int],
+    diff: tuple[int, int, int, int, int],
+    pressures: tuple[int, int],
+) -> None:
+    struct.pack_into("<5f", data, base, ride, spring, bump, rebound, bar)
+    data[toe], data[toe + 1], data[toe + 2] = toe_byte, caster_byte, tyre
+    data[toe + 4], data[toe + 5] = camber
+    preload, kind, viscous, power, coast = diff
+    data[toe + 7 : toe + 12] = bytes((preload, kind, viscous, power, coast))
+    struct.pack_into("<2H", data, toe + 12, *pressures)
+
+
+def build_setup(*, version: int = 2, flags: int = 0x81) -> bytes:
+    """A set-up file with a known value in every field the reader names."""
+    data = bytearray(SETUP_SIZE)
+    data[0:6] = b"SRSETT"
+    data[7], data[8], data[12], data[15] = 251, version, flags, 3
+    struct.pack_into("<f", data, 16, 600.0)  # brake strength
+    data[20], data[21], data[22], data[23] = 5, 6, 10, 15  # wings, mass, restriction
+    data[24], data[25], data[26], data[27] = 20, 85, 64, 3  # lock, parallel, balance, engine brake
+    data[28], data[29], data[31] = 1, 7, 40  # centre diff
+    ratios = (3.19, 2.115, 1.615, 1.415, 1.195, 1.1)
+    for offset, ratio in zip((36, 38, 40, 42, 44, 46), ratios, strict=True):
+        struct.pack_into("<H", data, offset, _ratio_word(ratio))
+    struct.pack_into("<H", data, 34, _ratio_word(3.889))  # final drive; gear 7 stays 0
+    data[48], data[50], data[51] = 1, 20, 5  # passengers, TC slip x10, TC speed
+    struct.pack_into("<f", data, 72, 250.0)  # handbrake
+    _axle(
+        data,
+        52,
+        76,
+        ride=0.22,
+        spring=60000.0,
+        bump=4500.0,
+        rebound=4600.0,
+        bar=8000.0,
+        toe_byte=13,
+        caster_byte=20,
+        tyre=0,
+        camber=(43, 44),
+        diff=(10, 3, 2, 30, 20),
+        pressures=(155, 156),
+    )
+    _axle(
+        data,
+        92,
+        116,
+        ride=0.23,
+        spring=45000.0,
+        bump=3500.0,
+        rebound=5000.0,
+        bar=25000.0,
+        toe_byte=8,
+        caster_byte=60,
+        tyre=5,
+        camber=(55, 56),
+        diff=(6, 0, 1, 25, 26),
+        pressures=(160, 161),
+    )
+    return bytes(data)
+
+
+def test_every_named_field_is_read_in_physical_units():
+    setup = parse_setup(build_setup(), car="FBM", name="RACE_blackwood")
+
+    assert (setup.car, setup.name, setup.format_version) == ("FBM", "RACE_blackwood", 2)
+    assert setup.asymmetric and not setup.abs_on and not setup.traction_control_on
+    assert setup.tyre_brand == "Michelin"
+    assert setup.brake_strength_nm == pytest.approx(600.0)
+    assert setup.brake_balance_front_pct == 64
+    assert setup.handbrake_strength_nm == pytest.approx(250.0)
+    assert (setup.front_wing_deg, setup.rear_wing_deg) == (6, 5)
+    assert (setup.steering_lock_deg, setup.parallel_steer_pct) == (20, 85)
+    assert setup.engine_brake_reduction == 3
+    assert (setup.voluntary_mass_kg, setup.voluntary_intake_restriction_pct) == (10, 15)
+    assert setup.centre_diff_type == "viscous"
+    assert (setup.centre_diff_viscous_torque, setup.centre_diff_front_pct) == (7, 40)
+    assert setup.traction_control_slip == pytest.approx(2.0)
+    assert setup.traction_control_engage_speed == 5 and setup.passengers == 1
+
+    assert setup.final_drive == pytest.approx(3.889, abs=1e-3)
+    assert setup.gears() == pytest.approx((3.19, 2.115, 1.615, 1.415, 1.195, 1.1), abs=1e-3)
+    assert setup.gear_ratios[6] is None, "a seventh gear the car does not have"
+
+    rear, front = setup.rear, setup.front
+    assert rear.ride_height_m == pytest.approx(0.22)
+    assert (rear.spring_n_per_m, rear.anti_roll_n_per_m) == (60000.0, 8000.0)
+    assert (rear.bump_damping_ns_per_m, rear.rebound_damping_ns_per_m) == (4500.0, 4600.0)
+    assert rear.toe_deg == pytest.approx(0.4)
+    assert rear.caster_deg == 0.0, "the rear axle has no caster, whatever its byte holds"
+    assert (rear.camber_left_deg, rear.camber_right_deg) == pytest.approx((-0.2, -0.1))
+    assert (rear.pressure_left_kpa, rear.pressure_right_kpa) == (155, 156)
+    assert rear.tyre_type == "R1"
+    assert rear.diff_type == "clutch pack" and rear.diff_preload_nm == 100
+    assert (rear.diff_viscous_torque, rear.diff_power_lock_pct, rear.diff_coast_lock_pct) == (
+        2,
+        30,
+        20,
+    )
+
+    assert front.ride_height_m == pytest.approx(0.23)
+    assert (front.spring_n_per_m, front.anti_roll_n_per_m) == (45000.0, 25000.0)
+    assert (front.bump_damping_ns_per_m, front.rebound_damping_ns_per_m) == (3500.0, 5000.0)
+    assert front.toe_deg == pytest.approx(-0.1) and front.caster_deg == pytest.approx(6.0)
+    assert (front.camber_left_deg, front.camber_right_deg) == pytest.approx((1.0, 1.1))
+    assert (front.pressure_left_kpa, front.pressure_right_kpa) == (160, 161)
+    assert front.tyre_type == "Road normal" and front.diff_type == "open"
+    assert setup.raw == build_setup(), "the bytes are kept for whoever writes a changed set-up"
+
+
+def test_the_flags_of_the_driver_aids():
+    setup = parse_setup(build_setup(flags=0x86))
+    assert setup.abs_on and setup.traction_control_on and not setup.asymmetric
+
+
+def test_what_is_not_a_set_up_is_refused():
+    good = build_setup()
+    with pytest.raises(SetupError):
+        parse_setup(good[:-1])
+    with pytest.raises(SetupError):
+        parse_setup(b"LFSPTH" + good[6:])
+    with pytest.raises(SetupError, match="version 9"):
+        parse_setup(build_setup(version=9))
+    assert parse_setup(build_setup(version=3)).format_version == 3
+
+
+def test_the_car_and_the_name_come_from_the_file_name(tmp_path):
+    assert setup_file_name("C:/LFS/data/setups/XFG_my race_2.set") == ("XFG", "my race_2")
+    assert setup_file_name("loose.set") == ("", "loose")
+    path = tmp_path / "XFG_test.set"
+    path.write_bytes(build_setup())
+    setup = read_setup(path)
+    assert (setup.car, setup.name) == ("XFG", "test")
+    assert setup.rear.spring_n_per_m == 60000.0
+
+
+def test_a_set_up_saved_by_lfs_reads_as_the_garage_shows_it():
+    """The file LFS 0.8D installs, when this machine has it (never in CI)."""
+    path = Path("C:/LFS/data/setups/FBM_RACE_blackwood.set")
+    if not path.is_file():
+        pytest.skip("no LFS installation here")
+    setup = read_setup(path)
+
+    assert (setup.car, setup.name) == ("FBM", "RACE_blackwood")
+    assert setup.brake_strength_nm == pytest.approx(600.0)
+    assert setup.brake_balance_front_pct == 64
+    assert setup.final_drive == pytest.approx(3.889, abs=1e-3)
+    assert len(setup.gears()) == 6 and list(setup.gears()) == sorted(setup.gears(), reverse=True)
+    assert setup.rear.spring_n_per_m == 60000.0 and setup.front.spring_n_per_m == 45000.0
+    assert (setup.rear.pressure_left_kpa, setup.front.pressure_left_kpa) == (155, 160)
+    assert setup.front.caster_deg == pytest.approx(6.0)
+    assert setup.rear.diff_type == "clutch pack"

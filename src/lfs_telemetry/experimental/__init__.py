@@ -5,6 +5,8 @@ menu, tab or command reaches them yet:
 
 * ``setup_tab`` / ``setup_editor_tab`` / ``lfs_bin_import`` /
   ``setup_overrides``: a garage/setup view built on ``CAR_info.bin``.
+* ``setup_file``: reads the set-up a driver saves from the LFS garage
+  (``data/setups/<CAR>_<name>.set``); the first piece of the set-up advice.
 * ``suspension``: frequency-domain suspension analysis.
 * ``mods``: a footprint database for mod cars.
 
