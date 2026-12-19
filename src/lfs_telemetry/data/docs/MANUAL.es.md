@@ -176,9 +176,26 @@ de trabajo y de sus subcarpetas.
 - **Actualizar** (<kbd>F5</kbd>) vuelve a leer la carpeta. Durante una
   captura las vueltas aparecen solas a medida que se escriben.
 
-La primera vuelta de la selección es la vuelta de referencia: aquella
-con la que se comparan las demás. La leyenda de las vueltas la señala
-con **(ref)**.
+La vuelta de referencia es aquella con la que se comparan las demás: la
+diferencia de tiempo, las cifras en pequeño bajo cada número y el mapa
+por tiempo ganado o perdido se miden respecto a ella. La leyenda de las
+vueltas la señala con **(ref)**.
+
+- Si no dices otra cosa, es la primera vuelta de la selección.
+- Para fijar una, haz clic derecho sobre una vuelta y elige **Usar como
+  vuelta de referencia**. Desde entonces esa vuelta va por delante de lo
+  que selecciones del mismo coche y circuito, esté seleccionada o no:
+  haces clic en cualquier vuelta y se compara con tu referencia. Una
+  estrella (★) la señala en la lista y en la cabecera de las páginas por
+  preguntas. Hay una referencia por coche y circuito, y se recuerda.
+  Vale cualquier vuelta completa: tu mejor vuelta, la de un compañero,
+  la de la IA o una importada.
+- **Dejar de usarla como vuelta de referencia**, en el mismo menú, vuelve
+  a la primera vuelta de la selección.
+
+Las pestañas **Sectores**, **Stint** y **Amortiguadores** miran las
+vueltas que seleccionas tal cual: una vuelta de referencia que no hayas
+seleccionado no se añade a ellas.
 
 Un archivo de sesión se abre igual que una vuelta y muestra la tanda
 entera, pero no entra en las medias, las tendencias ni la mejor vuelta

@@ -1393,7 +1393,8 @@ class WorkbookTab(QWidget):
             self._show_notice(startup_problem)
 
         # ---- signal wiring -------------------------------------------
-        signals.laps_selected.connect(self._on_laps_selected)
+        # The selection with the reference lap in front (see the bus).
+        signals.laps_compared.connect(self._on_laps_selected)
         signals.channels_changed.connect(self._on_channels_changed)
         loader.lap_loaded.connect(self._on_lap_loaded)
         loader.lap_failed.connect(self._on_lap_failed)

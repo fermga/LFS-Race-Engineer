@@ -640,6 +640,21 @@ _ES: dict[str, str] = {
         "Una tabla por distancia necesita el eje X en Distancia."
     ),
     # --- the question pages (widgets/question_page.py, question_pages.py) ---
+    "Reference: {lap}": "Referencia: {lap}",
+    (
+        "The lap the others are compared with. To fix one for this car and track, "
+        "right-click a lap in the Captures panel."
+    ): (
+        "La vuelta con la que se comparan las demás. Para fijar una para este coche y "
+        "circuito, haz clic derecho sobre una vuelta en el panel Capturas."
+    ),
+    # --- the lap fixed as reference (widgets/captures_dock.py) ---
+    "Use as the reference lap": "Usar como vuelta de referencia",
+    "Stop using it as the reference lap": "Dejar de usarla como vuelta de referencia",
+    "Only a whole lap of a known car and track can be one.": (
+        "Solo puede serlo una vuelta completa de un coche y un circuito conocidos."
+    ),
+    "Reference lap for this car and track.": ("Vuelta de referencia de este coche y circuito."),
     "Lap:": "Vuelta:",
     "The lap the figures describe.": "La vuelta que describen las cifras.",
     "Select a lap in the Captures panel.": "Selecciona una vuelta en el panel Capturas.",

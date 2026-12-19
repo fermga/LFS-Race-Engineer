@@ -23,6 +23,23 @@ Found and measured in the first sessions against a running LFS (0.8D).
   four wheels of a quantity are four graphs placed like the wheels of
   the car, on one scale. The tab where the charts are arranged by hand
   is still there, after them, as *Workbook* (it was *Telemetry*).
+- **A reference lap you fix.** Right-click a lap in the Captures panel,
+  *Use as the reference lap*: from then on that lap goes in front of
+  whatever is selected of the same car and track, selected or not, and
+  the delta, the figures of the question pages, the graphs and the map
+  are measured against it. One per car and track, remembered, marked
+  with a star in the list and in the header of the pages. Until one is
+  fixed the reference is, as before, the first lap of the selection.
+- **The track map is a line painted by one datum.** *Colour by* paints
+  one lap by the time it gains or loses against the reference lap, by
+  its speed, by throttle and brake or by the state of the tyres, with a
+  legend of the colours; the other selected laps are thin lines under
+  it. The corners are numbered from the finish line, the finish and the
+  sector lines are marked on the track, and the edges of the road are
+  drawn from the track files of your LFS folder. A *Layers* menu
+  switches the aerial picture, the edges, the numbers, the marks, the
+  reference line and the AI line, and remembers the choice; a layer
+  that cannot be drawn says why.
 - **The capture bar.** Under the menus, visible from every tab: one
   button starts and stops a capture, and a light tells whether LFS is
   running (grey when it is not), whether InSim is open (amber, with the
@@ -65,6 +82,55 @@ Found and measured in the first sessions against a running LFS (0.8D).
   above the plot instead of a box on top of the data. A yes/no channel
   is a strip with a lane per lap, filled where it is on. The exports
   keep the stored units.
+- **The overlay is one family.** In each of its fifteen windows the
+  value is the biggest thing, digits no longer move sideways, and a
+  colour means the same everywhere (green good, yellow caution, orange
+  past the limit, red bad, blue only the blue flag). Values are written
+  as a driver reads them: speed in whole km/h, the delta with one
+  decimal and always a sign, gaps with one decimal, fuel without
+  decimals above 10 %, revs in hundreds, g with one decimal. Opacity
+  fades the background only, so the numbers stay readable over a bright
+  sky; "no data" looks the same in every window; a window ticked for the
+  first time appears at a place of its own around the edges of the
+  screen, and cannot be dragged too small to read.
+- **Radar**: every car is drawn at the size of a car and turned the way
+  it points; the dial closes in to a half and a third of its range as a
+  car comes near; a bar on one side says a car is in that lane, level
+  with where it is along yours, yellow when it is about to draw
+  alongside and red while it overlaps; the cars just ahead and behind in
+  the standings have a white outline and, beyond the edge, an arrow with
+  their distance.
+- **Grip panel**: the three warnings of each tyre are boxes beside it
+  with their word (LOCK, SPIN, SLIDE), as tall as the tyre, instead of
+  three small letters in a corner.
+- Overlay, also: the delta bars write their scale and mark a value
+  beyond it; the RPM bar is coloured by position with a mark every
+  1000 rpm (at idle it no longer ends in red); the pit limiter window no
+  longer shows the speed over the pit limit in red out on the track; the
+  session window has a leaderboard in columns with headings and your row
+  in bold; the G-meter names its rings. The Overlay tab lists the modules
+  in three groups (Timing, Car, Race) with a line on what each shows.
+  The race panel uses the same figures and colours.
+- **Stint tab**: the figures of the stint are tiles (laps, best and mean
+  lap, consistency, theoretical best, pace trend, fuel per lap, laps of
+  fuel left, top speed, peak g) instead of a paragraph; lap times are
+  points on an axis fitted to the times, with the best lap dashed, and a
+  lap far off the others (a standing start, a pit stop) no longer
+  flattens the chart; fuel left and fuel used per lap have a chart each;
+  one legend for the four wheels stays in place while the charts scroll.
+- **Sectors tab**: a table of sector and lap times with the gap to the
+  best of each column (best and worst marked, the theoretical best in
+  the last row), sortable; tiles for the best lap, the theoretical best
+  and the time to find; and one chart, of the time lost per sector.
+- **Dampers tab**: the four histograms share one scale; the samples
+  beyond ±200 mm/s have a hatched bar of their own with their share
+  instead of piling up in the last bins; a table under each histogram
+  replaces the sentences, and a legend says which lap is filled and
+  which is the outline.
+- **Elevation**: one profile of the track, with a fill, replaces one line
+  per lap; the corner numbers run along the top and the finish and
+  sector lines are marked. The banking axis is there only when there is
+  banking data.
 - **Exports that explain themselves.** A CSV exported from the Telemetry
   tab starts with a description (`#` lines): what the table holds, car
   and track, every lap with its time and which is the reference, the

@@ -22,6 +22,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
 from PySide6.QtCore import QPoint, Qt, QTimer
 from PySide6.QtWidgets import (
@@ -40,6 +41,7 @@ from ...telemetry.lap_kpis import Kpi
 from ..charts import LapLegend, MultiChannelChart, XYScatterPanel, lap_display_name
 from ..charts.wheel_grid import WheelGridChart
 from ..i18n import tr
+from ..models.captures_model import REFERENCE_MARK
 from ..models.lap_set import LapSet
 from ..signals import SignalBus
 from ..theme import MUTED_COLOR, PANEL_COLOR, SECONDARY_TEXT_COLOR, TEXT_COLOR
@@ -137,6 +139,17 @@ class QuestionPage(QWidget):
         question = QLabel(tr(spec.question), self)
         question.setStyleSheet(f"color: {TEXT_COLOR}; font-size: 11pt; font-weight: 600;")
         head.addWidget(question, 1)
+        # Which lap the others are measured against, and whether the user
+        # fixed it or it is just the first of the selection.
+        self._reference_lbl = QLabel("", self)
+        self._reference_lbl.setStyleSheet(f"color: {SECONDARY_TEXT_COLOR};")
+        self._reference_lbl.setToolTip(
+            tr(
+                "The lap the others are compared with. To fix one for this car and "
+                "track, right-click a lap in the Captures panel."
+            )
+        )
+        head.addWidget(self._reference_lbl)
         head.addWidget(QLabel(tr("Lap:"), self))
         self._lap_combo = QComboBox(self)
         self._lap_combo.setMinimumWidth(160)
@@ -331,6 +344,7 @@ class QuestionPage(QWidget):
         laps = self._laps = self._lap_set.laps()
         self._legend.set_laps(laps)
         self._fill_lap_combo()
+        self._update_reference_label()
         self._update_tiles()
         if not self._built:
             return
@@ -358,6 +372,21 @@ class QuestionPage(QWidget):
         finally:
             combo.blockSignals(False)
         combo.setEnabled(len(names) > 1)
+
+    def reference_text(self) -> str:
+        """What the header says of the reference lap ("" with fewer than two laps)."""
+        return self._reference_lbl.text()
+
+    def _update_reference_label(self) -> None:
+        if len(self._laps) < 2:
+            self._reference_lbl.setText("")
+            return
+        name = lap_display_name(self._laps[0], 0)
+        fixed = self._signals.reference_lap()
+        source = self._laps[0].source_path
+        is_fixed = fixed is not None and source is not None and Path(source) == Path(fixed)
+        text = tr("Reference: {lap}").format(lap=name)
+        self._reference_lbl.setText(f"{REFERENCE_MARK} {text}" if is_fixed else text)
 
     def _on_study_chosen(self, index: int) -> None:
         if 0 <= index < len(self._laps):

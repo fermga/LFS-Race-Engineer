@@ -431,6 +431,7 @@ _.bar_values  # method. inspection hook. Read by: tests (test_bar_panel.py)
 # studio/widgets/question_page.py
 _.delta_chart  # method. inspection hook. Read by: tests (test_question_page.py)
 _.tile_texts  # method. inspection hook. Read by: tests (test_question_page.py)
+_.reference_text  # method. inspection hook. Read by: tests (test_reference_lap.py)
 
 # studio/models/captures_model.py
 _.set_captures  # method. inspection hook. Read by: tests (test_captures_dock.py)

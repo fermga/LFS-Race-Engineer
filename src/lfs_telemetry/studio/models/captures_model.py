@@ -85,6 +85,10 @@ def kind_text(cap: CaptureInfo) -> str:
     return name
 
 
+#: Written before the name of a lap fixed as reference.
+REFERENCE_MARK = "★"
+
+
 class CapturesTableModel(QAbstractTableModel):
     """Read-only view of a list of :class:`CaptureInfo`, updated in place."""
 
@@ -98,6 +102,8 @@ class CapturesTableModel(QAbstractTableModel):
         super().__init__(parent)
         self._rows: list[CaptureInfo] = []
         self._row_of: dict[str, int] = {}
+        # The laps fixed as reference (one per car and track), as keys.
+        self._references: frozenset[str] = frozenset()
 
     # ------------------------------------------------------------------
     # Public API
@@ -236,7 +242,10 @@ class CapturesTableModel(QAbstractTableModel):
         cap = self._rows[index.row()]
         col = _COLUMNS[index.column()]
         if role == Qt.ItemDataRole.DisplayRole:
-            return self._render(cap, col.key)
+            text = self._render(cap, col.key)
+            if col.key == "file" and self.is_reference(cap.path):
+                return f"{REFERENCE_MARK} {text}"
+            return text
         if role == Qt.ItemDataRole.TextAlignmentRole:
             return int(col.align)
         if role == self.SortRole:
@@ -244,8 +253,30 @@ class CapturesTableModel(QAbstractTableModel):
         if role == self.PathRole:
             return str(cap.path)
         if role == Qt.ItemDataRole.ToolTipRole:
-            return self._tooltip(cap)
+            tip = self._tooltip(cap)
+            if self.is_reference(cap.path):
+                tip += "\n" + tr("Reference lap for this car and track.")
+            return tip
         return None
+
+    # ------------------------------------------------------------------
+    # Reference laps
+    # ------------------------------------------------------------------
+
+    def set_reference_paths(self, paths: Sequence[str | Path]) -> None:
+        """Mark these files as the laps fixed as reference (a star by their name)."""
+        new = frozenset(_path_key(p) for p in paths)
+        if new == self._references:
+            return
+        changed = new ^ self._references
+        self._references = new
+        for row, cap in enumerate(self._rows):
+            if _path_key(cap.path) in changed:
+                cell = self.index(row, 0)
+                self.dataChanged.emit(cell, cell)
+
+    def is_reference(self, path: str | Path) -> bool:
+        return _path_key(path) in self._references
 
     # ------------------------------------------------------------------
     # Helpers

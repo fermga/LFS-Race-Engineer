@@ -661,7 +661,8 @@ class TrackMapDock(QWidget):
         self._sync_colour_controls()
         self._sync_layers()
 
-        signals.laps_selected.connect(self._on_laps_selected)
+        # The selection with the reference lap in front (see the bus).
+        signals.laps_compared.connect(self._on_laps_selected)
         signals.cursor_moved.connect(self._on_cursor_moved)
         signals.cursor_left.connect(self._on_cursor_left)
         signals.x_axis_changed.connect(self._on_axis_changed)

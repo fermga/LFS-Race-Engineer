@@ -26,6 +26,7 @@ dock and tab is handed the bus, and is built and tested without a window.
 from __future__ import annotations
 
 import logging
+import os
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
@@ -48,6 +49,11 @@ class SignalBus(QObject):
         # Connected first, so the kind is up to date before any other
         # listener runs, whoever emitted the signal and however.
         self.x_axis_changed.connect(self._remember_x_axis_kind)
+        self._selection: list[Path] = []
+        self._reference: Path | None = None
+        # Every selection is passed on as the laps to compare, with the
+        # reference lap in front (see ``laps_compared``).
+        self.laps_selected.connect(self._on_selection)
 
     # ----- Workspace / capture catalog -----------------------------
     workspace_changed = Signal(Path)
@@ -64,6 +70,52 @@ class SignalBus(QObject):
     # ----- Lap selection -------------------------------------------
     laps_selected = Signal(list)
     """User selected one or more laps. Argument: list[Path]."""
+
+    laps_compared = Signal(list)
+    """The laps to draw against each other. Argument: list[Path].
+
+    The selection with the reference lap first: the lap the user fixed as
+    reference for that car and track (:meth:`set_reference_lap`), whether
+    it is selected or not, and then the rest of the selection in its
+    order. Without a fixed reference it is the selection as it is, whose
+    first lap is then the reference. Emitted after every ``laps_selected``
+    and when the fixed reference changes. What compares laps (the graphs,
+    the question pages, the map) listens to this; what looks at the
+    selected laps as a set (sectors, stint, dampers) to ``laps_selected``."""
+
+    reference_lap_changed = Signal(object)
+    """The fixed reference lap in force is now this one. Argument: Path | None."""
+
+    def reference_lap(self) -> Path | None:
+        """The lap fixed as reference for what is selected (``None``: none is)."""
+        return self._reference
+
+    def set_reference_lap(self, path: Path | None, *, announce: bool = True) -> None:
+        """Make ``path`` the fixed reference lap in force (``None``: none).
+
+        With ``announce`` off the laps to compare are not sent again:
+        for whoever is about to emit ``laps_selected`` anyway.
+        """
+        new = Path(path) if path is not None else None
+        if new == self._reference:
+            return
+        self._reference = new
+        self.reference_lap_changed.emit(new)
+        if announce:
+            self.laps_compared.emit(self.compared_paths())
+
+    def compared_paths(self) -> list[Path]:
+        """The selection with the reference lap first (see ``laps_compared``)."""
+        reference = self._reference
+        if reference is None or not self._selection:
+            return list(self._selection)
+        same = os.path.normcase(str(reference))
+        rest = [p for p in self._selection if os.path.normcase(str(p)) != same]
+        return [reference, *rest]
+
+    def _on_selection(self, paths: list) -> None:
+        self._selection = [Path(p) for p in paths]
+        self.laps_compared.emit(self.compared_paths())
 
     # ----- Channel selection ---------------------------------------
     channels_changed = Signal(list)

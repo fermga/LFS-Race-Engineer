@@ -20,7 +20,7 @@ class LapSet(QObject):
     """The selected laps that are loaded, the reference lap first.
 
     ``loader`` only needs ``request(path)`` and the ``lap_loaded`` signal;
-    ``signals`` the ``laps_selected`` one.
+    ``signals`` the ``laps_compared`` one.
     """
 
     #: The laps to draw changed: ``list[LapTelemetry]`` in selection order.
@@ -31,7 +31,8 @@ class LapSet(QObject):
         self._loader = loader
         self._requested: list[Path] = []
         self._loaded: dict[Path, LapTelemetry] = {}
-        signals.laps_selected.connect(self._on_selected)
+        # The selection with the reference lap in front (see the bus).
+        signals.laps_compared.connect(self._on_selected)
         loader.lap_loaded.connect(self._on_loaded)
 
     def laps(self) -> list[LapTelemetry]:

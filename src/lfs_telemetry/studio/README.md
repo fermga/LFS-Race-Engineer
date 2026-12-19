@@ -72,11 +72,19 @@ order:
 
 | Tab | Widget |
 | --- | --- |
-| Telemetry | `widgets/workbook_tab.py` (`WorkbookTab`) |
+| Tyres, Handling balance, Brakes, Suspension, Engine | `widgets/question_page.py` (`QuestionPage`), one per `PageSpec` of `widgets/question_pages.py` |
 | Dampers | `widgets/dampers_tab.py` (`DampersTab`) |
 | Sectors | `widgets/sectors_tab.py` (`SectorsTab`) |
 | Stint | `widgets/stint_tab.py` (`StintTab`) |
+| Workbook | `widgets/workbook_tab.py` (`WorkbookTab`) |
 | Overlay | `widgets/live_tab.py` (`LiveTab`) |
+
+A question page answers one question about the laps: a row of figures
+(`widgets/_tiles.py`, worked out by `telemetry.lap_kpis`), the delta to
+the reference lap once, and graphs with a line on how to read each. What
+a page shows is data (`PageSpec`: tiles and sections); the laps of all
+the pages are kept by one `models/lap_set.py` (`LapSet`). The four wheels
+of a quantity are a `charts/wheel_grid.py` (`WheelGridChart`).
 
 Dialogs: `widgets/capture_settings_dialog.py` (*Capture settings…*: the
 options of the capture, kept in the settings as `CaptureSettings`),
@@ -111,6 +119,8 @@ The panels do not know each other. They share three objects, made by
 | `captures_refreshed()` | captures dock | the list was read again |
 | `capture_lap_streamed()` | capture bar | a running capture wrote a lap file |
 | `laps_selected(list)` | captures dock | the paths of the selected laps |
+| `laps_compared(list)` | the bus itself, after every `laps_selected` and when the fixed reference changes | the laps to draw against each other: the selection with the reference lap first, selected or not |
+| `reference_lap_changed(object)` | captures dock, through `SignalBus.set_reference_lap` | the lap the user fixed as reference for the car and track of the selection (`None`: none) |
 | `channels_requested(list)` | workbook tab | show these channels in the channels dock (a card became active) |
 | `channels_changed(list)` | channels dock | the user changed the channel selection |
 | `available_columns_changed(list)` | workbook tab | the columns of the first loaded lap |
@@ -133,7 +143,9 @@ Two rules keep this sane:
 ```text
 captures dock: selection settles (100 ms)
   └─ laps_selected(paths)
-       ├─ workbook tab, dampers, sectors, stint, map, elevation:
+       ├─ the bus: laps_compared(the reference lap, then the selection)
+       ├─ workbook tab, question pages, map (laps_compared);
+       │  dampers, sectors, stint, elevation (laps_selected):
        │    LapLoader.request(path) for each lap they do not have
        └─ LapLoader, on a worker thread:
             WorkspaceState.load_lap → LapTelemetry.from_csv, the derived
@@ -146,7 +158,7 @@ A lap that arrives is complete: nothing a slot reads from it (the
 enriched table, `lap.axis`, `lap.facts`) computes on the GUI thread.
 Every widget that waits for laps must also listen to `lap_failed`.
 
-## 4. The Telemetry tab
+## 4. The Workbook tab
 
 `workbooks.py` is the data model, with no Qt in it: a `Workbook` has
 `Worksheet`s, a worksheet has `Component`s (type, title, channels,
@@ -279,7 +291,7 @@ must not allocate Qt objects on them.
 - What is remembered: window geometry and dock layout
   (`main_window._LAYOUT_VERSION` invalidates an old layout), the last
   workspace, the selected laps, the workbook, worksheet, x-axis and zoom
-  link of the Telemetry tab, card heights, channel presets, the LFS
+  link of the Workbook tab, card heights, channel presets, the LFS
   folder, the language, the capture settings (`capture/…`), and the
   overlay modules with their place, size, opacity and settings.
 - Saved workbooks are files; the track-picture calibration is
@@ -320,8 +332,11 @@ text on screen with `i18n.tr(...)`, never with a literal.
 ## 10. Adding things
 
 - **A tab**: a `QWidget` that takes the loader and the bus, connects to
-  `laps_selected`, `lap_loaded` and `lap_failed`, and is added in
+  `laps_selected` (or to `laps_compared` if it compares laps with the
+  reference one), `lap_loaded` and `lap_failed`, and is added in
   `widgets/center_tabs.py`.
+- **A question page**: a `PageSpec` in `widgets/question_pages.py`,
+  added to `PAGES`; its figures are functions of `telemetry.lap_kpis`.
 - **An overlay module**: a subclass of the base window in
   `widgets/live_modules/`, exported from its `__init__.py` and listed in
   `_MODULES` of `widgets/live_tab.py`; if it reads a new snapshot key,

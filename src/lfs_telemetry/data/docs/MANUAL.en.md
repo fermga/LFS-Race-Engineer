@@ -168,8 +168,25 @@ its subfolders.
 - **Refresh** (<kbd>F5</kbd>) reads the folder again. During a capture
   the laps appear by themselves as they are written.
 
-The first lap of the selection is the reference lap: the one the others
-are compared with. The legend of the laps marks it **(ref)**.
+The reference lap is the one the others are compared with: the delta,
+the figures in small print under each number and the map by time gained
+or lost are all measured against it. The legend of the laps marks it
+**(ref)**.
+
+- Unless you say otherwise, it is the first lap of the selection.
+- To fix one, right-click a lap and choose **Use as the reference lap**.
+  From then on that lap goes in front of whatever you select of the same
+  car and track, selected or not: click any lap and it is compared with
+  your reference. A star (★) marks it in the list and in the header of
+  the question pages. There is one reference per car and track, and it
+  is remembered. Any whole lap will do: your best, a team mate's, the
+  AI's, an imported one.
+- **Stop using it as the reference lap**, in the same menu, goes back to
+  the first lap of the selection.
+
+The **Sectors**, **Stint** and **Dampers** tabs look at the laps you
+select as they are: a reference lap you did not select is not added to
+them.
 
 A session file can be opened like a lap and shows the whole run, but it
 is left out of averages, trends and the theoretical best. So are partial
