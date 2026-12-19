@@ -393,6 +393,11 @@ Graba en el espacio de trabajo lo que envía LFS.
 3. Pulsa **Detener** cuando termines. Los archivos se cierran y la
    captura acaba.
 
+LFS solo envía la telemetría del coche mientras lo ves desde la vista
+del piloto o desde una vista personalizada. Desde una vista exterior
+(pulsa V en LFS para cambiarla) la captura se queda esperando y no se
+graba nada.
+
 La luz que hay junto a **LFS** está gris cuando no hay ninguna captura
 en marcha, ámbar mientras la captura espera a LFS o lo ha perdido y está
 volviendo a conectar, y verde cuando está conectada. La línea de debajo

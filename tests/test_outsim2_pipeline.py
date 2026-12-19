@@ -96,8 +96,7 @@ def test_pending_by_time_add_outsim2_releases_with_outgauge() -> None:
     assert basic is not None
     buf = _PendingByTime(window_ms=50)
     # Just adding outsim2 should buffer (no outgauge yet).
-    early = buf.add_outsim2(pkt2, basic)
-    assert early is None or not early.is_complete
+    assert buf.add_outsim2(pkt2, basic) == []
 
     # Now feed an OutGauge with the same time stamp.
     from lfs_telemetry.telemetry.protocol.packets import OutGaugePacket
@@ -123,8 +122,7 @@ def test_pending_by_time_add_outsim2_releases_with_outgauge() -> None:
         display1="",
         display2="",
     )
-    sample = buf.add_outgauge(og)
-    assert sample is not None
+    [sample] = buf.add_outgauge(og)
     assert sample.is_complete
     assert sample.outsim is basic
     assert sample.outsim2 is pkt2

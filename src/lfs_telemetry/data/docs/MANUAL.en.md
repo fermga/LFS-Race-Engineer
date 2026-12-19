@@ -361,6 +361,10 @@ Records what LFS sends into the workspace.
 3. Press **Stop** when you finish. The files are closed and the capture
    ends.
 
+LFS sends the telemetry of the car only while you see it from the
+driver's view or from a custom view. From an outside view (press V in
+LFS to change it) the capture stays waiting and nothing is recorded.
+
 The light next to **LFS** is grey when no capture runs, amber while the
 capture waits for LFS or has lost it and is connecting again, and green
 when it is connected. The line below says what the capture is doing, and

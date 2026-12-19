@@ -172,6 +172,10 @@ OutGauge ID 0
 asks for the full packet (wheels, driver inputs, lap distance) and
 `Delay 1` means one packet every hundredth of a second.
 
+LFS sends OutSim only while you see the car from the driver's view or
+from a custom view. From an outside view (press V in LFS to change it)
+nothing is recorded.
+
 **2. InSim, inside LFS.** InSim has no entry in `cfg.txt` (LFS shows a
 warning if you write one). Type `/insim 29999` in the LFS chat (press T)
 each session, or start LFS with `LFS.exe /insim=29999`.

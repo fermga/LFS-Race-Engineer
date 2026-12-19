@@ -2,7 +2,8 @@
 
 :class:`LiveTelemetry` listens on two UDP ports (OutSim + OutGauge) and,
 optionally, runs a TCP InSim client. Packets are decoded, fused by LFS
-time_ms, and yielded through an asyncio queue for downstream nodal analysis.
+time_ms (each OutSim packet with the OutGauge packet current at its time
+stamp), and yielded through an asyncio queue for downstream nodal analysis.
 
 The OutSim listener tells the wire formats apart by datagram size:
 
@@ -28,6 +29,7 @@ import logging
 import socket
 import sys
 import time
+from collections import deque
 from collections.abc import AsyncIterator, Coroutine
 from dataclasses import dataclass, field
 from typing import Any
@@ -80,6 +82,9 @@ _STARVED_AFTER_S = 5.0
 # A pause this long between two datagrams means LFS had stopped sending (the
 # garage, a pause, an external view) and has started again.
 _STREAM_GAP_S = 1.0
+# Longest time between two OutGauge packets taken as the period of the stream
+# ('OutGauge Delay' 100); anything longer is a pause.
+_MAX_PERIOD_MS = 1000
 # How often the listener checks that datagrams arrive at all, and how long
 # their absence must last, while LFS should be sending, before it says so.
 _SILENCE_CHECK_S = 5.0
@@ -372,82 +377,110 @@ class TelemetrySample:
 class _PendingByTime:
     """Join buffer that pairs OutSim and OutGauge packets by LFS ``time_ms``.
 
-    A packet waits here until the packet of the other stream with the same
-    time stamp arrives. Each stream delivers its packets in order, so a
-    waiting packet is given up when the *other* stream has moved
-    ``window_ms`` past its time stamp: its partner can no longer come.
+    LFS sends each stream on a timer of its own. With equal ``Delay`` both
+    tick at the same rate, but not always on the same milliseconds: a real
+    LFS 0.8D, with the car first seen from outside, sent OutGauge at
+    ...920, ...930 and OutSim at ...913, ...923 for the whole session.
+    Pairing equal time stamps only, such a session gave no sample at all.
 
-    The comparison is with the other stream, not with the newest packet of
-    either, because the two sockets are not read in step. After a stall of
-    the consumer (writing a lap to disk takes most of a second) one stream
-    can deliver its whole backlog before the other delivers anything, and
-    all of it must be kept for the partners that follow.
+    So a sample is an OutSim packet with the OutGauge packet that was
+    current at that instant: the newest one stamped at or before it, and
+    less than one OutGauge period before it. Each OutGauge packet is used
+    once, so with ``OutGauge Delay`` twice ``OutSim Delay`` every other
+    OutSim packet has a partner, and a lost OutGauge datagram costs one
+    sample and never pairs a stale reading.
+
+    An OutSim packet waits until its partner is known: at once when an
+    OutGauge packet has its very time stamp, or is the newest received and
+    the next one is due after the OutSim packet; otherwise when OutGauge
+    has moved past it. The comparison is with the other stream, not with
+    the order of arrival, because the two sockets are not read in step.
+    After a stall of the consumer (writing a lap to disk takes most of a
+    second) one stream can deliver its whole backlog before the other
+    delivers anything, and all of it must be kept for the partners that
+    follow.
 
     When a stream is missing altogether (OutGauge switched off, a wrong
-    port) nothing ever moves past the waiting packets, and ``max_pending``
-    bounds each side instead, oldest dropped first. It holds the backlog of
-    a ten second stall at 100 Hz; a missing stream then costs about 3 MB,
-    not a gigabyte per hour. What is dropped is counted in
-    ``unpaired_outsim`` / ``unpaired_outgauge``.
+    port, an external view, where LFS sends OutGauge only) nothing ever
+    moves past the waiting packets, and ``max_pending`` bounds each side
+    instead, oldest dropped first. It holds the backlog of a ten second
+    stall at 100 Hz; a missing stream then costs about 3 MB, not a gigabyte
+    per hour. What is dropped is counted in ``unpaired_outsim`` /
+    ``unpaired_outgauge``.
     """
 
+    # A stream whose clock steps back by more than this has restarted.
     window_ms: int = 50
     max_pending: int = 1024
-    # Packets dropped without ever meeting their partner, per stream.
+    # Packets dropped without ever being part of a sample, per stream.
     unpaired_outsim: int = 0
     unpaired_outgauge: int = 0
-    # Waiting packets by time stamp: OutSim waiting for OutGauge, and the
-    # reverse. Each is in arrival order, which is time order.
-    _outsim: dict[int, TelemetrySample] = field(default_factory=dict)
-    _outgauge: dict[int, TelemetrySample] = field(default_factory=dict)
+    # OutSim packets whose partner is not known yet, and OutGauge packets
+    # not used yet. Each in arrival order, which is time order.
+    _outsim: deque[TelemetrySample] = field(default_factory=deque)
+    _outgauge: deque[OutGaugePacket] = field(default_factory=deque)
     # Time stamp of the last packet of each stream.
     _last_outsim_ms: int | None = None
     _last_outgauge_ms: int | None = None
+    # Milliseconds between two OutGauge packets, once two have been seen.
+    _outgauge_period_ms: int | None = None
+
+    @property
+    def last_outsim_ms(self) -> int | None:
+        """Time stamp of the last OutSim packet taken."""
+        return self._last_outsim_ms
+
+    @property
+    def last_outgauge_ms(self) -> int | None:
+        """Time stamp of the last OutGauge packet taken."""
+        return self._last_outgauge_ms
 
     @property
     def pending(self) -> dict[int, TelemetrySample]:
         """Every waiting packet by time stamp (a copy, for inspection)."""
-        return {**self._outsim, **self._outgauge}
+        waiting = {
+            pkt.time_ms: TelemetrySample(pkt.time_ms, outgauge=pkt) for pkt in self._outgauge
+        }
+        waiting.update((sample.time_ms, sample) for sample in self._outsim)
+        return waiting
 
     def __len__(self) -> int:
         return len(self._outsim) + len(self._outgauge)
 
-    def add_outsim(self, pkt: OutSimPacket) -> TelemetrySample | None:
+    def add_outsim(self, pkt: OutSimPacket) -> list[TelemetrySample]:
         return self._add_outsim(pkt, None)
 
-    def add_outsim2(self, pkt: OutSimPack2, basic: OutSimPacket) -> TelemetrySample | None:
+    def add_outsim2(self, pkt: OutSimPack2, basic: OutSimPacket) -> list[TelemetrySample]:
         return self._add_outsim(basic, pkt)
 
-    def _add_outsim(self, basic: OutSimPacket, pkt2: OutSimPack2 | None) -> TelemetrySample | None:
+    def _add_outsim(self, basic: OutSimPacket, pkt2: OutSimPack2 | None) -> list[TelemetrySample]:
+        """Take an OutSim packet; return the samples that are now complete."""
         time_ms = basic.time_ms
         if self._went_back(self._last_outsim_ms, time_ms):
             self._drop_old_clock(time_ms)
         self._last_outsim_ms = time_ms
-        sample = self._outgauge.pop(time_ms, None)
-        paired = sample is not None
-        if sample is None:
-            sample = self._outsim[time_ms] = TelemetrySample(time_ms)
-        sample.outsim = basic
-        sample.outsim2 = pkt2
-        # OutSim is at time_ms: an OutGauge packet that still waits for an
-        # OutSim one from more than the window before will never get it.
-        self.unpaired_outgauge += self._give_up(self._outgauge, time_ms - self.window_ms)
-        self.unpaired_outsim += self._cap(self._outsim)
-        return sample if paired else None
+        waiting = self._outsim
+        while waiting and waiting[-1].time_ms >= time_ms:  # the same stamp again, or a step back
+            waiting.pop()
+            self.unpaired_outsim += 1
+        waiting.append(TelemetrySample(time_ms, outsim=basic, outsim2=pkt2))
+        return self._pair()
 
-    def add_outgauge(self, pkt: OutGaugePacket) -> TelemetrySample | None:
+    def add_outgauge(self, pkt: OutGaugePacket) -> list[TelemetrySample]:
+        """Take an OutGauge packet; return the samples that are now complete."""
         time_ms = pkt.time_ms
-        if self._went_back(self._last_outgauge_ms, time_ms):
+        last_ms = self._last_outgauge_ms
+        if self._went_back(last_ms, time_ms):
             self._drop_old_clock(time_ms)
+        elif last_ms is not None and 0 < time_ms - last_ms <= _MAX_PERIOD_MS:
+            self._outgauge_period_ms = time_ms - last_ms
         self._last_outgauge_ms = time_ms
-        sample = self._outsim.pop(time_ms, None)
-        paired = sample is not None
-        if sample is None:
-            sample = self._outgauge[time_ms] = TelemetrySample(time_ms)
-        sample.outgauge = pkt
-        self.unpaired_outsim += self._give_up(self._outsim, time_ms - self.window_ms)
-        self.unpaired_outgauge += self._cap(self._outgauge)
-        return sample if paired else None
+        unused = self._outgauge
+        while unused and unused[-1].time_ms >= time_ms:
+            unused.pop()
+            self.unpaired_outgauge += 1
+        unused.append(pkt)
+        return self._pair()
 
     def clear(self) -> None:
         """Forget what is waiting (it is not counted as unpaired)."""
@@ -455,6 +488,48 @@ class _PendingByTime:
         self._outgauge.clear()
         self._last_outsim_ms = None
         self._last_outgauge_ms = None
+        self._outgauge_period_ms = None
+
+    def _pair(self) -> list[TelemetrySample]:
+        """Complete every waiting OutSim packet whose partner is now known."""
+        done: list[TelemetrySample] = []
+        waiting, unused = self._outsim, self._outgauge
+        period = self._outgauge_period_ms
+        while waiting:
+            sample = waiting[0]
+            time_ms = sample.time_ms
+            # The OutGauge packet current at time_ms is the newest one at or
+            # before it. The ones before that were not used and never will be.
+            while len(unused) > 1 and unused[1].time_ms <= time_ms:
+                unused.popleft()
+                self.unpaired_outgauge += 1
+            if not unused:
+                break  # nothing to say yet: OutGauge has not come this far
+            gauge = unused[0]
+            age = time_ms - gauge.time_ms
+            if age < 0:
+                # OutGauge is already past this packet and had nothing for it.
+                waiting.popleft()
+                self.unpaired_outsim += 1
+            elif age == 0 or (period is not None and age < period):
+                # Its very stamp, or less than a period before it: the next
+                # OutGauge packet, if not here yet, is due after time_ms.
+                waiting.popleft()
+                unused.popleft()
+                sample.outgauge = gauge
+                done.append(sample)
+            elif period is None and len(unused) == 1:
+                break  # the second OutGauge packet will tell the period
+            else:
+                # Too old to be the reading of this instant (a lost datagram,
+                # a stream that stopped): of no use to this packet or to a
+                # later one. Whether OutGauge has passed time_ms is seen on
+                # the next turn of the loop.
+                unused.popleft()
+                self.unpaired_outgauge += 1
+        self.unpaired_outsim += self._cap(waiting)
+        self.unpaired_outgauge += self._cap(unused)
+        return done
 
     def _went_back(self, last_ms: int | None, time_ms: int) -> bool:
         """Whether a stream's clock restarted (a new session, a wrap at 2**32).
@@ -472,32 +547,19 @@ class _PendingByTime:
         clock when it reaches the same value.
         """
         limit = time_ms + self.window_ms
-        ahead = [t for t in self._outsim if t > limit]
-        for t in ahead:
-            del self._outsim[t]
-        self.unpaired_outsim += len(ahead)
-        ahead = [t for t in self._outgauge if t > limit]
-        for t in ahead:
-            del self._outgauge[t]
-        self.unpaired_outgauge += len(ahead)
+        waiting, unused = self._outsim, self._outgauge
+        while waiting and waiting[-1].time_ms > limit:
+            waiting.pop()
+            self.unpaired_outsim += 1
+        while unused and unused[-1].time_ms > limit:
+            unused.pop()
+            self.unpaired_outgauge += 1
 
-    @staticmethod
-    def _give_up(side: dict[int, TelemetrySample], before_ms: int) -> int:
-        """Drop the packets of ``side`` older than ``before_ms``; count them."""
-        dropped = 0
-        while side:
-            oldest = next(iter(side))
-            if oldest >= before_ms:
-                break
-            del side[oldest]
-            dropped += 1
-        return dropped
-
-    def _cap(self, side: dict[int, TelemetrySample]) -> int:
+    def _cap(self, side: deque[Any]) -> int:
         """Keep ``side`` within ``max_pending``, oldest dropped first."""
         dropped = 0
         while len(side) > self.max_pending:
-            del side[next(iter(side))]
+            side.popleft()
             dropped += 1
         return dropped
 
@@ -724,16 +786,14 @@ class LiveTelemetry:
         loop = asyncio.get_running_loop()
         while True:
             data = await loop.sock_recv(sock, _RECV_SIZE)
-            sample = self._on_outsim_datagram(data)
-            if sample is not None:
+            for sample in self._on_outsim_datagram(data):
                 await self._emit(sample)
 
     async def _read_outgauge(self, sock: socket.socket) -> None:
         loop = asyncio.get_running_loop()
         while True:
             data = await loop.sock_recv(sock, _RECV_SIZE)
-            sample = self._on_outgauge_datagram(data)
-            if sample is not None:
+            for sample in self._on_outgauge_datagram(data):
                 await self._emit(sample)
 
     async def _emit(self, sample: TelemetrySample) -> None:
@@ -761,11 +821,10 @@ class LiveTelemetry:
         for counts in (self._run_usable, self._run_ignored):
             counts["OutSim"] = counts["OutGauge"] = 0
 
-    def _on_outsim_datagram(self, data: bytes) -> TelemetrySample | None:
-        """Decode one OutSim datagram; return the fused sample it completes."""
+    def _on_outsim_datagram(self, data: bytes) -> list[TelemetrySample]:
+        """Decode one OutSim datagram; return the fused samples it completes."""
         size = len(data)
         now = self._arrived()
-        sample: TelemetrySample | None = None
         # The extended layout first: with Opts such as 0x0d or 0x0e it is 68
         # bytes long, like a basic packet with an ID, but laid out differently.
         if self.outsim_opts and size == self.outsim2_size:
@@ -773,34 +832,34 @@ class LiveTelemetry:
                 pkt2 = OutSimPack2.parse(data, self.outsim_opts)
             except ValueError as exc:
                 self._ignore("OutSim", size, str(exc))
-                return None
+                return []
             basic = _outsim2_to_basic(pkt2)
             if basic is None:  # ruled out by the check in __init__
                 self._ignore("OutSim", size, "no time stamp or main block")
-                return None
-            sample = self._buffer.add_outsim2(pkt2, basic)
+                return []
+            samples = self._buffer.add_outsim2(pkt2, basic)
         elif size in (OUTSIM_SIZE, OUTSIM_SIZE_WITH_ID):
-            sample = self._buffer.add_outsim(OutSimPacket.parse(data))
+            samples = self._buffer.add_outsim(OutSimPacket.parse(data))
         else:
             self._ignore("OutSim", size)
-            return None
+            return []
         self._run_usable["OutSim"] += 1
-        if sample is None:
+        if not samples:
             self._check_starved(now)
-        return sample
+        return samples
 
-    def _on_outgauge_datagram(self, data: bytes) -> TelemetrySample | None:
-        """Decode one OutGauge datagram; return the fused sample it completes."""
+    def _on_outgauge_datagram(self, data: bytes) -> list[TelemetrySample]:
+        """Decode one OutGauge datagram; return the fused samples it completes."""
         size = len(data)
         now = self._arrived()
         if size not in (OUTGAUGE_SIZE, OUTGAUGE_SIZE_WITH_ID):
             self._ignore("OutGauge", size)
-            return None
-        sample = self._buffer.add_outgauge(OutGaugePacket.parse(data))
+            return []
+        samples = self._buffer.add_outgauge(OutGaugePacket.parse(data))
         self._run_usable["OutGauge"] += 1
-        if sample is None:
+        if not samples:
             self._check_starved(now)
-        return sample
+        return samples
 
     def _expected_sizes(self, stream: str) -> str:
         if stream == "OutGauge":
@@ -882,15 +941,23 @@ class LiveTelemetry:
                     f"{ignored[missing]} {missing} datagram(s) on port {ports[missing]} were "
                     "ignored (see the warning about them)"
                 )
+            hint = f"check '{missing} Mode', '{missing} IP' and '{missing} Port' in cfg.txt"
+            if missing == "OutSim":
+                # Seen with LFS 0.8D: from an external view OutGauge goes on
+                # and OutSim stops.
+                hint = (
+                    "LFS sends OutSim only while the car is seen from the driver's view or "
+                    f"a custom view (V changes the view in LFS); if it is, {hint}"
+                )
             return (
                 f"{usable[present]} {present} datagram(s) arrived on port {ports[present]} but "
-                f"no {missing} datagram on port {ports[missing]}: check '{missing} Mode', "
-                f"'{missing} IP' and '{missing} Port' in cfg.txt"
+                f"no {missing} datagram on port {ports[missing]}: {hint}"
             )
         return (
             f"{usable['OutSim']} OutSim and {usable['OutGauge']} OutGauge datagram(s) arrived "
-            "but their time stamps never match: 'OutSim Delay' and 'OutGauge Delay' in "
-            "cfg.txt must be equal"
+            "but their time stamps never line up (the last ones: OutSim "
+            f"{self._buffer.last_outsim_ms} ms, OutGauge {self._buffer.last_outgauge_ms} ms): "
+            "are both sent by the same LFS?"
         )
 
     async def _watch_silence(self) -> None:

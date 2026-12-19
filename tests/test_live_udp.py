@@ -9,10 +9,15 @@ UDP sockets to ports the OS picked.
 from __future__ import annotations
 
 import asyncio
+import itertools
+import json
+import math
+import re
 import socket
 import sys
 import threading
 import time
+from pathlib import Path
 
 import pytest
 
@@ -28,6 +33,8 @@ from lfs_telemetry.telemetry.protocol.insim import InSimVersionError
 from lfs_telemetry.telemetry.protocol.packets import OutGaugePacket, OutSimPacket
 from tests._fake_insim import FakeInSim, is_npl, is_sta, is_ver, until
 from tests._wire import TINY, cstruct
+
+DATA_DIR = Path(__file__).parent / "data"
 
 OS_MAIN = (
     ("Vector", "AngVel", (0.0, 0.0, 0.5)),
@@ -243,7 +250,7 @@ def test_an_outsim_only_stream_keeps_the_pairing_buffer_bounded():
     buffer = _PendingByTime(window_ms=50)
     largest = 0
     for n in range(10_000):
-        assert buffer.add_outsim(_outsim(n * 10)) is None
+        assert buffer.add_outsim(_outsim(n * 10)) == []
         largest = max(largest, len(buffer))
 
     assert largest == buffer.max_pending == 1024  # ten seconds of packets, no more
@@ -264,13 +271,13 @@ def test_the_pairing_buffer_is_also_bounded_in_size():
 
 def test_packets_with_the_same_time_stamp_are_paired_in_either_order():
     buffer = _PendingByTime(window_ms=50)
-    assert buffer.add_outsim(_outsim(100)) is None
-    first = buffer.add_outgauge(_outgauge(100))
-    assert first is not None and first.is_complete and first.time_ms == 100
+    assert buffer.add_outsim(_outsim(100)) == []
+    [first] = buffer.add_outgauge(_outgauge(100))
+    assert first.is_complete and first.time_ms == 100
 
-    assert buffer.add_outgauge(_outgauge(110)) is None  # OutGauge first this time
-    second = buffer.add_outsim(_outsim(110))
-    assert second is not None and second.time_ms == 110
+    assert buffer.add_outgauge(_outgauge(110)) == []  # OutGauge first this time
+    [second] = buffer.add_outsim(_outsim(110))
+    assert second.is_complete and second.time_ms == 110
 
     assert buffer.pending == {}
     assert (buffer.unpaired_outsim, buffer.unpaired_outgauge) == (0, 0)
@@ -289,10 +296,10 @@ def test_a_backlog_of_one_stream_waits_for_the_other(backlog):
     buffer = _PendingByTime(window_ms=50)
     times = [1_000 + n * 10 for n in range(backlog)]
     for t in times:
-        assert buffer.add_outsim(_outsim(t)) is None
-    paired = [buffer.add_outgauge(_outgauge(t)) for t in times]
+        assert buffer.add_outsim(_outsim(t)) == []
+    paired = [sample for t in times for sample in buffer.add_outgauge(_outgauge(t))]
 
-    assert [sample.time_ms for sample in paired if sample is not None] == times
+    assert [sample.time_ms for sample in paired] == times
     assert len(buffer) == 0
     assert (buffer.unpaired_outsim, buffer.unpaired_outgauge) == (0, 0)
 
@@ -302,9 +309,11 @@ def test_a_backlog_read_in_alternating_bursts_loses_nothing():
     paired = []
     for start in range(0, 6_000, 600):  # bursts of 60 packets, OutGauge first
         burst = range(start, start + 600, 10)
-        paired += [buffer.add_outgauge(_outgauge(t)) for t in burst]
-        paired += [buffer.add_outsim(_outsim(t)) for t in burst]
-    assert sum(sample is not None for sample in paired) == 600
+        for t in burst:
+            paired += buffer.add_outgauge(_outgauge(t))
+        for t in burst:
+            paired += buffer.add_outsim(_outsim(t))
+    assert [sample.time_ms for sample in paired] == list(range(0, 6_000, 10))
     assert (buffer.unpaired_outsim, buffer.unpaired_outgauge) == (0, 0)
 
 
@@ -333,7 +342,7 @@ def test_streams_at_different_rates_pair_what_can_be_paired():
     for t in range(0, 10_000, 10):
         buffer.add_outsim(_outsim(t))
         if t % 20 == 0:
-            paired += buffer.add_outgauge(_outgauge(t)) is not None
+            paired += len(buffer.add_outgauge(_outgauge(t)))
         assert len(buffer) <= 8  # the ones left over do not accumulate
     assert paired == 500
 
@@ -345,11 +354,11 @@ def test_lfs_time_going_back_starts_afresh():
         buffer.add_outsim(_outsim(t))
     assert len(buffer) == 3
 
-    assert buffer.add_outsim(_outsim(40)) is None
+    assert buffer.add_outsim(_outsim(40)) == []
     assert list(buffer.pending) == [40]  # nothing of the old clock left to pair by mistake
     assert buffer.unpaired_outsim == 3
-    paired = buffer.add_outgauge(_outgauge(40))
-    assert paired is not None and paired.time_ms == 40
+    [paired] = buffer.add_outgauge(_outgauge(40))
+    assert paired.time_ms == 40
 
 
 @pytest.mark.parametrize("step_back_ms", [800, 5_000, 2**32 - 3_000])
@@ -360,7 +369,7 @@ def test_pairing_goes_on_after_the_clock_steps_back(step_back_ms):
     paired = 0
     for t in [*range(top - 500, top, 10), *range(top - step_back_ms, top - step_back_ms + 500, 10)]:
         buffer.add_outsim(_outsim(t % 2**32))
-        paired += buffer.add_outgauge(_outgauge(t % 2**32)) is not None
+        paired += len(buffer.add_outgauge(_outgauge(t % 2**32)))
     assert paired == 100
     assert (buffer.unpaired_outsim, buffer.unpaired_outgauge) == (0, 0)
 
@@ -371,9 +380,199 @@ def test_a_long_window_keeps_a_partner_that_is_a_second_late():
     for t in range(0, 5_000, 10):
         buffer.add_outsim(_outsim(t))
         if t >= 1_200:  # OutGauge runs 1.2 s behind
-            paired += buffer.add_outgauge(_outgauge(t - 1_200)) is not None
+            paired += len(buffer.add_outgauge(_outgauge(t - 1_200)))
     assert paired == 380
     assert buffer.unpaired_outsim == 0
+
+
+def _expected_pairs(outsim_times, outgauge_times, period):
+    """The rule, written the slow way: the newest OutGauge at or before, used once."""
+    pairs, used = [], set()
+    for t in outsim_times:
+        before = [g for g in outgauge_times if g <= t]
+        if before and t - before[-1] < period and before[-1] not in used:
+            used.add(before[-1])
+            pairs.append((t, before[-1]))
+    return pairs
+
+
+def _arrivals(order, outsim_times, outgauge_times):
+    """The two streams as ``(stream, time_ms)`` in one of the orders a reader can give."""
+    sim = [("outsim", t) for t in outsim_times]
+    gauge = [("outgauge", t) for t in outgauge_times]
+    if order == "in step":  # by time stamp, as LFS sends them
+        return sorted(sim + gauge, key=lambda arrival: (arrival[1], arrival[0]))
+    if order == "outsim backlog first":
+        return sim + gauge
+    if order == "outgauge backlog first":
+        return gauge + sim
+    bursts = []  # alternating bursts of 40 packets
+    for start in range(0, max(len(sim), len(gauge)), 40):
+        first, second = (gauge, sim) if order == "bursts, outgauge first" else (sim, gauge)
+        bursts += first[start : start + 40] + second[start : start + 40]
+    return bursts
+
+
+def _feed(buffer, arrivals):
+    samples = []
+    for stream, time_ms in arrivals:
+        if stream == "outsim":
+            samples += buffer.add_outsim(_outsim(time_ms))
+        else:
+            samples += buffer.add_outgauge(_outgauge(time_ms))
+    return samples
+
+
+ARRIVAL_ORDERS = (
+    "in step",
+    "outsim backlog first",
+    "outgauge backlog first",
+    "bursts, outgauge first",
+    "bursts, outsim first",
+)
+
+
+@pytest.mark.parametrize("order", ARRIVAL_ORDERS)
+@pytest.mark.parametrize("phase_ms", range(10))
+def test_streams_out_of_phase_are_paired_whatever_the_order_of_arrival(phase_ms, order):
+    """LFS 0.8D: OutGauge at ...920, ...930 and OutSim at ...913, ...923.
+
+    Each stream has a timer of its own, and they need not tick on the same
+    milliseconds. Pairing equal time stamps only, a whole session gave no
+    sample. The pairs must not depend on how the two sockets were read.
+    """
+    outgauge_times = list(range(71_920, 73_920, 10))
+    outsim_times = [t + phase_ms for t in outgauge_times]
+    buffer = _PendingByTime(window_ms=50)
+
+    samples = _feed(buffer, _arrivals(order, outsim_times, outgauge_times))
+
+    assert all(sample.is_complete for sample in samples)
+    pairs = [(sample.time_ms, sample.outgauge.time_ms) for sample in samples]
+    assert pairs == _expected_pairs(outsim_times, outgauge_times, period=10)
+    # The first OutSim packet that arrives when a single OutGauge packet has been
+    # seen can be lost while the period is unknown; the rest is all there.
+    assert len(pairs) >= len(outsim_times) - 1
+    assert {sim - gauge for sim, gauge in pairs} == {phase_ms}
+    assert len(buffer) <= 1
+
+
+@pytest.mark.parametrize("order", ARRIVAL_ORDERS)
+@pytest.mark.parametrize(
+    ("outsim_period", "outgauge_period", "phase_ms"),
+    [(10, 20, 3), (20, 10, 3), (10, 30, 7), (10, 50, 0), (30, 20, 5)],
+)
+def test_streams_at_different_rates_and_out_of_phase(
+    order, outsim_period, outgauge_period, phase_ms
+):
+    outgauge_times = list(range(5_000, 8_000, outgauge_period))
+    outsim_times = list(range(5_000 + phase_ms, 8_000, outsim_period))
+    buffer = _PendingByTime(window_ms=50)
+
+    samples = _feed(buffer, _arrivals(order, outsim_times, outgauge_times))
+
+    pairs = [(sample.time_ms, sample.outgauge.time_ms) for sample in samples]
+    expected = _expected_pairs(outsim_times, outgauge_times, outgauge_period)
+    assert pairs[-len(expected) + 2 :] == expected[2:]  # all but the start, as above
+    assert all(0 <= sim - gauge < outgauge_period for sim, gauge in pairs)
+    assert len({gauge for _, gauge in pairs}) == len(pairs)  # each reading used once
+
+
+def test_a_lost_outgauge_datagram_costs_one_sample_and_pairs_nothing_stale():
+    buffer = _PendingByTime(window_ms=50)
+    outgauge_times = [t for t in range(0, 1_000, 10) if t != 500]  # the one of 500 ms is lost
+    outsim_times = [t + 3 for t in range(0, 1_000, 10)]
+
+    samples = _feed(buffer, _arrivals("in step", outsim_times, outgauge_times))
+
+    pairs = [(sample.time_ms, sample.outgauge.time_ms) for sample in samples]
+    assert 503 not in [sim for sim, _ in pairs]
+    assert len(pairs) == 99
+    assert {sim - gauge for sim, gauge in pairs} == {3}
+    assert (buffer.unpaired_outsim, buffer.unpaired_outgauge) == (1, 0)
+
+
+def test_outsim_is_not_paired_with_an_outgauge_reading_that_went_stale():
+    """OutGauge stops (a replay with 'OutGauge Mode 1') and OutSim goes on."""
+    buffer = _PendingByTime(window_ms=50)
+    samples = []
+    for t in range(0, 300, 10):
+        samples += buffer.add_outgauge(_outgauge(t))
+        samples += buffer.add_outsim(_outsim(t + 3))
+    assert len(samples) == 30
+    for t in range(303, 5_000, 10):  # no more OutGauge
+        assert buffer.add_outsim(_outsim(t)) == []
+    assert len(buffer) == 470
+    # OutGauge comes back: what waited from the gap has no reading of its time.
+    assert buffer.add_outgauge(_outgauge(5_000)) == []
+    assert len(buffer) == 1
+    [sample] = buffer.add_outsim(_outsim(5_003))
+    assert (sample.time_ms, sample.outgauge.time_ms) == (5_003, 5_000)
+
+
+def test_the_same_time_stamp_sent_again_does_not_pile_up():
+    buffer = _PendingByTime(window_ms=50)
+    for _ in range(500):
+        assert buffer.add_outsim(_outsim(1_000)) == []
+    assert len(buffer) == 1
+    for _ in range(500):
+        buffer.add_outgauge(_outgauge(1_000))
+    assert len(buffer) <= 1
+
+
+def test_real_datagrams_of_lfs_0_8d_come_out_as_samples():
+    """A quarter of a second of what a real LFS 0.8D sent, streams 3 ms apart."""
+    recorded = json.loads((DATA_DIR / "lfs_0_8d_out_of_phase.json").read_text(encoding="utf-8"))
+    live = LiveTelemetry(outsim_port=30000, outgauge_port=30001)
+    samples = []
+    for stream, payload in recorded["datagrams"]:
+        datagram = bytes.fromhex(payload)
+        if stream == "outsim":
+            samples += live._on_outsim_datagram(datagram)
+        else:
+            samples += live._on_outgauge_datagram(datagram)
+
+    assert live.ignored_datagrams == {"OutSim": 0, "OutGauge": 0}
+    assert len(samples) == 25  # of 26 OutSim packets: the first came before any OutGauge
+    assert {sample.time_ms - sample.outgauge.time_ms for sample in samples} == {3}
+    steps = {b.time_ms - a.time_ms for a, b in itertools.pairwise(samples)}
+    assert steps == {10}
+    first = samples[0]
+    assert first.outgauge.car == "XFG"
+    assert first.outsim2 is not None and first.outsim2.wheels is not None
+    # The two streams describe the same car at the same moment.
+    speed = math.hypot(*first.outsim.vel)
+    assert speed == pytest.approx(first.outgauge.speed_ms, abs=0.5)
+    assert live.unpaired_datagrams["OutGauge"] == 0
+
+
+def test_outgauge_without_outsim_points_at_the_view(caplog, clock):
+    """From an external view LFS 0.8D goes on sending OutGauge, and no OutSim."""
+    live = LiveTelemetry(outsim_port=30000, outgauge_port=30001)
+    with caplog.at_level("WARNING", logger=live_module.__name__):
+        for n in range(700):  # 7 s at 100 Hz
+            clock.advance(0.01)
+            assert live._on_outgauge_datagram(outgauge_pack(n * 10)) == []
+
+    [message] = warnings_of(caplog)
+    assert "no OutSim datagram on port 30000" in message
+    assert "driver's view or a custom view" in message
+    assert "'OutSim Mode'" in message
+
+
+def test_streams_that_never_line_up_are_reported_with_their_time_stamps(caplog, clock):
+    """Two clocks that have nothing to do with each other (two LFS, say)."""
+    live = LiveTelemetry(outsim_port=30000, outgauge_port=30001)
+    with caplog.at_level("WARNING", logger=live_module.__name__):
+        for n in range(700):
+            clock.advance(0.01)
+            assert live._on_outsim_datagram(outsim_pack2(900_000 + n * 10)) == []
+            assert live._on_outgauge_datagram(outgauge_pack(n * 10)) == []
+
+    [message] = warnings_of(caplog)
+    assert "never line up" in message
+    assert re.search(r"OutSim 90\d{4} ms, OutGauge \d{4} ms", message)
+    assert len(live._buffer) <= 2 * live._buffer.max_pending
 
 
 def test_outsim_without_outgauge_is_reported(caplog, clock):
@@ -381,7 +580,7 @@ def test_outsim_without_outgauge_is_reported(caplog, clock):
     with caplog.at_level("WARNING", logger=live_module.__name__):
         for n in range(700):  # 7 s at 100 Hz
             clock.advance(0.01)
-            assert live._on_outsim_datagram(outsim_pack2(n * 10)) is None
+            assert live._on_outsim_datagram(outsim_pack2(n * 10)) == []
 
     assert len(live._buffer) == 700
     messages = warnings_of(caplog)
@@ -408,8 +607,8 @@ def test_the_first_datagram_after_a_pause_is_no_cause_for_alarm(caplog, clock):
             for n in range(50):
                 time_ms = episode_start + n * 10
                 clock.advance(0.01)
-                assert live._on_outsim_datagram(outsim_pack2(time_ms)) is None
-                assert live._on_outgauge_datagram(outgauge_pack(time_ms)) is not None
+                assert live._on_outsim_datagram(outsim_pack2(time_ms)) == []
+                assert live._on_outgauge_datagram(outgauge_pack(time_ms)) != []
             # LFS sends the last OutSim packet of the stint, then nothing for a while.
             clock.advance(0.01)
             live._on_outsim_datagram(outsim_pack2(episode_start + 500))
@@ -443,7 +642,7 @@ def test_a_datagram_of_unknown_size_is_counted_and_reported(caplog, clock):
     live = LiveTelemetry(outsim_port=30000, outgauge_port=30001)  # OutSim Opts 1ff
     with caplog.at_level("WARNING", logger=live_module.__name__):
         # LFS configured with "OutSim Opts 1fd" (no ID) sends 276 bytes.
-        assert live._on_outsim_datagram(bytes(276)) is None
+        assert live._on_outsim_datagram(bytes(276)) == []
 
     assert live.ignored_datagrams == {"OutSim": 1, "OutGauge": 0}
     (message,) = warnings_of(caplog)
@@ -469,7 +668,7 @@ def test_a_datagram_of_unknown_size_is_counted_and_reported(caplog, clock):
 def test_an_outgauge_datagram_of_unknown_size_is_reported(caplog, clock):
     live = LiveTelemetry(outsim_port=30000, outgauge_port=30001)
     with caplog.at_level("WARNING", logger=live_module.__name__):
-        assert live._on_outgauge_datagram(bytes(100)) is None
+        assert live._on_outgauge_datagram(bytes(100)) == []
     (message,) = warnings_of(caplog)
     assert "OutGauge: ignored 1 datagram(s) on port 30001" in message
     assert "100 bytes" in message and "92 bytes" in message and "96" in message
@@ -478,15 +677,15 @@ def test_an_outgauge_datagram_of_unknown_size_is_reported(caplog, clock):
 def test_a_datagram_of_the_right_size_without_the_header_is_reported(caplog, clock):
     live = LiveTelemetry(outsim_port=30000, outgauge_port=30001)
     with caplog.at_level("WARNING", logger=live_module.__name__):
-        assert live._on_outsim_datagram(outsim_pack2(100, header=b"XXXX")) is None
+        assert live._on_outsim_datagram(outsim_pack2(100, header=b"XXXX")) == []
     assert live.ignored_datagrams["OutSim"] == 1
     assert "LFST" in warnings_of(caplog)[0]
 
 
 def test_basic_outsim_is_still_accepted_next_to_the_extended_layout():
     live = LiveTelemetry(outsim_port=30000, outgauge_port=30001)
-    assert live._on_outsim_datagram(outsim_pack(100)) is None
-    assert live._on_outsim_datagram(outsim_pack2(110)) is None
+    assert live._on_outsim_datagram(outsim_pack(100)) == []
+    assert live._on_outsim_datagram(outsim_pack2(110)) == []
     assert sorted(live._buffer.pending) == [100, 110]
     assert live._buffer.pending[100].outsim2 is None
     assert live._buffer.pending[110].outsim2 is not None
@@ -499,7 +698,7 @@ def test_the_extended_layout_wins_when_its_size_is_also_a_basic_size():
     datagram = cstruct(("char[4]", "L F S T", b"LFST"), ("unsigned", "Time", 4321), *OS_MAIN)
     assert len(datagram) == 68
 
-    assert live._on_outsim_datagram(datagram) is None
+    assert live._on_outsim_datagram(datagram) == []
 
     # Read as basic OutSim, "LFST" would have been the time stamp.
     assert list(live._buffer.pending) == [4321]
@@ -515,10 +714,10 @@ def test_options_that_cannot_produce_a_sample_are_refused(opts):
 
 def test_opts_zero_expects_basic_outsim_only(caplog, clock):
     live = LiveTelemetry(outsim_port=30000, outgauge_port=30001, outsim_opts=0)
-    assert live._on_outsim_datagram(outsim_pack(100)) is None
+    assert live._on_outsim_datagram(outsim_pack(100)) == []
     assert list(live._buffer.pending) == [100]
     with caplog.at_level("WARNING", logger=live_module.__name__):
-        assert live._on_outsim_datagram(outsim_pack2(110)) is None
+        assert live._on_outsim_datagram(outsim_pack2(110)) == []
     (message,) = warnings_of(caplog)
     assert "280 bytes" in message and "64 bytes" in message
 
