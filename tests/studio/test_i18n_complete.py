@@ -52,7 +52,9 @@ _MARKING = {"tr_noop"}
 
 #: ``tr(variable)`` calls: where each one's texts are marked.
 _DYNAMIC_TR = {
-    ("widgets/live_tab.py", "tr(label)"): "_MODULES, tr_noop",
+    ("widgets/live_tab.py", "tr(labels[mid])"): "_MODULES, tr_noop",
+    ("widgets/live_tab.py", "tr(title)"): "_GROUPS, tr_noop",
+    ("widgets/live_tab.py", "tr(_DESCRIPTIONS[mid])"): "_DESCRIPTIONS, tr_noop",
     ("widgets/live_modules/_base.py", "tr(self.LABEL)"): "LABEL of each module, tr_noop",
     ("widgets/live_modules/gaps.py", "tr(self.LABEL)"): "LABEL of each module, tr_noop",
     ("widgets/live_modules/session.py", "tr(_MODE_LABELS.get(mode, 'PRACTICE'))"): (
