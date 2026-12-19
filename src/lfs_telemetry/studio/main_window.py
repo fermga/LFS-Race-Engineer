@@ -318,6 +318,7 @@ class MainWindow(QMainWindow):
         self._track_map.shutdown()
         self._track_elev.shutdown()
         self._center.live.shutdown()
+        self._center.observer.shutdown()
         # Frameless overlay modules are independent top-level windows
         # (no parent), so closing the main window doesn't propagate to
         # them and Qt keeps the process alive with the overlay frozen

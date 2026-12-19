@@ -68,7 +68,8 @@ of the capture settings, on show whatever tab is open (see
 
 `widgets/race_dashboard_dock.py` (`RaceDashboardDock`, the live data of
 the overlay in one panel) is not in the window for now: the owner does
-not use it. The widget and its tests are kept.
+not use it, and the Observer tab took its place. The widget and its
+tests are kept.
 
 The centre is `widgets.center_tabs.CenterTabs`, a `QTabWidget` with, in
 order:
@@ -81,6 +82,7 @@ order:
 | Stint | `widgets/stint_tab.py` (`StintTab`) |
 | Workbook | `widgets/workbook_tab.py` (`WorkbookTab`) |
 | Overlay | `widgets/live_tab.py` (`LiveTab`) |
+| Observer | `widgets/observer_tab.py` (`ObserverTab`) |
 
 A question page answers one question about the laps: a row of figures
 (`widgets/_tiles.py`, worked out by `telemetry.lap_kpis`), the delta to
@@ -268,10 +270,38 @@ only when the picture changed. `openvr` is optional (the `vr` extra) and
 imported lazily; without it, or without SteamVR, the mirror reports why
 and Studio works as before.
 
+### The observer page
+
+The Observer tab serves the session as a web page to somebody who
+watches. Three pieces, none of which knows Qt but the tab:
+
+- `lfs_telemetry.telemetry.observer_feed` makes the picture from a snapshot
+  (`observer_state`) and remembers who has just gained or lost a place
+  (`PlaceWatch`);
+- `lfs_telemetry.app.observer_server` (`ObserverServer`) is a
+  standard-library HTTP server in a thread of its own. It gives out the page and three JSON
+  documents it is handed (`set_state`, `set_track`, `set_strings`),
+  answers `GET` and `HEAD` only, reads nothing of a request but its
+  path and serves no file. It listens on 127.0.0.1, and on the local
+  network only when asked to;
+- `lfs_telemetry.app.observer_page` is the page, one HTML string with
+  no outside resource. It asks for `state.json` twice a second and draws it; every
+  name of a driver is escaped before it becomes HTML.
+
+`widgets/observer_tab.py` owns the server: it starts and stops it as its
+two boxes say, feeds it from the shared live reader (of which it is a
+viewer while it serves, whatever tab is on screen) and shows the
+address. The texts of the page are `tr()` texts of the tab
+(`page_strings`), so the page speaks the language of the application. A
+key the page reads from the snapshot has a line in `READERS` of the
+contract test, under `observer`.
+
 ## 6. Threads
 
-Everything that touches a widget runs on the GUI thread. Four things
-work elsewhere and deliver their result with a queued signal:
+Everything that touches a widget runs on the GUI thread. The observer
+page is served from a thread that never touches one: the tab hands it
+finished JSON. Four things work elsewhere and deliver their result with
+a queued signal:
 
 - `LapLoader` (laps),
 - the captures dock (reading old captures that have no `# meta` line),

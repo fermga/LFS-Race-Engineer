@@ -87,10 +87,10 @@ in its `cfg.txt` to the address of this one.
 ├──────────────────────────────────────────────────────────────────┤
 │ [● CAPTURE]  ● LFS 0.8D · BL1 · XFG · inside view   [Settings…]  │
 ├───────────┬───────────────────────────────────────┬──────────────┤
-│ Captures  │  Telemetry · Dampers · Sectors ·      │ Channels     │
-│           │  Stint · Overlay                      │              │
-├───────────┤                                       │ Race         │
-│ Track map │                                       │ dashboard    │
+│ Captures  │  Summary · Tyres · … · Workbook ·     │ Channels     │
+│           │  Overlay · Observer                   │              │
+├───────────┤                                       │              │
+│ Track map │                                       │              │
 │ Elevation │                                       │              │
 ├───────────┴───────────────────────────────────────┴──────────────┤
 │ status bar                                    cursor position    │
@@ -105,7 +105,8 @@ in its `cfg.txt` to the address of this one.
   **Handling balance**, **Brakes**, **Suspension** and **Engine**. After
   them come
   **Dampers**, **Sectors**, **Stint**, the **Workbook**, where you
-  arrange the charts yourself, and **Overlay**.
+  arrange the charts yourself, **Overlay** and **Observer**, the page
+  for somebody who watches the session beside you (section 12).
 - The panels around them can be dragged to another side, floated as
   separate windows or closed. **Track map** and **Elevation** share one
   place: click the name at the bottom of the panel to change between
@@ -729,9 +730,52 @@ How it behaves:
 If the panels are in the headset but show **NO DATA**, no capture is
 feeding them.
 
-## 12. The other panels
+## 12. The Observer tab
 
-### 12.1. Track map
+A page for somebody who follows the session beside you, on a phone, a
+tablet or another computer: the application serves it and a browser
+opens it. It is a broadcast of the session, not a tool: it only shows,
+it sends nothing to LFS and nothing leaves your network. Like the
+overlay, it needs a capture running, and it works in a race, in
+qualifying and in practice.
+
+The tab is a switch and an address:
+
+- **Serve the observer page** starts it; until you tick it nothing is
+  served. The tab then says **Available** and shows the address to
+  open. **Open it in the browser** opens it on this computer.
+- **Let other devices on my network open it** is what lets a phone or
+  another computer in. Without it the page opens on this computer only.
+  With it, any device connected to the same network (the same router or
+  Wi-Fi) can open the address shown, which looks like
+  `http://192.168.1.20:8765/`. The first time, Windows may ask whether
+  to let the application through the firewall: allow it for private
+  networks.
+
+Both choices are remembered. What the page shows:
+
+| Part of the page | What it shows |
+| --- | --- |
+| The top line | The track, the kind of session, the lap of the race with a bar of how much of it is done, the fastest lap and who holds it, and the flag of the track: clear, yellow (with the name of the car that is slow or stopped where it is a danger) or chequered once the race is won. |
+| Positions | The classification. In a race, by position, with the gap to the leader and to the car in front, the last and the best lap and the pit stops; in practice and qualifying, by best lap. For a few seconds a green arrow marks a car that has gained a place and a red one a car that has lost it. A last lap in green was that car's best; in purple, the best of the session. A small flag after a name is the flag that car is being shown, or the chequered one if it has finished. |
+| Observed driver | You: your place, the cars in front and behind with the gap to each, the lap in progress against your best, your last and best lap, and the fuel left as a percentage and in laps. |
+| Track | The track with every car on it, numbered by position. Yours is orange, a car in the pits is grey, and the holder of the fastest lap has a purple ring. A car that is shown the blue flag turns blue and carries a small blue flag; a car a yellow flag is out for has a yellow ring round it and a yellow flag. |
+
+Good to know:
+
+- The page has no password: whoever is on your network and has the
+  address can see it. It shows the session and nothing else of your
+  computer. On a network you do not trust, leave the second box
+  unticked.
+- It cannot be opened from outside your network.
+- The port is 8765. If another program has it, the application takes a
+  free one and shows it in the address.
+- When the capture stops, the page keeps the last picture and says it
+  is waiting; when Studio is closed, it says there is no signal.
+
+## 13. The other panels
+
+### 13.1. Track map
 
 The circuit seen from above, fitted to the track, with a dot where the
 cursor of the charts is. A bar in a corner gives the scale. The mouse
@@ -788,7 +832,7 @@ slider to go to any moment. The cursor of every chart follows, and the
 other selected laps run alongside as dots. **Loop** starts again at the
 end.
 
-### 12.2. Elevation
+### 13.2. Elevation
 
 The height of the track along the lap, in metres, as one profile with a
 dot at the cursor. It is the profile of the track itself: the selected
@@ -811,9 +855,9 @@ separate download from lfs.net (Programmer, SMX meshes), to unpack into
 `data\smx` in your LFS folder. While the mesh is missing, the line
 under the plot says so and where it looked.
 
-## 13. The menus
+## 14. The menus
 
-### 13.1. File
+### 14.1. File
 
 - **Open Workspace…** (<kbd>Ctrl</kbd>+<kbd>O</kbd>): choose the folder
   of your captures.
@@ -835,24 +879,24 @@ progress, with a **Cancel** button. Such a lap has no fuel, temperatures,
 dashboard lights, steering torque or tyre slip: those channels stay
 empty.
 
-### 13.2. View
+### 14.2. View
 
 One entry per panel, to show or hide it; **Reset Layout**; and
 **Language**.
 
-### 13.3. Tools
+### 14.3. Tools
 
 - **Capture settings…**: the options of the capture (section 9.3).
 - **Configure LFS…**: the dialog of section 2.
 
-### 13.4. Help
+### 14.4. Help
 
 - **Channel guide…** (<kbd>F1</kbd>): what each channel measures and how
   to read it.
 - **User manual…** (<kbd>Shift</kbd>+<kbd>F1</kbd>): this manual.
 - **About**: the version you are running.
 
-## 14. Car data
+## 15. Car data
 
 Some channels (load transfer, friction use, balance) need a few numbers
 about the car: its mass with the driver, wheelbase, track widths, height
@@ -869,7 +913,7 @@ the values it has; the rest keeps coming from the one before.
 2. The file LFS exports when you press <kbd>O</kbd> in the garage, with
    the real data of the car as it is set up. The application reads it
    from your LFS folder (**Tools → Configure LFS…**).
-3. Your own file, `cars.json` in the data folder (section 15), where you
+3. Your own file, `cars.json` in the data folder (section 16), where you
    write the values you want to impose for a car.
 4. A calibration, which measures the mass and the weight distribution
    with the car standing still on the track. It is run from the command
@@ -880,7 +924,7 @@ A car none of them knows, a mod for example, gets the values of a
 generic single-seater until you add it to `cars.json`, export its data
 from LFS or calibrate it.
 
-## 15. Where your data is
+## 16. Where your data is
 
 Your captures are in the workspace: `Documents\LFS Race Engineer`
 unless you chose another folder.
@@ -906,7 +950,7 @@ that folder.
 If something unexpected goes wrong, a message names the log file. Attach
 it when you report a problem.
 
-## 16. A way of working
+## 17. A way of working
 
 1. Set up LFS once (section 2) and start it with `/insim=29999`.
 2. Choose a workspace folder for the car or the season
@@ -925,7 +969,7 @@ it when you report a problem.
    recording)** in **Capture settings…** before you press
    **● CAPTURE**, and choose your modules in **Overlay**.
 
-## 17. When something does not work
+## 18. When something does not work
 
 | What you see | Why | What to do |
 | --- | --- | --- |
@@ -940,11 +984,11 @@ it when you report a problem.
 | **● CAPTURE** fails at once | The workspace is a folder you cannot write to | Choose another one with **File → Open Workspace…**. |
 | The overlay windows are not visible over LFS | LFS runs in exclusive full screen | See section 10.4. |
 | The overlay shows **NO DATA** | No capture is running | Press **● CAPTURE** on the capture bar. |
-| The track map has no picture or no reference line | The track is not one the application brings | The laps are still drawn. You can add your own picture (section 15). |
-| The elevation says the terrain is off | The SMX meshes are not in your LFS folder | See section 12.2. |
-| Load transfer or friction use look wrong for a mod | The application does not know the car | See section 14. |
+| The track map has no picture or no reference line | The track is not one the application brings | The laps are still drawn. You can add your own picture (section 16). |
+| The elevation says the terrain is off | The SMX meshes are not in your LFS folder | See section 13.2. |
+| Load transfer or friction use look wrong for a mod | The application does not know the car | See section 15. |
 
-## 18. Limits you should know
+## 19. Limits you should know
 
 - The connection to LFS and the VR mirror are tested with stand-ins for
   LFS and for SteamVR, not with every version of the game or every

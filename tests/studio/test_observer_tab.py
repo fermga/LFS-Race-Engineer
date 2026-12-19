@@ -1,0 +1,291 @@
+"""The Observer tab: whether the page is served, and where.
+
+The tab is built over a real server, on 127.0.0.1 and on a port the
+system picks (the port of the application is swapped for 0). Nothing
+here listens to the network: where a test ticks "other devices" the
+server is a stand-in that only notes how it was asked to start.
+"""
+
+from __future__ import annotations
+
+import http.client
+import json
+import sys
+from typing import Any, ClassVar
+
+import pytest
+
+pytest.importorskip("PySide6")
+pytest.importorskip("pyqtgraph")
+
+from lfs_telemetry.lfs_paths import settings as app_settings
+from lfs_telemetry.studio.app import create_app
+from lfs_telemetry.studio.i18n import tr
+from lfs_telemetry.studio.signals import SignalBus
+from lfs_telemetry.studio.widgets import observer_tab
+from lfs_telemetry.studio.widgets.observer_tab import KEY_LAN, KEY_SERVE, ObserverTab, page_strings
+from tests.studio._live_fixtures import dispose, real_snapshot
+
+
+@pytest.fixture(scope="module")
+def qapp():
+    return create_app([sys.argv[0]])
+
+
+class _Runner:
+    """The part of ``CaptureRunner`` the live reader uses."""
+
+    def __init__(self) -> None:
+        self.live_file = ""
+
+    def status(self) -> dict:
+        return {"running": bool(self.live_file), "live_file": self.live_file}
+
+
+@pytest.fixture(autouse=True)
+def _own_settings_and_port(monkeypatch):
+    for key in (KEY_SERVE, KEY_LAN):
+        app_settings().remove(key)
+    monkeypatch.setattr(observer_tab, "DEFAULT_PORT", 0)  # any free port, never a fixed one
+    yield
+    for key in (KEY_SERVE, KEY_LAN):
+        app_settings().remove(key)
+
+
+@pytest.fixture
+def tab(qapp):
+    made = ObserverTab(_Runner(), SignalBus())
+    try:
+        yield made
+    finally:
+        made.shutdown()
+        dispose(made)
+
+
+def fetch(tab: ObserverTab, path: str) -> Any:
+    port = tab._server.port()
+    assert port is not None
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    try:
+        connection.request("GET", path)
+        answer = connection.getresponse()
+        assert answer.status == 200
+        return json.loads(answer.read())
+    finally:
+        connection.close()
+
+
+def test_nothing_is_served_until_asked(tab):
+    assert not tab.is_serving()
+    assert tab.addresses() == []
+    assert tr("Not served") in tab.status_text()
+    assert not tab._open.isEnabled()
+    assert not tab._lan.isEnabled()  # nothing to open to the network yet
+    assert tab._address.text() == "" and tab._note.text() == ""
+
+
+def test_ticking_the_box_serves_the_page_on_this_computer(tab):
+    tab._serve.setChecked(True)
+    assert tab.is_serving()
+    (address,) = tab.addresses()
+    assert address == f"http://127.0.0.1:{tab._server.port()}/"
+    assert tr("Available") in tab.status_text()
+    assert address in tab._address.text()
+    assert tab._open.isEnabled() and tab._lan.isEnabled()
+    assert tab._note.text() == tr("It opens on this computer only.")
+    assert not tab._server.on_lan()
+    assert fetch(tab, "/strings.json") == page_strings()
+
+    tab._serve.setChecked(False)
+    assert not tab.is_serving() and tab.addresses() == []
+    assert tr("Not served") in tab.status_text()
+
+
+def test_the_choices_are_remembered(qapp, tab):
+    tab._serve.setChecked(True)
+    assert app_settings().value(KEY_SERVE) in (True, "true")
+    again = ObserverTab(_Runner(), SignalBus())
+    try:
+        assert again._serve.isChecked() and again.is_serving()
+        assert not again._lan.isChecked()
+    finally:
+        again.shutdown()
+        dispose(again)
+
+
+def test_the_page_follows_the_live_snapshot(tab):
+    tab._serve.setChecked(True)
+    source = tab._source
+
+    assert fetch(tab, "/state.json")["live"] is False
+    snap = real_snapshot(track="BL1")
+    source.feed(snap)
+    state = fetch(tab, "/state.json")
+    assert state["live"] is True
+    assert state["session"]["track"] == "BL1" and state["session"]["cars"] == 11
+    assert [row["name"] for row in state["rows"]][:2] == ["AI 1", "AI 6"]
+    assert state["rows"][state["me"]["row"]]["name"] == "unnamed"
+    outline = fetch(tab, "/track.json")
+    assert outline["track"] == "BL1" and len(outline["xy"]) > 100
+
+
+def test_a_place_gained_is_marked_on_the_page(tab):
+    tab._serve.setChecked(True)
+    source = tab._source
+    source.feed(real_snapshot(ts=100.0))
+    swapped = real_snapshot(ts=101.0)
+    first, second = swapped["standings"][0], swapped["standings"][1]
+    first["pos"], second["pos"] = 2, 1
+    swapped["standings"][:2] = [second, first]
+    source.feed(swapped)
+    rows = fetch(tab, "/state.json")["rows"]
+    assert [(row["name"], row["move"]) for row in rows[:3]] == [
+        ("AI 6", 1),
+        ("AI 1", -1),
+        ("AI 3", 0),
+    ]
+
+
+def test_when_the_data_stop_the_page_keeps_the_picture_and_says_so(tab):
+    tab._serve.setChecked(True)
+    source = tab._source
+    source.feed(real_snapshot())
+    source._lose_data()  # the capture stopped, or the game is paused
+    assert source.is_stale and source.snapshot == {}
+    state = fetch(tab, "/state.json")
+    assert state["live"] is False and len(state["rows"]) == 11
+    source.feed(real_snapshot(ts=428_900.0))
+    assert fetch(tab, "/state.json")["live"] is True
+
+
+def test_snapshots_are_ignored_while_nothing_is_served(tab):
+    tab._on_snapshot(real_snapshot())
+    assert tab._last_state is None
+    tab._on_stale(True)  # nothing to say, nothing breaks
+
+
+def test_shutdown_stops_the_server(qapp):
+    made = ObserverTab(_Runner(), SignalBus())
+    made._serve.setChecked(True)
+    assert made.is_serving()
+    made.shutdown()
+    assert not made.is_serving()
+    dispose(made)
+
+
+class _NotedServer:
+    """Stands in for the server: notes how it is started, listens to nothing."""
+
+    started: ClassVar[list[tuple[int, bool]]] = []
+    fail_on: ClassVar[set[int]] = set()
+
+    def __init__(self) -> None:
+        self._port: int | None = None
+        self._lan = False
+
+    def start(self, port: int = 0, *, lan: bool = False) -> int:
+        type(self).started.append((port, lan))
+        if port in type(self).fail_on:
+            self._port = None
+            raise OSError("the port is taken")
+        self._port, self._lan = port or 49_500, lan
+        return self._port
+
+    def stop(self) -> None:
+        self._port = None
+
+    def is_running(self) -> bool:
+        return self._port is not None
+
+    def port(self) -> int | None:
+        return self._port
+
+    def on_lan(self) -> bool:
+        return self.is_running() and self._lan
+
+    def set_state(self, state: dict) -> None: ...
+    def set_track(self, outline: dict | None) -> None: ...
+    def set_strings(self, strings: dict) -> None: ...
+
+
+@pytest.fixture
+def noted(monkeypatch):
+    _NotedServer.started = []
+    _NotedServer.fail_on = set()
+    monkeypatch.setattr(observer_tab, "ObserverServer", _NotedServer)
+    monkeypatch.setattr(observer_tab, "DEFAULT_PORT", 8765)
+    monkeypatch.setattr(observer_tab, "lan_addresses", lambda: ["192.168.1.20", "10.0.0.7"])
+    return _NotedServer
+
+
+def test_other_devices_are_let_in_only_when_the_second_box_is_ticked(qapp, noted):
+    tab = ObserverTab(_Runner(), SignalBus())
+    try:
+        tab._serve.setChecked(True)
+        assert noted.started == [(8765, False)]
+        assert tab.addresses() == ["http://127.0.0.1:8765/"]
+
+        tab._lan.setChecked(True)
+        assert noted.started[-1] == (8765, True)
+        assert tab.addresses() == [
+            "http://127.0.0.1:8765/",
+            "http://192.168.1.20:8765/",
+            "http://10.0.0.7:8765/",
+        ]
+        # The address shown is the one somebody else types; this computer's is in the note.
+        shown = tab._address.text()
+        assert "192.168.1.20:8765" in shown and "127.0.0.1" not in shown
+        assert "http://127.0.0.1:8765/" in tab._note.text()
+
+        tab._lan.setChecked(False)
+        assert noted.started[-1] == (8765, False)
+        assert tab.addresses() == ["http://127.0.0.1:8765/"]
+    finally:
+        tab.shutdown()
+        dispose(tab)
+
+
+def test_a_taken_port_falls_back_to_any_free_one(qapp, noted):
+    noted.fail_on = {8765}
+    tab = ObserverTab(_Runner(), SignalBus())
+    try:
+        tab._serve.setChecked(True)
+        assert noted.started == [(8765, False), (0, False)]
+        assert tab.is_serving() and tab.addresses() == ["http://127.0.0.1:49500/"]
+        assert tr("Available") in tab.status_text()
+    finally:
+        tab.shutdown()
+        dispose(tab)
+
+
+def test_no_port_at_all_is_said_and_nothing_is_offered(qapp, noted):
+    noted.fail_on = {8765, 0}
+    tab = ObserverTab(_Runner(), SignalBus())
+    try:
+        tab._serve.setChecked(True)
+        assert not tab.is_serving() and tab.addresses() == []
+        assert tab.status_text().endswith(
+            tr("Not available: {error}").format(error="the port is taken")
+        )
+        assert not tab._open.isEnabled()
+    finally:
+        tab.shutdown()
+        dispose(tab)
+
+
+def test_the_window_has_the_tab_and_stops_it_on_closing(qapp, tmp_path):
+    from lfs_telemetry.studio.main_window import MainWindow
+
+    captures = tmp_path / "captures"
+    captures.mkdir()
+    window = MainWindow(captures)
+    try:
+        tabs = window._center
+        names = [tabs.tabText(i) for i in range(tabs.count())]
+        assert names.index(tr("Observer")) == names.index(tr("Overlay")) + 1
+        observer = tabs.observer
+        observer._serve.setChecked(True)
+        assert observer.is_serving()
+    finally:
+        window.close()
+    assert not observer.is_serving()

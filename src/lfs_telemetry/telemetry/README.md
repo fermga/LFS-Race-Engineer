@@ -71,6 +71,7 @@ print(round(float(longitudinal), 3), round(float(lateral), 3))  # 5.0 0.0
 | `observables`, `car_calibration`, `car_info_bin`, `calibrate` | car data: the built-in table, LFS's `CAR_info.bin`, the user's `cars.json`, calibration |
 | `raf` | importing a lap from an LFS Replay Analyser File |
 | `lap_summary`, `predict`, `fuel_tracker`, `node_delta`, `traffic`, `live_publisher` | what the live overlay is computed from: lap records, predicted lap, fuel range, delta to the best lap, gaps, the JSON snapshot |
+| `observer_feed` | the session for somebody who watches, as plain data for the observer page: the classification with each car's place on the track and the flag it is shown, who has just gained or lost a place, the flag of the track, the observed driver with the cars next to it, and the outline of the track |
 | `tyre_state` | what each tyre is doing (gripping, locked, spinning, sliding sideways): one definition for the overlay's grip panel and for the channels of Studio |
 | `display` | how each channel is shown: the unit a driver reads (km/h, degrees, %, kN) and the rule of its axis (fixed range, centred on zero, from zero, one scale for the four wheels) |
 | `export_table` | numbers for a table somebody else reads: a channel in the unit shown with the digits it deserves, a lap as one row every few metres (mean of a line, any of a flag, last of a gear) and the delta to the reference lap at each position |

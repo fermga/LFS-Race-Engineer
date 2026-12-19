@@ -27,6 +27,15 @@ vulture, never run: ``_`` stands for "some object".
 # Called by Qt or by the standard library, not by our code
 # ---------------------------------------------------------------------------
 
+# app/observer_server.py
+_.daemon_threads  # variable. read by socketserver: request threads end with the program
+_.allow_reuse_address  # variable. read by socketserver when the port is bound
+_.server_version  # variable. read by http.server for the Server header
+_.sys_version  # variable. read by http.server for the Server header
+_.do_GET  # method. called by http.server for a GET request
+_.do_HEAD  # method. called by http.server for a HEAD request
+_.log_message  # method. called by http.server for every request
+
 # cli/_common.py
 _.writable  # method. io protocol method of the protected stream
 
@@ -415,6 +424,9 @@ _.to_dataframe  # method. public API. Read by: tests (test_sectors_track_map.py)
 # What only the tests look at: how they see what a widget or a worker did
 # ---------------------------------------------------------------------------
 
+# app/observer_server.py
+_.requests_served  # method. inspection hook. Read by: tests (test_observer_server.py)
+
 # logging_setup.py
 current_log_file  # function. inspection hook. Read by: tests (test_logging_setup.py)
 
@@ -476,6 +488,9 @@ _.is_locked  # property. inspection hook. Read by: tests (test_live_overlay_usab
 
 # studio/widgets/live_modules/session.py
 _.compact_mode  # method. inspection hook. Read by: tests (test_live_overlay_usability.py)
+
+# studio/widgets/observer_tab.py
+_.is_serving  # method. inspection hook. Read by: tests (test_observer_tab.py)
 
 # studio/widgets/track_elevation_dock.py
 mesh_reads  # variable. inspection hook. Read by: tests (test_track_docks_rebuilds.py)

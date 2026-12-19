@@ -2,8 +2,9 @@
 
 The snapshot is written by the capture process
 (``telemetry.live_publisher.build_snapshot``) and read by the overlay
-modules of the Live tab and by the race dashboard. :data:`READERS` is the
-reader's half of the contract: every key a view reads, and who reads it.
+modules of the Live tab, by the race dashboard and by the page of the
+observer (``telemetry.observer_feed``). :data:`READERS` is the reader's
+half of the contract: every key a view reads, and who reads it.
 The tests check it three ways:
 
 * against the code: each view is fed a snapshot that records the keys
@@ -39,6 +40,7 @@ from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
 from lfs_telemetry.studio.widgets.live_tab import _MODULES
 from lfs_telemetry.studio.widgets.race_dashboard_dock import RaceDashboardDock
 from lfs_telemetry.telemetry.live_publisher import build_snapshot
+from lfs_telemetry.telemetry.observer_feed import PlaceWatch, observer_state
 from lfs_telemetry.telemetry.protocol.insim import RaceContext
 from lfs_telemetry.telemetry.protocol.packets import CompCar, InSimMCI
 from tests.studio._live_fixtures import (
@@ -51,16 +53,19 @@ from tests.studio._live_fixtures import (
 )
 
 DASHBOARD = "dashboard"
+OBSERVER = "observer"
 
 #: Snapshot key -> the views that read it: ids of the Live tab's module
-#: registry, and the race dashboard.
+#: registry, the race dashboard and the page of the observer.
 READERS: dict[str, tuple[str, ...]] = {
+    # The clock of the capture: how long ago a car gained or lost a place.
+    "ts": (OBSERVER,),
     # --- observed car, from OutGauge / OutSim -----------------------------
     "view_gear": ("gear", DASHBOARD),
     "view_rpm": ("rpm",),
     "view_speed_kmh": ("speed", "pit_limiter", "grip", DASHBOARD),
-    "view_fuel_pct": ("fuel_pct", DASHBOARD),
-    "fuel_laps_remaining": ("fuel_laps", DASHBOARD),
+    "view_fuel_pct": ("fuel_pct", DASHBOARD, OBSERVER),
+    "fuel_laps_remaining": ("fuel_laps", DASHBOARD, OBSERVER),
     "fuel_margin_laps": ("fuel_laps", DASHBOARD),
     "view_accel_lat_ms2": ("gmeter",),
     "view_accel_lon_ms2": ("gmeter",),
@@ -84,7 +89,7 @@ READERS: dict[str, tuple[str, ...]] = {
     "current_lap_ms": ("session_info", DASHBOARD),
     "last_lap_ms": ("session_info", DASHBOARD),
     "best_lap_ms": ("session_info", DASHBOARD),
-    "delta_vs_best_ms": ("delta", "session_info", DASHBOARD),
+    "delta_vs_best_ms": ("delta", "session_info", DASHBOARD, OBSERVER),
     "speed_delta_kmh_vs_best": ("speed_delta",),
     "predicted_lap_ms": (DASHBOARD,),
     "spb_ms": (DASHBOARD,),
@@ -93,9 +98,10 @@ READERS: dict[str, tuple[str, ...]] = {
     "lap_averages_ms.clean": (DASHBOARD,),
     "lap_averages_ms.total": (DASHBOARD,),
     # --- session ------------------------------------------------------------
-    "track": (DASHBOARD,),
+    "track": (DASHBOARD, OBSERVER),
     "weather": (DASHBOARD,),
-    "session_mode": ("session_info", DASHBOARD),
+    "session_mode": ("session_info", DASHBOARD, OBSERVER),
+    "race_laps_total": (OBSERVER,),
     "armed": (DASHBOARD,),
     "samples": (DASHBOARD,),
     "view_position": ("session_info", DASHBOARD),
@@ -121,20 +127,28 @@ READERS: dict[str, tuple[str, ...]] = {
     "traffic.yellow_flag": ("flags",),
     # --- classification -----------------------------------------------------
     # (the pit limiter reads the observed car's own row: is it in the pit lane?)
-    "standings": ("session_info", "pit_limiter", DASHBOARD),
-    "standings[].pos": ("session_info", DASHBOARD),
-    "standings[].name": ("session_info", DASHBOARD),
-    "standings[].lap": ("session_info", DASHBOARD),
-    "standings[].last_lap_ms": ("session_info", DASHBOARD),
-    "standings[].best_lap_ms": ("session_info", DASHBOARD),
-    "standings[].view": ("session_info", "pit_limiter", DASHBOARD),
-    "standings[].gap_to_leader_s": ("session_info",),
-    "standings[].gap_to_leader_ms": ("session_info",),
-    "standings[].interval_s": ("session_info",),
-    "standings[].interval_ms": ("session_info",),
-    "standings[].laps_down": ("session_info",),
-    "standings[].in_pit": ("session_info", "pit_limiter"),
-    "standings[].pit_stops": ("session_info",),
+    "standings": ("session_info", "pit_limiter", DASHBOARD, OBSERVER),
+    "standings[].pos": ("session_info", DASHBOARD, OBSERVER),
+    "standings[].name": ("session_info", DASHBOARD, OBSERVER),
+    "standings[].lap": ("session_info", DASHBOARD, OBSERVER),
+    "standings[].last_lap_ms": ("session_info", DASHBOARD, OBSERVER),
+    "standings[].best_lap_ms": ("session_info", DASHBOARD, OBSERVER),
+    "standings[].view": ("session_info", "pit_limiter", DASHBOARD, OBSERVER),
+    "standings[].gap_to_leader_s": ("session_info", OBSERVER),
+    "standings[].gap_to_leader_ms": ("session_info", OBSERVER),
+    "standings[].interval_s": ("session_info", OBSERVER),
+    "standings[].interval_ms": ("session_info", OBSERVER),
+    "standings[].laps_down": ("session_info", OBSERVER),
+    "standings[].in_pit": ("session_info", "pit_limiter", OBSERVER),
+    "standings[].pit_stops": ("session_info", OBSERVER),
+    # (for the page of the observer: which car is which from one snapshot to
+    # the next, where it is on the track, the flag it is shown, the finish)
+    "standings[].plid": (OBSERVER,),
+    "standings[].x": (OBSERVER,),
+    "standings[].y": (OBSERVER,),
+    "standings[].blue_flag": (OBSERVER,),
+    "standings[].yellow_flag": (OBSERVER,),
+    "standings[].finished": (OBSERVER,),
     # --- radar --------------------------------------------------------------
     "cars": ("radar",),
     "cars[].plid": ("radar",),
@@ -148,7 +162,6 @@ READERS: dict[str, tuple[str, ...]] = {
 #: Published today, read by nobody. Shrink it as the producer is pruned.
 UNREAD: frozenset[str] = frozenset(
     {
-        "ts",  # the heartbeat: it makes every file differ; staleness is judged from the file
         "capture_ended",  # the last snapshot of a capture; the views go by the file going stale
         "insim_connected",  # for a "connection to LFS lost" notice: no view shows one yet
     }
@@ -177,7 +190,6 @@ RETIRED: frozenset[str] = frozenset(
         "fuel_burn_pct_per_lap",
         "ghost_node",
         "race_in_progress",  # the views use session_mode, derived from it
-        "standings[].plid",
         "standings[].speed_kmh",
         "standings[].rank_mode",
         "standings[].gap_to_leader_m",
@@ -196,7 +208,7 @@ RETIRED: frozenset[str] = frozenset(
     }
 )
 
-CONSUMERS = [mid for mid, _label, _factory in _MODULES] + [DASHBOARD]
+CONSUMERS = [mid for mid, _label, _factory in _MODULES] + [DASHBOARD, OBSERVER]
 
 
 @pytest.fixture(scope="module")
@@ -244,6 +256,15 @@ def _reads(make) -> set[str]:
     return log
 
 
+def _observer_reads() -> set[str]:
+    """Keys read to make the picture the page of the observer is sent."""
+    log: set[str] = set()
+    for snap in _variants():
+        spy = SpyDict(snap, log)
+        observer_state(spy, PlaceWatch().update(spy))
+    return log
+
+
 def _make(consumer: str):
     if consumer == DASHBOARD:
         return lambda source: RaceDashboardDock(CaptureRunner(), SignalBus(), source=source)
@@ -264,7 +285,8 @@ def test_table_names_only_real_consumers():
 
 @pytest.mark.parametrize("consumer", CONSUMERS)
 def test_each_view_reads_exactly_its_keys_of_the_table(qapp, consumer):
-    assert _reads(_make(consumer)) == _expected_reads(consumer)
+    read = _observer_reads() if consumer == OBSERVER else _reads(_make(consumer))
+    assert read == _expected_reads(consumer)
 
 
 def test_every_window_class_is_offered_by_the_live_tab(qapp):

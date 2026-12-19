@@ -1,4 +1,4 @@
-"""Central tab widget: the question pages, Dampers, Sectors, Stint, Workbook, Overlay.
+"""Central tab widget: the question pages, Dampers, Sectors, Stint, Workbook, Overlay, Observer.
 
 Each tab is a self-contained ``QWidget`` that subscribes to the shared
 :class:`SignalBus`; switching tabs has no side effects on lap loading or
@@ -7,7 +7,9 @@ signal routing.
 The first tabs answer one question each (:mod:`.question_pages`): they
 are what a driver opens. The Workbook tab (:class:`WorkbookTab`) is the
 free canvas for whoever wants to choose the channels: it comes after
-them. The Overlay tab is not about recorded laps and stays last.
+them. The Overlay and Observer tabs are not about recorded laps and stay
+last: the first puts the live data over the game for the driver, the
+second serves it as a web page for somebody who watches.
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ from ..models.lap_set import LapSet
 from ..signals import SignalBus
 from .dampers_tab import DampersTab
 from .live_tab import LiveTab
+from .observer_tab import ObserverTab
 from .question_page import QuestionPage
 from .question_pages import PAGES
 from .sectors_tab import SectorsTab
@@ -48,6 +51,7 @@ class CenterTabs(QTabWidget):
         self.sectors = SectorsTab(loader, signals, self)
         self.dampers = DampersTab(loader, signals, self)
         self.live = LiveTab(runner, signals, self)
+        self.observer = ObserverTab(runner, signals, self)
         # The laps of the selection, loaded once for all the question pages.
         self.lap_set = LapSet(loader, signals, self)
         self.pages: dict[str, QuestionPage] = {}
@@ -60,6 +64,7 @@ class CenterTabs(QTabWidget):
         self.addTab(self.stint, tr("Stint"))
         self.addTab(self.charts, tr("Workbook"))
         self.addTab(self.live, tr("Overlay"))
+        self.addTab(self.observer, tr("Observer"))
         self.setDocumentMode(True)
         self.setMovable(False)
 

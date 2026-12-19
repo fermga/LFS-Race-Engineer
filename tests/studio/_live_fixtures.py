@@ -112,6 +112,8 @@ def tyre_row(
     }
 
 
+_WORLD_XY = {plid: (x, y) for plid, x, y, _pos, _node in _CARS_WORLD}
+
 _REAL: dict[str, Any] = {
     "ts": 428818.854,
     "armed": True,
@@ -154,6 +156,9 @@ _REAL: dict[str, Any] = {
     "weather": 0,
     "race_in_progress": 1,
     "session_mode": "race",
+    # Published since that capture. How many laps that race was over is not
+    # in what it left behind.
+    "race_laps_total": None,
     "traffic": {
         "ahead_plid": 11,
         "ahead_pos": 10,
@@ -187,6 +192,14 @@ _REAL: dict[str, Any] = {
             "laps_down": 0,
             "in_pit": False,
             "pit_stops": 0,
+            # Published since that capture: where the car is (the capture had
+            # it in ``cars_world``), the flags it is shown and whether it has
+            # finished. Nobody had a flag out and nobody had finished.
+            "x": round(_WORLD_XY[plid][0], 1),
+            "y": round(_WORLD_XY[plid][1], 1),
+            "blue_flag": False,
+            "yellow_flag": False,
+            "finished": False,
         }
         for pos, plid, name, lap, last_ms, best_ms, kmh, gap_m, gap_s, int_m, int_s in _STANDINGS
     ],

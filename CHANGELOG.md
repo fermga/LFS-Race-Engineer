@@ -30,6 +30,25 @@ Found and measured in the first sessions against a running LFS (0.8D).
   the car, on one scale, and the corners of the track are shaded and
   numbered on every graph. The tab where the charts are arranged by hand
   is still there, after them, as *Workbook* (it was *Telemetry*).
+- **A page for whoever watches: the Observer tab.** Studio can serve
+  the session as a web page for somebody who follows it beside the
+  driver, on a phone, a tablet or another computer of the same network.
+  It works in a race, in qualifying and in practice and shows the
+  classification (by position in a race, by best lap otherwise) with an
+  arrow on the cars that have just gained or lost a place, the map of
+  the track with every car on it, the flag of the track (clear, yellow
+  with the car it is out for, chequered), the fastest lap, how much of
+  the race is done, and the observed driver: place, the cars in front
+  and behind with the gap to each, the lap in progress against the
+  best, last and best lap and fuel left. A car that is shown the blue
+  flag is blue on the map and carries a flag, and so does a car a
+  yellow flag is out for. The tab is a switch and an address: nothing is
+  served until it is asked for, and to this computer alone unless a
+  second box lets the network in. The page only shows: it reads no input
+  but the address asked for, serves no file and sends nothing to LFS.
+  The live snapshot gains, for each car of the standings, its place on
+  the track, the flags it is shown and whether it has finished, and the
+  laps of the race (`race_laps_total`).
 - **A reference lap you fix.** Right-click a lap in the Captures panel,
   *Use as the reference lap*: from then on that lap goes in front of
   whatever is selected of the same car and track, selected or not, and
@@ -141,7 +160,8 @@ Found and measured in the first sessions against a running LFS (0.8D).
 - The **Channels** panel is on screen only while the Workbook tab is,
   the one tab that uses it: the pages that answer a question, the map
   and the tables get its width. The **Race dashboard** panel is no
-  longer in the window (the overlay shows the same data over the game).
+  longer in the window: the overlay shows the same data over the game,
+  and the Observer tab took its place.
 - **Exports that explain themselves.** A CSV exported from the Telemetry
   tab starts with a description (`#` lines): what the table holds, car
   and track, every lap with its time and which is the reference, the

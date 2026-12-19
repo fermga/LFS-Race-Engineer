@@ -699,6 +699,70 @@ _ES: dict[str, str] = {
     "Click a corner to see it on the graphs and on the map.": (
         "Haz clic en una curva para verla en las gráficas y en el mapa."
     ),
+    # --- the Observer tab and the page it serves (widgets/observer_tab.py) ---
+    "Observer": "Observador",
+    (
+        "A page for somebody who follows the session beside you: the classification, the "
+        "cars on the track, the flags, the fastest lap and how you are doing. It opens in "
+        "the browser of a phone, a tablet or another computer, and only shows: it sends "
+        "nothing to LFS."
+    ): (
+        "Una página para quien sigue la sesión a tu lado: las posiciones, los coches en la "
+        "pista, las banderas, la vuelta rápida y cómo vas tú. Se abre en el navegador de un "
+        "móvil, una tableta u otro ordenador, y solo muestra: no envía nada a LFS."
+    ),
+    "Serve the observer page": "Servir la página del observador",
+    "Let other devices on my network open it": "Permitir que la abran otros dispositivos de mi red",
+    (
+        "Without this the page opens on this computer only. With it, any device connected "
+        "to the same network can open it; Windows may ask once for permission."
+    ): (
+        "Sin esto la página solo se abre en este ordenador. Con ello puede abrirla cualquier "
+        "dispositivo conectado a la misma red; Windows puede pedir permiso una vez."
+    ),
+    "Open it in the browser": "Abrirla en el navegador",
+    "Available": "Disponible",
+    "Not served": "Sin servir",
+    "Not available: {error}": "No disponible: {error}",
+    "It opens on this computer only.": "Solo se abre en este ordenador.",
+    (
+        "Open that address on a device connected to the same network. On this computer, "
+        "{local} works too."
+    ): (
+        "Abre esa dirección en un dispositivo conectado a la misma red. En este ordenador "
+        "también vale {local}."
+    ),
+    "Live timing · LFS Race Engineer": "Tiempos en directo · LFS Race Engineer",
+    "Classification": "Posiciones",
+    "Observed driver": "Piloto observado",
+    "Gap": "Dif.",
+    "Interval": "Intervalo",
+    "Diff.": "Dif.",
+    "Pits": "Boxes",
+    "in the pits": "en boxes",
+    "laps": "vueltas",
+    "Qualifying": "Clasificación",
+    "Practice": "Práctica",
+    "Lap {lap} of {total}": "Vuelta {lap} de {total}",
+    "Fastest lap {time} · {who}": "Vuelta rápida {time} · {who}",
+    "live": "en directo",
+    "Waiting for the session…": "Esperando a la sesión…",
+    "No signal from the application": "Sin señal de la aplicación",
+    "TRACK CLEAR": "PISTA LIBRE",
+    "YELLOW FLAG": "BANDERA AMARILLA",
+    "CHEQUERED FLAG": "BANDERA A CUADROS",
+    "Ahead": "Delante",
+    "Behind": "Detrás",
+    "This lap": "Esta vuelta",
+    "against the best": "frente a la mejor",
+    "IN THE PITS": "EN BOXES",
+    "BLUE FLAG": "BANDERA AZUL",
+    "STOPPED OR SLOW": "PARADO O LENTO",
+    "FINISHED": "HA TERMINADO",
+    "observed driver": "piloto observado",
+    "blue flag: a car that laps it is behind": "bandera azul: lo va a doblar otro coche",
+    "yellow flag: slow or stopped car": "bandera amarilla: coche lento o parado",
+    "fastest lap": "vuelta rápida",
     # --- the lap fixed as reference (widgets/captures_dock.py) ---
     "Use as the reference lap": "Usar como vuelta de referencia",
     "Stop using it as the reference lap": "Dejar de usarla como vuelta de referencia",

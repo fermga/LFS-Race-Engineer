@@ -29,6 +29,7 @@ def test_core_modules_import_without_qt():
         """
         import lfs_telemetry.lfs_paths, lfs_telemetry.lfs_config, lfs_telemetry.user_dirs
         import lfs_telemetry.telemetry, lfs_telemetry.cli
+        import lfs_telemetry.telemetry.observer_feed, lfs_telemetry.app.observer_server
         print("ok")
         """
     )

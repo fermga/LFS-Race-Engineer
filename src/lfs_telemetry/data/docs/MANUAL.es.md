@@ -89,10 +89,10 @@ su `cfg.txt` la dirección de este en `OutSim IP` y `OutGauge IP`.
 ├──────────────────────────────────────────────────────────────────┤
 │ [● CAPTURAR]  ● LFS 0.8D · BL1 · XFG · vista interior [Ajustes…] │
 ├───────────┬───────────────────────────────────────┬──────────────┤
-│ Capturas  │  Telemetría · Amortiguadores ·        │ Canales      │
-│           │  Sectores · Stint · Overlay           │              │
-├───────────┤                                       │ Panel de     │
-│ Mapa del  │                                       │ carrera      │
+│ Capturas  │  Resumen · Neumáticos · … · Libro de  │ Canales      │
+│           │  trabajo · Overlay · Observador       │              │
+├───────────┤                                       │              │
+│ Mapa del  │                                       │              │
 │ circuito  │                                       │              │
 │ Altimetría│                                       │              │
 ├───────────┴───────────────────────────────────────┴──────────────┤
@@ -108,7 +108,9 @@ su `cfg.txt` la dirección de este en `OutSim IP` y `OutGauge IP`.
   **Resumen**, **Neumáticos**, **Balance**, **Frenos**, **Suspensión** y
   **Motor**.
   Después vienen **Amortiguadores**, **Sectores**, **Stint**, el **Libro
-  de trabajo**, donde organizas las gráficas a tu gusto, y **Overlay**.
+  de trabajo**, donde organizas las gráficas a tu gusto, **Overlay** y
+  **Observador**, la página para quien sigue la sesión a tu lado
+  (sección 12).
 - Los paneles que las rodean se pueden arrastrar a otro lado, soltar
   como ventanas aparte o cerrar. **Mapa del circuito** y **Altimetría**
   comparten un mismo hueco: haz clic en el nombre, en la parte inferior
@@ -777,9 +779,52 @@ Cómo se comporta:
 Si los paneles están en el visor pero muestran **SIN DATOS**, es que
 ninguna captura los está alimentando.
 
-## 12. Los demás paneles
+## 12. La pestaña Observador
 
-### 12.1. Mapa del circuito
+Una página para quien sigue la sesión a tu lado, en un móvil, una
+tableta u otro ordenador: la aplicación la sirve y un navegador la abre.
+Es una retransmisión de la sesión, no una herramienta: solo muestra, no
+envía nada a LFS y nada sale de tu red. Como el overlay, necesita una
+captura en marcha, y vale para carrera, clasificación y práctica.
+
+La pestaña es un interruptor y una dirección:
+
+- **Servir la página del observador** la pone en marcha; hasta que la
+  marcas no se sirve nada. La pestaña dice entonces **Disponible** y
+  muestra la dirección que hay que abrir. **Abrirla en el navegador** la
+  abre en este ordenador.
+- **Permitir que la abran otros dispositivos de mi red** es lo que deja
+  entrar a un móvil o a otro ordenador. Sin ello la página solo se abre
+  en este ordenador. Con ello, cualquier dispositivo conectado a la
+  misma red (el mismo router o la misma wifi) puede abrir la dirección
+  que se muestra, parecida a `http://192.168.1.20:8765/`. La primera
+  vez Windows puede preguntar si deja pasar a la aplicación por el
+  cortafuegos: permítelo para redes privadas.
+
+Las dos elecciones se recuerdan. Lo que muestra la página:
+
+| Parte de la página | Qué muestra |
+| --- | --- |
+| La línea de arriba | El circuito, el tipo de sesión, la vuelta de la carrera con una barra de cuánto va hecho, la vuelta rápida y de quién es, y la bandera de la pista: libre, amarilla (con el nombre del coche que va lento o está parado donde es un peligro) o a cuadros cuando la carrera ya tiene ganador. |
+| Posiciones | La clasificación. En carrera, por posición, con la diferencia con el líder y con el coche de delante, la última vuelta, la mejor y las paradas en boxes; en práctica y clasificación, por mejor vuelta. Durante unos segundos una flecha verde marca al coche que ha ganado una plaza y una roja al que la ha perdido. Una última vuelta en verde fue la mejor de ese coche; en morado, la mejor de la sesión. Una banderita tras un nombre es la bandera que se le está mostrando a ese coche, o la de cuadros si ya ha terminado. |
+| Piloto observado | Tú: tu puesto, los coches de delante y de detrás con la diferencia con cada uno, la vuelta en curso frente a tu mejor vuelta, tu última vuelta y la mejor, y el combustible que queda en porcentaje y en vueltas. |
+| Circuito | El circuito con todos los coches, numerados por posición. El tuyo es naranja, un coche en boxes es gris y el dueño de la vuelta rápida lleva un aro morado. Un coche al que se le muestra bandera azul se pone azul y lleva una banderita azul; un coche por el que hay bandera amarilla lleva un aro amarillo alrededor y una banderita amarilla. |
+
+Conviene saber:
+
+- La página no tiene contraseña: quien esté en tu red y tenga la
+  dirección puede verla. Muestra la sesión y nada más de tu ordenador.
+  En una red de la que no te fíes, deja sin marcar la segunda casilla.
+- No se puede abrir desde fuera de tu red.
+- El puerto es el 8765. Si lo tiene otro programa, la aplicación toma
+  uno libre y lo muestra en la dirección.
+- Cuando la captura se detiene, la página conserva la última imagen y
+  dice que está esperando; cuando se cierra Studio, dice que no hay
+  señal.
+
+## 13. Los demás paneles
+
+### 13.1. Mapa del circuito
 
 El circuito visto desde arriba, ajustado a la pista, con un punto donde
 está el cursor de las gráficas. Una barra en una esquina da la escala.
@@ -843,7 +888,7 @@ momento. El cursor de todas las gráficas la sigue, y las demás vueltas
 seleccionadas avanzan a su lado como puntos. **Bucle** vuelve a empezar
 al llegar al final.
 
-### 12.2. Altimetría
+### 13.2. Altimetría
 
 La altura de la pista a lo largo de la vuelta, en metros, como un único
 perfil con un punto en el cursor. Es el perfil del propio circuito: las
@@ -868,9 +913,9 @@ descomprimir en `data\smx` dentro de tu carpeta de LFS. Mientras falte
 la malla, la línea que hay bajo la gráfica lo dice e indica dónde se ha
 buscado.
 
-## 13. Los menús
+## 14. Los menús
 
-### 13.1. Archivo
+### 14.1. Archivo
 
 - **Abrir espacio de trabajo…** (<kbd>Ctrl</kbd>+<kbd>O</kbd>): elige la
   carpeta de tus capturas.
@@ -895,24 +940,24 @@ Una vuelta así no tiene combustible, temperaturas, testigos del cuadro,
 par en el volante ni deslizamiento de los neumáticos: esos canales
 quedan vacíos.
 
-### 13.2. Ver
+### 14.2. Ver
 
 Una entrada por panel, para mostrarlo u ocultarlo; **Restablecer
 disposición**; e **Idioma**.
 
-### 13.3. Herramientas
+### 14.3. Herramientas
 
 - **Ajustes de captura…**: las opciones de la captura (sección 9.3).
 - **Configurar LFS…**: el cuadro de diálogo de la sección 2.
 
-### 13.4. Ayuda
+### 14.4. Ayuda
 
 - **Guía de canales…** (<kbd>F1</kbd>): qué mide cada canal y cómo
   interpretarlo.
 - **Manual de usuario…** (<kbd>Mayús</kbd>+<kbd>F1</kbd>): este manual.
 - **Acerca de**: la versión que estás usando.
 
-## 14. Datos del coche
+## 15. Datos del coche
 
 Algunos canales (transferencia de carga, uso de fricción, equilibrio)
 necesitan unos pocos datos del coche: masa con piloto, batalla, anchos
@@ -930,7 +975,7 @@ los valores que tiene; el resto sigue viniendo del anterior.
    con los datos reales del coche tal como está configurado. La
    aplicación lo lee de tu carpeta de LFS (**Herramientas → Configurar
    LFS…**).
-3. Tu propio archivo, `cars.json`, en la carpeta de datos (sección 15),
+3. Tu propio archivo, `cars.json`, en la carpeta de datos (sección 16),
    donde escribes los valores que quieras imponer para un coche.
 4. Una calibración, que mide la masa y el reparto de pesos con el coche
    parado en pista. Se ejecuta desde la línea de comandos
@@ -941,7 +986,7 @@ Un coche que ninguna de las fuentes conoce (un mod, por ejemplo) recibe
 los valores de un monoplaza genérico hasta que lo añadas a `cars.json`,
 exportes sus datos desde LFS o lo calibres.
 
-## 15. Dónde están tus datos
+## 16. Dónde están tus datos
 
 Tus capturas están en el espacio de trabajo: `Documentos\LFS Race
 Engineer`, salvo que hayas elegido otra carpeta.
@@ -967,7 +1012,7 @@ carpeta.
 Si ocurre algo inesperado, un mensaje indica el archivo de registro.
 Adjúntalo cuando informes de un problema.
 
-## 16. Una forma de trabajar
+## 17. Una forma de trabajar
 
 1. Configura LFS una vez (sección 2) y arráncalo con `/insim=29999`.
 2. Elige un espacio de trabajo para el coche o la temporada
@@ -986,7 +1031,7 @@ Adjúntalo cuando informes de un problema.
    en **Ajustes de captura…** antes de pulsar **● CAPTURAR**, y elige
    tus módulos en **Overlay**.
 
-## 17. Cuando algo no funciona
+## 18. Cuando algo no funciona
 
 | Qué ves | Por qué | Qué hacer |
 | --- | --- | --- |
@@ -1001,11 +1046,11 @@ Adjúntalo cuando informes de un problema.
 | **● CAPTURAR** falla enseguida | El espacio de trabajo es una carpeta en la que no puedes escribir | Elige otra con **Archivo → Abrir espacio de trabajo…**. |
 | Las ventanas del overlay no se ven sobre LFS | LFS se ejecuta a pantalla completa exclusiva | Consulta la sección 10.4. |
 | El overlay muestra **SIN DATOS** | No hay ninguna captura en marcha | Pulsa **● CAPTURAR** en la barra de captura. |
-| El mapa no tiene imagen o no tiene línea de referencia | El circuito no es uno de los que trae la aplicación | Las vueltas se dibujan igualmente. Puedes añadir tu propia imagen (sección 15). |
-| La altimetría dice que el terreno está desactivado | Las mallas SMX no están en tu carpeta de LFS | Consulta la sección 12.2. |
-| La transferencia de carga o el uso de fricción no cuadran en un mod | La aplicación no conoce el coche | Consulta la sección 14. |
+| El mapa no tiene imagen o no tiene línea de referencia | El circuito no es uno de los que trae la aplicación | Las vueltas se dibujan igualmente. Puedes añadir tu propia imagen (sección 16). |
+| La altimetría dice que el terreno está desactivado | Las mallas SMX no están en tu carpeta de LFS | Consulta la sección 13.2. |
+| La transferencia de carga o el uso de fricción no cuadran en un mod | La aplicación no conoce el coche | Consulta la sección 15. |
 
-## 18. Limitaciones que conviene conocer
+## 19. Limitaciones que conviene conocer
 
 - La conexión con LFS y el espejo de VR se prueban con sustitutos de LFS
   y de SteamVR, no con todas las versiones del juego ni con todos los

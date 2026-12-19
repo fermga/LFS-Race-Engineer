@@ -43,7 +43,7 @@ from typing import Any
 from .constants import SPEED_MS_TO_KMH
 from .lap_averages import compute_lap_averages
 from .protocol.insim import RaceContext
-from .protocol.packets import CompCar, race_laps_kind
+from .protocol.packets import CCI_BLUE, CCI_YELLOW, CompCar, race_laps_kind
 from .track.loader import node_distance_m
 from .traffic import _build_snapshot
 
@@ -302,6 +302,12 @@ def _build_standings(
         best = best_lap_for.get(c.player_id)
         entry: dict[str, Any] = {
             "pos": int(c.position),
+            # Which car it is from one snapshot to the next (two cars can
+            # share a name), and where it is on the track, for whoever
+            # draws the race: the observer page.
+            "plid": plid,
+            "x": round(float(c.x_m), 1),
+            "y": round(float(c.y_m), 1),
             "name": _player_name_for(ctx, plid),
             "lap": int(c.lap),
             "last_lap_ms": ctx.last_lap_ms.get(c.player_id),
@@ -314,6 +320,12 @@ def _build_standings(
             "laps_down": 0,
             "in_pit": bool(in_pit.get(plid, False)),
             "pit_stops": int(pit_stop_count.get(plid, 0)),
+            # The flags LFS shows this car: blue, it is in the way of a car
+            # that laps it; yellow, it is slow or stopped where it is a danger.
+            "blue_flag": bool(c.info & CCI_BLUE),
+            "yellow_flag": bool(c.info & CCI_YELLOW),
+            # It has crossed the line at the end of the race (IS_FIN).
+            "finished": plid in ctx.finishes,
         }
         if is_race:
             if race_gaps.usable:
@@ -502,18 +514,22 @@ def _fill_view_car(
     snap["cars"] = [c.to_dict() for c in build_radar_cars(view, cars)]
 
 
+def race_laps_total(ctx: RaceContext | None) -> int | None:
+    """Laps of the race in progress (``None``: not a race over a number of laps)."""
+    if ctx is None or ctx.race_laps is None or int(ctx.race_in_progress or 0) != 1:
+        return None
+    kind, total = race_laps_kind(ctx.race_laps)
+    return total if kind == "laps" else None
+
+
 def race_laps_to_go(ctx: RaceContext | None, plid: int | None) -> int | None:
     """Laps car ``plid`` still has to complete, the one in progress included.
 
     ``None`` when the session is not a race over a number of laps (practice,
     qualifying, a race by the hour), and once the car has done them all.
     """
-    if ctx is None or plid is None or ctx.race_laps is None:
-        return None
-    if int(ctx.race_in_progress or 0) != 1:
-        return None
-    kind, total = race_laps_kind(ctx.race_laps)
-    if kind != "laps" or total is None:
+    total = race_laps_total(ctx)
+    if ctx is None or plid is None or total is None:
         return None
     left = total - int(ctx.lap_count.get(plid, 0))
     return left if left > 0 else None
@@ -531,6 +547,7 @@ def _fill_race_state(
     snap["track"] = ctx.track
     snap["weather"] = ctx.weather
     snap["session_mode"] = _session_mode(ctx)
+    snap["race_laps_total"] = race_laps_total(ctx)
     plid = ctx.view_player_id
     if plid is not None:
         _fill_view_laps(snap, ctx, plid)
@@ -643,6 +660,8 @@ def build_snapshot(
         "track": None,
         "weather": None,
         "session_mode": "practice",
+        # Laps of the race in progress; ``None`` outside a race by laps.
+        "race_laps_total": None,
         "traffic": None,
         "standings": [],
         "cars": [],
