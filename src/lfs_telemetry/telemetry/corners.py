@@ -196,7 +196,10 @@ def _corners(
             continue  # another copy of this bend begins inside the lap
         toward = bend.side * k
         first, last = bend.first, bend.last
-        turn = float(np.trapezoid(toward[first : last + 1], s[first : last + 1]))
+        # The area under the curvature, by trapezia. Written out because
+        # ``numpy.trapezoid`` only exists from NumPy 2.0 and 1.26 is supported.
+        along, bent = s[first : last + 1], toward[first : last + 1]
+        turn = float(np.sum(0.5 * (bent[1:] + bent[:-1]) * np.diff(along)))
         turn += 0.5 * (limit + toward[first]) * (float(s[first]) - bend.start_m)
         turn += 0.5 * (limit + toward[last]) * (bend.end_m - float(s[last]))
         apex, radius = _apex(s, toward, first, last)
