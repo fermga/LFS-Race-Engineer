@@ -1,239 +1,304 @@
-# `lfs_telemetry.studio` — Race Engineer Studio
+# `lfs_telemetry.studio`: the desktop application
 
-Overlay PySide6 para el ingeniero de carrera. Frameless, oscuro,
-diseñado para superponerse al cliente de LFS sin robarle foco. Toda la
-lógica de telemetría vive en `lfs_telemetry.telemetry`; Studio solo
-orquesta la UI, los modelos Qt y el ciclo de captura.
+Studio is the PySide6 and pyqtgraph window of LFS Race Engineer. This
+page is for someone about to change it: what the pieces are, how data
+moves between them, and the rules the code follows. What the user sees
+is described in the [user manual](../data/docs/MANUAL.en.md).
 
-* Punto de entrada: `lfs-race-engineer` o `python -m lfs_telemetry.studio`.
-* Dependencias específicas: `PySide6`, `pyqtgraph` (extra `[studio]`).
-* Estado persistente: `workspace_state.py` (selección de captura,
-  pesos de splits, geometría de docks).
+Studio only shows and arranges. Reading LFS, the file format, laps,
+comparison and every derived channel live in
+[`lfs_telemetry.telemetry`](../telemetry/README.md), which does not
+import Qt; the capture itself runs in another process.
 
----
+- Entry points: the `lfs-race-engineer` script and
+  `python -m lfs_telemetry.studio`, both `__main__.main`.
+- Dependencies: `PySide6-Essentials` and `pyqtgraph` (the `studio`
+  extra). Only QtCore, QtGui and QtWidgets are used.
+- File paths below are relative to this folder; dotted names are
+  relative to `lfs_telemetry.studio` unless they start with another
+  package of `lfs_telemetry`.
 
-## 1. Bootstrap
+## 1. Start-up
 
-```
-__main__.py  →  app.main()
-                  │
-                  ├── QApplication
-                  ├── theme.apply(app)           # paleta oscura
-                  ├── workspace_state.load()
-                  ├── signals.Bus  (singleton)
-                  ├── MainWindow  ← main_window.py
-                  └── QTimer.singleShot(0, restore_last_capture)
-```
+`__main__.main` does, in this order:
 
-* `app.py` configura locale, fuentes monoespaciadas y conecta los
-  timers globales (refresco Live, polling del fichero stop).
-* `theme.py` aplica el QSS canónico y la paleta dark-in-game.
-* `signals.py` define un *bus* central de `Signal`s tipados que
-  desacopla los docks: `laps_selected(list)`, `channels_changed(list)`,
-  `cursor_moved(float)`, `x_axis_changed(str)`, `captures_refreshed()`…
-* `workspace_state.py` lee/escribe `~/.lfs-telemetry/studio.json` con
-  la última captura abierta, splits y dock layout.
+1. `--cli ...` as first argument: run the command line instead
+   (`lfs_telemetry.cli.main`). The packaged executable has no
+   `python -m`, so this is how Studio starts its own capture process.
+   `--self-test [report.json]` builds the window off-screen, checks the
+   bundled data and writes a report; the build script uses it.
+2. `logging_setup.configure_logging`: a rotating log file in the user
+   data folder and a dialog for unexpected errors.
+3. `user_dirs.migrate_legacy_files` and
+   `lfs_paths.migrate_legacy_settings`: move what versions up to 0.5
+   kept in the registry and in other folders.
+4. `__main__.resolve_workspace`: the folder to open (the argument, the
+   last one used, or the default captures folder) and, when the argument
+   was a file, the capture to select.
+5. `app.create_app`: the `QApplication`, the dark theme
+   (`theme.apply_dark_palette`, `theme.configure_pyqtgraph`), the
+   translator (`i18n.install_translator`) and the
+   `app.GuiThreadCollector` (see [Threads](#6-threads)). Calling it
+   again returns the same application (the tests do it all the time);
+   the theme is applied once per application.
+6. `main_window.MainWindow(workspace)`, shown; then
+   `MainWindow.open_capture` if a file was given.
 
----
+## 2. The main window
 
-## 2. `MainWindow` y layout de docks
+`main_window.MainWindow` is an ordinary `QMainWindow` with a menu bar, a
+status bar, five dock widgets and a central tab widget.
 
-`main_window.MainWindow(QMainWindow)` registra cinco docks fijos
-alrededor de un widget central tabulado:
-
-| Posición | Dock | Widget |
+| Dock (object name) | Widget | Side |
 | --- | --- | --- |
-| Left | Captures | `widgets/captures_dock.py` |
-| Left | Track map | `widgets/track_map_dock.py` |
-| Left | Elevation | `widgets/track_elevation_dock.py` |
-| Right | Channels | `widgets/channels_dock.py` |
-| Right | Race dashboard | `widgets/race_dashboard_dock.py` |
+| `CapturesDock` | `widgets/captures_dock.py` | left |
+| `TrackMapDock` | `widgets/track_map_dock.py` | left, under the captures |
+| `TrackElevationDock` | `widgets/track_elevation_dock.py` | left, tabbed with the map |
+| `ChannelsDock` | `widgets/channels_dock.py` | right |
+| `RaceDashboardDock` | `widgets/race_dashboard_dock.py` | right, tabbed with the channels |
 
-El widget central es `widgets/center_tabs.CenterTabs(QTabWidget)`, con
-las pestañas en este orden:
+The centre is `widgets.center_tabs.CenterTabs`, a `QTabWidget` with, in
+order:
 
-1. **Telemetry** — `widgets/charts_dock.py` + `charts/multi_chart.py`.
-2. **Dampers** — `widgets/dampers_tab.py`.
-3. **Sectors** — `widgets/sectors_tab.py`.
-4. **Stint** — `widgets/stint_tab.py`.
-5. **Capture** — `widgets/capture_tab.py` (controla la subprocess CLI).
-6. **Overlay** — `widgets/live_tab.py` (consume `live_publisher` JSON).
-
-### Cobertura de coches
-
-* La **captura de telemetría y todas las pestañas basadas en CSV**
-  (Telemetry, Dampers, Sectors, Stint) **funcionan con cualquier
-  coche de LFS** — stock, mods o vehículos desconocidos — porque
-  sólo dependen del wire-format OutSim/OutGauge/InSim, idéntico
-  para todos.
-* La **pestaña Overlay (HUD en vivo) está soportada para los coches
-  propios de LFS y los mods verificados**. El HUD usa metadatos por
-  coche (masa, depósito, gearing, compuestos de neumático, setup
-  por defecto) leídos de `config/cars.json`, los `car_info.bin`
-  empaquetados en `assets/source/cars/*.bin` y los footprints
-  curados en `assets/source/mods/*.json`. Si el coche no aparece en
-  ninguna fuente, la captura sigue funcionando, pero los widgets
-  que requieren contexto específico (rango de combustible, lap
-  predicho con consumo, desgaste de neumáticos, escalado del
-  indicador de marcha) muestran valores neutros o quedan en blanco
-  hasta que se registre una calibración con `lfs-telemetry
-  calibrate`.
-
-Los módulos `setup_tab.py` y `setup_editor_tab.py` siguen en el
-repositorio como utilidad para futuras ampliaciones, pero **no están
-cableados en `CenterTabs`** en la build actual.
-
-El menú *Tools* abre `widgets/lfs_config_dialog.py` para parchear
-`cfg.txt`. El módulo `widgets/racing_line_loader.py` es el parser
-compartido de `racing_lines/<TRACK>_racing.csv` (`RacingLine`): lo usa
-`track_map_dock` para dibujar la línea ideal y marcar los ápices.
-
----
-
-## 3. Modelos (`studio/models/`)
-
-* `captures_model.CapturesModel` — `QAbstractTableModel` que muestra
-  el resultado de `telemetry.catalog.discover_captures(workspace)`;
-  cada fila es un `CaptureInfo` (track, car, duración, número de
-  vueltas, ruta).
-* `channels_model.ChannelsModel` — árbol jerárquico
-  `Group → ChannelInfo`; soporta toggles para mostrar/ocultar canales
-  en el `MultiChart`.
-* `lap_loader.LapLoader` — `QObject` con slot asíncrono que carga
-  `LapTelemetry` / `StintTelemetry` desde disco en un `QThreadPool`,
-  reportando progreso vía `signals.Bus`.
-
----
-
-## 4. Charts (`studio/charts/`)
-
-* `multi_chart.MultiChart` — viewer multi-canal estilo MoTeC sobre
-  `pyqtgraph`. Carriles apilados con eje X compartido (distancia o
-  tiempo), cursor sincronizado, overlay de delta vs vuelta de
-  referencia y leyenda toggleable.
-* `lap_arrays.lap_to_arrays(lap)` — adapta `LapTelemetry` a buffers
-  contiguos por canal listos para `pyqtgraph`.
-* `decimate.decimate(xy, max_points=4000)` — diezma a un techo de
-  puntos por carril usando un algoritmo *min-max-per-bucket* que
-  preserva picos.
-
----
-
-## 5. Widgets clave
-
-| Widget | Rol |
+| Tab | Widget |
 | --- | --- |
-| `captures_dock.py` | Browser del workspace, drag-drop, click selecciona vuelta. |
-| `channels_dock.py` | Browser jerárquico de canales y filtro por texto. |
-| `charts_dock.py` | Hosting del `MultiChart` con barra de control (canal de referencia, eje X, modo delta). |
-| `track_map_dock.py` | Renderiza `TrackMap.from_laps(...)` + racing line de `racing_lines/<TRACK>_racing.csv`. |
-| `track_elevation_dock.py` | Perfil z(s) con bandas de surface y peralte (`geom3d`). |
-| `race_dashboard_dock.py` | Splits, predicted lap, gap, traffic, fuel, lap counter. |
-| `stint_tab.py` | Tabla `StintTelemetry.per_lap` + trend lines. |
-| `sectors_tab.py` | Splits por sector + best / theoretical-best. |
-| `dampers_tab.py` | Histogramas HS/LS por rueda (`damper_histogram`). |
-| `capture_tab.py` | Botones Start/Stop sobre `app.capture_runner`. Formulario (stem, host/puerto InSim, puertos OutSim/OutGauge), checkbox **"Overlay only (no CSV recording)"** que pasa `write_csv=False` al runner (CLI `--no-csv`), LED de estado InSim (gris=idle / ámbar=esperando / verde=conectado), log embebido y contador de vueltas. |
-| `live_tab.py` | Race-engineer overlay live a partir del snapshot JSON. |
-| `live_modules/` | Sub-paquete con los módulos componibles del Live tab (`_base`, `simple`, `inputs`, `gaps`, `session`, `diagnostics`, `tyre_risk`, `radar`, `delta_bar`). El antiguo `live_modules.py` está reemplazado por este paquete; las clases públicas se re-exportan desde `live_modules/__init__.py` para mantener compatibilidad. |
-| `live_data_source.py` | Lector y watcher del fichero JSON publicado por `live_publisher`. |
-| `lfs_config_dialog.py` | Diálogo *Configure LFS…* (selección de carpeta + patch automático). |
-| `racing_line_loader.py` | Parser compartido de `racing_lines/<TRACK>_racing.csv` → `RacingLine` (puntos + bbox + escalar opcional). Lo usa `track_map_dock` para la línea ideal y los ápices. |
-| `_format.py` | Formateadores compartidos: `format_finite`, `format_signed_finite`, `format_lap_time_s`, `format_lap_time_ms`, `format_clock_ms`, `format_signed_delta_s`, `format_signed_delta_ms`, `format_gap_seconds`, `format_gap_meters` y constante `EMDASH = "—"`. Toda la UI debe usar estas funciones (no recrearlas localmente). |
+| Telemetry | `widgets/workbook_tab.py` (`WorkbookTab`) |
+| Dampers | `widgets/dampers_tab.py` (`DampersTab`) |
+| Sectors | `widgets/sectors_tab.py` (`SectorsTab`) |
+| Stint | `widgets/stint_tab.py` (`StintTab`) |
+| Capture | `widgets/capture_tab.py` (`CaptureTab`) |
+| Overlay | `widgets/live_tab.py` (`LiveTab`) |
 
----
+Dialogs: `widgets/lfs_config_dialog.py` (*Configure LFS…*),
+`widgets/help_dialog.py` (*Channel guide…*, written from the channel
+registry), `widgets/manual_dialog.py` (*User manual…*, the Markdown files
+of `lfs_telemetry/data/docs`) and `widgets/raf_import_dialog.py` (the
+RAF import, on a worker thread behind a progress dialog).
 
-## 6. Capture runner (`app/`)
+`MainWindow.closeEvent` is the one place that shuts things down, in
+order: ask about unsaved workbook changes, save the layout, stop a
+running capture, then `shutdown()` on the captures dock, the lap loader,
+the two track docks, the live tab and the dashboard, and close every
+overlay window. A widget that starts a timer or a thread needs a
+`shutdown()` called from there: widgets inside the window get no close
+event of their own.
 
-El paquete `lfs_telemetry.app` aísla el ciclo de vida de la
-subprocess de captura:
+## 3. How the pieces talk
 
-* `capture_runner.CaptureRunner` — lanza `lfs-telemetry capture` con
-  los flags configurados desde el *Capture* tab, vigila el fichero
-  stop, redirige stderr/stdout a la UI y emite progreso. Acepta
-  `write_csv: bool = True`; cuando es `False`, el runner crea un
-  directorio compartido `<workspace>/_overlay/` para `live.json` y
-  el sentinel (no una carpeta de sesión por captura), reenvía
-  `--no-csv` al subproceso y, por tanto, no se escribe ningún CSV.
-* `state.CaptureState` — dataclass espejo del estado actual
-  (running / paused / stopped, tiempo transcurrido, número de
-  muestras, last error).
+The panels do not know each other. They share three objects, made by
+`MainWindow` and handed to each widget:
 
-Studio detiene la subprocess enviando `CTRL_BREAK_EVENT` (manejado en
-`cli/__init__.py`) para que el bucle asyncio se cierre limpiamente y los
-buffers se descarguen al CSV.
+- `signals.SignalBus`: the Qt signals everything goes through.
+- `workspace_state.WorkspaceState` (defined in `lfs_telemetry.app.state`):
+  the captures of the workspace folder and the laps loaded in memory, at
+  most twelve.
+- `models.lap_loader.LapLoader`: loads laps on worker threads.
 
----
+| Signal of `SignalBus` | Sent by | Means |
+| --- | --- | --- |
+| `workspace_changed(Path)` | the window | another workspace folder was opened |
+| `captures_refreshed()` | captures dock | the list was read again |
+| `capture_lap_streamed()` | capture tab | a running capture wrote a lap file |
+| `laps_selected(list)` | captures dock | the paths of the selected laps |
+| `channels_requested(list)` | workbook tab | show these channels in the channels dock (a card became active) |
+| `channels_changed(list)` | channels dock | the user changed the channel selection |
+| `available_columns_changed(list)` | workbook tab | the columns of the first loaded lap |
+| `x_axis_changed(str)` | whoever calls `SignalBus.set_x_axis_kind` | the x-axis is now `"distance"` or `"time"` |
+| `cursor_moved(float)`, `cursor_left()` | charts, track map replay | where the cursor is, in metres or seconds |
+| `status_message(str, int)` | anyone | text for the status bar |
 
-## 7. Live overlay
+Two rules keep this sane:
 
-El flujo en sesión real:
+- **The bus owns the x-axis kind.** A cursor value is metres of lap
+  position or seconds since the start of the file depending on it. A
+  widget asks `SignalBus.x_axis_kind()` when it needs it instead of
+  keeping a copy.
+- **Showing is not changing.** `channels_requested` makes the channels
+  dock mirror a card and emit nothing; only a tick by the user comes
+  back as `channels_changed`. Loading a lap never edits a card.
 
+### From a click to a chart
+
+```text
+captures dock: selection settles (100 ms)
+  └─ laps_selected(paths)
+       ├─ workbook tab, dampers, sectors, stint, map, elevation:
+       │    LapLoader.request(path) for each lap they do not have
+       └─ LapLoader, on a worker thread:
+            WorkspaceState.load_lap → LapTelemetry.from_csv, the derived
+            channels, the lap cache on disk
+              └─ lap_loaded(path, lap) / lap_failed(path, message),
+                 on the GUI thread, once per file; then batch_loaded
 ```
-LFS  ─►  lfs-telemetry capture --live-file live.json [--no-csv]
-                 │
-                 ▼
-       live_publisher.write_snapshot_atomic(...)   ~10 Hz
-                 │
-                 ▼
- widgets/live_data_source.LiveDataSource           polling
-                 │
-                 ▼
- widgets/live_tab.LiveTab  +  widgets/live_modules.*
+
+A lap that arrives is complete: nothing a slot reads from it (the
+enriched table, `lap.axis`, `lap.facts`) computes on the GUI thread.
+Every widget that waits for laps must also listen to `lap_failed`.
+
+## 4. The Telemetry tab
+
+`workbooks.py` is the data model, with no Qt in it: a `Workbook` has
+`Worksheet`s, a worksheet has `Component`s (type, title, channels,
+options). It also holds the built-in templates
+(`workbooks.builtin_template_names`) and the file format: one JSON file
+per saved workbook in `user_dirs.workbooks_dir()`, validated on load
+(`workbooks.WorkbookError` carries a message for the user).
+
+`widgets/workbook_tab.py` draws a workbook: one page per worksheet, one
+card per component. A card of type `graph` is a
+`charts.MultiChannelChart`, `bar` a group of bars per channel and `xy` a
+`charts.XYScatterPanel`. Types the model knows but nothing draws yet
+(`histogram`, `gauge`, `trackmap`, `report`) show a placeholder and keep
+their type when edited. The tab also owns the lap legend
+(`charts.LapLegend`), the zoom link between the graphs of a page and the
+PNG and CSV export of the active card.
+
+`charts/multi_chart.py`:
+
+- gives every trace the lap at full resolution and lets pyqtgraph thin
+  what it paints (peak downsampling, clipped to the view), so zooming in
+  always ends at the real samples;
+- updates rows and traces in place; a channel toggle does not rebuild
+  the other rows;
+- leaves the x-range alone once the user zoomed, until
+  `MultiChannelChart.reset_zoom`;
+- draws the delta row with `LapComparison` and the theoretical-best line
+  from the sector times.
+
+`charts/lap_arrays.py` (`lap_x_array`, `lap_y_array`, `LapArrayCache`)
+is the only place that turns a lap into arrays for drawing. The distance
+axis is `lap.axis.position_m` and the time axis `lap.elapsed_s`; the
+docks read a cursor value the same way through
+`lfs_telemetry.telemetry.track_map.LapTrace`.
+
+## 5. Capture and live data
+
+Studio does not capture. `lfs_telemetry.app.capture_runner.CaptureRunner`
+starts `lfs-telemetry capture` as a child process and follows it:
+
+```text
+capture tab ── CaptureRunner.start() ──► child process: lfs-telemetry capture
+                                           --per-lap --include-out-lap
+                                           --stop-file … --live-file … --status-events
+   stdout: one JSON event per line ──► CaptureProgress (InSim state, armed,
+                                       lap files written, errors)
+   stderr: text for people         ──► the log shown in the tab
+   live.json, ten times a second   ──► widgets/live_data_source.py
 ```
 
-Cuando el usuario marca **"Overlay only (no CSV recording)"** en la
-pestaña Capture, el runner pasa `--no-csv` al subproceso: el
-`live.json` sigue refrescándose a ~10 Hz y la pestaña Overlay
-funciona normalmente, pero no se buferean muestras en memoria ni se
-escriben CSV per-lap o agregados. Útil para usar el HUD sin
-dejar registros de telemetría en el workspace.
+- The tab polls `CaptureRunner.status()` twice a second and shows what
+  the events said; nothing is parsed out of the log text. The event
+  names are `lfs_telemetry.capture.status.EVENTS`.
+- `CaptureRunner.stop()` writes the stop file, and terminates the
+  process if it has not ended after a grace period.
+- Each lap file written emits `capture_lap_streamed`, which refreshes
+  the captures dock.
 
-Módulos Live disponibles (sub-paquete `widgets/live_modules/`):
+`widgets.live_data_source.LiveDataSource` reads `live.json` and
+broadcasts each snapshot. There is one per runner
+(`widgets.live_data_source.shared_live_source`), shared by the overlay
+modules and the race dashboard, and it only polls while a view is on
+screen (`add_viewer` / `remove_viewer`). A file that stops changing for
+a second and a half is dropped: the views get an empty snapshot.
 
-* Radar 360° de tráfico con coches relativos.
-* Strip de delta-time vs mejor vuelta y delta de velocidad en el
-  mismo punto de pista.
-* Velocidad, marcha, barra de RPM y G-metro (círculo de fricción).
-* Combustible: % restante y vueltas restantes (`FuelTracker`).
-* Huecos al coche de delante/detrás e info de sesión dinámica.
-* Grip por rueda, banderas y pit limiter (penalizaciones decodificadas
-  vía `protocol.packets.penalty_name`).
+The overlay modules are in `widgets/live_modules/`: `_base.py` (the
+frameless, always-on-top, click-through-when-locked window every module
+derives from), `radar.py`, `diagnostics.py` (flags, pit limiter,
+G-meter), `delta_bar.py`, `session.py`, `tyre_risk.py`, `gaps.py`,
+`inputs.py` (gear, revs) and `simple.py` (speed, fuel). A module is
+written in two halves: one turns the snapshot into the values it shows,
+the other paints them, so what a module shows is tested as data.
+`widgets/live_tab.py` lists them (`_MODULES`), and keeps what is ticked
+and every setting in the application settings under `overlay/…`.
 
----
+The keys of the snapshot are a contract between the capture
+(`lfs_telemetry.telemetry.live_publisher.build_snapshot`) and these
+views; `tests/studio/test_live_snapshot_contract.py` fails when a view
+reads a key the capture does not publish.
 
-## 8. Estado persistente
+`vr/vr_mirror.py` (`VrMirror`) uploads the picture of each visible
+module to SteamVR through `vr/openvr_overlay.py` (`OpenVROverlaySink`),
+only when the picture changed. `openvr` is optional (the `vr` extra) and
+imported lazily; without it, or without SteamVR, the mirror reports why
+and Studio works as before.
 
-`workspace_state.WorkspaceState` se guarda en
-`~/.lfs-telemetry/studio.json`:
+## 6. Threads
 
-* última captura abierta,
-* ruta del workspace,
-* selección de canales visibles,
-* pesos y mapping de splits a sectores,
-* geometría/visibilidad de docks (`saveState()` / `restoreState()` de
-  Qt serializados como base64).
+Everything that touches a widget runs on the GUI thread. Three things
+compute elsewhere and deliver their result with a queued signal:
 
-Recargas en frío restauran exactamente la sesión anterior, lo que
-permite usar Studio como overlay siempre-presente.
+- `LapLoader` (laps),
+- the captures dock (reading old captures that have no `# meta` line),
+- `widgets._background.BackgroundJobs` (track pictures, SMX meshes).
 
----
+Worker threads run Python, and Python's garbage collector starts in
+whichever thread trips its threshold. A collection on a worker destroys
+Qt objects there and can deadlock with the GUI thread. So
+`app.GuiThreadCollector` switches the automatic collector off for the
+life of the application and collects from a timer on the GUI thread, and
+`worker_gc.GcPause` guards the two owners of worker threads when they
+are used without the application object. A new owner of worker threads
+must not allocate Qt objects on them.
 
-## 9. Convenciones
+## 7. Settings and files
 
-* **No tocar lógica de telemetría desde widgets** — toda mutación de
-  datos pasa por las clases de `lfs_telemetry.telemetry`. Los docks
-  son consumidores.
-* **Hilo principal** — todo update de UI ocurre en el hilo principal
-  de Qt. Las cargas pesadas (CSV → DataFrame enriquecido) se hacen
-  en `QThreadPool` desde `LapLoader` y se entregan vía `Signal`.
-* **Formateo** — usar siempre `widgets/_format.py`; no concatenar
-  strings de tiempo a mano. Esto garantiza coherencia en em-dashes,
-  signos y precisión.
-* **Bus de señales** — los docks no se conocen entre sí; se comunican
-  por `signals.Bus`. Para añadir un nuevo widget, declarar las
-  señales necesarias allí.
-* **Theming** — los QSS están en `theme.py`; usar tokens (colores y
-  fuentes definidos como constantes) en vez de literales.
-* **Tests** — `tests/studio/test_smoke.py` está ignorado por defecto
-  porque requiere display server; ejecutarlo manualmente con
-  `QT_QPA_PLATFORM=offscreen` durante desarrollo.
+- One settings object: `lfs_paths.settings()` (an INI file in the user
+  data folder). Never construct a `QSettings`.
+- Folders come from `lfs_telemetry.user_dirs`; the program's own data
+  (track tables, pictures, the manual) from `lfs_telemetry.app_paths`.
+- What is remembered: window geometry and dock layout
+  (`main_window._LAYOUT_VERSION` invalidates an old layout), the last
+  workspace, the selected laps, the workbook, worksheet, x-axis and zoom
+  link of the Telemetry tab, card heights, channel presets, the LFS
+  folder, the language, and the overlay modules with their place, size,
+  opacity and settings.
+- Saved workbooks are files; the track-picture calibration is
+  `track_overlays.json` in the data folder.
+
+## 8. Texts and languages
+
+Every text the user sees goes through `i18n.tr`. The source text is
+English and `i18n.py` holds the Spanish dictionary; a text without an
+entry is shown in English. The language is read once at start-up
+(`i18n.current_language`), so changing it takes effect at the next
+start. Channel names, units and help texts are not in that dictionary:
+they come from the channel registry
+(`lfs_telemetry.telemetry.channels`), which has its own Spanish tables.
+
+Numbers shown to the user are formatted by `widgets/_format.py` (lap
+times, gaps, deltas, fuel, gear). Use it instead of formatting by hand,
+so that a missing value looks the same everywhere.
+
+Colours are constants of `theme.py` (`theme.trace_color` gives the
+colour of a lap by its place in the selection).
+
+## 9. Tests
+
+Studio tests are in `tests/studio/` and run without a display
+(`QT_QPA_PLATFORM=offscreen`), in the language of the system: compare a
+text on screen with `i18n.tr(...)`, never with a literal.
+
+- `tests/studio/_workbook_fixtures.py`, `_tab_fixtures.py`,
+  `_dock_fixtures.py` and `_live_fixtures.py` build laps, loaders and
+  snapshots without files. The first one also has a guard that makes an
+  unanswered modal dialog fail the test instead of hanging it.
+- Each test gets an empty user profile; a test that writes to the real
+  one fails the run.
+- `tests/test_docs.py` builds the main window and checks that every
+  menu entry, shortcut and interface text the manuals name exists.
+
+## 10. Adding things
+
+- **A tab**: a `QWidget` that takes the loader and the bus, connects to
+  `laps_selected`, `lap_loaded` and `lap_failed`, and is added in
+  `widgets/center_tabs.py`.
+- **An overlay module**: a subclass of the base window in
+  `widgets/live_modules/`, exported from its `__init__.py` and listed in
+  `_MODULES` of `widgets/live_tab.py`; if it reads a new snapshot key,
+  the capture has to publish it.
+- **A workbook card type**: the type name is already in
+  `workbooks.COMPONENT_TYPES`; draw it in `widgets/workbook_tab.py` and
+  add it to the editor's list.
+- **A channel**: register it in `lfs_telemetry.telemetry.channels` with
+  its English and Spanish texts. The channels dock, the help and the
+  charts pick it up from there.

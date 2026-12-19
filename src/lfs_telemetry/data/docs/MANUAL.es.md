@@ -1,522 +1,713 @@
-# LFS Race Engineer — Manual de uso
+# LFS Race Engineer: manual de uso
 
-Guía rápida y completa para usar **LFS Race Engineer** desde la
-aplicación instalada. No necesitas Python ni consola: todo se hace
-desde la interfaz gráfica.
-
----
+Este manual explica cómo usar LFS Race Engineer desde la aplicación
+instalada. No necesitas Python ni una consola: todo lo que se describe
+aquí se hace en la ventana. Los nombres en negrita son los que ves en
+pantalla.
 
 ## 1. Instalación
 
 1. Descarga `lfs-race-engineer-setup-x.y.z.exe`.
-2. Ejecútalo y sigue el asistente (puedes instalar para tu usuario o
-   para toda la máquina). Tarda unos segundos.
-3. Lanza **LFS Race Engineer** desde el menú Inicio.
+2. Ejecútalo y sigue los pasos. Puedes instalarlo solo para tu usuario o
+   para todos los del equipo.
+3. Abre *LFS Race Engineer* desde el menú Inicio.
 
-La aplicación se autocontiene: no instala Python ni librerías
-adicionales.
+La aplicación necesita Windows 10 (versión 1809) o posterior y nada más:
+trae consigo todo lo que usa. Funciona con LFS 0.8B o posterior.
 
----
+Para actualizar, ejecuta el instalador nuevo sobre la versión anterior.
+Si la aplicación está abierta, el instalador te pide que la cierres
+antes. Tus capturas y tus ajustes no se tocan. Al desinstalar se te
+pregunta si quieres borrar también los ajustes; la respuesta por defecto
+los conserva.
 
-## 2. Primer arranque: configurar LFS (paso obligatorio)
+## 2. Primer arranque: configurar LFS
 
-**Antes de capturar nada hay que decirle a LFS que envíe telemetría.**
-LFS no lo hace por defecto. La app puede configurarlo automáticamente:
+LFS no envía telemetría hasta que se le pide. Esto se hace una sola vez.
 
-1. **Cierra LFS** (si está abierto, sobrescribirá los cambios al salir).
-2. En LFS Race Engineer, ve a **Tools → Configure LFS…**
-3. El diálogo intenta autodetectar la carpeta de instalación de LFS
-   (p. ej. `C:\LFS`). Si no la encuentra, pulsa **Browse…** y
-   selecciónala manualmente (la carpeta que contiene `LFS.exe` y
-   `cfg.txt`).
-4. Pulsa **Patch cfg.txt automatically**.
-5. La app:
-   - hace una copia de seguridad como `cfg.txt.bak` (sólo la primera
-     vez);
-   - inserta/actualiza las entradas de **OutSim**, **OutGauge** y los
-     puertos (loopback `127.0.0.1`) en `cfg.txt`;
-   - muestra un mensaje de confirmación con la ruta del backup.
-6. Cierra el diálogo.
+### 2.1. OutSim y OutGauge
 
-### Puertos usados
+1. Cierra LFS. Al salir reescribe su archivo de configuración, así que
+   un cambio hecho con LFS abierto se perdería; por eso la aplicación se
+   niega a hacerlo.
+2. Abre **Herramientas → Configurar LFS…**
+3. **Carpeta de LFS** muestra la carpeta que la aplicación ha encontrado
+   (por ejemplo, `C:\LFS`). Si está vacía o no es la correcta, pulsa
+   **Examinar…** y elige la carpeta que contiene `LFS.exe` y `cfg.txt`.
+4. Pulsa **Parchear cfg.txt automáticamente**.
 
-| Servicio | Puerto | Protocolo | Función |
-| --- | --- | --- | --- |
-| OutSim   | 30000 | UDP | telemetría del chasis (posición, velocidades, aceleraciones, ruedas si `OutSim Opts = 1ff`) |
-| OutGauge | 30001 | UDP | panel del coche (revs, marcha, combustible, temperaturas, luces) |
-| InSim    | 29999 | TCP | eventos de carrera (vueltas, splits, posiciones, banderas, pit) |
+La aplicación escribe en `cfg.txt` las entradas de OutSim y OutGauge,
+deja el resto del archivo como estaba y guarda el archivo anterior como
+`cfg.txt.bak`. Un mensaje enumera lo que ha cambiado.
 
-Todo en `localhost` (no abre nada al exterior, no toca el firewall).
+Si prefieres hacerlo a mano, **Copiar fragmento** copia las líneas que
+hay que pegar al final de `cfg.txt`.
 
-### InSim: paso final dentro de LFS
+### 2.2. InSim, dentro de LFS
 
-InSim **no se activa desde `cfg.txt`** (LFS lo trata como inválido y
-muestra un aviso rojo si lo añades ahí). Hay dos formas equivalentes
-de activarlo, ambas dentro de LFS:
+InSim no se puede activar desde `cfg.txt`. Elige una de estas dos
+formas:
 
-* **Atajo recomendado**: arranca LFS añadiendo `/insim=29999` a los
-  parámetros del acceso directo, o crea un acceso directo a
-  `LFS.exe /insim=29999`. Queda activo siempre.
-* **Cada sesión**: con LFS abierto, pulsa <kbd>T</kbd> (chat) y
-  escribe `/insim 29999`, luego Enter.
+- Cada vez que abras LFS, pulsa <kbd>T</kbd>, escribe `/insim 29999` y
+  pulsa Intro.
+- O arranca LFS con `/insim=29999` (añádelo al acceso directo que uses)
+  y quedará activado siempre.
 
-Sin InSim funcionan las pestañas de telemetría y stint, pero el
-**Overlay**, los **Sectors** y las gráficas comparativas necesitan
-los eventos de cruce de línea.
+### 2.3. Puertos
 
----
+| Servicio | Puerto | Qué transporta |
+| --- | --- | --- |
+| OutSim | 30000 (UDP) | el coche: posición, velocidad, aceleración y, rueda a rueda, carga, deslizamiento, suspensión y temperatura |
+| OutGauge | 30001 (UDP) | el cuadro de instrumentos: revoluciones, marcha, combustible, testigos |
+| InSim | 29999 (TCP) | la carrera: vueltas, parciales, posiciones, banderas, paradas en boxes, los demás coches |
 
-## 3. Vista general de la interfaz
+Todo se queda en este equipo: LFS envía a `127.0.0.1` y la aplicación
+solo escucha ahí. Si cambias un puerto en la pestaña **Captura**, vuelve
+a abrir **Configurar LFS…** y escribirá los puertos que hayas elegido.
 
-```
+Si LFS se ejecuta en otro ordenador, escribe la dirección de ese
+ordenador en **Host InSim** y pon en su `cfg.txt` la dirección de este
+en `OutSim IP` y `OutGauge IP`.
+
+## 3. La ventana
+
+```text
 ┌──────────────────────────────────────────────────────────────────┐
-│ File   View (… → Language)   Tools   Help                        │
-├──────────────────────────────────────────────────────────────────┤
-│ Captures  │                                       │  Channels    │
-│ (vueltas) │     Pestañas centrales:               │  (canales)   │
-│           │                                       │              │
-│ Track     │   Telemetry · Dampers · Sectors ·     │  Race        │
-│ map       │   Stint · Capture · Overlay           │  dashboard   │
-│           │                                       │              │
-│ Elevation │                                       │              │
+│ Archivo   Ver   Herramientas   Ayuda                             │
+├───────────┬───────────────────────────────────────┬──────────────┤
+│ Capturas  │  Telemetría · Amortiguadores ·        │ Canales      │
+│           │  Sectores · Stint · Captura · Overlay │              │
+├───────────┤                                       │ Panel de     │
+│ Mapa del  │                                       │ carrera      │
+│ circuito  │                                       │              │
+│ Altimetría│                                       │              │
+├───────────┴───────────────────────────────────────┴──────────────┤
+│ barra de estado                            posición del cursor   │
 └──────────────────────────────────────────────────────────────────┘
-                              Status bar (cursor, contexto)
 ```
 
-* **Paneles laterales (docks)**: arrastrables; se pueden ocultar
-  desde el menú **View** o cerrando su X. **View → Reset Layout**
-  vuelve a la disposición de fábrica.
-* **Idioma**: **View → Language → English / Español**. Cambia en
-  caliente y se recuerda.
-* La geometría de ventanas, la selección de canales y el workspace
-  activo se persisten en `~/.lfs-telemetry/studio.json`.
+- Las seis pestañas del centro están siempre ahí: **Telemetría**,
+  **Amortiguadores**, **Sectores**, **Stint**, **Captura** y
+  **Overlay**.
+- Los cinco paneles que las rodean se pueden arrastrar a otro lado,
+  soltar como ventanas aparte o cerrar. **Mapa del circuito** y
+  **Altimetría** comparten un mismo hueco, igual que **Canales** y
+  **Panel de carrera**: haz clic en el nombre, en la parte inferior del
+  panel, para pasar de uno a otro. El menú **Ver** muestra u oculta cada
+  panel y **Ver → Restablecer disposición** los devuelve a su sitio.
+- La barra de estado muestra el espacio de trabajo, mensajes breves y,
+  a la derecha, dónde está el cursor de las gráficas (en metros o en
+  segundos).
 
-### Atajos de teclado
+### Qué recuerda la aplicación
 
-| Atajo | Acción |
+El tamaño de la ventana y la colocación de los paneles, el espacio de
+trabajo, las vueltas que tenías seleccionadas, el libro y la hoja en que
+estabas, los módulos del overlay que tenías marcados con su posición y
+sus ajustes, y el idioma. Todo vuelve a estar como lo dejaste la próxima
+vez que abras la aplicación.
+
+### Idioma
+
+**Ver → Idioma** ofrece **English** y **Castellano**. El cambio se
+aplica la próxima vez que abras la aplicación; un mensaje te lo
+recuerda.
+
+### Teclas
+
+| Tecla | Qué hace |
 | --- | --- |
-| <kbd>Ctrl</kbd>+<kbd>O</kbd> | Abrir carpeta de trabajo (workspace) |
-| <kbd>F5</kbd> | Recargar la lista de capturas |
-| <kbd>F1</kbd> | **Help → Channel guide…** (qué mide cada canal) |
-| <kbd>Ctrl</kbd>+<kbd>Q</kbd> | Salir |
+| <kbd>Ctrl</kbd>+<kbd>O</kbd> | **Archivo → Abrir espacio de trabajo…** |
+| <kbd>F5</kbd> | **Archivo → Refrescar capturas** |
+| <kbd>Ctrl</kbd>+<kbd>Q</kbd> | **Archivo → Salir** |
+| <kbd>F1</kbd> | **Ayuda → Guía de canales…** |
+| <kbd>Mayús</kbd>+<kbd>F1</kbd> | **Ayuda → Manual de usuario…** (este manual) |
 
-El menú **Help** también incluye **About** con la información de
-versión. Este manual se distribuye junto a la aplicación en
-`docs/MANUAL.<lang>.md`; ábrelo desde el explorador de ficheros,
-desde el repositorio o desde la página de release de GitHub — la
-aplicación no incluye un lector interno para él.
+## 4. Tus capturas: el panel Capturas
 
----
+El espacio de trabajo es la carpeta donde están tus capturas. La primera
+vez es `Documentos\LFS Race Engineer`; con **Archivo → Abrir espacio de
+trabajo…** eliges otra. Tiene que ser una carpeta en la que puedas
+escribir: no se puede iniciar una captura en una carpeta como
+`C:\Program Files`.
 
-## 4. Workspace y selección de vueltas (panel **Captures**)
+El panel **Capturas** enumera todos los archivos de captura del espacio
+de trabajo y de sus subcarpetas.
 
-El panel izquierdo lista todas las capturas CSV de la carpeta activa,
-con coche, circuito, número de vueltas y mejor tiempo.
+| Columna | Qué indica |
+| --- | --- |
+| **Archivo** | el nombre del archivo |
+| **Tipo** | **Sesión** para el archivo de una tanda entera; **Vuelta** y su número para una vuelta suelta; **Importada** para una vuelta importada de LFS. **(parcial)** señala una vuelta incompleta y **(salida)**, una que empezó en la parrilla |
+| **Coche**, **Circuito** | los códigos que usa LFS, como `XFG` y `BL1` |
+| **Muestras** | cuántas muestras tiene el archivo |
+| **Vuelta (s)** | el tiempo de vuelta que dio LFS o, si no lo hay, el medido en el archivo. Vacío en una sesión |
+| **Dist. (m)** | la longitud recorrida |
+| **Tamaño (KB)** | el tamaño del archivo |
 
-> **Importante — el workspace debe ser una carpeta a la que tu
-> usuario de Windows tenga permisos de lectura y escritura.** La
-> aplicación guarda ahí los CSV de captura, las vueltas troceadas y
-> la caché de análisis. Carpetas como `C:\Program Files\...`,
-> `C:\Windows\...` o unidades de red sin permisos típicamente
-> fallarán. Si ves errores tipo *"Access denied"*, *"Permission
-> denied"* o que **Start** se detiene al instante, **cambia el
-> workspace a una carpeta donde sí tengas acceso** (por ejemplo
-> `Documentos\LFS-Telemetry`, `Escritorio\stints` o una carpeta
-> dentro de tu perfil de usuario) con **File → Open Workspace…**
-> (<kbd>Ctrl</kbd>+<kbd>O</kbd>).
+- Haz clic en el título de una columna para ordenar por ella.
+- Escribe en el cuadro de arriba para filtrar por archivo, coche o
+  circuito.
+- Haz clic en una vuelta para cargarla. Para cargar varias, mantén
+  pulsada <kbd>Ctrl</kbd> y haz clic en cada una, o mantén pulsada
+  <kbd>Mayús</kbd> y haz clic en la última de una serie. Todas las
+  pestañas mostrarán esas vueltas.
+- **Refrescar** (<kbd>F5</kbd>) vuelve a leer la carpeta. Durante una
+  captura las vueltas aparecen solas a medida que se escriben.
 
-* **Cambiar workspace**: arrastra una carpeta sobre el panel, o usa
-  **File → Open Workspace…** (<kbd>Ctrl</kbd>+<kbd>O</kbd>).
-* **Filtro de texto**: escribe en la caja superior para acotar por
-  nombre de fichero, coche o circuito.
-* **Cargar una vuelta**: doble clic sobre la fila.
-* **Comparar varias vueltas a la vez** (overlay en Telemetry, Dampers,
-  Sectors, Stint):
-  - <kbd>Ctrl</kbd>+clic — añade/quita vueltas sueltas a la selección.
-  - <kbd>Shift</kbd>+clic — selecciona un rango contiguo.
-  - <kbd>Ctrl</kbd>+<kbd>A</kbd> — selecciona todo el listado visible.
-* **Refrescar** la lista tras una captura nueva: <kbd>F5</kbd>.
+La primera vuelta de la selección es la vuelta de referencia: aquella
+con la que se comparan las demás. La pestaña Telemetría la señala con
+**(ref)** en su leyenda.
 
-La vuelta marcada como **referencia** (la mejor del set, normalmente)
-se usa para el delta-tiempo en Telemetry y para el delta vivo en
-Overlay.
+Un archivo de sesión se abre igual que una vuelta y muestra la tanda
+entera, pero no entra en las medias, las tendencias ni la mejor vuelta
+teórica. Tampoco entran las vueltas parciales ni las que empezaron en la
+parrilla.
 
----
+## 5. La pestaña Telemetría
 
-## 5. Pestañas centrales
+La pestaña Telemetría muestra gráficas que organizas a tu gusto, en tres
+niveles:
 
-### 5.1. Telemetry — viewer multicanal
+- Un *libro de trabajo* es un conjunto de páginas. Solo hay uno abierto
+  cada vez.
+- Una *hoja* es una página: una pestaña dentro de la pestaña Telemetría.
+- Una *tarjeta* es una gráfica de la página. Una página es una columna
+  de tarjetas.
 
-Visor estilo MoTeC sobre `pyqtgraph`. Cada **canal seleccionado** en
-el panel derecho **Channels** ocupa una lane horizontal con su propia
-escala Y, todas sincronizadas por el eje X.
+### 5.1. Libros de trabajo y plantillas
 
-La barra superior contiene:
+La lista que hay junto a **Workbook** contiene las siete plantillas
+incluidas (**Default**, **Driver Inputs**, **Tyres**, **Suspension**,
+**Brakes**, **Chassis / Aero** y **Engine**) y los libros que hayas
+guardado. **Templates** abre una plantilla directamente.
 
-* **X-axis:** dos radio buttons **Distance** / **Time** (la elección
-  se aplica a todas las lanes).
-* **Export PNG…** — exporta la pila completa de gráficas como
-  imagen.
-* **Export CSV…** — exporta los canales visibles, alineados, como
-  CSV.
-* **Caption** lateral con el número de vueltas cargadas.
+- **Save** guarda el libro en su archivo. Un punto junto al nombre del
+  botón indica que hay cambios sin guardar. Una plantilla no se puede
+  modificar: al guardarla se te pide un nombre y se crea un libro tuyo.
+- **Save as…** guarda una copia con otro nombre. Pregunta antes de
+  sustituir un libro y no admite el nombre de una plantilla.
+- **Eliminar** borra el libro guardado que está abierto. Las plantillas
+  no se pueden borrar.
 
-Debajo, una **leyenda** muestra una pastilla de color por vuelta
-(la primera es la **referencia** y se marca con ` (ref)`).
+Si dejas un libro con cambios, o cierras la aplicación, se te pregunta
+si quieres guardarlos.
 
-Interacción con las gráficas:
+### 5.2. Hojas y tarjetas
 
-* **Zoom**: rueda del ratón = zoom en X; arrastrar con botón derecho
-  = pan en X; doble clic = autoescala vertical de la lane.
-* **Cursor**: mueve el ratón sobre cualquier lane; una línea vertical
-  marca la misma posición en todas las demás y la barra de estado
-  muestra los valores instantáneos.
-* **Delta vs referencia**: con varias vueltas seleccionadas, una
-  lane extra `Δt vs ref [s]` aparece automáticamente.
-* **Decimación**: cada lane se reduce a ≤ 4 000 puntos por
-  min-max-por-bucket para preservar los picos sin colgar el render.
+- **+ Worksheet** añade una página. Haz doble clic en la pestaña de una
+  página para cambiarle el nombre, arrástrala para moverla y ciérrala
+  con el aspa de la pestaña. Con el botón derecho sobre la pestaña
+  aparecen **Renombrar hoja…** y **Close worksheet**.
+- **+ Graph** añade una tarjeta con una gráfica y **+ Bar**, una tarjeta
+  de barras.
+- Haz clic en la barra de título de una tarjeta para convertirla en la
+  tarjeta activa. El panel **Canales** y los botones de exportación
+  actúan sobre la tarjeta activa.
+- En la barra de título de una tarjeta, las flechas la suben o la bajan,
+  el lápiz abre **Edit component** y el aspa la quita. Arrastra la línea
+  que separa dos tarjetas para cambiar su altura.
 
-#### Canales disponibles (panel **Channels**)
+Una tarjeta es de uno de estos tres tipos, que se eligen en **Edit
+component**:
 
-Árbol agrupado, con checkbox por canal y filtro de texto. Grupos
-(definidos en `lfs_telemetry.telemetry.channels`):
+- **Graph**: líneas a lo largo de la vuelta, hasta ocho canales. Con
+  **Overlay** marcado, los canales que tienen la misma unidad comparten
+  una fila; sin marcar, cada canal tiene su propia fila. **Norm.**
+  lleva cada canal a una escala de 0 a 1, de modo que canales de
+  unidades distintas puedan compartir fila.
+- **Bar**: un grupo de barras por canal y una barra por vuelta, con la
+  media del canal en la vuelta. La tarjeta **Tyre temp snapshot** de
+  las plantillas muestra, en cambio, el valor en el cursor.
+- **Dispersión XY**: un canal frente a otro, con una nube de puntos por
+  vuelta. El **G-G diagram** de las plantillas es una de ellas:
+  aceleración lateral frente a longitudinal.
+
+### 5.3. Elegir canales: el panel Canales
+
+El panel **Canales** enumera todos los canales por grupos. Marca un
+canal para añadirlo a la tarjeta activa y desmárcalo para quitarlo. En
+una tarjeta caben hasta ocho.
 
 | Grupo | Qué contiene |
 | --- | --- |
-| **Driver** | Entradas del piloto: gas, freno, embrague, freno de mano, dirección y par de FFB. |
-| **Vehicle** | Estado básico del coche: velocidad, posición y tiempos de vuelta (OutGauge). |
-| **Engine** | Tren motriz: RPM, marcha, combustible y temperaturas de motor/aceite (OutGauge). |
-| **Chassis** | Dinámica OutSim del chasis: aceleración en 3 ejes (m/s²), velocidad angular en 3 ejes (rad/s) y ángulos Euler. |
-| **Suspension** | Estado por esquina de la suspensión: recorrido, carga vertical, velocidad del amortiguador y ángulo de dirección de la rueda. |
-| **Tyre** | Por esquina del neumático: slip ratio, ángulo de deriva, fuerzas long./lat., temperatura interna y banderas de contacto. |
-| **Aids** | Bitfield ShowLights de OutGauge: estado de TC, ABS, limitador de pit, intermitentes y testigos. |
-| **Derived** | Magnitudes calculadas por Studio a partir de los canales brutos (índice de subviraje, transferencias de peso, uso de fricción, etc.). |
-| **Lap** | Distancias e índices relativos a la vuelta, usados para alinear trazas. |
-| **Track** | Geometría estática de pista muestreada en el nodo actual (curvatura, radio, pendiente, ancho, offset lateral del coche). |
-| **Context** | Sesión: coche, pista, clima, viento (para filtrar y agrupar capturas). |
+| **Piloto** | lo que hace el piloto: acelerador, freno, embrague, freno de mano, dirección y par en el volante |
+| **Vehículo** | la velocidad que marca el velocímetro y la velocidad real sobre el suelo |
+| **Motor** | revoluciones, marcha, combustible, turbo |
+| **Chasis** | aceleración, velocidad, giro e inclinación del coche |
+| **Suspensión** | por rueda: recorrido, carga, velocidad del amortiguador, ángulo de dirección |
+| **Neumáticos** | por rueda: deslizamiento, fuerzas, temperatura, contacto con el suelo |
+| **Derivados** | lo que calcula la aplicación: subviraje, transferencia de carga, uso de fricción y otros |
+| **Circuito** | la pista en el punto donde está el coche: curvatura, pendiente, anchura, distancia a la línea de referencia |
+| **Ayudas** | testigos del cuadro: control de tracción, ABS, limitador de boxes, intermitentes |
+| **Vuelta** | tiempo y posición en la vuelta |
+| **Contexto** | la sesión: coche, circuito, meteorología, tiempos de vuelta y parciales |
 
-> Pulsa <kbd>F1</kbd> para abrir la **Channel guide** desde el menú
-> **Help**: cada canal con su unidad y una explicación breve.
+Los botones que hay sobre la lista marcan un conjunto ya preparado:
+**Por defecto** (velocidad, pedales, dirección, revoluciones y marcha),
+**Círculo de fricción** y **Transferencia de carga**. **Limpiar todo**
+lo desmarca todo; **Expandir** y **Colapsar** abren y cierran los
+grupos.
 
-### 5.2. Dampers — histogramas de amortiguadores
+**Preajuste** guarda conjuntos tuyos: **Guardar…** almacena con un
+nombre los canales marcados en ese momento, al elegir un nombre de la
+lista se vuelven a marcar y **Eliminar** borra el preajuste elegido.
 
-**Un histograma de velocidad de amortiguador por rueda** (FL, FR,
-RL, RR) calculado sobre la **primera vuelta seleccionada**. Las dos
-líneas verticales discontinuas marcan la **frontera baja/alta
-velocidad**, configurable en la barra superior con el spinbox
-**Low-speed boundary** (por defecto **±25 mm/s**, la convención usada
-por MoTeC, AIM RaceStudio y Cosworth Pi).
+**Ayuda → Guía de canales…** (<kbd>F1</kbd>) explica cada canal: qué
+mide, su unidad y cómo interpretarlo.
 
-Bajo cada histograma se muestran en una sola línea las cuatro
-métricas clave: `Reb avg`, `Hi-reb %`, `Bump avg`, `Hi-bump %`.
+### 5.4. Leer las gráficas
 
-Si seleccionas **dos vueltas**, la segunda se superpone como
-contorno escalonado discontinuo blanco y el resumen pasa al modo
-comparación (A vs B, con Δ mm/s y Δ %).
+- **X-axis** elige sobre qué avanzan las gráficas: **Distance**
+  (posición en la pista, en metros desde la línea de meta) o **Time**
+  (segundos desde el comienzo del archivo). El mapa, la altimetría y la
+  barra de estado siguen esa elección. Por distancia, la primera vuelta
+  de una carrera empieza antes del cero: es su tramo desde la parrilla
+  hasta la línea.
+- Al mover el ratón sobre una gráfica, una línea vertical señala el
+  mismo punto en todas las gráficas, con un punto en el mapa y otro en
+  la altimetría.
+- La rueda del ratón acerca y aleja a lo largo de la vuelta, y al
+  arrastrar se desplaza la vista. Un doble clic en una gráfica vuelve a
+  mostrar la vuelta entera, y **Restablecer zoom** lo hace en todas las
+  gráficas de la página. Con **Enlazar X** marcado, todas las gráficas
+  de la página se acercan y se desplazan a la vez.
+- La franja que hay bajo los botones nombra las vueltas cargadas. En una
+  fila con un solo canal, cada vuelta tiene su color. En una fila que
+  comparten varios canales, cada canal tiene un color y las vueltas se
+  distinguen por el tipo de línea (continua, a trazos, de puntos), como
+  muestra la franja.
+- Con dos o más vueltas y el eje X por distancia, una fila en la parte
+  superior de cada gráfica, `Δt vs ref [s]`, muestra el tiempo que cada
+  vuelta gana o pierde respecto a la de referencia a lo largo de la
+  pista: por encima de cero va por detrás de la referencia; por debajo,
+  por delante. Cuando las vueltas tienen los parciales de LFS, una línea
+  amarilla a trazos en esa fila muestra la mejor vuelta teórica (el
+  mejor sector de todas las vueltas, sector a sector) y unas líneas de
+  puntos señalan los parciales.
 
-Sirve para detectar:
+Una captura hecha sin el paquete completo de OutSim no tiene posición en
+la pista: solo se puede dibujar por tiempo. Los canales que una vuelta
+no tiene aparecen atenuados en el panel **Canales**.
 
-* asimetrías izquierda/derecha,
-* exceso de tiempo en alta velocidad (bordillos agresivos, rebote
-  del eje),
-* desbalance de reparto compresión/rebound entre vueltas o setups.
+### 5.5. Exportar
 
-### 5.3. Sectors — splits
+**Exportar PNG…** guarda una imagen de la tarjeta activa. **Exportar
+CSV…** guarda sus datos en una tabla: en una gráfica, todas las muestras
+del tramo que se ve, de cada vuelta.
 
-Dos elementos sobre las vueltas seleccionadas:
+## 6. La pestaña Amortiguadores
 
-* **Resumen** en cabecera con el origen de los splits
-  (`InSim splits` cuando hay eventos de InSim, `uniform ×N` cuando
-  no los hay y se reparten por distancia) y el tiempo
-  **theoretical best** del stint (suma de los mejores sectores
-  individuales).
-* **Bar chart "Sector times"** agrupado por vuelta, con un color por
-  sector y `Lap #` en el eje X.
+Un histograma de la velocidad del amortiguador por rueda, de la primera
+vuelta de la selección. La extensión (la suspensión se estira) queda a
+la izquierda y la compresión, a la derecha; la altura de cada barra es
+la parte de la vuelta que se ha pasado a esa velocidad.
 
-### 5.4. Stint — análisis multivuelta
+Las dos líneas a trazos separan la baja velocidad (el balanceo y el
+cabeceo de la carrocería) de la alta (baches y pianos). **Umbral de baja
+velocidad** fija dónde: 25 mm/s si no lo cambias.
 
-Vista de evolución vuelta a vuelta. Encima un **resumen del stint**
-(mejor, media, vuelta teórica, caída de ritmo, combustible total y
-vueltas restantes, picos de G y tendencia de temperatura por rueda)
-y debajo una pila de **siete gráficas** con el eje X en `Lap #`:
+Bajo cada histograma, una línea da la velocidad media en extensión y en
+compresión y la parte de la vuelta pasada en cada una de las cuatro
+zonas. El tiempo que el coche está parado no cuenta y se indica aparte.
 
-1. **Lap times** (s) — barras por vuelta y media (línea de trazos).
-2. **Fuel** (%) — % usado por vuelta y % restante al final.
-3. **Tyre temp end-of-lap** (°C) — una línea por rueda.
-4. **Peak vertical load (suspension)** (kN) — pico por rueda.
-5. **Friction use p95 (circle saturation)** — uso del círculo de
-   fricción en el percentil 95.
-6. **Grip index (per wheel)** (%) — índice de agarre por rueda.
-7. **Damper work — RMS shaft speed** — trabajo de los amortiguadores.
+Con dos vueltas seleccionadas, la segunda se dibuja como un contorno
+sobre la primera y las cifras muestran las dos, A y B.
 
-Seleccionando varios CSV (todo un stint) se ve el comportamiento a
-lo largo de la sesión.
+Sirve para ver si los lados izquierdo y derecho trabajan igual, si se
+pasa demasiado tiempo en alta velocidad y cómo ha movido un cambio de
+amortiguadores el reparto entre compresión y extensión.
 
-### 5.5. Capture — grabación de telemetría
+## 7. La pestaña Sectores
 
-Aquí se controla el subproceso que captura LFS en vivo.
+Tiempos por sector de las vueltas seleccionadas.
 
-Formulario:
+- La línea de arriba dice cuántas vueltas y sectores hay, de dónde salen
+  los sectores (**Parciales InSim** cuando LFS los ha dado; si no, tres
+  partes iguales de la vuelta) y la mejor vuelta teórica: la suma del
+  mejor tiempo de cada sector.
+- Debajo, el tiempo de cada vuelta en cada sector, con el mejor de cada
+  sector en negrita.
+- La gráfica tiene un grupo de barras por vuelta y un color por sector.
+  Una línea a trazos señala el mejor tiempo de cada sector.
 
-| Campo | Significado |
+Solo las vueltas lanzadas completas compiten por los mejores sectores.
+Una vuelta que empezó en la parrilla se muestra, con la indicación de
+que no cuenta; una vuelta parcial no se muestra.
+
+## 8. La pestaña Stint
+
+Cómo cambian el coche y el ritmo vuelta a vuelta. Selecciona las vueltas
+de una tanda.
+
+El resumen de arriba da el número de vueltas, el coche y el circuito, la
+mejor vuelta y la media, la mejor vuelta teórica y la diferencia con
+ella, cuánto se pierde de una vuelta a la siguiente, el combustible
+gastado en total y por vuelta con las vueltas que duraría, la
+aceleración máxima, la velocidad punta, las paradas en boxes, el cambio
+de temperatura de los neumáticos entre la primera vuelta y la última, y
+el índice de agarre.
+
+Siguen siete gráficas, con el número de vuelta en el eje inferior:
+
+1. **Tiempos por vuelta**: una barra por vuelta y la media como línea a
+   trazos. Las vueltas con parada en boxes van señaladas.
+2. **Combustible**: porcentaje del depósito gastado en cada vuelta y el
+   que queda al terminarla.
+3. **Temperatura de neumáticos fin de vuelta**: una línea por rueda.
+4. **Carga vertical máxima (suspensión)**: la carga más alta de cada
+   rueda.
+5. **Uso de fricción p95 (saturación del círculo)**: cuánto se acercó
+   cada neumático a su límite.
+6. **Índice de agarre (por rueda)**.
+7. **Trabajo de amortiguadores — velocidad RMS del vástago**.
+
+Las vueltas se muestran en el orden en que se dieron. Los archivos de
+sesión, las vueltas parciales y las que empezaron en la parrilla no
+entran en las medias.
+
+## 9. La pestaña Captura
+
+Graba en el espacio de trabajo lo que envía LFS.
+
+| Campo | Qué poner |
 | --- | --- |
-| **Filename stem** | Prefijo de los CSV que se guardan en el workspace. |
-| **InSim host / port** | Normalmente `127.0.0.1` / `29999`. |
-| **OutSim port** | Normalmente `30000`. |
-| **OutGauge port** | Normalmente `30001`. |
-| **Overlay only (no CSV recording)** | Si lo marcas, la app conecta con LFS y alimenta el **Overlay** en tiempo real **sin escribir ningún CSV** en el workspace. Útil para usar el HUD en sesión libre sin generar registros. |
+| **Raíz del nombre de archivo** | el comienzo del nombre de los archivos (`stint` si no lo cambias) |
+| **Host InSim** | `127.0.0.1` cuando LFS está en este equipo |
+| **Puerto InSim** | 29999, salvo que hayas usado otro número en `/insim` |
+| **Puerto OutSim**, **Puerto OutGauge** | 30000 y 30001, salvo que los hayas cambiado en LFS |
+| **Solo overlay (sin grabar CSV)** | márcalo para alimentar el overlay sin grabar nada |
 
-Botones:
+1. Pulsa **Iniciar**. Puedes hacerlo en los menús de LFS, en el garaje o
+   en pista.
+2. La captura espera a LFS y, después, a que el coche se mueva. A partir
+   de ahí graba.
+3. Pulsa **Detener** cuando termines. Los archivos se cierran y la
+   captura acaba.
 
-* **Start** — lanza la captura. El LED de estado cambia:
-  - **gris** = parado,
-  - **ámbar** = esperando que LFS responda / coche aún en boxes,
-  - **verde** = InSim conectado y muestras llegando.
-* **Stop** — detiene de forma limpia (vacía buffers y cierra ficheros).
+La luz que hay junto a **LFS** está gris cuando no hay ninguna captura
+en marcha, ámbar mientras la captura espera a LFS o lo ha perdido y está
+volviendo a conectar, y verde cuando está conectada. La línea de debajo
+dice qué está haciendo la captura, y un error permanece ahí hasta que
+vuelvas a pulsar **Iniciar** o **Detener**. **Vueltas grabadas** cuenta
+las vueltas escritas y **Registro** muestra los mensajes de la captura.
 
-El **log embebido** muestra los mensajes de la captura (vueltas
-cerradas, banderas, pérdidas de paquetes, etc.).
+Cada captura tiene su propia carpeta dentro del espacio de trabajo, con
+la raíz del nombre, la fecha y la hora. Contiene:
 
-Encima del formulario, una etiqueta muestra el **workspace activo**
-(la carpeta donde se escribirán los CSV) y debajo de los botones un
-contador **Laps recorded: N** se incrementa con cada vuelta
-completa.
+- el archivo de la sesión entera;
+- un archivo por vuelta, con el coche, el circuito y el número de vuelta
+  en el nombre. El archivo con el número 00 es el tramo desde donde
+  empezaste hasta la primera vez que cruzas la línea de meta: la vuelta
+  de salida de boxes, o la primera vuelta de una carrera desde la
+  parrilla. También se conserva la vuelta que queda a medias al pulsar
+  **Detener**. El panel **Capturas** las señala con **(parcial)** o
+  **(salida)**.
 
-Las vueltas se separan automáticamente al cruzar la línea de meta y
-aparecen en el panel **Captures** sin necesidad de pulsar
-<kbd>F5</kbd>.
+Los archivos se escriben mientras conduces, de modo que una captura que
+termina mal conserva lo que llevaba grabado. Las vueltas se cortan en la
+línea de meta y cada una lleva el tiempo que le dio LFS.
 
-### 5.6. Overlay — HUD del race engineer en vivo
+Si LFS se cierra o se reinicia durante una captura, la captura vuelve a
+conectar por sí sola.
 
-La pestaña **Overlay** no es un panel único: es un **gestor de
-ventanas flotantes** independientes. Cada módulo que actives se abre
-como una ventana **sin marco, siempre encima** de LFS, que puedes
-colocar donde quieras. Se alimentan de un snapshot JSON
-(`<workspace>/_overlay/live.json`) refrescado a ~10 Hz por el
-proceso de captura.
+## 10. La pestaña Overlay
 
-**Comportamiento común de todas las ventanas:**
+Pequeñas ventanas con datos en vivo que se quedan por encima del juego.
+Necesitan una captura en marcha: iníciala en la pestaña **Captura** (con
+**Solo overlay (sin grabar CSV)** si no quieres grabar) y marca después
+los módulos que quieras.
 
-* Arrastra el **cuerpo** para moverlas.
-* Arrastra la **esquina inferior derecha** para redimensionarlas.
-* **Clic derecho** sobre la ventana para resetear su tamaño al
-  valor por defecto.
-* Cada módulo recuerda su **posición, tamaño y opacidad** entre
-  sesiones (almacenado en `QSettings`).
-* La **opacidad** se ajusta por módulo (20–100 %) desde la columna
-  derecha de la lista de la pestaña.
-* **Deseleccionar todos** — un botón al inicio de la lista de
-  módulos cierra todas las ventanas del overlay con un solo clic;
-  útil cuando la pantalla está saturada o cuando cambias entre
-  configuraciones (carrera vs hot-lap vs trabajo de setup).
-
-**Módulos disponibles** (en el orden en que aparecen en la lista):
+### 10.1. Módulos
 
 | Módulo | Qué muestra |
-|---|---|
-| **Radar** | Radar 360° con los coches alrededor (azul = delante, rojo = detrás). Escala y umbrales de color configurables. |
-| **G-meter (friction circle)** | Círculo de fricción con la aceleración longitudinal y lateral instantánea. Escala configurable en g. |
-| **Delta bar vs personal best** | Barra horizontal con el delta frente a tu mejor vuelta personal (verde = ganando, rojo = perdiendo). Fondo de escala configurable en ms. |
-| **Speed delta vs PB (same track point)** | Diferencia de velocidad instantánea frente a tu mejor vuelta personal en el mismo punto de la pista (verde = más rápido, rojo = más lento). |
-| **Session info (dynamic)** | Resumen de la sesión: vuelta actual, última vuelta, mejor vuelta, tiempo de sesión, etc. En modo detallado la ventana se redimensiona automáticamente para mostrar toda la tabla de clasificación en vivo (todos los pilotos clasificados). Modo compacto opcional. |
-| **Grip (per wheel)** | Indicador de agarre/riesgo por rueda (4 segmentos), útil para detectar pérdida de grip o sobrecalentamiento. |
-| **Gap to driver ahead** | Tiempo hasta el coche que va por delante (decodificado desde InSim). Robusto frente a coches desconectados/DNF en la tabla de posiciones, coches parados en pits/espectadores y artefactos de wrap por desfase de vuelta. |
-| **Gap to driver behind** | Tiempo hasta el coche que va por detrás. Misma robustez que Gap to ahead. |
-| **Gear (big digit)** | Marcha actual en dígito grande. |
-| **RPM bar** | Barra de revoluciones con redline configurable. |
-| **Speed (km/h)** | Velocidad actual en km/h. |
-| **Fuel %** | Porcentaje de combustible restante. |
-| **Fuel laps remaining** | Vueltas restantes con el combustible actual al consumo medio observado en la sesión. |
-| **Flags (BLUE / YELLOW)** | Indicador de banderas azul y amarilla decodificadas desde InSim. |
-| **Pit limiter (flashing + speed delta)** | Banda parpadeante mientras el limitador de pit-lane está activo, más la velocidad actual frente al límite de pit configurado (por defecto 80 km/h). |
+| --- | --- |
+| **Radar** | los coches que te rodean, vistos desde arriba. Cada punto es blanco, amarillo o rojo según lo cerca que esté el coche; el coche que te precede en la clasificación lleva un borde azul y el que te sigue, uno naranja; una barra roja a un lado avisa de un coche en paralelo |
+| **G-metro (círculo de fricción)** | un punto que se mueve con la frenada, la aceleración y el paso por curva |
+| **Barra de delta vs mejor personal** | tiempo ganado (verde) o perdido (rojo) respecto a tu mejor vuelta de esta captura, en este punto de la pista |
+| **Speed delta vs PB (same track point)** | cuánto más rápido (verde) o más lento (rojo) vas ahora que en tu mejor vuelta en este mismo punto |
+| **Información de sesión (dinámica)** | posición, vuelta, tiempos, diferencias y la clasificación |
+| **Agarre (por rueda)** | lo cerca que está cada neumático de deslizar; se pone en rojo con una rueda bloqueada o deslizando |
+| **Diferencia con el coche de delante**, **Diferencia con el coche de detrás** | la diferencia con el coche que va delante y con el que va detrás |
+| **Marcha (dígito grande)** | la marcha |
+| **Barra de RPM** | las revoluciones, en una barra |
+| **Velocidad (km/h)** | la velocidad |
+| **Combustible %** | el combustible que queda |
+| **Vueltas de combustible restantes** | las vueltas que dura el combustible con el consumo de las vueltas ya dadas |
+| **Banderas (AZUL / AMARILLA)** | banderas azul y amarilla |
+| **Pit limiter (flashing + speed delta)** | una banda que parpadea mientras el limitador de boxes está activado, y tu velocidad frente al límite |
 
-**Paneles de configuración** (debajo de la lista de módulos):
+Junto a cada módulo, el porcentaje fija la opacidad de su ventana y la
+flecha circular le devuelve su tamaño original. **Deseleccionar todos**
+oculta todos los módulos.
 
-* **Radar** — escala (m), umbrales Rojo / Amarillo / Blanco (m) para
-  el coloreado de coches según distancia.
-* **Delta bar** — fondo de escala ± (ms), por defecto ±2000 ms.
-* **RPM** — redline (rpm), por defecto 8000.
-* **G-meter** — fondo de escala (g), por defecto 2.0 g.
-* **Session overlay compact** — muestra la información de sesión
-  en formato condensado.
-* **Borderless / windowed-fullscreen compat** — usa ventanas
-  top-most normales para mejorar la visibilidad del overlay cuando
-  LFS corre en modo ventana o borderless.
+### 10.2. Colocar las ventanas
 
-> **Importante — LFS en pantalla completa exclusiva**: Windows no
-> permite a ningún overlay (el nuestro, RTSS, Discord, Steam, etc.)
-> dibujarse encima de un juego DirectX en *exclusive fullscreen*.
-> Si los overlays no se ven con LFS en pantalla completa, abre
-> `LFS\cfg.txt` y pon `Full screen window 1` (modo borderless
-> nativo de LFS), o usa modo ventana normal. La única vía que
-> sortea esta limitación es el **espejo VR** (ver más abajo),
-> porque SteamVR tiene su propio compositor por encima del swap
-> chain del juego.
+- Arrastra una ventana para moverla y arrastra su esquina inferior
+  derecha para cambiar su tamaño.
+- **Bloquear el overlay (los clics pasan al juego)** hace que las
+  ventanas ignoren el ratón: un clic sobre una de ellas llega al juego y
+  nada se mueve por accidente. Desmárcalo para recolocarlas.
+- Las ventanas nunca le quitan el teclado a LFS.
 
-### 5.7. Espejo VR (SteamVR / OpenVR)
+Aproximadamente un segundo y medio después de que dejen de llegar datos
+(la captura se ha detenido o ha terminado), todas las ventanas se
+atenúan y muestran **SIN DATOS**.
 
-La pestaña Live incluye un grupo **VR** con una sola casilla:
+### 10.3. Ajustes
 
-* **Mirror overlays to VR (SteamVR / OpenVR)** — al activarla, cada
-  módulo de overlay visible se dibuja también como un panel
-  `IVROverlay` fijo en la cabina (anclado en el espacio *seated* de
-  SteamVR), así que los paneles se quedan quietos cuando miras
-  alrededor en vez de seguir tu mirada. El widget Qt es la única
-  fuente de verdad: la ventana de escritorio y el panel VR muestran
-  contenido idéntico. No hay un segundo *look & feel* que configurar.
+- **Radar**: **Escala** es la distancia que abarca el radar. **Rojo**,
+  **Amarillo** y **Blanco** son las distancias a las que un coche toma
+  cada color.
+- **Barra de delta**: **Escala completa (±)** es la diferencia que llena
+  la barra, 2000 ms de entrada.
+- **RPM**: **Línea roja** es donde termina la barra, 8000 rpm de
+  entrada.
+- **G-metro**: **Full scale** es la aceleración en el borde del círculo,
+  2 g de entrada.
+- **Pit limiter**: **Speed limit** es el límite de velocidad de la calle
+  de boxes, 80 km/h de entrada.
+- **Session info**: **Compact layout** deja fuera la clasificación. Un
+  doble clic en la ventana de sesión pasa de un formato al otro.
+- **Display compatibility**: **Borderless / windowed-fullscreen compat**
+  ayuda a que las ventanas sigan viéndose sobre LFS en ventana o en
+  pantalla completa sin bordes. Viene marcado de entrada.
 
-**Por qué VR funciona donde fullscreen exclusivo no**
+### 10.4. LFS a pantalla completa
 
-SteamVR tiene su propio compositor de escena que corre por encima
-de cualquier swap chain DirectX / Vulkan. Subir una textura a
-`IVROverlay` hace que SteamVR la pinte sobre lo que sea que muestre
-el juego en el casco. Esto funciona con LFS en cualquier modo de
-ventana, incluido pantalla completa exclusiva, y con cualquier
-runtime compatible con OpenVR (Valve Index, HTC Vive, Windows Mixed
-Reality vía OpenVR, cascos Oculus vía OpenComposite, Meta Quest con
-Steam Link, etc.).
+Windows no puede dibujar nada encima de un juego que se ejecuta a
+pantalla completa exclusiva, y eso incluye estas ventanas. Si no las ves
+sobre LFS, pon `Full screen window 1` en el `cfg.txt` de LFS (con LFS
+cerrado) o ejecuta LFS en una ventana. El espejo de VR no tiene esta
+limitación.
 
-**Requisitos**
+## 11. Espejo de VR
 
-* SteamVR (u otro runtime compatible con OpenVR) instalado y en
-  ejecución antes de marcar la casilla.
-* El paquete Python `openvr`. Ya empaquetado dentro del instalador
-  de Windows; si ejecutas desde código, instala con
-  `pip install lfs-race-engineer[vr]`.
-* El casco debe estar trackeando (no en standby). Los paneles se
-  colocan a ~1.5 m frente a tu vista centrada; recentra la vista VR
-  una vez (SteamVR o LFS) mirando al frente en la cabina para fijar
-  dónde quedan.
+En el grupo **VR** de la pestaña Overlay, **Mirror overlays to VR
+(SteamVR / OpenVR)** muestra dentro del visor los módulos que tengas
+marcados, como paneles fijos delante del asiento. No se mueven cuando
+giras la cabeza.
 
-**Comportamiento**
+Qué hace falta:
 
-* La casilla es un *no-op* si SteamVR no está corriendo o si falta
-  el módulo `openvr` — vuelve sola a **off** y la etiqueta de estado
-  bajo ella muestra el motivo (p. ej. `VR mirror unavailable: ...`).
-* Con la casilla activa, la etiqueta de estado bajo ella se refresca
-  en vivo e informa del casco conectado, de si LFS controla ahora la
-  escena VR (`LFS scene detected`) y del dispositivo de pantalla que
-  LFS tiene en su `cfg.txt` — así confirmas toda la cadena antes de
-  ponerte el casco.
-* Mientras esté activa, un timer a 30 Hz lee cada módulo de overlay
-  visible, lo renderiza off-screen en un `QImage` transparente, lo
-  convierte a `RGBA8888` y lo sube vía `IVROverlay.SetOverlayRaw`.
-  No hay coste extra de CPU/GPU cuando la casilla está apagada.
-* Ocultar un módulo (desmarcándolo en la lista de módulos) también
-  oculta el overlay VR correspondiente en el siguiente tick.
-* Cerrar la pestaña Live o la app apaga todos los overlays VR
-  limpiamente y libera la sesión OpenVR.
+- SteamVR en marcha antes de marcar la casilla.
+- El visor conectado.
 
-**Disposición por defecto de los paneles**
+Cómo se comporta:
 
-Los overlays quedan a ~1.5 m frente a tu vista recentrada,
-ligeramente por debajo del nivel de los ojos para no tapar el ápice
-de las curvas, y permanecen fijos en esa posición de la cabina
-cuando miras alrededor. Los paneles miden hasta ~40 cm de ancho en
-unidades de mundo. La personalización de pose por módulo
-(mover/escalar paneles individuales dentro del casco) está en la
-hoja de ruta; hoy los valores por defecto están calibrados para
-leerse sin ocultar la traza.
+- Cada panel muestra lo mismo que su ventana en el escritorio. Su lugar
+  en el visor es fijo: a un metro y medio, más o menos, delante del
+  asiento, cada módulo en un sitio propio. La posición, el tamaño y la
+  opacidad que elegiste en el escritorio no se aplican en VR, y los
+  paneles no se pueden mover dentro del visor.
+- Mira al frente en el habitáculo y recentra la vista en SteamVR o en
+  LFS: eso fija dónde quedan los paneles.
+- El texto que hay bajo la casilla dice si el espejo funciona, qué visor
+  está conectado y si LFS es la aplicación que SteamVR está mostrando.
+- Si SteamVR no está en marcha, la casilla se desmarca sola y el texto
+  explica por qué. Si SteamVR se cierra, el espejo se apaga; vuelve a
+  marcar la casilla cuando SteamVR esté otra vez en marcha.
+- Un módulo que desmarques desaparece también del visor.
 
-**Resolución de problemas**
+Si los paneles están en el visor pero muestran **SIN DATOS**, es que
+ninguna captura los está alimentando.
 
-* *La casilla se desmarca sola* — lee la etiqueta de estado. La
-  causa habitual es que SteamVR no está corriendo.
-* *Los paneles están visibles pero en blanco* — el módulo de origen
-  todavía no ha recibido telemetría. Inicia una sesión en LFS o
-  carga una repetición.
-* *La ventana de escritorio también se ve en el monitor* — es
-  intencionado. Ambos destinos comparten el mismo widget Qt; puedes
-  mover la ventana de escritorio fuera de pantalla si solo quieres
-  el panel VR.
+## 12. Los demás paneles
 
-> **Coches soportados en Overlay**: coches propios de LFS y mods
-> verificados (los que tienen ficha en `config/cars.json`,
-> `car_info.bin` empaquetados o footprints en `assets/source/mods/`).
-> Para coches no reconocidos, la captura y el resto de pestañas
-> siguen funcionando, pero los widgets que dependen de datos
-> específicos del vehículo (Fuel %, Fuel laps remaining, escala del
-> indicador de marcha) pueden mostrar valores neutros.
+### 12.1. Mapa del circuito
 
----
+Las vueltas seleccionadas dibujadas sobre la pista, cada una con su
+color, y un punto donde está el cursor de las gráficas. La leyenda que
+hay bajo el mapa nombra lo que se dibuja y, cuando falta algo, dice por
+qué.
 
-## 6. Paneles laterales adicionales
+- La imagen del circuito queda debajo de las vueltas. **Track image** la
+  muestra o la oculta y **Opacity** fija su intensidad. **Calibrate
+  map…** desplaza o escala la imagen si no coincide con las vueltas.
+- Una línea blanca a trazos es la línea de referencia del circuito, con
+  marcas en sus puntos más lentos.
+- Una línea amarilla es la trazada que sigue la IA de LFS con el coche
+  de la vuelta. Necesita la carpeta de LFS (**Herramientas → Configurar
+  LFS…**).
+- La barra que hay bajo el mapa reproduce la primera vuelta de la
+  selección: reproducir y pausar, parar, más lento, más rápido, saltar
+  al principio o al final, y un control deslizante para ir a cualquier
+  momento. El cursor de todas las gráficas la sigue, y las demás vueltas
+  seleccionadas avanzan a su lado como puntos. **Loop** vuelve a empezar
+  al llegar al final.
+- La rueda del ratón acerca y aleja, y al arrastrar se desplaza el mapa.
 
-* **Track map** (izquierda) — línea de carrera promediada de la
-  vuelta activa, marca de inicio/fin, cursor sincronizado con
-  Telemetry, y la **referencia bundled** del circuito en gris si
-  existe (`racing_lines/<TRACK>_racing.csv`).
-* **Elevation** (izquierda) — perfil de altitud z(s) con bandas de
-  peralte y clasificación de superficie del `.smx`.
-* **Race dashboard** (derecha) — panel con los datos de carrera en
-  formato grande: `Position`, `Lap`, `Current lap`, `Last lap`,
-  `Best lap`, `Predicted`, `Δ vs best`, `SPB`, `Avg (stint)`,
-  `Gap ahead`, `Gap behind`, `Fuel`, `Fuel laps left`, `Speed`,
-  `Gear`, y una tabla de **standings** debajo.
+### 12.2. Altimetría
 
----
+La altura de la pista a lo largo de la vuelta, para cada vuelta
+seleccionada, con un punto en el cursor. Unos triángulos naranjas
+señalan los cambios de rasante sin visibilidad.
 
-## 7. Menú Tools
+Con la malla SMX del circuito, el panel añade una banda gris (el terreno
+más bajo y más alto cerca de la pista), una franja coloreada según la
+superficie (asfalto, piano, escapatoria, hierba) y el peralte de la
+calzada. LFS no instala estas mallas: son una descarga aparte de
+lfs.net, que hay que descomprimir en `data\smx` dentro de tu carpeta de
+LFS. La línea de la parte inferior del panel dice qué malla se está
+usando, o que no hay ninguna y dónde se ha buscado.
 
-* **Configure LFS…** — el diálogo descrito en la sección 2 (parchea
-  `cfg.txt` con los ajustes de OutSim/OutGauge).
+### 12.3. Panel de carrera
 
-(La línea de carrera bundled del circuito se carga automáticamente
-desde `racing_lines/<TRACK>_racing.csv` si existe; no hay diálogo
-manual.)
+Los datos en vivo de la captura en un solo panel, sin ventanas
+flotantes:
 
-## 8. Menú File
+- **Cronómetros**: **Posición**, **Vuelta**, **Δ vs mejor**, **Vuelta
+  actual**, **Última vuelta**, **Mejor vuelta**, **Estimada**, **SPB**
+  (la suma de tus mejores sectores) y **Media (stint)**.
+- **Huecos a rivales**: **Hueco delante** y **Hueco detrás**.
+- **Combustible / Conducción**: **Combustible**, **Vueltas de
+  combustible restantes**, **Velocidad** y **Marcha**.
+- **Clasificación de carrera**: la clasificación.
 
-* **Open Workspace…** (<kbd>Ctrl</kbd>+<kbd>O</kbd>) — elige la
-  carpeta donde se guardan/leen los CSV.
-* **Refresh Captures** (<kbd>F5</kbd>) — recarga la lista.
-* **Clear Lap Cache** — borra la cache parquet en disco que acelera
-  las recargas (útil si una vuelta se corrompe o si quieres recalcular
-  los canales derivados).
-* **Import RAF…** — importa un **Replay Analyser File** (`.raf`) de
-  LFS. La aplicación recorre el RAF, lo parte por vueltas (detectando
-  el cruce de meta con el *index distance*) y escribe un CSV por
-  vuelta dentro de `<workspace>/<nombre>_raf_laps/`. Tras la
-  importación los CSV aparecen en **Captures** y se pueden cargar y
-  comparar como cualquier otra vuelta. Es la única vía oficial para
-  analizar la telemetría de otro piloto a partir de su replay
-  (`.mpr`/`.spr`): abre el replay en LFS, pulsa el botón **Analyse**
-  para generar el `.raf`, y luego impórtalo aquí.
-* **Quit** (<kbd>Ctrl</kbd>+<kbd>Q</kbd>) — cierra la aplicación.
+Igual que el overlay, necesita una captura en marcha y se vacía cuando
+dejan de llegar datos.
 
-## 8 bis. Menú Help
+## 13. Los menús
 
-* **Channel guide…** (<kbd>F1</kbd>) — guía de telemetría: qué mide
-  cada canal y cómo interpretarlo.
-* **About** — información de la versión.
+### 13.1. Archivo
 
----
+- **Abrir espacio de trabajo…** (<kbd>Ctrl</kbd>+<kbd>O</kbd>): elige la
+  carpeta de tus capturas.
+- **Refrescar capturas** (<kbd>F5</kbd>): vuelve a leer la carpeta.
+- **Vaciar caché de vueltas**: borra la caché de vueltas e indica cuánto
+  espacio se ha liberado. La caché guarda los canales ya calculados de
+  cada vuelta para que abrirla de nuevo sea rápido; al borrarla no se
+  pierde nada, y la siguiente vez que abras cada vuelta tardará un poco
+  más.
+- **Import RAF…**: importa una vuelta de una repetición de LFS (véase
+  más abajo).
+- **Salir** (<kbd>Ctrl</kbd>+<kbd>Q</kbd>).
 
-## 9. Recomendaciones de uso
+Para analizar una vuelta de una repetición, tuya o de otro piloto:
+reproduce la repetición en LFS y, durante la vuelta anterior a la que te
+interesa, pulsa <kbd>Esc</kbd> y elige «Output lap data». LFS escribe la
+vuelta siguiente, de meta a meta, en `data\raf` dentro de su carpeta.
+**Import RAF…** convierte ese archivo en una vuelta, en una carpeta
+nueva del espacio de trabajo, y aparece en el panel **Capturas** como
+**Importada**. Una ventana muestra el progreso, con un botón **Cancel**.
+Una vuelta así no tiene combustible, temperaturas, testigos del cuadro,
+par en el volante ni deslizamiento de los neumáticos: esos canales
+quedan vacíos.
 
-1. **Configura LFS una sola vez** (Tools → Configure LFS) y activa
-   InSim en el acceso directo con `/insim=29999`.
-2. **Crea una carpeta de workspace** por temporada o por coche, y
-   ábrela con <kbd>Ctrl</kbd>+<kbd>O</kbd>.
-3. En **Capture**, pulsa **Start**, entra a pista en LFS, gira tus
-   vueltas, sal a boxes y pulsa **Stop**.
-4. En **Captures** dock, selecciona tu mejor vuelta y con
-   <kbd>Ctrl</kbd>+clic añade las que quieras comparar. Activa los
-   canales en el panel **Channels** y úsalos en la pestaña
-   **Telemetry**.
-5. Para sesiones de carrera sin grabación, marca **Overlay only** en
-   Capture y deja la pestaña **Overlay** visible junto a LFS.
+### 13.2. Ver
 
----
+Una entrada por panel, para mostrarlo u ocultarlo; **Restablecer
+disposición**; e **Idioma**.
 
-## 10. Solución de problemas rápida
+### 13.3. Herramientas
 
-| Síntoma | Causa probable | Solución |
+- **Configurar LFS…**: el cuadro de diálogo de la sección 2.
+
+### 13.4. Ayuda
+
+- **Guía de canales…** (<kbd>F1</kbd>): qué mide cada canal y cómo
+  interpretarlo.
+- **Manual de usuario…** (<kbd>Mayús</kbd>+<kbd>F1</kbd>): este manual.
+- **Acerca de**: la versión que estás usando.
+
+## 14. Datos del coche
+
+Algunos canales (transferencia de carga, uso de fricción, equilibrio)
+necesitan unos pocos datos del coche: masa con piloto, batalla, anchos
+de vía, altura del centro de gravedad, reparto de pesos, ruedas motrices
+y agarre de los neumáticos. Las gráficas de lo que envía LFS, la
+comparación de vueltas y los sectores no dependen de ellos.
+
+Los datos salen de cuatro sitios, en este orden. Cada uno sustituye solo
+los valores que tiene; el resto sigue viniendo del anterior.
+
+1. La tabla interna de la aplicación, con los 20 coches de LFS. La masa
+   es la publicada en lfs.net más un piloto de 70 kg; la geometría y el
+   agarre son estimaciones.
+2. El archivo que exporta LFS cuando pulsas <kbd>O</kbd> en el garaje,
+   con los datos reales del coche tal como está configurado. La
+   aplicación lo lee de tu carpeta de LFS (**Herramientas → Configurar
+   LFS…**).
+3. Tu propio archivo, `cars.json`, en la carpeta de datos (sección 15),
+   donde escribes los valores que quieras imponer para un coche.
+4. Una calibración, que mide la masa y el reparto de pesos con el coche
+   parado en pista. Se ejecuta desde la línea de comandos
+   (`lfs-telemetry calibrate`) y está descrita en el README del
+   proyecto.
+
+Un coche que ninguna de las fuentes conoce (un mod, por ejemplo) recibe
+los valores de un monoplaza genérico hasta que lo añadas a `cars.json`,
+exportes sus datos desde LFS o lo calibres.
+
+## 15. Dónde están tus datos
+
+Tus capturas están en el espacio de trabajo: `Documentos\LFS Race
+Engineer`, salvo que hayas elegido otra carpeta.
+
+Todo lo demás que la aplicación guarda para ti está en una sola carpeta,
+`%LOCALAPPDATA%\LFS Race Engineer` (pega ese texto en la barra de
+direcciones del explorador de archivos):
+
+| Qué | Dónde, dentro de esa carpeta |
+| --- | --- |
+| ajustes: ventana, idioma, carpeta de LFS, overlay | `settings.ini` |
+| los libros de trabajo que has guardado | `workbooks` |
+| tus datos de coches y calibraciones | `cars.json` |
+| la colocación que diste a la imagen de un circuito | `track_overlays.json` |
+| la caché de vueltas (se puede borrar sin riesgo) | `cache` |
+| el registro | `logs\studio.log` |
+
+Puedes añadir ahí dos carpetas: `tracks`, para una imagen propia de un
+entorno (por ejemplo, `BL.png`), y `racing_lines`, para la tabla de un
+circuito que la aplicación no trae. Las actualizaciones no tocan esa
+carpeta.
+
+Si ocurre algo inesperado, un mensaje indica el archivo de registro.
+Adjúntalo cuando informes de un problema.
+
+## 16. Una forma de trabajar
+
+1. Configura LFS una vez (sección 2) y arráncalo con `/insim=29999`.
+2. Elige un espacio de trabajo para el coche o la temporada
+   (<kbd>Ctrl</kbd>+<kbd>O</kbd>).
+3. En **Captura**, pulsa **Iniciar**, da tus vueltas y pulsa
+   **Detener**.
+4. En **Capturas**, haz clic primero en tu mejor vuelta y añade las que
+   quieras comparar con <kbd>Ctrl</kbd> y un clic.
+5. En **Telemetría**, parte de una plantilla, marca los canales que te
+   interesen y guarda el libro con un nombre tuyo.
+6. Mira **Sectores** para ver dónde está el tiempo y **Stint** para ver
+   cómo ha evolucionado la tanda.
+7. Para una carrera sin grabar, marca **Solo overlay (sin grabar CSV)**
+   antes de **Iniciar** y elige tus módulos en **Overlay**.
+
+## 17. Cuando algo no funciona
+
+| Qué ves | Por qué | Qué hacer |
 | --- | --- | --- |
-| LED de Capture sigue gris/ámbar | InSim no está activo en LFS | En LFS, pulsa <kbd>T</kbd> y escribe `/insim 29999`, o reinicia LFS con `/insim=29999`. |
-| No hay temperaturas/cargas por rueda | LFS está en `OutSim Mode 1` (modo legacy de 64 B) | Vuelve a Tools → Configure LFS y aplica el patch (deja `OutSim Mode 2` y `OutSim Opts 1ff`). |
-| Patch dice "LFS folder inválido" | La carpeta no contiene `LFS.exe` | Usa **Browse…** y elige la carpeta correcta. |
-| El Overlay no muestra fuel range / desgaste | Coche no incluido en la lista de soportados | Captura normalmente; los demás paneles funcionan. Para añadirlo manualmente, ejecuta la calibración (uso avanzado). |
-| LFS sobrescribió mis cambios | LFS estaba abierto al patchear | Cierra LFS y vuelve a aplicar Tools → Configure LFS. |
-| Quiero el `cfg.txt` original | El patch dejó `cfg.txt.bak` | Renómbralo a `cfg.txt` con LFS cerrado. |
-| **Start** se queda parado al instante o salta *"Access/Permission denied"* al grabar | El workspace está en una carpeta sin permisos de escritura para tu usuario (Program Files, Windows, unidad de red protegida…) | **File → Open Workspace…** y elige una carpeta donde tengas permisos, por ejemplo dentro de `Documentos` o `Escritorio`. |
+| La luz se queda en ámbar | InSim no está activado en LFS, o el puerto es otro | En LFS pulsa <kbd>T</kbd> y escribe `/insim 29999`. Comprueba **Puerto InSim**. |
+| La luz está verde pero no se graba nada | El coche aún no se ha movido, o LFS no está enviando OutSim y OutGauge | Arranca. Si sigue sin grabar, repite **Herramientas → Configurar LFS…** con LFS cerrado y lee el **Registro**. |
+| La captura termina enseguida con un error sobre un puerto | Otra captura, u otro programa, está usando el puerto | Cierra el otro programa, o cambia el puerto aquí y en LFS. |
+| Una vuelta no tiene canales de rueda y no se puede dibujar por distancia | LFS está enviando su paquete básico de OutSim | Repite **Herramientas → Configurar LFS…**: pone `OutSim Opts 1ff`. |
+| **Configurar LFS…** dice que LFS está abierto | LFS reescribe `cfg.txt` al salir | Cierra LFS y pulsa el botón otra vez. |
+| **Configurar LFS…** no acepta la carpeta | No contiene `LFS.exe` ni `cfg.txt` | Elige la carpeta correcta con **Examinar…**. Si LFS no se ha abierto nunca, ábrelo una vez. |
+| Quieres recuperar el `cfg.txt` anterior | El cuadro de diálogo lo guardó como `cfg.txt.bak` | Con LFS cerrado, cámbiale el nombre a `cfg.txt`. |
+| **Iniciar** falla enseguida | El espacio de trabajo es una carpeta en la que no puedes escribir | Elige otra con **Archivo → Abrir espacio de trabajo…**. |
+| Las ventanas del overlay no se ven sobre LFS | LFS se ejecuta a pantalla completa exclusiva | Consulta la sección 10.4. |
+| El overlay muestra **SIN DATOS** | No hay ninguna captura en marcha | Inicia una captura en la pestaña **Captura**. |
+| El mapa no tiene imagen o no tiene línea de referencia | El circuito no es uno de los que trae la aplicación | Las vueltas se dibujan igualmente. Puedes añadir tu propia imagen (sección 15). |
+| La altimetría dice que el terreno está desactivado | Las mallas SMX no están en tu carpeta de LFS | Consulta la sección 12.2. |
+| La transferencia de carga o el uso de fricción no cuadran en un mod | La aplicación no conoce el coche | Consulta la sección 14. |
+
+## 18. Limitaciones que conviene conocer
+
+- La conexión con LFS y el espejo de VR se prueban con sustitutos de LFS
+  y de SteamVR, no con todas las versiones del juego ni con todos los
+  visores. Si algo no coincide con lo que ves en LFS, comunícalo
+  adjuntando el registro.
+- La lectura del archivo de datos del coche que exporta LFS no se ha
+  comprobado con un archivo generado por un LFS real.
+- La línea de referencia y la velocidad objetivo son orientativas: la
+  línea es la que sigue la IA de LFS y la velocidad es la máxima que
+  permitirían los neumáticos, no una simulación de la vuelta.
+- Las imágenes de los circuitos proceden del mapa del propio LFS y se
+  incluyen a la espera del permiso de sus desarrolladores.

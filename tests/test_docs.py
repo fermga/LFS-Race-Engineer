@@ -1,7 +1,12 @@
-"""The README says what the program does (CON-02).
+"""The documentation says what the program does (CON-02, CON-04).
 
-``README.md`` and ``CONTRIBUTING.md`` are read here and checked against
-the code:
+Five documents are read here and checked against the code:
+
+* ``README.md`` and ``CONTRIBUTING.md``;
+* the user manual in English and Spanish (shown by *Help → User manual…*);
+* the README of the ``studio`` package.
+
+What is checked:
 
 * every relative link points at a file that exists, and every link inside
   a document at one of its headings;
@@ -9,21 +14,30 @@ the code:
 * the option tables of the README are the ones the parser prints, every
   command line in it is accepted by the parser, and its table of scripts
   lists the files that exist;
-* the folders, files, exit codes, ``cfg.txt`` entries and car data the
-  README gives are the ones of the program.
+* both manuals have the same sections, name every menu entry, tab, panel
+  and shortcut of the window (which is built here, off-screen, once in
+  each language), and name no key or interface text the window does not
+  have;
+* the modules and names the Studio README gives exist.
 
 The option tables are generated. After changing an option or its help,
 rewrite them with::
 
     python -m tests.test_docs
 
-The generated tables of the README sit between ``<!-- BEGIN name -->``
-and ``<!-- END name -->``.
+Conventions the documents follow, which the checks rely on:
+
+* in the manuals **bold** is only used for text that is on screen, and a
+  key is written ``<kbd>Key</kbd>``;
+* the generated tables of the README sit between ``<!-- BEGIN name -->``
+  and ``<!-- END name -->``.
 """
 
 from __future__ import annotations
 
+import ast
 import contextlib
+import importlib
 import json
 import re
 import runpy
@@ -43,11 +57,15 @@ SRC = REPO / "src" / "lfs_telemetry"
 
 README = REPO / "README.md"
 CONTRIBUTING = REPO / "CONTRIBUTING.md"
+MANUAL_EN = SRC / "data" / "docs" / "MANUAL.en.md"
+MANUAL_ES = SRC / "data" / "docs" / "MANUAL.es.md"
+STUDIO_README = SRC / "studio" / "README.md"
 
 #: Every document checked here.
-DOCUMENTS = (README, CONTRIBUTING)
+DOCUMENTS = (README, CONTRIBUTING, MANUAL_EN, MANUAL_ES, STUDIO_README)
 #: The ones for people who use the program: they name the same folders and files.
-USER_DOCUMENTS = (README,)
+USER_DOCUMENTS = (README, MANUAL_EN, MANUAL_ES)
+MANUALS = {"en": MANUAL_EN, "es": MANUAL_ES}
 
 #: Names of things that existed once and that a document must not bring
 #: back: the old chart dock, removed functions and options, folders and
@@ -470,7 +488,7 @@ def test_a_script_with_options_explains_them(name: str, monkeypatch, capsys):
 
 
 # ---------------------------------------------------------------------------
-# README: folders, files and car data
+# README and manuals: folders, files and car data
 # ---------------------------------------------------------------------------
 
 
@@ -539,6 +557,424 @@ def test_the_car_data_of_the_readme_is_what_the_program_reads(tmp_path: Path):
     )
     assert f"{len(observables.STOCK_KERB_MASS_KG)} cars" in section
     assert f"{observables.DRIVER_MASS_KG:.0f} kg" in section
+
+
+# ---------------------------------------------------------------------------
+# The manuals: same sections, and nothing the window does not have
+# ---------------------------------------------------------------------------
+
+#: Keys a manual may name that are not shortcuts of the window: keys of
+#: LFS itself, and the modifiers of a multiple selection.
+OTHER_KEYS = {"T", "O", "Esc", "Ctrl", "Shift"}
+#: How the Spanish manual writes the names of keys.
+KEY_NAMES_ES = {"Mayús": "Shift"}
+
+
+def test_both_manuals_have_the_same_sections():
+    english, spanish = headings(MANUAL_EN), headings(MANUAL_ES)
+    assert [level for level, _ in english] == [level for level, _ in spanish]
+
+    def numbers(found: list[tuple[int, str]]) -> list[str]:
+        return [m.group(0) if (m := re.match(r"[\d.]+", title)) else "" for _level, title in found]
+
+    assert numbers(english) == numbers(spanish)
+    # The same tables and lists too: a section translated without one is not the same section.
+    for pattern in (r"^\|", r"^\s*[-*] ", r"^\s*\d+\. "):
+        count = [len(re.findall(pattern, _text(p), flags=re.MULTILINE)) for p in MANUALS.values()]
+        assert count[0] == count[1], f"lines matching {pattern!r}: {count}"
+    assert len(fenced_blocks(MANUAL_EN)) == len(fenced_blocks(MANUAL_ES))
+
+
+def _tidy(text: str) -> str:
+    """An interface text as a manual writes it: no mnemonic, colon or dots."""
+    text = text.replace("&", "")
+    text = re.sub(r"^(\{[^}]*\}\s*)+", "", text)  # "{lap} (partial)" is written "(partial)"
+    if "{" in text:  # "Laps recorded: {n}" is written "Laps recorded"
+        text = text.split("{", 1)[0]
+    return " ".join(text.split()).strip(" :….")
+
+
+def bold_texts(path: Path) -> set[str]:
+    """What a manual writes in bold: the texts it says are on screen."""
+    found = set()
+    for span in re.findall(r"\*\*([^*]+)\*\*", prose(path)):
+        for part in span.split("→"):
+            found.add(_tidy(part))
+    return found - {""}
+
+
+def keys_named(path: Path) -> set[str]:
+    """The keys and key combinations of a document, as ``Ctrl+O``."""
+    key = r"<kbd>([^<]+)</kbd>"
+    found = set()
+    for match in re.finditer(rf"{key}(?:\+{key})*", prose(path)):
+        names = re.findall(key, match.group(0))
+        found.add("+".join(KEY_NAMES_ES.get(name, name) for name in names))
+    return found
+
+
+@cache
+def _interface_literals() -> frozenset[str]:
+    """Every text literal of the sources the window is made of."""
+    found: set[str] = set()
+    sources = [*sorted((SRC / "studio").rglob("*.py")), SRC / "lfs_config.py"]
+    for source in sources:
+        for node in ast.walk(ast.parse(source.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                found.add(node.value)
+    return frozenset(found)
+
+
+@cache
+def _group_names(language: str) -> dict[str, str]:
+    """The name of each channel group in ``language``, as the channel registry gives it."""
+    from lfs_telemetry.telemetry.channels import channels_by_group
+
+    return {
+        group: infos[0].localized(language=language).group
+        for group, infos in channels_by_group().items()
+    }
+
+
+def shown(text: str, language: str) -> str:
+    """A text of the sources as the interface shows it in ``language``.
+
+    The Spanish dictionary of the Studio decides; the name of a channel
+    group that is not in it comes from the channel registry, which has
+    its own Spanish tables. Anything else is shown as it is written.
+    """
+    from lfs_telemetry.studio import i18n
+
+    translations = i18n._DICTS.get(language, {})
+    if text in translations:
+        return translations[text]
+    return _group_names(language).get(text, text)
+
+
+def interface_texts(language: str) -> set[str]:
+    """The texts the interface can show in ``language``, as a manual writes them."""
+    pytest.importorskip("PySide6")
+    return {_tidy(shown(text, language)) for text in _interface_literals()}
+
+
+@pytest.fixture
+def window_in(tmp_path: Path):
+    """Build the main window in a given language; the language is put back."""
+    pytest.importorskip("PySide6")
+    pytest.importorskip("pyqtgraph")
+    from lfs_telemetry.lfs_paths import settings
+    from lfs_telemetry.studio import i18n
+    from lfs_telemetry.studio.app import create_app
+    from lfs_telemetry.studio.main_window import MainWindow
+
+    app = create_app([sys.argv[0]])
+    windows = []
+
+    def build(language: str):
+        i18n.set_language(language)
+        i18n.install_translator(app)
+        workspace = tmp_path / language
+        workspace.mkdir()
+        window = MainWindow(workspace)
+        windows.append(window)
+        return window
+
+    yield build
+    for window in windows:
+        window.close()
+    settings().remove(i18n._SETTINGS_KEY)
+    i18n.install_translator(app)
+
+
+def _menu_texts(window) -> list[str]:
+    """The text of every menu and menu entry of the window."""
+    found: list[str] = []
+
+    def walk(menu) -> None:
+        for action in menu.actions():
+            if action.isSeparator():
+                continue
+            found.append(action.text())
+            if action.menu() is not None:
+                walk(action.menu())
+
+    walk(window.menuBar())
+    return found
+
+
+def _shortcuts(window) -> set[str]:
+    from PySide6.QtGui import QAction, QKeySequence, QShortcut
+
+    portable = QKeySequence.SequenceFormat.PortableText
+    found = {a.shortcut().toString(portable) for a in window.findChildren(QAction)}
+    found |= {s.key().toString(portable) for s in window.findChildren(QShortcut)}
+    return found - {""}
+
+
+def _template_names(window) -> list[str]:
+    """The workbook templates, as the Templates button of the window lists them."""
+    from PySide6.QtWidgets import QToolButton
+
+    # A toolbar that does not fit adds a button with a menu of its own: it has no text.
+    buttons = [b for b in window.findChildren(QToolButton) if b.menu() is not None and b.text()]
+    assert len(buttons) == 1, "the Templates button is the one named button with a menu"
+    return [action.text() for action in buttons[0].menu().actions()]
+
+
+def window_texts(window) -> set[str]:
+    """Every text the window has on it, as a manual writes them.
+
+    Menus, buttons, check boxes, group titles, labels, lists, tabs, panel
+    titles and column titles: what a text of the sources looks like once
+    the window has put it on screen, in the language it was built in.
+    """
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QAction
+    from PySide6.QtWidgets import (
+        QAbstractButton,
+        QComboBox,
+        QDockWidget,
+        QGroupBox,
+        QHeaderView,
+        QLabel,
+        QTabBar,
+    )
+
+    found = [action.text() for action in window.findChildren(QAction)]
+    found += [button.text() for button in window.findChildren(QAbstractButton)]
+    found += [box.title() for box in window.findChildren(QGroupBox)]
+    found += [label.text() for label in window.findChildren(QLabel)]
+    found += [dock.windowTitle() for dock in window.findChildren(QDockWidget)]
+    for combo in window.findChildren(QComboBox):
+        found += [combo.itemText(i) for i in range(combo.count())]
+    for bar in window.findChildren(QTabBar):
+        found += [bar.tabText(i) for i in range(bar.count())]
+    for header in window.findChildren(QHeaderView):
+        model = header.model()
+        if model is not None and header.orientation() == Qt.Orientation.Horizontal:
+            found += [str(model.headerData(i, header.orientation())) for i in range(header.count())]
+    return {_tidy(text) for text in found} - {""}
+
+
+@pytest.mark.parametrize("language", sorted(MANUALS))
+def test_a_manual_names_the_menus_tabs_panels_and_keys_of_the_window(language: str, window_in):
+    from PySide6.QtWidgets import QDockWidget
+
+    window = window_in(language)
+    manual = MANUALS[language]
+    written = bold_texts(manual)
+
+    tabs = window.centralWidget()
+    on_screen = _menu_texts(window)
+    on_screen += [tabs.tabText(i) for i in range(tabs.count())]
+    on_screen += [dock.windowTitle() for dock in window.findChildren(QDockWidget)]
+    on_screen += _template_names(window)
+    missing = sorted({text for text in on_screen if _tidy(text) not in written})
+    assert not missing, f"{_doc_id(manual)} does not name (in bold) {missing}"
+
+    shortcuts = _shortcuts(window)
+    keys = keys_named(manual)
+    assert shortcuts <= keys, f"{_doc_id(manual)} leaves out {sorted(shortcuts - keys)}"
+    unknown = sorted(keys - shortcuts - OTHER_KEYS)
+    assert not unknown, f"{_doc_id(manual)} names keys the window does not have: {unknown}"
+
+
+@pytest.mark.parametrize("language", sorted(MANUALS))
+def test_what_a_manual_writes_in_bold_is_on_screen(language: str, window_in):
+    """Every interface text a manual names exists, in the language of the manual.
+
+    It is either on the window as it opens, or a text of the sources as
+    the dictionary of that language shows it (what a dialog, a message or
+    an overlay module says). A text that was renamed or translated since
+    makes this fail and names the text, which is how the manual keeps up
+    with the interface.
+    """
+    manual = MANUALS[language]
+    known = window_texts(window_in(language)) | interface_texts(language)
+    unknown = sorted(bold_texts(manual) - known)
+    assert not unknown, (
+        f"{_doc_id(manual)} writes in bold texts the interface does not show in "
+        f"{language!r}: {unknown}. Bold is for what is on screen; use the text as "
+        "the application shows it."
+    )
+
+
+@pytest.mark.parametrize("language", sorted(MANUALS))
+def test_a_manual_is_shown_whole_by_the_application(language: str):
+    """Qt's Markdown reader, which the manual window uses, takes the whole file."""
+    pytest.importorskip("PySide6")
+    from PySide6.QtGui import QTextDocument
+
+    from lfs_telemetry.studio.app import create_app
+
+    create_app([sys.argv[0]])
+    document = QTextDocument()
+    document.setMarkdown(_text(MANUALS[language]))
+    shown = document.toPlainText()
+    for leftover in ("**", "<kbd>", "```", "<!--"):
+        assert leftover not in shown, f"{leftover!r} is shown as text"
+    for _level, title in headings(MANUALS[language]):
+        assert title in shown
+    assert len(shown) > 0.8 * len(prose(MANUALS[language]))
+
+
+def test_the_numbers_the_manuals_give_are_the_ones_of_the_program():
+    """Counts and defaults written out in the manuals, where they can be checked."""
+    pytest.importorskip("PySide6")
+    from lfs_telemetry.studio.workbooks import MAX_CHANNELS_PER_COMPONENT, builtin_template_names
+    from lfs_telemetry.telemetry.damper_histogram import DEFAULT_LOW_SPEED_MPS
+
+    words = {7: ("seven", "siete"), 8: ("eight", "ocho")}
+    for index, manual in enumerate(MANUALS.values()):
+        text = " ".join(_text(manual).split())
+        assert words[len(builtin_template_names())][index] in text
+        assert words[MAX_CHANNELS_PER_COMPONENT][index] in text
+        assert f"{DEFAULT_LOW_SPEED_MPS * 1000:.0f} mm/s" in text
+        for port in _default_ports():
+            assert str(port) in text
+
+
+def test_the_manuals_are_the_ones_the_application_opens():
+    for language, manual in MANUALS.items():
+        opened = app_paths.manual_doc_path(language, spanish_code="es")
+        assert opened is not None and opened.name == manual.name
+        assert opened.read_bytes() == manual.read_bytes()
+
+
+# ---------------------------------------------------------------------------
+# The Studio README: the names in it exist
+# ---------------------------------------------------------------------------
+
+#: Endings that make a dotted word a file name, not a Python name.
+_FILE_ENDINGS = {
+    "py", "md", "txt", "json", "ini", "csv", "exe", "log", "toml", "yml", "ps1",
+    "iss", "spec", "bin", "bak", "raf", "pth", "knw", "smx", "pin", "webp", "png",
+}  # fmt: skip
+
+#: Where a dotted name of each document is looked up, most specific first.
+_NAME_ROOTS = {
+    STUDIO_README: ("lfs_telemetry.studio", "lfs_telemetry", ""),
+}
+
+#: Names the documents use for an object of a class: ``lap.enriched``.
+_OBJECTS = {
+    "lap": "lfs_telemetry.telemetry.lap.LapTelemetry",
+    "lap.axis": "lfs_telemetry.telemetry.lap_position.LapAxis",
+    "lap.facts": "lfs_telemetry.telemetry.lap.LapFacts",
+    "sample": "lfs_telemetry.telemetry.live.TelemetrySample",
+    "MainWindow": "lfs_telemetry.studio.main_window.MainWindow",
+    "SignalBus": "lfs_telemetry.studio.signals.SignalBus",
+    "LapLoader": "lfs_telemetry.studio.models.lap_loader.LapLoader",
+    "WorkspaceState": "lfs_telemetry.app.state.WorkspaceState",
+    "CaptureRunner": "lfs_telemetry.app.capture_runner.CaptureRunner",
+    "MultiChannelChart": "lfs_telemetry.studio.charts.MultiChannelChart",
+    "LapTelemetry": "lfs_telemetry.telemetry.lap.LapTelemetry",
+    "StintTelemetry": "lfs_telemetry.telemetry.stint.StintTelemetry",
+}
+
+
+def _has(owner: object, name: str) -> bool:
+    if hasattr(owner, name):
+        return True
+    return name in getattr(owner, "__dataclass_fields__", {})
+
+
+_MISSING = object()
+
+
+def _follow(owner: object, names: list[str]) -> object:
+    """``owner.a.b`` for ``names == ["a", "b"]``, or :data:`_MISSING`."""
+    for name in names:
+        if not _has(owner, name):
+            return _MISSING
+        # A dataclass field without a default exists but has no class attribute.
+        owner = getattr(owner, name, None)
+    return owner
+
+
+def _import_dotted(name: str) -> object:
+    """The object a full dotted name stands for, or :data:`_MISSING`."""
+    parts = name.split(".")
+    for cut in range(len(parts), 0, -1):
+        try:
+            owner: object = importlib.import_module(".".join(parts[:cut]))
+        except ImportError:
+            continue
+        return _follow(owner, parts[cut:])
+    return _MISSING
+
+
+def _name_exists(name: str, roots: tuple[str, ...]) -> bool:
+    parts = name.split(".")
+    for cut in range(len(parts) - 1, 0, -1):  # ``lap.axis.position_m``: an object's attribute
+        target = _OBJECTS.get(".".join(parts[:cut]))
+        if target is not None:
+            owner = _import_dotted(target)
+            return owner is not _MISSING and _has(owner, parts[cut])
+    return any(_import_dotted(f"{root}.{name}" if root else name) is not _MISSING for root in roots)
+
+
+def _code_words(path: Path) -> list[str]:
+    """The words a document writes as code, without call brackets."""
+    return [word.split("(", 1)[0] for word in re.findall(r"`([^`\n]+)`", prose(path))]
+
+
+@pytest.mark.parametrize("path", sorted(_NAME_ROOTS), ids=_doc_id)
+def test_python_names_in_a_package_readme_exist(path: Path):
+    if path == STUDIO_README:
+        pytest.importorskip("PySide6")
+        pytest.importorskip("pyqtgraph")
+    unknown = []
+    for word in _code_words(path):
+        if not re.fullmatch(r"[A-Za-z_]\w*(\.[A-Za-z_]\w*)+", word):
+            continue
+        if word.rsplit(".", 1)[1] in _FILE_ENDINGS:
+            continue
+        if not _name_exists(word, _NAME_ROOTS[path]):
+            unknown.append(word)
+    assert not unknown, (
+        f"{_doc_id(path)} names things the code does not have: {sorted(set(unknown))}"
+    )
+
+
+@pytest.mark.parametrize("path", sorted(_NAME_ROOTS), ids=_doc_id)
+def test_files_named_in_a_package_readme_exist(path: Path):
+    package = path.parent
+    missing = []
+    for word in _code_words(path):
+        if " " in word or not re.search(r"(\.py|/)$", word):
+            continue
+        if "/" in word:  # a path: from this package, from src or from the repository
+            places = (package, SRC.parent, REPO)
+            if not any((place / word).exists() for place in places):
+                missing.append(word)
+        elif not (list(package.rglob(word)) or list((REPO / "tests").rglob(word))):
+            missing.append(word)  # a bare file name: somewhere in the package or the tests
+    assert not missing, f"{_doc_id(path)} names files that do not exist: {sorted(set(missing))}"
+
+
+def test_the_studio_readme_lists_every_tab_panel_and_signal():
+    pytest.importorskip("PySide6")
+    pytest.importorskip("pyqtgraph")
+    from lfs_telemetry.studio import signals, widgets
+
+    text = _text(STUDIO_README)
+    for module in ("captures_dock", "channels_dock", "track_map_dock", "track_elevation_dock",
+                   "race_dashboard_dock", "workbook_tab", "dampers_tab", "sectors_tab",
+                   "stint_tab", "capture_tab", "live_tab"):  # fmt: skip
+        assert f"widgets/{module}.py" in text
+        assert (SRC / "studio" / "widgets" / f"{module}.py").is_file()
+    for name in widgets.__all__:
+        if name.endswith("Tab"):
+            assert f"`{name}`" in text
+    bus = [
+        name for name, value in vars(signals.SignalBus).items() if type(value).__name__ == "Signal"
+    ]
+    undocumented = [name for name in bus if name not in text and name != "setup_overrides_changed"]
+    assert not undocumented, f"the Studio README does not explain the signals {undocumented}"
+    modules = sorted(p.name for p in (SRC / "studio" / "widgets" / "live_modules").glob("*.py"))
+    for name in modules:
+        assert name in text or name == "__init__.py", f"overlay module file {name} is not described"
 
 
 if __name__ == "__main__":  # python -m tests.test_docs
