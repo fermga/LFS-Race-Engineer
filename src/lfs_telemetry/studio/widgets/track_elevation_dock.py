@@ -109,7 +109,7 @@ from ..theme import (
     TEXT_COLOR,
 )
 from ._background import BackgroundJobs
-from ._plot_items import CursorDot
+from ._plot_items import CursorDot, round_length
 
 _LOG = logging.getLogger(__name__)
 
@@ -582,6 +582,8 @@ class TrackElevationDock(QWidget):
 
     def _on_zoomed_by_user(self, *_args) -> None:
         self._user_zoomed = True
+        # Zoomed in, the marks of the height axis follow the zoom.
+        self._plot.getAxis("left").setTickSpacing()
 
     def _on_plot_clicked(self, event) -> None:
         """A double click shows the whole profile again."""
@@ -729,6 +731,10 @@ class TrackElevationDock(QWidget):
         if not force and wanted == self._fitted_range:
             return
         self._fitted_range = wanted
+        # A few round heights, each with its line: not a line every half metre.
+        step = round_length((high - low) / 4.0)
+        if step > 0.0:
+            self._plot.getAxis("left").setTickSpacing(major=step, minor=step)
         self._profile.setFillLevel(low)
         self._place_surface_strip_at(low, span)
         view_box = self._plot.getViewBox()

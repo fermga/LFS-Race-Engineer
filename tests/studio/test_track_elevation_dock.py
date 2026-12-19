@@ -224,7 +224,13 @@ def test_height_axis_is_in_metres_on_the_range_the_display_rules_give(scene, qap
     assert y0 == pytest.approx(low)
     # The finish line is named above the profile: a tenth of headroom for it.
     assert y1 == pytest.approx(high + 0.1 * (high - low))
-    assert "[m]" in dock._plot.getAxis("left").labelText
+    left = dock._plot.getAxis("left")
+    assert "[m]" in left.labelText
+    # A mark every 2 m and a line at each: not a line every half metre.
+    assert left.tickSpacing(y0, y1, 400.0) == [(2.0, 0), (2.0, 0)]
+    # Zoomed in by the user, the marks follow the zoom again.
+    dock._on_zoomed_by_user()
+    assert left.tickSpacing(0.0, 1.0, 400.0)[0][0] < 1.0
     # No banking to read: no axis for it.
     assert not dock._banking_axis.isVisible() and dock._banking_item is None
 

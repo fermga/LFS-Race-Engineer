@@ -466,6 +466,10 @@ class TrackMapDock(QWidget):
             tr("The lap that is painted. The other selected laps are the thin lines under it.")
         )
         self._lap_combo.activated.connect(self._on_painted_lap_chosen)
+        # An entry that cannot be drawn says why in its own text: the lists
+        # take the width of what they hold now, not of what they first held.
+        for combo in (self._colour_combo, self._lap_combo):
+            combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         self._lap_label.hide()
         self._lap_combo.hide()
         self._lap_entries: list[tuple[Path, str, bool]] = []

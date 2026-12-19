@@ -275,8 +275,12 @@ class _CornerPanel(QGraphicsItem):
         painter.drawRoundedRect(self.boundingRect().adjusted(0.5, 0.5, -0.5, -0.5), 4.0, 4.0)
 
 
-def _round_length(at_most_m: float) -> float:
-    """The longest of 1, 2 or 5 times a power of ten that is not above ``at_most_m``."""
+def round_length(at_most_m: float) -> float:
+    """The longest of 1, 2 or 5 times a power of ten that is not above ``at_most_m``.
+
+    The length of a scale bar, or the step between the marks of an axis. 0
+    when there is no such length (``at_most_m`` is not a positive number).
+    """
     if not at_most_m > 0.0 or not np.isfinite(at_most_m):
         return 0.0
     power = 10.0 ** np.floor(np.log10(at_most_m))
@@ -308,7 +312,7 @@ class MapScaleBar(_CornerPanel):
 
     def set_scale(self, metres_per_pixel: float) -> None:
         """Pick the round length that fits for a view of that scale, and show it."""
-        length = _round_length(self.MAX_BAR_PX * metres_per_pixel)
+        length = round_length(self.MAX_BAR_PX * metres_per_pixel)
         if length <= 0.0:
             self.hide()
             return
@@ -455,4 +459,5 @@ __all__ = [
     "MapScaleBar",
     "TrackOutlineItem",
     "TrackPictureItem",
+    "round_length",
 ]
