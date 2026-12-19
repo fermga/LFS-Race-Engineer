@@ -58,6 +58,8 @@ async def test_the_listener_gets_the_ports_and_asks_for_traffic(tmp_path, monkey
         bind_host="0.0.0.0",
         insim_port=30000,
         insim_admin="secret",
+        # Crew Chief on its usual port and a dashboard on another machine.
+        forward_outsim=[("127.0.0.1", 30000), ("10.0.0.2", 31000)],
     )
 
     assert await _cmd_capture(args) == 0
@@ -73,6 +75,8 @@ async def test_the_listener_gets_the_ports_and_asks_for_traffic(tmp_path, monkey
         "insim_connect_retry_interval_s": 0.0,
         "insim_request_mci": True,
         "insim_mci_interval_ms": 100,
+        "forward_outsim": [("127.0.0.1", 30000), ("10.0.0.2", 31000)],
+        "forward_outgauge": (),  # not asked for
     }
     assert created.entered and created.exited
 

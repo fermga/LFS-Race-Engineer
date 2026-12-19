@@ -30,7 +30,7 @@ import socket
 import sys
 import time
 from collections import deque
-from collections.abc import AsyncIterator, Coroutine
+from collections.abc import AsyncIterator, Coroutine, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -583,6 +583,15 @@ class LiveTelemetry:
     after a reconnection). A lost InSim connection is not such a failure:
     the client reconnects and ``race_context.connected`` tells the state.
 
+    ``forward_outsim`` and ``forward_outgauge`` are ``(host, port)``
+    addresses that get a copy of every datagram of that stream, byte for
+    byte and whatever the capture makes of it. LFS sends each stream to one
+    port only, so this is how another program (Crew Chief, which asks for
+    the same OutSim port and options as this capture; a dashboard; a motion
+    rig) gets the telemetry while the capture runs. With a forward the
+    copies go out from the moment the ports are bound, also while the
+    capture still waits for InSim.
+
     Whatever keeps samples from being produced is logged as a warning, at
     most every 10 s: datagrams of a size that cannot be decoded
     (``ignored_datagrams``), datagrams that arrive without ever pairing
@@ -605,6 +614,8 @@ class LiveTelemetry:
         insim_request_mci: bool = False,
         insim_mci_interval_ms: int = 100,
         insim_connect_retry_interval_s: float = 0.0,
+        forward_outsim: Sequence[tuple[str, int]] = (),
+        forward_outgauge: Sequence[tuple[str, int]] = (),
     ) -> None:
         self.outsim_opts = int(outsim_opts)
         if self.outsim_opts and not (self.outsim_opts & OSO_TIME and self.outsim_opts & OSO_MAIN):
@@ -627,6 +638,17 @@ class LiveTelemetry:
         self.insim_connect_retry_interval_s = float(insim_connect_retry_interval_s)
         # Datagrams that could not be used, per stream, since start().
         self.ignored_datagrams: dict[str, int] = {"OutSim": 0, "OutGauge": 0}
+        # Where a copy of every datagram goes, per stream, and how many went.
+        self._forward: dict[str, list[tuple[str, int]]] = {
+            "OutSim": [(str(host), int(port)) for host, port in forward_outsim],
+            "OutGauge": [(str(host), int(port)) for host, port in forward_outgauge],
+        }
+        self.forwarded_datagrams: dict[str, int] = {"OutSim": 0, "OutGauge": 0}
+        self._forward_sock: socket.socket | None = None
+        self._forward_failing = False
+        # Datagrams become samples; false while they are only passed on (a
+        # capture with a forward that still waits for InSim).
+        self._accepting = True
         # ``None`` in the queue wakes a consumer up to tell it of a failure.
         self._queue: asyncio.Queue[TelemetrySample | None] = asyncio.Queue(queue_size)
         self._buffer = _PendingByTime(window_ms=join_window_ms)
@@ -690,6 +712,13 @@ class LiveTelemetry:
             self.outsim_port,
             self.outgauge_port,
         )
+        forwarding = self._open_forward()
+        if forwarding:
+            # Pass the datagrams on from now: the program at the other end
+            # must not wait for this capture's InSim connection.
+            self._accepting = False
+            self._spawn(self._read_outsim(outsim_sock), "OutSim reader")
+            self._spawn(self._read_outgauge(outgauge_sock), "OutGauge reader")
         if self.insim_host is not None:
             self._insim = InSimClient(
                 host=self.insim_host,
@@ -701,13 +730,18 @@ class LiveTelemetry:
                 connect_retry_interval_s=self.insim_connect_retry_interval_s,
             )
             await self._insim.start()
-        stale = _drain(outsim_sock) + _drain(outgauge_sock)
-        if stale:
-            _LOG.info("[udp] discarded %d datagram(s) received before the capture started", stale)
+        if not forwarding:
+            stale = _drain(outsim_sock) + _drain(outgauge_sock)
+            if stale:
+                _LOG.info(
+                    "[udp] discarded %d datagram(s) received before the capture started", stale
+                )
         self._buffer.clear()
         self._started_t = time.monotonic()
-        self._spawn(self._read_outsim(outsim_sock), "OutSim reader")
-        self._spawn(self._read_outgauge(outgauge_sock), "OutGauge reader")
+        self._accepting = True
+        if not forwarding:
+            self._spawn(self._read_outsim(outsim_sock), "OutSim reader")
+            self._spawn(self._read_outgauge(outgauge_sock), "OutGauge reader")
         self._spawn(self._watch_silence(), "silence watchdog")
         if self._insim is not None:
             self._spawn(self._insim.wait_closed(), "InSim client")
@@ -722,6 +756,7 @@ class LiveTelemetry:
         sockets, self._sockets = self._sockets, []
         for sock in sockets:
             sock.close()
+        self._forward_sock = None
         insim, self._insim = self._insim, None
         if insim is not None:
             await insim.stop()
@@ -786,6 +821,9 @@ class LiveTelemetry:
         loop = asyncio.get_running_loop()
         while True:
             data = await loop.sock_recv(sock, _RECV_SIZE)
+            self._pass_on("OutSim", data)
+            if not self._accepting:
+                continue
             for sample in self._on_outsim_datagram(data):
                 await self._emit(sample)
 
@@ -793,8 +831,69 @@ class LiveTelemetry:
         loop = asyncio.get_running_loop()
         while True:
             data = await loop.sock_recv(sock, _RECV_SIZE)
+            self._pass_on("OutGauge", data)
+            if not self._accepting:
+                continue
             for sample in self._on_outgauge_datagram(data):
                 await self._emit(sample)
+
+    # -- forwarding ---------------------------------------------------------
+
+    def _open_forward(self) -> bool:
+        """Check the forward addresses and open the socket; whether there are any.
+
+        An address that is this capture's own port would send every datagram
+        back to it, for ever: refused, with the address in the message.
+        """
+        if not any(self._forward.values()):
+            return False
+        own = {self.outsim_port, self.outgauge_port}
+        for stream, targets in self._forward.items():
+            resolved: list[tuple[str, int]] = []
+            for host, port in targets:
+                if not 1 <= port <= 65535:
+                    raise ValueError(f"cannot forward {stream} to {host}:{port}: not a UDP port")
+                try:
+                    address = socket.gethostbyname(host)
+                except OSError as exc:
+                    raise ValueError(f"cannot forward {stream} to {host}:{port}: {exc}") from exc
+                local = ipaddress.ip_address(address).is_loopback or address == self.bind_host
+                if local and port in own:
+                    raise ValueError(
+                        f"cannot forward {stream} to {host}:{port}: that is a port this "
+                        "capture listens on, and the datagrams would come back to it"
+                    )
+                resolved.append((address, port))
+            self._forward[stream] = resolved
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.setblocking(False)
+        self._forward_sock = sock
+        self._sockets.append(sock)
+        for stream, targets in self._forward.items():
+            if targets:
+                _LOG.info(
+                    "[udp] forwarding %s to %s",
+                    stream,
+                    ", ".join(f"{host}:{port}" for host, port in targets),
+                )
+        return True
+
+    def _pass_on(self, stream: str, data: bytes) -> None:
+        """Send a copy of ``data`` to the forward addresses of ``stream``."""
+        sock = self._forward_sock
+        if sock is None:
+            return
+        for target in self._forward[stream]:
+            try:
+                sock.sendto(data, target)
+            except OSError as exc:
+                # Nobody listening there is no error for UDP; anything else
+                # (no route, a full buffer) is said once and the capture goes on.
+                if not self._forward_failing:
+                    self._forward_failing = True
+                    _LOG.warning("[udp] could not forward %s to %s:%d: %s", stream, *target, exc)
+            else:
+                self.forwarded_datagrams[stream] += 1
 
     async def _emit(self, sample: TelemetrySample) -> None:
         if self._insim is not None:

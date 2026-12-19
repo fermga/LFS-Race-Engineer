@@ -123,6 +123,8 @@ async def _measure(args: argparse.Namespace, store: CarSpecStore, progress: _Pro
         insim_host=args.insim_host,
         insim_port=args.insim_port,
         insim_admin_password=args.insim_admin,
+        forward_outsim=getattr(args, "forward_outsim", None) or (),
+        forward_outgauge=getattr(args, "forward_outgauge", None) or (),
     ) as live:
         async for sample in live.samples():
             progress.samples += 1

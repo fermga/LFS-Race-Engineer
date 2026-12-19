@@ -8,6 +8,7 @@ UDP sockets to ports the OS picked.
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import itertools
 import json
@@ -773,6 +774,153 @@ async def test_what_lfs_sent_before_insim_connected_is_discarded():
             assert sample.race_context.connected is True
         finally:
             await live.stop()
+
+
+# ---------------------------------------------------------------------------
+# Forwarding: LFS sends each stream to one port, the capture shares it
+# ---------------------------------------------------------------------------
+
+
+def _listening() -> socket.socket:
+    """A UDP socket on a port the OS picked: the program at the other end."""
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.bind(("127.0.0.1", 0))
+    sock.setblocking(False)
+    return sock
+
+
+def _port(sock: socket.socket) -> int:
+    return sock.getsockname()[1]
+
+
+async def _received(sock: socket.socket, count: int) -> list[bytes]:
+    loop = asyncio.get_running_loop()
+    return [await asyncio.wait_for(loop.sock_recv(sock, 4096), 5.0) for _ in range(count)]
+
+
+def _closed_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+async def test_every_datagram_is_forwarded_byte_for_byte_and_the_capture_goes_on():
+    """Crew Chief asks for the OutSim port and options this capture uses."""
+    crew_chief, dashboard = _listening(), _listening()
+    try:
+        async with LiveTelemetry(
+            outsim_port=0,
+            outgauge_port=0,
+            forward_outsim=[("127.0.0.1", _port(crew_chief)), ("localhost", _port(dashboard))],
+            forward_outgauge=[("127.0.0.1", _port(dashboard))],
+        ) as live:
+            # The last one has a size this capture cannot use: passed on all the same.
+            outsim = [outsim_pack2(1000), outsim_pack2(1010), bytes(276)]
+            outgauge = [outgauge_pack(1000), outgauge_pack(1010)]
+            send_udp(live.outsim_port, *outsim)
+            assert await _received(crew_chief, 3) == outsim
+            send_udp(live.outgauge_port, *outgauge)
+            got = await _received(dashboard, 5)
+            assert got == outsim + outgauge
+
+            samples = live.samples()
+            first = await asyncio.wait_for(anext(samples), 5.0)
+            second = await asyncio.wait_for(anext(samples), 5.0)
+            assert (first.time_ms, second.time_ms) == (1000, 1010)
+            assert live.forwarded_datagrams == {"OutSim": 6, "OutGauge": 2}
+            assert live.ignored_datagrams == {"OutSim": 1, "OutGauge": 0}
+    finally:
+        crew_chief.close()
+        dashboard.close()
+
+
+async def test_forwarding_does_not_wait_for_insim_and_what_came_before_is_not_recorded():
+    """The other program must not go without telemetry while this one shakes hands."""
+    other = _listening()
+    try:
+        async with FakeInSim(answer_isi=lambda req_i: None) as lfs:
+            live = LiveTelemetry(
+                outsim_port=0,
+                outgauge_port=0,
+                insim_host="127.0.0.1",
+                insim_port=lfs.port,
+                forward_outsim=[("127.0.0.1", _port(other))],
+            )
+            starting = asyncio.ensure_future(live.start())
+            try:
+                conn = await lfs.connection(0)
+                await until(lambda: conn.isi is not None)
+                assert not starting.done()
+                early = [outsim_pack2(time_ms) for time_ms in range(100, 200, 10)]
+                for datagram, time_ms in zip(early, range(100, 200, 10), strict=True):
+                    send_udp(live.outsim_port, datagram)
+                    send_udp(live.outgauge_port, outgauge_pack(time_ms))
+                assert await _received(other, 10) == early  # passed on already
+
+                await conn.send(is_ver(req_i=conn.isi[2]))  # InSim is up at last
+                await asyncio.wait_for(starting, 5.0)
+                send_udp(live.outsim_port, outsim_pack2(900_000))
+                send_udp(live.outgauge_port, outgauge_pack(900_000))
+                sample = await asyncio.wait_for(anext(live.samples()), 5.0)
+                assert sample.time_ms == 900_000  # not one of the ten of before
+                assert live.unpaired_datagrams == {"OutSim": 0, "OutGauge": 0}
+            finally:
+                await live.stop()
+    finally:
+        other.close()
+
+
+async def test_nobody_at_the_other_end_does_not_stop_the_capture():
+    async with LiveTelemetry(
+        outsim_port=0, outgauge_port=0, forward_outsim=[("127.0.0.1", _closed_port())]
+    ) as live:
+        samples = live.samples()
+        for time_ms in range(1000, 1100, 10):
+            send_udp(live.outsim_port, outsim_pack2(time_ms))
+            send_udp(live.outgauge_port, outgauge_pack(time_ms))
+        got = [(await asyncio.wait_for(anext(samples), 5.0)).time_ms for _ in range(10)]
+    assert got == list(range(1000, 1100, 10))
+
+
+@pytest.mark.parametrize("stream", ["outsim", "outgauge"])
+async def test_a_forward_to_a_port_of_the_capture_itself_is_refused(stream):
+    """The datagrams would come back to it, and go out again, for ever."""
+    own = _closed_port()
+    live = LiveTelemetry(
+        outsim_port=own if stream == "outsim" else 0,
+        outgauge_port=own if stream == "outgauge" else 0,
+        forward_outsim=[("127.0.0.1", own)],
+    )
+    with pytest.raises(ValueError, match=f"cannot forward OutSim to 127.0.0.1:{own}"):
+        await live.start()
+    # Nothing is left open: the port can be taken again.
+    open_udp_listener("127.0.0.1", own).close()
+
+
+async def test_a_forward_address_that_does_not_exist_is_a_clear_error():
+    live = LiveTelemetry(
+        outsim_port=0, outgauge_port=0, forward_outgauge=[("no-such-host.invalid", 30000)]
+    )
+    with pytest.raises(ValueError, match=r"cannot forward OutGauge to no-such-host\.invalid:30000"):
+        await live.start()
+
+
+def test_the_cli_takes_forward_addresses():
+    from lfs_telemetry.cli._common import _add_lfs_flags, forward_target
+
+    assert forward_target("30000") == ("127.0.0.1", 30000)
+    assert forward_target("192.168.1.20:4123") == ("192.168.1.20", 4123)
+    assert forward_target(" pit-wall:30000 ") == ("pit-wall", 30000)
+    for wrong in ("", "abc", "127.0.0.1:", "127.0.0.1:0", "70000"):
+        with pytest.raises(argparse.ArgumentTypeError):
+            forward_target(wrong)
+
+    parser = argparse.ArgumentParser()
+    _add_lfs_flags(parser)
+    args = parser.parse_args(["--forward-outsim", "30000", "--forward-outsim", "10.0.0.2:31000"])
+    assert args.forward_outsim == [("127.0.0.1", 30000), ("10.0.0.2", 31000)]
+    assert args.forward_outgauge is None
+    assert parser.parse_args([]).forward_outsim is None
 
 
 async def test_a_reader_that_fails_ends_samples_with_its_error(monkeypatch):

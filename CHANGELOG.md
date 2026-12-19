@@ -9,6 +9,13 @@ Found and measured in the first sessions against a running LFS (0.8D).
 
 ### Added
 
+- **Sharing OutSim and OutGauge with other programs.** LFS sends each
+  stream to one port and one program can listen on it, so the capture
+  could not run next to Crew Chief (which asks for the same OutSim port
+  and options), a dashboard or a motion rig. `--forward-outsim
+  [HOST:]PORT` and `--forward-outgauge [HOST:]PORT` make the capture send
+  a copy of every packet it receives, byte for byte, to another program;
+  they can be given more than once. Command line only for now.
 - **InSim at every start.** *Tools → Configure LFS…* has a box, *Open
   InSim every time LFS starts*: it adds `/insim 29999` to
   the script LFS runs when it starts (`data\script\autoexec.lfs`, copied

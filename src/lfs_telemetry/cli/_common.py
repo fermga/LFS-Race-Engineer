@@ -95,6 +95,20 @@ def hex_flags(text: str) -> int:
     return value
 
 
+def forward_target(text: str) -> tuple[str, int]:
+    """``HOST:PORT``, or ``PORT`` alone for this machine, of a ``--forward-*`` option."""
+    host, _, port_text = text.strip().rpartition(":")
+    try:
+        port = int(port_text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            f"{text!r}: write HOST:PORT, or PORT alone for this machine (e.g. 30000)"
+        ) from None
+    if not 1 <= port <= 65535:
+        raise argparse.ArgumentTypeError(f"{text!r}: {port} is not a UDP port")
+    return (host or "127.0.0.1", port)
+
+
 def _add_lfs_flags(parser: argparse.ArgumentParser, *, insim: str = "the race context") -> None:
     """The options of the listener, shared by ``capture`` and ``calibrate``.
 
@@ -130,6 +144,26 @@ def _add_lfs_flags(parser: argparse.ArgumentParser, *, insim: str = "the race co
         help="local address to receive OutSim / OutGauge on. Default: 127.0.0.1, "
         "or every interface (0.0.0.0) when --insim-host names another machine. "
         "Pass 0.0.0.0 to capture from an LFS on another machine without InSim.",
+    )
+    parser.add_argument(
+        "--forward-outsim",
+        type=forward_target,
+        action="append",
+        default=None,
+        metavar="[HOST:]PORT",
+        help="send a copy of every OutSim datagram to another program: LFS sends "
+        "OutSim to one port only, and this shares it (with Crew Chief, a dashboard, a "
+        "motion rig). PORT alone means this machine. Set 'OutSim Port' in cfg.txt and "
+        "--outsim-port to a port of this capture's own, and forward to the port the "
+        "other program listens on. Can be given more than once.",
+    )
+    parser.add_argument(
+        "--forward-outgauge",
+        type=forward_target,
+        action="append",
+        default=None,
+        metavar="[HOST:]PORT",
+        help="the same for OutGauge.",
     )
     parser.add_argument(
         "--insim-host",

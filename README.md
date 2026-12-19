@@ -187,8 +187,17 @@ chat (press T) each session, or start LFS with `LFS.exe /insim=29999`.
 OutGauge 30001 and InSim 29999. If you change them in the *Capture* tab,
 *Configure LFS…* writes the ones you chose.
 
-Two things to know:
+Three things to know:
 
+- **LFS sends each stream to one port, and one program can listen on
+  it.** To use another program that wants OutSim or OutGauge at the same
+  time (Crew Chief asks for OutSim on port 30000 with `OutSim Opts 1ff`,
+  like this capture), let the capture pass the packets on: give LFS and
+  the capture a port of their own and forward to the port the other
+  program listens on. For example, with `OutSim Port 30002` in `cfg.txt`:
+  `lfs-telemetry capture --outsim-port 30002 --forward-outsim 30000 ...`.
+  The option can be repeated, and `--forward-outgauge` does the same for
+  OutGauge. The copies go out while the capture runs.
 - **The capture listens on this computer only.** It receives on
   `127.0.0.1`, which is where the entries above send. If LFS runs on
   another machine, give its address as the InSim host and the capture
@@ -242,6 +251,8 @@ OutSim and carry no official lap time.
 | `--outgauge-port PORT` | `30001` | UDP port to receive OutGauge on: 'OutGauge Port' in cfg.txt |
 | `--outsim-opts HEX` | `1ff` | 'OutSim Opts' as written in cfg.txt, in hexadecimal (default 1ff, the full extended packet). It must be the value LFS uses: packets of another layout are ignored. |
 | `--bind-host ADDRESS` | — | local address to receive OutSim / OutGauge on. Default: 127.0.0.1, or every interface (0.0.0.0) when --insim-host names another machine. Pass 0.0.0.0 to capture from an LFS on another machine without InSim. |
+| `--forward-outsim [HOST:]PORT` | — | send a copy of every OutSim datagram to another program: LFS sends OutSim to one port only, and this shares it (with Crew Chief, a dashboard, a motion rig). PORT alone means this machine. Set 'OutSim Port' in cfg.txt and --outsim-port to a port of this capture's own, and forward to the port the other program listens on. Can be given more than once. |
+| `--forward-outgauge [HOST:]PORT` | — | the same for OutGauge. |
 | `--insim-host HOST` | — | connect to LFS's InSim on this host (e.g. 127.0.0.1) for lap times, the race context and the traffic. Optional: without it only OutSim and OutGauge are used. |
 | `--insim-port PORT` | `29999` | TCP port of InSim (in LFS: /insim 29999); only used with --insim-host |
 | `--insim-admin PASSWORD` | `""` | LFS admin password (if the host has one); only used with --insim-host |
@@ -276,6 +287,8 @@ and saves them in your `cars.json` (see [Car data](#car-data)).
 | `--outgauge-port PORT` | `30001` | UDP port to receive OutGauge on: 'OutGauge Port' in cfg.txt |
 | `--outsim-opts HEX` | `1ff` | 'OutSim Opts' as written in cfg.txt, in hexadecimal (default 1ff, the full extended packet). It must be the value LFS uses: packets of another layout are ignored. |
 | `--bind-host ADDRESS` | — | local address to receive OutSim / OutGauge on. Default: 127.0.0.1, or every interface (0.0.0.0) when --insim-host names another machine. Pass 0.0.0.0 to capture from an LFS on another machine without InSim. |
+| `--forward-outsim [HOST:]PORT` | — | send a copy of every OutSim datagram to another program: LFS sends OutSim to one port only, and this shares it (with Crew Chief, a dashboard, a motion rig). PORT alone means this machine. Set 'OutSim Port' in cfg.txt and --outsim-port to a port of this capture's own, and forward to the port the other program listens on. Can be given more than once. |
+| `--forward-outgauge [HOST:]PORT` | — | the same for OutGauge. |
 | `--insim-host HOST` | — | connect to LFS's InSim on this host (e.g. 127.0.0.1) for better hints when no telemetry arrives. Optional: without it only OutSim and OutGauge are used. |
 | `--insim-port PORT` | `29999` | TCP port of InSim (in LFS: /insim 29999); only used with --insim-host |
 | `--insim-admin PASSWORD` | `""` | LFS admin password (if the host has one); only used with --insim-host |

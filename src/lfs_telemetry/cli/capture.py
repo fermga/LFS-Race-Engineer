@@ -327,6 +327,8 @@ def _listener(args: argparse.Namespace, options: CaptureOptions) -> LiveTelemetr
         # cheap (one packet per 100 ms).
         insim_request_mci=True,
         insim_mci_interval_ms=100,
+        forward_outsim=getattr(args, "forward_outsim", None) or (),
+        forward_outgauge=getattr(args, "forward_outgauge", None) or (),
     )
 
 
