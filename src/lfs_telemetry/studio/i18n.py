@@ -1236,6 +1236,28 @@ _ES: dict[str, str] = {
         "y vuelve a intentarlo."
     ),
     "Ready: {cfg}": "Listo: {cfg}",
+    "Open InSim every time LFS starts": "Abrir InSim cada vez que se inicie LFS",
+    (
+        "Adds the line /insim {port} to LFS's start-up script "
+        "(data\\script\\autoexec.lfs), so that you do not have to type it in every session. "
+        "The script is copied to autoexec.lfs.bak first. LFS can be open: it takes effect "
+        "the next time it starts."
+    ): (
+        "Añade la línea /insim {port} al guion de arranque de LFS "
+        "(data\\script\\autoexec.lfs), para no tener que escribirla en cada sesión. Antes "
+        "se copia el guion a autoexec.lfs.bak. LFS puede estar abierto: surte efecto la "
+        "próxima vez que se inicie."
+    ),
+    "Could not write LFS's start-up script:\n\n{error}": (
+        "No se pudo escribir el guion de arranque de LFS:\n\n{error}"
+    ),
+    "LFS will open InSim on port {port} the next time it starts.": (
+        "LFS abrirá InSim en el puerto {port} la próxima vez que se inicie."
+    ),
+    "LFS will no longer open InSim by itself.": "LFS ya no abrirá InSim por sí solo.",
+    "\n\nDone. Launch LFS and enter a session: it opens InSim on port {port} by itself.": (
+        "\n\nHecho. Abre LFS y entra en una sesión: abre InSim en el puerto {port} por sí solo."
+    ),
     # --- RAF import --------------------------------------------------------
     "Importing {0}…": "Importando {0}…",
     "Cancel": "Cancelar",

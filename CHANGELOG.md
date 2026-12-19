@@ -9,6 +9,11 @@ Found and measured in the first sessions against a running LFS (0.8D).
 
 ### Added
 
+- **InSim at every start.** *Tools → Configure LFS…* has a box, *Open
+  InSim every time LFS starts*: it adds `/insim 29999` to
+  the script LFS runs when it starts (`data\script\autoexec.lfs`, copied
+  first to `autoexec.lfs.bak`), in place of typing it in every session.
+  Also `python -m lfs_telemetry.lfs_config --insim-autostart`.
 - Two channels per wheel in Studio, next to the lock-up one: **Wheelspin**
   and **Sliding**. A tyre past its limit is told apart by the way it went
   past it: the wheel turns slower than the road (brake), faster (throttle)

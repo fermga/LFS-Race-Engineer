@@ -16,6 +16,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
+    QCheckBox,
     QDialog,
     QDialogButtonBox,
     QFileDialog,
@@ -33,6 +34,9 @@ from ...lfs_config import (
     LfsRunningError,
     PatchResult,
     cfg_path_for,
+    disable_insim_autostart,
+    enable_insim_autostart,
+    insim_autostart_port,
     is_valid_lfs_dir,
     manual_instructions,
     patch_cfg,
@@ -138,6 +142,23 @@ class LfsConfigDialog(QDialog):
         actions_row.addStretch(1)
         root.addLayout(actions_row)
 
+        # ---- InSim at every start --------------------------------------
+        # Not part of the patch above: LFS reads its start-up script when
+        # it starts and never writes it, so this can be done with LFS open.
+        # The port is in the tool tip and in the text above: a caption with
+        # a number in it could not be quoted by the manual.
+        self._insim_auto = QCheckBox(tr("Open InSim every time LFS starts"), self)
+        self._insim_auto.setToolTip(
+            tr(
+                "Adds the line /insim {port} to LFS's start-up script "
+                "(data\\script\\autoexec.lfs), so that you do not have to type it in "
+                "every session. The script is copied to autoexec.lfs.bak first. "
+                "LFS can be open: it takes effect the next time it starts."
+            ).format(port=self._insim_port)
+        )
+        self._insim_auto.clicked.connect(self._on_insim_autostart)
+        root.addWidget(self._insim_auto)
+
         # ---- Manual block --------------------------------------------
         root.addWidget(
             QLabel(tr("Manual snippet (paste at the end of cfg.txt):"), self),
@@ -187,6 +208,31 @@ class LfsConfigDialog(QDialog):
         QGuiApplication.clipboard().setText(self._snippet.toPlainText())
         self._status_label.setText(
             tr("Snippet copied to clipboard. Paste it at the end of cfg.txt."),
+        )
+
+    def _on_insim_autostart(self, checked: bool) -> None:
+        lfs_dir = Path(self._path_edit.text().strip())
+        try:
+            if checked:
+                enable_insim_autostart(lfs_dir, self._insim_port)
+            else:
+                disable_insim_autostart(lfs_dir)
+        except OSError as exc:
+            QMessageBox.critical(
+                self,
+                tr("Configure LFS"),
+                tr("Could not write LFS's start-up script:\n\n{error}").format(error=exc),
+            )
+            self._refresh_status()
+            return
+        self._settings.setValue(_KEY_LFS_DIR, str(lfs_dir))
+        self._refresh_status()
+        self._status_label.setText(
+            tr("LFS will open InSim on port {port} the next time it starts.").format(
+                port=self._insim_port
+            )
+            if checked
+            else tr("LFS will no longer open InSim by itself.")
         )
 
     def _on_patch(self) -> None:
@@ -240,14 +286,19 @@ class LfsConfigDialog(QDialog):
         # Persist the chosen folder for next time.
         self._settings.setValue(_KEY_LFS_DIR, str(lfs_dir))
 
+        if self._insim_auto.isChecked():
+            next_step = tr(
+                "\n\nDone. Launch LFS and enter a session: it opens InSim on port {port} by itself."
+            )
+        else:
+            next_step = tr(
+                "\n\nDone. Launch LFS, type /insim {port} in the chat (or start LFS "
+                "with /insim={port}) and enter a session."
+            )
         QMessageBox.information(
             self,
             tr("Configure LFS"),
-            _patch_summary(result)
-            + tr(
-                "\n\nDone. Launch LFS, type /insim {port} in the chat (or start LFS "
-                "with /insim={port}) and enter a session."
-            ).format(port=self._insim_port),
+            _patch_summary(result) + next_step.format(port=self._insim_port),
         )
         self._refresh_status()
 
@@ -255,8 +306,17 @@ class LfsConfigDialog(QDialog):
     # Helpers
     # ------------------------------------------------------------------
 
+    def _show_insim_autostart(self, lfs_dir: Path | None) -> None:
+        """The box as LFS's start-up script is; disabled without an LFS folder."""
+        self._insim_auto.setEnabled(lfs_dir is not None)
+        self._insim_auto.setChecked(
+            lfs_dir is not None and insim_autostart_port(lfs_dir) == self._insim_port
+        )
+
     def _refresh_status(self) -> None:
         text = self._path_edit.text().strip()
+        valid = bool(text) and is_valid_lfs_dir(Path(text))
+        self._show_insim_autostart(Path(text) if valid else None)
         if not text:
             self._status_label.setText(
                 tr("<i>No folder selected.</i>"),

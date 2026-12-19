@@ -53,13 +53,16 @@ hay que pegar al final de `cfg.txt`.
 
 ### 2.2. InSim, dentro de LFS
 
-InSim no se puede activar desde `cfg.txt`. Elige una de estas dos
-formas:
+InSim no se puede activar desde `cfg.txt`. Elige una de estas formas:
 
-- Cada vez que abras LFS, pulsa <kbd>T</kbd>, escribe `/insim 29999` y
-  pulsa Intro.
-- O arranca LFS con `/insim=29999` (añádelo al acceso directo que uses)
-  y quedará activado siempre.
+- En el mismo cuadro, marca **Abrir InSim cada vez que se inicie LFS**.
+  La aplicación añade la línea `/insim 29999` al
+  guion que LFS ejecuta al arrancar (`data\script\autoexec.lfs`, que
+  antes guarda como `autoexec.lfs.bak`), e InSim queda activado siempre
+  desde el siguiente arranque de LFS. Desmárcala para quitar la línea.
+- O cada vez que abras LFS, pulsa <kbd>T</kbd>, escribe `/insim 29999`
+  y pulsa Intro.
+- O arranca LFS con `/insim=29999` (añádelo al acceso directo que uses).
 
 ### 2.3. Puertos
 

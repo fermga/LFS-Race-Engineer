@@ -177,8 +177,11 @@ from a custom view. From an outside view (press V in LFS to change it)
 nothing is recorded.
 
 **2. InSim, inside LFS.** InSim has no entry in `cfg.txt` (LFS shows a
-warning if you write one). Type `/insim 29999` in the LFS chat (press T)
-each session, or start LFS with `LFS.exe /insim=29999`.
+warning if you write one). Tick *Open InSim every time LFS starts* in the
+same dialog (or run `python -m lfs_telemetry.lfs_config
+--insim-autostart "C:\LFS"`): it adds `/insim 29999` to LFS's start-up
+script, `data\script\autoexec.lfs`. Or type `/insim 29999` in the LFS
+chat (press T) each session, or start LFS with `LFS.exe /insim=29999`.
 
 **3. The same ports on both sides.** The defaults are OutSim 30000,
 OutGauge 30001 and InSim 29999. If you change them in the *Capture* tab,

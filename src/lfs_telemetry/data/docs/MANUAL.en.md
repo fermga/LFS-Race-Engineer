@@ -53,10 +53,14 @@ paste at the end of `cfg.txt`.
 
 InSim cannot be switched on from `cfg.txt`. Do one of these:
 
-- Each time you start LFS, press <kbd>T</kbd>, type `/insim 29999` and
-  press Enter.
-- Or start LFS with `/insim=29999` (add it to the shortcut you use), and
-  it is always on.
+- In the same dialog, tick **Open InSim every time LFS starts**. The
+  application adds the line `/insim 29999` to the script
+  LFS runs when it starts (`data\script\autoexec.lfs`, kept before as
+  `autoexec.lfs.bak`), and InSim is always on from the next start of LFS.
+  Untick it to take the line out again.
+- Or each time you start LFS, press <kbd>T</kbd>, type `/insim 29999`
+  and press Enter.
+- Or start LFS with `/insim=29999` (add it to the shortcut you use).
 
 ### 2.3. Ports
 
