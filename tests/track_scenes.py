@@ -1,8 +1,8 @@
 """A synthetic track with a lap and a mesh on it, for tests without LFS.
 
-The track is a circle written as PTH bytes and run through the real
-profile and racing-line code; the lap is laid on its path; the mesh is a
-ring of coloured vertices around it. No Qt in here.
+The track is a circle (or any closed shape) written as PTH bytes and run
+through the real profile and racing-line code; the lap is laid on its
+path; the mesh is a ring of coloured vertices around it. No Qt in here.
 """
 
 from __future__ import annotations
@@ -69,6 +69,22 @@ def make_track(
     xyz = circle_xyz(radius, n_nodes)
     if height is not None:
         xyz[:, 2] = height(2.0 * math.pi * np.arange(n_nodes) / n_nodes)
+    return make_track_from(folder, name, xyz, finish_node=finish_node, half_width=half_width)
+
+
+def make_track_from(
+    folder: Path,
+    name: str,
+    xyz: np.ndarray,
+    *,
+    finish_node: int = 0,
+    half_width: float = 5.0,
+) -> SyntheticTrack:
+    """Write the files of a closed track of any shape: ``xyz`` are its nodes, in order.
+
+    A stadium (:func:`tests.track_builders.stadium_xyz`) gives a track
+    with straights and corners; :func:`make_track` gives a circle.
+    """
     data = build_pth(xyz, finish_node=finish_node, drive_left=-half_width, drive_right=half_width)
     folder.mkdir(parents=True, exist_ok=True)
     pth_path = folder / f"{name}.pth"

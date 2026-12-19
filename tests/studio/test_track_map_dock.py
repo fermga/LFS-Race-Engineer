@@ -1,5 +1,5 @@
 """T2 — Smoke tests for :class:`TrackMapDock` covering construction,
-overlay toggling, and opacity slot wiring.
+layer toggling, and opacity slot wiring.
 
 The deeper replay-transport tests live in ``test_track_replay.py``;
 this file complements them with breadth across the dock's
@@ -20,10 +20,18 @@ pytest.importorskip("pyqtgraph")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from lfs_telemetry.studio.app import create_app  # noqa: E402
+from lfs_telemetry.studio.i18n import tr  # noqa: E402
 from lfs_telemetry.studio.signals import SignalBus  # noqa: E402
 from lfs_telemetry.studio.widgets.track_map_dock import (  # noqa: E402
+    LAYER_AI,
+    LAYER_CORNERS,
+    LAYER_EDGES,
+    LAYER_PICTURE,
+    LAYER_REFERENCE,
+    LAYER_SECTORS,
     TrackMapDock,
 )
+from lfs_telemetry.telemetry.track_map import PAINT_KINDS, PAINT_LAP, PAINT_SPEED  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -54,21 +62,81 @@ def test_dock_constructs_empty(qapp):
         assert dock._axis_kind == "distance"
         assert dock._loaded_laps == {}
         assert dock._anchor_trace is None
-        assert dock._overlay_visible is True
         assert 0.0 <= dock._overlay_opacity <= 1.0
+        # A map has no axes in metres: a scale bar says how big things are.
+        assert not dock._plot.getAxis("left").isVisible()
+        assert not dock._plot.getAxis("bottom").isVisible()
+        # Nothing to paint and nothing to choose from yet.
+        assert dock._mode == PAINT_LAP and not dock._colour_combo.isEnabled()
+        assert [dock._colour_combo.itemData(row) for row in range(dock._colour_combo.count())] == (
+            list(PAINT_KINDS)
+        )
+        assert dock._lap_combo.isHidden()
     finally:
         dock.deleteLater()
 
 
-def test_overlay_toggle_updates_state(qapp):
+def test_layers_are_check_boxes_of_a_menu_and_what_belongs_to_the_track_starts_on(qapp):
+    """The picture, the edges, the corner numbers and the finish; not the two extra lines."""
     dock = _make_dock(qapp)
     try:
-        dock._overlay_check.setChecked(False)
-        assert dock._overlay_visible is False
-        dock._overlay_check.setChecked(True)
-        assert dock._overlay_visible is True
+        menu = dock._layers_button.menu()
+        ticked = {
+            name: dock.layer_action(name).isChecked()
+            for name in (
+                LAYER_PICTURE,
+                LAYER_EDGES,
+                LAYER_CORNERS,
+                LAYER_SECTORS,
+                LAYER_REFERENCE,
+                LAYER_AI,
+            )
+        }
+        assert ticked == {
+            LAYER_PICTURE: True,
+            LAYER_EDGES: True,
+            LAYER_CORNERS: True,
+            LAYER_SECTORS: True,
+            LAYER_REFERENCE: False,
+            LAYER_AI: False,
+        }
+        texts = [action.text() for action in menu.actions() if action.isCheckable()]
+        assert texts == [
+            tr("Aerial picture"),
+            tr("Track edges"),
+            tr("Corner numbers"),
+            tr("Finish line and sectors"),
+            tr("Reference line"),
+            tr("AI line"),
+        ]
+        # With no lap there is nothing a layer could not be drawn for.
+        assert all(dock.layer_action(name).isEnabled() for name in ticked)
+        assert all(dock.layer_problem(name) == "" for name in ticked)
+        assert tr("Calibrate map…") in [action.text() for action in menu.actions()]
     finally:
         dock.deleteLater()
+
+
+def test_layers_opacity_and_colour_by_are_remembered(qapp):
+    """What the user sets on the map is there the next time the window opens."""
+    dock = _make_dock(qapp)
+    try:
+        dock.layer_action(LAYER_PICTURE).setChecked(False)
+        dock.layer_action(LAYER_AI).setChecked(True)
+        dock._overlay_slider.setValue(80)
+        dock._on_colour_chosen(PAINT_KINDS.index(PAINT_SPEED))
+    finally:
+        dock.deleteLater()
+    again = _make_dock(qapp)
+    try:
+        assert again.layer_action(LAYER_PICTURE).isChecked() is False
+        assert again.layer_action(LAYER_AI).isChecked() is True
+        assert again.layer_action(LAYER_EDGES).isChecked() is True
+        assert again._overlay_opacity == pytest.approx(0.8)
+        assert again._overlay_slider.value() == 80
+        assert again._colour_choice == PAINT_SPEED
+    finally:
+        again.deleteLater()
 
 
 def test_overlay_opacity_slot_clamps_and_stores(qapp):

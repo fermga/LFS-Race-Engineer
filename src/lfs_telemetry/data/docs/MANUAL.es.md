@@ -599,26 +599,67 @@ ninguna captura los está alimentando.
 
 ### 12.1. Mapa del circuito
 
-Las vueltas seleccionadas dibujadas sobre la pista, cada una con su
-color, y un punto donde está el cursor de las gráficas. La leyenda que
-hay bajo el mapa nombra lo que se dibuja y, cuando falta algo, dice por
-qué.
+El circuito visto desde arriba, ajustado a la pista, con un punto donde
+está el cursor de las gráficas. Una barra en una esquina da la escala.
+La rueda del ratón acerca y aleja, al arrastrar se desplaza el mapa y un
+doble clic vuelve a encajar el circuito.
 
-- La imagen del circuito queda debajo de las vueltas. **Imagen del circuito** la
-  muestra o la oculta y **Opacidad** fija su intensidad. **Calibrar
-  mapa…** desplaza o escala la imagen si no coincide con las vueltas.
-- Una línea blanca a trazos es la línea de referencia del circuito, con
-  marcas en sus puntos más lentos.
-- Una línea amarilla es la trazada que sigue la IA de LFS con el coche
-  de la vuelta. Necesita la carpeta de LFS (**Herramientas → Configurar
-  LFS…**).
-- La barra que hay bajo el mapa reproduce la primera vuelta de la
-  selección: reproducir y pausar, parar, más lento, más rápido, saltar
-  al principio o al final, y un control deslizante para ir a cualquier
-  momento. El cursor de todas las gráficas la sigue, y las demás vueltas
-  seleccionadas avanzan a su lado como puntos. **Bucle** vuelve a empezar
-  al llegar al final.
-- La rueda del ratón acerca y aleja, y al arrastrar se desplaza el mapa.
+Tres vueltas dibujadas sobre un circuito con tres colores son una sola
+línea: a ese tamaño se diferencian en un píxel. Por eso el mapa pinta
+una vuelta con un dato, como una línea ancha, y dibuja las demás vueltas
+seleccionadas como líneas finas y grises por debajo. **Color según**
+elige el dato:
+
+- **Vuelta**: cada vuelta con su color, el que tiene en las gráficas. Es
+  lo que se ve con una sola vuelta.
+- **Tiempo ganado / perdido**: dónde gana tiempo (verde) o lo pierde
+  (rojo) la vuelta pintada frente a la de referencia, que es la primera
+  que seleccionaste; gris donde van igual. Necesita dos vueltas, y es lo
+  que muestra el mapa en cuanto seleccionas dos. Los números son
+  segundos cada 100 m: 0,3 son tres décimas perdidas en una curva de
+  100 m.
+- **Velocidad**: más oscuro donde el coche va despacio, más claro donde
+  va deprisa.
+- **Acelerador / freno**: verde con el acelerador, rojo con el freno,
+  gris sin pisar ninguno; cuanto más intenso el color, más pedal.
+- **Estado de los neumáticos**: la rueda que peor va en cada punto, con
+  los cuatro colores de **Agarre (por rueda)** en el overlay (sección
+  10.1): con agarre de sobra, cerca del límite, pasado el límite y muy
+  pasado.
+
+Una leyenda en una esquina del mapa dice qué significan los colores. Con
+más de una vuelta seleccionada, **Vuelta** elige cuál se pinta. Una
+entrada que no se puede dibujar con las vueltas seleccionadas aparece
+atenuada y dice por qué.
+
+**Capas** activa o desactiva lo que se dibuja además de las vueltas, y
+el mapa lo recuerda:
+
+- **Imagen aérea**: la imagen del circuito, debajo de todo lo demás.
+  **Opacidad** fija su intensidad y **Calibrar mapa…** la desplaza o la
+  escala si no coincide con las vueltas.
+- **Bordes de la pista**: los dos bordes del asfalto, leídos de tu
+  carpeta de LFS (**Herramientas → Configurar LFS…**).
+- **Números de las curvas**: las curvas, contadas desde la meta, con el
+  número junto a la pista por el exterior de la curva. Una curva que
+  apenas hace girar el coche no se cuenta. Los mismos números recorren
+  el borde superior del panel **Altimetría**.
+- **Meta y sectores**: una barra corta que cruza la pista en la línea de
+  meta y en cada línea de sector (S1, S2).
+- **Línea de referencia**: la línea de referencia del circuito, a
+  trazos.
+- **Línea de la IA**: la trazada que sigue la IA de LFS con el coche de
+  la vuelta, a puntos. Necesita la carpeta de LFS.
+
+Una capa que no se puede dibujar aparece atenuada; deja el puntero
+encima para leer el motivo.
+
+La barra que hay bajo el mapa reproduce la primera vuelta de la
+selección: reproducir y pausar, parar, más lento, más rápido, saltar al
+principio o al final, y un control deslizante para ir a cualquier
+momento. El cursor de todas las gráficas la sigue, y las demás vueltas
+seleccionadas avanzan a su lado como puntos. **Bucle** vuelve a empezar
+al llegar al final.
 
 ### 12.2. Altimetría
 

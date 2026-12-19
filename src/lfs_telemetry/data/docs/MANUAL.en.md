@@ -561,23 +561,60 @@ feeding them.
 
 ### 12.1. Track map
 
-The selected laps drawn on the track, each in its colour, with a dot
-where the cursor of the charts is. The legend under the map names what
-is drawn and, when something is missing, says why.
+The circuit seen from above, fitted to the track, with a dot where the
+cursor of the charts is. A bar in a corner gives the scale. The mouse
+wheel zooms, dragging moves the map and a double click fits the track
+again.
 
-- The picture of the track is under the laps. **Track image** shows or
-  hides it and **Opacity** sets how strong it is. **Calibrate map…**
-  moves or scales the picture if it does not line up with the laps.
-- A dashed white line is the reference line of the track, with marks at
-  its slowest places.
-- A yellow line is the line the LFS AI drives with the car of the lap.
-  It needs the LFS folder (**Tools → Configure LFS…**).
-- The bar under the map replays the first lap of the selection: play and
-  pause, stop, slower, faster, jump to the start or to the end, and a
-  slider to go to any moment. The cursor of every chart follows, and the
-  other selected laps run alongside as dots. **Loop** starts again at
-  the end.
-- The mouse wheel zooms and dragging moves the map.
+Three laps drawn on a circuit in three colours are one line: at that
+size they differ by a pixel. So the map paints one lap with one piece of
+data, as a wide line, and draws the other selected laps as thin grey
+lines under it. **Colour by** chooses the data:
+
+- **Lap**: every lap in its own colour, the one it has on the charts.
+  This is what you see with a single lap.
+- **Time gained / lost**: where the painted lap gains time (green) or
+  loses it (red) against the reference lap, which is the first one you
+  selected; grey where the two are level. It needs two laps, and it is
+  what the map shows as soon as you select two. The numbers are seconds
+  per 100 m: 0.3 means three tenths lost in a corner 100 m long.
+- **Speed**: darker where the car is slow, lighter where it is fast.
+- **Throttle / brake**: green on the throttle, red on the brake, grey
+  while coasting; the stronger the colour, the more pedal.
+- **Tyre state**: the wheel that is worst off at each point, in the four
+  colours of **Grip (per wheel)** in the overlay (section 10.1): grip in
+  hand, near the limit, past it, far past it.
+
+A legend in a corner of the map says what the colours mean. With more
+than one lap selected, **Lap** chooses the lap that is painted. An entry
+that cannot be drawn with the laps you selected is greyed and says why.
+
+**Layers** switches what is drawn besides the laps, and the map
+remembers it:
+
+- **Aerial picture**: the picture of the track, under everything else.
+  **Opacity** sets how strong it is and **Calibrate map…** moves or
+  scales it if it does not line up with the laps.
+- **Track edges**: the two edges of the road, read from your LFS folder
+  (**Tools → Configure LFS…**).
+- **Corner numbers**: the corners, counted from the finish line, each
+  number beside the track on the outside of the bend. A bend that
+  hardly turns the car is not counted. The same numbers run along the
+  top of the **Elevation** panel.
+- **Finish line and sectors**: a short bar across the track at the
+  finish line and at each sector line (S1, S2).
+- **Reference line**: the reference line of the track, dashed.
+- **AI line**: the line the LFS AI drives with the car of the lap,
+  dotted. It needs the LFS folder.
+
+A layer that cannot be drawn is greyed; leave the pointer on it to read
+why.
+
+The bar under the map replays the first lap of the selection: play and
+pause, stop, slower, faster, jump to the start or to the end, and a
+slider to go to any moment. The cursor of every chart follows, and the
+other selected laps run alongside as dots. **Loop** starts again at the
+end.
 
 ### 12.2. Elevation
 

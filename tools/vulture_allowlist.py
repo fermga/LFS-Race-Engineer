@@ -443,6 +443,7 @@ _.is_available  # property. inspection hook. Read by: tests (test_vr_mirror.py)
 
 # studio/widgets/_plot_items.py
 _.world_rect  # method. inspection hook. Read by: tests (test_track_docks_rebuilds.py, test_track_map_layers.py)
+_.chip_rect  # method. inspection hook. Read by: tests (test_track_map_layers.py)
 
 # studio/widgets/captures_dock.py
 _.wait_until_indexed  # method. inspection hook. Read by: tests (test_captures_dock.py)
@@ -470,7 +471,11 @@ _._banking_item  # property. inspection hook. Read by: tests (test_track_elevati
 _.status_text  # method. inspection hook. Read by: tests (test_track_docks_shutdown.py, test_track_elevation_dock.py)
 
 # studio/widgets/track_map_dock.py
-_.legend_text  # method. inspection hook. Read by: tests (test_track_map_layers.py)
+_.layer_action  # method. inspection hook. Read by: tests (test_track_docks_rebuilds.py, test_track_map_dock.py, ...)
+_.layer_problem  # method. inspection hook. Read by: tests (test_track_map_dock.py, test_track_map_layers.py)
+_._paint  # attribute. inspection hook. Read by: tests (test_track_map_paint.py)
+_._rline_item  # property. inspection hook. Read by: tests (test_track_docks_rebuilds.py, test_track_map_layers.py)
+_._knw_item  # property. inspection hook. Read by: tests (test_track_docks_rebuilds.py, test_track_map_knw_overlay.py, ...)
 _._overlay_item  # property. inspection hook. Read by: tests (test_track_docks_rebuilds.py, test_track_map_layers.py)
 _.picture_cache_bytes  # method. inspection hook. Read by: tests (test_track_docks_rebuilds.py)
 
