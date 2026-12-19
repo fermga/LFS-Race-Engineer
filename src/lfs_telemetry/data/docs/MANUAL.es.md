@@ -328,9 +328,39 @@ no tiene aparecen atenuados en el panel **Canales**.
 
 ### 5.5. Exportar
 
-**Exportar PNG…** guarda una imagen de la tarjeta activa. **Exportar
-CSV…** guarda sus datos en una tabla: en una gráfica, todas las muestras
-del tramo que se ve, de cada vuelta.
+Lo que sale de Studio dice qué es, para que quien lo abra después (tú la
+semana que viene, un compañero, un asistente que ayuda con el reglaje)
+no tenga que adivinarlo.
+
+**Exportar PNG…** guarda una imagen de la tarjeta activa bajo un
+encabezado: su título, el coche y el circuito, qué es el eje X y qué
+tramo se ve, cómo leer lo dibujado, y cada vuelta con su color, su tipo
+de línea y su tiempo. La flecha del botón ofrece **Hoja completa…**: la
+franja de delta y todas las tarjetas de la página en una sola imagen. El
+encabezado se guarda también dentro del archivo, como su descripción.
+
+**Exportar CSV…** guarda los datos de la tarjeta activa en una tabla que
+se explica sola. El archivo empieza con unas líneas que comienzan por
+`#`: qué contiene la tabla, el coche y el circuito, las vueltas (con la
+de referencia señalada) y sus tiempos, el eje X y el tramo, y una línea
+por columna con su significado, su signo cuando lo tiene y la columna de
+la captura de la que sale. La tabla está en las unidades que se muestran
+(km/h, %, grados, g, kN), cada columna con su nombre y su unidad, y con
+los decimales que esa unidad merece. En una gráfica contiene todas las
+muestras del tramo que se ve, de cada vuelta.
+
+La flecha del botón ofrece dos tablas más, con una fila cada 5 m de
+vuelta en lugar de una cada centésima de segundo, de la tarjeta activa o
+de la hoja completa (los canales de todas sus gráficas). Cada fila
+lleva la posición, el reloj de vuelta, el tiempo perdido o ganado
+respecto a la vuelta de referencia y la media de cada canal en esos 5 m
+(un canal de sí o no vale 1 si estuvo activo en algún momento). Una
+vuelta a Blackwood son unas 660 filas en vez de 11 000: la tabla para
+dársela a un asistente, o para leerla a ojo. Necesita el eje X por
+distancia.
+
+Una hoja de cálculo abre estos archivos tal cual; en Python,
+`pandas.read_csv(ruta, comment="#")`.
 
 ## 6. La pestaña Amortiguadores
 

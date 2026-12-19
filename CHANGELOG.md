@@ -51,6 +51,20 @@ Found and measured in the first sessions against a running LFS (0.8D).
   above the plot instead of a box on top of the data. A yes/no channel
   is a strip with a lane per lap, filled where it is on. The exports
   keep the stored units.
+- **Exports that explain themselves.** A CSV exported from the Telemetry
+  tab starts with a description (`#` lines): what the table holds, car
+  and track, every lap with its time and which is the reference, the
+  x-axis and the stretch, and each column with its meaning, its sign and
+  the column of the capture it comes from. The table is in the units
+  shown, each column named by its name and unit (`Speed [km/h]`), with
+  sensible digits. A picture carries a heading with the same facts and
+  the laps with their colour, line style and time, also stored in the
+  file as its description. New, on the arrow of the buttons: the whole
+  worksheet as one picture, and a table with one row every 5 m of the
+  lap (position, lap clock, delta to the reference lap, mean of each
+  channel) for the active graph or for every graph of the worksheet:
+  some 660 rows for a lap of Blackwood instead of 11 000, the table to
+  hand to an assistant that helps with the set-up.
 - **The delta to the reference lap is shown once**, in a strip above the
   worksheets that follows their zoom and their cursor, instead of taking
   half of every graph.

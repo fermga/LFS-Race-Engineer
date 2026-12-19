@@ -72,6 +72,7 @@ print(round(float(longitudinal), 3), round(float(lateral), 3))  # 5.0 0.0
 | `lap_summary`, `predict`, `fuel_tracker`, `node_delta`, `traffic`, `live_publisher` | what the live overlay is computed from: lap records, predicted lap, fuel range, delta to the best lap, gaps, the JSON snapshot |
 | `tyre_state` | what each tyre is doing (gripping, locked, spinning, sliding sideways): one definition for the overlay's grip panel and for the channels of Studio |
 | `display` | how each channel is shown: the unit a driver reads (km/h, degrees, %, kN) and the rule of its axis (fixed range, centred on zero, from zero, one scale for the four wheels) |
+| `export_table` | numbers for a table somebody else reads: a channel in the unit shown with the digits it deserves, a lap as one row every few metres (mean of a line, any of a flag, last of a gear) and the delta to the reference lap at each position |
 | `track/` | LFS track files and the track tables (see [section 11](#11-tracks)) |
 | `plot_axes` | which channel goes on which axis in the viewer scripts |
 | `dsp`, `heading`, `constants`, `session_naming` | small helpers |

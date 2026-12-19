@@ -304,9 +304,38 @@ are greyed out in the **Channels** panel.
 
 ### 5.5. Exporting
 
-**Export PNG…** saves a picture of the active card. **Export CSV…**
-saves its data as a table: for a graph, every sample of the stretch that
-is in view, for each lap.
+What leaves Studio says what it is, so that whoever opens it later (you
+next week, a team mate, an assistant that helps with the set-up) does
+not have to guess.
+
+**Export PNG…** saves a picture of the active card under a heading: its
+title, the car and the track, what the x-axis is and which stretch is
+shown, how to read what is drawn, and every lap with its colour, its
+line style and its time. The arrow of the button offers **Whole
+worksheet…**: the delta strip and every card of the page in one picture.
+The heading is also stored in the file as its description.
+
+**Export CSV…** saves the data of the active card as a table that
+describes itself. The file starts with lines that begin with `#`: what
+the table holds, the car and the track, the laps (the reference one
+marked) with their times, the x-axis and the stretch, and one line per
+column with its meaning, its sign where it has one and the column of the
+capture it comes from. The table is in the units shown (km/h, %,
+degrees, g, kN), each column named by its name and its unit, with the
+digits that unit deserves. For a graph it holds every sample of the
+stretch in view, for each lap.
+
+The arrow of the button offers two more tables, with one row every 5 m
+of the lap instead of one every hundredth of a second, of the active
+card or of the whole worksheet (the channels of all its graphs). Each row
+has the position, the lap clock, the time lost or gained to the
+reference lap and the mean of each channel over those 5 m (a yes/no
+channel is 1 if it was on at any moment of them). A lap of Blackwood is
+some 660 rows instead of 11 000: the table to hand to an assistant, or
+to read by eye. It needs the x-axis by distance.
+
+A spreadsheet opens these files as they are; in Python,
+`pandas.read_csv(path, comment="#")`.
 
 ## 6. The Dampers tab
 

@@ -191,6 +191,9 @@ _NOT_WORDS = {
 
 #: Whole literals that stay as they are, with the reason.
 _NOT_TRANSLATED = {
+    "Title": "keyword of a PNG text chunk (studio/export.py), read by programs",
+    "Description": "keyword of a PNG text chunk (studio/export.py), read by programs",
+    "Software": "keyword of a PNG text chunk (studio/export.py), read by programs",
     "Consolas": "font family",
     "Segoe UI": "font family",
     "openvr package not installed": (

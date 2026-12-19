@@ -612,14 +612,138 @@ _ES: dict[str, str] = {
         "clic en una gráfica lo hace para esa gráfica."
     ),
     "Export PNG…": "Exportar PNG…",
-    "Save an image of the active component.": "Guarda una imagen del componente activo.",
+    (
+        "Save a picture of the active component, with a heading that says what it shows: "
+        "car, track, laps and their times."
+    ): (
+        "Guarda una imagen del componente activo, con un encabezado que dice qué muestra: "
+        "coche, circuito, vueltas y sus tiempos."
+    ),
+    "Active component…": "Componente activo…",
+    "Whole worksheet…": "Hoja completa…",
     "Export CSV…": "Exportar CSV…",
     (
-        "Save the data the active component shows as CSV: for a graph, every sample of the "
-        "visible range."
+        "Save the data the active component shows as a table that describes itself: laps, "
+        "units and the meaning of every column. For a graph, every sample of the visible range."
     ): (
-        "Guarda como CSV los datos que muestra el componente activo: en una gráfica, todas "
-        "las muestras del rango visible."
+        "Guarda los datos que muestra el componente activo en una tabla que se explica sola: "
+        "vueltas, unidades y significado de cada columna. En una gráfica, todas las muestras "
+        "del tramo visible."
+    ),
+    "Active component: every sample in view…": "Componente activo: todas las muestras a la vista…",
+    "Active component: one row every {step} m…": "Componente activo: una fila cada {step} m…",
+    "Whole worksheet: one row every {step} m…": "Hoja completa: una fila cada {step} m…",
+    "Export worksheet as PNG": "Exportar la hoja como PNG",
+    "Export a table by distance as CSV": "Exportar una tabla por distancia como CSV",
+    "This worksheet has nothing to export yet.": "Esta hoja todavía no tiene nada que exportar.",
+    "A table by distance needs the x-axis set to Distance.": (
+        "Una tabla por distancia necesita el eje X en Distancia."
+    ),
+    # --- what an export says of itself (studio/export.py) ---
+    "telemetry export": "exportación de telemetría",
+    "Title: {title}": "Título: {title}",
+    "Content: {content}": "Contenido: {content}",
+    "Car: {car}": "Coche: {car}",
+    "Track: {track}": "Circuito: {track}",
+    "Laps:": "Vueltas:",
+    "Columns:": "Columnas:",
+    "Notes:": "Notas:",
+    "lap": "vuelta",
+    "name of the lap, as listed above": "nombre de la vuelta, como figura arriba",
+    "reference lap": "vuelta de referencia",
+    "lap time {time}": "tiempo de vuelta {time}",
+    "starts from the grid": "sale desde la parrilla",
+    "not a complete lap": "no es una vuelta completa",
+    "whole lap": "vuelta entera",
+    "from {lo} to {hi} {unit}": "de {lo} a {hi} {unit}",
+    "X axis: distance on the lap in metres, 0 at the finish line": (
+        "Eje X: distancia en la vuelta en metros, 0 en la línea de meta"
+    ),
+    "X axis: time in seconds from the first sample of the file": (
+        "Eje X: tiempo en segundos desde la primera muestra del archivo"
+    ),
+    "position on the lap, metres from the finish line": (
+        "posición en la vuelta, metros desde la línea de meta"
+    ),
+    "seconds from the first sample of the file": "segundos desde la primera muestra del archivo",
+    "where the step of {step} m starts on the lap, metres from the finish line": (
+        "dónde empieza el tramo de {step} m en la vuelta, metros desde la línea de meta"
+    ),
+    "Lap clock [s]": "Reloj de vuelta [s]",
+    "seconds since the finish line when the car enters the step": (
+        "segundos desde la línea de meta cuando el coche entra en el tramo"
+    ),
+    (
+        "time lost (+) or gained (-) to the reference lap up to this position; where it rises "
+        "the lap is losing time, where it falls it is gaining"
+    ): (
+        "tiempo perdido (+) o ganado (-) respecto a la vuelta de referencia hasta esta "
+        "posición; donde sube, la vuelta pierde tiempo; donde baja, lo gana"
+    ),
+    "1 = yes, 0 = no": "1 = sí, 0 = no",
+    "(capture column: {column})": "(columna de la captura: {column})",
+    "(capture column: {column}, stored in {unit})": (
+        "(columna de la captura: {column}, guardada en {unit})"
+    ),
+    "every sample of the stretch in view, one row per sample and lap": (
+        "todas las muestras del tramo a la vista, una fila por muestra y vuelta"
+    ),
+    "every sample of the laps as a point, one row per sample and lap": (
+        "todas las muestras de las vueltas como puntos, una fila por muestra y vuelta"
+    ),
+    "the mean of each channel over the lap, one row per lap": (
+        "la media de cada canal en la vuelta, una fila por vuelta"
+    ),
+    "the value of each channel at {where}, one row per lap": (
+        "el valor de cada canal en {where}, una fila por vuelta"
+    ),
+    (
+        "one row for every {step} m of each lap: the mean of each channel over the step, the "
+        "lap clock and the time lost or gained to the reference lap"
+    ): (
+        "una fila por cada {step} m de cada vuelta: la media de cada canal en el tramo, el "
+        "reloj de vuelta y el tiempo perdido o ganado respecto a la vuelta de referencia"
+    ),
+    (
+        "A yes/no column is 1 when it was on at any moment of the step; a gear is the one "
+        "engaged at the end of the step."
+    ): (
+        "Una columna de sí o no vale 1 si estuvo activa en algún momento del tramo; la marcha "
+        "es la engranada al final del tramo."
+    ),
+    (
+        "Values are in the units shown, not in those of the capture file; the capture column "
+        "of each is named above."
+    ): (
+        "Los valores están en las unidades que se muestran, no en las del archivo de captura; "
+        "arriba figura la columna de la captura de cada uno."
+    ),
+    "FL, FR, RL, RR: front left, front right, rear left and rear right wheel.": (
+        "FL, FR, RL, RR: rueda delantera izquierda, delantera derecha, trasera izquierda y "
+        "trasera derecha."
+    ),
+    "An empty cell is a sample without that value.": (
+        "Una celda vacía es una muestra sin ese valor."
+    ),
+    "The reference lap is the first lap of the selection; deltas are measured against it.": (
+        "La vuelta de referencia es la primera de la selección; las diferencias se miden "
+        "respecto a ella."
+    ),
+    (
+        "A graph of one channel draws each lap in its colour; a graph shared by several "
+        "channels gives each channel a colour and each lap a line style."
+    ): (
+        "Una gráfica de un solo canal dibuja cada vuelta en su color; una gráfica que "
+        "comparten varios canales da un color a cada canal y un tipo de línea a cada vuelta."
+    ),
+    "Dotted vertical lines: the splits of LFS.": (
+        "Líneas verticales de puntos: los parciales de LFS."
+    ),
+    "Strips: one lane per lap, in the colour of the lap, filled where it is on.": (
+        "Franjas: un carril por vuelta, del color de la vuelta, relleno donde está activo."
+    ),
+    "above zero the lap is behind the reference lap, below zero ahead": (
+        "por encima de cero la vuelta va por detrás de la de referencia; por debajo, por delante"
     ),
     "Double-click a tab to rename the worksheet; drag it to reorder.": "Haz doble clic en una pestaña para renombrar la hoja; arrástrala para reordenarla.",
     (

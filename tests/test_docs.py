@@ -723,8 +723,15 @@ def _template_names(window) -> list[str]:
     from PySide6.QtWidgets import QToolButton
 
     # A toolbar that does not fit adds a button with a menu of its own: it has no text.
-    buttons = [b for b in window.findChildren(QToolButton) if b.menu() is not None and b.text()]
-    assert len(buttons) == 1, "the Templates button is the one named button with a menu"
+    # The export buttons have a menu too, on their arrow: a click on them acts.
+    buttons = [
+        b
+        for b in window.findChildren(QToolButton)
+        if b.menu() is not None
+        and b.text()
+        and b.popupMode() == QToolButton.ToolButtonPopupMode.InstantPopup
+    ]
+    assert len(buttons) == 1, "the Templates button is the one named button that only opens a menu"
     return [action.text() for action in buttons[0].menu().actions()]
 
 

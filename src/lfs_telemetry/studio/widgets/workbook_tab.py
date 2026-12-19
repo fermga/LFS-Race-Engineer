@@ -55,7 +55,8 @@ import contextlib
 import logging
 import math
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
@@ -97,6 +98,7 @@ from ...lfs_paths import settings_int
 from ...telemetry import LapTelemetry, channel_info
 from ...telemetry.channels import CHANNELS
 from ...telemetry.display import axis_range, display_for
+from .. import export
 from ..charts import LapLegend, MultiChannelChart, XYScatterPanel, lap_display_name
 from ..charts.names import channels_summary, short_label, shown_unit
 from ..i18n import channel_label, tr
@@ -148,6 +150,9 @@ _USER_PREFIX = "user:"
 # enforces, so a hand-edited component doesn't blow past what the chart
 # stack can handle.
 _MAX_CHANNELS_PER_COMPONENT = MAX_CHANNELS_PER_COMPONENT
+
+# Step of a table exported "compact": one row every this many metres.
+_COMPACT_STEP_M = 5.0
 
 # Height of the strip that shows the delta to the reference lap, once,
 # above the worksheets.
@@ -969,7 +974,7 @@ class _ComponentCard(QFrame):
         return self._xy
 
     def export_frame(self) -> pd.DataFrame:
-        """The data this card shows, as a table.
+        """The data this card shows, as a table in the stored units.
 
         A graph gives the samples inside its visible x-range, a bar card
         the values of its bars, an XY card its points. Empty if the card
@@ -982,6 +987,35 @@ class _ComponentCard(QFrame):
         if self._xy is not None:
             return self._xy.frame()
         return pd.DataFrame()
+
+    def export_content(self) -> str:
+        """One sentence on what :meth:`export_frame` holds, for its heading."""
+        if self._chart is not None:
+            return tr("every sample of the stretch in view, one row per sample and lap")
+        if self._bar is not None:
+            cursor = self._bar.bar_cursor()
+            if cursor is None:
+                return tr("the mean of each channel over the lap, one row per lap")
+            where = f"{cursor[0]:.0f} m" if cursor[1] == "distance" else f"{cursor[0]:.2f} s"
+            return tr("the value of each channel at {where}, one row per lap").format(where=where)
+        if self._xy is not None:
+            return tr("every sample of the laps as a point, one row per sample and lap")
+        return ""
+
+    def export_window(self) -> tuple[float, float] | None:
+        """The stretch of the x-axis a graph shows (``None``: the whole lap)."""
+        chart = self._chart
+        if chart is None or chart.x_is_auto():
+            return None
+        return chart.x_range()
+
+    def export_part(self) -> export.Part:
+        """This card for a picture: its title, what it draws and its plots."""
+        return export.Part(
+            caption=self.component.title,
+            pixmap=self._body.grab(),
+            hint=self._channels_lbl.text(),
+        )
 
     # ---- helpers ------------------------------------------------------
 
@@ -1241,19 +1275,49 @@ class WorkbookTab(QWidget):
         self._reset_zoom_btn.clicked.connect(self._reset_zoom)
         view_row.addWidget(self._reset_zoom_btn)
 
-        self._export_png_btn = QPushButton(tr("Export PNG\u2026"), view_strip)
-        self._export_png_btn.setToolTip(tr("Save an image of the active component."))
+        # The button exports the active component; its arrow offers the
+        # whole worksheet and, for tables, a row every few metres.
+        self._export_png_btn = QToolButton(view_strip)
+        self._export_png_btn.setText(tr("Export PNG\u2026"))
+        self._export_png_btn.setToolTip(
+            tr(
+                "Save a picture of the active component, with a heading that says "
+                "what it shows: car, track, laps and their times."
+            )
+        )
         self._export_png_btn.clicked.connect(self._action_export_png)
+        png_menu = QMenu(self._export_png_btn)
+        png_menu.addAction(tr("Active component\u2026"), self._action_export_png)
+        png_menu.addAction(tr("Whole worksheet\u2026"), self._action_export_worksheet_png)
+        self._export_png_btn.setMenu(png_menu)
+        self._export_png_btn.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
         view_row.addWidget(self._export_png_btn)
 
-        self._export_csv_btn = QPushButton(tr("Export CSV\u2026"), view_strip)
+        self._export_csv_btn = QToolButton(view_strip)
+        self._export_csv_btn.setText(tr("Export CSV\u2026"))
         self._export_csv_btn.setToolTip(
             tr(
-                "Save the data the active component shows as CSV: for a graph, "
+                "Save the data the active component shows as a table that describes "
+                "itself: laps, units and the meaning of every column. For a graph, "
                 "every sample of the visible range."
             )
         )
         self._export_csv_btn.clicked.connect(self._action_export_csv)
+        csv_menu = QMenu(self._export_csv_btn)
+        csv_menu.addAction(
+            tr("Active component: every sample in view\u2026"), self._action_export_csv
+        )
+        step = f"{_COMPACT_STEP_M:g}"
+        csv_menu.addAction(
+            tr("Active component: one row every {step} m\u2026").format(step=step),
+            lambda: self._action_export_compact(whole_worksheet=False),
+        )
+        csv_menu.addAction(
+            tr("Whole worksheet: one row every {step} m\u2026").format(step=step),
+            lambda: self._action_export_compact(whole_worksheet=True),
+        )
+        self._export_csv_btn.setMenu(csv_menu)
+        self._export_csv_btn.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
         view_row.addWidget(self._export_csv_btn)
 
         # ---- notice strip ----------------------------------------------
@@ -2039,27 +2103,145 @@ class WorkbookTab(QWidget):
     # Export of the active card
     # ------------------------------------------------------------------
 
+    def _export_laps(self) -> list[LapTelemetry]:
+        return self._ordered_loaded_laps()
+
+    def _reading_lines(self, cards: Sequence[_ComponentCard], n_laps: int) -> list[str]:
+        """How to read the graphs of ``cards``, for the heading of their picture."""
+        charts = [chart for chart in (card.chart() for card in cards) if chart is not None]
+        return export.reading_lines(
+            splits=any(chart.split_positions() for chart in charts),
+            strips=any(chart.has_strips() for chart in charts),
+            overlaid_laps=n_laps > 1 and any(chart.has_shared_rows() for chart in charts),
+        )
+
+    def _axis_line(self, card: _ComponentCard | None) -> str:
+        """What the x-axis is, for the heading of an export of ``card``."""
+        if card is not None and card.chart() is None:
+            return ""  # bars and XY clouds have no x-axis of the lap
+        window = card.export_window() if card is not None else None
+        if card is None:
+            charts = self._page_charts(self._current_page())
+            if charts and not charts[0].x_is_auto():
+                window = charts[0].x_range()
+        return export.axis_line(self._axis_kind, window)
+
     def export_active_card_png(self, path: str | Path) -> bool:
-        """Write an image of the active card to ``path``. True on success."""
+        """Write a picture of the active card to ``path``. True on success.
+
+        The picture is the card's plots under a heading that says what
+        they are: title, car and track, the x-axis, and every lap with
+        its colour, line style and time.
+        """
         card = self._active_card
         if card is None:
             return False
-        return bool(card.grab().save(str(path), "PNG"))
+        laps = export.lap_lines(self._export_laps())
+        lines = [
+            export.context_line(laps),
+            self._axis_line(card),
+            *self._reading_lines([card], len(laps)),
+        ]
+        # The title is the heading of the picture: not repeated over the plots.
+        part = replace(card.export_part(), caption="")
+        image = export.compose_image(card.component.title, lines, laps, [part])
+        return export.save_png(image, path)
+
+    def export_worksheet_png(self, path: str | Path) -> bool:
+        """Write a picture of the worksheet on screen: the delta and every card."""
+        page = self._current_page()
+        if page is None or not page.cards:
+            return False
+        laps = export.lap_lines(self._export_laps())
+        parts: list[export.Part] = []
+        if self._delta_strip.isVisible():
+            parts.append(
+                export.Part(
+                    caption=tr("Δt vs ref [s]"),
+                    pixmap=self._delta_chart.grab(),
+                    hint=tr("above zero the lap is behind the reference lap, below zero ahead"),
+                )
+            )
+        parts.extend(card.export_part() for card in page.cards)
+        title = f"{self._workbook.name} · {page.worksheet.title}"
+        lines = [
+            export.context_line(laps),
+            self._axis_line(None),
+            *self._reading_lines(page.cards, len(laps)),
+        ]
+        image = export.compose_image(title, lines, laps, parts)
+        return export.save_png(image, path)
 
     def export_active_card_csv(self, path: str | Path) -> int:
-        """Write the data the active card shows to ``path`` as CSV.
+        """Write the data the active card shows to ``path`` as a described CSV.
 
-        Returns the number of rows written; ``0`` means there was nothing
-        to export and no file was created.
+        The table is in the units shown, under ``#`` lines that say what
+        it holds (see :mod:`lfs_telemetry.studio.export`). Returns the
+        number of rows written; ``0`` means there was nothing to export
+        and no file was created.
         """
         card = self._active_card
         if card is None:
             return 0
-        frame = card.export_frame()
-        if frame.empty:
+        stored = card.export_frame()
+        if stored.empty:
             return 0
-        frame.to_csv(Path(path), index=False)
-        return len(frame)
+        keys = {
+            "lap": export.lap_column(),
+            "distance_m": export.x_column("distance"),
+            "time_s": export.x_column("time"),
+        }
+        table, columns = export.shown_table(stored, keys)
+        laps = export.lap_lines(self._export_laps())
+        lines = export.preamble(
+            title=card.component.title,
+            content=card.export_content(),
+            laps=laps,
+            axis=self._axis_line(card),
+            columns=columns,
+        )
+        return export.write_csv(path, table, lines)
+
+    def export_compact_csv(self, path: str | Path, *, whole_worksheet: bool) -> int:
+        """Write the graphs' channels one row every few metres, with time and delta.
+
+        Of the active card, or of every graph of the worksheet on screen.
+        Returns the rows written; ``0`` when there is nothing to write
+        (no laps, no graph channels, or laps without position).
+        """
+        page = self._current_page()
+        cards = list(page.cards) if (whole_worksheet and page is not None) else [self._active_card]
+        graphs = [card for card in cards if card is not None and card.chart() is not None]
+        channels = list(dict.fromkeys(ch for card in graphs for ch in card.component.channels))
+        laps = self._export_laps()
+        if not graphs or not channels or not laps:
+            return 0
+        window = graphs[0].export_window()
+        table, columns = export.compact_table(laps, channels, _COMPACT_STEP_M, window)
+        if table.empty:
+            return 0
+        if whole_worksheet and page is not None:
+            title = f"{self._workbook.name} · {page.worksheet.title}"
+        else:
+            title = graphs[0].component.title
+        step = f"{_COMPACT_STEP_M:g}"
+        lines = export.preamble(
+            title=title,
+            content=tr(
+                "one row for every {step} m of each lap: the mean of each channel over "
+                "the step, the lap clock and the time lost or gained to the reference lap"
+            ).format(step=step),
+            laps=export.lap_lines(laps),
+            axis=export.axis_line("distance", window),
+            columns=columns,
+            notes=[
+                tr(
+                    "A yes/no column is 1 when it was on at any moment of the step; "
+                    "a gear is the one engaged at the end of the step."
+                )
+            ],
+        )
+        return export.write_csv(path, table, lines)
 
     def _export_path(self, card: _ComponentCard, suffix: str) -> str:
         """Suggested file for an export: next to the first lap, named after the card."""
@@ -2090,6 +2272,80 @@ class WorkbookTab(QWidget):
             )
         else:
             QMessageBox.warning(self, tr("Export"), tr("Could not write {path}.").format(path=path))
+
+    def _action_export_worksheet_png(self) -> None:
+        page = self._current_page()
+        if page is None or not page.cards:
+            QMessageBox.information(
+                self, tr("Export"), tr("This worksheet has nothing to export yet.")
+            )
+            return
+        stem = Path(workbook_filename(page.worksheet.title)).stem
+        folder = self._requested_paths[0].parent if self._requested_paths else Path()
+        chosen, _filter = QFileDialog.getSaveFileName(
+            self,
+            tr("Export worksheet as PNG"),
+            str(folder / f"{stem}.png"),
+            tr("PNG image (*.png)"),
+        )
+        if not chosen:
+            return
+        path = Path(chosen)
+        if path.suffix.lower() != ".png":
+            path = path.with_name(path.name + ".png")
+        if self.export_worksheet_png(path):
+            self._signals.status_message.emit(
+                tr("Exported ‘{title}’ to {path}.").format(title=page.worksheet.title, path=path),
+                5000,
+            )
+        else:
+            QMessageBox.warning(self, tr("Export"), tr("Could not write {path}.").format(path=path))
+
+    def _action_export_compact(self, *, whole_worksheet: bool) -> None:
+        page = self._current_page()
+        card = self._active_card
+        if self._axis_kind != "distance":
+            QMessageBox.information(
+                self,
+                tr("Export"),
+                tr("A table by distance needs the x-axis set to Distance."),
+            )
+            return
+        if whole_worksheet:
+            title = page.worksheet.title if page is not None else ""
+        else:
+            title = card.component.title if card is not None else ""
+        stem = Path(workbook_filename(title or "export")).stem
+        folder = self._requested_paths[0].parent if self._requested_paths else Path()
+        probe = folder / f"{stem}_{_COMPACT_STEP_M:g}m.csv"
+        chosen, _filter = QFileDialog.getSaveFileName(
+            self,
+            tr("Export a table by distance as CSV"),
+            str(probe),
+            tr("CSV file (*.csv)"),
+        )
+        if not chosen:
+            return
+        path = Path(chosen)
+        if path.suffix.lower() != ".csv":
+            path = path.with_name(path.name + ".csv")
+        try:
+            rows = self.export_compact_csv(path, whole_worksheet=whole_worksheet)
+        except OSError as exc:
+            QMessageBox.warning(
+                self, tr("Export"), tr("Could not write {path}.").format(path=path) + f"\n{exc}"
+            )
+            return
+        if rows == 0:
+            QMessageBox.information(
+                self,
+                tr("Export"),
+                tr("Nothing to export: load a lap and give the component channels first."),
+            )
+            return
+        self._signals.status_message.emit(
+            tr("Exported ‘{title}’ to {path}.").format(title=title, path=path), 5000
+        )
 
     def _action_export_csv(self) -> None:
         card = self._active_card

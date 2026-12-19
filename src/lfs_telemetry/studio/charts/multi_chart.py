@@ -381,6 +381,18 @@ class MultiChannelChart(QWidget):
         self._show_x_title = visible
         self._request_refresh()
 
+    def split_positions(self) -> list[float]:
+        """Where the dotted split lines are drawn (empty by time or without splits)."""
+        return list(self._splits)
+
+    def has_strips(self) -> bool:
+        """True when a row of this chart is a strip of flags."""
+        return any(row.kind == FLAG for row in self._all_rows())
+
+    def has_shared_rows(self) -> bool:
+        """True when a row draws several channels (laps then differ by line style)."""
+        return any(len(row.channels) > 1 and row.kind != FLAG for row in self._all_rows())
+
     def has_delta(self) -> bool:
         """True when this chart has a delta to show with its laps and axis."""
         return self._show_delta and len(self._laps) >= 2 and self._axis_kind == "distance"
