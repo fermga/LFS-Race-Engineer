@@ -9,13 +9,24 @@ Found and measured in the first sessions against a running LFS (0.8D).
 
 ### Added
 
+- **The capture bar.** Under the menus, visible from every tab: one
+  button starts and stops a capture, and a light tells whether LFS is
+  running (grey when it is not), whether InSim is open (amber, with the
+  command to type) and, once connected (green), the version, the track,
+  the car and whether the view is an outside one, from which LFS sends
+  no telemetry. It is red while a capture records, with the laps and the
+  samples written.
 - **Sharing OutSim and OutGauge with other programs.** LFS sends each
   stream to one port and one program can listen on it, so the capture
   could not run next to Crew Chief (which asks for the same OutSim port
   and options), a dashboard or a motion rig. `--forward-outsim
   [HOST:]PORT` and `--forward-outgauge [HOST:]PORT` make the capture send
   a copy of every packet it receives, byte for byte, to another program;
-  they can be given more than once. Command line only for now.
+  they can be given more than once. In Studio: *Capture settings… →
+  Share with other programs*, with a box for Crew Chief and one for
+  SimHub, and fields for other addresses. Checked with Crew Chief
+  4.19 and SimHub 9 running next to a capture on LFS 0.8D: the three
+  received the telemetry at once.
 - **InSim at every start.** *Tools → Configure LFS…* has a box, *Open
   InSim every time LFS starts*: it adds `/insim 29999` to
   the script LFS runs when it starts (`data\script\autoexec.lfs`, copied
@@ -28,6 +39,11 @@ Found and measured in the first sessions against a running LFS (0.8D).
 
 ### Changed
 
+- **The Capture tab is gone.** Its fields are in *Tools → Capture
+  settings…* (also the *Settings…* button of the bar) and are now
+  remembered from one start to the next; its log is the *Capture log*
+  panel, hidden until asked for in the *View* menu. The saved window
+  layout is reset once.
 - **Fuel laps remaining**, in the overlay and in the race dashboard, shows
   in a race over a number of laps how many laps of fuel are left over at
   the flag, or missing, and its colour goes by that. It used to turn

@@ -457,6 +457,8 @@ class CaptureBar(QWidget):
                 outsim_port=int(settings.outsim_port),
                 outgauge_port=int(settings.outgauge_port),
                 write_csv=not settings.overlay_only,
+                forward_outsim=settings.forwards()[0],
+                forward_outgauge=settings.forwards()[1],
             )
         except Exception as exc:
             # Stays until the next press: the next look at the runner must

@@ -807,6 +807,57 @@ _ES: dict[str, str] = {
     "Capture settings…": "Ajustes de captura…",
     "Capture settings": "Ajustes de captura",
     "Capture log": "Registro de captura",
+    # Sharing the telemetry with other programs (capture settings).
+    "Share with other programs": "Compartir con otros programas",
+    (
+        "LFS sends its telemetry to one port only. To use another program at the same "
+        "time, the capture passes on what it receives while it runs: LFS must send to "
+        "the two ports above, not to the other program's."
+    ): (
+        "LFS envía su telemetría a un solo puerto. Para usar otro programa a la vez, la "
+        "captura reenvía lo que recibe mientras está en marcha: LFS debe enviar a los "
+        "dos puertos de arriba, no a los del otro programa."
+    ),
+    "Crew Chief": "Crew Chief",
+    "SimHub": "SimHub",
+    "Send a copy of OutSim to port {port}, where Crew Chief listens.": (
+        "Envía una copia de OutSim al puerto {port}, donde escucha Crew Chief."
+    ),
+    (
+        "Send a copy of OutSim to port {outsim} and of OutGauge to port {outgauge}, where "
+        "SimHub listens. Do not let SimHub configure LFS: it would make LFS send to "
+        "SimHub alone."
+    ): (
+        "Envía una copia de OutSim al puerto {outsim} y de OutGauge al puerto {outgauge}, "
+        "donde escucha SimHub. No dejes que SimHub configure LFS: haría que LFS enviara "
+        "solo a SimHub."
+    ),
+    "e.g. 4445, 192.168.1.20:30000": "p. ej. 4445, 192.168.1.20:30000",
+    "e.g. 4444": "p. ej. 4444",
+    "Also send OutSim to:": "Enviar OutSim también a:",
+    "Also send OutGauge to:": "Enviar OutGauge también a:",
+    (
+        "The capture now listens on OutSim port {outsim} and OutGauge port {outgauge}. "
+        "Close LFS and run Tools → Configure LFS… so that LFS sends to them."
+    ): (
+        "La captura escucha ahora en el puerto {outsim} de OutSim y en el {outgauge} de "
+        "OutGauge. Cierra LFS y ejecuta Herramientas → Configurar LFS… para que LFS "
+        "envíe a ellos."
+    ),
+    (
+        '"{text}" is not an address: write a port (30000) or a host and a port '
+        "(192.168.1.20:30000), separated by commas."
+    ): (
+        "«{text}» no es una dirección: escribe un puerto (30000) o un host y un puerto "
+        "(192.168.1.20:30000), separados por comas."
+    ),
+    (
+        "{target} is a port of this capture: another program cannot listen on it too. "
+        "Give the capture another port."
+    ): (
+        "{target} es un puerto de esta captura: otro programa no puede escuchar también "
+        "en él. Da otro puerto a la captura."
+    ),
     "File name, InSim address and the OutSim and OutGauge ports of the capture.": "Nombre de archivo, dirección de InSim y puertos de OutSim y OutGauge de la captura.",
     "inside view": "vista interior",
     "outside view: LFS sends no telemetry from there (press V in LFS)": "vista exterior: LFS no envía telemetría desde ahí (pulsa V en LFS)",

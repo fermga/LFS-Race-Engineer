@@ -26,7 +26,7 @@ application it is under *Help → User manual…* (Shift+F1).
   UDP 30000   UDP 30001   TCP 29999
       └──────────┼───────────┘
                  ▼
-     capture (lfs-telemetry capture, or the Capture tab)
+     capture (lfs-telemetry capture, or the capture bar)
         │                         │
         ▼                         ▼
   session CSV + one CSV      live.json, ten times a second
@@ -58,14 +58,17 @@ application it is under *Help → User manual…* (Shift+F1).
 
 ## What it does
 
-**Capture.** The *Capture* tab (or `lfs-telemetry capture`) listens to
+**Capture.** The capture bar of Studio (or `lfs-telemetry capture`) listens to
 OutSim and OutGauge over UDP and to InSim over TCP, joins them sample by
 sample and writes them to disk as they arrive: one file for the whole
 session and one per lap, cut at the finish line and timed with the lap
 time LFS reports. A capture that is killed keeps what it had written.
 
-**Studio.** The window has six tabs in the centre and five panels around
-them, which you can move, float or hide.
+**Studio.** Under the menus a bar starts and stops a capture with one
+button and shows, with a light, whether LFS is running, whether InSim is
+open and what LFS is doing (version, track, car and view). Below it the
+window has five tabs in the centre and six panels around them, which you
+can move, float or hide.
 
 | Tab | What it shows |
 | --- | --- |
@@ -73,7 +76,6 @@ them, which you can move, float or hide.
 | Dampers | A histogram of damper speed per wheel, with the share of time in low- and high-speed bump and rebound. A second lap is drawn over the first. |
 | Sectors | Sector times of the selected laps and the theoretical best (the sum of the best sectors). Sectors are the splits LFS reported, or three equal parts without them. |
 | Stint | Lap by lap: lap time, fuel, tyre temperature, peak wheel load, friction use, grip index and damper work, with a summary of the stint. |
-| Capture | Start and stop a capture, with a light for the connection to LFS, a lap counter and the capture's log. |
 | Overlay | Fifteen small windows that stay on top of the game: radar, G-meter, delta to your best lap, speed delta, session info with standings, grip per wheel, gaps, gear, revs, speed, fuel, flags, pit limiter. The same windows can be mirrored into a VR headset through SteamVR. |
 
 | Panel | What it shows |
@@ -83,6 +85,7 @@ them, which you can move, float or hide.
 | Track map | The selected laps over a picture of the track, the reference line, the line the LFS AI drives with that car, and a replay of the lap that moves the cursor of every chart. |
 | Elevation | Height along the lap and, with the SMX meshes of LFS, terrain, surface and banking. |
 | Race dashboard | The live data of the overlay in one panel: position, lap times, predicted lap, gaps, fuel and standings. |
+| Capture log | What the capture says while it runs: connection, laps written, warnings. Hidden until you ask for it in the *View* menu. |
 
 Channels are documented in the application: *Help → Channel guide…* (F1)
 lists every channel with its unit and how to read it.
@@ -184,7 +187,7 @@ script, `data\script\autoexec.lfs`. Or type `/insim 29999` in the LFS
 chat (press T) each session, or start LFS with `LFS.exe /insim=29999`.
 
 **3. The same ports on both sides.** The defaults are OutSim 30000,
-OutGauge 30001 and InSim 29999. If you change them in the *Capture* tab,
+OutGauge 30001 and InSim 29999. If you change them in *Capture settings…*,
 *Configure LFS…* writes the ones you chose.
 
 Three things to know:
@@ -197,7 +200,9 @@ Three things to know:
   program listens on. For example, with `OutSim Port 30002` in `cfg.txt`:
   `lfs-telemetry capture --outsim-port 30002 --forward-outsim 30000 ...`.
   The option can be repeated, and `--forward-outgauge` does the same for
-  OutGauge. The copies go out while the capture runs.
+  OutGauge. The copies go out while the capture runs. In Studio it is a
+  box to tick: *Capture settings… → Share with other programs*, with
+  Crew Chief and SimHub by name.
 - **The capture listens on this computer only.** It receives on
   `127.0.0.1`, which is where the entries above send. If LFS runs on
   another machine, give its address as the InSim host and the capture
@@ -265,8 +270,8 @@ OutSim and carry no official lap time.
 | `--include-out-lap` | off | with --per-lap, also write the pieces that are not complete laps: the run from the start of the capture to the first finish crossing (_lap00.csv) and the lap cut short when the capture stops. Implies --wait-on-track; cannot be combined with --warmup-laps or --trim-out-lap. |
 | `--wait-on-track` | off | keep retrying the InSim TCP connection until LFS is up, and discard incoming samples until the car actually starts moving (>3 m/s) so the recording is aligned with race start / pit exit. Implied by --include-out-lap. |
 | `--debug-insim` | off | log every InSim packet (state, lap, npl, mci...) to stderr and emit a heartbeat with current RaceContext every 5 s. |
-| `--stop-file PATH` | — | path to a sentinel file, watched from the start of the command; when it appears, capture stops cleanly (used by the Studio Capture tab to stop the child process when the parent has no console). |
-| `--status-events` | off | write one line of JSON per status event (connected, armed, lap written, stopped...) to standard output, for a program that supervises the capture (the Studio Capture tab). The text on standard error stays as it is. |
+| `--stop-file PATH` | — | path to a sentinel file, watched from the start of the command; when it appears, capture stops cleanly (used by the capture bar of Studio to stop the child process when the parent has no console). |
+| `--status-events` | off | write one line of JSON per status event (connected, armed, lap written, stopped...) to standard output, for a program that supervises the capture (the capture bar of Studio). The text on standard error stays as it is. |
 | `--live-file PATH` | — | path of a JSON snapshot rewritten ten times a second, from the start of the command to its end, with the race state (position, lap times, delta to the best lap, fuel, traffic, radar). Read by the Studio Live tab and race dashboard. |
 | `--no-csv` | off | overlay-only mode: keep the live snapshot updated (requires --live-file) and write no CSV at all. Cannot be combined with the options about files (--per-lap, --no-aggregate, --include-out-lap, --trim-out-lap, --warmup-laps). |
 <!-- END options:capture -->

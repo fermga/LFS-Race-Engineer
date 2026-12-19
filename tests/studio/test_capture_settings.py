@@ -37,6 +37,10 @@ _KEYS = (
     module.KEY_OUTSIM_PORT,
     module.KEY_OUTGAUGE_PORT,
     module.KEY_OVERLAY_ONLY,
+    module.KEY_SHARE_CREW_CHIEF,
+    module.KEY_SHARE_SIMHUB,
+    module.KEY_FORWARD_OUTSIM,
+    module.KEY_FORWARD_OUTGAUGE,
 )
 
 _OTHER = CaptureSettings(
@@ -46,6 +50,10 @@ _OTHER = CaptureSettings(
     outsim_port=31000,
     outgauge_port=31001,
     overlay_only=True,
+    share_crew_chief=True,
+    share_simhub=True,
+    forward_outsim="4445, 192.168.1.30:30000",
+    forward_outgauge="4444",
 )
 
 
@@ -76,6 +84,10 @@ def _fill(dialog: CaptureSettingsDialog, settings: CaptureSettings) -> None:
     dialog._outsim_port.setValue(settings.outsim_port)
     dialog._outgauge_port.setValue(settings.outgauge_port)
     dialog._overlay_only.setChecked(settings.overlay_only)
+    dialog._share_crew_chief.setChecked(settings.share_crew_chief)
+    dialog._share_simhub.setChecked(settings.share_simhub)
+    dialog._forward_outsim.setText(settings.forward_outsim)
+    dialog._forward_outgauge.setText(settings.forward_outgauge)
 
 
 # ---------------------------------------------------------------------------
@@ -133,12 +145,15 @@ def test_the_dialog_shows_the_settings_it_is_given(dialog_for, tmp_path):
     assert dialog._outgauge_port.value() == 31001
     assert dialog._overlay_only.isChecked()
     assert dialog.values() == _OTHER
-    # The fields the tab had, and no other (a spin box holds a line edit of its own).
+    # The fields the tab had, and those of sharing with other programs (a
+    # spin box holds a line edit of its own).
     spin_boxes = dialog.findChildren(QSpinBox)
     assert len(spin_boxes) == 3
-    assert len(dialog.findChildren(QLineEdit)) - len(spin_boxes) == 2
+    assert len(dialog.findChildren(QLineEdit)) - len(spin_boxes) == 4
     assert [box.text() for box in dialog.findChildren(QCheckBox)] == [
-        tr("Overlay only (no CSV recording)")
+        tr("Overlay only (no CSV recording)"),
+        tr("Crew Chief"),
+        tr("SimHub"),
     ]
     # Where the capture will be written.
     labels = [label.text() for label in dialog.findChildren(QLabel)]
@@ -188,3 +203,79 @@ def test_ok_accepts_and_cancel_rejects(dialog_for):
         CaptureSettingsDialog.DialogCode.Rejected.value,
         CaptureSettingsDialog.DialogCode.Accepted.value,
     ]
+
+
+# ---------------------------------------------------------------------------
+# Sharing the telemetry with other programs
+# ---------------------------------------------------------------------------
+
+
+def test_addresses_written_in_a_field():
+    assert module.forward_targets("") == []
+    assert module.forward_targets(" 30000 ") == ["30000"]
+    assert module.forward_targets("4445, 192.168.1.20:30000;pit-wall:31000  63393") == [
+        "4445",
+        "192.168.1.20:30000",
+        "pit-wall:31000",
+        "63393",
+    ]
+    for wrong in ("crew chief", "30000:", "127.0.0.1", "0", "70000", "1.2.3.4:x"):
+        with pytest.raises(ValueError):
+            module.forward_targets(wrong)
+
+
+def test_what_a_capture_is_asked_to_pass_on():
+    assert CaptureSettings().forwards() == ([], [])
+    assert CaptureSettings(share_crew_chief=True).forwards() == (["30000"], [])
+    assert CaptureSettings(share_simhub=True).forwards() == (["63393"], ["63392"])
+    both = CaptureSettings(
+        share_crew_chief=True,
+        share_simhub=True,
+        forward_outsim="4445, 30000",  # Crew Chief's again: once is enough
+        forward_outgauge="4444",
+    )
+    assert both.forwards() == (["30000", "63393", "4445"], ["63392", "4444"])
+    # A settings file edited by hand must not keep the capture from starting.
+    assert CaptureSettings(forward_outsim="not a port").forwards() == ([], [])
+
+
+def test_crew_chief_listens_on_the_usual_port_of_the_capture(dialog_for):
+    """Both cannot have port 30000: the capture moves and says what to do next."""
+    dialog = dialog_for(CaptureSettings())
+    assert dialog._outsim_port.value() == 30000 and dialog._share_notice.text() == ""
+
+    dialog._share_crew_chief.setChecked(True)
+
+    assert dialog._outsim_port.value() == 30002
+    assert dialog._outgauge_port.value() == 30001  # nobody else wants it
+    assert dialog._share_notice.text() == tr(
+        "The capture now listens on OutSim port {outsim} and OutGauge port {outgauge}. "
+        "Close LFS and run Tools → Configure LFS… so that LFS sends to them."
+    ).format(outsim=30002, outgauge=30001)
+    assert dialog.values().port_clash() == ""
+    assert dialog.values().forwards() == (["30000"], [])
+
+    # A capture that already has ports of its own is left where it is.
+    apart = dialog_for(CaptureSettings(outsim_port=31000, outgauge_port=31001))
+    apart._share_crew_chief.setChecked(True)
+    apart._share_simhub.setChecked(True)
+    assert (apart._outsim_port.value(), apart._outgauge_port.value()) == (31000, 31001)
+    assert apart._share_notice.text() == ""
+
+
+def test_the_dialog_does_not_store_what_would_keep_the_capture_from_starting(dialog_for):
+    dialog = dialog_for(CaptureSettings())
+    dialog._forward_outsim.setText("crewchief")
+    dialog.accept()
+    assert dialog.result() != CaptureSettingsDialog.DialogCode.Accepted
+    assert "crewchief" in dialog._share_notice.text()
+
+    # One of the capture's own ports: it would send its packets to itself.
+    dialog._forward_outsim.setText("30001")
+    dialog.accept()
+    assert dialog.result() != CaptureSettingsDialog.DialogCode.Accepted
+    assert "30001" in dialog._share_notice.text()
+
+    dialog._forward_outsim.setText("192.168.1.20:30001")  # another machine: fine
+    dialog.accept()
+    assert dialog.result() == CaptureSettingsDialog.DialogCode.Accepted

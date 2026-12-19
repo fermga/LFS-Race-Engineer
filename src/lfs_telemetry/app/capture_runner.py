@@ -249,6 +249,8 @@ class CaptureRunner:
         outsim_port: int = OUTSIM_DEFAULT_PORT,
         outgauge_port: int = OUTGAUGE_DEFAULT_PORT,
         write_csv: bool = True,
+        forward_outsim: Sequence[str] = (),
+        forward_outgauge: Sequence[str] = (),
     ) -> str:
         if self.running:
             return "Already running"
@@ -291,6 +293,12 @@ class CaptureRunner:
             # The events of the capture, one JSON line each, on its stdout.
             "--status-events",
         ]
+        # Other programs that want the telemetry too (LFS sends it to one
+        # port only): the capture passes on what it receives.
+        for target in forward_outsim:
+            argv += ["--forward-outsim", str(target)]
+        for target in forward_outgauge:
+            argv += ["--forward-outgauge", str(target)]
         argv += _what_to_record(
             seconds=seconds,
             laps=laps,

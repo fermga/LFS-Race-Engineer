@@ -447,6 +447,25 @@ se usa en la siguiente captura.
 | **Puerto de OutSim**, **Puerto de OutGauge** | 30000 y 30001, salvo que los hayas cambiado en LFS |
 | **Solo overlay (sin grabar CSV)** | márcalo para alimentar el overlay sin grabar nada |
 
+**Compartir con otros programas.** LFS envía su telemetría a un solo
+puerto, y solo un programa puede escuchar en él. Para usar otro programa
+a la vez, la captura reenvía lo que recibe mientras está en marcha:
+
+| Campo | Qué hace |
+| --- | --- |
+| **Crew Chief** | envía una copia de OutSim al puerto 30000, donde escucha Crew Chief |
+| **SimHub** | envía una copia de OutSim al puerto 63393 y de OutGauge al puerto 63392, donde escucha SimHub |
+| **Enviar OutSim también a:**, **Enviar OutGauge también a:** | otros programas: un puerto (`4445`), o un host y un puerto para otro equipo (`192.168.1.20:30000`), separados por comas |
+
+Crew Chief escucha en el puerto que la captura usa por defecto, y no
+pueden tenerlo los dos: al marcarlo, la captura pasa al puerto 30002 y el
+cuadro lo dice. LFS tiene que enviar entonces a ese puerto: cierra LFS y
+vuelve a ejecutar **Configurar LFS…**, que escribe en `cfg.txt` los
+puertos de la captura. No dejes que SimHub configure LFS por su cuenta:
+haría que LFS enviara solo a SimHub. Los otros programas reciben la
+telemetría mientras haya una captura en marcha; para eso basta con
+**Solo overlay (sin grabar CSV)**.
+
 ### 9.4. El registro de captura
 
 **Ver → Registro de captura** abre un panel con los mensajes de la

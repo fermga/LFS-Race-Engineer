@@ -80,7 +80,7 @@ class LfsConfigDialog(QDialog):
         insim_port: int = 29999,
     ) -> None:
         super().__init__(parent)
-        # Ports chosen in the Capture tab: cfg.txt must send to the ports
+        # Ports chosen in the capture settings: cfg.txt must send to the ports
         # the capture actually listens on.
         self._overrides: dict[str, str] = {}
         if outsim_port is not None:

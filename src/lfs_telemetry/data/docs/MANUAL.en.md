@@ -415,6 +415,24 @@ is used by the next capture.
 | **OutSim port**, **OutGauge port** | 30000 and 30001 unless you changed them in LFS |
 | **Overlay only (no CSV recording)** | tick it to feed the overlay without recording anything |
 
+**Share with other programs.** LFS sends its telemetry to one port, and
+only one program can listen on it. To use another program at the same
+time, the capture passes on what it receives while it runs:
+
+| Field | What it does |
+| --- | --- |
+| **Crew Chief** | sends a copy of OutSim to port 30000, where Crew Chief listens |
+| **SimHub** | sends a copy of OutSim to port 63393 and of OutGauge to port 63392, where SimHub listens |
+| **Also send OutSim to:**, **Also send OutGauge to:** | other programs: a port (`4445`), or a host and a port for another computer (`192.168.1.20:30000`), separated by commas |
+
+Crew Chief listens on the port the capture uses by default, and both
+cannot have it: when you tick it, the capture moves to port 30002 and the
+dialog says so. LFS must then send to that port: close LFS and run
+**Configure LFS…** again, which writes the ports of the capture into
+`cfg.txt`. Do not let SimHub configure LFS by itself: it would make LFS
+send to SimHub alone. The other programs get the telemetry while a
+capture runs; **Overlay only (no CSV recording)** is enough for that.
+
 ### 9.4. The capture log
 
 **View → Capture log** opens a panel with the messages of the capture.

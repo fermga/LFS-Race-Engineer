@@ -146,6 +146,48 @@ def test_stop_ends_a_capture_that_is_still_waiting_for_lfs(tmp_path):
         open_udp_listener("127.0.0.1", port, name).close()  # free again
 
 
+def test_a_capture_started_from_studio_passes_the_telemetry_on(tmp_path):
+    """Crew Chief listens where LFS used to send: the capture repeats what it gets.
+
+    The whole way: the settings of Studio, the command line, a real capture
+    process, real datagrams. LFS is not running, so the capture is still
+    waiting for InSim, and it passes the packets on all the same.
+    """
+    outsim, outgauge = _free_port(socket.SOCK_DGRAM), _free_port(socket.SOCK_DGRAM)
+    crew_chief = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    crew_chief.bind(("127.0.0.1", 0))
+    crew_chief.settimeout(0.5)
+    runner = CaptureRunner()
+    runner.start(
+        workspace=tmp_path,
+        insim_port=_free_port(socket.SOCK_STREAM),  # nothing listens there
+        outsim_port=outsim,
+        outgauge_port=outgauge,
+        forward_outsim=[str(crew_chief.getsockname()[1])],
+    )
+    live_file = Path(runner.status()["live_file"])
+    packet = b"LFST" + bytes(range(200)) + bytes(76)  # 280 bytes, like OutSim Opts 1ff
+    got = b""
+    try:
+        _until(lambda: live_file.exists() or not runner.running, 90, "the capture to start")
+        assert runner.running, _log(runner)
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as lfs:
+            for _ in range(40):  # the ports are bound a moment after the file appears
+                lfs.sendto(packet, ("127.0.0.1", outsim))
+                try:
+                    got = crew_chief.recv(4096)
+                    break
+                except TimeoutError:
+                    continue
+    finally:
+        crew_chief.close()
+        runner.stop()
+        if not runner.wait(5.0) and runner._proc is not None:
+            runner._proc.kill()
+
+    assert got == packet, _log(runner)
+
+
 def test_a_capture_that_ignores_the_stop_file_is_terminated(tmp_path):
     """The sentinel is a request; a child that does not read it must still go."""
     runner = _start_child(tmp_path, DEAF_CHILD, stop_grace_s=0.3, kill_grace_s=2.0)

@@ -160,7 +160,7 @@ def _add_capture(sub: argparse._SubParsersAction) -> None:
         metavar="PATH",
         help="path to a sentinel file, watched from the start of the "
         "command; when it appears, capture stops cleanly (used by the "
-        "Studio Capture tab to stop the child process when the parent has "
+        "capture bar of Studio to stop the child process when the parent has "
         "no console).",
     )
     p_cap.add_argument(
@@ -168,7 +168,7 @@ def _add_capture(sub: argparse._SubParsersAction) -> None:
         action="store_true",
         help="write one line of JSON per status event (connected, armed, "
         "lap written, stopped...) to standard output, for a program that "
-        "supervises the capture (the Studio Capture tab). The text on "
+        "supervises the capture (the capture bar of Studio). The text on "
         "standard error stays as it is.",
     )
     p_cap.add_argument(

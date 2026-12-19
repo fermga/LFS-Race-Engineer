@@ -239,7 +239,7 @@ def patch_cfg(
       the end under a marker comment. Every other byte of the file is
       preserved, including its line-ending style.
     * *overrides* replaces individual values, e.g. the ports chosen in
-      the Capture tab: ``{"OutSim Port": "30010"}``.
+      the capture settings: ``{"OutSim Port": "30010"}``.
     * The file is only rewritten when something changes. Before that,
       the current file is copied to ``cfg.txt.bak`` (the state before our
       last modification), and the new content is written to a temporary
