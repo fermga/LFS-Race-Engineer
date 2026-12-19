@@ -69,6 +69,8 @@ REAL_GAIN_S = 0.10
 #: Seconds a lap may take before a run is given up.
 LAP_BUDGET_S = 240.0
 INSIM_PORT = 29999
+#: Seconds a link to an LFS that is starting must hold before it is trusted.
+STARTING_S = 6.0
 #: Names of the runs that are not variants.
 WARM_UP, CONTROL = "warm-up", "control"
 
@@ -279,6 +281,7 @@ class Lfs:
     """Text commands to a running LFS over InSim (the few packets that takes)."""
 
     def __init__(self, port: int = INSIM_PORT, timeout: float = 5.0) -> None:
+        self.port = port
         self.sock = socket.create_connection(("127.0.0.1", port), timeout=timeout)
         self.sock.settimeout(0.25)
         self.buffer = b""
@@ -332,11 +335,35 @@ def connect(lfs: Path, wait_s: float = 40.0) -> tuple[Lfs, subprocess.Popen[byte
     while time.monotonic() < until:
         time.sleep(1.0)
         try:
-            return Lfs(), process
+            link = Lfs()
         except OSError:
             continue
+        # LFS takes a link while it is still starting and drops it a moment
+        # later (measured: the first commands of a run were lost with it).
+        # One that still answers after a few seconds is one that stays.
+        try:
+            link.listen(STARTING_S)
+            if link.command("/aiskill"):  # it says its AI level: it is listening
+                return link, process
+        except OSError:
+            pass
+        with contextlib.suppress(OSError):
+            link.close()
     process.terminate()
     raise RuntimeError("LFS did not open InSim: is /insim allowed in this install?")
+
+
+def leave(link: Lfs, started: object | None) -> None:
+    """Close the link, and LFS too when the bench started it (``started``)."""
+    if started is not None:
+        try:
+            link.command("/exit")
+        except OSError:
+            # The link was lost on the way: a new one, so that LFS is not left open.
+            with contextlib.suppress(OSError):
+                Lfs(link.port).command("/exit")
+    with contextlib.suppress(OSError):
+        link.close()
 
 
 def session_commands(car: str, track: str, setup: str, laps: int) -> list[str]:
@@ -456,9 +483,7 @@ def sweep(args: argparse.Namespace) -> int:
             _keep(out, results)
     finally:
         game.clear()
-        if started is not None:
-            link.command("/exit")
-        link.close()
+        leave(link, started)
     print(report(out))
     return 0
 
@@ -509,9 +534,7 @@ def develop(args: argparse.Namespace) -> int:
         _keep(out, results)
     finally:
         game.clear()
-        if started is not None:
-            link.command("/exit")
-        link.close()
+        leave(link, started)
     print(report(out))
     return 0
 

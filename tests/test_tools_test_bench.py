@@ -250,3 +250,30 @@ def test_a_development_drives_each_calibration_between_two_controls(tmp_path: Pa
     assert kept.brake_balance_front_pct == 62
     text = (out / "results.md").read_text(encoding="utf-8")
     assert "- step1: brake balance: 64 -> 62 %" in text and "| step2 |" in text
+
+
+def test_lfs_is_not_left_open_when_the_link_is_lost(monkeypatch):
+    sent: list[tuple[int, str]] = []
+
+    class Lost:
+        port = 4242
+
+        def command(self, text: str, wait_s: float = 1.0) -> list[str]:
+            raise ConnectionAbortedError("gone")
+
+        def close(self) -> None:
+            raise OSError("gone")
+
+    class Fresh:
+        def __init__(self, port: int) -> None:
+            self.port = port
+
+        def command(self, text: str, wait_s: float = 1.0) -> list[str]:
+            sent.append((self.port, text))
+            return []
+
+    monkeypatch.setattr(bench, "Lfs", Fresh)
+    bench.leave(Lost(), None)  # LFS was running before: it is left as it was
+    assert sent == []
+    bench.leave(Lost(), object())  # the bench started it: it closes it, over a new link
+    assert sent == [(4242, "/exit")]
