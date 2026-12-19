@@ -588,10 +588,10 @@ def main(argv: list[str] | None = None) -> int:
         "--car",
         default=None,
         help="LFS car short name or mod id; if given, μ_lat/μ_long "
-        "are taken from the calibration store "
-        "(~/.lfs-telemetry/cars.json) or bundled defaults, "
-        "overriding --mu-lat/--mu-long unless those flags "
-        "are explicitly set.",
+        "are the ones the application uses for that car (the "
+        "built-in table, your cars.json in the data folder, a "
+        "calibration), overriding --mu-lat/--mu-long unless those "
+        "flags are explicitly set.",
     )
     ap.add_argument("--straight-radius", type=float, default=250.0)
     ap.add_argument("--min-segment-m", type=float, default=25.0)

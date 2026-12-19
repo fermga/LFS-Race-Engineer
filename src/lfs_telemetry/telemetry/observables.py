@@ -1,9 +1,17 @@
-"""Telemetry → structural observations.
+"""Car data and structural observations.
 
-With the extended OutSim options LFS sends per-wheel loads, forces and
-slip, and those are used as they are. The basic 64-byte OutSim packet
-has none of them, so for such captures we reconstruct **structural
-proxies** that are consistent with the nodal equation:
+Two things live here. The car's numbers (:class:`CarSpec`, the stock
+table and :func:`resolve_car_spec`, which puts together the built-in
+table, a ``CAR_info.bin``, the user's ``cars.json`` and a calibration,
+field by field) are what the analysis of a lap uses.
+
+The observations (:func:`observe_sample`, :func:`observe_window`) are a
+library function for the calibration estimators; Studio does not show
+them and the enrichment of a lap does not use them. With the extended
+OutSim options LFS sends per-wheel loads, forces and slip, and those are
+used as they are. The basic 64-byte OutSim packet has none of them, so
+for such samples these two functions reconstruct **structural proxies**
+that are consistent with the nodal equation:
 
 * per-corner *vertical load proxy* from the car-frame longitudinal and
   lateral acceleration (:func:`quasi_static_corner_loads_n`: rigid-body

@@ -74,7 +74,7 @@ solo escucha ahí. Si cambias un puerto en la pestaña **Captura**, vuelve
 a abrir **Configurar LFS…** y escribirá los puertos que hayas elegido.
 
 Si LFS se ejecuta en otro ordenador, escribe la dirección de ese
-ordenador en **Host InSim** y pon en su `cfg.txt` la dirección de este
+ordenador en **Host de InSim** y pon en su `cfg.txt` la dirección de este
 en `OutSim IP` y `OutGauge IP`.
 
 ## 3. La ventana
@@ -117,16 +117,17 @@ vez que abras la aplicación.
 
 ### Idioma
 
-**Ver → Idioma** ofrece **English** y **Castellano**. El cambio se
-aplica la próxima vez que abras la aplicación; un mensaje te lo
-recuerda.
+**Ver → Idioma** ofrece **English** y **Castellano**. Al elegir uno, la
+aplicación lo guarda y te ofrece reiniciarse para aplicarlo. Si dices
+que no, el cambio se aplica la próxima vez que la abras; hasta entonces
+toda la interfaz sigue en el idioma anterior, sin mezclar los dos.
 
 ### Teclas
 
 | Tecla | Qué hace |
 | --- | --- |
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> | **Archivo → Abrir espacio de trabajo…** |
-| <kbd>F5</kbd> | **Archivo → Refrescar capturas** |
+| <kbd>F5</kbd> | **Archivo → Actualizar capturas** |
 | <kbd>Ctrl</kbd>+<kbd>Q</kbd> | **Archivo → Salir** |
 | <kbd>F1</kbd> | **Ayuda → Guía de canales…** |
 | <kbd>Mayús</kbd>+<kbd>F1</kbd> | **Ayuda → Manual de usuario…** (este manual) |
@@ -159,7 +160,7 @@ de trabajo y de sus subcarpetas.
   pulsada <kbd>Ctrl</kbd> y haz clic en cada una, o mantén pulsada
   <kbd>Mayús</kbd> y haz clic en la última de una serie. Todas las
   pestañas mostrarán esas vueltas.
-- **Refrescar** (<kbd>F5</kbd>) vuelve a leer la carpeta. Durante una
+- **Actualizar** (<kbd>F5</kbd>) vuelve a leer la carpeta. Durante una
   captura las vueltas aparecen solas a medida que se escriben.
 
 La primera vuelta de la selección es la vuelta de referencia: aquella
@@ -184,15 +185,15 @@ niveles:
 
 ### 5.1. Libros de trabajo y plantillas
 
-La lista que hay junto a **Workbook** contiene las siete plantillas
-incluidas (**Default**, **Driver Inputs**, **Tyres**, **Suspension**,
-**Brakes**, **Chassis / Aero** y **Engine**) y los libros que hayas
-guardado. **Templates** abre una plantilla directamente.
+La lista que hay junto a **Libro de trabajo** contiene las siete plantillas
+incluidas (**Predeterminada**, **Mandos del piloto**, **Neumáticos**, **Suspensión**,
+**Frenos**, **Chasis / Aero** y **Motor**) y los libros que hayas
+guardado. **Plantillas** abre una plantilla directamente.
 
-- **Save** guarda el libro en su archivo. Un punto junto al nombre del
+- **Guardar** guarda el libro en su archivo. Un punto junto al nombre del
   botón indica que hay cambios sin guardar. Una plantilla no se puede
   modificar: al guardarla se te pide un nombre y se crea un libro tuyo.
-- **Save as…** guarda una copia con otro nombre. Pregunta antes de
+- **Guardar como…** guarda una copia con otro nombre. Pregunta antes de
   sustituir un libro y no admite el nombre de una plantilla.
 - **Eliminar** borra el libro guardado que está abierto. Las plantillas
   no se pueden borrar.
@@ -202,32 +203,32 @@ si quieres guardarlos.
 
 ### 5.2. Hojas y tarjetas
 
-- **+ Worksheet** añade una página. Haz doble clic en la pestaña de una
+- **+ Hoja** añade una página. Haz doble clic en la pestaña de una
   página para cambiarle el nombre, arrástrala para moverla y ciérrala
   con el aspa de la pestaña. Con el botón derecho sobre la pestaña
-  aparecen **Renombrar hoja…** y **Close worksheet**.
-- **+ Graph** añade una tarjeta con una gráfica y **+ Bar**, una tarjeta
+  aparecen **Renombrar hoja…** y **Cerrar hoja**.
+- **+ Gráfica** añade una tarjeta con una gráfica y **+ Barras**, una tarjeta
   de barras.
 - Haz clic en la barra de título de una tarjeta para convertirla en la
   tarjeta activa. El panel **Canales** y los botones de exportación
   actúan sobre la tarjeta activa.
 - En la barra de título de una tarjeta, las flechas la suben o la bajan,
-  el lápiz abre **Edit component** y el aspa la quita. Arrastra la línea
+  el lápiz abre **Editar componente** y el aspa la quita. Arrastra la línea
   que separa dos tarjetas para cambiar su altura.
 
-Una tarjeta es de uno de estos tres tipos, que se eligen en **Edit
-component**:
+Una tarjeta es de uno de estos tres tipos, que se eligen en **Editar
+componente**:
 
-- **Graph**: líneas a lo largo de la vuelta, hasta ocho canales. Con
+- **Gráfica**: líneas a lo largo de la vuelta, hasta ocho canales. Con
   **Overlay** marcado, los canales que tienen la misma unidad comparten
   una fila; sin marcar, cada canal tiene su propia fila. **Norm.**
   lleva cada canal a una escala de 0 a 1, de modo que canales de
   unidades distintas puedan compartir fila.
-- **Bar**: un grupo de barras por canal y una barra por vuelta, con la
-  media del canal en la vuelta. La tarjeta **Tyre temp snapshot** de
+- **Barras**: un grupo de barras por canal y una barra por vuelta, con la
+  media del canal en la vuelta. La tarjeta **Temperatura de neumáticos (instantánea)** de
   las plantillas muestra, en cambio, el valor en el cursor.
 - **Dispersión XY**: un canal frente a otro, con una nube de puntos por
-  vuelta. El **G-G diagram** de las plantillas es una de ellas:
+  vuelta. El **Diagrama g-g** de las plantillas es una de ellas:
   aceleración lateral frente a longitudinal.
 
 ### 5.3. Elegir canales: el panel Canales
@@ -251,9 +252,9 @@ una tarjeta caben hasta ocho.
 | **Contexto** | la sesión: coche, circuito, meteorología, tiempos de vuelta y parciales |
 
 Los botones que hay sobre la lista marcan un conjunto ya preparado:
-**Por defecto** (velocidad, pedales, dirección, revoluciones y marcha),
-**Círculo de fricción** y **Transferencia de carga**. **Limpiar todo**
-lo desmarca todo; **Expandir** y **Colapsar** abren y cierran los
+**Predeterminados** (velocidad, pedales, dirección, revoluciones y marcha),
+**Círculo de fricción** y **Transferencia de carga**. **Desmarcar todo**
+vacía la selección; **Expandir** y **Contraer** abren y cierran los
 grupos.
 
 **Preajuste** guarda conjuntos tuyos: **Guardar…** almacena con un
@@ -265,8 +266,8 @@ mide, su unidad y cómo interpretarlo.
 
 ### 5.4. Leer las gráficas
 
-- **X-axis** elige sobre qué avanzan las gráficas: **Distance**
-  (posición en la pista, en metros desde la línea de meta) o **Time**
+- **Eje X** elige sobre qué avanzan las gráficas: **Distancia**
+  (posición en la pista, en metros desde la línea de meta) o **Tiempo**
   (segundos desde el comienzo del archivo). El mapa, la altimetría y la
   barra de estado siguen esa elección. Por distancia, la primera vuelta
   de una carrera empieza antes del cero: es su tramo desde la parrilla
@@ -330,7 +331,7 @@ amortiguadores el reparto entre compresión y extensión.
 Tiempos por sector de las vueltas seleccionadas.
 
 - La línea de arriba dice cuántas vueltas y sectores hay, de dónde salen
-  los sectores (**Parciales InSim** cuando LFS los ha dado; si no, tres
+  los sectores (**Parciales de InSim** cuando LFS los ha dado; si no, tres
   partes iguales de la vuelta) y la mejor vuelta teórica: la suma del
   mejor tiempo de cada sector.
 - Debajo, el tiempo de cada vuelta en cada sector, con el mejor de cada
@@ -361,7 +362,7 @@ Siguen siete gráficas, con el número de vuelta en el eje inferior:
    trazos. Las vueltas con parada en boxes van señaladas.
 2. **Combustible**: porcentaje del depósito gastado en cada vuelta y el
    que queda al terminarla.
-3. **Temperatura de neumáticos fin de vuelta**: una línea por rueda.
+3. **Temperatura de neumáticos al final de la vuelta**: una línea por rueda.
 4. **Carga vertical máxima (suspensión)**: la carga más alta de cada
    rueda.
 5. **Uso de fricción p95 (saturación del círculo)**: cuánto se acercó
@@ -379,10 +380,10 @@ Graba en el espacio de trabajo lo que envía LFS.
 
 | Campo | Qué poner |
 | --- | --- |
-| **Raíz del nombre de archivo** | el comienzo del nombre de los archivos (`stint` si no lo cambias) |
-| **Host InSim** | `127.0.0.1` cuando LFS está en este equipo |
-| **Puerto InSim** | 29999, salvo que hayas usado otro número en `/insim` |
-| **Puerto OutSim**, **Puerto OutGauge** | 30000 y 30001, salvo que los hayas cambiado en LFS |
+| **Nombre base del archivo** | el comienzo del nombre de los archivos (`stint` si no lo cambias) |
+| **Host de InSim** | `127.0.0.1` cuando LFS está en este equipo |
+| **Puerto de InSim** | 29999, salvo que hayas usado otro número en `/insim` |
+| **Puerto de OutSim**, **Puerto de OutGauge** | 30000 y 30001, salvo que los hayas cambiado en LFS |
 | **Solo overlay (sin grabar CSV)** | márcalo para alimentar el overlay sin grabar nada |
 
 1. Pulsa **Iniciar**. Puedes hacerlo en los menús de LFS, en el garaje o
@@ -430,9 +431,9 @@ los módulos que quieras.
 | Módulo | Qué muestra |
 | --- | --- |
 | **Radar** | los coches que te rodean, vistos desde arriba. Cada punto es blanco, amarillo o rojo según lo cerca que esté el coche; el coche que te precede en la clasificación lleva un borde azul y el que te sigue, uno naranja; una barra roja a un lado avisa de un coche en paralelo |
-| **G-metro (círculo de fricción)** | un punto que se mueve con la frenada, la aceleración y el paso por curva |
-| **Barra de delta vs mejor personal** | tiempo ganado (verde) o perdido (rojo) respecto a tu mejor vuelta de esta captura, en este punto de la pista |
-| **Speed delta vs PB (same track point)** | cuánto más rápido (verde) o más lento (rojo) vas ahora que en tu mejor vuelta en este mismo punto |
+| **Medidor de g (círculo de fricción)** | un punto que se mueve con la frenada, la aceleración y el paso por curva |
+| **Barra de delta frente a la mejor vuelta personal** | tiempo ganado (verde) o perdido (rojo) respecto a tu mejor vuelta de esta captura, en este punto de la pista |
+| **Delta de velocidad frente a la mejor vuelta personal (mismo punto del circuito)** | cuánto más rápido (verde) o más lento (rojo) vas ahora que en tu mejor vuelta en este mismo punto |
 | **Información de sesión (dinámica)** | posición, vuelta, tiempos, diferencias y la clasificación |
 | **Agarre (por rueda)** | lo cerca que está cada neumático de deslizar; se pone en rojo con una rueda bloqueada o deslizando |
 | **Diferencia con el coche de delante**, **Diferencia con el coche de detrás** | la diferencia con el coche que va delante y con el que va detrás |
@@ -442,10 +443,10 @@ los módulos que quieras.
 | **Combustible %** | el combustible que queda |
 | **Vueltas de combustible restantes** | las vueltas que dura el combustible con el consumo de las vueltas ya dadas |
 | **Banderas (AZUL / AMARILLA)** | banderas azul y amarilla |
-| **Pit limiter (flashing + speed delta)** | una banda que parpadea mientras el limitador de boxes está activado, y tu velocidad frente al límite |
+| **Limitador de boxes (parpadeo + delta de velocidad)** | una banda que parpadea mientras el limitador de boxes está activado, y tu velocidad frente al límite |
 
 Junto a cada módulo, el porcentaje fija la opacidad de su ventana y la
-flecha circular le devuelve su tamaño original. **Deseleccionar todos**
+flecha circular le devuelve su tamaño original. **Desmarcar todos**
 oculta todos los módulos.
 
 ### 10.2. Colocar las ventanas
@@ -466,17 +467,17 @@ atenúan y muestran **SIN DATOS**.
 - **Radar**: **Escala** es la distancia que abarca el radar. **Rojo**,
   **Amarillo** y **Blanco** son las distancias a las que un coche toma
   cada color.
-- **Barra de delta**: **Escala completa (±)** es la diferencia que llena
+- **Barra de delta**: **Fondo de escala (±)** es la diferencia que llena
   la barra, 2000 ms de entrada.
 - **RPM**: **Línea roja** es donde termina la barra, 8000 rpm de
   entrada.
-- **G-metro**: **Full scale** es la aceleración en el borde del círculo,
+- **Medidor de g**: **Fondo de escala** es la aceleración en el borde del círculo,
   2 g de entrada.
-- **Pit limiter**: **Speed limit** es el límite de velocidad de la calle
+- **Limitador de boxes**: **Límite de velocidad** es el límite de velocidad de la calle
   de boxes, 80 km/h de entrada.
-- **Session info**: **Compact layout** deja fuera la clasificación. Un
+- **Información de sesión**: **Disposición compacta** deja fuera la clasificación. Un
   doble clic en la ventana de sesión pasa de un formato al otro.
-- **Display compatibility**: **Borderless / windowed-fullscreen compat**
+- **Compatibilidad de pantalla**: **Compatibilidad con ventana sin bordes o a pantalla completa**
   ayuda a que las ventanas sigan viéndose sobre LFS en ventana o en
   pantalla completa sin bordes. Viene marcado de entrada.
 
@@ -490,8 +491,8 @@ limitación.
 
 ## 11. Espejo de VR
 
-En el grupo **VR** de la pestaña Overlay, **Mirror overlays to VR
-(SteamVR / OpenVR)** muestra dentro del visor los módulos que tengas
+En el grupo **VR** de la pestaña Overlay, **Duplicar el overlay en
+VR (SteamVR / OpenVR)** muestra dentro del visor los módulos que tengas
 marcados, como paneles fijos delante del asiento. No se mueven cuando
 giras la cabeza.
 
@@ -528,9 +529,9 @@ color, y un punto donde está el cursor de las gráficas. La leyenda que
 hay bajo el mapa nombra lo que se dibuja y, cuando falta algo, dice por
 qué.
 
-- La imagen del circuito queda debajo de las vueltas. **Track image** la
-  muestra o la oculta y **Opacity** fija su intensidad. **Calibrate
-  map…** desplaza o escala la imagen si no coincide con las vueltas.
+- La imagen del circuito queda debajo de las vueltas. **Imagen del circuito** la
+  muestra o la oculta y **Opacidad** fija su intensidad. **Calibrar
+  mapa…** desplaza o escala la imagen si no coincide con las vueltas.
 - Una línea blanca a trazos es la línea de referencia del circuito, con
   marcas en sus puntos más lentos.
 - Una línea amarilla es la trazada que sigue la IA de LFS con el coche
@@ -540,7 +541,7 @@ qué.
   selección: reproducir y pausar, parar, más lento, más rápido, saltar
   al principio o al final, y un control deslizante para ir a cualquier
   momento. El cursor de todas las gráficas la sigue, y las demás vueltas
-  seleccionadas avanzan a su lado como puntos. **Loop** vuelve a empezar
+  seleccionadas avanzan a su lado como puntos. **Bucle** vuelve a empezar
   al llegar al final.
 - La rueda del ratón acerca y aleja, y al arrastrar se desplaza el mapa.
 
@@ -563,13 +564,13 @@ usando, o que no hay ninguna y dónde se ha buscado.
 Los datos en vivo de la captura en un solo panel, sin ventanas
 flotantes:
 
-- **Cronómetros**: **Posición**, **Vuelta**, **Δ vs mejor**, **Vuelta
+- **Tiempos**: **Posición**, **Vuelta**, **Δ con la mejor**, **Vuelta
   actual**, **Última vuelta**, **Mejor vuelta**, **Estimada**, **SPB**
   (la suma de tus mejores sectores) y **Media (stint)**.
-- **Huecos a rivales**: **Hueco delante** y **Hueco detrás**.
+- **Diferencias con los rivales**: **Diferencia delante** y **Diferencia detrás**.
 - **Combustible / Conducción**: **Combustible**, **Vueltas de
   combustible restantes**, **Velocidad** y **Marcha**.
-- **Clasificación de carrera**: la clasificación.
+- **Posiciones de carrera**: la clasificación.
 
 Igual que el overlay, necesita una captura en marcha y se vacía cuando
 dejan de llegar datos.
@@ -580,13 +581,13 @@ dejan de llegar datos.
 
 - **Abrir espacio de trabajo…** (<kbd>Ctrl</kbd>+<kbd>O</kbd>): elige la
   carpeta de tus capturas.
-- **Refrescar capturas** (<kbd>F5</kbd>): vuelve a leer la carpeta.
+- **Actualizar capturas** (<kbd>F5</kbd>): vuelve a leer la carpeta.
 - **Vaciar caché de vueltas**: borra la caché de vueltas e indica cuánto
   espacio se ha liberado. La caché guarda los canales ya calculados de
   cada vuelta para que abrirla de nuevo sea rápido; al borrarla no se
   pierde nada, y la siguiente vez que abras cada vuelta tardará un poco
   más.
-- **Import RAF…**: importa una vuelta de una repetición de LFS (véase
+- **Importar RAF…**: importa una vuelta de una repetición de LFS (véase
   más abajo).
 - **Salir** (<kbd>Ctrl</kbd>+<kbd>Q</kbd>).
 
@@ -594,9 +595,9 @@ Para analizar una vuelta de una repetición, tuya o de otro piloto:
 reproduce la repetición en LFS y, durante la vuelta anterior a la que te
 interesa, pulsa <kbd>Esc</kbd> y elige «Output lap data». LFS escribe la
 vuelta siguiente, de meta a meta, en `data\raf` dentro de su carpeta.
-**Import RAF…** convierte ese archivo en una vuelta, en una carpeta
+**Importar RAF…** convierte ese archivo en una vuelta, en una carpeta
 nueva del espacio de trabajo, y aparece en el panel **Capturas** como
-**Importada**. Una ventana muestra el progreso, con un botón **Cancel**.
+**Importada**. Una ventana muestra el progreso, con un botón **Cancelar**.
 Una vuelta así no tiene combustible, temperaturas, testigos del cuadro,
 par en el volante ni deslizamiento de los neumáticos: esos canales
 quedan vacíos.
@@ -692,7 +693,7 @@ Adjúntalo cuando informes de un problema.
 
 | Qué ves | Por qué | Qué hacer |
 | --- | --- | --- |
-| La luz se queda en ámbar | InSim no está activado en LFS, o el puerto es otro | En LFS pulsa <kbd>T</kbd> y escribe `/insim 29999`. Comprueba **Puerto InSim**. |
+| La luz se queda en ámbar | InSim no está activado en LFS, o el puerto es otro | En LFS pulsa <kbd>T</kbd> y escribe `/insim 29999`. Comprueba **Puerto de InSim**. |
 | La luz está verde pero no se graba nada | El coche aún no se ha movido, o LFS no está enviando OutSim y OutGauge | Arranca. Si sigue sin grabar, repite **Herramientas → Configurar LFS…** con LFS cerrado y lee el **Registro**. |
 | La captura termina enseguida con un error sobre un puerto | Otra captura, u otro programa, está usando el puerto | Cierra el otro programa, o cambia el puerto aquí y en LFS. |
 | Una vuelta no tiene canales de rueda y no se puede dibujar por distancia | LFS está enviando su paquete básico de OutSim | Repite **Herramientas → Configurar LFS…**: pone `OutSim Opts 1ff`. |

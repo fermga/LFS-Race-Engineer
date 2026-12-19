@@ -187,6 +187,11 @@ versioning; dates are UTC.
 - Changing the language under *View → Language* offers to restart the
   application. Until then the interface stays entirely in the previous
   language instead of mixing both.
+- **The documentation describes this version.** The README, the user
+  manual (*Help → User manual…*, in English and Spanish) and the two
+  developer guides are rewritten against the code: every menu, key and
+  file they name exists, the command-line tables are written from
+  `--help`, and every example runs. Tests keep them that way.
 - **Channel list.** Every column of a capture has a name, unit, group
   and help text in English and Spanish (200 channels, 139 before). New
   channels: `accel_long_mps2`, `accel_lat_mps2`, `vel_long_mps` and

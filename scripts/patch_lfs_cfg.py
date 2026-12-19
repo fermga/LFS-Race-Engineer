@@ -1,4 +1,4 @@
-"""Patch LFS ``cfg.txt`` with the settings LFS-Telemetry needs.
+"""Patch LFS ``cfg.txt`` with the settings LFS Race Engineer needs.
 
 Writes the OutSim and OutGauge entries required for telemetry capture
 (InSim has no cfg.txt entry: open it in LFS with ``/insim 29999``).

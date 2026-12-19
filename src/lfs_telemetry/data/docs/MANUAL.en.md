@@ -110,8 +110,10 @@ and the language. All of it comes back the next time you start.
 
 ### Language
 
-**View → Language** offers **English** and **Spanish**. The change takes
-effect the next time you start the application; a message reminds you.
+**View → Language** offers **English** and **Spanish**. When you choose
+one, the application saves it and offers to restart to apply it. If you
+say no, the change takes effect the next time you start it; until then
+the whole interface stays in the previous language, never a mix of both.
 
 ### Keys
 
