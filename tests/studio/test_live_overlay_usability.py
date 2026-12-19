@@ -23,6 +23,7 @@ pytest.importorskip("pyqtgraph")
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QMouseEvent
+from PySide6.QtWidgets import QGroupBox, QLabel, QScrollArea
 
 from lfs_telemetry.app.capture_runner import CaptureRunner
 from lfs_telemetry.lfs_paths import settings
@@ -31,7 +32,7 @@ from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.widgets import live_modules as lm
 from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
-from lfs_telemetry.studio.widgets.live_tab import _MODULES, LiveTab
+from lfs_telemetry.studio.widgets.live_tab import _DESCRIPTIONS, _GROUPS, _MODULES, LiveTab
 from tests.studio._live_fixtures import dispose, real_snapshot, show
 
 _NO_FOCUS = Qt.WindowType.WindowDoesNotAcceptFocus
@@ -150,9 +151,9 @@ def test_locking_keeps_the_data_on_screen(qapp):
         source.feed(real_snapshot())
         win.set_locked(True)
         assert source.is_running and not source.is_stale
-        assert win._value_text() == "27.3"
+        assert win._value_text() == "27"
         win.set_locked(False)
-        assert win._value_text() == "27.3"
+        assert win._value_text() == "27"
     finally:
         dispose(win)
 
@@ -383,12 +384,12 @@ def test_user_size_of_the_session_window_is_remembered(qapp):
 
 
 def test_compact_height_chosen_by_the_user_is_restored(make_tab):
-    """Creating the window forced the compact height (200) every time."""
+    """Creating the window forced the compact height every time."""
     tab = make_tab()
     tab._session_compact.setChecked(True)
     tab._checkboxes["session_info"].setChecked(True)
     win = tab._widgets["session_info"]
-    assert win.compact_mode() and win.height() == 200
+    assert win.compact_mode() and win.height() == lm.SessionInfoWindow._COMPACT_H
     _drag_corner(win, QPoint(360, 260))
     tab.shutdown()
 
@@ -457,7 +458,7 @@ def test_layout_changed_while_the_session_window_did_not_exist(make_tab):
     again._checkboxes["session_info"].setChecked(True)
     compact = again._widgets["session_info"]
     assert compact.compact_mode()
-    assert compact.height() == 200, "not the height of the leaderboard"
+    assert compact.height() == lm.SessionInfoWindow._COMPACT_H, "not the height of the leaderboard"
     _drag_corner(compact, QPoint(360, 150))
     again._checkboxes["session_info"].setChecked(False)
     again.shutdown()
@@ -468,3 +469,60 @@ def test_layout_changed_while_the_session_window_did_not_exist(make_tab):
     third._checkboxes["session_info"].setChecked(True)
     third._source.feed(_grid(20))
     assert third._widgets["session_info"].height() == tall
+
+
+# ---------------------------------------------------------------------------
+# The page: three groups of compact rows
+# ---------------------------------------------------------------------------
+
+
+def test_modules_are_listed_in_three_groups():
+    listed = [mid for _title, members in _GROUPS for mid in members]
+    assert listed == [mid for mid, _label, _factory in _MODULES], "every module, once, in order"
+    assert [title for title, _members in _GROUPS] == ["Timing", "Car", "Race"]
+    assert set(_DESCRIPTIONS) == set(listed), "a line on what each module shows"
+
+
+def test_every_row_has_its_box_its_description_and_its_controls(make_tab):
+    tab = make_tab()
+    assert list(tab._checkboxes) == [mid for mid, _label, _factory in _MODULES]
+    assert set(tab._opacity_spins) == set(tab._reset_buttons) == set(tab._checkboxes)
+    shown = {label.text(): label for label in tab.findChildren(QLabel)}
+    for title, _members in _GROUPS:
+        assert tr(title) in shown, "the heading of the group"
+    for mid, (_mid, label, _factory) in zip(tab._checkboxes, _MODULES, strict=True):
+        assert tab._checkboxes[mid].text() == tr(label)
+        about = shown[tr(_DESCRIPTIONS[mid])]
+        assert about.toolTip() == about.text(), "cut to the room there is: whole in the tool tip"
+
+
+def test_the_page_never_needs_a_horizontal_scroll_bar(make_tab, qapp):
+    """The list was a box with a scroll bar under it, and its first line ran off the page."""
+    tab = make_tab()
+    narrowest = tab.minimumSizeHint().width()
+    for width in (narrowest, 520, 1030):
+        tab.resize(width, 900)
+        tab.show()
+        qapp.processEvents()
+        scroll = tab.findChild(QScrollArea)
+        assert scroll.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        assert scroll.widget().width() <= scroll.viewport().width(), width
+        for mid, reset in tab._reset_buttons.items():
+            right = reset.mapTo(tab, QPoint(reset.width(), 0)).x()
+            assert right <= tab.width(), f"the row of {mid} is cut at {width} px"
+        assert tab._instructions.wordWrap()
+        assert tab._instructions.width() <= tab.width()
+    # The list is not what decides how narrow the page can be: the
+    # groups of settings under it need more (with any font).
+    widest_group = max(box.minimumSizeHint().width() for box in tab.findChildren(QGroupBox))
+    assert tab.findChild(QScrollArea).minimumWidth() <= widest_group
+
+
+def test_the_page_points_at_the_capture_bar(make_tab):
+    """It told the user to start a capture in a tab that no longer exists."""
+    tab = make_tab()
+    assert tab._status.text() == tr(
+        "Press Capture in the bar above, then enable the modules you want."
+    )
+    texts = [label.text() for label in tab.findChildren(QLabel)]
+    assert not any("Capture tab" in text or "pesta\u00f1a Captura" in text for text in texts)

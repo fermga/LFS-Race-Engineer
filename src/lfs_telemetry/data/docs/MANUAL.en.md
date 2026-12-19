@@ -513,38 +513,66 @@ want to record), then tick the modules you want.
 
 ### 10.1. Modules
 
+The modules are listed in three groups. Each row has the box that shows
+the module, a line on what it shows, a percentage and a round arrow.
+
+**Timing**
+
 | Module | What it shows |
 | --- | --- |
-| **Radar** | the cars around yours, seen from above. A dot is white, yellow or red according to how close the car is; the car ahead of you in the standings has a blue rim and the one behind an orange rim; a red bar on one side warns of a car alongside |
-| **G-meter (friction circle)** | a dot that moves with braking, acceleration and cornering |
-| **Delta bar vs personal best** | time gained (green) or lost (red) against your best lap of this capture, at this point of the track |
-| **Speed delta vs PB (same track point)** | how much faster (green) or slower (red) you are now than on your best lap at this point |
-| **Session info (dynamic)** | position, lap, lap times, gaps and the standings |
-| **Grip (per wheel)** | the grip each tyre has in hand: green, yellow near the limit, orange past it, red far past it (three times the slip of its best grip). Three lights say how it went past: **L** locked, **W** wheelspin, **S** sliding sideways |
-| **Gap to driver ahead**, **Gap to driver behind** | the gap to the car in front and to the one behind |
-| **Gear (big digit)** | the gear |
-| **RPM bar** | the revs, as a bar |
-| **Speed (km/h)** | the speed |
-| **Fuel %** | fuel left |
-| **Fuel laps remaining** | laps the fuel lasts at the consumption of the laps driven. In a race over a number of laps, also how many laps of fuel are left over at the flag (`+0.9`) or missing (`-0.4`), and the colour goes by that |
-| **Flags (BLUE / YELLOW)** | blue and yellow flags |
-| **Pit limiter (flashing + speed delta)** | a flashing band while the pit limiter is on, and your speed against the limit |
+| **Delta bar** | the time you are gaining or losing against your best lap of this capture, at this point of the track: the number in seconds (`−0.35`, `+1.20`) over a bar that grows from its centre mark, to the left in green while you gain and to the right in red while you lose. The ends of the bar are its full scale; an arrowhead at an end means the difference is larger than that |
+| **Speed delta** | the same bar for speed: how many km/h faster (green, to the right) or slower (red, to the left) you are now than on your best lap at this point |
+| **Session info** | the kind of session, your position and lap, the current, last and best lap, the delta, the gaps ahead and behind, and the standings: a row per car with its lap, its last lap (its best lap outside a race), the gap to the leader, the interval to the car ahead and its pit stops. Your row is in bold on a lighter band |
+| **Gap ahead**, **Gap behind** | the seconds to the car ahead of you and to the car behind you in the standings, with its position and the distance in metres |
 
-Next to each module, the percentage sets how opaque its window is and
-the round arrow gives the window its original size back. **Deselect
-all** hides every module.
+**Car**
+
+| Module | What it shows |
+| --- | --- |
+| **Gear** | the gear, as one big digit |
+| **RPM bar** | the revs, as a number and on a bar that ends at the red line: green, yellow near the red line and red at it, with a mark every 1000 rpm |
+| **Speed** | the speed in km/h |
+| **Fuel %** | fuel left, as a percentage of the tank: yellow when it is low, red when it is nearly gone |
+| **Laps of fuel** | laps the fuel lasts at the consumption of the laps driven. In a race over a number of laps, also how many laps of fuel are left over at the flag (`+0.9`) or missing (`−0.4`), and the colour goes by that |
+| **Grip** | the grip each tyre has in hand: green, yellow near the limit, orange past it, red far past it (three times the slip of its best grip). Three lights say how it went past: **L** locked, **W** wheelspin, **S** sliding sideways. The arrow beside each number says whether that grip is rising or falling, and the tyre with the least is named at the top |
+| **G-meter** | a dot that moves with braking, acceleration and cornering on a dial with a ring every half g: green under half a g, yellow from there and orange from 1 g. The number is the total, in g |
+
+**Race**
+
+| Module | What it shows |
+| --- | --- |
+| **Flags** | the blue flag on the left and the yellow flag on the right: each lights up in its colour, with its name |
+| **Pit limiter** | a band that flashes while the pit limiter is on, and in the pit lane your speed against the limit: green under it, yellow on it, red over it (the band turns red too). Out on the track with the limiter off it only says that it is off |
+| **Radar** | the cars around yours, seen from above; yours is the white shape in the middle. A dot is white, yellow or red according to how close the car is, and the three rings are those distances; the cars just ahead of you and just behind you in the standings have a white ring; a red bar on one side warns of a car alongside. The distance to the edge is written in the corner |
+
+A colour means the same in every window: green is good (you are
+gaining, there is grip in hand), yellow is caution, orange is past the
+limit and red is bad (you are losing, far past the limit, out of fuel).
+Blue is only the blue flag. White and grey say nothing by themselves.
+
+The percentage of a row sets how solid the background of its window is.
+The numbers stay solid, with a dark edge when the background is faint,
+so they can still be read over a bright sky. The round arrow gives the
+window its original size back. **Deselect all** hides every module.
 
 ### 10.2. Placing the windows
 
+- The first time you tick a module it appears at a place of its own
+  around the edges of the screen: timing on the left, the car along the
+  bottom, the race on the right. From then on it comes back where you
+  left it.
 - Drag a window to move it and drag its bottom right corner to resize
-  it.
+  it. Everything in it grows or shrinks with it; it cannot be made so
+  small that it cannot be read.
 - **Lock overlays (clicks go through to the game)** makes the windows
   ignore the mouse, so a click over one reaches the game and nothing
   moves by accident. Untick it to arrange them.
 - The windows never take the keyboard away from LFS.
 
 About a second and a half after the data stop arriving (the capture
-was stopped or ended) every window dims and shows **NO DATA**.
+was stopped or ended) every window dims what it shows and says **NO
+DATA**. A car standing still is not that: `0` km/h is shown as any
+other speed.
 
 ### 10.3. Settings
 
@@ -651,7 +679,7 @@ The live data of the capture in one panel, without floating windows:
 - **Race classification**: the standings.
 
 Like the overlay, it needs a capture running and empties when the data
-stop.
+stop. Its figures and its colours are those of the overlay.
 
 ## 13. The menus
 

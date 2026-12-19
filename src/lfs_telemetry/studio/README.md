@@ -226,11 +226,16 @@ a second and a half is dropped: the views get an empty snapshot.
 
 The overlay modules are in `widgets/live_modules/`: `_base.py` (the
 frameless, always-on-top, click-through-when-locked window every module
-derives from), `radar.py`, `diagnostics.py` (flags, pit limiter,
-G-meter), `delta_bar.py`, `session.py`, `tyre_risk.py`, `gaps.py`,
-`inputs.py` (gear, revs) and `simple.py` (speed, fuel). A module is
-written in two halves: one turns the snapshot into the values it shows,
-the other paints them, so what a module shows is tested as data.
+derives from, with the one card, type scale and "no data" state they
+all share), `_layout.py` (where a module appears the first time it is
+shown), `radar.py`, `diagnostics.py` (flags, pit limiter, G-meter),
+`delta_bar.py`, `session.py`, `tyre_risk.py`, `gaps.py`, `inputs.py`
+(gear, revs) and `simple.py` (speed, fuel). A module is written in two
+halves: one turns the snapshot into the values it shows, the other
+paints them, so what a module shows is tested as data. A module is
+designed at its default size and painted at one scale, with the fonts
+and helpers of the base window and the `OVERLAY_*` colours of
+`theme.py`, each of which has one meaning in every module.
 `widgets/live_tab.py` lists them (`_MODULES`), and keeps what is ticked
 and every setting in the application settings under `overlay/…`.
 

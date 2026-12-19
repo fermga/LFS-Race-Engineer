@@ -52,8 +52,32 @@ LED_IDLE_COLOR = "#5a5f66"  # grey LED (idle)
 LED_OK_COLOR = "#3fbf5a"  # green LED (connected)
 LED_WAITING_COLOR = "#e0a030"  # amber LED (something is missing: the text beside it says what)
 LED_RECORDING_COLOR = "#e0433a"  # red LED (a capture is recording)
-PROXIMITY_RED = QColor(255, 60, 60)  # imminent collision
-PROXIMITY_YELLOW = QColor(255, 220, 60)  # within yellow band
+
+# The overlay (the windows drawn over the game). A colour means the same in
+# every module, and in the race panel that shows the same data:
+#
+# * green: good, gaining, grip in hand;
+# * yellow: caution, near the limit;
+# * orange: past the limit;
+# * red: far past it, losing, critical;
+# * blue: the blue flag, and nothing else;
+# * white and grey: neutral (a value, a caption, a car that is far away).
+OVERLAY_GOOD = QColor(120, 230, 140)
+OVERLAY_CAUTION = QColor(255, 220, 60)
+OVERLAY_PAST = QColor(255, 150, 50)
+OVERLAY_BAD = QColor(255, 80, 80)
+OVERLAY_BLUE_FLAG = QColor(64, 120, 235)
+OVERLAY_TEXT = QColor(240, 240, 246)  # a value
+OVERLAY_CAPTION = QColor(170, 172, 184)  # captions, units, notes
+OVERLAY_ABSENT = QColor(128, 130, 142)  # the dashes of a value that is not there
+OVERLAY_INK = QColor(18, 18, 22)  # text on a coloured fill, and the edge of text
+OVERLAY_CARD = QColor(15, 15, 18)  # the background of every module
+OVERLAY_BORDER = QColor(255, 255, 255, 48)  # its hairline, so that it reads on dark tarmac
+OVERLAY_INSET = QColor(46, 47, 56)  # bar tracks, dial faces, lights that are off
+OVERLAY_LINE = QColor(104, 106, 118)  # rings, ticks and axes of a dial
+
+PROXIMITY_RED = OVERLAY_BAD  # imminent collision
+PROXIMITY_YELLOW = OVERLAY_CAUTION  # within yellow band
 PROXIMITY_WHITE = QColor(230, 230, 230)  # within white band
 PROXIMITY_FAR = QColor(140, 140, 140)  # outside detection ring
 COMPARE_OUTLINE_COLOR = "#ffffff"  # damper-histogram compare lap
@@ -309,6 +333,19 @@ __all__ = [
     "LED_RECORDING_COLOR",
     "LED_WAITING_COLOR",
     "MUTED_COLOR",
+    "OVERLAY_ABSENT",
+    "OVERLAY_BAD",
+    "OVERLAY_BLUE_FLAG",
+    "OVERLAY_BORDER",
+    "OVERLAY_CAPTION",
+    "OVERLAY_CARD",
+    "OVERLAY_CAUTION",
+    "OVERLAY_GOOD",
+    "OVERLAY_INK",
+    "OVERLAY_INSET",
+    "OVERLAY_LINE",
+    "OVERLAY_PAST",
+    "OVERLAY_TEXT",
     "PANEL_COLOR",
     "PROXIMITY_FAR",
     "PROXIMITY_RED",

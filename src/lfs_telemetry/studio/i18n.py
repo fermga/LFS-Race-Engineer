@@ -1056,33 +1056,45 @@ _ES: dict[str, str] = {
     "Stint": "Stint",
     "Overlay": "Overlay",
     # --- Overlay tab -------------------------------------------------------
-    "Radar": "Radar",
-    "G-meter (friction circle)": "Medidor de g (círculo de fricción)",
-    "Delta bar vs personal best": "Barra de delta frente a la mejor vuelta personal",
-    "Speed delta vs PB (same track point)": "Delta de velocidad frente a la mejor vuelta personal (mismo punto del circuito)",
-    "Session info (dynamic)": "Información de sesión (dinámica)",
-    "Grip (per wheel)": "Agarre (por rueda)",
-    "Gap to driver ahead": "Diferencia con el coche de delante",
-    "Gap to driver behind": "Diferencia con el coche de detrás",
-    "Gear (big digit)": "Marcha (dígito grande)",
-    "RPM bar": "Barra de RPM",
-    "Speed (km/h)": "Velocidad (km/h)",
-    "Fuel %": "Combustible %",
-    "Fuel laps remaining": "Vueltas de combustible restantes",
-    "Flags (BLUE / YELLOW)": "Banderas (AZUL / AMARILLA)",
-    "Pit limiter (flashing + speed delta)": "Limitador de boxes (parpadeo + delta de velocidad)",
     (
-        "Overlay modules — drag a module to move it, drag its bottom-right corner to "
-        "resize it. What is ticked and each module's place, size and opacity are "
-        "remembered."
+        "Tick a module to show it over the game. Drag a module to move it and drag its "
+        "bottom-right corner to resize it. What is ticked and each module's place, size "
+        "and opacity are remembered."
     ): (
-        "Módulos del overlay — arrastra un módulo para moverlo y su esquina inferior "
-        "derecha para cambiar su tamaño. Se recuerda qué módulos están marcados y la "
-        "posición, el tamaño y la opacidad de cada uno."
+        "Marca un módulo para verlo sobre el juego. Arrastra un módulo para moverlo y su "
+        "esquina inferior derecha para cambiar su tamaño. Se recuerda qué módulos están "
+        "marcados y la posición, el tamaño y la opacidad de cada uno."
     ),
+    # Headings of the list of modules, names of the modules and what each shows.
+    "Race": "Carrera",
+    "Radar": "Radar",
+    "Speed delta": "Delta de velocidad",
+    "RPM bar": "Barra de RPM",
+    "Fuel %": "Combustible %",
+    "Laps of fuel": "Vueltas de combustible",
+    "Grip": "Agarre",
+    "Flags": "Banderas",
+    "Time gained or lost against your best lap, at this point of the track": "Tiempo ganado o perdido frente a tu mejor vuelta, en este punto del circuito",
+    "Your speed now against your best lap at this point": "Tu velocidad ahora frente a la de tu mejor vuelta en este punto",
+    "Position, lap, lap times, gaps and the standings": "Posición, vuelta, tiempos de vuelta, diferencias y la clasificación",
+    "Seconds and metres to the car ahead of you in the standings": "Segundos y metros hasta el coche que va delante de ti en la clasificación",
+    "Seconds and metres to the car behind you in the standings": "Segundos y metros hasta el coche que va detrás de ti en la clasificación",
+    "The gear, as one big digit": "La marcha, en un dígito grande",
+    "The revs, on a bar that ends at the red line set below": "Las revoluciones, en una barra que termina en la línea roja fijada abajo",
+    "Speed in km/h": "Velocidad en km/h",
+    "Fuel left in the tank": "Combustible que queda en el depósito",
+    "Laps the fuel lasts and, in a race, the margin at the flag": "Vueltas para las que alcanza el combustible y, en carrera, el margen en meta",
+    "Grip each tyre has in hand, and how it went past its limit": "Agarre que le queda a cada neumático, y cómo ha pasado su límite",
+    "Braking, acceleration and cornering, as a dot on a dial": "Frenada, aceleración y paso por curva, como un punto en una esfera",
+    "Blue flag and yellow flag": "Bandera azul y bandera amarilla",
+    "Limiter on or off, and your speed against the pit lane limit": "Limitador encendido o apagado, y tu velocidad frente al límite de la calle de boxes",
+    "The cars around yours seen from above, and a warning of a car alongside": "Los coches que rodean al tuyo vistos desde arriba, y un aviso si hay uno en paralelo",
     "Deselect all": "Desmarcar todos",
     "Hide every overlay module.": "Oculta todos los módulos del overlay.",
-    "Opacity for this overlay module — persisted between sessions.": "Opacidad de este módulo del overlay — se guarda entre sesiones.",
+    (
+        "How solid the background of this module is. Its numbers stay solid. Remembered "
+        "between sessions."
+    ): ("Opacidad del fondo de este módulo. Sus números no se aclaran. Se guarda entre sesiones."),
     "Give this module its original size back.": "Devuelve a este módulo su tamaño original.",
     "Scale:": "Escala:",
     "Red:": "Rojo:",
@@ -1104,7 +1116,13 @@ _ES: dict[str, str] = {
     "Speed limit:": "Límite de velocidad:",
     "Pit limiter": "Limitador de boxes",
     "Compact layout": "Disposición compacta",
-    "Show condensed session info in the session overlay module.": "Muestra la información de sesión resumida en el módulo de sesión del overlay.",
+    (
+        "Leave the standings out of the session window. A double click on the window "
+        "changes the layout too."
+    ): (
+        "Deja la clasificación fuera de la ventana de sesión. Un doble clic sobre la "
+        "ventana también cambia la disposición."
+    ),
     "Session info": "Información de sesión",
     "Borderless / windowed-fullscreen compat": "Compatibilidad con ventana sin bordes o a pantalla completa",
     (
@@ -1156,13 +1174,6 @@ _ES: dict[str, str] = {
         "aplican en VR."
     ),
     "VR": "VR",
-    (
-        "Start a capture, then tick the modules you want. Each window is frameless, stays "
-        "on top, and remembers its last position and opacity."
-    ): (
-        "Inicia una captura y marca los módulos que quieras. Cada ventana no tiene bordes, "
-        "se mantiene encima de las demás y recuerda su última posición y opacidad."
-    ),
     "unavailable": "no disponible",
     "VR mirror unavailable: ": "Espejo de VR no disponible: ",
     ("SteamVR closed: the VR mirror was turned off. Tick the box again when SteamVR is running."): (
@@ -1197,25 +1208,27 @@ _ES: dict[str, str] = {
     "FUEL": "COMBUSTIBLE",
     "LAPS LEFT": "VUELTAS RESTANTES",
     "SPEED": "VELOCIDAD",
+    "SPEED DELTA": "DELTA DE VELOCIDAD",
     "AHEAD": "DELANTE",
     "BEHIND": "DETRÁS",
     "BLUE": "AZUL",
     "YELLOW": "AMARILLA",
     "PIT LIMITER": "LIMITADOR DE BOXES",
     "PIT LIMITER OFF": "LIMITADOR APAGADO",
+    "LIMIT {speed}": "LÍMITE {speed}",
     "RACE": "CARRERA",
     "QUALIFYING": "CLASIFICACIÓN",
     "PRACTICE": "PRÁCTICA",
     "PIT{n}": "BOX{n}",
-    "BEST {time}": "MEJOR {time}",
-    "double-click: compact / detailed": "doble clic: compacto / detallado",
-    "SESSION  {mode}": "SESIÓN  {mode}",
-    "{position}   LAP {lap}": "{position}   VUELTA {lap}",
-    "DELTA {delta}   A {ahead}   B {behind}": "DELTA {delta}   DEL {ahead}   DET {behind}",
-    "LEAD {name}": "LÍDER {name}",
-    "CUR {current}   LAST {last}   BEST {best}": "ACT {current}   ÚLT {last}   MEJ {best}",
-    "AHEAD {ahead}   BEHIND {behind}": "DELANTE {ahead}   DETRÁS {behind}",
-    "LEADERBOARD": "POSICIONES",
+    # Session window: captions of its values and headings of its columns.
+    "LAP": "VUELTA",
+    "CUR": "ACT",
+    "LAST": "ÚLT",
+    "BEST": "MEJ",
+    "LEADER": "LÍDER",
+    "DRIVER": "PILOTO",
+    "GAP": "DIF.",
+    "INT": "INT.",
     "-- no classification yet --": "-- aún sin posiciones --",
     "GRIP": "AGARRE",
     # Lights of the grip panel: locked, wheelspin, sliding.

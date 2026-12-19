@@ -551,39 +551,69 @@ quieras.
 
 ### 10.1. Módulos
 
+Los módulos están en tres grupos. Cada fila tiene la casilla que
+muestra el módulo, una línea que dice qué enseña, un porcentaje y una
+flecha circular.
+
+**Tiempos**
+
 | Módulo | Qué muestra |
 | --- | --- |
-| **Radar** | los coches que te rodean, vistos desde arriba. Cada punto es blanco, amarillo o rojo según lo cerca que esté el coche; el coche que te precede en la clasificación lleva un borde azul y el que te sigue, uno naranja; una barra roja a un lado avisa de un coche en paralelo |
-| **Medidor de g (círculo de fricción)** | un punto que se mueve con la frenada, la aceleración y el paso por curva |
-| **Barra de delta frente a la mejor vuelta personal** | tiempo ganado (verde) o perdido (rojo) respecto a tu mejor vuelta de esta captura, en este punto de la pista |
-| **Delta de velocidad frente a la mejor vuelta personal (mismo punto del circuito)** | cuánto más rápido (verde) o más lento (rojo) vas ahora que en tu mejor vuelta en este mismo punto |
-| **Información de sesión (dinámica)** | posición, vuelta, tiempos, diferencias y la clasificación |
-| **Agarre (por rueda)** | el agarre que le queda a cada neumático: verde, amarillo cerca del límite, naranja si lo ha pasado, rojo si lo ha pasado de largo (el triple del deslizamiento de su mejor agarre). Tres luces dicen cómo lo pasó: **B** bloqueo, **P** patinaje, **D** deslizamiento lateral |
-| **Diferencia con el coche de delante**, **Diferencia con el coche de detrás** | la diferencia con el coche que va delante y con el que va detrás |
-| **Marcha (dígito grande)** | la marcha |
-| **Barra de RPM** | las revoluciones, en una barra |
-| **Velocidad (km/h)** | la velocidad |
-| **Combustible %** | el combustible que queda |
-| **Vueltas de combustible restantes** | las vueltas que dura el combustible con el consumo de las vueltas ya dadas. En una carrera a un número de vueltas, también cuántas vueltas de combustible sobran en la bandera (`+0.9`) o faltan (`-0.4`), y el color va por eso |
-| **Banderas (AZUL / AMARILLA)** | banderas azul y amarilla |
-| **Limitador de boxes (parpadeo + delta de velocidad)** | una banda que parpadea mientras el limitador de boxes está activado, y tu velocidad frente al límite |
+| **Barra de delta** | el tiempo que ganas o pierdes respecto a tu mejor vuelta de esta captura, en este punto de la pista: el número en segundos (`−0.35`, `+1.20`) sobre una barra que crece desde su marca central, hacia la izquierda en verde mientras ganas y hacia la derecha en rojo mientras pierdes. Los extremos de la barra son su fondo de escala; una punta de flecha en un extremo indica que la diferencia es mayor |
+| **Delta de velocidad** | la misma barra para la velocidad: cuántos km/h más rápido (verde, hacia la derecha) o más lento (rojo, hacia la izquierda) vas ahora que en tu mejor vuelta en este punto |
+| **Información de sesión** | el tipo de sesión, tu posición y tu vuelta, la vuelta actual, la última y la mejor, el delta, las diferencias con el de delante y el de detrás, y la clasificación: una fila por coche con su vuelta, su última vuelta (la mejor, fuera de carrera), la diferencia con el líder, el intervalo con el coche que lo precede y sus paradas en boxes. Tu fila va en negrita sobre una franja más clara |
+| **Diferencia delante**, **Diferencia detrás** | los segundos hasta el coche que va delante de ti y hasta el que va detrás en la clasificación, con su posición y la distancia en metros |
 
-Junto a cada módulo, el porcentaje fija la opacidad de su ventana y la
-flecha circular le devuelve su tamaño original. **Desmarcar todos**
+**Coche**
+
+| Módulo | Qué muestra |
+| --- | --- |
+| **Marcha** | la marcha, en un dígito grande |
+| **Barra de RPM** | las revoluciones, en número y en una barra que termina en la línea roja: verde, amarilla cerca de la línea roja y roja al llegar a ella, con una marca cada 1000 rpm |
+| **Velocidad** | la velocidad en km/h |
+| **Combustible %** | el combustible que queda, en porcentaje del depósito: amarillo cuando queda poco y rojo cuando está a punto de acabarse |
+| **Vueltas de combustible** | las vueltas que dura el combustible con el consumo de las vueltas ya dadas. En una carrera a un número de vueltas, también cuántas vueltas de combustible sobran en la bandera (`+0.9`) o faltan (`−0.4`), y el color va por eso |
+| **Agarre** | el agarre que le queda a cada neumático: verde, amarillo cerca del límite, naranja si lo ha pasado, rojo si lo ha pasado de largo (el triple del deslizamiento de su mejor agarre). Tres luces dicen cómo lo pasó: **B** bloqueo, **P** patinaje, **D** deslizamiento lateral. La flecha junto a cada número dice si ese agarre sube o baja, y arriba se nombra el neumático al que menos le queda |
+| **Medidor de g** | un punto que se mueve con la frenada, la aceleración y el paso por curva sobre una esfera con un anillo cada medio g: verde por debajo de medio g, amarillo a partir de ahí y naranja desde 1 g. El número es el total, en g |
+
+**Carrera**
+
+| Módulo | Qué muestra |
+| --- | --- |
+| **Banderas** | la bandera azul a la izquierda y la amarilla a la derecha: cada una se enciende en su color, con su nombre |
+| **Limitador de boxes** | una banda que parpadea mientras el limitador está activado y, en la calle de boxes, tu velocidad frente al límite: verde por debajo, amarilla en el límite, roja por encima (la banda también se pone roja). En pista y con el limitador apagado solo dice que está apagado |
+| **Radar** | los coches que te rodean, vistos desde arriba; el tuyo es la figura blanca del centro. Cada punto es blanco, amarillo o rojo según lo cerca que esté el coche, y los tres anillos son esas distancias; los coches que van justo delante y justo detrás de ti en la clasificación llevan un anillo blanco; una barra roja a un lado avisa de un coche en paralelo. En la esquina está escrita la distancia hasta el borde |
+
+Un color significa lo mismo en todas las ventanas: el verde es bueno
+(ganas tiempo, te queda agarre), el amarillo pide atención, el naranja
+es haber pasado el límite y el rojo es malo (pierdes tiempo, te has
+pasado de largo, te quedas sin combustible). El azul es solo la bandera
+azul. El blanco y el gris no dicen nada por sí mismos.
+
+El porcentaje de cada fila fija la opacidad del fondo de su ventana.
+Los números no se aclaran, y llevan un borde oscuro cuando el fondo es
+tenue, para que se sigan leyendo sobre un cielo claro. La flecha
+circular devuelve a la ventana su tamaño original. **Desmarcar todos**
 oculta todos los módulos.
 
 ### 10.2. Colocar las ventanas
 
+- La primera vez que marcas un módulo aparece en un sitio propio junto
+  a los bordes de la pantalla: los tiempos a la izquierda, el coche
+  abajo y la carrera a la derecha. A partir de ahí vuelve a donde lo
+  dejaste.
 - Arrastra una ventana para moverla y arrastra su esquina inferior
-  derecha para cambiar su tamaño.
+  derecha para cambiar su tamaño. Todo lo que contiene crece o encoge
+  con ella; no se puede hacer tan pequeña que no se lea.
 - **Bloquear el overlay (los clics pasan al juego)** hace que las
   ventanas ignoren el ratón: un clic sobre una de ellas llega al juego y
   nada se mueve por accidente. Desmárcalo para recolocarlas.
 - Las ventanas nunca le quitan el teclado a LFS.
 
 Aproximadamente un segundo y medio después de que dejen de llegar datos
-(la captura se ha detenido o ha terminado), todas las ventanas se
-atenúan y muestran **SIN DATOS**.
+(la captura se ha detenido o ha terminado), todas las ventanas atenúan
+lo que muestran y dicen **SIN DATOS**. Un coche parado no es eso: `0`
+km/h se muestra como cualquier otra velocidad.
 
 ### 10.3. Ajustes
 
@@ -696,7 +726,7 @@ flotantes:
 - **Posiciones de carrera**: la clasificación.
 
 Igual que el overlay, necesita una captura en marcha y se vacía cuando
-dejan de llegar datos.
+dejan de llegar datos. Sus cifras y sus colores son los del overlay.
 
 ## 13. Los menús
 

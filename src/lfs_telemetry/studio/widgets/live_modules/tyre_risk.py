@@ -8,7 +8,6 @@ from typing import Any
 
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import (
-    QColor,
     QFont,
     QPainter,
     QPen,
@@ -17,10 +16,28 @@ from PySide6.QtGui import (
 from ....telemetry.constants import WHEEL_ORDER_CANON
 from ....telemetry.tyre_state import MIN_LOAD_N, TyreState, state_of
 from ...i18n import tr
+from ...theme import (
+    OVERLAY_ABSENT,
+    OVERLAY_BAD,
+    OVERLAY_BORDER,
+    OVERLAY_CAPTION,
+    OVERLAY_CAUTION,
+    OVERLAY_GOOD,
+    OVERLAY_INK,
+    OVERLAY_PAST,
+    OVERLAY_TEXT,
+)
+from .._format import NO_VALUE
 from ..live_data_source import LiveDataSource
 from ._base import (
+    CAPTION_PT,
+    NOTE_PT,
+    PAD,
     _LiveModuleWindow,
 )
+
+_CENTRE = int(Qt.AlignmentFlag.AlignCenter)
+_LEFT = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
 
 # ---------------------------------------------------------------------------
 # What the panel shows
@@ -38,7 +55,9 @@ from ._base import (
 #   colour for both, a driver with on-off controls saw the panel go from
 #   green to red with nothing in between;
 # * three lights say which way the tyre went past the limit: locked,
-#   spinning, sliding sideways.
+#   spinning, sliding sideways. A light that is on is orange, the colour of
+#   "past the limit" in every module; its letter and its place say which
+#   of the three it is.
 
 #: Friction use (``|F| / load``) at which a tyre starts to work, and at
 #: which it works fully: a tyre that is not loaded tells nothing about the
@@ -75,11 +94,11 @@ _BAND_MARGINAL = 2
 _BAND_PAST = 3
 _BAND_SLIDING = 4
 _BAND_COLORS = {
-    _BAND_AIRBORNE: QColor(120, 120, 130),
-    _BAND_GOOD: QColor(120, 230, 140),
-    _BAND_MARGINAL: QColor(255, 220, 60),
-    _BAND_PAST: QColor(255, 150, 50),
-    _BAND_SLIDING: QColor(255, 80, 80),
+    _BAND_AIRBORNE: OVERLAY_ABSENT,
+    _BAND_GOOD: OVERLAY_GOOD,
+    _BAND_MARGINAL: OVERLAY_CAUTION,
+    _BAND_PAST: OVERLAY_PAST,
+    _BAND_SLIDING: OVERLAY_BAD,
 }
 
 
@@ -195,9 +214,9 @@ class TyreRiskWindow(_LiveModuleWindow):
         tyres = rows if isinstance(rows, list) else []
         by_corner = {str(r.get("corner") or "?"): r for r in tyres if isinstance(r, dict)}
         if not by_corner:
-            return (None, "--")
+            return (None, NO_VALUE)
         wheels: list[_WheelView] = []
-        lowest_corner = "--"
+        lowest_corner = NO_VALUE
         lowest_grip = 1e9
         for corner in WHEEL_ORDER_CANON:
             row = by_corner.get(corner) or {}
@@ -220,7 +239,7 @@ class TyreRiskWindow(_LiveModuleWindow):
                     round(grip * 100.0),
                     band_of(shown),
                     lights,
-                    f"{float(temp_c):.0f}°C" if temp_c is not None else "--",
+                    f"{float(temp_c):.0f} °C" if temp_c is not None else NO_VALUE,
                     1 if trend > TREND_DEADBAND else (-1 if trend < -TREND_DEADBAND else 0),
                 )
             )
@@ -228,113 +247,110 @@ class TyreRiskWindow(_LiveModuleWindow):
 
     def _paint_content(self, p: QPainter, view: _GripView) -> None:
         wheels, lowest_corner = view
-
-        p.setPen(QPen(QColor(150, 150, 160)))
-        p.setFont(self._font(10, QFont.Weight.Normal))
-        p.drawText(
-            QRectF(10, 6, self.width() - 20, 18),
-            int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
-            tr("GRIP"),
-        )
-
+        pad = self._px(PAD)
         if wheels is None:
-            p.setPen(QPen(QColor(180, 180, 190)))
-            p.setFont(QFont("Consolas", self._scale_pt(10), QFont.Weight.Normal))
-            p.drawText(
-                QRectF(10, 30, self.width() - 20, self.height() - 40),
-                int(Qt.AlignmentFlag.AlignCenter),
+            self._draw_caption(p, tr("GRIP"))
+            if self.is_stale:
+                return  # no data at all: the label of that state says it
+            self._draw_text(
+                p,
+                QRectF(
+                    pad, self._px(26.0), self.width() - 2.0 * pad, self.height() - self._px(36.0)
+                ),
+                _CENTRE,
                 tr("no wheel telemetry"),
+                self._font(NOTE_PT, QFont.Weight.Normal),
+                OVERLAY_CAPTION,
             )
             return
+        # The tyre with the least grip is named beside the caption (it used
+        # to be written over the bottom of the rear right tyre), in capitals
+        # like every caption of the overlay.
+        lowest = tr("low: {corner}").format(corner=lowest_corner).upper()
+        self._draw_caption(p, tr("GRIP"), lowest)
 
-        card_w = (self.width() - 30) / 2.0
-        card_h = (self.height() - 44) / 2.0
+        gap = self._px(8.0)
+        top = self._px(24.0)
+        card_w = (self.width() - 2.0 * pad - gap) / 2.0
+        card_h = (self.height() - top - self._px(8.0) - gap) / 2.0
+        small = self._font(CAPTION_PT, QFont.Weight.DemiBold)
+        edge = self._px(6.0)
 
         for idx, (corner, pct, band, lights, temp_txt, trend) in enumerate(wheels):
             r = idx // 2
             c = idx % 2
-            x = 10 + c * (card_w + 10)
-            y = 26 + r * (card_h + 8)
-            rect = QRectF(x, y, card_w, card_h)
+            rect = QRectF(pad + c * (card_w + gap), top + r * (card_h + gap), card_w, card_h)
 
-            p.setPen(QPen(QColor(60, 60, 70), 1))
-            p.setBrush(QColor(24, 24, 30, 220))
-            p.drawRoundedRect(rect, 6, 6)
+            p.setPen(QPen(OVERLAY_BORDER, 1))
+            p.setBrush(self._inset())
+            radius = self._px(6.0)
+            p.drawRoundedRect(rect, radius, radius)
 
-            side = min(rect.width(), rect.height()) - 22
+            side = min(rect.width(), rect.height()) - self._px(22.0)
             cx = rect.left() + rect.width() / 2.0
             cy = rect.top() + rect.height() * 0.47
             circle = QRectF(cx - side / 2.0, cy - side / 2.0, side, side)
-            p.setPen(QPen(QColor(30, 30, 36), 2))
-            p.setBrush(QColor(34, 34, 40))
-            p.drawEllipse(circle)
-            p.setPen(QPen(QColor(20, 20, 24), 1))
+            p.setPen(QPen(OVERLAY_INK, 1))
             p.setBrush(_BAND_COLORS[band])
-            p.drawEllipse(circle.adjusted(2, 2, -2, -2))
+            p.drawEllipse(circle)
+            p.setPen(QPen(OVERLAY_INK))
+            p.setFont(self._font(11.0, QFont.Weight.Bold))
+            p.drawText(circle, _CENTRE, f"{pct}%")
 
-            p.setPen(QPen(QColor(170, 170, 180)))
-            p.setFont(self._font(8, QFont.Weight.Normal))
-            p.drawText(
+            row_h = self._px(13.0)
+            self._draw_text(
+                p,
                 QRectF(
-                    rect.left() + 6,
-                    rect.top() + 2,
-                    rect.width() - 12,
-                    12,
+                    rect.left() + edge, rect.top() + self._px(2.0), rect.width() - 2.0 * edge, row_h
                 ),
-                int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+                _LEFT,
                 corner,
+                small,
+                OVERLAY_CAPTION,
             )
 
             # One light per way of going past the limit: locked (brake),
             # spinning (throttle), sliding sideways (steering, speed).
-            led_h = max(10.0, min(14.0, rect.height() * 0.24))
-            led_w = led_h + 2.0
-            y_led = rect.top() + 3.0
-            x_led = rect.right() - 6.0 - len(LIGHTS) * led_w - (len(LIGHTS) - 1) * 3.0
-            for letter, active_col, active in (
-                (tr("L"), QColor(255, 95, 95), lights[0]),
-                (tr("W"), QColor(255, 140, 60), lights[1]),
-                (tr("S"), QColor(255, 200, 70), lights[2]),
-            ):
+            led_h = max(self._px(10.0), min(self._px(14.0), rect.height() * 0.24))
+            led_w = led_h + self._px(2.0)
+            led_gap = self._px(3.0)
+            y_led = rect.top() + self._px(3.0)
+            x_led = rect.right() - edge - len(LIGHTS) * led_w - (len(LIGHTS) - 1) * led_gap
+            led_font = self._font(7.0, QFont.Weight.Bold)
+            for letter, active in zip((tr("L"), tr("W"), tr("S")), lights, strict=True):
                 led_rect = QRectF(x_led, y_led, led_w, led_h)
-                x_led += led_w + 3.0
-                p.setPen(QPen(QColor(28, 28, 32), 1))
-                p.setBrush(active_col if active else QColor(48, 48, 56))
-                p.drawRoundedRect(led_rect, 3, 3)
-                p.setPen(QPen(QColor(20, 20, 24) if active else QColor(155, 155, 165)))
-                p.setFont(QFont("Consolas", self._scale_pt(7), QFont.Weight.Bold))
-                p.drawText(
-                    led_rect,
-                    int(Qt.AlignmentFlag.AlignCenter),
-                    letter,
-                )
+                x_led += led_w + led_gap
+                p.setPen(QPen(OVERLAY_INK, 1))
+                p.setBrush(OVERLAY_PAST if active else self._surface(OVERLAY_INK))
+                p.drawRoundedRect(led_rect, self._px(3.0), self._px(3.0))
+                p.setPen(QPen(OVERLAY_INK if active else OVERLAY_CAPTION))
+                p.setFont(led_font)
+                p.drawText(led_rect, _CENTRE, letter)
 
-            p.setPen(QPen(QColor(15, 15, 18)))
-            p.setFont(QFont("Consolas", self._scale_pt(11), QFont.Weight.Bold))
-            p.drawText(
-                circle,
-                int(Qt.AlignmentFlag.AlignCenter),
-                f"{pct}%",
-            )
-
+            # Which way the grip of this tyre is going, beside its number
+            # (under it, next to the temperature, it read as the trend of
+            # the temperature).
             trend_txt = "↗" if trend > 0 else ("↘" if trend < 0 else "→")
-            p.setPen(QPen(QColor(190, 190, 205)))
-            p.setFont(QFont("Consolas", self._scale_pt(9), QFont.Weight.Normal))
-            p.drawText(
+            self._draw_text(
+                p,
                 QRectF(
-                    rect.left() + 6,
-                    rect.bottom() - 16,
-                    rect.width() - 12,
-                    12,
+                    circle.right() + self._px(3.0), circle.top(), self._px(16.0), circle.height()
                 ),
-                int(Qt.AlignmentFlag.AlignCenter),
-                f"T {temp_txt}  {trend_txt}",
+                _LEFT,
+                trend_txt,
+                self._font(NOTE_PT, QFont.Weight.Bold),
+                OVERLAY_TEXT,
             )
-
-        p.setPen(QPen(QColor(140, 140, 150)))
-        p.setFont(self._font(8, QFont.Weight.Normal))
-        p.drawText(
-            QRectF(10, self.height() - 16, self.width() - 20, 12),
-            int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
-            tr("low: {corner}").format(corner=lowest_corner),
-        )
+            self._draw_text(
+                p,
+                QRectF(
+                    rect.left() + edge,
+                    rect.bottom() - self._px(16.0),
+                    rect.width() - 2.0 * edge,
+                    row_h,
+                ),
+                _CENTRE,
+                temp_txt,
+                small,
+                OVERLAY_CAPTION,
+            )

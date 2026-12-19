@@ -24,7 +24,9 @@ from ._base import (
 class FuelPctWindow(_LabeledValueWindow):
     MODULE_ID = "fuel_pct"
     LABEL = tr_noop("FUEL")
-    DEFAULT_SIZE = (140, 80)
+    UNIT = "%"
+    TEMPLATE = "888"
+    DEFAULT_SIZE = (150, 84)
 
     def _value_text(self) -> str:
         return format_fuel_pct(self._snap.get("view_fuel_pct"))
@@ -36,7 +38,8 @@ class FuelPctWindow(_LabeledValueWindow):
 class FuelLapsRemainingWindow(_LabeledValueWindow):
     MODULE_ID = "fuel_laps"
     LABEL = tr_noop("LAPS LEFT")
-    DEFAULT_SIZE = (170, 80)
+    TEMPLATE = "88.8"
+    DEFAULT_SIZE = (170, 84)
 
     def _value_text(self) -> str:
         return format_fuel_laps(self._snap.get("fuel_laps_remaining"))
@@ -56,7 +59,9 @@ class FuelLapsRemainingWindow(_LabeledValueWindow):
 class SpeedWindow(_LabeledValueWindow):
     MODULE_ID = "speed"
     LABEL = tr_noop("SPEED")
-    DEFAULT_SIZE = (160, 80)
+    UNIT = "km/h"
+    TEMPLATE = "888"
+    DEFAULT_SIZE = (170, 84)
 
     def _value_text(self) -> str:
         return format_speed_kmh(self._snap.get("view_speed_kmh"))
