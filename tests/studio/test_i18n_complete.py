@@ -55,7 +55,6 @@ _DYNAMIC_TR = {
     ("widgets/live_tab.py", "tr(label)"): "_MODULES, tr_noop",
     ("widgets/live_modules/_base.py", "tr(self.LABEL)"): "LABEL of each module, tr_noop",
     ("widgets/live_modules/gaps.py", "tr(self.LABEL)"): "LABEL of each module, tr_noop",
-    ("widgets/live_modules/inputs.py", "tr(self.LABEL)"): "LABEL of each module, tr_noop",
     ("widgets/live_modules/session.py", "tr(_MODE_LABELS.get(mode, 'PRACTICE'))"): (
         "_MODE_LABELS, tr_noop"
     ),
@@ -219,6 +218,18 @@ _NOT_TEXT_CONSTANTS = {
     ),
     ("vr/openvr_overlay.py", "APP_NAME"): "name registered with SteamVR: a product name",
     ("workbooks.py", "_RESERVED_STEMS"): "file names Windows reserves",
+}
+
+#: Overlay windows that no module opens (``live_tab._MODULES`` does not
+#: list them, and the plan's RED-03 deletes them): nothing they draw is
+#: ever seen, so their texts are left alone. Unlike the lists above this
+#: one is not checked for entries that are no longer needed: delete it
+#: when the classes are gone.
+_NEVER_SHOWN_CLASSES = {
+    ("widgets/live_modules/simple.py", "PositionWindow"),
+    ("widgets/live_modules/inputs.py", "ThrottleWindow"),
+    ("widgets/live_modules/inputs.py", "BrakeWindow"),
+    ("widgets/live_modules/inputs.py", "ClutchWindow"),
 }
 
 #: Patterns of literals that are deliberately not translated.
@@ -419,6 +430,13 @@ def _enclosing_function(node: ast.AST) -> str:
     return ""
 
 
+def _enclosing_class(node: ast.AST) -> str:
+    for parent in _ancestors(node):
+        if isinstance(parent, ast.ClassDef):
+            return parent.name
+    return ""
+
+
 def _never_text(node: ast.Constant) -> bool:
     """Is the literal in a place whose strings are never shown?"""
     parent = getattr(node, "parent", None)
@@ -506,6 +524,8 @@ def scan_file(path: Path, root: Path) -> list[Found]:
         if constant == "__all__" or (rel, constant) in _NOT_TEXT_CONSTANTS:
             continue
         if (rel, _enclosing_function(node)) in _NOT_TEXT_FUNCTIONS:
+            continue
+        if (rel, _enclosing_class(node)) in _NEVER_SHOWN_CLASSES:
             continue
         if constant in bilingual:
             # A text kept in both languages side by side (``_GUIDE`` and
@@ -737,7 +757,6 @@ _SAME_IN_SPANISH = {
     "English",
     "Norm.",
     "Overlay",
-    "POS",
     "Pos",
     "Radar",
     "SPB",
@@ -976,6 +995,43 @@ def test_changing_the_language_does_not_mix_two_languages(language):
     assert i18n.current_language() == "es"
     assert i18n.tr("Captures") == "Capturas"
     assert i18n.channel_label("beta_deg") == "Deriva β"
+
+
+def test_create_app_follows_the_language_setting(qapp):
+    """``create_app`` puts the application in the language that is set.
+
+    It may skip the work when nothing changed, but what it compares must
+    be the setting (``preferred_language``): ``current_language`` is the
+    language already installed, which never differs from itself.
+    """
+    from lfs_telemetry.lfs_paths import settings
+    from lfs_telemetry.studio.app import create_app
+
+    try:
+        for code, captures in (("es", "Capturas"), ("en", "Captures"), ("es", "Capturas")):
+            i18n.set_language(code)
+            assert create_app([sys.argv[0]]) is qapp
+            assert i18n.current_language() == code, (
+                "create_app did not install the language that is set: it must compare "
+                "its last language with i18n.preferred_language(), not current_language()"
+            )
+            assert i18n.tr("Captures") == captures
+    finally:
+        settings().remove(i18n._SETTINGS_KEY)
+        create_app([sys.argv[0]])
+
+
+def test_installing_the_same_language_again_changes_nothing(language, qapp):
+    """Swapping translators makes every widget retranslate: not done for nothing."""
+    language("es")
+    installed = i18n._translator
+    assert installed is not None
+    i18n.install_translator(qapp)
+    assert i18n._translator is installed
+    language("en")
+    assert i18n._translator is None
+    i18n.install_translator(qapp)
+    assert i18n._translator is None and i18n.tr("Captures") == "Captures"
 
 
 def test_channel_labels_follow_the_language(language):

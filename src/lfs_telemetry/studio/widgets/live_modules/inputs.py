@@ -12,7 +12,6 @@ from PySide6.QtGui import (
     QPen,
 )
 
-from ...i18n import tr, tr_noop
 from .._format import NO_VALUE, format_gear, format_rpm
 from ..live_data_source import LiveDataSource
 from ._base import (

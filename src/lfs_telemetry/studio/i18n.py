@@ -130,7 +130,7 @@ import logging
 import re
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from PySide6.QtCore import (
     QCoreApplication,
@@ -230,13 +230,20 @@ def install_translator(app: QCoreApplication) -> None:
     standard dialogs (Yes, No, Save, Cancel), the context menu of a text
     field, the names of the keys in a shortcut.
 
-    Idempotent: removes the previously installed translators first.
+    Idempotent: does nothing when the preferred language is the one
+    already installed, and otherwise removes the previous translator
+    first.
     """
     global _translator, _active_language
+    lang = preferred_language()
+    if lang == _active_language:
+        # Already in place. Swapping translators makes every widget that
+        # exists retranslate, so it is not done for nothing (a test run
+        # calls ``create_app`` once per module).
+        return
     if _translator is not None:
         app.removeTranslator(_translator)
         _translator = None
-    lang = preferred_language()
     _active_language = lang
     if lang == LANG_ENGLISH:
         # No translator needed; fall through to the source strings.
@@ -384,10 +391,15 @@ class DictTranslator(QTranslator):
         """
         if self._qt is None:
             return ""
-        arguments = (context, source, disambiguation)
-        for convert in (lambda value: value, _as_str, _as_bytes):
+        ask: Any = self._qt.translate  # typed for one PySide6 version only
+        attempts = (
+            (context, source, disambiguation),
+            (_as_str(context), _as_str(source), _as_str(disambiguation)),
+            (_as_bytes(context), _as_bytes(source), _as_bytes(disambiguation)),
+        )
+        for arguments in attempts:
             try:
-                return self._qt.translate(*(convert(a) for a in arguments), n) or ""
+                return str(ask(*arguments, n) or "")
             except TypeError:
                 continue
         return ""
@@ -984,15 +996,11 @@ _ES: dict[str, str] = {
     "Start a capture in the Capture tab, then enable the modules you want.": "Inicia una captura en la pestaña Captura y activa después los módulos que quieras.",
     # --- Overlay modules (short texts: they are drawn in small windows) ----
     "NO DATA": "SIN DATOS",
-    "POS": "POS",
     "FUEL": "COMBUSTIBLE",
     "LAPS LEFT": "VUELTAS RESTANTES",
     "SPEED": "VELOCIDAD",
     "AHEAD": "DELANTE",
     "BEHIND": "DETRÁS",
-    "THR": "ACEL.",
-    "BRK": "FRENO",
-    "CLU": "EMBR.",
     "BLUE": "AZUL",
     "YELLOW": "AMARILLA",
     "PIT LIMITER": "LIMITADOR DE BOXES",
