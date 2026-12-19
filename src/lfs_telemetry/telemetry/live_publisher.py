@@ -349,14 +349,19 @@ class RadarCar:
     distance_m: float
     relative_speed_ms: float
     is_view: bool
+    #: Which way the car points against the view car: 0 the same way,
+    #: positive turned to the left (anticlockwise seen from above).
+    relative_heading_rad: float = 0.0
 
     def to_dict(self) -> dict:
-        """What the snapshot carries of the car: where it is around the view car."""
+        """What the snapshot carries of the car: where it is around the view car
+        and which way it points (``h``, degrees, + to the left)."""
         return {
             "plid": self.plid,
             "x": round(self.x_local_m, 2),
             "y": round(self.y_local_m, 2),
             "d": round(self.distance_m, 2),
+            "h": round(math.degrees(self.relative_heading_rad), 1),
             "view": self.is_view,
         }
 
@@ -393,6 +398,7 @@ def build_radar_cars(view: CompCar, cars: Iterable[CompCar]) -> list[RadarCar]:
             continue
         x_l, y_l = project_to_local(view, c)
         d = math.hypot(x_l, y_l)
+        turned = c.heading_rad - view.heading_rad
         out.append(
             RadarCar(
                 plid=c.player_id,
@@ -401,6 +407,8 @@ def build_radar_cars(view: CompCar, cars: Iterable[CompCar]) -> list[RadarCar]:
                 distance_m=d,
                 relative_speed_ms=c.speed_ms - view.speed_ms,
                 is_view=False,
+                # Wrapped to half a turn either way.
+                relative_heading_rad=math.atan2(math.sin(turned), math.cos(turned)),
             )
         )
     return out

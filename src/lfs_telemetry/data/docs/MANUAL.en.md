@@ -534,7 +534,7 @@ the module, a line on what it shows, a percentage and a round arrow.
 | **Speed** | the speed in km/h |
 | **Fuel %** | fuel left, as a percentage of the tank: yellow when it is low, red when it is nearly gone |
 | **Laps of fuel** | laps the fuel lasts at the consumption of the laps driven. In a race over a number of laps, also how many laps of fuel are left over at the flag (`+0.9`) or missing (`−0.4`), and the colour goes by that |
-| **Grip** | the grip each tyre has in hand: green, yellow near the limit, orange past it, red far past it (three times the slip of its best grip). Three lights say how it went past: **L** locked, **W** wheelspin, **S** sliding sideways. The arrow beside each number says whether that grip is rising or falling, and the tyre with the least is named at the top |
+| **Grip** | the grip each tyre has in hand: green, yellow near the limit, orange past it, red far past it (three times the slip of its best grip). Beside each tyre, three boxes say how it went past and fill in orange when it does: **LOCK** (the wheel turns slower than the road), **SPIN** (a driven wheel turns faster) and **SLIDE** (it moves sideways). The arrow beside each number says whether that grip is rising or falling, and the tyre with the least is named at the top |
 | **G-meter** | a dot that moves with braking, acceleration and cornering on a dial with a ring every half g: green under half a g, yellow from there and orange from 1 g. The number is the total, in g |
 
 **Race**
@@ -543,7 +543,7 @@ the module, a line on what it shows, a percentage and a round arrow.
 | --- | --- |
 | **Flags** | the blue flag on the left and the yellow flag on the right: each lights up in its colour, with its name |
 | **Pit limiter** | a band that flashes while the pit limiter is on, and in the pit lane your speed against the limit: green under it, yellow on it, red over it (the band turns red too). Out on the track with the limiter off it only says that it is off |
-| **Radar** | the cars around yours, seen from above; yours is the white shape in the middle. A dot is white, yellow or red according to how close the car is, and the three rings are those distances; the cars just ahead of you and just behind you in the standings have a white ring; a red bar on one side warns of a car alongside. The distance to the edge is written in the corner |
+| **Radar** | the cars around yours, seen from above, each drawn at the size of a car and turned the way it points; yours is the white one in the middle. A car is white, yellow or red according to how close it is, and the three rings are those distances. A bar on one side of the dial is a car in that lane, level with where it is along yours: yellow while it is about to draw alongside, red while it overlaps you. The cars just ahead of you and just behind you in the standings have a white outline; while one of them is beyond the edge, an arrow at the top or the bottom says how far away it is. The distance to the edge is written in the corner: it is the scale of the settings while nobody is near, and the dial closes in to a half and a third of it as a car comes close, so that the cars that matter are drawn large |
 
 A colour means the same in every window: green is good (you are
 gaining, there is grip in hand), yellow is caution, orange is past the

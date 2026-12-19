@@ -406,7 +406,8 @@ def test_modules_show_dashes_once_the_data_are_stale(qapp, clock):
         assert windows["gap"]._build_view() == (tr("AHEAD"), fmt.NO_VALUE, "", False)
         assert windows["session"]._build_view() == build_session_view({})
         assert windows["session"]._build_view().rows == ()
-        assert windows["radar"]._build_view() == ((), False, False, None, None)
+        nobody = ((0, 0.0), (0, 0.0))
+        assert windows["radar"]._build_view() == ((), False, False, None, None, nobody)
         assert windows["gmeter"]._build_view() is None
         assert windows["grip"]._build_view() == (None, fmt.NO_VALUE)
         assert windows["delta"]._build_view() == (fmt.NO_VALUE, None, 0.0, False)

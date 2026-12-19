@@ -653,3 +653,103 @@ def test_g_dot_cannot_leave_the_dial(source):
         assert readout == "0.1"
     finally:
         dispose(win)
+
+
+# ---------------------------------------------------------------------------
+# Radar: cars at the size of a car, a dial that closes in, bars with two levels
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("cars", "expected"),
+    [
+        ([_car(2.0, 0.5)], ((radar.SIDE_CLEAR, 0.0), (radar.SIDE_ALONGSIDE, 0.5))),
+        ([_car(-2.2, -3.0)], ((radar.SIDE_ALONGSIDE, -3.0), (radar.SIDE_CLEAR, 0.0))),
+        # In the lane beside ours, a length and a half back: about to be alongside.
+        ([_car(-2.2, -7.0)], ((radar.SIDE_CLOSING, -7.0), (radar.SIDE_CLEAR, 0.0))),
+        # Two on one side: the one alongside decides, not the nearer-to-closing one.
+        (
+            [_car(2.0, 8.0), _car(2.5, -4.0)],
+            ((radar.SIDE_CLEAR, 0.0), (radar.SIDE_ALONGSIDE, -4.0)),
+        ),
+        ([_car(2.0, 12.0)], ((radar.SIDE_CLEAR, 0.0), (radar.SIDE_CLEAR, 0.0))),  # too far yet
+        ([_car(0.4, 3.0)], ((radar.SIDE_CLEAR, 0.0), (radar.SIDE_CLEAR, 0.0))),  # in our line
+    ],
+)
+def test_side_states_tell_alongside_from_about_to_be(cars, expected):
+    assert radar.side_states(cars) == expected
+    # What was a warning before is still exactly the cars alongside.
+    assert radar.side_warnings(cars) == tuple(s[0] == radar.SIDE_ALONGSIDE for s in expected)
+
+
+def test_the_radar_draws_each_car_where_it_is_and_turned_as_it_points(source):
+    win = show(lm.RadarWindow(source, radar_scale_m=24.0))
+    try:
+        source.feed(real_snapshot(cars=[_car(2.0, 14.0, h=-31.0), _car(-3.0, -20.0)]))
+        cars, _left, _right, _ahead, _behind, _sides = win._build_view()
+        assert [(round(x), round(y)) for x, y, *_rest in cars] == [(2, 14), (-3, -20)]
+        assert [heading for *_rest, heading in cars] == [-30.0, 0.0], "to the nearest 3 degrees"
+        # To scale: 4.2 m of car on a dial whose radius is the range.
+        scale_px = (win.width() / 2.0 - win._px(10.0) - win._px(8.0)) / win.range_m()
+        width, length = win._car_size(scale_px)
+        assert length == pytest.approx(radar.CAR_LENGTH_M * scale_px)
+        assert length > 2.0 * width, "a car, not a dot"
+    finally:
+        dispose(win)
+
+
+def test_the_dial_closes_in_on_the_nearest_car_and_does_not_flip_at_the_edge(source):
+    win = show(lm.RadarWindow(source, radar_scale_m=30.0))
+    try:
+
+        def range_with(distance: float | None) -> float:
+            cars = [] if distance is None else [_car(0.5, distance)]
+            source.feed(real_snapshot(cars=cars))
+            return win.range_m()
+
+        assert range_with(None) == 30.0
+        assert range_with(25.0) == 30.0
+        assert range_with(11.0) == 15.0, "a car within 12 m: half the range"
+        assert range_with(7.0) == 10.0, "within 8 m: a third"
+        assert range_with(9.4) == 10.0, "still inside the tight dial: it stays"
+        assert range_with(9.8) == 15.0, "about to leave it: one step out"
+        assert range_with(13.0) == 15.0, "between the two thresholds: no flipping"
+        assert range_with(14.5) == 30.0
+        assert range_with(None) == 30.0
+        # A car beyond the tight dial is not drawn on it.
+        source.feed(real_snapshot(cars=[_car(0.5, 6.0), _car(0.0, -13.0)]))
+        assert win.range_m() == 10.0 and len(win._build_view()[0]) == 1
+        # A small range is not divided into nothing.
+        win.set_radar_scale(12.0)
+        assert range_with(2.0) == 8.0
+        win.set_radar_scale(5.0)
+        assert range_with(2.0) == 5.0
+    finally:
+        dispose(win)
+
+
+def test_a_raced_car_beyond_the_rim_is_an_arrow_with_its_distance(source):
+    win = show(lm.RadarWindow(source, radar_scale_m=30.0))
+    try:
+        snap = real_snapshot(cars=[_car(0.5, 6.0, plid=77)])
+        snap["traffic"].update(ahead_plid=5, ahead_gap_m=48.6, behind_plid=77, behind_gap_m=6.0)
+        source.feed(snap)
+        cars, _l, _r, rim_ahead, rim_behind, _sides = win._build_view()
+        assert rim_ahead == 49.0, "the car ahead is out of range, whoever else is near"
+        assert rim_behind is None, "the car behind is on the dial: no arrow for it"
+        assert cars[0][3] != 0, "and it has the outline of a raced car"
+    finally:
+        dispose(win)
+
+
+def test_the_grip_panel_names_its_three_warnings_in_boxes_beside_the_tyre(source):
+    win = show(lm.TyreRiskWindow(source))
+    try:
+        assert tyre_risk.light_words() == (tr("LOCK"), tr("SPIN"), tr("SLIDE"))
+        assert len(tyre_risk.light_words()) == len(tyre_risk.LIGHTS)
+        # A third and more of each tyre's cell is for the warnings.
+        assert 0.35 <= tyre_risk.LIGHTS_SHARE <= 0.5
+        source.feed(real_snapshot())
+        assert not win.render_to_image().isNull()
+    finally:
+        dispose(win)

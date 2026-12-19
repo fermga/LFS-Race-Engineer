@@ -105,8 +105,11 @@ def test_radar_car_to_dict_uses_short_keys() -> None:
         is_view=False,
     )
     d = rc.to_dict()
-    # Only what the radar reads: where the car is around the view car.
-    assert d == {"plid": 7, "x": 1.23, "y": -2.35, "d": 2.6, "view": False}
+    # Only what the radar reads: where the car is around the view car and
+    # which way it points against it (degrees, + to the left).
+    assert d == {"plid": 7, "x": 1.23, "y": -2.35, "d": 2.6, "h": 0.0, "view": False}
+    turned = RadarCar(7, 1.0, 2.0, 2.2, 0.0, False, relative_heading_rad=math.radians(-31.26))
+    assert turned.to_dict()["h"] == -31.3
 
 
 # ---------------------------------------------------------------- snapshot
@@ -368,3 +371,18 @@ def test_laps_to_go_only_in_a_race_by_laps(race_in_progress, race_laps, to_go):
     ctx.race_in_progress = race_in_progress
     ctx.race_laps = race_laps
     assert live_publisher.race_laps_to_go(ctx, 1) == to_go
+
+
+def test_a_radar_car_says_which_way_it_points_against_the_view_car() -> None:
+    """Headings turn anticlockwise: a car turned to our left has a positive one."""
+    view = _car(plid=1, heading_rad=math.radians(170.0))
+    same = _car(plid=2, x=3.0, heading_rad=math.radians(170.0))
+    left = _car(plid=3, x=6.0, heading_rad=math.radians(-160.0))  # 30 degrees on, across ±180
+    right = _car(plid=4, x=9.0, heading_rad=math.radians(125.0))
+
+    cars = {car.plid: car for car in build_radar_cars(view, [view, same, left, right])}
+
+    assert cars[1].is_view and cars[1].relative_heading_rad == 0.0
+    assert math.degrees(cars[2].relative_heading_rad) == pytest.approx(0.0, abs=1e-9)
+    assert math.degrees(cars[3].relative_heading_rad) == pytest.approx(30.0)
+    assert math.degrees(cars[4].relative_heading_rad) == pytest.approx(-45.0)

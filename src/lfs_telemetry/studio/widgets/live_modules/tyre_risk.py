@@ -68,6 +68,16 @@ MU_DEMAND_HIGH = 1.0
 #: Snapshots (ten a second) a light stays on after its event, so that a
 #: lock-up of a tenth of a second can be read. The colour does not wait.
 LIGHT_HOLD_TICKS = 3
+#: Share of the width of a tyre's cell given to its three warnings.
+LIGHTS_SHARE = 0.44
+#: Size of the word in a warning box, in points at the default size.
+LIGHT_PT = 7.0
+
+
+def light_words() -> tuple[str, str, str]:
+    """The words of the three warnings, in the order of :data:`LIGHTS`."""
+    return (tr("LOCK"), tr("SPIN"), tr("SLIDE"))
+
 
 #: The lights of a wheel, in the order they are drawn.
 LIGHTS = ("lock", "spin", "slide")
@@ -286,71 +296,66 @@ class TyreRiskWindow(_LiveModuleWindow):
             radius = self._px(6.0)
             p.drawRoundedRect(rect, radius, radius)
 
-            side = min(rect.width(), rect.height()) - self._px(22.0)
-            cx = rect.left() + rect.width() / 2.0
-            cy = rect.top() + rect.height() * 0.47
+            # The tyre takes the left of the cell and the three warnings the
+            # right, as tall as the cell allows: what a driver has to catch
+            # at a glance is which of them came on, and a light the size of
+            # a letter beside a circle four times as big was lost.
+            lights_w = rect.width() * LIGHTS_SHARE
+            left_w = rect.width() - lights_w - edge
+            arrow_w = self._px(12.0)
+            side = min(left_w - arrow_w - edge, rect.height() - self._px(26.0))
+            cx = rect.left() + edge + (left_w - arrow_w - edge) / 2.0
+            cy = rect.top() + rect.height() * 0.5
             circle = QRectF(cx - side / 2.0, cy - side / 2.0, side, side)
             p.setPen(QPen(OVERLAY_INK, 1))
             p.setBrush(_BAND_COLORS[band])
             p.drawEllipse(circle)
             p.setPen(QPen(OVERLAY_INK))
-            p.setFont(self._font(11.0, QFont.Weight.Bold))
+            p.setFont(self._font(10.0, QFont.Weight.Bold))
             p.drawText(circle, _CENTRE, f"{pct}%")
 
-            row_h = self._px(13.0)
+            row_h = self._px(12.0)
             self._draw_text(
                 p,
-                QRectF(
-                    rect.left() + edge, rect.top() + self._px(2.0), rect.width() - 2.0 * edge, row_h
-                ),
+                QRectF(rect.left() + edge, rect.top() + self._px(1.0), left_w, row_h),
                 _LEFT,
                 corner,
                 small,
                 OVERLAY_CAPTION,
             )
-
-            # One light per way of going past the limit: locked (brake),
-            # spinning (throttle), sliding sideways (steering, speed).
-            led_h = max(self._px(10.0), min(self._px(14.0), rect.height() * 0.24))
-            led_w = led_h + self._px(2.0)
-            led_gap = self._px(3.0)
-            y_led = rect.top() + self._px(3.0)
-            x_led = rect.right() - edge - len(LIGHTS) * led_w - (len(LIGHTS) - 1) * led_gap
-            led_font = self._font(7.0, QFont.Weight.Bold)
-            for letter, active in zip((tr("L"), tr("W"), tr("S")), lights, strict=True):
-                led_rect = QRectF(x_led, y_led, led_w, led_h)
-                x_led += led_w + led_gap
-                p.setPen(QPen(OVERLAY_INK, 1))
-                p.setBrush(OVERLAY_PAST if active else self._surface(OVERLAY_INK))
-                p.drawRoundedRect(led_rect, self._px(3.0), self._px(3.0))
-                p.setPen(QPen(OVERLAY_INK if active else OVERLAY_CAPTION))
-                p.setFont(led_font)
-                p.drawText(led_rect, _CENTRE, letter)
-
-            # Which way the grip of this tyre is going, beside its number
-            # (under it, next to the temperature, it read as the trend of
-            # the temperature).
+            self._draw_text(
+                p,
+                QRectF(rect.left() + edge, rect.bottom() - row_h - self._px(1.0), left_w, row_h),
+                _LEFT,
+                temp_txt,
+                small,
+                OVERLAY_CAPTION,
+            )
+            # Which way the grip of this tyre is going, beside its number.
             trend_txt = "↗" if trend > 0 else ("↘" if trend < 0 else "→")
             self._draw_text(
                 p,
-                QRectF(
-                    circle.right() + self._px(3.0), circle.top(), self._px(16.0), circle.height()
-                ),
+                QRectF(circle.right() + self._px(2.0), circle.top(), arrow_w, circle.height()),
                 _LEFT,
                 trend_txt,
                 self._font(NOTE_PT, QFont.Weight.Bold),
                 OVERLAY_TEXT,
             )
-            self._draw_text(
-                p,
-                QRectF(
-                    rect.left() + edge,
-                    rect.bottom() - self._px(16.0),
-                    rect.width() - 2.0 * edge,
-                    row_h,
-                ),
-                _CENTRE,
-                temp_txt,
-                small,
-                OVERLAY_CAPTION,
-            )
+
+            # One box per way of going past the limit, top to bottom: locked
+            # (brake), spinning (throttle), sliding sideways (steering,
+            # speed). Each says its word; lit, it fills.
+            box_gap = self._px(2.5)
+            box_h = (rect.height() - 2.0 * self._px(4.0) - 2.0 * box_gap) / len(LIGHTS)
+            box_x = rect.right() - self._px(4.0) - lights_w
+            box_font = self._font(LIGHT_PT, QFont.Weight.Bold)
+            for index, (word, active) in enumerate(zip(light_words(), lights, strict=True)):
+                box = QRectF(
+                    box_x, rect.top() + self._px(4.0) + index * (box_h + box_gap), lights_w, box_h
+                )
+                p.setPen(QPen(OVERLAY_INK, 1))
+                p.setBrush(OVERLAY_PAST if active else self._surface(OVERLAY_INK))
+                p.drawRoundedRect(box, self._px(3.0), self._px(3.0))
+                p.setPen(QPen(OVERLAY_INK if active else OVERLAY_CAPTION))
+                p.setFont(box_font)
+                p.drawText(box, _CENTRE, word)

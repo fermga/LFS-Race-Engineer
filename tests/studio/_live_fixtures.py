@@ -196,6 +196,7 @@ _REAL: dict[str, Any] = {
             "x": x,
             "y": y,
             "d": d,
+            "h": 0.0,
             "rel_v": rel_v,
             "view": plid == VIEW_PLID,
             "node": node,

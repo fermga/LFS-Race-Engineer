@@ -141,6 +141,7 @@ READERS: dict[str, tuple[str, ...]] = {
     "cars[].x": ("radar",),
     "cars[].y": ("radar",),
     "cars[].d": ("radar",),
+    "cars[].h": ("radar",),
     "cars[].view": ("radar",),
 }
 
