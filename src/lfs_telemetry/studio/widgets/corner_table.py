@@ -83,12 +83,12 @@ def _past_the_limit(figures: CornerFigures) -> str:
     """Seconds locked, spinning and sliding (front / rear) in the corner, the ones there are."""
     parts = []
     if figures.locked_s >= 0.05:
-        parts.append(f"{tr('LOCK')} {figures.locked_s:.1f}")
+        parts.append(tr("lock {seconds}").format(seconds=f"{figures.locked_s:.1f}"))
     if figures.spinning_s >= 0.05:
-        parts.append(f"{tr('SPIN')} {figures.spinning_s:.1f}")
+        parts.append(tr("spin {seconds}").format(seconds=f"{figures.spinning_s:.1f}"))
     sliding = figures.sliding_front_s + figures.sliding_rear_s
     if sliding >= 0.05:
-        parts.append(f"{tr('SLIDE')} {sliding:.1f}")
+        parts.append(tr("slide {seconds}").format(seconds=f"{sliding:.1f}"))
     return " · ".join(parts) if parts else EMDASH
 
 
@@ -110,10 +110,11 @@ class CornerTable(QTableWidget):
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         header = self.horizontalHeader()
-        header.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        # The first column and the one of words are as wide as what they hold.
-        header.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
-        header.setSectionResizeMode(_PAST_THE_LIMIT, QHeaderView.ResizeMode.ResizeToContents)
+        # Every column as wide as its title and its figures; the one of
+        # words takes what is left.
+        header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(_PAST_THE_LIMIT, QHeaderView.ResizeMode.Stretch)
+        header.setMinimumSectionSize(70)
         for column, tip in _HEADER_TIPS.items():
             item = self.horizontalHeaderItem(column)
             if item is not None:
@@ -161,7 +162,7 @@ class CornerTable(QTableWidget):
             self._put(row, 3, _with_difference(own.exit_kmh, other.exit_kmh if other else None))
             self._put(row, 4, self._distance(own.brake_from_m, corner.apex_m, before=True))
             self._put(row, 5, self._distance(own.full_throttle_from_m, corner.apex_m, before=False))
-            self._put(row, 6, _past_the_limit(own))
+            self._put(row, _PAST_THE_LIMIT, _past_the_limit(own), _LEFT)
             self._put(row, 7, f"{own.time_s:.2f}")
             index = lost_in.get(corner.number)
             lost = None
@@ -197,8 +198,8 @@ class CornerTable(QTableWidget):
     def _distance(where: float | None, apex_m: float, *, before: bool) -> str:
         if where is None:
             return EMDASH
-        metres = apex_m - where if before else where - apex_m
-        return f"{metres:.0f}"
+        metres = round(apex_m - where if before else where - apex_m)
+        return str(metres)
 
     def _put(
         self, row: int, column: int, text: str, align: Qt.AlignmentFlag = _RIGHT

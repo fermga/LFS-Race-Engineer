@@ -694,6 +694,9 @@ _ES: dict[str, str] = {
     "Past the limit [s]": "Pasado el límite [s]",
     "Δ ref [s]": "Δ ref. [s]",
     "Straights": "Rectas",
+    "lock {seconds}": "bloq. {seconds}",
+    "spin {seconds}": "pat. {seconds}",
+    "slide {seconds}": "desl. {seconds}",
     "Click a corner to see it on the graphs and on the map.": (
         "Haz clic en una curva para verla en las gráficas y en el mapa."
     ),
