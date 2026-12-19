@@ -178,6 +178,15 @@ versioning; dates are UTC.
   that is not shipped, put it in `tracks\` or `racing_lines\` inside
   the data folder (`%LOCALAPPDATA%\LFS Race Engineer`), where updates
   do not touch it.
+- **The Spanish interface is complete.** Every menu, tab, dialog,
+  overlay module, chart axis and built-in workbook template is
+  translated, the channel list shows Spanish channel names, and the
+  standard buttons (Yes, No, Save, Cancel) follow the language too. 89
+  texts had no translation and 97 never went through the translator.
+  Spanish channel names and explanations use one vocabulary.
+- Changing the language under *View → Language* offers to restart the
+  application. Until then the interface stays entirely in the previous
+  language instead of mixing both.
 - **Channel list.** Every column of a capture has a name, unit, group
   and help text in English and Spanish (200 channels, 139 before). New
   channels: `accel_long_mps2`, `accel_lat_mps2`, `vel_long_mps` and

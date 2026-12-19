@@ -827,15 +827,16 @@ _ES: dict[str, str] = {
     (
         "Records LFS UDP telemetry. You can press Start at any time (menu, pre-race "
         "countdown, pit, or already on track): the capture waits for LFS InSim to come up "
-        "and only begins recording when the car actually starts moving. Every completed "
-        "lap (out-lap included) is saved when you press Stop. Enable InSim in LFS first: "
-        "<code>/insim 29999</code>."
+        "and only begins recording when the car actually starts moving. Every lap is "
+        "saved as soon as you complete it; the out-lap and the lap you stop in are saved "
+        "too. Enable InSim in LFS first: <code>/insim 29999</code>."
     ): (
         "Graba la telemetría UDP de LFS. Se puede pulsar Iniciar en cualquier momento "
         "(menú, cuenta atrás de la carrera, boxes o ya en pista): la captura espera a que "
         "InSim esté disponible en LFS y solo empieza a grabar cuando el coche se mueve. "
-        "Cada vuelta completada (incluida la de salida) se guarda al pulsar Detener. "
-        "Activa antes InSim en LFS: <code>/insim 29999</code>."
+        "Cada vuelta se guarda en cuanto la completas; también se guardan la vuelta de "
+        "salida y la vuelta en la que detienes la captura. Activa antes InSim en LFS: "
+        "<code>/insim 29999</code>."
     ),
     "Log:": "Registro:",
     "Start failed: {error}": "No se pudo iniciar: {error}",
@@ -1257,12 +1258,8 @@ _ES: dict[str, str] = {
     "Channel & telemetry guide": "Guía de canales y telemetría",
     "User manual": "Manual de usuario",
     "Could not open user manual: {err}": "No se pudo abrir el manual de usuario: {err}",
-    (
-        "User manual file not found. It should be at 'docs/MANUAL.en.md' or "
-        "'docs/MANUAL.es.md' next to the application."
-    ): (
-        "No se encontró el archivo del manual. Debería estar en 'docs/MANUAL.en.md' o "
-        "'docs/MANUAL.es.md' junto a la aplicación."
+    "User manual file not found: reinstalling the application should bring it back.": (
+        "No se encontró el archivo del manual: reinstalar la aplicación debería recuperarlo."
     ),
     "Driver focus": "Enfoque de piloto",
     "Engineer focus": "Enfoque de ingeniero",

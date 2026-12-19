@@ -229,7 +229,7 @@ class SectorsTab(QWidget):
         self._gfx.ci.layout.setSpacing(2)
         self._gfx.ci.layout.setContentsMargins(2, 2, 2, 2)
 
-        self._plot: pg.PlotItem = self._gfx.addPlot(row=0, col=0)
+        self._plot: pg.PlotItem = self._gfx.addPlot(row=0, col=0, enableMenu=False)
         self._plot.setTitle(tr("Sector times"), color=TEXT_COLOR, size="9pt")
         self._plot.showGrid(x=False, y=True, alpha=0.12)
         self._plot.getAxis("left").setLabel("s", color=TEXT_COLOR)

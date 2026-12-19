@@ -21,12 +21,11 @@ from shiboken6 import isValid
 from ..lfs_paths import QSETTINGS_DOMAIN
 from ..user_dirs import APP_NAME
 from . import __version__
-from .i18n import current_language, install_translator
+from .i18n import install_translator
 from .theme import apply_dark_palette, configure_pyqtgraph
 
-# Marks left on the QApplication by ``create_app`` (dynamic properties).
+# Mark left on the QApplication by ``create_app`` (a dynamic property).
 _THEMED = "lfsRaceEngineerThemed"
-_LANGUAGE = "lfsRaceEngineerLanguage"
 
 # How often the GUI thread looks whether a garbage collection is due.
 _GC_CHECK_INTERVAL_MS = 1000
@@ -142,7 +141,7 @@ def create_app(argv: Sequence[str] | None = None) -> QApplication:
 
     Idempotent: if a ``QApplication`` already exists (e.g. inside the
     test runner) it is reused; the theme is applied to it once, and the
-    translator again only when the language setting changed. From the
+    translator is replaced only when the language setting changed. From the
     first call on, garbage is collected in the GUI thread only (see
     :class:`GuiThreadCollector`).
     """
@@ -163,11 +162,10 @@ def create_app(argv: Sequence[str] | None = None) -> QApplication:
         apply_dark_palette(app)
         configure_pyqtgraph()
         app.setProperty(_THEMED, True)
-    # Likewise the translator: swapping it makes every widget retranslate.
-    language = current_language()
-    if app.property(_LANGUAGE) != language:
-        install_translator(app)
-        app.setProperty(_LANGUAGE, language)
+    # Puts the application in the language that is set. It does nothing
+    # when that language is already installed (swapping translators makes
+    # every widget retranslate).
+    install_translator(app)
     return app
 
 

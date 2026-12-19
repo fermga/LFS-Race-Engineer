@@ -432,7 +432,7 @@ class _BarPanel(QWidget):
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        self._plot = pg.PlotWidget(self)
+        self._plot = pg.PlotWidget(self, enableMenu=False)
         self._plot.setBackground(PANEL_COLOR)
         self._plot.showGrid(x=False, y=True, alpha=0.25)
         self._plot.getPlotItem().getAxis("left").setTextPen(TEXT_COLOR)

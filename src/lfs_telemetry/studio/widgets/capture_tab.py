@@ -203,9 +203,9 @@ class CaptureTab(QWidget):
                 "time (menu, pre-race countdown, pit, or already on "
                 "track): the capture waits for LFS InSim to come up and "
                 "only begins recording when the car actually starts "
-                "moving. Every completed lap (out-lap included) is saved "
-                "when you press Stop. Enable InSim in LFS first: "
-                "<code>/insim 29999</code>.",
+                "moving. Every lap is saved as soon as you complete it; "
+                "the out-lap and the lap you stop in are saved too. Enable "
+                "InSim in LFS first: <code>/insim 29999</code>.",
             ),
             self,
         )

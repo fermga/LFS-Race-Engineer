@@ -73,9 +73,8 @@ class ManualDialog(QDialog):
         else:
             browser.setPlainText(
                 tr(
-                    "User manual file not found. It should be at "
-                    "'docs/MANUAL.en.md' or 'docs/MANUAL.es.md' next "
-                    "to the application.",
+                    "User manual file not found: reinstalling the "
+                    "application should bring it back.",
                 ),
             )
 

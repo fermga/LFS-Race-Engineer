@@ -347,7 +347,7 @@ def _styled_plot(
     ylabel: str,
     row: int,
 ) -> pg.PlotItem:
-    plot = parent_layout.addPlot(row=row, col=0)
+    plot = parent_layout.addPlot(row=row, col=0, enableMenu=False)
     plot.setTitle(title, color=TEXT_COLOR, size="9pt")
     plot.showGrid(x=False, y=True, alpha=0.12)
     plot.getAxis("left").setLabel(ylabel, color=TEXT_COLOR)
