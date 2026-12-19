@@ -1,6 +1,6 @@
 """Run ``lfs-telemetry capture`` as a managed background subprocess.
 
-Used by the Capture tab of Studio so the user can configure InSim
+Used by the capture bar of Studio so the user can configure InSim
 host/ports and start / stop a capture without leaving the application.
 Output goes to the workspace folder Studio is browsing, so the catalog
 picks it up.
@@ -23,7 +23,7 @@ keeps them apart:
   capture armed, how many lap files are on disk, what went wrong. That
   is what Studio shows; nothing is read back out of text;
 * its standard error carries the text for people, which the runner keeps
-  as a log of the last few hundred lines for the Capture tab to display.
+  as a log of the last few hundred lines for Studio's capture log to display.
 
 They are two pipes, each drained by its own thread, so a burst of text
 can neither delay nor garble an event, and a log that rotates loses no

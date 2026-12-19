@@ -8,7 +8,7 @@ its state back out of the text.
 
 The event channel
 -----------------
-A program that runs the capture as a child process (Studio's Capture tab)
+A program that runs the capture as a child process (Studio's capture bar)
 cannot subscribe to an object of that process. For it the reporter can
 write every event as one line of JSON on a stream of its own (``events``;
 the ``capture`` command gives it standard output when started with
