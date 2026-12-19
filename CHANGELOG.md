@@ -5,6 +5,43 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-19
+
+The result of a full review of the project. In short:
+
+- **The numbers are right.** Longitudinal and lateral acceleration,
+  sideslip, load transfers, friction use and the track geometry were
+  computed from data read in the wrong axes or at the wrong place. They
+  are corrected and checked against real laps.
+- **Captures are safe.** They are written to disk as they arrive, cut
+  into laps the same way while capturing, at stop and afterwards, and
+  the files are a third smaller. InSim reconnects by itself.
+- **Studio does not block or freeze**, loads laps in the background,
+  keeps your workbooks as you left them and reopens your last session.
+- **The interface is complete in Spanish**, and the manual is inside the
+  program (*Help → User manual…*).
+- **The download is smaller**: about 192 MB installed instead of 375 MB.
+
+**Installing.** Run `lfs-race-engineer-setup-0.6.0.exe`. It installs for
+your user without administrator rights and can be run over 0.5.x: your
+captures and your settings are kept. The installer is not digitally
+signed, so Windows may show "Windows protected your PC": choose "More
+info" and then "Run anyway". It needs Windows 10 (version 1809) or newer
+and LFS 0.8B or newer.
+
+**If you come from 0.5.x.** Settings, workbooks and the car file move by
+themselves to `%LOCALAPPDATA%\LFS Race Engineer`; laps are analysed
+again the first time you open them, because the old cache held wrong
+values. On the command line, `--car` is gone, `--outsim-opts` is read as
+hexadecimal and a failed capture exits with a non-zero code. The capture
+listens on this computer only unless you say otherwise (`--bind-host`).
+
+**Known limits.** The capture and the LFS protocol code were rewritten
+and are tested against recorded captures and a simulated LFS; the VR
+mirror is tested against a stand-in for SteamVR; the reader of
+`CAR_info.bin` has not been checked against a real export. If something
+misbehaves, the log is `%LOCALAPPDATA%\LFS Race Engineer\logs\studio.log`.
+
 ### Added
 
 - A log file. Studio writes `logs\studio.log` in its data folder; an
