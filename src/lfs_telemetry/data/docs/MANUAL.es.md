@@ -317,20 +317,30 @@ del tramo que se ve, de cada vuelta.
 ## 6. La pestaña Amortiguadores
 
 Un histograma de la velocidad del amortiguador por rueda, de la primera
-vuelta de la selección. La extensión (la suspensión se estira) queda a
-la izquierda y la compresión, a la derecha; la altura de cada barra es
-la parte de la vuelta que se ha pasado a esa velocidad.
+vuelta de la selección, colocados como en el coche: las ruedas delanteras
+arriba y las traseras abajo. La extensión (la suspensión se estira) queda
+a la izquierda y la compresión, a la derecha; la altura de cada barra es
+la parte de la vuelta que se ha pasado a esa velocidad. Los cuatro
+histogramas tienen la misma escala, así que la altura de las barras se
+puede comparar de una rueda a otra.
 
 Las dos líneas a trazos separan la baja velocidad (el balanceo y el
-cabeceo de la carrocería) de la alta (baches y pianos). **Umbral de baja
-velocidad** fija dónde: 25 mm/s si no lo cambias.
+cabeceo de la carrocería) de la alta (baches y pianos), y cada zona lleva
+su nombre encima de la gráfica. **Umbral de baja velocidad** fija dónde:
+25 mm/s si no lo cambias.
 
-Bajo cada histograma, una línea da la velocidad media en extensión y en
-compresión y la parte de la vuelta pasada en cada una de las cuatro
-zonas. El tiempo que el coche está parado no cuenta y se indica aparte.
+La barra rayada de cada extremo, separada de las demás, es la parte de la
+vuelta pasada más allá del rango del histograma (a más de 200 mm/s), con
+su cifra. No cuenta para la escala.
+
+Bajo cada histograma, una tabla da, para la extensión y para la
+compresión, la velocidad media y la parte de la vuelta pasada en baja y
+en alta velocidad. El tiempo que el coche está parado no cuenta y se
+indica aparte.
 
 Con dos vueltas seleccionadas, la segunda se dibuja como un contorno
-sobre la primera y las cifras muestran las dos, A y B.
+sobre la primera y la tabla muestra las dos, A y B, y la diferencia entre
+ellas. La línea de arriba dice qué vuelta es A y cuál es B.
 
 Sirve para ver si los lados izquierdo y derecho trabajan igual, si se
 pasa demasiado tiempo en alta velocidad y cómo ha movido un cambio de

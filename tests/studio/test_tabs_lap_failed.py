@@ -219,15 +219,12 @@ def test_dampers_keeps_lap_a_when_lap_b_fails(tabs, good_lap):
 
     assert dampers._tiles["FL"]._bars is not None
     assert dampers._tiles["FL"]._compare_curve is None
-    caption = dampers._caption.text()
-    assert caption.startswith(
-        tr("{name} — low-speed ±{boundary:.0f} mm/s").format(name="good.csv", boundary=25.0)
+    # Lap A keeps its place in the legend; the line of the messages says what became of B.
+    assert "A: good" in dampers._legend.text() and "B:" not in dampers._legend.text()
+    assert dampers._caption.text() == tr("B could not be loaded: {name} ({error})").format(
+        name="b.csv", error="truncated file"
     )
-    assert caption.endswith(
-        tr("  │  B could not be loaded: {name} ({error})").format(
-            name="b.csv", error="truncated file"
-        )
-    )
+    assert not dampers._caption.isHidden()
 
 
 def test_dampers_only_follows_the_two_laps_it_draws(tabs, good_lap):

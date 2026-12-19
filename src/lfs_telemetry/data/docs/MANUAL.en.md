@@ -294,20 +294,27 @@ is in view, for each lap.
 ## 6. The Dampers tab
 
 One histogram of damper speed per wheel for the first lap of the
-selection. Rebound (the suspension extending) is on the left and bump
+selection, laid out like the car: front wheels on top, rear wheels
+below. Rebound (the suspension extending) is on the left and bump
 (compressing) on the right; the height of each bar is the share of the
-lap spent at that speed.
+lap spent at that speed. The four histograms have the same scale, so the
+height of the bars can be compared from one wheel to another.
 
 The two dashed lines separate low speed (the body rolling and pitching)
-from high speed (bumps and kerbs). **Low-speed boundary** sets where:
-25 mm/s unless you change it.
+from high speed (bumps and kerbs), and each region is named above the
+plot. **Low-speed boundary** sets where: 25 mm/s unless you change it.
 
-Under each histogram a line gives the average speed in rebound and in
-bump and the share of the lap in each of the four areas. The time the
+The hatched bar at each end, apart from the others, is the share of the
+lap spent beyond the range of the histogram (faster than 200 mm/s), with
+its figure. It does not count for the scale.
+
+Under each histogram a table gives, for rebound and for bump, the mean
+speed and the share of the lap at low and at high speed. The time the
 car stands still is left out and stated apart.
 
 With two laps selected, the second is drawn as an outline over the first
-and the figures show both, A and B.
+and the table shows both, A and B, and the difference between them. The
+line at the top says which lap is A and which is B.
 
 Use it to see whether the left and right sides work alike, whether too
 much time is spent at high speed, and how a change of dampers moved the

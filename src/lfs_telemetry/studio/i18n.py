@@ -718,37 +718,24 @@ _ES: dict[str, str] = {
     ),
     " (ref)": " (ref)",
     # --- Dampers tab -------------------------------------------------------
-    "Rebound: avg <b>{avg:.1f}</b> mm/s · low <b>{low:.1f}</b> % · high <b>{high:.1f}</b> %": (
-        "Extensión: media <b>{avg:.1f}</b> mm/s · baja <b>{low:.1f}</b> % · alta "
-        "<b>{high:.1f}</b> %"
-    ),
-    "Bump: avg <b>{avg:.1f}</b> mm/s · low <b>{low:.1f}</b> % · high <b>{high:.1f}</b> %": (
-        "Compresión: media <b>{avg:.1f}</b> mm/s · baja <b>{low:.1f}</b> % · alta "
-        "<b>{high:.1f}</b> %"
-    ),
-    (
-        "{side} — A: avg <b>{a_avg:.1f}</b> mm/s, high <b>{a_high:.1f}</b> % │ B: avg "
-        "<b>{b_avg:.1f}</b> mm/s, high <b>{b_high:.1f}</b> % (<i>Δ {d_avg:+.1f} mm/s, "
-        "{d_high:+.1f} %</i>)"
-    ): (
-        "{side} — A: media <b>{a_avg:.1f}</b> mm/s, alta <b>{a_high:.1f}</b> % │ B: media "
-        "<b>{b_avg:.1f}</b> mm/s, alta <b>{b_high:.1f}</b> % (<i>Δ {d_avg:+.1f} mm/s, "
-        "{d_high:+.1f} %</i>)"
-    ),
     "<i>no data</i>": "<i>sin datos</i>",
     "Rebound": "Extensión",
     "Bump": "Compresión",
+    "Mean ({unit})": "Media ({unit})",
+    "Low speed (%)": "Baja vel. (%)",
+    "High speed (%)": "Alta vel. (%)",
     "Standing still: {pct:.1f} % of the samples (not in the histogram)": "Parado: {pct:.1f} % de las muestras (fuera del histograma)",
     "Damper velocity {corner}": "Velocidad del amortiguador {corner}",
     "% of samples": "% de las muestras",
-    "← rebound  ·  damper speed [mm/s]  ·  bump →": "← extensión  ·  velocidad del amortiguador [mm/s]  ·  compresión →",
+    "damper speed ({unit})": "velocidad del amortiguador ({unit})",
+    "high rebound": "extensión alta",
+    "low": "baja",
+    "high bump": "compresión alta",
     "Low-speed boundary: ": "Umbral de baja velocidad: ",
     "No lap loaded.": "Ninguna vuelta cargada.",
     "Loading {name}…": "Cargando {name}…",
     "{name} — missing damper data for: {wheels}": "{name} — faltan datos de amortiguador en: {wheels}",
-    "{name} — low-speed ±{boundary:.0f} mm/s": "{name} — baja velocidad ±{boundary:.0f} mm/s",
-    "  │  compare B: {name}": "  │  comparar B: {name}",
-    "  │  B could not be loaded: {name} ({error})": "  │  no se pudo cargar B: {name} ({error})",
+    "B could not be loaded: {name} ({error})": "No se pudo cargar B: {name} ({error})",
     # --- Sectors tab -------------------------------------------------------
     "InSim splits": "Parciales de InSim",
     "uniform ×{n}": "uniforme ×{n}",
