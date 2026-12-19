@@ -6,10 +6,18 @@ here is done in the window. Names in bold are what you see on screen.
 
 ## 1. Installation
 
-1. Download `lfs-race-engineer-setup-x.y.z.exe`.
-2. Run it and follow the steps. You can install for your user only or
-   for everybody on the computer.
+1. Download `lfs-race-engineer-setup-x.y.z.exe` from the project's
+   releases page:
+   <https://github.com/fermga/LFS-Race-Engineer/releases>.
+2. Run it and follow the steps. You can install for your user only (it
+   asks for no administrator rights) or for everybody on the computer.
 3. Start *LFS Race Engineer* from the Start menu.
+
+The installer is not digitally signed, so the first time Windows may
+show the notice "Windows protected your PC". Choose "More info" and then
+"Run anyway". To check that the file is the published one, there is a
+`.sha256` next to it with its fingerprint; compare it with what
+`Get-FileHash` gives in PowerShell.
 
 The application needs Windows 10 (version 1809) or newer and nothing
 else: it brings what it uses. It works with LFS 0.8B or newer.

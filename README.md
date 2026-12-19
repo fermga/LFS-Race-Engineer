@@ -97,6 +97,14 @@ and run it. It installs for the current user or for everybody, offers a
 desktop icon and, optionally, opens `.csv` captures with the
 application. Start **LFS Race Engineer** from the Start menu.
 
+It needs Windows 10 (version 1809) or newer and nothing else. The
+installer is not digitally signed, so Windows may show the notice
+"Windows protected your PC" the first time: choose "More info" and then
+"Run anyway". A `.sha256` file next to the installer on the releases
+page holds its fingerprint (`Get-FileHash` in PowerShell computes it).
+Every published installer was installed, run, updated over the previous
+release and uninstalled by the release workflow before it was published.
+
 ### From source
 
 ```powershell
@@ -566,12 +574,14 @@ from the root of the repository, for example
 | `scripts/pyi_hooks/hook-pyqtgraph.py` | nothing: PyInstaller loads it during the build | the list of pyqtgraph modules to package |
 | `scripts/racing_line_view.py` | the `.pth` and `.knw` files of an LFS install | the track tables `<TRACK>_racing.csv`, their summary and manifest, and a PNG per track unless `--no-png` |
 | `scripts/sniff_udp.py` | the two UDP ports, with nothing from the package | a count of the datagrams received and their sizes, once a second |
+| `scripts/test_installer.ps1` | a setup program, and optionally the one of the previous release | nothing: it installs, runs the installed program, updates and uninstalls on a throw-away machine, and fails if any step does |
 | `scripts/third_party_notices.py` | the licences of the libraries in the build environment | `THIRD_PARTY_NOTICES.txt`, at the path given |
 | `scripts/track_view.py` | the `.pth` files of an LFS install | per track, an overview PNG and a per-node CSV in `tracks/` |
 | `scripts/wheel_view.py` | one lap CSV | three per-wheel figures (tyres, friction use, balance) in windows, or as PNG with `--output` |
 | `tools/full_lap_plots.py` | one lap CSV | nine PNG plots in the folder given |
 | `tools/full_lap_report.py` | one lap CSV | a Markdown report and a JSON file with the range of every channel |
 | `tools/synth_stint_v2.py` | a track table and a car code | synthetic laps as capture files (the two in `assets/` were made with it) |
+| `tools/vulture_allowlist.py` | nothing: vulture reads it next to the sources | the names vulture would report as unused although something it cannot see uses them, each with its reason |
 <!-- END scripts -->
 
 ## Development
