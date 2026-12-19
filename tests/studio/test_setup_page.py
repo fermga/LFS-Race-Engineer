@@ -37,7 +37,7 @@ from lfs_telemetry.studio.widgets.setup_page import (
 )
 from lfs_telemetry.telemetry import LapTelemetry
 from lfs_telemetry.telemetry import setup_advice as sa
-from lfs_telemetry.telemetry.gearing import review_gearing
+from lfs_telemetry.telemetry.gearing import review_gears
 from lfs_telemetry.telemetry.lap import LapFacts
 from lfs_telemetry.telemetry.setup_file import read_setup
 from tests.studio._live_fixtures import dispose
@@ -235,31 +235,42 @@ def test_laps_without_wheel_data_are_said_to_be_so(made):
     assert page.warning_text() == ""
 
 
-def geared(name: str, scale: float) -> LapTelemetry:
+def geared(name: str, scale: float, factors: dict[int, float] | None = None) -> LapTelemetry:
     """A lap that says what its engine and its gears do (see the tests of the gearing)."""
-    made = engine_lap(scale, name=name)
+    made = engine_lap(scale, name=name, factors=factors)
     made.__dict__["facts"] = lap(name).facts
     return made
 
 
-def test_the_page_says_what_the_gears_make_of_the_engine_changed_or_not(made):
+def test_the_page_says_what_the_gears_make_of_the_engine_changed_or_not(made, setup_file):
     page, laps, _signals = made
-    long = [geared(f"{n}.csv", 0.85) for n in range(3)]
+    long = [geared(f"{n}.csv", 0.9) for n in range(3)]
     laps.give(*long)
-    review = review_gearing(long)
+    page.choose_setup_file(setup_file)
+    review = review_gears(long)
     said = tr(
-        "Gearbox: at full throttle the gears keep {pct:.1f} % of the engine's peak power on tap."
-    ).format(pct=review.power_pct)
+        "Gearbox: at full throttle the gears keep {pct:.1f} % of the engine's peak power on "
+        "tap, and at the top speed of the lap ({kmh:.0f} km/h) the engine has {top:.0f} % of "
+        "it in top gear."
+    ).format(pct=review.power_pct, kmh=3.6 * review.top_speed_ms, top=review.top_power_pct)
     assert page.gearing_text() == said, "there is something to change: the entry says the rest"
     (card,) = page.cards()
-    assert card.advice.symptom.key == sa.GEARS_TOO_LONG
+    assert card.advice.symptom.key == sa.GEARING
     assert f"{review.best_power_pct:.1f} %" in dict(card.lines())[tr("What the laps show")]
+    assert card.title_text().startswith(f"{tr('Gear ratios')}: ")
+    assert (
+        tr("gear {gear} {now} → {then}").format(gear=1, now="3.190", then="") in card.title_text()
+    )
+    assert card.can_include() and page.can_save()
 
-    right = [geared(f"{n}.csv", 0.85 * review.best_scale) for n in range(3)]
+    right = [geared(f"{n}.csv", 0.9, review.factors) for n in range(3)]
     laps.give(*right)
     assert page.cards() == []
+    left = review_gears(right)
     assert page.gearing_text().endswith(
-        tr("No other final drive would keep more: there is no time there.")
+        tr(
+            "The most other gears would keep is {best:.1f} %: too little to show in the lap time."
+        ).format(best=left.best_power_pct)
     )
     # Laps that do not carry the engine say nothing of the gears.
     laps.give(harsh("1.csv"), harsh("2.csv"), harsh("3.csv"))
@@ -575,7 +586,6 @@ def test_a_change_reads_from_what_to_what_in_the_units_of_the_garage(qapp):
     assert change_value(_change(sa.FRONT_ANTI_ROLL, -1, 12.0, 10.8, "kN/m", 0.1)) == (
         "12.0 → 10.8 kN/m"
     )
-    assert change_value(_change(sa.FINAL_DRIVE, -1, 3.889, 3.772, "", 0.03)) == "3.89 → 3.77"
     assert change_value(_change(sa.BRAKE_BALANCE, 1, 64.0, 66.0, "%", 2.0)) == "64 → 66 %"
 
 
@@ -593,11 +603,38 @@ def test_without_the_set_up_a_change_reads_which_way_and_how_far(qapp):
     )
     assert said(sa.DIFF_POWER_LOCK, 1, "%", 10.0) == tr("{points} points more").format(points=10)
     assert said(sa.DIFF_POWER_LOCK, -1, "%", 10.0) == tr("{points} points less").format(points=10)
-    assert said(sa.FINAL_DRIVE, -1, "", 0.03) == tr("about {pct} % lower (longer gears)").format(
-        pct=3
+
+
+def test_gear_ratios_read_gear_by_gear(qapp):
+    moved = (
+        sa.GearChange(2, 0.92, 1.17, 1.076),
+        sa.GearChange(3, 1.0, 0.879, 0.879),  # left where it is: not said
+        sa.GearChange(4, 1.07, 0.721, 0.771),
     )
-    assert said(sa.FINAL_DRIVE, 1, "", 0.03) == tr("about {pct} % higher (shorter gears)").format(
-        pct=3
+    known = sa.Change(sa.GEAR_RATIOS, 0, None, None, "", 0.08, "", moved)
+    assert known.has_value
+    assert change_value(known) == "; ".join(
+        (
+            tr("gear {gear} {now} → {then}").format(gear=2, now="1.170", then="1.076"),
+            tr("gear {gear} {now} → {then}").format(gear=4, now="0.721", then="0.771"),
+        )
+    )
+    blind = sa.Change(
+        sa.GEAR_RATIOS,
+        0,
+        None,
+        None,
+        "",
+        0.08,
+        "",
+        (sa.GearChange(2, 0.92), sa.GearChange(4, 1.07)),
+    )
+    assert not blind.has_value
+    assert change_value(blind) == "; ".join(
+        (
+            tr("gear {gear} {pct} % longer").format(gear=2, pct="8"),
+            tr("gear {gear} {pct} % shorter").format(gear=4, pct="7"),
+        )
     )
 
 
@@ -610,8 +647,7 @@ _SYMPTOMS = (
     sa.OVERSTEER,
     sa.ONE_WHEEL_SPIN,
     sa.HARSH_THROTTLE,
-    sa.GEARS_TOO_SHORT,
-    sa.GEARS_TOO_LONG,
+    sa.GEARING,
 )
 
 
@@ -629,7 +665,8 @@ def test_every_symptom_has_its_sentence_whatever_figures_it_brings(qapp, key):
 
 @pytest.mark.parametrize("key", _SYMPTOMS)
 def test_every_change_says_where_it_is_what_it_gives_and_what_it_costs(qapp, key):
-    symptom = sa.Symptom(key, 3, 3, 0.5, {}, key in sa._DRIVER_SYMPTOMS)
+    figures = {"gear_2": 1.05} if key == sa.GEARING else {}
+    symptom = sa.Symptom(key, 3, 3, 0.5, figures, key in sa._DRIVER_SYMPTOMS)
     change = sa.change_for(symptom, None)
     advice = sa.Advice(symptom, change)
     if change is None:
@@ -654,7 +691,6 @@ def test_the_two_ways_of_a_setting_do_not_read_the_same(qapp):
         return expected_text(advice), cost_text(advice)
 
     assert texts(sa.FRONT_LOCKS_FIRST) != texts(sa.REAR_LOCKS_FIRST)
-    assert texts(sa.GEARS_TOO_SHORT) != texts(sa.GEARS_TOO_LONG)
 
 
 def test_the_cost_of_more_locking_is_that_of_the_axle_that_has_it(qapp):

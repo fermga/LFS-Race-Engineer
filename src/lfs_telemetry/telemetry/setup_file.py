@@ -23,7 +23,7 @@ Writing is as careful as the format asks for, since nobody publishes it.
 :func:`parse_setup` keeps the bytes it was given (:attr:`CarSetup.raw`);
 :func:`with_values` changes the few values the set-up advice proposes
 (brake force and balance, steering lock, anti-roll bars, locking of a
-clutch-pack differential, final drive) and leaves every other byte as it
+clutch-pack differential, final drive and gear ratios) and leaves every other byte as it
 was; :func:`write_setup` never writes over a file that exists. What is
 written is a new set-up under a new name, for the driver to pick in the
 garage: the one it was made from stays.
@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import math
 import struct
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -241,6 +242,8 @@ def _checked(name: str, value: float, low: float, high: float) -> float:
 #: is kept in. The ranges are those of the bytes, wide enough for any car:
 #: what a car allows is narrower, and LFS is the one that knows it.
 _FRONT_BASE, _FRONT_TOE = 92, 116
+#: Where the ratio of each gear is (the seventh is stored before the first).
+_GEAR_OFFSETS = {1: 36, 2: 38, 3: 40, 4: 42, 5: 44, 6: 46, 7: 32}
 _REAR_BASE, _REAR_TOE = 52, 76
 
 
@@ -255,9 +258,11 @@ def with_values(
     front_diff_power_lock_pct: float | None = None,
     rear_diff_power_lock_pct: float | None = None,
     final_drive: float | None = None,
+    gear_ratios: Mapping[int, float] | None = None,
 ) -> CarSetup:
     """``setup`` with the values given changed, and every other byte as it was.
 
+    ``gear_ratios`` maps a gear (1 for first, up to 7) to its ratio.
     Raises ``ValueError`` for a value the file cannot hold. Whole-number
     settings (balance, steering lock, differential locking) are rounded.
     """
@@ -284,6 +289,11 @@ def with_values(
     if final_drive is not None:
         ratio = _checked("final drive", final_drive, 0.5, 7.5)
         struct.pack_into("<H", data, 34, max(1, _ratio_word(ratio)))
+    for gear, value in (gear_ratios or {}).items():
+        if gear not in _GEAR_OFFSETS:
+            raise ValueError(f"there is no gear {gear!r} in a set-up file (1 to 7)")
+        ratio = _checked(f"ratio of gear {gear}", value, 0.5, 7.5)
+        struct.pack_into("<H", data, _GEAR_OFFSETS[gear], max(1, _ratio_word(ratio)))
     return parse_setup(bytes(data), car=setup.car, name=setup.name)
 
 

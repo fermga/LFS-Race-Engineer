@@ -19,21 +19,26 @@ lap, with nothing known of the car beforehand:
   its peak wherever the driver is flat out is near 100 %; long gears
   that let the revs fall out of the corners, or a top gear that never
   gets there, lose it.
+* the **top speed**. At the highest speed of the lap, the end of its
+  longest straight, the power the engine has on tap in top gear. At its
+  peak there, the car reaches the highest speed that engine can give it.
 
-With the curve and the gears, the same lap can be run through another
-final drive on paper: :func:`review_gearing` tries the final drives
-around the one fitted and says which keeps the most power on tap, and
-how much that is. Changing the final drive moves every gear together; it
-is the one gearing change a driver makes between tracks.
+With the curve and the gears, the same lap can be run through other
+gears on paper. :func:`review_gears` moves the gears the lap was driven
+in, one by one, and keeps the set that leaves the most power on tap
+while three things hold: the engine is at its power at the top speed of
+the lap, with a little room above it before the limit; the lap needs no
+more gear changes than it did; and no gear moves far from where it was.
 
 What this is not: a lap time simulation. The speeds are those of the lap
 as driven; a car that accelerates harder arrives sooner and faster, and
-that is not followed. For the small changes it proposes the error is
-small, and the lap driven with the new set-up says the rest.
+that is not followed. For the changes it proposes the error is small,
+and the lap driven with the new set-up says the rest.
 """
 
 from __future__ import annotations
 
+import itertools
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -51,11 +56,18 @@ _REV_STEP = 10.0
 #: Samples a step of the curve, or a gear, needs to be believed.
 _MIN_SAMPLES = 5
 _MIN_GEAR_SAMPLES = 50
-#: Final drives tried around the one fitted (1.0), and the step between them.
-SCALE_SPAN = 0.15
-_SCALE_STEP = 0.005
-#: Room left under the highest revs in top gear at the top speed of the lap.
+#: The usable revs stop this share of the way to the highest the engine
+#: turned: at the limit it cuts, and a gear held there gives nothing more.
 REV_MARGIN = 0.985
+#: How far a gear may be moved from where it is, as a share of its ratio.
+GEAR_SPAN = 0.15
+#: The least a gear must be shorter than the next one.
+_MIN_GAP = 1.05
+#: Power the engine must have on tap in top gear at the top speed of the
+#: lap, as a share of its peak: the most top speed the engine can give.
+TOP_SPEED_POWER = 0.99
+#: Room kept in top gear above the top speed of the lap (a better exit, a tow).
+TOP_SPEED_HEADROOM = 0.02
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,7 +89,7 @@ class PowerCurve:
         """The revs at which the power peaks."""
         return float(self.revs_rads[int(np.argmax(self.power_w))])
 
-    def power(self, revs_rads: np.ndarray) -> np.ndarray:
+    def power(self, revs_rads: np.ndarray | float) -> np.ndarray:
         """Power at ``revs_rads``; none under the revs the laps reached, none at the limit.
 
         The limit is taken a little under the highest revs seen
@@ -90,19 +102,27 @@ class PowerCurve:
 
 
 @dataclass(frozen=True, slots=True)
-class GearingReview:
-    """What the gears make of the engine over the laps, and what another final drive would."""
+class GearReview:
+    """What the gears make of the engine over the laps, and the gears that would make more."""
 
-    #: Power on tap at full throttle with the best gear at each speed, % of the peak.
+    #: Gear number (1 = first) -> the multiple that gear's ratio should be
+    #: given (1.05: 5 % shorter, more revs at every speed). Only the gears
+    #: the laps were driven in; all 1.0 when nothing is to be gained.
+    factors: dict[int, float]
+    #: Power on tap at full throttle with the best gear at each speed, as
+    #: a share of the peak: with the gears fitted, and with those proposed.
     power_pct: float
-    #: The final drive that keeps the most on tap, as a multiple of the one
-    #: fitted (1.08: 8 % shorter, more revs at every speed), and what it gives.
-    best_scale: float
     best_power_pct: float
-    #: The top speed of the laps, and the revs of top gear there against
-    #: the revs of peak power and against the limit.
+    #: The top speed of the laps, and what top gear does there: the revs
+    #: and the power on tap (% of the peak), fitted and proposed.
     top_speed_ms: float
     top_gear_rpm: float
+    best_top_gear_rpm: float
+    top_power_pct: float
+    best_top_power_pct: float
+    #: Up-shifts a lap needs at full throttle, fitted and proposed.
+    upshifts: float
+    best_upshifts: float
     peak_power_rpm: float
     limit_rpm: float
     #: Seconds of full throttle the figures come from.
@@ -110,7 +130,7 @@ class GearingReview:
 
     @property
     def gain_pct(self) -> float:
-        """Points of peak power another final drive would put on tap."""
+        """Points of peak power the gears proposed would put on tap."""
         return self.best_power_pct - self.power_pct
 
 
@@ -204,13 +224,21 @@ def _seconds(frame: pd.DataFrame) -> np.ndarray:
     if clock is None or clock.size < 2:
         return np.full(len(frame), 0.01)
     step = np.diff(clock) / 1000.0
-    typical = float(np.nanmedian(step[(step > 0.0) & np.isfinite(step)])) if step.size else 0.01
+    real = step[(step > 0.0) & np.isfinite(step)]
+    typical = float(np.median(real)) if real.size else 0.01
     step = np.where(np.isfinite(step) & (step > 0.0) & (step < 10.0 * typical), step, typical)
     return np.concatenate(([typical], step))
 
 
-def review_gearing(laps: Sequence[LapTelemetry]) -> GearingReview | None:
-    """How much of the engine the gears keep on tap, and the final drive that keeps the most.
+def _change_up_speed(curve: PowerCurve, lower: float, higher: float) -> float:
+    """The speed at which the higher gear starts to give more than the lower one."""
+    speeds = np.linspace(curve.revs_rads[0] / lower, REV_MARGIN * curve.limit_rads / lower, 300)
+    better = curve.power(higher * speeds) >= curve.power(lower * speeds)
+    return float(speeds[int(np.argmax(better))]) if better.any() else float(speeds[-1])
+
+
+def review_gears(laps: Sequence[LapTelemetry]) -> GearReview | None:
+    """How much of the engine the gears keep on tap, and the gears that would keep the most.
 
     ``None`` when the laps do not carry what it takes: the engine block
     of OutSim, two gears at least and some time at full throttle.
@@ -235,33 +263,80 @@ def review_gearing(laps: Sequence[LapTelemetry]) -> GearingReview | None:
     if flat_s < 5.0:
         return None
     speeds, weights = speed[flat], seconds[flat]
-    gears = np.array(sorted(ratios.values()))  # top gear first: the fewest revs per speed
+    numbers = sorted(ratios)  # first gear first: the most revs per speed
+    fitted = np.array([ratios[number] for number in numbers])
     top_speed = float(np.nanmax(speed))
+    accelerating = flat[1:]
+    count = max(1, len(laps))
 
-    def on_tap(scale: float) -> float:
+    def on_tap(gears: np.ndarray) -> float:
         best = np.zeros(speeds.size)
         for ratio in gears:
-            best = np.maximum(best, curve.power(ratio * scale * speeds))
+            best = np.maximum(best, curve.power(ratio * speeds))
         return 100.0 * float(np.average(best, weights=weights)) / curve.peak_w
 
-    now = on_tap(1.0)
-    best_scale, best = 1.0, now
-    steps = round(SCALE_SPAN / _SCALE_STEP)
-    for index in range(-steps, steps + 1):
-        scale = 1.0 + index * _SCALE_STEP
-        # The top speed of the lap must still be there, under the limit, in top gear.
-        if gears[0] * scale * top_speed > REV_MARGIN * curve.limit_rads:
-            continue
-        value = on_tap(scale)
-        if value > best + 1e-9:
-            best_scale, best = scale, value
+    def at_top(gears: np.ndarray) -> float:
+        """Power on tap in top gear at the top speed of the lap, % of the peak."""
+        return 100.0 * float(curve.power(gears[-1] * top_speed)) / curve.peak_w
+
+    def upshifts(gears: np.ndarray) -> float:
+        changes = 0
+        for lower, higher in itertools.pairwise(gears):
+            at = _change_up_speed(curve, float(lower), float(higher))
+            changes += int(((speed[1:] >= at) & (speed[:-1] < at) & accelerating).sum())
+        return changes / count
+
+    power_now, top_now, shifts_now = on_tap(fitted), at_top(fitted), upshifts(fitted)
+    # The engine at its power at the top speed of the lap: as good as it is
+    # now at the least, and at its peak if the gears can take it there.
+    top_wanted = min(100.0 * TOP_SPEED_POWER, top_now)
+
+    def allowed(gears: np.ndarray) -> bool:
+        if np.any(gears[:-1] < _MIN_GAP * gears[1:]):
+            return False
+        if np.any(np.abs(gears / fitted - 1.0) > GEAR_SPAN + 1e-9):
+            return False
+        if gears[-1] * top_speed * (1.0 + TOP_SPEED_HEADROOM) > REV_MARGIN * curve.limit_rads:
+            return False
+        return at_top(gears) >= top_wanted - 1e-9 and upshifts(gears) <= shifts_now + 0.5
+
+    best, best_power = fitted.copy(), power_now
+    if not allowed(fitted):
+        # The gears fitted break a rule themselves (a top gear at the limit):
+        # start from the nearest set that does not, if moving top gear gives one.
+        for index in range(1, 31):
+            trial = fitted.copy()
+            trial[-1] *= 1.0 - 0.005 * index
+            if allowed(trial):
+                best, best_power = trial, on_tap(trial)
+                break
+    for _sweep in range(60):
+        improved = False
+        for index in range(best.size):
+            for step in (0.98, 1.02, 0.995, 1.005):
+                trial = best.copy()
+                trial[index] *= step
+                if not allowed(trial):
+                    continue
+                value = on_tap(trial)
+                if value > best_power + 1e-6:
+                    best, best_power, improved = trial, value, True
+        if not improved:
+            break
     to_rpm = 60.0 / (2.0 * np.pi)
-    return GearingReview(
-        power_pct=now,
-        best_scale=best_scale,
-        best_power_pct=best,
+    return GearReview(
+        factors={
+            number: float(new / old) for number, new, old in zip(numbers, best, fitted, strict=True)
+        },
+        power_pct=power_now,
+        best_power_pct=best_power,
         top_speed_ms=top_speed,
-        top_gear_rpm=gears[0] * top_speed * to_rpm,
+        top_gear_rpm=float(fitted[-1]) * top_speed * to_rpm,
+        best_top_gear_rpm=float(best[-1]) * top_speed * to_rpm,
+        top_power_pct=top_now,
+        best_top_power_pct=at_top(best),
+        upshifts=shifts_now,
+        best_upshifts=upshifts(best),
         peak_power_rpm=curve.peak_rads * to_rpm,
         limit_rpm=curve.limit_rads * to_rpm,
         full_throttle_s=flat_s,
@@ -270,11 +345,13 @@ def review_gearing(laps: Sequence[LapTelemetry]) -> GearingReview | None:
 
 __all__ = [
     "FULL_THROTTLE",
+    "GEAR_SPAN",
     "REV_MARGIN",
-    "SCALE_SPAN",
-    "GearingReview",
+    "TOP_SPEED_HEADROOM",
+    "TOP_SPEED_POWER",
+    "GearReview",
     "PowerCurve",
     "gear_ratios",
     "power_curve",
-    "review_gearing",
+    "review_gears",
 ]

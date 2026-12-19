@@ -702,10 +702,18 @@ _ES: dict[str, str] = {
     # --- the Set-up tab (widgets/setup_page.py) ----------------------------
     "Set-up": "Reglajes",
     (
-        "Top gear no longer runs out before the braking point: more top speed."
-    ): "La marcha más larga ya no se acaba antes de la frenada: más velocidad punta.",
-    "Every gear gets longer: a little less acceleration.": (
-        "Todas las marchas se alargan: algo menos de aceleración."
+        "The engine works nearer its peak out of every corner and down every straight, and is "
+        "at its power at the end of the longest one: the most top speed it can give there."
+    ): (
+        "El motor trabaja más cerca de su máximo a la salida de cada curva y en cada recta, y "
+        "está en su potencia al final de la más larga: la mayor punta que puede dar ahí."
+    ),
+    (
+        "They are gears for this track: on another one the slowest corner and the longest "
+        "straight are others."
+    ): (
+        "Son marchas para este circuito: en otro, la curva más lenta y la recta más larga son "
+        "otras."
     ),
     (
         "This comes from the inputs more than from the car: a gamepad or a keyboard is all or "
@@ -785,23 +793,16 @@ _ES: dict[str, str] = {
     ),
     (
         "At full throttle the gears keep {power_pct:.1f} % of the engine's peak power on tap; "
-        "a final drive {final_pct:.0f} % longer would keep {power_best_pct:.1f} %. Top gear "
-        "runs to {top_gear_rpm:.0f} rpm, and the engine goes no further than {max_rpm:.0f}."
+        "these would keep {power_best_pct:.1f} %. At the top speed of the lap ({top_kmh:.0f} "
+        "km/h) top gear turns {top_gear_rpm:.0f} rpm, with the power peaking at "
+        "{peak_power_rpm:.0f}: the engine has {top_power_pct:.0f} % of it there, and would "
+        "have {top_power_best_pct:.0f} % at {top_gear_best_rpm:.0f} rpm."
     ): (
         "A fondo, las marchas dejan disponible el {power_pct:.1f} % de la potencia máxima del "
-        "motor; con una relación final un {final_pct:.0f} % más larga sería el "
-        "{power_best_pct:.1f} %. La marcha más larga llega a {top_gear_rpm:.0f} rpm, y el "
-        "motor no pasa de {max_rpm:.0f}."
-    ),
-    (
-        "At full throttle the gears keep {power_pct:.1f} % of the engine's peak power on tap; "
-        "a final drive {final_pct:.0f} % shorter would keep {power_best_pct:.1f} %. Top gear "
-        "only reaches {top_gear_rpm:.0f} rpm, and the power peaks at {peak_power_rpm:.0f}."
-    ): (
-        "A fondo, las marchas dejan disponible el {power_pct:.1f} % de la potencia máxima del "
-        "motor; con una relación final un {final_pct:.0f} % más corta sería el "
-        "{power_best_pct:.1f} %. La marcha más larga solo llega a {top_gear_rpm:.0f} rpm, y la "
-        "potencia máxima está a {peak_power_rpm:.0f}."
+        "motor; estas dejarían el {power_best_pct:.1f} %. A la velocidad punta de la vuelta "
+        "({top_kmh:.0f} km/h) la marcha más larga gira a {top_gear_rpm:.0f} rpm, con la "
+        "potencia máxima a {peak_power_rpm:.0f}: el motor tiene ahí el {top_power_pct:.0f} % "
+        "de ella, y tendría el {top_power_best_pct:.0f} % a {top_gear_best_rpm:.0f} rpm."
     ),
     (
         "With the pedal at full the wheels stay at the edge of locking instead of past it."
@@ -823,13 +824,6 @@ _ES: dict[str, str] = {
         "Both driven wheels pull out of the corner: the inside one stops spinning alone."
     ): "Las dos ruedas motrices tiran a la salida: la interior deja de patinar sola.",
     (
-        "The engine works nearer its peak in every gear: better acceleration out of every "
-        "corner, and a top gear that gets to its power."
-    ): (
-        "El motor trabaja más cerca de su máximo en todas las marchas: mejor aceleración a la "
-        "salida de cada curva, y una marcha larga que llega a su potencia."
-    ),
-    (
         "Once you press the pedal part of the way, you will want the strength back."
     ): "Cuando pises el pedal solo en parte, querrás recuperar la fuerza.",
     (
@@ -848,9 +842,6 @@ _ES: dict[str, str] = {
     ): (
         "Más subviraje al acelerar con tracción delantera; un derrape más brusco con tracción "
         "trasera."
-    ),
-    "On a longer straight top gear may run out.": (
-        "En una recta más larga la marcha más larga puede quedarse corta."
     ),
     (
         "Nothing in the garage presses the throttle more gently. A less sensitive trigger (the "
@@ -871,7 +862,6 @@ _ES: dict[str, str] = {
     "Front anti-roll bar": "Barra estabilizadora delantera",
     "Rear anti-roll bar": "Barra estabilizadora trasera",
     "Differential locking under power": "Bloqueo del diferencial al acelerar",
-    "Final drive ratio": "Relación final",
     "Brakes: maximum per wheel": "Frenos: máximo por rueda",
     "Brakes: brake balance": "Frenos: reparto de frenada",
     "Steering: maximum lock": "Dirección: giro máximo",
@@ -880,7 +870,8 @@ _ES: dict[str, str] = {
     "Final drive: clutch pack differential, power locking": (
         "Transmisión: diferencial de discos, bloqueo al acelerar"
     ),
-    "Final drive: final drive ratio": "Transmisión: relación final",
+    "Final drive: the ratio of each gear": "Transmisión: relación de cada marcha",
+    "gear {gear} {pct} % longer": "marcha {gear} un {pct} % más larga",
     "about {pct} % less": "un {pct} % menos",
     (
         "The rear wheels stop locking first: the car stays straight under braking."
@@ -931,8 +922,9 @@ _ES: dict[str, str] = {
         "propuestos."
     ),
     "Save the proposed set-up": "Guardar los reglajes propuestos",
+    "gear {gear} {now} → {then}": "marcha {gear} {now} → {then}",
+    "gear {gear} {pct} % shorter": "marcha {gear} un {pct} % más corta",
     "{now} → {then}{unit}": "{now} → {then}{unit}",
-    "about {pct} % lower (longer gears)": "un {pct} % más baja (marchas más largas)",
     "{points} points towards the rear": "{points} puntos hacia atrás",
     "{points} points less": "{points} puntos menos",
     "about {pct} % more": "un {pct} % más",
@@ -964,7 +956,6 @@ _ES: dict[str, str] = {
     (
         "Nothing to change: the set-up proposed is the one you gave."
     ): "Nada que cambiar: los reglajes propuestos son los que diste.",
-    "about {pct} % higher (shorter gears)": "un {pct} % más alta (marchas más cortas)",
     "{points} points towards the front": "{points} puntos hacia delante",
     "{points} points more": "{points} puntos más",
     "DRIVING": "PILOTAJE",
@@ -973,13 +964,15 @@ _ES: dict[str, str] = {
     "In the garage of LFS": "En el garaje de LFS",
     "1 lap · {car} at {track}": "1 vuelta · {car} en {track}",
     "{count} laps · {car} at {track}": "{count} vueltas · {car} en {track}",
-    ("Gearbox: at full throttle the gears keep {pct:.1f} % of the engine's peak power on tap."): (
-        "Caja de cambios: a fondo, las marchas dejan disponible el {pct:.1f} % de la potencia "
-        "máxima del motor."
-    ),
     (
-        "No other final drive would keep more: there is no time there."
-    ): "Ninguna otra relación final dejaría más: ahí no hay tiempo que ganar.",
+        "Gearbox: at full throttle the gears keep {pct:.1f} % of the engine's peak power on "
+        "tap, and at the top speed of the lap ({kmh:.0f} km/h) the engine has {top:.0f} % of "
+        "it in top gear."
+    ): (
+        "Caja de cambios: a fondo, las marchas dejan disponible el {pct:.1f} % de la potencia "
+        "máxima del motor, y a la velocidad punta de la vuelta ({kmh:.0f} km/h) el motor tiene "
+        "el {top:.0f} % de ella en la marcha más larga."
+    ),
     "Nothing is ticked to go into the proposed set-up.": (
         "No hay nada marcado para entrar en los reglajes propuestos."
     ),
@@ -1007,6 +1000,10 @@ _ES: dict[str, str] = {
     ): (
         "Ese archivo de reglajes lleva el nombre del {other} y las vueltas son del {car}: "
         "comprueba que es el correcto."
+    ),
+    ("The most other gears would keep is {best:.1f} %: too little to show in the lap time."): (
+        "Lo más que dejarían otras marchas es el {best:.1f} %: demasiado poco para notarse en "
+        "el tiempo por vuelta."
     ),
     "The proposed set-up: yours with {changes}.": (
         "Los reglajes propuestos: los tuyos con {changes}."

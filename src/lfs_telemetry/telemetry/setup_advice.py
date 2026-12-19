@@ -51,7 +51,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 
-from .gearing import review_gearing
+from .gearing import GearReview, review_gears
 from .lap import LapTelemetry
 from .lap_kpis import CORNERING_MIN_G, FRONT, PEDAL_FULL, PEDAL_ON, REAR
 from .setup_file import CarSetup, with_values
@@ -67,8 +67,7 @@ UNDERSTEER = "understeer"
 OVERSTEER = "oversteer"
 ONE_WHEEL_SPIN = "one_wheel_spin"
 HARSH_THROTTLE = "harsh_throttle"
-GEARS_TOO_SHORT = "gears_too_short"
-GEARS_TOO_LONG = "gears_too_long"
+GEARING = "gearing"
 
 # --- what can be changed ----------------------------------------------------
 BRAKE_STRENGTH = "brake_strength"
@@ -77,7 +76,7 @@ STEERING_LOCK = "steering_lock"
 FRONT_ANTI_ROLL = "front_anti_roll"
 REAR_ANTI_ROLL = "rear_anti_roll"
 DIFF_POWER_LOCK = "diff_power_lock"
-FINAL_DRIVE = "final_drive"
+GEAR_RATIOS = "gear_ratios"
 
 #: What unsettles a car most, first: the order of two symptoms as far past
 #: their thresholds as each other. The set-up proposed is meant as a stable
@@ -91,8 +90,7 @@ _ORDER = (
     UNDERSTEER,
     ONE_WHEEL_SPIN,
     HARSH_THROTTLE,
-    GEARS_TOO_SHORT,
-    GEARS_TOO_LONG,
+    GEARING,
 )
 
 # --- thresholds ----------------------------------------------------------------
@@ -129,11 +127,17 @@ SPIN_MIN_SHARE = 0.04
 SPIN_MIN_S = 0.5
 #: One wheel spins "alone" when it spins this many times longer than its pair.
 SPIN_RATIO = 2.0
-#: Points of the engine's peak power another final drive must put on tap
-#: at full throttle, and how far from the one fitted it must be, for the
-#: gearing to be worth changing (see :mod:`.gearing`).
-GEARING_MIN_GAIN_PCT = 0.5
-GEARING_MIN_STEP = 0.01
+#: Points of the engine's peak power other gears must put on tap at full
+#: throttle for the gearing to be worth changing (see :mod:`.gearing`). Set
+#: with the LFS AI as a test driver, an XFG at Blackwood, three flying laps
+#: a set of gears: the gears proposed for a set with 1.2 points to gain
+#: lapped 0.12 s faster (107.40 s against 107.52 s) and reached 5 km/h more
+#: at the end of the straight; a set with 0.2 points to gain is left alone.
+GEARING_MIN_GAIN_PCT = 1.0
+#: Power the engine must have in top gear at the top speed of the lap (%
+#: of its peak): under it the gears are changed for the top speed, whatever
+#: they gain elsewhere, when others would give at least two points more.
+TOP_SPEED_MIN_POWER_PCT = 97.0
 #: Share of the laps that must show a symptom for it to count.
 MOST_LAPS = 0.6
 
@@ -155,6 +159,18 @@ class Symptom:
 
 
 @dataclass(frozen=True, slots=True)
+class GearChange:
+    """One gear to move: by how much, and from what to what when the set-up is known."""
+
+    #: 1 for first.
+    gear: int
+    #: The multiple to give its ratio (1.05: 5 % shorter).
+    factor: float
+    current: float | None = None
+    target: float | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class Change:
     """One change of the set-up, in the units of the LFS garage."""
 
@@ -172,6 +188,15 @@ class Change:
     step: float
     #: The axle of the differential to change: "front" or "rear".
     axle: str = ""
+    #: For the gear ratios, which are several values: each gear to move.
+    gears: tuple[GearChange, ...] = ()
+
+    @property
+    def has_value(self) -> bool:
+        """It says what to set, not only which way: it can be made on the set-up."""
+        if self.gears:
+            return all(gear.target is not None for gear in self.gears)
+        return self.target is not None
 
 
 @dataclass(frozen=True, slots=True)
@@ -250,6 +275,15 @@ def _harsh(pedal: np.ndarray | None, frame: pd.DataFrame, seconds: np.ndarray) -
     held = np.nan_to_num(pedal) >= PEDAL_FULL - 0.03
     total = float(seconds[pressed].sum())
     return total > 0.0 and float(seconds[held].sum()) / total >= HARSH_HELD_SHARE
+
+
+def gearing_worth_changing(gears: GearReview) -> bool:
+    """Do other gears give enough to be changed for: power on tap, or top speed?"""
+    short_of_top_speed = (
+        gears.top_power_pct < TOP_SPEED_MIN_POWER_PCT
+        and gears.best_top_power_pct >= gears.top_power_pct + 2.0
+    )
+    return gears.gain_pct >= GEARING_MIN_GAIN_PCT or short_of_top_speed
 
 
 def _enough(flagged_s: float, phase_s: float, min_share: float, min_s: float) -> bool:
@@ -387,24 +421,23 @@ def lap_symptoms(
 
     # --- gearing ---------------------------------------------------------------
     # From the power curve the engine reported over the lap: how much of its
-    # peak the gears keep on tap at full throttle, and whether another final
-    # drive would keep more.
-    gearing = review_gearing([lap])
-    if (
-        gearing is not None
-        and gearing.gain_pct >= GEARING_MIN_GAIN_PCT
-        and abs(gearing.best_scale - 1.0) >= GEARING_MIN_STEP
-    ):
+    # peak the gears keep on tap at full throttle, the power it has at the
+    # top speed of the lap, and the gears that would do better at both.
+    gears = review_gears([lap])
+    if gears is not None and gearing_worth_changing(gears):
         figures = {
-            "power_pct": gearing.power_pct,
-            "power_best_pct": gearing.best_power_pct,
-            "gain_pct": gearing.gain_pct,
-            "final_scale": gearing.best_scale,
-            "top_gear_rpm": gearing.top_gear_rpm,
-            "peak_power_rpm": gearing.peak_power_rpm,
-            "max_rpm": gearing.limit_rpm,
+            "power_pct": gears.power_pct,
+            "power_best_pct": gears.best_power_pct,
+            "gain_pct": gears.gain_pct,
+            "top_kmh": 3.6 * gears.top_speed_ms,
+            "top_gear_rpm": gears.top_gear_rpm,
+            "top_gear_best_rpm": gears.best_top_gear_rpm,
+            "top_power_pct": gears.top_power_pct,
+            "top_power_best_pct": gears.best_top_power_pct,
+            "peak_power_rpm": gears.peak_power_rpm,
         }
-        found[GEARS_TOO_LONG if gearing.best_scale > 1.0 else GEARS_TOO_SHORT] = figures
+        figures.update({f"gear_{number}": factor for number, factor in gears.factors.items()})
+        found[GEARING] = figures
     return found
 
 
@@ -412,8 +445,8 @@ def lap_symptoms(
 # From the laps to the advice
 # ---------------------------------------------------------------------------
 
-#: The final drive ratios a set-up file can hold.
-FINAL_DRIVE_RANGE = (0.5, 7.5)
+#: The gear ratios a set-up file can hold.
+GEAR_RATIO_RANGE = (0.5, 7.5)
 
 _DRIVER_SYMPTOMS = frozenset({HARSH_BRAKING, STEERING_PAST_GRIP, HARSH_THROTTLE})
 
@@ -428,8 +461,7 @@ _MEASURE: dict[str, tuple[tuple[str, float], ...]] = {
     OVERSTEER: (("balance_deg", BALANCE_MIN_DEG), ("rear_slide_pct", 100.0 * SLIDE_MIN_SHARE)),
     ONE_WHEEL_SPIN: (("spin_pct", 100.0 * SPIN_MIN_SHARE),),
     HARSH_THROTTLE: (("spin_pct", 100.0 * SPIN_MIN_SHARE),),
-    GEARS_TOO_SHORT: (("gain_pct", GEARING_MIN_GAIN_PCT),),
-    GEARS_TOO_LONG: (("gain_pct", GEARING_MIN_GAIN_PCT),),
+    GEARING: (("gain_pct", GEARING_MIN_GAIN_PCT),),
 }
 
 
@@ -503,16 +535,21 @@ def change_for(symptom: Symptom, setup: CarSetup | None) -> Change | None:
             return Change(DIFF_POWER_LOCK, 1, None, None, "%", 10.0, axle)
         now = float(diff.diff_power_lock_pct)
         return Change(DIFF_POWER_LOCK, 1, now, min(100.0, now + 10.0), "%", 10.0, axle)
-    if key in (GEARS_TOO_SHORT, GEARS_TOO_LONG):
-        # A higher ratio is a shorter gear: more revs at the same speed. The
-        # step is the one the power curve asks for, not a fixed one.
-        scale = symptom.figures.get("final_scale", 1.03 if key == GEARS_TOO_LONG else 0.97)
-        direction = 1 if scale > 1.0 else -1
-        now = setup.final_drive if setup else None
-        target = None if now is None else round(now * scale, 2)
-        if target is not None and not FINAL_DRIVE_RANGE[0] <= target <= FINAL_DRIVE_RANGE[1]:
-            target = None  # past what the garage holds: the gears themselves would have to move
-        return Change(FINAL_DRIVE, direction, now, target, "", abs(scale - 1.0))
+    if key == GEARING:
+        # Each gear by the multiple the power curve asks for. A higher ratio
+        # is a shorter gear: more revs at the same speed.
+        moved = []
+        for name in sorted(symptom.figures):
+            if not name.startswith("gear_"):
+                continue
+            number, factor = int(name[5:]), float(symptom.figures[name])
+            fitted = setup.gear_ratios[number - 1] if setup and 0 < number <= 7 else None
+            target = None if fitted is None else round(fitted * factor, 3)
+            if target is not None and not GEAR_RATIO_RANGE[0] <= target <= GEAR_RATIO_RANGE[1]:
+                target = None  # past what the garage holds
+            moved.append(GearChange(number, factor, fitted, target))
+        step = max((abs(gear.factor - 1.0) for gear in moved), default=0.0)
+        return Change(GEAR_RATIOS, 0, None, None, "", step, "", tuple(moved))
     return None  # HARSH_THROTTLE: the set-up cannot press the pedal more gently
 
 
@@ -532,9 +569,12 @@ def apply_change(setup: CarSetup, change: Change) -> CarSetup:
     Raises ``ValueError`` for a change without a target (the set-up it
     was worked out for was not known, or it has no such setting).
     """
-    if change.target is None:
+    if not change.has_value:
         raise ValueError(f"the change of {change.parameter} has no value to set")
-    target = float(change.target)
+    if change.parameter == GEAR_RATIOS:
+        ratios = {gear.gear: float(gear.target or 0.0) for gear in change.gears}
+        return with_values(setup, gear_ratios=ratios)
+    target = float(change.target or 0.0)
     if change.parameter == BRAKE_STRENGTH:
         return with_values(setup, brake_strength_nm=target)
     if change.parameter == BRAKE_BALANCE:
@@ -549,8 +589,6 @@ def apply_change(setup: CarSetup, change: Change) -> CarSetup:
         if change.axle == "front":
             return with_values(setup, front_diff_power_lock_pct=target)
         return with_values(setup, rear_diff_power_lock_pct=target)
-    if change.parameter == FINAL_DRIVE:
-        return with_values(setup, final_drive=target)
     raise ValueError(f"unknown set-up parameter {change.parameter!r}")
 
 
@@ -558,11 +596,10 @@ __all__ = [
     "BRAKE_BALANCE",
     "BRAKE_STRENGTH",
     "DIFF_POWER_LOCK",
-    "FINAL_DRIVE",
     "FRONT_ANTI_ROLL",
     "FRONT_LOCKS_FIRST",
-    "GEARS_TOO_LONG",
-    "GEARS_TOO_SHORT",
+    "GEARING",
+    "GEAR_RATIOS",
     "HARSH_BRAKING",
     "HARSH_THROTTLE",
     "ONE_WHEEL_SPIN",
@@ -574,10 +611,12 @@ __all__ = [
     "UNDERSTEER",
     "Advice",
     "Change",
+    "GearChange",
     "Symptom",
     "advise",
     "apply_change",
     "change_for",
+    "gearing_worth_changing",
     "has_wheel_data",
     "lap_symptoms",
     "symptoms",

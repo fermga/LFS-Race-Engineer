@@ -462,14 +462,20 @@ Good to know:
   steering lock and the differential each axle has.
 - It can move seven settings: brake strength, brake balance, maximum
   steering lock, the two anti-roll bars, the power locking of a
-  clutch-pack differential and the final drive ratio.
+  clutch-pack differential and the ratio of each gear.
 - The gearbox is judged from the engine itself. LFS says, at every
   moment, the most torque the engine can give at the revs it is turning;
   from that the page works out how much of the engine's peak power the
-  gears keep on tap while you are flat out, and whether another final
-  drive would keep more. It says the figure whether or not there is
-  anything to change: when no other final drive would keep more, there
-  is no time to find there.
+  gears keep on tap while you are flat out, and the power the engine has
+  in top gear at the top speed of the lap, the end of its longest
+  straight. It moves the gears one by one for the most power on tap,
+  with the engine at its power at that top speed (the most top speed it
+  can give) and no more gear changes a lap than before. It says the
+  figures whether or not there is anything to change: when other gears
+  would add less than a point, that is too little to show in the lap
+  time. Tried with the LFS AI as a test driver, an XFG at Blackwood: the
+  gears it proposed were worth 0.12 s a lap and 5 km/h at the end of
+  the straight.
 - The rules are simple and their thresholds were set on few cars (a
   front-wheel-drive road car and a single-seater): take what it says as
   advice from somebody who has looked at your laps, not as a verdict.

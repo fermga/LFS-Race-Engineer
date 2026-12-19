@@ -322,8 +322,9 @@ voluntary_intake_restriction_pct  # variable. SET field (an LFS set-up file). Re
 # ---------------------------------------------------------------------------
 
 # telemetry/gearing.py
-top_speed_ms  # variable. GearingReview field. Read by: tests (test_gearing.py)
-full_throttle_s  # variable. GearingReview field. Read by: tests (test_gearing.py)
+full_throttle_s  # variable. GearReview field. Read by: tests (test_gearing.py)
+best_upshifts  # variable. GearReview field. Read by: tests (test_gearing.py)
+limit_rpm  # variable. GearReview field. Read by: tests (test_gearing.py)
 
 # app/capture_runner.py
 partial_laps  # variable. capture status field. Read by: tests (test_capture_events.py, test_capture_runner.py)

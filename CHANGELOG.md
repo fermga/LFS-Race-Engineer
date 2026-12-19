@@ -80,11 +80,16 @@ Found and measured in the first sessions against a running LFS (0.8D).
   gathered from the laps (the most torque it can give at its revs, sent
   with every sample), the overall ratio of each gear is measured, and
   the page says how much of the engine's peak power the gears keep on
-  tap at full throttle and whether another final drive would keep more;
-  the final drive it proposes is the one the curve asks for. Checked
-  with the LFS AI as a test driver: a final drive 12 % longer left the
-  power on tap where it was (97.7 %) and the lap time too (74.3 s
-  against 74.4 s). New modules `telemetry.setup_file` (reads and writes
+  tap at full throttle and the power the engine has in top gear at the
+  top speed of the lap. The gears are moved one by one for the most
+  power on tap, with the engine at its power at the end of the longest
+  straight (the most top speed it can give) and no more gear changes a
+  lap than before. Tried with the LFS AI as a test driver (an XFG at
+  Blackwood, three flying laps a set of gears): the gears proposed for a
+  set with 1.2 points of power to gain lapped in 107.40 s against
+  107.52 s and reached 187 km/h against 182 km/h at the end of the
+  straight; the driver's own gears, with 0.2 points to gain, are left
+  alone. New modules `telemetry.setup_file` (reads and writes
   `.set` files), `telemetry.gearing` and `telemetry.setup_advice`.
 - **A reference lap you fix.** Right-click a lap in the Captures panel,
   *Use as the reference lap*: from then on that lap goes in front of

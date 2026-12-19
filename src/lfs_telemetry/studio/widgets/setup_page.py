@@ -50,7 +50,7 @@ from PySide6.QtWidgets import (
 from ...lfs_paths import settings as app_settings
 from ...telemetry import LapTelemetry
 from ...telemetry import setup_advice as sa
-from ...telemetry.gearing import review_gearing
+from ...telemetry.gearing import review_gears
 from ...telemetry.setup_file import CarSetup, SetupError, read_setup, write_setup
 from ...user_dirs import setups_dir
 from ..i18n import tr
@@ -87,7 +87,7 @@ def parameter_name(change: sa.Change) -> str:
         sa.FRONT_ANTI_ROLL: tr("Front anti-roll bar"),
         sa.REAR_ANTI_ROLL: tr("Rear anti-roll bar"),
         sa.DIFF_POWER_LOCK: tr("Differential locking under power"),
-        sa.FINAL_DRIVE: tr("Final drive ratio"),
+        sa.GEAR_RATIOS: tr("Gear ratios"),
     }[change.parameter]
 
 
@@ -100,15 +100,27 @@ def garage_place(change: sa.Change) -> str:
         sa.FRONT_ANTI_ROLL: tr("Suspension, front: anti-roll"),
         sa.REAR_ANTI_ROLL: tr("Suspension, rear: anti-roll"),
         sa.DIFF_POWER_LOCK: tr("Final drive: clutch pack differential, power locking"),
-        sa.FINAL_DRIVE: tr("Final drive: final drive ratio"),
+        sa.GEAR_RATIOS: tr("Final drive: the ratio of each gear"),
     }[change.parameter]
 
 
-_DECIMALS = {sa.FRONT_ANTI_ROLL: 1, sa.REAR_ANTI_ROLL: 1, sa.FINAL_DRIVE: 2}
+_DECIMALS = {sa.FRONT_ANTI_ROLL: 1, sa.REAR_ANTI_ROLL: 1}
 
 
 def _number(change: sa.Change, value: float) -> str:
     return f"{value:.{_DECIMALS.get(change.parameter, 0)}f}"
+
+
+def _gear_value(gear: sa.GearChange) -> str:
+    """One gear: from what ratio to what, or how much shorter or longer."""
+    if gear.current is not None and gear.target is not None:
+        return tr("gear {gear} {now} → {then}").format(
+            gear=gear.gear, now=f"{gear.current:.3f}", then=f"{gear.target:.3f}"
+        )
+    pct = f"{100 * abs(gear.factor - 1):.0f}"
+    if gear.factor > 1.0:
+        return tr("gear {gear} {pct} % shorter").format(gear=gear.gear, pct=pct)
+    return tr("gear {gear} {pct} % longer").format(gear=gear.gear, pct=pct)
 
 
 def change_value(change: sa.Change) -> str:
@@ -119,12 +131,9 @@ def change_value(change: sa.Change) -> str:
         return tr("{now} → {then}{unit}").format(
             now=_number(change, change.current), then=_number(change, change.target), unit=unit
         )
+    if change.parameter == sa.GEAR_RATIOS:
+        return "; ".join(_gear_value(gear) for gear in change.gears if abs(gear.factor - 1) > 5e-4)
     more = change.direction > 0
-    if change.parameter == sa.FINAL_DRIVE:
-        pct = round(100 * change.step)
-        if more:
-            return tr("about {pct} % higher (shorter gears)").format(pct=pct)
-        return tr("about {pct} % lower (longer gears)").format(pct=pct)
     if change.parameter == sa.BRAKE_BALANCE:
         points = round(change.step)
         if more:
@@ -161,10 +170,12 @@ _NO_FIGURES = dict.fromkeys(
         "spin_right_s",
         "power_pct",
         "power_best_pct",
-        "final_pct",
+        "top_kmh",
         "top_gear_rpm",
+        "top_gear_best_rpm",
+        "top_power_pct",
+        "top_power_best_pct",
         "peak_power_rpm",
-        "max_rpm",
     ),
     0.0,
 )
@@ -213,22 +224,15 @@ def evidence_text(symptom: sa.Symptom) -> str:
             "spins {spin_pct:.0f} % of the time on it ({spin_left_s:.1f} s a lap the left "
             "one, {spin_right_s:.1f} s the right one)."
         ),
-        sa.GEARS_TOO_SHORT: tr(
+        sa.GEARING: tr(
             "At full throttle the gears keep {power_pct:.1f} % of the engine's peak power on "
-            "tap; a final drive {final_pct:.0f} % longer would keep {power_best_pct:.1f} %. "
-            "Top gear runs to {top_gear_rpm:.0f} rpm, and the engine goes no further than "
-            "{max_rpm:.0f}."
-        ),
-        sa.GEARS_TOO_LONG: tr(
-            "At full throttle the gears keep {power_pct:.1f} % of the engine's peak power on "
-            "tap; a final drive {final_pct:.0f} % shorter would keep {power_best_pct:.1f} %. "
-            "Top gear only reaches {top_gear_rpm:.0f} rpm, and the power peaks at "
-            "{peak_power_rpm:.0f}."
+            "tap; these would keep {power_best_pct:.1f} %. At the top speed of the lap "
+            "({top_kmh:.0f} km/h) top gear turns {top_gear_rpm:.0f} rpm, with the power "
+            "peaking at {peak_power_rpm:.0f}: the engine has {top_power_pct:.0f} % of it "
+            "there, and would have {top_power_best_pct:.0f} % at {top_gear_best_rpm:.0f} rpm."
         ),
     }
-    figures = {**_NO_FIGURES, **symptom.figures}
-    figures["final_pct"] = 100.0 * abs(symptom.figures.get("final_scale", 1.0) - 1.0)
-    return templates[symptom.key].format(**figures)
+    return templates[symptom.key].format(**{**_NO_FIGURES, **symptom.figures})
 
 
 def expected_text(advice: sa.Advice) -> str:
@@ -256,12 +260,11 @@ def expected_text(advice: sa.Advice) -> str:
         return tr("More grip at the rear in the corner: less oversteer.")
     if change.parameter == sa.DIFF_POWER_LOCK:
         return tr("Both driven wheels pull out of the corner: the inside one stops spinning alone.")
-    if more:
-        return tr(
-            "The engine works nearer its peak in every gear: better acceleration out of "
-            "every corner, and a top gear that gets to its power."
-        )
-    return tr("Top gear no longer runs out before the braking point: more top speed.")
+    return tr(
+        "The engine works nearer its peak out of every corner and down every straight, "
+        "and is at its power at the end of the longest one: the most top speed it can "
+        "give there."
+    )
 
 
 def cost_text(advice: sa.Advice) -> str:
@@ -293,9 +296,10 @@ def cost_text(advice: sa.Advice) -> str:
             "More understeer on the power with front-wheel drive; a sharper slide with "
             "rear-wheel drive."
         )
-    if more:
-        return tr("On a longer straight top gear may run out.")
-    return tr("Every gear gets longer: a little less acceleration.")
+    return tr(
+        "They are gears for this track: on another one the slowest corner and the "
+        "longest straight are others."
+    )
 
 
 def driver_text(symptom: sa.Symptom) -> str:
@@ -807,14 +811,20 @@ class SetupPage(QWidget):
                 count=self._left_out
             )
         self._laps_lbl.setText(said)
-        gearing = review_gearing(laps)
+        gearing = review_gears(laps)
         if gearing is not None:
             text = tr(
                 "Gearbox: at full throttle the gears keep {pct:.1f} % of the engine's peak "
-                "power on tap."
-            ).format(pct=gearing.power_pct)
-            if gearing.gain_pct < sa.GEARING_MIN_GAIN_PCT:
-                text += " " + tr("No other final drive would keep more: there is no time there.")
+                "power on tap, and at the top speed of the lap ({kmh:.0f} km/h) the engine "
+                "has {top:.0f} % of it in top gear."
+            ).format(
+                pct=gearing.power_pct, kmh=3.6 * gearing.top_speed_ms, top=gearing.top_power_pct
+            )
+            if not sa.gearing_worth_changing(gearing):
+                text += " " + tr(
+                    "The most other gears would keep is {best:.1f} %: too little to show in "
+                    "the lap time."
+                ).format(best=gearing.best_power_pct)
             self._gearing_lbl.setText(text)
             self._gearing_lbl.show()
         warnings = []
@@ -859,7 +869,7 @@ class SetupPage(QWidget):
         no_setting = tr("This set-up has no such setting to move.")
         self._heading(tr("WHAT THE LAPS SHOW, WHAT UNSETTLES THE CAR MOST FIRST"))
         for rank, item in enumerate(advice, start=1):
-            writable = item.change is not None and item.change.target is not None
+            writable = item.change is not None and item.change.has_value
             why_not = no_file if self._setup is None else ("" if writable else no_setting)
             card = AdviceCard(
                 item,

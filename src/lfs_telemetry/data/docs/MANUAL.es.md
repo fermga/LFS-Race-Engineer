@@ -494,13 +494,20 @@ Conviene saber:
 - Puede mover siete ajustes: la fuerza de frenado, el reparto de
   frenada, el giro máximo de la dirección, las dos barras
   estabilizadoras, el bloqueo al acelerar de un diferencial de discos y
-  la relación final.
+  la relación de cada marcha.
 - La caja de cambios se juzga con el propio motor. LFS dice, en cada
   momento, el par máximo que puede dar el motor a las vueltas a las que
   gira; con eso la página calcula cuánta de la potencia máxima del motor
-  dejan disponible las marchas mientras vas a fondo, y si otra relación
-  final dejaría más. Dice la cifra haya o no algo que cambiar: cuando
-  ninguna otra relación final dejaría más, ahí no hay tiempo que ganar.
+  dejan disponible las marchas mientras vas a fondo, y la potencia que
+  tiene el motor en la marcha más larga a la velocidad punta de la
+  vuelta, al final de su recta más larga. Mueve las marchas una a una
+  para dejar la mayor potencia disponible, con el motor en su potencia a
+  esa velocidad punta (la mayor punta que puede dar) y sin más cambios
+  de marcha por vuelta que antes. Dice las cifras haya o no algo que
+  cambiar: cuando otras marchas añadirían menos de un punto, es
+  demasiado poco para notarse en el tiempo por vuelta. Probado con la IA
+  de LFS como piloto de pruebas, un XFG en Blackwood: las marchas que
+  propuso valieron 0,12 s por vuelta y 5 km/h al final de la recta.
 - Las reglas son sencillas y sus umbrales se fijaron con pocos coches (un
   turismo de tracción delantera y un monoplaza): toma lo que dice como
   el consejo de alguien que ha mirado tus vueltas, no como un veredicto.

@@ -233,6 +233,20 @@ def test_changed_values_read_back_as_they_were_set():
     assert changed.front.pressure_left_kpa == setup.front.pressure_left_kpa
 
 
+def test_gear_ratios_are_written_gear_by_gear():
+    setup = parse_setup(build_setup())  # 3.19, 2.115, 1.615, 1.415, 1.195, 1.1
+    changed = with_values(setup, gear_ratios={2: 2.25, 5: 1.25})
+    assert changed.gears() == pytest.approx((3.19, 2.25, 1.615, 1.415, 1.25, 1.1), abs=1e-3)
+    differing = [i for i in range(SETUP_SIZE) if changed.raw[i] != setup.raw[i]]
+    assert set(differing) <= {38, 39, 44, 45}, "the two gears asked for and no other byte"
+    assert changed.final_drive == setup.final_drive
+    seventh = with_values(setup, gear_ratios={7: 0.9})
+    assert seventh.gear_ratios[6] == pytest.approx(0.9, abs=1e-3)
+    for bad in ({0: 1.0}, {8: 1.0}, {2: 0.4}, {2: 7.6}, {2: float("nan")}):
+        with pytest.raises(ValueError):
+            with_values(setup, gear_ratios=bad)
+
+
 def test_nothing_to_change_is_the_same_set_up():
     setup = parse_setup(build_setup())
     assert with_values(setup).raw == setup.raw

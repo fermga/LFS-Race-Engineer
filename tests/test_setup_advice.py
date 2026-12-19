@@ -12,7 +12,7 @@ import pytest
 from lfs_telemetry.telemetry import LapTelemetry
 from lfs_telemetry.telemetry import setup_advice as sa
 from lfs_telemetry.telemetry.calibrate import CarSpec
-from lfs_telemetry.telemetry.gearing import review_gearing
+from lfs_telemetry.telemetry.gearing import review_gears
 from lfs_telemetry.telemetry.setup_file import parse_setup, with_values
 from tests.telemetry.test_gearing import engine_lap
 from tests.test_setup_file import build_setup
@@ -172,37 +172,42 @@ def test_a_wheel_that_spins_alone_asks_for_more_differential_lock():
     assert told.symptom.key == sa.HARSH_THROTTLE and told.symptom.driver and told.change is None
 
 
-def test_gears_that_waste_the_engine_move_the_final_drive_by_what_the_power_curve_asks():
-    setup = parse_setup(build_setup())  # final drive 3.889
-    review = review_gearing([engine_lap(0.85)])
-    (shorter,) = sa.advise([engine_lap(0.85)], setup)
-    assert shorter.symptom.key == sa.GEARS_TOO_LONG and not shorter.symptom.driver
-    assert shorter.symptom.figures["final_scale"] == pytest.approx(review.best_scale)
-    assert shorter.symptom.figures["power_best_pct"] > shorter.symptom.figures["power_pct"]
-    change = shorter.change
-    assert (change.parameter, change.direction) == (sa.FINAL_DRIVE, 1)
-    assert change.target == pytest.approx(3.889 * review.best_scale, abs=0.006)
-    assert sa.apply_change(setup, change).final_drive == pytest.approx(change.target, abs=1e-3)
-
-    # A top gear that sits at the limit of the engine: a longer one.
-    (longer,) = sa.advise([engine_lap(1.12, top_ms=30.0, held_at_limit_s=10.0)], setup)
-    assert longer.symptom.key == sa.GEARS_TOO_SHORT
-    assert longer.change.direction == -1 and longer.change.target < 3.889
+def test_gears_that_waste_the_engine_are_moved_by_what_the_power_curve_asks():
+    setup = parse_setup(build_setup())  # gears 3.19, 2.115, 1.615, 1.415, 1.195, 1.1
+    lap = engine_lap(0.9)
+    review = review_gears([lap])
+    (advice,) = sa.advise([lap], setup)
+    assert advice.symptom.key == sa.GEARING and not advice.symptom.driver
+    assert advice.symptom.figures["power_best_pct"] > advice.symptom.figures["power_pct"]
+    change = advice.change
+    assert change.parameter == sa.GEAR_RATIOS and change.has_value
+    assert [gear.gear for gear in change.gears] == [1, 2, 3, 4]
+    for gear in change.gears:
+        assert gear.factor == pytest.approx(review.factors[gear.gear])
+        assert gear.current == pytest.approx(setup.gear_ratios[gear.gear - 1])
+        assert gear.target == pytest.approx(gear.current * gear.factor, abs=6e-4)
+    changed = sa.apply_change(setup, change)
+    assert changed.gears()[:4] == pytest.approx([gear.target for gear in change.gears], abs=1e-3)
+    assert changed.final_drive == setup.final_drive
+    assert changed.gears()[4:] == setup.gears()[4:], "the gears the lap did not use stay"
 
     # Gears that already keep the engine on tap are left alone.
-    best = engine_lap(0.85 * review.best_scale)
-    assert sa.advise([best], setup) == []
-    # Without the set-up: the way and the size.
-    (blind,) = sa.advise([engine_lap(0.85)])
-    assert blind.change.target is None
-    assert blind.change.step == pytest.approx(review.best_scale - 1.0)
+    assert sa.advise([engine_lap(0.9, factors=review.factors)], setup) == []
+    # Without the set-up: how much shorter or longer each gear, and nothing to make.
+    (blind,) = sa.advise([lap])
+    assert not blind.change.has_value
+    assert [gear.target for gear in blind.change.gears] == [None] * 4
+    assert blind.change.step == pytest.approx(max(abs(f - 1) for f in review.factors.values()))
+    with pytest.raises(ValueError):
+        sa.apply_change(setup, blind.change)
 
 
-def test_a_final_drive_past_what_the_file_holds_is_a_direction_only():
-    setup = with_values(parse_setup(build_setup()), final_drive=7.4)
-    (advice,) = sa.advise([engine_lap(0.85)], setup)
-    assert advice.symptom.key == sa.GEARS_TOO_LONG
-    assert advice.change.current == pytest.approx(7.4, abs=1e-3) and advice.change.target is None
+def test_a_gear_ratio_past_what_the_file_holds_is_not_made():
+    setup = with_values(parse_setup(build_setup()), gear_ratios={3: 7.4})
+    (advice,) = sa.advise([engine_lap(0.85)], setup)  # third gear wanted about 15 % shorter
+    third = next(gear for gear in advice.change.gears if gear.gear == 3)
+    assert third.current == pytest.approx(7.4, abs=1e-3) and third.target is None
+    assert not advice.change.has_value
 
 
 def test_a_symptom_counts_only_if_most_laps_show_it():
@@ -244,17 +249,23 @@ def test_everything_the_laps_show_is_advised_what_unsettles_the_car_most_first()
     assert [a.symptom.key for a in advice] == [
         sa.REAR_LOCKS_FIRST,
         sa.UNDERSTEER,
-        sa.GEARS_TOO_LONG,
+        sa.GEARING,
     ]
     assert [a.change.parameter for a in advice] == [
         sa.BRAKE_BALANCE,
         sa.FRONT_ANTI_ROLL,
-        sa.FINAL_DRIVE,
+        sa.GEAR_RATIOS,
     ]
     assert advice[0].symptom.severity == advice[1].symptom.severity == 1.0
-    # Less far past its threshold comes later, whatever it is.
-    mild = lap_with(brake=brake, wheel_RR_lockup=on(262, 267))  # an eighth of the braking
-    assert [a.symptom.key for a in sa.advise([mild])] == [sa.GEARS_TOO_LONG, sa.REAR_LOCKS_FIRST]
+    # Less far past its threshold comes later, whatever it is: a top gear that
+    # runs out weighs more than a rear wheel that locks for an eighth of the braking.
+    short = engine_lap(1.12, top_ms=30.0, held_at_limit_s=10.0)
+    size = len(short.enriched)
+    brake, locked = np.zeros(size), np.zeros(size)
+    brake[260:300] = 0.7
+    locked[262:267] = 1.0
+    short._enriched_cache = short._enriched_cache.assign(brake=brake, wheel_RR_lockup=locked)
+    assert [a.symptom.key for a in sa.advise([short])] == [sa.GEARING, sa.REAR_LOCKS_FIRST]
 
 
 # ---------------------------------------------------------------------------
@@ -406,9 +417,8 @@ def test_a_change_is_made_on_the_set_up_it_was_worked_out_for():
             sa.Change(sa.DIFF_POWER_LOCK, 1, 25.0, 35.0, "%", 10.0, "front"),
             lambda s: s.front.diff_power_lock_pct,
         ),
-        (sa.Change(sa.FINAL_DRIVE, -1, 3.889, 3.772, "", 0.03), lambda s: s.final_drive),
     ],
-    ids=["balance", "lock", "front bar", "rear bar", "rear diff", "front diff", "final drive"],
+    ids=["balance", "lock", "front bar", "rear bar", "rear diff", "front diff"],
 )
 def test_every_change_sets_its_own_value(change, read):
     changed = sa.apply_change(parse_setup(build_setup()), change)
