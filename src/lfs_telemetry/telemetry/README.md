@@ -73,6 +73,8 @@ print(round(float(longitudinal), 3), round(float(lateral), 3))  # 5.0 0.0
 | `tyre_state` | what each tyre is doing (gripping, locked, spinning, sliding sideways): one definition for the overlay's grip panel and for the channels of Studio |
 | `display` | how each channel is shown: the unit a driver reads (km/h, degrees, %, kN) and the rule of its axis (fixed range, centred on zero, from zero, one scale for the four wheels) |
 | `export_table` | numbers for a table somebody else reads: a channel in the unit shown with the digits it deserves, a lap as one row every few metres (mean of a line, any of a flag, last of a gear) and the delta to the reference lap at each position |
+| `lap_kpis` | a lap in a dozen numbers, in the units shown: top speed, shares of the lap at full throttle and on the brakes, peak g, seconds with a wheel locked, spinning or sliding (by axle), balance in the corners, suspension travel used, fuel burnt |
+| `corner_report` | what a lap did in each corner (speed in, lowest and out, where the brake went on and the throttle was floored, seconds locked, spinning or sliding, balance, time through it) and the lap cut into zones, corners and the stretches between them, whose times add up to the lap: where the time went |
 | `track/` | LFS track files and the track tables (see [section 11](#11-tracks)) |
 | `plot_axes` | which channel goes on which axis in the viewer scripts |
 | `dsp`, `heading`, `constants`, `session_naming` | small helpers |
