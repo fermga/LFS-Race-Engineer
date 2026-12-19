@@ -8,7 +8,9 @@ last few whole laps and exposes:
 * :attr:`FuelTracker.avg_burn_pct_per_lap` — mean fuel burnt per lap over
   the last ``window`` laps (``None`` until one whole lap has been seen);
 * :meth:`FuelTracker.laps_remaining` — the laps the fuel on board lasts at
-  that rate, as a fraction (``None`` while there is no estimate).
+  that rate, as a fraction (``None`` while there is no estimate);
+* :meth:`FuelTracker.margin_laps` — in a race over a number of laps, the
+  laps of fuel left over at the flag (negative: laps short).
 
 What counts as the burn of a lap is the fuel at one finish crossing minus
 the fuel at the next:
@@ -119,6 +121,25 @@ class FuelTracker:
         if burn is None or burn <= 0 or fuel_pct is None:
             return None
         return float(fuel_pct) / burn
+
+    def margin_laps(self, laps_to_go: float | None) -> float | None:
+        """Laps of fuel left over at the end of the race; negative: laps short.
+
+        ``laps_to_go`` counts from the last finish crossing, the lap in
+        progress included. It is reckoned with the fuel the car had at that
+        crossing, so it stays put along the lap instead of falling with
+        every metre and jumping back at the line.
+
+        ``None`` without a burn estimate, before the first crossing, and in
+        a lap in which fuel went in or the level jumped: the reading of the
+        line no longer says what is on board.
+        """
+        burn = self.avg_burn_pct_per_lap
+        if burn is None or burn <= 0 or laps_to_go is None:
+            return None
+        if self._reference_pct is None or self._lap_void:
+            return None
+        return self._reference_pct / burn - float(laps_to_go)
 
 
 __all__ = ["JUMP_STEP_PCT", "REFUEL_STEP_PCT", "FuelTracker"]

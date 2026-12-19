@@ -48,6 +48,9 @@ PUBLISH_INTERVAL_S = 0.1
 #: LFS stopped sending (the garage, a pause, an outside view). The values
 #: of the car are then left out of the snapshot instead of being frozen.
 SAMPLE_FRESH_S = 1.0
+#: Milliseconds of LFS's clock, after a finish crossing, during which the
+#: fuel margin of before it is kept.
+FUEL_MARGIN_HOLD_MS = 1000
 
 
 def _speed_ms(sample: TelemetrySample) -> float | None:
@@ -115,6 +118,11 @@ class LiveFeed:
         # Where each car was at the last snapshot, for the standings of a
         # race while a car is between the finish node and the timing line.
         self._seam = live_publisher.FinishLineSeam()
+        # The fuel margin of a race, and LFS's clock until which the one
+        # shown is kept: the lap is cut by the track ruler a moment before
+        # InSim counts it, and in between there is one lap too many to go.
+        self._fuel_margin: float | None = None
+        self._fuel_margin_hold_ms: int | None = None
         # What each tyre did since the last snapshot: [locked, spun, slid,
         # highest slip fraction]. A snapshot shows one sample in ten, and a
         # lock-up can be shorter than the tenth of a second between two.
@@ -227,8 +235,11 @@ class LiveFeed:
         """
         if lap.ends == NEW_STINT:
             self.fuel.reset()
+            self._fuel_margin = None
+            self._fuel_margin_hold_ms = None
         elif lap.ended_at_line and sample is not None:
             self.fuel.observe_lap(_fuel_pct(sample), complete=lap.complete)
+            self._fuel_margin_hold_ms = int(sample.time_ms) + FUEL_MARGIN_HOLD_MS
 
     def on_lap_sealed(self, lap: LapRecord) -> None:
         """``lap`` is final: it is the new reference if it is the best so far.
@@ -358,12 +369,23 @@ class LiveFeed:
             predicted_lap_ms=predicted_ms,
             spb_ms=spb_ms,
             fuel_laps_remaining=self.fuel.laps_remaining(fuel_pct),
+            fuel_margin_laps=self._fuel_margin_now(sample, ctx),
             speed_delta_ms_vs_best=speed_delta,
             node_to_s_m=self._node_to_s_m,
             track_length_m=self._track_length_m,
             seam=self._seam,
             **values,
         )
+
+    def _fuel_margin_now(self, sample: TelemetrySample, ctx: RaceContext | None) -> float | None:
+        """Laps of fuel over at the flag; ``None`` when it does not apply."""
+        hold = self._fuel_margin_hold_ms
+        if hold is not None and 0 <= hold - int(sample.time_ms) <= FUEL_MARGIN_HOLD_MS:
+            return self._fuel_margin  # just past the line: InSim may not have counted the lap
+        self._fuel_margin_hold_ms = None
+        plid = ctx.view_player_id if ctx is not None else None
+        self._fuel_margin = self.fuel.margin_laps(live_publisher.race_laps_to_go(ctx, plid))
+        return self._fuel_margin
 
     def _refresh_track(self, track: str | None) -> None:
         """Load the node distances of ``track`` the first time it is seen."""

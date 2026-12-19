@@ -61,6 +61,7 @@ READERS: dict[str, tuple[str, ...]] = {
     "view_speed_kmh": ("speed", "pit_limiter", "grip", DASHBOARD),
     "view_fuel_pct": ("fuel_pct", DASHBOARD),
     "fuel_laps_remaining": ("fuel_laps", DASHBOARD),
+    "fuel_margin_laps": ("fuel_laps", DASHBOARD),
     "view_accel_lat_ms2": ("gmeter",),
     "view_accel_lon_ms2": ("gmeter",),
     "view_pit_limiter": ("pit_limiter",),

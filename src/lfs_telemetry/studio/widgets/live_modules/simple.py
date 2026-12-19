@@ -9,6 +9,7 @@ from PySide6.QtGui import (
 from ...i18n import tr_noop
 from .._format import (
     format_fuel_laps,
+    format_fuel_margin,
     format_fuel_pct,
     format_speed_kmh,
     fuel_laps_level,
@@ -40,8 +41,16 @@ class FuelLapsRemainingWindow(_LabeledValueWindow):
     def _value_text(self) -> str:
         return format_fuel_laps(self._snap.get("fuel_laps_remaining"))
 
+    def _note_text(self) -> str:
+        # In a race over a number of laps: the laps of fuel over at the flag.
+        return format_fuel_margin(self._snap.get("fuel_margin_laps"))
+
     def _value_color(self) -> QColor:
-        return level_color(fuel_laps_level(self._snap.get("fuel_laps_remaining")))
+        return level_color(
+            fuel_laps_level(
+                self._snap.get("fuel_laps_remaining"), self._snap.get("fuel_margin_laps")
+            )
+        )
 
 
 class SpeedWindow(_LabeledValueWindow):

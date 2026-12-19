@@ -39,6 +39,7 @@ from ._format import (
     NO_VALUE,
     format_clock_ms,
     format_fuel_laps,
+    format_fuel_margin,
     format_fuel_pct,
     format_gap_meters,
     format_gear,
@@ -503,7 +504,12 @@ class RaceDashboardDock(QWidget):
         fpct = snap.get("view_fuel_pct")
         self._w_fuel_pct.set_value(format_fuel_pct(fpct), _level_colour(fuel_pct_level(fpct)))
         flaps = snap.get("fuel_laps_remaining")
-        self._w_fuel_laps.set_value(format_fuel_laps(flaps), _level_colour(fuel_laps_level(flaps)))
+        margin = snap.get("fuel_margin_laps")
+        over = format_fuel_margin(margin)
+        self._w_fuel_laps.set_value(
+            f"{format_fuel_laps(flaps)} ({over})" if over else format_fuel_laps(flaps),
+            _level_colour(fuel_laps_level(flaps, margin)),
+        )
 
         speed = format_speed_kmh(snap.get("view_speed_kmh"))
         self._w_speed.set_value(speed if speed == NO_VALUE else f"{speed} km/h")

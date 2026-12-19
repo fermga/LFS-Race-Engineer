@@ -6,6 +6,8 @@ import json
 import math
 from pathlib import Path
 
+import pytest
+
 from lfs_telemetry.telemetry import live_publisher
 from lfs_telemetry.telemetry.live_publisher import (
     FinishLineSeam,
@@ -17,6 +19,7 @@ from lfs_telemetry.telemetry.live_publisher import (
 )
 from lfs_telemetry.telemetry.protocol.insim import RaceContext
 from lfs_telemetry.telemetry.protocol.packets import CompCar, InSimMCI
+from tests._capture_sim import new_context
 
 
 def _car(
@@ -334,3 +337,34 @@ def test_module_exposes_expected_public_api() -> None:
         "write_snapshot_atomic",
     ):
         assert hasattr(live_publisher, name), name
+
+
+def test_laps_to_go_of_a_race_over_a_number_of_laps():
+    ctx = new_context()  # a race of 5 laps, car 1 viewed
+    assert live_publisher.race_laps_to_go(ctx, 1) == 5
+    ctx.lap_count[1] = 2
+    assert live_publisher.race_laps_to_go(ctx, 1) == 3
+    assert live_publisher.race_laps_to_go(ctx, 7) == 5  # another car, no lap yet
+    ctx.lap_count[1] = 5
+    assert live_publisher.race_laps_to_go(ctx, 1) is None  # it has finished
+    assert live_publisher.race_laps_to_go(ctx, None) is None
+    assert live_publisher.race_laps_to_go(None, 1) is None
+
+
+@pytest.mark.parametrize(
+    ("race_in_progress", "race_laps", "to_go"),
+    [
+        (1, 3, 3),
+        (1, 100, 100),  # LFS's code for 100 laps
+        (1, 110, 200),  # and for 200
+        (1, 191, None),  # a race of one hour: no number of laps to go
+        (1, 0, None),  # practice
+        (2, 5, None),  # qualifying
+        (0, 5, None),  # no race in progress
+    ],
+)
+def test_laps_to_go_only_in_a_race_by_laps(race_in_progress, race_laps, to_go):
+    ctx = new_context()
+    ctx.race_in_progress = race_in_progress
+    ctx.race_laps = race_laps
+    assert live_publisher.race_laps_to_go(ctx, 1) == to_go

@@ -148,3 +148,32 @@ def test_laps_remaining_zero_burn_safe():
     ft.observe_lap(50.0)  # zero burn → not added
     assert ft.avg_burn_pct_per_lap is None
     assert ft.laps_remaining(50.0) is None
+
+
+def test_the_margin_of_a_race_is_reckoned_from_the_last_crossing():
+    ft = FuelTracker()
+    assert ft.margin_laps(3) is None  # nothing is known yet
+    ft.observe_lap(50.0)  # the first crossing
+    assert ft.margin_laps(3) is None  # no burn of a whole lap yet
+    ft.observe_fuel(49.0)
+    ft.observe_lap(48.0)  # 2 % a lap, 48 % on board: fuel for 24 laps
+    assert ft.margin_laps(4) == pytest.approx(20.0)
+    assert ft.margin_laps(30) == pytest.approx(-6.0)  # six laps short
+    assert ft.margin_laps(None) is None  # not a race over a number of laps
+
+    # Along the lap the fuel falls and the laps to go do not: the margin
+    # stays where it was at the line instead of sinking and jumping back.
+    ft.observe_fuel(47.2)
+    assert ft.laps_remaining(47.2) == pytest.approx(23.6)
+    assert ft.margin_laps(4) == pytest.approx(20.0)
+
+
+def test_no_margin_in_a_lap_in_which_fuel_went_in():
+    ft = FuelTracker()
+    ft.observe_lap(50.0)
+    ft.observe_lap(48.0)
+    ft.observe_fuel(47.0)
+    ft.observe_fuel(80.0)  # a pit stop: the reading of the line is of another tank
+    assert ft.margin_laps(10) is None
+    ft.observe_lap(79.0)
+    assert ft.margin_laps(10) == pytest.approx(79.0 / 2.0 - 10)

@@ -10,6 +10,7 @@ import math
 import pytest
 
 from lfs_telemetry.capture import CaptureOptions, CaptureSession, LiveFeed, StatusReporter, Verdict
+from lfs_telemetry.telemetry.lap_slicer import FINISH, LapRecord
 from tests._capture_sim import Drive, feed, is_spx, make_sample, new_context
 from tests._fake_insim import is_lap, is_mci, is_npl, is_sta
 
@@ -408,6 +409,48 @@ def test_the_window_of_the_tyres_is_dropped_when_the_samples_stop(tmp_path):
     snap = feed_.snapshot(rolling, ctx, armed=True, samples_count=2, now=60.0)
 
     assert not any(tyre["lock"] for tyre in snap["tyres"])
+
+
+def _lap_ended_at_the_line(index: int = 1) -> LapRecord:
+    return LapRecord(
+        index=index, start_row=0, begins=FINISH, end_row=100, ends=FINISH, complete=True
+    )
+
+
+def test_the_fuel_margin_of_a_race_and_its_moment_of_doubt_at_the_line(tmp_path):
+    """The lap is cut by the track ruler a moment before InSim counts it.
+
+    In between there is one lap too many to go: without care the margin
+    showed one lap less, in red, at every finish crossing.
+    """
+    feed_ = LiveFeed(tmp_path / "live.json", StatusReporter(io.StringIO()))
+    ctx = new_context()  # a race of 5 laps
+    feed_.on_lap_closed(_lap_ended_at_the_line(0), make_sample(10_000, ctx=ctx, fuel=0.20))
+    ctx.lap_count[1] = 1
+    feed_.on_lap_closed(_lap_ended_at_the_line(1), make_sample(100_000, ctx=ctx, fuel=0.18))
+    ctx.lap_count[1] = 2  # 2 % a lap, 18 % on board, three laps to go: six laps over
+
+    def margin(time_ms: int, fuel: float) -> float | None:
+        sample = make_sample(time_ms, ctx=ctx, fuel=fuel)
+        return feed_.snapshot(sample, ctx, armed=True, samples_count=1, now=time_ms / 1000.0)[
+            "fuel_margin_laps"
+        ]
+
+    assert margin(150_000, 0.17) == pytest.approx(6.0)
+
+    # The next crossing: the ruler cuts the lap, InSim has not counted it yet.
+    feed_.on_lap_closed(_lap_ended_at_the_line(2), make_sample(190_000, ctx=ctx, fuel=0.16))
+    assert margin(190_050, 0.16) == pytest.approx(6.0), "the margin of before the line is kept"
+    ctx.lap_count[1] = 3  # the IS_LAP arrives
+    assert margin(190_200, 0.16) == pytest.approx(6.0)
+    assert margin(191_100, 0.16) == pytest.approx(6.0), "16 % on board, two laps to go"
+
+    # Fewer laps than the tank holds: no warning in the snapshot's margin.
+    ctx.race_laps = 20
+    assert margin(192_000, 0.16) == pytest.approx(8.0 - 17.0)
+    # Not a race over a number of laps: no margin at all.
+    ctx.race_in_progress = 2
+    assert margin(193_000, 0.16) is None
 
 
 def test_the_lap_clock_starts_when_the_car_is_armed(tmp_path):

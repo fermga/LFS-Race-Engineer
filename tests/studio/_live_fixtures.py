@@ -143,6 +143,7 @@ _REAL: dict[str, Any] = {
     "predicted_lap_ms": 55164,
     "spb_ms": None,
     "fuel_laps_remaining": 38.3,
+    "fuel_margin_laps": None,
     "fuel_burn_pct_per_lap": 1.235,
     "ghost_node": 53,
     "view_pit_limiter": False,

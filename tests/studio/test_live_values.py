@@ -128,6 +128,39 @@ def test_fuel_levels(pct, laps, pct_level, laps_level):
     assert fmt.fuel_laps_level(laps) == laps_level
 
 
+@pytest.mark.parametrize(
+    ("laps", "margin", "level", "text"),
+    [
+        # A race of three laps with fuel for them: 1.5 laps left was a warning.
+        (1.5, 0.5, fmt.LEVEL_OK, "+0.5"),
+        (1.5, 0.2, fmt.LEVEL_LOW, "+0.2"),
+        (38.3, -1.7, fmt.LEVEL_CRITICAL, "-1.7"),  # a full tank that does not reach the flag
+        (1.5, None, fmt.LEVEL_LOW, ""),  # no race distance: by the laps left, as before
+        (None, 2.0, None, "+2.0"),
+    ],
+)
+def test_the_fuel_warning_of_a_race_goes_by_the_margin_at_the_flag(laps, margin, level, text):
+    assert fmt.fuel_laps_level(laps, margin) == level
+    assert fmt.format_fuel_margin(margin) == text
+
+
+def test_the_fuel_window_and_the_dashboard_show_the_margin(source, dashboard):
+    laps = show(lm.FuelLapsRemainingWindow(source))
+    try:
+        snap = real_snapshot(fuel_laps_remaining=2.9, fuel_margin_laps=-0.4)
+        source.feed(snap)
+        _show(dashboard, snap)
+        text, rgba, note = laps._build_view()
+        assert (text, note) == ("2.9", "-0.4")
+        assert rgba == level_color(fmt.LEVEL_CRITICAL).rgba()
+        assert _tile(dashboard._w_fuel_laps) == "2.9 (-0.4)"
+
+        source.feed(real_snapshot())  # no race distance: no note
+        assert laps._build_view()[2] == ""
+    finally:
+        dispose(laps)
+
+
 # ---------------------------------------------------------------------------
 # Gear, lap and position: the overlay and the dashboard agree
 # ---------------------------------------------------------------------------

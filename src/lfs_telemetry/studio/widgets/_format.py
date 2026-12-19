@@ -25,6 +25,7 @@ __all__ = [
     "EMDASH",
     "FUEL_LAPS_CRITICAL",
     "FUEL_LAPS_LOW",
+    "FUEL_MARGIN_LOW",
     "FUEL_PCT_CRITICAL",
     "FUEL_PCT_LOW",
     "LEVEL_CRITICAL",
@@ -34,6 +35,7 @@ __all__ = [
     "format_clock_ms",
     "format_finite",
     "format_fuel_laps",
+    "format_fuel_margin",
     "format_fuel_pct",
     "format_gap_meters",
     "format_gap_seconds",
@@ -158,6 +160,9 @@ def format_gap_meters(m: float | None, fallback: str = EMDASH) -> str:
 #: tank does not reach the end of the lap in progress.
 FUEL_LAPS_LOW = 2.0
 FUEL_LAPS_CRITICAL = 1.0
+#: In a race over a number of laps the warning goes by the laps of fuel
+#: left over at the flag: "low" below this margin, "critical" below none.
+FUEL_MARGIN_LOW = 0.5
 #: The same warnings when no consumption is known yet (percent of the tank).
 FUEL_PCT_LOW = 15.0
 FUEL_PCT_CRITICAL = 5.0
@@ -279,6 +284,25 @@ def fuel_pct_level(pct: object) -> str | None:
     return _level(pct, FUEL_PCT_LOW, FUEL_PCT_CRITICAL)
 
 
-def fuel_laps_level(laps: object) -> str | None:
-    """The same three levels for the laps of fuel left."""
-    return _level(laps, FUEL_LAPS_LOW, FUEL_LAPS_CRITICAL)
+def fuel_laps_level(laps: object, margin: object = None) -> str | None:
+    """The same three levels for the laps of fuel left.
+
+    With ``margin`` (laps of fuel over at the end of the race, negative when
+    short) the level goes by it: a tank that reaches the flag is no cause
+    for alarm, however few laps it holds, and one that does not is, however
+    many.
+    """
+    over = _as_float(margin)
+    if over is None or _as_float(laps) is None:
+        return _level(laps, FUEL_LAPS_LOW, FUEL_LAPS_CRITICAL)
+    if over < 0.0:
+        return LEVEL_CRITICAL
+    return LEVEL_LOW if over < FUEL_MARGIN_LOW else LEVEL_OK
+
+
+def format_fuel_margin(margin: object, fallback: str = "") -> str:
+    """Laps of fuel over at the flag, with its sign: ``+0.9``, ``-0.4``."""
+    over = _as_float(margin)
+    if over is None:
+        return fallback
+    return f"{over:+.1f}"

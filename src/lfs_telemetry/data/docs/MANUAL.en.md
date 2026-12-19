@@ -411,7 +411,7 @@ modules you want.
 | **RPM bar** | the revs, as a bar |
 | **Speed (km/h)** | the speed |
 | **Fuel %** | fuel left |
-| **Fuel laps remaining** | laps the fuel lasts at the consumption of the laps driven |
+| **Fuel laps remaining** | laps the fuel lasts at the consumption of the laps driven. In a race over a number of laps, also how many laps of fuel are left over at the flag (`+0.9`) or missing (`-0.4`), and the colour goes by that |
 | **Flags (BLUE / YELLOW)** | blue and yellow flags |
 | **Pit limiter (flashing + speed delta)** | a flashing band while the pit limiter is on, and your speed against the limit |
 

@@ -16,6 +16,11 @@ Found and measured in the first sessions against a running LFS (0.8D).
 
 ### Changed
 
+- **Fuel laps remaining**, in the overlay and in the race dashboard, shows
+  in a race over a number of laps how many laps of fuel are left over at
+  the flag, or missing, and its colour goes by that. It used to turn
+  yellow with two laps of fuel and red with one, also in a race of three
+  laps started with the fuel for three.
 - The grip panel of the overlay is rebuilt on what LFS says of each tyre:
   the share of its contact patch that slides. Measured on real laps, that
   share reaches 1 exactly where the tyre gives all it has (8 to 10 degrees

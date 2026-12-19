@@ -576,11 +576,15 @@ class _LabeledValueWindow(_LiveModuleWindow):
     def _value_color(self) -> QColor:
         return QColor(235, 235, 245)
 
-    def _build_view(self) -> tuple[str, int]:
-        return (self._value_text(), self._value_color().rgba())
+    def _note_text(self) -> str:
+        """A short second value, shown small beside the label; empty for none."""
+        return ""
 
-    def _paint_content(self, p: QPainter, view: tuple[str, int]) -> None:
-        text, rgba = view
+    def _build_view(self) -> tuple[str, int, str]:
+        return (self._value_text(), self._value_color().rgba(), self._note_text())
+
+    def _paint_content(self, p: QPainter, view: tuple[str, int, str]) -> None:
+        text, rgba, note = view
         p.setPen(QPen(QColor(150, 150, 160)))
         p.setFont(self._font(11, QFont.Weight.Normal))
         p.drawText(
@@ -589,6 +593,13 @@ class _LabeledValueWindow(_LiveModuleWindow):
             tr(self.LABEL),
         )
         p.setPen(QPen(QColor.fromRgba(rgba)))
+        if note:
+            p.setFont(self._font(11, QFont.Weight.Bold))
+            p.drawText(
+                QRectF(8, 4, self.width() - 16, self.height() * 0.30),
+                int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
+                note,
+            )
         p.setFont(
             QFont(
                 "Consolas",

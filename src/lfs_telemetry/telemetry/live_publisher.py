@@ -43,7 +43,7 @@ from typing import Any
 from .constants import SPEED_MS_TO_KMH
 from .lap_averages import compute_lap_averages
 from .protocol.insim import RaceContext
-from .protocol.packets import CompCar
+from .protocol.packets import CompCar, race_laps_kind
 from .track.loader import node_distance_m
 from .traffic import _build_snapshot
 
@@ -492,6 +492,23 @@ def _fill_view_car(
     snap["cars"] = [c.to_dict() for c in build_radar_cars(view, cars)]
 
 
+def race_laps_to_go(ctx: RaceContext | None, plid: int | None) -> int | None:
+    """Laps car ``plid`` still has to complete, the one in progress included.
+
+    ``None`` when the session is not a race over a number of laps (practice,
+    qualifying, a race by the hour), and once the car has done them all.
+    """
+    if ctx is None or plid is None or ctx.race_laps is None:
+        return None
+    if int(ctx.race_in_progress or 0) != 1:
+        return None
+    kind, total = race_laps_kind(ctx.race_laps)
+    if kind != "laps" or total is None:
+        return None
+    left = total - int(ctx.lap_count.get(plid, 0))
+    return left if left > 0 else None
+
+
 def _fill_race_state(
     snap: dict[str, Any],
     ctx: RaceContext,
@@ -542,6 +559,7 @@ def build_snapshot(
     predicted_lap_ms: int | None = None,
     spb_ms: int | None = None,
     fuel_laps_remaining: float | None = None,
+    fuel_margin_laps: float | None = None,
     last_sample_pit_limiter: bool | None = None,
     speed_delta_ms_vs_best: float | None = None,
     node_to_s_m: list[float] | None = None,
@@ -605,6 +623,8 @@ def build_snapshot(
         "predicted_lap_ms": int(predicted_lap_ms) if predicted_lap_ms is not None else None,
         "spb_ms": int(spb_ms) if spb_ms is not None else None,
         "fuel_laps_remaining": _rounded(fuel_laps_remaining, 2),
+        # Laps of fuel over at the flag, in a race over a number of laps.
+        "fuel_margin_laps": _rounded(fuel_margin_laps, 2),
         "view_pit_limiter": (
             bool(last_sample_pit_limiter) if last_sample_pit_limiter is not None else None
         ),

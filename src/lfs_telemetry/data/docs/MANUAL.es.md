@@ -446,7 +446,7 @@ los módulos que quieras.
 | **Barra de RPM** | las revoluciones, en una barra |
 | **Velocidad (km/h)** | la velocidad |
 | **Combustible %** | el combustible que queda |
-| **Vueltas de combustible restantes** | las vueltas que dura el combustible con el consumo de las vueltas ya dadas |
+| **Vueltas de combustible restantes** | las vueltas que dura el combustible con el consumo de las vueltas ya dadas. En una carrera a un número de vueltas, también cuántas vueltas de combustible sobran en la bandera (`+0.9`) o faltan (`-0.4`), y el color va por eso |
 | **Banderas (AZUL / AMARILLA)** | banderas azul y amarilla |
 | **Limitador de boxes (parpadeo + delta de velocidad)** | una banda que parpadea mientras el limitador de boxes está activado, y tu velocidad frente al límite |
 
