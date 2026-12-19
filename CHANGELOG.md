@@ -9,6 +9,20 @@ Found and measured in the first sessions against a running LFS (0.8D).
 
 ### Added
 
+- **Pages that answer a question.** The first five tabs of Studio each
+  ask what a driver asks of his laps and answer it with them: *Tyres*
+  (are the tyres working inside their grip?), *Handling balance* (does
+  the car understeer or oversteer, and where?), *Brakes* (do I brake
+  late, hard and without locking?), *Suspension* (does it work inside
+  its travel?) and *Engine* (do I use the engine and the gearbox well?).
+  A page opens with a row of figures of the lap (top speed, share of the
+  lap at full throttle, seconds with a wheel locked, spinning or
+  sliding by axle, balance in the corners, travel used…), each with the
+  figure of the reference lap under it; then the delta to the reference
+  lap, once; then the graphs, each with one line on how to read it. The
+  four wheels of a quantity are four graphs placed like the wheels of
+  the car, on one scale. The tab where the charts are arranged by hand
+  is still there, after them, as *Workbook* (it was *Telemetry*).
 - **The capture bar.** Under the menus, visible from every tab: one
   button starts and stops a capture, and a light tells whether LFS is
   running (grey when it is not), whether InSim is open (amber, with the

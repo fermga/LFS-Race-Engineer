@@ -103,8 +103,11 @@ su `cfg.txt` la dirección de este en `OutSim IP` y `OutGauge IP`.
 - La barra de captura, bajo los menús, está siempre a la vista: el botón
   que inicia y detiene una captura y una luz que indica si LFS está
   abierto y conectado (sección 9).
-- Las cinco pestañas del centro están siempre ahí: **Telemetría**,
-  **Amortiguadores**, **Sectores**, **Stint** y **Overlay**.
+- Las pestañas del centro están siempre ahí. Las cinco primeras
+  responden cada una a una pregunta sobre las vueltas que seleccionas:
+  **Neumáticos**, **Balance**, **Frenos**, **Suspensión** y **Motor**.
+  Después vienen **Amortiguadores**, **Sectores**, **Stint**, el **Libro
+  de trabajo**, donde organizas las gráficas a tu gusto, y **Overlay**.
 - Los cinco paneles que las rodean se pueden arrastrar a otro lado,
   soltar como ventanas aparte o cerrar. **Mapa del circuito** y
   **Altimetría** comparten un mismo hueco, igual que **Canales** y
@@ -174,22 +177,56 @@ de trabajo y de sus subcarpetas.
   captura las vueltas aparecen solas a medida que se escriben.
 
 La primera vuelta de la selección es la vuelta de referencia: aquella
-con la que se comparan las demás. La pestaña Telemetría la señala con
-**(ref)** en su leyenda.
+con la que se comparan las demás. La leyenda de las vueltas la señala
+con **(ref)**.
 
 Un archivo de sesión se abre igual que una vuelta y muestra la tanda
 entera, pero no entra en las medias, las tendencias ni la mejor vuelta
 teórica. Tampoco entran las vueltas parciales ni las que empezaron en la
 parrilla.
 
-## 5. La pestaña Telemetría
+## 5. Las páginas por preguntas y la pestaña Libro de trabajo
 
-La pestaña Telemetría muestra gráficas que organizas a tu gusto, en tres
-niveles:
+Las cinco primeras pestañas responden cada una a una pregunta, con las
+vueltas seleccionadas en el panel **Capturas**:
+
+| Pestaña | La pregunta | Qué muestra |
+|---|---|---|
+| **Neumáticos** | ¿Trabajan los neumáticos dentro de su agarre? | El agarre que usa cada neumático, dónde ha bloqueado, patinado o deslizado una rueda, temperaturas y cargas |
+| **Balance** | ¿El coche subvira o sobrevira, y dónde? | Deslizamiento delantero frente al trasero, lo que gira el coche frente a lo que pide la dirección, la deriva y el diagrama G-G |
+| **Frenos** | ¿Freno tarde, fuerte y sin bloquear? | Velocidad, pedal, deceleración, ruedas bloqueadas, la parte de la frenada que hace el tren delantero y la potencia de frenada |
+| **Suspensión** | ¿Trabaja la suspensión dentro de su recorrido? | Recorrido y velocidad de amortiguador de cada rueda, balanceo y cabeceo, caída respecto al asfalto |
+| **Motor** | ¿Aprovecho bien el motor y el cambio? | Velocidad, régimen, marcha, acelerador y patinaje |
+
+Una página se lee de arriba abajo:
+
+- La pregunta. A su derecha, la vuelta que describen las cifras (la
+  primera que se compara con la de referencia, salvo que elijas otra),
+  el **Eje X** y **Restablecer zoom**.
+- Una fila de cifras de esa vuelta: velocidad punta, segundos con una
+  rueda bloqueada, parte de la vuelta a fondo y otras por el estilo.
+  Debajo de cada una, en pequeño, la misma cifra de la vuelta de
+  referencia.
+- La leyenda de las vueltas y, con dos vueltas o más y el eje X por
+  distancia, la diferencia con la vuelta de referencia, una sola vez.
+- Las gráficas, cada una con su título y una línea sobre cómo leerla.
+  Las cuatro ruedas de una magnitud son cuatro gráficas pequeñas
+  colocadas como las ruedas del coche visto desde arriba: delantera
+  izquierda y delantera derecha arriba, trasera izquierda y trasera
+  derecha abajo, las cuatro con la misma escala. Un canal de sí o no
+  (una rueda bloqueada) es una franja con un carril por vuelta.
+
+Todas las gráficas de una página se acercan y se desplazan a la vez, y
+el cursor es el mismo del mapa y de las demás pestañas. Lo que dice la
+sección 5.4 sobre unidades, escalas y colores vale también aquí.
+
+La pestaña **Libro de trabajo** es para elegir tú los canales. Muestra
+gráficas que organizas a tu gusto, en tres niveles:
 
 - Un *libro de trabajo* es un conjunto de páginas. Solo hay uno abierto
   cada vez.
-- Una *hoja* es una página: una pestaña dentro de la pestaña Telemetría.
+- Una *hoja* es una página: una pestaña dentro de la pestaña Libro de
+  trabajo.
 - Una *tarjeta* es una gráfica de la página. Una página es una columna
   de tarjetas.
 
@@ -865,8 +902,11 @@ Adjúntalo cuando informes de un problema.
 3. Pulsa **● CAPTURAR**, da tus vueltas y pulsa **■ DETENER**.
 4. En **Capturas**, haz clic primero en tu mejor vuelta y añade las que
    quieras comparar con <kbd>Ctrl</kbd> y un clic.
-5. En **Telemetría**, parte de una plantilla, marca los canales que te
-   interesen y guarda el libro con un nombre tuyo.
+5. Recorre **Neumáticos**, **Balance**, **Frenos**, **Suspensión** y
+   **Motor**: cada una responde a su pregunta con las vueltas que has
+   elegido. Para lo demás, en **Libro de trabajo**, parte de una
+   plantilla, marca los canales que te interesen y guarda el libro con
+   un nombre tuyo.
 6. Mira **Sectores** para ver dónde está el tiempo y **Stint** para ver
    cómo ha evolucionado la tanda.
 7. Para una carrera sin grabar, marca **Solo overlay (sin grabar CSV)**

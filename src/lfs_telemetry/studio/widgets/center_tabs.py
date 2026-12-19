@@ -1,8 +1,13 @@
-"""Central tab widget: Telemetry, Dampers, Sectors, Stint, Overlay.
+"""Central tab widget: the question pages, Dampers, Sectors, Stint, Workbook, Overlay.
 
 Each tab is a self-contained ``QWidget`` that subscribes to the shared
 :class:`SignalBus`; switching tabs has no side effects on lap loading or
-signal routing. The Telemetry tab is the :class:`WorkbookTab`.
+signal routing.
+
+The first tabs answer one question each (:mod:`.question_pages`): they
+are what a driver opens. The Workbook tab (:class:`WorkbookTab`) is the
+free canvas for whoever wants to choose the channels: it comes after
+them. The Overlay tab is not about recorded laps and stays last.
 """
 
 from __future__ import annotations
@@ -12,9 +17,12 @@ from PySide6.QtWidgets import QTabWidget, QWidget
 from ...app.capture_runner import CaptureRunner
 from ..i18n import tr
 from ..models import LapLoader
+from ..models.lap_set import LapSet
 from ..signals import SignalBus
 from .dampers_tab import DampersTab
 from .live_tab import LiveTab
+from .question_page import QuestionPage
+from .question_pages import PAGES
 from .sectors_tab import SectorsTab
 from .stint_tab import StintTab
 from .workbook_tab import WorkbookTab
@@ -40,10 +48,17 @@ class CenterTabs(QTabWidget):
         self.sectors = SectorsTab(loader, signals, self)
         self.dampers = DampersTab(loader, signals, self)
         self.live = LiveTab(runner, signals, self)
-        self.addTab(self.charts, tr("Telemetry"))
+        # The laps of the selection, loaded once for all the question pages.
+        self.lap_set = LapSet(loader, signals, self)
+        self.pages: dict[str, QuestionPage] = {}
+        for spec in PAGES:
+            page = QuestionPage(spec, self.lap_set, signals, self)
+            self.pages[spec.key] = page
+            self.addTab(page, tr(spec.title))
         self.addTab(self.dampers, tr("Dampers"))
         self.addTab(self.sectors, tr("Sectors"))
         self.addTab(self.stint, tr("Stint"))
+        self.addTab(self.charts, tr("Workbook"))
         self.addTab(self.live, tr("Overlay"))
         self.setDocumentMode(True)
         self.setMovable(False)

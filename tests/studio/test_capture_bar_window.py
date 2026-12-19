@@ -100,11 +100,14 @@ def _top(win: MainWindow, widget) -> int:
 
 def test_there_is_no_capture_tab_any_more(window):
     tabs = window.centralWidget()
-    assert [tabs.tabText(i) for i in range(tabs.count())] == [
-        tr("Telemetry"),
+    titles = [tabs.tabText(i) for i in range(tabs.count())]
+    assert tr("Capture") not in titles
+    # The question pages, the tabs of one subject, the free workbook, the overlay.
+    assert titles[-5:] == [
         tr("Dampers"),
         tr("Sectors"),
         tr("Stint"),
+        tr("Workbook"),
         tr("Overlay"),
     ]
 

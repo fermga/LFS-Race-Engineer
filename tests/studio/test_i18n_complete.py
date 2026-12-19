@@ -66,6 +66,15 @@ _DYNAMIC_TR = {
     ("widgets/workbook_tab.py", "tr(name)"): (
         "names of the built-in templates: workbooks.py builds them with tr()"
     ),
+    ("widgets/center_tabs.py", "tr(spec.title)"): "PageSpec.title in question_pages.py, tr_noop",
+    ("widgets/question_page.py", "tr(spec.question)"): (
+        "PageSpec.question in question_pages.py, tr_noop"
+    ),
+    ("widgets/question_page.py", "tr(tile.title)"): "Tile.title in question_pages.py, tr_noop",
+    ("widgets/question_page.py", "tr(section.title)"): (
+        "Section.title in question_pages.py, tr_noop"
+    ),
+    ("widgets/question_page.py", "tr(section.how)"): "Section.how in question_pages.py, tr_noop",
 }
 
 #: Qt (and pyqtgraph) calls that put text on screen, with the positions

@@ -100,8 +100,11 @@ in its `cfg.txt` to the address of this one.
 - The capture bar, under the menus, is always on show: the button that
   starts and stops a capture, and a light that tells whether LFS is
   running and connected (section 9).
-- The five tabs in the centre are always there: **Telemetry**,
-  **Dampers**, **Sectors**, **Stint** and **Overlay**.
+- The tabs in the centre are always there. The first five answer one
+  question each about the laps you select: **Tyres**, **Handling
+  balance**, **Brakes**, **Suspension** and **Engine**. After them come
+  **Dampers**, **Sectors**, **Stint**, the **Workbook**, where you
+  arrange the charts yourself, and **Overlay**.
 - The five panels around them can be dragged to another side, floated
   as separate windows or closed. **Track map** and **Elevation** share
   one place, and so do **Channels** and **Race dashboard**: click the
@@ -166,18 +169,50 @@ its subfolders.
   the laps appear by themselves as they are written.
 
 The first lap of the selection is the reference lap: the one the others
-are compared with. The Telemetry tab marks it **(ref)** in its legend.
+are compared with. The legend of the laps marks it **(ref)**.
 
 A session file can be opened like a lap and shows the whole run, but it
 is left out of averages, trends and the theoretical best. So are partial
 laps and laps started on the grid.
 
-## 5. The Telemetry tab
+## 5. The question pages and the Workbook tab
 
-The Telemetry tab shows charts you arrange yourself, in three levels:
+The first five tabs answer one question each, with the laps selected in
+the **Captures** panel:
+
+| Tab | The question | What it shows |
+|---|---|---|
+| **Tyres** | Are the tyres working inside their grip? | The grip each tyre uses, where a wheel locked, spun or slid, temperatures and loads |
+| **Handling balance** | Does the car understeer or oversteer, and where? | Front against rear slip, what the car rotates against what the steering asks, sideslip and the G-G diagram |
+| **Brakes** | Do I brake late, hard and without locking? | Speed, pedal, deceleration, locked wheels, the front share of the braking and brake power |
+| **Suspension** | Does the suspension work inside its travel? | Travel and damper speed of each wheel, roll and pitch, camber to the road |
+| **Engine** | Do I use the engine and the gearbox well? | Speed, revs, gear, throttle and wheelspin |
+
+A page reads from top to bottom:
+
+- The question. To its right, the lap the figures describe (the first
+  lap compared with the reference one, unless you choose another), the
+  **X-axis** and **Reset zoom**.
+- A row of figures of that lap: top speed, seconds with a wheel locked,
+  share of the lap at full throttle and the like. Under each, in small
+  print, the same figure of the reference lap.
+- The legend of the laps and, with two laps or more and the x-axis by
+  distance, the delta to the reference lap, once.
+- The graphs, each with its title and one line on how to read it. The
+  four wheels of a quantity are four small graphs placed like the
+  wheels of the car seen from above: front left and front right on top,
+  rear left and rear right below, all four on one scale. A yes/no
+  channel (a wheel locked) is a strip with a lane per lap.
+
+All the graphs of a page zoom and move together, and the crosshair is
+the one of the track map and of the other tabs. What section 5.4 says
+of units, scales and colours holds for these pages too.
+
+The **Workbook** tab is for choosing the channels yourself. It shows
+charts you arrange, in three levels:
 
 - A *workbook* is a set of pages. One is open at a time.
-- A *worksheet* is one page: a tab inside the Telemetry tab.
+- A *worksheet* is one page: a tab inside the Workbook tab.
 - A *card* is one chart on the page. A page is a column of cards.
 
 ### 5.1. Workbooks and templates
@@ -811,8 +846,11 @@ it when you report a problem.
 3. Press **● CAPTURE**, drive your laps and press **■ STOP**.
 4. In **Captures**, click your best lap first and add the ones to
    compare with <kbd>Ctrl</kbd> and a click.
-5. In **Telemetry**, start from a template, tick the channels you care
-   about and save the workbook under a name of your own.
+5. Go through **Tyres**, **Handling balance**, **Brakes**,
+   **Suspension** and **Engine**: each answers its question with the
+   laps you picked. For anything else, in **Workbook**, start from a
+   template, tick the channels you care about and save the workbook
+   under a name of your own.
 6. Look at **Sectors** to see where the time is, and at **Stint** to see
    how the run evolved.
 7. For a race without recording, tick **Overlay only (no CSV

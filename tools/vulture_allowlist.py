@@ -428,6 +428,10 @@ _.ring_radii  # method. inspection hook. Read by: tests (test_xy_panel.py)
 _.legend_names  # method. inspection hook. Read by: tests (test_multi_chart.py)
 _.bar_values  # method. inspection hook. Read by: tests (test_bar_panel.py)
 
+# studio/widgets/question_page.py
+_.delta_chart  # method. inspection hook. Read by: tests (test_question_page.py)
+_.tile_texts  # method. inspection hook. Read by: tests (test_question_page.py)
+
 # studio/models/captures_model.py
 _.set_captures  # method. inspection hook. Read by: tests (test_captures_dock.py)
 _.row_of  # method. inspection hook. Read by: tests (test_captures_dock.py)

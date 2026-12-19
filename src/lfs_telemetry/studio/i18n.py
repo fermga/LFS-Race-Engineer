@@ -639,6 +639,150 @@ _ES: dict[str, str] = {
     "A table by distance needs the x-axis set to Distance.": (
         "Una tabla por distancia necesita el eje X en Distancia."
     ),
+    # --- the question pages (widgets/question_page.py, question_pages.py) ---
+    "Lap:": "Vuelta:",
+    "The lap the figures describe.": "La vuelta que describen las cifras.",
+    "Select a lap in the Captures panel.": "Selecciona una vuelta en el panel Capturas.",
+    "ref {value}": "ref. {value}",
+    "neutral": "neutro",
+    "understeer": "subviraje",
+    "oversteer": "sobreviraje",
+    "Handling balance": "Balance",
+    "Are the tyres working inside their grip?": "¿Trabajan los neumáticos dentro de su agarre?",
+    "Does the car understeer or oversteer, and where?": "¿El coche subvira o sobrevira, y dónde?",
+    "Do I brake late, hard and without locking?": "¿Freno tarde, fuerte y sin bloquear?",
+    "Does the suspension work inside its travel?": (
+        "¿Trabaja la suspensión dentro de su recorrido?"
+    ),
+    "Do I use the engine and the gearbox well?": "¿Aprovecho bien el motor y el cambio?",
+    "At the limit": "En el límite",
+    "Locked": "Bloqueo",
+    "Wheelspin": "Patinaje",
+    "Sliding": "Deslizamiento",
+    "Hottest tyre": "Neumático más caliente",
+    "Grip used by each tyre": "Agarre que usa cada neumático",
+    "100 % is all the tyre has. Flat at 100 % it is past its limit: look below for how.": (
+        "El 100 % es todo lo que da el neumático. Si se queda plano en el 100 %, ha pasado su "
+        "límite: debajo se ve de qué manera."
+    ),
+    "Locked under braking": "Bloqueo en frenada",
+    "Filled where the wheel turns slower than the road.": (
+        "Relleno donde la rueda gira más despacio que el asfalto."
+    ),
+    "Filled where a driven wheel turns faster than the road.": (
+        "Relleno donde una rueda motriz gira más deprisa que el asfalto."
+    ),
+    "Sliding sideways": "Deslizamiento lateral",
+    "Filled where the tyre is past its limit in a corner.": (
+        "Relleno donde el neumático ha pasado su límite en curva."
+    ),
+    "Tyre temperature": "Temperatura de los neumáticos",
+    "The air inside each tyre: it follows the work the tyre does, slowly.": (
+        "El aire del interior de cada neumático: sigue, con retraso, el trabajo que hace."
+    ),
+    "Load on each tyre": "Carga sobre cada neumático",
+    "What presses each tyre on the road: more load, more grip, up to a point.": (
+        "Lo que aprieta cada neumático contra el asfalto: a más carga, más agarre, hasta "
+        "cierto punto."
+    ),
+    "Balance in corners": "Balance en curva",
+    "Front sliding": "Desliza delante",
+    "Rear sliding": "Desliza detrás",
+    "Peak lateral": "Lateral máxima",
+    "In corners": "En curva",
+    "Front against rear slip": "Deslizamiento delantero frente al trasero",
+    (
+        "Above zero the front tyres slip more than the rear ones (understeer); below, the "
+        "rear ones (oversteer)."
+    ): (
+        "Por encima de cero deslizan más los neumáticos delanteros que los traseros "
+        "(subviraje); por debajo, los traseros (sobreviraje)."
+    ),
+    "Rotation: what the car does against what the steering asks": (
+        "Giro: lo que hace el coche frente a lo que pide la dirección"
+    ),
+    (
+        "Where the measured yaw rate falls short of the neutral one the car understeers; "
+        "where it exceeds it, it oversteers."
+    ): (
+        "Donde la guiñada medida se queda por debajo de la neutra, el coche subvira; donde "
+        "la supera, sobrevira."
+    ),
+    "The angle of the front wheels: more lock with no more rotation is understeer.": (
+        "El ángulo de las ruedas delanteras: más volante sin más giro del coche es subviraje."
+    ),
+    "Sideslip of the car": "Deriva del coche",
+    "The angle between where the car points and where it goes.": (
+        "El ángulo entre hacia dónde apunta el coche y hacia dónde va."
+    ),
+    (
+        "Each point is an instant: sideways, the cornering; up and down, traction and "
+        "braking. The edge of the cloud is the grip that was used."
+    ): (
+        "Cada punto es un instante: hacia los lados, el paso por curva; hacia arriba y hacia "
+        "abajo, la tracción y la frenada. El borde de la nube es el agarre que se ha usado."
+    ),
+    "Peak braking": "Frenada máxima",
+    "On the brakes": "Frenando",
+    "Brake applications": "Frenadas",
+    "Front locked": "Bloqueo delante",
+    "Rear locked": "Bloqueo detrás",
+    "Front share of braking": "Frenada al tren delantero",
+    "Where each lap starts to slow down, and how low it goes.": (
+        "Dónde empieza a frenar cada vuelta y hasta qué velocidad baja."
+    ),
+    "A quick rise to the peak and a smooth release into the corner.": (
+        "Una subida rápida hasta el máximo y una suelta progresiva al entrar en la curva."
+    ),
+    "Deceleration": "Deceleración",
+    "Below zero the car brakes: how hard, in g.": (
+        "Por debajo de cero el coche frena: con cuánta fuerza, en g."
+    ),
+    "Front share of the braking force": "Parte de la frenada que hace el tren delantero",
+    "What the front axle does of the braking, while braking.": (
+        "Lo que aporta el eje delantero a la frenada, mientras se frena."
+    ),
+    "Brake power": "Potencia de frenada",
+    "The energy the brakes take out of the car each second.": (
+        "La energía que los frenos le quitan al coche cada segundo."
+    ),
+    "Front travel used": "Recorrido usado delante",
+    "Rear travel used": "Recorrido usado detrás",
+    "Roll per g": "Balanceo por g",
+    "Suspension travel": "Recorrido de la suspensión",
+    "How far each spring is compressed. A flat top is the bump stop.": (
+        "Cuánto se comprime cada muelle. Una cima plana es el tope."
+    ),
+    "Damper speed": "Velocidad del amortiguador",
+    "Above zero the suspension compresses, below it extends.": (
+        "Por encima de cero la suspensión se comprime; por debajo, se extiende."
+    ),
+    "Roll and pitch of the body": "Balanceo y cabeceo de la carrocería",
+    "How much the body leans in the corners and dives under braking.": (
+        "Cuánto se inclina la carrocería en las curvas y cuánto se hunde al frenar."
+    ),
+    "Camber to the road": "Caída respecto al asfalto",
+    (
+        "The lean of each wheel against the tarmac. Look at it in the corners: a loaded "
+        "tyre works best nearly upright."
+    ): (
+        "La inclinación de cada rueda respecto al asfalto. Mírala en las curvas: un "
+        "neumático cargado trabaja mejor casi vertical."
+    ),
+    "Highest revs": "Régimen máximo",
+    "At full throttle": "A fondo",
+    "On neither pedal": "Sin pisar ningún pedal",
+    "Gear changes": "Cambios de marcha",
+    "Fuel used": "Combustible gastado",
+    "The result of everything below.": "El resultado de todo lo de abajo.",
+    "Revs": "Régimen",
+    "Where the engine is held, and how far it drops at each change.": (
+        "En qué régimen se mantiene el motor y cuánto cae en cada cambio."
+    ),
+    "Which gear in each corner and on each straight.": "Qué marcha en cada curva y en cada recta.",
+    "How early it opens out of the corner and how long it stays floored.": (
+        "Con qué antelación se abre gas a la salida de la curva y cuánto tiempo se va a fondo."
+    ),
     # --- what an export says of itself (studio/export.py) ---
     "telemetry export": "exportación de telemetría",
     "Title: {title}": "Título: {title}",
@@ -1050,7 +1194,6 @@ _ES: dict[str, str] = {
     "✖ Capture failed (code={code}). See View → Capture log.": "✖ La captura ha fallado (código={code}). Consulta Ver → Registro de captura.",
     "■ Overlay stopped.": "■ Overlay detenido.",
     "■ Finished (code={code}) → {file}": "■ Finalizado (código={code}) → {file}",
-    "Telemetry": "Telemetría",
     "Dampers": "Amortiguadores",
     "Sectors": "Sectores",
     "Stint": "Stint",
