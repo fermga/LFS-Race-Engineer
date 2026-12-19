@@ -421,7 +421,6 @@ _ES: dict[str, str] = {
     "Channels": "Canales",
     "Track map": "Mapa del circuito",
     "Elevation": "Altimetría",
-    "Race dashboard": "Panel de carrera",
     "Workspace: {path}": "Espacio de trabajo: {path}",
     "&File": "&Archivo",
     "Open Workspace…": "Abrir espacio de trabajo…",

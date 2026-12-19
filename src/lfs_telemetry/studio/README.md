@@ -63,9 +63,12 @@ of the capture settings, on show whatever tab is open (see
 | `CapturesDock` | `widgets/captures_dock.py` | left |
 | `TrackMapDock` | `widgets/track_map_dock.py` | left, under the captures |
 | `TrackElevationDock` | `widgets/track_elevation_dock.py` | left, tabbed with the map |
-| `ChannelsDock` | `widgets/channels_dock.py` | right |
-| `RaceDashboardDock` | `widgets/race_dashboard_dock.py` | right, tabbed with the channels |
+| `ChannelsDock` | `widgets/channels_dock.py` | right, on screen only while the Workbook tab is (`MainWindow._sync_channels_dock`) |
 | `CaptureLogDock` | `widgets/capture_bar.py` (`CaptureLogPanel`) | bottom, hidden until asked for in the View menu |
+
+`widgets/race_dashboard_dock.py` (`RaceDashboardDock`, the live data of
+the overlay in one panel) is not in the window for now: the owner does
+not use it. The widget and its tests are kept.
 
 The centre is `widgets.center_tabs.CenterTabs`, a `QTabWidget` with, in
 order:

@@ -319,16 +319,17 @@ def test_the_view_menu_lists_every_dock(qapp, workspace):
         view = next(m for m in win.menuBar().findChildren(QMenu) if m.title() == tr("&View"))
         listed = {action.text(): action for action in view.actions()}
         docks = win.findChildren(QDockWidget)
-        assert len(docks) == 6  # the five panels and the capture log
+        assert len(docks) == 5  # the four panels and the capture log
         for dock in docks:
             assert dock.windowTitle() in listed, dock.windowTitle()
-        # The one that was missing: once closed it could not be brought back.
-        dashboard = listed[tr("Race dashboard")]
+        assert "RaceDashboardDock" not in {dock.objectName() for dock in docks}
+        # A panel that was closed can be brought back from the menu.
+        track_map = listed[tr("Track map")]
         win.show()
-        dashboard.trigger()
-        assert win._dash_dock.isHidden()
-        dashboard.trigger()
-        assert not win._dash_dock.isHidden()
+        track_map.trigger()
+        assert win._track_dock.isHidden()
+        track_map.trigger()
+        assert not win._track_dock.isHidden()
     finally:
         _close(win)
 
@@ -408,3 +409,56 @@ def test_the_buttons_are_painted_light_on_the_dark_title_bar(qapp):
             assert brightest > 150, f"{button.objectName()} cannot be seen"
     finally:
         dispose(window)
+
+
+# ---------------------------------------------------------------------------
+# The channel list goes with the Workbook tab
+# ---------------------------------------------------------------------------
+
+
+def test_the_channel_list_is_on_screen_only_on_the_workbook_tab(qapp, workspace):
+    win = MainWindow(workspace)
+    try:
+        win.show()
+        qapp.processEvents()
+        tabs, dock = win._center, win._channels_dock
+        assert tabs.currentWidget() is not tabs.charts, "a question page comes first"
+        assert dock.isHidden(), "nothing on that page picks channels: it gets the width"
+        assert not dock.toggleViewAction().isEnabled()
+
+        tabs.setCurrentWidget(tabs.charts)
+        qapp.processEvents()
+        assert not dock.isHidden() and dock.toggleViewAction().isEnabled()
+
+        tabs.setCurrentWidget(tabs.stint)
+        qapp.processEvents()
+        assert dock.isHidden()
+
+        # Closed by the user on the Workbook tab, it stays closed there...
+        tabs.setCurrentWidget(tabs.charts)
+        qapp.processEvents()
+        dock.toggleViewAction().trigger()
+        qapp.processEvents()
+        assert dock.isHidden()
+        tabs.setCurrentWidget(tabs.stint)
+        tabs.setCurrentWidget(tabs.charts)
+        qapp.processEvents()
+        assert dock.isHidden(), "the user closed it: coming back does not open it"
+    finally:
+        _close(win)
+
+    # ...in the next session too, until it is asked for again.
+    again = _restart()
+    try:
+        again.show()
+        again._center.setCurrentWidget(again._center.charts)
+        qapp.processEvents()
+        assert again._channels_dock.isHidden()
+        again._channels_dock.toggleViewAction().trigger()
+        qapp.processEvents()
+        assert not again._channels_dock.isHidden()
+        again._action_reset_layout()
+        qapp.processEvents()
+        assert not again._channels_dock.isHidden(), "the default layout has the list"
+    finally:
+        _close(again)

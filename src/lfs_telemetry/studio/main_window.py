@@ -36,7 +36,7 @@ from PySide6.QtWidgets import (
     QToolBar,
 )
 
-from ..lfs_paths import KEY_LAST_WORKSPACE
+from ..lfs_paths import KEY_LAST_WORKSPACE, settings_bool
 from ..lfs_paths import settings as app_settings
 from ..user_dirs import APP_NAME as APP
 from . import i18n
@@ -57,7 +57,6 @@ from .widgets import (
     CapturesDock,
     CenterTabs,
     ChannelsDock,
-    RaceDashboardDock,
     TrackElevationDock,
     TrackMapDock,
 )
@@ -73,6 +72,8 @@ _LAYOUT_VERSION = 6
 # The laps selected in the captures panel, as a JSON list of absolute
 # paths: what the next start selects again (see ``_restore_selection``).
 KEY_SELECTED_LAPS = "session/selected_laps"
+#: Whether the user wants the channel list while on the Workbook tab.
+KEY_CHANNELS_PANEL = "window/channels_panel"
 
 
 class MainWindow(QMainWindow):
@@ -103,7 +104,10 @@ class MainWindow(QMainWindow):
         )
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self._captures_dock)
 
-        # "Channels", not "Telemetry": that is the name of the central tab.
+        # The channel list belongs to the Workbook tab: it picks the
+        # channels of the active card there, and nothing on the other
+        # tabs. It is on screen only while that tab is (see
+        # ``_sync_channels_dock``), which gives the other tabs its width.
         self._channels_dock = QDockWidget(tr("Channels"), self)
         self._channels_dock.setObjectName("ChannelsDock")
         self._channels = ChannelsDock(self._signals, self._channels_dock)
@@ -198,22 +202,18 @@ class MainWindow(QMainWindow):
         self._charts = self._center.charts  # backwards-compat alias
         self.setCentralWidget(self._center)
 
-        # Live Race Dashboard dock (right side, tabbed with Channels)
-        # — reads live.json via the same CaptureRunner the Live tab uses.
-        self._dash_dock = QDockWidget(tr("Race dashboard"), self)
-        self._dash_dock.setObjectName("RaceDashboardDock")
-        self._dash = RaceDashboardDock(
-            self._capture.runner,
-            self._signals,
-            self._dash_dock,
+        # The race dashboard (``widgets/race_dashboard_dock.py``) is not
+        # in the window for now, by decision of the owner: the overlay
+        # shows the same data over the game. The widget and its tests stay.
+
+        # Whether the user wants the channel list while on the Workbook
+        # tab (it can be closed there, and asked for again in View).
+        self._channels_wanted = settings_bool(
+            self._settings().value(KEY_CHANNELS_PANEL, True), True
         )
-        self._dash_dock.setWidget(self._dash)
-        self._dash_dock.setAllowedAreas(
-            Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea,
-        )
-        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self._dash_dock)
-        self.tabifyDockWidget(self._channels_dock, self._dash_dock)
-        self._channels_dock.raise_()
+        self._syncing_channels = False
+        self._center.currentChanged.connect(self._sync_channels_dock)
+        self._channels_dock.visibilityChanged.connect(self._on_channels_visibility)
 
         # Constrain dock widths so the central chart area never gets
         # squeezed to nothing on first show — Qt's default dock layout
@@ -318,7 +318,6 @@ class MainWindow(QMainWindow):
         self._track_map.shutdown()
         self._track_elev.shutdown()
         self._center.live.shutdown()
-        self._dash.shutdown()
         # Frameless overlay modules are independent top-level windows
         # (no parent), so closing the main window doesn't propagate to
         # them and Qt keeps the process alive with the overlay frozen
@@ -377,7 +376,6 @@ class MainWindow(QMainWindow):
         view_menu.addAction(self._channels_dock.toggleViewAction())
         view_menu.addAction(self._track_dock.toggleViewAction())
         view_menu.addAction(self._elev_dock.toggleViewAction())
-        view_menu.addAction(self._dash_dock.toggleViewAction())
         view_menu.addAction(self._log_dock.toggleViewAction())
         view_menu.addSeparator()
         reset_act = QAction(tr("Reset Layout"), self)
@@ -488,26 +486,23 @@ class MainWindow(QMainWindow):
         self.removeDockWidget(self._channels_dock)
         self.removeDockWidget(self._track_dock)
         self.removeDockWidget(self._elev_dock)
-        self.removeDockWidget(self._dash_dock)
         self.removeDockWidget(self._log_dock)
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self._captures_dock)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self._channels_dock)
-        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self._dash_dock)
-        self.tabifyDockWidget(self._channels_dock, self._dash_dock)
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self._track_dock)
         self.splitDockWidget(self._captures_dock, self._track_dock, Qt.Orientation.Vertical)
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self._elev_dock)
         self.tabifyDockWidget(self._track_dock, self._elev_dock)
         self._track_dock.raise_()
-        self._channels_dock.raise_()
         self._captures_dock.show()
-        self._channels_dock.show()
-        self._dash_dock.show()
         self._track_dock.show()
         self._elev_dock.show()
         # The capture log goes back under everything, and out of sight.
         self.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, self._log_dock)
         self._log_dock.hide()
+        self._channels_wanted = True
+        self._settings().setValue(KEY_CHANNELS_PANEL, True)
+        self._sync_channels_dock()
         self.resizeDocks(
             [self._captures_dock, self._channels_dock],
             [320, 320],
@@ -638,11 +633,40 @@ class MainWindow(QMainWindow):
         s.setValue(KEY_LAST_WORKSPACE, str(self._workspace.workspace))
         self._save_selection()
 
+    # ------------------------------------------------------------------
+    # The channel list goes with the Workbook tab
+    # ------------------------------------------------------------------
+
+    def _on_workbook_tab(self) -> bool:
+        return self._center.currentWidget() is self._center.charts
+
+    def _sync_channels_dock(self, *_args) -> None:
+        """Show the channel list on the Workbook tab (if the user wants it), hide it elsewhere."""
+        wanted = self._on_workbook_tab() and self._channels_wanted
+        self._syncing_channels = True
+        try:
+            self._channels_dock.setVisible(wanted)
+        finally:
+            self._syncing_channels = False
+        # Asking for it in the View menu only makes sense where it is used.
+        self._channels_dock.toggleViewAction().setEnabled(self._on_workbook_tab())
+
+    def _on_channels_visibility(self, visible: bool) -> None:
+        """The user closed the list on the Workbook tab, or asked for it again: remember it."""
+        if self._syncing_channels or not self._on_workbook_tab():
+            return
+        if not self.isVisible() or self.isMinimized():
+            return  # the window going away is not the user closing the panel
+        if visible != self._channels_wanted:
+            self._channels_wanted = bool(visible)
+            self._settings().setValue(KEY_CHANNELS_PANEL, self._channels_wanted)
+
     def _restore_state(self) -> None:
         s = self._settings()
         version = s.value("layoutVersion", 0, int)
         if version != _LAYOUT_VERSION:
             # Layout schema changed; ignore stale geometry/state.
+            self._sync_channels_dock()
             return
         geom = s.value("geometry")
         state = s.value("windowState")
@@ -652,6 +676,8 @@ class MainWindow(QMainWindow):
             self.restoreState(state)
         # Whatever the saved state says of it, the capture bar is on show.
         self._capture_toolbar.show()
+        # ...and the channel list goes by the tab, not by how it was left.
+        self._sync_channels_dock()
 
     # ------------------------------------------------------------------
     # Session: the laps selected

@@ -129,7 +129,7 @@ def test_the_bar_is_a_fixed_strip_under_the_menus_above_docks_and_tabs(qapp, win
     # (A panel behind another in a group of tabs is parked outside the window.)
     below = [window.centralWidget(), *window.findChildren(QDockWidget)]
     on_show = [w for w in below if w.isVisible() and window.rect().intersects(w.geometry())]
-    assert len(on_show) >= 4
+    assert len(on_show) >= 3, "the tabs, the captures and the map (the channel list has its tab)"
     assert all(_top(window, widget) >= strip_bottom for widget in on_show)
 
     # The main action of the window: clearly bigger than the button next to it.
@@ -162,10 +162,9 @@ def test_the_bar_cannot_be_hidden(qapp, window_in):
     assert second._capture.isVisible()
 
 
-def test_the_overlay_tab_and_the_dashboard_follow_the_capture_of_the_bar(window):
+def test_the_overlay_tab_follows_the_capture_of_the_bar(window):
     runner = window._capture.runner
     assert window._center.live._runner is runner
-    assert window._dash._runner is runner
 
 
 def test_closing_the_window_stops_a_capture_in_progress(window):

@@ -178,7 +178,6 @@ def test_the_channels_dock_is_not_called_like_the_central_tab(window):
             window._channels_dock,
             window._track_dock,
             window._elev_dock,
-            window._dash_dock,
         )
     ]
     assert len(set(docks + tabs)) == len(docks) + len(tabs), "every panel has its own name"

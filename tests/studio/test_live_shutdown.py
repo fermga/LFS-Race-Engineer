@@ -86,12 +86,9 @@ def mirror_setup(qapp, openvr):
 
 def _live_timers(win: MainWindow) -> dict[str, bool]:
     live = win._center.live
-    dash = win._dash
-    assert live._source is dash._source
     return {
         "live status poll": live._timer.isActive(),
         "live VR status": live._vr_status_timer.isActive(),
-        "dashboard average rotation": dash._avg_timer.isActive(),
         "reader of live.json": live._source._timer.isActive(),
     }
 
@@ -102,10 +99,9 @@ def test_closing_the_window_stops_the_timers_and_the_vr_session(qapp, tmp_path: 
     win = MainWindow(ws)
     win.show()
     live = win._center.live
-    # Everything that can run is running: the Overlay page and the
-    # dashboard are in front, a module is on screen, the mirror is on.
+    # Everything that can run is running: the Overlay page is in front,
+    # a module is on screen, the mirror is on.
     win._center.setCurrentWidget(live)
-    win._dash_dock.raise_()
     qapp.processEvents()
     live._checkboxes["gear"].setChecked(True)
     live._vr_enable.setChecked(True)

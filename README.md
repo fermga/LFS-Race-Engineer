@@ -81,10 +81,9 @@ can move, float or hide.
 | Panel | What it shows |
 | --- | --- |
 | Captures | The capture files of the workspace folder and its subfolders: session or lap, car, track, samples, lap time, length and size. Select one or several to load them. |
-| Channels | The channels of the active card, by group, with presets you can save. |
+| Channels | The channels of the active card of the Workbook tab, by group, with presets you can save. On screen while that tab is. |
 | Track map | The selected laps over a picture of the track, the reference line, the line the LFS AI drives with that car, and a replay of the lap that moves the cursor of every chart. |
 | Elevation | Height along the lap and, with the SMX meshes of LFS, terrain, surface and banking. |
-| Race dashboard | The live data of the overlay in one panel: position, lap times, predicted lap, gaps, fuel and standings. |
 | Capture log | What the capture says while it runs: connection, laps written, warnings. Hidden until you ask for it in the *View* menu. |
 
 Channels are documented in the application: *Help → Channel guide…* (F1)

@@ -106,13 +106,14 @@ in its `cfg.txt` to the address of this one.
   them come
   **Dampers**, **Sectors**, **Stint**, the **Workbook**, where you
   arrange the charts yourself, and **Overlay**.
-- The five panels around them can be dragged to another side, floated
-  as separate windows or closed. **Track map** and **Elevation** share
-  one place, and so do **Channels** and **Race dashboard**: click the
-  name at the bottom of the panel to change between them. The **View**
-  menu shows or hides each panel, and **View → Reset Layout** puts them
-  back where they were. A sixth panel, **Capture log**, stays hidden
-  until you ask for it in that menu.
+- The panels around them can be dragged to another side, floated as
+  separate windows or closed. **Track map** and **Elevation** share one
+  place: click the name at the bottom of the panel to change between
+  them. **Channels** is the list of the **Workbook** tab: it is on
+  screen while that tab is, and leaves its room to the others. The
+  **View** menu shows or hides each panel, and **View → Reset Layout**
+  puts them back where they were. One more panel, **Capture log**,
+  stays hidden until you ask for it in that menu.
 - The status bar shows the workspace folder, short messages and, on the
   right, where the cursor of the charts is (in metres or in seconds).
 
@@ -296,7 +297,9 @@ A card is one of three types, which you choose in **Edit component**:
 
 The **Channels** panel lists every channel in groups. Tick a channel to
 add it to the active card and untick it to remove it. A card holds up to
-eight.
+eight. The panel is on screen only while the **Workbook** tab is: the
+other tabs choose their channels themselves. If you close it there, the
+**View** menu brings it back.
 
 | Group | What is in it |
 | --- | --- |
@@ -807,21 +810,6 @@ of its own on the right. LFS does not install these meshes: they are a
 separate download from lfs.net (Programmer, SMX meshes), to unpack into
 `data\smx` in your LFS folder. While the mesh is missing, the line
 under the plot says so and where it looked.
-
-### 12.3. Race dashboard
-
-The live data of the capture in one panel, without floating windows:
-
-- **Timing**: **Position**, **Lap**, **Δ vs best**, **Current lap**,
-  **Last lap**, **Best lap**, **Predicted**, **SPB** (the sum of your
-  best sectors) and **Avg (stint)**.
-- **Gaps to rivals**: **Gap ahead** and **Gap behind**.
-- **Fuel / Drive**: **Fuel**, **Fuel laps left**, **Speed** and
-  **Gear**.
-- **Race classification**: the standings.
-
-Like the overlay, it needs a capture running and empties when the data
-stop. Its figures and its colours are those of the overlay.
 
 ## 13. The menus
 

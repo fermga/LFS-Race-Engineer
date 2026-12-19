@@ -138,6 +138,10 @@ Found and measured in the first sessions against a running LFS (0.8D).
   per lap; the corner numbers run along the top and the finish and
   sector lines are marked. The banking axis is there only when there is
   banking data.
+- The **Channels** panel is on screen only while the Workbook tab is,
+  the one tab that uses it: the pages that answer a question, the map
+  and the tables get its width. The **Race dashboard** panel is no
+  longer in the window (the overlay shows the same data over the game).
 - **Exports that explain themselves.** A CSV exported from the Telemetry
   tab starts with a description (`#` lines): what the table holds, car
   and track, every lap with its time and which is the reference, the

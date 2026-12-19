@@ -109,14 +109,15 @@ su `cfg.txt` la dirección de este en `OutSim IP` y `OutGauge IP`.
   **Motor**.
   Después vienen **Amortiguadores**, **Sectores**, **Stint**, el **Libro
   de trabajo**, donde organizas las gráficas a tu gusto, y **Overlay**.
-- Los cinco paneles que las rodean se pueden arrastrar a otro lado,
-  soltar como ventanas aparte o cerrar. **Mapa del circuito** y
-  **Altimetría** comparten un mismo hueco, igual que **Canales** y
-  **Panel de carrera**: haz clic en el nombre, en la parte inferior del
-  panel, para pasar de uno a otro. El menú **Ver** muestra u oculta cada
-  panel y **Ver → Restablecer disposición** los devuelve a su sitio. Un
-  sexto panel, **Registro de captura**, permanece oculto hasta que lo
-  pidas en ese menú.
+- Los paneles que las rodean se pueden arrastrar a otro lado, soltar
+  como ventanas aparte o cerrar. **Mapa del circuito** y **Altimetría**
+  comparten un mismo hueco: haz clic en el nombre, en la parte inferior
+  del panel, para pasar de uno a otro. **Canales** es la lista de la
+  pestaña **Libro de trabajo**: está en pantalla mientras lo está esa
+  pestaña y deja su sitio a las demás. El menú **Ver** muestra u oculta
+  cada panel y **Ver → Restablecer disposición** los devuelve a su
+  sitio. Un panel más, **Registro de captura**, permanece oculto hasta
+  que lo pidas en ese menú.
 - La barra de estado muestra el espacio de trabajo, mensajes breves y,
   a la derecha, dónde está el cursor de las gráficas (en metros o en
   segundos).
@@ -316,7 +317,9 @@ componente**:
 
 El panel **Canales** enumera todos los canales por grupos. Marca un
 canal para añadirlo a la tarjeta activa y desmárcalo para quitarlo. En
-una tarjeta caben hasta ocho.
+una tarjeta caben hasta ocho. El panel solo está en pantalla mientras lo
+está la pestaña **Libro de trabajo**: las demás pestañas eligen ellas
+sus canales. Si lo cierras ahí, el menú **Ver** lo recupera.
 
 | Grupo | Qué contiene |
 | --- | --- |
@@ -864,22 +867,6 @@ una descarga aparte de lfs.net (Programmer, SMX meshes), que hay que
 descomprimir en `data\smx` dentro de tu carpeta de LFS. Mientras falte
 la malla, la línea que hay bajo la gráfica lo dice e indica dónde se ha
 buscado.
-
-### 12.3. Panel de carrera
-
-Los datos en vivo de la captura en un solo panel, sin ventanas
-flotantes:
-
-- **Tiempos**: **Posición**, **Vuelta**, **Δ con la mejor**, **Vuelta
-  actual**, **Última vuelta**, **Mejor vuelta**, **Estimada**, **SPB**
-  (la suma de tus mejores sectores) y **Media (stint)**.
-- **Diferencias con los rivales**: **Diferencia delante** y **Diferencia detrás**.
-- **Combustible / Conducción**: **Combustible**, **Vueltas de
-  combustible restantes**, **Velocidad** y **Marcha**.
-- **Posiciones de carrera**: la clasificación.
-
-Igual que el overlay, necesita una captura en marcha y se vacía cuando
-dejan de llegar datos. Sus cifras y sus colores son los del overlay.
 
 ## 13. Los menús
 
