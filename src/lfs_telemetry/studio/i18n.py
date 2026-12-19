@@ -368,7 +368,9 @@ class DictTranslator(QTranslator):
         key = sourceText.decode("utf-8", "replace") if isinstance(sourceText, bytes) else sourceText
         where = context.decode("utf-8", "replace") if isinstance(context, bytes) else context
         if where != _CONTEXT:
-            found = self._from_qt(context, sourceText, disambiguation, n)
+            # The table ignores Qt's disambiguation comment; Qt's own
+            # catalogue needs it.
+            found = self._from_qt(context, sourceText, _disambiguation, n)
             if found:
                 return found
             if _QT_CONTEXT.match(where or ""):

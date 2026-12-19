@@ -220,11 +220,19 @@ _NOT_TEXT_CONSTANTS = {
     ("workbooks.py", "_RESERVED_STEMS"): "file names Windows reserves",
 }
 
+#: Exemptions for code that the plan's clean-up (RED-03, RED-04) takes
+#: out of Studio while this test is being written. Unlike every other
+#: list here, these two are not checked for entries that are no longer
+#: needed, so that the test passes before and after that clean-up:
+#: delete them once it is merged.
+#:
+#: The table of environment names moves to ``telemetry.track.smx``.
+_MOVING_OUT_CONSTANTS = {
+    ("widgets/track_elevation_dock.py", "_ENVIRONMENT_NAMES"),
+}
 #: Overlay windows that no module opens (``live_tab._MODULES`` does not
-#: list them, and the plan's RED-03 deletes them): nothing they draw is
-#: ever seen, so their texts are left alone. Unlike the lists above this
-#: one is not checked for entries that are no longer needed: delete it
-#: when the classes are gone.
+#: list them): nothing they draw is ever seen, so their texts are left
+#: alone.
 _NEVER_SHOWN_CLASSES = {
     ("widgets/live_modules/simple.py", "PositionWindow"),
     ("widgets/live_modules/inputs.py", "ThrottleWindow"),
@@ -700,7 +708,7 @@ def test_the_allow_lists_are_still_needed():
         if isinstance(node, ast.FunctionDef)
     }
     assert set(_NOT_TRANSLATED) - literals == set()
-    assert set(_NOT_TEXT_CONSTANTS) - constants == set()
+    assert set(_NOT_TEXT_CONSTANTS) - constants - _MOVING_OUT_CONSTANTS == set()
     assert set(_NOT_TEXT_FUNCTIONS) - functions == set()
     for pattern, _why in _NOT_TRANSLATED_PATTERNS:
         assert any(pattern.search(text) for text in literals), pattern.pattern
