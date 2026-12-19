@@ -42,10 +42,15 @@ jobs:
       - name: Ruff format
         run: python -m ruff format --check .
 
-      # Modules listed in the [[tool.mypy.overrides]] baseline are
-      # tolerated; a type error anywhere else fails the build.
+      # Every module is checked: no module is exempted (see pyproject.toml).
       - name: Mypy
         run: python -m mypy src
+
+      # Prints nothing when clean. Anything it prints is code nothing
+      # reaches: delete it, or add it to tools/vulture_allowlist.py with
+      # the reason it is used in a way vulture cannot see.
+      - name: Dead code (vulture)
+        run: python -m vulture src/lfs_telemetry tools/vulture_allowlist.py --min-confidence 60 --exclude "*/experimental/*"
 
   core-only:
     # The telemetry core and the CLI must work without the Studio extra

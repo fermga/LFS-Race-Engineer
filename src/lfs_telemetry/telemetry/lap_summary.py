@@ -23,6 +23,7 @@ Example::
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -85,24 +86,25 @@ def build_lap_records(
     lap_times = ctx.lap_times_ms.get(plid, [])
     if not lap_times:
         return []
-    splits_per_lap = ctx.split_times_ms.get(plid, [])
-    fuel_per_lap = ctx.lap_fuel_pct.get(plid, [])
     obh_all = obh_events if obh_events is not None else ctx.obh_events
     hlv_all = hlv_events if hlv_events is not None else ctx.hlv_events
-    player = ctx.players.get(plid)
 
-    # Reconstruct cumulative elapsed time per lap end and split events into
-    # per-lap windows by elapsed time. We don't have absolute timestamps for
-    # OBH/HLV events vs IS_LAP events without correlating ETime, so we use a
-    # simple boundary approach: HLV/OBH events between lap N-1 end and lap N
-    # end belong to lap N. Since we lack ETime in the rolling lists, we
-    # instead consume them sequentially in order of arrival, partitioning by
-    # IS_LAP arrival rank tracked via len() at the time of IS_LAP receipt.
-    # For simplicity here: distribute uniformly — events that were appended
-    # before IS_LAP[i] but after IS_LAP[i-1] go to lap i. We approximate by
-    # rebuilding from RaceContext.lap_count progression. As a safe default we
-    # attribute *all* OBH/HLV in the rolling lists to the last lap and let
-    # callers do finer-grained analysis if needed.
+    records = _records_from_lap_times(ctx, plid, lap_times)
+    # The object-hit, validity and penalty events the context keeps carry no
+    # lap of their own, so they are attributed to the last lap. Pit stops
+    # say after how many laps they happened and go to that lap.
+    last = records[-1]
+    _attribute_incidents(last, plid, hlv_all, obh_all)
+    _attribute_pit_stops(records, plid, ctx.pit_stops)
+    _attribute_penalty(last, plid, ctx.penalty_events)
+    return records
+
+
+def _records_from_lap_times(ctx: RaceContext, plid: int, lap_times: list[int]) -> list[LapRecord]:
+    """One record per lap time, with its splits, fuel and the car's data."""
+    splits_per_lap = ctx.split_times_ms.get(plid, [])
+    fuel_per_lap = ctx.lap_fuel_pct.get(plid, [])
+    player = ctx.players.get(plid)
     records: list[LapRecord] = []
     prev_fuel: float | None = None
     for i, lap_ms in enumerate(lap_times):
@@ -111,66 +113,65 @@ def build_lap_records(
         used = None
         if prev_fuel is not None and fuel_end is not None:
             used = max(0.0, prev_fuel - fuel_end)
-        rec = LapRecord(
-            player_id=plid,
-            lap_index=i + 1,
-            lap_time_ms=lap_ms,
-            split1_ms=splits.get(1),
-            split2_ms=splits.get(2),
-            split3_ms=splits.get(3),
-            fuel_pct_end=fuel_end,
-            fuel_pct_used=used,
-            tyre_compounds=player.tyres if player else None,
-            handicap_mass_kg=player.handicap_mass_kg if player else None,
-            handicap_t_res=player.handicap_t_res if player else None,
-            car_name=player.car_name if player else None,
+        records.append(
+            LapRecord(
+                player_id=plid,
+                lap_index=i + 1,
+                lap_time_ms=lap_ms,
+                split1_ms=splits.get(1),
+                split2_ms=splits.get(2),
+                split3_ms=splits.get(3),
+                fuel_pct_end=fuel_end,
+                fuel_pct_used=used,
+                tyre_compounds=player.tyres if player else None,
+                handicap_mass_kg=player.handicap_mass_kg if player else None,
+                handicap_t_res=player.handicap_t_res if player else None,
+                car_name=player.car_name if player else None,
+            )
         )
-        records.append(rec)
         prev_fuel = fuel_end
-
-    # Attribute HLV / OBH events to the last lap by default. Better
-    # attribution requires per-event timestamps which RaceContext doesn't
-    # currently keep aligned with IS_LAP events.
-    if records:
-        last = records[-1]
-        plid_hlv = [h for h in hlv_all if h.player_id == plid]
-        plid_obh = [o for o in obh_all if o.player_id == plid]
-        last.obh_count = len(plid_obh)
-        if plid_hlv:
-            h = plid_hlv[-1]
-            last.valid = False
-            last.invalid_reason = hlvc_name(h.hlvc)
-            last.invalid_speed_ms = h.car_speed_ms
-
-        # Pit-stop attribution: any pit_stop record whose ``laps_done``
-        # matches the lap's index belongs to that lap. Falls back to the
-        # last lap when laps_done isn't populated (e.g. orphan IS_PSF).
-        for stop in ctx.pit_stops:
-            if stop.player_id != plid:
-                continue
-            target = None
-            for rec in records:
-                if stop.laps_done and rec.lap_index == stop.laps_done:
-                    target = rec
-                    break
-            if target is None:
-                target = last
-            target.pit_stop_in_lap = True
-            if stop.work_labels:
-                target.pit_work = tuple(stop.work_labels)
-            target.pit_fuel_add = stop.fuel_add
-
-        # Penalty attribution: most-recent non-NONE penalty applies to the
-        # last lap; mark it invalid if it's a non-clearing penalty.
-        plid_pens = [p for p in ctx.penalty_events if p.player_id == plid]
-        if plid_pens:
-            latest = plid_pens[-1]
-            if latest.new_penalty != PENALTY_NONE:
-                last.penalty_name = penalty_name(latest.new_penalty)
-                last.valid = False
-                if not last.invalid_reason:
-                    last.invalid_reason = f"penalty_{last.penalty_name}"
     return records
+
+
+def _attribute_incidents(
+    last: LapRecord,
+    plid: int,
+    hlv_all: Iterable[InSimHotLapValid],
+    obh_all: Iterable[InSimObjectHit],
+) -> None:
+    """Object hits and the latest validity event of the car, on ``last``."""
+    last.obh_count = sum(1 for hit in obh_all if hit.player_id == plid)
+    own = [event for event in hlv_all if event.player_id == plid]
+    if own:
+        event = own[-1]
+        last.valid = False
+        last.invalid_reason = hlvc_name(event.hlvc)
+        last.invalid_speed_ms = event.car_speed_ms
+
+
+def _attribute_pit_stops(records: list[LapRecord], plid: int, pit_stops: Iterable[Any]) -> None:
+    """Each pit stop of the car on the lap it says, else on the last one."""
+    for stop in pit_stops:
+        if stop.player_id != plid:
+            continue
+        target = records[-1]
+        if stop.laps_done:
+            target = next((r for r in records if r.lap_index == stop.laps_done), target)
+        target.pit_stop_in_lap = True
+        if stop.work_labels:
+            target.pit_work = tuple(stop.work_labels)
+        target.pit_fuel_add = stop.fuel_add
+
+
+def _attribute_penalty(last: LapRecord, plid: int, penalty_events: Iterable[Any]) -> None:
+    """The car's latest penalty, when it is one, on ``last`` (which it invalidates)."""
+    own = [event for event in penalty_events if event.player_id == plid]
+    if not own or own[-1].new_penalty == PENALTY_NONE:
+        return
+    last.penalty_name = penalty_name(own[-1].new_penalty)
+    last.valid = False
+    if not last.invalid_reason:
+        last.invalid_reason = f"penalty_{last.penalty_name}"
 
 
 def dump_lap_records(records: list[LapRecord], path: str | Path) -> int:

@@ -195,6 +195,10 @@ versioning; dates are UTC.
 
 ### Removed
 
+- Four overlay windows that the Live tab never offered (position and
+  the three pedal bars), with the two values only they read in the live
+  snapshot (`view_throttle`, `view_clutch`), and a number of functions
+  nothing called.
 - `telemetry.track.enrich`: the track segmentation it contained is now
   `telemetry.track.segments`; its second, unused way of adding track
   columns to a table (straight from the `.pth` files of an LFS install)
@@ -422,6 +426,8 @@ versioning; dates are UTC.
   reconnecting) or green; the lap count and the captures list keep up
   however long the session (the count stalled around the eighth lap);
   an error stays on screen until the next action.
+- A SteamVR session that ends while an overlay is being updated is no
+  longer recorded as a failed overlay call.
 - Starting a capture failed when the app was installed for all users,
   because the default captures folder was inside the (read-only)
   install directory.

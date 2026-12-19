@@ -39,6 +39,7 @@ dev = [
     "mypy>=1.11",
     "pre-commit>=3.7",
     "ruff==0.17.7",  # keep in sync with .pre-commit-config.yaml
+    "vulture>=2.16",  # dead-code check of the lint job (tools/vulture_allowlist.py)
     # Studio tests (tests/studio/*) instantiate Qt widgets, which
     # transitively import pyqtgraph and PySide6 (only QtCore, QtGui and
     # QtWidgets, all in PySide6-Essentials). Listing them here lets
