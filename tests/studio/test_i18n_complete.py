@@ -780,6 +780,7 @@ def _fields(text: str) -> set[str] | None:
 #: Texts that read the same in Spanish: names, symbols, abbreviations.
 _SAME_IN_SPANISH = {
     " (ref)",
+    "Base",  # the first calibration of the Set-up tab
     "Crew Chief",  # the names of two programs
     "English",
     "Norm.",

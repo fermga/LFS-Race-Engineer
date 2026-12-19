@@ -275,11 +275,18 @@ The Set-up tab (`widgets/setup_page.py`) shares the `LapSet` of the question
 pages. The driver gives it the set-up file of the laps (a dialog or a drop on
 the page; remembered per car). It reads the selected laps with
 `telemetry.setup_advice` (the fixed reference lap and, when there are flying
-laps, the ones that are not, left out) and shows everything they ask of the
-set-up, what unsettles the car most first: there is no aim to choose. The
-changes that are ticked are the set-up proposed, saved as a new file with
-`telemetry.setup_file.write_setup`. The page knows nothing of the folder of
-the game: it reads the file it is given and offers to save in
+laps, the ones that are not, left out) and shows what they ask of the set-up
+at the calibration its file has reached (`telemetry.setup_advice.calibrate`),
+what unsettles the car most first; what belongs to a later calibration is listed
+without a box to tick. The changes that are ticked are the set-up proposed,
+saved as a new file with `telemetry.setup_file.write_setup` and named for the
+calibration it came out of (`_RE1`, `_RE2`, `_RE3`). The page remembers the
+set-ups it saved under the setting `setup/development`, by a digest of their
+content: the calibration, when it was saved and the mean lap of the stint it
+was read from. With that it knows which calibration a file given comes to,
+tells laps recorded before the file was saved from the stint driven with it,
+and compares the two stints. The page knows nothing of the folder of the
+game: it reads the file it is given and offers to save in
 `user_dirs.setups_dir()`. The sentences are in the module, one function per
 kind of text; the rules and their thresholds are not.
 

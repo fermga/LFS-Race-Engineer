@@ -187,3 +187,15 @@ def test_where_a_wheel_spins_the_engine_is_not_the_limit():
     whole, half = g.review_gears([engine_lap(0.85)]), g.review_gears([lap])
     assert whole is not None and half is not None
     assert half.full_throttle_s < 0.6 * whole.full_throttle_s
+
+
+def test_laps_tell_whether_they_were_driven_with_the_gears_of_a_set_up():
+    laps = [engine_lap()]  # gears of 60, 40, 30 and 24 rad/s for each m/s
+    assert g.same_gearbox(laps, (3.0, 2.0, 1.5, 1.2)) is True
+    # The spacing is what is compared: another final drive, a gear the laps never used
+    # and a gear the car does not have change nothing.
+    assert g.same_gearbox(laps, (6.0, 4.0, 3.0, 2.4, 2.0, None)) is True
+    assert g.same_gearbox(laps, (3.0, 2.0, 1.56, 1.2)) is False, "third 4 % shorter"
+    assert g.same_gearbox([engine_lap(factors={3: 1.04})], (3.0, 2.0, 1.5, 1.2)) is False
+    assert g.same_gearbox(laps, (3.0,)) is None and g.same_gearbox(laps, ()) is None
+    assert g.same_gearbox([], (3.0, 2.0, 1.5, 1.2)) is None

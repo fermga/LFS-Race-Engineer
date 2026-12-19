@@ -863,6 +863,23 @@ _ES: dict[str, str] = {
         "Give the set-up file of these laps: the change is made on a copy of it."
     ): "Da el archivo de reglajes de estas vueltas: el cambio se hace sobre una copia suya.",
     "This set-up has no such setting to move.": "Estos reglajes no tienen ese ajuste.",
+    "Base": "Base",
+    "Final trim": "Afinado",
+    (
+        "the brakes, the steering and the gearbox, which every other reading depends on"
+    ): "los frenos, la dirección y el cambio, de los que depende todo lo que se lee después",
+    "the grip of each axle in the corners": "el agarre de cada eje en las curvas",
+    (
+        "the way out of the corners, and everything again with all the changes in"
+    ): "la salida de las curvas, y todo otra vez con todos los cambios puestos",
+    "Calibration {step} of {count} · {name}": "Calibración {step} de {count} · {name}",
+    (
+        "These laps average {now}; the stint this set-up was read from, {before}: {gap} s a "
+        "lap slower."
+    ): (
+        "Estas vueltas dan de media {now}; el stint del que se leyeron estos reglajes, "
+        "{before}: {gap} s por vuelta más lento."
+    ),
     "Max per wheel": "Máxima fuerza por rueda",
     "Brake balance (front)": "Reparto de frenos (delante)",
     "Maximum lock": "Ángulo de giro máximo",
@@ -888,17 +905,6 @@ _ES: dict[str, str] = {
     ),
     "In the pedal, not in the set-up": "Está en el pedal, no en los reglajes",
     "What should I change in the set-up?": "¿Qué cambio en los reglajes?",
-    (
-        "Give it the set-up file of the selected laps. It tells what most of them show, over "
-        "the whole lap, and gives you back one set-up: yours with that put right. It is meant "
-        "as a stable base, to take further from there to your own driving. It reads nothing "
-        "from the game and writes nothing to it."
-    ): (
-        "Dale el archivo de reglajes de las vueltas seleccionadas. Te dice lo que muestran la "
-        "mayoría de ellas, en la vuelta entera, y te devuelve unos únicos reglajes: los tuyos "
-        "con eso corregido. Están pensados como una base estable, para ir más allá desde ahí "
-        "según tu pilotaje. No lee nada del juego ni escribe nada en él."
-    ),
     "Choose the set-up file…": "Elegir el archivo de reglajes…",
     (
         "LFS does not say which set-up a lap was driven with: give its file (you can also drop "
@@ -923,6 +929,20 @@ _ES: dict[str, str] = {
         "propuestos."
     ),
     "Save the proposed set-up": "Guardar los reglajes propuestos",
+    (
+        "These laps average {now}; the stint this set-up was read from, {before}: the same, to "
+        "within what laps vary."
+    ): (
+        "Estas vueltas dan de media {now}; el stint del que se leyeron estos reglajes, "
+        "{before}: lo mismo, dentro de lo que varían las vueltas."
+    ),
+    (
+        "These laps average {now}; the stint this set-up was read from, {before}: {gap} s a "
+        "lap faster."
+    ): (
+        "Estas vueltas dan de media {now}; el stint del que se leyeron estos reglajes, "
+        "{before}: {gap} s por vuelta más rápido."
+    ),
     "{gear} {now} → {then}": "{gear} {now} → {then}",
     "{gear} {pct} % shorter": "{gear} un {pct} % más corta",
     "{now} → {then}": "{now} → {then}",
@@ -934,6 +954,16 @@ _ES: dict[str, str] = {
     "Put this change in the proposed set-up": "Incluir este cambio en los reglajes propuestos",
     "Set-up of these laps:": "Reglajes de estas vueltas:",
     "none given": "sin indicar",
+    (
+        "Drive {laps} flying laps with your set-up, select them in the Captures panel and give "
+        "its file."
+    ): (
+        "Da {laps} vueltas lanzadas con tus reglajes, selecciónalas en el panel Capturas y da "
+        "su archivo."
+    ),
+    (
+        "Drive {laps} flying laps with {name} and select them in the Captures panel."
+    ): "Da {laps} vueltas lanzadas con {name} y selecciónalas en el panel Capturas.",
     (
         "Select the laps of a stint in the Captures panel: three or more of the same car and track."
     ): (
@@ -948,21 +978,53 @@ _ES: dict[str, str] = {
         "OutSim): de ellas solo se puede leer el desarrollo."
     ),
     (
+        "The gears of these laps are not spaced like the ones in this file: they look driven "
+        "with another set-up. Give the file they were driven with."
+    ): (
+        "Las marchas de estas vueltas no están escalonadas como las de este archivo: parecen "
+        "dadas con otros reglajes. Da el archivo con el que se dieron."
+    ),
+    (
+        "The three calibrations ask for nothing more on these laps: this set-up is your base. "
+        "From here it is taken further to your own driving."
+    ): (
+        "Las tres calibraciones no piden nada más con estas vueltas: estos reglajes son tu "
+        "base. A partir de aquí se llevan más allá según tu pilotaje."
+    ),
+    (
         "The laps show nothing to put right: as far as these rules can read, the set-up is a "
         "sound base for the way these laps were driven."
     ): (
         "Las vueltas no muestran nada que corregir: hasta donde leen estas reglas, los "
         "reglajes son una buena base para como se dieron estas vueltas."
     ),
+    "ALSO IN THESE LAPS, LEFT FOR A LATER CALIBRATION": (
+        "TAMBIÉN EN ESTAS VUELTAS, PARA UNA CALIBRACIÓN POSTERIOR"
+    ),
     (
-        "Nothing to change: the set-up proposed is the one you gave."
-    ): "Nada que cambiar: los reglajes propuestos son los que diste.",
+        "Nothing is proposed until the stint driven with this set-up is here."
+    ): "No se propone nada hasta que esté aquí el stint dado con estos reglajes.",
     "{points} points towards the front": "{points} puntos hacia delante",
     "{points} points more": "{points} puntos más",
     "DRIVING": "PILOTAJE",
     "What it should give": "Lo que debería dar",
     "What it costs": "Lo que cuesta",
     "In the garage of LFS": "En el garaje de LFS",
+    (
+        "The set-up is worked out in three calibrations, each read from a stint of {laps} "
+        "flying laps driven with the set-up of the one before. At each one, give the set-up "
+        "file of the selected laps: it tells what most of them show, over the whole lap, and "
+        "gives you back the set-up for the next stint. What comes out is meant as a stable "
+        "base, to take further from there to your own driving. It reads nothing from the game "
+        "and writes nothing to it."
+    ): (
+        "Los reglajes se trabajan en tres calibraciones, cada una leída de un stint de {laps} "
+        "vueltas lanzadas dadas con los reglajes de la anterior. En cada una, da el archivo de "
+        "reglajes de las vueltas seleccionadas: te dice lo que muestran la mayoría de ellas, "
+        "en la vuelta entera, y te devuelve los reglajes para el stint siguiente. Lo que sale "
+        "está pensado como una base estable, para ir más allá desde ahí según tu pilotaje. No "
+        "lee nada del juego ni escribe nada en él."
+    ),
     "1 lap · {car} at {track}": "1 vuelta · {car} en {track}",
     "{count} laps · {car} at {track}": "{count} vueltas · {car} en {track}",
     (
@@ -974,15 +1036,24 @@ _ES: dict[str, str] = {
         "máxima del motor, y a la velocidad punta de la vuelta ({kmh:.0f} km/h) el motor tiene "
         "el {top:.0f} % de ella en la marcha más larga."
     ),
-    "Nothing is ticked to go into the proposed set-up.": (
-        "No hay nada marcado para entrar en los reglajes propuestos."
+    (
+        "Left for calibration {step} ({name}): it is read again from the laps driven with the "
+        "set-up of this one, which may change it."
+    ): (
+        "Queda para la calibración {step} ({name}): se vuelve a leer en las vueltas dadas con "
+        "los reglajes de esta, que pueden cambiarlo."
     ),
     (
-        "Saved: {path}. To try it, copy it to data\\setups of your LFS folder, choose it in "
-        "the garage, drive the same laps and compare."
+        "Nothing to change: the set-up proposed is the one you gave."
+    ): "Nada que cambiar: los reglajes propuestos son los que diste.",
+    (
+        "Saved: {path}. Copy it to data\\setups of your LFS folder, choose it in the garage "
+        "and drive {laps} flying laps with it: they are read with this file, which is now the "
+        "one given."
     ): (
-        "Guardado: {path}. Para probarlo, cópialo a data\\setups de tu carpeta de LFS, elígelo "
-        "en el garaje, da las mismas vueltas y compara."
+        "Guardado: {path}. Cópialo a data\\setups de tu carpeta de LFS, elígelo en el garaje y "
+        "da {laps} vueltas lanzadas con él: se leen con este archivo, que es ahora el que está "
+        "dado."
     ),
     "in {laps} of {of} laps": "en {laps} de {of} vueltas",
     "That set-up file cannot be read: {error}": (
@@ -1002,17 +1073,52 @@ _ES: dict[str, str] = {
         "Ese archivo de reglajes lleva el nombre del {other} y las vueltas son del {car}: "
         "comprueba que es el correcto."
     ),
+    (
+        "{name} was saved after these laps were recorded: they were not driven with it. Put it "
+        "in LFS (copy it to data\\setups of your LFS folder and choose it in the garage), "
+        "drive {laps} flying laps with it and select them here."
+    ): (
+        "{name} se guardó después de grabarse estas vueltas: no se dieron con él. Ponlo en LFS "
+        "(cópialo a data\\setups de tu carpeta de LFS y elígelo en el garaje), da {laps} "
+        "vueltas lanzadas con él y selecciónalas aquí."
+    ),
+    "Nothing to change on these laps in: {names}.": (
+        "Nada que cambiar con estas vueltas en: {names}."
+    ),
+    "Give the set-up file these laps were driven with.": (
+        "Da el archivo de reglajes con el que se dieron estas vueltas."
+    ),
+    "Nothing is ticked to go into the proposed set-up.": (
+        "No hay nada marcado para entrar en los reglajes propuestos."
+    ),
     ("The most other gears would keep is {best:.1f} %: too little to show in the lap time."): (
         "Lo más que dejarían otras marchas es el {best:.1f} %: demasiado poco para notarse en "
         "el tiempo por vuelta."
     ),
-    "The proposed set-up: yours with {changes}.": (
-        "Los reglajes propuestos: los tuyos con {changes}."
+    (
+        "It is waiting for its stint: {laps} flying laps driven with {name}."
+    ): "Espera su stint: {laps} vueltas lanzadas dadas con {name}.",
+    (
+        "Save the proposed set-up and drive it: bring another stint whenever you want it read "
+        "again."
+    ): (
+        "Guarda los reglajes propuestos y rueda con ellos: trae otro stint cuando quieras que "
+        "se vuelvan a leer."
     ),
     (
         "There is a file called {name} there already: give this one another name."
     ): "Ya hay ahí un archivo llamado {name}: ponle otro nombre a este.",
     "It could not be saved: {error}": "No se pudo guardar: {error}",
+    "The proposed set-up: yours with {changes}.": (
+        "Los reglajes propuestos: los tuyos con {changes}."
+    ),
+    (
+        "Save the proposed set-up, drive {laps} flying laps with it and select them here: the "
+        "next calibration is read from them."
+    ): (
+        "Guarda los reglajes propuestos, da {laps} vueltas lanzadas con ellos y selecciónalas "
+        "aquí: la calibración siguiente se lee de ellas."
+    ),
     # --- the Observer tab and the page it serves (widgets/observer_tab.py) ---
     "Observer": "Observador",
     (

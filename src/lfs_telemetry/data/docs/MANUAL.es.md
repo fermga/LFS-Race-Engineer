@@ -450,8 +450,26 @@ desde los que ir más allá según tu pilotaje. La aplicación no lee nada
 del juego ni escribe nada en él: el archivo que lee es el que le das, y
 el que propone va adonde tú digas.
 
-1. Selecciona las vueltas de un stint en el panel Capturas: tres vueltas
-   lanzadas completas o más, de un mismo coche y circuito.
+Los reglajes no se sacan de una vez. Un cambio mueve aquello de lo que
+se lee el siguiente, así que el trabajo se hace en tres calibraciones, y
+tú participas en él: cada una se lee de un stint de cinco vueltas
+lanzadas que das con los reglajes de la anterior.
+
+| Calibración | Qué corrige | Por qué ahí |
+| --- | --- | --- |
+| 1 · Base | la fuerza de frenado, el reparto de frenada, el giro de la dirección y las marchas | de ellos depende todo lo demás que se lee: ruedas que bloquean al entrar, neumáticos delanteros girados más allá de su agarre o un motor en el corte falsean lo que las vueltas dicen del balance |
+| 2 · Balance | las dos barras estabilizadoras | el agarre de cada eje en las curvas, cuando el coche ya frena, gira y tira como debe |
+| 3 · Afinado | el diferencial, y todo otra vez | la salida de las curvas, y una lectura más con todos los cambios puestos, porque cada uno mueve un poco a los demás |
+
+Es el orden de las guías de reglajes del manual de LFS y de la práctica
+de la ingeniería de pista: primero aquello a través de lo que se mide lo
+demás, luego el balance sostenido, luego las transiciones. La fila de las
+tres calibraciones, arriba en la página, marca aquella en la que estás, y
+la línea de debajo dice qué espera la página.
+
+1. Da cinco vueltas lanzadas con tus reglajes y selecciónalas en el
+   panel Capturas: vueltas lanzadas completas de un mismo coche y
+   circuito.
 2. Da el archivo de reglajes de esas vueltas con **Elegir el archivo de
    reglajes…**, o suelta el archivo sobre la página. LFS no dice con qué
    reglajes se dio una vuelta. Los guarda en `data\setups` de su carpeta,
@@ -460,31 +478,53 @@ el que propone va adonde tú digas.
    página sigue diciendo lo que muestran las vueltas, con un sentido y
    un tamaño para cada cambio («un 15 % menos») en lugar de un valor
    («604 → 515 Nm»).
-3. Lee lo que muestran las vueltas, primero lo que más descoloca al
-   coche. Cada entrada dice qué cambiar, las cifras de las que sale, qué
-   debería dar el cambio, qué cuesta y dónde está el ajuste en el garaje.
-   Una entrada marcada como pilotaje viene de los mandos más que del
-   coche (un mando o un teclado son todo o nada): el cambio hace que el
-   coche los perdone. Una cosa, el acelerador usado como un interruptor,
-   no tiene cambio alguno: está en el pedal.
+3. Lee lo que muestran las vueltas en esta calibración, primero lo que
+   más descoloca al coche. Cada entrada dice qué cambiar, las cifras de
+   las que sale, qué debería dar el cambio, qué cuesta y dónde está el
+   ajuste en el garaje. Una entrada marcada como pilotaje viene de los
+   mandos más que del coche (un mando o un teclado son todo o nada): el
+   cambio hace que el coche los perdone. Una cosa, el acelerador usado
+   como un interruptor, no tiene cambio alguno: está en el pedal. Lo que
+   las vueltas también muestran y corresponde a una calibración
+   posterior aparece debajo, sin casilla que marcar: se vuelve a leer en
+   las vueltas dadas con los reglajes de esta calibración, que pueden
+   cambiarlo.
 4. **Guardar los reglajes propuestos…** escribe los reglajes que diste
    con todos los cambios marcados hechos, como un archivo nuevo. La
    carpeta que se ofrece es la de la propia aplicación (`setups`, junto a
-   tus capturas) y el nombre es el de tu archivo con `_RE` detrás; el
-   archivo que diste nunca se sobrescribe. Desmarca un cambio para
-   dejarlo fuera. Para probar los reglajes, copia el archivo a
-   `data\setups` de tu carpeta de LFS y elígelo en el garaje.
+   tus capturas) y el nombre es el de tu archivo con `_RE1`, `_RE2` o
+   `_RE3` detrás, la calibración de la que salió; el archivo que diste
+   nunca se sobrescribe. Desmarca un cambio para dejarlo fuera.
+5. Copia el archivo a `data\setups` de tu carpeta de LFS, elígelo en el
+   garaje y da cinco vueltas lanzadas con él. Selecciónalas: el archivo
+   guardado ya es el que está dado, y la página las lee para la
+   calibración siguiente. Dice además cómo quedan esas vueltas frente al
+   stint del que se leyeron los reglajes (la vuelta media de cada uno),
+   para que veas lo que valió la calibración.
 
-Después da las mismas vueltas con ellos y vuelve. Lo que quede en la
-página es lo que falta por corregir; cuando las vueltas no muestren nada,
-los reglajes son una base tan buena como estas reglas saben dar.
+Una calibración sin nada que cambiar no necesita un stint propio: la
+página la pasa y lee las mismas vueltas para la siguiente. Cuando ninguna
+calibración pide nada más, los reglajes son una base tan buena como estas
+reglas saben dar; la última calibración se puede volver a leer con otro
+stint cuando quieras.
 
 Conviene saber:
 
-- Quiere tres vueltas lanzadas completas o más; con menos avisa de que lo
-  que ves es una primera impresión. Una vuelta desde la parrilla y una
-  vuelta de salida no se cuentan cuando hay vueltas lanzadas, y tampoco
-  la vuelta fijada como referencia.
+- Pide cinco vueltas lanzadas y quiere tres o más; con menos avisa de
+  que lo que ves es una primera impresión. Una vuelta desde la parrilla
+  y una vuelta de salida no se cuentan cuando hay vueltas lanzadas, y
+  tampoco la vuelta fijada como referencia.
+- Conoce los reglajes que guardó por su contenido, se llamen como se
+  llamen y los copies donde los copies. Así sabe qué calibración viene
+  después, y así distingue las vueltas grabadas antes de guardarse unos
+  reglajes (entonces espera el stint dado con ellos) del propio stint.
+  Unos reglajes cambiados después en el garaje se conocen por su nombre
+  (`_RE2`: dos calibraciones hechas); cualquier otro archivo empieza en
+  la primera.
+- Comprueba las vueltas con el archivo donde puede: el escalonamiento de
+  las marchas leído en las vueltas tiene que ser el del archivo. Cuando
+  no lo es, las vueltas se dieron con otros reglajes, y la página lo
+  dice.
 - Nada en ella está escrito para un coche ni para un circuito. Lo que
   lee son proporciones, no segundos: ruedas bloqueadas frente al tiempo
   de frenada, deslizamiento frente al tiempo en curva, patinaje frente

@@ -90,6 +90,34 @@ Found and measured in the first sessions against a running LFS (0.8D).
   front bar 0.07 s, the brake balance nothing, and the three together
   0.08 s. New modules `telemetry.setup_file` (reads and writes
   `.set` files), `telemetry.gearing` and `telemetry.setup_advice`.
+- **The set-up is worked out in three calibrations.** A change of the
+  set-up moves what the next one is read from, so the Set-up tab no
+  longer proposes everything at once. The work is done in the order of
+  the set-up guides of the LFS manual and of race engineering practice,
+  and the driver takes part in it: each calibration is read from a stint
+  of five flying laps driven with the set-up of the one before. First
+  the base (brake strength, brake balance, steering lock, gear ratios:
+  what every other reading depends on), then the handling balance (the
+  anti-roll bars), then the final trim (the differential, and everything
+  again with all the changes in). The page marks the calibration it is
+  at and says what it is waiting for; what the laps show that belongs to
+  a later calibration is listed and left for it; a calibration with
+  nothing to change is gone past on the same laps. The set-up of each
+  calibration is saved as `_RE1`, `_RE2`, `_RE3` and becomes the file
+  given. The application knows the set-ups it saved by their content, so
+  it tells the laps recorded before a set-up was saved from the stint
+  driven with it, and says how that stint compares with the one the
+  set-up was read from. It also points out laps whose gears are not
+  spaced like those of the file given: they were driven with another
+  set-up. `setup_advice.calibrate` is the reading by calibration, and
+  `gearing.same_gearbox` the check of the gears.
+- **A test bench for the set-up work** (`tools/test_bench.py`, a
+  developer's tool, not part of the application). The LFS AI, always at
+  its highest level, is the test driver: `sweep` measures what one value
+  of the set-up is worth, and `develop` takes the AI through the
+  calibrations of the application as a real driver would be, a stint
+  each. Every run is compared, lap by lap, with two control runs of the
+  set-up the work started from, after a warm-up run that is thrown away.
 - **A reference lap you fix.** Right-click a lap in the Captures panel,
   *Use as the reference lap*: from then on that lap goes in front of
   whatever is selected of the same car and track, selected or not, and

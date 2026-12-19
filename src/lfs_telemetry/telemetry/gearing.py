@@ -68,6 +68,11 @@ _MIN_GAP = 1.05
 TOP_SPEED_POWER = 0.99
 #: Room kept in top gear above the top speed of the lap (a better exit, a tow).
 TOP_SPEED_HEADROOM = 0.02
+#: How far the spacing of two gears read from the laps may be from the one
+#: a set-up gives for it to be the same gearbox. Measured with an XFG at
+#: Blackwood: 0.2 % with the set-up the laps were driven with, 3.4 % or
+#: more with any of the others tried.
+GEARBOX_MATCH = 0.02
 
 
 @dataclass(frozen=True, slots=True)
@@ -219,6 +224,31 @@ def gear_ratios(laps: Sequence[LapTelemetry]) -> dict[int, float]:
     return _ratios(frame) if frame is not None else {}
 
 
+def same_gearbox(laps: Sequence[LapTelemetry], ratios: Sequence[float | None]) -> bool | None:
+    """Whether ``laps`` were driven with gears spaced like ``ratios`` (first gear first).
+
+    The laps give, for each gear, its ratio times the final drive and the
+    size of the wheel. The wheel is not known, so each gear is compared
+    with the highest one the laps show: the spacing of the gearbox, which
+    neither the final drive nor the wheel changes (so another final drive
+    alone is not told apart). ``None`` when the laps show fewer than two
+    of the gears.
+    """
+    seen = {
+        gear: revs
+        for gear, revs in gear_ratios(laps).items()
+        if 1 <= gear <= len(ratios) and ratios[gear - 1]
+    }
+    if len(seen) < 2:
+        return None
+    top = max(seen)
+    for gear, revs in seen.items():
+        told = float(ratios[gear - 1] or 0.0) / float(ratios[top - 1] or 1.0)
+        if abs((revs / seen[top]) / told - 1.0) > GEARBOX_MATCH:
+            return False
+    return True
+
+
 def _seconds(frame: pd.DataFrame) -> np.ndarray:
     clock = _column(frame, "time_ms")
     if clock is None or clock.size < 2:
@@ -345,6 +375,7 @@ def review_gears(laps: Sequence[LapTelemetry]) -> GearReview | None:
 
 __all__ = [
     "FULL_THROTTLE",
+    "GEARBOX_MATCH",
     "GEAR_SPAN",
     "REV_MARGIN",
     "TOP_SPEED_HEADROOM",
@@ -354,4 +385,5 @@ __all__ = [
     "gear_ratios",
     "power_curve",
     "review_gears",
+    "same_gearbox",
 ]

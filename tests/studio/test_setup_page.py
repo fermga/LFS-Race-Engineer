@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
+import os
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -21,10 +24,15 @@ from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.widgets import setup_page
 from lfs_telemetry.studio.widgets.setup_page import (
+    KEY_DEVELOPMENT,
     KEY_FILES,
     KEY_SAVE_DIR,
     MIN_LAPS,
+    STINT_LAPS,
     SetupPage,
+    calibration_about,
+    calibration_title,
+    calibrations_done,
     change_value,
     cost_text,
     default_save_folder,
@@ -32,14 +40,17 @@ from lfs_telemetry.studio.widgets.setup_page import (
     evidence_text,
     expected_text,
     garage_place,
+    pace_text,
     parameter_name,
     proposed_file_name,
+    remember_setup,
+    remembered_setup,
 )
 from lfs_telemetry.telemetry import LapTelemetry
 from lfs_telemetry.telemetry import setup_advice as sa
 from lfs_telemetry.telemetry.gearing import review_gears
 from lfs_telemetry.telemetry.lap import LapFacts
-from lfs_telemetry.telemetry.setup_file import read_setup
+from lfs_telemetry.telemetry.setup_file import read_setup, with_values, write_setup
 from tests.studio._live_fixtures import dispose
 from tests.telemetry.test_gearing import engine_lap
 from tests.test_setup_advice import G, N, _lap, _on, _progressive, _switch
@@ -53,10 +64,10 @@ def qapp():
 
 @pytest.fixture(autouse=True)
 def _own_settings():
-    for key in (KEY_FILES, KEY_SAVE_DIR):
+    for key in (KEY_FILES, KEY_SAVE_DIR, KEY_DEVELOPMENT):
         app_settings().remove(key)
     yield
-    for key in (KEY_FILES, KEY_SAVE_DIR):
+    for key in (KEY_FILES, KEY_SAVE_DIR, KEY_DEVELOPMENT):
         app_settings().remove(key)
 
 
@@ -122,6 +133,25 @@ def clean(name: str = "clean.csv", **facts) -> LapTelemetry:
     return lap(name, brake=_progressive((100, 150)), **facts)
 
 
+def loose(name: str) -> LapTelemetry:
+    """A lap whose rear slides in the corners, and nothing else."""
+    return lap(
+        name,
+        accel_lat_mps2=_on((400, 600)) * 0.9 * G,
+        slip_angle_balance_rad=np.full(N, -0.06),
+        wheel_RL_sliding=_on((450, 500)),
+    )
+
+
+def on_disk(made: LapTelemetry, when: float, lap_time_s: float = 100.0) -> LapTelemetry:
+    """``made`` with its file written at ``when`` (seconds of the clock) and that lap time."""
+    path = Path(made.source_path)
+    path.write_text("lap", encoding="utf-8")
+    os.utime(path, (when, when))
+    made.__dict__["facts"] = dataclasses.replace(made.facts, lap_time_s=lap_time_s)
+    return made
+
+
 @pytest.fixture
 def made(qapp):
     """``(page, laps, signals)`` of a page on screen."""
@@ -184,19 +214,66 @@ def test_what_the_laps_show_becomes_a_card_with_its_figures(made):
     assert page.warning_text() == "" and page.message_text() == ""
 
 
-def test_there_is_no_aim_to_choose_everything_the_laps_show_is_on_the_page(made):
+def test_everything_the_laps_show_is_on_the_page_each_thing_at_its_calibration(made):
+    # No aim to choose: nothing the laps show is left out. But a change moves what
+    # the next one is read from, so only the first calibration is proposed now.
     page, laps, _signals = made
     laps.give(wayward("1.csv"), wayward("2.csv"), wayward("3.csv"))
-    assert [card.advice.symptom.key for card in page.cards()] == [
-        sa.OVERSTEER,
-        sa.HARSH_BRAKING,
-        sa.HARSH_THROTTLE,
-    ]
-    pedal = page.cards()[2]
-    assert pedal.advice.change is None
+    assert page.calibration() == sa.BASE
+    assert [card.advice.symptom.key for card in page.cards()] == [sa.HARSH_BRAKING]
+    softer_rear, pedal = page.later_cards()
+    assert softer_rear.advice.symptom.key == sa.OVERSTEER
+    assert softer_rear.left_for_text() == tr(
+        "Left for calibration {step} ({name}): it is read again from the laps driven with the "
+        "set-up of this one, which may change it."
+    ).format(step=2, name=tr("Handling balance"))
+    assert not softer_rear.can_include(), "it is not part of the set-up of this calibration"
+    assert pedal.advice.symptom.key == sa.HARSH_THROTTLE and pedal.advice.change is None
     assert pedal.title_text() == tr("In the pedal, not in the set-up")
     assert [caption for caption, _text in pedal.lines()] == [tr("What the laps show")]
     assert not pedal.can_include()
+
+
+def test_the_page_says_which_calibration_it_is_at_and_what_it_waits_for(made, setup_file):
+    page, laps, _signals = made
+    assert page.calibration() == sa.BASE and not page.is_finished()
+    assert page.steps_text() == [
+        f"1 · {tr('Base')}",
+        f"2 · {tr('Handling balance')}",
+        f"3 · {tr('Final trim')}",
+    ]
+    assert page.ask_text() == f"{calibration_title(1)}. " + tr(
+        "Drive {laps} flying laps with your set-up, select them in the Captures panel and "
+        "give its file."
+    ).format(laps=STINT_LAPS)
+
+    # With the file given and no laps yet, it asks for the stint by the name of the file.
+    page.choose_setup_file(setup_file)
+    assert page.ask_text().endswith(
+        tr("Drive {laps} flying laps with {name} and select them in the Captures panel.").format(
+            laps=STINT_LAPS, name="XFG_race.set"
+        )
+    )
+    laps.give(harsh("1.csv"), harsh("2.csv"), harsh("3.csv"))
+    assert page.ask_text() == f"{calibration_title(1)}: {calibration_about(1)}. " + tr(
+        "Save the proposed set-up, drive {laps} flying laps with it and select them here: "
+        "the next calibration is read from them."
+    ).format(laps=STINT_LAPS)
+    page.choose_setup_file(None)
+    assert page.ask_text().endswith(tr("Give the set-up file these laps were driven with."))
+
+
+def test_a_calibration_with_nothing_to_change_is_gone_past_on_the_same_laps(made, setup_file):
+    page, laps, _signals = made
+    laps.give(loose("1.csv"), loose("2.csv"), loose("3.csv"))
+    page.choose_setup_file(setup_file)
+    assert page.calibration() == sa.BALANCE
+    assert page.steps_text()[0] == f"✓ 1 · {tr('Base')}"
+    assert tr("Nothing to change on these laps in: {names}.").format(names=tr("Base")) in (
+        page.ask_text()
+    )
+    (card,) = page.cards()
+    assert card.advice.change.parameter == sa.REAR_ANTI_ROLL and page.later_cards() == []
 
 
 def test_few_laps_are_a_first_look(made):
@@ -221,6 +298,12 @@ def test_laps_with_nothing_to_put_right_say_the_set_up_is_a_sound_base(made, set
     )
     assert not page.can_save()
     assert page.proposal_text() == tr("Nothing to change: the set-up proposed is the one you gave.")
+    assert page.is_finished() and page.calibration() == sa.FINAL
+    assert all(said.startswith("✓ ") for said in page.steps_text())
+    assert page.ask_text() == tr(
+        "The three calibrations ask for nothing more on these laps: this set-up is your base. "
+        "From here it is taken further to your own driving."
+    )
 
 
 def test_laps_without_wheel_data_are_said_to_be_so(made):
@@ -460,60 +543,163 @@ def ready(made, setup_file, tmp_path: Path, monkeypatch):
     return page, setup_file, out, asked
 
 
-def test_the_proposed_set_up_is_the_one_given_with_every_change_made(ready):
+def test_the_proposed_set_up_is_the_one_given_with_the_changes_of_the_calibration(ready):
     page, source, out, _asked = ready
-    assert [c.parameter for c in page.proposed_changes()] == [sa.REAR_ANTI_ROLL, sa.BRAKE_STRENGTH]
+    assert [c.parameter for c in page.proposed_changes()] == [sa.BRAKE_STRENGTH]
     assert page.proposal_text() == tr("The proposed set-up: yours with {changes}.").format(
-        changes=f"{tr('Anti roll (rear)')} 8.0 kN/m → 7.2 kN/m; {tr('Max per wheel')} 600 Nm → 510 Nm"
+        changes=f"{tr('Max per wheel')} 600 Nm → 510 Nm"
     )
     saved = page.save_proposal()
-    assert saved == out / "XFG_race_RE.set"
+    assert saved == out / "XFG_race_RE1.set"
     proposed, given = read_setup(saved), read_setup(source)
     assert proposed.brake_strength_nm == pytest.approx(510.0)
-    assert proposed.rear.anti_roll_n_per_m == pytest.approx(7200.0)
-    # Everything else is the set-up given.
+    # Everything else is the set-up given: the rear bar waits for its calibration.
+    assert proposed.rear.anti_roll_n_per_m == given.rear.anti_roll_n_per_m
     assert proposed.front.anti_roll_n_per_m == given.front.anti_roll_n_per_m
     assert proposed.steering_lock_deg == given.steering_lock_deg
     assert proposed.gears() == given.gears()
     assert source.read_bytes() == build_setup(), "the file given is as it was"
     assert page.status_text() == tr(
-        "Saved: {path}. To try it, copy it to data\\setups of your LFS folder, choose it in "
-        "the garage, drive the same laps and compare."
-    ).format(path=saved)
+        "Saved: {path}. Copy it to data\\setups of your LFS folder, choose it in the garage "
+        "and drive {laps} flying laps with it: they are read with this file, which is now the "
+        "one given."
+    ).format(path=saved, laps=STINT_LAPS)
+    # The work goes on with the set-up saved, at the calibration that follows.
+    assert page.setup_file() == saved and calibrations_done(saved) == 1
+    assert page.calibration() == sa.BALANCE
+
+
+def test_the_work_goes_on_with_the_set_up_saved_and_waits_for_its_stint(
+    made, setup_file, tmp_path: Path, monkeypatch
+):
+    page, laps, _signals = made
+    now = time.time()
+    first = [on_disk(wayward(str(tmp_path / f"a{n}.csv")), now - 600.0) for n in range(3)]
+    laps.give(*first)
+    page.choose_setup_file(setup_file)
+    monkeypatch.setattr(page, "_ask_save_path", lambda proposed: tmp_path / proposed.name)
+    saved = page.save_proposal()
+    assert saved == tmp_path / "XFG_race_RE1.set" and page.setup_file() == saved
+
+    # The laps on show were recorded before it was saved: they are not its stint.
+    assert page.calibration() == sa.BALANCE and page.cards() == [] and not page.can_save()
+    assert page.message_text() == tr(
+        "{name} was saved after these laps were recorded: they were not driven with it. Put "
+        "it in LFS (copy it to data\\setups of your LFS folder and choose it in the garage), "
+        "drive {laps} flying laps with it and select them here."
+    ).format(name=saved.name, laps=STINT_LAPS)
+    assert page.ask_text() == f"{calibration_title(2)}. " + tr(
+        "It is waiting for its stint: {laps} flying laps driven with {name}."
+    ).format(laps=STINT_LAPS, name=saved.name)
+    assert page.pace_text() == "" and page.steps_text()[0].startswith("✓ ")
+
+    # The stint driven with it: read for the second calibration, and compared.
+    second = [on_disk(loose(str(tmp_path / f"b{n}.csv")), now + 600.0, 99.6) for n in range(3)]
+    laps.give(*second)
+    assert page.calibration() == sa.BALANCE and page.message_text() == ""
+    assert [card.advice.change.parameter for card in page.cards()] == [sa.REAR_ANTI_ROLL]
+    assert page.pace_text() == pace_text(99.6, 100.0)
+    assert "0.40" in page.pace_text() and page.pace_text() != pace_text(100.4, 100.0)
+    again = page.save_proposal()
+    assert again == tmp_path / "XFG_race_RE2.set" and calibrations_done(again) == 2
+    assert read_setup(again).brake_strength_nm == pytest.approx(510.0), "what was done stays"
+    assert read_setup(again).rear.anti_roll_n_per_m == pytest.approx(7200.0)
+
+
+def test_two_stints_at_the_same_pace_are_said_to_be_so(qapp):
+    same = pace_text(100.02, 100.0)
+    assert same == tr(
+        "These laps average {now}; the stint this set-up was read from, {before}: the same, "
+        "to within what laps vary."
+    ).format(now="1:40.020", before="1:40.000")
+    assert pace_text(100.3, 100.0).endswith(
+        tr(
+            "These laps average {now}; the stint this set-up was read from, {before}: {gap} s "
+            "a lap slower."
+        ).format(now="1:40.300", before="1:40.000", gap="0.30")
+    )
+
+
+def test_a_set_up_is_known_by_its_content_and_failing_that_by_its_name(qapp, tmp_path: Path):
+    saved = tmp_path / "XFG_x.set"
+    saved.write_bytes(build_setup())
+    assert calibrations_done(saved) == 0 and remembered_setup(saved) is None
+    remember_setup(saved, 2, 99.1)
+    copied = tmp_path / "XFG_whatever it is called now.set"
+    copied.write_bytes(saved.read_bytes())
+    assert calibrations_done(copied) == 2 and remembered_setup(copied)["mean_s"] == 99.1
+    # Changed in the garage since: no longer the file saved, but its name still says.
+    touched = tmp_path / "XFG_race_RE1.set"
+    write_setup(touched, with_values(read_setup(saved), brake_balance_front_pct=70))
+    assert remembered_setup(touched) is None and calibrations_done(touched) == 1
+    assert calibrations_done(tmp_path / "XFG_gone_RE3b.set") == 3
+    assert calibrations_done(tmp_path / "XFG_RE.set") == 0, "no calibration in the name"
+    remember_setup(tmp_path / "missing.set", 1, None)  # nothing to know it by: not kept
+    assert json.loads(str(app_settings().value(KEY_DEVELOPMENT))).keys() == {
+        next(iter(json.loads(str(app_settings().value(KEY_DEVELOPMENT)))))
+    }
+
+
+def test_laps_driven_with_other_gears_than_those_of_the_file_are_pointed_out(
+    made, setup_file, tmp_path: Path
+):
+    page, laps, _signals = made
+    said = tr(
+        "The gears of these laps are not spaced like the ones in this file: they look driven "
+        "with another set-up. Give the file they were driven with."
+    )
+    laps.give(*(geared(f"{n}.csv", 1.0) for n in range(3)))
+    page.choose_setup_file(setup_file)
+    assert said in page.warning_text()
+    # A file with the gears of the laps (whatever its final drive) is taken as theirs.
+    theirs = tmp_path / "XFG_theirs.set"
+    ratios = {1: 3.0, 2: 2.0, 3: 1.5, 4: 1.2}
+    write_setup(theirs, with_values(read_setup(setup_file), gear_ratios=ratios))
+    page.choose_setup_file(theirs)
+    assert said not in page.warning_text()
+    # Laps that say nothing of their gears are not judged.
+    laps.give(harsh("1.csv"), harsh("2.csv"), harsh("3.csv"))
+    page.choose_setup_file(setup_file)
+    assert page.warning_text() == ""
 
 
 def test_it_is_offered_in_the_applications_own_folder_not_beside_the_file_given(ready):
     page, source, out, asked = ready
     page.save_proposal()
     (offered,) = asked
-    assert offered == user_dirs.setups_dir() / "XFG_race_RE.set"
+    assert offered == user_dirs.setups_dir() / "XFG_race_RE1.set"
     assert offered.parent != source.parent
-    # The folder it went to is the one offered next time.
+    # The folder it went to is the one offered next time, for the calibration that follows.
     assert default_save_folder() == out
     asked.clear()
     page.save_proposal()
-    assert asked == [out / "XFG_race_RE.set"]
+    assert asked == [out / "XFG_race_RE2.set"]
 
 
 def test_a_change_that_is_unticked_stays_out_of_the_file(ready):
     page, _source, _out, _asked = ready
-    softer_rear, less_brake, _pedal = page.cards()
-    softer_rear.set_included(False)
-    assert [c.parameter for c in page.proposed_changes()] == [sa.BRAKE_STRENGTH]
-    proposed = read_setup(page.save_proposal())
-    assert proposed.brake_strength_nm == pytest.approx(510.0)
-    assert proposed.rear.anti_roll_n_per_m == pytest.approx(8000.0)
-
+    (less_brake,) = page.cards()
     less_brake.set_included(False)
+    assert page.proposed_changes() == []
     assert not page.can_save() and page.save_proposal() is None
     assert page.proposal_text() == tr("Nothing is ticked to go into the proposed set-up.")
+    less_brake.set_included(True)
+    assert read_setup(page.save_proposal()).brake_strength_nm == pytest.approx(510.0)
+
+    # At the calibration that follows there are two changes: the one unticked stays out.
+    less_brake, _softer_rear = page.cards()
+    less_brake.set_included(False)
     assert page.status_text() == "", "what was said of the file saved before is no longer so"
+    assert [c.parameter for c in page.proposed_changes()] == [sa.REAR_ANTI_ROLL]
+    proposed = read_setup(page.save_proposal())
+    assert proposed.brake_strength_nm == pytest.approx(510.0)
+    assert proposed.rear.anti_roll_n_per_m == pytest.approx(7200.0)
 
 
 def test_the_button_saves_the_proposal(ready):
     page, _source, out, _asked = ready
     page._save.click()
-    assert (out / "XFG_race_RE.set").is_file()
+    assert (out / "XFG_race_RE1.set").is_file()
 
 
 @pytest.mark.parametrize(
@@ -555,12 +741,17 @@ def test_a_folder_that_cannot_be_written_is_said(ready, monkeypatch):
     assert page.status_text().startswith(tr("It could not be saved: {error}").format(error=""))
 
 
-def test_the_name_offered_marks_the_proposal_and_counts_on(qapp):
-    assert proposed_file_name("XFG", Path("XFG_race.set")) == "XFG_race_RE.set"
-    assert proposed_file_name("XFG", Path("XFG_race_RE.set")) == "XFG_race_RE2.set"
-    assert proposed_file_name("XFG", Path("XFG_race_RE2.set")) == "XFG_race_RE3.set"
-    assert proposed_file_name("XFG", Path("my set-up.set")) == "XFG_my set-up_RE.set"
-    assert proposed_file_name("", Path("loose.set")) == "loose_RE.set"
+def test_the_name_offered_says_the_calibration_the_set_up_came_out_of(qapp):
+    assert proposed_file_name("XFG", Path("XFG_race.set"), 1) == "XFG_race_RE1.set"
+    assert proposed_file_name("XFG", Path("XFG_race_RE1.set"), 2) == "XFG_race_RE2.set"
+    assert proposed_file_name("XFG", Path("XFG_race_RE2.set"), 3) == "XFG_race_RE3.set"
+    # The last calibration read again counts on with a letter.
+    assert proposed_file_name("XFG", Path("XFG_race_RE3.set"), 3) == "XFG_race_RE3b.set"
+    assert proposed_file_name("XFG", Path("XFG_race_RE3b.set"), 3) == "XFG_race_RE3c.set"
+    # A calibration gone past leaves no file of its own.
+    assert proposed_file_name("XFG", Path("XFG_race.set"), 2) == "XFG_race_RE2.set"
+    assert proposed_file_name("XFG", Path("my set-up.set"), 1) == "XFG_my set-up_RE1.set"
+    assert proposed_file_name("", Path("loose.set"), 1) == "loose_RE1.set"
 
 
 def test_the_folder_offered_is_the_applications_until_another_is_used(tmp_path, monkeypatch):

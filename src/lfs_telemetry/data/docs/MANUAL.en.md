@@ -421,8 +421,25 @@ your own driving. The application reads nothing from the game and writes
 nothing to it: the file it reads is the one you give, and the one it
 proposes goes where you say.
 
-1. Select the laps of a stint in the Captures panel: three whole flying
-   laps or more, of one car and track.
+The set-up is not worked out in one go. A change moves what the next one
+is read from, so the work is done in three calibrations, and you take
+part in it: each one is read from a stint of five flying laps that you
+drive with the set-up of the one before.
+
+| Calibration | What it puts right | Why there |
+| --- | --- | --- |
+| 1 · Base | brake strength, brake balance, steering lock and gear ratios | every other reading depends on them: wheels that lock on the way in, front tyres turned past their grip or an engine on its limiter falsify what the laps say of the balance |
+| 2 · Handling balance | the two anti-roll bars | the grip of each axle in the corners, once the car brakes, steers and pulls as it should |
+| 3 · Final trim | the differential, and everything again | the way out of the corners, and one more reading with all the changes in, because each of them moves the others a little |
+
+It is the order of the set-up guides of the LFS manual and of race
+engineering practice: first what the rest is measured through, then the
+steady balance, then the transitions. The row of the three calibrations
+at the top of the page marks the one you are at, and the line under it
+says what the page is waiting for.
+
+1. Drive five flying laps with your set-up and select them in the
+   Captures panel: whole flying laps of one car and track.
 2. Give the set-up file of those laps with **Choose the set-up file…**,
    or drop the file on the page. LFS does not say which set-up a lap was
    driven with. It keeps them in `data\setups` of its folder, as
@@ -430,30 +447,50 @@ proposes goes where you say.
    save them under a name in the garage. Without a file the page still
    says what the laps show, with a direction and a size for each change
    ("about 15 % less") in place of a value ("604 → 515 Nm").
-3. Read what the laps show, what unsettles the car most first. Each
-   entry says what to change, the figures it was read from, what the
-   change should give, what it costs and where the setting is in the
-   garage. An entry marked as driving comes from the inputs more than
-   from the car (a gamepad or a keyboard is all or nothing): the change
-   makes the car forgive them. One thing, a throttle used as a switch,
-   has no change at all: it is in the pedal.
+3. Read what the laps show at this calibration, what unsettles the car
+   most first. Each entry says what to change, the figures it was read
+   from, what the change should give, what it costs and where the
+   setting is in the garage. An entry marked as driving comes from the
+   inputs more than from the car (a gamepad or a keyboard is all or
+   nothing): the change makes the car forgive them. One thing, a
+   throttle used as a switch, has no change at all: it is in the pedal.
+   What the laps also show and belongs to a later calibration is listed
+   below, with no box to tick: it is read again from the laps driven
+   with the set-up of this calibration, which may change it.
 4. **Save the proposed set-up…** writes the set-up you gave with every
    ticked change made, as a new file. The folder offered is the
    application's own (`setups`, beside your captures) and the name is
-   that of your file with `_RE` after it; the file you gave is never
-   written over. Untick a change to leave it out. To try the set-up,
-   copy the file to `data\setups` of your LFS folder and choose it in the
-   garage.
+   that of your file with `_RE1`, `_RE2` or `_RE3` after it, the
+   calibration it came out of; the file you gave is never written over.
+   Untick a change to leave it out.
+5. Copy the file to `data\setups` of your LFS folder, choose it in the
+   garage and drive five flying laps with it. Select them: the file
+   saved is already the one given, and the page reads them for the next
+   calibration. It also says how these laps compare with the stint the
+   set-up was read from (the mean lap of each), so that you see what the
+   calibration was worth.
 
-Then drive the same laps with it and come back. What is left on the page
-is what is still to put right; when the laps show nothing, the set-up is
-as sound a base as these rules can make it.
+A calibration with nothing to change needs no stint of its own: the page
+goes past it and reads the same laps for the next one. When no
+calibration asks for anything more, the set-up is as sound a base as
+these rules can make it; the last calibration can be read again from
+another stint whenever you want.
 
 Good to know:
 
-- It wants three whole flying laps or more; with fewer it says that what
-  you see is a first look. A lap from the grid and an out-lap are left
-  out when there are flying laps, and so is the lap fixed as reference.
+- It asks for five flying laps and wants three or more; with fewer it
+  says that what you see is a first look. A lap from the grid and an
+  out-lap are left out when there are flying laps, and so is the lap
+  fixed as reference.
+- It knows the set-ups it saved by their content, whatever they are
+  called and wherever you copy them. That is how it knows which
+  calibration comes next, and how it tells laps recorded before a set-up
+  was saved (it then waits for the stint driven with it) from the stint
+  itself. A set-up changed in the garage afterwards is known by its name
+  (`_RE2`: two calibrations done); any other file starts at the first.
+- It checks the laps against the file where it can: the spacing of the
+  gears read from the laps must be that of the file. When it is not, the
+  laps were driven with another set-up, and the page says so.
 - Nothing in it is written for one car or one track. What it reads are
   shares, not seconds: locked wheels against the time on the brakes,
   sliding against the time in the corners, wheelspin against the time on

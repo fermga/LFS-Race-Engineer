@@ -543,6 +543,11 @@ _.setup_file  # method. inspection hook. Read by: tests (test_setup_page.py)
 _.file_text  # method. inspection hook. Read by: tests (test_setup_page.py)
 _.proposal_text  # method. inspection hook. Read by: tests (test_setup_page.py)
 _.can_save  # method. inspection hook. Read by: tests (test_setup_page.py)
+_.left_for_text  # method. inspection hook. Read by: tests (test_setup_page.py)
+_.later_cards  # method. inspection hook. Read by: tests (test_setup_page.py)
+_.is_finished  # method. inspection hook. Read by: tests (test_setup_page.py)
+_.steps_text  # method. inspection hook. Read by: tests (test_setup_page.py)
+_.ask_text  # method. inspection hook. Read by: tests (test_setup_page.py)
 
 # studio/widgets/track_elevation_dock.py
 mesh_reads  # variable. inspection hook. Read by: tests (test_track_docks_rebuilds.py)
