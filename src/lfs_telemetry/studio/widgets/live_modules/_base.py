@@ -659,7 +659,13 @@ class _LiveModuleWindow(QWidget):
     def _draw_text(
         self, p: QPainter, rect: QRectF, flags: int, text: str, font: QFont, colour: QColor
     ) -> None:
-        """*text* in *rect*; with a dark edge when the card is see-through."""
+        """*text* in *rect*; with a dark edge when the card is see-through.
+
+        Never clipped to *rect*: at small sizes the first letter of a
+        caption starts a fraction of a pixel left of it, and lost its edge.
+        What must not run over is cut by its caller (``elidedText``).
+        """
+        flags |= int(Qt.TextFlag.TextDontClip)
         p.setFont(font)
         if self._edged():
             d = max(1.0, font.pointSizeF() / 14.0)

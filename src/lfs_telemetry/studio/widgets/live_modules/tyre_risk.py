@@ -264,8 +264,10 @@ class TyreRiskWindow(_LiveModuleWindow):
             )
             return
         # The tyre with the least grip is named beside the caption (it used
-        # to be written over the bottom of the rear right tyre).
-        self._draw_caption(p, tr("GRIP"), tr("low: {corner}").format(corner=lowest_corner))
+        # to be written over the bottom of the rear right tyre), in capitals
+        # like every caption of the overlay.
+        lowest = tr("low: {corner}").format(corner=lowest_corner).upper()
+        self._draw_caption(p, tr("GRIP"), lowest)
 
         gap = self._px(8.0)
         top = self._px(24.0)
