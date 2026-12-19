@@ -198,3 +198,11 @@ def test_fuel_the_brake_bias_and_the_suspension():
     assert kpis.suspension_travel(lap, kpis.FRONT).value == pytest.approx(79.2, abs=0.5)
     assert kpis.suspension_travel(lap, kpis.REAR).value == pytest.approx(0.0, abs=0.1)
     assert kpis.suspension_travel(_lap(), kpis.FRONT).value is None
+
+
+def test_the_lap_time_is_written_as_a_lap_time():
+    lap = _lap()
+    figure = kpis.lap_time(lap)
+    assert figure.value == pytest.approx(lap.facts.lap_time_s)
+    assert figure.text() == "1:40.000", "minutes, seconds and thousandths"
+    assert kpis.Kpi(59.5, "s", 3, "59.500").text() == "59.500"

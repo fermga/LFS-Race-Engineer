@@ -648,6 +648,55 @@ _ES: dict[str, str] = {
         "La vuelta con la que se comparan las demás. Para fijar una para este coche y "
         "circuito, haz clic derecho sobre una vuelta en el panel Capturas."
     ),
+    # --- the summary page and its table of corners (widgets/corner_table.py) ---
+    "Summary": "Resumen",
+    "Where do I gain and lose time, and why?": "¿Dónde gano y pierdo tiempo, y por qué?",
+    "Corner by corner": "Curva a curva",
+    (
+        "In brackets, the difference to the reference lap. The last column is the time "
+        "each corner cost (+) or gave (−): start with the largest."
+    ): (
+        "Entre paréntesis, la diferencia con la vuelta de referencia. La última columna es "
+        "el tiempo que costó (+) o dio (−) cada curva: empieza por la mayor."
+    ),
+    (
+        "The shaded bands are the corners, numbered as on the map: compare how each lap "
+        "arrives, how low it goes and how it leaves."
+    ): (
+        "Las bandas sombreadas son las curvas, numeradas como en el mapa: compara cómo "
+        "llega cada vuelta, hasta dónde baja y cómo sale."
+    ),
+    "Throttle and brake": "Acelerador y freno",
+    "Where each pedal goes on and comes off around every corner.": (
+        "Dónde se pisa y se suelta cada pedal alrededor de cada curva."
+    ),
+    "How much lock each corner takes, and whether it is corrected on the way.": (
+        "Cuánto volante pide cada curva y si se corrige por el camino."
+    ),
+    "Corner": "Curva",
+    "In [km/h]": "Entrada [km/h]",
+    "Lowest [km/h]": "Mínima [km/h]",
+    "Out [km/h]": "Salida [km/h]",
+    "Brakes [m before]": "Frena [m antes]",
+    "Full throttle [m after]": "A fondo [m después]",
+    "Where the brake pedal first went on for the corner: metres before its apex.": (
+        "Dónde se pisó por primera vez el freno para la curva: metros antes de su vértice."
+    ),
+    "Where the throttle was floored again: metres after the apex (negative: before it).": (
+        "Dónde se volvió a pisar a fondo: metros después del vértice (negativo: antes)."
+    ),
+    "Seconds in the corner with a wheel locked, spinning or sliding sideways.": (
+        "Segundos en la curva con una rueda bloqueada, patinando o deslizando de lado."
+    ),
+    "Time the corner cost (+) or gave (−) against the reference lap.": (
+        "Tiempo que costó (+) o dio (−) la curva respecto a la vuelta de referencia."
+    ),
+    "Past the limit [s]": "Pasado el límite [s]",
+    "Δ ref [s]": "Δ ref. [s]",
+    "Straights": "Rectas",
+    "Click a corner to see it on the graphs and on the map.": (
+        "Haz clic en una curva para verla en las gráficas y en el mapa."
+    ),
     # --- the lap fixed as reference (widgets/captures_dock.py) ---
     "Use as the reference lap": "Usar como vuelta de referencia",
     "Stop using it as the reference lap": "Dejar de usarla como vuelta de referencia",

@@ -100,6 +100,11 @@ class WheelGridChart(QWidget):
     def x_is_auto(self) -> bool:
         return self._first().x_is_auto()
 
+    def set_bands(self, bands: Sequence[tuple[float, float, str]]) -> None:
+        """Shade these stretches of the lap on the four plots (see ``MultiChannelChart``)."""
+        for chart in self._charts.values():
+            chart.set_bands(bands)
+
     def set_cursor_x(self, x: float) -> None:
         for chart in self._charts.values():
             chart.set_cursor_x(x)

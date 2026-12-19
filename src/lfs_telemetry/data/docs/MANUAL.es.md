@@ -103,9 +103,10 @@ su `cfg.txt` la dirección de este en `OutSim IP` y `OutGauge IP`.
 - La barra de captura, bajo los menús, está siempre a la vista: el botón
   que inicia y detiene una captura y una luz que indica si LFS está
   abierto y conectado (sección 9).
-- Las pestañas del centro están siempre ahí. Las cinco primeras
+- Las pestañas del centro están siempre ahí. Las seis primeras
   responden cada una a una pregunta sobre las vueltas que seleccionas:
-  **Neumáticos**, **Balance**, **Frenos**, **Suspensión** y **Motor**.
+  **Resumen**, **Neumáticos**, **Balance**, **Frenos**, **Suspensión** y
+  **Motor**.
   Después vienen **Amortiguadores**, **Sectores**, **Stint**, el **Libro
   de trabajo**, donde organizas las gráficas a tu gusto, y **Overlay**.
 - Los cinco paneles que las rodean se pueden arrastrar a otro lado,
@@ -204,11 +205,12 @@ parrilla.
 
 ## 5. Las páginas por preguntas y la pestaña Libro de trabajo
 
-Las cinco primeras pestañas responden cada una a una pregunta, con las
+Las seis primeras pestañas responden cada una a una pregunta, con las
 vueltas seleccionadas en el panel **Capturas**:
 
 | Pestaña | La pregunta | Qué muestra |
 |---|---|---|
+| **Resumen** | ¿Dónde gano y pierdo tiempo, y por qué? | La vuelta curva a curva frente a la de referencia y, debajo, velocidad, acelerador y freno, y dirección |
 | **Neumáticos** | ¿Trabajan los neumáticos dentro de su agarre? | El agarre que usa cada neumático, dónde ha bloqueado, patinado o deslizado una rueda, temperaturas y cargas |
 | **Balance** | ¿El coche subvira o sobrevira, y dónde? | Deslizamiento delantero frente al trasero, lo que gira el coche frente a lo que pide la dirección, la deriva y el diagrama G-G |
 | **Frenos** | ¿Freno tarde, fuerte y sin bloquear? | Velocidad, pedal, deceleración, ruedas bloqueadas, la parte de la frenada que hace el tren delantero y la potencia de frenada |
@@ -235,7 +237,22 @@ Una página se lee de arriba abajo:
 
 Todas las gráficas de una página se acercan y se desplazan a la vez, y
 el cursor es el mismo del mapa y de las demás pestañas. Lo que dice la
-sección 5.4 sobre unidades, escalas y colores vale también aquí.
+sección 5.4 sobre unidades, escalas y colores vale también aquí. Las
+bandas sombreadas de las gráficas son las curvas del circuito, con los
+números que tienen en el mapa.
+
+**Resumen** empieza con la tabla **Curva a curva**: una fila por curva
+con la velocidad a la que llegó la vuelta, la mínima a la que bajó y la
+velocidad con la que salió, cuántos metros antes del vértice se pisó el
+freno y cuántos después se volvió a ir a fondo, los segundos con una
+rueda bloqueada, patinando o deslizando, y el tiempo empleado en la
+curva. Con una vuelta de referencia, cada cifra lleva entre paréntesis
+su diferencia con ella, y la última columna es el tiempo que costó la
+curva (en rojo) o que dio (en verde). Las filas **Rectas** y **Vuelta**
+cierran la tabla, de modo que la columna suma la diferencia entre las
+dos vueltas. Empieza por la curva que más costó: un clic en su fila la
+muestra en todas las gráficas de la página y lleva el cursor, también en
+el mapa, a su vértice.
 
 La pestaña **Libro de trabajo** es para elegir tú los canales. Muestra
 gráficas que organizas a tu gusto, en tres niveles:

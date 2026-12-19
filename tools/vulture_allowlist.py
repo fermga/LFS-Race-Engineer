@@ -432,6 +432,13 @@ _.bar_values  # method. inspection hook. Read by: tests (test_bar_panel.py)
 _.delta_chart  # method. inspection hook. Read by: tests (test_question_page.py)
 _.tile_texts  # method. inspection hook. Read by: tests (test_question_page.py)
 _.reference_text  # method. inspection hook. Read by: tests (test_reference_lap.py)
+_.corner_tables  # method. inspection hook. Read by: tests (test_question_page.py)
+
+# studio/widgets/corner_table.py
+_.cell_text  # method. inspection hook. Read by: tests (test_corner_table.py, test_question_page.py)
+
+# telemetry/corner_report.py
+_.min_speed_at_m  # field of CornerFigures: where the lowest speed of a corner was. Read by: tests (test_corner_report.py)
 
 # studio/models/captures_model.py
 _.set_captures  # method. inspection hook. Read by: tests (test_captures_dock.py)

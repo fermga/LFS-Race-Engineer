@@ -12,7 +12,7 @@ from __future__ import annotations
 from ...telemetry import LapTelemetry
 from ...telemetry import lap_kpis as kpis
 from ..i18n import tr, tr_noop
-from .question_page import GRAPH, WHEELS, XY, PageSpec, Section, Tile
+from .question_page import CORNERS, GRAPH, WHEELS, XY, PageSpec, Section, Tile
 
 _FL_FR_RL_RR = ("FL", "FR", "RL", "RR")
 
@@ -35,6 +35,52 @@ def _balance_word(lap: LapTelemetry) -> str:
         return tr("neutral")
     return tr("understeer") if balance > 0 else tr("oversteer")
 
+
+SUMMARY = PageSpec(
+    key="summary",
+    title=tr_noop("Summary"),
+    question=tr_noop("Where do I gain and lose time, and why?"),
+    tiles=(
+        Tile("lap", tr_noop("Lap time"), kpis.lap_time),
+        Tile("top", tr_noop("Top speed"), kpis.top_speed),
+        Tile("full", tr_noop("At full throttle"), kpis.full_throttle_share),
+        Tile("braking", tr_noop("On the brakes"), kpis.braking_share),
+        Tile("limit", tr_noop("At the limit"), kpis.at_the_limit_share),
+        Tile("balance", tr_noop("Balance in corners"), kpis.cornering_balance, note=_balance_word),
+    ),
+    sections=(
+        Section(
+            tr_noop("Corner by corner"),
+            tr_noop(
+                "In brackets, the difference to the reference lap. The last column is the "
+                "time each corner cost (+) or gave (−): start with the largest."
+            ),
+            CORNERS,
+            (),
+        ),
+        Section(
+            tr_noop("Speed"),
+            tr_noop(
+                "The shaded bands are the corners, numbered as on the map: compare how each "
+                "lap arrives, how low it goes and how it leaves."
+            ),
+            GRAPH,
+            ("speed_ms",),
+        ),
+        Section(
+            tr_noop("Throttle and brake"),
+            tr_noop("Where each pedal goes on and comes off around every corner."),
+            GRAPH,
+            ("throttle", "brake"),
+        ),
+        Section(
+            tr_noop("Steering"),
+            tr_noop("How much lock each corner takes, and whether it is corrected on the way."),
+            GRAPH,
+            ("input_steer",),
+        ),
+    ),
+)
 
 TYRES = PageSpec(
     key="tyres",
@@ -316,6 +362,6 @@ ENGINE = PageSpec(
 )
 
 #: The pages, in the order of their tabs.
-PAGES: tuple[PageSpec, ...] = (TYRES, BALANCE, BRAKES, SUSPENSION, ENGINE)
+PAGES: tuple[PageSpec, ...] = (SUMMARY, TYRES, BALANCE, BRAKES, SUSPENSION, ENGINE)
 
-__all__ = ["BALANCE", "BRAKES", "ENGINE", "PAGES", "SUSPENSION", "TYRES"]
+__all__ = ["BALANCE", "BRAKES", "ENGINE", "PAGES", "SUMMARY", "SUSPENSION", "TYRES"]

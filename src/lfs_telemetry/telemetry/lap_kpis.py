@@ -50,11 +50,16 @@ class Kpi:
     value: float | None
     unit: str = ""
     decimals: int = 0
+    #: How the value is written when a number and a unit do not say it
+    #: (a lap time: ``1:48.756``).
+    shown: str = ""
 
     def text(self, missing: str = "—") -> str:
         """``"182 km/h"``, ``"64.2 %"``, or ``missing`` without a value."""
         if self.value is None or not math.isfinite(self.value):
             return missing
+        if self.shown:
+            return self.shown
         number = f"{self.value:.{self.decimals}f}"
         return f"{number} {self.unit}" if self.unit else number
 
@@ -103,6 +108,21 @@ def _share(frame: pd.DataFrame, mask: np.ndarray) -> float:
 def _peak(values: np.ndarray) -> float:
     finite = values[np.isfinite(values)]
     return float(np.percentile(finite, PEAK_PERCENTILE)) if finite.size else math.nan
+
+
+# ---------------------------------------------------------------------------
+# The lap
+# ---------------------------------------------------------------------------
+
+
+def lap_time(lap: LapTelemetry) -> Kpi:
+    """The time of the lap, written ``m:ss.mmm`` (nothing for a lap that is not whole)."""
+    seconds = lap.facts.lap_time_s
+    if seconds is None or not math.isfinite(seconds):
+        return _NONE
+    minutes, rest = divmod(float(seconds), 60.0)
+    shown = f"{int(minutes)}:{rest:06.3f}" if minutes else f"{rest:.3f}"
+    return Kpi(float(seconds), "s", 3, shown)
 
 
 # ---------------------------------------------------------------------------
@@ -387,6 +407,7 @@ __all__ = [
     "full_throttle_share",
     "gear_changes",
     "hottest_tyre",
+    "lap_time",
     "max_rpm",
     "peak_braking_g",
     "peak_lateral_g",

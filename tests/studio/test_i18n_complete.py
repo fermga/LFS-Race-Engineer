@@ -75,6 +75,8 @@ _DYNAMIC_TR = {
         "Section.title in question_pages.py, tr_noop"
     ),
     ("widgets/question_page.py", "tr(section.how)"): "Section.how in question_pages.py, tr_noop",
+    ("widgets/corner_table.py", "tr(text)"): "_HEADERS of corner_table.py, tr_noop",
+    ("widgets/corner_table.py", "tr(tip)"): "_HEADER_TIPS of corner_table.py, tr_noop",
 }
 
 #: Qt (and pyqtgraph) calls that put text on screen, with the positions

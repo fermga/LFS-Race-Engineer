@@ -9,8 +9,14 @@ Found and measured in the first sessions against a running LFS (0.8D).
 
 ### Added
 
-- **Pages that answer a question.** The first five tabs of Studio each
-  ask what a driver asks of his laps and answer it with them: *Tyres*
+- **Pages that answer a question.** The first six tabs of Studio each
+  ask what a driver asks of his laps and answer it with them. *Summary*
+  (where do I gain and lose time, and why?) lists the lap corner by
+  corner against the reference lap: speed in, lowest and out, where the
+  brake went on and the throttle was floored again, seconds past the
+  limit, and the time each corner cost or gave, in a column that adds up
+  to the difference between the two laps; a click on a corner shows it
+  on the graphs and on the map. Then *Tyres*
   (are the tyres working inside their grip?), *Handling balance* (does
   the car understeer or oversteer, and where?), *Brakes* (do I brake
   late, hard and without locking?), *Suspension* (does it work inside
@@ -21,7 +27,8 @@ Found and measured in the first sessions against a running LFS (0.8D).
   figure of the reference lap under it; then the delta to the reference
   lap, once; then the graphs, each with one line on how to read it. The
   four wheels of a quantity are four graphs placed like the wheels of
-  the car, on one scale. The tab where the charts are arranged by hand
+  the car, on one scale, and the corners of the track are shaded and
+  numbered on every graph. The tab where the charts are arranged by hand
   is still there, after them, as *Workbook* (it was *Telemetry*).
 - **A reference lap you fix.** Right-click a lap in the Captures panel,
   *Use as the reference lap*: from then on that lap goes in front of

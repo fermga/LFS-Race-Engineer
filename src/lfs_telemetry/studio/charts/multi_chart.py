@@ -115,6 +115,8 @@ _LANE_GROUP_GAP = 0.6
 # Room left above and below the limits of an axis, as a share of its span:
 # a trace that sits on a limit (a pedal at 100 %) is not drawn on the frame.
 _Y_PADDING = 0.03
+# The shade of a band (a corner of the track) behind the traces.
+_BAND_BRUSH = (255, 255, 255, 14)
 # The colour of the theoretical-best line of the delta row.
 _THEO_BEST_COLOR = "#ffd166"
 # Room for the tick labels of the y-axis, the same on every row of every
@@ -183,6 +185,10 @@ class _Row:
         # were built from.
         self.sector_lines: list[pg.InfiniteLine] = []
         self.sector_signature: tuple | None = None
+        # The corners of the track, shaded behind the traces (and numbered
+        # on the first row), and what they were built from.
+        self.band_items: list[pg.GraphicsObject] = []
+        self.band_signature: tuple | None = None
         # Delta row only: the zero baseline and the optional
         # theoretical-best overlay.
         self.zero_line: pg.InfiniteLine | None = None
@@ -292,6 +298,9 @@ class MultiChannelChart(QWidget):
         # owner shows the delta elsewhere (``set_delta_visible``).
         self._delta_row: _Row | None = None
         self._show_delta: bool = True
+        # Stretches of the lap shaded on every row: ``(from, to, label)``
+        # in metres of lap position (the corners of the track).
+        self._bands: list[tuple[float, float, str]] = []
         # "Distance [m]" under the bottom row. A page of several charts
         # says it once, elsewhere, and saves the line on each of them.
         self._show_x_title: bool = True
@@ -380,6 +389,24 @@ class MultiChannelChart(QWidget):
             return
         self._show_x_title = visible
         self._request_refresh()
+
+    def set_bands(self, bands: Sequence[tuple[float, float, str]]) -> None:
+        """Shade these stretches of the lap on every row: ``(from_m, to_m, label)``.
+
+        For the corners of the track: a faint band behind the traces from
+        where each corner starts to where it ends, with its number at the
+        top of the first row. They are positions on the lap, so they are
+        drawn by distance only.
+        """
+        new = [(float(lo), float(hi), str(label)) for lo, hi, label in bands]
+        if new == self._bands:
+            return
+        self._bands = new
+        self._request_refresh()
+
+    def bands(self) -> list[tuple[float, float, str]]:
+        """The stretches shaded, as given to :meth:`set_bands`."""
+        return list(self._bands)
 
     def split_positions(self) -> list[float]:
         """Where the dotted split lines are drawn (empty by time or without splits)."""
@@ -531,6 +558,7 @@ class MultiChannelChart(QWidget):
             self._update_delta_traces()
             self._splits = self._split_distances() if self._axis_kind == "distance" else []
         self._sync_sector_markers()
+        self._sync_bands()
         self._apply_x_range()
 
     def _all_rows(self) -> list[_Row]:
@@ -1107,6 +1135,41 @@ class MultiChannelChart(QWidget):
         item.setDownsampling(auto=False)
         item.setClipToView(False)
         row.theo_best_item = item
+
+    def _sync_bands(self) -> None:
+        """Shade the bands on every row, and name them on the first one."""
+        shown = self._bands if self._axis_kind == "distance" else []
+        rows = self._all_rows()
+        for position, row in enumerate(rows):
+            signature = (tuple(shown), position == 0)
+            if row.band_signature == signature:
+                continue
+            for item in row.band_items:
+                row.plot.removeItem(item)
+            row.band_items = []
+            for lo, hi, label in shown:
+                band = pg.LinearRegionItem(
+                    values=(lo, hi),
+                    movable=False,
+                    brush=pg.mkBrush(_BAND_BRUSH),
+                    pen=pg.mkPen(None),
+                )
+                band.setZValue(-10)
+                row.plot.addItem(band, ignoreBounds=True)
+                row.band_items.append(band)
+                if position == 0 and label:
+                    # At the top of the first row, in the band it names.
+                    text = pg.InfLineLabel(
+                        pg.InfiniteLine(pos=(lo + hi) / 2.0, angle=90, pen=pg.mkPen(None)),
+                        text=label,
+                        position=0.94,
+                        color=MUTED_COLOR,
+                    )
+                    line = text.line
+                    line.setZValue(-9)
+                    row.plot.addItem(line, ignoreBounds=True)
+                    row.band_items.append(line)
+            row.band_signature = signature
 
     def _sync_sector_markers(self) -> None:
         """Show the InSim split markers of the reference lap on every row."""

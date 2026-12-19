@@ -37,6 +37,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...telemetry import LapTelemetry
+from ...telemetry.corners import corners_of
 from ...telemetry.lap_kpis import Kpi
 from ..charts import LapLegend, MultiChannelChart, XYScatterPanel, lap_display_name
 from ..charts.wheel_grid import WheelGridChart
@@ -46,17 +47,22 @@ from ..models.lap_set import LapSet
 from ..signals import SignalBus
 from ..theme import MUTED_COLOR, PANEL_COLOR, SECONDARY_TEXT_COLOR, TEXT_COLOR
 from ._tiles import TileRow
+from .corner_table import CornerTable
 
 LOG = logging.getLogger(__name__)
 
 GRAPH = "graph"
 WHEELS = "wheels"
 XY = "xy"
+CORNERS = "corners"
+
+#: Shown either side of a corner when the user asks to see it, in metres.
+CORNER_MARGIN_M = 100.0
 
 #: Height of the strip of the delta to the reference lap.
 _DELTA_HEIGHT = 140
 #: Least height of a section, by kind.
-_MIN_HEIGHT = {GRAPH: 150, WHEELS: 300, XY: 360}
+_MIN_HEIGHT = {GRAPH: 150, WHEELS: 300, XY: 360, CORNERS: 0}
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,7 +71,8 @@ class Section:
 
     ``channels`` are the columns of a ``GRAPH``, the family of a
     ``WHEELS`` grid (one name, the wheel written as ``*``) or the x and y
-    columns of an ``XY`` cloud. ``title`` and ``how`` are English texts
+    columns of an ``XY`` cloud; a ``CORNERS`` table has none. ``title``
+    and ``how`` are English texts
     marked for translation where the page is declared.
     """
 
@@ -128,6 +135,7 @@ class QuestionPage(QWidget):
         # Everything with an x-axis of the lap, the delta strip first.
         self._charts: list[MultiChannelChart | WheelGridChart] = []
         self._clouds: list[XYScatterPanel] = []
+        self._tables: list[CornerTable] = []
         self._delta: MultiChannelChart | None = None
 
         outer = QVBoxLayout(self)
@@ -295,6 +303,12 @@ class QuestionPage(QWidget):
         box.addLayout(caption)
 
         body: QWidget
+        if section.kind == CORNERS:
+            table = CornerTable(frame)
+            table.corner_chosen.connect(self._show_corner)
+            self._tables.append(table)
+            box.addWidget(table)
+            return frame
         if section.kind == WHEELS:
             grid = WheelGridChart(section.channels[0], frame)
             grid.set_axis_kind(kind)
@@ -357,6 +371,8 @@ class QuestionPage(QWidget):
                 panel.set_laps(laps)
             except Exception:
                 LOG.exception("a graph of page %r could not be updated", self.spec.key)
+        self._shade_corners()
+        self._fill_tables()
         self._show_delta()
 
     def _fill_lap_combo(self) -> None:
@@ -392,6 +408,48 @@ class QuestionPage(QWidget):
         if 0 <= index < len(self._laps):
             self._study = lap_display_name(self._laps[index], index)
             self._update_tiles()
+            self._fill_tables()
+
+    # ------------------------------------------------------------------
+    # The corners of the track
+    # ------------------------------------------------------------------
+
+    def corner_tables(self) -> list[CornerTable]:
+        """The tables of corners of the page (empty until it is first shown)."""
+        return list(self._tables)
+
+    def _shade_corners(self) -> None:
+        """Shade and number the corners of the track on every graph of the page."""
+        bands: list[tuple[float, float, str]] = []
+        if self._laps:
+            try:
+                found = corners_of(self._laps[0])
+            except Exception:
+                LOG.exception("the corners of the track could not be worked out")
+                found = []
+            bands = [(corner.start_m, corner.end_m, str(corner.number)) for corner in found]
+        for chart in self._charts:
+            chart.set_bands(bands)
+
+    def _fill_tables(self) -> None:
+        if not self._tables:
+            return
+        lap = self.study_lap()
+        reference = self._laps[0] if lap is not None and self._laps[0] is not lap else None
+        for table in self._tables:
+            try:
+                table.set_laps(lap, reference)
+            except Exception:
+                LOG.exception("the table of corners of page %r could not be filled", self.spec.key)
+                table.set_laps(None, None)
+
+    def _show_corner(self, start_m: float, apex_m: float, end_m: float) -> None:
+        """The user clicked a corner: every graph shows it, the cursor goes to its apex."""
+        if self._signals.x_axis_kind() != "distance":
+            return  # a corner is a place on the lap, not a time
+        for chart in self._charts:
+            chart.set_x_range(start_m - CORNER_MARGIN_M, end_m + CORNER_MARGIN_M)
+        self._signals.cursor_moved.emit(float(apex_m))
 
     def _update_tiles(self) -> None:
         lap = self.study_lap()
@@ -493,6 +551,7 @@ class QuestionPage(QWidget):
 
 
 __all__ = [
+    "CORNERS",
     "GRAPH",
     "WHEELS",
     "XY",

@@ -843,3 +843,31 @@ def test_a_strip_of_the_four_wheels_names_each_wheel_beside_its_lanes(chart):
     floors = {key: item.opts["fillLevel"] for key, item in strip.items.items()}
     assert floors[(0, columns[0])] - floors[(1, columns[0])] == pytest.approx(1.0)
     assert floors[(1, columns[0])] - floors[(0, columns[1])] > 1.0
+
+
+# ---------------------------------------------------------------------------
+# Bands: the corners of the track behind the traces
+# ---------------------------------------------------------------------------
+
+
+def test_bands_are_shaded_on_every_row_and_named_on_the_first(chart):
+    lap = make_lap(columns=["throttle", "brake"])
+    chart.set_channels(["throttle", "brake"])  # two rows
+    chart.set_laps([lap])
+
+    chart.set_bands([(400.0, 500.0, "1"), (1600.0, 1700.0, "2")])
+
+    first, second = chart._all_rows()
+    regions = [i for i in first.band_items if isinstance(i, pg.LinearRegionItem)]
+    assert [tuple(r.getRegion()) for r in regions] == [(400.0, 500.0), (1600.0, 1700.0)]
+    assert len(first.band_items) == 4, "two bands and their two numbers"
+    assert len(second.band_items) == 2, "the numbers are written once"
+    assert not any(r.movable for r in regions), "they are marks, not handles"
+    assert chart.bands() == [(400.0, 500.0, "1"), (1600.0, 1700.0, "2")]
+
+    chart.set_axis_kind("time")  # metres of lap mean nothing against seconds
+    assert all(row.band_items == [] for row in chart._all_rows())
+
+    chart.set_axis_kind("distance")
+    chart.set_bands([])
+    assert all(row.band_items == [] for row in chart._all_rows())

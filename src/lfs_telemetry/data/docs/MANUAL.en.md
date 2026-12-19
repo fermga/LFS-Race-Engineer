@@ -100,9 +100,10 @@ in its `cfg.txt` to the address of this one.
 - The capture bar, under the menus, is always on show: the button that
   starts and stops a capture, and a light that tells whether LFS is
   running and connected (section 9).
-- The tabs in the centre are always there. The first five answer one
-  question each about the laps you select: **Tyres**, **Handling
-  balance**, **Brakes**, **Suspension** and **Engine**. After them come
+- The tabs in the centre are always there. The first six answer one
+  question each about the laps you select: **Summary**, **Tyres**,
+  **Handling balance**, **Brakes**, **Suspension** and **Engine**. After
+  them come
   **Dampers**, **Sectors**, **Stint**, the **Workbook**, where you
   arrange the charts yourself, and **Overlay**.
 - The five panels around them can be dragged to another side, floated
@@ -194,11 +195,12 @@ laps and laps started on the grid.
 
 ## 5. The question pages and the Workbook tab
 
-The first five tabs answer one question each, with the laps selected in
+The first six tabs answer one question each, with the laps selected in
 the **Captures** panel:
 
 | Tab | The question | What it shows |
 |---|---|---|
+| **Summary** | Where do I gain and lose time, and why? | The lap corner by corner against the reference lap, then speed, throttle and brake, and steering |
 | **Tyres** | Are the tyres working inside their grip? | The grip each tyre uses, where a wheel locked, spun or slid, temperatures and loads |
 | **Handling balance** | Does the car understeer or oversteer, and where? | Front against rear slip, what the car rotates against what the steering asks, sideslip and the G-G diagram |
 | **Brakes** | Do I brake late, hard and without locking? | Speed, pedal, deceleration, locked wheels, the front share of the braking and brake power |
@@ -223,7 +225,21 @@ A page reads from top to bottom:
 
 All the graphs of a page zoom and move together, and the crosshair is
 the one of the track map and of the other tabs. What section 5.4 says
-of units, scales and colours holds for these pages too.
+of units, scales and colours holds for these pages too. The shaded bands
+on the graphs are the corners of the track, with the numbers they have
+on the map.
+
+**Summary** opens with the table **Corner by corner**: one row per
+corner with the speed the lap arrived with, the lowest it fell to and
+the speed it left with, how many metres before the apex the brake went
+on and how many after it the throttle was floored again, the seconds a
+wheel was locked, spinning or sliding, and the time through the corner.
+With a reference lap every figure carries, in brackets, its difference
+to it, and the last column is the time the corner cost (in red) or gave
+(in green). The rows **Straights** and **Lap** close the table, so that
+the column adds up to the difference between the two laps. Start with
+the corner that cost the most: a click on its row shows it on every
+graph of the page and takes the cursor, on the map too, to its apex.
 
 The **Workbook** tab is for choosing the channels yourself. It shows
 charts you arrange, in three levels:

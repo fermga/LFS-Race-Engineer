@@ -16,6 +16,7 @@ from lfs_telemetry.studio.i18n import _ES, tr
 from lfs_telemetry.studio.models.lap_set import LapSet
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.widgets.question_page import (
+    CORNERS,
     GRAPH,
     WHEELS,
     XY,
@@ -258,7 +259,10 @@ def test_the_pages_are_named_ask_a_question_and_differ():
 def test_every_page_draws_channels_that_exist():
     for spec in PAGES:
         for section in spec.sections:
-            assert section.kind in (GRAPH, WHEELS, XY)
+            assert section.kind in (GRAPH, WHEELS, XY, CORNERS)
+            if section.kind == CORNERS:
+                assert section.channels == (), "a table of corners draws no channel"
+                continue
             if section.kind == WHEELS:
                 (family,) = section.channels
                 columns = [family.replace("*", wheel) for wheel in ("FL", "FR", "RL", "RR")]
@@ -298,3 +302,75 @@ def test_every_page_can_be_shown_with_laps(qapp):
     finally:
         for widget in shown:
             dispose(widget)
+
+
+# ---------------------------------------------------------------------------
+# The corners of the track: shaded on the graphs, listed in the summary
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def two_corners(monkeypatch):
+    """Make every lap a lap of a track with two corners (the geometry is not the point here)."""
+    from lfs_telemetry.studio.widgets import corner_table as table_mod
+    from lfs_telemetry.studio.widgets import question_page as page_mod
+    from lfs_telemetry.telemetry.corners import Corner
+
+    corners = [
+        Corner(1, "right", 400.0, 450.0, 500.0, 30.0),
+        Corner(2, "left", 1600.0, 1650.0, 1700.0, 60.0),
+    ]
+    monkeypatch.setattr(page_mod, "corners_of", lambda _lap: list(corners))
+    monkeypatch.setattr(table_mod, "corners_of", lambda _lap: list(corners))
+    return corners
+
+
+def test_the_corners_are_shaded_and_numbered_on_every_graph_of_a_page(page, qapp, two_corners):
+    widget, bus, loader = page
+    _show(widget, qapp)
+    deliver_laps(bus, loader, [_lap("a.csv", 40.0), _lap("b.csv", 50.0, seed=1)])
+    speed, loads = widget.charts()
+
+    wanted = [(400.0, 500.0, "1"), (1600.0, 1700.0, "2")]
+    assert speed.bands() == wanted
+    assert loads.chart("FL").bands() == wanted and widget.delta_chart().bands() == wanted
+    # A band per corner on each row; the numbers on the first row only.
+    assert len(speed._all_rows()[0].band_items) == 4
+    assert len(widget.delta_chart()._all_rows()[0].band_items) == 4
+
+    bus.set_x_axis_kind("time")  # a corner is a place on the lap
+    assert speed._all_rows()[0].band_items == []
+    bus.set_x_axis_kind("distance")
+    assert len(speed._all_rows()[0].band_items) == 4
+
+
+def test_the_summary_page_lists_the_corners_and_shows_the_one_clicked(qapp, two_corners):
+    from lfs_telemetry.studio.widgets.question_pages import SUMMARY
+
+    bus, loader = SignalBus(), FakeLoader()
+    widget = QuestionPage(SUMMARY, LapSet(loader, bus), bus)
+    widget.resize(1200, 900)
+    try:
+        _show(widget, qapp)
+        reference, lap = _lap("ref.csv", 40.0), _lap("mine.csv", 50.0, seed=1)
+        deliver_laps(bus, loader, [reference, lap])
+        (table,) = widget.corner_tables()
+        assert table.rowCount() == 4, "two corners, the straights and the lap"
+        assert table.cell_text(0, 0).startswith("1") and table.cell_text(1, 0).startswith("2")
+        assert table.cell_text(2, 0) == tr("Straights") and table.cell_text(3, 0) == tr("Lap")
+        assert "(" in table.cell_text(0, 1), "each figure with its difference to the reference"
+
+        # The other lap of the selection: the table follows the lap being read.
+        widget._lap_combo.setCurrentIndex(0)
+        assert "(" not in table.cell_text(0, 1), "the reference lap has nothing to differ from"
+
+        heard: list[float] = []
+        bus.cursor_moved.connect(heard.append)
+        table.cellClicked.emit(1, 0)
+        speed = widget.charts()[0]
+        assert speed.x_range() == pytest.approx((1500.0, 1800.0)), "the corner and a margin"
+        assert heard == [1650.0], "the cursor goes to its apex, on the map too"
+        table.cellClicked.emit(3, 0)  # the row of the whole lap is not a corner
+        assert heard == [1650.0]
+    finally:
+        dispose(widget)

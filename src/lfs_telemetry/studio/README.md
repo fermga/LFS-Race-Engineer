@@ -72,7 +72,7 @@ order:
 
 | Tab | Widget |
 | --- | --- |
-| Tyres, Handling balance, Brakes, Suspension, Engine | `widgets/question_page.py` (`QuestionPage`), one per `PageSpec` of `widgets/question_pages.py` |
+| Summary, Tyres, Handling balance, Brakes, Suspension, Engine | `widgets/question_page.py` (`QuestionPage`), one per `PageSpec` of `widgets/question_pages.py` |
 | Dampers | `widgets/dampers_tab.py` (`DampersTab`) |
 | Sectors | `widgets/sectors_tab.py` (`SectorsTab`) |
 | Stint | `widgets/stint_tab.py` (`StintTab`) |
@@ -84,7 +84,10 @@ A question page answers one question about the laps: a row of figures
 the reference lap once, and graphs with a line on how to read each. What
 a page shows is data (`PageSpec`: tiles and sections); the laps of all
 the pages are kept by one `models/lap_set.py` (`LapSet`). The four wheels
-of a quantity are a `charts/wheel_grid.py` (`WheelGridChart`).
+of a quantity are a `charts/wheel_grid.py` (`WheelGridChart`). The
+corners of the track (`telemetry.corners`) are shaded on every graph of
+a page, and the Summary page lists them in `widgets/corner_table.py`
+(`CornerTable`, on `telemetry.corner_report`).
 
 Dialogs: `widgets/capture_settings_dialog.py` (*Capture settings…*: the
 options of the capture, kept in the settings as `CaptureSettings`),
