@@ -48,14 +48,15 @@ def test_a_variant_is_the_base_with_that_one_value():
     assert gear.brake_balance_front_pct == base.brake_balance_front_pct
 
 
-def test_the_runs_of_a_sweep_start_with_a_warm_up_and_end_with_the_control():
+def test_the_runs_of_a_sweep_start_and_end_with_the_control():
     variants = bench.parse_vary("brake_balance_front_pct=70,74")
-    assert bench.run_order(variants) == ["warm-up", "control", "bal70", "bal74", "control"]
+    assert bench.run_order(variants) == ["control", "bal70", "bal74", "control"]
 
 
 def test_every_run_puts_the_ai_at_its_highest_level():
     commands = bench.session_commands("XFG", "BL1", "RE_base", 3)
     assert bench.AI_LEVEL == 5 and "/aiskill 5" in commands
+    assert bench.WIND == 0 and commands.index("/wind 0") < commands.index("/ai")
     assert commands.index("/aiskill 5") < commands.index("/ai")
     assert "/setup RE_base" in commands and "/laps 5" in commands, "room after the laps measured"
 
@@ -118,7 +119,7 @@ def test_the_table_of_a_sweep(tmp_path: Path):
     }
     (tmp_path / "results.json").write_text(json.dumps(results), encoding="utf-8")
     text = bench.report(tmp_path)
-    assert text.startswith("XFG at BL1, AI level 5")
+    assert text.startswith("XFG at BL1, AI level 5, no wind")
     assert "| bal74 | 98.700 / 98.600 / 98.500 | 98.600 | -0.310 | faster |" in text
     assert "| control 2 | 99.020 / 98.920 / 98.820 | 98.920 | | |" in text
     assert "Noise (gap between the controls): 0.020 s a lap." in text
@@ -151,12 +152,17 @@ def test_a_command_is_sent_and_what_lfs_says_comes_back():
             peer.sendall(struct.pack("<BBBBBBBB", 34, 11, 0, 0, 0, 0, 0, 0) + said)  # IS_MSO
             peer.sendall(struct.pack("<BBBB", 1, 3, 0, 0))  # keep-alive
             seen["alive"] = peer.recv(4)
+            seen["state asked"] = peer.recv(4)
+            state = bytearray(28)  # IS_STA: the wind is its last byte
+            state[0], state[1], state[27] = 7, 5, 2
+            peer.sendall(bytes(state))
 
     thread = threading.Thread(target=stand_in, daemon=True)
     thread.start()
     link = bench.Lfs(port=server.getsockname()[1])
     try:
         assert link.command("/aiskill 5", wait_s=1.0) == ["/aiskill 5"]
+        assert link.wind() == 2, "the wind LFS has: a run is refused unless it is none"
         with pytest.raises(ValueError):
             link.command("/echo " + "x" * 80)
     finally:
@@ -166,6 +172,7 @@ def test_a_command_is_sent_and_what_lfs_says_comes_back():
     assert seen["hello"][:2] == bytes((11, 1)) and len(seen["hello"]) == 44
     assert seen["command"][:2] == bytes((17, 13)) and seen["command"][4:14] == b"/aiskill 5"
     assert seen["alive"] == struct.pack("<BBBB", 1, 3, 0, 0), "the keep-alive was answered"
+    assert seen["state asked"] == struct.pack("<BBBB", 1, 3, 2, 7)
 
 
 # ---------------------------------------------------------------------------
@@ -207,9 +214,9 @@ def test_a_development_drives_each_calibration_between_two_controls(tmp_path: Pa
     given.write_bytes(build_setup())
     driven: list[tuple[str, str, int, list[str]]] = []
     stints = {
-        "01_control": _stint(front_locks=True, understeers=True),
-        "02_step1": _stint(understeers=True),
-        "03_step2": _stint(),
+        "00_control": _stint(front_locks=True, understeers=True),
+        "01_step1": _stint(understeers=True),
+        "02_step2": _stint(),
     }
 
     said: list[str] = []
@@ -233,13 +240,12 @@ def test_a_development_drives_each_calibration_between_two_controls(tmp_path: Pa
     where = ["--lfs", str(lfs), "--base", str(given), "--out", str(out)]
     assert bench.main(["develop", "--car", "XFG", "--track", "BL1", *where]) == 0
     assert [(name, setup, laps) for name, setup, laps, _files in driven] == [
-        ("00_warm-up", "RE_base", 1),
-        ("01_control", "RE_base", 5),
-        ("02_step1", "RE_step1", 5),
-        ("03_step2", "RE_step2", 5),
-        ("04_control", "RE_base", 5),
+        ("00_control", "RE_base", 5),  # no warm-up run: every run counts
+        ("01_step1", "RE_step1", 5),
+        ("02_step2", "RE_step2", 5),
+        ("03_control", "RE_base", 5),
     ]
-    assert driven[3][3] == ["XFG_RE_base.set", "XFG_RE_step1.set", "XFG_RE_step2.set"]
+    assert driven[2][3] == ["XFG_RE_base.set", "XFG_RE_step1.set", "XFG_RE_step2.set"]
     assert list((lfs / "data" / "setups").iterdir()) == [], "what it wrote in the game is removed"
     assert said[-2:] == ["/exit", "closed"], "it started LFS, so it closes it"
 
@@ -277,3 +283,15 @@ def test_lfs_is_not_left_open_when_the_link_is_lost(monkeypatch):
     assert sent == []
     bench.leave(Lost(), object())  # the bench started it: it closes it, over a new link
     assert sent == [(4242, "/exit")]
+
+
+def test_a_run_lfs_did_not_take_the_wind_off_for_is_refused(tmp_path: Path):
+    class Windy:
+        def command(self, text: str, wait_s: float = 1.0) -> list[str]:
+            return []
+
+        def wind(self) -> int:
+            return 1
+
+    with pytest.raises(RuntimeError, match="wind"):
+        bench.run(Windy(), tmp_path, "XFG", "BL1", "RE_base", 3, tmp_path / "run")

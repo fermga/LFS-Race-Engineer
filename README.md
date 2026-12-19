@@ -613,7 +613,7 @@ from the root of the repository, for example
 | `tools/full_lap_plots.py` | one lap CSV | nine PNG plots in the folder given |
 | `tools/full_lap_report.py` | one lap CSV | a Markdown report and a JSON file with the range of every channel |
 | `tools/synth_stint_v2.py` | a track table and a car code | synthetic laps as capture files (the two in `assets/` were made with it) |
-| `tools/test_bench.py` | an LFS install whose owner has agreed to it, a car, a track and a set-up file | the lap times of the LFS AI with that set-up and with each variant of it (`sweep`), or with the set-up of each calibration the application takes it through (`develop`), against control runs: `results.json` and `results.md` in the folder given |
+| `tools/test_bench.py` | an LFS install whose owner has agreed to it, a car, a track and a set-up file | the lap times of the LFS AI with that set-up and with each variant of it (`sweep`), or with the set-up of each calibration the application takes it through (`develop`), against control runs and always without wind: `results.json` and `results.md` in the folder given |
 | `tools/vulture_allowlist.py` | nothing: vulture reads it next to the sources | the names vulture would report as unused although something it cannot see uses them, each with its reason |
 <!-- END scripts -->
 

@@ -500,6 +500,20 @@ Good to know:
 - It can move seven settings: brake strength, brake balance, maximum
   steering lock, the two anti-roll bars, the power locking of a
   clutch-pack differential and the ratio of each gear.
+- How far the brake balance moves is read from the loads. Braking hard
+  in a straight line, both axles reach their grip together when each
+  makes the share of the braking force that it carries of the weight.
+  The page says both figures and moves the balance until they meet, six
+  points at most in one calibration. When the laps do not say (no wheel
+  data, too little hard braking in a straight line, or loads that do not
+  point the way the locked wheels do) it moves two points.
+- The brake strength is right when the pedal at its end puts the tyres
+  at the edge of their grip. If you hold the pedal at its end in a
+  straight line and no wheel locks, with the tyres short of the grip
+  they showed elsewhere in the lap, the brakes run out before the tyres
+  do: the page raises the strength by what the tyres have left, fifteen
+  per cent at most in one calibration. A pedal used as a switch that
+  locks the wheels asks for the opposite, as before.
 - The gearbox is judged from the engine itself. LFS says, at every
   moment, the most torque the engine can give at the revs it is turning;
   from that the page works out how much of the engine's peak power the

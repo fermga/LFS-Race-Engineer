@@ -111,13 +111,34 @@ Found and measured in the first sessions against a running LFS (0.8D).
   spaced like those of the file given: they were driven with another
   set-up. `setup_advice.calibrate` is the reading by calibration, and
   `gearing.same_gearbox` the check of the gears.
+- **The brake balance is read from the loads.** When an axle locks
+  first, how far the balance moves is no longer a fixed step: braking
+  hard in a straight line, both axles reach their grip together when
+  each makes the share of the braking force that it carries of the
+  weight, and LFS reports both (the load and the tyre force of every
+  wheel). The balance moves until they meet, six points at most in one
+  calibration, and the entry says the two figures. The fixed step of two
+  points remains for laps that do not say: no wheel data, too little
+  hard braking in a straight line, or loads that do not point the way
+  the locked wheels do.
+- **Brakes that run out before the tyres do.** A new reading of the
+  laps: the pedal held at its end in a straight line, no wheel locked,
+  and the tyres short of the grip they showed elsewhere in the lap (the
+  highest force over load of each axle). The brake strength is then
+  raised by what the tyres have left, fifteen per cent at most in one
+  calibration.
 - **A test bench for the set-up work** (`tools/test_bench.py`, a
   developer's tool, not part of the application). The LFS AI, always at
   its highest level, is the test driver: `sweep` measures what one value
   of the set-up is worth, and `develop` takes the AI through the
   calibrations of the application as a real driver would be, a stint
   each. Every run is compared, lap by lap, with two control runs of the
-  set-up the work started from, after a warm-up run that is thrown away.
+  set-up the work started from; of each run only the lap from the grid
+  is left out.
+  Every run is driven without wind, and refused if LFS did not take the
+  wind off: LFS gives each session a wind of its own, which was measured
+  to move the same car with the same set-up by 8 km/h at the end of a
+  straight and by two to three tenths of a second a lap.
 - **A reference lap you fix.** Right-click a lap in the Captures panel,
   *Use as the reference lap*: from then on that lap goes in front of
   whatever is selected of the same car and track, selected or not, and

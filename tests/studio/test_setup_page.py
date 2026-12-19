@@ -836,6 +836,7 @@ _SYMPTOMS = (
     sa.HARSH_BRAKING,
     sa.FRONT_LOCKS_FIRST,
     sa.REAR_LOCKS_FIRST,
+    sa.BRAKES_SHORT_OF_GRIP,
     sa.STEERING_PAST_GRIP,
     sa.UNDERSTEER,
     sa.OVERSTEER,
@@ -885,6 +886,8 @@ def test_the_two_ways_of_a_setting_do_not_read_the_same(qapp):
         return expected_text(advice), cost_text(advice)
 
     assert texts(sa.FRONT_LOCKS_FIRST) != texts(sa.REAR_LOCKS_FIRST)
+    # Less brake force for a pedal used as a switch, more for brakes short of the tyres.
+    assert texts(sa.HARSH_BRAKING) != texts(sa.BRAKES_SHORT_OF_GRIP)
 
 
 def test_the_cost_of_more_locking_is_that_of_the_axle_that_has_it(qapp):

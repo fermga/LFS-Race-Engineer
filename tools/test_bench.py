@@ -19,24 +19,33 @@ stopwatch, with a driver who always drives the same:
 
 Both are a row of runs, each a short race of the AI alone:
 
-1. a warm-up run that is thrown away: the first run after LFS starts was
-   measured 0.2 s slower than its own repetition;
-2. the base set-up, the control;
-3. what is tried. In a sweep, each variant: the base with one value moved.
+1. the base set-up, the control;
+2. what is tried. In a sweep, each variant: the base with one value moved.
    In a development, the set-up of each calibration: the laps of the run
    before are given to the adviser of the application
    (``setup_advice.calibrate``), the set-up it proposes is driven, and its
    laps are read for the next step, until no step asks for anything;
-4. the base again. The runs are compared with the mean of the two
+3. the base again. The runs are compared with the mean of the two
    controls, and the gap between the two controls is the noise of the day.
+
+There is no warm-up run: the driver is a machine, and of each run only
+the lap from the grid, on cold tyres, is left out.
 
 The AI is always at its highest level (:data:`AI_LEVEL`): a lesser one
 leaves seconds on the table and shows nothing of the set-up, and two runs
 at different levels cannot be compared.
 
+Every run is driven without wind (:data:`WIND`), and a run LFS did not
+take the wind off for is refused. LFS gives each session a wind of its
+own when its wind is on, and that alone was measured to move the same
+car with the same set-up from 178 to 186 km/h at the end of the straight
+of Blackwood, and its lap by two to three tenths: more than any change
+of the set-up tried.
+
 What it does to LFS, and nothing else: it starts ``LFS.exe`` if it is not
 running (and closes it again if it did), sends it text commands over
-InSim, and puts the set-ups of the sweep in ``data/setups`` as
+InSim (among them the level of the AI and no wind, which both stay as
+set), and puts the set-ups of the sweep in ``data/setups`` as
 ``<CAR>_RE_<tag>.set``, removing at the end the files it wrote. It never
 writes over a file that is there. Run it only on an LFS whose owner has
 agreed to that.
@@ -59,6 +68,8 @@ from typing import Any
 
 #: The level of the AI, of the five LFS has. Not an option: see the module.
 AI_LEVEL = 5
+#: The wind of every run: none (LFS: 0 none, 1 low, 2 high). Not an option either.
+WIND = 0
 #: Flying laps measured in a run of a sweep; the lap from the grid is not one.
 FLYING_LAPS = 3
 #: Flying laps of a stint a calibration is read from: what the driver is asked for.
@@ -71,8 +82,8 @@ LAP_BUDGET_S = 240.0
 INSIM_PORT = 29999
 #: Seconds a link to an LFS that is starting must hold before it is trusted.
 STARTING_S = 6.0
-#: Names of the runs that are not variants.
-WARM_UP, CONTROL = "warm-up", "control"
+#: Name of the runs of the base set-up.
+CONTROL = "control"
 
 
 # ---------------------------------------------------------------------------
@@ -134,8 +145,8 @@ def with_variant(setup: Any, variant: Variant) -> Any:
 
 
 def run_order(variants: list[Variant]) -> list[str]:
-    """The runs of a sweep, in order: warm-up, control, the variants, control."""
-    return [WARM_UP, CONTROL, *[variant.tag for variant in variants], CONTROL]
+    """The runs of a sweep, in order: control, the variants, control."""
+    return [CONTROL, *[variant.tag for variant in variants], CONTROL]
 
 
 # ---------------------------------------------------------------------------
@@ -320,6 +331,18 @@ class Lfs:
                     said.append(packet[8:].split(b"\0", 1)[0].decode("cp1252", "replace"))
         return said
 
+    def wind(self, wait_s: float = 3.0) -> int | None:
+        """The wind LFS has: 0 none, 1 low, 2 high (``None``: it did not say)."""
+        self.sock.sendall(struct.pack("<BBBB", 1, 3, 2, 7))  # IS_TINY: TINY_SST, send the state
+        until = time.monotonic() + wait_s
+        while time.monotonic() < until:
+            for packet in self._packets():
+                if packet[1] == 3 and packet[3] == 0:
+                    self.sock.sendall(struct.pack("<BBBB", 1, 3, 0, 0))
+                elif packet[1] == 5 and len(packet) >= 28:  # IS_STA
+                    return int(packet[27])
+        return None
+
     def close(self) -> None:
         self.sock.close()
 
@@ -372,6 +395,7 @@ def session_commands(car: str, track: str, setup: str, laps: int) -> list[str]:
         "/end",
         "/sp",
         f"/track {track}",
+        f"/wind {WIND}",
         f"/car {car}",
         f"/setup {setup}",
         f"/laps {laps + 2}",
@@ -392,6 +416,8 @@ def run(
         said = link.command(command)
         if command.startswith("/setup") and said:
             raise RuntimeError(f"LFS did not take the set-up {setup!r}: {said}")
+    if link.wind() != WIND:
+        raise RuntimeError("LFS did not take the wind off: the run would not be comparable")
     outsim, outgauge = cfg_ports(lfs)
     capture = subprocess.Popen(
         [
@@ -472,13 +498,12 @@ def sweep(args: argparse.Namespace) -> int:
         names = {CONTROL: game.put("base", base)}
         names.update({v.tag: game.put(v.tag, with_variant(base, v)) for v in variants})
         for index, tag in enumerate(run_order(variants)):
-            setup = names[CONTROL] if tag in (WARM_UP, CONTROL) else names[tag]
-            laps = 1 if tag == WARM_UP else args.laps
-            times = run(link, lfs, args.car, args.track, setup, laps, out / f"{index:02d}_{tag}")
+            folder = out / f"{index:02d}_{tag}"
+            times = run(link, lfs, args.car, args.track, names[tag], args.laps, folder)
             print(f"{tag}: {[round(t, 3) for t in times]}", flush=True)
             if tag == CONTROL:
                 results["controls"].append(times)
-            elif tag != WARM_UP:
+            else:
                 results["runs"][tag] = times
             _keep(out, results)
     finally:
@@ -512,11 +537,10 @@ def develop(args: argparse.Namespace) -> int:
 
     try:
         base = game.put("base", setup)
-        drive(0, WARM_UP, base, 1)
-        stint, times = drive(1, CONTROL, base, args.laps)
+        stint, times = drive(0, CONTROL, base, args.laps)
         results["controls"].append(times)
         _keep(out, results)
-        done, index = 0, 2
+        done, index = 0, 1
         while (following := next_step(flying_laps(stint), setup, done)) is not None:
             done, setup, changes = following
             tag = f"step{done}"
@@ -543,7 +567,7 @@ def report(out: Path) -> str:
     """The table of a sweep or a development already run (and ``results.md`` beside it)."""
     results = json.loads((out / "results.json").read_text(encoding="utf-8"))
     rows, noise = compare(results["runs"], results["controls"])
-    text = f"{results['car']} at {results['track']}, AI level {AI_LEVEL}\n\n"
+    text = f"{results['car']} at {results['track']}, AI level {AI_LEVEL}, no wind\n\n"
     text += table(rows, results["controls"], noise)
     steps = results.get("steps") or []
     if steps:

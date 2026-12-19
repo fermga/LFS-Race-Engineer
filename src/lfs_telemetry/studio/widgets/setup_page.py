@@ -245,6 +245,10 @@ _NO_FIGURES = dict.fromkeys(
     (
         "front_lock_s",
         "rear_lock_s",
+        "full_pedal_s",
+        "full_pedal_pct",
+        "front_used_pct",
+        "rear_used_pct",
         "front_lock_pct",
         "rear_lock_pct",
         "front_slide_s",
@@ -289,6 +293,12 @@ def evidence_text(symptom: sa.Symptom) -> str:
             "the brakes ({rear_lock_s:.1f} s a lap), against {front_lock_s:.1f} s of the "
             "front ones."
         ),
+        sa.BRAKES_SHORT_OF_GRIP: tr(
+            "With the brake pedal at its end ({full_pedal_s:.1f} s a lap, {full_pedal_pct:.0f} % "
+            "of the braking) no wheel locks: the front tyres are at {front_used_pct:.0f} % of "
+            "the grip they showed in the lap and the rear ones at {rear_used_pct:.0f} %. The "
+            "brakes run out before the tyres do."
+        ),
         sa.STEERING_PAST_GRIP: tr(
             "The steering is at its end ({lock_deg:.0f}°) {at_lock_pct:.0f} % of the time "
             "in the corners, and the front tyres slide {front_slide_pct:.0f} % of it "
@@ -322,7 +332,15 @@ def evidence_text(symptom: sa.Symptom) -> str:
             "there, and would have {top_power_best_pct:.0f} % at {top_gear_best_rpm:.0f} rpm."
         ),
     }
-    return templates[symptom.key].format(**{**_NO_FIGURES, **symptom.figures})
+    said = templates[symptom.key].format(**{**_NO_FIGURES, **symptom.figures})
+    by_load = symptom.key in (sa.FRONT_LOCKS_FIRST, sa.REAR_LOCKS_FIRST)
+    if by_load and "front_load_pct" in symptom.figures and "front_force_pct" in symptom.figures:
+        said += " " + tr(
+            "In hard braking in a straight line the front axle carries {front_load_pct:.0f} % "
+            "of the weight and makes {front_force_pct:.0f} % of the braking force: both axles "
+            "reach their grip together when each brakes by the weight it carries."
+        ).format(**symptom.figures)
+    return said
 
 
 def expected_text(advice: sa.Advice) -> str:
@@ -332,6 +350,11 @@ def expected_text(advice: sa.Advice) -> str:
         return ""
     more = change.direction > 0
     if change.parameter == sa.BRAKE_STRENGTH:
+        if more:
+            return tr(
+                "With the pedal at its end the tyres work at the edge of their grip: the car "
+                "stops in less road."
+            )
         return tr(
             "With the pedal at full the wheels stay at the edge of locking instead of past it."
         )
@@ -364,6 +387,11 @@ def cost_text(advice: sa.Advice) -> str:
         return ""
     more = change.direction > 0
     if change.parameter == sa.BRAKE_STRENGTH:
+        if more:
+            return tr(
+                "A pedal pressed to its end can now lock a wheel where the road grips less: "
+                "ease it there."
+            )
         return tr("Once you press the pedal part of the way, you will want the strength back.")
     if change.parameter == sa.BRAKE_BALANCE:
         if more:

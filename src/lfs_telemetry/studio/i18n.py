@@ -755,6 +755,17 @@ _ES: dict[str, str] = {
         "delanteras."
     ),
     (
+        "With the brake pedal at its end ({full_pedal_s:.1f} s a lap, {full_pedal_pct:.0f} % "
+        "of the braking) no wheel locks: the front tyres are at {front_used_pct:.0f} % of the "
+        "grip they showed in the lap and the rear ones at {rear_used_pct:.0f} %. The brakes "
+        "run out before the tyres do."
+    ): (
+        "Con el pedal de freno a fondo ({full_pedal_s:.1f} s por vuelta, el "
+        "{full_pedal_pct:.0f} % de la frenada) no bloquea ninguna rueda: los neumáticos "
+        "delanteros están al {front_used_pct:.0f} % del agarre que mostraron en la vuelta y "
+        "los traseros al {rear_used_pct:.0f} %. Los frenos se acaban antes que los neumáticos."
+    ),
+    (
         "The steering is at its end ({lock_deg:.0f}°) {at_lock_pct:.0f} % of the time in the "
         "corners, and the front tyres slide {front_slide_pct:.0f} % of it ({front_slide_s:.1f} "
         "s a lap): they are turned further than they can grip."
@@ -892,8 +903,19 @@ _ES: dict[str, str] = {
     "{gear} {pct} % longer": "{gear} un {pct} % más larga",
     "about {pct} % less": "un {pct} % menos",
     (
+        "With the pedal at its end the tyres work at the edge of their grip: the car stops in "
+        "less road."
+    ): (
+        "Con el pedal a fondo los neumáticos trabajan al borde de su agarre: el coche se "
+        "detiene en menos pista."
+    ),
+    (
         "The rear wheels stop locking first: the car stays straight under braking."
     ): "Las traseras dejan de bloquear antes: el coche frena recto.",
+    ("A pedal pressed to its end can now lock a wheel where the road grips less: ease it there."): (
+        "Un pedal a fondo ya puede bloquear una rueda donde la pista agarra menos: levanta ahí "
+        "un poco."
+    ),
     "Too far forward and the front locks early: longer stops.": (
         "Demasiado hacia delante y las delanteras bloquean pronto: frenadas más largas."
     ),
@@ -1006,6 +1028,15 @@ _ES: dict[str, str] = {
     ): "No se propone nada hasta que esté aquí el stint dado con estos reglajes.",
     "{points} points towards the front": "{points} puntos hacia delante",
     "{points} points more": "{points} puntos más",
+    (
+        "In hard braking in a straight line the front axle carries {front_load_pct:.0f} % of "
+        "the weight and makes {front_force_pct:.0f} % of the braking force: both axles reach "
+        "their grip together when each brakes by the weight it carries."
+    ): (
+        "En frenada fuerte en recta el eje delantero lleva el {front_load_pct:.0f} % del peso "
+        "y hace el {front_force_pct:.0f} % de la fuerza de frenado: los dos ejes llegan a su "
+        "agarre a la vez cuando cada uno frena según el peso que lleva."
+    ),
     "DRIVING": "PILOTAJE",
     "What it should give": "Lo que debería dar",
     "What it costs": "Lo que cuesta",

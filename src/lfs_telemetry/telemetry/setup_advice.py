@@ -87,6 +87,7 @@ _G = 9.80665
 HARSH_BRAKING = "harsh_braking"
 FRONT_LOCKS_FIRST = "front_locks_first"
 REAR_LOCKS_FIRST = "rear_locks_first"
+BRAKES_SHORT_OF_GRIP = "brakes_short_of_grip"
 STEERING_PAST_GRIP = "steering_past_grip"
 UNDERSTEER = "understeer"
 OVERSTEER = "oversteer"
@@ -113,6 +114,7 @@ _STEP = {
     HARSH_BRAKING: BASE,
     FRONT_LOCKS_FIRST: BASE,
     REAR_LOCKS_FIRST: BASE,
+    BRAKES_SHORT_OF_GRIP: BASE,
     STEERING_PAST_GRIP: BASE,
     GEARING: BASE,
     UNDERSTEER: BALANCE,
@@ -133,6 +135,7 @@ _ORDER = (
     UNDERSTEER,
     ONE_WHEEL_SPIN,
     HARSH_THROTTLE,
+    BRAKES_SHORT_OF_GRIP,
     GEARING,
 )
 
@@ -149,6 +152,36 @@ LOCK_MIN_SHARE = 0.08
 LOCK_MIN_S = 0.5
 #: One axle locks "first" when it is locked this many times longer than the other.
 LOCK_RATIO = 3.0
+# How far to move the brake balance is read from the loads: braking as hard
+# as the tyres allow, both axles reach their grip together when each makes
+# the share of the braking force that it carries of the weight. That is read
+# where nothing else loads the tyres: hard braking in a straight line.
+#: Lateral acceleration under which the car brakes in a straight line (g).
+STRAIGHT_MAX_G = 0.25
+#: Braking is hard from this share of the hardest deceleration of the lap.
+HARD_BRAKING_SHARE = 0.6
+#: Seconds of hard braking in a straight line a lap needs for its loads to be read.
+BRAKE_READ_MIN_S = 1.0
+#: Points the brake balance moves when the loads do not say how far, and
+#: the most it moves in one calibration when they do.
+BRAKE_BALANCE_STEP = 2.0
+BRAKE_BALANCE_MAX_STEP = 6.0
+# The brake strength is right when the pedal at its end puts the tyres at
+# the edge of their grip. A driver who holds the pedal there with no wheel
+# locked, and tyres short of the grip they showed elsewhere in the lap, has
+# brakes that run out before the tyres do.
+#: Seconds a lap, and share of its braking, with the pedal at its end in a
+#: straight line for that to be read.
+FULL_PEDAL_MIN_S = 0.5
+FULL_PEDAL_MIN_SHARE = 0.05
+#: The grip a tyre showed: this percentile of its force over its load, all the lap.
+GRIP_SHOWN_PERCENTILE = 98.0
+#: The axle nearer its grip must be under this share of it for the brakes
+#: to be short; and the share the stronger brakes aim at.
+GRIP_USED_SHORT = 0.90
+GRIP_USED_AIM = 0.95
+#: The most the brake strength is raised in one calibration, as a share of it.
+BRAKE_STRENGTH_MAX_RISE = 0.15
 #: Share of the time in the corners with the steering near its end from
 #: which it is a symptom.
 STEER_AT_LOCK_SHARE = 0.15
@@ -345,6 +378,122 @@ def _harsh(pedal: np.ndarray | None, frame: pd.DataFrame, seconds: np.ndarray) -
     return total > 0.0 and float(seconds[held].sum()) / total >= HARSH_HELD_SHARE
 
 
+def _brake_shares(
+    frame: pd.DataFrame, seconds: np.ndarray, brake: np.ndarray | None
+) -> dict[str, float]:
+    """What the front axle makes of its load in hard braking in a straight line.
+
+    ``front_force_pct``: the share of the braking force its tyres make.
+    ``front_load_pct``: the share of the weight they carry meanwhile.
+    Empty when the lap does not say: no wheel loads, or too little hard
+    braking in a straight line.
+    """
+    force = _column(frame, "brake_bias_front_real")
+    load = _column(frame, "load_front_frac")
+    lateral = _column(frame, "accel_lat_mps2")
+    forward = _column(frame, "accel_long_mps2")
+    if brake is None or force is None or load is None or lateral is None or forward is None:
+        return {}
+    on = np.nan_to_num(brake) > PEDAL_ON
+    if not on.any():
+        return {}
+    slowing = -np.nan_to_num(forward)
+    hardest = float(np.percentile(slowing[on], 98))
+    hard = (
+        on
+        & (np.abs(np.nan_to_num(lateral)) < STRAIGHT_MAX_G * _G)
+        & (slowing >= HARD_BRAKING_SHARE * hardest)
+        & np.isfinite(force)
+        & np.isfinite(load)
+    )
+    if hardest <= 0.0 or float(seconds[hard].sum()) < BRAKE_READ_MIN_S:
+        return {}
+    return {
+        "front_force_pct": 100.0 * min(1.0, max(0.0, float(np.median(force[hard])))),
+        "front_load_pct": 100.0 * min(1.0, max(0.0, float(np.median(load[hard])))),
+    }
+
+
+def _grip_shown(frame: pd.DataFrame, wheels: Sequence[str]) -> float | None:
+    """The grip the tyres of an axle showed over the lap: force over load, at its highest.
+
+    A high percentile of each wheel while it carries at least half its
+    usual load (an unloaded wheel says nothing), and the mean of the two.
+    """
+    shown = []
+    for wheel in wheels:
+        load = _column(frame, f"wheel_{wheel}_vertical_load_n")
+        along = _column(frame, f"wheel_{wheel}_tyre_long_force_n")
+        across = _column(frame, f"wheel_{wheel}_tyre_lat_force_n")
+        if load is None or along is None or across is None:
+            return None
+        good = np.isfinite(load) & np.isfinite(along) & np.isfinite(across)
+        if not good.any():
+            return None
+        loaded = good & (load >= 0.5 * float(np.median(load[good]))) & (load > 0.0)
+        if int(loaded.sum()) < 50:
+            return None
+        use = np.hypot(along[loaded], across[loaded]) / load[loaded]
+        shown.append(float(np.percentile(use, GRIP_SHOWN_PERCENTILE)))
+    return float(np.mean(shown)) if shown else None
+
+
+def _axle_braking(frame: pd.DataFrame, wheels: Sequence[str], rows: np.ndarray) -> float | None:
+    """Braking force over load of an axle, over ``rows`` (the median)."""
+    force = load = None
+    for wheel in wheels:
+        along = _column(frame, f"wheel_{wheel}_tyre_long_force_n")
+        weight = _column(frame, f"wheel_{wheel}_vertical_load_n")
+        if along is None or weight is None:
+            return None
+        force = along if force is None else force + along
+        load = weight if load is None else load + weight
+    if force is None or load is None:
+        return None
+    good = rows & np.isfinite(force) & np.isfinite(load) & (load > 0.0)
+    return float(np.median(np.abs(force[good]) / load[good])) if good.any() else None
+
+
+def _short_of_grip(
+    frame: pd.DataFrame, seconds: np.ndarray, brake: np.ndarray | None, braking_s: float
+) -> dict[str, float]:
+    """The figures of brakes that run out before the tyres do; empty when they do not.
+
+    Read with the pedal at its end in a straight line: no axle locked,
+    and the axle nearer its grip still short of what its tyres showed in
+    the lap (:data:`GRIP_USED_SHORT`).
+    """
+    lateral = _column(frame, "accel_lat_mps2")
+    if brake is None or lateral is None or braking_s <= 0.0:
+        return {}
+    full = (np.nan_to_num(brake) >= PEDAL_FULL) & (
+        np.abs(np.nan_to_num(lateral)) < STRAIGHT_MAX_G * _G
+    )
+    full_s = float(seconds[full].sum())
+    if not _enough(full_s, braking_s, FULL_PEDAL_MIN_SHARE, FULL_PEDAL_MIN_S):
+        return {}
+    for axle in (FRONT, REAR):
+        locked = float(seconds[full & _flag(frame, "wheel_*_lockup", axle)].sum())
+        if locked >= LOCK_MIN_SHARE * full_s:
+            return {}  # that axle is at its grip: it is the balance, not the strength
+    used = []
+    for axle in (FRONT, REAR):
+        grip, braking = _grip_shown(frame, axle), _axle_braking(frame, axle, full)
+        if not grip or braking is None:
+            return {}
+        used.append(braking / grip)
+    if max(used) >= GRIP_USED_SHORT:
+        return {}
+    return {
+        "full_pedal_s": full_s,
+        "full_pedal_pct": _pct(full_s, braking_s),
+        "front_used_pct": 100.0 * used[0],
+        "rear_used_pct": 100.0 * used[1],
+        "used_pct": 100.0 * max(used),
+        "headroom_pct": 100.0 * (1.0 - max(used)),
+    }
+
+
 def gearing_worth_changing(gears: GearReview) -> bool:
     """Do other gears give enough to be changed for: power on tap, or top speed?"""
     short_of_top_speed = (
@@ -415,6 +564,7 @@ def lap_symptoms(
         "front_lock_pct": _pct(front_lock, braking_s),
         "rear_lock_pct": _pct(rear_lock, braking_s),
         "lock_pct": _pct(max(front_lock, rear_lock), braking_s),
+        **_brake_shares(frame, seconds, brake),
     }
     front_locks = _enough(front_lock, braking_s, LOCK_MIN_SHARE, LOCK_MIN_S)
     rear_locks = _enough(rear_lock, braking_s, LOCK_MIN_SHARE, LOCK_MIN_S)
@@ -424,6 +574,10 @@ def lap_symptoms(
         found[FRONT_LOCKS_FIRST] = locks
     elif rear_locks and rear_lock >= LOCK_RATIO * front_lock:
         found[REAR_LOCKS_FIRST] = locks
+    elif not (front_locks or rear_locks):
+        short = _short_of_grip(frame, seconds, brake, braking_s)
+        if short:
+            found[BRAKES_SHORT_OF_GRIP] = short
 
     # --- balance -------------------------------------------------------------
     front_slide = float(seconds[_flag(frame, "wheel_*_sliding", FRONT)].sum())
@@ -524,6 +678,7 @@ _MEASURE: dict[str, tuple[tuple[str, float], ...]] = {
     HARSH_BRAKING: (("lock_pct", 100.0 * LOCK_MIN_SHARE),),
     FRONT_LOCKS_FIRST: (("front_lock_pct", 100.0 * LOCK_MIN_SHARE),),
     REAR_LOCKS_FIRST: (("rear_lock_pct", 100.0 * LOCK_MIN_SHARE),),
+    BRAKES_SHORT_OF_GRIP: (("headroom_pct", 100.0 * (1.0 - GRIP_USED_SHORT)),),
     STEERING_PAST_GRIP: (("front_slide_pct", 100.0 * SLIDE_MIN_SHARE),),
     UNDERSTEER: (("balance_deg", BALANCE_MIN_DEG), ("front_slide_pct", 100.0 * SLIDE_MIN_SHARE)),
     OVERSTEER: (("balance_deg", BALANCE_MIN_DEG), ("rear_slide_pct", 100.0 * SLIDE_MIN_SHARE)),
@@ -576,11 +731,27 @@ def change_for(symptom: Symptom, setup: CarSetup | None) -> Change | None:
         now = setup.brake_strength_nm if setup else None
         target = None if now is None else float(round(now * 0.85 / 5.0) * 5.0)
         return Change(BRAKE_STRENGTH, -1, now, target, "Nm", 0.15)
+    if key == BRAKES_SHORT_OF_GRIP:
+        # Stronger by what the tyres have left, a little short of all of it.
+        now = setup.brake_strength_nm if setup else None
+        used = symptom.figures.get("used_pct", 100.0 * GRIP_USED_SHORT) / 100.0
+        rise = min(BRAKE_STRENGTH_MAX_RISE, max(0.0, GRIP_USED_AIM / max(used, 0.01) - 1.0))
+        target = None if now is None else float(round(now * (1.0 + rise) / 5.0) * 5.0)
+        return Change(BRAKE_STRENGTH, 1, now, target, "Nm", rise)
     if key in (FRONT_LOCKS_FIRST, REAR_LOCKS_FIRST):
         direction = -1 if key == FRONT_LOCKS_FIRST else 1
         now = float(setup.brake_balance_front_pct) if setup else None
-        target = None if now is None else now + 2.0 * direction
-        return Change(BRAKE_BALANCE, direction, now, target, "%", 2.0)
+        # How far: until the front axle makes the share of the braking force
+        # that it carries of the weight, when the loads were read and point
+        # the way the locked wheels do. Otherwise a step.
+        step = BRAKE_BALANCE_STEP
+        figures = symptom.figures
+        if "front_load_pct" in figures and "front_force_pct" in figures:
+            short = (figures["front_load_pct"] - figures["front_force_pct"]) * direction
+            if short >= 1.0:
+                step = min(BRAKE_BALANCE_MAX_STEP, float(round(short)))
+        target = None if now is None else min(95.0, max(5.0, now + step * direction))
+        return Change(BRAKE_BALANCE, direction, now, target, "%", step)
     if key == STEERING_PAST_GRIP:
         now = float(setup.steering_lock_deg) if setup else None
         target = None if now is None else float(max(12, round(now * 0.8)))
@@ -688,6 +859,7 @@ def apply_change(setup: CarSetup, change: Change) -> CarSetup:
 __all__ = [
     "BALANCE",
     "BASE",
+    "BRAKES_SHORT_OF_GRIP",
     "BRAKE_BALANCE",
     "BRAKE_STRENGTH",
     "CALIBRATIONS",
