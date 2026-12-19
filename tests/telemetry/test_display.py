@@ -9,7 +9,14 @@ import pytest
 
 from lfs_telemetry.telemetry import display
 from lfs_telemetry.telemetry.channels import CHANNELS
-from lfs_telemetry.telemetry.display import FLAG, LINE, STEP, axis_range, display_for
+from lfs_telemetry.telemetry.display import (
+    FLAG,
+    LINE,
+    STEP,
+    axis_range,
+    colour_limits,
+    display_for,
+)
 
 UNITS_ON_SCREEN = {
     "", "%", "km/h", "m/s", "g", "°", "°/s", "°/g", "rpm", "Nm", "bar", "kN", "kW", "mm",
@@ -245,3 +252,38 @@ def test_the_fence_never_cuts_what_the_least_span_would_show():
     assert low <= 60.0 and high >= 69.5
     # Channels sampled along the lap have no fence: their rule is the percentile.
     assert display_for("speed_ms").fence == 0.0 and display_for("lap_time_s").fence > 0.0
+
+
+# Colour scales (the painted line of the track map)
+# ---------------------------------------------------------------------------
+
+
+def test_a_colour_scale_spends_its_colours_where_the_lap_is_driven():
+    """A lap between 60 and 130 km/h: the scale does not start at zero as the axis does."""
+    speed = np.linspace(60.0, 130.0, 2_000) / 3.6
+    assert colour_limits("speed_ms", speed) == (60.0, 130.0)
+    assert axis_range([("speed_ms", speed)]) == (0.0, 140.0)
+    # A slow lap still gets a scale wide enough to read: the least span of the channel.
+    low, high = colour_limits("speed_ms", np.linspace(40.0, 45.0, 500) / 3.6)
+    assert high - low >= 50.0 and low <= 40.0 and high >= 45.0
+
+
+def test_a_colour_scale_is_not_set_by_the_place_where_the_car_stood_still():
+    """Time lost per metre: a spin that costs three seconds in forty metres is 1 % of a lap."""
+    rng = np.random.default_rng(7)
+    slope = rng.normal(0.0, 0.0008, 3_000)  # a tenth of a second or two per 100 m
+    slope[1_000:1_030] = 0.075  # the spin: 7.5 s per 100 m
+    low, high = colour_limits("delta_t_slope_s_per_m", slope)
+    assert display_for("delta_t_slope_s_per_m").unit == "s/100 m"
+    assert low == -high, "a gain and a loss of the same size get the same strength of colour"
+    assert 0.1 <= high <= 0.25
+    # The axis rule would have followed the spin and painted the rest of the lap grey.
+    assert axis_range([("delta_t_slope_s_per_m", slope)])[1] > 5.0
+
+
+def test_a_colour_scale_has_the_fixed_range_of_a_channel_that_has_one():
+    assert colour_limits("throttle", np.array([0.2, 0.4])) == (0.0, 100.0)
+    assert colour_limits("speed_ms", np.array([np.nan])) is None
+    # Two laps that match to the hundredth: the least difference worth a colour.
+    low, high = colour_limits("delta_t_slope_s_per_m", np.zeros(100))
+    assert low == -high and 0.05 <= high <= 0.06

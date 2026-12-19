@@ -31,6 +31,12 @@ others, would flatten the tenths that are read. Such a rule has a fence:
 a value far beyond the quartiles of the rest is left off the axis (it is
 for the view to show it at the edge), never one within the least span.
 
+:func:`colour_limits` gives the two ends of a colour scale that paints a
+channel (the line of the track map). A colour scale does not cut off what
+lies beyond its ends, it paints it in its last colour: so it can leave
+more out (the 5th to 95th percentile) and spend its colours on the part
+of the lap where the values differ, and it does not have to reach zero.
+
 Nothing here knows Qt: the charts of Studio, the reports and any other
 view ask this module, so that a channel looks the same wherever it is
 drawn.
@@ -57,6 +63,8 @@ _RPM = 60.0 / (2.0 * math.pi)
 
 #: Share of the samples left out at each end when an axis is fitted.
 ROBUST_PERCENTILES = (0.5, 99.5)
+#: The same for a colour scale, which saturates instead of clipping.
+COLOUR_PERCENTILES = (5.0, 95.0)
 
 
 @dataclass(frozen=True, slots=True)
@@ -198,6 +206,11 @@ _BY_FAMILY: dict[str, Display] = {
     "track_width_m": Display("m", from_zero=True, min_span=10.0),
     "track_radius_m": Display("m", from_zero=True, min_span=100.0),
     "track_curvature_1_per_m": Display("1/m", symmetric=True, min_span=0.02),
+    # --- two laps compared ---------------------------------------------------
+    # Time lost (gained, when negative) per metre against the reference
+    # lap, read per hundred metres: a tenth of a second there is a corner
+    # taken clearly worse.
+    "delta_t_slope_s_per_m": Display("s/100 m", 100.0, symmetric=True, min_span=0.1),
     # --- times -------------------------------------------------------------
     "time_ms": Display("s", 0.001),
     "ctx_view_last_lap_ms": Display("s", 0.001),
@@ -386,13 +399,42 @@ def axis_range(series: Iterable[tuple[str, Any]]) -> tuple[float, float] | None:
     return (_floor(low, step), _ceil(high, step))
 
 
+def colour_limits(column: str, values: Any) -> tuple[float, float] | None:
+    """The two ends of a colour scale that paints ``values`` (stored) of ``column``.
+
+    In the unit shown. The fixed range of the channel when it has one;
+    else the bulk of the values (:data:`COLOUR_PERCENTILES`), centred on
+    zero for a signed quantity, never narrower than the least span of the
+    channel, and rounded to whole steps. ``None`` when no value is finite.
+    """
+    rule = display_for(column)
+    if rule.fixed is not None:
+        return rule.fixed
+    data = rule.shown(values)
+    data = data[np.isfinite(data)]
+    if data.size == 0:
+        return None
+    low, high = (float(v) for v in np.percentile(data, COLOUR_PERCENTILES))
+    if rule.symmetric:
+        reach = max(abs(low), abs(high), rule.min_span / 2.0)
+        reach = _ceil(reach, _step(2.0 * reach))
+        return (-reach, reach)
+    if high - low < rule.min_span:
+        middle = (low + high) / 2.0
+        low, high = middle - rule.min_span / 2.0, middle + rule.min_span / 2.0
+    step = _step(high - low)
+    return (_floor(low, step), _ceil(high, step))
+
+
 __all__ = [
+    "COLOUR_PERCENTILES",
     "FLAG",
     "LINE",
     "ROBUST_PERCENTILES",
     "STEP",
     "Display",
     "axis_range",
+    "colour_limits",
     "display_for",
     "family_of",
     "share_key",

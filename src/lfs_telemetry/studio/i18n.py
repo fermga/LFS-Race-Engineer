@@ -1381,8 +1381,81 @@ _ES: dict[str, str] = {
     "no wheel telemetry": "sin telemetría de ruedas",
     "low: {corner}": "menor: {corner}",
     # --- Track map panel ---------------------------------------------------
-    "Track image": "Imagen del circuito",
-    "Track image opacity": "Opacidad de la imagen del circuito",
+    "Colour by": "Color según",
+    (
+        "What the line of the map is painted by. One lap is painted; the other selected "
+        "laps are the thin lines under it."
+    ): (
+        "Dato con el que se pinta la línea del mapa. Se pinta una vuelta; las demás "
+        "vueltas seleccionadas son las líneas finas que quedan debajo."
+    ),
+    "The lap that is painted. The other selected laps are the thin lines under it.": (
+        "La vuelta que se pinta. Las demás vueltas seleccionadas son las líneas finas que "
+        "quedan debajo."
+    ),
+    "Time gained / lost": "Tiempo ganado / perdido",
+    "Throttle / brake": "Acelerador / freno",
+    "Tyre state": "Estado de los neumáticos",
+    "select two laps": "selecciona dos vueltas",
+    (
+        "Select two laps: the first is the reference, and the map shows where the other "
+        "gains or loses time against it."
+    ): (
+        "Selecciona dos vueltas: la primera es la referencia y el mapa muestra dónde gana "
+        "o pierde tiempo la otra respecto a ella."
+    ),
+    "no lap position": "sin posición en la vuelta",
+    "One of the two laps has no lap position: they cannot be compared along the track.": (
+        "Una de las dos vueltas no tiene posición en la vuelta: no se pueden comparar a lo "
+        "largo de la pista."
+    ),
+    "not in this capture": "no está en esta captura",
+    "This capture does not hold that data.": "Esta captura no contiene ese dato.",
+    "The reference lap: the others are compared with it.": (
+        "La vuelta de referencia: las demás se comparan con ella."
+    ),
+    "{lap} (reference)": "{lap} (referencia)",
+    "Time gained (−) / lost (+)": "Tiempo ganado (−) / perdido (+)",
+    "Brake (−) / throttle (+)": "Freno (−) / acelerador (+)",
+    "Tyres: the worst wheel": "Neumáticos: la rueda que peor va",
+    "grip in hand": "con agarre de sobra",
+    "near the limit": "cerca del límite",
+    "past the limit": "pasado el límite",
+    "far past the limit": "muy pasado el límite",
+    "Layers": "Capas",
+    "What is drawn on the map besides the laps.": (
+        "Lo que se dibuja en el mapa además de las vueltas."
+    ),
+    "Aerial picture": "Imagen aérea",
+    "Track edges": "Bordes de la pista",
+    "Corner numbers": "Números de las curvas",
+    "Finish line and sectors": "Meta y sectores",
+    "Reference line": "Línea de referencia",
+    "AI line": "Línea de la IA",
+    "Opacity of the aerial picture": "Opacidad de la imagen aérea",
+    "Finish": "Meta",
+    "The capture does not say which track it is.": "La captura no indica el circuito.",
+    "Track edges not drawn: no LFS folder is set (Tools → Configure LFS…).": (
+        "Bordes de la pista no dibujados: no hay carpeta de LFS configurada (Herramientas → "
+        "Configurar LFS…)."
+    ),
+    "Track edges not drawn: there is no {file} in {folder}.": (
+        "Bordes de la pista no dibujados: no existe {file} en {folder}."
+    ),
+    "Track edges not drawn: {error}": "Bordes de la pista no dibujados: {error}",
+    "Corner numbers not drawn: {reason}.": "Números de las curvas no dibujados: {reason}.",
+    "no corner was found on this track": "no se ha encontrado ninguna curva en este circuito",
+    "Finish line and sectors not drawn: {reason}.": "Meta y sectores no dibujados: {reason}.",
+    "the laps do not reach the finish line": "las vueltas no llegan a la línea de meta",
+    "this lap has no lap position to place them with": (
+        "esta vuelta no tiene posición en la vuelta con la que situarlos"
+    ),
+    "Reference line not drawn: the application has no table for {track}.": (
+        "Línea de referencia no dibujada: la aplicación no tiene tabla del circuito {track}."
+    ),
+    "AI line not drawn: the capture does not say which car it is.": (
+        "Línea de la IA no dibujada: la captura no indica el coche."
+    ),
     "Opacity": "Opacidad",
     "Calibrate map…": "Calibrar mapa…",
     (
@@ -1413,12 +1486,6 @@ _ES: dict[str, str] = {
     "AI line not drawn: there is no {file} in {folder}.": "Línea de la IA no dibujada: no existe {file} en {folder}.",
     "AI line not drawn: {error}": "Línea de la IA no dibujada: {error}",
     "the files hold no path": "los archivos no contienen ningún trazado",
-    "cursor": "cursor",
-    "laps in the colours of the selection": "vueltas con los colores de la selección",
-    "reference line": "línea de referencia",
-    "slowest tenth of the reference line": "décima parte más lenta de la línea de referencia",
-    "AI line of {car}": "línea de la IA del {car}",
-    "Legend": "Leyenda",
     "Track picture not shown: {file} could not be read.": "Imagen del circuito no mostrada: no se pudo leer {file}.",
     "Calibrate map": "Calibrar mapa",
     (
@@ -1445,16 +1512,12 @@ _ES: dict[str, str] = {
     "Could not save calibration: {error}": "No se pudo guardar la calibración: {error}",
     "Saved calibration for {env} to:\n{path}": "Calibración de {env} guardada en:\n{path}",
     # --- Elevation panel ---------------------------------------------------
-    "Z [m]": "Z [m]",
     "lap position [m]": "posición en la vuelta [m]",
     "banking [deg]": "peralte [°]",
     "{name} cannot be drawn: {error}": "{name} no se puede dibujar: {error}",
     "{name} has no lap position, so it has no place on this axis.": "{name} no tiene posición en la vuelta, así que no se puede situar en este eje.",
     "{name} has no height data.": "{name} no tiene datos de altura.",
-    "Orange triangles: blind crests (less than {metres} m of road in sight).": "Triángulos naranjas: cambios de rasante (menos de {metres} m de pista a la vista).",
-    "The capture does not say which track it is: only the laps are drawn.": "La captura no indica el circuito: solo se dibujan las vueltas.",
     "Reading the terrain of {name}…": "Leyendo el terreno de {name}…",
-    "No track geometry for {track}: only the laps are drawn.": "No hay geometría del circuito {track}: solo se dibujan las vueltas.",
     "Terrain, surface and banking from {file}.": "Terreno, superficie y peralte tomados de {file}.",
     "Terrain off: {file} could not be read ({error}).": "Terreno desactivado: no se pudo leer {file} ({error}).",
     "Terrain off: {file} has nothing along {track}.": "Terreno desactivado: {file} no contiene nada a lo largo de {track}.",
@@ -1466,14 +1529,21 @@ _ES: dict[str, str] = {
         "LFS…), así que no se puede buscar la malla SMX de {name}."
     ),
     (
-        "Terrain off: no SMX mesh of {name} in {folder}. LFS does not install these files: "
-        "they are a separate download (lfs.net, Programmer, SMX meshes) to unpack into "
-        "that folder."
+        "Terrain off: no SMX mesh of {name} in {folder} (a separate download from lfs.net, "
+        "see the manual)."
     ): (
-        "Terreno desactivado: no hay malla SMX de {name} en {folder}. LFS no instala estos "
-        "archivos: son una descarga aparte (lfs.net, Programmer, SMX meshes) que se "
-        "descomprime en esa carpeta."
+        "Terreno desactivado: no hay malla SMX de {name} en {folder} (es una descarga aparte "
+        "de lfs.net; el manual lo explica)."
     ),
+    "blind crest (less than {metres} m of road in sight)": (
+        "cambio de rasante (menos de {metres} m de pista a la vista)"
+    ),
+    "ground within 25 m of the track": "terreno a menos de 25 m de la pista",
+    "asphalt": "asfalto",
+    "kerb": "piano",
+    "run-off": "escapatoria",
+    "grass": "hierba",
+    "banking (right-hand axis)": "peralte (eje de la derecha)",
     # --- Race dashboard panel ----------------------------------------------
     "Fuel": "Combustible",
     "No live data. Waiting for the capture…": "Sin datos en directo. Esperando a la captura…",

@@ -788,7 +788,6 @@ _SAME_IN_SPANISH = {
     "SimHub",
     "Stint",
     "VR",
-    "cursor",
     "stint",
     "total",
 }

@@ -32,7 +32,12 @@ from lfs_telemetry.studio.widgets import track_elevation_dock as elevation_modul
 from lfs_telemetry.studio.widgets import track_map_dock as map_module  # noqa: E402
 from lfs_telemetry.studio.widgets._background import BackgroundJobs  # noqa: E402
 from lfs_telemetry.studio.widgets.track_elevation_dock import TrackElevationDock  # noqa: E402
-from lfs_telemetry.studio.widgets.track_map_dock import TrackMapDock  # noqa: E402
+from lfs_telemetry.studio.widgets.track_map_dock import (  # noqa: E402
+    LAYER_AI,
+    LAYER_PICTURE,
+    LAYER_REFERENCE,
+    TrackMapDock,
+)
 from lfs_telemetry.telemetry.track.loader import load_track_geometry  # noqa: E402
 from lfs_telemetry.telemetry.track.overlay import OverlayCalibration  # noqa: E402
 from tests.studio._dock_fixtures import (  # noqa: E402
@@ -114,6 +119,9 @@ def map_scene(qapp, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     _pictures_in(tmp_path / "pictures", monkeypatch, "BL", "AS", "KY")
     bus, loader = SignalBus(), StubLoader()
     dock = TrackMapDock(loader, bus)
+    # Every layer on: the two lines that start unticked are part of what is counted.
+    for layer in (LAYER_REFERENCE, LAYER_AI):
+        dock.layer_action(layer).setChecked(True)
     dock.resize(600, 600)
     dock.show()
     yield track, dock, bus, loader
@@ -126,7 +134,8 @@ def test_map_cursor_moves_rebuild_nothing(map_scene, built, qapp):
     deliver(bus, loader, [lap])
     assert dock.wait_until_idle()
     assert dock._overlay_item is not None and dock._knw_item is not None
-    assert dock._rline_item is not None
+    assert dock._rline_item is not None and dock._outline.isVisible()
+    assert any(label.isVisible() for label in dock._corner_labels)
     qapp.processEvents()
     stats_before = dict(dock.stats)
     built.clear()
@@ -161,6 +170,7 @@ def test_map_changing_lap_keeps_the_picture_and_the_track_layers(map_scene, buil
     assert dock.wait_until_idle()
     assert dock.stats["picture_decodes"] == 1 and dock.stats["picture"] == 1
     assert dock.stats["reference_line"] == 1 and dock.stats["ai_line"] == 1
+    assert dock.stats["outline"] == 1
     picture_before = dock._picture_item.pixmap().cacheKey()
     built.clear()
     deliver(bus, loader, [second])
@@ -169,12 +179,14 @@ def test_map_changing_lap_keeps_the_picture_and_the_track_layers(map_scene, buil
     assert dock.wait_until_idle()
     assert dock.stats["picture_decodes"] == 1, "the picture was decoded again"
     assert dock.stats["picture"] == 1 and dock.stats["reference_line"] == 1
-    assert dock.stats["ai_line"] == 1
+    assert dock.stats["ai_line"] == 1 and dock.stats["outline"] == 1
     assert dock._picture_item.pixmap().cacheKey() == picture_before
     assert built["QPixmap.fromImage"] == 0 and built["new ImageItem"] == 0
     # One more polyline item for the two-lap selection, and nothing else new.
     assert built["new PlotDataItem"] == 1
     assert set(dock._lines) == {second.source_path}
+    # The two-lap selection was painted (the second lap against the first), once.
+    assert dock.stats["paint"] == 1
 
 
 def test_map_keeps_the_pictures_of_two_environments_only(map_scene):
@@ -225,9 +237,9 @@ def test_map_calibration_moves_the_picture_without_decoding_it(map_scene, built)
     assert dock.stats["picture_decodes"] == 1
     # Opacity and visibility touch nothing either.
     dock._on_overlay_opacity(80)
-    dock._overlay_check.setChecked(False)
+    dock.layer_action(LAYER_PICTURE).setChecked(False)
     assert dock._overlay_item is None
-    dock._overlay_check.setChecked(True)
+    dock.layer_action(LAYER_PICTURE).setChecked(True)
     assert dock._overlay_item is not None
     assert dict(built) == {} and dock.stats["picture_decodes"] == 1
 
@@ -388,7 +400,7 @@ def test_elevation_window_stays_responsive_while_the_mesh_is_read(elevation_scen
     monkeypatch.setattr(elevation_module, "build_track_side_view", slow_build)
     lap = make_lap(track)
     deliver(bus, loader, [lap])  # returns at once
-    assert lap.source_path in dock._lines
+    assert dock._profile_item is not None, "the height the lap drove at, meanwhile"
     assert dock._envelope_item is None
     release.set()
     assert dock.wait_until_idle()

@@ -1,4 +1,4 @@
-"""Track-elevation dock: side view of the lap, height against lap position.
+"""Track-elevation dock: side view of the track, height against lap position.
 
 This dock is the side-on counterpart of :class:`TrackMapDock`. Where the
 top-down view answers "where on the layout am I?", the elevation view
@@ -6,14 +6,24 @@ answers "how high am I and what does the terrain around me look like?".
 
 What is drawn
 -------------
-* For every selected lap, its height ``pos_z`` against its **lap
-  position**: the track ruler, 0 at the finish line (see
-  :mod:`lfs_telemetry.telemetry.lap_position`). A lap that starts on the
+* **One profile of the track**: its height against **lap position**, the
+  track ruler, 0 at the finish line (see
+  :mod:`lfs_telemetry.telemetry.lap_position`), as a line with a soft
+  fill under it. It is the path of the track (the bundled racing-line
+  table, made from the PTH file of LFS) when the track is known, else the
+  height the first selected lap drove at. The selected laps are not
+  drawn one by one: every lap of a track climbs the same hills, and three
+  lines that coincide to the centimetre say nothing. The profile covers
+  the stretch of lap position the laps cover, so a lap that starts on the
   grid begins left of zero.
+* The y axis is in metres, on the range
+  :mod:`lfs_telemetry.telemetry.display` gives the height of a track.
+* The marks of the charts and of the map: the finish line and the sector
+  lines as vertical lines, and the numbers of the corners
+  (:mod:`lfs_telemetry.telemetry.corners`) along the top edge, outside the
+  data, so that the profile can be read against the map.
 * For the track of the first selected lap, things that belong to the
-  track and not to any lap. They are laid out along the track's own path
-  (the bundled racing-line table), whose distance from the finish line is
-  the same ruler:
+  track and not to any lap, laid out along the track's own path:
 
   - orange triangles where the sight line along the path is shorter than
     :data:`BLIND_CREST_SIGHT_M` (a blind crest). The lap is a loop, so the
@@ -21,16 +31,20 @@ What is drawn
   - with an SMX mesh of the environment: a grey band, the lowest and
     highest terrain within 25 m of the path; a strip coloured by the
     commonest surface (asphalt, kerb, run-off, grass); and the banking of
-    the road on the right-hand axis.
+    the road on the right-hand axis, which is only there while there is
+    banking to read on it.
+
+  A legend above the plot, outside the data, names each of them while it
+  is drawn.
 
 SMX meshes
 ----------
 LFS does not install the meshes. They are a separate download for
 programmers (seven environments, as they were in LFS 0.6H) that the user
 unpacks into ``<LFS>/data/smx``. The dock looks there, in the LFS folder
-set in the application (else the one found on the machine), and says in
-its status line what it found: which mesh it is using, or that there is
-none and where it looked.
+set in the application (else the one found on the machine). The line
+under the plot is kept for what the user can do something about: no LFS
+folder set, no mesh in it, a mesh that cannot be read.
 
 What is recomputed when
 -----------------------
@@ -38,14 +52,14 @@ What belongs to the track is computed once per track and mesh file, on a
 worker thread when a mesh has to be read (a quarter of a second for
 Blackwood, over a second for Westhill), and kept; the parsed mesh is kept
 per file, so the configurations of one environment share it. Every item
-of the plot is created once and then updated: a lap added to the
-selection changes its own curve, the track items change with the track or
-with the stretch of lap position the laps cover, and moving the cursor
-moves one dot. :attr:`TrackElevationDock.stats` counts the rebuilds.
+of the plot is created once and then updated: the profile and the track
+items change with the track or with the stretch of lap position the laps
+cover, the marks with the track or the laps, and moving the cursor moves
+one dot. :attr:`TrackElevationDock.stats` counts the rebuilds.
 
 Signals consumed:
 
-* ``laps_selected``  → rebuild the elevation traces.
+* ``laps_selected``  → redraw for the new laps.
 * ``cursor_moved``   → move the cursor dot to where the first selected
   lap was at that cursor value: a lap position or a time, depending on
   the x-axis kind the signal bus holds. The plot itself always runs
@@ -57,6 +71,7 @@ Signals consumed:
 
 from __future__ import annotations
 
+import html
 import logging
 import threading
 from collections import Counter, OrderedDict
@@ -66,23 +81,48 @@ from pathlib import Path
 import numpy as np
 import pyqtgraph as pg
 from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QPen
+from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 from ...telemetry import LapTelemetry
+from ...telemetry.corners import corners_of
+from ...telemetry.display import axis_range, display_for
+from ...telemetry.sectors import insim_split_distances_m, shared_split_distances_m
 from ...telemetry.track import geom3d
 from ...telemetry.track.loader import cached_track_geometry
 from ...telemetry.track.overlay import track_to_environment
 from ...telemetry.track.smx import ENVIRONMENT_NAMES, SmxMesh, find_smx_for_track, parse_smx
 from ...telemetry.track_map import LapTrace, lap_trace
-from ..i18n import tr
+from ..i18n import channel_label, tr
 from ..models import LapLoader
 from ..signals import SignalBus
-from ..theme import CURSOR_COLOR, MUTED_COLOR, TEXT_COLOR, trace_color
+from ..theme import (
+    BANKING_COLOR,
+    BLIND_CREST_COLOR,
+    CURSOR_COLOR,
+    ELEVATION_FILL_COLOR,
+    ELEVATION_LINE_COLOR,
+    ELEVATION_TERRAIN_COLOR,
+    MAP_FINISH_COLOR,
+    MAP_SECTOR_COLOR,
+    MUTED_COLOR,
+    TEXT_COLOR,
+)
 from ._background import BackgroundJobs
-from ._plot_items import CursorDot
+from ._plot_items import CursorDot, round_length
 
 _LOG = logging.getLogger(__name__)
+
+#: The channel whose unit and axis rule the height of the profile takes.
+_HEIGHT_COLUMN = "track_z_m"
+#: Share of the height range kept free under the lowest ground for the
+#: surface strip, and above the highest for the names of the lines.
+_STRIP_SHARE = 0.04
+_HEADROOM_SHARE = 0.10
+#: Two lap positions closer than this are the same place.
+_SAME_PLACE_M = 1.0
+#: The terrain band in the legend: its grey, without the transparency.
+_TERRAIN_GLYPH_COLOR = "#8c8c8c"
 
 # RGBA palette for the surface-class strip drawn under the elevation
 # traces. Order matches :data:`geom3d.SURFACE_CLASSES`. ``other`` is
@@ -182,6 +222,11 @@ class TrackSideView:
             keep = (x >= lo - margin_m) & (x <= hi + margin_m)
             parts.append(np.column_stack((x[keep], rows[keep])))
         return np.vstack(parts) if parts else np.empty((0, 2))
+
+
+def _same(a: tuple, b: tuple) -> bool:
+    """Do two tuples hold the very same objects?"""
+    return len(a) == len(b) and all(x is y for x, y in zip(a, b, strict=True))
 
 
 def _file_stamp(path: Path | None) -> tuple[int, int] | None:
@@ -301,7 +346,7 @@ def surface_strip_rgba(surface: np.ndarray) -> np.ndarray:
 
 
 class TrackElevationDock(QWidget):
-    """Side-elevation view: lap position on X, altitude (m) on Y."""
+    """Side view of the track: lap position on X, height (m) on Y."""
 
     #: Track views kept (a few arrays of one value per station each).
     SIDE_VIEW_CACHE_SIZE = 16
@@ -323,15 +368,12 @@ class TrackElevationDock(QWidget):
         self._selection_order: list[Path] = []
         self._loaded: dict[Path, LapTelemetry] = {}
         self._traces: dict[Path, LapTrace] = {}
+        # The first selected lap that has a place on the lap ruler: the
+        # cursor follows it, and its track is the one drawn.
         self._anchor_path: Path | None = None
-        # Laps that were loaded but cannot be drawn, with the reason.
+        # Laps that were loaded but cannot be read, with the reason.
         self._problems: dict[Path, str] = {}
-        # Lap curves: a pool of items, reused; ``_lines`` maps the laps on
-        # screen to theirs.
-        self._lap_items: list[pg.PlotDataItem] = []
-        self._lap_item_content: list[tuple | None] = []
-        self._lines: dict[Path, pg.PlotDataItem] = {}
-        # Lap position covered by the laps on screen.
+        # Lap position covered by the selected laps.
         self._lap_range: tuple[float, float] | None = None
 
         # What belongs to the track of the anchor lap. Computed once per
@@ -342,20 +384,46 @@ class TrackElevationDock(QWidget):
         self._reading_terrain: str | None = None  # track being computed
         self._drawn_track_items: tuple | None = None
         self._fitted_for: object = None
+        # The profile on screen, for the cursor: positions and heights.
+        self._profile_x = np.empty(0)
+        self._profile_z = np.empty(0)
+        self._drawn_profile: tuple | None = None
+        self._drawn_marks: tuple[tuple, tuple[float, float] | None] | None = None
+        self._mark_names: list[str] = []
+        self._fitted_range: tuple[float, float, float, float] | None = None
+        self._strip_span: tuple[float, float] | None = None
+        # The view follows what is drawn until the user zooms or pans.
+        self._user_zoomed = False
 
         self._plot = pg.PlotWidget(self)
         self._plot.setBackground(None)
         self._plot.setMenuEnabled(False)
         self._plot.hideButtons()
-        self._plot.showGrid(x=True, y=True, alpha=0.12)
-        self._plot.getAxis("left").setLabel(tr("Z [m]"), color=TEXT_COLOR)
+        self._plot.showGrid(x=False, y=True, alpha=0.12)
+        height = display_for(_HEIGHT_COLUMN)
+        self._plot.getAxis("left").setLabel(
+            f"{channel_label(_HEIGHT_COLUMN)} [{height.unit}]", color=TEXT_COLOR
+        )
         self._plot.getAxis("bottom").setLabel(tr("lap position [m]"), color=TEXT_COLOR)
         for ax in ("left", "bottom"):
             axis = self._plot.getAxis(ax)
             axis.setTextPen(pg.mkPen(MUTED_COLOR))
+        # The numbers of the corners run along the top edge, outside the
+        # data: the profile is read against the map with them.
+        self._corner_axis = self._plot.getAxis("top")
+        self._corner_axis.setStyle(tickLength=4, showValues=True)
+        numbers = QFont()
+        numbers.setPixelSize(12)
+        numbers.setBold(True)
+        self._corner_axis.setTickFont(numbers)
+        self._corner_axis.setTextPen(pg.mkPen(TEXT_COLOR))
+        self._corner_axis.setPen(pg.mkPen(MUTED_COLOR))
+        self._corner_ticks: list[tuple[float, str]] = []
+        self._plot.hideAxis("top")
 
         # Secondary right axis for banking (degrees), with its own
-        # ViewBox X-linked to the main plot.
+        # ViewBox X-linked to the main plot. It exists on screen only
+        # while there is banking to read on it.
         self._banking_vb = pg.ViewBox()
         self._banking_vb.setMouseEnabled(x=False, y=False)
         self._plot.scene().addItem(self._banking_vb)
@@ -364,9 +432,20 @@ class TrackElevationDock(QWidget):
         self._banking_axis.setTextPen(pg.mkPen(MUTED_COLOR))
         self._plot.plotItem.layout.addItem(self._banking_axis, 2, 3)
         self._banking_axis.linkToView(self._banking_vb)
+        self._banking_axis.hide()
         self._banking_vb.setXLink(self._plot.plotItem.vb)
         self._plot.plotItem.vb.sigResized.connect(self._sync_banking_vb)
         self._sync_banking_vb()
+
+        # The profile of the track: a line with a soft fill under it.
+        self._profile = pg.PlotCurveItem(
+            pen=pg.mkPen(ELEVATION_LINE_COLOR, width=1.8),
+            brush=pg.mkBrush(ELEVATION_FILL_COLOR),
+            antialias=True,
+        )
+        self._profile.setZValue(5)
+        self._profile.hide()
+        self._plot.addItem(self._profile, ignoreBounds=True)
 
         # The track items, created once. The terrain band is two curves
         # and the fill between them (FillBetweenItem needs identical X).
@@ -374,41 +453,54 @@ class TrackElevationDock(QWidget):
         self._env_lo = pg.PlotDataItem(pen=terrain_pen, connect="finite")
         self._env_hi = pg.PlotDataItem(pen=terrain_pen, connect="finite")
         self._band_fill = pg.FillBetweenItem(
-            self._env_lo, self._env_hi, brush=pg.mkBrush(QColor(140, 140, 140, 60))
+            self._env_lo, self._env_hi, brush=pg.mkBrush(ELEVATION_TERRAIN_COLOR)
         )
         self._band_fill.setZValue(-10)
         self._strip = pg.ImageItem(axisOrder="row-major")
         self._strip.setZValue(-5)
         self._crest_marks = pg.ScatterPlotItem(
-            size=7,
+            size=8,
             symbol="t",
-            brush=pg.mkBrush("#ffa040"),
+            brush=pg.mkBrush(BLIND_CREST_COLOR),
             pen=pg.mkPen("#202830", width=0.8),
         )
         self._crest_marks.setZValue(15)
         for item in (self._env_lo, self._env_hi, self._band_fill, self._strip, self._crest_marks):
             item.hide()
-            self._plot.addItem(item)
+            self._plot.addItem(item, ignoreBounds=True)
         self._banking_curve = pg.PlotDataItem(
-            pen=pg.mkPen(QColor(120, 200, 255, 220), width=1.4),
+            pen=pg.mkPen(BANKING_COLOR, width=1.4),
             antialias=True,
             connect="finite",
             name="banking_deg",
         )
+        banking_zero = QColor(BANKING_COLOR)
+        banking_zero.setAlpha(60)
         self._banking_zero = pg.InfiniteLine(
             pos=0.0,
             angle=0,
-            pen=pg.mkPen(QColor(120, 200, 255, 60), style=Qt.PenStyle.DashLine),
+            pen=pg.mkPen(banking_zero, style=Qt.PenStyle.DashLine),
         )
         for item in (self._banking_curve, self._banking_zero):
             item.hide()
             self._banking_vb.addItem(item)
 
+        # The finish line and the sector lines, as on the charts; a pool.
+        self._mark_lines: list[pg.InfiniteLine] = []
+
         # Cursor dot: moved, never rebuilt, and no part of the view's range.
         self._dot = CursorDot(CURSOR_COLOR)
         self._plot.getViewBox().addItem(self._dot, ignoreBounds=True)
 
-        # What the dock found for this track, in words.
+        # What the marks of the plot are, on its edge and outside the data.
+        self._legend = QLabel(self)
+        self._legend.setTextFormat(Qt.TextFormat.RichText)
+        self._legend.setWordWrap(True)
+        self._legend.setStyleSheet(f"color: {TEXT_COLOR}; font-size: 11px;")
+        self._legend.hide()
+        self._legend_plain = ""
+
+        # What the user can do something about, in words.
         self._status = QLabel(self)
         self._status.setWordWrap(True)
         self._status.setTextFormat(Qt.TextFormat.PlainText)
@@ -417,8 +509,13 @@ class TrackElevationDock(QWidget):
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
+        layout.addWidget(self._legend)
         layout.addWidget(self._plot, 1)
         layout.addWidget(self._status)
+
+        view_box = self._plot.getViewBox()
+        view_box.sigRangeChangedManually.connect(self._on_zoomed_by_user)
+        self._plot.scene().sigMouseClicked.connect(self._on_plot_clicked)
 
         signals.laps_selected.connect(self._on_laps_selected)
         signals.cursor_moved.connect(self._on_cursor_moved)
@@ -442,7 +539,7 @@ class TrackElevationDock(QWidget):
             try:
                 self._traces[path] = lap_trace(lap)
             except Exception as exc:
-                # Whatever is wrong with this file, the other laps are still drawn.
+                # Whatever is wrong with this file, the other laps are still read.
                 _LOG.exception("elevation: %s cannot be drawn", path.name)
                 self._traces.pop(path, None)
                 self._problems[path] = str(exc) or type(exc).__name__
@@ -463,18 +560,18 @@ class TrackElevationDock(QWidget):
 
     def _on_cursor_moved(self, x: float) -> None:
         trace = self._traces.get(self._anchor_path) if self._anchor_path is not None else None
-        if trace is None:
+        if trace is None or self._profile_x.size < 2:
             self._dot.hide()
             return
         # ``x`` is a lap position or a time: the bus says which. Either
-        # way the dot goes where the car was on the lap at that moment.
-        t = trace.time_at(self._axis_kind, float(x))
-        position = trace.position_at_time(t)
-        z = trace.z_at_time(t)
-        if not (np.isfinite(position) and np.isfinite(z)):
+        # way the dot goes where the car was on the lap at that moment,
+        # on the profile that is drawn.
+        position = trace.position_at_time(trace.time_at(self._axis_kind, float(x)))
+        inside = self._profile_x[0] <= position <= self._profile_x[-1]
+        if not (np.isfinite(position) and inside):
             self._dot.hide()
             return
-        self._dot.move_to(position, z)
+        self._dot.move_to(position, float(np.interp(position, self._profile_x, self._profile_z)))
 
     def _on_cursor_left(self) -> None:
         self._dot.hide()
@@ -482,6 +579,18 @@ class TrackElevationDock(QWidget):
     def _on_axis_changed(self, _kind: str) -> None:
         # The last cursor value was in the other unit.
         self._dot.hide()
+
+    def _on_zoomed_by_user(self, *_args) -> None:
+        self._user_zoomed = True
+        # Zoomed in, the marks of the height axis follow the zoom.
+        self._plot.getAxis("left").setTickSpacing()
+
+    def _on_plot_clicked(self, event) -> None:
+        """A double click shows the whole profile again."""
+        if event.double() and self._profile_x.size:
+            event.accept()
+            self._user_zoomed = False
+            self._fit_view(force=True)
 
     # ------------------------------------------------------------------
     # Drawing
@@ -511,88 +620,125 @@ class TrackElevationDock(QWidget):
 
     def _refresh(self) -> None:
         """Bring the plot in line with the selection, changing only what differs."""
-        self._sync_lap_lines()
+        self._sync_laps()
         if self._selection_order and not any(p in self._loaded for p in self._selection_order):
             # A new selection whose laps are still being loaded: what the
             # plot shows of the track stays until the first of them arrives
             # (it is most often a lap of the same track).
             return
         self._sync_side_view()
+        self._redraw()
+
+    def _redraw(self) -> None:
+        """Draw the profile and what goes with it for the laps and the track at hand."""
+        self._sync_profile()
         self._sync_track_items()
+        self._sync_marks()
+        self._update_legend()
         self._update_status()
         self._fit_view()
 
-    def _lap_item(self, slot: int) -> pg.PlotDataItem:
-        """The curve item number ``slot``, created the first time it is needed."""
-        while len(self._lap_items) <= slot:
-            item = pg.PlotDataItem(antialias=True, skipFiniteCheck=True)
-            item.hide()
-            self._plot.addItem(item)
-            self._lap_items.append(item)
-            self._lap_item_content.append(None)
-            self.stats["items_created"] += 1
-        return self._lap_items[slot]
-
-    def _sync_lap_lines(self) -> None:
-        """One curve per selected lap that has a height profile; the first is the anchor."""
-        shown: dict[Path, pg.PlotDataItem] = {}
+    def _sync_laps(self) -> None:
+        """Find the lap the cursor follows and the stretch of lap position the laps cover."""
         self._anchor_path = None
         lo = np.inf
         hi = -np.inf
-        slot = 0
-        for index, path in enumerate(self._selection_order):
+        for path in self._selection_order:
             trace = self._traces.get(path)
-            if trace is None:
-                continue
-            bounds = trace.position_range if trace.has_position and trace.has_z else None
+            bounds = trace.position_range if trace is not None and trace.has_position else None
             if bounds is None:
                 continue
-            item = self._lap_item(slot)
-            before = self._lap_item_content[slot]
-            if before is None or before[0] is not trace:
-                position, z = trace.profile()
-                if position.size < 2:
-                    continue
-                item.setData(position, z)
-                self.stats["lap_lines"] += 1
-            if before is None or before[1] != index:
-                pen = QPen(pg.mkColor(trace_color(index)))
-                pen.setWidthF(1.6)
-                pen.setCosmetic(True)
-                item.setPen(pen)
-            self._lap_item_content[slot] = (trace, index)
-            item.show()
-            shown[path] = item
             lo = min(lo, bounds[0])
             hi = max(hi, bounds[1])
             if self._anchor_path is None:
                 self._anchor_path = path
-            slot += 1
-        for extra in range(slot, len(self._lap_items)):
-            if self._lap_item_content[extra] is not None:
-                self._lap_items[extra].hide()
-                self._lap_items[extra].setData([], [])
-                self._lap_item_content[extra] = None
-        self._lines = shown
-        self._lap_range = (lo, hi) if shown else None
+        self._lap_range = (lo, hi) if self._anchor_path is not None else None
         if self._anchor_path is None:
             self._dot.hide()
 
-    def _fit_view(self) -> None:
-        """Fit the view when another track is shown; leave a zoom alone otherwise.
+    def _profile_of_a_lap(self) -> tuple[LapTrace | None, np.ndarray, np.ndarray]:
+        """The height the first lap that has one drove at, against its lap position."""
+        for path in self._selection_order:
+            trace = self._traces.get(path)
+            if trace is not None and trace.has_position and trace.has_z:
+                position, z = trace.profile()
+                if position.size >= 2:
+                    return trace, position, z
+        return None, np.empty(0), np.empty(0)
 
-        An empty plot changes nothing: replacing the selection empties it
-        for a moment, and the zoom must survive that.
+    def _sync_profile(self) -> None:
+        """One profile: that of the track when it is known, else that of the first lap.
+
+        The laps are not drawn one by one: every lap of a track climbs
+        the same hills, and their lines lay on top of each other to the
+        centimetre.
         """
-        if not self._lines:
+        view = self._side_view
+        source: object = None
+        x = z = np.empty(0)
+        if view is not None and self._lap_range is not None:
+            placed = view.stations_over(*self._lap_range)
+            if placed.shape[0] >= 2:
+                source = view
+                x, z = placed[:, 0], view.z_m[placed[:, 1].astype(np.intp)]
+        if source is None:
+            source, x, z = self._profile_of_a_lap()
+        key = (source, self._lap_range if source is view else None)
+        before = self._drawn_profile
+        if before is not None and before[0] is key[0] and before[1] == key[1]:
+            return
+        self._drawn_profile = key
+        self._profile_x, self._profile_z = x, z
+        if source is None:
+            self._profile.hide()
+            self._dot.hide()
+            return
+        self.stats["profile"] += 1
+        self._profile.setData(x, z)
+        self._profile.show()
+
+    def _fit_view(self, *, force: bool = False) -> None:
+        """Show the whole profile, on the range the height of a track is read on.
+
+        The view follows what is drawn until the user zooms or pans; another
+        track is another plot and is fitted again.
+        """
+        if self._profile_x.size < 2:
             return
         track = self._track_of(self._anchor_path) if self._anchor_path else None
         subject: str | Path | None = track or self._anchor_path
-        if subject == self._fitted_for:
+        if subject != self._fitted_for:
+            self._fitted_for = subject
+            self._user_zoomed = False
+            force = True
+        if self._user_zoomed:
             return
-        self._fitted_for = subject
-        # The view then follows its content until the user zooms or pans.
-        self._plot.getViewBox().enableAutoRange()
+        series = [(_HEIGHT_COLUMN, self._profile_z)]
+        if self._band_fill.isVisible():
+            series += [(_HEIGHT_COLUMN, self._env_lo.yData), (_HEIGHT_COLUMN, self._env_hi.yData)]
+        limits = axis_range(series)
+        if limits is None:
+            return
+        low, high = limits
+        span = high - low
+        if self._strip.isVisible():
+            low -= _STRIP_SHARE * span  # the surface strip lies under the lowest ground
+        if self._mark_names:
+            high += _HEADROOM_SHARE * span  # the names of the lines stand above the profile
+        x0, x1 = float(self._profile_x[0]), float(self._profile_x[-1])
+        edge = 0.01 * (x1 - x0)
+        wanted = (x0 - edge, x1 + edge, low, high)
+        if not force and wanted == self._fitted_range:
+            return
+        self._fitted_range = wanted
+        # A few round heights, each with its line: not a line every half metre.
+        step = round_length((high - low) / 4.0)
+        if step > 0.0:
+            self._plot.getAxis("left").setTickSpacing(major=step, minor=step)
+        self._profile.setFillLevel(low)
+        self._place_surface_strip_at(low, span)
+        view_box = self._plot.getViewBox()
+        view_box.setRange(xRange=wanted[:2], yRange=wanted[2:], padding=0.0)
         self.stats["view_fits"] += 1
 
     def _track_of(self, path: Path | None) -> str | None:
@@ -658,28 +804,19 @@ class TrackElevationDock(QWidget):
         if key == self._wanted_view:
             self._reading_terrain = None
             self._side_view = view
-            self._sync_track_items()
-            self._update_status()
+            self._redraw()
 
     def _sync_track_items(self) -> None:
-        """Lay the track items under the laps; nothing to do while nothing changed."""
+        """Lay the track items around the profile; nothing to do while nothing changed."""
         view = self._side_view
-        anchor = self._traces.get(self._anchor_path) if self._anchor_path is not None else None
         before = self._drawn_track_items
-        same_track = before is not None and before[0] is view and before[1] == self._lap_range
-        if same_track and before is not None and before[2] is anchor:
+        if before is not None and before[0] is view and before[1] == self._lap_range:
             return
-        self._drawn_track_items = (view, self._lap_range, anchor)
-        self._lay_out_track_items(view, anchor, terrain_too=not same_track)
-        # Showing or hiding an item does not tell the view its content
-        # changed; this does, and only acts while the user has not zoomed.
-        self._plot.getViewBox().updateAutoRange()
+        self._drawn_track_items = (view, self._lap_range)
+        self._lay_out_track_items(view)
 
-    def _lay_out_track_items(
-        self, view: TrackSideView | None, anchor: LapTrace | None, *, terrain_too: bool
-    ) -> None:
-        """Place the crest markers (they ride on the anchor lap) and, with
-        ``terrain_too``, the band, the strip and the banking (they do not)."""
+    def _lay_out_track_items(self, view: TrackSideView | None) -> None:
+        """Place the crest markers, the terrain band, the surface strip and the banking."""
         if view is None or self._lap_range is None:
             self._hide_track_items()
             return
@@ -689,10 +826,8 @@ class TrackElevationDock(QWidget):
             return
         x = placed[:, 0]
         rows = placed[:, 1].astype(np.intp)
-        self._place_blind_crests(view, x, rows, anchor)
-        if not terrain_too:
-            return
         self.stats["track_items"] += 1
+        self._place_blind_crests(view, x, rows)
 
         terrain = view.terrain
         if terrain is None or not terrain.has_terrain:
@@ -704,7 +839,7 @@ class TrackElevationDock(QWidget):
         self._env_hi.setData(x, z_hi)
         for item in (self._env_lo, self._env_hi, self._band_fill):
             item.show()
-        self._place_surface_strip(x, z_lo, z_hi, terrain.surface[rows])
+        self._load_surface_strip(x, z_lo, z_hi, terrain.surface[rows])
 
         # Banking trace on the secondary right axis (degrees).
         banking_deg = np.rad2deg(terrain.banking_rad[rows])
@@ -713,51 +848,36 @@ class TrackElevationDock(QWidget):
             self._banking_curve.setData(x, banking_deg)
             self._banking_curve.show()
             self._banking_zero.show()
+            self._banking_axis.show()
             bmax = max(float(np.abs(finite).max()), 2.0)
             self._banking_vb.setYRange(-bmax * 1.2, bmax * 1.2, padding=0)
         else:
-            self._banking_curve.hide()
-            self._banking_zero.hide()
+            self._hide_banking()
 
-    def _place_blind_crests(
-        self, view: TrackSideView, x: np.ndarray, rows: np.ndarray, anchor: LapTrace | None
-    ) -> None:
-        """Orange triangles on the anchor lap where the path hides the road ahead."""
+    def _place_blind_crests(self, view: TrackSideView, x: np.ndarray, rows: np.ndarray) -> None:
+        """Orange triangles on the profile where the road hides what comes next."""
         sight = view.visibility_m[rows]
         blind = (sight < BLIND_CREST_SIGHT_M) & (sight > 0.0)
-        position, z = anchor.profile() if anchor is not None else (np.empty(0), np.empty(0))
-        if not blind.any() or position.size < 2:
+        if not blind.any():
             self._crest_marks.hide()
             return
-        # The markers ride on the lap's own curve; a station the lap did
-        # not reach has no marker.
-        on_lap = np.interp(x[blind], position, z, left=np.nan, right=np.nan)
-        shown = np.isfinite(on_lap)
-        if not shown.any():
-            self._crest_marks.hide()
-            return
-        self._crest_marks.setData(x=x[blind][shown], y=on_lap[shown])
+        self._crest_marks.setData(x=x[blind], y=view.z_m[rows][blind])
         self._crest_marks.show()
 
-    def _place_surface_strip(
+    def _load_surface_strip(
         self,
         x: np.ndarray,
         z_lo: np.ndarray,
         z_hi: np.ndarray,
         surface: np.ndarray,
     ) -> None:
-        """Render a thin RGBA strip of the predominant surface class."""
+        """Paint the thin strip of the commonest surface; :meth:`_fit_view` places it."""
         finite = np.isfinite(z_lo) & np.isfinite(z_hi)
         x0 = float(x[0])
         x1 = float(x[-1])
         if not finite.any() or x1 <= x0:
             self._strip.hide()
             return
-        z_min = float(z_lo[finite].min())
-        z_max = float(z_hi[finite].max())
-        z_range = max(z_max - z_min, 1.0)
-        strip_h = 0.06 * z_range
-        y0 = z_min - 0.10 * z_range
         # The stations are not evenly spaced and an image's pixels are:
         # give every pixel the class of the station nearest to it.
         n_px = int(np.clip(round((x1 - x0) / 2.0), 2, 4000))
@@ -765,26 +885,39 @@ class TrackElevationDock(QWidget):
         after = np.clip(np.searchsorted(x, centres), 1, x.size - 1)
         nearest = np.where(centres - x[after - 1] <= x[after] - centres, after - 1, after)
         self._strip.setImage(surface_strip_rgba(surface[nearest]), autoLevels=False)
-        # ImageItem origin = (0, 0) in image space; map to data coords.
-        self._strip.setRect(QRectF(x0, y0, x1 - x0, strip_h))
+        self._strip_span = (x0, x1)
+        # Until the view is fitted: under the band, where it used to be.
+        z_min = float(z_lo[finite].min())
+        z_range = max(float(z_hi[finite].max()) - z_min, 1.0)
+        self._strip.setRect(QRectF(x0, z_min - 0.10 * z_range, x1 - x0, 0.06 * z_range))
         self._strip.show()
 
-    def _hide_terrain_items(self) -> None:
-        for item in (
-            self._env_lo,
-            self._env_hi,
-            self._band_fill,
-            self._strip,
-            self._banking_curve,
-            self._banking_zero,
-        ):
+    def _place_surface_strip_at(self, low: float, span: float) -> None:
+        """Lay the surface strip along the bottom edge of the range of the plot."""
+        if not self._strip.isVisible() or self._strip_span is None:
+            return
+        x0, x1 = self._strip_span
+        height = 0.6 * _STRIP_SHARE * span
+        self._strip.setRect(QRectF(x0, low + 0.2 * _STRIP_SHARE * span, x1 - x0, height))
+
+    def _hide_banking(self) -> None:
+        for item in (self._banking_curve, self._banking_zero, self._banking_axis):
             item.hide()
+
+    def _hide_terrain_items(self) -> None:
+        for item in (self._env_lo, self._env_hi, self._band_fill, self._strip):
+            item.hide()
+        self._hide_banking()
 
     def _hide_track_items(self) -> None:
         self._hide_terrain_items()
         self._crest_marks.hide()
 
     # The items as "what is on the plot": ``None`` when not shown.
+
+    @property
+    def _profile_item(self) -> pg.PlotCurveItem | None:
+        return self._profile if self._profile.isVisible() else None
 
     @property
     def _envelope_item(self) -> pg.FillBetweenItem | None:
@@ -812,11 +945,144 @@ class TrackElevationDock(QWidget):
         )
 
     # ------------------------------------------------------------------
-    # Status line
+    # Marks: corner numbers along the top, finish line and sector lines
     # ------------------------------------------------------------------
 
+    def corner_ticks(self) -> list[tuple[float, str]]:
+        """The corner numbers along the top edge: ``(lap position, number)``."""
+        return list(self._corner_ticks)
+
+    def mark_lines(self) -> list[tuple[float, str]]:
+        """The vertical lines of the plot: ``(lap position, name)``, finish and sectors."""
+        return [
+            (float(line.value()), name)
+            for line, name in zip(self._mark_lines, self._mark_names, strict=False)
+        ]
+
+    def _repeats(self, position_m: float, length: float | None) -> list[float]:
+        """Where a point of the track falls within the stretch the laps cover.
+
+        Once per lap on a circuit: a file that begins before the finish
+        line, or runs past the next crossing, shows it twice.
+        """
+        if self._lap_range is None:
+            return []
+        lo, hi = self._lap_range
+        candidates = [position_m + turn * length for turn in (-1, 0, 1)] if length else [position_m]
+        return [p for p in candidates if lo - _SAME_PLACE_M <= p <= hi + _SAME_PLACE_M]
+
+    def _sync_marks(self) -> None:
+        """Number the corners along the top edge and draw the finish and sector lines."""
+        lap = self._loaded.get(self._anchor_path) if self._anchor_path is not None else None
+        drawn = self._profile_x.size >= 2
+        laps = tuple(self._loaded[p] for p in self._selection_order if p in self._loaded)
+        about = (lap if drawn else None, *laps)
+        before = self._drawn_marks
+        if before is not None and _same(before[0], about) and before[1] == self._lap_range:
+            return
+        self._drawn_marks = (about, self._lap_range)
+        self.stats["marks"] += 1
+        ticks: list[tuple[float, str]] = []
+        lines: list[tuple[float, str]] = []
+        if lap is not None and drawn:
+            length = lap.axis.track_length_m
+            try:
+                corners = corners_of(lap)
+                splits = shared_split_distances_m(list(laps)) or insim_split_distances_m(lap)
+            except Exception:
+                # Whatever is wrong with this lap, the profile is still drawn.
+                _LOG.exception("elevation: no marks for %s", self._anchor_path)
+                corners, splits = [], []
+            for corner in corners:
+                ticks += [(at, str(corner.number)) for at in self._repeats(corner.apex_m, length)]
+            lines += [(at, tr("Finish")) for at in self._repeats(0.0, length)]
+            for number, split in enumerate(splits, start=1):
+                lines += [(at, f"S{number}") for at in self._repeats(split, length)]
+        self._corner_ticks = sorted(ticks)
+        if ticks:
+            self._corner_axis.setTicks([self._corner_ticks])
+            self._plot.showAxis("top")
+        else:
+            self._plot.hideAxis("top")
+        lines.sort()
+        self._mark_names = [name for _at, name in lines]
+        for slot, (at, name) in enumerate(lines):
+            while len(self._mark_lines) <= slot:
+                # The name stands beside its line near the top, on the side
+                # that has room: a line at the right edge is named on its left.
+                line = pg.InfiniteLine(
+                    angle=90,
+                    movable=False,
+                    label="",
+                    labelOpts={"position": 0.95, "color": TEXT_COLOR},
+                )
+                line.setZValue(2)
+                self._plot.addItem(line, ignoreBounds=True)
+                self._mark_lines.append(line)
+                self.stats["items_created"] += 1
+            line = self._mark_lines[slot]
+            finish = not name.startswith("S")
+            line.setPen(
+                pg.mkPen(
+                    MAP_FINISH_COLOR if finish else MAP_SECTOR_COLOR,
+                    width=1,
+                    style=Qt.PenStyle.DashLine if finish else Qt.PenStyle.DotLine,
+                )
+            )
+            # Shown first: a label that is not on screen does not take a new text.
+            line.show()
+            line.setValue(at)
+            line.label.setFormat(name)
+        for line in self._mark_lines[len(lines) :]:
+            line.hide()
+
+    # ------------------------------------------------------------------
+    # Legend (what the marks are) and status line (what the user can do)
+    # ------------------------------------------------------------------
+
+    def legend_text(self) -> str:
+        """The legend above the plot, as plain text."""
+        return self._legend_plain
+
+    def _update_legend(self) -> None:
+        """Name what is drawn besides the profile, on the edge of the plot."""
+        entries: list[tuple[str, str, str]] = []  # colour, glyph, name
+        if self._blind_apex_item is not None:
+            entries.append(
+                (
+                    BLIND_CREST_COLOR,
+                    "▼",
+                    tr("blind crest (less than {metres} m of road in sight)").format(
+                        metres=round(BLIND_CREST_SIGHT_M)
+                    ),
+                )
+            )
+        if self._envelope_item is not None:
+            entries.append((_TERRAIN_GLYPH_COLOR, "▒", tr("ground within 25 m of the track")))
+        if self._strip_item is not None:
+            names = (tr("asphalt"), tr("kerb"), tr("run-off"), tr("grass"))
+            for rgba, name in zip(_SURFACE_RGBA, names, strict=False):
+                entries.append((QColor(*rgba[:3]).name(), "■", name))
+        if self._banking_item is not None:
+            entries.append((BANKING_COLOR.name(), "—", tr("banking (right-hand axis)")))
+        self._legend_plain = " · ".join(f"{glyph} {name}" for _colour, glyph, name in entries)
+        self._legend.setText(
+            "  ·  ".join(
+                f"<span style='color:{colour}'>{glyph}</span> {html.escape(name)}"
+                for colour, glyph, name in entries
+            )
+        )
+        view = self._side_view
+        mesh = view.mesh_path.name if view is not None and view.mesh_path is not None else ""
+        self._legend.setToolTip(
+            tr("Terrain, surface and banking from {file}.").format(file=mesh)
+            if self._envelope_item is not None and mesh
+            else ""
+        )
+        self._legend.setVisible(bool(entries))
+
     def status_text(self) -> str:
-        """What the dock is showing, or why it is not: the text of the status line."""
+        """What the dock asks of the user, or why it draws nothing: the text of the status line."""
         return self._status.text()
 
     def _update_status(self) -> None:
@@ -824,59 +1090,51 @@ class TrackElevationDock(QWidget):
         self._status.setText(text)
         self._status.setVisible(bool(text))
 
-    def _compose_status(self) -> str:
-        if not self._selection_order:
-            return ""
-        lines: list[str] = []
+    def _lap_notes(self) -> list[str]:
+        """Why each selected lap gives no profile (used when nothing is drawn)."""
+        notes: list[str] = []
         for path in self._selection_order:
             if path in self._problems:
-                lines.append(
+                notes.append(
                     tr("{name} cannot be drawn: {error}").format(
                         name=path.name, error=self._problems[path]
                     )
                 )
                 continue
             trace = self._traces.get(path)
-            if trace is not None and path not in self._lines:
-                if not trace.has_position:
-                    lines.append(
-                        tr("{name} has no lap position, so it has no place on this axis.").format(
-                            name=path.name
-                        )
+            if trace is None:
+                continue
+            if not trace.has_position:
+                notes.append(
+                    tr("{name} has no lap position, so it has no place on this axis.").format(
+                        name=path.name
                     )
-                else:
-                    lines.append(tr("{name} has no height data.").format(name=path.name))
-        if self._anchor_path is None:
-            return "\n".join(lines)
-        if self._blind_apex_item is not None:
-            lines.append(
-                tr(
-                    "Orange triangles: blind crests (less than {metres} m of road in sight)."
-                ).format(metres=round(BLIND_CREST_SIGHT_M))
-            )
+                )
+            elif not trace.has_z:
+                notes.append(tr("{name} has no height data.").format(name=path.name))
+        return notes
+
+    def _compose_status(self) -> str:
+        if not self._selection_order:
+            return ""
+        if self._profile_x.size < 2:
+            return "\n".join(self._lap_notes())
         track = self._track_of(self._anchor_path)
-        view = self._side_view
-        if not track:
-            lines.append(tr("The capture does not say which track it is: only the laps are drawn."))
-        elif self._reading_terrain:
+        if track and self._reading_terrain:
             env = track_to_environment(track) or ""
-            lines.append(
-                tr("Reading the terrain of {name}…").format(name=ENVIRONMENT_NAMES.get(env, track))
+            return tr("Reading the terrain of {name}…").format(
+                name=ENVIRONMENT_NAMES.get(env, track)
             )
-        elif view is None:
-            lines.append(
-                tr("No track geometry for {track}: only the laps are drawn.").format(track=track)
-            )
-        else:
-            lines.append(self._terrain_status(view))
-        return "\n".join(lines)
+        view = self._side_view
+        return self._terrain_status(view) if view is not None else ""
 
     @staticmethod
     def _terrain_status(view: TrackSideView) -> str:
+        """What keeps the terrain off the plot, when the user can put it right."""
         env = track_to_environment(view.track) or ""
         name = ENVIRONMENT_NAMES.get(env, view.track)
         if view.terrain is not None and view.terrain.has_terrain and view.mesh_path is not None:
-            return tr("Terrain, surface and banking from {file}.").format(file=view.mesh_path.name)
+            return ""
         if view.mesh_path is not None and view.mesh_error:
             return tr("Terrain off: {file} could not be read ({error}).").format(
                 file=view.mesh_path, error=view.mesh_error
@@ -891,9 +1149,8 @@ class TrackElevationDock(QWidget):
                 "SMX mesh of {name} cannot be looked for."
             ).format(name=name)
         return tr(
-            "Terrain off: no SMX mesh of {name} in {folder}. LFS does not install "
-            "these files: they are a separate download (lfs.net, Programmer, SMX "
-            "meshes) to unpack into that folder."
+            "Terrain off: no SMX mesh of {name} in {folder} (a separate download from "
+            "lfs.net, see the manual)."
         ).format(name=name, folder=view.searched[0])
 
 

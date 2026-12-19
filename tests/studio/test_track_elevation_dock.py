@@ -3,6 +3,10 @@
 The track is a ring written as PTH bytes, the mesh a banked road around
 it; no LFS install and no capture is read. The last test runs the dock on
 the real lap and the official Blackwood mesh when both are on the machine.
+
+The dock draws one profile, that of the track: the laps are not drawn one
+by one (they coincide to the centimetre), so what used to be checked on
+each lap's curve is checked on the profile.
 """
 
 from __future__ import annotations
@@ -16,7 +20,7 @@ import numpy as np
 import pytest
 
 PySide6 = pytest.importorskip("PySide6")
-pytest.importorskip("pyqtgraph")
+pg = pytest.importorskip("pyqtgraph")
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -26,6 +30,7 @@ from lfs_telemetry import lfs_paths  # noqa: E402
 from lfs_telemetry.studio.app import create_app  # noqa: E402
 from lfs_telemetry.studio.i18n import tr  # noqa: E402
 from lfs_telemetry.studio.signals import SignalBus  # noqa: E402
+from lfs_telemetry.studio.theme import BLIND_CREST_COLOR  # noqa: E402
 from lfs_telemetry.studio.widgets import track_elevation_dock as dock_module  # noqa: E402
 from lfs_telemetry.studio.widgets.track_elevation_dock import (  # noqa: E402
     BLIND_CREST_SIGHT_M,
@@ -36,6 +41,8 @@ from lfs_telemetry.studio.widgets.track_elevation_dock import (  # noqa: E402
     smx_search_dirs,
     surface_strip_rgba,
 )
+from lfs_telemetry.telemetry import corners as corners_module  # noqa: E402
+from lfs_telemetry.telemetry.display import axis_range  # noqa: E402
 from lfs_telemetry.telemetry.track import geom3d  # noqa: E402
 from lfs_telemetry.telemetry.track.loader import load_track_geometry  # noqa: E402
 from tests.studio._dock_fixtures import (  # noqa: E402
@@ -46,11 +53,13 @@ from tests.studio._dock_fixtures import (  # noqa: E402
     make_fake_lfs,
     make_lap,
     make_track,
+    make_track_from,
     no_lfs_on_this_machine,
     write_mesh,
 )
 from tests.studio._workbook_fixtures import dispose  # noqa: E402
 from tests.synth import real_lap_csv  # noqa: E402
+from tests.track_builders import stadium_xyz  # noqa: E402
 
 RADIUS = 150.0
 LAP = 2.0 * math.pi * RADIUS
@@ -80,6 +89,7 @@ def scene(qapp, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         return load_track_geometry(name, path=path) if path is not None else None
 
     monkeypatch.setattr(dock_module, "cached_track_geometry", geometry_of)
+    monkeypatch.setattr(corners_module, "cached_track_geometry", geometry_of)
     bus = SignalBus()
     loader = StubLoader()
     dock = TrackElevationDock(loader, bus)
@@ -94,21 +104,46 @@ def _use_meshes_in(monkeypatch, folder: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Laps on the lap ruler
+# One profile, on the lap ruler
 # ---------------------------------------------------------------------------
 
 
-def test_lap_is_drawn_against_its_lap_position(scene):
+def _profile(dock: TrackElevationDock) -> tuple[np.ndarray, np.ndarray]:
+    item = dock._profile_item
+    assert item is not None, "no profile is drawn"
+    x, z = item.getData()
+    return np.asarray(x), np.asarray(z)
+
+
+def test_profile_of_the_track_is_drawn_over_the_stretch_the_lap_covers(scene):
     track, dock, bus, loader, _ = scene
     lap = make_lap(track, "flying.csv", start_m=7.0)
     deliver(bus, loader, [lap])
-    line = dock._lines[lap.source_path]
-    x, z = line.getData()
-    assert x[0] == pytest.approx(7.0)
-    assert x[-1] == pytest.approx(7.0 + LAP, abs=2.1)
-    # Height of the path under the car (the lap fixture rides 0.4 m below it).
-    np.testing.assert_allclose(z, track.at(x)[:, 2] - 0.4, atol=0.02)
+    x, z = _profile(dock)
+    assert x[0] <= 7.0 and x[-1] >= 7.0 + LAP - 2.1
+    assert x[0] >= 7.0 - 31.0 and x[-1] <= 7.0 + LAP + 31.0, "the lap and a little either side"
+    assert np.all(np.diff(x) > 0)
+    # It is the height of the track's own path, not that of the car on it
+    # (the lap fixture rides 0.4 m below the path).
+    np.testing.assert_allclose(z, track.at(x)[:, 2], atol=0.02)
     assert dock._anchor_path == lap.source_path
+
+
+def test_three_laps_are_one_profile_not_three_lines_on_top_of_each_other(scene, qapp):
+    track, dock, bus, loader, _ = scene
+    laps = [make_lap(track, f"lap{n}.csv", height_offset=-0.4 + 0.01 * n) for n in range(3)]
+    deliver(bus, loader, laps)
+    assert dock.stats["profile"] == 1
+    curves = [
+        item
+        for item in dock._plot.plotItem.items
+        if isinstance(item, pg.PlotCurveItem | pg.PlotDataItem) and item.isVisible()
+    ]
+    assert curves == [dock._profile]
+    # Dropping a lap, or picking another of the same track, draws nothing anew.
+    deliver(bus, loader, laps[:2])
+    deliver(bus, loader, [laps[2], laps[0]])
+    assert dock.stats["profile"] == 1
 
 
 def test_lap_from_the_grid_starts_left_of_zero_and_is_drawn(scene):
@@ -116,13 +151,14 @@ def test_lap_from_the_grid_starts_left_of_zero_and_is_drawn(scene):
     track, dock, bus, loader, _ = scene
     lap = make_lap(track, "race_start.csv", start_m=-60.0, length_m=LAP + 60.0, travelled=False)
     deliver(bus, loader, [lap])
-    x, _z = dock._lines[lap.source_path].getData()
-    assert x[0] == pytest.approx(-60.0)
-    assert x[-1] == pytest.approx(LAP, abs=2.1)
+    x, z = _profile(dock)
+    assert x[0] <= -60.0 and x[-1] >= LAP - 2.1
     assert np.all(np.diff(x) > 0)
+    # The track repeats under the run to the line: the same hill, a lap earlier.
+    np.testing.assert_allclose(z, track.at(x)[:, 2], atol=0.02)
 
 
-def test_cursor_dot_sits_on_the_lap_at_that_position(scene):
+def test_cursor_dot_sits_on_the_profile_at_that_position(scene):
     track, dock, bus, loader, _ = scene
     lap = make_lap(track, "flying.csv", start_m=7.0)
     deliver(bus, loader, [lap])
@@ -130,12 +166,12 @@ def test_cursor_dot_sits_on_the_lap_at_that_position(scene):
     assert dock._dot.isVisible()
     x, z = dock._dot.position()
     assert x == pytest.approx(400.0, abs=0.01)
-    assert z == pytest.approx(track.at(400.0)[0, 2] - 0.4, abs=0.02)
+    assert z == pytest.approx(track.at(400.0)[0, 2], abs=0.02)
     bus.cursor_left.emit()
     assert not dock._dot.isVisible()
 
 
-def test_lap_that_cannot_be_placed_is_explained_not_raised(scene):
+def test_laps_that_cannot_be_placed_do_not_stop_the_profile_and_are_explained_when_alone(scene):
     """A basic OutSim capture has no distance; a broken file has no time."""
     track, dock, bus, loader, _ = scene
     good = make_lap(track, "good.csv")
@@ -143,8 +179,14 @@ def test_lap_that_cannot_be_placed_is_explained_not_raised(scene):
     no_distance.raw = no_distance.raw.drop(columns=["current_lap_dist_m"])
     no_time = make_lap(track, "broken.csv")
     no_time.raw = no_time.raw.drop(columns=["time_ms"])
-    deliver(bus, loader, [good, no_distance, no_time])
-    assert set(dock._lines) == {good.source_path}
+    deliver(bus, loader, [no_distance, good, no_time])
+    # The profile is that of the track: one lap that has a place on it is enough,
+    # and the two that have none are nothing the reader of the profile must know.
+    assert dock._profile_item is not None and dock._anchor_path == good.source_path
+    assert "basic_outsim.csv" not in dock.status_text() and "broken.csv" not in dock.status_text()
+    # On their own they give no profile, and the dock says why.
+    deliver(bus, loader, [no_distance, no_time])
+    assert dock._profile_item is None and dock._anchor_path is None
     status = dock.status_text()
     assert (
         tr("{name} has no lap position, so it has no place on this axis.").format(
@@ -159,14 +201,38 @@ def test_deselected_laps_are_forgotten(scene):
     track, dock, bus, loader, _ = scene
     first, second = make_lap(track, "a.csv"), make_lap(track, "b.csv", start_m=3.0)
     deliver(bus, loader, [first, second])
-    assert set(dock._lines) == {first.source_path, second.source_path}
+    assert dock._anchor_path == first.source_path and dock._profile_item is not None
     bus.laps_selected.emit([second.source_path])
-    assert set(dock._lines) == {second.source_path}
+    assert dock._anchor_path == second.source_path and dock._profile_item is not None
     assert set(dock._traces) == {second.source_path}
     assert set(dock._loaded) == {second.source_path}
     bus.laps_selected.emit([])
-    assert not dock._lines and dock._anchor_path is None
-    assert dock.status_text() == ""
+    assert dock._profile_item is None and dock._anchor_path is None
+    assert dock.status_text() == "" and dock.legend_text() == ""
+    assert dock.corner_ticks() == [] and dock.mark_lines() == []
+
+
+def test_height_axis_is_in_metres_on_the_range_the_display_rules_give(scene, qapp):
+    """A hill of 6 m either side of zero: -8 to 8, not whatever the data happens to span."""
+    track, dock, bus, loader, _ = scene
+    deliver(bus, loader, [make_lap(track)])
+    qapp.processEvents()
+    _x, z = _profile(dock)
+    low, high = axis_range([("track_z_m", z)])
+    (_x0, _x1), (y0, y1) = dock._plot.getViewBox().viewRange()
+    assert (low, high) == (-8.0, 8.0)
+    assert y0 == pytest.approx(low)
+    # The finish line is named above the profile: a tenth of headroom for it.
+    assert y1 == pytest.approx(high + 0.1 * (high - low))
+    left = dock._plot.getAxis("left")
+    assert "[m]" in left.labelText
+    # A mark every 2 m and a line at each: not a line every half metre.
+    assert left.tickSpacing(y0, y1, 400.0) == [(2.0, 0), (2.0, 0)]
+    # Zoomed in by the user, the marks follow the zoom again.
+    dock._on_zoomed_by_user()
+    assert left.tickSpacing(0.0, 1.0, 400.0)[0][0] < 1.0
+    # No banking to read: no axis for it.
+    assert not dock._banking_axis.isVisible() and dock._banking_item is None
 
 
 # ---------------------------------------------------------------------------
@@ -210,12 +276,11 @@ def test_status_says_the_meshes_are_not_installed_and_where_they_go(scene, tmp_p
     tables["BL1"] = track.table_path  # the capture says Blackwood
     deliver(bus, loader, [make_lap(track, track_name="BL1")])
     expected = tr(
-        "Terrain off: no SMX mesh of {name} in {folder}. LFS does not install "
-        "these files: they are a separate download (lfs.net, Programmer, SMX "
-        "meshes) to unpack into that folder."
+        "Terrain off: no SMX mesh of {name} in {folder} (a separate download from "
+        "lfs.net, see the manual)."
     ).format(name="Blackwood", folder=lfs / "data" / "smx")
-    assert expected in dock.status_text()
-    assert len(dock._lines) == 1, "the lap is drawn all the same"
+    assert dock.status_text() == expected, "one line: what is missing and where it goes"
+    assert dock._profile_item is not None, "the profile is drawn all the same"
 
 
 def test_mesh_unpacked_while_the_application_runs_is_picked_up(scene, tmp_path, monkeypatch):
@@ -231,9 +296,13 @@ def test_mesh_unpacked_while_the_application_runs_is_picked_up(scene, tmp_path, 
     assert tr("Reading the terrain of {name}…").format(name="XX1") in dock.status_text()
     assert dock.wait_until_idle()  # the mesh is read on a worker thread
     assert dock._envelope_item is not None
-    assert tr("Terrain, surface and banking from {file}.").format(file="XX1.smx") in (
-        dock.status_text()
+    # Nothing left for the user to do: the line under the plot goes away, and
+    # the legend says where the terrain comes from to whoever asks it.
+    assert dock.status_text() == "" and not dock._status.isVisible()
+    assert dock._legend.toolTip() == tr("Terrain, surface and banking from {file}.").format(
+        file="XX1.smx"
     )
+    assert tr("ground within 25 m of the track") in dock.legend_text()
 
 
 def test_unreadable_mesh_is_reported_in_the_dock_and_the_log(scene, tmp_path, monkeypatch, caplog):
@@ -248,22 +317,25 @@ def test_unreadable_mesh_is_reported_in_the_dock_and_the_log(scene, tmp_path, mo
         assert dock.wait_until_idle()
     assert str(bad) in dock.status_text()
     assert any("XX1.smx" in r.getMessage() for r in caplog.records)
-    assert len(dock._lines) == 1
+    assert dock._profile_item is not None
 
 
-def test_track_without_geometry_or_name_only_draws_the_laps(scene):
+def test_track_without_geometry_or_name_gets_the_profile_of_its_first_lap(scene):
     track, dock, bus, loader, _ = scene
-    unknown = make_lap(track, "elsewhere.csv", track_name="ZZ9")
+    unknown = make_lap(track, "elsewhere.csv", track_name="ZZ9", start_m=7.0)
     deliver(bus, loader, [unknown])
-    assert len(dock._lines) == 1 and dock._side_view is None
-    assert tr("No track geometry for {track}: only the laps are drawn.").format(track="ZZ9") in (
-        dock.status_text()
-    )
+    assert dock._side_view is None
+    x, z = _profile(dock)
+    assert x[0] == pytest.approx(7.0) and x[-1] == pytest.approx(7.0 + LAP, abs=2.1)
+    # The height the car drove at: the lap fixture rides 0.4 m below the path.
+    np.testing.assert_allclose(z, track.at(x)[:, 2] - 0.4, atol=0.02)
+    # Nothing the user can do about a track the application does not know.
+    assert dock.status_text() == ""
+    bus.cursor_moved.emit(400.0)
+    assert dock._dot.position() == pytest.approx((400.0, track.at(400.0)[0, 2] - 0.4), abs=0.02)
     nameless = make_lap(track, "nameless.csv", track_name=None)
     deliver(bus, loader, [nameless])
-    assert tr("The capture does not say which track it is: only the laps are drawn.") in (
-        dock.status_text()
-    )
+    assert dock._profile_item is not None and dock.status_text() == ""
 
 
 # ---------------------------------------------------------------------------
@@ -341,6 +413,14 @@ def test_terrain_band_strip_and_banking_are_drawn_from_the_mesh(scene, tmp_path,
     bx, banking_deg = dock._banking_item.getData()
     np.testing.assert_array_equal(bx, x_lo)
     np.testing.assert_allclose(banking_deg, math.degrees(math.atan(0.06)), atol=0.1)
+    # The axis of the banking is there because there is banking to read on it.
+    assert dock._banking_axis.isVisible()
+    for entry in (tr("banking (right-hand axis)"), tr("asphalt"), tr("grass")):
+        assert entry in dock.legend_text()
+    # Another track, without a mesh: the axis goes with the banking.
+    deliver(bus, loader, [make_lap(track, "elsewhere.csv", track_name="ZZ9")])
+    assert dock._banking_item is None and not dock._banking_axis.isVisible()
+    assert dock.legend_text() == "" and dock._legend.isHidden()
 
 
 # ---------------------------------------------------------------------------
@@ -365,7 +445,7 @@ def test_flat_ring_has_no_blind_crest_at_the_end_of_the_lap(qapp, tmp_path, monk
     try:
         deliver(bus, loader, [make_lap(track)])
         assert dock._blind_apex_item is None
-        assert "60" not in dock.status_text().split("\n")[0]
+        assert dock.legend_text() == "" and dock._legend.isHidden()
     finally:
         dispose(dock)
 
@@ -398,15 +478,15 @@ def test_crest_after_the_finish_line_is_marked_before_it(qapp, tmp_path, monkeyp
         # The same stations are marked on the run to the line and a lap later.
         assert ((marks_x > -20.0) & (marks_x < 0.0)).sum() >= 3
         assert ((marks_x > LAP - 20.0) & (marks_x <= LAP)).sum() >= 3
-        # The marks ride on the lap's own curve.
-        lap_x, lap_z = dock._lines[lap.source_path].getData()
-        np.testing.assert_allclose(marks_z, np.interp(marks_x, lap_x, lap_z), atol=1e-9)
-        assert (
-            tr("Orange triangles: blind crests (less than {metres} m of road in sight).").format(
-                metres=60
-            )
-            in dock.status_text()
-        )
+        # The marks ride on the profile that is drawn.
+        profile_x, profile_z = _profile(dock)
+        np.testing.assert_allclose(marks_z, np.interp(marks_x, profile_x, profile_z), atol=1e-9)
+        # They are explained where they are: on the edge of the plot, in their colour.
+        explained = tr("blind crest (less than {metres} m of road in sight)").format(metres=60)
+        assert dock.legend_text() == f"▼ {explained}"
+        assert f"color:{BLIND_CREST_COLOR}" in dock._legend.text()
+        assert not dock._legend.isHidden()  # the dock itself is not on screen in this test
+        assert "60" not in dock.status_text()
     finally:
         dispose(dock)
 
@@ -439,6 +519,102 @@ def test_stations_repeat_every_lap_on_a_closed_track_only(tmp_path, monkeypatch)
 
 
 # ---------------------------------------------------------------------------
+# Corner numbers along the top, finish line and sector lines
+# ---------------------------------------------------------------------------
+
+STRAIGHT = 400.0
+BEND = 50.0
+
+
+@pytest.fixture
+def stadium(qapp, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Two straights and two hairpins, the finish line 100 m down the first straight."""
+    no_lfs_on_this_machine(monkeypatch)
+    track = make_track_from(tmp_path, "ST1", stadium_xyz(STRAIGHT, BEND, 5.0), finish_node=20)
+
+    def geometry_of(name: str):
+        return load_track_geometry(name, path=track.table_path) if name == "ST1" else None
+
+    monkeypatch.setattr(dock_module, "cached_track_geometry", geometry_of)
+    monkeypatch.setattr(corners_module, "cached_track_geometry", geometry_of)
+    bus, loader = SignalBus(), StubLoader()
+    dock = TrackElevationDock(loader, bus)
+    dock.resize(900, 420)
+    dock.show()
+    yield track, dock, bus, loader
+    dispose(dock)
+
+
+def test_corner_numbers_run_along_the_top_edge_at_the_apexes(stadium, qapp):
+    """Outside the data, where the profile can be read against the map."""
+    track, dock, bus, loader = stadium
+    lap = make_lap(track)
+    deliver(bus, loader, [lap])
+    qapp.processEvents()
+    found = corners_module.corners_of(lap)
+    assert len(found) == 2
+    ticks = dock.corner_ticks()
+    assert [text for _at, text in ticks] == ["1", "2"]
+    assert [at for at, _text in ticks] == pytest.approx([c.apex_m for c in found])
+    top = dock._plot.getAxis("top")
+    assert top.isVisible() and top is dock._corner_axis
+    # A lap from the grid sees the last corner twice: before the line and a lap later.
+    length = track.lap_length_m
+    from_the_grid = make_lap(track, "grid.csv", start_m=-180.0, length_m=length + 180.0)
+    deliver(bus, loader, [from_the_grid])
+    ticks = dock.corner_ticks()
+    assert [text for _at, text in ticks] == ["2", "1", "2"]
+    assert ticks[0][0] == pytest.approx(found[1].apex_m - length)
+    # No lap, no corners: the axis is not left there empty.
+    bus.laps_selected.emit([])
+    assert not top.isVisible()
+
+
+def test_finish_line_and_sector_lines_are_drawn_and_named(stadium, qapp):
+    track, dock, bus, loader = stadium
+    length = track.lap_length_m
+    lap = make_lap(track, start_m=-40.0, length_m=length + 40.0)  # 40 m/s; the line after 1 s
+    lap.raw["ctx_view_last_split1_ms"] = 6_000.0
+    lap.raw["ctx_view_last_split2_ms"] = 15_000.0
+    deliver(bus, loader, [lap])
+    qapp.processEvents()
+    lines = dock.mark_lines()
+    assert [name for _at, name in lines] == [tr("Finish"), "S1", "S2", tr("Finish")]
+    assert [at for at, _name in lines] == pytest.approx([0.0, 240.0, 600.0, length], abs=2.5)
+    shown = [line for line in dock._mark_lines if line.isVisible()]
+    assert len(shown) == 4
+    assert [line.label.format for line in shown] == [name for _at, name in lines]
+    assert dock.stats["marks"] == 1
+    # The cursor, and the same lap delivered again, draw none of it anew.
+    bus.cursor_moved.emit(100.0)
+    loader.lap_loaded.emit(lap.source_path, lap)
+    assert dock.stats["marks"] == 1 and dock.stats["items_created"] == 4
+
+
+def test_a_zoom_is_kept_until_a_double_click_shows_the_whole_profile_again(stadium, qapp):
+    track, dock, bus, loader = stadium
+    deliver(bus, loader, [make_lap(track, "a.csv")])
+    qapp.processEvents()
+    view_box = dock._plot.getViewBox()
+    fitted = view_box.viewRange()
+    view_box.setRange(xRange=(100.0, 200.0), yRange=(-1.0, 1.0), padding=0)
+    dock._on_zoomed_by_user()  # what the wheel and a drag report
+    deliver(bus, loader, [make_lap(track, "b.csv", start_m=3.0)])  # another lap of the track
+    assert view_box.viewRange()[0] == pytest.approx([100.0, 200.0])
+
+    class DoubleClick:
+        def double(self) -> bool:
+            return True
+
+        def accept(self) -> None:
+            pass
+
+    dock._on_plot_clicked(DoubleClick())
+    assert view_box.viewRange()[0] == pytest.approx(fitted[0], abs=5.0)
+    assert view_box.viewRange()[1] == pytest.approx(fitted[1])
+
+
+# ---------------------------------------------------------------------------
 # The real lap on the official mesh, when both are on the machine
 # ---------------------------------------------------------------------------
 
@@ -464,11 +640,11 @@ def test_real_lap_on_the_official_blackwood_mesh(qapp, monkeypatch):
     try:
         deliver(bus, loader, [lap])
         assert dock.wait_until_idle()
-        x, _z = dock._lines[csv].getData()
-        assert x[0] == pytest.approx(-68.6, abs=0.5)  # from the grid
+        x, _z = _profile(dock)
+        assert -100.0 < x[0] <= -68.0  # from the grid, and the track a little before it
         view = dock._side_view
         assert view is not None and view.terrain is not None
-        assert "Blackwood_3DH.smx" in dock.status_text()
+        assert "Blackwood_3DH.smx" in dock._legend.toolTip() and dock.status_text() == ""
         banking = np.abs(np.rad2deg(view.terrain.banking_rad))
         assert np.nanmax(banking) < 8.0 and np.isfinite(banking).mean() > 0.95
         band_x, _ = dock._env_lo.getData()

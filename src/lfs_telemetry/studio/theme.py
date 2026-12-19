@@ -111,11 +111,80 @@ SECTOR_COLORS: tuple[str, ...] = (
     "#ffe066",
 )
 WORST_TIME_COLOR = "#e8998d"
+# ---------------------------------------------------------------------------
+# Track map and elevation panel
+# ---------------------------------------------------------------------------
+#
+# The map lies on an aerial picture, so everything drawn on it must read
+# on dark grass and on grey tarmac alike: lines are light, and the painted
+# line has a dark casing under it.
+
+MAP_TARMAC_COLOR = QColor(255, 255, 255, 26)  # the road between its two edges
+MAP_EDGE_COLOR = QColor(205, 212, 220, 120)  # the two edges of the road
+MAP_NEUTRAL_LAP_COLOR = QColor(205, 212, 220, 150)  # laps under the painted one
+MAP_CASING_COLOR = QColor(8, 10, 12, 215)  # dark rim of the painted line
+MAP_REFERENCE_LINE_COLOR = "#ffffff"  # reference line of the track (dashed)
+MAP_AI_LINE_COLOR = "#c39bff"  # line the LFS AI drives (dotted)
+MAP_FINISH_COLOR = "#ffffff"  # finish line, across the road
+MAP_SECTOR_COLOR = "#ffd166"  # sector lines: the colour they have on the charts
+MAP_LABEL_BG_COLOR = QColor(12, 15, 19, 225)  # behind a number or a name on the map
+MAP_LABEL_BORDER_COLOR = QColor(120, 128, 138, 200)
+
+# Colour scales of the painted line. Readable without telling red from
+# green: the two poles differ in lightness too (checked with simulated
+# deuteranopia and protanopia: every pair is more than 14 apart in OKLab
+# x 100), and the middle is a neutral grey.
+MAP_GAIN_COLOR = "#78e6b0"  # gaining time, throttle: light green
+MAP_LEVEL_COLOR = "#9aa1ab"  # neither: neutral grey
+MAP_LOSS_COLOR = "#d93a45"  # losing time, brake: darker red
+# Speed: one hue, darker where slow and lighter where fast.
+MAP_SPEED_COLORS: tuple[str, ...] = ("#2370cd", "#519ced", "#9dc8f7", "#f0f7ff")
+
+# The four bands of a tyre, as the grip panel of the overlay paints them
+# (``live_modules/tyre_risk.py`` has the same values): grip in hand, near
+# the limit, past it, far past it.
+TYRE_BAND_COLORS: tuple[QColor, ...] = (
+    QColor(120, 230, 140),
+    QColor(255, 220, 60),
+    QColor(255, 150, 50),
+    QColor(255, 80, 80),
+)
+
+ELEVATION_LINE_COLOR = "#d8dde3"  # the profile of the track
+ELEVATION_FILL_COLOR = QColor(216, 221, 227, 34)  # soft fill under it
+ELEVATION_TERRAIN_COLOR = QColor(140, 140, 140, 60)  # lowest to highest ground near the track
+BLIND_CREST_COLOR = "#ffa040"  # triangles where the road ahead is hidden
+BANKING_COLOR = QColor(120, 200, 255, 220)
 
 
 def trace_color(index: int) -> str:
     """Return the trace color at ``index`` modulo the palette."""
     return TRACE_COLORS[index % len(TRACE_COLORS)]
+
+
+def colour_ramp(stops: tuple[str, ...], count: int) -> list[QColor]:
+    """``count`` colours from the first of ``stops`` to the last, in even steps.
+
+    The colours of a scale that is quantised: the painted line of the map
+    is drawn with one path per colour, not one per sample.
+    """
+    anchors = [QColor(stop) for stop in stops]
+    if count <= 1 or len(anchors) == 1:
+        return [QColor(anchors[0]) for _ in range(max(count, 1))]
+    ramp = []
+    for index in range(count):
+        at = index / (count - 1) * (len(anchors) - 1)
+        low = min(int(at), len(anchors) - 2)
+        share = at - low
+        a, b = anchors[low], anchors[low + 1]
+        ramp.append(
+            QColor(
+                round(a.red() + (b.red() - a.red()) * share),
+                round(a.green() + (b.green() - a.green()) * share),
+                round(a.blue() + (b.blue() - a.blue()) * share),
+            )
+        )
+    return ramp
 
 
 # UI wheel order (driver's perspective, front row then rear row): the
@@ -354,14 +423,33 @@ QScrollBar::add-line, QScrollBar::sub-line {
 
 
 __all__ = [
+    "BANKING_COLOR",
     "BG_COLOR",
+    "BLIND_CREST_COLOR",
     "COMPARE_OUTLINE_COLOR",
     "CURSOR_COLOR",
+    "ELEVATION_FILL_COLOR",
+    "ELEVATION_LINE_COLOR",
+    "ELEVATION_TERRAIN_COLOR",
     "GRID_COLOR",
     "LED_IDLE_COLOR",
     "LED_OK_COLOR",
     "LED_RECORDING_COLOR",
     "LED_WAITING_COLOR",
+    "MAP_AI_LINE_COLOR",
+    "MAP_CASING_COLOR",
+    "MAP_EDGE_COLOR",
+    "MAP_FINISH_COLOR",
+    "MAP_GAIN_COLOR",
+    "MAP_LABEL_BG_COLOR",
+    "MAP_LABEL_BORDER_COLOR",
+    "MAP_LEVEL_COLOR",
+    "MAP_LOSS_COLOR",
+    "MAP_NEUTRAL_LAP_COLOR",
+    "MAP_REFERENCE_LINE_COLOR",
+    "MAP_SECTOR_COLOR",
+    "MAP_SPEED_COLORS",
+    "MAP_TARMAC_COLOR",
     "MUTED_COLOR",
     "OVERLAY_ABSENT",
     "OVERLAY_BAD",
@@ -384,7 +472,9 @@ __all__ = [
     "STATUS_ERROR_COLOR",
     "TEXT_COLOR",
     "TRACE_COLORS",
+    "TYRE_BAND_COLORS",
     "apply_dark_palette",
+    "colour_ramp",
     "configure_pyqtgraph",
     "dock_icon_files",
     "style_sheet",

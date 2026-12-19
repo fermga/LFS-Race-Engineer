@@ -63,7 +63,8 @@ print(round(float(longitudinal), 3), round(float(lateral), 3))  # 5.0 0.0
 | `sectors` | sector times and the theoretical best |
 | `lap_averages` | which laps count for a mean |
 | `damper_histogram` | the damper-speed histogram |
-| `track_map` | `TrackMap`, `LapTrace`: the path of a lap, for maps and cursors |
+| `track_map` | `TrackMap`, `LapTrace`: the path of a lap, for maps and cursors; `line_paint`, `LinePaint`: a lap as a line painted by a datum (time gained, speed, pedals, tyres); `TrackAxis`: the middle of the road, to place marks beside it |
+| `corners` | `corners_of`, `corner_at`: the corners of a track, numbered from the finish line (one list for the map, the charts and the tables) |
 | `channels`, `channel_interpretations`, `i18n_es` | the channel registry: label, unit, group and help of every column, in English and Spanish |
 | `catalog` | listing the captures of a folder without reading them |
 | `lap_cache` | the size-limited cache of enriched laps on disk |

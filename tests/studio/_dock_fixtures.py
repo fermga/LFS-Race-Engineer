@@ -17,6 +17,7 @@ from tests.track_scenes import (  # noqa: F401  (re-exported for the dock tests)
     SyntheticTrack,
     make_lap,
     make_track,
+    make_track_from,
     ring_mesh_bytes,
     write_knw,
     write_mesh,
