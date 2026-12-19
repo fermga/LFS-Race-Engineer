@@ -495,6 +495,12 @@ Conviene saber:
   frenada, el giro máximo de la dirección, las dos barras
   estabilizadoras, el bloqueo al acelerar de un diferencial de discos y
   la relación final.
+- La caja de cambios se juzga con el propio motor. LFS dice, en cada
+  momento, el par máximo que puede dar el motor a las vueltas a las que
+  gira; con eso la página calcula cuánta de la potencia máxima del motor
+  dejan disponible las marchas mientras vas a fondo, y si otra relación
+  final dejaría más. Dice la cifra haya o no algo que cambiar: cuando
+  ninguna otra relación final dejaría más, ahí no hay tiempo que ganar.
 - Las reglas son sencillas y sus umbrales se fijaron con pocos coches (un
   turismo de tracción delantera y un monoplaza): toma lo que dice como
   el consejo de alguien que ha mirado tus vueltas, no como un veredicto.

@@ -463,6 +463,13 @@ Good to know:
 - It can move seven settings: brake strength, brake balance, maximum
   steering lock, the two anti-roll bars, the power locking of a
   clutch-pack differential and the final drive ratio.
+- The gearbox is judged from the engine itself. LFS says, at every
+  moment, the most torque the engine can give at the revs it is turning;
+  from that the page works out how much of the engine's peak power the
+  gears keep on tap while you are flat out, and whether another final
+  drive would keep more. It says the figure whether or not there is
+  anything to change: when no other final drive would keep more, there
+  is no time to find there.
 - The rules are simple and their thresholds were set on few cars (a
   front-wheel-drive road car and a single-seater): take what it says as
   advice from somebody who has looked at your laps, not as a verdict.

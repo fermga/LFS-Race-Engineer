@@ -75,9 +75,17 @@ Found and measured in the first sessions against a running LFS (0.8D).
   the brakes, sliding against the time in the corners, wheelspin against
   the time on the throttle), so a short lap and a long one are read
   alike, and what depends on the car (the steering lock, the
-  differential of each axle) comes from the set-up file. New modules
-  `telemetry.setup_file` (reads and writes `.set` files) and
-  `telemetry.setup_advice`.
+  differential of each axle) comes from the set-up file. The gearbox is
+  judged from the physics LFS reports: the power curve of the engine is
+  gathered from the laps (the most torque it can give at its revs, sent
+  with every sample), the overall ratio of each gear is measured, and
+  the page says how much of the engine's peak power the gears keep on
+  tap at full throttle and whether another final drive would keep more;
+  the final drive it proposes is the one the curve asks for. Checked
+  with the LFS AI as a test driver: a final drive 12 % longer left the
+  power on tap where it was (97.7 %) and the lap time too (74.3 s
+  against 74.4 s). New modules `telemetry.setup_file` (reads and writes
+  `.set` files), `telemetry.gearing` and `telemetry.setup_advice`.
 - **A reference lap you fix.** Right-click a lap in the Captures panel,
   *Use as the reference lap*: from then on that lap goes in front of
   whatever is selected of the same car and track, selected or not, and

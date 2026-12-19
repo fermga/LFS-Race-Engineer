@@ -37,9 +37,11 @@ from lfs_telemetry.studio.widgets.setup_page import (
 )
 from lfs_telemetry.telemetry import LapTelemetry
 from lfs_telemetry.telemetry import setup_advice as sa
+from lfs_telemetry.telemetry.gearing import review_gearing
 from lfs_telemetry.telemetry.lap import LapFacts
 from lfs_telemetry.telemetry.setup_file import read_setup
 from tests.studio._live_fixtures import dispose
+from tests.telemetry.test_gearing import engine_lap
 from tests.test_setup_advice import G, N, _lap, _on, _progressive, _switch
 from tests.test_setup_file import build_setup
 
@@ -231,6 +233,37 @@ def test_laps_without_wheel_data_are_said_to_be_so(made):
     )
     laps.give(harsh("1.csv"), harsh("2.csv"), harsh("3.csv"))
     assert page.warning_text() == ""
+
+
+def geared(name: str, scale: float) -> LapTelemetry:
+    """A lap that says what its engine and its gears do (see the tests of the gearing)."""
+    made = engine_lap(scale, name=name)
+    made.__dict__["facts"] = lap(name).facts
+    return made
+
+
+def test_the_page_says_what_the_gears_make_of_the_engine_changed_or_not(made):
+    page, laps, _signals = made
+    long = [geared(f"{n}.csv", 0.85) for n in range(3)]
+    laps.give(*long)
+    review = review_gearing(long)
+    said = tr(
+        "Gearbox: at full throttle the gears keep {pct:.1f} % of the engine's peak power on tap."
+    ).format(pct=review.power_pct)
+    assert page.gearing_text() == said, "there is something to change: the entry says the rest"
+    (card,) = page.cards()
+    assert card.advice.symptom.key == sa.GEARS_TOO_LONG
+    assert f"{review.best_power_pct:.1f} %" in dict(card.lines())[tr("What the laps show")]
+
+    right = [geared(f"{n}.csv", 0.85 * review.best_scale) for n in range(3)]
+    laps.give(*right)
+    assert page.cards() == []
+    assert page.gearing_text().endswith(
+        tr("No other final drive would keep more: there is no time there.")
+    )
+    # Laps that do not carry the engine say nothing of the gears.
+    laps.give(harsh("1.csv"), harsh("2.csv"), harsh("3.csv"))
+    assert page.gearing_text() == ""
 
 
 def test_the_page_waits_until_it_is_on_screen(qapp):
@@ -577,8 +610,8 @@ _SYMPTOMS = (
     sa.OVERSTEER,
     sa.ONE_WHEEL_SPIN,
     sa.HARSH_THROTTLE,
-    sa.ON_THE_LIMITER,
-    sa.SHORT_OF_REVS,
+    sa.GEARS_TOO_SHORT,
+    sa.GEARS_TOO_LONG,
 )
 
 
@@ -621,7 +654,7 @@ def test_the_two_ways_of_a_setting_do_not_read_the_same(qapp):
         return expected_text(advice), cost_text(advice)
 
     assert texts(sa.FRONT_LOCKS_FIRST) != texts(sa.REAR_LOCKS_FIRST)
-    assert texts(sa.ON_THE_LIMITER) != texts(sa.SHORT_OF_REVS)
+    assert texts(sa.GEARS_TOO_SHORT) != texts(sa.GEARS_TOO_LONG)
 
 
 def test_the_cost_of_more_locking_is_that_of_the_axle_that_has_it(qapp):

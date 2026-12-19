@@ -12,7 +12,9 @@ import pytest
 from lfs_telemetry.telemetry import LapTelemetry
 from lfs_telemetry.telemetry import setup_advice as sa
 from lfs_telemetry.telemetry.calibrate import CarSpec
+from lfs_telemetry.telemetry.gearing import review_gearing
 from lfs_telemetry.telemetry.setup_file import parse_setup, with_values
+from tests.telemetry.test_gearing import engine_lap
 from tests.test_setup_file import build_setup
 
 G = 9.80665
@@ -170,21 +172,37 @@ def test_a_wheel_that_spins_alone_asks_for_more_differential_lock():
     assert told.symptom.key == sa.HARSH_THROTTLE and told.symptom.driver and told.change is None
 
 
-def test_an_engine_on_its_limiter_in_top_gear_asks_for_a_longer_final_drive():
-    gear = np.where(np.arange(N) < 500, 3.0, 5.0)
-    rpm = np.where(np.arange(N) < 500, 6000.0, 7000.0)
-    rpm[800:850] = 7950.0  # five seconds flat against the limiter in fifth
+def test_gears_that_waste_the_engine_move_the_final_drive_by_what_the_power_curve_asks():
     setup = parse_setup(build_setup())  # final drive 3.889
+    review = review_gearing([engine_lap(0.85)])
+    (shorter,) = sa.advise([engine_lap(0.85)], setup)
+    assert shorter.symptom.key == sa.GEARS_TOO_LONG and not shorter.symptom.driver
+    assert shorter.symptom.figures["final_scale"] == pytest.approx(review.best_scale)
+    assert shorter.symptom.figures["power_best_pct"] > shorter.symptom.figures["power_pct"]
+    change = shorter.change
+    assert (change.parameter, change.direction) == (sa.FINAL_DRIVE, 1)
+    assert change.target == pytest.approx(3.889 * review.best_scale, abs=0.006)
+    assert sa.apply_change(setup, change).final_drive == pytest.approx(change.target, abs=1e-3)
 
-    (longer,) = sa.advise([_lap(rpm=rpm, gear_lfs=gear)], setup)
-    assert longer.symptom.key == sa.ON_THE_LIMITER
-    assert longer.change.parameter == sa.FINAL_DRIVE and longer.change.direction == -1
-    assert longer.change.target == pytest.approx(3.889 * 0.97, abs=1e-3)
+    # A top gear that sits at the limit of the engine: a longer one.
+    (longer,) = sa.advise([engine_lap(1.12, top_ms=30.0, held_at_limit_s=10.0)], setup)
+    assert longer.symptom.key == sa.GEARS_TOO_SHORT
+    assert longer.change.direction == -1 and longer.change.target < 3.889
 
-    # Top gear that never comes near the revs of the others: too long.
-    rpm = np.where(np.arange(N) < 500, 7900.0, 6200.0)
-    (shorter,) = sa.advise([_lap(rpm=rpm, gear_lfs=gear)], setup)
-    assert shorter.symptom.key == sa.SHORT_OF_REVS and shorter.change.direction == 1
+    # Gears that already keep the engine on tap are left alone.
+    best = engine_lap(0.85 * review.best_scale)
+    assert sa.advise([best], setup) == []
+    # Without the set-up: the way and the size.
+    (blind,) = sa.advise([engine_lap(0.85)])
+    assert blind.change.target is None
+    assert blind.change.step == pytest.approx(review.best_scale - 1.0)
+
+
+def test_a_final_drive_past_what_the_file_holds_is_a_direction_only():
+    setup = with_values(parse_setup(build_setup()), final_drive=7.4)
+    (advice,) = sa.advise([engine_lap(0.85)], setup)
+    assert advice.symptom.key == sa.GEARS_TOO_LONG
+    assert advice.change.current == pytest.approx(7.4, abs=1e-3) and advice.change.target is None
 
 
 def test_a_symptom_counts_only_if_most_laps_show_it():
@@ -198,40 +216,45 @@ def test_a_symptom_counts_only_if_most_laps_show_it():
 
 def test_everything_the_laps_show_is_advised_what_unsettles_the_car_most_first():
     # One reading of the whole lap for one set-up: no aim leaves a symptom out.
-    gear = np.full(N, 5.0)
-    rpm = np.full(N, 7000.0)
-    rpm[800:850] = 7950.0
-    steer = np.zeros(N)
+    base = engine_lap(0.85)
+    n = len(base.enriched)
+    steer = np.zeros(n)
     steer[300:500] = math.radians(6.0)
-    busy = _lap(
-        brake=_progressive((100, 200)),
-        wheel_RR_lockup=_on((110, 190)),  # the rear locks for all the braking
+
+    def lap_with(**channels) -> LapTelemetry:
+        lap = engine_lap(0.85)
+        lap._enriched_cache = lap._enriched_cache.assign(**channels)
+        return lap
+
+    def on(first: int, stop: int) -> np.ndarray:
+        flag = np.zeros(n)
+        flag[first:stop] = 1.0
+        return flag
+
+    brake = np.zeros(n)
+    brake[260:300] = 0.7  # the braking at the end of the first run
+    busy = lap_with(
+        brake=brake,
+        wheel_RR_lockup=on(260, 300),  # the rear locks for all the braking
         input_steer=steer,
-        accel_lat_mps2=_on((300, 500)) * 0.9 * G,
-        slip_angle_balance_rad=np.full(N, math.radians(9.0)),  # far past neutral
-        rpm=rpm,
-        gear_lfs=gear,
+        accel_lat_mps2=on(300, 500) * 0.9 * G,
+        slip_angle_balance_rad=np.full(n, math.radians(9.0)),  # far past neutral
     )
     advice = sa.advise([busy])
     assert [a.symptom.key for a in advice] == [
         sa.REAR_LOCKS_FIRST,
         sa.UNDERSTEER,
-        sa.ON_THE_LIMITER,
+        sa.GEARS_TOO_LONG,
     ]
-    assert [a.symptom.severity for a in advice] == [1.0, 1.0, 1.0]
     assert [a.change.parameter for a in advice] == [
         sa.BRAKE_BALANCE,
         sa.FRONT_ANTI_ROLL,
         sa.FINAL_DRIVE,
     ]
+    assert advice[0].symptom.severity == advice[1].symptom.severity == 1.0
     # Less far past its threshold comes later, whatever it is.
-    mild = _lap(
-        brake=_progressive((100, 200)),
-        wheel_RR_lockup=_on((150, 160)),  # a tenth of the braking
-        rpm=rpm,
-        gear_lfs=gear,
-    )
-    assert [a.symptom.key for a in sa.advise([mild])] == [sa.ON_THE_LIMITER, sa.REAR_LOCKS_FIRST]
+    mild = lap_with(brake=brake, wheel_RR_lockup=on(262, 267))  # an eighth of the braking
+    assert [a.symptom.key for a in sa.advise([mild])] == [sa.GEARS_TOO_LONG, sa.REAR_LOCKS_FIRST]
 
 
 # ---------------------------------------------------------------------------

@@ -51,6 +51,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 
+from .gearing import review_gearing
 from .lap import LapTelemetry
 from .lap_kpis import CORNERING_MIN_G, FRONT, PEDAL_FULL, PEDAL_ON, REAR
 from .setup_file import CarSetup, with_values
@@ -66,8 +67,8 @@ UNDERSTEER = "understeer"
 OVERSTEER = "oversteer"
 ONE_WHEEL_SPIN = "one_wheel_spin"
 HARSH_THROTTLE = "harsh_throttle"
-ON_THE_LIMITER = "on_the_limiter"
-SHORT_OF_REVS = "short_of_revs"
+GEARS_TOO_SHORT = "gears_too_short"
+GEARS_TOO_LONG = "gears_too_long"
 
 # --- what can be changed ----------------------------------------------------
 BRAKE_STRENGTH = "brake_strength"
@@ -90,8 +91,8 @@ _ORDER = (
     UNDERSTEER,
     ONE_WHEEL_SPIN,
     HARSH_THROTTLE,
-    ON_THE_LIMITER,
-    SHORT_OF_REVS,
+    GEARS_TOO_SHORT,
+    GEARS_TOO_LONG,
 )
 
 # --- thresholds ----------------------------------------------------------------
@@ -128,13 +129,11 @@ SPIN_MIN_SHARE = 0.04
 SPIN_MIN_S = 0.5
 #: One wheel spins "alone" when it spins this many times longer than its pair.
 SPIN_RATIO = 2.0
-#: Revs from which the engine is on its limiter, as a share of the highest of the lap.
-LIMITER_SHARE = 0.99
-#: Share of the lap on the limiter in top gear from which the gearing is too short.
-LIMITER_MIN_SHARE = 0.01
-LIMITER_MIN_S = 0.5
-#: Top-gear revs under this share of the highest of the lap: the gearing is too long.
-SHORT_OF_REVS_SHARE = 0.88
+#: Points of the engine's peak power another final drive must put on tap
+#: at full throttle, and how far from the one fitted it must be, for the
+#: gearing to be worth changing (see :mod:`.gearing`).
+GEARING_MIN_GAIN_PCT = 0.5
+GEARING_MIN_STEP = 0.01
 #: Share of the laps that must show a symptom for it to count.
 MOST_LAPS = 0.6
 
@@ -387,29 +386,34 @@ def lap_symptoms(
             found[ONE_WHEEL_SPIN] = figures
 
     # --- gearing ---------------------------------------------------------------
-    rpm, gear = _column(frame, "rpm"), _column(frame, "gear_lfs")
-    if rpm is not None and gear is not None and np.isfinite(rpm).any() and np.isfinite(gear).any():
-        highest = float(np.nanmax(rpm))
-        top = gear == np.nanmax(gear)
-        if highest > 0.0 and top.any():
-            limited = float(seconds[top & (rpm >= LIMITER_SHARE * highest)].sum())
-            top_revs = float(np.nanmax(rpm[top]))
-            figures = {
-                "limiter_s": limited,
-                "limiter_pct": _pct(limited, total),
-                "top_gear_rpm": top_revs,
-                "max_rpm": highest,
-            }
-            if _enough(limited, total, LIMITER_MIN_SHARE, LIMITER_MIN_S):
-                found[ON_THE_LIMITER] = figures
-            elif top_revs < SHORT_OF_REVS_SHARE * highest:
-                found[SHORT_OF_REVS] = figures
+    # From the power curve the engine reported over the lap: how much of its
+    # peak the gears keep on tap at full throttle, and whether another final
+    # drive would keep more.
+    gearing = review_gearing([lap])
+    if (
+        gearing is not None
+        and gearing.gain_pct >= GEARING_MIN_GAIN_PCT
+        and abs(gearing.best_scale - 1.0) >= GEARING_MIN_STEP
+    ):
+        figures = {
+            "power_pct": gearing.power_pct,
+            "power_best_pct": gearing.best_power_pct,
+            "gain_pct": gearing.gain_pct,
+            "final_scale": gearing.best_scale,
+            "top_gear_rpm": gearing.top_gear_rpm,
+            "peak_power_rpm": gearing.peak_power_rpm,
+            "max_rpm": gearing.limit_rpm,
+        }
+        found[GEARS_TOO_LONG if gearing.best_scale > 1.0 else GEARS_TOO_SHORT] = figures
     return found
 
 
 # ---------------------------------------------------------------------------
 # From the laps to the advice
 # ---------------------------------------------------------------------------
+
+#: The final drive ratios a set-up file can hold.
+FINAL_DRIVE_RANGE = (0.5, 7.5)
 
 _DRIVER_SYMPTOMS = frozenset({HARSH_BRAKING, STEERING_PAST_GRIP, HARSH_THROTTLE})
 
@@ -424,8 +428,8 @@ _MEASURE: dict[str, tuple[tuple[str, float], ...]] = {
     OVERSTEER: (("balance_deg", BALANCE_MIN_DEG), ("rear_slide_pct", 100.0 * SLIDE_MIN_SHARE)),
     ONE_WHEEL_SPIN: (("spin_pct", 100.0 * SPIN_MIN_SHARE),),
     HARSH_THROTTLE: (("spin_pct", 100.0 * SPIN_MIN_SHARE),),
-    ON_THE_LIMITER: (("limiter_pct", 100.0 * LIMITER_MIN_SHARE),),
-    SHORT_OF_REVS: (),
+    GEARS_TOO_SHORT: (("gain_pct", GEARING_MIN_GAIN_PCT),),
+    GEARS_TOO_LONG: (("gain_pct", GEARING_MIN_GAIN_PCT),),
 }
 
 
@@ -499,12 +503,16 @@ def change_for(symptom: Symptom, setup: CarSetup | None) -> Change | None:
             return Change(DIFF_POWER_LOCK, 1, None, None, "%", 10.0, axle)
         now = float(diff.diff_power_lock_pct)
         return Change(DIFF_POWER_LOCK, 1, now, min(100.0, now + 10.0), "%", 10.0, axle)
-    if key in (ON_THE_LIMITER, SHORT_OF_REVS):
-        # A lower ratio is a longer gear: less revs at the same speed.
-        direction = -1 if key == ON_THE_LIMITER else 1
+    if key in (GEARS_TOO_SHORT, GEARS_TOO_LONG):
+        # A higher ratio is a shorter gear: more revs at the same speed. The
+        # step is the one the power curve asks for, not a fixed one.
+        scale = symptom.figures.get("final_scale", 1.03 if key == GEARS_TOO_LONG else 0.97)
+        direction = 1 if scale > 1.0 else -1
         now = setup.final_drive if setup else None
-        target = _stepped(now, 0.03 * direction)
-        return Change(FINAL_DRIVE, direction, now, target, "", 0.03)
+        target = None if now is None else round(now * scale, 2)
+        if target is not None and not FINAL_DRIVE_RANGE[0] <= target <= FINAL_DRIVE_RANGE[1]:
+            target = None  # past what the garage holds: the gears themselves would have to move
+        return Change(FINAL_DRIVE, direction, now, target, "", abs(scale - 1.0))
     return None  # HARSH_THROTTLE: the set-up cannot press the pedal more gently
 
 
@@ -553,14 +561,14 @@ __all__ = [
     "FINAL_DRIVE",
     "FRONT_ANTI_ROLL",
     "FRONT_LOCKS_FIRST",
+    "GEARS_TOO_LONG",
+    "GEARS_TOO_SHORT",
     "HARSH_BRAKING",
     "HARSH_THROTTLE",
     "ONE_WHEEL_SPIN",
-    "ON_THE_LIMITER",
     "OVERSTEER",
     "REAR_ANTI_ROLL",
     "REAR_LOCKS_FIRST",
-    "SHORT_OF_REVS",
     "STEERING_LOCK",
     "STEERING_PAST_GRIP",
     "UNDERSTEER",

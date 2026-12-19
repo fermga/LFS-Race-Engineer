@@ -50,6 +50,7 @@ from PySide6.QtWidgets import (
 from ...lfs_paths import settings as app_settings
 from ...telemetry import LapTelemetry
 from ...telemetry import setup_advice as sa
+from ...telemetry.gearing import review_gearing
 from ...telemetry.setup_file import CarSetup, SetupError, read_setup, write_setup
 from ...user_dirs import setups_dir
 from ..i18n import tr
@@ -158,8 +159,11 @@ _NO_FIGURES = dict.fromkeys(
         "balance_deg",
         "spin_left_s",
         "spin_right_s",
-        "limiter_s",
+        "power_pct",
+        "power_best_pct",
+        "final_pct",
         "top_gear_rpm",
+        "peak_power_rpm",
         "max_rpm",
     ),
     0.0,
@@ -209,16 +213,22 @@ def evidence_text(symptom: sa.Symptom) -> str:
             "spins {spin_pct:.0f} % of the time on it ({spin_left_s:.1f} s a lap the left "
             "one, {spin_right_s:.1f} s the right one)."
         ),
-        sa.ON_THE_LIMITER: tr(
-            "The engine is on its limiter in top gear {limiter_pct:.1f} % of the lap "
-            "({limiter_s:.1f} s)."
+        sa.GEARS_TOO_SHORT: tr(
+            "At full throttle the gears keep {power_pct:.1f} % of the engine's peak power on "
+            "tap; a final drive {final_pct:.0f} % longer would keep {power_best_pct:.1f} %. "
+            "Top gear runs to {top_gear_rpm:.0f} rpm, and the engine goes no further than "
+            "{max_rpm:.0f}."
         ),
-        sa.SHORT_OF_REVS: tr(
-            "In top gear the engine only reaches {top_gear_rpm:.0f} rpm of the "
-            "{max_rpm:.0f} it revs to."
+        sa.GEARS_TOO_LONG: tr(
+            "At full throttle the gears keep {power_pct:.1f} % of the engine's peak power on "
+            "tap; a final drive {final_pct:.0f} % shorter would keep {power_best_pct:.1f} %. "
+            "Top gear only reaches {top_gear_rpm:.0f} rpm, and the power peaks at "
+            "{peak_power_rpm:.0f}."
         ),
     }
-    return templates[symptom.key].format(**{**_NO_FIGURES, **symptom.figures})
+    figures = {**_NO_FIGURES, **symptom.figures}
+    figures["final_pct"] = 100.0 * abs(symptom.figures.get("final_scale", 1.0) - 1.0)
+    return templates[symptom.key].format(**figures)
 
 
 def expected_text(advice: sa.Advice) -> str:
@@ -247,7 +257,10 @@ def expected_text(advice: sa.Advice) -> str:
     if change.parameter == sa.DIFF_POWER_LOCK:
         return tr("Both driven wheels pull out of the corner: the inside one stops spinning alone.")
     if more:
-        return tr("The engine reaches its power in top gear: better acceleration everywhere.")
+        return tr(
+            "The engine works nearer its peak in every gear: better acceleration out of "
+            "every corner, and a top gear that gets to its power."
+        )
     return tr("Top gear no longer runs out before the braking point: more top speed.")
 
 
@@ -504,6 +517,14 @@ class SetupPage(QWidget):
         self._laps_lbl = QLabel("", self)
         self._laps_lbl.setStyleSheet(f"color: {SECONDARY_TEXT_COLOR};")
         outer.addWidget(self._laps_lbl)
+        # What the gears make of the engine over these laps: said whether or
+        # not there is anything to change, so that a driver sees what that
+        # part of the set-up is worth.
+        self._gearing_lbl = QLabel("", self)
+        self._gearing_lbl.setWordWrap(True)
+        self._gearing_lbl.setStyleSheet(f"color: {SECONDARY_TEXT_COLOR};")
+        self._gearing_lbl.hide()
+        outer.addWidget(self._gearing_lbl)
         self._warning = QLabel("", self)
         self._warning.setWordWrap(True)
         self._warning.setStyleSheet(f"color: {KPI_LEVEL_COLORS['warn']};")
@@ -565,6 +586,10 @@ class SetupPage(QWidget):
 
     def warning_text(self) -> str:
         return "" if self._warning.isHidden() else self._warning.text()
+
+    def gearing_text(self) -> str:
+        """What is said of the gears over these laps ("" when the laps do not say)."""
+        return "" if self._gearing_lbl.isHidden() else self._gearing_lbl.text()
 
     def message_text(self) -> str:
         """The text shown in place of the advice, when there is none."""
@@ -759,6 +784,7 @@ class SetupPage(QWidget):
         self._take_car(str(laps[0].facts.car or "") if laps else "")
         car = self._car
         self._warning.hide()
+        self._gearing_lbl.hide()
         if not laps:
             self._laps_lbl.setText("")
             self._say(
@@ -781,6 +807,16 @@ class SetupPage(QWidget):
                 count=self._left_out
             )
         self._laps_lbl.setText(said)
+        gearing = review_gearing(laps)
+        if gearing is not None:
+            text = tr(
+                "Gearbox: at full throttle the gears keep {pct:.1f} % of the engine's peak "
+                "power on tap."
+            ).format(pct=gearing.power_pct)
+            if gearing.gain_pct < sa.GEARING_MIN_GAIN_PCT:
+                text += " " + tr("No other final drive would keep more: there is no time there.")
+            self._gearing_lbl.setText(text)
+            self._gearing_lbl.show()
         warnings = []
         if len(laps) < MIN_LAPS:
             warnings.append(
