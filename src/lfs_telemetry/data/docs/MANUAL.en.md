@@ -520,7 +520,7 @@ the module, a line on what it shows, a percentage and a round arrow.
 
 | Module | What it shows |
 | --- | --- |
-| **Delta bar** | the time you are gaining or losing against your best lap of this capture, at this point of the track: the number in seconds (`−0.35`, `+1.20`) over a bar that grows from its centre mark, to the left in green while you gain and to the right in red while you lose. The ends of the bar are its full scale; an arrowhead at an end means the difference is larger than that |
+| **Delta bar** | the time you are gaining or losing against your best lap of this capture, at this point of the track: the number in seconds (`−0.4`, `+1.2`) over a bar that grows from its centre mark, to the left in green while you gain and to the right in red while you lose. The ends of the bar are its full scale; an arrowhead at an end means the difference is larger than that |
 | **Speed delta** | the same bar for speed: how many km/h faster (green, to the right) or slower (red, to the left) you are now than on your best lap at this point |
 | **Session info** | the kind of session, your position and lap, the current, last and best lap, the delta, the gaps ahead and behind, and the standings: a row per car with its lap, its last lap (its best lap outside a race), the gap to the leader, the interval to the car ahead and its pit stops. Your row is in bold on a lighter band |
 | **Gap ahead**, **Gap behind** | the seconds to the car ahead of you and to the car behind you in the standings, with its position and the distance in metres |

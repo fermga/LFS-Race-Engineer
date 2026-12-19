@@ -559,7 +559,7 @@ flecha circular.
 
 | Módulo | Qué muestra |
 | --- | --- |
-| **Barra de delta** | el tiempo que ganas o pierdes respecto a tu mejor vuelta de esta captura, en este punto de la pista: el número en segundos (`−0.35`, `+1.20`) sobre una barra que crece desde su marca central, hacia la izquierda en verde mientras ganas y hacia la derecha en rojo mientras pierdes. Los extremos de la barra son su fondo de escala; una punta de flecha en un extremo indica que la diferencia es mayor |
+| **Barra de delta** | el tiempo que ganas o pierdes respecto a tu mejor vuelta de esta captura, en este punto de la pista: el número en segundos (`−0.4`, `+1.2`) sobre una barra que crece desde su marca central, hacia la izquierda en verde mientras ganas y hacia la derecha en rojo mientras pierdes. Los extremos de la barra son su fondo de escala; una punta de flecha en un extremo indica que la diferencia es mayor |
 | **Delta de velocidad** | la misma barra para la velocidad: cuántos km/h más rápido (verde, hacia la derecha) o más lento (rojo, hacia la izquierda) vas ahora que en tu mejor vuelta en este punto |
 | **Información de sesión** | el tipo de sesión, tu posición y tu vuelta, la vuelta actual, la última y la mejor, el delta, las diferencias con el de delante y el de detrás, y la clasificación: una fila por coche con su vuelta, su última vuelta (la mejor, fuera de carrera), la diferencia con el líder, el intervalo con el coche que lo precede y sus paradas en boxes. Tu fila va en negrita sobre una franja más clara |
 | **Diferencia delante**, **Diferencia detrás** | los segundos hasta el coche que va delante de ti y hasta el que va detrás en la clasificación, con su posición y la distancia en metros |

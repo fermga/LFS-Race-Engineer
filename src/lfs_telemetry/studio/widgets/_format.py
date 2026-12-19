@@ -11,8 +11,8 @@ overlay modules and the race dashboard show the same snapshot, so every
 quantity has one function here and both call it. What they agree on:
 
 * speed in km/h without decimals; a difference of speed with its sign;
-* the delta to the best lap in seconds with two decimals and always a
-  sign, ``+0.35`` or ``−0.35`` (a real minus sign, as wide as the plus,
+* the delta to the best lap in seconds with one decimal and always a
+  sign, ``+0.4`` or ``−0.4`` (a real minus sign, as wide as the plus,
   so the digits do not move when the sign changes);
 * a gap to another car with one decimal under ten seconds and none from
   there on; in metres without decimals;
@@ -35,6 +35,7 @@ import math
 from typing import SupportsFloat, TypeGuard
 
 __all__ = [
+    "DELTA_DECIMALS",
     "EMDASH",
     "FUEL_LAPS_CRITICAL",
     "FUEL_LAPS_LOW",
@@ -273,22 +274,27 @@ def format_speed_delta_kmh(kmh: object, digits: int = 0, fallback: str = NO_VALU
     return _signed(v, digits)
 
 
+#: Decimals of a delta to the best lap. One: the hundredths of a live delta
+#: change at every repaint and cannot be read at speed; a tenth can.
+DELTA_DECIMALS = 1
+
+
 def format_delta_ms(ms: object, fallback: str = NO_VALUE) -> str:
-    """Time against the best lap, from milliseconds: ``+0.35`` / ``−0.35``."""
+    """Time against the best lap, from milliseconds: ``+0.4`` / ``−0.4``."""
     v = _as_float(ms)
     if v is None:
         return fallback
-    return _signed(v / 1000.0, 2)
+    return _signed(v / 1000.0, DELTA_DECIMALS)
 
 
 def delta_gain(ms: object) -> bool | None:
     """Is a delta to the best lap a gain (negative: ahead of it)?
 
-    ``None`` without a delta, and for one that is shown as ``+0.00``: the
+    ``None`` without a delta, and for one that is shown as ``+0.0``: the
     colour of a delta goes by the number that is read, in every view.
     """
     v = _as_float(ms)
-    if v is None or round(v / 1000.0, 2) == 0.0:
+    if v is None or round(v / 1000.0, DELTA_DECIMALS) == 0.0:
         return None
     return v < 0.0
 

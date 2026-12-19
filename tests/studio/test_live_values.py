@@ -169,17 +169,18 @@ def test_the_fuel_window_and_the_dashboard_show_the_margin(source, dashboard):
 @pytest.mark.parametrize(
     ("ms", "text", "gain"),
     [
-        (-350, "\u22120.35", True),  # ahead of the best lap: a real minus sign
-        (1200, "+1.20", False),
-        (2749, "+2.75", False),  # the real snapshot
-        (12_400, "+12.40", False),
-        (0, "+0.00", None),
-        (-4, "+0.00", None),  # reads as no difference: no minus, and no colour
-        (4, "+0.00", None),
+        (-350, "\u22120.3", True),  # ahead of the best lap: a real minus sign
+        (-360, "\u22120.4", True),
+        (1200, "+1.2", False),
+        (2749, "+2.7", False),  # the real snapshot
+        (12_400, "+12.4", False),
+        (0, "+0.0", None),
+        (-40, "+0.0", None),  # reads as no difference: no minus, and no colour
+        (40, "+0.0", None),
         (None, fmt.NO_VALUE, None),
     ],
 )
-def test_delta_has_two_decimals_and_always_a_sign(ms, text, gain):
+def test_delta_has_one_decimal_and_always_a_sign(ms, text, gain):
     assert fmt.format_delta_ms(ms) == text
     assert fmt.delta_gain(ms) is gain
 
@@ -322,7 +323,7 @@ def test_times_and_fuel_read_the_same_in_both(source, dashboard):
     assert _tile(dashboard._w_current) == view.current == "0:23.298"
     assert _tile(dashboard._w_last) == view.last == "1:46.582"
     assert _tile(dashboard._w_best) == view.best == "1:46.582"
-    assert _tile(dashboard._w_delta) == view.delta == "+2.75"
+    assert _tile(dashboard._w_delta) == view.delta == "+2.7"
 
     fuel = show(lm.FuelPctWindow(source))
     laps = show(lm.FuelLapsRemainingWindow(source))
