@@ -114,6 +114,11 @@ def test_the_race_panel_uses_the_colours_of_the_overlay():
     assert QColor(dock._GOOD) == theme.OVERLAY_GOOD
     assert QColor(dock._WARN) == theme.OVERLAY_CAUTION
     assert QColor(dock._BAD) == theme.OVERLAY_BAD
+    # Fuel: yellow when low, red when critical, and no colour while it is
+    # fine, as in the fuel windows (the panel used to show it in green).
+    assert dock._level_colour(fmt.LEVEL_OK) == dock._level_colour(None) == dock._NEUTRAL
+    assert dock._level_colour(fmt.LEVEL_LOW) == dock._WARN
+    assert dock._level_colour(fmt.LEVEL_CRITICAL) == dock._BAD
 
 
 # ---------------------------------------------------------------------------

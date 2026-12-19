@@ -99,14 +99,16 @@ def _fmt_gap(seconds: object, metres: float | None) -> str:
 
 
 def _level_colour(level: str | None) -> str:
-    """Dashboard colour of a ``_format`` fuel level."""
-    if level is None:
-        return _NEUTRAL
+    """Dashboard colour of a ``_format`` fuel level: as in the overlay.
+
+    Yellow when it is low and red when it is critical; a level that is
+    fine is not news, and has no colour.
+    """
     if level == LEVEL_CRITICAL:
         return _BAD
     if level == LEVEL_LOW:
         return _WARN
-    return _GOOD
+    return _NEUTRAL
 
 
 class _BigValue(QFrame):
