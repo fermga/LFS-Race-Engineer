@@ -24,6 +24,13 @@ So every channel has a :class:`Display`:
 range comes from the bulk of the samples (the 0.5th to 99.5th
 percentile), not from the single highest one.
 
+A figure that has one value per lap (a lap time, the time lost in a
+sector) is a series of a handful of values, and those percentiles keep
+every one of them: one lap with a pit stop or a spin, seconds off the
+others, would flatten the tenths that are read. Such a rule has a fence:
+a value far beyond the quartiles of the rest is left off the axis (it is
+for the view to show it at the edge), never one within the least span.
+
 Nothing here knows Qt: the charts of Studio, the reports and any other
 view ask this module, so that a channel looks the same wherever it is
 drawn.
@@ -73,6 +80,10 @@ class Display:
     min_span: float = 0.0
     #: Channels with the same key share one scale ("" for none).
     share: str = ""
+    #: For a series of a few values (one per lap): a value further than this
+    #: many interquartile ranges from the quartiles of them all does not
+    #: stretch the axis. 0: every value counts.
+    fence: float = 0.0
 
     def shown(self, values: Any) -> np.ndarray:
         """``values`` (stored unit) in the unit shown."""
@@ -83,6 +94,11 @@ class Display:
 
 
 _WHEEL = re.compile(r"(?<![A-Za-z])(RL|RR|FL|FR)(?![A-Za-z])")
+
+# Tukey's "far out": three interquartile ranges beyond the quartiles.
+_LAP_FENCE = 3.0
+# A fence needs quartiles: at least this many values.
+_FENCE_MIN_VALUES = 5
 
 _PERCENT = Display("%", 100.0, fixed=(0.0, 100.0))
 _KMH = Display("km/h", 3.6, from_zero=True, min_span=50.0)
@@ -188,6 +204,27 @@ _BY_FAMILY: dict[str, Display] = {
     "ctx_view_last_split1_ms": Display("s", 0.001),
     "ctx_view_last_split2_ms": Display("s", 0.001),
     "ctx_view_last_split3_ms": Display("s", 0.001),
+    # --- one figure per lap (the stint table) ------------------------------
+    # A lap time is read in its tenths: its axis never starts at zero, and
+    # two laps a tenth apart are not drawn as a cliff.
+    "lap_time_s": Display("s", min_span=2.0, fence=_LAP_FENCE),
+    # Time lost to the best sector: zero is the best, so zero is on the axis.
+    "sector_time_lost_s": Display("s", from_zero=True, min_span=0.5, fence=_LAP_FENCE),
+    # What is left in the tank is read against an empty one; what a lap
+    # used (about 1 %) needs a scale of its own.
+    "fuel_pct_end": Display("%", from_zero=True, min_span=10.0),
+    "fuel_pct_used": Display("%", from_zero=True, min_span=1.0),
+    "tyre_temp_end_c_*": Display("°C", min_span=20.0, share="lap_tyre_temp"),
+    "vert_load_max_n_*": Display("kN", 0.001, from_zero=True, min_span=4.0, share="lap_load"),
+    # 1.0 is the whole friction circle: half a unit of axis around the laps.
+    "friction_use_p95_*": Display("", min_span=0.5, share="lap_friction_use"),
+    "grip_idx_*": Display("%", fixed=(0.0, 100.0), share="lap_grip"),
+    "damper_speed_rms_mps_*": Display(
+        "mm/s", 1000.0, from_zero=True, min_span=50.0, share="lap_damper_speed"
+    ),
+    # --- damper histogram --------------------------------------------------
+    # Share of the samples in one speed bin.
+    "damper_speed_share_pct": Display("%", from_zero=True, min_span=2.0),
 }
 
 # For what has no entry above: by the unit of the registry.
@@ -263,6 +300,20 @@ def _ceil(value: float, step: float) -> float:
     return math.ceil(value / step - 1e-9) * step
 
 
+def _within_fence(data: np.ndarray, rule: Display) -> np.ndarray:
+    """``data`` without the values far beyond the quartiles of them all.
+
+    Far is ``rule.fence`` interquartile ranges, and never less than the
+    least span of the axis: what an axis of that span would show anyway
+    is not an outlier, however alike the other values are.
+    """
+    if data.size < _FENCE_MIN_VALUES:
+        return data
+    first, third = np.percentile(data, (25.0, 75.0))
+    reach = max(rule.fence * float(third - first), rule.min_span)
+    return data[(data >= first - reach) & (data <= third + reach)]
+
+
 def axis_range(series: Iterable[tuple[str, Any]]) -> tuple[float, float] | None:
     """The range of an axis that shows ``series``: ``(column, stored values)`` pairs.
 
@@ -270,10 +321,14 @@ def axis_range(series: Iterable[tuple[str, Any]]) -> tuple[float, float] | None:
     column (series that share an axis are of one kind). The limits are
     round numbers, a whole number of steps of the axis. ``None`` when
     there is nothing to show (no series, or no finite sample).
+
+    With a rule that has a fence (one value per lap), the range is that
+    of the values within it, taken together: see :attr:`Display.fence`.
     """
     rule: Display | None = None
     lows: list[float] = []
     highs: list[float] = []
+    pooled: list[np.ndarray] = []
     for column, values in series:
         display = display_for(column)
         if rule is None:
@@ -284,6 +339,9 @@ def axis_range(series: Iterable[tuple[str, Any]]) -> tuple[float, float] | None:
         data = data[np.isfinite(data)]
         if data.size == 0:
             continue
+        if rule.fence > 0.0:
+            pooled.append(np.ravel(data))
+            continue
         low, high = np.percentile(data, ROBUST_PERCENTILES)
         lows.append(float(low))
         highs.append(float(high))
@@ -291,6 +349,10 @@ def axis_range(series: Iterable[tuple[str, Any]]) -> tuple[float, float] | None:
         return None
     if rule.fixed is not None:
         return rule.fixed
+    if pooled:
+        kept = _within_fence(np.concatenate(pooled), rule)
+        lows.append(float(kept.min()))
+        highs.append(float(kept.max()))
     if not lows:
         return None
     low, high = min(lows), max(highs)
