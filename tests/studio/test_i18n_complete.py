@@ -869,7 +869,8 @@ _RETIRED_WORDINGS = {
     r"\bcolapsar\b": "contraer",
     r"\bderrape lateral\b|\bángulo de deslizamiento\b": "deriva",
     r"\bbordillos?\b|\bkerbs?\b": "piano",
-    r"\bsetups?\b": "reglajes",
+    # (not the folder of LFS, ``data\\setups``: that is a name, not a wording)
+    r"(?<![\\/])\bsetups?\b": "reglajes",
     r"\bcamber\b": "caída",
     r"\boffset\b": "desplazamiento",
     r"\bgráficos?\b": "gráfica",

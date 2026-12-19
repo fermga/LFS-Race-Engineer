@@ -1,4 +1,4 @@
-"""The Set-up tab: what the laps show, put into words, and a change saved as a new set-up."""
+"""The Set-up tab: a set-up file in, what the laps show, and one proposed set-up out as a file."""
 
 from __future__ import annotations
 
@@ -6,13 +6,15 @@ import json
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QMimeData, QObject, QUrl, Signal
 
+from lfs_telemetry import user_dirs
 from lfs_telemetry.lfs_paths import settings as app_settings
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
@@ -20,26 +22,25 @@ from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.widgets import setup_page
 from lfs_telemetry.studio.widgets.setup_page import (
     KEY_FILES,
-    KEY_OBJECTIVE,
+    KEY_SAVE_DIR,
     MIN_LAPS,
     SetupPage,
     change_value,
     cost_text,
+    default_save_folder,
     driver_text,
     evidence_text,
     expected_text,
     garage_place,
-    objective_names,
     parameter_name,
-    proposed_name,
-    setup_files,
+    proposed_file_name,
 )
 from lfs_telemetry.telemetry import LapTelemetry
 from lfs_telemetry.telemetry import setup_advice as sa
 from lfs_telemetry.telemetry.lap import LapFacts
 from lfs_telemetry.telemetry.setup_file import read_setup
 from tests.studio._live_fixtures import dispose
-from tests.test_setup_advice import N, _lap, _on, _progressive, _switch
+from tests.test_setup_advice import G, N, _lap, _on, _progressive, _switch
 from tests.test_setup_file import build_setup
 
 
@@ -49,13 +50,11 @@ def qapp():
 
 
 @pytest.fixture(autouse=True)
-def _own_settings(monkeypatch):
-    for key in (KEY_OBJECTIVE, KEY_FILES):
+def _own_settings():
+    for key in (KEY_FILES, KEY_SAVE_DIR):
         app_settings().remove(key)
-    # No LFS folder unless a test gives one: the user's is never looked at.
-    monkeypatch.setattr(setup_page, "lfs_setups_folder", lambda: None)
     yield
-    for key in (KEY_OBJECTIVE, KEY_FILES):
+    for key in (KEY_FILES, KEY_SAVE_DIR):
         app_settings().remove(key)
 
 
@@ -102,6 +101,21 @@ def harsh(name: str = "harsh.csv", **facts) -> LapTelemetry:
     return lap(name, brake=_switch((100, 300)), wheel_FL_lockup=_on((100, 300)), **facts)
 
 
+def wayward(name: str) -> LapTelemetry:
+    """A lap that asks for less brake force and a softer rear bar, and has a pedal to mind."""
+    return lap(
+        name,
+        brake=_switch((100, 300)),
+        wheel_FL_lockup=_on((100, 300)),
+        accel_lat_mps2=_on((400, 600)) * 0.9 * G,
+        slip_angle_balance_rad=np.full(N, -0.06),  # the rear slips more
+        wheel_RL_sliding=_on((450, 500)),
+        throttle=_switch((600, 900)),
+        wheel_FR_wheelspin=_on((600, 660)),
+        wheel_FL_wheelspin=_on((600, 650)),
+    )
+
+
 def clean(name: str = "clean.csv", **facts) -> LapTelemetry:
     return lap(name, brake=_progressive((100, 150)), **facts)
 
@@ -120,7 +134,8 @@ def made(qapp):
 
 @pytest.fixture
 def setup_file(tmp_path: Path) -> Path:
-    path = tmp_path / "setups" / "XFG_race.set"
+    """A set-up file the driver has somewhere (600 Nm of brake, rear bar of 8 kN/m)."""
+    path = tmp_path / "mine" / "XFG_race.set"
     path.parent.mkdir()
     path.write_bytes(build_setup())
     return path
@@ -138,6 +153,7 @@ def test_without_laps_it_asks_for_them(made):
         "Select the laps of a stint in the Captures panel: three or more of the same car and track."
     )
     assert page.laps_text() == "" and page.warning_text() == ""
+    assert page.file_text() == tr("none given") and not page.can_save()
 
 
 def test_what_the_laps_show_becomes_a_card_with_its_figures(made):
@@ -156,24 +172,29 @@ def test_what_the_laps_show_becomes_a_card_with_its_figures(made):
         tr("In the garage of LFS"),
     ]
     texts = dict(card.lines())
-    assert "20.0" in texts[tr("What the laps show")], "the seconds the front wheels were locked"
+    shown = texts[tr("What the laps show")]
+    assert "100 %" in shown and "20.0 s" in shown  # all the braking, 20 s of it
     assert texts[tr("In the garage of LFS")] == garage_place(change)
     assert card.note_text() == driver_text(card.advice.symptom), "it comes from the pedal"
-    assert not card.can_save(), "no set-up file: the value to set is not known"
     assert page.laps_text() == tr("{count} laps · {car} at {track}").format(
         count=3, car="XFG", track="BL1"
     )
     assert page.warning_text() == "" and page.message_text() == ""
 
 
-def test_with_the_set_up_file_the_change_is_a_value(made, setup_file):
+def test_there_is_no_aim_to_choose_everything_the_laps_show_is_on_the_page(made):
     page, laps, _signals = made
-    laps.give(harsh("1.csv"), harsh("2.csv"), harsh("3.csv"))
-    page.choose_setup_file(setup_file)
-    assert page.setup() is not None and page.setup().brake_strength_nm == pytest.approx(600.0)
-    (card,) = page.cards()
-    assert card.title_text() == f"{tr('Brake strength')}: 600 → 510 Nm"
-    assert card.can_save()
+    laps.give(wayward("1.csv"), wayward("2.csv"), wayward("3.csv"))
+    assert [card.advice.symptom.key for card in page.cards()] == [
+        sa.OVERSTEER,
+        sa.HARSH_BRAKING,
+        sa.HARSH_THROTTLE,
+    ]
+    pedal = page.cards()[2]
+    assert pedal.advice.change is None
+    assert pedal.title_text() == tr("In the pedal, not in the set-up")
+    assert [caption for caption, _text in pedal.lines()] == [tr("What the laps show")]
+    assert not pedal.can_include()
 
 
 def test_few_laps_are_a_first_look(made):
@@ -187,43 +208,29 @@ def test_few_laps_are_a_first_look(made):
     assert page.laps_text() == tr("1 lap · {car} at {track}").format(car="XFG", track="BL1")
 
 
-def test_nothing_to_change_says_so_and_names_what_has_something(made):
+def test_laps_with_nothing_to_put_right_say_the_set_up_is_a_sound_base(made, setup_file):
     page, laps, _signals = made
-    laps.give(harsh("1.csv"), harsh("2.csv"), harsh("3.csv"))
-    page.set_objective(sa.TOP_SPEED)
-    assert page.cards() == []
-    names = objective_names()
-    assert page.message_text() == (
-        tr("The laps show nothing to change for this.")
-        + " "
-        + tr("They do have something to say about: {others}.").format(
-            others=", ".join((names[sa.STABILITY], names[sa.BRAKING]))
-        )
-    )
     laps.give(clean("1.csv"), clean("2.csv"), clean("3.csv"))
-    assert page.message_text() == tr("The laps show nothing to change for this.")
+    page.choose_setup_file(setup_file)
+    assert page.cards() == []
+    assert page.message_text() == tr(
+        "The laps show nothing to put right: as far as these rules can read, the set-up is "
+        "a sound base for the way these laps were driven."
+    )
+    assert not page.can_save()
+    assert page.proposal_text() == tr("Nothing to change: the set-up proposed is the one you gave.")
 
 
-def test_what_is_asked_for_decides_the_cards_and_is_remembered(qapp, made):
-    page, laps, signals = made
-    spin = {"throttle": _switch((400, 700)), "wheel_FR_wheelspin": _on((400, 460))}
-    spin["wheel_FL_wheelspin"] = _on((400, 450))
-    laps.give(*(harsh(f"{n}.csv", **spin) for n in range(3)))
-    page.set_objective(sa.BRAKING)
-    assert [card.advice.symptom.key for card in page.cards()] == [sa.HARSH_BRAKING]
-    page.set_objective(sa.TRACTION)
-    (card,) = page.cards()
-    assert card.advice.symptom.key == sa.HARSH_THROTTLE and card.advice.change is None
-    assert card.title_text() == tr("In the pedal, not in the set-up")
-    assert [caption for caption, _text in card.lines()] == [tr("What the laps show")]
-    assert not card.can_save()
-    assert app_settings().value(KEY_OBJECTIVE) == sa.TRACTION
-
-    again = SetupPage(_Laps(), signals)
-    try:
-        assert again.objective() == sa.TRACTION
-    finally:
-        dispose(again)
+def test_laps_without_wheel_data_are_said_to_be_so(made):
+    page, laps, _signals = made
+    laps.give(*(lap(f"{n}.csv", brake=_switch((100, 300))) for n in range(3)))
+    assert page.cards() == []
+    assert page.warning_text() == tr(
+        "These laps say nothing of the tyres (they were recorded without the wheel data "
+        "of OutSim): only the gearing can be read from them."
+    )
+    laps.give(harsh("1.csv"), harsh("2.csv"), harsh("3.csv"))
+    assert page.warning_text() == ""
 
 
 def test_the_page_waits_until_it_is_on_screen(qapp):
@@ -245,9 +252,8 @@ def test_the_page_waits_until_it_is_on_screen(qapp):
 
 def test_the_fixed_reference_lap_is_not_part_of_the_stint(made):
     page, laps, signals = made
-    reference = clean("reference.csv")
     signals.set_reference_lap(Path("reference.csv"), announce=False)
-    laps.give(reference, harsh("1.csv"), harsh("2.csv"), harsh("3.csv"))
+    laps.give(clean("reference.csv"), harsh("1.csv"), harsh("2.csv"), harsh("3.csv"))
     assert [item.source_path.name for item in page.laps()] == ["1.csv", "2.csv", "3.csv"]
     (card,) = page.cards()
     assert (card.advice.symptom.laps, card.advice.symptom.of) == (3, 3)
@@ -274,33 +280,43 @@ def test_only_the_laps_of_the_first_car_and_track_count(made):
 
 
 # ---------------------------------------------------------------------------
-# The set-up files
+# The set-up file the driver gives
 # ---------------------------------------------------------------------------
 
 
-def test_the_set_ups_of_a_car_are_those_its_name_starts(tmp_path: Path):
-    for name in ("XFG_race.set", "xfg_Wet.SET", "XFG_a.set", "XRG_race.set", "XFG_notes.txt"):
-        (tmp_path / name).write_bytes(b"")
-    assert [path.name for path in setup_files("XFG", tmp_path)] == [
-        "XFG_a.set",
-        "XFG_race.set",
-        "xfg_Wet.SET",
-    ]
-    assert setup_files("", tmp_path) == [] and setup_files("XFG", None) == []
-    assert setup_files("XFG", tmp_path / "nowhere") == []
+def test_the_application_looks_for_no_set_up_by_itself():
+    # Nothing in the page knows where the game is: the file is the one given.
+    source = Path(setup_page.__file__).read_text(encoding="utf-8")
+    for name in ("get_lfs_dir", "autodetect", "lfs_exe", "iterdir", "glob("):
+        assert name not in source, name
 
 
-def test_the_page_offers_the_set_ups_of_the_car_and_remembers_the_one_chosen(
-    qapp, made, setup_file, monkeypatch
-):
-    page, laps, signals = made
-    (setup_file.parent / "XFG_wet.set").write_bytes(build_setup())
-    (setup_file.parent / "FBM_race.set").write_bytes(build_setup())
-    monkeypatch.setattr(setup_page, "lfs_setups_folder", lambda: setup_file.parent)
+def test_without_the_file_a_change_is_a_direction_and_nothing_can_be_saved(made):
+    page, laps, _signals = made
     laps.give(harsh("1.csv"), harsh("2.csv"), harsh("3.csv"))
-    assert page.file_names() == [tr("Not a file (directions only)"), "race", "wet"]
-    assert page.setup() is None
+    (card,) = page.cards()
+    assert not card.can_include() and not card.is_included()
+    assert not page.can_save()
+    assert page.proposal_text() == tr(
+        "Give the set-up file of these laps and you get back a file with the set-up proposed."
+    )
 
+
+def test_with_the_file_given_the_change_is_a_value(made, setup_file):
+    page, laps, _signals = made
+    laps.give(harsh("1.csv"), harsh("2.csv"), harsh("3.csv"))
+    page.choose_setup_file(setup_file)
+    assert page.setup_file() == setup_file and page.file_text() == "XFG_race.set"
+    assert page.setup().brake_strength_nm == pytest.approx(600.0)
+    (card,) = page.cards()
+    assert card.title_text() == f"{tr('Brake strength')}: 600 → 510 Nm"
+    assert card.can_include() and card.is_included()
+    assert page.can_save()
+
+
+def test_the_file_given_is_remembered_for_its_car_and_can_be_removed(qapp, made, setup_file):
+    page, laps, signals = made
+    laps.give(harsh("1.csv"), harsh("2.csv"), harsh("3.csv"))
     page.choose_setup_file(setup_file)
     assert json.loads(app_settings().value(KEY_FILES)) == {"XFG": str(setup_file)}
 
@@ -309,12 +325,40 @@ def test_the_page_offers_the_set_ups_of_the_car_and_remembers_the_one_chosen(
     again.show()
     try:
         other.give(harsh("1.csv"))
-        assert again.setup() is not None and again.cards()[0].can_save()
+        assert again.setup_file() == setup_file and again.cards()[0].can_include()
+        other.give(harsh("f.csv", car="FBM"))
+        assert again.setup_file() is None, "the set-up of one car is not that of another"
     finally:
         dispose(again)
 
-    page.choose_setup_file(None)
-    assert page.setup() is None and not page.cards()[0].can_save()
+    page._remove.click()
+    assert page.setup_file() is None and page.setup() is None
+    assert json.loads(app_settings().value(KEY_FILES)) == {}
+    assert not page.cards()[0].can_include()
+
+
+def test_a_file_given_before_any_lap_is_kept_for_the_laps_that_come(made, setup_file):
+    page, laps, _signals = made
+    page.choose_setup_file(setup_file)
+    assert page.setup_file() == setup_file
+    laps.give(harsh("1.csv"), harsh("2.csv"), harsh("3.csv"))
+    assert page.setup_file() == setup_file and page.can_save()
+    assert json.loads(app_settings().value(KEY_FILES)) == {"XFG": str(setup_file)}
+
+
+def test_a_set_up_file_can_be_dropped_on_the_page(made, setup_file, tmp_path: Path):
+    page, laps, _signals = made
+    laps.give(harsh("1.csv"), harsh("2.csv"), harsh("3.csv"))
+
+    def dragged(*paths: Path) -> QMimeData:
+        mime = QMimeData()
+        mime.setUrls([QUrl.fromLocalFile(str(path)) for path in paths])
+        return mime
+
+    assert page._dropped_setup(dragged(setup_file)) == setup_file
+    assert page._dropped_setup(dragged(tmp_path / "lap.csv")) is None
+    assert page._dropped_setup(dragged(setup_file, setup_file)) is None, "one file, not a pile"
+    assert page._dropped_setup(QMimeData()) is None
 
 
 def test_a_file_that_is_not_a_set_up_is_said_and_not_used(made, tmp_path: Path):
@@ -327,48 +371,104 @@ def test_a_file_that_is_not_a_set_up_is_said_and_not_used(made, tmp_path: Path):
     assert page.warning_text().startswith(
         tr("That set-up file cannot be read: {error}").format(error="")
     )
-    assert not page.cards()[0].can_save()
+    assert not page.can_save()
+
+
+def test_a_set_up_named_for_another_car_is_pointed_out(made, tmp_path: Path):
+    page, laps, _signals = made
+    other = tmp_path / "FBM_race.set"
+    other.write_bytes(build_setup())
+    laps.give(harsh("1.csv"), harsh("2.csv"), harsh("3.csv"))
+    page.choose_setup_file(other)
+    assert page.warning_text() == tr(
+        "That set-up file is named for the {other} and the laps are of the {car}: check "
+        "that it is the right one."
+    ).format(other="FBM", car="XFG")
+    # A file with no car in its name says nothing about it.
+    plain = tmp_path / "race.set"
+    plain.write_bytes(build_setup())
+    page.choose_setup_file(plain)
+    assert page.warning_text() == ""
 
 
 # ---------------------------------------------------------------------------
-# Saving a change
+# The set-up proposed
 # ---------------------------------------------------------------------------
 
 
 @pytest.fixture
-def ready(made, setup_file):
-    """A page with one card that can be saved, and the set-up file it comes from."""
+def ready(made, setup_file, tmp_path: Path, monkeypatch):
+    """A page with a set-up given and two changes to make; saving goes where the test says."""
     page, laps, _signals = made
-    laps.give(harsh("1.csv"), harsh("2.csv"), harsh("3.csv"))
+    laps.give(wayward("1.csv"), wayward("2.csv"), wayward("3.csv"))
     page.choose_setup_file(setup_file)
-    (card,) = page.cards()
-    return page, card, setup_file
-
-
-def test_the_change_is_saved_as_a_new_set_up_and_the_old_one_stays(ready, monkeypatch):
-    page, card, source = ready
+    out = tmp_path / "out"
+    out.mkdir()
+    monkeypatch.setattr(user_dirs, "home_override", lambda: tmp_path / "home")
     asked: list[Path] = []
 
     def ask(proposed: Path) -> Path:
         asked.append(proposed)
-        return proposed
+        return out / proposed.name
 
     monkeypatch.setattr(page, "_ask_save_path", ask)
-    saved = page.save_change(card)
-    assert asked == [source.with_name("XFG_RE_brake_510.set")] and saved == asked[0]
-    assert read_setup(saved).brake_strength_nm == pytest.approx(510.0)
-    assert source.read_bytes() == build_setup(), "the set-up it was made from is as it was"
-    assert card.status_text() == tr(
-        "Saved as {name}. In the garage of LFS choose it in the list of set-ups, drive "
-        "the same laps and compare."
-    ).format(name="RE_brake_510")
+    return page, setup_file, out, asked
 
 
-def test_the_button_of_a_card_saves_it(ready, monkeypatch):
-    page, card, source = ready
-    monkeypatch.setattr(page, "_ask_save_path", lambda proposed: proposed)
-    card._save.click()
-    assert source.with_name("XFG_RE_brake_510.set").is_file()
+def test_the_proposed_set_up_is_the_one_given_with_every_change_made(ready):
+    page, source, out, _asked = ready
+    assert [c.parameter for c in page.proposed_changes()] == [sa.REAR_ANTI_ROLL, sa.BRAKE_STRENGTH]
+    assert page.proposal_text() == tr("The proposed set-up: yours with {changes}.").format(
+        changes=f"{tr('Rear anti-roll bar')} 8.0 → 7.2 kN/m; {tr('Brake strength')} 600 → 510 Nm"
+    )
+    saved = page.save_proposal()
+    assert saved == out / "XFG_race_RE.set"
+    proposed, given = read_setup(saved), read_setup(source)
+    assert proposed.brake_strength_nm == pytest.approx(510.0)
+    assert proposed.rear.anti_roll_n_per_m == pytest.approx(7200.0)
+    # Everything else is the set-up given.
+    assert proposed.front.anti_roll_n_per_m == given.front.anti_roll_n_per_m
+    assert proposed.steering_lock_deg == given.steering_lock_deg
+    assert proposed.gears() == given.gears()
+    assert source.read_bytes() == build_setup(), "the file given is as it was"
+    assert page.status_text() == tr(
+        "Saved: {path}. To try it, copy it to data\\setups of your LFS folder, choose it in "
+        "the garage, drive the same laps and compare."
+    ).format(path=saved)
+
+
+def test_it_is_offered_in_the_applications_own_folder_not_beside_the_file_given(ready):
+    page, source, out, asked = ready
+    page.save_proposal()
+    (offered,) = asked
+    assert offered == user_dirs.setups_dir() / "XFG_race_RE.set"
+    assert offered.parent != source.parent
+    # The folder it went to is the one offered next time.
+    assert default_save_folder() == out
+    asked.clear()
+    page.save_proposal()
+    assert asked == [out / "XFG_race_RE.set"]
+
+
+def test_a_change_that_is_unticked_stays_out_of_the_file(ready):
+    page, _source, _out, _asked = ready
+    softer_rear, less_brake, _pedal = page.cards()
+    softer_rear.set_included(False)
+    assert [c.parameter for c in page.proposed_changes()] == [sa.BRAKE_STRENGTH]
+    proposed = read_setup(page.save_proposal())
+    assert proposed.brake_strength_nm == pytest.approx(510.0)
+    assert proposed.rear.anti_roll_n_per_m == pytest.approx(8000.0)
+
+    less_brake.set_included(False)
+    assert not page.can_save() and page.save_proposal() is None
+    assert page.proposal_text() == tr("Nothing is ticked to go into the proposed set-up.")
+    assert page.status_text() == "", "what was said of the file saved before is no longer so"
+
+
+def test_the_button_saves_the_proposal(ready):
+    page, _source, out, _asked = ready
+    page._save.click()
+    assert (out / "XFG_race_RE.set").is_file()
 
 
 @pytest.mark.parametrize(
@@ -380,36 +480,51 @@ def test_the_button_of_a_card_saves_it(ready, monkeypatch):
     ],
 )
 def test_a_name_gets_the_car_and_the_extension_lfs_needs(ready, monkeypatch, typed, written):
-    page, card, source = ready
-    monkeypatch.setattr(page, "_ask_save_path", lambda proposed: source.with_name(typed))
-    assert page.save_change(card) == source.with_name(written)
-    assert source.with_name(written).is_file()
+    page, _source, out, _asked = ready
+    monkeypatch.setattr(page, "_ask_save_path", lambda proposed: out / typed)
+    assert page.save_proposal() == out / written
+    assert (out / written).is_file()
 
 
-def test_a_set_up_that_exists_is_never_written_over(ready, monkeypatch):
-    page, card, source = ready
+def test_a_file_that_exists_is_never_written_over(ready, monkeypatch):
+    page, source, _out, _asked = ready
     monkeypatch.setattr(page, "_ask_save_path", lambda proposed: source)
-    assert page.save_change(card) is None
+    assert page.save_proposal() is None
     assert source.read_bytes() == build_setup()
-    assert card.status_text() == tr(
-        "There is a set-up called {name} already: give this one another name."
-    ).format(name="race")
+    assert page.status_text() == tr(
+        "There is a file called {name} there already: give this one another name."
+    ).format(name="XFG_race.set")
 
 
 def test_cancelling_saves_nothing(ready, monkeypatch):
-    page, card, source = ready
+    page, _source, out, _asked = ready
     monkeypatch.setattr(page, "_ask_save_path", lambda proposed: None)
-    assert page.save_change(card) is None
-    assert sorted(path.name for path in source.parent.iterdir()) == ["XFG_race.set"]
-    assert card.status_text() == ""
+    assert page.save_proposal() is None
+    assert list(out.iterdir()) == [] and page.status_text() == ""
 
 
 def test_a_folder_that_cannot_be_written_is_said(ready, monkeypatch):
-    page, card, source = ready
-    nowhere = source.parent / "missing" / "XFG_x.set"
-    monkeypatch.setattr(page, "_ask_save_path", lambda proposed: nowhere)
-    assert page.save_change(card) is None
-    assert card.status_text().startswith(tr("It could not be saved: {error}").format(error=""))
+    page, _source, out, _asked = ready
+    monkeypatch.setattr(page, "_ask_save_path", lambda proposed: out / "missing" / "XFG_x.set")
+    assert page.save_proposal() is None
+    assert page.status_text().startswith(tr("It could not be saved: {error}").format(error=""))
+
+
+def test_the_name_offered_marks_the_proposal_and_counts_on(qapp):
+    assert proposed_file_name("XFG", Path("XFG_race.set")) == "XFG_race_RE.set"
+    assert proposed_file_name("XFG", Path("XFG_race_RE.set")) == "XFG_race_RE2.set"
+    assert proposed_file_name("XFG", Path("XFG_race_RE2.set")) == "XFG_race_RE3.set"
+    assert proposed_file_name("XFG", Path("my set-up.set")) == "XFG_my set-up_RE.set"
+    assert proposed_file_name("", Path("loose.set")) == "loose_RE.set"
+
+
+def test_the_folder_offered_is_the_applications_until_another_is_used(tmp_path, monkeypatch):
+    monkeypatch.setattr(user_dirs, "home_override", lambda: tmp_path / "home")
+    assert default_save_folder() == tmp_path / "home" / "setups"
+    app_settings().setValue(KEY_SAVE_DIR, str(tmp_path / "gone"))
+    assert default_save_folder() == tmp_path / "home" / "setups", "a folder no longer there"
+    app_settings().setValue(KEY_SAVE_DIR, str(tmp_path))
+    assert default_save_folder() == tmp_path
 
 
 # ---------------------------------------------------------------------------
@@ -467,6 +582,10 @@ _SYMPTOMS = (
 )
 
 
+def test_every_symptom_the_adviser_knows_is_put_into_words():
+    assert set(_SYMPTOMS) == set(sa._ORDER)
+
+
 @pytest.mark.parametrize("key", _SYMPTOMS)
 def test_every_symptom_has_its_sentence_whatever_figures_it_brings(qapp, key):
     bare = evidence_text(sa.Symptom(key, 2, 3, 0.5, {}))
@@ -479,7 +598,7 @@ def test_every_symptom_has_its_sentence_whatever_figures_it_brings(qapp, key):
 def test_every_change_says_where_it_is_what_it_gives_and_what_it_costs(qapp, key):
     symptom = sa.Symptom(key, 3, 3, 0.5, {}, key in sa._DRIVER_SYMPTOMS)
     change = sa.change_for(symptom, None)
-    advice = sa.Advice(symptom, change, 1.0)
+    advice = sa.Advice(symptom, change)
     if change is None:
         assert key == sa.HARSH_THROTTLE
         assert expected_text(advice) == "" and cost_text(advice) == ""
@@ -493,13 +612,12 @@ def test_every_change_says_where_it_is_what_it_gives_and_what_it_costs(qapp, key
         cost_text(advice),
     ):
         assert text and "{" not in text
-    assert proposed_name(change).startswith("RE_")
 
 
 def test_the_two_ways_of_a_setting_do_not_read_the_same(qapp):
     def texts(key: str) -> tuple[str, str]:
         symptom = sa.Symptom(key, 3, 3, 0.5, {})
-        advice = sa.Advice(symptom, sa.change_for(symptom, None), 1.0)
+        advice = sa.Advice(symptom, sa.change_for(symptom, None))
         return expected_text(advice), cost_text(advice)
 
     assert texts(sa.FRONT_LOCKS_FIRST) != texts(sa.REAR_LOCKS_FIRST)
@@ -509,42 +627,11 @@ def test_the_two_ways_of_a_setting_do_not_read_the_same(qapp):
 def test_the_cost_of_more_locking_is_that_of_the_axle_that_has_it(qapp):
     def cost(axle: str) -> str:
         change = sa.Change(sa.DIFF_POWER_LOCK, 1, 30.0, 40.0, "%", 10.0, axle)
-        return cost_text(sa.Advice(sa.Symptom(sa.ONE_WHEEL_SPIN, 3, 3, 0.5, {}), change, 1.0))
+        return cost_text(sa.Advice(sa.Symptom(sa.ONE_WHEEL_SPIN, 3, 3, 0.5, {}), change))
 
     assert cost("front") == tr("More understeer on the power: the front pulls straight on.")
     assert cost("rear") == tr("A sharper slide when the rear lets go on the power.")
     assert len({cost("front"), cost("rear"), cost("")}) == 3
-
-
-def test_laps_without_wheel_data_are_said_to_be_so(made):
-    page, laps, _signals = made
-    bare = [lap(f"{n}.csv", brake=_switch((100, 300))) for n in range(3)]
-    laps.give(*bare)
-    assert page.cards() == []
-    assert page.warning_text() == tr(
-        "These laps say nothing of the tyres (they were recorded without the wheel data "
-        "of OutSim): only the gearing can be read from them."
-    )
-    laps.give(harsh("1.csv"), harsh("2.csv"), harsh("3.csv"))
-    assert page.warning_text() == ""
-
-
-def test_the_figures_of_a_card_are_shares_and_seconds(made):
-    page, laps, _signals = made
-    laps.give(harsh("1.csv"), harsh("2.csv"), harsh("3.csv"))
-    shown = dict(page.cards()[0].lines())[tr("What the laps show")]
-    assert "100 %" in shown and "20.0 s" in shown  # all the braking, 20 s of it
-
-
-def test_the_name_proposed_tells_the_change_in_the_garage(qapp):
-    assert proposed_name(_change(sa.BRAKE_STRENGTH, -1, 604.0, 515.0, "Nm", 0.15)) == (
-        "RE_brake_515"
-    )
-    assert proposed_name(_change(sa.FINAL_DRIVE, -1, 3.889, 3.772, "", 0.03)) == "RE_final_377"
-    assert proposed_name(_change(sa.FRONT_ANTI_ROLL, -1, 12.0, 10.8, "kN/m", 0.1)) == (
-        "RE_fbar_108"
-    )
-    assert proposed_name(_change(sa.DIFF_POWER_LOCK, 1, None, None, "%", 10.0)) == "RE_diff"
 
 
 # ---------------------------------------------------------------------------

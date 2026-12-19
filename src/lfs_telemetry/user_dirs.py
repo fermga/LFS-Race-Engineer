@@ -152,6 +152,18 @@ def default_captures_dir() -> Path:
     return documents_dir() / APP_NAME
 
 
+def setups_dir() -> Path:
+    """Where the set-ups the application proposes are offered to be saved.
+
+    Beside the captures, in the user's documents: never in the folder of
+    the game. Not created here; whoever saves there makes it.
+    """
+    override = home_override()
+    if override is not None:
+        return override / "setups"
+    return documents_dir() / APP_NAME / "setups"
+
+
 # ---------------------------------------------------------------------------
 # Migration from the pre-0.6 layout
 # ---------------------------------------------------------------------------

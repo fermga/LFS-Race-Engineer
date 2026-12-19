@@ -50,30 +50,34 @@ Found and measured in the first sessions against a running LFS (0.8D).
   the track, the flags it is shown and whether it has finished, and the
   laps of the race (`race_laps_total`). Cars that run together are
   pushed apart on the map so that every number can be read.
-- **What to change in the set-up: the Set-up tab.** After the pages that
-  answer a question, one that asks what to change in the set-up. It
-  reads the selected laps for symptoms (a brake pedal used as a switch,
-  an axle that locks before the other, front tyres steered past their
-  grip, understeer or oversteer in the corners, a driven wheel that
-  spins alone, an engine on its limiter or short of revs in top gear),
-  keeps those most of the laps show and proposes one change of the LFS
-  garage for each, ranked by what the driver is after (stability,
-  braking, cornering, traction, top speed). A card gives the change,
-  the figures it was read from, what it should give, what it costs and
-  where the setting is. Symptoms that come from the inputs (a gamepad
-  is all or nothing) are marked as such. With the file of the set-up
-  the laps were driven with, the change is a value (604 → 515 Nm) and
-  can be saved as a new set-up file, a copy with that one value
-  changed; the driver's own file is never written over. The fixed
+- **One set-up to work from: the Set-up tab.** After the pages that
+  answer a question, one that asks what to change in the set-up. The
+  driver gives it the set-up file the laps were driven with (chosen in a
+  dialog or dropped on the page) and gets back one set-up as a new file:
+  the one given, with what the laps show going wrong put right. It is
+  meant as a stable base, one set-up for every corner and straight of
+  the lap, to take further from there; there is no aim to choose. The
+  laps are read for symptoms (a brake pedal used as a switch, an axle
+  that locks before the other, front tyres steered past their grip,
+  understeer or oversteer in the corners, a driven wheel that spins
+  alone, an engine on its limiter or short of revs in top gear), those
+  most of the laps show are kept, and each becomes one change of the LFS
+  garage, what unsettles the car most first, with the figures it was
+  read from, what it should give, what it costs and where the setting
+  is. Symptoms that come from the inputs (a gamepad is all or nothing)
+  are marked as such. A change can be unticked to leave it out. The
+  application reads nothing from the game and writes nothing to it: the
+  proposed set-up is offered in a folder of its own (`setups`, beside
+  the captures) and the file given is never written over. The fixed
   reference lap, starts from the grid and out-laps are not counted.
   Nothing is written for one car or one track: a symptom is a share of
   the part of the lap it belongs to (locked wheels against the time on
   the brakes, sliding against the time in the corners, wheelspin against
   the time on the throttle), so a short lap and a long one are read
   alike, and what depends on the car (the steering lock, the
-  differential of each axle) comes from the set-up file.
-  New modules `telemetry.setup_file` (reads and writes `.set` files)
-  and `telemetry.setup_advice`.
+  differential of each axle) comes from the set-up file. New modules
+  `telemetry.setup_file` (reads and writes `.set` files) and
+  `telemetry.setup_advice`.
 - **A reference lap you fix.** Right-click a lap in the Captures panel,
   *Use as the reference lap*: from then on that lap goes in front of
   whatever is selected of the same car and track, selected or not, and

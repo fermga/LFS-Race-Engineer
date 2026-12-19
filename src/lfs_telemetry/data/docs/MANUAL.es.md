@@ -442,38 +442,42 @@ Una hoja de cálculo abre estos archivos tal cual; en Python,
 ### 5.6. La pestaña Reglajes
 
 Tras las páginas que responden a una pregunta viene **Reglajes**: ¿qué
-cambio en los reglajes? Lee las vueltas que seleccionas y te dice lo que
-muestran la mayoría de ellas (un pedal de freno usado como un
-interruptor, un eje que bloquea antes que el otro, unos neumáticos
-delanteros más girados de lo que pueden agarrar, una rueda motriz que
-patina sola, un motor en el corte en la marcha más larga…) y, para cada
-cosa, un cambio en el garaje de LFS.
+cambio en los reglajes? Le das el archivo de reglajes con el que diste
+las vueltas y te devuelve unos únicos reglajes: los tuyos, con lo que las
+vueltas muestran que va mal corregido. Están pensados como una base
+estable: unos solos reglajes para todas las curvas y rectas de la vuelta,
+desde los que ir más allá según tu pilotaje. La aplicación no lee nada
+del juego ni escribe nada en él: el archivo que lee es el que le das, y
+el que propone va adonde tú digas.
 
-1. Elige lo que buscas: un coche más estable, frenar mejor, más
-   velocidad de paso por curva, más tracción o más velocidad punta. Solo
-   se muestra lo que tiene que ver con ello; si las vueltas no dicen
-   nada sobre eso, la página nombra los objetivos para los que sí tienen
-   algo.
-2. Di con qué reglajes se dieron las vueltas. LFS no lo dice: elige su
-   archivo en la lista (los reglajes de ese coche en `data\setups` de tu
-   carpeta de LFS) o con **Examinar…**. Los reglajes que trae LFS no
-   tienen archivo hasta que los guardas con un nombre en el garaje. Sin
-   archivo el consejo es un sentido y un tamaño («un 15 % menos»); con
-   él, un valor («604 → 515 Nm»).
-3. Lee las tarjetas. Cada una dice qué cambiar, qué muestran las vueltas
-   con sus cifras, qué debería dar el cambio, qué cuesta y dónde está el
-   ajuste en el garaje. Una tarjeta marcada como pilotaje viene de los
-   mandos más que del coche (un mando o un teclado son todo o nada): el
-   cambio hace que el coche los perdone. Una cosa, el acelerador usado
-   como un interruptor, no tiene cambio alguno: está en el pedal.
-4. **Guardar unos reglajes con este cambio…** escribe una copia de tus
-   reglajes con ese único valor cambiado, con un nombre nuevo (el que se
-   propone empieza por `RE_`). Tus reglajes nunca se sobrescriben. En el
-   garaje de LFS, elige los nuevos en la lista.
+1. Selecciona las vueltas de un stint en el panel Capturas: tres vueltas
+   lanzadas completas o más, de un mismo coche y circuito.
+2. Da el archivo de reglajes de esas vueltas con **Elegir el archivo de
+   reglajes…**, o suelta el archivo sobre la página. LFS no dice con qué
+   reglajes se dio una vuelta. Los guarda en `data\setups` de su carpeta,
+   como `COCHE_nombre.set`; los reglajes que trae LFS no tienen archivo
+   hasta que los guardas con un nombre en el garaje. Sin archivo la
+   página sigue diciendo lo que muestran las vueltas, con un sentido y
+   un tamaño para cada cambio («un 15 % menos») en lugar de un valor
+   («604 → 515 Nm»).
+3. Lee lo que muestran las vueltas, primero lo que más descoloca al
+   coche. Cada entrada dice qué cambiar, las cifras de las que sale, qué
+   debería dar el cambio, qué cuesta y dónde está el ajuste en el garaje.
+   Una entrada marcada como pilotaje viene de los mandos más que del
+   coche (un mando o un teclado son todo o nada): el cambio hace que el
+   coche los perdone. Una cosa, el acelerador usado como un interruptor,
+   no tiene cambio alguno: está en el pedal.
+4. **Guardar los reglajes propuestos…** escribe los reglajes que diste
+   con todos los cambios marcados hechos, como un archivo nuevo. La
+   carpeta que se ofrece es la de la propia aplicación (`setups`, junto a
+   tus capturas) y el nombre es el de tu archivo con `_RE` detrás; el
+   archivo que diste nunca se sobrescribe. Desmarca un cambio para
+   dejarlo fuera. Para probar los reglajes, copia el archivo a
+   `data\setups` de tu carpeta de LFS y elígelo en el garaje.
 
-Cambia una sola cosa cada vez: la primera o las dos primeras tarjetas
-son las que hay que probar. Cambia una, da las mismas vueltas y
-compáralas en las demás páginas.
+Después da las mismas vueltas con ellos y vuelve. Lo que quede en la
+página es lo que falta por corregir; cuando las vueltas no muestren nada,
+los reglajes son una base tan buena como estas reglas saben dar.
 
 Conviene saber:
 
@@ -481,18 +485,18 @@ Conviene saber:
   que ves es una primera impresión. Una vuelta desde la parrilla y una
   vuelta de salida no se cuentan cuando hay vueltas lanzadas, y tampoco
   la vuelta fijada como referencia.
-- Puede mover siete ajustes: la fuerza de frenado, el reparto de
-  frenada, el giro máximo de la dirección, las dos barras
-  estabilizadoras, el bloqueo al acelerar de un diferencial de discos y
-  la relación final.
 - Nada en ella está escrito para un coche ni para un circuito. Lo que
   lee son proporciones, no segundos: ruedas bloqueadas frente al tiempo
   de frenada, deslizamiento frente al tiempo en curva, patinaje frente
   al tiempo acelerando. Una vuelta de cuarenta segundos y una de tres
   minutos se leen igual. Lo que depende del coche lo toma del archivo de
   reglajes: el giro de la dirección y el diferencial que tiene cada eje.
+- Puede mover siete ajustes: la fuerza de frenado, el reparto de
+  frenada, el giro máximo de la dirección, las dos barras
+  estabilizadoras, el bloqueo al acelerar de un diferencial de discos y
+  la relación final.
 - Las reglas son sencillas y sus umbrales se fijaron con pocos coches (un
-  turismo de tracción delantera y un monoplaza): toma las tarjetas como
+  turismo de tracción delantera y un monoplaza): toma lo que dice como
   el consejo de alguien que ha mirado tus vueltas, no como un veredicto.
   Los valores propuestos son pasos a partir de los tuyos; la página no
   conoce el rango que permite el garaje para cada coche, y no mira
@@ -1054,7 +1058,9 @@ exportes sus datos desde LFS o lo calibres.
 ## 16. Dónde están tus datos
 
 Tus capturas están en el espacio de trabajo: `Documentos\LFS Race
-Engineer`, salvo que hayas elegido otra carpeta.
+Engineer`, salvo que hayas elegido otra carpeta. Los reglajes que propone
+la pestaña Reglajes se ofrecen en su carpeta `setups`, salvo que los
+guardes en otro sitio.
 
 Todo lo demás que la aplicación guarda para ti está en una sola carpeta,
 `%LOCALAPPDATA%\LFS Race Engineer` (pega ese texto en la barra de

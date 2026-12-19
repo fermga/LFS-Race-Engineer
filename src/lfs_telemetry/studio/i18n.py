@@ -701,149 +701,60 @@ _ES: dict[str, str] = {
     ),
     # --- the Set-up tab (widgets/setup_page.py) ----------------------------
     "Set-up": "Reglajes",
-    "What should I change in the set-up?": "¿Qué cambio en los reglajes?",
     (
-        "What most of the selected laps show, and one change of the garage for each "
-        "thing. Change one thing, drive the same laps and compare."
+        "Top gear no longer runs out before the braking point: more top speed."
+    ): "La marcha más larga ya no se acaba antes de la frenada: más velocidad punta.",
+    "Every gear gets longer: a little less acceleration.": (
+        "Todas las marchas se alargan: algo menos de aceleración."
+    ),
+    (
+        "This comes from the inputs more than from the car: a gamepad or a keyboard is all or "
+        "nothing. The change makes the car forgive them."
     ): (
-        "Lo que muestran la mayoría de las vueltas seleccionadas, y un cambio en el garaje "
-        "para cada cosa. Cambia una sola cosa, da las mismas vueltas y compara."
+        "Esto viene de los mandos más que del coche: un mando o un teclado son todo o nada. El "
+        "cambio hace que el coche los perdone."
     ),
-    "I am after:": "Busco:",
-    "A more stable car": "Un coche más estable",
-    "Better braking": "Frenar mejor",
-    "More speed through the corners": "Más velocidad de paso por curva",
-    "Better traction out of the corners": "Más tracción a la salida de las curvas",
-    "More top speed": "Más velocidad punta",
-    "Set-up the laps were driven with:": "Reglajes con los que se dieron las vueltas:",
-    "Set-up the laps were driven with": "Reglajes con los que se dieron las vueltas",
     (
-        "LFS does not say which set-up a lap was driven with: choose its file. The "
-        "set-ups that come with LFS have no file until you save them under a name in the "
-        "garage."
-    ): (
-        "LFS no dice con qué reglajes se dio una vuelta: elige su archivo. Los reglajes que "
-        "trae LFS no tienen archivo hasta que los guardas con un nombre en el garaje."
-    ),
-    "Not a file (directions only)": "Sin archivo (solo el sentido del cambio)",
-    "LFS set-ups (*.set)": "Reglajes de LFS (*.set)",
-    "That set-up file cannot be read: {error}": "Ese archivo de reglajes no se puede leer: {error}",
-    (
-        "Select the laps of a stint in the Captures panel: three or more of the same car and track."
-    ): (
-        "Selecciona las vueltas de un stint en el panel Capturas: tres o más del mismo "
-        "coche y circuito."
-    ),
-    "1 lap · {car} at {track}": "1 vuelta · {car} en {track}",
-    "{count} laps · {car} at {track}": "{count} vueltas · {car} en {track}",
-    "({count} left out: not whole flying laps)": (
-        "({count} sin contar: no son vueltas lanzadas completas)"
-    ),
-    ("With fewer than {count} laps one odd lap decides: take this as a first look."): (
-        "Con menos de {count} vueltas decide una sola vuelta rara: tómalo como una primera "
-        "impresión."
-    ),
-    "The laps show nothing to change for this.": "Las vueltas no muestran nada que cambiar para esto.",
-    "They do have something to say about: {others}.": "Sí tienen algo que decir sobre: {others}.",
-    (
-        "Choose the file of the set-up the laps were driven with: the change is saved as "
-        "a copy of it."
-    ): (
-        "Elige el archivo de los reglajes con los que se dieron las vueltas: el cambio se "
-        "guarda como una copia suya."
-    ),
-    "This set-up has no such setting to move.": "Estos reglajes no tienen ese ajuste.",
-    "CHANGE THIS FIRST": "CAMBIA ESTO PRIMERO",
-    "LATER, ONE AT A TIME": "DESPUÉS, DE UNO EN UNO",
-    "DRIVING": "PILOTAJE",
-    "in {laps} of {of} laps": "en {laps} de {of} vueltas",
-    "in the only lap": "en la única vuelta",
-    "In the pedal, not in the set-up": "Está en el pedal, no en los reglajes",
-    "What the laps show": "Lo que muestran las vueltas",
-    "What it should give": "Lo que debería dar",
-    "What it costs": "Lo que cuesta",
-    "In the garage of LFS": "En el garaje de LFS",
-    "Save a set-up with this change…": "Guardar unos reglajes con este cambio…",
-    "Save the changed set-up": "Guardar los reglajes cambiados",
-    (
-        "There is a set-up called {name} already: give this one another name."
-    ): "Ya hay unos reglajes llamados {name}: ponles otro nombre a estos.",
-    "It could not be saved: {error}": "No se pudo guardar: {error}",
-    (
-        "Saved as {name}. In the garage of LFS choose it in the list of set-ups, drive "
-        "the same laps and compare."
-    ): (
-        "Guardado como {name}. En el garaje de LFS elígelo en la lista de reglajes, da las "
-        "mismas vueltas y compara."
-    ),
-    # What is changed, and where it is in the garage.
-    "Brake strength": "Fuerza de frenado",
-    "Brake balance (front)": "Reparto de frenada (delante)",
-    "Maximum steering lock": "Giro máximo de la dirección",
-    "Front anti-roll bar": "Barra estabilizadora delantera",
-    "Rear anti-roll bar": "Barra estabilizadora trasera",
-    "Differential locking under power": "Bloqueo del diferencial al acelerar",
-    "Final drive ratio": "Relación final",
-    "Brakes: maximum per wheel": "Frenos: máximo por rueda",
-    "Brakes: brake balance": "Frenos: reparto de frenada",
-    "Steering: maximum lock": "Dirección: giro máximo",
-    "Suspension, front: anti-roll": "Suspensión delantera: estabilizadora",
-    "Suspension, rear: anti-roll": "Suspensión trasera: estabilizadora",
-    (
-        "Final drive: clutch pack differential, power locking"
-    ): "Transmisión: diferencial de discos, bloqueo al acelerar",
-    "Final drive: final drive ratio": "Transmisión: relación final",
-    "{now} → {then}{unit}": "{now} → {then}{unit}",
-    "about {pct} % higher (shorter gears)": "un {pct} % más alta (marchas más cortas)",
-    "about {pct} % lower (longer gears)": "un {pct} % más baja (marchas más largas)",
-    "{points} points towards the front": "{points} puntos hacia delante",
-    "{points} points towards the rear": "{points} puntos hacia atrás",
-    "{points} points more": "{points} puntos más",
-    "{points} points less": "{points} puntos menos",
-    "about {pct} % more": "un {pct} % más",
-    "about {pct} % less": "un {pct} % menos",
-    # What the laps show.
-    (
-        "The brake pedal goes from nothing to everything at once, and the front wheels "
-        "are locked {front_lock_pct:.0f} % of the time on the brakes ({front_lock_s:.1f} s "
-        "a lap; the rear ones {rear_lock_s:.1f} s)."
+        "The brake pedal goes from nothing to everything at once, and the front wheels are "
+        "locked {front_lock_pct:.0f} % of the time on the brakes ({front_lock_s:.1f} s a lap; "
+        "the rear ones {rear_lock_s:.1f} s)."
     ): (
         "El pedal de freno pasa de nada a todo de golpe, y las ruedas delanteras van "
-        "bloqueadas el {front_lock_pct:.0f} % del tiempo de frenada ({front_lock_s:.1f} s "
-        "por vuelta; las traseras {rear_lock_s:.1f} s)."
+        "bloqueadas el {front_lock_pct:.0f} % del tiempo de frenada ({front_lock_s:.1f} s por "
+        "vuelta; las traseras {rear_lock_s:.1f} s)."
     ),
     (
-        "The front wheels lock first: locked {front_lock_pct:.0f} % of the time on the "
-        "brakes ({front_lock_s:.1f} s a lap), against {rear_lock_s:.1f} s of the rear ones."
+        "The front wheels lock first: locked {front_lock_pct:.0f} % of the time on the brakes "
+        "({front_lock_s:.1f} s a lap), against {rear_lock_s:.1f} s of the rear ones."
     ): (
-        "Las ruedas delanteras bloquean antes: bloqueadas el {front_lock_pct:.0f} % del "
-        "tiempo de frenada ({front_lock_s:.1f} s por vuelta), frente a {rear_lock_s:.1f} s "
-        "de las traseras."
+        "Las ruedas delanteras bloquean antes: bloqueadas el {front_lock_pct:.0f} % del tiempo "
+        "de frenada ({front_lock_s:.1f} s por vuelta), frente a {rear_lock_s:.1f} s de las "
+        "traseras."
     ),
     (
-        "The rear wheels lock first: locked {rear_lock_pct:.0f} % of the time on the "
-        "brakes ({rear_lock_s:.1f} s a lap), against {front_lock_s:.1f} s of the front ones."
+        "The rear wheels lock first: locked {rear_lock_pct:.0f} % of the time on the brakes "
+        "({rear_lock_s:.1f} s a lap), against {front_lock_s:.1f} s of the front ones."
     ): (
-        "Las ruedas traseras bloquean antes: bloqueadas el {rear_lock_pct:.0f} % del tiempo "
-        "de frenada ({rear_lock_s:.1f} s por vuelta), frente a {front_lock_s:.1f} s de las "
+        "Las ruedas traseras bloquean antes: bloqueadas el {rear_lock_pct:.0f} % del tiempo de "
+        "frenada ({rear_lock_s:.1f} s por vuelta), frente a {front_lock_s:.1f} s de las "
         "delanteras."
     ),
     (
         "The steering is at its end ({lock_deg:.0f}°) {at_lock_pct:.0f} % of the time in the "
-        "corners, and the front tyres slide {front_slide_pct:.0f} % of it "
-        "({front_slide_s:.1f} s a lap): they are turned further than they can grip."
+        "corners, and the front tyres slide {front_slide_pct:.0f} % of it ({front_slide_s:.1f} "
+        "s a lap): they are turned further than they can grip."
     ): (
         "La dirección va a tope ({lock_deg:.0f}°) el {at_lock_pct:.0f} % del tiempo en curva, "
         "y los neumáticos delanteros deslizan el {front_slide_pct:.0f} % de ese tiempo "
         "({front_slide_s:.1f} s por vuelta): van más girados de lo que pueden agarrar."
     ),
     (
-        "In the corners the front tyres work at {balance_deg:.1f}° more slip than the "
-        "rear ones and slide {front_slide_pct:.0f} % of the time ({front_slide_s:.1f} s a "
-        "lap): the car understeers."
+        "In the corners the front tyres work at {balance_deg:.1f}° more slip than the rear "
+        "ones and slide {front_slide_pct:.0f} % of the time ({front_slide_s:.1f} s a lap): the "
+        "car understeers."
     ): (
-        "En las curvas los neumáticos delanteros trabajan con {balance_deg:.1f}° más de "
-        "deriva que los traseros y deslizan el {front_slide_pct:.0f} % del tiempo "
+        "En las curvas los neumáticos delanteros trabajan con {balance_deg:.1f}° más de deriva "
+        "que los traseros y deslizan el {front_slide_pct:.0f} % del tiempo "
         "({front_slide_s:.1f} s por vuelta): el coche subvira."
     ),
     (
@@ -856,13 +767,12 @@ _ES: dict[str, str] = {
         "sobrevira."
     ),
     (
-        "One driven wheel spins alone out of the corners, {spin_pct:.0f} % of the time on "
-        "the throttle: {spin_left_s:.1f} s a lap the left one, {spin_right_s:.1f} s the "
-        "right one."
+        "One driven wheel spins alone out of the corners, {spin_pct:.0f} % of the time on the "
+        "throttle: {spin_left_s:.1f} s a lap the left one, {spin_right_s:.1f} s the right one."
     ): (
         "Una rueda motriz patina sola a la salida de las curvas, el {spin_pct:.0f} % del "
-        "tiempo acelerando: {spin_left_s:.1f} s por vuelta la izquierda, "
-        "{spin_right_s:.1f} s la derecha."
+        "tiempo acelerando: {spin_left_s:.1f} s por vuelta la izquierda, {spin_right_s:.1f} s "
+        "la derecha."
     ),
     (
         "The throttle goes from nothing to everything at once, and a driven wheel spins "
@@ -870,8 +780,8 @@ _ES: dict[str, str] = {
         "{spin_right_s:.1f} s the right one)."
     ): (
         "El acelerador pasa de nada a todo de golpe, y una rueda motriz patina el "
-        "{spin_pct:.0f} % del tiempo acelerando ({spin_left_s:.1f} s por vuelta la "
-        "izquierda, {spin_right_s:.1f} s la derecha)."
+        "{spin_pct:.0f} % del tiempo acelerando ({spin_left_s:.1f} s por vuelta la izquierda, "
+        "{spin_right_s:.1f} s la derecha)."
     ),
     (
         "The engine is on its limiter in top gear {limiter_pct:.1f} % of the lap "
@@ -881,19 +791,15 @@ _ES: dict[str, str] = {
         "({limiter_s:.1f} s)."
     ),
     (
-        "In top gear the engine only reaches {top_gear_rpm:.0f} rpm of the {max_rpm:.0f} "
-        "it revs to."
+        "In top gear the engine only reaches {top_gear_rpm:.0f} rpm of the {max_rpm:.0f} it "
+        "revs to."
     ): (
         "En la marcha más larga el motor solo llega a {top_gear_rpm:.0f} rpm de las "
         "{max_rpm:.0f} a las que sube."
     ),
-    # What a change should give, and what it costs.
     (
         "With the pedal at full the wheels stay at the edge of locking instead of past it."
     ): "Con el pedal a fondo las ruedas se quedan al borde del bloqueo en vez de pasarlo.",
-    (
-        "The rear wheels stop locking first: the car stays straight under braking."
-    ): "Las traseras dejan de bloquear antes: el coche frena recto.",
     (
         "The front wheels stop locking before the rear ones do their share."
     ): "Las delanteras dejan de bloquear antes de que las traseras hagan su parte.",
@@ -914,30 +820,63 @@ _ES: dict[str, str] = {
         "The engine reaches its power in top gear: better acceleration everywhere."
     ): "El motor llega a su potencia en la marcha más larga: mejor aceleración en todas.",
     (
-        "Top gear no longer runs out before the braking point: more top speed."
-    ): "La marcha más larga ya no se acaba antes de la frenada: más velocidad punta.",
-    (
         "Once you press the pedal part of the way, you will want the strength back."
     ): "Cuando pises el pedal solo en parte, querrás recuperar la fuerza.",
-    "Too far forward and the front locks early: longer stops.": (
-        "Demasiado hacia delante y las delanteras bloquean pronto: frenadas más largas."
-    ),
     (
         "Too far back and the rear locks first: the car turns round under braking."
     ): "Demasiado hacia atrás y bloquean antes las traseras: el coche se cruza al frenar.",
-    ("The tightest corner and catching a slide need lock: do not go under what they ask for."): (
-        "La curva más cerrada y corregir un derrape necesitan giro: no bajes de lo que piden."
-    ),
+    (
+        "The tightest corner and catching a slide need lock: do not go under what they ask for."
+    ): "La curva más cerrada y corregir un derrape necesitan giro: no bajes de lo que piden.",
     "More roll, and a car slower to change direction.": (
         "Más balanceo, y un coche más lento en los cambios de dirección."
     ),
     "Go too far and the car understeers.": "Si te pasas, el coche subvira.",
     (
-        "More understeer on the power with front-wheel drive; a sharper slide with "
-        "rear-wheel drive."
+        "More understeer on the power with front-wheel drive; a sharper slide with rear-wheel "
+        "drive."
     ): (
-        "Más subviraje al acelerar con tracción delantera; un derrape más brusco con "
-        "tracción trasera."
+        "Más subviraje al acelerar con tracción delantera; un derrape más brusco con tracción "
+        "trasera."
+    ),
+    "On a longer straight top gear may run out.": (
+        "En una recta más larga la marcha más larga puede quedarse corta."
+    ),
+    (
+        "Nothing in the garage presses the throttle more gently. A less sensitive trigger (the "
+        "dead zone and the curve of the controller, in the options of LFS) or pressing it part "
+        "of the way out of slow corners is what takes the wheelspin away."
+    ): (
+        "Nada del garaje pisa el acelerador con más suavidad. Un gatillo menos sensible (la "
+        "zona muerta y la curva del mando, en las opciones de LFS) o pisarlo solo en parte a "
+        "la salida de las curvas lentas es lo que quita el patinaje."
+    ),
+    (
+        "Give the set-up file of these laps: the change is made on a copy of it."
+    ): "Da el archivo de reglajes de estas vueltas: el cambio se hace sobre una copia suya.",
+    "This set-up has no such setting to move.": "Estos reglajes no tienen ese ajuste.",
+    "Brake strength": "Fuerza de frenado",
+    "Brake balance (front)": "Reparto de frenada (delante)",
+    "Maximum steering lock": "Giro máximo de la dirección",
+    "Front anti-roll bar": "Barra estabilizadora delantera",
+    "Rear anti-roll bar": "Barra estabilizadora trasera",
+    "Differential locking under power": "Bloqueo del diferencial al acelerar",
+    "Final drive ratio": "Relación final",
+    "Brakes: maximum per wheel": "Frenos: máximo por rueda",
+    "Brakes: brake balance": "Frenos: reparto de frenada",
+    "Steering: maximum lock": "Dirección: giro máximo",
+    "Suspension, front: anti-roll": "Suspensión delantera: estabilizadora",
+    "Suspension, rear: anti-roll": "Suspensión trasera: estabilizadora",
+    "Final drive: clutch pack differential, power locking": (
+        "Transmisión: diferencial de discos, bloqueo al acelerar"
+    ),
+    "Final drive: final drive ratio": "Transmisión: relación final",
+    "about {pct} % less": "un {pct} % menos",
+    (
+        "The rear wheels stop locking first: the car stays straight under braking."
+    ): "Las traseras dejan de bloquear antes: el coche frena recto.",
+    "Too far forward and the front locks early: longer stops.": (
+        "Demasiado hacia delante y las delanteras bloquean pronto: frenadas más largas."
     ),
     "More understeer on the power: the front pulls straight on.": (
         "Más subviraje al acelerar: el tren delantero tira recto."
@@ -945,35 +884,120 @@ _ES: dict[str, str] = {
     "A sharper slide when the rear lets go on the power.": (
         "Un derrape más brusco cuando la trasera se va al acelerar."
     ),
+    "In the pedal, not in the set-up": "Está en el pedal, no en los reglajes",
+    "What should I change in the set-up?": "¿Qué cambio en los reglajes?",
     (
-        "These laps say nothing of the tyres (they were recorded without the wheel data "
-        "of OutSim): only the gearing can be read from them."
+        "Give it the set-up file of the selected laps. It tells what most of them show, over "
+        "the whole lap, and gives you back one set-up: yours with that put right. It is meant "
+        "as a stable base, to take further from there to your own driving. It reads nothing "
+        "from the game and writes nothing to it."
     ): (
-        "Estas vueltas no dicen nada de los neumáticos (se grabaron sin los datos de ruedas "
-        "de OutSim): de ellas solo se puede leer el desarrollo."
+        "Dale el archivo de reglajes de las vueltas seleccionadas. Te dice lo que muestran la "
+        "mayoría de ellas, en la vuelta entera, y te devuelve unos únicos reglajes: los tuyos "
+        "con eso corregido. Están pensados como una base estable, para ir más allá desde ahí "
+        "según tu pilotaje. No lee nada del juego ni escribe nada en él."
     ),
-    "On a longer straight top gear may run out.": (
-        "En una recta más larga la marcha más larga puede quedarse corta."
+    "Choose the set-up file…": "Elegir el archivo de reglajes…",
+    (
+        "LFS does not say which set-up a lap was driven with: give its file (you can also drop "
+        "it on this page). LFS keeps them in data\\setups of its folder, as CAR_name.set; the "
+        "set-ups that come with LFS have no file until you save them under a name in the "
+        "garage. The application only reads the file you give it."
+    ): (
+        "LFS no dice con qué reglajes se dio una vuelta: da su archivo (también puedes "
+        "soltarlo sobre esta página). LFS los guarda en data\\setups de su carpeta, como "
+        "COCHE_nombre.set; los reglajes que trae LFS no tienen archivo hasta que los guardas "
+        "con un nombre en el garaje. La aplicación solo lee el archivo que le das."
     ),
-    "Every gear gets longer: a little less acceleration.": (
-        "Todas las marchas se alargan: algo menos de aceleración."
+    "Remove": "Quitar",
+    "Save the proposed set-up…": "Guardar los reglajes propuestos…",
+    "Set-up file of these laps": "Archivo de reglajes de estas vueltas",
+    "LFS set-ups (*.set)": "Reglajes de LFS (*.set)",
+    "WHAT THE LAPS SHOW, WHAT UNSETTLES THE CAR MOST FIRST": (
+        "LO QUE MUESTRAN LAS VUELTAS, PRIMERO LO QUE MÁS DESCOLOCA AL COCHE"
+    ),
+    ("Give the set-up file of these laps and you get back a file with the set-up proposed."): (
+        "Da el archivo de reglajes de estas vueltas y recibirás un archivo con los reglajes "
+        "propuestos."
+    ),
+    "Save the proposed set-up": "Guardar los reglajes propuestos",
+    "{now} → {then}{unit}": "{now} → {then}{unit}",
+    "about {pct} % lower (longer gears)": "un {pct} % más baja (marchas más largas)",
+    "{points} points towards the rear": "{points} puntos hacia atrás",
+    "{points} points less": "{points} puntos menos",
+    "about {pct} % more": "un {pct} % más",
+    "in the only lap": "en la única vuelta",
+    "What the laps show": "Lo que muestran las vueltas",
+    "Put this change in the proposed set-up": "Incluir este cambio en los reglajes propuestos",
+    "Set-up of these laps:": "Reglajes de estas vueltas:",
+    "none given": "sin indicar",
+    (
+        "Select the laps of a stint in the Captures panel: three or more of the same car and track."
+    ): (
+        "Selecciona las vueltas de un stint en el panel Capturas: tres o más del mismo coche y "
+        "circuito."
     ),
     (
-        "Nothing in the garage presses the throttle more gently. A less sensitive trigger "
-        "(the dead zone and the curve of the controller, in the options of LFS) or "
-        "pressing it part of the way out of slow corners is what takes the wheelspin away."
+        "These laps say nothing of the tyres (they were recorded without the wheel data of "
+        "OutSim): only the gearing can be read from them."
     ): (
-        "Nada del garaje pisa el acelerador con más suavidad. Un gatillo menos sensible (la "
-        "zona muerta y la curva del mando, en las opciones de LFS) o pisarlo solo en parte "
-        "a la salida de las curvas lentas es lo que quita el patinaje."
+        "Estas vueltas no dicen nada de los neumáticos (se grabaron sin los datos de ruedas de "
+        "OutSim): de ellas solo se puede leer el desarrollo."
     ),
     (
-        "This comes from the inputs more than from the car: a gamepad or a keyboard is "
-        "all or nothing. The change makes the car forgive them."
+        "The laps show nothing to put right: as far as these rules can read, the set-up is a "
+        "sound base for the way these laps were driven."
     ): (
-        "Esto viene de los mandos más que del coche: un mando o un teclado son todo o nada. "
-        "El cambio hace que el coche los perdone."
+        "Las vueltas no muestran nada que corregir: hasta donde leen estas reglas, los "
+        "reglajes son una buena base para como se dieron estas vueltas."
     ),
+    "Nothing to change: the set-up proposed is the one you gave.": (
+        "Nada que cambiar: los reglajes propuestos son los que diste."
+    ),
+    "Nothing is ticked to go into the proposed set-up.": (
+        "No hay nada marcado para entrar en los reglajes propuestos."
+    ),
+    "about {pct} % higher (shorter gears)": "un {pct} % más alta (marchas más cortas)",
+    "{points} points towards the front": "{points} puntos hacia delante",
+    "{points} points more": "{points} puntos más",
+    "DRIVING": "PILOTAJE",
+    "What it should give": "Lo que debería dar",
+    "What it costs": "Lo que cuesta",
+    "In the garage of LFS": "En el garaje de LFS",
+    "1 lap · {car} at {track}": "1 vuelta · {car} en {track}",
+    "{count} laps · {car} at {track}": "{count} vueltas · {car} en {track}",
+    (
+        "Saved: {path}. To try it, copy it to data\\setups of your LFS folder, choose it in "
+        "the garage, drive the same laps and compare."
+    ): (
+        "Guardado: {path}. Para probarlo, cópialo a data\\setups de tu carpeta de LFS, elígelo "
+        "en el garaje, da las mismas vueltas y compara."
+    ),
+    "in {laps} of {of} laps": "en {laps} de {of} vueltas",
+    "That set-up file cannot be read: {error}": (
+        "Ese archivo de reglajes no se puede leer: {error}"
+    ),
+    "({count} left out: not whole flying laps)": (
+        "({count} sin contar: no son vueltas lanzadas completas)"
+    ),
+    ("With fewer than {count} laps one odd lap decides: take this as a first look."): (
+        "Con menos de {count} vueltas decide una sola vuelta rara: tómalo como una primera "
+        "impresión."
+    ),
+    (
+        "That set-up file is named for the {other} and the laps are of the {car}: check that "
+        "it is the right one."
+    ): (
+        "Ese archivo de reglajes lleva el nombre del {other} y las vueltas son del {car}: "
+        "comprueba que es el correcto."
+    ),
+    "The proposed set-up: yours with {changes}.": (
+        "Los reglajes propuestos: los tuyos con {changes}."
+    ),
+    (
+        "There is a file called {name} there already: give this one another name."
+    ): "Ya hay ahí un archivo llamado {name}: ponle otro nombre a este.",
+    "It could not be saved: {error}": "No se pudo guardar: {error}",
     # --- the Observer tab and the page it serves (widgets/observer_tab.py) ---
     "Observer": "Observador",
     (

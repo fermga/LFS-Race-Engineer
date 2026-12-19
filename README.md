@@ -73,7 +73,7 @@ can move, float or hide.
 | Tab | What it shows |
 | --- | --- |
 | Telemetry | Workbooks: pages of charts you arrange yourself. A workbook has worksheets, a worksheet a column of cards, and a card is a graph of up to eight channels, a bar chart or an XY scatter (the G-G diagram, for example). Seven templates are built in; your own workbooks are saved as files. With two or more laps a row shows the time gained or lost against the reference lap. |
-| Set-up | What to change in the set-up, from the laps you select: what most of them show (an axle that locks first, front tyres steered past their grip, a wheel that spins alone, an engine on its limiter), one change of the LFS garage for each with its figures, what it should give and what it costs, ranked by what you are after. It tells what comes from the inputs from what comes from the car, and can save the change as a new set-up file. |
+| Set-up | Give it the set-up file your laps were driven with and it gives you back one set-up, a stable base to work from: yours with what the laps show going wrong put right (an axle that locks first, front tyres steered past their grip, a wheel that spins alone, an engine on its limiter). Every change comes with the figures it was read from, what it should give and what it costs, and what comes from the inputs is told from what comes from the car. It reads nothing from the game and writes nothing to it. |
 | Dampers | A histogram of damper speed per wheel, with the share of time in low- and high-speed bump and rebound. A second lap is drawn over the first. |
 | Sectors | Sector times of the selected laps and the theoretical best (the sum of the best sectors). Sectors are the splits LFS reported, or three equal parts without them. |
 | Stint | Lap by lap: lap time, fuel, tyre temperature, peak wheel load, friction use, grip index and damper work, with a summary of the stint. |
@@ -360,6 +360,11 @@ Engineer` until you choose another one with *File → Open Workspace…*.
 Each capture started from Studio gets a folder of its own,
 `<stem>_<date>-<time>`, with the session file, the lap files and the
 live data of the overlay.
+
+**The set-ups the Set-up tab proposes** are offered in `Documents\LFS
+Race Engineer\setups`, unless you save them somewhere else. The
+application never looks for set-ups in the folder of LFS nor writes
+there: you give it the file, and you put the proposed one in the game.
 
 **Everything the application remembers about you** is in one folder,
 `%LOCALAPPDATA%\LFS Race Engineer`:

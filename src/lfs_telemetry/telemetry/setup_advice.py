@@ -6,7 +6,10 @@ that spins on the way out, an engine on its limiter before the braking
 point. Each symptom is a measurement (seconds, degrees, shares of the
 lap), taken lap by lap and kept only if most of the laps show it. A rule
 turns a symptom into one change of the set-up, in the units of the LFS
-garage, with what it should give and what it costs.
+garage, with what it should give and what it costs. All the changes
+together are one set-up for the whole lap: a stable base, the set-up
+given with what the laps show going wrong put right, for the driver to
+take further to his own driving.
 
 Two things keep the advice honest:
 
@@ -75,47 +78,21 @@ REAR_ANTI_ROLL = "rear_anti_roll"
 DIFF_POWER_LOCK = "diff_power_lock"
 FINAL_DRIVE = "final_drive"
 
-# --- what the driver wants ---------------------------------------------------
-STABILITY = "stability"
-BRAKING = "braking"
-CORNERING = "cornering"
-TRACTION = "traction"
-TOP_SPEED = "top_speed"
-OBJECTIVES = (STABILITY, BRAKING, CORNERING, TRACTION, TOP_SPEED)
-
-#: How much each symptom weighs for each objective (0: not its business).
-_WEIGHTS: dict[str, dict[str, float]] = {
-    STABILITY: {
-        HARSH_BRAKING: 1.0,
-        REAR_LOCKS_FIRST: 1.0,
-        OVERSTEER: 1.0,
-        STEERING_PAST_GRIP: 0.8,
-        FRONT_LOCKS_FIRST: 0.6,
-        HARSH_THROTTLE: 0.6,
-        ONE_WHEEL_SPIN: 0.4,
-        UNDERSTEER: 0.3,
-    },
-    BRAKING: {
-        HARSH_BRAKING: 1.0,
-        FRONT_LOCKS_FIRST: 1.0,
-        REAR_LOCKS_FIRST: 1.0,
-    },
-    CORNERING: {
-        UNDERSTEER: 1.0,
-        OVERSTEER: 1.0,
-        STEERING_PAST_GRIP: 1.0,
-        ONE_WHEEL_SPIN: 0.4,
-    },
-    TRACTION: {
-        ONE_WHEEL_SPIN: 1.0,
-        HARSH_THROTTLE: 1.0,
-        OVERSTEER: 0.4,
-    },
-    TOP_SPEED: {
-        ON_THE_LIMITER: 1.0,
-        SHORT_OF_REVS: 1.0,
-    },
-}
+#: What unsettles a car most, first: the order of two symptoms as far past
+#: their thresholds as each other. The set-up proposed is meant as a stable
+#: base, so what makes the car turn round comes before what makes it slow.
+_ORDER = (
+    REAR_LOCKS_FIRST,
+    OVERSTEER,
+    HARSH_BRAKING,
+    STEERING_PAST_GRIP,
+    FRONT_LOCKS_FIRST,
+    UNDERSTEER,
+    ONE_WHEEL_SPIN,
+    HARSH_THROTTLE,
+    ON_THE_LIMITER,
+    SHORT_OF_REVS,
+)
 
 # --- thresholds ----------------------------------------------------------------
 # A symptom needs a share of the part of the lap it belongs to (so that the
@@ -205,8 +182,6 @@ class Advice:
     symptom: Symptom
     #: ``None``: nothing in the set-up will do it; it is for the driver.
     change: Change | None
-    #: How much it matters for the objective asked for (0 to 1).
-    weight: float
 
 
 # ---------------------------------------------------------------------------
@@ -483,7 +458,7 @@ def symptoms(laps: Sequence[LapTelemetry], setup: CarSetup | None = None) -> lis
                 key in _DRIVER_SYMPTOMS,
             )
         )
-    return sorted(out, key=lambda s: s.severity, reverse=True)
+    return sorted(out, key=lambda s: (-s.severity, _ORDER.index(s.key)))
 
 
 def _stepped(current: float | None, share: float) -> float | None:
@@ -533,34 +508,14 @@ def change_for(symptom: Symptom, setup: CarSetup | None) -> Change | None:
     return None  # HARSH_THROTTLE: the set-up cannot press the pedal more gently
 
 
-def rank(
-    found: Sequence[Symptom], setup: CarSetup | None = None, objective: str = STABILITY
-) -> list[Advice]:
-    """The advice for ``objective`` from symptoms already read, the most useful first.
+def advise(laps: Sequence[LapTelemetry], setup: CarSetup | None = None) -> list[Advice]:
+    """Everything the laps ask of the set-up, what unsettles the car most first.
 
-    Only what bears on the objective is returned. With ``setup`` the
-    changes say from what to what; without it, which way and by how much.
+    One reading of the whole lap, for one set-up: there is no aim to
+    choose. With ``setup`` the changes say from what to what; without it,
+    which way and by how much.
     """
-    if objective not in _WEIGHTS:
-        raise ValueError(f"unknown objective {objective!r}: one of {OBJECTIVES}")
-    weights = _WEIGHTS[objective]
-    advice = [
-        Advice(symptom, change_for(symptom, setup), weights[symptom.key])
-        for symptom in found
-        if weights.get(symptom.key, 0.0) > 0.0
-    ]
-    return sorted(advice, key=lambda a: a.weight * (0.5 + 0.5 * a.symptom.severity), reverse=True)
-
-
-def advise(
-    laps: Sequence[LapTelemetry],
-    setup: CarSetup | None = None,
-    objective: str = STABILITY,
-) -> list[Advice]:
-    """What to change for ``objective``, the most useful first (see :func:`rank`)."""
-    if objective not in _WEIGHTS:
-        raise ValueError(f"unknown objective {objective!r}: one of {OBJECTIVES}")
-    return rank(symptoms(laps, setup), setup, objective)
+    return [Advice(found, change_for(found, setup)) for found in symptoms(laps, setup)]
 
 
 def apply_change(setup: CarSetup, change: Change) -> CarSetup:
@@ -594,26 +549,20 @@ def apply_change(setup: CarSetup, change: Change) -> CarSetup:
 __all__ = [
     "BRAKE_BALANCE",
     "BRAKE_STRENGTH",
-    "BRAKING",
-    "CORNERING",
     "DIFF_POWER_LOCK",
     "FINAL_DRIVE",
     "FRONT_ANTI_ROLL",
     "FRONT_LOCKS_FIRST",
     "HARSH_BRAKING",
     "HARSH_THROTTLE",
-    "OBJECTIVES",
     "ONE_WHEEL_SPIN",
     "ON_THE_LIMITER",
     "OVERSTEER",
     "REAR_ANTI_ROLL",
     "REAR_LOCKS_FIRST",
     "SHORT_OF_REVS",
-    "STABILITY",
     "STEERING_LOCK",
     "STEERING_PAST_GRIP",
-    "TOP_SPEED",
-    "TRACTION",
     "UNDERSTEER",
     "Advice",
     "Change",
@@ -623,6 +572,5 @@ __all__ = [
     "change_for",
     "has_wheel_data",
     "lap_symptoms",
-    "rank",
     "symptoms",
 ]

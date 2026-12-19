@@ -46,6 +46,10 @@ _.eventFilter  # method. Qt override or handler (or an argument of one)
 _.columnCount  # method. Qt override or handler (or an argument of one)
 _.headerData  # method. Qt override or handler (or an argument of one)
 
+# studio/widgets/setup_page.py
+_.dragEnterEvent  # method. Qt override or handler (or an argument of one)
+_.dropEvent  # method. Qt override or handler (or an argument of one)
+
 # studio/widgets/live_modules/_base.py
 _.mousePressEvent  # method. Qt override or handler (or an argument of one)
 _.mouseMoveEvent  # method. Qt override or handler (or an argument of one)
@@ -528,8 +532,11 @@ _.title_text  # method. inspection hook. Read by: tests (test_setup_page.py)
 _.laps_text  # method. inspection hook. Read by: tests (test_setup_page.py)
 _.warning_text  # method. inspection hook. Read by: tests (test_setup_page.py)
 _.message_text  # method. inspection hook. Read by: tests (test_setup_page.py)
-_.set_objective  # method. inspection hook. Read by: tests (test_setup_page.py)
-_.file_names  # method. inspection hook. Read by: tests (test_setup_page.py)
+_.set_included  # method. inspection hook. Read by: tests (test_setup_page.py)
+_.setup_file  # method. inspection hook. Read by: tests (test_setup_page.py)
+_.file_text  # method. inspection hook. Read by: tests (test_setup_page.py)
+_.proposal_text  # method. inspection hook. Read by: tests (test_setup_page.py)
+_.can_save  # method. inspection hook. Read by: tests (test_setup_page.py)
 
 # studio/widgets/track_elevation_dock.py
 mesh_reads  # variable. inspection hook. Read by: tests (test_track_docks_rebuilds.py)

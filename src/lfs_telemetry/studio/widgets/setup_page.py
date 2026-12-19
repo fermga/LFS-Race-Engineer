@@ -1,21 +1,24 @@
-"""The Set-up tab: what to change in the set-up, from the laps selected.
+"""The Set-up tab: one set-up for the whole lap, from the laps selected.
 
 A page in the manner of the question pages. The question is "what should
-I change in the set-up?", and the answer is short: what most of the laps
-show (a wheel that locks first, a front axle that slides, a wheel that
-spins alone...), and for each thing one change of the garage, with the
-figures it was read from, what it should give and what it costs.
+I change in the set-up?". The driver gives the set-up file the laps were
+driven with; the page tells what most of the laps show (a wheel that
+locks first, a front axle that slides, a wheel that spins alone...), and
+for each thing one change of the garage, with the figures it was read
+from, what it should give and what it costs. All the changes together
+are the set-up it proposes, and the page gives it back as a file.
 
-How it is meant to be used: choose what you are after, change **one**
-thing, drive the same laps and compare. So the page puts one or two
-changes in front and leaves the rest for later, and it can save the
-change as a new set-up file for the garage of LFS, under a name of its
-own: the set-up it was made from is never written over.
+What that set-up is meant to be: a stable base. One set-up for every
+corner and every straight of the lap, with what unsettles the car taken
+away, from which the driver goes further to his own driving. There is no
+aim to choose: the laps are read whole.
 
-LFS does not say which set-up a lap was driven with, so the driver says
-it here: the file of the garage (``data/setups/<CAR>_<name>.set``) the
-laps were driven with. Without one the advice gives the direction and
-the size of the step, not the value.
+The application reads nothing from the game and writes nothing to it.
+LFS does not say which set-up a lap was driven with, so the driver gives
+its file (chosen in a dialog or dropped on the page); the proposed
+set-up is saved where the driver says, in the application's own folder
+unless told otherwise, as a new file: the one given is never written
+over. Putting it in the game is the driver's doing.
 
 The reading of the laps and the rules are in
 :mod:`lfs_telemetry.telemetry.setup_advice`; this module only puts them
@@ -24,14 +27,16 @@ into words.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
+import re
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QComboBox,
+    QCheckBox,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -42,11 +47,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...lfs_paths import get_lfs_dir
 from ...lfs_paths import settings as app_settings
 from ...telemetry import LapTelemetry
 from ...telemetry import setup_advice as sa
 from ...telemetry.setup_file import CarSetup, SetupError, read_setup, write_setup
+from ...user_dirs import setups_dir
 from ..i18n import tr
 from ..models.lap_set import LapSet
 from ..signals import SignalBus
@@ -61,28 +66,15 @@ from ..theme import (
 
 LOG = logging.getLogger(__name__)
 
-KEY_OBJECTIVE = "setup/objective"
 KEY_FILES = "setup/files"
+KEY_SAVE_DIR = "setup/save_dir"
 #: Laps from which one odd lap no longer decides what is advised.
 MIN_LAPS = 3
-#: Changes put in front; the rest are listed for later.
-SHOWN_FIRST = 2
 
 
 # ---------------------------------------------------------------------------
 # Into words
 # ---------------------------------------------------------------------------
-
-
-def objective_names() -> dict[str, str]:
-    """What the driver can be after, in the order offered."""
-    return {
-        sa.STABILITY: tr("A more stable car"),
-        sa.BRAKING: tr("Better braking"),
-        sa.CORNERING: tr("More speed through the corners"),
-        sa.TRACTION: tr("Better traction out of the corners"),
-        sa.TOP_SPEED: tr("More top speed"),
-    }
 
 
 def parameter_name(change: sa.Change) -> str:
@@ -308,38 +300,30 @@ def driver_text(symptom: sa.Symptom) -> str:
     )
 
 
-def proposed_name(change: sa.Change) -> str:
-    """A short name for the set-up with ``change`` made, to tell it in the garage."""
-    what = {
-        sa.BRAKE_STRENGTH: "brake",
-        sa.BRAKE_BALANCE: "bias",
-        sa.STEERING_LOCK: "lock",
-        sa.FRONT_ANTI_ROLL: "fbar",
-        sa.REAR_ANTI_ROLL: "rbar",
-        sa.DIFF_POWER_LOCK: "diff",
-        sa.FINAL_DRIVE: "final",
-    }[change.parameter]
-    value = "" if change.target is None else _number(change, change.target).replace(".", "")
-    return f"RE_{what}_{value}".rstrip("_")
+def proposed_file_name(car: str, given: Path) -> str:
+    """The name offered for the proposed set-up: the one given, marked ``_RE``.
+
+    ``XFG_race.set`` gives ``XFG_race_RE.set``; a proposal made from a
+    proposal counts on (``_RE2``, ``_RE3``...). LFS lists a set-up under
+    the car its file name starts with, so the car goes in front.
+    """
+    name = _shown_name(given)
+    again = re.fullmatch(r"(.*)_RE(\d*)", name)
+    # A proposal made from a proposal counts on: _RE, _RE2, _RE3...
+    name = f"{again.group(1)}_RE{int(again.group(2) or 1) + 1}" if again else f"{name}_RE"
+    return f"{car}_{name}.set" if car else f"{name}.set"
 
 
-def setup_files(car: str, folder: Path | None) -> list[Path]:
-    """The set-ups of ``car`` saved in ``folder`` (LFS's ``data/setups``), by name."""
-    if not car or folder is None or not folder.is_dir():
-        return []
-    prefix = f"{car.upper()}_"
-    found = [
-        path
-        for path in folder.iterdir()
-        if path.suffix.lower() == ".set" and path.name.upper().startswith(prefix)
-    ]
-    return sorted(found, key=lambda path: path.name.lower())
+def default_save_folder() -> Path:
+    """Where a proposed set-up is offered to be saved.
 
-
-def lfs_setups_folder() -> Path | None:
-    """``data/setups`` of the LFS folder the application was told of."""
-    lfs = get_lfs_dir()
-    return lfs / "data" / "setups" if lfs is not None else None
+    The folder the last one went to, or the application's own. Never the
+    folder of the game: what goes there is put there by the driver.
+    """
+    last = str(app_settings().value(KEY_SAVE_DIR, "") or "")
+    if last and Path(last).is_dir():
+        return Path(last)
+    return setups_dir()
 
 
 def _shown_name(path: Path) -> str:
@@ -364,10 +348,18 @@ def _chip(text: str, colour: str) -> QLabel:
 class AdviceCard(QFrame):
     """One thing the laps show and what to do about it."""
 
-    #: The button of the card was pressed (the card itself).
-    save_requested = Signal(object)
+    #: The box of the card was ticked or unticked.
+    included_changed = Signal()
 
-    def __init__(self, advice: sa.Advice, rank: int, *, can_save: bool, why_not: str = "") -> None:
+    def __init__(
+        self,
+        advice: sa.Advice,
+        rank: int,
+        *,
+        can_include: bool,
+        included: bool = False,
+        why_not: str = "",
+    ) -> None:
         super().__init__()
         self.advice = advice
         self.setObjectName("adviceCard")
@@ -421,19 +413,14 @@ class AdviceCard(QFrame):
             note.setStyleSheet(f"color: {KPI_LEVEL_COLORS['warn']};")
             layout.addWidget(note)
 
-        self._save: QPushButton | None = None
-        self._status = QLabel("", self)
-        self._status.setWordWrap(True)
-        self._status.setStyleSheet(f"color: {SECONDARY_TEXT_COLOR};")
+        self._include: QCheckBox | None = None
         if change is not None:
-            row = QHBoxLayout()
-            self._save = QPushButton(tr("Save a set-up with this change…"), self)
-            self._save.setEnabled(can_save)
-            self._save.setToolTip(why_not)
-            self._save.clicked.connect(lambda: self.save_requested.emit(self))
-            row.addWidget(self._save, 0)
-            row.addWidget(self._status, 1)
-            layout.addLayout(row)
+            self._include = QCheckBox(tr("Put this change in the proposed set-up"), self)
+            self._include.setEnabled(can_include)
+            self._include.setChecked(can_include and included)
+            self._include.setToolTip(why_not)
+            self._include.toggled.connect(lambda _on: self.included_changed.emit())
+            layout.addWidget(self._include)
 
     # What the card says (read by the tests).
     def title_text(self) -> str:
@@ -445,14 +432,15 @@ class AdviceCard(QFrame):
     def note_text(self) -> str:
         return self._note
 
-    def can_save(self) -> bool:
-        return self._save is not None and self._save.isEnabled()
+    def can_include(self) -> bool:
+        return self._include is not None and self._include.isEnabled()
 
-    def set_status(self, text: str) -> None:
-        self._status.setText(text)
+    def is_included(self) -> bool:
+        return self._include is not None and self._include.isChecked()
 
-    def status_text(self) -> str:
-        return self._status.text()
+    def set_included(self, on: bool) -> None:
+        if self._include is not None and self._include.isEnabled():
+            self._include.setChecked(on)
 
 
 class SetupPage(QWidget):
@@ -463,12 +451,14 @@ class SetupPage(QWidget):
         self._lap_set = lap_set  # kept: the page reads it whenever it is shown
         self._signals = signals
         self._car = ""
+        self._file: Path | None = None
         self._setup: CarSetup | None = None
         self._setup_problem = ""
         self._message = ""
         self._cards: list[AdviceCard] = []
         self._left_out = 0
         self._dirty = True
+        self.setAcceptDrops(True)
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(12, 10, 12, 8)
@@ -478,8 +468,10 @@ class SetupPage(QWidget):
         outer.addWidget(question)
         how = QLabel(
             tr(
-                "What most of the selected laps show, and one change of the garage for "
-                "each thing. Change one thing, drive the same laps and compare."
+                "Give it the set-up file of the selected laps. It tells what most of them "
+                "show, over the whole lap, and gives you back one set-up: yours with that "
+                "put right. It is meant as a stable base, to take further from there to "
+                "your own driving. It reads nothing from the game and writes nothing to it."
             ),
             self,
         )
@@ -489,28 +481,23 @@ class SetupPage(QWidget):
 
         controls = QHBoxLayout()
         controls.setSpacing(8)
-        controls.addWidget(QLabel(tr("I am after:"), self))
-        self._objective = QComboBox(self)
-        for key, name in objective_names().items():
-            self._objective.addItem(name, key)
-        saved = str(app_settings().value(KEY_OBJECTIVE, sa.STABILITY))
-        self._objective.setCurrentIndex(max(0, self._objective.findData(saved)))
-        controls.addWidget(self._objective)
-        controls.addSpacing(14)
-        controls.addWidget(QLabel(tr("Set-up the laps were driven with:"), self))
-        self._file = QComboBox(self)
-        self._file.setMinimumWidth(200)
-        self._file.setToolTip(
+        controls.addWidget(QLabel(tr("Set-up of these laps:"), self))
+        self._file_lbl = QLabel("", self)
+        self._file_lbl.setStyleSheet(f"color: {TEXT_COLOR}; font-weight: 600;")
+        controls.addWidget(self._file_lbl)
+        self._choose = QPushButton(tr("Choose the set-up file…"), self)
+        self._choose.setToolTip(
             tr(
-                "LFS does not say which set-up a lap was driven with: choose its file. "
-                "The set-ups that come with LFS have no file until you save them under a "
-                "name in the garage."
+                "LFS does not say which set-up a lap was driven with: give its file (you can "
+                "also drop it on this page). LFS keeps them in data\\setups of its folder, "
+                "as CAR_name.set; the set-ups that come with LFS have no file until you save "
+                "them under a name in the garage. The application only reads the file you "
+                "give it."
             )
         )
-        self._file.addItem(tr("Not a file (directions only)"), "")
-        controls.addWidget(self._file)
-        self._browse = QPushButton(tr("Browse…"), self)
-        controls.addWidget(self._browse)
+        controls.addWidget(self._choose)
+        self._remove = QPushButton(tr("Remove"), self)
+        controls.addWidget(self._remove)
         controls.addStretch(1)
         outer.addLayout(controls)
 
@@ -523,6 +510,31 @@ class SetupPage(QWidget):
         self._warning.hide()
         outer.addWidget(self._warning)
 
+        # The set-up proposed: what goes into it, and the button that gives the file.
+        proposal = QFrame(self)
+        proposal.setObjectName("proposal")
+        proposal.setStyleSheet(
+            f"#proposal {{ background: {TILE_COLOR}; border: 1px solid {GRID_COLOR};"
+            " border-radius: 5px; }"
+        )
+        bar = QHBoxLayout(proposal)
+        bar.setContentsMargins(14, 8, 14, 8)
+        said = QVBoxLayout()
+        said.setSpacing(2)
+        self._proposal_lbl = QLabel("", proposal)
+        self._proposal_lbl.setWordWrap(True)
+        said.addWidget(self._proposal_lbl)
+        self._status = QLabel("", proposal)
+        self._status.setWordWrap(True)
+        self._status.setStyleSheet(f"color: {SECONDARY_TEXT_COLOR};")
+        self._status.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self._status.hide()
+        said.addWidget(self._status)
+        bar.addLayout(said, 1)
+        self._save = QPushButton(tr("Save the proposed set-up…"), proposal)
+        bar.addWidget(self._save, 0, Qt.AlignmentFlag.AlignTop)
+        outer.addWidget(proposal)
+
         scroll = QScrollArea(self)
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
@@ -533,11 +545,13 @@ class SetupPage(QWidget):
         scroll.setWidget(self._body)
         outer.addWidget(scroll, 1)
 
-        self._objective.currentIndexChanged.connect(self._on_objective)
-        self._file.activated.connect(self._on_file_chosen)
-        self._browse.clicked.connect(self._on_browse)
+        self._choose.clicked.connect(self._on_choose)
+        self._remove.clicked.connect(lambda: self.choose_setup_file(None))
+        self._save.clicked.connect(self.save_proposal)
         lap_set.changed.connect(self._on_laps)
         signals.reference_lap_changed.connect(self._on_laps)
+        self._show_file()
+        self._show_proposal()
 
     # ------------------------------------------------------------------
     # What the page says (read by the tests)
@@ -559,18 +573,24 @@ class SetupPage(QWidget):
     def setup(self) -> CarSetup | None:
         return self._setup
 
-    def objective(self) -> str:
-        return str(self._objective.currentData())
+    def setup_file(self) -> Path | None:
+        """The set-up file given for the laps on show (``None``: none)."""
+        return self._file
 
-    def set_objective(self, key: str) -> None:
-        self._objective.setCurrentIndex(max(0, self._objective.findData(key)))
+    def file_text(self) -> str:
+        return self._file_lbl.text()
 
-    def file_names(self) -> list[str]:
-        """The set-ups offered, as listed (the first one is "no file")."""
-        return [self._file.itemText(i) for i in range(self._file.count())]
+    def proposal_text(self) -> str:
+        return self._proposal_lbl.text()
+
+    def status_text(self) -> str:
+        return "" if self._status.isHidden() else self._status.text()
+
+    def can_save(self) -> bool:
+        return self._save.isEnabled()
 
     # ------------------------------------------------------------------
-    # The laps and the set-up
+    # The laps
     # ------------------------------------------------------------------
 
     def laps(self) -> list[LapTelemetry]:
@@ -600,73 +620,6 @@ class SetupPage(QWidget):
             return flying
         return stint
 
-    def _remembered(self) -> dict[str, str]:
-        try:
-            found = json.loads(str(app_settings().value(KEY_FILES, "{}")))
-        except ValueError:
-            return {}
-        return {str(k): str(v) for k, v in found.items()} if isinstance(found, dict) else {}
-
-    def _fill_files(self, car: str) -> None:
-        """The set-ups of ``car``: none, those of the LFS folder, and the one remembered."""
-        self._file.blockSignals(True)
-        self._file.clear()
-        self._file.addItem(tr("Not a file (directions only)"), "")
-        paths = setup_files(car, lfs_setups_folder())
-        remembered = self._remembered().get(car, "")
-        if remembered and Path(remembered).is_file() and Path(remembered) not in paths:
-            paths.append(Path(remembered))
-        for path in paths:
-            self._file.addItem(_shown_name(path), str(path))
-            self._file.setItemData(self._file.count() - 1, str(path), Qt.ItemDataRole.ToolTipRole)
-        index = self._file.findData(remembered) if remembered else 0
-        self._file.setCurrentIndex(max(0, index))
-        self._file.blockSignals(False)
-        self._read_setup()
-
-    def _read_setup(self) -> None:
-        path = str(self._file.currentData() or "")
-        self._setup = None
-        self._setup_problem = ""
-        if not path:
-            return
-        try:
-            self._setup = read_setup(path)
-        except (OSError, SetupError) as exc:
-            LOG.warning("the set-up %s cannot be read: %s", path, exc)
-            self._setup_problem = tr("That set-up file cannot be read: {error}").format(error=exc)
-
-    def choose_setup_file(self, path: Path | str | None) -> None:
-        """Take ``path`` as the set-up of the laps (``None``: no file)."""
-        text = str(path) if path else ""
-        if text and self._file.findData(text) < 0:
-            self._file.addItem(_shown_name(Path(text)), text)
-        self._file.setCurrentIndex(max(0, self._file.findData(text)))
-        if self._car:
-            remembered = self._remembered()
-            remembered[self._car] = text
-            app_settings().setValue(KEY_FILES, json.dumps(remembered))
-        self._read_setup()
-        self._refresh()
-
-    def _on_file_chosen(self, _index: int) -> None:
-        self.choose_setup_file(str(self._file.currentData() or "") or None)
-
-    def _on_browse(self) -> None:
-        folder = lfs_setups_folder()
-        chosen, _filter = QFileDialog.getOpenFileName(
-            self,
-            tr("Set-up the laps were driven with"),
-            str(folder) if folder is not None else "",
-            tr("LFS set-ups (*.set)"),
-        )
-        if chosen:
-            self.choose_setup_file(chosen)
-
-    def _on_objective(self, _index: int) -> None:
-        app_settings().setValue(KEY_OBJECTIVE, self.objective())
-        self._refresh()
-
     def _on_laps(self, *_args) -> None:
         self._dirty = True
         if self.isVisible():
@@ -676,6 +629,83 @@ class SetupPage(QWidget):
         super().showEvent(event)
         if self._dirty:
             self._refresh()
+
+    # ------------------------------------------------------------------
+    # The set-up file the driver gives
+    # ------------------------------------------------------------------
+
+    def _remembered(self) -> dict[str, str]:
+        try:
+            found = json.loads(str(app_settings().value(KEY_FILES, "{}")))
+        except ValueError:
+            return {}
+        return {str(k): str(v) for k, v in found.items()} if isinstance(found, dict) else {}
+
+    def _remember(self, car: str, path: Path | None) -> None:
+        if not car:
+            return
+        remembered = self._remembered()
+        if path is None:
+            remembered.pop(car, None)
+        else:
+            remembered[car] = str(path)
+        app_settings().setValue(KEY_FILES, json.dumps(remembered))
+
+    def _read_setup(self) -> None:
+        self._setup = None
+        self._setup_problem = ""
+        if self._file is None:
+            return
+        try:
+            self._setup = read_setup(self._file)
+        except (OSError, SetupError) as exc:
+            LOG.warning("the set-up %s cannot be read: %s", self._file, exc)
+            self._setup_problem = tr("That set-up file cannot be read: {error}").format(error=exc)
+
+    def _show_file(self) -> None:
+        if self._file is None:
+            self._file_lbl.setText(tr("none given"))
+            self._file_lbl.setToolTip("")
+        else:
+            self._file_lbl.setText(self._file.name)
+            self._file_lbl.setToolTip(str(self._file))
+        self._remove.setEnabled(self._file is not None)
+
+    def choose_setup_file(self, path: Path | str | None) -> None:
+        """Take ``path`` as the set-up the laps were driven with (``None``: none)."""
+        self._file = Path(path) if path else None
+        self._remember(self._car, self._file)
+        self._read_setup()
+        self._show_file()
+        self._hide_status()
+        self._refresh()
+
+    def _on_choose(self) -> None:
+        start = self._file.parent if self._file is not None else Path()
+        chosen, _filter = QFileDialog.getOpenFileName(
+            self, tr("Set-up file of these laps"), str(start), tr("LFS set-ups (*.set)")
+        )
+        if chosen:
+            self.choose_setup_file(chosen)
+
+    @staticmethod
+    def _dropped_setup(mime) -> Path | None:
+        """The one ``.set`` file dragged over the page, if that is what it is."""
+        urls = mime.urls() if mime.hasUrls() else []
+        if len(urls) != 1 or not urls[0].isLocalFile():
+            return None
+        path = Path(urls[0].toLocalFile())
+        return path if path.suffix.lower() == ".set" else None
+
+    def dragEnterEvent(self, event) -> None:
+        if self._dropped_setup(event.mimeData()) is not None:
+            event.acceptProposedAction()
+
+    def dropEvent(self, event) -> None:
+        path = self._dropped_setup(event.mimeData())
+        if path is not None:
+            event.acceptProposedAction()
+            self.choose_setup_file(path)
 
     # ------------------------------------------------------------------
     # The advice
@@ -697,6 +727,7 @@ class SetupPage(QWidget):
         label.setStyleSheet(f"color: {MUTED_COLOR}; padding: 18px 4px;")
         self._body_layout.addWidget(label)
         self._body_layout.addStretch(1)
+        self._show_proposal()
 
     def _heading(self, text: str) -> None:
         label = QLabel(text, self._body)
@@ -705,15 +736,28 @@ class SetupPage(QWidget):
         )
         self._body_layout.addWidget(label)
 
+    def _take_car(self, car: str) -> None:
+        """The laps are of another car: its set-up file is the one given for it."""
+        if car == self._car:
+            return
+        given_before_any_lap = not self._car and self._file is not None
+        self._car = car
+        if given_before_any_lap:
+            self._remember(car, self._file)
+            return
+        remembered = self._remembered().get(car, "")
+        self._file = Path(remembered) if remembered and Path(remembered).is_file() else None
+        self._read_setup()
+        self._show_file()
+        self._hide_status()
+
     def _refresh(self) -> None:
         self._dirty = False
         self._clear()
         self._message = ""
         laps = self.laps()
-        car = str(laps[0].facts.car or "") if laps else ""
-        if car != self._car:
-            self._car = car
-            self._fill_files(car)
+        self._take_car(str(laps[0].facts.car or "") if laps else "")
+        car = self._car
         self._warning.hide()
         if not laps:
             self._laps_lbl.setText("")
@@ -753,71 +797,114 @@ class SetupPage(QWidget):
             )
         if self._setup_problem:
             warnings.append(self._setup_problem)
+        other = self._setup.car.upper() if self._setup is not None else ""
+        if other and car and other != car.upper():
+            warnings.append(
+                tr(
+                    "That set-up file is named for the {other} and the laps are of the "
+                    "{car}: check that it is the right one."
+                ).format(other=other, car=car)
+            )
         if warnings:
             self._warning.setText(" ".join(warnings))
             self._warning.show()
 
-        found = sa.symptoms(laps, self._setup)
-        advice = sa.rank(found, self._setup, self.objective())
+        advice = sa.advise(laps, self._setup)
         if not advice:
-            names = objective_names()
-            others = [
-                names[key]
-                for key in sa.OBJECTIVES
-                if key != self.objective() and sa.rank(found, None, key)
-            ]
-            text = tr("The laps show nothing to change for this.")
-            if others:
-                text += " " + tr("They do have something to say about: {others}.").format(
-                    others=", ".join(others)
+            self._say(
+                tr(
+                    "The laps show nothing to put right: as far as these rules can read, "
+                    "the set-up is a sound base for the way these laps were driven."
                 )
-            self._say(text)
+            )
             return
 
-        no_file = tr(
-            "Choose the file of the set-up the laps were driven with: the change is "
-            "saved as a copy of it."
-        )
+        no_file = tr("Give the set-up file of these laps: the change is made on a copy of it.")
         no_setting = tr("This set-up has no such setting to move.")
+        self._heading(tr("WHAT THE LAPS SHOW, WHAT UNSETTLES THE CAR MOST FIRST"))
         for rank, item in enumerate(advice, start=1):
-            if rank == 1:
-                self._heading(tr("CHANGE THIS FIRST"))
-            elif rank == SHOWN_FIRST + 1:
-                self._heading(tr("LATER, ONE AT A TIME"))
             writable = item.change is not None and item.change.target is not None
             why_not = no_file if self._setup is None else ("" if writable else no_setting)
             card = AdviceCard(
-                item, rank, can_save=writable and self._setup is not None, why_not=why_not
+                item,
+                rank,
+                can_include=writable and self._setup is not None,
+                included=True,
+                why_not=why_not,
             )
-            card.save_requested.connect(self.save_change)
+            card.included_changed.connect(self._on_included)
             self._cards.append(card)
             self._body_layout.addWidget(card)
         self._body_layout.addStretch(1)
+        self._show_proposal()
 
     # ------------------------------------------------------------------
-    # Saving a change
+    # The set-up proposed
     # ------------------------------------------------------------------
+
+    def proposed_changes(self) -> list[sa.Change]:
+        """The changes ticked to go into the proposed set-up, the first card first."""
+        return [
+            card.advice.change
+            for card in self._cards
+            if card.is_included() and card.advice.change is not None
+        ]
+
+    def _on_included(self) -> None:
+        self._hide_status()
+        self._show_proposal()
+
+    def _hide_status(self) -> None:
+        self._status.setText("")
+        self._status.hide()
+
+    def _say_status(self, text: str) -> None:
+        self._status.setText(text)
+        self._status.show()
+
+    def _show_proposal(self) -> None:
+        changes = self.proposed_changes()
+        if self._setup is None:
+            text = tr(
+                "Give the set-up file of these laps and you get back a file with the "
+                "set-up proposed."
+            )
+        elif not any(card.can_include() for card in self._cards):
+            text = tr("Nothing to change: the set-up proposed is the one you gave.")
+        elif not changes:
+            text = tr("Nothing is ticked to go into the proposed set-up.")
+        else:
+            text = tr("The proposed set-up: yours with {changes}.").format(
+                changes="; ".join(f"{parameter_name(c)} {change_value(c)}" for c in changes)
+            )
+        self._proposal_lbl.setText(text)
+        self._save.setEnabled(self._setup is not None and bool(changes))
 
     def _ask_save_path(self, proposed: Path) -> Path | None:
         chosen, _filter = QFileDialog.getSaveFileName(
             self,
-            tr("Save the changed set-up"),
+            tr("Save the proposed set-up"),
             str(proposed),
             tr("LFS set-ups (*.set)"),
             options=QFileDialog.Option.DontConfirmOverwrite,
         )
         return Path(chosen) if chosen else None
 
-    def save_change(self, card: object) -> Path | None:
-        """Save the set-up of the laps with the change of ``card`` made, as a new file."""
-        if not isinstance(card, AdviceCard):
+    def save_proposal(self, *_args) -> Path | None:
+        """Write the set-up given with the ticked changes made, as a new file.
+
+        Where the driver says: the folder offered is the application's
+        own (or the last one used), never the folder of the game. A file
+        that exists is never written over.
+        """
+        setup, changes, given = self._setup, self.proposed_changes(), self._file
+        if setup is None or given is None or not changes:
             return None
-        change, setup = card.advice.change, self._setup
-        if change is None or setup is None or change.target is None:
-            return None
-        source = Path(str(self._file.currentData()))
         car = (setup.car or self._car).upper()
-        chosen = self._ask_save_path(source.with_name(f"{car}_{proposed_name(change)}.set"))
+        folder = default_save_folder()
+        with contextlib.suppress(OSError):
+            folder.mkdir(parents=True, exist_ok=True)
+        chosen = self._ask_save_path(folder / proposed_file_name(car, given))
         if chosen is None:
             return None
         name = chosen.name if chosen.suffix.lower() == ".set" else f"{chosen.name}.set"
@@ -825,43 +912,44 @@ class SetupPage(QWidget):
             name = f"{car}_{name}"  # LFS lists a set-up under the car its name starts with
         target = chosen.with_name(name)
         try:
-            write_setup(target, sa.apply_change(setup, change))
+            proposed = setup
+            for change in changes:
+                proposed = sa.apply_change(proposed, change)
+            write_setup(target, proposed)
         except FileExistsError:
-            card.set_status(
-                tr("There is a set-up called {name} already: give this one another name.").format(
-                    name=_shown_name(target)
-                )
+            self._say_status(
+                tr(
+                    "There is a file called {name} there already: give this one another name."
+                ).format(name=target.name)
             )
             return None
         except (OSError, ValueError) as exc:
             LOG.warning("the set-up %s could not be saved: %s", target, exc)
-            card.set_status(tr("It could not be saved: {error}").format(error=exc))
+            self._say_status(tr("It could not be saved: {error}").format(error=exc))
             return None
-        card.set_status(
+        app_settings().setValue(KEY_SAVE_DIR, str(target.parent))
+        self._say_status(
             tr(
-                "Saved as {name}. In the garage of LFS choose it in the list of set-ups, "
-                "drive the same laps and compare."
-            ).format(name=_shown_name(target))
+                "Saved: {path}. To try it, copy it to data\\setups of your LFS folder, "
+                "choose it in the garage, drive the same laps and compare."
+            ).format(path=target)
         )
         return target
 
 
 __all__ = [
     "KEY_FILES",
-    "KEY_OBJECTIVE",
+    "KEY_SAVE_DIR",
     "MIN_LAPS",
-    "SHOWN_FIRST",
     "AdviceCard",
     "SetupPage",
     "change_value",
     "cost_text",
+    "default_save_folder",
     "driver_text",
     "evidence_text",
     "expected_text",
     "garage_place",
-    "lfs_setups_folder",
-    "objective_names",
     "parameter_name",
-    "proposed_name",
-    "setup_files",
+    "proposed_file_name",
 ]

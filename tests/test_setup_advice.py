@@ -62,10 +62,8 @@ def test_a_lap_without_symptoms_gets_no_advice():
     )
     assert sa.lap_symptoms(clean) == {}
     assert sa.symptoms([clean]) == []
-    for objective in sa.OBJECTIVES:
-        assert sa.advise([clean], None, objective) == []
-    with pytest.raises(ValueError):
-        sa.advise([clean], None, "glory")
+    assert sa.advise([clean]) == []
+    assert sa.advise([clean], parse_setup(build_setup())) == []
 
 
 def test_a_brake_used_as_a_switch_is_the_drivers_and_asks_for_less_brake_force():
@@ -80,11 +78,11 @@ def test_a_brake_used_as_a_switch_is_the_drivers_and_asks_for_less_brake_force()
     assert found.figures["rear_lock_s"] == pytest.approx(1.0)
 
     setup = parse_setup(build_setup())  # 600 Nm
-    (advice,) = sa.advise([lap], setup, sa.BRAKING)
+    (advice,) = sa.advise([lap], setup)
     assert advice.change.parameter == sa.BRAKE_STRENGTH and advice.change.direction == -1
     assert (advice.change.current, advice.change.target) == (600.0, 510.0)
     # Without the set-up file: which way and by how much.
-    (blind,) = sa.advise([lap], None, sa.BRAKING)
+    (blind,) = sa.advise([lap], None)
     assert blind.change.target is None and blind.change.step == pytest.approx(0.15)
 
 
@@ -93,11 +91,11 @@ def test_an_axle_that_locks_first_under_a_progressive_pedal_moves_the_brake_bala
     rear = _lap(brake=_progressive((100, 200)), wheel_RR_lockup=_on((150, 180)))
     setup = parse_setup(build_setup())  # 64 % to the front
 
-    (to_rear,) = sa.advise([front], setup, sa.BRAKING)
+    (to_rear,) = sa.advise([front], setup)
     assert to_rear.symptom.key == sa.FRONT_LOCKS_FIRST and not to_rear.symptom.driver
     assert (to_rear.change.parameter, to_rear.change.target) == (sa.BRAKE_BALANCE, 62.0)
 
-    (to_front,) = sa.advise([rear], setup, sa.BRAKING)
+    (to_front,) = sa.advise([rear], setup)
     assert to_front.symptom.key == sa.REAR_LOCKS_FIRST
     assert to_front.change.target == 66.0
 
@@ -121,7 +119,7 @@ def test_steering_held_at_its_lock_with_the_front_sliding_is_not_understeer_of_t
     assert found.figures["at_lock_pct"] == pytest.approx(100.0)
     assert found.figures["front_slide_pct"] == pytest.approx(75.0)
 
-    (advice,) = sa.advise([lap], parse_setup(build_setup()), sa.CORNERING)  # 20 degrees of lock
+    (advice,) = sa.advise([lap], parse_setup(build_setup()))  # 20 degrees of lock
     assert (advice.change.parameter, advice.change.target) == (sa.STEERING_LOCK, 16.0)
 
 
@@ -141,12 +139,12 @@ def test_a_front_that_slips_more_in_the_corners_softens_the_front_bar():
     )
     setup = parse_setup(build_setup())  # bars: front 25, rear 8 kN/m
 
-    (softer_front,) = sa.advise([under], setup, sa.CORNERING)
+    (softer_front,) = sa.advise([under], setup)
     assert softer_front.symptom.key == sa.UNDERSTEER
     assert softer_front.change.parameter == sa.FRONT_ANTI_ROLL
     assert softer_front.change.target == pytest.approx(22.5)
 
-    (softer_rear,) = sa.advise([over], setup, sa.CORNERING)
+    (softer_rear,) = sa.advise([over], setup)
     assert softer_rear.symptom.key == sa.OVERSTEER
     assert softer_rear.change.parameter == sa.REAR_ANTI_ROLL
     assert softer_rear.change.target == pytest.approx(7.2)
@@ -158,7 +156,7 @@ def test_a_wheel_that_spins_alone_asks_for_more_differential_lock():
         wheel_FR_wheelspin=_on((120, 160)),  # the inside wheel, 4 s
         wheel_FL_wheelspin=_on((120, 125)),
     )
-    (advice,) = sa.advise([lap], None, sa.TRACTION)
+    (advice,) = sa.advise([lap], None)
     assert advice.symptom.key == sa.ONE_WHEEL_SPIN and not advice.symptom.driver
     assert (advice.change.parameter, advice.change.direction) == (sa.DIFF_POWER_LOCK, 1)
 
@@ -168,7 +166,7 @@ def test_a_wheel_that_spins_alone_asks_for_more_differential_lock():
         wheel_FR_wheelspin=_on((100, 160)),
         wheel_FL_wheelspin=_on((100, 150)),
     )
-    (told,) = sa.advise([both], None, sa.TRACTION)
+    (told,) = sa.advise([both], None)
     assert told.symptom.key == sa.HARSH_THROTTLE and told.symptom.driver and told.change is None
 
 
@@ -178,18 +176,18 @@ def test_an_engine_on_its_limiter_in_top_gear_asks_for_a_longer_final_drive():
     rpm[800:850] = 7950.0  # five seconds flat against the limiter in fifth
     setup = parse_setup(build_setup())  # final drive 3.889
 
-    (longer,) = sa.advise([_lap(rpm=rpm, gear_lfs=gear)], setup, sa.TOP_SPEED)
+    (longer,) = sa.advise([_lap(rpm=rpm, gear_lfs=gear)], setup)
     assert longer.symptom.key == sa.ON_THE_LIMITER
     assert longer.change.parameter == sa.FINAL_DRIVE and longer.change.direction == -1
     assert longer.change.target == pytest.approx(3.889 * 0.97, abs=1e-3)
 
     # Top gear that never comes near the revs of the others: too long.
     rpm = np.where(np.arange(N) < 500, 7900.0, 6200.0)
-    (shorter,) = sa.advise([_lap(rpm=rpm, gear_lfs=gear)], setup, sa.TOP_SPEED)
+    (shorter,) = sa.advise([_lap(rpm=rpm, gear_lfs=gear)], setup)
     assert shorter.symptom.key == sa.SHORT_OF_REVS and shorter.change.direction == 1
 
 
-def test_a_symptom_counts_only_if_most_laps_show_it_and_the_objective_decides_the_order():
+def test_a_symptom_counts_only_if_most_laps_show_it():
     locking = _lap("a.csv", brake=_progressive((100, 200)), wheel_FR_lockup=_on((150, 180)))
     clean = _lap("b.csv", brake=_progressive((100, 200)))
 
@@ -197,19 +195,43 @@ def test_a_symptom_counts_only_if_most_laps_show_it_and_the_objective_decides_th
     (found,) = sa.symptoms([locking, locking, clean])
     assert (found.laps, found.of) == (2, 3)
 
-    # Two symptoms: each objective puts its own first and leaves out what is not its business.
+
+def test_everything_the_laps_show_is_advised_what_unsettles_the_car_most_first():
+    # One reading of the whole lap for one set-up: no aim leaves a symptom out.
     gear = np.full(N, 5.0)
     rpm = np.full(N, 7000.0)
     rpm[800:850] = 7950.0
+    steer = np.zeros(N)
+    steer[300:500] = math.radians(6.0)
     busy = _lap(
         brake=_progressive((100, 200)),
-        wheel_FR_lockup=_on((150, 180)),
+        wheel_RR_lockup=_on((110, 190)),  # the rear locks for all the braking
+        input_steer=steer,
+        accel_lat_mps2=_on((300, 500)) * 0.9 * G,
+        slip_angle_balance_rad=np.full(N, math.radians(9.0)),  # far past neutral
         rpm=rpm,
         gear_lfs=gear,
     )
-    assert [a.symptom.key for a in sa.advise([busy], None, sa.BRAKING)] == [sa.FRONT_LOCKS_FIRST]
-    assert [a.symptom.key for a in sa.advise([busy], None, sa.TOP_SPEED)] == [sa.ON_THE_LIMITER]
-    assert [a.symptom.key for a in sa.advise([busy], None, sa.STABILITY)] == [sa.FRONT_LOCKS_FIRST]
+    advice = sa.advise([busy])
+    assert [a.symptom.key for a in advice] == [
+        sa.REAR_LOCKS_FIRST,
+        sa.UNDERSTEER,
+        sa.ON_THE_LIMITER,
+    ]
+    assert [a.symptom.severity for a in advice] == [1.0, 1.0, 1.0]
+    assert [a.change.parameter for a in advice] == [
+        sa.BRAKE_BALANCE,
+        sa.FRONT_ANTI_ROLL,
+        sa.FINAL_DRIVE,
+    ]
+    # Less far past its threshold comes later, whatever it is.
+    mild = _lap(
+        brake=_progressive((100, 200)),
+        wheel_RR_lockup=_on((150, 160)),  # a tenth of the braking
+        rpm=rpm,
+        gear_lfs=gear,
+    )
+    assert [a.symptom.key for a in sa.advise([mild])] == [sa.ON_THE_LIMITER, sa.REAR_LOCKS_FIRST]
 
 
 # ---------------------------------------------------------------------------
@@ -329,7 +351,7 @@ def test_severity_is_how_far_past_its_threshold_whatever_the_lap():
 def test_a_change_is_made_on_the_set_up_it_was_worked_out_for():
     setup = parse_setup(build_setup())
     harsh = _lap(brake=_switch((100, 300)), wheel_FL_lockup=_on((100, 300)))
-    (advice,) = sa.advise([harsh], setup, sa.BRAKING)
+    (advice,) = sa.advise([harsh], setup)
     assert advice.change.target == pytest.approx(510.0)  # 15 % less than 600, to the nearest 5
     changed = sa.apply_change(setup, advice.change)
     assert changed.brake_strength_nm == pytest.approx(510.0)
@@ -385,7 +407,7 @@ def test_differential_locking_is_only_proposed_as_a_value_for_a_clutch_pack():
         wheel_RR_wheelspin=_on((120, 160)),
         wheel_RL_wheelspin=_on((120, 125)),
     )
-    (advice,) = sa.advise([rear], setup, sa.TRACTION)
+    (advice,) = sa.advise([rear], setup)
     change = advice.change
     assert (change.axle, change.current, change.target) == ("rear", 30.0, 40.0)
     assert sa.apply_change(setup, change).rear.diff_power_lock_pct == 40
@@ -395,7 +417,7 @@ def test_differential_locking_is_only_proposed_as_a_value_for_a_clutch_pack():
         wheel_FR_wheelspin=_on((120, 160)),
         wheel_FL_wheelspin=_on((120, 125)),
     )
-    (advice,) = sa.advise([front], setup, sa.TRACTION)
+    (advice,) = sa.advise([front], setup)
     assert (advice.change.axle, advice.change.current, advice.change.target) == (
         "front",
         None,

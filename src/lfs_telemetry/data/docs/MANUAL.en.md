@@ -413,53 +413,58 @@ A spreadsheet opens these files as they are; in Python,
 ### 5.6. The Set-up tab
 
 After the pages that answer a question comes **Set-up**: what should I
-change in the set-up? It reads the laps you select and tells you what
-most of them show (a brake pedal used as a switch, an axle that locks
-before the other, front tyres turned further than they can grip, a
-driven wheel that spins alone, an engine on its limiter in top gear…)
-and, for each thing, one change of the garage of LFS.
+change in the set-up? You give it the set-up file your laps were driven
+with and it gives you back one set-up: yours, with what the laps show
+going wrong put right. It is meant as a stable base: one set-up for
+every corner and every straight of the lap, from which you go further to
+your own driving. The application reads nothing from the game and writes
+nothing to it: the file it reads is the one you give, and the one it
+proposes goes where you say.
 
-1. Choose what you are after: a more stable car, better braking, more
-   speed through the corners, better traction or more top speed. Only
-   what bears on it is shown; if the laps have nothing to say about it,
-   the page names the aims they do have something for.
-2. Say which set-up the laps were driven with. LFS does not tell: pick
-   its file in the list (the set-ups of that car in `data\setups` of your
-   LFS folder) or with **Browse…**. The set-ups that come with LFS have
-   no file until you save them under a name in the garage. Without a
-   file the advice is a direction and a size ("about 15 % less"); with
-   it, a value ("604 → 515 Nm").
-3. Read the cards. Each one says what to change, what the laps show
-   with its figures, what the change should give, what it costs and
-   where the setting is in the garage. A card marked as driving comes
-   from the inputs more than from the car (a gamepad or a keyboard is
-   all or nothing): the change makes the car forgive them. One thing, a
-   throttle used as a switch, has no change at all: it is in the pedal.
-4. **Save a set-up with this change…** writes a copy of your set-up
-   with that one value changed, under a new name (the one proposed
-   begins with `RE_`). Your own set-up is never written over. In the
-   garage of LFS, choose the new one in the list.
+1. Select the laps of a stint in the Captures panel: three whole flying
+   laps or more, of one car and track.
+2. Give the set-up file of those laps with **Choose the set-up file…**,
+   or drop the file on the page. LFS does not say which set-up a lap was
+   driven with. It keeps them in `data\setups` of its folder, as
+   `CAR_name.set`; the set-ups that come with LFS have no file until you
+   save them under a name in the garage. Without a file the page still
+   says what the laps show, with a direction and a size for each change
+   ("about 15 % less") in place of a value ("604 → 515 Nm").
+3. Read what the laps show, what unsettles the car most first. Each
+   entry says what to change, the figures it was read from, what the
+   change should give, what it costs and where the setting is in the
+   garage. An entry marked as driving comes from the inputs more than
+   from the car (a gamepad or a keyboard is all or nothing): the change
+   makes the car forgive them. One thing, a throttle used as a switch,
+   has no change at all: it is in the pedal.
+4. **Save the proposed set-up…** writes the set-up you gave with every
+   ticked change made, as a new file. The folder offered is the
+   application's own (`setups`, beside your captures) and the name is
+   that of your file with `_RE` after it; the file you gave is never
+   written over. Untick a change to leave it out. To try the set-up,
+   copy the file to `data\setups` of your LFS folder and choose it in the
+   garage.
 
-Change one thing at a time: the first one or two cards are the ones to
-try. Change one, drive the same laps and compare them on the other
-pages.
+Then drive the same laps with it and come back. What is left on the page
+is what is still to put right; when the laps show nothing, the set-up is
+as sound a base as these rules can make it.
 
 Good to know:
 
 - It wants three whole flying laps or more; with fewer it says that what
   you see is a first look. A lap from the grid and an out-lap are left
   out when there are flying laps, and so is the lap fixed as reference.
-- It can move seven settings: brake strength, brake balance, maximum
-  steering lock, the two anti-roll bars, the power locking of a
-  clutch-pack differential and the final drive ratio.
 - Nothing in it is written for one car or one track. What it reads are
   shares, not seconds: locked wheels against the time on the brakes,
   sliding against the time in the corners, wheelspin against the time on
   the throttle. A lap of forty seconds and one of three minutes are read
   alike. What depends on the car it takes from the set-up file: the
   steering lock and the differential each axle has.
+- It can move seven settings: brake strength, brake balance, maximum
+  steering lock, the two anti-roll bars, the power locking of a
+  clutch-pack differential and the final drive ratio.
 - The rules are simple and their thresholds were set on few cars (a
-  front-wheel-drive road car and a single-seater): take the cards as
+  front-wheel-drive road car and a single-seater): take what it says as
   advice from somebody who has looked at your laps, not as a verdict.
   The values proposed are steps from yours; the page does not know the
   range the garage allows for each car, and it does not look at wings,
@@ -988,7 +993,8 @@ from LFS or calibrate it.
 ## 16. Where your data is
 
 Your captures are in the workspace: `Documents\LFS Race Engineer`
-unless you chose another folder.
+unless you chose another folder. The set-ups the Set-up tab proposes are
+offered in its `setups` folder, unless you save them somewhere else.
 
 Everything else the application keeps for you is in one folder,
 `%LOCALAPPDATA%\LFS Race Engineer` (paste that into the address bar of

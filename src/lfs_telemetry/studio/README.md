@@ -272,12 +272,16 @@ imported lazily; without it, or without SteamVR, the mirror reports why
 and Studio works as before.
 
 The Set-up tab (`widgets/setup_page.py`) shares the `LapSet` of the question
-pages. It reads the selected laps with `telemetry.setup_advice` (the fixed
-reference lap and, when there are flying laps, the ones that are not, left
-out), ranks what they show by the aim chosen and shows a card for each thing.
-The sentences of the cards are in the module, one function per kind of text;
-the rules and their thresholds are not. A card can save the set-up of the laps
-with its change made (`telemetry.setup_file.write_setup`): always a new file.
+pages. The driver gives it the set-up file of the laps (a dialog or a drop on
+the page; remembered per car). It reads the selected laps with
+`telemetry.setup_advice` (the fixed reference lap and, when there are flying
+laps, the ones that are not, left out) and shows everything they ask of the
+set-up, what unsettles the car most first: there is no aim to choose. The
+changes that are ticked are the set-up proposed, saved as a new file with
+`telemetry.setup_file.write_setup`. The page knows nothing of the folder of
+the game: it reads the file it is given and offers to save in
+`user_dirs.setups_dir()`. The sentences are in the module, one function per
+kind of text; the rules and their thresholds are not.
 
 ### The observer page
 
