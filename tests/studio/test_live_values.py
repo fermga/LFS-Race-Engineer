@@ -37,6 +37,7 @@ from lfs_telemetry.studio.widgets.live_modules import diagnostics, radar, tyre_r
 from lfs_telemetry.studio.widgets.live_modules._base import level_color
 from lfs_telemetry.studio.widgets.live_modules.session import build_session_view
 from lfs_telemetry.studio.widgets.race_dashboard_dock import RaceDashboardDock
+from lfs_telemetry.telemetry import tyre_state
 from lfs_telemetry.telemetry.constants import GRAVITY
 from tests.studio._live_fixtures import TYRE_ROWS, dispose, real_snapshot, show
 
@@ -276,54 +277,85 @@ def test_session_chip_follows_the_session(dashboard, race_in_progress, mode, col
 
 
 # ---------------------------------------------------------------------------
-# Tyre grip: thresholds in physical units
+# Tyre grip: the state of each tyre, from real rows
 # ---------------------------------------------------------------------------
 
-_GOOD, _MARGINAL, _SLIDING = (
+_AIRBORNE, _GOOD, _MARGINAL, _SLIDING = (
+    tyre_risk._BAND_AIRBORNE,
     tyre_risk._BAND_GOOD,
     tyre_risk._BAND_MARGINAL,
     tyre_risk._BAND_SLIDING,
 )
+# Speed of the car when each row of TYRE_ROWS was taken, km/h.
+_SPEED_KMH = {
+    "straight": 126.0,
+    "coasting": 129.0,
+    "threshold_braking": 139.0,
+    "locked": 111.0,
+    "understeer": 82.0,
+    "wheelspin": 11.0,
+    "at_the_limit": 75.0,
+    "rear_cornering": 75.0,
+    "airborne": 111.0,
+}
+
+
+def _state(name: str) -> tyre_state.TyreState:
+    return tyre_state.state_of(TYRE_ROWS[name], _SPEED_KMH[name] / 3.6)
 
 
 @pytest.mark.parametrize(
-    ("state", "band"),
+    ("state", "band", "lights"),
     [
-        ("coasting", _GOOD),
-        ("straight", _GOOD),
-        ("rear_cornering", _GOOD),
-        ("threshold_braking", _GOOD),  # at 98 % of the grip, but not sliding
-        ("at_the_limit", _MARGINAL),
-        ("locked", _SLIDING),
-        ("understeer", _SLIDING),
-        ("wheelspin", _SLIDING),
+        ("coasting", _GOOD, ""),
+        ("straight", _GOOD, ""),
+        ("rear_cornering", _GOOD, ""),
+        # Braking at 98 % of the grip and a corner exit at the peak: near
+        # the limit, where a fast lap is driven. Yellow, and no light.
+        ("threshold_braking", _MARGINAL, ""),
+        ("at_the_limit", _MARGINAL, ""),
+        ("locked", _SLIDING, "lock"),
+        # Full throttle with the front washing out: both at once.
+        ("understeer", _SLIDING, "spin slide"),
+        ("wheelspin", _SLIDING, "spin"),
+        ("airborne", _AIRBORNE, ""),
     ],
 )
-def test_risk_level_of_real_tyre_rows(state, band):
-    row = TYRE_ROWS[state]
-    risk = tyre_risk.TyreRiskWindow._risk_level(row)
-    assert 0.0 <= risk <= 1.0
-    assert tyre_risk.TyreRiskWindow._grip_band(1.0 - risk, touching=True) == band
-
-
-def test_risk_orders_the_real_rows_by_how_much_they_slide():
-    risk = {k: tyre_risk.TyreRiskWindow._risk_level(r) for k, r in TYRE_ROWS.items()}
-    assert risk["coasting"] == 0.0
-    assert risk["straight"] == 0.0
-    assert risk["airborne"] == 0.0
-    assert (
-        risk["rear_cornering"]
-        < risk["threshold_braking"]
-        < risk["at_the_limit"]
-        < risk["locked"]
-        < risk["understeer"]
+def test_state_and_band_of_real_tyre_rows(state, band, lights):
+    tyre = _state(state)
+    lit = " ".join(
+        name
+        for name, on in zip(tyre_risk.LIGHTS, (tyre.lock, tyre.spin, tyre.slide), strict=True)
+        if on
     )
+    assert lit == lights
+    assert tyre_risk.band_of(tyre) == band
 
 
-def test_saturation_and_demand_follow_real_friction_use():
-    """They started at 4 and 1.5 times the load: no tyre gets there."""
+def test_grip_in_hand_orders_the_real_rows():
+    reserve = {name: _state(name).reserve for name in TYRE_ROWS}
+    assert reserve["airborne"] == 1.0
+    assert (
+        reserve["coasting"]
+        > reserve["straight"]
+        > reserve["rear_cornering"]
+        > reserve["threshold_braking"]
+        > reserve["locked"]
+    )
+    assert reserve["locked"] == reserve["understeer"] == reserve["at_the_limit"] == 0.0
+
+
+def test_a_slow_wheel_that_stops_with_the_car_is_no_lock_up():
+    """The last metre of every stop would light the lock-up light."""
+    row = dict(TYRE_ROWS["locked"])
+    assert tyre_state.state_of(row, 111.0 / 3.6).lock
+    assert not tyre_state.state_of(row, 15.0 / 3.6).lock
+
+
+def test_demand_follows_real_friction_use():
+    """It started at 1.5 times the load: no tyre gets there."""
     use = {k: tyre_risk.friction_use(r) for k, r in TYRE_ROWS.items()}
-    assert max(use.values()) < 1.5  # the whole real lap stays below the old thresholds
+    assert max(use.values()) < 1.5
     assert use["airborne"] == 0.0
     demand = {
         k: tyre_risk._ramp(u, tyre_risk.MU_DEMAND_LOW, tyre_risk.MU_DEMAND_HIGH)
@@ -332,16 +364,10 @@ def test_saturation_and_demand_follow_real_friction_use():
     assert demand["coasting"] == 0.0
     assert 0.0 < demand["rear_cornering"] < 1.0
     assert demand["at_the_limit"] == 1.0
-    saturation = {
-        k: tyre_risk._ramp(u, tyre_risk.MU_SATURATION_START, tyre_risk.MU_SATURATION_FULL)
-        for k, u in use.items()
-    }
-    assert saturation["straight"] == 0.0
-    assert 0.0 < saturation["threshold_braking"] < saturation["at_the_limit"] < 1.0
 
 
-def _tyres(state: str) -> list[dict]:
-    return [dict(TYRE_ROWS[state], corner=c) for c in ("RL", "RR", "FL", "FR")]
+def _tyres(state: str, **changes) -> list[dict]:
+    return [dict(TYRE_ROWS[state], corner=c, **changes) for c in ("RL", "RR", "FL", "FR")]
 
 
 def test_grip_panel_starts_full_and_its_trend_moves(source):
@@ -350,17 +376,48 @@ def test_grip_panel_starts_full_and_its_trend_moves(source):
     try:
         source.feed(real_snapshot())
         wheels, _lowest = win._build_view()
-        assert [w[1] for w in wheels] == [100, 100, 100, 100]
+        assert [w[1] for w in wheels] == [90, 90, 99, 97], "rolling at 27 km/h: grip in hand"
         assert {w[2] for w in wheels} == {_GOOD}
-        assert {w[6] for w in wheels} == {0}
+        assert {w[5] for w in wheels} == {0}
 
         # The fronts wash out: grip falls while the tyres are loaded.
         for _ in range(4):
             source.feed(real_snapshot(tyres=_tyres("understeer"), view_speed_kmh=82.0))
         wheels, _lowest = win._build_view()
-        assert all(w[1] < 100 for w in wheels)
-        assert {w[6] for w in wheels} == {-1}, "the arrow points down while grip is being lost"
-        assert all(w[3] for w in wheels), "the sliding light is on"
+        assert all(w[1] < 10 for w in wheels), "the whole patch slides: almost no grip in hand"
+        assert {w[2] for w in wheels} == {_SLIDING}
+        assert {w[5] for w in wheels} == {-1}, "the arrow points down while grip is being lost"
+        assert {w[3] for w in wheels} == {(False, True, True)}, "spinning and sliding, not locked"
+    finally:
+        dispose(win)
+
+
+def test_a_light_stays_on_long_enough_to_be_read(source):
+    win = show(lm.TyreRiskWindow(source))
+    try:
+        source.feed(real_snapshot(tyres=_tyres("locked"), view_speed_kmh=111.0))
+        for tick in range(tyre_risk.LIGHT_HOLD_TICKS):
+            wheels, _lowest = win._build_view()
+            assert {w[3] for w in wheels} == {(True, False, False)}, tick
+            assert {w[2] for w in wheels} == {_SLIDING}, "a light that is on means red"
+            source.feed(real_snapshot(tyres=_tyres("coasting"), view_speed_kmh=111.0))
+        wheels, _lowest = win._build_view()
+        assert {w[3] for w in wheels} == {(False, False, False)}
+        assert {w[2] for w in wheels} == {_GOOD}
+    finally:
+        dispose(win)
+
+
+def test_what_happened_between_two_snapshots_reaches_the_panel(source):
+    """A lock-up of 30 ms falls between two snapshots: the capture reports it."""
+    win = show(lm.TyreRiskWindow(source))
+    try:
+        rolling_now = _tyres("coasting", lock=True, slip_frac_peak=1.0)
+        source.feed(real_snapshot(tyres=rolling_now, view_speed_kmh=129.0))
+        wheels, _lowest = win._build_view()
+        assert {w[3] for w in wheels} == {(True, False, False)}
+        assert {w[2] for w in wheels} == {_SLIDING}
+        assert all(w[1] <= 50 for w in wheels), "the number shows the worst of the interval"
     finally:
         dispose(win)
 

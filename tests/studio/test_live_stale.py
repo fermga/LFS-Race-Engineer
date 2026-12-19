@@ -381,7 +381,8 @@ def test_grip_panel_forgets_its_history_when_the_data_stop(qapp, clock):
 
         go_stale(source, clock)
         source.feed(real_snapshot())  # the car is back, rolling gently
-        assert [w[1] for w in win._build_view()[0]] == [100, 100, 100, 100]
+        # What its tyres say now, at once: nothing of the slide is left.
+        assert [w[1] for w in win._build_view()[0]] == [90, 90, 99, 97]
     finally:
         dispose(win)
 

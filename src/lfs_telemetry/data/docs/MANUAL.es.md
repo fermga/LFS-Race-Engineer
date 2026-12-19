@@ -440,7 +440,7 @@ los módulos que quieras.
 | **Barra de delta frente a la mejor vuelta personal** | tiempo ganado (verde) o perdido (rojo) respecto a tu mejor vuelta de esta captura, en este punto de la pista |
 | **Delta de velocidad frente a la mejor vuelta personal (mismo punto del circuito)** | cuánto más rápido (verde) o más lento (rojo) vas ahora que en tu mejor vuelta en este mismo punto |
 | **Información de sesión (dinámica)** | posición, vuelta, tiempos, diferencias y la clasificación |
-| **Agarre (por rueda)** | lo cerca que está cada neumático de deslizar; se pone en rojo con una rueda bloqueada o deslizando |
+| **Agarre (por rueda)** | el agarre que le queda a cada neumático: verde, amarillo cerca del límite, rojo si lo ha pasado. Tres luces dicen cómo lo pasó: **B** bloqueo, **P** patinaje, **D** deslizamiento lateral |
 | **Diferencia con el coche de delante**, **Diferencia con el coche de detrás** | la diferencia con el coche que va delante y con el que va detrás |
 | **Marcha (dígito grande)** | la marcha |
 | **Barra de RPM** | las revoluciones, en una barra |

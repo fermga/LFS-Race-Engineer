@@ -493,8 +493,16 @@ def test_enrich_dataframe_combined_channels():
         df[f"wheel_{c}_susp_deflect_m"] = 0.030 if c.startswith("F") else 0.020
     df["roll"] = 0.05  # rad
     df["pitch"] = -0.02  # rad
-    df.loc[0, "wheel_FL_slip_ratio"] = -0.5  # locked under braking
+    for c in ("FL", "FR", "RL", "RR"):
+        df[f"wheel_{c}_slip_fraction"] = 0.3
+        df[f"wheel_{c}_touching"] = 1
+    df.loc[0, "wheel_FL_slip_ratio"] = -0.5  # locked under braking:
+    df.loc[0, "wheel_FL_slip_fraction"] = 1.0  # the whole patch slides
     df.loc[0, "brake"] = 0.8
+    df.loc[1, "wheel_FR_slip_ratio"] = 0.4  # a driven wheel spinning
+    df.loc[1, "wheel_FR_slip_fraction"] = 1.0
+    df.loc[2, "wheel_RL_tan_slip_angle"] = 0.5  # the tail stepping out
+    df.loc[2, "wheel_RL_slip_fraction"] = 1.0
 
     out = enrich_dataframe(df, CarSpec())
 
@@ -506,9 +514,14 @@ def test_enrich_dataframe_combined_channels():
     assert out["rake_compression_m"].iloc[0] == pytest.approx(0.010)
     # All wheels share |tan α|=0.05 ⇒ balance = 0.
     assert out["slip_angle_balance_rad"].iloc[0] == pytest.approx(0.0)
-    # Lockup detected on FL only at row 0.
-    assert bool(out["wheel_FL_lockup"].iloc[0]) is True
-    assert bool(out["wheel_FR_lockup"].iloc[0]) is False
+    # Each tyre past its limit is told apart by the way it went past it.
+    events = {
+        f"{c} {kind}": list(np.flatnonzero(out[f"wheel_{c}_{kind}"]))
+        for c in ("FL", "FR", "RL", "RR")
+        for kind in ("lockup", "wheelspin", "sliding")
+        if out[f"wheel_{c}_{kind}"].any()
+    }
+    assert events == {"FL lockup": [0], "FR wheelspin": [1], "RL sliding": [2]}
     # Brake power > 0 at row 0 (long. force is +400 N per wheel in the
     # fixture, which is *positive*; the brake-power channel clips
     # negative-net-force only, so net positive long. force yields 0 W).

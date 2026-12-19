@@ -39,6 +39,7 @@ from ..telemetry.predict import SplitPredictor
 from ..telemetry.protocol.insim import RaceContext
 from ..telemetry.protocol.packets import DL_PITSPEED, WHEEL_ORDER
 from ..telemetry.track.loader import load_node_distances
+from ..telemetry.tyre_state import classify
 from .status import StatusReporter
 
 #: Seconds between two snapshots.
@@ -114,6 +115,10 @@ class LiveFeed:
         # Where each car was at the last snapshot, for the standings of a
         # race while a car is between the finish node and the timing line.
         self._seam = live_publisher.FinishLineSeam()
+        # What each tyre did since the last snapshot: [locked, spun, slid,
+        # highest slip fraction]. A snapshot shows one sample in ten, and a
+        # lock-up can be shorter than the tenth of a second between two.
+        self._tyre_window: dict[str, list[Any]] = {}
 
     # -- what the session tells -------------------------------------------
 
@@ -125,6 +130,40 @@ class LiveFeed:
         """
         self._newest = sample
         self._newest_at = now
+        self._note_tyres(sample)
+
+    def _note_tyres(self, sample: TelemetrySample) -> None:
+        """Add what the tyres of ``sample`` do to the window of the next snapshot."""
+        os2 = sample.outsim2
+        if os2 is None or not os2.wheels:
+            return
+        speed_ms = _speed_ms(sample) or 0.0
+        for corner, wheel in zip(WHEEL_ORDER, os2.wheels, strict=True):
+            lock, spin, slide = classify(
+                wheel.slip_fraction,
+                wheel.slip_ratio,
+                wheel.tan_slip_angle,
+                wheel.vertical_load_n,
+                wheel.touching,
+                speed_ms,
+            )
+            seen = self._tyre_window.setdefault(corner, [False, False, False, 0.0])
+            seen[0] = seen[0] or bool(lock)
+            seen[1] = seen[1] or bool(spin)
+            seen[2] = seen[2] or bool(slide)
+            fraction = float(wheel.slip_fraction)
+            if wheel.touching and math.isfinite(fraction):
+                seen[3] = max(seen[3], fraction)
+
+    def _take_tyre_window(self, values: dict[str, Any]) -> None:
+        """Put the window into the tyre rows of ``values`` and start a new one."""
+        window, self._tyre_window = self._tyre_window, {}
+        for row in values.get("last_sample_tyres") or ():
+            seen = window.get(row["corner"])
+            if seen is None:
+                continue
+            row["lock"], row["spin"], row["slide"] = seen[0], seen[1], seen[2]
+            row["slip_frac_peak"] = max(float(seen[3]), float(row["slip_frac"]))
 
     def on_armed(self, sample: TelemetrySample, now: float) -> None:
         """Recording starts: the lap clock starts with it.
@@ -291,6 +330,7 @@ class LiveFeed:
         """
         self._check_owner(ctx)
         if sample is None:
+            self._tyre_window.clear()
             _predicted, spb_ms = self._prediction(ctx, None)
             return live_publisher.build_snapshot(
                 ctx,
@@ -306,6 +346,8 @@ class LiveFeed:
         delta_ms, speed_delta = self._delta(sample, ctx, lap_ms)
         predicted_ms, spb_ms = self._prediction(ctx, lap_ms)
         fuel_pct = _fuel_pct(sample)
+        values = self._sample_values(sample)
+        self._take_tyre_window(values)
         return live_publisher.build_snapshot(
             ctx,
             armed=armed,
@@ -320,7 +362,7 @@ class LiveFeed:
             node_to_s_m=self._node_to_s_m,
             track_length_m=self._track_length_m,
             seam=self._seam,
-            **self._sample_values(sample),
+            **values,
         )
 
     def _refresh_track(self, track: str | None) -> None:
@@ -480,7 +522,6 @@ class LiveFeed:
                 last_sample_rpm=og.rpm,
                 last_sample_gear=og.gear,
                 last_sample_fuel_pct=og.fuel * 100.0,
-                last_sample_brake=og.brake,
                 last_sample_pit_limiter=bool(og.show_lights & DL_PITSPEED),
             )
         if sample.outsim is not None:
@@ -492,12 +533,8 @@ class LiveFeed:
                 last_sample_accel_lat_ms2=float(lat), last_sample_accel_lon_ms2=float(lon)
             )
         os2 = sample.outsim2
-        if os2 is not None:
-            # The extended packet has the real handbrake position.
-            if os2.handbrake is not None:
-                values["last_sample_handbrake"] = float(os2.handbrake)
-            if os2.wheels:
-                values.update(LiveFeed._wheel_values(os2.wheels))
+        if os2 is not None and os2.wheels:
+            values.update(LiveFeed._wheel_values(os2.wheels))
         return values
 
     @staticmethod

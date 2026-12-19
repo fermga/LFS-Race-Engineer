@@ -736,7 +736,21 @@ _WHEEL_DERIVED: tuple[tuple[str, str, str, str, str], ...] = (
         "Lockup",
         "bool",
         "Derived",
-        "brake>0.1 ∧ slip_ratio<−0.3: the wheel is locking",
+        "The tyre is past its limit under braking: the wheel turns slower than the road",
+    ),
+    (
+        "wheel_{c}_wheelspin",
+        "Wheelspin",
+        "bool",
+        "Derived",
+        "The tyre is past its limit under power: the wheel turns faster than the road",
+    ),
+    (
+        "wheel_{c}_sliding",
+        "Sliding",
+        "bool",
+        "Derived",
+        "The tyre is past its limit sideways: it does not go where it points",
     ),
 )
 

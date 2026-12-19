@@ -78,6 +78,7 @@ from .protocol.packets import (
     WHEEL_ORDER,
 )
 from .track.loader import cached_track_geometry
+from .tyre_state import classify
 
 # Name of this module as a pattern for ``warnings.filterwarnings``.
 _THIS_MODULE = re.escape(__name__)
@@ -975,9 +976,13 @@ def _add_combined_channels(
       Direct kinematic balance: positive → front slides (understeer),
       negative → rear slides (oversteer). Complements
       ``understeer_index`` (yaw-rate based).
-    * ``wheel_<c>_lockup`` — boolean: braking with deeply negative slip
-      ratio at that wheel (``brake > 0.1`` and ``slip_ratio < −0.3``).
-      Per-wheel lock-up detector independent of any tyre radius.
+    * ``wheel_<c>_lockup``, ``wheel_<c>_wheelspin``, ``wheel_<c>_sliding``
+      — booleans: the tyre is past its limit, and which way. Locked: the
+      wheel turns slower than the road. Spinning: a driven wheel turns
+      faster. Sliding: it moves sideways. The definition is the one of the
+      overlay's grip panel (:mod:`lfs_telemetry.telemetry.tyre_state`):
+      the whole contact patch slides (LFS's slip fraction) and the slip is
+      half as much again as the slip of the tyre's peak.
     * ``brake_power_w`` — instantaneous mechanical brake power
       ``|F_long_total| · ground speed`` while braking. Integrates per
       lap to a reliable brake-heat / brake-pad-wear proxy.
@@ -1032,15 +1037,29 @@ def _add_combined_channels(
         # tan column as a near-angle is acceptable for a balance metric.
         df["slip_angle_balance_rad"] = af - ar
 
-    # --- Per-wheel lockup (slip-ratio based, no tyre radius needed) --
-    if "brake" in df.columns:
-        braking = df["brake"].astype(float) > 0.1
+    # --- Per-wheel tyre state: locked, spinning, sliding sideways -----
+    ground_speed = _physical_speed(df)
+    if ground_speed is not None:
         for c in WHEEL_ORDER:
-            sr_col = f"wheel_{c}_slip_ratio"
-            if sr_col not in df.columns:
+            wheel = [
+                f"wheel_{c}_{name}"
+                for name in (
+                    "slip_fraction",
+                    "slip_ratio",
+                    "tan_slip_angle",
+                    "vertical_load_n",
+                    "touching",
+                )
+            ]
+            if not _has(df, *wheel):
                 continue
-            sr = df[sr_col].astype(float)
-            df[f"wheel_{c}_lockup"] = (braking & (sr < -0.3)).astype(bool)
+            fraction, ratio, tan_slip, load = (df[col].astype(float) for col in wheel[:4])
+            # A wheel whose "touching" is not known counts as in the air.
+            touching = df[wheel[4]].fillna(0).astype(bool)
+            lock, spin, slide = classify(fraction, ratio, tan_slip, load, touching, ground_speed)
+            df[f"wheel_{c}_lockup"] = lock
+            df[f"wheel_{c}_wheelspin"] = spin
+            df[f"wheel_{c}_sliding"] = slide
 
     # --- Brake power dissipation -------------------------------------
     long_cols = [f"wheel_{c}_tyre_long_force_n" for c in WHEEL_ORDER]

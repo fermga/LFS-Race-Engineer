@@ -410,6 +410,8 @@ def build_radar_cars(view: CompCar, cars: Iterable[CompCar]) -> list[RadarCar]:
 _TYRE_DECIMALS = {
     "temp_c": 1,
     "slip_frac": 3,
+    # The highest slip fraction since the snapshot before.
+    "slip_frac_peak": 3,
     "slip_ratio": 3,
     "load_n": 1,
     "tan_slip": 4,
@@ -431,6 +433,10 @@ def _tyre_rows(rows: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
             for key, decimals in _TYRE_DECIMALS.items():
                 tyre[key] = _rounded(row.get(key), decimals)
             tyre["touching"] = bool(row.get("touching", False))
+            # What the tyre did at any moment since the snapshot before
+            # (see lfs_telemetry.telemetry.tyre_state).
+            for event in ("lock", "spin", "slide"):
+                tyre[event] = bool(row.get(event, False))
         except (TypeError, ValueError):
             continue
         tyres.append(tyre)
@@ -528,8 +534,6 @@ def build_snapshot(
     last_sample_rpm: float | None = None,
     last_sample_gear: int | None = None,
     last_sample_fuel_pct: float | None = None,
-    last_sample_brake: float | None = None,
-    last_sample_handbrake: float | None = None,
     last_sample_accel_lat_ms2: float | None = None,
     last_sample_accel_lon_ms2: float | None = None,
     last_sample_tyres: list[dict[str, Any]] | None = None,
@@ -588,8 +592,6 @@ def build_snapshot(
         "view_rpm": _rounded(last_sample_rpm, 0),
         "view_gear": int(last_sample_gear) if last_sample_gear is not None else None,
         "view_fuel_pct": _rounded(last_sample_fuel_pct, 2),
-        "view_brake": _rounded(last_sample_brake, 3),
-        "view_handbrake": _rounded(last_sample_handbrake, 3),
         "view_accel_lat_ms2": _rounded(last_sample_accel_lat_ms2, 3),
         "view_accel_lon_ms2": _rounded(last_sample_accel_lon_ms2, 3),
         "tyres": _tyre_rows(last_sample_tyres),

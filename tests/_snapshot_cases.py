@@ -88,8 +88,6 @@ SAMPLE_FIELDS: dict[str, Any] = {
     "last_sample_rpm": 6543.21,
     "last_sample_gear": 4,
     "last_sample_fuel_pct": 43.21987,
-    "last_sample_brake": 0.01234,
-    "last_sample_handbrake": 0.0,
     "last_sample_accel_lat_ms2": 7.123456,
     "last_sample_accel_lon_ms2": -2.5,
     "last_sample_tyres": [
@@ -103,6 +101,9 @@ SAMPLE_FIELDS: dict[str, Any] = {
             "fx_n": 100.55,
             "fy_n": -200.25,
             "touching": True,
+            # Since the snapshot before: the patch slid whole, the wheel locked.
+            "slip_frac_peak": 0.98765,
+            "lock": True,
         },
         {"corner": None, "temp_c": None},
         {"corner": "FL", "temp_c": "hot"},

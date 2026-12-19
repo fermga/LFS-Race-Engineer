@@ -188,6 +188,8 @@ _LABEL_ES_FALLBACK: dict[str, str] = {
     "Tyre work": "Trabajo del neum.",
     "Susp. speed": "Velocidad susp.",
     "Lockup": "Bloqueo",
+    "Wheelspin": "Patinaje",
+    "Sliding": "Deslizamiento",
 }
 _DESCRIPTION_ES_FALLBACK: dict[str, str] = {
     # --- Lap ---
@@ -469,8 +471,14 @@ _DESCRIPTION_ES_FALLBACK: dict[str, str] = {
     "Damper velocity (>0 bump, <0 rebound)": (
         "Velocidad del amortiguador (>0 compresión, <0 extensión)"
     ),
-    "brake>0.1 ∧ slip_ratio<−0.3: the wheel is locking": (
-        "brake>0,1 ∧ slip_ratio<−0,3: la rueda se está bloqueando"
+    "The tyre is past its limit under braking: the wheel turns slower than the road": (
+        "El neumático ha pasado su límite al frenar: la rueda gira más despacio que el asfalto"
+    ),
+    "The tyre is past its limit under power: the wheel turns faster than the road": (
+        "El neumático ha pasado su límite al acelerar: la rueda gira más deprisa que el asfalto"
+    ),
+    "The tyre is past its limit sideways: it does not go where it points": (
+        "El neumático ha pasado su límite de lado: no va hacia donde apunta"
     ),
 }
 _INTERP_BY_COLUMN_ES: dict[str, str] = {

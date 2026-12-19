@@ -61,8 +61,6 @@ READERS: dict[str, tuple[str, ...]] = {
     "view_speed_kmh": ("speed", "pit_limiter", "grip", DASHBOARD),
     "view_fuel_pct": ("fuel_pct", DASHBOARD),
     "fuel_laps_remaining": ("fuel_laps", DASHBOARD),
-    "view_brake": ("grip",),
-    "view_handbrake": ("grip",),
     "view_accel_lat_ms2": ("gmeter",),
     "view_accel_lon_ms2": ("gmeter",),
     "view_pit_limiter": ("pit_limiter",),
@@ -76,6 +74,10 @@ READERS: dict[str, tuple[str, ...]] = {
     "tyres[].fx_n": ("grip",),
     "tyres[].fy_n": ("grip",),
     "tyres[].touching": ("grip",),
+    "tyres[].slip_frac_peak": ("grip",),
+    "tyres[].lock": ("grip",),
+    "tyres[].spin": ("grip",),
+    "tyres[].slide": ("grip",),
     # --- timing -------------------------------------------------------------
     "current_lap_ms": ("session_info", DASHBOARD),
     "last_lap_ms": ("session_info", DASHBOARD),
@@ -159,6 +161,9 @@ RETIRED: frozenset[str] = frozenset(
         "view_speed_ms",
         "view_throttle",  # only the pedal windows read them, and no view offered those (RED-03)
         "view_clutch",
+        # The grip panel told a lock-up by the pedal; it now goes by the tyre alone.
+        "view_brake",
+        "view_handbrake",
         "view_max_slip",
         "view_max_slip_ratio",
         "view_x_m",
@@ -336,8 +341,6 @@ def _produced_snapshot() -> dict:
         last_sample_rpm=4129.0,
         last_sample_gear=2,
         last_sample_fuel_pct=47.29,
-        last_sample_brake=0.0,
-        last_sample_handbrake=0.0,
         last_sample_accel_lat_ms2=-0.196,
         last_sample_accel_lon_ms2=0.799,
         last_sample_tyres=real_snapshot()["tyres"],

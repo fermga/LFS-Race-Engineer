@@ -78,7 +78,6 @@ def test_every_registry_row_appears_whole(pages, language):
 def test_text_with_angle_brackets_is_not_swallowed(pages):
     # The fragments the old page lost: Qt read "<0.05 ... >" as a tag.
     assert "throttle<0.05 ∧ brake<0.05 ∧ ground speed>3 m/s" in pages["en"]
-    assert "brake>0.1 ∧ slip_ratio<−0.3: the wheel is locking" in pages["en"]
     assert "Damper velocity (>0 bump, <0 rebound)" in pages["en"]
     spanish = channel_info("coasting").localized(language="es").description
     assert "<" in spanish and spanish in pages["es"]
@@ -146,7 +145,7 @@ def test_the_cfg_lines_are_the_ones_the_patch_writes(pages, language):
 
 
 def test_the_tooltips_keep_their_angle_brackets_too(qapp):
-    for column in ("coasting", "wheel_FL_lockup", "wheel_RR_susp_speed_mps"):
+    for column in ("coasting", "wheel_RR_susp_speed_mps"):
         info = channel_info(column)
         for language in LANGUAGES:
             text = info.localized(translate=tr, language=language)

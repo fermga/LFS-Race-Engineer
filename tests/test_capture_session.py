@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import io
 import json
 import math
@@ -349,6 +350,64 @@ def test_the_live_file_follows_the_lap_in_progress(tmp_path):
     assert len(snap["standings"]) == 2
     assert snap["traffic"]["num_cars"] == 2
     assert {car["plid"] for car in snap["cars"]} == {1, 2}
+
+
+def _with_wheel(sample, corner_index: int, **changes):
+    """``sample`` with one wheel changed (0 to 3: RL, RR, FL, FR)."""
+    wheels = list(sample.outsim2.wheels)
+    wheels[corner_index] = dataclasses.replace(wheels[corner_index], **changes)
+    sample.outsim2 = dataclasses.replace(sample.outsim2, wheels=wheels)
+    return sample
+
+
+def test_a_lock_up_between_two_snapshots_is_in_the_next_one(tmp_path):
+    """The snapshot shows one sample in ten: 30 ms of locked wheel fell between two.
+
+    Seen with a real lap: 24 of 94 wheelspins and 2 of 17 lock-ups were
+    shorter than the tenth of a second between two snapshots.
+    """
+    feed_ = LiveFeed(tmp_path / "live.json", StatusReporter(io.StringIO()))
+    ctx = new_context()
+
+    def drive(first_ms: int, locked_ms: tuple[int, ...] = ()) -> dict:
+        sample = None
+        for time_ms in range(first_ms, first_ms + 100, 10):
+            sample = make_sample(time_ms, ctx=ctx)
+            if time_ms in locked_ms:
+                # Front left: the whole patch slides, the wheel almost stopped.
+                _with_wheel(sample, 2, slip_fraction_byte=255, slip_ratio=-0.9)
+            feed_.take(sample, now=time_ms / 1000.0)
+        return feed_.snapshot(sample, ctx, armed=True, samples_count=10, now=first_ms / 1000.0)
+
+    snap = drive(1_000, locked_ms=(1_020, 1_030, 1_040))
+
+    tyres = {tyre["corner"]: tyre for tyre in snap["tyres"]}
+    assert tyres["FL"]["lock"] is True
+    assert tyres["FL"]["slip_frac_peak"] == 1.0
+    assert tyres["FL"]["slip_frac"] == pytest.approx(30 / 255, abs=1e-3), "rolling again by now"
+    assert (tyres["FL"]["spin"], tyres["FL"]["slide"]) == (False, False)
+    for corner in ("RL", "RR", "FR"):
+        assert not any(tyres[corner][event] for event in ("lock", "spin", "slide")), corner
+
+    # The next tenth of a second starts from nothing.
+    after = {tyre["corner"]: tyre for tyre in drive(1_100)["tyres"]}
+    assert after["FL"]["lock"] is False
+    assert after["FL"]["slip_frac_peak"] == after["FL"]["slip_frac"]
+
+
+def test_the_window_of_the_tyres_is_dropped_when_the_samples_stop(tmp_path):
+    """Back from the garage: the lock-up of before the pause is not shown as new."""
+    feed_ = LiveFeed(tmp_path / "live.json", StatusReporter(io.StringIO()))
+    ctx = new_context()
+    locked = _with_wheel(make_sample(1_000, ctx=ctx), 2, slip_fraction_byte=255, slip_ratio=-0.9)
+    feed_.take(locked, now=1.0)
+
+    feed_.snapshot(None, ctx, armed=True, samples_count=1, now=5.0)  # no fresh sample
+    rolling = make_sample(60_000, ctx=ctx)
+    feed_.take(rolling, now=60.0)
+    snap = feed_.snapshot(rolling, ctx, armed=True, samples_count=2, now=60.0)
+
+    assert not any(tyre["lock"] for tyre in snap["tyres"])
 
 
 def test_the_lap_clock_starts_when_the_car_is_armed(tmp_path):

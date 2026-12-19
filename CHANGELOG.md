@@ -5,6 +5,47 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+Found and measured in the first sessions against a running LFS (0.8D).
+
+### Added
+
+- Two channels per wheel in Studio, next to the lock-up one: **Wheelspin**
+  and **Sliding**. A tyre past its limit is told apart by the way it went
+  past it: the wheel turns slower than the road (brake), faster (throttle)
+  or moves sideways (steering, speed).
+
+### Changed
+
+- The grip panel of the overlay is rebuilt on what LFS says of each tyre:
+  the share of its contact patch that slides. Measured on real laps, that
+  share reaches 1 exactly where the tyre gives all it has (8 to 10 degrees
+  of slip angle, 7 % of slip under braking). The number is the grip in
+  hand; green, yellow near the limit, red past it; and three lights say
+  how: locked, wheelspin, sliding. Before, the "sliding" light came on at
+  5.7 degrees, ordinary cornering: it was lit for 27 % of a lap in which
+  no wheel ever slid, and with the front wheels sliding at 31 degrees the
+  panel was red less than half of the time.
+- The capture reports to the overlay what each tyre did between two
+  snapshots. The overlay sees one sample in ten: in a real lap, 24 of 94
+  wheelspins and 2 of 17 lock-ups were shorter than that and never shown.
+- **Lockup** in Studio is the same event as the lock-up light of the
+  overlay. It was `brake > 0.1 and slip ratio < -0.3`; a wheel dragged by
+  the engine, or one that slides at 15 % of slip, was not counted.
+
+### Fixed
+
+- A capture recorded nothing, and the overlay stayed empty, when LFS sent
+  OutSim and OutGauge a few milliseconds apart. Each stream has a timer
+  of its own: in a session that began in an outside view, LFS 0.8D sent
+  OutGauge at ...920, ...930 and OutSim at ...913, ...923, and only
+  packets with the very same time stamp were joined. Each OutSim packet
+  is now joined with the OutGauge packet just before it. The fault was
+  also in 0.5.x.
+- When OutGauge arrives and OutSim does not, the capture now says the
+  usual reason: LFS sends OutSim only from the driver's view or a custom
+  view. It used to point at `cfg.txt` alone. The README and the manual
+  say it too.
+
 ## [0.6.0] — 2026-12-19
 
 The result of a full review of the project. In short:

@@ -1023,6 +1023,10 @@ _ES: dict[str, str] = {
     "LEADERBOARD": "POSICIONES",
     "-- no classification yet --": "-- aún sin posiciones --",
     "GRIP": "AGARRE",
+    # Lights of the grip panel: locked, wheelspin, sliding.
+    "L": "B",
+    "W": "P",
+    "S": "D",
     "no wheel telemetry": "sin telemetría de ruedas",
     "low: {corner}": "menor: {corner}",
     # --- Track map panel ---------------------------------------------------
