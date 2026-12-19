@@ -1231,16 +1231,12 @@ _ES: dict[str, str] = {
     "Could not save calibration: {error}": "No se pudo guardar la calibración: {error}",
     "Saved calibration for {env} to:\n{path}": "Calibración de {env} guardada en:\n{path}",
     # --- Elevation panel ---------------------------------------------------
-    "Z [m]": "Z [m]",
     "lap position [m]": "posición en la vuelta [m]",
     "banking [deg]": "peralte [°]",
     "{name} cannot be drawn: {error}": "{name} no se puede dibujar: {error}",
     "{name} has no lap position, so it has no place on this axis.": "{name} no tiene posición en la vuelta, así que no se puede situar en este eje.",
     "{name} has no height data.": "{name} no tiene datos de altura.",
-    "Orange triangles: blind crests (less than {metres} m of road in sight).": "Triángulos naranjas: cambios de rasante (menos de {metres} m de pista a la vista).",
-    "The capture does not say which track it is: only the laps are drawn.": "La captura no indica el circuito: solo se dibujan las vueltas.",
     "Reading the terrain of {name}…": "Leyendo el terreno de {name}…",
-    "No track geometry for {track}: only the laps are drawn.": "No hay geometría del circuito {track}: solo se dibujan las vueltas.",
     "Terrain, surface and banking from {file}.": "Terreno, superficie y peralte tomados de {file}.",
     "Terrain off: {file} could not be read ({error}).": "Terreno desactivado: no se pudo leer {file} ({error}).",
     "Terrain off: {file} has nothing along {track}.": "Terreno desactivado: {file} no contiene nada a lo largo de {track}.",
@@ -1252,14 +1248,21 @@ _ES: dict[str, str] = {
         "LFS…), así que no se puede buscar la malla SMX de {name}."
     ),
     (
-        "Terrain off: no SMX mesh of {name} in {folder}. LFS does not install these files: "
-        "they are a separate download (lfs.net, Programmer, SMX meshes) to unpack into "
-        "that folder."
+        "Terrain off: no SMX mesh of {name} in {folder} (a separate download from lfs.net, "
+        "see the manual)."
     ): (
-        "Terreno desactivado: no hay malla SMX de {name} en {folder}. LFS no instala estos "
-        "archivos: son una descarga aparte (lfs.net, Programmer, SMX meshes) que se "
-        "descomprime en esa carpeta."
+        "Terreno desactivado: no hay malla SMX de {name} en {folder} (es una descarga aparte "
+        "de lfs.net; el manual lo explica)."
     ),
+    "blind crest (less than {metres} m of road in sight)": (
+        "cambio de rasante (menos de {metres} m de pista a la vista)"
+    ),
+    "ground within 25 m of the track": "terreno a menos de 25 m de la pista",
+    "asphalt": "asfalto",
+    "kerb": "piano",
+    "run-off": "escapatoria",
+    "grass": "hierba",
+    "banking (right-hand axis)": "peralte (eje de la derecha)",
     # --- Race dashboard panel ----------------------------------------------
     "No live data. Waiting for the capture…": "Sin datos en directo. Esperando a la captura…",
     "race": "carrera",

@@ -188,9 +188,10 @@ def test_cursor_of_45_is_45_seconds_on_the_time_axis(docks):
     here = track.at(where)[0]
     assert map_dock._dot.position() == pytest.approx((here[0], here[1]), abs=0.02)
     x, z = elevation_dock._dot.position()
-    # The elevation plot still runs along lap position.
+    # The elevation plot still runs along lap position, and its dot rides
+    # on the profile of the track that is drawn there.
     assert x == pytest.approx(where, abs=0.01)
-    assert z == pytest.approx(here[2] - 0.4, abs=0.02)
+    assert z == pytest.approx(here[2], abs=0.02)
     # The same number on the distance axis is 10 m after the line.
     bus.set_x_axis_kind(AXIS_DISTANCE)
     assert not map_dock._dot.isVisible() and not elevation_dock._dot.isVisible()

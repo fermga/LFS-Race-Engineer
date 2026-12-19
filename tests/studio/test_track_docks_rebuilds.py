@@ -400,7 +400,7 @@ def test_elevation_window_stays_responsive_while_the_mesh_is_read(elevation_scen
     monkeypatch.setattr(elevation_module, "build_track_side_view", slow_build)
     lap = make_lap(track)
     deliver(bus, loader, [lap])  # returns at once
-    assert lap.source_path in dock._lines
+    assert dock._profile_item is not None, "the height the lap drove at, meanwhile"
     assert dock._envelope_item is None
     release.set()
     assert dock.wait_until_idle()

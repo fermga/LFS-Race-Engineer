@@ -618,16 +618,26 @@ end.
 
 ### 12.2. Elevation
 
-The height of the track along the lap, for each selected lap, with a dot
-at the cursor. Orange triangles mark blind crests.
+The height of the track along the lap, in metres, as one profile with a
+dot at the cursor. It is the profile of the track itself: the selected
+laps are not drawn one by one, because every lap climbs the same hills
+and their lines lie on top of each other to the centimetre.
+
+- The numbers along the top edge are the corners, the same ones as on
+  the track map. The dashed lines are the finish line and the dotted
+  ones the sector lines.
+- Orange triangles mark blind crests, where less than 60 m of road is in
+  sight. The line above the plot says so while there are any.
+- The mouse wheel zooms and dragging moves the view; a double click
+  shows the whole profile again.
 
 With the SMX mesh of the track, the panel adds a grey band (the lowest
 and highest ground near the track), a strip coloured by surface
-(asphalt, kerb, run-off, grass) and the banking of the road. LFS does
-not install these meshes: they are a separate download from lfs.net, to
-unpack into `data\smx` in your LFS folder. The line at the bottom of the
-panel says which mesh is in use, or that there is none and where it
-looked.
+(asphalt, kerb, run-off, grass) and the banking of the road, on an axis
+of its own on the right. LFS does not install these meshes: they are a
+separate download from lfs.net (Programmer, SMX meshes), to unpack into
+`data\smx` in your LFS folder. While the mesh is missing, the line
+under the plot says so and where it looked.
 
 ### 12.3. Race dashboard
 

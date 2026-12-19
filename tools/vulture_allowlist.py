@@ -469,6 +469,10 @@ _._envelope_item  # property. inspection hook. Read by: tests (test_track_docks_
 _._strip_item  # property. inspection hook. Read by: tests (test_track_docks_rebuilds.py, test_track_elevation_dock.py)
 _._banking_item  # property. inspection hook. Read by: tests (test_track_elevation_dock.py)
 _.status_text  # method. inspection hook. Read by: tests (test_track_docks_shutdown.py, test_track_elevation_dock.py)
+_.legend_text  # method. inspection hook. Read by: tests (test_track_elevation_dock.py)
+_._profile_item  # property. inspection hook. Read by: tests (test_track_docks_rebuilds.py, test_track_elevation_dock.py)
+_.corner_ticks  # method. inspection hook. Read by: tests (test_track_elevation_dock.py)
+_.mark_lines  # method. inspection hook. Read by: tests (test_track_elevation_dock.py)
 
 # studio/widgets/track_map_dock.py
 _.layer_action  # method. inspection hook. Read by: tests (test_track_docks_rebuilds.py, test_track_map_dock.py, ...)

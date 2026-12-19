@@ -242,10 +242,6 @@ class LapTrace:
         """World ``(x, y)`` at elapsed time ``time_s`` (NaN without positions)."""
         return _interp(time_s, self._xy_t, self._xy_x), _interp(time_s, self._xy_t, self._xy_y)
 
-    def z_at_time(self, time_s: float) -> float:
-        """World height at elapsed time ``time_s`` (NaN when the file has none)."""
-        return _interp(time_s, self._z_t, self._z_z)
-
     def outline(self, n_points: int = 1000) -> tuple[np.ndarray, np.ndarray]:
         """The path driven as ``(x, y)`` with at most about ``n_points`` points.
 

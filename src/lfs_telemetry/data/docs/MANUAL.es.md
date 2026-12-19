@@ -663,17 +663,28 @@ al llegar al final.
 
 ### 12.2. Altimetría
 
-La altura de la pista a lo largo de la vuelta, para cada vuelta
-seleccionada, con un punto en el cursor. Unos triángulos naranjas
-señalan los cambios de rasante sin visibilidad.
+La altura de la pista a lo largo de la vuelta, en metros, como un único
+perfil con un punto en el cursor. Es el perfil del propio circuito: las
+vueltas seleccionadas no se dibujan una a una, porque todas suben las
+mismas cuestas y sus líneas coinciden al centímetro.
+
+- Los números del borde superior son las curvas, las mismas que en el
+  mapa del circuito. Las líneas a trazos son la meta y las de puntos,
+  las líneas de sector.
+- Unos triángulos naranjas señalan los cambios de rasante, donde se ven
+  menos de 60 m de pista. La línea que hay sobre la gráfica lo indica
+  mientras haya alguno.
+- La rueda del ratón acerca y aleja, y al arrastrar se desplaza la
+  vista; un doble clic vuelve a mostrar el perfil entero.
 
 Con la malla SMX del circuito, el panel añade una banda gris (el terreno
 más bajo y más alto cerca de la pista), una franja coloreada según la
 superficie (asfalto, piano, escapatoria, hierba) y el peralte de la
-calzada. LFS no instala estas mallas: son una descarga aparte de
-lfs.net, que hay que descomprimir en `data\smx` dentro de tu carpeta de
-LFS. La línea de la parte inferior del panel dice qué malla se está
-usando, o que no hay ninguna y dónde se ha buscado.
+calzada, en un eje propio a la derecha. LFS no instala estas mallas: son
+una descarga aparte de lfs.net (Programmer, SMX meshes), que hay que
+descomprimir en `data\smx` dentro de tu carpeta de LFS. Mientras falte
+la malla, la línea que hay bajo la gráfica lo dice e indica dónde se ha
+buscado.
 
 ### 12.3. Panel de carrera
 
