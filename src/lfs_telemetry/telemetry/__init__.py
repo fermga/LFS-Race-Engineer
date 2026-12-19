@@ -1,71 +1,49 @@
-"""Framework-neutral telemetry layer for Live for Speed.
+"""Reading Live for Speed and analysing laps, without any user interface.
 
-This package owns *everything* needed to obtain, persist, replay and
-analyze telemetry from LFS, with **no coupling to any analysis engine**.
-Any analysis or visualization framework (PySide6 Studio, classical
-control, ML, MoTeC-style plotters, …) can sit on top of
-:mod:`lfs_telemetry.telemetry` by depending only on ``numpy`` + ``pandas``.
+This package receives what LFS sends (OutSim and OutGauge over UDP, InSim
+over TCP), writes it to capture files and turns a capture into laps that
+can be analysed. It depends on numpy and pandas only; Studio, the command
+line and the scripts are built on it.
 
-Quick start (offline / standalone app)
---------------------------------------
-
-::
+The guide to the package is ``README.md`` in this folder; every example
+in it is run by the tests. The shortest one, from the root of the
+repository, on one of the sample laps it carries::
 
     from lfs_telemetry.telemetry import LapTelemetry
 
-    lap = LapTelemetry.from_csv("stint_bl1_fbm_lap01.csv")
-    print(lap.summary)        # {'lap_time_s': 86.5, 'top_speed_kmh': 207, ...}
-    df = lap.enriched         # raw + 28 derived signals (friction, FFB, …)
+    lap = LapTelemetry.from_csv("assets/synthetic_BL1_FBM_lap01.csv")
+    print(lap.summary["lap_time_s"], lap.summary["top_speed_kmh"])
+    table = lap.enriched  # the columns of the file plus the derived channels
+    print(table[["ground_speed_ms", "accel_long_mps2", "accel_lat_mps2"]].describe())
 
-Quick start (live capture)
---------------------------
+The names most code needs are importable from here (see ``__all__``).
+What is not re-exported is imported from its module:
 
-::
-
-    import asyncio
-    from lfs_telemetry.telemetry import LiveTelemetry, write_csv_replay
-
-    async def main():
-        async with LiveTelemetry(insim_host="127.0.0.1") as live:
-            samples = []
-            async for s in live.samples():
-                samples.append(s)
-                if len(samples) > 6000:
-                    break
-        write_csv_replay("stint.csv", samples)
-
-    asyncio.run(main())
-
-Sub-packages
-------------
-
-* :mod:`lfs_telemetry.telemetry.protocol` — LFS wire protocol (OutSim,
-  OutGauge, InSim).
-* :mod:`lfs_telemetry.telemetry.track` — track geometry (.pth/.smx parsers,
-  spatial enrichment, racing line).
-
-Modules
--------
-
-* :mod:`.live` — UDP capture + InSim fusion (asyncio).
-* :mod:`.replay` — CSV persistence schema (versioned).
-* :mod:`.lap` — :class:`LapTelemetry` facade for app consumers.
-* :mod:`.stint` — :class:`StintTelemetry` aggregator for multi-lap
-  session trends (pace drop-off, fuel use, tyre work, aid usage).
-* :mod:`.comparison` — :class:`LapComparison` for distance-aligned
-  overlay + delta-time (the MoTeC-style headline view).
-* :mod:`.channels` — :class:`ChannelInfo` registry mapping columns to
-  display label, units and group for the channel browser.
-* :mod:`.catalog` — :func:`discover_captures` for the workspace
-  browser (lightweight metadata-only scan of a capture folder).
-* :mod:`.derived` — physics-derived columns on top of the raw schema.
-* :mod:`.observables` — :class:`CarSpec` and per-sample structural
-  projection.
-* :mod:`.calibrate` — μ/mass estimators from telemetry.
-* :mod:`.car_calibration` — persistent CarSpec store.
-* :mod:`.lap_summary` — :class:`LapRecord` per-lap session metadata
-  (from IS_LAP/IS_SPX/IS_HLV).
-* :mod:`.traffic` — :class:`TrafficSnapshot` from IS_MCI.
+* :mod:`.live`: the UDP listeners and the InSim client joined into one
+  stream of :class:`TelemetrySample` (:class:`LiveTelemetry`).
+* :mod:`.protocol`: the packets of OutSim, OutGauge and InSim, and the
+  InSim client with the race state.
+* :mod:`.replay`, :mod:`.csv_meta`: the capture file, a CSV with a schema
+  line and a ``# meta`` line.
+* :mod:`.lap_slicer`, :mod:`.lap_position`: where a lap begins and ends,
+  and where each sample is on the track ruler.
+* :mod:`.lap`: :class:`LapTelemetry`, one capture file as a lap.
+* :mod:`.derived`, :mod:`.frames`: the derived channels, and the
+  rotations between the axes of the map, of the car and of each tyre.
+* :mod:`.stint`, :mod:`.comparison`, :mod:`.sectors`: several laps as a
+  run, two laps aligned on the track, sector times and the theoretical
+  best.
+* :mod:`.channels`: label, unit, group and help text of every column, in
+  English and Spanish.
+* :mod:`.catalog`: listing the captures of a folder without reading them.
+* :mod:`.observables`, :mod:`.car_calibration`, :mod:`.car_info_bin`,
+  :mod:`.calibrate`: car data (:class:`CarSpec`), from the built-in table,
+  LFS's ``CAR_info.bin``, the user's ``cars.json`` and calibration.
+* :mod:`.raf`: importing a lap from an LFS Replay Analyser File.
+* :mod:`.lap_summary`, :mod:`.predict`, :mod:`.fuel_tracker`,
+  :mod:`.node_delta`, :mod:`.traffic`, :mod:`.live_publisher`: what the
+  live overlay is computed from.
+* :mod:`.track`: LFS track files and the track tables made from them.
 """
 
 from __future__ import annotations

@@ -1,384 +1,478 @@
-# `lfs_telemetry.telemetry` — comprehensive reference
+# `lfs_telemetry.telemetry`: reading LFS and analysing laps
 
-Capture, persistence, and analysis core. It is **UI-framework agnostic**;
-public classes expose `numpy`/`pandas` and can be used from Studio,
-notebooks, ML pipelines, or classic controllers.
+This package receives what Live for Speed sends, writes it to capture
+files and turns a capture into laps you can analyse. It depends on numpy
+and pandas only (scipy is loaded when a lap is placed on a known track):
+no Qt, no window. Studio, the command line, the scripts and your own
+notebook all use it the same way.
 
-- CSV schema: `SCHEMA_VERSION = "1.1"` (preamble
-  `# lfs-telemetry telemetry schema=1.1`).
-- Extended OutSim: `OSO_ALL = 0x1ff` -> `OutSimPack2` (280 B, with
-  per-wheel payload and track index).
-- Nominal sampling rate: 100 Hz.
+Every example on this page runs from the root of the repository, on the
+two sample laps in `assets/`, and is run by the tests
+(`tests/test_docs.py`). The one that needs a running LFS is marked.
 
----
+## 1. Conventions
 
-## 0. Configure LFS
+They are the ones of LFS, kept as received. Getting them wrong is the
+usual source of plausible but wrong numbers.
 
-Without telemetry enabled in `cfg.txt`, `LiveTelemetry` / `InSimClient`
-will never receive packets. You can configure LFS in three ways:
-
-- `python -m lfs_telemetry.lfs_config "C:\\path\\to\\LFS"`
-- Studio: **Tools -> Configure LFS…**
-- Manual edit (see root `README.md`).
-
-`lfs_config.patch_cfg(lfs_dir)` inserts/updates required lines, preserves
-unrelated values, and creates a `.bak` backup.
-
----
-
-## 1. Architecture
-
-```text
-                ┌─ protocol.packets ─┐   ┌─ protocol.insim ──┐
-   UDP 30000 ──►│  OutSimPacket /    │   │ InSimClient (TCP) │◄─ TCP 29999
-   UDP 30001 ──►│  OutSimPack2 /     │   │  RaceContext,     │
-                │  OutGaugePacket    │   │  PitStopRecord    │
-                └──────────┬─────────┘   └─────────┬─────────┘
-                           ▼                       ▼
-                ┌──────────────────────────────────────────┐
-                │   live.LiveTelemetry  (asyncio fuse)     │
-                │   -> TelemetrySample (slots dataclass)   │
-                └────────────────────┬─────────────────────┘
-                                     ▼
-   ┌────────────────────────┬───────────────────────┬────────────────────┐
-   │ replay.write_csv_      │  lap_summary          │ live_publisher     │
-   │ replay / read_csv_*    │  (LapRecord stream)   │ (JSON snapshot)    │
-   └──────────┬─────────────┴───────────────────────┴────────────────────┘
-              ▼
-   ┌─────────────────────────────────────────────────────────────────────┐
-   │ lap.LapTelemetry  ->  stint.StintTelemetry  ->  comparison.Lap*    │
-   │                       sectors / fuel_tracker / predict / traffic    │
-   │                       derived.enrich_dataframe / damper_histogram   │
-   │                       observables.observe_window / calibrate.*      │
-   └─────────────────────────────────────────────────────────────────────┘
-```
-
----
-
-## 2. Package layout
-
-| Module | Responsibility |
-| --- | --- |
-| `live` | Async loop that listens to OutSim + OutGauge + InSim and emits `TelemetrySample`. |
-| `replay` | Serialize/deserialize stream to CSV 1.1 with metadata header. |
-| `lap` | Per-lap view over one CSV (`LapTelemetry`). |
-| `stint` | Multi-lap aggregator (`StintTelemetry`). |
-| `comparison` | Distance-aligned `LapComparison` + delta time. |
-| `sectors` | `Sector` type and split utilities. |
-| `lap_slicer` | Canonical lap slicing from `current_lap_dist_m`. |
-| `lap_summary` | `LapRecord` built from InSim `IS_LAP/SPX/HLV/OBH`. |
-| `lap_cache` | Parquet cache for enriched DataFrames. |
-| `predict` | `SplitPredictor` (personal sector best + projected lap). |
-| `traffic` | `TrafficSnapshot` for nearby cars. |
-| `fuel_tracker` | Online fuel usage/range estimation. |
-| `node_delta` | Node-by-node delta against a reference lap. |
-| `track_map` | `TrackMap` averaged from several laps. |
-| `channels` | `ChannelInfo` registry + English labels/descriptions (~123 columns). |
-| `channel_interpretations` | Interpretation/focus tables (EN + ES) consumed by `channels`. |
-| `i18n_es` | Spanish group/label/description/interpretation tables (extracted from `channels`). |
-| `catalog` | CSV discovery/inspection inside a workspace. |
-| `derived` | `enrich_dataframe`: adds ~30 derived columns. |
-| `damper_histogram` | HS/LS damper histograms per wheel. |
-| `observables` | `CarSpec` + structural observation (sample/window). |
-| `calibrate` | Mu and mass estimators from raw telemetry. |
-| `car_calibration` | Persistent user calibration (`CarSpecStore`) + `RestCalibrator`. |
-| `car_info_bin` | Parser for LFS `car_info.bin`. |
-| `raf` | Parser for LFS `.raf` (Replay Analyser File) v2 → sample stream. |
-| `live_publisher` | JSON snapshot consumed by Studio Live tab. |
-| `heading` | Local-frame projection helpers. |
-| `protocol/packets` | OutGauge + InSim packet codecs (re-exports OutSim types from `packets_outsim`). |
-| `protocol/packets_outsim` | `OutSimPacket`, `OutSimPack2`, `OutSimWheel`, `OSO_*` / `OUTSIM_*` constants. |
-| `protocol/insim` | `InSimClient` (TCP) and IS_* event types. |
-| `track/` | `.pth`, `.smx`, `.pin`, `.knw` parsers + geometry/racing line. |
-
-`telemetry/__init__.py` re-exports the public API from `__all__`, so
-`from lfs_telemetry.telemetry import ...` is enough.
-
----
-
-## 3. Live capture (`live.py`)
+- **World axes.** `pos_*`, `vel_*`, `accel_*` and `ang_vel_*` are in the
+  axes of the map: X east, Y north, Z up. `accel_x` does not follow the
+  car.
+- **Heading** is anticlockwise seen from above and zero when the car
+  points along +Y.
+- **Car axes** are computed: `accel_long_mps2` and `vel_long_mps` are
+  positive forwards, `accel_lat_mps2` and `vel_lat_mps` positive to the
+  car's right. `frames.world_to_car` is the one place that rotates.
+- **Wheels** come in the order RL, RR, FL, FR. The wheel forces LFS
+  sends (`wheel_*_x_force_n`, `wheel_*_y_force_n`) are in car axes; the
+  derived `wheel_*_tyre_long_force_n` and `wheel_*_tyre_lat_force_n` are
+  along and across each tyre.
+- **Speed.** `speed_ms` is the speedometer (from wheel rotation);
+  `ground_speed_ms` is the true speed.
+- **Position on the lap** is `indexed_distance_m`, the track's own ruler
+  measured from the finish line. `current_lap_dist_m` is the distance
+  driven, which LFS leaves at 0 during the first lap of a race.
+- **Lateral offsets** on the track are positive to the right.
 
 ```python
-from lfs_telemetry.telemetry import LiveTelemetry
+import math
 
+from lfs_telemetry.telemetry.frames import world_to_car
 
-async def main():
-    live = LiveTelemetry(
-        outsim_port=30000,
-        outgauge_port=30001,
-        outsim_opts=0x1FF,
-        insim_host="127.0.0.1",
-        insim_port=29999,
-    )
-    async with live:
-        async for sample in live.samples():
-            print(sample.t_capture_s, sample.speed_ms, sample.rpm)
+# A car pointing along +X (heading -90 degrees) that accelerates along +X
+# is accelerating forwards.
+longitudinal, lateral = world_to_car(5.0, 0.0, -math.pi / 2)
+print(round(float(longitudinal), 3), round(float(lateral), 3))  # 5.0 0.0
 ```
 
-`TelemetrySample` is a slots dataclass (~70 fields) with capture/sim
-clock, pose, velocities, accelerations, driver inputs, fuel, gear, RPM,
-race context, per-wheel data, and projected `current_lap_dist_m`.
+## 2. Modules
 
----
+| Module | What it holds |
+| --- | --- |
+| `live` | `LiveTelemetry`: the UDP listeners and the InSim client joined into one stream of `TelemetrySample` |
+| `protocol/` | the packets of OutSim, OutGauge and InSim (`packets`, `packets_outsim`) and the InSim client with the race state (`insim`: `InSimClient`, `RaceContext`) |
+| `replay` | the CSV format: `write_csv_replay`, `read_csv_replay`, `read_csv_dataframe`, `SCHEMA_VERSION`, `SCHEMA_COLUMNS` |
+| `csv_meta` | the two comment lines on top of a capture: schema and `# meta` |
+| `lap_slicer`, `lap_files` | where a lap begins and ends (`LapTracker`), cutting a session into lap files (`reslice_csv`) |
+| `lap_position` | the lap axis: where each sample is on the track ruler, and the finish crossings |
+| `lap` | `LapTelemetry`: one capture file as a lap |
+| `derived` | `enrich_dataframe`: the derived channels |
+| `frames` | the rotations between world, car and tyre axes |
+| `stint` | `StintTelemetry`: several laps as a run |
+| `comparison` | `LapComparison`: two laps aligned on the track |
+| `sectors` | sector times and the theoretical best |
+| `lap_averages` | which laps count for a mean |
+| `damper_histogram` | the damper-speed histogram |
+| `track_map` | `TrackMap`, `LapTrace`: the path of a lap, for maps and cursors |
+| `channels`, `channel_interpretations`, `i18n_es` | the channel registry: label, unit, group and help of every column, in English and Spanish |
+| `catalog` | listing the captures of a folder without reading them |
+| `lap_cache` | the size-limited cache of enriched laps on disk |
+| `observables`, `car_calibration`, `car_info_bin`, `calibrate` | car data: the built-in table, LFS's `CAR_info.bin`, the user's `cars.json`, calibration |
+| `raf` | importing a lap from an LFS Replay Analyser File |
+| `lap_summary`, `predict`, `fuel_tracker`, `node_delta`, `traffic`, `live_publisher` | what the live overlay is computed from: lap records, predicted lap, fuel range, delta to the best lap, gaps, the JSON snapshot |
+| `track/` | LFS track files and the track tables (see [section 11](#11-tracks)) |
+| `plot_axes` | which channel goes on which axis in the viewer scripts |
+| `dsp`, `heading`, `constants`, `session_naming` | small helpers |
 
-## 4. CSV schema 1.1 (`replay.py`)
+`lfs_telemetry.telemetry` re-exports the names most code needs
+(`LapTelemetry`, `StintTelemetry`, `LapComparison`, `read_csv_dataframe`
+and so on; see its `__all__`). Everything else is imported from its
+module.
 
-```text
-# lfs-telemetry telemetry schema=1.1
-# created_utc=2024-…
-# car=FOX track=BL1 mass_kg=… mu_lat=… …
-t_capture_s,t_sim_s,pos_x,…,current_lap_dist_m,indexed_distance_m,…
-```
+## 3. A lap
 
-- `write_csv_replay(samples, path, metadata=...)`
-- `read_csv_replay(path)`
-- `read_csv_dataframe(path, enrich=True)`
-- `detect_schema_version(path)`
-
-Round-trip is lossless for samples generated by `write_csv_replay`.
-
----
-
-## 5. `LapTelemetry`
+`LapTelemetry.from_csv` reads a capture file. The derived channels are
+computed the first time `enriched` is read.
 
 ```python
 from lfs_telemetry.telemetry import LapTelemetry
 
-lap = LapTelemetry.from_csv("captures/BL1_lap03.csv")
-df = lap.dataframe()
-lap.duration_s
-lap.distance_m
-lap.average_speed_ms
-lap.car
-lap.track
-lap.metadata
+lap = LapTelemetry.from_csv("assets/synthetic_BL1_FBM_lap01.csv")
+
+raw = lap.raw  # the columns of the file, as LFS sent them
+table = lap.enriched  # the same rows plus the derived channels
+print(
+    len(raw), "samples,", len(raw.columns), "columns,", len(table.columns), "with the derived ones"
+)
+
+facts = lap.facts  # what kind of file this is
+print(facts.kind, facts.lap_index, facts.complete, facts.lap_time_s, facts.car, facts.track)
+
+summary = lap.summary  # the facts plus fuel, top speed and peak g
+print(round(summary["top_speed_kmh"], 1), "km/h,", round(summary["peak_lat_g"], 2), "g")
+
+print(lap.car.mass_kg)  # the car data used for the derived channels
 ```
 
-`LapTelemetry` keeps lazy cached properties for enriched DataFrame and
-headline metrics.
+Position and time along the lap:
 
----
+```python
+from lfs_telemetry.telemetry import LapTelemetry
 
-## 6. `StintTelemetry`
+lap = LapTelemetry.from_csv("assets/synthetic_BL1_FBM_lap01.csv")
+
+axis = lap.axis  # where each sample is on the track ruler
+print(axis.available, round(float(axis.position_m[0]), 1), lap.track_length_m)
+
+print(lap.time_s[:3])  # the lap clock: 0 at the finish line
+print(lap.elapsed_s[:3])  # seconds since the first sample of the file
+
+# A channel at given places of the track, and the time the car got there.
+print(lap.resample("ground_speed_ms", [500.0, 1500.0, 2500.0]))
+print(lap.progress.time_at([500.0, 1500.0, 2500.0]))
+```
+
+- `lap.axis.position_m` is negative before the first finish crossing of
+  the file (the run from the grid) and above the track length after the
+  next one.
+- `lap.is_flying`, `lap.is_race_start` and `lap.facts.is_session` say
+  whether a file should enter averages.
+- `lap.is_basic_outsim` is true for a capture made with LFS's basic
+  OutSim packet: it has no wheel channels and no position on the lap, so
+  `lap.axis.available` is false and it can only be drawn by time.
+- A column without a single value is not in `raw` or `enriched`: test
+  `column in table.columns` before using one.
+
+## 4. A stint
 
 ```python
 from lfs_telemetry.telemetry import StintTelemetry
 
-stint = StintTelemetry.from_dir("captures/session_01/")
-stint = StintTelemetry.from_csvs(["lap01.csv", "lap02.csv"])
-stint = StintTelemetry.from_laps([lap1, lap2])
+stint = StintTelemetry.from_csvs(
+    ["assets/synthetic_BL1_FBM_lap01.csv", "assets/synthetic_BL1_FBM_lap02.csv"]
+)
+
+per_lap = stint.per_lap  # one row per lap, in the order they were driven
+print(per_lap[["lap_index", "lap_time_s", "fuel_pct_used", "top_speed_kmh"]])
+
+trends = stint.trends  # a dict of means and slopes over the stint
+print(round(trends["lap_time_best_s"], 3), round(trends["pace_dropoff_s_per_lap"], 3))
+
+print(stint.lap_indices, stint.clean_lap_indices)
+print(stint.average_lap_time("stint"))  # also "clean", "total", "rolling"
+
+best = stint.theoretical_best()  # the best of each sector, added up
+print(round(best.theoretical_best_s, 3), best.n_sectors)
 ```
 
-Views and helpers:
+`StintTelemetry.from_dir(folder)` loads every `*lap*.csv` of a folder and
+`StintTelemetry.from_laps(laps)` takes laps already loaded. `per_lap` and
+`trends` are properties, not methods. `mark_lap_invalid(lap_index)` takes
+a lap out of the averages.
 
-- `stint.per_lap`
-- `stint.trends(window=3)`
-- `stint.average_lap_time(mode="stint"|"clean"|"total"|"rolling")`
-- `stint.race_start_lap_indices`, `stint.clean_lap_indices`
-- `stint.mark_lap_invalid(idx, reason)`
-- `stint.mark_invalid_from_records(lap_records)`
-
----
-
-## 7. `LapComparison`
+## 5. Comparing two laps
 
 ```python
-from lfs_telemetry.telemetry import LapComparison
+from lfs_telemetry.telemetry import LapComparison, LapTelemetry
 
-cmp = LapComparison.from_laps(lap_ref, lap_chal, channels=("speed_ms", "throttle"))
-cmp.distance_m
-cmp.reference["speed_ms"]
-cmp.challenger["speed_ms"]
-cmp.delta_time_s
+reference = LapTelemetry.from_csv("assets/synthetic_BL1_FBM_lap01.csv")
+other = LapTelemetry.from_csv("assets/synthetic_BL1_FBM_lap02.csv")
+
+comparison = LapComparison.from_laps(reference, other, n_points=500)
+
+position = comparison.distance_grid_m  # places on the track, in metres
+delta = comparison.delta_time_s  # other minus reference at each place
+print(len(position), round(comparison.total_delta_s, 3))
+
+speeds = comparison.channel("speed_ms")  # columns "reference" and "candidate"
+print(speeds.tail(3))
 ```
 
-Distance alignment and interpolation are handled internally by
-`comparison.py` utilities.
+A positive delta means the second lap got to that place later. Both laps
+are placed on the track ruler, so two files of the same lap cut at
+different places compare to zero.
 
----
-
-## 8. Sectors, splits, and track map
+## 6. Sectors
 
 ```python
 from lfs_telemetry.telemetry import (
-    Sector,
+    LapTelemetry,
+    insim_split_distances_m,
     lap_sectors,
     sector_times_s,
-    insim_split_distances_m,
-    TrackMap,
 )
 
-sectors = lap_sectors(lap, splits_m=insim_split_distances_m(record))
-times_s = sector_times_s(lap, sectors)
+lap = LapTelemetry.from_csv("assets/synthetic_BL1_FBM_lap01.csv")
 
-track = TrackMap.from_laps([lap1, lap2, lap3])
-xy = track.xy_along_distance(d_m=750.0)
+splits = insim_split_distances_m(lap)  # where LFS took the splits; [] without InSim
+sectors = lap_sectors(lap, boundaries_m=splits or None, n_equal=3)
+for sector in sectors:
+    print(sector.index, round(sector.start_d_m), round(sector.end_d_m), round(sector.time_s, 3))
+
+print([round(t, 3) for t in sector_times_s(lap, n_equal=3)])
 ```
 
----
+Without boundaries the lap is cut into `n_equal` parts of equal length.
+`sectors.theoretical_best(laps)` builds the table of several laps and the
+sum of the best sectors; `sectors.shared_split_distances_m(laps)` gives
+the boundaries a set of laps agrees on.
 
-## 9. Traffic and lap records
+## 7. The path of a lap
 
 ```python
-from lfs_telemetry.telemetry import traffic_snapshot
+from lfs_telemetry.telemetry import LapTelemetry, TrackMap
 
-snap = traffic_snapshot(local_sample, neighbours)
-
-from lfs_telemetry.telemetry import build_lap_records
-
-records = build_lap_records(insim_events)
+laps = [
+    LapTelemetry.from_csv("assets/synthetic_BL1_FBM_lap01.csv"),
+    LapTelemetry.from_csv("assets/synthetic_BL1_FBM_lap02.csv"),
+]
+track = TrackMap.from_laps(laps, n_points=500)  # the mean path of the laps
+print(round(track.length_m), track.bounds())
+print(track.xy_at_distance(750.0))  # where the car is 750 m into the lap
 ```
 
-`LapRecord` merges `IS_LAP`, `IS_SPX`, `IS_HLV`, and `OBH` into
-one row per lap, including validity flags.
+## 8. Capture files
 
----
-
-## 10. Channels and catalog
+A capture is a CSV file with a schema line, an optional `# meta` line
+and one row per sample (see the docstrings of `replay` and `csv_meta`
+for the columns and the keys). `replay.SCHEMA_COLUMNS` are the columns,
+in order, and `replay.SCHEMA_HEADER` is the first line of the file.
 
 ```python
+from pathlib import Path
+
 from lfs_telemetry.telemetry import (
-    CHANNELS,
-    channel_info,
-    channels_by_group,
-    discover_captures,
-    captures_to_dataframe,
+    SCHEMA_VERSION,
+    detect_schema_version,
+    read_csv_dataframe,
+    read_csv_replay,
+    reslice_csv,
+    write_csv_replay,
 )
+from lfs_telemetry.telemetry.csv_meta import read_preamble
 
-CHANNELS["speed_ms"].group
-channels_by_group()["Tyre"]
+source = "assets/synthetic_BL1_FBM_lap01.csv"
+print(detect_schema_version(source) == SCHEMA_VERSION)
+print(read_preamble(source).meta["kind"])  # only the first lines are read
+
+table = read_csv_dataframe(source)  # the file as a table, nothing derived
+print(table.shape)
+
+# The same file as samples, and two laps joined into a session file.
+samples = list(read_csv_replay(source))
+samples += list(read_csv_replay("assets/synthetic_BL1_FBM_lap02.csv"))
+first = samples[0]
+print(first.time_ms, first.outgauge.car, first.outsim2.wheels[0].vertical_load_n)
+
+Path("out").mkdir(exist_ok=True)
+rows = write_csv_replay(
+    "out/session.csv", samples, meta={"kind": "session", "car": "FBM", "track": "BL1"}
+)
+print(rows, "rows written")
+
+# Cut the session into lap files again, as the capture does.
+for path, lap, rows in reslice_csv(Path("out/session.csv"), out_dir=Path("out/laps")):
+    print(path.name, lap.lap_index, lap.complete, rows)
 ```
 
-Groups include: `Driver`, `Engine`, `Vehicle`, `Chassis`, `Suspension`,
-`Tyre`, `Derived`, `Aids`, `Lap`, `Context`.
+`write_csv_replay(path, samples, meta=...)` takes the path first. A file
+written and read back gives the values LFS sent, at the precision it
+sent them. `reslice_csv` writes complete laps only unless
+`include_out_lap=True`.
 
----
+Listing a folder without opening the files:
 
-## 11. Observables and calibration
+```python
+from lfs_telemetry.telemetry import captures_to_dataframe, discover_captures
+
+captures = discover_captures("assets")
+for capture in captures:
+    print(
+        capture.path.name,
+        capture.kind,
+        capture.lap_index,
+        capture.car,
+        capture.track,
+        capture.lap_time_s,
+    )
+
+print(captures_to_dataframe(captures)[["car", "track", "samples", "lap_time_s"]])
+```
+
+## 9. Channels
+
+Every column of a capture and every derived channel is registered with a
+label, a unit, a group and a help text in English and Spanish. Studio's
+channel list, its help and the tooltips come from here.
+
+```python
+from lfs_telemetry.telemetry import CHANNELS, channel_info, channels_by_group
+
+info = channel_info("accel_lat_mps2")
+print(info.label, "|", info.units, "|", info.group)
+print(info.description)
+
+groups = channels_by_group()
+print(sorted(groups))
+print(len(CHANNELS), "channels;", len(groups["Tyre"]), "about the tyres")
+```
+
+When you add a column to the capture or to `derived.enrich_dataframe`,
+register it in `channels.py` with its Spanish texts in `i18n_es.py`; a
+test fails otherwise.
+
+## 10. Car data
+
+The derived channels that need the car (load transfer, friction use)
+read a `CarSpec`. It is put together value by value from the built-in
+table, a `CAR_info.bin` exported by LFS, the user's `cars.json` and the
+calibration stored in it; the main README explains the chain for users.
+
+```python
+from lfs_telemetry.telemetry import car_spec_for
+from lfs_telemetry.telemetry.observables import resolve_car_spec
+
+spec = car_spec_for("XFG")
+print(spec.mass_kg, spec.driven, spec.weight_dist_front)
+
+resolved = resolve_car_spec("XFG")  # the same values, with where each comes from
+print(resolved.known, resolved.sources["mass_kg"])
+
+print(resolve_car_spec("A1B2C3").known)  # a car nothing knows: generic values
+```
+
+`LapTelemetry.from_csv(path, car=...)` takes a `CarSpec` or a car code
+when the one recorded in the file is not the one to use.
+
+The estimators of `calibrate` work on the table `observe_window` makes
+from samples:
 
 ```python
 from lfs_telemetry.telemetry import (
     car_spec_for,
-    observe_sample,
-    observe_window,
     estimate_mu_lat,
     estimate_mu_long,
-    estimate_mass_kg,
-    calibrate_spec,
-    CarSpecStore,
+    observe_window,
+    read_csv_replay,
 )
 
-spec = car_spec_for("FOX")
-obs = observe_sample(sample, spec)
-mu_lat = estimate_mu_lat(df)
+samples = list(read_csv_replay("assets/synthetic_BL1_FBM_lap01.csv"))
+window = observe_window(samples, car_spec_for("FBM"))
+print(round(estimate_mu_lat(window), 2), round(estimate_mu_long(window), 2))
 ```
 
-`observables.py` uses `threading.RLock()` around mutable caches for
-safe concurrent access.
+`car_calibration.RestCalibrator` is what `lfs-telemetry calibrate` uses:
+it is fed samples and returns a `CarCalibration` once the car has stood
+still long enough; `car_calibration.CarSpecStore` reads and writes
+`cars.json`.
 
----
+## 11. Tracks
 
-## 12. Derived channels (`derived.enrich_dataframe`)
+`track/` reads LFS's own track files and the tables made from them:
 
-`enrich_dataframe(df)` adds ~30 computed columns, including:
+| Module | What it does |
+| --- | --- |
+| `track.pth` | `.pth` path files: nodes, limits, the finish line (`parse_pth`, `compute_profile`) |
+| `track.knw` | `.knw` files: the line the LFS AI drives with one car |
+| `track.smx`, `track.geom3d` | `.smx` meshes: terrain, surface and banking along a path |
+| `track.pin` | `.pin` files: the extent of an environment |
+| `track.segments` | straights and bends (`segment_track`) |
+| `track.racing_line` | track edges, the reference line and the target speed |
+| `track.projection` | projecting a position onto a path |
+| `track.loader` | the track tables `<TRACK>_racing.csv`: `load_track_geometry`, `cached_track_geometry`, `build_racing_table` |
+| `track.overlay` | where the picture of an environment lies on the map |
 
-- chassis dynamics,
-- longitudinal/lateral load transfer,
-- friction-use estimates,
-- tyre work,
-- brake-bias metrics,
-- damper velocities,
-- dash-light decoding,
-- FFB-derived signals,
-- track geometry projection.
-
-Only `enrich_dataframe` is public from this module.
-
----
-
-## 13. `protocol/` subpackage
-
-### `protocol.packets`
-
-Includes packet structs and helpers:
-
-- `OutSimPacket`, `OutSimPack2`, `OutGaugePacket`
-- `InSimHeader`, `InSimVersion`
-- `decode_dash_lights`, `decode_pit_work`, `penalty_name`, etc.
-
-### `protocol.insim`
-
-- `InSimClient` (async TCP client)
-- `RaceContext`
-- `PitStopRecord`
-
----
-
-## 14. `track/` subpackage
-
-- `track.pth`: path/profile parsing (`PthNode`, `Path`, `TrackProfile`)
-- `track.smx`: 3D mesh parsing (`SmxObject`, `SmxMesh`)
-- `track.pin`: environment bounding metadata
-- `track.knw`: AI knowledge files
-- `track.geom3d`: banking/surface/corridor geometry helpers
-- `track.enrich`: geometry enrichment for DataFrames
-- `track.racing_line`: geometric or KNW-driven racing-line generation
-- `track.overlay`: top-down TIF map calibration for the Studio track-map dock (`config/track_overlays.json`).
-- `track.loader`: cached lookup and loading for track geometry assets
-
----
-
-## 15. Misc utilities
-
-- `lap_cache`: parquet-based cache utilities
-- `fuel_tracker.FuelTracker`
-- `node_delta.NodeDeltaTracker`
-- `damper_histogram`
-- `live_publisher.write_snapshot_atomic` (atomic JSON publish)
-
----
-
-## 16. Usage patterns
-
-### Load a stint and compare laps
+The tables are package data (`lfs_telemetry/data/racing_lines`), so the
+track channels of a lap need no LFS install:
 
 ```python
-from lfs_telemetry.telemetry import StintTelemetry, LapComparison
+from lfs_telemetry.telemetry.track.loader import cached_track_geometry
 
-stint = StintTelemetry.from_dir("captures/session_01/")
-best = stint.laps[stint.per_lap["time_s"].idxmin()]
-last = stint.laps[-1]
-cmp = LapComparison.from_laps(best, last, channels=("speed_ms", "throttle"))
+blackwood = cached_track_geometry("BL1")
+print(blackwood.num_nodes, round(blackwood.lap_length_m, 1))
+
+# Where a position is on the track: distance from the line, offset (+ right), radius...
+found = blackwood.lookup([blackwood.xy[10, 0]], [blackwood.xy[10, 1]])
+print(
+    round(float(found["track_s_m"][0]), 1),
+    float(found["track_offset_m"][0]),
+    found["segment_kind"][0],
+)
 ```
 
-### Full live-to-CSV pipeline
+A user's own table in `racing_lines` inside the data folder wins over
+the bundled one of the same name. The tables are generated from an LFS
+install by `scripts/racing_line_view.py`; `_manifest.json` next to them
+records the LFS version and the parameters used. The target speed is an
+upper bound from tyre grip alone, not a simulated lap.
 
+## 12. Live capture
+
+`LiveTelemetry` binds the two UDP ports, connects InSim when a host is
+given and yields one `TelemetrySample` per OutSim packet, joined with
+the OutGauge packet of the same LFS time. This example needs LFS running
+and set up as the main README describes, so the tests only check that it
+compiles and that the names it uses exist.
+
+<!-- needs-lfs -->
 ```python
 import asyncio
+
 from lfs_telemetry.telemetry import LiveTelemetry, write_csv_replay
 
 
-async def run():
-    live = LiveTelemetry(insim_host="127.0.0.1")
+async def record(seconds: float) -> None:
     samples = []
-    async with live:
-        async for s in live.samples():
-            samples.append(s)
-            if len(samples) > 36000:
+    async with LiveTelemetry(insim_host="127.0.0.1") as live:
+        async for sample in live.samples():
+            samples.append(sample)
+            if (sample.time_ms - samples[0].time_ms) / 1000.0 >= seconds:
                 break
-    write_csv_replay(samples, "captures/session.csv", metadata={"driver": "F", "track": "BL1"})
+    rows = write_csv_replay("ten_seconds.csv", samples)
+    print(rows, "rows written")
 
 
-asyncio.run(run())
+asyncio.run(record(10.0))
 ```
 
----
+- `sample.outsim2` is the extended OutSim packet (wheels, inputs, lap
+  distance), `sample.outgauge` the dashboard and `sample.outsim` the
+  basic packet. `sample.context` is the race state at that sample;
+  `sample.race_context` is the live InSim state, which keeps changing.
+- The listeners bind to `127.0.0.1` unless `bind_host` says otherwise or
+  `insim_host` names another machine.
+- `outsim_opts` must be the `OutSim Opts` of LFS's `cfg.txt` (`0x1FF` by
+  default); packets of another size are counted and reported.
+- InSim reconnects by itself when LFS is restarted. An LFS that speaks
+  another InSim version than 10 is refused.
 
-## 17. Implementation conventions
+For anything longer than an experiment use the capture itself
+(`lfs_telemetry.capture.CaptureSession`, or the `lfs-telemetry capture`
+command): it writes to disk as the samples arrive, cuts the laps and
+publishes the live snapshot.
 
-- **Concurrency**: mutable shared caches are lock-protected where needed.
-- **Schema versioning**: incompatible CSV changes require schema bump.
-- **Public contract**: explicit `__all__` in core modules.
-- **Immutability**: protocol/track dataclasses use `slots=True`
-  (`frozen=True` where appropriate).
-- **Encoding**: UTF-8 CSV read/write and UTF-8-friendly tooling.
+The helpers the capture builds its live data with are plain objects you
+can feed by hand:
+
+```python
+from lfs_telemetry.telemetry.fuel_tracker import FuelTracker
+from lfs_telemetry.telemetry.predict import SplitPredictor
+
+fuel = FuelTracker()
+for fuel_pct_at_the_line in (50.0, 48.8, 47.5):
+    fuel.observe_lap(fuel_pct_at_the_line)
+print(fuel.avg_burn_pct_per_lap, fuel.laps_remaining(47.5))
+
+predictor = SplitPredictor(n_splits=2)
+predictor.observe_split(1, 30_000)
+predictor.observe_split(2, 65_000)
+predictor.observe_lap(90_000)
+predictor.reset_lap()
+predictor.observe_split(1, 29_500)
+print(predictor.spb_ms(), predictor.predicted_lap_ms(elapsed_ms=40_000))
+```
+
+## 13. Rules of the package
+
+- Nothing here imports Qt, and nothing shipped imports
+  `lfs_telemetry.experimental`.
+- Per-user files and settings go through `lfs_telemetry.user_dirs`; the
+  package's own data through `lfs_telemetry.app_paths`.
+- Protocol and file formats follow the LFS documentation (`InSim.txt`
+  and `OutSimPack.txt` in the `docs` folder of LFS), and every packet is
+  pinned by a test built from those structs.
+- Readers cope with a capture that lacks the newer columns, so a column
+  added at the end keeps `SCHEMA_VERSION`; a change an older reader
+  cannot cope with changes it. A new key of the `# meta` line is added
+  to the table in `csv_meta`.
+- Diagnostics go to `logging`, never to `print`.

@@ -1,10 +1,10 @@
-"""The documentation says what the program does (CON-02, CON-04).
+"""The documentation says what the program does (CON-02, CON-03, CON-04).
 
-Five documents are read here and checked against the code:
+Six documents are read here and checked against the code:
 
 * ``README.md`` and ``CONTRIBUTING.md``;
 * the user manual in English and Spanish (shown by *Help → User manual…*);
-* the README of the ``studio`` package.
+* the READMEs of the ``studio`` and ``telemetry`` packages.
 
 What is checked:
 
@@ -18,7 +18,7 @@ What is checked:
   and shortcut of the window (which is built here, off-screen, once in
   each language), and name no key or interface text the window does not
   have;
-* the modules and names the Studio README gives exist.
+* every ``python`` example of the two READMEs runs.
 
 The option tables are generated. After changing an option or its help,
 rewrite them with::
@@ -29,6 +29,8 @@ Conventions the documents follow, which the checks rely on:
 
 * in the manuals **bold** is only used for text that is on screen, and a
   key is written ``<kbd>Key</kbd>``;
+* a ``python`` block that needs a running LFS has the line
+  ``<!-- needs-lfs -->`` right before it;
 * the generated tables of the README sit between ``<!-- BEGIN name -->``
   and ``<!-- END name -->``.
 """
@@ -38,9 +40,11 @@ from __future__ import annotations
 import ast
 import contextlib
 import importlib
+import inspect
 import json
 import re
 import runpy
+import shutil
 import sys
 import tomllib
 from collections.abc import Iterator
@@ -60,12 +64,15 @@ CONTRIBUTING = REPO / "CONTRIBUTING.md"
 MANUAL_EN = SRC / "data" / "docs" / "MANUAL.en.md"
 MANUAL_ES = SRC / "data" / "docs" / "MANUAL.es.md"
 STUDIO_README = SRC / "studio" / "README.md"
+TELEMETRY_README = SRC / "telemetry" / "README.md"
 
 #: Every document checked here.
-DOCUMENTS = (README, CONTRIBUTING, MANUAL_EN, MANUAL_ES, STUDIO_README)
+DOCUMENTS = (README, CONTRIBUTING, MANUAL_EN, MANUAL_ES, STUDIO_README, TELEMETRY_README)
 #: The ones for people who use the program: they name the same folders and files.
 USER_DOCUMENTS = (README, MANUAL_EN, MANUAL_ES)
 MANUALS = {"en": MANUAL_EN, "es": MANUAL_ES}
+#: Documents whose ``python`` blocks are run.
+EXAMPLE_DOCUMENTS = (README, TELEMETRY_README)
 
 #: Names of things that existed once and that a document must not bring
 #: back: the old chart dock, removed functions and options, folders and
@@ -842,7 +849,7 @@ def test_the_manuals_are_the_ones_the_application_opens():
 
 
 # ---------------------------------------------------------------------------
-# The Studio README: the names in it exist
+# Developer READMEs: the names in them exist
 # ---------------------------------------------------------------------------
 
 #: Endings that make a dotted word a file name, not a Python name.
@@ -854,6 +861,7 @@ _FILE_ENDINGS = {
 #: Where a dotted name of each document is looked up, most specific first.
 _NAME_ROOTS = {
     STUDIO_README: ("lfs_telemetry.studio", "lfs_telemetry", ""),
+    TELEMETRY_README: ("lfs_telemetry.telemetry", "lfs_telemetry", ""),
 }
 
 #: Names the documents use for an object of a class: ``lap.enriched``.
@@ -975,6 +983,123 @@ def test_the_studio_readme_lists_every_tab_panel_and_signal():
     modules = sorted(p.name for p in (SRC / "studio" / "widgets" / "live_modules").glob("*.py"))
     for name in modules:
         assert name in text or name == "__init__.py", f"overlay module file {name} is not described"
+
+
+# ---------------------------------------------------------------------------
+# The telemetry README: its tables of modules, and the examples run
+# ---------------------------------------------------------------------------
+
+
+def _first_cells(section: str) -> set[str]:
+    """The names written as code in the first column of the tables of a section."""
+    named: set[str] = set()
+    for cell in re.findall(r"^\| (`[^|]+`) \|", section, flags=re.MULTILINE):
+        named |= set(re.findall(r"`([\w./]+)`", cell))
+    return named
+
+
+def test_the_module_tables_of_the_telemetry_readme_cover_the_package():
+    package = SRC / "telemetry"
+    modules = {p.stem for p in package.glob("*.py")} - {"__init__"}
+    modules |= {f"{p.name}/" for p in package.iterdir() if (p / "__init__.py").is_file()}
+    assert _first_cells(_section(TELEMETRY_README, "2. Modules")) == modules
+    track = {f"track.{p.stem}" for p in (package / "track").glob("*.py")} - {"track.__init__"}
+    assert _first_cells(_section(TELEMETRY_README, "11. Tracks")) == track
+
+
+NEEDS_LFS = "<!-- needs-lfs -->"
+
+
+def _examples() -> list[tuple[Path, Block]]:
+    return [
+        (path, block)
+        for path in EXAMPLE_DOCUMENTS
+        for block in fenced_blocks(path)
+        if block.language == "python"
+    ]
+
+
+def _example_id(example: tuple[Path, Block]) -> str:
+    path, block = example
+    return f"{_doc_id(path)}:{block.line}"
+
+
+@pytest.fixture
+def example_folder(tmp_path: Path, monkeypatch) -> Path:
+    """A folder laid out like the root of the repository, as far as the examples go."""
+    shutil.copytree(
+        REPO / "assets", tmp_path / "assets", ignore=shutil.ignore_patterns("*.ico", "source")
+    )
+    monkeypatch.chdir(tmp_path)
+    return tmp_path
+
+
+def _run(code: str, name: str) -> None:
+    exec(compile(code, name, "exec"), {"__name__": "__main__"})
+
+
+@pytest.mark.parametrize("example", _examples(), ids=_example_id)
+def test_python_examples_run(example: tuple[Path, Block], example_folder: Path, capsys):
+    block = example[1]
+    name = _example_id(example)
+    if block.marker == NEEDS_LFS:
+        _check_without_running(block.code, name)
+        return
+    _run(block.code, name)
+    assert capsys.readouterr().out.strip(), f"{name} prints nothing: an example shows its result"
+
+
+def _check_without_running(code: str, name: str) -> None:
+    """An example that needs LFS: it compiles, its imports work, its calls fit."""
+    tree = ast.parse(code, name)
+    compile(tree, name, "exec")
+    imports = [node for node in tree.body if isinstance(node, (ast.Import, ast.ImportFrom))]
+    names: dict[str, object] = {}
+    exec(compile(ast.Module(imports, []), name, "exec"), names)
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)):
+            continue
+        target = names.get(node.func.id)
+        if target is None or getattr(target, "__module__", "").split(".")[0] != "lfs_telemetry":
+            continue
+        positional = [None] * len(node.args)
+        keywords = {kw.arg: None for kw in node.keywords if kw.arg}
+        inspect.signature(target).bind(*positional, **keywords)  # TypeError if they do not fit
+
+
+def test_the_readmes_have_examples_and_few_need_lfs():
+    examples = _examples()
+    assert {path for path, _block in examples} == set(EXAMPLE_DOCUMENTS)
+    need_lfs = [_example_id(e) for e in examples if e[1].marker == NEEDS_LFS]
+    assert len(need_lfs) <= 1, f"keep the examples that need LFS to a minimum: {need_lfs}"
+    assert len(examples) - len(need_lfs) >= 10
+    # They all work on the sample laps of the repository, which are named as they are.
+    named = set()
+    for path in EXAMPLE_DOCUMENTS:
+        named |= set(re.findall(r"assets/(synthetic_\w+\.csv)", _text(path)))
+    assert named == {p.name for p in (REPO / "assets").glob("*.csv")}
+
+
+def test_the_example_of_the_package_docstring_runs(example_folder: Path, capsys):
+    """``lfs_telemetry.telemetry.__doc__`` shows the same API as its README."""
+    import lfs_telemetry.telemetry as package
+
+    lines = inspect.cleandoc(package.__doc__ or "").splitlines()
+    blocks: list[list[str]] = []
+    for number, line in enumerate(lines):
+        if not line.rstrip().endswith("::"):
+            continue
+        block = []
+        for text in lines[number + 1 :]:
+            if text.strip() and not text.startswith("    "):
+                break
+            block.append(text[4:])
+        blocks.append(block)
+    assert blocks, "the package docstring has an example"
+    for block in blocks:
+        _run("\n".join(block), "lfs_telemetry.telemetry.__doc__")
+    assert capsys.readouterr().out.strip()
+    assert "README.md" in (package.__doc__ or "")
 
 
 if __name__ == "__main__":  # python -m tests.test_docs
