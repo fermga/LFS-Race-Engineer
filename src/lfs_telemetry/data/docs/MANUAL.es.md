@@ -73,21 +73,24 @@ InSim no se puede activar desde `cfg.txt`. Elige una de estas formas:
 | InSim | 29999 (TCP) | la carrera: vueltas, parciales, posiciones, banderas, paradas en boxes, los demás coches |
 
 Todo se queda en este equipo: LFS envía a `127.0.0.1` y la aplicación
-solo escucha ahí. Si cambias un puerto en la pestaña **Captura**, vuelve
-a abrir **Configurar LFS…** y escribirá los puertos que hayas elegido.
+solo escucha ahí. Si cambias un puerto en **Herramientas → Ajustes de
+captura…**, vuelve a abrir **Configurar LFS…** y escribirá los puertos
+que hayas elegido.
 
 Si LFS se ejecuta en otro ordenador, escribe la dirección de ese
-ordenador en **Host de InSim** y pon en su `cfg.txt` la dirección de este
-en `OutSim IP` y `OutGauge IP`.
+ordenador en **Host de InSim**, en ese mismo cuadro de diálogo, y pon en
+su `cfg.txt` la dirección de este en `OutSim IP` y `OutGauge IP`.
 
 ## 3. La ventana
 
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
 │ Archivo   Ver   Herramientas   Ayuda                             │
+├──────────────────────────────────────────────────────────────────┤
+│ [● CAPTURAR]  ● LFS 0.8D · BL1 · XFG · vista interior [Ajustes…] │
 ├───────────┬───────────────────────────────────────┬──────────────┤
 │ Capturas  │  Telemetría · Amortiguadores ·        │ Canales      │
-│           │  Sectores · Stint · Captura · Overlay │              │
+│           │  Sectores · Stint · Overlay           │              │
 ├───────────┤                                       │ Panel de     │
 │ Mapa del  │                                       │ carrera      │
 │ circuito  │                                       │              │
@@ -97,15 +100,19 @@ en `OutSim IP` y `OutGauge IP`.
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-- Las seis pestañas del centro están siempre ahí: **Telemetría**,
-  **Amortiguadores**, **Sectores**, **Stint**, **Captura** y
-  **Overlay**.
+- La barra de captura, bajo los menús, está siempre a la vista: el botón
+  que inicia y detiene una captura y una luz que indica si LFS está
+  abierto y conectado (sección 9).
+- Las cinco pestañas del centro están siempre ahí: **Telemetría**,
+  **Amortiguadores**, **Sectores**, **Stint** y **Overlay**.
 - Los cinco paneles que las rodean se pueden arrastrar a otro lado,
   soltar como ventanas aparte o cerrar. **Mapa del circuito** y
   **Altimetría** comparten un mismo hueco, igual que **Canales** y
   **Panel de carrera**: haz clic en el nombre, en la parte inferior del
   panel, para pasar de uno a otro. El menú **Ver** muestra u oculta cada
-  panel y **Ver → Restablecer disposición** los devuelve a su sitio.
+  panel y **Ver → Restablecer disposición** los devuelve a su sitio. Un
+  sexto panel, **Registro de captura**, permanece oculto hasta que lo
+  pidas en ese menú.
 - La barra de estado muestra el espacio de trabajo, mensajes breves y,
   a la derecha, dónde está el cursor de las gráficas (en metros o en
   segundos).
@@ -114,9 +121,9 @@ en `OutSim IP` y `OutGauge IP`.
 
 El tamaño de la ventana y la colocación de los paneles, el espacio de
 trabajo, las vueltas que tenías seleccionadas, el libro y la hoja en que
-estabas, los módulos del overlay que tenías marcados con su posición y
-sus ajustes, y el idioma. Todo vuelve a estar como lo dejaste la próxima
-vez que abras la aplicación.
+estabas, los ajustes de captura, los módulos del overlay que tenías
+marcados con su posición y sus ajustes, y el idioma. Todo vuelve a estar
+como lo dejaste la próxima vez que abras la aplicación.
 
 ### Idioma
 
@@ -377,9 +384,60 @@ Las vueltas se muestran en el orden en que se dieron. Los archivos de
 sesión, las vueltas parciales y las que empezaron en la parrilla no
 entran en las medias.
 
-## 9. La pestaña Captura
+## 9. La barra de captura
 
-Graba en el espacio de trabajo lo que envía LFS.
+La franja que hay bajo los menús graba en el espacio de trabajo lo que
+envía LFS y te dice cómo está el enlace con LFS. Está a la vista sea cual
+sea la pestaña abierta.
+
+### 9.1. Capturar
+
+1. Pulsa **● CAPTURAR**. Puedes hacerlo en los menús de LFS, en el
+   garaje o en pista.
+2. La captura espera a LFS y, después, a que el coche se mueva. A partir
+   de ahí graba, y en el botón se lee **■ DETENER**.
+3. Pulsa **■ DETENER** cuando termines. Los archivos se cierran y la
+   captura acaba.
+
+El botón queda atenuado un momento después de cada pulsación, mientras
+la captura arranca o se detiene. La línea que hay bajo la luz dice qué
+está haciendo la captura, y un error permanece ahí hasta que vuelvas a
+pulsar el botón. Una vez iniciada una captura, **Vueltas grabadas**
+cuenta las vueltas escritas, y el número que le sigue, las muestras
+tomadas.
+
+LFS solo envía la telemetría del coche mientras lo ves desde la vista
+del piloto o desde una vista personalizada. Desde una vista exterior
+(pulsa V en LFS para cambiarla) la captura se queda esperando y no se
+graba nada.
+
+### 9.2. La luz
+
+Una luz y una línea de texto, junto al botón, indican cómo está el
+enlace con LFS. Funcionan también sin captura: la aplicación busca LFS
+por su cuenta cada dos segundos.
+
+| Luz | Qué significa |
+| --- | --- |
+| gris | LFS no está abierto |
+| ámbar | LFS está abierto e InSim está cerrado: el texto dice qué escribir en LFS (`/insim 29999`, con el puerto de los ajustes de captura). También mientras una captura espera a LFS, o lo ha perdido y está volviendo a conectar |
+| verde | conectado: el texto indica la versión de LFS, el circuito, el coche en pantalla y la vista. Desde una vista exterior avisa de que LFS no envía telemetría desde ahí |
+| roja | hay una captura grabando |
+
+Una captura iniciada con **Solo overlay (sin grabar CSV)** deja la luz
+en verde: no se está grabando nada.
+
+Para mirar, la aplicación mantiene una conexión propia con LFS, aparte
+de la de la captura, con el nombre `RaceEngineer UI`. Solo escucha y
+pide a LFS su estado; nunca le envía una orden. Si LFS se ejecuta en
+otro ordenador, la aplicación no puede saber si está abierto: la luz
+está en ámbar y el texto dice que no se puede conectar con InSim.
+
+### 9.3. Ajustes de captura
+
+**Ajustes…**, en la barra, abre las opciones de la captura; también
+**Herramientas → Ajustes de captura…**. Se recuerdan, y lo que cambies
+se usa en la siguiente captura.
 
 | Campo | Qué poner |
 | --- | --- |
@@ -389,24 +447,13 @@ Graba en el espacio de trabajo lo que envía LFS.
 | **Puerto de OutSim**, **Puerto de OutGauge** | 30000 y 30001, salvo que los hayas cambiado en LFS |
 | **Solo overlay (sin grabar CSV)** | márcalo para alimentar el overlay sin grabar nada |
 
-1. Pulsa **Iniciar**. Puedes hacerlo en los menús de LFS, en el garaje o
-   en pista.
-2. La captura espera a LFS y, después, a que el coche se mueva. A partir
-   de ahí graba.
-3. Pulsa **Detener** cuando termines. Los archivos se cierran y la
-   captura acaba.
+### 9.4. El registro de captura
 
-LFS solo envía la telemetría del coche mientras lo ves desde la vista
-del piloto o desde una vista personalizada. Desde una vista exterior
-(pulsa V en LFS para cambiarla) la captura se queda esperando y no se
-graba nada.
+**Ver → Registro de captura** abre un panel con los mensajes de la
+captura. Está oculto hasta que lo pidas, y es donde mirar cuando una
+captura falla sin decir por qué.
 
-La luz que hay junto a **LFS** está gris cuando no hay ninguna captura
-en marcha, ámbar mientras la captura espera a LFS o lo ha perdido y está
-volviendo a conectar, y verde cuando está conectada. La línea de debajo
-dice qué está haciendo la captura, y un error permanece ahí hasta que
-vuelvas a pulsar **Iniciar** o **Detener**. **Vueltas grabadas** cuenta
-las vueltas escritas y **Registro** muestra los mensajes de la captura.
+### 9.5. Los archivos de una captura
 
 Cada captura tiene su propia carpeta dentro del espacio de trabajo, con
 la raíz del nombre, la fecha y la hora. Contiene:
@@ -417,7 +464,7 @@ la raíz del nombre, la fecha y la hora. Contiene:
   empezaste hasta la primera vez que cruzas la línea de meta: la vuelta
   de salida de boxes, o la primera vuelta de una carrera desde la
   parrilla. También se conserva la vuelta que queda a medias al pulsar
-  **Detener**. El panel **Capturas** las señala con **(parcial)** o
+  **■ DETENER**. El panel **Capturas** las señala con **(parcial)** o
   **(salida)**.
 
 Los archivos se escriben mientras conduces, de modo que una captura que
@@ -430,9 +477,10 @@ conectar por sí sola.
 ## 10. La pestaña Overlay
 
 Pequeñas ventanas con datos en vivo que se quedan por encima del juego.
-Necesitan una captura en marcha: iníciala en la pestaña **Captura** (con
-**Solo overlay (sin grabar CSV)** si no quieres grabar) y marca después
-los módulos que quieras.
+Necesitan una captura en marcha: pulsa **● CAPTURAR** en la barra de
+captura (con **Solo overlay (sin grabar CSV)** marcado en **Ajustes de
+captura…** si no quieres grabar) y marca después los módulos que
+quieras.
 
 ### 10.1. Módulos
 
@@ -617,6 +665,7 @@ disposición**; e **Idioma**.
 
 ### 13.3. Herramientas
 
+- **Ajustes de captura…**: las opciones de la captura (sección 9.3).
 - **Configurar LFS…**: el cuadro de diálogo de la sección 2.
 
 ### 13.4. Ayuda
@@ -666,7 +715,7 @@ direcciones del explorador de archivos):
 
 | Qué | Dónde, dentro de esa carpeta |
 | --- | --- |
-| ajustes: ventana, idioma, carpeta de LFS, overlay | `settings.ini` |
+| ajustes: ventana, idioma, carpeta de LFS, captura, overlay | `settings.ini` |
 | los libros de trabajo que has guardado | `workbooks` |
 | tus datos de coches y calibraciones | `cars.json` |
 | la colocación que diste a la imagen de un circuito | `track_overlays.json` |
@@ -686,8 +735,7 @@ Adjúntalo cuando informes de un problema.
 1. Configura LFS una vez (sección 2) y arráncalo con `/insim=29999`.
 2. Elige un espacio de trabajo para el coche o la temporada
    (<kbd>Ctrl</kbd>+<kbd>O</kbd>).
-3. En **Captura**, pulsa **Iniciar**, da tus vueltas y pulsa
-   **Detener**.
+3. Pulsa **● CAPTURAR**, da tus vueltas y pulsa **■ DETENER**.
 4. En **Capturas**, haz clic primero en tu mejor vuelta y añade las que
    quieras comparar con <kbd>Ctrl</kbd> y un clic.
 5. En **Telemetría**, parte de una plantilla, marca los canales que te
@@ -695,22 +743,24 @@ Adjúntalo cuando informes de un problema.
 6. Mira **Sectores** para ver dónde está el tiempo y **Stint** para ver
    cómo ha evolucionado la tanda.
 7. Para una carrera sin grabar, marca **Solo overlay (sin grabar CSV)**
-   antes de **Iniciar** y elige tus módulos en **Overlay**.
+   en **Ajustes de captura…** antes de pulsar **● CAPTURAR**, y elige
+   tus módulos en **Overlay**.
 
 ## 17. Cuando algo no funciona
 
 | Qué ves | Por qué | Qué hacer |
 | --- | --- | --- |
-| La luz se queda en ámbar | InSim no está activado en LFS, o el puerto es otro | En LFS pulsa <kbd>T</kbd> y escribe `/insim 29999`. Comprueba **Puerto de InSim**. |
-| La luz está verde pero no se graba nada | El coche aún no se ha movido, o LFS no está enviando OutSim y OutGauge | Arranca. Si sigue sin grabar, repite **Herramientas → Configurar LFS…** con LFS cerrado y lee el **Registro**. |
-| La captura termina enseguida con un error sobre un puerto | Otra captura, u otro programa, está usando el puerto | Cierra el otro programa, o cambia el puerto aquí y en LFS. |
+| La luz se queda en ámbar | InSim no está activado en LFS, o el puerto es otro | En LFS pulsa <kbd>T</kbd> y escribe lo que dice el texto que hay junto a la luz (`/insim 29999`). Comprueba **Puerto de InSim** en **Ajustes de captura…**. |
+| La luz se queda en gris con LFS abierto | InSim no está activado en LFS, y la aplicación no ha reconocido la ventana de LFS | En LFS pulsa <kbd>T</kbd> y escribe `/insim 29999`: la luz se pone verde. |
+| La luz está roja pero no se graba nada | El coche aún no se ha movido, lo ves desde una vista exterior, o LFS no está enviando OutSim y OutGauge | Arranca, desde la vista del piloto. Si sigue sin grabar, repite **Herramientas → Configurar LFS…** con LFS cerrado y lee el **Registro de captura**. |
+| La captura termina enseguida con un error sobre un puerto | Otra captura, u otro programa, está usando el puerto | Cierra el otro programa, o cambia el puerto en **Ajustes de captura…** y en LFS. |
 | Una vuelta no tiene canales de rueda y no se puede dibujar por distancia | LFS está enviando su paquete básico de OutSim | Repite **Herramientas → Configurar LFS…**: pone `OutSim Opts 1ff`. |
 | **Configurar LFS…** dice que LFS está abierto | LFS reescribe `cfg.txt` al salir | Cierra LFS y pulsa el botón otra vez. |
 | **Configurar LFS…** no acepta la carpeta | No contiene `LFS.exe` ni `cfg.txt` | Elige la carpeta correcta con **Examinar…**. Si LFS no se ha abierto nunca, ábrelo una vez. |
 | Quieres recuperar el `cfg.txt` anterior | El cuadro de diálogo lo guardó como `cfg.txt.bak` | Con LFS cerrado, cámbiale el nombre a `cfg.txt`. |
-| **Iniciar** falla enseguida | El espacio de trabajo es una carpeta en la que no puedes escribir | Elige otra con **Archivo → Abrir espacio de trabajo…**. |
+| **● CAPTURAR** falla enseguida | El espacio de trabajo es una carpeta en la que no puedes escribir | Elige otra con **Archivo → Abrir espacio de trabajo…**. |
 | Las ventanas del overlay no se ven sobre LFS | LFS se ejecuta a pantalla completa exclusiva | Consulta la sección 10.4. |
-| El overlay muestra **SIN DATOS** | No hay ninguna captura en marcha | Inicia una captura en la pestaña **Captura**. |
+| El overlay muestra **SIN DATOS** | No hay ninguna captura en marcha | Pulsa **● CAPTURAR** en la barra de captura. |
 | El mapa no tiene imagen o no tiene línea de referencia | El circuito no es uno de los que trae la aplicación | Las vueltas se dibujan igualmente. Puedes añadir tu propia imagen (sección 15). |
 | La altimetría dice que el terreno está desactivado | Las mallas SMX no están en tu carpeta de LFS | Consulta la sección 12.2. |
 | La transferencia de carga o el uso de fricción no cuadran en un mod | La aplicación no conoce el coche | Consulta la sección 14. |

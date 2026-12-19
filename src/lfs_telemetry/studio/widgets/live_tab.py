@@ -815,7 +815,7 @@ class LiveTab(QWidget):
             self._status.setText(tr("Capture stopped. Last file: {path}").format(path=path))
         else:
             self._status.setText(
-                tr("Start a capture in the Capture tab, then enable the modules you want.")
+                tr("Press Capture in the bar above, then enable the modules you want.")
             )
 
     # ------------------------------------------------------------------

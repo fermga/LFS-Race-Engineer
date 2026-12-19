@@ -138,7 +138,7 @@ def test_the_about_box_and_the_status_tip_agree_with_the_patch(window, monkeypat
 
     assert len(told) == 1
     about = told[0]
-    port = window._center.capture.ports()["insim"]
+    port = window._capture.ports()["insim"]
     assert f"/insim {port}" in about
     assert "OutSim/OutGauge/InSim" not in about
     tip = _actions(window)[tr("Configure LFS…")].statusTip()

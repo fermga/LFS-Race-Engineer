@@ -42,12 +42,21 @@ import Qt; the capture itself runs in another process.
    again returns the same application (the tests do it all the time);
    the theme is applied once per application.
 6. `main_window.MainWindow(workspace)`, shown; then
-   `MainWindow.open_capture` if a file was given.
+   `MainWindow.start_lfs_link` (only here does the window start looking
+   for LFS: one built by a test or by `--self-test` opens no connection)
+   and `MainWindow.open_capture` if a file was given.
 
 ## 2. The main window
 
-`main_window.MainWindow` is an ordinary `QMainWindow` with a menu bar, a
-status bar, five dock widgets and a central tab widget.
+`main_window.MainWindow` is an ordinary `QMainWindow` with a menu bar,
+the capture bar under it, a status bar, six dock widgets and a central
+tab widget.
+
+The capture bar is `widgets/capture_bar.py` (`CaptureBar`) inside a
+`QToolBar` that cannot be moved, floated or hidden: the button that
+starts and stops a capture, the light of the link to LFS and the button
+of the capture settings, on show whatever tab is open (see
+[Capture and live data](#5-capture-and-live-data)).
 
 | Dock (object name) | Widget | Side |
 | --- | --- | --- |
@@ -56,6 +65,7 @@ status bar, five dock widgets and a central tab widget.
 | `TrackElevationDock` | `widgets/track_elevation_dock.py` | left, tabbed with the map |
 | `ChannelsDock` | `widgets/channels_dock.py` | right |
 | `RaceDashboardDock` | `widgets/race_dashboard_dock.py` | right, tabbed with the channels |
+| `CaptureLogDock` | `widgets/capture_bar.py` (`CaptureLogPanel`) | bottom, hidden until asked for in the View menu |
 
 The centre is `widgets.center_tabs.CenterTabs`, a `QTabWidget` with, in
 order:
@@ -66,10 +76,11 @@ order:
 | Dampers | `widgets/dampers_tab.py` (`DampersTab`) |
 | Sectors | `widgets/sectors_tab.py` (`SectorsTab`) |
 | Stint | `widgets/stint_tab.py` (`StintTab`) |
-| Capture | `widgets/capture_tab.py` (`CaptureTab`) |
 | Overlay | `widgets/live_tab.py` (`LiveTab`) |
 
-Dialogs: `widgets/lfs_config_dialog.py` (*Configure LFS…*),
+Dialogs: `widgets/capture_settings_dialog.py` (*Capture settings…*: the
+options of the capture, kept in the settings as `CaptureSettings`),
+`widgets/lfs_config_dialog.py` (*Configure LFS…*),
 `widgets/help_dialog.py` (*Channel guide…*, written from the channel
 registry), `widgets/manual_dialog.py` (*User manual…*, the Markdown files
 of `lfs_telemetry/data/docs`) and `widgets/raf_import_dialog.py` (the
@@ -77,11 +88,11 @@ RAF import, on a worker thread behind a progress dialog).
 
 `MainWindow.closeEvent` is the one place that shuts things down, in
 order: ask about unsaved workbook changes, save the layout, stop a
-running capture, then `shutdown()` on the captures dock, the lap loader,
-the two track docks, the live tab and the dashboard, and close every
-overlay window. A widget that starts a timer or a thread needs a
-`shutdown()` called from there: widgets inside the window get no close
-event of their own.
+running capture and the link to LFS, then `shutdown()` on the captures
+dock, the lap loader, the two track docks, the live tab and the
+dashboard, and close every overlay window. A widget that starts a timer
+or a thread needs a `shutdown()` called from there: widgets inside the
+window get no close event of their own.
 
 ## 3. How the pieces talk
 
@@ -98,7 +109,7 @@ The panels do not know each other. They share three objects, made by
 | --- | --- | --- |
 | `workspace_changed(Path)` | the window | another workspace folder was opened |
 | `captures_refreshed()` | captures dock | the list was read again |
-| `capture_lap_streamed()` | capture tab | a running capture wrote a lap file |
+| `capture_lap_streamed()` | capture bar | a running capture wrote a lap file |
 | `laps_selected(list)` | captures dock | the paths of the selected laps |
 | `channels_requested(list)` | workbook tab | show these channels in the channels dock (a card became active) |
 | `channels_changed(list)` | channels dock | the user changed the channel selection |
@@ -177,22 +188,34 @@ Studio does not capture. `lfs_telemetry.app.capture_runner.CaptureRunner`
 starts `lfs-telemetry capture` as a child process and follows it:
 
 ```text
-capture tab ── CaptureRunner.start() ──► child process: lfs-telemetry capture
+capture bar ── CaptureRunner.start() ──► child process: lfs-telemetry capture
                                            --per-lap --include-out-lap
                                            --stop-file … --live-file … --status-events
    stdout: one JSON event per line ──► CaptureProgress (InSim state, armed,
                                        lap files written, errors)
-   stderr: text for people         ──► the log shown in the tab
+   stderr: text for people         ──► the capture log panel
    live.json, ten times a second   ──► widgets/live_data_source.py
 ```
 
-- The tab polls `CaptureRunner.status()` twice a second and shows what
+- The bar polls `CaptureRunner.status()` twice a second and shows what
   the events said; nothing is parsed out of the log text. The event
   names are `lfs_telemetry.capture.status.EVENTS`.
 - `CaptureRunner.stop()` writes the stop file, and terminates the
   process if it has not ended after a grace period.
 - Each lap file written emits `capture_lap_streamed`, which refreshes
   the captures dock.
+
+The light of the bar also works with no capture running. `lfs_link.py`
+(`LfsLink`) keeps an InSim connection of Studio's own open, apart from
+the capture's (LFS accepts eight), and reports a `lfs_link.LinkState`:
+LFS not running, InSim closed, connected (LFS version, track, car on
+screen, inside or outside camera). It only reads: IS_ISI, one request
+for the state and one for the players, and the answer to the keep-alive.
+A refused connection is told apart by looking for the LFS window
+(`lfs_link.lfs_window_present`, Windows only) and tried again every two
+seconds. While a capture runs, its own InSim state decides the colour
+and the link adds the text. The link follows the InSim host and port of
+the capture settings.
 
 `widgets.live_data_source.LiveDataSource` reads `live.json` and
 broadcasts each snapshot. There is one per runner
@@ -224,12 +247,14 @@ and Studio works as before.
 
 ## 6. Threads
 
-Everything that touches a widget runs on the GUI thread. Three things
-compute elsewhere and deliver their result with a queued signal:
+Everything that touches a widget runs on the GUI thread. Four things
+work elsewhere and deliver their result with a queued signal:
 
 - `LapLoader` (laps),
 - the captures dock (reading old captures that have no `# meta` line),
-- `widgets._background.BackgroundJobs` (track pictures, SMX meshes).
+- `widgets._background.BackgroundJobs` (track pictures, SMX meshes),
+- `lfs_link.LfsLink` (the connection to LFS of the capture bar's light:
+  one thread with an asyncio loop, for as long as the window is open).
 
 Worker threads run Python, and Python's garbage collector starts in
 whichever thread trips its threshold. A collection on a worker destroys
@@ -250,8 +275,8 @@ must not allocate Qt objects on them.
   (`main_window._LAYOUT_VERSION` invalidates an old layout), the last
   workspace, the selected laps, the workbook, worksheet, x-axis and zoom
   link of the Telemetry tab, card heights, channel presets, the LFS
-  folder, the language, and the overlay modules with their place, size,
-  opacity and settings.
+  folder, the language, the capture settings (`capture/…`), and the
+  overlay modules with their place, size, opacity and settings.
 - Saved workbooks are files; the track-picture calibration is
   `track_overlays.json` in the data folder.
 

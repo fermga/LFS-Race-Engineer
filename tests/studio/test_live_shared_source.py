@@ -82,7 +82,7 @@ class _Runner:
 def test_live_tab_and_dashboard_share_one_reader(window):
     live = window._center.live
     assert live._source is window._dash._source
-    assert live._source is shared_live_source(window._center.capture.runner)
+    assert live._source is shared_live_source(window._capture.runner)
 
 
 def test_each_runner_has_its_own_reader(qapp):

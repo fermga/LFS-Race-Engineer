@@ -306,6 +306,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     install_qt_message_handler()
     window = MainWindow(workspace)
     window.show()
+    # Only here: a window built by a test or by the self-test never looks
+    # for LFS (see ``MainWindow.start_lfs_link``).
+    window.start_lfs_link()
     if capture_file is not None:
         window.open_capture(capture_file)
     return app.exec()

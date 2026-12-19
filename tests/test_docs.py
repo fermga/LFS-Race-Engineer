@@ -969,7 +969,7 @@ def test_the_studio_readme_lists_every_tab_panel_and_signal():
     text = _text(STUDIO_README)
     for module in ("captures_dock", "channels_dock", "track_map_dock", "track_elevation_dock",
                    "race_dashboard_dock", "workbook_tab", "dampers_tab", "sectors_tab",
-                   "stint_tab", "capture_tab", "live_tab"):  # fmt: skip
+                   "stint_tab", "live_tab", "capture_bar", "capture_settings_dialog"):  # fmt: skip
         assert f"widgets/{module}.py" in text
         assert (SRC / "studio" / "widgets" / f"{module}.py").is_file()
     for name in widgets.__all__:

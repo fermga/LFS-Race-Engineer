@@ -1,8 +1,8 @@
-"""Dockable panels for the Studio main window."""
+"""Tabs, panels and the capture bar of the Studio main window."""
 
 from __future__ import annotations
 
-from .capture_tab import CaptureTab
+from .capture_bar import CaptureBar, CaptureLogPanel
 from .captures_dock import CapturesDock
 from .center_tabs import CenterTabs
 from .channels_dock import ChannelsDock
@@ -15,7 +15,8 @@ from .track_map_dock import TrackMapDock
 from .workbook_tab import WorkbookTab
 
 __all__ = [
-    "CaptureTab",
+    "CaptureBar",
+    "CaptureLogPanel",
     "CapturesDock",
     "CenterTabs",
     "ChannelsDock",

@@ -792,7 +792,45 @@ _ES: dict[str, str] = {
     "PIT": "BOXES",
     "used / lap": "consumido / vuelta",
     "remaining @ end": "restante al final",
-    # --- Capture tab -------------------------------------------------------
+    # --- Capture bar, capture settings and capture log ---------------------
+    "● CAPTURE": "● CAPTURAR",
+    "■ STOP": "■ DETENER",
+    "Start a capture with the stored settings. While one runs, the same button stops it.": "Inicia una captura con los ajustes guardados. Mientras hay una en marcha, el mismo botón la detiene.",
+    (
+        "Link to LFS. Grey: LFS is not running. Amber: something is missing, and the text "
+        "says what. Green: connected. Red: a capture is recording."
+    ): (
+        "Enlace con LFS. Gris: LFS no está abierto. Ámbar: falta algo, y el texto dice "
+        "qué. Verde: conectado. Rojo: hay una captura grabando."
+    ),
+    "Settings…": "Ajustes…",
+    "Capture settings…": "Ajustes de captura…",
+    "Capture settings": "Ajustes de captura",
+    "Capture log": "Registro de captura",
+    "File name, InSim address and the OutSim and OutGauge ports of the capture.": "Nombre de archivo, dirección de InSim y puertos de OutSim y OutGauge de la captura.",
+    "inside view": "vista interior",
+    "outside view: LFS sends no telemetry from there (press V in LFS)": "vista exterior: LFS no envía telemetría desde ahí (pulsa V en LFS)",
+    "LFS is not running": "LFS no está abierto",
+    "LFS is running, but InSim is closed: type /insim {port} in LFS": "LFS está abierto, pero InSim está cerrado: escribe /insim {port} en LFS",
+    "Cannot reach LFS InSim on {host}:{port}: type /insim {port} in LFS": "No se puede conectar con InSim de LFS en {host}:{port}: escribe /insim {port} en LFS",
+    "{host}:{port} takes the connection but does not answer as LFS InSim": "{host}:{port} acepta la conexión, pero no responde como InSim de LFS",
+    "LFS {version} speaks InSim {insim}; this program needs InSim {needed}": "LFS {version} habla InSim {insim}; este programa necesita InSim {needed}",
+    "Looking for LFS…": "Buscando LFS…",
+    "{n} samples": "{n} muestras",
+    (
+        "A capture records the telemetry LFS sends. You can press Capture at any time "
+        "(menu, pre-race countdown, pit, or already on track): the capture waits for LFS "
+        "InSim to come up and only begins recording when the car actually starts moving. "
+        "Every lap is saved as soon as you complete it; the out-lap and the lap you stop "
+        "in are saved too. What you change here is used by the next capture."
+    ): (
+        "Una captura graba la telemetría que envía LFS. Se puede pulsar Capturar en "
+        "cualquier momento (menú, cuenta atrás de la carrera, boxes o ya en pista): la "
+        "captura espera a que InSim esté disponible en LFS y solo empieza a grabar cuando "
+        "el coche se mueve. Cada vuelta se guarda en cuanto la completas; también se "
+        "guardan la vuelta de salida y la vuelta en la que detienes la captura. Lo que "
+        "cambies aquí se usa en la siguiente captura."
+    ),
     (
         "TCP port LFS uses for InSim. Enable it inside LFS at runtime with  /insim 29999  "
         "in the console (or launch LFS.exe with /insim=29999). InSim has no cfg.txt entry."
@@ -818,27 +856,8 @@ _ES: dict[str, str] = {
         "siempre."
     ),
     "Capture": "Captura",
-    "Start": "Iniciar",
-    "Stop": "Detener",
     "LFS InSim status: idle": "Estado de InSim en LFS: inactivo",
-    "LFS": "LFS",
     "Idle.": "Inactivo.",
-    "Laps recorded: 0": "Vueltas grabadas: 0",
-    (
-        "Records LFS UDP telemetry. You can press Start at any time (menu, pre-race "
-        "countdown, pit, or already on track): the capture waits for LFS InSim to come up "
-        "and only begins recording when the car actually starts moving. Every lap is "
-        "saved as soon as you complete it; the out-lap and the lap you stop in are saved "
-        "too. Enable InSim in LFS first: <code>/insim 29999</code>."
-    ): (
-        "Graba la telemetría UDP de LFS. Se puede pulsar Iniciar en cualquier momento "
-        "(menú, cuenta atrás de la carrera, boxes o ya en pista): la captura espera a que "
-        "InSim esté disponible en LFS y solo empieza a grabar cuando el coche se mueve. "
-        "Cada vuelta se guarda en cuanto la completas; también se guardan la vuelta de "
-        "salida y la vuelta en la que detienes la captura. Activa antes InSim en LFS: "
-        "<code>/insim 29999</code>."
-    ),
-    "Log:": "Registro:",
     "Start failed: {error}": "No se pudo iniciar: {error}",
     "LFS InSim status: connected": "Estado de InSim en LFS: conectado",
     "LFS InSim status: connection lost, reconnecting": "Estado de InSim en LFS: conexión perdida, reconectando",
@@ -852,7 +871,7 @@ _ES: dict[str, str] = {
     "● Overlay only, nothing is recorded{state}": "● Solo overlay, no se graba nada{state}",
     "● Recording → {file}{state}": "● Grabando → {file}{state}",
     "✖ Capture failed (code={code}): {error}": "✖ La captura ha fallado (código={code}): {error}",
-    "✖ Capture failed (code={code}). See the log below.": "✖ La captura ha fallado (código={code}). Consulta el registro de abajo.",
+    "✖ Capture failed (code={code}). See View → Capture log.": "✖ La captura ha fallado (código={code}). Consulta Ver → Registro de captura.",
     "■ Overlay stopped.": "■ Overlay detenido.",
     "■ Finished (code={code}) → {file}": "■ Finalizado (código={code}) → {file}",
     "Telemetry": "Telemetría",
@@ -996,7 +1015,7 @@ _ES: dict[str, str] = {
     ),
     "Capture running. Reading: {path}": "Captura en marcha. Leyendo: {path}",
     "Capture stopped. Last file: {path}": "Captura detenida. Último archivo: {path}",
-    "Start a capture in the Capture tab, then enable the modules you want.": "Inicia una captura en la pestaña Captura y activa después los módulos que quieras.",
+    "Press Capture in the bar above, then enable the modules you want.": "Pulsa Capturar en la barra de arriba y activa después los módulos que quieras.",
     # --- Overlay modules (short texts: they are drawn in small windows) ----
     "NO DATA": "SIN DATOS",
     "FUEL": "COMBUSTIBLE",

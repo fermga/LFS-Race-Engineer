@@ -321,7 +321,7 @@ def test_the_view_menu_lists_every_dock(qapp, workspace):
         view = next(m for m in win.menuBar().findChildren(QMenu) if m.title() == tr("&View"))
         listed = {action.text(): action for action in view.actions()}
         docks = win.findChildren(QDockWidget)
-        assert len(docks) == 5
+        assert len(docks) == 6  # the five panels and the capture log
         for dock in docks:
             assert dock.windowTitle() in listed, dock.windowTitle()
         # The one that was missing: once closed it could not be brought back.

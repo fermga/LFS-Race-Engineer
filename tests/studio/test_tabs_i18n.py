@@ -29,6 +29,8 @@ _COMPLETE = (
     "widgets/manual_dialog.py",
     "widgets/center_tabs.py",
     "widgets/channels_dock.py",
+    "widgets/capture_bar.py",
+    "widgets/capture_settings_dialog.py",
 )
 
 

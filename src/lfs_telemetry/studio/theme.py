@@ -50,6 +50,8 @@ CURSOR_COLOR = "#ffd166"
 STATUS_ERROR_COLOR = "#c0392b"  # validation/error text
 LED_IDLE_COLOR = "#5a5f66"  # grey LED (idle)
 LED_OK_COLOR = "#3fbf5a"  # green LED (connected)
+LED_WAITING_COLOR = "#e0a030"  # amber LED (something is missing: the text beside it says what)
+LED_RECORDING_COLOR = "#e0433a"  # red LED (a capture is recording)
 PROXIMITY_RED = QColor(255, 60, 60)  # imminent collision
 PROXIMITY_YELLOW = QColor(255, 220, 60)  # within yellow band
 PROXIMITY_WHITE = QColor(230, 230, 230)  # within white band
@@ -304,6 +306,8 @@ __all__ = [
     "GRID_COLOR",
     "LED_IDLE_COLOR",
     "LED_OK_COLOR",
+    "LED_RECORDING_COLOR",
+    "LED_WAITING_COLOR",
     "MUTED_COLOR",
     "PANEL_COLOR",
     "PROXIMITY_FAR",

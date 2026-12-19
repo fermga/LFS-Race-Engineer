@@ -71,21 +71,24 @@ InSim cannot be switched on from `cfg.txt`. Do one of these:
 | InSim | 29999 (TCP) | the race: laps, splits, positions, flags, pit stops, the other cars |
 
 Everything stays on this computer: LFS sends to `127.0.0.1` and the
-application listens only there. If you change a port in the **Capture**
-tab, open **Configure LFS…** again and it writes the ports you chose.
+application listens only there. If you change a port in **Tools →
+Capture settings…**, open **Configure LFS…** again and it writes the
+ports you chose.
 
 If LFS runs on another computer, type the address of that computer in
-**InSim host** and set `OutSim IP` and `OutGauge IP` in its `cfg.txt` to
-the address of this one.
+**InSim host**, in the same dialog, and set `OutSim IP` and `OutGauge IP`
+in its `cfg.txt` to the address of this one.
 
 ## 3. The window
 
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
 │ File   View   Tools   Help                                       │
+├──────────────────────────────────────────────────────────────────┤
+│ [● CAPTURE]  ● LFS 0.8D · BL1 · XFG · inside view   [Settings…]  │
 ├───────────┬───────────────────────────────────────┬──────────────┤
 │ Captures  │  Telemetry · Dampers · Sectors ·      │ Channels     │
-│           │  Stint · Capture · Overlay            │              │
+│           │  Stint · Overlay                      │              │
 ├───────────┤                                       │ Race         │
 │ Track map │                                       │ dashboard    │
 │ Elevation │                                       │              │
@@ -94,14 +97,18 @@ the address of this one.
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-- The six tabs in the centre are always there: **Telemetry**,
-  **Dampers**, **Sectors**, **Stint**, **Capture** and **Overlay**.
+- The capture bar, under the menus, is always on show: the button that
+  starts and stops a capture, and a light that tells whether LFS is
+  running and connected (section 9).
+- The five tabs in the centre are always there: **Telemetry**,
+  **Dampers**, **Sectors**, **Stint** and **Overlay**.
 - The five panels around them can be dragged to another side, floated
   as separate windows or closed. **Track map** and **Elevation** share
   one place, and so do **Channels** and **Race dashboard**: click the
   name at the bottom of the panel to change between them. The **View**
   menu shows or hides each panel, and **View → Reset Layout** puts them
-  back where they were.
+  back where they were. A sixth panel, **Capture log**, stays hidden
+  until you ask for it in that menu.
 - The status bar shows the workspace folder, short messages and, on the
   right, where the cursor of the charts is (in metres or in seconds).
 
@@ -109,8 +116,9 @@ the address of this one.
 
 The size of the window and the place of the panels, the workspace
 folder, the laps you had selected, the workbook and worksheet you were
-on, the overlay modules you had ticked with their place and settings,
-and the language. All of it comes back the next time you start.
+on, the settings of the capture, the overlay modules you had ticked with
+their place and settings, and the language. All of it comes back the
+next time you start.
 
 ### Language
 
@@ -346,9 +354,58 @@ Seven charts follow, with the lap number along the bottom:
 Laps are shown in the order they were driven. Session files, partial
 laps and laps started on the grid are not part of the averages.
 
-## 9. The Capture tab
+## 9. The capture bar
 
-Records what LFS sends into the workspace.
+The strip under the menus records what LFS sends into the workspace and
+tells you how the link to LFS is. It is on show whatever tab is open.
+
+### 9.1. Capturing
+
+1. Press **● CAPTURE**. You can do it in the LFS menus, in the garage
+   or on the track.
+2. The capture waits for LFS and then for the car to move. From then on
+   it records, and the button reads **■ STOP**.
+3. Press **■ STOP** when you finish. The files are closed and the
+   capture ends.
+
+The button is greyed for a moment after each press, while the capture
+starts or stops. The line under the light says what the capture is
+doing, and an error stays there until you press the button again. Once
+a capture has started, **Laps recorded** counts the laps written, and
+the number after it the samples taken.
+
+LFS sends the telemetry of the car only while you see it from the
+driver's view or from a custom view. From an outside view (press V in
+LFS to change it) the capture stays waiting and nothing is recorded.
+
+### 9.2. The light
+
+A light and a line of text, next to the button, tell how the link to LFS
+is. They work without a capture too: the application looks for LFS by
+itself every two seconds.
+
+| Light | What it means |
+| --- | --- |
+| grey | LFS is not running |
+| amber | LFS is running and InSim is closed: the text says what to type in LFS (`/insim 29999`, with the port of the capture settings). Also while a capture waits for LFS, or has lost it and is connecting again |
+| green | connected: the text names the version of LFS, the track, the car on screen and the view. From an outside view it warns that LFS sends no telemetry from there |
+| red | a capture is recording |
+
+A capture started with **Overlay only (no CSV recording)** leaves the
+light green: nothing is being recorded.
+
+To look, the application keeps a connection of its own to LFS, apart
+from the one of the capture, under the name `RaceEngineer UI`. It only
+listens and asks LFS for its state; it never sends it a command. If LFS
+runs on another computer the application cannot tell whether it is
+running: the light is amber and the text says that InSim cannot be
+reached.
+
+### 9.3. Capture settings
+
+**Settings…**, on the bar, opens the options of the capture; so does
+**Tools → Capture settings…**. They are remembered, and what you change
+is used by the next capture.
 
 | Field | What to put |
 | --- | --- |
@@ -358,23 +415,13 @@ Records what LFS sends into the workspace.
 | **OutSim port**, **OutGauge port** | 30000 and 30001 unless you changed them in LFS |
 | **Overlay only (no CSV recording)** | tick it to feed the overlay without recording anything |
 
-1. Press **Start**. You can do it in the LFS menus, in the garage or on
-   the track.
-2. The capture waits for LFS and then for the car to move. From then on
-   it records.
-3. Press **Stop** when you finish. The files are closed and the capture
-   ends.
+### 9.4. The capture log
 
-LFS sends the telemetry of the car only while you see it from the
-driver's view or from a custom view. From an outside view (press V in
-LFS to change it) the capture stays waiting and nothing is recorded.
+**View → Capture log** opens a panel with the messages of the capture.
+It is hidden until you ask for it, and it is where to look when a
+capture fails without saying why.
 
-The light next to **LFS** is grey when no capture runs, amber while the
-capture waits for LFS or has lost it and is connecting again, and green
-when it is connected. The line below says what the capture is doing, and
-an error stays there until you press **Start** or **Stop** again.
-**Laps recorded** counts the laps written, and **Log** shows the
-messages of the capture.
+### 9.5. The files of a capture
 
 Each capture gets a folder of its own in the workspace, named with the
 filename stem, the date and the time. It holds:
@@ -383,8 +430,8 @@ filename stem, the date and the time. It holds:
 - one file per lap, named with the car, the track and the lap number.
   The file numbered 00 is the run from where you started to the first
   time you cross the finish line: the lap out of the pits, or the first
-  lap of a race from the grid. A lap cut short by **Stop** is kept too.
-  The **Captures** panel marks them **(partial)** or **(start)**.
+  lap of a race from the grid. A lap cut short by **■ STOP** is kept
+  too. The **Captures** panel marks them **(partial)** or **(start)**.
 
 Files are written while you drive, so a capture that ends badly keeps
 what it had recorded. Laps are cut at the finish line, and each lap
@@ -396,9 +443,9 @@ again by itself.
 ## 10. The Overlay tab
 
 Small windows with live data that stay on top of the game. They need a
-capture running: start one in the **Capture** tab (with **Overlay only
-(no CSV recording)** if you do not want to record), then tick the
-modules you want.
+capture running: press **● CAPTURE** on the capture bar (with **Overlay
+only (no CSV recording)** ticked in **Capture settings…** if you do not
+want to record), then tick the modules you want.
 
 ### 10.1. Modules
 
@@ -573,6 +620,7 @@ One entry per panel, to show or hide it; **Reset Layout**; and
 
 ### 13.3. Tools
 
+- **Capture settings…**: the options of the capture (section 9.3).
 - **Configure LFS…**: the dialog of section 2.
 
 ### 13.4. Help
@@ -621,7 +669,7 @@ the file explorer):
 
 | What | Where in that folder |
 | --- | --- |
-| settings: window, language, LFS folder, overlay | `settings.ini` |
+| settings: window, language, LFS folder, capture, overlay | `settings.ini` |
 | the workbooks you saved | `workbooks` |
 | your car data and calibrations | `cars.json` |
 | the place you gave a track picture | `track_overlays.json` |
@@ -641,7 +689,7 @@ it when you report a problem.
 1. Set up LFS once (section 2) and start it with `/insim=29999`.
 2. Choose a workspace folder for the car or the season
    (<kbd>Ctrl</kbd>+<kbd>O</kbd>).
-3. In **Capture**, press **Start**, drive your laps and press **Stop**.
+3. Press **● CAPTURE**, drive your laps and press **■ STOP**.
 4. In **Captures**, click your best lap first and add the ones to
    compare with <kbd>Ctrl</kbd> and a click.
 5. In **Telemetry**, start from a template, tick the channels you care
@@ -649,22 +697,24 @@ it when you report a problem.
 6. Look at **Sectors** to see where the time is, and at **Stint** to see
    how the run evolved.
 7. For a race without recording, tick **Overlay only (no CSV
-   recording)** before **Start** and choose your modules in **Overlay**.
+   recording)** in **Capture settings…** before you press
+   **● CAPTURE**, and choose your modules in **Overlay**.
 
 ## 17. When something does not work
 
 | What you see | Why | What to do |
 | --- | --- | --- |
-| The light stays amber | InSim is not on in LFS, or the port is another one | In LFS press <kbd>T</kbd> and type `/insim 29999`. Check **InSim port**. |
-| The light is green but nothing is recorded | The car has not moved yet, or LFS is not sending OutSim and OutGauge | Drive off. If it still records nothing, run **Tools → Configure LFS…** again with LFS closed and read the **Log**. |
-| The capture ends at once with an error about a port | Another capture, or another program, is using the port | Close the other program, or change the port here and in LFS. |
+| The light stays amber | InSim is not on in LFS, or the port is another one | In LFS press <kbd>T</kbd> and type what the text next to the light says (`/insim 29999`). Check **InSim port** in **Capture settings…**. |
+| The light stays grey with LFS open | InSim is not on in LFS, and the application did not recognise the LFS window | In LFS press <kbd>T</kbd> and type `/insim 29999`: the light turns green. |
+| The light is red but nothing is recorded | The car has not moved yet, you see it from an outside view, or LFS is not sending OutSim and OutGauge | Drive off, from the driver's view. If it still records nothing, run **Tools → Configure LFS…** again with LFS closed and read the **Capture log**. |
+| The capture ends at once with an error about a port | Another capture, or another program, is using the port | Close the other program, or change the port in **Capture settings…** and in LFS. |
 | A lap has no wheel channels and cannot be drawn by distance | LFS is sending its basic OutSim packet | Run **Tools → Configure LFS…** again: it sets `OutSim Opts 1ff`. |
 | **Configure LFS…** says LFS is running | LFS rewrites `cfg.txt` when it exits | Close LFS and press the button again. |
 | The folder is not accepted in **Configure LFS…** | It has no `LFS.exe` or `cfg.txt` | Choose the right folder with **Browse…**. If LFS has never been started, start it once. |
 | You want the previous `cfg.txt` back | The dialog kept it as `cfg.txt.bak` | With LFS closed, rename it to `cfg.txt`. |
-| **Start** fails at once | The workspace is a folder you cannot write to | Choose another one with **File → Open Workspace…**. |
+| **● CAPTURE** fails at once | The workspace is a folder you cannot write to | Choose another one with **File → Open Workspace…**. |
 | The overlay windows are not visible over LFS | LFS runs in exclusive full screen | See section 10.4. |
-| The overlay shows **NO DATA** | No capture is running | Start a capture in the **Capture** tab. |
+| The overlay shows **NO DATA** | No capture is running | Press **● CAPTURE** on the capture bar. |
 | The track map has no picture or no reference line | The track is not one the application brings | The laps are still drawn. You can add your own picture (section 15). |
 | The elevation says the terrain is off | The SMX meshes are not in your LFS folder | See section 12.2. |
 | Load transfer or friction use look wrong for a mod | The application does not know the car | See section 14. |

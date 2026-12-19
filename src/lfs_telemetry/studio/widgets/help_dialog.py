@@ -118,9 +118,10 @@ _APP_GUIDE = """
       under-damped.</li>
   <li><b>Stint tab</b>: one point per selected lap: lap times, fuel,
       tyre temperatures, loads, friction use, grip and damper work.</li>
-  <li><b>Capture tab</b>: starts and stops the recording (UDP for
-      OutSim/OutGauge, TCP for InSim) and writes one CSV per lap into
-      your workspace.</li>
+  <li><b>Capture bar</b> (under the menus, always on show): its button
+      starts and stops the recording (UDP for OutSim/OutGauge, TCP for
+      InSim), which writes one CSV per lap into your workspace, and its
+      light tells whether LFS is running and connected.</li>
   <li><b>Overlay tab</b>: enables individual overlay windows (delta
       bar, radar, g-meter, gear, RPM, speed, fuel, gaps, flags). Each
       one is a frameless, always-on-top window you can drag and resize
@@ -162,9 +163,10 @@ _APP_GUIDE_ES = """
   <li><b>Pestaña Stint</b>: un punto por vuelta seleccionada: tiempos,
       combustible, temperaturas de neumáticos, cargas, uso de fricción,
       agarre y trabajo de amortiguadores.</li>
-  <li><b>Pestaña Captura</b>: inicia y detiene la grabación (UDP para
-      OutSim/OutGauge, TCP para InSim) y escribe un CSV por vuelta en el
-      espacio de trabajo.</li>
+  <li><b>Barra de captura</b> (bajo los menús, siempre visible): su
+      botón inicia y detiene la grabación (UDP para OutSim/OutGauge, TCP
+      para InSim), que escribe un CSV por vuelta en el espacio de
+      trabajo, y su luz indica si LFS está abierto y conectado.</li>
   <li><b>Pestaña Overlay</b>: activa los módulos del overlay uno a uno
       (barra de delta, radar, medidor de g, marcha, RPM, velocidad,
       combustible, diferencias, banderas). Cada uno es una ventana sin
@@ -196,8 +198,9 @@ _DATA_SOURCES = """
 (Tools → Configure LFS… writes these lines for you):</p>
 <pre>{cfg_snippet}</pre>
 <p>InSim has no entry in <code>cfg.txt</code>: it is started inside LFS
-with <code>/insim 29999</code> (or <code>LFS.exe /insim=29999</code>),
-using the port set in the Capture tab.</p>
+with <code>/insim 29999</code> (or <code>LFS.exe /insim=29999</code>).
+The port is the one of the capture settings (Tools → Capture
+settings…).</p>
 """
 
 _DATA_SOURCES_ES = """
@@ -220,8 +223,9 @@ _DATA_SOURCES_ES = """
 (Herramientas → Configurar LFS… escribe estas líneas):</p>
 <pre>{cfg_snippet}</pre>
 <p>InSim no tiene entrada en <code>cfg.txt</code>: se activa dentro de
-LFS con <code>/insim 29999</code> (o <code>LFS.exe /insim=29999</code>),
-con el puerto indicado en la pestaña Captura.</p>
+LFS con <code>/insim 29999</code> (o <code>LFS.exe /insim=29999</code>).
+El puerto es el de los ajustes de captura (Herramientas → Ajustes de
+captura…).</p>
 """
 
 
