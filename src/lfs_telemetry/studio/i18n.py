@@ -722,6 +722,13 @@ _ES: dict[str, str] = {
         "Esto viene de los mandos más que del coche: un mando o un teclado son todo o nada. El "
         "cambio hace que el coche los perdone."
     ),
+    "First": "Primera",
+    "Second": "Segunda",
+    "Third": "Tercera",
+    "Fourth": "Cuarta",
+    "Fifth": "Quinta",
+    "Sixth": "Sexta",
+    "Seventh": "Séptima",
     (
         "The brake pedal goes from nothing to everything at once, and the front wheels are "
         "locked {front_lock_pct:.0f} % of the time on the brakes ({front_lock_s:.1f} s a lap; "
@@ -856,22 +863,16 @@ _ES: dict[str, str] = {
         "Give the set-up file of these laps: the change is made on a copy of it."
     ): "Da el archivo de reglajes de estas vueltas: el cambio se hace sobre una copia suya.",
     "This set-up has no such setting to move.": "Estos reglajes no tienen ese ajuste.",
-    "Brake strength": "Fuerza de frenado",
-    "Brake balance (front)": "Reparto de frenada (delante)",
-    "Maximum steering lock": "Giro máximo de la dirección",
-    "Front anti-roll bar": "Barra estabilizadora delantera",
-    "Rear anti-roll bar": "Barra estabilizadora trasera",
-    "Differential locking under power": "Bloqueo del diferencial al acelerar",
-    "Brakes: maximum per wheel": "Frenos: máximo por rueda",
-    "Brakes: brake balance": "Frenos: reparto de frenada",
-    "Steering: maximum lock": "Dirección: giro máximo",
-    "Suspension, front: anti-roll": "Suspensión delantera: estabilizadora",
-    "Suspension, rear: anti-roll": "Suspensión trasera: estabilizadora",
-    "Final drive: clutch pack differential, power locking": (
-        "Transmisión: diferencial de discos, bloqueo al acelerar"
-    ),
-    "Final drive: the ratio of each gear": "Transmisión: relación de cada marcha",
-    "gear {gear} {pct} % longer": "marcha {gear} un {pct} % más larga",
+    "Max per wheel": "Máxima fuerza por rueda",
+    "Brake balance (front)": "Reparto de frenos (delante)",
+    "Maximum lock": "Ángulo de giro máximo",
+    "Anti roll (front)": "Barra estabilizadora (delante)",
+    "Anti roll (rear)": "Barra estabilizadora (detrás)",
+    "Locking (power)": "Bloqueo (acel)",
+    "Suspension, front": "Suspensión, delante",
+    "Suspension, rear": "Suspensión, detrás",
+    "Final drive, differential": "Marchas, diferencial",
+    "{gear} {pct} % longer": "{gear} un {pct} % más larga",
     "about {pct} % less": "un {pct} % menos",
     (
         "The rear wheels stop locking first: the car stays straight under braking."
@@ -922,9 +923,9 @@ _ES: dict[str, str] = {
         "propuestos."
     ),
     "Save the proposed set-up": "Guardar los reglajes propuestos",
-    "gear {gear} {now} → {then}": "marcha {gear} {now} → {then}",
-    "gear {gear} {pct} % shorter": "marcha {gear} un {pct} % más corta",
-    "{now} → {then}{unit}": "{now} → {then}{unit}",
+    "{gear} {now} → {then}": "{gear} {now} → {then}",
+    "{gear} {pct} % shorter": "{gear} un {pct} % más corta",
+    "{now} → {then}": "{now} → {then}",
     "{points} points towards the rear": "{points} puntos hacia atrás",
     "{points} points less": "{points} puntos menos",
     "about {pct} % more": "un {pct} % más",

@@ -259,7 +259,8 @@ def test_the_page_says_what_the_gears_make_of_the_engine_changed_or_not(made, se
     assert f"{review.best_power_pct:.1f} %" in dict(card.lines())[tr("What the laps show")]
     assert card.title_text().startswith(f"{tr('Gear ratios')}: ")
     assert (
-        tr("gear {gear} {now} → {then}").format(gear=1, now="3.190", then="") in card.title_text()
+        tr("{gear} {now} → {then}").format(gear=tr("First"), now="3.190", then="")
+        in card.title_text()
     )
     assert card.can_include() and page.can_save()
 
@@ -353,7 +354,7 @@ def test_with_the_file_given_the_change_is_a_value(made, setup_file):
     assert page.setup_file() == setup_file and page.file_text() == "XFG_race.set"
     assert page.setup().brake_strength_nm == pytest.approx(600.0)
     (card,) = page.cards()
-    assert card.title_text() == f"{tr('Brake strength')}: 600 → 510 Nm"
+    assert card.title_text() == f"{tr('Max per wheel')}: 600 Nm → 510 Nm"
     assert card.can_include() and card.is_included()
     assert page.can_save()
 
@@ -463,7 +464,7 @@ def test_the_proposed_set_up_is_the_one_given_with_every_change_made(ready):
     page, source, out, _asked = ready
     assert [c.parameter for c in page.proposed_changes()] == [sa.REAR_ANTI_ROLL, sa.BRAKE_STRENGTH]
     assert page.proposal_text() == tr("The proposed set-up: yours with {changes}.").format(
-        changes=f"{tr('Rear anti-roll bar')} 8.0 → 7.2 kN/m; {tr('Brake strength')} 600 → 510 Nm"
+        changes=f"{tr('Anti roll (rear)')} 8.0 kN/m → 7.2 kN/m; {tr('Max per wheel')} 600 Nm → 510 Nm"
     )
     saved = page.save_proposal()
     assert saved == out / "XFG_race_RE.set"
@@ -581,12 +582,14 @@ def _change(parameter: str, direction: int, now, then, unit: str, step: float) -
 
 
 def test_a_change_reads_from_what_to_what_in_the_units_of_the_garage(qapp):
-    assert change_value(_change(sa.BRAKE_STRENGTH, -1, 604.0, 515.0, "Nm", 0.15)) == "604 → 515 Nm"
-    assert change_value(_change(sa.STEERING_LOCK, -1, 30.0, 24.0, "°", 0.2)) == "30 → 24°"
-    assert change_value(_change(sa.FRONT_ANTI_ROLL, -1, 12.0, 10.8, "kN/m", 0.1)) == (
-        "12.0 → 10.8 kN/m"
+    assert change_value(_change(sa.BRAKE_STRENGTH, -1, 604.0, 515.0, "Nm", 0.15)) == (
+        "604 Nm → 515 Nm"
     )
-    assert change_value(_change(sa.BRAKE_BALANCE, 1, 64.0, 66.0, "%", 2.0)) == "64 → 66 %"
+    assert change_value(_change(sa.STEERING_LOCK, -1, 30.0, 24.0, "°", 0.2)) == "30.0° → 24.0°"
+    assert change_value(_change(sa.FRONT_ANTI_ROLL, -1, 12.0, 10.8, "kN/m", 0.1)) == (
+        "12.0 kN/m → 10.8 kN/m"
+    )
+    assert change_value(_change(sa.BRAKE_BALANCE, 1, 64.0, 66.0, "%", 2.0)) == "64% → 66%"
 
 
 def test_without_the_set_up_a_change_reads_which_way_and_how_far(qapp):
@@ -615,8 +618,8 @@ def test_gear_ratios_read_gear_by_gear(qapp):
     assert known.has_value
     assert change_value(known) == "; ".join(
         (
-            tr("gear {gear} {now} → {then}").format(gear=2, now="1.170", then="1.076"),
-            tr("gear {gear} {now} → {then}").format(gear=4, now="0.721", then="0.771"),
+            tr("{gear} {now} → {then}").format(gear=tr("Second"), now="1.170", then="1.076"),
+            tr("{gear} {now} → {then}").format(gear=tr("Fourth"), now="0.721", then="0.771"),
         )
     )
     blind = sa.Change(
@@ -632,8 +635,8 @@ def test_gear_ratios_read_gear_by_gear(qapp):
     assert not blind.has_value
     assert change_value(blind) == "; ".join(
         (
-            tr("gear {gear} {pct} % longer").format(gear=2, pct="8"),
-            tr("gear {gear} {pct} % shorter").format(gear=4, pct="7"),
+            tr("{gear} {pct} % longer").format(gear=tr("Second"), pct="8"),
+            tr("{gear} {pct} % shorter").format(gear=tr("Fourth"), pct="7"),
         )
     )
 

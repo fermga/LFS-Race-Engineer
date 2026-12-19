@@ -79,57 +79,77 @@ MIN_LAPS = 3
 
 
 def parameter_name(change: sa.Change) -> str:
-    """What is changed, as the driver calls it."""
+    """What is changed, by the name the garage of LFS gives it."""
     return {
-        sa.BRAKE_STRENGTH: tr("Brake strength"),
+        sa.BRAKE_STRENGTH: tr("Max per wheel"),
         sa.BRAKE_BALANCE: tr("Brake balance (front)"),
-        sa.STEERING_LOCK: tr("Maximum steering lock"),
-        sa.FRONT_ANTI_ROLL: tr("Front anti-roll bar"),
-        sa.REAR_ANTI_ROLL: tr("Rear anti-roll bar"),
-        sa.DIFF_POWER_LOCK: tr("Differential locking under power"),
+        sa.STEERING_LOCK: tr("Maximum lock"),
+        sa.FRONT_ANTI_ROLL: tr("Anti roll (front)"),
+        sa.REAR_ANTI_ROLL: tr("Anti roll (rear)"),
+        sa.DIFF_POWER_LOCK: tr("Locking (power)"),
         sa.GEAR_RATIOS: tr("Gear ratios"),
     }[change.parameter]
 
 
 def garage_place(change: sa.Change) -> str:
-    """Where the setting is in the garage of LFS."""
+    """The tab of the garage of LFS the setting is on, by the name LFS gives it."""
     return {
-        sa.BRAKE_STRENGTH: tr("Brakes: maximum per wheel"),
-        sa.BRAKE_BALANCE: tr("Brakes: brake balance"),
-        sa.STEERING_LOCK: tr("Steering: maximum lock"),
-        sa.FRONT_ANTI_ROLL: tr("Suspension, front: anti-roll"),
-        sa.REAR_ANTI_ROLL: tr("Suspension, rear: anti-roll"),
-        sa.DIFF_POWER_LOCK: tr("Final drive: clutch pack differential, power locking"),
-        sa.GEAR_RATIOS: tr("Final drive: the ratio of each gear"),
+        sa.BRAKE_STRENGTH: tr("Brakes"),
+        sa.BRAKE_BALANCE: tr("Brakes"),
+        sa.STEERING_LOCK: tr("Steering"),
+        sa.FRONT_ANTI_ROLL: tr("Suspension, front"),
+        sa.REAR_ANTI_ROLL: tr("Suspension, rear"),
+        sa.DIFF_POWER_LOCK: tr("Final drive, differential"),
+        sa.GEAR_RATIOS: tr("Final drive"),
     }[change.parameter]
 
 
-_DECIMALS = {sa.FRONT_ANTI_ROLL: 1, sa.REAR_ANTI_ROLL: 1}
+#: How the garage of LFS writes each value: digits and unit.
+_FORMATS = {
+    sa.BRAKE_STRENGTH: "{:.0f} Nm",
+    sa.BRAKE_BALANCE: "{:.0f}%",
+    sa.STEERING_LOCK: "{:.1f}°",
+    sa.FRONT_ANTI_ROLL: "{:.1f} kN/m",
+    sa.REAR_ANTI_ROLL: "{:.1f} kN/m",
+    sa.DIFF_POWER_LOCK: "{:.0f}%",
+}
 
 
 def _number(change: sa.Change, value: float) -> str:
-    return f"{value:.{_DECIMALS.get(change.parameter, 0)}f}"
+    return _FORMATS[change.parameter].format(value)
+
+
+def gear_name(gear: int) -> str:
+    """A gear by the name the garage of LFS lists its ratio under."""
+    names = (
+        tr("First"),
+        tr("Second"),
+        tr("Third"),
+        tr("Fourth"),
+        tr("Fifth"),
+        tr("Sixth"),
+        tr("Seventh"),
+    )
+    return names[gear - 1] if 1 <= gear <= len(names) else str(gear)
 
 
 def _gear_value(gear: sa.GearChange) -> str:
     """One gear: from what ratio to what, or how much shorter or longer."""
     if gear.current is not None and gear.target is not None:
-        return tr("gear {gear} {now} → {then}").format(
-            gear=gear.gear, now=f"{gear.current:.3f}", then=f"{gear.target:.3f}"
+        return tr("{gear} {now} → {then}").format(
+            gear=gear_name(gear.gear), now=f"{gear.current:.3f}", then=f"{gear.target:.3f}"
         )
     pct = f"{100 * abs(gear.factor - 1):.0f}"
     if gear.factor > 1.0:
-        return tr("gear {gear} {pct} % shorter").format(gear=gear.gear, pct=pct)
-    return tr("gear {gear} {pct} % longer").format(gear=gear.gear, pct=pct)
+        return tr("{gear} {pct} % shorter").format(gear=gear_name(gear.gear), pct=pct)
+    return tr("{gear} {pct} % longer").format(gear=gear_name(gear.gear), pct=pct)
 
 
 def change_value(change: sa.Change) -> str:
     """From what to what; or, when the set-up is not known, which way and how far."""
     if change.current is not None and change.target is not None:
-        # A degree sign goes against its number; any other unit after a space.
-        unit = change.unit if change.unit == "°" else (f" {change.unit}" if change.unit else "")
-        return tr("{now} → {then}{unit}").format(
-            now=_number(change, change.current), then=_number(change, change.target), unit=unit
+        return tr("{now} → {then}").format(
+            now=_number(change, change.current), then=_number(change, change.target)
         )
     if change.parameter == sa.GEAR_RATIOS:
         return "; ".join(_gear_value(gear) for gear in change.gears if abs(gear.factor - 1) > 5e-4)
@@ -996,6 +1016,7 @@ __all__ = [
     "evidence_text",
     "expected_text",
     "garage_place",
+    "gear_name",
     "parameter_name",
     "proposed_file_name",
 ]
