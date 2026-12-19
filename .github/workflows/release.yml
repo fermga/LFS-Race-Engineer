@@ -70,6 +70,33 @@ jobs:
         shell: pwsh
         run: .\scripts\build.ps1 -Python python -Installer
 
+      # Install it as a user would, on this clean machine: fresh install,
+      # run the installed program, uninstall; then the same as an update
+      # over the latest published release. Nothing is published unless the
+      # setup program really installs a working application.
+      - name: Download the latest published installer
+        id: previous
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory -Force previous | Out-Null
+          gh release download --repo $env:GITHUB_REPOSITORY --pattern "*setup*.exe" --dir previous
+          if ($LASTEXITCODE -ne 0) { Write-Host "No published installer to update from."; exit 0 }
+          $setup = Get-ChildItem previous -Filter *.exe | Select-Object -First 1
+          "path=$($setup.FullName)" >> $env:GITHUB_OUTPUT
+
+      - name: Install, run, update and uninstall
+        shell: pwsh
+        run: |
+          $setup = "installer\Output\lfs-race-engineer-setup-${{ steps.version.outputs.version }}.exe"
+          $previous = "${{ steps.previous.outputs.path }}"
+          if ($previous) {
+            .\scripts\test_installer.ps1 -Installer $setup -PreviousInstaller $previous -ExpectedVersion "${{ steps.version.outputs.version }}"
+          } else {
+            .\scripts\test_installer.ps1 -Installer $setup -ExpectedVersion "${{ steps.version.outputs.version }}"
+          }
+
       - name: Self-test report
         if: always()
         shell: pwsh

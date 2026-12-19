@@ -1,0 +1,134 @@
+# Installs the setup program the way a user would, runs the installed
+# application, and removes it again. Meant for a machine that can be thrown
+# away: the release workflow runs it on the CI runner before anything is
+# published. It installs for the current user only, into a temporary
+# folder, without shortcuts, and uninstalls at the end; on your own PC it
+# would still add and remove an "installed programs" entry.
+#
+#   pwsh scripts\test_installer.ps1 -Installer installer\Output\lfs-race-engineer-setup-0.6.0.exe
+#   pwsh scripts\test_installer.ps1 -Installer <new setup> -PreviousInstaller <setup of the last release>
+#
+# What it checks
+#   1. Fresh install: the files are there, the installed program passes its
+#      self-test and reports the expected version, the command line answers.
+#   2. Uninstall: the program is gone.
+#   3. With -PreviousInstaller: the previous release is installed first,
+#      a few files a user could have left in the install folder are added,
+#      and the new setup is run over it. Nothing the old version installed
+#      may be left next to the .exe (a stale library there would be loaded
+#      instead of the new one), the user's files must survive, and the
+#      updated program must pass its self-test.
+#
+# ASCII only: Windows PowerShell 5.1 reads a script without a byte-order
+# mark in the ANSI code page.
+
+param(
+    [Parameter(Mandatory = $true)][string]$Installer,
+    [string]$PreviousInstaller = "",
+    [string]$ExpectedVersion = "",
+    [string]$WorkDir = ""
+)
+
+$ErrorActionPreference = "Stop"
+Set-StrictMode -Version Latest
+
+$Installer = (Resolve-Path $Installer).Path
+if ($PreviousInstaller) { $PreviousInstaller = (Resolve-Path $PreviousInstaller).Path }
+if (-not $WorkDir) { $WorkDir = Join-Path ([System.IO.Path]::GetTempPath()) ("lfsre-installer-test-" + [guid]::NewGuid().ToString("N").Substring(0, 8)) }
+New-Item -ItemType Directory -Force $WorkDir | Out-Null
+$ExeName = "lfs-race-engineer.exe"
+
+# Settings, cache and logs of the test runs go here, not to the profile.
+$env:LFS_RACE_ENGINEER_HOME = Join-Path $WorkDir "home"
+
+function Invoke-Setup([string]$Setup, [string]$Dir, [string]$Log) {
+    $arguments = @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/NOICONS", "/TASKS=", "/DIR=`"$Dir`"", "/LOG=`"$Log`"")
+    $proc = Start-Process -FilePath $Setup -ArgumentList $arguments -Wait -PassThru
+    if ($proc.ExitCode -ne 0) {
+        if (Test-Path $Log) { Get-Content $Log -Tail 40 | Write-Host }
+        throw "$(Split-Path $Setup -Leaf) exited with code $($proc.ExitCode)"
+    }
+}
+
+function Invoke-SelfTest([string]$Dir, [string]$Label) {
+    $exe = Join-Path $Dir $ExeName
+    if (-not (Test-Path $exe)) { throw "${Label}: $exe is missing" }
+    $report = Join-Path $WorkDir ("self_test_" + ($Label -replace "[^a-z]", "") + ".json")
+    if (Test-Path $report) { Remove-Item $report -Force }
+    # Started from another folder on purpose: the program must find its
+    # data wherever it is started from.
+    $proc = Start-Process -FilePath $exe -ArgumentList @("--self-test", "`"$report`"") -WorkingDirectory $WorkDir -Wait -PassThru -WindowStyle Hidden
+    if (-not (Test-Path $report)) { throw "${Label}: the self-test wrote no report (exit code $($proc.ExitCode))" }
+    $result = Get-Content $report -Raw | ConvertFrom-Json
+    if ($proc.ExitCode -ne 0 -or -not $result.ok) { throw "${Label}: self-test failed:`n$($result.error)" }
+    if ($ExpectedVersion -and $result.version -ne $ExpectedVersion) { throw "${Label}: the installed program reports version '$($result.version)', expected '$ExpectedVersion'" }
+    $cli = Start-Process -FilePath $exe -ArgumentList @("--cli", "capture", "--help") -WorkingDirectory $WorkDir -Wait -PassThru -WindowStyle Hidden
+    if ($cli.ExitCode -ne 0) { throw "${Label}: '--cli capture --help' exited with code $($cli.ExitCode)" }
+    Write-Host "${Label}: self-test OK (version $($result.version), commit $($result.commit))"
+}
+
+function Assert-Layout([string]$Dir, [string]$Label) {
+    foreach ($relative in @($ExeName, "_internal", "_internal\lfs_telemetry\data\racing_lines\BL1_racing.csv", "_internal\lfs_telemetry\data\tracks\BL.webp", "_internal\lfs_telemetry\data\docs\MANUAL.es.md", "README.txt", "LICENSE.txt", "CREDITS.txt", "THIRD_PARTY_NOTICES.txt")) {
+        if (-not (Test-Path (Join-Path $Dir $relative))) { throw "${Label}: '$relative' was not installed" }
+    }
+    # Only the program, its own folder, the documents and the uninstaller
+    # belong next to the .exe. A library there would shadow the bundled one.
+    $stray = @(Get-ChildItem $Dir -File | Where-Object { $_.Extension -in @(".dll", ".pyd", ".zip") })
+    if ($stray.Count -gt 0) { throw "${Label}: libraries next to the .exe: $(($stray | ForEach-Object Name) -join ', ')" }
+    foreach ($old in @("PySide6", "shiboken6", "numpy", "pandas", "scipy", "pyqtgraph", "racing_lines", "assets", "docs", "tracks")) {
+        if (Test-Path (Join-Path $Dir $old)) { throw "${Label}: folder '$old' of an older version is still next to the .exe" }
+    }
+}
+
+function Invoke-Uninstall([string]$Dir, [string]$Label) {
+    $uninstaller = Get-ChildItem $Dir -Filter "unins*.exe" | Select-Object -First 1
+    if (-not $uninstaller) { throw "${Label}: no uninstaller in $Dir" }
+    Start-Process -FilePath $uninstaller.FullName -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART") -Wait | Out-Null
+    # The uninstaller carries on from a copy of itself: give it a moment.
+    $exe = Join-Path $Dir $ExeName
+    for ($i = 0; $i -lt 120 -and ((Test-Path $exe) -or (Test-Path (Join-Path $Dir "_internal"))); $i++) { Start-Sleep -Milliseconds 500 }
+    if (Test-Path $exe) { throw "${Label}: $ExeName is still there after uninstalling" }
+    if (Test-Path (Join-Path $Dir "_internal")) { throw "${Label}: _internal is still there after uninstalling" }
+    Write-Host "${Label}: uninstalled"
+}
+
+# --- 1 and 2: fresh install, run, uninstall --------------------------------
+$fresh = Join-Path $WorkDir "fresh"
+Write-Host "==> Fresh install into $fresh"
+Invoke-Setup $Installer $fresh (Join-Path $WorkDir "fresh_install.log")
+Assert-Layout $fresh "fresh install"
+Invoke-SelfTest $fresh "fresh install"
+Invoke-Uninstall $fresh "fresh install"
+
+# --- 3: update over the previous release -----------------------------------
+if ($PreviousInstaller) {
+    $update = Join-Path $WorkDir "update"
+    Write-Host "==> Previous release ($(Split-Path $PreviousInstaller -Leaf)) into $update"
+    Invoke-Setup $PreviousInstaller $update (Join-Path $WorkDir "previous_install.log")
+    if (-not (Test-Path (Join-Path $update $ExeName))) { throw "the previous release did not install $ExeName" }
+
+    # What a user may have in the install folder of an older version.
+    $kept = [ordered]@{
+        "captures\keep_me.csv" = "time_ms`n0`n"
+        "exports\keep_me.txt"  = "mine"
+        "config\cars.json"     = '{"cars": {"XFG": {"mass_kg": 1000}}}'
+    }
+    foreach ($relative in $kept.Keys) {
+        $path = Join-Path $update $relative
+        New-Item -ItemType Directory -Force (Split-Path $path -Parent) | Out-Null
+        [System.IO.File]::WriteAllText($path, $kept[$relative], (New-Object System.Text.ASCIIEncoding))
+    }
+
+    Write-Host "==> Update with $(Split-Path $Installer -Leaf)"
+    Invoke-Setup $Installer $update (Join-Path $WorkDir "update_install.log")
+    Assert-Layout $update "update"
+    foreach ($relative in $kept.Keys) {
+        $path = Join-Path $update $relative
+        if (-not (Test-Path $path)) { throw "update: the user's file '$relative' was deleted" }
+        if ([System.IO.File]::ReadAllText($path) -ne $kept[$relative]) { throw "update: the user's file '$relative' was changed" }
+    }
+    Invoke-SelfTest $update "update"
+    Invoke-Uninstall $update "update"
+}
+
+Write-Host "Installer test passed."
