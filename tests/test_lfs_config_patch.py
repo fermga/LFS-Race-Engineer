@@ -176,3 +176,130 @@ def test_is_lfs_running_survives_undecodable_tasklist_output(monkeypatch):
     assert lfs_config.is_lfs_running() is False
     assert lfs_config.is_lfs_running() is True
     assert lfs_config.is_lfs_running() is False
+
+
+# ---------------------------------------------------------------------------
+# InSim at every start: LFS's start-up script
+# ---------------------------------------------------------------------------
+
+# The script as LFS 0.8D ships it.
+_STOCK_AUTOEXEC = (
+    b"// This script is run when LFS reaches the main entry screen\r\n"
+    b"// You can use it for initialisations, running scripts, etc.\r\n"
+)
+
+
+def _with_autoexec(tmp_path: Path, content: bytes | None) -> Path:
+    if content is not None:
+        script = lfs_config.autoexec_path_for(tmp_path)
+        script.parent.mkdir(parents=True)
+        script.write_bytes(content)
+    return tmp_path
+
+
+def test_insim_line_is_added_to_the_stock_script_and_nothing_else_changes(tmp_path):
+    lfs = _with_autoexec(tmp_path, _STOCK_AUTOEXEC)
+    assert lfs_config.insim_autostart_port(lfs) is None
+
+    result = lfs_config.enable_insim_autostart(lfs)
+
+    script = lfs / "data" / "script" / "autoexec.lfs"
+    assert result.changed and result.port == 29999 and result.path == script
+    assert script.read_bytes() == (
+        _STOCK_AUTOEXEC
+        + b"\r\n// Added by LFS Race Engineer: open InSim at every start\r\n/insim 29999\r\n"
+    )
+    assert result.backup_path is not None and result.backup_path.read_bytes() == _STOCK_AUTOEXEC
+    assert lfs_config.insim_autostart_port(lfs) == 29999
+    assert not list(script.parent.glob("*.tmp"))
+
+
+def test_a_second_run_changes_nothing_and_writes_nothing(tmp_path):
+    lfs = _with_autoexec(tmp_path, _STOCK_AUTOEXEC)
+    lfs_config.enable_insim_autostart(lfs)
+    script = lfs_config.autoexec_path_for(lfs)
+    before = (script.read_bytes(), script.stat().st_mtime_ns)
+
+    again = lfs_config.enable_insim_autostart(lfs)
+
+    assert (again.changed, again.backup_path, again.port) == (False, None, 29999)
+    assert (script.read_bytes(), script.stat().st_mtime_ns) == before
+
+
+@pytest.mark.parametrize("existing", [b"/insim 30123", b"  /insim=30123  ", b"/INSIM 30123"])
+def test_a_line_of_the_user_is_set_in_place_not_duplicated(tmp_path, existing):
+    content = b"// mine\n/shift f8\n" + existing + b"\n/window 1280 720\n"
+    lfs = _with_autoexec(tmp_path, content)
+    assert lfs_config.insim_autostart_port(lfs) == 30123
+
+    result = lfs_config.enable_insim_autostart(lfs, 29999)
+
+    assert result.changed
+    assert lfs_config.autoexec_path_for(lfs).read_bytes() == (
+        b"// mine\n/shift f8\n/insim 29999\n/window 1280 720\n"
+    )
+
+
+def test_a_commented_line_does_not_count(tmp_path):
+    lfs = _with_autoexec(tmp_path, b"// /insim 29999\r\n")
+    assert lfs_config.insim_autostart_port(lfs) is None
+    lfs_config.enable_insim_autostart(lfs, 29999)
+    assert lfs_config.autoexec_path_for(lfs).read_bytes().count(b"/insim 29999") == 2
+    assert lfs_config.insim_autostart_port(lfs) == 29999
+
+
+def test_bytes_of_the_script_are_kept_as_they_are(tmp_path):
+    # A comment in the user's code page; 0x85 would be a line break for str.splitlines.
+    odd = b"// r\xe9glage \x85 mando\r\n/axis 1 steer\r\n"
+    lfs = _with_autoexec(tmp_path, odd)
+
+    lfs_config.enable_insim_autostart(lfs, 29998)
+
+    out = lfs_config.autoexec_path_for(lfs).read_bytes()
+    assert out.startswith(odd) and out.endswith(b"/insim 29998\r\n")
+
+
+@pytest.mark.parametrize("content", [None, b"", b"\r\n"])
+def test_a_missing_or_empty_script_is_created(tmp_path, content):
+    lfs = _with_autoexec(tmp_path, content)
+
+    result = lfs_config.enable_insim_autostart(lfs)
+
+    assert result.changed and lfs_config.insim_autostart_port(lfs) == 29999
+    assert lfs_config.autoexec_path_for(lfs).read_bytes() == (
+        b"// Added by LFS Race Engineer: open InSim at every start\r\n/insim 29999\r\n"
+    )
+    assert (result.backup_path is None) == (content is None)
+
+
+def test_disabling_puts_the_stock_script_back(tmp_path):
+    lfs = _with_autoexec(tmp_path, _STOCK_AUTOEXEC)
+    lfs_config.enable_insim_autostart(lfs)
+
+    result = lfs_config.disable_insim_autostart(lfs)
+
+    assert result.changed and result.port is None
+    assert lfs_config.autoexec_path_for(lfs).read_bytes() == _STOCK_AUTOEXEC
+    assert lfs_config.insim_autostart_port(lfs) is None
+    assert lfs_config.disable_insim_autostart(lfs).changed is False
+    assert lfs_config.disable_insim_autostart(tmp_path / "nowhere").changed is False
+
+
+def test_a_port_that_is_not_one_is_refused(tmp_path):
+    lfs = _with_autoexec(tmp_path, _STOCK_AUTOEXEC)
+    for port in (0, 70_000, -1):
+        with pytest.raises(ValueError, match="not a TCP port"):
+            lfs_config.enable_insim_autostart(lfs, port)
+    assert lfs_config.autoexec_path_for(lfs).read_bytes() == _STOCK_AUTOEXEC
+
+
+def test_the_command_line_can_enable_it(tmp_path, capsys):
+    lfs = _with_autoexec(_lfs_dir(tmp_path, _complete()), _STOCK_AUTOEXEC)
+
+    assert lfs_config.main(["--insim-autostart", str(lfs)]) == 0
+    assert lfs_config.insim_autostart_port(lfs) == 29999
+    assert "now opens InSim on port 29999" in capsys.readouterr().out
+
+    assert lfs_config.main([str(lfs), "--insim-autostart=30500"]) == 0
+    assert lfs_config.insim_autostart_port(lfs) == 30500
+    assert lfs_config.main([str(lfs), "--insim-autostart=abc"]) == 1

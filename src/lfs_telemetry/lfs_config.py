@@ -1,6 +1,8 @@
 """Helpers to read and patch the LFS ``cfg.txt`` with the OutSim and
 OutGauge settings the capture needs. (InSim has no cfg.txt key: it is
-opened at runtime with ``/insim <port>``.)
+opened at runtime with ``/insim <port>``, which LFS's start-up script,
+``data/script/autoexec.lfs``, can do at every start: see
+:func:`enable_insim_autostart`.)
 
 This module is GUI-independent so it can be used both from the Studio
 "Configure LFS…" dialog and from the standalone ``scripts/patch_lfs_cfg.py``
@@ -10,6 +12,7 @@ helper.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -301,6 +304,124 @@ def patch_cfg(
     )
 
 
+# ---------------------------------------------------------------------------
+# InSim at every start: LFS's start-up script
+# ---------------------------------------------------------------------------
+
+#: The script LFS runs when it reaches the entry screen. Its own first line
+#: says so: "This script is run when LFS reaches the main entry screen".
+_AUTOEXEC = Path("data") / "script" / "autoexec.lfs"
+#: A line that opens InSim: ``/insim 29999`` (``/insim=29999`` is taken too).
+_INSIM_LINE = re.compile(rb"^[ \t]*/insim[ \t=]+(\d+)[ \t]*$", re.IGNORECASE)
+_AUTOEXEC_MARKER = b"// Added by LFS Race Engineer: open InSim at every start"
+
+
+def autoexec_path_for(lfs_dir: Path) -> Path:
+    """LFS's start-up script inside *lfs_dir*."""
+    return lfs_dir / _AUTOEXEC
+
+
+def insim_autostart_port(lfs_dir: Path) -> int | None:
+    """The port LFS's start-up script opens InSim on, or ``None`` if it does not."""
+    try:
+        data = autoexec_path_for(lfs_dir).read_bytes()
+    except OSError:
+        return None
+    port = None
+    for line in _split_cfg_lines(data)[0]:
+        match = _INSIM_LINE.match(line)
+        if match:
+            port = int(match.group(1))  # LFS runs them in order: the last one stands
+    return port
+
+
+@dataclass(slots=True)
+class AutoexecResult:
+    """Outcome of :func:`enable_insim_autostart` / :func:`disable_insim_autostart`."""
+
+    path: Path
+    #: The script as it was before this change; ``None`` if nothing changed
+    #: or there was no script.
+    backup_path: Path | None
+    changed: bool
+    #: The port the script opens InSim on now; ``None`` if it does not.
+    port: int | None
+
+
+def _write_autoexec(path: Path, original: bytes | None, new_bytes: bytes) -> Path | None:
+    backup: Path | None = None
+    if original is not None:
+        backup = path.with_suffix(".lfs.bak")
+        shutil.copy2(path, backup)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".lfs.tmp")
+    try:
+        tmp.write_bytes(new_bytes)
+        os.replace(tmp, path)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+    return backup
+
+
+def enable_insim_autostart(lfs_dir: Path, port: int = 29999) -> AutoexecResult:
+    """Make LFS open InSim by itself: ``/insim <port>`` in its start-up script.
+
+    * A line that opens InSim already (on any port) is set to *port* in
+      place; otherwise the line is added at the end, under a comment that
+      says who put it there. Every other byte of the script is kept,
+      with its line endings.
+    * The script is only rewritten when something changes. Before that it
+      is copied to ``autoexec.lfs.bak``, and the new content is written to
+      a temporary file and moved into place.
+    * LFS reads the script when it starts and never writes it, so this can
+      be done with LFS running: it takes effect the next time LFS starts.
+    """
+    if not 1 <= int(port) <= 65535:
+        raise ValueError(f"not a TCP port: {port}")
+    path = autoexec_path_for(lfs_dir)
+    original = path.read_bytes() if path.exists() else None
+    lines, eol, ends_with_eol = _split_cfg_lines(original or b"")
+    if not (original or b"").strip():
+        lines, eol = [], b"\r\n"  # no script yet, or an empty one: LFS writes CRLF
+    wanted = f"/insim {int(port)}".encode("ascii")
+
+    found = [i for i, line in enumerate(lines) if _INSIM_LINE.match(line)]
+    if found:
+        if all(lines[i].strip() == wanted for i in found):
+            return AutoexecResult(path, None, False, int(port))
+        for i in found:
+            lines[i] = wanted
+    else:
+        if lines and lines[-1].strip():
+            lines.append(b"")
+        lines += [_AUTOEXEC_MARKER, wanted]
+    new_bytes = eol.join(lines) + (eol if ends_with_eol or not found else b"")
+    backup = _write_autoexec(path, original, new_bytes)
+    return AutoexecResult(path, backup, True, int(port))
+
+
+def disable_insim_autostart(lfs_dir: Path) -> AutoexecResult:
+    """Take the lines that open InSim out of LFS's start-up script again."""
+    path = autoexec_path_for(lfs_dir)
+    if not path.exists():
+        return AutoexecResult(path, None, False, None)
+    original = path.read_bytes()
+    lines, eol, ends_with_eol = _split_cfg_lines(original)
+    kept: list[bytes] = []
+    for line in lines:
+        if line.strip() == _AUTOEXEC_MARKER:
+            if kept and not kept[-1].strip():
+                kept.pop()  # the blank line put before the comment
+        elif not _INSIM_LINE.match(line):
+            kept.append(line)
+    if len(kept) == len(lines):
+        return AutoexecResult(path, None, False, None)
+    new_bytes = eol.join(kept) + (eol if ends_with_eol and kept else b"")
+    backup = _write_autoexec(path, original, new_bytes)
+    return AutoexecResult(path, backup, True, None)
+
+
 def _looks_like_lfs_dir(path: Path) -> bool:
     try:
         if not path.is_dir():
@@ -391,10 +512,23 @@ __all__ = [
 
 
 def main(argv: list[str] | None = None) -> int:
-    """``python -m lfs_telemetry.lfs_config [<LFS install folder>]``."""
+    """``python -m lfs_telemetry.lfs_config [--insim-autostart[=PORT]] [<LFS folder>]``.
+
+    With ``--insim-autostart`` LFS's start-up script is also made to open
+    InSim at every start (port 29999 unless another is given).
+    """
     from .lfs_paths import autodetect_lfs_dir
 
-    args = sys.argv[1:] if argv is None else argv
+    args = list(sys.argv[1:] if argv is None else argv)
+    insim_port: int | None = None
+    for arg in [a for a in args if a.startswith("--insim-autostart")]:
+        args.remove(arg)
+        _, _, value = arg.partition("=")
+        try:
+            insim_port = int(value) if value else 29999
+        except ValueError:
+            print(f"ERROR: not a port: {value}")
+            return 1
     target: Path
     if args:
         target = Path(args[0])
@@ -411,6 +545,14 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR: {exc}")
         return 1
     print(result.summary_text())
+    if insim_port is not None:
+        try:
+            script = enable_insim_autostart(target, insim_port)
+        except (OSError, ValueError) as exc:
+            print(f"ERROR: {exc}")
+            return 1
+        state = "now opens" if script.changed else "already opens"
+        print(f"{script.path} {state} InSim on port {script.port} when LFS starts.")
     print()
     print("Done. Now launch LFS and enter a session.")
     return 0
