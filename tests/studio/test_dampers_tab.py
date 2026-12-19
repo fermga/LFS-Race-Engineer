@@ -1,9 +1,14 @@
-"""The Dampers tab draws and prints what the histogram module computes (ERR-27).
+"""The Dampers tab draws and prints what the histogram module computes.
 
-The tab used to plot raw sample counts (so a second, longer lap towered
-over the first), printed only two of the four quadrant shares, and the
-help placed the low/high speed split at 50 mm/s while tab and histogram
-use 25.
+Four histograms that are read against each other: one scale for the
+four, the samples beyond the range in a bar of their own instead of a
+false peak at ±200 mm/s, the regions named, a table of figures under
+each plot and a legend that says which lap is which.
+
+Kept from before (ERR-27): the bars are shares of the samples, not raw
+counts (so a second, longer lap does not tower over the first), the four
+quadrant shares are all given, and the help places the low/high speed
+split where the tab does.
 """
 
 from __future__ import annotations
@@ -17,15 +22,21 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QToolBar
 
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.signals import SignalBus
-from lfs_telemetry.studio.theme import WHEEL_COLORS
+from lfs_telemetry.studio.theme import COMPARE_OUTLINE_COLOR, MUTED_COLOR, TEXT_COLOR, WHEEL_COLORS
 from lfs_telemetry.studio.widgets import help_dialog
-from lfs_telemetry.studio.widgets.dampers_tab import DampersTab, histogram_summary_html
+from lfs_telemetry.studio.widgets.dampers_tab import (
+    DampersTab,
+    histogram_table_html,
+    own_percent,
+    shared_share_range,
+)
 from lfs_telemetry.telemetry.damper_histogram import (
     DEFAULT_BIN_WIDTH_MPS,
     DEFAULT_LOW_SPEED_MPS,
@@ -51,14 +62,19 @@ def studio(qapp):
     dispose(tab)
 
 
-def _speeds(seed: int) -> np.ndarray:
-    """Damper speeds (m/s): mostly slow, with kerb strikes on both sides."""
+def _speeds(seed: int, kerbs: int = 0) -> np.ndarray:
+    """Damper speeds (m/s): mostly slow, with kerb strikes on both sides.
+
+    ``kerbs`` adds that many samples beyond the range of the histogram
+    (+350 mm/s), as a lap over the kerbs has.
+    """
     rng = np.random.default_rng(seed)
     return np.concatenate(
         [
             rng.normal(0.006, 0.008, 3000),
             rng.normal(0.070, 0.015, 300),
             rng.normal(-0.055, 0.012, 250),
+            np.full(kerbs, 0.350),
         ]
     )
 
@@ -75,9 +91,29 @@ def lap_a():
     return _lap("a.csv", {corner: _speeds(seed) for seed, corner in enumerate(WHEELS, start=1)})
 
 
-def _shares(text: str) -> list[float]:
-    """The numbers printed as ``<b>x</b> %`` in a summary, in order."""
-    return [float(value) for value in re.findall(r"<b>(-?[\d.]+)</b> %", text)]
+def _core(lap, corner: str, **options):
+    return damper_histogram(lap.enriched[f"wheel_{corner}_susp_speed_mps"], **options)
+
+
+def _cells(text: str) -> list[str]:
+    """The cells of the table under a histogram, row by row."""
+    return re.findall(r"<td[^>]*>([^<]*)</td>", text)
+
+
+def _beyond_texts(tile) -> list[str]:
+    """What is written on the bars of the samples beyond the range: rebound, bump."""
+    return [label.toPlainText() for label in tile._beyond_labels]
+
+
+def _region_names(tile) -> list[tuple[float, str]]:
+    """The names over the plot and the speed each is centred on."""
+    levels = tile._plot.getAxis("top")._tickLevels or [[]]
+    return [(float(x), str(text)) for x, text in levels[0]]
+
+
+def _y_range(tile) -> tuple[float, float]:
+    low, high = tile._plot.getViewBox().viewRange()[1]
+    return float(low), float(high)
 
 
 # ---------------------------------------------------------------------------
@@ -89,17 +125,21 @@ def test_the_defaults_are_the_ones_of_the_histogram_module(studio):
     tab, _bus, _loader = studio
 
     assert tab._lo_spin.value() == pytest.approx(DEFAULT_LOW_SPEED_MPS * 1000.0) == 25.0
+    assert tab._lo_spin.suffix() == " mm/s"
     assert tab._bin_width_mps == DEFAULT_BIN_WIDTH_MPS == 0.005
 
 
-def test_the_caption_has_a_line_of_its_own(studio):
-    # In the toolbar, a caption naming two capture files did not fit and
-    # the toolbar hid it altogether.
+def test_the_legend_and_the_messages_have_lines_of_their_own(studio):
+    # In the toolbar, a text naming two capture files did not fit and the
+    # toolbar hid it altogether.
     tab, _bus, _loader = studio
 
-    assert not isinstance(tab._caption.parentWidget(), QToolBar)
-    assert tab._caption.wordWrap()
-    assert tab.layout().indexOf(tab._caption) == 1, "right under the toolbar"
+    for label in (tab._legend, tab._caption):
+        assert not isinstance(label.parentWidget(), QToolBar)
+        assert label.wordWrap()
+    assert tab.layout().indexOf(tab._legend) == 1, "right under the toolbar"
+    assert tab.layout().indexOf(tab._caption) == 2
+    assert tab._caption.text() == tr("No lap loaded.") and tab._legend.isHidden()
 
 
 def test_the_bars_are_the_share_of_samples_per_bin(studio, lap_a):
@@ -108,7 +148,7 @@ def test_the_bars_are_the_share_of_samples_per_bin(studio, lap_a):
     deliver_laps(bus, loader, [lap_a])
 
     for corner in WHEELS:
-        core = damper_histogram(lap_a.enriched[f"wheel_{corner}_susp_speed_mps"])
+        core = _core(lap_a, corner)
         tile = tab._tiles[corner]
         bars = tile._bars
         assert bars is not None
@@ -116,18 +156,115 @@ def test_the_bars_are_the_share_of_samples_per_bin(studio, lap_a):
         np.testing.assert_allclose(bars.opts["x"], core.bins * 1000.0)
         assert len(bars.opts["x"]) == 80
         assert bars.opts["x"][0] == pytest.approx(-197.5) and bars.opts["x"][-1] == 197.5
-        np.testing.assert_allclose(bars.opts["height"], core.percent)
-        assert float(np.sum(bars.opts["height"])) == pytest.approx(100.0)
+        np.testing.assert_allclose(bars.opts["height"], own_percent(core))
         assert bars.opts["width"] == pytest.approx(5.0 * 0.9)
+        # With what is beyond the range, the bars are every sample.
+        beyond = core.beyond_rebound_pct + core.beyond_bump_pct
+        assert float(np.sum(bars.opts["height"])) + beyond == pytest.approx(100.0)
         # The low-speed boundary is drawn where the histogram puts it.
         assert tile._low_left.value() == pytest.approx(-25.0)
         assert tile._low_right.value() == pytest.approx(25.0)
-        (x_lo, x_hi), (y_lo, y_hi) = tile._plot.getViewBox().viewRange()
-        assert (x_lo, x_hi) == pytest.approx((-200.0, 200.0))
-        assert y_lo == pytest.approx(0.0) and y_hi == pytest.approx(core.percent.max() * 1.1)
-    assert tab._caption.text() == tr("{name} — low-speed ±{boundary:.0f} mm/s").format(
-        name="a.csv", boundary=25.0
+    assert tab._caption.isHidden(), "nothing is missing: no message"
+    assert "A: a" in tab._legend.text() and not tab._legend.isHidden()
+    assert "B:" not in tab._legend.text()
+
+
+def test_the_four_histograms_share_one_scale(studio, lap_a):
+    tab, bus, loader = studio
+    # The rear right moves half as much: its histogram is twice as tall
+    # around zero. On a scale of its own it looked like the others.
+    speeds = {corner: _speeds(seed) for seed, corner in enumerate(WHEELS, start=1)}
+    speeds["RR"] = speeds["RR"] * 0.5
+    lap = _lap("stiff_rear.csv", speeds)
+
+    deliver_laps(bus, loader, [lap])
+
+    cores = [_core(lap, corner) for corner in WHEELS]
+    tops = [float(own_percent(core).max()) for core in cores]
+    assert max(tops) == tops[3] > 1.5 * tops[0]
+    wanted = shared_share_range(cores)
+    y_ranges = {_y_range(tab._tiles[corner]) for corner in WHEELS}
+    x_ranges = {
+        tuple(round(v, 6) for v in tab._tiles[corner]._plot.getViewBox().viewRange()[0])
+        for corner in WHEELS
+    }
+    assert y_ranges == {wanted}, "one y scale: the highest bar of the four, rounded up"
+    assert wanted[0] == 0.0 and wanted[1] >= max(tops) and wanted[1] == round(wanted[1])
+    assert len(x_ranges) == 1, "and one x range"
+    (x_low, x_high) = next(iter(x_ranges))
+    assert x_low == -x_high and x_high > 200.0
+
+
+def test_what_is_beyond_the_range_has_a_bar_of_its_own(studio):
+    tab, bus, loader = studio
+    # A lap over the kerbs: a third as many samples again beyond +200 mm/s.
+    lap = _lap(
+        "kerbs.csv", {corner: _speeds(seed, kerbs=1200) for seed, corner in enumerate(WHEELS)}
     )
+
+    deliver_laps(bus, loader, [lap])
+
+    for corner in WHEELS:
+        core = _core(lap, corner)
+        tile = tab._tiles[corner]
+        assert core.beyond_bump_pct > 20.0, "precondition"
+        # The last bin of the histogram holds them all...
+        assert core.percent[-1] > 20.0
+        # ... the last bar drawn only its own 5 mm/s: no false peak at +200.
+        assert tile._bars.opts["height"][-1] < 1.0
+        # They are drawn apart: after a gap, hatched, with their share written on them.
+        beyond = tile._beyond
+        np.testing.assert_allclose(beyond.opts["x"], [-215.0, 215.0])
+        np.testing.assert_allclose(
+            beyond.opts["height"], [core.beyond_rebound_pct, core.beyond_bump_pct]
+        )
+        gap = (215.0 - beyond.opts["width"] / 2.0) - 200.0
+        assert gap >= 5.0 and beyond.opts["width"] <= 15.0
+        assert beyond.opts["brush"].style() == Qt.BrushStyle.BDiagPattern
+        assert _beyond_texts(tile) == [
+            f"{core.beyond_rebound_pct:.1f} %",
+            f"{core.beyond_bump_pct:.1f} %",
+        ]
+        # ... and they do not set the scale: one kerb strike does not
+        # flatten the distribution.
+        _low, high = _y_range(tile)
+        assert high < 20.0 and high >= float(own_percent(core).max())
+        ticks = tile._plot.getAxis("bottom")._tickLevels[0]
+        assert ticks[0] == (-215.0, "<−200") and ticks[-1] == (215.0, ">200")
+        assert [value for value, _text in ticks[1:-1]] == [-150, -100, -50, 0, 50, 100, 150]
+
+
+def test_the_regions_are_named_over_each_plot(studio, lap_a):
+    tab, bus, loader = studio
+
+    deliver_laps(bus, loader, [lap_a])
+
+    for corner in WHEELS:
+        assert _region_names(tab._tiles[corner]) == [
+            (-112.5, tr("high rebound")),
+            (0.0, tr("low")),
+            (112.5, tr("high bump")),
+        ]
+
+    # They follow the boundary: the high-speed regions start further out.
+    tab._lo_spin.setValue(50.0)
+    assert [x for x, _name in _region_names(tab._tiles["FL"])] == [-125.0, 0.0, 125.0]
+
+
+def test_the_axis_titles_can_be_read(studio, lap_a):
+    tab, bus, loader = studio
+
+    deliver_laps(bus, loader, [lap_a])
+
+    plot = tab._tiles["FL"]._plot
+    left, bottom = plot.getAxis("left"), plot.getAxis("bottom")
+    assert left.labelText == tr("% of samples")
+    assert bottom.labelText == tr("damper speed ({unit})").format(unit="mm/s")
+    for axis in (left, bottom):
+        # In the colour of the text, not in the muted grey they were lost in.
+        assert axis.labelStyle["color"] == TEXT_COLOR != MUTED_COLOR
+        assert axis.labelStyle["font-size"] == "9pt"
+        assert axis.autoSIPrefix is False
 
 
 def test_low_and_high_speed_bars_have_two_shades(studio, lap_a):
@@ -145,39 +282,44 @@ def test_low_and_high_speed_bars_have_two_shades(studio, lap_a):
     assert not np.isclose(np.abs(centres), 25.0).any(), "no bar sits on the boundary"
 
 
-def test_the_figures_under_a_histogram_are_the_core_numbers(studio, lap_a):
+def test_the_table_under_a_histogram_holds_the_core_numbers(studio, lap_a):
     tab, bus, loader = studio
 
     deliver_laps(bus, loader, [lap_a])
 
     for corner in WHEELS:
-        core = damper_histogram(lap_a.enriched[f"wheel_{corner}_susp_speed_mps"])
+        core = _core(lap_a, corner)
         text = tab._tiles[corner]._summary.text()
-        assert text == histogram_summary_html(core)
-        rebound = tr(
-            "Rebound: avg <b>{avg:.1f}</b> mm/s · low <b>{low:.1f}</b> % · high <b>{high:.1f}</b> %"
-        ).format(
-            avg=core.rebound_avg_mps * 1000.0,
-            low=core.rebound_low_pct,
-            high=core.rebound_high_pct,
-        )
-        bump = tr(
-            "Bump: avg <b>{avg:.1f}</b> mm/s · low <b>{low:.1f}</b> % · high <b>{high:.1f}</b> %"
-        ).format(
-            avg=core.bump_avg_mps * 1000.0,
-            low=core.bump_low_pct,
-            high=core.bump_high_pct,
-        )
-        assert rebound in text and bump in text
-        assert text.index(rebound) < text.index(bump), "rebound first, as on the chart"
+        assert text == histogram_table_html(core)
+        assert text.startswith("<table"), "a table, not sentences"
+        # Rows: rebound, then bump (as on the chart, left to right).
+        # Columns: mean speed, low-speed share, high-speed share.
+        assert _cells(text) == [
+            "",
+            tr("Rebound"),
+            f"{core.rebound_avg_mps * 1000.0:.1f}",
+            f"{core.rebound_low_pct:.1f}",
+            f"{core.rebound_high_pct:.1f}",
+            tr("Bump"),
+            f"{core.bump_avg_mps * 1000.0:.1f}",
+            f"{core.bump_low_pct:.1f}",
+            f"{core.bump_high_pct:.1f}",
+        ]
+        headers = re.findall(r"<th[^>]*>([^<]*)</th>", text)
+        assert headers == [
+            tr("Mean ({unit})").format(unit="mm/s"),
+            tr("Low speed (%)"),
+            tr("High speed (%)"),
+        ]
+        assert "align='right'" in text, "digits aligned"
+        assert "<i>" not in text and "<b>" not in text, "one font, the one of the rest"
         # The four quadrants printed are the whole histogram.
-        shares = _shares(text)
-        assert len(shares) == 4
+        shares = [float(_cells(text)[index]) for index in (3, 4, 7, 8)]
         assert sum(shares) == pytest.approx(100.0, abs=0.2)
         # ... and each one is the sum of the bars of its colour and side.
         bars = tab._tiles[corner]._bars
         x, height = bars.opts["x"], bars.opts["height"]
-        assert shares[1] == pytest.approx(height[x < -25.0].sum(), abs=0.05)  # high rebound
+        assert shares[0] == pytest.approx(height[(x < 0.0) & (x > -25.0)].sum(), abs=0.05)
         assert shares[2] == pytest.approx(height[(x > 0.0) & (x < 25.0)].sum(), abs=0.05)
 
 
@@ -193,16 +335,13 @@ def test_standing_samples_are_reported_apart(studio, lap_a):
     core = damper_histogram(with_stop)
     assert core.zero_samples == 1500
     text = tile._summary.text()
-    assert (
+    assert text.endswith(
         tr("Standing still: {pct:.1f} % of the samples (not in the histogram)").format(
             pct=core.zero_pct
         )
-        in text
     )
-    shares = _shares(text)
-    assert len(shares) == 4 and sum(shares) == pytest.approx(100.0, abs=0.2)
     # The stop adds no bar: same shape as the lap without it.
-    np.testing.assert_allclose(tile._bars.opts["height"], damper_histogram(moving).percent)
+    np.testing.assert_allclose(tile._bars.opts["height"], own_percent(damper_histogram(moving)))
 
 
 def test_a_lap_with_one_zero_sample_has_no_standing_line(studio, lap_a):
@@ -212,6 +351,7 @@ def test_a_lap_with_one_zero_sample_has_no_standing_line(studio, lap_a):
 
     text = tab._tiles["FL"]._summary.text()
     assert tr("Standing still: {pct:.1f} % of the samples (not in the histogram)")[:8] not in text
+    assert text.endswith("</table>")
 
 
 # ---------------------------------------------------------------------------
@@ -239,39 +379,66 @@ def test_two_laps_of_different_length_are_compared_as_shares(studio, lap_a):
         np.testing.assert_allclose(steps[:-1], bars.opts["height"])
         np.testing.assert_allclose(edges[:-1], bars.opts["x"] - 2.5, atol=1e-9)
         assert edges[-1] == pytest.approx(200.0)
-        _x_range, (_y_lo, y_hi) = tile._plot.getViewBox().viewRange()
-        assert y_hi == pytest.approx(float(np.max(bars.opts["height"])) * 1.1)
-    core = damper_histogram(lap_a.enriched["wheel_FL_susp_speed_mps"])
+        # What is beyond the range has its outline too, on the bars of lap A.
+        np.testing.assert_allclose(tile._compare_beyond.opts["height"], tile._beyond.opts["height"])
+        np.testing.assert_allclose(tile._compare_beyond.opts["x"], tile._beyond.opts["x"])
+    core = _core(lap_a, "FL")
     text = tab._tiles["FL"]._summary.text()
-    assert text == histogram_summary_html(core, core)
-    assert "+0.0 mm/s" in text and "+0.0 %" in text, "identical laps: no difference"
-    assert tab._caption.text().endswith(tr("  │  compare B: {name}").format(name="b.csv"))
+    assert text == histogram_table_html(core, core)
+    assert _cells(text).count("+0.0") == 4, "identical laps: no difference"
 
 
-def test_the_comparison_gives_b_minus_a(studio, lap_a):
+def test_the_legend_says_which_lap_is_filled_and_which_is_the_outline(studio, lap_a):
+    tab, bus, loader = studio
+    lap_b = _lap("b_lap02.csv", {corner: _speeds(seed) for seed, corner in enumerate(WHEELS, 5)})
+
+    deliver_laps(bus, loader, [lap_a, lap_b])
+
+    text = tab._legend.text()
+    # By the names the Telemetry tab gives the laps.
+    assert "A: a" in text and "B: b_lap02" in text
+    assert text.index("A: a") < text.index("B: b_lap02")
+    assert COMPARE_OUTLINE_COLOR in text, "the colour of the outline"
+    assert (
+        tab._tiles["FL"]._compare_curve.opts["pen"].color().name()
+        == QColor(COMPARE_OUTLINE_COLOR).name()
+    )
+    assert _beyond_texts(tab._tiles["FL"])[0].startswith("A ")
+    assert "\nB " in _beyond_texts(tab._tiles["FL"])[0]
+    assert tab._caption.isHidden()
+
+
+def test_the_comparison_gives_a_b_and_b_minus_a(studio, lap_a):
     tab, bus, loader = studio
     lap_b = _lap("b.csv", {corner: _speeds(seed) * 1.5 for seed, corner in enumerate(WHEELS, 1)})
 
     deliver_laps(bus, loader, [lap_a, lap_b])
 
-    a = damper_histogram(lap_a.enriched["wheel_RL_susp_speed_mps"])
-    b = damper_histogram(lap_b.enriched["wheel_RL_susp_speed_mps"])
+    a = _core(lap_a, "RL")
+    b = _core(lap_b, "RL")
     text = tab._tiles["RL"]._summary.text()
-    expected = tr(
-        "{side} — A: avg <b>{a_avg:.1f}</b> mm/s, high <b>{a_high:.1f}</b> % "
-        "│ B: avg <b>{b_avg:.1f}</b> mm/s, high <b>{b_high:.1f}</b> % "
-        "(<i>Δ {d_avg:+.1f} mm/s, {d_high:+.1f} %</i>)"
-    ).format(
-        side=tr("Bump"),
-        a_avg=a.bump_avg_mps * 1000.0,
-        a_high=a.bump_high_pct,
-        b_avg=b.bump_avg_mps * 1000.0,
-        b_high=b.bump_high_pct,
-        d_avg=(b.bump_avg_mps - a.bump_avg_mps) * 1000.0,
-        d_high=b.bump_high_pct - a.bump_high_pct,
-    )
-    assert expected in text
+    assert text == histogram_table_html(a, b)
+    a_bump, b_bump = a.bump_avg_mps * 1000.0, b.bump_avg_mps * 1000.0
+    # Mean speed of A, of B and B − A; then the high-speed share likewise.
+    assert _cells(text)[-7:] == [
+        tr("Bump"),
+        f"{a_bump:.1f}",
+        f"{b_bump:.1f}",
+        f"{b_bump - a_bump:+.1f}",
+        f"{a.bump_high_pct:.1f}",
+        f"{b.bump_high_pct:.1f}",
+        f"{b.bump_high_pct - a.bump_high_pct:+.1f}",
+    ]
+    headers = re.findall(r"<th[^>]*>([^<]*)</th>", text)
+    assert headers == [
+        tr("Mean ({unit})").format(unit="mm/s"),
+        tr("High speed (%)"),
+        *("A", "B", "Δ", "A", "B", "Δ"),
+    ]
     assert b.bump_high_pct > a.bump_high_pct, "the faster dampers spend more time at high speed"
+    # The scale is that of the taller of the two laps.
+    tops = [float(own_percent(_core(lap, c)).max()) for lap in (lap_a, lap_b) for c in WHEELS]
+    assert _y_range(tab._tiles["RL"])[1] >= max(tops)
 
 
 # ---------------------------------------------------------------------------
@@ -285,17 +452,14 @@ def test_changing_the_boundary_moves_lines_shades_and_shares(studio, lap_a):
 
     tab._lo_spin.setValue(50.0)
 
-    core = damper_histogram(lap_a.enriched["wheel_FR_susp_speed_mps"], low_speed_mps=0.050)
+    core = _core(lap_a, "FR", low_speed_mps=0.050)
     tile = tab._tiles["FR"]
     assert tile._low_right.value() == pytest.approx(50.0)
     assert tile._low_left.value() == pytest.approx(-50.0)
-    assert tile._summary.text() == histogram_summary_html(core)
+    assert tile._summary.text() == histogram_table_html(core)
     full = QColor(WHEEL_COLORS["FR"]).name()
     colours = [QColor(brush).name() for brush in tile._bars.opts["brushes"]]
     assert [c == full for c in colours] == [bool(abs(x) > 50.0) for x in tile._bars.opts["x"]]
-    assert tr("{name} — low-speed ±{boundary:.0f} mm/s").format(name="a.csv", boundary=50.0) == (
-        tab._caption.text()
-    )
 
 
 def test_a_wheel_without_data_says_so_and_drops_the_previous_bars(studio, lap_a):
@@ -317,12 +481,18 @@ def test_a_wheel_without_data_says_so_and_drops_the_previous_bars(studio, lap_a)
 
     assert tab._tiles["FL"]._bars is not None
     for corner in ("FR", "RL", "RR"):
-        assert tab._tiles[corner]._bars is None, corner
-        assert tab._tiles[corner]._low_left is None
-        assert tab._tiles[corner]._summary.text() == tr("<i>no data</i>")
+        tile = tab._tiles[corner]
+        assert tile._bars is None and tile._beyond is None, corner
+        assert tile._low_left is None
+        assert _beyond_texts(tile) == [] and _region_names(tile) == []
+        assert tile._summary.text() == tr("<i>no data</i>")
     assert tab._caption.text() == tr("{name} — missing damper data for: {wheels}").format(
         name="partial.csv", wheels="FR, RL, RR"
     )
+    assert not tab._caption.isHidden()
+    # The scale is that of the one wheel there is.
+    core = damper_histogram(speeds)
+    assert _y_range(tab._tiles["FL"]) == shared_share_range([core])
 
 
 def test_a_new_selection_does_not_keep_the_previous_histograms(studio, lap_a):
@@ -333,6 +503,7 @@ def test_a_new_selection_does_not_keep_the_previous_histograms(studio, lap_a):
     bus.laps_selected.emit([other.source_path])  # requested, not loaded yet
 
     assert tab._caption.text() == tr("Loading {name}…").format(name="other.csv")
+    assert not tab._caption.isHidden() and tab._legend.isHidden()
     assert all(tile._bars is None for tile in tab._tiles.values())
 
     bus.laps_selected.emit([])

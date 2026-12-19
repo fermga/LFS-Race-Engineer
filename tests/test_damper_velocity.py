@@ -164,6 +164,32 @@ def test_fractions_make_laps_of_different_length_comparable():
     np.testing.assert_allclose(b.percent, a.percent)
 
 
+def test_what_is_beyond_the_range_is_counted_apart_as_well():
+    """The outermost bars pile up every faster sample: their share is known."""
+    inside = _mixed_speeds()
+    kerbs = np.concatenate([np.full(120, 0.35), np.full(40, -0.50)])  # beyond +-200 mm/s
+    hist = damper_histogram(np.concatenate([inside, kerbs]))
+    reference = damper_histogram(inside)
+    total = inside.size + kerbs.size
+    extra_bump = 100.0 * (120 + np.count_nonzero(inside > 0.200)) / total
+    extra_rebound = 100.0 * (40 + np.count_nonzero(inside < -0.200)) / total
+    assert hist.beyond_bump_pct == pytest.approx(extra_bump)
+    assert hist.beyond_rebound_pct == pytest.approx(extra_rebound)
+    # They are still in the outermost bins, as before: nothing else changes.
+    assert int(hist.counts.sum()) == total
+    assert hist.counts[-1] == reference.counts[-1] + 120
+    assert hist.counts[0] == reference.counts[0] + 40
+    # Taken out of those bars, what is left is their own 5 mm/s.
+    own_last = hist.percent[-1] - hist.beyond_bump_pct
+    assert own_last == pytest.approx(
+        100.0 * np.count_nonzero((inside > 0.195) & (inside <= 0.200)) / total
+    )
+    # A sample exactly on the last edge is inside the range.
+    edge = damper_histogram(np.array([0.200, -0.200, 0.01]))
+    assert edge.beyond_bump_pct == 0.0 and edge.beyond_rebound_pct == 0.0
+    assert damper_histogram(np.zeros(0)).beyond_bump_pct == 0.0
+
+
 def test_damper_histogram_handles_empty_input():
     hist = damper_histogram(np.zeros(0))
     assert hist.bins.size == 0

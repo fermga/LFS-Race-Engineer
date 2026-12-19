@@ -127,10 +127,8 @@ def test_a_restart_opens_the_same_folder_laps_and_workbook(qapp, workspace):
         # The laps are not only highlighted: the tabs get them.
         stint = second._center.stint
         assert _wait_for(qapp, lambda: len(stint._loaded) == 2), stint._summary.text()
-        assert (
-            tr("<b>{n}</b> lap(s) — {car} @ {track}").format(n=2, car="XFG", track="XX1")
-            in stint._summary.text()
-        )
+        laps = stint._tiles.tile("laps")
+        assert (laps.value_text(), laps.note_text()) == ("2", "XFG · XX1")
         assert second._charts._legend.lap_names() == [lap2.stem, lap3.stem]
     finally:
         _close(second)

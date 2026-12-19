@@ -142,3 +142,106 @@ def test_limits_are_a_whole_number_of_round_steps():
     # Tyre temperatures of 30 to 45 degrees: 25 to 50, not 0 to 100.
     temps = np.linspace(30.0, 45.0, 500)
     assert axis_range([("wheel_FL_air_temp_c", temps)]) == (27.5, 47.5)
+
+
+# ---------------------------------------------------------------------------
+# One figure per lap: the stint table, the sector times, the damper histogram
+# ---------------------------------------------------------------------------
+
+
+def test_a_lap_time_axis_never_starts_at_zero():
+    """Three bars from 0 to 117 s looked the same: the tenths are what is read."""
+    low, high = axis_range([("lap_time_s", np.array([108.756, 110.355]))])
+    assert low > 100.0 and low <= 108.756 and high >= 110.355
+    # Two laps a tenth apart are not drawn as a cliff: at least 2 s of axis.
+    low, high = axis_range([("lap_time_s", np.array([60.0, 60.1]))])
+    assert high - low >= 2.0 and low > 50.0
+    # One lap has an axis too.
+    low, high = axis_range([("lap_time_s", np.array([59.5]))])
+    assert low < 59.5 < high and high - low >= 2.0
+
+
+def test_time_lost_and_fuel_start_at_zero_each_on_its_own_scale():
+    assert axis_range([("sector_time_lost_s", np.array([0.0, 0.32, 1.083]))])[0] == 0.0
+    # A lap with nothing lost still has an axis: half a second.
+    assert axis_range([("sector_time_lost_s", np.array([0.0, 0.0]))]) == (0.0, 0.5)
+    left = axis_range([("fuel_pct_end", np.array([48.6, 47.3]))])
+    used = axis_range([("fuel_pct_used", np.array([1.28, 1.29]))])
+    assert left[0] == 0.0 and 48.6 < left[1] <= 60.0
+    # About 1 % a lap was a flat line at zero on the axis of what is left.
+    assert used[0] == 0.0 and 1.29 < used[1] <= 2.0
+
+
+@pytest.mark.parametrize(
+    ("column", "stored", "shown", "unit"),
+    [
+        ("vert_load_max_n_FL", 13_065.0, 13.065, "kN"),
+        ("tyre_temp_end_c_RR", 58.0, 58.0, "°C"),
+        ("friction_use_p95_RL", 1.08, 1.08, ""),
+        ("grip_idx_FR", 44.0, 44.0, "%"),
+        ("damper_speed_rms_mps_FL", 0.0355, 35.5, "mm/s"),
+        ("fuel_pct_used", 1.29, 1.29, "%"),
+        ("lap_time_s", 108.756, 108.756, "s"),
+    ],
+)
+def test_units_of_the_figures_of_a_lap(column, stored, shown, unit):
+    rule = display_for(column)
+    assert rule.unit == unit
+    assert rule.unit in UNITS_ON_SCREEN
+    assert float(rule.shown(stored)) == pytest.approx(shown, rel=1e-6)
+
+
+def test_the_four_wheels_of_a_lap_figure_share_one_scale():
+    for family in (
+        "tyre_temp_end_c",
+        "vert_load_max_n",
+        "friction_use_p95",
+        "grip_idx",
+        "damper_speed_rms_mps",
+    ):
+        keys = {display.share_key(f"{family}_{c}") for c in ("FL", "FR", "RL", "RR")}
+        assert len(keys) == 1, family
+        # ... and it is not the scale of the channel sampled along the lap.
+        assert keys.isdisjoint({display.share_key(f"wheel_{c}_air_temp_c") for c in ("FL", "RR")})
+    assert display_for("grip_idx_FL").fixed == (0.0, 100.0)
+    # The friction chart keeps its reference at 1.0 in view when it is given as a sample.
+    low, high = axis_range(
+        [("friction_use_p95_FL", np.array([1.2, 1.3])), ("friction_use_p95_FL", np.array([1.0]))]
+    )
+    assert low <= 1.0 <= high and high - low >= 0.5
+
+
+def test_a_histogram_axis_ends_on_a_round_number_above_its_highest_bin():
+    assert axis_range([("damper_speed_share_pct", np.array([0.0, 6.77]))]) == (0.0, 8.0)
+    assert axis_range([("damper_speed_share_pct", np.array([0.0, 4.45]))]) == (0.0, 5.0)
+
+
+def test_one_lap_far_off_the_others_does_not_flatten_them():
+    """A pit stop or a spin, seconds off, is one value in twenty: no percentile drops it."""
+    rng = np.random.default_rng(4)
+    laps = 60.0 + rng.normal(0.0, 0.25, 20)
+    with_a_stop = np.r_[laps, 69.5]
+    low, high = axis_range([("lap_time_s", with_a_stop)])
+    assert (low, high) == axis_range([("lap_time_s", laps)])
+    assert high < 63.0, "the axis is still that of the tenths"
+    # The same for the time lost in a sector, which starts at zero.
+    lost = np.r_[np.abs(rng.normal(0.4, 0.2, 30)), 9.57]
+    low, high = axis_range([("sector_time_lost_s", lost)])
+    assert low == 0.0 and high <= 2.0
+    # Several series on the axis are fenced together, not one by one.
+    assert axis_range([("lap_time_s", laps[:10]), ("lap_time_s", np.r_[laps[10:], 69.5])]) == (
+        axis_range([("lap_time_s", laps)])
+    )
+
+
+def test_the_fence_never_cuts_what_the_least_span_would_show():
+    # Laps within a few hundredths of each other and one a second slower:
+    # an axis of two seconds holds it, so it is not an outlier.
+    laps = np.array([60.00, 60.02, 60.01, 60.03, 60.02, 60.01, 61.0])
+    low, high = axis_range([("lap_time_s", laps)])
+    assert low <= 60.0 and high >= 61.0
+    # Fewer than five values have no quartiles to speak of: all of them count.
+    low, high = axis_range([("lap_time_s", np.array([60.0, 60.5, 69.5]))])
+    assert low <= 60.0 and high >= 69.5
+    # Channels sampled along the lap have no fence: their rule is the percentile.
+    assert display_for("speed_ms").fence == 0.0 and display_for("lap_time_s").fence > 0.0

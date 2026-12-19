@@ -17,6 +17,8 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
+import pyqtgraph as pg
+
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.models import LapLoader
@@ -27,7 +29,7 @@ from lfs_telemetry.studio.widgets.stint_tab import StintTab, failed_laps_html
 from lfs_telemetry.studio.workspace_state import WorkspaceState
 from lfs_telemetry.telemetry.car_calibration import CarSpec
 from lfs_telemetry.telemetry.lap import LapTelemetry
-from tests.studio._tab_fixtures import analysis_lap, bars_of
+from tests.studio._tab_fixtures import analysis_lap
 from tests.studio._workbook_fixtures import FakeLoader, dispose
 
 A = Path("a.csv")
@@ -70,6 +72,15 @@ def _says_loading(text: str) -> bool:
     return tr("Loading {n} lap(s)…").split("{")[0] in text
 
 
+def _lap_time_points(stint: StintTab) -> int:
+    """How many laps the lap-time chart of the Stint tab draws."""
+    return sum(
+        len(item.getData()[0])
+        for item in stint._p_times.items
+        if isinstance(item, pg.ScatterPlotItem)
+    )
+
+
 # ---------------------------------------------------------------------------
 # Stint and Sectors: a header for the whole selection
 # ---------------------------------------------------------------------------
@@ -106,14 +117,17 @@ def test_the_laps_that_arrived_are_shown_with_the_failure_under_them(tabs, good_
 
     line = _failed("broken <1>.csv", "no data & no header")
     assert "&lt;1&gt;" in line and "&amp;" in line, "names and messages are escaped"
-    for tab in (stint, sectors):
-        assert tab._summary.text().endswith("<br/>" + line)
-    assert (
-        tr("<b>{n}</b> lap(s) — {car} @ {track}").format(n=1, car="XFG", track="XX1")
-        in stint._summary.text()
+    # The Stint tab has no note of its own for one flying lap: the failure
+    # is the whole line. The Sectors tab says where its sectors come from first.
+    assert stint._summary.text() == line and not stint._summary.isHidden()
+    assert sectors._summary.text().endswith("<br/>" + line)
+    assert sectors._summary.text().startswith(
+        tr("{secs} sectors ({src})").format(secs=3, src=tr("InSim splits"))
     )
-    assert "L1  ·  " in sectors._summary.text()
-    assert bars_of(stint._p_times) and bars_of(sectors._plot)
+    assert stint._tiles.tile("laps").value_text() == "1"
+    assert stint._tiles.tile("laps").note_text() == "XFG · XX1"
+    assert sectors._table.item(0, 0).text() == "L1 · good"
+    assert _lap_time_points(stint) == 1 and sectors._table.rowCount() == 2
 
 
 def test_a_failure_of_a_lap_that_is_not_selected_is_ignored(tabs):
@@ -146,7 +160,7 @@ def test_selecting_again_asks_for_the_failed_lap_again(tabs, good_lap):
 
     for tab in (stint, sectors):
         assert tr("Failed to load {name}: {error}").split("{")[0] not in tab._summary.text()
-    assert bars_of(stint._p_times)
+    assert _lap_time_points(stint) == 1
 
 
 def test_a_lap_that_arrives_after_all_clears_its_failure(tabs, good_lap):
@@ -205,15 +219,12 @@ def test_dampers_keeps_lap_a_when_lap_b_fails(tabs, good_lap):
 
     assert dampers._tiles["FL"]._bars is not None
     assert dampers._tiles["FL"]._compare_curve is None
-    caption = dampers._caption.text()
-    assert caption.startswith(
-        tr("{name} — low-speed ±{boundary:.0f} mm/s").format(name="good.csv", boundary=25.0)
+    # Lap A keeps its place in the legend; the line of the messages says what became of B.
+    assert "A: good" in dampers._legend.text() and "B:" not in dampers._legend.text()
+    assert dampers._caption.text() == tr("B could not be loaded: {name} ({error})").format(
+        name="b.csv", error="truncated file"
     )
-    assert caption.endswith(
-        tr("  │  B could not be loaded: {name} ({error})").format(
-            name="b.csv", error="truncated file"
-        )
-    )
+    assert not dampers._caption.isHidden()
 
 
 def test_dampers_only_follows_the_two_laps_it_draws(tabs, good_lap):

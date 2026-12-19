@@ -365,20 +365,30 @@ Una hoja de cálculo abre estos archivos tal cual; en Python,
 ## 6. La pestaña Amortiguadores
 
 Un histograma de la velocidad del amortiguador por rueda, de la primera
-vuelta de la selección. La extensión (la suspensión se estira) queda a
-la izquierda y la compresión, a la derecha; la altura de cada barra es
-la parte de la vuelta que se ha pasado a esa velocidad.
+vuelta de la selección, colocados como en el coche: las ruedas delanteras
+arriba y las traseras abajo. La extensión (la suspensión se estira) queda
+a la izquierda y la compresión, a la derecha; la altura de cada barra es
+la parte de la vuelta que se ha pasado a esa velocidad. Los cuatro
+histogramas tienen la misma escala, así que la altura de las barras se
+puede comparar de una rueda a otra.
 
 Las dos líneas a trazos separan la baja velocidad (el balanceo y el
-cabeceo de la carrocería) de la alta (baches y pianos). **Umbral de baja
-velocidad** fija dónde: 25 mm/s si no lo cambias.
+cabeceo de la carrocería) de la alta (baches y pianos), y cada zona lleva
+su nombre encima de la gráfica. **Umbral de baja velocidad** fija dónde:
+25 mm/s si no lo cambias.
 
-Bajo cada histograma, una línea da la velocidad media en extensión y en
-compresión y la parte de la vuelta pasada en cada una de las cuatro
-zonas. El tiempo que el coche está parado no cuenta y se indica aparte.
+La barra rayada de cada extremo, separada de las demás, es la parte de la
+vuelta pasada más allá del rango del histograma (a más de 200 mm/s), con
+su cifra. No cuenta para la escala.
+
+Bajo cada histograma, una tabla da, para la extensión y para la
+compresión, la velocidad media y la parte de la vuelta pasada en baja y
+en alta velocidad. El tiempo que el coche está parado no cuenta y se
+indica aparte.
 
 Con dos vueltas seleccionadas, la segunda se dibuja como un contorno
-sobre la primera y las cifras muestran las dos, A y B.
+sobre la primera y la tabla muestra las dos, A y B, y la diferencia entre
+ellas. La línea de arriba dice qué vuelta es A y cuál es B.
 
 Sirve para ver si los lados izquierdo y derecho trabajan igual, si se
 pasa demasiado tiempo en alta velocidad y cómo ha movido un cambio de
@@ -386,47 +396,67 @@ amortiguadores el reparto entre compresión y extensión.
 
 ## 7. La pestaña Sectores
 
-Tiempos por sector de las vueltas seleccionadas.
+Dónde está el tiempo, sector a sector, en las vueltas seleccionadas.
 
-- La línea de arriba dice cuántas vueltas y sectores hay, de dónde salen
-  los sectores (**Parciales de InSim** cuando LFS los ha dado; si no, tres
-  partes iguales de la vuelta) y la mejor vuelta teórica: la suma del
-  mejor tiempo de cada sector.
-- Debajo, el tiempo de cada vuelta en cada sector, con el mejor de cada
-  sector en negrita.
-- La gráfica tiene un grupo de barras por vuelta y un color por sector.
-  Una línea a trazos señala el mejor tiempo de cada sector.
+- Los recuadros de arriba dan la **Mejor vuelta**, la **Mejor teórica**
+  (la suma del mejor tiempo de cada sector), el **Tiempo por ganar** (la
+  diferencia entre las dos) y el mejor tiempo de cada sector con la
+  vuelta que lo marcó.
+- La línea que hay debajo dice cuántos sectores hay y de dónde salen
+  (**Parciales de InSim** cuando LFS los ha dado; si no, tres partes
+  iguales de la vuelta), y qué vueltas no cuentan para los mejores
+  sectores.
+- La tabla tiene una fila por vuelta, una columna por sector y otra con
+  el **Tiempo de vuelta**. Cada celda muestra el tiempo y, a su lado, la
+  diferencia con el mejor de su columna. El mejor de cada columna va en
+  verde y el peor, marcado levemente; la última fila es la mejor vuelta
+  teórica. Haz clic en el título de una columna para ordenar por ella.
+- La gráfica muestra el tiempo que cada vuelta perdió frente al mejor de
+  cada sector, en segundos: un grupo de barras por vuelta y un color por
+  sector, todos en la misma escala.
 
 Solo las vueltas lanzadas completas compiten por los mejores sectores.
-Una vuelta que empezó en la parrilla se muestra, con la indicación de
-que no cuenta; una vuelta parcial no se muestra.
+Una vuelta que empezó en la parrilla se muestra atenuada, con sus barras
+en contorno y la indicación de que no cuenta; una vuelta parcial no se
+muestra.
 
 ## 8. La pestaña Stint
 
 Cómo cambian el coche y el ritmo vuelta a vuelta. Selecciona las vueltas
 de una tanda.
 
-El resumen de arriba da el número de vueltas, el coche y el circuito, la
-mejor vuelta y la media, la mejor vuelta teórica y la diferencia con
-ella, cuánto se pierde de una vuelta a la siguiente, el combustible
-gastado en total y por vuelta con las vueltas que duraría, la
-aceleración máxima, la velocidad punta, las paradas en boxes, el cambio
-de temperatura de los neumáticos entre la primera vuelta y la última, y
-el índice de agarre.
+Los recuadros de arriba dan el número de vueltas con el coche y el
+circuito, la mejor vuelta y la media, lo regulares que han sido (la
+desviación típica de las vueltas que entran en la media), la mejor vuelta
+teórica y la diferencia con ella, cuánto se pierde o se gana de una
+vuelta a la siguiente, el combustible gastado por vuelta y las vueltas
+que quedan en el depósito (en ámbar por debajo de dos vueltas y en rojo
+por debajo de una), la velocidad punta y las aceleraciones máximas.
+Debajo, una línea nombra las vueltas que no entran en las medias y las
+que tienen parada en boxes.
 
-Siguen siete gráficas, con el número de vuelta en el eje inferior:
+Siguen ocho gráficas, con un punto por vuelta y el número de vuelta en el
+eje inferior:
 
-1. **Tiempos por vuelta**: una barra por vuelta y la media como línea a
-   trazos. Las vueltas con parada en boxes van señaladas.
-2. **Combustible**: porcentaje del depósito gastado en cada vuelta y el
-   que queda al terminarla.
-3. **Temperatura de neumáticos al final de la vuelta**: una línea por rueda.
-4. **Carga vertical máxima (suspensión)**: la carga más alta de cada
+1. **Tiempos por vuelta**: puntos unidos por una línea, en un eje
+   ajustado a los tiempos, con la mejor vuelta como línea a trazos. Una
+   vuelta que no entra en las medias va hueca; si se sale del eje, es una
+   flecha en su borde con su tiempo.
+2. **Combustible restante al final de la vuelta**: porcentaje del
+   depósito.
+3. **Combustible gastado por vuelta**: porcentaje del depósito, en su
+   propia escala.
+4. **Temperatura de neumáticos al final de la vuelta**: una línea por rueda.
+5. **Carga vertical máxima (suspensión)**: la carga más alta de cada
    rueda.
-5. **Uso de fricción p95 (saturación del círculo)**: cuánto se acercó
-   cada neumático a su límite.
-6. **Índice de agarre (por rueda)**.
-7. **Trabajo de amortiguadores — velocidad RMS del vástago**.
+6. **Uso de fricción p95 (saturación del círculo)**: cuánto se acercó
+   cada neumático a su límite; la línea a trazos es el límite.
+7. **Índice de agarre (por rueda)**.
+8. **Trabajo de amortiguadores — velocidad RMS del vástago**.
+
+Los colores de las cuatro ruedas están en la línea que hay sobre las
+gráficas (**Ruedas**), que no se mueve al desplazarlas. Una gráfica para
+la que las vueltas no tienen datos no se muestra.
 
 Las vueltas se muestran en el orden en que se dieron. Los archivos de
 sesión, las vueltas parciales y las que empezaron en la parrilla no

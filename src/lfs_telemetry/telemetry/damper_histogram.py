@@ -68,6 +68,12 @@ class DamperHistogram:
     zero_samples:
         Number of finite samples that were exactly zero and therefore
         left out (see the module docstring).
+    beyond_rebound_pct, beyond_bump_pct:
+        Percentages (0..100) of the binned samples that were faster than
+        the range of the histogram. They are counted in the outermost bin
+        of their side (and in its quadrant), which therefore holds more
+        than its own 5 mm/s: a view that draws the bins can take this
+        share out of that bar and show it for what it is.
     """
 
     bins: np.ndarray
@@ -82,6 +88,8 @@ class DamperHistogram:
     rebound_avg_mps: float
     samples: int = 0
     zero_samples: int = 0
+    beyond_rebound_pct: float = 0.0
+    beyond_bump_pct: float = 0.0
 
     @property
     def bin_width_mps(self) -> float:
@@ -165,6 +173,8 @@ def damper_histogram(
         rebound_avg_mps=float(-rebound.mean()) if rebound.size else 0.0,
         samples=int(moving.size),
         zero_samples=zero_samples,
+        beyond_rebound_pct=100.0 * float(np.count_nonzero(moving < edges[0])) / total,
+        beyond_bump_pct=100.0 * float(np.count_nonzero(moving > edges[-1])) / total,
     )
 
 

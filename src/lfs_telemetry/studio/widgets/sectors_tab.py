@@ -1,4 +1,4 @@
-"""Sector Analysis tab — per-sector timing across selected laps.
+"""Sectors tab — where the time is, sector by sector, across the selected laps.
 
 Mirrors :class:`StintTab` wiring: subscribes to ``laps_selected`` on the
 shared :class:`SignalBus` and, as each lap finishes loading, recomputes
@@ -11,14 +11,22 @@ Sector boundaries source (in order of preference):
    boundaries are the median over those laps.
 2. Uniform 3-equal sectors (``n_equal=3``): the lap split into thirds.
 
-The view shows:
+The view, top to bottom:
 
-* a header line per lap with sector times (best sector in bold) plus
-  the theoretical-best sector sum across the selection,
-* a grouped bar chart (one bar per sector × lap) with one stable colour
-  per sector,
-* a thin dashed line per sector marking the best time in that sector
-  across the selection.
+* tiles: the best lap, the theoretical best (the sum of the best
+  sectors), the time to find (the first minus the second) and the best
+  time of each sector with the lap that holds it;
+* one line of text: how many sectors and where they come from, and the
+  laps that do not count for the best sectors or are not shown, and why;
+* the table, which is the main thing: one row per lap, one column per
+  sector and one for the lap. Each cell is the time and, beside it, the
+  difference to the best of its column. The best of each column is
+  marked, the worst lightly; a last row holds the theoretical best. A
+  click on a column title sorts by it;
+* one chart: the time each lap lost to the best of each sector. Zero is
+  the best, so these bars do start at zero, and one scale serves every
+  sector. (The chart used to draw the sector times themselves from zero:
+  31 to 43 s tall, with the tenths that matter out of sight.)
 
 Nothing about laps and sectors is decided here: the laps are listed and
 numbered as the stint has them (:class:`StintTelemetry`: its ``laps`` and
@@ -27,49 +35,92 @@ numbered as the stint has them (:class:`StintTelemetry`: its ``laps`` and
 times and the best of each sector are those of the project's one
 computation of the theoretical best
 (:func:`telemetry.sectors.theoretical_best`: only the sectors of flying
-laps compete), which is also where the Stint header takes its figure
-from. A lap that is not a flying one is shown with its times and named
-as such. A lap that does not cover every sector (a partial lap) is left
-out and named in the header.
+laps compete), which is also where the Stint tab takes its figure from.
+A lap that is not a flying one is shown with its times, dimmed, drawn
+hollow in the chart and named in the text. A lap that does not cover
+every sector (a partial lap) is left out and named in the text.
 """
 
 from __future__ import annotations
 
 import contextlib
 import logging
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 import pyqtgraph as pg
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QPen
-from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
+from PySide6.QtCore import QModelIndex, QPersistentModelIndex, QSize, Qt
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QHeaderView,
+    QLabel,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
+    QTableWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
 
 from ...telemetry import LapTelemetry, StintTelemetry
+from ...telemetry.display import axis_range, display_for
 from ...telemetry.sectors import shared_split_distances_m, theoretical_best
+from ..charts.lap_legend import lap_display_name
 from ..i18n import tr
 from ..models import LapLoader
 from ..signals import SignalBus
-from ..theme import MUTED_COLOR, PANEL_COLOR, TEXT_COLOR
-from ._format import format_finite
-from .stint_tab import selection_status_html, with_failures
+from ..theme import (
+    BEST_TIME_COLOR,
+    BG_COLOR,
+    PANEL_COLOR,
+    SECONDARY_TEXT_COLOR,
+    SECTOR_COLORS,
+    TEXT_COLOR,
+    TILE_COLOR,
+    WORST_TIME_COLOR,
+    trace_color,
+)
+from ._format import format_finite, format_lap_time_s, format_signed_delta_s
+from ._tiles import TileRow
+from .stint_tab import selection_status_html, swatch_html, with_failures
 
 LOG = logging.getLogger(__name__)
 
-# Stable per-sector colours (cycled if more than 6 sectors).
-_SECTOR_COLORS = (
-    "#4ea3ff",
-    "#ffa040",
-    "#7ed957",
-    "#ff5d6c",
-    "#c58bff",
-    "#ffe066",
-)
-_BEST_COLOR = "#7ed957"
 # Sectors used when the laps carry no InSim splits.
 _UNIFORM_SECTORS = 3
+# The quantity the chart draws: its unit and the rule of its axis are in
+# ``telemetry.display``.
+_LOST = "sector_time_lost_s"
+# Up to this many bars each one has its value written on it; beyond, the
+# texts would run into each other and the table has every number anyway.
+_MAX_BAR_LABELS = 12
+# Up to this many laps every lap has its tick under the chart.
+_MAX_LAP_TICKS = 24
+# The chart is laid out for at least this many laps: the bars of two laps
+# are not drawn half a window wide.
+_MIN_LAP_SLOTS = 4
+# The chart is not stretched beyond this: with three laps the table is
+# short, and nine bars need no more room to be read.
+_CHART_MAX_HEIGHT = 440
+# How much of its colour the bar of a lap that does not count is filled with (0..255).
+_GHOST_ALPHA = 40
+# How opaque the ground of a text written over a bar is (0..255).
+_LABEL_GROUND_ALPHA = 215
+# A time column is at least this wide, whatever its font says.
+_TIME_COLUMN_MIN_WIDTH = 104
+
+# What a cell of the table holds besides its text.
+_ROLE_SORT = int(Qt.ItemDataRole.UserRole)
+_ROLE_TIME = _ROLE_SORT + 1
+_ROLE_DELTA = _ROLE_SORT + 2
+_ROLE_MARK = _ROLE_SORT + 3
+# Marks of a cell: the best of its column, the worst, a lap that does not
+# count, the row of the theoretical best.
+_BEST, _WORST, _OFF, _TOTAL = "best", "worst", "off", "total"
 
 
 def _fmt_s(v: float) -> str:
@@ -84,6 +135,10 @@ class SectorTable:
     ----------
     numbers:
         The number each row's lap is shown with (``StintTelemetry.lap_indices``).
+    names:
+        The name of each row's lap, as the rest of Studio names it.
+    colours:
+        The colour of each row's lap: the one it has in the Telemetry tab.
     times:
         Seconds, one row per lap and one column per sector.
     competing:
@@ -92,6 +147,8 @@ class SectorTable:
     best:
         Fastest time of each sector over the rows that compete; NaN when
         none does.
+    best_rows:
+        The row that holds the best of each sector; ``-1`` when no row does.
     from_insim:
         True when the boundaries are the InSim splits, False for equal
         sectors.
@@ -101,9 +158,12 @@ class SectorTable:
     """
 
     numbers: list[int]
+    names: list[str]
+    colours: list[str]
     times: np.ndarray
     competing: list[bool]
     best: np.ndarray
+    best_rows: list[int]
     from_insim: bool
     skipped: list[int]
 
@@ -123,6 +183,26 @@ class SectorTable:
             if not competes
         ]
 
+    @property
+    def lap_times_s(self) -> np.ndarray:
+        """The time of each row's lap: the sum of its sectors."""
+        return np.asarray(self.times.sum(axis=1), dtype=float)
+
+    @property
+    def best_lap_row(self) -> int:
+        """The row of the quickest lap among those that compete; ``-1`` when none does."""
+        laps = np.where(self.competing, self.lap_times_s, np.nan)
+        return int(np.nanargmin(laps)) if np.isfinite(laps).any() else -1
+
+    @property
+    def lost_s(self) -> np.ndarray:
+        """What each row lost to the best of each sector (NaN where there is no best).
+
+        Never negative for a lap that competes. A lap that does not can
+        have been quicker than the best: its sectors do not set it.
+        """
+        return np.asarray(self.times - self.best[None, :], dtype=float)
+
 
 def stint_view(laps: Sequence[LapTelemetry]) -> tuple[list[LapTelemetry], list[int]]:
     """``laps`` in the order of the stint, and the number each is shown with.
@@ -139,7 +219,12 @@ def stint_view(laps: Sequence[LapTelemetry]) -> tuple[list[LapTelemetry], list[i
 
 
 def sector_table(laps: Sequence[LapTelemetry]) -> SectorTable | None:
-    """Split ``laps`` into sectors, in stint order; ``None`` when none can be split."""
+    """Split ``laps`` into sectors, in stint order; ``None`` when none can be split.
+
+    ``laps`` come in the order of the selection: that is the order the
+    laps take their colours from, here as in the Telemetry tab.
+    """
+    position = {id(lap): index for index, lap in enumerate(laps)}
     laps, numbers = stint_view(laps)
     boundaries = shared_split_distances_m(laps)
     try:
@@ -153,57 +238,219 @@ def sector_table(laps: Sequence[LapTelemetry]) -> SectorTable | None:
     whole = np.isfinite(result.sector_times_s).all(axis=1)
     if not whole.any():
         return None
+    places = [position.get(id(lap), index) for index, lap in enumerate(laps)]
+    row_of = {int(index): row for row, index in enumerate(np.flatnonzero(whole))}
     return SectorTable(
         numbers=[number for number, kept in zip(numbers, whole, strict=True) if kept],
+        names=[
+            lap_display_name(lap, place)
+            for lap, place, kept in zip(laps, places, whole, strict=True)
+            if kept
+        ],
+        colours=[trace_color(place) for place, kept in zip(places, whole, strict=True) if kept],
         times=result.sector_times_s[whole],
         competing=[bool(flag) for flag in result.took_part[whole]],
         best=result.best_sector_s.copy(),
+        best_rows=[row_of.get(int(index), -1) for index in result.best_sector_lap],
         from_insim=bool(boundaries),
         skipped=[number for number, kept in zip(numbers, whole, strict=True) if not kept],
     )
 
 
-def sectors_summary_html(table: SectorTable) -> str:
-    """The header of the tab: totals, then one line per lap."""
+def sectors_notes_html(table: SectorTable) -> str:
+    """The line of text under the tiles: the sectors, and the laps left out and why."""
     n_laps, n_sectors = table.times.shape
     source = tr("InSim splits") if table.from_insim else tr("uniform ×{n}").format(n=n_sectors)
-    theoretical = table.theoretical_best_s
-    if np.isfinite(theoretical):
-        head = tr(
-            "<b>{n}</b> lap(s) · <b>{secs}</b> sectors ({src}) · theoretical best <b>{best} s</b>",
-        ).format(n=n_laps, secs=n_sectors, src=source, best=_fmt_s(theoretical))
-    else:
-        # No flying lap in the table: there is no best to add up.
-        head = tr("<b>{n}</b> lap(s) · <b>{secs}</b> sectors ({src})").format(
-            n=n_laps, secs=n_sectors, src=source
-        )
-    lines = [head]
-    for number, row, competes in zip(table.numbers, table.times, table.competing, strict=True):
-        parts = [f"L{number}"]
-        for index, seconds in enumerate(row):
-            text = _fmt_s(seconds)
-            if competes and np.isfinite(seconds) and np.isclose(seconds, table.best[index]):
-                text = f"<b style='color:{_BEST_COLOR}'>{text}</b>"
-            parts.append(f"S{index + 1}={text}")
-        parts.append(f"Σ={_fmt_s(float(np.nansum(row)))}")
-        lines.append("  ·  ".join(parts))
+    parts = [tr("{secs} sectors ({src})").format(secs=n_sectors, src=source)]
     if table.not_competing:
-        lines.append(
+        parts.append(
             tr("Not counted for the best sectors (not flying laps): {laps}").format(
                 laps=", ".join(f"L{number}" for number in table.not_competing)
             )
         )
     if table.skipped:
-        lines.append(
+        parts.append(
             tr("Not shown (no complete set of sector times): {laps}").format(
                 laps=", ".join(f"L{number}" for number in table.skipped)
             )
         )
-    return "<br/>".join(lines)
+    if n_laps < 2:
+        parts.append(tr("Select two or more laps to see where each one loses time."))
+    return "  ·  ".join(parts)
+
+
+def sector_tiles(table: SectorTable) -> dict[str, tuple[str, str]]:
+    """``{key: (value, note)}`` of the tiles: best lap, theoretical best, time to find, sectors.
+
+    The keys are ``best``, ``theoretical``, ``to_find`` and ``s1``,
+    ``s2``... A figure that cannot be given (no flying lap in the table)
+    has an empty value.
+    """
+    tiles: dict[str, tuple[str, str]] = {}
+    row = table.best_lap_row
+    best_lap = float(table.lap_times_s[row]) if row >= 0 else float("nan")
+    tiles["best"] = (
+        format_lap_time_s(best_lap, fallback=""),
+        f"L{table.numbers[row]}" if row >= 0 else "",
+    )
+    theoretical = table.theoretical_best_s
+    known = math.isfinite(theoretical)
+    tiles["theoretical"] = (
+        format_lap_time_s(theoretical, fallback=""),
+        tr("sum of the best sectors") if known else "",
+    )
+    to_find = best_lap - theoretical
+    tiles["to_find"] = (
+        f"{_fmt_s(max(to_find, 0.0))} s" if known else "",
+        tr("best lap − theoretical") if known else "",
+    )
+    for index, (seconds, holder) in enumerate(zip(table.best, table.best_rows, strict=True)):
+        tiles[f"s{index + 1}"] = (
+            format_finite(float(seconds), digits=3, fallback=""),
+            f"L{table.numbers[holder]}" if holder >= 0 else "",
+        )
+    return tiles
+
+
+# ---------------------------------------------------------------------------
+# The table
+# ---------------------------------------------------------------------------
+
+
+class _Cell(QTableWidgetItem):
+    """A cell that sorts by a number, and stays last when it is of the pinned row."""
+
+    def __init__(self, text: str, key: float, *, pinned: bool = False) -> None:
+        super().__init__(text)
+        self._pinned = pinned
+        self.setData(_ROLE_SORT, float(key))
+        self.setFlags(Qt.ItemFlag.ItemIsEnabled)
+
+    def __lt__(self, other: QTableWidgetItem) -> bool:
+        pinned = isinstance(other, _Cell) and other._pinned
+        if self._pinned != pinned:
+            # The theoretical best is the last row whichever way the column is sorted.
+            table = self.tableWidget()
+            descending = (
+                table is not None
+                and table.horizontalHeader().sortIndicatorOrder() == Qt.SortOrder.DescendingOrder
+            )
+            return self._pinned if descending else pinned
+        return float(self.data(_ROLE_SORT)) < float(other.data(_ROLE_SORT))
+
+
+def _digits_font(font: QFont, *, bold: bool = False, scale: float = 1.0) -> QFont:
+    """``font`` with figures of one width, so that decimals line up down a column."""
+    out = QFont(font)
+    out.setBold(bold)
+    if scale != 1.0 and out.pointSizeF() > 0:
+        out.setPointSizeF(out.pointSizeF() * scale)
+    # Tabular figures are the default of most interface fonts; asked for
+    # where a font has both kinds.
+    with contextlib.suppress(Exception):
+        out.setFeature(QFont.Tag("tnum"), 1)
+    return out
+
+
+class _TimeCellDelegate(QStyledItemDelegate):
+    """Draws a time and, beside it, its difference to the best of the column."""
+
+    _PAD = 10
+    _GAP = 8
+
+    def _delta_width(self, font: QFont) -> int:
+        return QFontMetrics(_digits_font(font, scale=0.9)).horizontalAdvance("+00.000")
+
+    def sizeHint(
+        self, option: QStyleOptionViewItem, index: QModelIndex | QPersistentModelIndex
+    ) -> QSize:
+        size = super().sizeHint(option, index)
+        time = str(index.data(_ROLE_TIME) or "")
+        font = option.font
+        width = QFontMetrics(_digits_font(font, bold=True)).horizontalAdvance(time)
+        width += self._GAP + self._delta_width(font) + 2 * self._PAD
+        return QSize(max(width, _TIME_COLUMN_MIN_WIDTH), size.height())
+
+    def paint(
+        self,
+        painter: QPainter,
+        option: QStyleOptionViewItem,
+        index: QModelIndex | QPersistentModelIndex,
+    ) -> None:
+        # The face of the cell, as the style draws it: these cells have no text of their own.
+        super().paint(painter, option, index)
+        time = str(index.data(_ROLE_TIME) or "")
+        if not time:
+            return
+        delta = str(index.data(_ROLE_DELTA) or "")
+        mark = str(index.data(_ROLE_MARK) or "")
+        rect = option.rect
+        font = option.font
+        painter.save()
+        colour = QColor(TEXT_COLOR)
+        if mark == _BEST:
+            tint = QColor(BEST_TIME_COLOR)
+            tint.setAlpha(46)
+            painter.fillRect(rect, tint)
+            colour = QColor(BEST_TIME_COLOR)
+        elif mark == _WORST:
+            tint = QColor(WORST_TIME_COLOR)
+            tint.setAlpha(30)
+            painter.fillRect(rect, tint)
+        elif mark == _OFF:
+            colour = QColor(SECONDARY_TEXT_COLOR)
+        delta_width = self._delta_width(font)
+        flags = (
+            Qt.AlignmentFlag.AlignRight.value
+            | Qt.AlignmentFlag.AlignVCenter.value
+            | Qt.TextFlag.TextDontClip.value
+        )
+        # From the right: the difference, then the time, each to its own edge.
+        time_rect = rect.adjusted(self._PAD, 0, -(self._PAD + delta_width + self._GAP), 0)
+        delta_rect = rect.adjusted(rect.width() - self._PAD - delta_width, 0, -self._PAD, 0)
+        painter.setFont(_digits_font(font, bold=mark in (_BEST, _TOTAL)))
+        painter.setPen(colour)
+        painter.drawText(time_rect, flags, time)
+        painter.setFont(_digits_font(font, scale=0.9))
+        painter.setPen(QColor(WORST_TIME_COLOR if mark == _WORST else SECONDARY_TEXT_COLOR))
+        painter.drawText(delta_rect, flags, delta)
+        painter.restore()
+
+
+def _time_cell(time: str, delta: str, mark: str, key: float, *, pinned: bool = False) -> _Cell:
+    """A cell the delegate draws; its plain text (time and difference) is for reading aloud."""
+    cell = _Cell("", key, pinned=pinned)
+    cell.setData(_ROLE_TIME, time)
+    cell.setData(_ROLE_DELTA, delta)
+    cell.setData(_ROLE_MARK, mark)
+    cell.setToolTip(f"{time} ({delta})" if delta else time)
+    if pinned:
+        cell.setBackground(QColor(TILE_COLOR))
+    return cell
+
+
+def _marks(column: np.ndarray, competing: Sequence[bool]) -> list[str]:
+    """Best, worst, "does not count" or nothing for each lap of one column of times.
+
+    Laps that tie for the best are all the best. The worst is marked
+    from three laps on: with two there is a best and the other one.
+    """
+    marks = ["" if competes else _OFF for competes in competing]
+    counted = [row for row, competes in enumerate(competing) if competes]
+    if not counted:
+        return marks
+    values = column[counted]
+    quickest, slowest = float(values.min()), float(values.max())
+    for row, value in zip(counted, values, strict=True):
+        if np.isclose(value, quickest):
+            marks[row] = _BEST
+        elif len(counted) >= 3 and np.isclose(value, slowest):
+            marks[row] = _WORST
+    return marks
 
 
 class SectorsTab(QWidget):
-    """Per-sector timing table + grouped bar chart for selected laps."""
+    """Tiles, the table of sector times and the chart of time lost per sector."""
 
     def __init__(
         self,
@@ -219,34 +466,81 @@ class SectorsTab(QWidget):
         # Selected laps the loader could not read, with its message.
         self._failed: dict[Path, str] = {}
 
+        self._tiles = TileRow(self)
+        self._tiles.add_tile("best", tr("Best lap"))
+        self._tiles.add_tile("theoretical", tr("Theoretical best"))
+        self._tiles.add_tile("to_find", tr("Time to find"))
+        # One tile per sector, added when a selection has that many.
+        self._sector_tiles = 0
+
         self._summary = QLabel(tr("No laps selected."), self)
         self._summary.setWordWrap(True)
-        self._summary.setStyleSheet(f"color:{MUTED_COLOR}; padding:4px 6px;")
+        self._summary.setStyleSheet(f"color:{TEXT_COLOR}; padding:2px 2px;")
         self._summary.setTextFormat(Qt.TextFormat.RichText)
 
-        self._gfx = pg.GraphicsLayoutWidget(parent=self)
-        self._gfx.setBackground(PANEL_COLOR)
-        self._gfx.ci.layout.setSpacing(2)
-        self._gfx.ci.layout.setContentsMargins(2, 2, 2, 2)
+        self._table = QTableWidget(self)
+        self._table.setItemDelegate(_TimeCellDelegate(self._table))
+        self._table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self._table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self._table.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        # A file name too long for its column loses its middle, not its end
+        # (where the lap number is), and stays on one line.
+        self._table.setTextElideMode(Qt.TextElideMode.ElideMiddle)
+        self._table.setWordWrap(False)
+        self._table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._table.verticalHeader().hide()
+        self._table.horizontalHeader().setHighlightSections(False)
+        self._table.horizontalHeader().setSortIndicatorShown(True)
 
-        self._plot: pg.PlotItem = self._gfx.addPlot(row=0, col=0, enableMenu=False)
-        self._plot.setTitle(tr("Sector times"), color=TEXT_COLOR, size="9pt")
-        self._plot.showGrid(x=False, y=True, alpha=0.12)
-        self._plot.getAxis("left").setLabel("s", color=TEXT_COLOR)
-        self._plot.getAxis("bottom").setLabel(tr("Lap #"), color=TEXT_COLOR)
-        # Lap positions are not a quantity to rescale ("Lap # (x0.001)").
-        self._plot.getAxis("bottom").enableAutoSIPrefix(False)
-        self._plot.getAxis("left").setTextPen(TEXT_COLOR)
-        self._plot.getAxis("bottom").setTextPen(TEXT_COLOR)
-        self._plot.setMinimumHeight(220)
+        self._chart_title = QLabel(
+            tr("Time lost to the best of each sector ({unit})").format(
+                unit=display_for(_LOST).unit
+            ),
+            self,
+        )
+        self._chart_title.setStyleSheet(f"color:{TEXT_COLOR}; font-weight:600; padding-left:2px;")
+        self._legend = QLabel("", self)
+        self._legend.setTextFormat(Qt.TextFormat.RichText)
+        self._legend.setStyleSheet(f"color:{TEXT_COLOR}; padding-left:2px;")
+        self._legend.setWordWrap(True)
 
+        self._plot_widget = pg.PlotWidget(self)
+        self._plot_widget.setBackground(PANEL_COLOR)
+        self._plot: pg.PlotItem = self._plot_widget.getPlotItem()
+        self._plot.setMenuEnabled(False)
+        self._plot.hideButtons()
+        self._plot.setMouseEnabled(x=False, y=False)
+        self._plot.showGrid(x=False, y=True, alpha=0.15)
+        for name in ("left", "bottom"):
+            axis = self._plot.getAxis(name)
+            axis.setTextPen(SECONDARY_TEXT_COLOR)
+            # Neither seconds nor lap positions are a quantity to rescale ("x0.001").
+            axis.enableAutoSIPrefix(False)
+        self._plot_widget.setMinimumHeight(200)
         self._dyn_items: list[pg.GraphicsObject] = []
+
+        # The chart with its title and legend: shown and hidden as one.
+        self._chart_box = QWidget(self)
+        chart_layout = QVBoxLayout(self._chart_box)
+        chart_layout.setContentsMargins(0, 4, 0, 0)
+        chart_layout.setSpacing(2)
+        chart_layout.addWidget(self._chart_title)
+        # Outside the plot, on a line of its own: it wraps in a narrow tab
+        # instead of running out of it.
+        chart_layout.addWidget(self._legend)
+        chart_layout.addWidget(self._plot_widget, 1)
+        self._chart_box.setMaximumHeight(_CHART_MAX_HEIGHT)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(6, 6, 6, 6)
-        layout.setSpacing(4)
+        layout.setSpacing(6)
+        layout.addWidget(self._tiles)
         layout.addWidget(self._summary)
-        layout.addWidget(self._gfx, 1)
+        layout.addWidget(self._table, 3)
+        layout.addWidget(self._chart_box, 2)
+        # Takes the room of the table and the chart while they are hidden.
+        layout.addStretch(0)
+        self._show_nothing(tr("No laps selected."))
 
         signals.laps_selected.connect(self._on_laps_selected)
         loader.lap_loaded.connect(self._on_lap_loaded)
@@ -263,7 +557,7 @@ class SectorsTab(QWidget):
         # Every lap that is not here is asked for again, failed or not.
         self._failed = {}
         if not paths:
-            self._reset()
+            self._show_nothing(tr("No laps selected."))
             return
         for p in paths:
             if p not in self._loaded:
@@ -292,73 +586,253 @@ class SectorsTab(QWidget):
             with contextlib.suppress(Exception):
                 self._plot.removeItem(it)
         self._dyn_items.clear()
-        legend = self._plot.legend
-        if legend is not None:
-            with contextlib.suppress(Exception):
-                legend.scene().removeItem(legend)
-            self._plot.legend = None
         self._plot.getAxis("bottom").setTicks(None)
 
-    def _reset(self) -> None:
-        self._summary.setText(tr("No laps selected."))
+    def _show_nothing(self, text: str) -> None:
+        """No sector times to show: ``text`` says why, and nothing of a previous selection stays."""
+        self._summary.setText(text)
+        self._tiles.clear_values()
+        self._table.setSortingEnabled(False)
+        self._table.setRowCount(0)
+        self._table.hide()
         self._clear_plot()
+        self._chart_box.hide()
 
     def _refresh(self) -> None:
         ordered = [self._loaded[p] for p in self._requested if p in self._loaded]
         if not ordered:
-            # Nothing of this selection is here yet: the bars of the
-            # previous one must not stay under a "Loading" header.
-            self._clear_plot()
-            self._summary.setText(
-                selection_status_html(self._requested, self._loaded, self._failed)
-            )
+            # Nothing of this selection is here yet: the times of the
+            # previous one must not stay under a "Loading" line.
+            self._show_nothing(selection_status_html(self._requested, self._loaded, self._failed))
             return
         table = sector_table(ordered)
-        self._clear_plot()
         if table is None:
-            self._summary.setText(
+            self._show_nothing(
                 with_failures(
                     tr("Sectors unavailable (no usable distance/time data)."), self._failed
                 )
             )
             return
-        self._summary.setText(with_failures(sectors_summary_html(table), self._failed))
+        self._summary.setText(with_failures(sectors_notes_html(table), self._failed))
+        self._fill_tiles(table)
+        self._fill_table(table)
         self._draw(table)
 
-    def _draw(self, table: SectorTable) -> None:
-        """Grouped bars: each lap is a cluster of one bar per sector."""
+    def _fill_tiles(self, table: SectorTable) -> None:
+        tiles = sector_tiles(table)
+        n_sectors = table.times.shape[1]
+        while self._sector_tiles < n_sectors:
+            self._sector_tiles += 1
+            self._tiles.add_tile(
+                f"s{self._sector_tiles}", tr("Best S{n}").format(n=self._sector_tiles)
+            )
+        for number in range(1, self._sector_tiles + 1):
+            self._tiles.tile(f"s{number}").setVisible(number <= n_sectors)
+        for key, (value, note) in tiles.items():
+            self._tiles.tile(key).set_value(value, note)
+
+    def _fill_table(self, table: SectorTable) -> None:
+        """One row per lap and the theoretical best last; sorted by lap until a title is clicked."""
         n_laps, n_sectors = table.times.shape
-        self._plot.addLegend(offset=(8, 4), labelTextColor=TEXT_COLOR)
+        widget = self._table
+        widget.setSortingEnabled(False)
+        widget.clear()
+        widget.setRowCount(n_laps + 1)
+        widget.setColumnCount(n_sectors + 2)
+        widget.setHorizontalHeaderLabels(
+            [tr("Lap"), *(f"S{index + 1}" for index in range(n_sectors)), tr("Lap time")]
+        )
+        lap_times = table.lap_times_s
+        best_row = table.best_lap_row
+        best_lap = float(lap_times[best_row]) if best_row >= 0 else float("nan")
+        marks = [_marks(table.times[:, k], table.competing) for k in range(n_sectors)]
+        lap_marks = _marks(lap_times, table.competing)
+        for row in range(n_laps):
+            name = _Cell(f"L{table.numbers[row]} · {table.names[row]}", float(table.numbers[row]))
+            name.setData(Qt.ItemDataRole.DecorationRole, QColor(table.colours[row]))
+            name.setToolTip(table.names[row])
+            if not table.competing[row]:
+                name.setForeground(QColor(SECONDARY_TEXT_COLOR))
+                name.setToolTip(
+                    tr("{name}: not a flying lap, its sectors do not count for the best").format(
+                        name=table.names[row]
+                    )
+                )
+            widget.setItem(row, 0, name)
+            for k in range(n_sectors):
+                seconds = float(table.times[row, k])
+                widget.setItem(
+                    row,
+                    k + 1,
+                    _time_cell(
+                        _fmt_s(seconds),
+                        _delta_text(seconds - float(table.best[k]), marks[k][row]),
+                        marks[k][row],
+                        seconds,
+                    ),
+                )
+            total = float(lap_times[row])
+            widget.setItem(
+                row,
+                n_sectors + 1,
+                _time_cell(
+                    format_lap_time_s(total),
+                    _delta_text(total - best_lap, lap_marks[row]),
+                    lap_marks[row],
+                    total,
+                ),
+            )
+        # The last row, whatever the sort: the lap made of the best sectors.
+        last = n_laps
+        title = _Cell(tr("Theoretical best"), math.inf, pinned=True)
+        bold = QFont(widget.font())
+        bold.setBold(True)
+        title.setFont(bold)
+        title.setBackground(QColor(TILE_COLOR))
+        widget.setItem(last, 0, title)
+        for k in range(n_sectors):
+            best = float(table.best[k])
+            widget.setItem(
+                last,
+                k + 1,
+                _time_cell(format_finite(best, digits=3), "", _TOTAL, math.inf, pinned=True),
+            )
+        theoretical = table.theoretical_best_s
+        gap = theoretical - best_lap
+        widget.setItem(
+            last,
+            n_sectors + 1,
+            _time_cell(
+                format_lap_time_s(theoretical),
+                format_signed_delta_s(gap, fallback="") if gap < 0.0 else "",
+                _TOTAL,
+                math.inf,
+                pinned=True,
+            ),
+        )
+
+        header = widget.horizontalHeader()
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        for column in range(1, widget.columnCount()):
+            header.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
+        # In the order of the stint until a column title is clicked.
+        header.setSortIndicator(0, Qt.SortOrder.AscendingOrder)
+        widget.setSortingEnabled(True)
+        widget.show()
+        widget.resizeRowsToContents()
+        # As tall as its rows, no more: what is left is the chart's.
+        rows = sum(widget.rowHeight(row) for row in range(widget.rowCount()))
+        needed = header.sizeHint().height() + rows + 2 * widget.frameWidth()
+        widget.setMaximumHeight(needed)
+        widget.setMinimumHeight(min(needed, header.sizeHint().height() + 4 * widget.rowHeight(0)))
+
+    def _draw(self, table: SectorTable) -> None:
+        """Grouped bars: for each lap, what it lost to the best of each sector."""
+        self._clear_plot()
+        n_laps, n_sectors = table.times.shape
+        lost = table.lost_s
+        competing = np.asarray(table.competing, dtype=bool)
+        # One lap has nothing to be compared with, and without a flying lap
+        # there is no best to lose time to: no chart, rather than empty axes.
+        if n_laps < 2 or not np.isfinite(lost).any():
+            self._chart_box.hide()
+            return
+        rule = display_for(_LOST)
+        # The scale is that of the laps that count; a lap from the grid
+        # (seconds slower in its first sector) is cut off, not the others flattened.
+        counted = lost[competing] if competing.any() else lost
+        low, high = axis_range([(_LOST, counted)]) or (0.0, 1.0)
+
         bar_width = 0.8 / n_sectors
         x_lap = np.arange(n_laps, dtype=float)
+        labelled = n_laps * n_sectors <= _MAX_BAR_LABELS
         for index in range(n_sectors):
-            colour = _SECTOR_COLORS[index % len(_SECTOR_COLORS)]
+            colour = SECTOR_COLORS[index % len(SECTOR_COLORS)]
+            x = x_lap + (index - (n_sectors - 1) / 2.0) * bar_width
+            heights = rule.shown(np.nan_to_num(lost[:, index], nan=0.0))
+            # A lap that does not count is the ghost of a bar: an outline, barely filled.
+            outline = pg.mkPen(colour, width=1.5)
+            ghost = QColor(colour)
+            ghost.setAlpha(_GHOST_ALPHA)
             bars = pg.BarGraphItem(
-                x=x_lap + (index - (n_sectors - 1) / 2.0) * bar_width,
-                height=table.times[:, index],
+                x=x,
+                height=heights,
                 width=bar_width * 0.9,
-                brush=pg.mkBrush(colour),
-                pen=pg.mkPen(color="#202830", width=1),
+                brushes=[
+                    pg.mkBrush(colour) if counts else pg.mkBrush(ghost) for counts in competing
+                ],
+                pens=[pg.mkPen(BG_COLOR, width=1) if counts else outline for counts in competing],
             )
             self._plot.addItem(bars)
             self._dyn_items.append(bars)
-            # Legend proxy (BarGraphItem isn't picked up automatically).
-            sample = pg.PlotDataItem(pen=pg.mkPen(colour, width=6))
-            self._plot.legend.addItem(sample, f"S{index + 1}")
-            # Best-in-sector dashed reference line.
-            best = float(table.best[index])
-            if np.isfinite(best):
-                pen = QPen(pg.mkColor(colour))
-                pen.setStyle(Qt.PenStyle.DashLine)
-                pen.setCosmetic(True)
-                line = pg.InfiniteLine(pos=best, angle=0, pen=pen, movable=False)
-                self._plot.addItem(line)
-                self._dyn_items.append(line)
+            for row in range(n_laps):
+                # A bar the scale cuts off says how tall it is, however many bars there are.
+                if labelled or heights[row] > high:
+                    self._label_bar(
+                        float(x[row]), float(heights[row]), bool(competing[row]), (low, high)
+                    )
 
-        # Replace the numeric x-axis with the lap labels.
-        ticks = [(float(x), f"L{number}") for x, number in zip(x_lap, table.numbers, strict=True)]
+        # The laps under their clusters, as the table names them.
+        step = max(1, math.ceil(n_laps / _MAX_LAP_TICKS))
+        ticks = [
+            (float(x), f"L{number}")
+            for x, number in list(zip(x_lap, table.numbers, strict=True))[::step]
+        ]
         self._plot.getAxis("bottom").setTicks([ticks])
-        self._plot.getViewBox().autoRange()
+        # Centred, with room for a few laps more when there are only two or three.
+        spare = max(_MIN_LAP_SLOTS - n_laps, 0) / 2.0
+        self._plot.setXRange(-0.5 - spare, n_laps - 0.5 + spare, padding=0.02)
+        self._plot.setYRange(low, high, padding=0)
+        self._legend.setText(self._legend_html(n_sectors, hollow=not competing.all()))
+        self._chart_box.show()
+
+    def _label_bar(self, x: float, value: float, counts: bool, limits: tuple[float, float]) -> None:
+        """Write on a bar what it stands for: the best, or the time lost."""
+        low, high = limits
+        if counts and value == 0.0:
+            text, colour = tr("best"), BEST_TIME_COLOR
+        else:
+            text = format_signed_delta_s(value)
+            colour = TEXT_COLOR if counts else SECONDARY_TEXT_COLOR
+        # Over the bar; under the top of the chart when the bar reaches it,
+        # on a ground of its own (the bar behind it may be narrower than the text).
+        at = min(max(value, low), high)
+        inside = at > low + 0.85 * (high - low)
+        ground = QColor(PANEL_COLOR)
+        ground.setAlpha(_LABEL_GROUND_ALPHA if inside else 0)
+        label = pg.TextItem(
+            text, color=colour, anchor=(0.5, 0.0 if inside else 1.0), fill=pg.mkBrush(ground)
+        )
+        font = label.textItem.font()
+        font.setPointSizeF(max(font.pointSizeF() * 0.9, 7.0))
+        label.setFont(font)
+        label.setPos(x, at)
+        self._plot.addItem(label, ignoreBounds=True)
+        self._dyn_items.append(label)
+
+    @staticmethod
+    def _legend_html(n_sectors: int, *, hollow: bool) -> str:
+        entries = [
+            swatch_html(SECTOR_COLORS[index % len(SECTOR_COLORS)], f"S{index + 1}")
+            for index in range(n_sectors)
+        ]
+        if hollow:
+            entries.append(tr("outline: a lap that does not count for the best"))
+        return " &nbsp;&nbsp; ".join(entries)
 
 
-__all__ = ["SectorTable", "SectorsTab", "sector_table", "sectors_summary_html", "stint_view"]
+def _delta_text(delta_s: float, mark: str) -> str:
+    """The difference to the best of the column; nothing on the best itself."""
+    if mark == _BEST or not math.isfinite(delta_s):
+        return ""
+    return format_signed_delta_s(delta_s)
+
+
+__all__ = [
+    "SectorTable",
+    "SectorsTab",
+    "sector_table",
+    "sector_tiles",
+    "sectors_notes_html",
+    "stint_view",
+]
