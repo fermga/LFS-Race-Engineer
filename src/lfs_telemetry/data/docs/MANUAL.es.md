@@ -358,27 +358,38 @@ que no cuenta; una vuelta parcial no se muestra.
 Cómo cambian el coche y el ritmo vuelta a vuelta. Selecciona las vueltas
 de una tanda.
 
-El resumen de arriba da el número de vueltas, el coche y el circuito, la
-mejor vuelta y la media, la mejor vuelta teórica y la diferencia con
-ella, cuánto se pierde de una vuelta a la siguiente, el combustible
-gastado en total y por vuelta con las vueltas que duraría, la
-aceleración máxima, la velocidad punta, las paradas en boxes, el cambio
-de temperatura de los neumáticos entre la primera vuelta y la última, y
-el índice de agarre.
+Los recuadros de arriba dan el número de vueltas con el coche y el
+circuito, la mejor vuelta y la media, lo regulares que han sido (la
+desviación típica de las vueltas que entran en la media), la mejor vuelta
+teórica y la diferencia con ella, cuánto se pierde o se gana de una
+vuelta a la siguiente, el combustible gastado por vuelta y las vueltas
+que quedan en el depósito (en ámbar por debajo de dos vueltas y en rojo
+por debajo de una), la velocidad punta y las aceleraciones máximas.
+Debajo, una línea nombra las vueltas que no entran en las medias y las
+que tienen parada en boxes.
 
-Siguen siete gráficas, con el número de vuelta en el eje inferior:
+Siguen ocho gráficas, con un punto por vuelta y el número de vuelta en el
+eje inferior:
 
-1. **Tiempos por vuelta**: una barra por vuelta y la media como línea a
-   trazos. Las vueltas con parada en boxes van señaladas.
-2. **Combustible**: porcentaje del depósito gastado en cada vuelta y el
-   que queda al terminarla.
-3. **Temperatura de neumáticos al final de la vuelta**: una línea por rueda.
-4. **Carga vertical máxima (suspensión)**: la carga más alta de cada
+1. **Tiempos por vuelta**: puntos unidos por una línea, en un eje
+   ajustado a los tiempos, con la mejor vuelta como línea a trazos. Una
+   vuelta que no entra en las medias va hueca; si se sale del eje, es una
+   flecha en su borde con su tiempo.
+2. **Combustible restante al final de la vuelta**: porcentaje del
+   depósito.
+3. **Combustible gastado por vuelta**: porcentaje del depósito, en su
+   propia escala.
+4. **Temperatura de neumáticos al final de la vuelta**: una línea por rueda.
+5. **Carga vertical máxima (suspensión)**: la carga más alta de cada
    rueda.
-5. **Uso de fricción p95 (saturación del círculo)**: cuánto se acercó
-   cada neumático a su límite.
-6. **Índice de agarre (por rueda)**.
-7. **Trabajo de amortiguadores — velocidad RMS del vástago**.
+6. **Uso de fricción p95 (saturación del círculo)**: cuánto se acercó
+   cada neumático a su límite; la línea a trazos es el límite.
+7. **Índice de agarre (por rueda)**.
+8. **Trabajo de amortiguadores — velocidad RMS del vástago**.
+
+Los colores de las cuatro ruedas están en la línea que hay sobre las
+gráficas (**Ruedas**), que no se mueve al desplazarlas. Una gráfica para
+la que las vueltas no tienen datos no se muestra.
 
 Las vueltas se muestran en el orden en que se dieron. Los archivos de
 sesión, las vueltas parciales y las que empezaron en la parrilla no

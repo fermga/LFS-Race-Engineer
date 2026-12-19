@@ -333,23 +333,34 @@ the grid is shown and named as not counted; a partial lap is not shown.
 
 How the car and the pace change lap after lap. Select the laps of a run.
 
-The summary at the top gives the number of laps, car and track, the best
-and the mean lap, the theoretical best and its gap, how much slower each
-lap is than the one before, fuel used in total and per lap with the laps
-it would last, peak acceleration, top speed, pit stops, the change of
-tyre temperature between the first and the last lap, and the grip index.
+The tiles at the top give the number of laps with the car and the track,
+the best and the mean lap, how regular the laps were (the standard
+deviation of the laps averaged), the theoretical best and its gap, how
+much slower or quicker each lap is than the one before, the fuel used
+per lap and the laps the tank still holds (in amber under two laps, in
+red under one), the top speed and the peak accelerations. Under them, a
+line names the laps that are not part of the averages and the laps with
+a pit stop.
 
-Seven charts follow, with the lap number along the bottom:
+Eight charts follow, one point per lap, with the lap number along the
+bottom:
 
-1. **Lap times**: one bar per lap and the mean as a dashed line. Laps
-   with a pit stop are marked.
-2. **Fuel**: per cent of the tank used in each lap and left at its end.
-3. **Tyre temp end-of-lap**: one line per wheel.
-4. **Peak vertical load (suspension)**: the highest load on each wheel.
-5. **Friction use p95 (circle saturation)**: how close each tyre came to
-   its limit.
-6. **Grip index (per wheel)**.
-7. **Damper work — RMS shaft speed**.
+1. **Lap times**: points joined by a line on an axis fitted to the
+   times, with the best lap as a dashed line. A lap that is not in the
+   averages is hollow; if it is off the axis, it is an arrow at its edge
+   with its time.
+2. **Fuel left at the end of the lap**: per cent of the tank.
+3. **Fuel used per lap**: per cent of the tank, on a scale of its own.
+4. **Tyre temp end-of-lap**: one line per wheel.
+5. **Peak vertical load (suspension)**: the highest load on each wheel.
+6. **Friction use p95 (circle saturation)**: how close each tyre came to
+   its limit; the dashed line is the limit.
+7. **Grip index (per wheel)**.
+8. **Damper work — RMS shaft speed**.
+
+The colours of the four wheels are in the line above the charts
+(**Wheels**), which stays in place while the charts scroll. A chart the
+laps have no data for is not shown.
 
 Laps are shown in the order they were driven. Session files, partial
 laps and laps started on the grid are not part of the averages.

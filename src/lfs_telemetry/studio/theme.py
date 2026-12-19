@@ -58,6 +58,25 @@ PROXIMITY_WHITE = QColor(230, 230, 230)  # within white band
 PROXIMITY_FAR = QColor(140, 140, 140)  # outside detection ring
 COMPARE_OUTLINE_COLOR = "#ffffff"  # damper-histogram compare lap
 
+# Text that explains a number (the caption of a tile, the title of an axis,
+# a note): dimmer than TEXT_COLOR, and still read without effort on a panel,
+# which MUTED_COLOR is not.
+SECONDARY_TEXT_COLOR = "#9aa4b0"
+# KPI tiles (widgets/_tiles.py): the face of a tile, and the colour of its
+# value for each level a caller can give it.
+TILE_COLOR = "#1c232c"
+KPI_LEVEL_COLORS: dict[str, str] = {
+    "good": "#3fbf5a",
+    "warn": "#e0a030",
+    "bad": "#e0433a",
+}
+# The best time of a set: of a column of sector times, of the laps of a stint.
+BEST_TIME_COLOR = "#7ed957"
+# Stint tab: a lap with a pit stop, the line that joins the laps, the fuel.
+PIT_COLOR = "#ff5d6c"
+LAP_LINE_COLOR = "#8792a0"
+FUEL_COLOR = "#ffa040"
+
 
 def trace_color(index: int) -> str:
     """Return the trace color at ``index`` modulo the palette."""
