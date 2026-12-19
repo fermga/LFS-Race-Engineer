@@ -315,19 +315,28 @@ split between bump and rebound.
 
 ## 7. The Sectors tab
 
-Sector times of the selected laps.
+Where the time is, sector by sector, for the selected laps.
 
-- The line at the top says how many laps and sectors there are, where
-  the sectors come from (**InSim splits** when LFS reported them, three
-  equal parts of the lap otherwise) and the theoretical best: the sum of
-  the best time in each sector.
-- Below, the time of each lap in each sector, the best of each sector in
-  bold.
-- The chart has one group of bars per lap and one colour per sector. A
-  dashed line marks the best time of each sector.
+- The tiles at the top give the **Best lap**, the **Theoretical best**
+  (the sum of the best time in each sector), the **Time to find** (the
+  difference between the two) and the best time of each sector with the
+  lap that set it.
+- The line under them says how many sectors there are and where they
+  come from (**InSim splits** when LFS reported them, three equal parts
+  of the lap otherwise), and which laps do not count for the best
+  sectors.
+- The table has one row per lap, one column per sector and one for the
+  **Lap time**. Each cell shows the time and, beside it, the difference
+  to the best of its column. The best of each column is in green and the
+  worst is lightly marked; the last row is the theoretical best. Click a
+  column title to sort by it.
+- The chart shows the time each lap lost to the best of each sector, in
+  seconds: one group of bars per lap and one colour per sector, all on
+  one scale.
 
 Only complete flying laps compete for the best sectors. A lap started on
-the grid is shown and named as not counted; a partial lap is not shown.
+the grid is shown dimmed, its bars as outlines, and named as not counted;
+a partial lap is not shown.
 
 ## 8. The Stint tab
 

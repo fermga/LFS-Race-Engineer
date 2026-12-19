@@ -338,20 +338,29 @@ amortiguadores el reparto entre compresión y extensión.
 
 ## 7. La pestaña Sectores
 
-Tiempos por sector de las vueltas seleccionadas.
+Dónde está el tiempo, sector a sector, en las vueltas seleccionadas.
 
-- La línea de arriba dice cuántas vueltas y sectores hay, de dónde salen
-  los sectores (**Parciales de InSim** cuando LFS los ha dado; si no, tres
-  partes iguales de la vuelta) y la mejor vuelta teórica: la suma del
-  mejor tiempo de cada sector.
-- Debajo, el tiempo de cada vuelta en cada sector, con el mejor de cada
-  sector en negrita.
-- La gráfica tiene un grupo de barras por vuelta y un color por sector.
-  Una línea a trazos señala el mejor tiempo de cada sector.
+- Los recuadros de arriba dan la **Mejor vuelta**, la **Mejor teórica**
+  (la suma del mejor tiempo de cada sector), el **Tiempo por ganar** (la
+  diferencia entre las dos) y el mejor tiempo de cada sector con la
+  vuelta que lo marcó.
+- La línea que hay debajo dice cuántos sectores hay y de dónde salen
+  (**Parciales de InSim** cuando LFS los ha dado; si no, tres partes
+  iguales de la vuelta), y qué vueltas no cuentan para los mejores
+  sectores.
+- La tabla tiene una fila por vuelta, una columna por sector y otra con
+  el **Tiempo de vuelta**. Cada celda muestra el tiempo y, a su lado, la
+  diferencia con el mejor de su columna. El mejor de cada columna va en
+  verde y el peor, marcado levemente; la última fila es la mejor vuelta
+  teórica. Haz clic en el título de una columna para ordenar por ella.
+- La gráfica muestra el tiempo que cada vuelta perdió frente al mejor de
+  cada sector, en segundos: un grupo de barras por vuelta y un color por
+  sector, todos en la misma escala.
 
 Solo las vueltas lanzadas completas compiten por los mejores sectores.
-Una vuelta que empezó en la parrilla se muestra, con la indicación de
-que no cuenta; una vuelta parcial no se muestra.
+Una vuelta que empezó en la parrilla se muestra atenuada, con sus barras
+en contorno y la indicación de que no cuenta; una vuelta parcial no se
+muestra.
 
 ## 8. La pestaña Stint
 

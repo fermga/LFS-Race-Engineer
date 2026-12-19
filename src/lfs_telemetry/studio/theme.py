@@ -76,6 +76,17 @@ BEST_TIME_COLOR = "#7ed957"
 PIT_COLOR = "#ff5d6c"
 LAP_LINE_COLOR = "#8792a0"
 FUEL_COLOR = "#ffa040"
+# Sectors tab: one colour per sector (cycled beyond six) and, lightly, the
+# worst time of a column.
+SECTOR_COLORS: tuple[str, ...] = (
+    "#4ea3ff",
+    "#ffa040",
+    "#7ed957",
+    "#ff5d6c",
+    "#c58bff",
+    "#ffe066",
+)
+WORST_TIME_COLOR = "#e8998d"
 
 
 def trace_color(index: int) -> str:

@@ -29,7 +29,7 @@ from lfs_telemetry.studio.widgets.stint_tab import StintTab, failed_laps_html
 from lfs_telemetry.studio.workspace_state import WorkspaceState
 from lfs_telemetry.telemetry.car_calibration import CarSpec
 from lfs_telemetry.telemetry.lap import LapTelemetry
-from tests.studio._tab_fixtures import analysis_lap, bars_of
+from tests.studio._tab_fixtures import analysis_lap
 from tests.studio._workbook_fixtures import FakeLoader, dispose
 
 A = Path("a.csv")
@@ -118,13 +118,16 @@ def test_the_laps_that_arrived_are_shown_with_the_failure_under_them(tabs, good_
     line = _failed("broken <1>.csv", "no data & no header")
     assert "&lt;1&gt;" in line and "&amp;" in line, "names and messages are escaped"
     # The Stint tab has no note of its own for one flying lap: the failure
-    # is the whole line. The Sectors tab has its header first.
+    # is the whole line. The Sectors tab says where its sectors come from first.
     assert stint._summary.text() == line and not stint._summary.isHidden()
     assert sectors._summary.text().endswith("<br/>" + line)
+    assert sectors._summary.text().startswith(
+        tr("{secs} sectors ({src})").format(secs=3, src=tr("InSim splits"))
+    )
     assert stint._tiles.tile("laps").value_text() == "1"
     assert stint._tiles.tile("laps").note_text() == "XFG · XX1"
-    assert "L1  ·  " in sectors._summary.text()
-    assert _lap_time_points(stint) == 1 and bars_of(sectors._plot)
+    assert sectors._table.item(0, 0).text() == "L1 · good"
+    assert _lap_time_points(stint) == 1 and sectors._table.rowCount() == 2
 
 
 def test_a_failure_of_a_lap_that_is_not_selected_is_ignored(tabs):
