@@ -2,16 +2,11 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import (
-    QColor,
-    QFont,
-    QPainter,
-    QPen,
-)
+from PySide6.QtGui import QPainter
 
 from ...i18n import tr, tr_noop
-from .._format import NO_VALUE, format_gap_meters, format_gap_seconds, format_position
+from ...theme import OVERLAY_TEXT
+from .._format import format_gap_meters, format_gap_seconds, format_position
 from ..live_data_source import LiveDataSource
 from ._base import (
     _LiveModuleWindow,
@@ -19,6 +14,8 @@ from ._base import (
 
 
 class _GapWindow(_LiveModuleWindow):
+    """The gap in seconds, big; whose car it is and the metres, small above it."""
+
     DIRECTION = "ahead"
     LABEL = tr_noop("AHEAD")
 
@@ -30,7 +27,7 @@ class _GapWindow(_LiveModuleWindow):
     ) -> None:
         super().__init__(
             source,
-            size=(200, 90),
+            size=(190, 84),
             title=f"LFS Live - gap {self.DIRECTION}",
             opacity=opacity,
         )
@@ -43,38 +40,20 @@ class _GapWindow(_LiveModuleWindow):
         return (
             f"{tr(self.LABEL)}  {rival}" if rival else tr(self.LABEL),
             format_gap_seconds(gap_s),
-            format_gap_meters(traffic.get(f"{self.DIRECTION}_gap_m"), fallback=NO_VALUE),
+            format_gap_meters(traffic.get(f"{self.DIRECTION}_gap_m"), fallback=""),
             gap_s is not None,
         )
 
     def _paint_content(self, p: QPainter, view: tuple[str, str, str, bool]) -> None:
-        head, seconds, metres, has_car = view
-        p.setPen(QPen(QColor(150, 150, 160)))
-        p.setFont(self._font(11, QFont.Weight.Normal))
-        p.drawText(
-            QRectF(8, 4, self.width() - 16, self.height() * 0.28),
-            int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
-            head,
-        )
-        p.setPen(QPen(QColor(235, 235, 245) if has_car else QColor(180, 180, 190)))
-        p.setFont(
-            QFont(
-                "Consolas",
-                self._scale_pt(22),
-                QFont.Weight.Bold,
-            )
-        )
-        p.drawText(
-            QRectF(8, self.height() * 0.25, self.width() - 16, self.height() * 0.45),
-            int(Qt.AlignmentFlag.AlignCenter),
-            seconds,
-        )
-        p.setPen(QPen(QColor(180, 180, 190)))
-        p.setFont(QFont("Consolas", self._scale_pt(10)))
-        p.drawText(
-            QRectF(8, self.height() * 0.70, self.width() - 16, self.height() * 0.30),
-            int(Qt.AlignmentFlag.AlignCenter),
-            metres,
+        head, seconds, metres, _has_car = view
+        self._paint_value_card(
+            p,
+            caption=head,
+            value=seconds,
+            unit="s",
+            template="88.8",
+            colour=OVERLAY_TEXT,
+            note=metres,
         )
 
 

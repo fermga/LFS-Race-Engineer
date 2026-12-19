@@ -8,12 +8,27 @@ layout they want.
 All windows share :class:`_LiveModuleWindow`, which provides:
 * frameless / always-on-top / translucent chrome that never takes the
   keyboard focus from the game
-* configurable opacity
+* a card whose opacity the user sets: the background fades, the numbers
+  do not (they get a dark edge instead, so that they still read over a
+  bright sky)
 * drag-anywhere-to-move (left-click anywhere on the window body)
-* drag-bottom-right-corner-to-resize (within ``MIN_W/MIN_H``..)
+* drag-bottom-right-corner-to-resize (down to a share of the size the
+  module was designed for)
 * a *locked* state in which the window ignores the mouse altogether and
   clicks reach whatever is underneath (the game)
-* automatic font/element scaling driven by current widget dimensions
+* a place of its own on the screen the first time it is shown
+  (:mod:`._layout`); from then on the place the user gave it
+
+One look for the fifteen of them
+--------------------------------
+Every module is designed at its default size and drawn at one scale,
+:meth:`_LiveModuleWindow._unit` (1 at the default size): fonts, paddings
+and marks all go by it, so a window dragged larger or smaller is the
+same picture, with nothing clipped and nothing lost in empty space. The
+type scale is :data:`CAPTION_PT`, :data:`NOTE_PT` and one value size per
+kind of module, in one family (:data:`FONT_FAMILY`, whose digits all
+have the same width: a value that changes does not move sideways). The
+colours come from :mod:`...theme`, where each has one meaning.
 
 A module is written in two halves: :meth:`_LiveModuleWindow._build_view`
 turns the snapshot into the values it shows (texts already formatted by
@@ -23,8 +38,10 @@ has no painter in it, so what a module shows can be tested as data.
 
 While the source has no live data (no capture, or one that stopped or
 paused) every module is in its *no data* state: the snapshot is empty,
-so every value is a dash, and the whole window is drawn dimmed with a
-"NO DATA" caption. Nothing a previous moment left behind stays on show.
+so every value is a dash, and what the window draws is dimmed under a
+"NO DATA" label. Nothing a previous moment left behind stays on show,
+and it cannot be taken for a real zero (a car standing in the pits at
+0 km/h is data, and is drawn at full strength).
 
 A module only follows the snapshots while it is on screen: showing it
 registers it as a viewer of the source (which is what keeps the file
@@ -36,8 +53,9 @@ screen (the snapshot's ``ts`` is in no view, so it never counts). Each
 change of the picture also bumps :attr:`_LiveModuleWindow.content_revision`,
 which is how the VR mirror knows when a module has to be uploaded again.
 
-Painting helpers (``_scale_pt``, ``_paint_card``) keep every module
-visually consistent regardless of size.
+Painting helpers (``_font``, ``_paint_card``, ``_draw_text``,
+``_draw_value``, ``_paint_value_card``) keep every module visually
+consistent regardless of size.
 """
 
 from __future__ import annotations
@@ -51,6 +69,8 @@ from PySide6.QtCore import QPoint, QRectF, QSettings, Qt
 from PySide6.QtGui import (
     QColor,
     QFont,
+    QFontMetricsF,
+    QGuiApplication,
     QImage,
     QMouseEvent,
     QPainter,
@@ -62,6 +82,15 @@ from ....lfs_paths import settings as app_settings
 from ....lfs_paths import settings_bool, settings_float
 from ...i18n import tr
 from ...theme import (
+    OVERLAY_ABSENT,
+    OVERLAY_BAD,
+    OVERLAY_BORDER,
+    OVERLAY_CAPTION,
+    OVERLAY_CARD,
+    OVERLAY_CAUTION,
+    OVERLAY_INK,
+    OVERLAY_INSET,
+    OVERLAY_TEXT,
     PROXIMITY_FAR,
     PROXIMITY_RED,
     PROXIMITY_WHITE,
@@ -73,6 +102,7 @@ from .._format import (
     NO_VALUE,
 )
 from ..live_data_source import LiveDataSource
+from ._layout import first_geometry
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -87,23 +117,58 @@ RESIZE_GRIP_PX = 14
 #: Settings key of the lock shared by every overlay window.
 KEY_LOCKED = "overlay/locked"
 
-#: Opacity of everything a module paints while there is no live data.
-STALE_OPACITY = 0.45
+#: A module cannot be dragged smaller than this share of its default size:
+#: below it the captions can no longer be read.
+MIN_SCALE = 0.6
 
+#: Opacity of what a module draws on its card while there is no live data.
+STALE_OPACITY = 0.3
 
-#: Colour of a plain value and of the two warning levels of ``_format``.
-VALUE_COLOR = QColor(220, 220, 230)
-LOW_COLOR = QColor(255, 220, 60)
-CRITICAL_COLOR = QColor(255, 80, 80)
+#: Opacity of the card in the picture that goes to VR, where the opacity
+#: chosen for the desktop does not apply.
+EXPORT_CARD_OPACITY = 0.9
+#: Below this opacity of the card the texts are drawn with a dark edge.
+EDGED_TEXT_BELOW = 0.75
+
+#: The one family of the overlay. Its digits are all as wide as each other.
+FONT_FAMILY = "Segoe UI"
+#: The type scale, in points at the default size of a module: captions
+#: (always upper case) and the marks of a scale; units and second values;
+#: the value of a window that shows one value.
+CAPTION_PT = 8.5
+NOTE_PT = 10.0
+VALUE_PT = 30.0
+#: The value of a window that shows it over a bar.
+BAR_VALUE_PT = 23.0
+#: Distance from the edge of the card to what is drawn on it, at the
+#: default size, and the corner radius of the card.
+PAD = 10.0
+CARD_RADIUS = 10.0
+
+# Where the dark edge of a text is drawn: all round it.
+_EDGE_OFFSETS = (
+    (-1.0, 0.0),
+    (1.0, 0.0),
+    (0.0, -1.0),
+    (0.0, 1.0),
+    (-0.7, -0.7),
+    (0.7, -0.7),
+    (-0.7, 0.7),
+    (0.7, 0.7),
+)
+
+_LEFT_MIDDLE = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+_RIGHT_MIDDLE = int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+_CENTRE = int(Qt.AlignmentFlag.AlignCenter)
 
 
 def level_color(level: str | None) -> QColor:
     """Colour of a value for a ``_format`` warning level (``None`` = plain)."""
     if level == LEVEL_CRITICAL:
-        return QColor(CRITICAL_COLOR)
+        return QColor(OVERLAY_BAD)
     if level == LEVEL_LOW:
-        return QColor(LOW_COLOR)
-    return QColor(VALUE_COLOR)
+        return QColor(OVERLAY_CAUTION)
+    return QColor(OVERLAY_TEXT)
 
 
 def proximity_color(distance_m: float, *, red_m: float, yellow_m: float, white_m: float) -> QColor:
@@ -153,6 +218,10 @@ class _LiveModuleWindow(QWidget):
         self._resizing = False
         self._size_at_press = (0, 0)
         self._default_size = size
+        # Opacity of the card (the texts stay solid), and whether the
+        # picture being painted is the one for VR.
+        self._opacity = max(0.1, min(1.0, float(opacity)))
+        self._exporting = False
         self._fullscreen_compat = self._load_fullscreen_compat()
         self._locked = settings_bool(self._settings().value(KEY_LOCKED), False)
         # True while the window is re-created for new flags: it leaves
@@ -165,13 +234,12 @@ class _LiveModuleWindow(QWidget):
         # Without tracking, move events only arrive with a button down
         # and the resize cursor over the corner never showed.
         self.setMouseTracking(True)
-        self.setMinimumSize(MIN_W, MIN_H)
+        self.setMinimumSize(*self._minimum_size())
         self.resize(*size)
         self.setWindowTitle(title)
 
         # Restore previously-saved geometry + opacity (per module id).
-        restored_opacity = self._load_opacity(opacity)
-        self.setWindowOpacity(restored_opacity)
+        self._opacity = self._load_opacity(self._opacity)
         self._restore_geometry()
 
         source.snapshot_changed.connect(self._on_snapshot)
@@ -219,18 +287,30 @@ class _LiveModuleWindow(QWidget):
     def _save_opacity(self) -> None:
         if not self.MODULE_ID:
             return
-        self._settings().setValue(
-            self._settings_key("opacity"),
-            self.windowOpacity(),
-        )
+        self._settings().setValue(self._settings_key("opacity"), self._opacity)
+
+    def _minimum_size(self) -> tuple[int, int]:
+        """The smallest size the user can give the window."""
+        width, height = self._default_size
+        return (max(MIN_W, round(width * MIN_SCALE)), max(MIN_H, round(height * MIN_SCALE)))
 
     def _restore_geometry(self) -> None:
         if not self.MODULE_ID:
             return
         geo = self._settings().value(self._settings_key("geometry"))
         if geo is not None:
+            # The place and size the user left it with: never moved.
             with contextlib.suppress(TypeError, ValueError):
                 self.restoreGeometry(geo)
+            return
+        # Never on screen before: its own place around the edges, not the
+        # corner the window system gives every new window.
+        screen = QGuiApplication.primaryScreen()
+        if screen is not None:
+            place = first_geometry(
+                self.MODULE_ID, (self.width(), self.height()), screen.availableGeometry()
+            )
+            self.move(place.topLeft())
 
     def _save_geometry(self) -> None:
         if not self.MODULE_ID:
@@ -243,11 +323,13 @@ class _LiveModuleWindow(QWidget):
     # ----- API ---------------------------------------------------------
 
     def set_opacity_pct(self, pct: int) -> None:
-        self.setWindowOpacity(max(0.1, min(1.0, pct / 100.0)))
+        """How solid the card is, in per cent. The values drawn on it stay solid."""
+        self._opacity = max(0.1, min(1.0, pct / 100.0))
         self._save_opacity()
+        self._invalidate()
 
     def current_opacity_pct(self) -> int:
-        return round(self.windowOpacity() * 100)
+        return round(self._opacity * 100)
 
     def reset_size(self) -> None:
         """Back to the size the module was designed for (and remember it)."""
@@ -306,8 +388,8 @@ class _LiveModuleWindow(QWidget):
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
         if self._resizing and event.buttons() & Qt.MouseButton.LeftButton:
             local = event.position().toPoint()
-            new_w = max(MIN_W, local.x())
-            new_h = max(MIN_H, local.y())
+            new_w = max(self.minimumWidth(), local.x())
+            new_h = max(self.minimumHeight(), local.y())
             self.resize(new_w, new_h)
             event.accept()
         elif self._drag_offset is not None and event.buttons() & Qt.MouseButton.LeftButton:
@@ -466,25 +548,41 @@ class _LiveModuleWindow(QWidget):
         p = QPainter(self)
         try:
             p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-            if stale:
-                p.setOpacity(STALE_OPACITY)
+            p.setRenderHint(QPainter.RenderHint.TextAntialiasing, True)
             self._paint_card(p)
+            if stale:
+                # The card stays: over a bright sky a card that faded with
+                # its content left the "NO DATA" label unreadable.
+                p.setOpacity(STALE_OPACITY)
             self._paint_content(p, view)
             if stale:
+                p.setOpacity(1.0)
                 self._paint_no_data(p)
         finally:
             p.end()
 
     def _paint_no_data(self, p: QPainter) -> None:
-        """Caption of the "no data" state, over the dimmed content."""
-        p.setOpacity(1.0)
-        p.setPen(QPen(QColor(200, 200, 210)))
-        p.setFont(QFont("Segoe UI", max(6, min(10, self.height() // 9)), QFont.Weight.DemiBold))
-        p.drawText(
-            QRectF(0, self.height() * 0.72, self.width(), self.height() * 0.26),
-            int(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom),
-            tr("NO DATA"),
-        )
+        """The label of the "no data" state, over the dimmed content.
+
+        The same in every module, whatever its size: a pill in the middle
+        of the window.
+        """
+        font = QFont(FONT_FAMILY)
+        font.setPointSizeF(max(6.5, min(11.0, self._scale_pt(CAPTION_PT + 0.5))))
+        font.setWeight(QFont.Weight.DemiBold)
+        metrics = QFontMetricsF(font)
+        text = tr("NO DATA")
+        height = metrics.height() * 1.45
+        width = min(self.width() - 4.0, metrics.horizontalAdvance(text) + height)
+        pill = QRectF((self.width() - width) / 2.0, (self.height() - height) / 2.0, width, height)
+        back = QColor(OVERLAY_CARD)
+        back.setAlpha(240)
+        p.setPen(QPen(OVERLAY_BORDER, 1))
+        p.setBrush(back)
+        p.drawRoundedRect(pill, height / 2.0, height / 2.0)
+        p.setFont(font)
+        p.setPen(QPen(OVERLAY_TEXT))
+        p.drawText(pill, _CENTRE, text)
 
     def _pixel_step(self, full_scale: float) -> float:
         """About half a pixel, in the unit in which *full_scale* spans the
@@ -492,24 +590,223 @@ class _LiveModuleWindow(QWidget):
         not show, so they are not worth a repaint."""
         return full_scale / max(1.0, float(min(self.width(), self.height())))
 
+    # ----- The card -----------------------------------------------------
+
+    def _card_opacity(self) -> float:
+        """How solid the card is in the picture being painted."""
+        return EXPORT_CARD_OPACITY if self._exporting else self._opacity
+
+    def _surface(self, colour: QColor) -> QColor:
+        """*colour* for a surface of the card (the card itself, the track of
+        a bar, the face of a dial): as see-through as the user set the card."""
+        surface = QColor(colour)
+        surface.setAlphaF(colour.alphaF() * self._card_opacity())
+        return surface
+
+    def _inset(self) -> QColor:
+        """Fill of a bar track, a dial face or a light that is off."""
+        return self._surface(OVERLAY_INSET)
+
     def _paint_card(self, p: QPainter) -> None:
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(15, 15, 18, 230))
-        p.drawRoundedRect(self.rect(), 12, 12)
+        radius = max(5.0, min(24.0, self._px(CARD_RADIUS)))
+        p.setPen(QPen(OVERLAY_BORDER, 1))
+        p.setBrush(self._surface(OVERLAY_CARD))
+        p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
         if self._locked:
             return  # nothing to grab: no resize grip
-        p.setPen(QPen(QColor(120, 120, 130, 180), 1))
+        p.setPen(QPen(OVERLAY_BORDER, 1))
         x0 = self.width() - 4
         y0 = self.height() - 4
         for d in (3, 6, 9):
             p.drawLine(x0 - d, y0, x0, y0 - d)
 
-    def _scale_pt(self, base_pt: int, ref_dim: int = 160) -> int:
-        cur = min(self.width(), self.height())
-        return max(6, round(base_pt * cur / ref_dim))
+    # ----- Scale and type -------------------------------------------------
 
-    def _font(self, base_pt: int, weight=QFont.Weight.Bold, family: str = "Segoe UI") -> QFont:
-        return QFont(family, self._scale_pt(base_pt), weight)
+    def _unit(self) -> float:
+        """Scale of everything that is drawn: 1 at the default size.
+
+        The smaller of the two ratios, so that a window stretched in one
+        direction only keeps its proportions and gains room.
+        """
+        width, height = self._default_size
+        return min(self.width() / width, self.height() / height)
+
+    def _px(self, design_px: float) -> float:
+        """A length given at the default size, at the current one."""
+        return design_px * self._unit()
+
+    def _scale_pt(self, base_pt: float) -> float:
+        """A point size given at the default size, at the current one."""
+        return max(1.0, base_pt * self._unit())
+
+    def _font(self, base_pt: float, weight: QFont.Weight = QFont.Weight.Bold) -> QFont:
+        font = QFont(FONT_FAMILY)
+        font.setPointSizeF(self._scale_pt(base_pt))
+        font.setWeight(weight)
+        return font
+
+    def _caption_font(self) -> QFont:
+        return self._font(CAPTION_PT, QFont.Weight.DemiBold)
+
+    def _edged(self) -> bool:
+        """Do the texts need a dark edge (a card the user made see-through)?"""
+        return self._card_opacity() < EDGED_TEXT_BELOW
+
+    def _draw_text(
+        self, p: QPainter, rect: QRectF, flags: int, text: str, font: QFont, colour: QColor
+    ) -> None:
+        """*text* in *rect*; with a dark edge when the card is see-through."""
+        p.setFont(font)
+        if self._edged():
+            d = max(1.0, font.pointSizeF() / 14.0)
+            p.setPen(QPen(OVERLAY_INK))
+            for dx, dy in _EDGE_OFFSETS:
+                p.drawText(rect.translated(dx * d, dy * d), flags, text)
+        p.setPen(QPen(colour))
+        p.drawText(rect, flags, text)
+
+    def _draw_value(
+        self,
+        p: QPainter,
+        area: QRectF,
+        text: str,
+        *,
+        unit: str,
+        template: str,
+        colour: QColor,
+        base_pt: float,
+        unit_pt: float = NOTE_PT,
+    ) -> None:
+        """A value, the biggest thing of its window, with its unit small beside it.
+
+        The digits are set flush right in a box as wide as *template* (the
+        widest text the value takes), and box and unit are centred in
+        *area* together: when the value changes, or gains a digit, the
+        digits that stay do not move sideways.
+        """
+        absent = text == NO_VALUE
+        if absent:
+            unit = ""  # dashes have no unit
+        font = self._font(base_pt, QFont.Weight.Bold)
+        metrics = QFontMetricsF(font)
+        unit_font = self._font(unit_pt, QFont.Weight.DemiBold)
+        unit_metrics = QFontMetricsF(unit_font)
+        box_w = max(metrics.horizontalAdvance(template), metrics.horizontalAdvance(text))
+        gap = metrics.horizontalAdvance("0") * 0.22 if unit else 0.0
+        unit_w = unit_metrics.horizontalAdvance(unit) if unit else 0.0
+        left = area.center().x() - (box_w + gap + unit_w) / 2.0
+        line = QRectF(left, area.top(), box_w, area.height())
+        self._draw_text(
+            p,
+            line,
+            _CENTRE if absent else _RIGHT_MIDDLE,
+            text,
+            font,
+            OVERLAY_ABSENT if absent else colour,
+        )
+        if unit:
+            # On the baseline of the value.
+            baseline = area.center().y() + (metrics.ascent() - metrics.descent()) / 2.0
+            unit_rect = QRectF(
+                left + box_w + gap,
+                baseline - unit_metrics.ascent(),
+                unit_w + 2.0,
+                unit_metrics.height(),
+            )
+            self._draw_text(p, unit_rect, _LEFT_MIDDLE, unit, unit_font, OVERLAY_CAPTION)
+
+    def _caption_rect(self) -> QRectF:
+        """The row of the caption, along the top of the card."""
+        pad = self._px(PAD)
+        return QRectF(pad, self._px(5.0), self.width() - 2.0 * pad, self._px(16.0))
+
+    def _draw_caption(
+        self, p: QPainter, caption: str, note: str = "", note_colour: QColor | None = None
+    ) -> None:
+        """The caption of the window, top left, and a second value top right."""
+        row = self._caption_rect()
+        note_w = 0.0
+        if note:
+            font = self._font(NOTE_PT, QFont.Weight.Bold)
+            note_w = QFontMetricsF(font).horizontalAdvance(note) + self._px(6.0)
+            self._draw_text(p, row, _RIGHT_MIDDLE, note, font, note_colour or OVERLAY_CAPTION)
+        font = self._caption_font()
+        room = row.adjusted(0.0, 0.0, -note_w, 0.0)
+        shown = QFontMetricsF(font).elidedText(
+            caption, Qt.TextElideMode.ElideRight, max(0.0, room.width())
+        )
+        self._draw_text(p, room, _LEFT_MIDDLE, shown, font, OVERLAY_CAPTION)
+
+    def _paint_value_card(
+        self,
+        p: QPainter,
+        *,
+        caption: str,
+        value: str,
+        unit: str,
+        template: str,
+        colour: QColor,
+        note: str = "",
+        note_colour: QColor | None = None,
+    ) -> None:
+        """The picture of a window that shows one value under its caption."""
+        self._draw_caption(p, caption, note, note_colour)
+        top = self._caption_rect().bottom()
+        area = QRectF(0.0, top, self.width(), self.height() - top - self._px(5.0))
+        self._draw_value(
+            p, area, value, unit=unit, template=template, colour=colour, base_pt=VALUE_PT
+        )
+
+    # ----- A value over a bar ---------------------------------------------
+
+    def _bar_rect(self) -> QRectF:
+        """The track of the bar, along the bottom of the card."""
+        pad = self._px(PAD)
+        height = self._px(16.0)
+        return QRectF(
+            pad, self.height() - self._px(10.0) - height, self.width() - 2.0 * pad, height
+        )
+
+    def _paint_bar_window(
+        self,
+        p: QPainter,
+        *,
+        caption: str,
+        value: str,
+        unit: str,
+        template: str,
+        colour: QColor,
+        low: str,
+        high: str,
+    ) -> QRectF:
+        """What every window with a bar has in common; returns the track.
+
+        The caption top left, the value in the middle over the bar, the
+        empty track, and the two ends of its scale written over them.
+        The caller fills the track.
+        """
+        bar = self._bar_rect()
+        self._draw_caption(p, caption)
+        area = QRectF(0.0, self._px(3.0), self.width(), bar.top() - self._px(5.0))
+        self._draw_value(
+            p,
+            area,
+            value,
+            unit=unit,
+            template=template,
+            colour=colour,
+            base_pt=BAR_VALUE_PT,
+            unit_pt=NOTE_PT - 1.0,
+        )
+        marks = QRectF(bar.left(), bar.top() - self._px(15.0), bar.width(), self._px(14.0))
+        font = self._font(CAPTION_PT - 1.0, QFont.Weight.DemiBold)
+        self._draw_text(p, marks, _LEFT_MIDDLE, low, font, OVERLAY_CAPTION)
+        self._draw_text(p, marks, _RIGHT_MIDDLE, high, font, OVERLAY_CAPTION)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(self._inset())
+        radius = self._px(3.0)
+        p.drawRoundedRect(bar, radius, radius)
+        return bar
 
     # ----- Off-screen render (for VR / capture sinks) ------------------
 
@@ -525,7 +822,9 @@ class _LiveModuleWindow(QWidget):
         The background is fully transparent so alternate sinks (OpenVR /
         OpenXR overlay, screenshot tool) can composite it without depending
         on the on-screen window being mapped. Safe to call whether or not
-        the window is currently visible.
+        the window is currently visible. The card has the same opacity for
+        every module (:data:`EXPORT_CARD_OPACITY`), not the one set for the
+        desktop.
         """
         from PySide6.QtCore import QSize
 
@@ -544,7 +843,12 @@ class _LiveModuleWindow(QWidget):
         img = QImage(pw, ph, QImage.Format.Format_ARGB32_Premultiplied)
         img.setDevicePixelRatio(dpr)
         img.fill(0)  # fully transparent background
-        self.render(img)
+        # The opacity the user chose for the desktop does not apply there.
+        self._exporting = True
+        try:
+            self.render(img)
+        finally:
+            self._exporting = False
         return img
 
 
@@ -554,8 +858,14 @@ class _LiveModuleWindow(QWidget):
 
 
 class _LabeledValueWindow(_LiveModuleWindow):
+    """A caption, one big value with its unit, and room for a second value."""
+
     LABEL: str = ""
-    DEFAULT_SIZE: tuple[int, int] = (140, 80)
+    #: Unit written small beside the value ("" when the caption says it).
+    UNIT: str = ""
+    #: The widest text the value takes: the digits are laid out for it.
+    TEMPLATE: str = "888"
+    DEFAULT_SIZE: tuple[int, int] = (170, 84)
 
     def __init__(
         self,
@@ -574,10 +884,10 @@ class _LabeledValueWindow(_LiveModuleWindow):
         return NO_VALUE
 
     def _value_color(self) -> QColor:
-        return QColor(235, 235, 245)
+        return QColor(OVERLAY_TEXT)
 
     def _note_text(self) -> str:
-        """A short second value, shown small beside the label; empty for none."""
+        """A short second value, shown beside the caption; empty for none."""
         return ""
 
     def _build_view(self) -> tuple[str, int, str]:
@@ -585,35 +895,14 @@ class _LabeledValueWindow(_LiveModuleWindow):
 
     def _paint_content(self, p: QPainter, view: tuple[str, int, str]) -> None:
         text, rgba, note = view
-        p.setPen(QPen(QColor(150, 150, 160)))
-        p.setFont(self._font(11, QFont.Weight.Normal))
-        p.drawText(
-            QRectF(8, 4, self.width() - 16, self.height() * 0.30),
-            int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
-            tr(self.LABEL),
+        colour = QColor.fromRgba(rgba)
+        self._paint_value_card(
+            p,
+            caption=tr(self.LABEL),
+            value=text,
+            unit=self.UNIT,
+            template=self.TEMPLATE,
+            colour=colour,
+            note=note,
+            note_colour=colour,
         )
-        p.setPen(QPen(QColor.fromRgba(rgba)))
-        if note:
-            p.setFont(self._font(11, QFont.Weight.Bold))
-            p.drawText(
-                QRectF(8, 4, self.width() - 16, self.height() * 0.30),
-                int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
-                note,
-            )
-        p.setFont(
-            QFont(
-                "Consolas",
-                self._scale_pt(28),
-                QFont.Weight.Bold,
-            )
-        )
-        p.drawText(
-            QRectF(8, self.height() * 0.28, self.width() - 16, self.height() * 0.70),
-            int(Qt.AlignmentFlag.AlignCenter),
-            text,
-        )
-
-
-# ---------------------------------------------------------------------------
-# Atomic value modules
-# ---------------------------------------------------------------------------

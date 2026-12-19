@@ -150,9 +150,9 @@ def test_locking_keeps_the_data_on_screen(qapp):
         source.feed(real_snapshot())
         win.set_locked(True)
         assert source.is_running and not source.is_stale
-        assert win._value_text() == "27.3"
+        assert win._value_text() == "27"
         win.set_locked(False)
-        assert win._value_text() == "27.3"
+        assert win._value_text() == "27"
     finally:
         dispose(win)
 
@@ -383,12 +383,12 @@ def test_user_size_of_the_session_window_is_remembered(qapp):
 
 
 def test_compact_height_chosen_by_the_user_is_restored(make_tab):
-    """Creating the window forced the compact height (200) every time."""
+    """Creating the window forced the compact height every time."""
     tab = make_tab()
     tab._session_compact.setChecked(True)
     tab._checkboxes["session_info"].setChecked(True)
     win = tab._widgets["session_info"]
-    assert win.compact_mode() and win.height() == 200
+    assert win.compact_mode() and win.height() == lm.SessionInfoWindow._COMPACT_H
     _drag_corner(win, QPoint(360, 260))
     tab.shutdown()
 
@@ -457,7 +457,7 @@ def test_layout_changed_while_the_session_window_did_not_exist(make_tab):
     again._checkboxes["session_info"].setChecked(True)
     compact = again._widgets["session_info"]
     assert compact.compact_mode()
-    assert compact.height() == 200, "not the height of the leaderboard"
+    assert compact.height() == lm.SessionInfoWindow._COMPACT_H, "not the height of the leaderboard"
     _drag_corner(compact, QPoint(360, 150))
     again._checkboxes["session_info"].setChecked(False)
     again.shutdown()

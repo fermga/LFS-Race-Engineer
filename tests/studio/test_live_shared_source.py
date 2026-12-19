@@ -207,13 +207,13 @@ def test_hidden_module_ignores_snapshots_and_catches_up(qapp):
         assert win._snap == {}, "a hidden module does not follow the source"
 
         win.show()
-        assert win._value_text() == "27.3"
+        assert win._value_text() == "27"
 
         win.hide()
         source.feed(real_snapshot(view_speed_kmh=140.0))
-        assert win._value_text() == "27.3"
+        assert win._value_text() == "27"
         win.show()
-        assert win._value_text() == "140.0"
+        assert win._value_text() == "140"
     finally:
         dispose(win, keeper)
 
@@ -282,7 +282,7 @@ def test_reader_follows_the_runners_live_file(qapp, tmp_path):
         assert source._path == first
         _publish(first, 1)
         source._tick()
-        assert win._value_text() == "27.3"
+        assert win._value_text() == "27"
 
         runner.live_file = str(second)  # a new session, another folder
         _publish(second, 2)  # written before the reader notices

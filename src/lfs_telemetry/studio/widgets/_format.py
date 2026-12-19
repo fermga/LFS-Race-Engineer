@@ -7,10 +7,23 @@ the in-game UI (em-dash ``—`` or ``--:--.---`` for "no data", signed
 floats for deltas, etc.).
 
 The second half of the module is the vocabulary of the *live* views: the
-overlay modules and the race dashboard show the same snapshot, so gear,
-position, lap, speed, fuel, times and gaps are formatted here once and
-both call the same function. A live value that is not available is
-:data:`NO_VALUE` (or the dashed clock for times) in both.
+overlay modules and the race dashboard show the same snapshot, so every
+quantity has one function here and both call it. What they agree on:
+
+* speed in km/h without decimals; a difference of speed with its sign;
+* the delta to the best lap in seconds with two decimals and always a
+  sign, ``+0.35`` or ``−0.35`` (a real minus sign, as wide as the plus,
+  so the digits do not move when the sign changes);
+* a gap to another car with one decimal under ten seconds and none from
+  there on; in metres without decimals;
+* fuel as a percentage without decimals from 10 % up and with one below;
+  laps of fuel with one decimal;
+* engine speed in whole hundreds of rpm; acceleration in g, one decimal.
+
+The functions give the number without its unit: a view writes the unit
+small beside it (:func:`with_unit` for a line of text). A live value
+that is not available is :data:`NO_VALUE` (or the dashed clock for lap
+times) everywhere.
 
 Functions are tiny and side-effect free; importing the module is cheap
 and safe for all widget code paths.
@@ -31,12 +44,16 @@ __all__ = [
     "LEVEL_CRITICAL",
     "LEVEL_LOW",
     "LEVEL_OK",
+    "MINUS",
     "NO_VALUE",
+    "delta_gain",
     "format_clock_ms",
+    "format_delta_ms",
     "format_finite",
     "format_fuel_laps",
     "format_fuel_margin",
     "format_fuel_pct",
+    "format_g",
     "format_gap_meters",
     "format_gap_seconds",
     "format_gear",
@@ -45,12 +62,13 @@ __all__ = [
     "format_lap_time_s",
     "format_position",
     "format_rpm",
-    "format_signed_delta_ms",
     "format_signed_delta_s",
     "format_signed_finite",
+    "format_speed_delta_kmh",
     "format_speed_kmh",
     "fuel_laps_level",
     "fuel_pct_level",
+    "with_unit",
 ]
 
 
@@ -123,32 +141,6 @@ def format_signed_delta_s(s: float | None, fallback: str = EMDASH) -> str:
     if not _is_finite(s):
         return fallback
     return f"{float(s):+.3f}"
-
-
-def format_signed_delta_ms(ms: int | None, fallback: str = "--.---") -> str:
-    """Signed seconds-from-ms delta: ``+0.123`` / ``-1.456``."""
-    if ms is None:
-        return fallback
-    sign = "+" if ms >= 0 else "-"
-    abs_ms = abs(int(ms))
-    seconds, millis = divmod(abs_ms, 1000)
-    return f"{sign}{seconds:01d}.{millis:03d}"
-
-
-def format_gap_seconds(s: float | None, fallback: str = "--.---") -> str:
-    """Right-aligned seconds gap with ``s`` suffix: ``  1.23s``."""
-    if s is None:
-        return fallback
-    return f"{s:5.2f}s"
-
-
-def format_gap_meters(m: float | None, fallback: str = EMDASH) -> str:
-    """Meters below 1 km, km above. ``123.4 m`` / ``1.23 km``."""
-    if m is None:
-        return fallback
-    if abs(m) >= 1000.0:
-        return f"{m / 1000.0:.2f} km"
-    return f"{m:.1f} m"
 
 
 # ---------------------------------------------------------------------------
@@ -236,28 +228,115 @@ def format_lap_number(lap: object, fallback: str = NO_VALUE) -> str:
     return str(n)
 
 
+#: The minus sign of a live value: U+2212, as wide as "+" in the fonts of
+#: the overlay (the hyphen is narrower, and the digits would jump).
+MINUS = "\u2212"
+
+
+def _signed(value: float, digits: int) -> str:
+    """*value* with *digits* decimals and always a sign; zero is ``+0``."""
+    text = f"{value:+.{digits}f}"
+    if not text.startswith("-"):
+        return text
+    if float(text) == 0.0:  # -0.004 rounds to no difference at all
+        return "+" + text[1:]
+    return MINUS + text[1:]
+
+
+def with_unit(text: str, unit: str) -> str:
+    """*text* followed by its unit, for a line of text: ``183 km/h``, ``31%``.
+
+    A value that is not available stays the bare :data:`NO_VALUE`.
+    """
+    if text == NO_VALUE or not unit:
+        return text
+    return f"{text}{unit}" if unit == "%" else f"{text} {unit}"
+
+
 def format_speed_kmh(kmh: object, fallback: str = NO_VALUE) -> str:
-    """Speed in km/h with one decimal, without the unit: ``142.7``."""
+    """Speed in whole km/h, without the unit: ``143``."""
     v = _as_float(kmh)
-    if v is None:
-        return fallback
-    return f"{v:.1f}"
-
-
-def format_rpm(rpm: object, fallback: str = NO_VALUE) -> str:
-    """Engine speed as a whole number of rpm: ``4129``."""
-    v = _as_float(rpm)
     if v is None:
         return fallback
     return f"{round(v):d}"
 
 
+def format_speed_delta_kmh(kmh: object, digits: int = 0, fallback: str = NO_VALUE) -> str:
+    """A difference of speed in km/h with its sign: ``+3``, ``−7``.
+
+    Whole km/h against the best lap; the pit limiter asks for one decimal,
+    because LFS counts a kilometre per hour over the limit.
+    """
+    v = _as_float(kmh)
+    if v is None:
+        return fallback
+    return _signed(v, digits)
+
+
+def format_delta_ms(ms: object, fallback: str = NO_VALUE) -> str:
+    """Time against the best lap, from milliseconds: ``+0.35`` / ``−0.35``."""
+    v = _as_float(ms)
+    if v is None:
+        return fallback
+    return _signed(v / 1000.0, 2)
+
+
+def delta_gain(ms: object) -> bool | None:
+    """Is a delta to the best lap a gain (negative: ahead of it)?
+
+    ``None`` without a delta, and for one that is shown as ``+0.00``: the
+    colour of a delta goes by the number that is read, in every view.
+    """
+    v = _as_float(ms)
+    if v is None or round(v / 1000.0, 2) == 0.0:
+        return None
+    return v < 0.0
+
+
+def format_gap_seconds(s: object, fallback: str = NO_VALUE) -> str:
+    """Gap to another car in seconds, without the unit: ``0.4``, ``6.5``, ``62``."""
+    v = _as_float(s)
+    if v is None:
+        return fallback
+    return f"{v:.1f}" if abs(v) < 9.95 else f"{round(v):d}"
+
+
+def format_gap_meters(m: object, fallback: str = NO_VALUE) -> str:
+    """Gap to another car as a distance, with its unit: ``11 m``, ``2.9 km``."""
+    v = _as_float(m)
+    if v is None:
+        return fallback
+    if abs(v) >= 999.5:
+        return f"{v / 1000.0:.1f} km"
+    return f"{round(v):d} m"
+
+
+def format_rpm(rpm: object, fallback: str = NO_VALUE) -> str:
+    """Engine speed in whole hundreds of rpm: ``4100``."""
+    v = _as_float(rpm)
+    if v is None:
+        return fallback
+    return f"{round(v / 100.0) * 100:d}"
+
+
+def format_g(g: object, fallback: str = NO_VALUE) -> str:
+    """An acceleration in g, without the unit: ``0.9``."""
+    v = _as_float(g)
+    if v is None:
+        return fallback
+    return f"{v:.1f}"
+
+
 def format_fuel_pct(pct: object, fallback: str = NO_VALUE) -> str:
-    """Fuel left as a percentage of the tank: ``47.3%``."""
+    """Fuel left as a percentage of the tank, without the sign: ``47``, ``3.6``.
+
+    Whole per cent while there is plenty; below 10 % each tenth is a
+    good part of a lap, and it is shown.
+    """
     v = _as_float(pct)
     if v is None:
         return fallback
-    return f"{v:.1f}%"
+    return f"{round(v):d}" if v >= 9.95 else f"{v:.1f}"
 
 
 def format_fuel_laps(laps: object, fallback: str = NO_VALUE) -> str:
@@ -301,8 +380,8 @@ def fuel_laps_level(laps: object, margin: object = None) -> str | None:
 
 
 def format_fuel_margin(margin: object, fallback: str = "") -> str:
-    """Laps of fuel over at the flag, with its sign: ``+0.9``, ``-0.4``."""
+    """Laps of fuel over at the flag, with its sign: ``+0.9``, ``−0.4``."""
     over = _as_float(margin)
     if over is None:
         return fallback
-    return f"{over:+.1f}"
+    return _signed(over, 1)

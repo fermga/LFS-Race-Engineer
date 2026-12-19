@@ -4,31 +4,37 @@ from __future__ import annotations
 
 from typing import Any
 
-from PySide6.QtCore import QRectF, Qt
+from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (
-    QBrush,
     QColor,
-    QFont,
-    QLinearGradient,
     QPainter,
     QPen,
+    QPolygonF,
 )
 
+from ...i18n import tr
+from ...theme import OVERLAY_BAD, OVERLAY_GOOD, OVERLAY_INK, OVERLAY_TEXT
+from .._format import MINUS, delta_gain, format_delta_ms, format_speed_delta_kmh
 from ..live_data_source import LiveDataSource
 from ._base import (
     _LiveModuleWindow,
 )
 
-# readout, is it a gain (None without data), bar fill from -1 (left) to +1 (right)
-_BarView = tuple[str, bool | None, float]
+# readout, is it a gain (None: no difference, or no data), bar fill from -1
+# (left) to +1 (right), is the value beyond the end of the bar
+_BarView = tuple[str, bool | None, float, bool]
 
 
 class _CenteredBarWindow(_LiveModuleWindow):
-    """A bar that grows from the centre: green for a gain, red for a loss.
+    """A bar that grows from its centre mark: green for a gain, red for a loss.
+
+    The number is above the bar and says the same as the bar, in sign and
+    in colour; the two ends of the scale are written over the ends of the
+    bar, and a value beyond them shows an arrowhead at that end.
 
     The raw value jitters from one snapshot to the next, which is
-    distracting, so it is low-pass filtered with an EMA and shown with
-    one decimal: the readout tells the *trend*, not a false precision.
+    distracting, so it is low-pass filtered with an EMA: the readout
+    tells the *trend*.
     """
 
     #: Snapshot key of the value.
@@ -37,6 +43,9 @@ class _CenteredBarWindow(_LiveModuleWindow):
     #: larger one is (speed). A gain is drawn green. The bar always grows
     #: to the right for a positive value and to the left for a negative one.
     GAIN_SIGN = 1
+    #: Unit written beside the value, and the widest text the value takes.
+    UNIT = ""
+    TEMPLATE = "+8.88"
     # 10 Hz source → alpha 0.25 ≈ 400 ms time constant.
     _DELTA_ALPHA = 0.25
 
@@ -66,76 +75,103 @@ class _CenteredBarWindow(_LiveModuleWindow):
                 a = self._DELTA_ALPHA
                 self._delta_smoothed = self._delta_smoothed + a * (x - self._delta_smoothed)
 
+    def _caption(self) -> str:
+        """Caption of the window."""
+        raise NotImplementedError
+
     def _readout(self, value: float | None) -> str:
         """Text of the smoothed value (``None`` = no data)."""
         raise NotImplementedError
 
+    def _gain(self, value: float) -> bool | None:
+        """Is the value, as it is read, a gain? ``None`` when it reads as zero."""
+        raise NotImplementedError
+
+    def _scale_end(self) -> str:
+        """The full scale of the bar, as written at its ends (without sign)."""
+        return f"{self._full_scale:g}"
+
     def _build_view(self) -> _BarView:
         delta = self._delta_smoothed
         if delta is None:
-            return (self._readout(None), None, 0.0)
+            return (self._readout(None), None, 0.0, False)
         frac = max(-1.0, min(1.0, delta / self._full_scale))
-        gain = delta * self.GAIN_SIGN > 0 or (delta == 0 and self.GAIN_SIGN > 0)
-        return (self._readout(delta), gain, round(frac, 3))
+        return (
+            self._readout(delta),
+            self._gain(delta),
+            round(frac, 3),
+            abs(delta) > self._full_scale,
+        )
 
     def _paint_content(self, p: QPainter, view: _BarView) -> None:
-        text, gain, frac = view
-        margin = 12
-        bar_h = max(14, int(self.height() * 0.32))
-        rect = QRectF(margin, self.height() - margin - bar_h - 4, self.width() - 2 * margin, bar_h)
-        cx = rect.center().x()
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(40, 40, 50))
-        p.drawRoundedRect(rect, 4, 4)
-        p.setFont(
-            QFont(
-                "Consolas",
-                self._scale_pt(14),
-                QFont.Weight.Bold,
-            )
-        )
+        text, gain, frac, over = view
         if gain is None:
-            p.setPen(QPen(QColor(180, 180, 190)))
-        elif gain:
-            p.setPen(QPen(QColor(120, 230, 140)))
+            colour = QColor(OVERLAY_TEXT)
         else:
-            p.setPen(QPen(QColor(255, 120, 120)))
-        p.drawText(
-            QRectF(margin, 6, self.width() - 2 * margin, self.height() - bar_h - 16),
-            int(Qt.AlignmentFlag.AlignCenter),
-            text,
+            colour = QColor(OVERLAY_GOOD if gain else OVERLAY_BAD)
+        end = self._scale_end()
+        bar = self._paint_bar_window(
+            p,
+            caption=self._caption(),
+            value=text,
+            unit=self.UNIT,
+            template=self.TEMPLATE,
+            colour=colour,
+            low=f"{MINUS}{end}",
+            high=f"+{end}",
         )
-        if gain is not None:
-            half_w = rect.width() / 2.0
-            if frac < 0:
-                fill = QRectF(cx + frac * half_w, rect.top(), -frac * half_w, rect.height())
-                grad = QLinearGradient(fill.right(), 0, fill.left(), 0)
-            else:
-                fill = QRectF(cx, rect.top(), frac * half_w, rect.height())
-                grad = QLinearGradient(fill.left(), 0, fill.right(), 0)
-            if gain:
-                grad.setColorAt(0.0, QColor(120, 230, 140))
-                grad.setColorAt(1.0, QColor(40, 160, 80))
-            else:
-                grad.setColorAt(0.0, QColor(255, 120, 120))
-                grad.setColorAt(1.0, QColor(200, 40, 40))
-            p.setBrush(QBrush(grad))
+        cx = bar.center().x()
+        if frac != 0.0:
+            half_w = bar.width() / 2.0
+            left = cx + min(0.0, frac) * half_w
+            fill = QRectF(left, bar.top(), abs(frac) * half_w, bar.height())
+            # The side of the bar says gain or loss, like the number.
+            p.setBrush(QColor(OVERLAY_GOOD if frac * self.GAIN_SIGN > 0 else OVERLAY_BAD))
             p.setPen(Qt.PenStyle.NoPen)
-            p.drawRoundedRect(fill, 4, 4)
-        p.setPen(QPen(QColor(220, 220, 230), 2))
-        p.drawLine(int(cx), int(rect.top() - 2), int(cx), int(rect.bottom() + 2))
+            radius = self._px(3.0)
+            p.drawRoundedRect(fill, radius, radius)
+            if over:
+                self._paint_arrowhead(p, bar, to_the_right=frac > 0)
+        # The centre of the scale: no difference.
+        reach = self._px(3.0)
+        p.setPen(QPen(OVERLAY_TEXT, max(2.0, self._px(2.0))))
+        p.drawLine(QPointF(cx, bar.top() - reach), QPointF(cx, bar.bottom() + reach))
+
+    def _paint_arrowhead(self, p: QPainter, bar: QRectF, *, to_the_right: bool) -> None:
+        """The value goes on beyond this end of the bar."""
+        size = bar.height() * 0.32
+        cy = bar.center().y()
+        if to_the_right:
+            tip = bar.right() - size * 0.6
+            points = [
+                QPointF(tip, cy),
+                QPointF(tip - size, cy - size),
+                QPointF(tip - size, cy + size),
+            ]
+        else:
+            tip = bar.left() + size * 0.6
+            points = [
+                QPointF(tip, cy),
+                QPointF(tip + size, cy - size),
+                QPointF(tip + size, cy + size),
+            ]
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(OVERLAY_INK)
+        p.drawPolygon(QPolygonF(points))
 
 
 class DeltaBarWindow(_CenteredBarWindow):
-    """Horizontal oscillating bar: green (gaining) <-> red (losing).
+    """Time against the personal best at this point of the track.
 
-    Shows ``delta_vs_best_ms``: negative (ahead of the personal best)
-    grows to the left in green, positive to the right in red.
+    Shows ``delta_vs_best_ms`` in seconds: negative (ahead of the best
+    lap) grows to the left in green, positive to the right in red.
     """
 
     MODULE_ID = "delta"
     KEY = "delta_vs_best_ms"
     GAIN_SIGN = -1
+    UNIT = "s"
+    TEMPLATE = "+8.88"
 
     def __init__(
         self,
@@ -146,7 +182,7 @@ class DeltaBarWindow(_CenteredBarWindow):
     ) -> None:
         super().__init__(
             source,
-            size=(360, 70),
+            size=(340, 84),
             title="LFS Live - delta",
             opacity=opacity,
             full_scale=max(100, int(full_scale_ms)),
@@ -156,8 +192,17 @@ class DeltaBarWindow(_CenteredBarWindow):
         self._full_scale = float(max(100, int(ms)))
         self._invalidate()
 
+    def _caption(self) -> str:
+        return "DELTA"
+
     def _readout(self, value: float | None) -> str:
-        return "DELTA  --.-" if value is None else f"DELTA  {value / 1000.0:+.1f}"
+        return format_delta_ms(value)
+
+    def _gain(self, value: float) -> bool | None:
+        return delta_gain(value)
+
+    def _scale_end(self) -> str:
+        return f"{self._full_scale / 1000.0:g}"
 
 
 class SpeedDeltaBarWindow(_CenteredBarWindow):
@@ -179,6 +224,8 @@ class SpeedDeltaBarWindow(_CenteredBarWindow):
     MODULE_ID = "speed_delta"
     KEY = "speed_delta_kmh_vs_best"
     GAIN_SIGN = 1
+    UNIT = "km/h"
+    TEMPLATE = "+88"
 
     def __init__(
         self,
@@ -189,11 +236,18 @@ class SpeedDeltaBarWindow(_CenteredBarWindow):
     ) -> None:
         super().__init__(
             source,
-            size=(360, 70),
+            size=(340, 84),
             title="LFS Live - speed delta",
             opacity=opacity,
             full_scale=max(1.0, float(full_scale_kmh)),
         )
 
+    def _caption(self) -> str:
+        return tr("SPEED DELTA")
+
     def _readout(self, value: float | None) -> str:
-        return "ΔV  --.- km/h" if value is None else f"ΔV  {value:+.1f} km/h"
+        return format_speed_delta_kmh(value)
+
+    def _gain(self, value: float) -> bool | None:
+        shown = round(value)
+        return None if shown == 0 else shown > 0
