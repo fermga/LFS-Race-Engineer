@@ -35,6 +35,13 @@ CI runs the same four commands, plus a coverage floor
 - **A fix comes with a test that fails without it.** Tests must not need
   an LFS install or a real capture: build the bytes or the frame in the
   test.
+- **The documents are tested too.** `tests/test_docs.py` runs every
+  Python example of the READMEs, compares the option tables of the
+  README with `--help` (`python -m tests.test_docs` rewrites them) and
+  checks that the manuals name only menus, keys and texts the window
+  has. When you rename something on screen, change both manuals
+  (`src/lfs_telemetry/data/docs/MANUAL.en.md` and `MANUAL.es.md`) in the
+  same commit.
 - **Protocol and file formats follow the LFS documentation**
   (`docs\InSim.txt` and `docs\OutSimPack.txt` in your LFS folder, and
   <https://en.lfsmanual.net/wiki/File_Formats>), not memory. OutSim
