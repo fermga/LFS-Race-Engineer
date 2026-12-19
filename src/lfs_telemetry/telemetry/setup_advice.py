@@ -130,9 +130,9 @@ SPIN_RATIO = 2.0
 #: Points of the engine's peak power other gears must put on tap at full
 #: throttle for the gearing to be worth changing (see :mod:`.gearing`). Set
 #: with the LFS AI as a test driver, an XFG at Blackwood, three flying laps
-#: a set of gears: the gears proposed for a set with 1.2 points to gain
-#: lapped 0.12 s faster (107.40 s against 107.52 s) and reached 5 km/h more
-#: at the end of the straight; a set with 0.2 points to gain is left alone.
+#: a run: the gears proposed for a set with about a point to gain lapped
+#: 0.05 s faster at the highest AI level, against a control run (and 0.12 s
+#: at AI level 2, without one). Under a point there is nothing to measure.
 GEARING_MIN_GAIN_PCT = 1.0
 #: Power the engine must have in top gear at the top speed of the lap (%
 #: of its peak): under it the gears are changed for the top speed, whatever

@@ -473,9 +473,9 @@ Good to know:
   can give) and no more gear changes a lap than before. It says the
   figures whether or not there is anything to change: when other gears
   would add less than a point, that is too little to show in the lap
-  time. Tried with the LFS AI as a test driver, an XFG at Blackwood: the
-  gears it proposed were worth 0.12 s a lap and 5 km/h at the end of
-  the straight.
+  time. Tried with the LFS AI at its highest level as a test driver, an
+  XFG at Blackwood: the gears it proposed were worth half a tenth of a
+  second a lap. In that car the gearbox is a small part of the lap time.
 - The rules are simple and their thresholds were set on few cars (a
   front-wheel-drive road car and a single-seater): take what it says as
   advice from somebody who has looked at your laps, not as a verdict.
