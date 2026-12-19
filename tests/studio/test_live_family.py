@@ -319,6 +319,26 @@ def test_a_new_module_takes_its_place_and_a_moved_one_keeps_its_own(qapp, source
         again.deleteLater()
 
 
+def test_the_default_sizes_still_fit_the_places_of_the_vr_mirror(default_sizes):
+    """In the headset each module has a place and a width; its height follows
+    from the shape of its window. No two panels may overlap with the shapes
+    the modules have now (the session window as it is before it grows)."""
+    from lfs_telemetry.studio.vr.vr_mirror import _DEFAULT_POSES
+
+    assert set(_DEFAULT_POSES) == set(default_sizes)
+    panels = {}
+    for mid, pose in _DEFAULT_POSES.items():
+        width, height = default_sizes[mid]
+        half_w = pose.width_m / 2.0
+        half_h = pose.width_m * height / width / 2.0
+        panels[mid] = (pose.x - half_w, pose.y - half_h, pose.x + half_w, pose.y + half_h)
+    for (a, (ax0, ay0, ax1, ay1)), (b, (bx0, by0, bx1, by1)) in itertools.combinations(
+        panels.items(), 2
+    ):
+        apart = max(ax0, bx0) >= min(ax1, bx1) or max(ay0, by0) >= min(ay1, by1)
+        assert apart, f"{a} and {b} overlap in the headset"
+
+
 # ---------------------------------------------------------------------------
 # Bars and dials say one thing
 # ---------------------------------------------------------------------------

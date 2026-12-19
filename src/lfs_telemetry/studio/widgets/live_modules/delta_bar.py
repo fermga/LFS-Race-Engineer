@@ -20,6 +20,11 @@ from ._base import (
     _LiveModuleWindow,
 )
 
+#: Default size of the two bars. As high as the windows that show one value,
+#: and long enough for its shape to fit over the gear in the headset: the VR
+#: mirror gives each module a width, and the height follows from this shape.
+BAR_SIZE = (390, 84)
+
 # readout, is it a gain (None: no difference, or no data), bar fill from -1
 # (left) to +1 (right), is the value beyond the end of the bar
 _BarView = tuple[str, bool | None, float, bool]
@@ -182,7 +187,7 @@ class DeltaBarWindow(_CenteredBarWindow):
     ) -> None:
         super().__init__(
             source,
-            size=(340, 84),
+            size=BAR_SIZE,
             title="LFS Live - delta",
             opacity=opacity,
             full_scale=max(100, int(full_scale_ms)),
@@ -236,7 +241,7 @@ class SpeedDeltaBarWindow(_CenteredBarWindow):
     ) -> None:
         super().__init__(
             source,
-            size=(340, 84),
+            size=BAR_SIZE,
             title="LFS Live - speed delta",
             opacity=opacity,
             full_scale=max(1.0, float(full_scale_kmh)),

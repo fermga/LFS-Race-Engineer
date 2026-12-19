@@ -27,8 +27,9 @@ and marks all go by it, so a window dragged larger or smaller is the
 same picture, with nothing clipped and nothing lost in empty space. The
 type scale is :data:`CAPTION_PT`, :data:`NOTE_PT` and one value size per
 kind of module, in one family (:data:`FONT_FAMILY`, whose digits all
-have the same width: a value that changes does not move sideways). The
-colours come from :mod:`...theme`, where each has one meaning.
+have the same width in the weights used for values: a value that changes
+does not move sideways). The colours come from :mod:`...theme`, where
+each has one meaning.
 
 A module is written in two halves: :meth:`_LiveModuleWindow._build_view`
 turns the snapshot into the values it shows (texts already formatted by
@@ -130,7 +131,10 @@ EXPORT_CARD_OPACITY = 0.9
 #: Below this opacity of the card the texts are drawn with a dark edge.
 EDGED_TEXT_BELOW = 0.75
 
-#: The one family of the overlay. Its digits are all as wide as each other.
+#: The one family of the overlay. In its regular and bold weights every
+#: digit is as wide as the others, and so are "+" and the minus sign: a
+#: value is always set in one of those two (in semibold and in black the
+#: "1" is narrower, and a number that changed would move sideways).
 FONT_FAMILY = "Segoe UI"
 #: The type scale, in points at the default size of a module: captions
 #: (always upper case) and the marks of a scale; units and second values;

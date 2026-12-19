@@ -274,12 +274,7 @@ class PitLimiterWindow(_LiveModuleWindow):
             unit_pt=NOTE_PT - 1.0,
         )
         self._draw_text(
-            p,
-            row,
-            _RIGHT,
-            speed_txt,
-            self._font(NOTE_PT + 1.0, QFont.Weight.DemiBold),
-            OVERLAY_CAPTION,
+            p, row, _RIGHT, speed_txt, self._font(NOTE_PT + 1.0, QFont.Weight.Bold), OVERLAY_CAPTION
         )
 
 
