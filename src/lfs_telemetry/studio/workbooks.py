@@ -488,9 +488,8 @@ def _suspension() -> Worksheet:
                 [f"wheel_{c}_susp_speed_mps" for c in _WHEELS],
             ),
             _graph(
-                tr("Ride height"),
-                [f"wheel_{c}_susp_deflect_m" for c in _WHEELS],
-                normalize=True,
+                tr("Camber to the road (4 wheels)"),
+                [f"wheel_{c}_lean_rel_road_rad" for c in _WHEELS],
             ),
         ],
     )
@@ -501,14 +500,16 @@ def _brakes() -> Worksheet:
         title=tr("Brakes"),
         components=[
             _graph(tr("Brake pedal"), ["brake"], overlay=False),
+            # Both are per cent on a 0 to 100 axis: no need to normalise.
             _graph(
                 tr("Brake bias (real) + Pedal"),
                 ["brake_bias_front_real", "brake"],
-                normalize=True,
             ),
+            # The flags of the derived channels, drawn as strips: where
+            # each wheel locked, lap by lap.
             _graph(
                 tr("Wheel lock indicator (4 wheels)"),
-                [f"wheel_{c}_slip_ratio" for c in _WHEELS],
+                [f"wheel_{c}_lockup" for c in _WHEELS],
             ),
         ],
     )

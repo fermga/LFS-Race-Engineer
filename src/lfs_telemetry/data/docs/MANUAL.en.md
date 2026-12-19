@@ -271,15 +271,32 @@ it measures, its unit and how to read it.
   ticked, all the graphs of the page zoom and move together.
 - The strip under the buttons names the loaded laps. In a row with one
   channel each lap has its own colour. In a row shared by several
-  channels each channel has a colour and the laps differ by the style of
-  the line (solid, dashed, dotted), as the strip shows.
-- With two or more laps and the x-axis by distance, a row at the top of
-  each graph, `Δt vs ref [s]`, shows the time each lap gains or loses
+  channels each channel has a colour, named in the line above the plot,
+  and the laps differ by the style of the line (solid, dashed, dotted),
+  as the strip shows. The four wheels always have the same colours and
+  are named FL, FR, RL, RR (front left, front right, rear left, rear
+  right).
+- Every channel is drawn in the unit a driver reads (km/h, degrees,
+  per cent, g, kN, mm, °C), whatever unit the file stores, and its axis
+  follows a rule of its own: a pedal runs from 0 to 100 %, an
+  acceleration is centred on zero, a speed starts at zero. The range
+  comes from the bulk of the lap, so a single spike (a wheel spinning
+  for an instant) runs off the plot and does not flatten the rest. The
+  four wheels of one quantity share one scale in every graph, so a
+  front and a rear wheel can be compared at a glance. The axis does not
+  change when you zoom along the lap.
+- A yes/no channel (a wheel locked, a light on) is a thin strip, filled
+  where it is on, with one lane per lap.
+- With two or more laps and the x-axis by distance, a strip above the
+  worksheets, `Δt vs ref [s]`, shows the time each lap gains or loses
   against the reference lap along the track: above zero it is behind the
-  reference, below zero ahead. When the laps have the splits of LFS, a
-  dashed yellow line in that row shows the theoretical best (the best
-  sector of all the laps, sector by sector) and dotted lines mark the
-  splits.
+  reference, below zero ahead. It is there once, for every worksheet,
+  and follows the zoom and the cursor of the graphs. When the laps have
+  the splits of LFS, a dashed yellow line in it shows the theoretical
+  best (the best sector of all the laps, sector by sector) and dotted
+  lines mark the splits.
+- In a diagram of two accelerations (the G-G diagram) the circles mark
+  0.5 g, 1 g, 1.5 g of total acceleration.
 
 A capture made without the full OutSim packet has no position on the
 track: it can be drawn by time only. The channels a lap does not have

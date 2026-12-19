@@ -689,7 +689,7 @@ _ES: dict[str, str] = {
     "Suspension": "Suspensión",
     "Suspension travel (4 wheels)": "Recorrido de suspensión (4 ruedas)",
     "Damper velocity (4 wheels)": "Velocidad de amortiguador (4 ruedas)",
-    "Ride height": "Altura libre",
+    "Camber to the road (4 wheels)": "Caída respecto al asfalto (4 ruedas)",
     "Brakes": "Frenos",
     "Brake pedal": "Pedal de freno",
     "Brake bias (real) + Pedal": "Reparto de frenada (real) + pedal",
@@ -706,6 +706,7 @@ _ES: dict[str, str] = {
     "normalized 0–1": "normalizado 0–1",
     "(mixed)": "(varias unidades)",
     "Δt vs ref [s]": "Δt frente a ref. [s]",
+    "theoretical best (best sectors)": "mejor vuelta teórica (mejores sectores)",
     "Distance [m]": "Distancia [m]",
     "Time [s]": "Tiempo [s]",
     (

@@ -26,6 +26,26 @@ How it stays fast, and what it guarantees:
 * X arrays are cached per ``(lap, axis_kind)`` and y arrays per
   ``(lap, column)`` by :class:`LapArrayCache`.
 
+What a row looks like is decided by :mod:`lfs_telemetry.telemetry.display`,
+not here and not by the data alone:
+
+* **The unit a driver reads.** Traces are drawn in km/h, degrees, per
+  cent, g, kN; the arrays keep the stored unit and :meth:`visible_frame`
+  exports that.
+* **An axis with a rule.** A pedal is 0 to 100 %, an acceleration is
+  centred on zero, a speed starts at zero, and the range comes from the
+  bulk of the samples, so one sample of wheelspin does not flatten the
+  rest. The y-range does not move when the user zooms in x.
+* **One scale for the four wheels.** Channels that share a scale (the
+  four wheels of a quantity) get the range of all of them over the loaded
+  laps, whichever of them this chart shows: two charts, or two rows, that
+  show a front and a rear wheel can be compared at a glance.
+* **Flags are strips.** A yes/no channel is drawn as a thin lane, filled
+  where it is on, one lane per lap and channel, not as a line that jumps
+  between 0 and 1.
+* **The legend is outside the data.** A row shared by several channels
+  names them, each in its colour, in a line above the plot.
+
 Mouse: wheel zooms x, drag pans x, a double click goes back to the whole
 lap. ``x_range_changed`` and ``zoom_reset`` report what the *user* did,
 so an owner can keep several charts on the same range without the charts
@@ -34,7 +54,7 @@ echoing each other; ``clicked`` lets the owner react to a plain click.
 
 from __future__ import annotations
 
-import contextlib
+import html
 import math
 from collections.abc import Sequence
 
@@ -47,11 +67,20 @@ from PySide6.QtWidgets import QSizePolicy, QSplitter, QVBoxLayout, QWidget
 
 from ...telemetry import LapTelemetry, channel_info
 from ...telemetry.comparison import LapComparison
+from ...telemetry.display import FLAG, Display, axis_range, display_for
 from ...telemetry.sectors import insim_split_distances_m, theoretical_best
 from ..i18n import channel_label, current_language, tr
-from ..theme import CURSOR_COLOR, GRID_COLOR, MUTED_COLOR, TEXT_COLOR, trace_color
+from ..theme import (
+    CURSOR_COLOR,
+    GRID_COLOR,
+    MUTED_COLOR,
+    TEXT_COLOR,
+    WHEEL_COLORS,
+    trace_color,
+)
 from .lap_arrays import LapArrayCache
 from .lap_legend import lap_display_name
+from .names import family_label, wheels_of
 
 # Palette used for channels overlayed in the same row (overlay mode
 # only). Distinct from `trace_color`, which encodes lap index.
@@ -74,6 +103,20 @@ _OVERLAY_LAP_STYLES: tuple = (
 )
 
 _ROW_MIN_HEIGHT = 110
+# A strip of flags: this much for the frame and the x-axis line, plus one
+# lane per lap and channel. The line of names above it is extra.
+_STRIP_BASE_HEIGHT = 16
+_STRIP_LANE_HEIGHT = 14
+_LEGEND_LINE_HEIGHT = 22
+# Share of a lane a raised flag fills.
+_LANE_FILL = 0.78
+# Room between the lanes of one channel and those of the next, in lanes.
+_LANE_GROUP_GAP = 0.6
+# Room left above and below the limits of an axis, as a share of its span:
+# a trace that sits on a limit (a pedal at 100 %) is not drawn on the frame.
+_Y_PADDING = 0.03
+# The colour of the theoretical-best line of the delta row.
+_THEO_BEST_COLOR = "#ffd166"
 # Room for the tick labels of the y-axis, the same on every row of every
 # chart. With equal axes the plot areas line up exactly, so linked rows
 # show the same x-range to the sample (pyqtgraph links views by their
@@ -92,10 +135,12 @@ class _Row:
     the channels and the y-axis is shared.
     """
 
-    def __init__(self, group_key: str, channels: list[str], units: str) -> None:
+    def __init__(self, group_key: str, channels: list[str], units: str, kind: str = "") -> None:
         self.group_key = group_key
         self.channels = list(channels)
         self.units = units
+        # ``FLAG`` for a strip of yes/no channels, "" for traces.
+        self.kind = kind
         # No context menu: building it is a large part of the cost of a
         # PlotWidget and the chart does not use it.
         self.plot = pg.PlotWidget(enableMenu=False)
@@ -142,50 +187,60 @@ class _Row:
         # theoretical-best overlay.
         self.zero_line: pg.InfiniteLine | None = None
         self.theo_best_item: pg.PlotDataItem | None = None
-        # Lazily created when this row hosts >1 channel.
-        self.legend: pg.LegendItem | None = None
-        self.legend_signature: tuple | None = None
+        # The names written above the plot, each with its colour: empty
+        # for a row of one channel, whose name is on the y-axis.
+        self.legend: list[tuple[str, str]] = []
         # Axis texts as last set, so an unchanged row is not relabelled.
         self.left_label: str | None = None
         self.bottom_label: tuple[bool, str] | None = None
+        # The y-range as last set (``None``: fitted by pyqtgraph).
+        self.y_range: tuple[float, float] | None = None
+        # Height the row asks for; a strip also refuses to grow past it.
+        self.min_height: int = _ROW_MIN_HEIGHT
 
     def view(self) -> pg.ViewBox:
         return self.plot.getViewBox()
 
-    def ensure_legend(self) -> None:
-        if self.legend is None:
-            self.legend = self.plot.addLegend(
-                offset=(8, 4),
-                labelTextColor=TEXT_COLOR,
-            )
+    def set_legend(self, entries: list[tuple[str, str]]) -> None:
+        """Name ``entries`` (``(name, colour)``) in a line above the plot.
 
-    def set_legend(self, entries: list[tuple[pg.PlotDataItem, str]]) -> None:
-        """Make the legend list exactly ``entries``, in that order."""
-        signature = tuple((id(item), name) for item, name in entries)
-        if signature == self.legend_signature:
+        The line is the title of the plot: it takes its own height and
+        never covers a sample. No entries, no line.
+        """
+        if entries == self.legend:
             return
-        self.legend_signature = signature
-        if self.legend is None:
-            if not entries:
-                return
-            self.ensure_legend()
-        assert self.legend is not None
-        with contextlib.suppress(Exception):
-            self.legend.clear()
-        for item, name in entries:
-            self.legend.addItem(item, name)
+        self.legend = list(entries)
+        plot_item = self.plot.getPlotItem()
+        if not entries:
+            plot_item.setTitle(None)
+            return
+        text = " &nbsp;&nbsp; ".join(
+            f'<span style="color: {colour};">■</span>&nbsp;{html.escape(name)}'
+            for name, colour in entries
+        )
+        plot_item.setTitle(text, size="9pt", color=TEXT_COLOR, justify="left")
+
+    def legend_names(self) -> list[str]:
+        """The names written above the plot, in order."""
+        return [name for name, _colour in self.legend]
+
+    def set_height(self, height: int, *, fixed: bool) -> None:
+        """Ask for ``height`` pixels; ``fixed`` rows do not grow with the chart."""
+        self.min_height = height
+        self.plot.setMinimumHeight(height)
+        self.plot.setMaximumHeight(height if fixed else 16_777_215)
+        policy = QSizePolicy.Policy.Fixed if fixed else QSizePolicy.Policy.Expanding
+        self.plot.setSizePolicy(QSizePolicy.Policy.Expanding, policy)
 
     def add_item(self, key: tuple[int, str], item: pg.PlotDataItem) -> None:
         self.plot.addItem(item)
         self.items[key] = item
-        self.legend_signature = None  # the plot touched the legend itself
 
     def remove_item(self, key: tuple[int, str]) -> None:
         item = self.items.pop(key, None)
         self.shown.pop(key, None)
         if item is not None:
             self.plot.removeItem(item)
-            self.legend_signature = None
 
     def dispose(self) -> None:
         """Take the row's widget out of the chart and schedule its deletion."""
@@ -233,8 +288,16 @@ class MultiChannelChart(QWidget):
         self._rows: dict[str, _Row] = {}
         self._row_order: list[str] = []
         # Optional delta-vs-reference row, shown above the channels
-        # when there are >=2 laps and the x-axis is distance.
+        # when there are >=2 laps and the x-axis is distance, unless the
+        # owner shows the delta elsewhere (``set_delta_visible``).
         self._delta_row: _Row | None = None
+        self._show_delta: bool = True
+        # "Distance [m]" under the bottom row. A page of several charts
+        # says it once, elsewhere, and saves the line on each of them.
+        self._show_x_title: bool = True
+        # Range of each scale over the loaded laps, by scale key. Worked
+        # out when a row first needs it, forgotten when the laps change.
+        self._y_ranges: dict[str, tuple[float, float] | None] = {}
         # X-range: the whole data until the user zooms (``_x_auto``),
         # then whatever the user left it at.
         self._x_auto: bool = True
@@ -293,8 +356,34 @@ class MultiChannelChart(QWidget):
                 self._serial_counter += 1
                 self._lap_serial[id(lap)] = self._serial_counter
         self._laps = new
+        self._y_ranges.clear()
         self._stale_laps = True
         self._request_refresh()
+
+    def set_delta_visible(self, visible: bool) -> None:
+        """Show or leave out the delta-vs-reference row.
+
+        A page of several charts shows the delta once: its owner turns
+        the row off on all of them but one.
+        """
+        visible = bool(visible)
+        if visible == self._show_delta:
+            return
+        self._show_delta = visible
+        self._stale_laps = True  # the row is filled when the laps are
+        self._request_refresh()
+
+    def set_x_title_visible(self, visible: bool) -> None:
+        """Write (or not) what the x-axis is under the bottom row; the ticks stay."""
+        visible = bool(visible)
+        if visible == self._show_x_title:
+            return
+        self._show_x_title = visible
+        self._request_refresh()
+
+    def has_delta(self) -> bool:
+        """True when this chart has a delta to show with its laps and axis."""
+        return self._show_delta and len(self._laps) >= 2 and self._axis_kind == "distance"
 
     def set_channels(self, channels: Sequence[str]) -> None:
         new = list(channels)
@@ -448,41 +537,58 @@ class MultiChannelChart(QWidget):
     # Rows
     # ------------------------------------------------------------------
 
-    def _compute_groups(self) -> list[tuple[str, list[str], str]]:
-        """Return ``[(group_key, channels, units), ...]`` in display order.
+    def _compute_groups(self) -> list[tuple[str, list[str], str, str]]:
+        """Return ``[(group_key, channels, unit shown, kind), ...]`` in display order.
 
-        Stacked mode: one group per channel. Overlay mode: channels with
-        the same units share a group, ordered by first-occurrence; with
-        normalisation on, every channel shares one group whatever its
-        unit, since each trace is then drawn on its own 0–1 scale.
+        Stacked mode: one group per channel. Overlay mode: channels that
+        can share an axis share a group, ordered by first occurrence:
+        the ones with the same scale key (the four wheels of a quantity,
+        the forces) and the ones shown with the same unit and the same
+        axis rule (throttle and brake; the two accelerations). A slip
+        ratio and a pedal are both per cent and do not share a row. With
+        normalisation on, every channel that is not a flag shares one
+        group whatever its unit, since each trace is then drawn on its
+        own 0–1 scale; flags keep their strip.
         """
+        channels = list(dict.fromkeys(self._channels))
         if not self._overlay:
-            out: list[tuple[str, list[str], str]] = []
-            for col in dict.fromkeys(self._channels):
-                info = channel_info(col)
-                out.append((col, [col], info.units))
-            return out
-        if self._normalize:
-            # Normalising is what makes channels of different units
-            # comparable: splitting them by unit again would defeat it.
-            channels = list(dict.fromkeys(self._channels))
-            return [(_NORMALIZED_GROUP_KEY, channels, "")] if channels else []
+            return [
+                (col, [col], display_for(col).unit, _row_kind(display_for(col))) for col in channels
+            ]
         order: list[str] = []
-        by_unit: dict[str, list[str]] = {}
-        for col in dict.fromkeys(self._channels):
-            units = channel_info(col).units or ""
-            if units not in by_unit:
-                order.append(units)
-                by_unit[units] = []
-            by_unit[units].append(col)
-        return [(f"__group__{u or 'nounit'}", by_unit[u], u) for u in order]
+        grouped: dict[str, list[str]] = {}
+        for col in channels:
+            display = display_for(col)
+            if self._normalize and display.kind != FLAG:
+                key = _NORMALIZED_GROUP_KEY
+            else:
+                key = "__group__" + _axis_key(display)
+            if key not in grouped:
+                order.append(key)
+                grouped[key] = []
+            grouped[key].append(col)
+        out: list[tuple[str, list[str], str, str]] = []
+        for key in order:
+            first = display_for(grouped[key][0])
+            unit = "" if key == _NORMALIZED_GROUP_KEY else first.unit
+            kind = "" if key == _NORMALIZED_GROUP_KEY else _row_kind(first)
+            out.append((key, grouped[key], unit, kind))
+        return out
 
-    def _row_axis_label(self, channels: list[str], units: str) -> str:
-        if self._normalize:
-            tail = f" [{units}]" if units else ""
-            return tr("normalized 0–1") + tail
-        if len(channels) == 1:
-            return _axis_label(channels[0], units)
+    def _row_axis_label(self, row: _Row) -> str:
+        if row.kind == FLAG:
+            return ""  # the names are above the strip
+        normalized = self._normalize
+        units = "" if normalized and len(row.channels) > 1 else row.units
+        tail = f" [{units}]" if units else ""
+        if len(row.channels) == 1:
+            name = channel_label(row.channels[0])
+        else:
+            name = family_label(row.channels)
+        if normalized:
+            return tr("normalized 0–1") if len(row.channels) > 1 else f"{name} · 0–1"
+        if name:
+            return f"{name}{tail}"
         return f"[{units}]" if units else tr("(mixed)")
 
     @staticmethod
@@ -497,8 +603,8 @@ class MultiChannelChart(QWidget):
             return np.zeros_like(y)
         return (y - lo) / (hi - lo)
 
-    def _new_row(self, key: str, channels: list[str], units: str) -> _Row:
-        row = _Row(key, channels, units)
+    def _new_row(self, key: str, channels: list[str], units: str, kind: str = "") -> _Row:
+        row = _Row(key, channels, units, kind)
         self._wire_row(row)
         return row
 
@@ -510,16 +616,18 @@ class MultiChannelChart(QWidget):
         """
         groups = self._compute_groups()
         wanted_keys = [g[0] for g in groups]
-        # Remove rows no longer needed.
+        # Remove rows no longer needed, and the ones that change kind (a
+        # strip and a plot of traces are set up differently).
+        kinds = {g[0]: g[3] for g in groups}
         for key in list(self._rows):
-            if key not in wanted_keys:
+            if key not in wanted_keys or self._rows[key].kind != kinds[key]:
                 self._rows.pop(key).dispose()
         # The delta row, when there is one, is the first widget.
         offset = 1 if self._delta_row is not None else 0
-        for position, (key, channels, units) in enumerate(groups):
+        for position, (key, channels, units, kind) in enumerate(groups):
             row = self._rows.get(key)
             if row is None:
-                row = self._new_row(key, channels, units)
+                row = self._new_row(key, channels, units, kind)
                 self._rows[key] = row
                 row.plot.setToolTip(
                     channel_info(channels[0]).tooltip_html(
@@ -527,12 +635,16 @@ class MultiChannelChart(QWidget):
                         language=current_language(),
                     )
                 )
+                if kind == FLAG:
+                    # A lane is on or off: no scale to read.
+                    row.plot.getAxis("left").setTicks([[]])
+                    row.plot.showGrid(x=True, y=False, alpha=0.18)
             else:
                 row.channels = list(channels)
                 row.units = units
-            left = self._row_axis_label(channels, units)
+            left = self._row_axis_label(row)
             if row.left_label != left:
-                row.plot.getAxis("left").setLabel(left, color=TEXT_COLOR)
+                row.plot.getAxis("left").setLabel(left or None, color=TEXT_COLOR)
                 row.left_label = left
             if self._splitter.indexOf(row.plot) != position + offset:
                 self._splitter.insertWidget(position + offset, row.plot)
@@ -541,13 +653,15 @@ class MultiChannelChart(QWidget):
         for i, key in enumerate(self._row_order):
             row = self._rows[key]
             is_bottom = i == len(self._row_order) - 1
-            bottom = (is_bottom, self._axis_kind)
+            titled = is_bottom and self._show_x_title
+            bottom = (is_bottom, self._axis_kind if titled else "")
             if row.bottom_label != bottom:
-                row.plot.getAxis("bottom").setStyle(showValues=is_bottom)
-                row.plot.getAxis("bottom").setLabel(
-                    _x_axis_label(self._axis_kind) if is_bottom else None,
-                    color=TEXT_COLOR,
-                )
+                axis = row.plot.getAxis("bottom")
+                axis.setStyle(showValues=is_bottom)
+                if titled:
+                    axis.setLabel(_x_axis_label(self._axis_kind), color=TEXT_COLOR)
+                else:
+                    axis.showLabel(False)
                 row.bottom_label = bottom
         self._update_min_height()
 
@@ -556,7 +670,7 @@ class MultiChannelChart(QWidget):
 
         Shown only when there are >=2 laps and the x-axis is distance.
         """
-        want = len(self._laps) >= 2 and self._axis_kind == "distance"
+        want = self.has_delta()
         if want and self._delta_row is None:
             row = self._new_row(_DELTA_KEY, [_DELTA_KEY], "s")
             row.plot.getAxis("left").setLabel(tr("Δt vs ref [s]"), color=TEXT_COLOR)
@@ -589,15 +703,15 @@ class MultiChannelChart(QWidget):
                 view.setXLink(anchor_view)
 
     def _update_min_height(self) -> None:
-        """Size hint = (rows * row-min) + handles, so a wrapping
+        """Size hint = what the rows ask for + handles, so a wrapping
         QScrollArea can show its vertical bar when channels overflow.
         """
-        n = len(self._row_order) + (1 if self._delta_row is not None else 0)
-        if n <= 0:
+        rows = self._all_rows()
+        if not rows:
             self.setMinimumHeight(0)
             return
         handle = self._splitter.handleWidth()
-        total = n * _ROW_MIN_HEIGHT + max(0, n - 1) * handle
+        total = sum(row.min_height for row in rows) + (len(rows) - 1) * handle
         self.setMinimumHeight(total)
 
     # ------------------------------------------------------------------
@@ -668,14 +782,93 @@ class MultiChannelChart(QWidget):
     def _trace_style(
         self, row: _Row, ch_idx: int, col: str, lap_idx: int
     ) -> tuple[str, Qt.PenStyle, str]:
-        """``(colour, line style, legend name)`` of one trace."""
+        """``(colour, line style, name above the plot)`` of one trace."""
         if len(row.channels) == 1:
             # One channel per row: colour tells the laps apart.
-            return trace_color(lap_idx), Qt.PenStyle.SolidLine, col
-        color = _OVERLAY_CHANNEL_PALETTE[ch_idx % len(_OVERLAY_CHANNEL_PALETTE)]
+            return trace_color(lap_idx), Qt.PenStyle.SolidLine, channel_label(col)
         style = _OVERLAY_LAP_STYLES[lap_idx % len(_OVERLAY_LAP_STYLES)]
-        name = f"L{lap_idx + 1} · {col}" if len(self._laps) > 1 else col
-        return color, style, name
+        wheels = wheels_of(row.channels)
+        if wheels is not None:
+            # The four wheels of one quantity: each wheel keeps its colour
+            # everywhere in Studio and its two letters are name enough.
+            return WHEEL_COLORS[wheels[ch_idx]], style, wheels[ch_idx]
+        color = _OVERLAY_CHANNEL_PALETTE[ch_idx % len(_OVERLAY_CHANNEL_PALETTE)]
+        return color, style, channel_label(col)
+
+    def _scale_range(self, row: _Row) -> tuple[float, float] | None:
+        """The y-range of ``row`` from the rule of its channels, in the unit shown.
+
+        Channels with a scale key are measured together with every
+        channel of that key the laps have, shown here or not: that is
+        what puts a front wheel in one chart and a rear wheel in another
+        on the same scale.
+        """
+        display = display_for(row.channels[0])
+        key = display.share or "\x00".join(row.channels)
+        if key in self._y_ranges:
+            return self._y_ranges[key]
+        series: list[tuple[str, np.ndarray]] = []
+        for lap in self._laps:
+            columns: list[str] = list(row.channels)
+            if display.share:
+                columns = [
+                    col
+                    for col in lap.enriched.columns
+                    if display_for(str(col)).share == display.share
+                ]
+            for col in columns:
+                try:
+                    series.append((col, self._cache.y(lap, col)))
+                except (KeyError, TypeError):
+                    continue
+        found = axis_range(series)
+        self._y_ranges[key] = found
+        return found
+
+    def _label_strip(
+        self, row: _Row, labels: dict[str, str], colours: dict[str, str], group: float
+    ) -> None:
+        """Say which lanes of a strip are which channel.
+
+        The wheels of one quantity are named beside their lanes, on the
+        y-axis (two letters fit there), and the quantity once above the
+        strip. Anything else is named above the strip, in lane order.
+        """
+        axis = row.plot.getAxis("left")
+        family = family_label(row.channels)
+        if family:
+            centre = (group - _LANE_GROUP_GAP - 1 + _LANE_FILL) / 2.0
+            ticks = [
+                ((len(row.channels) - 1 - index) * group + centre, labels[col])
+                for index, col in enumerate(row.channels)
+                if col in labels
+            ]
+            axis.setTicks([ticks])
+            row.set_legend([(family, TEXT_COLOR)])
+            return
+        axis.setTicks([[]])
+        row.set_legend([(labels[col], colours[col]) for col in row.channels if col in labels])
+
+    def _apply_y_range(self, row: _Row, lanes: float) -> None:
+        """Give ``row`` the y-range its kind and its channels call for."""
+        wanted: tuple[float, float] | None
+        if row.kind == FLAG:
+            wanted = (-0.15, lanes - 1 + _LANE_FILL + 0.15)
+            padding = 0.0
+        elif self._normalize:
+            wanted, padding = (-0.02, 1.02), 0.0
+        else:
+            wanted, padding = self._scale_range(row), _Y_PADDING
+        view = row.view()
+        if wanted is None:
+            # Nothing to go by (a channel no lap has): let the plot fit.
+            if row.y_range is not None or not view.autoRangeEnabled()[1]:
+                view.enableAutoRange(axis=view.YAxis, enable=True)
+            row.y_range = None
+            return
+        if row.y_range != wanted:
+            view.setYRange(wanted[0], wanted[1], padding=padding)
+            row.y_range = wanted
 
     @staticmethod
     def _make_pen(color: str, style: Qt.PenStyle, width: float = 1.0) -> QPen:
@@ -697,7 +890,15 @@ class MultiChannelChart(QWidget):
             if row is None:
                 continue
             wanted: list[tuple[int, str]] = []
+            is_strip = row.kind == FLAG
+            n_laps = max(len(self._laps), 1)
+            # A strip stacks the lanes of its first channel on top, one
+            # per lap, then a gap, then those of the next channel.
+            group = n_laps + _LANE_GROUP_GAP
+            lanes = len(row.channels) * group - _LANE_GROUP_GAP
+            names: dict[str, str] = {}
             for ch_idx, col in enumerate(row.channels):
+                display = display_for(col)
                 for lap_idx, lap in enumerate(self._laps):
                     try:
                         xs, ys = self._cache.xy(lap, col, kind)
@@ -709,9 +910,24 @@ class MultiChannelChart(QWidget):
                         continue
                     item_key = (lap_idx, col)
                     wanted.append(item_key)
-                    data_sig = (self._lap_serial[id(lap)], kind, self._normalize)
+                    # The first lane is the top one.
+                    lane = (len(row.channels) - 1 - ch_idx) * group + (n_laps - 1 - lap_idx)
+                    data_sig = (
+                        self._lap_serial[id(lap)],
+                        kind,
+                        self._normalize,
+                        lane if is_strip else -1,
+                    )
                     style_sig = self._trace_style(row, ch_idx, col, lap_idx)
                     color, style, name = style_sig
+                    if is_strip:
+                        # In a strip the lane tells laps and channels
+                        # apart, the colour the lap; no dashes.
+                        style = Qt.PenStyle.SolidLine
+                        if len(row.channels) > 1 and n_laps > 1:
+                            color = trace_color(lap_idx)
+                        style_sig = (color, style, name)
+                    names.setdefault(col, color if not (is_strip and n_laps > 1) else TEXT_COLOR)
                     shown_data, shown_style = row.shown.get(item_key, (None, None))
                     item = row.items.get(item_key)
                     if item is None:
@@ -730,23 +946,36 @@ class MultiChannelChart(QWidget):
                     elif shown_style != style_sig:
                         item.setPen(self._make_pen(color, style))
                         item.opts["name"] = name
+                    if shown_style != style_sig and is_strip:
+                        fill = pg.mkColor(color)
+                        fill.setAlpha(150)
+                        item.setFillBrush(pg.mkBrush(fill))
                     if shown_data != data_sig:
                         # Clipping to the view needs ascending x.
                         item.setClipToView(self._cache.x_is_sorted(lap, kind))
-                        item.setData(xs, self._normalize_array(ys) if self._normalize else ys)
+                        values = display.shown(ys)
+                        if is_strip:
+                            item.setFillLevel(float(lane))
+                            values = lane + _LANE_FILL * np.clip(values, 0.0, 1.0)
+                        elif self._normalize:
+                            values = self._normalize_array(values)
+                        item.setData(xs, values)
                     row.shown[item_key] = (data_sig, style_sig)
             for item_key in [k for k in row.items if k not in wanted]:
                 row.remove_item(item_key)
-            # The legend names the channels of a shared row, in order.
-            if len(row.channels) > 1:
-                row.set_legend([(row.items[k], row.shown[k][1][2]) for k in wanted])
+            # The names of a shared row, and of every strip (it has no
+            # y-axis to carry one), go above the plot, in channel order.
+            labels = {key[1]: row.shown[key][1][2] for key in wanted}
+            if is_strip:
+                self._label_strip(row, labels, names, group)
+                height = _STRIP_BASE_HEIGHT + _STRIP_LANE_HEIGHT * lanes
+                row.set_height(round(height) + _LEGEND_LINE_HEIGHT, fixed=True)
+            elif len(row.channels) > 1:
+                row.set_legend([(labels[col], names[col]) for col in row.channels if col in labels])
             else:
                 row.set_legend([])
-            view = row.view()
-            if self._normalize:
-                view.setYRange(-0.02, 1.02, padding=0)
-            else:
-                view.enableAutoRange(axis=view.YAxis, enable=True)
+            self._apply_y_range(row, lanes)
+        self._update_min_height()
 
     def _update_delta_traces(self) -> None:
         """Recompute delta-vs-reference traces for every non-ref lap."""
@@ -783,6 +1012,14 @@ class MultiChannelChart(QWidget):
             row.plot.removeItem(row.theo_best_item)
             row.theo_best_item = None
         self._rebuild_theo_best_trace()
+        # Which line is which lap, and what the dashed one is.
+        entries = [
+            (lap_display_name(self._laps[lap_idx], lap_idx), trace_color(lap_idx))
+            for lap_idx, _key in wanted
+        ]
+        if row.theo_best_item is not None:
+            entries.append((tr("theoretical best (best sectors)"), _THEO_BEST_COLOR))
+        row.set_legend(entries)
 
     def _split_distances(self) -> list[float]:
         """Sorted split distances (m) from the reference lap, if any."""
@@ -840,7 +1077,7 @@ class MultiChannelChart(QWidget):
         # Build a step curve starting at (0, 0).
         xs = np.concatenate(([0.0], np.asarray(sector_ends, dtype=float)))
         ys = np.concatenate(([0.0], cum_gap))
-        pen = QPen(pg.mkColor("#ffd166"))
+        pen = QPen(pg.mkColor(_THEO_BEST_COLOR))
         pen.setWidthF(1.5)
         pen.setStyle(Qt.PenStyle.DashLine)
         pen.setCosmetic(True)
@@ -862,7 +1099,7 @@ class MultiChannelChart(QWidget):
     def _sync_sector_markers(self) -> None:
         """Show the InSim split markers of the reference lap on every row."""
         signature = (self._axis_kind, tuple(self._splits))
-        pen = pg.mkPen("#ffd166", width=1, style=Qt.PenStyle.DotLine)
+        pen = pg.mkPen(_THEO_BEST_COLOR, width=1, style=Qt.PenStyle.DotLine)
         for row in self._all_rows():
             if row.sector_signature == signature:
                 continue
@@ -937,9 +1174,16 @@ class MultiChannelChart(QWidget):
 # ---------------------------------------------------------------------------
 
 
-def _axis_label(column: str, units: str) -> str:
-    label = channel_label(column)
-    return f"{label} [{units}]" if units else label
+def _row_kind(display: Display) -> str:
+    """``FLAG`` for a channel drawn as a strip, "" for one drawn as a trace."""
+    return FLAG if display.kind == FLAG else ""
+
+
+def _axis_key(display: Display) -> str:
+    """What two channels must have in common to be drawn on one axis."""
+    if display.share:
+        return f"share:{display.share}"
+    return f"{display.kind}|{display.unit}|{display.fixed}|{display.symmetric}|{display.from_zero}"
 
 
 def _x_axis_label(kind: str) -> str:

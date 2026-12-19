@@ -1379,3 +1379,94 @@ def test_mej12_strings_have_spanish_entries():
         "shown here for each lap.",
     ):
         assert text in _ES, text
+
+
+# ---------------------------------------------------------------------------
+# The delta to the reference lap is shown once
+# ---------------------------------------------------------------------------
+
+
+def test_the_delta_is_one_strip_above_the_worksheets_not_a_row_of_every_card(shown_tab, qapp):
+    tab, bus, loader, laps = shown_tab
+    qapp.processEvents()
+
+    strip = tab._delta_chart
+    assert tab._delta_strip.isVisible()
+    assert strip._delta_row is not None and sorted(strip._delta_row.items) == [(1, "__delta__")]
+    charts = [card.chart() for card in all_cards(tab) if card.chart() is not None]
+    assert charts and all(chart._delta_row is None for chart in charts)
+
+    # One lap: nothing to compare, no strip.
+    deliver_laps(bus, loader, laps[:1])
+    assert not tab._delta_strip.isVisible()
+
+    # Two laps by time: no delta against time either.
+    deliver_laps(bus, loader, laps)
+    assert tab._delta_strip.isVisible()
+    tab._axis_combo.setCurrentIndex(tab._axis_combo.findData("time"))
+    assert not tab._delta_strip.isVisible()
+
+
+def test_the_delta_strip_follows_the_zoom_and_the_cursor_of_the_worksheet(shown_tab, qapp):
+    tab, bus, _loader, _laps = shown_tab
+    qapp.processEvents()
+    strip = tab._delta_chart
+    first, second = (c.chart() for c in tab._worksheet_widgets[0][1][:2])
+
+    _user_zoom(second, 500.0, 900.0)
+    assert strip.x_range() == pytest.approx((500.0, 900.0))
+
+    # And the other way round: zooming the strip moves the worksheet.
+    _user_zoom(strip, 1000.0, 1400.0)
+    assert first.x_range() == pytest.approx((1000.0, 1400.0))
+    assert second.x_range() == pytest.approx((1000.0, 1400.0))
+
+    tab._reset_zoom_btn.click()
+    assert strip.x_is_auto() and first.x_is_auto()
+
+    bus.cursor_moved.emit(1234.0)
+    assert strip._delta_row.cursor.isVisible()
+    assert strip._delta_row.cursor.value() == pytest.approx(1234.0)
+    bus.cursor_left.emit()
+    assert not strip._delta_row.cursor.isVisible()
+
+
+def test_the_delta_strip_takes_the_zoom_of_the_worksheet_that_comes_on_screen(shown_tab, qapp):
+    tab, _bus, _loader, _laps = shown_tab
+    qapp.processEvents()
+    strip = tab._delta_chart
+    _user_zoom(tab._worksheet_widgets[0][1][0].chart(), 500.0, 900.0)
+    assert strip.x_range() == pytest.approx((500.0, 900.0))
+
+    tab._ws_tabs.setCurrentIndex(1)  # a worksheet nobody has zoomed
+
+    assert strip.x_is_auto()
+
+    tab._ws_tabs.setCurrentIndex(0)
+    assert strip.x_range() == pytest.approx((500.0, 900.0))
+
+
+def test_the_plot_of_the_delta_strip_is_as_wide_as_those_of_the_cards(shown_tab, qapp):
+    from PySide6.QtCore import QPoint
+
+    tab, _bus, _loader, _laps = shown_tab
+    for _ in range(4):
+        qapp.processEvents()
+    strip = tab._delta_chart
+    card_chart = tab._worksheet_widgets[0][1][0].chart()
+
+    def span(chart) -> tuple[int, int]:
+        left = chart.mapTo(tab, QPoint(0, 0)).x()
+        return left, left + chart.width()
+
+    assert span(strip) == span(card_chart), "one crosshair is one straight line"
+
+
+def test_a_card_header_names_its_channels_as_the_channel_list_does(shown_tab):
+    from lfs_telemetry.studio.i18n import channel_label
+
+    tab, _bus, _loader, _laps = shown_tab
+    card = next(c for c in all_cards(tab) if c.component.channels == ["throttle", "brake"])
+
+    assert card._channels_lbl.text() == f"{channel_label('throttle')}, {channel_label('brake')}"
+    assert card._channels_lbl.toolTip() == "throttle, brake", "the column names, on demand"

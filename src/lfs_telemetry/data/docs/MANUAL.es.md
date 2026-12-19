@@ -292,17 +292,35 @@ mide, su unidad y cómo interpretarlo.
   de la página se acercan y se desplazan a la vez.
 - La franja que hay bajo los botones nombra las vueltas cargadas. En una
   fila con un solo canal, cada vuelta tiene su color. En una fila que
-  comparten varios canales, cada canal tiene un color y las vueltas se
-  distinguen por el tipo de línea (continua, a trazos, de puntos), como
-  muestra la franja.
-- Con dos o más vueltas y el eje X por distancia, una fila en la parte
-  superior de cada gráfica, `Δt vs ref [s]`, muestra el tiempo que cada
-  vuelta gana o pierde respecto a la de referencia a lo largo de la
-  pista: por encima de cero va por detrás de la referencia; por debajo,
-  por delante. Cuando las vueltas tienen los parciales de LFS, una línea
-  amarilla a trazos en esa fila muestra la mejor vuelta teórica (el
-  mejor sector de todas las vueltas, sector a sector) y unas líneas de
-  puntos señalan los parciales.
+  comparten varios canales, cada canal tiene un color, que se indica en
+  la línea que hay sobre la gráfica, y las vueltas se distinguen por el
+  tipo de línea (continua, a trazos, de puntos), como muestra la franja.
+  Las cuatro ruedas tienen siempre los mismos colores y se nombran FL,
+  FR, RL, RR (delantera izquierda, delantera derecha, trasera izquierda,
+  trasera derecha).
+- Cada canal se dibuja en la unidad que lee un piloto (km/h, grados,
+  tanto por ciento, g, kN, mm, °C), sea cual sea la unidad en que lo
+  guarda el archivo, y su eje sigue una regla propia: un pedal va de 0 a
+  100 %, una aceleración está centrada en el cero, una velocidad empieza
+  en cero. El rango sale del grueso de la vuelta, así que un pico
+  aislado (una rueda que patina un instante) se sale de la gráfica y no
+  aplasta el resto. Las cuatro ruedas de una misma magnitud comparten
+  escala en todas las gráficas, de modo que una delantera y una trasera
+  se comparan de un vistazo. El eje no cambia al acercar la vista a lo
+  largo de la vuelta.
+- Un canal de sí o no (una rueda bloqueada, un testigo encendido) es una
+  franja fina, rellena donde está activo, con un carril por vuelta.
+- Con dos o más vueltas y el eje X por distancia, una franja encima de
+  las hojas, `Δt frente a ref. [s]`, muestra el tiempo que cada vuelta gana o
+  pierde respecto a la de referencia a lo largo de la pista: por encima
+  de cero va por detrás de la referencia; por debajo, por delante. Está
+  una sola vez, para todas las hojas, y sigue el zoom y el cursor de las
+  gráficas. Cuando las vueltas tienen los parciales de LFS, una línea
+  amarilla a trazos muestra en ella la mejor vuelta teórica (el mejor
+  sector de todas las vueltas, sector a sector) y unas líneas de puntos
+  señalan los parciales.
+- En un diagrama de dos aceleraciones (el diagrama G-G), los círculos
+  marcan 0,5 g, 1 g y 1,5 g de aceleración total.
 
 Una captura hecha sin el paquete completo de OutSim no tiene posición en
 la pista: solo se puede dibujar por tiempo. Los canales que una vuelta

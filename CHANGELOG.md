@@ -39,6 +39,27 @@ Found and measured in the first sessions against a running LFS (0.8D).
 
 ### Changed
 
+- **The graphs of the Telemetry tab read like a dashboard, not like a
+  file.** Every channel is drawn in the unit a driver reads (km/h,
+  degrees, per cent, g, kN, mm, °C) whatever unit the file stores, and
+  named by its name, never by its column. Every axis has a rule: a pedal
+  runs from 0 to 100 %, an acceleration is centred on zero, a speed
+  starts at zero, and the range comes from the bulk of the lap, so one
+  instant of wheelspin no longer flattens the slip graph. The four
+  wheels of a quantity share one scale in every graph and keep one
+  colour each (FL, FR, RL, RR). The legend of a shared row is a line
+  above the plot instead of a box on top of the data. A yes/no channel
+  is a strip with a lane per lap, filled where it is on. The exports
+  keep the stored units.
+- **The delta to the reference lap is shown once**, in a strip above the
+  worksheets that follows their zoom and their cursor, instead of taking
+  half of every graph.
+- The G-G diagram is in g, square, with circles at 0.5 g, 1 g and 1.5 g.
+  Bars are in the unit shown and on the scale of their channels. In the
+  templates, *Wheel lock indicator* shows the lock-up of each wheel as
+  strips (it drew the slip ratio again), *Brake bias + Pedal* is in per
+  cent on one axis, and *Camber to the road* replaces *Ride height*,
+  which repeated the suspension travel.
 - **The Capture tab is gone.** Its fields are in *Tools → Capture
   settings…* (also the *Settings…* button of the bar) and are now
   remembered from one start to the next; its log is the *Capture log*

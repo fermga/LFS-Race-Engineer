@@ -424,6 +424,9 @@ _.reference_name  # method. inspection hook. Read by: tests (test_lap_legend.py,
 
 # studio/charts/xy_panel.py
 _.point_counts  # method. inspection hook. Read by: tests (test_workbook_tab.py, test_xy_panel.py)
+_.ring_radii  # method. inspection hook. Read by: tests (test_xy_panel.py)
+_.legend_names  # method. inspection hook. Read by: tests (test_multi_chart.py)
+_.bar_values  # method. inspection hook. Read by: tests (test_bar_panel.py)
 
 # studio/models/captures_model.py
 _.set_captures  # method. inspection hook. Read by: tests (test_captures_dock.py)
