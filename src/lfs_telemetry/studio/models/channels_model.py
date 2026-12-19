@@ -29,7 +29,7 @@ from PySide6.QtGui import QStandardItem, QStandardItemModel
 from ...telemetry import ChannelInfo, channels_by_group
 from ..i18n import current_language, tr
 
-# Display order matches the Dash viewer for muscle memory continuity.
+# Display order of the groups in the channel tree.
 _GROUP_ORDER: tuple[str, ...] = (
     "Driver",
     "Engine",

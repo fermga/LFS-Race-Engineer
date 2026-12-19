@@ -5,7 +5,8 @@ once per environment (AS, AU, BL, FE, KY, LA, RO, SO, WE).  It declares
 the number of base layout configurations the environment ships with and
 the world bounding-box of that environment in metres.
 
-Format (reverse-engineered, validated against the 9 LFS-shipped files):
+LFS publishes no description of this format. The layout below was worked
+out from the files and holds for the 9 that LFS ships:
 
   Bytes 0..5   : ASCII magic 'LFSPIN'
   Bytes 6..11  : reserved (always 0x00)

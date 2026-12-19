@@ -1,28 +1,23 @@
-"""Native Qt-based telemetry studio (MoTeC i2 / AIM RaceStudio class).
+"""Studio: the desktop application (PySide6 + pyqtgraph).
 
-This package replaces the Dash + Plotly viewer with a desktop GUI built on
-PySide6 + pyqtgraph. Backend reuse is total: every loader, model and
-analysis lives in :mod:`lfs_telemetry.telemetry` and is consumed unchanged.
+Everything that reads, computes or stores telemetry lives in
+:mod:`lfs_telemetry.telemetry`; this package only shows it.
 
-Public entry point::
+Start it with::
 
-    python -m lfs_telemetry.studio C:\\path\\to\\captures
+    python -m lfs_telemetry.studio [folder or capture.csv]
 
-or, after install, ``lfs-telemetry-studio C:\\path\\to\\captures``.
+or, once installed, with the ``lfs-race-engineer`` command.
 
-Architecture
-------------
-
-* :mod:`lfs_telemetry.studio.app`          — :class:`QApplication` factory + theme.
-* :mod:`lfs_telemetry.studio.main_window`  — :class:`QMainWindow` with dock layout.
-* :mod:`lfs_telemetry.studio.signals`      — process-wide :class:`SignalBus` (Qt signals).
-* :mod:`lfs_telemetry.studio.models`       — Qt models wrapping the telemetry layer.
-* :mod:`lfs_telemetry.studio.widgets`      — dockable panels (captures, channels, charts).
-* :mod:`lfs_telemetry.studio.charts`       — pyqtgraph chart widgets + LTTB decimation.
-
-Why a new package and not edits in :mod:`lfs_telemetry.app`?
-The Dash/Plotly app stays untouched while the Qt slice matures. Once the
-Studio reaches feature parity the Dash app is removed in a single commit.
+* :mod:`lfs_telemetry.studio.app`         — the :class:`QApplication`, the theme,
+  and the garbage collector kept on the GUI thread.
+* :mod:`lfs_telemetry.studio.main_window` — the window, its docks and menus.
+* :mod:`lfs_telemetry.studio.signals`     — the :class:`SignalBus` the panels share.
+* :mod:`lfs_telemetry.studio.models`      — Qt models and the lap loader.
+* :mod:`lfs_telemetry.studio.widgets`     — tabs and docks.
+* :mod:`lfs_telemetry.studio.charts`      — chart widgets and their lap arrays.
+* :mod:`lfs_telemetry.studio.workbooks`   — workbooks: worksheets of chart cards.
+* :mod:`lfs_telemetry.studio.vr`          — mirror of the overlay in SteamVR.
 """
 
 from __future__ import annotations

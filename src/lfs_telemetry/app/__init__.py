@@ -1,10 +1,11 @@
-"""Capture-process support modules for the LFS Race Engineer Studio.
+"""What Studio needs that is not a widget: the capture process and the workspace.
 
-This package used to ship a Dash/Plotly viewer; that legacy UI was
-removed in favour of the PySide6 ``studio`` package. The two modules
-that survive (:mod:`capture_runner`, :mod:`state`) are still consumed
-by the Studio Capture / Live tabs to spawn and manage the headless
-``lfs-telemetry capture`` subprocess.
+* :mod:`capture_runner` starts, supervises and stops the
+  ``lfs-telemetry capture`` process for the Capture and Live tabs.
+* :mod:`state` holds the workspace: the captures of a folder and the
+  laps loaded from it.
+
+Neither imports Qt.
 """
 
 from __future__ import annotations

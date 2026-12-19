@@ -5,8 +5,9 @@ one per ``<LAYOUT>_<CAR>`` combination — and describe how the canonical
 LFS AI drives a given track with a given car: a coarse segmentation of
 the PTH centerline plus a lateral offset per segment.
 
-Reverse-engineered schema (validated against 1718 install files, 89
-layouts × 20 cars):
+LFS publishes no description of this format. The layout below was worked
+out from the files and holds for the 1718 of an install (89 layouts × 20
+cars):
 
 ::
 

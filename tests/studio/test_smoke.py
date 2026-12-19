@@ -1,7 +1,6 @@
 """Studio smoke + structural tests.
 
-Skipped automatically if PySide6 isn't installed (e.g. on a CI runner
-that only validates the Dash viewer slice).
+Skipped automatically if PySide6 isn't installed (the core-only install).
 """
 
 from __future__ import annotations
@@ -83,13 +82,14 @@ def test_main_window_constructs(qapp, tmp_path: Path):
 
 
 def test_main_window_with_synthetic_capture(qapp, tmp_path: Path):
-    """If a synthetic capture exists, the captures dock loads it."""
-    src = Path("captures/synthetic.csv")
-    if not src.exists():
-        pytest.skip("no synthetic capture available")
+    """The captures dock lists a capture that is in the workspace."""
+    # One of the two synthetic laps of the repository: a real file in the
+    # current format. (This test used to look for a file that never
+    # existed, and so never ran.)
+    src = Path(__file__).resolve().parents[2] / "assets" / "synthetic_BL1_FBM_lap01.csv"
     ws = tmp_path / "captures"
     ws.mkdir()
-    (ws / "synthetic.csv").write_bytes(src.read_bytes())
+    (ws / "synthetic_lap01.csv").write_bytes(src.read_bytes())
     win = MainWindow(ws)
     try:
         # The captures dock auto-refreshes during construction.
@@ -98,8 +98,8 @@ def test_main_window_with_synthetic_capture(qapp, tmp_path: Path):
         dock = win.findChild(CapturesDock)
         assert dock is not None
         assert len(dock.selected_paths()) == 0
-        # And the model has at least one row.
+        # The file has a "# meta" line, so it is listed without being read.
         model = dock._model  # internal but stable
-        assert model.rowCount() >= 1
+        assert model.rowCount() == 1
     finally:
         win.close()

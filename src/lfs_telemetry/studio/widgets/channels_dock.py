@@ -47,7 +47,7 @@ from ..workbooks import MAX_CHANNELS_PER_COMPONENT
 # stack and the track-map overlay degrade. Enforced at tick time.
 MAX_SELECTED_CHANNELS = MAX_CHANNELS_PER_COMPONENT
 
-# Suggested defaults — same set the Dash viewer started with.
+# Suggested defaults: the channels a first look at a lap needs.
 DEFAULT_CHANNELS: tuple[str, ...] = (
     "speed_ms",
     "throttle",

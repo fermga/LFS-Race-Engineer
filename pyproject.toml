@@ -182,8 +182,9 @@ branch = false
 omit = ["*/lfs_telemetry/experimental/*"]
 
 [tool.coverage.report]
-# Floor measured on CI when coverage joined the pipeline (MEJ-01): 56.2 %
-# on Linux and on Windows. Raise it as tests are added, never lower it.
-fail_under = 56
+# CI measures 92.8 % on Linux and on Windows (56.2 % when coverage joined
+# the pipeline). The floor sits a little below so that a change of a few
+# lines does not fail the build; raise it as tests are added, never lower it.
+fail_under = 90
 show_missing = true
 skip_covered = true
