@@ -48,7 +48,8 @@ Found and measured in the first sessions against a running LFS (0.8D).
   but the address asked for, serves no file and sends nothing to LFS.
   The live snapshot gains, for each car of the standings, its place on
   the track, the flags it is shown and whether it has finished, and the
-  laps of the race (`race_laps_total`).
+  laps of the race (`race_laps_total`). Cars that run together are
+  pushed apart on the map so that every number can be read.
 - **What to change in the set-up: the Set-up tab.** After the pages that
   answer a question, one that asks what to change in the set-up. It
   reads the selected laps for symptoms (a brake pedal used as a switch,
@@ -65,6 +66,12 @@ Found and measured in the first sessions against a running LFS (0.8D).
   can be saved as a new set-up file, a copy with that one value
   changed; the driver's own file is never written over. The fixed
   reference lap, starts from the grid and out-laps are not counted.
+  Nothing is written for one car or one track: a symptom is a share of
+  the part of the lap it belongs to (locked wheels against the time on
+  the brakes, sliding against the time in the corners, wheelspin against
+  the time on the throttle), so a short lap and a long one are read
+  alike, and what depends on the car (the steering lock, the
+  differential of each axle) comes from the set-up file.
   New modules `telemetry.setup_file` (reads and writes `.set` files)
   and `telemetry.setup_advice`.
 - **A reference lap you fix.** Right-click a lap in the Captures panel,

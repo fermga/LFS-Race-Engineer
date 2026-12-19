@@ -805,66 +805,81 @@ _ES: dict[str, str] = {
     # What the laps show.
     (
         "The brake pedal goes from nothing to everything at once, and the front wheels "
-        "are locked {front_lock_s:.1f} s a lap (the rear ones {rear_lock_s:.1f} s)."
+        "are locked {front_lock_pct:.0f} % of the time on the brakes ({front_lock_s:.1f} s "
+        "a lap; the rear ones {rear_lock_s:.1f} s)."
     ): (
         "El pedal de freno pasa de nada a todo de golpe, y las ruedas delanteras van "
-        "bloqueadas {front_lock_s:.1f} s por vuelta (las traseras {rear_lock_s:.1f} s)."
+        "bloqueadas el {front_lock_pct:.0f} % del tiempo de frenada ({front_lock_s:.1f} s "
+        "por vuelta; las traseras {rear_lock_s:.1f} s)."
     ),
     (
-        "The front wheels lock first: {front_lock_s:.1f} s a lap locked, against "
-        "{rear_lock_s:.1f} s of the rear ones."
+        "The front wheels lock first: locked {front_lock_pct:.0f} % of the time on the "
+        "brakes ({front_lock_s:.1f} s a lap), against {rear_lock_s:.1f} s of the rear ones."
     ): (
-        "Las ruedas delanteras bloquean antes: {front_lock_s:.1f} s por vuelta bloqueadas, "
-        "frente a {rear_lock_s:.1f} s de las traseras."
+        "Las ruedas delanteras bloquean antes: bloqueadas el {front_lock_pct:.0f} % del "
+        "tiempo de frenada ({front_lock_s:.1f} s por vuelta), frente a {rear_lock_s:.1f} s "
+        "de las traseras."
     ),
     (
-        "The rear wheels lock first: {rear_lock_s:.1f} s a lap locked, against "
-        "{front_lock_s:.1f} s of the front ones."
+        "The rear wheels lock first: locked {rear_lock_pct:.0f} % of the time on the "
+        "brakes ({rear_lock_s:.1f} s a lap), against {front_lock_s:.1f} s of the front ones."
     ): (
-        "Las ruedas traseras bloquean antes: {rear_lock_s:.1f} s por vuelta bloqueadas, "
-        "frente a {front_lock_s:.1f} s de las delanteras."
+        "Las ruedas traseras bloquean antes: bloqueadas el {rear_lock_pct:.0f} % del tiempo "
+        "de frenada ({rear_lock_s:.1f} s por vuelta), frente a {front_lock_s:.1f} s de las "
+        "delanteras."
     ),
     (
-        "The steering is at its end {at_lock_pct:.0f} % of the lap ({lock_deg:.0f}°) and "
-        "the front tyres slide {front_slide_s:.1f} s a lap: they are turned further than "
-        "they can grip."
+        "The steering is at its end ({lock_deg:.0f}°) {at_lock_pct:.0f} % of the time in the "
+        "corners, and the front tyres slide {front_slide_pct:.0f} % of it "
+        "({front_slide_s:.1f} s a lap): they are turned further than they can grip."
     ): (
-        "La dirección va a tope el {at_lock_pct:.0f} % de la vuelta ({lock_deg:.0f}°) y los "
-        "neumáticos delanteros deslizan {front_slide_s:.1f} s por vuelta: van más girados de "
-        "lo que pueden agarrar."
+        "La dirección va a tope ({lock_deg:.0f}°) el {at_lock_pct:.0f} % del tiempo en curva, "
+        "y los neumáticos delanteros deslizan el {front_slide_pct:.0f} % de ese tiempo "
+        "({front_slide_s:.1f} s por vuelta): van más girados de lo que pueden agarrar."
     ),
     (
         "In the corners the front tyres work at {balance_deg:.1f}° more slip than the "
-        "rear ones and slide {front_slide_s:.1f} s a lap: the car understeers."
+        "rear ones and slide {front_slide_pct:.0f} % of the time ({front_slide_s:.1f} s a "
+        "lap): the car understeers."
     ): (
         "En las curvas los neumáticos delanteros trabajan con {balance_deg:.1f}° más de "
-        "deriva que los traseros y deslizan {front_slide_s:.1f} s por vuelta: el coche "
-        "subvira."
+        "deriva que los traseros y deslizan el {front_slide_pct:.0f} % del tiempo "
+        "({front_slide_s:.1f} s por vuelta): el coche subvira."
     ),
     (
-        "In the corners the rear tyres slide {rear_slide_s:.1f} s a lap (the front ones "
-        "{front_slide_s:.1f} s): the car oversteers."
+        "In the corners the rear tyres slide {rear_slide_pct:.0f} % of the time "
+        "({rear_slide_s:.1f} s a lap; the front ones {front_slide_s:.1f} s): the car "
+        "oversteers."
     ): (
-        "En las curvas los neumáticos traseros deslizan {rear_slide_s:.1f} s por vuelta "
-        "(los delanteros {front_slide_s:.1f} s): el coche sobrevira."
+        "En las curvas los neumáticos traseros deslizan el {rear_slide_pct:.0f} % del tiempo "
+        "({rear_slide_s:.1f} s por vuelta; los delanteros {front_slide_s:.1f} s): el coche "
+        "sobrevira."
     ),
     (
-        "One driven wheel spins alone out of the corners: {spin_left_s:.1f} s a lap the "
-        "left one, {spin_right_s:.1f} s the right one."
+        "One driven wheel spins alone out of the corners, {spin_pct:.0f} % of the time on "
+        "the throttle: {spin_left_s:.1f} s a lap the left one, {spin_right_s:.1f} s the "
+        "right one."
     ): (
-        "Una rueda motriz patina sola a la salida de las curvas: {spin_left_s:.1f} s por "
-        "vuelta la izquierda, {spin_right_s:.1f} s la derecha."
+        "Una rueda motriz patina sola a la salida de las curvas, el {spin_pct:.0f} % del "
+        "tiempo acelerando: {spin_left_s:.1f} s por vuelta la izquierda, "
+        "{spin_right_s:.1f} s la derecha."
     ),
     (
-        "The throttle goes from nothing to everything at once, and the driven wheels "
-        "spin {spin_left_s:.1f} s (left) and {spin_right_s:.1f} s (right) a lap."
+        "The throttle goes from nothing to everything at once, and a driven wheel spins "
+        "{spin_pct:.0f} % of the time on it ({spin_left_s:.1f} s a lap the left one, "
+        "{spin_right_s:.1f} s the right one)."
     ): (
-        "El acelerador pasa de nada a todo de golpe, y las ruedas motrices patinan "
-        "{spin_left_s:.1f} s (izquierda) y {spin_right_s:.1f} s (derecha) por vuelta."
+        "El acelerador pasa de nada a todo de golpe, y una rueda motriz patina el "
+        "{spin_pct:.0f} % del tiempo acelerando ({spin_left_s:.1f} s por vuelta la "
+        "izquierda, {spin_right_s:.1f} s la derecha)."
     ),
     (
-        "The engine is on its limiter in top gear for {limiter_s:.1f} s a lap."
-    ): "El motor va en el corte en la marcha más larga {limiter_s:.1f} s por vuelta.",
+        "The engine is on its limiter in top gear {limiter_pct:.1f} % of the lap "
+        "({limiter_s:.1f} s)."
+    ): (
+        "El motor va en el corte en la marcha más larga el {limiter_pct:.1f} % de la vuelta "
+        "({limiter_s:.1f} s)."
+    ),
     (
         "In top gear the engine only reaches {top_gear_rpm:.0f} rpm of the {max_rpm:.0f} "
         "it revs to."
@@ -923,6 +938,19 @@ _ES: dict[str, str] = {
     ): (
         "Más subviraje al acelerar con tracción delantera; un derrape más brusco con "
         "tracción trasera."
+    ),
+    "More understeer on the power: the front pulls straight on.": (
+        "Más subviraje al acelerar: el tren delantero tira recto."
+    ),
+    "A sharper slide when the rear lets go on the power.": (
+        "Un derrape más brusco cuando la trasera se va al acelerar."
+    ),
+    (
+        "These laps say nothing of the tyres (they were recorded without the wheel data "
+        "of OutSim): only the gearing can be read from them."
+    ): (
+        "Estas vueltas no dicen nada de los neumáticos (se grabaron sin los datos de ruedas "
+        "de OutSim): de ellas solo se puede leer el desarrollo."
     ),
     "On a longer straight top gear may run out.": (
         "En una recta más larga la marcha más larga puede quedarse corta."

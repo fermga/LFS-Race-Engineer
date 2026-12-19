@@ -506,6 +506,36 @@ def test_the_two_ways_of_a_setting_do_not_read_the_same(qapp):
     assert texts(sa.ON_THE_LIMITER) != texts(sa.SHORT_OF_REVS)
 
 
+def test_the_cost_of_more_locking_is_that_of_the_axle_that_has_it(qapp):
+    def cost(axle: str) -> str:
+        change = sa.Change(sa.DIFF_POWER_LOCK, 1, 30.0, 40.0, "%", 10.0, axle)
+        return cost_text(sa.Advice(sa.Symptom(sa.ONE_WHEEL_SPIN, 3, 3, 0.5, {}), change, 1.0))
+
+    assert cost("front") == tr("More understeer on the power: the front pulls straight on.")
+    assert cost("rear") == tr("A sharper slide when the rear lets go on the power.")
+    assert len({cost("front"), cost("rear"), cost("")}) == 3
+
+
+def test_laps_without_wheel_data_are_said_to_be_so(made):
+    page, laps, _signals = made
+    bare = [lap(f"{n}.csv", brake=_switch((100, 300))) for n in range(3)]
+    laps.give(*bare)
+    assert page.cards() == []
+    assert page.warning_text() == tr(
+        "These laps say nothing of the tyres (they were recorded without the wheel data "
+        "of OutSim): only the gearing can be read from them."
+    )
+    laps.give(harsh("1.csv"), harsh("2.csv"), harsh("3.csv"))
+    assert page.warning_text() == ""
+
+
+def test_the_figures_of_a_card_are_shares_and_seconds(made):
+    page, laps, _signals = made
+    laps.give(harsh("1.csv"), harsh("2.csv"), harsh("3.csv"))
+    shown = dict(page.cards()[0].lines())[tr("What the laps show")]
+    assert "100 %" in shown and "20.0 s" in shown  # all the braking, 20 s of it
+
+
 def test_the_name_proposed_tells_the_change_in_the_garage(qapp):
     assert proposed_name(_change(sa.BRAKE_STRENGTH, -1, 604.0, 515.0, "Nm", 0.15)) == (
         "RE_brake_515"

@@ -20,10 +20,20 @@ Two things keep the advice honest:
   the figures it was drawn from, so that whoever shows it can say "the
   front wheels were locked for 7.2 s of the lap, the rear ones for 0.4".
 
-The thresholds are the ones measured on real laps of 19 December 2026
-(an XFG at Blackwood: the LFS AI, which brakes without ever reaching 90 %
-of the pedal and shows none of these symptoms, and a driver on a gamepad,
-who shows the two driver ones in every lap).
+Nothing here knows a car or a track. A symptom is a share of the part of
+the lap it belongs to, not a number of seconds: locked wheels against the
+time on the brakes, sliding against the time in the corners, wheelspin
+against the time on the throttle, the limiter against the lap. So a lap
+of forty seconds and one of three minutes are read alike. What depends on
+the car is taken from the set-up file when there is one: the steering
+lock, the differential each axle has.
+
+The thresholds were set on real laps of 19 December 2026: the LFS AI in a
+front-wheel-drive road car at Blackwood and in a single-seater at Aston
+(it brakes without ever reaching 90 % of the pedal, and shows none of
+these symptoms in either), and a driver on a gamepad, who shows the
+driver's ones in every lap. They are few cars: the advice is a reading of
+the laps, not a verdict.
 
 The Set-up tab of Studio shows the advice (``studio.widgets.setup_page``);
 :func:`apply_change` makes the set-up a change asks for.
@@ -108,32 +118,44 @@ _WEIGHTS: dict[str, dict[str, float]] = {
 }
 
 # --- thresholds ----------------------------------------------------------------
+# A symptom needs a share of the part of the lap it belongs to (so that the
+# length of the lap does not matter) and a least number of seconds (so that
+# a lap that hardly brakes, or hardly turns, says nothing).
 #: A pedal pressed from 5 % to 90 % in less than this is on or off (seconds).
 HARSH_RISE_S = 0.15
 #: ...and held near its end for at least this share of the time it is pressed.
 HARSH_HELD_SHARE = 0.5
-#: Seconds of a lap with an axle locked from which it is a symptom.
-LOCK_MIN_S = 1.0
+#: Share of the time on the brakes with an axle locked from which it is a symptom.
+LOCK_MIN_SHARE = 0.08
+LOCK_MIN_S = 0.5
 #: One axle locks "first" when it is locked this many times longer than the other.
 LOCK_RATIO = 3.0
-#: Share of the lap with the steering near its end from which it is a symptom.
-STEER_AT_LOCK_SHARE = 0.05
-#: "Near its end": above this share of the largest steering angle of the lap,
-#: when that angle is a lock at all (degrees).
+#: Share of the time in the corners with the steering near its end from
+#: which it is a symptom.
+STEER_AT_LOCK_SHARE = 0.15
+#: "Near its end": above this share of the steering lock. The lock is the
+#: one of the set-up; without a set-up, the largest angle of the lap when
+#: that is a lock at all (degrees).
 STEER_NEAR_LOCK = 0.9
 STEER_LOCK_MIN_DEG = 15.0
-#: Seconds of a lap with an axle sliding from which it is a symptom.
-SLIDE_MIN_S = 2.0
-#: Front-minus-rear slip angle in the corners from which the car is not neutral (degrees).
+#: Share of the time in the corners with an axle sliding from which it is a symptom.
+SLIDE_MIN_SHARE = 0.08
+SLIDE_MIN_S = 1.0
+#: Front-minus-rear slip angle in the corners from which the car is not
+#: neutral (degrees), and from which it is not whatever else the laps show.
 BALANCE_MIN_DEG = 1.5
-#: Seconds of a lap with a driven wheel spinning from which it is a symptom.
-SPIN_MIN_S = 1.0
+BALANCE_CLEAR_DEG = 3.0
+#: Share of the time on the throttle with a driven wheel spinning from
+#: which it is a symptom.
+SPIN_MIN_SHARE = 0.04
+SPIN_MIN_S = 0.5
 #: One wheel spins "alone" when it spins this many times longer than its pair.
 SPIN_RATIO = 2.0
 #: Revs from which the engine is on its limiter, as a share of the highest of the lap.
 LIMITER_SHARE = 0.99
-#: Seconds on the limiter in top gear from which the gearing is too short.
-LIMITER_MIN_S = 1.0
+#: Share of the lap on the limiter in top gear from which the gearing is too short.
+LIMITER_MIN_SHARE = 0.01
+LIMITER_MIN_S = 0.5
 #: Top-gear revs under this share of the highest of the lap: the gearing is too long.
 SHORT_OF_REVS_SHARE = 0.88
 #: Share of the laps that must show a symptom for it to count.
@@ -256,11 +278,35 @@ def _harsh(pedal: np.ndarray | None, frame: pd.DataFrame, seconds: np.ndarray) -
     return total > 0.0 and float(seconds[held].sum()) / total >= HARSH_HELD_SHARE
 
 
-def lap_symptoms(lap: LapTelemetry) -> dict[str, dict[str, float]]:
+def _enough(flagged_s: float, phase_s: float, min_share: float, min_s: float) -> bool:
+    """Is ``flagged_s`` a symptom: long enough, and enough of its part of the lap?"""
+    return flagged_s >= min_s and phase_s > 0.0 and flagged_s / phase_s >= min_share
+
+
+def _pct(part_s: float, whole_s: float) -> float:
+    return 100.0 * min(1.0, part_s / whole_s) if whole_s > 0.0 else 0.0
+
+
+def has_wheel_data(lap: LapTelemetry) -> bool:
+    """Does ``lap`` say what its tyres did (it was recorded with OutSim's wheels)?"""
+    frame = lap.enriched
+    for kind in ("lockup", "sliding", "wheelspin"):
+        for wheel in (*FRONT, *REAR):
+            values = _column(frame, f"wheel_{wheel}_{kind}")
+            if values is not None and np.isfinite(values).any():
+                return True
+    return False
+
+
+def lap_symptoms(
+    lap: LapTelemetry, steering_lock_deg: float | None = None
+) -> dict[str, dict[str, float]]:
     """The symptoms one lap shows: ``{key: figures}``.
 
-    A lap without the wheel channels of OutSim shows none of the tyre
-    ones; a lap without a channel a symptom needs does not show it.
+    ``steering_lock_deg`` is the lock of the set-up the lap was driven
+    with, when it is known. A lap without the wheel channels of OutSim
+    shows none of the tyre symptoms; a lap without a channel a symptom
+    needs does not show it.
     """
     frame = _rows(lap)
     seconds = _seconds(frame)
@@ -272,49 +318,79 @@ def lap_symptoms(lap: LapTelemetry) -> dict[str, dict[str, float]]:
     brake, throttle = _column(frame, "brake"), _column(frame, "throttle")
     harsh_brake = _harsh(brake, frame, seconds)
     harsh_throttle = _harsh(throttle, frame, seconds)
+    braking_s = float(seconds[np.nan_to_num(brake) > PEDAL_ON].sum()) if brake is not None else 0.0
+    power_s = (
+        float(seconds[np.nan_to_num(throttle) > PEDAL_ON].sum()) if throttle is not None else 0.0
+    )
+    lateral = _column(frame, "accel_lat_mps2")
+    turning = (
+        np.abs(np.nan_to_num(lateral)) >= CORNERING_MIN_G * _G
+        if lateral is not None
+        else np.zeros(len(frame), dtype=bool)
+    )
+    turning_s = float(seconds[turning].sum())
 
     # --- brakes -------------------------------------------------------------
     front_lock = float(seconds[_flag(frame, "wheel_*_lockup", FRONT)].sum())
     rear_lock = float(seconds[_flag(frame, "wheel_*_lockup", REAR)].sum())
-    locks = {"front_lock_s": front_lock, "rear_lock_s": rear_lock}
-    if harsh_brake and max(front_lock, rear_lock) >= LOCK_MIN_S:
+    locks = {
+        "front_lock_s": front_lock,
+        "rear_lock_s": rear_lock,
+        "front_lock_pct": _pct(front_lock, braking_s),
+        "rear_lock_pct": _pct(rear_lock, braking_s),
+        "lock_pct": _pct(max(front_lock, rear_lock), braking_s),
+    }
+    front_locks = _enough(front_lock, braking_s, LOCK_MIN_SHARE, LOCK_MIN_S)
+    rear_locks = _enough(rear_lock, braking_s, LOCK_MIN_SHARE, LOCK_MIN_S)
+    if harsh_brake and (front_locks or rear_locks):
         found[HARSH_BRAKING] = locks
-    elif front_lock >= LOCK_MIN_S and front_lock >= LOCK_RATIO * rear_lock:
+    elif front_locks and front_lock >= LOCK_RATIO * rear_lock:
         found[FRONT_LOCKS_FIRST] = locks
-    elif rear_lock >= LOCK_MIN_S and rear_lock >= LOCK_RATIO * front_lock:
+    elif rear_locks and rear_lock >= LOCK_RATIO * front_lock:
         found[REAR_LOCKS_FIRST] = locks
 
     # --- balance -------------------------------------------------------------
     front_slide = float(seconds[_flag(frame, "wheel_*_sliding", FRONT)].sum())
     rear_slide = float(seconds[_flag(frame, "wheel_*_sliding", REAR)].sum())
+    front_slides = _enough(front_slide, turning_s, SLIDE_MIN_SHARE, SLIDE_MIN_S)
+    rear_slides = _enough(rear_slide, turning_s, SLIDE_MIN_SHARE, SLIDE_MIN_S)
     steer = _column(frame, "input_steer")
     at_lock_share = 0.0
     lock_deg = 0.0
     if steer is not None and np.isfinite(steer).any():
         angle = np.abs(np.degrees(np.nan_to_num(steer)))
-        lock_deg = float(angle.max())
-        if lock_deg >= STEER_LOCK_MIN_DEG:
-            at_lock_share = float(seconds[angle >= STEER_NEAR_LOCK * lock_deg].sum()) / total
-    slides = {"front_slide_s": front_slide, "rear_slide_s": rear_slide}
-    past_grip = at_lock_share >= STEER_AT_LOCK_SHARE and front_slide >= SLIDE_MIN_S
+        if steering_lock_deg is not None and steering_lock_deg > 0.0:
+            lock_deg = float(steering_lock_deg)
+        elif float(angle.max()) >= STEER_LOCK_MIN_DEG:
+            lock_deg = float(angle.max())
+        if lock_deg > 0.0 and turning_s > 0.0:
+            at_lock = float(seconds[angle >= STEER_NEAR_LOCK * lock_deg].sum())
+            at_lock_share = min(1.0, at_lock / turning_s)
+    slides = {
+        "front_slide_s": front_slide,
+        "rear_slide_s": rear_slide,
+        "front_slide_pct": _pct(front_slide, turning_s),
+        "rear_slide_pct": _pct(rear_slide, turning_s),
+    }
+    past_grip = at_lock_share >= STEER_AT_LOCK_SHARE and front_slides
     if past_grip:
         found[STEERING_PAST_GRIP] = {
             **slides,
             "at_lock_pct": 100.0 * at_lock_share,
             "lock_deg": lock_deg,
         }
-    lateral, balance = _column(frame, "accel_lat_mps2"), _column(frame, "slip_angle_balance_rad")
-    if lateral is not None and balance is not None:
-        turning = (np.abs(np.nan_to_num(lateral)) >= CORNERING_MIN_G * _G) & np.isfinite(balance)
-        if turning.any():
-            median = math.degrees(float(np.median(balance[turning])))
+    balance = _column(frame, "slip_angle_balance_rad")
+    if balance is not None:
+        cornering = turning & np.isfinite(balance)
+        if cornering.any():
+            median = math.degrees(float(np.median(balance[cornering])))
             figures = {**slides, "balance_deg": median}
             # A front axle slid by the steering says nothing of the balance of the car.
-            if not past_grip and median >= BALANCE_MIN_DEG and front_slide >= rear_slide:
+            front_led = median >= BALANCE_MIN_DEG and front_slides and front_slide >= rear_slide
+            rear_led = rear_slides and rear_slide > front_slide
+            if not past_grip and (front_led or median >= BALANCE_CLEAR_DEG):
                 found[UNDERSTEER] = figures
-            elif median <= -BALANCE_MIN_DEG or (
-                rear_slide >= SLIDE_MIN_S and rear_slide > front_slide
-            ):
+            elif median <= -BALANCE_MIN_DEG or rear_led:
                 found[OVERSTEER] = figures
 
     # --- traction -------------------------------------------------------------
@@ -322,11 +398,12 @@ def lap_symptoms(lap: LapTelemetry) -> dict[str, dict[str, float]]:
         left = float(seconds[_flag(frame, "wheel_*_wheelspin", axle[:1])].sum())
         right = float(seconds[_flag(frame, "wheel_*_wheelspin", axle[1:])].sum())
         more, less = max(left, right), min(left, right)
-        if more < SPIN_MIN_S:
+        if not _enough(more, power_s, SPIN_MIN_SHARE, SPIN_MIN_S):
             continue
         figures = {
             "spin_left_s": left,
             "spin_right_s": right,
+            "spin_pct": _pct(more, power_s),
             "front_axle": 1.0 if axle is FRONT else 0.0,
         }
         if harsh_throttle:
@@ -342,8 +419,13 @@ def lap_symptoms(lap: LapTelemetry) -> dict[str, dict[str, float]]:
         if highest > 0.0 and top.any():
             limited = float(seconds[top & (rpm >= LIMITER_SHARE * highest)].sum())
             top_revs = float(np.nanmax(rpm[top]))
-            figures = {"limiter_s": limited, "top_gear_rpm": top_revs, "max_rpm": highest}
-            if limited >= LIMITER_MIN_S:
+            figures = {
+                "limiter_s": limited,
+                "limiter_pct": _pct(limited, total),
+                "top_gear_rpm": top_revs,
+                "max_rpm": highest,
+            }
+            if _enough(limited, total, LIMITER_MIN_SHARE, LIMITER_MIN_S):
                 found[ON_THE_LIMITER] = figures
             elif top_revs < SHORT_OF_REVS_SHARE * highest:
                 found[SHORT_OF_REVS] = figures
@@ -356,25 +438,30 @@ def lap_symptoms(lap: LapTelemetry) -> dict[str, dict[str, float]]:
 
 _DRIVER_SYMPTOMS = frozenset({HARSH_BRAKING, STEERING_PAST_GRIP, HARSH_THROTTLE})
 
-#: How far past its threshold a symptom is: ``(figure, threshold)``; the
-#: severity is 1 at three times the threshold.
-_MEASURE: dict[str, tuple[str, float]] = {
-    HARSH_BRAKING: ("front_lock_s", LOCK_MIN_S),
-    FRONT_LOCKS_FIRST: ("front_lock_s", LOCK_MIN_S),
-    REAR_LOCKS_FIRST: ("rear_lock_s", LOCK_MIN_S),
-    STEERING_PAST_GRIP: ("front_slide_s", SLIDE_MIN_S),
-    UNDERSTEER: ("balance_deg", BALANCE_MIN_DEG),
-    OVERSTEER: ("rear_slide_s", SLIDE_MIN_S),
-    ONE_WHEEL_SPIN: ("spin_right_s", SPIN_MIN_S),
-    HARSH_THROTTLE: ("spin_right_s", SPIN_MIN_S),
-    ON_THE_LIMITER: ("limiter_s", LIMITER_MIN_S),
-    SHORT_OF_REVS: ("limiter_s", LIMITER_MIN_S),
+#: How far past its threshold a symptom is: ``(figure, threshold)`` pairs,
+#: the furthest counts; the severity is 1 at three times the threshold.
+_MEASURE: dict[str, tuple[tuple[str, float], ...]] = {
+    HARSH_BRAKING: (("lock_pct", 100.0 * LOCK_MIN_SHARE),),
+    FRONT_LOCKS_FIRST: (("front_lock_pct", 100.0 * LOCK_MIN_SHARE),),
+    REAR_LOCKS_FIRST: (("rear_lock_pct", 100.0 * LOCK_MIN_SHARE),),
+    STEERING_PAST_GRIP: (("front_slide_pct", 100.0 * SLIDE_MIN_SHARE),),
+    UNDERSTEER: (("balance_deg", BALANCE_MIN_DEG), ("front_slide_pct", 100.0 * SLIDE_MIN_SHARE)),
+    OVERSTEER: (("balance_deg", BALANCE_MIN_DEG), ("rear_slide_pct", 100.0 * SLIDE_MIN_SHARE)),
+    ONE_WHEEL_SPIN: (("spin_pct", 100.0 * SPIN_MIN_SHARE),),
+    HARSH_THROTTLE: (("spin_pct", 100.0 * SPIN_MIN_SHARE),),
+    ON_THE_LIMITER: (("limiter_pct", 100.0 * LIMITER_MIN_SHARE),),
+    SHORT_OF_REVS: (),
 }
 
 
-def symptoms(laps: Sequence[LapTelemetry]) -> list[Symptom]:
-    """What most of ``laps`` show, the worst first."""
-    per_lap = [lap_symptoms(lap) for lap in laps]
+def symptoms(laps: Sequence[LapTelemetry], setup: CarSetup | None = None) -> list[Symptom]:
+    """What most of ``laps`` show, the worst first.
+
+    ``setup`` is the set-up they were driven with, when it is known: its
+    steering lock is what "the steering at its end" is measured against.
+    """
+    lock = float(setup.steering_lock_deg) if setup is not None else None
+    per_lap = [lap_symptoms(lap, lock) for lap in laps]
     out: list[Symptom] = []
     for key in sorted({key for found in per_lap for key in found}):
         shown = [found[key] for found in per_lap if key in found]
@@ -382,13 +469,19 @@ def symptoms(laps: Sequence[LapTelemetry]) -> list[Symptom]:
             continue
         names = sorted({name for figures in shown for name in figures})
         figures = {name: float(np.median([f[name] for f in shown if name in f])) for name in names}
-        measure, threshold = _MEASURE[key]
-        value = max(abs(figures.get(measure, 0.0)), abs(figures.get("spin_left_s", 0.0)))
-        severity = min(1.0, max(0.0, value / (3.0 * threshold))) if threshold else 0.0
-        if key == SHORT_OF_REVS:
-            severity = 0.5
+        severity = max(
+            (abs(figures.get(name, 0.0)) / (3.0 * threshold) for name, threshold in _MEASURE[key]),
+            default=0.5,  # nothing to measure it by: in the middle
+        )
         out.append(
-            Symptom(key, len(shown), len(per_lap), severity, figures, key in _DRIVER_SYMPTOMS)
+            Symptom(
+                key,
+                len(shown),
+                len(per_lap),
+                min(1.0, max(0.0, severity)),
+                figures,
+                key in _DRIVER_SYMPTOMS,
+            )
         )
     return sorted(out, key=lambda s: s.severity, reverse=True)
 
@@ -467,7 +560,7 @@ def advise(
     """What to change for ``objective``, the most useful first (see :func:`rank`)."""
     if objective not in _WEIGHTS:
         raise ValueError(f"unknown objective {objective!r}: one of {OBJECTIVES}")
-    return rank(symptoms(laps), setup, objective)
+    return rank(symptoms(laps, setup), setup, objective)
 
 
 def apply_change(setup: CarSetup, change: Change) -> CarSetup:
@@ -528,6 +621,7 @@ __all__ = [
     "advise",
     "apply_change",
     "change_for",
+    "has_wheel_data",
     "lap_symptoms",
     "rank",
     "symptoms",

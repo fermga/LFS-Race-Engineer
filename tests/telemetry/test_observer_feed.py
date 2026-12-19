@@ -198,6 +198,23 @@ def test_the_blue_flag_is_of_the_car_it_is_shown_to():
     assert state["flags"] == {"yellow": [], "finish": False}  # not a flag of the track
 
 
+def test_a_car_past_the_flag_is_on_the_last_lap_not_on_one_more():
+    # LFS goes on counting: on its slowing-down lap a car is "on lap 7" of 6.
+    rows = [car(1, 1, "A", lap=9, finished=True, view=True), car(2, 2, "B", lap=8)]
+    state = observer_state(snap(rows, delta_vs_best_ms=3900))
+    assert [row["lap"] for row in state["rows"]] == [8, 8]
+    assert state["session"]["leader_lap"] == 8 and state["session"]["laps_total"] == 8
+    assert state["me"]["delta_ms"] is None, "a slowing-down lap is not compared with the best"
+    # Outside a race there is no last lap to stop at.
+    free = observer_state(snap(rows, session_mode="practice", race_laps_total=None))
+    assert [row["lap"] for row in free["rows"]] == [9, 8]
+
+
+def test_the_lap_in_progress_of_the_driver_is_compared_with_the_best_while_racing():
+    rows = [car(1, 1, "A", view=True), car(2, 2, "B")]
+    assert observer_state(snap(rows, delta_vs_best_ms=-250))["me"]["delta_ms"] == -250
+
+
 def test_the_chequered_flag_falls_when_a_car_finishes_the_race():
     rows = [car(1, 1, "A", finished=True), car(2, 2, "B")]
     state = observer_state(snap(rows))

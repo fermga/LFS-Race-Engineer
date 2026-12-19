@@ -73,6 +73,17 @@ def _places(rows: Sequence[Mapping[str, Any]], mode: str) -> list[int | None]:
     return list(range(1, len(rows) + 1))
 
 
+def _lap_shown(lap: int | None, laps_total: int | None) -> int | None:
+    """The lap a car is on, never past the last one of the race.
+
+    LFS goes on counting when a car has taken the flag: on its slowing-down
+    lap it is "on lap 7" of a race of 6.
+    """
+    if lap is None or laps_total is None:
+        return lap
+    return min(lap, laps_total)
+
+
 def fastest_lap(rows: Sequence[Mapping[str, Any]]) -> tuple[str, int] | None:
     """``(name, milliseconds)`` of the best lap of the session, if anybody has one."""
     best: tuple[str, int] | None = None
@@ -169,6 +180,7 @@ def observer_state(
     mode = _mode(snap)
     best = fastest_lap(rows)
     moves = moves or {}
+    laps_total = _int(snap.get("race_laps_total")) if mode == "race" else None
     out_rows: list[dict[str, Any]] = []
     mine: int | None = None
     for row, place in zip(rows, _places(rows, mode), strict=True):
@@ -176,7 +188,7 @@ def observer_state(
         entry = {
             "pos": place,
             "name": str(row.get("name") or ""),
-            "lap": _int(row.get("lap")),
+            "lap": _lap_shown(_int(row.get("lap")), laps_total),
             "last_ms": _int(row.get("last_lap_ms")),
             "best_ms": best_ms,
             "gap_s": row.get("gap_to_leader_s"),
@@ -210,7 +222,11 @@ def observer_state(
             "ahead": _rival(ahead, out_rows[mine]) if ahead is not None else None,
             "behind": _rival(behind, behind) if behind is not None else None,
             # What the capture knows of the car it runs beside, and of no other.
-            "delta_ms": _int(snap.get("delta_vs_best_ms")),
+            # (Past the flag the lap in progress is the slowing-down one:
+            # how it compares with the best says nothing.)
+            "delta_ms": (
+                None if out_rows[mine]["finished"] else _int(snap.get("delta_vs_best_ms"))
+            ),
             "fuel_pct": _number(snap.get("view_fuel_pct")),
             "fuel_laps": _number(snap.get("fuel_laps_remaining")),
         }

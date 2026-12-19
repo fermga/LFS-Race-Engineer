@@ -12,7 +12,7 @@ import pytest
 from lfs_telemetry.telemetry import LapTelemetry
 from lfs_telemetry.telemetry import setup_advice as sa
 from lfs_telemetry.telemetry.calibrate import CarSpec
-from lfs_telemetry.telemetry.setup_file import parse_setup
+from lfs_telemetry.telemetry.setup_file import parse_setup, with_values
 from tests.test_setup_file import build_setup
 
 G = 9.80665
@@ -117,7 +117,9 @@ def test_steering_held_at_its_lock_with_the_front_sliding_is_not_understeer_of_t
     )
     (found,) = sa.symptoms([lap])
     assert found.key == sa.STEERING_PAST_GRIP and found.driver
-    assert found.figures["at_lock_pct"] == pytest.approx(20.0)
+    # All of the 20 s in the corners at the lock, and the front sliding for 15 of them.
+    assert found.figures["at_lock_pct"] == pytest.approx(100.0)
+    assert found.figures["front_slide_pct"] == pytest.approx(75.0)
 
     (advice,) = sa.advise([lap], parse_setup(build_setup()), sa.CORNERING)  # 20 degrees of lock
     assert (advice.change.parameter, advice.change.target) == (sa.STEERING_LOCK, 16.0)
@@ -208,6 +210,115 @@ def test_a_symptom_counts_only_if_most_laps_show_it_and_the_objective_decides_th
     assert [a.symptom.key for a in sa.advise([busy], None, sa.BRAKING)] == [sa.FRONT_LOCKS_FIRST]
     assert [a.symptom.key for a in sa.advise([busy], None, sa.TOP_SPEED)] == [sa.ON_THE_LIMITER]
     assert [a.symptom.key for a in sa.advise([busy], None, sa.STABILITY)] == [sa.FRONT_LOCKS_FIRST]
+
+
+# ---------------------------------------------------------------------------
+# Any lap, any car
+# ---------------------------------------------------------------------------
+
+
+def _times(count: int, **channels) -> LapTelemetry:
+    """The lap of ``channels`` driven ``count`` times over: a lap ``count`` times as long."""
+    n = N * count
+    raw = pd.DataFrame(
+        {
+            "time_ms": np.arange(n) * 100.0,
+            "current_lap_dist_m": np.linspace(0.0, 3000.0 * count, n),
+            "speed_ms": np.full(n, 30.0),
+        }
+    )
+    lap = LapTelemetry(raw=raw, car=CarSpec(), source_path=Path(f"x{count}.csv"))
+    lap._enriched_cache = raw.assign(**{name: np.tile(v, count) for name, v in channels.items()})
+    return lap
+
+
+def test_the_length_of_the_lap_does_not_change_what_is_read():
+    driving = {
+        "brake": _progressive((100, 200), (500, 600)),
+        "wheel_FL_lockup": _on((150, 180)),  # 3 s of the 20 s on the brakes
+        "throttle": _progressive((200, 500), peak=1.0),
+        "wheel_FR_wheelspin": _on((220, 260)),  # 4 s of the 30 s on the throttle
+        "wheel_FL_wheelspin": _on((220, 225)),
+    }
+    short, long = sa.lap_symptoms(_times(1, **driving)), sa.lap_symptoms(_times(4, **driving))
+    assert set(short) == set(long) == {sa.FRONT_LOCKS_FIRST, sa.ONE_WHEEL_SPIN}
+    for key in short:
+        for figure in ("front_lock_pct", "spin_pct"):
+            if figure in short[key]:
+                assert long[key][figure] == pytest.approx(short[key][figure], rel=1e-3)
+    assert long[sa.FRONT_LOCKS_FIRST]["front_lock_s"] == pytest.approx(12.0, rel=1e-3)
+    assert short[sa.FRONT_LOCKS_FIRST]["front_lock_pct"] == pytest.approx(15.0, abs=0.5)
+
+
+def test_the_same_seconds_are_a_symptom_in_a_lap_that_brakes_little_and_not_in_one_that_brakes_much():
+    locked = _on((120, 135))  # 1.5 s with a front wheel locked
+    little = _lap(brake=_progressive((100, 150)), wheel_FL_lockup=locked)  # 5 s on the brakes
+    much = _lap(brake=_progressive((100, 700)), wheel_FL_lockup=locked)  # 60 s on the brakes
+    assert set(sa.lap_symptoms(little)) == {sa.FRONT_LOCKS_FIRST}
+    assert sa.lap_symptoms(much) == {}
+
+
+def test_a_touch_of_everything_is_a_clean_lap():
+    # What the LFS AI leaves in a lap of a minute: tenths of a second here and there.
+    lap = _lap(
+        brake=_progressive((100, 230)),
+        throttle=_progressive((230, 640), peak=1.0),
+        accel_lat_mps2=_on((300, 620)) * 1.2 * G,
+        slip_angle_balance_rad=np.full(N, math.radians(0.3)),
+        wheel_FL_lockup=_on((110, 112)),
+        wheel_RL_lockup=_on((110, 111)),
+        wheel_RR_wheelspin=_on((240, 241)),
+        wheel_FL_sliding=_on((400, 403)),
+    )
+    assert sa.lap_symptoms(lap) == {}
+
+
+def test_the_steering_is_at_its_end_against_the_lock_of_the_set_up():
+    steer = np.zeros(N)
+    steer[100:300] = math.radians(20.0)
+    lap = _lap(
+        input_steer=steer,
+        wheel_FL_sliding=_on((100, 250)),
+        accel_lat_mps2=_on((100, 300)) * 0.9 * G,
+        slip_angle_balance_rad=np.full(N, math.radians(0.5)),
+    )
+    # Nothing known of the car: the largest angle of the lap is taken for its lock.
+    assert set(sa.lap_symptoms(lap)) == {sa.STEERING_PAST_GRIP}
+    # A set-up with 20 degrees of lock says the same, and one with 36 says it is not at its end.
+    assert set(sa.lap_symptoms(lap, 20.0)) == {sa.STEERING_PAST_GRIP}
+    assert sa.STEERING_PAST_GRIP not in sa.lap_symptoms(lap, 36.0)
+
+    setup = parse_setup(build_setup())  # 20 degrees
+    assert [s.key for s in sa.symptoms([lap], setup)] == [sa.STEERING_PAST_GRIP]
+    wide = with_values(setup, steering_lock_deg=36)
+    assert sa.STEERING_PAST_GRIP not in [s.key for s in sa.symptoms([lap], wide)]
+
+
+def test_a_front_that_slips_a_little_more_needs_to_slide_to_be_understeer():
+    cornering = {"accel_lat_mps2": _on((100, 400)) * 0.9 * G}
+    mild = np.full(N, math.radians(2.0))
+    assert sa.lap_symptoms(_lap(slip_angle_balance_rad=mild, **cornering)) == {}
+    sliding = _lap(slip_angle_balance_rad=mild, wheel_FL_sliding=_on((150, 200)), **cornering)
+    assert set(sa.lap_symptoms(sliding)) == {sa.UNDERSTEER}
+    clear = _lap(slip_angle_balance_rad=np.full(N, math.radians(3.5)), **cornering)
+    assert set(sa.lap_symptoms(clear)) == {sa.UNDERSTEER}
+
+
+def test_a_lap_says_whether_it_knows_of_its_tyres():
+    assert not sa.has_wheel_data(_lap(brake=_progressive((100, 200))))
+    assert sa.has_wheel_data(_lap(wheel_RL_sliding=_on()))
+    assert not sa.has_wheel_data(_lap(wheel_RL_sliding=np.full(N, np.nan)))
+
+
+def test_severity_is_how_far_past_its_threshold_whatever_the_lap():
+    def worst(count: int, locked: tuple[int, int]) -> float:
+        lap = _times(count, brake=_progressive((100, 200)), wheel_FL_lockup=_on(locked))
+        (found,) = sa.symptoms([lap])
+        return found.severity
+
+    assert worst(1, (150, 160)) == pytest.approx(worst(5, (150, 160)), abs=0.01)
+    assert worst(1, (150, 160)) < worst(1, (150, 190))
+    assert worst(1, (110, 190)) == 1.0
 
 
 # ---------------------------------------------------------------------------

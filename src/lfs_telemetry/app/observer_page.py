@@ -287,11 +287,26 @@ function drawMap(state) {
     const [fx, fy] = track.xy[0];
     g.fillStyle = "#ffffff"; g.beginPath(); g.arc(X(fx), Y(fy), 3.5, 0, 6.3); g.fill();
   }
+  // Where each marker goes. Cars that run together would hide one another:
+  // markers that overlap are pushed apart, a little at a time, so that every
+  // number can be read and each stays beside its place on the track.
+  const marks = cars.map((c) => ({c, x: X(c.x), y: Y(c.y), r: c.me ? 10 : 8}));
+  for (let pass = 0; pass < 8; pass++) {
+    for (let i = 0; i < marks.length; i++) for (let j = i + 1; j < marks.length; j++) {
+      const a = marks[i], d = marks[j];
+      let dx = d.x - a.x, dy = d.y - a.y, gap = Math.hypot(dx, dy);
+      const least = a.r + d.r + 1;
+      if (gap >= least) continue;
+      if (gap < 0.01) { dx = 1; dy = 0; gap = 1; }  // one on top of the other
+      const push = (least - gap) / 2;
+      a.x -= dx / gap * push; a.y -= dy / gap * push;
+      d.x += dx / gap * push; d.y += dy / gap * push;
+    }
+  }
   // From the back of the field to the front; the cars that carry a flag
   // over those, and the observed car over them all.
   const weight = (c) => (c.me ? 4 : 0) + (c.yellow || c.blue ? 2 : 0);
-  cars.slice().sort((a, c) => (weight(a) - weight(c)) || ((c.pos || 99) - (a.pos || 99))).forEach((c) => {
-    const x = X(c.x), y = Y(c.y), r = c.me ? 10 : 8;
+  marks.sort((a, d) => (weight(a.c) - weight(d.c)) || ((d.c.pos || 99) - (a.c.pos || 99))).forEach(({c, x, y, r}) => {
     if (c.yellow) {  // the place of the danger
       g.beginPath(); g.arc(x, y, r + 9, 0, 6.3);
       g.fillStyle = "rgba(255, 214, 10, .28)"; g.fill();

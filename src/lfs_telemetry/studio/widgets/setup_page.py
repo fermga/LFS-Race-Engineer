@@ -153,8 +153,14 @@ _NO_FIGURES = dict.fromkeys(
     (
         "front_lock_s",
         "rear_lock_s",
+        "front_lock_pct",
+        "rear_lock_pct",
         "front_slide_s",
         "rear_slide_s",
+        "front_slide_pct",
+        "rear_slide_pct",
+        "spin_pct",
+        "limiter_pct",
         "at_lock_pct",
         "lock_deg",
         "balance_deg",
@@ -173,39 +179,47 @@ def evidence_text(symptom: sa.Symptom) -> str:
     templates = {
         sa.HARSH_BRAKING: tr(
             "The brake pedal goes from nothing to everything at once, and the front "
-            "wheels are locked {front_lock_s:.1f} s a lap (the rear ones {rear_lock_s:.1f} s)."
+            "wheels are locked {front_lock_pct:.0f} % of the time on the brakes "
+            "({front_lock_s:.1f} s a lap; the rear ones {rear_lock_s:.1f} s)."
         ),
         sa.FRONT_LOCKS_FIRST: tr(
-            "The front wheels lock first: {front_lock_s:.1f} s a lap locked, against "
-            "{rear_lock_s:.1f} s of the rear ones."
+            "The front wheels lock first: locked {front_lock_pct:.0f} % of the time on "
+            "the brakes ({front_lock_s:.1f} s a lap), against {rear_lock_s:.1f} s of the "
+            "rear ones."
         ),
         sa.REAR_LOCKS_FIRST: tr(
-            "The rear wheels lock first: {rear_lock_s:.1f} s a lap locked, against "
-            "{front_lock_s:.1f} s of the front ones."
+            "The rear wheels lock first: locked {rear_lock_pct:.0f} % of the time on "
+            "the brakes ({rear_lock_s:.1f} s a lap), against {front_lock_s:.1f} s of the "
+            "front ones."
         ),
         sa.STEERING_PAST_GRIP: tr(
-            "The steering is at its end {at_lock_pct:.0f} % of the lap ({lock_deg:.0f}°) and "
-            "the front tyres slide {front_slide_s:.1f} s a lap: they are turned further "
-            "than they can grip."
+            "The steering is at its end ({lock_deg:.0f}°) {at_lock_pct:.0f} % of the time "
+            "in the corners, and the front tyres slide {front_slide_pct:.0f} % of it "
+            "({front_slide_s:.1f} s a lap): they are turned further than they can grip."
         ),
         sa.UNDERSTEER: tr(
             "In the corners the front tyres work at {balance_deg:.1f}° more slip than the "
-            "rear ones and slide {front_slide_s:.1f} s a lap: the car understeers."
+            "rear ones and slide {front_slide_pct:.0f} % of the time ({front_slide_s:.1f} s "
+            "a lap): the car understeers."
         ),
         sa.OVERSTEER: tr(
-            "In the corners the rear tyres slide {rear_slide_s:.1f} s a lap (the front ones "
-            "{front_slide_s:.1f} s): the car oversteers."
+            "In the corners the rear tyres slide {rear_slide_pct:.0f} % of the time "
+            "({rear_slide_s:.1f} s a lap; the front ones {front_slide_s:.1f} s): the car "
+            "oversteers."
         ),
         sa.ONE_WHEEL_SPIN: tr(
-            "One driven wheel spins alone out of the corners: {spin_left_s:.1f} s a lap "
-            "the left one, {spin_right_s:.1f} s the right one."
+            "One driven wheel spins alone out of the corners, {spin_pct:.0f} % of the "
+            "time on the throttle: {spin_left_s:.1f} s a lap the left one, "
+            "{spin_right_s:.1f} s the right one."
         ),
         sa.HARSH_THROTTLE: tr(
-            "The throttle goes from nothing to everything at once, and the driven wheels "
-            "spin {spin_left_s:.1f} s (left) and {spin_right_s:.1f} s (right) a lap."
+            "The throttle goes from nothing to everything at once, and a driven wheel "
+            "spins {spin_pct:.0f} % of the time on it ({spin_left_s:.1f} s a lap the left "
+            "one, {spin_right_s:.1f} s the right one)."
         ),
         sa.ON_THE_LIMITER: tr(
-            "The engine is on its limiter in top gear for {limiter_s:.1f} s a lap."
+            "The engine is on its limiter in top gear {limiter_pct:.1f} % of the lap "
+            "({limiter_s:.1f} s)."
         ),
         sa.SHORT_OF_REVS: tr(
             "In top gear the engine only reaches {top_gear_rpm:.0f} rpm of the "
@@ -266,6 +280,10 @@ def cost_text(advice: sa.Advice) -> str:
     if change.parameter == sa.REAR_ANTI_ROLL:
         return tr("Go too far and the car understeers.")
     if change.parameter == sa.DIFF_POWER_LOCK:
+        if change.axle == "front":
+            return tr("More understeer on the power: the front pulls straight on.")
+        if change.axle == "rear":
+            return tr("A sharper slide when the rear lets go on the power.")
         return tr(
             "More understeer on the power with front-wheel drive; a sharper slide with "
             "rear-wheel drive."
@@ -726,13 +744,20 @@ class SetupPage(QWidget):
                     "With fewer than {count} laps one odd lap decides: take this as a first look."
                 ).format(count=MIN_LAPS)
             )
+        if not any(sa.has_wheel_data(lap) for lap in laps):
+            warnings.append(
+                tr(
+                    "These laps say nothing of the tyres (they were recorded without the "
+                    "wheel data of OutSim): only the gearing can be read from them."
+                )
+            )
         if self._setup_problem:
             warnings.append(self._setup_problem)
         if warnings:
             self._warning.setText(" ".join(warnings))
             self._warning.show()
 
-        found = sa.symptoms(laps)
+        found = sa.symptoms(laps, self._setup)
         advice = sa.rank(found, self._setup, self.objective())
         if not advice:
             names = objective_names()

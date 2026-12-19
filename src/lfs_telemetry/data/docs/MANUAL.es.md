@@ -485,13 +485,23 @@ Conviene saber:
   frenada, el giro máximo de la dirección, las dos barras
   estabilizadoras, el bloqueo al acelerar de un diferencial de discos y
   la relación final.
-- Las reglas son sencillas y se midieron en pocos coches: toma las
-  tarjetas como el consejo de alguien que ha mirado tus vueltas, no como
-  un veredicto. Los valores propuestos son pasos a partir de los tuyos;
-  la página no conoce el rango que permite el garaje para cada coche.
+- Nada en ella está escrito para un coche ni para un circuito. Lo que
+  lee son proporciones, no segundos: ruedas bloqueadas frente al tiempo
+  de frenada, deslizamiento frente al tiempo en curva, patinaje frente
+  al tiempo acelerando. Una vuelta de cuarenta segundos y una de tres
+  minutos se leen igual. Lo que depende del coche lo toma del archivo de
+  reglajes: el giro de la dirección y el diferencial que tiene cada eje.
+- Las reglas son sencillas y sus umbrales se fijaron con pocos coches (un
+  turismo de tracción delantera y un monoplaza): toma las tarjetas como
+  el consejo de alguien que ha mirado tus vueltas, no como un veredicto.
+  Los valores propuestos son pasos a partir de los tuyos; la página no
+  conoce el rango que permite el garaje para cada coche, y no mira
+  alerones, neumáticos ni amortiguadores.
 - Los desarrolladores de LFS no publican el formato del archivo de
   reglajes. La aplicación cambia solo los valores citados y deja como
-  estaba cada uno de los demás bytes del archivo.
+  estaba cada uno de los demás bytes del archivo. Unos reglajes escritos
+  así se comprobaron en LFS 0.8D: el juego los cargó y el coche frenó
+  con la fuerza que se había cambiado.
 
 ## 6. La pestaña Amortiguadores
 

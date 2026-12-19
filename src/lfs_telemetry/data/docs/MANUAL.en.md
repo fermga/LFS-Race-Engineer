@@ -452,13 +452,23 @@ Good to know:
 - It can move seven settings: brake strength, brake balance, maximum
   steering lock, the two anti-roll bars, the power locking of a
   clutch-pack differential and the final drive ratio.
-- The rules are simple and were measured on few cars: take the cards as
+- Nothing in it is written for one car or one track. What it reads are
+  shares, not seconds: locked wheels against the time on the brakes,
+  sliding against the time in the corners, wheelspin against the time on
+  the throttle. A lap of forty seconds and one of three minutes are read
+  alike. What depends on the car it takes from the set-up file: the
+  steering lock and the differential each axle has.
+- The rules are simple and their thresholds were set on few cars (a
+  front-wheel-drive road car and a single-seater): take the cards as
   advice from somebody who has looked at your laps, not as a verdict.
   The values proposed are steps from yours; the page does not know the
-  range the garage allows for each car.
+  range the garage allows for each car, and it does not look at wings,
+  tyres or dampers.
 - The developers of LFS do not publish the format of the set-up file.
   The application changes only the values named above and leaves every
-  other byte of the file as it was.
+  other byte of the file as it was. A set-up written this way was
+  checked in LFS 0.8D: the game loaded it and the car braked with the
+  strength that had been changed.
 
 ## 6. The Dampers tab
 
