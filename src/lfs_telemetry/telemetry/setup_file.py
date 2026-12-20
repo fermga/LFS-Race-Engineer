@@ -25,7 +25,7 @@ Writing is as careful as the format asks for, since nobody publishes it.
 byte as it was: brake force and balance, steering lock, wings, final
 drive and gear ratios, and what the garage sets on each axle
 (:data:`AXLE_SETTINGS`: ride height, spring, dampers, anti-roll bar, toe,
-camber, tyre pressure and the differential). The set-up advice proposes
+camber, tyre type and pressure, and the differential). The set-up advice proposes
 some of them; the test bench sweeps the rest to measure what they do.
 :func:`write_setup` never writes over a file that exists. What is
 written is a new set-up under a new name, for the driver to pick in the
@@ -274,8 +274,10 @@ class _Kept:
 
 #: What the garage sets on an axle, as :func:`with_values` takes it:
 #: ``front_<name>`` and ``rear_<name>``. Camber and pressure are of each
-#: wheel: one value for both, or ``(left, right)``.
+#: wheel: one value for both, or ``(left, right)``. The tyre type is its
+#: place in :data:`TYRE_TYPES` (0 for R1... 7 for Knobbly).
 AXLE_SETTINGS: dict[str, _Kept] = {
+    "tyre_type": _Kept(False, (2,), "B", 0.0, float(len(TYRE_TYPES) - 1)),
     "ride_height_m": _Kept(True, (0,), "f", 0.0, 1.0),
     "spring_n_per_m": _Kept(True, (4,), "f", 0.0, 1_000_000.0),
     "bump_damping_ns_per_m": _Kept(True, (8,), "f", 0.0, 100_000.0),

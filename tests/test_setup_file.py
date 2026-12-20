@@ -222,6 +222,8 @@ _WRITABLE = {
     "rear_diff_preload_nm": (80, [83]),
     "front_pressure_kpa": (171, [128, 129, 130, 131]),
     "rear_pressure_kpa": (149, [88, 89, 90, 91]),
+    "front_tyre_type": (3, [118]),
+    "rear_tyre_type": (2, [78]),
 }
 
 
@@ -260,10 +262,10 @@ def test_changed_values_read_back_as_they_were_set():
     assert (front.diff_preload_nm, rear.diff_preload_nm) == (120, 80)
     assert (front.pressure_left_kpa, front.pressure_right_kpa) == (171, 171)
     assert (rear.pressure_left_kpa, rear.pressure_right_kpa) == (149, 149)
+    assert (front.tyre_type, rear.tyre_type) == ("R4", "R3")
     # What was not asked for is as it was.
     assert changed.gears() == setup.gears()
     assert changed.front.caster_deg == setup.front.caster_deg
-    assert changed.front.tyre_type == setup.front.tyre_type
     assert (front.camber_left_deg, rear.camber_right_deg) == (
         setup.front.camber_left_deg,
         setup.rear.camber_right_deg,
@@ -308,6 +310,7 @@ def test_nothing_to_change_is_the_same_set_up():
         {"front_pressure_kpa": (150, 160, 170)},
         {"rear_spring_n_per_m": float("nan")},
         {"rear_diff_preload_nm": 3000},
+        {"front_tyre_type": 8},
         {"final_drive": 0.4},
         {"final_drive": 8.0},
     ],

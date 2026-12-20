@@ -64,6 +64,13 @@ def test_every_setting_the_bench_names_is_one_the_set_up_file_takes():
         (variant,) = bench.parse_vary(f"{name}={value}")
         assert variant.tag == short + value.replace(".", "p")
         bench.with_variant(base, variant)  # a setting the file does not have would raise
+    (compound,) = bench.parse_vary("front_tyre_type=1+rear_tyre_type=1")
+    softer = bench.with_variant(base, compound)
+    assert (softer.front.tyre_type, softer.rear.tyre_type, compound.tag) == (
+        "R2",
+        "R2",
+        "ftyre1_rtyre1",
+    )
     (pressure,) = bench.parse_vary("rear_pressure_kpa=165")
     moved = bench.with_variant(base, pressure)
     assert (moved.rear.pressure_left_kpa, moved.rear.pressure_right_kpa) == (165, 165)
@@ -81,6 +88,13 @@ def test_every_run_puts_the_ai_at_its_highest_level():
     assert bench.WIND == 0 and commands.index("/wind 0") < commands.index("/ai")
     assert commands.index("/aiskill 5") < commands.index("/ai")
     assert "/setup RE_base" in commands and "/laps 5" in commands, "room after the laps measured"
+
+
+def test_a_long_race_is_how_the_ai_is_given_a_full_tank():
+    """The AI takes the fuel of the race LFS is told: three laps captured of a race of forty."""
+    assert "/laps 40" in bench.session_commands("FZR", "BL1", "RE_base", 3, 40)
+    # A race shorter than the laps captured would end before they are driven.
+    assert "/laps 5" in bench.session_commands("FZR", "BL1", "RE_base", 3, 2)
 
 
 def _lap(folder: Path, index: int, **meta) -> None:

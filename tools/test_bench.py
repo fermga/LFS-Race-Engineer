@@ -112,6 +112,8 @@ _SHORT = {
     "front_camber_deg": "fcam",
     "rear_camber_deg": "rcam",
     "final_drive": "final",
+    "front_tyre_type": "ftyre",
+    "rear_tyre_type": "rtyre",
     "front_pressure_kpa": "fpres",
     "rear_pressure_kpa": "rpres",
     "front_ride_height_m": "fride",
@@ -430,8 +432,16 @@ def leave(link: Lfs, started: object | None) -> None:
         link.close()
 
 
-def session_commands(car: str, track: str, setup: str, laps: int) -> list[str]:
-    """The commands that set up one run: the AI alone, at its highest level."""
+def session_commands(
+    car: str, track: str, setup: str, laps: int, race_laps: int | None = None
+) -> list[str]:
+    """The commands that set up one run: the AI alone, at its highest level.
+
+    LFS is told a race two laps longer than the laps captured, or of
+    ``race_laps`` when that is longer: the AI takes the fuel of the race
+    it is told (measured: its laps and about two more), so a long race
+    with few laps captured is how a full tank is tested.
+    """
     return [
         "/end",
         "/sp",
@@ -439,7 +449,7 @@ def session_commands(car: str, track: str, setup: str, laps: int) -> list[str]:
         f"/wind {WIND}",
         f"/car {car}",
         f"/setup {setup}",
-        f"/laps {laps + 2}",
+        f"/laps {max(laps + 2, race_laps or 0)}",
         "/clear",
         f"/aiskill {AI_LEVEL}",
         "/ai",
@@ -447,13 +457,20 @@ def session_commands(car: str, track: str, setup: str, laps: int) -> list[str]:
 
 
 def run(
-    link: Lfs, lfs: Path, car: str, track: str, setup: str, laps: int, out: Path
+    link: Lfs,
+    lfs: Path,
+    car: str,
+    track: str,
+    setup: str,
+    laps: int,
+    out: Path,
+    race_laps: int | None = None,
 ) -> list[float]:
     """One run: set the session up, capture ``laps`` flying laps, leave. Returns their times."""
     out.mkdir(parents=True, exist_ok=True)
     for old in out.glob("*.csv"):
         old.unlink()
-    for command in session_commands(car, track, setup, laps):
+    for command in session_commands(car, track, setup, laps, race_laps):
         said = link.command(command)
         if command.startswith("/setup") and said:
             raise RuntimeError(f"LFS did not take the set-up {setup!r}: {said}")
@@ -546,7 +563,9 @@ def sweep(args: argparse.Namespace) -> int:
         names.update({v.tag: game.put(v.tag, with_variant(base, v)) for v in variants})
         for index, tag in enumerate(run_order(variants)):
             folder = out / f"{index:02d}_{tag}"
-            times = run(link, lfs, args.car, args.track, names[tag], args.laps, folder)
+            times = run(
+                link, lfs, args.car, args.track, names[tag], args.laps, folder, args.race_laps
+            )
             print(f"{tag}: {[round(t, 3) for t in times]}", flush=True)
             if tag == CONTROL:
                 results["controls"].append(times)
@@ -635,6 +654,12 @@ def main(argv: list[str] | None = None) -> int:
     one.add_argument("--base", required=True, help="the set-up file the variants are made from")
     one.add_argument("--vary", action="append", required=True, help="name=value[,value...]")
     one.add_argument("--laps", type=int, default=FLYING_LAPS)
+    one.add_argument(
+        "--race-laps",
+        type=int,
+        default=None,
+        help="laps of the race LFS is told, when more than those captured: the fuel of a long race",
+    )
     one.add_argument("--out", required=True)
     two = commands.add_parser("develop", help="take the AI through the calibrations")
     two.add_argument("--lfs", required=True, help="the LFS folder (its owner has agreed)")

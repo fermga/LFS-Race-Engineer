@@ -226,9 +226,12 @@ Found and measured in the first sessions against a running LFS (0.8D).
   A sweep can move any setting of the garage the set-up file holds:
   `telemetry.setup_file.with_values` now also writes the wings and, on
   each axle, the ride height, the spring, the dampers, the toe, the tyre
-  pressures and the coast locking and preload of the differential, next
-  to the settings the Set-up tab proposes. The tab itself proposes
-  nothing new with them yet: each one waits for its rule to be measured.
+  type and pressures and the coast locking and preload of the
+  differential, next to the settings the Set-up tab proposes. The tab
+  itself proposes nothing new with them yet: each one waits for its rule
+  to be measured. `--race-laps` tells LFS a race longer than the laps
+  captured: the AI takes the fuel of the race it is told (its laps and
+  about two more), which is how a car is measured with a full tank.
 - **A reference lap you fix.** Right-click a lap in the Captures panel,
   *Use as the reference lap*: from then on that lap goes in front of
   whatever is selected of the same car and track, selected or not, and
