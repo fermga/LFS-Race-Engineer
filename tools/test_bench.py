@@ -116,10 +116,21 @@ _SHORT = {
 
 
 def parse_vary(spec: str) -> list[Variant]:
-    """``name=v1,v2,...`` as one variant a value.
+    """``name=v1,v2,...`` as one variant a value; ``a=1+b=2`` as one variant with both.
 
     ``name`` is an argument of ``setup_file.with_values`` or ``gear_N``.
+    Values moved together are joined with ``+``, one value each: what
+    belongs together is tried together (a brake balance with the brake
+    strength that suits it).
     """
+    if "+" in spec:
+        parts = [parse_vary(part) for part in spec.split("+")]
+        if any(len(part) != 1 for part in parts):
+            raise ValueError(f"cannot vary {spec!r}: one value for each name joined with +")
+        values_together: dict[str, float] = {}
+        for part in parts:
+            values_together.update(part[0].values)
+        return [Variant("_".join(part[0].tag for part in parts), values_together)]
     name, _, values = spec.partition("=")
     name = name.strip()
     if not values or not (name in _SHORT or _gear_number(name)):
