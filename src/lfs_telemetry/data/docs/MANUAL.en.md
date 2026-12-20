@@ -497,9 +497,19 @@ Good to know:
   the throttle. A lap of forty seconds and one of three minutes are read
   alike. What depends on the car it takes from the set-up file: the
   steering lock and the differential each axle has.
-- It can move seven settings: brake strength, brake balance, maximum
-  steering lock, the two anti-roll bars, the power locking of a
-  clutch-pack differential and the ratio of each gear.
+- It can move nine settings: brake strength, brake balance, maximum
+  steering lock, the camber of each axle, the two anti-roll bars, the
+  power locking of a clutch-pack differential and the ratio of each
+  gear.
+- The camber is read from how the tyres stand on the road. LFS reports
+  the lean of every wheel; in a corner the body rolls, and the tyre that
+  carries the load can end up leaning outwards, on its outer edge. The
+  page says how many degrees it does, and moves the camber of that axle
+  by as much towards negative, both wheels alike, as far as the garage
+  goes. Measured in LFS with the front camber of an XFG moved alone:
+  every degree less of lean was worth a tenth of a second a lap, and the
+  braking did not change. It belongs to the first calibration: the tyres
+  come before what is read through them.
 - The brakes are sized against the tyres of LFS, from your own laps.
   From the braking in a straight line the page draws the curve of the
   tyres of each axle: their grip by how much the wheel slips, as LFS

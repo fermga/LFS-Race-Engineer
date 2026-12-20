@@ -531,10 +531,19 @@ Conviene saber:
   al tiempo acelerando. Una vuelta de cuarenta segundos y una de tres
   minutos se leen igual. Lo que depende del coche lo toma del archivo de
   reglajes: el giro de la dirección y el diferencial que tiene cada eje.
-- Puede mover siete ajustes: la fuerza de frenado, el reparto de
-  frenada, el giro máximo de la dirección, las dos barras
-  estabilizadoras, el bloqueo al acelerar de un diferencial de discos y
-  la relación de cada marcha.
+- Puede mover nueve ajustes: la fuerza de frenado, el reparto de
+  frenada, el giro máximo de la dirección, la caída de cada eje, las dos
+  barras estabilizadoras, el bloqueo al acelerar de un diferencial de
+  discos y la relación de cada marcha.
+- La caída se lee de cómo se apoyan los neumáticos en el asfalto. LFS da
+  la inclinación de cada rueda; en una curva la carrocería balancea, y el
+  neumático que lleva la carga puede acabar inclinado hacia fuera, sobre
+  su borde exterior. La página dice cuántos grados lo hace, y mueve la
+  caída de ese eje otro tanto hacia negativo, las dos ruedas por igual,
+  hasta donde llegue el garaje. Medido en LFS moviendo solo la caída
+  delantera de un XFG: cada grado menos de inclinación valió una décima
+  por vuelta, y la frenada no cambió. Va en la primera calibración: los
+  neumáticos van antes que lo que se lee a través de ellos.
 - Los frenos se dimensionan contra los neumáticos de LFS, con tus
   propias vueltas. De la frenada en recta la página saca la curva de los
   neumáticos de cada eje: su agarre según cuánto desliza la rueda, tal

@@ -159,6 +159,28 @@ Found and measured in the first sessions against a running LFS (0.8D).
   less of the power of the curve reaches the tyres than just below;
   otherwise the engine is counted on all the way to the highest revs it
   turned, and no room is asked for above the top speed.
+- **Camber, from how the tyres stand on the road.** New module
+  `telemetry.cornering`: the lean of the loaded tyre of each axle in the
+  hard cornering of a lap, from the lean of every wheel that LFS
+  reports. A tyre that leans outwards under load works on its outer
+  edge; the Set-up tab says by how many degrees and moves the camber of
+  that axle as much towards negative, both wheels alike, as far as the
+  set-up file goes (`setup_file.with_values` writes it). It is part of
+  the first calibration. What it is worth was measured, with the LFS AI
+  in an XFG at Blackwood, no wind, the front camber moved alone:
+
+  | Front camber | Loaded tyre leans out | A lap |
+  | --- | --- | --- |
+  | -4.5 | 1.0 | -0.092 s |
+  | -3.8 | 1.7 | -0.039 s |
+  | -3.2 (the set-up) | 2.3 | |
+  | -2.6 | 2.9 | +0.051 s |
+  | -2.0 | 3.5 | +0.161 s |
+
+  The lean follows the camber degree for degree, every degree is a
+  tenth of a second and 0.65 % of lateral grip, and the deceleration
+  under braking is the same in all five (0.914 to 0.915 g). The two
+  control runs of that sweep were equal to the thousandth.
 - **A test bench for the set-up work** (`tools/test_bench.py`, a
   developer's tool, not part of the application). The LFS AI, always at
   its highest level, is the test driver: `sweep` measures what one value

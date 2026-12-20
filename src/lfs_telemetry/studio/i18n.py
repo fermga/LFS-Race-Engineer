@@ -831,6 +831,20 @@ _ES: dict[str, str] = {
         "{spin_right_s:.1f} s la derecha)."
     ),
     (
+        "In the corners the front tyre that carries the load leans {lean_deg:.1f}° outwards on "
+        "the road: it works on its outer edge."
+    ): (
+        "En las curvas el neumático delantero que lleva la carga se inclina {lean_deg:.1f}° "
+        "hacia fuera sobre el asfalto: trabaja sobre su borde exterior."
+    ),
+    (
+        "In the corners the rear tyre that carries the load leans {lean_deg:.1f}° outwards on "
+        "the road: it works on its outer edge."
+    ): (
+        "En las curvas el neumático trasero que lleva la carga se inclina {lean_deg:.1f}° "
+        "hacia fuera sobre el asfalto: trabaja sobre su borde exterior."
+    ),
+    (
         "At full throttle the gears keep {power_pct:.1f} % of the engine's peak power on tap; "
         "these would keep {power_best_pct:.1f} %. At the top speed of the lap ({top_kmh:.0f} "
         "km/h) top gear turns {top_gear_rpm:.0f} rpm, with the power peaking at "
@@ -863,6 +877,15 @@ _ES: dict[str, str] = {
         "Both driven wheels pull out of the corner: the inside one stops spinning alone."
     ): "Las dos ruedas motrices tiran a la salida: la interior deja de patinar sola.",
     (
+        "The loaded tyre stands nearer upright on the road in the corners: more of its tread "
+        "works, more grip at that axle. Measured in LFS: about a tenth of a second a lap for "
+        "each degree."
+    ): (
+        "El neumático cargado queda más vertical sobre el asfalto en las curvas: trabaja más "
+        "banda de rodadura, más agarre en ese eje. Medido en LFS: en torno a una décima por "
+        "vuelta por cada grado."
+    ),
+    (
         "Once you press the pedal part of the way, you will want the strength back."
     ): "Cuando pises el pedal solo en parte, querrás recuperar la fuerza.",
     (
@@ -875,6 +898,13 @@ _ES: dict[str, str] = {
         "Más balanceo, y un coche más lento en los cambios de dirección."
     ),
     "Go too far and the car understeers.": "Si te pasas, el coche subvira.",
+    (
+        "Nothing that was measured: the braking did not change. On the straights the tyre runs "
+        "more on its inner edge, so watch its wear on long runs."
+    ): (
+        "Nada que se haya medido: la frenada no cambió. En las rectas el neumático rueda más "
+        "sobre su borde interior, así que vigila su desgaste en tandas largas."
+    ),
     (
         "More understeer on the power with front-wheel drive; a sharper slide with rear-wheel "
         "drive."
@@ -918,9 +948,13 @@ _ES: dict[str, str] = {
     "Anti roll (front)": "Barra estabilizadora (delante)",
     "Anti roll (rear)": "Barra estabilizadora (detrás)",
     "Locking (power)": "Bloqueo (acel)",
+    "Camber adjust (front)": "Ajuste de caída (delante)",
+    "Camber adjust (rear)": "Ajuste de caída (detrás)",
     "Suspension, front": "Suspensión, delante",
     "Suspension, rear": "Suspensión, detrás",
     "Final drive, differential": "Marchas, diferencial",
+    "Tyres, front": "Neumáticos, delante",
+    "Tyres, rear": "Neumáticos, detrás",
     "{gear} {pct} % longer": "{gear} un {pct} % más larga",
     "about {pct} % less": "un {pct} % menos",
     (
@@ -989,6 +1023,7 @@ _ES: dict[str, str] = {
     "{gear} {now} → {then}": "{gear} {now} → {then}",
     "{gear} {pct} % shorter": "{gear} un {pct} % más corta",
     "{now} → {then}": "{now} → {then}",
+    "{degrees}° more negative": "{degrees}° más negativa",
     "{points} points towards the rear": "{points} puntos hacia atrás",
     "{points} points less": "{points} puntos menos",
     "about {pct} % more": "un {pct} % más",

@@ -889,6 +889,8 @@ _SYMPTOMS = (
     sa.ONE_WHEEL_SPIN,
     sa.HARSH_THROTTLE,
     sa.GEARING,
+    sa.FRONT_TYRES_LEAN_OUT,
+    sa.REAR_TYRES_LEAN_OUT,
 )
 
 

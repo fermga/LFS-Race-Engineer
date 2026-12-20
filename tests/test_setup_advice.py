@@ -627,3 +627,68 @@ def test_a_driver_who_holds_the_pedal_at_its_end_is_told_from_one_who_feeds_it_i
     assert sa.pedal_held([stamped, stamped, fed])
     assert not sa.pedal_held([fed, fed, stamped])
     assert not sa.pedal_held([]) and not sa.pedal_held([_lap()])
+
+
+# ---------------------------------------------------------------------------
+# How the loaded tyres stand on the road
+# ---------------------------------------------------------------------------
+
+
+def _leaning(front_deg: float, rear_deg: float = 0.0) -> LapTelemetry:
+    """A lap with a hard right-hander (rows 400 to 600): the left wheels carry it, and lean
+    this many degrees outwards on the road."""
+    corner = _on((400, 600))
+    channels = {"accel_lat_mps2": corner * 1.1 * G}
+    for wheel, lean in (("FL", front_deg), ("FR", 0.0), ("RL", rear_deg), ("RR", 0.0)):
+        left = wheel.endswith("L")
+        channels[f"wheel_{wheel}_vertical_load_n"] = 3000.0 * (
+            1.0 + (0.6 if left else -0.6) * corner
+        )
+        # On the straight the camber of the set-up; LFS gives a left wheel that leans out positive.
+        channels[f"wheel_{wheel}_lean_rel_road_rad"] = np.radians(
+            np.where(corner > 0, lean, -3.0 if left else 3.0)
+        )
+    return _lap(**channels)
+
+
+def test_a_loaded_tyre_that_leans_outwards_asks_for_more_negative_camber():
+    lap = _leaning(2.3)
+    (found,) = sa.symptoms([lap])
+    assert found.key == sa.FRONT_TYRES_LEAN_OUT and not found.driver
+    assert found.figures["lean_deg"] == pytest.approx(2.3)
+    setup = parse_setup(build_setup())  # front camber +1.0 and +1.1
+    (advice,) = sa.advise([lap], setup)
+    assert advice.step == sa.BASE
+    change = advice.change
+    assert (change.parameter, change.direction, change.step) == (sa.FRONT_CAMBER, -1, 2.3)
+    assert (change.current, change.target) == (pytest.approx(1.05), pytest.approx(-1.25))
+    # Both wheels move by the same amount: a set-up that differs side to side stays so.
+    moved = sa.apply_change(setup, change)
+    assert (moved.front.camber_left_deg, moved.front.camber_right_deg) == (-1.3, -1.2)
+    assert moved.rear.camber_left_deg == setup.rear.camber_left_deg
+    # Without the set-up: which way and how far.
+    (blind,) = sa.advise([lap], None)
+    assert blind.change.target is None and blind.change.step == 2.3
+
+
+def test_each_axle_is_read_by_its_own_tyres_and_small_leans_are_left_alone():
+    both = {a.symptom.key: a for a in sa.advise([_leaning(1.2, 0.9)], parse_setup(build_setup()))}
+    assert set(both) == {sa.FRONT_TYRES_LEAN_OUT, sa.REAR_TYRES_LEAN_OUT}
+    assert both[sa.REAR_TYRES_LEAN_OUT].change.parameter == sa.REAR_CAMBER
+    assert both[sa.REAR_TYRES_LEAN_OUT].change.target == pytest.approx(-0.15 - 0.9)
+    assert sa.symptoms([_leaning(0.3, 0.2)]) == [], "within what is not worth a change"
+    assert sa.symptoms([_leaning(-1.5)]) == [], "leaning inwards: nothing measured says what to do"
+    # A lap that hardly corners says nothing of how its tyres stand.
+    gentle = _leaning(2.3)
+    gentle._enriched_cache = gentle._enriched_cache.assign(accel_lat_mps2=_on((400, 600)) * 0.3 * G)
+    assert sa.symptoms([gentle]) == []
+
+
+def test_camber_at_the_end_of_its_range_is_not_proposed():
+    from lfs_telemetry.telemetry.setup_file import CAMBER_RANGE_DEG
+
+    setup = with_values(parse_setup(build_setup()), front_camber_deg=-4.0)
+    (advice,) = sa.advise([_leaning(2.3)], setup)
+    assert advice.change.target == pytest.approx(CAMBER_RANGE_DEG[0]), "as far as the garage goes"
+    at_the_end = with_values(setup, front_camber_deg=CAMBER_RANGE_DEG[0])
+    assert sa.advise([_leaning(2.3)], at_the_end) == [], "nothing the garage can do"

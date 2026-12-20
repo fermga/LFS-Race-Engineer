@@ -160,6 +160,8 @@ def parameter_name(change: sa.Change) -> str:
         sa.REAR_ANTI_ROLL: tr("Anti roll (rear)"),
         sa.DIFF_POWER_LOCK: tr("Locking (power)"),
         sa.GEAR_RATIOS: tr("Gear ratios"),
+        sa.FRONT_CAMBER: tr("Camber adjust (front)"),
+        sa.REAR_CAMBER: tr("Camber adjust (rear)"),
     }[change.parameter]
 
 
@@ -173,6 +175,8 @@ def garage_place(change: sa.Change) -> str:
         sa.REAR_ANTI_ROLL: tr("Suspension, rear"),
         sa.DIFF_POWER_LOCK: tr("Final drive, differential"),
         sa.GEAR_RATIOS: tr("Final drive"),
+        sa.FRONT_CAMBER: tr("Tyres, front"),
+        sa.REAR_CAMBER: tr("Tyres, rear"),
     }[change.parameter]
 
 
@@ -184,6 +188,8 @@ _FORMATS = {
     sa.FRONT_ANTI_ROLL: "{:.1f} kN/m",
     sa.REAR_ANTI_ROLL: "{:.1f} kN/m",
     sa.DIFF_POWER_LOCK: "{:.0f}%",
+    sa.FRONT_CAMBER: "{:+.1f}°",
+    sa.REAR_CAMBER: "{:+.1f}°",
 }
 
 
@@ -226,6 +232,8 @@ def change_value(change: sa.Change) -> str:
     if change.parameter == sa.GEAR_RATIOS:
         return "; ".join(_gear_value(gear) for gear in change.gears if abs(gear.factor - 1) > 5e-4)
     more = change.direction > 0
+    if change.parameter in (sa.FRONT_CAMBER, sa.REAR_CAMBER):
+        return tr("{degrees}° more negative").format(degrees=f"{change.step:.1f}")
     if change.parameter == sa.BRAKE_BALANCE:
         points = round(change.step)
         if more:
@@ -254,6 +262,7 @@ _NO_FIGURES = dict.fromkeys(
         "best_front_pct",
         "front_peak",
         "rear_peak",
+        "lean_deg",
         "front_aim",
         "rear_aim",
         "front_lock_pct",
@@ -343,6 +352,14 @@ def evidence_text(symptom: sa.Symptom) -> str:
             "spins {spin_pct:.0f} % of the time on it ({spin_left_s:.1f} s a lap the left "
             "one, {spin_right_s:.1f} s the right one)."
         ),
+        sa.FRONT_TYRES_LEAN_OUT: tr(
+            "In the corners the front tyre that carries the load leans {lean_deg:.1f}° outwards "
+            "on the road: it works on its outer edge."
+        ),
+        sa.REAR_TYRES_LEAN_OUT: tr(
+            "In the corners the rear tyre that carries the load leans {lean_deg:.1f}° outwards "
+            "on the road: it works on its outer edge."
+        ),
         sa.GEARING: tr(
             "At full throttle the gears keep {power_pct:.1f} % of the engine's peak power on "
             "tap; these would keep {power_best_pct:.1f} %. At the top speed of the lap "
@@ -398,6 +415,12 @@ def expected_text(advice: sa.Advice) -> str:
         return tr("More grip at the rear in the corner: less oversteer.")
     if change.parameter == sa.DIFF_POWER_LOCK:
         return tr("Both driven wheels pull out of the corner: the inside one stops spinning alone.")
+    if change.parameter in (sa.FRONT_CAMBER, sa.REAR_CAMBER):
+        return tr(
+            "The loaded tyre stands nearer upright on the road in the corners: more of its "
+            "tread works, more grip at that axle. Measured in LFS: about a tenth of a second "
+            "a lap for each degree."
+        )
     return tr(
         "The engine works nearer its peak out of every corner and down every straight, "
         "and is at its power at the end of the longest one: the most top speed it can "
@@ -430,6 +453,11 @@ def cost_text(advice: sa.Advice) -> str:
         return tr("More roll, and a car slower to change direction.")
     if change.parameter == sa.REAR_ANTI_ROLL:
         return tr("Go too far and the car understeers.")
+    if change.parameter in (sa.FRONT_CAMBER, sa.REAR_CAMBER):
+        return tr(
+            "Nothing that was measured: the braking did not change. On the straights the "
+            "tyre runs more on its inner edge, so watch its wear on long runs."
+        )
     if change.parameter == sa.DIFF_POWER_LOCK:
         if change.axle == "front":
             return tr("More understeer on the power: the front pulls straight on.")

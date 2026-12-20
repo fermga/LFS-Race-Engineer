@@ -77,10 +77,11 @@ import numpy as np
 import pandas as pd
 
 from .braking import BrakeSizing, size_brakes
+from .cornering import loaded_lean
 from .gearing import GearReview, review_gears
 from .lap import LapTelemetry
 from .lap_kpis import CORNERING_MIN_G, FRONT, PEDAL_FULL, PEDAL_ON, REAR
-from .setup_file import CarSetup, with_values
+from .setup_file import CAMBER_RANGE_DEG, CarSetup, with_values
 
 _G = 9.80665
 
@@ -97,6 +98,8 @@ OVERSTEER = "oversteer"
 ONE_WHEEL_SPIN = "one_wheel_spin"
 HARSH_THROTTLE = "harsh_throttle"
 GEARING = "gearing"
+FRONT_TYRES_LEAN_OUT = "front_tyres_lean_out"
+REAR_TYRES_LEAN_OUT = "rear_tyres_lean_out"
 
 # --- what can be changed ----------------------------------------------------
 BRAKE_STRENGTH = "brake_strength"
@@ -106,6 +109,8 @@ FRONT_ANTI_ROLL = "front_anti_roll"
 REAR_ANTI_ROLL = "rear_anti_roll"
 DIFF_POWER_LOCK = "diff_power_lock"
 GEAR_RATIOS = "gear_ratios"
+FRONT_CAMBER = "front_camber"
+REAR_CAMBER = "rear_camber"
 
 # --- the order of the work ----------------------------------------------------
 #: The calibrations a set-up is developed in (see the module).
@@ -122,6 +127,8 @@ _STEP = {
     BRAKES_PAST_GRIP: BASE,
     STEERING_PAST_GRIP: BASE,
     GEARING: BASE,
+    FRONT_TYRES_LEAN_OUT: BASE,
+    REAR_TYRES_LEAN_OUT: BASE,
     UNDERSTEER: BALANCE,
     OVERSTEER: BALANCE,
     ONE_WHEEL_SPIN: FINAL,
@@ -143,6 +150,8 @@ _ORDER = (
     HARSH_THROTTLE,
     BRAKE_BALANCE_OFF,
     BRAKES_SHORT_OF_GRIP,
+    FRONT_TYRES_LEAN_OUT,
+    REAR_TYRES_LEAN_OUT,
     GEARING,
 )
 
@@ -207,6 +216,10 @@ GEARING_MIN_GAIN_PCT = 1.0
 #: of its peak): under it the gears are changed for the top speed, whatever
 #: they gain elsewhere, when others would give at least two points more.
 TOP_SPEED_MIN_POWER_PCT = 97.0
+#: Degrees the loaded tyre of an axle must lean outwards on the road in the
+#: corners for its camber to be moved (see :mod:`.cornering`: every degree
+#: was measured to cost a tenth of a second a lap).
+LEAN_MIN_DEG = 0.5
 #: Share of the laps that must show a symptom for it to count.
 MOST_LAPS = 0.6
 
@@ -532,6 +545,12 @@ def lap_symptoms(
         }
         figures.update({f"gear_{number}": factor for number, factor in gears.factors.items()})
         found[GEARING] = figures
+
+    # --- how the loaded tyres stand on the road ------------------------------------
+    for key, wheels in ((FRONT_TYRES_LEAN_OUT, FRONT), (REAR_TYRES_LEAN_OUT, REAR)):
+        lean = loaded_lean(frame, wheels)
+        if lean is not None and lean >= LEAN_MIN_DEG:
+            found[key] = {"lean_deg": lean}
     return found
 
 
@@ -559,6 +578,8 @@ _MEASURE: dict[str, tuple[tuple[str, float], ...]] = {
     ONE_WHEEL_SPIN: (("spin_pct", 100.0 * SPIN_MIN_SHARE),),
     HARSH_THROTTLE: (("spin_pct", 100.0 * SPIN_MIN_SHARE),),
     GEARING: (("gain_pct", GEARING_MIN_GAIN_PCT),),
+    FRONT_TYRES_LEAN_OUT: (("lean_deg", LEAN_MIN_DEG),),
+    REAR_TYRES_LEAN_OUT: (("lean_deg", LEAN_MIN_DEG),),
 }
 
 
@@ -744,6 +765,20 @@ def change_for(symptom: Symptom, setup: CarSetup | None) -> Change | None:
             moved.append(GearChange(number, factor, fitted, target))
         step = max((abs(gear.factor - 1.0) for gear in moved), default=0.0)
         return Change(GEAR_RATIOS, 0, None, None, "", step, "", tuple(moved))
+    if key in (FRONT_TYRES_LEAN_OUT, REAR_TYRES_LEAN_OUT):
+        # More negative camber by what the loaded tyre leans outwards, both wheels of the
+        # axle alike, as far as the garage goes.
+        front = key == FRONT_TYRES_LEAN_OUT
+        parameter = FRONT_CAMBER if front else REAR_CAMBER
+        lean = round(symptom.figures.get("lean_deg", LEAN_MIN_DEG), 1)
+        if setup is None:
+            return Change(parameter, -1, None, None, "°", lean)
+        tyres = setup.front if front else setup.rear
+        left, right = tyres.camber_left_deg, tyres.camber_right_deg
+        room = min(left, right) - CAMBER_RANGE_DEG[0]
+        less = round(min(lean, room), 1)
+        now = round((left + right) / 2.0, 2)
+        return Change(parameter, -1, now, round(now - less, 2), "°", lean)
     return None  # HARSH_THROTTLE: the set-up cannot press the pedal more gently
 
 
@@ -754,7 +789,13 @@ def advise(laps: Sequence[LapTelemetry], setup: CarSetup | None = None) -> list[
     choose. With ``setup`` the changes say from what to what; without it,
     which way and by how much.
     """
-    return [Advice(found, change_for(found, setup)) for found in symptoms(laps, setup)]
+    out = []
+    for found in symptoms(laps, setup):
+        change = change_for(found, setup)
+        if change is not None and change.target is not None and change.target == change.current:
+            continue  # the setting is at the end of its range: nothing the garage can do
+        out.append(Advice(found, change))
+    return out
 
 
 def calibrate(
@@ -808,6 +849,18 @@ def apply_change(setup: CarSetup, change: Change) -> CarSetup:
         if change.axle == "front":
             return with_values(setup, front_diff_power_lock_pct=target)
         return with_values(setup, rear_diff_power_lock_pct=target)
+    if change.parameter in (FRONT_CAMBER, REAR_CAMBER):
+        # The two wheels move by the same amount: a set-up that is not the same on
+        # both sides stays as different as it was.
+        moved = target - float(change.current or 0.0)
+        axle = setup.front if change.parameter == FRONT_CAMBER else setup.rear
+        sides = (
+            round(axle.camber_left_deg + moved, 1),
+            round(axle.camber_right_deg + moved, 1),
+        )
+        if change.parameter == FRONT_CAMBER:
+            return with_values(setup, front_camber_deg=sides)
+        return with_values(setup, rear_camber_deg=sides)
     raise ValueError(f"unknown set-up parameter {change.parameter!r}")
 
 
@@ -823,7 +876,9 @@ __all__ = [
     "DIFF_POWER_LOCK",
     "FINAL",
     "FRONT_ANTI_ROLL",
+    "FRONT_CAMBER",
     "FRONT_LOCKS_FIRST",
+    "FRONT_TYRES_LEAN_OUT",
     "GEARING",
     "GEAR_RATIOS",
     "HARSH_BRAKING",
@@ -831,7 +886,9 @@ __all__ = [
     "ONE_WHEEL_SPIN",
     "OVERSTEER",
     "REAR_ANTI_ROLL",
+    "REAR_CAMBER",
     "REAR_LOCKS_FIRST",
+    "REAR_TYRES_LEAN_OUT",
     "STEERING_LOCK",
     "STEERING_PAST_GRIP",
     "UNDERSTEER",
