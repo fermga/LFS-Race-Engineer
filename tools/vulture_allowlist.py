@@ -590,3 +590,6 @@ setup_overrides_changed  # variable. used by lfs_telemetry.experimental. Read by
 # telemetry/observables.py
 load_car_info_bin_for  # function. used by lfs_telemetry.experimental. Read by: tests (test_car_data.py); experimental (setup_editor_tab.py, setup_tab.py)
 import_car_info_bins_from_lfs  # function. used by lfs_telemetry.experimental. Read by: tests (test_lfs_bin_bulk_import.py); experimental (lfs_bin_import.py)
+
+# telemetry/braking.py
+even_front_pct  # variable. BrakeBalance (the split that evens the axles). Read by: tests (test_braking.py)

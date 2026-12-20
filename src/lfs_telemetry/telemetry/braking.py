@@ -801,17 +801,210 @@ def review_braking(laps: Sequence[LapTelemetry]) -> BrakingReview | None:
     )
 
 
+# ---------------------------------------------------------------------------
+# Grip by load, and the split that evens the axles
+# ---------------------------------------------------------------------------
+
+#: Steps of load the grip of an axle is read in, and the samples a step needs.
+LOAD_STEPS = 14
+LOAD_STEP_MIN_SAMPLES = 100
+#: A step shows the limit of the tyre when it is within this of the line
+#: through the steps that do (the others are loads at which the wheel was
+#: not asked for all it holds: rolling down a straight).
+LOAD_LINE_BAND = 0.02
+#: Steps the line needs, and the least grip a wheel is given whatever its load.
+LOAD_LINE_MIN_STEPS = 4
+LOAD_MIN_GRIP = 0.2
+#: Samples of hard braking in a straight line the split is worked out from.
+BALANCE_MIN_SAMPLES = 100
+
+
+@dataclass(frozen=True, slots=True)
+class GripByLoad:
+    """The grip of the tyres of an axle as a straight line of the load on a wheel.
+
+    A tyre of LFS holds more for its load the less it carries: measured
+    on four cars, a wheel at a quarter of its load at rest gives 10 to
+    20 % more force over load than a heavily loaded one. ``at_no_load``
+    is where the line starts and ``per_kn`` what it loses for every
+    kilonewton on the wheel; ``steps`` are the steps of load it was read
+    from.
+    """
+
+    at_no_load: float
+    per_kn: float
+    steps: int
+
+    def grip(self, load_n: np.ndarray) -> np.ndarray:
+        """Force over load a wheel can give under ``load_n``."""
+        return np.clip(self.at_no_load - self.per_kn * load_n / 1000.0, LOAD_MIN_GRIP, None)
+
+
+@dataclass(frozen=True, slots=True)
+class BrakeBalance:
+    """The split of the braking force that leaves both axles as near their limit.
+
+    Read in the hard braking in a straight line of the laps, at the
+    deceleration their driver brakes at. ``front_now_pct`` is the share
+    of the force the front tyres make there (the brake balance of the
+    set-up plus what the engine holds back on the driven axle), and
+    ``even_front_pct`` the share at which each axle would use the same
+    part of what its tyres hold under the load they carry at that
+    moment. ``seconds`` a lap were read.
+    """
+
+    front_now_pct: float
+    even_front_pct: float
+    seconds: float
+    front: GripByLoad
+    rear: GripByLoad
+
+
+def grip_by_load(laps: Sequence[LapTelemetry], wheels: Sequence[str]) -> GripByLoad | None:
+    """The line of grip by load of the axle of ``wheels`` (``None``: the laps do not say).
+
+    The wheels of a car at its limit in the corners carry very different
+    loads: the inside one a fraction of its load at rest, the outside one
+    twice it. In steps of load, the most force over load a wheel gave
+    (its 95th percentile) is the grip of the tyre at that load wherever
+    the wheel was at its limit, and less wherever it was not. The line
+    goes through the steps that stand above the rest.
+    """
+    loads: list[np.ndarray] = []
+    grips: list[np.ndarray] = []
+    for lap in laps:
+        frame = lap.enriched
+        speed = _speed(frame)
+        for name in wheels:
+            wheel = _wheel(frame, name)
+            if wheel is None:
+                return None
+            good = wheel.loaded & np.isfinite(wheel.along) & np.isfinite(wheel.across)
+            if speed is not None:
+                good &= np.nan_to_num(speed) >= CURVE_MIN_SPEED_MS
+            loads.append(wheel.load[good] / 1000.0)
+            grips.append(np.hypot(wheel.along[good], wheel.across[good]) / wheel.load[good])
+    if not loads:
+        return None
+    load, grip = np.concatenate(loads), np.concatenate(grips)
+    if load.size < LOAD_LINE_MIN_STEPS * LOAD_STEP_MIN_SAMPLES:
+        return None
+    edges = np.quantile(load, np.linspace(0.0, 1.0, LOAD_STEPS + 1))
+    middles, tops = [], []
+    for low, high in pairwise(edges.tolist()):
+        inside = (load >= low) & (load <= high)
+        if int(inside.sum()) >= LOAD_STEP_MIN_SAMPLES and high > low:
+            middles.append(float(np.median(load[inside])))
+            tops.append(float(np.percentile(grip[inside], 95)))
+    x, y = np.array(middles), np.array(tops)
+    if x.size < LOAD_LINE_MIN_STEPS or float(np.ptp(x)) <= 0.0:
+        return None
+    keep = np.ones(x.size, dtype=bool)
+    for _ in range(4):
+        slope, offset = np.polyfit(x[keep], y[keep], 1)
+        above = y >= slope * x + offset - LOAD_LINE_BAND
+        if int(above.sum()) < LOAD_LINE_MIN_STEPS or float(np.ptp(x[above])) <= 0.0:
+            break
+        keep = above
+    slope, offset = np.polyfit(x[keep], y[keep], 1)
+    if not np.isfinite(slope) or not np.isfinite(offset) or offset <= 0.0:
+        return None
+    # A tyre does not hold more for its load the more it carries: a line that
+    # says so was read from too narrow a range of loads, and is taken flat.
+    if slope > 0.0:
+        return GripByLoad(float(np.median(y[keep])), 0.0, int(keep.sum()))
+    return GripByLoad(float(offset), float(-slope), int(keep.sum()))
+
+
+def _holds(frame: pd.DataFrame, wheels: Sequence[str], line: GripByLoad) -> np.ndarray | None:
+    """The force the axle of ``wheels`` can make at each row, by the load on each wheel."""
+    total = np.zeros(len(frame))
+    for name in wheels:
+        load = _column(frame, f"wheel_{name}_vertical_load_n")
+        if load is None:
+            return None
+        carried = np.clip(np.nan_to_num(load), 0.0, None)
+        total += line.grip(carried) * carried
+    return total
+
+
+def balance_brakes(laps: Sequence[LapTelemetry]) -> BrakeBalance | None:
+    """The split of the braking that evens the axles (``None``: the laps do not say).
+
+    Over the hard braking in a straight line: there the tyres only brake,
+    so the split that leaves both axles at the same share of what they
+    hold is what the front axle holds over what the two hold together,
+    each wheel taken at its own load. Measured against sweeps of the
+    brake balance with the LFS AI: the split worked out this way is the
+    one where the front and the rear tyres slip alike (FBM: 5.9 and
+    6.2 % at 61 % of balance). The AI itself laps a little faster further
+    to the rear, with the rear tyres past their peak: it feeds the pedal
+    by the front tyres alone.
+    """
+    front = grip_by_load(laps, FRONT)
+    rear = grip_by_load(laps, REAR)
+    if front is None or rear is None:
+        return None
+    now_sum = even_sum = weight_sum = seconds_sum = 0.0
+    samples = 0
+    for lap in laps:
+        frame = lap.enriched
+        phases = braking_phases(frame)
+        if phases is None:
+            continue
+        along = {
+            axle: [_column(frame, f"wheel_{name}_tyre_long_force_n") for name in names]
+            for axle, names in (("front", FRONT), ("rear", REAR))
+        }
+        hold_front, hold_rear = _holds(frame, FRONT, front), _holds(frame, REAR, rear)
+        if hold_front is None or hold_rear is None:
+            return None
+        if any(force is None for forces in along.values() for force in forces):
+            return None
+        force_front = np.sum([np.nan_to_num(f) for f in along["front"] if f is not None], axis=0)
+        force_rear = np.sum([np.nan_to_num(f) for f in along["rear"] if f is not None], axis=0)
+        both = np.abs(force_front + force_rear)
+        rows = (
+            phases[HARD_STRAIGHT]
+            & (force_front < 0.0)
+            & (force_rear < 0.0)
+            & (hold_front + hold_rear > 0.0)
+        )
+        if not rows.any():
+            continue
+        seconds = _seconds(frame)
+        weight = both[rows] * seconds[rows]
+        now_sum += float((np.abs(force_front[rows]) / both[rows] * weight).sum())
+        even_sum += float((hold_front[rows] / (hold_front[rows] + hold_rear[rows]) * weight).sum())
+        weight_sum += float(weight.sum())
+        seconds_sum += float(seconds[rows].sum())
+        samples += int(rows.sum())
+    if samples < BALANCE_MIN_SAMPLES or weight_sum <= 0.0:
+        return None
+    return BrakeBalance(
+        front_now_pct=100.0 * now_sum / weight_sum,
+        even_front_pct=100.0 * even_sum / weight_sum,
+        seconds=seconds_sum / max(len(laps), 1),
+        front=front,
+        rear=rear,
+    )
+
+
 __all__ = [
     "ENTRY",
     "HARD_STRAIGHT",
     "LIGHT_STRAIGHT",
     "AxleWork",
+    "BrakeBalance",
     "BrakeSizing",
     "BrakingReview",
+    "GripByLoad",
     "PhaseReview",
     "SideGrip",
     "TyreCurve",
+    "balance_brakes",
     "braking_phases",
+    "grip_by_load",
     "review_braking",
     "side_grip_by_brake_slip",
     "size_brakes",

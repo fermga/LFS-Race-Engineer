@@ -389,3 +389,114 @@ def test_the_speed_is_the_one_over_the_ground_not_the_one_of_the_speedometer():
     assert b.tyre_curve([lap] * 3, ("RL", "RR")) is None, "nothing above walking pace"
     lap._enriched_cache = lap._enriched_cache.assign(ground_speed_ms=np.full(N, 30.0))
     assert b.tyre_curve([lap] * 3, ("RL", "RR")) is not None
+
+
+# ---------------------------------------------------------------------------
+# Grip by load, and the split that evens the axles
+# ---------------------------------------------------------------------------
+
+
+def load_lap(
+    *,
+    front: tuple[float, float] = (1.80, 0.05),
+    rear: tuple[float, float] = (1.90, 0.06),
+    front_share: float = 0.70,
+    wheels: bool = True,
+    braking: bool = True,
+) -> LapTelemetry:
+    """A lap of tyres that hold ``a - b * load`` (load in kN) for their load.
+
+    Rows 100 to 300 brake hard in a straight line, the front tyres making
+    ``front_share`` of the force; from row 300 on the car corners at its
+    limit one way and the other, so each wheel is seen at its limit from a
+    fifth of its load at rest to nearly twice it.
+    """
+    brake, lateral, forward = np.zeros(N), np.zeros(N), np.zeros(N)
+    if braking:
+        brake[100:300], forward[100:300] = 0.9, -1.3 * G
+    swing = np.zeros(N)
+    swing[300:] = 0.8 * np.sin(np.linspace(0.0, 6.0 * np.pi, N - 300))
+    lateral[300:] = swing[300:] * 1.5 * G
+    raw = pd.DataFrame(
+        {
+            "time_ms": np.arange(N) * 100.0,
+            "current_lap_dist_m": np.linspace(0.0, 3000.0, N),
+            "speed_ms": np.full(N, 30.0),
+        }
+    )
+    channels: dict[str, np.ndarray] = {
+        "brake": brake,
+        "accel_lat_mps2": lateral,
+        "accel_long_mps2": forward,
+    }
+    if wheels:
+        stopping = 12_000.0  # newtons the four tyres make on the brakes
+        for wheel in ("FL", "FR", "RL", "RR"):
+            is_front = wheel.startswith("F")
+            a, per_kn = front if is_front else rear
+            side = 1.0 if wheel.endswith("L") else -1.0
+            load = np.full(N, 2800.0 if is_front else 2000.0) * (1.0 + side * swing)
+            load[100:300] = 3600.0 if is_front else 1100.0
+            across = np.zeros(N)
+            across[300:] = (a - per_kn * load[300:] / 1000.0) * load[300:]
+            along = np.zeros(N)
+            if braking:
+                share = front_share if is_front else 1.0 - front_share
+                along[100:300] = -share * stopping / 2.0
+            channels[f"wheel_{wheel}_vertical_load_n"] = load
+            channels[f"wheel_{wheel}_tyre_long_force_n"] = along
+            channels[f"wheel_{wheel}_tyre_lat_force_n"] = across
+            channels[f"wheel_{wheel}_slip_ratio"] = np.where(along < 0.0, 0.03, 0.0)
+    lap = LapTelemetry(raw=raw, car=CarSpec(), source_path=Path("load.csv"))
+    lap._enriched_cache = raw.assign(**channels)
+    return lap
+
+
+def test_the_grip_of_a_tyre_is_read_as_a_line_of_its_load():
+    laps = [load_lap() for _ in range(3)]
+    front = b.grip_by_load(laps, ("FL", "FR"))
+    rear = b.grip_by_load(laps, ("RL", "RR"))
+    assert front is not None and rear is not None
+    assert (front.at_no_load, front.per_kn) == pytest.approx((1.80, 0.05), abs=0.02)
+    assert (rear.at_no_load, rear.per_kn) == pytest.approx((1.90, 0.06), abs=0.02)
+    # A lightly loaded wheel holds more for its load than a heavily loaded one.
+    light, heavy = rear.grip(np.array([500.0, 3500.0]))
+    assert light == pytest.approx(1.87, abs=0.02) and heavy == pytest.approx(1.69, abs=0.02)
+    # No wheel data, nothing to read.
+    assert b.grip_by_load([load_lap(wheels=False)], ("FL", "FR")) is None
+
+
+def test_the_even_split_is_what_each_axle_holds_under_the_load_it_carries():
+    laps = [load_lap(front_share=0.70) for _ in range(3)]
+    balance = b.balance_brakes(laps)
+    assert balance is not None
+    # On the brakes each front wheel carries 3600 N and each rear one 1100 N.
+    front_holds = (1.80 - 0.05 * 3.6) * 3600.0
+    rear_holds = (1.90 - 0.06 * 1.1) * 1100.0
+    even = 100.0 * front_holds / (front_holds + rear_holds)
+    assert balance.even_front_pct == pytest.approx(even, abs=0.5)
+    assert balance.front_now_pct == pytest.approx(70.0, abs=0.1)
+    off = balance.even_front_pct - balance.front_now_pct
+    assert off > 3.0, "the rear tyres are asked for more than their share"
+    assert balance.seconds == pytest.approx(20.0, abs=0.2)
+    # With a grip that did not depend on the load the split would be that of the loads:
+    # the rear axle, lightly loaded on the brakes, holds more than that.
+    by_load_alone = 100.0 * 3600.0 / (3600.0 + 1100.0)
+    assert balance.even_front_pct < by_load_alone - 0.5
+
+
+def test_the_split_follows_the_brakes_and_the_even_one_does_not():
+    forward = b.balance_brakes([load_lap(front_share=0.80) for _ in range(3)])
+    back = b.balance_brakes([load_lap(front_share=0.70) for _ in range(3)])
+    assert forward is not None and back is not None
+    assert forward.front_now_pct == pytest.approx(80.0, abs=0.1)
+    assert back.front_now_pct == pytest.approx(70.0, abs=0.1)
+    assert forward.even_front_pct == pytest.approx(back.even_front_pct, abs=0.5)
+    assert forward.front_now_pct > forward.even_front_pct, "too much to the front"
+    assert back.front_now_pct < back.even_front_pct, "too much to the rear"
+
+
+def test_laps_that_do_not_brake_hard_or_have_no_wheels_do_not_say_the_split():
+    assert b.balance_brakes([load_lap(braking=False) for _ in range(3)]) is None
+    assert b.balance_brakes([load_lap(wheels=False) for _ in range(3)]) is None
+    assert b.balance_brakes([]) is None
