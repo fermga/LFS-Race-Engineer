@@ -49,12 +49,18 @@ from lfs_telemetry.studio.widgets.setup_page import (
 )
 from lfs_telemetry.telemetry import LapTelemetry
 from lfs_telemetry.telemetry import setup_advice as sa
-from lfs_telemetry.telemetry.braking import review_braking, size_brakes
+from lfs_telemetry.telemetry.braking import (
+    BrakeBalance,
+    GripByLoad,
+    balance_brakes,
+    review_braking,
+    size_brakes,
+)
 from lfs_telemetry.telemetry.gearing import review_gears
 from lfs_telemetry.telemetry.lap import LapFacts
 from lfs_telemetry.telemetry.setup_file import read_setup, with_values, write_setup
 from tests.studio._live_fixtures import dispose
-from tests.telemetry.test_braking import sized_lap
+from tests.telemetry.test_braking import load_lap, sized_lap
 from tests.telemetry.test_gearing import engine_lap
 from tests.test_setup_advice import G, N, _lap, _on, _progressive, _switch
 from tests.test_setup_file import build_setup
@@ -392,17 +398,76 @@ def test_the_page_draws_how_the_car_brakes_on_its_tyres(made):
     )
     assert f"{review.rear_curve.locked_grip:.2f}" in panel.chart(REAR).caption()
     # And beside them the figures of the sizing.
-    assert panel.lines() == figure_lines(review, sizing)
+    assert panel.lines() == figure_lines(review, sizing, balance_brakes(stint))
     assert f"{sizing.full_pedal_g:.2f} g" in panel.lines()[0]
     assert f"{sizing.best_g:.2f} g" in panel.lines()[0]
-    # Both changes of the sizing are on the page.
-    assert {card.advice.symptom.key for card in page.cards()} == {
-        sa.BRAKE_BALANCE_OFF,
-        sa.BRAKES_PAST_GRIP,
-    }
+    # The change of the sizing is on the page.
+    assert {card.advice.symptom.key for card in page.cards()} == {sa.BRAKES_PAST_GRIP}
     # Laps without the wheels of OutSim say nothing of the braking.
     laps.give(harsh("1.csv"), harsh("2.csv"), harsh("3.csv"))
     assert page.braking_panel() is None
+
+
+def test_the_page_says_the_brake_balance_that_evens_the_axles(made, setup_file):
+    """Tyres that hold both axles as near their limit with 74 % of the braking in front,
+    and brakes that give them 80 %."""
+    page, laps, _signals = made
+    stint = [load_lap(front_share=0.80) for _ in range(3)]
+    for index, one in enumerate(stint):
+        one.__dict__["facts"] = lap(f"{index}.csv").facts
+    laps.give(*stint)
+    page.choose_setup_file(setup_file)  # 64 % to the front
+    balance = balance_brakes(stint)
+    (card,) = page.cards()
+    assert card.advice.symptom.key == sa.BRAKE_BALANCE_OFF
+    change = card.advice.change
+    assert (change.current, change.target) == (64.0, 58.0)
+    assert card.title_text() == f"{parameter_name(change)}: {change_value(change)}"
+    said = dict(card.lines())[tr("What the laps show")]
+    assert "80 %" in said and "74 %" in said and "20.0 s" in said
+    assert said.endswith(
+        tr(
+            "As they are, the front tyres reach their limit first and the rear ones are "
+            "left with grip to spare."
+        )
+    )
+    # The other way, and with the rear tyres past their grip: the balance of the set-up.
+    for one in stint:
+        frame = one._enriched_cache
+        sliding = np.where(frame["brake"] > 0.0, 0.5, 0.0)
+        one._enriched_cache = frame.assign(wheel_RL_slip_ratio=sliding, wheel_RR_slip_ratio=sliding)
+    laps.give(*stint)
+    (card,) = page.cards()
+    assert (card.advice.change.current, card.advice.change.target) == (64.0, 74.0)
+    said = dict(card.lines())[tr("What the laps show")]
+    assert "100 %" in said and "64 % " in said and "74 %" in said
+    assert said.endswith(
+        tr(
+            "As they are, the rear tyres reach their limit first: a car whose rear wheels "
+            "lock first turns round."
+        )
+    )
+    # These laps do not show the curve of their tyres: nothing is drawn of the braking.
+    assert balance is not None and review_braking(stint) is None
+    assert page.braking_panel() is None
+
+
+def test_the_figures_of_the_braking_say_the_even_balance_and_what_qualifying_can_take(qapp):
+    review = review_braking([sized_lap(1.05, 0.30) for _ in range(3)])
+    line = GripByLoad(1.8, 0.05, 6)
+    balance = BrakeBalance(
+        71.6, 76.4, 4.5, line, line, used_pct=72.0, front_past_pct=1.0, rear_past_pct=17.0
+    )
+    lines = figure_lines(review, None, balance)
+    assert lines[0] == tr(
+        "Brake balance: in the hard braking in a straight line the front tyres make "
+        "{now:.0f} % of the force. With the load each wheel carries there, both axles "
+        "are as near their limit with {even:.0f} %."
+    ).format(now=71.6, even=76.4)
+    assert "72 %" in lines[0] and "76 %" in lines[0]
+    assert "17 %" in lines[1] and "1 %" in lines[1], "how long each axle is past its grip"
+    without = figure_lines(review, None)
+    assert without == lines[2:], "laps that do not say the split leave those lines out"
 
 
 def test_the_page_waits_until_it_is_on_screen(qapp):

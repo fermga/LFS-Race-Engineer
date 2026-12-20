@@ -76,7 +76,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 
-from .braking import BrakeSizing, size_brakes
+from .braking import BrakeBalance, BrakeSizing, balance_brakes, size_brakes
 from .cornering import loaded_lean
 from .gearing import GearReview, review_gears
 from .lap import LapTelemetry
@@ -172,17 +172,35 @@ LOCK_MIN_S = 0.5
 #: One axle locks "first" when it is locked this many times longer than the other.
 LOCK_RATIO = 3.0
 # How far the brakes are from what the tyres of LFS allow is worked out from
-# the stint as a whole by :func:`.braking.size_brakes`: the brake balance
-# and the brake strength that put each axle at the peak of the curve of its
-# tyres with the pedal at its end. Laps that do not size the brakes (no
-# wheel data, or nobody braked hard enough for the tyres to show what they
-# hold) are read by the locked wheels alone.
-#: Points the brake balance moves when the laps do not size the brakes.
+# the stint as a whole. The brake balance, by :func:`.braking.balance_brakes`:
+# the split of the force that leaves both axles as near their limit in the
+# hard braking in a straight line, each wheel taken with the load it carries
+# there. The brake strength, by :func:`.braking.size_brakes`: the one that
+# puts each axle at the peak of the curve of its tyres with the pedal at its
+# end. Laps that say neither (no wheel data, or nobody braked hard enough for
+# the tyres to show what they hold) are read by the locked wheels alone.
+#: Points the brake balance moves when the laps do not say how far it is off.
 BRAKE_BALANCE_STEP = 2.0
-#: Points the balance must be from the one the tyres ask for, and share of
-#: it the brake strength must be from its own, to be moved.
+#: Points the balance must be from the one that evens the axles, and share
+#: of it the brake strength must be from its own, to be moved. The even
+#: split was measured to come out within a point from one run to the next,
+#: and from one brake balance to another (five cars, the LFS AI driving).
 BRAKE_BALANCE_MIN_PTS = 1.5
 BRAKE_STRENGTH_MIN_SHARE = 0.05
+#: Share of the hard braking an axle must spend past its grip (%) for the
+#: force its tyres make to be no measure of what its brake asks: a tyre past
+#: its grip gives what it holds, whatever the brake asks. The balance of the
+#: set-up is then taken for what the brakes ask. Measured in an XFG with its
+#: rear tyres past their grip 58 % of the hard braking: its front tyres made
+#: 75 % of the force with a balance of 72 %, and the same 75 % with one of 64.
+BALANCE_PAST_GRIP_PCT = 25.0
+#: How much of what the tyres hold the car must be slowed with in its hard
+#: braking (%) for the balance to be moved to the rear. The harder a car
+#: slows, the more of its weight is on the front axle: the even split of a
+#: driver who brakes far under the limit is further to the rear than the one
+#: he will need when he does brake at it, and a rear axle given too much
+#: locks first. The LFS AI brakes at 57 to 75 % by this measure.
+BALANCE_MIN_USED_PCT = 50.0
 #: How much harder the car must be able to slow with the pedal at its end
 #: for brakes whose wheels do not lock to be worth changing (%).
 BRAKING_MIN_GAIN_PCT = 5.0
@@ -651,36 +669,65 @@ def pedal_held(laps: Sequence[LapTelemetry]) -> bool:
     return bool(laps) and held >= MOST_LAPS * len(laps)
 
 
-def _sized(found: list[Symptom], sizing: BrakeSizing, laps: int) -> list[Symptom]:
-    """``found`` with what the sizing of the brakes says: figures, and symptoms of its own.
+def _braked(
+    found: list[Symptom],
+    sizing: BrakeSizing | None,
+    even: BrakeBalance | None,
+    setting: float | None,
+    laps: int,
+) -> list[Symptom]:
+    """``found`` with what the stint says of its brakes: figures, and symptoms of its own.
 
-    The symptoms read from the locked wheels get the figures of the
-    sizing, so that their change is the one it works out. Brakes whose
-    wheels do not lock in most laps can still be off: a balance away from
-    the one the tyres ask for, a pedal that runs out before the tyres do
-    or after. Those are symptoms of the stint, not of a lap.
+    The brake balance is read from the hard braking in a straight line
+    (``even``): how far the split of the force is from the one that
+    leaves both axles as near their limit. The brake strength is read
+    from the sizing of the brakes against the curve of the tyres
+    (``sizing``). ``setting`` is the brake balance of the set-up, when it
+    is known.
+
+    The symptoms read from the locked wheels get those figures, so that
+    their change is the one worked out. Brakes whose wheels do not lock
+    in most laps can still be off: a balance away from the even one, a
+    pedal that runs out before the tyres do or after. Those are symptoms
+    of the stint, not of a lap.
     """
-    off = sizing.best_front_pct - sizing.front_now_pct
-    past = 100.0 * (1.0 - sizing.strength_factor)
-    figures = {
-        "full_pedal_g": sizing.full_pedal_g,
-        "best_g": sizing.best_g,
-        "gain_pct": sizing.gain_pct,
-        "front_now_pct": sizing.front_now_pct,
-        "best_front_pct": sizing.best_front_pct,
-        "off_pts": off,
-        "strength_factor": sizing.strength_factor,
-        "past_pct": past,
-        "front_peak": sizing.front_peak,
-        "rear_peak": sizing.rear_peak,
-        "front_aim": sizing.front_aim,
-        "rear_aim": sizing.rear_aim,
-        "pedal_held": float(sizing.pedal_held),
-    }
-    strength_off = abs(sizing.strength_factor - 1.0) >= BRAKE_STRENGTH_MIN_SHARE
+    figures: dict[str, float] = {}
+    off: float | None = None
+    if even is not None:
+        now = even.front_now_pct
+        past = max(even.front_past_pct, even.rear_past_pct)
+        if setting is not None and past >= BALANCE_PAST_GRIP_PCT:
+            # An axle past its grip makes what its tyres give, not what its brake asks.
+            now = setting
+            figures["balance_from_setup"] = 1.0
+        off = even.even_front_pct - now
+        figures.update(
+            front_now_pct=now,
+            even_front_pct=even.even_front_pct,
+            off_pts=off,
+            balance_s=even.seconds,
+            used_pct=even.used_pct,
+            front_past_pct=even.front_past_pct,
+            rear_past_pct=even.rear_past_pct,
+        )
+    strength_off = False
+    if sizing is not None:
+        figures.update(
+            full_pedal_g=sizing.full_pedal_g,
+            best_g=sizing.best_g,
+            gain_pct=sizing.gain_pct,
+            strength_factor=sizing.strength_factor,
+            past_pct=100.0 * (1.0 - sizing.strength_factor),
+            front_peak=sizing.front_peak,
+            rear_peak=sizing.rear_peak,
+            front_aim=sizing.front_aim,
+            rear_aim=sizing.rear_aim,
+            pedal_held=float(sizing.pedal_held),
+        )
+        strength_off = abs(sizing.strength_factor - 1.0) >= BRAKE_STRENGTH_MIN_SHARE
     out = []
     for symptom in found:
-        if symptom.key == HARSH_BRAKING and not strength_off:
+        if sizing is not None and symptom.key == HARSH_BRAKING and not strength_off:
             continue  # the strength is the one the tyres ask for: what locks is the balance
         if symptom.key in (HARSH_BRAKING, FRONT_LOCKS_FIRST, REAR_LOCKS_FIRST):
             symptom = Symptom(
@@ -693,18 +740,16 @@ def _sized(found: list[Symptom], sizing: BrakeSizing, laps: int) -> list[Symptom
             )
         out.append(symptom)
     keys = {symptom.key for symptom in out}
-    worth = sizing.gain_pct >= BRAKING_MIN_GAIN_PCT
     locks_first = keys & {FRONT_LOCKS_FIRST, REAR_LOCKS_FIRST}
-    # A rear axle asked for more than its tyres hold is moved whatever it gains: a car
-    # whose rear wheels lock first turns round.
-    rear_first = off > 0.0 and sizing.past_grip in ("rear", "both")
-    needed = worth or rear_first or HARSH_BRAKING in keys
-    if not locks_first and abs(off) >= BRAKE_BALANCE_MIN_PTS and needed:
-        out.append(
-            Symptom(BRAKE_BALANCE_OFF, laps, laps, _severity(BRAKE_BALANCE_OFF, figures), figures)
-        )
-    if HARSH_BRAKING not in keys and strength_off:
-        if sizing.strength_factor > 1.0 and worth:
+    if even is not None and off is not None and not locks_first:
+        # To the front whenever the laps ask for it; to the rear only for a driver who
+        # brakes near enough the limit for the split to be the one he needs there.
+        hard_enough = off > 0.0 or even.used_pct >= BALANCE_MIN_USED_PCT
+        if abs(off) >= BRAKE_BALANCE_MIN_PTS and hard_enough:
+            key = BRAKE_BALANCE_OFF
+            out.append(Symptom(key, laps, laps, _severity(key, figures), figures))
+    if sizing is not None and HARSH_BRAKING not in keys and strength_off:
+        if sizing.strength_factor > 1.0 and sizing.gain_pct >= BRAKING_MIN_GAIN_PCT:
             key = BRAKES_SHORT_OF_GRIP
             out.append(Symptom(key, laps, laps, _severity(key, figures), figures))
         elif sizing.strength_factor < 1.0 and sizing.past_grip:
@@ -741,8 +786,9 @@ def symptoms(laps: Sequence[LapTelemetry], setup: CarSetup | None = None) -> lis
     balance = float(setup.brake_balance_front_pct) if setup is not None else None
     held = pedal_held(laps)
     sizing = size_brakes(laps, balance_front_pct=balance, pedal_held=held) if laps else None
-    if sizing is not None:
-        out = _sized(out, sizing, len(per_lap))
+    even = balance_brakes(laps) if laps else None
+    if sizing is not None or even is not None:
+        out = _braked(out, sizing, even, balance, len(per_lap))
     return sorted(out, key=lambda s: (-s.severity, _ORDER.index(s.key)))
 
 
@@ -765,9 +811,8 @@ def change_for(symptom: Symptom, setup: CarSetup | None) -> Change | None:
         target = None if now is None else float(round(now * factor / 5.0) * 5.0)
         return Change(BRAKE_STRENGTH, direction, now, target, "Nm", abs(factor - 1.0))
     if key in (FRONT_LOCKS_FIRST, REAR_LOCKS_FIRST, BRAKE_BALANCE_OFF):
-        # How far: to the balance at which both axles reach their grip together, when
-        # the laps sized the brakes and it lies the way the locked wheels point.
-        # Otherwise a step.
+        # How far: to the split that leaves both axles as near their limit, when the
+        # laps say it and it lies the way the locked wheels point. Otherwise a step.
         now = float(setup.brake_balance_front_pct) if setup else None
         off = symptom.figures.get("off_pts")
         direction = {FRONT_LOCKS_FIRST: -1, REAR_LOCKS_FIRST: 1}.get(

@@ -558,9 +558,35 @@ Conviene saber:
   tener los dos ejes en el máximo de su curva a la vez, el trasero un
   poco por debajo para que sea el delantero el que llegue primero: un
   coche cuyas ruedas traseras bloquean antes se cruza. La página calcula
-  el reparto y la fuerza de frenado que ponen ahí el pedal a fondo, y
-  dice la deceleración que tienes con el pedal a fondo y la que darían
-  los neumáticos.
+  la fuerza de frenado que pone ahí el pedal a fondo, y dice la
+  deceleración que tienes con el pedal a fondo y la que darían los
+  neumáticos.
+- El reparto de frenada es el que deja los dos ejes igual de cerca de su
+  límite. En la frenada fuerte en recta la página lee qué parte de la
+  fuerza hacen los neumáticos delanteros, y lo que podría aguantar cada
+  eje con la carga que lleva ahí cada rueda. En LFS un neumático poco
+  cargado aguanta más para su carga que uno muy cargado, y la página
+  mide cuánto con tus vueltas, en las curvas, donde cada rueda se ve
+  desde una fracción de su carga hasta el doble. El reparto con el que
+  los dos ejes quedan igual de cerca de su límite es el que propone: con
+  él ningún eje cede antes. Medido con la IA de LFS en tres coches, la
+  página propuso el mismo reparto, con un punto de margen, desde
+  cualquier reparto con el que se dieran las vueltas, y en un solo paso.
+- Ese reparto equilibrado es el de carrera y el de una base. Para una
+  vuelta de clasificación puede ir unos puntos más hacia atrás: la IA de
+  LFS rodó hasta una décima de segundo más rápido con 3 a 4 puntos más
+  atrás, con los neumáticos traseros pasados de su agarre hasta la mitad
+  de la frenada fuerte. Eso es también lo que cruza un coche, así que no
+  es para carrera. Las cifras bajo las gráficas dicen cuánto tiempo va
+  cada eje pasado de su agarre en tus vueltas.
+- Dos precauciones que la página toma por ti. Un eje que pasa buena
+  parte de la frenada pasado de su agarre hace lo que dan sus
+  neumáticos, pida lo que pida su freno: la parte de la fuerza que hace
+  ya no dice lo que piden los frenos, y se toma el reparto de tu archivo
+  de reglajes. Y el reparto solo se mueve hacia atrás si frenas con al
+  menos la mitad de lo que aguantan los neumáticos: una frenada suave
+  deja menos peso en el eje delantero que una frenada al límite, y un
+  eje trasero con demasiado freno bloquea antes.
 - El dimensionado sigue tu forma de usar el pedal, que la página lee en
   las vueltas. Si lo dosificas y lo alivias en el límite, los frenos se
   dimensionan para el máximo de los neumáticos. Si lo mantienes a fondo
@@ -579,10 +605,10 @@ Conviene saber:
   gráfica dice dónde pasa el eje la frenada fuerte: por debajo de su
   máximo, en él, pasado, bloqueado.
 - Para eso hacen falta vueltas en las que se frene lo bastante fuerte
-  como para que los neumáticos enseñen lo que aguantan. Con vueltas que
-  no lo dicen, la página mueve el reparto dos puntos en contra del eje
-  que bloquea primero y quita fuerza a un pedal usado como un
-  interruptor.
+  como para que los neumáticos enseñen lo que aguantan, y los datos de
+  rueda de OutSim. Con vueltas que no lo dicen, la página mueve el
+  reparto dos puntos en contra del eje que bloquea primero y quita
+  fuerza a un pedal usado como un interruptor.
 - Una rueda bloqueada cuenta por la carga que lleva. La rueda interior
   de un coche que frena mientras gira lleva poca, y deja de girar con
   solo rozar el pedal sin que el coche pierda frenada por ello: las dos

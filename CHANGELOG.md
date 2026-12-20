@@ -182,6 +182,37 @@ Found and measured in the first sessions against a running LFS (0.8D).
   it is 0.15 s of the axle, and the balance stays. An FBM whose inside
   front wheel did the same (0.7 s, 0.2 s by load) no longer gets its
   balance moved against what the sizing says.
+- **The brake balance is the split that evens the axles.**
+  `telemetry.braking.grip_by_load` reads from the laps how much the tyres
+  of an axle hold for the load on each wheel: in LFS a lightly loaded
+  tyre holds more for its load (a wheel at a quarter of its load at rest
+  gave 10 to 20 % more force over load than a heavily loaded one, in
+  four cars). `balance_brakes` works out with it the split of the
+  braking force that leaves both axles as near their limit in the hard
+  braking in a straight line, each wheel taken with the load it carries
+  there. The Set-up tab moves the brake balance to that split in its
+  first calibration, in place of the one worked out from the peaks of
+  the tyre curves, which needed laps that took the tyres past their peak
+  (the LFS AI never does in front). Measured with the LFS AI at
+  Blackwood: the split comes out within a point from one run to the next
+  and whatever the balance the laps were driven with, and from every
+  balance tried the tab proposes the same one in a single step (FBM: 61
+  or 62 % from 58, 64 and 70; XFG: 77 or 78 % from 64, 68 and 72; XFR:
+  75 or 76 % from 70, 82 and 86), where the tyres of the two axles were
+  seen to slip alike. An axle past its grip makes what its tyres give,
+  not what its brake asks (an XFG with its rear tyres past their grip
+  made the same 75 % of the force in front with a balance of 64 as with
+  one of 72): when an axle spends a quarter of the hard braking past its
+  grip, the balance of the set-up is taken for what the brakes ask. The
+  balance is moved to the rear only when the car is slowed with at least
+  half of what its tyres hold: the even split of gentle braking is
+  further back than the one of the limit. That even balance is the one
+  for a race and for a base. The AI laps a little faster with 3 to 4
+  points more to the rear (FBM 0.03 s, XFG 0.09 s, XFR 0.11 s a lap),
+  its rear tyres past their grip for up to half of the hard braking: it
+  feeds the pedal by the front tyres alone. The braking panel says so as
+  what a qualifying lap can take, with how long each axle is past its
+  grip in the laps given.
 - **The limit of the engine is where it is seen cutting.** The gearbox
   reading took the highest revs of the laps for the limit of the engine
   and counted no power in the last 1.5 % under it. A driver who changes

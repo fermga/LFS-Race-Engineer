@@ -26,7 +26,7 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
-from ...telemetry.braking import AxleWork, BrakeSizing, BrakingReview, TyreCurve
+from ...telemetry.braking import AxleWork, BrakeBalance, BrakeSizing, BrakingReview, TyreCurve
 from ..i18n import tr
 from ..theme import (
     GRID_COLOR,
@@ -205,8 +205,10 @@ def _asked_now(sizing: BrakeSizing) -> tuple[float, float]:
     return sizing.front_gain / front, sizing.rear_gain / (1.0 - front)
 
 
-def figure_lines(review: BrakingReview, sizing: BrakeSizing | None) -> list[str]:
-    """The figures the sizing of the brakes rests on, a line each."""
+def figure_lines(
+    review: BrakingReview, sizing: BrakeSizing | None, balance: BrakeBalance | None = None
+) -> list[str]:
+    """The figures the sizing of the brakes and their balance rest on, a line each."""
     lines = []
     if sizing is not None:
         lines.append(
@@ -215,12 +217,25 @@ def figure_lines(review: BrakingReview, sizing: BrakeSizing | None) -> list[str]
                 "{best:.2f} g ({gain:+.0f} %)."
             ).format(now=sizing.full_pedal_g, best=sizing.best_g, gain=sizing.gain_pct)
         )
+    if balance is not None:
         lines.append(
             tr(
-                "Brake balance, measured: {now:.0f} % to the front. The one these tyres ask "
-                "for: {best:.0f} %."
-            ).format(now=sizing.front_now_pct, best=sizing.best_front_pct)
+                "Brake balance: in the hard braking in a straight line the front tyres make "
+                "{now:.0f} % of the force. With the load each wheel carries there, both axles "
+                "are as near their limit with {even:.0f} %."
+            ).format(now=balance.front_now_pct, even=balance.even_front_pct)
         )
+        lines.append(
+            tr(
+                "That even balance is the one for a race and for a base: neither axle gives "
+                "up first. For one qualifying lap it can go a few points further to the rear. "
+                "Measured with the LFS AI in three cars: 3 to 4 points further back gained it "
+                "up to a tenth of a second a lap, with its rear tyres past their grip for half "
+                "of the hard braking. In these laps the rear tyres are past it {rear:.0f} % of "
+                "that braking and the front ones {front:.0f} %."
+            ).format(rear=balance.rear_past_pct, front=balance.front_past_pct)
+        )
+    if sizing is not None:
         lines.append(
             tr(
                 "Weight on the front axle: {static:.0f} % at rest, {transfer:.0f} points more "
@@ -337,8 +352,16 @@ class BrakingPanel(QFrame):
         outer.addWidget(legend)
         self._lines: list[str] = []
 
-    def show_braking(self, review: BrakingReview, sizing: BrakeSizing | None) -> None:
-        """Draw ``review``, with the marks of ``sizing`` when the laps sized the brakes."""
+    def show_braking(
+        self,
+        review: BrakingReview,
+        sizing: BrakeSizing | None,
+        balance: BrakeBalance | None = None,
+    ) -> None:
+        """Draw ``review``, with the marks of ``sizing`` when the laps sized the brakes.
+
+        ``balance`` is the split of the braking that evens the axles, when the laps say it.
+        """
         now = _asked_now(sizing) if sizing is not None else (None, None)
         sized = (sizing.front_aim, sizing.rear_aim) if sizing is not None else (None, None)
         hard = review.hard
@@ -348,7 +371,7 @@ class BrakingPanel(QFrame):
         self._charts[REAR].show_axle(
             review.rear_curve, hard.rear if hard is not None else None, now[1], sized[1]
         )
-        self._lines = figure_lines(review, sizing)
+        self._lines = figure_lines(review, sizing, balance)
         self._figures.setText("<br><br>".join(self._lines))
 
     # What the panel shows (read by the tests).

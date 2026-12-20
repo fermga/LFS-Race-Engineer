@@ -62,7 +62,14 @@ from PySide6.QtWidgets import (
 from ...lfs_paths import settings as app_settings
 from ...telemetry import LapTelemetry
 from ...telemetry import setup_advice as sa
-from ...telemetry.braking import BrakeSizing, BrakingReview, review_braking, size_brakes
+from ...telemetry.braking import (
+    BrakeBalance,
+    BrakeSizing,
+    BrakingReview,
+    balance_brakes,
+    review_braking,
+    size_brakes,
+)
 from ...telemetry.gearing import review_gears, same_gearbox
 from ...telemetry.setup_file import CarSetup, SetupError, read_setup, write_setup
 from ...user_dirs import setups_dir
@@ -259,7 +266,10 @@ _NO_FIGURES = dict.fromkeys(
         "best_g",
         "gain_pct",
         "front_now_pct",
-        "best_front_pct",
+        "even_front_pct",
+        "balance_s",
+        "front_past_pct",
+        "rear_past_pct",
         "front_peak",
         "rear_peak",
         "lean_deg",
@@ -311,11 +321,9 @@ def evidence_text(symptom: sa.Symptom) -> str:
             "front ones. A locked wheel counts by the load it carries."
         ),
         sa.BRAKE_BALANCE_OFF: tr(
-            "With the pedal at its end the car slows at {full_pedal_g:.2f} g; with both axles "
-            "at the grip their tyres showed in these laps ({front_peak:.2f} in front, "
-            "{rear_peak:.2f} behind) it would at {best_g:.2f} g. For that the front axle has "
-            "to make {best_front_pct:.0f} % of the braking force; the brakes give it "
-            "{front_now_pct:.0f} %."
+            "In the hard braking in a straight line ({balance_s:.1f} s a lap) the front tyres "
+            "make {front_now_pct:.0f} % of the braking force. With the load each wheel "
+            "carries there, both axles would be as near their limit with {even_front_pct:.0f} %."
         ),
         sa.BRAKES_SHORT_OF_GRIP: tr(
             "With the pedal at its end the car slows at {full_pedal_g:.2f} g. Its tyres showed "
@@ -369,20 +377,42 @@ def evidence_text(symptom: sa.Symptom) -> str:
             "there, and would have {top_power_best_pct:.0f} % at {top_gear_best_rpm:.0f} rpm."
         ),
     }
-    said = templates[symptom.key].format(**{**_NO_FIGURES, **symptom.figures})
+    figures = {**_NO_FIGURES, **symptom.figures}
+    template = templates[symptom.key]
+    if symptom.key == sa.BRAKE_BALANCE_OFF and symptom.figures.get("balance_from_setup"):
+        template = tr(
+            "In the hard braking in a straight line ({balance_s:.1f} s a lap) the rear tyres "
+            "are past their grip {rear_past_pct:.0f} % of the time and the front ones "
+            "{front_past_pct:.0f} %. A tyre past its grip gives what it holds, whatever its "
+            "brake asks, so what the brakes ask is taken from the set-up: "
+            "{front_now_pct:.0f} % to the front. With the load each wheel carries there, both "
+            "axles would be as near their limit with {even_front_pct:.0f} %."
+        )
+    said = template.format(**figures)
+    if symptom.key == sa.BRAKE_BALANCE_OFF:
+        if symptom.figures.get("off_pts", 0.0) > 0.0:
+            said += " " + tr(
+                "As they are, the rear tyres reach their limit first: a car whose rear wheels "
+                "lock first turns round."
+            )
+        else:
+            said += " " + tr(
+                "As they are, the front tyres reach their limit first and the rear ones are "
+                "left with grip to spare."
+            )
     locks_first = symptom.key in (sa.FRONT_LOCKS_FIRST, sa.REAR_LOCKS_FIRST)
-    if locks_first and "best_front_pct" in symptom.figures:
+    if locks_first and "even_front_pct" in symptom.figures:
         said += " " + tr(
-            "Braking as hard as its tyres allow ({best_g:.2f} g), both axles reach their grip "
-            "together when the front one makes {best_front_pct:.0f} % of the braking force; "
-            "the brakes give it {front_now_pct:.0f} %."
-        ).format(**{**_NO_FIGURES, **symptom.figures})
+            "In the hard braking in a straight line both axles would be as near their limit "
+            "with the front one making {even_front_pct:.0f} % of the braking force; the "
+            "brakes give it {front_now_pct:.0f} %."
+        ).format(**figures)
     if symptom.figures.get("pedal_held"):
         said += " " + tr(
             "You hold the pedal at its end, so the brakes are sized for what the tyres still "
             "give once past their peak ({front_aim:.2f} in front, {rear_aim:.2f} behind): a "
             "wheel that slips then comes back instead of locking."
-        ).format(**{**_NO_FIGURES, **symptom.figures})
+        ).format(**figures)
     return said
 
 
@@ -403,8 +433,14 @@ def expected_text(advice: sa.Advice) -> str:
         )
     if change.parameter == sa.BRAKE_BALANCE:
         if more:
-            return tr("The rear wheels stop locking first: the car stays straight under braking.")
-        return tr("The front wheels stop locking before the rear ones do their share.")
+            return tr(
+                "The rear tyres stop reaching their limit before the front ones: the car stays "
+                "straight under braking."
+            )
+        return tr(
+            "The rear tyres do their share of the braking: the car slows harder before the "
+            "front ones reach their limit."
+        )
     if change.parameter == sa.STEERING_LOCK:
         return tr(
             "At full steering the front tyres are turned to about where they grip most, "
@@ -736,7 +772,7 @@ class SetupPage(QWidget):
         self._cards: list[AdviceCard] = []
         self._later_cards: list[AdviceCard] = []
         #: The braking of the laps on show, and the panel that draws it under the advice.
-        self._braking: tuple[BrakingReview, BrakeSizing | None] | None = None
+        self._braking: tuple[BrakingReview, BrakeSizing | None, BrakeBalance | None] | None = None
         self._braking_panel: BrakingPanel | None = None
         self._left_out = 0
         self._dirty = True
@@ -1225,7 +1261,7 @@ class SetupPage(QWidget):
             self._gearing_lbl.show()
         braking = review_braking(laps)
         if braking is not None:
-            self._braking = (braking, self._sizing(laps, braking))
+            self._braking = (braking, self._sizing(laps, braking), balance_brakes(laps))
         warnings = []
         if len(laps) < MIN_LAPS:
             warnings.append(

@@ -521,10 +521,35 @@ Good to know:
   locked wheel gives. Braking as well as those tyres allow is both axles
   at the peak of their curves at once, the rear one a little under so
   that it is the front that gets there first: a car whose rear wheels
-  lock first turns round. The page works out the brake balance and the
-  brake strength that put the pedal at its end there, and says the
-  deceleration you have with the pedal at its end and the one the tyres
-  would give.
+  lock first turns round. The page works out the brake strength that
+  puts the pedal at its end there, and says the deceleration you have
+  with the pedal at its end and the one the tyres would give.
+- The brake balance is the split that leaves both axles as near their
+  limit. In the hard braking in a straight line the page reads the share
+  of the force the front tyres make, and what each axle could hold with
+  the load each wheel carries there. In LFS a lightly loaded tyre holds
+  more for its load than a heavily loaded one, and the page measures how
+  much from your laps, in the corners, where each wheel is seen from a
+  fraction of its load to twice it. The balance at which both axles are
+  as near their limit is the one it proposes: with it neither axle gives
+  up first. Measured with the LFS AI in three cars, the page proposed
+  the same balance, to within a point, from every balance the laps were
+  driven with, in a single step.
+- That even balance is the one for a race and for a base. For one
+  qualifying lap it can go a few points further to the rear: the LFS AI
+  lapped up to a tenth of a second faster with 3 to 4 points more to the
+  rear, its rear tyres past their grip for up to half of the hard
+  braking. That is also what turns a car round, so it is not for a race.
+  The figures under the charts say how long each axle is past its grip
+  in your laps.
+- Two cautions the page takes for you. An axle that spends much of the
+  braking past its grip makes what its tyres give, whatever its brake
+  asks: the share of the force it makes no longer says what the brakes
+  ask, and the balance of your set-up file is taken for it. And the
+  balance is moved to the rear only if you brake with at least half of
+  what the tyres hold: gentle braking leaves less weight on the front
+  axle than braking at the limit will, and a rear axle given too much
+  locks first.
 - The sizing follows the way you use the pedal, which the page reads
   from the laps. If you feed it in and ease it at the limit, the brakes
   are sized for the peak of the tyres. If you hold it at its end (a
@@ -542,9 +567,10 @@ Good to know:
   tyres do. The bar under each chart says where the axle spends the hard
   braking: under its peak, at it, past it, locked.
 - That needs laps in which the brakes were used hard enough for the
-  tyres to show what they hold. From laps that do not say, the page
-  moves the balance two points away from the axle that locks first and
-  takes strength away from a pedal used as a switch.
+  tyres to show what they hold, and the wheel data of OutSim. From laps
+  that do not say, the page moves the balance two points away from the
+  axle that locks first and takes strength away from a pedal used as a
+  switch.
 - A locked wheel counts by the load it carries. The inside wheel of a
   car that brakes while it turns carries little, and stops turning at a
   touch of the pedal without the car losing any braking by it: the two

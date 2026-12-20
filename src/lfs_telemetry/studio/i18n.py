@@ -758,16 +758,14 @@ _ES: dict[str, str] = {
         "delanteras. Una rueda bloqueada cuenta por la carga que lleva."
     ),
     (
-        "With the pedal at its end the car slows at {full_pedal_g:.2f} g; with both axles at "
-        "the grip their tyres showed in these laps ({front_peak:.2f} in front, {rear_peak:.2f} "
-        "behind) it would at {best_g:.2f} g. For that the front axle has to make "
-        "{best_front_pct:.0f} % of the braking force; the brakes give it {front_now_pct:.0f} %."
+        "In the hard braking in a straight line ({balance_s:.1f} s a lap) the front tyres make "
+        "{front_now_pct:.0f} % of the braking force. With the load each wheel carries there, "
+        "both axles would be as near their limit with {even_front_pct:.0f} %."
     ): (
-        "Con el pedal a fondo el coche frena a {full_pedal_g:.2f} g; con los dos ejes en el "
-        "agarre que mostraron sus neumáticos en estas vueltas ({front_peak:.2f} delante, "
-        "{rear_peak:.2f} detrás) frenaría a {best_g:.2f} g. Para eso el eje delantero tiene "
-        "que hacer el {best_front_pct:.0f} % de la fuerza de frenado; los frenos le dan el "
-        "{front_now_pct:.0f} %."
+        "En la frenada fuerte en recta ({balance_s:.1f} s por vuelta) los neumáticos "
+        "delanteros hacen el {front_now_pct:.0f} % de la fuerza de frenado. Con la carga que "
+        "lleva ahí cada rueda, los dos ejes quedarían igual de cerca de su límite con el "
+        "{even_front_pct:.0f} %."
     ),
     (
         "With the pedal at its end the car slows at {full_pedal_g:.2f} g. Its tyres showed a "
@@ -861,11 +859,30 @@ _ES: dict[str, str] = {
         "de ella, y tendría el {top_power_best_pct:.0f} % a {top_gear_best_rpm:.0f} rpm."
     ),
     (
+        "In the hard braking in a straight line ({balance_s:.1f} s a lap) the rear tyres are "
+        "past their grip {rear_past_pct:.0f} % of the time and the front ones "
+        "{front_past_pct:.0f} %. A tyre past its grip gives what it holds, whatever its brake "
+        "asks, so what the brakes ask is taken from the set-up: {front_now_pct:.0f} % to the "
+        "front. With the load each wheel carries there, both axles would be as near their "
+        "limit with {even_front_pct:.0f} %."
+    ): (
+        "En la frenada fuerte en recta ({balance_s:.1f} s por vuelta) los neumáticos traseros "
+        "van pasados de su agarre el {rear_past_pct:.0f} % del tiempo y los delanteros el "
+        "{front_past_pct:.0f} %. Un neumático pasado de su agarre da lo que aguanta, pida lo "
+        "que pida su freno, así que lo que piden los frenos se toma de los reglajes: "
+        "{front_now_pct:.0f} % delante. Con la carga que lleva ahí cada rueda, los dos ejes "
+        "quedarían igual de cerca de su límite con el {even_front_pct:.0f} %."
+    ),
+    (
         "With the pedal at full the wheels stay at the edge of locking instead of past it."
     ): "Con el pedal a fondo las ruedas se quedan al borde del bloqueo en vez de pasarlo.",
     (
-        "The front wheels stop locking before the rear ones do their share."
-    ): "Las delanteras dejan de bloquear antes de que las traseras hagan su parte.",
+        "The rear tyres do their share of the braking: the car slows harder before the front "
+        "ones reach their limit."
+    ): (
+        "Los neumáticos traseros hacen su parte de la frenada: el coche frena más antes de que "
+        "los delanteros lleguen a su límite."
+    ),
     ("At full steering the front tyres are turned to about where they grip most, not past it."): (
         "Con la dirección a tope los neumáticos delanteros quedan girados más o menos donde "
         "más agarran, no más allá."
@@ -968,8 +985,12 @@ _ES: dict[str, str] = {
         "detiene en menos pista."
     ),
     (
-        "The rear wheels stop locking first: the car stays straight under braking."
-    ): "Las traseras dejan de bloquear antes: el coche frena recto.",
+        "The rear tyres stop reaching their limit before the front ones: the car stays "
+        "straight under braking."
+    ): (
+        "Los neumáticos traseros dejan de llegar a su límite antes que los delanteros: el "
+        "coche se mantiene recto al frenar."
+    ),
     ("A pedal pressed to its end can now lock a wheel where the road grips less: ease it there."): (
         "Un pedal a fondo ya puede bloquear una rueda donde la pista agarra menos: levanta ahí "
         "un poco."
@@ -1030,6 +1051,20 @@ _ES: dict[str, str] = {
     "{points} points towards the rear": "{points} puntos hacia atrás",
     "{points} points less": "{points} puntos menos",
     "about {pct} % more": "un {pct} % más",
+    (
+        "As they are, the rear tyres reach their limit first: a car whose rear wheels lock "
+        "first turns round."
+    ): (
+        "Tal como están, los neumáticos traseros llegan antes a su límite: un coche al que se "
+        "le bloquean antes las ruedas traseras se cruza."
+    ),
+    (
+        "As they are, the front tyres reach their limit first and the rear ones are left with "
+        "grip to spare."
+    ): (
+        "Tal como están, los neumáticos delanteros llegan antes a su límite y a los traseros "
+        "les sobra agarre."
+    ),
     "in the only lap": "en la única vuelta",
     "What the laps show": "Lo que muestran las vueltas",
     "Put this change in the proposed set-up": "Incluir este cambio en los reglajes propuestos",
@@ -1088,13 +1123,13 @@ _ES: dict[str, str] = {
     "{points} points towards the front": "{points} puntos hacia delante",
     "{points} points more": "{points} puntos más",
     (
-        "Braking as hard as its tyres allow ({best_g:.2f} g), both axles reach their grip "
-        "together when the front one makes {best_front_pct:.0f} % of the braking force; the "
-        "brakes give it {front_now_pct:.0f} %."
+        "In the hard braking in a straight line both axles would be as near their limit with "
+        "the front one making {even_front_pct:.0f} % of the braking force; the brakes give it "
+        "{front_now_pct:.0f} %."
     ): (
-        "Frenando todo lo que permiten sus neumáticos ({best_g:.2f} g), los dos ejes llegan a "
-        "su agarre a la vez cuando el delantero hace el {best_front_pct:.0f} % de la fuerza de "
-        "frenado; los frenos le dan el {front_now_pct:.0f} %."
+        "En la frenada fuerte en recta los dos ejes quedarían igual de cerca de su límite con "
+        "el delantero haciendo el {even_front_pct:.0f} % de la fuerza de frenado; los frenos "
+        "le dan el {front_now_pct:.0f} %."
     ),
     (
         "You hold the pedal at its end, so the brakes are sized for what the tyres still give "
@@ -1256,11 +1291,28 @@ _ES: dict[str, str] = {
         "{best:.2f} g ({gain:+.0f} %)."
     ),
     (
-        "Brake balance, measured: {now:.0f} % to the front. The one these tyres ask for: "
-        "{best:.0f} %."
+        "Brake balance: in the hard braking in a straight line the front tyres make {now:.0f} "
+        "% of the force. With the load each wheel carries there, both axles are as near their "
+        "limit with {even:.0f} %."
     ): (
-        "Reparto de frenada, medido: {now:.0f} % delante. El que piden estos neumáticos: "
-        "{best:.0f} %."
+        "Reparto de frenada: en la frenada fuerte en recta los neumáticos delanteros hacen el "
+        "{now:.0f} % de la fuerza. Con la carga que lleva ahí cada rueda, los dos ejes quedan "
+        "igual de cerca de su límite con el {even:.0f} %."
+    ),
+    (
+        "That even balance is the one for a race and for a base: neither axle gives up first. "
+        "For one qualifying lap it can go a few points further to the rear. Measured with the "
+        "LFS AI in three cars: 3 to 4 points further back gained it up to a tenth of a second "
+        "a lap, with its rear tyres past their grip for half of the hard braking. In these "
+        "laps the rear tyres are past it {rear:.0f} % of that braking and the front ones "
+        "{front:.0f} %."
+    ): (
+        "Ese reparto equilibrado es el de carrera y el de una base: ningún eje cede antes. "
+        "Para una vuelta de clasificación puede ir unos puntos más hacia atrás. Medido con la "
+        "IA de LFS en tres coches: de 3 a 4 puntos más atrás le dieron hasta una décima de "
+        "segundo por vuelta, con los neumáticos traseros pasados de su agarre la mitad de la "
+        "frenada fuerte. En estas vueltas los traseros van pasados de él el {rear:.0f} % de "
+        "esa frenada y los delanteros el {front:.0f} %."
     ),
     (
         "Weight on the front axle: {static:.0f} % at rest, {transfer:.0f} points more for each "

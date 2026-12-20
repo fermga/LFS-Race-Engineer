@@ -496,6 +496,26 @@ def test_the_split_follows_the_brakes_and_the_even_one_does_not():
     assert back.front_now_pct < back.even_front_pct, "too much to the rear"
 
 
+def test_the_split_says_how_hard_the_car_was_braked_and_which_axle_was_past_its_grip():
+    laps = [load_lap(front_share=0.70) for _ in range(3)]
+    balance = b.balance_brakes(laps)
+    assert balance is not None
+    # 12 kN of braking on tyres that hold 2 x 5832 N in front and 2 x 2017 N behind.
+    assert balance.used_pct == pytest.approx(100.0 * 12_000.0 / (2 * 5832.0 + 2 * 2017.4), abs=0.5)
+    assert (balance.front_past_pct, balance.rear_past_pct) == (0.0, 0.0), "3 % of slip"
+    # One rear wheel past its grip for half of the braking: a quarter of the axle, by load.
+    for lap in laps:
+        frame = lap._enriched_cache
+        rows = np.arange(len(frame))
+        slipping = np.where((rows >= 100) & (rows < 200), 0.4, 0.03)
+        lap._enriched_cache = frame.assign(wheel_RL_slip_ratio=slipping)
+    past = b.balance_brakes(laps)
+    assert past is not None
+    assert past.rear_past_pct == pytest.approx(25.0, abs=0.5) and past.front_past_pct == 0.0
+    assert b.PAST_GRIP_SLIP == 0.10
+    assert past.even_front_pct == pytest.approx(balance.even_front_pct), "the split is the same"
+
+
 def test_laps_that_do_not_brake_hard_or_have_no_wheels_do_not_say_the_split():
     assert b.balance_brakes([load_lap(braking=False) for _ in range(3)]) is None
     assert b.balance_brakes([load_lap(wheels=False) for _ in range(3)]) is None

@@ -592,4 +592,4 @@ load_car_info_bin_for  # function. used by lfs_telemetry.experimental. Read by: 
 import_car_info_bins_from_lfs  # function. used by lfs_telemetry.experimental. Read by: tests (test_lfs_bin_bulk_import.py); experimental (lfs_bin_import.py)
 
 # telemetry/braking.py
-even_front_pct  # variable. BrakeBalance (the split that evens the axles). Read by: tests (test_braking.py)
+best_front_pct  # variable. BrakeSizing (the split of the force with each axle at the peak of its curve; the strength is sized there). Read by: tests (test_braking.py)

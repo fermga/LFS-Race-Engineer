@@ -64,6 +64,21 @@ held at its end each axle is sized for what its tyres still give once
 past the peak (:attr:`TyreCurve.past_grip`): a wheel that slips then
 comes back by itself.
 
+:func:`balance_brakes` reads the brake balance another way, which does
+not need the tyres taken past their peak (the LFS AI never takes the
+front ones there). In LFS a tyre holds more for its load the less it
+carries, and the corners show each wheel from a fraction of its load to
+twice it: :func:`grip_by_load` reads that line for each axle. With it,
+what each axle could hold in the hard braking in a straight line follows
+from the load on each of its wheels there, and the split of the force
+that leaves both axles as near their limit is what the front one holds
+over what the two hold together. Measured with the LFS AI in five cars:
+that split comes out within a point from one run to the next and
+whatever the brake balance the laps were driven with, and it is the
+balance at which the tyres of the two axles are seen to slip alike. It
+is the balance the Set-up tab proposes; the sizing above gives the brake
+strength.
+
 What this is not: a model of the tyre. It is what the laps showed, at the
 loads and the temperatures they were driven with.
 """
@@ -817,6 +832,9 @@ LOAD_LINE_MIN_STEPS = 4
 LOAD_MIN_GRIP = 0.2
 #: Samples of hard braking in a straight line the split is worked out from.
 BALANCE_MIN_SAMPLES = 100
+#: A tyre is past its grip under braking from this slip ratio: the peak of the
+#: braking curves of six cars was measured between 3 and 7 % of slip.
+PAST_GRIP_SLIP = 0.10
 
 
 @dataclass(frozen=True, slots=True)
@@ -851,6 +869,16 @@ class BrakeBalance:
     ``even_front_pct`` the share at which each axle would use the same
     part of what its tyres hold under the load they carry at that
     moment. ``seconds`` a lap were read.
+
+    ``used_pct`` is how much of what the four tyres hold the car was
+    slowed with there: a driver who brakes far under the limit shows the
+    even split of a deceleration at which the load has moved forward
+    less than it will when he does brake at it. ``front_past_pct`` and
+    ``rear_past_pct`` are the shares of that braking each axle spent past
+    its grip (from :data:`PAST_GRIP_SLIP`, each wheel by the load it
+    carries): an axle past its grip makes what its tyres give, not what
+    its brake asks, so ``front_now_pct`` is the brake balance only while
+    both are under it.
     """
 
     front_now_pct: float
@@ -858,6 +886,9 @@ class BrakeBalance:
     seconds: float
     front: GripByLoad
     rear: GripByLoad
+    used_pct: float = 0.0
+    front_past_pct: float = 0.0
+    rear_past_pct: float = 0.0
 
 
 def grip_by_load(laps: Sequence[LapTelemetry], wheels: Sequence[str]) -> GripByLoad | None:
@@ -916,6 +947,19 @@ def grip_by_load(laps: Sequence[LapTelemetry], wheels: Sequence[str]) -> GripByL
     return GripByLoad(float(offset), float(-slope), int(keep.sum()))
 
 
+def _past_grip(frame: pd.DataFrame, wheels: Sequence[str]) -> np.ndarray:
+    """The share of the load of the axle of ``wheels`` on tyres past their grip, at each row."""
+    past, carried = np.zeros(len(frame)), np.zeros(len(frame))
+    for name in wheels:
+        wheel = _wheel(frame, name)
+        if wheel is None:
+            return np.zeros(len(frame))  # the laps do not say: not known to be past it
+        on_it = np.clip(np.nan_to_num(wheel.load), 0.0, None)
+        past += on_it * (np.nan_to_num(wheel.slip) >= PAST_GRIP_SLIP)
+        carried += on_it
+    return np.divide(past, carried, out=np.zeros(len(frame)), where=carried > 0.0)
+
+
 def _holds(frame: pd.DataFrame, wheels: Sequence[str], line: GripByLoad) -> np.ndarray | None:
     """The force the axle of ``wheels`` can make at each row, by the load on each wheel."""
     total = np.zeros(len(frame))
@@ -946,6 +990,7 @@ def balance_brakes(laps: Sequence[LapTelemetry]) -> BrakeBalance | None:
     if front is None or rear is None:
         return None
     now_sum = even_sum = weight_sum = seconds_sum = 0.0
+    held_sum = front_past_sum = rear_past_sum = 0.0
     samples = 0
     for lap in laps:
         frame = lap.enriched
@@ -977,6 +1022,9 @@ def balance_brakes(laps: Sequence[LapTelemetry]) -> BrakeBalance | None:
         now_sum += float((np.abs(force_front[rows]) / both[rows] * weight).sum())
         even_sum += float((hold_front[rows] / (hold_front[rows] + hold_rear[rows]) * weight).sum())
         weight_sum += float(weight.sum())
+        held_sum += float(((hold_front + hold_rear)[rows] * seconds[rows]).sum())
+        front_past_sum += float((_past_grip(frame, FRONT)[rows] * seconds[rows]).sum())
+        rear_past_sum += float((_past_grip(frame, REAR)[rows] * seconds[rows]).sum())
         seconds_sum += float(seconds[rows].sum())
         samples += int(rows.sum())
     if samples < BALANCE_MIN_SAMPLES or weight_sum <= 0.0:
@@ -987,6 +1035,9 @@ def balance_brakes(laps: Sequence[LapTelemetry]) -> BrakeBalance | None:
         seconds=seconds_sum / max(len(laps), 1),
         front=front,
         rear=rear,
+        used_pct=100.0 * weight_sum / held_sum if held_sum > 0.0 else 0.0,
+        front_past_pct=100.0 * front_past_sum / seconds_sum if seconds_sum > 0.0 else 0.0,
+        rear_past_pct=100.0 * rear_past_sum / seconds_sum if seconds_sum > 0.0 else 0.0,
     )
 
 
