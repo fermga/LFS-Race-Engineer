@@ -21,10 +21,13 @@ still carries numbers for a rear one.
 
 Writing is as careful as the format asks for, since nobody publishes it.
 :func:`parse_setup` keeps the bytes it was given (:attr:`CarSetup.raw`);
-:func:`with_values` changes the few values the set-up advice proposes
-(brake force and balance, steering lock, anti-roll bars, camber, locking
-of a clutch-pack differential, final drive and gear ratios) and leaves
-every other byte as it was; :func:`write_setup` never writes over a file that exists. What is
+:func:`with_values` changes the values asked for and leaves every other
+byte as it was: brake force and balance, steering lock, wings, final
+drive and gear ratios, and what the garage sets on each axle
+(:data:`AXLE_SETTINGS`: ride height, spring, dampers, anti-roll bar, toe,
+camber, tyre pressure and the differential). The set-up advice proposes
+some of them; the test bench sweeps the rest to measure what they do.
+:func:`write_setup` never writes over a file that exists. What is
 written is a new set-up under a new name, for the driver to pick in the
 garage: the one it was made from stays.
 """
@@ -248,6 +251,64 @@ _FRONT_BASE, _FRONT_TOE = 92, 116
 #: Where the ratio of each gear is (the seventh is stored before the first).
 _GEAR_OFFSETS = {1: 36, 2: 38, 3: 40, 4: 42, 5: 44, 6: 46, 7: 32}
 _REAR_BASE, _REAR_TOE = 52, 76
+#: The two starts of each axle: its block of floats and its toe byte.
+_AXLES = {"front": (_FRONT_BASE, _FRONT_TOE), "rear": (_REAR_BASE, _REAR_TOE)}
+
+
+@dataclass(frozen=True, slots=True)
+class _Kept:
+    """How the file keeps one setting of an axle."""
+
+    #: Counted from the block of floats of the axle (``True``) or from its toe byte.
+    in_block: bool
+    #: One place, or the left and the right wheel.
+    offsets: tuple[int, ...]
+    #: ``struct`` code: a float, a byte or two bytes.
+    code: str
+    low: float
+    high: float
+    #: A byte or a word holds ``value * scale + zero``, rounded.
+    scale: float = 1.0
+    zero: int = 0
+
+
+#: What the garage sets on an axle, as :func:`with_values` takes it:
+#: ``front_<name>`` and ``rear_<name>``. Camber and pressure are of each
+#: wheel: one value for both, or ``(left, right)``.
+AXLE_SETTINGS: dict[str, _Kept] = {
+    "ride_height_m": _Kept(True, (0,), "f", 0.0, 1.0),
+    "spring_n_per_m": _Kept(True, (4,), "f", 0.0, 1_000_000.0),
+    "bump_damping_ns_per_m": _Kept(True, (8,), "f", 0.0, 100_000.0),
+    "rebound_damping_ns_per_m": _Kept(True, (12,), "f", 0.0, 100_000.0),
+    "anti_roll_n_per_m": _Kept(True, (16,), "f", 0.0, 1_000_000.0),
+    "toe_deg": _Kept(False, (0,), "B", -0.9, 0.9, 10.0, 9),
+    "camber_deg": _Kept(False, (4, 5), "B", CAMBER_RANGE_DEG[0], CAMBER_RANGE_DEG[1], 10.0, 45),
+    "diff_preload_nm": _Kept(False, (7,), "B", 0.0, 2550.0, 0.1),
+    "diff_power_lock_pct": _Kept(False, (10,), "B", 0.0, 100.0),
+    "diff_coast_lock_pct": _Kept(False, (11,), "B", 0.0, 100.0),
+    "pressure_kpa": _Kept(False, (12, 14), "H", 1.0, 1000.0),
+}
+
+
+def _put_on_axle(data: bytearray, name: str, value: float | tuple[float, ...]) -> None:
+    """Write ``front_<setting>`` or ``rear_<setting>`` into ``data``."""
+    axle, _, setting = name.partition("_")
+    if axle not in _AXLES or setting not in AXLE_SETTINGS:
+        raise TypeError(f"with_values() does not know the setting {name!r}")
+    kept = AXLE_SETTINGS[setting]
+    start = _AXLES[axle][0 if kept.in_block else 1]
+    sides = value if isinstance(value, tuple) else (value,) * len(kept.offsets)
+    if len(sides) != len(kept.offsets):
+        raise ValueError(f"{name} takes {len(kept.offsets)} value(s), not {len(sides)}")
+    label = name.replace("_", " ")
+    for offset, side in zip(kept.offsets, sides, strict=True):
+        number = _checked(label, side, kept.low, kept.high)
+        if kept.code == "f":
+            struct.pack_into("<f", data, start + offset, number)
+        else:
+            struct.pack_into(
+                "<" + kept.code, data, start + offset, round(number * kept.scale) + kept.zero
+            )
 
 
 def with_values(
@@ -256,22 +317,23 @@ def with_values(
     brake_strength_nm: float | None = None,
     brake_balance_front_pct: float | None = None,
     steering_lock_deg: float | None = None,
-    front_anti_roll_n_per_m: float | None = None,
-    rear_anti_roll_n_per_m: float | None = None,
-    front_diff_power_lock_pct: float | None = None,
-    rear_diff_power_lock_pct: float | None = None,
-    front_camber_deg: float | tuple[float, float] | None = None,
-    rear_camber_deg: float | tuple[float, float] | None = None,
+    front_wing_deg: float | None = None,
+    rear_wing_deg: float | None = None,
     final_drive: float | None = None,
     gear_ratios: Mapping[int, float] | None = None,
+    **on_an_axle: float | tuple[float, float] | None,
 ) -> CarSetup:
     """``setup`` with the values given changed, and every other byte as it was.
 
-    ``gear_ratios`` maps a gear (1 for first, up to 7) to its ratio. A
-    camber is the "camber adjust" of the garage, in tenths of a degree:
-    one value for both wheels of the axle, or ``(left, right)``. Raises
-    ``ValueError`` for a value the file cannot hold. Whole-number
-    settings (balance, steering lock, differential locking) are rounded.
+    ``gear_ratios`` maps a gear (1 for first, up to 7) to its ratio. What
+    the garage sets on an axle is given as ``front_<name>`` or
+    ``rear_<name>``, with the names of :data:`AXLE_SETTINGS`
+    (``front_anti_roll_n_per_m``, ``rear_pressure_kpa``...). A camber is
+    the "camber adjust" of the garage, in tenths of a degree; camber and
+    pressure take one value for both wheels of the axle, or ``(left,
+    right)``. Raises ``ValueError`` for a value the file cannot hold and
+    ``TypeError`` for a setting it does not know. Whole-number settings
+    (balance, steering lock, wings, differential locking) are rounded.
     """
     data = bytearray(setup.raw)
     if brake_strength_nm is not None:
@@ -281,27 +343,12 @@ def with_values(
         data[26] = round(_checked("brake balance", brake_balance_front_pct, 0.0, 100.0))
     if steering_lock_deg is not None:
         data[24] = round(_checked("steering lock", steering_lock_deg, 1.0, 90.0))
-    for bar, base, name in (
-        (front_anti_roll_n_per_m, _FRONT_BASE, "front anti-roll bar"),
-        (rear_anti_roll_n_per_m, _REAR_BASE, "rear anti-roll bar"),
-    ):
-        if bar is not None:
-            struct.pack_into("<f", data, base + 16, _checked(name, bar, 0.0, 1_000_000.0))
-    for locking, toe, name in (
-        (front_diff_power_lock_pct, _FRONT_TOE, "front differential locking"),
-        (rear_diff_power_lock_pct, _REAR_TOE, "rear differential locking"),
-    ):
-        if locking is not None:
-            data[toe + 10] = round(_checked(name, locking, 0.0, 100.0))
-    for camber, toe, name in (
-        (front_camber_deg, _FRONT_TOE, "front camber"),
-        (rear_camber_deg, _REAR_TOE, "rear camber"),
-    ):
-        if camber is not None:
-            sides = camber if isinstance(camber, tuple) else (camber, camber)
-            for side, value in enumerate(sides):
-                degrees = _checked(name, value, CAMBER_RANGE_DEG[0], CAMBER_RANGE_DEG[1])
-                data[toe + 4 + side] = round(degrees * 10.0) + 45
+    for wing, where, name in ((front_wing_deg, 21, "front wing"), (rear_wing_deg, 20, "rear wing")):
+        if wing is not None:
+            data[where] = round(_checked(name, wing, 0.0, 90.0))
+    for name, value in on_an_axle.items():
+        if value is not None:
+            _put_on_axle(data, name, value)
     if final_drive is not None:
         ratio = _checked("final drive", final_drive, 0.5, 7.5)
         struct.pack_into("<H", data, 34, max(1, _ratio_word(ratio)))
@@ -326,6 +373,7 @@ def write_setup(path: str | Path, setup: CarSetup) -> Path:
 
 
 __all__ = [
+    "AXLE_SETTINGS",
     "CAMBER_RANGE_DEG",
     "CENTRE_DIFF_TYPES",
     "DIFF_TYPES",

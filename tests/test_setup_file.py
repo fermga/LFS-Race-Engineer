@@ -204,6 +204,24 @@ _WRITABLE = {
     "front_diff_power_lock_pct": (35, [126]),
     "rear_diff_power_lock_pct": (40, [86]),
     "final_drive": (3.77, [34, 35]),
+    "front_wing_deg": (7, [21]),
+    "rear_wing_deg": (13, [20]),
+    "front_ride_height_m": (0.085, range(92, 96)),
+    "rear_ride_height_m": (0.105, range(52, 56)),
+    "front_spring_n_per_m": (51000.0, range(96, 100)),
+    "rear_spring_n_per_m": (48000.0, range(56, 60)),
+    "front_bump_damping_ns_per_m": (4100.0, range(100, 104)),
+    "rear_bump_damping_ns_per_m": (3900.0, range(60, 64)),
+    "front_rebound_damping_ns_per_m": (7100.0, range(104, 108)),
+    "rear_rebound_damping_ns_per_m": (6900.0, range(64, 68)),
+    "front_toe_deg": (-0.3, [116]),
+    "rear_toe_deg": (-0.5, [76]),
+    "front_diff_coast_lock_pct": (25, [127]),
+    "rear_diff_coast_lock_pct": (55, [87]),
+    "front_diff_preload_nm": (120, [123]),
+    "rear_diff_preload_nm": (80, [83]),
+    "front_pressure_kpa": (171, [128, 129, 130, 131]),
+    "rear_pressure_kpa": (149, [88, 89, 90, 91]),
 }
 
 
@@ -227,10 +245,29 @@ def test_changed_values_read_back_as_they_were_set():
     assert changed.rear.anti_roll_n_per_m == pytest.approx(7200.0)
     assert changed.front.diff_power_lock_pct == 35 and changed.rear.diff_power_lock_pct == 40
     assert changed.final_drive == pytest.approx(3.77, abs=1e-3)
+    assert (changed.front_wing_deg, changed.rear_wing_deg) == (7, 13)
+    front, rear = changed.front, changed.rear
+    assert (front.ride_height_m, rear.ride_height_m) == pytest.approx((0.085, 0.105))
+    assert (front.spring_n_per_m, rear.spring_n_per_m) == pytest.approx((51000.0, 48000.0))
+    assert (front.bump_damping_ns_per_m, rear.bump_damping_ns_per_m) == pytest.approx(
+        (4100.0, 3900.0)
+    )
+    assert (front.rebound_damping_ns_per_m, rear.rebound_damping_ns_per_m) == pytest.approx(
+        (7100.0, 6900.0)
+    )
+    assert (front.toe_deg, rear.toe_deg) == pytest.approx((-0.3, -0.5))
+    assert (front.diff_coast_lock_pct, rear.diff_coast_lock_pct) == (25, 55)
+    assert (front.diff_preload_nm, rear.diff_preload_nm) == (120, 80)
+    assert (front.pressure_left_kpa, front.pressure_right_kpa) == (171, 171)
+    assert (rear.pressure_left_kpa, rear.pressure_right_kpa) == (149, 149)
     # What was not asked for is as it was.
     assert changed.gears() == setup.gears()
-    assert changed.rear.spring_n_per_m == setup.rear.spring_n_per_m
-    assert changed.front.pressure_left_kpa == setup.front.pressure_left_kpa
+    assert changed.front.caster_deg == setup.front.caster_deg
+    assert changed.front.tyre_type == setup.front.tyre_type
+    assert (front.camber_left_deg, rear.camber_right_deg) == (
+        setup.front.camber_left_deg,
+        setup.rear.camber_right_deg,
+    )
 
 
 def test_gear_ratios_are_written_gear_by_gear():
@@ -265,6 +302,12 @@ def test_nothing_to_change_is_the_same_set_up():
         {"steering_lock_deg": 200},
         {"front_anti_roll_n_per_m": -1.0},
         {"rear_diff_power_lock_pct": 120},
+        {"front_wing_deg": -1},
+        {"rear_toe_deg": 1.0},
+        {"front_pressure_kpa": 0},
+        {"front_pressure_kpa": (150, 160, 170)},
+        {"rear_spring_n_per_m": float("nan")},
+        {"rear_diff_preload_nm": 3000},
         {"final_drive": 0.4},
         {"final_drive": 8.0},
     ],
@@ -272,6 +315,20 @@ def test_nothing_to_change_is_the_same_set_up():
 def test_a_value_the_file_cannot_hold_is_refused(bad):
     with pytest.raises(ValueError):
         with_values(parse_setup(build_setup()), **bad)
+
+
+def test_a_setting_the_file_does_not_have_is_not_taken():
+    setup = parse_setup(build_setup())
+    for unknown in ("front_caster", "middle_spring_n_per_m", "spring_n_per_m", "rear_wings"):
+        with pytest.raises(TypeError):
+            with_values(setup, **{unknown: 1.0})
+
+
+def test_the_pressure_of_an_axle_is_written_for_both_wheels_or_for_each():
+    base = parse_setup(build_setup())
+    each = with_values(base, rear_pressure_kpa=(150, 165))
+    assert (each.rear.pressure_left_kpa, each.rear.pressure_right_kpa) == (150, 165)
+    assert each.front.pressure_left_kpa == base.front.pressure_left_kpa
 
 
 def test_a_set_up_is_written_as_a_new_file_and_never_over_one(tmp_path: Path):

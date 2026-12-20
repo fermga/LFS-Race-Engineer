@@ -56,6 +56,20 @@ def test_a_variant_is_the_base_with_that_one_value():
     assert gear.brake_balance_front_pct == base.brake_balance_front_pct
 
 
+def test_every_setting_the_bench_names_is_one_the_set_up_file_takes():
+    """A sweep of any part of the garage: pressures, springs, wings, the differential..."""
+    base = parse_setup(build_setup())
+    for name, short in bench._SHORT.items():
+        value = "0.5" if "toe" in name else "1"  # a toe of a whole degree is past its range
+        (variant,) = bench.parse_vary(f"{name}={value}")
+        assert variant.tag == short + value.replace(".", "p")
+        bench.with_variant(base, variant)  # a setting the file does not have would raise
+    (pressure,) = bench.parse_vary("rear_pressure_kpa=165")
+    moved = bench.with_variant(base, pressure)
+    assert (moved.rear.pressure_left_kpa, moved.rear.pressure_right_kpa) == (165, 165)
+    assert pressure.tag == "rpres165"
+
+
 def test_the_runs_of_a_sweep_start_and_end_with_the_control():
     variants = bench.parse_vary("brake_balance_front_pct=70,74")
     assert bench.run_order(variants) == ["control", "bal70", "bal74", "control"]

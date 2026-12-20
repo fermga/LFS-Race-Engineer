@@ -223,6 +223,12 @@ Found and measured in the first sessions against a running LFS (0.8D).
   wind off: LFS gives each session a wind of its own, which was measured
   to move the same car with the same set-up by 8 km/h at the end of a
   straight and by two to three tenths of a second a lap.
+  A sweep can move any setting of the garage the set-up file holds:
+  `telemetry.setup_file.with_values` now also writes the wings and, on
+  each axle, the ride height, the spring, the dampers, the toe, the tyre
+  pressures and the coast locking and preload of the differential, next
+  to the settings the Set-up tab proposes. The tab itself proposes
+  nothing new with them yet: each one waits for its rule to be measured.
 - **A reference lap you fix.** Right-click a lap in the Captures panel,
   *Use as the reference lap*: from then on that lap goes in front of
   whatever is selected of the same car and track, selected or not, and
