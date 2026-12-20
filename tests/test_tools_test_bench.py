@@ -161,8 +161,10 @@ def test_a_command_is_sent_and_what_lfs_says_comes_back():
             peer.sendall(struct.pack("<BBBB", 1, 3, 0, 0))  # keep-alive
             seen["alive"] = peer.recv(4)
             seen["state asked"] = peer.recv(4)
-            state = bytearray(28)  # IS_STA: the wind is its last byte
+            state = bytearray(28)  # IS_STA: the wind is its last byte, the race its sixteenth
             state[0], state[1], state[27] = 7, 5, 2
+            peer.sendall(bytes(state))
+            peer.recv(4)
             peer.sendall(bytes(state))
 
     thread = threading.Thread(target=stand_in, daemon=True)
@@ -171,6 +173,7 @@ def test_a_command_is_sent_and_what_lfs_says_comes_back():
     try:
         assert link.command("/aiskill 5", wait_s=1.0) == ["/aiskill 5"]
         assert link.wind() == 2, "the wind LFS has: a run is refused unless it is none"
+        assert not link.racing(), "and no race under way"
         with pytest.raises(ValueError):
             link.command("/echo " + "x" * 80)
     finally:
@@ -303,3 +306,28 @@ def test_a_run_lfs_did_not_take_the_wind_off_for_is_refused(tmp_path: Path):
 
     with pytest.raises(RuntimeError, match="wind"):
         bench.run(Windy(), tmp_path, "XFG", "BL1", "RE_base", 3, tmp_path / "run")
+
+
+def test_a_race_lfs_does_not_start_is_said_at_once(tmp_path: Path, monkeypatch):
+    (tmp_path / "cfg.txt").write_text("OutSim Port 30002\nOutGauge Port 30001\n", encoding="cp1252")
+    stopped: list[str] = []
+
+    class Capture:
+        def terminate(self) -> None:
+            stopped.append("capture")
+
+    class InTheGarage:
+        def command(self, text: str, wait_s: float = 1.0) -> list[str]:
+            return ["/ready: only on the set-up screen"] if text == "/ready" else []
+
+        def wind(self) -> int:
+            return 0
+
+        def racing(self) -> bool:
+            return False
+
+    monkeypatch.setattr(bench.subprocess, "Popen", lambda *_args, **_kw: Capture())
+    monkeypatch.setattr(bench.time, "sleep", lambda _s: None)
+    with pytest.raises(RuntimeError, match="only on the set-up screen"):
+        bench.run(InTheGarage(), tmp_path, "XFG", "BL1", "RE_base", 3, tmp_path / "run")
+    assert stopped == ["capture"], "the capture is not left waiting for laps"

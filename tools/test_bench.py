@@ -344,8 +344,8 @@ class Lfs:
                     said.append(packet[8:].split(b"\0", 1)[0].decode("cp1252", "replace"))
         return said
 
-    def wind(self, wait_s: float = 3.0) -> int | None:
-        """The wind LFS has: 0 none, 1 low, 2 high (``None``: it did not say)."""
+    def _state(self, wait_s: float = 3.0) -> bytes | None:
+        """The state packet of LFS (IS_STA), asked for now (``None``: it did not say)."""
         self.sock.sendall(struct.pack("<BBBB", 1, 3, 2, 7))  # IS_TINY: TINY_SST, send the state
         until = time.monotonic() + wait_s
         while time.monotonic() < until:
@@ -353,8 +353,18 @@ class Lfs:
                 if packet[1] == 3 and packet[3] == 0:
                     self.sock.sendall(struct.pack("<BBBB", 1, 3, 0, 0))
                 elif packet[1] == 5 and len(packet) >= 28:  # IS_STA
-                    return int(packet[27])
+                    return packet
         return None
+
+    def wind(self) -> int | None:
+        """The wind LFS has: 0 none, 1 low, 2 high (``None``: it did not say)."""
+        state = self._state()
+        return int(state[27]) if state is not None else None
+
+    def racing(self) -> bool:
+        """A race is under way."""
+        state = self._state()
+        return state is not None and state[15] == 1
 
     def close(self) -> None:
         self.sock.close()
@@ -458,8 +468,14 @@ def run(
         stderr=subprocess.STDOUT,
     )
     time.sleep(4.0)
-    link.command("/ready")
+    said = link.command("/ready")
     time.sleep(5.0)
+    if not link.racing():
+        # LFS takes the start only on its race set-up screen: left in the garage, or in a
+        # menu, it would never start, and the capture would wait for laps that do not come.
+        capture.terminate()
+        why = "; ".join(said) or "is it on the race set-up screen, out of the garage?"
+        raise RuntimeError(f"LFS did not start the race: {why}")
     link.command("/view driver")
     while capture.poll() is None:
         link.listen(5.0)  # keeps the link alive while the AI drives
