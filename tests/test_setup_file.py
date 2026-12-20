@@ -287,3 +287,19 @@ def test_a_set_up_is_written_as_a_new_file_and_never_over_one(tmp_path: Path):
     with pytest.raises(FileExistsError):
         write_setup(target, other)
     assert target.read_bytes() == setup.raw, "the file that was there is as it was"
+
+
+def test_the_camber_of_an_axle_is_written_for_both_wheels_or_for_each():
+    base = parse_setup(build_setup())
+    assert (base.front.camber_left_deg, base.front.camber_right_deg) == (1.0, 1.1)
+    both = with_values(base, front_camber_deg=-3.8)
+    assert (both.front.camber_left_deg, both.front.camber_right_deg) == (-3.8, -3.8)
+    assert (both.rear.camber_left_deg, both.rear.camber_right_deg) == (-0.2, -0.1), "untouched"
+    each = with_values(base, rear_camber_deg=(-4.4, -4.5))
+    assert (each.rear.camber_left_deg, each.rear.camber_right_deg) == (-4.4, -4.5)
+    # Only those two bytes of the file change.
+    changed = [i for i, (a, b) in enumerate(zip(base.raw, both.raw, strict=True)) if a != b]
+    assert changed == [120, 121]
+    for far in (-4.6, 4.6):
+        with pytest.raises(ValueError):
+            with_values(base, front_camber_deg=far)

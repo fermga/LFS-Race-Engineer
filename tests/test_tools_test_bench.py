@@ -34,6 +34,7 @@ def test_a_sweep_is_planned_as_one_variant_a_value():
     assert variants[1].values == {"brake_balance_front_pct": 70.0}
     assert bench.parse_vary("gear_3=0.9")[0].tag == "gear30p9"
     assert bench.parse_vary("front_anti_roll_n_per_m=77400")[0].tag == "farb77400"
+    assert bench.parse_vary("front_camber_deg=-3.8")[0].tag == "fcamm3p8"
     for bad in ("camber=1", "brake_balance_front_pct", "gear_x=1"):
         with pytest.raises(ValueError):
             bench.parse_vary(bad)

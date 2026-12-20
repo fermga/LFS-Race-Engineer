@@ -109,6 +109,8 @@ _SHORT = {
     "rear_anti_roll_n_per_m": "rarb",
     "front_diff_power_lock_pct": "fdiff",
     "rear_diff_power_lock_pct": "rdiff",
+    "front_camber_deg": "fcam",
+    "rear_camber_deg": "rcam",
     "final_drive": "final",
 }
 

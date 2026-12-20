@@ -22,9 +22,9 @@ still carries numbers for a rear one.
 Writing is as careful as the format asks for, since nobody publishes it.
 :func:`parse_setup` keeps the bytes it was given (:attr:`CarSetup.raw`);
 :func:`with_values` changes the few values the set-up advice proposes
-(brake force and balance, steering lock, anti-roll bars, locking of a
-clutch-pack differential, final drive and gear ratios) and leaves every other byte as it
-was; :func:`write_setup` never writes over a file that exists. What is
+(brake force and balance, steering lock, anti-roll bars, camber, locking
+of a clutch-pack differential, final drive and gear ratios) and leaves
+every other byte as it was; :func:`write_setup` never writes over a file that exists. What is
 written is a new set-up under a new name, for the driver to pick in the
 garage: the one it was made from stays.
 """
@@ -48,6 +48,9 @@ CENTRE_DIFF_TYPES = ("open", "viscous")
 TYRE_BRANDS = ("Cromo Plain", "Cromo", "Torro", "Michelin", "Evostar")
 #: Tyre types in the order of the byte: slicks R1 to R4, then road and off-road.
 TYRE_TYPES = ("R1", "R2", "R3", "R4", "Road super", "Road normal", "Hybrid", "Knobbly")
+
+#: The camber adjust a set-up file can hold, in degrees (a byte, in tenths).
+CAMBER_RANGE_DEG = (-4.5, 4.5)
 
 _FLAG_ASYMMETRIC = 0x01
 _FLAG_TRACTION_CONTROL = 0x02
@@ -257,13 +260,17 @@ def with_values(
     rear_anti_roll_n_per_m: float | None = None,
     front_diff_power_lock_pct: float | None = None,
     rear_diff_power_lock_pct: float | None = None,
+    front_camber_deg: float | tuple[float, float] | None = None,
+    rear_camber_deg: float | tuple[float, float] | None = None,
     final_drive: float | None = None,
     gear_ratios: Mapping[int, float] | None = None,
 ) -> CarSetup:
     """``setup`` with the values given changed, and every other byte as it was.
 
-    ``gear_ratios`` maps a gear (1 for first, up to 7) to its ratio.
-    Raises ``ValueError`` for a value the file cannot hold. Whole-number
+    ``gear_ratios`` maps a gear (1 for first, up to 7) to its ratio. A
+    camber is the "camber adjust" of the garage, in tenths of a degree:
+    one value for both wheels of the axle, or ``(left, right)``. Raises
+    ``ValueError`` for a value the file cannot hold. Whole-number
     settings (balance, steering lock, differential locking) are rounded.
     """
     data = bytearray(setup.raw)
@@ -286,6 +293,15 @@ def with_values(
     ):
         if locking is not None:
             data[toe + 10] = round(_checked(name, locking, 0.0, 100.0))
+    for camber, toe, name in (
+        (front_camber_deg, _FRONT_TOE, "front camber"),
+        (rear_camber_deg, _REAR_TOE, "rear camber"),
+    ):
+        if camber is not None:
+            sides = camber if isinstance(camber, tuple) else (camber, camber)
+            for side, value in enumerate(sides):
+                degrees = _checked(name, value, CAMBER_RANGE_DEG[0], CAMBER_RANGE_DEG[1])
+                data[toe + 4 + side] = round(degrees * 10.0) + 45
     if final_drive is not None:
         ratio = _checked("final drive", final_drive, 0.5, 7.5)
         struct.pack_into("<H", data, 34, max(1, _ratio_word(ratio)))
@@ -310,6 +326,7 @@ def write_setup(path: str | Path, setup: CarSetup) -> Path:
 
 
 __all__ = [
+    "CAMBER_RANGE_DEG",
     "CENTRE_DIFF_TYPES",
     "DIFF_TYPES",
     "KNOWN_FORMAT_VERSIONS",
