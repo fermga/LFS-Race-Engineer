@@ -144,7 +144,11 @@ Found and measured in the first sessions against a running LFS (0.8D).
   never takes it: 1.15 to 1.19 of its load at 9 % of slip, about 1.03
   from 25 to 65 %, 0.82 locked. The speed used is the one over the
   ground: the speedometer of a front-wheel-drive car reads nothing when
-  its front wheels lock.
+  its front wheels lock. The Set-up tab draws all of it under its
+  entries (`widgets/braking_panel.py`): a chart for each axle with the
+  curve of its tyres, where it peaks, what the pedal at its end asks of
+  them now and what it would ask with the brakes sized, a bar of where
+  the axle spends the hard braking, and the figures of the sizing.
 - **A test bench for the set-up work** (`tools/test_bench.py`, a
   developer's tool, not part of the application). The LFS AI, always at
   its highest level, is the test driver: `sweep` measures what one value

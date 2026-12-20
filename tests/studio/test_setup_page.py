@@ -23,6 +23,7 @@ from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.widgets import setup_page
+from lfs_telemetry.studio.widgets.braking_panel import FRONT, REAR, figure_lines
 from lfs_telemetry.studio.widgets.setup_page import (
     KEY_DEVELOPMENT,
     KEY_FILES,
@@ -30,7 +31,6 @@ from lfs_telemetry.studio.widgets.setup_page import (
     MIN_LAPS,
     STINT_LAPS,
     SetupPage,
-    braking_text,
     calibration_about,
     calibration_title,
     calibrations_done,
@@ -364,24 +364,37 @@ def test_the_page_says_what_the_gears_make_of_the_engine_changed_or_not(made, se
     assert page.gearing_text() == ""
 
 
-def test_the_page_says_how_the_car_brakes_on_its_tyres(made):
+def test_the_page_draws_how_the_car_brakes_on_its_tyres(made):
     page, laps, _signals = made
     stint = [sized_lap(1.05, 0.30) for _ in range(3)]
     for index, one in enumerate(stint):
         one.__dict__["facts"] = lap(f"{index}.csv").facts
     laps.give(*stint)
-    said = page.braking_text()
-    assert said.startswith(tr("Brakes: {text}").format(text=""))
+    panel = page.braking_panel()
+    assert panel is not None
     review = review_braking(stint)
     sizing = size_brakes(stint, review)
-    assert said == tr("Brakes: {text}").format(text=braking_text(review, sizing))
-    # The curve of each axle, as LFS showed it, and what the pedal at its end makes of it.
-    assert f"{100 * review.rear_curve.peak_slip:.1f} %" in said
-    assert f"{review.front_curve.peak_grip:.2f}" in said
-    assert f"{sizing.full_pedal_g:.2f} g" in said and f"{sizing.best_g:.2f} g" in said
-    assert (
-        tr("A locked wheel gave {locked:.2f}.").format(locked=review.rear_curve.locked_grip) in said
+    # The curve of each axle as LFS showed it, with where it peaks...
+    for axle, curve in ((FRONT, review.front_curve), (REAR, review.rear_curve)):
+        slips, grips = panel.chart(axle).points()
+        assert slips == pytest.approx([100 * slip for slip in curve.slip])
+        assert grips == pytest.approx(list(curve.grip))
+        assert panel.chart(axle).marks()["peak_slip"] == pytest.approx(100 * curve.peak_slip)
+    # ...what the pedal at its end asks of it now, and what it would with the brakes sized.
+    front = panel.chart(FRONT).marks()
+    assert front["sized"] == pytest.approx(sizing.front_aim)
+    assert front["now"] > front["peak_grip"], "the pedal at its end locks the front wheels"
+    assert panel.chart(REAR).marks()["sized"] == pytest.approx(sizing.rear_aim)
+    # Under each chart, where the axle spends the hard braking.
+    hard = review.hard.rear
+    assert panel.chart(REAR).shares() == pytest.approx(
+        (hard.under_pct, hard.at_peak_pct, hard.past_pct, hard.locked_pct)
     )
+    assert f"{review.rear_curve.locked_grip:.2f}" in panel.chart(REAR).caption()
+    # And beside them the figures of the sizing.
+    assert panel.lines() == figure_lines(review, sizing)
+    assert f"{sizing.full_pedal_g:.2f} g" in panel.lines()[0]
+    assert f"{sizing.best_g:.2f} g" in panel.lines()[0]
     # Both changes of the sizing are on the page.
     assert {card.advice.symptom.key for card in page.cards()} == {
         sa.BRAKE_BALANCE_OFF,
@@ -389,7 +402,7 @@ def test_the_page_says_how_the_car_brakes_on_its_tyres(made):
     }
     # Laps without the wheels of OutSim say nothing of the braking.
     laps.give(harsh("1.csv"), harsh("2.csv"), harsh("3.csv"))
-    assert page.braking_text() == ""
+    assert page.braking_panel() is None
 
 
 def test_the_page_waits_until_it_is_on_screen(qapp):

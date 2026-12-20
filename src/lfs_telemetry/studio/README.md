@@ -285,7 +285,10 @@ set-ups it saved under the setting `setup/development`, by a digest of their
 content: the calibration, when it was saved and the mean lap of the stint it
 was read from. With that it knows which calibration a file given comes to,
 tells laps recorded before the file was saved from the stint driven with it,
-and compares the two stints. The page knows nothing of the folder of the
+and compares the two stints. Under the entries, `widgets/braking_panel.py`
+(`BrakingPanel`) draws how the car brakes on its tyres, from
+`telemetry.braking`: the curve of the tyres of each axle with what the pedal at
+its end asks of them, now and with the brakes sized. The page knows nothing of the folder of the
 game: it reads the file it is given and offers to save in
 `user_dirs.setups_dir()`. The sentences are in the module, one function per
 kind of text; the rules and their thresholds are not.

@@ -555,6 +555,14 @@ Conviene saber:
   con el pedal mantenido una rueda que se pasa del máximo se frena más y
   bloquea. Dimensionado para lo que queda pasado el máximo, una rueda que
   desliza vuelve sola. La entrada dice cuándo se dimensiona así.
+- Debajo de las entradas la página lo dibuja. Una gráfica por eje: la
+  curva de sus neumáticos, una línea discontinua donde está su máximo,
+  una roja en lo que el pedal a fondo les pide ahora y una verde en lo
+  que les pediría con los frenos dimensionados. Una línea roja por
+  encima de la curva es un eje que bloquea; una muy por debajo, unos
+  frenos que se acaban antes que los neumáticos. La barra bajo cada
+  gráfica dice dónde pasa el eje la frenada fuerte: por debajo de su
+  máximo, en él, pasado, bloqueado.
 - Para eso hacen falta vueltas en las que se frene lo bastante fuerte
   como para que los neumáticos enseñen lo que aguantan. Con vueltas que
   no lo dicen, la página mueve el reparto dos puntos en contra del eje

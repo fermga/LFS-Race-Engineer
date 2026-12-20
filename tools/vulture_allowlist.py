@@ -548,6 +548,7 @@ _.later_cards  # method. inspection hook. Read by: tests (test_setup_page.py)
 _.is_finished  # method. inspection hook. Read by: tests (test_setup_page.py)
 _.steps_text  # method. inspection hook. Read by: tests (test_setup_page.py)
 _.ask_text  # method. inspection hook. Read by: tests (test_setup_page.py)
+_.braking_panel  # method. inspection hook. Read by: tests (test_setup_page.py)
 
 # studio/widgets/track_elevation_dock.py
 mesh_reads  # variable. inspection hook. Read by: tests (test_track_docks_rebuilds.py)

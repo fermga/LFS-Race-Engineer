@@ -946,26 +946,6 @@ _ES: dict[str, str] = {
     "A sharper slide when the rear lets go on the power.": (
         "Un derrape más brusco cuando la trasera se va al acelerar."
     ),
-    (
-        "The front tyres were not taken to their peak: that is the most they showed."
-    ): "Los neumáticos delanteros no llegaron a su máximo: eso es lo más que mostraron.",
-    (
-        "The rear tyres were not taken to their peak: that is the most they showed."
-    ): "Los neumáticos traseros no llegaron a su máximo: eso es lo más que mostraron.",
-    (
-        "A rear tyre that is braking gives less sideways: {braked:.2f} of its load with "
-        "{pct:.1f} % of brake slip, against {free:.2f} with none."
-    ): (
-        "Un neumático trasero que frena da menos de lado: {braked:.2f} de su carga con un "
-        "{pct:.1f} % de deslizamiento de frenada, frente a {free:.2f} sin ninguno."
-    ),
-    (
-        "A front tyre that is braking gives {braked:.2f} of its load sideways with {pct:.1f} % "
-        "of brake slip, against {free:.2f} with none."
-    ): (
-        "Un neumático delantero que frena da {braked:.2f} de su carga de lado con un {pct:.1f} "
-        "% de deslizamiento de frenada, frente a {free:.2f} sin ninguno."
-    ),
     "In the pedal, not in the set-up": "Está en el pedal, no en los reglajes",
     "What should I change in the set-up?": "¿Qué cambio en los reglajes?",
     "Choose the set-up file…": "Elegir el archivo de reglajes…",
@@ -1012,15 +992,6 @@ _ES: dict[str, str] = {
     "{points} points towards the rear": "{points} puntos hacia atrás",
     "{points} points less": "{points} puntos menos",
     "about {pct} % more": "un {pct} % más",
-    (
-        "Braking in a straight line, the tyres of LFS gave most at {front_slip:.1f} % of slip "
-        "in front ({front_grip:.2f} of their load) and at {rear_slip:.1f} % behind "
-        "({rear_grip:.2f})."
-    ): (
-        "Frenando en recta, los neumáticos de LFS dieron su máximo con un {front_slip:.1f} % "
-        "de deslizamiento delante ({front_grip:.2f} de su carga) y con un {rear_slip:.1f} % "
-        "detrás ({rear_grip:.2f})."
-    ),
     "in the only lap": "en la única vuelta",
     "What the laps show": "Lo que muestran las vueltas",
     "Put this change in the proposed set-up": "Incluir este cambio en los reglajes propuestos",
@@ -1096,39 +1067,6 @@ _ES: dict[str, str] = {
         "neumáticos siguen dando una vez pasado su máximo ({front_aim:.2f} delante, "
         "{rear_aim:.2f} detrás): una rueda que desliza vuelve sola en lugar de bloquear."
     ),
-    "A locked wheel gave {locked:.2f}.": "Una rueda bloqueada dio {locked:.2f}.",
-    (
-        "In the hard braking of these laps ({seconds:.1f} s a lap at {decel:.2f} g; the "
-        "hardest, {peak:.2f} g) the front tyres are under their peak {front_under:.0f} % of "
-        "the time and at it {front_at:.0f} %; the rear ones are past theirs {rear_past:.0f} % "
-        "and locked {rear_locked:.0f} %. The front axle carries {load:.0f} % of the weight "
-        "there and makes {force:.0f} % of the braking force."
-    ): (
-        "En la frenada fuerte de estas vueltas ({seconds:.1f} s por vuelta a {decel:.2f} g; la "
-        "más fuerte, {peak:.2f} g) los neumáticos delanteros están por debajo de su máximo el "
-        "{front_under:.0f} % del tiempo y en él el {front_at:.0f} %; los traseros están "
-        "pasados del suyo el {rear_past:.0f} % y bloqueados el {rear_locked:.0f} %. El eje "
-        "delantero lleva ahí el {load:.0f} % del peso y hace el {force:.0f} % de la fuerza de "
-        "frenado."
-    ),
-    (
-        "On the way into the corners ({seconds:.1f} s a lap braking and turning) the rear axle "
-        "is locked {locked:.1f} s, and its tyres use {used:.2f} of their load."
-    ): (
-        "Entrando en las curvas ({seconds:.1f} s por vuelta frenando y girando) el eje trasero "
-        "va bloqueado {locked:.1f} s, y sus neumáticos usan {used:.2f} de su carga."
-    ),
-    (
-        "With the pedal at its end the car slows at {now:.2f} g; with the brakes sized for its "
-        "tyres it would at {best:.2f} g. The front axle carries {static:.0f} % of the weight "
-        "at rest and {transfer:.0f} points more for each g; the air and the slope add "
-        "{other:.2f} g."
-    ): (
-        "Con el pedal a fondo el coche frena a {now:.2f} g; con los frenos dimensionados para "
-        "sus neumáticos frenaría a {best:.2f} g. El eje delantero lleva el {static:.0f} % del "
-        "peso en parado y {transfer:.0f} puntos más por cada g; el aire y la pendiente añaden "
-        "{other:.2f} g."
-    ),
     "DRIVING": "PILOTAJE",
     "What it should give": "Lo que debería dar",
     "What it costs": "Lo que cuesta",
@@ -1185,7 +1123,6 @@ _ES: dict[str, str] = {
     "({count} left out: not whole flying laps)": (
         "({count} sin contar: no son vueltas lanzadas completas)"
     ),
-    "Brakes: {text}": "Frenos: {text}",
     ("With fewer than {count} laps one odd lap decides: take this as a first look."): (
         "Con menos de {count} vueltas decide una sola vuelta rara: tómalo como una primera "
         "impresión."
@@ -1242,6 +1179,95 @@ _ES: dict[str, str] = {
     ): (
         "Guarda los reglajes propuestos, da {laps} vueltas lanzadas con ellos y selecciónalas "
         "aquí: la calibración siguiente se lee de ellas."
+    ),
+    "Peak {grip:.2f} at {pct:.1f} % of slip.": (
+        "Máximo de {grip:.2f} con un {pct:.1f} % de deslizamiento."
+    ),
+    ("Not taken to its peak: the most it showed is {grip:.2f} at {pct:.1f} % of slip."): (
+        "No llegó a su máximo: lo más que mostró es {grip:.2f} con un {pct:.1f} % de deslizamiento."
+    ),
+    (
+        "A rear tyre that is braking gives {braked:.2f} of its load sideways, against "
+        "{free:.2f} when it is not."
+    ): (
+        "Un neumático trasero que frena da {braked:.2f} de su carga de lado, frente a "
+        "{free:.2f} cuando no frena."
+    ),
+    (
+        "A front tyre that is braking gives {braked:.2f} of its load sideways, against "
+        "{free:.2f} when it is not."
+    ): (
+        "Un neumático delantero que frena da {braked:.2f} de su carga de lado, frente a "
+        "{free:.2f} cuando no frena."
+    ),
+    (
+        "You hold the pedal at its end: the brakes are sized for what the tyres give past "
+        "their peak, so that a wheel that slips comes back instead of locking."
+    ): (
+        "Mantienes el pedal a fondo: los frenos se dimensionan para lo que los neumáticos dan "
+        "pasado su máximo, para que una rueda que desliza vuelva en lugar de bloquear."
+    ),
+    "How the car brakes on the tyres of LFS": "Cómo frena el coche sobre los neumáticos de LFS",
+    "Front tyres: grip by slip": "Neumáticos delanteros: agarre según deslizamiento",
+    "Rear tyres: grip by slip": "Neumáticos traseros: agarre según deslizamiento",
+    (
+        "Pedal at its end: {now:.2f} g. With the brakes sized for these tyres: {best:.2f} g "
+        "({gain:+.0f} %)."
+    ): (
+        "Pedal a fondo: {now:.2f} g. Con los frenos dimensionados para estos neumáticos: "
+        "{best:.2f} g ({gain:+.0f} %)."
+    ),
+    (
+        "Brake balance, measured: {now:.0f} % to the front. The one these tyres ask for: "
+        "{best:.0f} %."
+    ): (
+        "Reparto de frenada, medido: {now:.0f} % delante. El que piden estos neumáticos: "
+        "{best:.0f} %."
+    ),
+    (
+        "Weight on the front axle: {static:.0f} % at rest, {transfer:.0f} points more for each "
+        "g. The air and the slope add {other:.2f} g."
+    ): (
+        "Peso sobre el eje delantero: {static:.0f} % en parado, {transfer:.0f} puntos más por "
+        "cada g. El aire y la pendiente añaden {other:.2f} g."
+    ),
+    (
+        "Hard braking in a straight line: {seconds:.1f} s a lap at {decel:.2f} g (the hardest, "
+        "{peak:.2f} g). The front axle carries {load:.0f} % of the weight there and makes "
+        "{force:.0f} % of the force."
+    ): (
+        "Frenada fuerte en recta: {seconds:.1f} s por vuelta a {decel:.2f} g (la más fuerte, "
+        "{peak:.2f} g). El eje delantero lleva ahí el {load:.0f} % del peso y hace el "
+        "{force:.0f} % de la fuerza."
+    ),
+    (
+        "Into the corners: {seconds:.1f} s a lap braking and turning, the rear axle locked "
+        "{locked:.1f} s of them."
+    ): (
+        "Entrando en las curvas: {seconds:.1f} s por vuelta frenando y girando, el eje trasero "
+        "bloqueado {locked:.1f} s de ellos."
+    ),
+    (
+        "Dashed: where the tyre peaks. <span style='color:{now}'>Red</span>: what the pedal at "
+        "its end asks of it now. <span style='color:{sized}'>Green</span>: what it would ask "
+        "with the brakes sized. Bar: <span style='color:{under}'>under the peak</span>, <span "
+        "style='color:{at}'>at it</span>, <span style='color:{past}'>past it</span>, <span "
+        "style='color:{locked}'>locked</span>."
+    ): (
+        "Discontinua: dónde está el máximo del neumático. <span "
+        "style='color:{now}'>Rojo</span>: lo que le pide ahora el pedal a fondo. <span "
+        "style='color:{sized}'>Verde</span>: lo que le pediría con los frenos dimensionados. "
+        "Barra: <span style='color:{under}'>por debajo del máximo</span>, <span "
+        "style='color:{at}'>en él</span>, <span style='color:{past}'>pasado</span>, <span "
+        "style='color:{locked}'>bloqueado</span>."
+    ),
+    "Locked: {grip:.2f}.": "Bloqueada: {grip:.2f}.",
+    (
+        "Braking hard: {under:.0f} % under the peak, {at:.0f} % at it, {past:.0f} % past it, "
+        "{locked:.0f} % locked; {used:.2f} of the load in use."
+    ): (
+        "Frenando fuerte: {under:.0f} % por debajo del máximo, {at:.0f} % en él, {past:.0f} % "
+        "pasado, {locked:.0f} % bloqueado; usa {used:.2f} de la carga."
     ),
     # --- the Observer tab and the page it serves (widgets/observer_tab.py) ---
     "Observer": "Observador",

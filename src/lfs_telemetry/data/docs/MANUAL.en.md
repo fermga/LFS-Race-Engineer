@@ -520,6 +520,13 @@ Good to know:
   wheel that goes past the peak slows further and locks. Sized for what
   is left past the peak, a wheel that slips comes back by itself. The
   entry says when it is sized that way.
+- Under the entries the page draws it. One chart for each axle: the
+  curve of its tyres, a dashed line where it peaks, a red line at what
+  the pedal at its end asks of those tyres now and a green one at what
+  it would ask with the brakes sized. A red line above the curve is an
+  axle that locks; one far under it, brakes that run out before the
+  tyres do. The bar under each chart says where the axle spends the hard
+  braking: under its peak, at it, past it, locked.
 - That needs laps in which the brakes were used hard enough for the
   tyres to show what they hold. From laps that do not say, the page
   moves the balance two points away from the axle that locks first and

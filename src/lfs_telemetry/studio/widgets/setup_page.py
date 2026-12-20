@@ -80,6 +80,7 @@ from ..theme import (
     TILE_COLOR,
 )
 from ._format import format_lap_time_s
+from .braking_panel import BrakingPanel
 
 LOG = logging.getLogger(__name__)
 
@@ -459,99 +460,6 @@ def driver_text(symptom: sa.Symptom) -> str:
     )
 
 
-def braking_text(review: BrakingReview, sizing: BrakeSizing | None) -> str:
-    """How the car brakes on the tyres of LFS, as the laps showed it: a paragraph."""
-    front, rear = review.front_curve, review.rear_curve
-    said = [
-        tr(
-            "Braking in a straight line, the tyres of LFS gave most at {front_slip:.1f} % of "
-            "slip in front ({front_grip:.2f} of their load) and at {rear_slip:.1f} % behind "
-            "({rear_grip:.2f})."
-        ).format(
-            front_slip=100 * front.peak_slip,
-            front_grip=front.peak_grip,
-            rear_slip=100 * rear.peak_slip,
-            rear_grip=rear.peak_grip,
-        )
-    ]
-    if not front.peak_seen:
-        said.append(
-            tr("The front tyres were not taken to their peak: that is the most they showed.")
-        )
-    if not rear.peak_seen:
-        said.append(
-            tr("The rear tyres were not taken to their peak: that is the most they showed.")
-        )
-    locked = rear.locked_grip if rear.locked_grip is not None else front.locked_grip
-    if locked is not None:
-        said.append(tr("A locked wheel gave {locked:.2f}.").format(locked=locked))
-    hard = review.hard
-    if hard is not None:
-        said.append(
-            tr(
-                "In the hard braking of these laps ({seconds:.1f} s a lap at {decel:.2f} g; the "
-                "hardest, {peak:.2f} g) the front tyres are under their peak {front_under:.0f} % "
-                "of the time and at it {front_at:.0f} %; the rear ones are past theirs "
-                "{rear_past:.0f} % and locked {rear_locked:.0f} %. The front axle carries "
-                "{load:.0f} % of the weight there and makes {force:.0f} % of the braking force."
-            ).format(
-                seconds=hard.seconds,
-                decel=hard.decel_g,
-                peak=review.peak_decel_g,
-                front_under=hard.front.under_pct,
-                front_at=hard.front.at_peak_pct,
-                rear_past=hard.rear.past_pct,
-                rear_locked=hard.rear.locked_pct,
-                load=hard.front_load_pct,
-                force=hard.front_force_pct,
-            )
-        )
-    entry = review.entry
-    if entry is not None:
-        said.append(
-            tr(
-                "On the way into the corners ({seconds:.1f} s a lap braking and turning) the "
-                "rear axle is locked {locked:.1f} s, and its tyres use {used:.2f} of their load."
-            ).format(seconds=entry.seconds, locked=entry.rear_locked_s, used=entry.rear.grip_used)
-        )
-    for side, sentence in (
-        (
-            review.rear_side,
-            tr(
-                "A rear tyre that is braking gives less sideways: {braked:.2f} of its load with "
-                "{pct:.1f} % of brake slip, against {free:.2f} with none."
-            ),
-        ),
-        (
-            review.front_side,
-            tr(
-                "A front tyre that is braking gives {braked:.2f} of its load sideways with "
-                "{pct:.1f} % of brake slip, against {free:.2f} with none."
-            ),
-        ),
-    ):
-        if side is not None and len(side.grip) >= 2:
-            said.append(
-                sentence.format(braked=side.grip[-1], pct=100 * side.slip[-1], free=side.grip[0])
-            )
-    if sizing is not None:
-        said.append(
-            tr(
-                "With the pedal at its end the car slows at {now:.2f} g; with the brakes sized "
-                "for its tyres it would at {best:.2f} g. The front axle carries {static:.0f} % of "
-                "the weight at rest and {transfer:.0f} points more for each g; the air and the "
-                "slope add {other:.2f} g."
-            ).format(
-                now=sizing.full_pedal_g,
-                best=sizing.best_g,
-                static=sizing.front_static_pct,
-                transfer=sizing.transfer_pct_per_g,
-                other=sizing.other_g,
-            )
-        )
-    return " ".join(said)
-
-
 def proposed_file_name(car: str, given: Path, step: int = sa.BASE) -> str:
     """The name offered for the set-up of a calibration: the one given, marked ``_RE<step>``.
 
@@ -798,6 +706,9 @@ class SetupPage(QWidget):
         self._message = ""
         self._cards: list[AdviceCard] = []
         self._later_cards: list[AdviceCard] = []
+        #: The braking of the laps on show, and the panel that draws it under the advice.
+        self._braking: tuple[BrakingReview, BrakeSizing | None] | None = None
+        self._braking_panel: BrakingPanel | None = None
         self._left_out = 0
         self._dirty = True
         #: Calibrations the set-up given has been through, and what is
@@ -882,12 +793,6 @@ class SetupPage(QWidget):
         self._gearing_lbl.setStyleSheet(f"color: {SECONDARY_TEXT_COLOR};")
         self._gearing_lbl.hide()
         outer.addWidget(self._gearing_lbl)
-        # What the brakes make of the tyres over these laps, said the same way.
-        self._braking_lbl = QLabel("", self)
-        self._braking_lbl.setWordWrap(True)
-        self._braking_lbl.setStyleSheet(f"color: {SECONDARY_TEXT_COLOR};")
-        self._braking_lbl.hide()
-        outer.addWidget(self._braking_lbl)
         # The stint on show against the one its set-up was read from.
         self._pace_lbl = QLabel("", self)
         self._pace_lbl.setWordWrap(True)
@@ -985,9 +890,9 @@ class SetupPage(QWidget):
         """What is said of the gears over these laps ("" when the laps do not say)."""
         return "" if self._gearing_lbl.isHidden() else self._gearing_lbl.text()
 
-    def braking_text(self) -> str:
-        """What is said of the braking over these laps ("" when the laps do not say)."""
-        return "" if self._braking_lbl.isHidden() else self._braking_lbl.text()
+    def braking_panel(self) -> BrakingPanel | None:
+        """The panel that draws the braking of these laps (``None``: they do not say)."""
+        return self._braking_panel
 
     def message_text(self) -> str:
         """The text shown in place of the advice, when there is none."""
@@ -1147,6 +1052,7 @@ class SetupPage(QWidget):
     def _clear(self) -> None:
         self._cards = []
         self._later_cards = []
+        self._braking_panel = None
         while self._body_layout.count():
             item = self._body_layout.takeAt(0)
             widget = item.widget() if item is not None else None
@@ -1160,8 +1066,17 @@ class SetupPage(QWidget):
         label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         label.setStyleSheet(f"color: {MUTED_COLOR}; padding: 18px 4px;")
         self._body_layout.addWidget(label)
+        self._add_braking_panel()
         self._body_layout.addStretch(1)
         self._show_proposal()
+
+    def _add_braking_panel(self) -> None:
+        """Under what the page says, how the car brakes on its tyres, when the laps say."""
+        if self._braking is None:
+            return
+        self._braking_panel = BrakingPanel(self._body)
+        self._braking_panel.show_braking(*self._braking)
+        self._body_layout.addWidget(self._braking_panel)
 
     def _heading(self, text: str) -> None:
         label = QLabel(text, self._body)
@@ -1223,7 +1138,7 @@ class SetupPage(QWidget):
         car = self._car
         self._warning.hide()
         self._gearing_lbl.hide()
-        self._braking_lbl.hide()
+        self._braking = None
         self._pace_lbl.hide()
         self._waiting = False
         coming = min(self._done + 1, sa.FINAL)
@@ -1281,10 +1196,7 @@ class SetupPage(QWidget):
             self._gearing_lbl.show()
         braking = review_braking(laps)
         if braking is not None:
-            self._braking_lbl.setText(
-                tr("Brakes: {text}").format(text=braking_text(braking, self._sizing(laps, braking)))
-            )
-            self._braking_lbl.show()
+            self._braking = (braking, self._sizing(laps, braking))
         warnings = []
         if len(laps) < MIN_LAPS:
             warnings.append(
@@ -1421,6 +1333,7 @@ class SetupPage(QWidget):
             card = AdviceCard(item, rank, can_include=False, left_for=left_for)
             self._later_cards.append(card)
             self._body_layout.addWidget(card)
+        self._add_braking_panel()
         self._body_layout.addStretch(1)
         self._show_proposal()
 
@@ -1538,7 +1451,6 @@ __all__ = [
     "STINT_LAPS",
     "AdviceCard",
     "SetupPage",
-    "braking_text",
     "calibration_about",
     "calibration_name",
     "calibration_title",
