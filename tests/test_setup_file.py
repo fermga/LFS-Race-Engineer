@@ -363,3 +363,15 @@ def test_the_camber_of_an_axle_is_written_for_both_wheels_or_for_each():
     for far in (-4.6, 4.6):
         with pytest.raises(ValueError):
             with_values(base, front_camber_deg=far)
+
+
+def test_a_ride_height_under_zero_is_kept():
+    """LFS saves the ride height of some cars under zero: an XFG lowered in the garage, -0.081 m."""
+    setup = parse_setup(build_setup())
+    lowered = with_values(setup, front_ride_height_m=-0.071, rear_ride_height_m=-0.083)
+    assert (lowered.front.ride_height_m, lowered.rear.ride_height_m) == pytest.approx(
+        (-0.071, -0.083)
+    )
+    assert lowered.front.spring_n_per_m == setup.front.spring_n_per_m, "nothing else moves"
+    with pytest.raises(ValueError):
+        with_values(setup, front_ride_height_m=-1.5)

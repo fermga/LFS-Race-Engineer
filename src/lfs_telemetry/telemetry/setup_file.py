@@ -68,6 +68,9 @@ class SetupError(ValueError):
 class AxleSetup:
     """What the garage sets on one axle."""
 
+    #: The ride height: the length of the spring with no load on it (LFS Manual),
+    #: against a reference of the car. More is a higher car with more travel
+    #: before the bump stop; it is under zero in some cars.
     ride_height_m: float
     spring_n_per_m: float
     bump_damping_ns_per_m: float
@@ -278,7 +281,9 @@ class _Kept:
 #: place in :data:`TYRE_TYPES` (0 for R1... 7 for Knobbly).
 AXLE_SETTINGS: dict[str, _Kept] = {
     "tyre_type": _Kept(False, (2,), "B", 0.0, float(len(TYRE_TYPES) - 1)),
-    "ride_height_m": _Kept(True, (0,), "f", 0.0, 1.0),
+    # The length of the spring with no load on it, against a reference of the car: under
+    # zero in some cars (an XFG lowered in the garage is saved with -0.081 m).
+    "ride_height_m": _Kept(True, (0,), "f", -1.0, 1.0),
     "spring_n_per_m": _Kept(True, (4,), "f", 0.0, 1_000_000.0),
     "bump_damping_ns_per_m": _Kept(True, (8,), "f", 0.0, 100_000.0),
     "rebound_damping_ns_per_m": _Kept(True, (12,), "f", 0.0, 100_000.0),

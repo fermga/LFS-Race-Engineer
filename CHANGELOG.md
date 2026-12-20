@@ -288,6 +288,9 @@ Found and measured in the first sessions against a running LFS (0.8D).
   The set-ups of a sweep go to LFS under names it takes: LFS has no
   set-up name longer than 15 characters, so a variant whose tag would
   not fit (several values moved together) is named by its number.
+  A ride height under zero is written too: LFS saves the one of some
+  cars that way (an XFG lowered in the garage, -0.081 m), and
+  `with_values` refused it.
 - **A reference lap you fix.** Right-click a lap in the Captures panel,
   *Use as the reference lap*: from then on that lap goes in front of
   whatever is selected of the same car and track, selected or not, and
