@@ -546,6 +546,15 @@ Conviene saber:
   el reparto y la fuerza de frenado que ponen ahí el pedal a fondo, y
   dice la deceleración que tienes con el pedal a fondo y la que darían
   los neumáticos.
+- El dimensionado sigue tu forma de usar el pedal, que la página lee en
+  las vueltas. Si lo dosificas y lo alivias en el límite, los frenos se
+  dimensionan para el máximo de los neumáticos. Si lo mantienes a fondo
+  (un mando, un teclado), se dimensionan para lo que los neumáticos
+  siguen dando una vez pasado su máximo: un freno que le pide a un
+  neumático su máximo solo es estable mientras nada perturbe la rueda, y
+  con el pedal mantenido una rueda que se pasa del máximo se frena más y
+  bloquea. Dimensionado para lo que queda pasado el máximo, una rueda que
+  desliza vuelve sola. La entrada dice cuándo se dimensiona así.
 - Para eso hacen falta vueltas en las que se frene lo bastante fuerte
   como para que los neumáticos enseñen lo que aguantan. Con vueltas que
   no lo dicen, la página mueve el reparto dos puntos en contra del eje

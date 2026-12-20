@@ -52,6 +52,18 @@ reach it. The rear axle is aimed a little under its peak
 (:data:`REAR_AIM`), so that it is the front one that gets there first: a
 car whose rear wheels lock first turns round.
 
+That sizing is for a driver who feeds the pedal in and eases it at the
+limit. One who holds it at its end (a gamepad, a keyboard) needs another:
+a brake that asks a tyre for its peak is steady only as long as nothing
+disturbs the wheel, because past the peak the tyre gives less, the wheel
+slows further and locks. Measured in LFS with a pedal stamped to its end
+and brakes sized for the peak: the front tyres stayed at their peak for
+0.2 s, slid past it over the next second and locked, and the car slowed
+at 0.75 to 0.97 g where the brakes it had before gave 0.91. For a pedal
+held at its end each axle is sized for what its tyres still give once
+past the peak (:attr:`TyreCurve.past_grip`): a wheel that slips then
+comes back by itself.
+
 What this is not: a model of the tyre. It is what the laps showed, at the
 loads and the temperatures they were driven with.
 """
@@ -119,12 +131,29 @@ SIDE_MIN_ANGLE_DEG = 2.0
 SIDE_SLIP_EDGES = (0.0, 0.01, 0.02, 0.04, 0.07, 0.12, 0.30, 1.01)
 #: The force of the brakes follows the pedal while the tyre is under this
 #: share of the slip its peak comes at.
-LINEAR_SLIP_SHARE = 0.7
+LINEAR_SLIP_SHARE = 0.85
 #: Samples each straight line needs to be believed.
 SIZING_MIN_SAMPLES = 100
+#: The lines are drawn where the pedal has not just jumped: it has moved
+#: less than this over this many seconds. The force of the brakes and the
+#: load on the front axle take a moment to follow a pedal that is stamped
+#: on, and a driver who uses it as a switch would otherwise show brakes
+#: weaker than they are (measured: 0.57 of the weight at full pedal in
+#: front, against 0.67 with the same set-up under a pedal pressed evenly).
+PEDAL_SETTLED_SPAN = 0.30
+PEDAL_SETTLE_S = 0.3
 #: The share of its peak the rear axle is aimed at, so that the front one
 #: reaches its own first.
 REAR_AIM = 0.95
+#: For a pedal held at its end: the share of what the tyres give past
+#: their peak that each axle is aimed at, and where "past the peak" starts
+#: (multiples of the slip the peak comes at).
+HELD_AIM = 0.95
+PAST_PEAK_FROM = 2.0
+#: What the tyres give past their peak when the laps did not show it, as a
+#: share of the peak. Measured on the road tyres of an XFG: 0.81 behind
+#: and 0.89 in front.
+PAST_PEAK_SHARE = 0.85
 #: A curve whose peak was not seen is believed up to what it showed only if
 #: that is this share of the peak of the other axle: the tyres of a car are
 #: of a kind, and a curve that stopped far short says the driver never
@@ -161,6 +190,21 @@ class TyreCurve:
     def peak_slip(self) -> float:
         """The slip ratio it came at."""
         return self.slip[self._best]
+
+    @property
+    def past_grip(self) -> float:
+        """What the tyres give once past their peak, before the wheel locks.
+
+        The median of the steps of the curve from :data:`PAST_PEAK_FROM`
+        times the slip of the peak up to a locked wheel. When the laps
+        showed none of them, :data:`PAST_PEAK_SHARE` of the peak.
+        """
+        beyond = [
+            grip
+            for slip, grip in zip(self.slip, self.grip, strict=True)
+            if PAST_PEAK_FROM * self.peak_slip <= slip < LOCKED_SLIP
+        ]
+        return float(np.median(beyond)) if beyond else PAST_PEAK_SHARE * self.peak_grip
 
     @property
     def peak_seen(self) -> bool:
@@ -241,6 +285,16 @@ def _column(frame: pd.DataFrame, name: str) -> np.ndarray | None:
         return frame[name].to_numpy(dtype=float, na_value=np.nan)
     except (TypeError, ValueError):
         return None
+
+
+def _speed(frame: pd.DataFrame) -> np.ndarray | None:
+    """The speed of the car over the ground (m/s).
+
+    Not the one of the speedometer when there is another: that one reads
+    the driven wheels, and drops to nothing when they lock.
+    """
+    ground = _column(frame, "ground_speed_ms")
+    return ground if ground is not None else _column(frame, "speed_ms")
 
 
 def _seconds(frame: pd.DataFrame) -> np.ndarray:
@@ -338,7 +392,7 @@ def tyre_curve(laps: Sequence[LapTelemetry], wheels: Sequence[str]) -> TyreCurve
         frame = lap.enriched
         brake = _column(frame, "brake")
         lateral = _column(frame, "accel_lat_mps2")
-        speed = _column(frame, "speed_ms")
+        speed = _speed(frame)
         found = _wheels(frame, wheels)
         if brake is None or lateral is None or speed is None or found is None:
             continue
@@ -507,9 +561,15 @@ class BrakeSizing:
     rear_gain: float
     #: Deceleration the tyres do not make: the air, the slope (g).
     other_g: float
-    #: The grip each axle is sized for: the peak of its curve.
+    #: The peak of the curve of each axle.
     front_peak: float
     rear_peak: float
+    #: The grip each axle is sized for: its peak, or what its tyres give past
+    #: it for a pedal held at its end (the rear one a little under either).
+    front_aim: float
+    rear_aim: float
+    #: The sizing is for a pedal held at its end.
+    pedal_held: bool
     #: Deceleration with the pedal at its end as the brakes are (g): each
     #: axle makes what its brake asks, or what its tyres hold if that is less.
     full_pedal_g: float
@@ -541,12 +601,24 @@ def _sizing_grip(curve: TyreCurve, other: TyreCurve) -> float | None:
     return None
 
 
+def _settled(pedal: np.ndarray, seconds: np.ndarray) -> np.ndarray:
+    """The rows at which the pedal has been still for :data:`PEDAL_SETTLE_S`."""
+    step = float(np.median(seconds)) if seconds.size else 0.01
+    window = max(2, round(PEDAL_SETTLE_S / step) + 1) if step > 0.0 else 2
+    recent = pd.Series(pedal).rolling(window, min_periods=1)
+    return ((recent.max() - recent.min()) < PEDAL_SETTLED_SPAN).to_numpy()
+
+
 def _through_origin(x: np.ndarray, y: np.ndarray) -> float:
     return float(np.sum(x * y) / np.sum(x * x))
 
 
 def size_brakes(
-    laps: Sequence[LapTelemetry], review: BrakingReview | None = None
+    laps: Sequence[LapTelemetry],
+    review: BrakingReview | None = None,
+    *,
+    balance_front_pct: float | None = None,
+    pedal_held: bool = False,
 ) -> BrakeSizing | None:
     """How the brakes of ``laps`` are sized against their tyres (``None``: they do not say).
 
@@ -554,6 +626,16 @@ def size_brakes(
     too little braking in a straight line to draw the lines from, or when
     neither curve shows a peak (nobody braked hard enough for the tyres
     to show what they hold).
+
+    ``balance_front_pct`` is the brake balance of the set-up the laps
+    were driven with, when it is known. A pedal used as a switch keeps
+    one axle past its peak whenever it is pressed, and the force its
+    brake makes cannot be read from the laps: it is then taken from the
+    other axle and the balance, which is how LFS splits it.
+
+    ``pedal_held`` says the driver holds the pedal at its end: each axle
+    is then sized for what its tyres give past their peak instead of for
+    the peak (see the module).
     """
     review = review if review is not None else review_braking(laps)
     if review is None:
@@ -570,7 +652,7 @@ def size_brakes(
     for lap in laps:
         frame = lap.enriched
         brake, lateral = _column(frame, "brake"), _column(frame, "accel_lat_mps2")
-        forward, speed = _column(frame, "accel_long_mps2"), _column(frame, "speed_ms")
+        forward, speed = _column(frame, "accel_long_mps2"), _speed(frame)
         front, rear = _wheels(frame, FRONT), _wheels(frame, REAR)
         if brake is None or lateral is None or forward is None or speed is None:
             continue
@@ -584,6 +666,7 @@ def size_brakes(
             & np.isfinite(weight)
             & (weight > 0.0)
             & np.isfinite(forward)
+            & _settled(np.nan_to_num(brake), _seconds(frame))
         )
         pedals.append(np.nan_to_num(brake)[rows])
         slowing.append(-forward[rows] / _G)
@@ -615,15 +698,21 @@ def size_brakes(
     transfer, static = np.polyfit(decel, share, 1)
     # The force each axle makes for the pedal, while its tyres are under their peak.
     on = pedal > PEDAL_ON
-    gains = []
+    gains: list[float | None] = []
     for axle, curve in ((0, front_curve), (1, rear_curve)):
         linear = on & np.isfinite(force[axle]) & (slip[axle] < LINEAR_SLIP_SHARE * curve.peak_slip)
-        if int(linear.sum()) < SIZING_MIN_SAMPLES // 2:
-            return None
-        gains.append(_through_origin(pedal[linear], force[axle][linear]))
-    front_gain, rear_gain = gains
-    if front_gain <= 0.0 or rear_gain <= 0.0:
+        enough = int(linear.sum()) >= SIZING_MIN_SAMPLES // 2
+        gains.append(_through_origin(pedal[linear], force[axle][linear]) if enough else None)
+    front_read, rear_read = gains
+    if balance_front_pct is not None and 0.0 < balance_front_pct < 100.0:
+        split = balance_front_pct / (100.0 - balance_front_pct)
+        if rear_read is None and front_read is not None:
+            rear_read = front_read / split
+        elif front_read is None and rear_read is not None:
+            front_read = rear_read * split
+    if front_read is None or rear_read is None or front_read <= 0.0 or rear_read <= 0.0:
         return None
+    front_gain, rear_gain = front_read, rear_read
     hard = on & (pedal > 0.3) & np.isfinite(force[0]) & np.isfinite(force[1])
     other = float(np.median((decel - force[0] - force[1])[hard])) if hard.any() else 0.0
 
@@ -658,12 +747,13 @@ def size_brakes(
         )
 
     # The best the tyres allow: each axle at its grip with the load it carries then.
-    aim = REAR_AIM * rear_peak
-    best = (front_peak * static + aim * (1.0 - static) + other) / (
-        1.0 - transfer * (front_peak - aim)
+    front_aim = HELD_AIM * front_curve.past_grip if pedal_held else front_peak
+    rear_aim = REAR_AIM * (HELD_AIM * rear_curve.past_grip if pedal_held else rear_peak)
+    best = (front_aim * static + rear_aim * (1.0 - static) + other) / (
+        1.0 - transfer * (front_aim - rear_aim)
     )
     front_share, rear_share = loads(best)
-    front_force, rear_force = front_peak * front_share, aim * rear_share
+    front_force, rear_force = front_aim * front_share, rear_aim * rear_share
     return BrakeSizing(
         front_static_pct=100.0 * float(static),
         transfer_pct_per_g=100.0 * float(transfer),
@@ -672,6 +762,9 @@ def size_brakes(
         other_g=other,
         front_peak=front_peak,
         rear_peak=rear_peak,
+        front_aim=front_aim,
+        rear_aim=rear_aim,
+        pedal_held=pedal_held,
         full_pedal_g=float(now),
         past_grip=past,
         best_g=float(best),

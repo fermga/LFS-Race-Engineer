@@ -253,6 +253,8 @@ _NO_FIGURES = dict.fromkeys(
         "best_front_pct",
         "front_peak",
         "rear_peak",
+        "front_aim",
+        "rear_aim",
         "front_lock_pct",
         "rear_lock_pct",
         "front_slide_s",
@@ -355,6 +357,12 @@ def evidence_text(symptom: sa.Symptom) -> str:
             "Braking as hard as its tyres allow ({best_g:.2f} g), both axles reach their grip "
             "together when the front one makes {best_front_pct:.0f} % of the braking force; "
             "the brakes give it {front_now_pct:.0f} %."
+        ).format(**{**_NO_FIGURES, **symptom.figures})
+    if symptom.figures.get("pedal_held"):
+        said += " " + tr(
+            "You hold the pedal at its end, so the brakes are sized for what the tyres still "
+            "give once past their peak ({front_aim:.2f} in front, {rear_aim:.2f} behind): a "
+            "wheel that slips then comes back instead of locking."
         ).format(**{**_NO_FIGURES, **symptom.figures})
     return said
 
@@ -529,9 +537,9 @@ def braking_text(review: BrakingReview, sizing: BrakeSizing | None) -> str:
     if sizing is not None:
         said.append(
             tr(
-                "With the pedal at its end the car slows at {now:.2f} g; with both axles at their "
-                "peak it would at {best:.2f} g. The front axle carries {static:.0f} % of the "
-                "weight at rest and {transfer:.0f} points more for each g; the air and the "
+                "With the pedal at its end the car slows at {now:.2f} g; with the brakes sized "
+                "for its tyres it would at {best:.2f} g. The front axle carries {static:.0f} % of "
+                "the weight at rest and {transfer:.0f} points more for each g; the air and the "
                 "slope add {other:.2f} g."
             ).format(
                 now=sizing.full_pedal_g,
@@ -1035,6 +1043,12 @@ class SetupPage(QWidget):
             return flying
         return stint
 
+    def _sizing(self, laps: list[LapTelemetry], braking: BrakingReview) -> BrakeSizing | None:
+        """The sizing of the brakes of ``laps``, with the brake balance of the set-up given."""
+        balance = float(self._setup.brake_balance_front_pct) if self._setup is not None else None
+        held = sa.pedal_held(laps)
+        return size_brakes(laps, braking, balance_front_pct=balance, pedal_held=held)
+
     def _on_laps(self, *_args) -> None:
         self._dirty = True
         if self.isVisible():
@@ -1268,7 +1282,7 @@ class SetupPage(QWidget):
         braking = review_braking(laps)
         if braking is not None:
             self._braking_lbl.setText(
-                tr("Brakes: {text}").format(text=braking_text(braking, size_brakes(laps, braking)))
+                tr("Brakes: {text}").format(text=braking_text(braking, self._sizing(laps, braking)))
             )
             self._braking_lbl.show()
         warnings = []

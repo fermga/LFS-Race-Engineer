@@ -511,6 +511,15 @@ Good to know:
   brake strength that put the pedal at its end there, and says the
   deceleration you have with the pedal at its end and the one the tyres
   would give.
+- The sizing follows the way you use the pedal, which the page reads
+  from the laps. If you feed it in and ease it at the limit, the brakes
+  are sized for the peak of the tyres. If you hold it at its end (a
+  gamepad, a keyboard), they are sized for what the tyres still give
+  once past their peak: a brake that asks a tyre for its peak is steady
+  only while nothing disturbs the wheel, and under a pedal held down a
+  wheel that goes past the peak slows further and locks. Sized for what
+  is left past the peak, a wheel that slips comes back by itself. The
+  entry says when it is sized that way.
 - That needs laps in which the brakes were used hard enough for the
   tyres to show what they hold. From laps that do not say, the page
   moves the balance two points away from the axle that locks first and

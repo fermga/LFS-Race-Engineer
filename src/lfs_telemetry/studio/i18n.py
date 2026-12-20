@@ -1087,6 +1087,15 @@ _ES: dict[str, str] = {
         "su agarre a la vez cuando el delantero hace el {best_front_pct:.0f} % de la fuerza de "
         "frenado; los frenos le dan el {front_now_pct:.0f} %."
     ),
+    (
+        "You hold the pedal at its end, so the brakes are sized for what the tyres still give "
+        "once past their peak ({front_aim:.2f} in front, {rear_aim:.2f} behind): a wheel that "
+        "slips then comes back instead of locking."
+    ): (
+        "Mantienes el pedal a fondo, así que los frenos se dimensionan para lo que los "
+        "neumáticos siguen dando una vez pasado su máximo ({front_aim:.2f} delante, "
+        "{rear_aim:.2f} detrás): una rueda que desliza vuelve sola en lugar de bloquear."
+    ),
     "A locked wheel gave {locked:.2f}.": "Una rueda bloqueada dio {locked:.2f}.",
     (
         "In the hard braking of these laps ({seconds:.1f} s a lap at {decel:.2f} g; the "
@@ -1110,13 +1119,15 @@ _ES: dict[str, str] = {
         "va bloqueado {locked:.1f} s, y sus neumáticos usan {used:.2f} de su carga."
     ),
     (
-        "With the pedal at its end the car slows at {now:.2f} g; with both axles at their peak "
-        "it would at {best:.2f} g. The front axle carries {static:.0f} % of the weight at rest "
-        "and {transfer:.0f} points more for each g; the air and the slope add {other:.2f} g."
+        "With the pedal at its end the car slows at {now:.2f} g; with the brakes sized for its "
+        "tyres it would at {best:.2f} g. The front axle carries {static:.0f} % of the weight "
+        "at rest and {transfer:.0f} points more for each g; the air and the slope add "
+        "{other:.2f} g."
     ): (
-        "Con el pedal a fondo el coche frena a {now:.2f} g; con los dos ejes en su máximo "
-        "frenaría a {best:.2f} g. El eje delantero lleva el {static:.0f} % del peso en parado "
-        "y {transfer:.0f} puntos más por cada g; el aire y la pendiente añaden {other:.2f} g."
+        "Con el pedal a fondo el coche frena a {now:.2f} g; con los frenos dimensionados para "
+        "sus neumáticos frenaría a {best:.2f} g. El eje delantero lleva el {static:.0f} % del "
+        "peso en parado y {transfer:.0f} puntos más por cada g; el aire y la pendiente añaden "
+        "{other:.2f} g."
     ),
     "DRIVING": "PILOTAJE",
     "What it should give": "Lo que debería dar",

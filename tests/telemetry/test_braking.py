@@ -280,3 +280,112 @@ def test_laps_that_do_not_take_the_tyres_to_their_grip_do_not_size_the_brakes():
     assert b.size_brakes([sized_lap(0.70, 0.30)] * 3) is None
     assert b.size_brakes([]) is None
     assert b.size_brakes([braking_lap(wheels=False)]) is None
+
+
+# ---------------------------------------------------------------------------
+# A pedal held at its end
+# ---------------------------------------------------------------------------
+
+
+def stamped_lap(front_gain: float = 0.70) -> LapTelemetry:
+    """A lap at 100 Hz of a driver who stamps the pedal to its end and holds it, three times.
+
+    The front tyres stay under their peak; the rear ones go through
+    theirs in the first three tenths and are locked for the rest of every
+    stop, so the force their brake makes is never seen following the pedal.
+    """
+    rows, stop = 3 * 600 + 200, 400
+    pedal, decel = np.zeros(rows), np.zeros(rows)
+    slips = {"F": np.zeros(rows), "R": np.zeros(rows)}
+    for index in range(3):
+        first = 100 + index * 600
+        pedal[first : first + stop] = 1.0
+        decel[first : first + stop] = 0.9
+        steady_front = 0.075 * (front_gain / 0.80) / 1.2
+        slips["F"][first : first + stop] = steady_front
+        slips["F"][first : first + 30] = np.concatenate(
+            (np.linspace(0.0, 0.09, 20), np.linspace(0.09, steady_front, 10))
+        )
+        slips["R"][first : first + stop] = 1.0
+        slips["R"][first : first + 30] = np.linspace(0.0, 0.05, 30)
+    share = np.where(pedal > 0.0, 0.80, 0.60)
+    raw = pd.DataFrame(
+        {
+            "time_ms": np.arange(rows) * 10.0,
+            "current_lap_dist_m": np.linspace(0.0, 3000.0, rows),
+            "speed_ms": np.full(rows, 40.0),
+        }
+    )
+    channels: dict[str, np.ndarray] = {
+        "brake": pedal,
+        "accel_lat_mps2": np.zeros(rows),
+        "accel_long_mps2": -decel * G,
+    }
+    for wheel in ("FL", "FR", "RL", "RR"):
+        front = wheel.startswith("F")
+        slip = slips["F" if front else "R"]
+        carried = share if front else 1.0 - share
+        grip = front_tyre(slip) if front else rear_tyre(slip)
+        channels[f"wheel_{wheel}_vertical_load_n"] = WEIGHT * carried / 2.0
+        channels[f"wheel_{wheel}_tyre_long_force_n"] = -grip * WEIGHT * carried / 2.0 * (pedal > 0)
+        channels[f"wheel_{wheel}_tyre_lat_force_n"] = np.zeros(rows)
+        channels[f"wheel_{wheel}_slip_ratio"] = -slip
+        channels[f"wheel_{wheel}_tan_slip_angle"] = np.zeros(rows)
+    lap = LapTelemetry(raw=raw, car=CarSpec(), source_path=Path("stamped.csv"))
+    lap._enriched_cache = raw.assign(**channels)
+    return lap
+
+
+def test_what_the_tyres_give_past_their_peak_is_read_from_the_curve():
+    rear = b.tyre_curve(stint(), ("RL", "RR"))
+    assert rear is not None
+    # Past twice the slip of its peak the rear tyre of the tests gives 1.04 to 1.16.
+    assert 1.04 <= rear.past_grip <= 1.12 and rear.past_grip < rear.peak_grip
+    # A curve that was never seen past its peak: a share of the peak stands for it.
+    front = b.tyre_curve(stint(front_to=0.06), ("FL", "FR"))
+    assert front is not None
+    assert front.past_grip == pytest.approx(b.PAST_PEAK_SHARE * front.peak_grip)
+
+
+def test_a_pedal_held_at_its_end_is_sized_for_what_the_tyres_give_past_their_peak():
+    laps = [sized_lap(1.05, 0.30)] * 3
+    review = b.review_braking(laps)
+    fed, held = b.size_brakes(laps, review), b.size_brakes(laps, review, pedal_held=True)
+    assert fed is not None and held is not None
+    assert held.pedal_held and not fed.pedal_held
+    assert fed.front_aim == fed.front_peak
+    assert fed.rear_aim == pytest.approx(b.REAR_AIM * fed.rear_peak)
+    assert held.front_aim == pytest.approx(b.HELD_AIM * review.front_curve.past_grip)
+    assert held.rear_aim == pytest.approx(b.REAR_AIM * b.HELD_AIM * review.rear_curve.past_grip)
+    # Less is asked of the tyres, so the brakes are weaker and the car slows a little less:
+    # what a wheel that slips needs to come back instead of locking.
+    assert held.front_aim < fed.front_aim and held.rear_aim < fed.rear_aim
+    assert held.strength_factor < fed.strength_factor and held.best_g < fed.best_g
+    assert held.full_pedal_g == pytest.approx(fed.full_pedal_g), (
+        "what the brakes do now is the same"
+    )
+
+
+def test_a_brake_that_is_never_seen_following_the_pedal_is_taken_from_the_balance():
+    laps = [stamped_lap() for _ in range(3)]
+    # The rear tyres are past their peak whenever the pedal is down: nothing to read their
+    # brake from, and without the set-up the laps do not size the brakes.
+    assert b.size_brakes(laps) is None
+    # With the brake balance of the set-up, the rear brake is the front one by that split.
+    sizing = b.size_brakes(laps, balance_front_pct=70.0)
+    assert sizing is not None
+    assert sizing.front_gain == pytest.approx(0.70, abs=0.02)
+    assert sizing.rear_gain == pytest.approx(sizing.front_gain * 30.0 / 70.0)
+    assert sizing.front_now_pct == pytest.approx(70.0)
+    assert sizing.past_grip == "rear", "it locks with the pedal at its end, as the laps show"
+
+
+def test_the_speed_is_the_one_over_the_ground_not_the_one_of_the_speedometer():
+    # A front-wheel-drive car with its front wheels locked: the speedometer reads nothing.
+    lap = braking_lap()
+    frame = lap._enriched_cache
+    stopped = np.where(frame["brake"] > 0, 0.0, 30.0)
+    lap._enriched_cache = frame.assign(speed_ms=stopped)
+    assert b.tyre_curve([lap] * 3, ("RL", "RR")) is None, "nothing above walking pace"
+    lap._enriched_cache = lap._enriched_cache.assign(ground_speed_ms=np.full(N, 30.0))
+    assert b.tyre_curve([lap] * 3, ("RL", "RR")) is not None

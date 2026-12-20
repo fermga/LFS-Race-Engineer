@@ -571,6 +571,15 @@ def _severity(key: str, figures: dict[str, float]) -> float:
     return min(1.0, max(0.0, severity))
 
 
+def pedal_held(laps: Sequence[LapTelemetry]) -> bool:
+    """Does the driver use the brake as a switch in most of ``laps``: stamped on, and held?"""
+    held = 0
+    for lap in laps:
+        frame = _rows(lap)
+        held += _harsh(_column(frame, "brake"), frame, _seconds(frame))
+    return bool(laps) and held >= MOST_LAPS * len(laps)
+
+
 def _sized(found: list[Symptom], sizing: BrakeSizing, laps: int) -> list[Symptom]:
     """``found`` with what the sizing of the brakes says: figures, and symptoms of its own.
 
@@ -593,6 +602,9 @@ def _sized(found: list[Symptom], sizing: BrakeSizing, laps: int) -> list[Symptom
         "past_pct": past,
         "front_peak": sizing.front_peak,
         "rear_peak": sizing.rear_peak,
+        "front_aim": sizing.front_aim,
+        "rear_aim": sizing.rear_aim,
+        "pedal_held": float(sizing.pedal_held),
     }
     strength_off = abs(sizing.strength_factor - 1.0) >= BRAKE_STRENGTH_MIN_SHARE
     out = []
@@ -655,7 +667,9 @@ def symptoms(laps: Sequence[LapTelemetry], setup: CarSetup | None = None) -> lis
                 key in _DRIVER_SYMPTOMS,
             )
         )
-    sizing = size_brakes(laps) if laps else None
+    balance = float(setup.brake_balance_front_pct) if setup is not None else None
+    held = pedal_held(laps)
+    sizing = size_brakes(laps, balance_front_pct=balance, pedal_held=held) if laps else None
     if sizing is not None:
         out = _sized(out, sizing, len(per_lap))
     return sorted(out, key=lambda s: (-s.severity, _ORDER.index(s.key)))
@@ -833,5 +847,6 @@ __all__ = [
     "gearing_worth_changing",
     "has_wheel_data",
     "lap_symptoms",
+    "pedal_held",
     "symptoms",
 ]

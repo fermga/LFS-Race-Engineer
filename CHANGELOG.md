@@ -130,7 +130,21 @@ Found and measured in the first sessions against a running LFS (0.8D).
   deceleration with the pedal at its end. The LFS AI does not show it in
   its lap time: it brakes five metres earlier when the balance moves
   forward and never takes the pedal to its end, so that figure is the
-  car's, not a lap time.
+  car's, not a lap time. The sizing follows the pedal of the driver,
+  read from the laps: fed in, the brakes are sized for the peak of the
+  tyres; held at its end (a gamepad, a keyboard), for what the tyres
+  still give once past their peak, so that a wheel that slips comes back
+  instead of locking. Measured with a driver on a gamepad, same car, the
+  pedal stamped to its end from 180 km/h: brakes sized for the peak
+  (85 %, 750 Nm) kept the front tyres at their peak for 0.2 s and then
+  locked them, 0.75 to 0.97 g; the brakes of the set-up gave 0.91 g with
+  the rear wheels sliding; brakes sized for what is left past the peak
+  (83 %, 620 Nm) gave 0.94 to 0.96 g in five stops with no wheel locked.
+  Those stops also showed the front tyre past its peak, where the AI
+  never takes it: 1.15 to 1.19 of its load at 9 % of slip, about 1.03
+  from 25 to 65 %, 0.82 locked. The speed used is the one over the
+  ground: the speedometer of a front-wheel-drive car reads nothing when
+  its front wheels lock.
 - **A test bench for the set-up work** (`tools/test_bench.py`, a
   developer's tool, not part of the application). The LFS AI, always at
   its highest level, is the test driver: `sweep` measures what one value

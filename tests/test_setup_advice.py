@@ -619,3 +619,11 @@ def test_a_pedal_used_as_a_switch_gets_the_strength_the_tyres_ask_for():
     # Laps that do not size the brakes: the step of always.
     plain = sa.Symptom(sa.HARSH_BRAKING, 3, 3, 1.0, {}, True)
     assert sa.change_for(plain, setup).target == 510.0
+
+
+def test_a_driver_who_holds_the_pedal_at_its_end_is_told_from_one_who_feeds_it_in():
+    stamped = _lap(brake=_switch((100, 300)))
+    fed = _lap(brake=_progressive((100, 300)))
+    assert sa.pedal_held([stamped, stamped, fed])
+    assert not sa.pedal_held([fed, fed, stamped])
+    assert not sa.pedal_held([]) and not sa.pedal_held([_lap()])
