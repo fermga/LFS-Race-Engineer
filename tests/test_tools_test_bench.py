@@ -69,12 +69,40 @@ def test_every_setting_the_bench_names_is_one_the_set_up_file_takes():
     assert (softer.front.tyre_type, softer.rear.tyre_type, compound.tag) == (
         "R2",
         "R2",
-        "ftyre1_rtyre1",
+        "ft1_rt1",
     )
     (pressure,) = bench.parse_vary("rear_pressure_kpa=165")
     moved = bench.with_variant(base, pressure)
     assert (moved.rear.pressure_left_kpa, moved.rear.pressure_right_kpa) == (165, 165)
-    assert pressure.tag == "rpres165"
+    assert pressure.tag == "rp165"
+
+
+def test_a_set_up_goes_to_lfs_under_a_name_it_takes(tmp_path: Path):
+    """LFS takes no set-up name longer than 15 characters, and says so only at the run."""
+    assert bench.GAME_NAME_MAX == 15
+    assert bench.game_name("bal77_brk700", 3) == "RE_bal77_brk700", "15 characters: taken"
+    (pressures,) = bench.parse_vary("front_pressure_kpa=149+rear_pressure_kpa=163")
+    assert bench.game_name(pressures.tag, 1) == "RE_fp149_rp163"
+    (three,) = bench.parse_vary(
+        "front_camber_deg=-3.8+rear_camber_deg=-2.5+brake_balance_front_pct=70"
+    )
+    assert three.tag == "fcamm3p8_rcamm2p5_bal70", "the results keep the whole tag"
+    assert bench.game_name(three.tag, 2) == "RE_run2"
+
+    (tmp_path / "data" / "setups").mkdir(parents=True)
+    game = bench.GameSetups(tmp_path, "XFG")
+    base = parse_setup(build_setup())
+    names = [game.put(tag, base) for tag in ("base", three.tag, "bal70", three.tag + "_brk700")]
+    assert names == ["RE_base", "RE_run1", "RE_bal70", "RE_run3"]
+    assert all(len(name) <= bench.GAME_NAME_MAX for name in names)
+    assert sorted(p.name for p in (tmp_path / "data" / "setups").iterdir()) == [
+        "XFG_RE_bal70.set",
+        "XFG_RE_base.set",
+        "XFG_RE_run1.set",
+        "XFG_RE_run3.set",
+    ]
+    game.clear()
+    assert list((tmp_path / "data" / "setups").iterdir()) == []
 
 
 def test_the_runs_of_a_sweep_start_and_end_with_the_control():

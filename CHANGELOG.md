@@ -254,6 +254,9 @@ Found and measured in the first sessions against a running LFS (0.8D).
   to be measured. `--race-laps` tells LFS a race longer than the laps
   captured: the AI takes the fuel of the race it is told (its laps and
   about two more), which is how a car is measured with a full tank.
+  The set-ups of a sweep go to LFS under names it takes: LFS has no
+  set-up name longer than 15 characters, so a variant whose tag would
+  not fit (several values moved together) is named by its number.
 - **A reference lap you fix.** Right-click a lap in the Captures panel,
   *Use as the reference lap*: from then on that lap goes in front of
   whatever is selected of the same car and track, selected or not, and

@@ -46,7 +46,8 @@ What it does to LFS, and nothing else: it starts ``LFS.exe`` if it is not
 running (and closes it again if it did), sends it text commands over
 InSim (among them the level of the AI and no wind, which both stay as
 set), and puts the set-ups of the sweep in ``data/setups`` as
-``<CAR>_RE_<tag>.set``, removing at the end the files it wrote. It never
+``<CAR>_RE_<tag>.set`` (``<CAR>_RE_run<n>.set`` when LFS would find that
+name too long), removing at the end the files it wrote. It never
 writes over a file that is there. Run it only on an LFS whose owner has
 agreed to that.
 """
@@ -100,7 +101,8 @@ class Variant:
     values: dict[str, float]
 
 
-#: Short names for the tags of the set-up files (LFS lists them by name).
+#: Short names for the tags of the set-up files: LFS lists them by name, and takes
+#: no name longer than :data:`GAME_NAME_MAX`.
 _SHORT = {
     "brake_strength_nm": "brk",
     "brake_balance_front_pct": "bal",
@@ -112,10 +114,10 @@ _SHORT = {
     "front_camber_deg": "fcam",
     "rear_camber_deg": "rcam",
     "final_drive": "final",
-    "front_tyre_type": "ftyre",
-    "rear_tyre_type": "rtyre",
-    "front_pressure_kpa": "fpres",
-    "rear_pressure_kpa": "rpres",
+    "front_tyre_type": "ft",
+    "rear_tyre_type": "rt",
+    "front_pressure_kpa": "fp",
+    "rear_pressure_kpa": "rp",
     "front_ride_height_m": "fride",
     "rear_ride_height_m": "rride",
     "front_spring_n_per_m": "fspr",
@@ -518,11 +520,27 @@ def run(
     return lap_times(out)
 
 
-class GameSetups:
-    """The set-ups the bench puts in ``data/setups`` of LFS, as ``<CAR>_RE_<tag>.set``.
+#: The longest name of a set-up LFS takes: one character more and ``/setup`` answers
+#: that the name is too long (measured: ``RE_bal77_brk700`` taken, ``RE_ftyre1_rtyre1`` not).
+GAME_NAME_MAX = 15
 
-    New files only, never over one that is there; :meth:`clear` removes
-    the ones it wrote.
+
+def game_name(tag: str, number: int) -> str:
+    """The name LFS knows a set-up of the bench by.
+
+    ``RE_<tag>`` when LFS takes a name that long, and ``RE_run<number>``
+    when it does not (several values moved together make a long tag): the
+    results keep the whole tag either way.
+    """
+    name = f"RE_{tag}"
+    return name if len(name) <= GAME_NAME_MAX else f"RE_run{number}"
+
+
+class GameSetups:
+    """The set-ups the bench puts in ``data/setups`` of LFS, as ``<CAR>_<name>.set``.
+
+    ``name`` is :func:`game_name` of the tag. New files only, never over
+    one that is there; :meth:`clear` removes the ones it wrote.
     """
 
     def __init__(self, lfs: Path, car: str) -> None:
@@ -534,10 +552,11 @@ class GameSetups:
         """Write ``setup`` for LFS; returns the name LFS knows it by."""
         from lfs_telemetry.telemetry.setup_file import write_setup
 
-        path = self.folder / f"{self.car}_RE_{tag}.set"
+        name = game_name(tag, len(self.written))
+        path = self.folder / f"{self.car}_{name}.set"
         write_setup(path, setup)
         self.written.append(path)
-        return f"RE_{tag}"
+        return name
 
     def clear(self) -> None:
         for path in self.written:
