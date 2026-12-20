@@ -560,10 +560,7 @@ Conviene saber:
   esa velocidad punta (la mayor punta que puede dar) y sin más cambios
   de marcha por vuelta que antes. Dice las cifras haya o no algo que
   cambiar: cuando otras marchas añadirían menos de un punto, es
-  demasiado poco para notarse en el tiempo por vuelta. Probado con la IA
-  de LFS al nivel máximo como piloto de pruebas, un XFG en Blackwood: las
-  marchas que propuso valieron media décima por vuelta. En ese coche la
-  caja de cambios es una parte pequeña del tiempo por vuelta.
+  demasiado poco para notarse en el tiempo por vuelta.
 - Las reglas son sencillas y sus umbrales se fijaron con pocos coches (un
   turismo de tracción delantera y un monoplaza): toma lo que dice como
   el consejo de alguien que ha mirado tus vueltas, no como un veredicto.

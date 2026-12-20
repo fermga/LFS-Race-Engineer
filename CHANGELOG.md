@@ -84,11 +84,7 @@ Found and measured in the first sessions against a running LFS (0.8D).
   top speed of the lap. The gears are moved one by one for the most
   power on tap, with the engine at its power at the end of the longest
   straight (the most top speed it can give) and no more gear changes a
-  lap than before. Tried with the LFS AI at its highest level as a test
-  driver (an XFG at Blackwood, three flying laps a run, against a
-  control run): the gears proposed were worth 0.05 s a lap, the softer
-  front bar 0.07 s, the brake balance nothing, and the three together
-  0.08 s. New modules `telemetry.setup_file` (reads and writes
+  lap than before. New modules `telemetry.setup_file` (reads and writes
   `.set` files), `telemetry.gearing` and `telemetry.setup_advice`.
 - **The set-up is worked out in three calibrations.** A change of the
   set-up moves what the next one is read from, so the Set-up tab no

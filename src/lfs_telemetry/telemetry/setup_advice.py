@@ -204,11 +204,8 @@ SPIN_MIN_S = 0.5
 #: One wheel spins "alone" when it spins this many times longer than its pair.
 SPIN_RATIO = 2.0
 #: Points of the engine's peak power other gears must put on tap at full
-#: throttle for the gearing to be worth changing (see :mod:`.gearing`). Set
-#: with the LFS AI as a test driver, an XFG at Blackwood, three flying laps
-#: a run: the gears proposed for a set with about a point to gain lapped
-#: 0.05 s faster at the highest AI level, against a control run (and 0.12 s
-#: at AI level 2, without one). Under a point there is nothing to measure.
+#: throttle for the gearing to be worth changing (see :mod:`.gearing`).
+#: Under a point the gain is too small to tell one run from the next.
 GEARING_MIN_GAIN_PCT = 1.0
 #: Power the engine must have in top gear at the top speed of the lap (%
 #: of its peak): under it the gears are changed for the top speed, whatever
