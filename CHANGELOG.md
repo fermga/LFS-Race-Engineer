@@ -180,7 +180,26 @@ Found and measured in the first sessions against a running LFS (0.8D).
   The lean follows the camber degree for degree, every degree is a
   tenth of a second and 0.65 % of lateral grip, and the deceleration
   under braking is the same in all five (0.914 to 0.915 g). The two
-  control runs of that sweep were equal to the thousandth.
+  control runs of that sweep were equal to the thousandth. A second
+  sweep, an FBM on slicks, says where the best is and whose tyres to
+  give it to:
+
+  | FBM | Loaded tyre leans out | A lap |
+  | --- | --- | --- |
+  | front camber +1.0 (the set-up) | 0.9 | |
+  | front camber +0.1 | 0.0 | -0.096 s |
+  | front camber -0.9 | -1.1 | +0.355 s |
+  | front camber -1.9 | -2.3 | +1.247 s |
+  | rear camber -0.2 (the set-up) | 1.0 | |
+  | rear camber -1.2 | 0.0 | +0.064 s |
+  | rear camber -2.2 | -1.0 | +0.162 s |
+
+  Upright under load is the best that was found, and past it is much
+  worse than short of it. And grip given to the axle that is not the
+  one limiting the car does not make it faster: that car understeers a
+  little, and its rear tyres brought upright showed more grip and a
+  slower lap. So the camber of an axle is moved only when that axle is
+  the one that works harder in the corners, read from the slip angles.
 - **A test bench for the set-up work** (`tools/test_bench.py`, a
   developer's tool, not part of the application). The LFS AI, always at
   its highest level, is the test driver: `sweep` measures what one value

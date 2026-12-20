@@ -418,8 +418,8 @@ def expected_text(advice: sa.Advice) -> str:
     if change.parameter in (sa.FRONT_CAMBER, sa.REAR_CAMBER):
         return tr(
             "The loaded tyre stands nearer upright on the road in the corners: more of its "
-            "tread works, more grip at that axle. Measured in LFS: about a tenth of a second "
-            "a lap for each degree."
+            "tread works, more grip at the axle that works harder there. Measured in LFS: "
+            "about a tenth of a second a lap for each degree."
         )
     return tr(
         "The engine works nearer its peak out of every corner and down every straight, "
@@ -455,8 +455,8 @@ def cost_text(advice: sa.Advice) -> str:
         return tr("Go too far and the car understeers.")
     if change.parameter in (sa.FRONT_CAMBER, sa.REAR_CAMBER):
         return tr(
-            "Nothing that was measured: the braking did not change. On the straights the "
-            "tyre runs more on its inner edge, so watch its wear on long runs."
+            "The braking did not change when it was measured. Do not go past upright: a "
+            "tyre that leans inwards under load loses much more than one that leans outwards."
         )
     if change.parameter == sa.DIFF_POWER_LOCK:
         if change.axle == "front":

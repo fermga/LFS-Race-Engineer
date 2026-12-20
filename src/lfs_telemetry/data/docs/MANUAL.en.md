@@ -508,8 +508,12 @@ Good to know:
   by as much towards negative, both wheels alike, as far as the garage
   goes. Measured in LFS with the front camber of an XFG moved alone:
   every degree less of lean was worth a tenth of a second a lap, and the
-  braking did not change. It belongs to the first calibration: the tyres
-  come before what is read through them.
+  braking did not change. Only the axle that works harder in the corners
+  is moved (the one whose tyres slip more): in an FBM, bringing the front
+  tyres upright gained a tenth and doing the same to the rear ones lost
+  time. And never past upright: a tyre that leans inwards under load
+  lost three times as much as one that leans outwards. It belongs to the
+  first calibration: the tyres come before what is read through them.
 - The brakes are sized against the tyres of LFS, from your own laps.
   From the braking in a straight line the page draws the curve of the
   tyres of each axle: their grip by how much the wheel slips, as LFS

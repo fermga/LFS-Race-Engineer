@@ -542,8 +542,14 @@ Conviene saber:
   caída de ese eje otro tanto hacia negativo, las dos ruedas por igual,
   hasta donde llegue el garaje. Medido en LFS moviendo solo la caída
   delantera de un XFG: cada grado menos de inclinación valió una décima
-  por vuelta, y la frenada no cambió. Va en la primera calibración: los
-  neumáticos van antes que lo que se lee a través de ellos.
+  por vuelta, y la frenada no cambió. Solo se mueve el eje que más
+  trabaja en las curvas (aquel cuyos neumáticos deslizan más): en un FBM,
+  llevar los neumáticos delanteros a la vertical ganó una décima y hacer
+  lo mismo con los traseros perdió tiempo. Y nunca más allá de la
+  vertical: un neumático que se inclina hacia dentro con carga perdió el
+  triple que uno que se inclina hacia fuera. Va en la primera
+  calibración: los neumáticos van antes que lo que se lee a través de
+  ellos.
 - Los frenos se dimensionan contra los neumáticos de LFS, con tus
   propias vueltas. De la frenada en recta la página saca la curva de los
   neumáticos de cada eje: su agarre según cuánto desliza la rueda, tal

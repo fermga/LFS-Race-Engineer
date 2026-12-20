@@ -19,9 +19,18 @@ range. The deceleration under braking did not change (0.914 to 0.915 g).
 The rear tyres of that car, with their camber at the end of its range,
 stand within a quarter of a degree of upright.
 
-So far the measurements only say that less lean outwards is better; no
-car measured has shown a loaded tyre leaning inwards, so nothing here
-says how far past upright is too far.
+A second sweep, an FBM (a single-seater on slicks) at Blackwood, says
+where the best is and whose tyres it is worth giving it to. Its front
+tyres leaned 0.9 degrees outwards under load: brought upright they
+gained 0.096 s a lap, and leaning 1.1 and 2.3 degrees inwards they lost
+0.36 s and 1.25 s, with the top speed and the second lap of each run
+falling too. Upright under load is the best that was found, and past it
+is much worse than short of it. Its rear tyres leaned 1.0 degree
+outwards: brought upright they showed more grip and the car lapped
+0.064 s slower. That car understeers a little; grip given to the axle
+that is not the one limiting the car does not make it faster. So the
+camber of an axle is worth moving when that axle is the one that works
+harder in the corners (``setup_advice`` reads that from the slip angles).
 """
 
 from __future__ import annotations

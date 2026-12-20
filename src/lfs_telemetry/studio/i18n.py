@@ -878,12 +878,12 @@ _ES: dict[str, str] = {
     ): "Las dos ruedas motrices tiran a la salida: la interior deja de patinar sola.",
     (
         "The loaded tyre stands nearer upright on the road in the corners: more of its tread "
-        "works, more grip at that axle. Measured in LFS: about a tenth of a second a lap for "
-        "each degree."
+        "works, more grip at the axle that works harder there. Measured in LFS: about a tenth "
+        "of a second a lap for each degree."
     ): (
         "El neumático cargado queda más vertical sobre el asfalto en las curvas: trabaja más "
-        "banda de rodadura, más agarre en ese eje. Medido en LFS: en torno a una décima por "
-        "vuelta por cada grado."
+        "banda de rodadura, más agarre en el eje que más trabaja ahí. Medido en LFS: en torno "
+        "a una décima por vuelta por cada grado."
     ),
     (
         "Once you press the pedal part of the way, you will want the strength back."
@@ -899,11 +899,11 @@ _ES: dict[str, str] = {
     ),
     "Go too far and the car understeers.": "Si te pasas, el coche subvira.",
     (
-        "Nothing that was measured: the braking did not change. On the straights the tyre runs "
-        "more on its inner edge, so watch its wear on long runs."
+        "The braking did not change when it was measured. Do not go past upright: a tyre that "
+        "leans inwards under load loses much more than one that leans outwards."
     ): (
-        "Nada que se haya medido: la frenada no cambió. En las rectas el neumático rueda más "
-        "sobre su borde interior, así que vigila su desgaste en tandas largas."
+        "La frenada no cambió cuando se midió. No pases de la vertical: un neumático que se "
+        "inclina hacia dentro con carga pierde mucho más que uno que se inclina hacia fuera."
     ),
     (
         "More understeer on the power with front-wheel drive; a sharper slide with rear-wheel "

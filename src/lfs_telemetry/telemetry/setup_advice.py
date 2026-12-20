@@ -220,6 +220,13 @@ TOP_SPEED_MIN_POWER_PCT = 97.0
 #: corners for its camber to be moved (see :mod:`.cornering`: every degree
 #: was measured to cost a tenth of a second a lap).
 LEAN_MIN_DEG = 0.5
+#: The camber of an axle is moved only when that axle is the one that works
+#: harder in the corners: its tyres slip at least as much as the others,
+#: to within this many degrees of front-minus-rear slip angle. Grip given
+#: to the other axle does not make the car faster: measured in an FBM that
+#: understeers a little (0.4 degrees), bringing the front tyres upright
+#: gained 0.096 s a lap and bringing the rear ones upright lost 0.064 s.
+LEAN_BALANCE_DEG = 0.25
 #: Share of the laps that must show a symptom for it to count.
 MOST_LAPS = 0.6
 
@@ -547,10 +554,18 @@ def lap_symptoms(
         found[GEARING] = figures
 
     # --- how the loaded tyres stand on the road ------------------------------------
-    for key, wheels in ((FRONT_TYRES_LEAN_OUT, FRONT), (REAR_TYRES_LEAN_OUT, REAR)):
+    # Front minus rear slip angle in the corners: which axle works harder (0 when the
+    # lap does not say, and then both are read).
+    slip = 0.0
+    if balance is not None and (turning & np.isfinite(balance)).any():
+        slip = math.degrees(float(np.median(balance[turning & np.isfinite(balance)])))
+    for key, wheels, harder in (
+        (FRONT_TYRES_LEAN_OUT, FRONT, slip >= -LEAN_BALANCE_DEG),
+        (REAR_TYRES_LEAN_OUT, REAR, slip <= LEAN_BALANCE_DEG),
+    ):
         lean = loaded_lean(frame, wheels)
-        if lean is not None and lean >= LEAN_MIN_DEG:
-            found[key] = {"lean_deg": lean}
+        if harder and lean is not None and lean >= LEAN_MIN_DEG:
+            found[key] = {"lean_deg": lean, "balance_deg": slip}
     return found
 
 

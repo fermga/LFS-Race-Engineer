@@ -692,3 +692,22 @@ def test_camber_at_the_end_of_its_range_is_not_proposed():
     assert advice.change.target == pytest.approx(CAMBER_RANGE_DEG[0]), "as far as the garage goes"
     at_the_end = with_values(setup, front_camber_deg=CAMBER_RANGE_DEG[0])
     assert sa.advise([_leaning(2.3)], at_the_end) == [], "nothing the garage can do"
+
+
+def test_the_camber_goes_to_the_axle_that_works_harder_in_the_corners():
+    def keys(balance_deg: float) -> set[str]:
+        lap = _leaning(1.2, 0.9)
+        lap._enriched_cache = lap._enriched_cache.assign(
+            slip_angle_balance_rad=np.full(N, math.radians(balance_deg))
+        )
+        return {s.key for s in sa.symptoms([lap])} & {
+            sa.FRONT_TYRES_LEAN_OUT,
+            sa.REAR_TYRES_LEAN_OUT,
+        }
+
+    # The front tyres slip a little more than the rear ones: grip at the rear would not
+    # make the car faster (measured: it made it slower).
+    assert keys(0.4) == {sa.FRONT_TYRES_LEAN_OUT}
+    assert keys(-0.4) == {sa.REAR_TYRES_LEAN_OUT}
+    # Neither axle works harder: both are worth bringing upright.
+    assert keys(0.1) == {sa.FRONT_TYRES_LEAN_OUT, sa.REAR_TYRES_LEAN_OUT}
