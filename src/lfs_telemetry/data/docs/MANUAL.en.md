@@ -500,20 +500,21 @@ Good to know:
 - It can move seven settings: brake strength, brake balance, maximum
   steering lock, the two anti-roll bars, the power locking of a
   clutch-pack differential and the ratio of each gear.
-- How far the brake balance moves is read from the loads. Braking hard
-  in a straight line, both axles reach their grip together when each
-  makes the share of the braking force that it carries of the weight.
-  The page says both figures and moves the balance until they meet, six
-  points at most in one calibration. When the laps do not say (no wheel
-  data, too little hard braking in a straight line, or loads that do not
-  point the way the locked wheels do) it moves two points.
-- The brake strength is right when the pedal at its end puts the tyres
-  at the edge of their grip. If you hold the pedal at its end in a
-  straight line and no wheel locks, with the tyres short of the grip
-  they showed elsewhere in the lap, the brakes run out before the tyres
-  do: the page raises the strength by what the tyres have left, fifteen
-  per cent at most in one calibration. A pedal used as a switch that
-  locks the wheels asks for the opposite, as before.
+- The brakes are sized against the tyres of LFS, from your own laps.
+  From the braking in a straight line the page draws the curve of the
+  tyres of each axle: their grip by how much the wheel slips, as LFS
+  reports it. It rises to a peak and falls past it, down to what a
+  locked wheel gives. Braking as well as those tyres allow is both axles
+  at the peak of their curves at once, the rear one a little under so
+  that it is the front that gets there first: a car whose rear wheels
+  lock first turns round. The page works out the brake balance and the
+  brake strength that put the pedal at its end there, and says the
+  deceleration you have with the pedal at its end and the one the tyres
+  would give.
+- That needs laps in which the brakes were used hard enough for the
+  tyres to show what they hold. From laps that do not say, the page
+  moves the balance two points away from the axle that locks first and
+  takes strength away from a pedal used as a switch.
 - The gearbox is judged from the engine itself. LFS says, at every
   moment, the most torque the engine can give at the revs it is turning;
   from that the page works out how much of the engine's peak power the

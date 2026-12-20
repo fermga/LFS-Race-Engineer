@@ -62,6 +62,7 @@ from PySide6.QtWidgets import (
 from ...lfs_paths import settings as app_settings
 from ...telemetry import LapTelemetry
 from ...telemetry import setup_advice as sa
+from ...telemetry.braking import BrakeSizing, BrakingReview, review_braking, size_brakes
 from ...telemetry.gearing import review_gears, same_gearbox
 from ...telemetry.setup_file import CarSetup, SetupError, read_setup, write_setup
 from ...user_dirs import setups_dir
@@ -245,10 +246,13 @@ _NO_FIGURES = dict.fromkeys(
     (
         "front_lock_s",
         "rear_lock_s",
-        "full_pedal_s",
-        "full_pedal_pct",
-        "front_used_pct",
-        "rear_used_pct",
+        "full_pedal_g",
+        "best_g",
+        "gain_pct",
+        "front_now_pct",
+        "best_front_pct",
+        "front_peak",
+        "rear_peak",
         "front_lock_pct",
         "rear_lock_pct",
         "front_slide_s",
@@ -293,11 +297,23 @@ def evidence_text(symptom: sa.Symptom) -> str:
             "the brakes ({rear_lock_s:.1f} s a lap), against {front_lock_s:.1f} s of the "
             "front ones."
         ),
+        sa.BRAKE_BALANCE_OFF: tr(
+            "With the pedal at its end the car slows at {full_pedal_g:.2f} g; with both axles "
+            "at the grip their tyres showed in these laps ({front_peak:.2f} in front, "
+            "{rear_peak:.2f} behind) it would at {best_g:.2f} g. For that the front axle has "
+            "to make {best_front_pct:.0f} % of the braking force; the brakes give it "
+            "{front_now_pct:.0f} %."
+        ),
         sa.BRAKES_SHORT_OF_GRIP: tr(
-            "With the brake pedal at its end ({full_pedal_s:.1f} s a lap, {full_pedal_pct:.0f} % "
-            "of the braking) no wheel locks: the front tyres are at {front_used_pct:.0f} % of "
-            "the grip they showed in the lap and the rear ones at {rear_used_pct:.0f} %. The "
-            "brakes run out before the tyres do."
+            "With the pedal at its end the car slows at {full_pedal_g:.2f} g. Its tyres showed "
+            "a grip of {front_peak:.2f} in front and {rear_peak:.2f} behind in these laps: "
+            "with both axles at it the car would slow at {best_g:.2f} g, {gain_pct:.0f} % "
+            "more. The brakes run out before the tyres do."
+        ),
+        sa.BRAKES_PAST_GRIP: tr(
+            "The pedal at its end asks the tyres for more than they hold: they showed a grip "
+            "of {front_peak:.2f} in front and {rear_peak:.2f} behind in these laps, and the "
+            "wheels lock before the pedal gets there."
         ),
         sa.STEERING_PAST_GRIP: tr(
             "The steering is at its end ({lock_deg:.0f}°) {at_lock_pct:.0f} % of the time "
@@ -333,13 +349,13 @@ def evidence_text(symptom: sa.Symptom) -> str:
         ),
     }
     said = templates[symptom.key].format(**{**_NO_FIGURES, **symptom.figures})
-    by_load = symptom.key in (sa.FRONT_LOCKS_FIRST, sa.REAR_LOCKS_FIRST)
-    if by_load and "front_load_pct" in symptom.figures and "front_force_pct" in symptom.figures:
+    locks_first = symptom.key in (sa.FRONT_LOCKS_FIRST, sa.REAR_LOCKS_FIRST)
+    if locks_first and "best_front_pct" in symptom.figures:
         said += " " + tr(
-            "In hard braking in a straight line the front axle carries {front_load_pct:.0f} % "
-            "of the weight and makes {front_force_pct:.0f} % of the braking force: both axles "
-            "reach their grip together when each brakes by the weight it carries."
-        ).format(**symptom.figures)
+            "Braking as hard as its tyres allow ({best_g:.2f} g), both axles reach their grip "
+            "together when the front one makes {best_front_pct:.0f} % of the braking force; "
+            "the brakes give it {front_now_pct:.0f} %."
+        ).format(**{**_NO_FIGURES, **symptom.figures})
     return said
 
 
@@ -433,6 +449,99 @@ def driver_text(symptom: sa.Symptom) -> str:
         "This comes from the inputs more than from the car: a gamepad or a keyboard is "
         "all or nothing. The change makes the car forgive them."
     )
+
+
+def braking_text(review: BrakingReview, sizing: BrakeSizing | None) -> str:
+    """How the car brakes on the tyres of LFS, as the laps showed it: a paragraph."""
+    front, rear = review.front_curve, review.rear_curve
+    said = [
+        tr(
+            "Braking in a straight line, the tyres of LFS gave most at {front_slip:.1f} % of "
+            "slip in front ({front_grip:.2f} of their load) and at {rear_slip:.1f} % behind "
+            "({rear_grip:.2f})."
+        ).format(
+            front_slip=100 * front.peak_slip,
+            front_grip=front.peak_grip,
+            rear_slip=100 * rear.peak_slip,
+            rear_grip=rear.peak_grip,
+        )
+    ]
+    if not front.peak_seen:
+        said.append(
+            tr("The front tyres were not taken to their peak: that is the most they showed.")
+        )
+    if not rear.peak_seen:
+        said.append(
+            tr("The rear tyres were not taken to their peak: that is the most they showed.")
+        )
+    locked = rear.locked_grip if rear.locked_grip is not None else front.locked_grip
+    if locked is not None:
+        said.append(tr("A locked wheel gave {locked:.2f}.").format(locked=locked))
+    hard = review.hard
+    if hard is not None:
+        said.append(
+            tr(
+                "In the hard braking of these laps ({seconds:.1f} s a lap at {decel:.2f} g; the "
+                "hardest, {peak:.2f} g) the front tyres are under their peak {front_under:.0f} % "
+                "of the time and at it {front_at:.0f} %; the rear ones are past theirs "
+                "{rear_past:.0f} % and locked {rear_locked:.0f} %. The front axle carries "
+                "{load:.0f} % of the weight there and makes {force:.0f} % of the braking force."
+            ).format(
+                seconds=hard.seconds,
+                decel=hard.decel_g,
+                peak=review.peak_decel_g,
+                front_under=hard.front.under_pct,
+                front_at=hard.front.at_peak_pct,
+                rear_past=hard.rear.past_pct,
+                rear_locked=hard.rear.locked_pct,
+                load=hard.front_load_pct,
+                force=hard.front_force_pct,
+            )
+        )
+    entry = review.entry
+    if entry is not None:
+        said.append(
+            tr(
+                "On the way into the corners ({seconds:.1f} s a lap braking and turning) the "
+                "rear axle is locked {locked:.1f} s, and its tyres use {used:.2f} of their load."
+            ).format(seconds=entry.seconds, locked=entry.rear_locked_s, used=entry.rear.grip_used)
+        )
+    for side, sentence in (
+        (
+            review.rear_side,
+            tr(
+                "A rear tyre that is braking gives less sideways: {braked:.2f} of its load with "
+                "{pct:.1f} % of brake slip, against {free:.2f} with none."
+            ),
+        ),
+        (
+            review.front_side,
+            tr(
+                "A front tyre that is braking gives {braked:.2f} of its load sideways with "
+                "{pct:.1f} % of brake slip, against {free:.2f} with none."
+            ),
+        ),
+    ):
+        if side is not None and len(side.grip) >= 2:
+            said.append(
+                sentence.format(braked=side.grip[-1], pct=100 * side.slip[-1], free=side.grip[0])
+            )
+    if sizing is not None:
+        said.append(
+            tr(
+                "With the pedal at its end the car slows at {now:.2f} g; with both axles at their "
+                "peak it would at {best:.2f} g. The front axle carries {static:.0f} % of the "
+                "weight at rest and {transfer:.0f} points more for each g; the air and the "
+                "slope add {other:.2f} g."
+            ).format(
+                now=sizing.full_pedal_g,
+                best=sizing.best_g,
+                static=sizing.front_static_pct,
+                transfer=sizing.transfer_pct_per_g,
+                other=sizing.other_g,
+            )
+        )
+    return " ".join(said)
 
 
 def proposed_file_name(car: str, given: Path, step: int = sa.BASE) -> str:
@@ -765,6 +874,12 @@ class SetupPage(QWidget):
         self._gearing_lbl.setStyleSheet(f"color: {SECONDARY_TEXT_COLOR};")
         self._gearing_lbl.hide()
         outer.addWidget(self._gearing_lbl)
+        # What the brakes make of the tyres over these laps, said the same way.
+        self._braking_lbl = QLabel("", self)
+        self._braking_lbl.setWordWrap(True)
+        self._braking_lbl.setStyleSheet(f"color: {SECONDARY_TEXT_COLOR};")
+        self._braking_lbl.hide()
+        outer.addWidget(self._braking_lbl)
         # The stint on show against the one its set-up was read from.
         self._pace_lbl = QLabel("", self)
         self._pace_lbl.setWordWrap(True)
@@ -861,6 +976,10 @@ class SetupPage(QWidget):
     def gearing_text(self) -> str:
         """What is said of the gears over these laps ("" when the laps do not say)."""
         return "" if self._gearing_lbl.isHidden() else self._gearing_lbl.text()
+
+    def braking_text(self) -> str:
+        """What is said of the braking over these laps ("" when the laps do not say)."""
+        return "" if self._braking_lbl.isHidden() else self._braking_lbl.text()
 
     def message_text(self) -> str:
         """The text shown in place of the advice, when there is none."""
@@ -1090,6 +1209,7 @@ class SetupPage(QWidget):
         car = self._car
         self._warning.hide()
         self._gearing_lbl.hide()
+        self._braking_lbl.hide()
         self._pace_lbl.hide()
         self._waiting = False
         coming = min(self._done + 1, sa.FINAL)
@@ -1145,6 +1265,12 @@ class SetupPage(QWidget):
                 ).format(best=gearing.best_power_pct)
             self._gearing_lbl.setText(text)
             self._gearing_lbl.show()
+        braking = review_braking(laps)
+        if braking is not None:
+            self._braking_lbl.setText(
+                tr("Brakes: {text}").format(text=braking_text(braking, size_brakes(laps, braking)))
+            )
+            self._braking_lbl.show()
         warnings = []
         if len(laps) < MIN_LAPS:
             warnings.append(
@@ -1398,6 +1524,7 @@ __all__ = [
     "STINT_LAPS",
     "AdviceCard",
     "SetupPage",
+    "braking_text",
     "calibration_about",
     "calibration_name",
     "calibration_title",

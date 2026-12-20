@@ -30,6 +30,7 @@ from lfs_telemetry.studio.widgets.setup_page import (
     MIN_LAPS,
     STINT_LAPS,
     SetupPage,
+    braking_text,
     calibration_about,
     calibration_title,
     calibrations_done,
@@ -48,10 +49,12 @@ from lfs_telemetry.studio.widgets.setup_page import (
 )
 from lfs_telemetry.telemetry import LapTelemetry
 from lfs_telemetry.telemetry import setup_advice as sa
+from lfs_telemetry.telemetry.braking import review_braking, size_brakes
 from lfs_telemetry.telemetry.gearing import review_gears
 from lfs_telemetry.telemetry.lap import LapFacts
 from lfs_telemetry.telemetry.setup_file import read_setup, with_values, write_setup
 from tests.studio._live_fixtures import dispose
+from tests.telemetry.test_braking import sized_lap
 from tests.telemetry.test_gearing import engine_lap
 from tests.test_setup_advice import G, N, _lap, _on, _progressive, _switch
 from tests.test_setup_file import build_setup
@@ -359,6 +362,34 @@ def test_the_page_says_what_the_gears_make_of_the_engine_changed_or_not(made, se
     # Laps that do not carry the engine say nothing of the gears.
     laps.give(harsh("1.csv"), harsh("2.csv"), harsh("3.csv"))
     assert page.gearing_text() == ""
+
+
+def test_the_page_says_how_the_car_brakes_on_its_tyres(made):
+    page, laps, _signals = made
+    stint = [sized_lap(1.05, 0.30) for _ in range(3)]
+    for index, one in enumerate(stint):
+        one.__dict__["facts"] = lap(f"{index}.csv").facts
+    laps.give(*stint)
+    said = page.braking_text()
+    assert said.startswith(tr("Brakes: {text}").format(text=""))
+    review = review_braking(stint)
+    sizing = size_brakes(stint, review)
+    assert said == tr("Brakes: {text}").format(text=braking_text(review, sizing))
+    # The curve of each axle, as LFS showed it, and what the pedal at its end makes of it.
+    assert f"{100 * review.rear_curve.peak_slip:.1f} %" in said
+    assert f"{review.front_curve.peak_grip:.2f}" in said
+    assert f"{sizing.full_pedal_g:.2f} g" in said and f"{sizing.best_g:.2f} g" in said
+    assert (
+        tr("A locked wheel gave {locked:.2f}.").format(locked=review.rear_curve.locked_grip) in said
+    )
+    # Both changes of the sizing are on the page.
+    assert {card.advice.symptom.key for card in page.cards()} == {
+        sa.BRAKE_BALANCE_OFF,
+        sa.BRAKES_PAST_GRIP,
+    }
+    # Laps without the wheels of OutSim say nothing of the braking.
+    laps.give(harsh("1.csv"), harsh("2.csv"), harsh("3.csv"))
+    assert page.braking_text() == ""
 
 
 def test_the_page_waits_until_it_is_on_screen(qapp):
@@ -836,7 +867,9 @@ _SYMPTOMS = (
     sa.HARSH_BRAKING,
     sa.FRONT_LOCKS_FIRST,
     sa.REAR_LOCKS_FIRST,
+    sa.BRAKE_BALANCE_OFF,
     sa.BRAKES_SHORT_OF_GRIP,
+    sa.BRAKES_PAST_GRIP,
     sa.STEERING_PAST_GRIP,
     sa.UNDERSTEER,
     sa.OVERSTEER,

@@ -535,21 +535,22 @@ Conviene saber:
   frenada, el giro máximo de la dirección, las dos barras
   estabilizadoras, el bloqueo al acelerar de un diferencial de discos y
   la relación de cada marcha.
-- Cuánto se mueve el reparto de frenada se lee de las cargas. Frenando
-  fuerte en recta, los dos ejes llegan a su agarre a la vez cuando cada
-  uno hace la parte de la fuerza de frenado que lleva del peso. La
-  página dice las dos cifras y mueve el reparto hasta que coinciden,
-  seis puntos como mucho en una calibración. Cuando las vueltas no lo
-  dicen (sin datos de ruedas, muy poca frenada fuerte en recta, o cargas
-  que no apuntan hacia donde bloquean las ruedas) lo mueve dos puntos.
-- La fuerza de frenado es la justa cuando el pedal a fondo deja los
-  neumáticos al borde de su agarre. Si mantienes el pedal a fondo en
-  recta y no bloquea ninguna rueda, con los neumáticos lejos del agarre
-  que mostraron en el resto de la vuelta, los frenos se acaban antes que
-  los neumáticos: la página sube la fuerza en lo que a los neumáticos
-  les queda, un quince por ciento como mucho en una calibración. Un
-  pedal usado como un interruptor que bloquea las ruedas pide lo
-  contrario, como antes.
+- Los frenos se dimensionan contra los neumáticos de LFS, con tus
+  propias vueltas. De la frenada en recta la página saca la curva de los
+  neumáticos de cada eje: su agarre según cuánto desliza la rueda, tal
+  como lo da LFS. Sube hasta un máximo y cae pasado él, hasta lo que da
+  una rueda bloqueada. Frenar todo lo que esos neumáticos permiten es
+  tener los dos ejes en el máximo de su curva a la vez, el trasero un
+  poco por debajo para que sea el delantero el que llegue primero: un
+  coche cuyas ruedas traseras bloquean antes se cruza. La página calcula
+  el reparto y la fuerza de frenado que ponen ahí el pedal a fondo, y
+  dice la deceleración que tienes con el pedal a fondo y la que darían
+  los neumáticos.
+- Para eso hacen falta vueltas en las que se frene lo bastante fuerte
+  como para que los neumáticos enseñen lo que aguantan. Con vueltas que
+  no lo dicen, la página mueve el reparto dos puntos en contra del eje
+  que bloquea primero y quita fuerza a un pedal usado como un
+  interruptor.
 - La caja de cambios se juzga con el propio motor. LFS dice, en cada
   momento, el par máximo que puede dar el motor a las vueltas a las que
   gira; con eso la página calcula cuánta de la potencia máxima del motor

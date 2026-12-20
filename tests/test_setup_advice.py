@@ -11,9 +11,11 @@ import pytest
 
 from lfs_telemetry.telemetry import LapTelemetry
 from lfs_telemetry.telemetry import setup_advice as sa
+from lfs_telemetry.telemetry.braking import size_brakes
 from lfs_telemetry.telemetry.calibrate import CarSpec
 from lfs_telemetry.telemetry.gearing import review_gears
 from lfs_telemetry.telemetry.setup_file import parse_setup, with_values
+from tests.telemetry.test_braking import sized_lap
 from tests.telemetry.test_gearing import engine_lap
 from tests.test_setup_file import build_setup
 
@@ -528,129 +530,92 @@ def test_every_symptom_has_its_step():
 
 
 # ---------------------------------------------------------------------------
-# The brake balance from the loads
+# The brakes sized against the tyres
 # ---------------------------------------------------------------------------
 
 
-def _braking(locked: str, force: float, load: float, **more) -> LapTelemetry:
-    """A lap braking hard in a straight line: one wheel locks, the front makes ``force``
-    of the braking and carries ``load`` of the weight."""
-    slowing = np.zeros(N)
-    slowing[100:200] = -1.0 * G
-    channels = {
-        "brake": _progressive((100, 200)),
-        f"wheel_{locked}_lockup": _on((150, 180)),
-        "accel_long_mps2": slowing,
-        "accel_lat_mps2": np.zeros(N),
-        "brake_bias_front_real": np.full(N, force),
-        "load_front_frac": np.full(N, load),
-    }
-    return _lap(**{**channels, **more})
+def _sized(front_gain: float, rear_gain: float, **more) -> list[LapTelemetry]:
+    """A stint of the car of the tests of the braking: its brakes make these shares of
+    its weight at full pedal (see ``sized_lap``)."""
+    laps = [sized_lap(front_gain, rear_gain) for _ in range(3)]
+    for lap in laps:
+        if more:
+            lap._enriched_cache = lap._enriched_cache.assign(**more)
+    return laps
 
 
-def test_the_brake_balance_moves_until_each_axle_brakes_by_the_weight_it_carries():
-    setup = parse_setup(build_setup())  # 64 % to the front
-    # The rear locks first; the front carries 79 % of the weight and makes 74.4 % of the force.
-    (advice,) = sa.advise([_braking("RR", 0.744, 0.79)], setup)
-    assert advice.symptom.key == sa.REAR_LOCKS_FIRST
-    assert advice.symptom.figures["front_load_pct"] == pytest.approx(79.0)
-    assert advice.symptom.figures["front_force_pct"] == pytest.approx(74.4)
-    assert (advice.change.step, advice.change.target) == (5.0, 69.0)
+def test_brakes_whose_wheels_do_not_lock_are_still_sized_against_the_tyres():
+    # 78 % of the braking to the front, and a pedal whose end locks all four wheels.
+    stint = _sized(1.05, 0.30)
+    sizing = size_brakes(stint)
+    found = {symptom.key: symptom for symptom in sa.symptoms(stint)}
+    assert set(found) == {sa.BRAKE_BALANCE_OFF, sa.BRAKES_PAST_GRIP}
+    balance = found[sa.BRAKE_BALANCE_OFF]
+    assert (balance.laps, balance.of) == (3, 3) and not balance.driver
+    assert balance.figures["off_pts"] == pytest.approx(sizing.best_front_pct - sizing.front_now_pct)
+    assert balance.figures["best_g"] == pytest.approx(sizing.best_g)
 
-    # The front locks first and makes more than its share: the same, towards the rear.
-    (back,) = sa.advise([_braking("FR", 0.82, 0.79)], setup)
-    assert back.symptom.key == sa.FRONT_LOCKS_FIRST
-    assert (back.change.direction, back.change.step, back.change.target) == (-1, 3.0, 61.0)
-
-    # Never further in one calibration than the laps driven with it can vouch for.
-    (far,) = sa.advise([_braking("RR", 0.60, 0.79)], setup)
-    assert (far.change.step, far.change.target) == (sa.BRAKE_BALANCE_MAX_STEP, 70.0)
-    # Without the set-up file: which way and how many points.
-    (blind,) = sa.advise([_braking("RR", 0.744, 0.79)], None)
-    assert blind.change.target is None and blind.change.step == 5.0
+    setup = parse_setup(build_setup())  # 64 % to the front, 600 Nm
+    changes = {a.symptom.key: a.change for a in sa.advise(stint, setup)}
+    moved = changes[sa.BRAKE_BALANCE_OFF]
+    assert (moved.parameter, moved.direction) == (sa.BRAKE_BALANCE, 1)
+    assert moved.target == 64.0 + round(balance.figures["off_pts"])
+    less = changes[sa.BRAKES_PAST_GRIP]
+    assert (less.parameter, less.direction) == (sa.BRAKE_STRENGTH, -1)
+    assert less.target == pytest.approx(round(600.0 * sizing.strength_factor / 5.0) * 5.0)
+    assert all(a.step == sa.BASE for a in sa.advise(stint, setup))
 
 
-def test_loads_that_do_not_point_the_way_the_locked_wheels_do_are_not_followed():
+def test_an_axle_that_locks_first_is_moved_to_where_the_tyres_ask():
+    # The rear wheels are seen locked in every lap: the symptom is theirs, the figure the sizing's.
+    stint = _sized(1.05, 0.30)
+    for lap in stint:
+        frame = lap._enriched_cache
+        locked = (frame["wheel_RR_slip_ratio"].abs() >= 0.8).astype(float)
+        steady = np.linspace(0.0, 1.0, len(frame))  # a pedal pressed evenly is no switch
+        lap._enriched_cache = frame.assign(
+            wheel_RR_lockup=locked, wheel_RL_lockup=locked, time_ms=frame["time_ms"] + steady
+        )
+    sizing = size_brakes(stint)
+    found = {symptom.key: symptom for symptom in sa.symptoms(stint)}
+    assert sa.REAR_LOCKS_FIRST in found and sa.BRAKE_BALANCE_OFF not in found
+    rear = found[sa.REAR_LOCKS_FIRST]
+    assert rear.figures["best_front_pct"] == pytest.approx(sizing.best_front_pct)
+    change = sa.change_for(rear, parse_setup(build_setup()))
+    assert (
+        change.step == round(sizing.best_front_pct - sizing.front_now_pct) > sa.BRAKE_BALANCE_STEP
+    )
+
+
+def test_brakes_that_run_out_before_the_tyres_ask_for_more_strength():
+    figures = {"strength_factor": 1.24, "gain_pct": 30.0, "full_pedal_g": 0.9, "best_g": 1.18}
+    short = sa.Symptom(sa.BRAKES_SHORT_OF_GRIP, 5, 5, 1.0, figures)
+    change = sa.change_for(short, parse_setup(build_setup()))
+    assert (change.parameter, change.direction, change.target) == (sa.BRAKE_STRENGTH, 1, 745.0)
+    assert change.step == pytest.approx(0.24)
+    # Without the set-up file: which way and how far.
+    assert sa.change_for(short, None).target is None
+    # A sizing is followed only so far in one go.
+    far = sa.Symptom(sa.BRAKES_SHORT_OF_GRIP, 5, 5, 1.0, {"strength_factor": 2.4})
+    assert sa.change_for(far, parse_setup(build_setup())).target == 900.0
+
+
+def test_a_sizing_that_points_the_other_way_from_the_locked_wheels_is_not_followed():
     setup = parse_setup(build_setup())
-    # The rear locks first, but in a straight line the front already makes more than its
-    # share: the lock is not a matter of how the force is split. A step, as without loads.
-    (advice,) = sa.advise([_braking("RR", 0.82, 0.79)], setup)
-    assert (advice.change.step, advice.change.target) == (sa.BRAKE_BALANCE_STEP, 66.0)
-    # Braking that is all in a corner says nothing of the split.
-    cornering = _braking("RR", 0.744, 0.79, accel_lat_mps2=np.full(N, 0.6 * G))
-    (turning,) = sa.advise([cornering], setup)
-    assert "front_load_pct" not in turning.symptom.figures and turning.change.step == 2.0
-    # And so does a lap with too little hard braking to read.
-    brief = _braking("RR", 0.744, 0.79)
-    slowing = np.zeros(N)
-    slowing[100:105] = -1.0 * G
-    brief._enriched_cache = brief._enriched_cache.assign(accel_long_mps2=slowing)
-    (short,) = sa.advise([brief], setup)
-    assert "front_load_pct" not in short.symptom.figures
+    # The rear locks first, yet the sizing would move the balance to the rear: a step forward.
+    rear = sa.Symptom(sa.REAR_LOCKS_FIRST, 3, 3, 1.0, {"off_pts": -4.0})
+    assert sa.change_for(rear, setup).target == 64.0 + sa.BRAKE_BALANCE_STEP
+    front = sa.Symptom(sa.FRONT_LOCKS_FIRST, 3, 3, 1.0, {"off_pts": -4.0})
+    assert sa.change_for(front, setup).target == 60.0
+    # Never past what the garage holds.
+    far = sa.Symptom(sa.BRAKE_BALANCE_OFF, 3, 3, 1.0, {"off_pts": 40.0})
+    assert sa.change_for(far, setup).target == 64.0 + sa.BRAKE_BALANCE_MAX_STEP
 
 
-# ---------------------------------------------------------------------------
-# Brakes that run out before the tyres do
-# ---------------------------------------------------------------------------
-
-
-def _full_pedal(front: float, rear: float, **more) -> LapTelemetry:
-    """A lap with 10 s of pedal at its end in a straight line: each axle brakes with
-    ``front`` / ``rear`` of its load, and in a corner the tyres show a grip of 1.1."""
-    brake = np.zeros(N)
-    brake[100:200] = 1.0
-    cornering = _on((400, 600))
-    channels: dict[str, np.ndarray] = {
-        "brake": brake,
-        "accel_lat_mps2": cornering * 1.1 * G,
-        "accel_long_mps2": -_on((100, 200)) * G,
-    }
-    for wheel, share in (("FL", front), ("FR", front), ("RL", rear), ("RR", rear)):
-        channels[f"wheel_{wheel}_vertical_load_n"] = np.full(N, 3000.0)
-        channels[f"wheel_{wheel}_tyre_long_force_n"] = -_on((100, 200)) * 3000.0 * share
-        channels[f"wheel_{wheel}_tyre_lat_force_n"] = cornering * 3000.0 * 1.1
-        channels[f"wheel_{wheel}_lockup"] = np.zeros(N)
-    return _lap(**{**channels, **more})
-
-
-def test_a_pedal_at_its_end_with_tyres_short_of_their_grip_asks_for_more_brake_force():
-    setup = parse_setup(build_setup())  # 600 Nm
-    (advice,) = sa.advise([_full_pedal(0.88, 0.80)], setup)
-    assert advice.symptom.key == sa.BRAKES_SHORT_OF_GRIP and not advice.symptom.driver
-    figures = advice.symptom.figures
-    assert figures["full_pedal_s"] == pytest.approx(10.0)
-    assert figures["full_pedal_pct"] == pytest.approx(100.0)
-    assert figures["front_used_pct"] == pytest.approx(80.0, abs=0.5)  # 0.88 of 1.1
-    assert figures["rear_used_pct"] == pytest.approx(72.7, abs=0.5)
-    assert advice.step == sa.BASE
-    change = advice.change
-    assert (change.parameter, change.direction) == (sa.BRAKE_STRENGTH, 1)
-    # Up to 95 % of the grip would be 19 % more: the most in one calibration is 15 %.
-    assert change.step == pytest.approx(sa.BRAKE_STRENGTH_MAX_RISE)
-    assert change.target == pytest.approx(690.0)
-    # Nearer the grip, by what is left of it.
-    (near,) = sa.advise([_full_pedal(0.97, 0.80)], setup)  # 88 % used
-    assert near.change.target == pytest.approx(round(600.0 * 0.95 / (0.97 / 1.1) / 5.0) * 5.0)
-    (blind,) = sa.advise([_full_pedal(0.88, 0.80)], None)
-    assert blind.change.target is None and blind.change.direction == 1
-
-
-def test_brakes_are_not_short_when_an_axle_is_at_its_grip_or_the_pedal_never_at_its_end():
-    # Tyres at their grip already.
-    assert sa.advise([_full_pedal(1.02, 0.80)]) == []
-    # An axle that locks with the pedal at its end is the balance, not the strength.
-    locking = _full_pedal(0.88, 0.80, wheel_RR_lockup=_on((120, 190)))
-    # (Here the pedal is a switch, so the lock is read as the driver's.)
-    assert [a.symptom.key for a in sa.advise([locking])] == [sa.HARSH_BRAKING]
-    # A pedal that never reaches its end says nothing of the strength.
-    part = _full_pedal(0.88, 0.80)
-    pedal = np.zeros(N)
-    pedal[100:200] = 0.8
-    part._enriched_cache = part._enriched_cache.assign(brake=pedal)
-    assert sa.advise([part]) == []
-    # Nor does one that is at its end only in the corners.
-    turning = _full_pedal(0.88, 0.80, accel_lat_mps2=np.full(N, 0.6 * G))
-    assert sa.advise([turning]) == []
-    # Without the forces of the wheels there is nothing to read it from.
-    bare = _lap(brake=_on((100, 200)), accel_lat_mps2=np.zeros(N))
-    assert sa.advise([bare]) == []
+def test_a_pedal_used_as_a_switch_gets_the_strength_the_tyres_ask_for():
+    setup = parse_setup(build_setup())
+    harsh = sa.Symptom(sa.HARSH_BRAKING, 3, 3, 1.0, {"strength_factor": 0.72}, True)
+    assert sa.change_for(harsh, setup).target == pytest.approx(430.0)
+    # Laps that do not size the brakes: the step of always.
+    plain = sa.Symptom(sa.HARSH_BRAKING, 3, 3, 1.0, {}, True)
+    assert sa.change_for(plain, setup).target == 510.0

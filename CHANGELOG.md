@@ -107,22 +107,30 @@ Found and measured in the first sessions against a running LFS (0.8D).
   spaced like those of the file given: they were driven with another
   set-up. `setup_advice.calibrate` is the reading by calibration, and
   `gearing.same_gearbox` the check of the gears.
-- **The brake balance is read from the loads.** When an axle locks
-  first, how far the balance moves is no longer a fixed step: braking
-  hard in a straight line, both axles reach their grip together when
-  each makes the share of the braking force that it carries of the
-  weight, and LFS reports both (the load and the tyre force of every
-  wheel). The balance moves until they meet, six points at most in one
-  calibration, and the entry says the two figures. The fixed step of two
-  points remains for laps that do not say: no wheel data, too little
-  hard braking in a straight line, or loads that do not point the way
-  the locked wheels do.
-- **Brakes that run out before the tyres do.** A new reading of the
-  laps: the pedal held at its end in a straight line, no wheel locked,
-  and the tyres short of the grip they showed elsewhere in the lap (the
-  highest force over load of each axle). The brake strength is then
-  raised by what the tyres have left, fifteen per cent at most in one
-  calibration.
+- **The brakes are sized against the tyres of LFS.** New module
+  `telemetry.braking`. From the braking in a straight line it draws the
+  curve of the tyres of each axle as LFS reports it (braking force over
+  load by slip ratio): where it peaks, how much it is there, what a
+  locked wheel gives; and it says where each axle works on its curve,
+  hard in a straight line and on the way into the corner, and what a
+  braking tyre still gives sideways. Three things measured in the laps
+  turned out to be straight lines in LFS: the load that moves forward
+  with the deceleration, the force each brake makes for the pedal, and
+  how the two add up to the brake strength and split by the brake
+  balance of the set-up. With them and the two peaks, `size_brakes`
+  gives the deceleration with the pedal at its end (within 1.5 % of the
+  measured one in four runs of an XFG at Blackwood) and the brake balance
+  and strength that put each axle at its peak there, the rear one a
+  little under so that the front gets there first. The Set-up tab
+  proposes them in its first calibration, in place of fixed steps, and
+  says the deceleration the car has and the one its tyres would give.
+  In that car, four runs with different brakes all pointed to the same
+  sizing: about 84 % to the front and 735 Nm, against the 72 % and
+  604 Nm of the set-up they started from, for about 30 % more
+  deceleration with the pedal at its end. The LFS AI does not show it in
+  its lap time: it brakes five metres earlier when the balance moves
+  forward and never takes the pedal to its end, so that figure is the
+  car's, not a lap time.
 - **A test bench for the set-up work** (`tools/test_bench.py`, a
   developer's tool, not part of the application). The LFS AI, always at
   its highest level, is the test driver: `sweep` measures what one value
