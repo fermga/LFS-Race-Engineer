@@ -924,8 +924,8 @@ Both choices are remembered. What the page shows:
 | Part of the page | What it shows |
 | --- | --- |
 | The top line | The track, the kind of session, the lap of the race with a bar of how much of it is done, the fastest lap and who holds it, and the flag of the track: clear, yellow (with the name of the car that is slow or stopped where it is a danger) or chequered once the race is won. |
-| Positions | The classification. In a race, by position, with the gap to the leader and to the car in front, the last and the best lap and the pit stops; in practice and qualifying, by best lap. For a few seconds a green arrow marks a car that has gained a place and a red one a car that has lost it. A last lap in green was that car's best; in purple, the best of the session. A small flag after a name is the flag that car is being shown, or the chequered one if it has finished. |
-| Observed driver | You: your place, the cars in front and behind with the gap to each, the lap in progress against your best, your last and best lap, and the fuel left as a percentage and in laps. |
+| Positions | The classification. In a race, by position, with the gap to the leader and to the car in front, the last and the best lap and the pit stops; in practice and qualifying, by best lap. For a few seconds a green arrow marks a car that has gained a place and a red one a car that has lost it. A last lap in green was that car's best; in purple, the best of the session. On a wide screen each car also has, after its last lap, the time of each sector of that lap (S1, S2, S3…), with the same colours: green for that car's best time in the sector, purple for the best anybody has done in it. A small flag after a name is the flag that car is being shown, or the chequered one if it has finished. |
+| Observed driver | You: your place and, as you drive, the gear you are in, your speed, the revs of the engine and how far the throttle and the brake are pressed, as two bars. Then the cars in front and behind with the gap to each and, in a race, what that gap changed over your last lap: a negative figure means the two of you are closer, and it is green when that is good news for you and red when it is not. Then the fuel left as a percentage and in laps, the time of the lap in progress and how it compares with your best, your last and best lap, and the sectors of your last lap, coloured as in the table. |
 | Track | The track with every car on it, numbered by position. Yours is orange, a car in the pits is grey, and the holder of the fastest lap has a purple ring. A car that is shown the blue flag turns blue and carries a small blue flag; a car a yellow flag is out for has a yellow ring round it and a yellow flag. |
 
 Good to know:
@@ -939,6 +939,14 @@ Good to know:
   free one and shows it in the address.
 - When the capture stops, the page keeps the last picture and says it
   is waiting; when Studio is closed, it says there is no signal.
+- The sectors are the ones LFS times: a track with two split lines has
+  three. A lap for which LFS did not give every split shows none, and a
+  track without split lines has no sector columns. On a phone, and on a
+  window too narrow for them, the table leaves them out: yours are
+  always in your panel.
+- What a gap changed over a lap is read each time you cross the line,
+  so it needs two laps of the race against the same car before it
+  shows, and it starts again when that car is another one.
 
 ## 13. The other panels
 

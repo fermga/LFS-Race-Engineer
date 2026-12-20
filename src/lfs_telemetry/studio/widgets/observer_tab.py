@@ -26,7 +26,7 @@ from PySide6.QtWidgets import QCheckBox, QLabel, QPushButton, QVBoxLayout, QWidg
 from ...app.observer_server import DEFAULT_PORT, ObserverServer, lan_addresses
 from ...lfs_paths import settings as app_settings
 from ...lfs_paths import settings_bool
-from ...telemetry.observer_feed import PlaceWatch, observer_state, track_outline
+from ...telemetry.observer_feed import GapWatch, PlaceWatch, observer_state, track_outline
 from ..i18n import current_language, tr
 from ..signals import SignalBus
 from ..theme import LED_IDLE_COLOR, LED_OK_COLOR, SECONDARY_TEXT_COLOR, STATUS_ERROR_COLOR
@@ -54,6 +54,7 @@ def page_strings() -> dict[str, str]:
         "h_diff": tr("Diff."),
         "h_last": tr("Last"),
         "h_best": tr("Best"),
+        "h_sector": tr("S{n}"),
         "h_pit": tr("Pits"),
         "in_pit": tr("in the pits"),
         "lap_down": tr("lap"),
@@ -71,8 +72,15 @@ def page_strings() -> dict[str, str]:
         "no_signal": tr("No signal from the application"),
         "me_ahead": tr("Ahead"),
         "me_behind": tr("Behind"),
+        "me_trend": tr("{change} s a lap"),
+        "me_gear": tr("Gear"),
+        "me_speed": tr("Speed"),
+        "me_revs": tr("Revs"),
+        "me_throttle": tr("Throttle"),
+        "me_brake": tr("Brake"),
         "me_delta": tr("This lap"),
         "me_delta_sub": tr("against the best"),
+        "me_sectors": tr("Sectors of the last lap"),
         "me_fuel": tr("Fuel"),
         "me_pit": tr("IN THE PITS"),
         "me_blue": tr("BLUE FLAG"),
@@ -94,6 +102,7 @@ class ObserverTab(QWidget):
         self._source = shared_live_source(runner)
         self._server = ObserverServer()
         self._places = PlaceWatch()
+        self._gaps = GapWatch()
         self._track: str | None = None
         self._last_state: dict[str, Any] | None = None
 
@@ -236,7 +245,7 @@ class ObserverTab(QWidget):
         if not self._server.is_running() or not isinstance(snap, dict) or not snap:
             return
         try:
-            state = observer_state(snap, self._places.update(snap))
+            state = observer_state(snap, self._places.update(snap), self._gaps.update(snap))
             track = snap.get("track")
             if track != self._track:
                 self._track = str(track) if track else None

@@ -40,7 +40,7 @@ from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
 from lfs_telemetry.studio.widgets.live_tab import _MODULES
 from lfs_telemetry.studio.widgets.race_dashboard_dock import RaceDashboardDock
 from lfs_telemetry.telemetry.live_publisher import build_snapshot
-from lfs_telemetry.telemetry.observer_feed import PlaceWatch, observer_state
+from lfs_telemetry.telemetry.observer_feed import GapWatch, PlaceWatch, observer_state
 from lfs_telemetry.telemetry.protocol.insim import RaceContext
 from lfs_telemetry.telemetry.protocol.packets import CompCar, InSimMCI
 from tests.studio._live_fixtures import (
@@ -61,9 +61,12 @@ READERS: dict[str, tuple[str, ...]] = {
     # The clock of the capture: how long ago a car gained or lost a place.
     "ts": (OBSERVER,),
     # --- observed car, from OutGauge / OutSim -----------------------------
-    "view_gear": ("gear", DASHBOARD),
-    "view_rpm": ("rpm",),
-    "view_speed_kmh": ("speed", "pit_limiter", "grip", DASHBOARD),
+    "view_gear": ("gear", DASHBOARD, OBSERVER),
+    "view_rpm": ("rpm", OBSERVER),
+    "view_speed_kmh": ("speed", "pit_limiter", "grip", DASHBOARD, OBSERVER),
+    # (the pedals, for the page of the observer: how the car is being driven)
+    "view_throttle": (OBSERVER,),
+    "view_brake": (OBSERVER,),
     "view_fuel_pct": ("fuel_pct", DASHBOARD, OBSERVER),
     "fuel_laps_remaining": ("fuel_laps", DASHBOARD, OBSERVER),
     "fuel_margin_laps": ("fuel_laps", DASHBOARD),
@@ -86,7 +89,7 @@ READERS: dict[str, tuple[str, ...]] = {
     "tyres[].spin": ("grip",),
     "tyres[].slide": ("grip",),
     # --- timing -------------------------------------------------------------
-    "current_lap_ms": ("session_info", DASHBOARD),
+    "current_lap_ms": ("session_info", DASHBOARD, OBSERVER),
     "last_lap_ms": ("session_info", DASHBOARD),
     "best_lap_ms": ("session_info", DASHBOARD),
     "delta_vs_best_ms": ("delta", "session_info", DASHBOARD, OBSERVER),
@@ -102,6 +105,7 @@ READERS: dict[str, tuple[str, ...]] = {
     "weather": (DASHBOARD,),
     "session_mode": ("session_info", DASHBOARD, OBSERVER),
     "race_laps_total": (OBSERVER,),
+    "num_sectors": (OBSERVER,),
     "armed": (DASHBOARD,),
     "samples": (DASHBOARD,),
     "view_position": ("session_info", DASHBOARD),
@@ -149,6 +153,9 @@ READERS: dict[str, tuple[str, ...]] = {
     "standings[].blue_flag": (OBSERVER,),
     "standings[].yellow_flag": (OBSERVER,),
     "standings[].finished": (OBSERVER,),
+    # (the sectors of the car's last lap, and which of them are a best)
+    "standings[].sectors_ms": (OBSERVER,),
+    "standings[].sector_marks": (OBSERVER,),
     # --- radar --------------------------------------------------------------
     "cars": ("radar",),
     "cars[].plid": ("radar",),
@@ -176,10 +183,10 @@ RETIRED: frozenset[str] = frozenset(
         "view_plid",
         "view_lap",  # completed laps; the views show the lap of the car's own row
         "view_speed_ms",
-        "view_throttle",  # only the pedal windows read them, and no view offered those (RED-03)
+        # Only the pedal windows read them, and no view offered those (RED-03).
+        # (The throttle and the brake are published again: the page of the
+        # observer shows them.)
         "view_clutch",
-        # The grip panel told a lock-up by the pedal; it now goes by the tyre alone.
-        "view_brake",
         "view_handbrake",
         "view_max_slip",
         "view_max_slip_ratio",
@@ -234,7 +241,11 @@ def _variants() -> list[dict]:
 
     pits = real_snapshot()
     pits["standings"][5].update(laps_down=1, in_pit=True, pit_stops=2)
-    return [race, qualifying, close, pits]
+
+    sectors = real_snapshot(num_sectors=3)  # a track with two split lines
+    for row in sectors["standings"]:
+        row.update(sectors_ms=[33_100, 34_050, 34_109], sector_marks=[0, 1, 2])
+    return [race, qualifying, close, pits, sectors]
 
 
 def _reads(make) -> set[str]:
@@ -261,7 +272,7 @@ def _observer_reads() -> set[str]:
     log: set[str] = set()
     for snap in _variants():
         spy = SpyDict(snap, log)
-        observer_state(spy, PlaceWatch().update(spy))
+        observer_state(spy, PlaceWatch().update(spy), GapWatch().update(spy))
     return log
 
 
@@ -367,6 +378,8 @@ def _produced_snapshot() -> dict:
         last_sample_rpm=4129.0,
         last_sample_gear=2,
         last_sample_fuel_pct=47.29,
+        last_sample_throttle=0.0,
+        last_sample_brake=0.0,
         last_sample_accel_lat_ms2=-0.196,
         last_sample_accel_lon_ms2=0.799,
         last_sample_tyres=real_snapshot()["tyres"],

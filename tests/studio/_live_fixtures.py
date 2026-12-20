@@ -157,8 +157,9 @@ _REAL: dict[str, Any] = {
     "race_in_progress": 1,
     "session_mode": "race",
     # Published since that capture. How many laps that race was over is not
-    # in what it left behind.
+    # in what it left behind, and neither are the split times of its laps.
     "race_laps_total": None,
+    "num_sectors": None,
     "traffic": {
         "ahead_plid": 11,
         "ahead_pos": 10,
@@ -193,13 +194,16 @@ _REAL: dict[str, Any] = {
             "in_pit": False,
             "pit_stops": 0,
             # Published since that capture: where the car is (the capture had
-            # it in ``cars_world``), the flags it is shown and whether it has
-            # finished. Nobody had a flag out and nobody had finished.
+            # it in ``cars_world``), the flags it is shown, whether it has
+            # finished and the sectors of its last lap. Nobody had a flag out
+            # and nobody had finished; the split times were not kept.
             "x": round(_WORLD_XY[plid][0], 1),
             "y": round(_WORLD_XY[plid][1], 1),
             "blue_flag": False,
             "yellow_flag": False,
             "finished": False,
+            "sectors_ms": None,
+            "sector_marks": None,
         }
         for pos, plid, name, lap, last_ms, best_ms, kmh, gap_m, gap_s, int_m, int_s in _STANDINGS
     ],

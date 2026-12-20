@@ -23,8 +23,10 @@ from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.widgets import observer_tab
+from lfs_telemetry.studio.widgets._format import format_gear
 from lfs_telemetry.studio.widgets.observer_tab import KEY_LAN, KEY_SERVE, ObserverTab, page_strings
-from tests.studio._live_fixtures import dispose, real_snapshot
+from lfs_telemetry.telemetry.observer_feed import observer_state
+from tests.studio._live_fixtures import VIEW_PLID, dispose, real_snapshot
 
 
 @pytest.fixture(scope="module")
@@ -124,9 +126,64 @@ def test_the_page_follows_the_live_snapshot(tab):
     assert state["live"] is True
     assert state["session"]["track"] == "BL1" and state["session"]["cars"] == 11
     assert [row["name"] for row in state["rows"]][:2] == ["AI 1", "AI 6"]
-    assert state["rows"][state["me"]["row"]]["name"] == "unnamed"
+    me = state["me"]
+    assert state["rows"][me["row"]]["name"] == "unnamed"
+    # How the observed car is being driven: coasting in first gear at 27 km/h,
+    # 23.3 s into its lap, 2.7 s slower than its best.
+    assert (me["speed_kmh"], me["gear"], me["rpm"]) == (27.3, "1", 4129.0)
+    assert (me["throttle_pct"], me["brake_pct"]) == (0, 0)
+    assert (me["lap_ms"], me["delta_ms"]) == (23_298, 2749)
+    assert me["ahead"]["name"] == "AI 10" and me["ahead"]["trend_s"] is None
     outline = fetch(tab, "/track.json")
     assert outline["track"] == "BL1" and len(outline["xy"]) > 100
+
+
+def _lap_of_the_observed_car(lap: int, gap_ahead_s: float, ts: float) -> dict:
+    """The real snapshot with the observed car on ``lap``, that far behind the car in front."""
+    snap = real_snapshot(ts=ts)
+    mine = next(row for row in snap["standings"] if row["plid"] == VIEW_PLID)
+    mine.update(lap=lap, interval_s=gap_ahead_s)
+    return snap
+
+
+def test_the_page_says_whether_the_car_in_front_comes_closer(tab):
+    tab._serve.setChecked(True)
+    source = tab._source
+    source.feed(_lap_of_the_observed_car(3, 2.04, 100.0))
+    source.feed(_lap_of_the_observed_car(4, 2.04, 190.0))  # over the line: the first reading
+    assert fetch(tab, "/state.json")["me"]["ahead"]["trend_s"] is None
+    source.feed(_lap_of_the_observed_car(5, 1.54, 280.0))  # and a lap later
+    ahead = fetch(tab, "/state.json")["me"]["ahead"]
+    assert (ahead["name"], ahead["gap_s"], ahead["trend_s"]) == ("AI 10", 1.54, -0.5)
+    # Along the lap the gap moves; what it changed over the last lap stays.
+    source.feed(_lap_of_the_observed_car(5, 1.1, 300.0))
+    assert fetch(tab, "/state.json")["me"]["ahead"]["trend_s"] == -0.5
+
+
+def test_the_sectors_of_each_car_reach_the_page(tab):
+    tab._serve.setChecked(True)
+    snap = real_snapshot(num_sectors=3)
+    for row in snap["standings"]:
+        row.update(sectors_ms=[33_100, 34_050, 34_109], sector_marks=[0, 1, 2])
+    tab._source.feed(snap)
+    state = fetch(tab, "/state.json")
+    assert state["session"]["sectors"] == 3
+    assert all(
+        row["sectors"]
+        == [{"ms": 33_100, "mark": 0}, {"ms": 34_050, "mark": 1}, {"ms": 34_109, "mark": 2}]
+        for row in state["rows"]
+    )
+    # The capture this snapshot comes from kept no split times: no sectors to show.
+    tab._source.feed(real_snapshot(ts=428_900.0))
+    state = fetch(tab, "/state.json")
+    assert state["session"]["sectors"] == 0
+    assert all(row["sectors"] is None for row in state["rows"])
+
+
+@pytest.mark.parametrize("raw", [None, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8])
+def test_the_page_says_the_gear_as_the_rest_of_the_application_does(raw):
+    said = observer_state(real_snapshot(view_gear=raw))["me"]["gear"]
+    assert (said or "?") == format_gear(raw, "?")
 
 
 def test_a_place_gained_is_marked_on_the_page(tab):

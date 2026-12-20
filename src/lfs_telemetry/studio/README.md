@@ -299,8 +299,10 @@ The Observer tab serves the session as a web page to somebody who
 watches. Three pieces, none of which knows Qt but the tab:
 
 - `lfs_telemetry.telemetry.observer_feed` makes the picture from a snapshot
-  (`observer_state`) and remembers who has just gained or lost a place
-  (`PlaceWatch`);
+  (`observer_state`) and remembers what one snapshot cannot say: who has
+  just gained or lost a place (`PlaceWatch`), and what the gap to the car
+  in front of the observed one and to the car behind changed over its
+  last lap (`GapWatch`, read each time it crosses the line);
 - `lfs_telemetry.app.observer_server` (`ObserverServer`) is a
   standard-library HTTP server in a thread of its own. It gives out the page and three JSON
   documents it is handed (`set_state`, `set_track`, `set_strings`),
@@ -308,7 +310,7 @@ watches. Three pieces, none of which knows Qt but the tab:
   path and serves no file. It listens on 127.0.0.1, and on the local
   network only when asked to;
 - `lfs_telemetry.app.observer_page` is the page, one HTML string with
-  no outside resource. It asks for `state.json` twice a second and draws it; every
+  no outside resource. It asks for `state.json` four times a second and draws it; every
   name of a driver is escaped before it becomes HTML.
 
 `widgets/observer_tab.py` owns the server: it starts and stops it as its
@@ -318,6 +320,12 @@ address. The texts of the page are `tr()` texts of the tab
 (`page_strings`), so the page speaks the language of the application. A
 key the page reads from the snapshot has a line in `READERS` of the
 contract test, under `observer`.
+
+The sectors of each car's last lap are worked out where the laps are,
+in the capture: `telemetry.live_publisher.SectorBook` reads every lap
+once, keeps the best time of each sector for each car and marks the
+sectors of the last lap in the standings (`sectors_ms`, `sector_marks`:
+2 the best of the session, 1 the best of that car, 0 neither).
 
 ## 6. Threads
 

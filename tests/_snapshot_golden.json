@@ -15,6 +15,7 @@
    "total": null
   },
   "last_lap_ms": null,
+  "num_sectors": null,
   "predicted_lap_ms": 60123,
   "race_laps_total": null,
   "samples": 1234,
@@ -61,12 +62,14 @@
   ],
   "view_accel_lat_ms2": 7.123,
   "view_accel_lon_ms2": -2.5,
+  "view_brake": 0.0,
   "view_fuel_pct": 43.22,
   "view_gear": 4,
   "view_pit_limiter": false,
   "view_position": null,
   "view_rpm": 6543.0,
   "view_speed_kmh": 173.2,
+  "view_throttle": 0.835,
   "weather": null
  },
  "practice_no_table": {
@@ -118,6 +121,7 @@
    "total": 60650
   },
   "last_lap_ms": 60500,
+  "num_sectors": 3,
   "predicted_lap_ms": null,
   "race_laps_total": null,
   "samples": 0,
@@ -141,6 +145,16 @@
     "pit_stops": 0,
     "plid": 3,
     "pos": 1,
+    "sector_marks": [
+     2,
+     1,
+     0
+    ],
+    "sectors_ms": [
+     19800,
+     20200,
+     20100
+    ],
     "view": false,
     "x": 12.0,
     "y": 40.0,
@@ -162,6 +176,16 @@
     "pit_stops": 1,
     "plid": 2,
     "pos": 2,
+    "sector_marks": [
+     0,
+     2,
+     0
+    ],
+    "sectors_ms": [
+     20100,
+     20100,
+     20300
+    ],
     "view": true,
     "x": 0.0,
     "y": 0.0,
@@ -183,6 +207,8 @@
     "pit_stops": 1,
     "plid": 1,
     "pos": 3,
+    "sector_marks": null,
+    "sectors_ms": null,
     "view": false,
     "x": -30.0,
     "y": 5.0,
@@ -204,6 +230,8 @@
     "pit_stops": 0,
     "plid": 4,
     "pos": 0,
+    "sector_marks": null,
+    "sectors_ms": null,
     "view": false,
     "x": 300.0,
     "y": 300.0,
@@ -228,12 +256,14 @@
   "tyres": [],
   "view_accel_lat_ms2": null,
   "view_accel_lon_ms2": null,
+  "view_brake": null,
   "view_fuel_pct": null,
   "view_gear": null,
   "view_pit_limiter": null,
   "view_position": 2,
   "view_rpm": null,
   "view_speed_kmh": null,
+  "view_throttle": null,
   "weather": 1
  },
  "qualifying": {
@@ -285,6 +315,7 @@
    "total": 60650
   },
   "last_lap_ms": 60500,
+  "num_sectors": 3,
   "predicted_lap_ms": 60123,
   "race_laps_total": null,
   "samples": 1234,
@@ -308,6 +339,16 @@
     "pit_stops": 0,
     "plid": 3,
     "pos": 1,
+    "sector_marks": [
+     2,
+     1,
+     0
+    ],
+    "sectors_ms": [
+     19800,
+     20200,
+     20100
+    ],
     "view": false,
     "x": 12.0,
     "y": 40.0,
@@ -329,6 +370,16 @@
     "pit_stops": 1,
     "plid": 2,
     "pos": 2,
+    "sector_marks": [
+     0,
+     2,
+     0
+    ],
+    "sectors_ms": [
+     20100,
+     20100,
+     20300
+    ],
     "view": true,
     "x": 0.0,
     "y": 0.0,
@@ -350,6 +401,8 @@
     "pit_stops": 1,
     "plid": 1,
     "pos": 3,
+    "sector_marks": null,
+    "sectors_ms": null,
     "view": false,
     "x": -30.0,
     "y": 5.0,
@@ -371,6 +424,8 @@
     "pit_stops": 0,
     "plid": 4,
     "pos": 0,
+    "sector_marks": null,
+    "sectors_ms": null,
     "view": false,
     "x": 300.0,
     "y": 300.0,
@@ -428,12 +483,14 @@
   ],
   "view_accel_lat_ms2": 7.123,
   "view_accel_lon_ms2": -2.5,
+  "view_brake": 0.0,
   "view_fuel_pct": 43.22,
   "view_gear": 4,
   "view_pit_limiter": false,
   "view_position": 2,
   "view_rpm": 6543.0,
   "view_speed_kmh": 173.2,
+  "view_throttle": 0.835,
   "weather": 1
  },
  "race": {
@@ -485,6 +542,7 @@
    "total": 60650
   },
   "last_lap_ms": 60500,
+  "num_sectors": 3,
   "predicted_lap_ms": 60123,
   "race_laps_total": null,
   "samples": 1234,
@@ -508,6 +566,16 @@
     "pit_stops": 0,
     "plid": 3,
     "pos": 1,
+    "sector_marks": [
+     2,
+     1,
+     0
+    ],
+    "sectors_ms": [
+     19800,
+     20200,
+     20100
+    ],
     "view": false,
     "x": 12.0,
     "y": 40.0,
@@ -529,6 +597,16 @@
     "pit_stops": 1,
     "plid": 2,
     "pos": 2,
+    "sector_marks": [
+     0,
+     2,
+     0
+    ],
+    "sectors_ms": [
+     20100,
+     20100,
+     20300
+    ],
     "view": true,
     "x": 0.0,
     "y": 0.0,
@@ -550,6 +628,8 @@
     "pit_stops": 1,
     "plid": 1,
     "pos": 3,
+    "sector_marks": null,
+    "sectors_ms": null,
     "view": false,
     "x": -30.0,
     "y": 5.0,
@@ -571,6 +651,8 @@
     "pit_stops": 0,
     "plid": 4,
     "pos": 0,
+    "sector_marks": null,
+    "sectors_ms": null,
     "view": false,
     "x": 300.0,
     "y": 300.0,
@@ -628,12 +710,14 @@
   ],
   "view_accel_lat_ms2": 7.123,
   "view_accel_lon_ms2": -2.5,
+  "view_brake": 0.0,
   "view_fuel_pct": 43.22,
   "view_gear": 4,
   "view_pit_limiter": false,
   "view_position": 2,
   "view_rpm": 6543.0,
   "view_speed_kmh": 173.2,
+  "view_throttle": 0.835,
   "weather": 1
  }
 }

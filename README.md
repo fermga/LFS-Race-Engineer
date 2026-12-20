@@ -78,7 +78,7 @@ can move, float or hide.
 | Sectors | Sector times of the selected laps and the theoretical best (the sum of the best sectors). Sectors are the splits LFS reported, or three equal parts without them. |
 | Stint | Lap by lap: lap time, fuel, tyre temperature, peak wheel load, friction use, grip index and damper work, with a summary of the stint. |
 | Overlay | Fifteen small windows that stay on top of the game: radar, G-meter, delta to your best lap, speed delta, session info with standings, grip per wheel, gaps, gear, revs, speed, fuel, flags, pit limiter. The same windows can be mirrored into a VR headset through SteamVR. |
-| Observer | A web page for somebody who follows the session beside you, on a phone or another computer of your network: the classification with places gained and lost, every car on the map of the track, the flags, the fastest lap and how you are doing. It only shows; nothing is served until you ask for it. |
+| Observer | A web page for somebody who follows the session beside you, on a phone or another computer of your network: the classification with places gained and lost and the sectors of each car's last lap, every car on the map of the track, the flags, the fastest lap and how you are doing: gear, speed, revs and pedals as you drive, whether the cars next to you are coming closer, your laps and your fuel. It only shows; nothing is served until you ask for it. |
 
 | Panel | What it shows |
 | --- | --- |

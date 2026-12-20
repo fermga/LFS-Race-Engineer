@@ -982,8 +982,8 @@ Las dos elecciones se recuerdan. Lo que muestra la página:
 | Parte de la página | Qué muestra |
 | --- | --- |
 | La línea de arriba | El circuito, el tipo de sesión, la vuelta de la carrera con una barra de cuánto va hecho, la vuelta rápida y de quién es, y la bandera de la pista: libre, amarilla (con el nombre del coche que va lento o está parado donde es un peligro) o a cuadros cuando la carrera ya tiene ganador. |
-| Posiciones | La clasificación. En carrera, por posición, con la diferencia con el líder y con el coche de delante, la última vuelta, la mejor y las paradas en boxes; en práctica y clasificación, por mejor vuelta. Durante unos segundos una flecha verde marca al coche que ha ganado una plaza y una roja al que la ha perdido. Una última vuelta en verde fue la mejor de ese coche; en morado, la mejor de la sesión. Una banderita tras un nombre es la bandera que se le está mostrando a ese coche, o la de cuadros si ya ha terminado. |
-| Piloto observado | Tú: tu puesto, los coches de delante y de detrás con la diferencia con cada uno, la vuelta en curso frente a tu mejor vuelta, tu última vuelta y la mejor, y el combustible que queda en porcentaje y en vueltas. |
+| Posiciones | La clasificación. En carrera, por posición, con la diferencia con el líder y con el coche de delante, la última vuelta, la mejor y las paradas en boxes; en práctica y clasificación, por mejor vuelta. Durante unos segundos una flecha verde marca al coche que ha ganado una plaza y una roja al que la ha perdido. Una última vuelta en verde fue la mejor de ese coche; en morado, la mejor de la sesión. En una pantalla ancha cada coche tiene además, tras su última vuelta, el tiempo de cada sector de esa vuelta (S1, S2, S3…), con los mismos colores: verde para el mejor tiempo de ese coche en el sector, morado para el mejor que ha hecho nadie en él. Una banderita tras un nombre es la bandera que se le está mostrando a ese coche, o la de cuadros si ya ha terminado. |
+| Piloto observado | Tú: tu puesto y, mientras conduces, la marcha que llevas, tu velocidad, el régimen del motor y cuánto pisas el acelerador y el freno, en dos barras. Después, los coches de delante y de detrás con la diferencia con cada uno y, en carrera, lo que esa diferencia ha cambiado en tu última vuelta: una cifra negativa significa que estáis más cerca, y va en verde cuando eso es buena noticia para ti y en rojo cuando no lo es. Después, el combustible que queda en porcentaje y en vueltas, el tiempo de la vuelta en curso y cómo va frente a tu mejor vuelta, tu última vuelta y la mejor, y los sectores de tu última vuelta, con los colores de la tabla. |
 | Circuito | El circuito con todos los coches, numerados por posición. El tuyo es naranja, un coche en boxes es gris y el dueño de la vuelta rápida lleva un aro morado. Un coche al que se le muestra bandera azul se pone azul y lleva una banderita azul; un coche por el que hay bandera amarilla lleva un aro amarillo alrededor y una banderita amarilla. |
 
 Conviene saber:
@@ -997,6 +997,16 @@ Conviene saber:
 - Cuando la captura se detiene, la página conserva la última imagen y
   dice que está esperando; cuando se cierra Studio, dice que no hay
   señal.
+- Los sectores son los que cronometra LFS: un circuito con dos líneas
+  de parcial tiene tres. Una vuelta de la que LFS no dio todos los
+  parciales no muestra ninguno, y un circuito sin líneas de parcial no
+  tiene columnas de sector. En un móvil, y en una ventana demasiado
+  estrecha para ellas, la tabla las omite: los tuyos están siempre en tu
+  panel.
+- Lo que una diferencia ha cambiado en una vuelta se lee cada vez que
+  cruzas la meta, así que hacen falta dos vueltas de la carrera frente
+  al mismo coche para que aparezca, y empieza de nuevo cuando ese coche
+  es otro.
 
 ## 13. Los demás paneles
 

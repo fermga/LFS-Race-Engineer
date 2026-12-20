@@ -6,14 +6,21 @@ loads nothing from outside: no fonts, no scripts, no pictures. Every text
 that comes from the game (the names of the drivers) is escaped before it
 is put into the document. It asks the server that sent it for three
 things and draws them: ``strings.json`` once, when it opens; ``state.json``
-twice a second; ``track.json`` whenever the track is another one. All its
-texts come from ``strings.json``, in the language of the application.
+four times a second; ``track.json`` whenever the track is another one. All
+its texts come from ``strings.json``, in the language of the application.
 
 What it shows: the flag of the track (clear, yellow, chequered), the
-classification with who has just gained or lost a place, the observed
-driver with the cars in front and behind, and the map with every car on
-it. A car that is being shown the blue flag, or that a yellow flag is out
-for, carries that flag on the map.
+classification with who has just gained or lost a place and the sectors
+of each car's last lap, the observed driver (gear, speed, revs and
+pedals, the cars in front and behind and whether they come closer, the
+lap in progress, the sectors of the last one, the fuel) and the map with
+every car on it. A car that is being shown the blue flag, or that a
+yellow flag is out for, carries that flag on the map.
+
+On a wide screen the classification is beside the driver and the map; on
+a narrow one (a phone) the three are one column. The sectors are in the
+table only where it has the room: those of the observed driver are
+always in its panel.
 """
 
 from __future__ import annotations
@@ -65,7 +72,7 @@ PAGE = r"""<!doctype html>
     text-transform: uppercase; color: var(--dim); border-bottom: 1px solid var(--line); }
   #board { grid-column: 1; grid-row: 1 / span 2; }
   #driver { grid-column: 2; grid-row: 1; }
-  #map { grid-column: 2; grid-row: 2; min-height: 240px; }
+  #map { grid-column: 2; grid-row: 2; min-height: 200px; }
   main.no-driver #map { grid-row: 1 / span 2; }
   #board .scroll { overflow: auto; }
   table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
@@ -77,8 +84,15 @@ PAGE = r"""<!doctype html>
   tr.me td { background: rgba(255, 159, 67, .14); font-weight: 600; }
   tr.me td.pos { color: var(--me); }
   td.fastest, .v.fastest { color: var(--purple); font-weight: 600; }
-  td.pb, .v.pb, .v.good { color: var(--good); }
-  .v.bad { color: var(--bad); }
+  td.pb, .v.pb, .v .good, .fact .sub.good { color: var(--good); }
+  .v .bad, .fact .sub.bad { color: var(--bad); }
+  /* The sectors of the last lap: in the table only where it has the room. */
+  td.sec, th.sec { padding-left: 6px; padding-right: 6px; }
+  @media (max-width: 1239px) { .sec { display: none; } }
+  @media (max-width: 1339px) { main.s4 .sec { display: none; } }
+  @media (min-width: 1240px) {
+    main.with-sectors { grid-template-columns: minmax(300px, 3fr) minmax(260px, 2fr); }
+  }
   td.pit { color: var(--dim); }
   tbody tr + tr td { border-top: 1px solid rgba(255, 255, 255, .04); }
   .arrow { font-size: 10px; margin-left: 4px; vertical-align: 1px; }
@@ -86,21 +100,47 @@ PAGE = r"""<!doctype html>
   .chip { display: inline-block; width: 13px; height: 10px; border-radius: 2px; margin-left: 7px; }
   .chip.blue, .dot.blue, .tag.blue { background: var(--blue); }
   .chip.yellow, .dot.yellow, .tag.yellow { background: var(--yellow); }
-  /* The observed driver. */
-  #me { display: grid; grid-template-columns: auto minmax(80px, 1fr) repeat(3, auto);
-    align-items: center; gap: 8px 22px; padding: 10px 14px; }
-  .me-pos { grid-row: 1 / span 2; font-size: 44px; font-weight: 700; line-height: 1;
+  /* The observed driver: who and where, how the car is being driven, the
+     cars next to it and the fuel, the laps, the sectors of the last one. */
+  #me { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column;
+    gap: 10px; padding: 10px 14px; }
+  #me .k { font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--dim);
+    white-space: nowrap; }
+  .me-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+  .me-pos { font-size: 44px; font-weight: 700; line-height: 1;
     color: var(--me); font-variant-numeric: tabular-nums; }
   .me-pos .arrow { font-size: 16px; vertical-align: 14px; }
-  .me-who { grid-row: 1 / span 2; min-width: 0; }
+  .me-who { flex: 4 1 140px; min-width: 0; }
   .me-name { font-size: 18px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tag { display: inline-block; margin: 3px 6px 0 0; padding: 0 7px; border-radius: 3px;
     font-size: 11px; font-weight: 700; letter-spacing: .05em; color: #101418; background: var(--dim); }
+  /* Beside the name where there is room, under it where there is not. */
+  .dash { flex: 1 1 440px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center;
+    gap: 6px 18px; }
+  .gauge { flex: none; }
+  .gauge .v { font-size: 24px; font-weight: 700; line-height: 1.15; white-space: nowrap;
+    font-variant-numeric: tabular-nums; }
+  .gauge .n { display: inline-block; text-align: right; }
+  .gauge small { margin-left: 4px; font-size: 12px; font-weight: 400; color: var(--dim); }
+  .pedals { flex: 1 1 150px; min-width: 0; display: grid; align-items: center; gap: 7px 8px;
+    grid-template-columns: auto minmax(40px, 1fr); }
+  .bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 4px; }
+  .bar .throttle { background: var(--good); } .bar .brake { background: var(--bad); }
+  .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 16px; }
   .fact { min-width: 0; }
-  .fact .k { font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--dim); }
-  .fact .v { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .fact .sub { font-size: 12px; color: var(--dim); max-width: 150px; min-height: 16px;
+  .fact .v { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; }
+  .fact .v small { margin-left: 7px; font-size: 13px; }
+  .fact .sub { font-size: 12px; color: var(--dim); min-height: 16px;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .me-sectors { display: flex; flex-wrap: wrap; gap: 2px 18px; }
+  .sector { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+  .sector .v { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  @media (min-width: 761px) and (max-width: 900px) {
+    /* Two columns, the one of the driver at its narrowest. */
+    .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
   /* The map. */
   #map canvas { flex: 1; width: 100%; min-height: 0; display: block; }
   .legend { display: flex; flex-wrap: wrap; gap: 3px 16px; padding: 6px 12px; font-size: 12px;
@@ -115,8 +155,7 @@ PAGE = r"""<!doctype html>
     main { display: flex; flex-direction: column; overflow-y: auto; }
     section { flex: none; overflow: visible; }
     #driver { order: 1; } #map { order: 2; height: 46vh; } #board { order: 3; }
-    #me { grid-template-columns: repeat(3, 1fr); gap: 8px 14px; }
-    .me-pos { grid-row: 1; } .me-who { grid-row: 1; grid-column: 2 / span 2; }
+    #me { flex: none; overflow: visible; } .facts { gap: 8px 12px; }
     #board .scroll { overflow: visible; }
     #map canvas { flex: 1; }
     .hide-narrow { display: none; }
@@ -145,7 +184,8 @@ PAGE = r"""<!doctype html>
 </main>
 <script>
 "use strict";
-let T = {}, track = null, trackName = null, last = null, lastSeen = 0;
+let T = {}, track = null, trackName = null, last = null, lastSeen = 0, asking = false;
+const LOST_MS = 4000;  // this long without an answer, and the page says there is no signal
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 const say = (key, facts = {}) => String(T[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => facts[k] ?? "");
@@ -154,6 +194,17 @@ function lapTime(ms) {
   if (ms == null || ms <= 0) return "—";
   const m = Math.floor(ms / 60000), s = (ms % 60000) / 1000;
   return (m ? m + ":" + s.toFixed(3).padStart(6, "0") : s.toFixed(3));
+}
+function lapClock(ms) {
+  // The lap in progress, to the tenth of a second: all the eye can follow.
+  if (ms == null || ms < 0) return "";
+  const tenths = Math.floor(ms / 100);
+  return Math.floor(tenths / 600) + ":" + ((tenths % 600) / 10).toFixed(1).padStart(4, "0");
+}
+function signed(seconds) {
+  // A difference of times with its sign, to the tenth: "+0.3", "−1.2", "0.0".
+  const shown = Number(seconds).toFixed(1);
+  return (shown > 0 ? "+" : (shown < 0 ? "−" : "")) + shown.replace("-", "");
 }
 function gap(seconds, ms, lapsDown) {
   if (lapsDown > 0) return "+" + lapsDown + " " + say(lapsDown === 1 ? "lap_down" : "laps_down");
@@ -168,14 +219,25 @@ const chips = (r) => (r.yellow ? '<i class="chip yellow"></i>' : "")
   + (r.blue ? '<i class="chip blue"></i>' : "") + (r.finished ? '<i class="chip finish"></i>' : "");
 // The last lap was the car's best (green), or the best of them all (purple).
 const lapClass = (r) => r.last_ms && r.last_ms === r.best_ms ? (r.fastest ? "fastest" : "pb") : "";
+// The same for a sector of the last lap, by the mark it comes with (1, 2).
+const MARKS = ["", " pb", " fastest"];
+const markClass = (sector) => (sector && MARKS[sector.mark]) || "";
+const sectorOf = (r, i) => (r.sectors ? r.sectors[i] : null);
+const sectorTime = (sector) => lapTime(sector ? sector.ms : null);
 
 function drawBoard(state) {
-  const race = state.session.mode === "race";
+  const race = state.session.mode === "race", count = state.session.sectors || 0;
+  // One column for each sector of the last lap, after it.
+  const sectors = Array.from({length: count}, (_, i) => ["sec", "h_sector", 1, i]);
   const cols = race
-    ? [["pos", "h_pos"], ["name", "h_driver"], ["lap", "h_lap", 1], ["gap", "h_gap"], ["int", "h_int", 1], ["last", "h_last", 1], ["best", "h_best"], ["pit", "h_pit", 1]]
-    : [["pos", "h_pos"], ["name", "h_driver"], ["best", "h_best"], ["gap", "h_diff"], ["last", "h_last", 1], ["lap", "h_lap", 1]];
-  $("head").innerHTML = cols.map(([c, key, narrow]) =>
-    `<th class="${c}${narrow ? " hide-narrow" : ""}">${esc(say(key))}</th>`).join("");
+    ? [["pos", "h_pos"], ["name", "h_driver"], ["lap", "h_lap", 1], ["gap", "h_gap"], ["int", "h_int", 1], ["last", "h_last", 1], ...sectors, ["best", "h_best"], ["pit", "h_pit", 1]]
+    : [["pos", "h_pos"], ["name", "h_driver"], ["best", "h_best"], ["gap", "h_diff"], ["last", "h_last", 1], ...sectors, ["lap", "h_lap", 1]];
+  // With sectors the table is given more of the width, where the screen has it.
+  const main = document.querySelector("main");
+  main.classList.toggle("with-sectors", count > 0);
+  main.classList.toggle("s4", count > 3);
+  $("head").innerHTML = cols.map(([c, key, narrow, i]) =>
+    `<th class="${c}${narrow ? " hide-narrow" : ""}">${esc(say(key, {n: i + 1}))}</th>`).join("");
   $("rows").innerHTML = state.rows.map((r) => {
     const cell = {
       pos: esc(r.pos ?? "") + arrow(r), name: esc(r.name) + chips(r), lap: esc(r.lap ?? ""),
@@ -185,8 +247,12 @@ function drawBoard(state) {
       pit: esc(r.pit ? say("in_pit") : (r.stops ? r.stops : "")),
     };
     const extra = {best: r.fastest ? " fastest" : "", last: " " + lapClass(r)};
-    return `<tr class="${r.me ? "me" : ""}">` + cols.map(([c, _k, narrow]) =>
-      `<td class="${c}${extra[c] ?? ""}${narrow ? " hide-narrow" : ""}">${cell[c]}</td>`).join("") + "</tr>";
+    return `<tr class="${r.me ? "me" : ""}">` + cols.map(([c, _k, narrow, i]) => {
+      const sector = c === "sec" ? sectorOf(r, i) : null;
+      const mark = c === "sec" ? markClass(sector) : (extra[c] ?? "");
+      const shown = c === "sec" ? esc(sectorTime(sector)) : cell[c];
+      return `<td class="${c}${mark}${narrow ? " hide-narrow" : ""}">${shown}</td>`;
+    }).join("") + "</tr>";
   }).join("");
   $("waiting").textContent = state.rows.length ? "" : say("waiting");
 }
@@ -229,24 +295,66 @@ function drawDriver(state) {
   if (r.pit) tags.push(["", "me_pit"]);
   if (r.blue) tags.push(["blue", "me_blue"]);
   if (r.yellow) tags.push(["yellow", "me_yellow"]);
-  const fact = (label, value, cls = "", sub = "") =>
-    `<div class="fact"><div class="k">${esc(label)}</div><div class="v ${cls}">${esc(value || "—")}</div>`
-    + `<div class="sub">${esc(sub)}</div></div>`;
-  const rival = (key, car) => fact(say(key), car ? gap(car.gap_s, car.gap_ms, 0) : "", "",
-    car ? (car.pos ?? "") + " · " + car.name : "");
+  // A figure with its name over it. Everything it is given is escaped here:
+  // the figure, a smaller one after it (more), a line under it (sub) and a
+  // second one (note). The classes come from this page, never from the state.
+  const fact = (label, value, o = {}) =>
+    `<div class="fact"><div class="k">${esc(label)}</div><div class="v ${o.cls ?? ""}">${esc(value || "—")}`
+    + (o.more ? `<small class="${o.moreCls ?? ""}">${esc(o.more)}</small>` : "") + "</div>"
+    + `<div class="sub">${esc(o.sub ?? "")}</div>`
+    + (o.note == null ? "" : `<div class="sub ${o.noteCls ?? ""}">${esc(o.note)}</div>`) + "</div>";
+  // Green is good news for the driver and red is bad: a time gained or lost.
+  const tone = (seconds, lessIsGood) => {
+    const tenths = Math.round(seconds * 10);
+    return tenths === 0 ? "" : ((tenths < 0) === lessIsGood ? "good" : "bad");
+  };
+  // The car in front or behind: the gap, who it is, and what the gap changed
+  // over the last lap. A gap that closes is good news in front and bad behind.
+  const rival = (key, car, closingIsGood) => {
+    const change = car ? car.trend_s : null;
+    return fact(say(key), car ? gap(car.gap_s, car.gap_ms, 0) : "", {
+      sub: car ? (car.pos ?? "") + " · " + car.name : "",
+      note: change == null ? "" : say("me_trend", {change: signed(change)}),
+      noteCls: change == null ? "" : tone(change, closingIsGood),
+    });
+  };
+  // How the car is being driven: a figure with its unit, and a pedal as a bar.
+  const gauge = (label, value, unit = "", digits = 1) =>
+    `<div class="gauge"><div class="k">${esc(label)}</div><div class="v">`
+    + `<span class="n" style="min-width: ${digits}ch">${esc(value ?? "—")}</span>`
+    + (unit ? `<small>${esc(unit)}</small>` : "") + "</div></div>";
+  const whole = (value) => (value == null ? null : Math.round(value));
+  const pedal = (label, kind, percent) => {
+    const width = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+    return `<span class="k">${esc(label)}</span>`
+      + `<span class="bar"><i class="${kind}" style="width: ${width}%"></i></span>`;
+  };
+  const delta = me.delta_ms == null ? null : me.delta_ms / 1000;
+  const count = state.session.sectors || 0;
   $("me").innerHTML =
-    `<div class="me-pos">${esc(r.pos ?? "—")}${arrow(r)}</div>`
+    `<div class="me-top"><div class="me-pos">${esc(r.pos ?? "—")}${arrow(r)}</div>`
     + `<div class="me-who"><div class="me-name">${esc(r.name)}</div>`
     + tags.map(([c, key]) => `<span class="tag ${c}">${esc(say(key))}</span>`).join("") + "</div>"
-    + rival("me_ahead", me.ahead) + rival("me_behind", me.behind)
-    // The driver's own figures: the lap in progress against the best, the fuel.
-    + (me.delta_ms == null ? "" : fact(say("me_delta"),
-        (me.delta_ms > 0 ? "+" : (me.delta_ms < 0 ? "−" : "")) + (Math.abs(me.delta_ms) / 1000).toFixed(1) + " s",
-        me.delta_ms < 0 ? "good" : (me.delta_ms > 0 ? "bad" : ""), say("me_delta_sub")))
-    + fact(say("h_last"), lapTime(r.last_ms), lapClass(r))
-    + fact(say("h_best"), lapTime(r.best_ms), r.fastest ? "fastest" : "")
-    + (me.fuel_pct == null ? "" : fact(say("me_fuel"), Math.round(me.fuel_pct) + " %", "",
-        me.fuel_laps == null ? "" : Math.floor(me.fuel_laps) + " " + say("laps_down")));
+    + '<div class="dash">' + gauge(say("me_gear"), me.gear)
+    + gauge(say("me_speed"), whole(me.speed_kmh), "km/h", 3)
+    + gauge(say("me_revs"), whole(me.rpm), "rpm", 5)
+    + '<div class="pedals">' + pedal(say("me_throttle"), "throttle", me.throttle_pct)
+    + pedal(say("me_brake"), "brake", me.brake_pct) + "</div></div></div>"
+    // Where it stands: the cars next to it, and the fuel left.
+    + '<div class="facts">' + rival("me_ahead", me.ahead, true) + rival("me_behind", me.behind, false)
+    + fact(say("me_fuel"), me.fuel_pct == null ? "" : Math.round(me.fuel_pct) + " %",
+        {sub: me.fuel_laps == null ? "" : Math.floor(me.fuel_laps) + " " + say("laps_down")})
+    // Its laps: the one in progress and how it compares with the best, the last, the best.
+    + fact(say("me_delta"), lapClock(me.lap_ms), delta == null ? {} :
+        {more: signed(delta) + " s", moreCls: tone(delta, true), sub: say("me_delta_sub")})
+    + fact(say("h_last"), lapTime(r.last_ms), {cls: lapClass(r)})
+    + fact(say("h_best"), lapTime(r.best_ms), {cls: r.fastest ? "fastest" : ""}) + "</div>"
+    + (!count ? "" : `<div><div class="k">${esc(say("me_sectors"))}</div><div class="me-sectors">`
+      + Array.from({length: count}, (_, i) => {
+          const sector = sectorOf(r, i);
+          return `<span class="sector"><span class="k">${esc(say("h_sector", {n: i + 1}))}</span>`
+            + `<span class="v${markClass(sector)}">${esc(sectorTime(sector))}</span></span>`;
+        }).join("") + "</div></div>");
 }
 
 function pennant(g, x, y, r, side, colour) {
@@ -325,11 +433,17 @@ function drawMap(state) {
 }
 
 async function json(path) {
-  const answer = await fetch(path, {cache: "no-store"});
-  if (!answer.ok) throw new Error(path);
-  return answer.json();
+  // An answer that does not come is given up on: the wait would hold the next ones.
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), LOST_MS);
+  try {
+    const answer = await fetch(path, {cache: "no-store", signal: stop.signal});
+    if (!answer.ok) throw new Error(path);
+    return await answer.json();
+  } finally { clearTimeout(timer); }
 }
 async function tick() {
+  if (asking) return;  // the answer to the question before has not come yet
+  asking = true;
   try {
     const state = await json("state.json");
     last = state; lastSeen = Date.now();
@@ -341,11 +455,11 @@ async function tick() {
     draw();
   } catch (e) {
     if (last) drawHeader(last, true); else { $("state").textContent = say("no_signal"); $("state").className = "state lost"; }
-  }
+  } finally { asking = false; }
 }
 function draw() {
   if (!last) return;
-  drawHeader(last, Date.now() - lastSeen > 4000);
+  drawHeader(last, Date.now() - lastSeen > LOST_MS);
   drawBoard(last); drawDriver(last); drawMap(last);
 }
 async function start() {
@@ -357,7 +471,8 @@ async function start() {
   $("legend").innerHTML = [["me", "lg_me"], ["blue", "lg_blue"], ["yellow", "lg_yellow"], ["pit", "in_pit"], ["fastest", "lg_fastest"]]
     .map(([c, key]) => `<span><i class="dot ${c}"></i>${esc(say(key))}</span>`).join("");
   window.addEventListener("resize", draw);
-  await tick(); setInterval(tick, 500);
+  // Four times a second: the speed, the gear and the pedals are seen to move.
+  await tick(); setInterval(tick, 250);
 }
 start();
 </script>

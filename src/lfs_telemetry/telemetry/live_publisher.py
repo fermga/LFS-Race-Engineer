@@ -30,12 +30,13 @@ Design notes
 from __future__ import annotations
 
 import contextlib
+import itertools
 import json
 import logging
 import math
 import os
 import tempfile
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -185,6 +186,137 @@ def _best_laps(ctx: RaceContext, ordered: list[CompCar]) -> dict[int, int | None
     return best
 
 
+#: What a sector time of a car's last lap is (``standings[].sector_marks``).
+SECTOR_PLAIN = 0
+#: The best that car has done in the sector.
+SECTOR_OWN_BEST = 1
+#: The best anybody has done in it.
+SECTOR_SESSION_BEST = 2
+
+
+def lap_sectors(lap_ms: int, splits: Mapping[int, int], num_splits: int) -> list[int] | None:
+    """Sector times (ms) of one lap of a track with ``num_splits`` split lines.
+
+    A sector runs from the finish line to the first split, from a split to
+    the next, and from the last split back to the line: one more than
+    there are splits. ``splits`` are the times LFS gave at the splits of
+    that lap, by number of split (1, 2, 3), each counted from the start of
+    the lap. ``None`` for a lap that lacks a split, and for one whose
+    times do not grow from a split to the next (a lap LFS did not time).
+    """
+    edges = [0]
+    for number in range(1, num_splits + 1):
+        split_ms = splits.get(number)
+        if split_ms is None:
+            return None
+        edges.append(int(split_ms))
+    edges.append(int(lap_ms))
+    sectors = [after - before for before, after in itertools.pairwise(edges)]
+    return sectors if all(sector > 0 for sector in sectors) else None
+
+
+class SectorBook:
+    """The sectors of each car's last lap, and which of them are a best.
+
+    The context holds the split times of every lap completed. The book
+    reads each lap once, when it is completed, and keeps the best time of
+    every sector for each car; the best of the session is the best of
+    those. (A snapshot is built ten times a second: going through every
+    lap of every car each time would cost more with each lap raced.)
+
+    A lap whose splits are not all there has no sectors: it is no best,
+    and a car whose last lap is such a lap shows none. A track without a
+    split line has one sector, the lap, which the lap times already say:
+    the book has nothing for it.
+
+    Keep one instance for the life of a capture and pass it to
+    :func:`build_snapshot`. When the race is restarted, or a new player
+    takes the number of one that left, the context starts the laps of
+    those cars again, and so does the book.
+    """
+
+    def __init__(self) -> None:
+        self._num_splits: int | None = None
+        # plid -> the list of lap times read (the object of the context)
+        # and how many of its laps were read.
+        self._read: dict[int, tuple[list[int], int]] = {}
+        self._best: dict[int, list[int]] = {}  # plid -> best time of each sector
+        self._last: dict[int, list[int] | None] = {}  # plid -> sectors of the last lap
+        self._session: list[int] | None = None  # best time of each sector, of them all
+
+    @property
+    def num_sectors(self) -> int | None:
+        """Sectors a lap is timed in; ``None``: no split line, or LFS has not said."""
+        return self._num_splits + 1 if self._num_splits else None
+
+    def update(self, ctx: RaceContext) -> None:
+        """Read the laps completed since the last time."""
+        num_splits = ctx.num_splits
+        if num_splits != self._num_splits:
+            self._num_splits = num_splits
+            self._read.clear()
+            self._best.clear()
+            self._last.clear()
+        if not num_splits:
+            self._session = None
+            return
+        for plid in [plid for plid in self._read if plid not in ctx.lap_times_ms]:
+            self._forget(plid)
+        for plid, laps in ctx.lap_times_ms.items():
+            read = self._read.get(plid)
+            if read is None or read[0] is not laps or read[1] > len(laps):
+                self._forget(plid)  # laps never read, or not the ones read before
+                done = 0
+            else:
+                done = read[1]
+            if done == len(laps):
+                continue
+            splits = ctx.split_times_ms.get(plid, [])
+            sectors: list[int] | None = None
+            for index in range(done, len(laps)):
+                lap_splits = splits[index] if index < len(splits) else {}
+                sectors = lap_sectors(laps[index], lap_splits, num_splits)
+                if sectors is None:
+                    continue
+                best = self._best.get(plid)
+                self._best[plid] = (
+                    sectors
+                    if best is None
+                    else [min(pair) for pair in zip(best, sectors, strict=True)]
+                )
+            self._last[plid] = sectors
+            self._read[plid] = (laps, len(laps))
+        self._session = (
+            [min(times) for times in zip(*self._best.values(), strict=True)] if self._best else None
+        )
+
+    def _forget(self, plid: int) -> None:
+        self._read.pop(plid, None)
+        self._best.pop(plid, None)
+        self._last.pop(plid, None)
+
+    def sectors_ms(self, plid: int) -> list[int] | None:
+        """Sector times of the last lap car ``plid`` completed, if it has them all."""
+        last = self._last.get(plid)
+        return list(last) if last is not None else None
+
+    def marks(self, plid: int) -> list[int] | None:
+        """What each of those times is: ``SECTOR_SESSION_BEST``, ``_OWN_BEST`` or ``_PLAIN``.
+
+        A time that equals the best counts as the best: two cars with the
+        same time in a sector both hold it.
+        """
+        last, best, session = self._last.get(plid), self._best.get(plid), self._session
+        if last is None or best is None or session is None:
+            return None
+        return [
+            SECTOR_SESSION_BEST
+            if time <= of_all
+            else (SECTOR_OWN_BEST if time <= own else SECTOR_PLAIN)
+            for time, own, of_all in zip(last, best, session, strict=True)
+        ]
+
+
 def _pit_stop_counts(ctx: RaceContext) -> dict[int, int]:
     """Pit stops recorded so far for each PLID (IS_PIT / IS_PSF)."""
     counts: dict[int, int] = {}
@@ -277,13 +409,15 @@ def _build_standings(
     node_to_s_m: list[float] | None = None,
     track_length_m: float = 0.0,
     seam: FinishLineSeam | None = None,
+    sector_book: SectorBook | None = None,
 ) -> list[dict[str, Any]]:
     """One row per car in classification order, with gaps and pit facts.
 
     In a race the gaps are distances along the track, published as seconds
     at the speed of the car in front (and as ``laps_down`` once a lap or
     more); otherwise they are differences of best lap. Without a node
-    table a race has positions but no gaps.
+    table a race has positions but no gaps. The sectors of each car's
+    last lap come from ``sector_book``, already brought up to date.
     """
     ordered = _order_cars(ctx, list(cars), session_mode)
     if not ordered:
@@ -326,6 +460,10 @@ def _build_standings(
             "yellow_flag": bool(c.info & CCI_YELLOW),
             # It has crossed the line at the end of the race (IS_FIN).
             "finished": plid in ctx.finishes,
+            # The sectors of its last lap (ms), and what each is: 2 the best
+            # of the session, 1 the best of this car, 0 neither.
+            "sectors_ms": sector_book.sectors_ms(plid) if sector_book is not None else None,
+            "sector_marks": sector_book.marks(plid) if sector_book is not None else None,
         }
         if is_race:
             if race_gaps.usable:
@@ -542,12 +680,17 @@ def _fill_race_state(
     node_to_s_m: list[float] | None,
     track_length_m: float,
     seam: FinishLineSeam | None,
+    sector_book: SectorBook | None,
 ) -> None:
     """Everything the snapshot takes from the InSim context."""
     snap["track"] = ctx.track
     snap["weather"] = ctx.weather
     snap["session_mode"] = _session_mode(ctx)
     snap["race_laps_total"] = race_laps_total(ctx)
+    if sector_book is None:
+        sector_book = SectorBook()  # nothing kept: every lap is read again
+    sector_book.update(ctx)
+    snap["num_sectors"] = sector_book.num_sectors
     plid = ctx.view_player_id
     if plid is not None:
         _fill_view_laps(snap, ctx, plid)
@@ -562,6 +705,7 @@ def _fill_race_state(
         node_to_s_m=node_to_s_m,
         track_length_m=track_length_m,
         seam=seam,
+        sector_book=sector_book,
     )
     view = next((c for c in mci.cars if c.player_id == plid), None) if plid is not None else None
     if view is not None:
@@ -578,6 +722,8 @@ def build_snapshot(
     last_sample_rpm: float | None = None,
     last_sample_gear: int | None = None,
     last_sample_fuel_pct: float | None = None,
+    last_sample_throttle: float | None = None,
+    last_sample_brake: float | None = None,
     last_sample_accel_lat_ms2: float | None = None,
     last_sample_accel_lon_ms2: float | None = None,
     last_sample_tyres: list[dict[str, Any]] | None = None,
@@ -593,6 +739,7 @@ def build_snapshot(
     track_length_m: float = 0.0,
     ended: bool = False,
     seam: FinishLineSeam | None = None,
+    sector_book: SectorBook | None = None,
 ) -> dict[str, Any]:
     """Build a JSON-ready snapshot dict from the live race state.
 
@@ -616,7 +763,9 @@ def build_snapshot(
     ``seam`` is the capture's :class:`FinishLineSeam`: with it the
     standings of a race stay right while a car is between the origin of
     the ruler and the timing line. It is state kept from one snapshot to
-    the next, so it must be the same object every time.
+    the next, so it must be the same object every time. ``sector_book`` is
+    its :class:`SectorBook`, which keeps the best time of each sector lap
+    after lap; without one every lap is read again for each snapshot.
     """
     speed_kmh = (
         float(last_sample_speed_ms) * SPEED_MS_TO_KMH if last_sample_speed_ms is not None else None
@@ -637,6 +786,9 @@ def build_snapshot(
         "view_rpm": _rounded(last_sample_rpm, 0),
         "view_gear": int(last_sample_gear) if last_sample_gear is not None else None,
         "view_fuel_pct": _rounded(last_sample_fuel_pct, 2),
+        # The pedals, from 0 (released) to 1 (to the floor).
+        "view_throttle": _rounded(last_sample_throttle, 3),
+        "view_brake": _rounded(last_sample_brake, 3),
         "view_accel_lat_ms2": _rounded(last_sample_accel_lat_ms2, 3),
         "view_accel_lon_ms2": _rounded(last_sample_accel_lon_ms2, 3),
         "tyres": _tyre_rows(last_sample_tyres),
@@ -662,13 +814,23 @@ def build_snapshot(
         "session_mode": "practice",
         # Laps of the race in progress; ``None`` outside a race by laps.
         "race_laps_total": None,
+        # Sectors a lap is timed in (split lines + 1); ``None`` when the
+        # track has no split line or LFS has not said.
+        "num_sectors": None,
         "traffic": None,
         "standings": [],
         "cars": [],
     }
     if ctx is None:
         return snap
-    _fill_race_state(snap, ctx, node_to_s_m=node_to_s_m, track_length_m=track_length_m, seam=seam)
+    _fill_race_state(
+        snap,
+        ctx,
+        node_to_s_m=node_to_s_m,
+        track_length_m=track_length_m,
+        seam=seam,
+        sector_book=sector_book,
+    )
     return snap
 
 
@@ -714,10 +876,15 @@ def write_snapshot_atomic(path: Path, snap: dict[str, Any]) -> None:
 
 
 __all__ = [
+    "SECTOR_OWN_BEST",
+    "SECTOR_PLAIN",
+    "SECTOR_SESSION_BEST",
     "FinishLineSeam",
     "RadarCar",
+    "SectorBook",
     "build_radar_cars",
     "build_snapshot",
+    "lap_sectors",
     "project_to_local",
     "write_snapshot_atomic",
 ]

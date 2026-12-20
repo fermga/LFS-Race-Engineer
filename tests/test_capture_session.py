@@ -670,6 +670,36 @@ def test_the_last_segment_is_timed_even_if_no_snapshot_saw_the_last_split(tmp_pa
     assert feed_.split_predictor.best_segments_ms == {1: 20_000, 2: 25_000, 3: 25_000}
 
 
+def test_the_snapshot_carries_the_pedals_and_the_sectors_of_each_last_lap(tmp_path):
+    ctx = new_context()  # IS_RST: Blackwood, two splits, so three sectors
+    feed(ctx, is_mci(1, 2))
+    feed_ = _lap_feed(tmp_path, ctx)
+
+    snap = _snap_at(feed_, ctx, 10_000)
+    assert (snap["view_throttle"], snap["view_brake"]) == (0.75, 0.0)  # OutGauge's pedals
+    assert snap["num_sectors"] == 3
+    assert [row["sectors_ms"] for row in snap["standings"]] == [None, None]  # no lap yet
+
+    feed(ctx, is_spx(1, 1, 20_000), is_spx(1, 2, 45_000))
+    _complete_lap(feed_, ctx, 70_000, 70_000)
+    rows = {row["plid"]: row for row in _snap_at(feed_, ctx, 71_000)["standings"]}
+    assert rows[1]["sectors_ms"] == [20_000, 25_000, 25_000]
+    assert rows[1]["sector_marks"] == [2, 2, 2]  # the first lap of the session: all bests
+    assert rows[2]["sectors_ms"] is None and rows[2]["sector_marks"] is None
+
+    # The lap after: a better first sector, a slower second, the third the same.
+    feed(ctx, is_spx(1, 1, 19_000), is_spx(1, 2, 46_000))
+    _complete_lap(feed_, ctx, 141_000, 71_000)
+    rows = {row["plid"]: row for row in _snap_at(feed_, ctx, 142_000)["standings"]}
+    assert rows[1]["sectors_ms"] == [19_000, 27_000, 25_000]
+    assert rows[1]["sector_marks"] == [2, 0, 2]
+
+    # Samples stop (the garage, a pause): no pedals, and the sectors are still there.
+    idle = feed_.snapshot(None, ctx, armed=True, samples_count=1, now=200.0)
+    assert idle["view_throttle"] is None and idle["view_brake"] is None
+    assert idle["standings"][0]["sectors_ms"] == [19_000, 27_000, 25_000]
+
+
 def test_without_the_number_of_splits_there_is_no_prediction(tmp_path):
     ctx = new_context()
     ctx.timing = None  # IS_RST not seen yet

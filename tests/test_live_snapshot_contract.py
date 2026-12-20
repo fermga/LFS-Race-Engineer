@@ -48,6 +48,24 @@ def test_the_cases_cover_gaps_laps_down_and_pits():
     assert len(GOLDEN["race"]["tyres"]) == 2  # the row that cannot be read is left out
 
 
+def test_the_cases_cover_the_sectors_and_the_pedals():
+    for case in ("race", "qualifying", "practice_no_table"):
+        assert GOLDEN[case]["num_sectors"] == 3
+        rows = {row["name"]: row for row in GOLDEN[case]["standings"]}
+        # The best first sector of them all, that car's best second one, a third like any other.
+        assert (rows["Cy"]["sectors_ms"], rows["Cy"]["sector_marks"]) == (
+            [19_800, 20_200, 20_100],
+            [2, 1, 0],
+        )
+        assert rows["Bo"]["sector_marks"] == [0, 2, 0]
+        # Its last lap lacks a split; the car without a lap has none either.
+        for name in ("Ann", "PLID 4"):
+            assert rows[name]["sectors_ms"] is None and rows[name]["sector_marks"] is None
+    assert GOLDEN["no_context"]["num_sectors"] is None
+    assert (GOLDEN["race"]["view_throttle"], GOLDEN["race"]["view_brake"]) == (0.835, 0.0)
+    assert GOLDEN["practice_no_table"]["view_throttle"] is None  # no sample, no pedals
+
+
 def test_a_colour_code_like_text_in_a_name_is_kept():
     """Names arrive decoded; what looks like a colour code is part of the name."""
     ctx = context(1)

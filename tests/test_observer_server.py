@@ -236,7 +236,13 @@ def test_every_text_from_the_game_is_escaped_before_it_becomes_html():
     for line in uses:
         # The car next to the driver is handed to fact(), which escapes all it is given.
         assert "esc(" in line or ("car.name" in line and "fact(" in PAGE), line
-    for piece in ("${esc(label)}", '${esc(value || "—")}', "${esc(sub)}"):
+    for piece in (
+        "${esc(label)}",
+        '${esc(value || "—")}',
+        "${esc(o.more)}",
+        '${esc(o.sub ?? "")}',
+        "${esc(o.note)}",
+    ):
         assert piece in PAGE  # fact()
     assert "name: esc(r.name)" in PAGE  # the cell of the board
     assert '<div class="me-name">${esc(r.name)}</div>' in PAGE  # the driver card
@@ -261,3 +267,90 @@ def test_the_page_has_a_text_for_everything_it_says():
     said.discard("mode_")
     assert said - strings == set(), "the page says a text nobody gives it"
     assert strings - said == set(), "a text is given that the page never says"
+
+
+def test_the_page_asks_for_the_picture_four_times_a_second():
+    assert "setInterval(tick, 250)" in PAGE
+    assert len(re.findall(r"setInterval\(", PAGE)) == 1
+    # One question at a time, and an answer that does not come is given up
+    # on: after that long the page says there is no signal.
+    assert "if (asking) return;" in PAGE and "finally { asking = false; }" in PAGE
+    assert "setTimeout(() => stop.abort(), LOST_MS)" in PAGE and "signal: stop.signal" in PAGE
+    assert "const LOST_MS = 4000;" in PAGE
+    assert "drawHeader(last, Date.now() - lastSeen > LOST_MS)" in PAGE
+    assert (
+        'if (last) drawHeader(last, true); else { $("state").textContent = say("no_signal")' in PAGE
+    )
+
+
+def _picture() -> dict:
+    """A picture with an observed car between two others, on a track with three sectors."""
+    row = {"lap": 3, "sectors_ms": [30_000, 31_000, 29_000], "sector_marks": [2, 1, 0]}
+    return observer_state(
+        {
+            "session_mode": "race",
+            "num_sectors": 3,
+            "standings": [
+                {"pos": 1, "plid": 1, "name": "A", **row},
+                {"pos": 2, "plid": 2, "name": "Me", "view": True, "interval_s": 1.5, **row},
+                {"pos": 3, "plid": 3, "name": "C", "interval_s": 0.7, **row},
+            ],
+        }
+    )
+
+
+def test_the_page_draws_every_figure_of_the_picture():
+    """What the picture carries for a car, a sector or the driver is read by the page."""
+    state = _picture()
+    me = state["me"]
+    assert me["ahead"] is not None and me["behind"] is not None
+    for key in me:
+        assert re.search(rf"\bme\.{key}\b", PAGE), f"me.{key}"
+    for key in me["ahead"]:
+        assert re.search(rf"\bcar\.{key}\b", PAGE), f"the car next to the driver: {key}"
+    for key in state["rows"][0]:
+        assert re.search(rf"\b[rc]\.{key}\b", PAGE), f"a row: {key}"
+    for key in state["rows"][0]["sectors"][0]:
+        assert re.search(rf"\bsector\.{key}\b", PAGE), f"a sector: {key}"
+    assert "state.session.sectors" in PAGE
+
+
+def test_the_sectors_are_columns_after_the_last_lap_hidden_where_there_is_no_room():
+    # A column for each sector, made from the number the picture gives.
+    assert 'Array.from({length: count}, (_, i) => ["sec", "h_sector", 1, i])' in PAGE
+    # In a race and outside one they come right after the last lap.
+    assert len(re.findall(r'\["last", "h_last", 1\], \.\.\.sectors, ', PAGE)) == 2
+    # The third item of a column hides it on a narrow screen: a phone has
+    # no room for them, and the driver's own are in its panel.
+    assert '${narrow ? " hide-narrow" : ""}' in PAGE
+    narrow = PAGE[PAGE.index("@media (max-width: 760px)") :]
+    assert ".hide-narrow { display: none; }" in narrow[: narrow.index("</style>")]
+    # Between a phone and a wide screen the table has no room for them either.
+    assert "@media (max-width: 1239px) { .sec { display: none; } }" in PAGE
+    assert "@media (max-width: 1339px) { main.s4 .sec { display: none; } }" in PAGE
+    # The marks: green for the car's best, purple for the best of them all.
+    assert 'const MARKS = ["", " pb", " fastest"];' in PAGE
+    assert "td.fastest, .v.fastest { color: var(--purple);" in PAGE
+    assert "td.pb, .v.pb," in PAGE
+
+
+def test_the_driver_panel_shows_how_the_car_is_driven_and_where_it_stands():
+    for said in (
+        'gauge(say("me_gear"), me.gear)',
+        'gauge(say("me_speed"), whole(me.speed_kmh), "km/h", 3)',
+        'gauge(say("me_revs"), whole(me.rpm), "rpm", 5)',
+        'pedal(say("me_throttle"), "throttle", me.throttle_pct)',
+        'pedal(say("me_brake"), "brake", me.brake_pct)',
+        'rival("me_ahead", me.ahead, true)',  # a gap that closes in front: good news
+        'rival("me_behind", me.behind, false)',  # behind: bad news
+        'say("me_trend", {change: signed(change)})',
+        'fact(say("me_delta"), lapClock(me.lap_ms)',
+        'esc(say("me_sectors"))',
+    ):
+        assert said in PAGE, said
+    # A pedal is a bar whose width is a number made here, between 0 and 100.
+    assert "Math.max(0, Math.min(100, Math.round(Number(percent) || 0)))" in PAGE
+    assert ".bar .throttle { background: var(--good); }" in PAGE
+    assert ".bar .brake { background: var(--bad); }" in PAGE
+    # Numbers keep their width as they change.
+    assert PAGE.count("font-variant-numeric: tabular-nums") >= 6

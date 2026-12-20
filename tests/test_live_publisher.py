@@ -10,10 +10,15 @@ import pytest
 
 from lfs_telemetry.telemetry import live_publisher
 from lfs_telemetry.telemetry.live_publisher import (
+    SECTOR_OWN_BEST,
+    SECTOR_PLAIN,
+    SECTOR_SESSION_BEST,
     FinishLineSeam,
     RadarCar,
+    SectorBook,
     build_radar_cars,
     build_snapshot,
+    lap_sectors,
     project_to_local,
     write_snapshot_atomic,
 )
@@ -133,10 +138,19 @@ def test_build_snapshot_no_ctx_only_view_sample_fields() -> None:
     assert snap["view_rpm"] == 4500
     assert snap["view_gear"] == 3
     assert snap["view_fuel_pct"] == 50.0
+    assert snap["view_throttle"] is None and snap["view_brake"] is None  # no pedals given
+    assert snap["num_sectors"] is None
     assert snap["cars"] == []
     assert snap["traffic"] is None
     # Must round-trip through JSON.
     assert json.loads(json.dumps(snap)) == snap
+
+
+def test_the_pedals_of_the_viewed_car_are_published_from_0_to_1() -> None:
+    snap = build_snapshot(
+        None, armed=True, samples_count=1, last_sample_throttle=0.83456, last_sample_brake=0.0
+    )
+    assert snap["view_throttle"] == 0.835 and snap["view_brake"] == 0.0
 
 
 def test_build_snapshot_with_mci_populates_cars_and_traffic() -> None:
@@ -307,6 +321,295 @@ def test_cars_that_left_are_forgotten() -> None:
     assert seam.credit_m(7, 3, 0.0, TRACK_M) == 0.0
 
 
+# ------------------------------------------- the sectors of the last lap
+
+
+def test_the_sectors_of_a_lap_are_the_times_between_its_splits_and_the_line() -> None:
+    # One split line: two sectors. Two: three. Three: four.
+    assert lap_sectors(60_000, {1: 25_000}, 1) == [25_000, 35_000]
+    assert lap_sectors(90_500, {1: 30_100, 2: 58_300}, 2) == [30_100, 28_200, 32_200]
+    assert lap_sectors(120_000, {1: 30_000, 2: 61_000, 3: 93_000}, 3) == [
+        30_000,
+        31_000,
+        32_000,
+        27_000,
+    ]
+    # The order the splits were noted in does not matter, nor a split the track has not.
+    assert lap_sectors(90_500, {2: 58_300, 1: 30_100, 3: 70_000}, 2) == [30_100, 28_200, 32_200]
+
+
+def test_a_lap_whose_splits_are_not_all_there_has_no_sectors() -> None:
+    assert lap_sectors(90_500, {}, 2) is None
+    assert lap_sectors(90_500, {1: 30_100}, 2) is None
+    assert lap_sectors(90_500, {2: 58_300}, 2) is None
+    assert lap_sectors(120_000, {1: 30_000, 3: 93_000}, 3) is None
+
+
+def test_times_that_do_not_grow_along_the_lap_are_not_sectors() -> None:
+    assert lap_sectors(90_500, {1: 58_300, 2: 30_100}, 2) is None  # a split before the one before
+    assert lap_sectors(50_000, {1: 30_100, 2: 58_300}, 2) is None  # the lap shorter than a split
+    assert lap_sectors(58_300, {1: 30_100, 2: 58_300}, 2) is None  # a sector of no time
+    assert lap_sectors(90_500, {1: 0, 2: 58_300}, 2) is None
+
+
+def _timed(
+    num_splits: int | None, laps: dict[int, list[tuple[int, dict[int, int]]]]
+) -> RaceContext:
+    """A context with the laps of each car given as ``(lap time, its splits)``."""
+    ctx = RaceContext()
+    ctx.timing = None if num_splits is None else 0x40 | num_splits
+    for plid, done in laps.items():
+        ctx.lap_times_ms[plid] = [lap_ms for lap_ms, _splits in done]
+        ctx.split_times_ms[plid] = [dict(splits) for _lap_ms, splits in done]
+    return ctx
+
+
+def _complete(ctx: RaceContext, plid: int, lap_ms: int, splits: dict[int, int]) -> None:
+    """Car ``plid`` completes a lap, as IS_LAP notes it."""
+    ctx.lap_times_ms.setdefault(plid, []).append(lap_ms)
+    ctx.split_times_ms.setdefault(plid, []).append(dict(splits))
+
+
+def _book(ctx: RaceContext) -> SectorBook:
+    book = SectorBook()
+    book.update(ctx)
+    return book
+
+
+def test_a_car_with_a_single_lap_has_its_best_in_every_sector() -> None:
+    # Alone, its bests are the bests of the session too.
+    alone = _book(_timed(2, {1: [(90_500, {1: 30_100, 2: 58_300})]}))
+    assert alone.num_sectors == 3
+    assert alone.sectors_ms(1) == [30_100, 28_200, 32_200]
+    assert alone.marks(1) == [SECTOR_SESSION_BEST] * 3
+    # Beside a faster car they are its own, and no more.
+    both = _book(
+        _timed(
+            2,
+            {
+                1: [(90_500, {1: 30_100, 2: 58_300})],
+                2: [(88_000, {1: 29_000, 2: 57_000}), (89_000, {1: 29_500, 2: 57_800})],
+            },
+        )
+    )
+    assert both.marks(1) == [SECTOR_OWN_BEST] * 3
+    assert both.marks(2) == [SECTOR_PLAIN, SECTOR_PLAIN, SECTOR_PLAIN]
+
+
+def test_the_best_of_the_session_and_the_best_of_the_car_are_told_apart() -> None:
+    ctx = _timed(
+        2,
+        {
+            # Sectors 30.0 / 30.0 / 30.0, then 29.0 / 31.0 / 29.5.
+            1: [(90_000, {1: 30_000, 2: 60_000}), (89_500, {1: 29_000, 2: 60_000})],
+            # 29.5 / 29.5 / 31.0, then 29.4 / 30.5 / 29.0.
+            2: [(90_000, {1: 29_500, 2: 59_000}), (88_900, {1: 29_400, 2: 59_900})],
+        },
+    )
+    book = _book(ctx)
+    assert book.sectors_ms(1) == [29_000, 31_000, 29_500]
+    # The best first sector of them all; slower than its own second; its own best third.
+    assert book.marks(1) == [SECTOR_SESSION_BEST, SECTOR_PLAIN, SECTOR_OWN_BEST]
+    assert book.sectors_ms(2) == [29_400, 30_500, 29_000]
+    # Its own best first (car 1 did 29.0); slower than its own second; the best third.
+    assert book.marks(2) == [SECTOR_OWN_BEST, SECTOR_PLAIN, SECTOR_SESSION_BEST]
+
+
+def test_two_cars_with_the_same_time_in_a_sector_both_hold_it() -> None:
+    ctx = _timed(
+        1,
+        {
+            1: [(60_000, {1: 25_000})],
+            2: [(61_000, {1: 25_000})],
+            3: [(59_000, {1: 26_000})],
+        },
+    )
+    book = _book(ctx)
+    assert book.marks(1) == [SECTOR_SESSION_BEST, SECTOR_OWN_BEST]
+    assert book.marks(2) == [SECTOR_SESSION_BEST, SECTOR_OWN_BEST]
+    assert book.marks(3) == [SECTOR_OWN_BEST, SECTOR_SESSION_BEST]
+    # A time that equals the car's own best of before is its best again.
+    _complete(ctx, 3, 59_500, {1: 26_000})
+    book.update(ctx)
+    assert book.marks(3) == [SECTOR_OWN_BEST, SECTOR_PLAIN]
+
+
+def test_a_track_with_three_splits_has_four_sectors() -> None:
+    book = _book(_timed(3, {7: [(120_000, {1: 30_000, 2: 61_000, 3: 93_000})]}))
+    assert book.num_sectors == 4
+    assert book.sectors_ms(7) == [30_000, 31_000, 32_000, 27_000]
+    assert book.marks(7) == [SECTOR_SESSION_BEST] * 4
+
+
+def test_a_last_lap_without_all_its_splits_shows_no_sectors_and_is_no_best() -> None:
+    ctx = _timed(
+        2,
+        {
+            1: [(90_000, {1: 30_000, 2: 60_000})],
+            2: [(91_000, {1: 30_500, 2: 60_800})],
+        },
+    )
+    book = _book(ctx)
+    assert book.marks(2) == [SECTOR_OWN_BEST] * 3
+    # Car 1 does a lap that would be the best in everything, but a split is missing.
+    _complete(ctx, 1, 80_000, {1: 25_000})
+    book.update(ctx)
+    assert book.sectors_ms(1) is None and book.marks(1) is None
+    # Its lap after that one is compared with the lap that had them all.
+    _complete(ctx, 1, 89_000, {1: 29_000, 2: 59_500})
+    book.update(ctx)
+    assert book.sectors_ms(1) == [29_000, 30_500, 29_500]
+    assert book.marks(1) == [SECTOR_SESSION_BEST, SECTOR_PLAIN, SECTOR_SESSION_BEST]
+    assert book.marks(2) == [SECTOR_OWN_BEST] * 3
+
+
+@pytest.mark.parametrize("num_splits", [None, 0])
+def test_without_split_lines_there_are_no_sectors(num_splits) -> None:
+    book = _book(_timed(num_splits, {1: [(90_000, {1: 30_000, 2: 60_000})]}))
+    assert book.num_sectors is None
+    assert book.sectors_ms(1) is None and book.marks(1) is None
+
+
+def test_a_car_without_a_lap_has_no_sectors() -> None:
+    book = _book(_timed(2, {1: [(90_000, {1: 30_000, 2: 60_000})], 2: []}))
+    assert book.sectors_ms(2) is None and book.marks(2) is None
+    assert book.sectors_ms(99) is None and book.marks(99) is None
+    # Lap times noted by hand, without the splits of the laps: no sectors either.
+    ctx = RaceContext()
+    ctx.timing = 0x40 | 2
+    ctx.lap_times_ms = {1: [90_000, 89_000]}
+    assert _book(ctx).sectors_ms(1) is None
+
+
+def test_the_book_reads_each_lap_once(monkeypatch) -> None:
+    ctx = _timed(2, {1: [(90_000, {1: 30_000, 2: 60_000})], 2: [(91_000, {1: 30_500, 2: 60_500})]})
+    read: list[int] = []
+    real = live_publisher.lap_sectors
+
+    def noting(lap_ms, splits, num_splits):
+        read.append(lap_ms)
+        return real(lap_ms, splits, num_splits)
+
+    monkeypatch.setattr(live_publisher, "lap_sectors", noting)
+    book = SectorBook()
+    for _ in range(3):
+        book.update(ctx)
+    assert sorted(read) == [90_000, 91_000]
+    _complete(ctx, 2, 89_000, {1: 29_000, 2: 59_000})
+    for _ in range(3):
+        book.update(ctx)
+    assert sorted(read) == [89_000, 90_000, 91_000]
+    # And says what a book that reads them all at once says.
+    fresh = _book(ctx)
+    for plid in (1, 2):
+        assert book.sectors_ms(plid) == fresh.sectors_ms(plid)
+        assert book.marks(plid) == fresh.marks(plid)
+
+
+def test_a_restart_of_the_race_starts_the_bests_again() -> None:
+    ctx = _timed(2, {1: [(87_500, {1: 29_000, 2: 58_000})], 2: [(90_000, {1: 30_000, 2: 60_000})]})
+    book = _book(ctx)
+    assert book.marks(2) == [SECTOR_OWN_BEST] * 3
+    # IS_RST: the context forgets every lap, as ``RaceContext._reset_race_state`` does.
+    ctx.lap_times_ms.clear()
+    ctx.split_times_ms.clear()
+    book.update(ctx)
+    assert book.sectors_ms(1) is None and book.marks(2) is None
+    _complete(ctx, 2, 92_000, {1: 31_000, 2: 61_000})
+    book.update(ctx)
+    assert book.sectors_ms(2) == [31_000, 30_000, 31_000]
+    assert book.marks(2) == [SECTOR_SESSION_BEST] * 3, "the bests of the race before are gone"
+
+
+def test_a_new_player_under_the_number_of_one_that_left_starts_again() -> None:
+    ctx = _timed(1, {1: [(60_000, {1: 25_000})], 2: [(62_000, {1: 26_000})]})
+    book = _book(ctx)
+    assert book.marks(2) == [SECTOR_OWN_BEST, SECTOR_OWN_BEST]
+    # Car 1 leaves and another takes its number: the context drops its laps
+    # and starts a new list, here already with as many laps as the old one.
+    ctx.lap_times_ms[1] = [70_000]
+    ctx.split_times_ms[1] = [{1: 30_000}]
+    book.update(ctx)
+    assert book.sectors_ms(1) == [30_000, 40_000]
+    assert book.marks(1) == [SECTOR_OWN_BEST, SECTOR_OWN_BEST]
+    assert book.marks(2) == [SECTOR_SESSION_BEST, SECTOR_SESSION_BEST]
+    # The same when the track turns out to have another number of splits.
+    ctx.timing = 0x40 | 2
+    book.update(ctx)
+    assert book.num_sectors == 3 and book.sectors_ms(1) is None and book.marks(2) is None
+
+
+def test_what_the_book_gives_out_is_not_its_own_list() -> None:
+    book = _book(_timed(1, {1: [(60_000, {1: 25_000})]}))
+    book.sectors_ms(1).clear()
+    book.marks(1).clear()
+    assert book.sectors_ms(1) == [25_000, 35_000] and book.marks(1) == [SECTOR_SESSION_BEST] * 2
+
+
+def _timed_race(num_splits: int | None) -> RaceContext:
+    """Two cars racing, car 1 in front; both with two laps and their splits."""
+    ctx = _timed(
+        num_splits,
+        {
+            1: [(90_000, {1: 30_000, 2: 60_000}), (89_500, {1: 29_000, 2: 60_000})],
+            2: [(90_000, {1: 29_500, 2: 59_000}), (88_900, {1: 29_400, 2: 59_900})],
+        },
+    )
+    ctx.track = "BL1"
+    ctx.race_in_progress = 1
+    ctx.view_player_id = 2
+    ctx.last_lap_ms = {1: 89_500, 2: 88_900}
+    ctx.last_mci = InSimMCI(
+        cars=[_car(plid=1, position=1, lap=3), _car(plid=2, position=2, lap=3, y=-20.0)]
+    )
+    return ctx
+
+
+def test_the_standings_carry_the_sectors_of_each_car_and_their_marks() -> None:
+    snap = build_snapshot(_timed_race(2), armed=True, samples_count=1)
+    assert snap["num_sectors"] == 3
+    rows = {row["plid"]: row for row in snap["standings"]}
+    assert rows[1]["sectors_ms"] == [29_000, 31_000, 29_500]
+    assert rows[1]["sector_marks"] == [2, 0, 1]
+    assert rows[2]["sectors_ms"] == [29_400, 30_500, 29_000]
+    assert rows[2]["sector_marks"] == [1, 0, 2]
+    json.dumps(snap)
+
+
+def test_the_sectors_are_there_in_qualifying_and_in_practice_too() -> None:
+    for race_in_progress in (2, 0):
+        ctx = _timed_race(2)
+        ctx.race_in_progress = race_in_progress
+        snap = build_snapshot(ctx, armed=True, samples_count=1)
+        rows = {row["plid"]: row for row in snap["standings"]}
+        assert snap["num_sectors"] == 3
+        assert rows[2]["sectors_ms"] == [29_400, 30_500, 29_000]
+        assert rows[2]["sector_marks"] == [1, 0, 2]
+
+
+@pytest.mark.parametrize("num_splits", [None, 0])
+def test_the_standings_of_a_track_without_split_lines_have_no_sectors(num_splits) -> None:
+    snap = build_snapshot(_timed_race(num_splits), armed=True, samples_count=1)
+    assert snap["num_sectors"] is None
+    assert [row["sectors_ms"] for row in snap["standings"]] == [None, None]
+    assert [row["sector_marks"] for row in snap["standings"]] == [None, None]
+
+
+def test_the_book_of_the_capture_and_no_book_give_the_same_standings() -> None:
+    ctx = _timed_race(2)
+    book = SectorBook()
+    kept = build_snapshot(ctx, armed=True, samples_count=1, sector_book=book)
+    assert kept["standings"] == build_snapshot(ctx, armed=True, samples_count=1)["standings"]
+    _complete(ctx, 1, 87_200, {1: 28_900, 2: 58_000})  # 28.9 / 29.1 / 29.2
+    kept = build_snapshot(ctx, armed=True, samples_count=1, sector_book=book)
+    assert kept["standings"] == build_snapshot(ctx, armed=True, samples_count=1)["standings"]
+    assert kept["standings"][0]["sector_marks"] == [2, 2, 1]
+    # Before the cars are reported there are no standings, and the sectors are known.
+    ctx.last_mci = None
+    waiting = build_snapshot(ctx, armed=True, samples_count=1, sector_book=book)
+    assert waiting["standings"] == [] and waiting["num_sectors"] == 3
+
+
 # ---------------------------------------------------------------- I/O
 
 
@@ -334,6 +637,8 @@ def test_module_exposes_expected_public_api() -> None:
     for name in (
         "FinishLineSeam",
         "RadarCar",
+        "SectorBook",
+        "lap_sectors",
         "project_to_local",
         "build_radar_cars",
         "build_snapshot",

@@ -46,12 +46,19 @@ def _pit(plid: int, laps_done: int) -> PitStopRecord:
 
 
 def context(race_in_progress: int) -> RaceContext:
-    """Three cars; car 2 is viewed. Car 3 leads, car 1 is a lap down, car 4 is off the path."""
+    """Three cars; car 2 is viewed. Car 3 leads, car 1 is a lap down, car 4 is off the path.
+
+    The track has two split lines, so three sectors. The last lap of car 3
+    has the best first sector of them all and equals that car's best
+    second one; the last lap of car 2 has the best second sector of them
+    all; the last lap of car 1 lacks a split.
+    """
     ctx = RaceContext()
     ctx.connected = True
     ctx.track = "BL1"
     ctx.weather = 1
     ctx.race_in_progress = race_in_progress
+    ctx.timing = 0x40 | 2  # standard lap timing, two split lines
     feed(
         ctx,
         is_npl(1, pname=b"Ann"),
@@ -65,6 +72,21 @@ def context(race_in_progress: int) -> RaceContext:
         1: [63_000, 62_500, 62_000],
         2: [61_000, 60_200, 60_900, 60_500],
         3: [60_800, 60_000, 60_300, 60_100],
+    }
+    ctx.split_times_ms = {
+        1: [{1: 21_000, 2: 42_000}, {1: 20_900, 2: 41_700}, {1: 20_800}],
+        2: [
+            {1: 20_500, 2: 41_000},
+            {1: 20_000, 2: 40_300},
+            {1: 20_400, 2: 40_700},
+            {1: 20_100, 2: 40_200},
+        ],
+        3: [
+            {1: 20_300, 2: 40_600},
+            {1: 19_900, 2: 40_100},
+            {1: 20_100, 2: 40_300},
+            {1: 19_800, 2: 40_000},
+        ],
     }
     ctx.pit_stops.append(_pit(2, 2))
     ctx.pit_stops.append(_pit(1, 1))
@@ -88,6 +110,8 @@ SAMPLE_FIELDS: dict[str, Any] = {
     "last_sample_rpm": 6543.21,
     "last_sample_gear": 4,
     "last_sample_fuel_pct": 43.21987,
+    "last_sample_throttle": 0.83456,
+    "last_sample_brake": 0.0,
     "last_sample_accel_lat_ms2": 7.123456,
     "last_sample_accel_lon_ms2": -2.5,
     "last_sample_tyres": [

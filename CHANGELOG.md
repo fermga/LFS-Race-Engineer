@@ -50,6 +50,28 @@ Found and measured in the first sessions against a running LFS (0.8D).
   the track, the flags it is shown and whether it has finished, and the
   laps of the race (`race_laps_total`). Cars that run together are
   pushed apart on the map so that every number can be read.
+- **The observer page: sectors, and how the driver is driving.** The
+  classification has the time of each sector of every car's last lap
+  (S1, S2, S3…) after the last lap, in a race, in qualifying and in
+  practice: green for that car's best time in the sector, purple for
+  the best anybody has done in it. The panel of the observed driver now
+  shows the gear, the speed, the revs and the throttle and the brake as
+  two bars, as the car is driven; the time of the lap in progress next
+  to how it compares with the best; the sectors of the last lap; and,
+  in a race, under the gap to the car in front and to the car behind,
+  what that gap changed over the driver's last lap ("−0.4 s a lap":
+  the two are closer), green when it is good news for the driver and
+  red when it is not. The page asks for the picture four times a second
+  instead of two, one question at a time, and gives up on an answer
+  that does not come. On a phone, and on a window too narrow for them,
+  the sector columns are left out of the table; the driver's own are
+  always in the panel. The sectors are those LFS times (a lap that
+  lacks a split shows none; a track without split lines has no sector
+  columns), and two cars with the same time in a sector both hold it.
+  The live snapshot gains the pedals of the viewed car (`view_throttle`,
+  `view_brake`, from 0 to 1), the sectors a lap has (`num_sectors`) and,
+  for each car of the standings, the sectors of its last lap and what
+  each is (`sectors_ms`, `sector_marks`).
 - **One set-up to work from: the Set-up tab.** After the pages that
   answer a question, one that asks what to change in the set-up. The
   driver gives it the set-up file the laps were driven with (chosen in a
