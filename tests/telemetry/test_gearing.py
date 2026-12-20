@@ -199,3 +199,42 @@ def test_laps_tell_whether_they_were_driven_with_the_gears_of_a_set_up():
     assert g.same_gearbox([engine_lap(factors={3: 1.04})], (3.0, 2.0, 1.5, 1.2)) is False
     assert g.same_gearbox(laps, (3.0,)) is None and g.same_gearbox(laps, ()) is None
     assert g.same_gearbox([], (3.0, 2.0, 1.5, 1.2)) is None
+
+
+def _with_thrust(lap: LapTelemetry, cut_from: float | None = None) -> LapTelemetry:
+    """``lap`` with the force of its driven tyres: 0.8 of the power of the engine reaches them,
+    and 0.3 of it from ``cut_from`` revs up when the engine cuts there."""
+    frame = lap._enriched_cache
+    revs = frame["engine_ang_vel_rads"].to_numpy(float)
+    power = frame["max_torque_at_vel_nm"].to_numpy(float) * revs * frame["throttle"].to_numpy(float)
+    share = (
+        np.where(revs >= cut_from, 0.3, 0.8) if cut_from is not None else np.full(len(frame), 0.8)
+    )
+    thrust = share * power / frame["speed_ms"].to_numpy(float)
+    nothing = np.zeros(len(frame))
+    lap._enriched_cache = frame.assign(
+        wheel_FL_tyre_long_force_n=thrust / 2.0,
+        wheel_FR_tyre_long_force_n=thrust / 2.0,
+        wheel_RL_tyre_long_force_n=nothing,
+        wheel_RR_tyre_long_force_n=nothing,
+    )
+    return lap
+
+
+def test_the_highest_revs_are_the_limit_only_if_the_engine_cuts_there():
+    # An engine that goes through its highest revs still pulling: that is where the driver
+    # changed up, not its limit, and it gives its power all the way there.
+    pulling = g.power_curve([_with_thrust(engine_lap())])
+    assert pulling is not None and not pulling.limit_seen
+    assert pulling.usable_rads == pulling.limit_rads
+    assert pulling.power(0.995 * pulling.limit_rads) > 0.0
+    assert pulling.power(1.01 * pulling.limit_rads) == 0.0, "past what the laps showed: not known"
+    # The same laps with less reaching the tyres at the top of the revs: there it cuts.
+    top = float(engine_lap().enriched["engine_ang_vel_rads"].max())
+    cutting = g.power_curve([_with_thrust(engine_lap(), cut_from=g.REV_MARGIN * top)])
+    assert cutting is not None and cutting.limit_seen
+    assert cutting.usable_rads == pytest.approx(g.REV_MARGIN * cutting.limit_rads)
+    assert cutting.power(0.995 * cutting.limit_rads) == 0.0
+    # Laps that do not carry the forces of the wheels cannot say: the careful reading.
+    blind = g.power_curve([engine_lap()])
+    assert blind is not None and blind.limit_seen

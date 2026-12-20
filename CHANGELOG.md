@@ -149,6 +149,16 @@ Found and measured in the first sessions against a running LFS (0.8D).
   curve of its tyres, where it peaks, what the pedal at its end asks of
   them now and what it would ask with the brakes sized, a bar of where
   the axle spends the hard braking, and the figures of the sizing.
+- **The limit of the engine is where it is seen cutting.** The gearbox
+  reading took the highest revs of the laps for the limit of the engine
+  and counted no power in the last 1.5 % under it. A driver who changes
+  up without touching the limiter never shows the limit, and a top gear
+  that reaches those revs at the end of the straight looked spent: in an
+  FBM at Blackwood the page proposed gears that gained nothing. The
+  limit is now taken as such only when, flat out at the top of the revs,
+  less of the power of the curve reaches the tyres than just below;
+  otherwise the engine is counted on all the way to the highest revs it
+  turned, and no room is asked for above the top speed.
 - **A test bench for the set-up work** (`tools/test_bench.py`, a
   developer's tool, not part of the application). The LFS AI, always at
   its highest level, is the test driver: `sweep` measures what one value

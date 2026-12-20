@@ -57,8 +57,21 @@ _REV_STEP = 10.0
 _MIN_SAMPLES = 5
 _MIN_GEAR_SAMPLES = 50
 #: The usable revs stop this share of the way to the highest the engine
-#: turned: at the limit it cuts, and a gear held there gives nothing more.
+#: turned, when it was held there: at the limit it cuts, and a gear held
+#: there gives nothing more.
 REV_MARGIN = 0.985
+#: The engine is at its limit in that top band of its revs when it cuts:
+#: flat out, the power that reaches the tyres there is under this share of
+#: what it is just below the band, for the same power of the curve. An
+#: engine that goes through its highest revs still pulling was not at its
+#: limit: that is only where the driver changed up. Measured with the LFS
+#: AI in an FBM: the tyres got 0.74 of the power of the curve at every
+#: rev, the top band included, with the car still gaining 0.2 g; reading
+#: those revs as the limit made top gear look spent at the end of the
+#: straight, and gears were proposed that gained nothing.
+LIMIT_CUT_SHARE = 0.85
+#: The band just below, that the top one is compared with (shares of the highest revs).
+_BELOW_LIMIT = (0.90, REV_MARGIN)
 #: How far a gear may be moved from where it is, as a share of its ratio.
 GEAR_SPAN = 0.15
 #: The least a gear must be shorter than the next one.
@@ -84,6 +97,19 @@ class PowerCurve:
     power_w: np.ndarray
     #: The highest revs the engine turned in the laps: its limit, as far as they show.
     limit_rads: float
+    #: The engine was seen cutting there (see :data:`LIMIT_CUT_SHARE`): it is
+    #: the limit. ``False``: only the highest revs the driver took it to.
+    limit_seen: bool = True
+
+    @property
+    def usable_rads(self) -> float:
+        """The revs up to which the engine gives its power.
+
+        A little under the limit when the engine was seen cutting at it;
+        all the way to the highest revs seen when it was not, since it
+        pulled there.
+        """
+        return (REV_MARGIN if self.limit_seen else 1.0) * self.limit_rads
 
     @property
     def peak_w(self) -> float:
@@ -95,14 +121,13 @@ class PowerCurve:
         return float(self.revs_rads[int(np.argmax(self.power_w))])
 
     def power(self, revs_rads: np.ndarray | float) -> np.ndarray:
-        """Power at ``revs_rads``; none under the revs the laps reached, none at the limit.
+        """Power at ``revs_rads``; none under the revs the laps reached, none past the usable ones.
 
-        The limit is taken a little under the highest revs seen
-        (:data:`REV_MARGIN`): there the engine cuts, and a gear held
-        there gives nothing more.
+        See :attr:`usable_rads`: past the highest revs seen nothing is
+        known of the engine, and at its limit it cuts.
         """
         revs = np.asarray(revs_rads, dtype=float)
-        inside = (revs >= self.revs_rads[0]) & (revs <= REV_MARGIN * self.limit_rads)
+        inside = (revs >= self.revs_rads[0]) & (revs <= self.usable_rads)
         return np.where(inside, np.interp(revs, self.revs_rads, self.power_w), 0.0)
 
 
@@ -186,7 +211,46 @@ def _curve(frame: pd.DataFrame) -> PowerCurve | None:
             powers.append(centre * float(np.median(torque[here])))
     if len(centres) < 5:
         return None
-    return PowerCurve(np.array(centres), np.array(powers), float(revs.max()))
+    limit = float(revs.max())
+    return PowerCurve(np.array(centres), np.array(powers), limit, _cuts_at(frame, limit))
+
+
+def _cuts_at(frame: pd.DataFrame, limit: float) -> bool:
+    """Does the engine cut at ``limit``, the highest revs of the laps?
+
+    Flat out, the power that reaches the tyres (their force along the
+    road times the speed of the car) is a steady share of the power of
+    the curve; where the engine cuts, less arrives. ``True`` too when the
+    laps cannot say (no forces of the wheels, no throttle): the highest
+    revs are then taken for the limit, as the careful reading.
+    """
+    revs = _column(frame, "engine_ang_vel_rads")
+    torque = _column(frame, "max_torque_at_vel_nm")
+    throttle = _column(frame, "throttle", "input_throttle")
+    speed = _column(frame, "ground_speed_ms", "speed_ms")
+    forces = [
+        _column(frame, f"wheel_{wheel}_tyre_long_force_n") for wheel in ("FL", "FR", "RL", "RR")
+    ]
+    if revs is None or torque is None or throttle is None or speed is None:
+        return True
+    thrust = np.zeros(len(frame))
+    for force in forces:
+        if force is None:
+            return True
+        thrust = thrust + force
+    with np.errstate(divide="ignore", invalid="ignore"):
+        arrives = thrust * speed / (torque * revs)
+    flat_out = (
+        np.isfinite(arrives)
+        & (np.nan_to_num(throttle) >= FULL_THROTTLE)
+        & (np.nan_to_num(speed) > MIN_SPEED_MS)
+        & (torque > 0.0)
+    )
+    top = flat_out & (revs >= REV_MARGIN * limit)
+    below = flat_out & (revs >= _BELOW_LIMIT[0] * limit) & (revs < _BELOW_LIMIT[1] * limit)
+    if int(top.sum()) < _MIN_SAMPLES or int(below.sum()) < _MIN_SAMPLES:
+        return True
+    return float(np.median(arrives[top])) < LIMIT_CUT_SHARE * float(np.median(arrives[below]))
 
 
 def power_curve(laps: Sequence[LapTelemetry]) -> PowerCurve | None:
@@ -262,7 +326,7 @@ def _seconds(frame: pd.DataFrame) -> np.ndarray:
 
 def _change_up_speed(curve: PowerCurve, lower: float, higher: float) -> float:
     """The speed at which the higher gear starts to give more than the lower one."""
-    speeds = np.linspace(curve.revs_rads[0] / lower, REV_MARGIN * curve.limit_rads / lower, 300)
+    speeds = np.linspace(curve.revs_rads[0] / lower, curve.usable_rads / lower, 300)
     better = curve.power(higher * speeds) >= curve.power(lower * speeds)
     return float(speeds[int(np.argmax(better))]) if better.any() else float(speeds[-1])
 
@@ -326,7 +390,10 @@ def review_gears(laps: Sequence[LapTelemetry]) -> GearReview | None:
             return False
         if np.any(np.abs(gears / fitted - 1.0) > GEAR_SPAN + 1e-9):
             return False
-        if gears[-1] * top_speed * (1.0 + TOP_SPEED_HEADROOM) > REV_MARGIN * curve.limit_rads:
+        # Room is kept above the top speed before the limit of the engine; when the laps
+        # did not show that limit, top gear only has to stay within the revs they did show.
+        room = TOP_SPEED_HEADROOM if curve.limit_seen else 0.0
+        if gears[-1] * top_speed * (1.0 + room) > curve.usable_rads * (1.0 + 1e-9):
             return False
         return at_top(gears) >= top_wanted - 1e-9 and upshifts(gears) <= shifts_now + 0.5
 
