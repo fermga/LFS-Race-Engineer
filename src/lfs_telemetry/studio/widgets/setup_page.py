@@ -297,17 +297,18 @@ def evidence_text(symptom: sa.Symptom) -> str:
         sa.HARSH_BRAKING: tr(
             "The brake pedal goes from nothing to everything at once, and the front "
             "wheels are locked {front_lock_pct:.0f} % of the time on the brakes "
-            "({front_lock_s:.1f} s a lap; the rear ones {rear_lock_s:.1f} s)."
+            "({front_lock_s:.1f} s a lap; the rear ones {rear_lock_s:.1f} s). A locked wheel "
+            "counts by the load it carries."
         ),
         sa.FRONT_LOCKS_FIRST: tr(
             "The front wheels lock first: locked {front_lock_pct:.0f} % of the time on "
             "the brakes ({front_lock_s:.1f} s a lap), against {rear_lock_s:.1f} s of the "
-            "rear ones."
+            "rear ones. A locked wheel counts by the load it carries."
         ),
         sa.REAR_LOCKS_FIRST: tr(
             "The rear wheels lock first: locked {rear_lock_pct:.0f} % of the time on "
             "the brakes ({rear_lock_s:.1f} s a lap), against {front_lock_s:.1f} s of the "
-            "front ones."
+            "front ones. A locked wheel counts by the load it carries."
         ),
         sa.BRAKE_BALANCE_OFF: tr(
             "With the pedal at its end the car slows at {full_pedal_g:.2f} g; with both axles "

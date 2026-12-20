@@ -545,6 +545,14 @@ Good to know:
   tyres to show what they hold. From laps that do not say, the page
   moves the balance two points away from the axle that locks first and
   takes strength away from a pedal used as a switch.
+- A locked wheel counts by the load it carries. The inside wheel of a
+  car that brakes while it turns carries little, and stops turning at a
+  touch of the pedal without the car losing any braking by it: the two
+  wheels of an axle locked are the axle locked, a wheel in the air is
+  next to nothing. Measured in LFS: the rear wheels of an XFR on the way
+  into the corners of Blackwood were locked 2.9 s a lap with about 7 %
+  of their load on them, which counted by load is 0.15 s of the axle,
+  and moving the brake balance forward for it only made the car slower.
 - The gearbox is judged from the engine itself. LFS says, at every
   moment, the most torque the engine can give at the revs it is turning;
   from that the page works out how much of the engine's peak power the

@@ -732,27 +732,30 @@ _ES: dict[str, str] = {
     (
         "The brake pedal goes from nothing to everything at once, and the front wheels are "
         "locked {front_lock_pct:.0f} % of the time on the brakes ({front_lock_s:.1f} s a lap; "
-        "the rear ones {rear_lock_s:.1f} s)."
+        "the rear ones {rear_lock_s:.1f} s). A locked wheel counts by the load it carries."
     ): (
         "El pedal de freno pasa de nada a todo de golpe, y las ruedas delanteras van "
         "bloqueadas el {front_lock_pct:.0f} % del tiempo de frenada ({front_lock_s:.1f} s por "
-        "vuelta; las traseras {rear_lock_s:.1f} s)."
+        "vuelta; las traseras {rear_lock_s:.1f} s). Una rueda bloqueada cuenta por la carga "
+        "que lleva."
     ),
     (
         "The front wheels lock first: locked {front_lock_pct:.0f} % of the time on the brakes "
-        "({front_lock_s:.1f} s a lap), against {rear_lock_s:.1f} s of the rear ones."
+        "({front_lock_s:.1f} s a lap), against {rear_lock_s:.1f} s of the rear ones. A locked "
+        "wheel counts by the load it carries."
     ): (
         "Las ruedas delanteras bloquean antes: bloqueadas el {front_lock_pct:.0f} % del tiempo "
         "de frenada ({front_lock_s:.1f} s por vuelta), frente a {rear_lock_s:.1f} s de las "
-        "traseras."
+        "traseras. Una rueda bloqueada cuenta por la carga que lleva."
     ),
     (
         "The rear wheels lock first: locked {rear_lock_pct:.0f} % of the time on the brakes "
-        "({rear_lock_s:.1f} s a lap), against {front_lock_s:.1f} s of the front ones."
+        "({rear_lock_s:.1f} s a lap), against {front_lock_s:.1f} s of the front ones. A locked "
+        "wheel counts by the load it carries."
     ): (
         "Las ruedas traseras bloquean antes: bloqueadas el {rear_lock_pct:.0f} % del tiempo de "
         "frenada ({rear_lock_s:.1f} s por vuelta), frente a {front_lock_s:.1f} s de las "
-        "delanteras."
+        "delanteras. Una rueda bloqueada cuenta por la carga que lleva."
     ),
     (
         "With the pedal at its end the car slows at {full_pedal_g:.2f} g; with both axles at "

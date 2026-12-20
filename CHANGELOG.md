@@ -149,6 +149,17 @@ Found and measured in the first sessions against a running LFS (0.8D).
   curve of its tyres, where it peaks, what the pedal at its end asks of
   them now and what it would ask with the brakes sized, a bar of where
   the axle spends the hard braking, and the figures of the sizing.
+  A locked wheel counts by the share of the load of its axle it carries,
+  not by the time alone: the inside wheel of a car that brakes while it
+  turns stops at a touch of the pedal and takes nothing from the
+  braking. In an XFR at Blackwood the rear wheels were locked 2.9 s a
+  lap, all of it turning, with about 7 % of their load at rest on them;
+  read as "the rear locks first", it moved the brake balance forward
+  three calibrations in a row (82 to 88 %), and the last two, which
+  changed nothing else, cost the AI 0.02 s a lap each. Counted by load
+  it is 0.15 s of the axle, and the balance stays. An FBM whose inside
+  front wheel did the same (0.7 s, 0.2 s by load) no longer gets its
+  balance moved against what the sizing says.
 - **The limit of the engine is where it is seen cutting.** The gearbox
   reading took the highest revs of the laps for the limit of the engine
   and counted no power in the last 1.5 % under it. A driver who changes

@@ -164,6 +164,9 @@ HARSH_RISE_S = 0.15
 #: ...and held near its end for at least this share of the time it is pressed.
 HARSH_HELD_SHARE = 0.5
 #: Share of the time on the brakes with an axle locked from which it is a symptom.
+#: A locked wheel counts by the share of the load of its axle it carries: both
+#: wheels locked are the axle locked; the inside wheel of a car that is turning,
+#: locked with next to no load on it, takes next to nothing from the braking.
 LOCK_MIN_SHARE = 0.08
 LOCK_MIN_S = 0.5
 #: One axle locks "first" when it is locked this many times longer than the other.
@@ -361,6 +364,38 @@ def _flag(frame: pd.DataFrame, pattern: str, wheels: Sequence[str]) -> np.ndarra
     return on
 
 
+def _locked_seconds(frame: pd.DataFrame, seconds: np.ndarray, wheels: Sequence[str]) -> float:
+    """Seconds an axle is locked, each wheel counted by the load it carries.
+
+    What a locked wheel takes from the braking is what its load would have
+    let it give: measured in LFS, the inside rear wheel of a front-wheel-drive
+    car on its way into a corner carries about 7 % of its load at rest, stops
+    turning at the lightest touch of the pedal, and the car loses nothing by
+    it. So a wheel counts by its share of the load of its axle at that
+    moment: the two wheels locked are the whole axle. Laps without the loads
+    of the wheels count the time with either wheel locked.
+    """
+    flags: list[np.ndarray] = []
+    loads: list[np.ndarray | None] = []
+    for wheel in wheels:
+        flag = _column(frame, f"wheel_{wheel}_lockup")
+        still = np.zeros(len(frame), dtype=bool) if flag is None else np.nan_to_num(flag) > 0.5
+        flags.append(still)
+        loads.append(_column(frame, f"wheel_{wheel}_vertical_load_n"))
+    either = np.any(flags, axis=0)
+    if any(load is None for load in loads):
+        return float(seconds[either].sum())
+    carried = [np.clip(np.nan_to_num(load), 0.0, None) for load in loads if load is not None]
+    whole = np.sum(carried, axis=0)
+    locked = np.sum(
+        [np.where(flag, load, 0.0) for flag, load in zip(flags, carried, strict=True)], axis=0
+    )
+    share = np.divide(locked, whole, out=np.zeros(len(frame)), where=whole > 0.0)
+    # Nothing on the axle at all (both wheels in the air): either wheel locked counts.
+    share = np.where(whole > 0.0, share, either.astype(float))
+    return float((seconds * share).sum())
+
+
 def _rise_seconds(pedal: np.ndarray, clock_s: np.ndarray) -> list[float]:
     """How long each press of a pedal took to go from 5 % to 90 %."""
     out: list[float] = []
@@ -453,8 +488,8 @@ def lap_symptoms(
     turning_s = float(seconds[turning].sum())
 
     # --- brakes -------------------------------------------------------------
-    front_lock = float(seconds[_flag(frame, "wheel_*_lockup", FRONT)].sum())
-    rear_lock = float(seconds[_flag(frame, "wheel_*_lockup", REAR)].sum())
+    front_lock = _locked_seconds(frame, seconds, FRONT)
+    rear_lock = _locked_seconds(frame, seconds, REAR)
     locks = {
         "front_lock_s": front_lock,
         "rear_lock_s": rear_lock,

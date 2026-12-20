@@ -108,6 +108,49 @@ def test_an_axle_that_locks_first_under_a_progressive_pedal_moves_the_brake_bala
     assert sa.symptoms([brief]) == []
 
 
+def test_a_locked_wheel_counts_by_the_load_it_carries():
+    """The inside rear wheel of a car turning in, locked in the air, is not a balance off.
+
+    Measured in LFS with the XFR at Blackwood: its rear wheels were locked 2.9 s a lap,
+    all of it turning and with about 7 % of their load at rest on them, and three moves
+    of the brake balance forward to cure it only made the car slower.
+    """
+    brake = _progressive((100, 300))  # 20 s on the brakes
+    locked = _on((120, 280))  # ...16 of them with the right rear wheel locked
+    in_the_air = _lap(
+        brake=brake,
+        wheel_RR_lockup=locked,
+        wheel_RL_vertical_load_n=np.full(N, 3000.0),
+        wheel_RR_vertical_load_n=np.full(N, 150.0),
+    )
+    assert sa.symptoms([in_the_air]) == []
+
+    # The same wheel carrying half the load of its axle is half the axle locked.
+    loaded = _lap(
+        brake=brake,
+        wheel_RR_lockup=locked,
+        wheel_RL_vertical_load_n=np.full(N, 1500.0),
+        wheel_RR_vertical_load_n=np.full(N, 1500.0),
+    )
+    figures = sa.lap_symptoms(loaded)[sa.REAR_LOCKS_FIRST]
+    assert figures["rear_lock_s"] == pytest.approx(8.0)
+    assert figures["rear_lock_pct"] == pytest.approx(40.0, abs=0.5)
+
+    # Both wheels locked are the whole axle, however little it carries.
+    both = _lap(
+        brake=brake,
+        wheel_RL_lockup=locked,
+        wheel_RR_lockup=locked,
+        wheel_RL_vertical_load_n=np.full(N, 200.0),
+        wheel_RR_vertical_load_n=np.full(N, 100.0),
+    )
+    assert sa.lap_symptoms(both)[sa.REAR_LOCKS_FIRST]["rear_lock_s"] == pytest.approx(16.0)
+
+    # Without the loads of the wheels, the time with either wheel locked.
+    blind = _lap(brake=brake, wheel_RR_lockup=locked)
+    assert sa.lap_symptoms(blind)[sa.REAR_LOCKS_FIRST]["rear_lock_s"] == pytest.approx(16.0)
+
+
 def test_steering_held_at_its_lock_with_the_front_sliding_is_not_understeer_of_the_car():
     steer = np.zeros(N)
     steer[100:300] = math.radians(30.0)  # 20 s at full lock

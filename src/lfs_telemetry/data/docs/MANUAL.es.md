@@ -583,6 +583,14 @@ Conviene saber:
   no lo dicen, la página mueve el reparto dos puntos en contra del eje
   que bloquea primero y quita fuerza a un pedal usado como un
   interruptor.
+- Una rueda bloqueada cuenta por la carga que lleva. La rueda interior
+  de un coche que frena mientras gira lleva poca, y deja de girar con
+  solo rozar el pedal sin que el coche pierda frenada por ello: las dos
+  ruedas de un eje bloqueadas son el eje bloqueado, una rueda en el aire
+  es casi nada. Medido en LFS: las ruedas traseras de un XFR entrando en
+  las curvas de Blackwood iban bloqueadas 2,9 s por vuelta con cerca del
+  7 % de su carga encima, que contado por carga son 0,15 s del eje, y
+  adelantar el reparto de frenada por ello solo hizo el coche más lento.
 - La caja de cambios se juzga con el propio motor. LFS dice, en cada
   momento, el par máximo que puede dar el motor a las vueltas a las que
   gira; con eso la página calcula cuánta de la potencia máxima del motor
