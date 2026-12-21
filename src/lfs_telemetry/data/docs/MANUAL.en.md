@@ -604,6 +604,11 @@ capture running: press **● CAPTURE** on the capture bar (with **Overlay
 only (no CSV recording)** ticked in **Capture settings…** if you do not
 want to record), then tick the modules you want.
 
+The overlay uses Oxanium for large readouts and Segoe UI for labels,
+units, lap times and standings. Oxanium comes with the application.
+The same fonts appear in VR. If Oxanium cannot load, the large
+readouts also use Segoe UI.
+
 ### 10.1. Modules
 
 The modules are listed in three groups. Each row has the box that shows

@@ -652,6 +652,11 @@ captura (con **Solo overlay (sin grabar CSV)** marcado en **Ajustes de
 captura…** si no quieres grabar) y marca después los módulos que
 quieras.
 
+El overlay usa Oxanium para las cifras grandes y Segoe UI para las
+etiquetas, las unidades, los tiempos de vuelta y la clasificación.
+Oxanium viene con la aplicación. La misma combinación se usa en RV.
+Si no se puede cargar Oxanium, las cifras también usan Segoe UI.
+
 ### 10.1. Módulos
 
 Los módulos están en tres grupos. Cada fila tiene la casilla que

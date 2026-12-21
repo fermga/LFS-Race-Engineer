@@ -43,6 +43,7 @@ from ._base import (
     NOTE_PT,
     PAD,
     _LiveModuleWindow,
+    display_font,
 )
 
 # ---------------------------------------------------------------------------
@@ -380,12 +381,16 @@ class SessionInfoWindow(_LiveModuleWindow):
         big = self._font(22.0, QFont.Weight.Bold)
         row = QRectF(pad, self._px(22.0), inner_w, self._px(30.0))
         absent = view.position == NO_VALUE
+        position_w = QFontMetricsF(big).horizontalAdvance(view.position)
         self._draw_text(
-            p, row, _LEFT, view.position, big, OVERLAY_CAPTION if absent else OVERLAY_TEXT
+            p,
+            row,
+            _LEFT,
+            view.position,
+            display_font(big, view.position, position_w),
+            OVERLAY_CAPTION if absent else OVERLAY_TEXT,
         )
-        lap_x = pad + max(
-            QFontMetricsF(big).horizontalAdvance(view.position) + self._px(14.0), inner_w / 3.0
-        )
+        lap_x = pad + max(position_w + self._px(14.0), inner_w / 3.0)
         self._paint_pair(p, lap_x, row, tr("LAP"), view.lap, size=14.0)
 
         third = inner_w / 3.0

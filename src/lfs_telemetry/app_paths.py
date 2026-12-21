@@ -8,6 +8,7 @@ package data under ``lfs_telemetry/data``::
     data/config/         bundled settings (picture placement, an example
                          ``cars.json``)
     data/docs/           the user manual, in English and Spanish
+    data/fonts/          the overlay display font and its licence
 
 They are found through :mod:`importlib.resources`, so the same code works
 in a source checkout, in a wheel installed with pip and in the packaged

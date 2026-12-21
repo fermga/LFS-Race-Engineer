@@ -6,7 +6,7 @@ sizes of type, its own greys, its own reds. The driver reads them at
 means has to be the same in all of them. What is pinned here:
 
 * every colour comes from ``theme.py``, where each has one meaning;
-* one family of type and one scale: a module is the same picture at any
+* two shared fonts and one scale: a module is the same picture at any
   size, and none can be dragged so small that it cannot be read;
 * the opacity the user sets fades the card and not the numbers;
 * a module that has never been on screen gets a place of its own;
@@ -28,7 +28,7 @@ pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
 from PySide6.QtCore import QRect
-from PySide6.QtGui import QColor, QImage
+from PySide6.QtGui import QColor, QFontInfo, QFontMetricsF, QImage
 
 from lfs_telemetry.lfs_paths import settings
 from lfs_telemetry.studio import theme
@@ -126,8 +126,8 @@ def test_the_race_panel_uses_the_colours_of_the_overlay():
 # ---------------------------------------------------------------------------
 
 
-def test_one_family_of_type():
-    """One family in every module (``Consolas`` and ``Segoe UI`` used to alternate)."""
+def test_modules_use_the_shared_fonts():
+    """Keep family names in the shared helpers."""
     family = re.compile(r"QFont\(\s*[\"']")
     found = [
         f"{path.name}:{number}: {line.strip()}"
@@ -135,7 +135,64 @@ def test_one_family_of_type():
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
         if family.search(line)
     ]
-    assert not found, "fonts named outside FONT_FAMILY:\n" + "\n".join(found)
+    assert not found, "fonts named in individual modules:\n" + "\n".join(found)
+
+
+def test_bundled_font_has_equal_width_digits(qapp, source):
+    win = _make("speed", source)
+    try:
+        original = win._font(_base.VALUE_PT)
+        width = QFontMetricsF(original).horizontalAdvance("888")
+        value = _base.display_font(original, "888", width)
+        assert QFontInfo(value).family() == "Oxanium"
+        assert original.family() == "Segoe UI"
+        assert value.pointSizeF() == original.pointSizeF()
+        metrics = QFontMetricsF(value)
+        assert len({metrics.horizontalAdvance(digit) for digit in "0123456789"}) == 1
+    finally:
+        win.deleteLater()
+
+
+def test_missing_display_font_keeps_the_original_font(qapp, source, tmp_path, monkeypatch):
+    win = _make("speed", source)
+    monkeypatch.setattr(_base, "data_dir", lambda: tmp_path)
+    _base._display_family.cache_clear()
+    try:
+        font = win._font(_base.VALUE_PT)
+        assert _base.display_font(font, "888", 60.0) == font
+    finally:
+        _base._display_family.cache_clear()
+        win.deleteLater()
+
+
+@pytest.mark.parametrize("scale", [0.6, 1.0, 2.0])
+def test_large_readouts_keep_their_font_at_every_scale(qapp, source, monkeypatch, scale):
+    drawn = {}
+    draw = _base._LiveModuleWindow._draw_text
+
+    def observe(self, p, rect, flags, text, font, colour):
+        drawn[self.MODULE_ID, text] = font.family()
+        draw(self, p, rect, flags, text, font, colour)
+
+    monkeypatch.setattr(_base._LiveModuleWindow, "_draw_text", observe)
+    source.feed(real_snapshot(view_speed_kmh=148.0, view_speed_ms=148 / 3.6, view_gear=5))
+    for module_id in ("speed", "gear", "session_info"):
+        win = _make(module_id, source)
+        try:
+            win.resize(round(win.width() * scale), round(win.height() * scale))
+            for render in (_on_screen, lambda widget: widget.render_to_image()):
+                drawn.clear()
+                assert not render(win).isNull()
+                if module_id == "speed":
+                    assert drawn[module_id, "148"] == "Oxanium"
+                    assert drawn[module_id, "km/h"] == "Segoe UI"
+                elif module_id == "gear":
+                    assert drawn[module_id, "4"] == "Oxanium"
+                else:
+                    assert drawn[module_id, "P11/11"] == "Oxanium"
+                    assert drawn[module_id, "1:46.582"] == "Segoe UI"
+        finally:
+            win.deleteLater()
 
 
 @pytest.mark.parametrize("module_id", MODULE_IDS)

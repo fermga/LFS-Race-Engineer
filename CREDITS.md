@@ -72,6 +72,16 @@ homage so that engineers already familiar with i2 feel at home.
 
 ## Third-party material distributed with this project
 
+### Oxanium overlay font
+
+Copyright 2019 [The Oxanium Project Authors](https://github.com/sevmeyer/oxanium).
+
+The overlay uses the Oxanium variable font from
+[Google Fonts](https://github.com/google/fonts/tree/main/ofl/oxanium).
+The original `Oxanium[wght].ttf` is bundled as `Oxanium.ttf` with its
+[copyright notice and SIL Open Font License 1.1](src/lfs_telemetry/data/fonts/OFL.txt).
+The Windows installer also includes the full text in `THIRD_PARTY_NOTICES.txt`.
+
 ### Live for Speed track data and map images
 
 * Source: **Live for Speed** by Scawen Roberts, Eric Bailey and

@@ -111,6 +111,10 @@ Found and measured in the first sessions against a running LFS (0.8D).
 
 ### Changed
 
+- The overlay uses bundled Oxanium for large readouts on the desktop
+  and in VR. Labels, units, lap times and standings retain Segoe UI.
+  Module sizes and saved positions stay the same.
+
 - The track table generator accepts an optional `--lfs-version` for
   the manifest. It no longer looks for a README above the input folder.
 

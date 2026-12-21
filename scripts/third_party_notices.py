@@ -3,8 +3,8 @@
 The installer redistributes Python, Qt (through PySide6) and several
 libraries, each under its own licence. This script collects, from the
 build environment itself, the name, version, licence and full licence
-texts of every distribution listed in ``requirements/build-win.txt``, so
-the notices always describe exactly what is being shipped.
+texts of every distribution listed in ``requirements/build-win.txt``.
+It also includes the copyright and licence shipped with the overlay font.
 
 Usage::
 
@@ -20,6 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCK_FILE = ROOT / "requirements" / "build-win.txt"
+FONT_LICENCE = ROOT / "src" / "lfs_telemetry" / "data" / "fonts" / "OFL.txt"
 
 # Build-time tools: used to produce the bundle, but only the PyInstaller
 # bootloader ends up inside it (covered by PyInstaller's own notice).
@@ -100,8 +101,17 @@ def build() -> str:
         "THIRD-PARTY NOTICES",
         "",
         "LFS Race Engineer is distributed under the MIT License (see LICENSE.txt).",
-        "The packaged application also contains the software listed below, each",
-        "under its own licence. Credits for ideas and formats are in CREDITS.txt.",
+        "The bundled font and software are distributed under their own licences.",
+        "Credits for ideas and formats are in CREDITS.txt.",
+        "",
+        "=" * 78,
+        "Oxanium variable font (Oxanium.ttf)",
+        "Licence: SIL Open Font License 1.1",
+        "https://github.com/google/fonts/tree/main/ofl/oxanium",
+        "",
+        "--- OFL.txt ---",
+        "",
+        FONT_LICENCE.read_text(encoding="utf-8-sig").rstrip(),
         "",
         "=" * 78,
         f"Python {sys.version.split()[0]}",

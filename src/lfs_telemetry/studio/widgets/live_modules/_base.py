@@ -26,10 +26,9 @@ Every module is designed at its default size and drawn at one scale,
 and marks all go by it, so a window dragged larger or smaller is the
 same picture, with nothing clipped and nothing lost in empty space. The
 type scale is :data:`CAPTION_PT`, :data:`NOTE_PT` and one value size per
-kind of module, in one family (:data:`FONT_FAMILY`, whose digits all
-have the same width in the weights used for values: a value that changes
-does not move sideways). The colours come from :mod:`...theme`, where
-each has one meaning.
+kind of module. Segoe UI sets the layout and the small text. Oxanium
+draws the main values in the same space on the desktop and in VR.
+The colours come from :mod:`...theme`, where each has one meaning.
 
 A module is written in two halves: :meth:`_LiveModuleWindow._build_view`
 turns the snapshot into the values it shows (texts already formatted by
@@ -64,12 +63,14 @@ from __future__ import annotations
 import contextlib
 import logging
 import math
+from functools import cache
 from typing import Any
 
 from PySide6.QtCore import QPoint, QRectF, QSettings, Qt
 from PySide6.QtGui import (
     QColor,
     QFont,
+    QFontDatabase,
     QFontMetricsF,
     QGuiApplication,
     QImage,
@@ -79,6 +80,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 
+from ....app_paths import data_dir
 from ....lfs_paths import settings as app_settings
 from ....lfs_paths import settings_bool, settings_float
 from ...i18n import tr
@@ -131,10 +133,7 @@ EXPORT_CARD_OPACITY = 0.9
 #: Below this opacity of the card the texts are drawn with a dark edge.
 EDGED_TEXT_BELOW = 0.75
 
-#: The one family of the overlay. In its regular and bold weights every
-#: digit is as wide as the others, and so are "+" and the minus sign: a
-#: value is always set in one of those two (in semibold and in black the
-#: "1" is narrower, and a number that changed would move sideways).
+#: Captions, units, timing rows and layout measurements.
 FONT_FAMILY = "Segoe UI"
 #: The type scale, in points at the default size of a module: captions
 #: (always upper case) and the marks of a scale; units and second values;
@@ -148,6 +147,32 @@ BAR_VALUE_PT = 23.0
 #: default size, and the corner radius of the card.
 PAD = 10.0
 CARD_RADIUS = 10.0
+
+
+@cache
+def _display_family() -> str:
+    """Register the bundled font once, after Qt has started, for this process only."""
+    handle = QFontDatabase.addApplicationFont(str(data_dir() / "fonts" / "Oxanium.ttf"))
+    if handle >= 0:
+        families = QFontDatabase.applicationFontFamilies(handle)
+        if families:
+            return families[0]
+    _LOG.warning("Could not load Oxanium. Using %s for overlay values.", FONT_FAMILY)
+    return FONT_FAMILY
+
+
+def display_font(font: QFont, text: str, width: float) -> QFont:
+    """Fit the main readout to its existing box, keeping the point size and baseline layout."""
+    family = _display_family()
+    if family == FONT_FAMILY:
+        return font
+    chosen = QFont(font)
+    chosen.setFamily(family)
+    advance = QFontMetricsF(chosen).horizontalAdvance(text)
+    if 0 < width < advance:
+        chosen.setStretch(max(1, int(100 * width / advance)))
+    return chosen
+
 
 # Where the dark edge of a text is drawn: all round it.
 _EDGE_OFFSETS = (
@@ -701,7 +726,11 @@ class _LiveModuleWindow(QWidget):
         metrics = QFontMetricsF(font)
         unit_font = self._font(unit_pt, QFont.Weight.DemiBold)
         unit_metrics = QFontMetricsF(unit_font)
-        box_w = max(metrics.horizontalAdvance(template), metrics.horizontalAdvance(text))
+        # Size against the template so 99 and 100 keep the same digit width.
+        template_w = metrics.horizontalAdvance(template)
+        text_w = metrics.horizontalAdvance(text)
+        sample = template if template_w >= text_w else text
+        box_w = max(template_w, text_w)
         gap = metrics.horizontalAdvance("0") * 0.22 if unit else 0.0
         unit_w = unit_metrics.horizontalAdvance(unit) if unit else 0.0
         left = area.center().x() - (box_w + gap + unit_w) / 2.0
@@ -711,7 +740,7 @@ class _LiveModuleWindow(QWidget):
             line,
             _CENTRE if absent else _RIGHT_MIDDLE,
             text,
-            font,
+            display_font(font, sample, box_w),
             OVERLAY_ABSENT if absent else colour,
         )
         if unit:

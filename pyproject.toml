@@ -88,9 +88,16 @@ where = ["src"]
 # Work in progress that no menu or command reaches: not installed.
 
 # Run-time data inside the package (see lfs_telemetry/app_paths.py): a wheel
-# installed with pip has the track tables, pictures and manual.
+# installed with pip has the track tables, pictures, manual and overlay font.
 [tool.setuptools.package-data]
-lfs_telemetry = ["data/**/*.csv", "data/**/*.json", "data/**/*.webp", "data/**/*.md"]
+lfs_telemetry = [
+    "data/**/*.csv",
+    "data/**/*.json",
+    "data/**/*.webp",
+    "data/**/*.md",
+    "data/fonts/Oxanium.ttf",
+    "data/fonts/OFL.txt",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
