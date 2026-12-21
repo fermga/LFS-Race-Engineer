@@ -72,6 +72,45 @@ def test_the_first_lap_of_a_race_is_timed_from_the_green_light():
     assert lap.summary["is_race_start"] is True
 
 
+def test_the_timing_line_can_come_before_the_ruler_wraps():
+    # Already moving at the first crossing. LFS starts counting distance
+    # for the next lap a few metres before the file ends.
+    frame = flying_lap(travelled="zero")
+    frame["current_lap_dist_m"] = np.maximum(as_lap(frame).axis.position_m - (LENGTH - 6.0), 0)
+    timed = round(_line_to_line_s(frame) * 1000) + 1500
+    lap = as_lap(frame.assign(ctx_view_last_lap_ms=timed), name="race_lap01.csv")
+
+    assert lap.facts.complete and lap.is_race_start and not lap.is_flying
+    assert lap.facts.lap_time_s == pytest.approx(timed / 1000)
+    assert lap.facts.lap_time_source == LAP_TIME_OFFICIAL
+
+
+def test_a_flying_lap_can_start_with_a_few_metres_of_zero_travel():
+    frame = flying_lap()
+    frame["current_lap_dist_m"] = (frame.indexed_distance_m - 7.0).clip(lower=0)
+    assert as_lap(frame, name="race_lap01.csv").is_flying
+
+
+@pytest.mark.parametrize("start, end", [(0, 100), (100, 900), (900, 1000)])
+def test_zero_readings_must_cover_the_lap_to_establish_a_grid_start(start, end):
+    frame = flying_lap(travelled="zero")
+    frame.loc[frame.indexed_distance_m.between(start, end), "current_lap_dist_m"] = np.nan
+    assert as_lap(frame).is_flying
+
+
+def test_a_nonzero_reading_inside_the_lap_rules_out_a_grid_start():
+    frame = flying_lap(travelled="zero")
+    frame.loc[row_at(frame, 500), "current_lap_dist_m"] = 1.0
+    assert as_lap(frame).is_flying
+
+
+@pytest.mark.parametrize("position, distance", [(500.0, 1.0), (995.0, 990.0)])
+def test_nonzero_travel_must_be_a_short_run_at_the_finish(position, distance):
+    frame = flying_lap(travelled="zero")
+    frame.loc[row_at(frame, position) :, "current_lap_dist_m"] = distance
+    assert as_lap(frame).is_flying
+
+
 def test_a_lap_cut_short_is_not_whole_and_has_no_lap_time():
     run = flying_lap()
     stopped = as_lap(run.iloc[: row_at(run, 600.0)].assign(ctx_view_last_lap_ms=30_000)).facts

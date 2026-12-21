@@ -650,8 +650,8 @@ class LapTelemetry:
         Either the car is all but stationary somewhere in the first 10
         seconds of the file (measured with the speed over the ground: the
         speedometer follows the wheels and drops to zero when they lock),
-        or LFS left the travelled distance at 0 for the whole lap, which
-        is what it does on the first lap of a race.
+        or LFS left the travelled distance at 0 until the timing line,
+        which can come a few metres before the track ruler wraps.
 
         The run to the line of such a lap is the launch, not the end of a
         flying lap, and its lap time counts from the green light:
@@ -980,6 +980,29 @@ def _fuel_of_the_lap(df: pd.DataFrame) -> dict[str, Any]:
     return out
 
 
+def _zero_travel_to_line(ruler: np.ndarray, travelled: np.ndarray) -> bool:
+    """LFS leaves the distance at zero up to the first timed crossing."""
+    # The zero readings themselves must cover the lap. A few isolated
+    # zeros in an otherwise empty channel say nothing about the start.
+    zero = ruler[(travelled == 0) & np.isfinite(ruler)]
+    if zero.size < 2 or zero[-1] - zero[0] <= _MIN_BODY_FOR_ZERO_TRAVEL_M:
+        return False
+    if (
+        zero[0] - np.nanmin(ruler) > EDGE_REACH_M
+        or np.nanmax(ruler) - zero[-1] > EDGE_REACH_M
+        or np.any(np.abs(np.diff(zero)) > EDGE_REACH_M)
+    ):
+        return False
+    # When the timing line comes first, the last few samples already
+    # report metres of the next lap. Only allow that short tail.
+    known = travelled[np.isfinite(travelled)]
+    moving = np.flatnonzero(known)
+    if not moving.size:
+        return True
+    tail = known[moving[0] :]
+    return bool(tail[0] > 0 and tail[-1] <= EDGE_REACH_M and np.all(np.diff(tail) >= 0))
+
+
 def _starts_from_the_grid(lap: LapTelemetry) -> bool:
     """See :attr:`LapTelemetry.is_race_start`."""
     df = lap.raw
@@ -994,21 +1017,10 @@ def _starts_from_the_grid(lap: LapTelemetry) -> bool:
             early = early[np.isfinite(early)]
             if early.size and float(early.min()) < _STANDING_SPEED_MS:
                 return True
-    # LFS reports 0 m travelled for the whole first lap of a race.
     axis = lap.axis
     if axis.source == RULER_COLUMN and TRAVELLED_COLUMN in df.columns:
-        body = axis.body
         travelled = pd.to_numeric(df[TRAVELLED_COLUMN], errors="coerce").to_numpy(dtype=float)
-        travelled = travelled[body][np.isfinite(travelled[body])]
-        ruler = axis.position_m[body]
-        ruler = ruler[np.isfinite(ruler)]
-        if (
-            travelled.size
-            and ruler.size
-            and not travelled.any()
-            and float(ruler.max() - ruler.min()) > _MIN_BODY_FOR_ZERO_TRAVEL_M
-        ):
-            return True
+        return _zero_travel_to_line(axis.position_m[axis.body], travelled[axis.body])
     return False
 
 

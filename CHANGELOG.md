@@ -238,6 +238,9 @@ Found and measured in the first sessions against a running LFS (0.8D).
 
 ### Fixed
 
+- The opening lap of a race is recognised when the timing line comes
+  a few metres before the track distance wraps. A short tail of readings
+  from the next lap no longer turns a grid start into a flying lap.
 - A windowed Windows build now supplies missing output streams for
   graphics diagnostics. Opening and closing the connection dialog twice
   and copying both fields are part of the packaged application check.
