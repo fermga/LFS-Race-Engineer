@@ -17,6 +17,7 @@ from tests.track_scenes import (  # noqa: F401  (re-exported for the dock tests)
     SyntheticTrack,
     make_lap,
     make_track,
+    make_track_from,
     ring_mesh_bytes,
     write_knw,
     write_mesh,
@@ -30,22 +31,14 @@ class StubLoader(QObject):
     lap_failed = Signal(object, str)
 
 
-def make_fake_lfs(folder: Path) -> Path:
-    """An empty folder that passes for an LFS install (it has a ``cfg.txt``)."""
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / "cfg.txt").write_text("OutSim Mode 0\n", encoding="latin-1")
-    (folder / "data" / "smx").mkdir(parents=True, exist_ok=True)
-    (folder / "data" / "knw").mkdir(parents=True, exist_ok=True)
+def make_track_folders() -> Path:
+    """Create the optional layer folders inside the isolated test profile."""
+    from lfs_telemetry import user_dirs
+
+    folder = user_dirs.data_dir()
+    (folder / "smx").mkdir(parents=True, exist_ok=True)
+    (folder / "knw").mkdir(parents=True, exist_ok=True)
     return folder
-
-
-def no_lfs_on_this_machine(monkeypatch) -> None:
-    """Make the auto-detection find nothing, whatever is installed here."""
-    from lfs_telemetry import lfs_paths
-
-    monkeypatch.setattr(lfs_paths, "_STATIC_CANDIDATES", ())
-    monkeypatch.setattr(lfs_paths, "_registry_lfs_dir", lambda: None)
-    lfs_paths._static_autodetect_candidates.cache_clear()
 
 
 def deliver(bus, loader: StubLoader, laps: list[LapTelemetry]) -> None:

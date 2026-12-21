@@ -82,8 +82,8 @@ def _snapshot_card(tab):
 
 
 def _heights(panel: _BarPanel) -> list[list[float]]:
-    """The bar heights, one list per lap."""
-    return [[float(v) for v in bars.opts["height"]] for bars in panel._bars]
+    """The value each bar reaches, one list per lap."""
+    return panel.bar_values()
 
 
 def _assert_heights(panel: _BarPanel, expected: list[list[float]]) -> None:
@@ -135,8 +135,12 @@ def test_the_scale_does_not_jump_with_the_cursor(studio, qapp):
     qapp.processEvents()
     view = panel._plot.getViewBox()
     before = view.viewRange()
-    # Room for the hottest sample of any lap (93 °C), from zero.
-    assert before[1][0] <= 0.0 and before[1][1] >= 93.0
+    # The scale of the channels over the whole laps (40 to 93 °C), not
+    # of the four values under the cursor. A temperature has no zero to
+    # start from: the bars rise from the bottom of the axis.
+    assert before[1][0] <= 40.0 and before[1][1] >= 93.0
+    assert before[1][0] > 0.0
+    assert {float(bars.opts["y0"]) for bars in panel._bars} == {30.0}
 
     for x in (100.0, 1500.0, 2900.0):
         bus.cursor_moved.emit(x)
@@ -292,3 +296,27 @@ def test_the_new_texts_are_translated():
         "The bars follow the cursor of the graphs: move it over a graph.",
     ):
         assert text in _ES, text
+
+
+def test_the_bars_are_in_the_unit_a_driver_reads(studio, qapp):
+    from lfs_telemetry.studio.workbooks import Component
+
+    tab, bus, loader = studio
+    loads = [f"wheel_{corner}_vertical_load_n" for corner in WHEELS]
+    extra = {column: np.full(601, 1000.0 * (index + 2)) for index, column in enumerate(loads)}
+    lap = make_lap("a.csv", n=601, duration_s=60.0, length_m=3000.0, columns=[], extra=extra)
+    page = tab._current_page()
+    card = tab._make_card(Component(type="bar", title="Loads", channels=loads))
+    page.add_card(card)
+    deliver_laps(bus, loader, [lap])
+    qapp.processEvents()
+    panel = card._bar
+
+    assert panel.bar_values() == [pytest.approx([2.0, 3.0, 4.0, 5.0])], "kN, not newtons"
+    assert _left_label(panel) == tr("lap mean") + " [kN]"
+    assert {float(bars.opts["y0"]) for bars in panel._bars} == {0.0}, "a load starts at zero"
+    # The table of the export keeps the stored unit: the columns say newtons.
+    assert panel.frame()[loads].iloc[0].tolist() == pytest.approx([2000.0, 3000.0, 4000.0, 5000.0])
+    # Four wheels of one quantity: the ticks are the wheels.
+    ticks = panel._plot.getPlotItem().getAxis("bottom")._tickLevels[0]
+    assert [text for _x, text in ticks] == list(WHEELS)

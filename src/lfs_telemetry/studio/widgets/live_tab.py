@@ -6,6 +6,12 @@ checkbox to show it; drag it to move it and drag its bottom-right corner
 to resize it. "Lock overlays" makes every module ignore the mouse, so
 that clicks over the game reach the game.
 
+The modules are listed in three groups (timing, the car, the race), one
+compact row each: its box, a line on what it shows, the opacity of its
+background and the button that gives it its original size back. The
+page never needs a horizontal scroll bar: the descriptions are cut to
+the room there is (the whole text is in the tool tip).
+
 What is ticked, every setting of this page and each module's place, size
 and opacity are kept in the application settings: the overlay comes back
 as it was the next time Studio starts.
@@ -18,16 +24,19 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QSize, Qt, QTimer
+from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import (
     QCheckBox,
     QDoubleSpinBox,
     QFormLayout,
+    QFrame,
     QGridLayout,
     QGroupBox,
     QLabel,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QSpinBox,
     QToolButton,
     QVBoxLayout,
@@ -39,8 +48,8 @@ from ...lfs_paths import settings as app_settings
 from ...lfs_paths import settings_bool, settings_float
 from ..i18n import tr, tr_noop
 from ..signals import SignalBus
+from ..theme import MUTED_COLOR
 from ..vr import VrMirror
-from ..vr.lfs_vr_mode import LfsVrModeReader
 from ..vr.vr_mirror import REASON_QUIT, STATE_FAILING, STATE_STOPPED
 from .live_data_source import LiveDataSource, shared_live_source
 from .live_modules import (
@@ -62,8 +71,6 @@ from .live_modules import (
 )
 from .live_modules._base import KEY_LOCKED, _LiveModuleWindow
 
-# Registry: (id, label, factory(source, opacity) -> widget).
-# Order = display order in the scroll list.
 _ModuleFactory = Callable[[LiveDataSource, float], _LiveModuleWindow]
 
 
@@ -74,30 +81,83 @@ def _factory(cls: type[_LiveModuleWindow], **kw: Any) -> _ModuleFactory:
     return make
 
 
+# Registry: (id, name, factory(source, opacity) -> widget), in the order
+# of the list on the page.
 _MODULES: list[tuple[str, str, _ModuleFactory]] = [
-    # Visual aids
-    ("radar", tr_noop("Radar"), _factory(RadarWindow)),
-    ("gmeter", tr_noop("G-meter (friction circle)"), _factory(GMeterWindow)),
-    # Headline timing
-    ("delta", tr_noop("Delta bar vs personal best"), _factory(DeltaBarWindow)),
-    ("speed_delta", tr_noop("Speed delta vs PB (same track point)"), _factory(SpeedDeltaBarWindow)),
-    ("session_info", tr_noop("Session info (dynamic)"), _factory(SessionInfoWindow)),
-    ("grip", tr_noop("Grip (per wheel)"), _factory(TyreRiskWindow)),
-    # Gaps
-    ("gap_ahead", tr_noop("Gap to driver ahead"), _factory(GapAheadWindow)),
-    ("gap_behind", tr_noop("Gap to driver behind"), _factory(GapBehindWindow)),
-    # Drivetrain / dash
-    ("gear", tr_noop("Gear (big digit)"), _factory(GearWindow)),
+    # Timing
+    ("delta", tr_noop("Delta bar"), _factory(DeltaBarWindow)),
+    ("speed_delta", tr_noop("Speed delta"), _factory(SpeedDeltaBarWindow)),
+    ("session_info", tr_noop("Session info"), _factory(SessionInfoWindow)),
+    ("gap_ahead", tr_noop("Gap ahead"), _factory(GapAheadWindow)),
+    ("gap_behind", tr_noop("Gap behind"), _factory(GapBehindWindow)),
+    # Car
+    ("gear", tr_noop("Gear"), _factory(GearWindow)),
     ("rpm", tr_noop("RPM bar"), _factory(RpmWindow)),
-    ("speed", tr_noop("Speed (km/h)"), _factory(SpeedWindow)),
-    # Fuel
+    ("speed", tr_noop("Speed"), _factory(SpeedWindow)),
     ("fuel_pct", tr_noop("Fuel %"), _factory(FuelPctWindow)),
-    ("fuel_laps", tr_noop("Fuel laps remaining"), _factory(FuelLapsRemainingWindow)),
-    # Flags
-    ("flags", tr_noop("Flags (BLUE / YELLOW)"), _factory(FlagsWindow)),
-    # Pit lane
-    ("pit_limiter", tr_noop("Pit limiter (flashing + speed delta)"), _factory(PitLimiterWindow)),
+    ("fuel_laps", tr_noop("Laps of fuel"), _factory(FuelLapsRemainingWindow)),
+    ("grip", tr_noop("Grip"), _factory(TyreRiskWindow)),
+    ("gmeter", tr_noop("G-meter"), _factory(GMeterWindow)),
+    # Race
+    ("flags", tr_noop("Flags"), _factory(FlagsWindow)),
+    ("pit_limiter", tr_noop("Pit limiter"), _factory(PitLimiterWindow)),
+    ("radar", tr_noop("Radar"), _factory(RadarWindow)),
 ]
+
+# The headings of the list, and the modules under each.
+_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (tr_noop("Timing"), ("delta", "speed_delta", "session_info", "gap_ahead", "gap_behind")),
+    (tr_noop("Car"), ("gear", "rpm", "speed", "fuel_pct", "fuel_laps", "grip", "gmeter")),
+    (tr_noop("Race"), ("flags", "pit_limiter", "radar")),
+)
+
+# What each module shows, in one line.
+_DESCRIPTIONS: dict[str, str] = {
+    "delta": tr_noop("Time gained or lost against your best lap, at this point of the track"),
+    "speed_delta": tr_noop("Your speed now against your best lap at this point"),
+    "session_info": tr_noop("Position, lap, lap times, gaps and the standings"),
+    "gap_ahead": tr_noop("Seconds and metres to the car ahead of you in the standings"),
+    "gap_behind": tr_noop("Seconds and metres to the car behind you in the standings"),
+    "gear": tr_noop("The gear, as one big digit"),
+    "rpm": tr_noop("The revs, on a bar that ends at the red line set below"),
+    "speed": tr_noop("Speed in km/h"),
+    "fuel_pct": tr_noop("Fuel left in the tank"),
+    "fuel_laps": tr_noop("Laps the fuel lasts and, in a race, the margin at the flag"),
+    "grip": tr_noop("Grip each tyre has in hand, and how it went past its limit"),
+    "gmeter": tr_noop("Braking, acceleration and cornering, as a dot on a dial"),
+    "flags": tr_noop("Blue flag and yellow flag"),
+    "pit_limiter": tr_noop("Limiter on or off, and your speed against the pit lane limit"),
+    "radar": tr_noop("The cars around yours seen from above, and a warning of a car alongside"),
+}
+
+
+class _ElidedLabel(QLabel):
+    """A one-line label that is cut with "…" to the width it is given.
+
+    A plain label asks for the width of its whole text, which is what
+    put a horizontal scroll bar under the list of modules. This one asks
+    for none: it takes what the row has left, and the whole text is its
+    tool tip.
+    """
+
+    def __init__(self, text: str, parent: QWidget | None = None) -> None:
+        super().__init__(text, parent)
+        self.setToolTip(text)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(0, super().minimumSizeHint().height())
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        painter.setPen(self.palette().color(self.foregroundRole()))
+        shown = self.fontMetrics().elidedText(
+            self.text(), Qt.TextElideMode.ElideRight, self.width()
+        )
+        painter.drawText(
+            self.rect(), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), shown
+        )
+        painter.end()
 
 
 # Settings keys of the values of this page (the per-module opacity,
@@ -164,68 +224,103 @@ class LiveTab(QWidget):
         self._vr_status_timer = QTimer(self)
         self._vr_status_timer.setInterval(1500)
         self._vr_status_timer.timeout.connect(self._refresh_vr_status)
-        # The status also says what LFS's cfg.txt selects; the file is
-        # parsed again only when it changes.
-        self._vr_mode_reader = LfsVrModeReader()
-
-        # ----- Scrollable module toggles ------------------------------
-        modules_box = QGroupBox(
+        # ----- The modules: three groups of compact rows ---------------
+        settings = app_settings()
+        self._instructions = QLabel(
             tr(
-                "Overlay modules \u2014 drag a module to move it, drag its "
-                "bottom-right corner to resize it. What is ticked and each "
+                "Tick a module to show it over the game. Drag a module to move it and "
+                "drag its bottom-right corner to resize it. What is ticked and each "
                 "module's place, size and opacity are remembered.",
             ),
             self,
         )
-        modules_layout = QGridLayout(modules_box)
-        modules_layout.setColumnStretch(0, 1)
-        settings = app_settings()
+        self._instructions.setWordWrap(True)
 
-        # Bulk actions: turn every overlay module off in one click,
+        # Bulk action: turn every overlay module off in one click,
         # useful when the screen is cluttered or when switching
-        # between configurations (race vs hot-lap vs setup work).
+        # between race and hot-lap layouts.
         self._deselect_all_btn = QPushButton(tr("Deselect all"), self)
         self._deselect_all_btn.setToolTip(tr("Hide every overlay module."))
         self._deselect_all_btn.clicked.connect(self._deselect_all_modules)
-        modules_layout.addWidget(self._deselect_all_btn, 0, 0, 1, 3)
-        row_offset = 1
 
-        for row, (mid, label, _f) in enumerate(_MODULES):
-            cb = QCheckBox(tr(label), self)
-            cb.toggled.connect(lambda on, m=mid: self._toggle_module(m, on))
-            self._checkboxes[mid] = cb
-            modules_layout.addWidget(cb, row + row_offset, 0)
+        modules_panel = QWidget(self)
+        modules_layout = QGridLayout(modules_panel)
+        modules_layout.setContentsMargins(0, 0, 0, 0)
+        modules_layout.setHorizontalSpacing(10)
+        modules_layout.setVerticalSpacing(1)
+        # Fifteen rows have to fit above the settings: small buttons.
+        modules_panel.setStyleSheet("QToolButton { padding: 0px 6px; }")
+        modules_layout.setColumnStretch(1, 1)  # the description takes what is left
+        labels = {mid: label for mid, label, _f in _MODULES}
+        row = 0
+        for title, members in _GROUPS:
+            heading = QLabel(tr(title), modules_panel)
+            heading.setStyleSheet("font-weight: 600;")
+            if row:
+                modules_layout.setRowMinimumHeight(row, 6)
+                row += 1
+            modules_layout.addWidget(heading, row, 0, 1, 2)
+            if row == 0:
+                modules_layout.addWidget(
+                    self._deselect_all_btn, row, 2, 1, 2, Qt.AlignmentFlag.AlignRight
+                )
+            row += 1
+            rule = QFrame(modules_panel)
+            rule.setFrameShape(QFrame.Shape.HLine)
+            rule.setStyleSheet(f"color: {MUTED_COLOR};")
+            modules_layout.addWidget(rule, row, 0, 1, 4)
+            row += 1
+            for mid in members:
+                cb = QCheckBox(tr(labels[mid]), modules_panel)
+                cb.toggled.connect(lambda on, m=mid: self._toggle_module(m, on))
+                self._checkboxes[mid] = cb
+                modules_layout.addWidget(cb, row, 0)
 
-            spin = QSpinBox(self)
-            spin.setRange(20, 100)
-            spin.setSuffix(" %")
-            spin.setToolTip(
-                tr(
-                    "Opacity for this overlay module \u2014 persisted between sessions.",
-                ),
-            )
-            stored = settings.value(
-                f"overlay/{mid}/opacity",
-                None,
-            )
-            pct = round(settings_float(stored, 0.85) * 100)
-            spin.setValue(max(20, min(100, pct)))
-            spin.valueChanged.connect(lambda v, m=mid: self._apply_module_opacity(m, v))
-            self._opacity_spins[mid] = spin
-            modules_layout.addWidget(spin, row + row_offset, 1)
+                about = _ElidedLabel(tr(_DESCRIPTIONS[mid]), modules_panel)
+                about.setStyleSheet("color: #8a93a0;")
+                modules_layout.addWidget(about, row, 1)
 
-            reset = QToolButton(self)
-            reset.setText("\u21ba")
-            reset.setToolTip(tr("Give this module its original size back."))
-            reset.clicked.connect(lambda _checked=False, m=mid: self._reset_module_size(m))
-            self._reset_buttons[mid] = reset
-            modules_layout.addWidget(reset, row + row_offset, 2)
-        modules_layout.setRowStretch(len(_MODULES) + row_offset, 1)
+                spin = QSpinBox(modules_panel)
+                spin.setRange(20, 100)
+                spin.setSuffix(" %")
+                spin.setToolTip(
+                    tr(
+                        "How solid the background of this module is. Its numbers stay "
+                        "solid. Remembered between sessions.",
+                    ),
+                )
+                stored = settings.value(
+                    f"overlay/{mid}/opacity",
+                    None,
+                )
+                pct = round(settings_float(stored, 0.85) * 100)
+                spin.setValue(max(20, min(100, pct)))
+                spin.valueChanged.connect(lambda v, m=mid: self._apply_module_opacity(m, v))
+                self._opacity_spins[mid] = spin
+                modules_layout.addWidget(spin, row, 2)
 
+                reset = QToolButton(modules_panel)
+                reset.setText("\u21ba")
+                reset.setToolTip(tr("Give this module its original size back."))
+                reset.setFixedHeight(spin.sizeHint().height())
+                reset.clicked.connect(lambda _checked=False, m=mid: self._reset_module_size(m))
+                self._reset_buttons[mid] = reset
+                modules_layout.addWidget(reset, row, 3)
+                row += 1
+        modules_layout.setRowStretch(row, 1)
+
+        # The list scrolls up and down when the window is short, never
+        # sideways: it is as wide as the page, and the page cannot be made
+        # narrower than a row needs.
         scroll = QScrollArea(self)
-        scroll.setWidget(modules_box)
+        scroll.setWidget(modules_panel)
         scroll.setWidgetResizable(True)
-        scroll.setMinimumHeight(260)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setMinimumHeight(200)
+        scroll.setMinimumWidth(
+            modules_panel.minimumSizeHint().width() + scroll.verticalScrollBar().sizeHint().width()
+        )
 
         # ----- Radar config -------------------------------------------
         self._radar_scale = QDoubleSpinBox(self)
@@ -321,7 +416,10 @@ class LiveTab(QWidget):
         # ----- Session info -------------------------------------------
         self._session_compact = QCheckBox(tr("Compact layout"), self)
         self._session_compact.setToolTip(
-            tr("Show condensed session info in the session overlay module."),
+            tr(
+                "Leave the standings out of the session window. A double click on "
+                "the window changes the layout too.",
+            ),
         )
         self._session_compact.setChecked(
             settings_bool(settings.value("overlay/session_info/compact"), False)
@@ -408,21 +506,18 @@ class LiveTab(QWidget):
         vr_box = QGroupBox(tr("VR"), self)
         vr_box.setLayout(vr_form)
 
-        # ----- Status label -------------------------------------------
-        self._status = QLabel(
-            tr(
-                "Start a capture, then tick the modules you want. "
-                "Each window is frameless, stays on top, and remembers "
-                "its last position and opacity.",
-            ),
-            self,
-        )
+        # ----- Status line (what the capture is doing: see _poll_runner) --
+        self._status = QLabel("", self)
         self._status.setWordWrap(True)
 
         # ----- Layout -------------------------------------------------
         layout = QVBoxLayout(self)
+        layout.addWidget(self._instructions)
         layout.addWidget(scroll, 1)
         grid = QGridLayout()
+        # The two columns of settings are equally wide.
+        grid.setColumnStretch(0, 1)
+        grid.setColumnStretch(1, 1)
         # Row 0: visual aids / timing
         grid.addWidget(radar_box, 0, 0)
         grid.addWidget(delta_box, 0, 1)
@@ -487,8 +582,6 @@ class LiveTab(QWidget):
         ``render_to_image()`` and uploads the bytes to OpenVR.
         """
         if on:
-            # The LFS folder may have been configured since the last time.
-            self._vr_mode_reader.forget()
             if self._vr_mirror is None:
                 # Pass a callable so the mirror always sees the *current*
                 # widget map, including modules toggled on after enable.
@@ -559,17 +652,7 @@ class LiveTab(QWidget):
         self._vr_status.setText(self._compose_vr_status_text())
 
     def _compose_vr_status_text(self) -> str:
-        """Build the multi-line status shown after a successful enable.
-
-        Surfaces three pieces of evidence so the user can confirm the
-        whole VR pipeline is wired up *before* putting on the headset:
-
-        * HMD model from SteamVR (proves we're talking to the runtime),
-        * the active scene-app, with a special ``LFS scene detected``
-          callout when ``LFS.exe`` owns the compositor,
-        * the LFS ``cfg.txt`` VR-mode setting when LFS is configured
-          for OpenVR/Oculus but isn't focused yet.
-        """
+        """Describe the headset and active scene reported by SteamVR."""
         mirror = self._vr_mirror
         if mirror is not None and mirror.state == STATE_FAILING:
             # Not "active": the overlays are not reaching the headset.
@@ -606,26 +689,6 @@ class LiveTab(QWidget):
                     tr(
                         "No VR scene focused — start LFS in VR mode "
                         "to see overlays in your headset."
-                    ),
-                )
-
-        # LFS cfg.txt, for the selected display device (best-effort).
-        # This is the pre-flight complement to the runtime scene check:
-        # it tells the user whether LFS will even try to enter VR.
-        cfg_found, vr_mode = self._vr_mode_reader.read()
-        if cfg_found:
-            if vr_mode is not None:
-                backend, _system = vr_mode
-                lines.append(
-                    tr("LFS display device: VR headset (") + backend + ").",
-                )
-            else:
-                lines.append(
-                    tr(
-                        "LFS is not set to a VR headset (Options \u2192 "
-                        "Display \u2192 3D/VR). It renders to the flat "
-                        "monitor, so SteamVR shows the desktop, not your "
-                        "overlays."
                     ),
                 )
 
@@ -815,7 +878,7 @@ class LiveTab(QWidget):
             self._status.setText(tr("Capture stopped. Last file: {path}").format(path=path))
         else:
             self._status.setText(
-                tr("Start a capture in the Capture tab, then enable the modules you want.")
+                tr("Press Capture in the bar above, then enable the modules you want.")
             )
 
     # ------------------------------------------------------------------

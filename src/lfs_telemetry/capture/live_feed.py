@@ -118,6 +118,9 @@ class LiveFeed:
         # Where each car was at the last snapshot, for the standings of a
         # race while a car is between the finish node and the timing line.
         self._seam = live_publisher.FinishLineSeam()
+        # The best time of each sector, of each car and of them all, kept
+        # lap after lap for the sectors the standings show.
+        self._sector_book = live_publisher.SectorBook()
         # The fuel margin of a race, and LFS's clock until which the one
         # shown is kept: the lap is cut by the track ruler a moment before
         # InSim counts it, and in between there is one lap too many to go.
@@ -357,6 +360,7 @@ class LiveFeed:
                 node_to_s_m=self._node_to_s_m,
                 track_length_m=self._track_length_m,
                 seam=self._seam,
+                sector_book=self._sector_book,
             )
         lap_ms = self._current_lap_ms(sample, ctx, now)
         delta_ms, speed_delta = self._delta(sample, ctx, lap_ms)
@@ -379,6 +383,7 @@ class LiveFeed:
             node_to_s_m=self._node_to_s_m,
             track_length_m=self._track_length_m,
             seam=self._seam,
+            sector_book=self._sector_book,
             **values,
         )
 
@@ -549,6 +554,8 @@ class LiveFeed:
                 last_sample_rpm=og.rpm,
                 last_sample_gear=og.gear,
                 last_sample_fuel_pct=og.fuel * 100.0,
+                last_sample_throttle=og.throttle,
+                last_sample_brake=og.brake,
                 last_sample_pit_limiter=bool(og.show_lights & DL_PITSPEED),
             )
         if sample.outsim is not None:

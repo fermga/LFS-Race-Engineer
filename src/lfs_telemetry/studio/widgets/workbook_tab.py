@@ -55,16 +55,18 @@ import contextlib
 import logging
 import math
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pyqtgraph as pg
-from PySide6.QtCore import QSettings, Qt, QTimer, Signal
+from PySide6.QtCore import QPoint, QSettings, Qt, QTimer, Signal
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
+    QApplication,
     QCheckBox,
     QComboBox,
     QDialog,
@@ -83,6 +85,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSplitter,
+    QStyle,
     QTabWidget,
     QToolBar,
     QToolButton,
@@ -94,7 +97,10 @@ from ...lfs_paths import settings as app_settings
 from ...lfs_paths import settings_int
 from ...telemetry import LapTelemetry, channel_info
 from ...telemetry.channels import CHANNELS
+from ...telemetry.display import axis_range, display_for
+from .. import export
 from ..charts import LapLegend, MultiChannelChart, XYScatterPanel, lap_display_name
+from ..charts.names import channels_summary, short_label, shown_unit
 from ..i18n import channel_label, tr
 from ..models import LapLoader
 from ..signals import SignalBus
@@ -144,6 +150,16 @@ _USER_PREFIX = "user:"
 # enforces, so a hand-edited component doesn't blow past what the chart
 # stack can handle.
 _MAX_CHANNELS_PER_COMPONENT = MAX_CHANNELS_PER_COMPONENT
+
+# Step of a table exported "compact": one row every this many metres.
+_COMPACT_STEP_M = 5.0
+
+# Height of the strip that shows the delta to the reference lap, once,
+# above the worksheets.
+_DELTA_STRIP_HEIGHT = 150
+# What a card puts between its edge and its plots (frame + margin): the
+# strip leaves the same, so its plot area lines up with theirs.
+_CARD_INSET = 3
 
 # Component types the Studio draws and the editor can switch between.
 _EDITABLE_TYPES: tuple[str, ...] = ("graph", "bar", "xy")
@@ -409,7 +425,10 @@ class _BarPanel(QWidget):
 
     The y-axis label says which of the two is drawn ("value at 1234 m",
     "lap mean") and the unit: the component's ``units`` option, else the
-    unit the channels share.
+    unit the channels are shown in (:mod:`telemetry.display`: kN, °C,
+    per cent). The axis follows the rule of the channels and is the same
+    in both modes; a quantity whose axis does not start at zero (a
+    temperature) has its bars rise from the bottom of the axis.
 
     Useful for per-wheel comparisons (tyre temperatures, vertical loads)
     where stacked line traces are hard to read at a glance.
@@ -427,6 +446,8 @@ class _BarPanel(QWidget):
         # Where the cursor was last put and the axis kind it was given in.
         self._cursor: tuple[float, str] | None = None
         self._bars: list[pg.BarGraphItem] = []
+        # Where the bars rise from, in the unit shown (see ``_rebuild``).
+        self._base: float = 0.0
         # A cursor move that arrived while the panel was not on screen.
         self._stale = False
 
@@ -520,6 +541,12 @@ class _BarPanel(QWidget):
         unit = self._unit()
         return f"{text} [{unit}]" if unit else text
 
+    def bar_values(self) -> list[list[float]]:
+        """The value each bar shows, in the unit of the axis: one list per lap."""
+        return [
+            [float(bars.opts["y0"]) + float(h) for h in bars.opts["height"]] for bars in self._bars
+        ]
+
     def frame(self) -> pd.DataFrame:
         """The bars as a table: one row per lap, one column per channel.
 
@@ -567,8 +594,7 @@ class _BarPanel(QWidget):
         declared = self._options().get("units")
         if isinstance(declared, str) and declared:
             return declared
-        units = {channel_info(ch).units or "" for ch in self._channels}
-        return units.pop() if len(units) == 1 else ""
+        return shown_unit(self._channels)
 
     @staticmethod
     def _lap_mean(lap: LapTelemetry, ch: str) -> float:
@@ -607,24 +633,30 @@ class _BarPanel(QWidget):
             return self._lap_mean(lap, ch)
         return self._value_at(lap, ch, cursor[0], cursor[1])
 
+    def _shown(self, ch: str, value: float) -> float:
+        """``value`` of channel ``ch`` in the unit the bars are drawn in."""
+        if not math.isfinite(value):
+            return math.nan
+        return float(display_for(ch).shown(value))
+
     def _short_label(self, ch: str) -> str:
-        return channel_label(ch)
+        return short_label(ch, self._channels)
 
     def _value_range(self) -> tuple[float, float] | None:
-        """``(lowest, highest)`` any bar can reach, zero included, over the laps."""
-        low, high = 0.0, 0.0
-        found = False
+        """The range of the y-axis, in the unit shown: the rule of the channels.
+
+        Worked out over the whole laps, so the axis is the same whether
+        the bars are lap means or follow the cursor, and does not jump
+        as the cursor moves.
+        """
+        series = []
         for lap in self._laps:
             for ch in self._channels:
                 try:
-                    values = self._cache.y(lap, ch)
+                    series.append((ch, self._cache.y(lap, ch)))
                 except (KeyError, TypeError):
                     continue
-                finite = values[np.isfinite(values)]
-                if finite.size:
-                    low, high = min(low, float(finite.min())), max(high, float(finite.max()))
-                    found = True
-        return (low, high) if found and high > low else None
+        return axis_range(series)
 
     def _rebuild(self) -> None:
         """Lay the bars out again: the laps, the channels or the mode changed."""
@@ -653,14 +685,17 @@ class _BarPanel(QWidget):
             if self.follows_cursor()
             else ""
         )
-        self._update_bars()
         view = plot.getViewBox()
-        span = self._value_range() if self.follows_cursor() else None
+        span = self._value_range()
+        # A bar shows a value by its length: it starts at zero when zero
+        # is on the axis and at the bottom of the axis when it is not.
+        self._base = span[0] if span is not None and span[0] > 0.0 else 0.0
+        if span is not None and span[1] < 0.0:
+            self._base = span[1]
+        self._update_bars()
         if span is not None:
-            # Bars that follow the cursor keep one scale, or the axis
-            # would jump with every move.
             view.setXRange(-0.5, len(self._channels) - 0.5, padding=0)
-            view.setYRange(span[0], span[1], padding=0.05)
+            view.setYRange(span[0], span[1], padding=0.03)
         else:
             view.autoRange()
 
@@ -672,12 +707,13 @@ class _BarPanel(QWidget):
         bar_width = 0.8 / max(n_laps, 1)
         for lap_idx, (lap, bars) in enumerate(zip(self._laps, self._bars, strict=True)):
             offset = (lap_idx - (n_laps - 1) / 2.0) * bar_width
-            values = [self._value(lap, ch, cursor) for ch in self._channels]
+            values = [self._shown(ch, self._value(lap, ch, cursor)) for ch in self._channels]
             # A channel without a value here gets no bar, not a zero.
             shown = [(i + offset, v) for i, v in enumerate(values) if math.isfinite(v)]
             bars.setOpts(
                 x=np.array([x for x, _v in shown], dtype=float),
-                height=np.array([v for _x, v in shown], dtype=float),
+                y0=self._base,
+                height=np.array([v - self._base for _x, v in shown], dtype=float),
             )
         self._plot.setLabel("left", self.axis_label(), color=TEXT_COLOR)
 
@@ -818,6 +854,11 @@ class _ComponentCard(QFrame):
         kind = self.component.type
         if kind == "graph":
             chart = MultiChannelChart(self)
+            # The delta to the reference lap is shown once, above the
+            # worksheets, not in every card.
+            chart.set_delta_visible(False)
+            # What the x-axis is, is chosen and written in the toolbar.
+            chart.set_x_title_visible(False)
             chart.set_channels(list(self.component.channels))
             chart.set_overlay_mode(bool(self.component.options.get("overlay", True)))
             chart.set_normalize(bool(self.component.options.get("normalize", False)))
@@ -933,7 +974,7 @@ class _ComponentCard(QFrame):
         return self._xy
 
     def export_frame(self) -> pd.DataFrame:
-        """The data this card shows, as a table.
+        """The data this card shows, as a table in the stored units.
 
         A graph gives the samples inside its visible x-range, a bar card
         the values of its bars, an XY card its points. Empty if the card
@@ -947,6 +988,35 @@ class _ComponentCard(QFrame):
             return self._xy.frame()
         return pd.DataFrame()
 
+    def export_content(self) -> str:
+        """One sentence on what :meth:`export_frame` holds, for its heading."""
+        if self._chart is not None:
+            return tr("every sample of the stretch in view, one row per sample and lap")
+        if self._bar is not None:
+            cursor = self._bar.bar_cursor()
+            if cursor is None:
+                return tr("the mean of each channel over the lap, one row per lap")
+            where = f"{cursor[0]:.0f} m" if cursor[1] == "distance" else f"{cursor[0]:.2f} s"
+            return tr("the value of each channel at {where}, one row per lap").format(where=where)
+        if self._xy is not None:
+            return tr("every sample of the laps as a point, one row per sample and lap")
+        return ""
+
+    def export_window(self) -> tuple[float, float] | None:
+        """The stretch of the x-axis a graph shows (``None``: the whole lap)."""
+        chart = self._chart
+        if chart is None or chart.x_is_auto():
+            return None
+        return chart.x_range()
+
+    def export_part(self) -> export.Part:
+        """This card for a picture: its title, what it draws and its plots."""
+        return export.Part(
+            caption=self.component.title,
+            pixmap=self._body.grab(),
+            hint=self._channels_lbl.text(),
+        )
+
     # ---- helpers ------------------------------------------------------
 
     def _apply_active_style(self) -> None:
@@ -957,16 +1027,9 @@ class _ComponentCard(QFrame):
 
     def _refresh_channels_label(self) -> None:
         chans = self.component.channels
-        if not chans:
-            text = tr("(no channels)")
-        elif len(chans) <= 3:
-            text = ", ".join(chans)
-        else:
-            text = tr("{first} (+{rest} more)").format(
-                first=", ".join(chans[:3]),
-                rest=len(chans) - 3,
-            )
-        self._channels_lbl.setText(text)
+        self._channels_lbl.setText(channels_summary(chans))
+        # The column names, for whoever looks for them in a CSV.
+        self._channels_lbl.setToolTip(", ".join(chans))
 
     def _on_overlay_toggled(self, checked: bool) -> None:
         self.component.options["overlay"] = bool(checked)
@@ -1006,6 +1069,9 @@ class _WorksheetPage(QScrollArea):
         self.cards: list[_ComponentCard] = list(cards)
         self.setWidgetResizable(True)
         self.setFrameShape(QFrame.Shape.NoFrame)
+        # Always there, so the plots are as wide whether the cards fit
+        # the page or not and line up with the delta strip above.
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
 
         host = QWidget(self)
         vbox = QVBoxLayout(host)
@@ -1209,19 +1275,49 @@ class WorkbookTab(QWidget):
         self._reset_zoom_btn.clicked.connect(self._reset_zoom)
         view_row.addWidget(self._reset_zoom_btn)
 
-        self._export_png_btn = QPushButton(tr("Export PNG\u2026"), view_strip)
-        self._export_png_btn.setToolTip(tr("Save an image of the active component."))
+        # The button exports the active component; its arrow offers the
+        # whole worksheet and, for tables, a row every few metres.
+        self._export_png_btn = QToolButton(view_strip)
+        self._export_png_btn.setText(tr("Export PNG\u2026"))
+        self._export_png_btn.setToolTip(
+            tr(
+                "Save a picture of the active component, with a heading that says "
+                "what it shows: car, track, laps and their times."
+            )
+        )
         self._export_png_btn.clicked.connect(self._action_export_png)
+        png_menu = QMenu(self._export_png_btn)
+        png_menu.addAction(tr("Active component\u2026"), self._action_export_png)
+        png_menu.addAction(tr("Whole worksheet\u2026"), self._action_export_worksheet_png)
+        self._export_png_btn.setMenu(png_menu)
+        self._export_png_btn.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
         view_row.addWidget(self._export_png_btn)
 
-        self._export_csv_btn = QPushButton(tr("Export CSV\u2026"), view_strip)
+        self._export_csv_btn = QToolButton(view_strip)
+        self._export_csv_btn.setText(tr("Export CSV\u2026"))
         self._export_csv_btn.setToolTip(
             tr(
-                "Save the data the active component shows as CSV: for a graph, "
+                "Save the data the active component shows as a table that describes "
+                "itself: laps, units and the meaning of every column. For a graph, "
                 "every sample of the visible range."
             )
         )
         self._export_csv_btn.clicked.connect(self._action_export_csv)
+        csv_menu = QMenu(self._export_csv_btn)
+        csv_menu.addAction(
+            tr("Active component: every sample in view\u2026"), self._action_export_csv
+        )
+        step = f"{_COMPACT_STEP_M:g}"
+        csv_menu.addAction(
+            tr("Active component: one row every {step} m\u2026").format(step=step),
+            lambda: self._action_export_compact(whole_worksheet=False),
+        )
+        csv_menu.addAction(
+            tr("Whole worksheet: one row every {step} m\u2026").format(step=step),
+            lambda: self._action_export_compact(whole_worksheet=True),
+        )
+        self._export_csv_btn.setMenu(csv_menu)
+        self._export_csv_btn.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
         view_row.addWidget(self._export_csv_btn)
 
         # ---- notice strip ----------------------------------------------
@@ -1261,12 +1357,33 @@ class WorkbookTab(QWidget):
         tab_bar.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         tab_bar.customContextMenuRequested.connect(self._on_tab_bar_menu)
 
+        # ---- delta strip ---------------------------------------------
+        # The time gained or lost against the reference lap is the same
+        # whatever worksheet is on screen: one strip above them all, in
+        # step with their zoom and their cursor.
+        self._delta_strip = QWidget(self)
+        strip_row = QHBoxLayout(self._delta_strip)
+        self._delta_strip_row = strip_row
+        scroll_bar = QApplication.style().pixelMetric(QStyle.PixelMetric.PM_ScrollBarExtent)
+        strip_row.setContentsMargins(_CARD_INSET, 0, _CARD_INSET + scroll_bar, 0)
+        self._delta_chart = MultiChannelChart(self._delta_strip)
+        self._delta_chart.set_x_title_visible(False)
+        self._delta_chart.set_axis_kind(self._axis_kind)
+        strip_row.addWidget(self._delta_chart)
+        self._delta_strip.setFixedHeight(_DELTA_STRIP_HEIGHT)
+        self._delta_strip.hide()
+        self._delta_chart.cursor_moved.connect(self._signals.cursor_moved)
+        self._delta_chart.cursor_left.connect(self._on_chart_cursor_left)
+        self._delta_chart.x_range_changed.connect(self._on_delta_zoomed)
+        self._delta_chart.zoom_reset.connect(self._on_delta_zoom_reset)
+
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
         layout.setSpacing(3)
         layout.addWidget(toolbar)
         layout.addWidget(view_strip)
         layout.addWidget(self._notice)
+        layout.addWidget(self._delta_strip)
         layout.addWidget(self._ws_tabs, 1)
 
         # Build the pages, on the worksheet last used.
@@ -1276,7 +1393,8 @@ class WorkbookTab(QWidget):
             self._show_notice(startup_problem)
 
         # ---- signal wiring -------------------------------------------
-        signals.laps_selected.connect(self._on_laps_selected)
+        # The selection with the reference lap in front (see the bus).
+        signals.laps_compared.connect(self._on_laps_selected)
         signals.channels_changed.connect(self._on_channels_changed)
         loader.lap_loaded.connect(self._on_lap_loaded)
         loader.lap_failed.connect(self._on_lap_failed)
@@ -1813,6 +1931,36 @@ class WorkbookTab(QWidget):
         self._axis_kind = kind
         for card in self._all_cards():
             self._update_card(card, partial(card.set_axis_kind, kind))
+        self._delta_chart.set_axis_kind(kind)
+        self._sync_delta_strip()
+
+    def _sync_delta_strip(self) -> None:
+        """Show the delta strip when there is a delta: two laps, by distance."""
+        self._delta_strip.setVisible(self._delta_chart.has_delta())
+        self._fit_delta_strip()
+
+    def _fit_delta_strip(self) -> None:
+        """Make the strip's plot as wide as the plots of the cards under it.
+
+        The cards sit inside a frame, a margin and a scroll bar whose
+        widths depend on the style: measured, not assumed, so that one
+        crosshair is one straight line from the strip down the page.
+        """
+        charts = [c for c in self._page_charts(self._current_page()) if c.isVisible()]
+        if not charts or not self._delta_strip.isVisible():
+            return
+        reference = charts[0]
+        left = reference.mapTo(self, QPoint(0, 0)).x() - self._delta_strip.x()
+        right = self._delta_strip.width() - left - reference.width()
+        margins = (max(left, 0), 0, max(right, 0), 0)
+        current = self._delta_strip_row.contentsMargins()
+        if (current.left(), current.right()) != (margins[0], margins[2]):
+            self._delta_strip_row.setContentsMargins(*margins)
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        # Once the cards have their new width.
+        QTimer.singleShot(0, self, self._fit_delta_strip)
 
     def _on_external_axis_kind(self, kind: str) -> None:
         """The axis kind was set elsewhere on the bus: follow it.
@@ -1845,17 +1993,50 @@ class WorkbookTab(QWidget):
         """The user zoomed or panned ``card``; with Link X its worksheet follows."""
         if not self._link_x:
             return
-        for chart in self._page_charts(self._page_of(card)):
+        page = self._page_of(card)
+        for chart in self._page_charts(page):
             if chart is not card.chart():
                 chart.set_x_range(lo, hi)
+        if page is self._current_page():
+            self._delta_chart.set_x_range(lo, hi)
 
     def _on_card_zoom_reset(self, card: _ComponentCard) -> None:
         """The user double-clicked ``card``; with Link X its worksheet follows."""
         if not self._link_x:
             return
-        for chart in self._page_charts(self._page_of(card)):
+        page = self._page_of(card)
+        for chart in self._page_charts(page):
             if chart is not card.chart():
                 chart.reset_zoom()
+        if page is self._current_page():
+            self._delta_chart.reset_zoom()
+
+    def _on_delta_zoomed(self, lo: float, hi: float) -> None:
+        """The user zoomed the delta strip; with Link X the worksheet on screen follows."""
+        if not self._link_x:
+            return
+        for chart in self._page_charts(self._current_page()):
+            chart.set_x_range(lo, hi)
+
+    def _on_delta_zoom_reset(self) -> None:
+        if not self._link_x:
+            return
+        for chart in self._page_charts(self._current_page()):
+            chart.reset_zoom()
+
+    def _align_delta_strip(self) -> None:
+        """With Link X, give the delta strip the zoom of the worksheet on screen."""
+        if not self._link_x:
+            return
+        charts = self._page_charts(self._current_page())
+        if not charts:
+            return
+        if charts[0].x_is_auto():
+            self._delta_chart.reset_zoom()
+        else:
+            window = charts[0].x_range()
+            if window is not None:
+                self._delta_chart.set_x_range(*window)
 
     def _align_page(self, page: _WorksheetPage, source: MultiChannelChart | None = None) -> None:
         """Give every graph of ``page`` the x-range of ``source``.
@@ -1879,6 +2060,8 @@ class WorkbookTab(QWidget):
                 chart.reset_zoom()
             else:
                 chart.set_x_range(*window)
+        if page is self._current_page():
+            self._align_delta_strip()
 
     def _join_page_zoom(
         self,
@@ -1915,32 +2098,151 @@ class WorkbookTab(QWidget):
         """Show the whole lap on every graph of the worksheet on screen."""
         for chart in self._page_charts(self._current_page()):
             chart.reset_zoom()
+        self._delta_chart.reset_zoom()
 
     # ------------------------------------------------------------------
     # Export of the active card
     # ------------------------------------------------------------------
 
+    def _export_laps(self) -> list[LapTelemetry]:
+        return self._ordered_loaded_laps()
+
+    def _reading_lines(self, cards: Sequence[_ComponentCard], n_laps: int) -> list[str]:
+        """How to read the graphs of ``cards``, for the heading of their picture."""
+        charts = [chart for chart in (card.chart() for card in cards) if chart is not None]
+        return export.reading_lines(
+            splits=any(chart.split_positions() for chart in charts),
+            strips=any(chart.has_strips() for chart in charts),
+            overlaid_laps=n_laps > 1 and any(chart.has_shared_rows() for chart in charts),
+        )
+
+    def _axis_line(self, card: _ComponentCard | None) -> str:
+        """What the x-axis is, for the heading of an export of ``card``."""
+        if card is not None and card.chart() is None:
+            return ""  # bars and XY clouds have no x-axis of the lap
+        window = card.export_window() if card is not None else None
+        if card is None:
+            charts = self._page_charts(self._current_page())
+            if charts and not charts[0].x_is_auto():
+                window = charts[0].x_range()
+        return export.axis_line(self._axis_kind, window)
+
     def export_active_card_png(self, path: str | Path) -> bool:
-        """Write an image of the active card to ``path``. True on success."""
+        """Write a picture of the active card to ``path``. True on success.
+
+        The picture is the card's plots under a heading that says what
+        they are: title, car and track, the x-axis, and every lap with
+        its colour, line style and time.
+        """
         card = self._active_card
         if card is None:
             return False
-        return bool(card.grab().save(str(path), "PNG"))
+        laps = export.lap_lines(self._export_laps())
+        lines = [
+            export.context_line(laps),
+            self._axis_line(card),
+            *self._reading_lines([card], len(laps)),
+        ]
+        # The title is the heading of the picture: not repeated over the plots.
+        part = replace(card.export_part(), caption="")
+        image = export.compose_image(card.component.title, lines, laps, [part])
+        return export.save_png(image, path)
+
+    def export_worksheet_png(self, path: str | Path) -> bool:
+        """Write a picture of the worksheet on screen: the delta and every card."""
+        page = self._current_page()
+        if page is None or not page.cards:
+            return False
+        laps = export.lap_lines(self._export_laps())
+        parts: list[export.Part] = []
+        if self._delta_strip.isVisible():
+            parts.append(
+                export.Part(
+                    caption=tr("Δt vs ref [s]"),
+                    pixmap=self._delta_chart.grab(),
+                    hint=tr("above zero the lap is behind the reference lap, below zero ahead"),
+                )
+            )
+        parts.extend(card.export_part() for card in page.cards)
+        title = f"{self._workbook.name} · {page.worksheet.title}"
+        lines = [
+            export.context_line(laps),
+            self._axis_line(None),
+            *self._reading_lines(page.cards, len(laps)),
+        ]
+        image = export.compose_image(title, lines, laps, parts)
+        return export.save_png(image, path)
 
     def export_active_card_csv(self, path: str | Path) -> int:
-        """Write the data the active card shows to ``path`` as CSV.
+        """Write the data the active card shows to ``path`` as a described CSV.
 
-        Returns the number of rows written; ``0`` means there was nothing
-        to export and no file was created.
+        The table is in the units shown, under ``#`` lines that say what
+        it holds (see :mod:`lfs_telemetry.studio.export`). Returns the
+        number of rows written; ``0`` means there was nothing to export
+        and no file was created.
         """
         card = self._active_card
         if card is None:
             return 0
-        frame = card.export_frame()
-        if frame.empty:
+        stored = card.export_frame()
+        if stored.empty:
             return 0
-        frame.to_csv(Path(path), index=False)
-        return len(frame)
+        keys = {
+            "lap": export.lap_column(),
+            "distance_m": export.x_column("distance"),
+            "time_s": export.x_column("time"),
+        }
+        table, columns = export.shown_table(stored, keys)
+        laps = export.lap_lines(self._export_laps())
+        lines = export.preamble(
+            title=card.component.title,
+            content=card.export_content(),
+            laps=laps,
+            axis=self._axis_line(card),
+            columns=columns,
+        )
+        return export.write_csv(path, table, lines)
+
+    def export_compact_csv(self, path: str | Path, *, whole_worksheet: bool) -> int:
+        """Write the graphs' channels one row every few metres, with time and delta.
+
+        Of the active card, or of every graph of the worksheet on screen.
+        Returns the rows written; ``0`` when there is nothing to write
+        (no laps, no graph channels, or laps without position).
+        """
+        page = self._current_page()
+        cards = list(page.cards) if (whole_worksheet and page is not None) else [self._active_card]
+        graphs = [card for card in cards if card is not None and card.chart() is not None]
+        channels = list(dict.fromkeys(ch for card in graphs for ch in card.component.channels))
+        laps = self._export_laps()
+        if not graphs or not channels or not laps:
+            return 0
+        window = graphs[0].export_window()
+        table, columns = export.compact_table(laps, channels, _COMPACT_STEP_M, window)
+        if table.empty:
+            return 0
+        if whole_worksheet and page is not None:
+            title = f"{self._workbook.name} · {page.worksheet.title}"
+        else:
+            title = graphs[0].component.title
+        step = f"{_COMPACT_STEP_M:g}"
+        lines = export.preamble(
+            title=title,
+            content=tr(
+                "one row for every {step} m of each lap: the mean of each channel over "
+                "the step, the lap clock and the time lost or gained to the reference lap"
+            ).format(step=step),
+            laps=export.lap_lines(laps),
+            axis=export.axis_line("distance", window),
+            columns=columns,
+            notes=[
+                tr(
+                    "A yes/no column is 1 when it was on at any moment of the step; "
+                    "a gear is the one engaged at the end of the step."
+                )
+            ],
+        )
+        return export.write_csv(path, table, lines)
 
     def _export_path(self, card: _ComponentCard, suffix: str) -> str:
         """Suggested file for an export: next to the first lap, named after the card."""
@@ -1971,6 +2273,80 @@ class WorkbookTab(QWidget):
             )
         else:
             QMessageBox.warning(self, tr("Export"), tr("Could not write {path}.").format(path=path))
+
+    def _action_export_worksheet_png(self) -> None:
+        page = self._current_page()
+        if page is None or not page.cards:
+            QMessageBox.information(
+                self, tr("Export"), tr("This worksheet has nothing to export yet.")
+            )
+            return
+        stem = Path(workbook_filename(page.worksheet.title)).stem
+        folder = self._requested_paths[0].parent if self._requested_paths else Path()
+        chosen, _filter = QFileDialog.getSaveFileName(
+            self,
+            tr("Export worksheet as PNG"),
+            str(folder / f"{stem}.png"),
+            tr("PNG image (*.png)"),
+        )
+        if not chosen:
+            return
+        path = Path(chosen)
+        if path.suffix.lower() != ".png":
+            path = path.with_name(path.name + ".png")
+        if self.export_worksheet_png(path):
+            self._signals.status_message.emit(
+                tr("Exported ‘{title}’ to {path}.").format(title=page.worksheet.title, path=path),
+                5000,
+            )
+        else:
+            QMessageBox.warning(self, tr("Export"), tr("Could not write {path}.").format(path=path))
+
+    def _action_export_compact(self, *, whole_worksheet: bool) -> None:
+        page = self._current_page()
+        card = self._active_card
+        if self._axis_kind != "distance":
+            QMessageBox.information(
+                self,
+                tr("Export"),
+                tr("A table by distance needs the x-axis set to Distance."),
+            )
+            return
+        if whole_worksheet:
+            title = page.worksheet.title if page is not None else ""
+        else:
+            title = card.component.title if card is not None else ""
+        stem = Path(workbook_filename(title or "export")).stem
+        folder = self._requested_paths[0].parent if self._requested_paths else Path()
+        probe = folder / f"{stem}_{_COMPACT_STEP_M:g}m.csv"
+        chosen, _filter = QFileDialog.getSaveFileName(
+            self,
+            tr("Export a table by distance as CSV"),
+            str(probe),
+            tr("CSV file (*.csv)"),
+        )
+        if not chosen:
+            return
+        path = Path(chosen)
+        if path.suffix.lower() != ".csv":
+            path = path.with_name(path.name + ".csv")
+        try:
+            rows = self.export_compact_csv(path, whole_worksheet=whole_worksheet)
+        except OSError as exc:
+            QMessageBox.warning(
+                self, tr("Export"), tr("Could not write {path}.").format(path=path) + f"\n{exc}"
+            )
+            return
+        if rows == 0:
+            QMessageBox.information(
+                self,
+                tr("Export"),
+                tr("Nothing to export: load a lap and give the component channels first."),
+            )
+            return
+        self._signals.status_message.emit(
+            tr("Exported ‘{title}’ to {path}.").format(title=title, path=path), 5000
+        )
 
     def _action_export_csv(self) -> None:
         card = self._active_card
@@ -2103,6 +2479,8 @@ class WorkbookTab(QWidget):
     def _on_worksheet_changed(self, index: int) -> None:
         self._settings().setValue(_SETTINGS_WS_INDEX, int(index))
         page = self._page_at(index)
+        self._align_delta_strip()
+        QTimer.singleShot(0, self, self._fit_delta_strip)
         if page is not None and any(c is self._active_card for c in page.cards):
             return  # the active card is already on this worksheet
         # A crosshair left on the worksheet now hidden would be stale
@@ -2439,6 +2817,11 @@ class WorkbookTab(QWidget):
         """Hand ``laps`` to every card; one card failing stops only itself."""
         for card in self._all_cards():
             self._update_card(card, partial(card.set_laps, laps))
+        try:
+            self._delta_chart.set_laps(laps)
+        except Exception:
+            LOG.exception("the delta strip could not be updated")
+        self._sync_delta_strip()
 
     def _refresh_all_cards(self) -> None:
         laps = self._ordered_loaded_laps()
@@ -2466,10 +2849,13 @@ class WorkbookTab(QWidget):
         page = self._current_page()
         for card in page.cards if page is not None else []:
             card.set_cursor_x(x)
+        if self._delta_strip.isVisible():
+            self._delta_chart.set_cursor_x(x)
 
     def _on_external_cursor_left(self) -> None:
         for card in self._all_cards():
             card.hide_cursor()
+        self._delta_chart.hide_cursor()
 
     def _on_chart_cursor_left(self) -> None:
         """A chart says the pointer left it.
@@ -2483,6 +2869,8 @@ class WorkbookTab(QWidget):
             chart = card.chart()
             if chart is not None and chart.underMouse():
                 return
+        if self._delta_chart.underMouse():
+            return
         self._signals.cursor_left.emit()
 
 

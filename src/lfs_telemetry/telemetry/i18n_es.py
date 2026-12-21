@@ -501,12 +501,10 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " bloqueadas (velocímetro bajo) o patinando (velocímetro alto)."
     ),
     "rpm": (
-        "Régimen del motor (rev/min) desde OutGauge. Trazas planas"
-        " contra el corte de revoluciones = subiste tarde de marcha"
-        " (estás golpeando el limitador); caídas grandes de rpm en"
-        " el cambio = relación demasiado larga o cambio fuera de la"
-        " zona de par. En motores atmosféricos el punto dulce es"
-        " mantenerse en el tercio superior de la curva de par."
+        "Régimen del motor (rev/min) según OutGauge. Una meseta en el límite de"
+        " revoluciones puede indicar que actúa el limitador. Compara la caída de"
+        " rpm al subir de marcha con el tiempo que tardas en recuperar la"
+        " aceleración en la misma recta."
     ),
     "gear_lfs": (
         "Marcha engranada actual (R, N, 1..N) desde OutGauge."
@@ -688,21 +686,20 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " pitch_rate_rads."
     ),
     "roll_rate_rads": (
-        "Velocidad de balanceo (rad/s) en torno al eje longitudinal del coche:"
-        " la velocidad angular de OutSim proyectada sobre el morro."
-        " Positiva = el lado derecho baja (el coche balancea hacia su"
-        " derecha, como al entrar en una curva a izquierdas). Picos"
-        " grandes en cambios rápidos de apoyo (chicanes) indican barras"
-        " estabilizadoras o muelles blandos y transferencia lenta."
+        "Velocidad de balanceo (rad/s) en torno al eje longitudinal del coche,"
+        " obtenida al proyectar la velocidad angular de OutSim hacia el morro."
+        " Positiva = el lado derecho baja, como al entrar en una curva a"
+        " izquierdas. En una chicane, compara los picos de balanceo con los"
+        " cambios de sentido del volante y la transferencia de carga de un lado"
+        " al otro."
     ),
     "pitch_rate_rads": (
-        "Velocidad de cabeceo (rad/s) en torno al eje transversal del coche: la"
-        " velocidad angular de OutSim proyectada a lo ancho del coche."
-        " Positiva = el morro sube. Pulsos negativos al pisar el freno"
-        " (clavada del morro), positivos al acelerar (cuclillas). La"
-        " magnitud escala con la fuerza de freno/gas dividida por la"
-        " rigidez delantera/trasera; también sigue a la pista en"
-        " crestas y vaguadas."
+        "Velocidad de cabeceo (rad/s) en torno al eje transversal del coche,"
+        " obtenida al proyectar la velocidad angular de OutSim a lo ancho del"
+        " coche. Positiva = el morro sube. Busca pulsos negativos al frenar y"
+        " positivos al acelerar. Las crestas y vaguadas también afectan al"
+        " cabeceo. Compara con las trazas de los pedales y el recorrido de"
+        " suspensión de cada eje."
     ),
     "pitch": (
         "Ángulo de cabeceo del chasis (rad) en ejes del mundo, positivo"
@@ -777,19 +774,15 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " el mismo canal que beta_deg; allí se explica cómo leerlo."
     ),
     "understeer_index": (
-        "Parte de la guiñada de coche neutro que el coche no entrega:"
-        " (yaw_teórica − yaw_medida) / |yaw_teórica|, medida en el"
-        " sentido en que el coche gira realmente, así que se lee igual"
-        " en curvas a izquierdas y a derechas. 0 = neutro; hacia +1 ="
-        " subviraje (el delantero se va abierto; +1 = no rota nada);"
-        " negativo = sobreviraje (el trasero rota más de lo que pide"
-        " el volante); por debajo de −1 = el coche rota en contra de"
-        " la dirección (contravolante). En blanco por debajo de 5 m/s"
-        " y con menos de ~1° de dirección. La mayoría de coches se"
-        " ponen a punto para subvirar a alta velocidad, así que espera"
-        " valores positivos en curvas rápidas y fíjate en cómo cambia"
-        " el nivel: entrada, mitad o salida diagnostican problemas"
-        " distintos (geometría delantera, transferencia, diferencial)."
+        "Diferencia relativa entre la velocidad de guiñada teórica y la"
+        " medida, (yaw_teórica − yaw_medida) / |yaw_teórica|, en el sentido"
+        " de giro del coche. El signo se interpreta igual a izquierdas y a"
+        " derechas. 0 = neutro. Los valores positivos indican subviraje"
+        " (+1 = el coche no gira). Los negativos indican sobreviraje. Por debajo de −1"
+        " el coche gira en sentido opuesto al volante (contravolante). En blanco"
+        " por debajo de 5 m/s y con menos de ~1° de dirección. Compara entrada,"
+        " ápice y salida a velocidades similares. Observa si los picos que se"
+        " repiten coinciden con cambios en el volante, el freno o el acelerador."
     ),
     "transfer_long_n_real": (
         "Transferencia longitudinal de carga medida (N): la carga que"
@@ -817,14 +810,12 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " definición que transfer_lat_n_real, para poder superponerlas."
     ),
     "transfer_lat_n_real": (
-        "Transferencia lateral de carga medida (N): la carga que pasa"
-        " de las ruedas derechas a las izquierdas, (izquierda −"
-        " derecha) / 2. Positiva en curvas a derechas (el lado"
-        " izquierdo es el exterior), negativa a izquierdas. Superponla"
-        " con transfer_lat_n_theoretical (m · a_lat · h_cg / vía). El"
-        " reparto del total entre eje delantero y trasero depende de"
-        " la rigidez al balanceo: sesgarla hacia delante añade"
-        " transferencia delantera (más subviraje) y viceversa."
+        "Transferencia lateral de carga medida (N), la carga que pasa de las"
+        " ruedas derechas a las izquierdas, (izquierda − derecha) / 2. Positiva"
+        " en curvas a derechas (el lado izquierdo es el exterior), negativa a"
+        " izquierdas. Superponla con transfer_lat_n_theoretical (m · a_lat · h_cg"
+        " / vía). Compara las cargas izquierda y derecha de cada eje para ver"
+        " cuánto aporta cada eje al total."
     ),
     "load_total_n": (
         "Suma de las cuatro cargas verticales (N). Debe rondar el"
@@ -851,25 +842,22 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " pianos y crestas)."
     ),
     "brake_bias_front_real": (
-        "Reparto real de frenada delantera bajo frenada"
-        " (fuerza_freno_delantera / fuerza_freno_total). Si se"
-        " separa del valor configurado, o el ABS está interviniendo"
-        " en un eje o las ruedas de un eje se han bloqueado. Demasiado"
-        " adelante = bloqueo delantero; demasiado atrás = bloqueo"
-        " trasero y sobreviraje brusco."
+        "Fracción de la fuerza de frenado medida que corresponde al eje"
+        " delantero (fuerza_freno_delantera / fuerza_freno_total). Compara la"
+        " frenada en recta con el inicio del giro. Para investigar un posible"
+        " bloqueo, revisa el deslizamiento longitudinal de cada rueda y los"
+        " destellos del testigo del ABS."
     ),
     "ffb_load_ratio": (
-        "Par de dirección como cociente respecto a un par de"
-        " referencia (de 0 a 1 aproximadamente; los golpes de piano"
-        " suben más). Si el coche tiene referencia"
-        " (steer_torque_ref_nm en cars.json, p. ej. el par al que"
-        " satura tu volante), 1,0 es ese par y el tiempo en 1,0 o por"
-        " encima es saturación (clipping) del force feedback: baja la fuerza del"
-        " FFB hasta que quepan los picos, porque el FFB saturado pierde"
-        " información del tren delantero. Sin referencia se usa el"
-        " percentil 99,5 de |par| de esta vuelta, así que 1,0 solo"
-        " significa 'más o menos el par máximo de esta vuelta': mira la"
-        " forma, no el nivel, y no compares vueltas con este canal."
+        "Par de dirección dividido por un par de referencia (de 0 a 1"
+        " aproximadamente, más al pisar pianos). Si el coche tiene una referencia"
+        " (steer_torque_ref_nm en cars.json), 1,0 equivale a ese par. Si coincide"
+        " con el límite de tu volante, busca valores sostenidos por encima de 1,0"
+        " donde la saturación del force feedback (clipping) pueda ocultar cambios"
+        " en el par de dirección. Sin referencia se usa el percentil 99,5 de"
+        " |par| de esta vuelta, así que 1,0 significa «cerca del par máximo de"
+        " esta vuelta». En ese caso compara la forma de la traza solo dentro de"
+        " la misma vuelta."
     ),
     "steer_rate_rads": (
         "Velocidad de cambio del mando de dirección (rad/s en las"
@@ -946,12 +934,10 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " se basa en la velocidad de guiñada."
     ),
     "brake_power_w": (
-        "Potencia mecánica instantánea hacia los frenos (W) mientras"
-        " el pedal está pisado: |suma de fuerzas longitudinales| ×"
-        " velocidad sobre el suelo. Integrada por vuelta o por zona de"
-        " frenada da"
-        " un indicador fiable del calor y del desgaste de pastillas, y"
-        " muestra dónde hay que ajustar reparto o refrigeración."
+        "Potencia de frenado estimada (W) mientras se pisa el pedal, calculada"
+        " como |suma de las fuerzas longitudinales de los neumáticos| × velocidad"
+        " sobre el suelo. Integra la potencia en el tiempo para comparar la"
+        " energía disipada en cada zona de frenada entre vueltas."
     ),
     "throttle_reversal_rate_hz": (
         "Inversiones del acelerador por segundo, contadas en el último"
@@ -981,29 +967,24 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " delantero."
     ),
     "chassis_roll_per_lat_g_rad_per_g": (
-        "Gradiente de balanceo en rad/g: cuánto balancea la carrocería"
-        " sobre su suspensión por cada g de aceleración lateral. El"
-        " balanceo sale de los recorridos de suspensión"
-        " izquierda/derecha respecto al coche en reposo, así que el"
-        " peralte de la pista no entra. Positivo = la carrocería"
-        " balancea hacia el exterior de la curva, tanto a izquierdas"
-        " como a derechas; un coche de calle da aproximadamente"
-        " 0,03–0,10 rad/g (2–6°/g) y un monoplaza rígido mucho menos."
-        " En blanco por debajo de ~0,2 g lateral. Indicador directo"
-        " para barras estabilizadoras y muelles — un salto brusco en"
-        " una fase de curva suele significar que la suspensión ha"
-        " tocado tope o que la rueda interior se ha aliviado."
+        "Gradiente de balanceo en rad/g, lo que se inclina la carrocería sobre"
+        " la suspensión por cada g de aceleración lateral. Se obtiene del"
+        " recorrido de suspensión izquierdo y derecho respecto al coche en"
+        " reposo, por lo que se excluye el peralte de la pista. Positivo = la"
+        " carrocería se inclina hacia el exterior de la curva, tanto a izquierdas"
+        " como a derechas. Un coche de calle da aproximadamente 0,03–0,10 rad/g"
+        " (2–6°/g) y un monoplaza rígido mucho menos. En blanco por debajo de"
+        " ~0,2 g lateral. Si la traza da un salto, revisa el recorrido de"
+        " suspensión y la carga de las ruedas interiores en ese punto."
     ),
     "chassis_pitch_per_long_g_rad_per_g": (
-        "Gradiente de cabeceo en rad/g: cuánto cabecea la carrocería"
-        " sobre su suspensión por cada g de aceleración longitudinal."
-        " El cabeceo sale de los recorridos de suspensión"
-        " delante/detrás respecto al coche en reposo, así que la"
-        " pendiente de la pista no entra. Positivo = hundimiento del"
-        " morro al frenar y de la zaga al acelerar (el comportamiento"
-        " normal); compara ambas fases para juzgar el anti-dive /"
-        " anti-squat y los muelles de cada eje. En blanco por debajo"
-        " de ~0,2 g longitudinal."
+        "Gradiente de cabeceo en rad/g, lo que cabecea la carrocería sobre la"
+        " suspensión por cada g de aceleración longitudinal. Se obtiene del"
+        " recorrido de suspensión delantero y trasero respecto al coche en"
+        " reposo, por lo que se excluye la pendiente de la pista. Positivo ="
+        " hundimiento del morro al frenar o de la zaga al acelerar. Compara la"
+        " compresión de cada eje en estas dos fases. En blanco por debajo de ~0,2"
+        " g longitudinal."
     ),
     "accel_x_road_mps2": (
         "Aceleración longitudinal (ejes del coche) corregida por la"
@@ -1096,25 +1077,22 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
     ),
     # -------- Ayudas / testigos del salpicadero (bits ShowLights de OutGauge) --------
     "dl_tc_active": (
-        "Testigo del control de tracción en el salpicadero. LFS lo"
-        " enciende mientras el TC corta potencia y también lo deja"
-        " encendido cuando el TC está desconectado, así que un testigo"
-        " que no se apaga nunca significa 'TC desconectado', no 'TC"
-        " actuando toda la vuelta'. Los destellos cortos son"
-        " intervenciones: si son frecuentes, estás pidiendo más agarre"
-        " longitudinal del que las gomas motrices pueden dar — levanta"
-        " el gas a la salida o ablanda el diferencial. Siempre 0 en"
+        "Testigo del control de tracción en el salpicadero. LFS lo enciende"
+        " mientras el TC corta potencia y también lo deja encendido cuando está"
+        " desconectado, así que un testigo que nunca se apaga significa «TC"
+        " desconectado». Los destellos cortos indican intervenciones. Si se"
+        " repiten a la salida, revisa el deslizamiento de las ruedas motrices al"
+        " dar gas y prueba a acelerar de forma más progresiva. Siempre 0 en"
         " coches sin ese testigo."
     ),
     "dl_abs_active": (
-        "Testigo del ABS en el salpicadero. LFS lo enciende mientras el"
-        " ABS suelta presión de freno y también lo deja encendido"
-        " cuando el ABS está desconectado, así que un testigo que no se"
-        " apaga nunca significa 'ABS desconectado'. Los destellos cortos"
-        " son intervenciones: si son frecuentes, la presión de freno"
-        " supera el umbral de bloqueo de esas gomas — alivia o desplaza"
-        " el reparto hacia el eje que satura. Siempre 0 en coches sin"
-        " ese testigo."
+        "Testigo del ABS en el salpicadero. LFS lo enciende mientras el ABS"
+        " reduce la presión de frenado y también lo deja encendido cuando está"
+        " desconectado, así que un testigo que nunca se apaga significa «ABS"
+        " desconectado». Los destellos cortos indican intervenciones. Compara la"
+        " traza del freno y el deslizamiento de las ruedas para ver si se"
+        " producen en recta o al iniciar el giro. Siempre 0 en coches sin ese"
+        " testigo."
     ),
     "dl_pit_limiter": "Limitador de la calle de boxes activado.",
     "dl_handbrake": "Aviso de freno de mano accionado.",
@@ -1303,20 +1281,15 @@ _INTERP_BY_PATTERN_ES: tuple[tuple[str, str], ...] = (
     (
         "friction_use_",
         (
-            "Uso de la elipse de fricción de la goma = sqrt((F_long /"
-            " (μ_long·Fz))² + (F_lat / (μ_lat·Fz))²), con la carga"
-            " vertical medida de la rueda Fz (incluye la carga"
-            " aerodinámica) y los coeficientes del neumático de la ficha"
-            " del coche. En torno a 1,0 la huella está plenamente usada"
-            " y no puedes añadir más fuerza lateral o longitudinal sin"
-            " perder agarre en otro lado. Picos por encima de 1 indican"
-            " que la goma dio más que el μ de la ficha (los valores por"
-            " defecto son conservadores: calibra el coche) o un"
-            " transitorio de carga. En blanco mientras la rueda está en"
-            " el aire o lleva menos del 10 % de su carga estática. Si"
-            " solo una rueda satura mientras las demás se quedan cortas,"
-            " los reglajes están desequilibrados (estabilizadoras, altura, presiones,"
-            " alineación)."
+            "Uso de la elipse de fricción del neumático = sqrt((F_long /"
+            " (μ_long·Fz))² + (F_lat / (μ_lat·Fz))²), con la carga vertical medida de"
+            " la rueda Fz (incluye la carga aerodinámica) y los coeficientes del"
+            " neumático de la ficha del coche. Un valor de 1,0 es el límite de agarre"
+            " estimado por el modelo. Los picos por encima de 1 pueden reflejar"
+            " diferencias entre el agarre supuesto y el real o un cambio rápido de"
+            " carga. Antes de deducir que la rueda se satura, revisa su deslizamiento"
+            " y sus fuerzas a cargas comparables. En blanco mientras la rueda está en"
+            " el aire o soporta menos del 10 % de su carga estática."
         ),
     ),
     (
@@ -1389,11 +1362,10 @@ _INTERP_BY_GROUP_ES: dict[str, str] = {
 }
 _FOCUS_BY_COLUMN_ES: dict[str, tuple[str, str]] = {
     "speed_ms": (
-        "Ingeniero: compáralo con ground_speed_ms para localizar bloqueos"
-        " (velocímetro bajo) y patinaje (velocímetro alto) antes de tocar"
-        " el reparto de frenada o el diferencial.",
-        "Piloto: un velocímetro que se hunde al frenar es una rueda"
-        " bloqueada; uno que salta a la salida es patinaje.",
+        "Ingeniero: compara con ground_speed_ms y revisa el deslizamiento"
+        " longitudinal de cada rueda cuando difieran ambas velocidades.",
+        "Piloto: si el velocímetro marca de menos al frenar, puede haber"
+        " un bloqueo. Si marca de más a la salida, puede haber patinaje.",
     ),
     "ground_speed_ms": (
         "Ingeniero: compara velocidad mínima y de salida por vuelta y"
@@ -1407,13 +1379,13 @@ _FOCUS_BY_COLUMN_ES: dict[str, tuple[str, str]] = {
         "Piloto: construye una rampa limpia de gas en salida, evita golpecitos repetidos.",
     ),
     "brake": (
-        "Ingeniero: revisa mordida inicial, velocidad de liberación y"
-        " consistencia para ajustar reparto y mapa de freno.",
+        "Ingeniero: compara en cada vuelta dónde empieza la frenada,"
+        " con qué rapidez se suelta el pedal y a qué velocidad se entra en la curva.",
         "Piloto: frena fuerte al inicio y suelta de forma progresiva al empezar el giro.",
     ),
     "input_steer": (
-        "Ingeniero: oscilaciones de dirección apuntan a inestabilidad"
-        " o exceso de sensibilidad del tren delantero.",
+        "Ingeniero: compara las correcciones de volante con la velocidad de"
+        " guiñada para ver cómo responde el coche en el mismo punto de cada vuelta.",
         "Piloto: reduce microcorrecciones; un arco claro suele ser más"
         " rápido que varias correcciones pequeñas.",
     ),
@@ -1434,13 +1406,15 @@ _FOCUS_BY_COLUMN_ES: dict[str, tuple[str, str]] = {
         "Piloto: busca picos de g lateral repetibles sin arrastrar velocidad en mitad de curva.",
     ),
     "understeer_index": (
-        "Ingeniero: localiza picos por fase de curva para decidir si"
-        " tocar geometría delantera, apoyo trasero o diferencial.",
-        "Piloto: picos positivos piden esperar rotación; negativos piden suavizar gas/dirección.",
+        "Ingeniero: compara los picos en la entrada, el ápice y la salida"
+        " con el momento de soltar el freno y de dar gas.",
+        "Piloto: si el coche se abre, revisa la velocidad de entrada. Si"
+        " la zaga se va a la salida, prueba a dar gas de forma más progresiva.",
     ),
     "brake_bias_front_real": (
-        "Ingeniero: sigue cómo varía el reparto bajo carga para validar los reglajes y la actuación del ABS.",
-        "Piloto: si el eje trasero se mueve en entrada, adelanta un"
-        " poco; si bloquea delante, atrasa.",
+        "Ingeniero: compara la fracción delantera de la fuerza de frenado"
+        " con la carga por eje y el deslizamiento de las ruedas al soltar el freno.",
+        "Piloto: si el coche pierde estabilidad en la entrada, compara cuándo"
+        " sueltas el freno y empiezas a girar con una vuelta más estable.",
     ),
 }

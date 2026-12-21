@@ -11,7 +11,7 @@ import struct
 from pathlib import Path
 from typing import Any
 
-from lfs_telemetry import lfs_paths, user_dirs
+from lfs_telemetry import user_dirs
 
 CAR_INFO_SIZE = 384 + 4 * 128
 
@@ -89,13 +89,12 @@ def build_car_info_bin(
     return bytes(buf)
 
 
-def make_lfs_folder(root: Path) -> Path:
-    """Create a folder that passes for an LFS install and make it the configured one."""
-    root.mkdir(parents=True, exist_ok=True)
-    (root / "cfg.txt").write_text("OutSim Mode 0\n", encoding="utf-8")
-    (root / "data").mkdir(exist_ok=True)
-    lfs_paths.set_lfs_dir(root)
-    return root
+def write_profile_bin(filename: str, content: bytes) -> Path:
+    """Place an export in the current test profile's car_info folder."""
+    path = user_dirs.data_dir() / "car_info" / filename
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(content)
+    return path
 
 
 def write_cars_json(document: Any, *, path: Path | None = None, encoding: str = "utf-8") -> Path:

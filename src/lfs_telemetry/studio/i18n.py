@@ -80,7 +80,6 @@ VR mirror                  espejo de VR
 preset                     preajuste
 layout                     disposición
 snippet (of cfg.txt)       fragmento
-to patch (cfg.txt)         parchear
 refresh                    actualizar
 expand / collapse          expandir / contraer
 tick / untick              marcar / desmarcar
@@ -102,10 +101,7 @@ heading / course           rumbo / rumbo de marcha
 load transfer              transferencia de carga
 damper                     amortiguador
 bump / rebound             compresión / extensión
-spring / anti-roll bar     muelle / barra estabilizadora
-camber / toe               caída / convergencia
-ride height / rake         altura libre / rake
-setup                      reglajes
+camber                     caída
 brake bias                 reparto de frenada
 fuel                       combustible
 dash light                 testigo
@@ -421,7 +417,6 @@ _ES: dict[str, str] = {
     "Channels": "Canales",
     "Track map": "Mapa del circuito",
     "Elevation": "Altimetría",
-    "Race dashboard": "Panel de carrera",
     "Workspace: {path}": "Espacio de trabajo: {path}",
     "&File": "&Archivo",
     "Open Workspace…": "Abrir espacio de trabajo…",
@@ -442,12 +437,9 @@ _ES: dict[str, str] = {
     "Spanish": "Castellano",
     "&Tools": "&Herramientas",
     "Configure LFS…": "Configurar LFS…",
-    (
-        "Write the OutSim and OutGauge settings the capture needs into LFS cfg.txt. InSim "
-        "is switched on inside LFS with /insim."
-    ): (
-        "Escribe en cfg.txt de LFS los ajustes de OutSim y OutGauge que necesita la "
-        "captura. InSim se activa dentro de LFS con /insim."
+    ("Copy the OutSim and OutGauge lines for cfg.txt and the /insim command for the LFS chat."): (
+        "Copia las líneas de OutSim y OutGauge para cfg.txt y el comando /insim para el chat "
+        "de LFS."
     ),
     "&Help": "Ay&uda",
     "Channel guide…": "Guía de canales…",
@@ -462,20 +454,14 @@ _ES: dict[str, str] = {
     "Import RAF replay-analyser file": "Importar un archivo RAF del analizador de repeticiones",
     "LFS RAF files (*.raf);;All files (*)": "Archivos RAF de LFS (*.raf);;Todos los archivos (*)",
     (
-        "LFS Race Engineer {version}\n"
-        "Native dockable analyser built on PySide6 + pyqtgraph.\n"
-        "\n"
-        "To stream telemetry, LFS needs OutSim and OutGauge entries in cfg.txt: use “Tools "
-        "→ Configure LFS…” to write them, or copy the snippet by hand.\n"
-        "InSim has no cfg.txt entry: type /insim {port} in LFS."
+        "LFS Race Engineer {version}\nNative dockable analyser built on PySide6 + "
+        "pyqtgraph.\n\nOpen Tools → Configure LFS… to copy the OutSim and OutGauge lines into "
+        "cfg.txt while LFS is closed.\nEach time you start LFS, type /insim {port} in the chat."
     ): (
-        "LFS Race Engineer {version}\n"
-        "Analizador nativo de paneles acoplables, hecho con PySide6 y pyqtgraph.\n"
-        "\n"
-        "Para enviar telemetría, LFS necesita entradas de OutSim y OutGauge en cfg.txt: "
-        "usa “Herramientas → Configurar LFS…” para escribirlas, o copia el fragmento a "
-        "mano.\n"
-        "InSim no tiene entrada en cfg.txt: escribe /insim {port} en LFS."
+        "LFS Race Engineer {version}\nAnalizador nativo de paneles acoplables, hecho con "
+        "PySide6 y pyqtgraph.\n\nCon LFS cerrado, abre Herramientas → Configurar LFS… y copia "
+        "las líneas de OutSim y OutGauge en cfg.txt.\nCada vez que abras LFS, escribe /insim "
+        "{port} en el chat."
     ),
     "Language": "Idioma",
     (
@@ -612,14 +598,417 @@ _ES: dict[str, str] = {
         "clic en una gráfica lo hace para esa gráfica."
     ),
     "Export PNG…": "Exportar PNG…",
-    "Save an image of the active component.": "Guarda una imagen del componente activo.",
+    (
+        "Save a picture of the active component, with a heading that says what it shows: "
+        "car, track, laps and their times."
+    ): (
+        "Guarda una imagen del componente activo, con un encabezado que dice qué muestra: "
+        "coche, circuito, vueltas y sus tiempos."
+    ),
+    "Active component…": "Componente activo…",
+    "Whole worksheet…": "Hoja completa…",
     "Export CSV…": "Exportar CSV…",
     (
-        "Save the data the active component shows as CSV: for a graph, every sample of the "
-        "visible range."
+        "Save the data the active component shows as a table that describes itself: laps, "
+        "units and the meaning of every column. For a graph, every sample of the visible range."
     ): (
-        "Guarda como CSV los datos que muestra el componente activo: en una gráfica, todas "
-        "las muestras del rango visible."
+        "Guarda los datos que muestra el componente activo en una tabla que se explica sola: "
+        "vueltas, unidades y significado de cada columna. En una gráfica, todas las muestras "
+        "del tramo visible."
+    ),
+    "Active component: every sample in view…": "Componente activo: todas las muestras a la vista…",
+    "Active component: one row every {step} m…": "Componente activo: una fila cada {step} m…",
+    "Whole worksheet: one row every {step} m…": "Hoja completa: una fila cada {step} m…",
+    "Export worksheet as PNG": "Exportar la hoja como PNG",
+    "Export a table by distance as CSV": "Exportar una tabla por distancia como CSV",
+    "This worksheet has nothing to export yet.": "Esta hoja todavía no tiene nada que exportar.",
+    "A table by distance needs the x-axis set to Distance.": (
+        "Una tabla por distancia necesita el eje X en Distancia."
+    ),
+    # --- the question pages (widgets/question_page.py, question_pages.py) ---
+    "Reference: {lap}": "Referencia: {lap}",
+    (
+        "The lap the others are compared with. To fix one for this car and track, "
+        "right-click a lap in the Captures panel."
+    ): (
+        "La vuelta con la que se comparan las demás. Para fijar una para este coche y "
+        "circuito, haz clic derecho sobre una vuelta en el panel Capturas."
+    ),
+    # --- the summary page and its table of corners (widgets/corner_table.py) ---
+    "Summary": "Resumen",
+    "Where do I gain and lose time, and why?": "¿Dónde gano y pierdo tiempo, y por qué?",
+    "Corner by corner": "Curva a curva",
+    (
+        "In brackets, the difference to the reference lap. The last column is the time "
+        "each corner cost (+) or gave (−): start with the largest."
+    ): (
+        "Entre paréntesis, la diferencia con la vuelta de referencia. La última columna es "
+        "el tiempo que costó (+) o dio (−) cada curva: empieza por la mayor."
+    ),
+    (
+        "The shaded bands are the corners, numbered as on the map: compare how each lap "
+        "arrives, how low it goes and how it leaves."
+    ): (
+        "Las bandas sombreadas son las curvas, numeradas como en el mapa: compara cómo "
+        "llega cada vuelta, hasta dónde baja y cómo sale."
+    ),
+    "Throttle and brake": "Acelerador y freno",
+    "Where each pedal goes on and comes off around every corner.": (
+        "Dónde se pisa y se suelta cada pedal alrededor de cada curva."
+    ),
+    "How much lock each corner takes, and whether it is corrected on the way.": (
+        "Cuánto volante pide cada curva y si se corrige por el camino."
+    ),
+    "Corner": "Curva",
+    "In [km/h]": "Entrada [km/h]",
+    "Lowest [km/h]": "Mínima [km/h]",
+    "Out [km/h]": "Salida [km/h]",
+    "Brakes [m before]": "Frena [m antes]",
+    "Full throttle [m after]": "A fondo [m después]",
+    "Where the brake pedal first went on for the corner: metres before its apex.": (
+        "Dónde se pisó por primera vez el freno para la curva: metros antes de su vértice."
+    ),
+    "Where the throttle was floored again: metres after the apex (negative: before it).": (
+        "Dónde se volvió a pisar a fondo: metros después del vértice (negativo: antes)."
+    ),
+    "Seconds in the corner with a wheel locked, spinning or sliding sideways.": (
+        "Segundos en la curva con una rueda bloqueada, patinando o deslizando de lado."
+    ),
+    "Time the corner cost (+) or gave (−) against the reference lap.": (
+        "Tiempo que costó (+) o dio (−) la curva respecto a la vuelta de referencia."
+    ),
+    "Past the limit [s]": "Pasado el límite [s]",
+    "Δ ref [s]": "Δ ref. [s]",
+    "Straights": "Rectas",
+    "lock {seconds}": "bloq. {seconds}",
+    "spin {seconds}": "pat. {seconds}",
+    "slide {seconds}": "desl. {seconds}",
+    "Click a corner to see it on the graphs and on the map.": (
+        "Haz clic en una curva para verla en las gráficas y en el mapa."
+    ),
+    # --- the Observer tab and the page it serves (widgets/observer_tab.py) ---
+    "Observer": "Observador",
+    (
+        "A page for somebody who follows the session beside you: the classification, the "
+        "cars on the track, the flags, the fastest lap and how you are doing. It opens in "
+        "the browser of a phone, a tablet or another computer, and only shows: it sends "
+        "nothing to LFS."
+    ): (
+        "Una página para quien sigue la sesión a tu lado: las posiciones, los coches en la "
+        "pista, las banderas, la vuelta rápida y cómo vas tú. Se abre en el navegador de un "
+        "móvil, una tableta u otro ordenador, y solo muestra: no envía nada a LFS."
+    ),
+    "Serve the observer page": "Servir la página del observador",
+    "Let other devices on my network open it": "Permitir que la abran otros dispositivos de mi red",
+    (
+        "Without this the page opens on this computer only. With it, any device connected "
+        "to the same network can open it; Windows may ask once for permission."
+    ): (
+        "Sin esto la página solo se abre en este ordenador. Con ello puede abrirla cualquier "
+        "dispositivo conectado a la misma red; Windows puede pedir permiso una vez."
+    ),
+    "Open it in the browser": "Abrirla en el navegador",
+    "Available": "Disponible",
+    "Not served": "Sin servir",
+    "Not available: {error}": "No disponible: {error}",
+    "It opens on this computer only.": "Solo se abre en este ordenador.",
+    (
+        "Open that address on a device connected to the same network. On this computer, "
+        "{local} works too."
+    ): (
+        "Abre esa dirección en un dispositivo conectado a la misma red. En este ordenador "
+        "también vale {local}."
+    ),
+    "Live timing · LFS Race Engineer": "Tiempos en directo · LFS Race Engineer",
+    "Classification": "Posiciones",
+    "Observed driver": "Piloto observado",
+    "Gap": "Dif.",
+    "Interval": "Intervalo",
+    "Diff.": "Dif.",
+    "Pits": "Boxes",
+    "in the pits": "en boxes",
+    "laps": "vueltas",
+    "Qualifying": "Clasificación",
+    "Practice": "Práctica",
+    "Lap {lap} of {total}": "Vuelta {lap} de {total}",
+    "Fastest lap {time} · {who}": "Vuelta rápida {time} · {who}",
+    "live": "en directo",
+    "Waiting for the session…": "Esperando a la sesión…",
+    "No signal from the application": "Sin señal de la aplicación",
+    "TRACK CLEAR": "PISTA LIBRE",
+    "YELLOW FLAG": "BANDERA AMARILLA",
+    "CHEQUERED FLAG": "BANDERA A CUADROS",
+    "Ahead": "Delante",
+    "Behind": "Detrás",
+    "{change} s a lap": "{change} s por vuelta",
+    "Brake": "Freno",
+    "S{n}": "S{n}",
+    "Sectors of the last lap": "Sectores de la última vuelta",
+    "This lap": "Esta vuelta",
+    "against the best": "frente a la mejor",
+    "IN THE PITS": "EN BOXES",
+    "BLUE FLAG": "BANDERA AZUL",
+    "STOPPED OR SLOW": "PARADO O LENTO",
+    "FINISHED": "HA TERMINADO",
+    "observed driver": "piloto observado",
+    "blue flag: a car that laps it is behind": "bandera azul: lo va a doblar otro coche",
+    "yellow flag: slow or stopped car": "bandera amarilla: coche lento o parado",
+    "fastest lap": "vuelta rápida",
+    # --- the lap fixed as reference (widgets/captures_dock.py) ---
+    "Use as the reference lap": "Usar como vuelta de referencia",
+    "Stop using it as the reference lap": "Dejar de usarla como vuelta de referencia",
+    "Only a whole lap of a known car and track can be one.": (
+        "Solo puede serlo una vuelta completa de un coche y un circuito conocidos."
+    ),
+    "Reference lap for this car and track.": ("Vuelta de referencia de este coche y circuito."),
+    "Lap:": "Vuelta:",
+    "The lap the figures describe.": "La vuelta que describen las cifras.",
+    "Select a lap in the Captures panel.": "Selecciona una vuelta en el panel Capturas.",
+    "ref {value}": "ref. {value}",
+    "neutral": "neutro",
+    "understeer": "subviraje",
+    "oversteer": "sobreviraje",
+    "Handling balance": "Balance",
+    "Are the tyres working inside their grip?": "¿Trabajan los neumáticos dentro de su agarre?",
+    "Does the car understeer or oversteer, and where?": "¿El coche subvira o sobrevira, y dónde?",
+    "Do I brake late, hard and without locking?": "¿Freno tarde, fuerte y sin bloquear?",
+    "Does the suspension work inside its travel?": (
+        "¿Trabaja la suspensión dentro de su recorrido?"
+    ),
+    "Do I use the engine and the gearbox well?": "¿Aprovecho bien el motor y el cambio?",
+    "At the limit": "En el límite",
+    "Locked": "Bloqueo",
+    "Wheelspin": "Patinaje",
+    "Sliding": "Deslizamiento",
+    "Hottest tyre": "Neumático más caliente",
+    "Grip used by each tyre": "Agarre que usa cada neumático",
+    "100 % is all the tyre has. Flat at 100 % it is past its limit: look below for how.": (
+        "El 100 % es todo lo que da el neumático. Si se queda plano en el 100 %, ha pasado su "
+        "límite: debajo se ve de qué manera."
+    ),
+    "Locked under braking": "Bloqueo en frenada",
+    "Filled where the wheel turns slower than the road.": (
+        "Relleno donde la rueda gira más despacio que el asfalto."
+    ),
+    "Filled where a driven wheel turns faster than the road.": (
+        "Relleno donde una rueda motriz gira más deprisa que el asfalto."
+    ),
+    "Sliding sideways": "Deslizamiento lateral",
+    "Filled where the tyre is past its limit in a corner.": (
+        "Relleno donde el neumático ha pasado su límite en curva."
+    ),
+    "Tyre temperature": "Temperatura de los neumáticos",
+    "The air inside each tyre: it follows the work the tyre does, slowly.": (
+        "El aire del interior de cada neumático: sigue, con retraso, el trabajo que hace."
+    ),
+    "Load on each tyre": "Carga sobre cada neumático",
+    "What presses each tyre on the road: more load, more grip, up to a point.": (
+        "Lo que aprieta cada neumático contra el asfalto: a más carga, más agarre, hasta "
+        "cierto punto."
+    ),
+    "Balance in corners": "Balance en curva",
+    "Front sliding": "Desliza delante",
+    "Rear sliding": "Desliza detrás",
+    "Peak lateral": "Lateral máxima",
+    "In corners": "En curva",
+    "Front against rear slip": "Deslizamiento delantero frente al trasero",
+    (
+        "Above zero the front tyres slip more than the rear ones (understeer); below, the "
+        "rear ones (oversteer)."
+    ): (
+        "Por encima de cero deslizan más los neumáticos delanteros que los traseros "
+        "(subviraje); por debajo, los traseros (sobreviraje)."
+    ),
+    "Rotation: what the car does against what the steering asks": (
+        "Giro: lo que hace el coche frente a lo que pide la dirección"
+    ),
+    (
+        "Where the measured yaw rate falls short of the neutral one the car understeers; "
+        "where it exceeds it, it oversteers."
+    ): (
+        "Donde la guiñada medida se queda por debajo de la neutra, el coche subvira; donde "
+        "la supera, sobrevira."
+    ),
+    "The angle of the front wheels: more lock with no more rotation is understeer.": (
+        "El ángulo de las ruedas delanteras: más volante sin más giro del coche es subviraje."
+    ),
+    "Sideslip of the car": "Deriva del coche",
+    "The angle between where the car points and where it goes.": (
+        "El ángulo entre hacia dónde apunta el coche y hacia dónde va."
+    ),
+    (
+        "Each point is an instant: sideways, the cornering; up and down, traction and "
+        "braking. The edge of the cloud is the grip that was used."
+    ): (
+        "Cada punto es un instante: hacia los lados, el paso por curva; hacia arriba y hacia "
+        "abajo, la tracción y la frenada. El borde de la nube es el agarre que se ha usado."
+    ),
+    "Peak braking": "Frenada máxima",
+    "On the brakes": "Frenando",
+    "Brake applications": "Frenadas",
+    "Front locked": "Bloqueo delante",
+    "Rear locked": "Bloqueo detrás",
+    "Front share of braking": "Frenada al tren delantero",
+    "Where each lap starts to slow down, and how low it goes.": (
+        "Dónde empieza a frenar cada vuelta y hasta qué velocidad baja."
+    ),
+    "A quick rise to the peak and a smooth release into the corner.": (
+        "Una subida rápida hasta el máximo y una suelta progresiva al entrar en la curva."
+    ),
+    "Deceleration": "Deceleración",
+    "Below zero the car brakes: how hard, in g.": (
+        "Por debajo de cero el coche frena: con cuánta fuerza, en g."
+    ),
+    "Front share of the braking force": "Parte de la frenada que hace el tren delantero",
+    "What the front axle does of the braking, while braking.": (
+        "Lo que aporta el eje delantero a la frenada, mientras se frena."
+    ),
+    "Brake power": "Potencia de frenada",
+    "The energy the brakes take out of the car each second.": (
+        "La energía que los frenos le quitan al coche cada segundo."
+    ),
+    "Front travel used": "Recorrido usado delante",
+    "Rear travel used": "Recorrido usado detrás",
+    "Roll per g": "Balanceo por g",
+    "Suspension travel": "Recorrido de la suspensión",
+    "How far each spring is compressed. A flat top is the bump stop.": (
+        "Cuánto se comprime cada muelle. Una cima plana es el tope."
+    ),
+    "Damper speed": "Velocidad del amortiguador",
+    "Above zero the suspension compresses, below it extends.": (
+        "Por encima de cero la suspensión se comprime; por debajo, se extiende."
+    ),
+    "Roll and pitch of the body": "Balanceo y cabeceo de la carrocería",
+    "How much the body leans in the corners and dives under braking.": (
+        "Cuánto se inclina la carrocería en las curvas y cuánto se hunde al frenar."
+    ),
+    "Camber to the road": "Caída respecto al asfalto",
+    (
+        "The lean of each wheel against the tarmac. Look at it in the corners: a loaded "
+        "tyre works best nearly upright."
+    ): (
+        "La inclinación de cada rueda respecto al asfalto. Mírala en las curvas: un "
+        "neumático cargado trabaja mejor casi vertical."
+    ),
+    "Highest revs": "Régimen máximo",
+    "At full throttle": "A fondo",
+    "On neither pedal": "Sin pisar ningún pedal",
+    "Gear changes": "Cambios de marcha",
+    "Fuel used": "Combustible gastado",
+    "The result of everything below.": "El resultado de todo lo de abajo.",
+    "Revs": "Régimen",
+    "Where the engine is held, and how far it drops at each change.": (
+        "En qué régimen se mantiene el motor y cuánto cae en cada cambio."
+    ),
+    "Which gear in each corner and on each straight.": "Qué marcha en cada curva y en cada recta.",
+    "How early it opens out of the corner and how long it stays floored.": (
+        "Con qué antelación se abre gas a la salida de la curva y cuánto tiempo se va a fondo."
+    ),
+    # --- what an export says of itself (studio/export.py) ---
+    "telemetry export": "exportación de telemetría",
+    "Title: {title}": "Título: {title}",
+    "Content: {content}": "Contenido: {content}",
+    "Car: {car}": "Coche: {car}",
+    "Track: {track}": "Circuito: {track}",
+    "Laps:": "Vueltas:",
+    "Columns:": "Columnas:",
+    "Notes:": "Notas:",
+    "lap": "vuelta",
+    "name of the lap, as listed above": "nombre de la vuelta, como figura arriba",
+    "reference lap": "vuelta de referencia",
+    "lap time {time}": "tiempo de vuelta {time}",
+    "starts from the grid": "sale desde la parrilla",
+    "not a complete lap": "no es una vuelta completa",
+    "whole lap": "vuelta entera",
+    "from {lo} to {hi} {unit}": "de {lo} a {hi} {unit}",
+    "X axis: distance on the lap in metres, 0 at the finish line": (
+        "Eje X: distancia en la vuelta en metros, 0 en la línea de meta"
+    ),
+    "X axis: time in seconds from the first sample of the file": (
+        "Eje X: tiempo en segundos desde la primera muestra del archivo"
+    ),
+    "position on the lap, metres from the finish line": (
+        "posición en la vuelta, metros desde la línea de meta"
+    ),
+    "seconds from the first sample of the file": "segundos desde la primera muestra del archivo",
+    "where the step of {step} m starts on the lap, metres from the finish line": (
+        "dónde empieza el tramo de {step} m en la vuelta, metros desde la línea de meta"
+    ),
+    "Lap clock [s]": "Reloj de vuelta [s]",
+    "seconds since the finish line when the car enters the step": (
+        "segundos desde la línea de meta cuando el coche entra en el tramo"
+    ),
+    (
+        "time lost (+) or gained (-) to the reference lap up to this position; where it rises "
+        "the lap is losing time, where it falls it is gaining"
+    ): (
+        "tiempo perdido (+) o ganado (-) respecto a la vuelta de referencia hasta esta "
+        "posición; donde sube, la vuelta pierde tiempo; donde baja, lo gana"
+    ),
+    "1 = yes, 0 = no": "1 = sí, 0 = no",
+    "(capture column: {column})": "(columna de la captura: {column})",
+    "(capture column: {column}, stored in {unit})": (
+        "(columna de la captura: {column}, guardada en {unit})"
+    ),
+    "every sample of the stretch in view, one row per sample and lap": (
+        "todas las muestras del tramo a la vista, una fila por muestra y vuelta"
+    ),
+    "every sample of the laps as a point, one row per sample and lap": (
+        "todas las muestras de las vueltas como puntos, una fila por muestra y vuelta"
+    ),
+    "the mean of each channel over the lap, one row per lap": (
+        "la media de cada canal en la vuelta, una fila por vuelta"
+    ),
+    "the value of each channel at {where}, one row per lap": (
+        "el valor de cada canal en {where}, una fila por vuelta"
+    ),
+    (
+        "one row for every {step} m of each lap: the mean of each channel over the step, the "
+        "lap clock and the time lost or gained to the reference lap"
+    ): (
+        "una fila por cada {step} m de cada vuelta: la media de cada canal en el tramo, el "
+        "reloj de vuelta y el tiempo perdido o ganado respecto a la vuelta de referencia"
+    ),
+    (
+        "A yes/no column is 1 when it was on at any moment of the step; a gear is the one "
+        "engaged at the end of the step."
+    ): (
+        "Una columna de sí o no vale 1 si estuvo activa en algún momento del tramo; la marcha "
+        "es la engranada al final del tramo."
+    ),
+    (
+        "Values are in the units shown, not in those of the capture file; the capture column "
+        "of each is named above."
+    ): (
+        "Los valores están en las unidades que se muestran, no en las del archivo de captura; "
+        "arriba figura la columna de la captura de cada uno."
+    ),
+    "FL, FR, RL, RR: front left, front right, rear left and rear right wheel.": (
+        "FL, FR, RL, RR: rueda delantera izquierda, delantera derecha, trasera izquierda y "
+        "trasera derecha."
+    ),
+    "An empty cell is a sample without that value.": (
+        "Una celda vacía es una muestra sin ese valor."
+    ),
+    "The reference lap is the first lap of the selection; deltas are measured against it.": (
+        "La vuelta de referencia es la primera de la selección; las diferencias se miden "
+        "respecto a ella."
+    ),
+    (
+        "A graph of one channel draws each lap in its colour; a graph shared by several "
+        "channels gives each channel a colour and each lap a line style."
+    ): (
+        "Una gráfica de un solo canal dibuja cada vuelta en su color; una gráfica que "
+        "comparten varios canales da un color a cada canal y un tipo de línea a cada vuelta."
+    ),
+    "Dotted vertical lines: the splits of LFS.": (
+        "Líneas verticales de puntos: los parciales de LFS."
+    ),
+    "Strips: one lane per lap, in the colour of the lap, filled where it is on.": (
+        "Franjas: un carril por vuelta, del color de la vuelta, relleno donde está activo."
+    ),
+    "above zero the lap is behind the reference lap, below zero ahead": (
+        "por encima de cero la vuelta va por detrás de la de referencia; por debajo, por delante"
     ),
     "Double-click a tab to rename the worksheet; drag it to reorder.": "Haz doble clic en una pestaña para renombrar la hoja; arrástrala para reordenarla.",
     (
@@ -689,7 +1078,7 @@ _ES: dict[str, str] = {
     "Suspension": "Suspensión",
     "Suspension travel (4 wheels)": "Recorrido de suspensión (4 ruedas)",
     "Damper velocity (4 wheels)": "Velocidad de amortiguador (4 ruedas)",
-    "Ride height": "Altura libre",
+    "Camber to the road (4 wheels)": "Caída respecto al asfalto (4 ruedas)",
     "Brakes": "Frenos",
     "Brake pedal": "Pedal de freno",
     "Brake bias (real) + Pedal": "Reparto de frenada (real) + pedal",
@@ -706,6 +1095,7 @@ _ES: dict[str, str] = {
     "normalized 0–1": "normalizado 0–1",
     "(mixed)": "(varias unidades)",
     "Δt vs ref [s]": "Δt frente a ref. [s]",
+    "theoretical best (best sectors)": "mejor vuelta teórica (mejores sectores)",
     "Distance [m]": "Distancia [m]",
     "Time [s]": "Tiempo [s]",
     (
@@ -718,71 +1108,72 @@ _ES: dict[str, str] = {
     ),
     " (ref)": " (ref)",
     # --- Dampers tab -------------------------------------------------------
-    "Rebound: avg <b>{avg:.1f}</b> mm/s · low <b>{low:.1f}</b> % · high <b>{high:.1f}</b> %": (
-        "Extensión: media <b>{avg:.1f}</b> mm/s · baja <b>{low:.1f}</b> % · alta "
-        "<b>{high:.1f}</b> %"
-    ),
-    "Bump: avg <b>{avg:.1f}</b> mm/s · low <b>{low:.1f}</b> % · high <b>{high:.1f}</b> %": (
-        "Compresión: media <b>{avg:.1f}</b> mm/s · baja <b>{low:.1f}</b> % · alta "
-        "<b>{high:.1f}</b> %"
-    ),
-    (
-        "{side} — A: avg <b>{a_avg:.1f}</b> mm/s, high <b>{a_high:.1f}</b> % │ B: avg "
-        "<b>{b_avg:.1f}</b> mm/s, high <b>{b_high:.1f}</b> % (<i>Δ {d_avg:+.1f} mm/s, "
-        "{d_high:+.1f} %</i>)"
-    ): (
-        "{side} — A: media <b>{a_avg:.1f}</b> mm/s, alta <b>{a_high:.1f}</b> % │ B: media "
-        "<b>{b_avg:.1f}</b> mm/s, alta <b>{b_high:.1f}</b> % (<i>Δ {d_avg:+.1f} mm/s, "
-        "{d_high:+.1f} %</i>)"
-    ),
     "<i>no data</i>": "<i>sin datos</i>",
     "Rebound": "Extensión",
     "Bump": "Compresión",
+    "Mean ({unit})": "Media ({unit})",
+    "Low speed (%)": "Baja vel. (%)",
+    "High speed (%)": "Alta vel. (%)",
     "Standing still: {pct:.1f} % of the samples (not in the histogram)": "Parado: {pct:.1f} % de las muestras (fuera del histograma)",
     "Damper velocity {corner}": "Velocidad del amortiguador {corner}",
     "% of samples": "% de las muestras",
-    "← rebound  ·  damper speed [mm/s]  ·  bump →": "← extensión  ·  velocidad del amortiguador [mm/s]  ·  compresión →",
+    "damper speed ({unit})": "velocidad del amortiguador ({unit})",
+    "high rebound": "extensión alta",
+    "low": "baja",
+    "high bump": "compresión alta",
     "Low-speed boundary: ": "Umbral de baja velocidad: ",
     "No lap loaded.": "Ninguna vuelta cargada.",
     "Loading {name}…": "Cargando {name}…",
     "{name} — missing damper data for: {wheels}": "{name} — faltan datos de amortiguador en: {wheels}",
-    "{name} — low-speed ±{boundary:.0f} mm/s": "{name} — baja velocidad ±{boundary:.0f} mm/s",
-    "  │  compare B: {name}": "  │  comparar B: {name}",
-    "  │  B could not be loaded: {name} ({error})": "  │  no se pudo cargar B: {name} ({error})",
+    "B could not be loaded: {name} ({error})": "No se pudo cargar B: {name} ({error})",
     # --- Sectors tab -------------------------------------------------------
     "InSim splits": "Parciales de InSim",
     "uniform ×{n}": "uniforme ×{n}",
-    "<b>{n}</b> lap(s) · <b>{secs}</b> sectors ({src}) · theoretical best <b>{best} s</b>": "<b>{n}</b> vuelta(s) · <b>{secs}</b> sectores ({src}) · mejor teórica <b>{best} s</b>",
-    "<b>{n}</b> lap(s) · <b>{secs}</b> sectors ({src})": "<b>{n}</b> vuelta(s) · <b>{secs}</b> sectores ({src})",
+    "{secs} sectors ({src})": "{secs} sectores ({src})",
     "Not counted for the best sectors (not flying laps): {laps}": "No cuentan para los mejores sectores (no son vueltas lanzadas): {laps}",
     "Not shown (no complete set of sector times): {laps}": "No se muestran (sin todos los tiempos de sector): {laps}",
+    "Select two or more laps to see where each one loses time.": "Selecciona dos o más vueltas para ver dónde pierde tiempo cada una.",
     "No laps selected.": "Ninguna vuelta seleccionada.",
-    "Sector times": "Tiempos por sector",
-    "Lap #": "Vuelta n.º",
     "Sectors unavailable (no usable distance/time data).": "Sectores no disponibles (sin datos utilizables de distancia/tiempo).",
+    "sum of the best sectors": "suma de mejores sectores",
+    "Time to find": "Tiempo por ganar",
+    "best lap − theoretical": "mejor vuelta − teórica",
+    "Best S{n}": "Mejor S{n}",
+    "Lap time": "Tiempo de vuelta",
+    "{name}: not a flying lap, its sectors do not count for the best": "{name}: no es una vuelta lanzada, sus sectores no cuentan para los mejores",
+    "Time lost to the best of each sector ({unit})": "Tiempo perdido frente al mejor de cada sector ({unit})",
+    "outline: a lap that does not count for the best": "contorno: vuelta que no cuenta para los mejores",
+    "best": "mejor",
     # --- Stint tab ---------------------------------------------------------
     "… and {n} more lap(s) that could not be loaded.": "… y {n} vuelta(s) más que no se pudieron cargar.",
     "Loading {n} lap(s)…": "Cargando {n} vuelta(s)…",
-    "theoretical {time}": "teórica {time}",
-    " (gap {gap})": " (diferencia {gap})",
-    "{n} from a standing start (not in the averages)": "{n} con salida parada (fuera de las medias)",
-    "{n} not in the averages (standing start, pit stop or incomplete lap)": "{n} fuera de las medias (salida parada, parada en boxes o vuelta incompleta)",
-    "<b>{n}</b> lap(s) — {car} @ {track}": "<b>{n}</b> vuelta(s) — {car} en {track}",
-    "best <b>{time}</b>": "mejor <b>{time}</b>",
-    "mean {time}": "media {time}",
-    "drop-off {slope} s/lap": "caída de ritmo {slope} s/vuelta",
-    "fuel total <b>{total:.2f}</b> %": "combustible total <b>{total:.2f}</b> %",
-    "avg {mean:.2f} %/lap": "media {mean:.2f} %/vuelta",
-    "≈{laps:.1f} laps left": "quedan ≈{laps:.1f} vueltas",
-    "peak long {g:.2f} g": "pico long. {g:.2f} g",
-    "peak lat {g:.2f} g": "pico lat. {g:.2f} g",
-    "top {speed:.1f} km/h": "máx. {speed:.1f} km/h",
-    "🔧 pit ×<b>{n}</b> ({laps})": "🔧 boxes ×<b>{n}</b> ({laps})",
-    "tyres Δ°C (last − first):": "neumáticos Δ°C (última − primera):",
-    "{slope:+.2f}/lap": "{slope:+.2f}/vuelta",
-    "grip avg / trend:": "agarre medio / tendencia:",
+    "Laps": "Vueltas",
+    "Mean lap": "Vuelta media",
+    "over {n} lap(s)": "de {n} vuelta(s)",
+    "Theoretical best": "Mejor teórica",
+    "Consistency": "Regularidad",
+    "standard deviation": "desviación típica",
+    "gap {gap}": "diferencia {gap}",
+    "Pace trend": "Tendencia de ritmo",
+    "{slope} s/lap": "{slope} s/vuelta",
+    "slower each lap": "más lento cada vuelta",
+    "quicker each lap": "más rápido cada vuelta",
+    "steady pace": "ritmo estable",
+    "Fuel per lap": "Combustible por vuelta",
+    "{total:.2f} % used in all": "{total:.2f} % gastado en total",
+    "Fuel left": "Combustible restante",
+    "{laps:.1f} laps": "{laps:.1f} vueltas",
+    "{pct:.1f} % in the tank": "{pct:.1f} % en el depósito",
+    "Top speed": "Velocidad punta",
+    "Peak lateral g": "Pico de g lateral",
+    "Peak longitudinal g": "Pico de g longitudinal",
+    "Not in the averages (standing start): {laps}": "Fuera de las medias (salida parada): {laps}",
+    "Not in the averages (standing start, pit stop or incomplete lap): {laps}": "Fuera de las medias (salida parada, parada en boxes o vuelta incompleta): {laps}",
+    "Pit stop in: {laps}": "Parada en boxes en: {laps}",
+    "Wheels:": "Ruedas:",
     "Lap times": "Tiempos por vuelta",
-    "Fuel": "Combustible",
+    "Fuel left at the end of the lap": "Combustible restante al final de la vuelta",
+    "Fuel used per lap": "Combustible gastado por vuelta",
     "Tyre temp end-of-lap": "Temperatura de neumáticos al final de la vuelta",
     "Peak vertical load (suspension)": "Carga vertical máxima (suspensión)",
     "Friction use p95 (circle saturation)": "Uso de fricción p95 (saturación del círculo)",
@@ -790,16 +1181,103 @@ _ES: dict[str, str] = {
     "Damper work — RMS shaft speed": "Trabajo de amortiguadores — velocidad RMS del vástago",
     "Stint build failed: {error}": "No se pudo calcular el stint: {error}",
     "PIT": "BOXES",
-    "used / lap": "consumido / vuelta",
     "remaining @ end": "restante al final",
-    # --- Capture tab -------------------------------------------------------
+    # --- Capture bar, capture settings and capture log ---------------------
+    "● CAPTURE": "● CAPTURAR",
+    "■ STOP": "■ DETENER",
+    "Start a capture with the stored settings. While one runs, the same button stops it.": "Inicia una captura con los ajustes guardados. Mientras hay una en marcha, el mismo botón la detiene.",
     (
-        "TCP port LFS uses for InSim. Enable it inside LFS at runtime with  /insim 29999  "
-        "in the console (or launch LFS.exe with /insim=29999). InSim has no cfg.txt entry."
+        "Link to LFS. Grey: LFS is not running. Amber: something is missing, and the text "
+        "says what. Green: connected. Red: a capture is recording."
     ): (
-        "Puerto TCP que LFS usa para InSim. Se activa dentro de LFS escribiendo  /insim "
-        "29999  en el chat (o iniciando LFS.exe con /insim=29999). InSim no tiene entrada "
-        "en cfg.txt."
+        "Enlace con LFS. Gris: LFS no está abierto. Ámbar: falta algo, y el texto dice "
+        "qué. Verde: conectado. Rojo: hay una captura grabando."
+    ),
+    "Settings…": "Ajustes…",
+    "Capture settings…": "Ajustes de captura…",
+    "Capture settings": "Ajustes de captura",
+    "Capture log": "Registro de captura",
+    # Sharing the telemetry with other programs (capture settings).
+    "Share with other programs": "Compartir con otros programas",
+    (
+        "LFS sends its telemetry to one port only. To use another program at the same "
+        "time, the capture passes on what it receives while it runs: LFS must send to "
+        "the two ports above, not to the other program's."
+    ): (
+        "LFS envía su telemetría a un solo puerto. Para usar otro programa a la vez, la "
+        "captura reenvía lo que recibe mientras está en marcha: LFS debe enviar a los "
+        "dos puertos de arriba, no a los del otro programa."
+    ),
+    "Crew Chief": "Crew Chief",
+    "SimHub": "SimHub",
+    "Send a copy of OutSim to port {port}, where Crew Chief listens.": (
+        "Envía una copia de OutSim al puerto {port}, donde escucha Crew Chief."
+    ),
+    (
+        "Send a copy of OutSim to port {outsim} and of OutGauge to port {outgauge}, where "
+        "SimHub listens. Do not let SimHub configure LFS: it would make LFS send to "
+        "SimHub alone."
+    ): (
+        "Envía una copia de OutSim al puerto {outsim} y de OutGauge al puerto {outgauge}, "
+        "donde escucha SimHub. No dejes que SimHub configure LFS: haría que LFS enviara "
+        "solo a SimHub."
+    ),
+    "e.g. 4445, 192.168.1.20:30000": "p. ej. 4445, 192.168.1.20:30000",
+    "e.g. 4444": "p. ej. 4444",
+    "Also send OutSim to:": "Enviar OutSim también a:",
+    "Also send OutGauge to:": "Enviar OutGauge también a:",
+    (
+        "The capture now listens on OutSim port {outsim} and OutGauge port {outgauge}. Save "
+        "these settings, then follow the steps in Tools → Configure LFS… to update cfg.txt."
+    ): (
+        "La captura ahora escucha en el puerto {outsim} de OutSim y en el {outgauge} de "
+        "OutGauge. Guarda los ajustes y sigue los pasos de Herramientas → Configurar LFS… para "
+        "actualizar cfg.txt."
+    ),
+    (
+        '"{text}" is not an address: write a port (30000) or a host and a port '
+        "(192.168.1.20:30000), separated by commas."
+    ): (
+        "«{text}» no es una dirección: escribe un puerto (30000) o un host y un puerto "
+        "(192.168.1.20:30000), separados por comas."
+    ),
+    (
+        "{target} is a port of this capture: another program cannot listen on it too. "
+        "Give the capture another port."
+    ): (
+        "{target} es un puerto de esta captura: otro programa no puede escuchar también "
+        "en él. Da otro puerto a la captura."
+    ),
+    "File name, InSim address and the OutSim and OutGauge ports of the capture.": "Nombre de archivo, dirección de InSim y puertos de OutSim y OutGauge de la captura.",
+    "inside view": "vista interior",
+    "outside view: LFS sends no telemetry from there (press V in LFS)": "vista exterior: LFS no envía telemetría desde ahí (pulsa V en LFS)",
+    "LFS is not running": "LFS no está abierto",
+    "LFS is running, but InSim is closed: type /insim {port} in LFS": "LFS está abierto, pero InSim está cerrado: escribe /insim {port} en LFS",
+    "Cannot reach LFS InSim on {host}:{port}: type /insim {port} in LFS": "No se puede conectar con InSim de LFS en {host}:{port}: escribe /insim {port} en LFS",
+    "{host}:{port} takes the connection but does not answer as LFS InSim": "{host}:{port} acepta la conexión, pero no responde como InSim de LFS",
+    "LFS {version} speaks InSim {insim}; this program needs InSim {needed}": "LFS {version} habla InSim {insim}; este programa necesita InSim {needed}",
+    "Looking for LFS…": "Buscando LFS…",
+    "{n} samples": "{n} muestras",
+    (
+        "A capture records the telemetry LFS sends. You can press Capture at any time "
+        "(menu, pre-race countdown, pit, or already on track): the capture waits for LFS "
+        "InSim to come up and only begins recording when the car actually starts moving. "
+        "Every lap is saved as soon as you complete it; the out-lap and the lap you stop "
+        "in are saved too. What you change here is used by the next capture."
+    ): (
+        "Una captura graba la telemetría que envía LFS. Se puede pulsar Capturar en "
+        "cualquier momento (menú, cuenta atrás de la carrera, boxes o ya en pista): la "
+        "captura espera a que InSim esté disponible en LFS y solo empieza a grabar cuando "
+        "el coche se mueve. Cada vuelta se guarda en cuanto la completas; también se "
+        "guardan la vuelta de salida y la vuelta en la que detienes la captura. Lo que "
+        "cambies aquí se usa en la siguiente captura."
+    ),
+    (
+        "TCP port for InSim. Save your changes, then copy the /insim command from Tools → "
+        "Configure LFS… into the LFS chat."
+    ): (
+        "Puerto TCP de InSim. Guarda los cambios y copia el comando /insim de Herramientas → "
+        "Configurar LFS… en el chat de LFS."
     ),
     "Filename stem:": "Nombre base del archivo:",
     "InSim host:": "Host de InSim:",
@@ -818,27 +1296,8 @@ _ES: dict[str, str] = {
         "siempre."
     ),
     "Capture": "Captura",
-    "Start": "Iniciar",
-    "Stop": "Detener",
     "LFS InSim status: idle": "Estado de InSim en LFS: inactivo",
-    "LFS": "LFS",
     "Idle.": "Inactivo.",
-    "Laps recorded: 0": "Vueltas grabadas: 0",
-    (
-        "Records LFS UDP telemetry. You can press Start at any time (menu, pre-race "
-        "countdown, pit, or already on track): the capture waits for LFS InSim to come up "
-        "and only begins recording when the car actually starts moving. Every lap is "
-        "saved as soon as you complete it; the out-lap and the lap you stop in are saved "
-        "too. Enable InSim in LFS first: <code>/insim 29999</code>."
-    ): (
-        "Graba la telemetría UDP de LFS. Se puede pulsar Iniciar en cualquier momento "
-        "(menú, cuenta atrás de la carrera, boxes o ya en pista): la captura espera a que "
-        "InSim esté disponible en LFS y solo empieza a grabar cuando el coche se mueve. "
-        "Cada vuelta se guarda en cuanto la completas; también se guardan la vuelta de "
-        "salida y la vuelta en la que detienes la captura. Activa antes InSim en LFS: "
-        "<code>/insim 29999</code>."
-    ),
-    "Log:": "Registro:",
     "Start failed: {error}": "No se pudo iniciar: {error}",
     "LFS InSim status: connected": "Estado de InSim en LFS: conectado",
     "LFS InSim status: connection lost, reconnecting": "Estado de InSim en LFS: conexión perdida, reconectando",
@@ -852,42 +1311,53 @@ _ES: dict[str, str] = {
     "● Overlay only, nothing is recorded{state}": "● Solo overlay, no se graba nada{state}",
     "● Recording → {file}{state}": "● Grabando → {file}{state}",
     "✖ Capture failed (code={code}): {error}": "✖ La captura ha fallado (código={code}): {error}",
-    "✖ Capture failed (code={code}). See the log below.": "✖ La captura ha fallado (código={code}). Consulta el registro de abajo.",
+    "✖ Capture failed (code={code}). See View → Capture log.": "✖ La captura ha fallado (código={code}). Consulta Ver → Registro de captura.",
     "■ Overlay stopped.": "■ Overlay detenido.",
     "■ Finished (code={code}) → {file}": "■ Finalizado (código={code}) → {file}",
-    "Telemetry": "Telemetría",
     "Dampers": "Amortiguadores",
     "Sectors": "Sectores",
     "Stint": "Stint",
     "Overlay": "Overlay",
     # --- Overlay tab -------------------------------------------------------
-    "Radar": "Radar",
-    "G-meter (friction circle)": "Medidor de g (círculo de fricción)",
-    "Delta bar vs personal best": "Barra de delta frente a la mejor vuelta personal",
-    "Speed delta vs PB (same track point)": "Delta de velocidad frente a la mejor vuelta personal (mismo punto del circuito)",
-    "Session info (dynamic)": "Información de sesión (dinámica)",
-    "Grip (per wheel)": "Agarre (por rueda)",
-    "Gap to driver ahead": "Diferencia con el coche de delante",
-    "Gap to driver behind": "Diferencia con el coche de detrás",
-    "Gear (big digit)": "Marcha (dígito grande)",
-    "RPM bar": "Barra de RPM",
-    "Speed (km/h)": "Velocidad (km/h)",
-    "Fuel %": "Combustible %",
-    "Fuel laps remaining": "Vueltas de combustible restantes",
-    "Flags (BLUE / YELLOW)": "Banderas (AZUL / AMARILLA)",
-    "Pit limiter (flashing + speed delta)": "Limitador de boxes (parpadeo + delta de velocidad)",
     (
-        "Overlay modules — drag a module to move it, drag its bottom-right corner to "
-        "resize it. What is ticked and each module's place, size and opacity are "
-        "remembered."
+        "Tick a module to show it over the game. Drag a module to move it and drag its "
+        "bottom-right corner to resize it. What is ticked and each module's place, size "
+        "and opacity are remembered."
     ): (
-        "Módulos del overlay — arrastra un módulo para moverlo y su esquina inferior "
-        "derecha para cambiar su tamaño. Se recuerda qué módulos están marcados y la "
-        "posición, el tamaño y la opacidad de cada uno."
+        "Marca un módulo para verlo sobre el juego. Arrastra un módulo para moverlo y su "
+        "esquina inferior derecha para cambiar su tamaño. Se recuerda qué módulos están "
+        "marcados y la posición, el tamaño y la opacidad de cada uno."
     ),
+    # Headings of the list of modules, names of the modules and what each shows.
+    "Race": "Carrera",
+    "Radar": "Radar",
+    "Speed delta": "Delta de velocidad",
+    "RPM bar": "Barra de RPM",
+    "Fuel %": "Combustible %",
+    "Laps of fuel": "Vueltas de combustible",
+    "Grip": "Agarre",
+    "Flags": "Banderas",
+    "Time gained or lost against your best lap, at this point of the track": "Tiempo ganado o perdido frente a tu mejor vuelta, en este punto del circuito",
+    "Your speed now against your best lap at this point": "Tu velocidad ahora frente a la de tu mejor vuelta en este punto",
+    "Position, lap, lap times, gaps and the standings": "Posición, vuelta, tiempos de vuelta, diferencias y la clasificación",
+    "Seconds and metres to the car ahead of you in the standings": "Segundos y metros hasta el coche que va delante de ti en la clasificación",
+    "Seconds and metres to the car behind you in the standings": "Segundos y metros hasta el coche que va detrás de ti en la clasificación",
+    "The gear, as one big digit": "La marcha, en un dígito grande",
+    "The revs, on a bar that ends at the red line set below": "Las revoluciones, en una barra que termina en la línea roja fijada abajo",
+    "Speed in km/h": "Velocidad en km/h",
+    "Fuel left in the tank": "Combustible que queda en el depósito",
+    "Laps the fuel lasts and, in a race, the margin at the flag": "Vueltas para las que alcanza el combustible y, en carrera, el margen en meta",
+    "Grip each tyre has in hand, and how it went past its limit": "Agarre que le queda a cada neumático, y cómo ha pasado su límite",
+    "Braking, acceleration and cornering, as a dot on a dial": "Frenada, aceleración y paso por curva, como un punto en una esfera",
+    "Blue flag and yellow flag": "Bandera azul y bandera amarilla",
+    "Limiter on or off, and your speed against the pit lane limit": "Limitador encendido o apagado, y tu velocidad frente al límite de la calle de boxes",
+    "The cars around yours seen from above, and a warning of a car alongside": "Los coches que rodean al tuyo vistos desde arriba, y un aviso si hay uno en paralelo",
     "Deselect all": "Desmarcar todos",
     "Hide every overlay module.": "Oculta todos los módulos del overlay.",
-    "Opacity for this overlay module — persisted between sessions.": "Opacidad de este módulo del overlay — se guarda entre sesiones.",
+    (
+        "How solid the background of this module is. Its numbers stay solid. Remembered "
+        "between sessions."
+    ): ("Opacidad del fondo de este módulo. Sus números no se aclaran. Se guarda entre sesiones."),
     "Give this module its original size back.": "Devuelve a este módulo su tamaño original.",
     "Scale:": "Escala:",
     "Red:": "Rojo:",
@@ -909,7 +1379,13 @@ _ES: dict[str, str] = {
     "Speed limit:": "Límite de velocidad:",
     "Pit limiter": "Limitador de boxes",
     "Compact layout": "Disposición compacta",
-    "Show condensed session info in the session overlay module.": "Muestra la información de sesión resumida en el módulo de sesión del overlay.",
+    (
+        "Leave the standings out of the session window. A double click on the window "
+        "changes the layout too."
+    ): (
+        "Deja la clasificación fuera de la ventana de sesión. Un doble clic sobre la "
+        "ventana también cambia la disposición."
+    ),
     "Session info": "Información de sesión",
     "Borderless / windowed-fullscreen compat": "Compatibilidad con ventana sin bordes o a pantalla completa",
     (
@@ -961,13 +1437,6 @@ _ES: dict[str, str] = {
         "aplican en VR."
     ),
     "VR": "VR",
-    (
-        "Start a capture, then tick the modules you want. Each window is frameless, stays "
-        "on top, and remembers its last position and opacity."
-    ): (
-        "Inicia una captura y marca los módulos que quieras. Cada ventana no tiene bordes, "
-        "se mantiene encima de las demás y recuerda su última posición y opacidad."
-    ),
     "unavailable": "no disponible",
     "VR mirror unavailable: ": "Espejo de VR no disponible: ",
     ("SteamVR closed: the VR mirror was turned off. Tick the box again when SteamVR is running."): (
@@ -986,52 +1455,118 @@ _ES: dict[str, str] = {
         "No hay ninguna escena de VR en primer plano — inicia LFS en modo VR para ver el "
         "overlay en el visor."
     ),
-    "LFS display device: VR headset (": "Dispositivo de pantalla de LFS: visor de VR (",
-    (
-        "LFS is not set to a VR headset (Options → Display → 3D/VR). It renders to the "
-        "flat monitor, so SteamVR shows the desktop, not your overlays."
-    ): (
-        "LFS no está configurado para un visor de VR (Options → Display → 3D/VR). Dibuja "
-        "en el monitor, así que SteamVR muestra el escritorio y no el overlay."
-    ),
     "Capture running. Reading: {path}": "Captura en marcha. Leyendo: {path}",
     "Capture stopped. Last file: {path}": "Captura detenida. Último archivo: {path}",
-    "Start a capture in the Capture tab, then enable the modules you want.": "Inicia una captura en la pestaña Captura y activa después los módulos que quieras.",
+    "Press Capture in the bar above, then enable the modules you want.": "Pulsa Capturar en la barra de arriba y activa después los módulos que quieras.",
     # --- Overlay modules (short texts: they are drawn in small windows) ----
     "NO DATA": "SIN DATOS",
     "FUEL": "COMBUSTIBLE",
     "LAPS LEFT": "VUELTAS RESTANTES",
     "SPEED": "VELOCIDAD",
+    "SPEED DELTA": "DELTA DE VELOCIDAD",
     "AHEAD": "DELANTE",
     "BEHIND": "DETRÁS",
     "BLUE": "AZUL",
     "YELLOW": "AMARILLA",
     "PIT LIMITER": "LIMITADOR DE BOXES",
     "PIT LIMITER OFF": "LIMITADOR APAGADO",
+    "LIMIT {speed}": "LÍMITE {speed}",
     "RACE": "CARRERA",
     "QUALIFYING": "CLASIFICACIÓN",
     "PRACTICE": "PRÁCTICA",
     "PIT{n}": "BOX{n}",
-    "BEST {time}": "MEJOR {time}",
-    "double-click: compact / detailed": "doble clic: compacto / detallado",
-    "SESSION  {mode}": "SESIÓN  {mode}",
-    "{position}   LAP {lap}": "{position}   VUELTA {lap}",
-    "DELTA {delta}   A {ahead}   B {behind}": "DELTA {delta}   DEL {ahead}   DET {behind}",
-    "LEAD {name}": "LÍDER {name}",
-    "CUR {current}   LAST {last}   BEST {best}": "ACT {current}   ÚLT {last}   MEJ {best}",
-    "AHEAD {ahead}   BEHIND {behind}": "DELANTE {ahead}   DETRÁS {behind}",
-    "LEADERBOARD": "POSICIONES",
+    # Session window: captions of its values and headings of its columns.
+    "LAP": "VUELTA",
+    "CUR": "ACT",
+    "LAST": "ÚLT",
+    "BEST": "MEJ",
+    "LEADER": "LÍDER",
+    "DRIVER": "PILOTO",
+    "GAP": "DIF.",
+    "INT": "INT.",
     "-- no classification yet --": "-- aún sin posiciones --",
     "GRIP": "AGARRE",
     # Lights of the grip panel: locked, wheelspin, sliding.
-    "L": "B",
-    "W": "P",
-    "S": "D",
+    "LOCK": "BLOQUEA",
+    "SPIN": "PATINA",
+    "SLIDE": "DESLIZA",
     "no wheel telemetry": "sin telemetría de ruedas",
     "low: {corner}": "menor: {corner}",
     # --- Track map panel ---------------------------------------------------
-    "Track image": "Imagen del circuito",
-    "Track image opacity": "Opacidad de la imagen del circuito",
+    "Colour by": "Color según",
+    (
+        "What the line of the map is painted by. One lap is painted; the other selected "
+        "laps are the thin lines under it."
+    ): (
+        "Dato con el que se pinta la línea del mapa. Se pinta una vuelta; las demás "
+        "vueltas seleccionadas son las líneas finas que quedan debajo."
+    ),
+    "The lap that is painted. The other selected laps are the thin lines under it.": (
+        "La vuelta que se pinta. Las demás vueltas seleccionadas son las líneas finas que "
+        "quedan debajo."
+    ),
+    "Time gained / lost": "Tiempo ganado / perdido",
+    "Throttle / brake": "Acelerador / freno",
+    "Tyre state": "Estado de los neumáticos",
+    "select two laps": "selecciona dos vueltas",
+    (
+        "Select two laps: the first is the reference, and the map shows where the other "
+        "gains or loses time against it."
+    ): (
+        "Selecciona dos vueltas: la primera es la referencia y el mapa muestra dónde gana "
+        "o pierde tiempo la otra respecto a ella."
+    ),
+    "no lap position": "sin posición en la vuelta",
+    "One of the two laps has no lap position: they cannot be compared along the track.": (
+        "Una de las dos vueltas no tiene posición en la vuelta: no se pueden comparar a lo "
+        "largo de la pista."
+    ),
+    "not in this capture": "no está en esta captura",
+    "This capture does not hold that data.": "Esta captura no contiene ese dato.",
+    "The reference lap: the others are compared with it.": (
+        "La vuelta de referencia: las demás se comparan con ella."
+    ),
+    "{lap} (reference)": "{lap} (referencia)",
+    "Time gained (−) / lost (+)": "Tiempo ganado (−) / perdido (+)",
+    "Brake (−) / throttle (+)": "Freno (−) / acelerador (+)",
+    "Tyres: the worst wheel": "Neumáticos: la rueda que peor va",
+    "grip in hand": "con agarre de sobra",
+    "near the limit": "cerca del límite",
+    "past the limit": "pasado el límite",
+    "far past the limit": "muy pasado el límite",
+    "Layers": "Capas",
+    "What is drawn on the map besides the laps.": (
+        "Lo que se dibuja en el mapa además de las vueltas."
+    ),
+    "Aerial picture": "Imagen aérea",
+    "Track edges": "Bordes de la pista",
+    "Corner numbers": "Números de las curvas",
+    "Finish line and sectors": "Meta y sectores",
+    "Reference line": "Línea de referencia",
+    "AI line": "Línea de la IA",
+    "Opacity of the aerial picture": "Opacidad de la imagen aérea",
+    "Finish": "Meta",
+    "The capture does not say which track it is.": "La captura no indica el circuito.",
+    ("Cannot draw track edges with an invalid track code."): (
+        "No se pueden dibujar los bordes de la pista con un código de circuito no válido."
+    ),
+    "Track edges not drawn: there is no {file} in {folder}.": (
+        "Bordes de la pista no dibujados: no existe {file} en {folder}."
+    ),
+    "Track edges not drawn: {error}": "Bordes de la pista no dibujados: {error}",
+    "Corner numbers not drawn: {reason}.": "Números de las curvas no dibujados: {reason}.",
+    "no corner was found on this track": "no se ha encontrado ninguna curva en este circuito",
+    "Finish line and sectors not drawn: {reason}.": "Meta y sectores no dibujados: {reason}.",
+    "the laps do not reach the finish line": "las vueltas no llegan a la línea de meta",
+    "this lap has no lap position to place them with": (
+        "esta vuelta no tiene posición en la vuelta con la que situarlos"
+    ),
+    "Reference line not drawn: the application has no table for {track}.": (
+        "Línea de referencia no dibujada: la aplicación no tiene tabla del circuito {track}."
+    ),
+    "AI line not drawn: the capture does not say which car it is.": (
+        "Línea de la IA no dibujada: la captura no indica el coche."
+    ),
     "Opacity": "Opacidad",
     "Calibrate map…": "Calibrar mapa…",
     (
@@ -1055,19 +1590,12 @@ _ES: dict[str, str] = {
     ),
     "Pause animation": "Pausar la animación",
     "Play animation along the lap": "Reproducir la animación a lo largo de la vuelta",
-    "AI line not drawn: no LFS folder is set (Tools → Configure LFS…).": (
-        "Línea de la IA no dibujada: no hay carpeta de LFS configurada (Herramientas → "
-        "Configurar LFS…)."
+    ("Cannot draw the AI line with an invalid track or car code."): (
+        "No se puede dibujar la trazada de la IA con un código de circuito o de coche no válido."
     ),
     "AI line not drawn: there is no {file} in {folder}.": "Línea de la IA no dibujada: no existe {file} en {folder}.",
     "AI line not drawn: {error}": "Línea de la IA no dibujada: {error}",
     "the files hold no path": "los archivos no contienen ningún trazado",
-    "cursor": "cursor",
-    "laps in the colours of the selection": "vueltas con los colores de la selección",
-    "reference line": "línea de referencia",
-    "slowest tenth of the reference line": "décima parte más lenta de la línea de referencia",
-    "AI line of {car}": "línea de la IA del {car}",
-    "Legend": "Leyenda",
     "Track picture not shown: {file} could not be read.": "Imagen del circuito no mostrada: no se pudo leer {file}.",
     "Calibrate map": "Calibrar mapa",
     (
@@ -1094,36 +1622,36 @@ _ES: dict[str, str] = {
     "Could not save calibration: {error}": "No se pudo guardar la calibración: {error}",
     "Saved calibration for {env} to:\n{path}": "Calibración de {env} guardada en:\n{path}",
     # --- Elevation panel ---------------------------------------------------
-    "Z [m]": "Z [m]",
     "lap position [m]": "posición en la vuelta [m]",
     "banking [deg]": "peralte [°]",
     "{name} cannot be drawn: {error}": "{name} no se puede dibujar: {error}",
     "{name} has no lap position, so it has no place on this axis.": "{name} no tiene posición en la vuelta, así que no se puede situar en este eje.",
     "{name} has no height data.": "{name} no tiene datos de altura.",
-    "Orange triangles: blind crests (less than {metres} m of road in sight).": "Triángulos naranjas: cambios de rasante (menos de {metres} m de pista a la vista).",
-    "The capture does not say which track it is: only the laps are drawn.": "La captura no indica el circuito: solo se dibujan las vueltas.",
     "Reading the terrain of {name}…": "Leyendo el terreno de {name}…",
-    "No track geometry for {track}: only the laps are drawn.": "No hay geometría del circuito {track}: solo se dibujan las vueltas.",
     "Terrain, surface and banking from {file}.": "Terreno, superficie y peralte tomados de {file}.",
     "Terrain off: {file} could not be read ({error}).": "Terreno desactivado: no se pudo leer {file} ({error}).",
     "Terrain off: {file} has nothing along {track}.": "Terreno desactivado: {file} no contiene nada a lo largo de {track}.",
-    (
-        "Terrain off: no LFS folder is set (Tools → Configure LFS…), so the SMX mesh of "
-        "{name} cannot be looked for."
-    ): (
-        "Terreno desactivado: no hay carpeta de LFS configurada (Herramientas → Configurar "
-        "LFS…), así que no se puede buscar la malla SMX de {name}."
+    ("No mesh folder is available for {name}."): (
+        "No hay ninguna carpeta de mallas disponible para {name}."
     ),
     (
-        "Terrain off: no SMX mesh of {name} in {folder}. LFS does not install these files: "
-        "they are a separate download (lfs.net, Programmer, SMX meshes) to unpack into "
-        "that folder."
+        "Terrain off: no SMX mesh of {name} in {folder} (a separate download from lfs.net, "
+        "see the manual)."
     ): (
-        "Terreno desactivado: no hay malla SMX de {name} en {folder}. LFS no instala estos "
-        "archivos: son una descarga aparte (lfs.net, Programmer, SMX meshes) que se "
-        "descomprime en esa carpeta."
+        "Terreno desactivado: no hay malla SMX de {name} en {folder} (es una descarga aparte "
+        "de lfs.net; el manual lo explica)."
     ),
+    "blind crest (less than {metres} m of road in sight)": (
+        "cambio de rasante (menos de {metres} m de pista a la vista)"
+    ),
+    "ground within 25 m of the track": "terreno a menos de 25 m de la pista",
+    "asphalt": "asfalto",
+    "kerb": "piano",
+    "run-off": "escapatoria",
+    "grass": "hierba",
+    "banking (right-hand axis)": "peralte (eje de la derecha)",
     # --- Race dashboard panel ----------------------------------------------
+    "Fuel": "Combustible",
     "No live data. Waiting for the capture…": "Sin datos en directo. Esperando a la captura…",
     "race": "carrera",
     "qualifying": "clasificación",
@@ -1159,104 +1687,36 @@ _ES: dict[str, str] = {
     "ARMED": "ARMADA",
     "off": "apagada",
     # --- Configure LFS dialog ----------------------------------------------
-    "Patched {path}": "Se ha modificado {path}",
-    "Backup: {path}": "Copia de seguridad: {path}",
-    "updated": "actualizado",
-    "added": "añadido",
-    "already set": "ya estaba",
     "Configure LFS for telemetry": "Configurar LFS para telemetría",
+    "<b>1. Set up telemetry on this PC</b>": "<b>1. Prepara la telemetría en este PC</b>",
     (
-        "The capture needs a few <b>OutSim</b> and <b>OutGauge</b> entries in your LFS "
-        "<code>cfg.txt</code>. Point the app at your LFS install folder and click <i>Patch "
-        "cfg.txt automatically</i>, or copy the block below into the file by "
-        "hand.<br><br><b>LFS must be closed</b> while the file is patched, otherwise it "
-        "will overwrite your changes on exit.<br><br><b>InSim</b> has no entry in cfg.txt: "
-        "switch it on inside LFS by typing <code>/insim {port}</code> each time you start "
-        "it (or start LFS with <code>/insim={port}</code>)."
+        "Close LFS and back up <code>cfg.txt</code>. Replace the <b>OutSim</b> and "
+        "<b>OutGauge</b> lines with the block below. Avoid duplicate entries. The ports match "
+        "your capture settings."
     ): (
-        "La captura necesita unas pocas entradas de <b>OutSim</b> y <b>OutGauge</b> en el "
-        "<code>cfg.txt</code> de LFS. Indica la carpeta de instalación de LFS y pulsa "
-        "<i>Parchear cfg.txt automáticamente</i>, o copia a mano en el archivo el bloque "
-        "de abajo.<br><br><b>LFS debe estar cerrado</b> mientras se modifica el archivo; "
-        "si no, lo sobrescribirá al salir y se perderán los cambios.<br><br><b>InSim</b> "
-        "no tiene entrada en cfg.txt: se activa dentro de LFS escribiendo <code>/insim "
-        "{port}</code> cada vez que se inicia (o iniciando LFS con "
-        "<code>/insim={port}</code>)."
+        "Cierra LFS y haz una copia de <code>cfg.txt</code>. Sustituye las líneas de "
+        "<b>OutSim</b> y <b>OutGauge</b> por el bloque siguiente, sin duplicarlas. Los puertos "
+        "coinciden con tus ajustes de captura."
     ),
-    "LFS folder:": "Carpeta de LFS:",
-    "e.g. C:\\LFS": "p. ej. C:\\LFS",
-    "Browse…": "Examinar…",
-    "Patch cfg.txt automatically": "Parchear cfg.txt automáticamente",
-    "Copy snippet": "Copiar fragmento",
-    "Manual snippet (paste at the end of cfg.txt):": "Fragmento manual (pégalo al final de cfg.txt):",
-    "Select LFS install folder": "Seleccionar la carpeta de instalación de LFS",
-    "Snippet copied to clipboard. Paste it at the end of cfg.txt.": "Fragmento copiado al portapapeles. Pégalo al final de cfg.txt.",
-    "Configure LFS": "Configurar LFS",
-    "Please choose your LFS install folder first.": "Selecciona primero la carpeta de instalación de LFS.",
-    "{path}\n\nDoes not look like an LFS install folder (no LFS.exe or cfg.txt found).": (
-        "{path}\n\nNo parece una carpeta de instalación de LFS (no se encontró LFS.exe ni cfg.txt)."
+    "Copy cfg.txt lines": "Copiar líneas para cfg.txt",
+    ("<b>2. Enable InSim each time you start LFS</b>"): (
+        "<b>2. Activa InSim cada vez que abras LFS</b>"
     ),
+    ("In LFS, press T, enter this command in the chat and press Enter."): (
+        "En LFS, pulsa T, escribe este comando en el chat y pulsa Intro."
+    ),
+    "Copy InSim command": "Copiar comando de InSim",
+    "<b>3. Check the overlay</b>": "<b>3. Comprueba el overlay</b>",
     (
-        "LFS is running. It rewrites cfg.txt when it exits, which would undo the changes.\n"
-        "\n"
-        "Close LFS and press the button again."
+        "Select Overlay only in Capture settings, start capture and enable Gear and Speed "
+        "under Overlay → Car. Drive from the driver's view."
     ): (
-        "LFS está abierto. Al salir reescribe cfg.txt y desharía los cambios.\n"
-        "\n"
-        "Cierra LFS y vuelve a pulsar el botón."
+        "Marca Solo overlay en Ajustes de captura, pulsa CAPTURAR y activa Marcha y Velocidad "
+        "en Overlay → Coche. Conduce desde la vista del piloto."
     ),
-    (
-        "Could not write cfg.txt:\n"
-        "\n"
-        "{error}\n"
-        "\n"
-        "Make sure LFS is closed and that the file is not read-only."
-    ): (
-        "No se pudo escribir cfg.txt:\n"
-        "\n"
-        "{error}\n"
-        "\n"
-        "Comprueba que LFS está cerrado y que el archivo no es de solo lectura."
-    ),
-    (
-        "\n"
-        "\n"
-        "Done. Launch LFS, type /insim {port} in the chat (or start LFS with "
-        "/insim={port}) and enter a session."
-    ): (
-        "\n"
-        "\n"
-        "Hecho. Abre LFS, escribe /insim {port} en el chat (o inicia LFS con "
-        "/insim={port}) y entra en una sesión."
-    ),
-    "<i>No folder selected.</i>": "<i>Sin carpeta seleccionada.</i>",
-    "Folder does not look like an LFS install: {path}": "La carpeta no parece una instalación de LFS: {path}",
-    ("{cfg} does not exist yet — launch LFS once to generate cfg.txt, then quit and try again."): (
-        "{cfg} todavía no existe — inicia LFS una vez para generar cfg.txt, luego ciérralo "
-        "y vuelve a intentarlo."
-    ),
-    "Ready: {cfg}": "Listo: {cfg}",
-    "Open InSim every time LFS starts": "Abrir InSim cada vez que se inicie LFS",
-    (
-        "Adds the line /insim {port} to LFS's start-up script "
-        "(data\\script\\autoexec.lfs), so that you do not have to type it in every session. "
-        "The script is copied to autoexec.lfs.bak first. LFS can be open: it takes effect "
-        "the next time it starts."
-    ): (
-        "Añade la línea /insim {port} al guion de arranque de LFS "
-        "(data\\script\\autoexec.lfs), para no tener que escribirla en cada sesión. Antes "
-        "se copia el guion a autoexec.lfs.bak. LFS puede estar abierto: surte efecto la "
-        "próxima vez que se inicie."
-    ),
-    "Could not write LFS's start-up script:\n\n{error}": (
-        "No se pudo escribir el guion de arranque de LFS:\n\n{error}"
-    ),
-    "LFS will open InSim on port {port} the next time it starts.": (
-        "LFS abrirá InSim en el puerto {port} la próxima vez que se inicie."
-    ),
-    "LFS will no longer open InSim by itself.": "LFS ya no abrirá InSim por sí solo.",
-    "\n\nDone. Launch LFS and enter a session: it opens InSim on port {port} by itself.": (
-        "\n\nHecho. Abre LFS y entra en una sesión: abre InSim en el puerto {port} por sí solo."
+    "Copied to clipboard.": "Copiado al portapapeles.",
+    ("Clipboard unavailable. Select and copy the text manually."): (
+        "El portapapeles no está disponible. Selecciona y copia el texto a mano."
     ),
     # --- RAF import --------------------------------------------------------
     "Importing {0}…": "Importando {0}…",
@@ -1290,62 +1750,6 @@ _ES: dict[str, str] = {
     "Driver focus": "Enfoque de piloto",
     "Engineer focus": "Enfoque de ingeniero",
     "How to read it": "Cómo leerlo",
-    # --- Setup editor (lfs_telemetry.experimental, not shipped yet) --------
-    (
-        "<b>{key}</b> — loaded from <code>{key}_CAR_info.bin</code>. Edit any field and "
-        "press <b>Apply overrides</b> to publish it as the active setup."
-    ): (
-        "<b>{key}</b> — cargado desde <code>{key}_CAR_info.bin</code>. Edita cualquier "
-        "campo y pulsa <b>Aplicar cambios</b> para publicarlo como reglaje activo."
-    ),
-    "Anti-roll bar": "Barra estabilizadora",
-    "Apply overrides": "Aplicar cambios",
-    "Balance": "Reparto",
-    "Brakes & steering": "Frenos y dirección",
-    (
-        "Broadcast the current values as the active setup override. Other tabs that "
-        "consume CAR_info will see these numbers instead of the raw on-disk export."
-    ): (
-        "Publica los valores actuales como reglajes activos. Las demás pestañas que usan "
-        "CAR_info verán estos números en lugar de los del archivo exportado."
-    ),
-    "Camber": "Caída",
-    "Chassis & fuel": "Chasis y combustible",
-    "Damper bump": "Amortiguador en compresión",
-    "Damper rebound": "Amortiguador en extensión",
-    "Drivetrain": "Transmisión",
-    "Drivetrain efficiency": "Eficiencia de la transmisión",
-    "Final drive": "Grupo final",
-    "Front": "Delantero",
-    "Fuel tank capacity": "Capacidad del depósito",
-    "Gear ratios": "Relaciones de marchas",
-    "Gear {n}": "Marcha {n}",
-    "Invalid setup: {error}": "Reglajes no válidos: {error}",
-    "Lap has no car id in its summary — cannot load garage.": "La vuelta no tiene id de coche en su resumen — no se puede cargar el garaje.",
-    "Loading garage for {name}…": "Cargando garaje de {name}…",
-    "Max force": "Fuerza máxima",
-    (
-        "No <code>{key}_CAR_info.bin</code> found on the search path. Use <b>Import from "
-        "LFS folder…</b> on the Baseline tab first."
-    ): (
-        "No se encontró <code>{key}_CAR_info.bin</code> en la ruta de búsqueda. Usa "
-        "primero <b>Importar desde carpeta de LFS…</b> en la pestaña Baseline."
-    ),
-    "Overrides applied — other tabs will use the new values.": "Cambios aplicados — las demás pestañas usarán los nuevos valores.",
-    "Parallel steer": "Dirección paralela",
-    "Passengers / ballast": "Pasajeros / lastre",
-    "Pressure": "Presión",
-    "Re-read the values from the on-disk CAR_info.bin export and discard local edits.": "Vuelve a leer los valores del archivo CAR_info.bin y descarta las ediciones locales.",
-    "Rear": "Trasero",
-    "Reset to imported": "Restablecer a lo importado",
-    "Reset to imported CAR_info.bin values.": "Restablecido a los valores importados de CAR_info.bin.",
-    "Select a lap on the left to load the car's garage.": "Selecciona una vuelta a la izquierda para cargar el garaje del coche.",
-    "Spring rate": "Constante del muelle",
-    "Suspension (per axle)": "Suspensión (por eje)",
-    "Toe-in": "Convergencia",
-    "Torque split (AWD)": "Reparto de par (AWD)",
-    "Tyres (per axle)": "Neumáticos (por eje)",
-    "Weight distribution": "Distribución de peso",
 }
 
 

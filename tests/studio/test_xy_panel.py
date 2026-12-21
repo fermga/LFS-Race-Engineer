@@ -88,3 +88,45 @@ def test_fewer_than_two_channels_is_an_empty_plot(panel):
 
     assert panel.point_counts() == []
     assert panel.lap_frames() == []
+
+
+def test_a_g_g_diagram_is_in_g_on_one_scale_with_reference_circles(panel):
+    t = np.linspace(0.0, 2.0 * np.pi, 600)
+    lap = make_lap(
+        columns=[],
+        extra={
+            "accel_lat_mps2": 9.80665 * 1.2 * np.cos(t),
+            "accel_long_mps2": 9.80665 * 0.8 * np.sin(t),
+        },
+    )
+    panel.resize(900, 400)
+    panel.show()
+
+    panel.set_channels(["accel_lat_mps2", "accel_long_mps2"])
+    panel.set_laps([lap])
+
+    x, y = panel._items[0].getData()
+    assert np.abs(x).max() == pytest.approx(1.2, rel=1e-3), "g, not m/s²"
+    assert np.abs(y).max() == pytest.approx(0.8, rel=1e-3)
+    assert panel._plot.getAxis("bottom").labelText.endswith("[g]")
+    # 0.5 g, 1 g and 1.5 g to read the cloud against.
+    assert panel.ring_radii() == pytest.approx([0.5, 1.0, 1.5])
+    # One unit is the same length both ways, in a plot that is not a
+    # wide strip of empty margin.
+    assert panel._plot.getViewBox().state["aspectLocked"]
+    assert panel._plot.width() <= 400 * 1.35 + 1
+    # The table of the export keeps the stored unit.
+    assert panel.frame()["accel_lat_mps2"].abs().max() == pytest.approx(9.80665 * 1.2, rel=1e-3)
+
+
+def test_channels_of_different_units_get_no_circles_and_the_whole_width(panel):
+    lap = make_lap(columns=["speed_ms", "throttle"])
+    panel.resize(900, 400)
+    panel.show()
+
+    panel.set_channels(["speed_ms", "throttle"])
+    panel.set_laps([lap])
+
+    assert panel.ring_radii() == []
+    assert not panel._plot.getViewBox().state["aspectLocked"]
+    assert panel._plot.maximumWidth() > 900

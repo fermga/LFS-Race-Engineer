@@ -34,10 +34,6 @@ hiddenimports: list[str] = []
 datas: list[tuple[str, str]] = []
 binaries: list[tuple[str, str]] = []
 
-# ``lfs_telemetry.experimental`` holds work that no menu, tab or command
-# reaches yet (see its docstring). It is not shipped.
-_NOT_SHIPPED = "lfs_telemetry.experimental"
-
 # Every shipped submodule of our own package: some are only imported
 # lazily (dialogs, the CLI re-entry of the launcher). They are listed from
 # the source tree, not from whatever copy is installed in the build
@@ -50,8 +46,6 @@ def _own_modules() -> list[str]:
         if parts[-1] == "__init__":
             parts.pop()
         name = ".".join(parts)
-        if name == _NOT_SHIPPED or name.startswith(_NOT_SHIPPED + "."):
-            continue
         names.append(name)
     return names
 
@@ -123,7 +117,6 @@ a = Analysis(
     # The build environment is clean (requirements/build-win.txt), so this
     # list only names what is installed there but must not be shipped.
     excludes=[
-        _NOT_SHIPPED,
         # Build tooling present in the environment, never used at runtime.
         "setuptools",
         "pkg_resources",
@@ -192,6 +185,8 @@ _QT_TRANSLATIONS_KEPT = ("qtbase_es.qm", "qtbase_en.qm", "qt_es.qm", "qt_en.qm")
 
 def _shipped(entry) -> bool:
     dest = _norm(entry[0])
+    if dest.endswith(".dist-info/direct_url.json"):
+        return False  # Local build paths do not belong in the distribution.
     if dest in _QT_DROP_EXACT or dest.startswith(_QT_DROP_PREFIXES):
         return False
     if dest.startswith("pyside6/translations/"):

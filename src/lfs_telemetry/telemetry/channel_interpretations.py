@@ -26,11 +26,10 @@ __all__ = [
 
 _FOCUS_BY_COLUMN_EN: dict[str, tuple[str, str]] = {
     "speed_ms": (
-        "Engineer: compare with ground_speed_ms to locate lock-ups"
-        " (speedometer low) and wheelspin (speedometer high) before"
-        " touching brake bias or the differential.",
-        "Driver: a speedometer that dives under braking is a locked wheel;"
-        " one that jumps on exit is wheelspin.",
+        "Engineer: compare with ground_speed_ms and check the slip ratio"
+        " of each wheel when the two speeds diverge.",
+        "Driver: a low speedometer reading under braking can signal a lock-up."
+        " A high reading on exit can signal wheelspin.",
     ),
     "ground_speed_ms": (
         "Engineer: compare minimum-speed and corner-exit speed by lap"
@@ -43,12 +42,13 @@ _FOCUS_BY_COLUMN_EN: dict[str, tuple[str, str]] = {
         "Driver: build one clean throttle ramp at exit instead of repeated stabs.",
     ),
     "brake": (
-        "Engineer: check initial bite, release rate, and consistency"
-        " across laps to tune bias and pedal map.",
+        "Engineer: compare where braking starts, how quickly the pedal is"
+        " released and how much speed the car carries into the turn on each lap.",
         "Driver: brake hard early, then bleed pressure smoothly into turn-in to keep front grip.",
     ),
     "input_steer": (
-        "Engineer: steering oscillations indicate instability or over-sensitive front axle setup.",
+        "Engineer: compare steering corrections with yaw rate to see"
+        " how the car responds at the same point on successive laps.",
         "Driver: reduce micro-corrections; one decisive arc is usually"
         " faster than multiple small fixes.",
     ),
@@ -67,15 +67,16 @@ _FOCUS_BY_COLUMN_EN: dict[str, tuple[str, str]] = {
         "Driver: aim to reach consistent lateral-g peaks without scrubbing mid-corner speed.",
     ),
     "understeer_index": (
-        "Engineer: map peaks by corner phase to decide whether changes"
-        " belong to front geometry, rear support, or diff.",
-        "Driver: positive peaks suggest waiting for rotation; negative"
-        " peaks ask for calmer throttle/steer timing.",
+        "Engineer: compare peaks on entry, at the apex and on exit"
+        " with brake release and throttle application.",
+        "Driver: if the car runs wide, check your entry speed. If the rear"
+        " steps out on exit, try applying the throttle more gradually.",
     ),
     "brake_bias_front_real": (
-        "Engineer: track bias drift under load to validate setup and ABS behavior.",
-        "Driver: if rear gets nervous on entry, move a touch forward;"
-        " if front locks first, move rearward.",
+        "Engineer: compare the front share of braking force with axle loads"
+        " and wheel slip as the driver releases the brake.",
+        "Driver: if the car loses stability on entry, compare when you"
+        " release the brake and start turning with a steadier lap.",
     ),
 }
 
@@ -107,10 +108,10 @@ _FOCUS_BY_SUFFIX_EN: tuple[tuple[str, tuple[str, str]], ...] = (
     (
         "_slip_ratio",
         (
-            "Engineer: find where each axle exceeds optimal slip under brake/"
-            "traction to tune bias, diff and pedal maps.",
-            "Driver: target one smooth brake release and one smooth throttle"
-            " pickup to keep slip in the productive range.",
+            "Engineer: check whether more slip produces more longitudinal"
+            " force at a similar wheel load under braking or acceleration.",
+            "Driver: check whether releasing the brake or applying the"
+            " throttle more smoothly reduces sudden changes in slip.",
         ),
     ),
     (
@@ -125,8 +126,8 @@ _FOCUS_BY_SUFFIX_EN: tuple[tuple[str, tuple[str, str]], ...] = (
     (
         "_vertical_load_n",
         (
-            "Engineer: monitor load distribution across the axle to validate"
-            " ARB/spring and ride-height changes.",
+            "Engineer: compare the inside and outside wheel loads on each"
+            " axle as the car turns in and straightens out.",
             "Driver: smoother pedal and steering transitions reduce abrupt"
             " load spikes and improve consistency.",
         ),
@@ -145,10 +146,10 @@ _FOCUS_BY_SUFFIX_ES: tuple[tuple[str, tuple[str, str]], ...] = (
     (
         "_slip_ratio",
         (
-            "Ingeniero: identifica dónde cada eje supera el deslizamiento óptimo en"
-            " frenada/tracción para ajustar reparto, diferencial y mapas.",
-            "Piloto: busca una suelta de freno y una apertura de gas limpias"
-            " para mantener el deslizamiento en su zona útil.",
+            "Ingeniero: a igual carga por rueda, comprueba si un mayor"
+            " deslizamiento genera más fuerza longitudinal al frenar o acelerar.",
+            "Piloto: comprueba si al soltar el freno o dar gas con más"
+            " suavidad se reducen los cambios bruscos de deslizamiento.",
         ),
     ),
     (
@@ -163,8 +164,8 @@ _FOCUS_BY_SUFFIX_ES: tuple[tuple[str, tuple[str, str]], ...] = (
     (
         "_vertical_load_n",
         (
-            "Ingeniero: monitoriza reparto de carga por eje para validar"
-            " cambios de barras, muelles y alturas.",
+            "Ingeniero: compara la carga de las ruedas interior y exterior"
+            " de cada eje al iniciar el giro y al enderezar el coche.",
             "Piloto: transiciones más suaves de pedales y volante reducen"
             " picos de carga y mejoran consistencia.",
         ),
@@ -183,10 +184,10 @@ _FOCUS_BY_PATTERN_EN: tuple[tuple[str, tuple[str, str]], ...] = (
     (
         "friction_use_",
         (
-            "Engineer: identify which corner saturates first and redistribute"
-            " load/grip with setup before chasing driving fixes.",
-            "Driver: if one wheel saturates early, delay peak input and"
-            " straighten exits before full throttle.",
+            "Engineer: check which wheel reaches the highest estimated"
+            " utilisation and compare its load and slip across laps.",
+            "Driver: if a wheel spins on exit, try unwinding the steering"
+            " further before going to full throttle.",
         ),
     ),
     (
@@ -203,10 +204,10 @@ _FOCUS_BY_PATTERN_ES: tuple[tuple[str, tuple[str, str]], ...] = (
     (
         "friction_use_",
         (
-            "Ingeniero: localiza qué rueda satura primero y redistribuye"
-            " carga/agarre con los reglajes antes de corregir al piloto.",
-            "Piloto: si una rueda satura pronto, retrasa el pico de mando y"
-            " endereza más antes de gas a fondo.",
+            "Ingeniero: identifica qué rueda alcanza el mayor uso estimado"
+            " de agarre y compara su carga y deslizamiento entre vueltas.",
+            "Piloto: si una rueda patina a la salida, prueba a enderezar"
+            " más el volante antes de acelerar a fondo.",
         ),
     ),
     (
@@ -231,16 +232,16 @@ _FOCUS_BY_GROUP_EN: dict[str, tuple[str, str]] = {
         " time that gives no extra acceleration.",
     ),
     "Chassis": (
-        "Engineer: correlate inertia channels with setup changes to isolate"
-        " balance and platform issues.",
-        "Driver: read where the car rotates vs where it pushes, then adapt"
-        " entry speed and release timing.",
+        "Engineer: compare yaw rate and lateral acceleration with steering"
+        " input to see how quickly the car responds.",
+        "Driver: check where the car starts to turn or runs wide, then"
+        " review your entry speed and when you release the brake.",
     ),
     "Suspension": (
-        "Engineer: verify platform control and curb compliance per corner"
-        " to tune dampers/springs/ARBs.",
-        "Driver: smoother curb usage and steering timing reduces upset and"
-        " preserves grip on exits.",
+        "Engineer: compare suspension travel and wheel load before,"
+        " during and after a kerb strike.",
+        "Driver: compare lines over the kerb and check which lets you"
+        " accelerate again with fewer steering corrections.",
     ),
     "Tyre": (
         "Engineer: monitor saturation, temperature trend and force balance"
@@ -248,8 +249,8 @@ _FOCUS_BY_GROUP_EN: dict[str, tuple[str, str]] = {
         "Driver: avoid over-driving the tyre beyond peak slip windows; smoothness preserves speed.",
     ),
     "Track": (
-        "Engineer: segment performance by curvature/slope/radius to target"
-        " setup and gearing where it matters.",
+        "Engineer: use curvature and slope to locate repeatable differences"
+        " in braking points and exit speed between laps.",
         "Driver: use geometry channels to commit to consistent references"
         " for turn-in, apex and exit.",
     ),
@@ -266,15 +267,16 @@ _FOCUS_BY_GROUP_ES: dict[str, tuple[str, str]] = {
         "Piloto: mantén el motor en su banda útil y evita tiempo en limitador que no acelera más.",
     ),
     "Chassis": (
-        "Ingeniero: correlaciona canales inerciales con cambios de reglajes"
-        " para aislar balance y plataforma.",
-        "Piloto: identifica dónde rota y dónde empuja para ajustar"
-        " velocidad de entrada y liberación.",
+        "Ingeniero: compara la velocidad de guiñada y la aceleración lateral"
+        " con el giro del volante para ver cuánto tarda en reaccionar el coche.",
+        "Piloto: observa dónde empieza a girar el coche o se abre la trazada."
+        " Revisa la velocidad de entrada y cuándo sueltas el freno.",
     ),
     "Suspension": (
-        "Ingeniero: valida control de plataforma y absorción de piano por"
-        " rueda para afinar amortiguación/muelles/barras.",
-        "Piloto: un uso más limpio de piano y volante preserva apoyo y tracción de salida.",
+        "Ingeniero: compara el recorrido de suspensión y la carga por rueda"
+        " antes, durante y después de pisar un piano.",
+        "Piloto: compara las trazadas sobre el piano y observa cuál te"
+        " permite volver a acelerar con menos correcciones de volante.",
     ),
     "Tyre": (
         "Ingeniero: vigila saturación, tendencia térmica y equilibrio de"
@@ -283,8 +285,8 @@ _FOCUS_BY_GROUP_ES: dict[str, tuple[str, str]] = {
         " la suavidad conserva neumático y ritmo.",
     ),
     "Track": (
-        "Ingeniero: segmenta rendimiento por curvatura/pendiente/radio"
-        " para enfocar reglajes y desarrollos.",
+        "Ingeniero: usa la curvatura y la pendiente para localizar diferencias"
+        " que se repiten entre vueltas en los puntos de frenada y la velocidad de salida.",
         "Piloto: usa la geometría para fijar referencias consistentes de entrada, ápice y salida.",
     ),
 }
@@ -308,10 +310,10 @@ def _focus_notes_for(
         if group in _FOCUS_BY_GROUP_ES:
             return _FOCUS_BY_GROUP_ES[group]
         return (
-            "Ingeniero: compara este canal por vuelta y por sector para"
-            " separar problema de setup de problema de ejecución.",
-            "Piloto: busca trazas limpias y repetibles; menor ruido suele"
-            " traducirse en más confianza y ritmo.",
+            "Ingeniero: compara este canal en el mismo sector de varias"
+            " vueltas para identificar diferencias que se repiten.",
+            "Piloto: revisa qué hiciste con el volante y los pedales"
+            " donde la traza se separa de la vuelta de referencia.",
         )
     if column in _FOCUS_BY_COLUMN_EN:
         return _FOCUS_BY_COLUMN_EN[column]
@@ -324,9 +326,10 @@ def _focus_notes_for(
     if group in _FOCUS_BY_GROUP_EN:
         return _FOCUS_BY_GROUP_EN[group]
     return (
-        "Engineer: use this channel to compare consistency by lap and"
-        " sector, and to validate setup changes.",
-        "Driver: track trend and repeatability; a cleaner, steadier trace usually means more pace.",
+        "Engineer: compare this channel in the same sector across laps"
+        " to identify recurring differences.",
+        "Driver: check your steering and pedal inputs where the trace"
+        " diverges from the reference lap.",
     )
 
 
@@ -351,12 +354,10 @@ _INTERP_BY_COLUMN: dict[str, str] = {
         "high)."
     ),
     "rpm": (
-        "Engine speed (revs/min) from OutGauge. Flat-top traces against "
-        "the rev limit = upshifts left too late (you are hitting the "
-        "limiter); large RPM drops on upshift = gear ratio too long or "
-        "shift performed off the power band. For naturally-aspirated "
-        "engines the sweet spot is staying inside the upper third of "
-        "the torque curve."
+        "Engine speed (revs/min) from OutGauge. A flat trace at the rev limit "
+        "can indicate time spent on the limiter. Compare the RPM drop after each "
+        "upshift with the time it takes to regain acceleration on the same "
+        "straight."
     ),
     "gear_lfs": (
         "Currently engaged gear (R, N, 1..N) from OutGauge. Use this "
@@ -531,21 +532,18 @@ _INTERP_BY_COLUMN: dict[str, str] = {
         "pitch_rate_rads instead."
     ),
     "roll_rate_rads": (
-        "Roll rate (rad/s) about the car's longitudinal axis: the "
-        "OutSim angular velocity projected on the nose. Positive = "
-        "the right side is going down (the car is rolling to its "
-        "right, as on entry to a left-hander). Big spikes in fast "
-        "direction changes (chicanes) indicate soft anti-roll bars or "
-        "springs and slow weight transfer."
+        "Roll rate (rad/s) about the car's longitudinal axis, given by the "
+        "OutSim angular velocity projected along the car towards the nose. "
+        "Positive = the right side is going down, as on entry to a left-hander. "
+        "In a chicane, compare the roll rate peaks with steering reversals and "
+        "the transfer of load from one side to the other."
     ),
     "pitch_rate_rads": (
-        "Pitch rate (rad/s) about the car's lateral axis: the OutSim "
-        "angular velocity projected across the car. Positive = the "
-        "nose is rising. Negative pulses when the brakes go on "
-        "(nose-dive), positive ones under throttle (squat). The "
-        "magnitude scales with brake/throttle force divided by "
-        "front/rear suspension stiffness; it also follows the road "
-        "over crests and dips."
+        "Pitch rate (rad/s) about the car's lateral axis, given by the OutSim "
+        "angular velocity projected across the car. Positive = the nose is "
+        "rising. Look for negative pulses when braking and positive ones under "
+        "throttle. Crests and dips also affect pitch rate. Compare with the "
+        "pedal traces and the suspension travel on each axle."
     ),
     "pitch": (
         "Chassis pitch angle (rad) in world axes, positive = nose up. "
@@ -616,19 +614,16 @@ _INTERP_BY_COLUMN: dict[str, str] = {
         "how to read it."
     ),
     "understeer_index": (
-        "Share of the neutral-steer yaw rate the car does not "
-        "deliver: (yaw_theoretical − yaw_measured) / |yaw_theoretical|, "
-        "measured in the direction the car is actually turning, so it "
-        "reads the same in left- and right-handers. 0 = neutral; "
-        "towards +1 = understeer (front pushing wide; +1 = not "
-        "rotating at all); negative = oversteer (rear yawing more "
-        "than the steering asks for); below −1 = the car rotates "
-        "against the steering (opposite lock). Blank below 5 m/s and "
-        "with less than ~1° of steering. Most cars are set up to "
-        "understeer at speed, so expect positive values in fast "
-        "corners and watch how the level changes: entry, mid-corner or exit "
-        "diagnose different setup problems (front geometry, weight "
-        "transfer, diff)."
+        "Relative difference between expected and measured yaw rate, "
+        "(yaw_theoretical − yaw_measured) / |yaw_theoretical|, measured "
+        "in the direction the car is turning. Both left and right turns "
+        "use the same sign convention. 0 = neutral. Positive values "
+        "indicate understeer (+1 = no rotation). Negative values "
+        "indicate oversteer. Below −1 the car rotates against the "
+        "steering (opposite lock). Blank below 5 m/s and with less "
+        "than ~1° of steering. Compare entry, apex and exit at similar "
+        "speeds. Check whether repeated peaks coincide with changes "
+        "in steering, braking or throttle."
     ),
     "transfer_long_n_real": (
         "Measured longitudinal weight transfer (N): the load moved "
@@ -642,14 +637,12 @@ _INTERP_BY_COLUMN: dict[str, str] = {
         "balance is not what the formula assumes."
     ),
     "transfer_lat_n_real": (
-        "Measured lateral weight transfer (N): the load moved from "
-        "the right wheels to the left wheels, (left − right) / 2. "
-        "Positive in right-hand corners (the left side is the outside "
-        "one), negative in left-handers. Overlay it with "
-        "transfer_lat_n_theoretical (m · a_lat · h_cg / track). How "
-        "the total splits between the front and rear axles depends on "
-        "roll stiffness: biasing it forward adds front transfer (more "
-        "understeer) and vice-versa."
+        "Measured lateral weight transfer (N), the load moved from the right "
+        "wheels to the left wheels, (left − right) / 2. Positive in right-hand "
+        "corners (the left side is the outside one), negative in left-handers. "
+        "Overlay it with transfer_lat_n_theoretical (m · a_lat · h_cg / track). "
+        "Compare the left and right wheel loads on each axle to see how much "
+        "each contributes to the total."
     ),
     "transfer_long_n_theoretical": (
         "Longitudinal weight transfer a rigid car would have (N): "
@@ -688,23 +681,20 @@ _INTERP_BY_COLUMN: dict[str, str] = {
         "and crests)."
     ),
     "brake_bias_front_real": (
-        "Actual front brake bias under braking (front_brake_force / "
-        "total_brake_force). If it diverges from the dialled-in "
-        "value, either ABS is intervening on one axle or one set of "
-        "tyres has locked up. Front-bias too high = front lock-up; "
-        "too low = rear lock-up and snap oversteer."
+        "Front share of the measured braking force (front_brake_force / "
+        "total_brake_force). Compare the straight part of the braking zone with "
+        "turn-in. To investigate a possible lock-up, check the slip ratio of "
+        "each wheel and any flashes of the ABS lamp."
     ),
     "ffb_load_ratio": (
-        "Steering torque as a ratio to a reference torque (0 to about "
-        "1; kerb strikes go higher). If the car has a reference "
-        "(steer_torque_ref_nm in cars.json, e.g. the torque at which "
-        "your wheel saturates), 1.0 is that torque and time at or "
-        "above 1.0 is force-feedback clipping: lower the FFB strength "
-        "until the peaks fit, because clipped FFB loses front-end "
-        "information. Without one the reference is this lap's 99.5th "
-        "percentile of |torque|, so 1.0 only means ‘about the highest "
-        "torque of this lap’: read the shape, not the level, and do "
-        "not compare laps by it."
+        "Steering torque as a ratio to a reference torque (0 to about 1, higher "
+        "on kerb strikes). If the car has a reference (steer_torque_ref_nm in "
+        "cars.json), 1.0 is that torque. If it matches your wheel's limit, look "
+        "for sustained values above 1.0 where force-feedback clipping may mask "
+        "changes in steering torque. Without a reference the channel uses this "
+        "lap's 99.5th percentile of |torque|, so 1.0 means ‘about the highest "
+        "torque of this lap’. In that case compare the shape of the trace only "
+        "within this lap."
     ),
     "steer_rate_rads": (
         "Rate of change of the steering input (rad/s at the road "
@@ -777,11 +767,9 @@ _INTERP_BY_COLUMN: dict[str, str] = {
         "angle reading, the other one is yaw-rate based."
     ),
     "brake_power_w": (
-        "Instantaneous mechanical power going into the brakes (W) "
-        "while the pedal is down: |sum of longitudinal tyre force| × "
-        "ground speed. Integrate per lap or per braking zone to get a "
-        "reliable brake-heat / pad-wear proxy and to spot zones "
-        "where bias or cooling needs work."
+        "Estimated braking power (W) while the pedal is down, calculated as |sum "
+        "of longitudinal tyre forces| × ground speed. Integrate over time to "
+        "compare the energy dissipated in each braking zone across laps."
     ),
     "throttle_reversal_rate_hz": (
         "Throttle reversals per second, counted over the last second "
@@ -807,26 +795,22 @@ _INTERP_BY_COLUMN: dict[str, str] = {
         "front-end overload."
     ),
     "chassis_roll_per_lat_g_rad_per_g": (
-        "Roll gradient in rad/g: how far the body rolls on its "
-        "suspension per g of lateral acceleration. The roll comes from "
-        "the left/right suspension deflections relative to the car at "
-        "rest, so road banking does not enter it. Positive = the body "
-        "rolls away from the corner, in left- and right-handers alike; "
-        "a road car shows roughly 0.03–0.10 rad/g (2–6°/g), a stiff "
-        "single-seater far less. Blank below ~0.2 g lateral. Direct "
-        "probe for ARB and spring choice — a sudden jump at a given "
-        "corner phase usually means the suspension just hit a "
-        "bump-stop or the inside wheel went light."
+        "Roll gradient in rad/g, the amount the body rolls on its suspension per "
+        "g of lateral acceleration. The roll comes from the left/right "
+        "suspension deflections relative to the car at rest, so road banking "
+        "does not enter it. Positive = the body rolls away from the corner, in "
+        "left- and right-handers alike. A road car shows roughly 0.03–0.10 rad/g "
+        "(2–6°/g), a stiff single-seater far less. Blank below ~0.2 g lateral. "
+        "If the trace jumps, check the suspension travel and the load on the "
+        "inside wheels at that point."
     ),
     "chassis_pitch_per_long_g_rad_per_g": (
-        "Pitch gradient in rad/g: how far the body pitches on its "
-        "suspension per g of longitudinal acceleration. The pitch "
-        "comes from the front/rear suspension deflections relative to "
-        "the car at rest, so the road gradient does not enter it. "
-        "Positive = brake dive under braking and squat under power "
-        "(the normal behaviour); compare the two phases to judge "
-        "anti-dive / anti-squat and the springs of each axle. Blank "
-        "below ~0.2 g longitudinal."
+        "Pitch gradient in rad/g, the amount the body pitches on its suspension "
+        "per g of longitudinal acceleration. The pitch comes from the front/rear "
+        "suspension deflections relative to the car at rest, so the road "
+        "gradient does not enter it. Positive = nose dive under braking or rear "
+        "squat under power. Compare the compression of each axle in these two "
+        "phases. Blank below ~0.2 g longitudinal."
     ),
     "accel_x_road_mps2": (
         "Longitudinal (car-frame) acceleration corrected for road "
@@ -917,22 +901,19 @@ _INTERP_BY_COLUMN: dict[str, str] = {
     ),
     # -------- Aids / dashboard lights (OutGauge ShowLights bits) --------
     "dl_tc_active": (
-        "Traction-control lamp on the dashboard. LFS lights it while "
-        "TC is cutting power and also keeps it lit when TC is switched "
-        "off, so a lamp that never goes out means ‘TC off’, not ‘TC "
-        "working all lap’. Short flashes are interventions: frequent "
-        "ones mean you are asking for more longitudinal grip than the "
-        "driven tyres can deliver — back off throttle on exits or "
-        "soften the diff. Always 0 on cars without the lamp."
+        "Traction-control lamp on the dashboard. LFS lights it while TC is "
+        "cutting power and also keeps it lit when TC is switched off, so a lamp "
+        "that never goes out means ‘TC off’. Short flashes mark interventions. "
+        "If they recur on exit, check the slip of the driven wheels as you apply "
+        "the throttle and try a more gradual application. Always 0 on cars "
+        "without the lamp."
     ),
     "dl_abs_active": (
-        "ABS lamp on the dashboard. LFS lights it while ABS is "
-        "releasing brake pressure and also keeps it lit when ABS is "
-        "switched off, so a lamp that never goes out means ‘ABS off’. "
-        "Short flashes are interventions: frequent ones mean brake "
-        "pressure exceeds the locking threshold for those tyres — "
-        "ease off, or shift bias toward the saturating axle. Always 0 "
-        "on cars without the lamp."
+        "ABS lamp on the dashboard. LFS lights it while ABS is releasing brake "
+        "pressure and also keeps it lit when ABS is switched off, so a lamp that "
+        "never goes out means ‘ABS off’. Short flashes mark interventions. "
+        "Compare brake input and wheel slip to see whether they occur in a "
+        "straight line or as you turn in. Always 0 on cars without the lamp."
     ),
     "dl_pit_limiter": "Pit-lane speed limiter engaged.",
     "dl_handbrake": "Handbrake engaged warning.",
@@ -1111,18 +1092,14 @@ _INTERP_BY_PATTERN: tuple[tuple[str, str], ...] = (
     (
         "friction_use_",
         (
-            "Tyre friction-ellipse utilisation = sqrt((F_long / "
-            "(μ_long·Fz))² + (F_lat / (μ_lat·Fz))²), with the wheel's "
-            "measured vertical load Fz (downforce included) and the "
-            "tyre coefficients of the car spec. Around 1.0 the contact "
-            "patch is fully used and you cannot add more lateral or "
-            "longitudinal force without losing grip elsewhere. Peaks "
-            "above 1 mean the tyre delivered more than the spec's μ "
-            "(the defaults are conservative: calibrate the car) or a "
-            "load transient. Blank while the wheel is in the air or "
-            "carries under 10 % of its static load. If just one wheel "
-            "reaches saturation while the others lag, the setup is "
-            "unbalanced (anti-roll, ride height, pressures, alignment)."
+            "Tyre friction-ellipse utilisation = sqrt((F_long / (μ_long·Fz))² + "
+            "(F_lat / (μ_lat·Fz))²), with the wheel's measured vertical load Fz "
+            "(downforce included) and the tyre coefficients of the car spec. A value "
+            "of 1.0 is the model's estimated grip limit. Peaks above 1 can reflect a "
+            "difference between the assumed and actual grip or a rapid change in "
+            "load. Check the wheel's slip and forces at comparable loads before "
+            "inferring saturation. Blank while the wheel is in the air or carries "
+            "under 10 % of its static load."
         ),
     ),
     (

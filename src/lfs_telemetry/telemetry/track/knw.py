@@ -66,7 +66,7 @@ KNW_VERSION = 0x0700  # kept for backward compatibility
 HEADER_SIZE = 12
 RECORD_SIZE = 24
 
-#: ``data/knw`` of the default LFS folder (see :mod:`lfs_telemetry.lfs_paths`).
+#: Optional track data in the application profile.
 DEFAULT_KNW_DIR = _lfs_knw_dir()
 
 

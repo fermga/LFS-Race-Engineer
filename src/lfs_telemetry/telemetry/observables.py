@@ -28,7 +28,6 @@ downstream analysis layers can consume corner observables uniformly.
 
 from __future__ import annotations
 
-import contextlib
 import logging
 import math
 import os
@@ -118,7 +117,7 @@ STOCK_KERB_MASS_KG: dict[str, float] = {
 #   - sport / road super   : ~1.10 / 1.00
 #   - GTR (slicks + aero)  : ~1.30 / 1.20
 #   - Formula (slicks+wing): ~1.45-1.70 / 1.25-1.45
-# Real values vary with setup, fuel and tyre wear.
+# Real values vary with fuel and tyre wear.
 _CAR_SPECS: dict[str, dict[str, float | str]] = {
     # ---- Road / street ----
     "UF1": {
@@ -496,7 +495,7 @@ def resolve_car_spec(car: object, *, cars: CarsFile | None = None) -> ResolvedCa
     1. ``stock``: the built-in table of the 20 LFS cars
        (:data:`_CAR_SPECS`).
     2. ``car_info``: the ``CAR_info.bin`` LFS exports from its garage,
-       found in the LFS folder or in the user data folder
+       copied to the user data folder
        (:func:`car_info_folders`). Mass, wheelbase, track widths, height
        of the centre of gravity, weight distribution and driven wheels.
     3. ``user``: the entry of the car in the user's ``cars.json``
@@ -565,68 +564,16 @@ class _CarInfoEntry:
 
 # Identity of the candidate files (path, mtime, size) -> what they hold.
 _CAR_INFO_CACHE: tuple[tuple[tuple[str, int, int], ...], dict[str, _CarInfoEntry]] | None = None
-# Identity of the settings file -> the LFS folder in use (see _lfs_dir).
-_LFS_DIR_CACHE: tuple[tuple[str, int, int], Path | None] | None = None
-
-
-def _lfs_dir() -> Path | None:
-    """The user's LFS folder, or ``None`` when it is not known.
-
-    The folder chosen in the application (Tools > Configure LFS...) when
-    there is one, otherwise the install LFS itself registered in Windows
-    or one of the usual locations (:func:`lfs_paths.autodetect_lfs_dir`).
-
-    In portable mode (``LFS_RACE_ENGINEER_HOME`` set, which is also how
-    the test-suite runs) only the chosen folder counts: nothing outside
-    the data folder is probed, so the same data folder gives the same car
-    data on every machine.
-    """
-    global _LFS_DIR_CACHE
-    settings_file = user_dirs.settings_path()
-    try:
-        stat = settings_file.stat()
-        ident = (str(settings_file), stat.st_mtime_ns, stat.st_size)
-    except OSError:
-        ident = (str(settings_file), -1, -1)  # no settings yet: nothing was chosen
-    with _CACHE_LOCK:
-        if _LFS_DIR_CACHE is not None and _LFS_DIR_CACHE[0] == ident:
-            return _LFS_DIR_CACHE[1]
-    from .. import lfs_paths  # local: the settings need Qt, the telemetry core does not
-
-    folder: Path | None = None
-    with contextlib.suppress(Exception):
-        if ident[1] >= 0:
-            folder = lfs_paths.get_lfs_dir()
-        if folder is None and user_dirs.home_override() is None:
-            folder = lfs_paths.autodetect_lfs_dir()
-    with _CACHE_LOCK:
-        _LFS_DIR_CACHE = (ident, folder)
-    return folder
 
 
 def user_car_info_bin_dir() -> Path:
-    """Folder in the user data folder for copies of ``CAR_info.bin`` files.
-
-    For exports that are not in the LFS folder of this machine (LFS runs
-    on another computer, a file someone sent). Not created here.
-    """
+    """Application folder for user-provided CAR_info.bin exports."""
     return user_dirs.data_dir() / "car_info"
 
 
 def car_info_folders() -> list[Path]:
-    """Folders searched for ``CAR_info.bin`` exports, in order of preference.
-
-    The LFS folder first (``data`` and ``data/raf``, where LFS keeps what
-    it writes for analysis tools): that is the car as it is set up now.
-    Then :func:`user_car_info_bin_dir`. Never the application's own
-    install folder or the current directory.
-    """
-    folders: list[Path] = []
-    lfs_dir = _lfs_dir()
-    if lfs_dir is not None:
-        folders += [lfs_dir / "data", lfs_dir / "data" / "raf"]
-    folders.append(user_car_info_bin_dir())
-    return folders
+    """Only index exports copied to the application profile."""
+    return [user_car_info_bin_dir()]
 
 
 def _car_info_key(path: Path, info: CarInfoBin) -> str:
@@ -650,10 +597,9 @@ def _car_info_key(path: Path, info: CarInfoBin) -> str:
 def _car_info_index() -> dict[str, _CarInfoEntry]:
     """Every readable ``CAR_info.bin`` of :func:`car_info_folders`, by car id.
 
-    Listing three small folders costs well under a millisecond, so it is
-    done on every lookup and the files are parsed again only when one of
-    them changed: an export made while the application runs is picked up
-    by the next lap that is loaded.
+    Check the profile on every lookup and parse files only when the index
+    changes. An export copied while the application runs is available to
+    the next lap loaded.
     """
     global _CAR_INFO_CACHE
     from .car_info_bin import parse_car_info_bin
@@ -720,87 +666,12 @@ def reload_car_registry() -> None:
     Not needed in normal use: ``cars.json`` and the ``CAR_info.bin`` files
     are read again whenever they change on disk.
     """
-    global _CAR_INFO_CACHE, _LFS_DIR_CACHE
+    global _CAR_INFO_CACHE
     from .car_calibration import forget_cars_files
 
     with _CACHE_LOCK:
         _CAR_INFO_CACHE = None
-        _LFS_DIR_CACHE = None
     forget_cars_files()
-
-
-def import_car_info_bin(
-    source: Path,
-    *,
-    target_key: str | None = None,
-) -> tuple[Path, CarInfoBin]:
-    """Validate a ``CAR_info.bin`` and copy it into the user data folder.
-
-    The file is parsed first to make sure it really is a CAR_info.bin
-    export; on success it is copied into :func:`user_car_info_bin_dir`
-    under the canonical ``<key>_CAR_info.bin`` filename and
-    ``(destination_path, parsed)`` is returned.
-
-    Parameters
-    ----------
-    source:
-        Path to the user-chosen ``.bin`` file.
-    target_key:
-        Optional explicit car short name (e.g. ``"FBM"``). When omitted
-        the key is inferred from the source filename if it matches the
-        ``<key>_CAR_info.bin`` pattern, otherwise from the parsed
-        ``short_name`` field.
-    """
-    from .car_info_bin import parse_car_info_bin
-
-    src = Path(source)
-    if not src.is_file():
-        raise FileNotFoundError(f"{src} does not exist")
-    info = parse_car_info_bin(src)
-    key = car_key(target_key) or _car_info_key(src, info)
-    if not key:
-        raise ValueError("Could not infer car short name; pass target_key explicitly.")
-    dst_dir = user_car_info_bin_dir()
-    dst_dir.mkdir(parents=True, exist_ok=True)
-    dst = dst_dir / f"{key}_CAR_info.bin"
-    # ``shutil.copyfile`` preserves contents without metadata; that's all
-    # we need. Use a local import to avoid pulling shutil at module load.
-    import shutil
-
-    shutil.copyfile(src, dst)
-    return dst, info
-
-
-def import_car_info_bins_from_lfs(
-    lfs_dir: Path,
-) -> tuple[list[tuple[str, Path]], list[tuple[Path, str]]]:
-    """Copy every ``*_CAR_info.bin`` of an LFS install into the user data folder.
-
-    Only needed to keep copies: the exports of the configured LFS folder
-    are read where they are (:func:`car_info_folders`).
-
-    Returns ``(imported, failed)`` where ``imported`` is a list of
-    ``(car_key, destination_path)`` for successful copies and
-    ``failed`` is a list of ``(source_path, error_message)`` for
-    files that could not be parsed or written.
-    """
-    from ..lfs_config import find_lfs_car_info_bins
-
-    imported: list[tuple[str, Path]] = []
-    failed: list[tuple[Path, str]] = []
-    for src in find_lfs_car_info_bins(Path(lfs_dir)):
-        try:
-            dst, _info = import_car_info_bin(src)
-        except (OSError, ValueError, struct.error) as exc:
-            failed.append((src, f"{type(exc).__name__}: {exc}"))
-            continue
-        # Recover the canonical key from the destination filename
-        # (``<KEY>_CAR_info.bin``).
-        key = dst.stem
-        if key.upper().endswith("_CAR_INFO"):
-            key = key[: -len("_CAR_INFO")]
-        imported.append((key.upper(), dst))
-    return imported, failed
 
 
 def quasi_static_corner_loads_n(

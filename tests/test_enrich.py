@@ -6,62 +6,63 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from lfs_telemetry.experimental.track_enrich import (
-    TrackIndex,
-    assign_segment,
-    detect_track,
-    enrich_dataframe,
-)
+from lfs_telemetry.telemetry.derived import enrich_dataframe
+from lfs_telemetry.telemetry.observables import CarSpec
+from lfs_telemetry.telemetry.track.loader import load_track_geometry
+from lfs_telemetry.telemetry.track.projection import PathProjector
 from lfs_telemetry.telemetry.track.pth import DEFAULT_SMX_DIR, compute_profile, parse_pth
 from lfs_telemetry.telemetry.track.segments import segment_track
 
-SMX = DEFAULT_SMX_DIR
-pytestmark = pytest.mark.skipif(
-    not SMX.exists(),
-    reason="LFS install not available at C:/LFS",
-)
+
+@pytest.fixture(scope="module")
+def bl1():
+    geometry = load_track_geometry("BL1")
+    assert geometry is not None, "the bundled BL1 table is missing"
+    return geometry
 
 
-def _bl1_profile():
-    return compute_profile(parse_pth(SMX / "BL1.pth"))
+@pytest.fixture(scope="module")
+def smx():
+    if not DEFAULT_SMX_DIR.exists():
+        pytest.skip("Optional PTH files unavailable")
+    return DEFAULT_SMX_DIR
 
 
-def test_kdtree_recovers_node_indices():
-    prof = _bl1_profile()
-    idx_, dist = TrackIndex.from_profile(prof).query(prof.pos[:, 0], prof.pos[:, 1])
+def test_kdtree_recovers_node_indices(bl1):
+    projected = PathProjector(bl1.xy, closed=bl1.closed).project(*bl1.xy.T)
     # Querying with the centerline coordinates must return the same nodes
     # exactly, with zero distance.
-    np.testing.assert_array_equal(idx_, np.arange(len(prof.s)))
-    np.testing.assert_allclose(dist, 0.0, atol=1e-6)
+    np.testing.assert_array_equal(projected.node, np.arange(bl1.num_nodes))
+    np.testing.assert_allclose(projected.distance_m, 0.0, atol=1e-6)
 
 
-def test_enrich_dataframe_adds_columns():
-    prof = _bl1_profile()
+def test_enrich_dataframe_adds_columns(bl1):
     # Build a fake CSV: car driving along the centerline of BL1.
     sub = pd.DataFrame(
         {
-            "pos_x": prof.pos[::10, 0],
-            "pos_y": prof.pos[::10, 1],
+            "ctx_track": "BL1",
+            "pos_x": bl1.xy[::10, 0],
+            "pos_y": bl1.xy[::10, 1],
         }
     )
-    enr = enrich_dataframe(sub, prof)
+    enr = enrich_dataframe(sub, CarSpec())
     for col in (
         "track_node",
         "track_s_m",
-        "slope_local",
-        "radius_local",
-        "width_local",
+        "track_slope_pct",
+        "track_radius_m",
+        "track_width_m",
         "track_offset_m",
     ):
         assert col in enr.columns
     # Driving on the centerline → offset is ~0.
-    assert (enr["track_offset_m"] < 0.5).all()
+    np.testing.assert_allclose(enr["track_offset_m"], 0.0, atol=1e-6)
     # s must be monotonically non-decreasing along the path.
     assert enr["track_s_m"].is_monotonic_increasing
 
 
-def test_segment_track_produces_meaningful_segments():
-    prof = _bl1_profile()
+def test_segment_track_produces_meaningful_segments(smx):
+    prof = compute_profile(parse_pth(smx / "BL1.pth"))
     segs = segment_track(prof, straight_radius_m=250.0, min_segment_m=25.0)
     assert len(segs) >= 4, f"BL1 should have at least 4 segments, got {len(segs)}"
     # Total covered length matches the profile.
@@ -76,64 +77,44 @@ def test_segment_track_produces_meaningful_segments():
     assert ("left" in kinds) or ("right" in kinds)
 
 
-def test_assign_segment_round_trip():
-    prof = _bl1_profile()
-    segs = segment_track(prof)
+def test_segment_labels_round_trip(bl1):
     sub = pd.DataFrame(
         {
-            "pos_x": prof.pos[:, 0],
-            "pos_y": prof.pos[:, 1],
+            "ctx_track": "BL1",
+            "pos_x": bl1.xy[:, 0],
+            "pos_y": bl1.xy[:, 1],
         }
     )
-    enr = enrich_dataframe(sub, prof)
-    enr = assign_segment(enr, segs)
-    assert "segment_id" in enr.columns
-    assert "segment_kind" in enr.columns
+    enr = enrich_dataframe(sub, CarSpec())
+    np.testing.assert_array_equal(enr["segment_id"], bl1.segment_id)
+    np.testing.assert_array_equal(enr["segment_kind"], bl1.segment_kind)
     assert (enr["segment_id"] >= 0).all()
-    # Number of distinct segment_ids matches len(segs).
-    assert enr["segment_id"].nunique() == len(segs)
 
 
-def test_detect_track_via_ctx_track_column():
+def test_track_selection_uses_the_most_common_nonempty_code(bl1):
     df = pd.DataFrame(
         {
-            "ctx_track": ["BL1"] * 5,
-            "pos_x": [0.0] * 5,
-            "pos_y": [0.0] * 5,
+            "ctx_track": [" bl1 ", "bl1", None, "", "SO1"],
+            "pos_x": bl1.xy[:5, 0],
+            "pos_y": bl1.xy[:5, 1],
         }
     )
-    match = detect_track(df)
-    assert match is not None
-    assert match.name == "BL1"
-    assert match.source == "ctx_track"
-    assert match.confidence == "high"
+    np.testing.assert_allclose(enrich_dataframe(df, CarSpec())["track_s_m"], bl1.s_m[:5], atol=1e-6)
 
 
-def test_detect_track_via_spatial_match():
-    prof = _bl1_profile()
-    # Drive along BL1 centerline, no race-context column at all.
-    idx = np.linspace(0, len(prof.s) - 1, 100).astype(int)
-    df = pd.DataFrame(
-        {
-            "pos_x": prof.pos[idx, 0],
-            "pos_y": prof.pos[idx, 1],
-        }
-    )
-    match = detect_track(df)
-    assert match is not None
-    assert match.name == "BL1", f"expected BL1, got {match.name}"
-    assert match.source == "bbox"
-    assert match.score < 5.0
-    # Top candidate is BL1.
-    assert match.candidates[0][0] == "BL1"
+def test_positions_alone_do_not_select_a_layout(bl1):
+    df = pd.DataFrame({"pos_x": bl1.xy[:, 0], "pos_y": bl1.xy[:, 1]})
+    assert "track_s_m" not in enrich_dataframe(df, CarSpec())
 
 
-def test_detect_track_returns_none_for_unusable_positions():
-    df = pd.DataFrame({"pos_x": [0.0] * 10, "pos_y": [0.0] * 10})
-    assert detect_track(df) is None
+def test_zero_positions_have_no_track_coordinates():
+    df = pd.DataFrame({"ctx_track": "BL1", "pos_x": [0.0] * 10, "pos_y": [0.0] * 10})
+    out = enrich_dataframe(df, CarSpec())
+    assert "track_s_m" not in out
+    assert "track_node" not in out
 
 
-def test_no_real_layout_has_repeated_or_short_segments():
+def test_no_real_layout_has_repeated_or_short_segments(smx):
     """Merging runs until stable on every shipped path, round the lap.
 
     In the committed data 70 of 95 tracks had two neighbouring segments of
@@ -142,7 +123,7 @@ def test_no_real_layout_has_repeated_or_short_segments():
     from lfs_telemetry.telemetry.track.pth import list_path_files
 
     checked = 0
-    for pth_file in list_path_files(SMX):
+    for pth_file in list_path_files(smx):
         prof = compute_profile(parse_pth(pth_file))
         if prof.s.size < 2:
             continue

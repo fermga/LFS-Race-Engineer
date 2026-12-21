@@ -19,6 +19,8 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
+from PySide6.QtGui import QImage
+
 from lfs_telemetry.app.capture_runner import CaptureRunner
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
@@ -146,7 +148,7 @@ def test_old_file_is_not_shown_at_start(qapp, live_file):
         _publish(live_file, 2)
         _spin(qapp, 1.0, until=lambda: not source.is_stale)
         assert source.snapshot["samples"] == 2
-        assert speed._value_text() == "27.3"
+        assert speed._value_text() == "27"
     finally:
         source.stop()
         dispose(speed)
@@ -304,30 +306,71 @@ def test_changing_the_file_drops_the_data(source, live_file, tmp_path):
 # ---------------------------------------------------------------------------
 
 
+def _on_screen(win) -> QImage:
+    """The window as it is painted on the screen."""
+    img = QImage(win.width(), win.height(), QImage.Format.Format_ARGB32_Premultiplied)
+    img.fill(0)
+    win.render(img)
+    return img
+
+
 def _alpha_of_card(win) -> int:
-    img = win.render_to_image()
+    img = _on_screen(win)
     return img.pixelColor(img.width() // 2, 3).alpha()
 
 
 @pytest.mark.parametrize("module_id", [mid for mid, _label, _factory in _MODULES])
 def test_every_module_has_a_visible_no_data_state(qapp, clock, module_id):
+    """ "No data yet" and "the data stopped" are one picture, and not the live one.
+
+    The whole window used to fade, card included: over a bright sky the
+    "NO DATA" caption could not be read. The card now stays as it is; what
+    is drawn on it is dimmed, under a label.
+    """
     factory = next(f for mid, _label, f in _MODULES if mid == module_id)
     source = LiveDataSource(clock=clock)
     win = show(factory(source, 0.85))
+    if hasattr(win, "_clock"):
+        win._clock = clock  # the flashing band of the pit limiter
     try:
         assert win.is_stale, "no data before the first snapshot"
-        dimmed = _alpha_of_card(win)
+        no_data_yet = _on_screen(win)
+        card = _alpha_of_card(win)
+        assert card > 200, "the card is as solid without data as with them"
 
         source.feed(real_snapshot())
         assert not win.is_stale
-        live = _alpha_of_card(win)
-        assert live > 200
-        assert dimmed < live * 0.6, "the window is drawn dimmed without data"
+        assert _on_screen(win) != no_data_yet, "live data do not look like no data"
+        assert _alpha_of_card(win) == card
 
         go_stale(source, clock)
         assert win.is_stale
         assert win._snap == {}
-        assert _alpha_of_card(win) == dimmed
+        # Stale looks exactly like "no data yet": a window that never had
+        # data, at the size this one has now (the session window keeps
+        # the height it took for the grid).
+        never_fed = show(factory(LiveDataSource(clock=clock), 0.85))
+        try:
+            never_fed.resize(win.size())
+            assert _on_screen(win) == _on_screen(never_fed)
+        finally:
+            dispose(never_fed)
+    finally:
+        dispose(win)
+
+
+def test_no_data_is_not_a_real_zero(qapp, clock):
+    """A car standing in the pits at 0 km/h is data: drawn at full strength."""
+    source = LiveDataSource(clock=clock)
+    win = show(lm.SpeedWindow(source))
+    try:
+        source.feed(real_snapshot(view_speed_kmh=0.0))
+        assert not win.is_stale
+        assert win._value_text() == "0"
+        standing = _on_screen(win)
+        go_stale(source, clock)
+        assert win._value_text() == fmt.NO_VALUE
+        assert _on_screen(win) != standing
     finally:
         dispose(win)
 
@@ -348,24 +391,26 @@ def test_modules_show_dashes_once_the_data_are_stale(qapp, clock):
     }
     try:
         source.feed(real_snapshot())
-        assert windows["speed"]._value_text() == "27.3"
+        assert windows["speed"]._value_text() == "27"
         assert windows["gear"]._build_view() == "1"
         assert windows["session"]._build_view().position == "P11/11"
-        assert windows["delta"]._build_view()[0] == "DELTA  +2.7"
+        assert windows["delta"]._build_view()[0] == "+2.7"
 
         go_stale(source, clock)
 
+        # The same dashes in every module.
         assert windows["speed"]._value_text() == fmt.NO_VALUE
-        assert windows["gear"]._build_view() == "-"
+        assert windows["gear"]._build_view() == fmt.NO_VALUE
         assert windows["fuel"]._value_text() == fmt.NO_VALUE
-        assert windows["rpm"]._build_view() == (f"{fmt.NO_VALUE} RPM", 0.0)
-        assert windows["gap"]._build_view() == (tr("AHEAD"), "--.---", fmt.NO_VALUE, False)
+        assert windows["rpm"]._build_view() == (fmt.NO_VALUE, 0.0, "8000")
+        assert windows["gap"]._build_view() == (tr("AHEAD"), fmt.NO_VALUE, "", False)
         assert windows["session"]._build_view() == build_session_view({})
         assert windows["session"]._build_view().rows == ()
-        assert windows["radar"]._build_view() == ((), False, False, None, None)
+        nobody = ((0, 0.0), (0, 0.0))
+        assert windows["radar"]._build_view() == ((), False, False, None, None, nobody)
         assert windows["gmeter"]._build_view() is None
-        assert windows["grip"]._build_view() == (None, "--")
-        assert windows["delta"]._build_view() == ("DELTA  --.-", None, 0.0)
+        assert windows["grip"]._build_view() == (None, fmt.NO_VALUE)
+        assert windows["delta"]._build_view() == (fmt.NO_VALUE, None, 0.0, False)
     finally:
         dispose(*windows.values())
 

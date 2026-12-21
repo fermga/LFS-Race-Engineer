@@ -1,6 +1,6 @@
 """One layered, per-field resolver for car data (ERR-28, and ERR-55 for ids).
 
-``stock`` table -> ``CAR_info.bin`` of the LFS folder -> the user's
+``stock`` table -> ``CAR_info.bin`` in the user profile -> the user's
 ``cars.json`` -> calibration. Every test runs in its own empty user data
 folder (``conftest.py``), so no layer is present unless the test adds it.
 """
@@ -15,7 +15,7 @@ import os
 import pandas as pd
 import pytest
 
-from lfs_telemetry import lfs_paths, user_dirs
+from lfs_telemetry import user_dirs
 from lfs_telemetry.telemetry import LapTelemetry, observables
 from lfs_telemetry.telemetry.car_calibration import CarCalibration, CarSpecStore, read_cars_file
 from lfs_telemetry.telemetry.constants import GRAVITY
@@ -27,15 +27,13 @@ from lfs_telemetry.telemetry.observables import (
     LAYER_STOCK,
     LAYER_USER,
     CarSpec,
-    car_info_folders,
     car_key,
     car_spec_for,
     load_car_info_bin_for,
     resolve_car_spec,
-    user_car_info_bin_dir,
     validate_spec_fields,
 )
-from tests.car_data_builders import build_car_info_bin, make_lfs_folder, write_cars_json
+from tests.car_data_builders import build_car_info_bin, write_cars_json, write_profile_bin
 
 # What each optional layer says in the combination tests.
 BIN_FIELDS = {
@@ -63,10 +61,9 @@ def _calibration(car: str, mass_kg: float = 1031.5, front: float = 0.604) -> Car
     )
 
 
-def _install_layers(car: str, layers: tuple[str, ...], tmp_path) -> None:
+def _install_layers(car: str, layers: tuple[str, ...]) -> None:
     if LAYER_CAR_INFO in layers:
-        lfs = make_lfs_folder(tmp_path / "LFS")
-        (lfs / "data" / f"{car}_CAR_info.bin").write_bytes(build_car_info_bin(short_name=car[:3]))
+        write_profile_bin(f"{car}_CAR_info.bin", build_car_info_bin(short_name=car[:3]))
     entry: dict = {}
     if LAYER_USER in layers:
         entry.update(USER_FIELDS)
@@ -86,9 +83,9 @@ _COMBINATIONS = [
 
 @pytest.mark.parametrize("car", ["XFG", "A1B2C3"], ids=["stock car", "mod"])
 @pytest.mark.parametrize("layers", _COMBINATIONS, ids=lambda c: "+".join(c) or "none")
-def test_every_combination_of_layers_is_merged_field_by_field(car, layers, tmp_path):
+def test_every_combination_of_layers_is_merged_field_by_field(car, layers):
     """Each field comes from the last layer that has it; the rest stay put."""
-    _install_layers(car, layers, tmp_path)
+    _install_layers(car, layers)
     by_layer = {
         LAYER_STOCK: observables._CAR_SPECS.get(car, {}),
         LAYER_CAR_INFO: BIN_FIELDS if LAYER_CAR_INFO in layers else {},
@@ -180,14 +177,14 @@ def test_a_saved_calibration_changes_the_car_of_a_lap(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_cars_are_matched_by_their_whole_id(tmp_path):
+def test_cars_are_matched_by_their_whole_id():
     """A mod whose id starts like a stock car is not that car."""
-    lfs = make_lfs_folder(tmp_path / "LFS")
-    (lfs / "data" / "BF1_CAR_info.bin").write_bytes(build_car_info_bin(short_name="BF1"))
+    write_profile_bin("BF1_CAR_info.bin", build_car_info_bin(short_name="BF1"))
     write_cars_json({"cars": {"XFG": {"mu_lat": 0.5}}})
     generic = CarSpec()
 
     assert car_spec_for("BF1").mu_lat == 1.70
+    assert resolve_car_spec("BF1").sources["mass_kg"] == LAYER_CAR_INFO
     for other in ("BF1ABC", "BF12", "XFGX", "XF", "FZ5ABC"):
         resolved = resolve_car_spec(other)
         assert resolved.spec == generic, other
@@ -234,64 +231,17 @@ def test_odd_ids_get_the_generic_car_without_raising(car):
 # ---------------------------------------------------------------------------
 
 
-def test_in_portable_mode_the_machine_is_not_searched_for_lfs(tmp_path, monkeypatch):
-    """With LFS_RACE_ENGINEER_HOME set (as in every test) only a chosen folder counts."""
-    elsewhere = tmp_path / "LFS on this machine"
-    (elsewhere / "data").mkdir(parents=True)
-    (elsewhere / "data" / "XFG_CAR_info.bin").write_bytes(build_car_info_bin())
-    asked: list[bool] = []
-    monkeypatch.setattr(lfs_paths, "autodetect_lfs_dir", lambda: (asked.append(True), elsewhere)[1])
-    observables.reload_car_registry()
-
-    assert car_info_folders() == [user_car_info_bin_dir()]
-    assert user_car_info_bin_dir() == user_dirs.data_dir() / "car_info"
-    assert resolve_car_spec("XFG").sources["wheelbase_m"] == LAYER_STOCK
-    assert asked == []
-
-
-def test_the_lfs_folder_found_on_the_machine_is_used_when_none_was_chosen(tmp_path, monkeypatch):
-    """Outside portable mode: the install LFS registered, or a usual location."""
-    found = tmp_path / "LFS"
-    (found / "data").mkdir(parents=True)
-    (found / "data" / "XFG_CAR_info.bin").write_bytes(build_car_info_bin())
-    # Not portable: the data folder is then the (redirected) per-user one.
-    monkeypatch.delenv(user_dirs.ENV_HOME)
-    monkeypatch.setattr(lfs_paths, "get_lfs_dir", lambda: None)
-    monkeypatch.setattr(lfs_paths, "autodetect_lfs_dir", lambda: found)
-    observables.reload_car_registry()
-    try:
-        assert car_info_folders()[:2] == [found / "data", found / "data" / "raf"]
-        resolved = resolve_car_spec("XFG")
-        assert resolved.sources["wheelbase_m"] == LAYER_CAR_INFO
-        assert resolved.spec.mass_kg == pytest.approx(1050.0)
-    finally:
-        observables.reload_car_registry()
-
-
-def test_a_chosen_lfs_folder_comes_before_the_one_found_on_the_machine(tmp_path, monkeypatch):
-    chosen = make_lfs_folder(tmp_path / "chosen")
-    monkeypatch.setattr(lfs_paths, "autodetect_lfs_dir", lambda: tmp_path / "found")
-
-    assert car_info_folders()[:2] == [chosen / "data", chosen / "data" / "raf"]
-
-
 @pytest.mark.parametrize(
-    ("subfolder", "file_name"),
+    "file_name",
     [
-        ("data", "XFG_CAR_info.bin"),
-        ("data", "xfg_car_info.BIN"),
-        ("data", "XFG_info.bin"),
-        ("data", "CAR_info.bin"),  # the car's name is inside the file
-        ("data/raf", "XFG_CAR_info.bin"),
+        "XFG_CAR_info.bin",
+        "xfg_car_info.BIN",
+        "XFG_info.bin",
+        "CAR_info.bin",  # the car's name is inside the file
     ],
 )
-def test_car_info_is_found_in_the_lfs_folder(tmp_path, subfolder, file_name):
-    lfs = make_lfs_folder(tmp_path / "LFS")
-    target = lfs / subfolder
-    target.mkdir(parents=True, exist_ok=True)
-    (target / file_name).write_bytes(build_car_info_bin(short_name="XFG"))
-
-    assert car_info_folders()[:2] == [lfs / "data", lfs / "data" / "raf"]
+def test_car_info_is_found_in_the_profile(file_name):
+    write_profile_bin(file_name, build_car_info_bin(short_name="XFG"))
     resolved = resolve_car_spec("XFG")
 
     assert resolved.sources["wheelbase_m"] == LAYER_CAR_INFO
@@ -302,12 +252,11 @@ def test_car_info_is_found_in_the_lfs_folder(tmp_path, subfolder, file_name):
     assert load_car_info_bin_for("FBM") is None
 
 
-def test_a_car_exported_without_its_driver_gets_the_driver_added(tmp_path):
+def test_a_car_exported_without_its_driver_gets_the_driver_added():
     """The passengers byte says who was on board; CarSpec.mass_kg includes the driver."""
-    lfs = make_lfs_folder(tmp_path / "LFS")
-    (lfs / "data" / "XFG_CAR_info.bin").write_bytes(build_car_info_bin(mass_kg=959.0, passengers=0))
-    (lfs / "data" / "FBM_CAR_info.bin").write_bytes(
-        build_car_info_bin(short_name="FBM", mass_kg=551.0, passengers=1)
+    write_profile_bin("XFG_CAR_info.bin", build_car_info_bin(mass_kg=959.0, passengers=0))
+    write_profile_bin(
+        "FBM_CAR_info.bin", build_car_info_bin(short_name="FBM", mass_kg=551.0, passengers=1)
     )
 
     assert not load_car_info_bin_for("XFG").driver_on_board
@@ -316,27 +265,10 @@ def test_a_car_exported_without_its_driver_gets_the_driver_added(tmp_path):
     assert car_spec_for("FBM").mass_kg == pytest.approx(551.0)
 
 
-def test_car_info_copy_in_the_data_folder_is_used_when_lfs_has_none(tmp_path):
-    folder = user_car_info_bin_dir()
-    folder.mkdir(parents=True)
-    (folder / "FBM_CAR_info.bin").write_bytes(build_car_info_bin(short_name="FBM", mass_kg=551.0))
-
-    assert car_spec_for("FBM").mass_kg == pytest.approx(551.0)
-
-    # The export in the LFS folder is the car as it is now: it comes first.
-    lfs = make_lfs_folder(tmp_path / "LFS")
-    (lfs / "data" / "FBM_CAR_info.bin").write_bytes(
-        build_car_info_bin(short_name="FBM", mass_kg=560.0)
-    )
-    assert car_spec_for("FBM").mass_kg == pytest.approx(560.0)
-
-
-def test_an_export_made_while_running_is_picked_up(tmp_path):
-    lfs = make_lfs_folder(tmp_path / "LFS")
+def test_an_export_added_to_the_profile_while_running_is_picked_up():
     assert resolve_car_spec("XFG").sources["mass_kg"] == LAYER_STOCK
 
-    target = lfs / "data" / "XFG_CAR_info.bin"
-    target.write_bytes(build_car_info_bin(mass_kg=1050.0))
+    target = write_profile_bin("XFG_CAR_info.bin", build_car_info_bin(mass_kg=1050.0))
     assert car_spec_for("XFG").mass_kg == pytest.approx(1050.0)
 
     target.write_bytes(build_car_info_bin(mass_kg=1061.0))
@@ -347,10 +279,9 @@ def test_an_export_made_while_running_is_picked_up(tmp_path):
     assert resolve_car_spec("XFG").sources["mass_kg"] == LAYER_STOCK
 
 
-def test_a_broken_car_info_is_ignored_and_reported(tmp_path, caplog):
-    lfs = make_lfs_folder(tmp_path / "LFS")
-    (lfs / "data" / "XFG_CAR_info.bin").write_bytes(b"LFS_CI" + b"\x00" * 50)
-    (lfs / "data" / "FBM_CAR_info.bin").write_bytes(build_car_info_bin(version=9))
+def test_a_broken_car_info_is_ignored_and_reported(caplog):
+    write_profile_bin("XFG_CAR_info.bin", b"LFS_CI" + b"\x00" * 50)
+    write_profile_bin("FBM_CAR_info.bin", build_car_info_bin(version=9))
 
     with caplog.at_level(logging.WARNING):
         resolved = resolve_car_spec("XFG")
@@ -360,11 +291,10 @@ def test_a_broken_car_info_is_ignored_and_reported(tmp_path, caplog):
     assert "FBM_CAR_info.bin" in caplog.text
 
 
-def test_implausible_values_of_a_car_info_are_left_out(tmp_path, caplog):
+def test_implausible_values_of_a_car_info_are_left_out(caplog):
     """A zero wheelbase or a 9 m centre of gravity must not reach the physics."""
-    lfs = make_lfs_folder(tmp_path / "LFS")
-    (lfs / "data" / "XFG_CAR_info.bin").write_bytes(
-        build_car_info_bin(wheelbase_m=0.0, cg_local=(0.0, 0.3, 9.0))
+    write_profile_bin(
+        "XFG_CAR_info.bin", build_car_info_bin(wheelbase_m=0.0, cg_local=(0.0, 0.3, 9.0))
     )
 
     with caplog.at_level(logging.WARNING):
@@ -521,24 +451,20 @@ def test_an_empty_cars_json_is_just_empty():
     assert car_spec_for("XFG") == CarSpec(**observables._CAR_SPECS["XFG"])
 
 
-def test_car_data_resolves_without_qt(tmp_path):
-    """The command line and the telemetry core run without PySide6.
-
-    The saved LFS folder is a Studio setting: without Qt it is simply
-    unknown, and the other layers still apply.
-    """
+def test_car_data_resolves_without_qt():
+    """The command line can merge profile data and calibration without PySide6."""
     from tests.test_core_without_qt import _run_without_pyside
 
-    write_cars_json({"cars": {"XFG": {"mu_lat": 1.03}}})
-    user_dirs.settings_path().write_text("[lfs]\ninstall_dir=C:/LFS\n", encoding="utf-8")
+    _install_layers("XFG", _OPTIONAL)
 
     proc = _run_without_pyside(
         """
         from lfs_telemetry.telemetry.observables import resolve_car_spec
         resolved = resolve_car_spec("XFG")
-        print(resolved.spec.mu_lat, resolved.sources["mu_lat"], resolved.sources["mass_kg"])
+        print(resolved.spec.mu_lat, resolved.sources["mu_lat"], resolved.sources["mass_kg"],
+              resolved.sources["wheelbase_m"])
         """
     )
 
     assert proc.returncode == 0, proc.stderr
-    assert proc.stdout.split() == ["1.03", "user", "stock"]
+    assert proc.stdout.split() == ["1.02", "user", "calibration", "car_info"]

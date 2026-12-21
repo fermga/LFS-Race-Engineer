@@ -157,6 +157,9 @@ def _self_test(report_path: Path | None) -> int:
         window.show()
         app.processEvents()
         report["window_title"] = window.windowTitle()
+        tabs = window._center
+        report["tabs"] = [tabs.tabText(i) for i in range(tabs.count())]
+        report["connection"] = _check_manual_connection(app, window)
         window.close()
         app.processEvents()
 
@@ -184,6 +187,51 @@ def _self_test(report_path: Path | None) -> int:
     else:
         print(text)
     return code
+
+
+def _check_manual_connection(app, window) -> bool:
+    """Open the menu dialog twice, including clipboard checks on the virtual display."""
+    from PySide6.QtCore import QCoreApplication, QEvent, QTimer
+    from PySide6.QtWidgets import QLabel, QPlainTextEdit, QPushButton
+
+    from lfs_telemetry.lfs_config import manual_instructions
+    from lfs_telemetry.studio.widgets.lfs_config_dialog import LfsConfigDialog
+
+    for _ in range(2):
+        checks: list[bool] = []
+
+        def check_dialog(checks: list[bool] = checks) -> None:
+            dialog = app.activeModalWidget()
+            if dialog is None:
+                return
+            try:
+                if not isinstance(dialog, LfsConfigDialog):
+                    return
+                block = dialog.findChild(QPlainTextEdit, "cfgSnippet")
+                command = dialog.findChild(QLabel, "insimCommand")
+                if block is None or command is None:
+                    return
+                checks.append(block.isReadOnly() and block.toPlainText() == manual_instructions())
+                checks.append(command.text() == "/insim 29999")
+                if app.platformName() == "offscreen":
+                    for button, expected in (
+                        ("copyCfg", block.toPlainText()),
+                        ("copyInSim", command.text()),
+                    ):
+                        copy_button = dialog.findChild(QPushButton, button)
+                        if copy_button is None:
+                            return
+                        copy_button.click()
+                        checks.append(app.clipboard().text() == expected)
+            finally:
+                dialog.close()
+
+        QTimer.singleShot(0, check_dialog)
+        window._action_configure_lfs()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        if len(checks) != (4 if app.platformName() == "offscreen" else 2) or not all(checks):
+            raise RuntimeError("The connection dialog did not show the expected ports")
+    return True
 
 
 def _functional_checks(app, scratch: Path) -> dict[str, object]:
@@ -257,7 +305,21 @@ def _functional_checks(app, scratch: Path) -> dict[str, object]:
     return out
 
 
+def _ensure_output_streams() -> None:
+    """Qt libraries can write diagnostics even in a windowed process."""
+    import os
+
+    for name in ("stdout", "stderr"):
+        if getattr(sys, name) is None:
+            # Like the normal console streams, this stays open for the process lifetime.
+            stream = open(os.devnull, "w", encoding="utf-8")  # noqa: SIM115
+            setattr(sys, name, stream)
+            if getattr(sys, f"__{name}__") is None:
+                setattr(sys, f"__{name}__", stream)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
+    _ensure_output_streams()
     raw = list(sys.argv[1:] if argv is None else argv)
     # Hidden switch used by the in-app capture runner: when running as a
     # PyInstaller-frozen launcher there is no ``python -m lfs_telemetry``
@@ -306,6 +368,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     install_qt_message_handler()
     window = MainWindow(workspace)
     window.show()
+    # Only here: a window built by a test or by the self-test never looks
+    # for LFS (see ``MainWindow.start_lfs_link``).
+    window.start_lfs_link()
     if capture_file is not None:
         window.open_capture(capture_file)
     return app.exec()

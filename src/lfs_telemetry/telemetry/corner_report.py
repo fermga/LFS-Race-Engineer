@@ -1,0 +1,267 @@
+"""What a lap did in each corner, and where the time went.
+
+A lap time is one number; the answer to "where do I lose it" is a table:
+for every corner, the speed the car arrived with, the lowest it fell to
+and the speed it left with, where the brake went on and where the
+throttle was floored again, how long a wheel was locked, spinning or
+sliding, and the time from the start of the corner to its end. Laid side
+by side for two laps, the last column says in which corner the time is.
+
+The corners come from :mod:`.corners` (any object with ``number``,
+``start_m``, ``apex_m`` and ``end_m`` will do). :func:`zones` cuts the
+whole lap into those corners and the stretches between them, so that the
+times of the zones add up to the lap and no metre is left out.
+
+Positions are lap positions (metres from the finish line); times are on
+the lap clock. Everything is read off the lap as recorded: nothing is
+smoothed or fitted.
+"""
+
+from __future__ import annotations
+
+import itertools
+import math
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Protocol
+
+import numpy as np
+
+from .constants import WHEEL_ORDER_CANON
+from .lap import LapTelemetry
+from .lap_kpis import FRONT, PEDAL_FULL, PEDAL_ON, REAR
+
+_G = 9.80665
+#: How far before a corner the search for its braking point starts, and
+#: how far after it the search for full throttle goes on, in metres.
+APPROACH_M = 250.0
+EXIT_M = 250.0
+
+
+class CornerLike(Protocol):
+    """What this module needs of a corner (see :class:`.corners.Corner`)."""
+
+    @property
+    def number(self) -> int: ...
+    @property
+    def start_m(self) -> float: ...
+    @property
+    def apex_m(self) -> float: ...
+    @property
+    def end_m(self) -> float: ...
+
+
+@dataclass(frozen=True, slots=True)
+class CornerFigures:
+    """One lap in one corner. Speeds in km/h, positions in metres, times in seconds."""
+
+    entry_kmh: float
+    min_kmh: float
+    exit_kmh: float
+    #: Where the lowest speed was reached.
+    min_speed_at_m: float
+    #: From the start of the corner to its end.
+    time_s: float
+    peak_lateral_g: float
+    #: Where the brake pedal went on for this corner (``None``: it was not braked for).
+    brake_from_m: float | None
+    #: Where the throttle was floored again after the lowest speed (``None``: not before
+    #: the search gives up, :data:`EXIT_M` after the corner).
+    full_throttle_from_m: float | None
+    locked_s: float
+    spinning_s: float
+    sliding_front_s: float
+    sliding_rear_s: float
+    #: Median front-minus-rear slip angle in the corner, degrees (+ understeer).
+    balance_deg: float | None
+
+
+@dataclass(frozen=True, slots=True)
+class Zone:
+    """A stretch of the lap: a corner, or what lies between two of them."""
+
+    start_m: float
+    end_m: float
+    #: Number of the corner, or ``None`` for a stretch between corners.
+    corner: int | None
+    #: Number of the corner before a stretch and of the one after it (0: the finish line).
+    after: int = 0
+    before: int = 0
+
+
+def _values(lap: LapTelemetry, column: str) -> np.ndarray | None:
+    frame = lap.enriched
+    if column not in frame.columns:
+        return None
+    try:
+        return frame[column].to_numpy(dtype=float, na_value=np.nan)
+    except (TypeError, ValueError):
+        return None
+
+
+def _speed(lap: LapTelemetry) -> np.ndarray | None:
+    ground = _values(lap, "ground_speed_ms")
+    if ground is not None and np.isfinite(ground).any():
+        return ground
+    return _values(lap, "speed_ms")
+
+
+def _seconds(lap: LapTelemetry) -> np.ndarray:
+    """How long each row of the lap stands for."""
+    clock = np.asarray(lap.time_s, dtype=float)
+    if clock.size < 2:
+        return np.ones(clock.size)
+    step = np.diff(clock)
+    typical = float(np.nanmedian(step)) if np.isfinite(step).any() else 0.01
+    step = np.where(np.isfinite(step) & (step > 0.0) & (step < 10.0 * typical), step, typical)
+    return np.concatenate(([typical], step))
+
+
+def _flag_seconds(
+    lap: LapTelemetry, pattern: str, wheels: Sequence[str], rows: np.ndarray, seconds: np.ndarray
+) -> float:
+    on = np.zeros(rows.shape, dtype=bool)
+    for wheel in wheels:
+        flag = _values(lap, pattern.replace("*", wheel))
+        if flag is not None:
+            on |= np.nan_to_num(flag) > 0.5
+    return float(seconds[rows & on].sum())
+
+
+def corner_figures(
+    lap: LapTelemetry, corner: CornerLike, *, not_before_m: float | None = None
+) -> CornerFigures | None:
+    """What ``lap`` did in ``corner``; ``None`` when the lap does not cover it.
+
+    The braking point is looked for from :data:`APPROACH_M` before the
+    corner, and no earlier than ``not_before_m`` (the end of the corner
+    before it): the braking for the previous corner is not this one's.
+    """
+    speed = _speed(lap)
+    progress = lap.progress
+    if speed is None or not progress.available:
+        return None
+    position = np.asarray(lap.axis.position_m, dtype=float)
+    body = np.zeros(position.shape, dtype=bool)
+    body[lap.axis.body] = True
+    rows = body & (position >= corner.start_m) & (position <= corner.end_m)
+    inside = rows & np.isfinite(speed)
+    if not inside.any():
+        return None
+    times = progress.time_at(np.array([corner.start_m, corner.end_m]), reach_m=0.0)
+    if not np.isfinite(times).all():
+        return None
+    entry, leaving = progress.sample(speed, np.array([corner.start_m, corner.end_m]))
+    slowest = int(np.flatnonzero(inside)[np.argmin(speed[inside])])
+    slowest_m = float(position[slowest])
+    seconds = _seconds(lap)
+
+    brake = _values(lap, "brake")
+    brake_from: float | None = None
+    if brake is not None:
+        # The first time the pedal is on between the approach and the
+        # lowest speed: a driver who releases and presses again on the
+        # way in started to brake at the first press.
+        earliest = corner.start_m - APPROACH_M
+        if not_before_m is not None:
+            earliest = max(earliest, not_before_m)
+        approach = body & (position >= earliest) & (position <= slowest_m)
+        pressed = approach & (np.nan_to_num(brake) > PEDAL_ON)
+        if pressed.any():
+            brake_from = float(position[np.flatnonzero(pressed)[0]])
+
+    throttle = _values(lap, "throttle")
+    floored_from: float | None = None
+    if throttle is not None:
+        after = body & (position >= slowest_m) & (position <= corner.end_m + EXIT_M)
+        floored = after & (np.nan_to_num(throttle) >= PEDAL_FULL)
+        if floored.any():
+            floored_from = float(position[np.flatnonzero(floored)[0]])
+
+    lateral = _values(lap, "accel_lat_mps2")
+    peak_lateral = math.nan
+    if lateral is not None and np.isfinite(lateral[rows]).any():
+        peak_lateral = float(np.nanmax(np.abs(lateral[rows]))) / _G
+
+    balance = _values(lap, "slip_angle_balance_rad")
+    balance_deg: float | None = None
+    if balance is not None and np.isfinite(balance[rows]).any():
+        balance_deg = math.degrees(float(np.nanmedian(balance[rows])))
+
+    return CornerFigures(
+        entry_kmh=float(entry) * 3.6,
+        min_kmh=float(speed[slowest]) * 3.6,
+        exit_kmh=float(leaving) * 3.6,
+        min_speed_at_m=slowest_m,
+        time_s=float(times[1] - times[0]),
+        peak_lateral_g=peak_lateral,
+        brake_from_m=brake_from,
+        full_throttle_from_m=floored_from,
+        locked_s=_flag_seconds(lap, "wheel_*_lockup", WHEEL_ORDER_CANON, rows, seconds),
+        spinning_s=_flag_seconds(lap, "wheel_*_wheelspin", WHEEL_ORDER_CANON, rows, seconds),
+        sliding_front_s=_flag_seconds(lap, "wheel_*_sliding", FRONT, rows, seconds),
+        sliding_rear_s=_flag_seconds(lap, "wheel_*_sliding", REAR, rows, seconds),
+        balance_deg=balance_deg,
+    )
+
+
+def corner_table(
+    laps: Sequence[LapTelemetry], corners: Sequence[CornerLike]
+) -> list[list[CornerFigures | None]]:
+    """``table[corner][lap]``: every lap in every corner, in the order given."""
+    ordered = sorted(corners, key=lambda c: c.start_m)
+    # Where the corner before each one ends: its braking is not the next one's.
+    previous_end: dict[int, float | None] = {id(corner): None for corner in ordered}
+    for before, corner in itertools.pairwise(ordered):
+        previous_end[id(corner)] = float(before.end_m)
+    return [
+        [corner_figures(lap, corner, not_before_m=previous_end[id(corner)]) for lap in laps]
+        for corner in corners
+    ]
+
+
+def zones(corners: Sequence[CornerLike], lap_length_m: float) -> list[Zone]:
+    """The lap from the finish line to the finish line, cut at the corners.
+
+    Every corner is a zone; so is every stretch between two corners, from
+    the line to the first corner and from the last corner to the line.
+    The zones follow each other without a gap, so their times add up to
+    the lap time. A corner that reaches past the line is cut there.
+    """
+    out: list[Zone] = []
+    at = 0.0
+    previous = 0
+    for corner in sorted(corners, key=lambda c: c.start_m):
+        start = min(max(float(corner.start_m), at), lap_length_m)
+        end = min(max(float(corner.end_m), start), lap_length_m)
+        if start > at:
+            out.append(Zone(at, start, None, after=previous, before=corner.number))
+        if end > start:
+            out.append(Zone(start, end, corner.number))
+            previous = corner.number
+        at = max(at, end)
+    if lap_length_m > at:
+        out.append(Zone(at, lap_length_m, None, after=previous, before=0))
+    return out
+
+
+def zone_times(lap: LapTelemetry, cut: Sequence[Zone]) -> np.ndarray:
+    """Seconds ``lap`` took over each zone (NaN for one it does not cover)."""
+    progress = lap.progress
+    if not cut or not progress.available:
+        return np.full(len(cut), np.nan)
+    edges = np.array([cut[0].start_m, *[zone.end_m for zone in cut]], dtype=float)
+    return np.diff(progress.time_at(edges))
+
+
+__all__ = [
+    "APPROACH_M",
+    "EXIT_M",
+    "CornerFigures",
+    "CornerLike",
+    "Zone",
+    "corner_figures",
+    "corner_table",
+    "zone_times",
+    "zones",
+]

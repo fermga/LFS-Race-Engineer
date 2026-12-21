@@ -52,7 +52,9 @@ _MARKING = {"tr_noop"}
 
 #: ``tr(variable)`` calls: where each one's texts are marked.
 _DYNAMIC_TR = {
-    ("widgets/live_tab.py", "tr(label)"): "_MODULES, tr_noop",
+    ("widgets/live_tab.py", "tr(labels[mid])"): "_MODULES, tr_noop",
+    ("widgets/live_tab.py", "tr(title)"): "_GROUPS, tr_noop",
+    ("widgets/live_tab.py", "tr(_DESCRIPTIONS[mid])"): "_DESCRIPTIONS, tr_noop",
     ("widgets/live_modules/_base.py", "tr(self.LABEL)"): "LABEL of each module, tr_noop",
     ("widgets/live_modules/gaps.py", "tr(self.LABEL)"): "LABEL of each module, tr_noop",
     ("widgets/live_modules/session.py", "tr(_MODE_LABELS.get(mode, 'PRACTICE'))"): (
@@ -64,6 +66,17 @@ _DYNAMIC_TR = {
     ("widgets/workbook_tab.py", "tr(name)"): (
         "names of the built-in templates: workbooks.py builds them with tr()"
     ),
+    ("widgets/center_tabs.py", "tr(spec.title)"): "PageSpec.title in question_pages.py, tr_noop",
+    ("widgets/question_page.py", "tr(spec.question)"): (
+        "PageSpec.question in question_pages.py, tr_noop"
+    ),
+    ("widgets/question_page.py", "tr(tile.title)"): "Tile.title in question_pages.py, tr_noop",
+    ("widgets/question_page.py", "tr(section.title)"): (
+        "Section.title in question_pages.py, tr_noop"
+    ),
+    ("widgets/question_page.py", "tr(section.how)"): "Section.how in question_pages.py, tr_noop",
+    ("widgets/corner_table.py", "tr(text)"): "_HEADERS of corner_table.py, tr_noop",
+    ("widgets/corner_table.py", "tr(tip)"): "_HEADER_TIPS of corner_table.py, tr_noop",
 }
 
 #: Qt (and pyqtgraph) calls that put text on screen, with the positions
@@ -191,7 +204,9 @@ _NOT_WORDS = {
 
 #: Whole literals that stay as they are, with the reason.
 _NOT_TRANSLATED = {
-    "Consolas": "font family",
+    "Title": "keyword of a PNG text chunk (studio/export.py), read by programs",
+    "Description": "keyword of a PNG text chunk (studio/export.py), read by programs",
+    "Software": "keyword of a PNG text chunk (studio/export.py), read by programs",
     "Segoe UI": "font family",
     "openvr package not installed": (
         "diagnostic detail of the VR sink: logged, and shown after a translated "
@@ -217,6 +232,8 @@ _NOT_TEXT_CONSTANTS = {
         "names LFS gives its track environments: proper names"
     ),
     ("vr/openvr_overlay.py", "APP_NAME"): "name registered with SteamVR: a product name",
+    ("lfs_link.py", "CLIENT_NAME"): "name of the InSim connection, as LFS shows it: an identifier",
+    ("lfs_link.py", "LFS_WINDOW_TITLE"): "title of the LFS window, to find it by: a proper name",
     ("workbooks.py", "_RESERVED_STEMS"): "file names Windows reserves",
 }
 
@@ -606,7 +623,7 @@ TITLES = {"file": tr_noop("Marked title")}
 class Panel:
     LABEL = "AHEAD"
     COLUMN = "speed_ms"
-    FONT = QFont("Consolas", 9)
+    FONT = QFont("Segoe UI", 9)
 
     def build(self, name, n):
         QLabel(tr("Translated label"))
@@ -740,9 +757,6 @@ def test_every_spanish_entry_is_used(scanned):
     # The channel registry translates its tooltip headings with the
     # translator Studio hands it.
     used |= _translator_literals(PACKAGE / "telemetry" / "channels.py")
-    # Modules that are not shipped yet keep their entries.
-    for path in sorted((PACKAGE / "experimental").glob("*.py")):
-        used |= _translator_literals(path)
     unused = sorted(set(_ES) - used)
     assert unused == [], "Spanish entries no code uses any more"
 
@@ -762,15 +776,16 @@ def _fields(text: str) -> set[str] | None:
 #: Texts that read the same in Spanish: names, symbols, abbreviations.
 _SAME_IN_SPANISH = {
     " (ref)",
+    "Crew Chief",  # the names of two programs
     "English",
     "Norm.",
     "Overlay",
     "Pos",
     "Radar",
     "SPB",
+    "SimHub",
     "Stint",
     "VR",
-    "cursor",
     "stint",
     "total",
 }
@@ -850,7 +865,6 @@ _RETIRED_WORDINGS = {
     r"\bcolapsar\b": "contraer",
     r"\bderrape lateral\b|\bángulo de deslizamiento\b": "deriva",
     r"\bbordillos?\b|\bkerbs?\b": "piano",
-    r"\bsetups?\b": "reglajes",
     r"\bcamber\b": "caída",
     r"\boffset\b": "desplazamiento",
     r"\bgráficos?\b": "gráfica",

@@ -15,6 +15,7 @@ calls :meth:`CapturesDock.shutdown` when it closes.
 
 from __future__ import annotations
 
+import json
 import threading
 import time
 from pathlib import Path
@@ -36,6 +37,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLineEdit,
+    QMenu,
     QPushButton,
     QTableView,
     QToolBar,
@@ -43,12 +45,17 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ...lfs_paths import settings as app_settings
 from ...telemetry.catalog import CaptureInfo, index_captures
 from ..i18n import tr
 from ..models import CapturesTableModel
 from ..signals import SignalBus
 from ..worker_gc import GcPause
 from ..workspace_state import WorkspaceState
+
+#: Settings key of the laps fixed as reference: a JSON object, one file
+#: per car and track (``"XFG|BL1": "<path>"``).
+SETTINGS_REFERENCE_LAPS = "captures/reference_laps"
 
 #: How long a selection the user is making must stay unchanged before
 #: ``laps_selected`` is emitted (milliseconds). A selection made by code
@@ -144,6 +151,12 @@ class CapturesDock(QWidget):
         )
         # The user's selection changes are announced once they settle:
         # dragging over ten rows is one selection, not ten.
+        # The laps fixed as reference, by car and track (see ``set_reference``).
+        self._references: dict[str, Path] = self._load_references()
+        self._model.set_reference_paths(list(self._references.values()))
+        self._view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self._view.customContextMenuRequested.connect(self._on_context_menu)
+
         self._announced: list[Path] = []
         self._selection_timer = QTimer(self)
         self._selection_timer.setSingleShot(True)
@@ -394,7 +407,99 @@ class CapturesDock(QWidget):
         if paths == self._announced:
             return
         self._announced = list(paths)
+        # The reference in force goes first, quietly: the selection that
+        # follows carries it to whoever compares laps.
+        self._signals.set_reference_lap(self._reference_in_force(paths), announce=False)
         self._signals.laps_selected.emit(paths)
+
+    # ------------------------------------------------------------------
+    # The lap fixed as reference
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _reference_key(capture: CaptureInfo | None) -> str | None:
+        """What a reference lap is fixed for: the car and the track of the lap."""
+        if capture is None or not capture.car or not capture.track:
+            return None
+        return f"{capture.car}|{capture.track}"
+
+    def _capture_of(self, path: Path) -> CaptureInfo | None:
+        return self._model.capture_at(self._model.row_of(path))
+
+    def _load_references(self) -> dict[str, Path]:
+        raw = app_settings().value(SETTINGS_REFERENCE_LAPS, "")
+        try:
+            stored = json.loads(raw) if isinstance(raw, str) and raw else {}
+        except ValueError:
+            stored = {}
+        if not isinstance(stored, dict):
+            return {}
+        return {str(key): Path(str(value)) for key, value in stored.items() if value}
+
+    def _store_references(self) -> None:
+        payload = {key: str(path) for key, path in sorted(self._references.items())}
+        app_settings().setValue(SETTINGS_REFERENCE_LAPS, json.dumps(payload))
+        self._model.set_reference_paths(list(self._references.values()))
+        # The same selection may now have another reference in front.
+        self._signals.set_reference_lap(self._reference_in_force(self._announced))
+
+    def reference_for(self, path: Path) -> Path | None:
+        """The lap fixed as reference for the car and track of ``path``, if it is there."""
+        key = self._reference_key(self._capture_of(Path(path)))
+        fixed = self._references.get(key) if key is not None else None
+        return fixed if fixed is not None and fixed.is_file() else None
+
+    def _reference_in_force(self, paths: list[Path]) -> Path | None:
+        """The fixed reference that goes with a selection: that of its first lap."""
+        return self.reference_for(paths[0]) if paths else None
+
+    def can_be_reference(self, path: Path) -> bool:
+        """A whole lap of a known car on a known track can be a reference."""
+        capture = self._capture_of(Path(path))
+        return (
+            capture is not None
+            and capture.counts_as_lap
+            and self._reference_key(capture) is not None
+        )
+
+    def set_reference(self, path: Path) -> bool:
+        """Fix ``path`` as the reference lap of its car and track. False if it cannot be."""
+        path = Path(path)
+        if not self.can_be_reference(path):
+            return False
+        key = self._reference_key(self._capture_of(path))
+        assert key is not None
+        self._references[key] = path
+        self._store_references()
+        return True
+
+    def clear_reference(self, path: Path) -> None:
+        """Forget the reference lap fixed for the car and track of ``path``."""
+        key = self._reference_key(self._capture_of(Path(path)))
+        if key is not None and self._references.pop(key, None) is not None:
+            self._store_references()
+
+    def _on_context_menu(self, pos) -> None:
+        index = self._view.indexAt(pos)
+        if not index.isValid():
+            return
+        path = self._model.path_at(self._proxy.mapToSource(index).row())
+        if path is None:
+            return
+        menu = QMenu(self._view)
+        if self._model.is_reference(path):
+            menu.addAction(
+                tr("Stop using it as the reference lap"), lambda: self.clear_reference(path)
+            )
+        else:
+            action = menu.addAction(
+                tr("Use as the reference lap"), lambda: self.set_reference(path)
+            )
+            action.setEnabled(self.can_be_reference(path))
+            if not action.isEnabled():
+                action.setToolTip(tr("Only a whole lap of a known car and track can be one."))
+        menu.setToolTipsVisible(True)
+        menu.exec(self._view.viewport().mapToGlobal(pos))
 
 
 __all__ = ["SELECTION_SETTLE_MS", "CapturesDock"]

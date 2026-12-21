@@ -63,14 +63,20 @@ print(round(float(longitudinal), 3), round(float(lateral), 3))  # 5.0 0.0
 | `sectors` | sector times and the theoretical best |
 | `lap_averages` | which laps count for a mean |
 | `damper_histogram` | the damper-speed histogram |
-| `track_map` | `TrackMap`, `LapTrace`: the path of a lap, for maps and cursors |
+| `track_map` | `TrackMap`, `LapTrace`: the path of a lap, for maps and cursors; `line_paint`, `LinePaint`: a lap as a line painted by a datum (time gained, speed, pedals, tyres); `TrackAxis`: the middle of the road, to place marks beside it |
+| `corners` | `corners_of`, `corner_at`: the corners of a track, numbered from the finish line (one list for the map, the charts and the tables) |
 | `channels`, `channel_interpretations`, `i18n_es` | the channel registry: label, unit, group and help of every column, in English and Spanish |
 | `catalog` | listing the captures of a folder without reading them |
 | `lap_cache` | the size-limited cache of enriched laps on disk |
-| `observables`, `car_calibration`, `car_info_bin`, `calibrate` | car data: the built-in table, LFS's `CAR_info.bin`, the user's `cars.json`, calibration |
+| `observables`, `car_calibration`, `car_info_bin`, `calibrate` | car data from the built-in table, local copies of `CAR_info.bin`, the user's `cars.json` and calibration |
 | `raf` | importing a lap from an LFS Replay Analyser File |
 | `lap_summary`, `predict`, `fuel_tracker`, `node_delta`, `traffic`, `live_publisher` | what the live overlay is computed from: lap records, predicted lap, fuel range, delta to the best lap, gaps, the JSON snapshot |
+| `observer_feed` | the session for somebody who watches, as plain data for the observer page: the classification with each car's place on the track, the flag it is shown and the sectors of its last lap, who has just gained or lost a place, the flag of the track, the observed driver (how it is being driven, the lap in progress, the cars next to it and whether they come closer, lap after lap), and the outline of the track |
 | `tyre_state` | what each tyre is doing (gripping, locked, spinning, sliding sideways): one definition for the overlay's grip panel and for the channels of Studio |
+| `display` | how each channel is shown: the unit a driver reads (km/h, degrees, %, kN) and the rule of its axis (fixed range, centred on zero, from zero, one scale for the four wheels) |
+| `export_table` | numbers for a table somebody else reads: a channel in the unit shown with the digits it deserves, a lap as one row every few metres (mean of a line, any of a flag, last of a gear) and the delta to the reference lap at each position |
+| `lap_kpis` | a lap in a dozen numbers, in the units shown: top speed, shares of the lap at full throttle and on the brakes, peak g, seconds with a wheel locked, spinning or sliding (by axle), balance in the corners, suspension travel used, fuel burnt |
+| `corner_report` | what a lap did in each corner (speed in, lowest and out, where the brake went on and the throttle was floored, seconds locked, spinning or sliding, balance, time through it) and the lap cut into zones, corners and the stretches between them, whose times add up to the lap: where the time went |
 | `track/` | LFS track files and the track tables (see [section 11](#11-tracks)) |
 | `plot_axes` | which channel goes on which axis in the viewer scripts |
 | `dsp`, `heading`, `constants`, `session_naming` | small helpers |
@@ -315,9 +321,10 @@ test fails otherwise.
 ## 10. Car data
 
 The derived channels that need the car (load transfer, friction use)
-read a `CarSpec`. It is put together value by value from the built-in
-table, a `CAR_info.bin` exported by LFS, the user's `cars.json` and the
-calibration stored in it; the main README explains the chain for users.
+read a `CarSpec`. The sources, applied one field at a time, are the
+built-in table, a copy of `CAR_info.bin` in the user's `car_info`
+folder, `cars.json` and the calibration stored in it. The main README
+explains the precedence of these sources.
 
 ```python
 from lfs_telemetry.telemetry import car_spec_for
@@ -359,7 +366,8 @@ still long enough; `car_calibration.CarSpecStore` reads and writes
 
 ## 11. Tracks
 
-`track/` reads LFS's own track files and the tables made from them:
+`track/` provides parsers for local copies of LFS track files and
+the tables made from them.
 
 | Module | What it does |
 | --- | --- |
@@ -391,11 +399,16 @@ print(
 )
 ```
 
-A user's own table in `racing_lines` inside the data folder wins over
-the bundled one of the same name. The tables are generated from an LFS
-install by `scripts/racing_line_view.py`; `_manifest.json` next to them
-records the LFS version and the parameters used. The target speed is an
-upper bound from tyre grip alone, not a simulated lap.
+A table in `racing_lines` in the user data folder takes precedence over
+the bundled one of the same name. Developers can generate tables from
+copies of track files with `scripts/racing_line_view.py`. The adjacent
+`_manifest.json` records the LFS version and the parameters used. The
+target speed is an upper bound based on tyre grip alone.
+
+Studio looks for optional layers under `user_dirs.data_dir()`. The
+`smx` folder holds `<TRACK>.pth` for road edges and environmental
+meshes for terrain. A car-specific AI line needs both the path and
+`<TRACK>_<CAR>.knw` in `knw`. No layer reads the game installation.
 
 ## 12. Live capture
 
@@ -465,8 +478,7 @@ print(predictor.spb_ms(), predictor.predicted_lap_ms(elapsed_ms=40_000))
 
 ## 13. Rules of the package
 
-- Nothing here imports Qt, and nothing shipped imports
-  `lfs_telemetry.experimental`.
+- Keep this package independent of Qt.
 - Per-user files and settings go through `lfs_telemetry.user_dirs`; the
   package's own data through `lfs_telemetry.app_paths`.
 - Protocol and file formats follow the LFS documentation (`InSim.txt`

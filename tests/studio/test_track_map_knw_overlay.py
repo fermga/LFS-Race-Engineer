@@ -22,7 +22,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from lfs_telemetry.studio.app import create_app  # noqa: E402
 from lfs_telemetry.studio.signals import SignalBus  # noqa: E402
-from lfs_telemetry.studio.widgets.track_map_dock import TrackMapDock  # noqa: E402
+from lfs_telemetry.studio.widgets.track_map_dock import LAYER_AI, TrackMapDock  # noqa: E402
 from tests.track_builders import build_knw, build_pth, circle_xyz  # noqa: E402
 
 N_NODES = 120
@@ -62,6 +62,8 @@ def dock(qapp, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         staticmethod(lambda track, car: [tmp_path / f"{track}_{car}.knw"]),
     )
     widget = TrackMapDock(_StubLoader(), SignalBus())
+    # The AI line is a layer of the map that starts unticked.
+    widget.layer_action(LAYER_AI).setChecked(True)
     yield widget
     widget.deleteLater()
 

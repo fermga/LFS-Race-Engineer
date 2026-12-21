@@ -50,16 +50,141 @@ CURSOR_COLOR = "#ffd166"
 STATUS_ERROR_COLOR = "#c0392b"  # validation/error text
 LED_IDLE_COLOR = "#5a5f66"  # grey LED (idle)
 LED_OK_COLOR = "#3fbf5a"  # green LED (connected)
-PROXIMITY_RED = QColor(255, 60, 60)  # imminent collision
-PROXIMITY_YELLOW = QColor(255, 220, 60)  # within yellow band
+LED_WAITING_COLOR = "#e0a030"  # amber LED (something is missing: the text beside it says what)
+LED_RECORDING_COLOR = "#e0433a"  # red LED (a capture is recording)
+
+# The overlay (the windows drawn over the game). A colour means the same in
+# every module, and in the race panel that shows the same data:
+#
+# * green: good, gaining, grip in hand;
+# * yellow: caution, near the limit;
+# * orange: past the limit;
+# * red: far past it, losing, critical;
+# * blue: the blue flag, and nothing else;
+# * white and grey: neutral (a value, a caption, a car that is far away).
+OVERLAY_GOOD = QColor(120, 230, 140)
+OVERLAY_CAUTION = QColor(255, 220, 60)
+OVERLAY_PAST = QColor(255, 150, 50)
+OVERLAY_BAD = QColor(255, 80, 80)
+OVERLAY_BLUE_FLAG = QColor(64, 120, 235)
+OVERLAY_TEXT = QColor(240, 240, 246)  # a value
+OVERLAY_CAPTION = QColor(170, 172, 184)  # captions, units, notes
+OVERLAY_ABSENT = QColor(128, 130, 142)  # the dashes of a value that is not there
+OVERLAY_INK = QColor(18, 18, 22)  # text on a coloured fill, and the edge of text
+OVERLAY_CARD = QColor(15, 15, 18)  # the background of every module
+OVERLAY_BORDER = QColor(255, 255, 255, 48)  # its hairline, so that it reads on dark tarmac
+OVERLAY_INSET = QColor(46, 47, 56)  # bar tracks, dial faces, lights that are off
+OVERLAY_LINE = QColor(104, 106, 118)  # rings, ticks and axes of a dial
+
+PROXIMITY_RED = OVERLAY_BAD  # imminent collision
+PROXIMITY_YELLOW = OVERLAY_CAUTION  # within yellow band
 PROXIMITY_WHITE = QColor(230, 230, 230)  # within white band
 PROXIMITY_FAR = QColor(140, 140, 140)  # outside detection ring
 COMPARE_OUTLINE_COLOR = "#ffffff"  # damper-histogram compare lap
+
+# Text that explains a number (the caption of a tile, the title of an axis,
+# a note): dimmer than TEXT_COLOR, and still read without effort on a panel,
+# which MUTED_COLOR is not.
+SECONDARY_TEXT_COLOR = "#9aa4b0"
+# KPI tiles (widgets/_tiles.py): the face of a tile, and the colour of its
+# value for each level a caller can give it.
+TILE_COLOR = "#1c232c"
+KPI_LEVEL_COLORS: dict[str, str] = {
+    "good": "#3fbf5a",
+    "warn": "#e0a030",
+    "bad": "#e0433a",
+}
+# The best time of a set: of a column of sector times, of the laps of a stint.
+BEST_TIME_COLOR = "#7ed957"
+# Stint tab: a lap with a pit stop, the line that joins the laps, the fuel.
+PIT_COLOR = "#ff5d6c"
+LAP_LINE_COLOR = "#8792a0"
+FUEL_COLOR = "#ffa040"
+# Sectors tab: one colour per sector (cycled beyond six) and, lightly, the
+# worst time of a column.
+SECTOR_COLORS: tuple[str, ...] = (
+    "#4ea3ff",
+    "#ffa040",
+    "#7ed957",
+    "#ff5d6c",
+    "#c58bff",
+    "#ffe066",
+)
+WORST_TIME_COLOR = "#e8998d"
+# ---------------------------------------------------------------------------
+# Track map and elevation panel
+# ---------------------------------------------------------------------------
+#
+# The map lies on an aerial picture, so everything drawn on it must read
+# on dark grass and on grey tarmac alike: lines are light, and the painted
+# line has a dark casing under it.
+
+MAP_TARMAC_COLOR = QColor(255, 255, 255, 26)  # the road between its two edges
+MAP_EDGE_COLOR = QColor(205, 212, 220, 120)  # the two edges of the road
+MAP_NEUTRAL_LAP_COLOR = QColor(205, 212, 220, 150)  # laps under the painted one
+MAP_CASING_COLOR = QColor(8, 10, 12, 215)  # dark rim of the painted line
+MAP_REFERENCE_LINE_COLOR = "#ffffff"  # reference line of the track (dashed)
+MAP_AI_LINE_COLOR = "#c39bff"  # line the LFS AI drives (dotted)
+MAP_FINISH_COLOR = "#ffffff"  # finish line, across the road
+MAP_SECTOR_COLOR = "#ffd166"  # sector lines: the colour they have on the charts
+MAP_LABEL_BG_COLOR = QColor(12, 15, 19, 225)  # behind a number or a name on the map
+MAP_LABEL_BORDER_COLOR = QColor(120, 128, 138, 200)
+
+# Colour scales of the painted line. Readable without telling red from
+# green: the two poles differ in lightness too (checked with simulated
+# deuteranopia and protanopia: every pair is more than 14 apart in OKLab
+# x 100), and the middle is a neutral grey.
+MAP_GAIN_COLOR = "#78e6b0"  # gaining time, throttle: light green
+MAP_LEVEL_COLOR = "#9aa1ab"  # neither: neutral grey
+MAP_LOSS_COLOR = "#d93a45"  # losing time, brake: darker red
+# Speed: one hue, darker where slow and lighter where fast.
+MAP_SPEED_COLORS: tuple[str, ...] = ("#2370cd", "#519ced", "#9dc8f7", "#f0f7ff")
+
+# The four bands of a tyre, as the grip panel of the overlay paints them
+# (``live_modules/tyre_risk.py`` has the same values): grip in hand, near
+# the limit, past it, far past it.
+TYRE_BAND_COLORS: tuple[QColor, ...] = (
+    QColor(120, 230, 140),
+    QColor(255, 220, 60),
+    QColor(255, 150, 50),
+    QColor(255, 80, 80),
+)
+
+ELEVATION_LINE_COLOR = "#d8dde3"  # the profile of the track
+ELEVATION_FILL_COLOR = QColor(216, 221, 227, 34)  # soft fill under it
+ELEVATION_TERRAIN_COLOR = QColor(140, 140, 140, 60)  # lowest to highest ground near the track
+BLIND_CREST_COLOR = "#ffa040"  # triangles where the road ahead is hidden
+BANKING_COLOR = QColor(120, 200, 255, 220)
 
 
 def trace_color(index: int) -> str:
     """Return the trace color at ``index`` modulo the palette."""
     return TRACE_COLORS[index % len(TRACE_COLORS)]
+
+
+def colour_ramp(stops: tuple[str, ...], count: int) -> list[QColor]:
+    """``count`` colours from the first of ``stops`` to the last, in even steps.
+
+    The colours of a scale that is quantised: the painted line of the map
+    is drawn with one path per colour, not one per sample.
+    """
+    anchors = [QColor(stop) for stop in stops]
+    if count <= 1 or len(anchors) == 1:
+        return [QColor(anchors[0]) for _ in range(max(count, 1))]
+    ramp = []
+    for index in range(count):
+        at = index / (count - 1) * (len(anchors) - 1)
+        low = min(int(at), len(anchors) - 2)
+        share = at - low
+        a, b = anchors[low], anchors[low + 1]
+        ramp.append(
+            QColor(
+                round(a.red() + (b.red() - a.red()) * share),
+                round(a.green() + (b.green() - a.green()) * share),
+                round(a.blue() + (b.blue() - a.blue()) * share),
+            )
+        )
+    return ramp
 
 
 # UI wheel order (driver's perspective, front row then rear row): the
@@ -298,13 +423,47 @@ QScrollBar::add-line, QScrollBar::sub-line {
 
 
 __all__ = [
+    "BANKING_COLOR",
     "BG_COLOR",
+    "BLIND_CREST_COLOR",
     "COMPARE_OUTLINE_COLOR",
     "CURSOR_COLOR",
+    "ELEVATION_FILL_COLOR",
+    "ELEVATION_LINE_COLOR",
+    "ELEVATION_TERRAIN_COLOR",
     "GRID_COLOR",
     "LED_IDLE_COLOR",
     "LED_OK_COLOR",
+    "LED_RECORDING_COLOR",
+    "LED_WAITING_COLOR",
+    "MAP_AI_LINE_COLOR",
+    "MAP_CASING_COLOR",
+    "MAP_EDGE_COLOR",
+    "MAP_FINISH_COLOR",
+    "MAP_GAIN_COLOR",
+    "MAP_LABEL_BG_COLOR",
+    "MAP_LABEL_BORDER_COLOR",
+    "MAP_LEVEL_COLOR",
+    "MAP_LOSS_COLOR",
+    "MAP_NEUTRAL_LAP_COLOR",
+    "MAP_REFERENCE_LINE_COLOR",
+    "MAP_SECTOR_COLOR",
+    "MAP_SPEED_COLORS",
+    "MAP_TARMAC_COLOR",
     "MUTED_COLOR",
+    "OVERLAY_ABSENT",
+    "OVERLAY_BAD",
+    "OVERLAY_BLUE_FLAG",
+    "OVERLAY_BORDER",
+    "OVERLAY_CAPTION",
+    "OVERLAY_CARD",
+    "OVERLAY_CAUTION",
+    "OVERLAY_GOOD",
+    "OVERLAY_INK",
+    "OVERLAY_INSET",
+    "OVERLAY_LINE",
+    "OVERLAY_PAST",
+    "OVERLAY_TEXT",
     "PANEL_COLOR",
     "PROXIMITY_FAR",
     "PROXIMITY_RED",
@@ -313,7 +472,9 @@ __all__ = [
     "STATUS_ERROR_COLOR",
     "TEXT_COLOR",
     "TRACE_COLORS",
+    "TYRE_BAND_COLORS",
     "apply_dark_palette",
+    "colour_ramp",
     "configure_pyqtgraph",
     "dock_icon_files",
     "style_sheet",

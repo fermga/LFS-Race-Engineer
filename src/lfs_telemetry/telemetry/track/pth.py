@@ -672,7 +672,7 @@ def clear_cache() -> None:
 # Discovery helpers
 # ----------------------------------------------------------------------------
 
-#: ``data/smx`` of the default LFS folder (see :mod:`lfs_telemetry.lfs_paths`).
+#: Optional track data in the application profile.
 DEFAULT_SMX_DIR = _lfs_smx_dir()
 
 

@@ -1,111 +1,67 @@
-"""Tests for the LFS folder bulk-import helpers."""
+"""Discovery and isolation of CAR_info.bin files in the application profile."""
 
 from __future__ import annotations
 
-from pathlib import Path
+import pytest
 
-from lfs_telemetry import lfs_config
+from lfs_telemetry import user_dirs
 from lfs_telemetry.telemetry import observables
-
-# ---------------------------------------------------------------------------
-# find_lfs_car_info_bins
-# ---------------------------------------------------------------------------
+from tests.car_data_builders import build_car_info_bin, write_profile_bin
 
 
-def test_find_lfs_car_info_bins_returns_empty_when_no_data_dir(tmp_path):
-    # No data/ subfolder.
-    assert lfs_config.find_lfs_car_info_bins(tmp_path) == []
+@pytest.mark.parametrize("portable", [True, False], ids=["portable", "per-user"])
+def test_profile_is_the_only_search_location(tmp_path, monkeypatch, portable):
+    if not portable:
+        monkeypatch.delenv(user_dirs.ENV_HOME)
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+        monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+        monkeypatch.setenv("HOME", str(tmp_path))
+
+    folder = observables.user_car_info_bin_dir()
+    assert folder == user_dirs.data_dir() / "car_info"
+    assert observables.car_info_folders() == [folder]
+    assert observables.load_car_info_bin_for("XFG") is None
+    assert not folder.exists(), "A lookup must not create the profile's export directory"
+
+    write_profile_bin("XFG_CAR_info.bin", build_car_info_bin())
+    assert observables.resolve_car_spec("XFG").sources["mass_kg"] == observables.LAYER_CAR_INFO
 
 
-def test_find_lfs_car_info_bins_lists_only_matching_files(tmp_path):
-    data = tmp_path / "data"
-    data.mkdir()
-    (data / "FBM_CAR_info.bin").write_bytes(b"x")
-    (data / "XRG_CAR_info.bin").write_bytes(b"x")
-    (data / "readme.txt").write_text("ignore me")
-    (data / "FBM.set").write_bytes(b"x")
-    (data / "subdir").mkdir()
+def test_only_matching_files_in_the_profile_folder_are_used():
+    write_profile_bin("FBM_CAR_info.bin", build_car_info_bin(short_name="FBM", mass_kg=551.0))
+    write_profile_bin("xrg_car_info.BIN", build_car_info_bin(short_name="XRG", mass_kg=1171.0))
+    write_profile_bin("XFG_CAR_info.bin.bak", build_car_info_bin(short_name="XFG"))
+    write_profile_bin("archive/FZ5_CAR_info.bin", build_car_info_bin(short_name="FZ5"))
+    folder = observables.user_car_info_bin_dir()
+    (folder / "FXO_CAR_info.bin").mkdir()
+    (folder.parent / "LX4_CAR_info.bin").write_bytes(build_car_info_bin(short_name="LX4"))
 
-    found = lfs_config.find_lfs_car_info_bins(tmp_path)
-    names = sorted(p.name for p in found)
-    assert names == ["FBM_CAR_info.bin", "XRG_CAR_info.bin"]
-
-
-def test_find_lfs_car_info_bins_case_insensitive(tmp_path):
-    data = tmp_path / "data"
-    data.mkdir()
-    (data / "FBM_CAR_info.bin").write_bytes(b"x")
-    (data / "fz5_car_info.bin").write_bytes(b"x")
-
-    found = lfs_config.find_lfs_car_info_bins(tmp_path)
-    assert len(found) == 2
+    assert observables.load_car_info_bin_for("FBM").mass_kg == pytest.approx(551.0)
+    assert observables.load_car_info_bin_for("XRG").mass_kg == pytest.approx(1171.0)
+    for car in ("XFG", "FZ5", "FXO", "LX4"):
+        assert observables.load_car_info_bin_for(car) is None
 
 
-# ---------------------------------------------------------------------------
-# import_car_info_bins_from_lfs
-# ---------------------------------------------------------------------------
+def test_a_broken_export_does_not_hide_other_cars_or_change_the_files(caplog):
+    valid = build_car_info_bin(short_name="XRG")
+    good = write_profile_bin("XRG_CAR_info.bin", valid)
+    bad = write_profile_bin("FBM_CAR_info.bin", b"invalid")
+
+    assert observables.load_car_info_bin_for("FBM") is None
+    assert observables.load_car_info_bin_for("XRG").short_name == "XRG"
+    assert bad.name in caplog.text
+    assert bad.read_bytes() == b"invalid"
+    assert good.read_bytes() == valid
 
 
-def test_import_car_info_bins_from_lfs_invokes_import_per_file(
-    tmp_path,
-    monkeypatch,
-):
-    data = tmp_path / "data"
-    data.mkdir()
-    (data / "FBM_CAR_info.bin").write_bytes(b"x")
-    (data / "XRG_CAR_info.bin").write_bytes(b"x")
+def test_cached_exports_follow_the_active_profile(tmp_path, monkeypatch):
+    write_profile_bin("FBM_CAR_info.bin", build_car_info_bin(short_name="FBM", mass_kg=551.0))
+    assert observables.car_spec_for("FBM").mass_kg == pytest.approx(551.0)
 
-    user_dir = tmp_path / "user_cars"
+    with monkeypatch.context() as profile:
+        profile.setenv(user_dirs.ENV_HOME, str(tmp_path / "second-profile"))
+        assert observables.load_car_info_bin_for("FBM") is None
+        write_profile_bin("FBM_CAR_info.bin", build_car_info_bin(short_name="FBM", mass_kg=560.0))
+        assert observables.car_spec_for("FBM").mass_kg == pytest.approx(560.0)
 
-    calls: list[Path] = []
-
-    def fake_import(src, *, target_key=None):
-        calls.append(Path(src))
-        dst = user_dir / Path(src).name
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        dst.write_bytes(b"x")
-        return dst, object()
-
-    monkeypatch.setattr(observables, "import_car_info_bin", fake_import)
-
-    imported, failed = observables.import_car_info_bins_from_lfs(tmp_path)
-
-    assert failed == []
-    assert {Path(p).name for p in calls} == {
-        "FBM_CAR_info.bin",
-        "XRG_CAR_info.bin",
-    }
-    keys = sorted(k for k, _ in imported)
-    assert keys == ["FBM", "XRG"]
-
-
-def test_import_car_info_bins_from_lfs_collects_failures(
-    tmp_path,
-    monkeypatch,
-):
-    data = tmp_path / "data"
-    data.mkdir()
-    (data / "FBM_CAR_info.bin").write_bytes(b"x")
-    (data / "BROKEN_CAR_info.bin").write_bytes(b"x")
-
-    def fake_import(src, *, target_key=None):
-        if "BROKEN" in str(src).upper():
-            raise ValueError("not a valid export")
-        return Path(src), object()
-
-    monkeypatch.setattr(observables, "import_car_info_bin", fake_import)
-
-    imported, failed = observables.import_car_info_bins_from_lfs(tmp_path)
-
-    assert len(imported) == 1
-    assert imported[0][0] == "FBM"
-    assert len(failed) == 1
-    assert failed[0][0].name == "BROKEN_CAR_info.bin"
-    assert "not a valid export" in failed[0][1]
-
-
-def test_import_car_info_bins_from_lfs_returns_empty_for_empty_dir(tmp_path):
-    (tmp_path / "data").mkdir()
-    imported, failed = observables.import_car_info_bins_from_lfs(tmp_path)
-    assert imported == []
-    assert failed == []
+    assert observables.car_spec_for("FBM").mass_kg == pytest.approx(551.0)

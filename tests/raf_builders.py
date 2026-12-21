@@ -61,7 +61,11 @@ WHEEL_FORCE_OFFSETS = {
 
 # A real lap used for an extra sanity check when present. It is not part of
 # the repository: tests that use it must skip without it.
-_REAL_RAF = Path(os.environ.get("LFS_RE_REAL_RAF", r"C:\tnfr-lfs\assets\BL1_LX4.raf"))
+_REAL_RAF = Path(
+    os.environ.get(
+        "LFS_RE_REAL_RAF", str(Path(__file__).resolve().parents[1] / "assets" / "BL1_LX4.raf")
+    )
+)
 
 
 def real_raf() -> Path:

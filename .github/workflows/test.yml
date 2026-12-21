@@ -50,7 +50,7 @@ jobs:
       # reaches: delete it, or add it to tools/vulture_allowlist.py with
       # the reason it is used in a way vulture cannot see.
       - name: Dead code (vulture)
-        run: python -m vulture src/lfs_telemetry tools/vulture_allowlist.py --min-confidence 60 --exclude "*/experimental/*"
+        run: python -m vulture src/lfs_telemetry tools/vulture_allowlist.py --min-confidence 60
 
   core-only:
     # The telemetry core and the CLI must work without the Studio extra
@@ -78,9 +78,7 @@ jobs:
           lfs-telemetry --help
           lfs-telemetry capture --help
           python -c "import lfs_telemetry.lfs_paths, lfs_telemetry.telemetry, lfs_telemetry.user_dirs"
-          mkdir -p /tmp/fake-lfs && printf 'OutSim Mode 0\n' > /tmp/fake-lfs/cfg.txt
-          python -m lfs_telemetry.lfs_config /tmp/fake-lfs
-          grep -q "OutSim Mode 2" /tmp/fake-lfs/cfg.txt
+          python -c "from lfs_telemetry.lfs_config import manual_instructions; assert 'OutSim Mode 2' in manual_instructions()"
 
   minimum-versions:
     # The lower bounds declared in pyproject.toml, on the oldest Python.

@@ -56,3 +56,24 @@ def test_self_test_builds_the_window_and_writes_a_report(tmp_path):
     assert report["ok"] is True
     assert report["version"] == lfs_telemetry.__version__
     assert report["racing_line_found"] and report["track_image_found"]
+    assert report["connection"] is True
+    assert len(report["tabs"]) == 12
+
+
+def test_windowed_launcher_supplies_missing_streams_only(monkeypatch):
+    from lfs_telemetry.studio.__main__ import _ensure_output_streams
+
+    real_stdout = sys.stdout
+    with monkeypatch.context() as patch:
+        patch.setattr(sys, "stderr", None)
+        patch.setattr(sys, "__stderr__", None)
+        _ensure_output_streams()
+        stream = sys.stderr
+        try:
+            assert sys.stdout is real_stdout
+            assert stream is sys.__stderr__
+            stream.write("Windowed graphics diagnostic\n")
+            _ensure_output_streams()
+            assert sys.stderr is stream
+        finally:
+            stream.close()

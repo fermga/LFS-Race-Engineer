@@ -88,6 +88,7 @@ DENY_LIST: dict[str, str] = {
     "lfs-telemetry-viewer": r"lfs-telemetry-viewer",
     "config/cars.json": r"config[/\\]cars\.json",
     "mod_sizes.json": r"mod_sizes\.json",
+    "configuration command": r"python\s+-m\s+lfs_telemetry\.lfs_config\b",
     "parquet": r"parquet",
     "LTTB": r"LTTB",
     "Dash": r"\bDash\b",
@@ -379,8 +380,6 @@ def test_the_ways_to_start_studio_in_the_readme_exist():
         _parse_args(arguments)  # exits on an argument it does not take
         started += 1
     assert started >= 2
-    assert ["python", "-m", "lfs_telemetry.lfs_config", "C:\\LFS"] in _command_lines(README)
-    assert callable(lfs_config.main)
 
 
 def test_the_extras_named_in_the_readme_exist():
@@ -408,12 +407,32 @@ def test_the_exit_codes_of_the_readme_are_the_ones_of_the_program():
     }
 
 
-def test_the_cfg_entries_of_the_readme_are_the_ones_the_application_writes():
+def test_the_cfg_entries_of_the_readme_match_the_manual_connection_dialog():
     blocks = [b.code.strip() for b in fenced_blocks(README) if "OutSim Mode" in b.code]
     assert blocks == [lfs_config.manual_instructions()]
-    for key, value in lfs_config.REQUIRED_SETTINGS.items():
-        if key.endswith("Port"):
-            assert value in _section(README, "Set up LFS")
+    lines = [line for line in blocks[0].splitlines() if line]
+    assert lines == [f"{key} {value}" for key, value in lfs_config.required_settings().items()]
+    section = _section(README, "Set up LFS")
+    assert blocks[0] in section
+    outsim, outgauge, _ = _default_ports()
+    assert f"OutSim Port {outsim}" in lines
+    assert f"OutGauge Port {outgauge}" in lines
+    assert not any(line.startswith("InSim ") for line in lines)
+
+
+@pytest.mark.parametrize("path", USER_DOCUMENTS, ids=_doc_id)
+def test_the_connection_guide_separates_cfg_entries_from_the_insim_command(path: Path):
+    section = {
+        README: "Set up LFS",
+        MANUAL_EN: "2. First start: set up LFS",
+        MANUAL_ES: "2. Primer arranque: configurar LFS",
+    }[path]
+    guide = " ".join(_section(path, section).split())
+    menu = "Herramientas → Configurar LFS…" if path == MANUAL_ES else "Tools → Configure LFS…"
+    assert menu in guide
+    assert "`cfg.txt`" in guide
+    assert f"OutSim Opts {lfs_config.REQUIRED_SETTINGS['OutSim Opts']}" in guide
+    assert f"`/insim {_default_ports()[2]}`" in guide
 
 
 def test_the_schema_line_of_the_readme_is_the_current_one():
@@ -500,6 +519,7 @@ def test_a_script_with_options_explains_them(name: str, monkeypatch, capsys):
 
 
 def test_the_files_of_the_data_folder_have_the_names_the_documents_give():
+    from lfs_telemetry import lfs_paths
     from lfs_telemetry.telemetry import observables
 
     data = user_dirs.data_dir()
@@ -511,6 +531,9 @@ def test_the_files_of_the_data_folder_have_the_names_the_documents_give():
         "cars.json": user_dirs.cars_json_path().relative_to(data),
         "track_overlays.json": user_dirs.overlay_config_path().relative_to(data),
         "logs\\studio.log": log,
+        "car_info": observables.user_car_info_bin_dir().relative_to(data),
+        "knw": lfs_paths.knw_dir().relative_to(data),
+        "smx": lfs_paths.smx_dir().relative_to(data),
         "racing_lines": app_paths.candidate_racing_lines_dirs()[0].relative_to(data),
         "tracks": app_paths.candidate_track_image_dirs()[0].relative_to(data),
     }
@@ -518,7 +541,7 @@ def test_the_files_of_the_data_folder_have_the_names_the_documents_give():
         assert Path(written.replace("\\", "/")) == real
         for path in USER_DOCUMENTS:
             assert written in _text(path), f"{_doc_id(path)} does not name {written}"
-    assert observables.user_car_info_bin_dir().relative_to(data) == Path("car_info")
+    assert observables.car_info_folders() == [data / "car_info"]
     assert "car_info\\" in _text(README)
     for path in USER_DOCUMENTS:
         assert f"%LOCALAPPDATA%\\{user_dirs.APP_NAME}" in _text(path)
@@ -723,8 +746,15 @@ def _template_names(window) -> list[str]:
     from PySide6.QtWidgets import QToolButton
 
     # A toolbar that does not fit adds a button with a menu of its own: it has no text.
-    buttons = [b for b in window.findChildren(QToolButton) if b.menu() is not None and b.text()]
-    assert len(buttons) == 1, "the Templates button is the one named button with a menu"
+    # The export buttons have a menu too, on their arrow: a click on them acts.
+    buttons = [
+        b
+        for b in window.findChildren(QToolButton)
+        if b.menu() is not None
+        and b.text()
+        and b.popupMode() == QToolButton.ToolButtonPopupMode.InstantPopup
+    ]
+    assert len(buttons) == 1, "the Templates button is the one named button that only opens a menu"
     return [action.text() for action in buttons[0].menu().actions()]
 
 
@@ -784,6 +814,27 @@ def test_a_manual_names_the_menus_tabs_panels_and_keys_of_the_window(language: s
     assert shortcuts <= keys, f"{_doc_id(manual)} leaves out {sorted(shortcuts - keys)}"
     unknown = sorted(keys - shortcuts - OTHER_KEYS)
     assert not unknown, f"{_doc_id(manual)} names keys the window does not have: {unknown}"
+
+
+@pytest.mark.parametrize("language", sorted(MANUALS))
+def test_connection_dialog_shows_the_documented_defaults(language: str, window_in):
+    """Match both parts of the instructions without touching the clipboard."""
+    from PySide6.QtWidgets import QLabel, QPlainTextEdit, QPushButton
+
+    from lfs_telemetry.studio.widgets.lfs_config_dialog import LfsConfigDialog
+
+    dialog = LfsConfigDialog(window_in(language))
+    block = dialog.findChild(QPlainTextEdit, "cfgSnippet")
+    command = dialog.findChild(QLabel, "insimCommand")
+    assert block is not None and block.isReadOnly()
+    assert block.toPlainText() == lfs_config.manual_instructions()
+    assert command is not None and command.text() == f"/insim {_default_ports()[2]}"
+    assert f"`{command.text()}`" in _text(MANUALS[language])
+    labels = bold_texts(MANUALS[language])
+    for name in ("copyCfg", "copyInSim"):
+        button = dialog.findChild(QPushButton, name)
+        assert button is not None and _tidy(button.text()) in labels
+    dialog.close()
 
 
 @pytest.mark.parametrize("language", sorted(MANUALS))
@@ -969,7 +1020,7 @@ def test_the_studio_readme_lists_every_tab_panel_and_signal():
     text = _text(STUDIO_README)
     for module in ("captures_dock", "channels_dock", "track_map_dock", "track_elevation_dock",
                    "race_dashboard_dock", "workbook_tab", "dampers_tab", "sectors_tab",
-                   "stint_tab", "capture_tab", "live_tab"):  # fmt: skip
+                   "stint_tab", "live_tab", "capture_bar", "capture_settings_dialog"):  # fmt: skip
         assert f"widgets/{module}.py" in text
         assert (SRC / "studio" / "widgets" / f"{module}.py").is_file()
     for name in widgets.__all__:
@@ -978,7 +1029,7 @@ def test_the_studio_readme_lists_every_tab_panel_and_signal():
     bus = [
         name for name, value in vars(signals.SignalBus).items() if type(value).__name__ == "Signal"
     ]
-    undocumented = [name for name in bus if name not in text and name != "setup_overrides_changed"]
+    undocumented = [name for name in bus if name not in text]
     assert not undocumented, f"the Studio README does not explain the signals {undocumented}"
     modules = sorted(p.name for p in (SRC / "studio" / "widgets" / "live_modules").glob("*.py"))
     for name in modules:

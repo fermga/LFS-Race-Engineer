@@ -9,18 +9,101 @@ Found and measured in the first sessions against a running LFS (0.8D).
 
 ### Added
 
+- **Pages that answer a question.** The first six tabs of Studio each
+  ask what a driver asks of his laps and answer it with them. *Summary*
+  (where do I gain and lose time, and why?) lists the lap corner by
+  corner against the reference lap: speed in, lowest and out, where the
+  brake went on and the throttle was floored again, seconds past the
+  limit, and the time each corner cost or gave, in a column that adds up
+  to the difference between the two laps; a click on a corner shows it
+  on the graphs and on the map. Then *Tyres*
+  (are the tyres working inside their grip?), *Handling balance* (does
+  the car understeer or oversteer, and where?), *Brakes* (do I brake
+  late, hard and without locking?), *Suspension* (does it work inside
+  its travel?) and *Engine* (do I use the engine and the gearbox well?).
+  A page opens with a row of figures of the lap (top speed, share of the
+  lap at full throttle, seconds with a wheel locked, spinning or
+  sliding by axle, balance in the corners, travel used…), each with the
+  figure of the reference lap under it; then the delta to the reference
+  lap, once; then the graphs, each with one line on how to read it. The
+  four wheels of a quantity are four graphs placed like the wheels of
+  the car, on one scale, and the corners of the track are shaded and
+  numbered on every graph. The tab where the charts are arranged by hand
+  is still there, after them, as *Workbook* (it was *Telemetry*).
+- **A page for whoever watches: the Observer tab.** Studio can serve
+  the session as a web page for somebody who follows it beside the
+  driver, on a phone, a tablet or another computer of the same network.
+  It works in a race, in qualifying and in practice and shows the
+  classification (by position in a race, by best lap otherwise) with an
+  arrow on the cars that have just gained or lost a place, the map of
+  the track with every car on it, the flag of the track (clear, yellow
+  with the car it is out for, chequered), the fastest lap, how much of
+  the race is done, and the observed driver: place, the cars in front
+  and behind with the gap to each, the lap in progress against the
+  best, last and best lap and fuel left. A car that is shown the blue
+  flag is blue on the map and carries a flag, and so does a car a
+  yellow flag is out for. The tab is a switch and an address: nothing is
+  served until it is asked for, and to this computer alone unless a
+  second box lets the network in. The page only shows: it reads no input
+  but the address asked for, serves no file and sends nothing to LFS.
+  The live snapshot gains, for each car of the standings, its place on
+  the track, the flags it is shown and whether it has finished, and the
+  laps of the race (`race_laps_total`). Cars that run together are
+  pushed apart on the map so that every number can be read.
+- **The observer page: sectors, and how the driver is driving.** The
+  classification has the time of each sector of every car's last lap
+  (S1, S2, S3…) after the last lap, in a race, in qualifying and in
+  practice: green for that car's best time in the sector, purple for
+  the best anybody has done in it. The panel of the observed driver now
+  shows the gear, the speed, the revs and the throttle and the brake as
+  two bars, as the car is driven; the time of the lap in progress next
+  to how it compares with the best; the sectors of the last lap; and,
+  in a race, under the gap to the car in front and to the car behind,
+  what that gap changed over the driver's last lap ("−0.4 s a lap":
+  the two are closer), green when it is good news for the driver and
+  red when it is not. The page asks for the picture four times a second
+  instead of two, one question at a time, and gives up on an answer
+  that does not come. On a phone, and on a window too narrow for them,
+  the sector columns are left out of the table; the driver's own are
+  always in the panel. The sectors are those LFS times (a lap that
+  lacks a split shows none; a track without split lines has no sector
+  columns), and two cars with the same time in a sector both hold it.
+  The live snapshot gains the pedals of the viewed car (`view_throttle`,
+  `view_brake`, from 0 to 1), the sectors a lap has (`num_sectors`) and,
+  for each car of the standings, the sectors of its last lap and what
+  each is (`sectors_ms`, `sector_marks`).
+- **A reference lap you fix.** Right-click a lap in the Captures panel,
+  *Use as the reference lap*: from then on that lap goes in front of
+  whatever is selected of the same car and track, selected or not, and
+  the delta, the figures of the question pages, the graphs and the map
+  are measured against it. One per car and track, remembered, marked
+  with a star in the list and in the header of the pages. Until one is
+  fixed the reference is, as before, the first lap of the selection.
+- **The track map is a line painted by one datum.** *Colour by* paints
+  one lap by the time it gains or loses against the reference lap, by
+  its speed, by throttle and brake or by the state of the tyres, with a
+  legend of the colours; the other selected laps are thin lines under
+  it. Corner numbers start at the finish line. Short bars mark the
+  finish and the sectors. The *Layers* menu remembers which marks,
+  numbers, track picture and reference line to show.
+- **The capture bar.** Under the menus, visible from every tab: one
+  button starts and stops a capture, and a light tells whether LFS is
+  running (grey when it is not), whether InSim is open (amber, with the
+  command to type) and, once connected (green), the version, the track,
+  the car and whether the view is an outside one, from which LFS sends
+  no telemetry. It is red while a capture records, with the laps and the
+  samples written.
 - **Sharing OutSim and OutGauge with other programs.** LFS sends each
   stream to one port and one program can listen on it, so the capture
   could not run next to Crew Chief (which asks for the same OutSim port
   and options), a dashboard or a motion rig. `--forward-outsim
   [HOST:]PORT` and `--forward-outgauge [HOST:]PORT` make the capture send
   a copy of every packet it receives, byte for byte, to another program;
-  they can be given more than once. Command line only for now.
-- **InSim at every start.** *Tools → Configure LFS…* has a box, *Open
-  InSim every time LFS starts*: it adds `/insim 29999` to
-  the script LFS runs when it starts (`data\script\autoexec.lfs`, copied
-  first to `autoexec.lfs.bak`), in place of typing it in every session.
-  Also `python -m lfs_telemetry.lfs_config --insim-autostart`.
+  they can be given more than once. In Studio: *Capture settings… →
+  Share with other programs*, with a box for Crew Chief and one for
+  SimHub, and fields for other addresses. Checked with Crew Chief
+  4.19 and SimHub 9 running next to a capture on LFS 0.8D: the three
+  received the telemetry at once.
 - Two channels per wheel in Studio, next to the lock-up one: **Wheelspin**
   and **Sliding**. A tyre past its limit is told apart by the way it went
   past it: the wheel turns slower than the road (brake), faster (throttle)
@@ -28,6 +111,108 @@ Found and measured in the first sessions against a running LFS (0.8D).
 
 ### Changed
 
+- **Manual connection to LFS.** *Tools → Configure LFS…* shows the
+  OutSim and OutGauge lines to copy into `cfg.txt` and the `/insim`
+  command to enter each time you start LFS. Both use the ports in
+  *Capture settings…*. Studio leaves the game folder untouched.
+- **Track and car data.** Studio uses the supplied track tables and
+  pictures, plus any you add to your profile. The optional road edges,
+  AI line and terrain use local copies in the profile's `smx` and `knw`
+  folders. Copy `CAR_info.bin` to `car_info` for car data. Import replay
+  laps from a copy of the RAF outside LFS.
+- **The graphs of the Telemetry tab read like a dashboard, not like a
+  file.** Every channel is drawn in the unit a driver reads (km/h,
+  degrees, per cent, g, kN, mm, °C) whatever unit the file stores, and
+  named by its name, never by its column. Every axis has a rule: a pedal
+  runs from 0 to 100 %, an acceleration is centred on zero, a speed
+  starts at zero, and the range comes from the bulk of the lap, so one
+  instant of wheelspin no longer flattens the slip graph. The four
+  wheels of a quantity share one scale in every graph and keep one
+  colour each (FL, FR, RL, RR). The legend of a shared row is a line
+  above the plot instead of a box on top of the data. A yes/no channel
+  is a strip with a lane per lap, filled where it is on. The exports
+  keep the stored units.
+- **The overlay is one family.** In each of its fifteen windows the
+  value is the biggest thing, digits no longer move sideways, and a
+  colour means the same everywhere (green good, yellow caution, orange
+  past the limit, red bad, blue only the blue flag). Values are written
+  as a driver reads them: speed in whole km/h, the delta with one
+  decimal and always a sign, gaps with one decimal, fuel without
+  decimals above 10 %, revs in hundreds, g with one decimal. Opacity
+  fades the background only, so the numbers stay readable over a bright
+  sky; "no data" looks the same in every window; a window ticked for the
+  first time appears at a place of its own around the edges of the
+  screen, and cannot be dragged too small to read.
+- **Radar**: every car is drawn at the size of a car and turned the way
+  it points; the dial closes in to a half and a third of its range as a
+  car comes near; a bar on one side says a car is in that lane, level
+  with where it is along yours, yellow when it is about to draw
+  alongside and red while it overlaps; the cars just ahead and behind in
+  the standings have a white outline and, beyond the edge, an arrow with
+  their distance.
+- **Grip panel**: the three warnings of each tyre are boxes beside it
+  with their word (LOCK, SPIN, SLIDE), as tall as the tyre, instead of
+  three small letters in a corner.
+- Overlay, also: the delta bars write their scale and mark a value
+  beyond it; the RPM bar is coloured by position with a mark every
+  1000 rpm (at idle it no longer ends in red); the pit limiter window no
+  longer shows the speed over the pit limit in red out on the track; the
+  session window has a leaderboard in columns with headings and your row
+  in bold; the G-meter names its rings. The Overlay tab lists the modules
+  in three groups (Timing, Car, Race) with a line on what each shows.
+  The race panel uses the same figures and colours.
+- **Stint tab**: the figures of the stint are tiles (laps, best and mean
+  lap, consistency, theoretical best, pace trend, fuel per lap, laps of
+  fuel left, top speed, peak g) instead of a paragraph; lap times are
+  points on an axis fitted to the times, with the best lap dashed, and a
+  lap far off the others (a standing start, a pit stop) no longer
+  flattens the chart; fuel left and fuel used per lap have a chart each;
+  one legend for the four wheels stays in place while the charts scroll.
+- **Sectors tab**: a table of sector and lap times with the gap to the
+  best of each column (best and worst marked, the theoretical best in
+  the last row), sortable; tiles for the best lap, the theoretical best
+  and the time to find; and one chart, of the time lost per sector.
+- **Dampers tab**: the four histograms share one scale; the samples
+  beyond ±200 mm/s have a hatched bar of their own with their share
+  instead of piling up in the last bins; a table under each histogram
+  replaces the sentences, and a legend says which lap is filled and
+  which is the outline.
+- **Elevation**: one profile of the track, with a fill, replaces one line
+  per lap; the corner numbers run along the top and the finish and
+  sector lines are marked. The banking axis is there only when there is
+  banking data.
+- The **Channels** panel is on screen only while the Workbook tab is,
+  the one tab that uses it: the pages that answer a question, the map
+  and the tables get its width. The **Race dashboard** panel is no
+  longer in the window: the overlay shows the same data over the game,
+  and the Observer tab took its place.
+- **Exports that explain themselves.** A CSV exported from the Telemetry
+  tab starts with a description (`#` lines): what the table holds, car
+  and track, every lap with its time and which is the reference, the
+  x-axis and the stretch, and each column with its meaning, its sign and
+  the column of the capture it comes from. The table is in the units
+  shown, each column named by its name and unit (`Speed [km/h]`), with
+  sensible digits. A picture carries a heading with the same facts and
+  the laps with their colour, line style and time, also stored in the
+  file as its description. New, on the arrow of the buttons: the whole
+  worksheet as one picture, and a table with one row every 5 m of the
+  lap (position, lap clock, delta to the reference lap, mean of each
+  channel) for the active graph or for every graph of the worksheet:
+  some 660 rows for a lap of Blackwood instead of 11 000.
+- **The delta to the reference lap is shown once**, in a strip above the
+  worksheets that follows their zoom and their cursor, instead of taking
+  half of every graph.
+- The G-G diagram is in g, square, with circles at 0.5 g, 1 g and 1.5 g.
+  Bars are in the unit shown and on the scale of their channels. In the
+  templates, *Wheel lock indicator* shows the lock-up of each wheel as
+  strips (it drew the slip ratio again), *Brake bias + Pedal* is in per
+  cent on one axis, and *Camber to the road* replaces *Ride height*,
+  which repeated the suspension travel.
+- **The Capture tab is gone.** Its fields are in *Tools → Capture
+  settings…* (also the *Settings…* button of the bar) and are now
+  remembered from one start to the next; its log is the *Capture log*
+  panel, hidden until asked for in the *View* menu. The saved window
+  layout is reset once.
 - **Fuel laps remaining**, in the overlay and in the race dashboard, shows
   in a race over a number of laps how many laps of fuel are left over at
   the flag, or missing, and its colour goes by that. It used to turn
@@ -53,6 +238,9 @@ Found and measured in the first sessions against a running LFS (0.8D).
 
 ### Fixed
 
+- A windowed Windows build now supplies missing output streams for
+  graphics diagnostics. Opening and closing the connection dialog twice
+  and copying both fields are part of the packaged application check.
 - A capture recorded nothing, and the overlay stayed empty, when LFS sent
   OutSim and OutGauge a few milliseconds apart. Each stream has a timer
   of its own: in a session that began in an outside view, LFS 0.8D sent

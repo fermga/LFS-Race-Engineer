@@ -86,7 +86,6 @@ lfs-race-engineer = "lfs_telemetry.studio.__main__:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 # Work in progress that no menu or command reaches: not installed.
-exclude = ["lfs_telemetry.experimental*"]
 
 # Run-time data inside the package (see lfs_telemetry/app_paths.py): a wheel
 # installed with pip has the track tables, pictures and manual.
@@ -178,8 +177,6 @@ warn_return_any = true
 [tool.coverage.run]
 source = ["lfs_telemetry"]
 branch = false
-# Not shipped and not reachable from the application (RED-02).
-omit = ["*/lfs_telemetry/experimental/*"]
 
 [tool.coverage.report]
 # CI measures 92.8 % on Linux and on Windows (56.2 % when coverage joined

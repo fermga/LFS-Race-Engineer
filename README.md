@@ -26,7 +26,7 @@ application it is under *Help → User manual…* (Shift+F1).
   UDP 30000   UDP 30001   TCP 29999
       └──────────┼───────────┘
                  ▼
-     capture (lfs-telemetry capture, or the Capture tab)
+     capture (lfs-telemetry capture, or the capture bar)
         │                         │
         ▼                         ▼
   session CSV + one CSV      live.json, ten times a second
@@ -58,31 +58,34 @@ application it is under *Help → User manual…* (Shift+F1).
 
 ## What it does
 
-**Capture.** The *Capture* tab (or `lfs-telemetry capture`) listens to
+**Capture.** The capture bar of Studio (or `lfs-telemetry capture`) listens to
 OutSim and OutGauge over UDP and to InSim over TCP, joins them sample by
 sample and writes them to disk as they arrive: one file for the whole
 session and one per lap, cut at the finish line and timed with the lap
 time LFS reports. A capture that is killed keeps what it had written.
 
-**Studio.** The window has six tabs in the centre and five panels around
-them, which you can move, float or hide.
+**Studio.** Under the menus a bar starts and stops a capture with one
+button and shows, with a light, whether LFS is running, whether InSim is
+open and what LFS is doing (version, track, car and view). Below it the
+window has a row of tabs and five panels you can move, float or hide.
 
 | Tab | What it shows |
 | --- | --- |
-| Telemetry | Workbooks: pages of charts you arrange yourself. A workbook has worksheets, a worksheet a column of cards, and a card is a graph of up to eight channels, a bar chart or an XY scatter (the G-G diagram, for example). Seven templates are built in; your own workbooks are saved as files. With two or more laps a row shows the time gained or lost against the reference lap. |
+| Summary, Tyres, Handling balance, Brakes, Suspension, Engine | Compare corners against a reference lap and see where you gain or lose time. Each page shows the measurements, charts and track sections that answer one driving question. |
 | Dampers | A histogram of damper speed per wheel, with the share of time in low- and high-speed bump and rebound. A second lap is drawn over the first. |
 | Sectors | Sector times of the selected laps and the theoretical best (the sum of the best sectors). Sectors are the splits LFS reported, or three equal parts without them. |
 | Stint | Lap by lap: lap time, fuel, tyre temperature, peak wheel load, friction use, grip index and damper work, with a summary of the stint. |
-| Capture | Start and stop a capture, with a light for the connection to LFS, a lap counter and the capture's log. |
+| Workbook | Arrange your own charts. A workbook has worksheets, each with a column of cards. A card can show up to eight channels, a bar chart or an XY scatter plot such as the G-G diagram. Seven templates are built in. You can also save your own workbooks. With two or more laps a row shows the time gained or lost against the reference lap. |
 | Overlay | Fifteen small windows that stay on top of the game: radar, G-meter, delta to your best lap, speed delta, session info with standings, grip per wheel, gaps, gear, revs, speed, fuel, flags, pit limiter. The same windows can be mirrored into a VR headset through SteamVR. |
+| Observer | A web page for somebody who follows the session beside you, on a phone or another computer of your network: the classification with places gained and lost and the sectors of each car's last lap, every car on the map of the track, the flags, the fastest lap and how you are doing: gear, speed, revs and pedals as you drive, whether the cars next to you are coming closer, your laps and your fuel. It only shows; nothing is served until you ask for it. |
 
 | Panel | What it shows |
 | --- | --- |
 | Captures | The capture files of the workspace folder and its subfolders: session or lap, car, track, samples, lap time, length and size. Select one or several to load them. |
-| Channels | The channels of the active card, by group, with presets you can save. |
-| Track map | The selected laps over a picture of the track, the reference line, the line the LFS AI drives with that car, and a replay of the lap that moves the cursor of every chart. |
-| Elevation | Height along the lap and, with the SMX meshes of LFS, terrain, surface and banking. |
-| Race dashboard | The live data of the overlay in one panel: position, lap times, predicted lap, gaps, fuel and standings. |
+| Channels | The channels of the active card of the Workbook tab, by group, with presets you can save. On screen while that tab is. |
+| Track map | Replay the selected laps over a track picture and a reference line. The cursor moves on every chart as you follow a lap. Local track files can add road edges and a car-specific AI line. |
+| Elevation | Height along the lap, with corner numbers, sector lines and blind crests. An optional local mesh adds terrain, surface and banking. |
+| Capture log | What the capture says while it runs: connection, laps written, warnings. Hidden until you ask for it in the *View* menu. |
 
 Channels are documented in the application: *Help → Channel guide…* (F1)
 lists every channel with its unit and how to read it.
@@ -139,19 +142,16 @@ time.
 
 ## Set up LFS
 
-LFS sends no telemetry until it is told to. Three things are needed.
+Studio receives telemetry over the network. It does not read or write
+files in your LFS folder. For a first connection on one computer, open
+*Tools → Configure LFS…* in Studio. The window shows the lines to copy
+and the InSim command for the ports in *Tools → Capture settings…*.
 
-**1. OutSim and OutGauge in `cfg.txt`.** In Studio, *Tools → Configure
-LFS…* finds your LFS folder and writes the entries for you (button
-*Patch cfg.txt automatically*). LFS must be closed: it rewrites `cfg.txt`
-when it exits, so the dialog refuses to patch while LFS runs. The file as
-it was is kept as `cfg.txt.bak`. From a terminal the same is done by
-
-```powershell
-python -m lfs_telemetry.lfs_config "C:\LFS"
-```
-
-These are the entries, if you prefer to type them:
+**1. Set up OutSim and OutGauge once.** Close LFS before editing
+`cfg.txt`, because LFS rewrites the file on exit. Make a backup, then
+open the original in a text editor. In Studio, select *Copy cfg.txt lines*.
+Replace the existing OutSim and OutGauge entries without duplicating them
+and save the file. Studio uses the following defaults for a local connection.
 
 ```text
 OutSim Mode 2
@@ -176,18 +176,18 @@ LFS sends OutSim only while you see the car from the driver's view or
 from a custom view. From an outside view (press V in LFS to change it)
 nothing is recorded.
 
-**2. InSim, inside LFS.** InSim has no entry in `cfg.txt` (LFS shows a
-warning if you write one). Tick *Open InSim every time LFS starts* in the
-same dialog (or run `python -m lfs_telemetry.lfs_config
---insim-autostart "C:\LFS"`): it adds `/insim 29999` to LFS's start-up
-script, `data\script\autoexec.lfs`. Or type `/insim 29999` in the LFS
-chat (press T) each session, or start LFS with `LFS.exe /insim=29999`.
+**2. Enable InSim each time you start LFS.** In the same window, select
+*Copy InSim command*. In LFS press **T**, paste the command (`/insim 29999`
+by default) and press **Enter**. InSim has no entry in `cfg.txt`.
 
-**3. The same ports on both sides.** The defaults are OutSim 30000,
-OutGauge 30001 and InSim 29999. If you change them in the *Capture* tab,
-*Configure LFS…* writes the ones you chose.
+**3. Check the connection.** The light on the capture bar turns green.
+Start a capture and drive from the driver's view. To try the overlay
+without recording files, select *Overlay only (no CSV recording)* in
+*Capture settings…* first.
 
-Three things to know:
+If you change a port in *Capture settings…*, reopen *Configure LFS…*.
+Copy the updated lines into `cfg.txt` with LFS closed if a UDP port
+changed. Use the new command in LFS if the InSim port changed.
 
 - **LFS sends each stream to one port, and one program can listen on
   it.** To use another program that wants OutSim or OutGauge at the same
@@ -197,12 +197,15 @@ Three things to know:
   program listens on. For example, with `OutSim Port 30002` in `cfg.txt`:
   `lfs-telemetry capture --outsim-port 30002 --forward-outsim 30000 ...`.
   The option can be repeated, and `--forward-outgauge` does the same for
-  OutGauge. The copies go out while the capture runs.
-- **The capture listens on this computer only.** It receives on
+  OutGauge. The copies go out while the capture runs. In Studio it is a
+  box to tick: *Capture settings… → Share with other programs*, with
+  Crew Chief and SimHub by name.
+- **By default the capture listens on this computer only.** It receives on
   `127.0.0.1`, which is where the entries above send. If LFS runs on
-  another machine, give its address as the InSim host and the capture
-  listens on every interface; on the command line `--bind-host` chooses
-  the address.
+  another machine, set `OutSim IP` and `OutGauge IP` there to the
+  address of the capture computer. Set *InSim host* in Studio to the
+  address of the LFS computer. The capture then listens on every
+  interface. On the command line `--bind-host` chooses the address.
 - **Without `OutSim Opts 1ff`** LFS sends its basic 64-byte packet:
   position, velocity, acceleration and attitude only. A capture made
   that way has no per-wheel channels, no driver inputs from OutSim, no
@@ -228,8 +231,8 @@ lfs-telemetry reslice captures\stint.csv --out-dir captures\laps
 # Measure the mass and weight distribution of the car you are sitting in
 lfs-telemetry calibrate
 
-# Convert a lap exported by LFS (a RAF file) into a capture
-lfs-telemetry raf-import C:\LFS\data\raf\mylap.raf --out-dir captures\raf
+# Convert a RAF file copied from LFS to your exports folder
+lfs-telemetry raf-import exports\mylap.raf --out-dir captures\raf
 ```
 
 The tables below are written from the program's own `--help`
@@ -265,8 +268,8 @@ OutSim and carry no official lap time.
 | `--include-out-lap` | off | with --per-lap, also write the pieces that are not complete laps: the run from the start of the capture to the first finish crossing (_lap00.csv) and the lap cut short when the capture stops. Implies --wait-on-track; cannot be combined with --warmup-laps or --trim-out-lap. |
 | `--wait-on-track` | off | keep retrying the InSim TCP connection until LFS is up, and discard incoming samples until the car actually starts moving (>3 m/s) so the recording is aligned with race start / pit exit. Implied by --include-out-lap. |
 | `--debug-insim` | off | log every InSim packet (state, lap, npl, mci...) to stderr and emit a heartbeat with current RaceContext every 5 s. |
-| `--stop-file PATH` | — | path to a sentinel file, watched from the start of the command; when it appears, capture stops cleanly (used by the Studio Capture tab to stop the child process when the parent has no console). |
-| `--status-events` | off | write one line of JSON per status event (connected, armed, lap written, stopped...) to standard output, for a program that supervises the capture (the Studio Capture tab). The text on standard error stays as it is. |
+| `--stop-file PATH` | — | path to a sentinel file, watched from the start of the command; when it appears, capture stops cleanly (used by the capture bar of Studio to stop the child process when the parent has no console). |
+| `--status-events` | off | write one line of JSON per status event (connected, armed, lap written, stopped...) to standard output, for a program that supervises the capture (the capture bar of Studio). The text on standard error stays as it is. |
 | `--live-file PATH` | — | path of a JSON snapshot rewritten ten times a second, from the start of the command to its end, with the race state (position, lap times, delta to the best lap, fuel, traffic, radar). Read by the Studio Live tab and race dashboard. |
 | `--no-csv` | off | overlay-only mode: keep the live snapshot updated (requires --live-file) and write no CSV at all. Cannot be combined with the options about files (--per-lap, --no-aggregate, --include-out-lap, --trim-out-lap, --warmup-laps). |
 <!-- END options:capture -->
@@ -359,16 +362,24 @@ live data of the overlay.
 `%LOCALAPPDATA%\LFS Race Engineer`:
 
 ```text
-settings.ini          window layout, LFS folder, language, overlay options, last workspace
+settings.ini          window layout, language, capture ports, overlay options, last workspace
 cache\                lap cache and the index of the captures list (safe to delete)
 workbooks\            the workbooks you saved (*.json)
 cars.json             your car data and calibrations
-car_info\             optional: CAR_info.bin files exported by LFS on another computer
+car_info\             optional: copies of CAR_info.bin files exported by LFS
 track_overlays.json   where you placed a track picture (Calibrate map…)
 racing_lines\         optional: your own <TRACK>_racing.csv
 tracks\               optional: your own track picture, <ENV>.png, .jpg, .tif or .webp
+smx\                  optional: copies of <TRACK>.pth paths and .smx meshes
+knw\                  optional: copies of <TRACK>_<CAR>.knw files
 logs\studio.log       what happened, and the traceback of any unexpected error
 ```
+
+Studio looks only in your data folder for optional track layers. For
+example, copy `BL1.pth` into `smx` for the Blackwood GP road edges. To
+add the AI line for the XFG, also put `BL1_XFG.knw` in `knw`. A terrain
+mesh in `smx` is optional. The supplied reference line and the height
+profile work without any of these files.
 
 On Linux the folder is `~/.local/share/lfs-race-engineer` and on macOS
 `~/Library/Application Support/LFS Race Engineer`. Two environment
@@ -433,13 +444,12 @@ has; everything else keeps coming from the one before it.
    published on lfs.net/cars plus the 70 kg driver (no fuel) and the
    driven wheels are the published ones; geometry, weight distribution
    and grip are estimates.
-2. **`CAR_info.bin` exported by LFS**: in the LFS garage press **O** and
-   LFS writes the real data of the car as it is set up. The application
-   reads it from the `data` folder of your LFS install (the one set in
-   *Tools → Configure LFS…* or, failing that, the one it finds on the
-   machine); you can also put exports in `car_info\` inside the data
-   folder. It replaces mass, wheelbase, track widths, centre-of-gravity
-   height, weight distribution and driven wheels.
+2. **Car data exported by LFS.** Press **O** in the LFS garage, then
+   copy the resulting `CAR_info.bin` from the game's `data` folder to
+   `%LOCALAPPDATA%\LFS Race Engineer\car_info`. Create the destination
+   folder if needed and keep the original file name. Studio uses that
+   copy for mass, wheelbase, track widths, centre-of-gravity height,
+   weight distribution and driven wheels.
 3. **Your `cars.json`**: the one file you edit, in the data folder
    (`%LOCALAPPDATA%\LFS Race Engineer\cars.json`). Write only the values
    you want to impose, per car. The package carries a commented example
@@ -477,9 +487,9 @@ has; everything else keeps coming from the one before it.
 Cars are matched by their exact id as LFS reports it (`XFG`, or the six
 characters of a mod; upper or lower case does not matter). A car no
 source knows gets the values of a generic single-seater until you add it
-to `cars.json`, export its `CAR_info.bin` or calibrate it. Capture, charts
-and lap comparison do not depend on these numbers; only the channels
-computed from them do.
+to `cars.json`, copy its export into `car_info` or calibrate it.
+Capture, charts and lap comparison work independently of these numbers.
+Only channels computed from them depend on them.
 
 `lfs-telemetry calibrate --show` lists every car of your `cars.json` with
 each value in use and where it comes from (`stock`, `car_info`, `user`,
@@ -497,11 +507,12 @@ new values.
 LFS can write one lap of a replay, yours or another driver's, to a Replay
 Analyser File. Watch the replay in LFS and, during the lap before the one
 you want, press Esc and choose "Output lap data": LFS writes the next
-lap, finish line to finish line, to `data\raf\<name>.raf`.
+lap, finish line to finish line, to `data\raf\<name>.raf`. Copy the file
+to a folder outside the game before importing it.
 
-*File → Import RAF…* in Studio, or `lfs-telemetry raf-import`, turns it
-into one lap CSV, at 100 samples per second and with the conventions of a
-captured lap, so both can be compared channel by channel. Studio writes
+Select the copy in *File → Import RAF…* in Studio, or pass its path to
+`lfs-telemetry raf-import`. Both produce a CSV at 100 samples per second
+with the same conventions as a captured lap. Studio writes
 it to `<workspace>\<name>_raf_laps\` and shows a progress window with a
 Cancel button; the command line writes next to the `.raf` unless
 `--out-dir` says otherwise.
@@ -554,18 +565,18 @@ src/lfs_telemetry/
     track/        LFS track files (.pth, .knw, .smx, .pin), track tables, reference line
   studio/         the desktop application (PySide6 and pyqtgraph)
     widgets/      tabs, panels, dialogs and the overlay modules
-    charts/       the charts of the Telemetry tab
+    charts/       the charts of the question pages and of the Workbook tab
     models/       the captures table, the channel tree, the lap loader
     vr/           the SteamVR mirror of the overlay
-  app/            what Studio and the capture share: the capture process, the loaded laps
+  app/            what Studio and the capture share: the capture process, the loaded laps,
+                  the server and the page of the observer
   data/           what the program needs at run time (installed with the package)
     racing_lines/ one table per track configuration, and the manifest of how they were made
     tracks/       one picture per LFS environment
     config/       where the pictures lie on the map, and an example cars.json
     docs/         the user manual in English and Spanish
-  experimental/   work that no menu or command reaches yet; not installed
-  lfs_config.py   writes the OutSim and OutGauge entries of LFS's cfg.txt
-  lfs_paths.py    finds the LFS folder; the application's settings
+  lfs_config.py   OutSim and OutGauge entries for manual connection
+  lfs_paths.py    the application's settings
   user_dirs.py    the per-user folders
   app_paths.py    the program's own data
 tests/            the test-suite (runs without a display and without LFS)
@@ -590,13 +601,12 @@ from the root of the repository, for example
 | `scripts/convert_track_images.py` | pictures Qt can read (TIFF, PNG, JPEG) | the same pictures as WebP, by default into the package's `data/tracks` |
 | `scripts/live_inspect.py` | OutSim and OutGauge from a running LFS, InSim with `--insim` | a text screen of what arrives, four times a second |
 | `scripts/motec_view.py` | one lap CSV | three figures (traces, G-G diagram, map) in windows, or as PNG with `--output` |
-| `scripts/patch_lfs_cfg.py` | `cfg.txt` of the LFS folder given, or of the one it finds | the OutSim and OutGauge entries in that `cfg.txt`, keeping a `.bak` |
 | `scripts/pyi_hooks/hook-pyqtgraph.py` | nothing: PyInstaller loads it during the build | the list of pyqtgraph modules to package |
-| `scripts/racing_line_view.py` | the `.pth` and `.knw` files of an LFS install | the track tables `<TRACK>_racing.csv`, their summary and manifest, and a PNG per track unless `--no-png` |
+| `scripts/racing_line_view.py` | copies of `.pth` and `.knw` track files | the track tables `<TRACK>_racing.csv`, their summary and manifest, and a PNG per track unless `--no-png` |
 | `scripts/sniff_udp.py` | the two UDP ports, with nothing from the package | a count of the datagrams received and their sizes, once a second |
 | `scripts/test_installer.ps1` | a setup program, and optionally the one of the previous release | nothing: it installs, runs the installed program, updates and uninstalls on a throw-away machine, and fails if any step does |
 | `scripts/third_party_notices.py` | the licences of the libraries in the build environment | `THIRD_PARTY_NOTICES.txt`, at the path given |
-| `scripts/track_view.py` | the `.pth` files of an LFS install | per track, an overview PNG and a per-node CSV in `tracks/` |
+| `scripts/track_view.py` | copies of `.pth` track files | per track, an overview PNG and a per-node CSV in `tracks/` |
 | `scripts/wheel_view.py` | one lap CSV | three per-wheel figures (tyres, friction use, balance) in windows, or as PNG with `--output` |
 | `tools/full_lap_plots.py` | one lap CSV | nine PNG plots in the folder given |
 | `tools/full_lap_report.py` | one lap CSV | a Markdown report and a JSON file with the range of every channel |

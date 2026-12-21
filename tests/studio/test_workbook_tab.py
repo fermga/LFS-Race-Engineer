@@ -14,9 +14,10 @@ pytest.importorskip("pyqtgraph")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from lfs_telemetry.studio.app import create_app
-from lfs_telemetry.studio.i18n import _ES, tr
+from lfs_telemetry.studio.i18n import _ES, channel_label, tr
 from lfs_telemetry.studio.models import LapLoader
 from lfs_telemetry.studio.signals import SignalBus
+from lfs_telemetry.studio.widgets._format import format_lap_time_s
 from lfs_telemetry.studio.widgets.workbook_tab import (
     WorkbookTab,
     _ComponentCard,
@@ -1063,14 +1064,52 @@ def test_export_png_writes_an_image_of_the_active_card(shown_tab, tmp_path, qapp
 
     image = QImage(str(target))
     assert not image.isNull()
-    assert (image.width(), image.height()) == (card.width(), card.height())
-    colours = {image.pixel(x, y) for x in range(0, image.width(), 7) for y in range(40, 200, 5)}
+    # The plots of the card (not its buttons) under a heading.
+    body = card._body
+    assert image.width() >= body.width() and image.height() > body.height() + 60
+    colours = {
+        image.pixel(x, y)
+        for x in range(0, image.width(), 7)
+        for y in range(image.height() - body.height(), image.height() - 20, 5)
+    }
     assert len(colours) > 3, "the plot is in the picture, not a blank rectangle"
+    # What the heading says is also in the file, for a program that reads it.
+    told = image.text("Description")
+    assert card.component.title in told
+    assert "a" in told.splitlines()[-3] and tr("reference lap") in told
+    lap_time = format_lap_time_s(_laps[0].facts.lap_time_s)
+    assert tr("lap time {time}").format(time=lap_time) in told
+    assert tr("X axis: distance on the lap in metres, 0 at the finish line") in told
+
+
+def test_export_png_of_the_whole_worksheet_has_the_delta_and_every_card(shown_tab, tmp_path, qapp):
+    from PySide6.QtGui import QImage
+
+    tab, _bus, _loader, _laps = shown_tab
+    qapp.processEvents()
+    one, whole = tmp_path / "card.png", tmp_path / "sheet.png"
+    assert tab.export_active_card_png(one) and tab.export_worksheet_png(whole)
+
+    cards = tab._worksheet_widgets[0][1]
+    bodies = sum(card._body.height() for card in cards)
+    image = QImage(str(whole))
+    assert image.height() > bodies + tab._delta_chart.height(), "the delta strip and all cards"
+    assert image.height() > QImage(str(one)).height()
+    told = image.text("Description")
+    assert tab._ws_tabs.tabText(0) in told.splitlines()[0]
+
+
+def _read_export(path):
+    """An exported CSV: ``(the lines of its heading, the table)``."""
+    import pandas as pd
+
+    text = Path(path).read_text(encoding="utf-8")
+    heading = [line[2:] for line in text.splitlines() if line.startswith("#")]
+    return heading, pd.read_csv(path, comment="#")
 
 
 def test_export_csv_writes_every_visible_sample_of_a_graph(shown_tab, tmp_path):
     import numpy as np
-    import pandas as pd
 
     tab, _bus, _loader, laps = shown_tab
     card = tab._active_card
@@ -1080,22 +1119,77 @@ def test_export_csv_writes_every_visible_sample_of_a_graph(shown_tab, tmp_path):
 
     rows = tab.export_active_card_csv(target)
 
-    frame = pd.read_csv(target)
+    heading, frame = _read_export(target)
     assert rows == len(frame) > 100
-    assert list(frame.columns) == ["lap", "distance_m", "throttle", "brake"]
-    assert list(frame["lap"].unique()) == ["a", "b"]
+    lap_col, x_col = tr("lap"), tr("Distance [m]")
+    throttle, brake = (f"{channel_label(c)} [%]" for c in ("throttle", "brake"))
+    assert list(frame.columns) == [lap_col, x_col, throttle, brake], "names and units, no ids"
+    assert list(frame[lap_col].unique()) == ["a", "b"]
     for name, lap in zip(("a", "b"), laps, strict=True):
         distance = lap.raw["current_lap_dist_m"].to_numpy()
         inside = (distance >= 1000.0) & (distance <= 1500.0)
-        part = frame[frame["lap"] == name]
+        part = frame[frame[lap_col] == name]
         assert len(part) == inside.sum()
-        np.testing.assert_allclose(part["distance_m"], distance[inside])
-        np.testing.assert_allclose(part["brake"], lap.enriched["brake"].to_numpy()[inside])
+        np.testing.assert_allclose(part[x_col], distance[inside], atol=5e-4)
+        # Per cent, to a tenth: the capture stores a fraction of 1.
+        stored = lap.enriched["brake"].to_numpy()[inside]
+        np.testing.assert_allclose(part[brake], np.round(stored * 100.0, 1), atol=1e-9)
+
+    # The heading says what the table is, lap by lap and column by column.
+    assert heading[0].startswith("LFS Race Engineer")
+    assert tr("Title: {title}").format(title=card.component.title) in heading
+    told = "\n".join(heading)
+    assert tr("from {lo} to {hi} {unit}").format(lo="1000", hi="1500", unit="m") in told
+    assert f"  a · {tr('reference lap')}" in told and "  b · " in told
+    column_lines = [line for line in heading if line.startswith(f"  {brake} = ")]
+    assert len(column_lines) == 1
+    assert (
+        tr("(capture column: {column}, stored in {unit})").format(column="brake", unit="0..1")
+        in column_lines[0]
+    )
+    assert "(0..1)" not in column_lines[0].split("(")[0], "no range in the stored unit"
+
+
+def test_export_compact_csv_is_one_row_every_five_metres_with_the_delta(shown_tab, tmp_path):
+    import numpy as np
+
+    tab, _bus, _loader, laps = shown_tab
+    card = tab._active_card
+    assert card.component.channels == ["throttle", "brake"]
+    target = tmp_path / "compact.csv"
+
+    rows = tab.export_compact_csv(target, whole_worksheet=False)
+
+    heading, frame = _read_export(target)
+    lap_col, x_col = tr("lap"), tr("Distance [m]")
+    assert rows == len(frame)
+    assert list(frame.columns)[:4] == [lap_col, x_col, tr("Lap clock [s]"), tr("Δt vs ref [s]")]
+    for name in ("a", "b"):
+        part = frame[frame[lap_col] == name]
+        np.testing.assert_allclose(np.diff(part[x_col]), 5.0)
+        assert len(part) == 601, "3000 m in steps of 5 m"
+    reference = frame[frame[lap_col] == "a"]
+    assert (reference[tr("Δt vs ref [s]")] == 0.0).all()
+    # The mean of the samples of the step, in per cent.
+    throttle = f"{channel_label('throttle')} [%]"
+    position = laps[0].raw["current_lap_dist_m"].to_numpy()
+    step = (position >= 100.0) & (position < 105.0)
+    wanted = round(float(laps[0].enriched["throttle"].to_numpy()[step].mean()) * 100.0, 1)
+    got = float(reference[reference[x_col] == 100.0][throttle].iloc[0])
+    assert got == pytest.approx(wanted)
+    assert any(line.startswith(tr("Content: {content}").format(content="")) for line in heading)
+
+    # The whole worksheet: the channels of every graph on it, once each.
+    assert tab.export_compact_csv(tmp_path / "sheet.csv", whole_worksheet=True) == rows
+    _heading, sheet = _read_export(tmp_path / "sheet.csv")
+    wanted_columns = {
+        channel_label(ch) for c in tab._worksheet_widgets[0][1] for ch in c.component.channels
+    }
+    assert {column.split(" [")[0] for column in sheet.columns[4:]} == wanted_columns
 
 
 def test_export_csv_of_a_bar_and_of_an_xy_card(shown_tab, tmp_path):
     import numpy as np
-    import pandas as pd
 
     tab, _bus, _loader, laps = shown_tab
     bar = next(c for c in all_cards(tab) if c.component.type == "bar")
@@ -1103,16 +1197,30 @@ def test_export_csv_of_a_bar_and_of_an_xy_card(shown_tab, tmp_path):
 
     tab._set_active_card(bar)
     assert tab.export_active_card_csv(tmp_path / "bar.csv") == 2
-    means = pd.read_csv(tmp_path / "bar.csv")
-    assert list(means.columns) == ["lap", *bar.component.channels]
-    assert list(means["lap"]) == ["a", "b"]
+    heading, means = _read_export(tmp_path / "bar.csv")
     first = bar.component.channels[0]
-    np.testing.assert_allclose(means[first], [lap.enriched[first].mean() for lap in laps])
+    assert list(means.columns) == [
+        tr("lap"),
+        *[f"{channel_label(ch)} [°C]" for ch in bar.component.channels],
+    ]
+    assert list(means[tr("lap")]) == ["a", "b"]
+    np.testing.assert_allclose(
+        means[f"{channel_label(first)} [°C]"],
+        [round(float(lap.enriched[first].mean()), 1) for lap in laps],
+    )
+    content = tr("the mean of each channel over the lap, one row per lap")
+    assert tr("Content: {content}").format(content=content) in heading
+    x_axis = tr("X axis: distance on the lap in metres, 0 at the finish line")
+    assert not any(line.startswith(x_axis) for line in heading), "bars have no x-axis of the lap"
 
     tab._set_active_card(xy)
     assert tab.export_active_card_csv(tmp_path / "xy.csv") == 1200
-    points = pd.read_csv(tmp_path / "xy.csv")
-    assert list(points.columns) == ["lap", "accel_lat_mps2", "accel_long_mps2"]
+    _heading, points = _read_export(tmp_path / "xy.csv")
+    assert list(points.columns) == [
+        tr("lap"),
+        f"{channel_label('accel_lat_mps2')} [g]",
+        f"{channel_label('accel_long_mps2')} [g]",
+    ]
 
 
 def test_the_export_buttons_ask_for_a_file_and_complete_its_name(shown_tab, tmp_path, monkeypatch):
@@ -1361,9 +1469,10 @@ def test_mej12_strings_have_spanish_entries():
         "Double-clicking a graph does it for that graph.",
         "Export PNG\u2026",
         "Export CSV\u2026",
-        "Save an image of the active component.",
-        "Save the data the active component shows as CSV: for a graph, "
-        "every sample of the visible range.",
+        "Save a picture of the active component, with a heading that says what it shows: "
+        "car, track, laps and their times.",
+        "Save the data the active component shows as a table that describes itself: laps, "
+        "units and the meaning of every column. For a graph, every sample of the visible range.",
         "Export",
         "Select a component to export first.",
         "Nothing to export: load a lap and give the component channels first.",
@@ -1379,3 +1488,92 @@ def test_mej12_strings_have_spanish_entries():
         "shown here for each lap.",
     ):
         assert text in _ES, text
+
+
+# ---------------------------------------------------------------------------
+# The delta to the reference lap is shown once
+# ---------------------------------------------------------------------------
+
+
+def test_the_delta_is_one_strip_above_the_worksheets_not_a_row_of_every_card(shown_tab, qapp):
+    tab, bus, loader, laps = shown_tab
+    qapp.processEvents()
+
+    strip = tab._delta_chart
+    assert tab._delta_strip.isVisible()
+    assert strip._delta_row is not None and sorted(strip._delta_row.items) == [(1, "__delta__")]
+    charts = [card.chart() for card in all_cards(tab) if card.chart() is not None]
+    assert charts and all(chart._delta_row is None for chart in charts)
+
+    # One lap: nothing to compare, no strip.
+    deliver_laps(bus, loader, laps[:1])
+    assert not tab._delta_strip.isVisible()
+
+    # Two laps by time: no delta against time either.
+    deliver_laps(bus, loader, laps)
+    assert tab._delta_strip.isVisible()
+    tab._axis_combo.setCurrentIndex(tab._axis_combo.findData("time"))
+    assert not tab._delta_strip.isVisible()
+
+
+def test_the_delta_strip_follows_the_zoom_and_the_cursor_of_the_worksheet(shown_tab, qapp):
+    tab, bus, _loader, _laps = shown_tab
+    qapp.processEvents()
+    strip = tab._delta_chart
+    first, second = (c.chart() for c in tab._worksheet_widgets[0][1][:2])
+
+    _user_zoom(second, 500.0, 900.0)
+    assert strip.x_range() == pytest.approx((500.0, 900.0))
+
+    # And the other way round: zooming the strip moves the worksheet.
+    _user_zoom(strip, 1000.0, 1400.0)
+    assert first.x_range() == pytest.approx((1000.0, 1400.0))
+    assert second.x_range() == pytest.approx((1000.0, 1400.0))
+
+    tab._reset_zoom_btn.click()
+    assert strip.x_is_auto() and first.x_is_auto()
+
+    bus.cursor_moved.emit(1234.0)
+    assert strip._delta_row.cursor.isVisible()
+    assert strip._delta_row.cursor.value() == pytest.approx(1234.0)
+    bus.cursor_left.emit()
+    assert not strip._delta_row.cursor.isVisible()
+
+
+def test_the_delta_strip_takes_the_zoom_of_the_worksheet_that_comes_on_screen(shown_tab, qapp):
+    tab, _bus, _loader, _laps = shown_tab
+    qapp.processEvents()
+    strip = tab._delta_chart
+    _user_zoom(tab._worksheet_widgets[0][1][0].chart(), 500.0, 900.0)
+    assert strip.x_range() == pytest.approx((500.0, 900.0))
+
+    tab._ws_tabs.setCurrentIndex(1)  # a worksheet nobody has zoomed
+
+    assert strip.x_is_auto()
+
+    tab._ws_tabs.setCurrentIndex(0)
+    assert strip.x_range() == pytest.approx((500.0, 900.0))
+
+
+def test_the_plot_of_the_delta_strip_is_as_wide_as_those_of_the_cards(shown_tab, qapp):
+    from PySide6.QtCore import QPoint
+
+    tab, _bus, _loader, _laps = shown_tab
+    for _ in range(4):
+        qapp.processEvents()
+    strip = tab._delta_chart
+    card_chart = tab._worksheet_widgets[0][1][0].chart()
+
+    def span(chart) -> tuple[int, int]:
+        left = chart.mapTo(tab, QPoint(0, 0)).x()
+        return left, left + chart.width()
+
+    assert span(strip) == span(card_chart), "one crosshair is one straight line"
+
+
+def test_a_card_header_names_its_channels_as_the_channel_list_does(shown_tab):
+    tab, _bus, _loader, _laps = shown_tab
+    card = next(c for c in all_cards(tab) if c.component.channels == ["throttle", "brake"])
+
+    assert card._channels_lbl.text() == f"{channel_label('throttle')}, {channel_label('brake')}"
+    assert card._channels_lbl.toolTip() == "throttle, brake", "the column names, on demand"

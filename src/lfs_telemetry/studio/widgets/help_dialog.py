@@ -35,7 +35,7 @@ from PySide6.QtWidgets import (
 
 from ...lfs_config import manual_instructions
 from ...telemetry.channels import ChannelInfo, channel_info, channels_by_group, group_help
-from ...telemetry.constants import WHEEL_ORDER_CANON
+from ...telemetry.constants import INSIM_DEFAULT_PORT, WHEEL_ORDER_CANON
 from ...telemetry.damper_histogram import DEFAULT_LOW_SPEED_MPS
 from ..i18n import LANG_SPANISH, channel_group, current_language, tr
 
@@ -118,9 +118,10 @@ _APP_GUIDE = """
       under-damped.</li>
   <li><b>Stint tab</b>: one point per selected lap: lap times, fuel,
       tyre temperatures, loads, friction use, grip and damper work.</li>
-  <li><b>Capture tab</b>: starts and stops the recording (UDP for
-      OutSim/OutGauge, TCP for InSim) and writes one CSV per lap into
-      your workspace.</li>
+  <li><b>Capture bar</b> (under the menus, always on show): its button
+      starts and stops the recording (UDP for OutSim/OutGauge, TCP for
+      InSim), which writes one CSV per lap into your workspace, and its
+      light tells whether LFS is running and connected.</li>
   <li><b>Overlay tab</b>: enables individual overlay windows (delta
       bar, radar, g-meter, gear, RPM, speed, fuel, gaps, flags). Each
       one is a frameless, always-on-top window you can drag and resize
@@ -162,9 +163,10 @@ _APP_GUIDE_ES = """
   <li><b>Pestaña Stint</b>: un punto por vuelta seleccionada: tiempos,
       combustible, temperaturas de neumáticos, cargas, uso de fricción,
       agarre y trabajo de amortiguadores.</li>
-  <li><b>Pestaña Captura</b>: inicia y detiene la grabación (UDP para
-      OutSim/OutGauge, TCP para InSim) y escribe un CSV por vuelta en el
-      espacio de trabajo.</li>
+  <li><b>Barra de captura</b> (bajo los menús, siempre visible): su
+      botón inicia y detiene la grabación (UDP para OutSim/OutGauge, TCP
+      para InSim), que escribe un CSV por vuelta en el espacio de
+      trabajo, y su luz indica si LFS está abierto y conectado.</li>
   <li><b>Pestaña Overlay</b>: activa los módulos del overlay uno a uno
       (barra de delta, radar, medidor de g, marcha, RPM, velocidad,
       combustible, diferencias, banderas). Cada uno es una ventana sin
@@ -192,12 +194,13 @@ _DATA_SOURCES = """
   <li><b>InSim</b> — session events (lap and split times, pit stops,
       race control).</li>
 </ul>
-<p>OutSim and OutGauge are switched on in <code>cfg.txt</code>
-(Tools → Configure LFS… writes these lines for you):</p>
+<p>Open Tools → Configure LFS… to copy the settings for your current ports.
+With LFS closed, back up <code>cfg.txt</code> and replace the OutSim and
+OutGauge lines. The example below uses the default ports.</p>
 <pre>{cfg_snippet}</pre>
-<p>InSim has no entry in <code>cfg.txt</code>: it is started inside LFS
-with <code>/insim 29999</code> (or <code>LFS.exe /insim=29999</code>),
-using the port set in the Capture tab.</p>
+<p>Each time you start LFS, press T and enter <code>/insim {insim_port}</code>
+in the chat. If you changed the InSim port in Tools → Capture settings…,
+copy the updated command from Tools → Configure LFS…</p>
 """
 
 _DATA_SOURCES_ES = """
@@ -216,12 +219,13 @@ _DATA_SOURCES_ES = """
   <li><b>InSim</b> — eventos de sesión (tiempos de vuelta y parciales,
       paradas en boxes, dirección de carrera).</li>
 </ul>
-<p>OutSim y OutGauge se activan en <code>cfg.txt</code>
-(Herramientas → Configurar LFS… escribe estas líneas):</p>
+<p>En Herramientas → Configurar LFS… puedes copiar los ajustes de los puertos
+que usas. Con LFS cerrado, haz una copia de <code>cfg.txt</code> y sustituye
+las líneas de OutSim y OutGauge. Este ejemplo usa los puertos predeterminados.</p>
 <pre>{cfg_snippet}</pre>
-<p>InSim no tiene entrada en <code>cfg.txt</code>: se activa dentro de
-LFS con <code>/insim 29999</code> (o <code>LFS.exe /insim=29999</code>),
-con el puerto indicado en la pestaña Captura.</p>
+<p>Cada vez que abras LFS, pulsa T y escribe <code>/insim {insim_port}</code>
+en el chat. Si has cambiado el puerto de InSim en Herramientas → Ajustes de
+captura…, copia el nuevo comando de Herramientas → Configurar LFS…</p>
 """
 
 
@@ -326,7 +330,7 @@ def build_help_html(language: str | None = None) -> str:
         "<h2>{h}</h2>".format(h=tr("Key channels and how to read them")),
         _key_channels_html(lang),
         (_DATA_SOURCES_ES if is_es else _DATA_SOURCES).format(
-            cfg_snippet=_esc(manual_instructions())
+            cfg_snippet=_esc(manual_instructions()), insim_port=INSIM_DEFAULT_PORT
         ),
         "<h2>{h}</h2>".format(h=tr("Channels by group")),
     ]

@@ -3,10 +3,8 @@
 from __future__ import annotations
 
 import numpy as np
-import pandas as pd
 import pytest
 
-from lfs_telemetry.experimental.track_enrich import assign_segment
 from lfs_telemetry.telemetry.track.pth import TrackProfile, compute_profile, parse_pth_bytes
 from lfs_telemetry.telemetry.track.racing_line import compute_geometric_line, corridor_bounds
 from lfs_telemetry.telemetry.track.segments import TrackSegment, segment_labels, segment_track
@@ -237,12 +235,12 @@ def test_segment_labels_cover_both_ends_of_the_lap():
     assert kinds[20] == "straight" and kinds[10] == "left" and kinds[30] == "right"
 
 
-def test_assign_segment_handles_wrapping_segments_and_unknown_nodes():
-    _, segments = _closed_example()
-    df = pd.DataFrame({"track_node": [0, 5, 6, 45, 38, 37, -1]})
-    out = assign_segment(df, segments)
-    assert out["segment_id"].tolist() == [0, 0, 1, 0, 0, 3, -1]
-    assert out["segment_kind"].tolist() == [
+def test_segment_labels_handle_wrapping_segments_and_an_unassigned_node():
+    prof, segments = _closed_example()
+    ids, kinds = segment_labels(segments, prof.s.size + 1)
+    sample = [0, 5, 6, 45, 38, 37, prof.s.size]
+    assert ids[sample].tolist() == [0, 0, 1, 0, 0, 3, -1]
+    assert kinds[sample].tolist() == [
         "straight",
         "straight",
         "left",

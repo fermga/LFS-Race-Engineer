@@ -32,23 +32,26 @@ from PySide6.QtWidgets import (
 from ...app.capture_runner import CaptureRunner
 from ..i18n import tr, tr_noop
 from ..signals import SignalBus
-from ..theme import MUTED_COLOR, TEXT_COLOR
+from ..theme import MUTED_COLOR, OVERLAY_BAD, OVERLAY_CAUTION, OVERLAY_GOOD, TEXT_COLOR
 from ._format import (
     LEVEL_CRITICAL,
     LEVEL_LOW,
     NO_VALUE,
+    delta_gain,
     format_clock_ms,
+    format_delta_ms,
     format_fuel_laps,
     format_fuel_margin,
     format_fuel_pct,
     format_gap_meters,
+    format_gap_seconds,
     format_gear,
     format_lap_number,
     format_position,
-    format_signed_delta_ms,
     format_speed_kmh,
     fuel_laps_level,
     fuel_pct_level,
+    with_unit,
 )
 from .live_data_source import (
     LiveDataSource,
@@ -57,9 +60,11 @@ from .live_data_source import (
     snapshot_observed_lap,
 )
 
-_GOOD = "#7ed957"
-_WARN = "#ffe066"
-_BAD = "#ff5d6c"
+# The colours of the overlay, which shows the same data: green for good,
+# yellow for caution, red for bad, in both.
+_GOOD = OVERLAY_GOOD.name()
+_WARN = OVERLAY_CAUTION.name()
+_BAD = OVERLAY_BAD.name()
 _NEUTRAL = TEXT_COLOR
 
 
@@ -78,25 +83,32 @@ def _fmt_lap_ms(ms: int | None) -> str:
 
 
 def _fmt_delta_ms(ms: int | None) -> tuple[str, str]:
-    if ms is None:
-        return format_signed_delta_ms(None), _NEUTRAL
-    colour = _GOOD if ms < 0 else (_BAD if ms > 0 else _NEUTRAL)
-    return format_signed_delta_ms(ms), colour
+    """The delta to the best lap as the overlay shows it, and its colour."""
+    gain = delta_gain(ms)
+    colour = _NEUTRAL if gain is None else (_GOOD if gain else _BAD)
+    return format_delta_ms(ms), colour
 
 
-def _fmt_gap_m(m: float | None) -> str:
-    return format_gap_meters(m, fallback=NO_VALUE)
+def _fmt_gap(seconds: object, metres: float | None) -> str:
+    """A gap as the overlay shows it: the seconds, and the metres after them."""
+    time = with_unit(format_gap_seconds(seconds), "s")
+    distance = format_gap_meters(metres)
+    if time == NO_VALUE:
+        return distance
+    return time if distance == NO_VALUE else f"{time} \u00b7 {distance}"
 
 
 def _level_colour(level: str | None) -> str:
-    """Dashboard colour of a ``_format`` fuel level."""
-    if level is None:
-        return _NEUTRAL
+    """Dashboard colour of a ``_format`` fuel level: as in the overlay.
+
+    Yellow when it is low and red when it is critical; a level that is
+    fine is not news, and has no colour.
+    """
     if level == LEVEL_CRITICAL:
         return _BAD
     if level == LEVEL_LOW:
         return _WARN
-    return _GOOD
+    return _NEUTRAL
 
 
 class _BigValue(QFrame):
@@ -492,17 +504,21 @@ class RaceDashboardDock(QWidget):
         self._w_delta.set_value(delta_txt, delta_col)
 
         # ----- Gaps ---------------------------------------------------
+        traffic = snap.get("traffic")
+        gaps_s = traffic if isinstance(traffic, dict) else {}
         gap_a = self._gap_to_nearest(snap, ahead=True)
         gap_b = self._gap_to_nearest(snap, ahead=False)
-        self._w_gap_ahead.set_value(_fmt_gap_m(gap_a))
-        self._w_gap_behind.set_value(_fmt_gap_m(gap_b))
+        self._w_gap_ahead.set_value(_fmt_gap(gaps_s.get("ahead_gap_s"), gap_a))
+        self._w_gap_behind.set_value(_fmt_gap(gaps_s.get("behind_gap_s"), gap_b))
 
         # ----- Classification -----------------------------------------
         self._set_standings(snap)
 
         # ----- Fuel / drive -------------------------------------------
         fpct = snap.get("view_fuel_pct")
-        self._w_fuel_pct.set_value(format_fuel_pct(fpct), _level_colour(fuel_pct_level(fpct)))
+        self._w_fuel_pct.set_value(
+            with_unit(format_fuel_pct(fpct), "%"), _level_colour(fuel_pct_level(fpct))
+        )
         flaps = snap.get("fuel_laps_remaining")
         margin = snap.get("fuel_margin_laps")
         over = format_fuel_margin(margin)
@@ -511,8 +527,7 @@ class RaceDashboardDock(QWidget):
             _level_colour(fuel_laps_level(flaps, margin)),
         )
 
-        speed = format_speed_kmh(snap.get("view_speed_kmh"))
-        self._w_speed.set_value(speed if speed == NO_VALUE else f"{speed} km/h")
+        self._w_speed.set_value(with_unit(format_speed_kmh(snap.get("view_speed_kmh")), "km/h"))
         self._w_gear.set_value(format_gear(snap.get("view_gear")))
 
     # ------------------------------------------------------------------

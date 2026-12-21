@@ -80,9 +80,16 @@ class _Runner:
 
 
 def test_live_tab_and_dashboard_share_one_reader(window):
+    # The dashboard is not in the window for now; one made for the same
+    # capture still reads through the same reader as the Overlay tab.
     live = window._center.live
-    assert live._source is window._dash._source
-    assert live._source is shared_live_source(window._center.capture.runner)
+    dashboard = RaceDashboardDock(window._capture.runner, SignalBus())
+    try:
+        assert live._source is dashboard._source
+        assert live._source is shared_live_source(window._capture.runner)
+    finally:
+        dashboard.shutdown()
+        dispose(dashboard)
 
 
 def test_each_runner_has_its_own_reader(qapp):
@@ -153,8 +160,7 @@ def test_views_get_the_same_snapshot_object(qapp):
 def test_reader_runs_only_while_a_view_is_on_screen(window, qapp):
     live = window._center.live
     source = live._source
-    # Default layout: the dashboard is tabbed behind the channel list and
-    # no overlay module is open.
+    # Default layout: no overlay module is open.
     assert not source.is_running
 
     live._checkboxes["gear"].setChecked(True)
@@ -165,12 +171,18 @@ def test_reader_runs_only_while_a_view_is_on_screen(window, qapp):
     live._checkboxes["speed"].setChecked(False)
     assert not source.is_running
 
-    window._dash_dock.raise_()
-    qapp.processEvents()
-    assert source.is_running, "the dashboard is in front now"
-    window._channels_dock.raise_()
-    qapp.processEvents()
-    assert not source.is_running
+    # A dashboard on the same capture counts as a view while it is on screen.
+    dashboard = RaceDashboardDock(window._capture.runner, SignalBus())
+    try:
+        dashboard.show()
+        qapp.processEvents()
+        assert source.is_running, "the dashboard is on screen now"
+        dashboard.hide()
+        qapp.processEvents()
+        assert not source.is_running
+    finally:
+        dashboard.shutdown()
+        dispose(dashboard)
 
 
 def test_hidden_dashboard_ignores_snapshots_and_catches_up(qapp):
@@ -207,13 +219,13 @@ def test_hidden_module_ignores_snapshots_and_catches_up(qapp):
         assert win._snap == {}, "a hidden module does not follow the source"
 
         win.show()
-        assert win._value_text() == "27.3"
+        assert win._value_text() == "27"
 
         win.hide()
         source.feed(real_snapshot(view_speed_kmh=140.0))
-        assert win._value_text() == "27.3"
+        assert win._value_text() == "27"
         win.show()
-        assert win._value_text() == "140.0"
+        assert win._value_text() == "140"
     finally:
         dispose(win, keeper)
 
@@ -282,7 +294,7 @@ def test_reader_follows_the_runners_live_file(qapp, tmp_path):
         assert source._path == first
         _publish(first, 1)
         source._tick()
-        assert win._value_text() == "27.3"
+        assert win._value_text() == "27"
 
         runner.live_file = str(second)  # a new session, another folder
         _publish(second, 2)  # written before the reader notices

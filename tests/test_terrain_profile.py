@@ -24,7 +24,7 @@ GRASS = geom3d.SURFACE_INDEX["grass"]
 _SMX_PACK = Path(
     os.environ.get(
         "LFS_RE_SMX_PACK_DIR",
-        r"C:\Users\nuevo\AppData\Local\Temp\claude\s\247160283099\scratchpad\tracktmp_dl\extract",
+        str(Path(__file__).resolve().parents[1] / "assets" / "smx"),
     )
 )
 

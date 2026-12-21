@@ -2,7 +2,7 @@
 
 Usage:
     python scripts/track_view.py BL1               # one variant
-    python scripts/track_view.py --all             # every PTH in C:/LFS/data/smx
+    python scripts/track_view.py --all             # every PTH in the profile smx folder
     python scripts/track_view.py BL1 --out tracks  # custom output dir
 
 Outputs (under <out_dir>/):

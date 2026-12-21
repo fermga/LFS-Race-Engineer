@@ -38,6 +38,7 @@ def analysis_lap(
     pit_stop: bool = False,
     with_splits: bool = True,
     with_position: bool = True,
+    with_wheels: bool = True,
 ) -> LapTelemetry:
     """A lap driven at one constant speed per sector.
 
@@ -48,7 +49,8 @@ def analysis_lap(
     the split positions are the sector ends. ``fuel_start`` and
     ``fuel_used`` are fractions of the tank (the ``fuel`` column is 0..1).
     ``with_position=False`` leaves both distance columns empty, as in a
-    capture made with the basic OutSim packet.
+    capture made with the basic OutSim packet; ``with_wheels=False`` leaves
+    out every per-wheel channel, which such a capture does not have either.
     """
     times = np.asarray(sector_times_s, dtype=float)
     lengths = np.asarray(sector_lengths_m, dtype=float)
@@ -82,7 +84,7 @@ def analysis_lap(
     if with_splits:
         for number, split_s in enumerate(knots_t[1:-1], start=1):
             columns[f"ctx_view_last_split{number}_ms"] = float(split_s) * 1000.0
-    for corner in WHEELS:
+    for corner in WHEELS if with_wheels else ():
         amplitude = damper_amp_m * _DAMPER_SHARE[corner]
         columns[f"wheel_{corner}_susp_deflect_m"] = 0.05 + amplitude * np.sin(
             2.0 * np.pi * _DAMPER_HZ * t

@@ -48,7 +48,6 @@ try:  # Qt standard paths resolve through the OS, not the environment.
 except Exception:  # pragma: no cover - core-only install without Qt
     pass
 
-from lfs_telemetry import lfs_paths  # noqa: E402  (must follow the redirection)
 
 _REGISTRY_KEYS = (
     r"Software\LFS Race Engineer",
@@ -166,11 +165,3 @@ def _garbage_collected_in_this_thread():
     studio_app = sys.modules.get("lfs_telemetry.studio.app")
     if studio_app is not None:
         studio_app.collect_due_garbage()
-
-
-@pytest.fixture(autouse=True)
-def _clear_static_autodetect_cache():
-    """Reset the lru_cache so monkeypatched module attributes apply."""
-    lfs_paths._static_autodetect_candidates.cache_clear()
-    yield
-    lfs_paths._static_autodetect_candidates.cache_clear()

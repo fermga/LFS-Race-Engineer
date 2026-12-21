@@ -1,26 +1,23 @@
-"""The "Configure LFS" dialog: InSim at every start, through LFS's start-up script."""
+"""Manual LFS connection. The clipboard and the snippet must agree."""
 
 from __future__ import annotations
 
 import sys
-from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QCheckBox, QFileDialog, QLabel, QLineEdit, QPlainTextEdit, QPushButton
 
 from lfs_telemetry import lfs_config
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
+from lfs_telemetry.studio.widgets import lfs_config_dialog
 from lfs_telemetry.studio.widgets.lfs_config_dialog import LfsConfigDialog
+from lfs_telemetry.telemetry.constants import INSIM_DEFAULT_PORT
 from tests.studio._workbook_fixtures import dispose, forbid_modal_dialogs
-
-STOCK = (
-    b"// This script is run when LFS reaches the main entry screen\r\n"
-    b"// You can use it for initialisations, running scripts, etc.\r\n"
-)
 
 
 @pytest.fixture(scope="module")
@@ -35,119 +32,55 @@ def _no_unanswered_dialogs(monkeypatch):
     assert opened == []
 
 
-@pytest.fixture
-def lfs_dir(tmp_path: Path, monkeypatch) -> Path:
-    folder = tmp_path / "LFS"
-    (folder / "data" / "script").mkdir(parents=True)
-    (folder / "cfg.txt").write_bytes(b"OutSim Mode 0\r\nOutGauge Mode 0\r\n")
-    (folder / "data" / "script" / "autoexec.lfs").write_bytes(STOCK)
-    monkeypatch.setattr(lfs_config, "is_lfs_running", lambda: False)
-    return folder
-
-
-def _script(folder: Path) -> bytes:
-    return (folder / "data" / "script" / "autoexec.lfs").read_bytes()
-
-
-def test_the_box_writes_the_line_and_takes_it_out_again(qapp, lfs_dir):
-    dialog = LfsConfigDialog(insim_port=30123)
-    try:
-        dialog._path_edit.setText(str(lfs_dir))
-        box = dialog._insim_auto
-        assert box.isEnabled() and not box.isChecked()
-        assert box.text() == tr("Open InSim every time LFS starts")
-        assert "/insim 30123" in box.toolTip()
-
-        box.click()
-
-        assert _script(lfs_dir).endswith(b"/insim 30123\r\n")
-        assert box.isChecked()
-        assert dialog._status_label.text() == tr(
-            "LFS will open InSim on port {port} the next time it starts."
-        ).format(port=30123)
-
-        box.click()
-
-        assert _script(lfs_dir) == STOCK
-        assert not box.isChecked()
-        assert dialog._status_label.text() == tr("LFS will no longer open InSim by itself.")
-    finally:
-        dispose(dialog)
-
-
-def test_the_box_shows_what_the_script_says(qapp, lfs_dir):
-    lfs_config.enable_insim_autostart(lfs_dir, 29999)
-    same_port = LfsConfigDialog(insim_port=29999)
-    other_port = LfsConfigDialog(insim_port=30123)
-    try:
-        same_port._path_edit.setText(str(lfs_dir))
-        other_port._path_edit.setText(str(lfs_dir))
-        assert same_port._insim_auto.isChecked()
-        # The script opens another port than the capture uses: not ticked, and
-        # ticking it sets the port of the line that is there.
-        assert not other_port._insim_auto.isChecked()
-        other_port._insim_auto.click()
-        assert _script(lfs_dir).count(b"/insim") == 1
-        assert lfs_config.insim_autostart_port(lfs_dir) == 30123
-    finally:
-        dispose(same_port)
-        dispose(other_port)
-
-
-def test_no_lfs_folder_no_box(qapp, tmp_path):
+def test_defaults_require_no_game_folder(qapp):
     dialog = LfsConfigDialog()
     try:
-        for text in ("", str(tmp_path / "nothing here")):
-            dialog._path_edit.setText(text)
-            assert not dialog._insim_auto.isEnabled()
-            assert not dialog._insim_auto.isChecked()
+        assert not dialog.findChildren(QLineEdit)
+        assert not dialog.findChildren(QCheckBox)
+        assert not dialog.findChildren(QFileDialog)
+        block = dialog.findChild(QPlainTextEdit, "cfgSnippet")
+        assert block.isReadOnly()
+        assert block.toPlainText() == lfs_config.manual_instructions()
+        command = dialog.findChild(QLabel, "insimCommand")
+        assert command.text() == f"/insim {INSIM_DEFAULT_PORT}"
     finally:
         dispose(dialog)
 
 
-def test_patching_with_the_box_ticked_no_longer_asks_to_type_insim(qapp, lfs_dir, monkeypatch):
-    told: list[str] = []
+def test_copy_buttons_separate_the_cfg_lines_from_the_insim_command(qapp, monkeypatch):
+    copied: list[str] = []
+    clipboard = SimpleNamespace(setText=copied.append)
     monkeypatch.setattr(
-        QMessageBox, "information", lambda _parent, _title, text, *a, **k: told.append(text)
+        lfs_config_dialog, "QGuiApplication", SimpleNamespace(clipboard=lambda: clipboard)
     )
-    dialog = LfsConfigDialog(insim_port=30123)
+    dialog = LfsConfigDialog(outsim_port=31700, outgauge_port=31701, insim_port=31702)
     try:
-        dialog._path_edit.setText(str(lfs_dir))
-        dialog._insim_auto.click()
-        dialog._on_patch()
+        block = dialog.findChild(QPlainTextEdit, "cfgSnippet").toPlainText()
+        assert "OutSim Port 31700" in block.splitlines()
+        assert "OutGauge Port 31701" in block.splitlines()
+        assert "insim" not in block.lower()
+        dialog.findChild(QPushButton, "copyCfg").click()
+        dialog.findChild(QPushButton, "copyInSim").click()
+        assert copied == [block, "/insim 31702"]
     finally:
         dispose(dialog)
 
-    [text] = told
-    assert text.endswith(
-        tr(
-            "\n\nDone. Launch LFS and enter a session: it opens InSim on port {port} by itself."
-        ).format(port=30123)
-    )
-    assert "type /insim" not in text
 
-
-def test_a_script_that_cannot_be_written_is_reported_and_the_box_goes_back(
-    qapp, lfs_dir, monkeypatch
-):
-    errors: list[str] = []
+def test_no_clipboard_leaves_both_values_selectable(qapp, monkeypatch):
     monkeypatch.setattr(
-        QMessageBox, "critical", lambda _parent, _title, text, *a, **k: errors.append(text)
+        lfs_config_dialog, "QGuiApplication", SimpleNamespace(clipboard=lambda: None)
     )
-
-    def refuse(*_args, **_kwargs):
-        raise PermissionError(13, "Access is denied")
-
-    dialog = LfsConfigDialog(insim_port=30123)
+    dialog = LfsConfigDialog()
     try:
-        dialog._path_edit.setText(str(lfs_dir))
-        monkeypatch.setattr(
-            "lfs_telemetry.studio.widgets.lfs_config_dialog.enable_insim_autostart", refuse
+        dialog.findChild(QPushButton, "copyInSim").click()
+        assert dialog._feedback.text() == tr(
+            "Clipboard unavailable. Select and copy the text manually."
         )
-        dialog._insim_auto.click()
-
-        assert len(errors) == 1 and "Access is denied" in errors[0]
-        assert not dialog._insim_auto.isChecked()
-        assert _script(lfs_dir) == STOCK
+        command = dialog.findChild(QLabel, "insimCommand")
+        command.setSelection(0, len(command.text()))
+        assert command.selectedText() == command.text()
+        block = dialog.findChild(QPlainTextEdit, "cfgSnippet")
+        block.selectAll()
+        assert block.textCursor().hasSelection()
     finally:
         dispose(dialog)

@@ -134,7 +134,7 @@ def test_fuel_levels(pct, laps, pct_level, laps_level):
         # A race of three laps with fuel for them: 1.5 laps left was a warning.
         (1.5, 0.5, fmt.LEVEL_OK, "+0.5"),
         (1.5, 0.2, fmt.LEVEL_LOW, "+0.2"),
-        (38.3, -1.7, fmt.LEVEL_CRITICAL, "-1.7"),  # a full tank that does not reach the flag
+        (38.3, -1.7, fmt.LEVEL_CRITICAL, "\u22121.7"),  # a full tank that does not reach the flag
         (1.5, None, fmt.LEVEL_LOW, ""),  # no race distance: by the laps left, as before
         (None, 2.0, None, "+2.0"),
     ],
@@ -151,14 +151,87 @@ def test_the_fuel_window_and_the_dashboard_show_the_margin(source, dashboard):
         source.feed(snap)
         _show(dashboard, snap)
         text, rgba, note = laps._build_view()
-        assert (text, note) == ("2.9", "-0.4")
+        assert (text, note) == ("2.9", "\u22120.4")
         assert rgba == level_color(fmt.LEVEL_CRITICAL).rgba()
-        assert _tile(dashboard._w_fuel_laps) == "2.9 (-0.4)"
+        assert _tile(dashboard._w_fuel_laps) == "2.9 (\u22120.4)"
 
         source.feed(real_snapshot())  # no race distance: no note
         assert laps._build_view()[2] == ""
     finally:
         dispose(laps)
+
+
+# ---------------------------------------------------------------------------
+# One function per quantity: the digits a driver reads
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("ms", "text", "gain"),
+    [
+        (-350, "\u22120.3", True),  # ahead of the best lap: a real minus sign
+        (-360, "\u22120.4", True),
+        (1200, "+1.2", False),
+        (2749, "+2.7", False),  # the real snapshot
+        (12_400, "+12.4", False),
+        (0, "+0.0", None),
+        (-40, "+0.0", None),  # reads as no difference: no minus, and no colour
+        (40, "+0.0", None),
+        (None, fmt.NO_VALUE, None),
+    ],
+)
+def test_delta_has_one_decimal_and_always_a_sign(ms, text, gain):
+    assert fmt.format_delta_ms(ms) == text
+    assert fmt.delta_gain(ms) is gain
+
+
+@pytest.mark.parametrize(
+    ("seconds", "text"),
+    [(0.4, "0.4"), (6.46, "6.5"), (9.94, "9.9"), (9.96, "10"), (62.3, "62"), (None, fmt.NO_VALUE)],
+)
+def test_gap_has_one_decimal_under_ten_seconds(seconds, text):
+    assert fmt.format_gap_seconds(seconds) == text
+
+
+@pytest.mark.parametrize(
+    ("metres", "text"),
+    [(11.2, "11 m"), (49.24, "49 m"), (328.0, "328 m"), (999.6, "1.0 km"), (2900.0, "2.9 km")],
+)
+def test_gap_in_metres_has_no_decimals(metres, text):
+    assert fmt.format_gap_meters(metres) == text
+    assert fmt.format_gap_meters(None) == fmt.NO_VALUE
+
+
+@pytest.mark.parametrize(
+    ("pct", "text"),
+    [(47.29, "47"), (31.4, "31"), (100.0, "100"), (9.96, "10"), (9.94, "9.9"), (3.6, "3.6")],
+)
+def test_fuel_percentage_gains_a_decimal_below_ten(pct, text):
+    assert fmt.format_fuel_pct(pct) == text
+
+
+def test_the_other_live_quantities():
+    assert fmt.format_speed_kmh(182.6) == "183"
+    assert fmt.format_speed_kmh(0.0) == "0"
+    assert fmt.format_speed_delta_kmh(3.2) == "+3"
+    assert fmt.format_speed_delta_kmh(-6.5) in ("\u22126", "\u22127")
+    assert fmt.format_speed_delta_kmh(-0.3) == "+0"
+    assert fmt.format_speed_delta_kmh(6.34, 1) == "+6.3"  # the pit limiter
+    assert fmt.format_rpm(6931.0) == "6900"
+    assert fmt.format_rpm(4129.0) == "4100"
+    assert fmt.format_g(0.88) == "0.9"
+    assert fmt.format_fuel_laps(1.44) == "1.4"
+    assert fmt.format_fuel_margin(4.0) == "+4.0"
+    for missing in (None, "x", float("nan"), True):
+        assert fmt.format_rpm(missing) == fmt.format_g(missing) == fmt.NO_VALUE
+        assert fmt.format_speed_delta_kmh(missing) == fmt.NO_VALUE
+
+
+def test_units_are_written_one_way():
+    assert fmt.with_unit("183", "km/h") == "183 km/h"
+    assert fmt.with_unit("0.4", "s") == "0.4 s"
+    assert fmt.with_unit("47", "%") == "47%"
+    assert fmt.with_unit(fmt.NO_VALUE, "km/h") == fmt.NO_VALUE, "dashes have no unit"
 
 
 # ---------------------------------------------------------------------------
@@ -197,7 +270,7 @@ def test_header_lap_is_the_lap_of_the_cars_own_row(dashboard):
     view = build_session_view(snap)
     own_row = next(r for r in view.rows if r.is_view)
     assert view.lap == "3"
-    assert "L 3" in own_row.tail
+    assert own_row.lap == "3"
 
     _show(dashboard, snap)
     assert _tile(dashboard._w_lap) == "3"
@@ -238,9 +311,9 @@ def test_unknown_position_in_a_leaderboard_row_is_a_dash():
     snap = real_snapshot()
     snap["standings"][3]["pos"] = 0
     view = build_session_view(snap)
-    assert view.rows[3].left.strip() == fmt.NO_VALUE
-    assert view.rows[0].left.strip() == "1"
-    assert view.rows[-1].left == ">11"
+    assert view.rows[3].pos == fmt.NO_VALUE
+    assert view.rows[0].pos == "1"
+    assert (view.rows[-1].pos, view.rows[-1].is_view) == ("11", True)
 
 
 def test_times_and_fuel_read_the_same_in_both(source, dashboard):
@@ -250,22 +323,26 @@ def test_times_and_fuel_read_the_same_in_both(source, dashboard):
     assert _tile(dashboard._w_current) == view.current == "0:23.298"
     assert _tile(dashboard._w_last) == view.last == "1:46.582"
     assert _tile(dashboard._w_best) == view.best == "1:46.582"
-    assert _tile(dashboard._w_delta) == view.delta == "+2.749"
+    assert _tile(dashboard._w_delta) == view.delta == "+2.7"
 
     fuel = show(lm.FuelPctWindow(source))
     laps = show(lm.FuelLapsRemainingWindow(source))
     speed = show(lm.SpeedWindow(source))
     gap = show(lm.GapAheadWindow(source))
+    behind = show(lm.GapBehindWindow(source))
     try:
         source.feed(snap)
-        assert _tile(dashboard._w_fuel_pct) == fuel._value_text() == "47.3%"
+        gap_behind_text = behind._build_view()[1]  # nobody behind the last car
+        assert _tile(dashboard._w_fuel_pct) == f"{fuel._value_text()}%" == "47%"
         assert _tile(dashboard._w_fuel_laps) == laps._value_text() == "38.3"
-        assert _tile(dashboard._w_speed) == f"{speed._value_text()} km/h" == "27.3 km/h"
-        header, _seconds, metres, has_car = gap._build_view()
-        assert (header, metres, has_car) == (f"{tr('AHEAD')}  P10", "49.2 m", True)
-        assert _tile(dashboard._w_gap_ahead) == metres
+        assert _tile(dashboard._w_speed) == f"{speed._value_text()} km/h" == "27 km/h"
+        header, seconds, metres, has_car = gap._build_view()
+        assert (header, seconds, metres, has_car) == (f"{tr('AHEAD')}  P10", "6.5", "49 m", True)
+        assert _tile(dashboard._w_gap_ahead) == f"{seconds} s \u00b7 {metres}"
+        assert view.ahead == f"{seconds} s"
+        assert _tile(dashboard._w_gap_behind) == view.behind == gap_behind_text == fmt.NO_VALUE
     finally:
-        dispose(fuel, laps, speed, gap)
+        dispose(fuel, laps, speed, gap, behind)
 
 
 @pytest.mark.parametrize(
@@ -566,13 +643,113 @@ def test_g_dot_cannot_leave_the_dial(source):
         x, y, readout, _level = win._build_view()
         assert math.hypot(x, y) <= 1.0 + 5e-3
         assert math.isclose(y / x, 0.8, rel_tol=1e-2), "still along the direction of the load"
-        assert readout == "1.28 g"
+        assert readout == "1.3"
 
         # Inside the dial nothing is moved: the real snapshot, 0.08 g.
         source.feed(real_snapshot())
         x, y, readout, _level = win._build_view()
         assert math.isclose(x, -0.196 / GRAVITY, abs_tol=5e-3)
         assert math.isclose(y, 0.799 / GRAVITY, abs_tol=5e-3)
-        assert readout == "0.08 g"
+        assert readout == "0.1"
+    finally:
+        dispose(win)
+
+
+# ---------------------------------------------------------------------------
+# Radar: cars at the size of a car, a dial that closes in, bars with two levels
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("cars", "expected"),
+    [
+        ([_car(2.0, 0.5)], ((radar.SIDE_CLEAR, 0.0), (radar.SIDE_ALONGSIDE, 0.5))),
+        ([_car(-2.2, -3.0)], ((radar.SIDE_ALONGSIDE, -3.0), (radar.SIDE_CLEAR, 0.0))),
+        # In the lane beside ours, a length and a half back: about to be alongside.
+        ([_car(-2.2, -7.0)], ((radar.SIDE_CLOSING, -7.0), (radar.SIDE_CLEAR, 0.0))),
+        # Two on one side: the one alongside decides, not the nearer-to-closing one.
+        (
+            [_car(2.0, 8.0), _car(2.5, -4.0)],
+            ((radar.SIDE_CLEAR, 0.0), (radar.SIDE_ALONGSIDE, -4.0)),
+        ),
+        ([_car(2.0, 12.0)], ((radar.SIDE_CLEAR, 0.0), (radar.SIDE_CLEAR, 0.0))),  # too far yet
+        ([_car(0.4, 3.0)], ((radar.SIDE_CLEAR, 0.0), (radar.SIDE_CLEAR, 0.0))),  # in our line
+    ],
+)
+def test_side_states_tell_alongside_from_about_to_be(cars, expected):
+    assert radar.side_states(cars) == expected
+    # What was a warning before is still exactly the cars alongside.
+    assert radar.side_warnings(cars) == tuple(s[0] == radar.SIDE_ALONGSIDE for s in expected)
+
+
+def test_the_radar_draws_each_car_where_it_is_and_turned_as_it_points(source):
+    win = show(lm.RadarWindow(source, radar_scale_m=24.0))
+    try:
+        source.feed(real_snapshot(cars=[_car(2.0, 14.0, h=-31.0), _car(-3.0, -20.0)]))
+        cars, _left, _right, _ahead, _behind, _sides = win._build_view()
+        assert [(round(x), round(y)) for x, y, *_rest in cars] == [(2, 14), (-3, -20)]
+        assert [heading for *_rest, heading in cars] == [-30.0, 0.0], "to the nearest 3 degrees"
+        # To scale: 4.2 m of car on a dial whose radius is the range.
+        scale_px = (win.width() / 2.0 - win._px(10.0) - win._px(8.0)) / win.range_m()
+        width, length = win._car_size(scale_px)
+        assert length == pytest.approx(radar.CAR_LENGTH_M * scale_px)
+        assert length > 2.0 * width, "a car, not a dot"
+    finally:
+        dispose(win)
+
+
+def test_the_dial_closes_in_on_the_nearest_car_and_does_not_flip_at_the_edge(source):
+    win = show(lm.RadarWindow(source, radar_scale_m=30.0))
+    try:
+
+        def range_with(distance: float | None) -> float:
+            cars = [] if distance is None else [_car(0.5, distance)]
+            source.feed(real_snapshot(cars=cars))
+            return win.range_m()
+
+        assert range_with(None) == 30.0
+        assert range_with(25.0) == 30.0
+        assert range_with(11.0) == 15.0, "a car within 12 m: half the range"
+        assert range_with(7.0) == 10.0, "within 8 m: a third"
+        assert range_with(9.4) == 10.0, "still inside the tight dial: it stays"
+        assert range_with(9.8) == 15.0, "about to leave it: one step out"
+        assert range_with(13.0) == 15.0, "between the two thresholds: no flipping"
+        assert range_with(14.5) == 30.0
+        assert range_with(None) == 30.0
+        # A car beyond the tight dial is not drawn on it.
+        source.feed(real_snapshot(cars=[_car(0.5, 6.0), _car(0.0, -13.0)]))
+        assert win.range_m() == 10.0 and len(win._build_view()[0]) == 1
+        # A small range is not divided into nothing.
+        win.set_radar_scale(12.0)
+        assert range_with(2.0) == 8.0
+        win.set_radar_scale(5.0)
+        assert range_with(2.0) == 5.0
+    finally:
+        dispose(win)
+
+
+def test_a_raced_car_beyond_the_rim_is_an_arrow_with_its_distance(source):
+    win = show(lm.RadarWindow(source, radar_scale_m=30.0))
+    try:
+        snap = real_snapshot(cars=[_car(0.5, 6.0, plid=77)])
+        snap["traffic"].update(ahead_plid=5, ahead_gap_m=48.6, behind_plid=77, behind_gap_m=6.0)
+        source.feed(snap)
+        cars, _l, _r, rim_ahead, rim_behind, _sides = win._build_view()
+        assert rim_ahead == 49.0, "the car ahead is out of range, whoever else is near"
+        assert rim_behind is None, "the car behind is on the dial: no arrow for it"
+        assert cars[0][3] != 0, "and it has the outline of a raced car"
+    finally:
+        dispose(win)
+
+
+def test_the_grip_panel_names_its_three_warnings_in_boxes_beside_the_tyre(source):
+    win = show(lm.TyreRiskWindow(source))
+    try:
+        assert tyre_risk.light_words() == (tr("LOCK"), tr("SPIN"), tr("SLIDE"))
+        assert len(tyre_risk.light_words()) == len(tyre_risk.LIGHTS)
+        # A third and more of each tyre's cell is for the warnings.
+        assert 0.35 <= tyre_risk.LIGHTS_SHARE <= 0.5
+        source.feed(real_snapshot())
+        assert not win.render_to_image().isNull()
     finally:
         dispose(win)

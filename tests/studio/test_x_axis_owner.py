@@ -36,7 +36,6 @@ from tests.studio._dock_fixtures import (  # noqa: E402
     deliver,
     make_lap,
     make_track,
-    no_lfs_on_this_machine,
 )
 from tests.studio._workbook_fixtures import dispose  # noqa: E402
 
@@ -155,7 +154,6 @@ def test_changing_the_kind_anywhere_reaches_everyone(window_with):
 @pytest.fixture
 def docks(qapp, tmp_path: Path, monkeypatch):
     """Both docks on one bus, with a ring track they know the geometry of."""
-    no_lfs_on_this_machine(monkeypatch)
     track = make_track(
         tmp_path,
         "XX1",
@@ -188,9 +186,10 @@ def test_cursor_of_45_is_45_seconds_on_the_time_axis(docks):
     here = track.at(where)[0]
     assert map_dock._dot.position() == pytest.approx((here[0], here[1]), abs=0.02)
     x, z = elevation_dock._dot.position()
-    # The elevation plot still runs along lap position.
+    # The elevation plot still runs along lap position, and its dot rides
+    # on the profile of the track that is drawn there.
     assert x == pytest.approx(where, abs=0.01)
-    assert z == pytest.approx(here[2] - 0.4, abs=0.02)
+    assert z == pytest.approx(here[2], abs=0.02)
     # The same number on the distance axis is 10 m after the line.
     bus.set_x_axis_kind(AXIS_DISTANCE)
     assert not map_dock._dot.isVisible() and not elevation_dock._dot.isVisible()

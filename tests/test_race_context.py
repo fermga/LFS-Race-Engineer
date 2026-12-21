@@ -495,12 +495,12 @@ def test_clearing_the_race_removes_every_player():
 
 
 def test_a_race_end_empties_the_track_and_keeps_the_grid():
-    """TINY_REN: "race end (return to race setup screen)"."""
+    """TINY_REN: "race end (return to pre-race screen)"."""
     ctx = feed(_busy_context(), InSimTiny(req_i=0, sub_t=TINY_REN))
 
     assert ctx.last_mci is None  # no ghost cars on the radar
     assert ctx.pit_lane == {}
-    # The players keep their slot and PLID on the setup screen ...
+    # The players keep their slot and PLID on the pre-race screen ...
     assert set(ctx.players) == {1, 2}
     assert ctx.view_player_id == 1
     # ... so the laps of the race that ended stay theirs, also after the

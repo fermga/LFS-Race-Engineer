@@ -3,7 +3,10 @@
 Everything the application writes for a user lives under one directory::
 
     <data dir>/
-        settings.ini           window layout, LFS folder, language, overlay options
+        settings.ini           window layout, language, overlay options
+        car_info/              optional vehicle exports
+        smx/                   optional road edges and terrain
+        knw/                   optional AI paths
         cache/                 lap cache (disposable, rebuilt on demand)
         workbooks/             user workbooks (*.json)
         cars.json              car calibration store

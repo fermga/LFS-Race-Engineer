@@ -87,7 +87,7 @@ def test_refuel_seen_only_at_the_line_is_left_out_too():
 
 
 def test_a_jump_down_of_the_level_is_not_consumption():
-    """Another setup loaded in the garage, with less fuel."""
+    """The driver leaves the garage with less fuel."""
     ft = FuelTracker()
     ft.observe_lap(60.0)
     _drive(ft, 60.0, 59.0)

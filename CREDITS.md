@@ -81,9 +81,10 @@ homage so that engineers already familiar with i2 feel at home.
 * `src/lfs_telemetry/data/racing_lines/*.csv` are **derived data**: per-node geometry,
   corridor limits and a reference line computed from the `.pth` and
   `.knw` files of an LFS installation, in the formats documented at
-  <https://en.lfsmanual.net/wiki/File_Formats>. The LFS files
-  themselves are not redistributed; `_manifest.json` in the same folder
-  records how each file was generated.
+  <https://en.lfsmanual.net/wiki/File_Formats>. The original LFS files
+  are not redistributed. The accompanying `_manifest.json` records how
+  each table was generated. Studio reads the tables without opening
+  files in the game installation.
 * `src/lfs_telemetry/data/tracks/*` are top-down images of the LFS environments taken
   from the game's own map view. They are **© the Live for Speed
   developers**, are included only as a background for the track map,

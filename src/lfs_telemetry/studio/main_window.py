@@ -6,9 +6,12 @@ Layout philosophy mirrors MoTeC i2 / AIM RaceStudio:
   elevation profile tabbed under it.
 * Channels (the channel picker of the active workbook card) docks right,
   tabbed with the race dashboard.
+* The capture bar is a fixed strip under the menu bar, above the docks and
+  the tabs: the button that starts and stops a capture and the light of
+  the link to LFS (:class:`CaptureBar`, fed by :class:`LfsLink`). The text
+  of the capture goes to the Capture log dock, hidden until asked for.
 * The central widget is the tab set of :class:`CenterTabs` (Telemetry,
-  Dampers, Sectors, Stint, Capture, Overlay) — never closable, always
-  present.
+  Dampers, Sectors, Stint, Overlay) — never closable, always present.
 * Status bar shows the live cursor position in the current x-axis unit
   plus transient messages from the signal bus.
 """
@@ -30,9 +33,10 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QStatusBar,
+    QToolBar,
 )
 
-from ..lfs_paths import KEY_LAST_WORKSPACE
+from ..lfs_paths import KEY_LAST_WORKSPACE, settings_bool
 from ..lfs_paths import settings as app_settings
 from ..user_dirs import APP_NAME as APP
 from . import i18n
@@ -44,27 +48,32 @@ from .i18n import (
     set_language,
     tr,
 )
+from .lfs_link import LfsLink
 from .models import LapLoader
 from .signals import SignalBus
 from .widgets import (
+    CaptureBar,
+    CaptureLogPanel,
     CapturesDock,
     CenterTabs,
     ChannelsDock,
-    RaceDashboardDock,
     TrackElevationDock,
     TrackMapDock,
 )
+from .widgets.capture_settings_dialog import CaptureSettings
 from .workspace_state import WorkspaceState
 
 LOG = logging.getLogger(__name__)
 
 # Bump when the dock layout changes so users don't restore a stale
 # (and possibly broken) geometry from a previous build.
-_LAYOUT_VERSION = 5
+_LAYOUT_VERSION = 6
 
 # The laps selected in the captures panel, as a JSON list of absolute
 # paths: what the next start selects again (see ``_restore_selection``).
 KEY_SELECTED_LAPS = "session/selected_laps"
+#: Whether the user wants the channel list while on the Workbook tab.
+KEY_CHANNELS_PANEL = "window/channels_panel"
 
 
 class MainWindow(QMainWindow):
@@ -95,7 +104,10 @@ class MainWindow(QMainWindow):
         )
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self._captures_dock)
 
-        # "Channels", not "Telemetry": that is the name of the central tab.
+        # The channel list belongs to the Workbook tab: it picks the
+        # channels of the active card there, and nothing on the other
+        # tabs. It is on screen only while that tab is (see
+        # ``_sync_channels_dock``), which gives the other tabs its width.
         self._channels_dock = QDockWidget(tr("Channels"), self)
         self._channels_dock.setObjectName("ChannelsDock")
         self._channels = ChannelsDock(self._signals, self._channels_dock)
@@ -134,33 +146,74 @@ class MainWindow(QMainWindow):
         self.tabifyDockWidget(self._track_dock, self._elev_dock)
         self._track_dock.raise_()
 
-        # Central area: the analysis and capture tabs (see CenterTabs).
+        # Capture log dock: what the capture prints. Hidden until the
+        # user asks for it in the View menu.
+        self._log_dock = QDockWidget(tr("Capture log"), self)
+        self._log_dock.setObjectName("CaptureLogDock")
+        self._capture_log = CaptureLogPanel(self._log_dock)
+        self._log_dock.setWidget(self._capture_log)
+        self._log_dock.setAllowedAreas(
+            Qt.DockWidgetArea.LeftDockWidgetArea
+            | Qt.DockWidgetArea.RightDockWidgetArea
+            | Qt.DockWidgetArea.BottomDockWidgetArea,
+        )
+        self.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, self._log_dock)
+        self._log_dock.hide()
+        self._log_dock.visibilityChanged.connect(self._on_log_dock_visibility)
+
+        # Capture bar: a fixed strip under the menu bar, above the docks
+        # and the tabs, so the capture and the link to LFS are on show
+        # whatever tab is open. A toolbar is what a main window puts there.
+        self._capture = CaptureBar(
+            self._workspace.workspace,
+            self._signals,
+            self,
+            log=self._capture_log,
+        )
+        self._capture_toolbar = QToolBar(tr("Capture"), self)
+        self._capture_toolbar.setObjectName("CaptureBar")
+        self._capture_toolbar.setMovable(False)
+        self._capture_toolbar.setFloatable(False)
+        self._capture_toolbar.setAllowedAreas(Qt.ToolBarArea.TopToolBarArea)
+        # Always on show: not offered in the menu of bars and panels that
+        # a right click on a title bar opens.
+        self._capture_toolbar.toggleViewAction().setVisible(False)
+        self._capture_toolbar.addWidget(self._capture)
+        self.addToolBar(Qt.ToolBarArea.TopToolBarArea, self._capture_toolbar)
+
+        # Studio's own look at LFS, for the light of the capture bar. It
+        # opens no connection until ``start_lfs_link``.
+        self._lfs_link = LfsLink(
+            self,
+            host=self._capture.settings.insim_host,
+            port=self._capture.settings.insim_port,
+        )
+        self._lfs_link.state_changed.connect(self._capture.set_link_state)
+        self._capture.settings_changed.connect(self._on_capture_settings_changed)
+
+        # Central area: the analysis tabs and the overlay (see CenterTabs).
         self._center = CenterTabs(
             self._loader,
             self._signals,
-            self._workspace.workspace,
+            self._capture.runner,
             self,
         )
         self._center.setMinimumWidth(480)
         self._charts = self._center.charts  # backwards-compat alias
         self.setCentralWidget(self._center)
 
-        # Live Race Dashboard dock (right side, tabbed with Channels)
-        # — reads live.json via the same CaptureRunner the Live tab uses.
-        self._dash_dock = QDockWidget(tr("Race dashboard"), self)
-        self._dash_dock.setObjectName("RaceDashboardDock")
-        self._dash = RaceDashboardDock(
-            self._center.capture.runner,
-            self._signals,
-            self._dash_dock,
+        # The race dashboard (``widgets/race_dashboard_dock.py``) is not
+        # in the window for now, by decision of the owner: the overlay
+        # shows the same data over the game. The widget and its tests stay.
+
+        # Whether the user wants the channel list while on the Workbook
+        # tab (it can be closed there, and asked for again in View).
+        self._channels_wanted = settings_bool(
+            self._settings().value(KEY_CHANNELS_PANEL, True), True
         )
-        self._dash_dock.setWidget(self._dash)
-        self._dash_dock.setAllowedAreas(
-            Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea,
-        )
-        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self._dash_dock)
-        self.tabifyDockWidget(self._channels_dock, self._dash_dock)
-        self._channels_dock.raise_()
+        self._syncing_channels = False
+        self._center.currentChanged.connect(self._sync_channels_dock)
+        self._channels_dock.visibilityChanged.connect(self._on_channels_visibility)
 
         # Constrain dock widths so the central chart area never gets
         # squeezed to nothing on first show — Qt's default dock layout
@@ -213,6 +266,28 @@ class MainWindow(QMainWindow):
     # Lifecycle
     # ------------------------------------------------------------------
 
+    def start_lfs_link(self) -> None:
+        """Start looking for LFS (the light of the capture bar).
+
+        Not part of building the window: the launcher calls it once the
+        window is on screen. A window built by a test, or by the
+        self-test of the build, opens no connection to anything.
+        """
+        self._lfs_link.start()
+
+    def _on_capture_settings_changed(self, settings: CaptureSettings) -> None:
+        # The link looks where the capture will connect.
+        self._lfs_link.set_target(settings.insim_host, settings.insim_port)
+
+    def _on_log_dock_visibility(self, visible: bool) -> None:
+        # Qt (seen with 6.12) leaves behind the tab bar it first made for a
+        # group of tabbed panels: an unused copy, still on show, that stays
+        # where the bottom edge of the window was. The status bar used to
+        # cover it; a panel that opens at the bottom would show it drawn
+        # across its corner. Stacked above its siblings, the panel covers it.
+        if visible:
+            self._log_dock.raise_()
+
     def closeEvent(self, event) -> None:
         # Offer to save unsaved workbook edits before we tear anything
         # down. ``flush_on_close`` returns False when the user cancels
@@ -229,8 +304,11 @@ class MainWindow(QMainWindow):
         # outlive the Studio window (it holds the OutSim/OutGauge/InSim
         # UDP ports and keeps writing CSVs otherwise).
         with contextlib.suppress(Exception):
-            if self._center.capture.runner.running:
-                self._center.capture.runner.stop()
+            if self._capture.runner.running:
+                self._capture.runner.stop()
+        self._capture.shutdown()
+        # The connection to LFS of the capture bar's light, and its thread.
+        self._lfs_link.stop()
         # The captures dock reads old captures on a worker thread.
         self._captures.shutdown()
         self._loader.shutdown()
@@ -240,7 +318,7 @@ class MainWindow(QMainWindow):
         self._track_map.shutdown()
         self._track_elev.shutdown()
         self._center.live.shutdown()
-        self._dash.shutdown()
+        self._center.observer.shutdown()
         # Frameless overlay modules are independent top-level windows
         # (no parent), so closing the main window doesn't propagate to
         # them and Qt keeps the process alive with the overlay frozen
@@ -299,7 +377,7 @@ class MainWindow(QMainWindow):
         view_menu.addAction(self._channels_dock.toggleViewAction())
         view_menu.addAction(self._track_dock.toggleViewAction())
         view_menu.addAction(self._elev_dock.toggleViewAction())
-        view_menu.addAction(self._dash_dock.toggleViewAction())
+        view_menu.addAction(self._log_dock.toggleViewAction())
         view_menu.addSeparator()
         reset_act = QAction(tr("Reset Layout"), self)
         reset_act.triggered.connect(self._action_reset_layout)
@@ -322,11 +400,17 @@ class MainWindow(QMainWindow):
             self._lang_actions[code] = act
 
         tools_menu = menubar.addMenu(tr("&Tools"))
+        capture_settings_act = QAction(tr("Capture settings\u2026"), self)
+        capture_settings_act.setStatusTip(
+            tr("File name, InSim address and the OutSim and OutGauge ports of the capture."),
+        )
+        capture_settings_act.triggered.connect(self._capture.open_settings)
+        tools_menu.addAction(capture_settings_act)
         configure_lfs_act = QAction(tr("Configure LFS\u2026"), self)
         configure_lfs_act.setStatusTip(
             tr(
-                "Write the OutSim and OutGauge settings the capture needs "
-                "into LFS cfg.txt. InSim is switched on inside LFS with /insim.",
+                "Copy the OutSim and OutGauge lines for cfg.txt and the /insim command "
+                "for the LFS chat.",
             ),
         )
         configure_lfs_act.triggered.connect(self._action_configure_lfs)
@@ -403,22 +487,23 @@ class MainWindow(QMainWindow):
         self.removeDockWidget(self._channels_dock)
         self.removeDockWidget(self._track_dock)
         self.removeDockWidget(self._elev_dock)
-        self.removeDockWidget(self._dash_dock)
+        self.removeDockWidget(self._log_dock)
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self._captures_dock)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self._channels_dock)
-        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self._dash_dock)
-        self.tabifyDockWidget(self._channels_dock, self._dash_dock)
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self._track_dock)
         self.splitDockWidget(self._captures_dock, self._track_dock, Qt.Orientation.Vertical)
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self._elev_dock)
         self.tabifyDockWidget(self._track_dock, self._elev_dock)
         self._track_dock.raise_()
-        self._channels_dock.raise_()
         self._captures_dock.show()
-        self._channels_dock.show()
-        self._dash_dock.show()
         self._track_dock.show()
         self._elev_dock.show()
+        # The capture log goes back under everything, and out of sight.
+        self.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, self._log_dock)
+        self._log_dock.hide()
+        self._channels_wanted = True
+        self._settings().setValue(KEY_CHANNELS_PANEL, True)
+        self._sync_channels_dock()
         self.resizeDocks(
             [self._captures_dock, self._channels_dock],
             [320, 320],
@@ -440,17 +525,16 @@ class MainWindow(QMainWindow):
             tr(
                 "LFS Race Engineer {version}\n"
                 "Native dockable analyser built on PySide6 + pyqtgraph.\n\n"
-                "To stream telemetry, LFS needs OutSim and OutGauge entries "
-                "in cfg.txt: use \u201cTools \u2192 Configure LFS\u2026\u201d "
-                "to write them, or copy the snippet by hand.\n"
-                "InSim has no cfg.txt entry: type /insim {port} in LFS.",
-            ).format(version=__version__, port=self._center.capture.ports()["insim"]),
+                "Open Tools → Configure LFS… to copy the OutSim and OutGauge lines "
+                "into cfg.txt while LFS is closed.\n"
+                "Each time you start LFS, type /insim {port} in the chat.",
+            ).format(version=__version__, port=self._capture.ports()["insim"]),
         )
 
     def _action_configure_lfs(self) -> None:
         from .widgets.lfs_config_dialog import LfsConfigDialog
 
-        ports = self._center.capture.ports()
+        ports = self._capture.ports()
         dlg = LfsConfigDialog(
             self,
             outsim_port=ports["outsim"],
@@ -549,11 +633,40 @@ class MainWindow(QMainWindow):
         s.setValue(KEY_LAST_WORKSPACE, str(self._workspace.workspace))
         self._save_selection()
 
+    # ------------------------------------------------------------------
+    # The channel list goes with the Workbook tab
+    # ------------------------------------------------------------------
+
+    def _on_workbook_tab(self) -> bool:
+        return self._center.currentWidget() is self._center.charts
+
+    def _sync_channels_dock(self, *_args) -> None:
+        """Show the channel list on the Workbook tab (if the user wants it), hide it elsewhere."""
+        wanted = self._on_workbook_tab() and self._channels_wanted
+        self._syncing_channels = True
+        try:
+            self._channels_dock.setVisible(wanted)
+        finally:
+            self._syncing_channels = False
+        # Asking for it in the View menu only makes sense where it is used.
+        self._channels_dock.toggleViewAction().setEnabled(self._on_workbook_tab())
+
+    def _on_channels_visibility(self, visible: bool) -> None:
+        """The user closed the list on the Workbook tab, or asked for it again: remember it."""
+        if self._syncing_channels or not self._on_workbook_tab():
+            return
+        if not self.isVisible() or self.isMinimized():
+            return  # the window going away is not the user closing the panel
+        if visible != self._channels_wanted:
+            self._channels_wanted = bool(visible)
+            self._settings().setValue(KEY_CHANNELS_PANEL, self._channels_wanted)
+
     def _restore_state(self) -> None:
         s = self._settings()
         version = s.value("layoutVersion", 0, int)
         if version != _LAYOUT_VERSION:
             # Layout schema changed; ignore stale geometry/state.
+            self._sync_channels_dock()
             return
         geom = s.value("geometry")
         state = s.value("windowState")
@@ -561,6 +674,10 @@ class MainWindow(QMainWindow):
             self.restoreGeometry(geom)
         if state is not None:
             self.restoreState(state)
+        # Whatever the saved state says of it, the capture bar is on show.
+        self._capture_toolbar.show()
+        # ...and the channel list goes by the tab, not by how it was left.
+        self._sync_channels_dock()
 
     # ------------------------------------------------------------------
     # Session: the laps selected

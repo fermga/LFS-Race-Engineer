@@ -124,9 +124,7 @@ _TRI_DTYPE = np.dtype(
     ]
 )
 
-# Default SMX directory: where a user would unpack the SMX download, next
-# to the PTH files of the LFS install. Tests and dev tools pass an
-# explicit ``smx_dir`` when they need to point elsewhere.
+# User-provided terrain meshes and track files share the profile directory.
 DEFAULT_SMX_DIR = _lfs_smx_dir()
 
 #: Names of the LFS environments by the two letters their tracks start with.

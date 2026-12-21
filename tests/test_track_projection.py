@@ -13,8 +13,6 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from lfs_telemetry.experimental import track_enrich
-from lfs_telemetry.experimental.track_enrich import TrackIndex
 from lfs_telemetry.telemetry.track.loader import (
     NODE_TABLE_COLUMNS,
     TrackGeometry,
@@ -280,33 +278,30 @@ def test_loaded_geometry_keeps_the_raw_node_ids(ring):
 
 
 # ---------------------------------------------------------------------------
-# PTH-based enrichment (experimental.track_enrich) shares the projection
+# Projecting a mixture of valid and missing positions on a closed profile
 # ---------------------------------------------------------------------------
 
 
-def test_track_index_query_measures_to_the_path():
+def test_projector_measures_distance_to_the_path_on_a_ring():
     profile = _ring_profile()
-    index = TrackIndex.from_profile(profile)
+    index = PathProjector(profile.pos[:, :2], closed=profile.closed)
     x, y = _midpoint(profile, 10)
-    node, dist = index.query(np.array([x, np.nan]), np.array([y, 0.0]))
-    assert node[0] in (10, 11)
-    assert dist[0] == pytest.approx(0.0, abs=1e-9)  # on the path, although 5 m from a node
-    assert node[1] == -1 and np.isnan(dist[1])
+    hit = index.project(np.array([x, np.nan]), np.array([y, 0.0]))
+    assert hit.node[0] in (10, 11)
+    assert hit.distance_m[0] == pytest.approx(0.0, abs=1e-9)
+    assert hit.node[1] == -1 and np.isnan(hit.distance_m[1])
     assert index.tree.n == profile.s.size
 
 
-def test_pth_enrichment_interpolates_and_survives_nan_rows():
-    profile = _ring_profile()
+def test_ring_lookup_interpolates_and_survives_nan_rows(ring):
+    profile, geom, _ = ring
     x, y = _midpoint(profile, 10, out=+2.0)
-    df = pd.DataFrame(
-        {"pos_x": [x, np.nan, profile.pos[3, 0]], "pos_y": [y, 0.0, profile.pos[3, 1]]}
-    )
-    out = track_enrich.enrich_dataframe(df, profile)
-    assert out["track_offset_m"].iloc[0] == pytest.approx(2.0, abs=1e-9)
-    assert out["track_s_m"].iloc[0] == pytest.approx(0.5 * (profile.s[10] + profile.s[11]))
-    assert out["drive_right_local"].iloc[0] == pytest.approx(5.0)
+    out = geom.lookup([x, np.nan, profile.pos[3, 0]], [y, 0.0, profile.pos[3, 1]])
+    assert out["track_offset_m"][0] == pytest.approx(2.0, abs=1e-9)
+    assert out["track_s_m"][0] == pytest.approx(0.5 * (profile.s[10] + profile.s[11]))
+    assert out["track_width_m"][0] == pytest.approx(10.0)
     assert out["track_node"].tolist()[1:] == [-1, 3]
-    assert np.isnan(out["track_s_m"].iloc[1])
-    assert np.isnan(out["radius_local"].iloc[1])
-    assert out["track_offset_m"].iloc[2] == pytest.approx(0.0, abs=1e-9)
-    assert out["track_s_m"].iloc[2] == pytest.approx(profile.s[3])
+    assert np.isnan(out["track_s_m"][1])
+    assert np.isnan(out["track_radius_m"][1])
+    assert out["track_offset_m"][2] == pytest.approx(0.0, abs=1e-9)
+    assert out["track_s_m"][2] == pytest.approx(profile.s[3])

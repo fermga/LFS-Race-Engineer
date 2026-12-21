@@ -136,7 +136,7 @@ def test_no_formula_from_before_the_physics_fixes_is_left():
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
-def test_the_cfg_lines_are_the_ones_the_patch_writes(pages, language):
+def test_the_cfg_lines_match_the_connection_dialog(pages, language):
     page = pages[language]
     for key, value in REQUIRED_SETTINGS.items():
         assert f"{key} {value}" in page

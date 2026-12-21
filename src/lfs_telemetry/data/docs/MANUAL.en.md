@@ -29,38 +29,33 @@ asked whether to delete your settings too; the default answer keeps them.
 
 ## 2. First start: set up LFS
 
-LFS sends no telemetry until it is told to. This is done once.
+Studio receives telemetry over the network. It does not read or write
+files in the game folder. You set the two telemetry streams once and
+enable InSim each time you start LFS.
 
 ### 2.1. OutSim and OutGauge
 
-1. Close LFS. It rewrites its settings file when it exits, so a change
-   made while it runs would be lost, and the application refuses to make
-   it.
-2. Open **Tools → Configure LFS…**
-3. **LFS folder** shows the folder the application found (for example
-   `C:\LFS`). If it is empty or wrong, press **Browse…** and choose the
-   folder that contains `LFS.exe` and `cfg.txt`.
-4. Press **Patch cfg.txt automatically**.
-
-The application writes the OutSim and OutGauge entries into `cfg.txt`,
-leaves everything else in the file as it was and keeps the previous file
-as `cfg.txt.bak`. A message lists what it changed.
-
-If you prefer to do it by hand, **Copy snippet** copies the lines to
-paste at the end of `cfg.txt`.
+1. Close LFS. It rewrites `cfg.txt` when it exits. Make a backup of
+   that file before editing it. If you have never run LFS, start it
+   once and close it to create the file.
+2. In Studio, open **Tools → Configure LFS…** and select **Copy cfg.txt
+   lines**. The lines use the ports in **Tools → Capture settings…**.
+3. Open the original `cfg.txt` in the LFS folder with a text editor.
+   Replace the OutSim and OutGauge entries with the lines you copied.
+   Keep one line per setting and leave the other entries alone.
+4. Save the file. The line `OutSim Opts 1ff` enables the wheel channels,
+   driver inputs and lap distance.
 
 ### 2.2. InSim, inside LFS
 
-InSim cannot be switched on from `cfg.txt`. Do one of these:
+Each time you start LFS, go to **Tools → Configure LFS…** and select
+**Copy InSim command**. In LFS press <kbd>T</kbd>, paste the command
+(`/insim 29999` by default) and press Enter. The light on the capture bar
+turns green when Studio connects. Keep the command out of `cfg.txt`.
 
-- In the same dialog, tick **Open InSim every time LFS starts**. The
-  application adds the line `/insim 29999` to the script
-  LFS runs when it starts (`data\script\autoexec.lfs`, kept before as
-  `autoexec.lfs.bak`), and InSim is always on from the next start of LFS.
-  Untick it to take the line out again.
-- Or each time you start LFS, press <kbd>T</kbd>, type `/insim 29999`
-  and press Enter.
-- Or start LFS with `/insim=29999` (add it to the shortcut you use).
+To check the overlay, select **Overlay only (no CSV recording)** in
+**Capture settings…**, press **● CAPTURE** and drive from the driver's
+view. Turn on the gear and speed displays in **Overlay**.
 
 ### 2.3. Ports
 
@@ -70,38 +65,50 @@ InSim cannot be switched on from `cfg.txt`. Do one of these:
 | OutGauge | 30001 (UDP) | the dashboard: revs, gear, fuel, lights |
 | InSim | 29999 (TCP) | the race: laps, splits, positions, flags, pit stops, the other cars |
 
-Everything stays on this computer: LFS sends to `127.0.0.1` and the
-application listens only there. If you change a port in the **Capture**
-tab, open **Configure LFS…** again and it writes the ports you chose.
+By default LFS sends to `127.0.0.1` on this computer. If you change a
+port in **Tools → Capture settings…**, reopen **Configure LFS…**. For an
+OutSim or OutGauge change, repeat section 2.1 with the new lines. For
+an InSim change, use the new command in section 2.2.
 
-If LFS runs on another computer, type the address of that computer in
-**InSim host** and set `OutSim IP` and `OutGauge IP` in its `cfg.txt` to
-the address of this one.
+If LFS runs on another computer, set **InSim host** in **Capture settings…**
+to the address of the computer running LFS. In its `cfg.txt`, set
+`OutSim IP` and `OutGauge IP` to the address of the computer running Studio.
 
 ## 3. The window
 
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
 │ File   View   Tools   Help                                       │
+├──────────────────────────────────────────────────────────────────┤
+│ [● CAPTURE]  ● LFS 0.8D · BL1 · XFG · inside view   [Settings…]  │
 ├───────────┬───────────────────────────────────────┬──────────────┤
-│ Captures  │  Telemetry · Dampers · Sectors ·      │ Channels     │
-│           │  Stint · Capture · Overlay            │              │
-├───────────┤                                       │ Race         │
-│ Track map │                                       │ dashboard    │
+│ Captures  │  Summary · Tyres · … · Workbook ·     │ Channels     │
+│           │  Overlay · Observer                   │              │
+├───────────┤                                       │              │
+│ Track map │                                       │              │
 │ Elevation │                                       │              │
 ├───────────┴───────────────────────────────────────┴──────────────┤
 │ status bar                                    cursor position    │
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-- The six tabs in the centre are always there: **Telemetry**,
-  **Dampers**, **Sectors**, **Stint**, **Capture** and **Overlay**.
-- The five panels around them can be dragged to another side, floated
-  as separate windows or closed. **Track map** and **Elevation** share
-  one place, and so do **Channels** and **Race dashboard**: click the
-  name at the bottom of the panel to change between them. The **View**
-  menu shows or hides each panel, and **View → Reset Layout** puts them
-  back where they were.
+- The capture bar, under the menus, is always on show: the button that
+  starts and stops a capture, and a light that tells whether LFS is
+  running and connected (section 9).
+- The tabs in the centre are always there. The first six answer one
+  question each about the laps you select: **Summary**, **Tyres**,
+  **Handling balance**, **Brakes**, **Suspension** and **Engine**.
+  Then come **Dampers**, **Sectors**, **Stint**, the **Workbook**, where
+  you arrange the charts yourself, **Overlay** and **Observer**, the page
+  for somebody who watches the session beside you (section 12).
+- The panels around them can be dragged to another side, floated as
+  separate windows or closed. **Track map** and **Elevation** share one
+  place: click the name at the bottom of the panel to change between
+  them. **Channels** is the list of the **Workbook** tab: it is on
+  screen while that tab is, and leaves its room to the others. The
+  **View** menu shows or hides each panel, and **View → Reset Layout**
+  puts them back where they were. One more panel, **Capture log**,
+  stays hidden until you ask for it in that menu.
 - The status bar shows the workspace folder, short messages and, on the
   right, where the cursor of the charts is (in metres or in seconds).
 
@@ -109,8 +116,9 @@ the address of this one.
 
 The size of the window and the place of the panels, the workspace
 folder, the laps you had selected, the workbook and worksheet you were
-on, the overlay modules you had ticked with their place and settings,
-and the language. All of it comes back the next time you start.
+on, the settings of the capture, the overlay modules you had ticked with
+their place and settings, and the language. All of it comes back the
+next time you start.
 
 ### Language
 
@@ -157,19 +165,83 @@ its subfolders.
 - **Refresh** (<kbd>F5</kbd>) reads the folder again. During a capture
   the laps appear by themselves as they are written.
 
-The first lap of the selection is the reference lap: the one the others
-are compared with. The Telemetry tab marks it **(ref)** in its legend.
+The reference lap is the one the others are compared with: the delta,
+the figures in small print under each number and the map by time gained
+or lost are all measured against it. The legend of the laps marks it
+**(ref)**.
+
+- Unless you say otherwise, it is the first lap of the selection.
+- To fix one, right-click a lap and choose **Use as the reference lap**.
+  From then on that lap goes in front of whatever you select of the same
+  car and track, selected or not: click any lap and it is compared with
+  your reference. A star (★) marks it in the list and in the header of
+  the question pages. There is one reference per car and track, and it
+  is remembered. Any whole lap will do: your best, a team mate's, the
+  AI's, an imported one.
+- **Stop using it as the reference lap**, in the same menu, goes back to
+  the first lap of the selection.
+
+The **Sectors**, **Stint** and **Dampers** tabs look at the laps you
+select as they are: a reference lap you did not select is not added to
+them.
 
 A session file can be opened like a lap and shows the whole run, but it
 is left out of averages, trends and the theoretical best. So are partial
 laps and laps started on the grid.
 
-## 5. The Telemetry tab
+## 5. The question pages and the Workbook tab
 
-The Telemetry tab shows charts you arrange yourself, in three levels:
+The first six tabs answer one question each, with the laps selected in
+the **Captures** panel:
+
+| Tab | The question | What it shows |
+|---|---|---|
+| **Summary** | Where do I gain and lose time, and why? | The lap corner by corner against the reference lap, then speed, throttle and brake, and steering |
+| **Tyres** | Are the tyres working inside their grip? | The grip each tyre uses, where a wheel locked, spun or slid, temperatures and loads |
+| **Handling balance** | Does the car understeer or oversteer, and where? | Front against rear slip, what the car rotates against what the steering asks, sideslip and the G-G diagram |
+| **Brakes** | Do I brake late, hard and without locking? | Speed, pedal, deceleration, locked wheels, the front share of the braking and brake power |
+| **Suspension** | Does the suspension work inside its travel? | Travel and damper speed of each wheel, roll and pitch, camber to the road |
+| **Engine** | Do I use the engine and the gearbox well? | Speed, revs, gear, throttle and wheelspin |
+
+A page reads from top to bottom:
+
+- The question. To its right, the lap the figures describe (the first
+  lap compared with the reference one, unless you choose another), the
+  **X-axis** and **Reset zoom**.
+- A row of figures of that lap: top speed, seconds with a wheel locked,
+  share of the lap at full throttle and the like. Under each, in small
+  print, the same figure of the reference lap.
+- The legend of the laps and, with two laps or more and the x-axis by
+  distance, the delta to the reference lap, once.
+- The graphs, each with its title and one line on how to read it. The
+  four wheels of a quantity are four small graphs placed like the
+  wheels of the car seen from above: front left and front right on top,
+  rear left and rear right below, all four on one scale. A yes/no
+  channel (a wheel locked) is a strip with a lane per lap.
+
+All the graphs of a page zoom and move together, and the crosshair is
+the one of the track map and of the other tabs. What section 5.4 says
+of units, scales and colours holds for these pages too. The shaded bands
+on the graphs are the corners of the track, with the numbers they have
+on the map.
+
+**Summary** opens with the table **Corner by corner**: one row per
+corner with the speed the lap arrived with, the lowest it fell to and
+the speed it left with, how many metres before the apex the brake went
+on and how many after it the throttle was floored again, the seconds a
+wheel was locked, spinning or sliding, and the time through the corner.
+With a reference lap every figure carries, in brackets, its difference
+to it, and the last column is the time the corner cost (in red) or gave
+(in green). The rows **Straights** and **Lap** close the table, so that
+the column adds up to the difference between the two laps. Start with
+the corner that cost the most: a click on its row shows it on every
+graph of the page and takes the cursor, on the map too, to its apex.
+
+The **Workbook** tab is for choosing the channels yourself. It shows
+charts you arrange, in three levels:
 
 - A *workbook* is a set of pages. One is open at a time.
-- A *worksheet* is one page: a tab inside the Telemetry tab.
+- A *worksheet* is one page: a tab inside the Workbook tab.
 - A *card* is one chart on the page. A page is a column of cards.
 
 ### 5.1. Workbooks and templates
@@ -220,7 +292,9 @@ A card is one of three types, which you choose in **Edit component**:
 
 The **Channels** panel lists every channel in groups. Tick a channel to
 add it to the active card and untick it to remove it. A card holds up to
-eight.
+eight. The panel is on screen only while the **Workbook** tab is: the
+other tabs choose their channels themselves. If you close it there, the
+**View** menu brings it back.
 
 | Group | What is in it |
 | --- | --- |
@@ -263,15 +337,32 @@ it measures, its unit and how to read it.
   ticked, all the graphs of the page zoom and move together.
 - The strip under the buttons names the loaded laps. In a row with one
   channel each lap has its own colour. In a row shared by several
-  channels each channel has a colour and the laps differ by the style of
-  the line (solid, dashed, dotted), as the strip shows.
-- With two or more laps and the x-axis by distance, a row at the top of
-  each graph, `Δt vs ref [s]`, shows the time each lap gains or loses
+  channels each channel has a colour, named in the line above the plot,
+  and the laps differ by the style of the line (solid, dashed, dotted),
+  as the strip shows. The four wheels always have the same colours and
+  are named FL, FR, RL, RR (front left, front right, rear left, rear
+  right).
+- Every channel is drawn in the unit a driver reads (km/h, degrees,
+  per cent, g, kN, mm, °C), whatever unit the file stores, and its axis
+  follows a rule of its own: a pedal runs from 0 to 100 %, an
+  acceleration is centred on zero, a speed starts at zero. The range
+  comes from the bulk of the lap, so a single spike (a wheel spinning
+  for an instant) runs off the plot and does not flatten the rest. The
+  four wheels of one quantity share one scale in every graph, so a
+  front and a rear wheel can be compared at a glance. The axis does not
+  change when you zoom along the lap.
+- A yes/no channel (a wheel locked, a light on) is a thin strip, filled
+  where it is on, with one lane per lap.
+- With two or more laps and the x-axis by distance, a strip above the
+  worksheets, `Δt vs ref [s]`, shows the time each lap gains or loses
   against the reference lap along the track: above zero it is behind the
-  reference, below zero ahead. When the laps have the splits of LFS, a
-  dashed yellow line in that row shows the theoretical best (the best
-  sector of all the laps, sector by sector) and dotted lines mark the
-  splits.
+  reference, below zero ahead. It is there once, for every worksheet,
+  and follows the zoom and the cursor of the graphs. When the laps have
+  the splits of LFS, a dashed yellow line in it shows the theoretical
+  best (the best sector of all the laps, sector by sector) and dotted
+  lines mark the splits.
+- In a diagram of two accelerations (the G-G diagram) the circles mark
+  0.5 g, 1 g, 1.5 g of total acceleration.
 
 A capture made without the full OutSim packet has no position on the
 track: it can be drawn by time only. The channels a lap does not have
@@ -279,27 +370,62 @@ are greyed out in the **Channels** panel.
 
 ### 5.5. Exporting
 
-**Export PNG…** saves a picture of the active card. **Export CSV…**
-saves its data as a table: for a graph, every sample of the stretch that
-is in view, for each lap.
+Studio includes the car, track and selected laps in each export so you
+or a team mate can identify them later.
+
+**Export PNG…** saves a picture of the active card under a heading: its
+title, the car and the track, what the x-axis is and which stretch is
+shown, how to read what is drawn, and every lap with its colour, its
+line style and its time. The arrow of the button offers **Whole
+worksheet…**: the delta strip and every card of the page in one picture.
+The heading is also stored in the file as its description.
+
+**Export CSV…** saves the data of the active card as a table that
+describes itself. The file starts with lines that begin with `#`: what
+the table holds, the car and the track, the laps (the reference one
+marked) with their times, the x-axis and the stretch, and one line per
+column with its meaning, its sign where it has one and the column of the
+capture it comes from. The table is in the units shown (km/h, %,
+degrees, g, kN), each column named by its name and its unit, with the
+digits that unit deserves. For a graph it holds every sample of the
+stretch in view, for each lap.
+
+The arrow of the button offers two more tables, with one row every 5 m
+of the lap instead of one every hundredth of a second, of the active
+card or of the whole worksheet (the channels of all its graphs). Each row
+has the position, the lap clock, the time lost or gained to the
+reference lap and the mean of each channel over those 5 m (a yes/no
+channel is 1 if it was on at any moment of them). A lap of Blackwood is
+some 660 rows instead of 11 000. Choose distance for the x-axis to
+export either table.
+
+A spreadsheet opens these files as they are; in Python,
+`pandas.read_csv(path, comment="#")`.
 
 ## 6. The Dampers tab
 
 One histogram of damper speed per wheel for the first lap of the
-selection. Rebound (the suspension extending) is on the left and bump
+selection, laid out like the car: front wheels on top, rear wheels
+below. Rebound (the suspension extending) is on the left and bump
 (compressing) on the right; the height of each bar is the share of the
-lap spent at that speed.
+lap spent at that speed. The four histograms have the same scale, so the
+height of the bars can be compared from one wheel to another.
 
 The two dashed lines separate low speed (the body rolling and pitching)
-from high speed (bumps and kerbs). **Low-speed boundary** sets where:
-25 mm/s unless you change it.
+from high speed (bumps and kerbs), and each region is named above the
+plot. **Low-speed boundary** sets where: 25 mm/s unless you change it.
 
-Under each histogram a line gives the average speed in rebound and in
-bump and the share of the lap in each of the four areas. The time the
+The hatched bar at each end, apart from the others, is the share of the
+lap spent beyond the range of the histogram (faster than 200 mm/s), with
+its figure. It does not count for the scale.
+
+Under each histogram a table gives, for rebound and for bump, the mean
+speed and the share of the lap at low and at high speed. The time the
 car stands still is left out and stated apart.
 
 With two laps selected, the second is drawn as an outline over the first
-and the figures show both, A and B.
+and the table shows both, A and B, and the difference between them. The
+line at the top says which lap is A and which is B.
 
 Use it to see whether the left and right sides work alike, whether too
 much time is spent at high speed, and how a change of dampers moved the
@@ -307,48 +433,117 @@ split between bump and rebound.
 
 ## 7. The Sectors tab
 
-Sector times of the selected laps.
+Where the time is, sector by sector, for the selected laps.
 
-- The line at the top says how many laps and sectors there are, where
-  the sectors come from (**InSim splits** when LFS reported them, three
-  equal parts of the lap otherwise) and the theoretical best: the sum of
-  the best time in each sector.
-- Below, the time of each lap in each sector, the best of each sector in
-  bold.
-- The chart has one group of bars per lap and one colour per sector. A
-  dashed line marks the best time of each sector.
+- The tiles at the top give the **Best lap**, the **Theoretical best**
+  (the sum of the best time in each sector), the **Time to find** (the
+  difference between the two) and the best time of each sector with the
+  lap that set it.
+- The line under them says how many sectors there are and where they
+  come from (**InSim splits** when LFS reported them, three equal parts
+  of the lap otherwise), and which laps do not count for the best
+  sectors.
+- The table has one row per lap, one column per sector and one for the
+  **Lap time**. Each cell shows the time and, beside it, the difference
+  to the best of its column. The best of each column is in green and the
+  worst is lightly marked; the last row is the theoretical best. Click a
+  column title to sort by it.
+- The chart shows the time each lap lost to the best of each sector, in
+  seconds: one group of bars per lap and one colour per sector, all on
+  one scale.
 
 Only complete flying laps compete for the best sectors. A lap started on
-the grid is shown and named as not counted; a partial lap is not shown.
+the grid is shown dimmed, its bars as outlines, and named as not counted;
+a partial lap is not shown.
 
 ## 8. The Stint tab
 
 How the car and the pace change lap after lap. Select the laps of a run.
 
-The summary at the top gives the number of laps, car and track, the best
-and the mean lap, the theoretical best and its gap, how much slower each
-lap is than the one before, fuel used in total and per lap with the laps
-it would last, peak acceleration, top speed, pit stops, the change of
-tyre temperature between the first and the last lap, and the grip index.
+The tiles at the top give the number of laps with the car and the track,
+the best and the mean lap, how regular the laps were (the standard
+deviation of the laps averaged), the theoretical best and its gap, how
+much slower or quicker each lap is than the one before, the fuel used
+per lap and the laps the tank still holds (in amber under two laps, in
+red under one), the top speed and the peak accelerations. Under them, a
+line names the laps that are not part of the averages and the laps with
+a pit stop.
 
-Seven charts follow, with the lap number along the bottom:
+Eight charts follow, one point per lap, with the lap number along the
+bottom:
 
-1. **Lap times**: one bar per lap and the mean as a dashed line. Laps
-   with a pit stop are marked.
-2. **Fuel**: per cent of the tank used in each lap and left at its end.
-3. **Tyre temp end-of-lap**: one line per wheel.
-4. **Peak vertical load (suspension)**: the highest load on each wheel.
-5. **Friction use p95 (circle saturation)**: how close each tyre came to
-   its limit.
-6. **Grip index (per wheel)**.
-7. **Damper work — RMS shaft speed**.
+1. **Lap times**: points joined by a line on an axis fitted to the
+   times, with the best lap as a dashed line. A lap that is not in the
+   averages is hollow; if it is off the axis, it is an arrow at its edge
+   with its time.
+2. **Fuel left at the end of the lap**: per cent of the tank.
+3. **Fuel used per lap**: per cent of the tank, on a scale of its own.
+4. **Tyre temp end-of-lap**: one line per wheel.
+5. **Peak vertical load (suspension)**: the highest load on each wheel.
+6. **Friction use p95 (circle saturation)**: how close each tyre came to
+   its limit; the dashed line is the limit.
+7. **Grip index (per wheel)**.
+8. **Damper work — RMS shaft speed**.
+
+The colours of the four wheels are in the line above the charts
+(**Wheels**), which stays in place while the charts scroll. A chart the
+laps have no data for is not shown.
 
 Laps are shown in the order they were driven. Session files, partial
 laps and laps started on the grid are not part of the averages.
 
-## 9. The Capture tab
+## 9. The capture bar
 
-Records what LFS sends into the workspace.
+The strip under the menus records what LFS sends into the workspace and
+tells you how the link to LFS is. It is on show whatever tab is open.
+
+### 9.1. Capturing
+
+1. Press **● CAPTURE**. You can do it in the LFS menus, in the garage
+   or on the track.
+2. The capture waits for LFS and then for the car to move. From then on
+   it records, and the button reads **■ STOP**.
+3. Press **■ STOP** when you finish. The files are closed and the
+   capture ends.
+
+The button is greyed for a moment after each press, while the capture
+starts or stops. The line under the light says what the capture is
+doing, and an error stays there until you press the button again. Once
+a capture has started, **Laps recorded** counts the laps written, and
+the number after it the samples taken.
+
+LFS sends the telemetry of the car only while you see it from the
+driver's view or from a custom view. From an outside view (press V in
+LFS to change it) the capture stays waiting and nothing is recorded.
+
+### 9.2. The light
+
+A light and a line of text, next to the button, tell how the link to LFS
+is. They work without a capture too: the application looks for LFS by
+itself every two seconds.
+
+| Light | What it means |
+| --- | --- |
+| grey | LFS is not running |
+| amber | LFS is running and InSim is closed: the text says what to type in LFS (`/insim 29999`, with the port of the capture settings). Also while a capture waits for LFS, or has lost it and is connecting again |
+| green | connected: the text names the version of LFS, the track, the car on screen and the view. From an outside view it warns that LFS sends no telemetry from there |
+| red | a capture is recording |
+
+A capture started with **Overlay only (no CSV recording)** leaves the
+light green: nothing is being recorded.
+
+To look, the application keeps a connection of its own to LFS, apart
+from the one of the capture, under the name `RaceEngineer UI`. It only
+listens and asks LFS for its state; it never sends it a command. If LFS
+runs on another computer the application cannot tell whether it is
+running: the light is amber and the text says that InSim cannot be
+reached.
+
+### 9.3. Capture settings
+
+**Settings…**, on the bar, opens the options of the capture; so does
+**Tools → Capture settings…**. They are remembered, and what you change
+is used by the next capture.
 
 | Field | What to put |
 | --- | --- |
@@ -358,23 +553,32 @@ Records what LFS sends into the workspace.
 | **OutSim port**, **OutGauge port** | 30000 and 30001 unless you changed them in LFS |
 | **Overlay only (no CSV recording)** | tick it to feed the overlay without recording anything |
 
-1. Press **Start**. You can do it in the LFS menus, in the garage or on
-   the track.
-2. The capture waits for LFS and then for the car to move. From then on
-   it records.
-3. Press **Stop** when you finish. The files are closed and the capture
-   ends.
+**Share with other programs.** LFS sends its telemetry to one port, and
+only one program can listen on it. To use another program at the same
+time, the capture passes on what it receives while it runs:
 
-LFS sends the telemetry of the car only while you see it from the
-driver's view or from a custom view. From an outside view (press V in
-LFS to change it) the capture stays waiting and nothing is recorded.
+| Field | What it does |
+| --- | --- |
+| **Crew Chief** | sends a copy of OutSim to port 30000, where Crew Chief listens |
+| **SimHub** | sends a copy of OutSim to port 63393 and of OutGauge to port 63392, where SimHub listens |
+| **Also send OutSim to:**, **Also send OutGauge to:** | other programs: a port (`4445`), or a host and a port for another computer (`192.168.1.20:30000`), separated by commas |
 
-The light next to **LFS** is grey when no capture runs, amber while the
-capture waits for LFS or has lost it and is connecting again, and green
-when it is connected. The line below says what the capture is doing, and
-an error stays there until you press **Start** or **Stop** again.
-**Laps recorded** counts the laps written, and **Log** shows the
-messages of the capture.
+Crew Chief uses the default OutSim port. When you select it, the capture
+switches to port 30002. Close LFS, open **Tools → Configure LFS…** and
+copy the updated lines into `cfg.txt` as in section 2.1. Check that the
+file now contains `OutSim Port 30002`.
+
+Keep SimHub's automatic configuration of LFS off. Otherwise LFS will
+send to SimHub alone. The other programs receive telemetry while a
+capture runs. **Overlay only (no CSV recording)** is enough.
+
+### 9.4. The capture log
+
+**View → Capture log** opens a panel with the messages of the capture.
+It is hidden until you ask for it, and it is where to look when a
+capture fails without saying why.
+
+### 9.5. The files of a capture
 
 Each capture gets a folder of its own in the workspace, named with the
 filename stem, the date and the time. It holds:
@@ -383,8 +587,8 @@ filename stem, the date and the time. It holds:
 - one file per lap, named with the car, the track and the lap number.
   The file numbered 00 is the run from where you started to the first
   time you cross the finish line: the lap out of the pits, or the first
-  lap of a race from the grid. A lap cut short by **Stop** is kept too.
-  The **Captures** panel marks them **(partial)** or **(start)**.
+  lap of a race from the grid. A lap cut short by **■ STOP** is kept
+  too. The **Captures** panel marks them **(partial)** or **(start)**.
 
 Files are written while you drive, so a capture that ends badly keeps
 what it had recorded. Laps are cut at the finish line, and each lap
@@ -396,44 +600,72 @@ again by itself.
 ## 10. The Overlay tab
 
 Small windows with live data that stay on top of the game. They need a
-capture running: start one in the **Capture** tab (with **Overlay only
-(no CSV recording)** if you do not want to record), then tick the
-modules you want.
+capture running: press **● CAPTURE** on the capture bar (with **Overlay
+only (no CSV recording)** ticked in **Capture settings…** if you do not
+want to record), then tick the modules you want.
 
 ### 10.1. Modules
 
+The modules are listed in three groups. Each row has the box that shows
+the module, a line on what it shows, a percentage and a round arrow.
+
+**Timing**
+
 | Module | What it shows |
 | --- | --- |
-| **Radar** | the cars around yours, seen from above. A dot is white, yellow or red according to how close the car is; the car ahead of you in the standings has a blue rim and the one behind an orange rim; a red bar on one side warns of a car alongside |
-| **G-meter (friction circle)** | a dot that moves with braking, acceleration and cornering |
-| **Delta bar vs personal best** | time gained (green) or lost (red) against your best lap of this capture, at this point of the track |
-| **Speed delta vs PB (same track point)** | how much faster (green) or slower (red) you are now than on your best lap at this point |
-| **Session info (dynamic)** | position, lap, lap times, gaps and the standings |
-| **Grip (per wheel)** | the grip each tyre has in hand: green, yellow near the limit, orange past it, red far past it (three times the slip of its best grip). Three lights say how it went past: **L** locked, **W** wheelspin, **S** sliding sideways |
-| **Gap to driver ahead**, **Gap to driver behind** | the gap to the car in front and to the one behind |
-| **Gear (big digit)** | the gear |
-| **RPM bar** | the revs, as a bar |
-| **Speed (km/h)** | the speed |
-| **Fuel %** | fuel left |
-| **Fuel laps remaining** | laps the fuel lasts at the consumption of the laps driven. In a race over a number of laps, also how many laps of fuel are left over at the flag (`+0.9`) or missing (`-0.4`), and the colour goes by that |
-| **Flags (BLUE / YELLOW)** | blue and yellow flags |
-| **Pit limiter (flashing + speed delta)** | a flashing band while the pit limiter is on, and your speed against the limit |
+| **Delta bar** | the time you are gaining or losing against your best lap of this capture, at this point of the track: the number in seconds (`−0.4`, `+1.2`) over a bar that grows from its centre mark, to the left in green while you gain and to the right in red while you lose. The ends of the bar are its full scale; an arrowhead at an end means the difference is larger than that |
+| **Speed delta** | the same bar for speed: how many km/h faster (green, to the right) or slower (red, to the left) you are now than on your best lap at this point |
+| **Session info** | the kind of session, your position and lap, the current, last and best lap, the delta, the gaps ahead and behind, and the standings: a row per car with its lap, its last lap (its best lap outside a race), the gap to the leader, the interval to the car ahead and its pit stops. Your row is in bold on a lighter band |
+| **Gap ahead**, **Gap behind** | the seconds to the car ahead of you and to the car behind you in the standings, with its position and the distance in metres |
 
-Next to each module, the percentage sets how opaque its window is and
-the round arrow gives the window its original size back. **Deselect
-all** hides every module.
+**Car**
+
+| Module | What it shows |
+| --- | --- |
+| **Gear** | the gear, as one big digit |
+| **RPM bar** | the revs, as a number and on a bar that ends at the red line: green, yellow near the red line and red at it, with a mark every 1000 rpm |
+| **Speed** | the speed in km/h |
+| **Fuel %** | fuel left, as a percentage of the tank: yellow when it is low, red when it is nearly gone |
+| **Laps of fuel** | laps the fuel lasts at the consumption of the laps driven. In a race over a number of laps, also how many laps of fuel are left over at the flag (`+0.9`) or missing (`−0.4`), and the colour goes by that |
+| **Grip** | the grip each tyre has in hand: green, yellow near the limit, orange past it, red far past it (three times the slip of its best grip). Beside each tyre, three boxes say how it went past and fill in orange when it does: **LOCK** (the wheel turns slower than the road), **SPIN** (a driven wheel turns faster) and **SLIDE** (it moves sideways). The arrow beside each number says whether that grip is rising or falling, and the tyre with the least is named at the top |
+| **G-meter** | a dot that moves with braking, acceleration and cornering on a dial with a ring every half g: green under half a g, yellow from there and orange from 1 g. The number is the total, in g |
+
+**Race**
+
+| Module | What it shows |
+| --- | --- |
+| **Flags** | the blue flag on the left and the yellow flag on the right: each lights up in its colour, with its name |
+| **Pit limiter** | a band that flashes while the pit limiter is on, and in the pit lane your speed against the limit: green under it, yellow on it, red over it (the band turns red too). Out on the track with the limiter off it only says that it is off |
+| **Radar** | the cars around yours, seen from above, each drawn at the size of a car and turned the way it points; yours is the white one in the middle. A car is white, yellow or red according to how close it is, and the three rings are those distances. A bar on one side of the dial is a car in that lane, level with where it is along yours: yellow while it is about to draw alongside, red while it overlaps you. The cars just ahead of you and just behind you in the standings have a white outline; while one of them is beyond the edge, an arrow at the top or the bottom says how far away it is. The distance to the edge is written in the corner: it is the scale of the settings while nobody is near, and the dial closes in to a half and a third of it as a car comes close, so that the cars that matter are drawn large |
+
+A colour means the same in every window: green is good (you are
+gaining, there is grip in hand), yellow is caution, orange is past the
+limit and red is bad (you are losing, far past the limit, out of fuel).
+Blue is only the blue flag. White and grey say nothing by themselves.
+
+The percentage of a row sets how solid the background of its window is.
+The numbers stay solid, with a dark edge when the background is faint,
+so they can still be read over a bright sky. The round arrow gives the
+window its original size back. **Deselect all** hides every module.
 
 ### 10.2. Placing the windows
 
+- The first time you tick a module it appears at a place of its own
+  around the edges of the screen: timing on the left, the car along the
+  bottom, the race on the right. From then on it comes back where you
+  left it.
 - Drag a window to move it and drag its bottom right corner to resize
-  it.
+  it. Everything in it grows or shrinks with it; it cannot be made so
+  small that it cannot be read.
 - **Lock overlays (clicks go through to the game)** makes the windows
   ignore the mouse, so a click over one reaches the game and nothing
   moves by accident. Untick it to arrange them.
 - The windows never take the keyboard away from LFS.
 
 About a second and a half after the data stop arriving (the capture
-was stopped or ended) every window dims and shows **NO DATA**.
+was stopped or ended) every window dims what it shows and says **NO
+DATA**. A car standing still is not that: `0` km/h is shown as any
+other speed.
 
 ### 10.3. Settings
 
@@ -492,59 +724,141 @@ How it behaves:
 If the panels are in the headset but show **NO DATA**, no capture is
 feeding them.
 
-## 12. The other panels
+## 12. The Observer tab
 
-### 12.1. Track map
+A page for somebody who follows the session beside you, on a phone, a
+tablet or another computer: the application serves it and a browser
+opens it. It is a broadcast of the session, not a tool: it only shows,
+it sends nothing to LFS and nothing leaves your network. Like the
+overlay, it needs a capture running, and it works in a race, in
+qualifying and in practice.
 
-The selected laps drawn on the track, each in its colour, with a dot
-where the cursor of the charts is. The legend under the map names what
-is drawn and, when something is missing, says why.
+The tab is a switch and an address:
 
-- The picture of the track is under the laps. **Track image** shows or
-  hides it and **Opacity** sets how strong it is. **Calibrate map…**
-  moves or scales the picture if it does not line up with the laps.
-- A dashed white line is the reference line of the track, with marks at
-  its slowest places.
-- A yellow line is the line the LFS AI drives with the car of the lap.
-  It needs the LFS folder (**Tools → Configure LFS…**).
-- The bar under the map replays the first lap of the selection: play and
-  pause, stop, slower, faster, jump to the start or to the end, and a
-  slider to go to any moment. The cursor of every chart follows, and the
-  other selected laps run alongside as dots. **Loop** starts again at
-  the end.
-- The mouse wheel zooms and dragging moves the map.
+- **Serve the observer page** starts it; until you tick it nothing is
+  served. The tab then says **Available** and shows the address to
+  open. **Open it in the browser** opens it on this computer.
+- **Let other devices on my network open it** is what lets a phone or
+  another computer in. Without it the page opens on this computer only.
+  With it, any device connected to the same network (the same router or
+  Wi-Fi) can open the address shown, which looks like
+  `http://192.168.1.20:8765/`. The first time, Windows may ask whether
+  to let the application through the firewall: allow it for private
+  networks.
 
-### 12.2. Elevation
+Both choices are remembered. What the page shows:
 
-The height of the track along the lap, for each selected lap, with a dot
-at the cursor. Orange triangles mark blind crests.
+| Part of the page | What it shows |
+| --- | --- |
+| The top line | The track, the kind of session, the lap of the race with a bar of how much of it is done, the fastest lap and who holds it, and the flag of the track: clear, yellow (with the name of the car that is slow or stopped where it is a danger) or chequered once the race is won. |
+| Positions | The classification. In a race, by position, with the gap to the leader and to the car in front, the last and the best lap and the pit stops; in practice and qualifying, by best lap. For a few seconds a green arrow marks a car that has gained a place and a red one a car that has lost it. A last lap in green was that car's best; in purple, the best of the session. On a wide screen each car also has, after its last lap, the time of each sector of that lap (S1, S2, S3…), with the same colours: green for that car's best time in the sector, purple for the best anybody has done in it. A small flag after a name is the flag that car is being shown, or the chequered one if it has finished. |
+| Observed driver | You: your place and, as you drive, the gear you are in, your speed, the revs of the engine and how far the throttle and the brake are pressed, as two bars. Then the cars in front and behind with the gap to each and, in a race, what that gap changed over your last lap: a negative figure means the two of you are closer, and it is green when that is good news for you and red when it is not. Then the fuel left as a percentage and in laps, the time of the lap in progress and how it compares with your best, your last and best lap, and the sectors of your last lap, coloured as in the table. |
+| Track | The track with every car on it, numbered by position. Yours is orange, a car in the pits is grey, and the holder of the fastest lap has a purple ring. A car that is shown the blue flag turns blue and carries a small blue flag; a car a yellow flag is out for has a yellow ring round it and a yellow flag. |
 
-With the SMX mesh of the track, the panel adds a grey band (the lowest
-and highest ground near the track), a strip coloured by surface
-(asphalt, kerb, run-off, grass) and the banking of the road. LFS does
-not install these meshes: they are a separate download from lfs.net, to
-unpack into `data\smx` in your LFS folder. The line at the bottom of the
-panel says which mesh is in use, or that there is none and where it
-looked.
+Good to know:
 
-### 12.3. Race dashboard
+- The page has no password: whoever is on your network and has the
+  address can see it. It shows the session and nothing else of your
+  computer. On a network you do not trust, leave the second box
+  unticked.
+- It cannot be opened from outside your network.
+- The port is 8765. If another program has it, the application takes a
+  free one and shows it in the address.
+- When the capture stops, the page keeps the last picture and says it
+  is waiting; when Studio is closed, it says there is no signal.
+- The sectors are the ones LFS times: a track with two split lines has
+  three. A lap for which LFS did not give every split shows none, and a
+  track without split lines has no sector columns. On a phone, and on a
+  window too narrow for them, the table leaves them out: yours are
+  always in your panel.
+- What a gap changed over a lap is read each time you cross the line,
+  so it needs two laps of the race against the same car before it
+  shows, and it starts again when that car is another one.
 
-The live data of the capture in one panel, without floating windows:
+## 13. The other panels
 
-- **Timing**: **Position**, **Lap**, **Δ vs best**, **Current lap**,
-  **Last lap**, **Best lap**, **Predicted**, **SPB** (the sum of your
-  best sectors) and **Avg (stint)**.
-- **Gaps to rivals**: **Gap ahead** and **Gap behind**.
-- **Fuel / Drive**: **Fuel**, **Fuel laps left**, **Speed** and
-  **Gear**.
-- **Race classification**: the standings.
+### 13.1. Track map
 
-Like the overlay, it needs a capture running and empties when the data
-stop.
+The circuit seen from above, fitted to the track, with a dot where the
+cursor of the charts is. A bar in a corner gives the scale. The mouse
+wheel zooms, dragging moves the map and a double click fits the track
+again.
 
-## 13. The menus
+Three laps drawn on a circuit in three colours are one line: at that
+size they differ by a pixel. So the map paints one lap with one piece of
+data, as a wide line, and draws the other selected laps as thin grey
+lines under it. **Colour by** chooses the data:
 
-### 13.1. File
+- **Lap**: every lap in its own colour, the one it has on the charts.
+  This is what you see with a single lap.
+- **Time gained / lost**: where the painted lap gains time (green) or
+  loses it (red) against the reference lap, which is the first one you
+  selected; grey where the two are level. It needs two laps, and it is
+  what the map shows as soon as you select two. The numbers are seconds
+  per 100 m: 0.3 means three tenths lost in a corner 100 m long.
+- **Speed**: darker where the car is slow, lighter where it is fast.
+- **Throttle / brake**: green on the throttle, red on the brake, grey
+  while coasting; the stronger the colour, the more pedal.
+- **Tyre state**: the wheel that is worst off at each point, in the four
+  colours of **Grip** in the overlay (section 10.1): grip in
+  hand, near the limit, past it, far past it.
+
+A legend in a corner of the map says what the colours mean. With more
+than one lap selected, **Lap** chooses the lap that is painted. An entry
+that cannot be drawn with the laps you selected is greyed and says why.
+
+**Layers** switches what is drawn besides the laps, and the map
+remembers it:
+
+- **Aerial picture**: the picture of the track, under everything else.
+  **Opacity** sets how strong it is and **Calibrate map…** moves or
+  scales it if it does not line up with the laps.
+- **Track edges** draws both sides of the road from a local path file.
+  For example, copy `BL1.pth` into `smx` in your data folder (section 16).
+- **Corner numbers**: the corners, counted from the finish line, each
+  number beside the track on the outside of the bend. A bend that
+  hardly turns the car is not counted. The same numbers run along the
+  top of the **Elevation** panel.
+- **Finish line and sectors**: a short bar across the track at the
+  finish line and at each sector line (S1, S2).
+- **Reference line** shows the dashed line from the track table.
+- **AI line** shows the dotted line the LFS AI drives with that car.
+  It needs both the path file and a matching copy in `knw`, for example
+  `smx\BL1.pth` and `knw\BL1_XFG.knw` for the XFG at Blackwood GP.
+
+Studio looks for these files only in your data folder. Unavailable
+layers are greyed out. Hover over one to read the reason. The supplied
+reference line works without these optional files.
+
+The bar under the map replays the first lap of the selection: play and
+pause, stop, slower, faster, jump to the start or to the end, and a
+slider to go to any moment. The cursor of every chart follows, and the
+other selected laps run alongside as dots. **Loop** starts again at the
+end.
+
+### 13.2. Elevation
+
+The height of the track along the lap, in metres, as one profile with a
+dot at the cursor. It is the profile of the track itself: the selected
+laps are not drawn one by one, because every lap climbs the same hills
+and their lines lie on top of each other to the centimetre.
+
+- The numbers along the top edge are the corners, the same ones as on
+  the track map. The dashed lines are the finish line and the dotted
+  ones the sector lines.
+- Orange triangles mark blind crests, where less than 60 m of road is in
+  sight. The line above the plot says so while there are any.
+- The mouse wheel zooms and dragging moves the view; a double click
+  shows the whole profile again.
+
+For terrain, place a copy of the environment's `.smx` mesh in the
+`smx` folder of your data folder (section 16). The panel adds a grey
+band for nearby ground heights, a strip coloured by road surface and a
+separate axis for banking. The height profile works without the mesh.
+
+## 14. The menus
+
+### 14.1. File
 
 - **Open Workspace…** (<kbd>Ctrl</kbd>+<kbd>O</kbd>): choose the folder
   of your captures.
@@ -559,30 +873,32 @@ stop.
 To analyse a lap from a replay, yours or another driver's: watch the
 replay in LFS and, during the lap before the one you want, press
 <kbd>Esc</kbd> and choose "Output lap data". LFS writes the next lap,
-from finish line to finish line, to `data\raf` in its folder. **Import
-RAF…** turns that file into a lap in a new folder of the workspace, and
-it appears in the **Captures** panel as **Import**. A window shows the
-progress, with a **Cancel** button. Such a lap has no fuel, temperatures,
-dashboard lights, steering torque or tyre slip: those channels stay
-empty.
+from finish line to finish line, to `data\raf` in its folder. Copy the
+RAF to a folder outside LFS and select that copy in **Import RAF…**.
+Studio creates a lap in a new folder of the workspace. It appears in
+**Captures** as **Import**. The progress window has a **Cancel** button.
+A RAF lap has no fuel, temperatures, dashboard lights, steering torque
+or tyre slip. Those channels stay empty.
 
-### 13.2. View
+### 14.2. View
 
 One entry per panel, to show or hide it; **Reset Layout**; and
 **Language**.
 
-### 13.3. Tools
+### 14.3. Tools
 
-- **Configure LFS…**: the dialog of section 2.
+- **Capture settings…**: the options of the capture (section 9.3).
+- **Configure LFS…** shows the lines for `cfg.txt` and the InSim
+  command to copy (section 2).
 
-### 13.4. Help
+### 14.4. Help
 
 - **Channel guide…** (<kbd>F1</kbd>): what each channel measures and how
   to read it.
 - **User manual…** (<kbd>Shift</kbd>+<kbd>F1</kbd>): this manual.
 - **About**: the version you are running.
 
-## 14. Car data
+## 15. Car data
 
 Some channels (load transfer, friction use, balance) need a few numbers
 about the car: its mass with the driver, wheelbase, track widths, height
@@ -596,10 +912,11 @@ the values it has; the rest keeps coming from the one before.
 1. The table inside the application, with the 20 cars of LFS. The mass
    is the one published on lfs.net plus a 70 kg driver; the geometry and
    the grip are estimates.
-2. The file LFS exports when you press <kbd>O</kbd> in the garage, with
-   the real data of the car as it is set up. The application reads it
-   from your LFS folder (**Tools → Configure LFS…**).
-3. Your own file, `cars.json` in the data folder (section 15), where you
+2. A copy of `CAR_info.bin`. Press <kbd>O</kbd> in the LFS garage to
+   export the car data. Copy the file from the game's `data` folder to
+   `%LOCALAPPDATA%\LFS Race Engineer\car_info`. Create the destination
+   folder if needed and keep the original file name.
+3. Your own file, `cars.json` in the data folder (section 16), where you
    write the values you want to impose for a car.
 4. A calibration, which measures the mass and the weight distribution
    with the car standing still on the track. It is run from the command
@@ -607,10 +924,10 @@ the values it has; the rest keeps coming from the one before.
    the project.
 
 A car none of them knows, a mod for example, gets the values of a
-generic single-seater until you add it to `cars.json`, export its data
-from LFS or calibrate it.
+generic single-seater until you add it to `cars.json`, copy its export
+into `car_info` or calibrate it.
 
-## 15. Where your data is
+## 16. Where your data is
 
 Your captures are in the workspace: `Documents\LFS Race Engineer`
 unless you chose another folder.
@@ -621,55 +938,62 @@ the file explorer):
 
 | What | Where in that folder |
 | --- | --- |
-| settings: window, language, LFS folder, overlay | `settings.ini` |
+| window, language, capture and overlay settings | `settings.ini` |
 | the workbooks you saved | `workbooks` |
 | your car data and calibrations | `cars.json` |
+| copies of car data exported by LFS | `car_info` |
+| optional path files and terrain meshes | `smx` |
+| optional AI lines for each track and car | `knw` |
 | the place you gave a track picture | `track_overlays.json` |
 | the lap cache (safe to delete) | `cache` |
 | the log | `logs\studio.log` |
 
-You can add two folders there yourself: `tracks`, for a picture of your
-own of an environment (for example `BL.png`), and `racing_lines`, for the
-table of a track the application does not bring. Updates do not touch
-that folder.
+You can also create a `tracks` folder for your own pictures (for
+example `BL.png`) and a `racing_lines` folder for track tables. Updates
+leave your data folder untouched.
 
 If something unexpected goes wrong, a message names the log file. Attach
 it when you report a problem.
 
-## 16. A way of working
+## 17. A way of working
 
-1. Set up LFS once (section 2) and start it with `/insim=29999`.
+1. Set the telemetry streams once, then enable InSim each time you
+   start LFS (section 2).
 2. Choose a workspace folder for the car or the season
    (<kbd>Ctrl</kbd>+<kbd>O</kbd>).
-3. In **Capture**, press **Start**, drive your laps and press **Stop**.
+3. Press **● CAPTURE**, drive your laps and press **■ STOP**.
 4. In **Captures**, click your best lap first and add the ones to
    compare with <kbd>Ctrl</kbd> and a click.
-5. In **Telemetry**, start from a template, tick the channels you care
-   about and save the workbook under a name of your own.
+5. Go through **Tyres**, **Handling balance**, **Brakes**,
+   **Suspension** and **Engine**: each answers its question with the
+   laps you picked. For anything else, in **Workbook**, start from a
+   template, tick the channels you care about and save the workbook
+   under a name of your own.
 6. Look at **Sectors** to see where the time is, and at **Stint** to see
    how the run evolved.
 7. For a race without recording, tick **Overlay only (no CSV
-   recording)** before **Start** and choose your modules in **Overlay**.
+   recording)** in **Capture settings…** before you press
+   **● CAPTURE**, and choose your modules in **Overlay**.
 
-## 17. When something does not work
+## 18. When something does not work
 
 | What you see | Why | What to do |
 | --- | --- | --- |
-| The light stays amber | InSim is not on in LFS, or the port is another one | In LFS press <kbd>T</kbd> and type `/insim 29999`. Check **InSim port**. |
-| The light is green but nothing is recorded | The car has not moved yet, or LFS is not sending OutSim and OutGauge | Drive off. If it still records nothing, run **Tools → Configure LFS…** again with LFS closed and read the **Log**. |
-| The capture ends at once with an error about a port | Another capture, or another program, is using the port | Close the other program, or change the port here and in LFS. |
-| A lap has no wheel channels and cannot be drawn by distance | LFS is sending its basic OutSim packet | Run **Tools → Configure LFS…** again: it sets `OutSim Opts 1ff`. |
-| **Configure LFS…** says LFS is running | LFS rewrites `cfg.txt` when it exits | Close LFS and press the button again. |
-| The folder is not accepted in **Configure LFS…** | It has no `LFS.exe` or `cfg.txt` | Choose the right folder with **Browse…**. If LFS has never been started, start it once. |
-| You want the previous `cfg.txt` back | The dialog kept it as `cfg.txt.bak` | With LFS closed, rename it to `cfg.txt`. |
-| **Start** fails at once | The workspace is a folder you cannot write to | Choose another one with **File → Open Workspace…**. |
+| The light stays amber | InSim is not on in LFS, or the port is another one | In LFS press <kbd>T</kbd> and type what the text next to the light says (`/insim 29999`). Check **InSim port** in **Capture settings…**. |
+| The light stays grey with LFS open | Studio has not detected LFS | In LFS press <kbd>T</kbd> and enter the command shown in **Tools → Configure LFS…**. |
+| The light is red but nothing is recorded | The car has not moved yet, you see it from an outside view, or LFS is not sending OutSim and OutGauge | Drive off from the driver's view. If it still records nothing, read the **Capture log** and check the entries in `cfg.txt` with LFS closed (section 2.1). |
+| The capture ends at once with an error about a port | Another capture, or another program, is using the port | Close the other program, or change the port in **Capture settings…** and in LFS. |
+| A lap has no wheel channels and cannot be drawn by distance | LFS is sending its basic OutSim packet | Close LFS, check that `cfg.txt` contains `OutSim Opts 1ff` and record a new lap. |
+| Changes to `cfg.txt` disappeared | LFS rewrote the file on exit | Close LFS before editing, then repeat section 2.1. |
+| You want the previous `cfg.txt` back | You need the original settings | Close LFS and restore the backup you made in section 2.1. |
+| **● CAPTURE** fails at once | The workspace is a folder you cannot write to | Choose another one with **File → Open Workspace…**. |
 | The overlay windows are not visible over LFS | LFS runs in exclusive full screen | See section 10.4. |
-| The overlay shows **NO DATA** | No capture is running | Start a capture in the **Capture** tab. |
-| The track map has no picture or no reference line | The track is not one the application brings | The laps are still drawn. You can add your own picture (section 15). |
-| The elevation says the terrain is off | The SMX meshes are not in your LFS folder | See section 12.2. |
-| Load transfer or friction use look wrong for a mod | The application does not know the car | See section 14. |
+| The overlay shows **NO DATA** | No capture is running | Press **● CAPTURE** on the capture bar. |
+| The track map has no picture or no reference line | The track is not one the application brings | The laps are still drawn. You can add your own picture (section 16). |
+| The elevation says the terrain is off | The mesh is missing or unreadable | Check the `.smx` file in your data folder (section 13.2). The height profile still works. |
+| Load transfer or friction use look wrong for a mod | The application does not know the car | See section 15. |
 
-## 18. Limits you should know
+## 19. Limits you should know
 
 - The connection to LFS and the VR mirror are tested with stand-ins for
   LFS and for SteamVR, not with every version of the game or every

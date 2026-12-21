@@ -35,7 +35,6 @@ from tests.studio._dock_fixtures import (  # noqa: E402
     deliver,
     make_lap,
     make_track,
-    no_lfs_on_this_machine,
     write_mesh,
 )
 from tests.studio._workbook_fixtures import dispose  # noqa: E402
@@ -51,7 +50,6 @@ def qapp():
 
 @pytest.fixture
 def track(tmp_path: Path, monkeypatch):
-    no_lfs_on_this_machine(monkeypatch)
     return make_track(tmp_path / "t", "XX1", radius=RADIUS, n_nodes=120, finish_node=30)
 
 

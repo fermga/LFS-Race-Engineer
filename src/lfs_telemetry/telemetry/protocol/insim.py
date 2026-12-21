@@ -626,7 +626,7 @@ class RaceContext:
     def _on_tiny(self, packet: InSimTiny) -> None:
         sub_t = packet.sub_t
         if sub_t == TINY_REN:
-            # "race end (return to race setup screen)". The cars are gone
+            # "race end (return to pre-race screen)". The cars are gone
             # from the track, but the players stay on the grid with their
             # PLIDs (only IS_PLL and TINY_CLR take a slot away), and so do
             # their laps until the next race starts.

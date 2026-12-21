@@ -19,7 +19,7 @@ the fuel at the next:
   at 70 % of a lap would count the last 30 % as a whole one, and report a
   range three times too long);
 * a lap in which fuel went in (a pit stop), or in which the level jumped
-  (another setup loaded in the garage), says nothing about consumption and
+  (for example after returning to the garage), says nothing about consumption and
   is left out, instead of entering the mean as a small burn or as none;
 * a new session starts from nothing (:meth:`FuelTracker.reset`).
 

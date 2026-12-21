@@ -2,7 +2,7 @@
 
 Pressing **O** in the LFS garage writes a small binary file that describes
 the car as it stands there: mass, geometry, drivetrain, engine and the
-four wheels with the current setup. It is the best source for the numbers
+four wheels at the time of export. It is the best source for the numbers
 telemetry cannot give (wheelbase, track widths, height of the centre of
 gravity), and it also exists for cars that are not in the built-in table.
 
@@ -122,7 +122,7 @@ class CarInfoWheel:
     max_susp_deflection_m: float
     tyre_vert_spring: float
     tyre_vert_deflection: float
-    # Setup-screen fields (officially documented at offset 4 of each wheel
+    # Wheel fields (officially documented at offset 4 of each wheel
     # block in CAR_info.bin; LFS in-game garage exposes them as kPa / °C /
     # toe-in degrees).
     tyre_pressure_kpa: float
@@ -166,7 +166,7 @@ class CarInfoBin:
     max_power_rpm: float
     # Chassis bulk numbers (the spec calls these "approx" because LFS
     # actually derives them from per-wheel geometry; they are still the
-    # authoritative figures for setup / strategy code).
+    # authoritative figures for telemetry analysis).
     fuel_capacity_l: float
     mass_kg: float
     wheelbase_m: float

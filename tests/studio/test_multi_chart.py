@@ -16,6 +16,7 @@ pytest.importorskip("PySide6")
 
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.charts import MultiChannelChart
+from lfs_telemetry.studio.i18n import channel_label
 from tests.studio._tab_fixtures import analysis_lap
 from tests.studio._workbook_fixtures import (
     dispose,
@@ -265,7 +266,7 @@ def test_overlay_rows_keep_their_plot_when_a_channel_joins(chart):
     assert chart._rows[key] is row
     assert _item(chart, "throttle", row=key) is throttle
     assert len(row.items) == 3
-    assert [label.text for _sample, label in row.legend.items] == ["throttle", "brake", "clutch"]
+    assert row.legend_names() == [channel_label(c) for c in ("throttle", "brake", "clutch")]
 
 
 def test_normalised_traces_span_zero_to_one(chart):
@@ -301,10 +302,8 @@ def test_normalised_channels_share_one_row_whatever_their_units(chart):
         _x, y = item.getOriginalDataset()
         assert y.min() == pytest.approx(0.0) and y.max() == pytest.approx(1.0)
     assert row.view().viewRange()[1] == pytest.approx([-0.02, 1.02])
-    assert [label.text for _sample, label in row.legend.items] == [
-        "yaw_rate_rads",
-        "input_steer",
-        "throttle",
+    assert row.legend_names() == [
+        channel_label(c) for c in ("yaw_rate_rads", "input_steer", "throttle")
     ]
     assert chart._splitter.count() == 1
 
@@ -603,3 +602,272 @@ def test_visible_frame_names_the_time_axis_and_copes_with_no_laps(chart):
     chart.set_laps([make_lap(columns=["throttle"], duration_s=60.0)])
     frame = chart.visible_frame()
     assert frame["time_s"].iloc[[0, -1]].tolist() == pytest.approx([0.0, 60.0])
+
+
+# ---------------------------------------------------------------------------
+# What a row looks like: the rules of ``telemetry.display``
+# ---------------------------------------------------------------------------
+
+
+def _y_range(chart: MultiChannelChart, key: str) -> tuple[float, float]:
+    low, high = chart._rows[key].view().viewRange()[1]
+    return float(low), float(high)
+
+
+def _left_label(chart: MultiChannelChart, key: str) -> str:
+    return chart._rows[key].plot.getAxis("left").labelText
+
+
+def test_a_trace_is_drawn_in_the_unit_a_driver_reads(chart):
+    lap = make_lap(columns=[])  # speed_ms runs between 20 and 40 m/s
+    chart.set_channels(["speed_ms"])
+    chart.set_laps([lap])
+
+    stored = lap.enriched["speed_ms"].to_numpy()
+    _x, drawn = _item(chart, "speed_ms").getOriginalDataset()
+    assert drawn == pytest.approx(stored * 3.6)
+    assert _left_label(chart, "speed_ms") == f"{channel_label('speed_ms')} [km/h]"
+    # The table of the export keeps the stored unit: the column says m/s.
+    assert chart.visible_frame()["speed_ms"].to_numpy() == pytest.approx(stored)
+
+
+def test_a_pedal_axis_is_zero_to_a_hundred_whatever_the_lap(chart):
+    feathered = make_lap(columns=[], extra={"throttle": np.linspace(0.2, 0.4, 600)})
+    chart.set_channels(["throttle"])
+    chart.set_laps([feathered])
+
+    low, high = _y_range(chart, "throttle")
+    assert low == pytest.approx(-3.0) and high == pytest.approx(103.0)  # 0..100 and a margin
+
+
+def test_one_spike_does_not_set_the_axis(chart):
+    # A wheel that spins for an instant reads a slip ratio of 5.7.
+    slip = np.full(600, 0.02)
+    slip[300] = 5.7
+    lap = make_lap(columns=[], extra={"wheel_FL_slip_ratio": slip})
+    chart.set_channels(["wheel_FL_slip_ratio"])
+    chart.set_laps([lap])
+
+    low, high = _y_range(chart, "wheel_FL_slip_ratio")
+    assert -40.0 < low < 0.0 < high < 40.0, "per cent, around the peak of the tyre"
+
+
+def test_the_y_axis_stays_put_when_the_user_zooms(chart):
+    lap = make_lap(columns=[])
+    chart.set_channels(["speed_ms"])
+    chart.set_laps([lap])
+    before = _y_range(chart, "speed_ms")
+
+    chart.set_x_range(100.0, 200.0)
+
+    assert _y_range(chart, "speed_ms") == pytest.approx(before)
+
+
+def test_the_four_wheels_share_one_scale_in_separate_rows(chart):
+    loads = {
+        "wheel_FL_vertical_load_n": np.linspace(2000.0, 6000.0, 600),
+        "wheel_FR_vertical_load_n": np.linspace(2500.0, 5500.0, 600),
+        "wheel_RL_vertical_load_n": np.linspace(1000.0, 2000.0, 600),
+        "wheel_RR_vertical_load_n": np.linspace(1000.0, 9000.0, 600),
+    }
+    lap = make_lap(columns=[], extra=loads)
+    # Two of the four, each in its own row: the scale is that of the four.
+    chart.set_channels(["wheel_FL_vertical_load_n", "wheel_RL_vertical_load_n"])
+    chart.set_laps([lap])
+
+    front = _y_range(chart, "wheel_FL_vertical_load_n")
+    rear = _y_range(chart, "wheel_RL_vertical_load_n")
+    assert front == pytest.approx(rear)
+    assert front[1] >= 9.0, "kN, with room for the wheel that is not drawn"
+    assert front[0] <= 0.0, "a load starts at zero"
+
+
+def test_wheels_in_one_row_are_named_by_their_letters_and_keep_their_colours(chart):
+    from lfs_telemetry.studio.theme import WHEEL_COLORS
+
+    columns = [f"wheel_{wheel}_slip_ratio" for wheel in ("FL", "FR", "RL", "RR")]
+    lap = make_lap(columns=columns)
+    chart.set_overlay_mode(True)
+    chart.set_channels(columns)
+    chart.set_laps([lap])
+
+    (key,) = chart._rows
+    row = chart._rows[key]
+    assert row.legend == [(wheel, WHEEL_COLORS[wheel]) for wheel in ("FL", "FR", "RL", "RR")]
+    for column, wheel in zip(columns, ("FL", "FR", "RL", "RR"), strict=True):
+        assert row.items[(0, column)].opts["pen"].color().name() == WHEEL_COLORS[wheel]
+    label = _left_label(chart, key)
+    assert label.endswith("[%]") and "FL" not in label, "the quantity once, without a wheel"
+
+
+def test_channels_of_one_unit_and_different_rules_do_not_share_a_row(chart):
+    # A pedal and a slip ratio are both per cent: 0..100 against -30..30.
+    lap = make_lap(columns=["throttle", "brake", "wheel_FL_slip_ratio"])
+    chart.set_overlay_mode(True)
+    chart.set_channels(["throttle", "wheel_FL_slip_ratio", "brake"])
+    chart.set_laps([lap])
+
+    assert [row.channels for row in chart._all_rows()] == [
+        ["throttle", "brake"],
+        ["wheel_FL_slip_ratio"],
+    ]
+
+
+def test_the_legend_is_not_an_item_of_the_plot(chart):
+    lap = make_lap(columns=["throttle", "brake"])
+    chart.set_overlay_mode(True)
+    chart.set_channels(["throttle", "brake"])
+    chart.set_laps([lap])
+
+    (row,) = chart._all_rows()
+    assert row.legend_names() == [channel_label("throttle"), channel_label("brake")]
+    assert row.plot.getPlotItem().legend is None, "nothing is drawn over the samples"
+    assert row.plot.getPlotItem().titleLabel.isVisible()
+
+    chart.set_channels(["throttle"])  # one channel: its name is on the axis
+    assert row.legend == []
+
+
+# ---------------------------------------------------------------------------
+# Flags are strips
+# ---------------------------------------------------------------------------
+
+
+def _flag_lap(name: str, on: slice) -> object:
+    flag = np.zeros(600)
+    flag[on] = 1.0
+    return make_lap(name, columns=["throttle"], extra={"wheel_FL_lockup": flag})
+
+
+def test_a_flag_is_a_strip_with_a_lane_per_lap(chart, qapp):
+    from lfs_telemetry.telemetry.display import FLAG
+
+    a, b = _flag_lap("a.csv", slice(100, 150)), _flag_lap("b.csv", slice(300, 320))
+    chart.set_channels(["throttle", "wheel_FL_lockup"])
+    chart.set_laps([a, b])
+    _settle(qapp)
+
+    strip = chart._rows["wheel_FL_lockup"]
+    assert strip.kind == FLAG
+    assert strip.legend_names() == [channel_label("wheel_FL_lockup")]
+    # Two lanes: the first lap on top. Each is filled from its floor.
+    top, bottom = strip.items[(0, "wheel_FL_lockup")], strip.items[(1, "wheel_FL_lockup")]
+    assert (top.opts["fillLevel"], bottom.opts["fillLevel"]) == (1.0, 0.0)
+    _x, y = top.getOriginalDataset()
+    assert y.min() == pytest.approx(1.0) and 1.0 < y.max() < 2.0
+    _x, y = bottom.getOriginalDataset()
+    assert y.min() == pytest.approx(0.0) and 0.0 < y.max() < 1.0
+    # A strip is as high as its lanes need and does not grow with the chart.
+    assert strip.plot.maximumHeight() == strip.plot.minimumHeight() < 110
+    assert chart._rows["throttle"].plot.height() > strip.plot.height()
+
+
+def test_a_strip_gets_a_lane_more_when_a_lap_joins(chart):
+    a, b = _flag_lap("a.csv", slice(100, 150)), _flag_lap("b.csv", slice(300, 320))
+    chart.set_channels(["wheel_FL_lockup"])
+    chart.set_laps([a])
+    strip = chart._rows["wheel_FL_lockup"]
+    one_lane = strip.plot.minimumHeight()
+
+    chart.set_laps([a, b])
+
+    assert chart._rows["wheel_FL_lockup"] is strip
+    assert strip.plot.minimumHeight() > one_lane
+    assert strip.items[(0, "wheel_FL_lockup")].opts["fillLevel"] == 1.0, "moved up a lane"
+
+
+# ---------------------------------------------------------------------------
+# The delta row can be left to the owner
+# ---------------------------------------------------------------------------
+
+
+def test_the_delta_row_can_be_turned_off(chart):
+    a = make_lap("a.csv", columns=["throttle"])
+    b = make_lap("b.csv", columns=["throttle"], seed=1)
+    chart.set_channels(["throttle"])
+    chart.set_laps([a, b])
+    assert chart.has_delta() and chart._delta_row is not None
+
+    chart.set_delta_visible(False)
+
+    assert not chart.has_delta() and chart._delta_row is None
+    assert chart._splitter.count() == 1
+
+    chart.set_delta_visible(True)
+    assert chart._delta_row is not None
+    assert sorted(chart._delta_row.items) == [(1, "__delta__")], "filled again"
+
+
+def test_the_delta_row_names_its_lines(chart):
+    a = make_lap("a.csv", columns=["throttle"])
+    b = make_lap("b.csv", columns=["throttle"], seed=1)
+    chart.set_channels(["throttle"])
+    chart.set_laps([a, b])
+
+    assert chart._delta_row.legend_names() == ["b"]
+
+
+def test_the_x_axis_title_can_be_left_out(chart):
+    lap = make_lap(columns=["throttle"])
+    chart.set_channels(["throttle"])
+    chart.set_laps([lap])
+    axis = chart._rows["throttle"].plot.getAxis("bottom")
+    assert axis.label.isVisible()
+
+    chart.set_x_title_visible(False)
+
+    assert not axis.label.isVisible()
+    assert axis.style["showValues"], "the tick values stay"
+
+
+def test_a_strip_of_the_four_wheels_names_each_wheel_beside_its_lanes(chart):
+    from lfs_telemetry.studio.charts.names import family_label
+
+    wheels = ("FL", "FR", "RL", "RR")
+    columns = [f"wheel_{wheel}_lockup" for wheel in wheels]
+    flags = {column: (np.arange(600) % 100 < 10).astype(float) for column in columns}
+    a = make_lap("a.csv", columns=[], extra=flags)
+    b = make_lap("b.csv", columns=[], extra=flags)
+    chart.set_overlay_mode(True)
+    chart.set_channels(columns)
+    chart.set_laps([a, b])
+
+    (strip,) = chart._all_rows()[1:]  # after the delta row
+    assert strip.legend_names() == [family_label(columns)], "the quantity, once"
+    ticks = strip.plot.getAxis("left")._tickLevels[0]
+    assert [text for _y, text in ticks] == list(wheels)
+    heights = [y for y, _text in ticks]
+    assert heights == sorted(heights, reverse=True), "front left on top"
+    # The two laps of a wheel are next to each other; the next wheel is
+    # further away than a lane.
+    floors = {key: item.opts["fillLevel"] for key, item in strip.items.items()}
+    assert floors[(0, columns[0])] - floors[(1, columns[0])] == pytest.approx(1.0)
+    assert floors[(1, columns[0])] - floors[(0, columns[1])] > 1.0
+
+
+# ---------------------------------------------------------------------------
+# Bands: the corners of the track behind the traces
+# ---------------------------------------------------------------------------
+
+
+def test_bands_are_shaded_on_every_row_and_named_on_the_first(chart):
+    lap = make_lap(columns=["throttle", "brake"])
+    chart.set_channels(["throttle", "brake"])  # two rows
+    chart.set_laps([lap])
+
+    chart.set_bands([(400.0, 500.0, "1"), (1600.0, 1700.0, "2")])
+
+    first, second = chart._all_rows()
+    regions = [i for i in first.band_items if isinstance(i, pg.LinearRegionItem)]
+    assert [tuple(r.getRegion()) for r in regions] == [(400.0, 500.0), (1600.0, 1700.0)]
+    assert len(first.band_items) == 4, "two bands and their two numbers"
+    assert len(second.band_items) == 2, "the numbers are written once"
+    assert not any(r.movable for r in regions), "they are marks, not handles"
+    assert chart.bands() == [(400.0, 500.0, "1"), (1600.0, 1700.0, "2")]
+
+    chart.set_axis_kind("time")  # metres of lap mean nothing against seconds
+    assert all(row.band_items == [] for row in chart._all_rows())
+
+    chart.set_axis_kind("distance")
+    chart.set_bands([])
+    assert all(row.band_items == [] for row in chart._all_rows())

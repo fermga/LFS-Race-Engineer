@@ -2,10 +2,10 @@
 
 Reads the points of one line of ``racing_lines/<TRACK>_racing.csv`` (the
 centreline or the driven line) and, when asked, one value per point (the
-target speed, from which the dock picks the apex markers). The file is
-opened by :func:`lfs_telemetry.telemetry.track.loader.read_racing_table`,
-like for every other reader of the table; that module also describes it.
-No Qt in here.
+target speed, say). The file is opened by
+:func:`lfs_telemetry.telemetry.track.loader.read_racing_table`, like for
+every other reader of the table; that module also describes it. No Qt in
+here.
 """
 
 from __future__ import annotations

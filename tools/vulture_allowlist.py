@@ -8,7 +8,7 @@ stays, so the report itself can be kept empty and a new entry in it
 means new dead code:
 
     python -m vulture src/lfs_telemetry tools/vulture_allowlist.py \\
-        --min-confidence 60 --exclude "*/experimental/*"
+        --min-confidence 60
 
 must print nothing (``--min-confidence 80`` prints nothing even without
 this file). When it reports a name: delete the code if nothing uses it,
@@ -26,6 +26,15 @@ vulture, never run: ``_`` stands for "some object".
 # ---------------------------------------------------------------------------
 # Called by Qt or by the standard library, not by our code
 # ---------------------------------------------------------------------------
+
+# app/observer_server.py
+_.daemon_threads  # variable. read by socketserver: request threads end with the program
+_.allow_reuse_address  # variable. read by socketserver when the port is bound
+_.server_version  # variable. read by http.server for the Server header
+_.sys_version  # variable. read by http.server for the Server header
+_.do_GET  # method. called by http.server for a GET request
+_.do_HEAD  # method. called by http.server for a HEAD request
+_.log_message  # method. called by http.server for every request
 
 # cli/_common.py
 _.writable  # method. io protocol method of the protected stream
@@ -192,36 +201,36 @@ old_penalty  # variable. decoded packet field. Read by: tests (test_protocol_wir
 # ---------------------------------------------------------------------------
 
 # telemetry/car_info_bin.py
-unsprung_mass_kg  # variable. CAR_info.bin field. Read by: tests (test_setup_overrides.py); experimental (setup_tab.py, suspension.py)
-tyre_width_m  # variable. CAR_info.bin field. Read by: tests (test_setup_overrides.py); experimental (setup_tab.py)
-sidewall_height_prop  # variable. CAR_info.bin field. Read by: tests (test_setup_overrides.py); experimental (setup_tab.py)
-rim_radius_m  # variable. CAR_info.bin field. Read by: tests (test_setup_overrides.py); experimental (setup_tab.py)
-rim_width_m  # variable. CAR_info.bin field. Read by: tests (test_setup_overrides.py); experimental (setup_tab.py)
-spring_const  # variable. CAR_info.bin field. Read by: tests (test_car_info_bin.py, test_setup_overrides.py); experimental (setup_overrides.py, setup_tab.py, ...)
-damping_comp  # variable. CAR_info.bin field. Read by: tests (test_setup_overrides.py); experimental (setup_overrides.py, setup_tab.py, ...)
-damping_rebound  # variable. CAR_info.bin field. Read by: tests (test_setup_overrides.py); experimental (setup_overrides.py, setup_tab.py, ...)
-camber_rad  # variable. CAR_info.bin field. Read by: tests (test_setup_overrides.py); experimental (setup_overrides.py, setup_tab.py)
-inclination_rad  # variable. CAR_info.bin field. Read by: tests (test_setup_overrides.py); experimental (setup_tab.py)
-caster_rad  # variable. CAR_info.bin field. Read by: tests (test_setup_overrides.py); experimental (setup_tab.py)
-scrub_radius_m  # variable. CAR_info.bin field. Read by: tests (test_setup_overrides.py); experimental (setup_tab.py)
-moment_inertia  # variable. CAR_info.bin field. Read by: tests (test_setup_overrides.py)
-susp_deflection_m  # variable. CAR_info.bin field. Read by: tests (test_setup_overrides.py)
-max_susp_deflection_m  # variable. CAR_info.bin field. Read by: tests (test_setup_overrides.py); experimental (setup_tab.py)
-tyre_vert_spring  # variable. CAR_info.bin field. Read by: tests (test_setup_overrides.py); experimental (setup_tab.py, suspension.py)
-tyre_vert_deflection  # variable. CAR_info.bin field. Read by: tests (test_setup_overrides.py)
-tyre_pressure_kpa  # variable. CAR_info.bin field. Read by: tests (test_car_info_bin.py, test_setup_overrides.py); experimental (setup_overrides.py, setup_tab.py)
-toe_in_rad  # variable. CAR_info.bin field. Read by: tests (test_setup_overrides.py); experimental (setup_overrides.py, setup_tab.py)
-fuel_tank_x_m  # variable. CAR_info.bin field. Read by: tests (test_setup_overrides.py); experimental (setup_tab.py)
-fuel_tank_y_m  # variable. CAR_info.bin field. Read by: tests (test_setup_overrides.py); experimental (setup_tab.py)
-fuel_tank_z_m  # variable. CAR_info.bin field. Read by: tests (test_setup_overrides.py); experimental (setup_tab.py)
-max_torque_nm  # variable. CAR_info.bin field. Read by: tests (test_car_info_bin.py, test_setup_overrides.py); experimental (setup_tab.py)
-max_torque_rpm  # variable. CAR_info.bin field. Read by: tests (test_setup_overrides.py); experimental (setup_tab.py)
-max_power_kw  # variable. CAR_info.bin field. Read by: tests (test_car_info_bin.py, test_setup_overrides.py); experimental (setup_tab.py)
-max_power_rpm  # variable. CAR_info.bin field. Read by: tests (test_setup_overrides.py); experimental (setup_tab.py)
-fuel_capacity_l  # variable. CAR_info.bin field. Read by: tests (test_car_info_bin.py, test_setup_overrides.py); experimental (setup_editor_tab.py, setup_overrides.py, ...)
-drivetrain_efficiency  # variable. CAR_info.bin field. Read by: tests (test_setup_overrides.py); experimental (setup_editor_tab.py, setup_overrides.py, ...)
-brake_strength_nm  # variable. CAR_info.bin field. Read by: tests (test_setup_overrides.py); experimental (setup_editor_tab.py, setup_overrides.py, ...)
-brake_balance_front  # variable. CAR_info.bin field. Read by: tests (test_car_info_bin.py, test_setup_overrides.py); experimental (setup_editor_tab.py, setup_overrides.py, ...)
+unsprung_mass_kg  # variable. CAR_info.bin field.
+tyre_width_m  # variable. CAR_info.bin field.
+sidewall_height_prop  # variable. CAR_info.bin field.
+rim_radius_m  # variable. CAR_info.bin field.
+rim_width_m  # variable. CAR_info.bin field.
+spring_const  # variable. CAR_info.bin field.
+damping_comp  # variable. CAR_info.bin field.
+damping_rebound  # variable. CAR_info.bin field.
+camber_rad  # variable. CAR_info.bin field.
+inclination_rad  # variable. CAR_info.bin field.
+caster_rad  # variable. CAR_info.bin field.
+scrub_radius_m  # variable. CAR_info.bin field.
+moment_inertia  # variable. CAR_info.bin field.
+susp_deflection_m  # variable. CAR_info.bin field.
+max_susp_deflection_m  # variable. CAR_info.bin field.
+tyre_vert_spring  # variable. CAR_info.bin field.
+tyre_vert_deflection  # variable. CAR_info.bin field.
+tyre_pressure_kpa  # variable. CAR_info.bin field.
+toe_in_rad  # variable. CAR_info.bin field.
+fuel_tank_x_m  # variable. CAR_info.bin field.
+fuel_tank_y_m  # variable. CAR_info.bin field.
+fuel_tank_z_m  # variable. CAR_info.bin field.
+max_torque_nm  # variable. CAR_info.bin field.
+max_torque_rpm  # variable. CAR_info.bin field.
+max_power_kw  # variable. CAR_info.bin field.
+max_power_rpm  # variable. CAR_info.bin field.
+fuel_capacity_l  # variable. CAR_info.bin field.
+drivetrain_efficiency  # variable. CAR_info.bin field.
+brake_strength_nm  # variable. CAR_info.bin field.
+brake_balance_front  # variable. CAR_info.bin field.
 
 # telemetry/raf.py
 max_deflect_m  # variable. RAF file field. Read by: tests (test_raf_reader.py)
@@ -245,7 +254,7 @@ _.speed_metric_a_kmh  # property. SMX / KNW / PIN field. Read by: tests (test_kn
 _.speed_metric_b_kmh  # property. SMX / KNW / PIN field. No reference in the repository: kept as part of the record or API it belongs to
 
 # telemetry/track/pin.py
-_.bbox  # property. SMX / KNW / PIN field. Read by: tests (test_enrich.py, test_pin.py, ...); scripts (racing_line_view.py); docs (README.md, README.md); experimental (track_enrich.py)
+_.bbox  # property. SMX / KNW / PIN field. Read by: tests (test_enrich.py, test_pin.py, ...); scripts (racing_line_view.py); docs (README.md, README.md)
 
 # telemetry/track/pth.py
 PATHF_RECT  # variable. PTH format flag (complete table). Read by: tests (track_builders.py)
@@ -261,9 +270,9 @@ start_heading_rad  # variable. PthPath / TrackProfile field. Read by: tests (tes
 surface_fractions  # variable. PthPath / TrackProfile field. Read by: tests (test_smx_geom3d.py)
 surface_classes  # variable. PthPath / TrackProfile field. Read by: tests (test_smx_geom3d.py)
 apex_visibility_m  # variable. PthPath / TrackProfile field. Read by: tests (test_smx_geom3d.py)
-barrier_left_m  # variable. PthPath / TrackProfile field. Read by: experimental (track_enrich.py)
-barrier_right_m  # variable. PthPath / TrackProfile field. Read by: experimental (track_enrich.py)
-effective_width_m  # variable. PthPath / TrackProfile field. Read by: experimental (track_enrich.py)
+barrier_left_m  # variable. PthPath / TrackProfile field.
+barrier_right_m  # variable. PthPath / TrackProfile field.
+effective_width_m  # variable. PthPath / TrackProfile field.
 los_apex_m  # variable. PthPath / TrackProfile field. No reference in the repository: kept as part of the record or API it belongs to
 
 # telemetry/track/smx.py
@@ -368,7 +377,7 @@ reload_car_registry  # function. public API. Read by: tests (test_car_data.py)
 _sample_to_row  # function. public API. Read by: tests (test_outsim2_pipeline.py)
 
 # telemetry/sectors.py
-_.length_m  # property. public API. Read by: tests (_workbook_fixtures.py, lap_builders.py, ...); scripts (racing_line_view.py, track_view.py); experimental (mods.py)
+_.length_m  # property. public API. Read by: tests (_workbook_fixtures.py, lap_builders.py, ...); scripts (racing_line_view.py, track_view.py)
 
 # telemetry/stint.py
 _.from_dir  # method. public API. Read by: docs (README.md)
@@ -397,7 +406,7 @@ _.total_length_m  # property. track API. Read by: tests (test_enrich.py, test_pt
 _.finish_index  # property. track API. Read by: tests (test_pth_synthetic.py)
 _.total_climb_m  # property. track API. Read by: tests (test_pth_synthetic.py); scripts (racing_line_view.py)
 _.elevation_range_m  # property. track API. Read by: tests (test_pth.py, test_smx_parser.py); scripts (racing_line_view.py, track_view.py)
-list_path_files  # function. track API. Read by: tests (test_enrich.py, test_pth.py, ...); scripts (racing_line_view.py, track_view.py); experimental (track_enrich.py)
+list_path_files  # function. track API. Read by: tests (test_enrich.py, test_pth.py, ...); scripts (racing_line_view.py, track_view.py)
 
 # telemetry/track/racing_line.py
 compute_edges  # function. public API. Read by: tests (test_racing_line.py, test_racing_line_synthetic.py); scripts (racing_line_view.py); docs (README.md)
@@ -406,14 +415,17 @@ compute_geometric_line  # function. public API. Read by: tests (test_node_distan
 
 # telemetry/track_map.py
 _.n_samples  # property. public API. Read by: tests (test_lap_trace.py)
-_.supports  # method. public API. Read by: tests (test_lap_trace.py); experimental (mods.py)
-_.from_pth  # method. public API. Read by: tests (test_pth_synthetic.py); experimental (track_enrich.py)
+_.supports  # method. public API. Read by: tests (test_lap_trace.py)
+_.from_pth  # method. public API. Read by: tests (test_pth_synthetic.py)
 _.xy_at_distance  # method. public API. Read by: tests (test_lap_trace.py, test_pth_synthetic.py, ...)
 _.to_dataframe  # method. public API. Read by: tests (test_sectors_track_map.py)
 
 # ---------------------------------------------------------------------------
 # What only the tests look at: how they see what a widget or a worker did
 # ---------------------------------------------------------------------------
+
+# app/observer_server.py
+_.requests_served  # method. inspection hook. Read by: tests (test_observer_server.py)
 
 # logging_setup.py
 current_log_file  # function. inspection hook. Read by: tests (test_logging_setup.py)
@@ -424,6 +436,21 @@ _.reference_name  # method. inspection hook. Read by: tests (test_lap_legend.py,
 
 # studio/charts/xy_panel.py
 _.point_counts  # method. inspection hook. Read by: tests (test_workbook_tab.py, test_xy_panel.py)
+_.ring_radii  # method. inspection hook. Read by: tests (test_xy_panel.py)
+_.legend_names  # method. inspection hook. Read by: tests (test_multi_chart.py)
+_.bar_values  # method. inspection hook. Read by: tests (test_bar_panel.py)
+
+# studio/widgets/question_page.py
+_.delta_chart  # method. inspection hook. Read by: tests (test_question_page.py)
+_.tile_texts  # method. inspection hook. Read by: tests (test_question_page.py)
+_.reference_text  # method. inspection hook. Read by: tests (test_reference_lap.py)
+_.corner_tables  # method. inspection hook. Read by: tests (test_question_page.py)
+
+# studio/widgets/corner_table.py
+_.cell_text  # method. inspection hook. Read by: tests (test_corner_table.py, test_question_page.py)
+
+# telemetry/corner_report.py
+_.min_speed_at_m  # field of CornerFigures: where the lowest speed of a corner was. Read by: tests (test_corner_report.py)
 
 # studio/models/captures_model.py
 _.set_captures  # method. inspection hook. Read by: tests (test_captures_dock.py)
@@ -435,14 +462,15 @@ _.is_loading  # method. inspection hook. Read by: tests (test_lap_loader.py)
 _.wait_idle  # method. inspection hook. Read by: tests (test_lap_loader.py)
 
 # studio/vr/lfs_vr_mode.py
-_.locates  # attribute. inspection hook. Read by: tests (test_live_repaint.py); experimental (setup_tab.py)
-_.parses  # attribute. inspection hook. Read by: tests (test_knw.py, test_live_repaint.py, ...); experimental (track_enrich.py)
+_.locates  # attribute. inspection hook. Read by: tests (test_live_repaint.py)
+_.parses  # attribute. inspection hook. Read by: tests (test_knw.py, test_live_repaint.py, ...)
 
 # studio/vr/vr_mirror.py
 _.is_available  # property. inspection hook. Read by: tests (test_vr_mirror.py)
 
 # studio/widgets/_plot_items.py
 _.world_rect  # method. inspection hook. Read by: tests (test_track_docks_rebuilds.py, test_track_map_layers.py)
+_.chip_rect  # method. inspection hook. Read by: tests (test_track_map_layers.py)
 
 # studio/widgets/captures_dock.py
 _.wait_until_indexed  # method. inspection hook. Read by: tests (test_captures_dock.py)
@@ -461,6 +489,9 @@ _.is_locked  # property. inspection hook. Read by: tests (test_live_overlay_usab
 # studio/widgets/live_modules/session.py
 _.compact_mode  # method. inspection hook. Read by: tests (test_live_overlay_usability.py)
 
+# studio/widgets/observer_tab.py
+_.is_serving  # method. inspection hook. Read by: tests (test_observer_tab.py)
+
 # studio/widgets/track_elevation_dock.py
 mesh_reads  # variable. inspection hook. Read by: tests (test_track_docks_rebuilds.py)
 _.wait_until_idle  # method. inspection hook. Read by: tests (test_track_docks_rebuilds.py, test_track_elevation_dock.py, ...)
@@ -468,9 +499,17 @@ _._envelope_item  # property. inspection hook. Read by: tests (test_track_docks_
 _._strip_item  # property. inspection hook. Read by: tests (test_track_docks_rebuilds.py, test_track_elevation_dock.py)
 _._banking_item  # property. inspection hook. Read by: tests (test_track_elevation_dock.py)
 _.status_text  # method. inspection hook. Read by: tests (test_track_docks_shutdown.py, test_track_elevation_dock.py)
+_.legend_text  # method. inspection hook. Read by: tests (test_track_elevation_dock.py)
+_._profile_item  # property. inspection hook. Read by: tests (test_track_docks_rebuilds.py, test_track_elevation_dock.py)
+_.corner_ticks  # method. inspection hook. Read by: tests (test_track_elevation_dock.py)
+_.mark_lines  # method. inspection hook. Read by: tests (test_track_elevation_dock.py)
 
 # studio/widgets/track_map_dock.py
-_.legend_text  # method. inspection hook. Read by: tests (test_track_map_layers.py)
+_.layer_action  # method. inspection hook. Read by: tests (test_track_docks_rebuilds.py, test_track_map_dock.py, ...)
+_.layer_problem  # method. inspection hook. Read by: tests (test_track_map_dock.py, test_track_map_layers.py)
+_._paint  # attribute. inspection hook. Read by: tests (test_track_map_paint.py)
+_._rline_item  # property. inspection hook. Read by: tests (test_track_docks_rebuilds.py, test_track_map_layers.py)
+_._knw_item  # property. inspection hook. Read by: tests (test_track_docks_rebuilds.py, test_track_map_knw_overlay.py, ...)
 _._overlay_item  # property. inspection hook. Read by: tests (test_track_docks_rebuilds.py, test_track_map_layers.py)
 _.picture_cache_bytes  # method. inspection hook. Read by: tests (test_track_docks_rebuilds.py)
 
@@ -483,13 +522,6 @@ _._worksheet_widgets  # property. inspection hook. Read by: tests (_workbook_fix
 # studio/worker_gc.py
 _.held  # property. inspection hook. Read by: tests (test_captures_dock.py, test_dsp.py, ...); docs (CHANGELOG.md)
 
-# ---------------------------------------------------------------------------
-# Used only by lfs_telemetry.experimental (in the repository, not shipped)
-# ---------------------------------------------------------------------------
-
-# studio/signals.py
-setup_overrides_changed  # variable. used by lfs_telemetry.experimental. Read by: experimental (setup_editor_tab.py)
-
-# telemetry/observables.py
-load_car_info_bin_for  # function. used by lfs_telemetry.experimental. Read by: tests (test_car_data.py); experimental (setup_editor_tab.py, setup_tab.py)
-import_car_info_bins_from_lfs  # function. used by lfs_telemetry.experimental. Read by: tests (test_lfs_bin_bulk_import.py); experimental (lfs_bin_import.py)
+# Public inspection helpers exercised with fixture data.
+is_lfs_running  # Process status, tests/test_lfs_config.py
+load_car_info_bin_for  # Raw car data, tests/test_car_data.py

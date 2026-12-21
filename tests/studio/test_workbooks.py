@@ -168,10 +168,10 @@ def test_save_user_workbook_lands_in_workbooks_dir(tmp_path, monkeypatch):
     from lfs_telemetry.studio import workbooks as wb_mod
 
     monkeypatch.setattr(wb_mod, "user_workbooks_dir", lambda: tmp_path)
-    wb = Workbook(name="My Setup", worksheets=[Worksheet(title="t")])
+    wb = Workbook(name="My Charts", worksheets=[Worksheet(title="t")])
     path = save_user_workbook(wb)
     assert path.parent == tmp_path
-    assert path.name == "My Setup.json"
+    assert path.name == "My Charts.json"
     assert wb_mod.list_user_workbooks() == [path]
 
 
