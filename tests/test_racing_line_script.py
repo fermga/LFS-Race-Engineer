@@ -152,7 +152,7 @@ def test_manifest_records_where_the_tables_came_from(script, lfs_data):
     assert "dirty" in manifest["generator"]
     assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", manifest["generated_utc"])
     assert manifest["source"] == {
-        "lfs_version": None,  # the synthetic folder is not an LFS install
+        "lfs_version": None,  # no source version supplied
         "pth_files": 4,
         "pth_version_revision_minirev": [[0, 252, 9]],
         "knw_car": "FBM",
@@ -180,8 +180,9 @@ def test_manifest_records_where_the_tables_came_from(script, lfs_data):
     assert "knw_version" not in manifest["tracks"]["XX2"]
 
 
-def test_manifest_records_the_lfs_version_of_an_install(script, tmp_path: Path):
-    """An install has README.txt next to data/, starting with its version."""
+@pytest.mark.parametrize("version", [None, "0.8D"])
+def test_manifest_uses_only_the_supplied_version(script, tmp_path: Path, monkeypatch, version):
+    """Copied track files can sit under an unrelated README."""
     lfs = tmp_path / "LFS"
     smx = lfs / "data" / "smx"
     smx.mkdir(parents=True)
@@ -189,13 +190,20 @@ def test_manifest_records_the_lfs_version_of_an_install(script, tmp_path: Path):
         "Live for Speed 0.8C\n===================\n", encoding="latin-1"
     )
     (smx / "XX1.pth").write_bytes(build_pth(circle_xyz(100.0, 100), finish_node=40))
-    assert script.lfs_version_of(smx) == "0.8C"
-    assert script.lfs_version_of(tmp_path / "nowhere" / "data" / "smx") is None
+    original_open = Path.open
+
+    def checked_open(path, *args, **kwargs):
+        assert path != lfs / "README.txt"
+        return original_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", checked_open)
     out = tmp_path / "out"
     args = ["--all", "--no-png", "--smx-dir", str(smx), "--knw-dir", str(lfs / "data" / "knw")]
+    if version is not None:
+        args.extend(["--lfs-version", version])
     assert script.main([*args, "--out", str(out)]) == 0
     manifest = json.loads((out / "_manifest.json").read_text(encoding="utf-8"))
-    assert manifest["source"]["lfs_version"] == "0.8C"
+    assert manifest["source"]["lfs_version"] == version
     assert manifest["source"]["knw_file_versions"] == {}
 
 

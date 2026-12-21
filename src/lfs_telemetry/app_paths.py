@@ -20,9 +20,8 @@ touch them: ``racing_lines/`` for the table of a track the program does
 not ship, and ``tracks/`` for a picture. A user file wins over the
 bundled one of the same name.
 
-This module is about the application's own files. The user's LFS install
-is :mod:`lfs_telemetry.lfs_paths`; per-user state is
-:mod:`lfs_telemetry.user_dirs`.
+See :mod:`lfs_telemetry.lfs_paths` for optional track files supplied by
+the user and :mod:`lfs_telemetry.user_dirs` for per-user state.
 """
 
 from __future__ import annotations

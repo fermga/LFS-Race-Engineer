@@ -111,6 +111,9 @@ Found and measured in the first sessions against a running LFS (0.8D).
 
 ### Changed
 
+- The track table generator accepts an optional `--lfs-version` for
+  the manifest. It no longer looks for a README above the input folder.
+
 - **Manual connection to LFS.** *Tools → Configure LFS…* shows the
   OutSim and OutGauge lines to copy into `cfg.txt` and the `/insim`
   command to enter each time you start LFS. Both use the ports in
@@ -237,6 +240,9 @@ Found and measured in the first sessions against a running LFS (0.8D).
   the engine, or one that slides at 15 % of slip, was not counted.
 
 ### Fixed
+
+- Running the release workflow manually on a tag now stays a dry run.
+  Only pushing a version tag can publish a release.
 
 - The opening lap of a race is recognised when the timing line comes
   a few metres before the track distance wraps. A short tail of readings

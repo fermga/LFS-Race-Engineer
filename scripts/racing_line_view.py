@@ -48,7 +48,6 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
-import re
 import subprocess
 import sys
 import traceback
@@ -432,22 +431,6 @@ def write_summary(out_dir: Path, rows: list[dict], *, replace_all: bool) -> Path
     return out_csv
 
 
-def lfs_version_of(smx_dir: Path) -> str | None:
-    """Version of the LFS install ``smx_dir`` belongs to, when it can be told.
-
-    An install has ``README.txt`` next to ``data/``, starting with
-    "Live for Speed <version>".
-    """
-    readme = Path(smx_dir).resolve().parent.parent / "README.txt"
-    try:
-        with readme.open(encoding="latin-1") as fh:
-            first = fh.readline()
-    except OSError:
-        return None
-    found = re.match(r"\s*Live for Speed\s+(\S+)", first)
-    return found.group(1) if found else None
-
-
 def generator_commit() -> dict:
     """Commit of the repository this script runs from, and whether it is clean."""
 
@@ -563,6 +546,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("track", nargs="?", default=None, help="LFS variant (e.g. BL1) or .pth file")
     ap.add_argument("--all", action="store_true", help="process every PTH in --smx-dir")
     ap.add_argument("--smx-dir", type=Path, default=DEFAULT_SMX_DIR)
+    ap.add_argument("--lfs-version", help="source version to record in the manifest, if known")
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT_DIR)
     ap.add_argument(
         "--no-png",
@@ -703,7 +687,7 @@ def main(argv: list[str] | None = None) -> int:
             summary_rows,
             parameters=parameters,
             replace_all=args.all,
-            lfs_version=lfs_version_of(args.smx_dir),
+            lfs_version=args.lfs_version,
         )
         print(f"[summary] wrote {out_csv} and {out_json}", file=sys.stderr)
     return 0
