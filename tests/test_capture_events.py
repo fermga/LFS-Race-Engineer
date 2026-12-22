@@ -368,11 +368,29 @@ def test_the_runner_reads_the_state_from_events_not_from_the_log(tmp_path):
     assert st["error"] == "aborted: OSError: socket gone"
     assert st["finished"] is True and st["samples"] == 1234
     assert st["events"] == 25
-    # The log holds the text, and what on stdout was not an event.
+    # The two pipes are drained independently. The 400-line tail may have
+    # dropped either or both of the plain stdout lines by the time we read it.
     assert len(st["log"]) == 400 and st["log_total"] == 1200 + 2 + 1
     assert st["log"][-1] == "[runner] process exited (code=3)"
     assert not any("lap_written" in line for line in st["log"])
-    assert sum(line in ("not an event", '{"no": "event name"}') for line in st["log"]) == 2
+    stderr = [line for line in st["log"] if line.startswith("[capture]")]
+    assert 397 <= len(stderr) <= 399
+    assert stderr == [f"[capture] {i % 60} samples" for i in range(1200 - len(stderr), 1200)]
+
+
+def test_runner_keeps_plain_stdout_among_the_capture_log_lines(tmp_path):
+    """Keep the entire log to verify both streams regardless of reader scheduling."""
+    runner = CaptureRunner(launcher=[sys.executable, "-c", TALKATIVE_CHILD], log_lines=1203)
+    runner.start(workspace=tmp_path)
+    _until(lambda: runner.status()["exit_code"] is not None, 60, "the child to end")
+
+    log = runner.status()["log"]
+    assert len(log) == 1203
+    assert [line for line in log if not line.startswith("[capture]")] == [
+        "not an event",
+        '{"no": "event name"}',
+        "[runner] process exited (code=3)",
+    ]
 
 
 def test_the_runner_asks_the_capture_for_its_events(tmp_path):
