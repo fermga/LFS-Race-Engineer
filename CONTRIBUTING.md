@@ -1,5 +1,8 @@
 # Contributing
 
+See the [localization plan](LOCALIZATION.md) for the six target languages,
+the evidence behind them and the checks for each new translation.
+
 Thanks for helping. This is a small project; these notes cover what a
 change needs to be merged.
 

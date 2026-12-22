@@ -17,7 +17,9 @@ from ...theme import (
     OVERLAY_BAD,
     OVERLAY_CARD,
     OVERLAY_CAUTION,
+    OVERLAY_DRIVER,
     OVERLAY_GOOD,
+    OVERLAY_INK,
     OVERLAY_TEXT,
 )
 from .._format import NO_VALUE, format_gear, format_rpm
@@ -58,13 +60,18 @@ class GearWindow(_LiveModuleWindow):
     def _paint_content(self, p: QPainter, view: str) -> None:
         absent = view == NO_VALUE
         font = self._font(46.0 if absent else 72.0, QFont.Weight.Black)
+        colour = OVERLAY_ABSENT if absent else OVERLAY_TEXT
+        if view == "N":
+            colour = OVERLAY_DRIVER
+        elif view == "R":
+            colour = OVERLAY_CAUTION
         self._draw_text(
             p,
-            QRectF(self.rect()),
+            QRectF(self.rect()).translated(0, self._px(4.0)),
             int(Qt.AlignmentFlag.AlignCenter),
             view,
-            display_font(font, view, self.width()),
-            OVERLAY_ABSENT if absent else OVERLAY_TEXT,
+            display_font(font, view, self.width() - self._px(12.0)),
+            colour,
         )
 
 
@@ -111,16 +118,33 @@ class RpmWindow(_LiveModuleWindow):
 
     def _paint_content(self, p: QPainter, view: tuple[str, float, str]) -> None:
         text, frac, end = view
+        # Use the bar's existing two thresholds. Arrow count keeps the
+        # stages distinguishable even when the colour is hard to see.
+        warning = frac >= RPM_CAUTION_FROM
+        high = frac >= RPM_RED_FROM
+        tone = OVERLAY_BAD if high else OVERLAY_CAUTION
         bar = self._paint_bar_window(
             p,
             caption="RPM",
             value=text,
             unit="",
             template="88888",
-            colour=OVERLAY_TEXT,
+            colour=tone if warning else OVERLAY_TEXT,
             low="0",
             high=end,
         )
+        if warning:
+            lamp = QRectF(bar.right() - self._px(35), self._px(7), self._px(35), self._px(25))
+            p.setBrush(tone)
+            p.setPen(QPen(OVERLAY_INK, max(1.0, self._px(1))))
+            p.drawRoundedRect(lamp, self._px(5), self._px(5))
+            pen = QPen(OVERLAY_INK, self._px(2.6))
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            p.setPen(pen)
+            for offset in (-3.5, 3.5) if high else (0.0,):
+                peak = lamp.center() + QPointF(0, self._px(offset - 2.5))
+                for sign in (-1, 1):
+                    p.drawLine(peak, peak + QPointF(self._px(sign * 8), self._px(5)))
         radius = self._px(3.0)
         p.setPen(Qt.PenStyle.NoPen)
         # Where the red zone is, also while the bar is short of it.

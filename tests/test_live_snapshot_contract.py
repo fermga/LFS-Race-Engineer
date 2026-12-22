@@ -1,8 +1,8 @@
 """The live snapshot keeps its exact content (MEJ-04).
 
-``tests/_snapshot_golden.json`` holds what ``build_snapshot`` returned for
-the situations of :mod:`tests._snapshot_cases` before the function was
-split into parts. Any difference, in a key or in a rounding, shows here.
+``tests/_snapshot_golden.json`` preserves the original fields and rounding
+from before the publisher was split into parts. Standings also include
+the track nodes supplied by :mod:`tests._snapshot_cases` for traffic.
 """
 
 from __future__ import annotations

@@ -1,0 +1,199 @@
+"""The lap selector opens on the left and leaves the map on the right."""
+
+from __future__ import annotations
+
+import sys
+from contextlib import contextmanager
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("PySide6")
+pytest.importorskip("pyqtgraph")
+
+from PySide6.QtCore import QEvent, QPointF, Qt
+from PySide6.QtGui import QEnterEvent
+from PySide6.QtTest import QTest
+
+from lfs_telemetry import lfs_paths
+from lfs_telemetry.studio.app import create_app
+from lfs_telemetry.studio.main_window import MainWindow
+from tests.studio._tab_fixtures import write_lap_csv
+from tests.studio._workbook_fixtures import dispose, forbid_modal_dialogs
+
+
+@pytest.fixture(scope="module")
+def qapp():
+    return create_app([sys.argv[0]])
+
+
+@pytest.fixture(autouse=True)
+def _no_dialogs(monkeypatch):
+    opened = forbid_modal_dialogs(monkeypatch)
+    yield
+    assert opened == []
+
+
+@contextmanager
+def _session(qapp, folder: Path):
+    win = MainWindow(folder)
+    try:
+        win.show()
+        win.activateWindow()
+        assert win._captures.wait_until_indexed()
+        for _ in range(3):
+            qapp.processEvents()
+        yield win
+    finally:
+        win._loader.shutdown(30_000)
+        dispose(win)
+
+
+def test_opening_the_left_hand_lap_drawer_leaves_the_right_map_and_analysis_in_place(
+    qapp, tmp_path
+):
+    with _session(qapp, tmp_path) as win:
+        drawer = win._lap_drawer
+        selector = win._captures
+        dock, track = win._captures_dock, win._track_dock
+        assert win.dockWidgetArea(dock) == Qt.DockWidgetArea.LeftDockWidgetArea
+        assert win.dockWidgetArea(track) == Qt.DockWidgetArea.RightDockWidgetArea
+        assert not dock.isVisible()
+        assert track.geometry().left() > win.width() // 2
+        assert drawer.handle.isVisible() and not drawer.is_pinned()
+        assert drawer.isAncestorOf(selector) and not selector.isVisible()
+        before = win._center.geometry(), track.geometry()
+
+        drawer.handle.click()
+        qapp.processEvents()
+        assert selector.isVisible() and not drawer.isWindow()
+        assert drawer.x() < 12 and drawer.geometry().right() < track.geometry().left()
+        assert (win._center.geometry(), track.geometry()) == before
+
+        drawer.dismiss()
+        qapp.processEvents()
+        assert not selector.isVisible() and drawer.handle.isVisible()
+        assert (win._center.geometry(), track.geometry()) == before
+
+
+def test_hover_keeps_the_drawer_closed_and_click_toggles_it(qapp, tmp_path):
+    with _session(qapp, tmp_path) as win:
+        handle = win._lap_drawer.handle
+        point = handle.rect().center()
+        event = QEnterEvent(
+            QPointF(point), QPointF(handle.mapTo(win, point)), QPointF(handle.mapToGlobal(point))
+        )
+        qapp.sendEvent(handle, event)
+        QTest.qWait(350)
+        assert not win._captures.isVisible()
+        QTest.mouseClick(handle, Qt.MouseButton.LeftButton)
+        assert win._captures.isVisible()
+        QTest.mouseClick(handle, Qt.MouseButton.LeftButton)
+        assert not win._captures.isVisible()
+        QTest.mouseClick(handle, Qt.MouseButton.LeftButton)
+        assert win._captures.isVisible()
+        QTest.mouseClick(win._center.tabBar(), Qt.MouseButton.LeftButton)
+        assert not win._captures.isVisible()
+
+
+def test_closing_the_pinned_dock_restores_the_flyout(qapp, tmp_path):
+    with _session(qapp, tmp_path) as win:
+        drawer = win._lap_drawer
+        drawer.handle.click()
+        drawer._pin.click()
+        qapp.processEvents()
+        assert win._captures_dock.isVisible() and not drawer.isVisible()
+        win._captures_dock.close()
+        qapp.processEvents()
+        assert not drawer.is_pinned()
+        drawer.handle.click()
+        assert drawer.isVisible() and win._captures.isVisible()
+
+
+def test_pointer_leave_closes_the_drawer_but_keeps_an_active_search(qapp, tmp_path):
+    with _session(qapp, tmp_path) as win:
+        drawer = win._lap_drawer
+        drawer.reveal()
+        win._captures._search.setFocus()
+        win._captures._search.setText("practice")
+        qapp.sendEvent(drawer, QEvent(QEvent.Type.Leave))
+        QTest.qWait(500)
+        assert drawer.isVisible()
+        win._captures._search.clear()
+        qapp.sendEvent(drawer, QEvent(QEvent.Type.Leave))
+        QTest.qWait(500)
+        assert not drawer.isVisible()
+
+
+def test_previous_layout_migrates_the_map_once_and_retains_log_visibility(qapp, tmp_path):
+    with _session(qapp, tmp_path) as win:
+        win.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, win._track_dock)
+        win.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, win._elev_dock)
+        win.tabifyDockWidget(win._track_dock, win._elev_dock)
+        win._log_dock.show()
+    lfs_paths.settings().setValue("layoutVersion", 6)
+    with _session(qapp, tmp_path) as win:
+        assert win.dockWidgetArea(win._track_dock) == Qt.DockWidgetArea.RightDockWidgetArea
+        assert win._elev_dock in win.tabifiedDockWidgets(win._track_dock)
+        assert win._log_dock.isVisible()
+        assert not win._captures.isVisible()
+
+
+def test_shortcuts_preserve_search_and_lap_order_across_dismissals(qapp, tmp_path):
+    session = tmp_path / "Weekend" / "Saturday"
+    session.mkdir(parents=True)
+    laps = [
+        write_lap_csv(
+            session / f"practice_lap{n:02d}.csv",
+            sector_times_s=(2.0, 2.0, 2.0),
+            sector_lengths_m=(100.0, 100.0, 100.0),
+        )
+        for n in (2, 1)
+    ]
+    with _session(qapp, tmp_path) as win:
+        selector = win._captures
+        QTest.keyClick(win, Qt.Key.Key_L, Qt.KeyboardModifier.ControlModifier)
+        qapp.processEvents()
+        assert selector.isVisible()
+        selector._search.setFocus()
+        selector._search.setText("practice")
+        assert selector.select_paths(laps) == 2
+
+        QTest.keyClick(selector._search, Qt.Key.Key_Escape)
+        qapp.processEvents()
+        assert not selector.isVisible()
+        assert "2" in win._lap_drawer.handle.text()
+
+        win._lap_drawer.reveal()
+        qapp.processEvents()
+        assert selector.isVisible() and selector._search.text() == "practice"
+        assert selector.selected_paths() == laps
+
+
+def test_pinning_reuses_the_selector_and_survives_restart(qapp, tmp_path):
+    with _session(qapp, tmp_path) as win:
+        drawer = win._lap_drawer
+        selector = win._captures
+        drawer.reveal()
+        selector._search.setText("race")
+        drawer.set_pinned(True)
+        qapp.processEvents()
+        assert drawer.is_pinned() and selector.isVisible()
+        assert win._captures_dock.isAncestorOf(selector)
+        assert selector is win._captures and selector._search.text() == "race"
+        drawer.dismiss()
+        assert selector.isVisible()
+
+    with _session(qapp, tmp_path) as win:
+        assert win._lap_drawer.is_pinned() and win._captures.isVisible()
+        selector = win._captures
+        win._lap_drawer.set_pinned(False)
+        win._lap_drawer.dismiss()
+        qapp.processEvents()
+        assert win._lap_drawer.isAncestorOf(selector) and not selector.isVisible()
+        win._lap_drawer.reveal()
+        assert selector is win._captures and selector.isVisible()
+
+    with _session(qapp, tmp_path) as win:
+        assert not win._lap_drawer.is_pinned()
+        assert win._lap_drawer.handle.isVisible() and not win._captures.isVisible()

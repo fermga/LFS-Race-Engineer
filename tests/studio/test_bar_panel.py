@@ -128,6 +128,28 @@ def test_a_snapshot_card_follows_the_cursor(studio):
     assert _heights(panel)[0] == pytest.approx([62.5, 63.5, 64.5, 65.5])
 
 
+def test_snapshot_tracks_the_new_channels_and_drops_stale_positions(studio, qapp):
+    tab, bus, loader = studio
+    card = _snapshot_card(tab)
+    panel = card._bar
+    deliver_laps(bus, loader, [_lap("a.csv", 40.0, 70.0)])
+    bus.cursor_moved.emit(150.0)
+    assert panel.bar_cursor() == (150.0, "distance")
+    card.set_channels(["speed_ms"])
+    assert card.component.options["units"] == "km/h"
+    assert _left_label(panel).endswith("[km/h]")
+    bus.x_axis_changed.emit("time")
+    bus.x_axis_changed.emit("distance")
+    qapp.processEvents()
+    assert panel.bar_cursor() is None
+    bus.cursor_moved.emit(50.0)
+    deliver_laps(bus, loader, [_lap("b.csv", 50.0, 90.0)])
+    assert panel.bar_cursor() is None
+    assert _left_label(panel) == tr("lap mean") + " [km/h]"
+    card.set_channels(["speed_ms", TEMPS[0]])
+    assert _left_label(panel) == tr("lap mean")
+
+
 def test_the_scale_does_not_jump_with_the_cursor(studio, qapp):
     tab, bus, loader = studio
     panel = _snapshot_card(tab)._bar

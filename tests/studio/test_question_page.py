@@ -1,4 +1,4 @@
-"""A page that answers one question (``widgets.question_page``) and the pages there are."""
+"""The analysis page (``widgets.question_page``) and its six predefined views."""
 
 from __future__ import annotations
 
@@ -9,12 +9,18 @@ import pytest
 
 pytest.importorskip("PySide6")
 
+from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QLabel
+
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.charts import MultiChannelChart
 from lfs_telemetry.studio.charts.wheel_grid import WheelGridChart
 from lfs_telemetry.studio.i18n import _ES, tr
 from lfs_telemetry.studio.models.lap_set import LapSet
 from lfs_telemetry.studio.signals import SignalBus
+from lfs_telemetry.studio.widgets._info_button import InfoButton
+from lfs_telemetry.studio.widgets._metric_help import metric_help
 from lfs_telemetry.studio.widgets.question_page import (
     CORNERS,
     GRAPH,
@@ -39,7 +45,6 @@ def qapp():
 SPEC = PageSpec(
     key="test",
     title="Tyres",
-    question="Are the tyres working inside their grip?",
     tiles=(
         Tile("top", "Top speed", kpis.top_speed),
         Tile("full", "At full throttle", kpis.full_throttle_share, note=lambda _lap: "a note"),
@@ -96,6 +101,29 @@ def _show(page, qapp) -> None:
         qapp.processEvents()
 
 
+def test_explanations_open_on_click_and_close_on_escape(page, qapp):
+    widget, bus, loader = page
+    deliver_laps(bus, loader, [_lap("a.csv", 40.0)])
+    _show(widget, qapp)
+    tile = widget._tiles.tile("top")
+    button = tile.findChild(InfoButton)
+    assert not tile.toolTip() and not button.toolTip()
+    assert qapp.activePopupWidget() is None
+    button.click()
+    qapp.processEvents()
+    popup = qapp.activePopupWidget()
+    assert popup is not None
+    texts = [label.text() for label in popup.findChildren(QLabel)]
+    assert metric_help("Top speed") in texts and "144 km/h" in texts
+    QTest.keyClick(popup, Qt.Key.Key_Escape)
+    assert qapp.activePopupWidget() is None
+
+
+def test_every_lap_figure_has_an_explanation():
+    assert all(metric_help(tile.title) for page in PAGES for tile in page.tiles)
+    assert "SlipFraction" in metric_help("At the limit")
+
+
 def test_nothing_is_built_until_the_page_is_first_shown(page, qapp):
     widget, bus, loader = page
     deliver_laps(bus, loader, [_lap("a.csv", 40.0)])
@@ -126,7 +154,8 @@ def test_the_figures_describe_the_first_compared_lap_against_the_reference(page,
     assert widget.study_lap() is b
     assert widget.tile_texts()["top"] == ("180 km/h", tr("ref {value}").format(value="144 km/h"))
     # A figure with a note of its own keeps it; one without data is a dash.
-    assert widget.tile_texts()["full"] == ("50 %", "a note")
+    assert widget.tile_texts()["full"] == ("50 %", tr("ref {value}").format(value="50 %"))
+    assert "a note" in widget._tiles.tile("full").accessibleName()
     assert widget.tile_texts()["none"][0] == "—"
 
     widget._lap_combo.setCurrentIndex(2)  # the user wants the third lap
@@ -140,6 +169,33 @@ def test_the_figures_describe_the_first_compared_lap_against_the_reference(page,
     deliver_laps(bus, loader, [])
     assert widget.study_lap() is None
     assert {value for value, _note in widget.tile_texts().values()} == {"—"}
+
+
+def test_same_filename_in_two_folders_keeps_the_chosen_lap_and_reference(page, qapp, tmp_path):
+    widget, bus, loader = page
+    _show(widget, qapp)
+    a = _lap(str(tmp_path / "A" / "lap01.csv"), 40.0)
+    b = _lap(str(tmp_path / "B" / "lap01.csv"), 50.0)
+    c = _lap("lap02.csv", 45.0)
+    deliver_laps(bus, loader, [a, b])
+    combo = widget._lap_combo
+    assert combo.itemText(0) != combo.itemText(1)
+    assert all(
+        "lap01" in combo.itemText(i) and str(tmp_path) not in combo.itemText(i) for i in (0, 1)
+    )
+    assert combo.itemText(0) in widget.reference_text()
+    combo.setCurrentIndex(0)
+    assert widget.study_lap() is a
+    combo.setCurrentIndex(1)
+    assert widget.study_lap() is b
+    assert widget.tile_texts()["top"] == ("180 km/h", tr("ref {value}").format(value="144 km/h"))
+
+    # Removing the duplicate changes both the display name and the index.
+    deliver_laps(bus, loader, [b, c])
+    assert widget.study_lap() is b and combo.currentText() == "lap01"
+    deliver_laps(bus, loader, [a, c, b])
+    assert widget.study_lap() is b and combo.currentIndex() == 2
+    assert widget.tile_texts()["top"][0] == "180 km/h"
 
 
 def test_the_delta_is_shown_once_and_only_when_there_is_one(page, qapp):
@@ -242,15 +298,14 @@ def test_the_plot_of_the_delta_strip_is_as_wide_as_the_graphs_under_it(page, qap
 # ---------------------------------------------------------------------------
 
 
-def test_the_pages_are_named_ask_a_question_and_differ():
+def test_the_pages_have_distinct_titles_and_translated_content():
     keys = [spec.key for spec in PAGES]
     assert len(set(keys)) == len(keys)
     assert len({spec.title for spec in PAGES}) == len(PAGES)
     for spec in PAGES:
-        assert spec.question.endswith("?")
         assert spec.tiles and spec.sections
         assert len({tile.key for tile in spec.tiles}) == len(spec.tiles)
-        for text in (spec.title, spec.question, *[t.title for t in spec.tiles]):
+        for text in (spec.title, *[t.title for t in spec.tiles]):
             assert text in _ES, f"{spec.key}: {text!r} has no Spanish entry"
         for section in spec.sections:
             assert section.title in _ES and section.how in _ES
@@ -299,6 +354,17 @@ def test_every_page_can_be_shown_with_laps(qapp):
         for widget in shown:
             assert widget.charts(), widget.spec.key
             assert all(value for value, _note in widget.tile_texts().values())
+            # The tab already identifies the page. Keep only the comparison and controls.
+            header = widget.layout().itemAt(0).layout()
+            items = [header.itemAt(i).widget() for i in range(header.count())]
+            assert [item.text() for item in items if isinstance(item, QLabel)] == [
+                widget.reference_text(),
+                tr("Lap:"),
+                tr("X-axis: "),
+            ]
+            assert widget.reference_text()
+            controls = (widget._lap_combo, widget._axis_combo, widget._reset_btn)
+            assert all(control in items for control in controls)
     finally:
         for widget in shown:
             dispose(widget)

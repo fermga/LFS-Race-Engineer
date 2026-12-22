@@ -1,0 +1,121 @@
+"""Self-contained examples for the layer picker. Never attached to a capture."""
+
+from __future__ import annotations
+
+from ..live_data_source import LiveDataSource
+
+# BL1. The lapped car is closer than either direct rival.
+# Race position, driver, lap, path node and world coordinates.
+_TRAFFIC_DRIVERS = (
+    (1, "Kite", 9, 373, -45.8, 198.4),
+    (3, "Vidal", 9, 372, -48.4, 188.6),
+    (4, "Nova", 9, 369, -54.7, 159.3),
+    (5, "Arno", 9, 364, -61.6, 111.4),
+    (7, "Costa", 9, 367, -58.1, 139.9),
+    (16, "Milo", 8, 370, -52.8, 169.0),
+)
+
+
+class ExampleSource(LiveDataSource):
+    """A single frame, without a path, viewers or polling."""
+
+    def __init__(self, layer: str) -> None:
+        super().__init__()
+        if layer == "track_traffic":
+            self.feed(
+                {
+                    "track": "BL1",
+                    "session_mode": "race",
+                    "standings": [
+                        {
+                            "pos": pos,
+                            "plid": pos,
+                            "name": name,
+                            "view": pos == 4,
+                            "lap": lap,
+                            "node": node,
+                            "x": x,
+                            "y": y,
+                        }
+                        for pos, name, lap, node, x, y in _TRAFFIC_DRIVERS
+                    ],
+                }
+            )
+            return
+        self.feed(
+            {
+                "session_mode": "race",
+                "race_laps_total": 13,
+                "view_position": 2,
+                "view_lap": 5,
+                "view_speed_kmh": 78.4 if layer == "pit_limiter" else 148.0,
+                "view_gear": 4,
+                "view_rpm": 7460,
+                "view_fuel_pct": 32,
+                "view_pit_limiter": True,
+                "view_accel_lat_ms2": 8.6,
+                "view_accel_lon_ms2": -4.7,
+                "current_lap_ms": 48431,
+                "best_lap_ms": 78121,
+                "last_lap_ms": 78364,
+                "delta_vs_best_ms": -342,
+                "speed_delta_kmh_vs_best": 4.2,
+                "fuel_laps_remaining": 9.5,
+                "fuel_margin_laps": 1.5,
+                "traffic": {
+                    "num_cars": 3,
+                    "ahead_pos": 1,
+                    "ahead_gap_s": 0.6,
+                    "ahead_gap_m": 25,
+                    "ahead_plid": 1,
+                    "behind_pos": 3,
+                    "behind_gap_s": 1.2,
+                    "behind_gap_m": 5.4 if layer == "radar" else 49,
+                    "behind_plid": 3,
+                    "blue_flag": layer == "flags",
+                    "yellow_flag": False,
+                },
+                "standings": [
+                    {
+                        "pos": i,
+                        "plid": i,
+                        "view": i == 2,
+                        "in_pit": layer == "pit_limiter" and i == 2,
+                        "name": f"AI {i}",
+                        "lap": 6,
+                        "last_lap_ms": 77964 + i * 200,
+                        "best_lap_ms": 77721 + i * 200,
+                        "gap_to_leader_s": gap,
+                        "interval_s": interval,
+                        "speed_kmh": 150 - i,
+                    }
+                    for i, gap, interval in (
+                        (1, 0.0, 0.0),
+                        (2, 0.6, 0.6),
+                        (3, 1.8, 1.2),
+                    )
+                ],
+                "cars": [
+                    {"x": -2.8, "y": -0.4, "d": 2.83, "h": 6, "plid": 4},
+                    {"x": 1.2, "y": 5.9, "d": 6.02, "h": 18, "plid": 5},
+                    {"x": 3.1, "y": -5.4, "d": 6.23, "h": -12, "plid": 3},
+                ],
+                "tyres": [
+                    {
+                        "corner": corner,
+                        "touching": True,
+                        "load_n": 2500.0,
+                        "slip_frac": slip,
+                        "slip_ratio": ratio,
+                        "tan_slip": lateral,
+                        "slip_frac_peak": slip,
+                    }
+                    for corner, slip, ratio, lateral in (
+                        ("FL", 1.0, -0.95, 0.02),
+                        ("FR", 0.84, 0.02, 0.04),
+                        ("RL", 0.40, 0.01, 0.04),
+                        ("RR", 1.0, 0.42, 0.35),
+                    )
+                ],
+            }
+        )

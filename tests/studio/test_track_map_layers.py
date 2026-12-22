@@ -1,8 +1,7 @@
 """What the track-map dock draws for a lap, and what it says when it cannot.
 
-Synthetic tracks (a ring, a stadium) with their PTH, racing-line table and
-KNW files in a temporary folder that passes for an LFS install: no real
-LFS, no capture.
+Synthetic tracks (a ring, a stadium) with their PTH and racing-line table
+in a temporary folder. No real LFS, no capture.
 """
 
 from __future__ import annotations
@@ -31,7 +30,6 @@ from lfs_telemetry.studio.signals import SignalBus  # noqa: E402
 from lfs_telemetry.studio.theme import CURSOR_COLOR  # noqa: E402
 from lfs_telemetry.studio.widgets import track_map_dock as dock_module  # noqa: E402
 from lfs_telemetry.studio.widgets.track_map_dock import (  # noqa: E402
-    LAYER_AI,
     LAYER_CORNERS,
     LAYER_EDGES,
     LAYER_PICTURE,
@@ -40,6 +38,7 @@ from lfs_telemetry.studio.widgets.track_map_dock import (  # noqa: E402
     TrackMapDock,
 )
 from lfs_telemetry.telemetry import corners as corners_module  # noqa: E402
+from lfs_telemetry.telemetry.lap import LapTelemetry  # noqa: E402
 from lfs_telemetry.telemetry.track.loader import load_track_geometry  # noqa: E402
 from tests.studio._dock_fixtures import (  # noqa: E402
     StubLoader,
@@ -48,7 +47,6 @@ from tests.studio._dock_fixtures import (  # noqa: E402
     make_track,
     make_track_folders,
     make_track_from,
-    write_knw,
 )
 from tests.studio._workbook_fixtures import dispose  # noqa: E402
 from tests.track_builders import stadium_xyz  # noqa: E402
@@ -57,7 +55,7 @@ RADIUS = 100.0
 LAP = 2.0 * math.pi * RADIUS
 HALF_WIDTH = 5.0
 
-ALL_LAYERS = (LAYER_PICTURE, LAYER_EDGES, LAYER_CORNERS, LAYER_SECTORS, LAYER_REFERENCE, LAYER_AI)
+ALL_LAYERS = (LAYER_PICTURE, LAYER_EDGES, LAYER_CORNERS, LAYER_SECTORS, LAYER_REFERENCE)
 
 
 @pytest.fixture(scope="module")
@@ -103,48 +101,24 @@ def _greyed_with(dock: TrackMapDock, layer: str, reason: str) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# The AI line (KNW)
+# The optional road profile
 # ---------------------------------------------------------------------------
 
 
-def test_ai_line_is_drawn_for_the_car_and_track_of_the_lap(scene):
-    """From selecting the lap to the line on the map, using the profile folders."""
-    track, profile, dock, bus, loader = scene
-    knw = write_knw(track, "XFG", lateral=2.0)
-    knw.replace(profile / "knw" / knw.name)
-    deliver(bus, loader, [make_lap(track, car="XFG")])
-    # The layer starts unticked: the line is known, and shown once it is asked for.
-    assert dock._knw_item is None
-    assert dock.layer_action(LAYER_AI).isEnabled() and dock.layer_problem(LAYER_AI) == ""
-    dock.layer_action(LAYER_AI).setChecked(True)
-    assert dock._knw_item is not None
-    x, y = dock._knw_item.getData()
-    # 2 m to the right of an anticlockwise circle is 2 m outside it.
-    np.testing.assert_allclose(np.hypot(x, y), RADIUS + 2.0, atol=0.05)
-    assert dock.stats["ai_line"] == 1
-    dock.layer_action(LAYER_AI).setChecked(False)
-    assert dock._knw_item is None and dock.stats["ai_line"] == 1
-
-
-def test_layer_says_which_file_is_missing_and_where(scene):
-    """A mod has no AI knowledge file: say so instead of drawing nothing in silence."""
-    track, profile, dock, bus, loader = scene
-    dock.layer_action(LAYER_AI).setChecked(True)
+def test_the_road_is_drawn_for_a_mod_without_an_ai_file(scene):
+    track, _profile, dock, bus, loader = scene
     deliver(bus, loader, [make_lap(track, car="DBF12E")])
-    assert dock._knw_item is None
-    expected = tr("AI line not drawn: there is no {file} in {folder}.").format(
-        file="XX1_DBF12E.knw", folder=profile / "knw"
-    )
-    assert _greyed_with(dock, LAYER_AI, expected)
-    # The road itself is there: its file is.
     assert dock.layer_action(LAYER_EDGES).isEnabled()
+    assert dock._outline.isVisible() and dock.layer_problem(LAYER_EDGES) == ""
 
 
-def test_missing_layers_identify_both_profile_paths(scene):
+def test_a_pth_added_to_the_profile_is_used_without_a_restart(scene):
     track, profile, dock, bus, loader = scene
-    (profile / "smx" / "XX1.pth").unlink()
-    deliver(bus, loader, [make_lap(track, car="XFG")])
-    assert dock._knw_item is None
+    pth = profile / "smx" / "XX1.pth"
+    content = pth.read_bytes()
+    pth.unlink()
+    lap = make_lap(track, car="XFG")
+    deliver(bus, loader, [lap])
     assert _greyed_with(
         dock,
         LAYER_EDGES,
@@ -153,45 +127,26 @@ def test_missing_layers_identify_both_profile_paths(scene):
         ),
     )
     assert not dock._outline.isVisible()
-
-
-def test_files_added_to_the_profile_are_used_without_a_restart(scene):
-    """A missing file is not remembered for the rest of the session."""
-    track, profile, dock, bus, loader = scene
-    dock.layer_action(LAYER_AI).setChecked(True)
-    pth = profile / "smx" / "XX1.pth"
-    content = pth.read_bytes()
-    pth.unlink()
-    lap = make_lap(track, car="XFG")
-    deliver(bus, loader, [lap])
-    assert dock._knw_item is None and not dock._outline.isVisible()
     pth.write_bytes(content)
-    knw = write_knw(track, "XFG")
-    knw.replace(profile / "knw" / knw.name)
-    deliver(bus, loader, [lap])  # the user selects the lap again
-    assert dock._knw_item is not None
-    assert dock.layer_problem(LAYER_AI) == "" and dock.layer_action(LAYER_AI).isEnabled()
+    deliver(bus, loader, [lap])
+    assert dock.layer_action(LAYER_EDGES).isEnabled()
     assert dock._outline.isVisible() and dock.layer_problem(LAYER_EDGES) == ""
 
 
-def test_knw_of_another_track_is_reported_in_the_layer_and_the_log(scene, caplog):
+def test_corrupt_pth_is_reported_but_the_lap_is_shown(scene, caplog):
     track, profile, dock, bus, loader = scene
-    from tests.track_builders import build_knw
-
-    segments = [(0, 0, 100, 0.0, 1.0), (0, 100, 0, 0.0, 0.0)]
-    (profile / "knw" / "XX1_XFG.knw").write_bytes(build_knw(pth_nodes=200, segments=segments))
+    (profile / "smx" / "XX1.pth").write_bytes(b"SRPATH" + b"\x00" * 20)
     with caplog.at_level("WARNING"):
-        deliver(bus, loader, [make_lap(track, car="XFG")])
-    assert dock._knw_item is None
-    assert "do not belong together" in dock.layer_problem(LAYER_AI)
-    assert not dock.layer_action(LAYER_AI).isEnabled()
-    assert any("do not belong together" in r.getMessage() for r in caplog.records)
+        deliver(bus, loader, [make_lap(track)])
+    assert len(dock._lines) == 1
+    assert not dock._outline.isVisible()
+    assert not dock.layer_action(LAYER_EDGES).isEnabled() and dock.layer_problem(LAYER_EDGES)
+    assert any("edges of XX1 not drawn" in record.getMessage() for record in caplog.records)
 
 
 def test_no_lap_nothing_is_greyed_and_nothing_to_explain(scene):
     _track, _lfs, dock, bus, _loader = scene
     bus.laps_selected.emit([])
-    assert dock._knw_item is None
     for layer in ALL_LAYERS:
         action = dock.layer_action(layer)
         assert dock.layer_problem(layer) == "" and action.isEnabled()
@@ -204,7 +159,7 @@ def test_a_lap_that_does_not_say_its_track_greys_what_belongs_to_a_track(scene):
     deliver(bus, loader, [make_lap(track, "nameless.csv", track_name=None)])
     assert len(dock._lines) == 1
     reason = tr("The capture does not say which track it is.")
-    for layer in (LAYER_PICTURE, LAYER_EDGES, LAYER_REFERENCE, LAYER_AI):
+    for layer in (LAYER_PICTURE, LAYER_EDGES, LAYER_REFERENCE):
         assert _greyed_with(dock, layer, reason)
     # The lap itself still says where its corners and its finish line are.
     assert dock.layer_action(LAYER_CORNERS).isEnabled()
@@ -288,13 +243,14 @@ def test_cursor_dot_has_the_cursor_colour(scene):
 # ---------------------------------------------------------------------------
 
 
-def test_reference_line_comes_from_the_bundled_table(scene):
+def test_theoretical_line_comes_from_the_bundled_table(scene):
     track, _lfs, dock, bus, loader = scene
     dock.layer_action(LAYER_REFERENCE).setChecked(True)
     deliver(bus, loader, [make_lap(track)])
     assert dock._rline_item is not None
-    x, _y = dock._rline_item.getData()
-    assert x.size == track.profile.s.size
+    x, y = dock._rline_item.getData()
+    assert x.size == track.profile.s.size + 1
+    assert (x[-1], y[-1]) == pytest.approx((x[0], y[0]))
     assert dock.layer_problem(LAYER_REFERENCE) == ""
     # A track the application has no table for: no line, and the menu says why.
     deliver(bus, loader, [make_lap(track, "other.csv", track_name="ZZ9")])
@@ -302,9 +258,7 @@ def test_reference_line_comes_from_the_bundled_table(scene):
     assert _greyed_with(
         dock,
         LAYER_REFERENCE,
-        tr("Reference line not drawn: the application has no table for {track}.").format(
-            track="ZZ9"
-        ),
+        tr("Theoretical line unavailable for {track}.").format(track="ZZ9"),
     )
 
 
@@ -511,6 +465,43 @@ def _chip_on_screen(dock: TrackMapDock, label) -> QRectF:
 
 def _labels(pool) -> list:
     return [label for label in pool if label.isVisible()]
+
+
+def test_demo_numbers_fit_when_resizing_and_the_scale_keeps_clear(qapp):
+    assets = Path(__file__).resolve().parents[2] / "assets"
+    laps = [LapTelemetry.from_csv(assets / f"synthetic_BL1_FBM_lap0{i}.csv") for i in (1, 2)]
+    bus, loader = SignalBus(), StubLoader()
+    dock = TrackMapDock(loader, bus)
+    dock.layer_action(LAYER_PICTURE).setChecked(False)
+    dock.show()
+    try:
+        deliver(bus, loader, laps)
+        box = dock._plot.getViewBox()
+        for width, height in ((380, 365), (360, 680), (690, 360), (380, 460)):
+            dock.resize(width, height)
+            qapp.processEvents()
+            qapp.processEvents()
+            viewport = QRectF(dock._plot.viewport().rect())
+            scale = dock._scale_bar
+            assert scale.isVisible()
+            transform = scale.deviceTransform(dock._plot.viewportTransform())
+            taken = [transform.mapRect(scale.boundingRect())]
+            numbers = _labels(dock._corner_labels)
+            assert len(numbers) == 7
+            for label in numbers:
+                chip = _chip_on_screen(dock, label)
+                assert viewport.contains(chip), (width, height, label.text)
+                assert not any(chip.intersects(rect) for rect in taken), (width, height, label.text)
+                taken.append(chip)
+        # A manual zoom must survive the same changes to the dock's aspect.
+        box.setRange(xRange=(0, 60), yRange=(-200, -140), padding=0)
+        dock.resize(640, 380)
+        qapp.processEvents()
+        assert not any(box.autoRangeEnabled())
+        assert _view(dock).center() == QPointF(30, -170)
+        assert _view(dock).height() < 100
+    finally:
+        dispose(dock)
 
 
 @pytest.mark.parametrize("with_pth", [True, False], ids=["road-from-pth", "laps-alone"])

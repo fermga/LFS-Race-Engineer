@@ -17,6 +17,9 @@ import numpy as np
 import pandas as pd
 
 from ...telemetry.track.loader import read_racing_table
+from ...telemetry.track.pth import TrackProfile
+from ...telemetry.track.racing_line import compute_geometric_line
+from ...telemetry.track.segments import segment_track
 
 
 @dataclass
@@ -77,7 +80,84 @@ def load_racing_line(
     )
 
 
+def load_theoretical_line(path: Path | str) -> RacingLine:
+    """Derive a map polyline from the drivable corridor and curvature alone.
+
+    Track tables can also contain a stored line for one particular car.
+    Request only geometry, in driving order, and use the same geometric
+    construction as the track tools. Never bridge a missing row or fall
+    back to a stored line when the geometry is incomplete.
+    """
+    columns = (
+        "s_m",
+        "x_center_m",
+        "y_center_m",
+        "z_center_m",
+        "heading_rad",
+        "curvature_1_per_m",
+        "radius_m",
+        "slope_pct",
+        "drive_left_m",
+        "drive_right_m",
+        "limit_left_m",
+        "limit_right_m",
+        "lap_length_m",
+    )
+    if not Path(path).is_file():
+        return RacingLine.empty()
+    table = read_racing_table(path, columns=columns)
+    if table is None or len(table) < 2:
+        return RacingLine.empty()
+    data = {name: _numbers(table, name) for name in columns}
+    if not all(np.isfinite(values).all() for values in data.values()):
+        return RacingLine.empty()
+    s = data["s_m"]
+    lengths = data["lap_length_m"]
+    lap_length = float(lengths[0])
+    if (
+        s[0] != 0
+        or np.any(s[1:] <= s[:-1])
+        or np.any(lengths != lap_length)
+        or lap_length < s[-1]
+        or np.any(data["drive_left_m"] >= data["drive_right_m"])
+        or np.any(data["radius_m"] <= 0)
+    ):
+        return RacingLine.empty()
+    # The table starts at the finish. Its last station is the end of an
+    # open path, or one segment short of a full lap for a closed circuit.
+    closed = lap_length > s[-1] + 1e-6
+    if closed and len(s) < 3:
+        return RacingLine.empty()
+    heading = data["heading_rad"]
+    # The geometric routine uses horizontal unit normals to the path.
+    direction = np.column_stack((np.cos(heading), np.sin(heading), np.zeros_like(heading)))
+    profile = TrackProfile(
+        name=Path(path).stem.removesuffix("_racing"),
+        s=s,
+        pos=np.column_stack((data["x_center_m"], data["y_center_m"], data["z_center_m"])),
+        direction=direction,
+        slope_pct=data["slope_pct"],
+        curvature_1_per_m=data["curvature_1_per_m"],
+        radius_m=data["radius_m"],
+        heading_rad=heading,
+        drive_left_m=data["drive_left_m"],
+        drive_right_m=data["drive_right_m"],
+        limit_left_m=data["limit_left_m"],
+        limit_right_m=data["limit_right_m"],
+        closed=closed,
+        lap_length_m=lap_length,
+    )
+    xy = compute_geometric_line(profile, segment_track(profile)).line_xy
+    if not np.isfinite(xy).all():
+        return RacingLine.empty()
+    points = list(zip(xy[:, 0].tolist(), xy[:, 1].tolist(), strict=True))
+    if closed:
+        points.append(points[0])
+    return RacingLine(points=points)
+
+
 __all__ = [
     "RacingLine",
     "load_racing_line",
+    "load_theoretical_line",
 ]

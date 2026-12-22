@@ -2,16 +2,15 @@
 
 Layout philosophy mirrors MoTeC i2 / AIM RaceStudio:
 
-* Captures (workspace browser) docks left, with the track map and the
-  elevation profile tabbed under it.
-* Channels (the channel picker of the active workbook card) docks right,
-  tabbed with the race dashboard.
+* The lap list opens from the left. The map and elevation share the right.
+  Pinning keeps the same browser and selection in a dock.
+* Channels (the channel picker of the active workbook card) docks left.
 * The capture bar is a fixed strip under the menu bar, above the docks and
   the tabs: the button that starts and stops a capture and the light of
   the link to LFS (:class:`CaptureBar`, fed by :class:`LfsLink`). The text
   of the capture goes to the Capture log dock, hidden until asked for.
-* The central widget is the tab set of :class:`CenterTabs` (Telemetry,
-  Dampers, Sectors, Stint, Overlay) — never closable, always present.
+* The central widget is :class:`CenterTabs`. Its workspace switcher
+  lives on the capture bar, above the analysis tabs and the docks.
 * Status bar shows the live cursor position in the current x-axis unit
   plus transient messages from the signal bus.
 """
@@ -61,13 +60,14 @@ from .widgets import (
     TrackMapDock,
 )
 from .widgets.capture_settings_dialog import CaptureSettings
+from .widgets.lap_drawer import LapDrawer
 from .workspace_state import WorkspaceState
 
 LOG = logging.getLogger(__name__)
 
 # Bump when the dock layout changes so users don't restore a stale
 # (and possibly broken) geometry from a previous build.
-_LAYOUT_VERSION = 6
+_LAYOUT_VERSION = 7
 
 # The laps selected in the captures panel, as a JSON list of absolute
 # paths: what the next start selects again (see ``_restore_selection``).
@@ -98,7 +98,7 @@ class MainWindow(QMainWindow):
         self._captures_dock = QDockWidget(tr("Captures"), self)
         self._captures_dock.setObjectName("CapturesDock")
         self._captures = CapturesDock(self._workspace, self._signals, self._captures_dock)
-        self._captures_dock.setWidget(self._captures)
+        self._lap_drawer = LapDrawer(self, self._captures_dock, self._captures)
         self._captures_dock.setAllowedAreas(
             Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea,
         )
@@ -115,7 +115,7 @@ class MainWindow(QMainWindow):
         self._channels_dock.setAllowedAreas(
             Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea,
         )
-        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self._channels_dock)
+        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self._channels_dock)
 
         # Track-map dock (bottom; consumes cursor_moved).
         self._track_dock = QDockWidget(tr("Track map"), self)
@@ -127,9 +127,7 @@ class MainWindow(QMainWindow):
             | Qt.DockWidgetArea.RightDockWidgetArea
             | Qt.DockWidgetArea.BottomDockWidgetArea,
         )
-        # Stack under Captures (bottom-left corner) via vertical split.
-        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self._track_dock)
-        self.splitDockWidget(self._captures_dock, self._track_dock, Qt.Orientation.Vertical)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self._track_dock)
 
         # Track-elevation dock (tabbed with the top-down map so the two
         # 3D-related views share the same screen real-estate).
@@ -142,7 +140,7 @@ class MainWindow(QMainWindow):
             | Qt.DockWidgetArea.RightDockWidgetArea
             | Qt.DockWidgetArea.BottomDockWidgetArea,
         )
-        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self._elev_dock)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self._elev_dock)
         self.tabifyDockWidget(self._track_dock, self._elev_dock)
         self._track_dock.raise_()
 
@@ -199,7 +197,15 @@ class MainWindow(QMainWindow):
             self,
         )
         self._center.setMinimumWidth(480)
+        for page in self._center.pages.values():
+            page.study_changed.connect(self._track_map.follow_study)
+            self._track_map.study_changed.connect(page.follow_study)
+            page.corner_focused.connect(self._track_map.focus_corner)
+            page.corner_reset.connect(self._track_map.fit_track)
+        self._capture.add_lap_selector(self._lap_drawer.handle)
+        self._capture.add_navigation(self._center.navigation)
         self._charts = self._center.charts  # backwards-compat alias
+        self._charts.attach_channels(self._channels)
         self.setCentralWidget(self._center)
 
         # The race dashboard (``widgets/race_dashboard_dock.py``) is not
@@ -221,18 +227,12 @@ class MainWindow(QMainWindow):
         self._captures_dock.setMinimumWidth(220)
         self._channels_dock.setMinimumWidth(240)
         self.resizeDocks(
-            [self._captures_dock, self._channels_dock],
-            [320, 320],
+            [self._track_dock, self._channels_dock],
+            [345, 320],
             Qt.Orientation.Horizontal,
         )
-        # Vertical split under captures: give track-map a square-ish slot.
         self._track_dock.setMinimumHeight(220)
         self._track_dock.setMinimumWidth(220)
-        self.resizeDocks(
-            [self._captures_dock, self._track_dock],
-            [360, 360],
-            Qt.Orientation.Vertical,
-        )
 
         # ----- Menus + actions ------------------------------------
         self._build_actions()
@@ -261,6 +261,7 @@ class MainWindow(QMainWindow):
 
         # Restore window geometry / dock state if available.
         self._restore_state()
+        self._lap_drawer.restore()
 
     # ------------------------------------------------------------------
     # Lifecycle
@@ -299,6 +300,7 @@ class MainWindow(QMainWindow):
         if not self._charts.flush_on_close(event):
             event.ignore()
             return
+        self._lap_drawer.dismiss()
         self._save_state()
         # Stop any in-progress capture so its CLI subprocess doesn't
         # outlive the Studio window (it holds the OutSim/OutGauge/InSim
@@ -341,6 +343,7 @@ class MainWindow(QMainWindow):
         open_act = QAction(tr("Open Workspace\u2026"), self)
         open_act.setShortcut(QKeySequence.StandardKey.Open)
         open_act.triggered.connect(self._action_open_workspace)
+        self._captures.open_folder_requested.connect(open_act.trigger)
         file_menu.addAction(open_act)
 
         # The captures dock owns the refresh action and its F5 shortcut;
@@ -373,6 +376,7 @@ class MainWindow(QMainWindow):
         file_menu.addAction(quit_act)
 
         view_menu = menubar.addMenu(tr("&View"))
+        view_menu.addAction(self._lap_drawer.open_action)
         view_menu.addAction(self._captures_dock.toggleViewAction())
         view_menu.addAction(self._channels_dock.toggleViewAction())
         view_menu.addAction(self._track_dock.toggleViewAction())
@@ -483,19 +487,19 @@ class MainWindow(QMainWindow):
         job.start()
 
     def _action_reset_layout(self) -> None:
+        self._lap_drawer.set_pinned(False)
         self.removeDockWidget(self._captures_dock)
         self.removeDockWidget(self._channels_dock)
         self.removeDockWidget(self._track_dock)
         self.removeDockWidget(self._elev_dock)
         self.removeDockWidget(self._log_dock)
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self._captures_dock)
-        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self._channels_dock)
-        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self._track_dock)
-        self.splitDockWidget(self._captures_dock, self._track_dock, Qt.Orientation.Vertical)
-        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self._elev_dock)
+        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self._channels_dock)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self._track_dock)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self._elev_dock)
         self.tabifyDockWidget(self._track_dock, self._elev_dock)
         self._track_dock.raise_()
-        self._captures_dock.show()
+        self._captures_dock.hide()
         self._track_dock.show()
         self._elev_dock.show()
         # The capture log goes back under everything, and out of sight.
@@ -505,14 +509,9 @@ class MainWindow(QMainWindow):
         self._settings().setValue(KEY_CHANNELS_PANEL, True)
         self._sync_channels_dock()
         self.resizeDocks(
-            [self._captures_dock, self._channels_dock],
-            [320, 320],
+            [self._track_dock, self._channels_dock],
+            [345, 320],
             Qt.Orientation.Horizontal,
-        )
-        self.resizeDocks(
-            [self._captures_dock, self._track_dock],
-            [360, 360],
-            Qt.Orientation.Vertical,
         )
 
     def _action_about(self) -> None:
@@ -594,6 +593,9 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------
 
     def set_workspace(self, path: Path) -> None:
+        if path == self._workspace.workspace:
+            self._captures.refresh()
+            return
         self._workspace.workspace = path
         self._workspace.clear_cache()
         self._captures.refresh()
@@ -664,7 +666,7 @@ class MainWindow(QMainWindow):
     def _restore_state(self) -> None:
         s = self._settings()
         version = s.value("layoutVersion", 0, int)
-        if version != _LAYOUT_VERSION:
+        if version not in (6, _LAYOUT_VERSION):
             # Layout schema changed; ignore stale geometry/state.
             self._sync_channels_dock()
             return
@@ -674,6 +676,22 @@ class MainWindow(QMainWindow):
             self.restoreGeometry(geom)
         if state is not None:
             self.restoreState(state)
+            if version == 6:
+                # The previous default stacked the browser above the map on the left.
+                # Migrate this pair once, retaining the window and log layout.
+                left, right = (
+                    Qt.DockWidgetArea.LeftDockWidgetArea,
+                    Qt.DockWidgetArea.RightDockWidgetArea,
+                )
+                if not self._captures_dock.isFloating():
+                    self.addDockWidget(left, self._captures_dock)
+                if not self._channels_dock.isFloating():
+                    self.addDockWidget(left, self._channels_dock)
+                if not self._track_dock.isFloating() and not self._elev_dock.isFloating():
+                    self.addDockWidget(right, self._track_dock)
+                    self.addDockWidget(right, self._elev_dock)
+                    self.tabifyDockWidget(self._track_dock, self._elev_dock)
+                    self._track_dock.raise_()
         # Whatever the saved state says of it, the capture bar is on show.
         self._capture_toolbar.show()
         # ...and the channel list goes by the tab, not by how it was left.

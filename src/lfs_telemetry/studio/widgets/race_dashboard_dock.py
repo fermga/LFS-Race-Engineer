@@ -57,6 +57,7 @@ from .live_data_source import (
     LiveDataSource,
     shared_live_source,
     snapshot_car_count,
+    snapshot_fuel_margin,
     snapshot_observed_lap,
 )
 
@@ -520,7 +521,7 @@ class RaceDashboardDock(QWidget):
             with_unit(format_fuel_pct(fpct), "%"), _level_colour(fuel_pct_level(fpct))
         )
         flaps = snap.get("fuel_laps_remaining")
-        margin = snap.get("fuel_margin_laps")
+        margin = snapshot_fuel_margin(snap)
         over = format_fuel_margin(margin)
         self._w_fuel_laps.set_value(
             f"{format_fuel_laps(flaps)} ({over})" if over else format_fuel_laps(flaps),

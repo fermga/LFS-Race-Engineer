@@ -134,6 +134,8 @@ def test_fuel_levels(pct, laps, pct_level, laps_level):
         # A race of three laps with fuel for them: 1.5 laps left was a warning.
         (1.5, 0.5, fmt.LEVEL_OK, "+0.5"),
         (1.5, 0.2, fmt.LEVEL_LOW, "+0.2"),
+        (1.5, -0.02, fmt.LEVEL_CRITICAL, "−0.02"),
+        (1.5, 0.01, fmt.LEVEL_LOW, "+0.01"),
         (38.3, -1.7, fmt.LEVEL_CRITICAL, "\u22121.7"),  # a full tank that does not reach the flag
         (1.5, None, fmt.LEVEL_LOW, ""),  # no race distance: by the laps left, as before
         (None, 2.0, None, "+2.0"),
@@ -154,6 +156,14 @@ def test_the_fuel_window_and_the_dashboard_show_the_margin(source, dashboard):
         assert (text, note) == ("2.9", "\u22120.4")
         assert rgba == level_color(fmt.LEVEL_CRITICAL).rgba()
         assert _tile(dashboard._w_fuel_laps) == "2.9 (\u22120.4)"
+
+        for condition in ({"laps_down": 1}, {"finished": True}):
+            stale = real_snapshot(fuel_laps_remaining=2.9, fuel_margin_laps=-0.4)
+            next(r for r in stale["standings"] if r["view"]).update(condition)
+            source.feed(stale)
+            _show(dashboard, stale)
+            assert laps._build_view()[2] == ""
+            assert _tile(dashboard._w_fuel_laps) == "2.9"
 
         source.feed(real_snapshot())  # no race distance: no note
         assert laps._build_view()[2] == ""
@@ -487,41 +497,24 @@ def test_a_slow_wheel_that_stops_with_the_car_is_no_lock_up():
     assert not tyre_state.state_of(row, 15.0 / 3.6).lock
 
 
-def test_demand_follows_real_friction_use():
-    """It started at 1.5 times the load: no tyre gets there."""
-    use = {k: tyre_risk.friction_use(r) for k, r in TYRE_ROWS.items()}
-    assert max(use.values()) < 1.5
-    assert use["airborne"] == 0.0
-    demand = {
-        k: tyre_risk._ramp(u, tyre_risk.MU_DEMAND_LOW, tyre_risk.MU_DEMAND_HIGH)
-        for k, u in use.items()
-    }
-    assert demand["coasting"] == 0.0
-    assert 0.0 < demand["rear_cornering"] < 1.0
-    assert demand["at_the_limit"] == 1.0
-
-
 def _tyres(state: str, **changes) -> list[dict]:
     return [dict(TYRE_ROWS[state], corner=c, **changes) for c in ("RL", "RR", "FL", "FR")]
 
 
-def test_grip_panel_starts_full_and_its_trend_moves(source):
-    """It started at 0 % (red) and its trend arrow never left the centre."""
+def test_grip_panel_shows_the_measured_grip_from_the_first_frame(source):
     win = show(lm.TyreRiskWindow(source))
     try:
         source.feed(real_snapshot())
-        wheels, _lowest = win._build_view()
+        wheels = win._build_view()
         assert [w[1] for w in wheels] == [90, 90, 99, 97], "rolling at 27 km/h: grip in hand"
         assert {w[2] for w in wheels} == {_GOOD}
-        assert {w[5] for w in wheels} == {0}
 
         # The fronts wash out: grip falls while the tyres are loaded.
         for _ in range(4):
             source.feed(real_snapshot(tyres=_tyres("understeer"), view_speed_kmh=82.0))
-        wheels, _lowest = win._build_view()
+        wheels = win._build_view()
         assert all(w[1] < 10 for w in wheels), "the whole patch slides: almost no grip in hand"
         assert {w[2] for w in wheels} == {_SLIDING}
-        assert {w[5] for w in wheels} == {-1}, "the arrow points down while grip is being lost"
         assert {w[3] for w in wheels} == {(False, True, True)}, "spinning and sliding, not locked"
     finally:
         dispose(win)
@@ -531,7 +524,7 @@ def test_a_light_stays_on_long_enough_to_be_read_and_the_colour_does_not_wait(so
     win = show(lm.TyreRiskWindow(source))
     try:
         source.feed(real_snapshot(tyres=_tyres("locked"), view_speed_kmh=111.0))
-        wheels, _lowest = win._build_view()
+        wheels = win._build_view()
         assert {w[3] for w in wheels} == {(True, False, False)}
         assert {w[2] for w in wheels} == {_SLIDING}
 
@@ -539,11 +532,11 @@ def test_a_light_stays_on_long_enough_to_be_read_and_the_colour_does_not_wait(so
         # smoothed, so it passes through yellow), and the light stays on.
         for tick in range(1, tyre_risk.LIGHT_HOLD_TICKS):
             source.feed(real_snapshot(tyres=_tyres("coasting"), view_speed_kmh=111.0))
-            wheels, _lowest = win._build_view()
+            wheels = win._build_view()
             assert {w[3] for w in wheels} == {(True, False, False)}, tick
             assert {w[2] for w in wheels} <= {_MARGINAL, _GOOD}, tick
         source.feed(real_snapshot(tyres=_tyres("coasting"), view_speed_kmh=111.0))
-        wheels, _lowest = win._build_view()
+        wheels = win._build_view()
         assert {w[3] for w in wheels} == {(False, False, False)}
         assert {w[2] for w in wheels} == {_GOOD}
     finally:
@@ -556,7 +549,7 @@ def test_what_happened_between_two_snapshots_reaches_the_panel(source):
     try:
         rolling_now = _tyres("coasting", lock=True, slip_frac_peak=1.0, slip_excess=12.9)
         source.feed(real_snapshot(tyres=rolling_now, view_speed_kmh=129.0))
-        wheels, _lowest = win._build_view()
+        wheels = win._build_view()
         assert {w[3] for w in wheels} == {(True, False, False)}
         assert {w[2] for w in wheels} == {_SLIDING}
         assert all(w[1] <= 50 for w in wheels), "the number shows the worst of the interval"
@@ -564,7 +557,7 @@ def test_what_happened_between_two_snapshots_reaches_the_panel(source):
         # A small one in the next tenth of a second: orange, with its own light.
         mild = _tyres("coasting", spin=True, slip_frac_peak=1.0, slip_excess=1.8)
         source.feed(real_snapshot(tyres=mild, view_speed_kmh=129.0))
-        wheels, _lowest = win._build_view()
+        wheels = win._build_view()
         assert {w[2] for w in wheels} == {_PAST}
         assert {w[3] for w in wheels} == {(True, True, False)}, "the first light is still on"
     finally:
@@ -742,14 +735,60 @@ def test_a_raced_car_beyond_the_rim_is_an_arrow_with_its_distance(source):
         dispose(win)
 
 
-def test_the_grip_panel_names_its_three_warnings_in_boxes_beside_the_tyre(source):
+@pytest.mark.parametrize("scale", [0.65, 1.0, 2.0])
+def test_grip_warning_lamps_are_independent_and_distinct(source, scale):
     win = show(lm.TyreRiskWindow(source))
     try:
-        assert tyre_risk.light_words() == (tr("LOCK"), tr("SPIN"), tr("SLIDE"))
-        assert len(tyre_risk.light_words()) == len(tyre_risk.LIGHTS)
-        # A third and more of each tyre's cell is for the warnings.
-        assert 0.35 <= tyre_risk.LIGHTS_SHARE <= 0.5
-        source.feed(real_snapshot())
-        assert not win.render_to_image().isNull()
+        win.resize(round(280 * scale), round(180 * scale))
+        rows = [
+            dict(TYRE_ROWS["locked"], corner="FL"),
+            dict(TYRE_ROWS["wheelspin"], corner="FR"),
+            dict(TYRE_ROWS["at_the_limit"], corner="RL", slip_ratio=0.0, tan_slip=0.268),
+            dict(TYRE_ROWS["understeer"], corner="RR"),
+        ]
+        source.feed(real_snapshot(tyres=rows, view_speed_kmh=111.0))
+        view = win._build_view()
+        assert [w[3] for w in view] == [
+            (True, False, False),
+            (False, True, False),
+            (False, False, True),
+            (False, True, True),
+        ]
+        image = win.render_to_image()
+        colors = {color.rgb() for color in tyre_risk.LIGHT_COLORS}
+        assert len(colors) == 3
+        for index, (_, _, _, active) in enumerate(view):
+            y, x = divmod(index, 2)
+            cell = image.copy(
+                x * image.width() // 2,
+                y * image.height() // 2,
+                image.width() // 2,
+                image.height() // 2,
+            )
+            pixels = {cell.pixel(i, j) for i in range(cell.width()) for j in range(cell.height())}
+            assert pixels & colors == {
+                color.rgb() for color, on in zip(tyre_risk.LIGHT_COLORS, active, strict=True) if on
+            }
+            # Events belong on the outside, leaving both readouts in the middle.
+            inner = cell.copy((1 - x) * cell.width() // 2, 0, cell.width() // 2, cell.height())
+            assert not any(
+                inner.pixel(i, j) in colors
+                for i in range(inner.width())
+                for j in range(inner.height())
+            )
+        source.feed(real_snapshot(tyres=[]))
+        source.feed(real_snapshot(tyres=_tyres("coasting")))
+        assert not any(any(w[3]) for w in win._build_view())
+    finally:
+        dispose(win)
+
+
+def test_temperature_does_not_change_the_grip_display(source):
+    win = show(lm.TyreRiskWindow(source))
+    try:
+        source.feed(real_snapshot(tyres=_tyres("coasting", temp_c=48)))
+        before = win.render_to_image()
+        source.feed(real_snapshot(tyres=_tyres("coasting", temp_c=106)))
+        assert win.render_to_image() == before
     finally:
         dispose(win)

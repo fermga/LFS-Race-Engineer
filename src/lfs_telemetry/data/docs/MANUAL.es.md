@@ -85,15 +85,12 @@ escribe la dirección del equipo que ejecuta Studio en `OutSim IP` y
 ┌──────────────────────────────────────────────────────────────────┐
 │ Archivo   Ver   Herramientas   Ayuda                             │
 ├──────────────────────────────────────────────────────────────────┤
-│ [● CAPTURAR]  ● LFS 0.8D · BL1 · XFG · vista interior [Ajustes…] │
-├───────────┬───────────────────────────────────────┬──────────────┤
-│ Capturas  │  Resumen · Neumáticos · … · Libro de  │ Canales      │
-│           │  trabajo · Overlay · Observador       │              │
-├───────────┤                                       │              │
-│ Mapa del  │                                       │              │
-│ circuito  │                                       │              │
-│ Altimetría│                                       │              │
-├───────────┴───────────────────────────────────────┴──────────────┤
+│ Vueltas ▾   ● CAPTURAR    Análisis    Overlay    Observador   …  │
+├───────────────────────────────────────────────────┬──────────────┤
+│ Resumen · Sectores · Tanda · Frenos · Motor · …   │ Mapa del     │
+│                                                   │ circuito     │
+│                                                   │ Altimetría   │
+├───────────────────────────────────────────────────┴──────────────┤
 │ barra de estado                            posición del cursor   │
 └──────────────────────────────────────────────────────────────────┘
 ```
@@ -101,19 +98,18 @@ escribe la dirección del equipo que ejecuta Studio en `OutSim IP` y
 - La barra de captura, bajo los menús, está siempre a la vista: el botón
   que inicia y detiene una captura y una luz que indica si LFS está
   abierto y conectado (sección 9).
-- Las pestañas del centro están siempre ahí. Las seis primeras
-  responden cada una a una pregunta sobre las vueltas que seleccionas:
-  **Resumen**, **Neumáticos**, **Balance**, **Frenos**, **Suspensión** y
-  **Motor**.
-  Después vienen **Amortiguadores**, **Sectores**, **Stint**, el **Libro
-  de trabajo**, donde organizas las gráficas a tu gusto, **Overlay** y
-  **Observador**, la página para quien sigue la sesión a tu lado
-  (sección 12).
+- **Análisis** agrupa los tiempos (**Resumen**, **Sectores** y **Tanda**),
+  la conducción (**Frenos**, **Motor** y **Balance**) y el comportamiento
+  del chasis (**Neumáticos**, **Suspensión** y **Amortiguadores**).
+  Al volver a **Análisis** recuperas el último tema consultado.
+- **Overlay** y **Observador** permiten seguir la sesión en directo.
+  Al final de la barra, **Canales de telemetría** permite elegir
+  los datos que quieres ver y organizar tus propias gráficas.
 - Los paneles que las rodean se pueden arrastrar a otro lado, soltar
   como ventanas aparte o cerrar. **Mapa del circuito** y **Altimetría**
   comparten un mismo hueco: haz clic en el nombre, en la parte inferior
   del panel, para pasar de uno a otro. **Canales** es la lista de la
-  pestaña **Libro de trabajo**: está en pantalla mientras lo está esa
+  pestaña **Canales de telemetría**: está en pantalla mientras lo está esa
   pestaña y deja su sitio a las demás. El menú **Ver** muestra u oculta
   cada panel y **Ver → Restablecer disposición** los devuelve a su
   sitio. Un panel más, **Registro de captura**, permanece oculto hasta
@@ -125,7 +121,7 @@ escribe la dirección del equipo que ejecuta Studio en `OutSim IP` y
 ### Qué recuerda la aplicación
 
 El tamaño de la ventana y la colocación de los paneles, el espacio de
-trabajo, las vueltas que tenías seleccionadas, el libro y la hoja en que
+trabajo, las vueltas que tenías seleccionadas, la vista y la pestaña en que
 estabas, los ajustes de captura, los módulos del overlay que tenías
 marcados con su posición y sus ajustes, y el idioma. Todo vuelve a estar
 como lo dejaste la próxima vez que abras la aplicación.
@@ -149,11 +145,25 @@ toda la interfaz sigue en el idioma anterior, sin mezclar los dos.
 
 ## 4. Tus capturas: el panel Capturas
 
-El espacio de trabajo es la carpeta donde están tus capturas. La primera
-vez es `Documentos\LFS Race Engineer`; con **Archivo → Abrir espacio de
-trabajo…** eliges otra. Tiene que ser una carpeta en la que puedas
-escribir: no se puede iniciar una captura en una carpeta como
-`C:\Program Files`.
+Haz clic en **Elegir vueltas** arriba a la izquierda.
+Cuando hay vueltas marcadas, **Vueltas** indica cuántas.
+<kbd>Ctrl</kbd>+<kbd>L</kbd> abre la lista con el filtro preparado.
+El mapa sigue visible a la derecha. Pulsa una fila para analizar una
+vuelta o marca varias casillas para compararlas.
+
+Al salir con el cursor, la lista se oculta. También puedes pulsar
+<kbd>Esc</kbd> o hacer clic fuera. **Fijar** deja la lista abierta a la
+izquierda. Ciérrala con la × del panel para volver al modo emergente.
+La aplicación recuerda el modo elegido.
+
+Pulsa **Abrir carpeta…** en **Capturas** y elige la carpeta de tus vueltas.
+También puedes usar **Archivo → Abrir espacio de trabajo…** o
+<kbd>Ctrl</kbd>+<kbd>O</kbd>. La ruta aparece junto al botón. Al cambiar
+de carpeta se limpia el filtro anterior. Studio recuerda tu elección.
+
+Esa carpeta es tu espacio de trabajo y ahí se guardarán las próximas
+capturas. Para grabar necesitas permiso de escritura. La carpeta inicial
+es `Documentos\LFS Race Engineer`.
 
 El panel **Capturas** enumera todos los archivos de captura del espacio
 de trabajo y de sus subcarpetas.
@@ -171,10 +181,12 @@ de trabajo y de sus subcarpetas.
 - Haz clic en el título de una columna para ordenar por ella.
 - Escribe en el cuadro de arriba para filtrar por archivo, coche o
   circuito.
-- Haz clic en una vuelta para cargarla. Para cargar varias, mantén
-  pulsada <kbd>Ctrl</kbd> y haz clic en cada una, o mantén pulsada
-  <kbd>Mayús</kbd> y haz clic en la última de una serie. Todas las
-  pestañas mostrarán esas vueltas.
+- Haz clic en una fila para cargar solo esa vuelta. Para comparar
+  varias, pulsa el cuadrado de cada vuelta que quieras añadir o quitar.
+  La barra espaciadora (<kbd>Space</kbd>) cambia el estado de la fila actual.
+- Filtra por coche o circuito para marcar todas las vueltas visibles.
+  El botón indica cuántas vas a marcar. **Desmarcar** limpia la
+  selección. También puedes seguir usando Ctrl y Mayús.
 - **Actualizar** (<kbd>F5</kbd>) vuelve a leer la carpeta. Durante una
   captura las vueltas aparecen solas a medida que se escriben.
 
@@ -188,14 +200,14 @@ vueltas la señala con **(ref)**.
   vuelta de referencia**. Desde entonces esa vuelta va por delante de lo
   que selecciones del mismo coche y circuito, esté seleccionada o no:
   haces clic en cualquier vuelta y se compara con tu referencia. Una
-  estrella (★) la señala en la lista y en la cabecera de las páginas por
-  preguntas. Hay una referencia por coche y circuito, y se recuerda.
+  estrella (★) la señala en la lista y en la cabecera de las páginas de
+  análisis. Hay una referencia por coche y circuito, y se recuerda.
   Vale cualquier vuelta completa: tu mejor vuelta, la de un compañero,
   la de la IA o una importada.
 - **Dejar de usarla como vuelta de referencia**, en el mismo menú, vuelve
   a la primera vuelta de la selección.
 
-Las pestañas **Sectores**, **Stint** y **Amortiguadores** miran las
+Las pestañas **Sectores**, **Tanda** y **Amortiguadores** miran las
 vueltas que seleccionas tal cual: una vuelta de referencia que no hayas
 seleccionado no se añade a ellas.
 
@@ -204,32 +216,49 @@ entera, pero no entra en las medias, las tendencias ni la mejor vuelta
 teórica. Tampoco entran las vueltas parciales ni las que empezaron en la
 parrilla.
 
-## 5. Las páginas por preguntas y la pestaña Libro de trabajo
+## 5. Las páginas de análisis y la pestaña Canales de telemetría
 
-Las seis primeras pestañas responden cada una a una pregunta, con las
-vueltas seleccionadas en el panel **Capturas**:
+Selecciona las vueltas en **Capturas**. Las seis páginas de análisis
+comparten esa selección.
 
-| Pestaña | La pregunta | Qué muestra |
-|---|---|---|
-| **Resumen** | ¿Dónde gano y pierdo tiempo, y por qué? | La vuelta curva a curva frente a la de referencia y, debajo, velocidad, acelerador y freno, y dirección |
-| **Neumáticos** | ¿Trabajan los neumáticos dentro de su agarre? | El agarre que usa cada neumático, dónde ha bloqueado, patinado o deslizado una rueda, temperaturas y cargas |
-| **Balance** | ¿El coche subvira o sobrevira, y dónde? | Deslizamiento delantero frente al trasero, lo que gira el coche frente a lo que pide la dirección, la deriva y el diagrama G-G |
-| **Frenos** | ¿Freno tarde, fuerte y sin bloquear? | Velocidad, pedal, deceleración, ruedas bloqueadas, la parte de la frenada que hace el tren delantero y la potencia de frenada |
-| **Suspensión** | ¿Trabaja la suspensión dentro de su recorrido? | Recorrido y velocidad de amortiguador de cada rueda, balanceo y cabeceo, caída respecto al asfalto |
-| **Motor** | ¿Aprovecho bien el motor y el cambio? | Velocidad, régimen, marcha, acelerador y patinaje |
+| Página | Qué muestra |
+|---|---|
+| **Resumen** | Tiempo ganado o perdido frente a la vuelta de referencia en cada curva y, debajo, velocidad, acelerador, freno y dirección |
+| **Neumáticos** | El agarre que usa cada neumático, dónde ha bloqueado, patinado o deslizado una rueda, temperaturas y cargas |
+| **Balance** | Subviraje y sobreviraje según el deslizamiento delantero y trasero, la respuesta a la dirección, la deriva y el diagrama G-G |
+| **Frenos** | Velocidad, pedal, deceleración, ruedas bloqueadas, la parte de la frenada que hace el tren delantero y la potencia de frenada |
+| **Suspensión** | Recorrido y velocidad de amortiguador de cada rueda, balanceo y cabeceo, caída respecto al asfalto |
+| **Motor** | Velocidad, régimen, marcha, acelerador y patinaje |
 
-Una página se lee de arriba abajo:
+**Ir a gráfica** lleva directamente al bloque que elijas. Selecciona la
+vuelta en la cabecera. Las seis pestañas conservan esa elección al pasar
+de una a otra. Al principio se muestra la primera vuelta comparada.
 
-- La pregunta. A su derecha, la vuelta que describen las cifras (la
-  primera que se compara con la de referencia, salvo que elijas otra),
-  el **Eje X** y **Restablecer zoom**.
-- Una fila de cifras de esa vuelta: velocidad punta, segundos con una
-  rueda bloqueada, parte de la vuelta a fondo y otras por el estilo.
-  Debajo de cada una, en pequeño, la misma cifra de la vuelta de
-  referencia.
-- La leyenda de las vueltas y, con dos vueltas o más y el eje X por
-  distancia, la diferencia con la vuelta de referencia, una sola vez.
-- Las gráficas, cada una con su título y una línea sobre cómo leerla.
+En **Neumáticos**, **Balance**, **Frenos**, **Suspensión** y **Motor**,
+pulsa un grupo para reunir las gráficas relacionadas. **Todas** recupera
+la lista completa. **Δ tiempo** muestra u oculta la diferencia acumulada.
+
+Con el eje en distancia, elige una curva en el selector o en la tabla de
+**Resumen**. Las cinco pestañas conservan la curva y comparan sus cifras
+con las de la referencia en el mismo tramo. Por ejemplo, mira en **Frenos**
+cuántos metros antes o después frenaste y pasa a **Motor** para comparar
+cuándo volviste a fondo y a qué velocidad saliste. Las franjas numeradas
+delimitan cada curva. El tiempo en curva solo abarca esa franja. El
+diagrama G-G siempre muestra la vuelta completa. **Vuelta completa**
+recupera las cifras globales y el mapa entero.
+
+- Junto al valor de referencia aparece la diferencia de la vuelta
+  elegida respecto a esa referencia. En los porcentajes, pp significa
+  puntos porcentuales. Por ejemplo, pasar del 64 % al 62 % supone −2 pp.
+  En tiempo de vuelta, el verde indica ganancia y el rojo, pérdida.
+- Mueve el cursor para leer la muestra más cercana junto al título de
+  cada gráfica. Verás la referencia junto a cada señal, incluso por
+  rueda. Las gráficas de una sola señal continua también indican la
+  diferencia cuando cambia el valor mostrado.
+  El eje horizontal puede medir metros o segundos. Con dos o más vueltas
+  y el eje en distancia, el delta indica los segundos acumulados de
+  ganancia (−) o pérdida (+).
+- Pulsa el símbolo de información para consultar cada cifra o gráfica.
   Las cuatro ruedas de una magnitud son cuatro gráficas pequeñas
   colocadas como las ruedas del coche visto desde arriba: delantera
   izquierda y delantera derecha arriba, trasera izquierda y trasera
@@ -242,84 +271,98 @@ sección 5.4 sobre unidades, escalas y colores vale también aquí. Las
 bandas sombreadas de las gráficas son las curvas del circuito, con los
 números que tienen en el mapa.
 
-**Resumen** empieza con la tabla **Curva a curva**: una fila por curva
-con la velocidad a la que llegó la vuelta, la mínima a la que bajó y la
-velocidad con la que salió, cuántos metros antes del vértice se pisó el
-freno y cuántos después se volvió a ir a fondo, los segundos con una
-rueda bloqueada, patinando o deslizando, y el tiempo empleado en la
-curva. Con una vuelta de referencia, cada cifra lleva entre paréntesis
-su diferencia con ella, y la última columna es el tiempo que costó la
-curva (en rojo) o que dio (en verde). Las filas **Rectas** y **Vuelta**
-cierran la tabla, de modo que la columna suma la diferencia entre las
-dos vueltas. Empieza por la curva que más costó: un clic en su fila la
-muestra en todas las gráficas de la página y lleva el cursor, también en
-el mapa, a su vértice.
+Pulsa ⓘ junto a un indicador o una gráfica para ver su explicación.
+Ciérrala con Esc o haciendo clic fuera del recuadro.
 
-La pestaña **Libro de trabajo** es para elegir tú los canales. Muestra
-gráficas que organizas a tu gusto, en tres niveles:
+En **Resumen**, cada fila de **Curva a curva** muestra la velocidad
+de entrada, mínima y de salida. El vértice es donde más se cierra la
+curva. Las dos vueltas usan el mismo vértice.
 
-- Un *libro de trabajo* es un conjunto de páginas. Solo hay uno abierto
-  cada vez.
-- Una *hoja* es una página: una pestaña dentro de la pestaña Libro de
-  trabajo.
-- Una *tarjeta* es una gráfica de la página. Una página es una columna
-  de tarjetas.
+- *Frena* indica los metros antes del vértice donde empiezas a frenar.
+  Si ves `146 (16 m antes)`, tú frenaste a 146 m y la referencia a 130 m.
+- **A fondo** indica los metros después del vértice donde alcanzas el
+  98 % de acelerador a partir de la velocidad mínima. Un valor negativo
+  sitúa ese punto antes del vértice. Si ves `89 (19 m después)`, la
+  referencia alcanzó el pleno gas a 70 m del vértice.
+- Los paréntesis comparan con la referencia cuando existen ambas medidas.
+  La última columna indica segundos perdidos (+) o ganados (−). **Rectas**
+  y **Vuelta** completan la tabla. Pulsa una fila para situar el cursor en
+  el vértice tanto en las gráficas como en el mapa.
 
-### 5.1. Libros de trabajo y plantillas
+**Al límite de agarre** indica el porcentaje de tiempo de la vuelta en que al
+menos un neumático alcanza un valor de 0,95 en `SlipFraction`. Puede
+ocurrir sin derrapar. *Pasado el límite* muestra por curva los segundos
+de bloqueo, patinaje o deslizamiento lateral. Pueden coincidir en el tiempo.
 
-La lista que hay junto a **Libro de trabajo** contiene las siete plantillas
-incluidas (**Predeterminada**, **Mandos del piloto**, **Neumáticos**, **Suspensión**,
-**Frenos**, **Chasis / Aero** y **Motor**) y los libros que hayas
-guardado. **Plantillas** abre una plantilla directamente.
+Usa **Canales de telemetría** para investigar señales concretas, por
+ejemplo la velocidad de cada amortiguador en una curva. Selecciona una
+gráfica, busca el parámetro en **Canales** y marca las ruedas que te
+interesen. La selección solo modifica la gráfica de borde azul.
 
-- **Guardar** guarda el libro en su archivo. Un punto junto al nombre del
-  botón indica que hay cambios sin guardar. Una plantilla no se puede
-  modificar: al guardarla se te pide un nombre y se crea un libro tuyo.
-- **Guardar como…** guarda una copia con otro nombre. Pregunta antes de
-  sustituir un libro y no admite el nombre de una plantilla.
-- **Eliminar** borra el libro guardado que está abierto. Las plantillas
-  no se pueden borrar.
+### 5.1. Elegir y guardar una vista
 
-Si dejas un libro con cambios, o cierras la aplicación, se te pregunta
-si quieres guardarlos.
+Una vista reúne todas las pestañas de **Canales de telemetría** y sus
+gráficas. Puedes reutilizarla con cualquier selección de vueltas. Las
+vueltas se leen de **Capturas** y se guardan por separado.
 
-### 5.2. Hojas y tarjetas
+El selector superior ofrece dos vistas y, a continuación, las que hayas
+guardado. Elige **Vista en blanco** para empezar con una gráfica vacía
+y marca en **Canales** las señales que quieras comparar.
 
-- **+ Hoja** añade una página. Haz doble clic en la pestaña de una
-  página para cambiarle el nombre, arrástrala para moverla y ciérrala
-  con el aspa de la pestaña. Con el botón derecho sobre la pestaña
-  aparecen **Renombrar hoja…** y **Cerrar hoja**.
-- **+ Gráfica** añade una tarjeta con una gráfica y **+ Barras**, una tarjeta
-  de barras.
-- Haz clic en la barra de título de una tarjeta para convertirla en la
-  tarjeta activa. El panel **Canales** y los botones de exportación
-  actúan sobre la tarjeta activa.
-- En la barra de título de una tarjeta, las flechas la suben o la bajan,
-  el lápiz abre **Editar componente** y el aspa la quita. Arrastra la línea
-  que separa dos tarjetas para cambiar su altura.
+**Vista inicial** organiza las gráficas en seis pestañas.
 
-Una tarjeta es de uno de estos tres tipos, que se eligen en **Editar
-componente**:
+| Pestaña | Qué puedes comparar |
+| --- | --- |
+| Pedales | Posición y velocidad de los pedales, solape entre acelerador y freno, tramos por inercia y frenada al girar el volante. |
+| Contacto | Deslizamiento longitudinal, ángulo de deriva y potencia disipada por cada neumático, con la temperatura del aire en barras. |
+| Cargas | Transferencias longitudinales y laterales, reparto de carga y compresión de la suspensión delantera y trasera. |
+| Dirección | Ángulos de las dos ruedas delanteras, par en el volante, movimiento y correcciones de dirección. |
+| Fuerzas | Fuerzas longitudinales y laterales de los neumáticos y aceleraciones del coche en el diagrama G-G. |
+| Transmisión | Revoluciones del motor, giro de las ruedas, velocidad indicada y sobre el suelo, y uso del embrague. |
 
-- **Gráfica**: líneas a lo largo de la vuelta, hasta ocho canales. Con
-  **Overlay** marcado, los canales que tienen la misma unidad comparten
-  una fila; sin marcar, cada canal tiene su propia fila. **Norm.**
-  lleva cada canal a una escala de 0 a 1, de modo que canales de
-  unidades distintas puedan compartir fila.
-- **Barras**: un grupo de barras por canal y una barra por vuelta, con la
-  media del canal en la vuelta. La tarjeta **Temperatura de neumáticos (instantánea)** de
-  las plantillas muestra, en cambio, el valor en el cursor.
-- **Dispersión XY**: un canal frente a otro, con una nube de puntos por
-  vuelta. El **Diagrama g-g** de las plantillas es una de ellas:
-  aceleración lateral frente a longitudinal.
+**Guardar** conserva todas las pestañas de la vista, sus gráficas y los
+canales de cada una. Si partes de una de las dos vistas incluidas, elige
+un nombre para la tuya. Podrás abrirla desde el mismo selector. Un punto
+en el botón indica cambios pendientes.
 
-### 5.3. Elegir canales: el panel Canales
+La flecha de **Guardar** abre **Guardar como…** para crear una copia
+con otro nombre y **Eliminar** para borrar la vista propia que tengas
+abierta. Las dos vistas incluidas se conservan siempre. Si cambias de
+vista o cierras la aplicación con cambios pendientes, puedes guardarlos
+antes de salir.
 
-El panel **Canales** enumera todos los canales por grupos. Marca un
-canal para añadirlo a la tarjeta activa y desmárcalo para quitarlo. En
-una tarjeta caben hasta ocho. El panel solo está en pantalla mientras lo
-está la pestaña **Libro de trabajo**: las demás pestañas eligen ellas
-sus canales. Si lo cierras ahí, el menú **Ver** lo recupera.
+### 5.2. Organizar pestañas y gráficas
+
+- En **+ Añadir**, elige **Pestaña** para crear otra pestaña. Haz doble
+  clic en su nombre para cambiarlo o arrástrala para moverla. El botón
+  derecho ofrece **Renombrar pestaña…** y **Cerrar pestaña**.
+- Para añadir una gráfica a la pestaña actual, abre **+ Añadir** y
+  elige **Gráfica**, **Barras** o **Dispersión XY**.
+- Haz clic en una gráfica o en su título para activarla. Sus canales
+  aparecen a la derecha. **Solo gráfica** amplía la gráfica activa.
+  Vuelve a pulsarlo para ver las demás sin perder el zoom.
+- Las flechas del título suben o bajan la gráfica y el aspa la quita.
+  Arrastra la línea entre dos gráficas para ajustar su altura. El lápiz
+  abre **Editar gráfica** para cambiar el título, el tipo y los canales.
+
+Cada tipo de gráfica permite comparar los datos de una forma distinta.
+
+- **Gráfica** admite hasta ocho canales. **Superpuestas** agrupa los
+  compatibles por escala y unidad. Desmárcala para separar las curvas.
+  **Norm.** ajusta cada traza a una escala de 0 a 1.
+- **Barras** muestra una barra por vuelta para cada canal. **En el cursor**
+  pasa de la media de la vuelta al último punto señalado. Hasta que
+  señales un punto se muestra la media.
+- **Dispersión XY** muestra un canal frente a otro. Marca primero el
+  canal X y después el Y. También puedes buscar una señal en el editor
+  y pulsar **Asignar a X** o **Asignar a Y**. El diagrama G-G de la
+  pestaña Fuerzas compara la aceleración lateral con la longitudinal.
+
+### 5.3. Elegir canales en el panel lateral
+
+**Canales** agrupa las señales por tema. Marca una casilla para añadir
+el canal a la gráfica activa o desmárcala para quitarlo. Si cierras el
+panel, vuelve a abrirlo desde **Ver** en **Canales de telemetría**.
 
 | Grupo | Qué contiene |
 | --- | --- |
@@ -335,36 +378,40 @@ sus canales. Si lo cierras ahí, el menú **Ver** lo recupera.
 | **Vuelta** | tiempo y posición en la vuelta |
 | **Contexto** | la sesión: coche, circuito, meteorología, tiempos de vuelta y parciales |
 
-Los botones que hay sobre la lista marcan un conjunto ya preparado:
-**Predeterminados** (velocidad, pedales, dirección, revoluciones y marcha),
-**Círculo de fricción** y **Transferencia de carga**. **Desmarcar todo**
-vacía la selección; **Expandir** y **Contraer** abren y cierran los
-grupos.
+Busca por nombre, grupo, identificador del CSV o unidad. Puedes escribir
+varias palabras sin tildes. *Disponibles* muestra los canales numéricos
+de la vuelta de referencia y **Marcados** muestra los de la gráfica
+activa. Puedes combinar los dos filtros. La búsqueda conserva las
+casillas y el orden de los canales.
 
-**Preajuste** guarda conjuntos tuyos: **Guardar…** almacena con un
-nombre los canales marcados en ese momento, al elegir un nombre de la
-lista se vuelven a marcar y **Eliminar** borra el preajuste elegido.
+Un preajuste guarda la selección de canales de una sola gráfica. Elige
+**Predeterminados**, **Círculo de fricción**, **Transferencia de carga**
+o un preajuste tuyo para sustituir los canales de la gráfica activa.
+En **Acciones** puedes usar **Guardar…** o **Eliminar** para gestionar
+tus preajustes, **Desmarcar todo** para vaciar la selección y **Expandir**
+o **Contraer** para mostrar u ocultar los grupos.
 
 **Ayuda → Guía de canales…** (<kbd>F1</kbd>) explica cada canal: qué
 mide, su unidad y cómo interpretarlo.
 
 ### 5.4. Leer las gráficas
 
-- **Eje X** elige sobre qué avanzan las gráficas: **Distancia**
-  (posición en la pista, en metros desde la línea de meta) o **Tiempo**
-  (segundos desde el comienzo del archivo). El mapa, la altimetría y la
-  barra de estado siguen esa elección. Por distancia, la primera vuelta
-  de una carrera empieza antes del cero: es su tramo desde la parrilla
-  hasta la línea.
-- Al mover el ratón sobre una gráfica, una línea vertical señala el
-  mismo punto en todas las gráficas, con un punto en el mapa y otro en
-  la altimetría.
+- Elige **Distancia** para comparar la misma posición en metros desde
+  la meta o **Tiempo** para comparar los segundos desde el inicio de
+  cada archivo. El mapa y la altimetría siguen esa elección. La distancia
+  es negativa entre la parrilla y la primera pasada por meta.
+- Mueve el cursor sobre una gráfica o usa la reproducción del mapa.
+  Al pie de **Canales** verás el valor de cada señal de la gráfica
+  activa en la muestra más cercana. L1 es la referencia. Con tres o más
+  vueltas puedes elegir cuál leer a su lado sin cambiar las curvas.
+  Se conserva la última posición al salir de la gráfica. Un guion indica
+  que falta el dato. La lectura mantiene sus unidades al normalizar.
 - La rueda del ratón acerca y aleja a lo largo de la vuelta, y al
   arrastrar se desplaza la vista. Un doble clic en una gráfica vuelve a
   mostrar la vuelta entera, y **Restablecer zoom** lo hace en todas las
-  gráficas de la página. Con **Enlazar X** marcado, todas las gráficas
-  de la página se acercan y se desplazan a la vez.
-- La franja que hay bajo los botones nombra las vueltas cargadas. En una
+  gráficas de la pestaña. Con **Enlazar X** marcado, todas las gráficas
+  de la pestaña se acercan y se desplazan a la vez.
+- La franja bajo los botones identifica las vueltas como L1, L2, etc. En una
   fila con un solo canal, cada vuelta tiene su color. En una fila que
   comparten varios canales, cada canal tiene un color, que se indica en
   la línea que hay sobre la gráfica, y las vueltas se distinguen por el
@@ -384,12 +431,10 @@ mide, su unidad y cómo interpretarlo.
   largo de la vuelta.
 - Un canal de sí o no (una rueda bloqueada, un testigo encendido) es una
   franja fina, rellena donde está activo, con un carril por vuelta.
-- Con dos o más vueltas y el eje X por distancia, una franja encima de
-  las hojas, `Δt frente a ref. [s]`, muestra el tiempo que cada vuelta gana o
-  pierde respecto a la de referencia a lo largo de la pista: por encima
-  de cero va por detrás de la referencia; por debajo, por delante. Está
-  una sola vez, para todas las hojas, y sigue el zoom y el cursor de las
-  gráficas. Cuando las vueltas tienen los parciales de LFS, una línea
+- Con dos o más vueltas por distancia, **Δ tiempo** muestra u oculta
+  la diferencia en segundos respecto a L1. Por encima de cero pierdes
+  tiempo y por debajo lo ganas. La franja sigue el zoom y el cursor
+  de las gráficas. Cuando las vueltas tienen los parciales de LFS, una línea
   amarilla a trazos muestra en ella la mejor vuelta teórica (el mejor
   sector de todas las vueltas, sector a sector) y unas líneas de puntos
   señalan los parciales.
@@ -402,39 +447,45 @@ no tiene aparecen atenuados en el panel **Canales**.
 
 ### 5.5. Exportar
 
-Studio indica el coche, el circuito y las vueltas seleccionadas en cada
-exportación para que tú o un compañero podáis identificarlos más adelante.
+En **Análisis**, pulsa **PNG** junto a una gráfica para guardar su imagen o
+**CSV** para guardar sus datos. En las gráficas por distancia o tiempo se
+exporta el tramo visible. Los cuatro neumáticos se guardan juntos. El
+diagrama g-g incluye los puntos de los dos ejes. La franja del delta
+tiene sus propios botones junto a la leyenda de vueltas.
 
-**Exportar PNG…** guarda una imagen de la tarjeta activa bajo un
-encabezado: su título, el coche y el circuito, qué es el eje X y qué
-tramo se ve, cómo leer lo dibujado, y cada vuelta con su color, su tipo
-de línea y su tiempo. La flecha del botón ofrece **Hoja completa…**: la
-franja de delta y todas las tarjetas de la página en una sola imagen. El
-encabezado se guarda también dentro del archivo, como su descripción.
+En **Canales de telemetría**, selecciona una gráfica. Si hay poco espacio,
+los botones se acortan a **PNG** y **CSV** y conservan sus menús.
 
-**Exportar CSV…** guarda los datos de la tarjeta activa en una tabla que
-se explica sola. El archivo empieza con unas líneas que comienzan por
-`#`: qué contiene la tabla, el coche y el circuito, las vueltas (con la
-de referencia señalada) y sus tiempos, el eje X y el tramo, y una línea
-por columna con su significado, su signo cuando lo tiene y la columna de
-la captura de la que sale. La tabla está en las unidades que se muestran
-(km/h, %, grados, g, kN), cada columna con su nombre y su unidad, y con
-los decimales que esa unidad merece. En una gráfica contiene todas las
-muestras del tramo que se ve, de cada vuelta.
+**Exportar PNG…** guarda una imagen. En la flecha del botón, elige
+**Gráfica activa…** para guardar solo la selección o **Pestaña completa…**
+para incluir todas las gráficas de esa pestaña, incluso en modo
+**Solo gráfica**. El encabezado identifica el coche, el circuito, el
+eje X y el tramo visible. La leyenda muestra el tiempo, el color y el
+tipo de línea de cada vuelta. La descripción del archivo incluye los
+datos del encabezado.
 
-La flecha del botón ofrece dos tablas más, con una fila cada 5 m de
-vuelta en lugar de una cada centésima de segundo, de la tarjeta activa o
-de la hoja completa (los canales de todas sus gráficas). Cada fila
-lleva la posición, el reloj de vuelta, el tiempo perdido o ganado
-respecto a la vuelta de referencia y la media de cada canal en esos 5 m
-(un canal de sí o no vale 1 si estuvo activo en algún momento). Una
-vuelta a Blackwood ocupa unas 660 filas en vez de 11 000. Para exportar
-estas tablas elige la distancia en el eje X.
+**Exportar CSV…** guarda los datos de la gráfica activa. En una gráfica
+de líneas incluye cada muestra del tramo visible de cada vuelta. La
+tabla conserva las unidades de pantalla (km/h, %, grados, g, kN). Las
+líneas que empiezan por `#` identifican el coche, el circuito, las
+vueltas y sus tiempos, la referencia, el eje X y el tramo. También
+explican el significado, el signo y el origen de cada columna.
 
-Una hoja de cálculo abre estos archivos tal cual; en Python,
+Con **Distancia** en el eje X, el menú del botón también permite exportar
+una fila cada 5 m para la gráfica activa o para todas las gráficas de
+líneas de la pestaña. Cada fila incluye la posición, el tiempo de vuelta,
+la diferencia con la referencia y la media de cada canal en esos 5 m.
+Un canal de sí o no vale 1 si estuvo activo en algún momento del tramo.
+En Blackwood obtienes unas 660 filas por vuelta en vez de 11 000.
+
+Puedes abrir los archivos en una hoja de cálculo o leerlos en Python con
 `pandas.read_csv(ruta, comment="#")`.
 
 ## 6. La pestaña Amortiguadores
+
+El encabezado destaca dónde cambia más el porcentaje de muestras de alta
+velocidad entre A y B. Indica rueda, compresión o extensión y diferencia
+en puntos porcentuales (B − A). El resultado depende del umbral elegido.
 
 Un histograma de la velocidad del amortiguador por rueda, de la primera
 vuelta de la selección, colocados como en el coche: las ruedas delanteras
@@ -468,9 +519,15 @@ amortiguadores el reparto entre compresión y extensión.
 
 ## 7. La pestaña Sectores
 
-Dónde está el tiempo, sector a sector, en las vueltas seleccionadas.
+Pulsa una vuelta en la tabla. La franja inferior identifica el sector en
+el que más tiempo pierde frente al mejor parcial válido y qué porcentaje
+representa sobre la suma de las pérdidas de esa vuelta.
 
-- Los recuadros de arriba dan la **Mejor vuelta**, la **Mejor teórica**
+Los tiempos de paso por los límites de los sectores se calculan por
+interpolación. Por eso su suma puede diferir en milésimas del tiempo
+registrado en Resumen y Tanda.
+
+- Los recuadros de arriba dan la **Mejor suma**, la **Mejor teórica**
   (la suma del mejor tiempo de cada sector), el **Tiempo por ganar** (la
   diferencia entre las dos) y el mejor tiempo de cada sector con la
   vuelta que lo marcó.
@@ -479,7 +536,7 @@ Dónde está el tiempo, sector a sector, en las vueltas seleccionadas.
   iguales de la vuelta), y qué vueltas no cuentan para los mejores
   sectores.
 - La tabla tiene una fila por vuelta, una columna por sector y otra con
-  el **Tiempo de vuelta**. Cada celda muestra el tiempo y, a su lado, la
+  la **Suma de sectores**. Cada celda muestra el tiempo y, a su lado, la
   diferencia con el mejor de su columna. El mejor de cada columna va en
   verde y el peor, marcado levemente; la última fila es la mejor vuelta
   teórica. Haz clic en el título de una columna para ordenar por ella.
@@ -492,10 +549,16 @@ Una vuelta que empezó en la parrilla se muestra atenuada, con sus barras
 en contorno y la indicación de que no cuenta; una vuelta parcial no se
 muestra.
 
-## 8. La pestaña Stint
+## 8. La pestaña Tanda
 
-Cómo cambian el coche y el ritmo vuelta a vuelta. Selecciona las vueltas
-de una tanda.
+En **Leer vuelta**, compara el tiempo con el de la mejor vuelta válida.
+La diferencia con la anterior solo aparece si son consecutivas en la
+misma sesión. Dos vueltas solo permiten medir un cambio de ritmo.
+
+Selecciona las vueltas de una tanda. Con **Leer vuelta** puedes ver
+una vuelta en todas las gráficas a la vez. La línea vertical y las
+cifras junto a cada título corresponden a esa vuelta. Elige **Todas las
+vueltas** para volver a la vista general.
 
 Los recuadros de arriba dan el número de vueltas con el coche y el
 circuito, la mejor vuelta y la media, lo regulares que han sido (la
@@ -646,11 +709,11 @@ conectar por sí sola.
 
 ## 10. La pestaña Overlay
 
-Pequeñas ventanas con datos en vivo que se quedan por encima del juego.
-Necesitan una captura en marcha: pulsa **● CAPTURAR** en la barra de
-captura (con **Solo overlay (sin grabar CSV)** marcado en **Ajustes de
-captura…** si no quieres grabar) y marca después los módulos que
-quieras.
+En **Overlay** puedes preparar las ventanas que verás sobre el juego
+sin iniciar una captura. Para recibir datos en directo, pulsa
+**● CAPTURAR** en la barra superior. Si prefieres conducir sin guardar
+vueltas, marca antes **Solo overlay (sin grabar CSV)** en **Ajustes de
+captura…**.
 
 El overlay usa Oxanium para las cifras grandes y Segoe UI para las
 etiquetas, las unidades, los tiempos de vuelta y la clasificación.
@@ -659,9 +722,19 @@ Si no se puede cargar Oxanium, las cifras también usan Segoe UI.
 
 ### 10.1. Módulos
 
-Los módulos están en tres grupos. Cada fila tiene la casilla que
-muestra el módulo, una línea que dice qué enseña, un porcentaje y una
-flecha circular.
+En **Capas**, a la izquierda, los módulos se agrupan en **Tiempos**,
+**Coche** y **Carrera**. El contador indica cuántas capas tienes
+marcadas del total disponible.
+
+- Pulsa el nombre de una capa para ver a la derecha su descripción,
+  la **Vista previa con datos de ejemplo** y sus ajustes. Puedes
+  probarlos sin abrir la ventana sobre el juego.
+- Marca la casilla junto al nombre para mostrar la capa y desmárcala
+  para ocultarla. **Desmarcar todos** oculta todas las capas y conserva
+  los ajustes de cada una.
+- Studio guarda los cambios automáticamente. Al volver a abrir la
+  aplicación, recuperas las capas que dejaste marcadas con su
+  posición, tamaño y opacidad.
 
 **Tiempos**
 
@@ -669,148 +742,157 @@ flecha circular.
 | --- | --- |
 | **Barra de delta** | el tiempo que ganas o pierdes respecto a tu mejor vuelta de esta captura, en este punto de la pista: el número en segundos (`−0.4`, `+1.2`) sobre una barra que crece desde su marca central, hacia la izquierda en verde mientras ganas y hacia la derecha en rojo mientras pierdes. Los extremos de la barra son su fondo de escala; una punta de flecha en un extremo indica que la diferencia es mayor |
 | **Delta de velocidad** | la misma barra para la velocidad: cuántos km/h más rápido (verde, hacia la derecha) o más lento (rojo, hacia la izquierda) vas ahora que en tu mejor vuelta en este punto |
-| **Información de sesión** | el tipo de sesión, tu posición y tu vuelta, la vuelta actual, la última y la mejor, el delta, las diferencias con el de delante y el de detrás, y la clasificación: una fila por coche con su vuelta, su última vuelta (la mejor, fuera de carrera), la diferencia con el líder, el intervalo con el coche que lo precede y sus paradas en boxes. Tu fila va en negrita sobre una franja más clara |
+| **Información de sesión** | el tipo de sesión, tu posición y tu vuelta, la vuelta actual, la última y la mejor, el delta, las diferencias con el de delante y el de detrás, y la clasificación: una fila por coche con su vuelta, su última vuelta (la mejor, fuera de carrera), la diferencia con el líder, el intervalo con el coche que lo precede y sus paradas en boxes. Si la carrera tiene un número fijo de vueltas, en la cabecera ves la actual y el total, por ejemplo 9/20. Una marca celeste destaca tu fila. La posición, la vuelta y el delta mantienen su sitio también en la vista compacta. |
 | **Diferencia delante**, **Diferencia detrás** | los segundos hasta el coche que va delante de ti y hasta el que va detrás en la clasificación, con su posición y la distancia en metros |
 
 **Coche**
 
 | Módulo | Qué muestra |
 | --- | --- |
-| **Marcha** | la marcha, en un dígito grande |
-| **Barra de RPM** | las revoluciones, en número y en una barra que termina en la línea roja: verde, amarilla cerca de la línea roja y roja al llegar a ella, con una marca cada 1000 rpm |
+| **Marcha** | Las marchas hacia delante aparecen en blanco, el punto muerto (N) en celeste y la marcha atrás (R) en amarillo. |
+| **Barra de RPM** | Muestra las revoluciones en cifras y en una barra con marcas cada 1000 rpm. El aviso de cambio aparece al llegar al 84 % de la línea roja configurada, con una flecha hacia arriba sobre fondo amarillo. A partir del 95 % verás dos flechas sobre fondo rojo. |
 | **Velocidad** | la velocidad en km/h |
-| **Combustible %** | el combustible que queda, en porcentaje del depósito: amarillo cuando queda poco y rojo cuando está a punto de acabarse |
-| **Vueltas de combustible** | las vueltas que dura el combustible con el consumo de las vueltas ya dadas. En una carrera a un número de vueltas, también cuántas vueltas de combustible sobran en la bandera (`+0.9`) o faltan (`−0.4`), y el color va por eso |
-| **Agarre** | el agarre que le queda a cada neumático: verde, amarillo cerca del límite, naranja si lo ha pasado, rojo si lo ha pasado de largo (el triple del deslizamiento de su mejor agarre). Junto a cada neumático, tres casillas dicen cómo lo pasó y se rellenan de naranja cuando ocurre: **BLOQUEA** (la rueda gira más despacio que el asfalto), **PATINA** (una rueda motriz gira más deprisa) y **DESLIZA** (se va de lado). La flecha junto a cada número dice si ese agarre sube o baja, y arriba se nombra el neumático al que menos le queda |
+| **Combustible %** | Porcentaje de combustible y barra con marcas cada cuarto de depósito. El amarillo avisa de que queda poco y el rojo de que está a punto de acabarse. |
+| **Vueltas de combustible** | La autonomía indica cuántas vueltas puedes dar al consumo actual. En una carrera a un número fijo de vueltas, «En meta» indica cuánto sobraría (`+0.9`) o faltaría (`−0.4`) en vueltas. Si hay una estimación, el color de aviso se aplica al margen. |
+| **Agarre** | El porcentaje indica el agarre que le queda a cada neumático. El número pasa de verde a amarillo al acercarse al límite, a naranja al superarlo y a rojo si lo supera ampliamente. Hay tres pilotos por rueda. Arriba, un candado fucsia indica bloqueo. En el centro, una flecha circular blanca indica patinaje. Abajo, una doble flecha turquesa indica deslizamiento lateral. Pueden encenderse varios a la vez. |
 | **Medidor de g** | un punto que se mueve con la frenada, la aceleración y el paso por curva sobre una esfera con un anillo cada medio g: verde por debajo de medio g, amarillo a partir de ahí y naranja desde 1 g. El número es el total, en g |
 
 **Carrera**
 
 | Módulo | Qué muestra |
 | --- | --- |
-| **Banderas** | la bandera azul a la izquierda y la amarilla a la derecha: cada una se enciende en su color, con su nombre |
-| **Limitador de boxes** | una banda que parpadea mientras el limitador está activado y, en la calle de boxes, tu velocidad frente al límite: verde por debajo, amarilla en el límite, roja por encima (la banda también se pone roja). En pista y con el limitador apagado solo dice que está apagado |
-| **Radar** | los coches que te rodean, vistos desde arriba, cada uno dibujado con el tamaño de un coche y girado hacia donde apunta; el tuyo es el blanco del centro. Un coche es blanco, amarillo o rojo según lo cerca que esté, y los tres anillos son esas distancias. Una barra a un lado del círculo es un coche en ese carril, a la altura a la que va respecto al tuyo: amarilla mientras está a punto de ponerse en paralelo, roja mientras se solapa contigo. Los coches que van justo delante y justo detrás de ti en la clasificación llevan el contorno blanco; mientras uno de ellos queda fuera del borde, una flecha arriba o abajo dice a qué distancia está. En la esquina está escrita la distancia hasta el borde: es la escala de los ajustes mientras no hay nadie cerca, y el círculo se cierra a la mitad y a un tercio cuando se acerca un coche, para que los que importan se vean grandes |
+| **Banderas** | Solo ves las banderas activas, la azul a la izquierda y la amarilla a la derecha. Pueden aparecer las dos a la vez. La capa se oculta al retirarse la última o si se pierde la señal, también en RV. |
+| **Tráfico en pista** | Tu fila celeste queda fija en el centro. Arriba ves los dos coches más cercanos por delante y abajo los dos más cercanos por detrás. Los más próximos quedan junto a tu fila. A la izquierda ves los metros estimados siguiendo el trazado, incluso al cruzar la meta. A la derecha ves el puesto en carrera. Se incluyen los doblados y se excluyen los coches en boxes. Se necesita un trazado reconocido y una captura con posición de InSim. |
+| **Limitador de boxes** | Con la capa marcada, aparece solo cuando InSim sitúa al coche observado en la calle de boxes y se oculta al salir. Ves la velocidad, el límite y la diferencia, incluso con el limitador apagado. Si lo activas, parpadean los pilotos laterales. El verde indica que vas al menos 1 km/h por debajo del límite, el rojo que lo superas en más de 1 km/h y el amarillo cubre el resto. Si se pierde la señal, la capa se oculta también en RV. |
+| **Radar** | Ves los coches en los 360° a tu alrededor, dentro del alcance actual. Tu coche es celeste y apunta hacia arriba. El morro y las lunas de cada rival indican su orientación. Los anillos marcan las distancias a las que cambia de color. Un piloto amarillo partido indica que hay un coche cerca por ese lado. Una barra roja continua indica que ya está en paralelo contigo. |
 
-Un color significa lo mismo en todas las ventanas: el verde es bueno
-(ganas tiempo, te queda agarre), el amarillo pide atención, el naranja
-es haber pasado el límite y el rojo es malo (pierdes tiempo, te has
-pasado de largo, te quedas sin combustible). El azul es solo la bandera
-azul. El blanco y el gris no dicen nada por sí mismos.
+En el radar, la altura del piloto lateral indica si el otro coche va
+más adelantado o más retrasado. Los coches justo anterior y posterior
+en la clasificación llevan un contorno blanco. Si quedan fuera del
+radar, las flechas de la derecha indican la distancia al de delante
+arriba y al de detrás abajo. Abajo a la izquierda aparece el alcance
+actual. Al acercarse otro coche, el radar
+reduce el alcance a la mitad y después a un tercio para mostrarlo
+con más detalle.
 
-El porcentaje de cada fila fija la opacidad del fondo de su ventana.
-Los números no se aclaran, y llevan un borde oscuro cuando el fondo es
-tenue, para que se sigan leyendo sobre un cielo claro. La flecha
-circular devuelve a la ventana su tamaño original. **Desmarcar todos**
-oculta todos los módulos.
+En los indicadores de tiempo y agarre, el verde indica que ganas
+tiempo o que te queda agarre. El amarillo avisa de que te acercas al
+límite y el naranja, de que lo has superado. El rojo puede indicar
+pérdida de tiempo, un exceso de deslizamiento o que apenas queda
+combustible. El azul se reserva para la bandera azul.
 
 ### 10.2. Colocar las ventanas
 
-- La primera vez que marcas un módulo aparece en un sitio propio junto
-  a los bordes de la pantalla: los tiempos a la izquierda, el coche
-  abajo y la carrera a la derecha. A partir de ahí vuelve a donde lo
-  dejaste.
-- Arrastra una ventana para moverla y arrastra su esquina inferior
-  derecha para cambiar su tamaño. Todo lo que contiene crece o encoge
-  con ella; no se puede hacer tan pequeña que no se lea.
-- **Bloquear el overlay (los clics pasan al juego)** hace que las
-  ventanas ignoren el ratón: un clic sobre una de ellas llega al juego y
-  nada se mueve por accidente. Desmárcalo para recolocarlas.
-- Las ventanas nunca le quitan el teclado a LFS.
+- La primera vez que activas una capa, los módulos de tiempos aparecen
+  a la izquierda, los del coche abajo y los de carrera a la derecha.
+- Arrastra la ventana sobre el juego para moverla. Arrastra la esquina
+  inferior derecha para cambiar su tamaño. El contenido se adapta al
+  espacio disponible.
+- Al pie de **Overlay** siempre tienes a mano **Bloquear el overlay
+  (los clics pasan al juego)**. Actívalo al terminar de colocar las
+  ventanas para que los clics lleguen a LFS. Desactívalo para moverlas
+  o cambiar su tamaño. Las ventanas dejan el control del teclado a LFS.
 
-Aproximadamente un segundo y medio después de que dejen de llegar datos
-(la captura se ha detenido o ha terminado), todas las ventanas atenúan
-lo que muestran y dicen **SIN DATOS**. Un coche parado no es eso: `0`
-km/h se muestra como cualquier otra velocidad.
+Si dejan de llegar datos durante aproximadamente un segundo y medio,
+las ventanas se atenúan y muestran **SIN DATOS**. Cuando el coche está
+parado y sigue enviando datos, la velocidad se muestra como `0` km/h.
 
 ### 10.3. Ajustes
 
-- **Radar**: **Escala** es la distancia que abarca el radar. **Rojo**,
-  **Amarillo** y **Blanco** son las distancias a las que un coche toma
-  cada color.
-- **Barra de delta**: **Fondo de escala (±)** es la diferencia que llena
-  la barra, 2000 ms de entrada.
-- **RPM**: **Línea roja** es donde termina la barra, 8000 rpm de
-  entrada.
-- **Medidor de g**: **Fondo de escala** es la aceleración en el borde del círculo,
-  2 g de entrada.
-- **Limitador de boxes**: **Límite de velocidad** es el límite de velocidad de la calle
-  de boxes, 80 km/h de entrada.
-- **Información de sesión**: **Disposición compacta** deja fuera la clasificación. Un
-  doble clic en la ventana de sesión pasa de un formato al otro.
-- **Compatibilidad de pantalla**: **Compatibilidad con ventana sin bordes o a pantalla completa**
-  ayuda a que las ventanas sigan viéndose sobre LFS en ventana o en
-  pantalla completa sin bordes. Viene marcado de entrada.
+Selecciona el nombre de la capa que quieras ajustar. En **Opacidad del
+fondo**, mueve el deslizador o escribe un porcentaje entre el 20 % y el
+100 %. Las cifras se mantienen opacas y, con el fondo tenue, llevan un
+borde oscuro para facilitar la lectura. **Tamaño original** devuelve
+a la ventana su tamaño inicial, incluso si está oculta.
+
+Algunas capas también tienen ajustes propios.
+
+- En **Radar**, **Escala** fija el alcance en metros. **Rojo**,
+  **Amarillo** y **Blanco** determinan las distancias de los anillos
+  y el color de los coches. Los pilotos laterales dependen de la
+  posición de los coches y funcionan con independencia de los anillos.
+- En **Barra de delta**, **Fondo de escala (±)** fija la diferencia
+  que llena la barra. El valor inicial es de 2000 ms.
+- En **Barra de RPM**, **Línea roja** fija el extremo de la barra y
+  sirve de referencia para los avisos de cambio. El valor inicial es
+  de 8000 rpm.
+- En **Medidor de g**, **Fondo de escala** fija la aceleración en el
+  borde del círculo. El valor inicial es de 2 g.
+- En **Limitador de boxes**, **Límite de velocidad** indica al overlay
+  con qué límite comparar tu velocidad. El valor inicial es de 80 km/h.
+- En **Información de sesión**, **Disposición compacta** oculta la
+  clasificación. También puedes alternar entre las dos disposiciones
+  con un doble clic en la ventana de sesión desbloqueada.
 
 ### 10.4. LFS a pantalla completa
 
-Windows no puede dibujar nada encima de un juego que se ejecuta a
-pantalla completa exclusiva, y eso incluye estas ventanas. Si no las ves
-sobre LFS, pon `Full screen window 1` en el `cfg.txt` de LFS (con LFS
-cerrado) o ejecuta LFS en una ventana. El espejo de VR no tiene esta
-limitación.
+Pulsa **Pantalla y RV** debajo de la lista de capas. En
+**Compatibilidad de pantalla**, **Modo de ventana sin bordes** ayuda a
+mantener visibles las ventanas sobre LFS. Viene activado de forma
+predeterminada.
 
-## 11. Espejo de VR
+En pantalla completa exclusiva, Windows impide que se vean las capas
+sobre el juego. Usa LFS en ventana o, con LFS cerrado, pon
+`Full screen window 1` en su `cfg.txt`. Esta limitación del escritorio
+no afecta al visor de RV.
 
-En el grupo **VR** de la pestaña Overlay, **Duplicar el overlay en
-VR (SteamVR / OpenVR)** muestra dentro del visor los módulos que tengas
-marcados, como paneles fijos delante del asiento. No se mueven cuando
-giras la cabeza.
+## 11. Duplicar el overlay en RV
 
-Qué hace falta:
+Conecta el visor y abre SteamVR. En **Overlay**, pulsa **Pantalla y RV**
+y marca **Duplicar en SteamVR**. Las capas que tengas marcadas también
+aparecerán en el visor. Al desmarcar una capa desaparece de ambos sitios.
 
-- SteamVR en marcha antes de marcar la casilla.
-- El visor conectado.
+- Cada panel muestra los mismos datos que en el escritorio. Tiene una
+  posición fija a unos 1,5 m por delante del asiento y se queda ahí al
+  girar la cabeza. El tamaño, la posición y la opacidad del escritorio
+  solo se aplican al monitor.
+- Para centrar los paneles, mira al frente desde el habitáculo y recentra
+  la vista en SteamVR o en LFS.
+- Bajo la casilla puedes comprobar el estado de la conexión, qué visor
+  está conectado y si SteamVR está mostrando LFS.
+- Si SteamVR no está disponible, la casilla se desmarca y aparece el
+  motivo. Si cierras SteamVR, vuelve a marcarla cuando lo abras de nuevo.
 
-Cómo se comporta:
-
-- Cada panel muestra lo mismo que su ventana en el escritorio. Su lugar
-  en el visor es fijo: a un metro y medio, más o menos, delante del
-  asiento, cada módulo en un sitio propio. La posición, el tamaño y la
-  opacidad que elegiste en el escritorio no se aplican en VR, y los
-  paneles no se pueden mover dentro del visor.
-- Mira al frente en el habitáculo y recentra la vista en SteamVR o en
-  LFS: eso fija dónde quedan los paneles.
-- El texto que hay bajo la casilla dice si el espejo funciona, qué visor
-  está conectado y si LFS es la aplicación que SteamVR está mostrando.
-- Si SteamVR no está en marcha, la casilla se desmarca sola y el texto
-  explica por qué. Si SteamVR se cierra, el espejo se apaga; vuelve a
-  marcar la casilla cuando SteamVR esté otra vez en marcha.
-- Un módulo que desmarques desaparece también del visor.
-
-Si los paneles están en el visor pero muestran **SIN DATOS**, es que
-ninguna captura los está alimentando.
+Si ves **SIN DATOS** en el visor, comprueba que la captura esté en
+marcha y reciba datos de LFS.
 
 ## 12. La pestaña Observador
 
-Una página para quien sigue la sesión a tu lado, en un móvil, una
-tableta u otro ordenador: la aplicación la sirve y un navegador la abre.
-Es una retransmisión de la sesión, no una herramienta: solo muestra, no
-envía nada a LFS y nada sale de tu red. Como el overlay, necesita una
-captura en marcha, y vale para carrera, clasificación y práctica.
+La pestaña separa el acceso a la página del estado de la sesión.
+Puedes usarla en carrera, clasificación y práctica.
 
-La pestaña es un interruptor y una dirección:
+1. Marca **Activar página del observador**. Cuando aparezca **Disponible**,
+   pulsa **Abrir en el navegador** para verla en este equipo.
+2. Para verla en un teléfono, una tableta u otro ordenador, marca
+   **Permitir el acceso desde mi red local**. Cualquier dispositivo de
+   esa red podrá abrir la página. Windows puede pedir permiso.
+3. Pulsa **Copiar dirección** y abre el enlace en el otro dispositivo.
+   Si el equipo tiene varias direcciones, **Copiar direcciones** copia
+   una por línea. Elige la de la red que comparten los dos equipos.
+4. Inicia una captura para ver los tiempos. Puedes usar el modo Solo
+   overlay. La pestaña distingue la vuelta del piloto de la del líder.
+   Debajo de la última vuelta ves la diferencia con la mejor del piloto.
+   Debajo de su mejor vuelta ves cuánto le separa de la vuelta rápida
+   de la sesión.
 
-- **Servir la página del observador** la pone en marcha; hasta que la
-  marcas no se sirve nada. La pestaña dice entonces **Disponible** y
-  muestra la dirección que hay que abrir. **Abrirla en el navegador** la
-  abre en este ordenador.
-- **Permitir que la abran otros dispositivos de mi red** es lo que deja
-  entrar a un móvil o a otro ordenador. Sin ello la página solo se abre
-  en este ordenador. Con ello, cualquier dispositivo conectado a la
-  misma red (el mismo router o la misma wifi) puede abrir la dirección
-  que se muestra, parecida a `http://192.168.1.20:8765/`. La primera
-  vez Windows puede preguntar si deja pasar a la aplicación por el
-  cortafuegos: permítelo para redes privadas.
-
-Las dos elecciones se recuerdan. Lo que muestra la página:
+Si se interrumpe la telemetría, **Datos en pausa** indica que el navegador
+conserva la última actualización. La página es de solo lectura y no envía
+órdenes a LFS. Las dos casillas conservan su estado al reiniciar.
+El piloto observado se distingue por el color celeste en la tabla y el mapa.
 
 | Parte de la página | Qué muestra |
 | --- | --- |
 | La línea de arriba | El circuito, el tipo de sesión, la vuelta de la carrera con una barra de cuánto va hecho, la vuelta rápida y de quién es, y la bandera de la pista: libre, amarilla (con el nombre del coche que va lento o está parado donde es un peligro) o a cuadros cuando la carrera ya tiene ganador. |
 | Posiciones | La clasificación. En carrera, por posición, con la diferencia con el líder y con el coche de delante, la última vuelta, la mejor y las paradas en boxes; en práctica y clasificación, por mejor vuelta. Durante unos segundos una flecha verde marca al coche que ha ganado una plaza y una roja al que la ha perdido. Una última vuelta en verde fue la mejor de ese coche; en morado, la mejor de la sesión. En una pantalla ancha cada coche tiene además, tras su última vuelta, el tiempo de cada sector de esa vuelta (S1, S2, S3…), con los mismos colores: verde para el mejor tiempo de ese coche en el sector, morado para el mejor que ha hecho nadie en él. Una banderita tras un nombre es la bandera que se le está mostrando a ese coche, o la de cuadros si ya ha terminado. |
-| Piloto observado | Tú: tu puesto y, mientras conduces, la marcha que llevas, tu velocidad, el régimen del motor y cuánto pisas el acelerador y el freno, en dos barras. Después, los coches de delante y de detrás con la diferencia con cada uno y, en carrera, lo que esa diferencia ha cambiado en tu última vuelta: una cifra negativa significa que estáis más cerca, y va en verde cuando eso es buena noticia para ti y en rojo cuando no lo es. Después, el combustible que queda en porcentaje y en vueltas, el tiempo de la vuelta en curso y cómo va frente a tu mejor vuelta, tu última vuelta y la mejor, y los sectores de tu última vuelta, con los colores de la tabla. |
-| Circuito | El circuito con todos los coches, numerados por posición. El tuyo es naranja, un coche en boxes es gris y el dueño de la vuelta rápida lleva un aro morado. Un coche al que se le muestra bandera azul se pone azul y lleva una banderita azul; un coche por el que hay bandera amarilla lleva un aro amarillo alrededor y una banderita amarilla. |
+| Piloto observado | El puesto, la vuelta del piloto y la diferencia con el líder en carrera o con el mejor tiempo en clasificación y práctica. También ves la marcha, velocidad, revoluciones, pedales, combustible, tiempos y sectores de la última vuelta. Una diferencia negativa por vuelta con el coche de delante o de detrás indica que los dos se están acercando. |
+| Circuito | El circuito con todos los coches, numerados por posición. El tuyo es celeste, un coche en boxes es gris y el dueño de la vuelta rápida lleva un aro morado. Un coche al que se le muestra bandera azul se pone azul y lleva una banderita azul; un coche por el que hay bandera amarilla lleva un aro amarillo alrededor y una banderita amarilla. |
+
+El combustible se expresa en porcentaje y en vueltas de autonomía.
+En una carrera a un número fijo de vueltas, si el piloto sigue en la
+vuelta del líder, también puedes ver el margen estimado al llegar a meta.
+Por ejemplo, «Meta ≈ +1,2 v» indica que sobraría combustible para unas
+1,2 vueltas. Un signo negativo indica cuánto faltaría al consumo actual.
+El margen desaparece si se pierde la señal o si el piloto ya ha terminado.
 
 Conviene saber:
 
@@ -866,10 +948,11 @@ elige el dato:
   10.1): con agarre de sobra, cerca del límite, pasado el límite y muy
   pasado.
 
-Una leyenda en una esquina del mapa dice qué significan los colores. Con
-más de una vuelta seleccionada, **Vuelta** elige cuál se pinta. Una
-entrada que no se puede dibujar con las vueltas seleccionadas aparece
-atenuada y dice por qué.
+La escala de colores queda debajo del mapa. Las líneas continuas son
+las vueltas seleccionadas. Al comparar varias, **Vuelta grabada**
+permite destacar una. Si eliges una curva en Resumen con el eje en
+distancia, el mapa amplía ese tramo. Haz doble clic o pulsa **Ajustar**
+para volver a ver el circuito completo.
 
 **Capas** activa o desactiva lo que se dibuja además de las vueltas, y
 el mapa lo recuerda:
@@ -886,15 +969,13 @@ el mapa lo recuerda:
   el borde superior del panel **Altimetría**.
 - **Meta y sectores**: una barra corta que cruza la pista en la línea de
   meta y en cada línea de sector (S1, S2).
-- **Línea de referencia** muestra a trazos la línea de la tabla del circuito.
-- **Línea de la IA** muestra a puntos la trazada de la IA de LFS con
-  ese coche. Necesita el archivo de la pista y la copia correspondiente
-  en `knw`. Para el XFG en Blackwood GP se usan `smx\BL1.pth` y
-  `knw\BL1_XFG.knw`.
+- **Trazada teórica** dibuja una guía blanca discontinua calculada a
+  partir de la geometría del circuito. Es independiente de la vuelta
+  grabada que uses como referencia.
 
-Studio solo busca estos archivos en tu carpeta de datos. Las capas que
-no se pueden dibujar aparecen atenuadas. Deja el puntero encima para
-leer el motivo. La línea de referencia funciona sin estos archivos.
+La aplicación solo busca archivos opcionales en tu carpeta de datos.
+Las capas sin datos aparecen atenuadas. La trazada teórica utiliza las
+tablas de circuitos incluidas en la aplicación.
 
 La barra que hay bajo el mapa reproduce la primera vuelta de la
 selección: reproducir y pausar, parar, más lento, más rápido, saltar al
@@ -1012,11 +1093,11 @@ direcciones del explorador de archivos):
 | Qué | Dónde, dentro de esa carpeta |
 | --- | --- |
 | ajustes de ventana, idioma, captura y overlay | `settings.ini` |
-| los libros de trabajo que has guardado | `workbooks` |
+| las vistas de telemetría que has guardado | `workbooks` |
 | tus datos de coches y calibraciones | `cars.json` |
 | copias de los datos de coches exportados por LFS | `car_info` |
 | archivos de pista y mallas de terreno opcionales | `smx` |
-| trazadas opcionales de la IA por circuito y coche | `knw` |
+| carpeta antigua que el mapa ya no usa | `knw` |
 | la colocación que diste a la imagen de un circuito | `track_overlays.json` |
 | la caché de vueltas (se puede borrar sin riesgo) | `cache` |
 | el registro | `logs\studio.log` |
@@ -1035,14 +1116,13 @@ Adjúntalo cuando informes de un problema.
 2. Elige un espacio de trabajo para el coche o la temporada
    (<kbd>Ctrl</kbd>+<kbd>O</kbd>).
 3. Pulsa **● CAPTURAR**, da tus vueltas y pulsa **■ DETENER**.
-4. En **Capturas**, haz clic primero en tu mejor vuelta y añade las que
-   quieras comparar con <kbd>Ctrl</kbd> y un clic.
+4. En **Capturas**, haz clic primero en tu mejor vuelta y marca las
+   casillas de las vueltas que quieras comparar.
 5. Recorre **Neumáticos**, **Balance**, **Frenos**, **Suspensión** y
-   **Motor**: cada una responde a su pregunta con las vueltas que has
-   elegido. Para lo demás, en **Libro de trabajo**, parte de una
-   plantilla, marca los canales que te interesen y guarda el libro con
-   un nombre tuyo.
-6. Mira **Sectores** para ver dónde está el tiempo y **Stint** para ver
+   **Motor** para comparar las vueltas. Para seguir otra señal, abre
+   **Vista en blanco** en **Canales de telemetría**, marca los canales
+   que te interesen y guarda tu vista.
+6. Mira **Sectores** para ver dónde está el tiempo y **Tanda** para ver
    cómo ha evolucionado la tanda.
 7. Para una carrera sin grabar, marca **Solo overlay (sin grabar CSV)**
    en **Ajustes de captura…** antes de pulsar **● CAPTURAR**, y elige
@@ -1062,7 +1142,7 @@ Adjúntalo cuando informes de un problema.
 | **● CAPTURAR** falla enseguida | El espacio de trabajo es una carpeta en la que no puedes escribir | Elige otra con **Archivo → Abrir espacio de trabajo…**. |
 | Las ventanas del overlay no se ven sobre LFS | LFS se ejecuta a pantalla completa exclusiva | Consulta la sección 10.4. |
 | El overlay muestra **SIN DATOS** | No hay ninguna captura en marcha | Pulsa **● CAPTURAR** en la barra de captura. |
-| El mapa no tiene imagen o no tiene línea de referencia | El circuito no es uno de los que trae la aplicación | Las vueltas se dibujan igualmente. Puedes añadir tu propia imagen (sección 16). |
+| El mapa no tiene imagen o no tiene trazada teórica | El circuito no es uno de los que trae la aplicación | Las vueltas se dibujan igualmente. Puedes añadir tu propia imagen (sección 16). |
 | La altimetría dice que el terreno está desactivado | Falta la malla o no se puede leer | Comprueba el archivo `.smx` en tu carpeta de datos (sección 13.2). El perfil de altura sigue disponible. |
 | La transferencia de carga o el uso de fricción no cuadran en un mod | La aplicación no conoce el coche | Consulta la sección 15. |
 
@@ -1074,8 +1154,7 @@ Adjúntalo cuando informes de un problema.
   adjuntando el registro.
 - La lectura del archivo de datos del coche que exporta LFS no se ha
   comprobado con un archivo generado por un LFS real.
-- La línea de referencia y la velocidad objetivo son orientativas: la
-  línea es la que sigue la IA de LFS y la velocidad es la máxima que
-  permitirían los neumáticos, no una simulación de la vuelta.
+- La trazada teórica se estima según la anchura y la curvatura de la
+  carretera. No tiene en cuenta el coche, los neumáticos ni el tráfico.
 - Las imágenes de los circuitos proceden del mapa del propio LFS y se
   incluyen a la espera del permiso de sus desarrolladores.

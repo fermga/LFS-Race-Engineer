@@ -37,7 +37,7 @@ from .. import __version__
 from ..telemetry import LapTelemetry, channel_info
 from ..telemetry.display import FLAG, display_for
 from ..telemetry.export_table import delta_to_reference, resample_by_distance, shown_column
-from .charts.lap_legend import lap_display_name
+from .charts.lap_legend import lap_display_names
 from .i18n import channel_text, tr
 from .theme import BG_COLOR, MUTED_COLOR, TEXT_COLOR, trace_color
 from .widgets._format import format_lap_time_s
@@ -92,6 +92,7 @@ class LapLine:
 
 def lap_lines(laps: Sequence[LapTelemetry]) -> list[LapLine]:
     """The laps of an export, the first one marked as reference when there are several."""
+    names = lap_display_names(laps)
     lines: list[LapLine] = []
     for index, lap in enumerate(laps):
         facts = lap.facts
@@ -102,7 +103,7 @@ def lap_lines(laps: Sequence[LapTelemetry]) -> list[LapLine]:
             notes.append(tr("not a complete lap"))
         lines.append(
             LapLine(
-                name=lap_display_name(lap, index),
+                name=names[index],
                 reference=index == 0 and len(laps) > 1,
                 lap_time_s=facts.lap_time_s,
                 car=str(facts.car or ""),
@@ -220,7 +221,7 @@ def compact_table(
     there, the time lost or gained to the reference lap (with two laps or
     more) and the channels, in the units shown.
     """
-    names = [lap_display_name(lap, index) for index, lap in enumerate(laps)]
+    names = lap_display_names(laps)
     frames: list[pd.DataFrame] = []
     for index, lap in enumerate(laps):
         part = resample_by_distance(lap, channels, step_m, window)

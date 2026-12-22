@@ -336,10 +336,12 @@ def observer_state(
     ``throttle_pct`` and ``brake_pct``), the lap in progress (``lap_ms``
     run so far and ``delta_ms`` against its best, negative when it is
     ahead) and the fuel left (``fuel_pct`` of the tank, ``fuel_laps`` at
-    the rate it is burning).
+    the rate it is burning). On the lead lap of a fixed-distance race,
+    ``fuel_margin_laps`` is the capture's estimated surplus at the finish.
     """
     rows = _rows(snap)
     mode = _mode(snap)
+    live = bool(rows) and snap.get("insim_connected") is not False and not snap.get("capture_ended")
     best = fastest_lap(rows)
     moves = moves or {}
     trends = trends or {}
@@ -404,9 +406,19 @@ def observer_state(
             "delta_ms": _int(snap.get("delta_vs_best_ms")) if racing else None,
             "fuel_pct": _number(snap.get("view_fuel_pct")),
             "fuel_laps": _number(snap.get("fuel_laps_remaining")),
+            # A lapped driver may take the flag before completing the full distance.
+            "fuel_margin_laps": (
+                _number(snap.get("fuel_margin_laps"))
+                if live
+                and racing
+                and laps_total
+                and laps_total > 0
+                and not out_rows[mine]["laps_down"]
+                else None
+            ),
         }
     return {
-        "live": bool(rows),
+        "live": live,
         "session": {
             "mode": mode,
             "track": snap.get("track"),

@@ -4,12 +4,17 @@ from __future__ import annotations
 
 import math
 import time
+from collections.abc import Mapping
+from typing import Any
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (
     QColor,
     QFont,
+    QFontMetricsF,
+    QLinearGradient,
     QPainter,
+    QPainterPath,
     QPen,
 )
 
@@ -17,7 +22,6 @@ from ....lfs_paths import settings_float
 from ....telemetry.constants import GRAVITY
 from ...i18n import tr
 from ...theme import (
-    OVERLAY_ABSENT,
     OVERLAY_BAD,
     OVERLAY_BLUE_FLAG,
     OVERLAY_CAPTION,
@@ -28,7 +32,7 @@ from ...theme import (
     OVERLAY_PAST,
     OVERLAY_TEXT,
 )
-from .._format import NO_VALUE, format_g, format_speed_delta_kmh, format_speed_kmh, with_unit
+from .._format import NO_VALUE, format_g, format_speed_delta_kmh, format_speed_kmh
 from ..live_data_source import LiveDataSource, snapshot_observed_row
 from ._base import (
     BAR_VALUE_PT,
@@ -65,6 +69,14 @@ _LEVEL_FIRM = 1
 _LEVEL_HARD = 2
 
 
+def _fit_label(font: QFont, text: str, width: float) -> QFont:
+    """Keep translated labels on one line even with a wider fallback font."""
+    advance = QFontMetricsF(font).horizontalAdvance(text)
+    if advance > width:
+        font.setStretch(max(1, int(100 * width / advance)))
+    return font
+
+
 def clip_to_circle(x: float, y: float, radius: float) -> tuple[float, float]:
     """Pull ``(x, y)`` back onto the circle of *radius* when it lies outside.
 
@@ -81,7 +93,7 @@ def clip_to_circle(x: float, y: float, radius: float) -> tuple[float, float]:
 
 
 class FlagsWindow(_LiveModuleWindow):
-    """Blue flag and yellow flag: each has its place, its colour and its word."""
+    """Independent flag lights, blue on the left and yellow on the right."""
 
     MODULE_ID = "flags"
 
@@ -98,45 +110,74 @@ class FlagsWindow(_LiveModuleWindow):
             opacity=opacity,
         )
 
+    @staticmethod
+    def raised_flags(snap: Mapping[str, Any]) -> tuple[bool, bool]:
+        """Read the same pair for window visibility and painting."""
+        traffic = snap.get("traffic")
+        if not isinstance(traffic, Mapping):
+            return False, False
+        return bool(traffic.get("blue_flag")), bool(traffic.get("yellow_flag"))
+
     def _build_view(self) -> tuple[bool, bool]:
-        """(blue flag, yellow flag)."""
-        traffic = self._snap.get("traffic") or {}
-        return (bool(traffic.get("blue_flag")), bool(traffic.get("yellow_flag")))
+        return self.raised_flags(self._snap)
+
+    def _card_rect(self) -> QRectF:
+        rect = super()._card_rect()
+        stale, (blue, yellow) = self._shown_state or self._state_now()
+        if stale or (blue and yellow):
+            return rect
+        if blue:
+            rect.setRight(rect.center().x())
+        elif yellow:
+            rect.setLeft(rect.center().x())
+        else:
+            return QRectF()
+        return rect
 
     def _paint_content(self, p: QPainter, view: tuple[bool, bool]) -> None:
-        blue, yellow = view
-        m = self._px(8.0)
-        half_w = (self.width() - 3.0 * m) / 2.0
-        radius = self._px(6.0)
-        for column, (shown, fill, ink, word) in enumerate(
-            (
-                (blue, OVERLAY_BLUE_FLAG, OVERLAY_TEXT, tr("BLUE")),
-                (yellow, OVERLAY_CAUTION, OVERLAY_INK, tr("YELLOW")),
-            )
-        ):
-            rect = QRectF(m + column * (half_w + m), m, half_w, self.height() - 2.0 * m)
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(fill if shown else self._inset())
-            p.drawRoundedRect(rect, radius, radius)
-            if shown:
-                p.setFont(self._font(9.5, QFont.Weight.Bold))
-                p.setPen(QPen(ink))
-                p.drawText(rect, _CENTRE, word)
-            else:
-                # The flag that is not out keeps its name, quietly: the
-                # place of each flag is learnt before it is needed.
-                self._draw_text(
-                    p,
-                    rect,
-                    _CENTRE,
-                    word,
-                    self._font(CAPTION_PT, QFont.Weight.DemiBold),
-                    OVERLAY_ABSENT,
-                )
+        m = self._px(6)
+        width = self.width() / 2
+        for column, colour in enumerate((OVERLAY_BLUE_FLAG, OVERLAY_CAUTION)):
+            if not view[column]:
+                continue
+            rect = QRectF(column * width + m, m, width - 2 * m, self.height() - 2 * m)
+            p.setPen(QPen(colour, max(1.0, self._px(1.6))))
+            back = QLinearGradient(rect.topLeft(), rect.bottomLeft())
+            back.setColorAt(0, self._surface(colour.darker(420)))
+            back.setColorAt(0.55, self._surface(OVERLAY_INK))
+            back.setColorAt(1, self._surface(colour.darker(300)))
+            p.setBrush(back)
+            p.drawRoundedRect(rect, m, m)
+            self._flag(p, rect.center(), colour)
+
+    def _flag(self, p: QPainter, centre: QPointF, colour: QColor) -> None:
+        """A forward-leaning pole and a folded cloth, in design coordinates."""
+        p.save()
+        p.translate(centre)
+        scale = self._unit() * 1.1
+        p.scale(scale, scale)
+        flag = QPainterPath(QPointF(-18, -19))
+        flag.cubicTo(1, -30, 8, -8, 28, -20)
+        flag.lineTo(22, 7)
+        flag.cubicTo(3, 19, -6, -2, -24, 8)
+        flag.closeSubpath()
+        # Keep the middle at the exact warning colour. Only shade the folds.
+        fabric = QLinearGradient(-18, -19, 26, -9)
+        fabric.setColorAt(0, colour.lighter(124))
+        fabric.setColorAt(0.18, colour)
+        fabric.setColorAt(0.53, colour)
+        fabric.setColorAt(0.76, colour.darker(135))
+        fabric.setColorAt(1, colour.lighter(115))
+        p.fillPath(flag, fabric)
+        pole = QPen(OVERLAY_TEXT, 3.6)
+        pole.setCapStyle(Qt.PenCapStyle.RoundCap)
+        p.setPen(pole)
+        p.drawLine(QPointF(-17.4, -22), QPointF(-27.6, 24))
+        p.restore()
 
 
 class PitLimiterWindow(_LiveModuleWindow):
-    """Flashing band + speed-vs-limit delta while the pit limiter is on.
+    """Flashing lamps and speed-vs-limit delta while the pit limiter is on.
 
     Reads ``view_pit_limiter`` (OutGauge ``show_lights & DL_PITSPEED``),
     ``view_speed_kmh`` and, from the observed car's own row of the
@@ -165,7 +206,7 @@ class PitLimiterWindow(_LiveModuleWindow):
             self.DEFAULT_LIMIT_KMH,
         )
         self._limit_kmh = max(20.0, min(200.0, settings_float(raw, self.DEFAULT_LIMIT_KMH)))
-        # Clock of the flashing band (tests replace it).
+        # Clock of the flashing lamps (tests replace it).
         self._clock = time.monotonic
 
     def set_limit_kmh(self, value: float) -> None:
@@ -182,11 +223,8 @@ class PitLimiterWindow(_LiveModuleWindow):
         The delta level is -1 below the limit, 0 on it and +1 above it
         (``None`` without a speed).
 
-        The speed against the limit only means something in the pit lane:
-        with the limiter off and the car out on the track (or with no
-        word from the game on where it is) the window says that the
-        limiter is off and what the limit is, and nothing else. It used
-        to show ``+102.6`` in red all the way down the straight.
+        LiveTab shows the window only in the pit lane. The off-screen
+        preview can also draw the limiter without a live InSim feed.
         """
         active = bool(self._snap.get("view_pit_limiter"))
         limit = float(self._limit_kmh)
@@ -221,38 +259,49 @@ class PitLimiterWindow(_LiveModuleWindow):
         active, phase, limit_txt, speed_txt, delta_txt, level = view
         m = self._px(8.0)
         radius = self._px(6.0)
-        band = QRectF(m, m, self.width() - 2.0 * m, self._px(34.0))
-        p.setPen(Qt.PenStyle.NoPen)
+        # Flash only the side lamps. The state and its contrast stay steady.
+        lamp_w = self._px(16)
+        inset = m + lamp_w + self._px(4)
+        band = QRectF(inset, m, self.width() - 2.0 * inset, self._px(34.0))
+        warning = OVERLAY_BAD if level == 1 else OVERLAY_CAUTION
+        p.setPen(QPen(OVERLAY_INK, max(1.0, self._px(1))))
+        p.setBrush(warning if active and phase else self._inset())
+        for x in (m, self.width() - m - lamp_w):
+            p.drawRoundedRect(QRectF(x, m, lamp_w, band.height()), radius, radius)
+        p.setBrush(warning if active else self._inset())
+        p.drawRoundedRect(band, radius, radius)
+        label = tr("PIT LIMITER") if active else tr("PIT LIMITER OFF")
+        font = _fit_label(self._font(NOTE_PT + 1), label, band.width() - m)
         if active:
-            base = QColor(OVERLAY_BAD if level == 1 else OVERLAY_CAUTION)
-            p.setBrush(base if phase else base.darker(175))
-            p.drawRoundedRect(band, radius, radius)
             p.setPen(QPen(OVERLAY_INK))
-            p.setFont(self._font(11.5, QFont.Weight.Black))
-            p.drawText(band, _CENTRE, tr("PIT LIMITER"))
+            p.setFont(font)
+            p.drawText(band, _CENTRE, label)
         else:
-            p.setBrush(self._inset())
-            p.drawRoundedRect(band, radius, radius)
-            self._draw_text(
-                p,
-                band,
-                _CENTRE,
-                tr("PIT LIMITER OFF"),
-                self._font(NOTE_PT, QFont.Weight.DemiBold),
-                OVERLAY_CAPTION,
-            )
+            self._draw_text(p, band, _CENTRE, label, font, OVERLAY_CAPTION)
 
         # ----- Under the band: the speed against the limit ----------------
         pad = self._px(PAD)
         row = QRectF(pad, band.bottom(), self.width() - 2.0 * pad, self.height() - band.bottom())
         if not speed_txt:
+            label = tr("LIMIT {speed}").format(speed="").strip()
+            centre = row.center().x() - self._px(12)
             self._draw_text(
                 p,
-                row,
-                _CENTRE,
-                tr("LIMIT {speed}").format(speed=with_unit(limit_txt, "km/h")),
+                QRectF(row.left(), row.top(), centre - row.left(), row.height()),
+                _RIGHT,
+                label,
                 self._font(NOTE_PT, QFont.Weight.DemiBold),
                 OVERLAY_CAPTION,
+            )
+            self._draw_value(
+                p,
+                QRectF(centre, row.top(), self._px(90), row.height()),
+                limit_txt,
+                unit="km/h",
+                template="88",
+                colour=OVERLAY_CAPTION,
+                base_pt=NOTE_PT + 4,
+                unit_pt=CAPTION_PT,
             )
             return
         if level is None:
@@ -263,19 +312,22 @@ class PitLimiterWindow(_LiveModuleWindow):
             colour = QColor(OVERLAY_CAUTION)
         else:
             colour = QColor(OVERLAY_GOOD)
+        divider = row.left() + row.width() * 0.63
+        p.setPen(QPen(OVERLAY_LINE, max(1.0, self._px(1))))
+        p.drawLine(QPointF(divider, row.top() + pad), QPointF(divider, row.bottom() - pad))
         self._draw_value(
             p,
-            QRectF(row.left(), row.top(), row.width() * 0.62, row.height()),
+            QRectF(row.left(), row.top(), divider - row.left(), row.height()),
             delta_txt,
             unit="km/h",
             template="+88.8",
             colour=colour,
-            base_pt=BAR_VALUE_PT,
+            base_pt=BAR_VALUE_PT - 1,
             unit_pt=NOTE_PT - 1.0,
         )
-        self._draw_text(
-            p, row, _RIGHT, speed_txt, self._font(NOTE_PT + 1.0, QFont.Weight.Bold), OVERLAY_CAPTION
-        )
+        speeds = row.adjusted(divider - row.left() + self._px(5), 0, 0, 0)
+        font = _fit_label(self._font(NOTE_PT), "888 / 888", speeds.width())
+        self._draw_text(p, speeds, _CENTRE, speed_txt, font, OVERLAY_CAPTION)
 
 
 class GMeterWindow(_LiveModuleWindow):
@@ -332,55 +384,93 @@ class GMeterWindow(_LiveModuleWindow):
             level,
         )
 
-    def _paint_content(self, p: QPainter, view: tuple[float, float, str, int] | None) -> None:
-        m = self._px(8.0)
-        side = min(self.width(), self.height()) - 2.0 * m
-        rect = QRectF((self.width() - side) / 2.0, (self.height() - side) / 2.0, side, side)
+    def _paint_dial(self, p: QPainter, rect: QRectF, radius: float) -> None:
+        """Half-g guides and fixed orientation marks behind the moving dot."""
         centre = rect.center()
         cx, cy = centre.x(), centre.y()
-        radius = side / 2.0 - self._px(4.0)
-        p.setPen(QPen(OVERLAY_LINE, 1))
+        hairline = max(0.8, self._px(1))
+        p.setPen(QPen(OVERLAY_LINE, hairline))
         p.setBrush(self._inset())
         p.drawEllipse(rect)
-        # A ring every half g: the whole ones solid and named, and the
-        # full scale named at the rim.
-        mark_font = self._font(CAPTION_PT - 1.5, QFont.Weight.DemiBold)
         faint = QColor(OVERLAY_LINE)
-        faint.setAlphaF(0.6)
+        faint.setAlphaF(0.55)
+        p.setPen(QPen(faint, hairline, Qt.PenStyle.DashLine))
+        p.drawLine(QPointF(rect.left(), cy), QPointF(rect.right(), cy))
+        p.drawLine(QPointF(cx, rect.top()), QPointF(cx, rect.bottom()))
+        p.save()
+        p.translate(centre)
+        rim = rect.width() / 2
+        for n in range(12):
+            major = n % 3 == 0
+            tick = self._px(6 if major else 3)
+            p.setPen(
+                QPen(OVERLAY_CAPTION if major else OVERLAY_LINE, hairline * (2 if major else 1))
+            )
+            p.drawLine(QPointF(0, -rim), QPointF(0, -rim + tick))
+            p.rotate(30)
+        p.restore()
+
+        per_g = radius / self._full_scale_g
         p.setBrush(Qt.BrushStyle.NoBrush)
-        halves = 1
-        while halves * 0.5 < self._full_scale_g - 1e-6:
-            ring_g = halves * 0.5
-            r = radius * (ring_g / self._full_scale_g)
+        for halves in range(1, math.ceil(2 * (self._full_scale_g - 1e-6))):
+            r = per_g * halves * 0.5
             whole = halves % 2 == 0
             p.setPen(
                 QPen(
                     OVERLAY_LINE if whole else faint,
-                    1,
+                    hairline,
                     Qt.PenStyle.SolidLine if whole else Qt.PenStyle.DashLine,
                 )
             )
             p.drawEllipse(centre, r, r)
-            if whole:
-                self._paint_ring_name(p, cx + r, cy, f"{ring_g:g} g", mark_font)
-            halves += 1
-        self._paint_ring_name(p, cx + radius, cy, f"{self._full_scale_g:g} g", mark_font)
-        p.setPen(QPen(faint, 1))
-        p.drawLine(QPointF(cx - radius, cy), QPointF(cx + radius, cy))
-        p.drawLine(QPointF(cx, cy - radius), QPointF(cx, cy + radius))
-        # In the corners the dial leaves free: what it is, and the load now.
+
+    def _paint_scale(self, p: QPainter, centre: QPointF, radius: float) -> None:
+        """Label the whole rings and the rim, keeping the dot in front."""
+        per_g = radius / self._full_scale_g
+        gap = self._px(4)
+        for n in range(1, math.ceil(self._full_scale_g - 1e-6) + 1):
+            g = min(n, self._full_scale_g)
+            label = f"{g:g} g"
+            font = self._caption_font()
+            font.setPointSizeF(max(6.0, font.pointSizeF()))
+            if g == n:
+                font = _fit_label(font, label, per_g - gap)
+            metrics = QFontMetricsF(font)
+            width, height = metrics.horizontalAdvance(label), metrics.height()
+            # A fractional limit can be very close to the last whole ring.
+            # Move it across the axis only when the two would collide.
+            below = g < n and width + gap > (g - (n - 1)) * per_g
+            x = centre.x() + g * per_g - width - self._px(3)
+            y = centre.y() + (gap if below else -gap - height)
+            box = QRectF(x, y, width, height)
+            p.fillRect(box, self._inset())
+            self._draw_text(p, box, _RIGHT_BOTTOM, label, font, OVERLAY_CAPTION)
+
+    def _paint_content(self, p: QPainter, view: tuple[float, float, str, int] | None) -> None:
+        centre = QRectF(self.rect()).center()
+        side = min(self.width(), self.height()) - self._px(16)
+        rect = QRectF(0, 0, side, side)
+        rect.moveCenter(centre)
+        radius = side / 2 - self._px(4)
+        self._paint_dial(p, rect, radius)
         corners = self._caption_rect()
         self._draw_text(p, corners, _LEFT, "G", self._caption_font(), OVERLAY_CAPTION)
         if view is None:
+            self._paint_scale(p, centre, radius)
             return
         x, y, readout, level = view
-        self._draw_text(
+        # Leave room for the dot even at full load in the upper-right quadrant.
+        width = self._px(36)
+        right = self.width() - self._px(7)
+        self._draw_value(
             p,
-            corners,
-            _RIGHT,
-            with_unit(readout, "g"),
-            self._font(NOTE_PT + 1.0, QFont.Weight.Bold),
-            OVERLAY_TEXT,
+            QRectF(right - width, self._px(4), width, corners.height()),
+            readout,
+            unit="g",
+            template="8.8",
+            colour=OVERLAY_TEXT,
+            base_pt=NOTE_PT + (5 if len(readout) <= 3 else 2),
+            unit_pt=CAPTION_PT + 1,
         )
         if level == _LEVEL_MILD:
             col = OVERLAY_GOOD
@@ -388,19 +478,17 @@ class GMeterWindow(_LiveModuleWindow):
             col = OVERLAY_CAUTION
         else:
             col = OVERLAY_PAST
-        dot = self._px(5.5)
+        point = centre + QPointF(x * radius, -y * radius)
+        # Keep the direction visible when the dot reaches the rim.
+        ray = QColor(col)
+        ray.setAlphaF(0.65)
+        p.setPen(QPen(ray, max(1.0, self._px(2))))
+        p.drawLine(centre, point)
+        self._paint_scale(p, centre, radius)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(OVERLAY_CAPTION)
+        p.drawEllipse(centre, self._px(2), self._px(2))
+        dot = self._px(7.5)
         p.setBrush(col)
-        p.setPen(QPen(OVERLAY_INK, 1))
-        p.drawEllipse(QPointF(cx + x * radius, cy - y * radius), dot, dot)
-
-    def _paint_ring_name(self, p: QPainter, x: float, y: float, name: str, font: QFont) -> None:
-        """*name* just inside a ring, over the right arm of the cross."""
-        width, height = self._px(40.0), self._px(13.0)
-        self._draw_text(
-            p,
-            QRectF(x - width - self._px(2.0), y - height - 1.0, width, height),
-            _RIGHT_BOTTOM,
-            name,
-            font,
-            OVERLAY_CAPTION,
-        )
+        p.setPen(QPen(OVERLAY_INK, max(1.0, self._px(1.5))))
+        p.drawEllipse(point, dot, dot)

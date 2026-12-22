@@ -85,6 +85,17 @@ def snapshot_observed_row(snap: Mapping[str, Any]) -> Mapping[str, Any] | None:
     return None
 
 
+def snapshot_fuel_margin(snap: Mapping[str, Any]) -> object:
+    """Keep the finish estimate only while the scheduled distance applies."""
+    margin = snap.get("fuel_margin_laps")
+    if margin is None or snap.get("insim_connected") is False or snap.get("capture_ended"):
+        return None
+    own = snapshot_observed_row(snap)
+    if not own or own.get("laps_down") or own.get("finished"):
+        return None
+    return margin
+
+
 def snapshot_observed_lap(snap: Mapping[str, Any]) -> int | None:
     """The lap the observed car is on, taken from its own row.
 
@@ -427,6 +438,7 @@ __all__ = [
     "LiveDataSource",
     "shared_live_source",
     "snapshot_car_count",
+    "snapshot_fuel_margin",
     "snapshot_observed_lap",
     "snapshot_observed_row",
 ]

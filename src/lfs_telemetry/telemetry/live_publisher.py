@@ -44,7 +44,7 @@ from typing import Any
 from .constants import SPEED_MS_TO_KMH
 from .lap_averages import compute_lap_averages
 from .protocol.insim import RaceContext
-from .protocol.packets import CCI_BLUE, CCI_YELLOW, CompCar, race_laps_kind
+from .protocol.packets import CCI_BLUE, CCI_LAG, CCI_OOB, CCI_YELLOW, CompCar, race_laps_kind
 from .track.loader import node_distance_m
 from .traffic import _build_snapshot
 
@@ -442,6 +442,8 @@ def _build_standings(
             "plid": plid,
             "x": round(float(c.x_m), 1),
             "y": round(float(c.y_m), 1),
+            # Keep unreliable positions in the standings but out of track traffic.
+            "node": None if c.info & (CCI_LAG | CCI_OOB) else int(c.node),
             "name": _player_name_for(ctx, plid),
             "lap": int(c.lap),
             "last_lap_ms": ctx.last_lap_ms.get(c.player_id),

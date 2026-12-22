@@ -23,7 +23,11 @@ from pathlib import Path
 from PySide6.QtCore import (
     QCoreApplication,
     QEventLoop,
+    QItemSelection,
+    QItemSelectionModel,
     QObject,
+    QPersistentModelIndex,
+    QPoint,
     QRunnable,
     QSortFilterProxyModel,
     Qt,
@@ -31,14 +35,16 @@ from PySide6.QtCore import (
     QTimer,
     Signal,
 )
-from PySide6.QtGui import QAction
+from PySide6.QtGui import QAction, QColor, QKeySequence, QPainter, QPen, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QHBoxLayout,
     QHeaderView,
+    QLabel,
     QLineEdit,
     QMenu,
     QPushButton,
+    QStyle,
     QTableView,
     QToolBar,
     QVBoxLayout,
@@ -50,6 +56,7 @@ from ...telemetry.catalog import CaptureInfo, index_captures
 from ..i18n import tr
 from ..models import CapturesTableModel
 from ..signals import SignalBus
+from ..theme import PANEL_COLOR, SECONDARY_TEXT_COLOR, trace_color
 from ..worker_gc import GcPause
 from ..workspace_state import WorkspaceState
 
@@ -61,6 +68,63 @@ SETTINGS_REFERENCE_LAPS = "captures/reference_laps"
 #: ``laps_selected`` is emitted (milliseconds). A selection made by code
 #: (:meth:`CapturesDock.select_paths`) is announced at once.
 SELECTION_SETTLE_MS = 100
+
+
+class _CaptureChecks(QHeaderView):
+    """Keep the checkboxes in sight even when the file column scrolls away.
+
+    Clicking a box toggles just that lap. The view selection is the
+    only checked state, so keyboard and pointer selections stay in sync.
+    """
+
+    def __init__(self, view: QTableView) -> None:
+        super().__init__(Qt.Orientation.Vertical, view)
+        self._view = view
+        self._pressed = QPersistentModelIndex()
+        self.setFixedWidth(30)
+        self.viewport().setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def paintSection(self, painter, rect, logicalIndex) -> None:
+        checked = self._view.selectionModel().isRowSelected(logicalIndex)
+        palette = self._view.palette()
+        base = palette.alternateBase() if logicalIndex % 2 else palette.base()
+        painter.fillRect(rect, palette.highlight() if checked else base)
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.translate(rect.center())
+        painter.setPen(QColor(trace_color(0) if checked else SECONDARY_TEXT_COLOR))
+        painter.setBrush(QColor(trace_color(0) if checked else PANEL_COLOR))
+        painter.drawRoundedRect(-8, -8, 16, 16, 3, 3)
+        if checked:
+            painter.setPen(QPen(QColor(PANEL_COLOR), 2))
+            painter.drawPolyline([QPoint(-4, 0), QPoint(-1, 3), QPoint(4, -3)])
+        painter.restore()
+
+    def mousePressEvent(self, event) -> None:
+        row = self.logicalIndexAt(event.position().toPoint())
+        if event.button() == Qt.MouseButton.LeftButton and row >= 0:
+            self._view.setFocus(Qt.FocusReason.MouseFocusReason)
+            # Do not scroll horizontally back to the file column.
+            index = self._view.model().index(row, max(0, self._view.columnAt(0)))
+            self._pressed = QPersistentModelIndex(index)
+
+    def mouseReleaseEvent(self, event) -> None:
+        if event.button() != Qt.MouseButton.LeftButton:
+            return
+        start = self._pressed
+        self._pressed = QPersistentModelIndex()
+        point = event.position().toPoint()
+        if (
+            not start.isValid()
+            or not self.viewport().rect().contains(point)
+            or self.logicalIndexAt(point) != start.row()
+        ):
+            return
+        flags = QItemSelectionModel.SelectionFlag
+        selection = self._view.selectionModel()
+        index = self._view.model().index(start.row(), start.column())
+        selection.setCurrentIndex(index, flags.NoUpdate)
+        selection.select(index, flags.Toggle | flags.Rows)
 
 
 class _IndexSignals(QObject):
@@ -118,6 +182,9 @@ class CapturesDock(QWidget):
     table, at once when code changes it with :meth:`select_paths`.
     """
 
+    open_folder_requested = Signal()
+    selection_count_changed = Signal(int)
+
     def __init__(
         self,
         workspace: WorkspaceState,
@@ -143,8 +210,20 @@ class CapturesDock(QWidget):
         self._view.setSortingEnabled(True)
         self._view.setAlternatingRowColors(True)
         self._view.setShowGrid(False)
-        self._view.verticalHeader().setVisible(False)
+        self._checks = _CaptureChecks(self._view)
+        self._view.setVerticalHeader(self._checks)
+        self._view.setCornerButtonEnabled(False)
+        self._view.setAccessibleDescription(
+            tr(
+                "Click a row to select one capture. Use the boxes or Space to add or remove captures."
+            )
+        )
+        toggle = QShortcut(QKeySequence(Qt.Key.Key_Space), self._view)
+        toggle.setContext(Qt.ShortcutContext.WidgetShortcut)
+        toggle.activated.connect(self._toggle_current)
         self._view.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+        # Keep lap time beside the filename, even in a narrow pinned list.
+        self._view.horizontalHeader().moveSection(5, 1)
         self._view.horizontalHeader().setStretchLastSection(False)
         self._view.horizontalHeader().setDefaultAlignment(
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
@@ -157,6 +236,7 @@ class CapturesDock(QWidget):
         self._view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self._view.customContextMenuRequested.connect(self._on_context_menu)
 
+        self._ordered: list[Path] = []
         self._announced: list[Path] = []
         self._selection_timer = QTimer(self)
         self._selection_timer.setSingleShot(True)
@@ -164,11 +244,35 @@ class CapturesDock(QWidget):
         self._selection_timer.timeout.connect(self._announce_selection)
         self._view.selectionModel().selectionChanged.connect(self._on_selection_changed)
 
+        # Show the location even after a status message has replaced it.
+        self._folder_button = QPushButton(tr("Open folder…"), self)
+        self._folder_button.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_DirOpenIcon))
+        self._folder_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._folder_button.setStyleSheet(
+            f"QPushButton {{ color: {trace_color(0)}; font-weight: 600; }}"
+        )
+        self._folder_button.setToolTip(
+            tr("Find lap CSVs in this folder and its subfolders. New captures go here too.")
+        )
+        self._folder_button.clicked.connect(self.open_folder_requested)
+        self._folder_path = QLineEdit(self)
+        self._folder_path.setReadOnly(True)
+        self._folder_path.setAccessibleName(tr("Lap folder"))
+        self._folder_path.setStyleSheet(f"color: {SECONDARY_TEXT_COLOR}; border: 0;")
+        folder_row = QHBoxLayout()
+        folder_row.addWidget(self._folder_button)
+        folder_row.addWidget(self._folder_path, 1)
+
         # Search box.
         self._search = QLineEdit(self)
         self._search.setPlaceholderText(tr("Filter (file, car, track)…"))
         self._search.setClearButtonEnabled(True)
         self._search.textChanged.connect(self._proxy.setFilterFixedString)
+        self._empty = QLabel(self)
+        self._empty.setWordWrap(True)
+        self._empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._empty.setStyleSheet(f"color: {SECONDARY_TEXT_COLOR}; padding: 8px;")
+        self._search.textChanged.connect(self._update_empty)
 
         # Toolbar (refresh + counter). The action is public: it is the one
         # owner of F5, and the main window puts this same action in its
@@ -190,10 +294,28 @@ class CapturesDock(QWidget):
         bar.addWidget(self._toolbar, 0)
         bar.addWidget(self._search, 1)
 
+        self._select_visible = QPushButton(self)
+        self._select_visible.clicked.connect(self._view.selectAll)
+        self._clear_selection = QPushButton(tr("Clear selection"), self)
+        self._clear_selection.clicked.connect(self._view.clearSelection)
+        self._selection_count = QLabel(self)
+        self._selection_count.setStyleSheet(f"color: {SECONDARY_TEXT_COLOR};")
+        controls = QHBoxLayout()
+        controls.setSpacing(4)
+        for button in (self._select_visible, self._clear_selection):
+            button.setStyleSheet("QPushButton { padding: 3px 6px; }")
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            controls.addWidget(button)
+        controls.addStretch(1)
+        controls.addWidget(self._selection_count)
+
         layout = QVBoxLayout(self)
         layout.setContentsMargins(6, 6, 6, 6)
         layout.setSpacing(4)
+        layout.addLayout(folder_row)
         layout.addLayout(bar)
+        layout.addLayout(controls)
+        layout.addWidget(self._empty, 1)
         layout.addWidget(self._view, 1)
 
         # Background reading of the captures the catalog does not know.
@@ -241,6 +363,11 @@ class CapturesDock(QWidget):
         """
         root = Path(self._workspace.workspace)
         moved = self._listed_root is not None and root != self._listed_root
+        if moved:
+            # A filter for the previous track could hide every new file.
+            self._search.clear()
+        self._folder_path.setText(str(root))
+        self._folder_path.setToolTip(str(root))
         self._listed_root = root
         scan = self._workspace.scan()
         self._model.sync(scan.captures)
@@ -254,15 +381,21 @@ class CapturesDock(QWidget):
             self._view.resizeColumnsToContents()
             self._columns_sized = True
 
+    def focus_search(self) -> None:
+        self._search.setFocus(Qt.FocusReason.ShortcutFocusReason)
+        self._search.selectAll()
+
+    def search_in_progress(self) -> bool:
+        return self._search.hasFocus() and bool(self._search.text())
+
+    def drawer_height(self) -> int:
+        """Fit short lists. Keep space for filtering without jumping under the pointer."""
+        rows = min(13, max(3, self._model.rowCount()))
+        return 175 + rows * self._checks.defaultSectionSize()
+
     def selected_paths(self) -> list[Path]:
-        rows = self._view.selectionModel().selectedRows()
-        out: list[Path] = []
-        for proxy_idx in rows:
-            src_row = self._proxy.mapToSource(proxy_idx).row()
-            p = self._model.path_at(src_row)
-            if p is not None:
-                out.append(p)
-        return out
+        """The selection in picking order, independent of the current sort."""
+        return list(self._ordered)
 
     def select_paths(self, paths: list[Path]) -> int:
         """Select the rows of *paths* (and scroll to the first); return how many.
@@ -272,31 +405,33 @@ class CapturesDock(QWidget):
         selection is the one already announced), so the caller can go on
         to use the laps and whoever listens has them at once.
         """
-        from PySide6.QtCore import QItemSelection, QItemSelectionModel
-
-        wanted = {Path(p).resolve() for p in paths}
         selection = QItemSelection()
         first = None
-        count = 0
-        for row in range(self._model.rowCount()):
-            path = self._model.path_at(row)
-            if path is None or Path(path).resolve() not in wanted:
+        ordered = []
+        # Restore the original order, including whichever lap led the
+        # comparison, independently of the catalog's order on disk.
+        for row in dict.fromkeys(self._model.row_of(path) for path in paths):
+            if row < 0:
                 continue
             proxy_idx = self._proxy.mapFromSource(self._model.index(row, 0))
             if not proxy_idx.isValid():
                 continue
             selection.select(proxy_idx, proxy_idx)
             first = first or proxy_idx
-            count += 1
+            ordered.append(Path(proxy_idx.data(self._model.PathRole)))
         flags = (
             QItemSelectionModel.SelectionFlag.ClearAndSelect
             | QItemSelectionModel.SelectionFlag.Rows
         )
         self._view.selectionModel().select(selection, flags)
+        self._ordered = ordered
         if first is not None:
+            self._view.selectionModel().setCurrentIndex(
+                first, QItemSelectionModel.SelectionFlag.NoUpdate
+            )
             self._view.scrollTo(first)
         self.flush_selection()
-        return count
+        return len(ordered)
 
     def flush_selection(self) -> None:
         """Announce the current selection now, without waiting for it to settle.
@@ -390,17 +525,59 @@ class CapturesDock(QWidget):
         self._update_summary()
 
     def _update_summary(self) -> None:
+        self._update_empty()
         text = tr("{n} captures").format(n=self._model.rowCount())
         if self._index_left:
             text += " · " + tr("reading {n}…").format(n=self._index_left)
         self._summary_button.setText(text)
 
+    def _update_empty(self) -> None:
+        self._update_controls()
+        empty = self._proxy.rowCount() == 0
+        self._empty.setVisible(empty)
+        self._view.setVisible(not empty)
+        if empty:
+            self._empty.setText(
+                tr("No laps match the filter.")
+                if self._model.rowCount()
+                else tr("No laps found. Open a folder with lap CSVs or start a capture.")
+            )
+
     # ------------------------------------------------------------------
     # Internals
     # ------------------------------------------------------------------
 
+    def _toggle_current(self) -> None:
+        index = self._view.currentIndex()
+        if index.isValid():
+            flags = QItemSelectionModel.SelectionFlag
+            self._view.selectionModel().select(index, flags.Toggle | flags.Rows)
+
+    def _update_controls(self) -> None:
+        visible = self._proxy.rowCount()
+        selected = len(self._ordered)
+        self.selection_count_changed.emit(selected)
+        self._select_visible.setText(
+            tr("Select 1 visible") if visible == 1 else tr("Select {n} visible").format(n=visible)
+        )
+        self._select_visible.setEnabled(selected < visible)
+        self._clear_selection.setEnabled(bool(selected))
+        self._selection_count.setText(
+            tr("1 selected") if selected == 1 else tr("{n} selected").format(n=selected)
+        )
+
     def _on_selection_changed(self, *_args) -> None:
-        self._selection_timer.start()  # restarts the wait if it was running
+        # Qt can reorder ranges when sorting or deselecting a middle row.
+        # Keep the first pick as reference, then append newly checked files.
+        rows = self._view.selectionModel().selectedRows()
+        current = dict.fromkeys(Path(index.data(self._model.PathRole)) for index in rows)
+        kept = [path for path in self._ordered if path in current]
+        for path in kept:
+            del current[path]
+        self._ordered = [*kept, *current]
+        self._checks.viewport().update()
+        self._update_controls()
+        self._selection_timer.start()
 
     def _announce_selection(self) -> None:
         paths = self.selected_paths()

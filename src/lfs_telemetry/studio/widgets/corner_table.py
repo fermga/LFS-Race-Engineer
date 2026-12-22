@@ -10,18 +10,20 @@ corner cost or gave. Two rows close the table: the stretches between the
 corners taken together, and the whole lap, so the column adds up to the
 difference between the two laps.
 
-A click on a row asks the page to show that corner.
+A click, Enter or Space on a row asks the page to show that corner.
 """
 
 from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QBrush, QColor
+from PySide6.QtCore import QModelIndex, QPersistentModelIndex, QRectF, Qt, Signal
+from PySide6.QtGui import QBrush, QColor, QFont, QKeyEvent, QPainter, QPalette, QResizeEvent
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QHeaderView,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
     QTableWidget,
     QTableWidgetItem,
     QWidget,
@@ -31,7 +33,15 @@ from ...telemetry import LapTelemetry
 from ...telemetry.corner_report import CornerFigures, corner_table, zone_times, zones
 from ...telemetry.corners import Corner, corners_of
 from ..i18n import tr, tr_noop
-from ..theme import KPI_LEVEL_COLORS, SECONDARY_TEXT_COLOR
+from ..theme import (
+    GRID_COLOR,
+    KPI_LEVEL_COLORS,
+    MAP_GAIN_COLOR,
+    MAP_LEVEL_COLOR,
+    MAP_LOSS_COLOR,
+    SECONDARY_TEXT_COLOR,
+    trace_color,
+)
 from ._format import EMDASH
 
 #: A difference of time under this, in seconds, is neither a gain nor a loss.
@@ -48,18 +58,73 @@ _HEADERS = (
     tr_noop("Time [s]"),
     tr_noop("Δ ref [s]"),
 )
-#: What a column holds, for the headers that are too short to say it.
-_HEADER_TIPS = {
-    4: tr_noop("Where the brake pedal first went on for the corner: metres before its apex."),
-    5: tr_noop(
-        "Where the throttle was floored again: metres after the apex (negative: before it)."
-    ),
-    6: tr_noop("Seconds in the corner with a wheel locked, spinning or sliding sideways."),
-    8: tr_noop("Time the corner cost (+) or gave (−) against the reference lap."),
-}
 _PAST_THE_LIMIT = 6
+_DELTA = len(_HEADERS) - 1
 _RIGHT = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
 _LEFT = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+
+
+def _bar_help() -> str:
+    return tr(
+        "Bars compare corners and straights on the same scale. "
+        "Left means time gained, right means time lost."
+    )
+
+
+class _DeltaDelegate(QStyledItemDelegate):
+    """Draw the signed change beside the value without replacing its selectable text."""
+
+    scale_s = 0.0
+    text_width = 0
+
+    def initStyleOption(
+        self, option: QStyleOptionViewItem, index: QModelIndex | QPersistentModelIndex
+    ) -> None:
+        super().initStyleOption(option, index)
+        delta = index.data(Qt.ItemDataRole.UserRole)
+        if delta is not None and abs(delta) > LEVEL_S:
+            # The map's red needs a lighter shade for small text on the dark table.
+            ink = QColor(MAP_LOSS_COLOR).lighter(135) if delta > 0 else QColor(MAP_GAIN_COLOR)
+            option.palette.setColor(QPalette.ColorRole.Text, ink)
+
+    def paint(
+        self,
+        painter: QPainter,
+        option: QStyleOptionViewItem,
+        index: QModelIndex | QPersistentModelIndex,
+    ) -> None:
+        super().paint(painter, option, index)
+        delta = index.data(Qt.ItemDataRole.UserRole)
+        if delta is None or self.scale_s == 0 or index.row() == index.model().rowCount() - 1:
+            return
+
+        cell = option.rect
+        width = cell.width() - self.text_width - 12
+        if width >= 44:
+            track = QRectF(cell.left() + 6, cell.center().y() - 3, width, 6)
+        else:
+            # At minimum column width keep every digit and put a thin bar
+            # underneath, only if there is enough room below the baseline.
+            if cell.height() < option.fontMetrics.height() + 10:
+                return
+            track = QRectF(cell.left() + 6, cell.bottom() - 3, cell.width() - 12, 3)
+        mid = track.center()
+        guide = QColor(MAP_LEVEL_COLOR)
+        guide.setAlpha(60)
+        painter.fillRect(QRectF(track.left(), mid.y(), track.width(), 1), guide)
+        # A value shown as ±0.00 has no bar. Keep near-level changes
+        # neutral, just like their numbers.
+        span = track.width() * 0.5 * round(delta, 2) / self.scale_s
+        if span:
+            colour = MAP_LEVEL_COLOR
+            if abs(delta) > LEVEL_S:
+                colour = MAP_LOSS_COLOR if delta > 0 else MAP_GAIN_COLOR
+            bar = QRectF(mid.x() + min(0, span), track.top(), abs(span), track.height())
+            painter.fillRect(bar, QColor(colour))
+        painter.fillRect(
+            QRectF(mid.x(), track.top() - track.height() / 2, 1, track.height() * 2),
+            QColor(MAP_LEVEL_COLOR),
+        )
 
 
 def _signed(value: float, decimals: int) -> str:
@@ -86,9 +151,11 @@ def _past_the_limit(figures: CornerFigures) -> str:
         parts.append(tr("lock {seconds}").format(seconds=f"{figures.locked_s:.1f}"))
     if figures.spinning_s >= 0.05:
         parts.append(tr("spin {seconds}").format(seconds=f"{figures.spinning_s:.1f}"))
-    sliding = figures.sliding_front_s + figures.sliding_rear_s
-    if sliding >= 0.05:
-        parts.append(tr("slide {seconds}").format(seconds=f"{sliding:.1f}"))
+    # Both axles can slide at the same time. Their durations cannot be added.
+    if figures.sliding_front_s >= 0.05:
+        parts.append(tr("front slide {seconds}").format(seconds=f"{figures.sliding_front_s:.1f}"))
+    if figures.sliding_rear_s >= 0.05:
+        parts.append(tr("rear slide {seconds}").format(seconds=f"{figures.sliding_rear_s:.1f}"))
     return " · ".join(parts) if parts else EMDASH
 
 
@@ -100,29 +167,73 @@ class CornerTable(QTableWidget):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(0, len(_HEADERS), parent)
+        digits = self.font()
+        if hasattr(QFont, "Tag"):
+            digits.setFeature(QFont.Tag("tnum"), 1)
+        self.setFont(digits)
         self.setHorizontalHeaderLabels([tr(text) for text in _HEADERS])
+        first = self.horizontalHeaderItem(0)
+        last = self.horizontalHeaderItem(_DELTA)
+        if first is not None and last is not None:
+            first.setTextAlignment(_LEFT)
+            last.setToolTip(_bar_help())
+        self._bars = _DeltaDelegate(self)
+        self.setItemDelegateForColumn(_DELTA, self._bars)
         self.verticalHeader().setVisible(False)
         self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.setAlternatingRowColors(True)
         self.setShowGrid(False)
+        self.setWordWrap(False)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         header = self.horizontalHeader()
-        # Every column as wide as its title and its figures; the one of
-        # words takes what is left.
-        header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
-        header.setSectionResizeMode(_PAST_THE_LIMIT, QHeaderView.ResizeMode.Stretch)
-        header.setMinimumSectionSize(70)
-        for column, tip in _HEADER_TIPS.items():
-            item = self.horizontalHeaderItem(column)
-            if item is not None:
-                item.setToolTip(tr(tip))
+        header.setHighlightSections(False)
+        header.setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
+        header.setMinimumSectionSize(48)
         header.setDefaultAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        self.setToolTip(tr("Click a corner to see it on the graphs and on the map."))
         self._corners: list[Corner] = []
         self.cellClicked.connect(self._on_clicked)
+        self.horizontalScrollBar().rangeChanged.connect(self._fit_height)
+
+    def example(self) -> str:
+        """Use the selected corner, or the first until one is selected."""
+        if not self._corners:
+            return ""
+        row = self.currentRow()
+        if not 0 <= row < len(self._corners):
+            row = 0
+        return tr("Corner {n} · Brakes {brake} · Full throttle {throttle}").format(
+            n=self._corners[row].number,
+            brake=self.cell_text(row, 4),
+            throttle=self.cell_text(row, 5),
+        )
+
+    @staticmethod
+    def explanation() -> str:
+        return "\n\n".join(
+            (
+                tr("The apex is where the bend is tightest. Both laps use the same point."),
+                tr("Brakes measures metres before the apex at the first brake input above 2 %."),
+                tr(
+                    "Full throttle measures metres after the apex when the throttle reaches 98 % from minimum speed onwards. A negative value means before the apex."
+                ),
+                tr(
+                    "Earlier or later in brackets compares your pedal position on the track with the reference lap. A dash means no point was detected. Speeds show the difference in km/h."
+                ),
+                tr(
+                    "Past the limit lists seconds of locking, wheelspin and sliding by axle. The two axles can slide together. Reaching the grip limit alone does not count."
+                ),
+                tr(
+                    "Time is the duration of this section. Δ shows time lost (+) or gained (−) against the reference."
+                ),
+                _bar_help(),
+                tr(
+                    "Click a corner or select it and press Enter or Space to see it on the graphs and map."
+                ),
+            )
+        )
 
     def corners(self) -> list[Corner]:
         """The corners listed, in order."""
@@ -134,6 +245,7 @@ class CornerTable(QTableWidget):
 
     def set_laps(self, lap: LapTelemetry | None, reference: LapTelemetry | None) -> None:
         """Fill the table with ``lap``, each figure against ``reference`` when there is one."""
+        self._bars.scale_s = 0.0
         self._corners = corners_of(lap) if lap is not None else []
         if lap is None or not self._corners:
             self.setRowCount(0)
@@ -152,7 +264,8 @@ class CornerTable(QTableWidget):
             own = figures[0]
             other = figures[1] if len(figures) > 1 else None
             arrow = "↰" if corner.kind == "left" else "↱"
-            self._put(row, 0, f"{corner.number}  {arrow}", _LEFT)
+            link = self._put(row, 0, f"{corner.number}  {arrow}", _LEFT)
+            link.setForeground(QBrush(QColor(trace_color(0))))
             if own is None:
                 for column in range(1, len(_HEADERS)):
                     self._put(row, column, EMDASH)
@@ -160,9 +273,18 @@ class CornerTable(QTableWidget):
             self._put(row, 1, _with_difference(own.entry_kmh, other.entry_kmh if other else None))
             self._put(row, 2, _with_difference(own.min_kmh, other.min_kmh if other else None))
             self._put(row, 3, _with_difference(own.exit_kmh, other.exit_kmh if other else None))
-            self._put(row, 4, self._distance(own.brake_from_m, corner.apex_m, before=True))
-            self._put(row, 5, self._distance(own.full_throttle_from_m, corner.apex_m, before=False))
-            self._put(row, _PAST_THE_LIMIT, _past_the_limit(own), _LEFT)
+            brake = self._distance(
+                own.brake_from_m, other.brake_from_m if other else None, corner.apex_m, before=True
+            )
+            throttle = self._distance(
+                own.full_throttle_from_m,
+                other.full_throttle_from_m if other else None,
+                corner.apex_m,
+                before=False,
+            )
+            self._put(row, 4, brake)
+            self._put(row, 5, throttle)
+            self._put(row, _PAST_THE_LIMIT, _past_the_limit(own))
             self._put(row, 7, f"{own.time_s:.2f}")
             index = lost_in.get(corner.number)
             lost = None
@@ -190,16 +312,36 @@ class CornerTable(QTableWidget):
                     font = item.font()
                     font.setBold(row == base + 1)
                     item.setFont(font)
+                    if row == base + 1:
+                        item.setBackground(QBrush(QColor(GRID_COLOR)))
+        self._fit_columns()
         self._fit_height()
 
     # ------------------------------------------------------------------
 
     @staticmethod
-    def _distance(where: float | None, apex_m: float, *, before: bool) -> str:
-        if where is None:
+    def _distance(
+        where: float | None, reference: float | None, apex_m: float, *, before: bool
+    ) -> str:
+        """Display distance from the apex, then compare positions along the track.
+
+        A larger distance *before* the apex means earlier braking. Comparing
+        track positions directly keeps earlier/later identical for both pedals,
+        including when the two events straddle the apex.
+        """
+        if where is None or not math.isfinite(where):
             return EMDASH
         metres = round(apex_m - where if before else where - apex_m)
-        return str(metres)
+        if reference is None or not math.isfinite(reference):
+            return str(metres)
+        shift = round(where - reference)
+        if shift == 0:
+            comparison = tr("same metre")
+        elif shift < 0:
+            comparison = tr("{n} m earlier").format(n=-shift)
+        else:
+            comparison = tr("{n} m later").format(n=shift)
+        return f"{metres} ({comparison})"
 
     def _put(
         self, row: int, column: int, text: str, align: Qt.AlignmentFlag = _RIGHT
@@ -212,19 +354,54 @@ class CornerTable(QTableWidget):
     def _put_delta(self, row: int, lost: float | None) -> None:
         """The last column: time lost (+, red) or gained (−, green) to the reference lap."""
         if lost is None or not math.isfinite(lost):
-            item = self._put(row, len(_HEADERS) - 1, EMDASH)
+            item = self._put(row, _DELTA, EMDASH)
             item.setForeground(QBrush(QColor(SECONDARY_TEXT_COLOR)))
             return
-        item = self._put(row, len(_HEADERS) - 1, _signed(lost, 2))
+        item = self._put(row, _DELTA, _signed(lost, 2))
+        item.setData(Qt.ItemDataRole.UserRole, lost)
+        # The lap is the sum of the zones, not a zone to scale them against.
+        if row < self.rowCount() - 1:
+            self._bars.scale_s = max(self._bars.scale_s, abs(round(lost, 2)))
         if lost > LEVEL_S:
             item.setForeground(QBrush(QColor(KPI_LEVEL_COLORS["bad"])))
         elif lost < -LEVEL_S:
             item.setForeground(QBrush(QColor(KPI_LEVEL_COLORS["good"])))
 
+    def _fit_columns(self) -> None:
+        """Fit all text first, then share spare space between the bars and figures."""
+        header = self.horizontalHeader()
+        widths = [self.sizeHintForColumn(i) for i in range(self.columnCount())]
+        self._bars.text_width = widths[_DELTA]
+        widths = [max(header.sectionSizeHint(i), w) for i, w in enumerate(widths)]
+        spare = max(0, self.viewport().width() - sum(widths))
+        bars = min(10 * self.fontMetrics().height(), spare * 2 // 3) if self._bars.scale_s else 0
+        widths[_DELTA] += bars
+        share, extra = divmod(spare - bars, _DELTA - 1)
+        for i in range(1, _DELTA):
+            widths[i] += share + int(i <= extra)
+        for i, width in enumerate(widths):
+            self.setColumnWidth(i, width)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        if event.size().width() != event.oldSize().width():
+            self._fit_columns()
+
     def _fit_height(self) -> None:
         """As tall as its rows: the page scrolls, not the table."""
         rows = sum(self.rowHeight(row) for row in range(self.rowCount()))
-        self.setFixedHeight(self.horizontalHeader().height() + rows + 2 * self.frameWidth() + 2)
+        bar = self.horizontalScrollBar()
+        extra = bar.sizeHint().height() if bar.maximum() > 0 else 0
+        self.setFixedHeight(
+            self.horizontalHeader().height() + rows + 2 * self.frameWidth() + extra + 2
+        )
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            self._on_clicked(self.currentRow(), self.currentColumn())
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
     def _on_clicked(self, row: int, _column: int) -> None:
         if 0 <= row < len(self._corners):

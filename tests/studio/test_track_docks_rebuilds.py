@@ -33,7 +33,6 @@ from lfs_telemetry.studio.widgets import track_map_dock as map_module  # noqa: E
 from lfs_telemetry.studio.widgets._background import BackgroundJobs  # noqa: E402
 from lfs_telemetry.studio.widgets.track_elevation_dock import TrackElevationDock  # noqa: E402
 from lfs_telemetry.studio.widgets.track_map_dock import (  # noqa: E402
-    LAYER_AI,
     LAYER_PICTURE,
     LAYER_REFERENCE,
     TrackMapDock,
@@ -46,7 +45,6 @@ from tests.studio._dock_fixtures import (  # noqa: E402
     make_lap,
     make_track,
     make_track_folders,
-    write_knw,
     write_mesh,
 )
 from tests.studio._workbook_fixtures import dispose  # noqa: E402
@@ -105,19 +103,15 @@ def _pictures_in(folder: Path, monkeypatch, *envs: str) -> None:
 
 @pytest.fixture
 def map_scene(qapp, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    """Ring track "BL1" with its table, PTH and an AI line, in the isolated profile."""
+    """Ring track "BL1" with its table and PTH in the isolated profile."""
 
     profile = make_track_folders()
     track = make_track(profile / "smx", "BL1", radius=RADIUS, n_nodes=120, finish_node=30)
-    knw = write_knw(track, "XFG")
-    knw.replace(profile / "knw" / knw.name)
     monkeypatch.setattr(map_module, "find_racing_line_csv", lambda name: track.table_path)
     _pictures_in(tmp_path / "pictures", monkeypatch, "BL", "AS", "KY")
     bus, loader = SignalBus(), StubLoader()
     dock = TrackMapDock(loader, bus)
-    # Every layer on: the two lines that start unticked are part of what is counted.
-    for layer in (LAYER_REFERENCE, LAYER_AI):
-        dock.layer_action(layer).setChecked(True)
+    dock.layer_action(LAYER_REFERENCE).setChecked(True)
     dock.resize(600, 600)
     dock.show()
     yield track, dock, bus, loader
@@ -129,7 +123,7 @@ def test_map_cursor_moves_rebuild_nothing(map_scene, built, qapp):
     lap = make_lap(track)
     deliver(bus, loader, [lap])
     assert dock.wait_until_idle()
-    assert dock._overlay_item is not None and dock._knw_item is not None
+    assert dock._overlay_item is not None
     assert dock._rline_item is not None and dock._outline.isVisible()
     assert any(label.isVisible() for label in dock._corner_labels)
     qapp.processEvents()
@@ -165,7 +159,7 @@ def test_map_changing_lap_keeps_the_picture_and_the_track_layers(map_scene, buil
     deliver(bus, loader, [first])
     assert dock.wait_until_idle()
     assert dock.stats["picture_decodes"] == 1 and dock.stats["picture"] == 1
-    assert dock.stats["reference_line"] == 1 and dock.stats["ai_line"] == 1
+    assert dock.stats["reference_line"] == 1
     assert dock.stats["outline"] == 1
     picture_before = dock._picture_item.pixmap().cacheKey()
     built.clear()
@@ -175,7 +169,7 @@ def test_map_changing_lap_keeps_the_picture_and_the_track_layers(map_scene, buil
     assert dock.wait_until_idle()
     assert dock.stats["picture_decodes"] == 1, "the picture was decoded again"
     assert dock.stats["picture"] == 1 and dock.stats["reference_line"] == 1
-    assert dock.stats["ai_line"] == 1 and dock.stats["outline"] == 1
+    assert dock.stats["outline"] == 1
     assert dock._picture_item.pixmap().cacheKey() == picture_before
     assert built["QPixmap.fromImage"] == 0 and built["new ImageItem"] == 0
     # One more polyline item for the two-lap selection, and nothing else new.

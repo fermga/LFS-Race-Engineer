@@ -41,7 +41,7 @@ English                    Spanish
 lap                        vuelta
 out-lap / flying lap       vuelta de salida / vuelta lanzada
 standing start             salida parada
-stint                      stint (masculine, not translated)
+stint                      tanda (keep the default capture filename unchanged)
 sector / split             sector / parcial
 session                    sesión
 practice / qualifying      práctica / clasificación (as in LFS)
@@ -56,7 +56,7 @@ pit stop / pit limiter     parada en boxes / limitador de boxes
 track (the venue)          circuito
 track (the road)           pista
 track line / racing line   línea de pista / trazada
-reference line / AI line   línea de referencia / línea de la IA
+theoretical line           trazada teórica
 track environment          entorno
 kerb                       piano
 blind crest                cambio de rasante
@@ -64,10 +64,10 @@ banking / slope            peralte / pendiente
 capture                    captura
 workspace                  espacio de trabajo
 channel                    canal
-workbook                   libro de trabajo
-worksheet                  hoja
-component (card)           componente
-template                   plantilla
+workbook                   vista
+worksheet                  pestaña
+component (card)           gráfica
+template                   vista incluida
 graph, chart               gráfica
 bar chart / XY scatter     barras / dispersión XY
 trace / lane               traza / carril
@@ -412,6 +412,127 @@ class DictTranslator(QTranslator):
 # within a block the order is that of the code.
 
 _ES: dict[str, str] = {
+    "Choose laps": "Elegir vueltas",
+    "Close the lap list (Esc)": "Cerrar la lista de vueltas (Esc)",
+    "Pin": "Fijar",
+    "Keep the list on the left": "Mantener la lista a la izquierda",
+    "Find a lap (Ctrl+L)": "Buscar una vuelta (Ctrl+L)",
+    "Click to choose laps (Ctrl+L)": "Haz clic para elegir vueltas (Ctrl+L)",
+    "vs L{n} (previous and best)": "vs L{n} (anterior y mejor)",
+    "Corner time": "Tiempo en curva",
+    "Time between the two edges of the numbered band. The time difference graph above the plots accumulates from the start of the lap.": "Tiempo entre el inicio y el final de la franja numerada. La gráfica de diferencia de tiempo acumula desde el inicio de la vuelta.",
+    "Minimum speed": "Velocidad mínima",
+    "Lowest recorded speed inside this corner.": "Velocidad más baja registrada dentro de esta curva.",
+    "Full throttle after apex": "A fondo tras vértice",
+    "Time with at least one wheel spinning inside this corner.": "Tiempo con al menos una rueda patinando dentro de esta curva.",
+    "Exit speed": "Velocidad de salida",
+    "Speed at the end of the numbered band, at the same distance on both laps.": "Velocidad al final de la franja numerada, a la misma distancia en ambas vueltas.",
+    "Braking before apex": "Freno antes del vértice",
+    "Entry speed": "Velocidad de entrada",
+    "Speed at the start of the numbered band, at the same distance on both laps.": "Velocidad al inicio de la franja numerada, a la misma distancia en ambas vueltas.",
+    "Time with at least one wheel locked inside this corner.": "Tiempo con al menos una rueda bloqueada dentro de esta curva.",
+    "Largest suspension travel of either wheel on this axle in the corner, from the 0.5th to the 99.5th percentile. This does not measure ground clearance.": "Mayor recorrido de las dos ruedas del eje en la curva, entre los percentiles 0,5 y 99,5. Este dato no mide la altura libre del coche.",
+    "Largest absolute body angle inside the corner, regardless of direction.": "Máxima inclinación de la carrocería dentro de la curva, sin distinguir el sentido.",
+    "Peak roll": "Balanceo máximo",
+    "Peak pitch": "Cabeceo máximo",
+    "Slip balance": "Balance de deriva",
+    "Median front minus rear slip angle within this band. Positive means more front slip, negative means more rear slip.": "Mediana de la diferencia entre la deriva delantera y la trasera en esta franja. Un valor positivo indica más deriva delante y uno negativo, detrás.",
+    "Largest absolute lateral acceleration recorded in the corner.": "Máxima aceleración lateral registrada dentro de la curva, sin distinguir el sentido.",
+    "Time with either wheel of this axle sliding sideways in this corner. Overlap counts once.": "Tiempo con al menos una rueda de este eje deslizando lateralmente en la curva. Si las dos deslizan a la vez, se cuenta una sola vez.",
+    "Largest sector loss": "Mayor pérdida por sector",
+    "{share} % of the total time lost on this lap": "{share} % del tiempo total perdido en esta vuelta",
+    "Matches the best in every sector.": "Iguala el mejor tiempo de cada sector.",
+    "Two flying laps are needed for comparison.": "Se necesitan dos vueltas lanzadas para comparar.",
+    "Not a flying lap. Excluded from the comparison.": "Vuelta no lanzada. Se excluye de la comparación.",
+    "Select a lap in the table.": "Selecciona una vuelta en la tabla.",
+    " (baseline)": " (base)",
+    " (compared)": " (comparada)",
+    "Largest high-speed share difference": "Mayor diferencia en alta velocidad",
+    "No difference at this precision": "Sin diferencias a esta precisión",
+    "No wheel has data in both laps": "Ninguna rueda tiene datos en ambas vueltas",
+    "vs best L{n}": "vs mejor L{n}",
+    "vs previous L{n}": "vs anterior L{n}",
+    "2 laps · one interval": "2 vueltas · un intervalo",
+    "Choose a lap to compare its time with the fastest eligible lap. The previous lap is shown only when both laps are consecutive in the same session. A negative gap means faster.": "Elige una vuelta para comparar su tiempo con la mejor vuelta válida. La anterior solo se muestra si ambas son consecutivas en la misma sesión. Una diferencia negativa indica que has ido más rápido.",
+    "Grip and load": "Agarre y carga",
+    "Slip events": "Deslizamientos",
+    "Heat and load": "Temperatura y carga",
+    "Turn-in": "Entrada en curva",
+    "G-G · full lap": "G-G · vuelta completa",
+    "Pedal response": "Respuesta al pedal",
+    "Bias and lockup": "Reparto y bloqueos",
+    "Travel and damping": "Recorrido y amortiguación",
+    "Attitude and camber": "Inclinación y caída",
+    "Gear shifts": "Cambios de marcha",
+    "Corner exit": "Tracción en salida",
+    "All charts": "Todas",
+    "Whole lap": "Vuelta completa",
+    "Corner {n}": "Curva {n}",
+    "Previous corner": "Curva anterior",
+    "Next corner": "Curva siguiente",
+    "Manual zoom": "Zoom manual",
+    "Show or hide the time difference graph.": "Muestra u oculta la gráfica de diferencia de tiempo.",
+    "{name} (saved)": "{name} (guardada)",
+    "+ Add": "+ Añadir",
+    "Solo chart": "Solo gráfica",
+    "Actions": "Acciones",
+    "Assign to X": "Asignar a X",
+    "Assign to Y": "Asignar a Y",
+    "At cursor": "En el cursor",
+    "Available ({n})": "Disponibles ({n})",
+    "Δ time": "Δ tiempo",
+    "Cursor readings": "Lectura en el cursor",
+    "Group channels with matching units on one axis.": "Agrupa los canales con la misma unidad en un solo eje.",
+    "Move over a graph or use map playback. Each column shows the nearest sample at this distance or time. L1 is the reference. Choose a lap to compare without changing the curves. Values keep their units even on a 0–1 plot. A dash means there is no sample.": "Mueve el cursor sobre una gráfica o usa la reproducción del mapa. Cada columna indica el valor registrado en la muestra más cercana a esa distancia o tiempo. L1 es la referencia. Elige otra vuelta para compararla sin cambiar las curvas. Los valores conservan sus unidades incluso con la escala 0–1. Un guion indica que falta el dato.",
+    "Name, ID or unit…": "Nombre, ID o unidad…",
+    "No matching channels": "Sin coincidencias",
+    "Selected": "Marcados",
+    "Show or hide the time difference against L1.": "Muestra u oculta la diferencia de tiempo respecto a L1.",
+    "Unavailable in these laps": "No disponible en estas vueltas",
+    "Use the last cursor sample instead of the lap mean.": "Usa la última posición del cursor en lugar de la media de la vuelta.",
+    "The difference from the reference is in percentage points. For example, 62% against 64% gives −2 pp.": "La diferencia con la referencia se expresa en puntos porcentuales. Por ejemplo, un 62 % frente al 64 % supone −2 pp.",
+    "The signed difference is the selected lap minus the reference.": "La diferencia con signo se obtiene al restar a la vuelta elegida el valor de la referencia.",
+    "Recorded lap": "Vuelta grabada",
+    "Theoretical line": "Trazada teórica",
+    "Theoretical line unavailable for {track}.": "Trazada teórica no disponible para {track}.",
+    "Fit": "Ajustar",
+    "Show the entire track": "Ver el circuito completo",
+    "Solid lines are the selected laps. In lap colours, the highlighted lap sits on top. The white dashed line is a geometric estimate for the circuit. It does not account for the car or the driver. Time colours show the local change per 100 m. Use the wheel to zoom and double-click to fit the track.": "Las líneas continuas muestran las vueltas seleccionadas. Al usar los colores de vuelta, la vuelta elegida queda encima. La línea blanca discontinua es una estimación geométrica del circuito, independiente del coche y del piloto. Los colores de tiempo indican la variación local por cada 100 m. Usa la rueda para ampliar y haz doble clic para ver todo el circuito.",
+    "Select {n} visible": "Marcar {n} visibles",
+    "Clear selection": "Desmarcar",
+    "{n} selected": "{n} marcadas",
+    "Click a row to select one capture. Use the boxes or Space to add or remove captures.": "Pulsa una fila para elegir una captura. Usa las casillas o la barra espaciadora para añadir o quitar capturas.",
+    "Select 1 visible": "Marcar 1 visible",
+    "1 selected": "1 marcada",
+    "best sum − theoretical": "mejor suma − teórica",
+    "The difference between your best sector sum on one lap and the combination of the fastest sectors across laps. Zero means no time separates them at this precision.": "Diferencia entre la mejor suma de sectores de una vuelta y la combinación de los mejores parciales de todas las vueltas. Cero indica que no hay diferencia a esta precisión.",
+    "pp": "pp",
+    "Yes": "Sí",
+    "No": "No",
+    "Go to chart": "Ir a gráfica",
+    "Best sector sum": "Mejor suma",
+    "Sector sum": "Suma de sectores",
+    "equal distances": "tramos iguales",
+    "Sector times": "Tiempos por sector",
+    "The smallest sum of sectors from a single flying lap. Sector times use interpolated crossings, so the sum can differ from the recorded lap time.": "La menor suma de sectores de una misma vuelta lanzada. Los tiempos se interpolan en los límites de cada sector y su suma puede diferir del tiempo registrado de la vuelta.",
+    "Each difference is in seconds against the best in its column. Select a heading to sort. The last column adds the sectors of that lap, while the last row combines the fastest sectors across laps.": "Cada diferencia se expresa en segundos respecto al mejor tiempo de su columna. Pulsa una cabecera para ordenar. La última columna suma los sectores de cada vuelta y la última fila combina los mejores sectores de todas las vueltas.",
+    "Gap by sectors {gap} s": "Por sectores {gap} s",
+    "Change per lap": "Cambio por vuelta",
+    "Read lap": "Leer vuelta",
+    "All laps": "Todas las vueltas",
+    "Choose a lap to see its values beside each chart title. The vertical line marks the same lap on all charts.": "Elige una vuelta para ver sus valores junto al título de cada gráfica. La línea vertical señala la misma vuelta en todas las gráficas.",
+    "The dashed line is the best recorded lap. Hollow points are excluded from the average. Sector totals use interpolated crossing times and may differ slightly.": "La línea discontinua marca la mejor vuelta registrada. Los puntos sin relleno se excluyen de la media. La suma de los sectores usa tiempos de paso interpolados y puede diferir ligeramente.",
+    "Front left": "Delantera izquierda",
+    "Front right": "Delantera derecha",
+    "Rear left": "Trasera izquierda",
+    "Rear right": "Trasera derecha",
+    "Bars": "Barras",
+    "Outline": "Contorno",
+    "Showing the first two selected laps": "Se muestran las dos primeras vueltas seleccionadas",
+    "High speed": "Alta velocidad",
+    "Low speed": "Baja velocidad",
+    "Excluded at rest": "En reposo, fuera del histograma",
+    "Bars compare corners and straights on the same scale. Left means time gained, right means time lost.": "Las barras comparan curvas y rectas a la misma escala. A la izquierda se gana tiempo y a la derecha se pierde.",
     # --- Main window and menus ---------------------------------------------
     "Captures": "Capturas",
     "Channels": "Canales",
@@ -420,6 +541,15 @@ _ES: dict[str, str] = {
     "Workspace: {path}": "Espacio de trabajo: {path}",
     "&File": "&Archivo",
     "Open Workspace…": "Abrir espacio de trabajo…",
+    "Open folder…": "Abrir carpeta…",
+    "Lap folder": "Carpeta de vueltas",
+    "Find lap CSVs in this folder and its subfolders. New captures go here too.": (
+        "Busca vueltas CSV en esta carpeta y sus subcarpetas. Aquí se guardarán las nuevas capturas."
+    ),
+    "No laps match the filter.": "Ninguna vuelta coincide con el filtro.",
+    "No laps found. Open a folder with lap CSVs or start a capture.": (
+        "No se han encontrado vueltas. Abre una carpeta con archivos CSV de vueltas o inicia una captura."
+    ),
     "Clear Lap Cache": "Vaciar caché de vueltas",
     "Import RAF…": "Importar RAF…",
     (
@@ -543,8 +673,92 @@ _ES: dict[str, str] = {
     "Delete preset ‘{name}’?": "¿Eliminar el preajuste ‘{name}’?",
     "Channel": "Canal",
     "Units": "Unidades",
+    "Edit chart": "Editar gráfica",
+    "Remove chart": "Quitar gráfica",
+    "Move chart up": "Subir gráfica",
+    "Move chart down": "Bajar gráfica",
+    "Edit chart…": "Editar gráfica…",
+    "Use “+ Add” to place a chart on this tab.": "Usa «+ Añadir» para colocar una gráfica en esta pestaña.",
+    "View": "Vista",
+    "Save all tabs and charts in this view. The lap files stay separate.": "Guarda todas las pestañas y gráficas de esta vista. Las vueltas se guardan por separado.",
+    "Save this view under another name.": "Guarda esta vista con otro nombre.",
+    "Delete this saved view. Built-in views cannot be deleted.": "Elimina esta vista guardada. Las vistas de la aplicación están protegidas.",
+    "Enlarge the active chart. Press again to restore the tab.": "Amplía la gráfica activa. Vuelve a pulsar para recuperar la pestaña completa.",
+    "Zoom and pan all graphs on this tab together.": "Aplica el zoom y el desplazamiento a todas las gráficas de esta pestaña.",
+    "Show the whole lap on all graphs in this tab. Double-click a graph to reset its zoom.": "Vuelve a mostrar la vuelta entera en todas las gráficas de esta pestaña. Haz doble clic en una gráfica para restablecer su zoom.",
+    "Save an image of the active chart with the car, track, laps and lap times.": "Guarda una imagen de la gráfica activa con el coche, el circuito, las vueltas y sus tiempos.",
+    "Active chart…": "Gráfica activa…",
+    "Whole tab…": "Pestaña completa…",
+    "Save the active chart as a table with lap names, units and column details. Line graphs include each visible sample.": "Guarda la gráfica activa como tabla con vueltas, unidades y detalles de cada columna. Las gráficas de líneas incluyen cada muestra visible.",
+    "Active chart · all visible samples…": "Gráfica activa · muestras visibles…",
+    "Double-click a tab to rename it. Drag to reorder.": "Haz doble clic en una pestaña para cambiarle el nombre. Arrástrala para reordenarla.",
+    "Unsaved view": "Vista sin guardar",
+    "Delete view": "Eliminar vista",
+    "Export chart as PNG": "Exportar gráfica como PNG",
+    "Export tab as PNG": "Exportar pestaña como PNG",
+    "Export chart data as CSV": "Exportar datos de la gráfica como CSV",
+    "New tab": "Nueva pestaña",
+    "Tab name": "Nombre de la pestaña",
+    "Rename tab": "Renombrar pestaña",
+    "Rename tab…": "Renombrar pestaña…",
+    "Close tab": "Cerrar pestaña",
+    "Start with the six tabs or choose Blank view. Select a chart to change its channels on the right. The blue outline marks the active chart for export. Use + Add for another chart or tab. Save keeps all tabs and charts together so you can reuse them with other laps.": "Empieza con las seis pestañas o elige Vista en blanco. Selecciona una gráfica para cambiar sus canales a la derecha. El borde azul indica qué gráfica exportarás. Usa + Añadir para crear gráficas o pestañas. Guardar conserva toda la vista para reutilizarla con otras vueltas.",
+    "Save view": "Guardar vista",
+    "View name": "Nombre de la vista",
+    "Select a chart to export first.": "Selecciona primero la gráfica que quieres exportar.",
+    "This tab has nothing to export yet.": "Esta pestaña aún no contiene datos para exportar.",
+    "Load a lap and select channels before exporting.": "Carga una vuelta y selecciona canales antes de exportar.",
+    "Tab": "Pestaña",
+    "A view needs at least one tab.": "Una vista necesita al menos una pestaña.",
+    "This version cannot display charts of type ‘{kind}’.": "Esta versión no admite gráficas del tipo «{kind}».",
+    "Active chart · one row every {step} m…": "Gráfica activa · una fila cada {step} m…",
+    "Whole tab · one row every {step} m…": "Pestaña completa · una fila cada {step} m…",
+    "Save changes to ‘{n}’ before switching views?": "¿Guardar los cambios de «{n}» antes de cambiar de vista?",
+    "Saved view ‘{n}’.": "Vista «{n}» guardada.",
+    "Delete the saved view ‘{n}’? This cannot be undone.": "¿Eliminar la vista guardada «{n}»? Esta acción no se puede deshacer.",
+    "Deleted view ‘{n}’.": "Vista «{n}» eliminada.",
+    "Save changes to ‘{n}’ before closing?": "¿Guardar los cambios de «{n}» antes de salir?",
+    "Remove the tab ‘{n}’ from this view?": "¿Quitar la pestaña «{n}» de esta vista?",
+    "Could not update this chart ({error}).": "No se pudo actualizar la gráfica ({error}).",
+    "Could not open ‘{file}’ ({err}). The file is unchanged. Showing the standard view.": "No se pudo abrir «{file}» ({err}). El archivo sigue intacto. Se muestra la vista inicial.",
+    "Tab {n}": "Pestaña {n}",
+    "Choose up to {n} channels per chart.": "Elige hasta {n} canales por gráfica.",
+    "‘{n}’ is reserved for a built-in view. Choose another name.": "«{n}» es un nombre reservado. Elige otro nombre para la vista.",
+    "A view named ‘{n}’ already exists. Replace it?": "Ya existe una vista llamada «{n}». ¿Reemplazarla?",
+    "Could not delete the view ({err}).": "No se pudo eliminar la vista ({err}).",
+    "Tab 1": "Pestaña 1",
+    "Could not open the view ({err}).": "No se pudo abrir la vista ({err}).",
+    "Could not update chart ‘{title}’ ({error}).": "No se pudo actualizar la gráfica «{title}» ({error}).",
+    "Standard view": "Vista inicial",
+    "Blank view": "Vista en blanco",
+    "My charts": "Mis gráficas",
+    "Graph 1": "Gráfica 1",
+    "Pedals": "Pedales",
+    "Pedal rates": "Velocidad de los pedales",
+    "Overlap and coasting": "Solape y marcha por inercia",
+    "Braking with steering input": "Frenada con giro",
+    "Contact": "Contacto",
+    "Longitudinal slip": "Deslizamiento longitudinal",
+    "Slip angles": "Ángulos de deriva",
+    "Tyre power loss": "Potencia disipada por neumático",
+    "Tyre air temperature": "Temperatura del aire del neumático",
+    "Loads": "Cargas",
+    "Load distribution": "Reparto de carga",
+    "Axle compression": "Compresión por eje",
+    "Compression difference": "Compresión delantera − trasera",
+    "Front wheel angles": "Giro de las ruedas delanteras",
+    "Steering torque": "Par de dirección",
+    "Steering rate": "Velocidad de dirección",
+    "Steering reversals": "Correcciones de dirección",
+    "Forces": "Fuerzas",
+    "Longitudinal forces": "Fuerzas longitudinales",
+    "Lateral forces": "Fuerzas laterales",
+    "Drivetrain": "Transmisión",
+    "Wheel rotation": "Giro de las ruedas",
+    "Indicated and ground speed": "Velocímetro y velocidad sobre el suelo",
+    "Select X first, then Y in Channels.": "En Canales, marca primero el eje X y después el Y.",
+    "Tick channels in the side panel or use the pencil to choose them.": "Marca canales en el panel lateral o usa el lápiz para elegirlos.",
     # --- Telemetry tab: workbooks, worksheets and components ---------------
-    "Edit component": "Editar componente",
     "Title": "Título",
     "Graph": "Gráfica",
     "Bar": "Barras",
@@ -553,79 +767,35 @@ _ES: dict[str, str] = {
     "Normalize traces (0–1)": "Normalizar trazas (0–1)",
     "X channel": "Canal X",
     "Y channel": "Canal Y",
-    "Channels (max {n}):": "Canales (máx. {n}):",
     "{n} / {max} selected — over the limit.": "{n} / {max} seleccionados — por encima del límite.",
     "{n} / {max} selected.": "{n} / {max} seleccionados.",
     "An XY scatter needs one channel for each axis.": "Una dispersión XY necesita un canal para cada eje.",
     "Too many channels": "Demasiados canales",
-    "Pick at most {n} channels per component.": "Elige como máximo {n} canales por componente.",
     "lap mean": "media de la vuelta",
     "value at {where}": "valor en {where}",
     "The bars follow the cursor of the graphs: move it over a graph.": "Las barras siguen al cursor de las gráficas: muévelo sobre una gráfica.",
     "Overlaid": "Superpuestas",
     "Norm.": "Norm.",
-    "Remove component": "Quitar componente",
-    "Move component up": "Subir componente",
-    "Move component down": "Bajar componente",
-    "Edit component…": "Editar componente…",
-    "‘{kind}’ components cannot be shown by this version.": "Esta versión no puede mostrar componentes de tipo ‘{kind}’.",
-    "This component could not be updated: {error}": "No se pudo actualizar este componente: {error}",
     "(no channels)": "(sin canales)",
     "{first} (+{rest} more)": "{first} (+{rest} más)",
-    "This worksheet is empty. Add a component with “+ Graph”.": "Esta hoja está vacía. Añade un componente con «+ Gráfica».",
-    "Workbook:": "Libro de trabajo:",
-    "Templates": "Plantillas",
     "Save": "Guardar",
-    "Save the workbook to its file. A template is saved as a new workbook.": "Guarda el libro de trabajo en su archivo. Una plantilla se guarda como un libro nuevo.",
     "Save as…": "Guardar como…",
-    "Save a copy of the workbook under another name.": "Guarda una copia del libro de trabajo con otro nombre.",
-    "Delete this saved workbook. Templates cannot be deleted.": "Elimina este libro de trabajo guardado. Las plantillas no se pueden eliminar.",
     "X-axis: ": "Eje X: ",
     "Distance": "Distancia",
     "Time": "Tiempo",
-    "+ Worksheet": "+ Hoja",
-    "+ Graph": "+ Gráfica",
-    "+ Bar": "+ Barras",
     "No laps selected": "Ninguna vuelta seleccionada",
     "Link X": "Enlazar X",
-    "Zoom and pan every graph of the worksheet together.": "Aplica el zoom y el desplazamiento a todas las gráficas de la hoja a la vez.",
     "Reset zoom": "Restablecer zoom",
-    (
-        "Show the whole lap again on every graph of this worksheet. Double-clicking a "
-        "graph does it for that graph."
-    ): (
-        "Vuelve a mostrar la vuelta completa en todas las gráficas de esta hoja. Un doble "
-        "clic en una gráfica lo hace para esa gráfica."
-    ),
     "Export PNG…": "Exportar PNG…",
-    (
-        "Save a picture of the active component, with a heading that says what it shows: "
-        "car, track, laps and their times."
-    ): (
-        "Guarda una imagen del componente activo, con un encabezado que dice qué muestra: "
-        "coche, circuito, vueltas y sus tiempos."
-    ),
-    "Active component…": "Componente activo…",
-    "Whole worksheet…": "Hoja completa…",
+    "Export graph as PNG": "Exportar gráfica como PNG",
+    "Export graph data as CSV": "Exportar datos de la gráfica como CSV",
+    "No data to export in this view.": "No hay datos que exportar en esta vista.",
     "Export CSV…": "Exportar CSV…",
-    (
-        "Save the data the active component shows as a table that describes itself: laps, "
-        "units and the meaning of every column. For a graph, every sample of the visible range."
-    ): (
-        "Guarda los datos que muestra el componente activo en una tabla que se explica sola: "
-        "vueltas, unidades y significado de cada columna. En una gráfica, todas las muestras "
-        "del tramo visible."
-    ),
-    "Active component: every sample in view…": "Componente activo: todas las muestras a la vista…",
-    "Active component: one row every {step} m…": "Componente activo: una fila cada {step} m…",
-    "Whole worksheet: one row every {step} m…": "Hoja completa: una fila cada {step} m…",
-    "Export worksheet as PNG": "Exportar la hoja como PNG",
     "Export a table by distance as CSV": "Exportar una tabla por distancia como CSV",
-    "This worksheet has nothing to export yet.": "Esta hoja todavía no tiene nada que exportar.",
     "A table by distance needs the x-axis set to Distance.": (
         "Una tabla por distancia necesita el eje X en Distancia."
     ),
-    # --- the question pages (widgets/question_page.py, question_pages.py) ---
+    # --- the analysis pages (widgets/question_page.py, question_pages.py) ---
     "Reference: {lap}": "Referencia: {lap}",
     (
         "The lap the others are compared with. To fix one for this car and track, "
@@ -636,28 +806,26 @@ _ES: dict[str, str] = {
     ),
     # --- the summary page and its table of corners (widgets/corner_table.py) ---
     "Summary": "Resumen",
-    "Where do I gain and lose time, and why?": "¿Dónde gano y pierdo tiempo, y por qué?",
+    "Analysis": "Análisis",
+    "Included in averages": "Cuenta para las medias",
+    "Counts for the best sectors": "Cuenta para los mejores sectores",
     "Corner by corner": "Curva a curva",
-    (
-        "In brackets, the difference to the reference lap. The last column is the time "
-        "each corner cost (+) or gave (−): start with the largest."
-    ): (
-        "Entre paréntesis, la diferencia con la vuelta de referencia. La última columna es "
-        "el tiempo que costó (+) o dio (−) cada curva: empieza por la mayor."
+    "Distances are measured from the apex. Brackets compare with the reference lap.": (
+        "Distancias respecto al vértice. Entre paréntesis, la diferencia con la referencia."
     ),
-    (
-        "The shaded bands are the corners, numbered as on the map: compare how each lap "
-        "arrives, how low it goes and how it leaves."
-    ): (
-        "Las bandas sombreadas son las curvas, numeradas como en el mapa: compara cómo "
-        "llega cada vuelta, hasta dónde baja y cómo sale."
+    "The numbered bands match the corners on the map. Compare entry speed, the lowest speed and how much speed each lap carries out onto the straight.": (
+        "Las bandas numeradas coinciden con las curvas del mapa. Compara la velocidad de "
+        "entrada, la mínima y la que se mantiene al salir a la recta."
     ),
     "Throttle and brake": "Acelerador y freno",
-    "Where each pedal goes on and comes off around every corner.": (
-        "Dónde se pisa y se suelta cada pedal alrededor de cada curva."
+    "Read the two pedals together. The space between releasing the brake and picking up the throttle shows where the car rolls freely. Compare that stretch with the reference.": (
+        "Lee los dos pedales juntos. El tramo entre soltar el freno y volver a acelerar "
+        "muestra dónde el coche avanza por inercia. Compara su duración con la referencia."
     ),
-    "How much lock each corner takes, and whether it is corrected on the way.": (
-        "Cuánto volante pide cada curva y si se corrige por el camino."
+    "The trace shows the angle of the steered wheels. Changes of direction within the same corner can reveal corrections. Compare them with speed and pedal use.": (
+        "La línea indica el ángulo de las ruedas directrices. Los cambios de sentido dentro "
+        "de una misma curva pueden señalar correcciones. Contrástalos con la velocidad y "
+        "los pedales."
     ),
     "Corner": "Curva",
     "In [km/h]": "Entrada [km/h]",
@@ -665,51 +833,90 @@ _ES: dict[str, str] = {
     "Out [km/h]": "Salida [km/h]",
     "Brakes [m before]": "Frena [m antes]",
     "Full throttle [m after]": "A fondo [m después]",
-    "Where the brake pedal first went on for the corner: metres before its apex.": (
-        "Dónde se pisó por primera vez el freno para la curva: metros antes de su vértice."
+    "same metre": "igual",
+    "{n} m earlier": "{n} m antes",
+    "{n} m later": "{n} m después",
+    "About {title}": "Ayuda sobre {title}",
+    "Corner {n} · Brakes {brake} · Full throttle {throttle}": (
+        "Curva {n} · Frena {brake} · A fondo {throttle}"
     ),
-    "Where the throttle was floored again: metres after the apex (negative: before it).": (
-        "Dónde se volvió a pisar a fondo: metros después del vértice (negativo: antes)."
+    "The apex is where the bend is tightest. Both laps use the same point.": (
+        "El vértice es el punto donde más se cierra la curva. Es el mismo para las dos vueltas."
     ),
-    "Seconds in the corner with a wheel locked, spinning or sliding sideways.": (
-        "Segundos en la curva con una rueda bloqueada, patinando o deslizando de lado."
+    "Brakes measures metres before the apex at the first brake input above 2 %.": (
+        "Frena indica cuántos metros antes del vértice empezaste a frenar. Se cuenta desde que pisas el freno más del 2 %."
     ),
-    "Time the corner cost (+) or gave (−) against the reference lap.": (
-        "Tiempo que costó (+) o dio (−) la curva respecto a la vuelta de referencia."
+    "Full throttle measures metres after the apex when the throttle reaches 98 % from minimum speed onwards. A negative value means before the apex.": (
+        "A fondo indica cuántos metros después del vértice alcanzaste el 98 % de acelerador, "
+        "contando desde la velocidad mínima. Un valor negativo significa que lo hiciste antes del vértice."
+    ),
+    "Earlier or later in brackets compares your pedal position on the track with the reference lap. A dash means no point was detected. Speeds show the difference in km/h.": (
+        "«Antes» o «después» entre paréntesis compara el punto de la pista donde pisaste el pedal "
+        "con el de la vuelta de referencia. Un guion indica que no se detectó. En las velocidades se compara en km/h."
+    ),
+    "Past the limit lists seconds of locking, wheelspin and sliding by axle. The two axles can slide together. Reaching the grip limit alone does not count.": (
+        "Pasado el límite muestra los segundos de bloqueo, de patinaje y de deslizamiento lateral por eje. "
+        "Los dos ejes pueden deslizar a la vez. Llegar al límite de agarre por sí solo no cuenta."
+    ),
+    "Time is the duration of this section. Δ shows time lost (+) or gained (−) against the reference.": (
+        "Tiempo indica lo que tardaste en ese tramo. Δ muestra los segundos que perdiste (+) o ganaste (−) frente a la referencia."
+    ),
+    "At this distance, a positive value means time lost to the reference lap. A negative value means time gained.": (
+        "Tiempo acumulado hasta este punto frente a la referencia. Un valor positivo indica tiempo perdido y uno negativo, tiempo ganado."
     ),
     "Past the limit [s]": "Pasado el límite [s]",
     "Δ ref [s]": "Δ ref. [s]",
     "Straights": "Rectas",
     "lock {seconds}": "bloq. {seconds}",
     "spin {seconds}": "pat. {seconds}",
-    "slide {seconds}": "desl. {seconds}",
-    "Click a corner to see it on the graphs and on the map.": (
-        "Haz clic en una curva para verla en las gráficas y en el mapa."
+    "front slide {seconds}": "desl. del. {seconds}",
+    "rear slide {seconds}": "desl. tras. {seconds}",
+    "Click a corner or select it and press Enter or Space to see it on the graphs and map.": (
+        "Para ver una curva en las gráficas y en el mapa, haz clic en ella o selecciónala y pulsa Intro o la barra espaciadora."
     ),
     # --- the Observer tab and the page it serves (widgets/observer_tab.py) ---
     "Observer": "Observador",
-    (
-        "A page for somebody who follows the session beside you: the classification, the "
-        "cars on the track, the flags, the fastest lap and how you are doing. It opens in "
-        "the browser of a phone, a tablet or another computer, and only shows: it sends "
-        "nothing to LFS."
-    ): (
-        "Una página para quien sigue la sesión a tu lado: las posiciones, los coches en la "
-        "pista, las banderas, la vuelta rápida y cómo vas tú. Se abre en el navegador de un "
-        "móvil, una tableta u otro ordenador, y solo muestra: no envía nada a LFS."
+    "Follow the standings, map, flags and lap times in a browser. This page only displays data and sends nothing to LFS.": (
+        "Sigue la clasificación, el mapa, las banderas y los tiempos desde el navegador. La página es de solo lectura y no envía nada a LFS."
     ),
-    "Serve the observer page": "Servir la página del observador",
-    "Let other devices on my network open it": "Permitir que la abran otros dispositivos de mi red",
-    (
-        "Without this the page opens on this computer only. With it, any device connected "
-        "to the same network can open it; Windows may ask once for permission."
-    ): (
-        "Sin esto la página solo se abre en este ordenador. Con ello puede abrirla cualquier "
-        "dispositivo conectado a la misma red; Windows puede pedir permiso una vez."
+    "Browser access": "Acceso desde el navegador",
+    "The observed driver's position and the number of cars in the standings.": (
+        "Puesto del piloto observado y número de coches en la clasificación."
     ),
-    "Open it in the browser": "Abrirla en el navegador",
+    "The lap of the observed driver. The leader may be on a different lap.": (
+        "Vuelta del piloto observado. El líder puede ir en otra vuelta."
+    ),
+    "Last lap and gap to this driver's best lap in this session.": (
+        "Última vuelta del piloto y diferencia con su mejor vuelta de esta sesión."
+    ),
+    "Personal best and gap to the fastest lap of the session.": (
+        "Mejor vuelta del piloto y diferencia con la vuelta rápida de la sesión."
+    ),
+    "Personal best": "Mejor personal",
+    "{gap} s to PB": "{gap} s a su mejor",
+    "{gap} s to fastest": "{gap} s a la rápida",
+    "Enable observer page": "Activar página del observador",
+    "Allow access from my local network": "Permitir el acceso desde mi red local",
+    "Local network access lets any device on the same network open the page. Windows may ask for permission.": (
+        "Si permites el acceso, cualquier dispositivo de tu red podrá abrir la página. Windows puede pedir permiso."
+    ),
+    "Open in browser": "Abrir en el navegador",
+    "Copy address": "Copiar dirección",
+    "Copy addresses": "Copiar direcciones",
+    "No local network address found. The address above works on this computer.": (
+        "No se encontró una dirección de red local. La dirección que aparece arriba funciona en este equipo."
+    ),
+    "Inactive": "Inactiva",
+    "Enable the page to follow the session in a browser.": "Activa la página para seguir la sesión desde un navegador.",
+    "Start a capture to see live timing. You can use overlay-only mode.": (
+        "Inicia una captura para ver los tiempos en directo. También puedes usar el modo Solo overlay."
+    ),
+    "Data paused": "Datos en pausa",
+    "The browser is showing the last update. Waiting for fresh data.": (
+        "El navegador muestra la última actualización mientras se esperan datos nuevos."
+    ),
     "Available": "Disponible",
-    "Not served": "Sin servir",
+    "Not served": "Desactivado",
     "Not available: {error}": "No disponible: {error}",
     "It opens on this computer only.": "Solo se abre en este ordenador.",
     (
@@ -734,12 +941,18 @@ _ES: dict[str, str] = {
     "Fastest lap {time} · {who}": "Vuelta rápida {time} · {who}",
     "live": "en directo",
     "Waiting for the session…": "Esperando a la sesión…",
+    "Waiting for track or car positions…": "Esperando el trazado o la posición de los coches…",
     "No signal from the application": "Sin señal de la aplicación",
     "TRACK CLEAR": "PISTA LIBRE",
     "YELLOW FLAG": "BANDERA AMARILLA",
     "CHEQUERED FLAG": "BANDERA A CUADROS",
     "Ahead": "Delante",
     "Behind": "Detrás",
+    "Leader": "Líder",
+    "To leader {gap}": "Al líder {gap}",
+    "Session best": "Mejor de la sesión",
+    "To session best {gap}": "A la mejor {gap}",
+    "Finish ≈ {margin} laps": "Meta ≈ {margin} v",
     "{change} s a lap": "{change} s por vuelta",
     "Brake": "Freno",
     "S{n}": "S{n}",
@@ -769,140 +982,258 @@ _ES: dict[str, str] = {
     "understeer": "subviraje",
     "oversteer": "sobreviraje",
     "Handling balance": "Balance",
-    "Are the tyres working inside their grip?": "¿Trabajan los neumáticos dentro de su agarre?",
-    "Does the car understeer or oversteer, and where?": "¿El coche subvira o sobrevira, y dónde?",
-    "Do I brake late, hard and without locking?": "¿Freno tarde, fuerte y sin bloquear?",
-    "Does the suspension work inside its travel?": (
-        "¿Trabaja la suspensión dentro de su recorrido?"
+    "At the limit": "Al límite de agarre",
+    "Studio uses the LFS lap time when valid. Otherwise it measures the lap from the recording.": (
+        "Studio usa el tiempo de vuelta de LFS si es válido. Si falta o no es válido, lo "
+        "calcula a partir de la captura."
     ),
-    "Do I use the engine and the gearbox well?": "¿Aprovecho bien el motor y el cambio?",
-    "At the limit": "En el límite",
+    "Highest speed over the ground during the lap. Studio uses the speedometer if ground speed is unavailable.": (
+        "Velocidad máxima respecto al suelo durante la vuelta. Si falta ese dato, Studio usa "
+        "el velocímetro."
+    ),
+    "Percentage of lap time with the throttle at 98 % or more.": (
+        "Porcentaje del tiempo de vuelta con el acelerador al 98 % o más."
+    ),
+    "Percentage of lap time with the brake pedal pressed beyond 2 %.": (
+        "Porcentaje del tiempo de vuelta con el pedal de freno pisado más del 2 %."
+    ),
+    "Percentage of lap time with at least one tyre at its grip limit (SlipFraction ≥ 0.95). A tyre can reach this point without locking up or losing grip.": (
+        "Porcentaje del tiempo de vuelta con al menos un neumático en el límite de agarre "
+        "(SlipFraction ≥ 0,95). Puede llegar a ese punto sin bloquearse ni perder agarre."
+    ),
+    "Median difference in slip angle (front minus rear) from 0.5 g of lateral acceleration. At +0.5° or more the car understeers, at −0.5° or less it oversteers, and in between it is neutral.": (
+        "Mediana de la diferencia de deriva (delante menos detrás) a partir de 0,5 g "
+        "laterales. El coche subvira con +0,5° o más, sobrevira con −0,5° o menos y es neutro "
+        "entre ambos valores."
+    ),
+    "Seconds with at least one wheel turning too slowly for the car’s speed, from 25 km/h. Even a partial lock-up counts.": (
+        "Segundos en que alguna rueda gira demasiado despacio para la velocidad del coche, a "
+        "partir de 25 km/h. También cuenta el bloqueo parcial."
+    ),
+    "Seconds with at least one wheel spinning too fast for the car’s speed. If several wheels spin together, the time counts once.": (
+        "Segundos en que alguna rueda patina por girar demasiado rápido para la velocidad del "
+        "coche. Si patinan varias a la vez, el tiempo se cuenta una sola vez."
+    ),
+    "Seconds with at least one tyre sliding sideways past its grip limit while the car is travelling at 10.8 km/h or more.": (
+        "Segundos en que algún neumático supera su límite de agarre lateral y desliza con el "
+        "coche a 10,8 km/h o más."
+    ),
+    "The air temperature inside each tyre is averaged over the last two seconds of the lap. This shows the hottest tyre and its average.": (
+        "Se calcula la temperatura media del aire de cada neumático en los dos últimos "
+        "segundos de la vuelta. Se muestra el neumático con la media más alta y su "
+        "temperatura."
+    ),
+    "Seconds with at least one front tyre sliding sideways past its grip limit. If both slide together, the time counts once.": (
+        "Segundos con pérdida de agarre lateral en alguna rueda delantera. Si deslizan las dos "
+        "a la vez, el tiempo se cuenta una sola vez."
+    ),
+    "Seconds with at least one rear tyre sliding sideways past its grip limit. If both slide together, the time counts once.": (
+        "Segundos con pérdida de agarre lateral en alguna rueda trasera. Si deslizan las dos a "
+        "la vez, el tiempo se cuenta una sola vez."
+    ),
+    "Lateral acceleration in either direction, in g. The 99th percentile reduces the effect of isolated spikes.": (
+        "Aceleración lateral en g hacia cualquiera de los dos lados. Se usa el percentil 99 "
+        "para reducir el efecto de los picos aislados."
+    ),
+    "Percentage of lap time with at least 0.5 g of lateral acceleration in either direction.": (
+        "Porcentaje del tiempo de vuelta con una aceleración lateral de al menos 0,5 g hacia "
+        "cualquiera de los dos lados."
+    ),
+    "Longitudinal deceleration in g. The 99th percentile reduces the effect of isolated spikes.": (
+        "Deceleración longitudinal en g. Se usa el percentil 99 para reducir el efecto de los "
+        "picos aislados."
+    ),
+    "Each time the brake pedal goes above 2 %. Braking already in progress at the start of the lap counts once.": (
+        "Cada vez que el pedal de freno supera el 2 %. Si ya estás frenando al iniciar la "
+        "vuelta, esa frenada también cuenta."
+    ),
+    "Seconds with at least one front wheel locking up at 25 km/h or more. If both lock together, the time counts once.": (
+        "Segundos con bloqueo de alguna rueda delantera a partir de 25 km/h. Si se bloquean "
+        "las dos a la vez, el tiempo se cuenta una sola vez."
+    ),
+    "Seconds with at least one rear wheel locking up at 25 km/h or more. If both lock together, the time counts once.": (
+        "Segundos con bloqueo de alguna rueda trasera a partir de 25 km/h. Si se bloquean las "
+        "dos a la vez, el tiempo se cuenta una sola vez."
+    ),
+    "Median percentage of the total braking force delivered by the front tyres when the brake pedal is pressed beyond 30 %.": (
+        "Porcentaje de la fuerza total de frenada que aportan los neumáticos delanteros. Se "
+        "toma la mediana cuando el pedal supera el 30 %."
+    ),
+    "Suspension travel in mm at the front wheel that moved the most. The lowest and highest 0.5 % of readings are excluded.": (
+        "Recorrido de suspensión en mm de la rueda delantera que más se ha movido. Se descarta "
+        "el 0,5 % de las lecturas de cada extremo."
+    ),
+    "Suspension travel in mm at the rear wheel that moved the most. The lowest and highest 0.5 % of readings are excluded.": (
+        "Recorrido de suspensión en mm de la rueda trasera que más se ha movido. Se descarta "
+        "el 0,5 % de las lecturas de cada extremo."
+    ),
+    "Degrees of body roll per g of lateral acceleration. The median uses corners in both directions from 0.5 g.": (
+        "Grados de balanceo de la carrocería por cada g de aceleración lateral. Se toma la "
+        "mediana en curvas de ambos sentidos a partir de 0,5 g."
+    ),
+    "Highest engine speed recorded during the lap, in revolutions per minute.": (
+        "Régimen máximo del motor durante la vuelta, en revoluciones por minuto."
+    ),
+    "Percentage of lap time when both throttle and brake are at 2 % or less.": (
+        "Porcentaje del tiempo de vuelta con el acelerador y el freno al 2 % o menos."
+    ),
+    "Number of changes from one engaged gear to another. Passing through neutral adds no extra change.": (
+        "Número de cambios de una marcha a otra. Pasar por punto muerto entre ambas no añade "
+        "otro cambio."
+    ),
+    "Fuel level at the start of the lap minus the level at the end, as a percentage of the full tank.": (
+        "Nivel de combustible al inicio de la vuelta menos el del final, expresado como "
+        "porcentaje de la capacidad del depósito."
+    ),
     "Locked": "Bloqueo",
     "Wheelspin": "Patinaje",
     "Sliding": "Deslizamiento",
     "Hottest tyre": "Neumático más caliente",
-    "Grip used by each tyre": "Agarre que usa cada neumático",
-    "100 % is all the tyre has. Flat at 100 % it is past its limit: look below for how.": (
-        "El 100 % es todo lo que da el neumático. Si se queda plano en el 100 %, ha pasado su "
-        "límite: debajo se ve de qué manera."
+    "Tyre contact patch slip": "Zona de contacto en deslizamiento",
+    "LFS reports the share of the tyre contact patch that is sliding. A reading of 95% or more counts towards time at the grip limit. Check the three event charts to see whether a wheel also locked, spun or slid sideways.": (
+        "LFS indica qué porcentaje de la superficie de contacto del neumático desliza. A "
+        "partir del 95 % se suma tiempo al límite de agarre. Las tres gráficas siguientes "
+        "distinguen bloqueo, patinaje y deslizamiento lateral."
     ),
     "Locked under braking": "Bloqueo en frenada",
-    "Filled where the wheel turns slower than the road.": (
-        "Relleno donde la rueda gira más despacio que el asfalto."
+    "Each filled lane marks a wheel braking hard enough to turn too slowly for the car’s speed. Compare the first affected wheel with the brake pedal trace. Simultaneous events count once in the lap total.": (
+        "Cada franja rellena marca una rueda que gira demasiado despacio al frenar. Compara "
+        "la primera rueda afectada con la gráfica del freno. Cuando varias se bloquean a la "
+        "vez, ese tiempo se cuenta una sola vez."
     ),
-    "Filled where a driven wheel turns faster than the road.": (
-        "Relleno donde una rueda motriz gira más deprisa que el asfalto."
+    "A filled lane marks a wheel spinning too fast for the car’s speed. Check when it starts relative to throttle application and how long it lasts on corner exit.": (
+        "Una franja rellena indica que la rueda gira demasiado deprisa para la velocidad "
+        "del coche. Comprueba cuándo empieza respecto al acelerador y cuánto dura al salir "
+        "de la curva."
     ),
     "Sliding sideways": "Deslizamiento lateral",
-    "Filled where the tyre is past its limit in a corner.": (
-        "Relleno donde el neumático ha pasado su límite en curva."
+    "A filled lane marks excessive sideways slip. Compare the front and rear lanes at the same distance to see which axle starts sliding first.": (
+        "Una franja rellena indica deslizamiento lateral excesivo. Compara las franjas "
+        "delanteras y traseras a la misma distancia para localizar el eje que empieza a "
+        "deslizar primero."
     ),
     "Tyre temperature": "Temperatura de los neumáticos",
-    "The air inside each tyre: it follows the work the tyre does, slowly.": (
-        "El aire del interior de cada neumático: sigue, con retraso, el trabajo que hace."
+    "Air temperature inside the four tyres changes gradually. Compare the left and right tyres of each axle at the same point. The hottest tyre figure above averages the last two seconds.": (
+        "La temperatura del aire dentro de cada neumático cambia poco a poco. Compara ambos "
+        "lados de cada eje en el mismo punto. La cifra del neumático más caliente usa la "
+        "media de los dos últimos segundos."
     ),
     "Load on each tyre": "Carga sobre cada neumático",
-    "What presses each tyre on the road: more load, more grip, up to a point.": (
-        "Lo que aprieta cada neumático contra el asfalto: a más carga, más agarre, hasta "
-        "cierto punto."
+    "The four plots share a scale. Watch where load moves from the rear wheels to the front under braking, or between sides in a corner. Read it alongside the grip and slip traces.": (
+        "Las cuatro gráficas comparten escala. Observa cómo cambia la carga entre ejes al "
+        "frenar y entre lados al girar. Compárala con el uso del agarre y el deslizamiento."
     ),
     "Balance in corners": "Balance en curva",
     "Front sliding": "Desliza delante",
     "Rear sliding": "Desliza detrás",
     "Peak lateral": "Lateral máxima",
     "In corners": "En curva",
-    "Front against rear slip": "Deslizamiento delantero frente al trasero",
-    (
-        "Above zero the front tyres slip more than the rear ones (understeer); below, the "
-        "rear ones (oversteer)."
-    ): (
-        "Por encima de cero deslizan más los neumáticos delanteros que los traseros "
-        "(subviraje); por debajo, los traseros (sobreviraje)."
+    "Slip angle balance": "Deriva delantera − trasera",
+    "This is the front slip angle minus the rear. Positive values indicate more front slip and negative values more rear slip. The figure above uses the median in corners from 0.5 g.": (
+        "La gráfica resta el ángulo de deriva trasero al delantero. Por encima de cero "
+        "desliza más el eje delantero y por debajo, el trasero. El indicador superior usa "
+        "la mediana en curvas a partir de 0,5 g."
     ),
-    "Rotation: what the car does against what the steering asks": (
-        "Giro: lo que hace el coche frente a lo que pide la dirección"
+    "Measured and theoretical rotation": "Giro medido y teórico",
+    "Compare the measured and theoretical rates of rotation in the same turn. When both have the same sign, the line farther from zero represents faster rotation. The theoretical trace is an estimate based on steering and speed.": (
+        "Compara el giro medido y el teórico dentro de la misma curva. Si ambos tienen el "
+        "mismo signo, la línea más alejada de cero indica un giro más rápido. El giro "
+        "teórico se estima a partir de la dirección y la velocidad."
     ),
-    (
-        "Where the measured yaw rate falls short of the neutral one the car understeers; "
-        "where it exceeds it, it oversteers."
-    ): (
-        "Donde la guiñada medida se queda por debajo de la neutra, el coche subvira; donde "
-        "la supera, sobrevira."
-    ),
-    "The angle of the front wheels: more lock with no more rotation is understeer.": (
-        "El ángulo de las ruedas delanteras: más volante sin más giro del coche es subviraje."
+    "Compare wheel angle and rotation at the same speed. More steering with little extra rotation can indicate understeer. Confirm it against front and rear slip.": (
+        "Compara el ángulo de las ruedas y el giro a igual velocidad. Más dirección con "
+        "poco aumento de giro puede indicar subviraje. Compruébalo con la deriva de ambos "
+        "ejes."
     ),
     "Sideslip of the car": "Deriva del coche",
-    "The angle between where the car points and where it goes.": (
-        "El ángulo entre hacia dónde apunta el coche y hacia dónde va."
+    "This angle measures how far the direction of travel differs from the direction the car points. Compare its peaks with steering corrections and rear slip.": (
+        "Este ángulo mide la diferencia entre la orientación del coche y su dirección de "
+        "avance. Compara sus máximos con las correcciones de dirección y la deriva trasera."
     ),
-    (
-        "Each point is an instant: sideways, the cornering; up and down, traction and "
-        "braking. The edge of the cloud is the grip that was used."
-    ): (
-        "Cada punto es un instante: hacia los lados, el paso por curva; hacia arriba y hacia "
-        "abajo, la tracción y la frenada. El borde de la nube es el agarre que se ha usado."
+    "Each dot is one sample. Horizontal distance from the centre shows cornering. Vertical distance shows acceleration or braking. The outline shows the combinations reached on these laps.": (
+        "Cada punto es una muestra. La distancia horizontal al centro indica aceleración "
+        "lateral y la vertical, aceleración o frenada. El contorno muestra las "
+        "combinaciones alcanzadas en estas vueltas."
     ),
     "Peak braking": "Frenada máxima",
     "On the brakes": "Frenando",
     "Brake applications": "Frenadas",
     "Front locked": "Bloqueo delante",
     "Rear locked": "Bloqueo detrás",
-    "Front share of braking": "Frenada al tren delantero",
-    "Where each lap starts to slow down, and how low it goes.": (
-        "Dónde empieza a frenar cada vuelta y hasta qué velocidad baja."
+    "Front share of braking": "Frenada delantera",
+    "Compare the speed before braking and the minimum in the corner. Use the pedal trace to separate lifting off the throttle from applying the brakes.": (
+        "Compara la velocidad previa a la frenada y la mínima de la curva. La gráfica del "
+        "pedal ayuda a distinguir cuándo se levanta el acelerador y cuándo se pisa el "
+        "freno."
     ),
-    "A quick rise to the peak and a smooth release into the corner.": (
-        "Una subida rápida hasta el máximo y una suelta progresiva al entrar en la curva."
+    "Follow the first rise, peak and release. Compare the release with turn-in and check whether any wheel locks during the same interval.": (
+        "Localiza el inicio, el máximo y la liberación del pedal. Compara cuándo se suelta "
+        "con el inicio del giro y comprueba si alguna rueda se bloquea en ese tramo."
     ),
-    "Deceleration": "Deceleración",
-    "Below zero the car brakes: how hard, in g.": (
-        "Por debajo de cero el coche frena: con cuánta fuerza, en g."
+    "Longitudinal acceleration": "Aceleración longitudinal",
+    "Negative values mean slowing down and positive values mean speeding up. The peak braking tile shows the magnitude as a positive number. Compare the trace with the pedal to distinguish braking from lifting off.": (
+        "Los valores negativos indican que el coche pierde velocidad y los positivos que "
+        "la gana. El indicador de frenada máxima muestra la magnitud en positivo. Compara "
+        "la gráfica con el pedal para distinguir una frenada de una simple suelta de gas."
     ),
-    "Front share of the braking force": "Parte de la frenada que hace el tren delantero",
-    "What the front axle does of the braking, while braking.": (
-        "Lo que aporta el eje delantero a la frenada, mientras se frena."
+    "Front share of the braking force": "Fuerza de frenada delantera (%)",
+    "The measured front braking force is shown as a share of the total. Compare the straight part of braking with turn-in. The summary uses samples above 30% brake input.": (
+        "Porcentaje de la fuerza de frenada medida que corresponde al eje delantero. "
+        "Compara la fase en recta con el inicio del giro. El indicador superior usa "
+        "muestras con más del 30 % de pedal."
     ),
     "Brake power": "Potencia de frenada",
-    "The energy the brakes take out of the car each second.": (
-        "La energía que los frenos le quitan al coche cada segundo."
+    "Estimated energy dissipated per second under braking, in kW. Compare peaks at similar entry speeds and check how long each lasts.": (
+        "Energía que se estima que disipan los frenos por segundo, en kW. Compara los picos "
+        "a velocidades de entrada parecidas y observa cuánto dura cada uno."
     ),
     "Front travel used": "Recorrido usado delante",
     "Rear travel used": "Recorrido usado detrás",
     "Roll per g": "Balanceo por g",
     "Suspension travel": "Recorrido de la suspensión",
-    "How far each spring is compressed. A flat top is the bump stop.": (
-        "Cuánto se comprime cada muelle. Una cima plana es el tope."
+    "Compare each wheel’s compression through the same corner. Repeated flat peaks can indicate restricted travel. Check damper speed and tyre load before drawing conclusions.": (
+        "Compara la compresión de las cuatro ruedas al pasar por la misma curva. Los "
+        "máximos planos repetidos pueden indicar recorrido limitado. Contrástalos con la "
+        "velocidad del amortiguador y la carga del neumático."
     ),
     "Damper speed": "Velocidad del amortiguador",
-    "Above zero the suspension compresses, below it extends.": (
-        "Por encima de cero la suspensión se comprime; por debajo, se extiende."
+    "Positive values indicate compression and negative values rebound. A short spike at one wheel may coincide with a kerb. Compare with the travel trace at that distance.": (
+        "Los valores positivos indican compresión y los negativos, extensión. Un pico breve "
+        "en una rueda puede coincidir con un piano. Comprueba el recorrido en ese punto."
     ),
     "Roll and pitch of the body": "Balanceo y cabeceo de la carrocería",
-    "How much the body leans in the corners and dives under braking.": (
-        "Cuánto se inclina la carrocería en las curvas y cuánto se hunde al frenar."
+    "Roll describes side-to-side lean and pitch describes front-to-rear tilt. Compare roll with changes of direction and pitch with braking and acceleration.": (
+        "El balanceo describe la inclinación lateral y el cabeceo, la longitudinal. Compara "
+        "el balanceo con los cambios de dirección y el cabeceo con las frenadas y "
+        "aceleraciones."
     ),
     "Camber to the road": "Caída respecto al asfalto",
-    (
-        "The lean of each wheel against the tarmac. Look at it in the corners: a loaded "
-        "tyre works best nearly upright."
-    ): (
-        "La inclinación de cada rueda respecto al asfalto. Mírala en las curvas: un "
-        "neumático cargado trabaja mejor casi vertical."
+    "This is the angle of each wheel relative to the road as the car moves. Compare the outside wheels under similar load in left and right turns.": (
+        "Ángulo de cada rueda respecto a la pista con el coche en movimiento. Compara las "
+        "ruedas exteriores en curvas de ambos sentidos con una carga parecida."
     ),
     "Highest revs": "Régimen máximo",
     "At full throttle": "A fondo",
-    "On neither pedal": "Sin pisar ningún pedal",
+    "On neither pedal": "Sin usar pedales",
     "Gear changes": "Cambios de marcha",
     "Fuel used": "Combustible gastado",
-    "The result of everything below.": "El resultado de todo lo de abajo.",
-    "Revs": "Régimen",
-    "Where the engine is held, and how far it drops at each change.": (
-        "En qué régimen se mantiene el motor y cuánto cae en cada cambio."
+    "Read speed from the exit of a corner to the next braking point. Compare with throttle, revs and gear to see where the speed difference starts.": (
+        "Sigue la velocidad desde la salida de una curva hasta la siguiente frenada. "
+        "Compárala con el acelerador, las revoluciones y la marcha para localizar dónde "
+        "empieza la diferencia."
     ),
-    "Which gear in each corner and on each straight.": "Qué marcha en cada curva y en cada recta.",
-    "How early it opens out of the corner and how long it stays floored.": (
-        "Con qué antelación se abre gas a la salida de la curva y cuánto tiempo se va a fondo."
+    "Revs": "Régimen",
+    "Compare the revs before and after each shift. Check the gear trace to distinguish a shift from a lift or a change in wheelspin.": (
+        "Compara las revoluciones antes y después de cada cambio. La gráfica de marchas "
+        "ayuda a distinguir un cambio de una reducción de gas o una variación del patinaje."
+    ),
+    "Each step is a gear change. Zero is neutral and −1 is reverse. Compare the shift positions with speed and revs on both laps.": (
+        "Cada escalón es un cambio de marcha. El cero es punto muerto y −1 es marcha atrás. "
+        "Compara los cambios con la velocidad y las revoluciones en ambas vueltas."
+    ),
+    "Compare the first application and the point where you reach full throttle. Check wheelspin alongside the throttle trace on corner exit.": (
+        "Compara cuándo empiezas a acelerar y en qué punto llegas a fondo. Comprueba si hay "
+        "patinaje al abrir gas a la salida de la curva."
     ),
     # --- what an export says of itself (studio/export.py) ---
     "telemetry export": "exportación de telemetría",
@@ -1010,88 +1341,34 @@ _ES: dict[str, str] = {
     "above zero the lap is behind the reference lap, below zero ahead": (
         "por encima de cero la vuelta va por detrás de la de referencia; por debajo, por delante"
     ),
-    "Double-click a tab to rename the worksheet; drag it to reorder.": "Haz doble clic en una pestaña para renombrar la hoja; arrástrala para reordenarla.",
-    (
-        "The workbook ‘{file}’ could not be opened and was left untouched ({err}). The "
-        "Default template is shown instead."
-    ): (
-        "No se pudo abrir el libro de trabajo ‘{file}’ y se ha dejado intacto ({err}). En "
-        "su lugar se muestra la plantilla predeterminada."
-    ),
-    "Unsaved workbook": "Libro de trabajo sin guardar",
-    "Workbook ‘{n}’ has unsaved changes. Save before switching?": (
-        "El libro de trabajo ‘{n}’ tiene cambios sin guardar. ¿Guardarlos antes de cambiar "
-        "de libro?"
-    ),
     "{n} (copy)": "{n} (copia)",
-    "Save workbook": "Guardar libro de trabajo",
-    "Workbook name:": "Nombre del libro de trabajo:",
-    "‘{n}’ is the name of a built-in template. Choose another name.": "‘{n}’ es el nombre de una plantilla integrada. Elige otro nombre.",
-    "A workbook named ‘{n}’ already exists. Replace it?": "Ya existe un libro de trabajo llamado ‘{n}’. ¿Reemplazarlo?",
     "Failed to save: {err}": "No se pudo guardar: {err}",
-    "Saved workbook ‘{n}’.": "Libro de trabajo ‘{n}’ guardado.",
-    "Delete workbook": "Eliminar libro de trabajo",
-    "Delete the saved workbook ‘{n}’? This cannot be undone.": "¿Eliminar el libro de trabajo guardado ‘{n}’? Esta acción no se puede deshacer.",
-    "Could not delete the workbook: {err}": "No se pudo eliminar el libro de trabajo: {err}",
-    "Deleted workbook ‘{n}’.": "Libro de trabajo ‘{n}’ eliminado.",
-    "Workbook ‘{n}’ has unsaved changes. Save before exiting?": "El libro de trabajo ‘{n}’ tiene cambios sin guardar. ¿Guardarlos antes de salir?",
-    "Sheet 1": "Hoja 1",
-    "Component ‘{title}’ could not be updated: {error}": "No se pudo actualizar el componente ‘{title}’: {error}",
-    "[Template] {n}": "[Plantilla] {n}",
-    "Workbook": "Libro de trabajo",
-    "Failed to load workbook: {err}": "No se pudo cargar el libro de trabajo: {err}",
+    "Telemetry channels": "Canales de telemetría",
     "Export": "Exportar",
-    "Select a component to export first.": "Selecciona primero el componente que quieres exportar.",
-    "Export component as PNG": "Exportar componente como PNG",
     "PNG image (*.png)": "Imagen PNG (*.png)",
     "Exported ‘{title}’ to {path}.": "‘{title}’ exportado a {path}.",
     "Could not write {path}.": "No se pudo escribir {path}.",
-    "Nothing to export: load a lap and give the component channels first.": "Nada que exportar: carga antes una vuelta y asigna canales al componente.",
-    "Export component data as CSV": "Exportar datos del componente como CSV",
     "CSV file (*.csv)": "Archivo CSV (*.csv)",
-    "New worksheet": "Nueva hoja",
-    "Worksheet name:": "Nombre de la hoja:",
-    "Sheet {n}": "Hoja {n}",
-    "Rename worksheet": "Renombrar hoja",
-    "Rename worksheet…": "Renombrar hoja…",
-    "Close worksheet": "Cerrar hoja",
-    "Worksheet": "Hoja",
-    "A workbook needs at least one worksheet.": "Un libro de trabajo necesita al menos una hoja.",
-    "Remove worksheet ‘{n}’ from this workbook?": "¿Quitar la hoja ‘{n}’ de este libro de trabajo?",
-    "New {k}": "Nuevo componente ({k})",
     "New graph": "Nueva gráfica",
     "New bars": "Nuevas barras",
     "Loading {n} of {total} lap(s)…": "Cargando {n} de {total} vuelta(s)…",
     "Failed to load {name}: {error}": "No se pudo cargar {name}: {error}",
     "{n} lap(s)": "{n} vuelta(s)",
     "{n} of {total} lap(s) loaded": "{n} de {total} vuelta(s) cargadas",
-    "Driver Inputs": "Mandos del piloto",
     "Throttle + Brake": "Acelerador + freno",
     "Steering": "Dirección",
     "Speed": "Velocidad",
     "Clutch": "Embrague",
     "Tyres": "Neumáticos",
-    "Slip ratio (4 wheels)": "Deslizamiento longitudinal (4 ruedas)",
-    "Vertical load (4 wheels)": "Carga vertical (4 ruedas)",
-    "Tyre temperature (4 wheels)": "Temperatura de neumáticos (4 ruedas)",
-    "Tyre temp snapshot": "Temperatura de neumáticos (instantánea)",
     "Suspension": "Suspensión",
-    "Suspension travel (4 wheels)": "Recorrido de suspensión (4 ruedas)",
     "Damper velocity (4 wheels)": "Velocidad de amortiguador (4 ruedas)",
-    "Camber to the road (4 wheels)": "Caída respecto al asfalto (4 ruedas)",
     "Brakes": "Frenos",
     "Brake pedal": "Pedal de freno",
-    "Brake bias (real) + Pedal": "Reparto de frenada (real) + pedal",
-    "Wheel lock indicator (4 wheels)": "Indicador de bloqueo (4 ruedas)",
-    "Chassis / Aero": "Chasis / Aero",
-    "Long. + Lat. acceleration": "Aceleración long. + lat.",
-    "Yaw rate vs Steer": "Velocidad de guiñada frente a dirección",
     "G-G diagram": "Diagrama g-g",
     "Engine": "Motor",
     "RPM": "RPM",
     "Gear": "Marcha",
     "Throttle": "Acelerador",
-    "Default": "Predeterminada",
     "normalized 0–1": "normalizado 0–1",
     "(mixed)": "(varias unidades)",
     "Δt vs ref [s]": "Δt frente a ref. [s]",
@@ -1112,10 +1389,6 @@ _ES: dict[str, str] = {
     "Rebound": "Extensión",
     "Bump": "Compresión",
     "Mean ({unit})": "Media ({unit})",
-    "Low speed (%)": "Baja vel. (%)",
-    "High speed (%)": "Alta vel. (%)",
-    "Standing still: {pct:.1f} % of the samples (not in the histogram)": "Parado: {pct:.1f} % de las muestras (fuera del histograma)",
-    "Damper velocity {corner}": "Velocidad del amortiguador {corner}",
     "% of samples": "% de las muestras",
     "damper speed ({unit})": "velocidad del amortiguador ({unit})",
     "high rebound": "extensión alta",
@@ -1128,7 +1401,6 @@ _ES: dict[str, str] = {
     "B could not be loaded: {name} ({error})": "No se pudo cargar B: {name} ({error})",
     # --- Sectors tab -------------------------------------------------------
     "InSim splits": "Parciales de InSim",
-    "uniform ×{n}": "uniforme ×{n}",
     "{secs} sectors ({src})": "{secs} sectores ({src})",
     "Not counted for the best sectors (not flying laps): {laps}": "No cuentan para los mejores sectores (no son vueltas lanzadas): {laps}",
     "Not shown (no complete set of sector times): {laps}": "No se muestran (sin todos los tiempos de sector): {laps}",
@@ -1137,7 +1409,6 @@ _ES: dict[str, str] = {
     "Sectors unavailable (no usable distance/time data).": "Sectores no disponibles (sin datos utilizables de distancia/tiempo).",
     "sum of the best sectors": "suma de mejores sectores",
     "Time to find": "Tiempo por ganar",
-    "best lap − theoretical": "mejor vuelta − teórica",
     "Best S{n}": "Mejor S{n}",
     "Lap time": "Tiempo de vuelta",
     "{name}: not a flying lap, its sectors do not count for the best": "{name}: no es una vuelta lanzada, sus sectores no cuentan para los mejores",
@@ -1151,22 +1422,39 @@ _ES: dict[str, str] = {
     "Mean lap": "Vuelta media",
     "over {n} lap(s)": "de {n} vuelta(s)",
     "Theoretical best": "Mejor teórica",
+    # On-demand help for session figures and plots.
+    "Counts all loaded laps, including those left out of the averages.": "Cuenta todas las vueltas cargadas, incluidas las que quedan fuera de las medias.",
+    "Your fastest valid lap. The number after L identifies the lap.": "Es tu vuelta válida más rápida. El número que sigue a la L identifica esa vuelta.",
+    "Average time of your valid flying laps. It excludes standing starts, incomplete laps and laps into and out of the pits.": "Tiempo medio de tus vueltas lanzadas válidas. Excluye la salida desde parado, las vueltas incompletas y las de entrada y salida de boxes.",
+    "The standard deviation measures how much your lap times vary around the average. A smaller value means a steadier pace.": "La desviación típica mide cuánto varían tus tiempos respecto a la media. Cuanto menor es el valor, más regular es tu ritmo.",
+    "Adds up your fastest valid sectors, even if you set them on different laps.": "Suma los mejores tiempos válidos de cada sector, aunque los hayas marcado en vueltas distintas.",
+    "Estimates how your lap time changes each lap. Positive values mean you are getting slower and negative values mean you are getting faster.": "Estima cómo cambia tu tiempo por vuelta. Un valor positivo indica que vas perdiendo tiempo y uno negativo, que lo ganas.",
+    "Average percentage of a full tank used per valid lap. Laps with a refuelling stop are excluded.": "Es el porcentaje medio del depósito que gastas por vuelta válida. Las vueltas con repostaje quedan fuera de la media.",
+    "Estimates how many more laps you could drive at your average consumption, using the last fuel reading from a valid lap.": "Estima cuántas vueltas más puedes dar al consumo medio de la tanda. Parte de la última lectura de combustible de las vueltas válidas.",
+    "Highest speed recorded across all displayed laps. The number after L identifies the lap.": "Es la velocidad máxima de todas las vueltas mostradas. La L indica en qué vuelta la alcanzaste.",
+    "The strongest sideways acceleration recorded in either direction, in multiples of gravity.": "Es la mayor aceleración lateral registrada hacia la izquierda o la derecha, expresada en múltiplos de la gravedad.",
+    "The strongest acceleration or braking recorded, in multiples of gravity. Both directions count as positive.": "Es el pico más alto al acelerar o frenar, en múltiplos de la gravedad. Se muestra sin signo.",
+    "Fastest valid time in sector {n}. The number after L identifies the lap.": "Es el mejor tiempo válido del sector {n}. La L indica en qué vuelta lo marcaste.",
+    "Each point shows the percentage of fuel left in the tank at the end of that lap.": "Cada punto muestra qué porcentaje del depósito quedaba al terminar esa vuelta.",
+    "Each bar shows the percentage of a full tank used on that lap. Laps with a refuelling stop have no bar.": "Cada barra indica qué porcentaje del depósito gastaste en esa vuelta. Si repostaste, la barra queda en blanco.",
+    "Each line shows the last recorded air temperature inside one tyre on each lap.": "Cada línea muestra la temperatura del aire dentro de un neumático según la última lectura de cada vuelta.",
+    "Highest vertical force on each wheel per lap. A peak can coincide with a bump or a kerb strike.": "Muestra la carga vertical máxima que soportó cada rueda en cada vuelta. Un pico puede coincidir con un bache o un paso por un piano.",
+    "About 5% of each wheel’s readings exceed this level of grip use on a lap. The line at 1.0 marks the estimated limit.": "En cada vuelta, alrededor del 5 % de las muestras de cada rueda supera este nivel de uso del agarre. La línea en 1,0 marca el límite estimado.",
+    "Estimates each tyre’s grip reserve from the available friction, slip and temperature data. A score closer to 100 suggests more reserve.": "Combina los datos disponibles de fricción, deslizamiento y temperatura. Un valor cercano a 100 indica más margen de agarre estimado en esa rueda.",
+    "Shows how fast each damper moves during a lap. The root mean square (RMS) gives more weight to fast movements.": "Resume la velocidad de cada amortiguador durante la vuelta. La media cuadrática (RMS) da más peso a los movimientos rápidos.",
+    "Each bar compares a sector time with the fastest valid time for that sector. Outlines mark laps that cannot set a best time.": "Cada barra compara un parcial con el mejor tiempo válido de ese sector. El contorno marca las vueltas que no cuentan para los mejores tiempos.",
+    "Bars show the share of moving samples in rebound (left) and compression (right) at each damper speed. Low speeds fall between the dashed lines and high speeds outside them.": "Cada barra indica con qué frecuencia se mueve el amortiguador a esa velocidad en extensión (izquierda) o compresión (derecha). Las velocidades bajas quedan entre las líneas discontinuas y las altas, fuera.",
     "Consistency": "Regularidad",
     "standard deviation": "desviación típica",
-    "gap {gap}": "diferencia {gap}",
     "Pace trend": "Tendencia de ritmo",
-    "{slope} s/lap": "{slope} s/vuelta",
-    "slower each lap": "más lento cada vuelta",
-    "quicker each lap": "más rápido cada vuelta",
-    "steady pace": "ritmo estable",
-    "Fuel per lap": "Combustible por vuelta",
+    "Fuel per lap": "Consumo por vuelta",
     "{total:.2f} % used in all": "{total:.2f} % gastado en total",
-    "Fuel left": "Combustible restante",
+    "Fuel left": "Autonomía",
     "{laps:.1f} laps": "{laps:.1f} vueltas",
     "{pct:.1f} % in the tank": "{pct:.1f} % en el depósito",
     "Top speed": "Velocidad punta",
     "Peak lateral g": "Pico de g lateral",
-    "Peak longitudinal g": "Pico de g longitudinal",
+    "Peak longitudinal g": "Pico g longitudinal",
     "Not in the averages (standing start): {laps}": "Fuera de las medias (salida parada): {laps}",
     "Not in the averages (standing start, pit stop or incomplete lap): {laps}": "Fuera de las medias (salida parada, parada en boxes o vuelta incompleta): {laps}",
     "Pit stop in: {laps}": "Parada en boxes en: {laps}",
@@ -1179,7 +1467,7 @@ _ES: dict[str, str] = {
     "Friction use p95 (circle saturation)": "Uso de fricción p95 (saturación del círculo)",
     "Grip index (per wheel)": "Índice de agarre (por rueda)",
     "Damper work — RMS shaft speed": "Trabajo de amortiguadores — velocidad RMS del vástago",
-    "Stint build failed: {error}": "No se pudo calcular el stint: {error}",
+    "Stint build failed: {error}": "No se pudo calcular la tanda: {error}",
     "PIT": "BOXES",
     "remaining @ end": "restante al final",
     # --- Capture bar, capture settings and capture log ---------------------
@@ -1316,21 +1604,35 @@ _ES: dict[str, str] = {
     "■ Finished (code={code}) → {file}": "■ Finalizado (código={code}) → {file}",
     "Dampers": "Amortiguadores",
     "Sectors": "Sectores",
-    "Stint": "Stint",
+    "Stint": "Tanda",
     "Overlay": "Overlay",
     # --- Overlay tab -------------------------------------------------------
-    (
-        "Tick a module to show it over the game. Drag a module to move it and drag its "
-        "bottom-right corner to resize it. What is ticked and each module's place, size "
-        "and opacity are remembered."
-    ): (
-        "Marca un módulo para verlo sobre el juego. Arrastra un módulo para moverlo y su "
-        "esquina inferior derecha para cambiar su tamaño. Se recuerda qué módulos están "
-        "marcados y la posición, el tamaño y la opacidad de cada uno."
+    "Choose a name to preview and adjust a layer. Tick its box to show it over the game.": (
+        "Pulsa el nombre para ver y ajustar una capa. Marca su casilla para mostrarla en el juego."
+    ),
+    "Show {layer}": "Mostrar {layer}",
+    "Preview with sample data": "Vista previa con datos de ejemplo",
+    "Background opacity": "Opacidad del fondo",
+    "Original size": "Tamaño original",
+    "Display and VR": "Pantalla y RV",
+    "Lock-up": "Bloqueo",
+    "Lateral slide": "Deslizamiento",
+    "Drag a layer to move it. Drag its lower right corner to resize it. Changes are saved automatically.": (
+        "Arrastra una capa para moverla o tira de su esquina inferior derecha para cambiar el tamaño. Los cambios se guardan automáticamente."
     ),
     # Headings of the list of modules, names of the modules and what each shows.
     "Race": "Carrera",
     "Radar": "Radar",
+    "Track traffic": "Tráfico en pista",
+    "Two cars ahead, two behind. The closest are next to your row. Distances follow the track, including lapped cars.": (
+        "Dos coches delante y dos detrás. Los más cercanos quedan junto a tu fila. "
+        "Las distancias siguen el trazado e incluyen a los doblados."
+    ),
+    "Waiting for InSim": "Esperando a InSim",
+    "Track reference unavailable": "Sin referencia del trazado",
+    "Track position unavailable": "Sin posición en pista",
+    "Partial data": "Datos parciales",
+    "No other cars on track": "Sin otros coches en pista",
     "Speed delta": "Delta de velocidad",
     "RPM bar": "Barra de RPM",
     "Fuel %": "Combustible %",
@@ -1343,15 +1645,23 @@ _ES: dict[str, str] = {
     "Seconds and metres to the car ahead of you in the standings": "Segundos y metros hasta el coche que va delante de ti en la clasificación",
     "Seconds and metres to the car behind you in the standings": "Segundos y metros hasta el coche que va detrás de ti en la clasificación",
     "The gear, as one big digit": "La marcha, en un dígito grande",
-    "The revs, on a bar that ends at the red line set below": "Las revoluciones, en una barra que termina en la línea roja fijada abajo",
+    "Engine speed and shift warnings relative to your redline": "Revoluciones y avisos de cambio según la línea roja que elijas",
     "Speed in km/h": "Velocidad en km/h",
     "Fuel left in the tank": "Combustible que queda en el depósito",
     "Laps the fuel lasts and, in a race, the margin at the flag": "Vueltas para las que alcanza el combustible y, en carrera, el margen en meta",
-    "Grip each tyre has in hand, and how it went past its limit": "Agarre que le queda a cada neumático, y cómo ha pasado su límite",
+    "Remaining grip at each wheel. The side lights identify the type of slip.": (
+        "Agarre disponible en cada rueda. Los pilotos laterales indican el tipo de deslizamiento."
+    ),
     "Braking, acceleration and cornering, as a dot on a dial": "Frenada, aceleración y paso por curva, como un punto en una esfera",
-    "Blue flag and yellow flag": "Bandera azul y bandera amarilla",
-    "Limiter on or off, and your speed against the pit lane limit": "Limitador encendido o apagado, y tu velocidad frente al límite de la calle de boxes",
-    "The cars around yours seen from above, and a warning of a car alongside": "Los coches que rodean al tuyo vistos desde arriba, y un aviso si hay uno en paralelo",
+    "Only active flags appear. The layer hides when the last flag clears.": (
+        "Solo se muestran las banderas activas. La capa se oculta al retirarse la última."
+    ),
+    "Appears only in the pit lane, even with the limiter off. Shows speed, limit and difference.": (
+        "Solo aparece en la calle de boxes, incluso con el limitador apagado. Muestra velocidad, límite y diferencia."
+    ),
+    "360° view. A split yellow light means a car is close. A solid red bar means it is alongside.": (
+        "Vista de 360°. El piloto amarillo partido indica que hay un coche cerca. La barra roja indica que ya está en paralelo."
+    ),
     "Deselect all": "Desmarcar todos",
     "Hide every overlay module.": "Oculta todos los módulos del overlay.",
     (
@@ -1387,7 +1697,7 @@ _ES: dict[str, str] = {
         "ventana también cambia la disposición."
     ),
     "Session info": "Información de sesión",
-    "Borderless / windowed-fullscreen compat": "Compatibilidad con ventana sin bordes o a pantalla completa",
+    "Borderless window mode": "Modo de ventana sin bordes",
     (
         "Use regular top-most windows for overlay modules. Helps visibility when LFS runs "
         "in windowed or borderless (Full screen window) mode.\n"
@@ -1423,7 +1733,7 @@ _ES: dict[str, str] = {
         "sistema)."
     ),
     "Display compatibility": "Compatibilidad de pantalla",
-    "Mirror overlays to VR (SteamVR / OpenVR)": "Duplicar el overlay en VR (SteamVR / OpenVR)",
+    "Mirror in SteamVR": "Duplicar en SteamVR",
     (
         "Show the same overlay modules inside your VR headset via SteamVR. Requires "
         "SteamVR running and the optional 'openvr' Python package. Each module shows the "
@@ -1461,13 +1771,12 @@ _ES: dict[str, str] = {
     # --- Overlay modules (short texts: they are drawn in small windows) ----
     "NO DATA": "SIN DATOS",
     "FUEL": "COMBUSTIBLE",
-    "LAPS LEFT": "VUELTAS RESTANTES",
+    "RANGE (LAPS)": "AUTONOMÍA (v)",
+    "AT FINISH": "EN META",
     "SPEED": "VELOCIDAD",
     "SPEED DELTA": "DELTA DE VELOCIDAD",
     "AHEAD": "DELANTE",
     "BEHIND": "DETRÁS",
-    "BLUE": "AZUL",
-    "YELLOW": "AMARILLA",
     "PIT LIMITER": "LIMITADOR DE BOXES",
     "PIT LIMITER OFF": "LIMITADOR APAGADO",
     "LIMIT {speed}": "LÍMITE {speed}",
@@ -1487,11 +1796,7 @@ _ES: dict[str, str] = {
     "-- no classification yet --": "-- aún sin posiciones --",
     "GRIP": "AGARRE",
     # Lights of the grip panel: locked, wheelspin, sliding.
-    "LOCK": "BLOQUEA",
-    "SPIN": "PATINA",
-    "SLIDE": "DESLIZA",
     "no wheel telemetry": "sin telemetría de ruedas",
-    "low: {corner}": "menor: {corner}",
     # --- Track map panel ---------------------------------------------------
     "Colour by": "Color según",
     (
@@ -1542,8 +1847,6 @@ _ES: dict[str, str] = {
     "Track edges": "Bordes de la pista",
     "Corner numbers": "Números de las curvas",
     "Finish line and sectors": "Meta y sectores",
-    "Reference line": "Línea de referencia",
-    "AI line": "Línea de la IA",
     "Opacity of the aerial picture": "Opacidad de la imagen aérea",
     "Finish": "Meta",
     "The capture does not say which track it is.": "La captura no indica el circuito.",
@@ -1560,12 +1863,6 @@ _ES: dict[str, str] = {
     "the laps do not reach the finish line": "las vueltas no llegan a la línea de meta",
     "this lap has no lap position to place them with": (
         "esta vuelta no tiene posición en la vuelta con la que situarlos"
-    ),
-    "Reference line not drawn: the application has no table for {track}.": (
-        "Línea de referencia no dibujada: la aplicación no tiene tabla del circuito {track}."
-    ),
-    "AI line not drawn: the capture does not say which car it is.": (
-        "Línea de la IA no dibujada: la captura no indica el coche."
     ),
     "Opacity": "Opacidad",
     "Calibrate map…": "Calibrar mapa…",
@@ -1590,12 +1887,6 @@ _ES: dict[str, str] = {
     ),
     "Pause animation": "Pausar la animación",
     "Play animation along the lap": "Reproducir la animación a lo largo de la vuelta",
-    ("Cannot draw the AI line with an invalid track or car code."): (
-        "No se puede dibujar la trazada de la IA con un código de circuito o de coche no válido."
-    ),
-    "AI line not drawn: there is no {file} in {folder}.": "Línea de la IA no dibujada: no existe {file} en {folder}.",
-    "AI line not drawn: {error}": "Línea de la IA no dibujada: {error}",
-    "the files hold no path": "los archivos no contienen ningún trazado",
     "Track picture not shown: {file} could not be read.": "Imagen del circuito no mostrada: no se pudo leer {file}.",
     "Calibrate map": "Calibrar mapa",
     (
@@ -1662,8 +1953,8 @@ _ES: dict[str, str] = {
     "Predicted": "Estimada",
     "Δ vs best": "Δ con la mejor",
     "SPB": "SPB",
-    "Avg (stint)": "Media (stint)",
-    "stint": "stint",
+    "Avg (stint)": "Media (tanda)",
+    "stint": "tanda",
     "clean": "limpia",
     "total": "total",
     "Gap ahead": "Diferencia delante",

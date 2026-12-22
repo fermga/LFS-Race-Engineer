@@ -263,7 +263,13 @@ def test_choice_of_datum_is_kept_and_falls_back_while_it_cannot_be_drawn(scene):
         trace_color(0),
         trace_color(1),
     ]
-    assert dock._lap_combo.isHidden()
+    assert dock._lap_combo.isVisible()
+    dock._on_painted_lap_chosen(1)
+    assert dock._lines[two.source_path].zValue() > dock._lines[one.source_path].zValue()
+    assert (
+        dock._lines[one.source_path].opts["pen"].widthF()
+        > dock._lines[two.source_path].opts["pen"].widthF()
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -409,8 +415,8 @@ def test_legend_and_scale_bar_are_put_where_no_line_runs(scene, qapp):
     track, dock, bus, loader = scene
     # Wide enough for a corner to be free whatever font the legend is written in.
     dock.resize(1800, 700)
-    one = make_lap(track, "one.csv", speed_ms=40.0)
-    two = make_lap(track, "two.csv", speed_ms=36.0)
+    one = _with_car_data(make_lap(track, "one.csv", speed_ms=40.0))
+    two = _with_car_data(make_lap(track, "two.csv", speed_ms=36.0))
     deliver(bus, loader, [one, two])
     qapp.processEvents()
     view_box = dock._plot.getViewBox()
@@ -421,17 +427,19 @@ def test_legend_and_scale_bar_are_put_where_no_line_runs(scene, qapp):
         points = [view_box.mapFromView(QPointF(px, py)) for px, py in zip(x, y, strict=True)]
         return sum(spot.contains(point) for point in points)
 
-    for panel in (dock._legend, dock._scale_bar):
-        assert panel.isVisible() and crossed(panel) == 0
-        inside = QRectF(0.0, 0.0, view_box.width(), view_box.height())
-        assert inside.contains(QRectF(panel.pos(), panel.panel_size()))
-    assert dock._legend.pos() != dock._scale_bar.pos()
-    # Zoomed so that the ring runs through the corner the legend is in, it
-    # moves to one that is free.
-    before = QPointF(dock._legend.pos())
-    assert (before.x(), before.y()) == pytest.approx((8.0, 8.0))
+    panel = dock._scale_bar
+    assert panel.isVisible() and crossed(panel) == 0
+    inside = QRectF(0.0, 0.0, view_box.width(), view_box.height())
+    assert inside.contains(QRectF(panel.pos(), panel.panel_size()))
+    assert dock._legend.isVisible()
+    assert dock._legend.geometry().top() > dock._plot.geometry().bottom()
     wide = 200.0 * view_box.width() / view_box.height()
     view_box.setRange(xRange=(-75.0, -75.0 + wide), yRange=(-120.0, 80.0), padding=0)
     qapp.processEvents()
-    assert crossed(dock._legend) == 0
-    assert dock._legend.pos() != before
+    assert dock._legend.geometry().top() > dock._plot.geometry().bottom()
+    for mode in (PAINT_SPEED, PAINT_TYRES, PAINT_DELTA):
+        dock.resize(325, 360)
+        _choose(dock, mode)
+        qapp.processEvents()
+        assert dock._legend.isVisible()
+        assert dock._legend.geometry().top() > dock._plot.geometry().bottom()

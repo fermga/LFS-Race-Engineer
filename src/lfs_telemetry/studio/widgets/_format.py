@@ -389,4 +389,5 @@ def format_fuel_margin(margin: object, fallback: str = "") -> str:
     over = _as_float(margin)
     if over is None:
         return fallback
-    return _signed(over, 1)
+    # A small deficit must never become a positive zero beside a red warning.
+    return _signed(over, 2 if 0 < abs(over) < 0.1 else 1)

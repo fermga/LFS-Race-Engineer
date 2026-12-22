@@ -74,13 +74,14 @@ from ..theme import (
     CURSOR_COLOR,
     GRID_COLOR,
     MUTED_COLOR,
+    SECONDARY_TEXT_COLOR,
     TEXT_COLOR,
     WHEEL_COLORS,
     trace_color,
 )
 from .lap_arrays import LapArrayCache
-from .lap_legend import lap_display_name
-from .names import family_label, wheels_of
+from .lap_legend import lap_display_names
+from .names import family_label, wheel_of, wheels_of
 
 # Palette used for channels overlayed in the same row (overlay mode
 # only). Distinct from `trace_color`, which encodes lap index.
@@ -164,7 +165,10 @@ class _Row:
         for ax in ("left", "bottom"):
             axis = self.plot.getAxis(ax)
             axis.setPen(pg.mkPen(GRID_COLOR))
-            axis.setTextPen(pg.mkPen(MUTED_COLOR))
+            axis.setTextPen(pg.mkPen(SECONDARY_TEXT_COLOR))
+            # Display rules already scale every channel and label its unit.
+            # A second scale could put 600 on a seconds axis for 0.600 s.
+            axis.enableAutoSIPrefix(False)
         self.plot.getAxis("left").setWidth(_LEFT_AXIS_WIDTH)
         # Crosshair (one per row; visibility toggled by parent on hover).
         self.cursor = pg.InfiniteLine(
@@ -276,8 +280,16 @@ class MultiChannelChart(QWidget):
     # The user clicked on a row.
     clicked = Signal()
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        parent: QWidget | None = None,
+        *,
+        analysis: bool = False,
+        channel_headings: bool = False,
+    ) -> None:
         super().__init__(parent)
+        self._analysis = analysis
+        self._channel_headings = channel_headings
         self._cache = LapArrayCache()
         self._laps: list[LapTelemetry] = []
         # id(lap) -> a number unique to this stay of the lap in the
@@ -496,6 +508,44 @@ class MultiChannelChart(QWidget):
         for row in self._all_rows():
             row.cursor.hide()
 
+    def has_visible_samples(self) -> bool:
+        """Check the cached arrays for a PNG without building a CSV table."""
+        window = None if self._x_auto else self.x_range()
+        for row in self._rows.values():
+            for index, column in row.items:
+                x, y = self._cache.xy(self._laps[index], column, self._axis_kind)
+                keep = np.isfinite(y) & np.isfinite(x)
+                if window is not None:
+                    keep &= (x >= window[0]) & (x <= window[1])
+                if keep.any():
+                    return True
+        return False
+
+    def visible_delta_frame(self) -> pd.DataFrame:
+        """Return the original plotted comparisons within the visible distance interval."""
+        row = self._delta_row
+        if row is None:
+            return pd.DataFrame()
+        names = lap_display_names(self._laps)
+        series = [(names[index], item) for (index, _), item in row.items.items()]
+        if row.theo_best_item is not None:
+            series.append((tr("theoretical best (best sectors)"), row.theo_best_item))
+        window = None if self._x_auto else self.x_range()
+        frames = []
+        for name, item in series:
+            x, y = item.getOriginalDataset()
+            if x is None or y is None:
+                continue
+            keep = np.isfinite(x) & np.isfinite(y)
+            if window is not None:
+                keep &= (x >= window[0]) & (x <= window[1])
+            frames.append(
+                pd.DataFrame(
+                    {tr("Lap"): name, tr("Distance [m]"): x[keep], tr("Δt vs ref [s]"): y[keep]}
+                )
+            )
+        return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+
     def visible_frame(self) -> pd.DataFrame:
         """The data on screen as a table: one row per sample and lap.
 
@@ -510,12 +560,13 @@ class MultiChannelChart(QWidget):
         channels = list(dict.fromkeys(self._channels))
         window = None if self._x_auto else self.x_range()
         frames: list[pd.DataFrame] = []
+        names = lap_display_names(self._laps)
         for index, lap in enumerate(self._laps if channels else []):
             x = self._cache.x(lap, self._axis_kind)
             keep = np.ones(x.size, dtype=bool)
             if window is not None:
                 keep = (x >= window[0]) & (x <= window[1])
-            data: dict[str, object] = {"lap": lap_display_name(lap, index), x_name: x[keep]}
+            data: dict[str, object] = {"lap": names[index], x_name: x[keep]}
             for col in channels:
                 try:
                     data[col] = self._cache.y(lap, col)[keep]
@@ -621,6 +672,14 @@ class MultiChannelChart(QWidget):
         normalized = self._normalize
         units = "" if normalized and len(row.channels) > 1 else row.units
         tail = f" [{units}]" if units else ""
+        if self._channel_headings:
+            # A specialist channel name can be much longer than the row is tall.
+            return "0–1" if normalized else units
+        if self._analysis and len(row.channels) == 1 and not normalized:
+            # The section heading already names the channel. A short label
+            # also fits the four smaller plots in a wheel grid.
+            wheel = wheel_of(row.channels[0])
+            return f"{wheel}{tail}" if wheel else units
         if len(row.channels) == 1:
             name = channel_label(row.channels[0])
         else:
@@ -669,12 +728,13 @@ class MultiChannelChart(QWidget):
             if row is None:
                 row = self._new_row(key, channels, units, kind)
                 self._rows[key] = row
-                row.plot.setToolTip(
-                    channel_info(channels[0]).tooltip_html(
-                        translate=tr,
-                        language=current_language(),
+                if not self._analysis and not self._channel_headings:
+                    row.plot.setToolTip(
+                        channel_info(channels[0]).tooltip_html(
+                            translate=tr,
+                            language=current_language(),
+                        )
                     )
-                )
                 if kind == FLAG:
                     # A lane is on or off: no scale to read.
                     row.plot.getAxis("left").setTicks([[]])
@@ -713,7 +773,8 @@ class MultiChannelChart(QWidget):
         want = self.has_delta()
         if want and self._delta_row is None:
             row = self._new_row(_DELTA_KEY, [_DELTA_KEY], "s")
-            row.plot.getAxis("left").setLabel(tr("Δt vs ref [s]"), color=TEXT_COLOR)
+            label = "Δ [s]" if self._analysis else tr("Δt vs ref [s]")
+            row.plot.getAxis("left").setLabel(label, color=TEXT_COLOR)
             # Zero baseline for reference: one line for the row's life.
             row.zero_line = pg.InfiniteLine(
                 angle=0,
@@ -1012,6 +1073,8 @@ class MultiChannelChart(QWidget):
                 row.set_height(round(height) + _LEGEND_LINE_HEIGHT, fixed=True)
             elif len(row.channels) > 1:
                 row.set_legend([(labels[col], names[col]) for col in row.channels if col in labels])
+            elif self._channel_headings and len(self._channels) > 1:
+                row.set_legend([(channel_label(row.channels[0]), TEXT_COLOR)])
             else:
                 row.set_legend([])
             self._apply_y_range(row, lanes)
@@ -1045,6 +1108,14 @@ class MultiChannelChart(QWidget):
                         dynamicRangeLimit=None,
                     )
                     row.add_item(item_key, item)
+                if self._analysis:
+                    # Restrict the shading to a single comparison. Several
+                    # overlapping fills would obscure the other laps.
+                    fill = pg.mkColor(trace_color(lap_idx))
+                    fill.setAlpha(25)
+                    shade = len(self._laps) == 2
+                    item.setFillLevel(0.0 if shade else None)
+                    item.setFillBrush(pg.mkBrush(fill) if shade else None)
                 item.setData(d, dt)
         for item_key in [k for k in row.items if k not in wanted]:
             row.remove_item(item_key)
@@ -1053,13 +1124,25 @@ class MultiChannelChart(QWidget):
             row.theo_best_item = None
         self._rebuild_theo_best_trace()
         # Which line is which lap, and what the dashed one is.
-        entries = [
-            (lap_display_name(self._laps[lap_idx], lap_idx), trace_color(lap_idx))
-            for lap_idx, _key in wanted
-        ]
+        names = lap_display_names(self._laps)
+        entries = [(names[lap_idx], trace_color(lap_idx)) for lap_idx, _key in wanted]
         if row.theo_best_item is not None:
             entries.append((tr("theoretical best (best sectors)"), _THEO_BEST_COLOR))
-        row.set_legend(entries)
+        # A standalone delta strip in Analysis has the lap key just above it.
+        row.set_legend([] if self._analysis and row.theo_best_item is None else entries)
+
+    def delta_at(self, lap_index: int, distance_m: float) -> float | None:
+        """Read the plotted comparison at a distance, without rebuilding it."""
+        if self._delta_row is None or not math.isfinite(distance_m):
+            return None
+        item = self._delta_row.items.get((lap_index, _DELTA_KEY))
+        if item is None:
+            return None
+        xs, ys = item.xData, item.yData
+        if xs is None or ys is None or not len(xs) or not xs[0] <= distance_m <= xs[-1]:
+            return None
+        value = float(np.interp(distance_m, xs, ys))
+        return value if math.isfinite(value) else None
 
     def _split_distances(self) -> list[float]:
         """Sorted split distances (m) from the reference lap, if any."""
@@ -1163,7 +1246,7 @@ class MultiChannelChart(QWidget):
                         pg.InfiniteLine(pos=(lo + hi) / 2.0, angle=90, pen=pg.mkPen(None)),
                         text=label,
                         position=0.94,
-                        color=MUTED_COLOR,
+                        color=SECONDARY_TEXT_COLOR,
                     )
                     line = text.line
                     line.setZValue(-9)

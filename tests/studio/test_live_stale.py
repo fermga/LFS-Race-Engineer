@@ -341,7 +341,10 @@ def test_every_module_has_a_visible_no_data_state(qapp, clock, module_id):
         source.feed(real_snapshot())
         assert not win.is_stale
         assert _on_screen(win) != no_data_yet, "live data do not look like no data"
-        assert _alpha_of_card(win) == card
+        if module_id == "flags":
+            assert _alpha_of_card(win) == 0  # no active flags on this lap
+        else:
+            assert _alpha_of_card(win) == card
 
         go_stale(source, clock)
         assert win.is_stale
@@ -409,7 +412,7 @@ def test_modules_show_dashes_once_the_data_are_stale(qapp, clock):
         nobody = ((0, 0.0), (0, 0.0))
         assert windows["radar"]._build_view() == ((), False, False, None, None, nobody)
         assert windows["gmeter"]._build_view() is None
-        assert windows["grip"]._build_view() == (None, fmt.NO_VALUE)
+        assert windows["grip"]._build_view() == ()
         assert windows["delta"]._build_view() == (fmt.NO_VALUE, None, 0.0, False)
     finally:
         dispose(*windows.values())
@@ -422,12 +425,12 @@ def test_grip_panel_forgets_its_history_when_the_data_stop(qapp, clock):
         sliding = [dict(TYRE_ROWS["understeer"], corner=c) for c in ("RL", "RR", "FL", "FR")]
         for _ in range(10):
             source.feed(real_snapshot(tyres=sliding, view_speed_kmh=82.0))
-        assert all(w[1] < 60 for w in win._build_view()[0])
+        assert all(w[1] < 60 for w in win._build_view())
 
         go_stale(source, clock)
         source.feed(real_snapshot())  # the car is back, rolling gently
         # What its tyres say now, at once: nothing of the slide is left.
-        assert [w[1] for w in win._build_view()[0]] == [90, 90, 99, 97]
+        assert [w[1] for w in win._build_view()] == [90, 90, 99, 97]
     finally:
         dispose(win)
 

@@ -7,16 +7,25 @@ from typing import Any
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (
     QColor,
+    QFont,
     QPainter,
     QPen,
     QPolygonF,
 )
 
 from ...i18n import tr
-from ...theme import OVERLAY_BAD, OVERLAY_GOOD, OVERLAY_INK, OVERLAY_TEXT
+from ...theme import (
+    OVERLAY_BAD,
+    OVERLAY_CAPTION,
+    OVERLAY_GOOD,
+    OVERLAY_INK,
+    OVERLAY_LINE,
+    OVERLAY_TEXT,
+)
 from .._format import MINUS, delta_gain, format_delta_ms, format_speed_delta_kmh
 from ..live_data_source import LiveDataSource
 from ._base import (
+    CAPTION_PT,
     _LiveModuleWindow,
 )
 
@@ -50,7 +59,7 @@ class _CenteredBarWindow(_LiveModuleWindow):
     GAIN_SIGN = 1
     #: Unit written beside the value, and the widest text the value takes.
     UNIT = ""
-    TEMPLATE = "+8.88"
+    TEMPLATE = "+8.8"
     # 10 Hz source → alpha 0.25 ≈ 400 ms time constant.
     _DELTA_ALPHA = 0.25
 
@@ -92,9 +101,13 @@ class _CenteredBarWindow(_LiveModuleWindow):
         """Is the value, as it is read, a gain? ``None`` when it reads as zero."""
         raise NotImplementedError
 
+    def _display_scale(self) -> float:
+        """One side of the scale in the unit of the readout."""
+        return self._full_scale
+
     def _scale_end(self) -> str:
-        """The full scale of the bar, as written at its ends (without sign)."""
-        return f"{self._full_scale:g}"
+        """The full scale as written at either end of the bar, without a sign."""
+        return f"{self._display_scale():g}"
 
     def _build_view(self) -> _BarView:
         delta = self._delta_smoothed
@@ -137,29 +150,46 @@ class _CenteredBarWindow(_LiveModuleWindow):
             p.drawRoundedRect(fill, radius, radius)
             if over:
                 self._paint_arrowhead(p, bar, to_the_right=frac > 0)
+        self._paint_scale(p, bar, frac)
         # The centre of the scale: no difference.
         reach = self._px(3.0)
-        p.setPen(QPen(OVERLAY_TEXT, max(2.0, self._px(2.0))))
-        p.drawLine(QPointF(cx, bar.top() - reach), QPointF(cx, bar.bottom() + reach))
+        top, bottom = QPointF(cx, bar.top() - reach), QPointF(cx, bar.bottom() + reach)
+        # A translucent edge keeps the marker clear on bright fills without
+        # hiding the narrow strip of colour of a very small difference.
+        edge = QColor(OVERLAY_INK)
+        edge.setAlphaF(0.5)
+        p.setPen(QPen(edge, max(2.5, self._px(4))))
+        p.drawLine(top, bottom)
+        p.setPen(QPen(OVERLAY_TEXT, max(1.5, self._px(2))))
+        p.drawLine(top, bottom)
+
+    def _paint_scale(self, p: QPainter, bar: QRectF, frac: float) -> None:
+        """Show the halfway values and quarter ticks on both sides of zero."""
+        half_w = bar.width() / 2
+        centre = bar.center().x()
+        halfway = f"{self._display_scale() / 2:g}"
+        font = self._font(CAPTION_PT - 1, QFont.Weight.DemiBold)
+        for side, sign in ((-1, MINUS), (1, "+")):
+            x = centre + side * half_w / 2
+            mark = QRectF(x - half_w / 4, bar.top() - self._px(15), half_w / 2, self._px(14))
+            self._draw_text(
+                p, mark, int(Qt.AlignmentFlag.AlignCenter), sign + halfway, font, OVERLAY_CAPTION
+            )
+            for step in (0.25, 0.5, 0.75):
+                x = centre + side * half_w * step
+                tick = self._px(7 if step == 0.5 else 4)
+                ink = OVERLAY_INK if side * frac >= step else OVERLAY_LINE
+                p.setPen(QPen(ink, max(1.0, self._px(1))))
+                p.drawLine(QPointF(x, bar.top()), QPointF(x, bar.top() + tick))
 
     def _paint_arrowhead(self, p: QPainter, bar: QRectF, *, to_the_right: bool) -> None:
         """The value goes on beyond this end of the bar."""
-        size = bar.height() * 0.32
+        size = bar.height() * 0.34
+        width = bar.height() * 0.55
         cy = bar.center().y()
-        if to_the_right:
-            tip = bar.right() - size * 0.6
-            points = [
-                QPointF(tip, cy),
-                QPointF(tip - size, cy - size),
-                QPointF(tip - size, cy + size),
-            ]
-        else:
-            tip = bar.left() + size * 0.6
-            points = [
-                QPointF(tip, cy),
-                QPointF(tip + size, cy - size),
-                QPointF(tip + size, cy + size),
-            ]
+        tip = bar.right() - size * 0.6 if to_the_right else bar.left() + size * 0.6
+        base = tip - width if to_the_right else tip + width
+        points = [QPointF(tip, cy), QPointF(base, cy - size), QPointF(base, cy + size)]
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(OVERLAY_INK)
         p.drawPolygon(QPolygonF(points))
@@ -176,7 +206,7 @@ class DeltaBarWindow(_CenteredBarWindow):
     KEY = "delta_vs_best_ms"
     GAIN_SIGN = -1
     UNIT = "s"
-    TEMPLATE = "+8.88"
+    TEMPLATE = "+8.8"
 
     def __init__(
         self,
@@ -206,8 +236,8 @@ class DeltaBarWindow(_CenteredBarWindow):
     def _gain(self, value: float) -> bool | None:
         return delta_gain(value)
 
-    def _scale_end(self) -> str:
-        return f"{self._full_scale / 1000.0:g}"
+    def _display_scale(self) -> float:
+        return self._full_scale / 1000.0
 
 
 class SpeedDeltaBarWindow(_CenteredBarWindow):

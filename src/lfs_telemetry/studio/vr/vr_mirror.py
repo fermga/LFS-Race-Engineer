@@ -93,6 +93,7 @@ _DEFAULT_POSES: dict[str, OverlayPose] = {
     "pit_limiter": OverlayPose(x=0.00, y=0.10, z=-1.5, width_m=0.20),
     "gmeter": OverlayPose(x=-0.40, y=-0.40, z=-1.5, width_m=0.25),
     "radar": OverlayPose(x=0.40, y=-0.40, z=-1.5, width_m=0.25),
+    "track_traffic": OverlayPose(x=-0.55, y=0.31, z=-1.5, width_m=0.30),
 }
 
 

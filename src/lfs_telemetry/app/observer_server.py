@@ -1,6 +1,6 @@
 """A small web server that shows the session to somebody who watches.
 
-It serves one page (:mod:`.observer_page`) and three JSON documents to
+It serves one page (:mod:`.observer_page`), its bundled display font and three JSON documents to
 the browser that opened it: the picture of the moment (``state.json``,
 what :func:`lfs_telemetry.telemetry.observer_feed.observer_state` returns),
 the outline of the track (``track.json``) and the texts of the page
@@ -9,7 +9,7 @@ the outline of the track (``track.json``) and the texts of the page
 :meth:`~ObserverServer.set_strings`; the server only gives them out.
 
 What it is not: it reads nothing from the request but its path, answers
-only ``GET`` and ``HEAD``, serves no file from the disk and sends nothing
+only ``GET`` and ``HEAD``, never resolves a user path on disk and sends nothing
 to LFS. By default it listens on this computer alone (127.0.0.1); it
 listens to the local network only when asked to (``lan=True``), which is
 what lets a phone or another computer open the page.
@@ -25,10 +25,12 @@ import logging
 import socket
 import sys
 import threading
+from functools import cache
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
+from ..app_paths import data_dir
 from ..telemetry.observer_feed import observer_state
 from .observer_page import PAGE
 
@@ -40,6 +42,16 @@ _JSON = "application/json; charset=utf-8"
 _HTML = "text/html; charset=utf-8"
 #: Seconds a browser may take to send its request before it is dropped.
 REQUEST_TIMEOUT_S = 10.0
+
+
+@cache
+def _display_font() -> bytes | None:
+    """Fixed package resource. The browser has a system font fallback."""
+    try:
+        return (data_dir() / "fonts" / "Oxanium.ttf").read_bytes()
+    except OSError:
+        _LOG.warning("Observer display font is unavailable")
+        return None
 
 
 class _Server(ThreadingHTTPServer):
@@ -108,6 +120,9 @@ class ObserverServer:
     def _get(self, path: str) -> tuple[bytes, str] | None:
         if path in ("/", "/index.html"):
             return PAGE.encode("utf-8"), _HTML
+        if path == "/Oxanium.ttf":
+            font = _display_font()
+            return (font, "font/ttf") if font else None
         with self._lock:
             body = self._documents.get(path)
         return (body, _JSON) if body is not None else None

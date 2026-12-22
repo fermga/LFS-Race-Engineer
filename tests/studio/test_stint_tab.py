@@ -14,6 +14,7 @@ and the damper-work chart reads the derived channel.
 from __future__ import annotations
 
 import sys
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -40,6 +41,7 @@ from lfs_telemetry.studio.widgets._format import EMDASH
 from lfs_telemetry.studio.widgets.sectors_tab import sector_table
 from lfs_telemetry.studio.widgets.stint_tab import (
     StintTab,
+    _comparable_times,
     damper_rms_mps,
     lap_time_ticks,
     stint_notes_html,
@@ -126,11 +128,8 @@ def test_the_tiles_give_pace_and_theoretical_best(studio, three_laps):
     # 60.0, 60.5 and 59.5: a standard deviation of 0.408 s.
     assert _tile(tab, "consistency") == ("±0.408 s", tr("standard deviation"))
     # Best sectors 19.0 + 19.5 + 20.0, one second under the best lap.
-    assert _tile(tab, "theoretical") == ("58.500", tr("gap {gap}").format(gap="+1.000"))
-    assert _tile(tab, "pace") == (
-        tr("{slope} s/lap").format(slope="-0.250"),
-        tr("quicker each lap"),
-    )
+    assert _tile(tab, "theoretical") == ("58.500", tr("Gap by sectors {gap} s").format(gap="1.000"))
+    assert _tile(tab, "pace") == ("-0.250 s", tr("Change per lap"))
     # 60 m/s in the quickest sector of the three laps.
     value, note = _tile(tab, "top_speed")
     assert value.endswith(" km/h") and float(value.split()[0]) == pytest.approx(189.5, abs=0.1)
@@ -246,7 +245,7 @@ def test_the_theoretical_best_is_the_one_of_the_sectors_tab(studio):
     table = sector_table(laps)
     assert table is not None and table.from_insim
     assert table.theoretical_best_s == pytest.approx(58.0)
-    assert _tile(tab, "theoretical") == ("58.000", tr("gap {gap}").format(gap="+2.000"))
+    assert _tile(tab, "theoretical") == ("58.000", tr("Gap by sectors {gap} s").format(gap="2.000"))
 
 
 def test_laps_left_out_for_another_reason_are_not_called_standing_starts(three_laps):
@@ -436,7 +435,7 @@ def test_the_damper_chart_shows_the_rms_speed_of_every_lap(studio, three_laps):
 
     deliver_laps(bus, loader, three_laps)
 
-    lines = lines_of(tab._p_damper)
+    lines = lines_of(tab._c_damper.plot)
     assert sorted(lines) == sorted(WHEELS), "one line per wheel, none missing"
     for corner in WHEELS:
         x, y = lines[corner]
@@ -450,7 +449,7 @@ def test_the_damper_chart_shows_the_rms_speed_of_every_lap(studio, three_laps):
     # A 4 mm sine at 2 Hz on the front left: 0.004 * 2*pi*2 / sqrt(2) m/s, in mm/s.
     assert lines["FL"][1][0] == pytest.approx(35.5, abs=0.2)
     assert "(mm/s)" in tab._c_damper._title.text()
-    assert _y_range(tab._p_damper)[0] == pytest.approx(0.0)
+    assert _y_range(tab._c_damper.plot)[0] == pytest.approx(0.0)
 
 
 def test_the_damper_speed_is_read_from_the_derived_table(three_laps):
@@ -470,15 +469,21 @@ def test_every_per_wheel_chart_has_its_four_lines_in_the_units_a_driver_reads(st
 
     deliver_laps(bus, loader, three_laps)
 
-    for plot in (tab._p_tyre, tab._p_susp, tab._p_friction, tab._p_grip, tab._p_damper):
+    for plot in (
+        tab._c_tyre.plot,
+        tab._c_susp.plot,
+        tab._c_friction.plot,
+        tab._c_grip.plot,
+        tab._c_damper.plot,
+    ):
         assert sorted(lines_of(plot)) == sorted(WHEELS)
-    np.testing.assert_allclose(lines_of(tab._p_tyre)["FL"][1], [70.0, 70.0, 70.0])
+    np.testing.assert_allclose(lines_of(tab._c_tyre.plot)["FL"][1], [70.0, 70.0, 70.0])
     # Newtons in the table, kN on the chart.
-    np.testing.assert_allclose(lines_of(tab._p_susp)["FL"][1], [3.0, 3.0, 3.0], rtol=1e-6)
+    np.testing.assert_allclose(lines_of(tab._c_susp.plot)["FL"][1], [3.0, 3.0, 3.0], rtol=1e-6)
     assert "(kN)" in tab._c_susp._title.text() and "(°C)" in tab._c_tyre._title.text()
-    assert _y_range(tab._p_susp)[0] == pytest.approx(0.0)
-    assert _y_range(tab._p_grip) == pytest.approx((0.0, 100.0))
-    low, high = _y_range(tab._p_tyre)
+    assert _y_range(tab._c_susp.plot)[0] == pytest.approx(0.0)
+    assert _y_range(tab._c_grip.plot) == pytest.approx((0.0, 100.0))
+    low, high = _y_range(tab._c_tyre.plot)
     assert low < 70.0 < high and high - low >= 20.0
 
 
@@ -494,7 +499,7 @@ def test_one_legend_for_the_four_wheels_and_none_inside_the_plots(studio, three_
     assert positions == sorted(positions), "front left, front right, rear left, rear right"
     for corner in WHEELS:
         assert WHEEL_COLORS[corner] in text
-        (curve,) = [c for c in tab._p_tyre.listDataItems() if c.name() == corner]
+        (curve,) = [c for c in tab._c_tyre.plot.listDataItems() if c.name() == corner]
         assert curve.opts["pen"].color().name() == QColor(WHEEL_COLORS[corner]).name()
     assert not tab._wheel_legend.isHidden()
     # It stays in place while the charts scroll: it is not in the scrolling page.
@@ -507,9 +512,9 @@ def test_the_friction_chart_keeps_its_reference_at_one(studio, three_laps):
 
     deliver_laps(bus, loader, three_laps)
 
-    (line,) = [item for item in tab._p_friction.items if isinstance(item, pg.InfiniteLine)]
+    (line,) = [item for item in tab._c_friction.plot.items if isinstance(item, pg.InfiniteLine)]
     assert line.value() == pytest.approx(1.0)
-    low, high = _y_range(tab._p_friction)
+    low, high = _y_range(tab._c_friction.plot)
     assert low < 1.0 < high, "the line is in view whatever the laps did"
 
 
@@ -583,7 +588,7 @@ def test_a_stint_of_one_lap_has_its_charts(studio, three_laps):
     deliver_laps(bus, loader, three_laps[:1])
 
     assert _shown(tab) == tab._all_charts()
-    assert sorted(lines_of(tab._p_tyre)) == sorted(WHEELS)
+    assert sorted(lines_of(tab._c_tyre.plot)) == sorted(WHEELS)
     # One lap is a point in the middle of the axis, not a bar across the window.
     x_low, x_high = tab._p_times.getViewBox().viewRange()[0]
     assert x_low < 1.0 < x_high and x_high - x_low >= 4.0
@@ -600,7 +605,7 @@ def test_a_new_selection_does_not_keep_the_previous_charts(studio, three_laps):
     assert tab._summary.text() == tr("Loading {n} lap(s)…").format(n=1)
     assert not tab._summary.isHidden()
     assert _shown(tab) == [] and tab._wheel_legend.isHidden()
-    assert lines_of(tab._p_damper) == {} and bars_of(tab._p_fuel_used) == []
+    assert lines_of(tab._c_damper.plot) == {} and bars_of(tab._p_fuel_used) == []
     assert tab._p_times.getAxis("bottom")._tickLevels is None
     assert all(_tile(tab, key) == (EMDASH, "") for key in stint_tiles_keys(tab))
 
@@ -635,6 +640,112 @@ def test_the_tabs_number_the_laps_as_the_stint_table_does(names):
     assert table is not None and table.numbers == in_the_table
 
 
+def test_reading_a_lap_keeps_the_same_lap_across_charts_and_exports(studio):
+    tab, bus, loader = studio
+    deliver_laps(
+        bus,
+        loader,
+        [
+            analysis_lap("run_lap03.csv"),
+            analysis_lap("run_lap07.csv", tyre_temp_end_c=81.0, sector_times_s=(19.0, 20.0, 21.0)),
+        ],
+    )
+    tyre = tab._c_tyre
+    exported = tyre.export_table()
+    assert tab._lap_picker.itemText(2) == "L7"
+    tab._lap_picker.setCurrentIndex(2)
+    for chart in _shown(tab):
+        assert chart._guide.value() == 7
+        assert "L7" in chart._reading.text()
+    for wheel in WHEELS:
+        assert WHEEL_COLORS[wheel] in tyre._reading.text()
+        assert wheel in tyre._reading.text()
+    assert "81.00" in tyre._reading.text()
+    assert "1:00.000" in tab._c_times._reading.text()
+    assert tr("vs previous L{n}").format(n=3) not in tab._gaps.text(), "L3 is not before L7"
+    assert tyre.export_table().equals(exported)
+    tab._lap_picker.setCurrentIndex(0)
+    assert all(c._guide is None and c._reading.isHidden() for c in _shown(tab))
+    tab._lap_picker.setCurrentIndex(1)
+    bus.laps_selected.emit([])
+    assert tab._reader.isHidden() and tyre._guide is None and not tyre._reading.text()
+    assert not tab._gaps.text()
+
+
+def test_reading_a_lap_compares_recorded_times_and_clears_with_the_guide(studio):
+    tab, bus, loader = studio
+    deliver_laps(
+        bus,
+        loader,
+        [
+            analysis_lap("run_lap03.csv", sector_times_s=(19.0, 20.0, 20.0)),
+            analysis_lap("run_lap04.csv", sector_times_s=(21.0, 20.0, 20.0)),
+            analysis_lap("run_lap05.csv"),
+        ],
+    )
+    tab._lap_picker.setCurrentIndex(3)
+    text = tab._gaps.text()
+    assert tr("vs best L{n}").format(n=3) in text and "+1.000" in text
+    assert tr("vs previous L{n}").format(n=4) in text and "-1.000" in text
+    tab._lap_picker.setCurrentIndex(2)
+    assert tr("vs L{n} (previous and best)").format(n=3) in tab._gaps.text()
+    assert tab._gaps.text().count("+2.000") == 1
+    tab._lap_picker.setCurrentIndex(1)
+    assert tab._gaps.text() == tr("Best lap")
+    tab._lap_picker.setCurrentIndex(0)
+    assert not tab._gaps.text()
+
+
+def test_previous_lap_never_crosses_session_boundaries_or_exclusions(studio):
+    tab, bus, loader = studio
+    deliver_laps(
+        bus,
+        loader,
+        [
+            analysis_lap("a_lap01.csv", standing_start=True),
+            analysis_lap("a_lap02.csv"),
+            analysis_lap("b_lap03.csv", sector_times_s=(20.0, 20.0, 20.5)),
+        ],
+    )
+    assert _tile(tab, "pace")[1] == tr("2 laps · one interval")
+    tab._lap_picker.setCurrentIndex(1)
+    assert not tab._gaps.text()
+    tab._lap_picker.setCurrentIndex(2)
+    assert tab._gaps.text() == tr("Best lap")
+    tab._lap_picker.setCurrentIndex(3)
+    text = tab._gaps.text()
+    assert tr("vs best L{n}").format(n=2) in text and "+0.500" in text
+    assert tr("vs previous L{n}").format(n=2) not in text
+
+
+def test_comparison_uses_only_valid_times_for_one_car_and_track(three_laps, monkeypatch):
+    stint = StintTelemetry.from_laps(three_laps)
+    stint.mark_lap_invalid(3)
+    assert _comparable_times(stint) == {0: 60000, 1: 60500}
+    stint.per_lap.loc[0, "lap_time_s"] = np.nan
+    assert not _comparable_times(stint)
+    stint.per_lap.loc[0, "lap_time_s"] = 0.0
+    assert not _comparable_times(stint)
+    stint.per_lap.loc[0, "lap_time_s"] = 60.0
+    lap = stint.laps[0]
+    monkeypatch.setattr(lap, "facts", replace(lap.facts, track="XX2"))
+    assert not _comparable_times(stint)
+
+
+def test_sector_gap_does_not_mix_interpolated_and_official_times(studio):
+    tab, bus, loader = studio
+    lap = analysis_lap()
+    lap.meta["lap_time_ms"] = 60_001
+    deliver_laps(bus, loader, [lap])
+    assert _tile(tab, "best")[0] == "1:00.001"
+    assert _tile(tab, "theoretical") == (
+        "1:00.000",
+        tr("Gap by sectors {gap} s").format(gap="0.000"),
+    )
+    assert sector_table([lap]).best_lap_row == 0
+    assert sector_table([lap]).lap_times_s[0] == pytest.approx(60.0)
+
+
 def test_the_charts_use_the_lap_numbers(studio):
     tab, bus, loader = studio
     # The number of a lap in its session is the one in its file name.
@@ -644,7 +755,7 @@ def test_the_charts_use_the_lap_numbers(studio):
 
     points = _points(tab._p_times)
     np.testing.assert_array_equal(points.getData()[0], [3.0, 7.0])
-    np.testing.assert_array_equal(lines_of(tab._p_damper)["FL"][0], [3.0, 7.0])
+    np.testing.assert_array_equal(lines_of(tab._c_damper.plot)["FL"][0], [3.0, 7.0])
     assert tr("Pit stop in: {laps}").format(laps="L7") in tab._summary.text()
     assert _tile(tab, "best") == ("1:00.000", "L3")
     # Colours still follow the position in the selection: the lap with the

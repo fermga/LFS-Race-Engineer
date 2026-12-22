@@ -22,7 +22,8 @@ The view, top to bottom:
   sector and one for the lap. Each cell is the time and, beside it, the
   difference to the best of its column. The best of each column is
   marked, the worst lightly; a last row holds the theoretical best. A
-  click on a column title sorts by it;
+  click on a column title sorts by it. Selecting a lap shows its largest
+  sector loss and its share of that lap's gap to the theoretical best;
 * one chart: the time each lap lost to the best of each sector. Zero is
   the best, so these bars do start at zero, and one scale serves every
   sector. (The chart used to draw the sector times themselves from zero:
@@ -51,11 +52,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pyqtgraph as pg
-from PySide6.QtCore import QModelIndex, QPersistentModelIndex, QSize, Qt
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter
+from PySide6.QtCore import QModelIndex, QPersistentModelIndex, QSignalBlocker, QSize, Qt
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QResizeEvent
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QHBoxLayout,
     QHeaderView,
     QLabel,
     QStyledItemDelegate,
@@ -69,7 +72,7 @@ from PySide6.QtWidgets import (
 from ...telemetry import LapTelemetry, StintTelemetry
 from ...telemetry.display import axis_range, display_for
 from ...telemetry.sectors import shared_split_distances_m, theoretical_best
-from ..charts.lap_legend import lap_display_name
+from ..charts.lap_legend import lap_display_names
 from ..i18n import tr
 from ..models import LapLoader
 from ..signals import SignalBus
@@ -84,8 +87,12 @@ from ..theme import (
     WORST_TIME_COLOR,
     trace_color,
 )
+from ._chart_export import add_table_exports
 from ._format import format_finite, format_lap_time_s, format_signed_delta_s
+from ._info_button import InfoButton
+from ._session_help import session_help
 from ._tiles import TileRow
+from ._type import display_family
 from .stint_tab import selection_status_html, swatch_html, with_failures
 
 LOG = logging.getLogger(__name__)
@@ -102,7 +109,7 @@ _MAX_BAR_LABELS = 12
 _MAX_LAP_TICKS = 24
 # The chart is laid out for at least this many laps: the bars of two laps
 # are not drawn half a window wide.
-_MIN_LAP_SLOTS = 4
+_MIN_LAP_SLOTS = 3
 # The chart is not stretched beyond this: with three laps the table is
 # short, and nine bars need no more room to be read.
 _CHART_MAX_HEIGHT = 440
@@ -111,13 +118,14 @@ _GHOST_ALPHA = 40
 # How opaque the ground of a text written over a bar is (0..255).
 _LABEL_GROUND_ALPHA = 215
 # A time column is at least this wide, whatever its font says.
-_TIME_COLUMN_MIN_WIDTH = 104
+_TIME_COLUMN_MIN_WIDTH = 94
 
 # What a cell of the table holds besides its text.
 _ROLE_SORT = int(Qt.ItemDataRole.UserRole)
 _ROLE_TIME = _ROLE_SORT + 1
 _ROLE_DELTA = _ROLE_SORT + 2
 _ROLE_MARK = _ROLE_SORT + 3
+_ROLE_LAP_ROW = _ROLE_SORT + 4
 # Marks of a cell: the best of its column, the worst, a lap that does not
 # count, the row of the theoretical best.
 _BEST, _WORST, _OFF, _TOTAL = "best", "worst", "off", "total"
@@ -155,6 +163,8 @@ class SectorTable:
     skipped:
         Numbers of the selected laps that are not in the table: no
         usable distance or time, or not every sector covered.
+    laps:
+        The laps in chart order, excluding skipped laps, for export.
     """
 
     numbers: list[int]
@@ -166,6 +176,7 @@ class SectorTable:
     best_rows: list[int]
     from_insim: bool
     skipped: list[int]
+    laps: Sequence[LapTelemetry] = ()
 
     @property
     def theoretical_best_s(self) -> float:
@@ -224,6 +235,7 @@ def sector_table(laps: Sequence[LapTelemetry]) -> SectorTable | None:
     ``laps`` come in the order of the selection: that is the order the
     laps take their colours from, here as in the Telemetry tab.
     """
+    names = lap_display_names(laps)
     position = {id(lap): index for index, lap in enumerate(laps)}
     laps, numbers = stint_view(laps)
     boundaries = shared_split_distances_m(laps)
@@ -242,11 +254,7 @@ def sector_table(laps: Sequence[LapTelemetry]) -> SectorTable | None:
     row_of = {int(index): row for row, index in enumerate(np.flatnonzero(whole))}
     return SectorTable(
         numbers=[number for number, kept in zip(numbers, whole, strict=True) if kept],
-        names=[
-            lap_display_name(lap, place)
-            for lap, place, kept in zip(laps, places, whole, strict=True)
-            if kept
-        ],
+        names=[names[place] for place, kept in zip(places, whole, strict=True) if kept],
         colours=[trace_color(place) for place, kept in zip(places, whole, strict=True) if kept],
         times=result.sector_times_s[whole],
         competing=[bool(flag) for flag in result.took_part[whole]],
@@ -254,13 +262,14 @@ def sector_table(laps: Sequence[LapTelemetry]) -> SectorTable | None:
         best_rows=[row_of.get(int(index), -1) for index in result.best_sector_lap],
         from_insim=bool(boundaries),
         skipped=[number for number, kept in zip(numbers, whole, strict=True) if not kept],
+        laps=[lap for lap, kept in zip(laps, whole, strict=True) if kept],
     )
 
 
 def sectors_notes_html(table: SectorTable) -> str:
     """The line of text under the tiles: the sectors, and the laps left out and why."""
     n_laps, n_sectors = table.times.shape
-    source = tr("InSim splits") if table.from_insim else tr("uniform ×{n}").format(n=n_sectors)
+    source = tr("InSim splits") if table.from_insim else tr("equal distances")
     parts = [tr("{secs} sectors ({src})").format(secs=n_sectors, src=source)]
     if table.not_competing:
         parts.append(
@@ -302,14 +311,38 @@ def sector_tiles(table: SectorTable) -> dict[str, tuple[str, str]]:
     to_find = best_lap - theoretical
     tiles["to_find"] = (
         f"{_fmt_s(max(to_find, 0.0))} s" if known else "",
-        tr("best lap − theoretical") if known else "",
+        tr("best sum − theoretical") if known else "",
     )
     for index, (seconds, holder) in enumerate(zip(table.best, table.best_rows, strict=True)):
         tiles[f"s{index + 1}"] = (
-            format_finite(float(seconds), digits=3, fallback=""),
+            format_finite(float(seconds), digits=3, suffix=" s", fallback=""),
             f"L{table.numbers[holder]}" if holder >= 0 else "",
         )
     return tiles
+
+
+def _sector_loss_html(table: SectorTable, row: int) -> str:
+    """Compare one flying lap with the best sectors, not the best complete lap."""
+    lap = swatch_html(table.colours[row], f"L{table.numbers[row]}") + " &nbsp;·&nbsp; "
+    if not table.competing[row]:
+        return lap + tr("Not a flying lap. Excluded from the comparison.")
+    if sum(table.competing) < 2:
+        return lap + tr("Two flying laps are needed for comparison.")
+    losses = np.maximum(table.times[row] - table.best, 0.0)
+    sector = int(np.argmax(losses))
+    seconds = float(losses[sector])
+    if round(seconds, 3) == 0:
+        return lap + tr("Matches the best in every sector.")
+    share = tr("{share} % of the total time lost on this lap").format(
+        share=round(100 * seconds / float(losses.sum()))
+    )
+    colour = SECTOR_COLORS[sector % len(SECTOR_COLORS)]
+    return (
+        lap + tr("Largest sector loss") + " &nbsp;"
+        f"<span style='color:{colour}'>■</span> "
+        f"<b style='color:#ff8087'>S{sector + 1} {format_signed_delta_s(seconds)} s</b>"
+        f" &nbsp;·&nbsp; {share}"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -324,7 +357,7 @@ class _Cell(QTableWidgetItem):
         super().__init__(text)
         self._pinned = pinned
         self.setData(_ROLE_SORT, float(key))
-        self.setFlags(Qt.ItemFlag.ItemIsEnabled)
+        self.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
 
     def __lt__(self, other: QTableWidgetItem) -> bool:
         pinned = isinstance(other, _Cell) and other._pinned
@@ -339,9 +372,49 @@ class _Cell(QTableWidgetItem):
         return float(self.data(_ROLE_SORT)) < float(other.data(_ROLE_SORT))
 
 
+class _SectorGrid(QTableWidget):
+    """Keep the numeric columns readable and share spare space with the lap names."""
+
+    _widths: tuple[int, ...] = ()
+
+    def fit_columns(self) -> None:
+        self._widths = tuple(
+            max(self.sizeHintForColumn(col), self.horizontalHeader().sectionSizeHint(col))
+            for col in range(1, self.columnCount())
+        )
+        self._distribute()
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        self._distribute()
+
+    def _distribute(self) -> None:
+        widths = self._widths
+        if not widths or not self.rowCount() or len(widths) + 1 != self.columnCount():
+            return
+        available = self.viewport().width()
+        name = max(116, min(available // 3, available - sum(widths)))
+        self.setColumnWidth(0, name)
+        spare = max(0, available - name - sum(widths))
+        extra, remainder = divmod(spare, len(widths))
+        for col, width in enumerate(widths, 1):
+            self.setColumnWidth(col, width + extra + int(col <= remainder))
+        # Leave room for a scroll bar only if the columns actually need one.
+        bar = (
+            self.horizontalScrollBar().sizeHint().height() if name + sum(widths) > available else 0
+        )
+        top = self.horizontalHeader().sizeHint().height() + 2 * self.frameWidth()
+        needed = top + self.verticalHeader().length() + bar
+        self.setMaximumHeight(needed)
+        self.setMinimumHeight(min(needed, top + 4 * self.rowHeight(0)))
+
+
 def _digits_font(font: QFont, *, bold: bool = False, scale: float = 1.0) -> QFont:
     """``font`` with figures of one width, so that decimals line up down a column."""
     out = QFont(font)
+    if scale == 1.0:
+        out.setFamily(display_family())
+        out.setPointSizeF(max(10.0, out.pointSizeF()))
     out.setBold(bold)
     if scale != 1.0 and out.pointSizeF() > 0:
         out.setPointSizeF(out.pointSizeF() * scale)
@@ -355,8 +428,8 @@ def _digits_font(font: QFont, *, bold: bool = False, scale: float = 1.0) -> QFon
 class _TimeCellDelegate(QStyledItemDelegate):
     """Draws a time and, beside it, its difference to the best of the column."""
 
-    _PAD = 10
-    _GAP = 8
+    _PAD = 5
+    _GAP = 6
 
     def _delta_width(self, font: QFont) -> int:
         return QFontMetrics(_digits_font(font, scale=0.9)).horizontalAdvance("+00.000")
@@ -366,10 +439,12 @@ class _TimeCellDelegate(QStyledItemDelegate):
     ) -> QSize:
         size = super().sizeHint(option, index)
         time = str(index.data(_ROLE_TIME) or "")
+        if not time:
+            return size
         font = option.font
         width = QFontMetrics(_digits_font(font, bold=True)).horizontalAdvance(time)
         width += self._GAP + self._delta_width(font) + 2 * self._PAD
-        return QSize(max(width, _TIME_COLUMN_MIN_WIDTH), size.height())
+        return QSize(max(width, _TIME_COLUMN_MIN_WIDTH), max(size.height(), 32))
 
     def paint(
         self,
@@ -406,14 +481,28 @@ class _TimeCellDelegate(QStyledItemDelegate):
             | Qt.TextFlag.TextDontClip.value
         )
         # From the right: the difference, then the time, each to its own edge.
-        time_rect = rect.adjusted(self._PAD, 0, -(self._PAD + delta_width + self._GAP), 0)
-        delta_rect = rect.adjusted(rect.width() - self._PAD - delta_width, 0, -self._PAD, 0)
+        digits = QFontMetrics(_digits_font(font, bold=True))
+        sample = "8:88.888" if index.column() == index.model().columnCount() - 1 else "88.888"
+        inset = max(
+            self._PAD,
+            (rect.width() - digits.horizontalAdvance(sample) - delta_width - self._GAP) // 2,
+        )
+        time_rect = rect.adjusted(self._PAD, 0, -(inset + delta_width + self._GAP), 0)
+        delta_rect = rect.adjusted(rect.width() - inset - delta_width, 0, -inset, 0)
         painter.setFont(_digits_font(font, bold=mark in (_BEST, _TOTAL)))
         painter.setPen(colour)
         painter.drawText(time_rect, flags, time)
         painter.setFont(_digits_font(font, scale=0.9))
-        painter.setPen(QColor(WORST_TIME_COLOR if mark == _WORST else SECONDARY_TEXT_COLOR))
-        painter.drawText(delta_rect, flags, delta)
+        painter.setPen(
+            QColor(
+                BEST_TIME_COLOR
+                if mark == _BEST
+                else WORST_TIME_COLOR
+                if mark == _WORST
+                else SECONDARY_TEXT_COLOR
+            )
+        )
+        painter.drawText(delta_rect, flags, tr("best") if mark == _BEST else delta)
         painter.restore()
 
 
@@ -423,7 +512,8 @@ def _time_cell(time: str, delta: str, mark: str, key: float, *, pinned: bool = F
     cell.setData(_ROLE_TIME, time)
     cell.setData(_ROLE_DELTA, delta)
     cell.setData(_ROLE_MARK, mark)
-    cell.setToolTip(f"{time} ({delta})" if delta else time)
+    description = tr("best") if mark == _BEST else delta
+    cell.setData(Qt.ItemDataRole.AccessibleTextRole, f"{time} {description}".strip())
     if pinned:
         cell.setBackground(QColor(TILE_COLOR))
     return cell
@@ -439,12 +529,14 @@ def _marks(column: np.ndarray, competing: Sequence[bool]) -> list[str]:
     counted = [row for row, competes in enumerate(competing) if competes]
     if not counted:
         return marks
-    values = column[counted]
+    # A relative tolerance grows with the lap length and used to mark
+    # a full millisecond as a tie. Match the displayed precision instead.
+    values = np.round(column[counted], 3)
     quickest, slowest = float(values.min()), float(values.max())
     for row, value in zip(counted, values, strict=True):
-        if np.isclose(value, quickest):
+        if value == quickest:
             marks[row] = _BEST
-        elif len(counted) >= 3 and np.isclose(value, slowest):
+        elif len(counted) >= 3 and value == slowest:
             marks[row] = _WORST
     return marks
 
@@ -467,7 +559,7 @@ class SectorsTab(QWidget):
         self._failed: dict[Path, str] = {}
 
         self._tiles = TileRow(self)
-        self._tiles.add_tile("best", tr("Best lap"))
+        self._tiles.add_tile("best", tr("Best sector sum"))
         self._tiles.add_tile("theoretical", tr("Theoretical best"))
         self._tiles.add_tile("to_find", tr("Time to find"))
         # One tile per sector, added when a selection has that many.
@@ -475,22 +567,41 @@ class SectorsTab(QWidget):
 
         self._summary = QLabel(tr("No laps selected."), self)
         self._summary.setWordWrap(True)
-        self._summary.setStyleSheet(f"color:{TEXT_COLOR}; padding:2px 2px;")
+        self._summary.setStyleSheet(f"color:{SECONDARY_TEXT_COLOR}; padding:2px 2px;")
         self._summary.setTextFormat(Qt.TextFormat.RichText)
 
-        self._table = QTableWidget(self)
+        self._table_heading = QWidget(self)
+        heading = QHBoxLayout(self._table_heading)
+        heading.setContentsMargins(2, 0, 0, 0)
+        title = QLabel(tr("Sector times"))
+        title.setStyleSheet(f"color:{TEXT_COLOR}; font-size:10pt; font-weight:600;")
+        heading.addWidget(title)
+        heading.addWidget(InfoButton(title.text(), session_help(title.text())))
+        self._table = _SectorGrid(self)
         self._table.setItemDelegate(_TimeCellDelegate(self._table))
         self._table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self._table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
-        self._table.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self._table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self._table.currentCellChanged.connect(self._on_lap_row_changed)
+        self._table.setAlternatingRowColors(True)
         # A file name too long for its column loses its middle, not its end
         # (where the lap number is), and stays on one line.
         self._table.setTextElideMode(Qt.TextElideMode.ElideMiddle)
         self._table.setWordWrap(False)
-        self._table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._table.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self._table.verticalHeader().hide()
         self._table.horizontalHeader().setHighlightSections(False)
         self._table.horizontalHeader().setSortIndicatorShown(True)
+
+        self._sectors: SectorTable | None = None
+        self._picked_lap: Path | None = None
+        self._loss = QLabel(self)
+        self._loss.setTextFormat(Qt.TextFormat.RichText)
+        self._loss.setWordWrap(True)
+        self._loss.setToolTip(tr("Select a lap in the table."))
+        self._loss.setStyleSheet(
+            f"background:{TILE_COLOR}; color:{TEXT_COLOR}; padding:4px 8px; border-radius:4px;"
+        )
 
         self._chart_title = QLabel(
             tr("Time lost to the best of each sector ({unit})").format(
@@ -498,7 +609,10 @@ class SectorsTab(QWidget):
             ),
             self,
         )
-        self._chart_title.setStyleSheet(f"color:{TEXT_COLOR}; font-weight:600; padding-left:2px;")
+        self._chart_title.setStyleSheet(
+            f"color:{TEXT_COLOR}; font-size:10pt; font-weight:600; padding-left:2px;"
+        )
+        self._chart_title.setWordWrap(True)
         self._legend = QLabel("", self)
         self._legend.setTextFormat(Qt.TextFormat.RichText)
         self._legend.setStyleSheet(f"color:{TEXT_COLOR}; padding-left:2px;")
@@ -510,9 +624,10 @@ class SectorsTab(QWidget):
         self._plot.setMenuEnabled(False)
         self._plot.hideButtons()
         self._plot.setMouseEnabled(x=False, y=False)
-        self._plot.showGrid(x=False, y=True, alpha=0.15)
+        self._plot.showGrid(x=False, y=True, alpha=0.12)
         for name in ("left", "bottom"):
             axis = self._plot.getAxis(name)
+            axis.setStyle(maxTickLevel=0)
             axis.setTextPen(SECONDARY_TEXT_COLOR)
             # Neither seconds nor lap positions are a quantity to rescale ("x0.001").
             axis.enableAutoSIPrefix(False)
@@ -524,7 +639,23 @@ class SectorsTab(QWidget):
         chart_layout = QVBoxLayout(self._chart_box)
         chart_layout.setContentsMargins(0, 4, 0, 0)
         chart_layout.setSpacing(2)
-        chart_layout.addWidget(self._chart_title)
+        caption = QHBoxLayout()
+        caption.setSpacing(6)
+        caption.addWidget(self._chart_title, 1)
+        caption.addWidget(
+            InfoButton(self._chart_title.text(), session_help(self._chart_title.text()))
+        )
+        self._chart_laps: Sequence[LapTelemetry] = ()
+        self._chart_columns: dict[str, object] = {}
+        add_table_exports(
+            caption,
+            self._chart_title.text(),
+            self._plot_widget,
+            lambda: pd.DataFrame(self._chart_columns, copy=False),
+            lambda: self._chart_laps,
+            legend=self._legend,
+        )
+        chart_layout.addLayout(caption)
         # Outside the plot, on a line of its own: it wraps in a narrow tab
         # instead of running out of it.
         chart_layout.addWidget(self._legend)
@@ -535,8 +666,12 @@ class SectorsTab(QWidget):
         layout.setContentsMargins(6, 6, 6, 6)
         layout.setSpacing(6)
         layout.addWidget(self._tiles)
-        layout.addWidget(self._summary)
+        details = QHBoxLayout()
+        details.addWidget(self._table_heading)
+        details.addWidget(self._summary, 1)
+        layout.addLayout(details)
         layout.addWidget(self._table, 3)
+        layout.addWidget(self._loss)
         layout.addWidget(self._chart_box, 2)
         # Takes the room of the table and the chart while they are hidden.
         layout.addStretch(0)
@@ -553,6 +688,8 @@ class SectorsTab(QWidget):
     def _on_laps_selected(self, paths: list[Path]) -> None:
         self._requested = list(paths)
         keep = set(paths)
+        if self._picked_lap not in keep:
+            self._picked_lap = None
         self._loaded = {p: lap for p, lap in self._loaded.items() if p in keep}
         # Every lap that is not here is asked for again, failed or not.
         self._failed = {}
@@ -577,6 +714,19 @@ class SectorsTab(QWidget):
         self._failed[path] = message
         self._refresh()
 
+    def _on_lap_row_changed(self) -> None:
+        """Track the original row across sorting and the chosen file across loads."""
+        table = self._sectors
+        if table is None:
+            return
+        name = self._table.item(self._table.currentRow(), 0)
+        row = name.data(_ROLE_LAP_ROW) if name is not None else None
+        if row is None:  # The theoretical best is not an actual lap.
+            self._loss.setText(tr("Select a lap in the table."))
+            return
+        self._picked_lap = table.laps[row].source_path
+        self._loss.setText(_sector_loss_html(table, row))
+
     # ------------------------------------------------------------------
     # Rendering
     # ------------------------------------------------------------------
@@ -586,14 +736,20 @@ class SectorsTab(QWidget):
             with contextlib.suppress(Exception):
                 self._plot.removeItem(it)
         self._dyn_items.clear()
+        self._chart_laps = ()
+        self._chart_columns.clear()
         self._plot.getAxis("bottom").setTicks(None)
 
     def _show_nothing(self, text: str) -> None:
         """No sector times to show: ``text`` says why, and nothing of a previous selection stays."""
         self._summary.setText(text)
         self._tiles.clear_values()
+        self._sectors = None
+        self._loss.clear()
+        self._loss.hide()
         self._table.setSortingEnabled(False)
         self._table.setRowCount(0)
+        self._table_heading.hide()
         self._table.hide()
         self._clear_plot()
         self._chart_box.hide()
@@ -614,8 +770,12 @@ class SectorsTab(QWidget):
             )
             return
         self._summary.setText(with_failures(sectors_notes_html(table), self._failed))
+        self._table_heading.show()
         self._fill_tiles(table)
-        self._fill_table(table)
+        self._sectors = table
+        # A default row picked during loading must not override a manual choice.
+        with QSignalBlocker(self._table):
+            self._fill_table(table)
         self._draw(table)
 
     def _fill_tiles(self, table: SectorTable) -> None:
@@ -640,23 +800,33 @@ class SectorsTab(QWidget):
         widget.setRowCount(n_laps + 1)
         widget.setColumnCount(n_sectors + 2)
         widget.setHorizontalHeaderLabels(
-            [tr("Lap"), *(f"S{index + 1}" for index in range(n_sectors)), tr("Lap time")]
+            [tr("Lap"), *(f"S{index + 1} (s)" for index in range(n_sectors)), tr("Sector sum")]
         )
+        lap_header = widget.horizontalHeaderItem(0)
+        if lap_header is not None:
+            lap_header.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         lap_times = table.lap_times_s
         best_row = table.best_lap_row
         best_lap = float(lap_times[best_row]) if best_row >= 0 else float("nan")
         marks = [_marks(table.times[:, k], table.competing) for k in range(n_sectors)]
         lap_marks = _marks(lap_times, table.competing)
+        flying = [row for row, counts in enumerate(table.competing) if counts]
+        selected = flying[1] if len(flying) > 1 else flying[0] if flying else 0
+        names = []
         for row in range(n_laps):
             name = _Cell(f"L{table.numbers[row]} · {table.names[row]}", float(table.numbers[row]))
+            names.append(name)
+            name.setData(_ROLE_LAP_ROW, row)
+            if self._picked_lap is not None and table.laps[row].source_path == self._picked_lap:
+                selected = row
             name.setData(Qt.ItemDataRole.DecorationRole, QColor(table.colours[row]))
-            name.setToolTip(table.names[row])
             if not table.competing[row]:
                 name.setForeground(QColor(SECONDARY_TEXT_COLOR))
-                name.setToolTip(
+                name.setData(
+                    Qt.ItemDataRole.AccessibleDescriptionRole,
                     tr("{name}: not a flying lap, its sectors do not count for the best").format(
                         name=table.names[row]
-                    )
+                    ),
                 )
             widget.setItem(row, 0, name)
             for k in range(n_sectors):
@@ -712,19 +882,16 @@ class SectorsTab(QWidget):
         )
 
         header = widget.horizontalHeader()
-        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        for column in range(1, widget.columnCount()):
-            header.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
         # In the order of the stint until a column title is clicked.
         header.setSortIndicator(0, Qt.SortOrder.AscendingOrder)
         widget.setSortingEnabled(True)
+        widget.setCurrentItem(names[selected])
+        self._loss.setText(_sector_loss_html(table, selected))
+        self._loss.show()
         widget.show()
         widget.resizeRowsToContents()
-        # As tall as its rows, no more: what is left is the chart's.
-        rows = sum(widget.rowHeight(row) for row in range(widget.rowCount()))
-        needed = header.sizeHint().height() + rows + 2 * widget.frameWidth()
-        widget.setMaximumHeight(needed)
-        widget.setMinimumHeight(min(needed, header.sizeHint().height() + 4 * widget.rowHeight(0)))
+        widget.fit_columns()
 
     def _draw(self, table: SectorTable) -> None:
         """Grouped bars: for each lap, what it lost to the best of each sector."""
@@ -746,10 +913,15 @@ class SectorsTab(QWidget):
         bar_width = 0.8 / n_sectors
         x_lap = np.arange(n_laps, dtype=float)
         labelled = n_laps * n_sectors <= _MAX_BAR_LABELS
+        # Use the chart order even when the table is sorted by a sector.
+        self._chart_laps = table.laps
+        self._chart_columns[tr("Lap")] = table.numbers
+        self._chart_columns[tr("Counts for the best sectors")] = competing
         for index in range(n_sectors):
             colour = SECTOR_COLORS[index % len(SECTOR_COLORS)]
             x = x_lap + (index - (n_sectors - 1) / 2.0) * bar_width
             heights = rule.shown(np.nan_to_num(lost[:, index], nan=0.0))
+            self._chart_columns[f"S{index + 1} Δt [{rule.unit}]"] = heights
             # A lap that does not count is the ghost of a bar: an outline, barely filled.
             outline = pg.mkPen(colour, width=1.5)
             ghost = QColor(colour)
@@ -767,7 +939,7 @@ class SectorsTab(QWidget):
             self._dyn_items.append(bars)
             for row in range(n_laps):
                 # A bar the scale cuts off says how tall it is, however many bars there are.
-                if labelled or heights[row] > high:
+                if labelled or heights[row] > high or heights[row] < low:
                     self._label_bar(
                         float(x[row]), float(heights[row]), bool(competing[row]), (low, high)
                     )

@@ -10,6 +10,7 @@ reference lap (the one deltas are measured against).
 from __future__ import annotations
 
 import html
+from collections import Counter
 from collections.abc import Sequence
 
 from PySide6.QtCore import Qt
@@ -17,7 +18,7 @@ from PySide6.QtWidgets import QLabel, QWidget
 
 from ...telemetry import LapTelemetry
 from ..i18n import tr
-from ..theme import MUTED_COLOR, TEXT_COLOR, trace_color
+from ..theme import SECONDARY_TEXT_COLOR, TEXT_COLOR, trace_color
 
 # Text samples of the pen styles the chart cycles through for the laps
 # of a shared lane: solid, dashed, dotted, dash-dot. Dashes and the
@@ -35,6 +36,20 @@ def lap_display_name(lap: LapTelemetry, index: int) -> str:
     """Name of a lap for legends and exports: its file stem, or ``lapN``."""
     path = lap.source_path
     return path.stem if path is not None else f"lap{index + 1}"
+
+
+def lap_display_names(laps: Sequence[LapTelemetry]) -> list[str]:
+    """Disambiguate repeated file names without exposing full local paths."""
+    names = [lap_display_name(lap, index) for index, lap in enumerate(laps)]
+    counts = Counter(names)
+    for index, lap in enumerate(laps):
+        path = lap.source_path
+        if counts[names[index]] > 1 and path is not None and path.parent.name:
+            names[index] = f"{path.parent.name}/{names[index]}"
+    counts = Counter(names)
+    return [
+        f"{name} · {index + 1}" if counts[name] > 1 else name for index, name in enumerate(names)
+    ]
 
 
 class LapLegend(QLabel):
@@ -55,22 +70,38 @@ class LapLegend(QLabel):
         self._names: list[str] = []
         self._reference: str | None = None
 
-    def set_laps(self, laps: Sequence[LapTelemetry]) -> None:
-        names = [lap_display_name(lap, index) for index, lap in enumerate(laps)]
+    def set_laps(
+        self,
+        laps: Sequence[LapTelemetry],
+        *,
+        focus: int | None = None,
+        compact: bool = False,
+        styles: bool = True,
+    ) -> None:
+        names = lap_display_names(laps)
         # The first lap is the reference once there is something to
         # compare it with.
         self._reference = names[0] if len(names) > 1 else None
         self._names = names
+        if compact:
+            self.setToolTip("\n".join(f"L{i} · {name}" for i, name in enumerate(names, 1)))
         entries = []
         for index, name in enumerate(names):
-            style = _STYLE_SAMPLES[index % len(_STYLE_SAMPLES)]
+            if compact or (focus is not None and len(names) > 3):
+                # Large stints must leave the page enough room for the plots.
+                if len(names) > 8 and index not in (0, focus):
+                    continue
+                name = f"L{index + 1}"
+            style = _STYLE_SAMPLES[index % len(_STYLE_SAMPLES)] if styles else _STYLE_SAMPLES[0]
             entry = (
                 f'<span style="color: {trace_color(index)};">●&nbsp;{style}</span>'
                 f"&nbsp;{html.escape(name)}"
             )
             if index == 0 and self._reference is not None:
-                entry += f'<span style="color: {MUTED_COLOR};">{html.escape(tr(" (ref)"))}</span>'
+                entry += f'<span style="color: {SECONDARY_TEXT_COLOR};">{html.escape(tr(" (ref)"))}</span>'
             entries.append(entry)
+        if len(entries) < len(names):
+            entries.append(f"+{len(names) - len(entries)}")
         self.setText(" &nbsp;&nbsp; ".join(entries))
 
     def lap_names(self) -> list[str]:
@@ -82,4 +113,4 @@ class LapLegend(QLabel):
         return self._reference
 
 
-__all__ = ["LapLegend", "lap_display_name"]
+__all__ = ["LapLegend", "lap_display_name", "lap_display_names"]

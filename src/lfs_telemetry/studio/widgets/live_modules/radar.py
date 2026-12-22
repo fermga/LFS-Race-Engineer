@@ -2,21 +2,28 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable, Mapping
+from functools import lru_cache
 from typing import Any
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (
     QColor,
     QFont,
+    QFontMetricsF,
     QPainter,
+    QPainterPath,
     QPen,
+    QPolygonF,
 )
 
 from ...i18n import tr
 from ...theme import (
     OVERLAY_BAD,
+    OVERLAY_BORDER,
     OVERLAY_CAPTION,
+    OVERLAY_DRIVER,
     OVERLAY_INK,
     OVERLAY_LINE,
     OVERLAY_TEXT,
@@ -29,6 +36,7 @@ from ..live_data_source import LiveDataSource
 from ._base import (
     CAPTION_PT,
     _LiveModuleWindow,
+    display_font,
     proximity_color,
 )
 
@@ -37,9 +45,10 @@ from ._base import (
 #: 2.0 m wide, and InSim does not say which car is how big.
 CAR_LENGTH_M = 4.2
 CAR_WIDTH_M = 1.8
+CAR_RADIUS_M = math.hypot(CAR_LENGTH_M, CAR_WIDTH_M) / 2
 
 _LEFT = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-_RIGHT_BOTTOM = int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignBottom)
+_RIGHT = int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
 
 # ---------------------------------------------------------------------------
 # Side warning geometry (physical values, independent of the colour rings)
@@ -133,10 +142,49 @@ _RadarView = tuple[
 ]
 
 
-class RadarWindow(_LiveModuleWindow):
-    """Top-down proximity radar (helicorsa visual + D&M detection).
+@lru_cache(maxsize=12)
+def _car_paths(size: tuple[float, float], own: bool) -> tuple[QPainterPath, QPainterPath]:
+    """Reuse the car silhouette and glass at each zoom, independent of heading and colour."""
+    width, length = size
+    # The same body shape and dimensions for our car and every rival.
+    body = QPainterPath()
+    half = width / 2
+    tail = length / 2
+    body.moveTo(-half, tail * 0.8)
+    body.lineTo(-half, -tail * 0.45)
+    body.quadTo(-half * 0.92, -tail, -half * 0.56, -tail)
+    body.lineTo(half * 0.56, -tail)
+    body.quadTo(half * 0.92, -tail, half, -tail * 0.45)
+    body.lineTo(half, tail * 0.8)
+    body.quadTo(half, tail, half * 0.68, tail)
+    body.lineTo(-half * 0.68, tail)
+    body.quadTo(-half, tail, -half, tail * 0.8)
+    body.closeSubpath()
+    details = QPainterPath()
+    if own:
+        details.moveTo(0, -tail * 0.65)
+        details.lineTo(half * 0.73, tail * 0.18)
+        details.lineTo(0, -tail * 0.05)
+        details.lineTo(-half * 0.73, tail * 0.18)
+    else:
+        details.moveTo(-half * 0.75, -tail * 0.23)
+        details.lineTo(-half * 0.57, -tail * 0.55)
+        details.lineTo(half * 0.57, -tail * 0.55)
+        details.lineTo(half * 0.75, -tail * 0.23)
+    details.closeSubpath()
+    if length >= 12:
+        details.addRoundedRect(
+            QRectF(-half * 0.64, tail * 0.42, width * 0.64, length * 0.09),
+            width * 0.06,
+            width * 0.06,
+        )
+    return body, details
 
-    The observed car is the white shape in the middle, drawn to scale and
+
+class RadarWindow(_LiveModuleWindow):
+    """360-degree proximity radar with independent side warnings.
+
+    The observed car is the cyan shape in the middle, drawn to scale and
     pointing up. Every other car is a shape of the same size, where it is
     and turned the way it points; it is white, yellow or red as it comes
     inside the three distances of the settings, which are drawn as rings
@@ -144,9 +192,9 @@ class RadarWindow(_LiveModuleWindow):
     corner. That distance is the range of the settings while nobody is
     near and a half or a third of it as a car comes close, so that the
     cars that matter are drawn large. A bar on one side of the dial is a
-    car in that lane, level
-    with where it is along ours: red while it overlaps, yellow while it
-    is about to. The two cars being raced (just ahead and just behind in
+    car in that lane. Its height follows the car. A solid red bar marks
+    overlap and a split yellow one marks proximity.
+    The two cars being raced (just ahead and just behind in
     the classification) have a white outline; while they are beyond the
     rim an arrow at the top or the bottom says how far.
     """
@@ -177,8 +225,12 @@ class RadarWindow(_LiveModuleWindow):
         self._zoom = 0
 
     def set_radar_scale(self, meters: float) -> None:
-        self._radar_scale_m = max(5.0, float(meters))
-        self._invalidate()
+        scale = max(5.0, float(meters))
+        if self._radar_scale_m != scale:
+            self._radar_scale_m = scale
+            self._zoom = 0
+            self._ingest(self._snap)
+            self._invalidate()
 
     def _range_at(self, zoom: int) -> float:
         """The distance of the rim at a zoom level, metres."""
@@ -270,7 +322,7 @@ class RadarWindow(_LiveModuleWindow):
                 )
             )
         left, right = side_states(cars)
-        alongside_left, alongside_right = side_warnings(cars)
+        alongside_left, alongside_right = left[0] == SIDE_ALONGSIDE, right[0] == SIDE_ALONGSIDE
         sides = (
             (left[0], snap_to_pixel(left[1])),
             (right[0], snap_to_pixel(right[1])),
@@ -316,147 +368,151 @@ class RadarWindow(_LiveModuleWindow):
         heading_deg: float,
         colour: QColor,
         *,
-        raced: bool,
+        raced: bool = False,
+        own: bool = False,
     ) -> None:
-        """Another car: a shape of its size, turned the way it points.
-
-        With a white outline when it is the car ahead or behind in the
-        classification.
-        """
-        width, length = size
+        """A tapered nose, a windscreen and a rear window show the heading."""
         p.save()
         p.translate(at)
-        p.rotate(-heading_deg)  # + is to the left; the painter turns clockwise
-        body = QRectF(-width / 2.0, -length / 2.0, width, length)
+        p.rotate(-heading_deg)
+        body, details = _car_paths(size, own)
         p.setBrush(colour)
+        # A dark separator keeps the outline of a direct rival legible
+        # even when the proximity colour of the body itself is white.
         if raced:
-            p.setPen(QPen(OVERLAY_TEXT, max(1.5, self._px(1.6))))
-        else:
-            p.setPen(QPen(OVERLAY_INK, 1))
-        p.drawRoundedRect(body, width * 0.3, width * 0.3)
-        # Its windscreen, so that its front is its front.
+            p.setPen(QPen(OVERLAY_TEXT, max(2.0, self._px(3.2))))
+            p.drawPath(body)
+        p.setPen(QPen(OVERLAY_INK, max(0.9, self._px(1.2))))
+        p.drawPath(body)
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(OVERLAY_INK)
-        p.drawRect(QRectF(-width * 0.3, -length * 0.22, width * 0.6, length * 0.14))
+        p.fillPath(details, OVERLAY_INK)
         p.restore()
 
     def _paint_rim_arrow(
         self, p: QPainter, rect: QRectF, distance_m: float, *, ahead: bool
     ) -> None:
-        """A raced car beyond the rim: an arrow that way and how far it is."""
-        cx = rect.center().x()
-        tip = self._px(5.0)
-        y = rect.top() + self._px(12.0) if ahead else rect.bottom() - self._px(12.0)
-        direction = -1.0 if ahead else 1.0
-        colour = self._proximity(distance_m)
+        """Keep gaps in the right corners, clear of the cars and the side lamps."""
+        text = format_gap_meters(distance_m)
+        font = self._font(CAPTION_PT, QFont.Weight.DemiBold)
+        width = min(QFontMetricsF(font).horizontalAdvance(text), self._px(49))
+        x = rect.right() - width - self._px(8)
+        y = rect.top() + self._px(13) if ahead else rect.bottom() - self._px(14)
+        tip = self._px(-4.5 if ahead else 4.5)
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(colour)
+        p.setBrush(self._proximity(distance_m))
         p.drawPolygon(
-            [
-                QPointF(cx - self._px(16.0), y + direction * tip),
-                QPointF(cx - self._px(16.0) - tip, y - direction * tip * 0.6),
-                QPointF(cx - self._px(16.0) + tip, y - direction * tip * 0.6),
-            ]
+            QPolygonF(
+                [
+                    QPointF(x, y + tip),
+                    QPointF(x - self._px(4), y - tip * 0.6),
+                    QPointF(x + self._px(4), y - tip * 0.6),
+                ]
+            )
         )
         self._draw_text(
             p,
-            QRectF(cx - self._px(8.0), y - self._px(8.0), rect.width() / 2.0, self._px(16.0)),
-            _LEFT,
-            format_gap_meters(distance_m),
-            self._font(CAPTION_PT, QFont.Weight.Bold),
+            QRectF(rect.left(), y - self._px(8), rect.width(), self._px(16)),
+            _RIGHT,
+            text,
+            font,
             OVERLAY_TEXT,
         )
 
-    def _paint_content(self, p: QPainter, view: _RadarView) -> None:
-        cars, _alongside_left, _alongside_right, rim_ahead, rim_behind, sides = view
-        m = self._px(10.0)
-        side = min(self.width(), self.height()) - 2.0 * m
-        rect = QRectF((self.width() - side) / 2.0, (self.height() - side) / 2.0, side, side)
+    def _paint_dial(self, p: QPainter, rect: QRectF, scale: float) -> None:
+        """Quiet distance guides behind the cars and solid orientation ticks."""
         centre = rect.center()
-        cx, cy = centre.x(), centre.y()
-        inner = self._px(8.0)
-        reach_m = self.range_m()
-        scale_px = (rect.width() / 2.0 - inner) / reach_m
-        p.setPen(QPen(OVERLAY_LINE, 1))
+        hairline = max(0.8, self._px(1))
         p.setBrush(self._inset())
+        p.setPen(QPen(OVERLAY_LINE, hairline))
         p.drawEllipse(rect)
-        faint = QColor(OVERLAY_LINE)
-        faint.setAlphaF(0.6)
-        p.setPen(QPen(faint, 1, Qt.PenStyle.DashLine))
-        p.drawLine(QPointF(cx, rect.top() + inner), QPointF(cx, rect.bottom() - inner))
-        p.drawLine(QPointF(rect.left() + inner, cy), QPointF(rect.right() - inner, cy))
-        # The three distances of the settings, in the colour a car takes inside each.
+        p.setPen(QPen(OVERLAY_BORDER, hairline, Qt.PenStyle.DashLine))
+        p.drawLine(QPointF(centre.x(), rect.top()), QPointF(centre.x(), rect.bottom()))
+        p.drawLine(QPointF(rect.left(), centre.y()), QPointF(rect.right(), centre.y()))
+        p.setBrush(Qt.BrushStyle.NoBrush)
         for radius_m, ring in (
             (self._white_m, PROXIMITY_WHITE),
             (self._yellow_m, PROXIMITY_YELLOW),
             (self._red_m, PROXIMITY_RED),
         ):
-            r = radius_m * scale_px
-            if r <= 1 or radius_m > reach_m:
+            radius = radius_m * scale
+            if radius <= 1 or radius_m > self.range_m():
                 continue
             colour = QColor(ring)
-            colour.setAlphaF(0.65)
-            p.setPen(QPen(colour, 1))
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            p.drawEllipse(centre, r, r)
-        # In the corners the dial leaves free: what it is, and how far the rim is.
+            colour.setAlphaF(0.36)
+            p.setPen(QPen(colour, hairline))
+            p.drawEllipse(centre, radius, radius)
+        p.save()
+        p.translate(centre)
+        radius = rect.width() / 2
+        for n in range(12):
+            major = n % 3 == 0
+            tick = self._px(6 if major else 3)
+            p.setPen(
+                QPen(OVERLAY_CAPTION if major else OVERLAY_LINE, hairline * (2 if major else 1))
+            )
+            p.drawLine(QPointF(0, -radius), QPointF(0, -radius + tick))
+            p.rotate(30)
+        p.restore()
+
+    def _paint_content(self, p: QPainter, view: _RadarView) -> None:
+        cars, _alongside_left, _alongside_right, rim_ahead, rim_behind, sides = view
+        centre = QRectF(self.rect()).center()
+        cx, cy = centre.x(), centre.y()
+        radius = min(self.width(), self.height()) / 2.0 - self._px(20)
+        dial = QRectF(cx - radius, cy - radius, 2 * radius, 2 * radius)
+        reach_m = self.range_m()
+        # Even at a 5 m range a car at the rim needs room for its nose.
+        # Reserve a separate strip outside the dial for each side warning.
+        usable = radius - self._px(2)
+        scale = min(usable / (reach_m + CAR_RADIUS_M), (usable - self._px(7.5)) / reach_m)
+        self._paint_dial(p, dial, scale)
+        pad = self._px(8)
+        frame = QRectF(self.rect()).adjusted(pad, 0, -pad, 0)
+        self._draw_caption(p, tr("Radar").upper())
+        scale_text = format_gap_meters(reach_m)
         self._draw_text(
             p,
-            self._caption_rect(),
+            QRectF(frame.left(), frame.bottom() - self._px(23), self._px(52), self._px(17)),
             _LEFT,
-            tr("Radar").upper(),
-            self._caption_font(),
-            OVERLAY_CAPTION,
+            scale_text,
+            display_font(self._font(10), scale_text, self._px(50)),
+            OVERLAY_DRIVER,
         )
-        pad = self._px(8.0)
-        self._draw_text(
-            p,
-            QRectF(pad, pad, self.width() - 2.0 * pad, self.height() - 2.0 * pad),
-            _RIGHT_BOTTOM,
-            format_gap_meters(reach_m),
-            self._font(CAPTION_PT - 0.5, QFont.Weight.DemiBold),
-            OVERLAY_CAPTION,
-        )
-        # The observed car: to scale, never smaller than it can be seen.
-        size = self._car_size(scale_px)
-        car_w, car_l = size
-        p.setBrush(OVERLAY_TEXT)
-        p.setPen(QPen(OVERLAY_INK, 1))
-        p.drawRoundedRect(
-            QRectF(cx - car_w / 2.0, cy - car_l / 2.0, car_w, car_l), car_w * 0.3, car_w * 0.3
-        )
-        # Its windscreen, so that the front is the front.
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(OVERLAY_INK)
-        p.drawRect(QRectF(cx - car_w * 0.3, cy - car_l * 0.22, car_w * 0.6, car_l * 0.14))
-        # The others: the same shape, where each is and turned as it points.
-        for x_local, y_local, d, outline_kind, heading_deg in cars:
+        if rim_ahead is not None:
+            self._paint_rim_arrow(p, frame, rim_ahead, ahead=True)
+        if rim_behind is not None:
+            self._paint_rim_arrow(p, frame, rim_behind, ahead=False)
+
+        size = self._car_size(scale)
+        for x_local, y_local, distance, outline, heading in cars:
             self._paint_car(
                 p,
-                QPointF(cx + x_local * scale_px, cy - y_local * scale_px),
+                QPointF(cx + x_local * scale, cy - y_local * scale),
                 size,
-                heading_deg,
-                self._proximity(d),
-                raced=outline_kind != _OUTLINE_NONE,
+                heading,
+                self._proximity(distance),
+                raced=outline != _OUTLINE_NONE,
             )
-        # The cars being raced, while they are beyond the rim.
-        if rim_ahead is not None:
-            self._paint_rim_arrow(p, rect, rim_ahead, ahead=True)
-        if rim_behind is not None:
-            self._paint_rim_arrow(p, rect, rim_behind, ahead=False)
-        # A car in the lane beside ours: a bar on that side of the dial,
-        # level with where the car is along ours. Red while it overlaps,
-        # yellow while it is about to.
-        bar_w = self._px(8.0)
-        bar_h = max(side * 0.26, car_l * 1.6)
-        travel = side / 2.0 - inner - bar_h / 2.0
+        self._paint_car(p, centre, size, 0, OVERLAY_DRIVER, own=True)
+
+        bar_w = self._px(11)
+        bar_h = max(radius * 0.58, size[1] * 1.35)
+        travel = radius - bar_h / 2
         for (level, y_local), left_side in zip(sides, (True, False), strict=True):
             if level == SIDE_CLEAR:
                 continue
-            p.setBrush(OVERLAY_BAD if level == SIDE_ALONGSIDE else PROXIMITY_YELLOW)
-            p.setPen(QPen(OVERLAY_INK, 1))
-            centre_y = cy - max(-travel, min(travel, y_local * scale_px))
-            x = rect.left() + self._px(2.0) if left_side else rect.right() - self._px(2.0) - bar_w
-            p.drawRoundedRect(
-                QRectF(x, centre_y - bar_h / 2.0, bar_w, bar_h), bar_w / 2.0, bar_w / 2.0
-            )
+            alongside = level == SIDE_ALONGSIDE
+            p.setBrush(OVERLAY_BAD if alongside else PROXIMITY_YELLOW)
+            p.setPen(QPen(OVERLAY_INK, max(1.0, self._px(1))))
+            centre_y = cy - max(-travel, min(travel, y_local * scale))
+            x = self._px(5) if left_side else self.width() - self._px(5) - bar_w
+            # A solid bar marks overlap. Keep the approaching car's lamp
+            # split so the two states also read in peripheral vision.
+            if alongside:
+                p.drawRoundedRect(
+                    QRectF(x, centre_y - bar_h / 2, bar_w, bar_h), bar_w / 2, bar_w / 2
+                )
+            else:
+                gap = self._px(4)
+                for top in (centre_y - bar_h / 2, centre_y + gap):
+                    p.drawRoundedRect(QRectF(x, top, bar_w, bar_h / 2 - gap), bar_w / 2, bar_w / 2)

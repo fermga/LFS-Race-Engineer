@@ -13,7 +13,7 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
-from PySide6.QtCore import QItemSelectionModel, Qt
+from PySide6.QtCore import QItemSelectionModel, QPoint, Qt
 from PySide6.QtTest import QTest
 
 from lfs_telemetry.studio import worker_gc
@@ -467,6 +467,108 @@ def test_a_selection_is_announced_once_it_settles(qapp, tmp_path: Path):
     finally:
         dock.shutdown()
         dispose(dock)
+
+
+@pytest.fixture
+def capture_picker(qapp, tmp_path):
+    paths = [_meta_capture(tmp_path, f"s_lap{i:02d}.csv", lap_index=i) for i in range(6)]
+    bus = SignalBus()
+    dock = CapturesDock(WorkspaceState(tmp_path), bus)
+    dock.resize(330, 420)
+    dock.show()
+    dock._view.sortByColumn(0, Qt.SortOrder.AscendingOrder)
+    qapp.processEvents()
+    yield dock, paths
+    dock.shutdown()
+    dispose(dock)
+
+
+def _box(dock, row):
+    header = dock._view.verticalHeader()
+    return QPoint(
+        header.width() // 2, header.sectionViewportPosition(row) + header.sectionSize(row) // 2
+    )
+
+
+def test_boxes_toggle_laps_while_row_clicks_and_modifiers_keep_their_meaning(capture_picker):
+    dock, paths = capture_picker
+    view = dock._view
+    header = view.verticalHeader()
+    assert dock.width() == 330 and header.isVisible()
+    for widget in (dock._select_visible, dock._clear_selection, dock._selection_count):
+        assert widget.width() >= widget.sizeHint().width()
+
+    def row_click(row, modifiers=Qt.KeyboardModifier.NoModifier):
+        point = view.visualRect(dock._proxy.index(row, 0)).center()
+        QTest.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, modifiers, point)
+
+    row_click(4)
+    for row in (1, 3, 1):
+        QTest.mouseClick(header.viewport(), Qt.MouseButton.LeftButton, pos=_box(dock, row))
+    assert dock.selected_paths() == [paths[4], paths[3]]
+    QTest.keyClick(view, Qt.Key.Key_Space)
+    assert dock.selected_paths() == [paths[4], paths[3], paths[1]]
+    row_click(2)
+    assert dock.selected_paths() == [paths[2]]
+    row_click(4, Qt.KeyboardModifier.ShiftModifier)
+    assert set(dock.selected_paths()) == set(paths[2:5])
+    row_click(0, Qt.KeyboardModifier.ControlModifier)
+    assert set(dock.selected_paths()) == {paths[0], *paths[2:5]}
+
+
+def test_releasing_over_another_checkbox_does_not_select_a_range(capture_picker):
+    dock, paths = capture_picker
+    dock.select_paths([paths[5]])
+    checks = dock._view.verticalHeader().viewport()
+    QTest.mousePress(checks, Qt.MouseButton.LeftButton, pos=_box(dock, 1))
+    QTest.mouseMove(checks, _box(dock, 4))
+    QTest.mouseRelease(checks, Qt.MouseButton.LeftButton, pos=_box(dock, 4))
+    assert dock.selected_paths() == [paths[5]]
+    for row in (1, 4):
+        QTest.mouseClick(checks, Qt.MouseButton.LeftButton, pos=_box(dock, row))
+    _settle(dock)
+    assert dock.selected_paths() == [paths[5], paths[1], paths[4]]
+
+
+def test_select_visible_uses_the_filter_and_keeps_pick_order_across_sort_and_refresh(
+    capture_picker, tmp_path
+):
+    dock, paths = capture_picker
+    _meta_capture(tmp_path, "other_lap01.csv", track="AS1")
+    dock.refresh()
+    dock._search.setText("s_lap")
+    dock.select_paths([paths[4], paths[1]])
+    dock._select_visible.click()
+    expected = [paths[4], paths[1], paths[0], paths[2], paths[3], paths[5]]
+    assert dock.selected_paths() == expected
+    assert not dock._select_visible.isEnabled()
+    dock._view.sortByColumn(0, Qt.SortOrder.DescendingOrder)
+    _meta_capture(tmp_path, "s_lap09.csv")
+    dock.refresh()
+    assert dock.selected_paths() == expected and dock._select_visible.isEnabled()
+    dock._clear_selection.click()
+    assert dock.selected_paths() == [] and not dock._clear_selection.isEnabled()
+    dock.select_paths(expected)
+    assert dock.selected_paths() == expected
+    dock._search.setText("s_lap01")
+    assert dock.selected_paths() == [paths[1]]
+    dock._search.clear()
+    assert dock.selected_paths() == [paths[1]]
+
+
+def test_boxes_stay_available_after_scrolling_to_later_laps_and_timing_columns(capture_picker):
+    dock, paths = capture_picker
+    dock.resize(330, 240)
+    view = dock._view
+    checks = view.verticalHeader().viewport()
+    view.horizontalScrollBar().setValue(2)
+    left = view.horizontalScrollBar().value()
+    assert left > 0 and view.verticalScrollBar().maximum() > 0
+    QTest.mouseClick(checks, Qt.MouseButton.LeftButton, pos=_box(dock, 0))
+    view.verticalScrollBar().setValue(view.verticalScrollBar().maximum())
+    QTest.mouseClick(checks, Qt.MouseButton.LeftButton, pos=_box(dock, len(paths) - 1))
+    assert dock.selected_paths() == [paths[0], paths[-1]]
+    assert view.horizontalScrollBar().value() == left
 
 
 def test_opening_another_workspace_drops_the_laps_of_the_previous_one(qapp, tmp_path: Path):

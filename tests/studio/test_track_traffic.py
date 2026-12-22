@@ -1,0 +1,158 @@
+"""Spatial order of the traffic layer, from InSim to the painted rows."""
+
+from __future__ import annotations
+
+import json
+import sys
+
+import pytest
+
+pytest.importorskip("PySide6")
+pytest.importorskip("pyqtgraph")
+
+from lfs_telemetry.studio.app import create_app
+from lfs_telemetry.studio.i18n import tr
+from lfs_telemetry.studio.theme import OVERLAY_DRIVER
+from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
+from lfs_telemetry.studio.widgets.live_modules.track_traffic import (
+    TrackTrafficWindow,
+    build_traffic_view,
+)
+from lfs_telemetry.telemetry.live_publisher import build_snapshot
+from lfs_telemetry.telemetry.protocol.insim import RaceContext
+from lfs_telemetry.telemetry.protocol.packets import CCI_LAG, CCI_OOB, CompCar, InSimMCI
+from lfs_telemetry.telemetry.track.loader import cached_track_geometry
+from tests.studio._live_fixtures import dispose
+
+
+@pytest.fixture(scope="module")
+def qapp():
+    return create_app([sys.argv[0]])
+
+
+def _snapshot(*others, track="BL1"):
+    route = cached_track_geometry(track)
+    assert route is not None
+    ctx = RaceContext()
+    ctx.track = track
+    ctx.race_in_progress = 1
+    ctx.view_player_id = 4
+    ctx.connected = True
+    # The observed car is at the line. Negative indices come before the line.
+    ctx.last_mci = InSimMCI(
+        cars=[
+            CompCar(
+                node=int(route.pth_node[i]),
+                lap=3 if pos == 16 else 5,
+                player_id=pos,
+                position=pos,
+                info=info,
+                x_m=float(route.xy[i, 0]),
+                y_m=float(route.xy[i, 1]),
+                z_m=0.0,
+                speed_ms=20.0,
+                direction_rad=0.0,
+                heading_rad=0.0,
+                ang_vel_rads=0.0,
+            )
+            for pos, i, info in (*others, (4, 0, 0))
+        ]
+    )
+    return json.loads(json.dumps(build_snapshot(ctx, armed=True, samples_count=1)))
+
+
+@pytest.mark.parametrize("track", ["BL1", "BL1R"])
+def test_two_nearest_per_side_across_finish_even_if_lapped(track):
+    snap = _snapshot(
+        (5, -2, 0), (1, 3, 0), (16, 1, 0), (3, 2, 0), (7, -1, 0), (2, -3, 0), track=track
+    )
+    view = build_traffic_view(snap)
+    assert view.own.place == "P4" and not view.message
+    assert [r.place for r in view.ahead] == ["P16", "P3"]
+    assert [r.place for r in view.behind] == ["P7", "P5"]
+    assert 0 < view.ahead[0].metres < view.ahead[1].metres
+    assert 0 > view.behind[0].metres > view.behind[1].metres
+
+
+def test_exactly_alongside_keeps_both_neighbours_on_the_busy_side():
+    snap = _snapshot((3, 1, 0), (1, 2, 0), (8, 0, 0))
+    view = build_traffic_view(snap)
+    assert [r.place for r in view.ahead] == ["P3", "P1"]
+    assert [(r.place, r.metres) for r in view.behind] == [("P8", 0)]
+
+
+def test_ties_are_stable_even_if_the_snapshot_order_changes():
+    snap = _snapshot((9, 1, 0), (3, 1, 0), (7, 1, 0))
+    view = build_traffic_view(snap)
+    assert [r.place for r in view.ahead] == ["P3", "P7"]
+    snap["standings"].reverse()
+    assert build_traffic_view(snap) == view
+
+
+@pytest.mark.parametrize("info", [CCI_OOB, CCI_LAG])
+def test_bad_car_data_cannot_displace_a_valid_car(info):
+    snap = _snapshot((1, 1, info), (2, 2, 0), (3, 3, 0))
+    assert snap["standings"][0]["node"] is None
+    snap["standings"][1]["plid"] = "?"
+    view = build_traffic_view(snap)
+    assert view.message == tr("Partial data")
+    assert [r.place for r in view.ahead] == ["P2", "P3"]
+
+
+def test_no_guessing_from_place_or_invalid_positions():
+    snap = _snapshot((2, 0, 0))
+    other, own = snap["standings"]
+    other.pop("x")
+    view = build_traffic_view(snap)
+    assert not view.ahead and not view.behind
+    assert view.message == tr("Track position unavailable")
+    own.pop("node")
+    assert build_traffic_view(snap).own is None
+    assert build_traffic_view(dict(snap, track="XX1")).message == tr("Track reference unavailable")
+    assert build_traffic_view(dict(snap, insim_connected=False)).message == tr("Waiting for InSim")
+
+
+def test_pits_and_qualifying():
+    snap = _snapshot((2, 1, 0))
+    snap["session_mode"] = "qualifying"
+    view = build_traffic_view(snap)
+    assert not view.own.place and not view.ahead[0].place
+    other, own = snap["standings"]
+    other["in_pit"] = True
+    view = build_traffic_view(snap)
+    assert view.own and not view.ahead and not view.behind
+    assert view.message == tr("No other cars on track")
+    own["in_pit"] = True
+    assert build_traffic_view(snap).message == tr("IN THE PITS")
+
+
+@pytest.mark.parametrize("scale", [0.6, 1.0, 2.0])
+@pytest.mark.parametrize("full", [True, False])
+def test_driver_stays_in_middle_without_direction_labels(qapp, monkeypatch, scale, full):
+    snap = _snapshot((16, 1, 0), (3, 2, 0), (7, -1, 0), (5, -2, 0))
+    for car in snap["standings"]:
+        car["name"] = f"N{car['pos']}"
+        if not full and car["pos"] not in (4, 7):
+            car["in_pit"] = True
+    source = LiveDataSource()
+    source.feed(snap)
+    win = TrackTrafficWindow(source)
+    draws = {}
+    original = win._draw_text
+
+    def record(painter, rect, flags, text, font, colour):
+        draws[text] = (rect.center().y(), colour)
+        return original(painter, rect, flags, text, font, colour)
+
+    try:
+        win.resize(*(round(n * scale) for n in win._default_size))
+        monkeypatch.setattr(win, "_draw_text", record)
+        win.render_to_image()
+        assert not {tr("AHEAD"), tr("BEHIND"), "YOU", "TÚ", "▲", "▼"}.intersection(draws)
+        assert draws["N4"][1] == draws["P4"][1] == OVERLAY_DRIVER
+        assert draws["N7"][1] != OVERLAY_DRIVER
+        assert draws["N4"][0] == pytest.approx((win.height() + win._px(25) - win._px(8)) / 2, abs=1)
+        names = sorted((key for key in draws if key.startswith("N")), key=lambda key: draws[key][0])
+        assert names == (["N3", "N16", "N4", "N7", "N5"] if full else ["N4", "N7"])
+    finally:
+        dispose(win)

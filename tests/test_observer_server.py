@@ -17,6 +17,7 @@ import pytest
 from lfs_telemetry.app import observer_server
 from lfs_telemetry.app.observer_page import PAGE
 from lfs_telemetry.app.observer_server import ObserverServer, lan_addresses
+from lfs_telemetry.app_paths import data_dir
 from lfs_telemetry.telemetry.observer_feed import observer_state
 
 
@@ -59,6 +60,13 @@ def test_the_page(server, path):
     assert headers["x-content-type-options"] == "nosniff"
     assert int(headers["content-length"]) == len(body)
     assert body.decode("utf-8") == PAGE
+
+
+def test_only_the_bundled_display_font_is_available(server):
+    status, headers, body = ask(server, "/Oxanium.ttf")
+    assert status == 200 and headers["content-type"] == "font/ttf"
+    assert body == (data_dir() / "fonts" / "Oxanium.ttf").read_bytes()
+    assert ask(server, "/fonts/Oxanium.ttf")[0] == 404
 
 
 def test_before_the_first_snapshot_it_serves_an_empty_track(server):
@@ -216,7 +224,8 @@ def test_addresses_of_the_network_are_not_the_loopback():
 
 def test_the_page_loads_nothing_from_outside():
     assert not re.search(r"""(?:src|href)\s*=\s*["']?\s*(?:https?:)?//""", PAGE, re.IGNORECASE)
-    assert not re.search(r"@import|url\(", PAGE, re.IGNORECASE)
+    assert "@import" not in PAGE.lower()
+    assert re.findall(r"""url\(\s*['"]?([^'")\s]+)""", PAGE, re.IGNORECASE) == ["/Oxanium.ttf"]
     assert "<link" not in PAGE.lower() and "<iframe" not in PAGE.lower()
     # It asks its own server only, by relative paths.
     assert set(re.findall(r'json\("([^"]+)"\)', PAGE)) == {
