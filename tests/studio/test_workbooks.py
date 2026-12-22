@@ -112,8 +112,7 @@ def test_save_workbook_is_atomic_tmp_cleaned(tmp_path: Path):
 
 def test_builtin_template_names_non_empty():
     names = builtin_template_names()
-    assert "Default" in names
-    assert len(names) >= 5
+    assert names == ["Default", "Blank"]
 
 
 def test_each_builtin_template_uses_known_types():
@@ -123,9 +122,15 @@ def test_each_builtin_template_uses_known_types():
             for comp in ws.components:
                 assert comp.type in COMPONENT_TYPES
                 assert comp.title
-                # Every component must reference at least one channel
-                # (the renderer treats empty lists as a no-op).
-                assert comp.channels
+                if name != "Blank":
+                    assert comp.channels
+
+
+def test_blank_view_starts_with_one_editable_graph():
+    (sheet,) = builtin_template("Blank").worksheets
+    (chart,) = sheet.components
+    assert chart.type == "graph"
+    assert chart.channels == []
 
 
 def test_each_builtin_template_uses_real_channel_names():
@@ -233,8 +238,8 @@ def test_save_user_workbook_to_an_explicit_file(tmp_path, monkeypatch):
     [
         ("Default", True),
         (" default ", True),
-        ("Chassis / Aero", True),
-        ("Chassis _ Aero", True),  # what "Chassis / Aero" becomes as a file name
+        ("Blank", True),
+        ("Chassis _ Aero", False),  # the old template no longer occupies the name
         ("Suspensión", False),
         ("My default", False),
     ],

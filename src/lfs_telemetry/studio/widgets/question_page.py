@@ -1,11 +1,8 @@
-"""A page that answers one question about the laps.
+"""An analysis page for the selected laps.
 
-The workbook asks the user to know which channels to put side by side.
-A question page starts from what a driver or an engineer wants to know
-("are the tyres working inside their grip?") and lays out what answers
-it: a row of figures first, then the graphs, each with one line on how
-to read it. What goes on a page is data (:class:`PageSpec`); the pages
-themselves are in :mod:`.question_pages`.
+The tab names the subject. The page starts with the lap and axis controls,
+then shows a row of figures and graphs with a line on how to read each.
+The page definitions are :class:`PageSpec` instances in :mod:`.question_pages`.
 
 A page shows the delta to the reference lap once, at the top; every
 graph under it zooms and moves with the others and with the delta, and
@@ -24,28 +21,38 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import QPoint, Qt, QTimer
+from PySide6.QtCore import QPoint, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QIcon, QPixmap
 from PySide6.QtWidgets import (
+    QButtonGroup,
     QComboBox,
     QFrame,
     QHBoxLayout,
     QLabel,
+    QMenu,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
 
 from ...telemetry import LapTelemetry
-from ...telemetry.corners import corners_of
+from ...telemetry.corners import Corner, corners_of
 from ...telemetry.lap_kpis import Kpi
-from ..charts import LapLegend, MultiChannelChart, XYScatterPanel, lap_display_name
+from ..charts import LapLegend, MultiChannelChart, XYScatterPanel, lap_display_names
+from ..charts.lap_arrays import LapArrayCache
 from ..charts.wheel_grid import WheelGridChart
 from ..i18n import tr
 from ..models.captures_model import REFERENCE_MARK
 from ..models.lap_set import LapSet
 from ..signals import SignalBus
-from ..theme import MUTED_COLOR, PANEL_COLOR, SECONDARY_TEXT_COLOR, TEXT_COLOR
+from ..theme import MAP_GAIN_COLOR, PANEL_COLOR, SECONDARY_TEXT_COLOR, TEXT_COLOR, trace_color
+from ._analysis_values import LapReading, comparison
+from ._chart_export import add_chart_exports, add_table_exports
+from ._corner_metrics import corner_change, corner_labels, corner_values
+from ._info_button import InfoButton
+from ._metric_help import metric_help
 from ._tiles import TileRow
 from .corner_table import CornerTable
 
@@ -60,7 +67,7 @@ CORNERS = "corners"
 CORNER_MARGIN_M = 100.0
 
 #: Height of the strip of the delta to the reference lap.
-_DELTA_HEIGHT = 140
+_DELTA_HEIGHT = 118
 #: Least height of a section, by kind.
 _MIN_HEIGHT = {GRAPH: 150, WHEELS: 300, XY: 360, CORNERS: 0}
 
@@ -100,18 +107,31 @@ class Tile:
 
 
 @dataclass(frozen=True, slots=True)
+class ChartGroup:
+    """A shortcut to related sections, in the same order as the full page."""
+
+    title: str
+    sections: tuple[int, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class PageSpec:
-    """What a page is called, the question it answers and what it shows."""
+    """The tab title and the figures and sections shown on the page."""
 
     key: str
     title: str
-    question: str
     tiles: tuple[Tile, ...]
     sections: tuple[Section, ...]
+    groups: tuple[ChartGroup, ...] = ()
 
 
 class QuestionPage(QWidget):
     """The widget of one :class:`PageSpec`."""
+
+    study_changed = Signal(object)
+    corner_focused = Signal(float, float)
+    corner_reset = Signal()
+    corner_changed = Signal(object)
 
     def __init__(
         self,
@@ -127,16 +147,24 @@ class QuestionPage(QWidget):
         self._lap_set = laps
         self._signals = signals
         self._laps: list[LapTelemetry] = []
-        # The lap the figures describe, by name, so that it survives a lap
-        # being added to or dropped from the selection.
-        self._study: str | None = None
+        # A file keeps its identity when another lap with the same name is
+        # added or dropped. Only laps created in memory rely on their slot.
+        self._study: Path | int | None = None
         self._built = False
+        self._study_dirty = False
         self._stale = True
         # Everything with an x-axis of the lap, the delta strip first.
         self._charts: list[MultiChannelChart | WheelGridChart] = []
         self._clouds: list[XYScatterPanel] = []
         self._tables: list[CornerTable] = []
         self._delta: MultiChannelChart | None = None
+        self._samples = LapArrayCache()
+        self._readings: list[tuple[QLabel, tuple[str, ...]]] = []
+        self._cursor: float | None = None
+        self._frames: list[QFrame] = []
+        self._corners: list[Corner] = []
+        self._focused_corner: tuple[float, float, float] | None = None
+        self._corner_pending = False
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(6, 6, 6, 6)
@@ -144,26 +172,33 @@ class QuestionPage(QWidget):
 
         head = QHBoxLayout()
         head.setSpacing(8)
-        question = QLabel(tr(spec.question), self)
-        question.setStyleSheet(f"color: {TEXT_COLOR}; font-size: 11pt; font-weight: 600;")
-        head.addWidget(question, 1)
+        self._jump = QPushButton(tr("Go to chart"), self)
+        self._jump.setMenu(QMenu(self._jump))
+        self._jump.setEnabled(False)
+        head.addWidget(self._jump)
         # Which lap the others are measured against, and whether the user
         # fixed it or it is just the first of the selection.
         self._reference_lbl = QLabel("", self)
-        self._reference_lbl.setStyleSheet(f"color: {SECONDARY_TEXT_COLOR};")
+        self._reference_lbl.setStyleSheet(f"color: {trace_color(0)}; font-weight: 600;")
+        self._reference_lbl.setTextFormat(Qt.TextFormat.PlainText)
+        self._reference_lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self._reference_lbl.setToolTip(
             tr(
                 "The lap the others are compared with. To fix one for this car and "
                 "track, right-click a lap in the Captures panel."
             )
         )
-        head.addWidget(self._reference_lbl)
+        head.addWidget(self._reference_lbl, 1)
         head.addWidget(QLabel(tr("Lap:"), self))
         self._lap_combo = QComboBox(self)
-        self._lap_combo.setMinimumWidth(160)
+        self._lap_combo.setMinimumWidth(150)
+        self._lap_combo.setMaximumWidth(260)
+        self._lap_combo.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
         self._lap_combo.setToolTip(tr("The lap the figures describe."))
         self._lap_combo.currentIndexChanged.connect(self._on_study_chosen)
-        head.addWidget(self._lap_combo)
+        head.addWidget(self._lap_combo, 1)
         head.addWidget(QLabel(tr("X-axis: "), self))
         self._axis_combo = QComboBox(self)
         self._axis_combo.addItem(tr("Distance"), "distance")
@@ -178,11 +213,23 @@ class QuestionPage(QWidget):
 
         self._tiles = TileRow(self)
         for tile in spec.tiles:
-            self._tiles.add_tile(tile.key, tr(tile.title))
+            self._tiles.add_tile(tile.key, tr(tile.title), metric_help(tile.title))
         outer.addWidget(self._tiles)
+        self._corner_tiles = TileRow(self)
+        self._corner_tiles.hide()
+        self._corner_labels = corner_labels(spec.key)
+        outer.addWidget(self._corner_tiles)
 
         self._legend = LapLegend(self)
-        outer.addWidget(self._legend)
+        legend_row = QHBoxLayout()
+        legend_row.addWidget(self._legend, 1)
+        self._position = QLabel(self)
+        self._position.setStyleSheet("color: #acdcff; font-weight: 600;")
+        legend_row.addWidget(self._position)
+        self._delta_actions = QWidget(self)
+        self._delta_actions.hide()
+        legend_row.addWidget(self._delta_actions)
+        outer.addLayout(legend_row)
 
         # Filled when the page is first shown.
         self._body = QVBoxLayout()
@@ -191,7 +238,7 @@ class QuestionPage(QWidget):
         outer.addLayout(self._body, 1)
         self._empty = QLabel(tr("Select a lap in the Captures panel."), self)
         self._empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._empty.setStyleSheet(f"color: {MUTED_COLOR}; padding: 24px;")
+        self._empty.setStyleSheet(f"color: {SECONDARY_TEXT_COLOR}; padding: 24px;")
         self._body.addWidget(self._empty, 1)
 
         laps.changed.connect(self._on_laps_changed)
@@ -224,13 +271,14 @@ class QuestionPage(QWidget):
         """The lap the figures describe: the one chosen, else the first compared one."""
         if not self._laps:
             return None
-        names = [lap_display_name(lap, index) for index, lap in enumerate(self._laps)]
-        if self._study in names:
-            return self._laps[names.index(self._study)]
+        for index, lap in enumerate(self._laps):
+            if (lap.source_path or index) == self._study:
+                return lap
         return self._laps[1] if len(self._laps) > 1 else self._laps[0]
 
     def reset_zoom(self) -> None:
         """Show the whole lap on every graph of the page."""
+        self._clear_corner()
         for chart in self._charts:
             chart.reset_zoom()
 
@@ -244,10 +292,19 @@ class QuestionPage(QWidget):
             self._build()
         if self._stale:
             self._refresh()
+        elif self._study_dirty:
+            self._fill_lap_combo()
+            self._update_tiles()
+            self._fill_tables()
+        self._study_dirty = False
+        if self._corner_pending:
+            self._apply_corner()
 
     def _build(self) -> None:
         """Create the delta strip and the sections (once, at the first show)."""
         self._built = True
+        for key, (title, help_text) in self._corner_labels.items():
+            self._corner_tiles.add_tile(key, title, help_text)
         kind = self._signals.x_axis_kind()
 
         # In a box of its own, whose margins make its plot as wide as
@@ -255,14 +312,36 @@ class QuestionPage(QWidget):
         self._delta_box = QWidget(self)
         self._delta_row = QHBoxLayout(self._delta_box)
         self._delta_row.setContentsMargins(0, 0, 0, 0)
-        delta = MultiChannelChart(self._delta_box)
+        delta = MultiChannelChart(self._delta_box, analysis=True)
         delta.set_x_title_visible(False)
         delta.set_axis_kind(kind)
         self._delta_row.addWidget(delta)
         self._delta_box.setFixedHeight(_DELTA_HEIGHT)
         self._delta_box.hide()
         self._delta = delta
+        actions = QHBoxLayout(self._delta_actions)
+        actions.setContentsMargins(0, 0, 0, 0)
+        self._delta_value = QLabel(self._delta_actions)
+        actions.addWidget(self._delta_value)
+        self._reset_delta_value()
+        actions.addWidget(
+            InfoButton(
+                tr("Δt vs ref [s]"),
+                tr(
+                    "At this distance, a positive value means time lost to the reference lap. A negative value means time gained."
+                ),
+            )
+        )
+        add_table_exports(
+            actions,
+            tr("Δt vs ref [s]"),
+            delta,
+            delta.visible_delta_frame,
+            self._lap_set.laps,
+            with_reference=True,
+        )
         self._wire(delta)
+        self._build_filters()
         self._body.addWidget(self._delta_box)
 
         scroll = QScrollArea(self)
@@ -274,19 +353,103 @@ class QuestionPage(QWidget):
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(8)
         for section in self.spec.sections:
-            column.addWidget(self._section_frame(section, host, kind))
-        column.addStretch(1)
+            frame = self._section_frame(section, host, kind)
+            self._frames.append(frame)
+            column.addWidget(frame, 1)
+            action = self._jump.menu().addAction(tr(section.title))
+            action.triggered.connect(lambda _checked=False, target=frame: self._jump_to(target))
         scroll.setWidget(host)
         self._scroll = scroll
         self._body.addWidget(scroll, 1)
         scroll.hide()
         self._charts.insert(0, delta)
 
+    def _build_filters(self) -> None:
+        self._filters = QWidget(self)
+        self._filters.setStyleSheet("""
+            QPushButton {
+                padding: 4px 9px; color: #b6c7d7; background: #19232d;
+                border: 1px solid #2d3b49; border-radius: 4px; font-weight: 500;
+            }
+            QPushButton:checked { color: #c6ecff; background: #183e5c; border-color: #52baff; }
+            QPushButton:hover { background: #2b3b4c; color: white; }
+            QPushButton:disabled { color: #687786; }
+            QPushButton:focus { border-color: white; }
+        """)
+        row = QHBoxLayout(self._filters)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(4)
+        self._groups = QButtonGroup(self)
+        labels = [tr("All charts"), *(tr(group.title) for group in self.spec.groups)]
+        for index, label in enumerate(labels):
+            button = QPushButton(label, self._filters)
+            button.setCheckable(True)
+            button.setChecked(index == 0)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            self._groups.addButton(button, index)
+            row.addWidget(button)
+        self._groups.idClicked.connect(self._select_group)
+        row.addStretch(1)
+        self._delta_btn = QPushButton(tr("Δ time"), self._filters)
+        self._delta_btn.setToolTip(tr("Show or hide the time difference graph."))
+        self._delta_btn.setCheckable(True)
+        self._delta_btn.setChecked(True)
+        self._delta_btn.toggled.connect(self._show_delta)
+        row.addWidget(self._delta_btn)
+        self._previous = QPushButton("‹", self._filters)
+        self._next = QPushButton("›", self._filters)
+        self._corner_pick = QComboBox(self._filters)
+        self._corner_pick.setPlaceholderText(tr("Manual zoom"))
+        self._corner_pick.currentIndexChanged.connect(self._pick_corner)
+        self._corner_pick.setMinimumWidth(132)
+        for arrow, label, step in (
+            (self._previous, tr("Previous corner"), -1),
+            (self._next, tr("Next corner"), 1),
+        ):
+            arrow.setAccessibleName(label)
+            arrow.setToolTip(label)
+            arrow.setFixedWidth(28)
+            arrow.clicked.connect(
+                lambda _checked=False, offset=step: self._corner_pick.setCurrentIndex(
+                    max(0, self._corner_pick.currentIndex()) + offset
+                )
+            )
+        row.addWidget(self._previous)
+        row.addWidget(self._corner_pick)
+        row.addWidget(self._next)
+        self._body.addWidget(self._filters)
+        self._filters.hide()
+
+    def _select_group(self, index: int) -> None:
+        """Only change visibility. Keep the same plots, lap selection, zoom and exports."""
+        selected = self.spec.groups[index - 1].sections if index else range(len(self._frames))
+        for i, frame in enumerate(self._frames):
+            frame.setVisible(i in selected)
+        self._scroll.verticalScrollBar().setValue(0)
+        self._update_corner_tiles()
+        self._sync_legend()
+        self._show_delta()
+
+    def _has_lap_axis(self) -> bool:
+        return any(
+            not frame.isHidden() and section.kind != XY
+            for frame, section in zip(self._frames, self.spec.sections, strict=True)
+        )
+
+    def _jump_to(self, frame: QFrame) -> None:
+        if frame.isHidden():
+            self._groups.button(0).click()
+        host = self._scroll.widget()
+        layout = host.layout() if host else None
+        if layout is not None:
+            layout.activate()
+        self._scroll.verticalScrollBar().setValue(frame.y())
+
     def _section_frame(self, section: Section, parent: QWidget, kind: str) -> QFrame:
         frame = QFrame(parent)
         frame.setObjectName("questionSection")
         frame.setStyleSheet(
-            f"#questionSection {{ background-color: {PANEL_COLOR}; border-radius: 3px; }}"
+            f"#questionSection {{ background-color: {PANEL_COLOR}; border-radius: 6px; }}"
         )
         box = QVBoxLayout(frame)
         box.setContentsMargins(6, 4, 6, 4)
@@ -294,23 +457,25 @@ class QuestionPage(QWidget):
         caption = QHBoxLayout()
         caption.setSpacing(10)
         title = QLabel(tr(section.title), frame)
-        title.setStyleSheet(f"color: {TEXT_COLOR}; font-weight: 600;")
-        caption.addWidget(title)
-        how = QLabel(tr(section.how), frame)
-        how.setStyleSheet(f"color: {SECONDARY_TEXT_COLOR};")
-        how.setWordWrap(True)
-        caption.addWidget(how, 1)
+        title.setStyleSheet(f"color: {TEXT_COLOR}; font-size: 10pt; font-weight: 600;")
+        title.setWordWrap(False)
         box.addLayout(caption)
 
-        body: QWidget
+        body: MultiChannelChart | WheelGridChart | XYScatterPanel
         if section.kind == CORNERS:
             table = CornerTable(frame)
+            caption.addWidget(title)
+            caption.addWidget(InfoButton(title.text(), table.explanation, table.example))
+            how = QLabel(tr(section.how), frame)
+            how.setStyleSheet(f"color: {SECONDARY_TEXT_COLOR};")
+            how.setWordWrap(True)
+            caption.addWidget(how, 1)
             table.corner_chosen.connect(self._show_corner)
             self._tables.append(table)
             box.addWidget(table)
             return frame
         if section.kind == WHEELS:
-            grid = WheelGridChart(section.channels[0], frame)
+            grid = WheelGridChart(section.channels[0], frame, analysis=True)
             grid.set_axis_kind(kind)
             self._wire(grid)
             self._charts.append(grid)
@@ -321,7 +486,7 @@ class QuestionPage(QWidget):
             self._clouds.append(cloud)
             body = cloud
         else:
-            chart = MultiChannelChart(frame)
+            chart = MultiChannelChart(frame, analysis=True)
             chart.set_delta_visible(False)
             chart.set_x_title_visible(False)
             chart.set_overlay_mode(section.overlay)
@@ -331,6 +496,22 @@ class QuestionPage(QWidget):
             self._wire(chart)
             self._charts.append(chart)
             body = chart
+        caption.addWidget(title)
+        caption.addWidget(InfoButton(title.text(), tr(section.how)))
+        if isinstance(body, MultiChannelChart | WheelGridChart):
+            reading = QLabel(frame)
+            reading.setTextFormat(Qt.TextFormat.RichText)
+            reading.setStyleSheet(f"color: {TEXT_COLOR}; font-size: 10pt; font-weight: 600;")
+            reading.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight)
+            reading.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+            caption.addWidget(reading, 1)
+            channels = (
+                tuple(body.columns()) if isinstance(body, WheelGridChart) else section.channels
+            )
+            self._readings.append((reading, channels))
+        else:
+            caption.addStretch(1)
+        add_chart_exports(caption, title.text(), body, self._lap_set, self._signals)
         body.setMinimumHeight(max(body.minimumHeight(), _MIN_HEIGHT[section.kind]))
         box.addWidget(body, 1)
         return frame
@@ -348,6 +529,8 @@ class QuestionPage(QWidget):
     # ------------------------------------------------------------------
 
     def _on_laps_changed(self, _laps: list) -> None:
+        if self._focused_corner is not None:
+            self.follow_corner(None)
         self._stale = True
         if self.isVisible():
             self._refresh()
@@ -355,16 +538,19 @@ class QuestionPage(QWidget):
     def _refresh(self) -> None:
         """Bring the legend, the figures and the graphs in line with the laps."""
         self._stale = False
+        self._samples.clear()
+        self._clear_readings()
         laps = self._laps = self._lap_set.laps()
-        self._legend.set_laps(laps)
         self._fill_lap_combo()
         self._update_reference_label()
         self._update_tiles()
         if not self._built:
             return
         has_laps = bool(laps)
+        self._jump.setEnabled(has_laps)
         self._empty.setVisible(not has_laps)
         self._scroll.setVisible(has_laps)
+        self._filters.setVisible(has_laps and bool(self.spec.groups))
         for panel in (*self._charts, *self._clouds):
             # One graph that fails does not blank the page.
             try:
@@ -372,22 +558,34 @@ class QuestionPage(QWidget):
             except Exception:
                 LOG.exception("a graph of page %r could not be updated", self.spec.key)
         self._shade_corners()
+        self._sync_legend()
         self._fill_tables()
         self._show_delta()
 
     def _fill_lap_combo(self) -> None:
-        names = [lap_display_name(lap, index) for index, lap in enumerate(self._laps)]
+        names = lap_display_names(self._laps)
         study = self.study_lap()
         combo = self._lap_combo
         combo.blockSignals(True)
         try:
             combo.clear()
-            combo.addItems(names)
+            for index, name in enumerate(names):
+                marker = QPixmap(10, 10)
+                marker.fill(QColor(trace_color(index)))
+                combo.addItem(QIcon(marker), f"L{index + 1} · {name}" if len(names) > 3 else name)
             if study is not None:
                 combo.setCurrentIndex(next(i for i, lap in enumerate(self._laps) if lap is study))
         finally:
             combo.blockSignals(False)
         combo.setEnabled(len(names) > 1)
+        self._sync_legend()
+
+    def _sync_legend(self) -> None:
+        shared = any(
+            isinstance(chart, MultiChannelChart) and chart.isVisible() and chart.has_shared_rows()
+            for chart in self.charts()
+        )
+        self._legend.set_laps(self._laps, focus=self._lap_combo.currentIndex(), styles=shared)
 
     def reference_text(self) -> str:
         """What the header says of the reference lap ("" with fewer than two laps)."""
@@ -397,7 +595,7 @@ class QuestionPage(QWidget):
         if len(self._laps) < 2:
             self._reference_lbl.setText("")
             return
-        name = lap_display_name(self._laps[0], 0)
+        name = self._lap_combo.itemText(0)
         fixed = self._signals.reference_lap()
         source = self._laps[0].source_path
         is_fixed = fixed is not None and source is not None and Path(source) == Path(fixed)
@@ -406,9 +604,25 @@ class QuestionPage(QWidget):
 
     def _on_study_chosen(self, index: int) -> None:
         if 0 <= index < len(self._laps):
-            self._study = lap_display_name(self._laps[index], index)
+            self._study = self._laps[index].source_path or index
+            self._sync_legend()
             self._update_tiles()
             self._fill_tables()
+            if self._cursor is not None:
+                self._read_cursor(self._cursor)
+            self.study_changed.emit(self._study)
+
+    def follow_study(self, study: Path | int | None) -> None:
+        """Retain the same selected lap across topics without building hidden plots."""
+        if self._study == study:
+            return
+        self._study = study
+        if self.isVisible():
+            self._fill_lap_combo()
+            self._update_tiles()
+            self._fill_tables()
+        else:
+            self._study_dirty = True
 
     # ------------------------------------------------------------------
     # The corners of the track
@@ -421,13 +635,22 @@ class QuestionPage(QWidget):
     def _shade_corners(self) -> None:
         """Shade and number the corners of the track on every graph of the page."""
         bands: list[tuple[float, float, str]] = []
+        self._corners = []
         if self._laps:
             try:
                 found = corners_of(self._laps[0])
             except Exception:
                 LOG.exception("the corners of the track could not be worked out")
                 found = []
+            self._corners = found
             bands = [(corner.start_m, corner.end_m, str(corner.number)) for corner in found]
+        self._corner_pick.blockSignals(True)
+        self._corner_pick.clear()
+        self._corner_pick.addItem(tr("Whole lap"))
+        for corner in self._corners:
+            self._corner_pick.addItem(tr("Corner {n}").format(n=corner.number))
+        self._corner_pick.blockSignals(False)
+        self._set_corner_index(0)
         for chart in self._charts:
             chart.set_bands(bands)
 
@@ -447,41 +670,130 @@ class QuestionPage(QWidget):
         """The user clicked a corner: every graph shows it, the cursor goes to its apex."""
         if self._signals.x_axis_kind() != "distance":
             return  # a corner is a place on the lap, not a time
-        for chart in self._charts:
-            chart.set_x_range(start_m - CORNER_MARGIN_M, end_m + CORNER_MARGIN_M)
+        self.follow_corner((start_m, apex_m, end_m))
+        self.corner_changed.emit(self._focused_corner)
+        self.corner_focused.emit(start_m, end_m)
         self._signals.cursor_moved.emit(float(apex_m))
 
+    def _set_corner_index(self, index: int) -> None:
+        self._corner_pick.blockSignals(True)
+        self._corner_pick.setCurrentIndex(index)
+        self._corner_pick.blockSignals(False)
+        self._previous.setEnabled(index > 1)
+        self._next.setEnabled(index < len(self._corners))
+
+    def _pick_corner(self, index: int) -> None:
+        if index == 0:
+            self.reset_zoom()
+        elif 0 < index <= len(self._corners):
+            corner = self._corners[index - 1]
+            self._show_corner(corner.start_m, corner.apex_m, corner.end_m)
+
+    def follow_corner(self, focus: tuple[float, float, float] | None) -> None:
+        """Apply a shared corner on demand, leaving unopened pages unbuilt."""
+        self._focused_corner = focus
+        self._corner_pending = True
+        if self.isVisible() and self._built:
+            self._apply_corner()
+
+    def _apply_corner(self) -> None:
+        self._corner_pending = False
+        if self._focused_corner is None:
+            self.reset_zoom()
+            return
+        start_m, apex_m, end_m = self._focused_corner
+        index = next((i for i, c in enumerate(self._corners, 1) if c.apex_m == apex_m), -1)
+        self._set_corner_index(index)
+        for chart in self._charts:
+            chart.set_x_range(start_m - CORNER_MARGIN_M, end_m + CORNER_MARGIN_M)
+        self._update_corner_tiles()
+
+    def _clear_corner(self, *, manual: bool = False) -> None:
+        self._tiles.show()
+        self._corner_tiles.hide()
+        if self._built:
+            self._set_corner_index(-1 if manual else 0)
+        if self._focused_corner is not None:
+            self._focused_corner = None
+            self.corner_changed.emit(None)
+            if not manual and self.isVisible():
+                self.corner_reset.emit()
+
     def _update_tiles(self) -> None:
+        self._update_corner_tiles()
         lap = self.study_lap()
         if lap is None:
             self._tiles.clear_values()
             return
         reference = self._laps[0] if self._laps[0] is not lap else None
         for tile in self.spec.tiles:
+            change = ""
+            context = ""
             try:
                 figure = tile.figure(lap)
                 note = tile.note(lap) if tile.note is not None else ""
-                if not note and reference is not None:
+                if reference is not None:
                     against = tile.figure(reference)
                     if against.value is not None:
+                        context = note
                         note = tr("ref {value}").format(value=against.text())
+                        if tile.key == "hottest" and tile.note:
+                            note = f"{note} {tile.note(reference)}"
+                        change = comparison(figure, against)
             except Exception:
                 LOG.exception(
                     "figure %r of page %r could not be worked out", tile.key, self.spec.key
                 )
                 figure, note = Kpi(None), ""
-            self._tiles.tile(tile.key).set_value(figure.text(""), note)
+            self._tiles.tile(tile.key).set_value(
+                figure.text(""), note, change=change, timed=tile.key == "lap", context=context
+            )
+
+    def _update_corner_tiles(self) -> None:
+        """A corner limits the figures as well as the zoom, except on the full-lap G-G view."""
+        if not self._built or not self._corner_labels:
+            return
+        index = self._corner_pick.currentIndex() - 1
+        lap = self.study_lap()
+        scoped = (
+            self._focused_corner is not None
+            and 0 <= index < len(self._corners)
+            and self._has_lap_axis()
+        )
+        self._tiles.setVisible(not scoped)
+        self._corner_tiles.setVisible(scoped)
+        if not scoped or lap is None:
+            return
+
+        def figures(source: LapTelemetry) -> dict[str, Kpi]:
+            try:
+                return corner_values(self.spec.key, source, self._corners, index)
+            except (TypeError, ValueError, IndexError, KeyError):
+                LOG.exception("Could not read corner %s for %s", index, self.spec.key)
+                return {}
+
+        values = figures(lap)
+        ref = figures(self._laps[0]) if lap is not self._laps[0] else {}
+        for key in self._corner_labels:
+            value = values.get(key, Kpi(None))
+            other = ref.get(key, Kpi(None))
+            note = tr("ref {value}").format(value=other.text()) if other.text("") else ""
+            self._corner_tiles.tile(key).set_value(
+                value.text(""), note, change=corner_change(key, value, other), timed=key == "time"
+            )
 
     # ------------------------------------------------------------------
     # One x-axis for the whole page
     # ------------------------------------------------------------------
 
     def _on_zoomed(self, source: object, lo: float, hi: float) -> None:
+        self._clear_corner(manual=True)
         for chart in self._charts:
             if chart is not source:
                 chart.set_x_range(lo, hi)
 
     def _on_zoom_reset(self, source: object) -> None:
+        self._clear_corner()
         for chart in self._charts:
             if chart is not source:
                 chart.reset_zoom()
@@ -491,6 +803,8 @@ class QuestionPage(QWidget):
         self._signals.set_x_axis_kind(kind)
 
     def _on_axis_changed(self, kind: str) -> None:
+        self._clear_readings()
+        self._clear_corner()
         self._axis_combo.blockSignals(True)
         try:
             self._axis_combo.setCurrentIndex(self._axis_combo.findData(kind))
@@ -504,7 +818,15 @@ class QuestionPage(QWidget):
         """Show the delta strip when there is a delta: two laps, by distance."""
         if self._delta is None:
             return
-        self._delta_box.setVisible(bool(self._laps) and self._delta.has_delta())
+        has_axis = self._has_lap_axis()
+        self._position.setVisible(has_axis)
+        corners = has_axis and bool(self._corners) and self._signals.x_axis_kind() == "distance"
+        for control in (self._corner_pick, self._previous, self._next):
+            control.setVisible(corners)
+        available = has_axis and self._delta.has_delta()
+        self._delta_btn.setVisible(available)
+        self._delta_box.setVisible(available and self._delta_btn.isChecked())
+        self._delta_actions.setVisible(not self._delta_box.isHidden())
         QTimer.singleShot(0, self, self._fit_delta)
 
     def _fit_delta(self) -> None:
@@ -538,8 +860,46 @@ class QuestionPage(QWidget):
         for chart in self._charts:
             if chart.isVisible():
                 chart.set_cursor_x(x)
+        self._read_cursor(x)
+
+    def _reset_delta_value(self) -> None:
+        self._delta_value.setText(tr("Δ ref [s]"))
+        self._delta_value.setStyleSheet(f"color: {TEXT_COLOR}; font-weight: 600;")
+
+    def _clear_readings(self) -> None:
+        self._cursor = None
+        self._position.clear()
+        for label, _ in self._readings:
+            label.clear()
+        if self._built:
+            self._reset_delta_value()
+
+    def _read_cursor(self, x: float) -> None:
+        lap = self.study_lap()
+        if lap is None or not self._built:
+            return
+        self._cursor = x
+        kind = self._signals.x_axis_kind()
+        self._position.setText(f"{x:.0f} m" if kind == "distance" else f"{x:.2f} s")
+        current = LapReading(self._samples, lap, kind, x)
+        reference = None
+        if lap is not self._laps[0]:
+            reference = LapReading(self._samples, self._laps[0], kind, x)
+        for label, columns in self._readings:
+            label.setText(current.section(columns, reference))
+        if self._delta is not None and self._delta_box.isVisible():
+            index = self._lap_combo.currentIndex()
+            dt = self._delta.delta_at(index, x)
+            if dt is None:
+                self._reset_delta_value()
+            else:
+                dt = round(dt, 3) or 0.0
+                colour = MAP_GAIN_COLOR if dt < 0 else "#ff8087" if dt > 0 else TEXT_COLOR
+                self._delta_value.setText(f'Δ <span style="color:{colour}">{dt:+.3f} s</span>')
 
     def _on_cursor_left(self) -> None:
+        if self._cursor is not None:
+            self._clear_readings()
         for chart in self._charts:
             chart.hide_cursor()
 
@@ -555,6 +915,7 @@ __all__ = [
     "GRAPH",
     "WHEELS",
     "XY",
+    "ChartGroup",
     "PageSpec",
     "QuestionPage",
     "Section",

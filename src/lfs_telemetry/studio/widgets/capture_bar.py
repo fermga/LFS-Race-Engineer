@@ -364,9 +364,12 @@ class CaptureBar(QWidget):
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(6, 2, 6, 2)
+        self._controls = layout
         layout.setSpacing(14)
         layout.addWidget(self._button)
         layout.addLayout(lines, 1)
+        self._navigation = QHBoxLayout()
+        layout.addLayout(self._navigation)
         layout.addWidget(self._btn_settings)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
@@ -379,6 +382,14 @@ class CaptureBar(QWidget):
         self._timer.timeout.connect(self._poll)
         self._timer.start()
         self._poll()
+
+    def add_lap_selector(self, button: QPushButton) -> None:
+        """Anchor the lap flyout at the far left in every workspace."""
+        self._controls.insertWidget(0, button)
+
+    def add_navigation(self, navigation: QWidget) -> None:
+        """Keep workspace switches available even with both side docks open."""
+        self._navigation.addWidget(navigation)
 
     # ------------------------------------------------------------------
     # For the window

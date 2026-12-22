@@ -1,20 +1,20 @@
-"""Per-wheel grip panel: how close each tyre is to its limit, and past it, how."""
+"""Per-wheel grip panel: how close each tyre is to its limit, and which events occurred."""
 
 from __future__ import annotations
 
-import math
-from collections.abc import Mapping
 from typing import Any
 
-from PySide6.QtCore import QRectF, Qt
+from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (
+    QColor,
     QFont,
     QPainter,
     QPen,
+    QPolygonF,
 )
 
 from ....telemetry.constants import WHEEL_ORDER_CANON
-from ....telemetry.tyre_state import MIN_LOAD_N, TyreState, state_of
+from ....telemetry.tyre_state import TyreState, state_of
 from ...i18n import tr
 from ...theme import (
     OVERLAY_ABSENT,
@@ -25,19 +25,20 @@ from ...theme import (
     OVERLAY_GOOD,
     OVERLAY_INK,
     OVERLAY_PAST,
-    OVERLAY_TEXT,
+    TYRE_LOCK,
+    TYRE_SLIDE,
+    TYRE_SPIN,
 )
 from .._format import NO_VALUE
 from ..live_data_source import LiveDataSource
 from ._base import (
-    CAPTION_PT,
     NOTE_PT,
     PAD,
     _LiveModuleWindow,
+    display_font,
 )
 
 _CENTRE = int(Qt.AlignmentFlag.AlignCenter)
-_LEFT = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
 
 # ---------------------------------------------------------------------------
 # What the panel shows
@@ -54,48 +55,16 @@ _LEFT = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
 #   is driven in yellow), orange past it and red far past it: with one
 #   colour for both, a driver with on-off controls saw the panel go from
 #   green to red with nothing in between;
-# * three lights say which way the tyre went past the limit: locked,
-#   spinning, sliding sideways. A light that is on is orange, the colour of
-#   "past the limit" in every module; its letter and its place say which
-#   of the three it is.
-
-#: Friction use (``|F| / load``) at which a tyre starts to work, and at
-#: which it works fully: a tyre that is not loaded tells nothing about the
-#: grip trend.
-MU_DEMAND_LOW = 0.3
-MU_DEMAND_HIGH = 1.0
+# * each event has a dedicated lamp. Glyph and position distinguish them
+#   even without colour. Multiple alerts can light at once.
 
 #: Snapshots (ten a second) a light stays on after its event, so that a
 #: lock-up of a tenth of a second can be read. The colour does not wait.
 LIGHT_HOLD_TICKS = 3
 #: Share of the width of a tyre's cell given to its three warnings.
-LIGHTS_SHARE = 0.44
-#: Size of the word in a warning box, in points at the default size.
-LIGHT_PT = 7.0
-
-
-def light_words() -> tuple[str, str, str]:
-    """The words of the three warnings, in the order of :data:`LIGHTS`."""
-    return (tr("LOCK"), tr("SPIN"), tr("SLIDE"))
-
-
-#: The lights of a wheel, in the order they are drawn.
+LIGHTS_SHARE = 0.31
 LIGHTS = ("lock", "spin", "slide")
-
-
-def _ramp(value: float, start: float, full: float) -> float:
-    """0 at *start*, 1 at *full*, linear in between."""
-    return max(0.0, min(1.0, (value - start) / (full - start)))
-
-
-def friction_use(row: Mapping[str, Any]) -> float:
-    """``|F| / load`` of a tyre row; 0 for a wheel in the air."""
-    load_n = float(row.get("load_n") or 0.0)
-    if load_n < MIN_LOAD_N:
-        return 0.0
-    fx_n = float(row.get("fx_n") or 0.0)
-    fy_n = float(row.get("fy_n") or 0.0)
-    return math.hypot(fx_n, fy_n) / load_n
+LIGHT_COLORS = (TYRE_LOCK, TYRE_SPIN, TYRE_SLIDE)
 
 
 _BAND_AIRBORNE = 0
@@ -125,13 +94,9 @@ def band_of(state: TyreState) -> int:
     return _BAND_GOOD
 
 
-#: Change of the weighted grip trend below which the arrow stays flat.
-TREND_DEADBAND = 0.01
-
-# corner, grip %, colour band, (locked, spinning, sliding), temperature, trend sign
-_WheelView = tuple[str, int, int, tuple[bool, bool, bool], str, int]
-# wheels (None without wheel telemetry), corner with the least grip
-_GripView = tuple[tuple[_WheelView, ...] | None, str]
+# Corner, grip in hand, colour band, simultaneous alerts
+_WheelView = tuple[str, int, int, tuple[bool, bool, bool]]
+_GripView = tuple[_WheelView, ...]
 
 _IN_THE_AIR = TyreState(False, 1.0, False, False, False)
 
@@ -158,27 +123,18 @@ class TyreRiskWindow(_LiveModuleWindow):
         # green for a second.
         self._primed = False
         self._grip_smoothed: dict[str, float] = dict.fromkeys(WHEEL_ORDER_CANON, 1.0)
-        self._grip_short: dict[str, float] = dict.fromkeys(WHEEL_ORDER_CANON, 1.0)
-        self._grip_long: dict[str, float] = dict.fromkeys(WHEEL_ORDER_CANON, 1.0)
-        self._trend: dict[str, float] = dict.fromkeys(WHEEL_ORDER_CANON, 0.0)
         self._state: dict[str, TyreState] = dict.fromkeys(WHEEL_ORDER_CANON, _IN_THE_AIR)
         self._light_hold: dict[str, dict[str, int]] = {
             corner: dict.fromkeys(LIGHTS, 0) for corner in WHEEL_ORDER_CANON
         }
-        # The number follows the tyre within two snapshots; the trend
-        # compares the last third of a second with the last second and a half.
+        # The number follows the tyre within two snapshots.
         self._ema_alpha = 0.5
-        self._short_alpha = 0.35
-        self._long_alpha = 0.06
 
     def _reset_smoothing(self) -> None:
         """Forget the grip history: the next rows start from full grip."""
         self._primed = False
         for corner in WHEEL_ORDER_CANON:
             self._grip_smoothed[corner] = 1.0
-            self._grip_short[corner] = 1.0
-            self._grip_long[corner] = 1.0
-            self._trend[corner] = 0.0
             self._state[corner] = _IN_THE_AIR
             self._light_hold[corner] = dict.fromkeys(LIGHTS, 0)
 
@@ -204,61 +160,34 @@ class TyreRiskWindow(_LiveModuleWindow):
                 if on:
                     hold[light] = LIGHT_HOLD_TICKS
 
-            # Demand weighting: the trend only means something while the
-            # tyre is loaded (cornering, braking, traction).
-            demand = 0.0
-            if isinstance(row, dict):
-                demand = _ramp(friction_use(row), MU_DEMAND_LOW, MU_DEMAND_HIGH)
             grip = state.reserve
             if not self._primed:
-                self._grip_short[corner] = self._grip_long[corner] = grip
                 self._grip_smoothed[corner] = grip
-            self._grip_short[corner] += self._short_alpha * (grip - self._grip_short[corner])
-            self._grip_long[corner] += self._long_alpha * (grip - self._grip_long[corner])
-            self._trend[corner] = (self._grip_short[corner] - self._grip_long[corner]) * demand
-            self._grip_smoothed[corner] += self._ema_alpha * (grip - self._grip_smoothed[corner])
+            else:
+                self._grip_smoothed[corner] += self._ema_alpha * (
+                    grip - self._grip_smoothed[corner]
+                )
         self._primed = True
 
     def _build_view(self) -> _GripView:
-        rows = self._snap.get("tyres")
-        tyres = rows if isinstance(rows, list) else []
-        by_corner = {str(r.get("corner") or "?"): r for r in tyres if isinstance(r, dict)}
-        if not by_corner:
-            return (None, NO_VALUE)
+        if not self._primed:
+            return ()
         wheels: list[_WheelView] = []
-        lowest_corner = NO_VALUE
-        lowest_grip = 1e9
         for corner in WHEEL_ORDER_CANON:
-            row = by_corner.get(corner) or {}
             grip = self._grip_smoothed.get(corner, 0.0)
-            if grip < lowest_grip:
-                lowest_grip = grip
-                lowest_corner = corner
             hold = self._light_hold[corner]
             lights = (hold["lock"] > 0, hold["spin"] > 0, hold["slide"] > 0)
-            temp_c = row.get("temp_c")
-            trend = self._trend.get(corner, 0.0)
             # The colour is of this tenth of a second: what the tyre does now.
             # The lights stay on a moment longer, so that a short event can be
             # read; a colour that stayed with them made a driver who slides
             # often see red half as long again as the tyres were far past.
             shown = self._state[corner]._replace(reserve=grip)
-            wheels.append(
-                (
-                    corner,
-                    round(grip * 100.0),
-                    band_of(shown),
-                    lights,
-                    f"{float(temp_c):.0f} °C" if temp_c is not None else NO_VALUE,
-                    1 if trend > TREND_DEADBAND else (-1 if trend < -TREND_DEADBAND else 0),
-                )
-            )
-        return (tuple(wheels), lowest_corner)
+            wheels.append((corner, round(grip * 100.0), band_of(shown), lights))
+        return tuple(wheels)
 
     def _paint_content(self, p: QPainter, view: _GripView) -> None:
-        wheels, lowest_corner = view
         pad = self._px(PAD)
-        if wheels is None:
+        if not view:
             self._draw_caption(p, tr("GRIP"))
             if self.is_stale:
                 return  # no data at all: the label of that state says it
@@ -273,89 +202,87 @@ class TyreRiskWindow(_LiveModuleWindow):
                 OVERLAY_CAPTION,
             )
             return
-        # The tyre with the least grip is named beside the caption (it used
-        # to be written over the bottom of the rear right tyre), in capitals
-        # like every caption of the overlay.
-        lowest = tr("low: {corner}").format(corner=lowest_corner).upper()
-        self._draw_caption(p, tr("GRIP"), lowest)
 
         gap = self._px(8.0)
-        top = self._px(24.0)
-        card_w = (self.width() - 2.0 * pad - gap) / 2.0
+        top = self._px(8.0)
+        card_w = (self.width() - 2.0 * pad) / 2.0
         card_h = (self.height() - top - self._px(8.0) - gap) / 2.0
-        small = self._font(CAPTION_PT, QFont.Weight.DemiBold)
-        edge = self._px(6.0)
-
-        for idx, (corner, pct, band, lights, temp_txt, trend) in enumerate(wheels):
-            r = idx // 2
-            c = idx % 2
-            rect = QRectF(pad + c * (card_w + gap), top + r * (card_h + gap), card_w, card_h)
-
-            p.setPen(QPen(OVERLAY_BORDER, 1))
-            p.setBrush(self._inset())
-            radius = self._px(6.0)
-            p.drawRoundedRect(rect, radius, radius)
-
-            # The tyre takes the left of the cell and the three warnings the
-            # right, as tall as the cell allows: what a driver has to catch
-            # at a glance is which of them came on, and a light the size of
-            # a letter beside a circle four times as big was lost.
-            lights_w = rect.width() * LIGHTS_SHARE
-            left_w = rect.width() - lights_w - edge
-            arrow_w = self._px(12.0)
-            side = min(left_w - arrow_w - edge, rect.height() - self._px(26.0))
-            cx = rect.left() + edge + (left_w - arrow_w - edge) / 2.0
-            cy = rect.top() + rect.height() * 0.5
-            circle = QRectF(cx - side / 2.0, cy - side / 2.0, side, side)
-            p.setPen(QPen(OVERLAY_INK, 1))
-            p.setBrush(_BAND_COLORS[band])
-            p.drawEllipse(circle)
-            p.setPen(QPen(OVERLAY_INK))
-            p.setFont(self._font(10.0, QFont.Weight.Bold))
-            p.drawText(circle, _CENTRE, f"{pct}%")
-
-            row_h = self._px(12.0)
-            self._draw_text(
-                p,
-                QRectF(rect.left() + edge, rect.top() + self._px(1.0), left_w, row_h),
-                _LEFT,
-                corner,
-                small,
-                OVERLAY_CAPTION,
-            )
-            self._draw_text(
-                p,
-                QRectF(rect.left() + edge, rect.bottom() - row_h - self._px(1.0), left_w, row_h),
-                _LEFT,
-                temp_txt,
-                small,
-                OVERLAY_CAPTION,
-            )
-            # Which way the grip of this tyre is going, beside its number.
-            trend_txt = "↗" if trend > 0 else ("↘" if trend < 0 else "→")
-            self._draw_text(
-                p,
-                QRectF(circle.right() + self._px(2.0), circle.top(), arrow_w, circle.height()),
-                _LEFT,
-                trend_txt,
-                self._font(NOTE_PT, QFont.Weight.Bold),
-                OVERLAY_TEXT,
-            )
-
-            # One box per way of going past the limit, top to bottom: locked
-            # (brake), spinning (throttle), sliding sideways (steering,
-            # speed). Each says its word; lit, it fills.
-            box_gap = self._px(2.5)
-            box_h = (rect.height() - 2.0 * self._px(4.0) - 2.0 * box_gap) / len(LIGHTS)
-            box_x = rect.right() - self._px(4.0) - lights_w
-            box_font = self._font(LIGHT_PT, QFont.Weight.Bold)
-            for index, (word, active) in enumerate(zip(light_words(), lights, strict=True)):
-                box = QRectF(
-                    box_x, rect.top() + self._px(4.0) + index * (box_h + box_gap), lights_w, box_h
+        for idx, (corner, pct, band, lights) in enumerate(view):
+            row, col = divmod(idx, 2)
+            cell = QRectF(pad + col * card_w, top + row * (card_h + gap), card_w, card_h)
+            if col == 0:
+                # Both percentages share a row. Mirror the lamp columns,
+                # keeping each wheel on its physical side of the car.
+                p.setPen(QPen(OVERLAY_BORDER, 1))
+                p.setBrush(self._inset())
+                p.drawRoundedRect(
+                    QRectF(cell.left(), cell.top(), card_w * 2, card_h), self._px(6), self._px(6)
                 )
-                p.setPen(QPen(OVERLAY_INK, 1))
-                p.setBrush(OVERLAY_PAST if active else self._surface(OVERLAY_INK))
-                p.drawRoundedRect(box, self._px(3.0), self._px(3.0))
-                p.setPen(QPen(OVERLAY_INK if active else OVERLAY_CAPTION))
-                p.setFont(box_font)
-                p.drawText(box, _CENTRE, word)
+                p.drawLine(
+                    QPointF(cell.right(), cell.top() + gap),
+                    QPointF(cell.right(), cell.bottom() - gap),
+                )
+
+            # Fixed columns keep all three alerts in the same position at
+            # every wheel. The percentage has its own independent colour.
+            inset = self._px(5)
+            lights_w = card_w * LIGHTS_SHARE
+            value_w = card_w - lights_w - inset * 3
+            lamp_x = cell.left() + inset if col == 0 else cell.right() - lights_w - inset
+            x = lamp_x + lights_w + inset if col == 0 else cell.left() + inset
+            tile = QRectF(x, cell.top() + inset, value_w, card_h - 2 * inset)
+            centre = tile.center().y()
+            self._draw_text(
+                p,
+                QRectF(x, centre - self._px(27), value_w, self._px(17)),
+                _CENTRE,
+                corner,
+                self._font(11.0, QFont.Weight.Bold),
+                OVERLAY_CAPTION,
+            )
+            value = f"{pct}%" if band != _BAND_AIRBORNE else NO_VALUE
+            self._draw_text(
+                p,
+                QRectF(x, centre - self._px(7), value_w, self._px(32)),
+                _CENTRE,
+                value,
+                display_font(self._font(21), "100%", value_w),
+                _BAND_COLORS[band],
+            )
+
+            box_gap = self._px(3)
+            box_h = (tile.height() - 2 * box_gap) / len(LIGHTS)
+            for index, active in enumerate(lights):
+                box = QRectF(lamp_x, tile.top() + index * (box_h + box_gap), lights_w, box_h)
+                paint_lamp(p, box, index, active, self._surface(OVERLAY_INK))
+
+
+def paint_lamp(p: QPainter, box: QRectF, index: int, active: bool, off: QColor) -> None:
+    """A padlock, a rotating wheel and a two-way arrow. No font glyphs."""
+    p.save()
+    p.setPen(QPen(OVERLAY_INK, 1))
+    p.setBrush(LIGHT_COLORS[index] if active else off)
+    radius = box.height() * 0.21
+    p.drawRoundedRect(box, radius, radius)
+    p.translate(box.center())
+    scale = min(box.height() / 18, box.width() / 24)
+    p.scale(scale, scale)
+    pen = QPen(OVERLAY_INK if active else OVERLAY_ABSENT, 2)
+    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+    p.setPen(pen)
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    if index == 0:
+        p.drawArc(QRectF(-3.5, -6.5, 7, 9), 0, 180 * 16)
+        p.drawRoundedRect(QRectF(-5.5, -1.5, 11, 7.5), 1.5, 1.5)
+        p.drawLine(QPointF(0, 1.5), QPointF(0, 3))
+    elif index == 1:
+        p.drawArc(QRectF(-5.8, -5.8, 11.6, 11.6), 15 * 16, 290 * 16)
+        p.drawPolyline(QPolygonF([QPointF(1, -2.5), QPointF(6, -1), QPointF(7, -6)]))
+    else:
+        p.drawLine(QPointF(-8, 0), QPointF(8, 0))
+        for sign in (-1, 1):
+            p.drawPolyline(
+                QPolygonF([QPointF(sign * 4, -4), QPointF(sign * 8, 0), QPointF(sign * 4, 4)])
+            )
+    p.restore()

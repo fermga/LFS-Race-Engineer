@@ -378,6 +378,7 @@ the tables made from them.
 | `track.segments` | straights and bends (`segment_track`) |
 | `track.racing_line` | track edges, the reference line and the target speed |
 | `track.projection` | projecting a position onto a path |
+| `track.proximity` | locating cars from InSim nodes and world coordinates, then measuring signed distances along the path across the finish line |
 | `track.loader` | the track tables `<TRACK>_racing.csv`: `load_track_geometry`, `cached_track_geometry`, `build_racing_table` |
 | `track.overlay` | where the picture of an environment lies on the map |
 

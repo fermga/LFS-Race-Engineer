@@ -1,4 +1,4 @@
-"""The fifteen overlay modules are one family.
+"""The overlay modules are one family.
 
 They were written at different times and each had its own look: its own
 sizes of type, its own greys, its own reds. The driver reads them at
@@ -154,14 +154,16 @@ def test_bundled_font_has_equal_width_digits(qapp, source):
 
 
 def test_missing_display_font_keeps_the_original_font(qapp, source, tmp_path, monkeypatch):
+    from lfs_telemetry.studio.widgets import _type
+
     win = _make("speed", source)
-    monkeypatch.setattr(_base, "data_dir", lambda: tmp_path)
-    _base._display_family.cache_clear()
+    monkeypatch.setattr(_type, "data_dir", lambda: tmp_path)
+    _type.display_family.cache_clear()
     try:
         font = win._font(_base.VALUE_PT)
         assert _base.display_font(font, "888", 60.0) == font
     finally:
-        _base._display_family.cache_clear()
+        _type.display_family.cache_clear()
         win.deleteLater()
 
 
@@ -260,8 +262,8 @@ def test_opacity_fades_the_card_and_not_what_is_drawn_on_it(qapp, source):
         snap = real_snapshot()
         snap["traffic"]["blue_flag"] = True
         source.feed(snap)
-        card = (win.width() // 2, 3)  # the card, between the two flags
-        flag = (win.width() // 4, win.height() // 4)  # the blue flag, clear of its name
+        card = (win.width() // 4, 3)  # the backing above the raised flag
+        flag = (win.width() // 4, win.height() // 4)  # solid blue, clear of the folds
 
         win.set_opacity_pct(100)
         solid = _on_screen(win)
@@ -459,6 +461,27 @@ def test_rpm_bar_is_coloured_by_place_not_by_how_full_it_is(source):
         assert near_the_end.red() > 200 and near_the_end.green() < 120, "red at the red line"
         low = img.pixelColor(round(bar.left()) + 10, y)
         assert low.green() > low.red(), "and still green where it starts"
+    finally:
+        dispose(win)
+
+
+@pytest.mark.parametrize("scale", [0.6, 1, 2])
+def test_shift_light_uses_the_same_thresholds_as_the_bar(source, scale):
+    win = show(lm.RpmWindow(source))
+    try:
+        win.resize(round(260 * scale), round(84 * scale))
+        for rpm, colour in (
+            (6719, None),
+            (6720, theme.OVERLAY_CAUTION),
+            (7599, theme.OVERLAY_CAUTION),
+            (7600, theme.OVERLAY_BAD),
+        ):
+            source.feed(real_snapshot(view_rpm=rpm))
+            pixel = _on_screen(win).pixelColor(round(220 * scale), round(19 * scale))
+            if colour is not None:
+                assert pixel == colour
+            else:
+                assert pixel not in (theme.OVERLAY_CAUTION, theme.OVERLAY_BAD)
     finally:
         dispose(win)
 

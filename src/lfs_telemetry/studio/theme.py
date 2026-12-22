@@ -66,7 +66,12 @@ OVERLAY_GOOD = QColor(120, 230, 140)
 OVERLAY_CAUTION = QColor(255, 220, 60)
 OVERLAY_PAST = QColor(255, 150, 50)
 OVERLAY_BAD = QColor(255, 80, 80)
+# Tyre event lamps identify the event, independent of grip severity.
+TYRE_LOCK = QColor(255, 48, 168)
+TYRE_SPIN = QColor(255, 255, 255)
+TYRE_SLIDE = QColor(0, 237, 218)
 OVERLAY_BLUE_FLAG = QColor(64, 120, 235)
+OVERLAY_DRIVER = QColor(130, 216, 255)  # observed car, also highlighted in Observer
 OVERLAY_TEXT = QColor(240, 240, 246)  # a value
 OVERLAY_CAPTION = QColor(170, 172, 184)  # captions, units, notes
 OVERLAY_ABSENT = QColor(128, 130, 142)  # the dashes of a value that is not there
@@ -124,7 +129,6 @@ MAP_EDGE_COLOR = QColor(205, 212, 220, 120)  # the two edges of the road
 MAP_NEUTRAL_LAP_COLOR = QColor(205, 212, 220, 150)  # laps under the painted one
 MAP_CASING_COLOR = QColor(8, 10, 12, 215)  # dark rim of the painted line
 MAP_REFERENCE_LINE_COLOR = "#ffffff"  # reference line of the track (dashed)
-MAP_AI_LINE_COLOR = "#c39bff"  # line the LFS AI drives (dotted)
 MAP_FINISH_COLOR = "#ffffff"  # finish line, across the road
 MAP_SECTOR_COLOR = "#ffd166"  # sector lines: the colour they have on the charts
 MAP_LABEL_BG_COLOR = QColor(12, 15, 19, 225)  # behind a number or a name on the map
@@ -436,7 +440,6 @@ __all__ = [
     "LED_OK_COLOR",
     "LED_RECORDING_COLOR",
     "LED_WAITING_COLOR",
-    "MAP_AI_LINE_COLOR",
     "MAP_CASING_COLOR",
     "MAP_EDGE_COLOR",
     "MAP_FINISH_COLOR",
@@ -473,6 +476,9 @@ __all__ = [
     "TEXT_COLOR",
     "TRACE_COLORS",
     "TYRE_BAND_COLORS",
+    "TYRE_LOCK",
+    "TYRE_SLIDE",
+    "TYRE_SPIN",
     "apply_dark_palette",
     "colour_ramp",
     "configure_pyqtgraph",

@@ -23,7 +23,6 @@ from lfs_telemetry.studio.app import create_app  # noqa: E402
 from lfs_telemetry.studio.i18n import tr  # noqa: E402
 from lfs_telemetry.studio.signals import SignalBus  # noqa: E402
 from lfs_telemetry.studio.widgets.track_map_dock import (  # noqa: E402
-    LAYER_AI,
     LAYER_CORNERS,
     LAYER_EDGES,
     LAYER_PICTURE,
@@ -77,7 +76,7 @@ def test_dock_constructs_empty(qapp):
 
 
 def test_layers_are_check_boxes_of_a_menu_and_what_belongs_to_the_track_starts_on(qapp):
-    """The picture, the edges, the corner numbers and the finish; not the two extra lines."""
+    """The theoretical line is the only layer that starts unticked."""
     dock = _make_dock(qapp)
     try:
         menu = dock._layers_button.menu()
@@ -89,7 +88,6 @@ def test_layers_are_check_boxes_of_a_menu_and_what_belongs_to_the_track_starts_o
                 LAYER_CORNERS,
                 LAYER_SECTORS,
                 LAYER_REFERENCE,
-                LAYER_AI,
             )
         }
         assert ticked == {
@@ -98,7 +96,6 @@ def test_layers_are_check_boxes_of_a_menu_and_what_belongs_to_the_track_starts_o
             LAYER_CORNERS: True,
             LAYER_SECTORS: True,
             LAYER_REFERENCE: False,
-            LAYER_AI: False,
         }
         texts = [action.text() for action in menu.actions() if action.isCheckable()]
         assert texts == [
@@ -106,8 +103,7 @@ def test_layers_are_check_boxes_of_a_menu_and_what_belongs_to_the_track_starts_o
             tr("Track edges"),
             tr("Corner numbers"),
             tr("Finish line and sectors"),
-            tr("Reference line"),
-            tr("AI line"),
+            tr("Theoretical line"),
         ]
         # With no lap there is nothing a layer could not be drawn for.
         assert all(dock.layer_action(name).isEnabled() for name in ticked)
@@ -122,7 +118,7 @@ def test_layers_opacity_and_colour_by_are_remembered(qapp):
     dock = _make_dock(qapp)
     try:
         dock.layer_action(LAYER_PICTURE).setChecked(False)
-        dock.layer_action(LAYER_AI).setChecked(True)
+        dock.layer_action(LAYER_REFERENCE).setChecked(True)
         dock._overlay_slider.setValue(80)
         dock._on_colour_chosen(PAINT_KINDS.index(PAINT_SPEED))
     finally:
@@ -130,7 +126,7 @@ def test_layers_opacity_and_colour_by_are_remembered(qapp):
     again = _make_dock(qapp)
     try:
         assert again.layer_action(LAYER_PICTURE).isChecked() is False
-        assert again.layer_action(LAYER_AI).isChecked() is True
+        assert again.layer_action(LAYER_REFERENCE).isChecked() is True
         assert again.layer_action(LAYER_EDGES).isChecked() is True
         assert again._overlay_opacity == pytest.approx(0.8)
         assert again._overlay_slider.value() == 80

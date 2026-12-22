@@ -12,8 +12,7 @@ Around the laps it draws what belongs to the track, each a layer of the
 **Layers** menu: the aerial picture of the environment, the two edges of
 the road (from the PTH file of LFS), the numbers of the corners
 (:mod:`lfs_telemetry.telemetry.corners`), the finish line and the sector
-lines, the reference line of the bundled table and the line the LFS AI
-drives with the car of the lap. A layer that cannot be drawn is greyed in
+lines and the theoretical line derived from the track geometry. A layer that cannot be drawn is greyed in
 the menu and its tooltip says why. A scale bar gives the size of what is
 on screen; there are no axes.
 
@@ -69,7 +68,7 @@ from pathlib import Path
 
 import numpy as np
 import pyqtgraph as pg
-from PySide6.QtCore import QLineF, QRectF, Qt, QTimer
+from PySide6.QtCore import QLineF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QAction,
     QColor,
@@ -94,6 +93,7 @@ from PySide6.QtWidgets import (
     QMenu,
     QMessageBox,
     QPushButton,
+    QSizePolicy,
     QSlider,
     QStyle,
     QToolButton,
@@ -102,7 +102,7 @@ from PySide6.QtWidgets import (
     QWidgetAction,
 )
 
-from ...lfs_paths import knw_dir, settings, settings_bool, settings_float, smx_dir
+from ...lfs_paths import settings, settings_bool, settings_float, smx_dir
 from ...telemetry import LapTelemetry
 from ...telemetry.corners import Corner, corners_of
 from ...telemetry.sectors import insim_split_distances_m, shared_split_distances_m
@@ -140,7 +140,6 @@ from ..models import LapLoader
 from ..signals import SignalBus
 from ..theme import (
     CURSOR_COLOR,
-    MAP_AI_LINE_COLOR,
     MAP_CASING_COLOR,
     MAP_FINISH_COLOR,
     MAP_GAIN_COLOR,
@@ -151,6 +150,7 @@ from ..theme import (
     MAP_SECTOR_COLOR,
     MAP_SPEED_COLORS,
     MUTED_COLOR,
+    SECONDARY_TEXT_COLOR,
     TEXT_COLOR,
     TYRE_BAND_COLORS,
     colour_ramp,
@@ -158,6 +158,7 @@ from ..theme import (
 )
 from ._background import BackgroundJobs
 from ._format import format_lap_time_s
+from ._info_button import InfoButton
 from ._plot_items import (
     CursorDot,
     MapLabel,
@@ -166,7 +167,7 @@ from ._plot_items import (
     TrackOutlineItem,
     TrackPictureItem,
 )
-from .racing_line_loader import RacingLine, load_racing_line
+from .racing_line_loader import RacingLine, load_theoretical_line
 
 _LOG = logging.getLogger(__name__)
 
@@ -187,14 +188,12 @@ LAYER_EDGES = "edges"
 LAYER_CORNERS = "corners"
 LAYER_SECTORS = "sectors"
 LAYER_REFERENCE = "reference"
-LAYER_AI = "ai"
 _LAYER_DEFAULTS: dict[str, bool] = {
     LAYER_PICTURE: True,
     LAYER_EDGES: True,
     LAYER_CORNERS: True,
     LAYER_SECTORS: True,
     LAYER_REFERENCE: False,
-    LAYER_AI: False,
 }
 
 _KEY_COLOUR_BY = "track_map/colour_by"
@@ -210,9 +209,8 @@ _DIVERGING_LEVELS = 21
 _PAINT_WIDTH = 4.0
 _CASING_WIDTH = 6.5
 
-#: Room left around the track when the view is fitted to it, as a share of
-#: its larger side: the corner numbers stand outside the road.
-_FIT_MARGIN = 0.07
+#: Minimum margin as a share of the longer side, before accounting for labels.
+_FIT_MARGIN = 0.065
 #: Half the length of the finish and sector lines where the edges of the
 #: road are not known, and how far they reach beyond the edges where they are.
 _BAR_HALF_M = 9.0
@@ -288,6 +286,8 @@ def _swatch(colour: str) -> QIcon:
 class TrackMapDock(QWidget):
     """The track from above: the laps, one of them painted by a datum, and a cursor dot."""
 
+    study_changed = Signal(object)
+
     #: Decoded pictures kept: the environment on screen and the one before.
     PICTURE_CACHE_SIZE = 2
 
@@ -339,7 +339,6 @@ class TrackMapDock(QWidget):
         self._corners_problem: str = ""
         self._sectors_problem: str = ""
         self._reference_problem: str = ""
-        self._knw_problem: str = ""
         self._overlay_problem: str = ""
         self._current_track: str | None = None
         store = settings()
@@ -392,36 +391,21 @@ class TrackMapDock(QWidget):
 
         # Reference racing line (ideal line from racing_lines/<TRACK>).
         self._rline_curve = pg.PlotDataItem(
-            pen=_line_pen(MAP_REFERENCE_LINE_COLOR, 1.0, Qt.PenStyle.DashLine),
+            pen=_line_pen(MAP_REFERENCE_LINE_COLOR, 1.6, Qt.PenStyle.DashLine),
             antialias=True,
             skipFiniteCheck=True,
             name="racing_line",
         )
-        self._rline_curve.setOpacity(0.7)
-        self._rline_curve.setZValue(-1)  # under the lap traces
+        self._rline_curve.setOpacity(0.95)
+        self._rline_curve.setZValue(5)  # white dashes above any lap colour
         # Parsed tables, by file and date.
         self._rline_cache: dict[tuple, RacingLine | None] = {}
         self._rline_paths: dict[str, Path] = {}
         self._reference_key: object = None
         self._has_reference = False
 
-        # Per-car KNW AI line overlay. The cache is keyed by the two files
-        # and their dates. Pick up new files in the app's data folder
-        # the next time a lap is selected.
-        self._knw_curve = pg.PlotDataItem(
-            pen=_line_pen(MAP_AI_LINE_COLOR, 1.2, Qt.PenStyle.DotLine),
-            antialias=True,
-            skipFiniteCheck=True,
-            name="knw",
-        )
-        self._knw_curve.setOpacity(0.9)
-        self._knw_curve.setZValue(-0.5)  # just above the reference line
-        self._knw_cache: dict[tuple, np.ndarray] = {}
-        self._ai_key: object = None
-        self._has_ai = False
-        for layer in (self._rline_curve, self._knw_curve):
-            layer.hide()
-            self._plot.addItem(layer, ignoreBounds=True)
+        self._rline_curve.hide()
+        self._plot.addItem(self._rline_curve, ignoreBounds=True)
 
         # Picture of the environment. It stays out of the view's range: the
         # view fits the track, not the 2.5 km of scenery around it.
@@ -437,20 +421,17 @@ class TrackMapDock(QWidget):
         )
         self._current_env: str | None = None
 
-        # What sits in the corners of the view: the scale and the legend
-        # of the colours. Children of the view box, so they do not zoom.
+        # Only the scale floats inside the map. The legend has its own row.
         self._scale_bar = MapScaleBar()
         self._scale_bar.setParentItem(view_box)
-        self._legend = MapLegend()
-        self._legend.setParentItem(view_box)
+        self._legend = MapLegend(self)
         view_box.sigRangeChanged.connect(self._place_corner_panels)
         view_box.sigResized.connect(self._place_corner_panels)
         self._plot.scene().sigMouseClicked.connect(self._on_map_clicked)
 
         # ----- Tool row: what paints the line, which lap, which layers -----
-        colour_label = QLabel(tr("Colour by"), self)
-        colour_label.setStyleSheet(f"color: {MUTED_COLOR};")
         self._colour_combo = QComboBox(self)
+        self._colour_combo.setAccessibleName(tr("Colour by"))
         for kind, text in self._paint_names().items():
             self._colour_combo.addItem(text, kind)
         self._colour_combo.setToolTip(
@@ -460,17 +441,16 @@ class TrackMapDock(QWidget):
             )
         )
         self._colour_combo.activated.connect(self._on_colour_chosen)
-        self._lap_label = QLabel(tr("Lap"), self)
-        self._lap_label.setStyleSheet(f"color: {MUTED_COLOR};")
+        self._lap_label = QLabel(tr("Recorded lap"), self)
+        self._lap_label.setStyleSheet(f"color: {SECONDARY_TEXT_COLOR};")
         self._lap_combo = QComboBox(self)
         self._lap_combo.setToolTip(
             tr("The lap that is painted. The other selected laps are the thin lines under it.")
         )
         self._lap_combo.activated.connect(self._on_painted_lap_chosen)
-        # An entry that cannot be drawn says why in its own text: the lists
-        # take the width of what they hold now, not of what they first held.
         for combo in (self._colour_combo, self._lap_combo):
-            combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+            combo.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+            combo.setMinimumWidth(84)
         self._lap_label.hide()
         self._lap_combo.hide()
         self._lap_entries: list[tuple[Path, str, bool]] = []
@@ -519,13 +499,33 @@ class TrackMapDock(QWidget):
 
         tool_row = QHBoxLayout()
         tool_row.setContentsMargins(2, 0, 2, 0)
-        tool_row.addWidget(colour_label)
-        tool_row.addWidget(self._colour_combo)
-        tool_row.addSpacing(6)
-        tool_row.addWidget(self._lap_label)
-        tool_row.addWidget(self._lap_combo)
-        tool_row.addStretch(1)
+        tool_row.addWidget(self._colour_combo, 1)
         tool_row.addWidget(self._layers_button)
+        self._fit_button = QPushButton(tr("Fit"), self)
+        self._fit_button.setAccessibleName(tr("Show the entire track"))
+        self._fit_button.clicked.connect(self.fit_track)
+        tool_row.addWidget(self._fit_button)
+        tool_row.addWidget(
+            InfoButton(
+                tr("Track map"),
+                tr(
+                    "Solid lines are the selected laps. In lap colours, the highlighted lap sits on top. "
+                    "The white dashed line is a geometric estimate for the circuit. It does not account "
+                    "for the car or the driver. Time colours show the local change per 100 m. "
+                    "Use the wheel to zoom and double-click to fit the track."
+                ),
+            )
+        )
+        lap_row = QHBoxLayout()
+        lap_row.setContentsMargins(2, 0, 2, 0)
+        lap_row.addWidget(self._lap_label)
+        lap_row.addWidget(self._lap_combo, 1)
+        self._line_key = QLabel(self)
+        self._line_key.setTextFormat(Qt.TextFormat.RichText)
+        self._line_key.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._line_key.setStyleSheet(f"color: {TEXT_COLOR}; font-weight: 600;")
+        self._line_key.setMinimumWidth(1)
+        self._line_key.hide()
 
         # ----- Replay transport bar -----------------------------------
         # Animate the cursor along the anchor lap (and ghost dots along
@@ -558,44 +558,84 @@ class TrackMapDock(QWidget):
         self._playback_timer.setInterval(33)  # ~30 Hz
         self._playback_timer.timeout.connect(self._on_playback_tick)
 
-        style = self.style()
+        from PySide6.QtGui import QPainter
 
-        def _tb(icon_enum, tip: str) -> QToolButton:
+        from ..theme import BG_COLOR, GRID_COLOR, TRACE_COLORS
+        from ._type import FONT_FAMILY, display_family
+
+        accent = TRACE_COLORS[0]
+
+        def replay_icon(symbol: QStyle.StandardPixmap, colour: str = TEXT_COLOR) -> QIcon:
+            """Keep the native media shapes but give them contrast on the dark panel."""
+            native = self.style().standardIcon(symbol)
+            icon = QIcon()
+            for mode, tint in ((QIcon.Mode.Normal, colour), (QIcon.Mode.Disabled, MUTED_COLOR)):
+                for size in (16, 32):
+                    image = native.pixmap(size, size)
+                    with QPainter(image) as painter:
+                        painter.setCompositionMode(
+                            QPainter.CompositionMode.CompositionMode_SourceIn
+                        )
+                        painter.fillRect(image.rect(), QColor(tint))
+                    icon.addPixmap(image, mode)
+            return icon
+
+        def _tb(symbol: QIcon | str, tip: str) -> QToolButton:
             btn = QToolButton(self)
-            btn.setIcon(style.standardIcon(icon_enum))
+            if isinstance(symbol, QIcon):
+                btn.setIcon(symbol)
+            else:
+                btn.setText(symbol)
+            btn.setFixedSize(26, 26)
+            btn.setStyleSheet(
+                f"QToolButton {{ padding:0; font:600 11pt '{FONT_FAMILY}'; }}"
+                f"QToolButton:disabled {{ color:{MUTED_COLOR}; }}"
+            )
             btn.setToolTip(tip)
-            btn.setAutoRaise(True)
+            btn.setAccessibleName(tip)
             return btn
 
+        self._play_icon = replay_icon(QStyle.StandardPixmap.SP_MediaPlay, BG_COLOR)
+        self._pause_icon = replay_icon(QStyle.StandardPixmap.SP_MediaPause, BG_COLOR)
         self._btn_skip_back = _tb(
-            QStyle.StandardPixmap.SP_MediaSkipBackward,
+            replay_icon(QStyle.StandardPixmap.SP_MediaSkipBackward),
             tr("Back to start (keep paused)"),
         )
         self._btn_slow = _tb(
-            QStyle.StandardPixmap.SP_MediaSeekBackward,
+            "−",
             tr("Slow motion (decrease playback speed)"),
         )
         self._btn_play = _tb(
-            QStyle.StandardPixmap.SP_MediaPlay,
+            self._play_icon,
             tr("Play / Pause animation along the lap"),
         )
+        self._btn_play.setFixedWidth(34)
+        self._btn_play.setStyleSheet(
+            "QToolButton { padding:0; }"
+            f"QToolButton:enabled {{ background:{accent}; border-color:{accent}; }}"
+            f"QToolButton:enabled:hover {{ background:{QColor(accent).lighter(116).name()}; }}"
+            f"QToolButton:enabled:pressed {{ background:{QColor(accent).darker(115).name()}; }}"
+        )
         self._btn_stop = _tb(
-            QStyle.StandardPixmap.SP_MediaStop,
+            replay_icon(QStyle.StandardPixmap.SP_MediaStop),
             tr("Stop and hide cursor"),
         )
         self._btn_fast = _tb(
-            QStyle.StandardPixmap.SP_MediaSeekForward,
+            "+",
             tr("Speed up playback"),
         )
         self._btn_skip_fwd = _tb(
-            QStyle.StandardPixmap.SP_MediaSkipForward,
+            replay_icon(QStyle.StandardPixmap.SP_MediaSkipForward),
             tr("Jump to end of lap"),
         )
 
-        self._speed_label = QLabel("1.0×", self)
-        self._speed_label.setMinimumWidth(38)
+        self._speed_label = QLabel("1×", self)
         self._speed_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._speed_label.setStyleSheet(f"color: {TEXT_COLOR};")
+        self._speed_label.setStyleSheet(f"color:{TEXT_COLOR}; font:600 10pt '{FONT_FAMILY}';")
+        self._speed_label.ensurePolished()
+        self._speed_label.setMinimumWidth(
+            self._speed_label.fontMetrics().horizontalAdvance("0.25×")
+        )
 
         self._loop_check = QCheckBox(tr("Loop"), self)
         self._loop_check.setToolTip(
@@ -605,9 +645,17 @@ class TrackMapDock(QWidget):
         self._scrub_slider = QSlider(Qt.Orientation.Horizontal, self)
         self._scrub_slider.setRange(0, 1000)
         self._scrub_slider.setValue(0)
+        self._scrub_slider.setStyleSheet(
+            f"QSlider::groove:horizontal {{ height:4px; background:{GRID_COLOR}; border-radius:2px; }}"
+            f"QSlider::sub-page:horizontal {{ background:{accent}; border-radius:2px; }}"
+            "QSlider::handle:horizontal { width:12px; margin:-4px 0; border-radius:6px;"
+            f" background:{TEXT_COLOR}; }}"
+            f"QSlider::handle:horizontal:disabled {{ background:{MUTED_COLOR}; }}"
+        )
         self._scrub_slider.setToolTip(
             tr("Scrub through the lap. Drag to seek; the cursor and chart crosshairs follow."),
         )
+        self._scrub_slider.setAccessibleName(self._scrub_slider.toolTip())
         # While the user drags, suspend autoplay so the slider position
         # isn't fought by the timer.
         self._scrub_slider.sliderPressed.connect(
@@ -619,12 +667,18 @@ class TrackMapDock(QWidget):
         self._scrub_slider.valueChanged.connect(self._on_scrub_changed)
         self._scrub_was_playing: bool = False
 
-        self._time_label = QLabel("00:00.000 / 00:00.000", self)
-        self._time_label.setStyleSheet(f"color: {MUTED_COLOR};")
-        self._time_label.setMinimumWidth(135)
-        self._time_label.setAlignment(
-            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+        self._time_label = QLabel("00:00.000", self)
+        self._time_label.setStyleSheet(f"color:{TEXT_COLOR}; font:600 11pt '{display_family()}';")
+        self._duration_label = QLabel("00:00.000", self)
+        self._duration_label.setStyleSheet(
+            f"color:{SECONDARY_TEXT_COLOR}; font:600 9pt '{FONT_FAMILY}';"
         )
+        for label in (self._time_label, self._duration_label):
+            # The thumb must stay under the pointer while the clock changes.
+            label.ensurePolished()
+            metrics = label.fontMetrics()
+            widest = max("0123456789", key=lambda digit: metrics.horizontalAdvance(digit))
+            label.setMinimumWidth(metrics.horizontalAdvance("00:00.000".replace("0", widest)))
 
         self._btn_skip_back.clicked.connect(self._on_skip_back)
         self._btn_slow.clicked.connect(self._on_slower)
@@ -636,28 +690,41 @@ class TrackMapDock(QWidget):
 
         replay_row = QHBoxLayout()
         replay_row.setContentsMargins(2, 0, 2, 0)
+        replay_row.setSpacing(3)
         for w in (
             self._btn_skip_back,
-            self._btn_slow,
             self._btn_play,
             self._btn_stop,
-            self._btn_fast,
             self._btn_skip_fwd,
         ):
             replay_row.addWidget(w)
+        replay_row.addStretch(1)
+        replay_row.addWidget(self._btn_slow)
         replay_row.addWidget(self._speed_label)
-        replay_row.addSpacing(8)
+        replay_row.addWidget(self._btn_fast)
+        replay_row.addStretch(1)
         replay_row.addWidget(self._loop_check)
-        replay_row.addWidget(self._scrub_slider, 1)
-        replay_row.addWidget(self._time_label)
+        # Give the scrubber room to travel without forcing the Captures
+        # dock above the map to occupy half of a laptop screen.
+        timeline = QHBoxLayout()
+        timeline.setContentsMargins(2, 0, 2, 0)
+        timeline.setSpacing(6)
+        timeline.addWidget(self._time_label)
+        timeline.addWidget(self._scrub_slider, 1)
+        timeline.addWidget(self._duration_label)
         # Disabled until at least one lap with a usable time-axis lands.
         self._set_replay_enabled(False)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
+        layout.setSpacing(3)
         layout.addLayout(tool_row)
+        layout.addLayout(lap_row)
         layout.addWidget(self._plot, 1)
+        layout.addWidget(self._line_key)
+        layout.addWidget(self._legend)
         layout.addLayout(replay_row)
+        layout.addLayout(timeline)
 
         self._sync_colour_controls()
         self._sync_layers()
@@ -765,11 +832,10 @@ class TrackMapDock(QWidget):
             # map shows of the track stays until the first of them arrives
             # (it is most often a lap of the same track).
             return
-        track, car = self._anchor_track_and_car()
+        track = self._anchor_track()
         self._current_track = track
         self._sync_outline(track)
         self._sync_reference_line(track)
-        self._sync_ai_line(track, car)
         self._sync_picture(track)
         self._sync_marks()
         self._sync_layers()
@@ -829,24 +895,29 @@ class TrackMapDock(QWidget):
         for slot, content in enumerate(self._lap_item_content):
             if content is None:
                 continue
-            style: object = content[1] if self._mode == PAINT_LAP else "neutral"
+            index = content[1]
+            active = self._selection_order[index] == self._painted_path
+            contrast = index == 0 or (index == 1 and self._painted_path == self._anchor_path)
+            style: object = (index, active, contrast) if self._mode == PAINT_LAP else "neutral"
             if style == self._lap_item_style[slot]:
                 continue
             self._lap_item_style[slot] = style
             if self._mode == PAINT_LAP:
-                pen = _line_pen(trace_color(content[1]), 1.4)
+                # Even at an overview scale a wider reference leaves an
+                # outline when the two laps follow the same path.
+                width = 2.4 if active else 4.6 if contrast else 1.7
+                pen = _line_pen(trace_color(index), width)
+                self._lap_items[slot].setZValue(2 if active else 1 if contrast else 0)
             else:
                 pen = _line_pen(MAP_NEUTRAL_LAP_COLOR, 1.0)
+                self._lap_items[slot].setZValue(0)
             self._lap_items[slot].setPen(pen)
 
-    def _anchor_track_and_car(self) -> tuple[str | None, str | None]:
-        """Track and car of the anchor lap, upper case; ``None`` when unknown."""
+    def _anchor_track(self) -> str | None:
         if self._anchor_path is None:
-            return None, None
+            return None
         summary = getattr(self._loaded_laps.get(self._anchor_path), "summary", None) or {}
-        track = str(summary.get("track") or "").strip().upper() or None
-        car = str(summary.get("car") or "").strip().upper() or None
-        return track, car
+        return str(summary.get("track") or "").strip().upper() or None
 
     # ------------------------------------------------------------------
     # The view: fitted to the track, with a scale bar and a legend
@@ -869,11 +940,30 @@ class TrackMapDock(QWidget):
         if bounds is None:
             self._frame.hide()
             return
-        margin = _FIT_MARGIN * max(bounds.width(), bounds.height(), 1.0)
+        self._road_bounds = bounds
+        self._fit_frame()
+        self._frame.show()
+
+    def _fit_frame(self) -> None:
+        """Leave space in pixels for the labels, which do not shrink with the road."""
+        bounds = self._road_bounds
+        box = self._plot.getViewBox()
+        extent = max(bounds.width(), bounds.height(), 1.0)
+        margin = _FIT_MARGIN * extent
+        # Convert the desired gutter on each side to metres at the fitted scale.
+        # In a very short dock, let labels move sideways instead of shrinking
+        # the road to almost nothing.
+        if any(label.isVisible() for label in (*self._corner_labels, *self._mark_labels)):
+            gutter = 33.0
+            scale = max(
+                bounds.width() / max(1.0, box.width() - 2 * gutter),
+                bounds.height() / max(1.0, box.height() - 2 * gutter),
+            )
+            margin = max(margin, min(0.20 * extent, gutter * scale))
         framed = bounds.adjusted(-margin, -margin, margin, margin)
         if framed != self._frame.rect():
             self._frame.setRect(framed)
-        self._frame.show()
+            box.queueUpdateAutoRange()
 
     def _fit_view_to(self, subject: object) -> None:
         """Fit the view when the map shows another track; leave a zoom alone otherwise.
@@ -884,9 +974,9 @@ class TrackMapDock(QWidget):
         if not self._lines or subject == self._fitted_for:
             return
         self._fitted_for = subject
-        self._fit_view()
+        self.fit_track()
 
-    def _fit_view(self) -> None:
+    def fit_track(self) -> None:
         # The view then follows the frame until the user zooms or pans.
         self._plot.getViewBox().enableAutoRange()
         self.stats["view_fits"] += 1
@@ -895,15 +985,24 @@ class TrackMapDock(QWidget):
         """A double click fits the track again."""
         if event.double() and self._lines:
             event.accept()
-            self._fit_view()
+            self.fit_track()
+
+    @staticmethod
+    def _map_crossings(area: QRectF, px: np.ndarray, py: np.ndarray) -> int:
+        inside = (
+            (px >= area.left()) & (px <= area.right()) & (py >= area.top()) & (py <= area.bottom())
+        )
+        return int(np.count_nonzero(inside))
 
     def _place_corner_panels(self, *_args) -> None:
-        """Put the scale bar and the legend in corners of the view no line runs through."""
+        """Place track labels and the scale bar clear of one another and of the lines."""
         view_box = self._plot.getViewBox()
         width, height = float(view_box.width()), float(view_box.height())
         (x0, x1), (y0, y1) = view_box.viewRange()
         if width <= 0.0 or height <= 0.0 or not (x1 > x0 and y1 > y0):
             return
+        if self._frame.isVisible():
+            self._fit_frame()
         if self._lines:
             self._scale_bar.set_scale((x1 - x0) / width)
         else:
@@ -911,43 +1010,82 @@ class TrackMapDock(QWidget):
         # Where the lines are, in pixels of the view (its y axis runs down).
         px = (self._busy_xy[:, 0] - x0) / (x1 - x0) * width
         py = (y1 - self._busy_xy[:, 1]) / (y1 - y0) * height
-        taken: str | None = None
-        for panel, order in (
-            (self._legend, ("top-left", "top-right", "bottom-right", "bottom-left")),
-            (self._scale_bar, ("bottom-left", "bottom-right", "top-right", "top-left")),
-        ):
-            if not panel.isVisible():
+        chips = self._place_map_labels(px, py)
+        if not self._scale_bar.isVisible():
+            return
+        size = self._scale_bar.panel_size()
+        left = top = _CORNER_MARGIN_PX
+        right = width - size.width() - left
+        bottom = height - size.height() - top
+        if right < left or bottom < top:
+            self._scale_bar.hide()
+            return
+        # Try the corners first, then slide along the edges. On a tight zoom
+        # there may be no clear corner, even though a side is free.
+        best = None
+        cost = len(px) + 1
+        for fraction in (0.0, 1.0, 0.5, 0.25, 0.75):
+            x = left + fraction * (right - left)
+            y = bottom + fraction * (top - bottom)
+            candidates = [(x, bottom), (x, top)]
+            if 0 < fraction < 1:
+                candidates.extend(((left, y), (right, y)))
+            for sx, sy in candidates:
+                spot = QRectF(sx, sy, size.width(), size.height())
+                area = spot.adjusted(-5.0, -5.0, 5.0, 5.0)
+                if any(area.intersects(chip) for chip in chips):
+                    continue
+                hits = self._map_crossings(area, px, py)
+                if hits < cost:
+                    best, cost = spot, hits
+                if not hits:
+                    self._scale_bar.setPos(spot.topLeft())
+                    return
+        if best is not None:
+            self._scale_bar.setPos(best.topLeft())
+        else:
+            self._scale_bar.hide()
+
+    def _place_map_labels(self, px: np.ndarray, py: np.ndarray) -> list[QRectF]:
+        """Keep chips close to their map anchors and clear of nearby track segments."""
+        box = self._plot.getViewBox()
+        inside = box.rect().adjusted(3.0, 3.0, -3.0, -3.0)
+        occupied: list[QRectF] = []
+        for label in (*self._mark_labels, *self._corner_labels):
+            if not label.isVisible():
                 continue
-            size = panel.panel_size()
-            spots = {
-                corner: QRectF(
-                    _CORNER_MARGIN_PX
-                    if corner.endswith("left")
-                    else width - size.width() - _CORNER_MARGIN_PX,
-                    _CORNER_MARGIN_PX
-                    if corner.startswith("top")
-                    else height - size.height() - _CORNER_MARGIN_PX,
-                    size.width(),
-                    size.height(),
-                )
-                for corner in order
-                if corner != taken
-            }
-
-            def crossed(corner: str, spots=spots) -> int:
-                spot = spots[corner].adjusted(-6.0, -6.0, 6.0, 6.0)
-                inside = (
-                    (px >= spot.left())
-                    & (px <= spot.right())
-                    & (py >= spot.top())
-                    & (py <= spot.bottom())
-                )
-                return int(np.count_nonzero(inside))
-
-            # The first corner in order of preference that no line crosses.
-            best = min(spots, key=lambda corner: (crossed(corner), order.index(corner)))
-            panel.setPos(spots[best].topLeft())
-            taken = best
+            anchor = box.mapFromView(label.pos())
+            chip = label.preferred_rect()
+            # A user zoom can deliberately leave a corner outside the plot.
+            if not box.rect().contains(anchor):
+                label.set_chip_rect(chip)
+                continue
+            normal = QLineF(0, 0, chip.center().x(), chip.center().y())
+            reach = normal.length() + 24.0 + max(chip.width(), chip.height())
+            nearby = (np.abs(px - anchor.x()) < reach) & (np.abs(py - anchor.y()) < reach)
+            dx, dy = px[nearby], py[nearby]
+            # Prefer the outside of the bend. If another stretch runs there,
+            # look around the apex, never moving the underlying anchor.
+            angles = (0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180)
+            offsets = ((extra, angle) for extra in (0, 10, 20) for angle in angles)
+            best = chip.translated(anchor)
+            cost = float("inf")
+            for extra, angle in offsets:
+                delta = QLineF.fromPolar(normal.length() + extra, normal.angle() + angle)
+                spot = QRectF(chip)
+                spot.moveCenter(anchor + delta.p2())
+                if not inside.contains(spot):
+                    continue
+                area = spot.adjusted(-4, -4, 4, 4)
+                hits = self._map_crossings(area, dx, dy)
+                score = hits + (len(dx) + 1) * sum(area.intersects(r) for r in occupied)
+                if score < cost:
+                    best, cost = spot, score
+                if not score:
+                    break
+            label.set_chip_rect(best.translated(-anchor))
+            occupied.append(best)
+        return occupied
 
     # ------------------------------------------------------------------
     # Colour by: which datum paints the line, and which lap is painted
@@ -975,18 +1113,18 @@ class TrackMapDock(QWidget):
     def _painted_candidate(self, kind: str) -> Path | None:
         """The lap that would be painted by ``kind``: the user's pick, else the default.
 
-        The time gained or lost is that of another lap against the
-        reference, so its default is the second lap; everything else is
-        first shown for the first.
+        Default to the first comparison lap in lap and delta views.
+        A delta against the reference requires a different lap.
         """
         paths = [path for _index, path, _lap in self._shown_laps()]
         if not paths:
             return None
         pick = self._painted_choice if self._painted_choice in paths else None
-        if kind == PAINT_DELTA:
-            others = paths[1:]
-            return pick if pick in others else (others[0] if others else paths[0])
-        return pick or paths[0]
+        if pick and (kind != PAINT_DELTA or pick != self._anchor_path):
+            return pick
+        if kind in (PAINT_LAP, PAINT_DELTA) and len(paths) > 1:
+            return paths[1]
+        return paths[0]
 
     def _reference_lap(self) -> LapTelemetry | None:
         """The reference lap: the first selected, as everywhere in Studio."""
@@ -1043,13 +1181,13 @@ class TrackMapDock(QWidget):
         self._colour_combo.setEnabled(bool(shown))
         self._colour_combo.setCurrentIndex(PAINT_KINDS.index(self._mode))
 
-        choosing = len(shown) > 1 and self._mode != PAINT_LAP
+        choosing = len(shown) > 1
         self._lap_label.setVisible(choosing)
         self._lap_combo.setVisible(choosing)
         entries = [
             (
                 path,
-                self._lap_name(path, lap),
+                f"L{_index + 1}  ·  {self._lap_name(path, lap)}",
                 # The reference lap cannot be compared with itself.
                 not (self._mode == PAINT_DELTA and path == self._anchor_path),
             )
@@ -1096,12 +1234,38 @@ class TrackMapDock(QWidget):
         if isinstance(path, Path):
             self._painted_choice = path
             self._repaint()
+            self.study_changed.emit(path)
+
+    def follow_study(self, path: object) -> None:
+        """Match explicit lap choices in Analysis without moving the reference."""
+        if not isinstance(path, Path) or path not in self._selection_order:
+            return
+        self._painted_choice = path
+        self._repaint()
+
+    def focus_corner(self, start: float, end: float) -> None:
+        """Fit the selected lap paths through one corner in world coordinates."""
+        points = []
+        for trace in self._traces.values():
+            distances, xs, ys = trace.path_by_position()
+            inside = (distances >= start - 20) & (distances <= end + 20)
+            if inside.any():
+                points.append(np.column_stack((xs[inside], ys[inside])))
+        if not points:
+            return
+        xy = np.vstack(points)
+        x0, y0 = xy.min(axis=0)
+        x1, y1 = xy.max(axis=0)
+        self._plot.getViewBox().setRange(
+            xRange=(x0 - 8, x1 + 8), yRange=(y0 - 8, y1 + 8), padding=0.08
+        )
 
     def _repaint(self) -> None:
         """The datum or the painted lap changed: nothing of the track did."""
         self._sync_colour_controls()
         self._style_lap_lines()
         self._sync_paint()
+        self._sync_line_key()
         self._place_corner_panels()
 
     def _scale_colours(self, kind: str) -> list[QColor]:
@@ -1212,8 +1376,7 @@ class TrackMapDock(QWidget):
             LAYER_EDGES: tr("Track edges"),
             LAYER_CORNERS: tr("Corner numbers"),
             LAYER_SECTORS: tr("Finish line and sectors"),
-            LAYER_REFERENCE: tr("Reference line"),
-            LAYER_AI: tr("AI line"),
+            LAYER_REFERENCE: tr("Theoretical line"),
         }
 
     def layer_action(self, name: str) -> QAction:
@@ -1234,6 +1397,29 @@ class TrackMapDock(QWidget):
         self._sync_frame()
         self._place_corner_panels()
 
+    def _sync_line_key(self) -> None:
+        """Keep measured paths distinct from the optional circuit estimate."""
+        self._fit_button.setEnabled(bool(self._lines))
+        guide = self._rline_curve.isVisible()
+        parts = []
+        if self._mode == PAINT_LAP and len(self._lines) > 1:
+            for index, path, _lap in self._shown_laps():
+                if len(self._lines) > 4 and path not in (self._anchor_path, self._painted_path):
+                    continue
+                tag = tr(" (ref)") if path == self._anchor_path else ""
+                parts.append(f'<span style="color:{trace_color(index)}">━ L{index + 1}{tag}</span>')
+            if len(parts) < len(self._lines):
+                parts.append(f"+{len(self._lines) - len(parts)}")
+        elif self._lines and (guide or len(self._lines) == 1):
+            parts.append("━ " + tr("Recorded lap"))
+        if guide:
+            parts.append(
+                f'<span style="color:{MAP_REFERENCE_LINE_COLOR}">┄┄ {tr("Theoretical line")}</span>'
+            )
+        self._line_key.setWordWrap(True)
+        self._line_key.setText(" &nbsp; ".join(parts))
+        self._line_key.setVisible(bool(parts))
+
     def _sync_layers(self) -> None:
         """Show the layers that are ticked and can be drawn; grey the ones that cannot."""
         problems = {
@@ -1242,18 +1428,17 @@ class TrackMapDock(QWidget):
             LAYER_CORNERS: self._corners_problem,
             LAYER_SECTORS: self._sectors_problem,
             LAYER_REFERENCE: self._reference_problem,
-            LAYER_AI: self._knw_problem,
         }
         if self._anchor_path is not None and self._current_track is None:
             # Everything that belongs to a track needs to know which one it is.
             unknown = tr("The capture does not say which track it is.")
-            for name in (LAYER_PICTURE, LAYER_EDGES, LAYER_REFERENCE, LAYER_AI):
+            for name in (LAYER_PICTURE, LAYER_EDGES, LAYER_REFERENCE):
                 problems[name] = unknown
         self._layer_problems = problems
         on = self._layer_on
         self._outline.setVisible(on[LAYER_EDGES] and self._outline_bounds is not None)
         self._rline_curve.setVisible(on[LAYER_REFERENCE] and self._has_reference)
-        self._knw_curve.setVisible(on[LAYER_AI] and self._has_ai)
+        self._sync_line_key()
         for label in self._corner_labels:
             label.setVisible(on[LAYER_CORNERS] and bool(label.text))
         for mark in (*self._mark_bars, *self._mark_labels):
@@ -1453,43 +1638,37 @@ class TrackMapDock(QWidget):
     def _set_replay_enabled(self, enabled: bool) -> None:
         for w in (
             self._btn_skip_back,
-            self._btn_slow,
             self._btn_play,
             self._btn_stop,
-            self._btn_fast,
             self._btn_skip_fwd,
             self._loop_check,
             self._scrub_slider,
         ):
             w.setEnabled(enabled)
+        self._set_speed_index(self._playback_speed_idx)
 
     def _refresh_replay_ui(self) -> None:
         """Sync the transport bar with the current anchor lap."""
         dur = self._anchor_duration_s()
         playable = dur > 0.0
+        self._duration_label.setText(self._replay_time(dur))
         self._set_replay_enabled(playable)
         if not playable:
             self._stop_playback()
-            self._time_label.setText("00:00.000 / 00:00.000")
-            self._scrub_slider.blockSignals(True)
-            self._scrub_slider.setValue(0)
-            self._scrub_slider.blockSignals(False)
             return
         # Clamp current playback time into the new lap's range.
         self._playback_t_s = max(0.0, min(self._playback_t_s, dur))
         self._update_time_label()
         self._sync_slider_from_time()
 
+    @staticmethod
+    def _replay_time(seconds: float) -> str:
+        # Round before splitting so 59.9998 s reads 01:00.000.
+        minutes, ms = divmod(round(max(0.0, seconds) * 1000), 60_000)
+        return f"{minutes:02d}:{ms // 1000:02d}.{ms % 1000:03d}"
+
     def _update_time_label(self) -> None:
-        dur = self._anchor_duration_s()
-
-        def fmt(t: float) -> str:
-            t = max(0.0, t)
-            m = int(t // 60)
-            s = t - 60 * m
-            return f"{m:02d}:{s:06.3f}"
-
-        self._time_label.setText(f"{fmt(self._playback_t_s)} / {fmt(dur)}")
+        self._time_label.setText(self._replay_time(self._playback_t_s))
 
     def _sync_slider_from_time(self) -> None:
         dur = self._anchor_duration_s()
@@ -1570,8 +1749,10 @@ class TrackMapDock(QWidget):
             xm, ym = trace.xy_at_time(min(max(own_time, 0.0), trace.duration_s))
             ghost = self._ghost_dots.get(path)
             if ghost is None:
-                # Just below the anchor cursor.
-                ghost = CursorDot(trace_color(idx), size_px=9.0, z=19.0)
+                # Keep the lap colour visible against its own line as well
+                # as the track photo. The anchor stays on top of a ghost.
+                ghost = CursorDot(trace_color(idx), size_px=12.0, z=19.0)
+                ghost.setPen(QPen(MAP_CASING_COLOR, 1.5))
                 self._plot.getViewBox().addItem(ghost, ignoreBounds=True)
                 self._ghost_dots[path] = ghost
                 self.stats["items_created"] += 1
@@ -1597,10 +1778,9 @@ class TrackMapDock(QWidget):
         self._sync_ghost_clocks()
         self._last_tick = self._clock()
         self._playback_timer.start()
-        self._btn_play.setIcon(
-            self.style().standardIcon(QStyle.StandardPixmap.SP_MediaPause),
-        )
+        self._btn_play.setIcon(self._pause_icon)
         self._btn_play.setToolTip(tr("Pause animation"))
+        self._btn_play.setAccessibleName(self._btn_play.toolTip())
         # Push the cursor immediately so the user sees feedback even
         # before the first timer tick fires.
         self._emit_anchor_cursor()
@@ -1609,10 +1789,9 @@ class TrackMapDock(QWidget):
     def _pause_playback(self) -> None:
         self._playback_timer.stop()
         self._last_tick = None
-        self._btn_play.setIcon(
-            self.style().standardIcon(QStyle.StandardPixmap.SP_MediaPlay),
-        )
+        self._btn_play.setIcon(self._play_icon)
         self._btn_play.setToolTip(tr("Play animation along the lap"))
+        self._btn_play.setAccessibleName(self._btn_play.toolTip())
 
     def _stop_playback(self) -> None:
         self._pause_playback()
@@ -1685,6 +1864,10 @@ class TrackMapDock(QWidget):
         idx = max(0, min(len(self._playback_speeds) - 1, idx))
         self._playback_speed_idx = idx
         self._speed_label.setText(f"{self._playback_speeds[idx]:g}×")
+        self._btn_slow.setEnabled(self._btn_play.isEnabled() and idx > 0)
+        self._btn_fast.setEnabled(
+            self._btn_play.isEnabled() and idx + 1 < len(self._playback_speeds)
+        )
 
     def _on_slower(self) -> None:
         self._set_speed_index(self._playback_speed_idx - 1)
@@ -1770,8 +1953,7 @@ class TrackMapDock(QWidget):
     def _load_racing_line(self, track: str) -> RacingLine | None:
         """Return the reference :class:`RacingLine` for ``track`` or None.
 
-        Reuses :func:`racing_line_loader.load_racing_line`, requesting
-        the driven line (``x_line_m`` / ``y_line_m``). Parsed once per file.
+        Only the geometry of the track is used. Computed once per file.
         """
         csv = self._racing_line_file(track)
         if csv is None:
@@ -1781,7 +1963,7 @@ class TrackMapDock(QWidget):
         except OSError:
             return None
         if key not in self._rline_cache:
-            rl = load_racing_line(csv, x_col="x_line_m", y_col="y_line_m")
+            rl = load_theoretical_line(csv)
             self._rline_cache[key] = None if rl.is_empty else rl
         return self._rline_cache[key]
 
@@ -1797,16 +1979,15 @@ class TrackMapDock(QWidget):
         self._reference_problem = ""
         if data is None or data.is_empty:
             if track:
-                self._reference_problem = tr(
-                    "Reference line not drawn: the application has no table for {track}."
-                ).format(track=track)
+                self._reference_problem = tr("Theoretical line unavailable for {track}.").format(
+                    track=track
+                )
             return
         self.stats["reference_line"] += 1
         points = np.asarray(data.points, dtype=float)
         self._rline_curve.setData(points[:, 0], points[:, 1])
 
     # ------------------------------------------------------------------
-    # Per-car KNW AI line overlay
     # ------------------------------------------------------------------
 
     @staticmethod
@@ -1816,108 +1997,6 @@ class TrackMapDock(QWidget):
             return []
         return [smx_dir() / f"{track}.pth"]
 
-    @staticmethod
-    def _knw_search_paths(track: str, car: str) -> list[Path]:
-        """Use track and car identifiers as filenames, never as paths."""
-        if not all(re.fullmatch(r"[A-Za-z0-9_-]+", value) for value in (track, car)):
-            return []
-        return [knw_dir() / f"{track}_{car}.knw"]
-
-    def _load_knw_line(
-        self,
-        track: str,
-        car: str,
-    ) -> np.ndarray | None:
-        """Return shape (N, 2) x/y of the KNW AI line, or None.
-
-        When the line cannot be drawn, :attr:`_knw_problem` says why, in
-        words for the user; the log has the detail.
-        """
-        from ...telemetry.track.knw import parse_knw
-        from ...telemetry.track.pth import load_profile
-        from ...telemetry.track.racing_line import compute_knw_line
-
-        key = (track.upper(), car.upper())
-        self._knw_problem = ""
-        pth_candidates = self._pth_search_paths(key[0])
-        knw_candidates = self._knw_search_paths(*key)
-        if not pth_candidates or not knw_candidates:
-            self._knw_problem = tr("Cannot draw the AI line with an invalid track or car code.")
-            return None
-        for candidates in (pth_candidates, knw_candidates):
-            if not any(p.exists() for p in candidates):
-                self._knw_problem = tr("AI line not drawn: there is no {file} in {folder}.").format(
-                    file=candidates[0].name, folder=candidates[0].parent
-                )
-                return None
-        pth_path = next(p for p in pth_candidates if p.exists())
-        knw_path = next(p for p in knw_candidates if p.exists())
-        try:
-            cache_key = (pth_path, _file_stamp(pth_path), knw_path, _file_stamp(knw_path))
-            cached = self._knw_cache.get(cache_key)
-            if cached is not None:
-                return cached
-            # Parsed once per file: every car of a track shares the profile.
-            profile = load_profile(pth_path)
-            knw = parse_knw(knw_path)
-            line = compute_knw_line(profile, knw)
-            xy = np.asarray(line.line_xy, dtype=float)
-        except (OSError, ValueError, KeyError) as exc:
-            # File vanished, malformed KNW/PTH binary, or the two files do
-            # not belong together.
-            _LOG.warning("KNW line of %s for %s not drawn: %s", key[1], key[0], exc)
-            self._knw_problem = tr("AI line not drawn: {error}").format(error=exc)
-            return None
-        if xy.ndim != 2 or xy.shape[0] < 2:
-            _LOG.warning("KNW line of %s for %s not drawn: no points", key[1], key[0])
-            self._knw_problem = tr("AI line not drawn: {error}").format(
-                error=tr("the files hold no path")
-            )
-            return None
-        self._knw_cache[cache_key] = xy
-        return xy
-
-    @property
-    def _knw_item(self) -> pg.PlotDataItem | None:
-        """The AI line when it is on the map, else ``None``."""
-        return self._knw_curve if self._knw_curve.isVisible() else None
-
-    def _sync_ai_line(self, track: str | None, car: str | None) -> None:
-        """Load the AI line of ``car`` on ``track``.
-
-        Nothing is read again while the track, the car, the folders
-        searched and the two files (by date and size) are the same.
-        """
-        key: object = (track, car)
-        if track and car:
-            pth = self._pth_search_paths(track)
-            knw = self._knw_search_paths(track, car)
-            key = (track, car, tuple(pth), tuple(knw), _first_existing(pth), _first_existing(knw))
-        if key == self._ai_key:
-            return
-        self._ai_key = key
-        self._render_knw_line(track, car)
-
-    def _render_knw_line(
-        self,
-        track: str | None,
-        car: str | None,
-    ) -> None:
-        self._knw_problem = ""
-        xy = self._load_knw_line(track, car) if track and car else None
-        self._has_ai = xy is not None
-        if xy is None:
-            if track and not car:
-                self._knw_problem = tr(
-                    "AI line not drawn: the capture does not say which car it is."
-                )
-            self._knw_curve.hide()
-            return
-        self.stats["ai_line"] += 1
-        self._knw_curve.setData(xy[:, 0], xy[:, 1])
-        self._knw_curve.setVisible(self._layer_on[LAYER_AI])
-
-    # ------------------------------------------------------------------
     # Per-environment top-down image overlay (image of the LFS map view)
     # ------------------------------------------------------------------
 

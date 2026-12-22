@@ -36,7 +36,9 @@ class WheelGridChart(QWidget):
     zoom_reset = Signal()
     clicked = Signal()
 
-    def __init__(self, family: str, parent: QWidget | None = None) -> None:
+    def __init__(
+        self, family: str, parent: QWidget | None = None, *, analysis: bool = False
+    ) -> None:
         super().__init__(parent)
         if "*" not in family:
             raise ValueError(f"a wheel family has the wheel written as '*': {family!r}")
@@ -47,7 +49,7 @@ class WheelGridChart(QWidget):
         grid.setHorizontalSpacing(6)
         grid.setVerticalSpacing(2)
         for wheel, row, column in WHEEL_GRID_LAYOUT:
-            chart = MultiChannelChart(self)
+            chart = MultiChannelChart(self, analysis=analysis)
             chart.set_delta_visible(False)
             chart.set_x_title_visible(False)
             chart.set_channels([family.replace("*", wheel)])

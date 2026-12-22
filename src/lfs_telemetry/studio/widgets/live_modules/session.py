@@ -20,6 +20,7 @@ from ...i18n import tr, tr_noop
 from ...theme import (
     OVERLAY_BAD,
     OVERLAY_CAPTION,
+    OVERLAY_DRIVER,
     OVERLAY_GOOD,
     OVERLAY_TEXT,
 )
@@ -133,12 +134,19 @@ def _pit_text(row: Mapping[str, Any]) -> str:
     return ""
 
 
-def _row_view(row: Mapping[str, Any], *, is_race: bool) -> SessionRow:
+def _lap_text(lap: object, total: int | None) -> str:
+    # LFS still counts the slowing-down lap after the chequered flag.
+    if total is not None and isinstance(lap, int | float):
+        lap = min(lap, total)
+    return format_lap_number(lap)
+
+
+def _row_view(row: Mapping[str, Any], *, is_race: bool, total: int | None) -> SessionRow:
     """Leaderboard line for one ``standings`` entry."""
     return SessionRow(
         pos=format_position(row.get("pos"), prefix=""),
         name=str(row.get("name") or "?"),
-        lap=format_lap_number(row.get("lap")) if is_race else "",
+        lap=_lap_text(row.get("lap"), total) if is_race else "",
         time=format_clock_ms(row.get("last_lap_ms" if is_race else "best_lap_ms")),
         gap=_leader_gap_text(row),
         interval=_interval_text(row),
@@ -163,11 +171,14 @@ def build_session_view(snap: Mapping[str, Any]) -> SessionView:
         r for r in (standings_raw if isinstance(standings_raw, list) else []) if isinstance(r, dict)
     ]
     delta_ms = snap.get("delta_vs_best_ms")
+    distance = snap.get("race_laps_total") if mode == "race" else None
+    total = distance if type(distance) is int and distance > 0 else None
+    lap = _lap_text(snapshot_observed_lap(snap), total)
     return SessionView(
         mode=tr(_MODE_LABELS.get(mode, "PRACTICE")),
         is_race=mode == "race",
         position=format_position(snap.get("view_position"), snapshot_car_count(snap)),
-        lap=format_lap_number(snapshot_observed_lap(snap)),
+        lap=f"{lap}/{total}" if total and lap != NO_VALUE else lap,
         delta=format_delta_ms(delta_ms),
         delta_gain=delta_gain(delta_ms),
         ahead=with_unit(format_gap_seconds(traffic.get("ahead_gap_s")), "s"),
@@ -176,7 +187,7 @@ def build_session_view(snap: Mapping[str, Any]) -> SessionView:
         last=format_clock_ms(snap.get("last_lap_ms")),
         best=format_clock_ms(snap.get("best_lap_ms")),
         leader=str(standings[0].get("name") or "?") if standings else NO_VALUE,
-        rows=tuple(_row_view(r, is_race=mode == "race") for r in standings),
+        rows=tuple(_row_view(r, is_race=mode == "race", total=total) for r in standings),
     )
 
 
@@ -186,9 +197,20 @@ def build_session_view(snap: Mapping[str, Any]) -> SessionView:
 
 _LEFT = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
 _RIGHT = int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+_CENTRE = int(Qt.AlignmentFlag.AlignCenter)
 
 _LAYOUT_COMPACT = "compact"
 _LAYOUT_DETAILED = "detailed"
+
+
+def _fit_cell(metrics: QFontMetricsF, font: QFont, text: str, width: float) -> QFont:
+    """Keep long times and translated headings inside their own column."""
+    advance = metrics.horizontalAdvance(text)
+    if advance <= width:
+        return font
+    fitted = QFont(font)
+    fitted.setStretch(max(1, int(100 * width / advance)))
+    return fitted
 
 
 class SessionInfoWindow(_LiveModuleWindow):
@@ -222,13 +244,17 @@ class SessionInfoWindow(_LiveModuleWindow):
         )
         self._compact = self._load_compact_mode(default=False)
         # Has the user sized the window by hand? Then it is left alone.
-        self._user_sized = settings_bool(
+        self._user_sized = not self._example and settings_bool(
             self._settings().value(self._settings_key("user_sized")), False
         )
         # Number of leaderboard rows the height was last fitted to.
         self._fitted_rows: int | None = None
         saved_for = self._settings().value(self._settings_key("geometry_layout"))
-        if saved_for is not None and (str(saved_for) == _LAYOUT_COMPACT) != self._compact:
+        if (
+            not self._example
+            and saved_for is not None
+            and (str(saved_for) == _LAYOUT_COMPACT) != self._compact
+        ):
             # The layout was changed from the Live tab while this window
             # did not exist: the size that was restored belongs to the
             # other layout. Start this one at its own size.
@@ -373,84 +399,94 @@ class SessionInfoWindow(_LiveModuleWindow):
         return build_session_view(self._snap)
 
     def _paint_content(self, p: QPainter, view: SessionView) -> None:
+        px = self._px
         pad = self._px(PAD)
-        inner_w = self._px(self._DESIGN_W) - 2.0 * pad
-        self._draw_caption(p, view.mode)
-
-        # Position, the biggest thing of the window, and the lap beside it.
-        big = self._font(22.0, QFont.Weight.Bold)
-        row = QRectF(pad, self._px(22.0), inner_w, self._px(30.0))
-        absent = view.position == NO_VALUE
-        position_w = QFontMetricsF(big).horizontalAdvance(view.position)
-        self._draw_text(
-            p,
-            row,
-            _LEFT,
-            view.position,
-            display_font(big, view.position, position_w),
-            OVERLAY_CAPTION if absent else OVERLAY_TEXT,
-        )
-        lap_x = pad + max(position_w + self._px(14.0), inner_w / 3.0)
-        self._paint_pair(p, lap_x, row, tr("LAP"), view.lap, size=14.0)
-
+        inner_w = self.width() - 2 * pad
         third = inner_w / 3.0
-        times = QRectF(pad, self._px(54.0), inner_w, self._px(18.0))
-        for column, (label, value) in enumerate(
-            ((tr("CUR"), view.current), (tr("LAST"), view.last), (tr("BEST"), view.best))
-        ):
-            self._paint_pair(p, pad + column * third, times, label, value)
-        gaps = QRectF(pad, self._px(72.0), inner_w, self._px(18.0))
-        if view.delta_gain is None:
-            delta_colour = OVERLAY_TEXT
-        else:
+        delta_colour = OVERLAY_TEXT
+        if view.delta_gain is not None:
             delta_colour = OVERLAY_GOOD if view.delta_gain else OVERLAY_BAD
-        self._paint_pair(p, pad, gaps, "DELTA", view.delta, colour=delta_colour)
-        self._paint_pair(p, pad + third, gaps, tr("AHEAD"), view.ahead)
-        self._paint_pair(p, pad + 2.0 * third, gaps, tr("BEHIND"), view.behind)
+
+        # A fixed place for the three values the driver reads at a glance.
+        # Changes in the number of cars never move the lap or the delta.
+        caption = self._caption_font()
+        fields = (
+            (view.mode, view.position, _LEFT, OVERLAY_DRIVER),
+            (tr("LAP"), view.lap, _CENTRE, OVERLAY_TEXT),
+            ("DELTA", view.delta, _RIGHT, delta_colour),
+        )
+        for i, (label, value, flags, colour) in enumerate(fields):
+            left = pad + i * third
+            self._draw_text(
+                p, QRectF(left, px(4), third, px(14)), flags, label, caption, OVERLAY_CAPTION
+            )
+            self._draw_text(
+                p,
+                QRectF(left, px(17), third, px(31)),
+                flags,
+                value,
+                display_font(self._font(21), value, third),
+                OVERLAY_CAPTION if value == NO_VALUE else colour,
+            )
+
+        # Right-align the clocks. Their milliseconds and the gaps below
+        # stay put when the number of whole minutes or seconds changes.
+        clocks = ((tr("CUR"), view.current), (tr("LAST"), view.last), (tr("BEST"), view.best))
+        for i, (label, value) in enumerate(clocks):
+            area = QRectF(pad + i * third, px(48), third, px(20))
+            self._paint_pair(p, area, label, value, template="88:88.888")
+        for i, (label, value) in enumerate(
+            ((tr("AHEAD"), view.ahead), (tr("BEHIND"), view.behind))
+        ):
+            centre = pad + (i + 0.5) * inner_w / 2
+            area = QRectF(centre - px(56), px(68), px(112), px(20))
+            self._paint_pair(p, area, label, value, template="888 s")
 
         if self._compact:
-            leader = QRectF(pad, self._px(90.0), inner_w, self._px(18.0))
-            self._paint_pair(p, pad, leader, tr("LEADER"), view.leader, room=inner_w)
+            leader = QRectF(pad, px(91), inner_w, px(20))
+            self._stripe(p, leader)
+            self._paint_pair(p, leader, tr("LEADER"), view.leader)
         else:
             self._paint_leaderboard(p, view, pad, inner_w)
+
+    def _stripe(self, p: QPainter, area: QRectF) -> None:
+        """Separate the classification from the timing panel in both layouts."""
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(self._inset())
+        margin = self._px(5)
+        p.drawRoundedRect(area.adjusted(-margin, 0, margin, 0), self._px(3), self._px(3))
 
     def _paint_pair(
         self,
         p: QPainter,
-        x: float,
         row: QRectF,
         label: str,
         value: str,
         *,
-        size: float = NOTE_PT + 0.5,
-        colour: QColor = OVERLAY_TEXT,
-        room: float | None = None,
+        template: str = "",
     ) -> None:
-        """A small caption and its value after it, on the line of *row*."""
+        """A caption and a value in a stable slot. Only names may be elided."""
         caption_font = self._caption_font()
         label_w = QFontMetricsF(caption_font).horizontalAdvance(label)
+        font = self._font(NOTE_PT + 0.5)
+        metrics = QFontMetricsF(font)
+        offset = label_w + self._px(6)
+        if template:
+            width = min(row.width() - self._px(6), offset + metrics.horizontalAdvance(template))
+            row = QRectF(row.center().x() - width / 2, row.top(), width, row.height())
+        available = row.adjusted(offset, 0, 0, 0)
+        if template:
+            font = _fit_cell(metrics, font, value, available.width())
+        else:
+            value = metrics.elidedText(value, Qt.TextElideMode.ElideRight, available.width())
+        self._draw_text(p, row, _LEFT, label, caption_font, OVERLAY_CAPTION)
         self._draw_text(
             p,
-            QRectF(x, row.top(), label_w + 2.0, row.height()),
-            _LEFT,
-            label,
-            caption_font,
-            OVERLAY_CAPTION,
-        )
-        font = self._font(size, QFont.Weight.Bold)
-        value_x = x + label_w + self._px(5.0)
-        if room is not None:
-            value = QFontMetricsF(font).elidedText(
-                value, Qt.TextElideMode.ElideRight, max(0.0, room - (value_x - x))
-            )
-        absent = value in (NO_VALUE, "--:--.---")
-        self._draw_text(
-            p,
-            QRectF(value_x, row.top(), row.right() - value_x, row.height()),
-            _LEFT,
+            available,
+            _RIGHT if template else _LEFT,
             value,
             font,
-            OVERLAY_CAPTION if absent else colour,
+            OVERLAY_CAPTION if value in (NO_VALUE, "--:--.---") else OVERLAY_TEXT,
         )
 
     def _paint_leaderboard(
@@ -467,15 +503,15 @@ class SessionInfoWindow(_LiveModuleWindow):
         # (heading, width, flags); the name column is the one without a width.
         time_head = tr("LAST") if view.is_race else tr("BEST")
         columns: list[tuple[str, float, int]] = [
-            ("", px(20.0), _RIGHT),
+            ("#", px(16.0), _RIGHT),
             (tr("DRIVER"), 0.0, _LEFT),
             *([(tr("LAP"), px(34.0), _RIGHT)] if view.is_race else []),
-            (time_head, px(52.0), _RIGHT),
-            (tr("GAP"), px(32.0), _RIGHT),
+            (time_head, px(58.0), _RIGHT),
+            (tr("GAP"), px(34.0), _RIGHT),
             (tr("INT"), px(32.0), _RIGHT),
-            (tr("PIT"), px(34.0), _RIGHT),
+            (tr("PIT"), px(39.0), _RIGHT),
         ]
-        spacing = px(6.0)
+        spacing = px(5.0)
         fixed = sum(width for _head, width, _flags in columns) + spacing * (len(columns) - 1)
         name_w = max(px(30.0), inner_w - fixed)
         lefts: list[tuple[float, float, int]] = []
@@ -486,14 +522,16 @@ class SessionInfoWindow(_LiveModuleWindow):
             x += width + spacing
 
         head_font = self._font(CAPTION_PT - 1.0, QFont.Weight.DemiBold)
-        head = QRectF(0.0, px(94.0), 0.0, px(14.0))
+        head_metrics = QFontMetricsF(head_font)
+        head = QRectF(pad, px(90), inner_w, px(18))
+        self._stripe(p, head)
         for (heading, _w, _f), (left, width, flags) in zip(columns, lefts, strict=True):
             self._draw_text(
                 p,
                 QRectF(left, head.top(), width, head.height()),
                 flags,
                 heading,
-                head_font,
+                _fit_cell(head_metrics, head_font, heading, width),
                 OVERLAY_CAPTION,
             )
 
@@ -511,32 +549,37 @@ class SessionInfoWindow(_LiveModuleWindow):
             return
         plain = self._font(9.5, QFont.Weight.Normal)
         own = self._font(9.5, QFont.Weight.Bold)
-        name_metrics = (QFontMetricsF(plain), QFontMetricsF(own))
-        band = QColor(OVERLAY_TEXT)
+        row_metrics = (QFontMetricsF(plain), QFontMetricsF(own))
+        band = QColor(OVERLAY_DRIVER)
         band.setAlphaF(0.16)
         y = top
         for line in view.rows:
             if y + row_h > self.height() + 0.5:
                 break
             font = own if line.is_view else plain
+            metrics = row_metrics[1 if line.is_view else 0]
             if line.is_view:
-                # The observed car: a band and bold type (not a colour,
-                # which in the overlay always says good, caution or bad).
+                # The bright rail still points out the observed car when
+                # the background is transparent or colours are hard to tell.
                 p.setPen(Qt.PenStyle.NoPen)
                 p.setBrush(band)
-                p.drawRoundedRect(
-                    QRectF(pad - px(4.0), y, inner_w + px(8.0), row_h), px(3.0), px(3.0)
-                )
-            name = name_metrics[1 if line.is_view else 0].elidedText(
-                line.name, Qt.TextElideMode.ElideRight, name_w
-            )
+                p.drawRoundedRect(QRectF(pad - px(5), y, inner_w + px(10), row_h), px(3), px(3))
+                p.setBrush(OVERLAY_DRIVER)
+                p.drawRoundedRect(QRectF(pad - px(5), y, px(3), row_h), px(1), px(1))
+            name = metrics.elidedText(line.name, Qt.TextElideMode.ElideRight, name_w)
             cells = [line.pos, name]
             if view.is_race:
                 cells.append(line.lap)
             cells += [line.time, line.gap, line.interval, line.pit]
-            for text, (left, width, flags) in zip(cells, lefts, strict=True):
+            for index, (text, (left, width, flags)) in enumerate(zip(cells, lefts, strict=True)):
                 if text:
+                    colour = OVERLAY_DRIVER if line.is_view and index < 2 else OVERLAY_TEXT
                     self._draw_text(
-                        p, QRectF(left, y, width, row_h), flags, text, font, OVERLAY_TEXT
+                        p,
+                        QRectF(left, y, width, row_h),
+                        flags,
+                        text,
+                        _fit_cell(metrics, font, text, width),
+                        OVERLAY_CAPTION if text in (NO_VALUE, "--:--.---") else colour,
                     )
             y += row_h

@@ -110,19 +110,18 @@ def test_there_is_no_capture_tab_any_more(window):
     tabs = window.centralWidget()
     titles = [tabs.tabText(i) for i in range(tabs.count())]
     assert tr("Capture") not in titles
-    # The question pages, the tabs of one subject, the free workbook, the
-    # overlay and the page for whoever watches.
+    # Three groups of three analysis topics, then the separate workspaces.
     assert titles == [
         tr("Summary"),
-        tr("Tyres"),
-        tr("Handling balance"),
-        tr("Brakes"),
-        tr("Suspension"),
-        tr("Engine"),
-        tr("Dampers"),
         tr("Sectors"),
         tr("Stint"),
-        tr("Workbook"),
+        tr("Brakes"),
+        tr("Engine"),
+        tr("Handling balance"),
+        tr("Tyres"),
+        tr("Suspension"),
+        tr("Dampers"),
+        tr("Telemetry channels"),
         tr("Overlay"),
         tr("Observer"),
     ]
@@ -145,7 +144,8 @@ def test_the_bar_is_a_fixed_strip_under_the_menus_above_docks_and_tabs(qapp, win
     # (A panel behind another in a group of tabs is parked outside the window.)
     below = [window.centralWidget(), *window.findChildren(QDockWidget)]
     on_show = [w for w in below if w.isVisible() and window.rect().intersects(w.geometry())]
-    assert len(on_show) >= 3, "the tabs, the captures and the map (the channel list has its tab)"
+    assert window._center in on_show and window._track_dock in on_show
+    assert window._captures_dock not in on_show and window._lap_drawer.handle.isVisible()
     assert all(_top(window, widget) >= strip_bottom for widget in on_show)
 
     # The main action of the window: clearly bigger than the button next to it.
@@ -160,6 +160,37 @@ def test_the_bar_is_on_show_from_every_tab(qapp, window):
         tabs.setCurrentIndex(index)
         qapp.processEvents()
         assert window._capture.isVisible() and window._capture._button.isVisible()
+
+
+def test_workspace_switches_keep_the_last_analysis_and_live_tools_independent(qapp, window):
+    tabs = window._center
+    window.resize(1280, 720)
+    window.show()
+    qapp.processEvents()
+    modes = tabs._modes
+    ordered = sorted(modes.buttons(), key=lambda button: button.x())
+    assert [button.text() for button in ordered] == [
+        tr("Analysis"),
+        tr("Overlay"),
+        tr("Observer"),
+        tr("Telemetry channels"),
+    ]
+    assert [button for button in ordered if button.property("secondary")] == [ordered[-1]]
+    for button in modes.buttons():
+        assert button.isVisibleTo(window) and button.width() >= button.minimumSizeHint().width()
+    assert tabs.tabBar().isVisible()
+    assert [i for i in range(tabs.count()) if tabs.isTabVisible(i)] == list(range(9))
+    tabs.setCurrentWidget(tabs.sectors)
+    for page in (tabs.charts, tabs.live, tabs.observer):
+        modes.button(tabs.indexOf(page)).click()
+        qapp.processEvents()
+        assert tabs.currentWidget() is page and page.isVisible()
+        assert tabs.tabBar().isHidden()
+        assert window._channels_dock.isVisible() == (page is tabs.charts)
+    modes.button(0).click()
+    assert tabs.tabBar().isVisible()
+    assert tabs.currentWidget() is tabs.sectors
+    assert not window._capture.runner.running
 
 
 def test_the_bar_cannot_be_hidden(qapp, window_in):
@@ -283,7 +314,9 @@ def test_reset_layout_puts_the_log_away_and_keeps_the_bar(qapp, window):
     assert window._log_dock.isHidden()
     assert window.dockWidgetArea(window._log_dock) == Qt.DockWidgetArea.BottomDockWidgetArea
     assert window._capture.isVisible()
-    assert window._captures_dock.isVisible(), "the other panels are back, as before"
+    assert window._lap_drawer.handle.isVisible()
+    assert not window._captures_dock.isVisible()
+    assert window._track_dock.isVisible()
 
 
 def test_a_log_panel_left_open_is_open_at_the_next_start(qapp, window_in):

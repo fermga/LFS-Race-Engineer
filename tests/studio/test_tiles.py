@@ -90,13 +90,14 @@ def test_the_level_colours_the_value_and_nothing_else(qapp):
         dispose(tile)
 
 
-def test_what_a_narrow_tile_cuts_is_in_its_tooltip(qapp):
+def test_a_narrow_tile_preserves_text_without_a_hover_popup(qapp):
     tile = KpiTile("Pace trend")
     try:
         tile.set_value("+0.800 s/lap", "slower each lap")
-        assert tile.toolTip() == "Pace trend: +0.800 s/lap (slower each lap)"
+        assert tile.toolTip() == ""
+        assert tile.accessibleName() == "Pace trend: +0.800 s/lap  ·  slower each lap"
         tile.set_value("")
-        assert tile.toolTip() == f"Pace trend: {EMDASH}"
+        assert tile.accessibleName() == f"Pace trend: {EMDASH}"
     finally:
         dispose(tile)
 
@@ -145,6 +146,15 @@ def test_the_tiles_wrap_when_the_window_is_narrow(row):
 
     _resize(row, 1030)
     assert [len(line) for line in _lines(row)] == [6, 5], "and unwrap when it is wide again"
+
+
+def test_six_figures_wrap_into_two_balanced_lines(row):
+    for index in range(6, 11):
+        row.tile(f"k{index}").hide()
+    _resize(row, 825)
+    assert [len(line) for line in _lines(row)] == [3, 3]
+    _resize(row, 900)
+    assert [len(line) for line in _lines(row)] == [6]
 
 
 def test_all_the_tiles_have_one_size(row):

@@ -10,8 +10,9 @@ Two kinds of item live on the map:
   outline of the road), in metres;
 * those that are read and must keep their size on screen: a number or a
   name beside a point of the track (:class:`MapLabel`), and what sits in a
-  corner of the view whatever is shown in it (:class:`MapScaleBar`,
-  :class:`MapLegend`).
+  corner of the view whatever is shown in it (:class:`MapScaleBar`).
+
+The colour legend has a separate row outside the map.
 """
 
 from __future__ import annotations
@@ -37,6 +38,7 @@ from PySide6.QtWidgets import (
     QGraphicsItem,
     QGraphicsPathItem,
     QGraphicsPixmapItem,
+    QWidget,
 )
 
 from ...telemetry.track.overlay import OverlayExtent
@@ -45,7 +47,7 @@ from ..theme import (
     MAP_LABEL_BG_COLOR,
     MAP_LABEL_BORDER_COLOR,
     MAP_TARMAC_COLOR,
-    MUTED_COLOR,
+    PANEL_COLOR,
     TEXT_COLOR,
 )
 
@@ -192,6 +194,7 @@ class MapLabel(QGraphicsItem):
         self._font = _label_font(bold=round_chip)
         self._text = ""
         self._chip = QRectF()
+        self._preferred = QRectF()
         self.hide()
 
     @property
@@ -214,10 +217,8 @@ class MapLabel(QGraphicsItem):
         norm = float(np.hypot(away[0], away[1])) or 1.0
         dx, dy = away[0] / norm, -away[1] / norm
         reach = gap_px + abs(dx) * width / 2.0 + abs(dy) * height / 2.0
-        chip = QRectF(dx * reach - width / 2.0, dy * reach - height / 2.0, width, height)
-        if chip != self._chip:
-            self.prepareGeometryChange()
-            self._chip = chip
+        self._preferred = QRectF(dx * reach - width / 2.0, dy * reach - height / 2.0, width, height)
+        self.set_chip_rect(self._preferred)
         self._text = text
         self.setPos(QPointF(float(x), float(y)))
         self.show()
@@ -227,14 +228,35 @@ class MapLabel(QGraphicsItem):
         """The chip, in pixels from the point the label belongs to."""
         return QRectF(self._chip)
 
+    def preferred_rect(self) -> QRectF:
+        """The natural offset before making room for other labels on screen."""
+        return QRectF(self._preferred)
+
+    def set_chip_rect(self, chip: QRectF) -> None:
+        """Move the chip in screen pixels while keeping its track anchor in metres."""
+        if chip != self._chip:
+            self.prepareGeometryChange()
+            self._chip = QRectF(chip)
+            self.update()
+
     def boundingRect(self) -> QRectF:
-        return self._chip.adjusted(-1.0, -1.0, 1.0, 1.0)
+        # Include the short leader for a number displaced by a nearby bend.
+        bounds = self._chip.united(QRectF(-0.5, -0.5, 1.0, 1.0))
+        return bounds.adjusted(-1.0, -1.0, 1.0, 1.0)
 
     def paint(self, painter: QPainter, _option, _widget=None) -> None:
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         painter.setPen(QPen(MAP_LABEL_BORDER_COLOR, 1.0))
         painter.setBrush(QBrush(MAP_LABEL_BG_COLOR))
         if self._round:
+            centre = self._chip.center()
+            distance = float(np.hypot(centre.x(), centre.y()))
+            if distance > self._chip.width() / 2 + 14:
+                # Stop just short of the painted trace and the number itself.
+                painter.drawLine(
+                    centre * (4.0 / distance),
+                    centre * (1.0 - self._chip.width() / (2.0 * distance)),
+                )
             painter.drawEllipse(self._chip)
         else:
             painter.drawRoundedRect(self._chip, 3.0, 3.0)
@@ -346,110 +368,74 @@ class MapScaleBar(_CornerPanel):
         )
 
 
-class MapLegend(_CornerPanel):
-    """What the colours of the painted line mean.
+class MapLegend(QWidget):
+    """Fixed space below the viewport, including while panning and zooming."""
 
-    Either a colour bar with a title and three numbers (its two ends and
-    its middle), or a list of named colours for a datum that comes in
-    bands.
-    """
-
-    _PAD = 8.0
-    _BAR_WIDTH = 168.0
-    _BAR_HEIGHT = 9.0
-    _ROW = 16.0
-
-    def __init__(self) -> None:
-        super().__init__()
-        self._font = _label_font()
+    def __init__(self, parent: QWidget) -> None:
+        super().__init__(parent)
         self._title = ""
         self._colours: list[QColor] = []
         self._marks: tuple[str, str, str] = ("", "", "")
         self._swatches: list[tuple[QColor, str]] = []
+        self.hide()
 
     def title(self) -> str:
         return self._title
 
     def marks(self) -> tuple[str, str, str]:
-        """The three numbers under the colour bar (empty for named colours)."""
         return self._marks
 
     def names(self) -> list[str]:
-        """The names of the colours of a banded legend (empty for a colour bar)."""
         return [name for _colour, name in self._swatches]
-
-    def _width_for(self, texts: Sequence[str]) -> float:
-        metrics = QFontMetricsF(self._font)
-        return max((metrics.horizontalAdvance(text) for text in texts), default=0.0)
 
     def show_scale(
         self, title: str, colours: Sequence[QColor], marks: tuple[str, str, str]
     ) -> None:
-        """A colour bar: ``colours`` from its low end to its high end, ``marks`` under it."""
         self._title, self._colours, self._marks = title, list(colours), marks
         self._swatches = []
-        width = max(self._BAR_WIDTH, self._width_for([title])) + 2.0 * self._PAD
-        self._resize(width, 2.0 * self._PAD + 2.0 * self._ROW + self._BAR_HEIGHT + 2.0)
+        self.setAccessibleName(" · ".join((title, *marks)))
+        self.setFixedHeight(self.fontMetrics().height() * 2 + 11)
         self.show()
         self.update()
 
     def show_swatches(self, title: str, entries: Sequence[tuple[QColor, str]]) -> None:
-        """Named colours, one per line."""
         self._title, self._swatches = title, list(entries)
         self._colours, self._marks = [], ("", "", "")
-        names = [name for _colour, name in entries]
-        width = max(self._width_for([title]), 18.0 + self._width_for(names)) + 2.0 * self._PAD
-        self._resize(width, 2.0 * self._PAD + self._ROW * (1 + len(entries)))
+        self.setAccessibleName(" · ".join((title, *self.names())))
+        self.setFixedHeight(self.fontMetrics().height() * 3 + 6)
         self.show()
         self.update()
 
-    def paint(self, painter: QPainter, _option, _widget=None) -> None:
-        self._paint_panel(painter)
-        painter.setFont(self._font)
-        pad = self._PAD
-        inner = self._size.width() - 2.0 * pad
-        middle = int(Qt.AlignmentFlag.AlignVCenter)
-        painter.setPen(QPen(QColor(TEXT_COLOR)))
-        painter.drawText(
-            QRectF(pad, pad, inner, self._ROW),
-            middle | int(Qt.AlignmentFlag.AlignLeft),
-            self._title,
-        )
-        top = pad + self._ROW + 2.0
-        if self._colours:
-            step = inner / len(self._colours)
-            painter.setPen(Qt.PenStyle.NoPen)
-            for index, colour in enumerate(self._colours):
-                painter.setBrush(QBrush(colour))
-                # A hair wider than its share: no seams between the colours.
-                painter.drawRect(QRectF(pad + index * step, top, step + 0.6, self._BAR_HEIGHT))
-            painter.setPen(QPen(QColor(MUTED_COLOR)))
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRect(QRectF(pad, top, inner, self._BAR_HEIGHT))
-            painter.setPen(QPen(QColor(TEXT_COLOR)))
-            row = QRectF(pad, top + self._BAR_HEIGHT, inner, self._ROW)
-            for text, side in zip(
-                self._marks,
-                (
-                    Qt.AlignmentFlag.AlignLeft,
-                    Qt.AlignmentFlag.AlignHCenter,
-                    Qt.AlignmentFlag.AlignRight,
-                ),
-                strict=True,
-            ):
-                painter.drawText(row, middle | int(side), text)
-            return
-        for index, (colour, name) in enumerate(self._swatches):
-            y = pad + self._ROW * (index + 1)
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QBrush(colour))
-            painter.drawRoundedRect(QRectF(pad, y + 3.0, 12.0, self._ROW - 6.0), 2.0, 2.0)
-            painter.setPen(QPen(QColor(TEXT_COLOR)))
-            painter.drawText(
-                QRectF(pad + 18.0, y, inner - 18.0, self._ROW),
-                middle | int(Qt.AlignmentFlag.AlignLeft),
-                name,
-            )
+    def paintEvent(self, _event) -> None:
+        with QPainter(self) as p:
+            p.fillRect(self.rect(), QColor(PANEL_COLOR))
+            fm = self.fontMetrics()
+            h = fm.height()
+            width = self.width() - 12
+            middle = Qt.AlignmentFlag.AlignVCenter
+            p.setPen(QColor(TEXT_COLOR))
+            p.drawText(QRectF(6, 2, width, h), middle | Qt.AlignmentFlag.AlignHCenter, self._title)
+            if self._colours:
+                # The exact palette used on track, including its neutral midpoint.
+                for i, colour in enumerate(self._colours):
+                    x0 = round(i * width / len(self._colours))
+                    x1 = round((i + 1) * width / len(self._colours))
+                    p.fillRect(6 + x0, h + 4, x1 - x0, 5, colour)
+                row = QRectF(6, h + 9, width, h)
+                sides = Qt.AlignmentFlag
+                for text, align in zip(
+                    self._marks,
+                    (sides.AlignLeft, sides.AlignHCenter, sides.AlignRight),
+                    strict=True,
+                ):
+                    p.drawText(row, middle | align, text)
+            else:
+                for i, (colour, text) in enumerate(self._swatches):
+                    x = 6 + (i % 2) * (width // 2)
+                    y = 3 + (1 + i // 2) * h
+                    p.fillRect(x, y + (h - 8) // 2, 8, 8, colour)
+                    box = QRectF(x + 13, y, width // 2 - 14, h)
+                    p.drawText(box, middle | Qt.AlignmentFlag.AlignLeft, text)
 
 
 __all__ = [

@@ -1,4 +1,4 @@
-"""The question pages of Studio: what each one asks and what it shows.
+"""The subjects, figures and sections of the Studio analysis pages.
 
 One :class:`~.question_page.PageSpec` per page, in the order of the tabs.
 The texts are English, marked with ``tr_noop`` and translated when the
@@ -12,7 +12,7 @@ from __future__ import annotations
 from ...telemetry import LapTelemetry
 from ...telemetry import lap_kpis as kpis
 from ..i18n import tr, tr_noop
-from .question_page import CORNERS, GRAPH, WHEELS, XY, PageSpec, Section, Tile
+from .question_page import CORNERS, GRAPH, WHEELS, XY, ChartGroup, PageSpec, Section, Tile
 
 _FL_FR_RL_RR = ("FL", "FR", "RL", "RR")
 
@@ -39,7 +39,6 @@ def _balance_word(lap: LapTelemetry) -> str:
 SUMMARY = PageSpec(
     key="summary",
     title=tr_noop("Summary"),
-    question=tr_noop("Where do I gain and lose time, and why?"),
     tiles=(
         Tile("lap", tr_noop("Lap time"), kpis.lap_time),
         Tile("top", tr_noop("Top speed"), kpis.top_speed),
@@ -52,8 +51,7 @@ SUMMARY = PageSpec(
         Section(
             tr_noop("Corner by corner"),
             tr_noop(
-                "In brackets, the difference to the reference lap. The last column is the "
-                "time each corner cost (+) or gave (−): start with the largest."
+                "Distances are measured from the apex. Brackets compare with the reference lap."
             ),
             CORNERS,
             (),
@@ -61,21 +59,29 @@ SUMMARY = PageSpec(
         Section(
             tr_noop("Speed"),
             tr_noop(
-                "The shaded bands are the corners, numbered as on the map: compare how each "
-                "lap arrives, how low it goes and how it leaves."
+                "The numbered bands match the corners on the map. Compare entry speed, the "
+                "lowest speed and how much speed each lap carries out onto the straight."
             ),
             GRAPH,
             ("speed_ms",),
         ),
         Section(
             tr_noop("Throttle and brake"),
-            tr_noop("Where each pedal goes on and comes off around every corner."),
+            tr_noop(
+                "Read the two pedals together. The space between releasing the brake and "
+                "picking up the throttle shows where the car rolls freely. Compare that "
+                "stretch with the reference."
+            ),
             GRAPH,
             ("throttle", "brake"),
         ),
         Section(
             tr_noop("Steering"),
-            tr_noop("How much lock each corner takes, and whether it is corrected on the way."),
+            tr_noop(
+                "The trace shows the angle of the steered wheels. Changes of direction "
+                "within the same corner can reveal corrections. Compare them with speed and "
+                "pedal use."
+            ),
             GRAPH,
             ("input_steer",),
         ),
@@ -85,7 +91,11 @@ SUMMARY = PageSpec(
 TYRES = PageSpec(
     key="tyres",
     title=tr_noop("Tyres"),
-    question=tr_noop("Are the tyres working inside their grip?"),
+    groups=(
+        ChartGroup(tr_noop("Grip and load"), (0, 5)),
+        ChartGroup(tr_noop("Slip events"), (1, 2, 3)),
+        ChartGroup(tr_noop("Heat and load"), (4, 5)),
+    ),
     tiles=(
         Tile("limit", tr_noop("At the limit"), kpis.at_the_limit_share),
         Tile("locked", tr_noop("Locked"), lambda lap: kpis.flag_seconds(lap, "wheel_*_lockup")),
@@ -104,40 +114,61 @@ TYRES = PageSpec(
     ),
     sections=(
         Section(
-            tr_noop("Grip used by each tyre"),
+            tr_noop("Tyre contact patch slip"),
             tr_noop(
-                "100 % is all the tyre has. Flat at 100 % it is past its limit: look below for how."
+                "LFS reports the share of the tyre contact patch that is sliding. A reading "
+                "of 95% or more counts towards time at the grip limit. Check the three "
+                "event charts to see whether a wheel also locked, spun or slid sideways."
             ),
             WHEELS,
             ("wheel_*_slip_fraction",),
         ),
         Section(
             tr_noop("Locked under braking"),
-            tr_noop("Filled where the wheel turns slower than the road."),
+            tr_noop(
+                "Each filled lane marks a wheel braking hard enough to turn too slowly for "
+                "the car’s speed. Compare the first affected wheel with the brake pedal "
+                "trace. Simultaneous events count once in the lap total."
+            ),
             GRAPH,
             _wheels("wheel_*_lockup"),
         ),
         Section(
             tr_noop("Wheelspin"),
-            tr_noop("Filled where a driven wheel turns faster than the road."),
+            tr_noop(
+                "A filled lane marks a wheel spinning too fast for the car’s speed. Check "
+                "when it starts relative to throttle application and how long it lasts on "
+                "corner exit."
+            ),
             GRAPH,
             _wheels("wheel_*_wheelspin"),
         ),
         Section(
             tr_noop("Sliding sideways"),
-            tr_noop("Filled where the tyre is past its limit in a corner."),
+            tr_noop(
+                "A filled lane marks excessive sideways slip. Compare the front and rear "
+                "lanes at the same distance to see which axle starts sliding first."
+            ),
             GRAPH,
             _wheels("wheel_*_sliding"),
         ),
         Section(
             tr_noop("Tyre temperature"),
-            tr_noop("The air inside each tyre: it follows the work the tyre does, slowly."),
+            tr_noop(
+                "Air temperature inside the four tyres changes gradually. Compare the left "
+                "and right tyres of each axle at the same point. The hottest tyre figure "
+                "above averages the last two seconds."
+            ),
             WHEELS,
             ("wheel_*_air_temp_c",),
         ),
         Section(
             tr_noop("Load on each tyre"),
-            tr_noop("What presses each tyre on the road: more load, more grip, up to a point."),
+            tr_noop(
+                "The four plots share a scale. Watch where load moves from the rear wheels "
+                "to the front under braking, or between sides in a corner. Read it "
+                "alongside the grip and slip traces."
+            ),
             WHEELS,
             ("wheel_*_vertical_load_n",),
         ),
@@ -147,7 +178,11 @@ TYRES = PageSpec(
 BALANCE = PageSpec(
     key="balance",
     title=tr_noop("Handling balance"),
-    question=tr_noop("Does the car understeer or oversteer, and where?"),
+    groups=(
+        ChartGroup(tr_noop("Turn-in"), (0, 1, 2)),
+        ChartGroup(tr_noop("Slip angles"), (0, 3)),
+        ChartGroup(tr_noop("G-G · full lap"), (4,)),
+    ),
     tiles=(
         Tile("balance", tr_noop("Balance in corners"), kpis.cornering_balance, note=_balance_word),
         Tile(
@@ -165,19 +200,22 @@ BALANCE = PageSpec(
     ),
     sections=(
         Section(
-            tr_noop("Front against rear slip"),
+            tr_noop("Slip angle balance"),
             tr_noop(
-                "Above zero the front tyres slip more than the rear ones (understeer); "
-                "below, the rear ones (oversteer)."
+                "This is the front slip angle minus the rear. Positive values indicate more "
+                "front slip and negative values more rear slip. The figure above uses the "
+                "median in corners from 0.5 g."
             ),
             GRAPH,
             ("slip_angle_balance_rad",),
         ),
         Section(
-            tr_noop("Rotation: what the car does against what the steering asks"),
+            tr_noop("Measured and theoretical rotation"),
             tr_noop(
-                "Where the measured yaw rate falls short of the neutral one the car "
-                "understeers; where it exceeds it, it oversteers."
+                "Compare the measured and theoretical rates of rotation in the same turn. "
+                "When both have the same sign, the line farther from zero represents faster "
+                "rotation. The theoretical trace is an estimate based on steering and "
+                "speed."
             ),
             GRAPH,
             ("yaw_rate_rads", "yaw_rate_theoretical_rads"),
@@ -185,22 +223,29 @@ BALANCE = PageSpec(
         Section(
             tr_noop("Steering"),
             tr_noop(
-                "The angle of the front wheels: more lock with no more rotation is understeer."
+                "Compare wheel angle and rotation at the same speed. More steering with "
+                "little extra rotation can indicate understeer. Confirm it against front "
+                "and rear slip."
             ),
             GRAPH,
             ("input_steer",),
         ),
         Section(
             tr_noop("Sideslip of the car"),
-            tr_noop("The angle between where the car points and where it goes."),
+            tr_noop(
+                "This angle measures how far the direction of travel differs from the "
+                "direction the car points. Compare its peaks with steering corrections and "
+                "rear slip."
+            ),
             GRAPH,
             ("beta_deg",),
         ),
         Section(
             tr_noop("G-G diagram"),
             tr_noop(
-                "Each point is an instant: sideways, the cornering; up and down, traction "
-                "and braking. The edge of the cloud is the grip that was used."
+                "Each dot is one sample. Horizontal distance from the centre shows "
+                "cornering. Vertical distance shows acceleration or braking. The outline "
+                "shows the combinations reached on these laps."
             ),
             XY,
             ("accel_lat_mps2", "accel_long_mps2"),
@@ -211,7 +256,11 @@ BALANCE = PageSpec(
 BRAKES = PageSpec(
     key="brakes",
     title=tr_noop("Brakes"),
-    question=tr_noop("Do I brake late, hard and without locking?"),
+    groups=(
+        ChartGroup(tr_noop("Pedal response"), (0, 1, 2)),
+        ChartGroup(tr_noop("Bias and lockup"), (1, 3, 4)),
+        ChartGroup(tr_noop("Brake power"), (0, 1, 5)),
+    ),
     tiles=(
         Tile("peak", tr_noop("Peak braking"), kpis.peak_braking_g),
         Tile("share", tr_noop("On the brakes"), kpis.braking_share),
@@ -231,37 +280,58 @@ BRAKES = PageSpec(
     sections=(
         Section(
             tr_noop("Speed"),
-            tr_noop("Where each lap starts to slow down, and how low it goes."),
+            tr_noop(
+                "Compare the speed before braking and the minimum in the corner. Use the "
+                "pedal trace to separate lifting off the throttle from applying the brakes."
+            ),
             GRAPH,
             ("speed_ms",),
         ),
         Section(
             tr_noop("Brake pedal"),
-            tr_noop("A quick rise to the peak and a smooth release into the corner."),
+            tr_noop(
+                "Follow the first rise, peak and release. Compare the release with turn-in "
+                "and check whether any wheel locks during the same interval."
+            ),
             GRAPH,
             ("brake",),
         ),
         Section(
-            tr_noop("Deceleration"),
-            tr_noop("Below zero the car brakes: how hard, in g."),
+            tr_noop("Longitudinal acceleration"),
+            tr_noop(
+                "Negative values mean slowing down and positive values mean speeding up. "
+                "The peak braking tile shows the magnitude as a positive number. Compare "
+                "the trace with the pedal to distinguish braking from lifting off."
+            ),
             GRAPH,
             ("accel_long_mps2",),
         ),
         Section(
             tr_noop("Locked under braking"),
-            tr_noop("Filled where the wheel turns slower than the road."),
+            tr_noop(
+                "Each filled lane marks a wheel braking hard enough to turn too slowly for "
+                "the car’s speed. Compare the first affected wheel with the brake pedal "
+                "trace. Simultaneous events count once in the lap total."
+            ),
             GRAPH,
             _wheels("wheel_*_lockup"),
         ),
         Section(
             tr_noop("Front share of the braking force"),
-            tr_noop("What the front axle does of the braking, while braking."),
+            tr_noop(
+                "The measured front braking force is shown as a share of the total. Compare "
+                "the straight part of braking with turn-in. The summary uses samples above "
+                "30% brake input."
+            ),
             GRAPH,
             ("brake_bias_front_real",),
         ),
         Section(
             tr_noop("Brake power"),
-            tr_noop("The energy the brakes take out of the car each second."),
+            tr_noop(
+                "Estimated energy dissipated per second under braking, in kW. Compare peaks "
+                "at similar entry speeds and check how long each lasts."
+            ),
             GRAPH,
             ("brake_power_w",),
         ),
@@ -271,7 +341,10 @@ BRAKES = PageSpec(
 SUSPENSION = PageSpec(
     key="suspension",
     title=tr_noop("Suspension"),
-    question=tr_noop("Does the suspension work inside its travel?"),
+    groups=(
+        ChartGroup(tr_noop("Travel and damping"), (0, 1)),
+        ChartGroup(tr_noop("Attitude and camber"), (2, 3)),
+    ),
     tiles=(
         Tile(
             "front",
@@ -287,27 +360,39 @@ SUSPENSION = PageSpec(
     sections=(
         Section(
             tr_noop("Suspension travel"),
-            tr_noop("How far each spring is compressed. A flat top is the bump stop."),
+            tr_noop(
+                "Compare each wheel’s compression through the same corner. Repeated flat "
+                "peaks can indicate restricted travel. Check damper speed and tyre load "
+                "before drawing conclusions."
+            ),
             WHEELS,
             ("wheel_*_susp_deflect_m",),
         ),
         Section(
             tr_noop("Damper speed"),
-            tr_noop("Above zero the suspension compresses, below it extends."),
+            tr_noop(
+                "Positive values indicate compression and negative values rebound. A short "
+                "spike at one wheel may coincide with a kerb. Compare with the travel trace "
+                "at that distance."
+            ),
             WHEELS,
             ("wheel_*_susp_speed_mps",),
         ),
         Section(
             tr_noop("Roll and pitch of the body"),
-            tr_noop("How much the body leans in the corners and dives under braking."),
+            tr_noop(
+                "Roll describes side-to-side lean and pitch describes front-to-rear tilt. "
+                "Compare roll with changes of direction and pitch with braking and "
+                "acceleration."
+            ),
             GRAPH,
             ("roll", "pitch"),
         ),
         Section(
             tr_noop("Camber to the road"),
             tr_noop(
-                "The lean of each wheel against the tarmac. Look at it in the corners: a "
-                "loaded tyre works best nearly upright."
+                "This is the angle of each wheel relative to the road as the car moves. "
+                "Compare the outside wheels under similar load in left and right turns."
             ),
             WHEELS,
             ("wheel_*_lean_rel_road_rad",),
@@ -318,7 +403,10 @@ SUSPENSION = PageSpec(
 ENGINE = PageSpec(
     key="engine",
     title=tr_noop("Engine"),
-    question=tr_noop("Do I use the engine and the gearbox well?"),
+    groups=(
+        ChartGroup(tr_noop("Gear shifts"), (0, 1, 2)),
+        ChartGroup(tr_noop("Corner exit"), (0, 3, 4)),
+    ),
     tiles=(
         Tile("top", tr_noop("Top speed"), kpis.top_speed),
         Tile("rpm", tr_noop("Highest revs"), kpis.max_rpm),
@@ -330,31 +418,47 @@ ENGINE = PageSpec(
     sections=(
         Section(
             tr_noop("Speed"),
-            tr_noop("The result of everything below."),
+            tr_noop(
+                "Read speed from the exit of a corner to the next braking point. Compare "
+                "with throttle, revs and gear to see where the speed difference starts."
+            ),
             GRAPH,
             ("speed_ms",),
         ),
         Section(
             tr_noop("Revs"),
-            tr_noop("Where the engine is held, and how far it drops at each change."),
+            tr_noop(
+                "Compare the revs before and after each shift. Check the gear trace to "
+                "distinguish a shift from a lift or a change in wheelspin."
+            ),
             GRAPH,
             ("rpm",),
         ),
         Section(
             tr_noop("Gear"),
-            tr_noop("Which gear in each corner and on each straight."),
+            tr_noop(
+                "Each step is a gear change. Zero is neutral and −1 is reverse. Compare the "
+                "shift positions with speed and revs on both laps."
+            ),
             GRAPH,
             ("gear_lfs",),
         ),
         Section(
             tr_noop("Throttle"),
-            tr_noop("How early it opens out of the corner and how long it stays floored."),
+            tr_noop(
+                "Compare the first application and the point where you reach full throttle. "
+                "Check wheelspin alongside the throttle trace on corner exit."
+            ),
             GRAPH,
             ("throttle",),
         ),
         Section(
             tr_noop("Wheelspin"),
-            tr_noop("Filled where a driven wheel turns faster than the road."),
+            tr_noop(
+                "A filled lane marks a wheel spinning too fast for the car’s speed. Check "
+                "when it starts relative to throttle application and how long it lasts on "
+                "corner exit."
+            ),
             GRAPH,
             _wheels("wheel_*_wheelspin"),
         ),
@@ -362,6 +466,6 @@ ENGINE = PageSpec(
 )
 
 #: The pages, in the order of their tabs.
-PAGES: tuple[PageSpec, ...] = (SUMMARY, TYRES, BALANCE, BRAKES, SUSPENSION, ENGINE)
+PAGES: tuple[PageSpec, ...] = (SUMMARY, BRAKES, ENGINE, BALANCE, TYRES, SUSPENSION)
 
 __all__ = ["BALANCE", "BRAKES", "ENGINE", "PAGES", "SUMMARY", "SUSPENSION", "TYRES"]

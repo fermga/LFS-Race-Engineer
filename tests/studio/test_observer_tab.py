@@ -206,11 +206,13 @@ def test_a_place_gained_is_marked_on_the_page(tab):
 def test_when_the_data_stop_the_page_keeps_the_picture_and_says_so(tab):
     tab._serve.setChecked(True)
     source = tab._source
-    source.feed(real_snapshot())
+    source.feed(real_snapshot(fuel_margin_laps=-0.5, race_laps_total=10))
+    assert fetch(tab, "/state.json")["me"]["fuel_margin_laps"] == -0.5
     source._lose_data()  # the capture stopped, or the game is paused
     assert source.is_stale and source.snapshot == {}
     state = fetch(tab, "/state.json")
     assert state["live"] is False and len(state["rows"]) == 11
+    assert state["me"]["fuel_margin_laps"] is None
     source.feed(real_snapshot(ts=428_900.0))
     assert fetch(tab, "/state.json")["live"] is True
 
@@ -313,6 +315,83 @@ def test_a_taken_port_falls_back_to_any_free_one(qapp, noted):
     finally:
         tab.shutdown()
         dispose(tab)
+
+
+def test_observer_distinguishes_access_live_and_paused_data(noted, tab, qapp):
+    tab.resize(520, 450)
+    tab.show()
+    qapp.processEvents()
+    assert not tab._copy.isEnabled()
+    assert not tab._summary.isVisible()
+    assert not tab._source.has_viewers
+    tab._serve.click()
+    assert tr("Available") in tab.status_text()
+    assert tr("Waiting for the session…") in tab._signal.text()
+    assert tab._shown_addresses == tab.addresses()
+    tab._lan.click()
+    assert tab._shown_addresses == tab.addresses()[1:]
+    tab._source.feed(real_snapshot())
+    qapp.processEvents()
+    qapp.processEvents()
+    assert tr("live") in tab._signal.text()
+    assert tab._summary.isVisible() and tab._summary.height() > 0
+    assert tab._position.value_text() == "P11/11"
+    assert tab._lap.value_text() == "3"
+    assert tab._last.value_text() == "1:46.582"
+    tab._source._lose_data()
+    assert tr("Data paused") in tab._signal.text()
+    assert tr("Available") in tab.status_text()
+    assert not tab._summary.isVisible()
+    tab._serve.click()
+    assert not tab._shown_addresses
+    assert not tab._source.has_viewers
+    assert not tab._copy.isEnabled()
+
+
+def test_observer_compares_the_driver_with_the_leader_and_each_lap_with_its_reference(
+    noted, tab, qapp
+):
+    tab.resize(520, 600)
+    tab.show()
+    tab._serve.click()
+    snap = real_snapshot(race_laps_total=20)
+    leader, driver = snap["standings"][0], snap["standings"][-1]
+    leader.update(lap=4, best_lap_ms=90_000)
+    driver.update(gap_to_leader_s=2.1, best_lap_ms=91_000, last_lap_ms=91_650)
+    tab._source.feed(snap)
+    qapp.processEvents()
+    assert tr("Race") in tab._message.text()
+    assert leader["name"] in tab._message.text() and "1:30.000" in tab._message.text()
+    assert tab._position.note_text() == tr("To leader {gap}").format(gap="+2.1 s")
+    assert tab._lap.note_text() == f"{tr('Leader')} · 4/20"
+    assert "+0.650" in tab._last.note_text()
+    assert "+1.000" in tab._best.note_text()
+
+    driver.update(laps_down=1)
+    tab._source.feed(snap)
+    assert f"+1 {tr('lap')}" in tab._position.note_text()
+    leader.update(best_lap_ms=89_500)
+    tab._source.feed(snap)
+    assert "+1.500" in tab._best.note_text()
+    driver.update(in_pit=True)
+    tab._source.feed(snap)
+    assert tab._lap.note_text() == tr("IN THE PITS")
+    driver.update(in_pit=False, last_lap_ms=91_000)
+    tab._source.feed({**snap, "session_mode": "qualifying"})
+    assert tab._last.note_text() == tr("Personal best")
+    assert not tab._position.note_text() and not tab._lap.note_text()
+    tab._source.feed({**snap, "insim_connected": False})
+    assert tr("Data paused") in tab._signal.text() and not tab._summary.isVisible()
+
+
+def test_no_local_address_is_advertised_as_a_network_address(monkeypatch, noted, tab):
+    monkeypatch.setattr(observer_tab, "lan_addresses", list)
+    tab._serve.click()
+    tab._lan.click()
+    assert "127.0.0.1" in tab._address.text()
+    assert tab._note.text() == tr(
+        "No local network address found. The address above works on this computer."
+    )
 
 
 def test_no_port_at_all_is_said_and_nothing_is_offered(qapp, noted):

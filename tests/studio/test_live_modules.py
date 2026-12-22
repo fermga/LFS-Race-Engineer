@@ -60,6 +60,7 @@ WINDOW_CLASSES = [
     lm.PitLimiterWindow,
     lm.GMeterWindow,
     lm.RadarWindow,
+    lm.TrackTrafficWindow,
     lm.DeltaBarWindow,
     lm.SpeedDeltaBarWindow,
 ]

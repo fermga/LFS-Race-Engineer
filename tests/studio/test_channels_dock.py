@@ -23,6 +23,8 @@ from lfs_telemetry.studio.models import ChannelTreeModel
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.widgets.channels_dock import (
     DEFAULT_CHANNELS,
+    FRICTION_CIRCLE_CHANNELS,
+    LOAD_TRANSFER_CHANNELS,
     MAX_SELECTED_CHANNELS,
     ChannelsDock,
 )
@@ -207,6 +209,104 @@ def test_clear_all_is_a_user_edit(bus, dock, emitted):
 
     assert emitted == [[]]
     assert dock._model.checked_columns() == []
+
+
+def _shown(dock, column):
+    index = _item(dock, column).index()
+    return not dock._view.isIndexHidden(index) and not dock._view.isIndexHidden(index.parent())
+
+
+def test_search_uses_local_and_source_names_ids_and_units(dock, emitted):
+    name = _item(dock, "speed_ms").text()
+    for query in (name, "SpEEd", "SPEEd_MS", "m/s", "véhicle SPEEd"):
+        dock._search.setText(query)
+        assert _shown(dock, "speed_ms")
+        assert not _shown(dock, "throttle")
+    dock._search.setText("m/s2 accel_lat")
+    assert _shown(dock, "accel_lat_mps2")
+    dock._search.setText("tyre air temp fl")
+    assert _shown(dock, "wheel_FL_air_temp_c")
+    assert not _shown(dock, "wheel_FR_air_temp_c")
+    assert emitted == []
+
+
+def test_search_reopens_groups_then_restores_the_original_expansion(dock):
+    group = _item(dock, "speed_ms").index().parent()
+    dock._view.collapse(group)
+    dock._search.setText("SPEED_MS")
+    assert dock._view.isExpanded(group)
+    dock._search.setText("this_id_is_absent")
+    assert not dock._empty.isHidden()
+    assert dock._view.isHidden()
+    dock._search.clear()
+    assert dock._empty.isHidden()
+    assert not dock._view.isHidden()
+    assert not dock._view.isExpanded(group)
+
+
+def test_filters_follow_card_and_availability_without_changing_either(bus, dock, emitted):
+    bus.available_columns_changed.emit(["throttle", "speed_ms"])
+    bus.channels_requested.emit(["throttle", "brake", "unknown"])
+    dock._selected_only.click()
+    assert _shown(dock, "throttle") and _shown(dock, "brake")
+    assert not _shown(dock, "speed_ms")
+    dock._available_only.click()
+    assert not _shown(dock, "brake")
+    bus.available_columns_changed.emit(["brake", "throttle", "speed_ms"])
+    assert _shown(dock, "brake")
+    bus.channels_requested.emit(["speed_ms", "throttle"])
+    assert not _shown(dock, "brake")
+    assert _shown(dock, "speed_ms")
+    assert emitted == []
+    dock._selected_only.click()
+    dock._search.setText("brake")
+    _tick(dock, "brake")
+    assert emitted == [["speed_ms", "throttle", "brake"]]
+
+
+def test_two_channel_limit_keeps_xy_order_and_applies_to_presets(bus, dock, emitted):
+    bus.channels_requested.emit(["speed_ms", "throttle", "brake"])
+    dock.set_channel_limit(2)
+    assert dock.selection() == ["speed_ms", "throttle", "brake"]
+    assert emitted == []
+    bus.channels_requested.emit([])
+    bus.available_columns_changed.emit(list(CHANNELS))
+    _tick(dock, "throttle")
+    _tick(dock, "brake")
+    assert "2 / 2" in dock._status.text()
+    _tick(dock, "speed_ms")
+    assert dock.selection() == ["throttle", "brake"]
+    assert len(emitted) == 2
+    presets = (DEFAULT_CHANNELS, FRICTION_CIRCLE_CHANNELS, LOAD_TRANSFER_CHANNELS)
+    for i, columns in enumerate(presets, 1):
+        dock._preset_combo.setCurrentIndex(i)
+        dock._preset_combo.activated.emit(i)
+        assert emitted[-1] == list(columns[:2])
+        assert not dock._preset_delete.isEnabled()
+    dock.set_channel_limit(MAX_SELECTED_CHANNELS)
+    dock.apply_defaults()
+    assert emitted[-1] == list(DEFAULT_CHANNELS)
+
+
+def test_named_presets_and_actions_fit_a_narrow_dock(qapp, dock, emitted, monkeypatch):
+    name = "Long name " * 12
+    monkeypatch.setattr(dock, "_load_presets", lambda: {name: ["rpm", "brake"]})
+    dock._reload_presets()
+    index = dock._preset_combo.findData(name)
+    assert index > 0
+    dock._preset_combo.setCurrentIndex(index)
+    dock._preset_combo.activated.emit(index)
+    assert dock._preset_delete.isEnabled()
+    assert emitted == [["rpm", "brake"]]
+    dock.resize(300, 450)
+    dock.show()
+    qapp.processEvents()
+    assert dock.width() == 300
+    for widget in (dock._actions, dock._available_only, dock._selected_only, dock._search):
+        assert widget.isVisible() and widget.width() >= widget.minimumSizeHint().width()
+    actions = {a.text(): a for a in dock._actions.menu().actions()}
+    actions[tr("Clear all")].trigger()
+    assert emitted[-1] == []
 
 
 def test_tree_ticks_do_not_depend_on_availability(qapp):

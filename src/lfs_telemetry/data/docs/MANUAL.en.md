@@ -80,14 +80,11 @@ to the address of the computer running LFS. In its `cfg.txt`, set
 ┌──────────────────────────────────────────────────────────────────┐
 │ File   View   Tools   Help                                       │
 ├──────────────────────────────────────────────────────────────────┤
-│ [● CAPTURE]  ● LFS 0.8D · BL1 · XFG · inside view   [Settings…]  │
-├───────────┬───────────────────────────────────────┬──────────────┤
-│ Captures  │  Summary · Tyres · … · Workbook ·     │ Channels     │
-│           │  Overlay · Observer                   │              │
-├───────────┤                                       │              │
-│ Track map │                                       │              │
-│ Elevation │                                       │              │
-├───────────┴───────────────────────────────────────┴──────────────┤
+│ Laps ▾    ● CAPTURE    Analysis    Overlay    Observer   …       │
+├───────────────────────────────────────────────────┬──────────────┤
+│ Summary · Sectors · Stint · Brakes · Engine · …   │ Track map    │
+│                                                   │ Elevation    │
+├───────────────────────────────────────────────────┴──────────────┤
 │ status bar                                    cursor position    │
 └──────────────────────────────────────────────────────────────────┘
 ```
@@ -95,16 +92,17 @@ to the address of the computer running LFS. In its `cfg.txt`, set
 - The capture bar, under the menus, is always on show: the button that
   starts and stops a capture, and a light that tells whether LFS is
   running and connected (section 9).
-- The tabs in the centre are always there. The first six answer one
-  question each about the laps you select: **Summary**, **Tyres**,
-  **Handling balance**, **Brakes**, **Suspension** and **Engine**.
-  Then come **Dampers**, **Sectors**, **Stint**, the **Workbook**, where
-  you arrange the charts yourself, **Overlay** and **Observer**, the page
-  for somebody who watches the session beside you (section 12).
+- **Analysis** groups timing (**Summary**, **Sectors** and **Stint**),
+  driving (**Brakes**, **Engine** and **Handling balance**) and chassis
+  behaviour (**Tyres**, **Suspension** and **Dampers**). Returning to
+  **Analysis** brings back your last topic.
+- Use **Overlay** and **Observer** to follow a live session.
+  At the end of the bar, **Telemetry channels** lets you select
+  the data to display and arrange your own charts.
 - The panels around them can be dragged to another side, floated as
   separate windows or closed. **Track map** and **Elevation** share one
   place: click the name at the bottom of the panel to change between
-  them. **Channels** is the list of the **Workbook** tab: it is on
+  them. **Channels** is the list of the **Telemetry channels** tab: it is on
   screen while that tab is, and leaves its room to the others. The
   **View** menu shows or hides each panel, and **View → Reset Layout**
   puts them back where they were. One more panel, **Capture log**,
@@ -115,7 +113,7 @@ to the address of the computer running LFS. In its `cfg.txt`, set
 ### What the application remembers
 
 The size of the window and the place of the panels, the workspace
-folder, the laps you had selected, the workbook and worksheet you were
+folder, the laps you had selected, the view and tab you were
 on, the settings of the capture, the overlay modules you had ticked with
 their place and settings, and the language. All of it comes back the
 next time you start.
@@ -139,10 +137,22 @@ the whole interface stays in the previous language, never a mix of both.
 
 ## 4. Your captures: the Captures panel
 
-The workspace is the folder where your captures are. The first time it
-is `Documents\LFS Race Engineer`; **File → Open Workspace…** chooses
-another one. Choose a folder you can write to: a capture cannot start in
-a folder such as `C:\Program Files`.
+Click **Choose laps** at the top left. With a selection, **Laps**
+shows how many are selected. Press
+<kbd>Ctrl</kbd>+<kbd>L</kbd> to focus the filter. The map stays on the
+right. Click a row to load one lap or tick several to compare them.
+
+Move away, press <kbd>Esc</kbd> or click outside to dismiss the list.
+**Pin** keeps it open on the left. Close the dock with × to restore the
+flyout. The app remembers your choice.
+
+Click **Open folder…** in **Captures** and choose the folder with your
+laps. **File → Open Workspace…** and <kbd>Ctrl</kbd>+<kbd>O</kbd> open the
+same chooser. The path appears beside the button. Switching folders
+clears the previous filter. Studio remembers your choice.
+
+This folder is your workspace. New captures go here too, so you need
+write access to record. The initial folder is `Documents\LFS Race Engineer`.
 
 The **Captures** panel lists every capture file of the workspace and of
 its subfolders.
@@ -159,9 +169,11 @@ its subfolders.
 
 - Click a column title to sort by it.
 - Type in the box at the top to filter by file, car or track.
-- Click a lap to load it. To load several, hold <kbd>Ctrl</kbd> and
-  click each one, or hold <kbd>Shift</kbd> and click the last one of a
-  run. Every tab then shows those laps.
+- Click a row to load just that lap. Click the box beside a lap to add
+  or remove it from the comparison. <kbd>Space</kbd> toggles the current row.
+- Filter by car or track before selecting all visible files. The button
+  gives the number of files it will select. **Clear selection** clears
+  the list of selected laps. Ctrl and Shift still work.
 - **Refresh** (<kbd>F5</kbd>) reads the folder again. During a capture
   the laps appear by themselves as they are written.
 
@@ -175,7 +187,7 @@ or lost are all measured against it. The legend of the laps marks it
   From then on that lap goes in front of whatever you select of the same
   car and track, selected or not: click any lap and it is compared with
   your reference. A star (★) marks it in the list and in the header of
-  the question pages. There is one reference per car and track, and it
+  the analysis pages. There is one reference per car and track, and it
   is remembered. Any whole lap will do: your best, a team mate's, the
   AI's, an imported one.
 - **Stop using it as the reference lap**, in the same menu, goes back to
@@ -189,31 +201,46 @@ A session file can be opened like a lap and shows the whole run, but it
 is left out of averages, trends and the theoretical best. So are partial
 laps and laps started on the grid.
 
-## 5. The question pages and the Workbook tab
+## 5. Analysis pages and the Telemetry channels tab
 
-The first six tabs answer one question each, with the laps selected in
-the **Captures** panel:
+Select the laps in **Captures**. The six analysis pages share that selection.
 
-| Tab | The question | What it shows |
-|---|---|---|
-| **Summary** | Where do I gain and lose time, and why? | The lap corner by corner against the reference lap, then speed, throttle and brake, and steering |
-| **Tyres** | Are the tyres working inside their grip? | The grip each tyre uses, where a wheel locked, spun or slid, temperatures and loads |
-| **Handling balance** | Does the car understeer or oversteer, and where? | Front against rear slip, what the car rotates against what the steering asks, sideslip and the G-G diagram |
-| **Brakes** | Do I brake late, hard and without locking? | Speed, pedal, deceleration, locked wheels, the front share of the braking and brake power |
-| **Suspension** | Does the suspension work inside its travel? | Travel and damper speed of each wheel, roll and pitch, camber to the road |
-| **Engine** | Do I use the engine and the gearbox well? | Speed, revs, gear, throttle and wheelspin |
+| Page | What it shows |
+|---|---|
+| **Summary** | Time gained or lost against the reference lap in each corner, then speed, throttle, brake and steering |
+| **Tyres** | How much grip each tyre uses, where a wheel locked, spun or slid, temperatures and loads |
+| **Handling balance** | Understeer and oversteer through front and rear slip, steering response, sideslip and the G-G diagram |
+| **Brakes** | Speed, pedal, deceleration, locked wheels, the front share of braking and brake power |
+| **Suspension** | Travel and damper speed at each wheel, roll and pitch, camber relative to the road |
+| **Engine** | Speed, revs, gear, throttle and wheelspin |
 
-A page reads from top to bottom:
+**Go to chart** takes you straight to a section. Choose the lap to read
+in the header. The six topics keep that choice as you switch between
+them. The first compared lap is the default.
 
-- The question. To its right, the lap the figures describe (the first
-  lap compared with the reference one, unless you choose another), the
-  **X-axis** and **Reset zoom**.
-- A row of figures of that lap: top speed, seconds with a wheel locked,
-  share of the lap at full throttle and the like. Under each, in small
-  print, the same figure of the reference lap.
-- The legend of the laps and, with two laps or more and the x-axis by
-  distance, the delta to the reference lap, once.
-- The graphs, each with its title and one line on how to read it. The
+On **Tyres**, **Handling balance**, **Brakes**, **Suspension** and
+**Engine**, select a group to put related charts together. **All charts**
+restores the full list. **Δ time** toggles the cumulative time difference.
+
+With distance on the horizontal axis, select a corner from the list or
+the **Summary** table. The five topics keep that corner and compare
+figures against the same stretch of the reference lap. For example,
+check how much earlier or later you braked in **Brakes**, then switch to
+**Engine** to compare full throttle and exit speed. Corner time covers
+only the numbered band. The G-G diagram always covers the entire lap.
+**Whole lap** restores the lap figures and the full map.
+
+- The small number beside a reference value is the selected lap minus
+  the reference. For percentages, pp means percentage points. For
+  instance, going from 64% to 62% gives −2 pp. Only lap time differences
+  use green for time gained and red for time lost.
+- Move the cursor to read the nearest recorded values beside each graph.
+  Each channel shows the reference, including individual wheels. A
+  single continuous channel also shows the signed difference when
+  the displayed values differ. The horizontal axis
+  uses metres or seconds. With two or more laps in distance mode the
+  delta graph shows cumulative time gained (−) or lost (+) in seconds.
+- Click the information symbol next to a graph or figure for details. The
   four wheels of a quantity are four small graphs placed like the
   wheels of the car seen from above: front left and front right on top,
   rear left and rear right below, all four on one scale. A yes/no
@@ -225,76 +252,97 @@ of units, scales and colours holds for these pages too. The shaded bands
 on the graphs are the corners of the track, with the numbers they have
 on the map.
 
-**Summary** opens with the table **Corner by corner**: one row per
-corner with the speed the lap arrived with, the lowest it fell to and
-the speed it left with, how many metres before the apex the brake went
-on and how many after it the throttle was floored again, the seconds a
-wheel was locked, spinning or sliding, and the time through the corner.
-With a reference lap every figure carries, in brackets, its difference
-to it, and the last column is the time the corner cost (in red) or gave
-(in green). The rows **Straights** and **Lap** close the table, so that
-the column adds up to the difference between the two laps. Start with
-the corner that cost the most: a click on its row shows it on every
-graph of the page and takes the cursor, on the map too, to its apex.
+Click ⓘ beside a figure or graph to read its explanation. Press Esc
+or click outside the box to close it.
 
-The **Workbook** tab is for choosing the channels yourself. It shows
-charts you arrange, in three levels:
+In **Summary**, each **Corner by corner** row shows entry, minimum and
+exit speeds. The apex is the tightest point of the bend. Both laps use
+the same apex.
 
-- A *workbook* is a set of pages. One is open at a time.
-- A *worksheet* is one page: a tab inside the Workbook tab.
-- A *card* is one chart on the page. A page is a column of cards.
+- **Brakes** gives the distance before the apex where you began braking.
+  With `146 (16 m earlier)`, you braked at 146 m and the reference at 130 m.
+- *Full throttle* gives the distance after the apex where you reached
+  98 % throttle from minimum speed onwards. Negative means before the
+  apex. With `89 (19 m later)`, the reference was at full throttle 70 m
+  after the apex.
+- Brackets compare against the reference when both values are available.
+  The last column gives seconds lost (+) or gained (−). **Straights** and
+  **Lap** complete the table. Click a corner to move the cursor to its apex
+  on the graphs and map.
 
-### 5.1. Workbooks and templates
+**At the limit** gives the percentage of lap time with at least one tyre
+at or above 0.95 on `SlipFraction`. This can happen without sliding.
+*Past the limit* shows seconds of locking, wheelspin or sliding for
+each corner. These events can overlap.
 
-The list next to **Workbook** holds the seven built-in templates
-(**Default**, **Driver Inputs**, **Tyres**, **Suspension**, **Brakes**,
-**Chassis / Aero** and **Engine**) and the workbooks you saved.
-**Templates** opens a template directly.
+Use **Telemetry channels** to inspect individual signals such as damper
+speed at each wheel through a corner. Select a chart, search **Channels**
+for the parameter and tick the wheels you want to compare. Only the chart
+outlined in blue changes.
 
-- **Save** writes the workbook to its file. A dot next to the name of
-  the button means there are changes not saved yet. A template cannot be
-  changed: saving one asks for a name and makes a workbook of yours.
-- **Save as…** saves a copy under another name. It asks before it
-  replaces a workbook and does not accept the name of a template.
-- **Delete** deletes the saved workbook that is open. Templates cannot
-  be deleted.
+### 5.1. Choosing and saving a view
 
-If you leave a workbook with changes, or close the application, you are
-asked whether to save them.
+A view groups all the tabs in **Telemetry channels** and their charts.
+You can reuse it with any set of laps. The laps come from **Captures**
+and are stored separately.
 
-### 5.2. Worksheets and cards
+The selector at the top lists two built-in views followed by your own.
+Choose **Blank view** to start with one empty chart, then tick the
+signals you want to compare in **Channels**.
 
-- **+ Worksheet** adds a page. Double-click the tab of a page to rename
-  it, drag the tab to move it, and close it with the cross on the tab. A
-  right click on the tab offers **Rename worksheet…** and **Close
-  worksheet**.
-- **+ Graph** adds a card with a graph and **+ Bar** a card with bars.
-- Click the title bar of a card to make it the active card. The
-  **Channels** panel and the export buttons work on the active card.
-- On the title bar of a card: the arrows move it up or down, the pencil
-  opens **Edit component** and the cross removes it. Drag the line
-  between two cards to change their height.
+**Standard view** organises the charts into six tabs.
 
-A card is one of three types, which you choose in **Edit component**:
+| Tab | What you can compare |
+| --- | --- |
+| Pedals | Throttle and brake position, how quickly each pedal moves, pedal overlap, coasting and braking while steering. |
+| Contact | Longitudinal slip, slip angle and power loss at each tyre, with tyre air temperatures shown as bars. |
+| Loads | Longitudinal and lateral load transfer, load distribution and front and rear suspension compression. |
+| Steering | Steering angles of both front wheels, steering torque, movement and corrections. |
+| Forces | Longitudinal and lateral tyre forces and the car's accelerations on the G-G diagram. |
+| Drivetrain | Engine RPM, wheel rotation, indicated speed, speed over the ground and clutch use. |
 
-- **Graph**: lines along the lap, up to eight channels. With **Overlay**
-  ticked, the channels that have the same unit share one row; unticked,
-  each channel has a row of its own. **Norm.** scales every channel
-  between 0 and 1 so that channels of different units can share a row.
-- **Bar**: one group of bars per channel and one bar per lap, with the
-  mean of the channel over the lap. The **Tyre temp snapshot** card of
-  the templates shows the value at the cursor instead.
-- **XY scatter**: one channel against another, one cloud of points per
-  lap. The **G-G diagram** of the templates is one: lateral against
-  longitudinal acceleration.
+**Save** stores every tab in the view, its charts and the channels on
+each chart. When you start from a built-in view, choose a name for your
+copy. It will appear in the same selector. A dot on the button marks
+unsaved changes.
 
-### 5.3. Choosing channels: the Channels panel
+The arrow beside **Save** opens **Save as…** to make a copy under a new
+name and **Delete** to remove the open view you saved. Both built-in
+views remain available. If you change views or close the application
+with unsaved changes, you can save them before leaving.
 
-The **Channels** panel lists every channel in groups. Tick a channel to
-add it to the active card and untick it to remove it. A card holds up to
-eight. The panel is on screen only while the **Workbook** tab is: the
-other tabs choose their channels themselves. If you close it there, the
-**View** menu brings it back.
+### 5.2. Organising tabs and charts
+
+- Choose **Tab** under **+ Add** to create a tab. Double-click its name
+  to rename it or drag the tab to move it. Right-click for **Rename tab…**
+  and **Close tab**.
+- To add a chart to the current tab, open **+ Add** and choose **Graph**,
+  **Bar** or **XY scatter**.
+- Click a chart or its title to make it active. Its channels appear on
+  the right. **Solo chart** enlarges the active chart. Press again to
+  restore the other charts without losing the zoom.
+- The arrows on the title bar move a chart up or down and the cross
+  removes it. Drag the line between two charts to adjust their height.
+  The pencil opens **Edit chart** to change the title, type and channels.
+
+Each chart type offers a different way to compare signals.
+
+- A **Graph** holds up to eight channels. **Overlaid** groups compatible
+  channels by scale and unit. Untick it to see each in its own row.
+  **Norm.** scales each trace from 0 to 1.
+- **Bar** groups bars by channel, one bar per lap. **At cursor** switches
+  between the lap mean and the last sample under the cursor. The bars
+  show lap means until the first cursor position arrives.
+- **XY scatter** plots one channel against another. Tick X first, then
+  Y. You can also search the editor and use **Assign to X** or
+  **Assign to Y**. The G-G diagram on the Forces tab plots lateral
+  against longitudinal acceleration.
+
+### 5.3. Choosing channels in the side panel
+
+**Channels** groups signals by subject. Tick a channel to add it to the
+active chart and untick it to remove it. If you close the panel, reopen
+it from **View** while in **Telemetry channels**.
 
 | Group | What is in it |
 | --- | --- |
@@ -310,32 +358,37 @@ other tabs choose their channels themselves. If you close it there, the
 | **Lap** | time and position on the lap |
 | **Context** | the session: car, track, weather, lap and split times |
 
-The buttons above the list tick a ready-made set: **Defaults** (speed,
-pedals, steering, revs and gear), **Friction circle** and **Load
-transfer**. **Clear all** unticks everything; **Expand** and
-**Collapse** open and close the groups.
+Search by name, group, CSV identifier or unit. Search accepts several
+words and ignores accents. *Available* shows numeric channels in the
+reference lap. **Selected** shows the active chart's channels. You can
+combine both filters. Searching preserves the selection and channel order.
 
-**Preset** keeps sets of your own: **Save…** stores the channels ticked
-now under a name, choosing a name in the list ticks them again, and
-**Delete** removes the preset chosen.
+A preset saves the channels of a single chart. Choose **Defaults**,
+**Friction circle**, **Load transfer** or a saved preset to replace the
+active chart's channels. In **Actions**, use **Save…** and **Delete** to
+manage presets, **Clear all** to untick every channel, or **Expand** and
+**Collapse** to show or hide groups.
 
 **Help → Channel guide…** (<kbd>F1</kbd>) explains every channel: what
 it measures, its unit and how to read it.
 
 ### 5.4. Reading the charts
 
-- **X-axis** chooses what the charts run along: **Distance** (position
-  on the track, in metres from the finish line) or **Time** (seconds
-  from the start of the file). The track map, the elevation and the
-  status bar follow the choice. By distance, the first lap of a race
-  starts before zero: that is its run from the grid to the line.
-- Move the mouse over a graph and a vertical line marks the same place
-  on every graph, with a dot on the track map and on the elevation.
+- Use **Distance** to compare positions in metres from the finish line
+  or **Time** to compare seconds from the start of each file. The track
+  map and elevation follow this choice. Distance is negative from the
+  starting grid to the first crossing of the finish line.
+- Move over a graph or play back the lap on the map. At the bottom of
+  **Channels**, the active chart's readings show the nearest recorded
+  sample. L1 is the reference. With three or more laps, pick which
+  one to read beside it without changing the curves. The last point
+  stays visible after you leave the graph. A dash means no sample is
+  available. Readings keep their units on normalized charts.
 - The mouse wheel zooms in and out along the lap and dragging moves the
   view. A double click on a graph shows the whole lap again, and
-  **Reset zoom** does it for every graph of the page. With **Link X**
-  ticked, all the graphs of the page zoom and move together.
-- The strip under the buttons names the loaded laps. In a row with one
+  **Reset zoom** does it for every graph on the tab. With **Link X**
+  ticked, all the graphs on the tab zoom and move together.
+- The strip under the buttons identifies laps as L1, L2 and so on. In a row with one
   channel each lap has its own colour. In a row shared by several
   channels each channel has a colour, named in the line above the plot,
   and the laps differ by the style of the line (solid, dashed, dotted),
@@ -353,11 +406,9 @@ it measures, its unit and how to read it.
   change when you zoom along the lap.
 - A yes/no channel (a wheel locked, a light on) is a thin strip, filled
   where it is on, with one lane per lap.
-- With two or more laps and the x-axis by distance, a strip above the
-  worksheets, `Δt vs ref [s]`, shows the time each lap gains or loses
-  against the reference lap along the track: above zero it is behind the
-  reference, below zero ahead. It is there once, for every worksheet,
-  and follows the zoom and the cursor of the graphs. When the laps have
+- With two or more laps by distance, **Δ time** toggles the time gap to
+  L1 in seconds. Above zero you are behind and below zero you are ahead.
+  This strip follows the cursor and zoom. When the laps have
   the splits of LFS, a dashed yellow line in it shows the theoretical
   best (the best sector of all the laps, sector by sector) and dotted
   lines mark the splits.
@@ -370,39 +421,43 @@ are greyed out in the **Channels** panel.
 
 ### 5.5. Exporting
 
-Studio includes the car, track and selected laps in each export so you
-or a team mate can identify them later.
+In **Analysis**, click **PNG** beside a graph to save its image or
+**CSV** to save the data. Distance and time charts export the visible
+stretch. Wheel graphs include all four wheels. The G-G plot includes
+both coordinates of the points. The delta strip has its own buttons by
+the lap legend.
 
-**Export PNG…** saves a picture of the active card under a heading: its
-title, the car and the track, what the x-axis is and which stretch is
-shown, how to read what is drawn, and every lap with its colour, its
-line style and its time. The arrow of the button offers **Whole
-worksheet…**: the delta strip and every card of the page in one picture.
-The heading is also stored in the file as its description.
+In **Telemetry channels**, select a chart. In tight spaces the buttons
+shorten to **PNG** and **CSV** and keep their menus.
 
-**Export CSV…** saves the data of the active card as a table that
-describes itself. The file starts with lines that begin with `#`: what
-the table holds, the car and the track, the laps (the reference one
-marked) with their times, the x-axis and the stretch, and one line per
-column with its meaning, its sign where it has one and the column of the
-capture it comes from. The table is in the units shown (km/h, %,
-degrees, g, kN), each column named by its name and its unit, with the
-digits that unit deserves. For a graph it holds every sample of the
-stretch in view, for each lap.
+**Export PNG…** saves an image. Under the arrow, choose **Active chart…**
+for just the selected chart or **Whole tab…** to include all charts on
+that tab, even in **Solo chart** mode. The heading identifies the car,
+track, x-axis and visible stretch. The legend gives each lap's time,
+colour and line style. The file description also includes the heading.
 
-The arrow of the button offers two more tables, with one row every 5 m
-of the lap instead of one every hundredth of a second, of the active
-card or of the whole worksheet (the channels of all its graphs). Each row
-has the position, the lap clock, the time lost or gained to the
-reference lap and the mean of each channel over those 5 m (a yes/no
-channel is 1 if it was on at any moment of them). A lap of Blackwood is
-some 660 rows instead of 11 000. Choose distance for the x-axis to
-export either table.
+**Export CSV…** saves the active chart's data. For a line graph this
+includes every sample in the visible stretch for each lap. Columns use
+the units shown on screen (km/h, %, degrees, g, kN). Lines beginning
+with `#` identify the car, track, laps and their times, reference lap,
+x-axis and stretch. They also explain each column's meaning, sign and
+source.
 
-A spreadsheet opens these files as they are; in Python,
+With **Distance** on the x-axis, the menu also offers a table with one
+row every 5 m for the active graph or all line graphs on the tab. Each
+row includes position, lap clock, time gained or lost to the reference
+and each channel's mean over those 5 m. A yes/no channel is 1 if it
+was on at any point in that interval. A lap of Blackwood takes about
+660 rows instead of 11 000.
+
+Open these files in a spreadsheet or read them in Python with
 `pandas.read_csv(path, comment="#")`.
 
 ## 6. The Dampers tab
+
+The header highlights the largest change in high-speed sample share
+between A and B. It identifies the wheel, compression or rebound and the
+difference in percentage points (B − A) at the chosen threshold.
 
 One histogram of damper speed per wheel for the first lap of the
 selection, laid out like the car: front wheels on top, rear wheels
@@ -433,9 +488,14 @@ split between bump and rebound.
 
 ## 7. The Sectors tab
 
-Where the time is, sector by sector, for the selected laps.
+Select a lap in the table to see its largest loss against the best
+eligible time for each sector. The percentage is that sector's share
+of the sum of all sector losses on this lap.
 
-- The tiles at the top give the **Best lap**, the **Theoretical best**
+Each sector uses the interpolated time at its boundaries. Their sum
+can differ slightly from the recorded lap time in Summary and Stint.
+
+- The tiles at the top give the **Best sector sum**, the **Theoretical best**
   (the sum of the best time in each sector), the **Time to find** (the
   difference between the two) and the best time of each sector with the
   lap that set it.
@@ -444,7 +504,7 @@ Where the time is, sector by sector, for the selected laps.
   of the lap otherwise), and which laps do not count for the best
   sectors.
 - The table has one row per lap, one column per sector and one for the
-  **Lap time**. Each cell shows the time and, beside it, the difference
+  **Sector sum**. Each cell shows the time and, beside it, the difference
   to the best of its column. The best of each column is in green and the
   worst is lightly marked; the last row is the theoretical best. Click a
   column title to sort by it.
@@ -458,7 +518,13 @@ a partial lap is not shown.
 
 ## 8. The Stint tab
 
-How the car and the pace change lap after lap. Select the laps of a run.
+Use **Read lap** to compare the time with the fastest eligible lap.
+The gap to the previous lap appears only for consecutive laps in the
+same session. Two timed laps give a single change of pace.
+
+Select the laps of a run. Use **Read lap** to inspect one lap in all the
+graphs at once. The vertical line and values beside each title follow
+that lap. Choose **All laps** to return to the overview.
 
 The tiles at the top give the number of laps with the car and the track,
 the best and the mean lap, how regular the laps were (the standard
@@ -599,10 +665,10 @@ again by itself.
 
 ## 10. The Overlay tab
 
-Small windows with live data that stay on top of the game. They need a
-capture running: press **● CAPTURE** on the capture bar (with **Overlay
-only (no CSV recording)** ticked in **Capture settings…** if you do not
-want to record), then tick the modules you want.
+Open **Overlay** to prepare the windows you want to see over the game.
+You can preview them before starting a capture. To receive live data,
+press **● CAPTURE** on the top bar. To drive without saving laps, first
+tick **Overlay only (no CSV recording)** in **Capture settings…**.
 
 The overlay uses Oxanium for large readouts and Segoe UI for labels,
 units, lap times and standings. Oxanium comes with the application.
@@ -611,8 +677,18 @@ readouts also use Segoe UI.
 
 ### 10.1. Modules
 
-The modules are listed in three groups. Each row has the box that shows
-the module, a line on what it shows, a percentage and a round arrow.
+Under **Layers** on the left, the modules are grouped into **Timing**,
+**Car** and **Race**. The counter shows how many layers are ticked out
+of the total available.
+
+- Select a layer by name to see its description, **Preview with sample
+  data** and settings on the right. You can try the settings without
+  opening the window over the game.
+- Tick the box next to the name to show the layer and untick it to
+  hide it. **Deselect all** hides every layer and keeps its settings.
+- Studio saves changes automatically. When you reopen the application,
+  the layers you left ticked return with their position, size and
+  opacity.
 
 **Timing**
 
@@ -620,145 +696,151 @@ the module, a line on what it shows, a percentage and a round arrow.
 | --- | --- |
 | **Delta bar** | the time you are gaining or losing against your best lap of this capture, at this point of the track: the number in seconds (`−0.4`, `+1.2`) over a bar that grows from its centre mark, to the left in green while you gain and to the right in red while you lose. The ends of the bar are its full scale; an arrowhead at an end means the difference is larger than that |
 | **Speed delta** | the same bar for speed: how many km/h faster (green, to the right) or slower (red, to the left) you are now than on your best lap at this point |
-| **Session info** | the kind of session, your position and lap, the current, last and best lap, the delta, the gaps ahead and behind, and the standings: a row per car with its lap, its last lap (its best lap outside a race), the gap to the leader, the interval to the car ahead and its pit stops. Your row is in bold on a lighter band |
+| **Session info** | the kind of session, your position and lap, the current, last and best lap, the delta, the gaps ahead and behind, and the standings: a row per car with its lap, its last lap (its best lap outside a race), the gap to the leader, the interval to the car ahead and its pit stops. In a fixed-lap race, the header shows the current lap and total, for example 9/20. A light blue marker highlights your row. Position, lap and delta keep their places in the compact layout. |
 | **Gap ahead**, **Gap behind** | the seconds to the car ahead of you and to the car behind you in the standings, with its position and the distance in metres |
 
 **Car**
 
 | Module | What it shows |
 | --- | --- |
-| **Gear** | the gear, as one big digit |
-| **RPM bar** | the revs, as a number and on a bar that ends at the red line: green, yellow near the red line and red at it, with a mark every 1000 rpm |
+| **Gear** | Forward gears appear in white, neutral (N) in light blue and reverse (R) in yellow. |
+| **RPM bar** | Shows the revs as a number and on a bar marked every 1000 rpm. At 84 % of the configured redline, the shift light shows one upward chevron on a yellow background. At 95 % and above, it shows two chevrons on a red background. |
 | **Speed** | the speed in km/h |
-| **Fuel %** | fuel left, as a percentage of the tank: yellow when it is low, red when it is nearly gone |
-| **Laps of fuel** | laps the fuel lasts at the consumption of the laps driven. In a race over a number of laps, also how many laps of fuel are left over at the flag (`+0.9`) or missing (`−0.4`), and the colour goes by that |
-| **Grip** | the grip each tyre has in hand: green, yellow near the limit, orange past it, red far past it (three times the slip of its best grip). Beside each tyre, three boxes say how it went past and fill in orange when it does: **LOCK** (the wheel turns slower than the road), **SPIN** (a driven wheel turns faster) and **SLIDE** (it moves sideways). The arrow beside each number says whether that grip is rising or falling, and the tyre with the least is named at the top |
+| **Fuel %** | Fuel percentage and a bar with quarter-tank marks. Yellow means fuel is low, red means the tank is nearly empty. |
+| **Laps of fuel** | Range shows how many laps the fuel will last at the current consumption rate. In a fixed-lap race, “At finish” shows the estimated surplus (`+0.9`) or shortfall (`−0.4`) in laps. When available, this margin carries the warning colour. |
+| **Grip** | Each percentage shows how much grip that tyre has left. The number changes from green to yellow near the limit, orange past it and red far past it. The top lamp shows a fuchsia padlock for a lock-up, the middle lamp a white circular arrow for wheelspin and the bottom lamp a turquoise double arrow for lateral slip. Several can light up at once. |
 | **G-meter** | a dot that moves with braking, acceleration and cornering on a dial with a ring every half g: green under half a g, yellow from there and orange from 1 g. The number is the total, in g |
 
 **Race**
 
 | Module | What it shows |
 | --- | --- |
-| **Flags** | the blue flag on the left and the yellow flag on the right: each lights up in its colour, with its name |
-| **Pit limiter** | a band that flashes while the pit limiter is on, and in the pit lane your speed against the limit: green under it, yellow on it, red over it (the band turns red too). Out on the track with the limiter off it only says that it is off |
-| **Radar** | the cars around yours, seen from above, each drawn at the size of a car and turned the way it points; yours is the white one in the middle. A car is white, yellow or red according to how close it is, and the three rings are those distances. A bar on one side of the dial is a car in that lane, level with where it is along yours: yellow while it is about to draw alongside, red while it overlaps you. The cars just ahead of you and just behind you in the standings have a white outline; while one of them is beyond the edge, an arrow at the top or the bottom says how far away it is. The distance to the edge is written in the corner: it is the scale of the settings while nobody is near, and the dial closes in to a half and a third of it as a car comes close, so that the cars that matter are drawn large |
+| **Flags** | Only active flags appear, blue on the left and yellow on the right. Both can appear together. The layer hides when the last flag clears or the signal is lost, including in VR. |
+| **Track traffic** | Your light blue row stays in the middle. The two nearest cars ahead appear above you and the two nearest behind appear below. The closest cars sit next to your row. The left column shows estimated metres along the track, even across the finish line. The right column shows race position. Lapped cars count and cars in the pits are excluded. This layer needs a recognised track and a capture with InSim track positions. |
+| **Pit limiter** | When enabled, this layer appears only while InSim places the observed car in the pit lane. It shows speed, limit and difference even with the limiter off. The side lamps flash when the limiter is on. The gap is green at least 1 km/h below the limit, red more than 1 km/h above it and yellow in between. The layer disappears on exit or signal loss, including in VR. |
+| **Radar** | You see cars in every direction within the current range. Your light blue car points up in the centre. The nose and windows show which way each rival faces. The rings mark the distances at which cars change colour. A split yellow lamp indicates a nearby car on that side. A solid red bar means the other car now overlaps yours. |
 
-A colour means the same in every window: green is good (you are
-gaining, there is grip in hand), yellow is caution, orange is past the
-limit and red is bad (you are losing, far past the limit, out of fuel).
-Blue is only the blue flag. White and grey say nothing by themselves.
+The height of the side lamp shows how far ahead or behind the other
+car is. A white outline marks the cars immediately ahead and behind in
+the standings. For cars outside the radar, the upper right arrow shows
+the distance ahead and the lower right arrow shows the distance behind.
+The lower left corner gives the current range.
+As a car draws near, the radar reduces the range to half and then a
+third to show more detail.
 
-The percentage of a row sets how solid the background of its window is.
-The numbers stay solid, with a dark edge when the background is faint,
-so they can still be read over a bright sky. The round arrow gives the
-window its original size back. **Deselect all** hides every module.
+On the timing and grip displays, green means you are gaining time or
+have grip in hand. Yellow warns that you are near the limit and orange
+means you have passed it. Red can indicate lost time, excessive slip
+or a nearly empty tank. Blue is reserved for the blue flag.
 
 ### 10.2. Placing the windows
 
-- The first time you tick a module it appears at a place of its own
-  around the edges of the screen: timing on the left, the car along the
-  bottom, the race on the right. From then on it comes back where you
-  left it.
-- Drag a window to move it and drag its bottom right corner to resize
-  it. Everything in it grows or shrinks with it; it cannot be made so
-  small that it cannot be read.
-- **Lock overlays (clicks go through to the game)** makes the windows
-  ignore the mouse, so a click over one reaches the game and nothing
-  moves by accident. Untick it to arrange them.
-- The windows never take the keyboard away from LFS.
+- When you first enable a layer, timing modules appear on the left,
+  car modules along the bottom and race modules on the right.
+- Drag the window over the game to move it. Drag its bottom right
+  corner to resize it. The contents scale to fit.
+- **Lock overlays (clicks go through to the game)** stays at the bottom
+  of **Overlay**. Tick it when you have placed the windows so that
+  clicks reach LFS. Untick it to move or resize them. The windows
+  leave keyboard control with LFS.
 
-About a second and a half after the data stop arriving (the capture
-was stopped or ended) every window dims what it shows and says **NO
-DATA**. A car standing still is not that: `0` km/h is shown as any
-other speed.
+If data stop arriving for about a second and a half, the windows dim
+and show **NO DATA**. A stationary car that is still sending data
+shows a speed of `0` km/h.
 
 ### 10.3. Settings
 
-- **Radar**: **Scale** is the distance the radar covers. **Red**,
-  **Yellow** and **White** are the distances at which a car takes each
-  colour.
-- **Delta bar**: **Full scale (±)** is the gap that fills the bar,
-  2000 ms to begin with.
-- **RPM**: **Redline** is where the bar ends, 8000 rpm to begin with.
-- **G-meter**: **Full scale** is the acceleration at the edge of the
-  circle, 2 g to begin with.
-- **Pit limiter**: **Speed limit** is the limit of the pit lane, 80 km/h
-  to begin with.
-- **Session info**: **Compact layout** leaves out the standings. A
-  double click on the session window changes between the two layouts.
-- **Display compatibility**: **Borderless / windowed-fullscreen compat**
-  helps the windows stay visible over LFS in a window or in borderless
-  full screen. It is ticked to begin with.
+Select the layer by name. Under **Background opacity**, move the
+slider or enter a percentage from 20 % to 100 %. The numbers stay
+opaque and gain a dark outline on a faint background for readability.
+**Original size** restores the initial window size even if the layer
+is hidden.
+
+Some layers also have their own settings.
+
+- In **Radar**, **Scale** sets the range in metres. **Red**, **Yellow**
+  and **White** set the ring distances and the colours of the cars.
+  The side lamps depend on the positions of the cars and operate
+  independently of the rings.
+- In **Delta bar**, **Full scale (±)** sets the gap that fills the bar.
+  The default is 2000 ms.
+- In **RPM bar**, **Redline** sets the end of the bar and the reference
+  for shift warnings. The default is 8000 rpm.
+- In **G-meter**, **Full scale** sets the acceleration at the edge of
+  the dial. The default is 2 g.
+- In **Pit limiter**, **Speed limit** tells the overlay which limit
+  to compare your speed against. The default is 80 km/h.
+- In **Session info**, **Compact layout** hides the standings. You can
+  also double-click the unlocked session window to switch layouts.
 
 ### 10.4. LFS in full screen
 
-Windows cannot draw anything over a game that runs in exclusive full
-screen, and that includes these windows. If you do not see them over
-LFS, set `Full screen window 1` in the `cfg.txt` of LFS (with LFS
-closed), or run LFS in a window. The VR mirror does not have this limit.
+Select **Display and VR** below the list of layers. Under **Display
+compatibility**, **Borderless window mode** helps keep the windows
+visible over LFS. It is enabled by default.
+
+In exclusive full screen, Windows prevents the layers from appearing
+over the game. Run LFS in a window or, with LFS closed, set
+`Full screen window 1` in its `cfg.txt`. This desktop limitation does
+not affect the VR headset.
 
 ## 11. VR mirror
 
-In the **VR** group of the Overlay tab, **Mirror overlays to VR (SteamVR
-/ OpenVR)** shows the modules you have ticked inside the headset, as
-panels fixed in front of the seat. They stay in place when you turn your
-head.
+Connect your headset and start SteamVR. In **Overlay**, select
+**Display and VR** and tick **Mirror in SteamVR**. The layers you have
+ticked also appear in your headset. Unticking a layer hides it in
+both places.
 
-What you need:
+- Each panel shows the same data as on the desktop. It stays in a
+  fixed position about 1.5 m in front of the seat when you turn your
+  head. Desktop size, position and opacity apply only to the monitor.
+- To centre the panels, look straight ahead from the cockpit and
+  recentre the view in SteamVR or LFS.
+- The text below the checkbox shows the connection status, which
+  headset is connected and whether SteamVR is showing LFS.
+- If SteamVR is unavailable, the box unticks itself and a message
+  explains why. If you close SteamVR, tick the box again after
+  restarting it.
 
-- SteamVR running before you tick the box.
-- The headset connected.
-
-How it behaves:
-
-- Each panel shows what its window shows on the desktop. Its place in
-  the headset is fixed: about a metre and a half in front of the seat,
-  each module in a place of its own. The position, size and opacity you
-  chose on the desktop do not apply in VR, and the panels cannot be
-  moved inside the headset.
-- Look straight ahead in the cockpit and recentre the view in SteamVR or
-  in LFS: that sets where the panels are.
-- The text under the box says whether the mirror is working, which
-  headset is connected and whether LFS is the application SteamVR is
-  showing.
-- If SteamVR is not running, the box unticks itself and the text says
-  why. If SteamVR closes, the mirror turns itself off; tick the box
-  again when SteamVR is back.
-- A module you untick disappears from the headset too.
-
-If the panels are in the headset but show **NO DATA**, no capture is
-feeding them.
+If the headset shows **NO DATA**, check that a capture is running and
+receiving data from LFS.
 
 ## 12. The Observer tab
 
-A page for somebody who follows the session beside you, on a phone, a
-tablet or another computer: the application serves it and a browser
-opens it. It is a broadcast of the session, not a tool: it only shows,
-it sends nothing to LFS and nothing leaves your network. Like the
-overlay, it needs a capture running, and it works in a race, in
-qualifying and in practice.
+The tab shows browser access and session status separately.
+Use it during a race, qualifying or practice.
 
-The tab is a switch and an address:
+1. Tick **Enable observer page**. When the page is **Available**, click
+   **Open in browser** to see it on this computer.
+2. To view it on a phone, tablet or another computer, tick
+   **Allow access from my local network**. Any device on that network
+   can then open the page. Windows may ask for permission.
+3. Click **Copy address** and open the link on the other device. If
+   there are several addresses, **Copy addresses** copies one per line.
+   Choose the one on the network the two devices share.
+4. Start a capture for live timing. Overlay-only mode works too. The
+   tab shows the observed driver's lap alongside the leader's lap. The
+   last lap shows the gap to the driver's personal best. The personal
+   best shows the gap to the fastest lap of the session.
 
-- **Serve the observer page** starts it; until you tick it nothing is
-  served. The tab then says **Available** and shows the address to
-  open. **Open it in the browser** opens it on this computer.
-- **Let other devices on my network open it** is what lets a phone or
-  another computer in. Without it the page opens on this computer only.
-  With it, any device connected to the same network (the same router or
-  Wi-Fi) can open the address shown, which looks like
-  `http://192.168.1.20:8765/`. The first time, Windows may ask whether
-  to let the application through the firewall: allow it for private
-  networks.
-
-Both choices are remembered. What the page shows:
+If the telemetry stops, **Data paused** indicates that the browser
+keeps the most recent update. The page is read-only and sends no
+commands to LFS. Both choices are saved between sessions. The light
+blue highlight marks the observed driver on the board and map.
 
 | Part of the page | What it shows |
 | --- | --- |
 | The top line | The track, the kind of session, the lap of the race with a bar of how much of it is done, the fastest lap and who holds it, and the flag of the track: clear, yellow (with the name of the car that is slow or stopped where it is a danger) or chequered once the race is won. |
 | Positions | The classification. In a race, by position, with the gap to the leader and to the car in front, the last and the best lap and the pit stops; in practice and qualifying, by best lap. For a few seconds a green arrow marks a car that has gained a place and a red one a car that has lost it. A last lap in green was that car's best; in purple, the best of the session. On a wide screen each car also has, after its last lap, the time of each sector of that lap (S1, S2, S3…), with the same colours: green for that car's best time in the sector, purple for the best anybody has done in it. A small flag after a name is the flag that car is being shown, or the chequered one if it has finished. |
-| Observed driver | You: your place and, as you drive, the gear you are in, your speed, the revs of the engine and how far the throttle and the brake are pressed, as two bars. Then the cars in front and behind with the gap to each and, in a race, what that gap changed over your last lap: a negative figure means the two of you are closer, and it is green when that is good news for you and red when it is not. Then the fuel left as a percentage and in laps, the time of the lap in progress and how it compares with your best, your last and best lap, and the sectors of your last lap, coloured as in the table. |
-| Track | The track with every car on it, numbered by position. Yours is orange, a car in the pits is grey, and the holder of the fastest lap has a purple ring. A car that is shown the blue flag turns blue and carries a small blue flag; a car a yellow flag is out for has a yellow ring round it and a yellow flag. |
+| Observed driver | Position, the driver's lap and the gap to the leader in a race or the fastest time in qualifying and practice. You also see gear, speed, revs, pedals, fuel, lap times and the last lap's sectors. A negative change per lap in the gap to the car ahead or behind means the two cars are getting closer. |
+| Track | The track with every car on it, numbered by position. Yours is light blue, a car in the pits is grey, and the holder of the fastest lap has a purple ring. A car that is shown the blue flag turns blue and carries a small blue flag; a car a yellow flag is out for has a yellow ring round it and a yellow flag. |
+
+Fuel is shown as a percentage and an estimated number of laps.
+In a fixed-lap race, a driver on the lead lap can also see the
+estimated margin at the finish. For example, “Finish ≈ +1.2 laps”
+means there should be fuel for about 1.2 extra laps. A negative number
+indicates the shortfall at the current consumption rate. The estimate
+disappears if the signal drops or the driver has finished.
 
 Good to know:
 
@@ -808,9 +890,11 @@ lines under it. **Colour by** chooses the data:
   colours of **Grip** in the overlay (section 10.1): grip in
   hand, near the limit, past it, far past it.
 
-A legend in a corner of the map says what the colours mean. With more
-than one lap selected, **Lap** chooses the lap that is painted. An entry
-that cannot be drawn with the laps you selected is greyed and says why.
+The colour scale stays below the map. Solid lines show your selected
+recordings. Use **Recorded lap** to highlight a lap when comparing
+several. Selecting a corner in Summary with the distance axis active
+zooms the map to that corner. Double-click or press **Fit** to see
+the full circuit again.
 
 **Layers** switches what is drawn besides the laps, and the map
 remembers it:
@@ -826,14 +910,12 @@ remembers it:
   top of the **Elevation** panel.
 - **Finish line and sectors**: a short bar across the track at the
   finish line and at each sector line (S1, S2).
-- **Reference line** shows the dashed line from the track table.
-- **AI line** shows the dotted line the LFS AI drives with that car.
-  It needs both the path file and a matching copy in `knw`, for example
-  `smx\BL1.pth` and `knw\BL1_XFG.knw` for the XFG at Blackwood GP.
+- **Theoretical line** draws a white dashed guide calculated from the
+  track geometry. It is independent of the recorded reference lap.
+  It does not predict the fastest line for a particular car.
 
-Studio looks for these files only in your data folder. Unavailable
-layers are greyed out. Hover over one to read the reason. The supplied
-reference line works without these optional files.
+The app looks for optional map files only in your data folder. Unavailable
+layers are greyed out. The theoretical line uses the included track tables.
 
 The bar under the map replays the first lap of the selection: play and
 pause, stop, slower, faster, jump to the start or to the end, and a
@@ -944,11 +1026,11 @@ the file explorer):
 | What | Where in that folder |
 | --- | --- |
 | window, language, capture and overlay settings | `settings.ini` |
-| the workbooks you saved | `workbooks` |
+| the telemetry views you saved | `workbooks` |
 | your car data and calibrations | `cars.json` |
 | copies of car data exported by LFS | `car_info` |
 | optional path files and terrain meshes | `smx` |
-| optional AI lines for each track and car | `knw` |
+| legacy data folder, unused by the map | `knw` |
 | the place you gave a track picture | `track_overlays.json` |
 | the lap cache (safe to delete) | `cache` |
 | the log | `logs\studio.log` |
@@ -967,13 +1049,12 @@ it when you report a problem.
 2. Choose a workspace folder for the car or the season
    (<kbd>Ctrl</kbd>+<kbd>O</kbd>).
 3. Press **● CAPTURE**, drive your laps and press **■ STOP**.
-4. In **Captures**, click your best lap first and add the ones to
-   compare with <kbd>Ctrl</kbd> and a click.
+4. In **Captures**, click your best lap first, then tick the boxes
+   beside the other laps you want to compare.
 5. Go through **Tyres**, **Handling balance**, **Brakes**,
-   **Suspension** and **Engine**: each answers its question with the
-   laps you picked. For anything else, in **Workbook**, start from a
-   template, tick the channels you care about and save the workbook
-   under a name of your own.
+   **Suspension** and **Engine** to compare laps. To inspect another
+   signal, choose **Blank view** in **Telemetry channels**, tick the
+   channels you need and save your view.
 6. Look at **Sectors** to see where the time is, and at **Stint** to see
    how the run evolved.
 7. For a race without recording, tick **Overlay only (no CSV
@@ -994,7 +1075,7 @@ it when you report a problem.
 | **● CAPTURE** fails at once | The workspace is a folder you cannot write to | Choose another one with **File → Open Workspace…**. |
 | The overlay windows are not visible over LFS | LFS runs in exclusive full screen | See section 10.4. |
 | The overlay shows **NO DATA** | No capture is running | Press **● CAPTURE** on the capture bar. |
-| The track map has no picture or no reference line | The track is not one the application brings | The laps are still drawn. You can add your own picture (section 16). |
+| The track map has no picture or no theoretical line | The track is not one the application brings | The laps are still drawn. You can add your own picture (section 16). |
 | The elevation says the terrain is off | The mesh is missing or unreadable | Check the `.smx` file in your data folder (section 13.2). The height profile still works. |
 | Load transfer or friction use look wrong for a mod | The application does not know the car | See section 15. |
 
@@ -1006,8 +1087,7 @@ it when you report a problem.
   with the log.
 - Reading the car data file exported by LFS has not been checked against
   a file made by a real LFS.
-- The reference line and the target speed are a guide: the line is the
-  one the LFS AI drives, and the speed is the most the tyres would allow,
-  not a lap time simulation.
+- The theoretical line estimates a path from the width and curvature
+  of the road. It cannot account for tyres, car characteristics or traffic.
 - The track pictures come from LFS's own map and are included pending
   the permission of its developers.

@@ -51,6 +51,8 @@ _.mousePressEvent  # method. Qt override or handler (or an argument of one)
 _.mouseMoveEvent  # method. Qt override or handler (or an argument of one)
 _.mouseReleaseEvent  # method. Qt override or handler (or an argument of one)
 _.paintEvent  # method. Qt override or handler (or an argument of one)
+_.paintSection  # QHeaderView override for lap selection boxes.
+_.compute_knw_line  # scripts/racing_line_view.py can still load external tables.
 
 # ---------------------------------------------------------------------------
 # InSim / OutSim / OutGauge: the protocol as LFS documents it. The tables are
@@ -485,6 +487,9 @@ _.has_viewers  # property. inspection hook. Read by: tests (test_live_shared_sou
 # studio/widgets/live_modules/_base.py
 _.paint_count  # attribute. inspection hook. Read by: tests (test_live_repaint.py)
 _.is_locked  # property. inspection hook. Read by: tests (test_live_overlay_usability.py)
+
+# studio/widgets/live_modules/radar.py
+side_warnings  # Boolean overlap API used by test_live_values.py. The dial reads both side states in one pass.
 
 # studio/widgets/live_modules/session.py
 _.compact_mode  # method. inspection hook. Read by: tests (test_live_overlay_usability.py)

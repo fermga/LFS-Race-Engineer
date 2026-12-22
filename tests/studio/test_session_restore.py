@@ -113,17 +113,17 @@ def test_a_restart_opens_the_same_folder_laps_and_workbook(qapp, workspace):
     assert first._captures.selected_paths() == [], "a first start selects nothing"
     assert first._captures.select_paths([lap2, lap3]) == 2
     combo = first._charts._wb_combo
-    # Templates are shown, and named, in the language of the interface.
-    tyres = tr("Tyres")
-    combo.setCurrentIndex(next(i for i in range(combo.count()) if tyres in combo.itemText(i)))
-    assert first._charts._workbook.name == tyres
+    # The view selector follows the language of the interface.
+    blank = tr("Blank view")
+    combo.setCurrentIndex(next(i for i in range(combo.count()) if blank == combo.itemText(i)))
+    assert first._charts._workbook.name == blank
     _close(first)
 
     second = _restart()
     try:
         assert second._workspace.workspace == workspace
         assert second._captures.selected_paths() == [lap2, lap3]
-        assert second._charts._workbook.name == tyres
+        assert second._charts._workbook.name == blank
         # The laps are not only highlighted: the tabs get them.
         stint = second._center.stint
         assert _wait_for(qapp, lambda: len(stint._loaded) == 2), stint._summary.text()

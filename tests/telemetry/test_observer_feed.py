@@ -137,6 +137,7 @@ def test_the_observed_driver_and_the_cars_next_to_it():
         "view_brake": 0.0,
         "view_fuel_pct": 47.29,
         "fuel_laps_remaining": 12.6,
+        "fuel_margin_laps": 1.25,
     }
     me = observer_state(snap(rows, **figures))["me"]
     assert me == {
@@ -154,7 +155,36 @@ def test_the_observed_driver_and_the_cars_next_to_it():
         "delta_ms": -310,
         "fuel_pct": 47.29,
         "fuel_laps": 12.6,
+        "fuel_margin_laps": 1.25,
     }
+
+
+@pytest.mark.parametrize(
+    "session, driver",
+    [
+        ({"session_mode": "qualifying"}, {}),
+        ({"session_mode": "practice"}, {}),
+        ({"race_laps_total": None}, {}),
+        ({"race_laps_total": 0}, {}),
+        ({}, {"laps_down": 1}),
+        ({}, {"finished": True}),
+    ],
+)
+def test_fuel_range_stays_visible_when_the_distance_to_the_flag_is_unknown(session, driver):
+    rows = [car(1, 1, "A"), car(2, 2, "B", view=True, **driver)]
+    state = observer_state(snap(rows, fuel_margin_laps=-0.3, fuel_laps_remaining=7.7, **session))
+    assert state["live"] and state["me"]["fuel_laps"] == 7.7
+    assert state["me"]["fuel_margin_laps"] is None
+
+
+@pytest.mark.parametrize("signal", [{"insim_connected": False}, {"capture_ended": True}])
+def test_stale_standings_keep_their_times_but_lose_the_live_fuel_estimate(signal):
+    rows = [car(1, 1, "A", view=True, last_lap_ms=90_000)]
+    current = snap(rows, fuel_margin_laps=-0.3)
+    assert observer_state(current)["me"]["fuel_margin_laps"] == -0.3
+    state = observer_state({**current, **signal})
+    assert not state["live"] and state["rows"][0]["last_ms"] == 90_000
+    assert state["me"]["fuel_margin_laps"] is None
 
 
 def test_what_the_gaps_changed_over_the_last_lap_goes_with_the_cars_next_to_the_driver():
@@ -214,7 +244,10 @@ def test_without_an_observed_car_there_is_no_driver_to_show():
 @pytest.mark.parametrize("bad", [float("nan"), float("inf"), "full", None])
 def test_figures_that_are_not_numbers_are_left_out(bad):
     rows = [car(1, 1, "Me", view=True)]
-    me = observer_state(snap(rows, view_fuel_pct=bad, fuel_laps_remaining=bad))["me"]
+    me = observer_state(
+        snap(rows, view_fuel_pct=bad, fuel_laps_remaining=bad, fuel_margin_laps=bad)
+    )["me"]
+    assert me["fuel_margin_laps"] is None
     assert me["fuel_pct"] is None and me["fuel_laps"] is None
 
 

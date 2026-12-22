@@ -121,6 +121,22 @@ class LapArrayCache:
             return None
         return float(finite.min()), float(finite.max())
 
+    def nearest(self, lap, axis_kind: str, x: float) -> int | None:
+        """Index of the nearest recorded sample, without extending short laps."""
+        xs = self.x(lap, axis_kind)
+        if not xs.size or not np.isfinite(x):
+            return None
+        if self.x_is_sorted(lap, axis_kind):
+            if not xs[0] <= x <= xs[-1]:
+                return None
+            right = min(int(np.searchsorted(xs, x)), xs.size - 1)
+            left = max(right - 1, 0)
+            return left if abs(xs[left] - x) <= abs(xs[right] - x) else right
+        extent = self.x_extent(lap, axis_kind)
+        if extent is None or not extent[0] <= x <= extent[1]:
+            return None
+        return int(np.nanargmin(np.abs(xs - x)))
+
     def drop_lap(self, lap) -> None:
         """Forget every entry owned by ``lap`` (call when lap is closed)."""
         ident = id(lap)

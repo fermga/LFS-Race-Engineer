@@ -1,0 +1,67 @@
+"""Layer examples drawn by the same painters as the desktop overlay."""
+
+from __future__ import annotations
+
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
+
+from ..i18n import tr
+from ..theme import OVERLAY_INK
+from .live_modules.tyre_risk import paint_lamp
+
+
+class LayerPreview(QWidget):
+    """Keep the original proportions and show the effect of background opacity."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._image = QImage()
+        self.setMinimumHeight(190)
+        self.setAccessibleName(tr("Preview with sample data"))
+
+    def set_image(self, image: QImage) -> None:
+        self._image = image
+        self.setMinimumHeight(max(184, round(image.deviceIndependentSize().height()) + 26))
+        self.update()
+
+    def paintEvent(self, event) -> None:
+        p = QPainter(self)
+        try:
+            p.fillRect(self.rect(), QColor("#24303c"))
+            p.setPen(QPen(QColor("#303f4e"), 1))
+            for x in range(-self.height(), self.width(), 28):
+                p.drawLine(x, self.height(), x + self.height(), 0)
+            if self._image.isNull():
+                return
+            p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+            size = self._image.deviceIndependentSize()
+            scale = min(1.0, max(1, self.width() - 12) / size.width())
+            area = QRectF(0, 0, size.width() * scale, size.height() * scale)
+            area.moveCenter(QRectF(self.rect()).center())
+            p.drawImage(area, self._image)
+        finally:
+            p.end()
+
+
+def grip_legend() -> QWidget:
+    """Show the actual lights together with their names in the editor only."""
+    legend = QWidget()
+    row = QHBoxLayout(legend)
+    row.setContentsMargins(0, 0, 0, 0)
+    row.setSpacing(4)
+    row.addStretch()
+    for i, label in enumerate((tr("Lock-up"), tr("Wheelspin"), tr("Lateral slide"))):
+        tile = QPixmap(52, 36)
+        tile.setDevicePixelRatio(2)
+        tile.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(tile)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        paint_lamp(painter, QRectF(0, 0, 26, 18), i, True, OVERLAY_INK)
+        painter.end()
+        icon = QLabel()
+        icon.setPixmap(tile)
+        row.addWidget(icon)
+        row.addWidget(QLabel(label))
+        row.addStretch()
+    return legend

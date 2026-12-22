@@ -28,6 +28,7 @@ from lfs_telemetry.studio.workbooks import (
     Workbook,
     Worksheet,
     builtin_template_names,
+    builtin_view_title,
 )
 from tests.studio._workbook_fixtures import (
     FakeLoader,
@@ -89,7 +90,7 @@ def test_workbook_tab_constructs_with_default(tab):
 def test_workbook_tab_lists_every_builtin_template(tab):
     labels = [tab._wb_combo.itemText(i) for i in range(tab._wb_combo.count())]
     for name in builtin_template_names():
-        assert any(tr(name) in label for label in labels), name
+        assert builtin_view_title(name) in labels, name
 
 
 def test_add_worksheet_and_component_round_trip(tab):
@@ -727,16 +728,15 @@ def test_err51_strings_have_spanish_entries():
         "X channel",
         "Y channel",
         "An XY scatter needs one channel for each axis.",
-        "\u2018{kind}\u2019 components cannot be shown by this version.",
-        "This component could not be updated: {error}",
-        "Component \u2018{title}\u2019 could not be updated: {error}",
-        "Save the workbook to its file. A template is saved as a new workbook.",
-        "Save a copy of the workbook under another name.",
-        "The workbook \u2018{file}\u2019 could not be opened and was left untouched "
-        "({err}). The Default template is shown instead.",
+        "This version cannot display charts of type ‘{kind}’.",
+        "Could not update this chart ({error}).",
+        "Could not update chart ‘{title}’ ({error}).",
+        "Save all tabs and charts in this view. The lap files stay separate.",
+        "Save this view under another name.",
+        ("Could not open ‘{file}’ ({err}). The file is unchanged. Showing the standard view."),
         "{n} (copy)",
-        "\u2018{n}\u2019 is the name of a built-in template. Choose another name.",
-        "A workbook named \u2018{n}\u2019 already exists. Replace it?",
+        "‘{n}’ is reserved for a built-in view. Choose another name.",
+        "A view named ‘{n}’ already exists. Replace it?",
     ):
         assert text in _ES, text
 
@@ -908,7 +908,7 @@ def test_adding_and_closing_a_worksheet_keeps_the_other_pages(shown_tab, monkeyp
 
 def test_a_worksheet_is_drawn_when_it_is_first_shown(shown_tab):
     tab, _bus, _loader, laps = shown_tab
-    hidden = tab._worksheet_widgets[5][1][0]  # Engine > RPM
+    hidden = tab._worksheet_widgets[5][1][0]  # Drivetrain > RPM
     assert hidden.component.channels == ["rpm"]
 
     # Its state is up to date, but no plot was built for it ...
@@ -945,7 +945,7 @@ def test_a_new_lap_keeps_the_zoom_and_the_traces(shown_tab):
 
 def test_the_cursor_is_mirrored_on_the_visible_worksheet_only(shown_tab):
     tab, bus, _loader, _laps = shown_tab
-    tab._ws_tabs.setCurrentIndex(5)  # draw the Engine worksheet once
+    tab._ws_tabs.setCurrentIndex(5)  # draw the Drivetrain worksheet once
     tab._ws_tabs.setCurrentIndex(0)
     engine_row = tab._worksheet_widgets[5][1][0].chart()._rows["rpm"]
     shown_chart = tab._worksheet_widgets[0][1][0].chart()
@@ -1223,6 +1223,32 @@ def test_export_csv_of_a_bar_and_of_an_xy_card(shown_tab, tmp_path):
     ]
 
 
+def test_export_actions_fit_a_narrow_workbook_and_expand_again(shown_tab, qapp):
+    from PySide6.QtWidgets import QToolButton
+
+    tab, _bus, _loader, _laps = shown_tab
+    buttons = (tab._export_png_btn, tab._export_csv_btn)
+    labels = [tr("Export PNG…"), tr("Export CSV…")]
+    assert [btn.text() for btn in buttons] == labels
+    minimum = tab.minimumSizeHint().width()
+    tab.resize(minimum, tab.height())
+    qapp.processEvents()
+    assert tab.width() == minimum
+    assert [btn.text() for btn in buttons] == ["PNG", "CSV"]
+    assert [btn.accessibleName() for btn in buttons] == labels
+    assert [len(btn.menu().actions()) for btn in buttons] == [2, 3]
+    assert tab._reset_zoom_btn.geometry().right() < buttons[0].x()
+    assert buttons[0].geometry().right() < buttons[1].x()
+    for button in buttons:
+        assert button.popupMode() == QToolButton.ToolButtonPopupMode.MenuButtonPopup
+        assert button.isVisible() and button.width() >= button.sizeHint().width()
+        assert button.parentWidget().rect().contains(button.geometry())
+
+    tab.resize(1100, tab.height())
+    qapp.processEvents()
+    assert [btn.text() for btn in buttons] == labels
+
+
 def test_the_export_buttons_ask_for_a_file_and_complete_its_name(shown_tab, tmp_path, monkeypatch):
     tab, bus, _loader, _laps = shown_tab
     messages: list[str] = []
@@ -1261,7 +1287,7 @@ def test_export_csv_with_nothing_to_export_says_so(studio_tab, tmp_path, monkeyp
     # No lap is loaded: the file dialog must not even open (it is guarded).
     tab._action_export_csv()
 
-    nothing = tr("Nothing to export: load a lap and give the component channels first.")
+    nothing = tr("Load a lap and select channels before exporting.")
     assert told == [nothing]
     assert tab.export_active_card_csv(tmp_path / "none.csv") == 0
     assert not (tmp_path / "none.csv").exists()
@@ -1414,7 +1440,7 @@ def test_the_tab_context_menu_renames_and_closes_a_worksheet(shown_tab, monkeypa
     monkeypatch.setattr(tab, "_popup", pick(0))
     monkeypatch.setattr(QInputDialog, "getText", staticmethod(lambda *a, **k: ("Race", True)))
     tab._on_tab_bar_menu(bar.tabRect(2).center())
-    assert offered[-1] == [tr("Rename worksheet\u2026"), tr("Close worksheet")]
+    assert offered[-1] == [tr("Rename tab…"), tr("Close tab")]
     assert tab._ws_tabs.tabText(2) == "Race"
     assert tab._workbook.worksheets[2].title == "Race"
 
@@ -1454,31 +1480,31 @@ def test_the_tab_follows_an_axis_kind_set_elsewhere(studio_tab):
 
 def test_mej12_strings_have_spanish_entries():
     for text in (
-        "Delete this saved workbook. Templates cannot be deleted.",
-        "Delete workbook",
-        "Delete the saved workbook \u2018{n}\u2019? This cannot be undone.",
-        "Could not delete the workbook: {err}",
-        "Deleted workbook \u2018{n}\u2019.",
-        "Rename worksheet",
-        "Rename worksheet\u2026",
-        "Double-click a tab to rename the worksheet; drag it to reorder.",
+        "Delete this saved view. Built-in views cannot be deleted.",
+        "Delete view",
+        "Delete the saved view ‘{n}’? This cannot be undone.",
+        "Could not delete the view ({err}).",
+        "Deleted view ‘{n}’.",
+        "Rename tab",
+        "Rename tab…",
+        "Double-click a tab to rename it. Drag to reorder.",
         "Link X",
-        "Zoom and pan every graph of the worksheet together.",
+        "Zoom and pan all graphs on this tab together.",
         "Reset zoom",
-        "Show the whole lap again on every graph of this worksheet. "
-        "Double-clicking a graph does it for that graph.",
+        ("Show the whole lap on all graphs in this tab. Double-click a graph to reset its zoom."),
         "Export PNG\u2026",
         "Export CSV\u2026",
-        "Save a picture of the active component, with a heading that says what it shows: "
-        "car, track, laps and their times.",
-        "Save the data the active component shows as a table that describes itself: laps, "
-        "units and the meaning of every column. For a graph, every sample of the visible range.",
+        "Save an image of the active chart with the car, track, laps and lap times.",
+        (
+            "Save the active chart as a table with lap names, units and column details. "
+            "Line graphs include each visible sample."
+        ),
         "Export",
-        "Select a component to export first.",
-        "Nothing to export: load a lap and give the component channels first.",
-        "Export component as PNG",
+        "Select a chart to export first.",
+        "Load a lap and select channels before exporting.",
+        "Export chart as PNG",
         "PNG image (*.png)",
-        "Export component data as CSV",
+        "Export chart data as CSV",
         "CSV file (*.csv)",
         "Exported \u2018{title}\u2019 to {path}.",
         "Could not write {path}.",
@@ -1577,3 +1603,169 @@ def test_a_card_header_names_its_channels_as_the_channel_list_does(shown_tab):
 
     assert card._channels_lbl.text() == f"{channel_label('throttle')}, {channel_label('brake')}"
     assert card._channels_lbl.toolTip() == "throttle, brake", "the column names, on demand"
+
+
+@pytest.fixture
+def linked_channels(studio_tab, qapp):
+    from lfs_telemetry.studio.widgets.channels_dock import ChannelsDock
+
+    tab, bus, loader = studio_tab
+    dock = ChannelsDock(bus)
+    tab.attach_channels(dock)
+    tab.resize(580, 650)
+    dock.resize(300, 610)
+    tab.show()
+    dock.show()
+    qapp.processEvents()
+    yield tab, bus, loader, dock
+    dispose(dock)
+
+
+def test_blank_view_accepts_a_channel_from_the_first_click(linked_channels, qapp):
+    from PySide6.QtCore import Qt
+
+    tab, bus, loader, dock = linked_channels
+    deliver_laps(bus, loader, [make_lap()])
+    tab._wb_combo.setCurrentIndex(tab._wb_combo.findData("builtin:Blank"))
+    qapp.processEvents()
+    card = tab._active_card
+    assert card._empty_hint.isVisible()
+    assert not tab._dirty
+    dock._model._items["rpm"][0].setCheckState(Qt.CheckState.Checked)
+    qapp.processEvents()
+    assert not card._empty_hint.isVisible() and card.chart().isVisible()
+    assert card.component.channels == ["rpm"]
+    assert tab._dirty
+
+
+def test_cursor_reads_active_channels_and_only_changes_the_compared_column(linked_channels, qapp):
+    from lfs_telemetry.studio.widgets._format import EMDASH
+
+    tab, bus, loader, dock = linked_channels
+    laps = [
+        make_lap(f"{i}.csv", columns=["throttle"], extra={"throttle": x})
+        for i, x in enumerate((0.125, 0.235, 0.875))
+    ]
+    deliver_laps(bus, loader, laps)
+    qapp.processEvents()
+    read = tab._readout
+    assert read.isVisible() and read._pick.isVisible()
+    assert dock._model._items["speed_ms"][1].text() == "km/h"
+    before = tab._active_card
+    bus.cursor_moved.emit(225.0)
+    assert read._table.headerItem().text(0) == "225.0 m"
+    assert read._rows[0].text(1) == "12.5 %"
+    assert read._rows[0].text(2) == "23.5 %"
+    assert read._rows[1].text(1) == EMDASH, "an absent channel has no value"
+    bus.cursor_left.emit()
+    read._pick.setCurrentIndex(1)
+    assert read._rows[0].text(2) == "87.5 %"
+    assert read._rows[0].text(1) == "12.5 %"
+    assert tab._active_card is before and not tab._dirty
+    assert tab._ordered_loaded_laps() == laps
+    bus.x_axis_changed.emit("time")
+    assert read._rows[0].text(2) == EMDASH
+    bus.cursor_moved.emit(15.125)
+    assert read._table.headerItem().text(0) == "15.125 s"
+    assert read._rows[0].text(2) == "87.5 %"
+    bus.cursor_moved.emit(62.0)
+    assert read._rows[0].text(2) == EMDASH
+    bus.laps_selected.emit([laps[2].source_path])
+    assert read._table.isColumnHidden(2) and read._pick.isHidden()
+    assert read._rows[0].text(1) == EMDASH
+    bus.cursor_moved.emit(2.0)
+    assert read._rows[0].text(1) == "87.5 %"
+    bus.laps_selected.emit([])
+    assert read.isHidden() and not dock._model.available_columns()
+
+
+def test_add_menu_uses_existing_card_types_and_restricts_xy_to_two_axes(linked_channels, qapp):
+    tab, bus, loader, dock = linked_channels
+    deliver_laps(bus, loader, [make_lap()])
+    add = tab._add_btn.menu().actions()
+    assert [a.text() for a in add if not a.isSeparator()] == [
+        tr("Graph"),
+        tr("Bar"),
+        tr("XY scatter"),
+        tr("Tab"),
+    ]
+    add[2].trigger()
+    card = tab._active_card
+    assert card.component.type == "xy" and dock._channel_limit == 2
+    dock.apply_friction_circle()
+    assert len(card.component.channels) == 2
+    assert card.xy_panel().channels() == tab._readout._columns == card.component.channels
+    assert [card.component.options[key] for key in ("x", "y")] == card.component.channels
+    add[0].trigger()
+    assert tab._active_card.component.type == "graph" and dock._channel_limit == 8
+    assert tab._readout.isHidden()
+    dock.apply_defaults()
+    qapp.processEvents()
+    assert tab._readout.isVisible() and len(tab._readout._rows) > 2
+    assert tab._readout._table.verticalScrollBar().maximum() == 0
+    assert dock._view.height() > 100
+
+
+def test_delta_visibility_and_toolbar_at_small_width(shown_tab, qapp):
+    tab, bus, _loader, _laps = shown_tab
+    tab.resize(510, 640)
+    qapp.processEvents()
+    for control in (tab._add_btn, tab._save_btn, tab._axis_combo, tab._delta_btn):
+        assert control.isVisible()
+        assert control.parentWidget().rect().contains(control.geometry())
+    assert tab._delta_strip.isVisible()
+    tab._delta_btn.click()
+    bus.x_axis_changed.emit("time")
+    assert tab._delta_btn.isHidden()
+    bus.x_axis_changed.emit("distance")
+    assert tab._delta_btn.isVisible() and tab._delta_strip.isHidden()
+    tab._delta_btn.click()
+    assert tab._delta_strip.isVisible()
+    assert not tab._dirty, "the delta is only a display option"
+
+
+def test_bar_header_can_switch_between_lap_mean_and_cursor(shown_tab):
+    from PySide6.QtWidgets import QCheckBox
+
+    tab, bus, _loader, _laps = shown_tab
+    tab._add_component("bar")
+    bar = tab._active_card
+    bus.channels_changed.emit(["speed_ms"])
+    bus.cursor_moved.emit(12.0)
+    assert bar._bar.bar_cursor() is None
+    checkbox = bar._header.findChild(QCheckBox)
+    checkbox.click()
+    assert bar.component.options["at_cursor"] is True
+    assert bar._bar.bar_cursor() == (12.0, "distance")
+    checkbox.click()
+    assert bar._bar.bar_cursor() is None
+
+
+def test_solo_chart_is_temporary_and_keeps_the_worksheet_export(shown_tab, qapp, tmp_path):
+    tab, _bus, _loader, _laps = shown_tab
+    page = tab._current_page()
+    card = page.cards[1]
+    tab._set_active_card(card)
+    card.chart().set_x_range(125, 580)
+    # Let the flag strip and the chart axes finish negotiating their sizes.
+    for _ in range(4):
+        qapp.processEvents()
+    before = page.splitter.sizes()
+    tab._solo_btn.click()
+    qapp.processEvents()
+    assert [item for item in page.cards if item.isVisible()] == [card]
+    assert card.height() > before[1]
+    assert tab.export_worksheet_png(tmp_path / "whole.png")
+    assert [item for item in page.cards if item.isVisible()] == [card]
+    tab._solo_btn.click()
+    for _ in range(4):
+        qapp.processEvents()
+    assert all(item.isVisible() for item in page.cards)
+    assert page.splitter.sizes() == pytest.approx(before, abs=2)
+    assert card.chart().x_range() == pytest.approx((125, 580))
+    tab._solo_btn.click()
+    tab._ws_tabs.setCurrentIndex(1)
+    assert not tab._solo_btn.isChecked()
+    tab._ws_tabs.setCurrentIndex(0)
+    assert all(item.isVisible() for item in page.cards)
+    assert not tab._dirty

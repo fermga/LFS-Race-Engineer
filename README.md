@@ -71,19 +71,21 @@ window has a row of tabs and five panels you can move, float or hide.
 
 | Tab | What it shows |
 | --- | --- |
-| Summary, Tyres, Handling balance, Brakes, Suspension, Engine | Compare corners against a reference lap and see where you gain or lose time. Each page shows the measurements, charts and track sections that answer one driving question. |
-| Dampers | A histogram of damper speed per wheel, with the share of time in low- and high-speed bump and rebound. A second lap is drawn over the first. |
-| Sectors | Sector times of the selected laps and the theoretical best (the sum of the best sectors). Sectors are the splits LFS reported, or three equal parts without them. |
-| Stint | Lap by lap: lap time, fuel, tyre temperature, peak wheel load, friction use, grip index and damper work, with a summary of the stint. |
-| Workbook | Arrange your own charts. A workbook has worksheets, each with a column of cards. A card can show up to eight channels, a bar chart or an XY scatter plot such as the G-G diagram. Seven templates are built in. You can also save your own workbooks. With two or more laps a row shows the time gained or lost against the reference lap. |
-| Overlay | Fifteen small windows that stay on top of the game: radar, G-meter, delta to your best lap, speed delta, session info with standings, grip per wheel, gaps, gear, revs, speed, fuel, flags, pit limiter. The same windows can be mirrored into a VR headset through SteamVR. |
+| Summary | Compare each corner with the reference lap. Select a row to follow the same corner on the map and across the driving and chassis charts. |
+| Sectors | See sector times, the theoretical best and the biggest sector loss on the selected lap. The app uses the splits LFS reported or three equal parts when splits are unavailable. |
+| Stint | Compare pace, fuel, tyre temperature, peak wheel load, grip and damper work across laps. Read a lap against the best eligible time and the previous consecutive lap. |
+| Brakes, Engine, Handling balance | Follow a corner from brake application to full throttle. Compare entry and exit speeds, pedal timing, wheelspin, slip angles and rotation. |
+| Tyres, Suspension | Compare individual wheels, grip events, travel and body angles. Choose a chart group or show the full list. |
+| Dampers | Compare speed histograms for each wheel and see which wheel and direction have the largest change in high-speed motion. |
+| Overlay | Sixteen small windows stay on top of the game. They show radar, nearby traffic in track order, G-meter, delta to your best lap, speed delta, session info with standings, grip per wheel, gaps, gear, revs, speed, fuel, flags and pit limiter. The same windows can be mirrored into a VR headset through SteamVR. |
 | Observer | A web page for somebody who follows the session beside you, on a phone or another computer of your network: the classification with places gained and lost and the sectors of each car's last lap, every car on the map of the track, the flags, the fastest lap and how you are doing: gear, speed, revs and pedals as you drive, whether the cars next to you are coming closer, your laps and your fuel. It only shows; nothing is served until you ask for it. |
+| Telemetry channels | Two built-in views let you inspect individual signals across laps. Standard view covers Pedals, Contact, Loads, Steering, Forces and Drivetrain. Blank view starts with one empty chart. Add line graphs or bars with up to eight channels each, or plot two signals against one another in XY. Enlarge a chart with Solo chart or toggle the time gap to the reference. Save all tabs and charts as a view to reuse with other laps. |
 
 | Panel | What it shows |
 | --- | --- |
-| Captures | The capture files of the workspace folder and its subfolders: session or lap, car, track, samples, lap time, length and size. Select one or several to load them. |
-| Channels | The channels of the active card of the Workbook tab, by group, with presets you can save. On screen while that tab is. |
-| Track map | Replay the selected laps over a track picture and a reference line. The cursor moves on every chart as you follow a lap. Local track files can add road edges and a car-specific AI line. |
+| Captures | Click the top-left lap selector or press Ctrl+L. Click a row to load one lap or tick several to compare. Pin the list to keep it open. |
+| Channels | Search by name, group, CSV identifier or unit. Filter by availability or selection, save presets and read the selected chart's values against the reference at the cursor. This panel belongs to Telemetry channels. |
+| Track map | Compare selected laps as solid lines with an optional white dashed guide calculated from the track geometry. Replay the laps together or select a corner in Summary to zoom the map and charts. The colour scale stays below the track. |
 | Elevation | Height along the lap, with corner numbers, sector lines and blind crests. An optional local mesh adds terrain, surface and banking. |
 | Capture log | What the capture says while it runs: connection, laps written, warnings. Hidden until you ask for it in the *View* menu. |
 
@@ -353,7 +355,8 @@ stays on standard error.
 ## Where things are stored
 
 **Your captures** go to the workspace folder: `Documents\LFS Race
-Engineer` until you choose another one with *File → Open Workspace…*.
+Engineer` until you choose another one with *Open folder…* in Captures
+or *File → Open Workspace…* (Ctrl+O). Studio searches subfolders too.
 Each capture started from Studio gets a folder of its own,
 `<stem>_<date>-<time>`, with the session file, the lap files and the
 live data of the overlay.
@@ -364,22 +367,21 @@ live data of the overlay.
 ```text
 settings.ini          window layout, language, capture ports, overlay options, last workspace
 cache\                lap cache and the index of the captures list (safe to delete)
-workbooks\            the workbooks you saved (*.json)
+workbooks\            saved telemetry views (*.json)
 cars.json             your car data and calibrations
 car_info\             optional: copies of CAR_info.bin files exported by LFS
 track_overlays.json   where you placed a track picture (Calibrate map…)
 racing_lines\         optional: your own <TRACK>_racing.csv
 tracks\               optional: your own track picture, <ENV>.png, .jpg, .tif or .webp
 smx\                  optional: copies of <TRACK>.pth paths and .smx meshes
-knw\                  optional: copies of <TRACK>_<CAR>.knw files
+knw\                  legacy data, unused by the track map
 logs\studio.log       what happened, and the traceback of any unexpected error
 ```
 
 Studio looks only in your data folder for optional track layers. For
-example, copy `BL1.pth` into `smx` for the Blackwood GP road edges. To
-add the AI line for the XFG, also put `BL1_XFG.knw` in `knw`. A terrain
-mesh in `smx` is optional. The supplied reference line and the height
-profile work without any of these files.
+example, copy `BL1.pth` into `smx` for the Blackwood GP road edges. A terrain
+mesh in `smx` is optional. The theoretical line and the height profile
+work without those files.
 
 On Linux the folder is `~/.local/share/lfs-race-engineer` and on macOS
 `~/Library/Application Support/LFS Race Engineer`. Two environment
@@ -393,8 +395,8 @@ variables change the defaults:
   that opening it again is fast; when it is full the laps you have not
   opened for longest are dropped. *File → Clear Lap Cache* empties it.
 
-The first start of this version moves settings, workbooks and car
-calibrations there from where older versions kept them.
+On first launch, the application moves settings, saved views and car
+calibrations here from their previous locations.
 
 **The program's own data** (track tables, track pictures, the manual) is
 inside the Python package, under `lfs_telemetry/data`, and is found
@@ -565,7 +567,7 @@ src/lfs_telemetry/
     track/        LFS track files (.pth, .knw, .smx, .pin), track tables, reference line
   studio/         the desktop application (PySide6 and pyqtgraph)
     widgets/      tabs, panels, dialogs and the overlay modules
-    charts/       the charts of the question pages and of the Workbook tab
+    charts/       the charts of the analysis pages and of the Telemetry channels tab
     models/       the captures table, the channel tree, the lap loader
     vr/           the SteamVR mirror of the overlay
   app/            what Studio and the capture share: the capture process, the loaded laps,

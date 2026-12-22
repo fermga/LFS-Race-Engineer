@@ -47,12 +47,13 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import pyqtgraph as pg
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSignalBlocker, Qt
 from PySide6.QtGui import QPen
-from PySide6.QtWidgets import QLabel, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
 
 from ...telemetry import LapTelemetry, StintTelemetry
 from ...telemetry.display import axis_range, display_for
+from ...telemetry.lap_files import LAP_NAME_RE
 from ...telemetry.sectors import shared_split_distances_m
 from ..i18n import tr
 from ..models import LapLoader
@@ -60,8 +61,10 @@ from ..signals import SignalBus
 from ..theme import (
     BEST_TIME_COLOR,
     BG_COLOR,
+    CURSOR_COLOR,
     FUEL_COLOR,
     LAP_LINE_COLOR,
+    MAP_GAIN_COLOR,
     MUTED_COLOR,
     PANEL_COLOR,
     PIT_COLOR,
@@ -75,14 +78,19 @@ from ..theme import (
 from ..theme import (
     WHEEL_ORDER_UI as _UI_WHEEL_ORDER,
 )
+from ._chart_export import add_table_exports
 from ._format import (
+    EMDASH,
     LEVEL_CRITICAL,
     LEVEL_LOW,
     format_lap_time_s,
     format_signed_delta_s,
     fuel_laps_level,
 )
+from ._info_button import InfoButton
+from ._session_help import session_help
 from ._tiles import TileRow
+from ._type import display_family
 
 LOG = logging.getLogger(__name__)
 
@@ -98,7 +106,7 @@ _MAX_LAP_TICKS = 25
 _MAX_POINT_LABELS = 14
 # The lap axis has room for at least this many laps: the one point of a
 # one-lap stint is not a bar across the window.
-_MIN_LAP_SLOTS = 4
+_MIN_LAP_SLOTS = 3
 # Laps that failed to load are named one per line, up to this many.
 _MAX_FAILURES_LISTED = 3
 # A chart is never lower than this, title included: below it the lines
@@ -245,6 +253,42 @@ def _lap_of(values: np.ndarray | None, numbers: Sequence[int], *, highest: bool)
     return f"L{numbers[at]}" if at < len(numbers) else ""
 
 
+def _comparable_times(stint: StintTelemetry) -> dict[int, int]:
+    """Recorded milliseconds by chart row, for eligible laps of one car and track."""
+    df = stint.per_lap
+    times = _column(df, "lap_time_s")
+    if times is None:
+        return {}
+    eligible = _in_stint(stint, df) & np.isfinite(times) & (times > 0)
+    if stint.invalid_lap_indices:
+        eligible &= ~df["lap_index"].isin(stint.invalid_lap_indices).to_numpy()
+    rows = np.flatnonzero(eligible)
+    if len(rows) < 2:
+        return {}
+    first = stint.laps[rows[0]].facts
+    if not first.car or not first.track:
+        return {}
+    for i in rows[1:]:
+        facts = stint.laps[i].facts
+        if (facts.car, facts.track) != (first.car, first.track):
+            return {}
+    return {int(i): round(times[i] * 1000) for i in rows}
+
+
+def _consecutive(previous: LapTelemetry, current: LapTelemetry) -> bool:
+    """Rows in the selection can skip laps, restart numbering or span sessions."""
+    a, b = previous.source_path, current.source_path
+    if a is None or b is None or a.parent != b.parent:
+        return False
+    first, second = LAP_NAME_RE.search(a.name), LAP_NAME_RE.search(b.name)
+    return (
+        first is not None
+        and second is not None
+        and a.name[: first.start()] == b.name[: second.start()]
+        and int(first[1]) + 1 == int(second[1])
+    )
+
+
 def _theoretical_tile(stint: StintTelemetry) -> TileValue:
     try:
         # Over the sectors the Sectors tab shows (the track's splits when
@@ -259,7 +303,9 @@ def _theoretical_tile(stint: StintTelemetry) -> TileValue:
     note = ""
     gap = _number(best.get("gap_s"))
     if gap is not None and gap >= -_GAP_TOLERANCE_S:
-        note = tr("gap {gap}").format(gap=_fmt_gap(max(gap, 0.0)))
+        # This compares two sums of sectors. The recorded time in the
+        # adjacent tile can differ from a crossing interpolated in the data.
+        note = tr("Gap by sectors {gap} s").format(gap=f"{max(gap, 0.0):.3f}")
     return (_fmt_time(theoretical), note, None)
 
 
@@ -300,14 +346,11 @@ def _pace_tiles(
     if slope is None:
         tiles["pace"] = ("", "", None)
     else:
-        text = _fmt_gap(slope)
-        if float(text) > 0.0:
-            note = tr("slower each lap")
-        elif float(text) < 0.0:
-            note = tr("quicker each lap")
-        else:
-            note = tr("steady pace")
-        tiles["pace"] = (tr("{slope} s/lap").format(slope=text), note, None)
+        # The fitted slope need not describe every individual lap.
+        text = _fmt_gap(slope) if abs(slope) >= 0.0005 else "0.000"
+        two_times = counted is not None and np.isfinite(counted).sum() == 2
+        note = tr("2 laps · one interval") if two_times else tr("Change per lap")
+        tiles["pace"] = (f"{text} s", note, None)
     return tiles
 
 
@@ -445,12 +488,23 @@ class _Chart(QWidget):
 
     def __init__(self, title: str, unit: str, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self.title = title
+        self.unit = unit
+        # References to the values used to draw this chart, before clipping
+        # or dropping missing points. Only build a table on export.
+        self.numbers: Sequence[int] = ()
+        self.columns: dict[str, np.ndarray] = {}
+        self._wheel_keys: dict[str, str] = {}
+        self._guide: pg.InfiniteLine | None = None
         text = html.escape(title)
         if unit:
             text += f" <span style='color:{SECONDARY_TEXT_COLOR}'>({html.escape(unit)})</span>"
         self._title = QLabel(text, self)
+        self._title.setWordWrap(True)
         self._title.setTextFormat(Qt.TextFormat.RichText)
-        self._title.setStyleSheet(f"color:{TEXT_COLOR}; font-weight:600; padding-left:2px;")
+        self._title.setStyleSheet(
+            f"color:{TEXT_COLOR}; font-size:10pt; font-weight:600; padding-left:2px;"
+        )
 
         self._view = pg.PlotWidget(self)
         self._view.setBackground(PANEL_COLOR)
@@ -461,11 +515,12 @@ class _Chart(QWidget):
         self.plot.setMenuEnabled(False)
         self.plot.hideButtons()
         self.plot.setMouseEnabled(x=False, y=False)
-        self.plot.showGrid(x=False, y=True, alpha=0.15)
+        self.plot.showGrid(x=False, y=True, alpha=0.12)
         left = self.plot.getAxis("left")
         left.setWidth(_LEFT_AXIS_WIDTH)
         bottom = self.plot.getAxis("bottom")
         for axis in (left, bottom):
+            axis.setStyle(maxTickLevel=0)
             axis.setTextPen(SECONDARY_TEXT_COLOR)
             # Neither laps nor seconds are a quantity to rescale ("x0.001").
             axis.enableAutoSIPrefix(False)
@@ -473,10 +528,67 @@ class _Chart(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(1)
-        layout.addWidget(self._title)
+        self.caption = QHBoxLayout()
+        self.caption.setSpacing(6)
+        self.caption.addWidget(self._title, 1)
+        self._reading = QLabel(self)
+        self._reading.setStyleSheet(
+            f"color:{TEXT_COLOR}; font-size:10pt; font-weight:600; font-family:'{display_family()}';"
+        )
+        self._reading.setTextFormat(Qt.TextFormat.RichText)
+        self._reading.setWordWrap(True)
+        self._reading.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self._reading.hide()
+        self.caption.addWidget(self._reading, 1)
+        self.caption.addWidget(InfoButton(title, session_help(title)))
+        layout.addLayout(self.caption)
         layout.addWidget(self._view, 1)
         self.setMinimumHeight(_CHART_MIN_HEIGHT)
         self.hide()
+
+    def record(self, values: np.ndarray, wheel: str = "") -> None:
+        """Keep the displayed series, including its label and unit, for the CSV."""
+        name = f"{self.title} {wheel}" if wheel else self.title
+        key = f"{name} [{self.unit}]" if self.unit else name
+        self.columns[key] = values
+        if wheel:
+            self._wheel_keys[wheel] = key
+
+    def read_lap(self, row: int) -> None:
+        """Read a lap from the original, unclipped plot series, including missing points."""
+        if row < 0 or row >= len(self.numbers) or not self.columns:
+            if self._guide is not None:
+                self.plot.removeItem(self._guide)
+                self._guide = None
+            self._reading.clear()
+            self._reading.hide()
+            return
+        number = self.numbers[row]
+        if self._guide is None:
+            self._guide = pg.InfiniteLine(angle=90, pen=_dashed_pen(CURSOR_COLOR), movable=False)
+            self._guide.setZValue(1)
+            self.plot.addItem(self._guide, ignoreBounds=True)
+        self._guide.setValue(number)
+        if self._wheel_keys:
+            pieces = []
+            for wheel, key in self._wheel_keys.items():
+                value = _number(self.columns[key][row])
+                text = f"{value:.2f}" if value is not None else EMDASH
+                pieces.append(swatch_html(_WHEEL_COLORS[wheel], f"{wheel}\u00a0{text}"))
+            reading = " &nbsp; ".join(pieces)
+        else:
+            value = _number(next(iter(self.columns.values()))[row])
+            if value is None:
+                reading = EMDASH
+            elif self.unit == "%":
+                reading = f"{value:.2f} %"
+            else:
+                reading = _fmt_time(value)
+        self._reading.setText(f"<b style='color:{CURSOR_COLOR}'>L{number}</b> &nbsp; {reading}")
+        self._reading.show()
+
+    def export_table(self) -> pd.DataFrame:
+        return pd.DataFrame({tr("Lap"): self.numbers, **self.columns}, copy=False)
 
     def label_lap_axis(self, shown: bool) -> None:
         """Name the lap axis under this chart, or leave only its numbers."""
@@ -539,6 +651,31 @@ class StintTab(QWidget):
         self._wheel_legend.setStyleSheet(f"color:{TEXT_COLOR}; padding:0 2px;")
         self._wheel_legend.hide()
 
+        self._reader = QWidget(self)
+        controls = QHBoxLayout(self._reader)
+        controls.setContentsMargins(0, 0, 0, 0)
+        self._lap_picker = QComboBox(self._reader)
+        self._lap_picker.setAccessibleName(tr("Read lap"))
+        self._lap_picker.setMaxVisibleItems(16)
+        self._lap_picker.currentIndexChanged.connect(self._read_lap)
+        controls.addWidget(QLabel(tr("Read lap")))
+        controls.addWidget(self._lap_picker)
+        reader_help = tr(
+            "Choose a lap to compare its time with the fastest eligible lap. The previous "
+            "lap is shown only when both laps are consecutive in the same session. "
+            "A negative gap means faster."
+        )
+        controls.addWidget(
+            InfoButton(tr("Read lap"), session_help(tr("Read lap")) + "\n\n" + reader_help)
+        )
+        self._times_ms: dict[int, int] = {}
+        self._gaps = QLabel(self._reader)
+        self._gaps.setTextFormat(Qt.TextFormat.RichText)
+        self._gaps.setWordWrap(True)
+        self._gaps.setStyleSheet(f"color:{SECONDARY_TEXT_COLOR}; padding-left:6px;")
+        controls.addWidget(self._gaps, 1)
+        self._reader.hide()
+
         # The charts, top to bottom. Separate plots in one column: a chart
         # with nothing to draw is hidden and the others take its room.
         page = QWidget(self)
@@ -567,16 +704,20 @@ class StintTab(QWidget):
         self._p_times = self._c_times.plot
         self._p_fuel = self._c_fuel.plot
         self._p_fuel_used = self._c_fuel_used.plot
-        self._p_tyre = self._c_tyre.plot
-        self._p_susp = self._c_susp.plot
-        self._p_friction = self._c_friction.plot
-        self._p_grip = self._c_grip.plot
-        self._p_damper = self._c_damper.plot
 
         page_layout = QVBoxLayout(page)
         page_layout.setContentsMargins(0, 0, 4, 0)
         page_layout.setSpacing(8)
+        self._chart_laps: Sequence[LapTelemetry] = ()
         for chart in self._all_charts():
+            add_table_exports(
+                chart.caption,
+                f"{chart.title} ({chart.unit})" if chart.unit else chart.title,
+                chart._view,
+                chart.export_table,
+                lambda: self._chart_laps,
+                legend=self._wheel_legend if chart in self._per_wheel_charts() else None,
+            )
             page_layout.addWidget(chart, 1)
         page_layout.addStretch(0)
 
@@ -598,7 +739,10 @@ class StintTab(QWidget):
         layout.setSpacing(6)
         layout.addWidget(self._tiles)
         layout.addWidget(self._summary)
-        layout.addWidget(self._wheel_legend)
+        tools = QHBoxLayout()
+        tools.addWidget(self._reader, 1)
+        tools.addWidget(self._wheel_legend)
+        layout.addLayout(tools)
         layout.addWidget(self._scroll, 1)
 
         # Wiring
@@ -657,15 +801,63 @@ class StintTab(QWidget):
         return [self._c_tyre, self._c_susp, self._c_friction, self._c_grip, self._c_damper]
 
     def _clear_plots(self) -> None:
+        self._times_ms.clear()
+        self._gaps.clear()
+        with QSignalBlocker(self._lap_picker):
+            self._lap_picker.clear()
         for plot, item in self._dyn_items:
             with contextlib.suppress(Exception):
                 plot.removeItem(item)
         self._dyn_items.clear()
         self._best_line = None
+        self._chart_laps = ()
         for chart in self._all_charts():
+            chart.read_lap(-1)
+            chart._wheel_keys.clear()
+            chart.numbers = ()
+            chart.columns.clear()
             chart.plot.getAxis("bottom").setTicks(None)
             chart.hide()
         self._wheel_legend.hide()
+        self._reader.hide()
+
+    def _read_lap(self, index: int) -> None:
+        """The first entry clears the guide. Every other entry indexes an actual row."""
+        for chart in self._all_charts():
+            chart.read_lap(index - 1)
+        self._gaps.setText(self._lap_gaps(index - 1))
+
+    def _lap_gaps(self, row: int) -> str:
+        """Signed differences from the recorded times, independent of plot clipping."""
+        times = self._times_ms
+        if row not in times:
+            return ""
+        numbers = self._c_times.numbers
+
+        def gap(other: int, label: str) -> str:
+            delta = times[row] - times[other]
+            colour = MAP_GAIN_COLOR if delta < 0 else "#ff8087" if delta > 0 else TEXT_COLOR
+            text = _fmt_gap(delta / 1000) if delta else "0.000"
+            return (
+                f"{html.escape(label)}&nbsp; "
+                f'<span style="font-family:{display_family()}; font-weight:600; color:{colour}">'
+                f"{text}&nbsp;s</span>"
+            )
+
+        best = min(times, key=times.__getitem__)
+        previous = row - 1 in times and _consecutive(
+            self._chart_laps[row - 1], self._chart_laps[row]
+        )
+        if previous and best == row - 1:
+            return gap(best, tr("vs L{n} (previous and best)").format(n=numbers[best]))
+        parts = [
+            html.escape(tr("Best lap"))
+            if best == row
+            else gap(best, tr("vs best L{n}").format(n=numbers[best]))
+        ]
+        if previous:
+            parts.append(gap(row - 1, tr("vs previous L{n}").format(n=numbers[row - 1])))
+        return " &nbsp; · &nbsp; ".join(parts)
 
     def _set_summary(self, text: str) -> None:
         """The line under the tiles; it takes no room when it has nothing to say."""
@@ -710,6 +902,8 @@ class StintTab(QWidget):
 
         x = np.asarray(numbers, dtype=float)
         self._clear_plots()
+        self._chart_laps = stint.laps
+        self._times_ms = _comparable_times(stint)
         labelled = len(x) <= _MAX_POINT_LABELS
         shown = {
             self._c_times: self._render_lap_times(
@@ -722,19 +916,19 @@ class StintTab(QWidget):
             ),
             self._c_fuel: self._render_fuel_left(df, x, labelled),
             self._c_fuel_used: self._render_fuel_used(df, x, labelled),
-            self._c_tyre: self._render_per_wheel(self._p_tyre, df, x, "tyre_temp_end_c_{c}"),
+            self._c_tyre: self._render_per_wheel(self._c_tyre, df, x, "tyre_temp_end_c_{c}"),
             # Peak vertical load per wheel: the closest thing to a
             # "suspension" indicator OutSim allows per lap.
-            self._c_susp: self._render_per_wheel(self._p_susp, df, x, "vert_load_max_n_{c}"),
+            self._c_susp: self._render_per_wheel(self._c_susp, df, x, "vert_load_max_n_{c}"),
             # 1.0 = the whole friction circle in use on that wheel.
             self._c_friction: self._render_per_wheel(
-                self._p_friction, df, x, "friction_use_p95_{c}", guide=1.0
+                self._c_friction, df, x, "friction_use_p95_{c}", guide=1.0
             ),
             # 100 = plenty of grip in hand, 0 = none; 70 is a healthy level.
-            self._c_grip: self._render_per_wheel(self._p_grip, df, x, "grip_idx_{c}", guide=70.0),
+            self._c_grip: self._render_per_wheel(self._c_grip, df, x, "grip_idx_{c}", guide=70.0),
             # High values flag harsh kerb usage / a rough surface.
             self._c_damper: self._render_per_wheel(
-                self._p_damper, df, x, "damper_speed_rms_mps_{c}"
+                self._c_damper, df, x, "damper_speed_rms_mps_{c}"
             ),
         }
         self._lay_out_charts([chart for chart, drawn in shown.items() if drawn], numbers)
@@ -746,6 +940,7 @@ class StintTab(QWidget):
         ticks = self._lap_ticks(numbers)
         lead = charts[0].plot
         for chart in charts:
+            chart.numbers = numbers
             chart.plot.getAxis("bottom").setTicks(ticks)
             chart.label_lap_axis(chart is charts[-1])
             # Linked to the first chart on show: the same lap is under the
@@ -753,9 +948,14 @@ class StintTab(QWidget):
             chart.plot.setXLink(None if chart.plot is lead else lead)
             chart.show()
         first, last = min(numbers) - 0.5, max(numbers) + 0.5
-        spare = max(_MIN_LAP_SLOTS - (last - first), 0.0) / 2.0
+        slots = 4 if len(numbers) == 1 else _MIN_LAP_SLOTS
+        spare = max(slots - (last - first), 0.0) / 2.0
         lead.setXRange(first - spare, last + spare, padding=0)
         self._wheel_legend.setVisible(any(c in charts for c in self._per_wheel_charts()))
+        with QSignalBlocker(self._lap_picker):
+            self._lap_picker.addItem(tr("All laps"))
+            self._lap_picker.addItems([f"L{number}" for number in numbers])
+        self._reader.show()
 
     @staticmethod
     def _lap_ticks(numbers: Sequence[int]) -> list[list[tuple[float, str]]]:
@@ -818,6 +1018,7 @@ class StintTab(QWidget):
         font = label.textItem.font()
         font.setPointSizeF(max(font.pointSizeF() * 0.9, 7.0))
         label.setFont(font)
+        label.setZValue(11)
         label.setPos(x, y)
         self._add(plot, label, in_bounds=False)
 
@@ -863,6 +1064,9 @@ class StintTab(QWidget):
             self._add(plot, self._best_line, in_bounds=False)
 
         stops = _flags(df, "pit_in_lap")
+        self._c_times.columns[f"{tr('Lap time')} [{rule.unit}]"] = y
+        self._c_times.columns[tr("Included in averages")] = in_stint
+        self._c_times.columns[tr("PIT")] = stops
         # A lap off the axis is an arrow just inside the edge it left by.
         inset = 0.08 * (high - low)
         at = np.clip(y, low + inset, high - inset)
@@ -920,6 +1124,7 @@ class StintTab(QWidget):
         plot = self._p_fuel
         rule = display_for("fuel_pct_end")
         y = rule.shown(stored)
+        self._c_fuel.record(y)
         curve = pg.PlotDataItem(
             x,
             y,
@@ -953,6 +1158,7 @@ class StintTab(QWidget):
         plot = self._p_fuel_used
         rule = display_for("fuel_pct_used")
         y = rule.shown(stored)
+        self._c_fuel_used.record(y)
         known = np.isfinite(y)  # a lap with a refuel has no consumption
         bars = pg.BarGraphItem(
             x=x[known],
@@ -979,7 +1185,7 @@ class StintTab(QWidget):
 
     def _render_per_wheel(
         self,
-        plot: pg.PlotItem,
+        chart: _Chart,
         df: pd.DataFrame,
         x: np.ndarray,
         column: str,
@@ -992,6 +1198,7 @@ class StintTab(QWidget):
         draws a dashed horizontal reference, which the axis keeps in
         view. Returns whether any wheel had something to draw.
         """
+        plot = chart.plot
         series: list[tuple[str, np.ndarray]] = []
         for corner in _UI_WHEEL_ORDER:
             name = column.format(c=corner)
@@ -999,9 +1206,11 @@ class StintTab(QWidget):
             if stored is None:
                 continue
             color = _WHEEL_COLORS[corner]
+            y = display_for(name).shown(stored)
+            chart.record(y, corner)
             curve = pg.PlotDataItem(
                 x,
-                display_for(name).shown(stored),
+                y,
                 pen=pg.mkPen(color, width=2),
                 symbol="o",
                 symbolSize=6,

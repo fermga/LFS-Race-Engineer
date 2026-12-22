@@ -23,7 +23,7 @@ pytest.importorskip("pyqtgraph")
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QMouseEvent
-from PySide6.QtWidgets import QGroupBox, QLabel, QScrollArea
+from PySide6.QtWidgets import QLabel, QSlider
 
 from lfs_telemetry.app.capture_runner import CaptureRunner
 from lfs_telemetry.lfs_paths import settings
@@ -33,6 +33,7 @@ from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.widgets import live_modules as lm
 from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
 from lfs_telemetry.studio.widgets.live_tab import _DESCRIPTIONS, _GROUPS, _MODULES, LiveTab
+from tests.studio import _fake_openvr
 from tests.studio._live_fixtures import dispose, real_snapshot, show
 
 _NO_FOCUS = Qt.WindowType.WindowDoesNotAcceptFocus
@@ -60,6 +61,164 @@ def make_tab(qapp):
         for tab in tabs:
             tab.shutdown()
         dispose(*tabs)
+
+
+def _pit_entry(*, limiter: bool = False) -> dict:
+    snap = real_snapshot(view_pit_limiter=limiter, view_speed_kmh=84.2, insim_connected=True)
+    next(row for row in snap["standings"] if row["view"])["in_pit"] = True
+    return snap
+
+
+def test_pit_layer_waits_for_the_observed_car_even_as_the_only_layer(make_tab):
+    tab = make_tab()
+    box = tab._checkboxes["pit_limiter"]
+    source = tab._source
+    box.setChecked(True)
+    win = tab._widgets["pit_limiter"]
+    assert source.has_viewers and not win.isVisible()
+    track = real_snapshot(view_pit_limiter=True)
+    track["standings"][0]["in_pit"] = True  # a rival in the pits
+    source.feed(track)
+    assert not win.isVisible()
+    source.feed(_pit_entry())
+    assert win.isVisible() and win._build_view()[4] == "+4.2"
+    win.move(80, 120)
+    saved = win.geometry()
+    source.feed(track)
+    assert not win.isVisible() and box.isChecked() and source.has_viewers
+    source.feed(_pit_entry(limiter=True))
+    assert win.isVisible() and win.geometry() == saved and win._build_view()[0]
+    source._lose_data()
+    assert not win.isVisible()
+    source.feed(_pit_entry())
+    assert win.isVisible()
+    for loss in ({"insim_connected": False}, {"capture_ended": True}, {"standings": []}):
+        source.feed({**_pit_entry(), **loss})
+        assert not win.isVisible()
+        source.feed(_pit_entry())
+        assert win.isVisible()
+    box.setChecked(False)
+    assert not win.isVisible() and not source.has_viewers
+    source.feed(_pit_entry())
+    assert not win.isVisible()
+
+
+def test_hidden_pit_layer_survives_flag_changes_and_restart_and_stops_on_shutdown(make_tab):
+    tab = make_tab()
+    tab._checkboxes["pit_limiter"].setChecked(True)
+    tab._fullscreen_compat.toggle()
+    win = tab._widgets["pit_limiter"]
+    assert not win.isVisible()
+    tab._source.feed(_pit_entry())
+    assert win.isVisible()
+    tab.shutdown()
+    assert not tab._source.has_viewers
+    tab._source.feed(_pit_entry())
+    assert not win.isVisible()
+    again = make_tab()
+    assert again._checkboxes["pit_limiter"].isChecked()
+    assert not again._widgets["pit_limiter"].isVisible()
+    again._source.feed(_pit_entry())
+    assert again._widgets["pit_limiter"].isVisible()
+
+
+def test_vr_mirror_hides_the_pit_layer_on_exit_and_uploads_again_on_reentry(make_tab, monkeypatch):
+    openvr = _fake_openvr.install(monkeypatch)
+    tab = make_tab()
+    tab._checkboxes["pit_limiter"].setChecked(True)
+    tab._vr_enable.setChecked(True)
+    mirror = tab._vr_mirror
+    mirror._tick()
+    assert not openvr.overlay.uploads
+    tab._source.feed(_pit_entry())
+    mirror._tick()
+    handle, _width, _height = openvr.overlay.uploads[-1]
+    tab._source.feed(real_snapshot())
+    mirror._tick()
+    assert openvr.overlay.hidden == [handle]
+    tab._source.feed(_pit_entry())
+    mirror._tick()
+    assert openvr.overlay.shown[-1] == handle
+    assert len(openvr.overlay.uploads) == 2
+
+
+def _flags(*, blue: bool = False, yellow: bool = False) -> dict:
+    return real_snapshot(insim_connected=True, traffic={"blue_flag": blue, "yellow_flag": yellow})
+
+
+def test_flags_wait_for_a_live_warning_and_stop_when_unchecked(make_tab):
+    tab = make_tab()
+    box = tab._checkboxes["flags"]
+    box.setChecked(True)
+    win, source = tab._widgets["flags"], tab._source
+    assert not win.isVisible() and source.has_viewers
+    both = _flags(blue=True, yellow=True)
+    source.feed(both)
+    assert win.isVisible() and win._build_view() == (True, True)
+    for clear in (_flags(), dict(both, insim_connected=False), dict(both, capture_ended=True)):
+        source.feed(clear)
+        assert not win.isVisible() and box.isChecked() and source.has_viewers
+        source.feed(both)
+        assert win.isVisible()
+    box.setChecked(False)
+    assert not win.isVisible() and not source.has_viewers
+    source.feed(both)
+    assert not win.isVisible()
+
+
+@pytest.mark.parametrize("disabled", ["flags", "pit_limiter"])
+def test_hidden_flag_and_pit_layers_keep_listening_independently(make_tab, disabled):
+    tab = make_tab()
+    layers = ("flags", "pit_limiter")
+    for mid in layers:
+        tab._checkboxes[mid].setChecked(True)
+    both = _pit_entry()
+    both["traffic"]["yellow_flag"] = True
+    tab._source.feed(both)
+    assert all(tab._widgets[mid].isVisible() for mid in layers)
+    tab._source.feed(_flags())
+    assert not any(tab._widgets[mid].isVisible() for mid in layers)
+    tab._checkboxes[disabled].setChecked(False)
+    assert tab._source.has_viewers
+    tab._source.feed(both)
+    assert all(tab._widgets[mid].isVisible() == (mid != disabled) for mid in layers)
+
+
+def test_vr_mirror_shows_flags_only_while_active_and_enabled(make_tab, monkeypatch):
+    overlay = _fake_openvr.install(monkeypatch).overlay
+    tab = make_tab()
+    box = tab._checkboxes["flags"]
+    box.setChecked(True)
+    tab._vr_enable.setChecked(True)
+    mirror = tab._vr_mirror
+    mirror._tick()
+    assert not overlay.uploads
+    tab._source.feed(_flags(blue=True))
+    mirror._tick()
+    handle, _width, _height = overlay.uploads[-1]
+    tab._source.feed(_flags())
+    mirror._tick()
+    assert overlay.hidden == [handle]
+    tab._source.feed(_flags(yellow=True))
+    mirror._tick()
+    assert overlay.shown[-1] == handle and len(overlay.uploads) == 2
+    box.setChecked(False)
+    mirror._tick()
+    assert overlay.hidden == [handle, handle]
+
+
+def test_blue_flag_resizes_from_the_visible_left_corner(make_tab):
+    tab = make_tab()
+    tab._checkboxes["flags"].setChecked(True)
+    tab._source.feed(_flags(blue=True))
+    win = tab._widgets["flags"]
+    assert win.isVisible() and (win.width(), win.height()) == (180, 84)
+    corner = QPoint(win.width() // 2 - 4, win.height() - 4)
+    to = QPoint(120, 110)
+    win.mousePressEvent(_mouse(QEvent.Type.MouseButtonPress, win, corner))
+    win.mouseMoveEvent(_mouse(QEvent.Type.MouseMove, win, to))
+    win.mouseReleaseEvent(_mouse(QEvent.Type.MouseButtonRelease, win, to))
+    assert (win.width(), win.height()) == (240, 110)
 
 
 def _mouse(
@@ -483,39 +642,76 @@ def test_modules_are_listed_in_three_groups():
     assert set(_DESCRIPTIONS) == set(listed), "a line on what each module shows"
 
 
-def test_every_row_has_its_box_its_description_and_its_controls(make_tab):
+def test_preview_is_separate_from_visibility_and_capture(make_tab, qapp):
     tab = make_tab()
+    tab.show()
+    qapp.processEvents()
     assert list(tab._checkboxes) == [mid for mid, _label, _factory in _MODULES]
     assert set(tab._opacity_spins) == set(tab._reset_buttons) == set(tab._checkboxes)
-    shown = {label.text(): label for label in tab.findChildren(QLabel)}
+    shown = {label.text() for label in tab.findChildren(QLabel)}
     for title, _members in _GROUPS:
-        assert tr(title) in shown, "the heading of the group"
-    for mid, (_mid, label, _factory) in zip(tab._checkboxes, _MODULES, strict=True):
-        assert tab._checkboxes[mid].text() == tr(label)
-        about = shown[tr(_DESCRIPTIONS[mid])]
-        assert about.toolTip() == about.text(), "cut to the room there is: whole in the tool tip"
+        assert tr(title) in shown
+    s = settings()
+    s.setValue("overlay/session_info/geometry_layout", "compact")
+    s.setValue("overlay/session_info/user_sized", True)
+    before = {key: s.value(key) for key in s.allKeys()}
+    for mid, label, _factory in _MODULES:
+        tab._buttons[mid].click()
+        qapp.processEvents()
+        assert tab._title.text() == tr(label)
+        assert tab._about.text() == tr(_DESCRIPTIONS[mid])
+        assert tab._checkboxes[mid].accessibleName() == tr("Show {layer}").format(layer=tr(label))
+        assert not tab._preview._image.isNull()
+        assert tab._legend.isVisible() == (mid == "grip")
+        for key, box in tab._specific.items():
+            assert box.isVisible() == (mid == key)
+        for key, reset in tab._reset_buttons.items():
+            assert reset.isVisible() == (mid == key)
+    tab._display_btn.click()
+    assert not tab._preview.isVisible()
+    assert tab._fullscreen_compat.isVisible() and tab._vr_enable.isVisible()
+    assert tab._vr_mirror is None
+    assert not any(tab._widgets.values())
+    assert not tab._source.has_viewers and not tab._source.is_running
+    assert {key: s.value(key) for key in s.allKeys()} == before
+
+
+def test_preview_tracks_settings_without_turning_on_a_layer(make_tab, qapp):
+    tab = make_tab()
+    tab.show()
+    tab._buttons["rpm"].click()
+    before = tab._preview._image
+    tab._rpm_redline.setValue(11000)
+    assert before != tab._preview._image
+    before = tab._preview._image
+    slider = tab._common["rpm"].findChild(QSlider)
+    slider.setValue(45)
+    assert tab._opacity_spins["rpm"].value() == 45
+    assert tab._preview._image != before
+    assert not any(tab._widgets.values())
+    tab._checkboxes["rpm"].click()
+    assert tab._widgets["rpm"].current_opacity_pct() == 45
+    tab._buttons["radar"].click()
+    assert tab._widgets["rpm"].isVisible()
+    assert tab._widgets["radar"] is None
+    tab._deselect_all_btn.click()
+    assert tab._selected == "radar" and not tab._source.has_viewers
 
 
 def test_the_page_never_needs_a_horizontal_scroll_bar(make_tab, qapp):
-    """The list was a box with a scroll bar under it, and its first line ran off the page."""
     tab = make_tab()
-    narrowest = tab.minimumSizeHint().width()
-    for width in (narrowest, 520, 1030):
-        tab.resize(width, 900)
-        tab.show()
-        qapp.processEvents()
-        scroll = tab.findChild(QScrollArea)
-        assert scroll.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
-        assert scroll.widget().width() <= scroll.viewport().width(), width
-        for mid, reset in tab._reset_buttons.items():
-            right = reset.mapTo(tab, QPoint(reset.width(), 0)).x()
-            assert right <= tab.width(), f"the row of {mid} is cut at {width} px"
-        assert tab._instructions.wordWrap()
-        assert tab._instructions.width() <= tab.width()
-    # The list is not what decides how narrow the page can be: the
-    # groups of settings under it need more (with any font).
-    widest_group = max(box.minimumSizeHint().width() for box in tab.findChildren(QGroupBox))
-    assert tab.findChild(QScrollArea).minimumWidth() <= widest_group
+    tab.show()
+    for width in (tab.minimumSizeHint().width(), 520, 1030):
+        tab.resize(width, 510)
+        for mid in ("delta", "radar", "grip", "session_info", ""):
+            tab._select_layer(mid)
+            qapp.processEvents()
+            for scroll in (tab._list_scroll, tab._details_scroll):
+                assert scroll.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+                assert scroll.widget().width() <= scroll.viewport().width(), (width, mid)
+            assert tab._instructions.wordWrap()
+            assert tab._instructions.width() <= tab.width()
+            assert tab._lock.isVisible() and tab._display_btn.isVisible()
 
 
 def test_the_page_points_at_the_capture_bar(make_tab):

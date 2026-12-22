@@ -17,20 +17,21 @@ import re
 import sys
 
 import numpy as np
+import pandas as pd
 import pytest
 
 pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QToolBar
+from PySide6.QtGui import QColor, QImage, QTextDocumentFragment
+from PySide6.QtWidgets import QScrollArea, QToolBar, QToolButton
 
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.theme import COMPARE_OUTLINE_COLOR, MUTED_COLOR, TEXT_COLOR, WHEEL_COLORS
-from lfs_telemetry.studio.widgets import help_dialog
+from lfs_telemetry.studio.widgets import _chart_export, help_dialog
 from lfs_telemetry.studio.widgets.dampers_tab import (
     DampersTab,
     histogram_table_html,
@@ -98,6 +99,10 @@ def _core(lap, corner: str, **options):
 def _cells(text: str) -> list[str]:
     """The cells of the table under a histogram, row by row."""
     return re.findall(r"<td[^>]*>([^<]*)</td>", text)
+
+
+def _comparison(tab: DampersTab) -> str:
+    return " ".join(QTextDocumentFragment.fromHtml(tab._comparison.text()).toPlainText().split())
 
 
 def _beyond_texts(tile) -> list[str]:
@@ -234,6 +239,21 @@ def test_what_is_beyond_the_range_has_a_bar_of_its_own(studio):
         assert [value for value, _text in ticks[1:-1]] == [-150, -100, -50, 0, 50, 100, 150]
 
 
+def test_overflow_labels_fit_beside_the_bars_in_a_shallow_plot(studio, qapp):
+    tab, bus, loader = studio
+    tab.resize(810, 570)
+    tab.show()
+    a = _lap("a.csv", dict.fromkeys(WHEELS, _speeds(2, 450)))
+    b = _lap("b.csv", dict.fromkeys(WHEELS, -_speeds(3, 1400)))
+    deliver_laps(bus, loader, [a, b])
+    qapp.processEvents()
+    tile = tab._tiles["FL"]
+    bounds = tile._plot.getViewBox().sceneBoundingRect().adjusted(-1, -1, 1, 1)
+    for label in tile._beyond_labels:
+        assert bounds.contains(label.sceneBoundingRect())
+        assert abs(label.pos().x()) < abs(tile._beyond.opts["x"][0])
+
+
 def test_the_regions_are_named_over_each_plot(studio, lap_a):
     tab, bus, loader = studio
 
@@ -308,10 +328,10 @@ def test_the_table_under_a_histogram_holds_the_core_numbers(studio, lap_a):
         headers = re.findall(r"<th[^>]*>([^<]*)</th>", text)
         assert headers == [
             tr("Mean ({unit})").format(unit="mm/s"),
-            tr("Low speed (%)"),
-            tr("High speed (%)"),
+            tr("Low speed") + " (%)",
+            tr("High speed") + " (%)",
         ]
-        assert "align='right'" in text, "digits aligned"
+        assert text.count("<td align='center'") == 6, "each value aligned with its header"
         assert "<i>" not in text and "<b>" not in text, "one font, the one of the rest"
         # The four quadrants printed are the whole histogram.
         shares = [float(_cells(text)[index]) for index in (3, 4, 7, 8)]
@@ -335,13 +355,14 @@ def test_standing_samples_are_reported_apart(studio, lap_a):
     core = damper_histogram(with_stop)
     assert core.zero_samples == 1500
     text = tile._summary.text()
-    assert text.endswith(
-        tr("Standing still: {pct:.1f} % of the samples (not in the histogram)").format(
-            pct=core.zero_pct
-        )
-    )
+    assert tr("Excluded at rest") in text and f"A {core.zero_pct:.1f} %" in text
+    assert "B " not in text
     # The stop adds no bar: same shape as the lap without it.
     np.testing.assert_allclose(tile._bars.opts["height"], own_percent(damper_histogram(moving)))
+
+    # A stop in B alone must still be identified and attributed to the right lap.
+    deliver_laps(bus, loader, [lap_a, lap])
+    assert f"A 0.0 % · B {core.zero_pct:.1f} %" in tile._summary.text()
 
 
 def test_a_lap_with_one_zero_sample_has_no_standing_line(studio, lap_a):
@@ -350,7 +371,7 @@ def test_a_lap_with_one_zero_sample_has_no_standing_line(studio, lap_a):
     deliver_laps(bus, loader, [lap_a])
 
     text = tab._tiles["FL"]._summary.text()
-    assert tr("Standing still: {pct:.1f} % of the samples (not in the histogram)")[:8] not in text
+    assert tr("Excluded at rest") not in text
     assert text.endswith("</table>")
 
 
@@ -386,6 +407,8 @@ def test_two_laps_of_different_length_are_compared_as_shares(studio, lap_a):
     text = tab._tiles["FL"]._summary.text()
     assert text == histogram_table_html(core, core)
     assert _cells(text).count("+0.0") == 4, "identical laps: no difference"
+    assert tr("No difference at this precision") in _comparison(tab)
+    assert all(wheel not in _comparison(tab) for wheel in WHEELS)
 
 
 def test_the_legend_says_which_lap_is_filled_and_which_is_the_outline(studio, lap_a):
@@ -396,7 +419,9 @@ def test_the_legend_says_which_lap_is_filled_and_which_is_the_outline(studio, la
 
     text = tab._legend.text()
     # By the names the Telemetry tab gives the laps.
-    assert "A: a" in text and "B: b_lap02" in text
+    assert f"{tr('Bars')} A: a" in text and f"{tr('Outline')} B: b_lap02" in text
+    assert f"A: a{tr(' (baseline)')}" in text
+    assert f"B: b_lap02{tr(' (compared)')}" in text
     assert text.index("A: a") < text.index("B: b_lap02")
     assert COMPARE_OUTLINE_COLOR in text, "the colour of the outline"
     assert (
@@ -432,8 +457,8 @@ def test_the_comparison_gives_a_b_and_b_minus_a(studio, lap_a):
     headers = re.findall(r"<th[^>]*>([^<]*)</th>", text)
     assert headers == [
         tr("Mean ({unit})").format(unit="mm/s"),
-        tr("High speed (%)"),
-        *("A", "B", "Δ", "A", "B", "Δ"),
+        tr("High speed") + " (%)",
+        *("A", "B", "B − A", "A", "B", f"B − A ({tr('pp')})"),
     ]
     assert b.bump_high_pct > a.bump_high_pct, "the faster dampers spend more time at high speed"
     # The scale is that of the taller of the two laps.
@@ -441,9 +466,96 @@ def test_the_comparison_gives_a_b_and_b_minus_a(studio, lap_a):
     assert _y_range(tab._tiles["RL"])[1] >= max(tops)
 
 
+def test_largest_high_speed_share_change_tracks_boundary_and_selection(studio):
+    tab, bus, loader = studio
+    low = np.array([0.010, -0.010, 0.010, 0.010])
+    a = _lap("a.csv", {**dict.fromkeys(WHEELS, low), "RR": np.array([0.04, 0.04, 0.01, 0.01])})
+    b = _lap("b.csv", {**dict.fromkeys(WHEELS, low), "FL": np.array([-0.08, 0.01, 0.01, 0.01])})
+
+    deliver_laps(bus, loader, [a, b])
+    assert not tab._comparison.isHidden()
+    text = _comparison(tab)
+    assert tr("Largest high-speed share difference") in text and "B − A" in text
+    assert f"RR {tr('Bump')} −50.0 {tr('pp')}" in text and "FL" not in text
+    assert WHEEL_COLORS["RR"] in tab._comparison.text()
+
+    tab._lo_spin.setValue(50)
+    assert f"FL {tr('Rebound')} +25.0 {tr('pp')}" in _comparison(tab)
+    assert "RR" not in _comparison(tab)
+    bus.laps_selected.emit([b.source_path, a.source_path])
+    assert f"FL {tr('Rebound')} −25.0 {tr('pp')}" in _comparison(tab)
+
+    bus.laps_selected.emit([a.source_path])
+    assert tab._comparison.isHidden() and not tab._comparison.text()
+    deliver_laps(bus, loader, [a, b])
+    bus.laps_selected.emit([])
+    assert tab._comparison.isHidden() and not tab._comparison.text()
+
+
+def test_high_speed_summary_keeps_tied_wheels_and_signed_sides(studio):
+    tab, bus, loader = studio
+    high = np.array([0.040, 0.040, 0.010, 0.010])
+    low = np.full(4, 0.010)
+    a = _lap("a.csv", {"FL": low, "FR": low, "RL": -high, "RR": low})
+    b = _lap("b.csv", {"FL": high, "FR": high, "RL": low, "RR": low})
+    deliver_laps(bus, loader, [a, b])
+    text = _comparison(tab)
+    assert f"FL FR {tr('Bump')} +50.0 {tr('pp')}" in text
+    assert f"RL {tr('Rebound')} −50.0 {tr('pp')}" in text
+    assert "RR" not in text
+
+
+def test_high_speed_comparison_never_treats_an_absent_wheel_as_zero(studio):
+    tab, bus, loader = studio
+    a = _lap("a.csv", {"FL": np.full(4, 0.05), "RR": np.full(4, 0.01)})
+    b = _lap("b.csv", {"FL": np.zeros(4), "RR": np.array([0.05, 0.01, 0.01, 0.01])})
+    deliver_laps(bus, loader, [a, b])
+    assert f"RR {tr('Bump')} +25.0 {tr('pp')}" in _comparison(tab)
+    assert "FL" not in _comparison(tab)
+    assert (
+        tr("{name} — missing damper data for: {wheels}").format(name="b.csv", wheels="FL, FR, RL")
+        in tab._caption.text()
+    )
+
+    other = _lap("other.csv", {"FR": np.full(4, 0.05)})
+    bus.laps_selected.emit([a.source_path, other.source_path])
+    assert tab._comparison.isHidden() and not tab._comparison.text()
+    loader.lap_loaded.emit(other.source_path, other)
+    assert _comparison(tab) == tr("No wheel has data in both laps")
+
+
 # ---------------------------------------------------------------------------
 # The boundary, and laps without data
 # ---------------------------------------------------------------------------
+
+
+def test_extra_laps_explained_and_wheels_readable_with_both_docks(studio, lap_a, qapp):
+    tab, bus, loader = studio
+    tab.resize(895, 588)  # 1280 × 720 with the capture dock
+    tab.show()
+    b = _lap("b.csv", dict.fromkeys(WHEELS, _speeds(2)))
+    c = _lap("c.csv", dict.fromkeys(WHEELS, _speeds(3)))
+    deliver_laps(bus, loader, [lap_a, b, c])
+    qapp.processEvents()
+    assert tab._caption.text() == tr("Showing the first two selected laps")
+    assert tab._export_laps() == [lap_a, b]
+    for corner, name in zip(
+        WHEELS, ("Front left", "Front right", "Rear left", "Rear right"), strict=True
+    ):
+        tile = tab._tiles[corner]
+        assert corner in tile._heading.text() and tr(name) in tile._heading.text()
+        assert tile._heading.width() >= tile._heading.sizeHint().width()
+        assert tile._summary.height() >= tile._summary.heightForWidth(tile._summary.width())
+
+    scroll = tab.findChild(QScrollArea)
+    for width, stacked in ((895, False), (574, True), (895, False)):
+        tab.resize(width, 588)
+        qapp.processEvents()
+        assert scroll.verticalScrollBar().isVisible() == stacked
+        assert not scroll.horizontalScrollBar().isVisible()
+        assert (tab._tiles["FL"].x() == tab._tiles["FR"].x()) == stacked
+        assert tab._tiles["RL"].y() > tab._tiles["FL"].y()
+        assert tab._tiles["RR"]._plot.getViewBox().height() >= 45
 
 
 def test_changing_the_boundary_moves_lines_shades_and_shares(studio, lap_a):
@@ -508,6 +620,80 @@ def test_a_new_selection_does_not_keep_the_previous_histograms(studio, lap_a):
 
     bus.laps_selected.emit([])
     assert tab._caption.text() == tr("No lap loaded.")
+
+
+# ---------------------------------------------------------------------------
+# Exports
+# ---------------------------------------------------------------------------
+
+
+def test_export_four_wheels_as_drawn_with_both_laps(studio, qapp, tmp_path, monkeypatch):
+    tab, bus, loader = studio
+    tab.resize(574, 850)
+    tab.show()
+    lap_a = _lap("base.csv", {wheel: _speeds(i, 70) for i, wheel in enumerate(WHEELS)})
+    lap_b = _lap("other.csv", {wheel: -_speeds(i, 48) for i, wheel in enumerate(WHEELS)})
+    deliver_laps(bus, loader, [lap_a, lap_b])
+    tab._lo_spin.setValue(50)
+    qapp.processEvents()
+
+    def destination(graph, title, extension):
+        assert title == tr("Damper velocity (4 wheels)")
+        assert all(graph.isAncestorOf(tile) for tile in tab._tiles.values())
+        assert not graph.findChildren(QToolButton)
+        return tmp_path / f"histograms.{extension.lower()}"
+
+    def reject_recomputation(*_args):
+        pytest.fail("Export must use the series already displayed")
+
+    monkeypatch.setattr(_chart_export, "destination", destination)
+    monkeypatch.setattr(tab, "_histogram", reject_recomputation)
+    buttons = {button.text(): button for button in tab.findChildren(QToolButton)}
+    for extension in ("PNG", "CSV"):
+        assert buttons[extension].isVisible()
+        buttons[extension].click()
+
+    image = QImage(str(tmp_path / "histograms.png"))
+    grid = tab._tiles["FL"].parentWidget()
+    assert not image.isNull()
+    assert image.height() >= grid.height() + tab._legend.height()
+    path = tmp_path / "histograms.csv"
+    notes = path.read_text(encoding="utf-8")
+    assert "base" in notes and "other" in notes
+    frame = pd.read_csv(path, comment="#")
+    assert frame.shape == (82, 10)
+    assert "mm/s" in frame.columns[0] and "mm/s" in frame.columns[1]
+    assert frame.iloc[0, 0] == "<−200" and frame.iloc[-1, 0] == ">200"
+    assert (frame.iloc[:, 1] == 50).all()
+    for corner, tile in tab._tiles.items():
+        np.testing.assert_allclose(frame.iloc[1:-1, 0].astype(float), tile._bars.opts["x"])
+        for letter in ("A", "B"):
+            column = frame[f"{letter} · {corner} · {tr('% of samples')}"]
+            beyond = tile._beyond if letter == "A" else tile._compare_beyond
+            bars = (
+                tile._bars.opts["height"]
+                if letter == "A"
+                else tile._compare_curve.getOriginalDataset()[1][:-1]
+            )
+            np.testing.assert_allclose(column.iloc[1:-1], bars, atol=1e-12)
+            np.testing.assert_allclose(column.iloc[[0, -1]], beyond.opts["height"])
+            assert column.sum() == pytest.approx(100)
+
+
+def test_export_excludes_missing_wheels_and_stale_laps(studio, lap_a):
+    tab, bus, loader = studio
+    assert tab._export_table().empty
+    partial = _lap("partial.csv", {"FL": _speeds(10)})
+    deliver_laps(bus, loader, [partial, lap_a])
+    assert list(tab._export_table().columns[2:]) == [
+        f"A · FL · {tr('% of samples')}",
+        f"B · FL · {tr('% of samples')}",
+    ]
+    bus.laps_selected.emit([partial.source_path])
+    assert tab._export_table().shape == (82, 3)
+    assert tab._export_laps() == [partial]
+    bus.laps_selected.emit([lap_a.source_path, partial.source_path])
+    assert tab._export_table().empty and tab._export_laps() == []
 
 
 # ---------------------------------------------------------------------------

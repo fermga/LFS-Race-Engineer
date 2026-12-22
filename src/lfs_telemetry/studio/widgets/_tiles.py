@@ -18,6 +18,7 @@ from PySide6.QtGui import QResizeEvent
 from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
+    QHBoxLayout,
     QLabel,
     QLayout,
     QSizePolicy,
@@ -25,13 +26,24 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..theme import GRID_COLOR, KPI_LEVEL_COLORS, SECONDARY_TEXT_COLOR, TEXT_COLOR, TILE_COLOR
+from ..i18n import tr
+from ..theme import (
+    GRID_COLOR,
+    KPI_LEVEL_COLORS,
+    MAP_GAIN_COLOR,
+    SECONDARY_TEXT_COLOR,
+    TEXT_COLOR,
+    TILE_COLOR,
+)
 from ._format import EMDASH
+from ._info_button import InfoButton
+from ._session_help import session_help
+from ._type import display_family
 
 # A tile is never narrower than this (the longest value, "+0.800 s/vuelta",
 # fits, and four tiles fit across the tab of a window with its three panels
 # open) nor wider than that (three tiles do not stretch across a monitor).
-_TILE_MIN_WIDTH = 150
+_TILE_MIN_WIDTH = 144
 _TILE_MAX_WIDTH = 250
 _SPACING = 6
 
@@ -39,19 +51,28 @@ _SPACING = 6
 class KpiTile(QFrame):
     """One figure: a small caption, a large value and an optional note."""
 
-    def __init__(self, title: str, parent: QWidget | None = None) -> None:
+    def __init__(self, title: str, parent: QWidget | None = None, *, help_text: str = "") -> None:
         super().__init__(parent)
         self.setObjectName("kpiTile")
         self.setStyleSheet(
             f"#kpiTile {{ background: {TILE_COLOR}; border: 1px solid {GRID_COLOR};"
-            " border-radius: 4px; }"
+            " border-radius: 6px; }"
         )
         self._title = QLabel(title, self)
-        self._title.setStyleSheet(f"color: {SECONDARY_TEXT_COLOR}; font-size: 8pt;")
+        self._title.setStyleSheet("color: #bbcbd9; font-size: 9pt; font-weight: 500;")
         self._value = QLabel(EMDASH, self)
+        face = self._value.font()
+        face.setFamily(display_family())
+        self._value.setFont(face)
+        self._context = QLabel("", self)
+        self._context.setStyleSheet("color: #bbcbd9; font-size: 8.5pt;")
+        self._context.hide()
         self._note = QLabel("", self)
-        self._note.setStyleSheet(f"color: {SECONDARY_TEXT_COLOR}; font-size: 8pt;")
-        for label in (self._title, self._value, self._note):
+        self._note.setStyleSheet(f"color: {SECONDARY_TEXT_COLOR}; font-size: 8.5pt;")
+        self._change = QLabel("", self)
+        self._change.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self._change.hide()
+        for label in (self._title, self._value, self._context, self._note, self._change):
             label.setTextFormat(Qt.TextFormat.PlainText)
             # The row decides the width of a tile; a text that does not fit
             # is cut, it does not push the other tiles out of the window.
@@ -59,27 +80,78 @@ class KpiTile(QFrame):
         self._set_level(None)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(8, 4, 8, 5)
+        layout.setContentsMargins(8, 5, 8, 6)
         layout.setSpacing(0)
-        layout.addWidget(self._title)
-        layout.addWidget(self._value)
-        layout.addWidget(self._note)
+        heading = QHBoxLayout()
+        heading.setSpacing(2)
+        heading.addWidget(self._title, 1)
+        if help_text:
+            heading.addWidget(
+                InfoButton(title, lambda: self._explanation(help_text), self._readout)
+            )
+        layout.addLayout(heading)
+        main = QHBoxLayout()
+        main.setSpacing(3)
+        main.addWidget(self._value, 1)
+        main.addWidget(self._context)
+        layout.addLayout(main)
+        details = QHBoxLayout()
+        details.setSpacing(3)
+        details.addWidget(self._note, 1)
+        details.addWidget(self._change)
+        layout.addLayout(details)
 
     def _set_level(self, level: str | None) -> None:
         colour = KPI_LEVEL_COLORS.get(level or "", TEXT_COLOR)
-        self._value.setStyleSheet(f"color: {colour}; font-size: 13pt; font-weight: 600;")
+        self._value.setStyleSheet(f"color: {colour}; font-size: 14pt; font-weight: 600;")
 
-    def set_value(self, text: str, note: str = "", level: str | None = None) -> None:
+    def set_value(
+        self,
+        text: str,
+        note: str = "",
+        level: str | None = None,
+        *,
+        change: str = "",
+        timed: bool = False,
+        context: str = "",
+    ) -> None:
         """Show ``text`` (an em dash when empty), ``note`` under it, in the colour of ``level``.
 
         ``level``: ``None`` (neutral), ``"good"``, ``"warn"`` or ``"bad"``.
         """
         self._value.setText(text or EMDASH)
+        self._context.setText(context)
+        self._context.setVisible(bool(context))
         self._note.setText(note)
+        self._change.setText(change)
+        self._change.setVisible(bool(change))
+        if change:
+            colour = "#bbd0e1"
+            if timed:
+                colour = MAP_GAIN_COLOR if change.startswith("−") else "#ff8087"
+            self._change.setStyleSheet(f"color: {colour}; font-weight: 600; font-size: 8.5pt;")
         self._set_level(level)
-        # What a narrow tile cuts can still be read.
-        whole = f"{self._title.text()}: {self.value_text()}"
-        self.setToolTip(f"{whole} ({self.note_text()})" if note else whole)
+        self.setAccessibleName(f"{self._title.text()}: {self._readout()}")
+
+    def _explanation(self, help_text: str) -> str:
+        if not self._change.text().startswith(("+", "−")):
+            return help_text
+        detail = (
+            tr(
+                "The difference from the reference is in percentage points. For example, 62% against 64% gives −2 pp."
+            )
+            if self._change.text().endswith(tr("pp"))
+            else tr("The signed difference is the selected lap minus the reference.")
+        )
+        return f"{help_text}\n\n{detail}"
+
+    def _readout(self) -> str:
+        return "  ·  ".join(
+            filter(
+                None,
+                (self.value_text(), self._context.text(), self.note_text(), self._change.text()),
+            )
+        )
 
     def value_text(self) -> str:
         return self._value.text()
@@ -104,11 +176,11 @@ class TileRow(QWidget):
         self._grid.setSizeConstraint(QLayout.SizeConstraint.SetNoConstraint)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
-    def add_tile(self, key: str, title: str) -> KpiTile:
+    def add_tile(self, key: str, title: str, help_text: str = "") -> KpiTile:
         """Add a tile after the ones there are; ``key`` finds it again."""
         if key in self._tiles:
             raise ValueError(f"there is a tile {key!r} already")
-        tile = KpiTile(title, self)
+        tile = KpiTile(title, self, help_text=help_text or session_help(title))
         self._tiles[key] = tile
         self._arrange()
         return tile
@@ -134,6 +206,11 @@ class TileRow(QWidget):
         shown = tuple(key for key, tile in self._tiles.items() if not tile.isHidden())
         width = max(self.width(), _TILE_MIN_WIDTH)
         columns = max(1, (width + _SPACING) // (_TILE_MIN_WIDTH + _SPACING))
+        columns = min(columns, max(1, len(shown)))
+        # Balance partial lines. Six figures in a narrow pane should form
+        # two rows of three instead of stranding the last one on its own.
+        if columns > 2 and len(shown) == columns + 1:
+            columns = (len(shown) + 1) // 2
         tile_width = min(_TILE_MAX_WIDTH, (width - (columns - 1) * _SPACING) // columns)
         wanted = (columns, tile_width, shown)
         if wanted == self._laid_out:
@@ -155,13 +232,26 @@ class TileRow(QWidget):
         # no hole on screen in between.
         self._grid.activate()
 
+    def sizeHint(self) -> QSize:
+        # A page that hasn't been displayed yet starts at 100 px wide.
+        # Its provisional column of tiles must not set the window height.
+        size = super().sizeHint()
+        if not self.isVisible():
+            size.setHeight(0)
+        return size
+
     def minimumSizeHint(self) -> QSize:
         # One tile wide: the row can always be made narrower, and wraps.
-        return QSize(_TILE_MIN_WIDTH, super().minimumSizeHint().height())
+        return QSize(_TILE_MIN_WIDTH, self.sizeHint().height())
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
         self._arrange()
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        # A parent can cache the zero height reported while hidden.
+        self.updateGeometry()
 
     def event(self, event: QEvent) -> bool:
         # A tile that was hidden or shown asks its parent for a new layout.

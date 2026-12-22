@@ -19,7 +19,7 @@ All windows share :class:`_LiveModuleWindow`, which provides:
 * a place of its own on the screen the first time it is shown
   (:mod:`._layout`); from then on the place the user gave it
 
-One look for the fifteen of them
+One look for all overlay modules
 --------------------------------
 Every module is designed at its default size and drawn at one scale,
 :meth:`_LiveModuleWindow._unit` (1 at the default size): fonts, paddings
@@ -63,14 +63,12 @@ from __future__ import annotations
 import contextlib
 import logging
 import math
-from functools import cache
 from typing import Any
 
 from PySide6.QtCore import QPoint, QRectF, QSettings, Qt
 from PySide6.QtGui import (
     QColor,
     QFont,
-    QFontDatabase,
     QFontMetricsF,
     QGuiApplication,
     QImage,
@@ -80,7 +78,6 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 
-from ....app_paths import data_dir
 from ....lfs_paths import settings as app_settings
 from ....lfs_paths import settings_bool, settings_float
 from ...i18n import tr
@@ -104,7 +101,9 @@ from .._format import (
     LEVEL_LOW,
     NO_VALUE,
 )
+from .._type import FONT_FAMILY, display_family
 from ..live_data_source import LiveDataSource
+from ._example import ExampleSource
 from ._layout import first_geometry
 
 # ---------------------------------------------------------------------------
@@ -133,8 +132,6 @@ EXPORT_CARD_OPACITY = 0.9
 #: Below this opacity of the card the texts are drawn with a dark edge.
 EDGED_TEXT_BELOW = 0.75
 
-#: Captions, units, timing rows and layout measurements.
-FONT_FAMILY = "Segoe UI"
 #: The type scale, in points at the default size of a module: captions
 #: (always upper case) and the marks of a scale; units and second values;
 #: the value of a window that shows one value.
@@ -149,21 +146,9 @@ PAD = 10.0
 CARD_RADIUS = 10.0
 
 
-@cache
-def _display_family() -> str:
-    """Register the bundled font once, after Qt has started, for this process only."""
-    handle = QFontDatabase.addApplicationFont(str(data_dir() / "fonts" / "Oxanium.ttf"))
-    if handle >= 0:
-        families = QFontDatabase.applicationFontFamilies(handle)
-        if families:
-            return families[0]
-    _LOG.warning("Could not load Oxanium. Using %s for overlay values.", FONT_FAMILY)
-    return FONT_FAMILY
-
-
 def display_font(font: QFont, text: str, width: float) -> QFont:
     """Fit the main readout to its existing box, keeping the point size and baseline layout."""
-    family = _display_family()
+    family = display_family()
     if family == FONT_FAMILY:
         return font
     chosen = QFont(font)
@@ -231,6 +216,7 @@ class _LiveModuleWindow(QWidget):
     ) -> None:
         super().__init__()
         self._source = source
+        self._example = isinstance(source, ExampleSource)
         self._snap: dict[str, Any] = source.snapshot
         self._stale = source.is_stale
         # (no data, view) as on screen; ``None`` until the first paint
@@ -245,6 +231,7 @@ class _LiveModuleWindow(QWidget):
         self.paint_count = 0
         self._drag_offset: QPoint | None = None
         self._resizing = False
+        self._resize_width_factor = 1.0
         self._size_at_press = (0, 0)
         self._default_size = size
         # Opacity of the card (the texts stay solid), and whether the
@@ -268,8 +255,9 @@ class _LiveModuleWindow(QWidget):
         self.setWindowTitle(title)
 
         # Restore previously-saved geometry + opacity (per module id).
-        self._opacity = self._load_opacity(self._opacity)
-        self._restore_geometry()
+        if not self._example:
+            self._opacity = self._load_opacity(self._opacity)
+            self._restore_geometry()
 
         source.snapshot_changed.connect(self._on_snapshot)
 
@@ -396,14 +384,17 @@ class _LiveModuleWindow(QWidget):
     # ----- Drag + resize ----------------------------------------------
 
     def _in_resize_zone(self, pos: QPoint) -> bool:
-        return (
-            pos.x() >= self.width() - RESIZE_GRIP_PX and pos.y() >= self.height() - RESIZE_GRIP_PX
+        card = self._card_rect()
+        return card.contains(pos) and (
+            pos.x() >= card.right() - RESIZE_GRIP_PX and pos.y() >= card.bottom() - RESIZE_GRIP_PX
         )
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
             if self._in_resize_zone(event.position().toPoint()):
                 self._resizing = True
+                # The visible card may occupy just the left half (a single flag).
+                self._resize_width_factor = self.width() / max(1.0, self._card_rect().right())
                 self._size_at_press = (self.width(), self.height())
             else:
                 self._drag_offset = (
@@ -417,7 +408,7 @@ class _LiveModuleWindow(QWidget):
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
         if self._resizing and event.buttons() & Qt.MouseButton.LeftButton:
             local = event.position().toPoint()
-            new_w = max(self.minimumWidth(), local.x())
+            new_w = max(self.minimumWidth(), round(local.x() * self._resize_width_factor))
             new_h = max(self.minimumHeight(), local.y())
             self.resize(new_w, new_h)
             event.accept()
@@ -636,15 +627,22 @@ class _LiveModuleWindow(QWidget):
         """Fill of a bar track, a dial face or a light that is off."""
         return self._surface(OVERLAY_INSET)
 
+    def _card_rect(self) -> QRectF:
+        """The visible backing and the lower-right corner used for resizing."""
+        return QRectF(self.rect())
+
     def _paint_card(self, p: QPainter) -> None:
+        card = self._card_rect()
+        if card.isEmpty():
+            return
         radius = max(5.0, min(24.0, self._px(CARD_RADIUS)))
         p.setPen(QPen(OVERLAY_BORDER, 1))
         p.setBrush(self._surface(OVERLAY_CARD))
-        p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
+        p.drawRoundedRect(card.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
         if self._locked:
             return  # nothing to grab: no resize grip
         p.setPen(QPen(OVERLAY_BORDER, 1))
-        x0 = self.width() - 4
+        x0 = round(card.right()) - 4
         y0 = self.height() - 4
         for d in (3, 6, 9):
             p.drawLine(x0 - d, y0, x0, y0 - d)
@@ -735,17 +733,19 @@ class _LiveModuleWindow(QWidget):
         unit_w = unit_metrics.horizontalAdvance(unit) if unit else 0.0
         left = area.center().x() - (box_w + gap + unit_w) / 2.0
         line = QRectF(left, area.top(), box_w, area.height())
+        digits = display_font(font, sample, box_w)
         self._draw_text(
             p,
             line,
             _CENTRE if absent else _RIGHT_MIDDLE,
             text,
-            display_font(font, sample, box_w),
+            digits,
             OVERLAY_ABSENT if absent else colour,
         )
         if unit:
-            # On the baseline of the value.
-            baseline = area.center().y() + (metrics.ascent() - metrics.descent()) / 2.0
+            # Use the actual digit face. Its baseline differs from the interface font's.
+            actual = QFontMetricsF(digits)
+            baseline = area.center().y() + (actual.ascent() - actual.descent()) / 2.0
             unit_rect = QRectF(
                 left + box_w + gap,
                 baseline - unit_metrics.ascent(),
@@ -791,9 +791,16 @@ class _LiveModuleWindow(QWidget):
         """The picture of a window that shows one value under its caption."""
         self._draw_caption(p, caption, note, note_colour)
         top = self._caption_rect().bottom()
-        area = QRectF(0.0, top, self.width(), self.height() - top - self._px(5.0))
+        area = QRectF(0.0, top, self.width(), self.height() - top - self._px(9.0))
         self._draw_value(
-            p, area, value, unit=unit, template=template, colour=colour, base_pt=VALUE_PT
+            p,
+            area,
+            value,
+            unit=unit,
+            template=template,
+            colour=colour,
+            base_pt=VALUE_PT + 5.0,
+            unit_pt=NOTE_PT + 2.0,
         )
 
     # ----- A value over a bar ---------------------------------------------
@@ -883,7 +890,7 @@ class _LiveModuleWindow(QWidget):
         img.setDevicePixelRatio(dpr)
         img.fill(0)  # fully transparent background
         # The opacity the user chose for the desktop does not apply there.
-        self._exporting = True
+        self._exporting = not self._example
         try:
             self.render(img)
         finally:

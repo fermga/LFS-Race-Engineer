@@ -27,6 +27,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QStandardItem, QStandardItemModel
 
 from ...telemetry import ChannelInfo, channels_by_group
+from ...telemetry.display import display_for
 from ..i18n import channel_group, channel_text, current_language, tr
 
 # Display order of the groups in the channel tree.
@@ -143,7 +144,7 @@ class ChannelTreeModel(QStandardItemModel):
                 # selected lap actually has; ``set_available_columns``
                 # flips the right ones on.
                 name.setFlags(Qt.ItemFlag.NoItemFlags)
-                units = QStandardItem(info.units)
+                units = QStandardItem(display_for(info.column, info.units).unit)
                 units.setEditable(False)
                 units.setData(
                     info.tooltip_html(translate=tr, language=lang), Qt.ItemDataRole.ToolTipRole

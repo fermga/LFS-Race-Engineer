@@ -60,34 +60,51 @@ of the capture settings, on show whatever tab is open (see
 
 | Dock (object name) | Widget | Side |
 | --- | --- | --- |
-| `CapturesDock` | `widgets/captures_dock.py` | left |
-| `TrackMapDock` | `widgets/track_map_dock.py` | left, under the captures |
-| `TrackElevationDock` | `widgets/track_elevation_dock.py` | left, tabbed with the map |
-| `ChannelsDock` | `widgets/channels_dock.py` | right, on screen only while the Workbook tab is (`MainWindow._sync_channels_dock`) |
+| `CapturesDock` | `widgets/captures_dock.py`, `widgets/lap_drawer.py` | left flyout or pinned dock, one shared selector and indexer |
+| `TrackMapDock` | `widgets/track_map_dock.py` | right |
+| `TrackElevationDock` | `widgets/track_elevation_dock.py` | right, tabbed with the map |
+| `ChannelsDock` | `widgets/channels_dock.py` | left, on screen only while the Telemetry channels tab is (`MainWindow._sync_channels_dock`) |
 | `CaptureLogDock` | `widgets/capture_bar.py` (`CaptureLogPanel`) | bottom, hidden until asked for in the View menu |
 
 `widgets/race_dashboard_dock.py` (`RaceDashboardDock`) groups live
 overlay data in one panel. It is tested separately and is not part
 of the main window.
 
-The centre is `widgets.center_tabs.CenterTabs`, a `QTabWidget` with, in
-order:
+The centre is `widgets.center_tabs.CenterTabs`. A single `QTabWidget`
+keeps all pages alive in the order below. Only its first nine tabs appear
+under Analysis. The capture bar shows Analysis, Overlay, Observer and
+Telemetry channels in that order. The internal indices stay unchanged.
+Returning to Analysis restores the last topic. Captures and File share a
+single folder chooser and Ctrl+O action.
+
+Analysis graphs use `widgets/_chart_export.py` and the chart export
+helpers in `export.py`. Images and tables use the displayed selection
+when the button is pressed. The display face in `widgets/_type.py`
+is shared by the headline figures and the overlay.
 
 | Tab | Widget |
 | --- | --- |
-| Summary, Tyres, Handling balance, Brakes, Suspension, Engine | `widgets/question_page.py` (`QuestionPage`), one per `PageSpec` of `widgets/question_pages.py` |
+| Summary, Brakes, Engine, Handling balance, Tyres, Suspension | `widgets/question_page.py` (`QuestionPage`), one per `PageSpec` of `widgets/question_pages.py` |
 | Dampers | `widgets/dampers_tab.py` (`DampersTab`) |
 | Sectors | `widgets/sectors_tab.py` (`SectorsTab`) |
 | Stint | `widgets/stint_tab.py` (`StintTab`) |
-| Workbook | `widgets/workbook_tab.py` (`WorkbookTab`) |
+| Telemetry channels | `widgets/workbook_tab.py` (`WorkbookTab`) |
 | Overlay | `widgets/live_tab.py` (`LiveTab`) |
 | Observer | `widgets/observer_tab.py` (`ObserverTab`) |
 
-A question page answers one question about the laps: a row of figures
-(`widgets/_tiles.py`, worked out by `telemetry.lap_kpis`), the delta to
-the reference lap once, and graphs with a line on how to read each. What
-a page shows is data (`PageSpec`: tiles and sections); the laps of all
-the pages are kept by one `models/lap_set.py` (`LapSet`). The four wheels
+The analysis bar groups timing, driving and chassis topics. `CenterTabs`
+synchronizes lap and corner choices across the six `QuestionPage` instances.
+The five detail pages use `widgets/_corner_metrics.py` for the selected
+corner, sharing geometry and braking windows with `telemetry.corner_report`.
+Each chart group indexes the page's existing sections. Filtering keeps
+the plot objects, zoom and export handlers alive.
+
+Each of these pages starts with the reference lap and the lap, axis
+and zoom controls. Below them are a row of figures (`widgets/_tiles.py`,
+computed by `telemetry.lap_kpis`), the delta to the reference lap and
+graphs with a line on how to read each. A `PageSpec` defines the tab
+title, tiles and sections. The pages share a single `LapSet`
+(`models/lap_set.py`). The four wheels
 of a quantity are a `charts/wheel_grid.py` (`WheelGridChart`). The
 corners of the track (`telemetry.corners`) are shaded on every graph of
 a page, and the Summary page lists them in `widgets/corner_table.py`
@@ -107,7 +124,7 @@ Markdown files in `lfs_telemetry/data/docs`) and
 worker thread behind a progress dialog).
 
 `MainWindow.closeEvent` is the one place that shuts things down, in
-order: ask about unsaved workbook changes, save the layout, stop a
+order: ask about unsaved view changes, save the layout, stop a
 running capture and the link to LFS, then `shutdown()` on the captures
 dock, the lap loader, the two track docks, the live tab and the
 observer, and close every overlay window. A widget that starts a timer
@@ -133,9 +150,9 @@ The panels do not know each other. They share three objects, made by
 | `laps_selected(list)` | captures dock | the paths of the selected laps |
 | `laps_compared(list)` | the bus itself, after every `laps_selected` and when the fixed reference changes | the laps to draw against each other: the selection with the reference lap first, selected or not |
 | `reference_lap_changed(object)` | captures dock, through `SignalBus.set_reference_lap` | the lap the user fixed as reference for the car and track of the selection (`None`: none) |
-| `channels_requested(list)` | workbook tab | show these channels in the channels dock (a card became active) |
+| `channels_requested(list)` | Telemetry channels | show these channels in the channels dock (a chart became active) |
 | `channels_changed(list)` | channels dock | the user changed the channel selection |
-| `available_columns_changed(list)` | workbook tab | the columns of the first loaded lap |
+| `available_columns_changed(list)` | Telemetry channels | the numeric columns of the first loaded lap |
 | `x_axis_changed(str)` | whoever calls `SignalBus.set_x_axis_kind` | the x-axis is now `"distance"` or `"time"` |
 | `cursor_moved(float)`, `cursor_left()` | charts, track map replay | where the cursor is, in metres or seconds |
 | `status_message(str, int)` | anyone | text for the status bar |
@@ -146,9 +163,9 @@ Two rules keep this sane:
   position or seconds since the start of the file depending on it. A
   widget asks `SignalBus.x_axis_kind()` when it needs it instead of
   keeping a copy.
-- **Showing is not changing.** `channels_requested` makes the channels
-  dock mirror a card and emit nothing; only a tick by the user comes
-  back as `channels_changed`. Loading a lap never edits a card.
+- **Showing is not changing.** On `channels_requested`, the channels
+  dock mirrors the active chart without emitting a signal. A user edit
+  emits `channels_changed`. Loading a lap never edits a chart.
 
 ### From a click to a chart
 
@@ -156,7 +173,7 @@ Two rules keep this sane:
 captures dock: selection settles (100 ms)
   └─ laps_selected(paths)
        ├─ the bus: laps_compared(the reference lap, then the selection)
-       ├─ workbook tab, question pages, map (laps_compared);
+       ├─ Telemetry channels, analysis pages, map (laps_compared);
        │  dampers, sectors, stint, elevation (laps_selected):
        │    LapLoader.request(path) for each lap they do not have
        └─ LapLoader, on a worker thread:
@@ -170,23 +187,33 @@ A lap that arrives is complete: nothing a slot reads from it (the
 enriched table, `lap.axis`, `lap.facts`) computes on the GUI thread.
 Every widget that waits for laps must also listen to `lap_failed`.
 
-## 4. The Workbook tab
+## 4. The Telemetry channels tab
 
-`workbooks.py` is the data model, with no Qt in it: a `Workbook` has
-`Worksheet`s, a worksheet has `Component`s (type, title, channels,
-options). It also holds the built-in templates
-(`workbooks.builtin_template_names`) and the file format: one JSON file
-per saved workbook in `user_dirs.workbooks_dir()`, validated on load
-(`workbooks.WorkbookError` carries a message for the user).
+`workbooks.py` keeps the existing JSON format and class names. A view
+maps to a `Workbook`, a tab to a `Worksheet` and a chart to a `Component`
+with a type, title, channels and options. Each saved view has one JSON
+file in `user_dirs.workbooks_dir()`. The loader validates it and reports
+problems through `workbooks.WorkbookError`. Laps are stored separately.
 
-`widgets/workbook_tab.py` draws a workbook: one page per worksheet, one
-card per component. A card of type `graph` is a
-`charts.MultiChannelChart`, `bar` a group of bars per channel and `xy` a
-`charts.XYScatterPanel`. Types the model knows but nothing draws yet
-(`histogram`, `gauge`, `trackmap`, `report`) show a placeholder and keep
-their type when edited. The tab also owns the lap legend
-(`charts.LapLegend`), the zoom link between the graphs of a page and the
-PNG and CSV export of the active card.
+The selector in `widgets/workbook_tab.py` offers Standard view (Pedals,
+Contact, Loads, Steering, Forces and Drivetrain), Blank view (one empty
+graph), then saved views. The built-in keys `Default` and `Blank` stay
+independent of the translated labels. Save writes every tab and chart.
+Channel presets in the dock store a selection for a single chart.
+
+A `graph` uses `charts.MultiChannelChart`, a `bar` groups bars by channel
+and `xy` uses `charts.XYScatterPanel`. Types with no renderer yet
+(`histogram`, `gauge`, `trackmap`, `report`) keep their type when edited
+and display a placeholder. `WorkbookTab` also owns the lap legend
+(`charts.LapLegend`), linked zoom, and PNG and CSV export.
+
+`widgets/channels_dock.py` filters the picker without rebuilding the
+selection. The `attach_channels` method binds it to the active chart
+and adds `widgets/_channel_readout.py` to the dock. The readout uses
+the same nearest-sample lookup and display units as Analysis. Selecting
+a comparison column never changes the reference or loaded laps. Solo
+mode is temporary. Exporting the whole tab restores the other charts
+for rendering and keeps the same chart instances.
 
 `charts/multi_chart.py`:
 
@@ -244,15 +271,15 @@ the capture settings.
 `widgets.live_data_source.LiveDataSource` reads `live.json` and
 broadcasts each snapshot. There is one per runner
 (`widgets.live_data_source.shared_live_source`), shared by the overlay
-modules and the race dashboard, and it only polls while a view is on
-screen (`add_viewer` / `remove_viewer`). A file that stops changing for
+modules and the race dashboard. It polls while there is a registered
+viewer (`add_viewer` / `remove_viewer`). A file that stops changing for
 a second and a half is dropped: the views get an empty snapshot.
 
 The overlay modules are in `widgets/live_modules/`: `_base.py` (the
 frameless, always-on-top, click-through-when-locked window every module
 derives from, with the one card, type scale and "no data" state they
 all share), `_layout.py` (where a module appears the first time it is
-shown), `radar.py`, `diagnostics.py` (flags, pit limiter, G-meter),
+shown), `radar.py`, `track_traffic.py`, `diagnostics.py` (flags, pit limiter, G-meter),
 `delta_bar.py`, `session.py`, `tyre_risk.py`, `gaps.py`, `inputs.py`
 (gear, revs) and `simple.py` (speed, fuel). A module is written in two
 halves: one turns the snapshot into the values it shows, the other
@@ -262,6 +289,23 @@ and helpers of the base window and the `OVERLAY_*` colours of
 `theme.py`, each of which has one meaning in every module.
 `widgets/live_tab.py` lists them (`_MODULES`), and keeps what is ticked
 and every setting in the application settings under `overlay/…`.
+The layer picker separates visibility from selection. Selecting a name
+renders an isolated frame from `widgets/live_modules/_example.py` with the same
+painters as the desktop. `widgets/_overlay_preview.py` displays the result
+and the grip legend. The example never joins the shared reader or the VR
+mirror. Only the visibility checkbox enables a live layer. The pit limiter
+and flags share one subscription while either layer is enabled. The pit
+window appears when InSim places the observed car in the pit lane. The
+limiter switch controls the lamps independently. The flags window shows
+only active flags and disappears when both clear. Lost or stale data
+hide both windows on the desktop and in the VR mirror.
+
+Track traffic uses `standings[].node` and world coordinates to estimate
+distances along the bundled track path. A lagging car or one outside
+the path has a null node. Older snapshots omit the field. Missing
+reference data produces an unavailable or partial data message.
+The highlighted row stays between the two closest cars on each side.
+Lap count and race position never determine the row order.
 
 The keys of the snapshot are a contract between the capture
 (`lfs_telemetry.telemetry.live_publisher.build_snapshot`) and these
@@ -285,11 +329,10 @@ watches. Three pieces, none of which knows Qt but the tab:
   in front of the observed one and to the car behind changed over its
   last lap (`GapWatch`, read each time it crosses the line);
 - `lfs_telemetry.app.observer_server` (`ObserverServer`) is a
-  standard-library HTTP server in a thread of its own. It gives out the page and three JSON
-  documents it is handed (`set_state`, `set_track`, `set_strings`),
-  answers `GET` and `HEAD` only, reads nothing of a request but its
-  path and serves no file. It listens on 127.0.0.1, and on the local
-  network only when asked to;
+  standard-library HTTP server in a thread of its own. It serves the page,
+  the bundled Oxanium font and three JSON documents (`set_state`,
+  `set_track`, `set_strings`). It accepts only `GET` and `HEAD` on fixed
+  paths. The default binding is 127.0.0.1. LAN access requires opting in.
 - `lfs_telemetry.app.observer_page` is the page, one HTML string with
   no outside resource. It asks for `state.json` four times a second and draws it; every
   name of a driver is escaped before it becomes HTML.
@@ -297,7 +340,15 @@ watches. Three pieces, none of which knows Qt but the tab:
 `widgets/observer_tab.py` owns the server: it starts and stops it as its
 two boxes say, feeds it from the shared live reader (of which it is a
 viewer while it serves, whatever tab is on screen) and shows the
-address. The texts of the page are `tr()` texts of the tab
+address. It distinguishes a reachable page from fresh timing data and
+displays the observed driver's summary only while the data are live.
+The session tiles compare the last lap with the driver's best and
+that time with the fastest lap. The browser uses the existing capture
+estimate (`fuel_margin_laps`) only while the observed driver is on the
+lead lap of a fixed-lap race. A stale snapshot, an explicit InSim
+disconnect or the end of capture clears the estimate. Older snapshots
+can omit the connection flags.
+The texts of the page are `tr()` texts of the tab
 (`page_strings`), so the page speaks the language of the application. A
 key the page reads from the snapshot has a line in `READERS` of the
 contract test, under `observer`.
@@ -338,16 +389,19 @@ must not allocate Qt objects on them.
   (track tables, pictures, the manual) from `lfs_telemetry.app_paths`.
 - What is remembered: window geometry and dock layout
   (`main_window._LAYOUT_VERSION` invalidates an old layout), the last
-  workspace, the selected laps, the workbook, worksheet, x-axis and zoom
-  link of the Workbook tab, card heights, channel presets, the language,
+  workspace, the selected laps, the active view and tab, the x-axis,
+  linked zoom, chart heights, channel presets, the language,
   the capture settings (`capture/…`), and the overlay modules with their
   place, size, opacity and settings.
 - Optional map layers come from copies in the profile returned by
-  `user_dirs.data_dir()`. Put `<TRACK>.pth` and terrain meshes in `smx`
-  and `<TRACK>_<CAR>.knw` in `knw`. Studio never searches the game
-  installation for those files.
-- Saved workbooks are files; the track-picture calibration is
-  `track_overlays.json` in the data folder.
+  `user_dirs.data_dir()`. Put `<TRACK>.pth` and terrain meshes in `smx`.
+  The map draws selected recordings and an optional geometric estimate
+  from `widgets/racing_line_loader.py`. This path ignores
+  stored driving lines and uses only the road geometry in the track table.
+  The colour legend sits outside the view box. Studio never searches
+  the game installation for files.
+- The data folder holds saved views in `workbooks` and track-picture
+  calibration in `track_overlays.json`.
 
 ## 8. Texts and languages
 
@@ -387,15 +441,15 @@ text on screen with `i18n.tr(...)`, never with a literal.
   `laps_selected` (or to `laps_compared` if it compares laps with the
   reference one), `lap_loaded` and `lap_failed`, and is added in
   `widgets/center_tabs.py`.
-- **A question page**: a `PageSpec` in `widgets/question_pages.py`,
-  added to `PAGES`; its figures are functions of `telemetry.lap_kpis`.
+- **An analysis page** uses a `PageSpec` in `widgets/question_pages.py`.
+  Add it to `PAGES` and use functions from `telemetry.lap_kpis` for its figures.
 - **An overlay module**: a subclass of the base window in
   `widgets/live_modules/`, exported from its `__init__.py` and listed in
   `_MODULES` of `widgets/live_tab.py`; if it reads a new snapshot key,
   the capture has to publish it.
-- **A workbook card type**: the type name is already in
-  `workbooks.COMPONENT_TYPES`; draw it in `widgets/workbook_tab.py` and
-  add it to the editor's list.
+- **A chart type in Telemetry channels** needs an entry in
+  `workbooks.COMPONENT_TYPES`, a renderer in `widgets/workbook_tab.py`
+  and a choice in the editor.
 - **A channel**: register it in `lfs_telemetry.telemetry.channels` with
   its English and Spanish texts. The channels dock, the help and the
   charts pick it up from there.

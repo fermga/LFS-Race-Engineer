@@ -43,7 +43,7 @@ import logging
 import re
 import unicodedata
 import uuid
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -434,179 +434,107 @@ def _xy(title: str, x: str, y: str, *, color_by: str = "lap") -> Component:
     )
 
 
-def _driver_inputs() -> Worksheet:
-    return Worksheet(
-        title=tr("Driver Inputs"),
-        components=[
-            _graph(tr("Throttle + Brake"), ["throttle", "brake"]),
-            _graph(
-                tr("Steering"),
-                ["input_steer"],
-                overlay=False,
-            ),
-            _graph(tr("Speed"), ["speed_ms"], overlay=False),
-            _graph(tr("Clutch"), ["clutch"], overlay=False),
-        ],
-    )
+def _wheel_channels(pattern: str) -> list[str]:
+    return [pattern.replace("*", wheel) for wheel in _WHEELS]
 
 
-def _tyres() -> Worksheet:
-    return Worksheet(
-        title=tr("Tyres"),
-        components=[
-            _graph(
-                tr("Slip ratio (4 wheels)"),
-                [f"wheel_{c}_slip_ratio" for c in _WHEELS],
-            ),
-            _graph(
-                tr("Vertical load (4 wheels)"),
-                [f"wheel_{c}_vertical_load_n" for c in _WHEELS],
-            ),
-            _graph(
-                tr("Tyre temperature (4 wheels)"),
-                [f"wheel_{c}_air_temp_c" for c in _WHEELS],
-            ),
-            _bar(
-                tr("Tyre temp snapshot"),
-                [f"wheel_{c}_air_temp_c" for c in _WHEELS],
-                units="°C",
-            ),
-        ],
-    )
-
-
-def _suspension() -> Worksheet:
-    return Worksheet(
-        title=tr("Suspension"),
-        components=[
-            _graph(
-                tr("Suspension travel (4 wheels)"),
-                [f"wheel_{c}_susp_deflect_m" for c in _WHEELS],
-            ),
-            _graph(
-                tr("Damper velocity (4 wheels)"),
-                [f"wheel_{c}_susp_speed_mps" for c in _WHEELS],
-            ),
-            _graph(
-                tr("Camber to the road (4 wheels)"),
-                [f"wheel_{c}_lean_rel_road_rad" for c in _WHEELS],
-            ),
-        ],
-    )
-
-
-def _brakes() -> Worksheet:
-    return Worksheet(
-        title=tr("Brakes"),
-        components=[
-            _graph(tr("Brake pedal"), ["brake"], overlay=False),
-            # Both are per cent on a 0 to 100 axis: no need to normalise.
-            _graph(
-                tr("Brake bias (real) + Pedal"),
-                ["brake_bias_front_real", "brake"],
-            ),
-            # The flags of the derived channels, drawn as strips: where
-            # each wheel locked, lap by lap.
-            _graph(
-                tr("Wheel lock indicator (4 wheels)"),
-                [f"wheel_{c}_lockup" for c in _WHEELS],
-            ),
-        ],
-    )
-
-
-def _chassis() -> Worksheet:
-    return Worksheet(
-        title=tr("Chassis / Aero"),
-        components=[
-            _graph(
-                tr("Long. + Lat. acceleration"),
-                ["accel_long_mps2", "accel_lat_mps2"],
-            ),
-            _graph(
-                tr("Yaw rate vs Steer"),
-                ["yaw_rate_rads", "input_steer"],
-                normalize=True,
-            ),
-            _xy(tr("G-G diagram"), x="accel_lat_mps2", y="accel_long_mps2"),
-        ],
-    )
-
-
-def _engine() -> Worksheet:
-    return Worksheet(
-        title=tr("Engine"),
-        components=[
-            _graph(tr("RPM"), ["rpm"], overlay=False),
-            _graph(tr("Gear"), ["gear_lfs"], overlay=False),
-            _graph(tr("Throttle"), ["throttle"], overlay=False),
-        ],
-    )
-
-
-def _default_workbook_factories() -> dict[str, Callable[[], Workbook]]:
-    """Map of template-name → factory producing a fresh :class:`Workbook`.
-
-    Factories so each call returns a brand-new, mutable instance — never
-    a shared object the user could accidentally mutate.
-    """
-    return {
-        "Default": lambda: Workbook(
-            name=tr("Default"),
-            worksheets=[
-                _driver_inputs(),
-                _tyres(),
-                _suspension(),
-                _brakes(),
-                _chassis(),
-                _engine(),
+def _specialist_tabs() -> list[Worksheet]:
+    """Group signals for joint inspection. Routine comparisons live in Analysis."""
+    return [
+        Worksheet(
+            title=tr("Pedals"),
+            components=[
+                _graph(tr("Throttle + Brake"), ["throttle", "brake"]),
+                _graph(tr("Pedal rates"), ["throttle_rate_per_s", "brake_rate_per_s"]),
+                _graph(tr("Overlap and coasting"), ["overlap_brake_throttle", "coasting"]),
+                _graph(tr("Braking with steering input"), ["trail_brake_intensity"]),
             ],
         ),
-        "Driver Inputs": lambda: Workbook(
-            name=tr("Driver Inputs"),
-            worksheets=[_driver_inputs()],
+        Worksheet(
+            title=tr("Contact"),
+            components=[
+                _graph(tr("Longitudinal slip"), _wheel_channels("wheel_*_slip_ratio")),
+                _graph(tr("Slip angles"), _wheel_channels("wheel_*_tan_slip_angle")),
+                _graph(tr("Tyre power loss"), _wheel_channels("tyre_work_w_*")),
+                _bar(tr("Tyre air temperature"), _wheel_channels("wheel_*_air_temp_c"), units="°C"),
+            ],
         ),
-        "Tyres": lambda: Workbook(name=tr("Tyres"), worksheets=[_tyres()]),
-        "Suspension": lambda: Workbook(
-            name=tr("Suspension"),
-            worksheets=[_suspension()],
+        Worksheet(
+            title=tr("Loads"),
+            components=[
+                _graph(tr("Load transfer"), ["transfer_long_n_real", "transfer_lat_n_real"]),
+                _graph(
+                    tr("Load distribution"),
+                    ["load_front_frac", "load_left_frac", "load_diag_fl_rr_frac"],
+                ),
+                _graph(
+                    tr("Axle compression"),
+                    ["susp_compression_front_avg_m", "susp_compression_rear_avg_m"],
+                ),
+                _graph(tr("Compression difference"), ["rake_compression_m"]),
+            ],
         ),
-        "Brakes": lambda: Workbook(name=tr("Brakes"), worksheets=[_brakes()]),
-        "Chassis / Aero": lambda: Workbook(
-            name=tr("Chassis / Aero"),
-            worksheets=[_chassis()],
+        Worksheet(
+            title=tr("Steering"),
+            components=[
+                _graph(tr("Front wheel angles"), ["wheel_FL_steer_rad", "wheel_FR_steer_rad"]),
+                _graph(tr("Steering torque"), ["steer_torque_nm"]),
+                _graph(tr("Steering rate"), ["steer_rate_rads"]),
+                _graph(tr("Steering reversals"), ["steer_reversal_rate_hz"]),
+            ],
         ),
-        "Engine": lambda: Workbook(name=tr("Engine"), worksheets=[_engine()]),
-    }
+        Worksheet(
+            title=tr("Forces"),
+            components=[
+                _graph(tr("Longitudinal forces"), _wheel_channels("wheel_*_tyre_long_force_n")),
+                _graph(tr("Lateral forces"), _wheel_channels("wheel_*_tyre_lat_force_n")),
+                _xy(tr("G-G diagram"), x="accel_lat_mps2", y="accel_long_mps2"),
+            ],
+        ),
+        Worksheet(
+            title=tr("Drivetrain"),
+            components=[
+                _graph(tr("RPM"), ["rpm"], overlay=False),
+                _graph(tr("Wheel rotation"), _wheel_channels("wheel_*_ang_vel_rads")),
+                _graph(tr("Indicated and ground speed"), ["speed_ms", "ground_speed_ms"]),
+                _graph(tr("Clutch"), ["clutch"], overlay=False),
+            ],
+        ),
+    ]
+
+
+def _builtin_titles() -> dict[str, str]:
+    return {"Default": tr("Standard view"), "Blank": tr("Blank view")}
 
 
 def builtin_template_names() -> list[str]:
-    """Names of the built-in templates, in menu order."""
-    return list(_default_workbook_factories().keys())
+    """Stable identifiers, independent of the language in which a view is shown."""
+    return list(_builtin_titles())
+
+
+def builtin_view_title(name: str) -> str:
+    """Visible name of a built-in view."""
+    return _builtin_titles()[name]
 
 
 def is_builtin_template_name(name: str) -> bool:
-    """True if a user workbook called ``name`` would pass for a template.
-
-    Compared without regard to case, and also after the adjustment a
-    file name goes through, so "default" and "Chassis _ Aero" count.
-    """
-    wanted = name.strip().casefold()
-    wanted_file = workbook_filename(name).casefold()
+    """Protect the built-in IDs and their visible names after filename cleanup."""
+    wanted = workbook_filename(name.strip()).casefold()
+    names = builtin_template_names()
     return any(
-        wanted == builtin.casefold() or wanted_file == workbook_filename(builtin).casefold()
-        for builtin in builtin_template_names()
+        wanted == workbook_filename(label).casefold()
+        for key in names
+        for label in (key, builtin_view_title(key))
     )
 
 
 def builtin_template(name: str) -> Workbook:
-    """Return a fresh copy of the built-in template called *name*."""
-    factories = _default_workbook_factories()
-    if name not in factories:
-        raise KeyError(
-            f"unknown built-in workbook template {name!r}; available: {builtin_template_names()}"
-        )
-    return factories[name]()
+    """Build fresh, editable copies. Only user views are saved to disk."""
+    title = builtin_view_title(name)
+    if name == "Blank":
+        empty = Worksheet(title=tr("My charts"), components=[_graph(tr("Graph 1"), [])])
+        return Workbook(name=title, worksheets=[empty])
+    return Workbook(name=title, worksheets=_specialist_tabs())
 
 
 def default_workbook() -> Workbook:
@@ -624,6 +552,7 @@ __all__ = [
     "Worksheet",
     "builtin_template",
     "builtin_template_names",
+    "builtin_view_title",
     "default_workbook",
     "delete_user_workbook",
     "is_builtin_template_name",

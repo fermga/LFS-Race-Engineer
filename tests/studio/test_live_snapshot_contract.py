@@ -9,8 +9,8 @@ The tests check it three ways:
 
 * against the code: each view is fed a snapshot that records the keys
   read from it, and must read exactly its keys of the table;
-* against real data: every key of the table is in the snapshot a real
-  capture published (and in the ``live.json`` itself, where present);
+* against real data: the two connection flags and raw track node
+  postdate the reference capture;
 * against the producer: every key of the table is in what
   ``build_snapshot`` builds today.
 
@@ -69,19 +69,16 @@ READERS: dict[str, tuple[str, ...]] = {
     "view_brake": (OBSERVER,),
     "view_fuel_pct": ("fuel_pct", DASHBOARD, OBSERVER),
     "fuel_laps_remaining": ("fuel_laps", DASHBOARD, OBSERVER),
-    "fuel_margin_laps": ("fuel_laps", DASHBOARD),
+    "fuel_margin_laps": ("fuel_laps", DASHBOARD, OBSERVER),
     "view_accel_lat_ms2": ("gmeter",),
     "view_accel_lon_ms2": ("gmeter",),
     "view_pit_limiter": ("pit_limiter",),
     "tyres": ("grip",),
     "tyres[].corner": ("grip",),
-    "tyres[].temp_c": ("grip",),
     "tyres[].slip_frac": ("grip",),
     "tyres[].slip_ratio": ("grip",),
     "tyres[].load_n": ("grip",),
     "tyres[].tan_slip": ("grip",),
-    "tyres[].fx_n": ("grip",),
-    "tyres[].fy_n": ("grip",),
     "tyres[].touching": ("grip",),
     "tyres[].slip_frac_peak": ("grip",),
     "tyres[].slip_excess": ("grip",),
@@ -101,10 +98,12 @@ READERS: dict[str, tuple[str, ...]] = {
     "lap_averages_ms.clean": (DASHBOARD,),
     "lap_averages_ms.total": (DASHBOARD,),
     # --- session ------------------------------------------------------------
-    "track": (DASHBOARD, OBSERVER),
+    "track": ("track_traffic", DASHBOARD, OBSERVER),
     "weather": (DASHBOARD,),
-    "session_mode": ("session_info", DASHBOARD, OBSERVER),
-    "race_laps_total": (OBSERVER,),
+    "session_mode": ("session_info", "track_traffic", DASHBOARD, OBSERVER),
+    "race_laps_total": ("session_info", OBSERVER),
+    "capture_ended": ("fuel_laps", "track_traffic", DASHBOARD, OBSERVER),
+    "insim_connected": ("fuel_laps", "track_traffic", DASHBOARD, OBSERVER),
     "num_sectors": (OBSERVER,),
     "armed": (DASHBOARD,),
     "samples": (DASHBOARD,),
@@ -131,28 +130,36 @@ READERS: dict[str, tuple[str, ...]] = {
     "traffic.yellow_flag": ("flags",),
     # --- classification -----------------------------------------------------
     # (the pit limiter reads the observed car's own row: is it in the pit lane?)
-    "standings": ("session_info", "pit_limiter", DASHBOARD, OBSERVER),
-    "standings[].pos": ("session_info", DASHBOARD, OBSERVER),
-    "standings[].name": ("session_info", DASHBOARD, OBSERVER),
+    "standings": ("session_info", "pit_limiter", "fuel_laps", "track_traffic", DASHBOARD, OBSERVER),
+    "standings[].pos": ("session_info", "track_traffic", DASHBOARD, OBSERVER),
+    "standings[].name": ("session_info", "track_traffic", DASHBOARD, OBSERVER),
     "standings[].lap": ("session_info", DASHBOARD, OBSERVER),
     "standings[].last_lap_ms": ("session_info", DASHBOARD, OBSERVER),
     "standings[].best_lap_ms": ("session_info", DASHBOARD, OBSERVER),
-    "standings[].view": ("session_info", "pit_limiter", DASHBOARD, OBSERVER),
+    "standings[].view": (
+        "session_info",
+        "pit_limiter",
+        "fuel_laps",
+        "track_traffic",
+        DASHBOARD,
+        OBSERVER,
+    ),
     "standings[].gap_to_leader_s": ("session_info", OBSERVER),
     "standings[].gap_to_leader_ms": ("session_info", OBSERVER),
     "standings[].interval_s": ("session_info", OBSERVER),
     "standings[].interval_ms": ("session_info", OBSERVER),
-    "standings[].laps_down": ("session_info", OBSERVER),
-    "standings[].in_pit": ("session_info", "pit_limiter", OBSERVER),
+    "standings[].laps_down": ("session_info", "fuel_laps", DASHBOARD, OBSERVER),
+    "standings[].in_pit": ("session_info", "pit_limiter", "track_traffic", OBSERVER),
     "standings[].pit_stops": ("session_info", OBSERVER),
     # (for the page of the observer: which car is which from one snapshot to
     # the next, where it is on the track, the flag it is shown, the finish)
-    "standings[].plid": (OBSERVER,),
-    "standings[].x": (OBSERVER,),
-    "standings[].y": (OBSERVER,),
+    "standings[].plid": ("track_traffic", OBSERVER),
+    "standings[].node": ("track_traffic",),
+    "standings[].x": ("track_traffic", OBSERVER),
+    "standings[].y": ("track_traffic", OBSERVER),
     "standings[].blue_flag": (OBSERVER,),
     "standings[].yellow_flag": (OBSERVER,),
-    "standings[].finished": (OBSERVER,),
+    "standings[].finished": ("fuel_laps", DASHBOARD, OBSERVER),
     # (the sectors of the car's last lap, and which of them are a best)
     "standings[].sectors_ms": (OBSERVER,),
     "standings[].sector_marks": (OBSERVER,),
@@ -169,13 +176,15 @@ READERS: dict[str, tuple[str, ...]] = {
 #: Published today, read by nobody. Shrink it as the producer is pruned.
 UNREAD: frozenset[str] = frozenset(
     {
-        "capture_ended",  # the last snapshot of a capture; the views go by the file going stale
-        "insim_connected",  # for a "connection to LFS lost" notice: no view shows one yet
+        # Kept in the snapshot for compatibility with earlier readers.
+        "tyres[].temp_c",
+        "tyres[].fx_n",
+        "tyres[].fy_n",
     }
 )
 
 #: Published today, but not yet by the capture that left the real snapshot.
-NEWER: frozenset[str] = frozenset({"capture_ended", "insim_connected"})
+NEWER: frozenset[str] = frozenset({"capture_ended", "insim_connected", "standings[].node"})
 
 #: In the real snapshot, and no longer published: nobody read them (RED-08).
 RETIRED: frozenset[str] = frozenset(
@@ -235,7 +244,10 @@ def _variants() -> list[dict]:
     for row in qualifying["standings"]:
         row.update(gap_to_leader_s=None, interval_s=None, gap_to_leader_ms=300, interval_ms=100)
 
-    close = real_snapshot(view_pit_limiter=True)  # a car inside the radar range
+    close = real_snapshot(view_pit_limiter=True, race_laps_total=10, fuel_margin_laps=-0.2)
+    close["track"] = "BL1"
+    for i, row in enumerate(close["standings"]):
+        row.update(node=364 + i, x=None, y=None)
     close["cars"][0].update(x=2.0, y=0.5, d=2.06)
     close["traffic"]["ahead_plid"] = close["cars"][0]["plid"]
 
@@ -318,8 +330,8 @@ def test_every_window_class_is_offered_by_the_live_tab(qapp):
 
 def test_every_key_read_is_in_the_real_snapshot():
     published = key_paths(real_snapshot())
-    assert set(READERS) <= published
-    assert published - set(READERS) == (UNREAD - NEWER) | RETIRED
+    assert set(READERS) - published == NEWER
+    assert published - set(READERS) == UNREAD | RETIRED
 
 
 def test_fixture_is_the_real_live_json():
@@ -327,7 +339,7 @@ def test_fixture_is_the_real_live_json():
     if on_disk is None:
         pytest.skip("the real capture is not on this machine")
     assert real_snapshot() == on_disk
-    assert set(READERS) <= key_paths(on_disk)
+    assert set(READERS) - key_paths(on_disk) == NEWER
 
 
 # ---------------------------------------------------------------------------

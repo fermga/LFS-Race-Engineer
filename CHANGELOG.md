@@ -9,27 +9,73 @@ Found and measured in the first sessions against a running LFS (0.8D).
 
 ### Added
 
-- **Pages that answer a question.** The first six tabs of Studio each
-  ask what a driver asks of his laps and answer it with them. *Summary*
-  (where do I gain and lose time, and why?) lists the lap corner by
-  corner against the reference lap: speed in, lowest and out, where the
-  brake went on and the throttle was floored again, seconds past the
-  limit, and the time each corner cost or gave, in a column that adds up
-  to the difference between the two laps; a click on a corner shows it
-  on the graphs and on the map. Then *Tyres*
-  (are the tyres working inside their grip?), *Handling balance* (does
-  the car understeer or oversteer, and where?), *Brakes* (do I brake
-  late, hard and without locking?), *Suspension* (does it work inside
-  its travel?) and *Engine* (do I use the engine and the gearbox well?).
+- **Lap selection.** Click the upper-left lap selector or
+  press Ctrl+L to search. The list opens over the workspace and leaves
+  the track map on the right. Pin the list for repeated comparisons.
+  Select one recording by clicking its row. Use the
+  checkboxes to build a stint, or filter and select the visible
+  files. Sorting keeps the first choice as the reference.
+- **Analysis.** Choose a chart directly, keep the same lap across topics
+  and read values at the cursor. The figures include signed changes
+  from the reference. Corner bars compare gains and losses. Selecting
+  a corner focuses the traces and track map together.
+  The nine tabs are grouped by timing, driving and chassis. The Spanish
+  interface calls the Stint tab Tanda.
+- **Corner comparisons.** Follow a corner from braking to exit across
+  five topics. Read pedal timing, wheel events, slip, suspension travel
+  and exit speed against the same reference. Chart filters keep related
+  traces together. The G-G view covers the whole lap.
+- **Session comparisons.** Highlight the largest change in high-speed
+  damper motion, the biggest sector loss of a selected lap and the gap
+  to the fastest eligible lap of a stint.
+- **Stint, sectors and dampers.** Read a single lap across all stint
+  charts. Sector sums are distinguished from recorded lap times.
+  Damper panels identify each wheel and display the change from A to B.
+
+- **Observer.** Copy browser addresses and check page availability
+  separately from live timing. The driver summary, flags and standings
+  share the overlay palette. The page loads Oxanium from the app.
+  The tab compares the driver's last lap with their personal best and
+  their personal best with the session record. The browser shows the
+  driver's own lap and gap to the leader or the fastest qualifying or
+  practice lap. In a fixed-lap race, drivers on the lead lap can see
+  the estimated fuel surplus or shortfall at the finish. The estimate
+  disappears when timing stops.
+
+- **Telemetry channels.** Standard view groups the existing channels
+  into six tabs for pedals, tyre contact, loads, steering, forces and
+  drivetrain. Blank view starts with one empty graph. Save all tabs and
+  charts as a named view and reuse it with other laps. Previously saved
+  views still open. Channel presets apply to one chart at a time.
+  Search by name, CSV identifier, group or unit, filter by availability
+  and selection, and compare cursor readings with the reference lap.
+  Isolate one chart without changing the saved layout. Add graphs, bars
+  and XY plots from one menu. Bars can show lap means or cursor values.
+- **Workspace navigation.** Analysis, Overlay and Observer come first.
+  A quieter **Telemetry channels** button sits at the end of the row.
+  Analysis returns to the last topic.
+  Headline figures use the bundled Oxanium font. Tables keep the interface
+  font with aligned digits.
+- **Lap folder.** Open a folder from Captures and see its current path
+  next to the button. Changing folders clears the old search filter.
+- **Graph exports.** Save PNG images and CSV data from analysis graphs,
+  including the comparison strip, damper histograms, sectors and stint
+  charts. The Telemetry channels export buttons stay visible in tight spaces.
+- **On-demand help.** Click an information button beside a figure or
+  graph. Corner by corner compares both braking and full throttle points
+  with the reference lap in metres earlier or later along the track.
+- **Lap analysis.** Summary compares each corner with the reference lap.
+  It shows entry, minimum and exit speed, braking and full throttle points,
+  time past the limit and the time gained or lost. Click a corner to see
+  it on the graphs and the map. Further pages cover Tyres, Handling
+  balance, Brakes, Suspension and Engine.
   A page opens with a row of figures of the lap (top speed, share of the
   lap at full throttle, seconds with a wheel locked, spinning or
   sliding by axle, balance in the corners, travel used…), each with the
-  figure of the reference lap under it; then the delta to the reference
-  lap, once; then the graphs, each with one line on how to read it. The
+  figure of the reference lap under it. The delta and graphs follow. The
   four wheels of a quantity are four graphs placed like the wheels of
   the car, on one scale, and the corners of the track are shaded and
-  numbered on every graph. The tab where the charts are arranged by hand
-  is still there, after them, as *Workbook* (it was *Telemetry*).
+  numbered on every graph. Arrange custom charts in *Telemetry channels*.
 - **A page for whoever watches: the Observer tab.** Studio can serve
   the session as a web page for somebody who follows it beside the
   driver, on a phone, a tablet or another computer of the same network.
@@ -85,7 +131,9 @@ Found and measured in the first sessions against a running LFS (0.8D).
   legend of the colours; the other selected laps are thin lines under
   it. Corner numbers start at the finish line. Short bars mark the
   finish and the sectors. The *Layers* menu remembers which marks,
-  numbers, track picture and reference line to show.
+  numbers, track picture and theoretical line to show. Solid traces
+  show the selected recordings. A dashed white line shows a path
+  calculated from road geometry. The colour scale sits below the map.
 - **The capture bar.** Under the menus, visible from every tab: one
   button starts and stops a capture, and a light tells whether LFS is
   running (grey when it is not), whether InSim is open (amber, with the
@@ -123,9 +171,9 @@ Found and measured in the first sessions against a running LFS (0.8D).
   command to enter each time you start LFS. Both use the ports in
   *Capture settings…*. Studio leaves the game folder untouched.
 - **Track and car data.** Studio uses the supplied track tables and
-  pictures, plus any you add to your profile. The optional road edges,
-  AI line and terrain use local copies in the profile's `smx` and `knw`
-  folders. Copy `CAR_info.bin` to `car_info` for car data. Import replay
+  pictures, plus any you add to your profile. The optional road edges
+  and terrain use local copies in the profile's `smx` folder.
+  Copy `CAR_info.bin` to `car_info` for car data. Import replay
   laps from a copy of the RAF outside LFS.
 - **The graphs of the Telemetry tab read like a dashboard, not like a
   file.** Every channel is drawn in the unit a driver reads (km/h,
@@ -139,7 +187,7 @@ Found and measured in the first sessions against a running LFS (0.8D).
   above the plot instead of a box on top of the data. A yes/no channel
   is a strip with a lane per lap, filled where it is on. The exports
   keep the stored units.
-- **The overlay is one family.** In each of its fifteen windows the
+- **The overlay is one family.** In each of its sixteen windows the
   value is the biggest thing, digits no longer move sideways, and a
   colour means the same everywhere (green good, yellow caution, orange
   past the limit, red bad, blue only the blue flag). Values are written
@@ -150,24 +198,53 @@ Found and measured in the first sessions against a running LFS (0.8D).
   sky; "no data" looks the same in every window; a window ticked for the
   first time appears at a place of its own around the edges of the
   screen, and cannot be dragged too small to read.
-- **Radar**: every car is drawn at the size of a car and turned the way
-  it points; the dial closes in to a half and a third of its range as a
-  car comes near; a bar on one side says a car is in that lane, level
-  with where it is along yours, yellow when it is about to draw
-  alongside and red while it overlaps; the cars just ahead and behind in
-  the standings have a white outline and, beyond the edge, an arrow with
-  their distance.
-- **Grip panel**: the three warnings of each tyre are boxes beside it
-  with their word (LOCK, SPIN, SLIDE), as tall as the tyre, instead of
-  three small letters in a corner.
-- Overlay, also: the delta bars write their scale and mark a value
-  beyond it; the RPM bar is coloured by position with a mark every
-  1000 rpm (at idle it no longer ends in red); the pit limiter window no
-  longer shows the speed over the pit limit in red out on the track; the
-  session window has a leaderboard in columns with headings and your row
-  in bold; the G-meter names its rings. The Overlay tab lists the modules
-  in three groups (Timing, Car, Race) with a line on what each shows.
-  The race panel uses the same figures and colours.
+- **Overlay layers.** Select a name under Timing, Car or Race to
+  preview the layer with sample data and edit its settings, even
+  before starting a capture. Tick its box to show it over the game.
+  The editor includes a background opacity slider and an Original size
+  button. The overlay lock stays in view, and Display and VR groups
+  the settings for borderless windows and SteamVR.
+- **Radar.** The 360° view marks the observed car in light blue. Each
+  rival has a tapered nose and windows that turn with its heading.
+  Side warnings sit outside the dial, clear of cars at the edge.
+  The radar zooms to half and then a third of its range as a car draws
+  near. A split yellow lamp marks a nearby car in the next lane. A
+  solid red bar marks overlap. The cars immediately ahead and behind
+  in the standings have white outlines or, beyond the edge, arrows
+  showing their distance.
+- **Grip panel.** Each wheel shows the remaining grip and three fixed
+  indicators. A fuchsia padlock signals a lock-up, a white circular arrow
+  signals wheelspin, and a turquoise double arrow signals lateral slip.
+  Several can light up together. Temperatures remain in the analysis views.
+- **Track traffic.** Your row stays in the middle, highlighted in light
+  blue. Up to two cars ahead and two behind appear in track order,
+  with the closest next to you. Distances in metres follow the track
+  across the finish line and include lapped cars. Race position stays
+  on the right. Live snapshots now include each car's InSim path node
+  when its position is reliable.
+- **Shift lights and race warnings.** The RPM bar shows one upward
+  chevron on yellow from 84 % of the configured redline and two on
+  red from 95 %. It keeps its colour scale and marks every 1000 rpm.
+  The flag layer shows only active flags, each with a matching illuminated
+  border. It hides when the last flag clears or the signal is lost,
+  including in VR. Only the side lamps flash when the
+  pit limiter is on, keeping the status text steady. The enabled layer
+  appears only while InSim reports the observed car in the pit lane,
+  even when the limiter is off. This also applies in VR.
+- **Fuel and drivetrain.** Range and projected margin at the finish
+  have separate labels. Small deficits keep their minus sign. A gauge
+  marks quarters of the tank. The speed readout is larger and neutral
+  and reverse have distinct colours.
+- **Gaps and deltas.** Direction markers and separate columns identify
+  each rival, time gap and distance. Both delta bars have intermediate
+  ticks and arrows for values outside the displayed scale. The G-meter
+  shows the direction of acceleration and separates fractional ring labels.
+- **Session info.** Both session
+  layouts keep position, lap and delta in fixed locations and include
+  the lap total when the race has a set distance. A light blue
+  marker identifies the observed driver's row in the standings.
+  The G-meter labels its rings. The race panel uses the same figures
+  and colours.
 - **Stint tab**: the figures of the stint are tiles (laps, best and mean
   lap, consistency, theoretical best, pace trend, fuel per lap, laps of
   fuel left, top speed, peak g) instead of a paragraph; lap times are
@@ -188,33 +265,22 @@ Found and measured in the first sessions against a running LFS (0.8D).
   per lap; the corner numbers run along the top and the finish and
   sector lines are marked. The banking axis is there only when there is
   banking data.
-- The **Channels** panel is on screen only while the Workbook tab is,
-  the one tab that uses it: the pages that answer a question, the map
-  and the tables get its width. The **Race dashboard** panel is no
-  longer in the window: the overlay shows the same data over the game,
-  and the Observer tab took its place.
-- **Exports that explain themselves.** A CSV exported from the Telemetry
-  tab starts with a description (`#` lines): what the table holds, car
-  and track, every lap with its time and which is the reference, the
-  x-axis and the stretch, and each column with its meaning, its sign and
-  the column of the capture it comes from. The table is in the units
-  shown, each column named by its name and unit (`Speed [km/h]`), with
-  sensible digits. A picture carries a heading with the same facts and
-  the laps with their colour, line style and time, also stored in the
-  file as its description. New, on the arrow of the buttons: the whole
-  worksheet as one picture, and a table with one row every 5 m of the
-  lap (position, lap clock, delta to the reference lap, mean of each
-  channel) for the active graph or for every graph of the worksheet:
-  some 660 rows for a lap of Blackwood instead of 11 000.
-- **The delta to the reference lap is shown once**, in a strip above the
-  worksheets that follows their zoom and their cursor, instead of taking
-  half of every graph.
-- The G-G diagram is in g, square, with circles at 0.5 g, 1 g and 1.5 g.
-  Bars are in the unit shown and on the scale of their channels. In the
-  templates, *Wheel lock indicator* shows the lock-up of each wheel as
-  strips (it drew the slip ratio again), *Brake bias + Pedal* is in per
-  cent on one axis, and *Camber to the road* replaces *Ride height*,
-  which repeated the suspension travel.
+- The **Channels** panel appears in Telemetry channels, leaving more
+  room for the map and tables in Analysis. The overlay displays the
+  race dashboard data over the game. Observer takes the dashboard's
+  place in the main window.
+- **Chart exports.** CSV files from Telemetry channels identify the car,
+  track, laps, reference, x-axis and visible stretch. Lines beginning
+  with `#` describe each column, its sign and its source. Column headings
+  include the displayed units, such as `Speed [km/h]`. PNG files carry
+  the same context in the heading and description, plus each lap's
+  colour, line style and time. Export a whole tab as a single image or
+  save a CSV row every 5 m for one graph or all line graphs on that tab.
+  Each row includes position, lap clock, time gap and channel means.
+- The **time gap to the reference lap** follows the cursor and zoom
+  in a single strip above the tabs.
+- The G-G diagram uses a square plot with circles at 0.5 g, 1 g and 1.5 g.
+  Bars follow the units and scales of their channels.
 - **The Capture tab is gone.** Its fields are in *Tools → Capture
   settings…* (also the *Settings…* button of the bar) and are now
   remembered from one start to the next; its log is the *Capture log*

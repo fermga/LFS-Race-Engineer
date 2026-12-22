@@ -461,8 +461,8 @@ def test_the_numbers_the_readme_gives_are_the_ones_of_the_program():
     from lfs_telemetry.studio.workbooks import MAX_CHANNELS_PER_COMPONENT, builtin_template_names
 
     readme = " ".join(_text(README).split())
-    words = {7: "Seven", 8: "eight"}
-    assert f"{words[len(builtin_template_names())]} templates" in readme
+    words = {2: "Two", 8: "eight"}
+    assert f"{words[len(builtin_template_names())]} built-in views" in readme
     assert f"up to {words[MAX_CHANNELS_PER_COMPONENT]} channels" in readme
     for port in _default_ports():
         assert str(port) in readme
@@ -741,21 +741,16 @@ def _shortcuts(window) -> set[str]:
     return found - {""}
 
 
-def _template_names(window) -> list[str]:
-    """The workbook templates, as the Templates button of the window lists them."""
-    from PySide6.QtWidgets import QToolButton
+def _view_names(window) -> list[str]:
+    """The two starting views shown in the selector, before any saved views."""
+    from lfs_telemetry.studio.workbooks import builtin_template_names, builtin_view_title
 
-    # A toolbar that does not fit adds a button with a menu of its own: it has no text.
-    # The export buttons have a menu too, on their arrow: a click on them acts.
-    buttons = [
-        b
-        for b in window.findChildren(QToolButton)
-        if b.menu() is not None
-        and b.text()
-        and b.popupMode() == QToolButton.ToolButtonPopupMode.InstantPopup
-    ]
-    assert len(buttons) == 1, "the Templates button is the one named button that only opens a menu"
-    return [action.text() for action in buttons[0].menu().actions()]
+    combo = window._charts._wb_combo
+    keys = builtin_template_names()
+    assert [combo.itemData(i) for i in range(len(keys))] == [f"builtin:{key}" for key in keys]
+    names = [combo.itemText(i) for i in range(len(keys))]
+    assert names == [builtin_view_title(name) for name in keys]
+    return names
 
 
 def window_texts(window) -> set[str]:
@@ -805,7 +800,7 @@ def test_a_manual_names_the_menus_tabs_panels_and_keys_of_the_window(language: s
     on_screen = _menu_texts(window)
     on_screen += [tabs.tabText(i) for i in range(tabs.count())]
     on_screen += [dock.windowTitle() for dock in window.findChildren(QDockWidget)]
-    on_screen += _template_names(window)
+    on_screen += _view_names(window)
     missing = sorted({text for text in on_screen if _tidy(text) not in written})
     assert not missing, f"{_doc_id(manual)} does not name (in bold) {missing}"
 
@@ -882,7 +877,7 @@ def test_the_numbers_the_manuals_give_are_the_ones_of_the_program():
     from lfs_telemetry.studio.workbooks import MAX_CHANNELS_PER_COMPONENT, builtin_template_names
     from lfs_telemetry.telemetry.damper_histogram import DEFAULT_LOW_SPEED_MPS
 
-    words = {7: ("seven", "siete"), 8: ("eight", "ocho")}
+    words = {2: ("two", "dos"), 8: ("eight", "ocho")}
     for index, manual in enumerate(MANUALS.values()):
         text = " ".join(_text(manual).split())
         assert words[len(builtin_template_names())][index] in text

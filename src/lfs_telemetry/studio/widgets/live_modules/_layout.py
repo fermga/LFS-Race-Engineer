@@ -61,6 +61,7 @@ _SLOTS: dict[str, tuple[float, _Coordinate, float, _Coordinate]] = {
     # --- the race: right edge -------------------------------------------------
     "flags": (_RIGHT, -MARGIN, _TOP, _SIDE_TOP),
     "pit_limiter": (_RIGHT, -MARGIN, _TOP, _SIDE_TOP + 84 + GAP),
+    "track_traffic": (_RIGHT, -MARGIN, _TOP, _SIDE_TOP + 84 + 96 + 2 * GAP),
     "radar": (_RIGHT, -MARGIN, _BOTTOM, -MARGIN),
 }
 

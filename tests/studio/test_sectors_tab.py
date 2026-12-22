@@ -23,6 +23,7 @@ pytest.importorskip("pyqtgraph")
 import pyqtgraph as pg
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
+from PySide6.QtTest import QTest
 
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
@@ -111,11 +112,11 @@ def test_the_tiles_answer_how_it_went(studio, three_laps):
     assert _tile(tab, "best") == ("59.500", "L3")
     # Best sectors 19.0 + 19.5 + 20.0, one second under the best lap.
     assert _tile(tab, "theoretical") == ("58.500", tr("sum of the best sectors"))
-    assert _tile(tab, "to_find") == ("1.000 s", tr("best lap − theoretical"))
+    assert _tile(tab, "to_find") == ("1.000 s", tr("best sum − theoretical"))
     # Which lap holds each best sector (a tie goes to the lap driven first).
-    assert _tile(tab, "s1") == ("19.000", "L2")
-    assert _tile(tab, "s2") == ("19.500", "L3")
-    assert _tile(tab, "s3") == ("20.000", "L1")
+    assert _tile(tab, "s1") == ("19.000 s", "L2")
+    assert _tile(tab, "s2") == ("19.500 s", "L3")
+    assert _tile(tab, "s3") == ("20.000 s", "L1")
     assert not any(tab._tiles.tile(f"s{n}").isHidden() for n in (1, 2, 3))
 
 
@@ -133,10 +134,10 @@ def test_the_sector_tiles_follow_the_number_of_sectors(studio, three_laps):
         ],
     )
 
-    assert _tile(tab, "s1") == ("29.000", "L2")
-    assert _tile(tab, "s2") == ("30.000", "L1")
+    assert _tile(tab, "s1") == ("29.000 s", "L2")
+    assert _tile(tab, "s2") == ("30.000 s", "L1")
     assert tab._tiles.tile("s3").isHidden(), "the third sector of the previous selection"
-    assert _headers(tab) == [tr("Lap"), "S1", "S2", tr("Lap time")]
+    assert _headers(tab) == [tr("Lap"), "S1 (s)", "S2 (s)", tr("Sector sum")]
 
 
 def test_one_line_of_text_says_where_the_sectors_come_from(studio, three_laps):
@@ -168,7 +169,7 @@ def test_every_lap_has_a_row_with_its_number_name_and_colour(studio, three_laps)
         for row in range(3)
     ]
     assert colours == [trace_color(0), trace_color(1), trace_color(2)]
-    assert _headers(tab) == [tr("Lap"), "S1", "S2", "S3", tr("Lap time")]
+    assert _headers(tab) == [tr("Lap"), "S1 (s)", "S2 (s)", "S3 (s)", tr("Sector sum")]
     assert not tab._table.isHidden()
 
 
@@ -193,6 +194,30 @@ def test_each_cell_is_the_time_and_the_difference_to_the_best_of_its_column(stud
     assert _cell(tab, 2, 2) == ("19.500", "", best)
     assert _cell(tab, 2, 3) == ("20.000", "", best)
     assert _cell(tab, 2, 4) == ("59.500", "", best)
+
+
+def test_a_millisecond_is_not_a_tie_even_on_a_long_lap():
+    assert sectors_tab._marks(np.array([140.0, 140.001]), [True, True]) == [sectors_tab._BEST, ""]
+
+
+def test_numeric_columns_share_the_width_and_remain_reachable_on_small_screens(
+    studio, three_laps, qapp
+):
+    tab, bus, loader = studio
+    deliver_laps(bus, loader, three_laps)
+    tab.resize(1100, 750)
+    tab.show()
+    qapp.processEvents()
+    grid = tab._table
+    assert grid.columnWidth(0) < grid.width() / 2
+    assert grid.horizontalScrollBar().maximum() == 0
+    tab.resize(550, 750)
+    qapp.processEvents()
+    assert grid.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAsNeeded
+    assert all(
+        grid.columnWidth(k) >= grid.sizeHintForColumn(k) for k in range(1, grid.columnCount())
+    )
+    assert grid.item(0, 1).data(Qt.ItemDataRole.AccessibleTextRole) == "20.000 +1.000"
 
 
 def test_the_last_row_is_the_theoretical_best(studio, three_laps):
@@ -234,6 +259,49 @@ def test_a_click_on_a_column_title_sorts_by_it_and_the_theoretical_best_stays_la
     assert _names(tab) == ["L1 · a", "L2 · b", last]
 
 
+def test_largest_sector_loss_tracks_the_lap_when_sorting_and_clicking(studio, three_laps, qapp):
+    tab, bus, loader = studio
+    deliver_laps(bus, loader, three_laps)
+    tab.resize(1100, 750)
+    tab.show()
+    qapp.processEvents()
+    grid = tab._table
+    # L2 is 1 s behind the best actual lap but 2 s behind the theoretical lap.
+    initial = tab._loss.text()
+    assert "L2" in initial and "S2 +1.500 s" in initial and "75 %" in initial
+    assert SECTOR_COLORS[1] in initial
+    grid.sortItems(2, Qt.SortOrder.AscendingOrder)
+    assert grid.currentRow() == 2 and tab._loss.text() == initial
+
+    point = grid.visualItemRect(grid.item(0, 2)).center()
+    QTest.mouseClick(grid.viewport(), Qt.MouseButton.LeftButton, pos=point)
+    assert "L3" in tab._loss.text() and "S1 +1.000 s" in tab._loss.text()
+    assert "100 %" in tab._loss.text()
+    assert tab._chart_laps == three_laps
+    grid.setCurrentCell(3, 0)
+    assert tab._loss.text() == tr("Select a lap in the table.")
+
+
+def test_late_arrivals_refresh_the_gap_for_the_file_the_user_picked(studio, three_laps):
+    tab, bus, loader = studio
+    bus.laps_selected.emit([lap.source_path for lap in three_laps])
+    for lap in three_laps[::2]:
+        loader.lap_loaded.emit(lap.source_path, lap)
+    tab._table.setCurrentCell(0, 0)
+    assert "S2 +0.500 s" in tab._loss.text()
+    loader.lap_loaded.emit(three_laps[1].source_path, three_laps[1])
+    assert tab._table.currentRow() == 0
+    assert "L1" in tab._loss.text() and "S1 +1.000 s" in tab._loss.text()
+    assert "67 %" in tab._loss.text()
+
+
+def test_a_lap_matching_all_best_sectors_has_no_loss_percentage(studio, three_laps):
+    tab, bus, loader = studio
+    deliver_laps(bus, loader, [three_laps[0], analysis_lap("d.csv", sector_times_s=(19, 19, 19))])
+    assert tr("Matches the best in every sector.") in tab._loss.text()
+    assert "%" not in tab._loss.text()
+
+
 def test_laps_with_their_own_number_show_it(studio):
     tab, bus, loader = studio
     # The number of a lap in its session is the one in its file name.
@@ -247,6 +315,7 @@ def test_laps_with_their_own_number_show_it(studio):
     assert [label for _x, label in _tick_labels(tab)] == ["L3", "L7"]
     assert _names(tab)[:2] == ["L3 · run_lap03", "L7 · run_lap07"]
     assert _tile(tab, "best") == ("59.000", "L7")
+    assert "L7" in tab._loss.text()
 
 
 # ---------------------------------------------------------------------------
@@ -325,10 +394,11 @@ def test_one_lap_has_a_table_and_no_chart(studio, three_laps):
 
     assert _names(tab) == ["L1 · a", tr("Theoretical best")]
     assert _cell(tab, 0, 4) == ("1:00.000", "", sectors_tab._BEST)
-    assert _tile(tab, "to_find") == ("0.000 s", tr("best lap − theoretical"))
+    assert _tile(tab, "to_find") == ("0.000 s", tr("best sum − theoretical"))
     # Nothing to compare it with: no axes without bars.
     assert tab._chart_box.isHidden() and bars_of(tab._plot) == []
     assert tr("Select two or more laps to see where each one loses time.") in tab._summary.text()
+    assert tr("Two flying laps are needed for comparison.") in tab._loss.text()
 
 
 # ---------------------------------------------------------------------------
@@ -358,6 +428,7 @@ def test_a_partial_lap_is_left_out_and_named(studio, three_laps):
     assert tr("Not shown (no complete set of sector times): {laps}").format(laps="L2") in text
     assert [label for _x, label in _tick_labels(tab)] == ["L1", "L3", "L4"]
     assert _names(tab)[:3] == ["L1 · a", "L3 · b", "L4 · c"]
+    assert "L3" in tab._loss.text() and "S2 +1.500 s" in tab._loss.text()
     # The colours are still those of the selection: b.csv was selected third.
     assert table.colours == [trace_color(0), trace_color(2), trace_color(3)]
 
@@ -373,7 +444,7 @@ def test_without_splits_every_lap_is_cut_in_three(studio):
     deliver_laps(bus, loader, laps)
 
     assert tab._summary.text() == tr("{secs} sectors ({src})").format(
-        secs=3, src=tr("uniform ×{n}").format(n=3)
+        secs=3, src=tr("equal distances")
     )
     table = sector_table(laps)
     assert table is not None and not table.from_insim
@@ -407,6 +478,7 @@ def test_a_new_selection_does_not_keep_the_previous_times(studio, three_laps):
     assert bars_of(tab._plot) == []
     assert _tick_labels(tab) == []
     assert tab._table.rowCount() == 0 and tab._table.isHidden()
+    assert tab._loss.isHidden() and tab._loss.text() == ""
     assert all(_tile(tab, key) == (EMDASH, "") for key in ("best", "theoretical", "to_find", "s1"))
 
     bus.laps_selected.emit([])
@@ -430,9 +502,13 @@ def test_a_lap_from_the_grid_sets_no_best_sector(studio, three_laps):
     table = sector_table(laps)
     assert table is not None
     assert table.numbers == [1, 2, 3, 4] and table.competing == [False, True, True, True]
+    assert "L3" in tab._loss.text() and "75 %" in tab._loss.text()
+    tab._table.setCurrentCell(0, 1)
+    assert tr("Not a flying lap. Excluded from the comparison.") in tab._loss.text()
+    assert "%" not in tab._loss.text()
     np.testing.assert_allclose(table.best, [19.0, 19.5, 20.0])
     assert _tile(tab, "theoretical")[0] == "58.500"
-    assert _tile(tab, "s2") == ("19.500", "L4"), "not the 18.0 of the lap from the grid"
+    assert _tile(tab, "s2") == ("19.500 s", "L4"), "not the 18.0 of the lap from the grid"
     # Shown with its times, dimmed, none of them marked as a best: it can
     # even be under the best of a column.
     off = sectors_tab._OFF
@@ -486,7 +562,7 @@ def test_a_lap_that_says_it_is_not_a_flying_lap_is_believed(three_laps, monkeypa
     np.testing.assert_allclose(table.best, [20.0, 19.5, 20.0])  # not its 19.0
     assert table.not_competing == [2]
     assert table.best_rows == [0, 2, 0]
-    assert sector_tiles(table)["s1"] == ("20.000", "L1")
+    assert sector_tiles(table)["s1"] == ("20.000 s", "L1")
 
 
 def test_the_laps_are_listed_in_the_order_of_the_stint(studio, three_laps, monkeypatch):

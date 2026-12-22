@@ -57,26 +57,21 @@ _DYNAMIC_TR = {
     ("widgets/live_tab.py", "tr(_DESCRIPTIONS[mid])"): "_DESCRIPTIONS, tr_noop",
     ("widgets/live_modules/_base.py", "tr(self.LABEL)"): "LABEL of each module, tr_noop",
     ("widgets/live_modules/gaps.py", "tr(self.LABEL)"): "LABEL of each module, tr_noop",
+    ("widgets/live_modules/simple.py", "tr(self.LABEL)"): "Fuel range label marked with tr_noop",
     ("widgets/live_modules/session.py", "tr(_MODE_LABELS.get(mode, 'PRACTICE'))"): (
         "_MODE_LABELS, tr_noop"
     ),
     ("widgets/race_dashboard_dock.py", "tr(mode)"): (
         "_avg_modes, _SESSION_COLOURS and the default session mode, tr_noop"
     ),
-    ("widgets/workbook_tab.py", "tr(name)"): (
-        "names of the built-in templates: workbooks.py builds them with tr()"
-    ),
     ("widgets/center_tabs.py", "tr(spec.title)"): "PageSpec.title in question_pages.py, tr_noop",
-    ("widgets/question_page.py", "tr(spec.question)"): (
-        "PageSpec.question in question_pages.py, tr_noop"
-    ),
     ("widgets/question_page.py", "tr(tile.title)"): "Tile.title in question_pages.py, tr_noop",
+    ("widgets/question_page.py", "tr(group.title)"): "ChartGroup.title, tr_noop",
     ("widgets/question_page.py", "tr(section.title)"): (
         "Section.title in question_pages.py, tr_noop"
     ),
     ("widgets/question_page.py", "tr(section.how)"): "Section.how in question_pages.py, tr_noop",
     ("widgets/corner_table.py", "tr(text)"): "_HEADERS of corner_table.py, tr_noop",
-    ("widgets/corner_table.py", "tr(tip)"): "_HEADER_TIPS of corner_table.py, tr_noop",
 }
 
 #: Qt (and pyqtgraph) calls that put text on screen, with the positions
@@ -222,6 +217,7 @@ _NOT_TEXT_FUNCTIONS = {
 #: Constants whose literals are not interface text, with the reason:
 #: ``(file, name of the constant)``.
 _NOT_TEXT_CONSTANTS = {
+    ("widgets/live_modules/_example.py", "_TRAFFIC_DRIVERS"): "driver names in the traffic preview",
     ("models/channels_model.py", "_GROUP_ORDER"): (
         "keys of the channel groups; shown through the channel registry's own Spanish table"
     ),
@@ -779,14 +775,14 @@ _SAME_IN_SPANISH = {
     "Crew Chief",  # the names of two programs
     "English",
     "Norm.",
+    "No",
     "Overlay",
     "Pos",
     "Radar",
     "SPB",
     "SimHub",
-    "Stint",
     "VR",
-    "stint",
+    "pp",  # percentage points
     "total",
 }
 

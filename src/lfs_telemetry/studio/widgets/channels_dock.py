@@ -18,25 +18,28 @@ by position.
 
 from __future__ import annotations
 
+import unicodedata
 from collections.abc import Iterable
 
 from PySide6.QtCore import QSettings, Qt
-from PySide6.QtGui import QStandardItem
+from PySide6.QtGui import QColor, QStandardItem
 from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
     QHeaderView,
     QInputDialog,
     QLabel,
+    QLineEdit,
+    QMenu,
     QMessageBox,
     QPushButton,
-    QToolBar,
     QTreeView,
     QVBoxLayout,
     QWidget,
 )
 
 from ...lfs_paths import settings as app_settings
+from ...telemetry.channels import CHANNELS
 from ..i18n import tr
 from ..models import ChannelTreeModel
 from ..signals import SignalBus
@@ -82,6 +85,15 @@ LOAD_TRANSFER_CHANNELS: tuple[str, ...] = (
 _PRESETS_KEY = "telemetry/presets"
 
 
+def channel_search_key(text: str) -> str:
+    """Fold accents, case and superscripts for channel and unit searches."""
+    return "".join(
+        char
+        for char in unicodedata.normalize("NFKD", text.casefold())
+        if not unicodedata.combining(char)
+    )
+
+
 class ChannelsDock(QWidget):
     """Tree view of channels grouped by category, with check-state toggles."""
 
@@ -89,91 +101,171 @@ class ChannelsDock(QWidget):
         super().__init__(parent)
         self._signals = signals
         self._model = ChannelTreeModel(self)
+        self._selection: list[str] = []
+        self._channel_limit = MAX_SELECTED_CHANNELS
+        self._search_rows = self._prepare_groups()
+        self._expanded_before_filter: list[bool] | None = None
         self._view = QTreeView(self)
         self._view.setModel(self._model)
         self._view.setAlternatingRowColors(True)
         self._view.setSelectionMode(QTreeView.SelectionMode.NoSelection)
         self._view.setUniformRowHeights(True)
         self._view.setHeaderHidden(False)
+        self._view.setIndentation(12)
+        self._view.setStyleSheet("QTreeView::item { padding: 2px 0; }")
         self._view.expandAll()
         header = self._view.header()
+        header.setStretchLastSection(False)
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
-        # Suppress the indicator column (the tree branch) so the layout
-        # is more compact — channel names and check marks are enough.
+        self._empty = QLabel(tr("No matching channels"), self)
+        self._empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._empty.setStyleSheet("color: #b6c2ce;")
+        self._search = QLineEdit(self)
+        self._search.setPlaceholderText(tr("Name, ID or unit…"))
+        self._search.setAccessibleName(self._search.placeholderText())
+        self._search.setClearButtonEnabled(True)
+        self._search.textChanged.connect(self._filter_rows)
+        self._available_only = QPushButton(self)
+        self._selected_only = QPushButton(tr("Selected"), self)
+        filters = QHBoxLayout()
+        for button in (self._available_only, self._selected_only):
+            button.setCheckable(True)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.setStyleSheet("""
+                QPushButton { padding: 4px 6px; color: #c4cfda; }
+                QPushButton:checked {
+                    color: #d6f1ff; background: #183e5c; border-color: #52baff;
+                }
+                QPushButton:focus { border-color: white; }
+            """)
+            button.toggled.connect(self._filter_rows)
+            filters.addWidget(button, 1)
 
-        self._toolbar = QToolBar(self)
-        clear = QPushButton(tr("Clear all"), self)
-        clear.clicked.connect(self.clear_all)
-        defaults = QPushButton(tr("Defaults"), self)
-        defaults.clicked.connect(self.apply_defaults)
-        friction = QPushButton(tr("Friction circle"), self)
-        friction.setToolTip(
-            tr(
-                "Show the channels needed to read a friction-circle / "
-                "g-g diagram: long+lat acceleration and per-wheel "
-                "μ-use.",
-            ),
-        )
-        friction.clicked.connect(self.apply_friction_circle)
-        load = QPushButton(tr("Load transfer"), self)
-        load.setToolTip(
-            tr(
-                "Show vertical-load per wheel plus longitudinal / lateral transfer.",
-            ),
-        )
-        load.clicked.connect(self.apply_load_transfer)
-        expand = QPushButton(tr("Expand"), self)
-        expand.clicked.connect(self._view.expandAll)
-        collapse = QPushButton(tr("Collapse"), self)
-        collapse.clicked.connect(self._view.collapseAll)
-        for btn in (defaults, friction, load, clear, expand, collapse):
-            self._toolbar.addWidget(btn)
-
-        # ----- Named presets -------------------------------------------
+        # A single selector leaves room for the name and all actions,
+        # even when the dock is narrow or a saved preset has a long name.
         self._preset_combo = QComboBox(self)
-        self._preset_combo.setMinimumWidth(140)
+        self._preset_combo.setAccessibleName(tr("Preset:"))
+        self._preset_combo.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self._preset_combo.setMinimumContentsLength(8)
         self._preset_combo.setToolTip(
             tr("Saved channel selections. Pick one to apply it."),
         )
-        self._preset_save = QPushButton(tr("Save…"), self)
+        self._actions = QPushButton(tr("Actions"), self)
+        self._actions.setStyleSheet("QPushButton { padding-right: 20px; }")
+        menu = QMenu(self._actions)
+        self._actions.setMenu(menu)
+        self._preset_save = menu.addAction(tr("Save…"))
         self._preset_save.setToolTip(
             tr("Save the current channel selection as a named preset."),
         )
-        self._preset_save.clicked.connect(self._action_save_preset)
-        self._preset_delete = QPushButton(tr("Delete"), self)
+        self._preset_save.triggered.connect(self._action_save_preset)
+        self._preset_delete = menu.addAction(tr("Delete"))
         self._preset_delete.setToolTip(tr("Delete the selected preset."))
-        self._preset_delete.clicked.connect(self._action_delete_preset)
+        self._preset_delete.triggered.connect(self._action_delete_preset)
+        menu.addSeparator()
+        menu.addAction(tr("Clear all")).triggered.connect(self.clear_all)
+        menu.addSeparator()
+        menu.addAction(tr("Expand")).triggered.connect(self._view.expandAll)
+        menu.addAction(tr("Collapse")).triggered.connect(self._view.collapseAll)
         self._preset_combo.activated.connect(self._on_preset_activated)
+        self._preset_combo.currentIndexChanged.connect(self._update_preset_actions)
 
         preset_row = QHBoxLayout()
         preset_row.setContentsMargins(0, 0, 0, 0)
-        preset_row.addWidget(QLabel(tr("Preset:"), self))
         preset_row.addWidget(self._preset_combo, 1)
-        preset_row.addWidget(self._preset_save)
-        preset_row.addWidget(self._preset_delete)
+        preset_row.addWidget(self._actions)
 
         # ----- Selection-count status ----------------------------------
         self._status = QLabel(self)
-        self._status.setStyleSheet("color: #888; padding: 2px;")
+        self._status.setWordWrap(True)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(6, 6, 6, 6)
         layout.setSpacing(4)
-        layout.addWidget(self._toolbar)
         layout.addLayout(preset_row)
+        layout.addWidget(self._search)
+        layout.addLayout(filters)
         layout.addWidget(self._view, 1)
+        layout.addWidget(self._empty, 1)
         layout.addWidget(self._status)
 
-        # The selection being shown and edited, in the order the card
-        # holds it. The tree's tick marks are a view of this list.
-        self._selection: list[str] = []
         self._model.itemChanged.connect(self._on_item_changed)
         self._suppress_signal = False
         signals.available_columns_changed.connect(self.set_available_columns)
         signals.channels_requested.connect(self.show_selection)
         self._reload_presets()
         self._update_status()
+        self._update_availability()
+
+    def _prepare_groups(self) -> list[list[tuple[str, str]]]:
+        """Cache each fixed tree row once, including the original English name."""
+        groups = []
+        for i in range(self._model.rowCount()):
+            group = self._model.item(i, 0)
+            font = self.font()
+            font.setBold(True)
+            group.setFont(font)
+            group.setForeground(QColor("#a5deff"))
+            rows = []
+            for j in range(group.rowCount()):
+                item = group.child(j, 0)
+                column = item.data(ChannelTreeModel.ColumnRole)
+                info = CHANNELS[column]
+                fields = (
+                    item.text(),
+                    info.label,
+                    column,
+                    info.units,
+                    group.child(j, 1).text(),
+                    group.text(),
+                    info.group,
+                )
+                rows.append((column, channel_search_key(" ".join(fields))))
+            groups.append(rows)
+        return groups
+
+    def _update_availability(self) -> None:
+        count = len(self._model.available_columns() & self._model.known_columns())
+        self._available_only.setText(tr("Available ({n})").format(n=count))
+        self._filter_rows()
+
+    def _filter_rows(self) -> None:
+        """Only hide rows. Filtering never changes a card or emits a selection."""
+        words = channel_search_key(self._search.text()).split()
+        available = self._model.available_columns() if self._available_only.isChecked() else None
+        selected = self._selection if self._selected_only.isChecked() else None
+        filtering = bool(words) or available is not None or selected is not None
+        if filtering and self._expanded_before_filter is None:
+            self._expanded_before_filter = [
+                self._view.isExpanded(self._model.index(i, 0))
+                for i in range(len(self._search_rows))
+            ]
+        any_visible = False
+        for i, rows in enumerate(self._search_rows):
+            parent = self._model.index(i, 0)
+            visible = False
+            for j, (column, key) in enumerate(rows):
+                matches = (
+                    (available is None or column in available)
+                    and (selected is None or column in selected)
+                    and all(word in key for word in words)
+                )
+                if self._view.isRowHidden(j, parent) == matches:
+                    self._view.setRowHidden(j, parent, not matches)
+                visible |= matches
+            self._view.setRowHidden(i, parent.parent(), not visible)
+            if filtering and visible:
+                self._view.expand(parent)
+            elif not filtering and self._expanded_before_filter is not None:
+                self._view.setExpanded(parent, self._expanded_before_filter[i])
+            any_visible |= visible
+        if not filtering:
+            self._expanded_before_filter = None
+        self._empty.setVisible(not any_visible)
+        self._view.setVisible(any_visible)
 
     # ------------------------------------------------------------------
     # Public
@@ -186,11 +278,14 @@ class ChannelsDock(QWidget):
         nothing, so it cannot reach a workbook card.
         """
         cols = list(columns)
+        if set(cols) == self._model.available_columns():
+            return
         self._suppress_signal = True
         try:
             self._model.set_available_columns(cols)
         finally:
             self._suppress_signal = False
+        self._update_availability()
 
     def show_selection(self, columns: Iterable[str]) -> None:
         """Mirror ``columns`` in the tree without emitting anything.
@@ -204,6 +299,11 @@ class ChannelsDock(QWidget):
     def selection(self) -> list[str]:
         """The selection being shown, in card order."""
         return list(self._selection)
+
+    def set_channel_limit(self, limit: int) -> None:
+        """Constrain edits on this card, without rewriting the previous selection."""
+        self._channel_limit = max(1, min(limit, MAX_SELECTED_CHANNELS))
+        self._update_status()
 
     def apply_defaults(self) -> None:
         self._apply_preset(DEFAULT_CHANNELS)
@@ -226,7 +326,7 @@ class ChannelsDock(QWidget):
         available = self._model.available_columns()
         known = self._model.known_columns()
         cols = [c for c in dict.fromkeys(columns) if (c in available if available else c in known)]
-        self._set_selection(cols[:MAX_SELECTED_CHANNELS])
+        self._set_selection(cols[: self._channel_limit])
         self._emit()
 
     def clear_all(self, *, emit: bool = True) -> None:
@@ -263,7 +363,7 @@ class ChannelsDock(QWidget):
             return  # not a tick change (e.g. the row was enabled or disabled)
         if not checked:
             self._selection.remove(column)
-        elif len(self._selection) >= MAX_SELECTED_CHANNELS:
+        elif len(self._selection) >= self._channel_limit:
             # Enforce the hard cap: revert the tick and warn via the
             # status label. The whole selection counts, including the
             # channels the tree cannot show.
@@ -275,7 +375,7 @@ class ChannelsDock(QWidget):
             self._status.setText(
                 tr(
                     "Maximum {n} channels at once — untick one before adding another.",
-                ).format(n=MAX_SELECTED_CHANNELS),
+                ).format(n=self._channel_limit),
             )
             self._status.setStyleSheet(
                 f"color: {STATUS_ERROR_COLOR}; padding: 2px; font-weight: bold;"
@@ -295,16 +395,18 @@ class ChannelsDock(QWidget):
         if hidden:
             text = tr("{n} / {max} channels selected ({hidden} not in this list).").format(
                 n=n,
-                max=MAX_SELECTED_CHANNELS,
+                max=self._channel_limit,
                 hidden=hidden,
             )
         else:
             text = tr("{n} / {max} channels selected.").format(
                 n=n,
-                max=MAX_SELECTED_CHANNELS,
+                max=self._channel_limit,
             )
         self._status.setText(text)
-        self._status.setStyleSheet("color: #888; padding: 2px;")
+        self._status.setStyleSheet("color: #a5deff; padding: 2px;")
+        if self._selected_only.isChecked():
+            self._filter_rows()
 
     # ------------------------------------------------------------------
     # Presets (QSettings-backed)
@@ -331,14 +433,43 @@ class ChannelsDock(QWidget):
         try:
             self._preset_combo.clear()
             self._preset_combo.addItem(tr("(no preset)"), "")
-            for name in sorted(self._load_presets()):
+            # Keep built-in actions separate from user presets keyed by name.
+            # Unbound methods do not retain the dock through the combo model.
+            self._preset_combo.addItem(tr("Defaults"), ChannelsDock.apply_defaults)
+            self._preset_combo.addItem(tr("Friction circle"), ChannelsDock.apply_friction_circle)
+            self._preset_combo.setItemData(
+                2,
+                tr(
+                    "Show the channels needed to read a friction-circle / "
+                    "g-g diagram: long+lat acceleration and per-wheel "
+                    "μ-use.",
+                ),
+                Qt.ItemDataRole.ToolTipRole,
+            )
+            self._preset_combo.addItem(tr("Load transfer"), ChannelsDock.apply_load_transfer)
+            self._preset_combo.setItemData(
+                3,
+                tr("Show vertical-load per wheel plus longitudinal / lateral transfer."),
+                Qt.ItemDataRole.ToolTipRole,
+            )
+            presets = self._load_presets()
+            if presets:
+                self._preset_combo.insertSeparator(self._preset_combo.count())
+            for name in sorted(presets):
                 self._preset_combo.addItem(name, name)
         finally:
             self._preset_combo.blockSignals(False)
-        self._preset_delete.setEnabled(self._preset_combo.count() > 1)
+        self._update_preset_actions()
+
+    def _update_preset_actions(self) -> None:
+        name = self._preset_combo.currentData()
+        self._preset_delete.setEnabled(isinstance(name, str) and bool(name))
 
     def _on_preset_activated(self, _idx: int) -> None:
         name = self._preset_combo.currentData()
+        if callable(name):
+            name(self)
+            return
         if not name:
             return
         presets = self._load_presets()
@@ -390,7 +521,7 @@ class ChannelsDock(QWidget):
 
     def _action_delete_preset(self) -> None:
         name = self._preset_combo.currentData()
-        if not name:
+        if not isinstance(name, str) or not name:
             return
         resp = QMessageBox.question(
             self,
@@ -414,4 +545,5 @@ __all__ = [
     "LOAD_TRANSFER_CHANNELS",
     "MAX_SELECTED_CHANNELS",
     "ChannelsDock",
+    "channel_search_key",
 ]

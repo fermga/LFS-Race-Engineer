@@ -27,7 +27,7 @@ from ...telemetry import LapTelemetry
 from ...telemetry.display import axis_range, display_for
 from ..i18n import channel_label
 from ..theme import MUTED_COLOR, PANEL_COLOR, TEXT_COLOR, trace_color
-from .lap_legend import lap_display_name
+from .lap_legend import lap_display_names
 
 # A scatter needs far fewer points than a trace to show the shape of the
 # cloud, and every point is a separate symbol to paint: thin each lap to
@@ -113,9 +113,10 @@ class XYScatterPanel(QWidget):
     def frame(self) -> pd.DataFrame:
         """Every plotted sample as a table: ``lap``, then the two channels."""
         frames = []
+        names = lap_display_names(self._laps)
         for lap, xy in self.lap_frames():
             index = next(i for i, candidate in enumerate(self._laps) if candidate is lap)
-            xy.insert(0, "lap", lap_display_name(lap, index))
+            xy.insert(0, "lap", names[index])
             frames.append(xy)
         if not frames:
             return pd.DataFrame(columns=["lap", *self._channels[:2]])

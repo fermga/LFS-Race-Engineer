@@ -131,7 +131,9 @@ def test_the_channels_dock_is_not_called_like_the_central_tab(window):
     tabs = [window._center.tabText(i) for i in range(window._center.count())]
     # The pages that answer a question come first, the free workbook after them.
     assert tabs[0] == tr("Summary")
-    assert window._center.tabText(window._center.indexOf(window._center.charts)) == tr("Workbook")
+    assert window._center.tabText(window._center.indexOf(window._center.charts)) == tr(
+        "Telemetry channels"
+    )
     docks = [
         dock.windowTitle()
         for dock in (
@@ -146,7 +148,7 @@ def test_the_channels_dock_is_not_called_like_the_central_tab(window):
 
 
 def test_the_vr_tooltip_promises_what_the_mirror_does(window):
-    label = tr("Mirror overlays to VR (SteamVR / OpenVR)")
+    label = tr("Mirror in SteamVR")
     (box,) = [box for box in window.findChildren(QCheckBox) if box.text() == label]
     tip = box.toolTip()
     assert tip == tr(

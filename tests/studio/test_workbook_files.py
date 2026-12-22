@@ -217,14 +217,14 @@ def test_save_as_asks_before_replacing_another_workbook(make_tab, dialogs, user_
     assert len(dialogs.questions) == 1
     assert load_workbook(other).worksheets[0].title == "theirs"
     assert tab._origin == "builtin:Default"
-    assert tab._workbook.name == tr("Default")
+    assert tab._workbook.name == tr("Standard view")
 
     # "Yes" replaces it.
     dialogs.names = [("Other", True)]
     dialogs.answers = [Yes]
     assert tab._save_workbook(prompt_name=True) is True
     assert len(dialogs.questions) == 2
-    assert load_workbook(other).worksheets[0].title == tr("Driver Inputs")
+    assert load_workbook(other).worksheets[0].title == tr("Pedals")
     assert tab._origin == "user:Other.json"
     assert [p.name for p in user_dir.iterdir()] == ["Other.json"]
 
@@ -243,15 +243,15 @@ def test_saving_a_workbook_over_itself_needs_no_confirmation(make_tab, dialogs, 
 
 def test_save_as_refuses_the_name_of_a_template(make_tab, dialogs, user_dir):
     tab = make_tab()
-    dialogs.names = [("Default", True), ("  chassis / aero ", True), ("My default", True)]
+    dialogs.names = [("Default", True), (tr("Blank view"), True), ("My default", True)]
 
     assert tab._save_workbook(prompt_name=True) is True
 
     assert len(dialogs.warnings) == 2
     assert [p.name for p in user_dir.iterdir()] == ["My default.json"]
     # The name suggested for a template is not the template's own.
-    assert dialogs.name_prompts[0] != tr("Default")
-    assert tr("Default") in dialogs.name_prompts[0]
+    assert dialogs.name_prompts[0] != tr("Standard view")
+    assert tr("Standard view") in dialogs.name_prompts[0]
     labels = [tab._wb_combo.itemText(i) for i in range(tab._wb_combo.count())]
     assert len(labels) == len(set(labels))
 
@@ -293,7 +293,7 @@ def test_a_user_workbook_named_like_a_template_is_told_apart(make_tab, dialogs, 
     [
         ("Suspensión", "user:Suspensi_n.json"),  # found by the name inside the file
         ("Suspensi_n", "user:Suspensi_n.json"),  # found by the file name
-        ("Tyres", "builtin:Tyres"),
+        ("Tyres", "builtin:Default"),
         ("gone", "builtin:Default"),
     ],
 )
@@ -313,6 +313,73 @@ def test_a_setting_written_by_an_older_version_is_understood(make_tab, user_dir,
     assert tab._notice.isHidden()
 
 
+@pytest.mark.parametrize(
+    ("name", "index"),
+    [
+        ("Driver Inputs", 0),
+        ("Tyres", 1),
+        ("Suspension", 2),
+        ("Brakes", 0),
+        ("Chassis / Aero", 4),
+        ("Engine", 5),
+    ],
+)
+def test_legacy_template_reopens_on_the_matching_standard_tab(make_tab, name, index):
+    lfs_paths.settings().setValue("workbooktab/workbook", f"builtin:{name}")
+
+    for _ in range(2):
+        tab = make_tab()
+        assert tab._origin == _stored_origin() == "builtin:Default"
+        assert tab._ws_tabs.currentIndex() == index
+        assert not tab._dirty
+
+
+@pytest.mark.parametrize("origin", [None, "Default", "builtin:Default"])
+def test_old_default_brakes_moves_to_pedals_only_once(make_tab, origin):
+    settings = lfs_paths.settings()
+    if origin is not None:
+        settings.setValue("workbooktab/workbook", origin)
+    settings.setValue("workbooktab/worksheet_index", 3)
+
+    tab = make_tab()
+    assert tab._ws_tabs.currentIndex() == 0
+    tab._ws_tabs.setCurrentIndex(3)  # Steering in the specialist view
+    assert make_tab()._ws_tabs.currentIndex() == 3
+
+
+def test_legacy_user_file_takes_precedence_over_a_retired_template(make_tab, user_dir):
+    path = user_dir / "Tyres.json"
+    sheets = [Worksheet(title=f"Personal {i}") for i in range(4)]
+    save_workbook(Workbook(name="Tyres", worksheets=sheets), path)
+    original = path.read_bytes()
+    settings = lfs_paths.settings()
+    settings.setValue("workbooktab/workbook", "Tyres")
+    settings.setValue("workbooktab/worksheet_index", 3)
+
+    for _ in range(2):
+        tab = make_tab()
+        assert tab._origin == "user:Tyres.json"
+        assert tab._ws_tabs.currentIndex() == 3
+        assert tab._ws_tabs.tabText(3) == "Personal 3"
+        assert not tab._dirty
+        assert path.read_bytes() == original
+
+
+def test_a_saved_view_matching_a_translated_builtin_has_a_distinct_label(make_tab, user_dir):
+    name = tr("Standard view")
+    path = user_dir / f"{name}.json"
+    save_workbook(Workbook(name=name, worksheets=[Worksheet(title="mine")]), path)
+    original = path.read_bytes()
+    tab = make_tab()
+    assert tab._wb_combo.currentText() == name
+
+    _pick(tab, f"user:{path.name}")
+    assert tab._wb_combo.currentText() == tr("{name} (saved)").format(name=name)
+    assert tab._ws_tabs.tabText(0) == "mine"
+    assert make_tab()._origin == f"user:{path.name}"
+    assert path.read_bytes() == original
+
+
 def test_a_failed_save_changes_nothing(make_tab, dialogs, monkeypatch):
     tab = make_tab()
     tab._mark_dirty()
@@ -326,7 +393,7 @@ def test_a_failed_save_changes_nothing(make_tab, dialogs, monkeypatch):
     assert tab._save_workbook(prompt_name=True) is False
 
     assert "disk full" in dialogs.warnings[0]
-    assert tab._workbook.name == tr("Default")
+    assert tab._workbook.name == tr("Standard view")
     assert tab._origin == "builtin:Default"
     assert tab._dirty is True
 
@@ -337,14 +404,14 @@ def test_saving_from_the_switch_prompt_ends_on_the_workbook_picked(make_tab, dia
     dialogs.answers = [Save]
     dialogs.names = [("Mine", True)]
 
-    _pick(tab, "builtin:Tyres")
+    _pick(tab, "builtin:Blank")
 
     assert (user_dir / "Mine.json").is_file()
-    assert tab._origin == "builtin:Tyres"
-    assert tab._workbook.name == tr("Tyres")
-    assert tab._wb_combo.currentData() == "builtin:Tyres"
+    assert tab._origin == "builtin:Blank"
+    assert tab._workbook.name == tr("Blank view")
+    assert tab._wb_combo.currentData() == "builtin:Blank"
     assert tab._dirty is False
-    assert _stored_origin() == "builtin:Tyres"
+    assert _stored_origin() == "builtin:Blank"
 
 
 def test_cancelling_a_switch_keeps_workbook_and_selection(make_tab, dialogs):
@@ -352,10 +419,10 @@ def test_cancelling_a_switch_keeps_workbook_and_selection(make_tab, dialogs):
     tab._mark_dirty()
     dialogs.answers = [Cancel]
 
-    _pick(tab, "builtin:Tyres")
+    _pick(tab, "builtin:Blank")
 
     assert tab._origin == "builtin:Default"
-    assert tab._workbook.name == tr("Default")
+    assert tab._workbook.name == tr("Standard view")
     assert tab._wb_combo.currentData() == "builtin:Default"
     assert tab._dirty is True
 
@@ -432,35 +499,35 @@ def test_picking_a_workbook_that_cannot_be_opened_keeps_the_current_one(
 
 def test_a_saved_workbook_can_be_deleted(make_tab, dialogs, user_dir):
     tab = make_tab()
-    assert not tab._delete_btn.isEnabled(), "a template cannot be deleted"
+    assert not tab._delete_action.isEnabled(), "a template cannot be deleted"
     tab._delete_workbook()  # ... and asking anyway does nothing
     assert dialogs.questions == []
 
     dialogs.names = [("Mine", True)]
     assert tab._save_workbook(prompt_name=True) is True
-    assert tab._delete_btn.isEnabled()
+    assert tab._delete_action.isEnabled()
     tab._persist_splitter_sizes(0, [120, 240, 100, 100])
     sizes_key = tab._sizes_key(0)
     assert lfs_paths.settings().contains(sizes_key)
 
     # "No" keeps everything.
     dialogs.answers = [No]
-    tab._delete_btn.click()
+    tab._delete_action.trigger()
     assert (user_dir / "Mine.json").is_file()
     assert tab._origin == "user:Mine.json"
 
     dialogs.answers = [Yes]
-    tab._delete_btn.click()
+    tab._delete_action.trigger()
 
     assert "Mine" in dialogs.questions[-1]
     assert list(user_dir.iterdir()) == []
     assert tab._origin == "builtin:Default"
-    assert tab._workbook.name == tr("Default")
+    assert tab._workbook.name == tr("Standard view")
     assert tab._wb_combo.currentData() == "builtin:Default"
     assert tab._wb_combo.findData("user:Mine.json") == -1
     assert _stored_origin() == "builtin:Default"
     assert not lfs_paths.settings().contains(sizes_key), "its stored heights go with it"
-    assert not tab._delete_btn.isEnabled()
+    assert not tab._delete_action.isEnabled()
     assert tab._dirty is False
     assert make_tab()._origin == "builtin:Default"
 

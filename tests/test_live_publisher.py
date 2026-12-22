@@ -141,6 +141,7 @@ def test_build_snapshot_no_ctx_only_view_sample_fields() -> None:
     assert snap["view_throttle"] is None and snap["view_brake"] is None  # no pedals given
     assert snap["num_sectors"] is None
     assert snap["cars"] == []
+    assert snap["standings"] == []
     assert snap["traffic"] is None
     # Must round-trip through JSON.
     assert json.loads(json.dumps(snap)) == snap
@@ -227,6 +228,21 @@ def _race(*cars: tuple[int, int, int, int]) -> RaceContext:
         ]
     )
     return ctx
+
+
+@pytest.mark.parametrize("view_plid", [None, 2])
+def test_standings_keep_each_raw_node_before_the_first_sample(view_plid: int | None) -> None:
+    # MCI order differs from classification. The first car is at node zero.
+    ctx = _race((7, 2, 358, 0), (2, 1, 0, 1))
+    ctx.view_player_id = view_plid
+    snap = build_snapshot(ctx, armed=False, samples_count=0)
+    rows = json.loads(json.dumps(snap))["standings"]
+    assert [(r["pos"], r["plid"], r["node"], r["x"], r["y"]) for r in rows] == [
+        (1, 2, 0, 0.0, 0.0),
+        (2, 7, 358, 0.0, 3580.0),
+    ]
+    assert all(type(r["node"]) is int for r in rows)
+    assert [r["view"] for r in rows] == [view_plid == 2, False]
 
 
 def _standings(ctx: RaceContext, seam: FinishLineSeam | None) -> dict[int, dict]:
