@@ -155,6 +155,7 @@ if ($PreviousInstaller) {
         "captures\keep_me.csv" = "time_ms`n0`n"
         "exports\keep_me.txt"  = "mine"
         "config\cars.json"     = '{"cars": {"XFG": {"mass_kg": 1000}}}'
+        "config\cars.json.lfsre-keep-0" = "user backup"
     }
     foreach ($relative in $kept.Keys) {
         $path = Join-Path $update $relative
@@ -162,6 +163,9 @@ if ($PreviousInstaller) {
         [System.IO.File]::WriteAllText($path, $kept[$relative], (New-Object System.Text.ASCIIEncoding))
     }
 
+    # The old install owns cars.json in its uninstall log. Exercise the
+    # collision case too, without allowing the uninstaller to leave debris.
+    $backups = @(Get-ChildItem -LiteralPath (Join-Path $update "config") -Filter 'cars.json.lfsre-keep-*').Count
     Write-Host "==> Update with $(Split-Path $Installer -Leaf)"
     Invoke-Setup $Installer $update (Join-Path $WorkDir "update_install.log")
     Assert-Layout $update "update"
@@ -173,9 +177,15 @@ if ($PreviousInstaller) {
     Invoke-SelfTest $update "update"
     Invoke-Uninstall $update "update"
     foreach ($relative in $kept.Keys) {
+        if (-not (Test-Path -LiteralPath (Join-Path $update $relative))) {
+            throw "uninstall: user's file '$relative' is missing"
+        }
         if ([System.IO.File]::ReadAllText((Join-Path $update $relative)) -ne $kept[$relative]) {
             throw "uninstall: user's file '$relative' was changed"
         }
+    }
+    if (@(Get-ChildItem -LiteralPath (Join-Path $update "config") -Filter 'cars.json.lfsre-keep-*').Count -ne $backups) {
+        throw "uninstall: unexpected car settings backup"
     }
 }
 

@@ -338,7 +338,8 @@ download against the accompanying `.sha256` file.
   clearing the old ones. An inaccessible workspace now has a visible
   recovery path at startup.
 - Setup checks its destination before removing old runtime files.
-  Uninstalling preserves the profile and recordings. The Windows build
+  Uninstalling after an upgrade from 0.5.x preserves the user's edited
+  `config\cars.json` as well as recordings and exports. The Windows build
   checks the installed manuals, fonts and OpenVR library.
 - Fixed a startup crash when upgrading from a layout with the map
   below the lap list. Studio keeps the window geometry and capture

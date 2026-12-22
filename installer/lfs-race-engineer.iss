@@ -71,6 +71,10 @@ Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 [CustomMessages]
 english.ChooseAppFolder=This folder contains other files. Select an empty folder or the existing LFS Race Engineer installation.
 spanish.ChooseAppFolder=Esta carpeta contiene otros archivos. Elige una carpeta vacía o la instalación existente de LFS Race Engineer.
+english.CannotProtectCars=Uninstall stopped because it could not protect %1. Close any program using this file and try again.
+spanish.CannotProtectCars=Se ha detenido la desinstalación porque no se pudo proteger %1. Cierra los programas que usen ese archivo y vuelve a intentarlo.
+english.CarsSavedAs=Your car settings are safe in %1. Restore this file manually to %2 after checking the destination.
+spanish.CarsSavedAs=Tus ajustes de coches se conservan en %1. Comprueba el destino antes de restaurar el archivo en %2.
 english.CsvOpenWith=Offer LFS Race Engineer for opening .csv files
 spanish.CsvOpenWith=Ofrecer LFS Race Engineer para abrir archivos .csv
 english.Associations=File associations
@@ -169,6 +173,61 @@ Type: dirifempty;  Name: "{app}"
 [Code]
 var
   FlatInstall, BundledInstall: Boolean;
+  SavedCars: String;
+
+// 0.5.x installed config\cars.json as a program file. Inno appends to
+// the uninstall log on upgrade, so the old entry would delete even an
+// edited copy. Keep the rest of that log for old shortcuts and libraries.
+procedure ProtectCars;
+var
+  Original, Backup: String;
+  Index: Integer;
+begin
+  Original := ExpandConstant('{app}\config\cars.json');
+  if (SavedCars <> '') or not FileExists(Original) then Exit;
+
+  // Rename in place after confirmation. Never overwrite another backup.
+  Index := 0;
+  repeat
+    Backup := Original + '.lfsre-keep-' + IntToStr(Index);
+    Index := Index + 1;
+  until not (FileExists(Backup) or DirExists(Backup));
+  if not RenameFile(Original, Backup) then
+  begin
+    SuppressibleMsgBox(FmtMessage(CustomMessage('CannotProtectCars'), [Original]),
+      mbError, MB_OK, IDOK);
+    Abort;
+  end;
+  SavedCars := Backup;
+  Log('Preserved car settings at ' + SavedCars);
+end;
+
+procedure RestoreCars;
+var
+  Original: String;
+begin
+  if SavedCars = '' then Exit;
+  Original := ExpandConstant('{app}\config\cars.json');
+  if not RenameFile(SavedCars, Original) then
+  begin
+    Log('Could not restore car settings. Kept ' + SavedCars);
+    SuppressibleMsgBox(FmtMessage(CustomMessage('CarsSavedAs'), [SavedCars, Original]),
+      mbError, MB_OK, IDOK);
+  end;
+  SavedCars := '';
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then ProtectCars;
+  if CurUninstallStep = usPostUninstall then RestoreCars;
+end;
+
+procedure DeinitializeUninstall;
+begin
+  // Restore on early exit too, if the normal post-uninstall step was skipped.
+  RestoreCars;
+end;
 
 function HasFlatRuntime: Boolean;
 begin
