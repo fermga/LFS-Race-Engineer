@@ -14,6 +14,7 @@ pytest.importorskip("pyqtgraph")
 from PySide6.QtCore import QEvent, QPointF, Qt
 from PySide6.QtGui import QEnterEvent
 from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QDockWidget, QMainWindow
 
 from lfs_telemetry import lfs_paths
 from lfs_telemetry.studio.app import create_app
@@ -152,18 +153,56 @@ def test_pointer_leave_closes_the_drawer_but_keeps_an_active_search(qapp, tmp_pa
         assert not drawer.isVisible()
 
 
-def test_previous_layout_migrates_the_map_once_and_retains_log_visibility(qapp, tmp_path):
-    with _session(qapp, tmp_path) as win:
-        win.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, win._track_dock)
-        win.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, win._elev_dock)
-        win.tabifyDockWidget(win._track_dock, win._elev_dock)
-        win._log_dock.show()
-    lfs_paths.settings().setValue("layoutVersion", 6)
+@pytest.mark.parametrize("show_log", [False, True])
+def test_previous_layout_migrates_the_map_once_and_retains_log_visibility(
+    qapp, tmp_path, monkeypatch, show_log
+):
+    # Layout 6 split the left column vertically, with two tabs below Captures.
+    old = QMainWindow()
+    area = Qt.DockWidgetArea
+
+    def dock(name, side):
+        widget = QDockWidget(old)
+        widget.setObjectName(name)
+        old.addDockWidget(side, widget)
+        return widget
+
+    captures = dock("CapturesDock", area.LeftDockWidgetArea)
+    dock("ChannelsDock", area.RightDockWidgetArea).hide()
+    track = dock("TrackMapDock", area.LeftDockWidgetArea)
+    old.splitDockWidget(captures, track, Qt.Orientation.Vertical)
+    elevation = dock("TrackElevationDock", area.LeftDockWidgetArea)
+    old.tabifyDockWidget(track, elevation)
+    log = dock("CaptureLogDock", area.BottomDockWidgetArea)
+    log.setVisible(show_log)
+    old.show()
+    qapp.processEvents()
+    settings = lfs_paths.settings()
+    settings.setValue("layoutVersion", 6)
+    settings.setValue("geometry", old.saveGeometry())
+    settings.setValue("windowState", old.saveState())
+    dispose(old)
+
+    # Catch a regression before Qt can crash in tabifyDockWidget.
+    restored = []
+    restore = MainWindow.restoreState
+
+    def restore_current(win, state):
+        version = settings.value("layoutVersion", 0, int)
+        assert version != 6
+        restored.append(version)
+        return restore(win, state)
+
+    monkeypatch.setattr(MainWindow, "restoreState", restore_current)
     with _session(qapp, tmp_path) as win:
         assert win.dockWidgetArea(win._track_dock) == Qt.DockWidgetArea.RightDockWidgetArea
         assert win._elev_dock in win.tabifiedDockWidgets(win._track_dock)
-        assert win._log_dock.isVisible()
+        assert win._log_dock.isVisible() == show_log
         assert not win._captures.isVisible()
+        win._log_dock.setVisible(not show_log)
+    with _session(qapp, tmp_path) as win:
+        assert restored == [settings.value("layoutVersion", 0, int)]
+        assert win._log_dock.isVisible() != show_log
 
 
 def test_shortcuts_preserve_search_and_lap_order_across_dismissals(qapp, tmp_path):

@@ -320,6 +320,10 @@ versioning; dates are UTC.
 
 ### Fixed
 
+- Fixed a startup crash when upgrading from a layout with the map
+  below the lap list. Studio keeps the window geometry and capture
+  log visibility and opens the map and elevation on the right.
+
 - Running the release workflow manually on a tag now stays a dry run.
   Only pushing a version tag can publish a release.
 

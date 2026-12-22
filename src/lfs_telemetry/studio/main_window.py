@@ -22,7 +22,7 @@ import json
 import logging
 from pathlib import Path
 
-from PySide6.QtCore import QSettings, Qt
+from PySide6.QtCore import QByteArray, QSettings, Qt
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
@@ -680,26 +680,22 @@ class MainWindow(QMainWindow):
             return
         geom = s.value("geometry")
         state = s.value("windowState")
-        if geom is not None:
+        if isinstance(geom, QByteArray) and not geom.isEmpty():
             self.restoreGeometry(geom)
-        if state is not None:
-            self.restoreState(state)
-            if version == 6:
-                # The previous default stacked the browser above the map on the left.
-                # Migrate this pair once, retaining the window and log layout.
-                left, right = (
-                    Qt.DockWidgetArea.LeftDockWidgetArea,
-                    Qt.DockWidgetArea.RightDockWidgetArea,
-                )
-                if not self._captures_dock.isFloating():
-                    self.addDockWidget(left, self._captures_dock)
-                if not self._channels_dock.isFloating():
-                    self.addDockWidget(left, self._channels_dock)
-                if not self._track_dock.isFloating() and not self._elev_dock.isFloating():
-                    self.addDockWidget(right, self._track_dock)
-                    self.addDockWidget(right, self._elev_dock)
-                    self.tabifyDockWidget(self._track_dock, self._elev_dock)
-                    self._track_dock.raise_()
+        if isinstance(state, QByteArray) and not state.isEmpty():
+            if version == _LAYOUT_VERSION:
+                self.restoreState(state)
+            else:
+                # Qt can crash when moving and re-tabbing the map after restoring
+                # the split docks of layout 6. Keep the new layout intact and
+                # read only the capture log preference on an unshown window.
+                probe = QMainWindow()
+                log = QDockWidget(probe)
+                log.setObjectName(self._log_dock.objectName())
+                probe.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, log)
+                log.hide()
+                if probe.restoreState(state):
+                    self._log_dock.setVisible(not log.isHidden())
         # Whatever the saved state says of it, the capture bar is on show.
         self._capture_toolbar.show()
         # ...and the channel list goes by the tab, not by how it was left.
