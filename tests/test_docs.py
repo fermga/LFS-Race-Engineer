@@ -1,8 +1,8 @@
 """The documentation says what the program does (CON-02, CON-03, CON-04).
 
-Six documents are read here and checked against the code:
+Seven documents are read here and checked against the code:
 
-* ``README.md`` and ``CONTRIBUTING.md``;
+* ``README.md``, ``README.es.md`` and ``CONTRIBUTING.md``;
 * the user manual in English and Spanish (shown by *Help → User manual…*);
 * the READMEs of the ``studio`` and ``telemetry`` packages.
 
@@ -20,8 +20,9 @@ What is checked:
   have;
 * every ``python`` example of the two READMEs runs.
 
-The option tables are generated. After changing an option or its help,
-rewrite them with::
+The English option tables are generated. After changing an option or
+its help, update the Spanish descriptions and regenerate the English
+tables with::
 
     python -m tests.test_docs
 
@@ -60,6 +61,8 @@ REPO = Path(__file__).resolve().parents[1]
 SRC = REPO / "src" / "lfs_telemetry"
 
 README = REPO / "README.md"
+README_ES = REPO / "README.es.md"
+READMES = (README, README_ES)
 CONTRIBUTING = REPO / "CONTRIBUTING.md"
 MANUAL_EN = SRC / "data" / "docs" / "MANUAL.en.md"
 MANUAL_ES = SRC / "data" / "docs" / "MANUAL.es.md"
@@ -67,9 +70,9 @@ STUDIO_README = SRC / "studio" / "README.md"
 TELEMETRY_README = SRC / "telemetry" / "README.md"
 
 #: Every document checked here.
-DOCUMENTS = (README, CONTRIBUTING, MANUAL_EN, MANUAL_ES, STUDIO_README, TELEMETRY_README)
+DOCUMENTS = (*READMES, CONTRIBUTING, MANUAL_EN, MANUAL_ES, STUDIO_README, TELEMETRY_README)
 #: The ones for people who use the program: they name the same folders and files.
-USER_DOCUMENTS = (README, MANUAL_EN, MANUAL_ES)
+USER_DOCUMENTS = (*READMES, MANUAL_EN, MANUAL_ES)
 MANUALS = {"en": MANUAL_EN, "es": MANUAL_ES}
 #: Documents whose ``python`` blocks are run.
 EXAMPLE_DOCUMENTS = (README, TELEMETRY_README)
@@ -96,7 +99,10 @@ DENY_LIST: dict[str, str] = {
 
 #: The one place that may name the ``_internal`` folder of the packaged
 #: application: where the README describes the install folder.
-INTERNAL_FOLDER_SECTION = (README, "Building the Windows installer")
+INTERNAL_FOLDER_SECTION = {
+    README: "Building the Windows installer",
+    README_ES: "Compilar el instalador de Windows",
+}
 
 
 def _doc_id(path: Path) -> str:
@@ -252,12 +258,12 @@ def test_no_document_names_something_that_no_longer_exists(path: Path):
 
 def test_the_internal_folder_is_only_named_with_the_install_layout():
     """``_internal`` is how the packaged program is laid out, nothing a user edits."""
-    allowed_path, allowed_title = INTERNAL_FOLDER_SECTION
-    assert "_internal" in _section(allowed_path, allowed_title)
     for path in DOCUMENTS:
         text = _text(path)
-        if path == allowed_path:
-            text = text.replace(_section(allowed_path, allowed_title), "")
+        if path in INTERNAL_FOLDER_SECTION:
+            layout = _section(path, INTERNAL_FOLDER_SECTION[path])
+            assert "_internal" in layout
+            text = text.replace(layout, "")
         assert "_internal" not in text, (
             f"{_doc_id(path)} names _internal outside the install layout"
         )
@@ -314,6 +320,35 @@ def test_option_tables_of_the_readme_are_the_ones_of_the_parser(command: str):
     assert generated_block(README, f"options:{command}") == cli.option_table(command), (
         f"the {command} table of README.md differs from --help: run `python -m tests.test_docs`"
     )
+
+
+@pytest.mark.parametrize("command", cli.COMMANDS)
+def test_spanish_option_tables_match_the_parser(command: str):
+    """Keep translated explanations separate from parser-owned syntax and defaults."""
+
+    def signatures(table: str) -> list[tuple[str, str]]:
+        rows = []
+        for line in table.splitlines()[2:]:
+            flag, default, description = line.strip("| ").split(" | ", 2)
+            assert description.strip(), flag
+            flag = flag.replace("(posicional)", "(positional)")
+            rows.append((flag, "off" if default == "desactivado" else default))
+        return rows
+
+    spanish = generated_block(README_ES, f"options:{command}")
+    assert signatures(spanish) == signatures(cli.option_table(command))
+
+
+def test_readme_translations_cover_the_same_topics_and_examples():
+    assert [level for level, _ in headings(README)] == [level for level, _ in headings(README_ES)]
+    assert _command_lines(README) == _command_lines(README_ES)
+    examples = [
+        [(b.language, b.code) for b in fenced_blocks(path) if b.language in ("python", "json")]
+        for path in READMES
+    ]
+    assert examples[0] == examples[1]
+    for path in READMES:
+        assert all(_doc_id(manual) in _text(path) for manual in MANUALS.values())
 
 
 def _command_lines(path: Path) -> list[list[str]]:
@@ -424,11 +459,13 @@ def test_the_cfg_entries_of_the_readme_match_the_manual_connection_dialog():
 def test_the_connection_guide_separates_cfg_entries_from_the_insim_command(path: Path):
     section = {
         README: "Set up LFS",
-        MANUAL_EN: "2. First start: set up LFS",
-        MANUAL_ES: "2. Primer arranque: configurar LFS",
+        README_ES: "Configurar LFS",
+        MANUAL_EN: "2. Connecting to LFS",
+        MANUAL_ES: "2. Conexión con LFS",
     }[path]
     guide = " ".join(_section(path, section).split())
-    menu = "Herramientas → Configurar LFS…" if path == MANUAL_ES else "Tools → Configure LFS…"
+    spanish = path in (MANUAL_ES, README_ES)
+    menu = "Herramientas → Configurar LFS…" if spanish else "Tools → Configure LFS…"
     assert menu in guide
     assert "`cfg.txt`" in guide
     assert f"OutSim Opts {lfs_config.REQUIRED_SETTINGS['OutSim Opts']}" in guide
@@ -490,11 +527,12 @@ def _scripts_with_options() -> list[str]:
     ]
 
 
-def test_the_scripts_table_of_the_readme_lists_the_files_that_exist():
-    rows = re.findall(r"^\| `([^`]+)` \|", generated_block(README, "scripts"), flags=re.MULTILINE)
+@pytest.mark.parametrize("path", READMES, ids=_doc_id)
+def test_the_scripts_table_of_the_readme_lists_the_files_that_exist(path: Path):
+    rows = re.findall(r"^\| `([^`]+)` \|", generated_block(path, "scripts"), flags=re.MULTILINE)
     assert rows == _script_files(), "one row per file of scripts/ and tools/, in order"
-    for name in re.findall(r"python ((?:scripts|tools)/[\w/]+\.py)", _text(README)):
-        assert (REPO / name).is_file(), f"README.md runs {name}, which does not exist"
+    for name in re.findall(r"python ((?:scripts|tools)/[\w/]+\.py)", _text(path)):
+        assert (REPO / name).is_file(), f"{path.name} runs {name}, which does not exist"
 
 
 @pytest.mark.parametrize("name", _scripts_with_options())

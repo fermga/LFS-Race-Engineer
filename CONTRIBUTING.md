@@ -42,10 +42,11 @@ CI runs the same four commands, plus a coverage floor
 - **A fix comes with a test that fails without it.** Build the bytes or
   frame in the test so it runs without LFS or a real capture.
 - **The documents are tested too.** `tests/test_docs.py` runs every
-  Python example of the READMEs, compares the option tables of the
-  README with `--help` (`python -m tests.test_docs` rewrites them) and
-  checks that the manuals name only menus, keys and texts the window
-  has. When you rename something on screen, change both manuals
+  Python example of the READMEs and compares the CLI options and
+  defaults in both languages with the parser. Run `python -m tests.test_docs`
+  to regenerate the English tables. Edit the descriptions in
+  [README.es.md](README.es.md) by hand. Tests also check the manuals
+  against the running UI. When you rename a control, change both manuals
   (`src/lfs_telemetry/data/docs/MANUAL.en.md` and `MANUAL.es.md`) in the
   same commit.
 - **Check protocol and file formats against the LFS documentation.**

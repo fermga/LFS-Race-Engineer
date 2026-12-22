@@ -90,93 +90,78 @@ _DOCUMENT_CSS = (
 # ---------------------------------------------------------------------------
 
 _APP_GUIDE = """
-<h2>How to read Studio</h2>
+<h2>Reading a lap in Studio</h2>
 <ul>
-  <li><b>Hover any channel</b> in the Channels panel, or any plot, to
-      see a tooltip with what it measures and how to interpret it.</li>
-  <li><b>Telemetry tab</b>: a workbook is a set of worksheets (the tabs
-      along the top), each one a stack of cards: graphs, bar charts and
-      X-Y plots. Click a card to make it the active one; the Channels
-      panel then shows its channels, and ticking a channel there adds it
-      to that card.</li>
-  <li><b>X axis</b>: distance (recommended for comparing laps) or
-      time (better for inspecting individual transients).</li>
-  <li><b>Δt vs ref</b>: with two or more laps on a distance x-axis,
-      the first row of a graph shows the cumulative time delta against
-      the reference lap (the first one selected). Rising = losing time;
-      falling = gaining.</li>
-  <li><b>Friction circle / Load transfer</b> buttons in the Channels
-      panel: one-click channel selections for the most common
-      diagnostic views.</li>
-  <li><b>Sectors tab</b>: splits the lap into sectors, marking the best
-      time of each sector and the theoretical best lap.</li>
-  <li><b>Dampers tab</b>: histogram of the damper speed of each wheel,
-      split into low and high speed at {low_speed} mm/s unless you
-      change it. A balanced car has well-filled low-speed lobes and
-      brief, capped high-speed tails; if one wheel never fills the
-      high-speed bars it is over-damped, if it only fills them it is
-      under-damped.</li>
-  <li><b>Stint tab</b>: one point per selected lap: lap times, fuel,
-      tyre temperatures, loads, friction use, grip and damper work.</li>
-  <li><b>Capture bar</b> (under the menus, always on show): its button
-      starts and stops the recording (UDP for OutSim/OutGauge, TCP for
-      InSim), which writes one CSV per lap into your workspace, and its
-      light tells whether LFS is running and connected.</li>
-  <li><b>Overlay tab</b>: enables individual overlay windows (delta
-      bar, radar, g-meter, gear, RPM, speed, fuel, gaps, flags). Each
-      one is a frameless, always-on-top window you can drag and resize
-      on top of LFS.</li>
-  <li><b>Race dashboard</b> panel: during a capture it shows your
-      position, lap times and predicted lap, the gaps to the cars ahead
-      and behind, the fuel left and the classification.</li>
+  <li><b>Choose laps</b> opens the list with a click. Press Ctrl+L to
+      search. Click a row for one lap, then tick boxes to add others.
+      The first lap is your reference unless you fixed one for that
+      car and track. Look for the star to identify a fixed reference.</li>
+  <li><b>Analysis</b> opens the timing, driving and chassis pages. Select
+      a corner in Summary and use the information icons to check how
+      each figure is calculated. Compare brake and throttle with speed
+      at the same place on the map.</li>
+  <li><b>Telemetry channels</b> lets you build a view. Click a chart,
+      then tick channels in the Channels panel. The blue outline marks
+      the active chart. A preset such as Friction circle or Load transfer
+      fills one chart. Saving a view keeps all its tabs and charts.</li>
+  <li><b>Distance</b> aligns laps by position. <b>Time</b> helps you read
+      short events such as a shift. On a distance chart the time delta
+      is cumulative. A rise means losing time. A fall from +0.30 to
+      +0.10 s means you gained 0.20 s and are still 0.10 s behind.</li>
+  <li><b>Sectors</b> combines the best eligible splits into a theoretical
+      lap. <b>Stint</b> shows how pace, fuel, tyres and loads change across
+      a run. Tick a fixed reference if you want it included here.</li>
+  <li><b>Dampers</b> compares the first two selected laps. The threshold
+      between low and high damper speeds defaults to {low_speed} mm/s.
+      Look at the same wheel on comparable laps. A kerb or a change of
+      line can alter a histogram even with the same suspension.</li>
+  <li><b>Capture</b> starts the live data feed. Overlay-only mode skips
+      CSV recording. Use Overlay for driving and Observer to share a
+      session page. The live delta uses the best lap from the capture.</li>
 </ul>
+<p>Use PNG for a picture and chart CSV for rounded readings in display
+units. Keep the original lap CSV to reopen the recording. The user manual
+(Shift+F1) explains each page and its export controls.</p>
 """
 
 _APP_GUIDE_ES = """
-<h2>Cómo leer Studio</h2>
+<h2>Leer una vuelta en Studio</h2>
 <ul>
-  <li><b>Pasa el ratón por cualquier canal</b> del panel Canales, o por
-      cualquier gráfica, para ver una ayuda emergente con lo que mide y
-      cómo interpretarlo.</li>
-  <li><b>Pestaña Telemetría</b>: un libro de trabajo es un conjunto de
-      hojas (las pestañas de arriba), y cada hoja una pila de
-      componentes: gráficas, barras y dispersiones XY. Haz clic en un
-      componente para activarlo; el panel Canales muestra entonces sus
-      canales, y marcar un canal allí lo añade a ese componente.</li>
-  <li><b>Eje X</b>: distancia (recomendado para comparar vueltas) o
-      tiempo (mejor para inspeccionar transitorios individuales).</li>
-  <li><b>Δt frente a ref.</b>: con dos o más vueltas y eje X en
-      distancia, la primera fila de una gráfica muestra la diferencia de
-      tiempo acumulada con la vuelta de referencia (la primera
-      seleccionada). Sube = se pierde tiempo; baja = se gana.</li>
-  <li>Botones <b>Círculo de fricción / Transferencia de carga</b> del
-      panel Canales: selecciones de canales de un clic para las vistas
-      de diagnóstico más habituales.</li>
-  <li><b>Pestaña Sectores</b>: divide la vuelta en sectores y marca el
-      mejor tiempo de cada sector y la mejor vuelta teórica.</li>
-  <li><b>Pestaña Amortiguadores</b>: histograma de la velocidad del
-      amortiguador de cada rueda, separado en baja y alta velocidad en
-      {low_speed} mm/s salvo que se cambie. Un coche equilibrado tiene
-      lóbulos de baja velocidad bien llenos y colas cortas en alta
-      velocidad; si una rueda nunca llena las barras de alta velocidad
-      está sobreamortiguada, si solo llena esas está infraamortiguada.</li>
-  <li><b>Pestaña Stint</b>: un punto por vuelta seleccionada: tiempos,
-      combustible, temperaturas de neumáticos, cargas, uso de fricción,
-      agarre y trabajo de amortiguadores.</li>
-  <li><b>Barra de captura</b> (bajo los menús, siempre visible): su
-      botón inicia y detiene la grabación (UDP para OutSim/OutGauge, TCP
-      para InSim), que escribe un CSV por vuelta en el espacio de
-      trabajo, y su luz indica si LFS está abierto y conectado.</li>
-  <li><b>Pestaña Overlay</b>: activa los módulos del overlay uno a uno
-      (barra de delta, radar, medidor de g, marcha, RPM, velocidad,
-      combustible, diferencias, banderas). Cada uno es una ventana sin
-      bordes, siempre visible, que se puede arrastrar y cambiar de
-      tamaño sobre LFS.</li>
-  <li><b>Panel de carrera</b>: durante una captura muestra la posición,
-      los tiempos de vuelta y la vuelta estimada, las diferencias con
-      los coches de delante y de detrás, el combustible restante y las
-      posiciones.</li>
+  <li><b>Elegir vueltas</b> abre la lista con un clic. Pulsa Ctrl+L para
+      buscar. Pulsa una fila para ver una vuelta y marca casillas para
+      añadir otras. La primera sirve de referencia salvo que hayas fijado
+      una para ese coche y circuito. La estrella señala la referencia fija.</li>
+  <li><b>Análisis</b> reúne los tiempos, la conducción y el chasis. Elige
+      una curva en Resumen y pulsa los iconos de información para saber
+      cómo se calcula cada dato. Compara freno, acelerador y velocidad
+      en el mismo punto del mapa.</li>
+  <li><b>Canales de telemetría</b> permite crear una vista. Selecciona una
+      gráfica y marca las señales en el panel Canales. El borde azul señala
+      la gráfica activa. Un preajuste como Círculo de fricción o Transferencia
+      de carga rellena una gráfica. Al guardar la vista conservas todas las
+      pestañas y gráficas.</li>
+  <li><b>Distancia</b> alinea las vueltas por posición. <b>Tiempo</b> ayuda
+      a leer sucesos breves, como un cambio de marcha. En una gráfica por
+      distancia, la diferencia de tiempo es acumulada. Si sube, pierdes tiempo.
+      Si baja de +0,30 a +0,10 s, has ganado 0,20 s y sigues 0,10 s por detrás.</li>
+  <li><b>Sectores</b> combina los mejores parciales válidos en una vuelta
+      teórica. <b>Tanda</b> muestra la evolución del ritmo, el combustible,
+      los neumáticos y las cargas. Marca la referencia fija para incluirla
+      en estas dos páginas.</li>
+  <li><b>Amortiguadores</b> compara las dos primeras vueltas marcadas. El
+      umbral inicial entre velocidad baja y alta del amortiguador es
+      {low_speed} mm/s. Contrasta la misma rueda en vueltas comparables.
+      Un piano o un cambio de trazada pueden alterar el histograma aunque
+      la suspensión sea la misma.</li>
+  <li><b>Capturar</b> inicia la recepción de datos en directo. El modo de
+      solo overlay omite la grabación de CSV. Usa Overlay para conducir y
+      Observador para compartir la sesión. El delta en directo toma como
+      referencia la mejor vuelta de la captura.</li>
 </ul>
+<p>Usa PNG para una imagen y el CSV de la gráfica para lecturas redondeadas
+en las unidades de pantalla. Conserva el CSV original de la vuelta para
+volver a abrirla. El manual (Mayús+F1) detalla cada página y sus opciones
+de exportación.</p>
 """
 
 _DATA_SOURCES = """
@@ -188,7 +173,7 @@ _DATA_SOURCES = """
       axes (X east, Y north, Z up), heading, pitch and roll, the
       driver's inputs (throttle, brake, clutch, handbrake, steering)
       and the steering torque; and for each wheel suspension travel,
-      load, forces, slip, steer angle and tyre temperature.</li>
+      load, forces, slip, steer angle and tyre air temperature.</li>
   <li><b>OutGauge</b> — the dashboard: speedometer, RPM, gear, pedal
       positions, fuel, turbo and the dashboard lights.</li>
   <li><b>InSim</b> — session events (lap and split times, pit stops,
@@ -213,7 +198,7 @@ _DATA_SOURCES_ES = """
       balanceo, los mandos del piloto (acelerador, freno, embrague,
       freno de mano, dirección) y el par de dirección; y por cada rueda
       recorrido de suspensión, carga, fuerzas, deslizamiento, ángulo de
-      dirección y temperatura del neumático.</li>
+      dirección y temperatura del aire del neumático.</li>
   <li><b>OutGauge</b> — el salpicadero: velocímetro, RPM, marcha,
       posición de los pedales, combustible, turbo y los testigos.</li>
   <li><b>InSim</b> — eventos de sesión (tiempos de vuelta y parciales,

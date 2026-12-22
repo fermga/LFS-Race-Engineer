@@ -1440,8 +1440,8 @@ class WorkbookTab(QWidget):
             InfoButton(
                 tr("Telemetry channels"),
                 tr(
-                    "Start with the six tabs or choose Blank view. Select a chart to change its "
-                    "channels on the right. The blue outline marks the active chart for export. "
+                    "Start with the six tabs or choose Blank view. Select a chart and edit it "
+                    "in the Channels panel. The blue outline marks the active chart for export. "
                     "Use + Add for another chart or tab. Save keeps all tabs and charts "
                     "together so you can reuse them with other laps."
                 ),

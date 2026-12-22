@@ -68,7 +68,14 @@ function Invoke-SelfTest([string]$Dir, [string]$Label) {
 }
 
 function Assert-Layout([string]$Dir, [string]$Label) {
-    foreach ($relative in @($ExeName, "_internal", "_internal\lfs_telemetry\data\racing_lines\BL1_racing.csv", "_internal\lfs_telemetry\data\tracks\BL.webp", "_internal\lfs_telemetry\data\docs\MANUAL.es.md", "README.txt", "LICENSE.txt", "CREDITS.txt", "THIRD_PARTY_NOTICES.txt")) {
+    foreach ($relative in @(
+        $ExeName, "_internal",
+        "_internal\lfs_telemetry\data\racing_lines\BL1_racing.csv",
+        "_internal\lfs_telemetry\data\tracks\BL.webp",
+        "_internal\lfs_telemetry\data\docs\MANUAL.en.md",
+        "_internal\lfs_telemetry\data\docs\MANUAL.es.md",
+        "README.txt", "README.es.txt", "LICENSE.txt", "CREDITS.txt", "THIRD_PARTY_NOTICES.txt"
+    )) {
         if (-not (Test-Path (Join-Path $Dir $relative))) { throw "${Label}: '$relative' was not installed" }
     }
     # Only the program, its own folder, the documents and the uninstaller

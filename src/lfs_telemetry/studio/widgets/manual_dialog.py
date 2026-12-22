@@ -15,10 +15,11 @@ one, then to a short inline message so the action never fails.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont, QTextCharFormat, QTextCursor, QTextDocument
 from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
@@ -34,6 +35,29 @@ from ..i18n import LANG_SPANISH, current_language, tr
 def _resolve_manual_path(lang: str) -> Path | None:
     """Find the manual file for ``lang`` (with English fallback)."""
     return manual_doc_path(lang, spanish_code=LANG_SPANISH)
+
+
+def _format_manual(document: QTextDocument) -> None:
+    """Space the sections and give them the same targets as the repository."""
+    document.setDocumentMargin(14)
+    block = document.begin()
+    while block.isValid():
+        style = block.blockFormat()
+        if style.headingLevel() and block.text():
+            name = re.sub(r"[^\w -]", "", block.text()).lower().replace(" ", "-")
+            anchor = QTextCharFormat()
+            anchor.setAnchor(True)
+            anchor.setAnchorNames([name])
+            cursor = QTextCursor(block)
+            style.setTopMargin(18 if block.position() else 0)
+            style.setBottomMargin(8)
+            cursor.setBlockFormat(style)
+            cursor.movePosition(
+                QTextCursor.MoveOperation.NextCharacter, QTextCursor.MoveMode.KeepAnchor
+            )
+            cursor.mergeCharFormat(anchor)
+        block = block.next()
+    document.clearUndoRedoStacks()
 
 
 class ManualDialog(QDialog):
@@ -57,7 +81,7 @@ class ManualDialog(QDialog):
         # Slightly larger reading font.
         font = browser.font()
         if isinstance(font, QFont):
-            font.setPointSizeF(max(font.pointSizeF(), 10.0))
+            font.setPointSizeF(max(font.pointSizeF(), 11.0))
             browser.setFont(font)
 
         lang = current_language()
@@ -66,6 +90,7 @@ class ManualDialog(QDialog):
             try:
                 text = path.read_text(encoding="utf-8")
                 browser.setMarkdown(text)
+                _format_manual(browser.document())
             except (OSError, UnicodeDecodeError) as exc:
                 browser.setPlainText(
                     tr("Could not open user manual: {err}").format(err=exc),

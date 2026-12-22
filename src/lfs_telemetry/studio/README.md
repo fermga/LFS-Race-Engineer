@@ -3,7 +3,8 @@
 Studio is the PySide6 and pyqtgraph window of LFS Race Engineer. This
 page is for someone about to change it: what the pieces are, how data
 moves between them, and the rules the code follows. What the user sees
-is described in the [user manual](../data/docs/MANUAL.en.md).
+is described in the [English](../data/docs/MANUAL.en.md) and
+[Spanish](../data/docs/MANUAL.es.md) user manuals.
 
 Studio only shows and arranges. Reading LFS, the file format, laps,
 comparison and every derived channel live in
@@ -77,6 +78,12 @@ Telemetry channels in that order. The internal indices stay unchanged.
 Returning to Analysis restores the last topic. Captures and File share a
 single folder chooser and Ctrl+O action.
 
+The lap list opens on click or Ctrl+L. A hover never opens it. The
+current layout stores its dock positions on close. When upgrading from
+layout 6, Studio restores window geometry and reads the capture log
+visibility on a separate, hidden window. Applying the old vertical split
+and re-tabbing its map on the live window can crash Qt.
+
 Analysis graphs use `widgets/_chart_export.py` and the chart export
 helpers in `export.py`. Images and tables use the displayed selection
 when the button is pressed. The display face in `widgets/_type.py`
@@ -126,7 +133,7 @@ worker thread behind a progress dialog).
 `MainWindow.closeEvent` is the one place that shuts things down, in
 order: ask about unsaved view changes, save the layout, stop a
 running capture and the link to LFS, then `shutdown()` on the captures
-dock, the lap loader, the two track docks, the live tab and the
+dock, the lap loader, the two track docks, the Overlay tab and the
 observer, and close every overlay window. A widget that starts a timer
 or a thread needs a `shutdown()` called from there: widgets inside the
 window get no close event of their own.
@@ -229,6 +236,10 @@ a comparison column never changes the reference or loaded laps. Solo
 mode is temporary. Exporting the whole tab restores the other charts
 for rendering and keeps the same chart instances.
 
+Chart tables use display units and rounded readings through
+`export.shown_table`. The original recording remains the source for
+full-precision telemetry and for loading a lap into another workspace.
+
 `charts/multi_chart.py`:
 
 - gives every trace the lap at full resolution and lets pyqtgraph thin
@@ -285,7 +296,7 @@ the capture settings.
 `widgets.live_data_source.LiveDataSource` reads `live.json` and
 broadcasts each snapshot. There is one per runner
 (`widgets.live_data_source.shared_live_source`), shared by the overlay
-modules and the race dashboard. It polls while there is a registered
+modules and the Observer tab. It polls while there is a registered
 viewer (`add_viewer` / `remove_viewer`). A file that stops changing for
 a second and a half is dropped: the views get an empty snapshot.
 
@@ -418,6 +429,14 @@ must not allocate Qt objects on them.
   calibration in `track_overlays.json`.
 
 ## 8. Texts and languages
+
+The F1 channel guide combines the bilingual introduction in
+`widgets/help_dialog.py` with the channel registry. Shift+F1 opens
+the bundled Markdown manual. Qt does not create heading targets while
+reading Markdown, so `widgets/manual_dialog.py` attaches the anchors
+used by the contents and cross-references. Keep the two manuals in sync
+and run `python -m pytest tests/test_docs.py tests/studio/test_help_menu.py`
+after editing their headings.
 
 Every text the user sees goes through `i18n.tr`. The source text is
 English and `i18n.py` holds the Spanish dictionary; a text without an

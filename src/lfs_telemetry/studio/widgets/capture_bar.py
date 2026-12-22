@@ -30,9 +30,9 @@ The light
   closed (type ``/insim <port>``), or a capture runs without its InSim
   connection (waiting for LFS, or reconnecting);
 * green: connected. The text names the LFS version, the track, the car on
-  screen and the camera, with a warning for an outside camera, from which
-  LFS sends no telemetry;
-* red: a capture is recording.
+  screen and the camera, with a warning for an outside camera, where
+  OutSim can be missing even while OutGauge continues;
+* red: InSim is connected for CSV recording. The sample count tracks actual data.
 
 While no capture runs the light follows Studio's own look at LFS
 (:class:`~lfs_telemetry.studio.lfs_link.LfsLink`, handed over through
@@ -151,7 +151,7 @@ def link_text(state: LinkState) -> str:
         if state.camera == CAMERA_INSIDE:
             parts.append(tr("inside view"))
         elif state.camera == CAMERA_OUTSIDE:
-            parts.append(tr("outside view: LFS sends no telemetry from there (press V in LFS)"))
+            parts.append(tr("outside view · switch to cockpit for OutSim (press V in LFS)"))
         return " · ".join(part for part in parts if part)
     if status == NOT_RUNNING:
         return tr("LFS is not running")

@@ -18,7 +18,7 @@ place the file is opened:
   yaw-misalignment and per-segment columns to the enriched DataFrame.
 * :func:`load_node_distances` builds the table "raw node -> distance from
   the finish line" for the live standings and traffic gaps.
-* Studio draws the reference line from ``x_line_m`` / ``y_line_m``
+* Studio derives its theoretical line from the road corridor and curvature
   (:mod:`lfs_telemetry.studio.widgets.racing_line_loader`).
 
 :func:`build_racing_table` is the only writer

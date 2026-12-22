@@ -18,6 +18,11 @@ versioning; dates are UTC.
 
 ### Added
 
+- **English and Spanish documentation.** Both user manuals have a linked
+  contents page and workflows for recording, comparing laps and sharing
+  a session. The channel guide follows the current controls. The Windows
+  installer includes both editions of the README.
+
 - **Lap selection.** Click the upper-left lap selector or
   press Ctrl+L to search. The list opens over the workspace and leaves
   the track map on the right. Pin the list for repeated comparisons.
@@ -99,8 +104,8 @@ versioning; dates are UTC.
   flag is blue on the map and carries a flag, and so does a car a
   yellow flag is out for. The tab is a switch and an address: nothing is
   served until it is asked for, and to this computer alone unless a
-  second box lets the network in. The page only shows: it reads no input
-  but the address asked for, serves no file and sends nothing to LFS.
+  second box lets the network in. The server exposes fixed routes for
+  the page, its font and session data. It sends nothing to LFS.
   The live snapshot gains, for each car of the standings, its place on
   the track, the flags it is shown and whether it has finished, and the
   laps of the race (`race_laps_total`). Cars that run together are
@@ -130,7 +135,7 @@ versioning; dates are UTC.
 - **A reference lap you fix.** Right-click a lap in the Captures panel,
   *Use as the reference lap*: from then on that lap goes in front of
   whatever is selected of the same car and track, selected or not, and
-  the delta, the figures of the question pages, the graphs and the map
+  the delta, the figures on the analysis pages, the graphs and the map
   are measured against it. One per car and track, remembered, marked
   with a star in the list and in the header of the pages. Until one is
   fixed the reference is, as before, the first lap of the selection.
@@ -147,9 +152,9 @@ versioning; dates are UTC.
   button starts and stops a capture, and a light tells whether LFS is
   running (grey when it is not), whether InSim is open (amber, with the
   command to type) and, once connected (green), the version, the track,
-  the car and whether the view is an outside one, from which LFS sends
-  no telemetry. It is red while a capture records, with the laps and the
-  samples written.
+  the car and the camera. An outside view can interrupt OutSim even
+  while OutGauge continues. Red indicates a connected CSV capture.
+  The sample counter confirms that telemetry is arriving.
 - **Sharing OutSim and OutGauge with other programs.** LFS sends each
   stream to one port and one program can listen on it, so the capture
   could not run next to Crew Chief (which asks for the same OutSim port
@@ -184,29 +189,20 @@ versioning; dates are UTC.
   and terrain use local copies in the profile's `smx` folder.
   Copy `CAR_info.bin` to `car_info` for car data. Import replay
   laps from a copy of the RAF outside LFS.
-- **The graphs of the Telemetry tab read like a dashboard, not like a
-  file.** Every channel is drawn in the unit a driver reads (km/h,
-  degrees, per cent, g, kN, mm, °C) whatever unit the file stores, and
-  named by its name, never by its column. Every axis has a rule: a pedal
+- **Telemetry channels** labels each graph with the channel name and
+  display unit (km/h, degrees, per cent, g, kN, mm or °C). A pedal
   runs from 0 to 100 %, an acceleration is centred on zero, a speed
   starts at zero, and the range comes from the bulk of the lap, so one
   instant of wheelspin no longer flattens the slip graph. The four
   wheels of a quantity share one scale in every graph and keep one
   colour each (FL, FR, RL, RR). The legend of a shared row is a line
   above the plot instead of a box on top of the data. A yes/no channel
-  is a strip with a lane per lap, filled where it is on. The exports
-  keep the stored units.
-- **The overlay is one family.** In each of its sixteen windows the
-  value is the biggest thing, digits no longer move sideways, and a
-  colour means the same everywhere (green good, yellow caution, orange
-  past the limit, red bad, blue only the blue flag). Values are written
-  as a driver reads them: speed in whole km/h, the delta with one
-  decimal and always a sign, gaps with one decimal, fuel without
-  decimals above 10 %, revs in hundreds, g with one decimal. Opacity
-  fades the background only, so the numbers stay readable over a bright
-  sky; "no data" looks the same in every window; a window ticked for the
-  first time appears at a place of its own around the edges of the
-  screen, and cannot be dragged too small to read.
+  is a strip with a lane per lap, filled where it is on. Chart CSVs use
+  display units and rounded values. Capture files keep their original units.
+- **Overlay typography and contrast.** The sixteen layers use
+  aligned digits and stable colours. Background opacity leaves the
+  numbers legible. Time gaps use tenths below 9.95 s and whole
+  seconds for longer gaps. New layers open around the screen edges.
 - **Overlay layers.** Select a name under Timing, Car or Race to
   preview the layer with sample data and edit its settings, even
   before starting a capture. Tick its box to show it over the game.
@@ -295,22 +291,14 @@ versioning; dates are UTC.
   remembered from one start to the next; its log is the *Capture log*
   panel, hidden until asked for in the *View* menu. The saved window
   layout is reset once.
-- **Fuel laps remaining**, in the overlay and in the race dashboard, shows
-  in a race over a number of laps how many laps of fuel are left over at
-  the flag, or missing, and its colour goes by that. It used to turn
-  yellow with two laps of fuel and red with one, also in a race of three
-  laps started with the fuel for three.
-- The grip panel of the overlay is rebuilt on what LFS says of each tyre:
-  the share of its contact patch that slides. Measured on real laps, that
-  share reaches 1 exactly where the tyre gives all it has (8 to 10 degrees
-  of slip angle, 7 % of slip under braking). The number is the grip in
-  hand; green, yellow near the limit, orange past it and red far past it
-  (three times the slip of the tyre's best grip); and three lights say
-  how: locked, wheelspin, sliding. The colour is of the instant, the
-  lights stay on for a moment. Before, the "sliding" light came on at
-  5.7 degrees, ordinary cornering: it was lit for 27 % of a lap in which
-  no wheel ever slid, and with the front wheels sliding at 31 degrees the
-  panel was red less than half of the time.
+- **Laps of fuel** shows estimated range. When a finish
+  estimate is available for a race with a lap target, the warning
+  colour reflects the projected fuel margin at the flag.
+- **Grip** estimates the remaining margin at each wheel from the
+  fraction of the contact patch sliding in LFS. The percentage is
+  smoothed for readability. Separate indicators for lock-up, wheelspin
+  and sliding stay lit for three updates. Peak tyre force cannot be
+  inferred from the percentage alone.
 - The capture reports to the overlay what each tyre did between two
   snapshots. The overlay sees one sample in ten: in a real lap, 24 of 94
   wheelspins and 2 of 17 lock-ups were shorter than that and never shown.

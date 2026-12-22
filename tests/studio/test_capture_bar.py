@@ -569,7 +569,7 @@ def test_an_outside_camera_is_a_warning_in_the_text(bar):
     bar.set_link_state(replace(_BL1_XFG, camera=CAMERA_OUTSIDE))
     assert _led(bar) == "green"
     said = bar._link_label.text()
-    warning = tr("outside view: LFS sends no telemetry from there (press V in LFS)")
+    warning = tr("outside view · switch to cockpit for OutSim (press V in LFS)")
     assert said == "LFS 0.8D \u00b7 BL1 \u00b7 XFG \u00b7 " + warning
     assert tr("inside view") not in said
 
@@ -596,7 +596,7 @@ def test_red_with_laps_and_samples_while_recording(bar):
     # The camera warning matters most now: nothing would be recorded.
     bar.set_link_state(replace(_BL1_XFG, camera=CAMERA_OUTSIDE))
     assert _led(bar) == "red"
-    assert tr("outside view: LFS sends no telemetry from there (press V in LFS)") in (
+    assert tr("outside view · switch to cockpit for OutSim (press V in LFS)") in (
         bar._link_label.text()
     )
 

@@ -179,7 +179,7 @@ def _add_capture(sub: argparse._SubParsersAction) -> None:
         help="path of a JSON snapshot rewritten ten times a second, from the "
         "start of the command to its end, with the race state (position, "
         "lap times, delta to the best lap, fuel, traffic, radar). Read by "
-        "the Studio Live tab and race dashboard.",
+        "the Overlay and Observer tabs in Studio.",
     )
     p_cap.add_argument(
         "--no-csv",

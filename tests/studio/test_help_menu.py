@@ -10,6 +10,7 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
+from PySide6.QtCore import QUrl
 from PySide6.QtWidgets import QTextBrowser
 
 from lfs_telemetry.studio.app import create_app
@@ -45,3 +46,35 @@ def test_manual_dialog_shows_the_bundled_manual(qapp):
         assert len(browser.toPlainText()) > 1000, "the manual text was not found or is empty"
     finally:
         dlg.close()
+
+
+@pytest.mark.parametrize(
+    ("language", "index", "section"),
+    [
+        ("en", "#contents", "#10-the-overlay-tab"),
+        ("es", "#índice", "#10-la-pestaña-overlay"),
+    ],
+)
+def test_contents_and_return_links_work_in_the_offline_manual(
+    qapp, monkeypatch, language, index, section
+):
+    from lfs_telemetry.studio.widgets import manual_dialog
+
+    monkeypatch.setattr(manual_dialog, "current_language", lambda: language)
+    dialog = ManualDialog()
+    try:
+        dialog.show()
+        qapp.processEvents()
+        browser = dialog.findChild(QTextBrowser)
+        bar = browser.verticalScrollBar()
+        original = browser.toPlainText()
+        browser.setSource(QUrl(section))
+        qapp.processEvents()
+        position = bar.value()
+        assert position > browser.height()
+        browser.setSource(QUrl(index))
+        qapp.processEvents()
+        assert 0 < bar.value() < position
+        assert browser.toPlainText() == original
+    finally:
+        dialog.close()

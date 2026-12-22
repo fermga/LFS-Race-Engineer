@@ -84,6 +84,7 @@ Source: "{#MyAppSourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesub
 
 ; README and licence
 Source: "..\README.md";     DestDir: "{app}"; Flags: ignoreversion; DestName: "README.txt"
+Source: "..\README.es.md";  DestDir: "{app}"; Flags: ignoreversion; DestName: "README.es.txt"
 Source: "..\LICENSE";       DestDir: "{app}"; Flags: ignoreversion; DestName: "LICENSE.txt"
 Source: "..\CREDITS.md";    DestDir: "{app}"; Flags: ignoreversion; DestName: "CREDITS.txt"
 ; Licence texts of the bundled libraries, also at the top level where they are easy to find.
@@ -132,6 +133,7 @@ Type: dirifempty;     Name: "{app}\config"
 ; Start Menu
 Name: "{group}\{#MyAppName}";                   Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Comment: "Launch {#MyAppName}"
 Name: "{group}\README";                         Filename: "{app}\README.txt"; Comment: "Documentation"
+Name: "{group}\README (Español)";               Filename: "{app}\README.es.txt"; Comment: "Documentación en español"
 Name: "{group}\{#MyAppName} on GitHub";         Filename: "{#MyAppURL}"; Comment: "Visit the project"
 Name: "{group}\Uninstall {#MyAppName}";         Filename: "{uninstallexe}"; Comment: "Remove {#MyAppName}"
 

@@ -117,6 +117,27 @@ def test_key_channels_are_explained_with_the_registry_text(pages, language):
     assert "friction_use_<wheel>" in page and "wheel_<wheel>_slip_ratio" in page
 
 
+@pytest.mark.parametrize(
+    ("language", "expected", "retired"),
+    [
+        (
+            "en",
+            ("Choose laps", "Telemetry channels", "Observer"),
+            ("Race dashboard", "Telemetry tab"),
+        ),
+        (
+            "es",
+            ("Elegir vueltas", "Canales de telemetría", "Observador"),
+            ("Panel de carrera", "Pestaña Telemetría"),
+        ),
+    ],
+)
+def test_guide_uses_the_current_workspaces(pages, language, expected, retired):
+    assert all(text in pages[language] for text in expected)
+    assert not any(text in pages[language] for text in retired)
+    assert "Ctrl+L" in pages[language]
+
+
 def test_no_formula_from_before_the_physics_fixes_is_left():
     for language in LANGUAGES:
         raw = build_help_html(language)

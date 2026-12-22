@@ -409,14 +409,22 @@ unknown. The target speed is an upper bound based on tyre grip alone.
 
 Studio looks for optional layers under `user_dirs.data_dir()`. The
 `smx` folder holds `<TRACK>.pth` for road edges and environmental
-meshes for terrain. A car-specific AI line needs both the path and
-`<TRACK>_<CAR>.knw` in `knw`. No layer reads the game installation.
+meshes for terrain. The map projects recorded laps and derives its
+theoretical line from the road corridor and curvature. It ignores
+car-specific lines in track tables and files in the legacy `knw`
+directory. The track tools can still parse these files independently.
+Studio reads no data from the game installation.
 
 ## 12. Live capture
 
 `LiveTelemetry` binds the two UDP ports, connects InSim when a host is
-given and yields one `TelemetrySample` per OutSim packet, joined with
-the OutGauge packet of the same LFS time. This example needs LFS running
+given and yields a `TelemetrySample` for each matched pair. The partner
+for an OutSim packet is the latest OutGauge packet at or before its
+game timestamp, less than one OutGauge period old. Each OutGauge packet
+is used once. Offsets between the two streams are therefore valid.
+OutGauge alone cannot produce a complete sample.
+
+This example needs LFS running
 and set up as the main README describes, so the tests only check that it
 compiles and that the names it uses exist.
 
