@@ -19,7 +19,10 @@ from ._base import NOTE_PT, PAD, _LiveModuleWindow, display_font
 _LEFT = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
 _RIGHT = int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
 _CENTRE = int(Qt.AlignmentFlag.AlignCenter)
-_PER_SIDE = 2
+_PER_SIDE = 3
+_ROW_HEIGHT = 21
+_HEADER = 25
+_FOOTER = 8
 
 
 @dataclass(frozen=True)
@@ -90,7 +93,7 @@ def build_traffic_view(snap: Mapping[str, Any]) -> TrafficView:
     ahead: list[TrafficRow] = []
     behind: list[TrafficRow] = []
     # Put cars exactly alongside on the less crowded side first.
-    # This preserves both neighbours if all other cars are on the same side.
+    # Keep the available places on the busy side for cars on that side.
     ahead_count = min(_PER_SIDE, sum(gap > 0 for _, _, gap, _ in candidates))
     behind_count = min(_PER_SIDE, sum(gap < 0 for _, _, gap, _ in candidates))
     for _, _, gap, car in candidates:
@@ -122,7 +125,10 @@ class TrackTrafficWindow(_LiveModuleWindow):
     MODULE_ID = "track_traffic"
 
     def __init__(self, source: LiveDataSource, *, opacity: float = 0.85) -> None:
-        super().__init__(source, size=(250, 160), title="LFS Live - track traffic", opacity=opacity)
+        height = _HEADER + _ROW_HEIGHT * (2 * _PER_SIDE + 1) + _FOOTER
+        super().__init__(
+            source, size=(250, height), title="LFS Live - track traffic", opacity=opacity
+        )
 
     def _build_view(self) -> TrafficView:
         return build_traffic_view(self._snap)
@@ -133,7 +139,9 @@ class TrackTrafficWindow(_LiveModuleWindow):
         has_rivals = bool(view.ahead or view.behind)
         note = view.message if has_rivals else ""
         self._draw_caption(p, tr("Track traffic").upper(), note)
-        area = QRectF(pad, px(25), self.width() - 2 * pad, self.height() - px(33))
+        area = QRectF(
+            pad, px(_HEADER), self.width() - 2 * pad, self.height() - px(_HEADER + _FOOTER)
+        )
         font = self._font(NOTE_PT, QFont.Weight.DemiBold)
         metrics = QFontMetricsF(font)
         if not view.own:

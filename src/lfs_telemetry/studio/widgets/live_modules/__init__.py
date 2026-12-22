@@ -35,6 +35,7 @@ from .simple import (
     FuelPctWindow,
     SpeedWindow,
 )
+from .track_map import TrackMapWindow
 from .track_traffic import TrackTrafficWindow
 from .tyre_risk import TyreRiskWindow
 
@@ -56,6 +57,7 @@ __all__ = [
     "SessionInfoWindow",
     "SpeedDeltaBarWindow",
     "SpeedWindow",
+    "TrackMapWindow",
     "TrackTrafficWindow",
     "TyreRiskWindow",
     "_GapWindow",

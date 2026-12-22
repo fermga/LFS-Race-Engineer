@@ -23,7 +23,7 @@ from lfs_telemetry.telemetry.live_publisher import (
     write_snapshot_atomic,
 )
 from lfs_telemetry.telemetry.protocol.insim import RaceContext
-from lfs_telemetry.telemetry.protocol.packets import CompCar, InSimMCI
+from lfs_telemetry.telemetry.protocol.packets import CCI_LAG, CCI_OOB, CompCar, InSimMCI
 from tests._capture_sim import new_context
 
 
@@ -140,6 +140,7 @@ def test_build_snapshot_no_ctx_only_view_sample_fields() -> None:
     assert snap["view_fuel_pct"] == 50.0
     assert snap["view_throttle"] is None and snap["view_brake"] is None  # no pedals given
     assert snap["num_sectors"] is None
+    assert snap["view_previous_best_sectors_ms"] is snap["qualifying_ref_sectors_ms"] is None
     assert snap["cars"] == []
     assert snap["standings"] == []
     assert snap["traffic"] is None
@@ -245,6 +246,21 @@ def test_standings_keep_each_raw_node_before_the_first_sample(view_plid: int | N
     assert [r["view"] for r in rows] == [view_plid == 2, False]
 
 
+def test_standings_keep_absolute_nose_heading_when_stopped_or_off_the_main_path() -> None:
+    ctx = _race((7, 2, 358, 0), (2, 1, 0, 1), (3, 3, 5, 1))
+    assert ctx.last_mci is not None
+    stopped, viewed, delayed = ctx.last_mci.cars
+    stopped.speed_ms = 0.0
+    stopped.heading_rad = math.pi / 2
+    stopped.info = CCI_OOB
+    ctx.pit_lane[7] = 1
+    viewed.heading_rad = 3 * math.pi / 2
+    delayed.info = CCI_LAG
+    rows = build_snapshot(ctx, armed=False, samples_count=0)["standings"]
+    assert [r["heading_rad"] for r in rows] == [4.7124, 1.5708, None]
+    assert rows[1]["in_pit"] and rows[1]["node"] is None
+
+
 def _standings(ctx: RaceContext, seam: FinishLineSeam | None) -> dict[int, dict]:
     """The standings rows of ``ctx`` by position."""
     snap = build_snapshot(
@@ -256,6 +272,17 @@ def _standings(ctx: RaceContext, seam: FinishLineSeam | None) -> dict[int, dict]
         seam=seam,
     )
     return {row["pos"]: row for row in snap["standings"]}
+
+
+def test_whole_laps_are_measured_against_the_viewed_car_in_both_directions():
+    # The driver is second, one lap behind the leader. Third is just behind
+    # across the line. Fourth is another full lap down on the observed car.
+    ctx = _race((1, 1, 4, 6), (2, 2, 1, 5), (3, 3, 99, 4), (4, 4, 1, 4))
+    rows = _standings(ctx, None)
+    assert [rows[i]["laps_vs_view"] for i in range(1, 5)] == [1, 0, 0, -1]
+    assert rows[3]["laps_down"] == 1
+    ctx.view_player_id = None
+    assert all(r["laps_vs_view"] is None for r in _standings(ctx, None).values())
 
 
 def test_a_car_between_the_finish_node_and_the_timing_line_is_not_a_lap_down() -> None:
@@ -273,6 +300,7 @@ def test_a_car_between_the_finish_node_and_the_timing_line_is_not_a_lap_down() -
 
     at_the_node = _standings(_race((1, 1, 30, 4), (2, 2, 0, 3)), seam)
     assert at_the_node[2]["laps_down"] == 0
+    assert at_the_node[1]["laps_vs_view"] == 0
     assert at_the_node[2]["gap_to_leader_s"] == 300.0 / SPEED_MS
 
     counted = _standings(_race((1, 1, 30, 4), (2, 2, 0, 4)), seam)  # IS_LAP: lap 4
@@ -510,10 +538,13 @@ def test_the_book_reads_each_lap_once(monkeypatch) -> None:
     book = SectorBook()
     for _ in range(3):
         book.update(ctx)
+        assert book.best_lap_sectors_ms(1, before_last=True) is None
     assert sorted(read) == [90_000, 91_000]
     _complete(ctx, 2, 89_000, {1: 29_000, 2: 59_000})
     for _ in range(3):
         book.update(ctx)
+        assert book.best_lap_sectors_ms(2) == [29_000, 30_000, 30_000]
+        assert book.best_lap_sectors_ms(2, before_last=True) == [30_500, 30_000, 30_500]
     assert sorted(read) == [89_000, 90_000, 91_000]
     # And says what a book that reads them all at once says.
     fresh = _book(ctx)
@@ -531,6 +562,7 @@ def test_a_restart_of_the_race_starts_the_bests_again() -> None:
     ctx.split_times_ms.clear()
     book.update(ctx)
     assert book.sectors_ms(1) is None and book.marks(2) is None
+    assert book.best_lap_sectors_ms(1) is None
     _complete(ctx, 2, 92_000, {1: 31_000, 2: 61_000})
     book.update(ctx)
     assert book.sectors_ms(2) == [31_000, 30_000, 31_000]
@@ -547,18 +579,22 @@ def test_a_new_player_under_the_number_of_one_that_left_starts_again() -> None:
     ctx.split_times_ms[1] = [{1: 30_000}]
     book.update(ctx)
     assert book.sectors_ms(1) == [30_000, 40_000]
+    assert book.best_lap_sectors_ms(1) == [30_000, 40_000]
+    assert book.best_lap_sectors_ms(1, before_last=True) is None
     assert book.marks(1) == [SECTOR_OWN_BEST, SECTOR_OWN_BEST]
     assert book.marks(2) == [SECTOR_SESSION_BEST, SECTOR_SESSION_BEST]
     # The same when the track turns out to have another number of splits.
     ctx.timing = 0x40 | 2
     book.update(ctx)
     assert book.num_sectors == 3 and book.sectors_ms(1) is None and book.marks(2) is None
+    assert book.best_lap_sectors_ms(1) is None
 
 
 def test_what_the_book_gives_out_is_not_its_own_list() -> None:
     book = _book(_timed(1, {1: [(60_000, {1: 25_000})]}))
     book.sectors_ms(1).clear()
     book.marks(1).clear()
+    book.best_lap_sectors_ms(1).clear()
     assert book.sectors_ms(1) == [25_000, 35_000] and book.marks(1) == [SECTOR_SESSION_BEST] * 2
 
 
@@ -584,6 +620,7 @@ def _timed_race(num_splits: int | None) -> RaceContext:
 def test_the_standings_carry_the_sectors_of_each_car_and_their_marks() -> None:
     snap = build_snapshot(_timed_race(2), armed=True, samples_count=1)
     assert snap["num_sectors"] == 3
+    assert snap["view_previous_best_sectors_ms"] is snap["qualifying_ref_sectors_ms"] is None
     rows = {row["plid"]: row for row in snap["standings"]}
     assert rows[1]["sectors_ms"] == [29_000, 31_000, 29_500]
     assert rows[1]["sector_marks"] == [2, 0, 1]
@@ -592,15 +629,78 @@ def test_the_standings_carry_the_sectors_of_each_car_and_their_marks() -> None:
     json.dumps(snap)
 
 
+@pytest.mark.parametrize("done", [1, 3])
+def test_race_sectors_wait_for_the_lap_and_position_packets_to_agree(done) -> None:
+    ctx = _timed_race(2)
+    book = SectorBook()
+    ctx.race_laps_done = {1: 2, 2: done}
+    waiting = build_snapshot(ctx, armed=True, samples_count=1, sector_book=book)["standings"]
+    assert waiting[1]["sectors_ms"] is waiting[1]["sector_marks"] is None
+    ctx.race_laps_done[2] = 2
+    ready = build_snapshot(ctx, armed=True, samples_count=1, sector_book=book)["standings"]
+    assert ready[1]["sectors_ms"] == [29_400, 30_500, 29_000]
+    assert ready[1]["sector_marks"] == [1, 0, 2]
+    assert waiting[0] == ready[0]
+    assert waiting[1] == dict(ready[1], sectors_ms=None, sector_marks=None)
+
+
 def test_the_sectors_are_there_in_qualifying_and_in_practice_too() -> None:
     for race_in_progress in (2, 0):
         ctx = _timed_race(2)
         ctx.race_in_progress = race_in_progress
+        ctx.race_laps_done[2] = 1  # only races need to align the absolute lap numbers
         snap = build_snapshot(ctx, armed=True, samples_count=1)
         rows = {row["plid"]: row for row in snap["standings"]}
         assert snap["num_sectors"] == 3
         assert rows[2]["sectors_ms"] == [29_400, 30_500, 29_000]
         assert rows[2]["sector_marks"] == [1, 0, 2]
+        # Car 2 has just gone faster. Compare with its previous best.
+        assert snap["view_previous_best_sectors_ms"] == [29_500, 29_500, 31_000]
+        if race_in_progress == 0:
+            assert snap["qualifying_ref_sectors_ms"] is None
+
+
+@pytest.mark.parametrize("plid", [1, 2, 3])
+def test_qualifying_uses_the_fastest_real_lap_of_the_first_other_car(plid) -> None:
+    ctx = _timed_race(2)
+    ctx.race_in_progress = 2
+    ctx.view_player_id = plid
+    # Car 3 ranks second on time despite being third on track. The second
+    # lap has a faster first sector but cannot supply part of the reference.
+    ctx.last_mci.cars.append(_car(plid=3, position=3, lap=3))
+    _complete(ctx, 3, 89_100, {1: 28_300, 2: 58_300})
+    _complete(ctx, 3, 92_000, {1: 27_800, 2: 61_000})
+    ctx.last_lap_ms[3] = 92_000
+    snap = build_snapshot(ctx, armed=True, samples_count=1)
+    assert [row["plid"] for row in snap["standings"]] == [2, 3, 1]
+    expected = [28_300, 30_000, 30_800] if plid == 2 else [29_400, 30_500, 29_000]
+    assert snap["qualifying_ref_sectors_ms"] == expected
+
+
+def test_missing_splits_of_the_fastest_lap_never_fall_back_to_a_slower_one() -> None:
+    ctx = _timed_race(2)
+    ctx.race_in_progress = 2
+    book = SectorBook()
+    for plid in (1, 2):
+        _complete(ctx, plid, 85_000, {1: 28_000})
+        _complete(ctx, plid, 91_000, {1: 28_500, 2: 60_000})
+        ctx.last_lap_ms[plid] = 91_000
+    snap = build_snapshot(ctx, armed=True, samples_count=1, sector_book=book)
+    assert snap["view_previous_best_sectors_ms"] is snap["qualifying_ref_sectors_ms"] is None
+    # Another real lap with the same fastest time can supply its own sectors.
+    _complete(ctx, 1, 85_000, {1: 28_000, 2: 57_000})
+    ctx.last_lap_ms[1] = 85_000
+    snap = build_snapshot(ctx, armed=True, samples_count=2, sector_book=book)
+    assert snap["qualifying_ref_sectors_ms"] == [28_000, 29_000, 28_000]
+
+
+def test_qualifying_alone_does_not_compare_the_viewed_car_to_itself() -> None:
+    ctx = _timed_race(2)
+    ctx.race_in_progress = 2
+    ctx.last_mci = InSimMCI(cars=[_car(plid=2, position=1, lap=3)])
+    snap = build_snapshot(ctx, armed=True, samples_count=1)
+    assert snap["view_previous_best_sectors_ms"] == [29_500, 29_500, 31_000]
+    assert snap["qualifying_ref_sectors_ms"] is None
 
 
 @pytest.mark.parametrize("num_splits", [None, 0])

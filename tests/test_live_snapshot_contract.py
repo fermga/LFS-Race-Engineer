@@ -2,7 +2,7 @@
 
 ``tests/_snapshot_golden.json`` preserves the original fields and rounding
 from before the publisher was split into parts. Standings also include
-the track nodes supplied by :mod:`tests._snapshot_cases` for traffic.
+the track nodes and nose headings supplied by :mod:`tests._snapshot_cases`.
 """
 
 from __future__ import annotations
@@ -64,6 +64,18 @@ def test_the_cases_cover_the_sectors_and_the_pedals():
     assert GOLDEN["no_context"]["num_sectors"] is None
     assert (GOLDEN["race"]["view_throttle"], GOLDEN["race"]["view_brake"]) == (0.835, 0.0)
     assert GOLDEN["practice_no_table"]["view_throttle"] is None  # no sample, no pedals
+
+
+def test_map_ai_status_comes_from_player_type_not_name():
+    from lfs_telemetry.telemetry.protocol.packets import PTYPE_AI, PTYPE_REMOTE
+
+    ctx = context(1)
+    ctx.players[1].player_name = "Pat"
+    ctx.players[1].player_type = PTYPE_AI | PTYPE_REMOTE
+    ctx.players[2].player_name = "AI 2"
+    ctx.players[2].player_type = PTYPE_REMOTE
+    rows = build_snapshot(ctx, armed=True, samples_count=1)["standings"]
+    assert {row["plid"]: row["is_ai"] for row in rows} == {1: True, 2: False, 3: False, 4: None}
 
 
 def test_a_colour_code_like_text_in_a_name_is_kept():

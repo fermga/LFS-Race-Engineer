@@ -96,12 +96,27 @@ def page_strings() -> dict[str, str]:
         "me_session_best": tr("Session best"),
         "me_gap_best": tr("To session best {gap}"),
         "me_fuel_margin": tr("Finish ≈ {margin} laps"),
-        "me_trend": tr("{change} s a lap"),
+        "me_trend": tr("Δ s / lap"),
         "me_gear": tr("Gear"),
         "me_speed": tr("Speed"),
-        "me_revs": tr("Revs"),
-        "me_throttle": tr("Throttle"),
-        "me_brake": tr("Brake"),
+        "me_speed_delta": tr("{change} vs ref."),
+        "me_previous_best": tr("Previous best"),
+        "me_best_laps": tr("Best laps"),
+        "me_lap_gap": tr("Gap to own best (s)"),
+        "me_last_sectors": tr("Last lap (s)"),
+        "me_performance": tr("Performance"),
+        "me_pace": tr("3-lap avg."),
+        "me_tyres": tr("Tyres"),
+        "me_air": tr("Air now °C"),
+        "me_heat": tr("Δ at line °C"),
+        "me_events": tr("Last lap"),
+        "me_lock": tr("Lock-ups"),
+        "me_spin": tr("Wheelspin"),
+        "me_slide": tr("Lateral slide"),
+        "me_rivals": tr("Rivals"),
+        "me_strategy": tr("Strategy"),
+        "me_burn": tr("Avg. / lap"),
+        "me_range": tr("Range"),
         "me_delta": tr("This lap"),
         "me_delta_sub": tr("against the best"),
         "me_sectors": tr("Sectors of the last lap"),
@@ -110,10 +125,11 @@ def page_strings() -> dict[str, str]:
         "me_blue": tr("BLUE FLAG"),
         "me_yellow": tr("STOPPED OR SLOW"),
         "me_finished": tr("FINISHED"),
-        "lg_me": tr("observed driver"),
-        "lg_blue": tr("blue flag: a car that laps it is behind"),
-        "lg_yellow": tr("yellow flag: slow or stopped car"),
-        "lg_fastest": tr("fastest lap"),
+        "lg_other": tr("Other cars"),
+        "lg_ai_ahead": tr("AI ahead"),
+        "lg_ai_behind": tr("AI behind"),
+        "lg_lap_ahead": tr("Has lapped you"),
+        "lg_lap_behind": tr("You have lapped"),
     }
 
 
@@ -341,6 +357,7 @@ class ObserverTab(QWidget):
                 self._source.remove_viewer(self)
         else:
             self._server.stop()
+            self._gaps = GapWatch()
             self._source.remove_viewer(self)
             self._last_state = None
             self._server.set_state(observer_state({}))
@@ -509,9 +526,14 @@ class ObserverTab(QWidget):
     def _on_stale(self, stale: bool) -> None:
         """The data stopped: the page keeps the last picture and says it is not live."""
         if stale and self._last_state is not None and self._server.is_running():
+            self._gaps = GapWatch()
             self._last_state = {**self._last_state, "live": False}
             if me := self._last_state.get("me"):
-                self._last_state["me"] = {**me, "fuel_margin_laps": None}
+                paused = {**me, "fuel_margin_laps": None, "speed_delta_kmh": None}
+                for side in GapWatch.SIDES:
+                    if me[side]:
+                        paused[side] = {**me[side], "trend_s": None}
+                self._last_state["me"] = paused
             self._server.set_state(self._last_state)
             self._show_session()
 

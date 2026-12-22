@@ -62,19 +62,23 @@ READERS: dict[str, tuple[str, ...]] = {
     "ts": (OBSERVER,),
     # --- observed car, from OutGauge / OutSim -----------------------------
     "view_gear": ("gear", DASHBOARD, OBSERVER),
-    "view_rpm": ("rpm", OBSERVER),
+    "view_rpm": ("rpm",),
     "view_speed_kmh": ("speed", "pit_limiter", "grip", DASHBOARD, OBSERVER),
     # (the pedals, for the page of the observer: how the car is being driven)
-    "view_throttle": (OBSERVER,),
-    "view_brake": (OBSERVER,),
+    "pace_3_ms": (OBSERVER,),
+    "view_previous_best_sectors_ms": (OBSERVER,),
+    "qualifying_ref_sectors_ms": (OBSERVER,),
+    "fuel_burn_pct_per_lap": (OBSERVER,),
+    "last_lap_tyres": (OBSERVER,),
     "view_fuel_pct": ("fuel_pct", DASHBOARD, OBSERVER),
     "fuel_laps_remaining": ("fuel_laps", DASHBOARD, OBSERVER),
     "fuel_margin_laps": ("fuel_laps", DASHBOARD, OBSERVER),
     "view_accel_lat_ms2": ("gmeter",),
     "view_accel_lon_ms2": ("gmeter",),
     "view_pit_limiter": ("pit_limiter",),
-    "tyres": ("grip",),
-    "tyres[].corner": ("grip",),
+    "tyres": ("grip", OBSERVER),
+    "tyres[].corner": ("grip", OBSERVER),
+    "tyres[].temp_c": (OBSERVER,),
     "tyres[].slip_frac": ("grip",),
     "tyres[].slip_ratio": ("grip",),
     "tyres[].load_n": ("grip",),
@@ -90,7 +94,7 @@ READERS: dict[str, tuple[str, ...]] = {
     "last_lap_ms": ("session_info", DASHBOARD),
     "best_lap_ms": ("session_info", DASHBOARD),
     "delta_vs_best_ms": ("delta", "session_info", DASHBOARD, OBSERVER),
-    "speed_delta_kmh_vs_best": ("speed_delta",),
+    "speed_delta_kmh_vs_best": ("speed_delta", OBSERVER),
     "predicted_lap_ms": (DASHBOARD,),
     "spb_ms": (DASHBOARD,),
     "lap_averages_ms": (DASHBOARD,),
@@ -98,12 +102,12 @@ READERS: dict[str, tuple[str, ...]] = {
     "lap_averages_ms.clean": (DASHBOARD,),
     "lap_averages_ms.total": (DASHBOARD,),
     # --- session ------------------------------------------------------------
-    "track": ("track_traffic", DASHBOARD, OBSERVER),
+    "track": ("track_traffic", "track_map", DASHBOARD, OBSERVER),
     "weather": (DASHBOARD,),
-    "session_mode": ("session_info", "track_traffic", DASHBOARD, OBSERVER),
+    "session_mode": ("session_info", "track_traffic", "track_map", DASHBOARD, OBSERVER),
     "race_laps_total": ("session_info", OBSERVER),
-    "capture_ended": ("fuel_laps", "track_traffic", DASHBOARD, OBSERVER),
-    "insim_connected": ("fuel_laps", "track_traffic", DASHBOARD, OBSERVER),
+    "capture_ended": ("fuel_laps", "track_traffic", "track_map", DASHBOARD, OBSERVER),
+    "insim_connected": ("fuel_laps", "track_traffic", "track_map", DASHBOARD, OBSERVER),
     "num_sectors": (OBSERVER,),
     "armed": (DASHBOARD,),
     "samples": (DASHBOARD,),
@@ -130,10 +134,20 @@ READERS: dict[str, tuple[str, ...]] = {
     "traffic.yellow_flag": ("flags",),
     # --- classification -----------------------------------------------------
     # (the pit limiter reads the observed car's own row: is it in the pit lane?)
-    "standings": ("session_info", "pit_limiter", "fuel_laps", "track_traffic", DASHBOARD, OBSERVER),
-    "standings[].pos": ("session_info", "track_traffic", DASHBOARD, OBSERVER),
+    "standings": (
+        "session_info",
+        "pit_limiter",
+        "fuel_laps",
+        "track_traffic",
+        "track_map",
+        DASHBOARD,
+        OBSERVER,
+    ),
+    "standings[].pos": ("session_info", "track_traffic", "track_map", DASHBOARD, OBSERVER),
     "standings[].name": ("session_info", "track_traffic", DASHBOARD, OBSERVER),
     "standings[].lap": ("session_info", DASHBOARD, OBSERVER),
+    "standings[].is_ai": ("track_map", OBSERVER),
+    "standings[].laps_vs_view": ("track_map", OBSERVER),
     "standings[].last_lap_ms": ("session_info", DASHBOARD, OBSERVER),
     "standings[].best_lap_ms": ("session_info", DASHBOARD, OBSERVER),
     "standings[].view": (
@@ -141,6 +155,7 @@ READERS: dict[str, tuple[str, ...]] = {
         "pit_limiter",
         "fuel_laps",
         "track_traffic",
+        "track_map",
         DASHBOARD,
         OBSERVER,
     ),
@@ -149,14 +164,15 @@ READERS: dict[str, tuple[str, ...]] = {
     "standings[].interval_s": ("session_info", OBSERVER),
     "standings[].interval_ms": ("session_info", OBSERVER),
     "standings[].laps_down": ("session_info", "fuel_laps", DASHBOARD, OBSERVER),
-    "standings[].in_pit": ("session_info", "pit_limiter", "track_traffic", OBSERVER),
+    "standings[].in_pit": ("session_info", "pit_limiter", "track_traffic", "track_map", OBSERVER),
     "standings[].pit_stops": ("session_info", OBSERVER),
     # (for the page of the observer: which car is which from one snapshot to
     # the next, where it is on the track, the flag it is shown, the finish)
     "standings[].plid": ("track_traffic", OBSERVER),
-    "standings[].node": ("track_traffic",),
-    "standings[].x": ("track_traffic", OBSERVER),
-    "standings[].y": ("track_traffic", OBSERVER),
+    "standings[].node": ("track_traffic", "track_map", OBSERVER),
+    "standings[].x": ("track_traffic", "track_map", OBSERVER),
+    "standings[].y": ("track_traffic", "track_map", OBSERVER),
+    "standings[].heading_rad": ("track_map", OBSERVER),
     "standings[].blue_flag": (OBSERVER,),
     "standings[].yellow_flag": (OBSERVER,),
     "standings[].finished": ("fuel_laps", DASHBOARD, OBSERVER),
@@ -177,14 +193,28 @@ READERS: dict[str, tuple[str, ...]] = {
 UNREAD: frozenset[str] = frozenset(
     {
         # Kept in the snapshot for compatibility with earlier readers.
-        "tyres[].temp_c",
+        "view_throttle",
+        "view_brake",
         "tyres[].fx_n",
         "tyres[].fy_n",
     }
 )
 
 #: Published today, but not yet by the capture that left the real snapshot.
-NEWER: frozenset[str] = frozenset({"capture_ended", "insim_connected", "standings[].node"})
+NEWER: frozenset[str] = frozenset(
+    {
+        "capture_ended",
+        "insim_connected",
+        "standings[].node",
+        "standings[].heading_rad",
+        "standings[].is_ai",
+        "standings[].laps_vs_view",
+        "last_lap_tyres",
+        "pace_3_ms",
+        "view_previous_best_sectors_ms",
+        "qualifying_ref_sectors_ms",
+    }
+)
 
 #: In the real snapshot, and no longer published: nobody read them (RED-08).
 RETIRED: frozenset[str] = frozenset(
@@ -193,8 +223,6 @@ RETIRED: frozenset[str] = frozenset(
         "view_lap",  # completed laps; the views show the lap of the car's own row
         "view_speed_ms",
         # Only the pedal windows read them, and no view offered those (RED-03).
-        # (The throttle and the brake are published again: the page of the
-        # observer shows them.)
         "view_clutch",
         "view_handbrake",
         "view_max_slip",
@@ -203,7 +231,6 @@ RETIRED: frozenset[str] = frozenset(
         "view_y_m",
         "view_heading_rad",
         "view_node",
-        "fuel_burn_pct_per_lap",
         "ghost_node",
         "race_in_progress",  # the views use session_mode, derived from it
         "standings[].speed_kmh",
@@ -253,6 +280,8 @@ def _variants() -> list[dict]:
 
     pits = real_snapshot()
     pits["standings"][5].update(laps_down=1, in_pit=True, pit_stops=2)
+    for i, row in enumerate(pits["standings"]):
+        row["view"] = i == 2  # cars on both sides of the observed driver in the order
 
     sectors = real_snapshot(num_sectors=3)  # a track with two split lines
     for row in sectors["standings"]:

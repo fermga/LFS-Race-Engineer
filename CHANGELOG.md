@@ -5,6 +5,32 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+## [0.7.1] — 2026-12-22
+
+On **64-bit Windows**, close Studio before running
+`lfs-race-engineer-setup-0.7.1.exe` from Assets. The installer is
+unsigned and includes Python. Use the accompanying `.sha256` file to
+verify the download.
+
+- **Overlay.** Enable *Race → Track map* for a resizable circuit map.
+  On first use it tries to avoid saved panels. *Track traffic* now shows
+  up to three cars ahead and three behind, ordered by distance along the
+  circuit.
+- **Both maps** use equal-sized arrows without position numbers. The
+  observed car stays green. Other race colours reflect position and
+  full laps of separation. A **P** marks cars in the pit lane. Flag
+  alerts have moved off the map and remain available in the *Flags*
+  layer and Observer's header, standings and driver panel. Delayed
+  updates no longer return a car to the map after a garage jump.
+- **Observer timing.** Compare sectors with the drivers one place ahead
+  and behind in a race, or with the driver's previous best in practice
+  and qualifying. Qualifying adds P1's best lap, or P2's when leading.
+  Race gap trends reset after pit visits, a change of rival or lost timing.
+- **Driver panel.** Follow speed and gear alongside the speed difference
+  from the best lap, three-lap pace, tyre temperatures and slip counts
+  per wheel. Average fuel use and the projected finish margin help plan
+  the rest of the race. This view replaces the RPM and pedal bars.
+
 ## [0.7.0] — 2026-12-22
 
 Select laps with checkboxes, compare braking and throttle at each

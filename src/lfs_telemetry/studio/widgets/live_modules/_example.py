@@ -4,6 +4,22 @@ from __future__ import annotations
 
 from ..live_data_source import LiveDataSource
 
+# AS5, in race order. Path node, world X/Y in metres and nose angle in radians.
+_MAP_GRID = (
+    (892, -604.1, -652.0, -0.274),
+    (788, -901.7, -1051.8, 1.754),
+    (714, -217.0, -820.0, 2.744),
+    (591, 380.7, -367.1, 0.721),
+    (479, 783.5, -903.3, 0.496),
+    (356, 866.7, -503.5, -1.633),
+    (264, 9.7, -48.2, -1.799),
+    (166, -353.1, -116.3, -3.126),
+    (85, -97.7, 639.3, 3.044),
+    (21, -330.3, 937.4, -0.488),
+    (956, -603.4, -14.5, -0.011),
+    (699, -168.5, -654.6, 2.966),
+)
+
 # BL1. The lapped car is closer than either direct rival.
 # Race position, driver, lap, path node and world coordinates.
 _TRAFFIC_DRIVERS = (
@@ -11,6 +27,7 @@ _TRAFFIC_DRIVERS = (
     (3, "Vidal", 9, 372, -48.4, 188.6),
     (4, "Nova", 9, 369, -54.7, 159.3),
     (5, "Arno", 9, 364, -61.6, 111.4),
+    (6, "Vega", 9, 360, -63.3, 74.2),
     (7, "Costa", 9, 367, -58.1, 139.9),
     (16, "Milo", 8, 370, -52.8, 169.0),
 )
@@ -21,6 +38,29 @@ class ExampleSource(LiveDataSource):
 
     def __init__(self, layer: str) -> None:
         super().__init__()
+        if layer == "track_map":
+            self.feed(
+                {
+                    "track": "AS5",
+                    "session_mode": "race",
+                    "standings": [
+                        {
+                            "pos": pos,
+                            "view": pos == 4,
+                            "lap": 7 if pos == 12 else 9,
+                            "laps_vs_view": 1 if pos == 1 else -1 if pos == 12 else 0,
+                            "is_ai": pos in (2, 8),
+                            "node": node,
+                            "x": x,
+                            "y": y,
+                            "heading_rad": angle,
+                            "in_pit": pos == 11,
+                        }
+                        for pos, (node, x, y, angle) in enumerate(_MAP_GRID, 1)
+                    ],
+                }
+            )
+            return
         if layer == "track_traffic":
             self.feed(
                 {

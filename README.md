@@ -11,8 +11,9 @@ analyse files from the command line or Python.
 | --- | --- |
 | Review laps without starting LFS | [Try the two sample laps](#compare-two-laps) or [import a replay lap](#importing-a-lap-from-an-lfs-replay-raf). |
 | Record a session | [Install Studio](#install-and-run), [connect LFS](#set-up-lfs) and press **CAPTURE**. |
-| Drive with live data | [Choose overlay modules](#live-driving-and-observation), then start capture. An overlay-only mode skips CSV recording. |
-| Follow a driver from another screen | Enable the [Observer page](#live-driving-and-observation) and open the address Studio shows. |
+| Drive with live data | [Choose overlay layers](#overlay), then start capture. Overlay-only mode skips CSV recording. |
+| Locate cars on track | Enable [the map and traffic layers](#track-map-and-traffic) to see the whole field and the closest cars. |
+| Follow a driver from another screen | Enable the [Observer page](#observer), open the address Studio shows and [compare sectors](src/lfs_telemetry/data/docs/MANUAL.en.md#124-comparing-sectors-live). |
 
 This guide describes the code in this branch. A published installer may
 contain an earlier interface. Check *Help → About* for your build and
@@ -56,7 +57,7 @@ snapshot updated ten times a second.
 | Area | How to use it |
 | --- | --- |
 | **Analysis** | Open any of the nine topics below. Returning from another area brings back the last topic. |
-| **Overlay** | Choose from 16 independent windows for timing, car data and race information. Preview a module, place it over LFS or mirror it in SteamVR. |
+| **Overlay** | Choose from 17 independent windows for timing, car data and race information. Preview a module, place it over LFS or mirror it in SteamVR. |
 | **Observer** | See session and driver information and share a read-only browser page on this computer or your local network. |
 | **Telemetry channels** | Inspect specific signals. Two built-in views provide starting points. *Standard view* groups Pedals, Contact, Loads, Steering, Forces and Drivetrain. *Blank view* starts with one empty chart. |
 
@@ -266,7 +267,20 @@ hide the windows.
 | --- | --- |
 | Timing | *Delta bar* and *Speed delta* compare your current position with your best lap in the live session. *Session info* switches between a compact view and standings. *Gap ahead* and *Gap behind* refer to the cars next to you in the standings. |
 | Car | Read gear, RPM, speed, fuel percentage, estimated laps of fuel, grip and acceleration. *Grip* shows how much of each tyre's contact patch still grips. Separate lamps signal lock-up, wheelspin and sideways sliding. Several can light together. |
-| Race | *Radar* shows nearby cars around you through 360°. *Track traffic* centres your car between the nearest two ahead and two behind along the circuit, including lapped cars. *Flags* appears during blue or yellow flags. *Pit limiter* appears in the pit lane even with the limiter off. Check the configured speed limit. |
+| Race | *Radar* covers 360° around the car. *Track traffic* and *Track map* help you find clear track. *Flags* appears during blue or yellow flags. *Pit limiter* appears in the pit lane even with the limiter off. Check the configured speed limit. |
+
+### Track map and traffic
+
+Under *Overlay → Race*, select a layer by name to try it with sample
+data, then tick its box to show it over LFS. Both layers need InSim
+positions and a recognised circuit.
+
+- *Track map* is off by default. Move or resize it to suit your view.
+  Your arrow stays green. See the [map key](src/lfs_telemetry/data/docs/MANUAL.en.md#108-live-map-and-colours).
+- *Track traffic* keeps your row in the centre with up to three cars
+  ahead and three behind, ordered by distance in metres along the
+  circuit. It includes lapped cars and skips cars in the pits.
+  A car 12 m away can be a lap behind in the standings.
 
 ### Observer
 
@@ -276,11 +290,34 @@ from my local network* and use the network address. Studio normally uses
 port 8765 and can choose another free port. It remembers both switches.
 Turn sharing off when finished.
 
-The page shows standings, sector times when available, flags, a circuit
-map and the observed driver's pedals, speed, gear, RPM and fuel. In a
-fixed-lap race, a driver on the lead lap can see the estimated fuel
-margin at the finish. A working address confirms the page is available.
-Check the data status separately.
+Check the data status once the page opens. Alongside the standings,
+flags and map, the observed driver's panel shows gear, speed and the
+speed difference from the best lap of the capture at the same point.
+
+- **Performance** shows lap times and the average of three consecutive
+  timed laps without pit visits. Sector comparisons switch automatically.
+  Practice and qualifying compare the last lap with the driver's best
+  lap before it. Qualifying also uses P1's best lap, or P2's when leading.
+  Each reference needs all sectors from that exact lap. Races compare
+  the same completed lap with the drivers one place ahead and behind.
+  If `Behind · P6` shows `+0.230` in S2, the chasing driver gained
+  0.230 s in that sector.
+- **Tyres** shows live air temperature inside each tyre, its change
+  between finish line crossings and counts of lock-ups, wheelspin and
+  sideways slides on the last complete lap.
+- In races, **Rivals** tracks the gaps to the drivers immediately ahead
+  and behind in the standings and how those gaps change each lap. In
+  practice and qualifying, **Best laps** compares their best times with
+  the observed driver's best.
+- **Strategy** shows fuel, average consumption and range. In fixed-lap
+  races, drivers on the lead lap can see their estimated surplus or
+  shortfall at the finish in laps and as a percentage of the tank.
+
+Both maps use equal-sized arrows. The observed car is always green.
+Other race colours depend on position and full laps of separation.
+A **P** marks cars in the pit lane. For flag alerts, enable the **Flags**
+overlay or check the Observer header, standings and driver panel.
+The standings also show positions and highlight the fastest lap.
 
 ## Troubleshooting
 
@@ -290,6 +327,7 @@ Check the data status separately.
 | No wheel data or distance comparison | Check `OutSim Opts 1ff` in LFS and the packet layout expected by the capture. The basic 64-byte packet lacks wheel data, driver inputs, steering torque and lap distance. Use time for files without distance. |
 | Missing laps | Check the workspace path and the search filter. Refresh with **F5**. Check that overlay-only mode was off while recording. A graph export is a report, separate from a capture. |
 | Empty live view | Start capture, ensure the car is moving and check the capture log. Try the overlay with *Gear* and *Speed*. Flags and pit information depend on events in LFS. |
+| Missing times or gaps in Observer | Check the [reference for this session](src/lfs_telemetry/data/docs/MANUAL.en.md#124-comparing-sectors-live). A driver change or pit visit means pace and tyre counts need fresh laps. |
 | Window layout changes after an update | On the first start with the previous split map layout, Studio keeps the window geometry and capture log visibility and opens the map on the right. Use *View → Reset Layout* to restore the current defaults. |
 | Studio exits unexpectedly | Check *Help → About* if the window opens. See `logs\studio.log` and, for native crashes, `logs\studio-crash.log` in the [data folder](#where-things-are-stored). Note the build and last action. Remove private details before sharing an excerpt. |
 

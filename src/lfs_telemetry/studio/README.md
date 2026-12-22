@@ -304,7 +304,8 @@ The overlay modules are in `widgets/live_modules/`: `_base.py` (the
 frameless, always-on-top, click-through-when-locked window every module
 derives from, with the one card, type scale and "no data" state they
 all share), `_layout.py` (where a module appears the first time it is
-shown), `radar.py`, `track_traffic.py`, `diagnostics.py` (flags, pit limiter, G-meter),
+shown), `radar.py`, `track_traffic.py`, `track_map.py`,
+`diagnostics.py` (flags, pit limiter, G-meter),
 `delta_bar.py`, `session.py`, `tyre_risk.py`, `gaps.py`, `inputs.py`
 (gear, revs) and `simple.py` (speed, fuel). A module is written in two
 halves: one turns the snapshot into the values it shows, the other
@@ -317,7 +318,7 @@ and every setting in the application settings under `overlay/…`.
 The layer picker separates visibility from selection. Selecting a name
 renders an isolated frame from `widgets/live_modules/_example.py` with the same
 painters as the desktop. `widgets/_overlay_preview.py` displays the result
-and the grip legend. The example never joins the shared reader or the VR
+and the grip or map legend. The example never joins the shared reader or the VR
 mirror. Only the visibility checkbox enables a live layer. The pit limiter
 and flags share one subscription while either layer is enabled. The pit
 window appears when InSim places the observed car in the pit lane. The
@@ -329,8 +330,27 @@ Track traffic uses `standings[].node` and world coordinates to estimate
 distances along the bundled track path. A lagging car or one outside
 the path has a null node. Older snapshots omit the field. Missing
 reference data produces an unavailable or partial data message.
-The highlighted row stays between the two closest cars on each side.
-Lap count and race position never determine the row order.
+The highlighted driver row stays in the centre. Up to three cars ahead
+and three behind appear in order of distance, with the nearest cars
+next to the driver's row. Lap count and race position never determine
+the row order. Cars in the pit lane are excluded. When the observed
+driver enters the pit lane the list gives way to a pit message.
+
+Track map is an optional Race layer, off by default. It requires a
+known circuit outline and car positions from InSim. The overlay skips
+cars with a null node except for pit lane cars with a valid heading.
+Arrows follow each car's heading. A square indicates missing heading data.
+Both maps use `telemetry.map_markers.map_arrow` to select a colour from
+`telemetry.map_markers.MAP_ARROW_HEX`. The overlay converts these values
+to `QColor` in `theme.py` and the Observer embeds them in the page.
+The palette follows the screenshot in the LFS interface manual and
+is independent of the player's in-game preferences. The observed car
+stays green. All cars share one marker size. For other cars in races,
+full-lap differences take priority over human and AI colours. A **P**
+marks pit lane traffic. The standard position, size and background
+opacity controls apply. On first activation the map tries the opposite
+side if a restored layer occupies its default slot. Existing positions
+and sizes are preserved.
 
 The keys of the snapshot are a contract between the capture
 (`lfs_telemetry.telemetry.live_publisher.build_snapshot`) and these
@@ -343,46 +363,58 @@ only when the picture changed. `openvr` is optional (the `vr` extra) and
 imported lazily; without it, or without SteamVR, the mirror reports why
 and Studio works as before.
 
-### The observer page
+### The Observer page
 
-The Observer tab serves the session as a web page to somebody who
-watches. Three pieces, none of which knows Qt but the tab:
+The Observer tab connects three components that run without Qt.
 
-- `lfs_telemetry.telemetry.observer_feed` makes the picture from a snapshot
-  (`observer_state`) and remembers what one snapshot cannot say: who has
-  just gained or lost a place (`PlaceWatch`), and what the gap to the car
-  in front of the observed one and to the car behind changed over its
-  last lap (`GapWatch`, read each time it crosses the line);
+- `lfs_telemetry.telemetry.observer_feed` builds `observer_state` from the
+  snapshot, recent changes of position (`PlaceWatch`) and race gap
+  trends (`GapWatch`). The page receives this reduced state as JSON.
 - `lfs_telemetry.app.observer_server` (`ObserverServer`) is a
   standard-library HTTP server in a thread of its own. It serves the page,
   the bundled Oxanium font and three JSON documents (`set_state`,
   `set_track`, `set_strings`). It accepts only `GET` and `HEAD` on fixed
   paths. The default binding is 127.0.0.1. LAN access requires opting in.
-- `lfs_telemetry.app.observer_page` is the page, one HTML string with
-  no outside resource. It asks for `state.json` four times a second and draws it; every
-  name of a driver is escaped before it becomes HTML.
+- `lfs_telemetry.app.observer_page` is a self-contained HTML page. It
+  requests `strings.json` on startup, `track.json` on a track change
+  and `state.json` four times a second. It escapes driver names before
+  displaying them in HTML.
 
-`widgets/observer_tab.py` owns the server: it starts and stops it as its
-two boxes say, feeds it from the shared live reader (of which it is a
-viewer while it serves, whatever tab is on screen) and shows the
-address. It distinguishes a reachable page from fresh timing data and
-displays the observed driver's summary only while the data are live.
-The session tiles compare the last lap with the driver's best and
-that time with the fastest lap. The browser uses the existing capture
-estimate (`fuel_margin_laps`) only while the observed driver is on the
-lead lap of a fixed-lap race. A stale snapshot, an explicit InSim
-disconnect or the end of capture clears the estimate. Older snapshots
-can omit the connection flags.
-The texts of the page are `tr()` texts of the tab
-(`page_strings`), so the page speaks the language of the application. A
-key the page reads from the snapshot has a line in `READERS` of the
-contract test, under `observer`.
+`widgets/observer_tab.py` owns the server and subscribes to the shared
+live reader while serving, even when another tab is open. It supplies
+translated labels through `page_strings`. The tab distinguishes page
+availability from fresh timing data. Its tiles compare the last lap
+with the driver's best and that time with the fastest lap. A stale
+reader preserves the last picture but clears gap trends, speed delta
+and the finish fuel estimate.
 
-The sectors of each car's last lap are worked out where the laps are,
-in the capture: `telemetry.live_publisher.SectorBook` reads every lap
-once, keeps the best time of each sector for each car and marks the
-sectors of the last lap in the standings (`sectors_ms`, `sector_marks`:
-2 the best of the session, 1 the best of that car, 0 neither).
+The browser draws car positions even without a circuit outline. With
+an outline it extends the bounds to include pit lane coordinates.
+Pit badges stay upright as the arrows turn. Both maps leave position
+numbers in the standings. The dedicated Flags layer and the Observer
+header, standings and driver panel handle flag alerts.
+
+The observed driver's panel shows gear, speed and the speed difference
+from the best lap at the same point. Four sections use the fields described
+in the [live snapshot reference](../telemetry/README.md#live-snapshot-fields).
+
+- **Performance** shows lap times and sector differences in seconds,
+  calculated as observed time minus reference. Race comparisons use
+  the adjacent positions independently and require the same completed
+  lap. Practice and qualifying use the driver's previous best.
+  Qualifying also uses P1's best lap, or P2's when the driver leads.
+- **Tyres** joins live temperatures and last-lap data by wheel corner.
+  Missing counts display as dashes. Zero means no detected events.
+- **Rivals** compares gaps at consecutive crossings against the same
+  cars in the race standings. A negative change means the gap narrowed.
+  A pit visit or invalid interval breaks the affected comparison.
+  In timed sessions **Best laps** compares personal bests instead.
+- **Strategy** converts `fuel_margin_laps` to a percentage of the tank
+  using `fuel_burn_pct_per_lap`. A finish estimate requires live data
+  and a driver on track, still racing on the lead lap of a fixed-lap race.
+
+Each snapshot field consumed by `observer_state` or the two watches
+belongs in the contract test's `READERS` table under `observer`.
 
 ## 6. Threads
 

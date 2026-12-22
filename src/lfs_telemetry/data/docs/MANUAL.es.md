@@ -13,8 +13,9 @@ negrita coinciden con los controles de la aplicación.
 | Inicio | [1. Instalación](#1-instalación-y-actualizaciones) · [2. Conectar LFS](#2-conexión-con-lfs) · [3. Ventana y atajos](#3-la-ventana-de-studio) · [4. Elegir vueltas](#4-seleccionar-vueltas-y-fijar-una-referencia) |
 | Comparación | [5. Análisis y canales](#5-análisis-y-canales-de-telemetría) · [6. Amortiguadores](#6-amortiguadores) · [7. Sectores](#7-sectores) · [8. Tanda](#8-tanda) |
 | En directo | [9. Grabar](#9-grabar-una-sesión) · [10. Overlay](#10-la-pestaña-overlay) · [11. RV](#11-duplicar-el-overlay-en-rv) · [12. Observador](#12-la-pestaña-observador) |
+| En pista | [Tráfico y radar](#107-distinguir-rivales-y-tráfico) · [Mapa en directo y colores](#108-mapa-en-directo-y-colores) · [Panel del piloto](#123-panel-del-piloto-observado) · [Comparar sectores](#124-comparar-sectores-en-directo) |
 | Consulta | [13. Mapa y altimetría](#13-mapa-y-altimetría) · [14. Menús y RAF](#14-menús-e-importación-de-repeticiones) · [15. Datos del coche](#15-datos-del-coche) · [16. Archivos y copias](#16-archivos-y-copias-de-seguridad) |
-| En pista | [17. Ejemplos](#17-tres-formas-de-trabajar) · [18. Solucionar problemas](#18-solución-de-problemas) · [19. Límites](#19-cómo-interpretar-los-resultados) |
+| Ayuda | [17. Ejemplos](#17-tres-formas-de-trabajar) · [18. Solucionar problemas](#18-solución-de-problemas) · [19. Límites](#19-cómo-interpretar-los-resultados) |
 
 ## 1. Instalación y actualizaciones
 
@@ -871,7 +872,7 @@ en práctica. En carrera puedes añadir **Radar**, **Banderas** y
 **Vueltas de combustible**. La aplicación recuerda las capas marcadas,
 su posición, tamaño y opacidad.
 
-### 10.1. Las 16 capas
+### 10.1. Las 17 capas
 
 **Tiempos**
 
@@ -916,7 +917,8 @@ puede quedar solo la distancia.
 | **Banderas** | A la izquierda aparece la azul del piloto observado. A la derecha, la amarilla si LFS señala un coche lento o detenido. Pueden aparecer juntas. La capa se oculta al retirarse la última. |
 | **Limitador de boxes** | Aparece solo cuando InSim sitúa al coche observado en la calle de boxes. Indica velocidad, límite y diferencia aunque el limitador esté apagado. Al activarlo parpadean los pilotos laterales. |
 | **Radar** | Vista de 360° de los coches cercanos. Tu coche celeste apunta hacia arriba. El morro y las lunas indican hacia dónde apunta cada rival. |
-| **Tráfico en pista** | Tu fila celeste queda en el centro. Arriba aparecen hasta dos coches por delante y abajo hasta dos por detrás. Los más cercanos quedan junto a ti. A la izquierda ves los metros siguiendo la pista y, en carrera, a la derecha el puesto. |
+| **Tráfico en pista** | Tu fila celeste queda en el centro. Arriba aparecen hasta tres coches por delante y abajo hasta tres por detrás. Los más cercanos quedan junto a ti. A la izquierda ves los metros siguiendo la pista y, en carrera, a la derecha el puesto. |
+| **Mapa del circuito** | Sitúa los coches en un trazado reconocido con los datos de posición de InSim. Cada flecha apunta hacia el morro del coche. Si falta la orientación, el marcador no indica dirección. |
 
 En boxes, el indicador es verde si vas al menos 1 km/h por debajo del
 límite, rojo si lo superas en más de 1 km/h y amarillo en el intervalo
@@ -927,9 +929,11 @@ en RV.
 
 ### 10.2. Colocar las ventanas
 
-- Al activarlas por primera vez, la clasificación y las diferencias van
-  a la izquierda, los datos del coche y los deltas abajo, y las capas de
-  carrera a la derecha.
+- La clasificación y las diferencias aparecen a la izquierda, los datos
+  del coche y los deltas abajo y las alertas a la derecha. El mapa se
+  abre a la derecha en pantallas anchas y a la izquierda en las estrechas.
+  Si al activarlo por primera vez otra capa ocupa su sitio, Studio prueba
+  el lado opuesto. Respeta las posiciones y tamaños que ya guardaste.
 - Arrastra la ventana para moverla y su esquina inferior derecha para
   cambiar el tamaño. El contenido se adapta al espacio disponible.
 - Al pie de **Overlay**, marca **Bloquear el overlay (los clics pasan al
@@ -1037,7 +1041,44 @@ a los doblados y omite los coches en boxes. Por ejemplo, puedes tener a
 un doblado a 12 m y a tu rival por posición a varios segundos. Ambas
 lecturas son compatibles. Hace falta un trazado reconocido e información
 de posición de InSim. **Datos parciales** avisa de posiciones incompletas
-o aproximadas.
+o aproximadas. Si entras en boxes, la lista se sustituye por **EN BOXES**.
+
+### 10.8. Mapa en directo y colores
+
+En **Overlay**, busca **Carrera** y pulsa **Mapa del circuito** para
+ver la leyenda y probar la capa con datos de ejemplo. Marca su casilla
+para mostrarla sobre LFS. Viene desactivada. Puedes usarla en práctica,
+clasificación y carrera, con independencia de la página del Observador.
+Para ver las trazadas de vueltas guardadas, abre el
+[mapa de análisis](#131-mapa-del-circuito).
+
+La pista permanece fija y cada flecha gira con el coche. Un cuadrado
+indica que falta la orientación. Todas las flechas tienen el mismo tamaño
+y brillo. El coche observado siempre es verde. La **P** señala los coches
+en boxes. En la tabla verás los puestos y la vuelta rápida. Marcar un
+mejor tiempo no cambia el color de la flecha. Activa la capa
+**Banderas** para ver los avisos de bandera azul y amarilla.
+
+Para los demás coches en carrera, «delante» y «detrás» se refieren al
+puesto en la clasificación. Los colores coinciden con la captura del
+[manual de la interfaz de LFS](https://en.lfsmanual.net/wiki/Options/Interface).
+La paleta se mantiene aunque personalices los colores en el juego.
+
+| Otro coche | Por delante de ti | Por detrás de ti |
+| --- | --- | --- |
+| Piloto humano | Amarillo | Naranja |
+| Piloto de IA | Azul claro | Azul intenso |
+| Una vuelta completa o más de diferencia, incluida la IA | Amarillo pálido | Naranja oscuro |
+
+La última fila tiene prioridad. Si dos coches completan la misma vuelta
+con un segundo de diferencia, conservan sus colores habituales aunque
+durante ese segundo sus contadores de vueltas sean distintos.
+En práctica y clasificación, o si falta el orden de carrera, los otros
+coches aparecen en un tono neutro.
+
+La capa necesita un trazado reconocido y posiciones de InSim. Si faltan
+los datos del trazado, el [Observador](#122-seguir-la-sesión) aún puede
+mostrar la posición relativa de los coches sobre un fondo sin circuito.
 
 [Volver al índice](#índice)
 
@@ -1112,24 +1153,89 @@ y **Mejor vuelta** compara con la más rápida de la sesión.
 | --- | --- |
 | Cabecera | Circuito, tipo de sesión, vuelta del líder y progreso cuando se conoce el total, vuelta rápida y piloto. La bandera de pista señala pista libre, amarilla con los coches implicados o cuadros cuando ya hay ganador. |
 | **Posiciones** | En carrera se ordena por puesto. Ves la diferencia con el líder, el intervalo con el coche anterior, tiempos y paradas. En práctica y clasificación se ordena por mejor vuelta. |
-| **Piloto observado** | Posición, vuelta, diferencias, marcha, velocidad, revoluciones, pedales, combustible, tiempos y sectores de la última vuelta. En carrera también se muestra el cambio de la diferencia con cada rival cercano cuando hay suficientes datos. |
-| **Circuito** | Coches numerados por posición. El piloto observado es celeste. El gris indica boxes y un aro morado identifica la vuelta rápida. Las banderitas distinguen al que recibe la azul y al coche lento o detenido que causa la amarilla. |
+| **Piloto observado** | La cabecera indica posición, vuelta, diferencia, marcha y velocidad. «Δ ref. −3,2» indica que el piloto pasa por ese punto 3,2 km/h más despacio que en su mejor vuelta de la captura. |
+| **Circuito** | Cada flecha apunta hacia el morro del coche. El coche observado siempre es verde. La **P** señala los coches en boxes. |
 
-- Una flecha verde indica que un coche ha ganado posición y una roja,
-  que ha perdido. Permanecen unos 12 s. Las banderitas junto al nombre
-  también indican quién ha terminado.
+- Las flechas comparten la [leyenda del mapa del overlay](#108-mapa-en-directo-y-colores).
+- El mapa sitúa el coche donde lo indica LFS, también en boxes. Solo
+  se dibuja el trazado principal. La **P** junto al coche aparece al
+  entrar en la calle de boxes y se quita al salir, incluso si el piloto
+  pasa sin parar. Si salta al garaje, desaparece del mapa hasta que
+  vuelve a pista. Un cuadrado pequeño indica que falta la orientación.
+- En la tabla, una flecha verde indica que un coche ha ganado posición
+  y una roja, que ha perdido. Permanecen unos 12 s. Las banderas junto
+  al nombre indican quién recibe la azul, qué coche lento o detenido
+  provoca la amarilla y quién ha terminado. El panel del piloto
+  también muestra los avisos del coche observado.
 - En la última vuelta y sus sectores, el verde destaca la mejor marca
   personal y el morado la mejor de la sesión. Con dos líneas de parcial
   hay tres sectores. Si faltan parciales, esa vuelta queda sin tiempos
   de sector. En pantallas estrechas consulta el panel del piloto para
   verlos. Sin líneas de parcial, la tabla omite esas columnas.
-- Un cambio de `−0,3 s` por vuelta significa que los coches se acercan.
-  Si es el de delante, le estás recortando tiempo. Si es el de detrás,
-  se está acercando a ti. Se comparan dos pasos consecutivos por meta
-  en carrera frente al mismo coche. Al cambiar de rival se vuelve a medir.
-- El combustible se expresa en porcentaje y vueltas de autonomía. El
-  margen estimado al final de una carrera a vueltas sigue las condiciones
-  de la sección 10.6. Se oculta al perder la señal.
+
+### 12.3. Panel del piloto observado
+
+En el navegador, busca **Piloto observado**. En un móvil aparece
+encima del mapa. Un guion indica que falta una lectura. Si cambia el
+piloto, se vuelve a calcular el ritmo y empieza un nuevo historial de
+neumáticos, incluso en un relevo con el mismo coche.
+
+- **Rendimiento** muestra el tiempo de la vuelta en curso y su delta
+  respecto a la mejor vuelta de la captura. **Media 3 v** requiere tres
+  vueltas cronometradas completas y consecutivas sin pasar por boxes.
+  Debajo aparecen los [sectores de la última vuelta](#124-comparar-sectores-en-directo).
+- **Neumáticos** muestra la temperatura del aire dentro de cada rueda.
+  FL y FR son las delanteras izquierda y derecha, RL y RR las traseras
+  izquierda y derecha. **Δ en meta °C** compara las lecturas de los
+  dos últimos pasos consecutivos por meta. Los contadores estiman
+  cuántos bloqueos, patinajes y deslizamientos laterales empezaron en
+  cada rueda durante la última vuelta completa. Un deslizamiento continuo
+  cuenta una sola vez, aunque cruce la meta. Un cero indica que no se
+  detectó ningún episodio. Si faltan muestras de rueda, el contador
+  queda sin dato.
+- En práctica y clasificación, **Mejores vueltas** muestra los mejores
+  tiempos de los pilotos que ocupan el puesto anterior y el siguiente.
+  **Δ con tu mejor (s)** resta cada uno de esos tiempos al mejor del
+  piloto observado. Un valor de `+0.016` indica que le faltan 16 milésimas
+  para igualar esa marca.
+- En carrera, **Rivales** muestra el intervalo con esos dos pilotos.
+  **Δ s / vuelta** indica cuánto ha cambiado el intervalo entre dos
+  pasos consecutivos por meta. Se necesitan nuevas lecturas si cambia
+  el rival, si uno entra en boxes o si se pierde el dato.
+- **Estrategia** indica el combustible disponible, el
+  [consumo medio y la autonomía](#106-estimar-el-combustible-hasta-la-meta).
+  En una carrera a un número fijo de vueltas, si el piloto sigue en la
+  vuelta del líder, se estima el margen en meta. Por ejemplo, con un
+  consumo del 2 % del depósito por vuelta, `−0,5 v` equivale a un
+  déficit del 1 % del depósito. El margen y la comparación de velocidad
+  se ocultan en boxes, al terminar o si se pierde la señal.
+
+### 12.4. Comparar sectores en directo
+
+En **Rendimiento**, la fila **Última vuelta (s)** muestra cuánto tardó
+el piloto observado en recorrer cada sector. Las filas inferiores
+muestran su tiempo menos el de referencia. Un valor negativo en verde
+indica tiempo ganado y uno positivo en rojo, tiempo perdido.
+Cada fila se calcula por separado y requiere todos los parciales de
+ambas vueltas.
+
+| Sesión | Referencia automática | Cuándo se puede comparar |
+| --- | --- | --- |
+| Práctica | **Mejor previa** | Al disponer de una vuelta anterior cronometrada. Si el piloto acaba de batir su récord, se compara con el récord anterior. |
+| Clasificación | **Mejor previa** y la mejor vuelta de P1, o de P2 si el piloto observado lidera | Se usa la vuelta real de cada referencia. Si falta un parcial de la mejor vuelta, aparecen guiones en esa fila. |
+| Carrera | **Delante** y **Detrás** en la clasificación | Ambos coches deben estar en pista y haber completado la misma vuelta. El líder solo ve la fila de detrás y el último, la de delante. |
+
+Si el piloto va quinto, en `Detrás · P6` puedes ver `−0.292` en S1,
+`+0.230` en S2 y `−0.174` en S3. El perseguidor recuperó 0,230 s en
+S2, pero el piloto observado fue 0,236 s más rápido en el conjunto de
+la vuelta. Un mensaje útil por radio sería «Te recorta dos décimas en
+el segundo sector. Le ganas tiempo en los otros dos».
+
+Para comprobar si la ventaja crece, mira **Rivales**. Aquí un valor
+negativo en **Δ s / vuelta** siempre significa que los coches se
+acercan. Si aparece `−0.3` en **Delante**, el piloto observado recorta
+tres décimas. Si aparece en **Detrás**, el perseguidor se las recorta
+al piloto observado.
 
 [Volver al índice](#índice)
 
@@ -1422,8 +1528,10 @@ personales o direcciones de red.
 | Quieres recuperar el `cfg.txt` anterior | Necesitas la configuración original | Cierra LFS y restaura la copia que hiciste en la sección 2.1. |
 | **● CAPTURAR** falla enseguida | El espacio de trabajo es una carpeta en la que no puedes escribir | Elige otra con **Archivo → Abrir espacio de trabajo…**. |
 | Las ventanas del overlay no se ven sobre LFS | LFS se ejecuta a pantalla completa exclusiva | Consulta la [sección 10.4](#104-lfs-a-pantalla-completa). |
-| El overlay muestra **SIN DATOS** | No hay ninguna captura en marcha | Pulsa **● CAPTURAR** en la barra de captura. |
-| El mapa no tiene imagen o no tiene trazada teórica | Pueden faltar datos de ese circuito | Las vueltas se dibujan igualmente. Puedes añadir tu propia imagen (sección 16). |
+| El overlay muestra **SIN DATOS** | La captura está detenida o han dejado de llegar muestras | Comprueba la [luz de conexión](#92-luz-de-conexión) y el registro. Si la captura está detenida, pulsa **● CAPTURAR**. |
+| El mapa o el tráfico indican **Sin referencia del trazado** | La aplicación no reconoce esa configuración del circuito | Comprueba el código del circuito. El [mapa en directo](#108-mapa-en-directo-y-colores) y el tráfico necesitan una referencia para ese trazado. |
+| Aparece **Sin posición en pista** | Hay una referencia del circuito, pero faltan posiciones válidas | Comprueba InSim y que el piloto esté en pista. **Datos parciales** en el tráfico indica que faltan posiciones o que alguna es aproximada. |
+| El mapa de análisis no tiene imagen o no tiene trazada teórica | Pueden faltar datos de ese circuito | Las vueltas se dibujan igualmente. Puedes añadir tu propia imagen (sección 16). |
 | La altimetría dice que el terreno está desactivado | Falta la malla o no se puede leer | Comprueba el archivo `.smx` en tu carpeta de datos (sección 13.2). El perfil de altura sigue disponible. |
 | La transferencia de carga o el uso de fricción no cuadran en un mod | La aplicación no conoce el coche | Consulta la sección 15. |
 | Studio se cierra al abrirlo tras una actualización | La distribución de paneles guardada puede ser incompatible | Comprueba la versión y los [registros](#16-archivos-y-copias-de-seguridad). Si el fallo ocurre en `_restore_state` al agrupar paneles, usa una compilación con la corrección de migración. Conserva `settings.ini` y tus grabaciones. |
@@ -1434,6 +1542,8 @@ personales o direcciones de red.
 | Hay datos en directo pero faltan CSV | Se activó el modo de solo overlay | Detén la captura, desmarca **Solo overlay (sin grabar CSV)** y vuelve a iniciarla. Las vueltas anteriores no quedaron grabadas. |
 | Una capa activada desaparece al conducir | Los avisos de boxes y banderas aparecen cuando corresponden | Comprueba la vista previa y las condiciones de cada [capa](#10-la-pestaña-overlay). |
 | La página del Observador abre pero no actualiza | La página está disponible y faltan datos recientes | Comprueba la captura y la entrada de muestras. Para otra pantalla revisa también la dirección y el puerto mostrados. |
+| Faltan diferencias por sector | Falta una vuelta de referencia completa o los coches han completado vueltas distintas | Comprueba la [referencia de la sesión](#124-comparar-sectores-en-directo). Si acabas de pasar por meta, espera a que cruce también el perseguidor. |
+| Han desaparecido la media y los contadores de neumáticos | Una parada, un relevo o un corte de datos interrumpió la serie | Comprueba la [telemetría del piloto](#123-panel-del-piloto-observado). Espera una vuelta completa para los contadores y tres seguidas para la media. |
 
 [Volver al índice](#índice)
 

@@ -9,10 +9,16 @@ from __future__ import annotations
 import pytest
 
 from lfs_telemetry.telemetry import build_lap_records
+from lfs_telemetry.telemetry.live_publisher import build_snapshot
+from lfs_telemetry.telemetry.observer_feed import observer_state
 from lfs_telemetry.telemetry.protocol import insim
 from lfs_telemetry.telemetry.protocol.insim import RaceContext
 from lfs_telemetry.telemetry.protocol.packets import (
+    PITLANE_DT,
     PITLANE_ENTER,
+    PITLANE_EXIT,
+    PITLANE_NO_PURPOSE,
+    PITLANE_SG,
     PTYPE_AI,
     PTYPE_REMOTE,
     SMALL_VTA,
@@ -37,6 +43,7 @@ from lfs_telemetry.telemetry.protocol.packets import (
     InSimPenalty,
     InSimPit,
     InSimPitLane,
+    InSimPitStopFinish,
     InSimPlayerLeaves,
     InSimPlayerTelepit,
     InSimRaceStart,
@@ -292,16 +299,63 @@ def test_listing_the_players_again_keeps_their_laps():
     assert ctx.lap_count[7] == 1
 
 
+@pytest.mark.parametrize("fact", [PITLANE_ENTER, PITLANE_DT, PITLANE_NO_PURPOSE, PITLANE_SG])
+def test_observer_marks_the_pit_lane_until_exit_even_without_a_stop(fact):
+    ctx = feed(RaceContext(), npl(1), InSimMCI(cars=[car(1)]))
+
+    def row():
+        return observer_state(build_snapshot(ctx, armed=True, samples_count=0))["rows"][0]
+
+    assert not row()["pit"]
+    feed(ctx, InSimPitLane(player_id=1, fact=fact))
+    assert row()["pit"]
+    if fact == PITLANE_ENTER:
+        feed(ctx, pit(1), InSimPitStopFinish(player_id=1, stop_time_ms=5200))
+        assert row()["pit"] and row()["stops"] == 1
+    feed(ctx, InSimPitLane(player_id=1, fact=PITLANE_EXIT))
+    assert not row()["pit"]
+
+
 def test_telepit_and_return():
     ctx = feed(RaceContext(), npl(1), InSimMCI(cars=[car(1)]), InSimPlayerTelepit(player_id=1))
     assert ctx.tele_pits == {1}
     assert 1 in ctx.players  # "player pit (keeps slot in race)"
     assert ctx.last_mci is not None and ctx.last_mci.cars == []  # not on the track
 
-    feed(ctx, npl(1, req_i=1))  # the answer to TINY_NPL only lists the player
+    # A reply to TINY_NPL only lists the player. A late position must not
+    # put the car back on the map or suppress other cars in the packet.
+    feed(ctx, npl(1, req_i=1), InSimMCI(cars=[car(1), car(2)]))
     assert ctx.tele_pits == {1}
+    assert ctx.last_mci is not None and ctx.last_mci.cars == [car(2)]
     feed(ctx, npl(1))  # "if PLID already exists, then leaving pits"
     assert ctx.tele_pits == set()
+    assert ctx.last_mci.cars == [car(2)]  # wait for the first fresh position
+    feed(ctx, InSimMCI(cars=[car(1), car(2)]))
+    assert {c.player_id for c in ctx.last_mci.cars} == {1, 2}
+
+
+def test_telepit_clears_one_pit_visit_and_keeps_stop_history():
+    ctx = feed(
+        RaceContext(),
+        npl(1),
+        npl(2),
+        InSimPitLane(player_id=1, fact=PITLANE_ENTER),
+        InSimPitLane(player_id=2, fact=PITLANE_ENTER),
+        pit(1),
+        pit(2),
+        InSimPlayerTelepit(player_id=1),
+    )
+    assert ctx.pit_lane == {2: PITLANE_ENTER}
+    assert set(ctx._pending_pits) == {2}
+    assert [stop.player_id for stop in ctx.pit_stops] == [1, 2]
+
+
+def test_race_restart_puts_a_telepitted_car_back_on_the_grid():
+    ctx = feed(RaceContext(), npl(1), InSimPlayerTelepit(player_id=1))
+    feed(ctx, rst(req_i=1), InSimMCI(cars=[car(1)]))
+    assert ctx.last_mci is not None and ctx.last_mci.cars == []
+    feed(ctx, rst(), InSimMCI(cars=[car(1)]))
+    assert ctx.last_mci is not None and ctx.last_mci.cars == [car(1)]
 
 
 def test_rename():

@@ -14,6 +14,7 @@ from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.theme import OVERLAY_DRIVER
 from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
+from lfs_telemetry.studio.widgets.live_modules._example import ExampleSource
 from lfs_telemetry.studio.widgets.live_modules.track_traffic import (
     TrackTrafficWindow,
     build_traffic_view,
@@ -62,29 +63,37 @@ def _snapshot(*others, track="BL1"):
 
 
 @pytest.mark.parametrize("track", ["BL1", "BL1R"])
-def test_two_nearest_per_side_across_finish_even_if_lapped(track):
+def test_three_nearest_per_side_across_finish_even_if_lapped(track):
     snap = _snapshot(
-        (5, -2, 0), (1, 3, 0), (16, 1, 0), (3, 2, 0), (7, -1, 0), (2, -3, 0), track=track
+        (5, -2, 0),
+        (1, 3, 0),
+        (16, 1, 0),
+        (8, 4, 0),
+        (3, 2, 0),
+        (7, -1, 0),
+        (2, -3, 0),
+        (6, -4, 0),
+        track=track,
     )
     view = build_traffic_view(snap)
     assert view.own.place == "P4" and not view.message
-    assert [r.place for r in view.ahead] == ["P16", "P3"]
-    assert [r.place for r in view.behind] == ["P7", "P5"]
-    assert 0 < view.ahead[0].metres < view.ahead[1].metres
-    assert 0 > view.behind[0].metres > view.behind[1].metres
+    assert [r.place for r in view.ahead] == ["P16", "P3", "P1"]
+    assert [r.place for r in view.behind] == ["P7", "P5", "P2"]
+    assert 0 < view.ahead[0].metres < view.ahead[1].metres < view.ahead[2].metres
+    assert 0 > view.behind[0].metres > view.behind[1].metres > view.behind[2].metres
 
 
-def test_exactly_alongside_keeps_both_neighbours_on_the_busy_side():
-    snap = _snapshot((3, 1, 0), (1, 2, 0), (8, 0, 0))
+def test_exactly_alongside_keeps_all_three_neighbours_on_the_busy_side():
+    snap = _snapshot((3, 1, 0), (1, 2, 0), (6, 3, 0), (8, 0, 0))
     view = build_traffic_view(snap)
-    assert [r.place for r in view.ahead] == ["P3", "P1"]
+    assert [r.place for r in view.ahead] == ["P3", "P1", "P6"]
     assert [(r.place, r.metres) for r in view.behind] == [("P8", 0)]
 
 
 def test_ties_are_stable_even_if_the_snapshot_order_changes():
-    snap = _snapshot((9, 1, 0), (3, 1, 0), (7, 1, 0))
+    snap = _snapshot((9, 1, 0), (3, 1, 0), (7, 1, 0), (11, 1, 0))
     view = build_traffic_view(snap)
-    assert [r.place for r in view.ahead] == ["P3", "P7"]
+    assert [r.place for r in view.ahead] == ["P3", "P7", "P9"]
     snap["standings"].reverse()
     assert build_traffic_view(snap) == view
 
@@ -126,10 +135,18 @@ def test_pits_and_qualifying():
     assert build_traffic_view(snap).message == tr("IN THE PITS")
 
 
+def test_layer_picker_shows_the_full_group_and_a_lapped_car(qapp):
+    example = ExampleSource("track_traffic")
+    view = build_traffic_view(example.snapshot)
+    assert view.own.place == "P4" and not view.message
+    assert [r.place for r in view.ahead] == ["P16", "P3", "P1"]
+    assert [r.place for r in view.behind] == ["P7", "P5", "P6"]
+
+
 @pytest.mark.parametrize("scale", [0.6, 1.0, 2.0])
 @pytest.mark.parametrize("full", [True, False])
 def test_driver_stays_in_middle_without_direction_labels(qapp, monkeypatch, scale, full):
-    snap = _snapshot((16, 1, 0), (3, 2, 0), (7, -1, 0), (5, -2, 0))
+    snap = _snapshot((16, 1, 0), (3, 2, 0), (7, -1, 0), (5, -2, 0), (2, 3, 0), (9, -3, 0))
     for car in snap["standings"]:
         car["name"] = f"N{car['pos']}"
         if not full and car["pos"] not in (4, 7):
@@ -153,6 +170,6 @@ def test_driver_stays_in_middle_without_direction_labels(qapp, monkeypatch, scal
         assert draws["N7"][1] != OVERLAY_DRIVER
         assert draws["N4"][0] == pytest.approx((win.height() + win._px(25) - win._px(8)) / 2, abs=1)
         names = sorted((key for key in draws if key.startswith("N")), key=lambda key: draws[key][0])
-        assert names == (["N3", "N16", "N4", "N7", "N5"] if full else ["N4", "N7"])
+        assert names == (["N2", "N3", "N16", "N4", "N7", "N5", "N9"] if full else ["N4", "N7"])
     finally:
         dispose(win)

@@ -12,8 +12,9 @@ channel guide. Names in bold match the controls in the app.
 | Start | [1. Install](#1-installation-and-updates) · [2. Connect LFS](#2-connecting-to-lfs) · [3. Window and keys](#3-finding-your-way-around-studio) · [4. Select laps](#4-choosing-laps-and-setting-a-reference) |
 | Compare | [5. Analysis and channels](#5-analysis-and-telemetry-channels) · [6. Dampers](#6-dampers) · [7. Sectors](#7-sectors) · [8. Stint](#8-stint) |
 | Live | [9. Capture](#9-recording-a-session) · [10. Overlay](#10-the-overlay-tab) · [11. VR](#11-vr-mirror) · [12. Observer](#12-the-observer-tab) |
+| On track | [Traffic and radar](#107-distinguishing-rivals-from-traffic) · [Live map and colours](#108-live-map-and-colours) · [Driver panel](#123-observed-driver-panel) · [Compare sectors](#124-comparing-sectors-live) |
 | Reference | [13. Map and elevation](#13-track-map-and-elevation) · [14. Menus and RAF](#14-menus-and-replay-import) · [15. Car data](#15-car-data) · [16. Files and backups](#16-files-and-backups) |
-| Practice | [17. Examples](#17-three-practical-workflows) · [18. Troubleshooting](#18-troubleshooting) · [19. Limits](#19-interpreting-the-results) |
+| Help | [17. Examples](#17-three-practical-workflows) · [18. Troubleshooting](#18-troubleshooting) · [19. Limits](#19-interpreting-the-results) |
 
 ## 1. Installation and updates
 
@@ -821,7 +822,7 @@ For a simple practice layout, try **Delta bar** and **Grip**. In a race
 you can add **Radar**, **Flags** and **Laps of fuel**. Studio remembers
 the ticked layers, their position, size and opacity.
 
-### 10.1. The 16 layers
+### 10.1. The 17 layers
 
 **Timing**
 
@@ -866,7 +867,8 @@ speeds you may see just the distance.
 | **Flags** | The observed driver's blue flag appears on the left. Yellow appears on the right when LFS flags a slow or stopped car. Both can appear together. The layer hides when the last flag clears. |
 | **Pit limiter** | Appears only while InSim places the observed car in the pit lane. Shows speed, limit and difference even with the limiter off. The side lamps flash with the limiter on. |
 | **Radar** | A 360° view of nearby cars. Your light blue car points up. The nose and windows show which way each rival faces. |
-| **Track traffic** | Your light blue row stays in the middle. Up to two cars ahead appear above you and two behind appear below. The closest sit next to you. The left column shows metres along the track. In a race, the right column shows position. |
+| **Track traffic** | Your light blue row stays in the middle. Up to three cars ahead appear above you and up to three behind appear below. The closest sit next to you. The left column shows metres along the track. In a race, the right column shows position. |
+| **Track map** | Follow the whole field on a recognised circuit using InSim positions. Each arrow points where the car faces. A marker without a direction means the heading is missing. |
 
 In the pits, the indicator is green at least 1 km/h below the limit,
 red more than 1 km/h above it and yellow in between. The colour is a
@@ -876,8 +878,11 @@ and the flags disappear on signal loss, including in VR.
 
 ### 10.2. Placing the windows
 
-- When first enabled, standings and gaps appear on the left, car data
-  and deltas along the bottom, and race layers on the right.
+- Standings and gaps appear on the left, car data and deltas along
+  the bottom and alerts on the right. The map opens on the right on
+  wide screens and on the left on narrower ones. When first enabled,
+  it tries the opposite side if another layer occupies its space.
+  Studio keeps the positions and sizes you have already saved.
 - Drag a window to move it. Drag its bottom right corner to resize it.
   The contents scale to fit.
 - At the bottom of **Overlay**, tick **Lock overlays (clicks go through
@@ -982,7 +987,43 @@ cars count and cars in the pits are excluded. For example, a lapped
 car can be 12 m away while your rival for position is several seconds
 away. Both readings can be correct. This layer needs a recognised
 track and InSim position data. **Partial data** warns of missing or
-approximate positions.
+approximate positions. When you enter the pit lane, **IN THE PITS**
+replaces the list.
+
+### 10.8. Live map and colours
+
+In **Overlay**, find **Race** and select **Track map** to see the key
+and try the layer with sample data. Tick its box to show it over LFS.
+It is off by default. It works in practice, qualifying and races,
+independently of the Observer page. To see the lines from recorded
+laps, open the [analysis map](#131-track-map).
+
+The circuit stays fixed as each arrow turns with its car. A square
+means the heading is missing. All cars use the same arrow size and
+brightness. The observed car stays green. A **P** marks cars in the pit
+lane. The standings show positions and highlight the fastest lap.
+Setting a faster time leaves the map colours unchanged. Enable the
+separate **Flags** layer for blue and yellow flag alerts.
+
+For the other cars in a race, ahead and behind refer to places in
+the standings. The colours match the screenshot in the
+[LFS interface manual](https://en.lfsmanual.net/wiki/Options/Interface).
+Changing your in-game colours leaves this palette unchanged.
+
+| Other car | Ahead of you | Behind you |
+| --- | --- | --- |
+| Human driver | Yellow | Orange |
+| AI driver | Light blue | Deep blue |
+| One full lap or more apart, including AI | Pale yellow | Dark orange |
+
+The last row takes priority. Two cars crossing the line a second apart
+on the same lap remain less than a lap apart even while their lap
+counters differ. In practice and qualifying, or if the race order is
+unknown, other cars use a neutral colour.
+
+The layer needs a recognised circuit and InSim positions. If the track
+outline is missing, [Observer](#122-following-the-session) can still
+show the relative positions of cars on a blank background.
 
 [Back to contents](#contents)
 
@@ -1055,25 +1096,82 @@ or has finished. **Last lap** compares with the driver's personal best.
 | --- | --- |
 | Header | Track, session type, leader's lap and progress when the total is known, fastest lap and driver. The track flag shows a clear track, yellow with the cars involved, or chequered once the race is won. |
 | **Classification** | In a race, cars are listed by position with the gap to the leader, interval to the car in front, lap times and pit stops. Practice and qualifying list cars by best lap. |
-| **Observed driver** | Position, lap, gaps, gear, speed, revs, pedals, fuel, times and last lap sectors. In a race you also see how each gap to a neighbouring rival is changing once there are enough data. |
-| **Track** | Cars numbered by position. The observed driver is light blue. Grey indicates the pits and a purple ring marks the fastest lap holder. Small flags identify a car receiving a blue flag and a slow or stopped car causing a yellow. |
+| **Observed driver** | The header shows position, lap, gap, gear and speed. A speed difference of “−3.2 vs ref.” means the driver is 3.2 km/h slower at this point than on their best lap of the capture. |
+| **Track** | Arrows show each car's heading. The observed car is always green. A **P** marks cars in the pit lane. |
 
-- A green arrow shows a gain in position and a red one a loss. They
-  remain visible for about 12 s. Small flags beside the name also
-  show who has finished.
+- The arrows share the [overlay map key](#108-live-map-and-colours).
+- The map places each car at its reported coordinates, even in the pit
+  lane. Only the main circuit is drawn. **P** appears beside the car
+  from pit entry to exit, including a drive-through. A jump to the garage
+  removes the car until it returns. A small square means heading is unavailable.
+- In the standings, a green arrow shows a gain in position and a red
+  one a loss. They remain visible for about 12 s. Flags beside each
+  name identify drivers receiving a blue flag, slow or stopped cars
+  causing a yellow, and drivers who have finished. The driver panel
+  repeats the alerts for the observed car.
 - In the last lap and its sectors, green marks a personal best and
   purple a session best. Two split lines give three sectors. Missing
   splits leave that lap without sector times. On narrow screens look
   in the driver's panel for them. Without split lines, the table omits
   the sector columns.
-- A change of `−0.3 s` per lap means the cars are getting closer. If
-  the rival is ahead, you are catching up. If the rival is behind,
-  they are catching you. The comparison needs two consecutive finish
-  crossings in a race against the same car. It restarts when the rival
-  changes.
-- Fuel appears as a percentage and an estimated range in laps. The
-  finish margin for a fixed-lap race follows the conditions in section
-  10.6. It disappears on signal loss.
+
+### 12.3. Observed driver panel
+
+Look for **Observed driver** in the browser. On a phone it appears
+above the map. A dash means a reading is missing. A driver change
+starts a new pace and tyre history, even when two drivers share a car.
+
+- **Performance** shows the current lap time and its delta against
+  the best lap of the capture. **3-lap avg.** needs three consecutive
+  complete timed laps without a pit visit. The
+  [last lap's sectors](#124-comparing-sectors-live) appear below.
+- **Tyres** shows the air temperature inside each tyre. FL and FR are
+  front left and right, RL and RR rear left and right. **Δ at line °C**
+  compares readings at the last two consecutive finish line crossings.
+  The counts estimate how many lock-ups, wheelspin events and sideways
+  slides started at each wheel on the last complete lap. A continuous
+  slide counts once, even across the line. Zero means no event was
+  detected. Missing wheel samples leave the count unavailable.
+- In practice and qualifying, **Best laps** shows the best times of
+  the drivers one place ahead and behind. **Gap to own best (s)**
+  subtracts each of those times from the observed driver's best.
+  A value of `+0.016` means the driver needs to find 16 milliseconds
+  to match that time.
+- In a race, **Rivals** shows the gap to each of those two drivers.
+  **Δ s / lap** shows how much each gap changed between two consecutive
+  finish line crossings. A change of rival, a pit visit by either car
+  or missing gap data restarts the comparison.
+- **Strategy** shows remaining fuel,
+  [average consumption and range](#106-estimating-fuel-at-the-finish).
+  In a fixed-lap race, drivers on the lead lap also get a finish
+  estimate. For example, at 2% of a tank per lap, `−0.5 laps` means a
+  shortfall of 1% of the tank. The finish estimate and speed comparison
+  disappear in the pits, after finishing or when the signal is lost.
+
+### 12.4. Comparing sectors live
+
+Under **Performance**, **Last lap (s)** shows how long the observed
+driver took through each sector. The rows below subtract the reference
+time from the driver's sector time. Green negative values mean time
+gained and red positive values mean time lost. Each row updates
+independently and needs all the splits from both laps.
+
+| Session | Automatic reference | When the comparison is available |
+| --- | --- | --- |
+| Practice | **Previous best** | Once the driver has an earlier timed lap. If they just set a personal best, the comparison uses the previous record. |
+| Qualifying | **Previous best** and P1's best lap, or P2's if the observed driver leads | Each row uses the splits from that actual lap. A missing split leaves the row unavailable. |
+| Race | **Ahead** and **Behind** in the standings | Both cars must be on track with the same last completed lap. The leader sees only the car behind and the last driver only the car ahead. |
+
+For a driver in P5, suppose `Behind · P6` shows `−0.292` in S1,
+`+0.230` in S2 and `−0.174` in S3. The chasing driver gained 0.230 s
+in S2, but the observed driver was 0.236 s faster over the whole lap.
+A useful radio call would be “They're gaining two tenths in sector two.
+You're quicker in the other two.”
+
+To check whether the lead is growing, look at **Rivals**. A negative
+**Δ s / lap** always means the two cars are getting closer. A change
+of `−0.3` in **Ahead** means the observed driver closed by three tenths.
+In **Behind**, it means the chasing driver closed by three tenths.
 
 [Back to contents](#contents)
 
@@ -1359,8 +1457,10 @@ addresses.
 | You want the previous `cfg.txt` back | You need the original settings | Close LFS and restore the backup you made in section 2.1. |
 | **● CAPTURE** fails at once | The workspace is a folder you cannot write to | Choose another one with **File → Open Workspace…**. |
 | The overlay windows are not visible over LFS | LFS runs in exclusive full screen | See [section 10.4](#104-lfs-in-full-screen). |
-| The overlay shows **NO DATA** | No capture is running | Press **● CAPTURE** on the capture bar. |
-| The track map has no picture or no theoretical line | The track may lack bundled data | The laps are still drawn. You can add your own picture (section 16). |
+| The overlay shows **NO DATA** | Capture has stopped or samples have stopped arriving | Check the [connection light](#92-connection-light) and the log. If capture is stopped, press **● CAPTURE**. |
+| The map or traffic layer shows **Track reference unavailable** | Studio does not recognise this circuit configuration | Check the circuit code. The [live map](#108-live-map-and-colours) and traffic layer both need a reference for that layout. |
+| **Track position unavailable** appears | The track is known but valid positions are missing | Check InSim and make sure the driver is on track. **Partial data** in traffic means some positions are missing or approximate. |
+| The analysis map has no picture or no theoretical line | The track may lack bundled data | The laps are still drawn. You can add your own picture (section 16). |
 | The elevation says the terrain is off | The mesh is missing or unreadable | Check the `.smx` file in your data folder (section 13.2). The height profile still works. |
 | Load transfer or friction use look wrong for a mod | The application does not know the car | See section 15. |
 | Studio closes at startup after an update | The saved panel layout may be incompatible | Check the version and [logs](#16-files-and-backups). For a crash in `_restore_state` while grouping panels, use a build with the layout migration fix. Keep `settings.ini` and your recordings. |
@@ -1371,6 +1471,8 @@ addresses.
 | Live data appears but no CSVs are saved | Overlay-only mode was enabled | Stop, clear **Overlay only (no CSV recording)** and start again. Earlier laps were not recorded. |
 | An enabled layer disappears while driving | Pit and flag warnings are conditional | Check the preview and the display conditions for that [layer](#10-the-overlay-tab). |
 | Observer opens but the data stops updating | The page is available but has no fresh timing data | Check capture and incoming samples. On another screen, check the displayed address and port as well. |
+| Sector differences are missing | A complete reference lap is missing or the cars have completed different laps | Check the [session reference](#124-comparing-sectors-live). If the observed driver has just crossed the line, wait for the chasing driver to cross too. |
+| The pace average and tyre counts disappeared | A pit visit, driver change or data gap interrupted the sequence | Check the [driver panel](#123-observed-driver-panel). Allow one complete lap for counts and three consecutive laps for the average. |
 
 [Back to contents](#contents)
 

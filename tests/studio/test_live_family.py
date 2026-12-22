@@ -358,20 +358,70 @@ def test_first_layout_stays_inside_a_small_screen(default_sizes, screen):
     assert len({(place.x(), place.y()) for place in places}) == len(places), "no two on one spot"
 
 
-def test_a_new_module_takes_its_place_and_a_moved_one_keeps_its_own(qapp, source):
+@pytest.mark.parametrize(
+    "screen",
+    [
+        QRect(0, 0, 1280, 680),  # 720p less the task bar
+        QRect(-1366, 0, 1366, 768),
+        QRect(0, 0, 1536, 824),
+        QRect(0, 0, 1600, 900),
+        QRect(0, 0, 1920, 1032),
+    ],
+)
+def test_track_map_keeps_clear_of_the_road_and_growing_standings(default_sizes, screen):
+    places = {mid: _layout.first_geometry(mid, size, screen) for mid, size in default_sizes.items()}
+    track_map = places.pop("track_map")
+    assert screen.contains(track_map)
+    third = screen.width() // 3
+    assert track_map.right() < screen.left() + third or track_map.left() > screen.right() - third
+    places["session_info"].setHeight(720)
+    for mid, place in places.items():
+        assert not track_map.intersects(place), mid
+
+
+@pytest.mark.parametrize("width", [1280, 1366, 1536])
+def test_new_map_avoids_restored_070_timing_layers(default_sizes, width):
+    screen = QRect(-width, 0, width, 720)
+    initial = _layout.first_geometry("track_map", default_sizes["track_map"], screen)
+    # The original timing layers were side by side even below 1600 logical pixels.
+    gaps = [QRect(-width + x, 140, 190, 84) for x in (24, 226)]
+    assert initial.contains(gaps[0])
+    traffic = _layout.first_geometry("track_traffic", default_sizes["track_traffic"], screen)
+    taken = [*gaps, QRect(-width + 24, 236, 400, 460), traffic]
+    slot = _layout.clear_map_slot(screen, initial, 146, taken)
+    assert screen.contains(slot) and slot.width() >= 146
+    assert slot.left() > screen.right() - width // 3
+    assert slot.height() == round(slot.width() * 228 / 244)
+    assert all(not slot.intersects(other) for other in taken)
+    assert _layout.clear_map_slot(screen, initial, 146, [traffic]) == initial
+
+
+@pytest.mark.parametrize("height", [680, 720, 768, 900])
+def test_seven_traffic_rows_leave_room_for_the_radar(default_sizes, height):
+    screen = QRect(0, 0, 1280, height)
+    column = [
+        _layout.first_geometry(mid, default_sizes[mid], screen)
+        for mid in ("flags", "pit_limiter", "track_traffic", "radar")
+    ]
+    for upper, lower in itertools.pairwise(column):
+        assert lower.top() - upper.bottom() - 1 >= _layout.GAP
+
+
+@pytest.mark.parametrize("module_id", ["speed", "track_map"])
+def test_a_new_module_takes_its_place_and_a_moved_one_keeps_its_own(qapp, source, module_id):
     screen = qapp.primaryScreen().availableGeometry()
-    speed = show(lm.SpeedWindow(source))
+    panel = show(_make(module_id, source))
     gear = show(lm.GearWindow(source))
     try:
-        for win in (speed, gear):
+        for win in (panel, gear):
             first = _layout.first_geometry(win.MODULE_ID, (win.width(), win.height()), screen)
             assert (win.x(), win.y()) == (first.x(), first.y())
-        assert (speed.x(), speed.y()) != (gear.x(), gear.y())
-        speed.move(33, 44)
+        assert panel.pos() != gear.pos()
+        panel.move(33, 44)
     finally:
-        dispose(speed, gear)
-    assert settings().value("overlay/speed/geometry") is not None
-    again = lm.SpeedWindow(LiveDataSource())
+        dispose(panel, gear)
+    assert settings().value(f"overlay/{module_id}/geometry") is not None
+    again = _make(module_id, LiveDataSource())
     try:
         assert (again.x(), again.y()) == (33, 44), "where the user left it, not the first place"
     finally:
@@ -396,6 +446,8 @@ def test_the_default_sizes_still_fit_the_places_of_the_vr_mirror(default_sizes):
     ):
         apart = max(ax0, bx0) >= min(ax1, bx1) or max(ay0, by0) >= min(ay1, by1)
         assert apart, f"{a} and {b} overlap in the headset"
+    # A full field can grow the session list in either vertical direction.
+    assert panels["track_map"][0] > panels["session_info"][2]
 
 
 # ---------------------------------------------------------------------------

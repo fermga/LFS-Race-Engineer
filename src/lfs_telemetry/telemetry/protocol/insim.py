@@ -585,9 +585,12 @@ class RaceContext:
             _drop_player(log, plid)
 
     def _on_player_telepit(self, packet: InSimPlayerTelepit) -> None:
-        self.tele_pits.add(packet.player_id)
-        # The car is in the garage now, not on the track.
-        self._drop_from_traffic(packet.player_id)
+        plid = packet.player_id
+        self.tele_pits.add(plid)
+        # A jump to the garage can bypass the pit exit and interrupt a stop.
+        self.pit_lane.pop(plid, None)
+        self._pending_pits.pop(plid, None)
+        self._drop_from_traffic(plid)
 
     def _on_player_leaves(self, packet: InSimPlayerLeaves) -> None:
         # IS_PLL frees the slot: the player is gone, and so is every piece of
@@ -731,7 +734,10 @@ class RaceContext:
         # exposed snapshot always reflects the full grid.
         now_t = time.monotonic()
         for car in packet.cars:
-            self._mci_cars_by_plid[int(car.player_id)] = (car, now_t)
+            plid = int(car.player_id)
+            # A late position cannot bring a car back from the garage.
+            if plid not in self.tele_pits:
+                self._mci_cars_by_plid[plid] = (car, now_t)
         # Drop entries that haven't refreshed in 2 s (driver left,
         # was kicked, lost connection). 2 s is generous relative to
         # the 100 ms MCI cadence so a couple of dropped packets

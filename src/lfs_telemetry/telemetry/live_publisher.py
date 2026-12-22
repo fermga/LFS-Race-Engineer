@@ -44,7 +44,15 @@ from typing import Any
 from .constants import SPEED_MS_TO_KMH
 from .lap_averages import compute_lap_averages
 from .protocol.insim import RaceContext
-from .protocol.packets import CCI_BLUE, CCI_LAG, CCI_OOB, CCI_YELLOW, CompCar, race_laps_kind
+from .protocol.packets import (
+    CCI_BLUE,
+    CCI_LAG,
+    CCI_OOB,
+    CCI_YELLOW,
+    PTYPE_AI,
+    CompCar,
+    race_laps_kind,
+)
 from .track.loader import node_distance_m
 from .traffic import _build_snapshot
 
@@ -224,10 +232,10 @@ class SectorBook:
     those. (A snapshot is built ten times a second: going through every
     lap of every car each time would cost more with each lap raced.)
 
-    A lap whose splits are not all there has no sectors: it is no best,
-    and a car whose last lap is such a lap shows none. A track without a
-    split line has one sector, the lap, which the lap times already say:
-    the book has nothing for it.
+    A lap missing a split sets no sector records. It can still be the
+    fastest real lap, in which case there are no reference sectors for
+    that time. A track without a split line has only one sector, the lap
+    itself, so the book has nothing for it.
 
     Keep one instance for the life of a capture and pass it to
     :func:`build_snapshot`. When the race is restarted, or a new player
@@ -242,6 +250,9 @@ class SectorBook:
         self._read: dict[int, tuple[list[int], int]] = {}
         self._best: dict[int, list[int]] = {}  # plid -> best time of each sector
         self._last: dict[int, list[int] | None] = {}  # plid -> sectors of the last lap
+        # Fastest actual lap and the benchmark just before the last lap.
+        self._fastest: dict[int, tuple[int, list[int] | None]] = {}
+        self._previous_best: dict[int, list[int] | None] = {}
         self._session: list[int] | None = None  # best time of each sector, of them all
 
     @property
@@ -257,6 +268,8 @@ class SectorBook:
             self._read.clear()
             self._best.clear()
             self._last.clear()
+            self._fastest.clear()
+            self._previous_best.clear()
         if not num_splits:
             self._session = None
             return
@@ -275,7 +288,16 @@ class SectorBook:
             sectors: list[int] | None = None
             for index in range(done, len(laps)):
                 lap_splits = splits[index] if index < len(splits) else {}
-                sectors = lap_sectors(laps[index], lap_splits, num_splits)
+                lap_ms = laps[index]
+                sectors = lap_sectors(lap_ms, lap_splits, num_splits)
+                record = self._fastest.get(plid)
+                self._previous_best[plid] = record[1] if record is not None else None
+                if (
+                    record is None
+                    or lap_ms < record[0]
+                    or (lap_ms == record[0] and record[1] is None)
+                ):
+                    self._fastest[plid] = (lap_ms, sectors)
                 if sectors is None:
                     continue
                 best = self._best.get(plid)
@@ -294,6 +316,17 @@ class SectorBook:
         self._read.pop(plid, None)
         self._best.pop(plid, None)
         self._last.pop(plid, None)
+        self._fastest.pop(plid, None)
+        self._previous_best.pop(plid, None)
+
+    def best_lap_sectors_ms(self, plid: int, *, before_last: bool = False) -> list[int] | None:
+        """Sectors from one fastest lap, optionally excluding the lap just completed."""
+        if before_last:
+            sectors = self._previous_best.get(plid)
+        else:
+            record = self._fastest.get(plid)
+            sectors = record[1] if record is not None else None
+        return list(sectors) if sectors is not None else None
 
     def sectors_ms(self, plid: int) -> list[int] | None:
         """Sector times of the last lap car ``plid`` completed, if it has them all."""
@@ -427,6 +460,7 @@ def _build_standings(
     pit_stop_count = _pit_stop_counts(ctx)
     in_pit = _cars_in_pit(ctx)
     progress_m = _race_progress(ordered, session_mode, node_to_s_m, track_length_m, seam)
+    viewed_m = progress_m.get(view_plid) if view_plid is not None else None
     race_gaps = _RaceGaps(ordered[0], progress_m, track_length_m)
     lap_gaps = _BestLapGaps(ordered[0], best_lap_for)
 
@@ -434,14 +468,29 @@ def _build_standings(
     for c in ordered:
         plid = int(c.player_id)
         best = best_lap_for.get(c.player_id)
+        player = ctx.players.get(plid)
+        distance = progress_m.get(plid)
+        # IS_MCI and IS_LAP can arrive in either order at the line. Until
+        # both agree, the sectors cannot be attributed to the displayed lap.
+        done = ctx.race_laps_done.get(plid) if is_race else None
+        book = sector_book if done is None or c.lap == done + 1 else None
         entry: dict[str, Any] = {
             "pos": int(c.position),
             # Which car it is from one snapshot to the next (two cars can
-            # share a name), and where it is on the track, for whoever
-            # draws the race: the observer page.
+            # share a name), and where it is on the track for both maps.
             "plid": plid,
+            "is_ai": bool(player.player_type & PTYPE_AI) if player is not None else None,
+            # Signed whole laps relative to the viewed car. Integer truncation
+            # keeps both sides of the finish line at zero for a close pair.
+            "laps_vs_view": (
+                int((distance - viewed_m) / track_length_m)
+                if distance is not None and viewed_m is not None and track_length_m > 0
+                else None
+            ),
             "x": round(float(c.x_m), 1),
             "y": round(float(c.y_m), 1),
+            # Absolute nose orientation, even at rest. The radar uses relative angles.
+            "heading_rad": None if c.info & CCI_LAG else round(c.heading_rad, 4),
             # Keep unreliable positions in the standings but out of track traffic.
             "node": None if c.info & (CCI_LAG | CCI_OOB) else int(c.node),
             "name": _player_name_for(ctx, plid),
@@ -464,8 +513,8 @@ def _build_standings(
             "finished": plid in ctx.finishes,
             # The sectors of its last lap (ms), and what each is: 2 the best
             # of the session, 1 the best of this car, 0 neither.
-            "sectors_ms": sector_book.sectors_ms(plid) if sector_book is not None else None,
-            "sector_marks": sector_book.marks(plid) if sector_book is not None else None,
+            "sectors_ms": book.sectors_ms(plid) if book is not None else None,
+            "sector_marks": book.marks(plid) if book is not None else None,
         }
         if is_race:
             if race_gaps.usable:
@@ -704,6 +753,10 @@ def _fill_race_state(
     plid = ctx.view_player_id
     if plid is not None:
         _fill_view_laps(snap, ctx, plid)
+        if snap["session_mode"] in ("practice", "qualifying"):
+            snap["view_previous_best_sectors_ms"] = sector_book.best_lap_sectors_ms(
+                plid, before_last=True
+            )
     mci = ctx.last_mci
     if mci is None or not mci.cars:
         return
@@ -720,6 +773,12 @@ def _fill_race_state(
     view = next((c for c in mci.cars if c.player_id == plid), None) if plid is not None else None
     if view is not None:
         _fill_view_car(snap, view, mci.cars, node_to_s_m=node_to_s_m, track_length_m=track_length_m)
+        if snap["session_mode"] == "qualifying":
+            # Standings are sorted by best time here. The first other
+            # car is P1 unless the viewed driver leads, then it is P2.
+            ref = next((row for row in snap["standings"] if not row["view"]), None)
+            if ref is not None:
+                snap["qualifying_ref_sectors_ms"] = sector_book.best_lap_sectors_ms(ref["plid"])
 
 
 def build_snapshot(
@@ -737,6 +796,9 @@ def build_snapshot(
     last_sample_accel_lat_ms2: float | None = None,
     last_sample_accel_lon_ms2: float | None = None,
     last_sample_tyres: list[dict[str, Any]] | None = None,
+    last_lap_tyres: dict[str, dict[str, int | None]] | None = None,
+    pace_3_ms: int | None = None,
+    fuel_burn_pct_per_lap: float | None = None,
     monotonic_ts: float = 0.0,
     delta_to_best_ms: int | None = None,
     predicted_lap_ms: int | None = None,
@@ -802,6 +864,9 @@ def build_snapshot(
         "view_accel_lat_ms2": _rounded(last_sample_accel_lat_ms2, 3),
         "view_accel_lon_ms2": _rounded(last_sample_accel_lon_ms2, 3),
         "tyres": _tyre_rows(last_sample_tyres),
+        "last_lap_tyres": last_lap_tyres,
+        "pace_3_ms": pace_3_ms,
+        "fuel_burn_pct_per_lap": _rounded(fuel_burn_pct_per_lap, 3),
         "current_lap_ms": int(current_lap_ms) if current_lap_ms else None,
         "last_lap_ms": None,
         "best_lap_ms": None,
@@ -827,6 +892,8 @@ def build_snapshot(
         # Sectors a lap is timed in (split lines + 1); ``None`` when the
         # track has no split line or LFS has not said.
         "num_sectors": None,
+        "view_previous_best_sectors_ms": None,
+        "qualifying_ref_sectors_ms": None,
         "traffic": None,
         "standings": [],
         "cars": [],

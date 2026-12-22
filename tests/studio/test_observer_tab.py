@@ -128,10 +128,12 @@ def test_the_page_follows_the_live_snapshot(tab):
     assert [row["name"] for row in state["rows"]][:2] == ["AI 1", "AI 6"]
     me = state["me"]
     assert state["rows"][me["row"]]["name"] == "unnamed"
-    # How the observed car is being driven: coasting in first gear at 27 km/h,
+    # How the observed car is being driven: first gear at 27 km/h,
     # 23.3 s into its lap, 2.7 s slower than its best.
-    assert (me["speed_kmh"], me["gear"], me["rpm"]) == (27.3, "1", 4129.0)
-    assert (me["throttle_pct"], me["brake_pct"]) == (0, 0)
+    assert (me["speed_kmh"], me["gear"]) == (27.3, "1")
+    assert not me.keys() & {"rpm", "throttle_pct", "brake_pct"}
+    assert me["pace_3_ms"] is None
+    assert all(wheel["lock"] is None for wheel in me["tyres"])
     assert (me["lap_ms"], me["delta_ms"]) == (23_298, 2749)
     assert me["ahead"]["name"] == "AI 10" and me["ahead"]["trend_s"] is None
     outline = fetch(tab, "/track.json")
@@ -158,6 +160,10 @@ def test_the_page_says_whether_the_car_in_front_comes_closer(tab):
     # Along the lap the gap moves; what it changed over the last lap stays.
     source.feed(_lap_of_the_observed_car(5, 1.1, 300.0))
     assert fetch(tab, "/state.json")["me"]["ahead"]["trend_s"] == -0.5
+    source._lose_data()
+    assert fetch(tab, "/state.json")["me"]["ahead"]["trend_s"] is None
+    source.feed(_lap_of_the_observed_car(6, 1.0, 370.0))
+    assert fetch(tab, "/state.json")["me"]["ahead"]["trend_s"] is None
 
 
 def test_the_sectors_of_each_car_reach_the_page(tab):
@@ -206,13 +212,17 @@ def test_a_place_gained_is_marked_on_the_page(tab):
 def test_when_the_data_stop_the_page_keeps_the_picture_and_says_so(tab):
     tab._serve.setChecked(True)
     source = tab._source
-    source.feed(real_snapshot(fuel_margin_laps=-0.5, race_laps_total=10))
-    assert fetch(tab, "/state.json")["me"]["fuel_margin_laps"] == -0.5
+    source.feed(
+        real_snapshot(fuel_margin_laps=-0.5, race_laps_total=10, speed_delta_kmh_vs_best=3.1)
+    )
+    me = fetch(tab, "/state.json")["me"]
+    assert me["fuel_margin_laps"] == -0.5 and me["speed_delta_kmh"] == 3.1
     source._lose_data()  # the capture stopped, or the game is paused
     assert source.is_stale and source.snapshot == {}
     state = fetch(tab, "/state.json")
     assert state["live"] is False and len(state["rows"]) == 11
     assert state["me"]["fuel_margin_laps"] is None
+    assert state["me"]["speed_delta_kmh"] is None
     source.feed(real_snapshot(ts=428_900.0))
     assert fetch(tab, "/state.json")["live"] is True
 

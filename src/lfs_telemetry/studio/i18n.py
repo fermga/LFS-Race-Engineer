@@ -961,8 +961,21 @@ _ES: dict[str, str] = {
     "Session best": "Mejor de la sesión",
     "To session best {gap}": "A la mejor {gap}",
     "Finish ≈ {margin} laps": "Meta ≈ {margin} v",
-    "{change} s a lap": "{change} s por vuelta",
-    "Brake": "Freno",
+    "Δ s / lap": "Δ s / vuelta",
+    "Performance": "Rendimiento",
+    "3-lap avg.": "Media 3 v",
+    "Air now °C": "Aire actual °C",
+    "Δ at line °C": "Δ en meta °C",
+    "Lock-ups": "Bloqueos",
+    "Rivals": "Rivales",
+    "Strategy": "Estrategia",
+    "Avg. / lap": "Media / vuelta",
+    "Range": "Autonomía",
+    "{change} vs ref.": "Δ ref. {change}",
+    "Previous best": "Mejor previa",
+    "Best laps": "Mejores vueltas",
+    "Gap to own best (s)": "Δ con tu mejor (s)",
+    "Last lap (s)": "Última vuelta (s)",
     "S{n}": "S{n}",
     "Sectors of the last lap": "Sectores de la última vuelta",
     "This lap": "Esta vuelta",
@@ -971,10 +984,7 @@ _ES: dict[str, str] = {
     "BLUE FLAG": "BANDERA AZUL",
     "STOPPED OR SLOW": "PARADO O LENTO",
     "FINISHED": "HA TERMINADO",
-    "observed driver": "piloto observado",
-    "blue flag: a car that laps it is behind": "bandera azul: lo va a doblar otro coche",
-    "yellow flag: slow or stopped car": "bandera amarilla: coche lento o parado",
-    "fastest lap": "vuelta rápida",
+    "Other cars": "Otros coches",
     # --- the lap fixed as reference (widgets/captures_dock.py) ---
     "Use as the reference lap": "Usar como vuelta de referencia",
     "Stop using it as the reference lap": "Dejar de usarla como vuelta de referencia",
@@ -1638,8 +1648,16 @@ _ES: dict[str, str] = {
     "Race": "Carrera",
     "Radar": "Radar",
     "Track traffic": "Tráfico en pista",
-    "Two cars ahead, two behind. The closest are next to your row. Distances follow the track, including lapped cars.": (
-        "Dos coches delante y dos detrás. Los más cercanos quedan junto a tu fila. "
+    "Arrows point where each car is facing. A P marks cars in the pit lane.": (
+        "Las flechas indican hacia dónde apunta cada coche. La P señala a los que están en boxes."
+    ),
+    "Your car": "Tu coche",
+    "AI ahead": "IA delante",
+    "AI behind": "IA detrás",
+    "Has lapped you": "Te ha doblado",
+    "You have lapped": "Lo has doblado",
+    "Up to three cars ahead and three behind. The closest are next to your row. Distances follow the track, including lapped cars.": (
+        "Hasta tres coches delante y tres detrás. Los más cercanos quedan junto a tu fila. "
         "Las distancias siguen el trazado e incluyen a los doblados."
     ),
     "Waiting for InSim": "Esperando a InSim",

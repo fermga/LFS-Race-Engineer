@@ -648,7 +648,7 @@ def _snap_at(feed_, ctx, time_ms):
 
 
 def _complete_lap(feed_, ctx, time_ms, lap_ms):
-    feed(ctx, is_lap(1, ltime=lap_ms))
+    feed(ctx, is_lap(1, ltime=lap_ms, laps_done=ctx.race_laps_done.get(1, 0) + 1))
     feed_.on_lap_completed(make_sample(time_ms, ctx=ctx), lap_ms, now=time_ms / 1000.0)
 
 
@@ -709,6 +709,9 @@ def test_the_snapshot_carries_the_pedals_and_the_sectors_of_each_last_lap(tmp_pa
 
     feed(ctx, is_spx(1, 1, 20_000), is_spx(1, 2, 45_000))
     _complete_lap(feed_, ctx, 70_000, 70_000)
+    # The lap packet is in but the positions still refer to the first lap.
+    assert _snap_at(feed_, ctx, 70_050)["standings"][0]["sectors_ms"] is None
+    feed(ctx, is_mci(1, 2, lap=2))
     rows = {row["plid"]: row for row in _snap_at(feed_, ctx, 71_000)["standings"]}
     assert rows[1]["sectors_ms"] == [20_000, 25_000, 25_000]
     assert rows[1]["sector_marks"] == [2, 2, 2]  # the first lap of the session: all bests
@@ -717,6 +720,7 @@ def test_the_snapshot_carries_the_pedals_and_the_sectors_of_each_last_lap(tmp_pa
     # The lap after: a better first sector, a slower second, the third the same.
     feed(ctx, is_spx(1, 1, 19_000), is_spx(1, 2, 46_000))
     _complete_lap(feed_, ctx, 141_000, 71_000)
+    feed(ctx, is_mci(1, 2, lap=3))
     rows = {row["plid"]: row for row in _snap_at(feed_, ctx, 142_000)["standings"]}
     assert rows[1]["sectors_ms"] == [19_000, 27_000, 25_000]
     assert rows[1]["sector_marks"] == [2, 0, 2]
@@ -775,7 +779,8 @@ def test_a_recent_sample_is_not_of_the_new_driver_or_the_new_race(tmp_path, chan
     assert snap["tyres"] == []
     me = observer_state(snap)["me"]
     assert me["row"] == (1 if change == "driver" else 0)
-    assert me["fuel_pct"] is me["speed_kmh"] is me["throttle_pct"] is None
+    assert me["fuel_pct"] is me["speed_kmh"] is me["fuel_burn_pct_per_lap"] is None
+    assert all(wheel["temp_c"] is None for wheel in me["tyres"])
     # Even explicitly passing the old, frozen sample must leave the new view empty.
     stale = feed_.snapshot(sample, ctx, armed=True, samples_count=1, now=75.15)
     assert stale["view_fuel_pct"] is None

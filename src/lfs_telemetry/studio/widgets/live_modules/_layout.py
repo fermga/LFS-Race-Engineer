@@ -6,13 +6,13 @@ of them: fifteen modules ticked for the first time were a pile. Each
 module now has a place around the edges of the screen, so that the first
 overlay is already usable and leaves the road and the mirror free:
 
-* timing on the left edge: the two gaps side by side, the session window
-  under them (it grows downwards with the grid);
+* timing on the left edge: the gaps above the session window, which
+  grows downwards with the grid;
 * the car along the bottom: speed, gear and revs in the middle with the
   two delta bars above them, grip and G-meter to their left, fuel to
   their right;
-* the race on the right edge: flags and pit limiter at the top, the
-  radar in the bottom corner.
+* the race on the right edge: flags, pit limiter and traffic above the radar.
+  The map goes beside this column, or beside the gaps on narrow screens.
 
 The places are worked out from the size of the screen. From 1600 x 900
 up no two modules overlap; on a smaller screen they are kept inside it
@@ -21,6 +21,8 @@ the user has moved is never touched.
 """
 
 from __future__ import annotations
+
+from collections.abc import Sequence
 
 from PySide6.QtCore import QRect
 
@@ -34,6 +36,12 @@ _TOP, _BOTTOM = 0.0, 1.0
 # The first row of the two side columns: under the texts LFS writes in the
 # top corners of its own screen.
 _SIDE_TOP = 140
+_TRAFFIC_WIDTH = 250
+
+# Reserve the seven traffic rows and the radar even on a short desktop.
+# The top three panels move as one, only on their first placement.
+_RACE_STACK = ("flags", "pit_limiter", "track_traffic")
+_RACE_HEIGHT = 84 + 96 + 180 + 220 + 3 * GAP + MARGIN
 
 # module id -> (anchor x, x of that anchor, anchor y, y of that anchor).
 #
@@ -62,7 +70,17 @@ _SLOTS: dict[str, tuple[float, _Coordinate, float, _Coordinate]] = {
     "flags": (_RIGHT, -MARGIN, _TOP, _SIDE_TOP),
     "pit_limiter": (_RIGHT, -MARGIN, _TOP, _SIDE_TOP + 84 + GAP),
     "track_traffic": (_RIGHT, -MARGIN, _TOP, _SIDE_TOP + 84 + 96 + 2 * GAP),
+    "track_map": (_RIGHT, -(MARGIN + _TRAFFIC_WIDTH + GAP), _TOP, _SIDE_TOP),
     "radar": (_RIGHT, -MARGIN, _BOTTOM, -MARGIN),
+}
+
+# Below 1600 px, a map beside traffic would intrude into the driver's
+# central third. Stack the two gaps beside it above the classification.
+_NARROW_SLOTS: dict[str, tuple[float, _Coordinate, float, _Coordinate]] = {
+    "track_map": (_LEFT, MARGIN, _TOP, MARGIN),
+    "gap_ahead": (_LEFT, MARGIN + 244 + GAP, _TOP, MARGIN),
+    "gap_behind": (_LEFT, MARGIN + 244 + GAP, _TOP, MARGIN + 84 + GAP),
+    "session_info": (_LEFT, MARGIN, _TOP, MARGIN + 228 + GAP),
 }
 
 
@@ -82,15 +100,43 @@ def first_geometry(module_id: str, size: tuple[int, int], screen: QRect) -> QRec
     """
     width, height = size
     slot = _SLOTS.get(module_id)
+    if screen.width() < 1600:
+        slot = _NARROW_SLOTS.get(module_id, slot)
     if slot is None:
         x, y = float(screen.left() + MARGIN), float(screen.top() + MARGIN)
     else:
         anchor_x, pos_x, anchor_y, pos_y = slot
         x = _resolve(pos_x, screen.left(), screen.width()) - anchor_x * width
         y = _resolve(pos_y, screen.top(), screen.height()) - anchor_y * height
+        if module_id in _RACE_STACK:
+            top = max(MARGIN, min(_SIDE_TOP, screen.height() - _RACE_HEIGHT))
+            y -= _SIDE_TOP - top
     x = max(screen.left(), min(x, screen.left() + screen.width() - width))
     y = max(screen.top(), min(y, screen.top() + screen.height() - height))
     return QRect(round(x), round(y), width, height)
 
 
-__all__ = ["GAP", "MARGIN", "first_geometry"]
+def clear_map_slot(
+    screen: QRect, initial: QRect, minimum_width: int, occupied: Sequence[QRect]
+) -> QRect:
+    """Keep the first map clear of restored layers, especially pre-map gap panels."""
+    if not any(initial.intersects(other) for other in occupied):
+        return initial
+    # Try the opposite side. On small screens leave the central third clear
+    # and reserve the right column for flags, traffic and the pit limiter.
+    if initial.center().x() < screen.center().x():
+        third = screen.width() // 3
+        room = third - MARGIN - _TRAFFIC_WIDTH - GAP
+        width = min(initial.width(), max(minimum_width, room))
+        height = round(initial.height() * width / initial.width())
+        left = screen.right() + 1 - third
+        alternative = QRect(left, screen.top() + _SIDE_TOP, width, height)
+    else:
+        alternative = QRect(initial)
+        alternative.moveTo(screen.left() + MARGIN, screen.top() + MARGIN)
+    if screen.contains(alternative) and not any(alternative.intersects(r) for r in occupied):
+        return alternative
+    return initial
+
+
+__all__ = ["GAP", "MARGIN", "clear_map_slot", "first_geometry"]

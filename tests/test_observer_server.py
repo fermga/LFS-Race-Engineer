@@ -9,7 +9,9 @@ from __future__ import annotations
 import http.client
 import json
 import re
+import shutil
 import socket
+import subprocess
 from collections.abc import Iterator
 
 import pytest
@@ -243,16 +245,14 @@ def test_every_text_from_the_game_is_escaped_before_it_becomes_html():
     uses = re.findall(r"[^\n]*\b(?:r|car|c)\.name\b[^\n]*", PAGE)
     assert uses, "the page shows the names"
     for line in uses:
-        # The car next to the driver is handed to fact(), which escapes all it is given.
-        assert "esc(" in line or ("car.name" in line and "fact(" in PAGE), line
+        assert "esc(" in line, line
     for piece in (
         "${esc(label)}",
         '${esc(value || "—")}',
-        "${esc(o.more)}",
-        '${esc(o.sub ?? "")}',
-        "${esc(o.note)}",
+        "${esc(wheel.corner)}",
+        "esc(car.name)",
     ):
-        assert piece in PAGE  # fact()
+        assert piece in PAGE
     assert "name: esc(r.name)" in PAGE  # the cell of the board
     assert '<div class="me-name">${esc(r.name)}</div>' in PAGE  # the driver card
     # The names of a yellow flag and of the fastest lap are set as text.
@@ -276,6 +276,212 @@ def test_the_page_has_a_text_for_everything_it_says():
     said.discard("mode_")
     assert said - strings == set(), "the page says a text nobody gives it"
     assert strings - said == set(), "a text is given that the page never says"
+
+
+def _run_page_script(checks: str) -> None:
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Node.js is optional for testing the embedded page")
+    script = PAGE.split("<script>", 1)[1].split("start();", 1)[0]
+    subprocess.run([node, "-"], input=(script + checks).encode(), timeout=10, check=True)
+
+
+def test_map_palette_matches_overlay_even_with_flags_pits_and_fastest_lap():
+    assert "lg_fastest" not in PAGE and ".dot.fastest" not in PAGE
+    assert "lg_blue" not in PAGE and "lg_yellow" not in PAGE
+    _run_page_script(
+        r"""
+const assert = require("node:assert/strict");
+const palette = {
+  own: "#20e020", ahead: "#e0e020", behind: "#ffa000", ai_ahead: "#20b0f0",
+  ai_behind: "#3030f0", lap_ahead: "#ffffc0", lap_behind: "#d06000", unknown: "#f0f0f6"
+};
+const legend = {dataset:{}};
+global.document = {getElementById: () => legend};
+drawLegend({session:{mode:"race"},me:{row:3}});
+const race = legend.innerHTML;
+assert.ok(!race.includes("lg_rival"));
+assert.ok(!race.includes("#d3a6ff"));
+assert.deepEqual(mapLabels([{c:{pos:1, fastest:true}, x:100,y:100,r:8}],220,220), []);
+const lines = [], text = [], fills = [];
+const g = {
+  save(){}, restore(){}, translate(){}, beginPath(){}, closePath(){}, arc(){},
+  rotate(){}, moveTo(){}, lineTo(){}, fill(){fills.push(this.fillStyle);}, fillRect(){},
+  stroke(){lines.push(this.strokeStyle);}, fillText(s){text.push(s);}
+};
+for (const [arrow, color] of Object.entries(palette)) {
+  const c = {arrow, pos:2, heading_rad:1, me:arrow === "own", blue:true, yellow:true,
+    pit:true, fastest:false};
+  lines.length = fills.length = 0;
+  drawCar(g,{c, x:100,y:100,r:8});
+  assert.equal(g.fillStyle,color);
+  assert.deepEqual(lines, ["#0b1118"]);
+  assert.deepEqual(fills, [color]);
+  assert.equal(race.includes(color),arrow !== "unknown");
+  c.fastest = true;
+  drawCar(g,{c, x:100,y:100,r:8});
+  assert.equal(g.fillStyle,color);
+  assert.equal(c.arrow,arrow);
+  const mark = {c,x:100,y:100,r:8};
+  const [label] = mapLabels([mark],220,220);
+  assert.deepEqual(mapLabels([{...mark,c:{...c,blue:false,yellow:false}}],220,220), [label]);
+  assert.deepEqual(mapLabels([{...mark,c:{...c,pit:false}}],220,220), []);
+  assert.ok(chips(c).includes("blue") && chips(c).includes("yellow"));
+  text.length = 0;
+  fills.length = 0;
+  drawLabel(g,label);
+  assert.deepEqual(text, ["P"]);
+  assert.deepEqual(fills, []);
+}
+for (const mode of ["qualifying","practice"]) {
+  drawLegend({session:{mode},me:{row:2}});
+  assert.ok(!legend.innerHTML.includes("#d3a6ff"));
+  assert.ok(legend.innerHTML.includes(palette.own) && legend.innerHTML.includes(palette.unknown));
+  assert.ok(!legend.innerHTML.includes(palette.behind));
+}
+drawLegend({session:{mode:"race"},me:null});
+assert.ok(!legend.innerHTML.includes("#d3a6ff"));
+assert.ok(!legend.innerHTML.includes(palette.own) && legend.innerHTML.includes(palette.unknown));
+"""
+    )
+
+
+def test_map_uses_equal_arrows_and_keeps_the_observed_driver_green_even_with_fastest_lap():
+    _run_page_script(
+        """
+const assert = require("node:assert/strict");
+const text = [], tips = [], fills = [];
+const g = {
+  setTransform(){}, clearRect(){}, save(){}, restore(){}, translate(){}, beginPath(){},
+  closePath(){}, arc(){}, rotate(){}, lineTo(){}, stroke(){},
+  moveTo(x, y){tips.push(-y);}, fill(){fills.push(this.fillStyle);}, fillText(s){text.push(s);}
+};
+const canvas = {getContext: () => g, getBoundingClientRect: () => ({width:640, height:480})};
+const element = {dataset:{}, classList:{toggle(){}}};
+global.window = {devicePixelRatio:1};
+global.document = {getElementById: id => id === "track-map" ? canvas : element};
+for (const mode of ["race", "practice", "qualifying"]) {
+  for (const first of [true, false]) {
+    const rows = [
+      {x:0, y:0, pos:1, me:first, fastest:true, best_ms:60500, heading_rad:0},
+      {x:1, y:1, pos:2, me:!first, best_ms:62200, heading_rad:1, yellow:true},
+      {x:200, y:100, pos:3, best_ms:65000, heading_rad:2, blue:true}
+    ];
+    tips.length = fills.length = 0;
+    drawMap({session:{mode}, rows, me:{row:first ? 0 : 1}});
+    assert.deepEqual(text, []);
+    assert.equal(tips.length, 3);
+    assert.ok(tips.every(r => r === tips[0])); // A close pair and an isolated car have the same size.
+    assert.deepEqual(fills, ["#f0f0f6", "#f0f0f6", "#20e020"]);
+  }
+}
+"""
+    )
+
+
+def test_map_arrows_pit_badges_and_crowded_grids():
+    """Run the map's own drawing functions against a recording canvas."""
+    _run_page_script(
+        """
+const assert = require("node:assert/strict");
+const rotations = [], text = [], tips = [], squares = [];
+const g = {
+  save() {}, restore() {}, translate() {}, beginPath() {}, closePath() {},
+  stroke() {}, fill() {}, lineTo() {}, fillRect() {},
+  rotate(rad) { rotations.push(rad); }, moveTo(x, y) { tips.push([x, y]); },
+  rect(...p) { squares.push(p); }, fillText(s) { text.push(s); }
+};
+const quarter = Math.PI / 2;
+for (const heading_rad of [0, quarter, 2 * quarter, 3 * quarter, null, undefined]) {
+  drawCar(g, {c: {heading_rad}, x: 10, y: 20, r: 8});
+}
+assert.deepEqual(rotations, [-0, -quarter, -2 * quarter, -3 * quarter]);
+assert.ok(tips.length === 4 && tips.every(([x, y]) => x === 0 && y < 0));
+assert.equal(squares.length, 2);
+
+const grid = Array.from({length: 20}, (_, i) => ({
+  c: {pos: i + 1, heading_rad: 0, me: i === 13, pit: i === 1 || i === 2, blue: i === 0},
+  x: 125 + i % 2, y: 100 + i, r: 6
+}));
+const labels = mapLabels(grid, 250, 220);
+assert.equal(labels.length, 2);
+for (const item of labels) {
+  drawLabel(g, item);
+  const {x, y, w, h} = item.label;
+  assert.ok(x >= w && x + w <= 250 && y >= h && y + h <= 220);
+  for (const {label: b} of labels) if (b !== item.label) {
+    assert.ok(Math.abs(x - b.x) >= w + b.w || Math.abs(y - b.y) >= h + b.h);
+  }
+}
+assert.deepEqual(text, ["P", "P"]);
+assert.equal(rotations.length, 4);
+"""
+    )
+
+
+def test_sector_comparisons_keep_ahead_and_behind_independent_on_the_same_race_lap():
+    _run_page_script(
+        r"""
+const assert = require("node:assert/strict");
+T = {me_ahead: "Ahead", me_behind: "Behind", h_sector:"S{n}"};
+const first = {pos: 1, lap: 6, sectors: [{ms: 32300}, {ms: 27000}]};
+const me = {pos: 2, lap: 6, sectors: [{ms: 32100}, {ms: 27420}]};
+const third = {pos: 3, lap: 6, sectors: [{ms: 31870}, {ms: 27420}]};
+const race = {live: true, session: {mode: "race", sectors:2}, rows: [first, me, third]};
+const ahead = {label: "Ahead · P1", delta: [-0.2, 0.42]};
+const behind = {label: "Behind · P3", delta: [0.23, 0]};
+assert.deepEqual(sectorComparisons(race, me), [ahead, behind]);
+assert.deepEqual(sectorComparisons(race, first), [{label: "Behind · P2", delta:[0.2,-0.42]}]);
+assert.deepEqual(sectorComparisons(race, third), [{label: "Ahead · P2", delta:[-0.23,0]}]);
+const html = sectorTable(race,me);
+assert.match(html, /Ahead · P1<\/th><td class="good">−0.200/);
+assert.match(html, /Behind · P3<\/th><td class="bad">\+0.230<\/td><td class="">0.000/);
+for (const change of [{lap:5},{sectors:null},{sectors:[{ms:31100}]}]) {
+  const state = {...race, rows:[first, me, {...third, ...change}]};
+  assert.deepEqual(sectorComparisons(state,me),[ahead,{label:behind.label,delta:null}]);
+  assert.ok(!sectorTable(state,me).includes("+0.230"));
+}
+for (const change of [{finished:true},{pit:true},{pos:4}]) {
+  const state = {...race, rows:[first, me, {...third, ...change}]};
+  assert.deepEqual(sectorComparisons(state,me),[ahead]);
+}
+const line = {...race,rows:[{...first,lap:7},me,third]};
+assert.deepEqual(sectorComparisons(line,me),[{label:ahead.label,delta:null},behind]);
+assert.deepEqual(sectorComparisons(race,{...me,pit:true}),[]);
+assert.deepEqual(sectorComparisons(race,{...me,finished:true}),[]);
+assert.deepEqual(sectorComparisons({...race,live:false},me),[]);
+assert.equal(sectorTable({...race,session:{sectors:0}},me),"");
+"""
+    )
+
+
+def test_timed_modes_compare_real_reference_laps_without_race_intervals():
+    _run_page_script(
+        """
+const assert = require("node:assert/strict");
+T = {me_previous_best:"Previous best", me_best_laps:"Best laps",me_lap_gap:"Gap (s)"};
+const first = {pos:1,lap:11,name:"A<1",best_ms:60100,sectors:[{ms:32000},{ms:32000}]};
+const driver = {pos:2,lap:4,best_ms:60200,sectors:[{ms:30200},{ms:30000}]};
+const third = {pos:3,lap:9,name:"Next",best_ms:60540};
+const me = {row:1,previous_best_sectors_ms:[30400,29980],qualifying_ref_sectors_ms:[30000,30100]};
+const state = {live:true,session:{mode:"practice",sectors:2},me,rows:[first,driver,third]};
+const own = {label:"Previous best",delta:[-0.2,0.02]};
+assert.deepEqual(sectorComparisons(state,driver),[own]);
+const times = rivalPanel(state,driver,me);
+for (const part of ["Best laps","A&lt;1","1:00.100","+0.100","Next","1:00.540","−0.340"]) {
+  assert.ok(times.includes(part), part);
+}
+assert.ok(!times.includes("trend"));
+state.session.mode="qualifying";
+assert.deepEqual(sectorComparisons(state,driver),[own,{label:"P1 · 1:00.100",delta:[0.2,-0.1]}]);
+state.me={row:0,previous_best_sectors_ms:null,qualifying_ref_sectors_ms:[30200,30000]};
+assert.deepEqual(sectorComparisons(state,first),[
+  {label:"Previous best",delta:null},{label:"P2 · 1:00.200",delta:[1.8,2]}]);
+state.rows = [first];
+assert.deepEqual(sectorComparisons(state,first),[{label:"Previous best",delta:null}]);
+assert.ok(!sectorTable(state,first).includes("NaN"));
+"""
+    )
 
 
 def test_the_page_asks_for_the_picture_four_times_a_second():
@@ -343,24 +549,35 @@ def test_the_sectors_are_columns_after_the_last_lap_hidden_where_there_is_no_roo
     assert "td.pb, .v.pb," in PAGE
 
 
-def test_the_driver_panel_shows_how_the_car_is_driven_and_where_it_stands():
-    for said in (
-        'gauge(say("me_gear"), me.gear)',
-        'gauge(say("me_speed"), whole(me.speed_kmh), "km/h", 3)',
-        'gauge(say("me_revs"), whole(me.rpm), "rpm", 5)',
-        'pedal(say("me_throttle"), "throttle", me.throttle_pct)',
-        'pedal(say("me_brake"), "brake", me.brake_pct)',
-        'rival("me_ahead", me.ahead, true)',  # a gap that closes in front: good news
-        'rival("me_behind", me.behind, false)',  # behind: bad news
-        'say("me_trend", {change: signed(change)})',
-        'fact(say("me_delta"), lapClock(me.lap_ms)',
-        'signed(delta, 3, "+") + " s", moreCls: tone(delta, true, 3)',
-        'esc(say("me_sectors"))',
-    ):
-        assert said in PAGE, said
-    # A pedal is a bar whose width is a number made here, between 0 and 100.
-    assert "Math.max(0, Math.min(100, Math.round(Number(percent) || 0)))" in PAGE
-    assert ".bar .throttle { background: var(--good); }" in PAGE
-    assert ".bar .brake { background: var(--bad); }" in PAGE
-    # Numbers keep their width as they change.
+def test_the_driver_panel_prioritises_pace_wheels_rivals_and_strategy():
+    for key in ("me_performance", "me_tyres", "me_rivals", "me_strategy", "me_gear", "me_speed"):
+        assert f'say("{key}")' in PAGE
+    assert not re.search(r"me\.(rpm|throttle_pct|brake_pct)", PAGE)
     assert PAGE.count("font-variant-numeric: tabular-nums") >= 6
+    _run_page_script(
+        """
+const assert = require("node:assert/strict");
+const panel = {classList: {toggle() {}}};
+const document = {getElementById: () => panel, querySelector: () => panel};
+T = {lang: "es", me_fuel_margin: "Meta ≈ {margin} v", me_gap_leader: "Al líder {gap}"};
+const car = {pos: 2, name: "R<1", lap: 5, gap_s: 2.4, trend_s: -0.5};
+const me = {row: 0, speed_kmh: 173.2, gear: "4", delta_ms: -182, pace_3_ms: 71123,
+            ahead: car, behind: {...car, pos: 4}, fuel_pct: 12.5, fuel_laps: 5.0,
+            fuel_burn_pct_per_lap: 2.5, fuel_margin_laps: -0.2,
+            tyres: [{corner: "FL", temp_c: 93, delta_c: -2, lock: 0, spin: null, slide: 2}]};
+const state = {live: true, session: {mode: "race"}, rows: [{name:"<Me>", pos: 3}], me};
+drawDriver(state);
+for (const text of ["&lt;Me&gt;", "R&lt;1", "173 ", ">4</div>", "1:11.123", "−0.182 s",
+                    'class="air">93', 'class="down">−2', 'class="zero">0', 'class="missing">—',
+                    'class="slide">2', 'class="trend good">−0.5', 'class="trend bad">−0.5',
+                    "2,50 %", "Meta ≈ −0,2 v · −0,50 %"]) {
+  assert.ok(panel.innerHTML.includes(text), text);
+}
+assert.ok(!panel.innerHTML.includes("<Me>"));
+assert.ok(!strategy(me, false).includes("Meta"));
+assert.ok(!strategy({...me, fuel_margin_laps:null}, true).includes("Meta"));
+assert.ok(strategy({...me, fuel_burn_pct_per_lap:null}, true).includes("Meta ≈ −0,2 v</div>"));
+drawDriver({...state, me:{row:0}});
+assert.doesNotMatch(panel.innerHTML, /NaN|undefined|<Me>|Meta|[0-9] %/);
+"""
+    )

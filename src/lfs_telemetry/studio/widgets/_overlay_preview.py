@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from ..i18n import tr
-from ..theme import OVERLAY_INK
+from ..theme import MAP_ARROW_COLORS, OVERLAY_INK, OVERLAY_TEXT
+from .live_modules.track_map import map_marker
 from .live_modules.tyre_risk import grip_scale, paint_lamp
 
 
@@ -42,6 +43,48 @@ class LayerPreview(QWidget):
             p.drawImage(area, self._image)
         finally:
             p.end()
+
+
+def map_legend() -> QWidget:
+    """Keep the car colours and pit badge in Studio, off the driving view."""
+    legend = QWidget()
+    grid = QGridLayout(legend)
+    grid.setContentsMargins(0, 0, 0, 0)
+    grid.setHorizontalSpacing(4)
+    pairs = (
+        (("own", tr("Your car")), ("pit", tr("Pits"))),
+        (("ahead", tr("Ahead")), ("behind", tr("Behind"))),
+        (("ai_ahead", tr("AI ahead")), ("ai_behind", tr("AI behind"))),
+        (("lap_ahead", tr("Has lapped you")), ("lap_behind", tr("You have lapped"))),
+    )
+    for column, pair in enumerate(pairs):
+        grid.setColumnStretch(column * 3, 1)
+        for row, (key, label) in enumerate(pair):
+            icon = QLabel()
+            tile = QPixmap(40, 40)
+            tile.setDevicePixelRatio(2)
+            tile.fill(Qt.GlobalColor.transparent)
+            painter = QPainter(tile)
+            try:
+                painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+                if key == "pit":
+                    rect = QRectF(3, 3, 14, 14)
+                    painter.setPen(Qt.PenStyle.NoPen)
+                    painter.setBrush(OVERLAY_TEXT)
+                    painter.drawRoundedRect(rect, 3, 3)
+                    painter.setPen(OVERLAY_INK)
+                    painter.drawText(rect, int(Qt.AlignmentFlag.AlignCenter), "P")
+                else:
+                    painter.translate(10, 10)
+                    painter.scale(9, 9)
+                    painter.fillPath(map_marker(True), MAP_ARROW_COLORS[key])
+            finally:
+                painter.end()
+            icon.setPixmap(tile)
+            grid.addWidget(icon, row, column * 3 + 1)
+            grid.addWidget(QLabel(label), row, column * 3 + 2)
+    grid.setColumnStretch(len(pairs) * 3, 1)
+    return legend
 
 
 def grip_legend() -> QWidget:

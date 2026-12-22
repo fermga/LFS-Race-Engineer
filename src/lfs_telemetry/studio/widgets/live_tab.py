@@ -51,7 +51,7 @@ from ..signals import SignalBus
 from ..theme import PROXIMITY_RED, PROXIMITY_WHITE, PROXIMITY_YELLOW
 from ..vr import VrMirror
 from ..vr.vr_mirror import REASON_QUIT, STATE_FAILING, STATE_STOPPED
-from ._overlay_preview import LayerPreview, grip_legend
+from ._overlay_preview import LayerPreview, grip_legend, map_legend
 from .live_data_source import LiveDataSource, shared_live_source, snapshot_observed_row
 from .live_modules import (
     DeltaBarWindow,
@@ -68,11 +68,13 @@ from .live_modules import (
     SessionInfoWindow,
     SpeedDeltaBarWindow,
     SpeedWindow,
+    TrackMapWindow,
     TrackTrafficWindow,
     TyreRiskWindow,
 )
 from .live_modules._base import KEY_LOCKED, _LiveModuleWindow
 from .live_modules._example import ExampleSource
+from .live_modules._layout import clear_map_slot
 
 _ModuleFactory = Callable[[LiveDataSource, float], _LiveModuleWindow]
 
@@ -106,13 +108,14 @@ _MODULES: list[tuple[str, str, _ModuleFactory]] = [
     ("pit_limiter", tr_noop("Pit limiter"), _factory(PitLimiterWindow)),
     ("radar", tr_noop("Radar"), _factory(RadarWindow)),
     ("track_traffic", tr_noop("Track traffic"), _factory(TrackTrafficWindow)),
+    ("track_map", tr_noop("Track map"), _factory(TrackMapWindow)),
 ]
 
 # The headings of the list, and the modules under each.
 _GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     (tr_noop("Timing"), ("delta", "speed_delta", "session_info", "gap_ahead", "gap_behind")),
     (tr_noop("Car"), ("gear", "rpm", "speed", "fuel_pct", "fuel_laps", "grip", "gmeter")),
-    (tr_noop("Race"), ("flags", "pit_limiter", "radar", "track_traffic")),
+    (tr_noop("Race"), ("flags", "pit_limiter", "radar", "track_traffic", "track_map")),
 )
 
 # What each module shows, in one line.
@@ -137,8 +140,9 @@ _DESCRIPTIONS: dict[str, str] = {
         "360° view. A split yellow light means a car is close. A solid red bar means it is alongside."
     ),
     "track_traffic": tr_noop(
-        "Two cars ahead, two behind. The closest are next to your row. Distances follow the track, including lapped cars."
+        "Up to three cars ahead and three behind. The closest are next to your row. Distances follow the track, including lapped cars."
     ),
+    "track_map": tr_noop("Arrows point where each car is facing. A P marks cars in the pit lane."),
 }
 
 
@@ -573,6 +577,8 @@ class LiveTab(QWidget):
         right.addWidget(self._preview)
         self._legend = grip_legend()
         right.addWidget(self._legend)
+        self._map_legend = map_legend()
+        right.addWidget(self._map_legend)
         for controls in self._common.values():
             right.addWidget(controls)
         for box in self._specific.values():
@@ -672,6 +678,7 @@ class LiveTab(QWidget):
         for widget in (self._about, self._example_label, self._preview, self._arrange):
             widget.setVisible(bool(mid))
         self._legend.setVisible(mid == "grip")
+        self._map_legend.setVisible(mid == "track_map")
         for key, controls in self._common.items():
             controls.setVisible(key == mid)
         for key, box in self._specific.items():
@@ -914,6 +921,18 @@ class LiveTab(QWidget):
             w.set_full_scale_g(self._g_full_scale.value())
         elif mid == "pit_limiter" and isinstance(w, PitLimiterWindow):
             w.set_limit_kmh(self._pit_limit_kmh.value())
+        elif mid == "track_map" and isinstance(w, TrackMapWindow):
+            if not app_settings().contains("overlay/track_map/geometry"):
+                occupied = [
+                    panel.geometry()
+                    for panel in self._widgets.values()
+                    if panel is not None and panel is not w
+                ]
+                w.setGeometry(
+                    clear_map_slot(
+                        w.screen().availableGeometry(), w.geometry(), w.minimumWidth(), occupied
+                    )
+                )
         elif mid == "session_info" and isinstance(w, SessionInfoWindow):
             w.set_compact_mode(self._session_compact.isChecked())
             # A double click on the module changes the layout too.

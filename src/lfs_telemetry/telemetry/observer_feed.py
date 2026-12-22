@@ -13,8 +13,7 @@ without a network:
   being shown and the sectors of its last lap, the holder of the fastest
   lap, the flag of the track and the observed driver: the cars in front
   of it and behind, and the figures only its own computer has (speed,
-  gear, revs and pedals, the lap in progress and how it compares with
-  its best, the fuel left);
+  gear, lap pace, tyre temperatures and events, fuel use and range);
 * :class:`PlaceWatch` and :class:`GapWatch` keep what a single picture
   cannot say: who has just gained or lost a place, and whether the cars
   next to the observed one are coming closer or going away;
@@ -28,6 +27,9 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from typing import Any
+
+from .constants import WHEEL_ORDER_CANON
+from .map_markers import map_arrow, race_position
 
 #: Seconds a place gained or lost stays marked on the page.
 HOLD_S = 12.0
@@ -163,7 +165,9 @@ class GapWatch:
     Outside a race the "gaps" are differences of best lap: there is
     nothing to follow. The readings start again with another track, kind
     of session or capture, when another car is observed and when the
-    laps of the observed car go back (the race was restarted).
+    laps of the observed car go back (the race was restarted). A change
+    of rival or an unreliable interval between crossings breaks the
+    comparison on that side only.
     """
 
     SIDES = ("ahead", "behind")
@@ -175,14 +179,39 @@ class GapWatch:
         self._lap: int | None = None  # its lap in progress in the last snapshot
         #: Side -> (the lap that began at the reading, the car it was against, the gap).
         self._reading: dict[str, tuple[int, Any, float]] = {}
-        #: Side -> (the car it is against, seconds the gap changed over the last lap).
-        self._change: dict[str, tuple[Any, float]] = {}
+        #: Seconds the gap to the current rival changed over the last lap.
+        self._change: dict[str, float] = {}
 
     def _forget(self) -> None:
         self._car = None
         self._lap = None
         self._reading = {}
         self._change = {}
+
+    @staticmethod
+    def _running(row: Mapping[str, Any]) -> bool:
+        # A null node marks lag or an invalid position. Older captures omit the key.
+        return row.get("node", 0) is not None and not (
+            row.get("in_pit") or row.get("finished") or row.get("yellow_flag")
+        )
+
+    def _interval(
+        self, rows: Sequence[Mapping[str, Any]], mine: int, offset: int
+    ) -> tuple[Any, float] | None:
+        """The rival one place away and the estimated interval to it."""
+        if not 0 <= mine + offset < len(rows):
+            return None
+        row, other = rows[mine], rows[mine + offset]
+        pos = _int(row.get("pos"))
+        if pos is None or _int(other.get("pos")) != pos + offset or not self._running(other):
+            return None
+        # The trailing car carries the interval. A full lap apart gives no
+        # interval, but two close cars can straddle the finish line.
+        trailing = row if offset < 0 else other
+        rival, gap = _key(other), _number(trailing.get("interval_s"))
+        if rival is None or gap is None or gap < 0:
+            return None
+        return rival, gap
 
     def update(self, snap: Mapping[str, Any]) -> dict[str, float]:
         """Take a snapshot in; returns ``{"ahead": seconds, "behind": seconds}``.
@@ -206,6 +235,9 @@ class GapWatch:
         if clock < self._clock:
             self._forget()  # another capture, with a clock of its own
         self._clock = clock
+        if snap.get("capture_ended") or snap.get("insim_connected") is False:
+            self._forget()
+            return {}
         if not rows:
             return {}  # the data stopped for a moment: what is known is kept
 
@@ -215,39 +247,32 @@ class GapWatch:
             return {}
         row = rows[mine]
         car, lap = _key(row), _int(row.get("lap"))
-        if car != self._car or lap is None or (self._lap is not None and lap < self._lap):
-            self._forget()
-        self._car = car
-        if lap is None or row.get("finished"):
-            # Past the flag the cars slow down: the gaps say nothing any more.
+        if car is None or lap is None or not self._running(row):
             self._forget()
             return {}
+        if car != self._car or (self._lap is not None and lap < self._lap):
+            self._forget()
+        self._car = car
 
-        # The gap to the car in front is this car's own interval; the gap
-        # to the car behind is the interval of that one.
-        beside: dict[str, tuple[Any, float | None]] = {}
-        if mine > 0:
-            beside["ahead"] = (_key(rows[mine - 1]), _number(row.get("interval_s")))
-        if mine + 1 < len(rows):
-            behind = rows[mine + 1]
-            beside["behind"] = (_key(behind), _number(behind.get("interval_s")))
-
-        if self._lap is not None and lap > self._lap:  # it has just crossed the line
-            for side in self.SIDES:
-                before = self._reading.pop(side, None)
+        crossed = self._lap is not None and lap > self._lap
+        for side in self.SIDES:
+            pair = self._interval(rows, mine, -1 if side == "ahead" else 1)
+            before = self._reading.get(side)
+            if pair is None or (before is not None and before[1] != pair[0]):
+                # Do this even mid-lap so a returning rival cannot revive an old trend.
+                self._reading.pop(side, None)
                 self._change.pop(side, None)
-                rival, gap = beside.get(side, (None, None))
-                if gap is None:
-                    continue
-                self._reading[side] = (lap, rival, gap)
-                if before is not None and before[0] == lap - 1 and before[1] == rival:
-                    self._change[side] = (rival, round(gap - before[2], 2))
+                before = None
+            if not crossed or pair is None:
+                continue
+            rival, gap = pair
+            self._reading[side] = (lap, rival, gap)
+            if before is not None and before[0] == lap - 1:
+                self._change[side] = round(gap - before[2], 2)
+            else:
+                self._change.pop(side, None)
         self._lap = lap
-        return {
-            side: change
-            for side, (rival, change) in self._change.items()
-            if side in beside and beside[side][0] == rival
-        }
+        return self._change.copy()
 
 
 def _gear(raw: Any) -> str | None:
@@ -262,10 +287,30 @@ def _gear(raw: Any) -> str | None:
     return "R" if gear == 0 else ("N" if gear == 1 else str(gear - 1))
 
 
-def _percent(fraction: Any) -> int | None:
-    """A pedal from 0 to 1 as a whole percentage, kept between 0 and 100."""
-    value = _number(fraction)
-    return None if value is None else round(100.0 * min(1.0, max(0.0, value)))
+def _tyres(snap: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Match live air temperatures to lap summaries by corner, never by row number."""
+    rows = snap.get("tyres")
+    current: dict[str, float | None] = {}
+    if isinstance(rows, list):
+        for row in rows:
+            if isinstance(row, Mapping) and isinstance(corner := row.get("corner"), str):
+                current[corner] = _number(row.get("temp_c"))
+    last = snap.get("last_lap_tyres")
+    result = []
+    for corner in WHEEL_ORDER_CANON:
+        wheel = last.get(corner) if isinstance(last, Mapping) else None
+        if not isinstance(wheel, Mapping):
+            wheel = {}
+        entry: dict[str, Any] = {
+            "corner": corner,
+            "temp_c": current.get(corner),
+            "delta_c": _number(wheel.get("delta_c")),
+        }
+        for event in ("lock", "spin", "slide"):
+            count = wheel.get(event)
+            entry[event] = count if type(count) is int and count >= 0 else None
+        result.append(entry)
+    return result
 
 
 def _sectors(row: Mapping[str, Any], count: int) -> list[dict[str, int]] | None:
@@ -292,6 +337,13 @@ def _sectors(row: Mapping[str, Any], count: int) -> list[dict[str, int]] | None:
     return out
 
 
+def _reference_times(raw: Any, count: int) -> list[int] | None:
+    """Keep only complete timed laps. The reference is a single lap in milliseconds."""
+    if not count or not isinstance(raw, list) or len(raw) != count:
+        return None
+    return list(raw) if all(type(ms) is int and ms > 0 for ms in raw) else None
+
+
 def _rival(
     entry: Mapping[str, Any], gap_from: Mapping[str, Any], trend_s: float | None
 ) -> dict[str, Any]:
@@ -315,7 +367,9 @@ def observer_state(
     ``rows`` are in classification order, each with what a viewer reads
     (place, name, lap in progress, last and best lap, gaps, pit facts),
     where the car is on the track (``x``, ``y``, metres of the LFS
-    world), the flag it is being shown (``blue``: a car that laps it is
+    world), where its nose points (``heading_rad``, anticlockwise from
+    north when available), its shared map colour key (``arrow``),
+    the flag it is being shown (``blue``: a car that laps it is
     behind; ``yellow``: it is slow or stopped where it is a danger),
     whether it has finished, whether it is the observed car or holds the
     fastest lap, and ``move``: +1 or -1 if it has just gained or lost a
@@ -332,11 +386,13 @@ def observer_state(
     gap to each and what that gap changed over the last lap
     (``trend_s``, negative when the two came closer; from ``trends``,
     which :class:`GapWatch` gives), and its own figures: how it is being
-    driven now (``speed_kmh``, ``gear`` as it is said, ``rpm``,
-    ``throttle_pct`` and ``brake_pct``), the lap in progress (``lap_ms``
+    driven now (``speed_kmh``, ``speed_delta_kmh`` against the driver's
+    best lap at this point, ``gear`` as it is said), the three-lap mean
+    (``pace_3_ms``), per-wheel data (``tyres``), the lap in progress (``lap_ms``
     run so far and ``delta_ms`` against its best, negative when it is
     ahead) and the fuel left (``fuel_pct`` of the tank, ``fuel_laps`` at
-    the rate it is burning). On the lead lap of a fixed-distance race,
+    the rate it is burning, ``fuel_burn_pct_per_lap`` in tank percentage
+    points per lap). On the lead lap of a fixed-distance race,
     ``fuel_margin_laps`` is the capture's estimated surplus at the finish.
     """
     rows = _rows(snap)
@@ -350,7 +406,8 @@ def observer_state(
     if not 2 <= sectors <= MAX_SECTORS:
         sectors = 0
     out_rows: list[dict[str, Any]] = []
-    mine: int | None = None
+    mine = next((i for i, row in enumerate(rows) if row.get("view")), None)
+    viewed_pos = race_position(rows[mine] if mine is not None else None, mode)
     for row, place in zip(rows, _places(rows, mode), strict=True):
         best_ms = _int(row.get("best_lap_ms"))
         entry = {
@@ -366,8 +423,10 @@ def observer_state(
             "laps_down": _int(row.get("laps_down")) or 0,
             "pit": bool(row.get("in_pit")),
             "stops": _int(row.get("pit_stops")) or 0,
-            "x": row.get("x"),
-            "y": row.get("y"),
+            "x": _number(row.get("x")),
+            "y": _number(row.get("y")),
+            "heading_rad": _number(row.get("heading_rad")),
+            "arrow": map_arrow(row, viewed_pos, race_position(row, mode)),
             "blue": bool(row.get("blue_flag")),
             "yellow": bool(row.get("yellow_flag")),
             "finished": bool(row.get("finished")),
@@ -376,8 +435,6 @@ def observer_state(
             "move": int(moves.get(_key(row), 0)),
             "sectors": _sectors(row, sectors),
         }
-        if entry["me"] and mine is None:
-            mine = len(out_rows)
         out_rows.append(entry)
 
     me: dict[str, Any] | None = None
@@ -387,9 +444,20 @@ def observer_state(
         # Past the flag the lap in progress is the slowing-down one: its
         # time, how it compares with the best and the gaps say nothing.
         racing = not out_rows[mine]["finished"]
-        closing = {side: _number(trends.get(side)) if racing else None for side in GapWatch.SIDES}
+        on_track = live and racing and not out_rows[mine]["pit"]
+        closing = {side: _number(trends.get(side)) if on_track else None for side in GapWatch.SIDES}
+        previous = _reference_times(snap.get("view_previous_best_sectors_ms"), sectors)
+        qualifying = _reference_times(snap.get("qualifying_ref_sectors_ms"), sectors)
+        # A reference without the corresponding classified time cannot identify a rival.
+        target = 1 if mine == 0 else 0
+        if qualifying and (
+            target >= len(out_rows) or sum(qualifying) != out_rows[target]["best_ms"]
+        ):
+            qualifying = None
         me = {
             "row": mine,
+            "previous_best_sectors_ms": previous if mode in ("practice", "qualifying") else None,
+            "qualifying_ref_sectors_ms": qualifying if mode == "qualifying" else None,
             # The gap to the car in front is this car's own interval; the
             # gap to the car behind is the interval of that one.
             "ahead": (
@@ -398,22 +466,19 @@ def observer_state(
             "behind": _rival(behind, behind, closing["behind"]) if behind is not None else None,
             # What the capture knows of the car it runs beside, and of no other.
             "speed_kmh": _number(snap.get("view_speed_kmh")),
+            "speed_delta_kmh": (_number(snap.get("speed_delta_kmh_vs_best")) if on_track else None),
             "gear": _gear(snap.get("view_gear")),
-            "rpm": _number(snap.get("view_rpm")),
-            "throttle_pct": _percent(snap.get("view_throttle")),
-            "brake_pct": _percent(snap.get("view_brake")),
+            "tyres": _tyres(snap),
+            "pace_3_ms": _int(snap.get("pace_3_ms")),
             "lap_ms": _int(snap.get("current_lap_ms")) if racing else None,
             "delta_ms": _int(snap.get("delta_vs_best_ms")) if racing else None,
             "fuel_pct": _number(snap.get("view_fuel_pct")),
             "fuel_laps": _number(snap.get("fuel_laps_remaining")),
+            "fuel_burn_pct_per_lap": _number(snap.get("fuel_burn_pct_per_lap")),
             # A lapped driver may take the flag before completing the full distance.
             "fuel_margin_laps": (
                 _number(snap.get("fuel_margin_laps"))
-                if live
-                and racing
-                and laps_total
-                and laps_total > 0
-                and not out_rows[mine]["laps_down"]
+                if on_track and laps_total and laps_total > 0 and not out_rows[mine]["laps_down"]
                 else None
             ),
         }

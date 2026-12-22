@@ -17,6 +17,7 @@ from PySide6.QtWidgets import QApplication
 
 from .. import user_dirs
 from ..telemetry.constants import WHEEL_ORDER_CANON
+from ..telemetry.map_markers import MAP_ARROW_HEX
 
 LOG = logging.getLogger(__name__)
 
@@ -80,6 +81,8 @@ OVERLAY_CARD = QColor(15, 15, 18)  # the background of every module
 OVERLAY_BORDER = QColor(255, 255, 255, 48)  # its hairline, so that it reads on dark tarmac
 OVERLAY_INSET = QColor(46, 47, 56)  # bar tracks, dial faces, lights that are off
 OVERLAY_LINE = QColor(104, 106, 118)  # rings, ticks and axes of a dial
+
+MAP_ARROW_COLORS = {key: QColor(value) for key, value in MAP_ARROW_HEX.items()}
 
 PROXIMITY_RED = OVERLAY_BAD  # imminent collision
 PROXIMITY_YELLOW = OVERLAY_CAUTION  # within yellow band
@@ -440,6 +443,7 @@ __all__ = [
     "LED_OK_COLOR",
     "LED_RECORDING_COLOR",
     "LED_WAITING_COLOR",
+    "MAP_ARROW_COLORS",
     "MAP_CASING_COLOR",
     "MAP_EDGE_COLOR",
     "MAP_FINISH_COLOR",

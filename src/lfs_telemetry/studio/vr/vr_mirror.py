@@ -94,6 +94,8 @@ _DEFAULT_POSES: dict[str, OverlayPose] = {
     "gmeter": OverlayPose(x=-0.40, y=-0.40, z=-1.5, width_m=0.25),
     "radar": OverlayPose(x=0.40, y=-0.40, z=-1.5, width_m=0.25),
     "track_traffic": OverlayPose(x=-0.55, y=0.31, z=-1.5, width_m=0.30),
+    # Leave the full height of the right-hand standings column for a large grid.
+    "track_map": OverlayPose(x=0.87, y=0.31, z=-1.5, width_m=0.30),
 }
 
 

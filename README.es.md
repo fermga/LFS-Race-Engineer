@@ -11,8 +11,9 @@ convertir y analizar archivos desde la línea de comandos o con Python.
 | --- | --- |
 | Revisar vueltas sin abrir LFS | [Prueba las dos vueltas de ejemplo](#comparar-dos-vueltas) o [importa una vuelta de una repetición](#importar-una-vuelta-de-una-repetición-de-lfs-raf). |
 | Grabar una sesión | [Instala Studio](#instalar-y-abrir-la-aplicación), [conecta LFS](#configurar-lfs) y pulsa **CAPTURAR**. |
-| Ver datos en directo mientras conduces | [Elige los módulos del overlay](#conducción-en-directo-y-observador) e inicia la captura. Puedes desactivar la grabación de CSV. |
-| Seguir a un piloto en otra pantalla | Activa la [página del observador](#conducción-en-directo-y-observador) y abre la dirección que muestra Studio. |
+| Ver datos en directo mientras conduces | [Elige las capas del overlay](#overlay) e inicia la captura. Puedes desactivar la grabación de CSV. |
+| Localizar coches en pista | Activa [el mapa y el tráfico](#mapa-y-tráfico-en-pista) para ver el circuito completo y los coches más próximos. |
+| Seguir a un piloto en otra pantalla | Activa la [página del observador](#observador), abre la dirección que muestra Studio y [compara los sectores](src/lfs_telemetry/data/docs/MANUAL.es.md#124-comparar-sectores-en-directo). |
 
 Esta guía describe el código de esta rama. Un instalador publicado puede
 tener una interfaz anterior. Consulta *Ayuda → Acerca de* para identificar
@@ -59,7 +60,7 @@ segundo.
 | Área | Uso |
 | --- | --- |
 | **Análisis** | Abre cualquiera de las nueve pestañas de la tabla siguiente. Al volver desde otra área se recupera la última que utilizaste. |
-| **Overlay** | Elige entre 16 ventanas independientes de tiempos, coche y carrera. Previsualiza cada módulo, colócalo sobre LFS o duplícalo en SteamVR. |
+| **Overlay** | Elige entre 17 ventanas independientes de tiempos, coche y carrera. Previsualiza cada módulo, colócalo sobre LFS o duplícalo en SteamVR. |
 | **Observador** | Consulta la sesión y los datos del piloto. Comparte una página de solo lectura en un navegador de este ordenador o de tu red local. |
 | **Canales de telemetría** | Examina señales concretas. Hay dos vistas integradas. *Vista inicial* agrupa Pedales, Contacto, Cargas, Dirección, Fuerzas y Transmisión. *Vista en blanco* empieza con una gráfica vacía. |
 
@@ -280,7 +281,20 @@ La pantalla completa exclusiva puede ocultar los módulos.
 | --- | --- |
 | Tiempos | *Barra de delta* y *Delta de velocidad* comparan tu paso por ese punto con tu mejor vuelta de la sesión en directo. *Información de sesión* alterna entre un resumen compacto y la clasificación. *Diferencia delante* y *Diferencia detrás* se refieren a los coches contiguos en la clasificación. |
 | Coche | Consulta marcha, RPM, velocidad, porcentaje y vueltas estimadas de combustible, agarre y aceleración. *Agarre* indica qué parte de la zona de contacto de cada neumático conserva adherencia. Los pilotos laterales indican bloqueo, patinaje y deslizamiento lateral. Pueden encenderse varios a la vez. |
-| Carrera | *Radar* muestra los coches próximos en 360°. *Tráfico en pista* sitúa tu coche entre los dos más cercanos por delante y los dos de detrás según la distancia sobre el circuito, incluidos los doblados. *Banderas* aparece si hay una bandera azul o amarilla activa. *Limitador de boxes* aparece en el carril de boxes aunque el limitador esté apagado. Comprueba el límite de velocidad configurado. |
+| Carrera | *Radar* cubre los 360° alrededor del coche. *Tráfico en pista* y *Mapa del circuito* ayudan a buscar un hueco. *Banderas* aparece si hay una bandera azul o amarilla activa. *Limitador de boxes* aparece en la calle de boxes aunque el limitador esté apagado. Comprueba el límite de velocidad configurado. |
+
+### Mapa y tráfico en pista
+
+En *Overlay → Carrera*, pulsa el nombre de una capa para probarla con
+datos de ejemplo y marca su casilla para verla sobre LFS. Las dos capas
+necesitan posiciones de InSim y un trazado reconocido.
+
+- *Mapa del circuito* viene desactivado. Puedes moverlo y cambiar su
+  tamaño. Tu flecha siempre es verde. Consulta la [leyenda del mapa](src/lfs_telemetry/data/docs/MANUAL.es.md#108-mapa-en-directo-y-colores).
+- *Tráfico en pista* deja tu fila en el centro y muestra hasta tres
+  coches delante y tres detrás, por distancia en metros siguiendo el
+  circuito. Incluye a los doblados y omite a quienes están en boxes.
+  Un coche a 12 m puede estar a una vuelta de ti en la clasificación.
 
 ### Observador
 
@@ -291,13 +305,38 @@ de red. Studio usa normalmente el puerto 8765 y puede elegir otro libre.
 Recuerda ambas opciones al volver a abrir la aplicación. Desactiva el
 acceso cuando termines.
 
-La página muestra clasificación, tiempos por sector si están disponibles,
-banderas, mapa del circuito y datos del piloto observado como pedales,
-velocidad, marcha, revoluciones y combustible. En una carrera a un número
-fijo de vueltas, un piloto en la misma vuelta que el líder puede ver una
-estimación del margen de combustible al llegar a meta. Que la dirección
-se abra confirma la disponibilidad de la página. Comprueba por separado
-si llegan datos.
+Al abrir la página, comprueba si llegan datos. Junto a la clasificación,
+las banderas y el mapa, el panel del piloto observado muestra la marcha,
+la velocidad y su diferencia en ese punto respecto a la mejor vuelta
+de la captura.
+
+- **Rendimiento** muestra los tiempos de vuelta y la media de tres vueltas
+  cronometradas consecutivas sin pasar por boxes. La comparación por
+  sectores se adapta a la sesión. En entrenamientos y clasificación
+  compara la última vuelta con la mejor anterior del piloto. En
+  clasificación añade la mejor del primero, o del segundo si lideras.
+  Cada referencia requiere todos los parciales de esa vuelta exacta.
+  En carrera compara la misma vuelta completada con los pilotos justo
+  por delante y por detrás. Si en `Detrás · P6` aparece `+0.230` en S2,
+  el perseguidor recortó 0,230 s en ese sector.
+- **Neumáticos** muestra la temperatura del aire de cada rueda en directo,
+  su variación entre pasos por meta y el número de bloqueos, patinajes y
+  deslizamientos laterales de la última vuelta completa.
+- En carrera, **Rivales** indica la distancia en tiempo a los pilotos
+  justo por delante y por detrás y cómo cambia vuelta a vuelta. En
+  entrenamientos y clasificación, **Mejores vueltas** muestra sus
+  mejores tiempos y la diferencia con el del piloto observado.
+- **Estrategia** muestra el combustible, el consumo medio y la autonomía.
+  En carreras a un número fijo de vueltas, los pilotos en la vuelta del
+  líder ven cuánto les sobraría o faltaría en meta, en vueltas y en
+  porcentaje del depósito.
+
+En ambos mapas, las flechas tienen el mismo tamaño. El coche observado
+siempre es verde. En carrera, el color de los demás depende del puesto y
+de las vueltas de diferencia. La **P** señala los coches en boxes.
+Para ver los avisos, activa la capa **Banderas** del overlay o consulta
+la cabecera, la tabla y el panel del piloto en el Observador. En la
+tabla también verás los puestos y la vuelta rápida.
 
 ## Solución de problemas
 
@@ -307,6 +346,7 @@ si llegan datos.
 | Faltan datos de ruedas o la comparación por distancia | Revisa `OutSim Opts 1ff` en LFS y el formato de paquete que espera la captura. El paquete básico de 64 bytes carece de datos por rueda, mandos del piloto, par de dirección y distancia de vuelta. Usa el eje de tiempo con archivos sin distancia. |
 | Faltan vueltas | Comprueba la carpeta de trabajo y el filtro de búsqueda. Actualiza con **F5**. Confirma que el modo de solo overlay estaba desactivado al grabar. Una gráfica exportada es un informe independiente de la captura. |
 | La vista en directo está vacía | Inicia la captura, comprueba que el coche esté en movimiento y consulta el registro de captura. Prueba el overlay con *Marcha* y *Velocidad*. Las banderas y la información de boxes dependen de lo que sucede en LFS. |
+| Faltan tiempos o diferencias en el Observador | Comprueba qué [referencia usa la sesión](src/lfs_telemetry/data/docs/MANUAL.es.md#124-comparar-sectores-en-directo). Al cambiar de piloto o pasar por boxes hace falta reunir nuevas vueltas para el ritmo y los contadores de neumáticos. |
 | Cambia la posición de los paneles al actualizar | En el primer arranque con la distribución anterior, que dividía la columna del mapa, Studio conserva el tamaño y la posición de la ventana y la visibilidad del registro de captura. Abre el mapa a la derecha. *Ver → Restablecer disposición* recupera la distribución inicial de esta versión. |
 | Studio se cierra de forma inesperada | Consulta *Ayuda → Acerca de* si puedes abrir la ventana. Revisa `logs\studio.log` y, si ha fallado una biblioteca nativa, `logs\studio-crash.log` en la [carpeta de datos](#dónde-se-guardan-los-datos). Anota la compilación y la última acción. Oculta los datos privados antes de compartir un extracto. |
 

@@ -158,7 +158,9 @@ def is_pll(plid: int) -> bytes:
     )
 
 
-def is_lap(plid: int, *, ltime: int = 90_000, etime: int = 90_000, fuel200: int = 100) -> bytes:
+def is_lap(
+    plid: int, *, ltime: int = 90_000, etime: int = 90_000, fuel200: int = 100, laps_done: int = 1
+) -> bytes:
     return insim_packet(
         ("byte", "Size", 20 // 4),
         ("byte", "Type", ISP["ISP_LAP"]),
@@ -166,7 +168,7 @@ def is_lap(plid: int, *, ltime: int = 90_000, etime: int = 90_000, fuel200: int 
         ("byte", "PLID", plid),
         ("unsigned", "LTime", ltime),
         ("unsigned", "ETime", etime),
-        ("word", "LapsDone", 1),
+        ("word", "LapsDone", laps_done),
         ("word", "Flags", 0),
         ("byte", "Sp0", 0),
         ("byte", "Penalty", 0),
@@ -175,11 +177,11 @@ def is_lap(plid: int, *, ltime: int = 90_000, etime: int = 90_000, fuel200: int 
     )
 
 
-def is_mci(*plids: int) -> bytes:
+def is_mci(*plids: int, lap: int = 1) -> bytes:
     cars = [
         cstruct(
             ("word", "Node", 10 + plid),
-            ("word", "Lap", 1),
+            ("word", "Lap", lap),
             ("byte", "PLID", plid),
             ("byte", "Position", index + 1),
             ("byte", "Info", 0),

@@ -71,7 +71,8 @@ print(round(float(longitudinal), 3), round(float(lateral), 3))  # 5.0 0.0
 | `observables`, `car_calibration`, `car_info_bin`, `calibrate` | car data from the built-in table, local copies of `CAR_info.bin`, the user's `cars.json` and calibration |
 | `raf` | importing a lap from an LFS Replay Analyser File |
 | `lap_summary`, `predict`, `fuel_tracker`, `node_delta`, `traffic`, `live_publisher` | what the live overlay is computed from: lap records, predicted lap, fuel range, delta to the best lap, gaps, the JSON snapshot |
-| `observer_feed` | the session for somebody who watches, as plain data for the observer page: the classification with each car's place on the track, the flag it is shown and the sectors of its last lap, who has just gained or lost a place, the flag of the track, the observed driver (how it is being driven, the lap in progress, the cars next to it and whether they come closer, lap after lap), and the outline of the track |
+| `map_markers` | shared car colours for the overlay and Observer maps |
+| `observer_feed` | builds the Observer page data from live snapshots, including standings, position changes, gap trends, sector references, tyre events and fuel estimates. Also supplies the circuit outline for both maps |
 | `tyre_state` | what each tyre is doing (gripping, locked, spinning, sliding sideways): one definition for the overlay's grip panel and for the channels of Studio |
 | `display` | how each channel is shown: the unit a driver reads (km/h, degrees, %, kN) and the rule of its axis (fixed range, centred on zero, from zero, one scale for the four wheels) |
 | `export_table` | numbers for a table somebody else reads: a channel in the unit shown with the digits it deserves, a lap as one row every few metres (mean of a line, any of a flag, last of a gear) and the delta to the reference lap at each position |
@@ -485,6 +486,40 @@ predictor.reset_lap()
 predictor.observe_split(1, 29_500)
 print(predictor.spb_ms(), predictor.predicted_lap_ms(elapsed_ms=40_000))
 ```
+
+### Live snapshot fields
+
+`lfs_telemetry.capture.live_feed.LiveFeed` tracks samples and lap crossings.
+`live_publisher.build_snapshot` combines those values with InSim data in
+`live.json`. These fields leave the lap CSV schema unchanged. Readers
+accept older snapshots that omit them.
+
+| Field | Meaning |
+| --- | --- |
+| `standings[].heading_rad` | Absolute nose direction in radians anticlockwise from north. The radar uses relative degrees in `cars[].h`. |
+| `standings[].is_ai` | Whether the driver is an AI player. Unknown until the car has a player record. |
+| `standings[].laps_vs_view` | Signed whole laps relative to the viewed car. Positive means ahead. Divide the difference in race distance by track length and truncate towards zero after correcting for the finish line. |
+| `view_previous_best_sectors_ms` | Sectors from the viewed driver's best lap before the last completed one in practice or qualifying. |
+| `qualifying_ref_sectors_ms` | Sectors from the quickest qualifying lap set by another driver. |
+| `pace_3_ms` | Mean of three consecutive complete timed laps in milliseconds. It waits for the official lap time. |
+| `last_lap_tyres` | Per-corner air temperature at the line (`temp_c`), change from the previous crossing (`delta_c`) and counts of event starts (`lock`, `spin`, `slide`). |
+| `fuel_burn_pct_per_lap` | Average consumption in percentage points of tank capacity per lap. |
+
+`protocol.insim.RaceContext` distinguishes a pit lane visit from a jump
+to the garage. A jump clears the pit lane state and removes the car
+from traffic. Delayed position packets cannot bring it back. A new
+player listing in response to a query also leaves it in the garage.
+
+`live_publisher.SectorBook` keeps the best whole laps separately from
+each car's best individual sectors. A missing split on a reference lap
+leaves its comparison unavailable. Race rows withhold `sectors_ms` and
+`sector_marks` while the position and lap packets disagree at the line.
+The marks are 2 for a session best, 1 for a personal best and 0 otherwise.
+
+Tyre events are counted at sample rate. A slide spanning the finish
+line counts once, on the lap where it began. Missing wheel data leaves
+counts unavailable. Pit visits, gaps in the lap or a driver change reset
+the recent pace and tyre history.
 
 ## 13. Rules of the package
 

@@ -61,6 +61,7 @@ WINDOW_CLASSES = [
     lm.GMeterWindow,
     lm.RadarWindow,
     lm.TrackTrafficWindow,
+    lm.TrackMapWindow,
     lm.DeltaBarWindow,
     lm.SpeedDeltaBarWindow,
 ]

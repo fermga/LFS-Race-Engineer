@@ -105,6 +105,8 @@ def test_state_of_a_race():
         "stops": 1,
         "x": 40.0,
         "y": -20.0,
+        "heading_rad": None,
+        "arrow": "ahead",
         "blue": False,
         "yellow": False,
         "finished": False,
@@ -121,6 +123,21 @@ def test_state_of_a_race():
     json.dumps(state, allow_nan=False)  # plain data, ready to be sent
 
 
+def test_map_preserves_orientation_and_pit_state_even_without_a_track_node():
+    rows = [
+        car(1, 1, "A", heading_rad=0.0),
+        car(2, 2, "B", view=True, in_pit=True, node=None, heading_rad=1.5708, blue_flag=True),
+        car(3, 3, "C", heading_rad=float("nan")),
+        car(4, 4, "D"),  # Earlier captures have coordinates but no heading.
+    ]
+    state = observer_state(snap(rows))
+    assert [row["heading_rad"] for row in state["rows"]] == [0.0, 1.5708, None, None]
+    mine = state["rows"][1]
+    assert (mine["me"], mine["pit"], mine["blue"]) == (True, True, True)
+    assert (mine["x"], mine["y"]) == (20.0, -10.0)
+    json.dumps(state, allow_nan=False)
+
+
 def test_the_observed_driver_and_the_cars_next_to_it():
     rows = [
         car(1, 4, "A"),
@@ -131,6 +148,7 @@ def test_the_observed_driver_and_the_cars_next_to_it():
         "current_lap_ms": 45_310,
         "delta_vs_best_ms": -310,
         "view_speed_kmh": 173.2,
+        "speed_delta_kmh_vs_best": -3.2,
         "view_gear": 4,
         "view_rpm": 6543.0,
         "view_throttle": 0.835,
@@ -138,25 +156,47 @@ def test_the_observed_driver_and_the_cars_next_to_it():
         "view_fuel_pct": 47.29,
         "fuel_laps_remaining": 12.6,
         "fuel_margin_laps": 1.25,
+        "pace_3_ms": 71_240,
+        "fuel_burn_pct_per_lap": 3.75,
     }
     me = observer_state(snap(rows, **figures))["me"]
     assert me == {
         "row": 1,
+        "previous_best_sectors_ms": None,
+        "qualifying_ref_sectors_ms": None,
         # The gap in front is this car's interval; the gap behind, the next car's.
         "ahead": {"pos": 1, "name": "A", "gap_s": 2.4, "gap_ms": None, "trend_s": None},
         "behind": {"pos": 3, "name": "C", "gap_s": 0.8, "gap_ms": None, "trend_s": None},
         # How it is being driven: third gear is LFS's 4 (0 reverse, 1 neutral).
         "speed_kmh": 173.2,
+        "speed_delta_kmh": -3.2,
         "gear": "3",
-        "rpm": 6543.0,
-        "throttle_pct": 84,
-        "brake_pct": 0,
+        "tyres": [
+            {
+                "corner": c,
+                "temp_c": None,
+                "delta_c": None,
+                "lock": None,
+                "spin": None,
+                "slide": None,
+            }
+            for c in ("FL", "FR", "RL", "RR")
+        ],
+        "pace_3_ms": 71_240,
+        "fuel_burn_pct_per_lap": 3.75,
         "lap_ms": 45_310,
         "delta_ms": -310,
         "fuel_pct": 47.29,
         "fuel_laps": 12.6,
         "fuel_margin_laps": 1.25,
     }
+
+
+@pytest.mark.parametrize("driver", [{"in_pit": True}, {"finished": True}, {}])
+def test_speed_comparison_needs_a_live_lap_on_track(driver):
+    rows = [car(1, 1, "Me", view=True, **driver)]
+    state = observer_state(snap(rows, speed_delta_kmh_vs_best=3.0, capture_ended=not driver))
+    assert state["me"]["speed_delta_kmh"] is None
 
 
 @pytest.mark.parametrize(
@@ -210,20 +250,34 @@ def test_the_gear_is_said_as_the_driver_sees_it(raw, said):
     assert observer_state(snap(rows, view_gear=raw))["me"]["gear"] == said
 
 
-@pytest.mark.parametrize(
-    ("raw", "percent"),
-    [(0.0, 0), (1.0, 100), (0.504, 50), (0.996, 100), (1.3, 100), (-0.2, 0), (None, None)],
-)
-def test_a_pedal_is_a_whole_percentage_between_0_and_100(raw, percent):
+def test_tyre_events_belong_to_the_last_lap_but_air_temperatures_are_live():
     rows = [car(1, 1, "Me", view=True)]
-    me = observer_state(snap(rows, view_throttle=raw, view_brake=raw))["me"]
-    assert (me["throttle_pct"], me["brake_pct"]) == (percent, percent)
+    shot = snap(
+        rows,
+        tyres=[{"corner": "RR", "temp_c": 82}, {"corner": "FL", "temp_c": 90}, None],
+        last_lap_tyres={
+            "FL": {"temp_c": 89, "delta_c": 2, "lock": 1, "spin": 0, "slide": 2},
+            "RL": {"temp_c": 81, "delta_c": 0, "lock": -2, "spin": True, "slide": 0},
+        },
+    )
+    fl, fr, rl, rr = observer_state(shot)["me"]["tyres"]
+    assert fl == {"corner": "FL", "temp_c": 90, "delta_c": 2, "lock": 1, "spin": 0, "slide": 2}
+    assert fr["temp_c"] is fr["lock"] is None
+    assert rl == {
+        "corner": "RL",
+        "temp_c": None,
+        "delta_c": 0,
+        "lock": None,
+        "spin": None,
+        "slide": 0,
+    }
+    assert rr["temp_c"] == 82 and rr["delta_c"] is rr["slide"] is None
 
 
 def test_without_a_sample_of_the_car_its_figures_are_left_out():
     # The garage, a pause: the capture publishes the standings and no value of the car.
     me = observer_state(snap([car(1, 1, "Me", view=True)]))["me"]
-    for figure in ("speed_kmh", "gear", "rpm", "throttle_pct", "brake_pct", "lap_ms", "delta_ms"):
+    for figure in ("speed_kmh", "gear", "pace_3_ms", "fuel_burn_pct_per_lap", "lap_ms", "delta_ms"):
         assert me[figure] is None, figure
 
 
@@ -269,6 +323,43 @@ def test_outside_a_race_the_place_is_the_order_by_best_lap():
         "trend_s": None,
     }
     assert state["flags"]["finish"] is False  # no chequered flag outside a race
+
+
+@pytest.mark.parametrize("mine", [0, 1, 2])
+def test_qualifying_uses_the_best_other_lap_and_the_drivers_previous_best(mine):
+    rows = [car(9, i, str(i), view=i == mine, best_lap_ms=70_000 + i * 100) for i in range(3)]
+    best = [30_000, 40_100 if mine == 0 else 40_000]
+    data = snap(
+        rows,
+        session_mode="qualifying",
+        num_sectors=2,
+        view_previous_best_sectors_ms=[33_000, 39_000],
+        qualifying_ref_sectors_ms=best,
+    )
+    me = observer_state(data)["me"]
+    assert me["qualifying_ref_sectors_ms"] == best
+    assert me["previous_best_sectors_ms"] == [33_000, 39_000]
+    data["session_mode"] = "practice"
+    me = observer_state(data)["me"]
+    assert me["qualifying_ref_sectors_ms"] is None
+    assert me["previous_best_sectors_ms"] == [33_000, 39_000]
+    data["session_mode"] = "race"
+    me = observer_state(data)["me"]
+    assert me["qualifying_ref_sectors_ms"] is me["previous_best_sectors_ms"] is None
+
+
+@pytest.mark.parametrize("bad", [None, [31_000], [0, 70_000], [True, 69_999], ["1", 69_999]])
+def test_an_incomplete_reference_or_a_new_leader_never_reuses_old_sectors(bad):
+    rows = [car(1, 1, "Leader", best_lap_ms=70_000), car(2, 2, "Me", view=True)]
+    data = snap(
+        rows,
+        session_mode="qualifying",
+        num_sectors=2,
+        view_previous_best_sectors_ms=bad,
+        qualifying_ref_sectors_ms=[31_000, 40_000],
+    )
+    me = observer_state(data)["me"]
+    assert me["qualifying_ref_sectors_ms"] is me["previous_best_sectors_ms"] is None
 
 
 def test_state_of_an_empty_track():
@@ -729,3 +820,75 @@ def test_outline_of_a_track_that_comes_with_the_application():
 @pytest.mark.parametrize("track", [None, "", "ZZ9"])
 def test_no_outline_for_a_track_the_application_has_no_table_of(track):
     assert track_outline(track) is None
+
+
+# ---------------------------------------------------------------------------
+# Continuity of the gaps to the two rivals
+# ---------------------------------------------------------------------------
+
+
+def _watch_with_two_gaps() -> GapWatch:
+    watch = GapWatch()
+    watch.update(snap(_field(1, 2.0, 1.0), ts=0.0))
+    watch.update(snap(_field(2, 2.0, 1.0), ts=90.0))
+    assert watch.update(snap(_field(3, 1.5, 1.5), ts=180.0)) == {"ahead": -0.5, "behind": 0.5}
+    return watch
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"plid": 11},
+        {"in_pit": True},
+        {"finished": True},
+        {"yellow_flag": True},
+        {"node": None},
+        {"interval_s": None},
+        {"pos": 4},
+    ],
+    ids=["new rival", "pits", "finish", "yellow", "lag", "lost interval", "missing car"],
+)
+def test_a_break_between_crossings_discards_only_the_affected_rival(change):
+    watch = _watch_with_two_gaps()
+    rows = _field(3, 1.5, 1.5)
+    rows[2].update(change)
+    assert watch.update(snap(rows, ts=200.0)) == {"ahead": -0.5}
+    # Even if the same rival returns, we need two new readings at the line.
+    assert watch.update(snap(_field(3, 1.5, 1.5), ts=220.0)) == {"ahead": -0.5}
+    assert watch.update(snap(_field(4, 1.7, 1.2), ts=270.0)) == {"ahead": 0.2}
+    assert watch.update(snap(_field(5, 1.8, 0.9), ts=360.0)) == {"ahead": 0.1, "behind": -0.3}
+
+
+def test_a_car_pitting_ahead_invalidates_its_gap_even_if_our_interval_is_present():
+    watch = _watch_with_two_gaps()
+    rows = _field(4, 8.0, 1.0)
+    rows[0]["in_pit"] = True
+    assert watch.update(snap(rows, ts=270.0)) == {"behind": -0.5}
+    assert watch.update(snap(_field(5, 3.0, 1.1), ts=360.0)) == {"behind": 0.1}
+
+
+@pytest.mark.parametrize("change", [{"in_pit": True}, {"node": None}, {"yellow_flag": True}])
+def test_a_break_for_the_observed_car_discards_both_rivals(change):
+    watch = _watch_with_two_gaps()
+    assert watch.update(snap(_field(3, 1.5, 1.5, **change), ts=200.0)) == {}
+    assert watch.update(snap(_field(3, 1.5, 1.5), ts=220.0)) == {}
+    assert watch.update(snap(_field(4, 1.7, 1.2), ts=270.0)) == {}
+    assert watch.update(snap(_field(5, 1.8, 0.9), ts=360.0)) == {"ahead": 0.1, "behind": -0.3}
+
+
+@pytest.mark.parametrize("flags", [{"capture_ended": True}, {"insim_connected": False}])
+@pytest.mark.parametrize("empty", [True, False])
+def test_disconnect_discards_trends_even_if_the_last_standings_are_still_present(flags, empty):
+    watch = _watch_with_two_gaps()
+    rows = [] if empty else _field(3, 1.5, 1.5)
+    assert watch.update(snap(rows, ts=200.0, **flags)) == {}
+    assert watch.update(snap(_field(3, 1.5, 1.5), ts=220.0)) == {}
+    assert watch.update(snap(_field(4, 1.7, 1.2), ts=270.0)) == {}
+    assert watch.update(snap(_field(5, 1.8, 0.9), ts=360.0)) == {"ahead": 0.1, "behind": -0.3}
+
+
+def test_a_close_rival_can_still_be_on_the_previous_lap_at_the_line():
+    watch = _watch_with_two_gaps()
+    rows = _field(4, 1.6, 1.0, node=0)
+    rows[2].update(lap=3, node=420)
+    assert watch.update(snap(rows, ts=270.0)) == {"ahead": 0.1, "behind": -0.5}
