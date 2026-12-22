@@ -5,7 +5,17 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
-## [0.7.0]
+## [0.7.0] — 2026-12-22
+
+Select laps with checkboxes, compare braking and throttle at each
+corner, and export the charts or their data. On track, the overlay
+shows millisecond deltas, per-wheel grip and nearby traffic. Observer
+lets a teammate follow the session in a browser.
+
+On 64-bit Windows, close Studio before running
+`lfs-race-engineer-setup-0.7.0.exe`. The installer includes Python
+and both the English and Spanish guides. It is unsigned. Check the
+download against the accompanying `.sha256` file.
 
 ### Performance
 
