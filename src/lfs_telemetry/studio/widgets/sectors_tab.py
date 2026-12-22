@@ -1,7 +1,7 @@
 """Sectors tab — where the time is, sector by sector, across the selected laps.
 
 Mirrors :class:`StintTab` wiring: subscribes to ``laps_selected`` on the
-shared :class:`SignalBus` and, as each lap finishes loading, recomputes
+shared :class:`SignalBus` and, when the selection is ready, recomputes
 the sector decomposition via :func:`telemetry.sectors.theoretical_best`.
 
 Sector boundaries source (in order of preference):
@@ -75,6 +75,7 @@ from ...telemetry.sectors import shared_split_distances_m, theoretical_best
 from ..charts.lap_legend import lap_display_names
 from ..i18n import tr
 from ..models import LapLoader
+from ..models.lap_set import LapSet
 from ..signals import SignalBus
 from ..theme import (
     BEST_TIME_COLOR,
@@ -549,14 +550,14 @@ class SectorsTab(QWidget):
         loader: LapLoader,
         signals: SignalBus,
         parent: QWidget | None = None,
+        *,
+        selection: LapSet | None = None,
     ) -> None:
         super().__init__(parent)
-        self._loader = loader
         self._signals = signals
-        self._requested: list[Path] = []
-        self._loaded: dict[Path, LapTelemetry] = {}
-        # Selected laps the loader could not read, with its message.
-        self._failed: dict[Path, str] = {}
+        self._selection = selection or LapSet(loader, signals, self, compare=False)
+        self._loaded = self._selection.loaded
+        self._failed = self._selection.failed
 
         self._tiles = TileRow(self)
         self._tiles.add_tile("best", tr("Best sector sum"))
@@ -677,42 +678,7 @@ class SectorsTab(QWidget):
         layout.addStretch(0)
         self._show_nothing(tr("No laps selected."))
 
-        signals.laps_selected.connect(self._on_laps_selected)
-        loader.lap_loaded.connect(self._on_lap_loaded)
-        loader.lap_failed.connect(self._on_lap_failed)
-
-    # ------------------------------------------------------------------
-    # Slots
-    # ------------------------------------------------------------------
-
-    def _on_laps_selected(self, paths: list[Path]) -> None:
-        self._requested = list(paths)
-        keep = set(paths)
-        if self._picked_lap not in keep:
-            self._picked_lap = None
-        self._loaded = {p: lap for p, lap in self._loaded.items() if p in keep}
-        # Every lap that is not here is asked for again, failed or not.
-        self._failed = {}
-        if not paths:
-            self._show_nothing(tr("No laps selected."))
-            return
-        for p in paths:
-            if p not in self._loaded:
-                self._loader.request(p)
-        self._refresh()
-
-    def _on_lap_loaded(self, path: Path, lap: LapTelemetry) -> None:
-        if path not in self._requested:
-            return
-        self._failed.pop(path, None)
-        self._loaded[path] = lap
-        self._refresh()
-
-    def _on_lap_failed(self, path: Path, message: str) -> None:
-        if path not in self._requested:
-            return
-        self._failed[path] = message
-        self._refresh()
+        self._selection.changed.connect(self._refresh)
 
     def _on_lap_row_changed(self) -> None:
         """Track the original row across sorting and the chosen file across loads."""
@@ -754,12 +720,16 @@ class SectorsTab(QWidget):
         self._clear_plot()
         self._chart_box.hide()
 
-    def _refresh(self) -> None:
-        ordered = [self._loaded[p] for p in self._requested if p in self._loaded]
+    def _refresh(self, ordered: list[LapTelemetry]) -> None:
+        if self._picked_lap not in self._selection.paths:
+            self._picked_lap = None
         if not ordered:
-            # Nothing of this selection is here yet: the times of the
-            # previous one must not stay under a "Loading" line.
-            self._show_nothing(selection_status_html(self._requested, self._loaded, self._failed))
+            text = (
+                selection_status_html(self._selection.paths, self._loaded, self._failed)
+                if self._selection.paths
+                else tr("No laps selected.")
+            )
+            self._show_nothing(text)
             return
         table = sector_table(ordered)
         if table is None:

@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QMainWindow,
     QMessageBox,
+    QProgressBar,
     QStatusBar,
     QToolBar,
 )
@@ -240,6 +241,13 @@ class MainWindow(QMainWindow):
         # ----- Status bar -----------------------------------------
         self._status = QStatusBar(self)
         self.setStatusBar(self._status)
+        self._lap_progress = QProgressBar(self)
+        self._lap_progress.setFixedSize(168, self.fontMetrics().height())
+        self._lap_progress.setAccessibleName(tr("Laps"))
+        self._lap_progress.setFormat(tr("Laps") + "  %v / %m")
+        self._lap_progress.hide()
+        self._status.addPermanentWidget(self._lap_progress)
+        self._center.lap_set.progress.connect(self._show_lap_progress)
         self._cursor_label = QLabel("", self)
         self._cursor_label.setMinimumWidth(220)
         self._status.addPermanentWidget(self._cursor_label)
@@ -764,6 +772,14 @@ class MainWindow(QMainWindow):
     def _on_captures_refreshed(self) -> None:
         self._select_pending()
         self._pending_selection = []
+
+    def _show_lap_progress(self, remaining: int, total: int) -> None:
+        if not remaining or not self._center.lap_set.grouped:
+            self._lap_progress.hide()
+            return
+        self._lap_progress.setRange(0, total)
+        self._lap_progress.setValue(total - remaining)
+        self._lap_progress.show()
 
     def _on_laps_selected(self, paths: list[Path]) -> None:
         self._selected_laps = [Path(path) for path in paths]

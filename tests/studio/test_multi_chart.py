@@ -14,6 +14,8 @@ import pytest
 
 pytest.importorskip("PySide6")
 
+from PySide6.QtWidgets import QGraphicsRectItem, QGraphicsSimpleTextItem
+
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.charts import MultiChannelChart
 from lfs_telemetry.studio.i18n import channel_label
@@ -370,6 +372,46 @@ def test_the_delta_lane_comes_and_goes_with_the_second_lap(chart):
     chart.set_axis_kind("time")  # no delta against time
     assert chart._delta_row is None
     assert chart._splitter.count() == 1
+
+
+def test_cursor_reuses_painted_data_and_tracks_zoom(chart, qapp):
+    class PaintCounter(QGraphicsRectItem):
+        paints = 0
+
+        def paint(self, painter, option, widget=None):
+            self.paints += 1
+            super().paint(painter, option, widget)
+
+    chart.resize(640, 280)
+    chart.set_channels(["brake"])
+    chart.set_laps([make_lap(columns=[], extra={"brake": np.linspace(0, 1, 600)})])
+    _settle(qapp)
+    row = chart._rows["brake"]
+    box = row.view()
+    probe = PaintCounter(1000, 10, 100, 30)
+    box.addItem(probe, ignoreBounds=True)
+    chart.set_cursor_x(1020)
+    _settle(qapp)
+    assert probe.paints > 0
+    paints = probe.paints
+    for x in (1030, 1040, 1050):
+        chart.set_cursor_x(x)
+        _settle(qapp)
+        assert row.cursor.value() == x
+    assert probe.paints == paints
+
+    probe.setRect(1010, 10, 100, 30)
+    _settle(qapp)
+    assert probe.paints > paints, "a change to the plot invalidates the pixmap"
+    chart.set_x_range(800, 1400)
+    _settle(qapp)
+    assert row.cursor.scenePos().x() == pytest.approx(box.mapViewToScene(row.cursor.pos()).x())
+    assert box.childGroup.graphicsEffect() is not None
+    chart.hide_cursor()
+    assert box.childGroup.graphicsEffect() is None
+    chart.set_cursor_x(1020)
+    chart.hide()
+    assert box.childGroup.graphicsEffect() is None
 
 
 def test_the_pointer_on_the_delta_lane_keeps_the_cursor(chart, monkeypatch):
@@ -850,7 +892,7 @@ def test_a_strip_of_the_four_wheels_names_each_wheel_beside_its_lanes(chart):
 # ---------------------------------------------------------------------------
 
 
-def test_bands_are_shaded_on_every_row_and_named_on_the_first(chart):
+def test_bands_are_shaded_on_every_row_and_named_on_the_first(chart, qapp):
     lap = make_lap(columns=["throttle", "brake"])
     chart.set_channels(["throttle", "brake"])  # two rows
     chart.set_laps([lap])
@@ -858,12 +900,25 @@ def test_bands_are_shaded_on_every_row_and_named_on_the_first(chart):
     chart.set_bands([(400.0, 500.0, "1"), (1600.0, 1700.0, "2")])
 
     first, second = chart._all_rows()
-    regions = [i for i in first.band_items if isinstance(i, pg.LinearRegionItem)]
-    assert [tuple(r.getRegion()) for r in regions] == [(400.0, 500.0), (1600.0, 1700.0)]
+    regions = [i for i in first.band_items if isinstance(i, QGraphicsRectItem)]
+    labels = [i for i in first.band_items if isinstance(i, QGraphicsSimpleTextItem)]
+    assert [(r.rect().left(), r.rect().right()) for r in regions] == [(400, 500), (1600, 1700)]
+    assert [i.text() for i in labels] == ["1", "2"]
     assert len(first.band_items) == 4, "two bands and their two numbers"
     assert len(second.band_items) == 2, "the numbers are written once"
-    assert not any(r.movable for r in regions), "they are marks, not handles"
+    assert not any(r.flags() & r.GraphicsItemFlag.ItemIsMovable for r in regions)
     assert chart.bands() == [(400.0, 500.0, "1"), (1600.0, 1700.0, "2")]
+
+    _settle(qapp)
+    size = labels[0].sceneBoundingRect().size()
+    chart.set_x_range(300.0, 550.0)
+    chart.resize(740, 410)
+    _settle(qapp)
+    assert labels[0].sceneBoundingRect().width() == pytest.approx(size.width())
+    assert labels[0].sceneBoundingRect().height() == pytest.approx(size.height())
+    for region in regions:
+        assert region.rect().top() == pytest.approx(first.view().viewRect().top())
+        assert region.rect().bottom() == pytest.approx(first.view().viewRect().bottom())
 
     chart.set_axis_kind("time")  # metres of lap mean nothing against seconds
     assert all(row.band_items == [] for row in chart._all_rows())

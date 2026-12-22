@@ -1,7 +1,6 @@
 """Stint tab — how the car and the pace change lap after lap.
 
-Listens for ``laps_selected`` on the shared :class:`SignalBus` and, as
-the :class:`LapLoader` finishes loading each lap, rebuilds the page:
+Rebuilds when the shared stint selection publishes its ordered laps:
 
 * tiles with the figures of the stint: laps, best and mean lap,
   consistency, theoretical best and its gap, pace trend, fuel per lap
@@ -57,6 +56,7 @@ from ...telemetry.lap_files import LAP_NAME_RE
 from ...telemetry.sectors import shared_split_distances_m
 from ..i18n import tr
 from ..models import LapLoader
+from ..models.lap_set import LapSet
 from ..signals import SignalBus
 from ..theme import (
     BEST_TIME_COLOR,
@@ -607,14 +607,14 @@ class StintTab(QWidget):
         loader: LapLoader,
         signals: SignalBus,
         parent: QWidget | None = None,
+        *,
+        selection: LapSet | None = None,
     ) -> None:
         super().__init__(parent)
-        self._loader = loader
         self._signals = signals
-        self._requested: list[Path] = []
-        self._loaded: dict[Path, LapTelemetry] = {}
-        # Selected laps the loader could not read, with its message.
-        self._failed: dict[Path, str] = {}
+        self._selection = selection or LapSet(loader, signals, self, compare=False)
+        self._loaded = self._selection.loaded
+        self._failed = self._selection.failed
 
         self._tiles = TileRow(self)
         for key, title in (
@@ -746,40 +746,7 @@ class StintTab(QWidget):
         layout.addWidget(self._scroll, 1)
 
         # Wiring
-        signals.laps_selected.connect(self._on_laps_selected)
-        loader.lap_loaded.connect(self._on_lap_loaded)
-        loader.lap_failed.connect(self._on_lap_failed)
-
-    # ------------------------------------------------------------------
-    # Slots
-    # ------------------------------------------------------------------
-
-    def _on_laps_selected(self, paths: list[Path]) -> None:
-        self._requested = list(paths)
-        keep = set(paths)
-        self._loaded = {p: lap for p, lap in self._loaded.items() if p in keep}
-        # Every lap that is not here is asked for again, failed or not.
-        self._failed = {}
-        if not paths:
-            self._show_nothing(tr("No laps selected."))
-            return
-        for p in paths:
-            if p not in self._loaded:
-                self._loader.request(p)
-        self._refresh()
-
-    def _on_lap_loaded(self, path: Path, lap: LapTelemetry) -> None:
-        if path not in self._requested:
-            return
-        self._failed.pop(path, None)
-        self._loaded[path] = lap
-        self._refresh()
-
-    def _on_lap_failed(self, path: Path, message: str) -> None:
-        if path not in self._requested:
-            return
-        self._failed[path] = message
-        self._refresh()
+        self._selection.changed.connect(self._refresh)
 
     # ------------------------------------------------------------------
     # Rendering
@@ -870,12 +837,14 @@ class StintTab(QWidget):
         self._clear_plots()
         self._set_summary(text)
 
-    def _refresh(self) -> None:
-        ordered = [self._loaded[p] for p in self._requested if p in self._loaded]
+    def _refresh(self, ordered: list[LapTelemetry]) -> None:
         if not ordered:
-            # Nothing of this selection is here yet: the charts of the
-            # previous one must not stay under a "Loading" line.
-            self._show_nothing(selection_status_html(self._requested, self._loaded, self._failed))
+            text = (
+                selection_status_html(self._selection.paths, self._loaded, self._failed)
+                if self._selection.paths
+                else tr("No laps selected.")
+            )
+            self._show_nothing(text)
             return
         try:
             stint = StintTelemetry.from_laps(ordered)

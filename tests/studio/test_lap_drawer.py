@@ -110,6 +110,33 @@ def test_closing_the_pinned_dock_restores_the_flyout(qapp, tmp_path):
         assert drawer.isVisible() and win._captures.isVisible()
 
 
+def test_loading_progress_includes_the_reference_but_stint_uses_only_checked_laps(qapp, tmp_path):
+    paths = [
+        write_lap_csv(
+            tmp_path / f"practice_lap{n:02d}.csv",
+            sector_times_s=(2.0, 2.0, 2.0),
+            sector_lengths_m=(100.0, 100.0, 100.0),
+        )
+        for n in range(5)
+    ]
+    with _session(qapp, tmp_path) as win:
+        assert win._captures.select_paths(paths[1:]) == 4
+        # Pin another lap while the selection is still loading.
+        win._signals.set_reference_lap(paths[0])
+        assert win._lap_progress.isVisible()
+        assert win._lap_progress.maximum() == 5
+        assert win._loader.wait_idle()
+        assert win._lap_progress.isHidden()
+        center = win._center
+        assert [lap.source_path for lap in center.charts._ordered_loaded_laps()] == paths
+        assert [lap.source_path for lap in center.stint._chart_laps] == paths[1:]
+        assert [lap.source_path for lap in center.sectors._chart_laps] == paths[1:]
+        assert [lap.source_path for lap in center.dampers._export_laps()] == paths[1:3]
+        assert win._captures.select_paths(paths[1:][::-1]) == 4
+        assert not win._loader.is_loading()
+        assert [lap.source_path for lap in center.dampers._export_laps()] == paths[4:2:-1]
+
+
 def test_pointer_leave_closes_the_drawer_but_keeps_an_active_search(qapp, tmp_path):
     with _session(qapp, tmp_path) as win:
         drawer = win._lap_drawer

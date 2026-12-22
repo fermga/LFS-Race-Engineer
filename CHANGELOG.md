@@ -5,7 +5,16 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
-Found and measured in the first sessions against a running LFS (0.8D).
+### Performance
+
+- Studio now updates long selections as a group. A progress indicator
+  tracks the selected files, including a pinned reference. Charts and
+  exports share the same ordered results, even if a file fails to load.
+- Moving the cursor reuses the visible traces and map. Hidden analysis
+  pages release plots for deselected laps. Corner markings use lighter
+  graphics items and the plotted samples retain their original resolution.
+- The compact session overlay skips hidden standings rows and uses the
+  latest standings when expanded.
 
 ### Added
 

@@ -173,9 +173,9 @@ Two rules keep this sane:
 captures dock: selection settles (100 ms)
   └─ laps_selected(paths)
        ├─ the bus: laps_compared(the reference lap, then the selection)
-       ├─ Telemetry channels, analysis pages, map (laps_compared);
-       │  dampers, sectors, stint, elevation (laps_selected):
-       │    LapLoader.request(path) for each lap they do not have
+       ├─ LapSet for Telemetry channels and analysis pages (laps_compared)
+       ├─ LapSet for Sectors and Stint (laps_selected)
+       ├─ Dampers requests A and B. The map and elevation follow arrivals.
        └─ LapLoader, on a worker thread:
             WorkspaceState.load_lap → LapTelemetry.from_csv, the derived
             channels, the lap cache on disk
@@ -186,6 +186,20 @@ captures dock: selection settles (100 ms)
 A lap that arrives is complete: nothing a slot reads from it (the
 enriched table, `lap.axis`, `lap.facts`) computes on the GUI thread.
 Every widget that waits for laps must also listen to `lap_failed`.
+
+The two sets request missing files from the same loader. The reference
+belongs to comparisons and stays out of stint totals unless checked.
+Selections of up to three files can preview each arrival (A, B and a
+reference). For longer selections, `LapSet` reports progress per file and
+publishes one ordered result when all selected paths have succeeded or
+failed. This can happen before the global `batch_loaded` signal if an
+earlier selection is still loading. Changing the selection clears stale
+exports immediately and reuses matching results received so far.
+
+The crosshair and map markers share the view transform with the data.
+`charts/_cursor.py` caches the plot behind a moving marker only while
+visible and within its pixel budget. At high zoom it uses direct painting.
+Inactive analysis pages release obsolete data when laps leave the selection.
 
 ## 4. The Telemetry channels tab
 
@@ -437,10 +451,9 @@ text on screen with `i18n.tr(...)`, never with a literal.
 
 ## 10. Adding things
 
-- **A tab**: a `QWidget` that takes the loader and the bus, connects to
-  `laps_selected` (or to `laps_compared` if it compares laps with the
-  reference one), `lap_loaded` and `lap_failed`, and is added in
-  `widgets/center_tabs.py`.
+- **A tab** is a `QWidget` in `widgets/center_tabs.py`. Use the shared
+  `models.lap_set.LapSet.changed` signal for ordered selections.
+  Listen to the loader directly if the tab needs individual file results.
 - **An analysis page** uses a `PageSpec` in `widgets/question_pages.py`.
   Add it to `PAGES` and use functions from `telemetry.lap_kpis` for its figures.
 - **An overlay module**: a subclass of the base window in

@@ -155,25 +155,35 @@ def _row_view(row: Mapping[str, Any], *, is_race: bool, total: int | None) -> Se
     )
 
 
-def build_session_view(snap: Mapping[str, Any]) -> SessionView:
+def build_session_view(snap: Mapping[str, Any], *, compact: bool = False) -> SessionView:
     """The texts of the session window for *snap*.
 
-    The lap in the header is the lap of the observed car's own row, so
-    the header and the leaderboard cannot disagree; an unknown position
-    (0) is a dash, never ``P0``.
+    Both layouts take the lap from the observed car's row and use a
+    dash for an unknown position (0). The compact layout only needs
+    the leader's name from the rest of the classification.
     """
     mode = str(snap.get("session_mode") or "practice")
     traffic = snap.get("traffic")
     if not isinstance(traffic, Mapping):
         traffic = {}
-    standings_raw = snap.get("standings")
-    standings = [
-        r for r in (standings_raw if isinstance(standings_raw, list) else []) if isinstance(r, dict)
-    ]
+    standings = snap.get("standings")
+    if not isinstance(standings, list):
+        standings = []
+    entries = (row for row in standings if isinstance(row, dict))
     delta_ms = snap.get("delta_vs_best_ms")
     distance = snap.get("race_laps_total") if mode == "race" else None
     total = distance if type(distance) is int and distance > 0 else None
     lap = _lap_text(snapshot_observed_lap(snap), total)
+    rows: tuple[SessionRow, ...]
+    if compact:
+        # Hidden rows must not trigger a repaint. Expanding rebuilds the
+        # view from the latest snapshot, including changes skipped here.
+        first = next(entries, None)
+        leader = str(first.get("name") or "?") if first is not None else NO_VALUE
+        rows = ()
+    else:
+        rows = tuple(_row_view(r, is_race=mode == "race", total=total) for r in entries)
+        leader = rows[0].name if rows else NO_VALUE
     return SessionView(
         mode=tr(_MODE_LABELS.get(mode, "PRACTICE")),
         is_race=mode == "race",
@@ -186,8 +196,8 @@ def build_session_view(snap: Mapping[str, Any]) -> SessionView:
         current=format_clock_ms(snap.get("current_lap_ms")),
         last=format_clock_ms(snap.get("last_lap_ms")),
         best=format_clock_ms(snap.get("best_lap_ms")),
-        leader=str(standings[0].get("name") or "?") if standings else NO_VALUE,
-        rows=tuple(_row_view(r, is_race=mode == "race", total=total) for r in standings),
+        leader=leader,
+        rows=rows,
     )
 
 
@@ -396,7 +406,7 @@ class SessionInfoWindow(_LiveModuleWindow):
     # ----- View + painting ---------------------------------------------
 
     def _build_view(self) -> SessionView:
-        return build_session_view(self._snap)
+        return build_session_view(self._snap, compact=self._compact)
 
     def _paint_content(self, p: QPainter, view: SessionView) -> None:
         px = self._px

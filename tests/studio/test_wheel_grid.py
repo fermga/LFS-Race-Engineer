@@ -62,6 +62,9 @@ def test_the_four_plots_are_on_one_scale(grid):
     assert len(set(ranges.values())) == 1, "a front and a rear wheel are compared by eye"
     low, high = next(iter(ranges.values()))
     assert low <= 0.0 and high >= 9.0, "kN, from zero, with room for the heaviest wheel"
+    for wheel in WHEELS:
+        cached = [column for _, column in grid.chart(wheel)._cache._y]
+        assert cached == [f"wheel_{wheel}_vertical_load_n"]
 
 
 def test_zooming_one_wheel_zooms_the_four_and_tells_the_owner_once(grid):

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+from unittest.mock import Mock
 
 import pytest
 
@@ -12,7 +13,9 @@ pytest.importorskip("pyqtgraph")
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.theme import OVERLAY_BAD, OVERLAY_DRIVER, OVERLAY_GOOD
 from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
+from lfs_telemetry.studio.widgets.live_modules import session
 from lfs_telemetry.studio.widgets.live_modules.session import SessionInfoWindow, build_session_view
+from tests.studio._live_fixtures import dispose
 
 
 @pytest.fixture(scope="module")
@@ -82,3 +85,53 @@ def test_only_fixed_lap_races_show_a_total_and_stop_counting_at_the_flag(mode, t
         }
     )
     assert (view.lap, view.rows[0].lap) == (header, row)
+
+
+@pytest.mark.parametrize("cars", [1, 20, 40])
+def test_compact_skips_hidden_rows_and_expands_to_the_latest_snapshot(qapp, monkeypatch, cars):
+    source = LiveDataSource()
+    win = SessionInfoWindow(source)
+    rows = [
+        {"pos": i, "name": f"Driver {i}", "view": i == cars, "lap": 5} for i in range(1, cars + 1)
+    ]
+    format_row = Mock(wraps=session._row_view)
+    monkeypatch.setattr(session, "_row_view", format_row)
+    try:
+        win.set_compact_mode(True)
+        win.show()
+        source.feed({"standings": rows})
+        qapp.processEvents()
+        before = win.content_revision, win.paint_count
+        latest = [*rows[:-1], dict(rows[-1], pit_stops=2)]
+        source.feed({"standings": latest})
+        qapp.processEvents()
+        assert (win.content_revision, win.paint_count) == before
+        format_row.assert_not_called()
+
+        # No new snapshot arrives between the layout change and the first paint.
+        win.set_compact_mode(False)
+        qapp.processEvents()
+        assert win.paint_count > before[1]
+        assert len(win._shown_state[1].rows) == cars
+        assert win._shown_state[1].rows[-1].pit == "2"
+    finally:
+        dispose(win)
+
+
+def test_compact_header_follows_the_leader_and_observed_lap(qapp):
+    source = LiveDataSource()
+    win = SessionInfoWindow(source)
+    try:
+        win.set_compact_mode(True)
+        win.show()
+        source.feed({"standings": [None, {"name": "A"}, {"view": True, "lap": 3}]})
+        view = win._build_view()
+        assert (view.leader, view.lap, view.rows) == ("A", "3", ())
+        revision = win.content_revision
+        source.feed({"standings": [{"name": "B"}, {"view": True, "lap": 3}]})
+        assert win.content_revision > revision and win._build_view().leader == "B"
+        revision = win.content_revision
+        source.feed({"standings": [{"name": "B"}, {"view": True, "lap": 4}]})
+        assert win.content_revision > revision and win._build_view().lap == "4"
+    finally:
+        dispose(win)

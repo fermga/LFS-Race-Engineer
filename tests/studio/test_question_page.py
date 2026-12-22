@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+import weakref
 
 import numpy as np
 import pytest
@@ -138,6 +139,36 @@ def test_nothing_is_built_until_the_page_is_first_shown(page, qapp):
     assert isinstance(graphs[1], WheelGridChart)
     assert graphs[1].family() == "wheel_*_vertical_load_n"
     assert graphs[0]._delta_row is None, "the delta is the strip of the page, not a row here"
+
+
+def test_hidden_page_releases_old_laps_and_plots_until_shown_again(page, qapp):
+    widget, bus, loader = page
+    _show(widget, qapp)
+    a, b = _lap("a.csv", 40.0), _lap("b.csv", 50.0)
+    deliver_laps(bus, loader, [a, b])
+    graph, grid = widget.charts()
+    cloud = widget._clouds[0]
+    assert cloud.point_counts() == [600, 600]
+    graph.set_x_range(400.0, 650.0)
+    bus.cursor_moved.emit(420.0)
+    assert widget._samples._x
+
+    widget.hide()
+    old = weakref.ref(b)
+    del b
+    deliver_laps(bus, loader, [a])
+    assert old() is None
+    assert not widget._samples._x
+    for chart in widget.findChildren(MultiChannelChart):
+        assert not chart._cache._y
+        assert all(not row.items for row in chart._all_rows())
+    assert cloud.point_counts() == []
+
+    _show(widget, qapp)
+    assert widget.study_lap() is a
+    assert graph.x_range() == pytest.approx((400.0, 650.0))
+    assert not graph.visible_frame().empty and not grid.chart("FL").visible_frame().empty
+    assert cloud.point_counts() == [600]
 
 
 def test_the_figures_describe_the_first_compared_lap_against_the_reference(page, qapp):

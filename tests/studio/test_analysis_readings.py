@@ -102,6 +102,8 @@ def test_cursor_tracks_distance_time_lap_switch_and_exit(qapp):
         for index, distance in ((0, 100), (2, 100), (1, -1), (1, 3001), (1, np.nan)):
             assert delta.delta_at(index, distance) is None
         page.charts()[0].cursor_moved.emit(1500)
+        assert page._position.minimumSize() == page._position.maximumSize()
+        assert page._delta_value.minimumSize() == page._delta_value.maximumSize()
         assert "126.0 km/h" in _speed(page) and "72.0 km/h" in _speed(page)
         assert "+3.000 s" in page._delta_value.text()
         assert "+108 km/h" in page._tiles.tile("top").accessibleName()
@@ -118,6 +120,8 @@ def test_cursor_tracks_distance_time_lap_switch_and_exit(qapp):
         bus.cursor_moved.emit(65)
         assert EMDASH in _speed(page)  # the reference ends at 60 s
         bus.cursor_left.emit()
+        assert page._position.minimumWidth() < page._position.maximumWidth()
+        assert page._delta_value.minimumWidth() < page._delta_value.maximumWidth()
         assert not page._position.text() and all(not label.text() for label, _ in page._readings)
     finally:
         dispose(page)

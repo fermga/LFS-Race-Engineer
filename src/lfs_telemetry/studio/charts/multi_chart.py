@@ -62,8 +62,15 @@ import numpy as np
 import pandas as pd
 import pyqtgraph as pg
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QPen
-from PySide6.QtWidgets import QSizePolicy, QSplitter, QVBoxLayout, QWidget
+from PySide6.QtGui import QPen, QTransform
+from PySide6.QtWidgets import (
+    QGraphicsRectItem,
+    QGraphicsSimpleTextItem,
+    QSizePolicy,
+    QSplitter,
+    QVBoxLayout,
+    QWidget,
+)
 
 from ...telemetry import LapTelemetry, channel_info
 from ...telemetry.comparison import LapComparison
@@ -79,7 +86,8 @@ from ..theme import (
     WHEEL_COLORS,
     trace_color,
 )
-from .lap_arrays import LapArrayCache
+from ._cursor import CursorLayer
+from .lap_arrays import LapArrayCache, lap_y_array
 from .lap_legend import lap_display_names
 from .names import family_label, wheel_of, wheels_of
 
@@ -179,6 +187,7 @@ class _Row:
         self.cursor.setZValue(10)
         self.cursor.hide()
         self.plot.addItem(self.cursor, ignoreBounds=True)
+        self.cursor_layer = CursorLayer(self.plot, self.cursor)
         # (lap_idx, column) → PlotDataItem. In stacked mode the column
         # is always the row's single channel.
         self.items: dict[tuple[int, str], pg.PlotDataItem] = {}
@@ -191,8 +200,10 @@ class _Row:
         self.sector_signature: tuple | None = None
         # The corners of the track, shaded behind the traces (and numbered
         # on the first row), and what they were built from.
-        self.band_items: list[pg.GraphicsObject] = []
+        self.band_items: list[QGraphicsRectItem | QGraphicsSimpleTextItem] = []
         self.band_signature: tuple | None = None
+        view.sigRangeChanged.connect(self.position_bands)
+        view.sigResized.connect(self.position_bands)
         # Delta row only: the zero baseline and the optional
         # theoretical-best overlay.
         self.zero_line: pg.InfiniteLine | None = None
@@ -210,6 +221,31 @@ class _Row:
 
     def view(self) -> pg.ViewBox:
         return self.plot.getViewBox()
+
+    def position_bands(self, *_args) -> None:
+        """Stretch the static corner marks to the plot's current y range."""
+        if not self.band_items:
+            return
+        view = self.view()
+        visible = view.viewRect()
+        sx = visible.width() / max(view.width(), 1.0)
+        sy = visible.height() / max(view.height(), 1.0)
+        centre = visible.center().x()
+        for item in self.band_items:
+            if isinstance(item, QGraphicsRectItem):
+                rect = item.rect()
+                rect.setTop(visible.top())
+                rect.setBottom(visible.bottom())
+                item.setRect(rect)
+            else:
+                # Keep text upright and the same size as the view scales.
+                # Anchor the label four pixels towards the inside of the plot.
+                bounds = item.boundingRect()
+                left = 4.0 if item.x() < centre else -bounds.width() - 4.0
+                item.setTransform(
+                    QTransform.fromScale(sx, -sy).translate(left, -bounds.height() / 2)
+                )
+                item.setY(visible.top() + visible.height() * 0.94)
 
     def set_legend(self, entries: list[tuple[str, str]]) -> None:
         """Name ``entries`` (``(name, colour)``) in a line above the plot.
@@ -368,6 +404,12 @@ class MultiChannelChart(QWidget):
             return  # the same laps: nothing to redraw
         # Drop cache entries for laps we're about to forget.
         kept = {id(lap) for lap in new}
+        if not self.isVisible() and self._lap_serial.keys() - kept:
+            # A filtered graph or hidden page defers its refresh until it
+            # is shown. Its plot items also own arrays and rendered paths.
+            for row in self._all_rows():
+                for key in list(row.items):
+                    row.remove_item(key)
         for lap in self._laps:
             if id(lap) not in kept:
                 self._cache.drop_lap(lap)
@@ -501,12 +543,14 @@ class MultiChannelChart(QWidget):
         if source is self:
             return
         for row in self._all_rows():
+            row.cursor_layer.activate()
             row.cursor.setPos(x)
             row.cursor.show()
 
     def hide_cursor(self) -> None:
         for row in self._all_rows():
             row.cursor.hide()
+            row.cursor_layer.deactivate()
 
     def has_visible_samples(self) -> bool:
         """Check the cached arrays for a PNG without building a CSV table."""
@@ -919,7 +963,12 @@ class MultiChannelChart(QWidget):
                 ]
             for col in columns:
                 try:
-                    series.append((col, self._cache.y(lap, col)))
+                    # Measure all four wheels but retain full-resolution
+                    # arrays only for the traces this chart actually draws.
+                    values = (
+                        self._cache.y(lap, col) if col in self._channels else lap_y_array(lap, col)
+                    )
+                    series.append((col, values))
                 except (KeyError, TypeError):
                     continue
         found = axis_range(series)
@@ -1231,28 +1280,23 @@ class MultiChannelChart(QWidget):
                 row.plot.removeItem(item)
             row.band_items = []
             for lo, hi, label in shown:
-                band = pg.LinearRegionItem(
-                    values=(lo, hi),
-                    movable=False,
-                    brush=pg.mkBrush(_BAND_BRUSH),
-                    pen=pg.mkPen(None),
-                )
+                # A non-interactive mark needs no handles or per-edge listeners.
+                band = QGraphicsRectItem(lo, 0, hi - lo, 1)
+                band.setBrush(pg.mkBrush(_BAND_BRUSH))
+                band.setPen(pg.mkPen(None))
                 band.setZValue(-10)
                 row.plot.addItem(band, ignoreBounds=True)
                 row.band_items.append(band)
                 if position == 0 and label:
                     # At the top of the first row, in the band it names.
-                    text = pg.InfLineLabel(
-                        pg.InfiniteLine(pos=(lo + hi) / 2.0, angle=90, pen=pg.mkPen(None)),
-                        text=label,
-                        position=0.94,
-                        color=SECONDARY_TEXT_COLOR,
-                    )
-                    line = text.line
-                    line.setZValue(-9)
-                    row.plot.addItem(line, ignoreBounds=True)
-                    row.band_items.append(line)
+                    text = QGraphicsSimpleTextItem(label)
+                    text.setBrush(pg.mkBrush(SECONDARY_TEXT_COLOR))
+                    text.setX((lo + hi) / 2.0)
+                    text.setZValue(-9)
+                    row.plot.addItem(text, ignoreBounds=True)
+                    row.band_items.append(text)
             row.band_signature = signature
+            row.position_bands()
 
     def _sync_sector_markers(self) -> None:
         """Show the InSim split markers of the reference lap on every row."""

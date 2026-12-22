@@ -80,6 +80,26 @@ def studio_tab(qapp, tmp_path, monkeypatch):
     dispose(tab)
 
 
+def test_batch_keeps_channels_and_export_in_sync_through_failures(studio_tab):
+    tab, bus, loader = studio_tab
+    files = [make_lap(f"lap{n}.csv") for n in range(4)]
+    paths = [lap.source_path for lap in files]
+    bus.laps_selected.emit(paths)
+    for path in paths:
+        loader.lap_failed.emit(path, "cannot read file")
+    assert tab._caption.text() == tr("{n} of {total} lap(s) loaded").format(n=0, total=4)
+    assert not tab._ordered_loaded_laps()
+
+    bus.laps_selected.emit(paths)
+    for lap in files[1:]:
+        loader.lap_loaded.emit(lap.source_path, lap)
+    assert not tab._ordered_loaded_laps()
+    loader.lap_failed.emit(paths[0], "still unreadable")
+    assert tab._ordered_loaded_laps() == files[1:]
+    bus.laps_selected.emit([])
+    assert not tab._ordered_loaded_laps()
+
+
 def test_workbook_tab_constructs_with_default(tab):
     # Default workbook has multiple worksheets and at least one
     # component each.

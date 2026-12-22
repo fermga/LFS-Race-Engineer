@@ -67,3 +67,64 @@ def test_a_lap_that_arrives_late_for_another_selection_is_ignored(wired):
     assert laps.laps() == [] and told == []
     bus.laps_selected.emit([])
     assert laps.laps() == [] and laps.pending() == 0
+
+
+def test_large_selection_publishes_once_even_if_the_last_result_is_a_failure(wired):
+    bus, loader, laps, told = wired
+    files = [make_lap(f"lap{i}.csv") for i in range(5)]
+    paths = [lap.source_path for lap in files]
+    progress = []
+    laps.progress.connect(lambda left, total: progress.append((left, total)))
+    bus.laps_selected.emit(paths)
+    for lap in reversed(files[1:]):
+        loader.lap_loaded.emit(lap.source_path, lap)
+    assert told == [[]] and laps.laps() == []
+    loader.lap_failed.emit(paths[0], "no samples")
+    assert told == [[], files[1:]]
+    assert laps.failed == {paths[0]: "no samples"}
+    assert progress == [(left, 5) for left in range(5, -1, -1)]
+
+    loader.requested.clear()
+    bus.laps_selected.emit(paths)
+    assert not laps.failed and loader.requested == paths[:1]
+    assert laps.laps() == [], "a retry must not expose a partial export"
+    loader.lap_loaded.emit(paths[0], files[0])
+    assert laps.laps() == files
+
+    reference = make_lap("new_reference.csv")
+    loader.requested.clear()
+    bus.set_reference_lap(reference.source_path)
+    assert laps.laps() == [] and laps.pending() == 1
+    assert loader.requested == [reference.source_path]
+    loader.lap_loaded.emit(reference.source_path, reference)
+    assert laps.laps() == [reference, *files]
+
+
+def test_changing_the_reference_reuses_arrivals_and_does_not_wait_for_old_paths(wired):
+    bus, loader, laps, told = wired
+    files = [make_lap(f"lap{i}.csv") for i in range(6)]
+    paths = [lap.source_path for lap in files]
+    bus.laps_selected.emit(paths)
+    for i in (0, 3):
+        loader.lap_loaded.emit(paths[i], files[i])
+    assert laps.pending() == 4 and laps.laps() == []
+    loader.requested.clear()
+    bus.set_reference_lap(paths[3], announce=False)
+    bus.laps_selected.emit([paths[1], paths[0]])
+    assert loader.requested == [paths[1]]
+    assert laps.laps() == [files[3], files[0]]
+    loader.lap_loaded.emit(paths[1], files[1])
+    assert laps.laps() == [files[3], files[1], files[0]] and not laps.pending()
+    told.clear()
+    loader.lap_failed.emit(paths[4], "obsolete")
+    loader.lap_loaded.emit(paths[5], files[5])
+    assert not told and not laps.failed
+
+    bus.laps_selected.emit(paths)
+    loader.lap_loaded.emit(paths[2], files[2])
+    bus.laps_selected.emit([])
+    assert not laps.pending() and not laps.laps()
+    loader.requested.clear()
+    bus.set_reference_lap(None)
+    bus.laps_selected.emit([paths[2]])
+    assert loader.requested == [paths[2]]

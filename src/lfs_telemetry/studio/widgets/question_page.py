@@ -72,6 +72,21 @@ _DELTA_HEIGHT = 118
 _MIN_HEIGHT = {GRAPH: 150, WHEELS: 300, XY: 360, CORNERS: 0}
 
 
+def _show_cursor_value(label: QLabel, text: str) -> None:
+    """Keep the header layout steady as values change. Grow for extra digits."""
+    if label.text() == text:
+        return
+    label.setText(text)
+    needed = label.sizeHint().expandedTo(label.minimumSize())
+    if needed != label.maximumSize():
+        label.setFixedSize(needed)
+
+
+def _release_cursor_value(label: QLabel) -> None:
+    label.setMinimumSize(0, 0)
+    label.setMaximumSize(16_777_215, 16_777_215)
+
+
 @dataclass(frozen=True, slots=True)
 class Section:
     """One graph of a page.
@@ -322,6 +337,7 @@ class QuestionPage(QWidget):
         actions = QHBoxLayout(self._delta_actions)
         actions.setContentsMargins(0, 0, 0, 0)
         self._delta_value = QLabel(self._delta_actions)
+        self._delta_value.setStyleSheet(f"color: {TEXT_COLOR}; font-weight: 600;")
         actions.addWidget(self._delta_value)
         self._reset_delta_value()
         actions.addWidget(
@@ -528,12 +544,20 @@ class QuestionPage(QWidget):
     # Laps
     # ------------------------------------------------------------------
 
-    def _on_laps_changed(self, _laps: list) -> None:
+    def _on_laps_changed(self, laps: list) -> None:
         if self._focused_corner is not None:
             self.follow_corner(None)
         self._stale = True
         if self.isVisible():
             self._refresh()
+        elif self._laps and not {id(lap) for lap in self._laps}.issubset(map(id, laps)):
+            # A hidden page may not be visited again. Release old data now
+            # so the workspace's LRU remains the only cache of closed laps.
+            # Keep the widgets, zoom and study choice for the next show.
+            self._laps = []
+            self._samples.clear()
+            for panel in (*self._charts, *self._clouds):
+                panel.set_laps([])
 
     def _refresh(self) -> None:
         """Bring the legend, the figures and the graphs in line with the laps."""
@@ -864,15 +888,16 @@ class QuestionPage(QWidget):
 
     def _reset_delta_value(self) -> None:
         self._delta_value.setText(tr("Δ ref [s]"))
-        self._delta_value.setStyleSheet(f"color: {TEXT_COLOR}; font-weight: 600;")
 
     def _clear_readings(self) -> None:
         self._cursor = None
         self._position.clear()
+        _release_cursor_value(self._position)
         for label, _ in self._readings:
             label.clear()
         if self._built:
             self._reset_delta_value()
+            _release_cursor_value(self._delta_value)
 
     def _read_cursor(self, x: float) -> None:
         lap = self.study_lap()
@@ -880,7 +905,7 @@ class QuestionPage(QWidget):
             return
         self._cursor = x
         kind = self._signals.x_axis_kind()
-        self._position.setText(f"{x:.0f} m" if kind == "distance" else f"{x:.2f} s")
+        _show_cursor_value(self._position, f"{x:.0f} m" if kind == "distance" else f"{x:.2f} s")
         current = LapReading(self._samples, lap, kind, x)
         reference = None
         if lap is not self._laps[0]:
@@ -891,11 +916,13 @@ class QuestionPage(QWidget):
             index = self._lap_combo.currentIndex()
             dt = self._delta.delta_at(index, x)
             if dt is None:
-                self._reset_delta_value()
+                _show_cursor_value(self._delta_value, tr("Δ ref [s]"))
             else:
                 dt = round(dt, 3) or 0.0
                 colour = MAP_GAIN_COLOR if dt < 0 else "#ff8087" if dt > 0 else TEXT_COLOR
-                self._delta_value.setText(f'Δ <span style="color:{colour}">{dt:+.3f} s</span>')
+                _show_cursor_value(
+                    self._delta_value, f'Δ <span style="color:{colour}">{dt:+.3f} s</span>'
+                )
 
     def _on_cursor_left(self) -> None:
         if self._cursor is not None:

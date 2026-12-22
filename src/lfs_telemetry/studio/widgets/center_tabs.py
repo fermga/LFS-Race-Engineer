@@ -70,14 +70,15 @@ class CenterTabs(QTabWidget):
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
-        self.charts = WorkbookTab(loader, signals, self)
-        self.stint = StintTab(loader, signals, self)
-        self.sectors = SectorsTab(loader, signals, self)
+        # A fixed reference belongs to comparisons, never to the stint totals.
+        self.lap_set = LapSet(loader, signals, self)
+        stint_laps = LapSet(loader, signals, self, compare=False)
+        self.charts = WorkbookTab(loader, signals, self, selection=self.lap_set)
+        self.stint = StintTab(loader, signals, self, selection=stint_laps)
+        self.sectors = SectorsTab(loader, signals, self, selection=stint_laps)
         self.dampers = DampersTab(loader, signals, self)
         self.live = LiveTab(runner, signals, self)
         self.observer = ObserverTab(runner, signals, self)
-        # The laps of the selection, loaded once for all the question pages.
-        self.lap_set = LapSet(loader, signals, self)
         self.pages: dict[str, QuestionPage] = {}
         for spec in PAGES:
             page = QuestionPage(spec, self.lap_set, signals, self)

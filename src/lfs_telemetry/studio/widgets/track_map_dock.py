@@ -135,6 +135,7 @@ from ...telemetry.track_map import (
     line_paint,
     paint_problem,
 )
+from ..charts._cursor import CursorLayer
 from ..i18n import tr
 from ..models import LapLoader
 from ..signals import SignalBus
@@ -329,7 +330,7 @@ class TrackMapDock(QWidget):
 
         # Cursor dot: moved, never rebuilt, and no part of the view's range.
         self._dot = CursorDot(CURSOR_COLOR)
-        view_box.addItem(self._dot, ignoreBounds=True)
+        self._cursor_layer = CursorLayer(self._plot, self._dot)
 
         # Why each layer cannot be drawn for the laps on the map ("" when
         # it can, or when there is nothing to draw it for): what the menu
@@ -787,7 +788,7 @@ class TrackMapDock(QWidget):
     def _on_cursor_moved(self, x: float) -> None:
         trace = self._anchor_trace
         if trace is None:
-            self._dot.hide()
+            self._on_cursor_left()
             return
         # ``x`` is a lap position or a time: the bus says which.
         self._place_dot(trace, trace.time_at(self._axis_kind, float(x)))
@@ -796,17 +797,19 @@ class TrackMapDock(QWidget):
         """Put the cursor dot where the car was ``time_s`` into the lap."""
         xm, ym = trace.xy_at_time(time_s) if np.isfinite(time_s) else (np.nan, np.nan)
         if not (np.isfinite(xm) and np.isfinite(ym)):
-            self._dot.hide()
+            self._on_cursor_left()
             return
+        self._cursor_layer.activate()
         self._dot.move_to(xm, ym)
 
     def _on_cursor_left(self) -> None:
         self._dot.hide()
+        self._cursor_layer.deactivate()
 
     def _on_axis_changed(self, _kind: str) -> None:
         # The last cursor value was in the other unit. During a replay the
         # dock knows where it is and says it again in the new one.
-        self._dot.hide()
+        self._on_cursor_left()
         if self._is_playing():
             self._emit_anchor_cursor()
 
@@ -888,7 +891,7 @@ class TrackMapDock(QWidget):
                 self._lap_item_content[extra] = None
         self._lines = shown
         if self._anchor_trace is None:
-            self._dot.hide()
+            self._on_cursor_left()
 
     def _style_lap_lines(self) -> None:
         """Each lap in its colour, or all of them neutral under the painted one."""
@@ -1755,7 +1758,7 @@ class TrackMapDock(QWidget):
                 # as the track photo. The anchor stays on top of a ghost.
                 ghost = CursorDot(trace_color(idx), size_px=12.0, z=19.0)
                 ghost.setPen(QPen(MAP_CASING_COLOR, 1.5))
-                self._plot.getViewBox().addItem(ghost, ignoreBounds=True)
+                self._cursor_layer.add(ghost)
                 self._ghost_dots[path] = ghost
                 self.stats["items_created"] += 1
             ghost.move_to(xm, ym)

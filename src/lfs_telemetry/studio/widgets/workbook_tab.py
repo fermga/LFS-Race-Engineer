@@ -103,6 +103,7 @@ from ..charts import LapLegend, MultiChannelChart, XYScatterPanel, lap_display_n
 from ..charts.names import channels_summary, short_label, shown_unit
 from ..i18n import channel_group, channel_label, tr
 from ..models import LapLoader
+from ..models.lap_set import LapSet
 from ..signals import SignalBus
 from ..theme import MUTED_COLOR, PANEL_COLOR, STATUS_ERROR_COLOR, TEXT_COLOR, trace_color
 from ..workbooks import (
@@ -1330,9 +1331,10 @@ class WorkbookTab(QWidget):
         loader: LapLoader,
         signals: SignalBus,
         parent: QWidget | None = None,
+        *,
+        selection: LapSet | None = None,
     ) -> None:
         super().__init__(parent)
-        self._loader = loader
         self._signals = signals
 
         # Active workbook and where it comes from ("builtin:<name>" or
@@ -1351,8 +1353,7 @@ class WorkbookTab(QWidget):
         self._dock: ChannelsDock | None = None
         self._readout: ChannelReadout | None = None
         # Lap state.
-        self._requested_paths: list[Path] = []
-        self._loaded_laps: dict[Path, LapTelemetry] = {}
+        self._selection = selection or LapSet(loader, signals, self)
         self._axis_kind: str = self._restore_axis_kind()
         # Graphs of a worksheet zoom and pan together (a view preference).
         self._link_x: bool = _as_bool(self._settings().value(_SETTINGS_LINK_X, True), True)
@@ -1611,9 +1612,8 @@ class WorkbookTab(QWidget):
 
         # ---- signal wiring -------------------------------------------
         # The selection with the reference lap in front (see the bus).
-        signals.laps_compared.connect(self._on_laps_selected)
+        self._selection.changed.connect(self._refresh_all_cards)
         signals.channels_changed.connect(self._on_channels_changed)
-        loader.lap_loaded.connect(self._on_lap_loaded)
         loader.lap_failed.connect(self._on_lap_failed)
         signals.cursor_moved.connect(self._on_external_cursor)
         signals.cursor_left.connect(self._on_external_cursor_left)
@@ -2502,7 +2502,7 @@ class WorkbookTab(QWidget):
     def _export_path(self, card: _ComponentCard, suffix: str) -> str:
         """Suggested file for an export: next to the first lap, named after the card."""
         stem = Path(workbook_filename(card.component.title)).stem
-        folder = self._requested_paths[0].parent if self._requested_paths else Path()
+        folder = self._selection.paths[0].parent if self._selection.paths else Path()
         return str(folder / f"{stem}{suffix}")
 
     def _action_export_png(self) -> None:
@@ -2535,7 +2535,7 @@ class WorkbookTab(QWidget):
             QMessageBox.information(self, tr("Export"), tr("This tab has nothing to export yet."))
             return
         stem = Path(workbook_filename(page.worksheet.title)).stem
-        folder = self._requested_paths[0].parent if self._requested_paths else Path()
+        folder = self._selection.paths[0].parent if self._selection.paths else Path()
         chosen, _filter = QFileDialog.getSaveFileName(
             self,
             tr("Export tab as PNG"),
@@ -2570,7 +2570,7 @@ class WorkbookTab(QWidget):
         else:
             title = card.component.title if card is not None else ""
         stem = Path(workbook_filename(title or "export")).stem
-        folder = self._requested_paths[0].parent if self._requested_paths else Path()
+        folder = self._selection.paths[0].parent if self._selection.paths else Path()
         probe = folder / f"{stem}_{_COMPACT_STEP_M:g}m.csv"
         chosen, _filter = QFileDialog.getSaveFileName(
             self,
@@ -3086,36 +3086,11 @@ class WorkbookTab(QWidget):
     # ------------------------------------------------------------------
 
     def _ordered_loaded_laps(self) -> list[LapTelemetry]:
-        return [self._loaded_laps[p] for p in self._requested_paths if p in self._loaded_laps]
-
-    def _on_laps_selected(self, paths: list[Path]) -> None:
-        self._requested_paths = [Path(p) for p in paths]
-        wanted = set(self._requested_paths)
-        self._loaded_laps = {p: lap for p, lap in self._loaded_laps.items() if p in wanted}
-        if not self._requested_paths:
-            self._caption.setText(tr("No laps selected"))
-            self._refresh_all_cards()
-            return
-        missing = [p for p in self._requested_paths if p not in self._loaded_laps]
-        if missing:
-            self._caption.setText(
-                tr("Loading {n} of {total} lap(s)…").format(
-                    n=len(missing),
-                    total=len(self._requested_paths),
-                )
-            )
-            for path in missing:
-                self._loader.request(path)
-        self._refresh_all_cards()
-
-    def _on_lap_loaded(self, path: Path, lap: LapTelemetry) -> None:
-        path = Path(path)
-        if path not in self._requested_paths:
-            return
-        self._loaded_laps[path] = lap
-        self._refresh_all_cards()
+        return self._selection.laps()
 
     def _on_lap_failed(self, path: Path, message: str) -> None:
+        if path not in self._selection.paths:
+            return
         self._signals.status_message.emit(
             tr("Failed to load {name}: {error}").format(
                 name=Path(path).name,
@@ -3135,8 +3110,7 @@ class WorkbookTab(QWidget):
             LOG.exception("the delta strip could not be updated")
         self._sync_delta_strip()
 
-    def _refresh_all_cards(self) -> None:
-        laps = self._ordered_loaded_laps()
+    def _refresh_all_cards(self, laps: list[LapTelemetry]) -> None:
         self._signals.available_columns_changed.emit(self._available_columns() if laps else [])
         self._legend.set_laps(laps, focus=1, compact=True)
         self._legend.setVisible(bool(laps))
@@ -3145,14 +3119,26 @@ class WorkbookTab(QWidget):
             self._readout.set_laps(laps)
         self._push_laps_to_cards(laps)
         if not laps:
+            if self._selection.pending():
+                self._caption.setText(
+                    tr("Loading {n} of {total} lap(s)…").format(
+                        n=self._selection.pending(), total=len(self._selection.paths)
+                    )
+                )
+            elif self._selection.failed:
+                self._caption.setText(
+                    tr("{n} of {total} lap(s) loaded").format(n=0, total=len(self._selection.paths))
+                )
+            else:
+                self._caption.setText(tr("No laps selected"))
             return
-        if len(laps) == len(self._requested_paths):
+        if len(laps) == len(self._selection.paths):
             self._caption.setText(tr("{n} lap(s)").format(n=len(laps)))
         else:
             self._caption.setText(
                 tr("{n} of {total} lap(s) loaded").format(
                     n=len(laps),
-                    total=len(self._requested_paths),
+                    total=len(self._selection.paths),
                 )
             )
 

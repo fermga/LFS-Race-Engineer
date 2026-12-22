@@ -682,12 +682,14 @@ class DampersTab(QWidget):
         if path not in self._requested:
             return
         self._failed.pop(path, None)
+        # Keep references delivered for the rest of the stint so reordering
+        # can promote a lap to A or B without another disk read.
         self._loaded[path] = lap
-        # Lap A draws the histograms; lap B, arriving later, adds its outline.
-        self._refresh()
+        if path in self._requested[:2]:
+            self._refresh()
 
     def _on_lap_failed(self, path: Path, message: str) -> None:
-        if path not in self._requested:
+        if path not in self._requested[:2]:
             return
         self._failed[path] = message
         self._refresh()

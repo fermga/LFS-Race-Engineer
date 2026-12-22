@@ -39,6 +39,9 @@ _.log_message  # method. called by http.server for every request
 # cli/_common.py
 _.writable  # method. io protocol method of the protected stream
 
+# studio/charts/_cursor.py
+_.draw  # Qt calls the QGraphicsEffect override when painting the trace layer.
+
 # studio/charts/multi_chart.py
 _.eventFilter  # method. Qt override or handler (or an argument of one)
 

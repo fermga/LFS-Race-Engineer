@@ -62,6 +62,24 @@ def test_replay_clocks_keep_the_slider_in_place(replay, qapp):
     assert not dock._btn_slow.isEnabled() and not dock._btn_fast.isEnabled()
 
 
+def test_replay_markers_follow_the_view_and_release_the_cached_map(replay, qapp):
+    dock, _bus, _laps = replay
+    dock._btn_play.click()
+    dock._scrub_slider.setValue(245)
+    qapp.processEvents()
+    box = dock._plot.getViewBox()
+    assert box.childGroup.graphicsEffect() is not None
+    assert dock._ghost_dots
+    box.scaleBy((0.6, 0.6))
+    qapp.processEvents()
+    for dot in (dock._dot, *dock._ghost_dots.values()):
+        assert dot.isVisible()
+        assert dot.parentItem() is not box.childGroup
+        assert dot.scenePos().toTuple() == pytest.approx(box.mapViewToScene(dot.pos()).toTuple())
+    dock._on_stop()
+    assert box.childGroup.graphicsEffect() is None
+
+
 def test_replay_speed_buttons_follow_the_current_step(replay):
     dock, _bus, _laps = replay
     assert dock._btn_slow.x() < dock._speed_label.x() < dock._btn_fast.x()

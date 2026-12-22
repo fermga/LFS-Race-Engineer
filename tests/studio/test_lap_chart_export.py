@@ -138,17 +138,19 @@ def test_new_selection_during_save_keeps_the_original_stint(tabs, laps, tmp_path
 def test_long_session_keeps_every_row_and_compact_png_legends(
     tabs, laps, tmp_path, qapp, monkeypatch
 ):
-    stint, sectors, bus, _loader = tabs
-    # Deliver a whole cached selection at once, without rebuilding both
-    # tabs after each of 45 asynchronous loads.
+    stint, sectors, bus, loader = tabs
     session = {}
     for number in range(1, 46):
         lap = copy(laps[1 + number % 2])
         lap.source_path = Path(f"lap{number:02d}.csv")
         session[lap.source_path] = lap
-    for tab in (stint, sectors):
-        tab._loaded.update(session)
     bus.laps_selected.emit(list(session))
+    for path in reversed(list(session)[1:]):
+        loader.lap_loaded.emit(path, session[path])
+    assert stint._c_damper.export_table().empty
+    assert not sectors._chart_columns
+    first = next(iter(session))
+    loader.lap_loaded.emit(first, session[first])
     qapp.processEvents()
 
     parts = []
