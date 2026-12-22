@@ -420,8 +420,8 @@ def _digits_font(font: QFont, *, bold: bool = False, scale: float = 1.0) -> QFon
         out.setPointSizeF(out.pointSizeF() * scale)
     # Tabular figures are the default of most interface fonts; asked for
     # where a font has both kinds.
-    with contextlib.suppress(Exception):
-        out.setFeature(QFont.Tag("tnum"), 1)
+    if hasattr(QFont.Tag, "fromString"):
+        out.setFeature(QFont.Tag.fromString("tnum"), 1)
     return out
 
 

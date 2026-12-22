@@ -168,8 +168,9 @@ class CornerTable(QTableWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(0, len(_HEADERS), parent)
         digits = self.font()
-        if hasattr(QFont, "Tag"):
-            digits.setFeature(QFont.Tag("tnum"), 1)
+        # PySide 6.7 exposes Tag but cannot construct one from a feature name.
+        if hasattr(QFont.Tag, "fromString"):
+            digits.setFeature(QFont.Tag.fromString("tnum"), 1)
         self.setFont(digits)
         self.setHorizontalHeaderLabels([tr(text) for text in _HEADERS])
         first = self.horizontalHeaderItem(0)

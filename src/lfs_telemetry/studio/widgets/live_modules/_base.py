@@ -155,7 +155,7 @@ def display_font(font: QFont, text: str, width: float) -> QFont:
     chosen.setFamily(family)
     advance = QFontMetricsF(chosen).horizontalAdvance(text)
     if 0 < width < advance:
-        chosen.setStretch(max(1, int(100 * width / advance)))
+        chosen.setStretch(max(1, int((chosen.stretch() or 100) * width / advance)))
     return chosen
 
 
@@ -731,6 +731,15 @@ class _LiveModuleWindow(QWidget):
         box_w = max(template_w, text_w)
         gap = metrics.horizontalAdvance("0") * 0.22 if unit else 0.0
         unit_w = unit_metrics.horizontalAdvance(unit) if unit else 0.0
+        # The unit's ink can extend two pixels beyond its advance. Reserve
+        # that space at both edges of the centred pair, even at minimum scale.
+        overhang = 2.0
+        if unit:
+            room = max(1.0, area.width() - gap - unit_w - 2 * overhang - 1.0)
+            if room < box_w:
+                # The interface font is also the fallback if Oxanium is missing.
+                font.setStretch(max(1, int((font.stretch() or 100) * room / box_w)))
+                box_w = room
         left = area.center().x() - (box_w + gap + unit_w) / 2.0
         line = QRectF(left, area.top(), box_w, area.height())
         digits = display_font(font, sample, box_w)
@@ -749,7 +758,7 @@ class _LiveModuleWindow(QWidget):
             unit_rect = QRectF(
                 left + box_w + gap,
                 baseline - unit_metrics.ascent(),
-                unit_w + 2.0,
+                unit_w + overhang,
                 unit_metrics.height(),
             )
             self._draw_text(p, unit_rect, _LEFT_MIDDLE, unit, unit_font, OVERLAY_CAPTION)

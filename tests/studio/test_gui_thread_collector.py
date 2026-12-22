@@ -124,13 +124,18 @@ def test_what_is_due_goes_by_the_number_of_new_objects(qapp, collections):
 def test_the_timer_collects_without_being_asked(qapp, collections):
     collector = GuiThreadCollector(interval_ms=10)
     try:
+        # Drain queued Qt cleanup before measuring net allocations.
+        qapp.processEvents()
         gc.collect()
         collections.clear()
         garbage = _ring()
-        _litter(gc.get_threshold()[0])
 
         deadline = time.monotonic() + 10.0
         while garbage() is not None and time.monotonic() < deadline:
+            # Earlier widgets can still release more objects than we made
+            # on a tick. Keep a collection due without asking for one.
+            if gc.get_count()[0] <= gc.get_threshold()[0]:
+                _litter(gc.get_threshold()[0])
             qapp.processEvents()
             time.sleep(0.005)
 

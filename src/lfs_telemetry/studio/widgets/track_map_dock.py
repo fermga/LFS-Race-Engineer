@@ -963,7 +963,9 @@ class TrackMapDock(QWidget):
         framed = bounds.adjusted(-margin, -margin, margin, margin)
         if framed != self._frame.rect():
             self._frame.setRect(framed)
-            box.queueUpdateAutoRange()
+            # Invalidate the cached bounds and respect manual zoom on both
+            # pyqtgraph 0.13 and 0.14.
+            box.itemBoundsChanged(self._frame)
 
     def _fit_view_to(self, subject: object) -> None:
         """Fit the view when the map shows another track; leave a zoom alone otherwise.
