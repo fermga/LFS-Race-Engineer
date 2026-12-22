@@ -298,6 +298,9 @@ class RaceContext:
     last_hlv: dict[int, InSimHotLapValid] = field(default_factory=dict)
     # Number of completed laps per PLID (incremented on every IS_LAP).
     lap_count: dict[int, int] = field(default_factory=dict)
+    # IS_LAP.LapsDone includes the laps driven before we connected. Keep
+    # the packet count above unchanged for capture boundaries and CSVs.
+    race_laps_done: dict[int, int] = field(default_factory=dict, init=False)
     # Per-PLID list of completed lap times (ms).
     lap_times_ms: dict[int, list[int]] = field(default_factory=dict)
     # Per-PLID list of {split: split_time_ms} dicts, in order of completion.
@@ -483,6 +486,7 @@ class RaceContext:
         self.last_lap_ms.clear()
         self.last_split_ms.clear()
         self.lap_count.clear()
+        self.race_laps_done.clear()
         self.lap_times_ms.clear()
         self.split_times_ms.clear()
         self._pending_splits.clear()
@@ -553,6 +557,7 @@ class RaceContext:
             self.last_split_ms,
             self.last_hlv,
             self.lap_count,
+            self.race_laps_done,
             self.lap_times_ms,
             self.split_times_ms,
             self._pending_splits,
@@ -656,6 +661,7 @@ class RaceContext:
         plid = packet.player_id
         self.last_lap_ms[plid] = packet.lap_time_ms
         self.lap_count[plid] = self.lap_count.get(plid, 0) + 1
+        self.race_laps_done[plid] = packet.laps_done
         self.lap_times_ms.setdefault(plid, []).append(packet.lap_time_ms)
         self.lap_fuel_pct.setdefault(plid, []).append(packet.fuel_pct)
         pending = self._pending_splits.pop(plid, {})

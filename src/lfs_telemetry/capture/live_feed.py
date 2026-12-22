@@ -33,7 +33,7 @@ from ..telemetry import live_publisher
 from ..telemetry.frames import world_to_car
 from ..telemetry.fuel_tracker import FuelTracker
 from ..telemetry.lap_slicer import NEW_STINT, LapRecord
-from ..telemetry.live import TelemetrySample
+from ..telemetry.live import ContextSnapshot, TelemetrySample
 from ..telemetry.node_delta import LapDeltaTracker, NodeDeltaTracker
 from ..telemetry.predict import SplitPredictor
 from ..telemetry.protocol.insim import RaceContext
@@ -51,6 +51,18 @@ SAMPLE_FRESH_S = 1.0
 #: Milliseconds of LFS's clock, after a finish crossing, during which the
 #: fuel margin of before it is kept.
 FUEL_MARGIN_HOLD_MS = 1000
+
+
+_Owner = tuple[int, str | None, int | None, str | None]
+
+
+def _owner(ctx: RaceContext | ContextSnapshot) -> _Owner:
+    """Identity of the car and race, either at sample arrival or right now."""
+    if isinstance(ctx, ContextSnapshot):
+        return ctx.session_generation, ctx.track, ctx.view_plid, ctx.view_car
+    plid = ctx.view_player_id
+    player = ctx.players.get(plid) if plid is not None else None
+    return ctx.session_generation, ctx.track, plid, player.car_name if player else None
 
 
 def _speed_ms(sample: TelemetrySample) -> float | None:
@@ -97,8 +109,7 @@ class LiveFeed:
         #: splits of the track is known (``RaceContext.num_splits``).
         self.split_predictor: SplitPredictor | None = None
         self.fuel = FuelTracker(window=3)
-        # Whose bests the trackers hold: (track, viewed car, its model).
-        self._bests_of: tuple[str | None, int, str | None] | None = None
+        self._bests_of: _Owner | None = None
         # LFS's own clock (OutGauge time_ms) when the lap in progress began.
         # Preferred over the wall clock: it has neither the jitter of the
         # InSim connection nor the latency of the event loop.
@@ -140,6 +151,8 @@ class LiveFeed:
         The snapshot shows it (the revs, the gear, the fuel...) also while
         the capture waits for the car to move.
         """
+        # A change between two publications must also split the tyre window.
+        self._check_owner(sample.context or sample.race_context)
         self._newest = sample
         self._newest_at = now
         self._note_tyres(sample)
@@ -217,7 +230,8 @@ class LiveFeed:
         lap is kept at the full rate of OutSim, which is what makes the
         delta exact between two snapshots.
         """
-        self._check_owner(sample.race_context)
+        if sample is not self._newest:
+            self._check_owner(sample.context or sample.race_context)
         self.fuel.observe_fuel(_fuel_pct(sample))
         ruler = _ruler_m(sample)
         if ruler is None or not lap.started_at_line or lap.has_gap:
@@ -297,6 +311,7 @@ class LiveFeed:
         """
         if self.live_file is None:
             return False
+        self._check_owner(ctx)
         sample = self._newest
         if sample is not None and now - self._newest_at > SAMPLE_FRESH_S:
             sample = None
@@ -348,6 +363,15 @@ class LiveFeed:
         clock and what is derived from them are left out.
         """
         self._check_owner(ctx)
+        # InSim can switch cameras or restart a race before another UDP
+        # sample arrives. Standings are current even when the pedals are not.
+        if (
+            sample is not None
+            and sample.context is not None
+            and ctx is not None
+            and _owner(sample.context) != self._bests_of
+        ):
+            sample = None
         if sample is None:
             self._tyre_window.clear()
             _predicted, spb_ms = self._prediction(ctx, None)
@@ -466,30 +490,29 @@ class LiveFeed:
             self.node_delta.speed_delta_ms(node=car.node, speed_ms=speed),
         )
 
-    def _check_owner(self, ctx: RaceContext | None) -> None:
-        """Forget the bests when they are no longer those of the car on screen.
-
-        The best lap, its trace and the best segments belong to one car on
-        one track: when the track, the viewed car or its model changes,
-        comparing with them means nothing. A capture without InSim cannot
-        tell, and keeps them.
-        """
-        if ctx is None or ctx.view_player_id is None:
+    def _check_owner(self, ctx: RaceContext | ContextSnapshot | None) -> None:
+        """Only keep telemetry and references for this car in this session."""
+        if ctx is None:
             return
-        plid = ctx.view_player_id
-        player = ctx.players.get(plid)
-        owner = (ctx.track, plid, player.car_name if player is not None else None)
+        owner = _owner(ctx)
         if owner == self._bests_of:
             return
-        first = self._bests_of is None
-        self._bests_of = owner
-        if first:
+        previous, self._bests_of = self._bests_of, owner
+        if previous is None:
             return  # nothing was held for anybody else
+        if previous[:2] != owner[:2]:  # the grid changed, not just the camera
+            self._seam = live_publisher.FinishLineSeam()
+        self._newest = None
+        self._tyre_window.clear()
+        self._lap_started_at = None
+        self._lap_start_og_ms = None
         self.split_predictor = None
         self.lap_delta = LapDeltaTracker()
         self.node_delta = NodeDeltaTracker()
         self._delta_lap = None
         self.fuel.reset()
+        self._fuel_margin = None
+        self._fuel_margin_hold_ms = None
 
     def _predictor_for(self, ctx: RaceContext) -> SplitPredictor | None:
         """The predictor of the viewed car on this track, or ``None``.

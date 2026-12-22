@@ -11,8 +11,10 @@ import pytest
 
 from lfs_telemetry.capture import CaptureOptions, CaptureSession, LiveFeed, StatusReporter, Verdict
 from lfs_telemetry.telemetry.lap_slicer import FINISH, LapRecord
-from tests._capture_sim import Drive, feed, is_spx, make_sample, new_context
-from tests._fake_insim import is_lap, is_mci, is_npl, is_sta
+from lfs_telemetry.telemetry.observer_feed import observer_state
+from lfs_telemetry.telemetry.protocol.packets import InSimLap
+from tests._capture_sim import Drive, arrive, feed, is_spx, make_sample, new_context
+from tests._fake_insim import is_lap, is_mci, is_npl, is_rst, is_sta
 
 
 class Clock:
@@ -467,6 +469,31 @@ def test_the_lap_clock_starts_when_the_car_is_armed(tmp_path):
     assert snap["current_lap_ms"] == 2_500
 
 
+def test_fuel_margin_after_joining_a_race_in_progress(tmp_path):
+    """IS_LAP counts the whole race, even when the capture missed ten laps."""
+    ctx = new_context()
+    ctx.race_laps = 20
+    feed_ = _lap_feed(tmp_path, ctx)
+    for i, fuel in enumerate((0.20, 0.18)):
+        sample = make_sample(10_000 + i * 90_000, ctx=ctx, fuel=fuel)
+        feed_.on_lap_closed(_lap_ended_at_the_line(i), sample)
+        packet = InSimLap.parse(is_lap(1))
+        ctx.update(dataclasses.replace(packet, laps_done=11 + i))
+
+    assert ctx.lap_count[1] == 2  # the counter used by the lap slicer is unchanged
+    # Before the next MCI, the lap packet alone already gives the distance left.
+    latest = make_sample(102_000, ctx=ctx, fuel=0.18)
+    snap = feed_.snapshot(latest, ctx, armed=True, samples_count=1, now=102.0)
+    assert snap["fuel_margin_laps"] == 1.0
+    feed(ctx, is_mci(1))
+    ctx.last_mci.cars[0].lap = 13
+    snap = feed_.snapshot(latest, ctx, armed=True, samples_count=1, now=102.1)
+    # Nine laps of fuel at the line, eight still to drive.
+    assert snap["fuel_laps_remaining"] == 9.0
+    assert snap["fuel_margin_laps"] == 1.0
+    assert observer_state(snap)["me"]["fuel_margin_laps"] == 1.0
+
+
 def test_the_lap_clock_falls_back_to_the_wall_clock_without_outgauge(tmp_path):
     feed_ = LiveFeed(tmp_path / "live.json", StatusReporter(io.StringIO()))
     ctx = new_context()
@@ -722,6 +749,62 @@ def test_the_bests_are_forgotten_when_the_viewed_car_changes(tmp_path):
     feed(ctx, is_npl(2), is_sta(view_plid=2))
 
     assert _snap_at(feed_, ctx, 72_000)["spb_ms"] is None
+
+
+@pytest.mark.parametrize("change", ["driver", "restart", "reconnect"])
+def test_a_recent_sample_is_not_of_the_new_driver_or_the_new_race(tmp_path, change):
+    ctx = new_context()
+    feed_ = _lap_feed(tmp_path, ctx)
+    feed(ctx, is_spx(1, 1, 20_000), is_spx(1, 2, 45_000))
+    _complete_lap(feed_, ctx, 70_000, 70_000)
+    sample = arrive(make_sample(75_000, ctx=ctx, fuel=0.24))
+    feed_.take(sample, now=75.0)
+    assert _snap_at(feed_, ctx, 75_000)["spb_ms"] == 70_000
+    if change == "restart":
+        feed(ctx, is_rst(req_i=0))
+    elif change == "reconnect":
+        ctx.reset_session()
+        ctx.connected = True
+        feed(ctx, is_sta(view_plid=1), is_rst(req_i=1), is_npl(1))
+    else:
+        feed(ctx, is_npl(2), is_sta(view_plid=2))
+    feed(ctx, is_mci(1, 2))
+    assert feed_.publish(ctx, armed=True, samples_count=1, now=75.1)
+    snap = _read(tmp_path / "live.json")
+    assert snap["spb_ms"] is None
+    assert snap["tyres"] == []
+    me = observer_state(snap)["me"]
+    assert me["row"] == (1 if change == "driver" else 0)
+    assert me["fuel_pct"] is me["speed_kmh"] is me["throttle_pct"] is None
+    # Even explicitly passing the old, frozen sample must leave the new view empty.
+    stale = feed_.snapshot(sample, ctx, armed=True, samples_count=1, now=75.15)
+    assert stale["view_fuel_pct"] is None
+    assert _snap_at(feed_, ctx, 75_200)["current_lap_ms"] is None
+
+
+def test_a_change_of_driver_between_snapshots_drops_only_the_old_tyre_events(tmp_path):
+    ctx = new_context()
+    feed_ = _lap_feed(tmp_path, ctx)
+    first = _with_wheel(make_sample(100, ctx=ctx), 2, slip_fraction_byte=255, slip_ratio=-0.9)
+    feed_.take(arrive(first), now=0.1)
+    feed(ctx, is_npl(2), is_sta(view_plid=2))
+    second = _with_wheel(make_sample(110, ctx=ctx), 3, slip_fraction_byte=255, slip_ratio=-0.9)
+    feed_.take(arrive(second), now=0.11)
+    snap = _snap_at(feed_, ctx, 120)
+    assert [tyre["corner"] for tyre in snap["tyres"] if tyre["lock"]] == ["FR"]
+
+
+def test_a_new_race_needs_its_own_reference_lap(tmp_path):
+    session, _out, clock = _session(tmp_path, no_csv=True, wait_on_track=True)
+    drive = Drive(ctx=new_context())
+    drive.run(2400)
+    restart = len(drive.samples)
+    drive.restart().run(1300)
+    deltas = [delta for _, delta in _deltas(session, drive, clock)]
+    assert deltas[restart - 1] == 0
+    # The grid is 50 m before the line. A complete lap takes another 200 samples.
+    assert set(deltas[restart : restart + 210]) == {None}
+    assert deltas[-1] == 0
 
 
 def _burn(drive: Drive, *, start: float, per_sample: float) -> None:

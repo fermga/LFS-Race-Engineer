@@ -263,6 +263,16 @@ def test_crew_chief_listens_on_the_usual_port_of_the_capture(dialog_for):
     assert apart._share_notice.text() == ""
 
 
+def test_udp_listeners_need_distinct_ports_but_insim_uses_tcp(dialog_for):
+    dialog = dialog_for(CaptureSettings(insim_port=30000, outsim_port=30000, outgauge_port=30000))
+    dialog.accept()
+    assert dialog.result() != CaptureSettingsDialog.DialogCode.Accepted
+    assert "OutGauge" in dialog._share_notice.text()
+    dialog._outgauge_port.setValue(30001)
+    dialog.accept()
+    assert dialog.result() == CaptureSettingsDialog.DialogCode.Accepted
+
+
 def test_the_dialog_does_not_store_what_would_keep_the_capture_from_starting(dialog_for):
     dialog = dialog_for(CaptureSettings())
     dialog._forward_outsim.setText("crewchief")

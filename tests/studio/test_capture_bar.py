@@ -157,6 +157,13 @@ def bar(qapp, tmp_path):
     dispose(log)
 
 
+def test_legacy_conflicting_udp_settings_never_start_a_capture(bar):
+    bar._settings = CaptureSettings(outsim_port=30000, outgauge_port=30000)
+    _press(bar)
+    assert not bar.fake.started
+    assert "OutGauge" in bar._notice
+
+
 def _led(bar: CaptureBar) -> str:
     """The colour of the light, by name."""
     sheet = bar._led.styleSheet()

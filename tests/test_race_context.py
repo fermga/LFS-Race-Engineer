@@ -275,6 +275,7 @@ def test_a_reused_plid_does_not_inherit_the_previous_driver():
     feed(ctx, npl(7, ucid=3, ptype=PTYPE_REMOTE, name="Second"))
     for table in (ctx.lap_count, ctx.lap_times_ms, ctx.last_lap_ms, ctx.split_times_ms):
         assert 7 not in table
+    assert 7 not in ctx.race_laps_done
     assert 7 not in ctx.last_split_ms
     assert 7 not in ctx.lap_fuel_pct
     assert list(ctx.pit_stops) == []
@@ -407,6 +408,7 @@ def test_a_race_start_clears_the_pit_lane_state():
 
     assert ctx.pit_lane == {}
     assert ctx.lap_count == {}
+    assert ctx.race_laps_done == {}
     assert 1 in ctx.players  # the players stay for the restart
 
 

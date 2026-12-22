@@ -675,6 +675,14 @@ def test_laps_to_go_of_a_race_over_a_number_of_laps():
     assert live_publisher.race_laps_to_go(None, 1) is None
 
 
+def test_a_late_connection_can_see_the_race_lap_before_its_first_lap_packet():
+    ctx = new_context()
+    ctx.last_mci = InSimMCI(cars=[_car(plid=2, lap=5), _car(plid=1, lap=4)])
+    assert live_publisher.race_laps_to_go(ctx, 1) == 2  # laps 4 and 5
+    assert live_publisher.race_laps_to_go(ctx, 2) == 1
+    assert ctx.lap_count == {}
+
+
 @pytest.mark.parametrize(
     ("race_in_progress", "race_laps", "to_go"),
     [

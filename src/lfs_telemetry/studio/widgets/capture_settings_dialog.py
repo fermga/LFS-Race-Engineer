@@ -352,6 +352,10 @@ class CaptureSettingsDialog(QDialog):
 
     def accept(self) -> None:
         """Store nothing that would keep the capture from starting."""
+        if self._outsim_port.value() == self._outgauge_port.value():
+            self._share_notice.setText(tr("Choose different UDP ports for OutSim and OutGauge."))
+            self._outgauge_port.setFocus()
+            return
         for field in (self._forward_outsim, self._forward_outgauge):
             try:
                 forward_targets(field.text())

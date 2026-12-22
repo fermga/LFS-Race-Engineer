@@ -669,9 +669,17 @@ def race_laps_to_go(ctx: RaceContext | None, plid: int | None) -> int | None:
     qualifying, a race by the hour), and once the car has done them all.
     """
     total = race_laps_total(ctx)
-    if ctx is None or plid is None or total is None:
+    if ctx is None or plid is None or total is None or plid in ctx.finishes:
         return None
-    left = total - int(ctx.lap_count.get(plid, 0))
+    # A capture may have joined or reconnected part-way through the race.
+    # IS_LAP gives the absolute count. Until the first crossing, IS_MCI
+    # gives the lap in progress. Both include laps we did not witness.
+    done = ctx.race_laps_done.get(plid)
+    if done is None and ctx.last_mci is not None:
+        car = next((c for c in ctx.last_mci.cars if c.player_id == plid), None)
+        if car is not None and car.lap > 0:
+            done = car.lap - 1
+    left = total - (done if done is not None else ctx.lap_count.get(plid, 0))
     return left if left > 0 else None
 
 

@@ -109,6 +109,20 @@ def forward_target(text: str) -> tuple[str, int]:
     return (host or "127.0.0.1", port)
 
 
+def udp_port_error(args: argparse.Namespace) -> str | None:
+    """Validate both listeners before opening sockets or creating output files."""
+    for flag, port in (
+        ("--outsim-port", args.outsim_port),
+        ("--outgauge-port", args.outgauge_port),
+    ):
+        if not 0 <= port <= 65535:
+            return f"{flag} must be between 0 and 65535"
+    # Port zero asks the OS for an unused port on each bind.
+    if args.outsim_port and args.outsim_port == args.outgauge_port:
+        return "--outsim-port and --outgauge-port must use different UDP ports"
+    return None
+
+
 def _add_lfs_flags(parser: argparse.ArgumentParser, *, insim: str = "the race context") -> None:
     """The options of the listener, shared by ``capture`` and ``calibrate``.
 

@@ -34,7 +34,7 @@ from ..capture.live_feed import PUBLISH_INTERVAL_S
 from ..telemetry.live import LiveTelemetry
 from ..telemetry.protocol.packets_outsim import OSO_DISTANCE
 from . import _state
-from ._common import EXIT_FAILED, EXIT_NO_DATA, EXIT_OK, EXIT_USAGE
+from ._common import EXIT_FAILED, EXIT_NO_DATA, EXIT_OK, EXIT_USAGE, udp_port_error
 
 #: Seconds between two looks at the stop file.
 STOP_FILE_POLL_S = 0.25
@@ -162,7 +162,7 @@ def check_arguments(args: argparse.Namespace) -> str | None:
         problem = rule(asked)
         if problem is not None:
             return problem
-    return None
+    return udp_port_error(args)
 
 
 def _announce(args: argparse.Namespace, options: CaptureOptions, status: StatusReporter) -> None:

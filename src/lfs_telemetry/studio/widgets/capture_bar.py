@@ -451,6 +451,11 @@ class CaptureBar(QWidget):
         self._notice = ""
         self._stopping = False
         settings = self._settings
+        # Older profiles may have saved both listeners on the same port.
+        if settings.outsim_port == settings.outgauge_port:
+            self._notice = tr("Choose different UDP ports for OutSim and OutGauge.")
+            self._poll()
+            return
         try:
             self._runner.start(
                 workspace=self._workspace,

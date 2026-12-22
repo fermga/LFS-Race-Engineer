@@ -35,6 +35,7 @@ from ._common import (
     hex_flags,
     protected_std_streams,
     stop_signals,
+    udp_port_error,
 )
 from .calibrate import _cmd_calibrate
 from .capture import _cmd_capture, check_arguments
@@ -404,6 +405,9 @@ def _main(argv: list[str] | None) -> int:
             return asyncio.run(_cmd_capture(args))
     try:
         if args.cmd == "calibrate":
+            problem = udp_port_error(args)
+            if problem is not None:
+                _subparser(parser, "calibrate").error(problem)
             return asyncio.run(_cmd_calibrate(args))
         if args.cmd == "reslice":
             return _cmd_reslice(args)

@@ -34,6 +34,27 @@ def _capture(*options: str) -> argparse.Namespace:
     return build_parser().parse_args(["capture", "out.csv", *options])
 
 
+@pytest.mark.parametrize("command", [["capture", "out.csv"], ["calibrate"]])
+@pytest.mark.parametrize(
+    ("flags", "reason"),
+    [
+        (["--outgauge-port", "30000", "--outsim-port", "30000"], "different UDP ports"),
+        (["--outsim-port", "-1"], "--outsim-port must be between"),
+        (["--outgauge-port", "65536"], "--outgauge-port must be between"),
+    ],
+)
+def test_bad_receive_ports_are_usage_errors_before_recording(command, flags, reason, capsys):
+    with pytest.raises(SystemExit) as exc:
+        main([*command, *flags])
+    assert exc.value.code == 2
+    assert reason in capsys.readouterr().err
+
+
+def test_capture_allows_auto_assigned_ports_and_separate_tcp_listener():
+    assert check_arguments(_capture("--outsim-port", "0", "--outgauge-port", "0")) is None
+    assert check_arguments(_capture("--insim-port", "30000", "--outsim-port", "30000")) is None
+
+
 def _usage_error(capsys, *options: str) -> str:
     """Run ``capture`` with ``options``; return the usage error it ends on."""
     with pytest.raises(SystemExit) as raised:
