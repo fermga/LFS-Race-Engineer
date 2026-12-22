@@ -141,3 +141,72 @@ def test_settings_migrate_once_from_the_old_store(tmp_path: Path):
     # A second run does nothing, even if the old store is filled again.
     old.setValue("x", 1)
     assert lfs_paths.migrate_legacy_settings(legacy=[old]) == []
+
+
+def test_settings_migration_keeps_originals_when_the_ini_cannot_sync(tmp_path: Path, monkeypatch):
+    from PySide6.QtCore import QSettings
+
+    old = QSettings(str(tmp_path / "old.ini"), QSettings.Format.IniFormat)
+    old.setValue("ui/language", "es")
+    old.sync()
+    # A file in the way reliably prevents saving, even under an administrator account.
+    blocked = tmp_path / "blocked"
+    blocked.write_text("unchanged", encoding="utf-8")
+    failed = QSettings(str(blocked / "settings.ini"), QSettings.Format.IniFormat)
+    with monkeypatch.context() as patch:
+        patch.setattr(lfs_paths, "_settings", lambda: failed)
+        assert lfs_paths.migrate_legacy_settings(legacy=[old]) == []
+    assert failed.status() == QSettings.Status.AccessError
+    assert not failed.contains(lfs_paths._KEY_MIGRATED)
+    assert blocked.read_text(encoding="utf-8") == "unchanged"
+    assert old.value("ui/language") == "es"
+
+    assert lfs_paths.migrate_legacy_settings(legacy=[old]) == ["ui/language"]
+    assert lfs_paths.settings().value("ui/language") == "es"
+    assert old.allKeys() == []
+
+
+@pytest.mark.parametrize("broken_destination", [True, False])
+def test_invalid_settings_do_not_trigger_partial_migration(tmp_path: Path, broken_destination):
+    from PySide6.QtCore import QSettings
+
+    first = QSettings(str(tmp_path / "first.ini"), QSettings.Format.IniFormat)
+    first.setValue("ui/language", "es")
+    first.sync()
+    path = user_dirs.settings_path() if broken_destination else tmp_path / "old.ini"
+    path.write_text("[broken", encoding="utf-8")
+    stores = [first]
+    if not broken_destination:
+        stores.append(QSettings(str(path), QSettings.Format.IniFormat))
+
+    assert lfs_paths.migrate_legacy_settings(legacy=stores) == []
+    assert first.value("ui/language") == "es"
+    assert path.read_text(encoding="utf-8") == "[broken"
+    assert lfs_paths.settings().allKeys() == []
+
+
+def test_legacy_cleanup_can_retry_without_overwriting_changed_preferences(tmp_path, monkeypatch):
+    from PySide6.QtCore import QSettings
+
+    old = QSettings(str(tmp_path / "old.ini"), QSettings.Format.IniFormat)
+    old.setValue("ui/language", "es")
+    old.sync()
+    current = lfs_paths.settings()
+
+    def deny_cleanup():
+        assert current.value("ui/language") == "es"
+        assert user_dirs.settings_path().is_file()
+        patch.setattr(old, "status", lambda: QSettings.Status.AccessError)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(old, "clear", deny_cleanup)
+        assert lfs_paths.migrate_legacy_settings(legacy=[old]) == ["ui/language"]
+    assert old.value("ui/language") == "es"
+    assert not current.contains(lfs_paths._KEY_MIGRATED)
+
+    current.setValue("ui/language", "en")
+    current.sync()
+    assert lfs_paths.migrate_legacy_settings(legacy=[old]) == []
+    assert current.value("ui/language") == "en"
+    assert current.contains(lfs_paths._KEY_MIGRATED)
+    assert old.allKeys() == []

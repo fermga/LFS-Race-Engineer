@@ -62,6 +62,43 @@ def resolve_workspace(arg: str | None, last_used: str | None = None) -> tuple[Pa
     return user_dirs.default_captures_dir(), None
 
 
+def _startup_workspace(arg: str | None, last_used: str | None) -> tuple[Path, Path | None] | None:
+    """Offer a different folder if the original one cannot be created or opened."""
+    import os
+
+    from PySide6.QtWidgets import QFileDialog, QMessageBox
+
+    from lfs_telemetry.studio.i18n import tr
+
+    while True:
+        workspace = None
+        try:
+            workspace, capture_file = resolve_workspace(arg, last_used)
+            workspace.mkdir(parents=True, exist_ok=True)
+            # A directory can exist without allowing listings. Check that we
+            # can browse it without writing probe files into users' recordings.
+            with os.scandir(workspace) as entries:
+                next(entries, None)
+            return workspace, capture_file
+        except (OSError, RuntimeError, ValueError) as exc:
+            logging.getLogger("lfs_telemetry.studio").exception("Cannot open capture folder")
+            path = workspace or getattr(exc, "filename", None) or arg or last_used or ""
+            answer = QMessageBox.warning(
+                None,
+                tr("Capture folder unavailable"),
+                tr(
+                    "Could not open the capture folder.\n{path}\n{error}\n\n"
+                    "Choose another folder to continue or cancel to close LFS Race Engineer."
+                ).format(path=path, error=getattr(exc, "strerror", None) or str(exc)),
+                QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel,
+            )
+            if answer != QMessageBox.StandardButton.Ok:
+                return None
+            arg = QFileDialog.getExistingDirectory(None, tr("Choose workspace folder"))
+            if not arg:
+                return None
+
+
 #: Named mutex held while Studio runs. The installer (``AppMutex`` in
 #: ``installer/lfs-race-engineer.iss``) checks it so it never replaces
 #: files of a running application. Keep the two names identical.
@@ -115,10 +152,13 @@ def _self_test(report_path: Path | None) -> int:
 
     report: dict[str, object] = {"ok": False}
     code = 1
+    previous_home = os.environ.get("LFS_RACE_ENGINEER_HOME")
+    previous_platform = os.environ.get("QT_QPA_PLATFORM")
+    temporary = tempfile.TemporaryDirectory(prefix="lfs-re-selftest-", ignore_cleanup_errors=True)
     try:
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
         # Never touch the real profile: the self-test is not a user session.
-        scratch = Path(tempfile.mkdtemp(prefix="lfs-re-selftest-"))
+        scratch = Path(temporary.name)
         os.environ["LFS_RACE_ENGINEER_HOME"] = str(scratch / "home")
 
         import numpy
@@ -162,6 +202,7 @@ def _self_test(report_path: Path | None) -> int:
         report["connection"] = _check_manual_connection(app, window)
         window.close()
         app.processEvents()
+        report["layout_upgrade"] = _check_layout_upgrade(app, workspace)
 
         racing = find_racing_line_csv("BL1")
         image = find_overlay_image("BL")
@@ -180,6 +221,16 @@ def _self_test(report_path: Path | None) -> int:
         code = 0
     except Exception:  # the report must always be written
         report["error"] = traceback.format_exc()
+    finally:
+        for key, previous in (
+            ("LFS_RACE_ENGINEER_HOME", previous_home),
+            ("QT_QPA_PLATFORM", previous_platform),
+        ):
+            if previous is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = previous
+        temporary.cleanup()
     text = json.dumps(report, indent=2)
     if report_path is not None:
         report_path.parent.mkdir(parents=True, exist_ok=True)
@@ -187,6 +238,58 @@ def _self_test(report_path: Path | None) -> int:
     else:
         print(text)
     return code
+
+
+def _check_layout_upgrade(app, workspace: Path) -> bool:
+    """Exercise the old nested docks and the following restart in the packaged Qt."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QDockWidget, QMainWindow
+
+    from lfs_telemetry import lfs_paths
+    from lfs_telemetry.studio.main_window import MainWindow
+
+    old = QMainWindow()
+    area = Qt.DockWidgetArea
+
+    def dock(name: str, position: Qt.DockWidgetArea) -> QDockWidget:
+        item = QDockWidget(old)
+        item.setObjectName(name)
+        old.addDockWidget(position, item)
+        return item
+
+    captures = dock("CapturesDock", area.LeftDockWidgetArea)
+    dock("ChannelsDock", area.RightDockWidgetArea).hide()
+    track = dock("TrackMapDock", area.LeftDockWidgetArea)
+    old.splitDockWidget(captures, track, Qt.Orientation.Vertical)
+    old.tabifyDockWidget(track, dock("TrackElevationDock", area.LeftDockWidgetArea))
+    dock("CaptureLogDock", area.BottomDockWidgetArea).show()
+    old.show()
+    app.processEvents()
+    settings = lfs_paths.settings()
+    settings.setValue("layoutVersion", 6)
+    settings.setValue("windowState", old.saveState())
+    settings.setValue("geometry", old.saveGeometry())
+    settings.sync()
+    old.close()
+
+    for step in ("upgrade", "restart"):
+        window = MainWindow(workspace)
+        try:
+            window.show()
+            app.processEvents()
+            if (
+                window.dockWidgetArea(window._track_dock) != area.RightDockWidgetArea
+                or window._elev_dock not in window.tabifiedDockWidgets(window._track_dock)
+                or not window._log_dock.isVisible()
+            ):
+                raise RuntimeError(f"Incorrect dock layout after {step}")
+        finally:
+            window.close()
+            app.processEvents()
+        version = settings.value("layoutVersion", 0, int)
+        if not isinstance(version, int) or version <= 6:
+            raise RuntimeError(f"Window state was not saved after {step}")
+    return True
 
 
 def _check_manual_connection(app, window) -> bool:
@@ -352,11 +455,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     if copied:
         log.info("migrated %d settings from the registry", len(copied))
 
-    last_used = lfs_paths.settings().value(lfs_paths.KEY_LAST_WORKSPACE, "", type=str)
-    workspace, capture_file = resolve_workspace(args.path, str(last_used) or None)
-    workspace.mkdir(parents=True, exist_ok=True)
-    log.info("workspace: %s (log file: %s)", workspace, log_path)
-
     # Imported lazily so ``--help`` stays snappy and a missing PySide6
     # gives a focused error instead of a dependency tower-of-babel
     # traceback at import time.
@@ -366,6 +464,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     _hold_app_mutex()
     app = create_app(sys.argv)
     install_qt_message_handler()
+    last_used = lfs_paths.settings().value(lfs_paths.KEY_LAST_WORKSPACE, "", type=str)
+    selected = _startup_workspace(args.path, str(last_used) or None)
+    if selected is None:
+        return 1
+    workspace, capture_file = selected
+    log.info("workspace: %s (log file: %s)", workspace, log_path)
     window = MainWindow(workspace)
     window.show()
     # Only here: a window built by a test or by the self-test never looks

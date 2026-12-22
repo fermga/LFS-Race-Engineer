@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -9,6 +10,8 @@ from . import user_dirs
 
 if TYPE_CHECKING:
     from PySide6.QtCore import QSettings
+
+logger = logging.getLogger(__name__)
 
 # QSettings coordinates -----------------------------------------------------
 # Public constants — single source of truth for the whole app. The
@@ -103,7 +106,9 @@ def migrate_legacy_settings(legacy: list[QSettings] | None = None) -> list[str]:
     ``HKCU\\Software\\LFS-Race-Engineer\\LFS Telemetry Studio`` (and, before
     the project was renamed, under ``TNFR-LFS``). Values that the new
     ``settings.ini`` does not have yet are copied, then the old keys are
-    removed so the state lives in one place. Returns the keys copied.
+    removed only after the new store has been synced successfully.
+    Returns the keys copied. On a read or write failure the next launch
+    can retry the migration.
 
     Does nothing in portable/test mode (``LFS_RACE_ENGINEER_HOME`` set)
     unless *legacy* stores are passed explicitly, which the tests do.
@@ -118,20 +123,41 @@ def migrate_legacy_settings(legacy: list[QSettings] | None = None) -> list[str]:
         return []
     if legacy is None:
         legacy = [QSettings(org, QSETTINGS_APP) for org in LEGACY_QSETTINGS_ORGS]
-    copied: list[str] = []
+    pending: dict[str, object] = {}
     for old in legacy:
         for key in old.allKeys():
-            if not new.contains(key):
-                new.setValue(key, old.value(key))
-                copied.append(key)
+            if key not in pending and not new.contains(key):
+                pending[key] = old.value(key)
+        if old.status() != QSettings.Status.NoError:
+            logger.warning("Cannot read legacy settings, migration postponed: %s", old.status())
+            return []
+    if new.status() != QSettings.Status.NoError:
+        logger.warning("Cannot read settings.ini, migration postponed: %s", new.status())
+        return []
+
+    # QSettings defers writes and reports I/O failures via status(), not
+    # exceptions. Keep the originals and the completion flag untouched on error.
+    for key, value in pending.items():
+        new.setValue(key, value)
+    new.sync()
+    if new.status() != QSettings.Status.NoError:
+        logger.warning("Cannot save settings.ini, keeping legacy settings: %s", new.status())
+        return []
+
+    for old in legacy:
         old.clear()
         old.sync()
+        if old.status() != QSettings.Status.NoError:
+            logger.warning("Cannot clear legacy settings, will retry: %s", old.status())
+            return list(pending)
     if not explicit:
         for org in LEGACY_QSETTINGS_ORGS:
             _remove_empty_registry_key(org)
     new.setValue(_KEY_MIGRATED, True)
     new.sync()
-    return copied
+    if new.status() != QSettings.Status.NoError:
+        logger.warning("Cannot save migration flag in settings.ini: %s", new.status())
+    return list(pending)
 
 
 def _remove_empty_registry_key(org: str) -> None:

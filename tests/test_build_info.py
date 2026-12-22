@@ -45,9 +45,13 @@ def test_unreadable_build_record_falls_back(tmp_path, monkeypatch):
     assert build_info.get_build_info().commit is None
 
 
-def test_self_test_builds_the_window_and_writes_a_report(tmp_path):
+def test_self_test_builds_the_window_and_writes_a_report(tmp_path, monkeypatch):
+    import os
+
     from lfs_telemetry.studio.__main__ import main
 
+    profile = tmp_path / "existing"
+    monkeypatch.setenv("LFS_RACE_ENGINEER_HOME", str(profile))
     report_path = tmp_path / "self_test.json"
     code = main(["--self-test", str(report_path)])
 
@@ -57,6 +61,9 @@ def test_self_test_builds_the_window_and_writes_a_report(tmp_path):
     assert report["version"] == lfs_telemetry.__version__
     assert report["racing_line_found"] and report["track_image_found"]
     assert report["connection"] is True
+    assert report["layout_upgrade"] is True
+    assert os.environ["LFS_RACE_ENGINEER_HOME"] == str(profile)
+    assert not profile.exists()
     assert len(report["tabs"]) == 12
 
 

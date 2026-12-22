@@ -580,6 +580,14 @@ _ES: dict[str, str] = {
     "User manual…": "Manual de usuario…",
     "About": "Acerca de",
     "Choose workspace folder": "Elegir la carpeta del espacio de trabajo",
+    "Capture folder unavailable": "Carpeta de capturas no disponible",
+    (
+        "Could not open the capture folder.\n{path}\n{error}\n\n"
+        "Choose another folder to continue or cancel to close LFS Race Engineer."
+    ): (
+        "No se pudo abrir la carpeta de capturas.\n{path}\n{error}\n\n"
+        "Elige otra carpeta para continuar o cancela para cerrar LFS Race Engineer."
+    ),
     "Lap cache cleared: {n} files, {mb:.0f} MB freed.": "Caché de vueltas vaciada: {n} archivos, {mb:.0f} MB liberados.",
     "Import RAF replay-analyser file": "Importar un archivo RAF del analizador de repeticiones",
     "LFS RAF files (*.raf);;All files (*)": "Archivos RAF de LFS (*.raf);;Todos los archivos (*)",
@@ -1529,6 +1537,7 @@ _ES: dict[str, str] = {
         "«{text}» no es una dirección: escribe un puerto (30000) o un host y un puerto "
         "(192.168.1.20:30000), separados por comas."
     ),
+    "Choose different UDP ports for OutSim and OutGauge.": "Elige puertos UDP distintos para OutSim y OutGauge.",
     (
         "{target} is a port of this capture: another program cannot listen on it too. "
         "Give the capture another port."
