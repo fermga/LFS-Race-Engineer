@@ -46,9 +46,8 @@ class _CenteredBarWindow(_LiveModuleWindow):
     in colour; the two ends of the scale are written over the ends of the
     bar, and a value beyond them shows an arrowhead at that end.
 
-    The raw value jitters from one snapshot to the next, which is
-    distracting, so it is low-pass filtered with an EMA: the readout
-    tells the *trend*.
+    The speed bar smooths short fluctuations. The time bar tracks the
+    same millisecond reading as the session panel, including sign changes.
     """
 
     #: Snapshot key of the value.
@@ -62,6 +61,7 @@ class _CenteredBarWindow(_LiveModuleWindow):
     TEMPLATE = "+8.8"
     # 10 Hz source → alpha 0.25 ≈ 400 ms time constant.
     _DELTA_ALPHA = 0.25
+    _MIN_FILL_PX = 0.0
 
     def __init__(
         self,
@@ -83,7 +83,7 @@ class _CenteredBarWindow(_LiveModuleWindow):
             self._delta_smoothed = None
         else:
             x = float(raw)
-            if self._delta_smoothed is None:
+            if self._delta_smoothed is None or self._DELTA_ALPHA == 1:
                 self._delta_smoothed = x
             else:
                 a = self._DELTA_ALPHA
@@ -117,7 +117,7 @@ class _CenteredBarWindow(_LiveModuleWindow):
         return (
             self._readout(delta),
             self._gain(delta),
-            round(frac, 3),
+            round(frac, 4),
             abs(delta) > self._full_scale,
         )
 
@@ -141,8 +141,13 @@ class _CenteredBarWindow(_LiveModuleWindow):
         cx = bar.center().x()
         if frac != 0.0:
             half_w = bar.width() / 2.0
-            left = cx + min(0.0, frac) * half_w
-            fill = QRectF(left, bar.top(), abs(frac) * half_w, bar.height())
+            width = abs(frac) * half_w
+            if gain is not None and self._MIN_FILL_PX:
+                # Leave a visible edge beyond the centre stroke even when
+                # a small lead or deficit spans less than one pixel.
+                width = max(width, self._px(self._MIN_FILL_PX))
+            left = cx - width if frac < 0 else cx
+            fill = QRectF(left, bar.top(), width, bar.height())
             # The side of the bar says gain or loss, like the number.
             p.setBrush(QColor(OVERLAY_GOOD if frac * self.GAIN_SIGN > 0 else OVERLAY_BAD))
             p.setPen(Qt.PenStyle.NoPen)
@@ -206,7 +211,9 @@ class DeltaBarWindow(_CenteredBarWindow):
     KEY = "delta_vs_best_ms"
     GAIN_SIGN = -1
     UNIT = "s"
-    TEMPLATE = "+8.8"
+    TEMPLATE = "+8.888"
+    _DELTA_ALPHA = 1.0
+    _MIN_FILL_PX = 5.0
 
     def __init__(
         self,

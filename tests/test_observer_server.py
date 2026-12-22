@@ -354,6 +354,7 @@ def test_the_driver_panel_shows_how_the_car_is_driven_and_where_it_stands():
         'rival("me_behind", me.behind, false)',  # behind: bad news
         'say("me_trend", {change: signed(change)})',
         'fact(say("me_delta"), lapClock(me.lap_ms)',
+        'signed(delta, 3, "+") + " s", moreCls: tone(delta, true, 3)',
         'esc(say("me_sectors"))',
     ):
         assert said in PAGE, said

@@ -310,6 +310,14 @@ versioning; dates are UTC.
 
 ### Fixed
 
+- The live time delta shows milliseconds in the overlay, session panel
+  and Observer. The bar follows the sign immediately and stays visible
+  for small gains and losses.
+- Each grip percentage keeps the same colour across wheel events. The
+  scale is green at 31–100%, yellow at 16–30%, orange at 1–15% and red
+  at 0%. Each wheel restarts its average after losing contact.
+- Capture retries up to twice if local LFS disconnects before its first
+  InSim reply during startup, with retries enabled and no password set.
 - The export dialog keeps the selected laps and chart while you choose
   the file name. Overwrite checks use the final file extension.
   A saved reference is restored when indexing finishes.

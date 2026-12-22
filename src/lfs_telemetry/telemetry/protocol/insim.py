@@ -190,6 +190,10 @@ class InSimConnectError(InSimError, ConnectionError):
 class InSimHandshakeError(InSimError):
     """LFS did not complete the IS_ISI / IS_VER exchange."""
 
+    # A transport close before the first byte is different from a refusal
+    # or a bad reply. A local LFS can do this while loading the main menu.
+    closed_before_reply = False
+
 
 class InSimVersionError(InSimHandshakeError):
     """LFS speaks an InSim version other than the one this client implements."""
@@ -922,7 +926,10 @@ async def _read_packet(reader: asyncio.StreamReader) -> bytes:
     Raises ``asyncio.IncompleteReadError`` when LFS closes the connection
     and :class:`InSimProtocolError` when the stream is not InSim.
     """
-    header = await reader.readexactly(1)
+    return await _read_packet_body(reader, await reader.readexactly(1))
+
+
+async def _read_packet_body(reader: asyncio.StreamReader, header: bytes) -> bytes:
     # Since InSim 9 the Size byte holds the packet size divided by 4.
     size = header[0] * 4
     if size < 4:
@@ -1193,12 +1200,15 @@ class InSimClient:
         isi: bytes,
     ) -> InSimVersion:
         where = f"{self.host}:{self.port}"
+        received_reply = False
         try:
             writer.write(isi)
             await writer.drain()
             async with asyncio.timeout(self.handshake_timeout_s):
                 while True:
-                    packet = await _read_packet(reader)
+                    header = await reader.readexactly(1)
+                    received_reply = True  # even a truncated packet counts as a reply
+                    packet = await _read_packet_body(reader, header)
                     if packet[1] == ISP_VER:
                         version = InSimVersion.parse(packet)
                         break
@@ -1209,10 +1219,14 @@ class InSimClient:
                 f"within {self.handshake_timeout_s:g} s: is that the InSim port of LFS?"
             ) from None
         except (asyncio.IncompleteReadError, OSError) as exc:
-            raise InSimHandshakeError(
+            error = InSimHandshakeError(
                 f"LFS at {where} closed the connection during the InSim handshake "
                 "(wrong admin password, or every InSim slot in use?)"
-            ) from exc
+            )
+            error.closed_before_reply = not received_reply and isinstance(
+                exc, (asyncio.IncompleteReadError, ConnectionError)
+            )
+            raise error from exc
         except InSimProtocolError as exc:
             raise InSimHandshakeError(f"{where} does not speak InSim: {exc}") from exc
         except (struct.error, IndexError) as exc:

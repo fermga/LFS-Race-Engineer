@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from ..i18n import tr
 from ..theme import OVERLAY_INK
-from .live_modules.tyre_risk import paint_lamp
+from .live_modules.tyre_risk import grip_scale, paint_lamp
 
 
 class LayerPreview(QWidget):
@@ -45,10 +45,23 @@ class LayerPreview(QWidget):
 
 
 def grip_legend() -> QWidget:
-    """Show the actual lights together with their names in the editor only."""
+    """Keep the reserve scale and the three event lights separate in the editor."""
     legend = QWidget()
-    row = QHBoxLayout(legend)
-    row.setContentsMargins(0, 0, 0, 0)
+    layout = QVBoxLayout(legend)
+    layout.setContentsMargins(0, 0, 0, 0)
+    scale = QHBoxLayout()
+    scale.setSpacing(4)
+    scale.addStretch()
+    names = (tr("Green"), tr("Yellow"), tr("Orange"), tr("Red"), tr("Unloaded tyre or no reading"))
+    for (text, color), name in zip(grip_scale(), names, strict=True):
+        value = QLabel(text)
+        value.setStyleSheet(f"color: {color.name()}; font-weight: 600;")
+        value.setAccessibleName(f"{name} · {text}")
+        value.setToolTip(name)
+        scale.addWidget(value)
+        scale.addStretch()
+    layout.addLayout(scale)
+    row = QHBoxLayout()
     row.setSpacing(4)
     row.addStretch()
     for i, label in enumerate((tr("Lock-up"), tr("Wheelspin"), tr("Lateral slide"))):
@@ -64,4 +77,5 @@ def grip_legend() -> QWidget:
         row.addWidget(icon)
         row.addWidget(QLabel(label))
         row.addStretch()
+    layout.addLayout(row)
     return legend

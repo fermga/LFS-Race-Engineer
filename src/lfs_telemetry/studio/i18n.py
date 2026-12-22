@@ -1626,6 +1626,11 @@ _ES: dict[str, str] = {
     "Display and VR": "Pantalla y RV",
     "Lock-up": "Bloqueo",
     "Lateral slide": "Deslizamiento",
+    "Green": "Verde",
+    "Yellow": "Amarillo",
+    "Orange": "Naranja",
+    "Red": "Rojo",
+    "Unloaded tyre or no reading": "Rueda sin carga o sin lectura",
     "Drag a layer to move it. Drag its lower right corner to resize it. Changes are saved automatically.": (
         "Arrastra una capa para moverla o tira de su esquina inferior derecha para cambiar el tamaño. Los cambios se guardan automáticamente."
     ),

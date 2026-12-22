@@ -877,12 +877,14 @@ su posición, tamaño y opacidad.
 
 | Capa | Lectura |
 | --- | --- |
-| **Barra de delta** | Compara el tiempo al pasar por el mismo punto de tu mejor vuelta de la captura. Verde hacia la izquierda indica que ganas tiempo (`−0.4 s`). Rojo hacia la derecha indica que lo pierdes (`+1.2 s`). |
+| **Barra de delta** | Compara el tiempo al pasar por el mismo punto de tu mejor vuelta de la captura. Verde a la izquierda indica que ganas tiempo (`−0.024 s`, 24 milésimas). Rojo a la derecha indica que lo pierdes (`+0.054 s`, 54 milésimas). |
 | **Delta de velocidad** | Compara la velocidad en ese punto. Aquí ganas al ir más rápido, en verde hacia la derecha. Si vas más lento, la barra crece en rojo hacia la izquierda. La escala es de ±20 km/h. |
 | **Información de sesión** | Tipo de sesión, posición, vuelta del piloto, tiempos actual, anterior y mejor, delta, diferencias y clasificación. En una carrera a vueltas, `9/20` significa que el piloto va por la novena de veinte. |
 | **Diferencia delante**, **Diferencia detrás** | Puesto del rival, distancia y diferencia estimada en segundos. Dan prioridad al orden de la clasificación. Si falta un puesto, pueden usar la proximidad física. |
 
-Las barras de delta necesitan una vuelta de referencia en la captura.
+Las barras de delta necesitan una vuelta completa de meta a meta en la
+captura. Si sales de parrilla, la vuelta de salida no sirve de referencia.
+Un guion indica que falta la comparación. `+0.000` indica empate al milisegundo.
 La vuelta que fijas para analizar archivos se usa por separado. Una punta
 de flecha al final de la barra indica que la cifra excede la escala.
 Puedes ir más rápido en una salida y seguir perdiendo tiempo en la vuelta
@@ -980,10 +982,11 @@ desliza en LFS. Se suaviza para facilitar la lectura. Un `0 %` puede
 aparecer incluso cuando la goma genera mucha fuerza. Un guion indica
 que falta una lectura válida o que la rueda está descargada.
 
-La cifra es verde con margen y amarilla al acercarse al límite, con
-un 30 % de reserva o menos. Pasa a naranja si se detecta un exceso de
-deslizamiento y a rojo si el exceso es grande. Los pilotos exteriores
-identifican el movimiento de esa rueda.
+El color depende del porcentaje que ves en cada rueda. Es verde del
+31 al 100 %, amarillo del 16 al 30 %, naranja del 1 al 15 %
+y rojo al 0 %. Los pilotos exteriores indican por separado lo que
+le ocurre a esa rueda. Por ejemplo, un bloqueo breve puede encender el
+candado mientras la cifra sigue verde.
 
 | Posición | Símbolo y color | Interpretación |
 | --- | --- | --- |

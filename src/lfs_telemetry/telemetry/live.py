@@ -39,7 +39,7 @@ from .constants import (
     OUTGAUGE_DEFAULT_PORT,
     OUTSIM_DEFAULT_PORT,
 )
-from .protocol.insim import InSimClient, RaceContext
+from .protocol.insim import InSimClient, InSimHandshakeError, RaceContext
 from .protocol.packets import (
     ISS_FRONT_END,
     ISS_GAME,
@@ -729,7 +729,7 @@ class LiveTelemetry:
                 mci_interval_ms=self.insim_mci_interval_ms,
                 connect_retry_interval_s=self.insim_connect_retry_interval_s,
             )
-            await self._insim.start()
+            await self._start_insim(self._insim)
         if not forwarding:
             stale = _drain(outsim_sock) + _drain(outgauge_sock)
             if stale:
@@ -745,6 +745,27 @@ class LiveTelemetry:
         self._spawn(self._watch_silence(), "silence watchdog")
         if self._insim is not None:
             self._spawn(self._insim.wait_closed(), "InSim client")
+
+    async def _start_insim(self, client: InSimClient) -> None:
+        """Allow two brief startup disconnects when waiting for local LFS."""
+        interval = self.insim_connect_retry_interval_s
+        local = default_bind_host(self.insim_host) == "127.0.0.1"
+        retries = 2 if interval > 0 and local and not self.insim_admin_password else 0
+        while True:
+            try:
+                await client.start()
+                return
+            except InSimHandshakeError as exc:
+                if not retries or not exc.closed_before_reply:
+                    raise
+                # The client already closed this socket. No packet reached
+                # its context, so starting again cannot carry stale state.
+                retries -= 1
+                _LOG.warning(
+                    "[insim] local LFS disconnected before its first reply. Retrying in %g s.",
+                    interval,
+                )
+                await asyncio.sleep(interval)
 
     async def stop(self) -> None:
         tasks, self._tasks = self._tasks, []

@@ -10,8 +10,8 @@ overlay modules and the race dashboard show the same snapshot, so every
 quantity has one function here and both call it. What they agree on:
 
 * speed in km/h without decimals; a difference of speed with its sign;
-* the delta to the best lap in seconds with one decimal and always a
-  sign, ``+0.4`` or ``−0.4`` (a real minus sign, as wide as the plus,
+* the delta to the best lap in seconds with three decimals and always a
+  sign, ``+0.024`` or ``−0.024`` (a real minus sign, as wide as the plus,
   so the digits do not move when the sign changes);
 * a gap to another car with one decimal under ten seconds and none from
   there on; in metres without decimals;
@@ -273,13 +273,13 @@ def format_speed_delta_kmh(kmh: object, digits: int = 0, fallback: str = NO_VALU
     return _signed(v, digits)
 
 
-#: Decimals of a delta to the best lap. One: the hundredths of a live delta
-#: change at every repaint and cannot be read at speed; a tenth can.
-DELTA_DECIMALS = 1
+#: The live feed measures the difference in milliseconds. Rounding to
+#: tenths can hide the entire gap between two closely matched laps.
+DELTA_DECIMALS = 3
 
 
 def format_delta_ms(ms: object, fallback: str = NO_VALUE) -> str:
-    """Time against the best lap, from milliseconds: ``+0.4`` / ``−0.4``."""
+    """Signed seconds against the best lap, retaining the millisecond part."""
     v = _as_float(ms)
     if v is None:
         return fallback
@@ -289,7 +289,7 @@ def format_delta_ms(ms: object, fallback: str = NO_VALUE) -> str:
 def delta_gain(ms: object) -> bool | None:
     """Is a delta to the best lap a gain (negative: ahead of it)?
 
-    ``None`` without a delta, and for one that is shown as ``+0.0``: the
+    ``None`` without a delta, and for one that is shown as ``+0.000``: the
     colour of a delta goes by the number that is read, in every view.
     """
     v = _as_float(ms)

@@ -827,13 +827,16 @@ the ticked layers, their position, size and opacity.
 
 | Layer | Reading |
 | --- | --- |
-| **Delta bar** | Compares your time at this point on the track with your best lap of the capture. Green to the left means you are gaining time (`−0.4 s`). Red to the right means you are losing time (`+1.2 s`). |
+| **Delta bar** | Compares your time at this point on the track with your best lap of the capture. Green on the left means you are ahead (`−0.024 s`, 24 milliseconds). Red on the right means you are behind (`+0.054 s`, 54 milliseconds). |
 | **Speed delta** | Compares your speed at the same point. Here a gain means a higher speed, in green to the right. A lower speed extends the bar to the left in red. Its scale is ±20 km/h. |
 | **Session info** | Session type, position, driver's lap, current, last and best lap times, delta, gaps and standings. In a fixed-lap race, `9/20` means the driver is on lap nine of twenty. |
 | **Gap ahead**, **Gap behind** | Rival's position, distance and estimated gap in seconds. These favour the order in the standings. If a neighbour is missing, they can fall back to physical proximity. |
 
-The delta bars need a reference lap from the capture. The lap you pin
-for file analysis is a separate choice. An arrowhead at either end of
+The delta bars need a complete lap between two finish line crossings
+in the capture. A standing start does not count towards this reference.
+A dash means there is no comparison yet. `+0.000` means a tie to the
+millisecond. The lap you pin for file analysis is a separate choice.
+An arrowhead at either end of
 the bar indicates that the number is beyond the scale. You can be
 faster at a corner exit and still be behind on the lap if you lost more
 time under braking.
@@ -927,10 +930,10 @@ number is smoothed for readability. A tyre can show `0 %` and still
 produce considerable force. A dash indicates a missing reading or
 an unloaded wheel.
 
-The number is green with grip in hand and turns yellow near the limit,
-at 30 % reserve or less. It turns orange when excess slip is detected
-and red when the excess is large. The outer lamps identify the movement
-of that wheel.
+Each wheel's colour follows its displayed percentage. It is green at
+31–100%, yellow at 16–30%, orange at 1–15% and red at 0%.
+The outer lamps report wheel events independently. A brief lock-up can
+light the padlock while the number is still green.
 
 | Position | Symbol and colour | Meaning |
 | --- | --- | --- |

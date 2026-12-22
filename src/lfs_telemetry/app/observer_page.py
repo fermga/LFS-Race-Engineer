@@ -336,10 +336,9 @@ function lapClock(ms) {
   const tenths = Math.floor(ms / 100);
   return Math.floor(tenths / 600) + ":" + ((tenths % 600) / 10).toFixed(1).padStart(4, "0");
 }
-function signed(seconds) {
-  // A difference of times with its sign, to the tenth: "+0.3", "−1.2", "0.0".
-  const shown = Number(seconds).toFixed(1);
-  return (shown > 0 ? "+" : (shown < 0 ? "−" : "")) + shown.replace("-", "");
+function signed(seconds, digits = 1, zeroSign = "") {
+  const shown = Number(seconds).toFixed(digits);
+  return (shown > 0 ? "+" : (shown < 0 ? "−" : zeroSign)) + shown.replace("-", "");
 }
 function gap(seconds, ms, lapsDown) {
   if (lapsDown > 0) return "+" + lapsDown + " " + say(lapsDown === 1 ? "lap_down" : "laps_down");
@@ -470,9 +469,9 @@ function drawDriver(state) {
     + `<div class="sub">${esc(o.sub ?? "")}</div>`
     + (o.note == null ? "" : `<div class="sub ${o.noteCls ?? ""}">${esc(o.note)}</div>`) + "</div>";
   // Green is good news for the driver and red is bad: a time gained or lost.
-  const tone = (seconds, lessIsGood) => {
-    const tenths = Math.round(seconds * 10);
-    return tenths === 0 ? "" : ((tenths < 0) === lessIsGood ? "good" : "bad");
+  const tone = (seconds, lessIsGood, digits = 1) => {
+    const shown = Number(seconds.toFixed(digits));
+    return shown === 0 ? "" : ((shown < 0) === lessIsGood ? "good" : "bad");
   };
   // The car in front or behind: the gap, who it is, and what the gap changed
   // over the last lap. A gap that closes is good news in front and bad behind.
@@ -517,7 +516,7 @@ function drawDriver(state) {
          noteCls: "fuel-margin " + (margin < 0 ? "bad" : margin < 0.5 ? "low" : "good")})
     // Its laps: the one in progress and how it compares with the best, the last, the best.
     + fact(say("me_delta"), lapClock(me.lap_ms), delta == null ? {} :
-        {more: signed(delta) + " s", moreCls: tone(delta, true), sub: say("me_delta_sub")})
+        {more: signed(delta, 3, "+") + " s", moreCls: tone(delta, true, 3), sub: say("me_delta_sub")})
     + fact(say("h_last"), lapTime(r.last_ms), {cls: lapClass(r)})
     + fact(say("h_best"), lapTime(r.best_ms), {cls: r.fastest ? "fastest" : ""}) + "</div>"
     + (!count ? "" : `<div class="sectors"><div class="k">${esc(say("me_sectors"))}</div><div class="me-sectors">`

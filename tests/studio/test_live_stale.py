@@ -397,7 +397,7 @@ def test_modules_show_dashes_once_the_data_are_stale(qapp, clock):
         assert windows["speed"]._value_text() == "27"
         assert windows["gear"]._build_view() == "1"
         assert windows["session"]._build_view().position == "P11/11"
-        assert windows["delta"]._build_view()[0] == "+2.7"
+        assert windows["delta"]._build_view()[0] == "+2.749"
 
         go_stale(source, clock)
 

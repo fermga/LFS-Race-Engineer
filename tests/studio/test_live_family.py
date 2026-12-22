@@ -406,10 +406,11 @@ def test_the_default_sizes_still_fit_the_places_of_the_vr_mirror(default_sizes):
 @pytest.mark.parametrize(
     ("ms", "text", "gain", "side", "over"),
     [
-        (-360, "\u22120.4", True, -1, False),  # ahead: green, to the left
-        (1200, "+1.2", False, 1, False),
-        (3400, "+3.4", False, 1, True),  # beyond the 2 s of the bar: an arrowhead
-        (-20, "+0.0", None, 0, False),  # no difference: no colour
+        (-360, "\u22120.360", True, -1, False),  # ahead: green, to the left
+        (1200, "+1.200", False, 1, False),
+        (3400, "+3.400", False, 1, True),  # beyond the 2 s of the bar: an arrowhead
+        (-20, "\u22120.020", True, -1, False),
+        (0, "+0.000", None, 0, False),
     ],
 )
 def test_delta_bar_and_its_number_agree(source, ms, text, gain, side, over):
@@ -418,8 +419,7 @@ def test_delta_bar_and_its_number_agree(source, ms, text, gain, side, over):
         source.feed(real_snapshot(delta_vs_best_ms=ms))
         readout, is_gain, frac, is_over = win._build_view()
         assert (readout, is_gain, is_over) == (text, gain, over)
-        # A difference that reads as none may still be a sliver of the bar.
-        assert (frac > 0) - (frac < 0) == side or abs(frac) < 0.03
+        assert (frac > 0) - (frac < 0) == side
         assert abs(frac) <= 1.0
         assert win._scale_end() == "2"
         win.set_full_scale_ms(1500)
@@ -524,7 +524,7 @@ def test_session_rows_have_a_text_per_column(qapp):
     assert fourth.gap == "+1L"
     assert view.rows[-1].gap == "+8.4" and view.rows[-1].is_view
     assert (view.ahead, view.behind) == ("6.5 s", fmt.NO_VALUE)
-    assert (view.delta, view.delta_gain) == ("+2.7", False)
+    assert (view.delta, view.delta_gain) == ("+2.749", False)
 
     practice = build_session_view(real_snapshot(session_mode="practice"))
     assert not practice.is_race

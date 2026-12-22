@@ -30,9 +30,9 @@ from lfs_telemetry.telemetry.live import (
     default_bind_host,
     open_udp_listener,
 )
-from lfs_telemetry.telemetry.protocol.insim import InSimVersionError
+from lfs_telemetry.telemetry.protocol.insim import InSimHandshakeError, InSimVersionError
 from lfs_telemetry.telemetry.protocol.packets import OutGaugePacket, OutSimPacket
-from tests._fake_insim import FakeInSim, is_npl, is_sta, is_ver, until
+from tests._fake_insim import FakeInSim, is_npl, is_sta, is_tiny, is_ver, until
 from tests._wire import TINY, cstruct
 
 DATA_DIR = Path(__file__).parent / "data"
@@ -955,6 +955,87 @@ async def test_an_insim_client_that_gives_up_ends_samples_with_its_error():
             await first.close()  # LFS restarts ... as a version that speaks InSim 9
             with pytest.raises(InSimVersionError, match="InSim 9"):
                 await asyncio.wait_for(anext(live.samples()), 10.0)
+
+
+async def test_a_waiting_capture_survives_a_local_close_before_the_first_reply():
+    def answer(req_i):
+        return "close" if len(lfs.connections) == 1 else [is_ver(req_i=req_i)]
+
+    async with FakeInSim(answer_isi=answer) as lfs:
+        live = LiveTelemetry(
+            0, 0, insim_host="127.0.0.1", insim_port=lfs.port, insim_connect_retry_interval_s=0.01
+        )
+        await asyncio.wait_for(live.start(), 5)
+        try:
+            assert len(lfs.connections) == 2
+            assert lfs.connections[0].closed.is_set()
+            assert live.race_context.connected
+            send_udp(live.outsim_port, outsim_pack2(1000))
+            send_udp(live.outgauge_port, outgauge_pack(1000))
+            sample = await asyncio.wait_for(anext(live.samples()), 5)
+            assert sample.time_ms == 1000 and sample.context.connected
+        finally:
+            await live.stop()
+
+
+@pytest.mark.parametrize(
+    ("host", "password", "interval", "reply", "attempts"),
+    [
+        ("127.0.0.1", "", 0.01, "close", 3),
+        ("localhost", "", 0.01, "reset", 3),
+        ("127.0.0.1", "", 0, "close", 1),
+        ("127.0.0.1", "configured", 0.01, "close", 1),
+        ("remote.invalid", "", 0.01, "close", 1),
+        ("127.0.0.1", "", 0.01, [is_tiny(TINY["TINY_CLOSE"]), "close"], 1),
+        ("127.0.0.1", "", 0.01, [is_ver(insim_ver=9)], 1),
+        ("127.0.0.1", "", 0.01, [bytes(8)], 1),
+        ("127.0.0.1", "", 0.01, [is_ver()[:1], "close"], 1),
+    ],
+)
+async def test_initial_handshake_retry_limits(
+    monkeypatch, host, password, interval, reply, attempts
+):
+    async with FakeInSim(answer_isi=lambda _req: None if reply == "reset" else reply) as lfs:
+        # Exercise the remote policy with the same loopback fake and no DNS.
+        open_local = asyncio.open_connection
+
+        async def open_fake(_host, port):
+            reader, writer = await open_local("127.0.0.1", port)
+            if reply == "reset":
+                reader.set_exception(ConnectionResetError())
+            return reader, writer
+
+        monkeypatch.setattr(asyncio, "open_connection", open_fake)
+        live = LiveTelemetry(
+            0,
+            0,
+            bind_host="127.0.0.1",
+            insim_host=host,
+            insim_port=lfs.port,
+            insim_admin_password=password,
+            insim_connect_retry_interval_s=interval,
+        )
+        with pytest.raises(InSimHandshakeError):
+            await asyncio.wait_for(live.start(), 5)
+        await lfs.connection(attempts - 1)  # a simulated reset can precede the server callback
+        assert len(lfs.connections) == attempts
+        open_udp_listener("127.0.0.1", live.outsim_port).close()
+        open_udp_listener("127.0.0.1", live.outgauge_port).close()
+
+
+async def test_cancelling_a_local_handshake_retry_releases_the_ports(caplog):
+    async with FakeInSim(answer_isi=lambda _req: "close") as lfs:
+        live = LiveTelemetry(
+            0, 0, insim_host="127.0.0.1", insim_port=lfs.port, insim_connect_retry_interval_s=30
+        )
+        starting = asyncio.create_task(live.start())
+        await until(lambda: starting.done() or "before its first reply" in caplog.text)
+        starting.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(starting, 2)
+        assert len(lfs.connections) == 1
+        open_udp_listener("127.0.0.1", live.outsim_port).close()
+        open_udp_listener("127.0.0.1", live.outgauge_port).close()
 
 
 async def test_a_failed_start_releases_the_udp_ports():

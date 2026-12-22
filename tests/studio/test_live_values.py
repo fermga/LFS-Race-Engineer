@@ -179,18 +179,18 @@ def test_the_fuel_window_and_the_dashboard_show_the_margin(source, dashboard):
 @pytest.mark.parametrize(
     ("ms", "text", "gain"),
     [
-        (-350, "\u22120.3", True),  # ahead of the best lap: a real minus sign
-        (-360, "\u22120.4", True),
-        (1200, "+1.2", False),
-        (2749, "+2.7", False),  # the real snapshot
-        (12_400, "+12.4", False),
-        (0, "+0.0", None),
-        (-40, "+0.0", None),  # reads as no difference: no minus, and no colour
-        (40, "+0.0", None),
+        (-350, "\u22120.350", True),
+        (-1, "\u22120.001", True),
+        (1200, "+1.200", False),
+        (2749, "+2.749", False),
+        (12_400, "+12.400", False),
+        (0, "+0.000", None),
+        (-40, "\u22120.040", True),
+        (24, "+0.024", False),
         (None, fmt.NO_VALUE, None),
     ],
 )
-def test_delta_has_one_decimal_and_always_a_sign(ms, text, gain):
+def test_delta_preserves_milliseconds_and_always_has_a_sign(ms, text, gain):
     assert fmt.format_delta_ms(ms) == text
     assert fmt.delta_gain(ms) is gain
 
@@ -333,7 +333,7 @@ def test_times_and_fuel_read_the_same_in_both(source, dashboard):
     assert _tile(dashboard._w_current) == view.current == "0:23.298"
     assert _tile(dashboard._w_last) == view.last == "1:46.582"
     assert _tile(dashboard._w_best) == view.best == "1:46.582"
-    assert _tile(dashboard._w_delta) == view.delta == "+2.7"
+    assert _tile(dashboard._w_delta) == view.delta == "+2.749"
 
     fuel = show(lm.FuelPctWindow(source))
     laps = show(lm.FuelLapsRemainingWindow(source))
@@ -514,13 +514,13 @@ def test_grip_panel_shows_the_measured_grip_from_the_first_frame(source):
             source.feed(real_snapshot(tyres=_tyres("understeer"), view_speed_kmh=82.0))
         wheels = win._build_view()
         assert all(w[1] < 10 for w in wheels), "the whole patch slides: almost no grip in hand"
-        assert {w[2] for w in wheels} == {_SLIDING}
+        assert {w[2] for w in wheels} == {_PAST}, "the smoothed number is still above zero"
         assert {w[3] for w in wheels} == {(False, True, True)}, "spinning and sliding, not locked"
     finally:
         dispose(win)
 
 
-def test_a_light_stays_on_long_enough_to_be_read_and_the_colour_does_not_wait(source):
+def test_a_light_stays_on_long_enough_to_be_read_while_the_colour_follows_the_number(source):
     win = show(lm.TyreRiskWindow(source))
     try:
         source.feed(real_snapshot(tyres=_tyres("locked"), view_speed_kmh=111.0))
@@ -528,8 +528,7 @@ def test_a_light_stays_on_long_enough_to_be_read_and_the_colour_does_not_wait(so
         assert {w[3] for w in wheels} == {(True, False, False)}
         assert {w[2] for w in wheels} == {_SLIDING}
 
-        # The wheels turn again: the colour says so at once (the number is
-        # smoothed, so it passes through yellow), and the light stays on.
+        # The wheels turn again. The reserve rises while the light stays on.
         for tick in range(1, tyre_risk.LIGHT_HOLD_TICKS):
             source.feed(real_snapshot(tyres=_tyres("coasting"), view_speed_kmh=111.0))
             wheels = win._build_view()
@@ -554,12 +553,116 @@ def test_what_happened_between_two_snapshots_reaches_the_panel(source):
         assert {w[2] for w in wheels} == {_SLIDING}
         assert all(w[1] <= 50 for w in wheels), "the number shows the worst of the interval"
 
-        # A small one in the next tenth of a second: orange, with its own light.
+        # A milder event lights a different lamp. Zero stays red in either case.
         mild = _tyres("coasting", spin=True, slip_frac_peak=1.0, slip_excess=1.8)
         source.feed(real_snapshot(tyres=mild, view_speed_kmh=129.0))
         wheels = win._build_view()
-        assert {w[2] for w in wheels} == {_PAST}
+        assert {w[1:3] for w in wheels} == {(0, _SLIDING)}
         assert {w[3] for w in wheels} == {(True, True, False)}, "the first light is still on"
+    finally:
+        dispose(win)
+
+
+def test_grip_colour_follows_the_rounded_number_even_without_an_event(source):
+    win = show(lm.TyreRiskWindow(source))
+    try:
+        for raw, expected, band in (
+            (100.0, 100, _GOOD),
+            (30.6, 31, _GOOD),
+            (30.4, 30, _MARGINAL),
+            (29.8, 30, _MARGINAL),
+            (15.6, 16, _MARGINAL),
+            (15.4, 15, _PAST),
+            (0.6, 1, _PAST),
+            (0.4, 0, _SLIDING),
+            (0.0, 0, _SLIDING),
+        ):
+            source.feed(real_snapshot(tyres=[]))
+            slip = 1 - raw / 100
+            rows = _tyres("coasting", slip_frac=slip, slip_frac_peak=slip)
+            source.feed(real_snapshot(tyres=rows))
+            assert {w[1:] for w in win._build_view()} == {
+                (expected, band, (False, False, False))
+            }, raw
+    finally:
+        dispose(win)
+
+
+def test_grip_lights_can_change_without_recolouring_a_percentage(source):
+    win = show(lm.TyreRiskWindow(source))
+    try:
+        source.feed(real_snapshot(tyres=_tyres("coasting", slip_frac=0.4, slip_frac_peak=0.4)))
+        for pct, band in ((30, _MARGINAL), (15, _PAST)):
+            source.feed(real_snapshot(tyres=_tyres("locked"), view_speed_kmh=111.0))
+            assert {w[1:] for w in win._build_view()} == {(pct, band, (True, False, False))}
+        for tick in range(1, tyre_risk.LIGHT_HOLD_TICKS + 1):
+            source.feed(
+                real_snapshot(tyres=_tyres("coasting", slip_frac=0.85, slip_frac_peak=0.85))
+            )
+            held = tick < tyre_risk.LIGHT_HOLD_TICKS
+            assert {w[1:] for w in win._build_view()} == {(15, _PAST, (held, False, False))}
+    finally:
+        dispose(win)
+
+
+def test_grip_paints_the_legend_colours_and_a_grey_dash_for_missing_data(source, monkeypatch):
+    from lfs_telemetry.studio import theme
+
+    scale = [
+        ("31–100 %", theme.OVERLAY_GOOD),
+        ("16–30 %", theme.OVERLAY_CAUTION),
+        ("1–15 %", theme.OVERLAY_PAST),
+        ("0 %", theme.OVERLAY_BAD),
+        (fmt.NO_VALUE, theme.OVERLAY_ABSENT),
+    ]
+    assert tyre_risk.grip_scale() == scale
+    win = show(lm.TyreRiskWindow(source))
+    drawn = {}
+    draw = win._draw_text
+
+    def observe(p, rect, flags, text, font, colour):
+        drawn[text] = colour
+        draw(p, rect, flags, text, font, colour)
+
+    monkeypatch.setattr(win, "_draw_text", observe)
+    try:
+        rows = [
+            dict(TYRE_ROWS["coasting"], corner=c, slip_frac=f, slip_frac_peak=f)
+            for c, f in (("FL", 0.69), ("FR", 0.70), ("RL", 0.85), ("RR", 1.0))
+        ]
+        source.feed(real_snapshot(tyres=rows))
+        win.render_to_image()
+        for text, (_, color) in zip(("31%", "30%", "15%", "0%"), scale[:4], strict=True):
+            assert drawn[text] == color
+        source.feed(real_snapshot(tyres=rows[:-1]))
+        win.render_to_image()
+        assert drawn[fmt.NO_VALUE] == theme.OVERLAY_ABSENT
+    finally:
+        dispose(win)
+
+
+@pytest.mark.parametrize(
+    "missing",
+    [None, {"touching": False}, {"load_n": 5}, {"slip_frac": None}, {"slip_frac": math.nan}],
+)
+def test_only_the_unloaded_or_missing_wheel_restarts_its_grip_average(source, missing):
+    win = show(lm.TyreRiskWindow(source))
+    try:
+        source.feed(real_snapshot(tyres=_tyres("coasting", slip_frac=0.2, slip_frac_peak=0.2)))
+        rows = _tyres("coasting", slip_frac=0.4, slip_frac_peak=0.4)
+        if missing is None:
+            rows = [row for row in rows if row["corner"] != "FL"]
+        else:
+            next(row for row in rows if row["corner"] == "FL").update(missing)
+        source.feed(real_snapshot(tyres=rows))
+        front_left, *others = win._build_view()
+        assert front_left[:3] == ("FL", None, _AIRBORNE)
+        assert {w[1] for w in others} == {70}
+
+        source.feed(real_snapshot(tyres=_tyres("coasting", slip_frac=0.8, slip_frac_peak=0.8)))
+        front_left, *others = win._build_view()
+        assert front_left[:3] == ("FL", 20, _MARGINAL)
+        assert {w[1] for w in others} == {45}
     finally:
         dispose(win)
 

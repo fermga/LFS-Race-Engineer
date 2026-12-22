@@ -51,15 +51,13 @@ _CENTRE = int(Qt.AlignmentFlag.AlignCenter)
 #   slip fraction, turned round): about 80 % at full throttle on a
 #   straight, 40 to 50 % in a corner taken well inside the limit, 0 % with
 #   the whole patch sliding;
-# * green while there is grip in hand, yellow near the limit (a fast lap
-#   is driven in yellow), orange past it and red far past it: with one
-#   colour for both, a driver with on-off controls saw the panel go from
-#   green to red with nothing in between;
+# * the colour follows the rounded reserve on screen. The same number
+#   always has the same colour, even when a short lock-up was detected;
 # * each event has a dedicated lamp. Glyph and position distinguish them
 #   even without colour. Multiple alerts can light at once.
 
 #: Snapshots (ten a second) a light stays on after its event, so that a
-#: lock-up of a tenth of a second can be read. The colour does not wait.
+#: lock-up of a tenth of a second can be read.
 LIGHT_HOLD_TICKS = 3
 #: Share of the width of a tyre's cell given to its three warnings.
 LIGHTS_SHARE = 0.31
@@ -94,8 +92,35 @@ def band_of(state: TyreState) -> int:
     return _BAND_GOOD
 
 
+# The map classifies the physical state with band_of. On the overlay the
+# coloured number and its legend use just the displayed percentage.
+_RESERVE_BANDS = (
+    (31, 100, _BAND_GOOD),
+    (16, 30, _BAND_MARGINAL),
+    (1, 15, _BAND_PAST),
+    (0, 0, _BAND_SLIDING),
+)
+
+
+def _reserve_band(pct: int | None) -> int:
+    if pct is not None:
+        for low, high, band in _RESERVE_BANDS:
+            if low <= pct <= high:
+                return band
+    return _BAND_AIRBORNE
+
+
+def grip_scale() -> list[tuple[str, QColor]]:
+    """Labels and colours for the editor's percentage key."""
+    labels = [
+        (f"{low}–{high} %" if low != high else f"{low} %", _BAND_COLORS[band])
+        for low, high, band in _RESERVE_BANDS
+    ]
+    return [*labels, (NO_VALUE, OVERLAY_ABSENT)]
+
+
 # Corner, grip in hand, colour band, simultaneous alerts
-_WheelView = tuple[str, int, int, tuple[bool, bool, bool]]
+_WheelView = tuple[str, int | None, int, tuple[bool, bool, bool]]
 _GripView = tuple[_WheelView, ...]
 
 _IN_THE_AIR = TyreState(False, 1.0, False, False, False)
@@ -118,12 +143,9 @@ class TyreRiskWindow(_LiveModuleWindow):
             title="LFS Live - grip",
             opacity=opacity,
         )
-        # Full grip until the first rows arrive, and then what they say at
-        # once: starting at 0 made a freshly enabled module ramp from red to
-        # green for a second.
+        # A wheel starts its own average at the first valid measurement.
         self._primed = False
-        self._grip_smoothed: dict[str, float] = dict.fromkeys(WHEEL_ORDER_CANON, 1.0)
-        self._state: dict[str, TyreState] = dict.fromkeys(WHEEL_ORDER_CANON, _IN_THE_AIR)
+        self._grip_smoothed: dict[str, float] = {}
         self._light_hold: dict[str, dict[str, int]] = {
             corner: dict.fromkeys(LIGHTS, 0) for corner in WHEEL_ORDER_CANON
         }
@@ -131,11 +153,10 @@ class TyreRiskWindow(_LiveModuleWindow):
         self._ema_alpha = 0.5
 
     def _reset_smoothing(self) -> None:
-        """Forget the grip history: the next rows start from full grip."""
+        """Forget all measurements and held lights when telemetry stops."""
         self._primed = False
+        self._grip_smoothed.clear()
         for corner in WHEEL_ORDER_CANON:
-            self._grip_smoothed[corner] = 1.0
-            self._state[corner] = _IN_THE_AIR
             self._light_hold[corner] = dict.fromkeys(LIGHTS, 0)
 
     def _ingest(self, snap: dict[str, Any]) -> None:
@@ -155,18 +176,23 @@ class TyreRiskWindow(_LiveModuleWindow):
 
             row = by_corner.get(corner)
             state = state_of(row, speed_ms) if isinstance(row, dict) else _IN_THE_AIR
-            self._state[corner] = state
             for light, on in zip(LIGHTS, (state.lock, state.spin, state.slide), strict=True):
                 if on:
                     hold[light] = LIGHT_HOLD_TICKS
 
-            grip = state.reserve
-            if not self._primed:
-                self._grip_smoothed[corner] = grip
-            else:
-                self._grip_smoothed[corner] += self._ema_alpha * (
-                    grip - self._grip_smoothed[corner]
-                )
+            # An unloaded wheel has a nominal reserve of 1 in the physics
+            # model. Feeding it to the average would inflate grip on landing.
+            fraction = row.get("slip_frac") if row is not None else None
+            if (
+                not state.on_ground
+                or isinstance(fraction, bool)
+                or not isinstance(fraction, (int, float))
+                or not 0.0 <= fraction <= 1.0
+            ):
+                self._grip_smoothed.pop(corner, None)
+                continue
+            previous = self._grip_smoothed.get(corner, state.reserve)
+            self._grip_smoothed[corner] = previous + self._ema_alpha * (state.reserve - previous)
         self._primed = True
 
     def _build_view(self) -> _GripView:
@@ -174,15 +200,11 @@ class TyreRiskWindow(_LiveModuleWindow):
             return ()
         wheels: list[_WheelView] = []
         for corner in WHEEL_ORDER_CANON:
-            grip = self._grip_smoothed.get(corner, 0.0)
+            grip = self._grip_smoothed.get(corner)
+            pct = round(grip * 100.0) if grip is not None else None
             hold = self._light_hold[corner]
             lights = (hold["lock"] > 0, hold["spin"] > 0, hold["slide"] > 0)
-            # The colour is of this tenth of a second: what the tyre does now.
-            # The lights stay on a moment longer, so that a short event can be
-            # read; a colour that stayed with them made a driver who slides
-            # often see red half as long again as the tyres were far past.
-            shown = self._state[corner]._replace(reserve=grip)
-            wheels.append((corner, round(grip * 100.0), band_of(shown), lights))
+            wheels.append((corner, pct, _reserve_band(pct), lights))
         return tuple(wheels)
 
     def _paint_content(self, p: QPainter, view: _GripView) -> None:
@@ -240,7 +262,7 @@ class TyreRiskWindow(_LiveModuleWindow):
                 self._font(11.0, QFont.Weight.Bold),
                 OVERLAY_CAPTION,
             )
-            value = f"{pct}%" if band != _BAND_AIRBORNE else NO_VALUE
+            value = f"{pct}%" if pct is not None else NO_VALUE
             self._draw_text(
                 p,
                 QRectF(x, centre - self._px(7), value_w, self._px(32)),
@@ -286,3 +308,15 @@ def paint_lamp(p: QPainter, box: QRectF, index: int, active: bool, off: QColor) 
                 QPolygonF([QPointF(sign * 4, -4), QPointF(sign * 8, 0), QPointF(sign * 4, 4)])
             )
     p.restore()
+
+
+__all__ = [
+    "LIGHTS",
+    "LIGHTS_SHARE",
+    "LIGHT_COLORS",
+    "LIGHT_HOLD_TICKS",
+    "TyreRiskWindow",
+    "band_of",
+    "grip_scale",
+    "paint_lamp",
+]
