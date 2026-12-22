@@ -41,9 +41,10 @@ in the same location. When upgrading from the old stacked panels, the
 map and elevation open on the right. The main window keeps its size and
 position, and the capture log keeps its visibility.
 
-Recordings remain in your workspace. On uninstall, the default is to
-keep the data folder too. Removing that folder also removes saved views
-and car calibrations. See [Files and backups](#16-files-and-backups).
+If the installer reports other files in the folder, choose an empty
+folder or the previous LFS Race Engineer installation. Uninstalling
+preserves your recordings, profile, saved views and car calibrations.
+See [Files and backups](#16-files-and-backups).
 
 [Back to contents](#contents)
 
@@ -60,6 +61,7 @@ enable InSim each time you start LFS.
    once and close it to create the file.
 2. In Studio, open **Tools → Configure LFS…** and select **Copy cfg.txt
    lines**. The lines use the ports in **Tools → Capture settings…**.
+   Choose different UDP ports for OutSim and OutGauge.
 3. Open the original `cfg.txt` in the LFS folder with a text editor.
    Replace the OutSim and OutGauge entries with the lines you copied.
    Keep one line per setting and leave the other entries alone.

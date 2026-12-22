@@ -5,7 +5,7 @@
 # folder, without shortcuts, and uninstalls at the end; on your own PC it
 # would still add and remove an "installed programs" entry.
 #
-#   pwsh scripts\test_installer.ps1 -Installer installer\Output\lfs-race-engineer-setup-0.6.0.exe
+#   pwsh scripts\test_installer.ps1 -Installer installer\Output\lfs-race-engineer-setup-0.7.0.exe
 #   pwsh scripts\test_installer.ps1 -Installer <new setup> -PreviousInstaller <setup of the last release>
 #
 # What it checks
@@ -41,9 +41,13 @@ $ExeName = "lfs-race-engineer.exe"
 # Settings, cache and logs of the test runs go here, not to the profile.
 $env:LFS_RACE_ENGINEER_HOME = Join-Path $WorkDir "home"
 
-function Invoke-Setup([string]$Setup, [string]$Dir, [string]$Log) {
+function Invoke-Setup([string]$Setup, [string]$Dir, [string]$Log, [switch]$ExpectRejection) {
     $arguments = @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/NOICONS", "/TASKS=", "/DIR=`"$Dir`"", "/LOG=`"$Log`"")
-    $proc = Start-Process -FilePath $Setup -ArgumentList $arguments -Wait -PassThru
+    $proc = Start-Process -FilePath $Setup -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
+    if ($ExpectRejection) {
+        if ($proc.ExitCode -ne 7) { throw "Expected a destination check failure in $Dir, exit code was $($proc.ExitCode)" }
+        return
+    }
     if ($proc.ExitCode -ne 0) {
         if (Test-Path $Log) { Get-Content $Log -Tail 40 | Write-Host }
         throw "$(Split-Path $Setup -Leaf) exited with code $($proc.ExitCode)"
@@ -62,6 +66,7 @@ function Invoke-SelfTest([string]$Dir, [string]$Label) {
     $result = Get-Content $report -Raw | ConvertFrom-Json
     if ($proc.ExitCode -ne 0 -or -not $result.ok) { throw "${Label}: self-test failed:`n$($result.error)" }
     if ($ExpectedVersion -and $result.version -ne $ExpectedVersion) { throw "${Label}: the installed program reports version '$($result.version)', expected '$ExpectedVersion'" }
+    if (-not $result.layout_upgrade) { throw "${Label}: the old layout and restart were not tested" }
     $cli = Start-Process -FilePath $exe -ArgumentList @("--cli", "capture", "--help") -WorkingDirectory $WorkDir -Wait -PassThru -WindowStyle Hidden
     if ($cli.ExitCode -ne 0) { throw "${Label}: '--cli capture --help' exited with code $($cli.ExitCode)" }
     Write-Host "${Label}: self-test OK (version $($result.version), commit $($result.commit))"
@@ -74,6 +79,9 @@ function Assert-Layout([string]$Dir, [string]$Label) {
         "_internal\lfs_telemetry\data\tracks\BL.webp",
         "_internal\lfs_telemetry\data\docs\MANUAL.en.md",
         "_internal\lfs_telemetry\data\docs\MANUAL.es.md",
+        "_internal\lfs_telemetry\data\fonts\Oxanium.ttf",
+        "_internal\lfs_telemetry\data\fonts\OFL.txt",
+        "_internal\openvr\libopenvr_api_64.dll",
         "README.txt", "README.es.txt", "LICENSE.txt", "CREDITS.txt", "THIRD_PARTY_NOTICES.txt"
     )) {
         if (-not (Test-Path (Join-Path $Dir $relative))) { throw "${Label}: '$relative' was not installed" }
@@ -90,7 +98,8 @@ function Assert-Layout([string]$Dir, [string]$Label) {
 function Invoke-Uninstall([string]$Dir, [string]$Label) {
     $uninstaller = Get-ChildItem $Dir -Filter "unins*.exe" | Select-Object -First 1
     if (-not $uninstaller) { throw "${Label}: no uninstaller in $Dir" }
-    Start-Process -FilePath $uninstaller.FullName -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART") -Wait | Out-Null
+    $proc = Start-Process -FilePath $uninstaller.FullName -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART") -Wait -PassThru -WindowStyle Hidden
+    if ($proc.ExitCode -ne 0) { throw "${Label}: uninstall failed with code $($proc.ExitCode)" }
     # The uninstaller carries on from a copy of itself: give it a moment.
     $exe = Join-Path $Dir $ExeName
     for ($i = 0; $i -lt 120 -and ((Test-Path $exe) -or (Test-Path (Join-Path $Dir "_internal"))); $i++) { Start-Sleep -Milliseconds 500 }
@@ -99,13 +108,40 @@ function Invoke-Uninstall([string]$Dir, [string]$Label) {
     Write-Host "${Label}: uninstalled"
 }
 
+# Only use new, disposable targets, even if a caller reuses -WorkDir.
+foreach ($leaf in @("unrelated", "fresh", "update")) {
+    if (Test-Path -LiteralPath (Join-Path $WorkDir $leaf)) { throw "Test target exists: $leaf" }
+}
+$other = Join-Path $WorkDir "unrelated"
+$sentinels = @("docs\notes.txt", "assets\photo.jpg", "_internal\data.csv", "tool.dll")
+foreach ($item in $sentinels) {
+    $path = Join-Path $other $item
+    New-Item -ItemType Directory -Force (Split-Path $path -Parent) | Out-Null
+    [System.IO.File]::WriteAllText($path, "keep")
+}
+Invoke-Setup $Installer $other (Join-Path $WorkDir "rejected.log") -ExpectRejection
+if (Test-Path (Join-Path $other $ExeName)) { throw "Setup wrote to the unrelated folder" }
+foreach ($item in $sentinels) {
+    if ([System.IO.File]::ReadAllText((Join-Path $other $item)) -ne "keep") {
+        throw "Setup changed an unrelated file: $item"
+    }
+}
+
 # --- 1 and 2: fresh install, run, uninstall --------------------------------
 $fresh = Join-Path $WorkDir "fresh"
 Write-Host "==> Fresh install into $fresh"
 Invoke-Setup $Installer $fresh (Join-Path $WorkDir "fresh_install.log")
 Assert-Layout $fresh "fresh install"
 Invoke-SelfTest $fresh "fresh install"
+# Reinstall over the new layout. No top-level wildcard cleanup is allowed.
+$note = Join-Path $fresh "docs\keep.txt"
+New-Item -ItemType Directory -Path (Split-Path $note -Parent) | Out-Null
+[System.IO.File]::WriteAllText($note, "keep")
+Invoke-Setup $Installer $fresh (Join-Path $WorkDir "reinstall.log")
+if ([System.IO.File]::ReadAllText($note) -ne "keep") { throw "Reinstall changed a user file" }
+Invoke-SelfTest $fresh "reinstall"
 Invoke-Uninstall $fresh "fresh install"
+if ([System.IO.File]::ReadAllText($note) -ne "keep") { throw "Uninstall changed a user file" }
 
 # --- 3: update over the previous release -----------------------------------
 if ($PreviousInstaller) {
@@ -136,6 +172,11 @@ if ($PreviousInstaller) {
     }
     Invoke-SelfTest $update "update"
     Invoke-Uninstall $update "update"
+    foreach ($relative in $kept.Keys) {
+        if ([System.IO.File]::ReadAllText((Join-Path $update $relative)) -ne $kept[$relative]) {
+            throw "uninstall: user's file '$relative' was changed"
+        }
+    }
 }
 
 Write-Host "Installer test passed."

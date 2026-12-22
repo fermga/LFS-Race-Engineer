@@ -45,9 +45,10 @@ con paneles apilados, el mapa y la altimetría aparecerán a la derecha.
 Se mantienen el tamaño y la posición de la ventana principal y la
 visibilidad del registro de captura.
 
-Las grabaciones se conservan en tu espacio de trabajo. Al desinstalar,
-la opción predeterminada conserva también la carpeta de datos. Si la
-eliminas, perderás las vistas guardadas y las calibraciones de coches.
+Si el instalador avisa de que la carpeta contiene otros archivos, elige
+una carpeta vacía o la instalación anterior de LFS Race Engineer.
+Al desinstalar se conservan las grabaciones, el perfil, las vistas
+guardadas y las calibraciones de coches.
 Consulta [Archivos y copias de seguridad](#16-archivos-y-copias-de-seguridad).
 
 [Volver al índice](#índice)
@@ -65,7 +66,7 @@ cada vez que abras LFS.
    ciérralo una vez para que cree el archivo.
 2. En Studio, abre **Herramientas → Configurar LFS…** y pulsa **Copiar
    líneas para cfg.txt**. Las líneas usan los puertos de **Herramientas →
-   Ajustes de captura…**.
+   Ajustes de captura…**. Usa puertos UDP distintos para OutSim y OutGauge.
 3. Abre el `cfg.txt` original de la carpeta de LFS con un editor de texto.
    Sustituye las entradas de OutSim y OutGauge por las líneas que has
    copiado. Deja una sola línea por ajuste y conserva el resto del archivo.

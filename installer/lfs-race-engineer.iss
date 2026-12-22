@@ -69,17 +69,23 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 
 [CustomMessages]
-english.RemoveUserData=Do you also want to delete your LFS Race Engineer settings, workbooks, car calibration and lap cache?%n%nYour captures are not touched.
-spanish.RemoveUserData=¿Quieres borrar también los ajustes, workbooks, calibración de coches y caché de vueltas de LFS Race Engineer?%n%nTus capturas no se tocan.
+english.ChooseAppFolder=This folder contains other files. Select an empty folder or the existing LFS Race Engineer installation.
+spanish.ChooseAppFolder=Esta carpeta contiene otros archivos. Elige una carpeta vacía o la instalación existente de LFS Race Engineer.
+english.CsvOpenWith=Offer LFS Race Engineer for opening .csv files
+spanish.CsvOpenWith=Ofrecer LFS Race Engineer para abrir archivos .csv
+english.Associations=File associations
+spanish.Associations=Asociaciones de archivos
+english.LaunchApp=Open LFS Race Engineer
+spanish.LaunchApp=Abrir LFS Race Engineer
 
 ; === SETUP TASKS ===
 [Tasks]
 Name: "desktopicon";        Description: "{cm:CreateDesktopIcon}";        GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-Name: "assoc_lfs_csv";      Description: "Associate .csv files (telemetry replays)";  GroupDescription: "File associations"; Flags: unchecked
+Name: "assoc_lfs_csv";      Description: "{cm:CsvOpenWith}"; GroupDescription: "{cm:Associations}"; Flags: unchecked
 
 ; === FILES ===
 [Files]
-; Main application directory (PyInstaller one-folder build, flat layout)
+; Main application directory (PyInstaller one-folder build)
 Source: "{#MyAppSourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 ; README and licence
@@ -98,35 +104,35 @@ Source: "{#MyAppSourceDir}\_internal\THIRD_PARTY_NOTICES.txt"; DestDir: "{app}";
 ; installed. Never touched: captures\ and exports\ (the user's recordings)
 ; and config\cars.json (a file the user may have edited).
 [InstallDelete]
-Type: filesandordirs; Name: "{app}\_internal"
-Type: files;          Name: "{app}\*.dll"
-Type: files;          Name: "{app}\*.pyd"
-Type: files;          Name: "{app}\base_library.zip"
-Type: files;          Name: "{app}\build_info.json"
-Type: filesandordirs; Name: "{app}\*.dist-info"
-Type: filesandordirs; Name: "{app}\PySide6"
-Type: filesandordirs; Name: "{app}\shiboken6"
-Type: filesandordirs; Name: "{app}\numpy"
-Type: filesandordirs; Name: "{app}\numpy.libs"
-Type: filesandordirs; Name: "{app}\pandas"
-Type: filesandordirs; Name: "{app}\pandas.libs"
-Type: filesandordirs; Name: "{app}\scipy"
-Type: filesandordirs; Name: "{app}\scipy.libs"
-Type: filesandordirs; Name: "{app}\pyqtgraph"
-Type: filesandordirs; Name: "{app}\openvr"
-Type: filesandordirs; Name: "{app}\tzdata"
-Type: filesandordirs; Name: "{app}\PIL"
-Type: filesandordirs; Name: "{app}\dateutil"
-Type: filesandordirs; Name: "{app}\charset_normalizer"
-Type: filesandordirs; Name: "{app}\markupsafe"
-Type: filesandordirs; Name: "{app}\setuptools"
-Type: filesandordirs; Name: "{app}\racing_lines"
-Type: filesandordirs; Name: "{app}\tracks"
-Type: filesandordirs; Name: "{app}\assets"
-Type: filesandordirs; Name: "{app}\docs"
-Type: files;          Name: "{app}\config\track_overlays.json"
-Type: files;          Name: "{app}\config\cars.example.json"
-Type: dirifempty;     Name: "{app}\config"
+Type: filesandordirs; Name: "{app}\_internal"; Check: HasBundledRuntime
+Type: files;          Name: "{app}\*.dll"; Check: HasFlatRuntime
+Type: files;          Name: "{app}\*.pyd"; Check: HasFlatRuntime
+Type: files;          Name: "{app}\base_library.zip"; Check: HasFlatRuntime
+Type: files;          Name: "{app}\build_info.json"; Check: HasFlatRuntime
+Type: filesandordirs; Name: "{app}\*.dist-info"; Check: HasFlatRuntime
+Type: filesandordirs; Name: "{app}\PySide6"; Check: HasFlatRuntime
+Type: filesandordirs; Name: "{app}\shiboken6"; Check: HasFlatRuntime
+Type: filesandordirs; Name: "{app}\numpy"; Check: HasFlatRuntime
+Type: filesandordirs; Name: "{app}\numpy.libs"; Check: HasFlatRuntime
+Type: filesandordirs; Name: "{app}\pandas"; Check: HasFlatRuntime
+Type: filesandordirs; Name: "{app}\pandas.libs"; Check: HasFlatRuntime
+Type: filesandordirs; Name: "{app}\scipy"; Check: HasFlatRuntime
+Type: filesandordirs; Name: "{app}\scipy.libs"; Check: HasFlatRuntime
+Type: filesandordirs; Name: "{app}\pyqtgraph"; Check: HasFlatRuntime
+Type: filesandordirs; Name: "{app}\openvr"; Check: HasFlatRuntime
+Type: filesandordirs; Name: "{app}\tzdata"; Check: HasFlatRuntime
+Type: filesandordirs; Name: "{app}\PIL"; Check: HasFlatRuntime
+Type: filesandordirs; Name: "{app}\dateutil"; Check: HasFlatRuntime
+Type: filesandordirs; Name: "{app}\charset_normalizer"; Check: HasFlatRuntime
+Type: filesandordirs; Name: "{app}\markupsafe"; Check: HasFlatRuntime
+Type: filesandordirs; Name: "{app}\setuptools"; Check: HasFlatRuntime
+Type: filesandordirs; Name: "{app}\racing_lines"; Check: HasFlatRuntime
+Type: filesandordirs; Name: "{app}\tracks"; Check: HasFlatRuntime
+Type: filesandordirs; Name: "{app}\assets"; Check: HasFlatRuntime
+Type: filesandordirs; Name: "{app}\docs"; Check: HasFlatRuntime
+Type: files;          Name: "{app}\config\track_overlays.json"; Check: HasFlatRuntime
+Type: files;          Name: "{app}\config\cars.example.json"; Check: HasFlatRuntime
+Type: dirifempty;     Name: "{app}\config"; Check: HasFlatRuntime
 
 ; === ICONS & SHORTCUTS ===
 [Icons]
@@ -151,7 +157,7 @@ Root: HKA; Subkey: "Software\Classes\{#MyAppShortName}.Replay\DefaultIcon"; Valu
 ; === EXECUTION ===
 [Run]
 ; Launch after install (unchecked by default; user can opt-in)
-Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName}"; Flags: nowait postinstall skipifsilent unchecked
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent unchecked
 
 ; === UNINSTALL CLEANUP ===
 [UninstallDelete]
@@ -161,18 +167,57 @@ Type: dirifempty;  Name: "{app}"
 
 ; === CODE ===
 [Code]
-// Everything the application stores about a user lives in one folder
-// (%LOCALAPPDATA%\LFS Race Engineer). Offer to remove it; the default
-// answer, and the answer of a silent uninstall, is No.
-procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
-  DataDir: String;
+  FlatInstall, BundledInstall: Boolean;
+
+function HasFlatRuntime: Boolean;
 begin
-  if CurUninstallStep = usPostUninstall then
-  begin
-    DataDir := ExpandConstant('{localappdata}\LFS Race Engineer');
-    if DirExists(DataDir) then
-      if MsgBox(ExpandConstant('{cm:RemoveUserData}'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
-        DelTree(DataDir, True, True, True);
+  Result := FlatInstall;
+end;
+
+function HasBundledRuntime: Boolean;
+begin
+  Result := BundledInstall;
+end;
+
+// A previous uninstall may have left the user's data folders in place.
+function OnlyUserFolders(const Root: String): Boolean;
+var
+  Entry: TFindRec;
+  Name: String;
+begin
+  Result := True;
+  if FindFirst(Root + '*', Entry) then
+  try
+    repeat
+      Name := Lowercase(Entry.Name);
+      if (Name <> '.') and (Name <> '..') then
+        if ((Entry.Attributes and FILE_ATTRIBUTE_DIRECTORY) = 0) or
+           ((Name <> 'captures') and (Name <> 'exports') and (Name <> 'config')) then
+        begin
+          Result := False;
+          Exit;
+        end;
+    until not FindNext(Entry);
+  finally
+    FindClose(Entry);
   end;
+end;
+
+// Check once, before InstallDelete runs. A new install never triggers
+// runtime cleanup, and a modern update never sweeps top-level libraries.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Root: String;
+  Existing: Boolean;
+begin
+  Root := AddBackslash(ExpandConstant('{app}'));
+  Existing := FileExists(Root + '{#MyAppExeName}') and
+              FileExists(Root + 'unins000.dat') and FileExists(Root + 'unins000.exe');
+  BundledInstall := Existing and FileExists(Root + '_internal\base_library.zip');
+  FlatInstall := Existing and not BundledInstall and FileExists(Root + 'base_library.zip');
+  Result := '';
+  if FileExists(Root + 'LFS.exe') or
+     (DirExists(Root) and not (BundledInstall or FlatInstall) and not OnlyUserFolders(Root)) then
+    Result := CustomMessage('ChooseAppFolder');
 end;

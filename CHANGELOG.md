@@ -5,6 +5,8 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+## [0.7.0]
+
 ### Performance
 
 - Studio now updates long selections as a group. A progress indicator
@@ -308,6 +310,18 @@ versioning; dates are UTC.
 
 ### Fixed
 
+- The export dialog keeps the selected laps and chart while you choose
+  the file name. Overwrite checks use the final file extension.
+  A saved reference is restored when indexing finishes.
+- Overlay and Observer discard readings from the previous driver and
+  session. The fuel margin uses race progress when joining mid-race.
+  Capture settings reject conflicting UDP ports before recording starts.
+- Profile migration checks that the new settings were saved before
+  clearing the old ones. An inaccessible workspace now has a visible
+  recovery path at startup.
+- Setup checks its destination before removing old runtime files.
+  Uninstalling preserves the profile and recordings. The Windows build
+  checks the installed manuals, fonts and OpenVR library.
 - Fixed a startup crash when upgrading from a layout with the map
   below the lap list. Studio keeps the window geometry and capture
   log visibility and opens the map and elevation on the right.

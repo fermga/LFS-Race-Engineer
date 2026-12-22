@@ -801,19 +801,18 @@ _internal\
 ```
 
 The installer script `installer/lfs-race-engineer.iss` supports English
-and Spanish. It asks you to close Studio before replacing files and
-removes obsolete application files from older layouts. Captures remain
-in your workspace. Uninstalling offers to delete the profile, with
-*No* as the default. Keep the profile to retain saved views and
-calibrations.
+and Spanish. It asks you to close Studio before replacing files. Choose
+an empty folder for a new installation or the existing installation for
+an update. Uninstalling preserves your recordings, profile, saved views
+and calibrations.
 
 ### Releases
 
 A pushed `vX.Y.Z` tag triggers `.github/workflows/release.yml`. The
 version must match `pyproject.toml` and have a section in `CHANGELOG.md`.
 The workflow builds on Windows, checks the package and exercises
-installation and removal, including an update when a previous installer
-is available. A successful tag run publishes the installer, its SHA-256
+installation, an update from the latest published Windows installer and removal.
+A successful tag run publishes the installer, its SHA-256
 and the matching release notes. Manual *Run workflow* builds and uploads
 a workflow artifact only. Running the local build script keeps the
 output on your computer.

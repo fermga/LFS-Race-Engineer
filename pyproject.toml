@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lfs-race-engineer"
-version = "0.6.0"
+version = "0.7.0"
 description = "Live-for-Speed real-time telemetry capture and Studio race-engineer overlay."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "CREDITS.md", "src/lfs_telemetry/data/fonts/OFL.txt"]
 authors = [{ name = "F. Martinez Gamo" }]
 keywords = ["live-for-speed", "lfs", "telemetry", "sim-racing", "insim", "outsim", "outgauge"]
 classifiers = [

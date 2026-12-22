@@ -844,19 +844,18 @@ _internal\
 ```
 
 El script `installer/lfs-race-engineer.iss` admite español e inglés.
-Solicita cerrar Studio antes de sustituir archivos y retira los archivos
-de la aplicación que han quedado obsoletos. Las capturas permanecen en
-la carpeta de trabajo. Al desinstalar se ofrece borrar el perfil con
-*No* como respuesta predeterminada. Conserva el perfil para mantener
-las vistas guardadas y las calibraciones.
+Solicita cerrar Studio antes de sustituir archivos. Elige una carpeta
+vacía para una instalación nueva o la instalación existente para actualizar.
+Al desinstalar se conservan las capturas, el perfil, las vistas guardadas
+y las calibraciones.
 
 ### Publicación de versiones
 
 Subir una etiqueta `vX.Y.Z` activa `.github/workflows/release.yml`.
 La versión debe coincidir con la de `pyproject.toml` y tener una sección
 en `CHANGELOG.md`. El flujo compila en Windows, verifica el paquete
-y prueba la instalación y desinstalación. Si hay un instalador anterior
-disponible, también prueba la actualización. Si pasa las comprobaciones,
+y prueba la instalación, la actualización desde el último instalador publicado
+y la desinstalación. Si pasa las comprobaciones,
 la ejecución por etiqueta publica el instalador, su SHA-256 y las notas
 correspondientes. La ejecución manual mediante *Run workflow* genera y
 sube un artefacto del flujo. El script de compilación local guarda los

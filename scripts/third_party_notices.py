@@ -97,6 +97,7 @@ def licence_texts(dist: metadata.Distribution) -> list[tuple[str, str]]:
 
 
 def build() -> str:
+    python_licence = Path(sys.base_prefix) / "LICENSE.txt"
     parts: list[str] = [
         "THIRD-PARTY NOTICES",
         "",
@@ -117,6 +118,10 @@ def build() -> str:
         f"Python {sys.version.split()[0]}",
         "Licence: Python Software Foundation License Version 2",
         "https://docs.python.org/3/license.html",
+        "",
+        "--- Python LICENSE.txt ---",
+        "",
+        python_licence.read_text(encoding="utf-8-sig").rstrip(),
         "",
     ]
     missing: list[str] = []
@@ -139,7 +144,10 @@ def build() -> str:
             parts += [QT_NOTE]
         if name.lower() == "pyinstaller":
             parts += [PYINSTALLER_NOTE]
-        for filename, text in licence_texts(dist):
+        texts = licence_texts(dist)
+        if not any(text for _, text in texts):
+            raise SystemExit(f"third_party_notices: no licence text found for {name}")
+        for filename, text in texts:
             parts += [f"--- {filename} ---", "", text, ""]
     if missing:
         raise SystemExit(

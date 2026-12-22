@@ -72,7 +72,7 @@ jobs:
 
       # Install it as a user would, on this clean machine: fresh install,
       # run the installed program, uninstall; then the same as an update
-      # over the latest published release. Nothing is published unless the
+      # over the latest release with a Windows installer. Nothing is published unless the
       # setup program really installs a working application.
       - name: Download the latest published installer
         id: previous
@@ -81,9 +81,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           New-Item -ItemType Directory -Force previous | Out-Null
-          gh release download --repo $env:GITHUB_REPOSITORY --pattern "*setup*.exe" --dir previous
-          if ($LASTEXITCODE -ne 0) { Write-Host "No published installer to update from."; exit 0 }
-          $setup = Get-ChildItem previous -Filter *.exe | Select-Object -First 1
+          # Some releases have no assets. Never treat a download error
+          # as a successful upgrade test.
+          $json = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100"
+          if ($LASTEXITCODE -ne 0) { throw "Cannot list previous releases" }
+          $releases = $json | ConvertFrom-Json | Sort-Object published_at -Descending
+          $asset = $null
+          foreach ($item in $releases) {
+            if ($item.draft -or $item.prerelease -or $item.tag_name -notmatch '^v(\d+\.\d+\.\d+)$') { continue }
+            $name = "lfs-race-engineer-setup-$($Matches[1]).exe"
+            $asset = $item.assets | Where-Object name -eq $name | Select-Object -First 1
+            if ($asset) { break }
+          }
+          if (-not $asset) { throw "No published Windows installer available for the upgrade test" }
+          Write-Host "Testing upgrade from $($item.tag_name)"
+          gh release download $item.tag_name --repo $env:GITHUB_REPOSITORY --pattern $name --dir previous
+          if ($LASTEXITCODE -ne 0) { throw "Could not download $name" }
+          $setup = Get-Item -LiteralPath (Join-Path previous $name)
+          $hash = (Get-FileHash -LiteralPath $setup.FullName -Algorithm SHA256).Hash
+          if ("sha256:$hash" -ne $asset.digest) { throw "Previous installer checksum mismatch" }
           "path=$($setup.FullName)" >> $env:GITHUB_OUTPUT
 
       - name: Install, run, update and uninstall
@@ -91,11 +107,8 @@ jobs:
         run: |
           $setup = "installer\Output\lfs-race-engineer-setup-${{ steps.version.outputs.version }}.exe"
           $previous = "${{ steps.previous.outputs.path }}"
-          if ($previous) {
-            .\scripts\test_installer.ps1 -Installer $setup -PreviousInstaller $previous -ExpectedVersion "${{ steps.version.outputs.version }}"
-          } else {
-            .\scripts\test_installer.ps1 -Installer $setup -ExpectedVersion "${{ steps.version.outputs.version }}"
-          }
+          if (-not $previous) { throw "Missing upgrade test input" }
+          .\scripts\test_installer.ps1 -Installer $setup -PreviousInstaller $previous -ExpectedVersion "${{ steps.version.outputs.version }}"
 
       - name: Self-test report
         if: always()

@@ -62,7 +62,15 @@ if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "Version '$Version' is not MAJ
 # --- Source commit ---------------------------------------------------------
 $Commit = (& git rev-parse HEAD 2>$null)
 if ($LASTEXITCODE -ne 0 -or -not $Commit) { $Commit = ""; $Dirty = $false }
-else { $Dirty = [bool](& git status --porcelain --untracked-files=no) }
+else {
+    $Dirty = [bool](& git status --porcelain)
+    # The spec collects these trees recursively, including ignored files.
+    # Reject unrelated code or data before it can enter the installer.
+    $unexpected = @(& git ls-files --others -- src/lfs_telemetry |
+        Where-Object { $_ -notmatch '/__pycache__/' -and ($_ -like '*.py' -or $_ -like 'src/lfs_telemetry/data/*') })
+    if ($LASTEXITCODE -ne 0) { throw "Could not inventory package files" }
+    if ($unexpected.Count) { throw "Untracked package files: $($unexpected -join ', ')" }
+}
 $BuiltUtc = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
 Write-Host "LFS Race Engineer $Version  commit=$Commit  dirty=$Dirty"
 
@@ -114,6 +122,15 @@ Invoke-Checked "PyInstaller" { & $Python -m PyInstaller (Join-Path $Root "lfs-ra
 $DistDir = Join-Path $Root "dist\lfs-race-engineer"
 $Exe = Join-Path $DistDir "lfs-race-engineer.exe"
 if (-not (Test-Path $Exe)) { throw "Build produced no $Exe" }
+foreach ($relative in @(
+    "THIRD_PARTY_NOTICES.txt",
+    "lfs_telemetry\data\docs\MANUAL.en.md", "lfs_telemetry\data\docs\MANUAL.es.md",
+    "lfs_telemetry\data\fonts\Oxanium.ttf", "lfs_telemetry\data\fonts\OFL.txt",
+    "openvr\libopenvr_api_64.dll"
+)) {
+    $file = Get-Item -LiteralPath (Join-Path $DistDir "_internal\$relative")
+    if ($file.Length -eq 0) { throw "Empty package asset: $relative" }
+}
 $sizeMb = [math]::Round(((Get-ChildItem $DistDir -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), 1)
 Write-Host "Built $Exe ($sizeMb MB in $DistDir)"
 
