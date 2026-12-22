@@ -186,15 +186,27 @@ def _write(
     path = destination(graph, title, "PNG" if image is not None else "CSV")
     if path is None:
         return
+    snapshot = image if image is not None else write_rows
+    write_export(graph, title, path, snapshot, signals)
+
+
+def write_export(
+    graph: QWidget,
+    title: str,
+    path: Path,
+    snapshot: QImage | Callable[[Path], int],
+    signals: SignalBus | None,
+) -> None:
+    """Save an image or the rows captured before the dialog opened."""
     try:
-        if image is not None:
-            if not export.save_png(image, path):
-                QMessageBox.warning(
-                    graph, tr("Export"), tr("Could not write {path}.").format(path=path)
-                )
-                return
-        else:
-            write_rows(path)
+        written = (
+            export.save_png(snapshot, path) if isinstance(snapshot, QImage) else snapshot(path)
+        )
+        if not written:
+            QMessageBox.warning(
+                graph, tr("Export"), tr("Could not write {path}.").format(path=path)
+            )
+            return
     except OSError as exc:
         QMessageBox.warning(
             graph, tr("Export"), tr("Could not write {path}.").format(path=path) + f"\n{exc}"
@@ -209,14 +221,20 @@ def _write(
 
 
 def destination(graph: QWidget, title: str, extension: str) -> Path | None:
-    """Let Qt add the default suffix before it asks about overwriting a file."""
     folder = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)
     stem = Path(workbook_filename(title)).stem
-    pattern = tr("PNG image (*.png)") if extension == "PNG" else tr("CSV file (*.csv)")
-    dialog = QFileDialog(graph, _label(extension), folder, pattern)
+    suggested = Path(folder) / f"{stem}.{extension.lower()}"
+    return choose_export_file(graph, _label(extension), suggested)
+
+
+def choose_export_file(graph: QWidget, caption: str, suggested: Path) -> Path | None:
+    """Let Qt add the default suffix before it asks about overwriting a file."""
+    extension = suggested.suffix[1:].lower()
+    pattern = tr("PNG image (*.png)") if extension == "png" else tr("CSV file (*.csv)")
+    dialog = QFileDialog(graph, caption, str(suggested.parent), pattern)
     dialog.setAcceptMode(QFileDialog.AcceptMode.AcceptSave)
-    dialog.setDefaultSuffix(extension.lower())
-    dialog.selectFile(f"{stem}.{extension.lower()}")
+    dialog.setDefaultSuffix(extension)
+    dialog.selectFile(suggested.name)
     try:
         return Path(dialog.selectedFiles()[0]) if dialog.exec() else None
     finally:

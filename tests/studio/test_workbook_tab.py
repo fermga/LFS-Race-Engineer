@@ -1058,17 +1058,23 @@ def _user_zoom(chart, lo: float, hi: float) -> None:
     view.sigRangeChangedManually.emit([True, False])
 
 
-def _answer_file_dialog(monkeypatch, path) -> list[str]:
+def _answer_file_dialog(monkeypatch, path, *, during_dialog=None) -> list[str]:
     """Make the save dialog return ``path``; collect the suggested files."""
     from PySide6.QtWidgets import QFileDialog
 
     suggested: list[str] = []
 
-    def choose(_parent, _title, start, _filter):
-        suggested.append(start)
-        return (str(path) if path else "", "")
+    def choose(dialog):
+        suggested.append(Path(dialog.selectedFiles()[0]).name)
+        if during_dialog is not None:
+            during_dialog()
+        if path is None:
+            return QFileDialog.DialogCode.Rejected
+        dialog.setOption(QFileDialog.Option.DontUseNativeDialog, True)
+        dialog.selectFile(str(path))
+        return QFileDialog.DialogCode.Accepted
 
-    monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(choose))
+    monkeypatch.setattr(QFileDialog, "exec", choose)
     return suggested
 
 
@@ -1292,6 +1298,72 @@ def test_the_export_buttons_ask_for_a_file_and_complete_its_name(shown_tab, tmp_
     tab._export_png_btn.click()
     tab._export_csv_btn.click()
     assert sorted(p.name for p in tmp_path.iterdir()) == ["picture.png", "table.CSV"]
+
+
+@pytest.mark.parametrize("kind", ["samples", "compact", "compact_tab", "chart_png", "tab_png"])
+def test_export_keeps_the_view_from_before_the_dialog(shown_tab, tmp_path, monkeypatch, kind):
+    from PySide6.QtGui import QImage
+
+    tab, bus, loader, _laps = shown_tab
+    target = tmp_path / ("before.png" if kind.endswith("png") else "before.csv")
+    messages = []
+    bus.status_message.connect(lambda text, _ms: messages.append(text))
+
+    def change_selection():
+        if kind == "samples":
+            bus.laps_selected.emit([])
+        else:
+            deliver_laps(bus, loader, [make_lap("replacement.csv", n=120)])
+
+    _answer_file_dialog(monkeypatch, target, during_dialog=change_selection)
+    if kind == "samples":
+        tab._action_export_csv()
+    elif kind.startswith("compact"):
+        tab._action_export_compact(whole_worksheet=kind == "compact_tab")
+    elif kind == "chart_png":
+        tab._action_export_png()
+    else:
+        tab._action_export_worksheet_png()
+
+    assert target.is_file() and str(target) in messages[-1]
+    if target.suffix == ".csv":
+        heading, frame = _read_export(target)
+        assert frame[tr("lap")].unique().tolist() == ["a", "b"]
+        description = "\n".join(heading)
+    else:
+        description = QImage(str(target)).text("Description")
+    assert f"a · {tr('reference lap')}" in description and "b · " in description
+    assert "replacement" not in description
+
+
+def test_export_only_writes_the_path_confirmed_in_the_dialog(shown_tab, tmp_path, monkeypatch):
+    tab, _bus, _loader, _laps = shown_tab
+    existing = tmp_path / "session.12.csv"
+    existing.write_text("original", encoding="utf-8")
+    chosen = tmp_path / "session.12"
+    _answer_file_dialog(monkeypatch, chosen)
+    tab._action_export_csv()
+    assert existing.read_text(encoding="utf-8") == "original"
+    assert len(_read_export(chosen)[1]) == 1200
+
+
+def test_export_never_reports_success_if_the_writer_returns_zero(shown_tab, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+
+    from lfs_telemetry.studio import export
+
+    tab, bus, _loader, _laps = shown_tab
+    target = tmp_path / "empty.csv"
+    messages, warnings = [], []
+    bus.status_message.connect(lambda text, _ms: messages.append(text))
+    monkeypatch.setattr(
+        QMessageBox, "warning", staticmethod(lambda _p, _t, msg: warnings.append(msg))
+    )
+    monkeypatch.setattr(export, "write_csv", lambda *_args, **_kw: 0)
+    _answer_file_dialog(monkeypatch, target)
+    tab._action_export_csv()
+    assert not target.exists() and not messages
+    assert warnings == [tr("Could not write {path}.").format(path=target)]
 
 
 def test_export_csv_with_nothing_to_export_says_so(studio_tab, tmp_path, monkeypatch):

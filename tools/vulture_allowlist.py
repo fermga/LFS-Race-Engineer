@@ -522,6 +522,12 @@ _._overlay_item  # property. inspection hook. Read by: tests (test_track_docks_r
 _.picture_cache_bytes  # method. inspection hook. Read by: tests (test_track_docks_rebuilds.py)
 
 # studio/widgets/workbook_tab.py
+# Direct, dialog-free exports for callers that already have a path.
+# Covered in test_workbook_tab.py. Interactive actions snapshot before prompting.
+_.export_active_card_png
+_.export_worksheet_png
+_.export_active_card_csv
+_.export_compact_csv
 _.set_at_cursor  # method. inspection hook. Read by: tests (test_bar_panel.py)
 _.is_active  # method. inspection hook. Read by: tests (test_channels_dock.py, test_workbook_tab.py)
 _.xy_panel  # method. inspection hook. Read by: tests (test_workbook_tab.py, test_xy_panel.py)

@@ -376,6 +376,9 @@ class CapturesDock(QWidget):
         self._signals.captures_refreshed.emit()
         if moved:
             self.flush_selection()
+        elif self._announced and self._announced == self._ordered:
+            # The pinned file may have appeared or gone away since the last scan.
+            self._signals.set_reference_lap(self._reference_in_force(self._announced))
         if not self._columns_sized and self._model.rowCount():
             # Once: after that the widths are the user's.
             self._view.resizeColumnsToContents()
@@ -510,6 +513,10 @@ class CapturesDock(QWidget):
             self._model.remove(path)  # it was not a capture after all
         else:
             self._model.upsert(info)
+            # A restored selection can precede the car and track of its first
+            # row. Only comparisons need updating when its reference resolves.
+            if self._announced and self._announced[0] == path:
+                self._signals.set_reference_lap(self._reference_in_force(self._announced))
         self._update_summary()
 
     def _on_index_finished(self, run_id: int) -> None:

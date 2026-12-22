@@ -19,6 +19,7 @@ from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.widgets import CapturesDock
 from lfs_telemetry.studio.widgets.captures_dock import SETTINGS_REFERENCE_LAPS
 from lfs_telemetry.studio.workspace_state import WorkspaceState
+from tests.lap_builders import flying_lap, write_capture
 from tests.studio._workbook_fixtures import FakeLoader, dispose
 from tests.studio.test_captures_dock import _meta_capture
 
@@ -173,6 +174,33 @@ def test_the_reference_is_remembered_and_a_file_that_is_gone_is_not_used(panel, 
     laps["best"].unlink()
     dock.select_paths([laps["a"]])
     assert heard[-1] == [laps["a"]] and bus.reference_lap() is None
+
+
+def test_reference_resolves_when_the_first_selected_capture_finishes_indexing(panel, tmp_path):
+    dock, bus, heard, laps = panel
+    dock.set_reference(laps["best"])
+    old = write_capture(tmp_path / "old_lap02.csv", flying_lap(track="BL1", length_m=3296.5))
+    dock.refresh()
+    selections = []
+    bus.laps_selected.connect(selections.append)
+    dock.select_paths([old, laps["a"]])
+    assert bus.reference_lap() is None
+    assert dock.wait_until_indexed()
+    assert bus.reference_lap() == laps["best"]
+    assert heard == [[old, laps["a"]], [laps["best"], old, laps["a"]]]
+    assert selections == [[old, laps["a"]]], "a reference change does not reload the stint"
+
+
+def test_refresh_drops_a_missing_reference_even_if_selection_is_unchanged(panel):
+    dock, bus, heard, laps = panel
+    dock.set_reference(laps["best"])
+    dock.select_paths([laps["a"]])
+    dock.refresh()
+    assert heard == [[laps["best"], laps["a"]]]
+    laps["best"].unlink()
+    dock.refresh()
+    assert bus.reference_lap() is None
+    assert heard == [[laps["best"], laps["a"]], [laps["a"]]]
 
 
 def test_the_tooltip_of_the_row_says_it_is_the_reference(panel):

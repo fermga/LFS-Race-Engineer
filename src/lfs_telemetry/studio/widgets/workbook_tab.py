@@ -64,14 +64,13 @@ import numpy as np
 import pandas as pd
 import pyqtgraph as pg
 from PySide6.QtCore import QPoint, QSettings, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QAction
+from PySide6.QtGui import QAction, QImage
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
-    QFileDialog,
     QFormLayout,
     QFrame,
     QHBoxLayout,
@@ -125,12 +124,14 @@ from ..workbooks import (
     workbook_filename,
 )
 from ._channel_readout import ChannelReadout
-from ._chart_export import style_export_button
+from ._chart_export import choose_export_file, style_export_button, write_export
 from ._info_button import InfoButton
 from .capture_bar import ElidedLabel
 from .channels_dock import ChannelsDock, channel_search_key
 
 LOG = logging.getLogger(__name__)
+
+_CsvWriter = Callable[[str | Path], int]
 
 
 # QSettings keys --------------------------------------------------------
@@ -2380,6 +2381,9 @@ class WorkbookTab(QWidget):
         card = self._active_card
         if card is None:
             return False
+        return export.save_png(self._card_image(card), path)
+
+    def _card_image(self, card: _ComponentCard) -> QImage:
         laps = export.lap_lines(self._export_laps())
         lines = [
             export.context_line(laps),
@@ -2388,26 +2392,28 @@ class WorkbookTab(QWidget):
         ]
         # The title is the heading of the picture: not repeated over the plots.
         part = replace(card.export_part(), caption="")
-        image = export.compose_image(card.component.title, lines, laps, [part])
-        return export.save_png(image, path)
+        return export.compose_image(card.component.title, lines, laps, [part])
 
     def export_worksheet_png(self, path: str | Path) -> bool:
         """Write a picture of the worksheet on screen: the delta and every card."""
         page = self._current_page()
         if page is None or not page.cards:
             return False
+        return export.save_png(self._worksheet_image(page), path)
+
+    def _worksheet_image(self, page: _WorksheetPage) -> QImage:
         # A hidden chart defers updates. Show all the plots for this synchronous
         # render so the exported image always represents the current laps.
         solo = self._solo_btn.isChecked()
         if solo:
             self._solo_btn.setChecked(False)
         try:
-            return self._render_worksheet(page, path)
+            return self._render_worksheet(page)
         finally:
             if solo:
                 self._solo_btn.setChecked(True)
 
-    def _render_worksheet(self, page: _WorksheetPage, path: str | Path) -> bool:
+    def _render_worksheet(self, page: _WorksheetPage) -> QImage:
         laps = export.lap_lines(self._export_laps())
         parts: list[export.Part] = []
         if self._delta_strip.isVisible():
@@ -2425,8 +2431,7 @@ class WorkbookTab(QWidget):
             self._axis_line(None),
             *self._reading_lines(page.cards, len(laps)),
         ]
-        image = export.compose_image(title, lines, laps, parts)
-        return export.save_png(image, path)
+        return export.compose_image(title, lines, laps, parts)
 
     def export_active_card_csv(self, path: str | Path) -> int:
         """Write the data the active card shows to ``path`` as a described CSV.
@@ -2436,12 +2441,17 @@ class WorkbookTab(QWidget):
         number of rows written; ``0`` means there was nothing to export
         and no file was created.
         """
+        write = self._card_csv()
+        return write(path) if write is not None else 0
+
+    def _card_csv(self) -> _CsvWriter | None:
+        """Capture the plotted samples and their heading together."""
         card = self._active_card
         if card is None:
-            return 0
+            return None
         stored = card.export_frame()
         if stored.empty:
-            return 0
+            return None
         keys = {
             "lap": export.lap_column(),
             "distance_m": export.x_column("distance"),
@@ -2456,7 +2466,7 @@ class WorkbookTab(QWidget):
             axis=self._axis_line(card),
             columns=columns,
         )
-        return export.write_csv(path, table, lines)
+        return partial(export.write_csv, table=table, lines=lines)
 
     def export_compact_csv(self, path: str | Path, *, whole_worksheet: bool) -> int:
         """Write the graphs' channels one row every few metres, with time and delta.
@@ -2465,17 +2475,21 @@ class WorkbookTab(QWidget):
         Returns the rows written; ``0`` when there is nothing to write
         (no laps, no graph channels, or laps without position).
         """
+        write = self._compact_csv(whole_worksheet=whole_worksheet)
+        return write(path) if write is not None else 0
+
+    def _compact_csv(self, *, whole_worksheet: bool) -> _CsvWriter | None:
         page = self._current_page()
         cards = list(page.cards) if (whole_worksheet and page is not None) else [self._active_card]
         graphs = [card for card in cards if card is not None and card.chart() is not None]
         channels = list(dict.fromkeys(ch for card in graphs for ch in card.component.channels))
         laps = self._export_laps()
         if not graphs or not channels or not laps:
-            return 0
+            return None
         window = graphs[0].export_window()
         table, columns = export.compact_table(laps, channels, _COMPACT_STEP_M, window)
         if table.empty:
-            return 0
+            return None
         if whole_worksheet and page is not None:
             title = f"{self._workbook.name} · {page.worksheet.title}"
         else:
@@ -2497,63 +2511,48 @@ class WorkbookTab(QWidget):
                 )
             ],
         )
-        return export.write_csv(path, table, lines)
+        return partial(export.write_csv, table=table, lines=lines)
 
-    def _export_path(self, card: _ComponentCard, suffix: str) -> str:
-        """Suggested file for an export: next to the first lap, named after the card."""
-        stem = Path(workbook_filename(card.component.title)).stem
+    def _save_export(
+        self,
+        title: str,
+        caption: str,
+        snapshot: QImage | _CsvWriter | None,
+        *,
+        compact: bool = False,
+    ) -> None:
+        """Only the destination is missing when the file dialog starts processing events."""
+        if snapshot is None:
+            QMessageBox.information(
+                self,
+                tr("Export"),
+                tr("Load a lap and select channels before exporting."),
+            )
+            return
+        stem = Path(workbook_filename(title or "export")).stem
+        if compact:
+            stem += f"_{_COMPACT_STEP_M:g}m"
+        suffix = ".png" if isinstance(snapshot, QImage) else ".csv"
         folder = self._selection.paths[0].parent if self._selection.paths else Path()
-        return str(folder / f"{stem}{suffix}")
+        path = choose_export_file(self, caption, folder / f"{stem}{suffix}")
+        if path is not None:
+            write_export(self, title, path, snapshot, self._signals)
 
     def _action_export_png(self) -> None:
         card = self._active_card
         if card is None:
             QMessageBox.information(self, tr("Export"), tr("Select a chart to export first."))
             return
-        chosen, _filter = QFileDialog.getSaveFileName(
-            self,
-            tr("Export chart as PNG"),
-            self._export_path(card, ".png"),
-            tr("PNG image (*.png)"),
-        )
-        if not chosen:
-            return
-        path = Path(chosen)
-        if path.suffix.lower() != ".png":
-            path = path.with_name(path.name + ".png")
-        if self.export_active_card_png(path):
-            self._signals.status_message.emit(
-                tr("Exported ‘{title}’ to {path}.").format(title=card.component.title, path=path),
-                5000,
-            )
-        else:
-            QMessageBox.warning(self, tr("Export"), tr("Could not write {path}.").format(path=path))
+        self._save_export(card.component.title, tr("Export chart as PNG"), self._card_image(card))
 
     def _action_export_worksheet_png(self) -> None:
         page = self._current_page()
         if page is None or not page.cards:
             QMessageBox.information(self, tr("Export"), tr("This tab has nothing to export yet."))
             return
-        stem = Path(workbook_filename(page.worksheet.title)).stem
-        folder = self._selection.paths[0].parent if self._selection.paths else Path()
-        chosen, _filter = QFileDialog.getSaveFileName(
-            self,
-            tr("Export tab as PNG"),
-            str(folder / f"{stem}.png"),
-            tr("PNG image (*.png)"),
+        self._save_export(
+            page.worksheet.title, tr("Export tab as PNG"), self._worksheet_image(page)
         )
-        if not chosen:
-            return
-        path = Path(chosen)
-        if path.suffix.lower() != ".png":
-            path = path.with_name(path.name + ".png")
-        if self.export_worksheet_png(path):
-            self._signals.status_message.emit(
-                tr("Exported ‘{title}’ to {path}.").format(title=page.worksheet.title, path=path),
-                5000,
-            )
-        else:
-            QMessageBox.warning(self, tr("Export"), tr("Could not write {path}.").format(path=path))
 
     def _action_export_compact(self, *, whole_worksheet: bool) -> None:
         page = self._current_page()
@@ -2569,36 +2568,11 @@ class WorkbookTab(QWidget):
             title = page.worksheet.title if page is not None else ""
         else:
             title = card.component.title if card is not None else ""
-        stem = Path(workbook_filename(title or "export")).stem
-        folder = self._selection.paths[0].parent if self._selection.paths else Path()
-        probe = folder / f"{stem}_{_COMPACT_STEP_M:g}m.csv"
-        chosen, _filter = QFileDialog.getSaveFileName(
-            self,
+        self._save_export(
+            title,
             tr("Export a table by distance as CSV"),
-            str(probe),
-            tr("CSV file (*.csv)"),
-        )
-        if not chosen:
-            return
-        path = Path(chosen)
-        if path.suffix.lower() != ".csv":
-            path = path.with_name(path.name + ".csv")
-        try:
-            rows = self.export_compact_csv(path, whole_worksheet=whole_worksheet)
-        except OSError as exc:
-            QMessageBox.warning(
-                self, tr("Export"), tr("Could not write {path}.").format(path=path) + f"\n{exc}"
-            )
-            return
-        if rows == 0:
-            QMessageBox.information(
-                self,
-                tr("Export"),
-                tr("Load a lap and select channels before exporting."),
-            )
-            return
-        self._signals.status_message.emit(
-            tr("Exported ‘{title}’ to {path}.").format(title=title, path=path), 5000
+            self._compact_csv(whole_worksheet=whole_worksheet),
+            compact=True,
         )
 
     def _action_export_csv(self) -> None:
@@ -2606,35 +2580,7 @@ class WorkbookTab(QWidget):
         if card is None:
             QMessageBox.information(self, tr("Export"), tr("Select a chart to export first."))
             return
-        if card.export_frame().empty:
-            QMessageBox.information(
-                self,
-                tr("Export"),
-                tr("Load a lap and select channels before exporting."),
-            )
-            return
-        chosen, _filter = QFileDialog.getSaveFileName(
-            self,
-            tr("Export chart data as CSV"),
-            self._export_path(card, ".csv"),
-            tr("CSV file (*.csv)"),
-        )
-        if not chosen:
-            return
-        path = Path(chosen)
-        if path.suffix.lower() != ".csv":
-            path = path.with_name(path.name + ".csv")
-        try:
-            self.export_active_card_csv(path)
-        except OSError as exc:
-            QMessageBox.warning(
-                self, tr("Export"), tr("Could not write {path}.").format(path=path) + f"\n{exc}"
-            )
-            return
-        self._signals.status_message.emit(
-            tr("Exported ‘{title}’ to {path}.").format(title=card.component.title, path=path),
-            5000,
-        )
+        self._save_export(card.component.title, tr("Export chart data as CSV"), self._card_csv())
 
     def _add_worksheet(self) -> None:
         name, ok = QInputDialog.getText(
