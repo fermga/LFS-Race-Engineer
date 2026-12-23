@@ -23,18 +23,19 @@ runs on Linux (Qt off-screen).
 
 ```powershell
 .\.venv\Scripts\python -m ruff check .
-.\.venv\Scripts\python -m ruff format .
+.\.venv\Scripts\python -m ruff format --check .
 .\.venv\Scripts\python -m mypy src
-.\.venv\Scripts\python -m pytest -q
+.\.venv\Scripts\python -m vulture src/lfs_telemetry tools/vulture_allowlist.py --min-confidence 60
+.\.venv\Scripts\python -m pytest -q --cov --cov-report=term
 ```
 
-CI runs the same four commands, plus a coverage floor
-(`[tool.coverage.report] fail_under` in `pyproject.toml`).
+These checks match the lint and test jobs in CI. The coverage floor
+is set in `[tool.coverage.report]` in `pyproject.toml`.
 
-- **Tests are hermetic.** They never read or write your registry, your
-  lap cache or your settings; the run fails if they do. Do not build a
-  `QSettings` yourself: use `lfs_telemetry.lfs_paths.settings()`, and
-  `lfs_telemetry.user_dirs` for folders.
+- **Tests use isolated profiles.** A guard compares the application's
+  Windows registry keys and user folders before and after the suite
+  and fails the run if they change. Use `lfs_telemetry.lfs_paths.settings()`
+  for settings and `lfs_telemetry.user_dirs` for folders.
 - **Keep the game folder separate.** The application receives telemetry
   over the network. It must never read or write the game installation.
   For file imports, use copies outside that folder. *Tools → Configure

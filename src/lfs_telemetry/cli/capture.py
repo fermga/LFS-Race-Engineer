@@ -367,7 +367,6 @@ async def _capture(args: argparse.Namespace, loop: asyncio.AbstractEventLoop) ->
     stop_file = getattr(args, "stop_file", None)
     if stop_file is not None:
         stop_watcher = asyncio.create_task(_watch_stop_file(stop_file, _state.CAPTURE_TASK, status))
-    failed = False
     try:
         if args.insim_host:
             status.say(
@@ -395,7 +394,6 @@ async def _capture(args: argparse.Namespace, loop: asyncio.AbstractEventLoop) ->
         # A port that is taken, a network error...: say so and go on to
         # write what was captured. Four laps must not be lost because the
         # fifth was interrupted. The exit code tells that it went wrong.
-        failed = True
         status.say(f"aborted: {type(exc).__name__}: {exc}", "aborted", error=type(exc).__name__)
     except BaseException:
         # The interpreter is going down (SystemExit, a closed coroutine):
@@ -409,7 +407,7 @@ async def _capture(args: argparse.Namespace, loop: asyncio.AbstractEventLoop) ->
         await _end_task(housekeeper)
 
     await _finish(session)
-    return _report_end(session, status, _exit_code(session, status, failed=failed))
+    return _report_end(session, status, _exit_code(session, status))
 
 
 def _say_time_is_up(session: CaptureSession, status: StatusReporter) -> None:
@@ -417,9 +415,9 @@ def _say_time_is_up(session: CaptureSession, status: StatusReporter) -> None:
     status.say(f"time limit of {seconds:g} s reached", "time_limit", seconds=seconds)
 
 
-def _exit_code(session: CaptureSession, status: StatusReporter, *, failed: bool) -> int:
+def _exit_code(session: CaptureSession, status: StatusReporter) -> int:
     """The exit code of a capture that has closed its files."""
-    if failed:
+    if status.failed:
         return EXIT_FAILED
     if session.reached_time_limit and session.samples_seen == 0:
         # Asked to capture for so long, and there is nothing: whoever

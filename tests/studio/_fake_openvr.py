@@ -32,6 +32,8 @@ class FakeOverlay:
         self.hidden: list[int] = []
         self.fail_upload: Exception | None = None
         self.fail_transform: Exception | None = None
+        self.fail_hide: Exception | None = None
+        self.fail_destroy: Exception | None = None
         self._next_handle = 100
 
     def createOverlay(self, key: str, name: str) -> int:
@@ -60,9 +62,13 @@ class FakeOverlay:
         self.shown.append(handle)
 
     def hideOverlay(self, handle: int) -> None:
+        if self.fail_hide is not None:
+            raise self.fail_hide
         self.hidden.append(handle)
 
     def destroyOverlay(self, handle: int) -> None:
+        if self.fail_destroy is not None:
+            raise self.fail_destroy
         self.created.pop(handle, None)
         self.destroyed.append(handle)
 

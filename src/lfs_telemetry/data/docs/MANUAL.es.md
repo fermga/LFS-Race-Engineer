@@ -833,7 +833,8 @@ La aplicación también genera [registros de diagnóstico](#16-archivos-y-copias
 ### 9.5. Archivos y recuperación
 
 Cada grabación crea una subcarpeta en el espacio de trabajo con el
-nombre base, la fecha y la hora. Contiene dos tipos de CSV.
+nombre base, la fecha y la hora. Si el nombre ya existe, Studio añade un
+número como `_2` para conservar ambas grabaciones. Hay dos tipos de CSV.
 
 - El archivo de sesión abarca toda la tanda, incluidas las vueltas
   incompletas.
@@ -845,7 +846,11 @@ nombre base, la fecha y la hora. Contiene dos tipos de CSV.
   según corresponda.
 
 Studio escribe mientras conduces y usa el tiempo de LFS cuando está
-disponible. Tras una interrupción, revisa la última vuelta antes de
+disponible. Si la barra de captura indica un error de escritura, detén la
+captura, comprueba el espacio libre y los permisos de la carpeta e inicia
+otra grabación. Un archivo `.csv.part` puede contener solo una parte de
+la vuelta. Déjalo fuera de las comparaciones.
+Tras una interrupción, revisa la última vuelta antes de
 compararla. Si reinicias LFS durante una captura, Studio intenta recuperar
 la conexión. Vuelve a activar InSim en LFS y comprueba que aumente el
 contador de muestras.

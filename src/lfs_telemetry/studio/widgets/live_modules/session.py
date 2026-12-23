@@ -353,7 +353,7 @@ class SessionInfoWindow(_LiveModuleWindow):
         return len(standings) if isinstance(standings, list) else 0
 
     def _fit_to_rows(self, n: int) -> None:
-        """Give the detailed layout the height of *n* leaderboard rows."""
+        """Fit the grid below the chosen top edge without losing the resize grip."""
         if n <= 0 or n == self._fitted_rows:
             # No classification (no data, or between sessions) is not a
             # reason to shrink: the rows will be back.
@@ -361,8 +361,19 @@ class SessionInfoWindow(_LiveModuleWindow):
         self._fitted_rows = n
         needed = self._HEADER_HINT_PX + n * self._ROW_HINT_PX + self._FOOTER_HINT_PX
         needed = max(self._DETAILED_MIN_H, min(self._DETAILED_MAX_H, needed))
+        if not self._example and (screen := self.screen()) is not None:
+            available = screen.availableGeometry().bottom() + 1 - self.y()
+            needed = min(needed, max(self.minimumHeight(), available))
         if needed != self.height():
             self.resize(self.width(), needed)
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        # A move changes the available height even when the grid is unchanged.
+        # Refit once before saving, never while the user is dragging.
+        if self._drag_offset is not None and not self._compact and not self._user_sized:
+            self._fitted_rows = None
+            self._fit_to_rows(self._row_count(self._snap))
+        super().mouseReleaseEvent(event)
 
     def _ingest(self, snap: dict[str, Any]) -> None:
         # The height follows the grid only when the number of cars

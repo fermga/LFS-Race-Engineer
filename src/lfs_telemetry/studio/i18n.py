@@ -1617,6 +1617,7 @@ _ES: dict[str, str] = {
     " — waiting for car to move": " — esperando a que el coche se mueva",
     "● Overlay only, nothing is recorded{state}": "● Solo overlay, no se graba nada{state}",
     "● Recording → {file}{state}": "● Grabando → {file}{state}",
+    "✖ Capture error: {error}": "✖ Error de captura: {error}",
     "✖ Capture failed (code={code}): {error}": "✖ La captura ha fallado (código={code}): {error}",
     "✖ Capture failed (code={code}). See View → Capture log.": "✖ La captura ha fallado (código={code}). Consulta Ver → Registro de captura.",
     "■ Overlay stopped.": "■ Overlay detenido.",
@@ -1805,7 +1806,7 @@ _ES: dict[str, str] = {
     ),
     "Capture running. Reading: {path}": "Captura en marcha. Leyendo: {path}",
     "Capture stopped. Last file: {path}": "Captura detenida. Último archivo: {path}",
-    "Press Capture in the bar above, then enable the modules you want.": "Pulsa Capturar en la barra de arriba y activa después los módulos que quieras.",
+    "Set up layers at any time. Press Capture above for live data.": "Configura las capas cuando quieras. Pulsa Capturar para ver datos en directo.",
     # --- Overlay modules (short texts: they are drawn in small windows) ----
     "NO DATA": "SIN DATOS",
     "FUEL": "COMBUSTIBLE",

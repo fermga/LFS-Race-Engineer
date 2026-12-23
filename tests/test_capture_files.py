@@ -25,6 +25,7 @@ from lfs_telemetry.capture.store import CaptureFiles
 from lfs_telemetry.cli import _state
 from lfs_telemetry.cli import capture as capture_module
 from lfs_telemetry.cli.capture import _cmd_capture
+from lfs_telemetry.telemetry.lap_files import StreamedCsv
 from lfs_telemetry.telemetry.lap_slicer import LapObservation, LapTracker, reslice_csv
 from lfs_telemetry.telemetry.live import LiveTelemetry, TelemetrySample
 from lfs_telemetry.telemetry.replay import read_csv_dataframe
@@ -320,6 +321,46 @@ def test_a_disk_error_is_reported_and_does_not_stop_the_capture(tmp_path):
 
     assert isinstance(files.error, OSError)
     assert out.getvalue().count("[capture] flush failed:") == 1
+
+
+def test_disk_failure_mid_lap_keeps_the_partial_out_of_completed_laps(tmp_path, monkeypatch):
+    write = StreamedCsv.write
+
+    def fail_mid_lap(file, line):
+        if file.path.name.endswith("_lap02.csv.part") and file.rows == 100:
+            raise OSError("disk full")
+        write(file, line)
+
+    monkeypatch.setattr(StreamedCsv, "write", fail_mid_lap)
+    files = CaptureFiles(tmp_path / "s.csv", StatusReporter(io.StringIO()), per_lap=True)
+    drive = Drive(ctx=None)
+    drive.run(2400)
+    _track(files, drive)
+    files.close()
+
+    assert files.status.failed
+    assert _lap_files(tmp_path) == {"lap01": 200}
+    (part,) = tmp_path.glob("*_lap02.csv.part")
+    assert len(data_rows(part)) == 100
+
+
+def test_tracker_failure_still_closes_the_writer(tmp_path, monkeypatch):
+    session, _ = _session(tmp_path)
+    session.handle_sample(make_sample(100))
+    assert session.files is not None
+    session.files.sync()
+
+    def fail(self):
+        raise RuntimeError("tracker failed")
+
+    monkeypatch.setattr(LapTracker, "finish", fail)
+    try:
+        session.finish()
+        assert session.status.failed
+        assert session.files._thread is not None and not session.files._thread.is_alive()
+        assert len(data_rows(tmp_path / "stint.csv")) == 1
+    finally:
+        session.files.close()
 
 
 def test_a_sample_that_cannot_be_written_is_left_out_and_reported(tmp_path):

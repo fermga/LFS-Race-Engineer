@@ -22,7 +22,7 @@ from lfs_telemetry.studio.widgets._analysis_values import LapReading, comparison
 from lfs_telemetry.studio.widgets._format import EMDASH
 from lfs_telemetry.studio.widgets.center_tabs import CenterTabs
 from lfs_telemetry.studio.widgets.question_page import QuestionPage
-from lfs_telemetry.studio.widgets.question_pages import ENGINE
+from lfs_telemetry.studio.widgets.question_pages import ENGINE, TYRES
 from lfs_telemetry.telemetry.lap_kpis import Kpi
 from tests.studio._tab_fixtures import analysis_lap
 from tests.studio._workbook_fixtures import FakeLoader, deliver_laps, dispose, make_lap
@@ -127,6 +127,39 @@ def test_cursor_tracks_distance_time_lap_switch_and_exit(qapp):
         dispose(page)
 
 
+def test_cursor_updates_only_shown_sections_and_catches_up_on_group_change(qapp, monkeypatch):
+    loader, bus = FakeLoader(), SignalBus()
+    page = QuestionPage(TYRES, LapSet(loader, bus), bus)
+    calls = []
+    section = LapReading.section
+
+    def record(self, columns, reference):
+        calls.append(columns)
+        return section(self, columns, reference)
+
+    monkeypatch.setattr(LapReading, "section", record)
+    try:
+        page.show()
+        deliver_laps(bus, loader, [make_lap("a.csv"), make_lap("b.csv", seed=1)])
+        page._groups.button(1).click()
+        bus.cursor_moved.emit(900)
+        assert calls == [cols for label, cols in page._readings if label.isVisible()]
+        assert len(calls) == 2
+        calls.clear()
+        page._groups.button(2).click()
+        assert calls == [cols for label, cols in page._readings if label.isVisible()]
+        assert len(calls) == 3
+        for chart in page.charts()[1:4]:
+            assert chart.isVisible()
+            assert all(row.cursor.value() == 900 for row in chart._all_rows())
+        page._delta_btn.click()
+        bus.cursor_moved.emit(1300)
+        page._delta_btn.click()
+        assert page.delta_chart()._all_rows()[0].cursor.value() == 1300
+    finally:
+        dispose(page)
+
+
 def test_a_previously_opened_topic_follows_the_chosen_lap(qapp):
     loader, bus = FakeLoader(), SignalBus()
     tabs = CenterTabs(loader, bus, CaptureRunner())
@@ -147,3 +180,22 @@ def test_a_previously_opened_topic_follows_the_chosen_lap(qapp):
         tabs.live.shutdown()
         tabs.observer.shutdown()
         dispose(tabs)
+
+
+def test_study_change_in_another_topic_updates_a_stationary_cursor(qapp):
+    loader, bus = FakeLoader(), SignalBus()
+    page = QuestionPage(ENGINE, LapSet(loader, bus), bus)
+    try:
+        page.show()
+        reference = make_lap("a.csv", columns=[], extra={"speed_ms": 20.0})
+        study = make_lap("b.csv", columns=[], extra={"speed_ms": 40.0})
+        deliver_laps(bus, loader, [reference, study])
+        bus.cursor_moved.emit(900)
+        assert "144.0 km/h" in _speed(page)
+        page.hide()
+        page.follow_study(reference.source_path)
+        page.show()
+        assert page._lap_combo.currentIndex() == 0
+        assert _speed(page) == "72.0 km/h"
+    finally:
+        dispose(page)

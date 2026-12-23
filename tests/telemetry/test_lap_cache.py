@@ -241,6 +241,49 @@ def test_second_load_hits_the_cache_and_gives_the_same_frames(tmp_path, count_en
     pd.testing.assert_frame_equal(enriched_second, enriched_first)
 
 
+@pytest.mark.parametrize("change", ["append", "replace"])
+def test_lazy_enrichment_never_stores_old_rows_under_a_new_csv_key(tmp_path, change):
+    from lfs_telemetry.telemetry.lap import LapTelemetry
+
+    csv = _csv(tmp_path, body=_LAP_CSV)
+    old = LapTelemetry.from_csv(csv)
+    if change == "append":
+        with csv.open("a") as out:
+            out.write("500,FBM,XX1,50.0,0.3,3.0,-8.0,0.0\n")
+    else:
+        # Same size, new timestamp, different readings.
+        modified = csv.stat().st_mtime_ns + 10_000_000_000
+        csv.write_text(_LAP_CSV.replace("30.0", "50.0"))
+        os.utime(csv, ns=(modified, modified))
+
+    assert old.enriched["speed_ms"].iloc[-1] == 30.0
+    assert lap_cache.load(csv) is None
+    current = LapTelemetry.from_csv(csv)
+    assert len(current.raw) == (51 if change == "append" else 50)
+    assert current.raw["speed_ms"].iloc[-1] == 50.0
+    _ = current.enriched
+    pd.testing.assert_frame_equal(LapTelemetry.from_csv(csv).raw, current.raw)
+
+
+def test_a_warm_hit_recovers_the_raw_frame_only_once(tmp_path, monkeypatch):
+    from lfs_telemetry.telemetry.lap import LapTelemetry
+
+    csv = _csv(tmp_path, body=_LAP_CSV)
+    first = LapTelemetry.from_csv(csv)
+    _ = first.enriched
+    raw = lap_cache.CacheEntry.raw
+    calls = 0
+
+    def counted(entry):
+        nonlocal calls
+        calls += 1
+        return raw(entry)
+
+    monkeypatch.setattr(lap_cache.CacheEntry, "raw", counted)
+    pd.testing.assert_frame_equal(LapTelemetry.from_csv(csv).raw, first.raw)
+    assert calls == 1
+
+
 def test_changing_the_car_parameters_recomputes_the_derived_channels(tmp_path, count_enrich):
     """A calibration must not leave stale channels behind the cache."""
     import dataclasses

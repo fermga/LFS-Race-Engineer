@@ -271,10 +271,13 @@ class LapFileSet:
         self.written.append((path, lap, current.file.rows))
         return path
 
-    def close(self) -> None:
-        """Drop the files of laps that were never sealed."""
-        for lap in self._open.values():
-            lap.file.close()
-            with contextlib.suppress(OSError):
-                lap.file.path.unlink()
+    def close(self, *, keep_parts: bool = False) -> None:
+        """Close all unsealed laps, keeping temporary files on a writer failure."""
+        with contextlib.ExitStack() as closing:
+            for lap in self._open.values():
+                closing.callback(lap.file.close)
+        if not keep_parts:
+            for lap in self._open.values():
+                with contextlib.suppress(OSError):
+                    lap.file.path.unlink()
         self._open.clear()

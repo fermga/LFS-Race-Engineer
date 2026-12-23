@@ -605,6 +605,25 @@ def test_session_window_fits_the_grid_and_then_stays_put(session):
     assert win.height() == fitted, "it can also shrink when cars leave"
 
 
+def test_standings_grow_only_to_the_screen_edge_and_refit_after_a_drag(session):
+    source, win = session
+    screen = win.screen().availableGeometry()
+    win.move(screen.left() + 8, screen.bottom() - 249)
+    source.feed(_grid(40))
+    assert win.height() == 250
+    assert screen.contains(win.geometry())
+    start = QPoint(12, 12)
+    end = QPoint(12, -88)
+    win.mousePressEvent(_mouse(QEvent.Type.MouseButtonPress, win, start))
+    win.mouseMoveEvent(_mouse(QEvent.Type.MouseMove, win, end))
+    win.mouseReleaseEvent(_mouse(QEvent.Type.MouseButtonRelease, win, end))
+    assert win.height() == 350
+    assert screen.contains(win.geometry())
+    _drag_corner(win, QPoint(315, 160))
+    source.feed(_grid(38))
+    assert win.height() == 160
+
+
 def test_session_window_keeps_the_size_the_user_gave_it(session):
     """It used to grow back to "needed" ten times a second, against the drag."""
     source, win = session
@@ -834,8 +853,6 @@ def test_the_page_never_needs_a_horizontal_scroll_bar(make_tab, qapp):
 def test_the_page_points_at_the_capture_bar(make_tab):
     """It told the user to start a capture in a tab that no longer exists."""
     tab = make_tab()
-    assert tab._status.text() == tr(
-        "Press Capture in the bar above, then enable the modules you want."
-    )
+    assert tab._status.text() == tr("Set up layers at any time. Press Capture above for live data.")
     texts = [label.text() for label in tab.findChildren(QLabel)]
     assert not any("Capture tab" in text or "pesta\u00f1a Captura" in text for text in texts)

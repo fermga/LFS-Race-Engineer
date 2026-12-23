@@ -194,14 +194,15 @@ def _self_test(report_path: Path | None) -> int:
         workspace = scratch / "captures"
         workspace.mkdir(parents=True)
         window = MainWindow(workspace)
-        window.show()
-        app.processEvents()
-        report["window_title"] = window.windowTitle()
-        tabs = window._center
-        report["tabs"] = [tabs.tabText(i) for i in range(tabs.count())]
-        report["connection"] = _check_manual_connection(app, window)
-        window.close()
-        app.processEvents()
+        try:
+            window.show()
+            app.processEvents()
+            report["window_title"] = window.windowTitle()
+            tabs = window._center
+            report["tabs"] = [tabs.tabText(i) for i in range(tabs.count())]
+            report["connection"] = _check_manual_connection(app, window)
+        finally:
+            _close_self_test_window(app, window)
         report["layout_upgrade"] = _check_layout_upgrade(app, workspace)
 
         racing = find_racing_line_csv("BL1")
@@ -238,6 +239,19 @@ def _self_test(report_path: Path | None) -> int:
     else:
         print(text)
     return code
+
+
+def _close_self_test_window(app, window) -> None:
+    """Release the window and its plots without running the Qt event loop."""
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    if not window.close():
+        raise RuntimeError("The self-test window refused to close")
+    # close() hides the window. Without app.exec(), processEvents() alone
+    # leaves its ViewBoxes alive until pyqtgraph shuts down.
+    window.deleteLater()
+    QCoreApplication.sendPostedEvents(window, QEvent.Type.DeferredDelete)
+    app.processEvents()
 
 
 def _check_layout_upgrade(app, workspace: Path) -> bool:
@@ -284,8 +298,7 @@ def _check_layout_upgrade(app, workspace: Path) -> bool:
             ):
                 raise RuntimeError(f"Incorrect dock layout after {step}")
         finally:
-            window.close()
-            app.processEvents()
+            _close_self_test_window(app, window)
         version = settings.value("layoutVersion", 0, int)
         if not isinstance(version, int) or version <= 6:
             raise RuntimeError(f"Window state was not saved after {step}")

@@ -787,7 +787,8 @@ also writes [diagnostic logs](#16-files-and-backups).
 ### 9.5. Files and recovery
 
 Each recording creates a subfolder in the workspace with the filename
-stem, date and time. It contains two types of CSV.
+stem, date and time. If the name is taken, Studio adds a number
+such as `_2` to keep both recordings. The folder contains two types of CSV.
 
 - The session file covers the whole run, including incomplete laps.
 - Individual files have the car, track and lap number in their names.
@@ -797,6 +798,9 @@ stem, date and time. It contains two types of CSV.
   these cases **(partial)** or **(start)** where appropriate.
 
 Studio writes as you drive and uses the lap time from LFS when available.
+If the capture bar reports a write error, stop the capture, check free
+space and folder permissions, then start a new recording. A `.csv.part`
+file may contain only part of a lap. Leave it out of comparisons.
 After an interruption, check the last lap before comparing it. If LFS
 restarts during capture, Studio retries the connection. Re-enable InSim
 in LFS and check that the sample count resumes.

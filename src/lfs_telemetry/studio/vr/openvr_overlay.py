@@ -311,20 +311,24 @@ class OpenVROverlaySink:
                         overlay.destroyOverlay(handle)
                 return False
 
-    def destroy_overlay(self, module_id: str) -> None:
+    def destroy_overlay(self, module_id: str) -> bool:
         if not self.available:
-            return
+            return False
         with self._lock:
             overlay = self._vr_overlay
             if overlay is None:
-                return
-            entry = self._entries.pop(module_id, None)
+                return False
+            entry = self._entries.get(module_id)
             if entry is None:
-                return
+                return True
             try:
                 overlay.destroyOverlay(entry.handle)
-            except Exception as exc:  # pragma: no cover - runtime
-                log.debug("destroyOverlay(%s) failed: %s", module_id, exc)
+            except Exception as exc:
+                self._failed(f"destroy overlay {module_id}", exc)
+                return False
+            del self._entries[module_id]
+            self._last_error = None
+            return True
 
     # ----- Frame upload ------------------------------------------------
 
@@ -389,24 +393,25 @@ class OpenVROverlaySink:
 
     # ----- Visibility --------------------------------------------------
 
-    def set_visible(self, module_id: str, visible: bool) -> None:
+    def set_visible(self, module_id: str, visible: bool) -> bool:
         if not self.available:
-            return
-        entry = self._entries.get(module_id)
-        if entry is None:
-            return
+            return False
         with self._lock:
             overlay = self._vr_overlay
-            if overlay is None:
-                return
+            entry = self._entries.get(module_id)
+            if overlay is None or entry is None:
+                return False
             try:
                 if visible and not entry.visible:
                     overlay.showOverlay(entry.handle)
                 elif not visible and entry.visible:
                     overlay.hideOverlay(entry.handle)
                 entry.visible = visible
-            except Exception as exc:  # pragma: no cover - runtime
-                log.debug("set_visible(%s) failed: %s", module_id, exc)
+                self._last_error = None
+                return True
+            except Exception as exc:
+                self._failed(f"set visibility {module_id}", exc)
+                return False
 
     # ----- Runtime events ----------------------------------------------
 

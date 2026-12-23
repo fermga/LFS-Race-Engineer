@@ -505,7 +505,7 @@ muestreo de origen.
 | Código | Significado |
 | --- | --- |
 | 0 | Operación completada. En `capture` incluye la parada con Ctrl+C o mediante el archivo de parada. |
-| 1 | Error, por ejemplo un puerto UDP ocupado o una conexión InSim rechazada. Los datos ya grabados permanecen en el disco. |
+| 1 | Error, por ejemplo un puerto UDP ocupado, una conexión InSim rechazada o un fallo al escribir un CSV. Revisa el último archivo antes de usarlo. |
 | 2 | Opciones incorrectas o incompatibles. |
 | 3 | `capture` alcanzó el límite de `--seconds` sin grabar ninguna muestra. |
 | 130 | Ctrl+C interrumpió `calibrate`, `reslice` o `raf-import`. |
@@ -524,7 +524,9 @@ Elige *Abrir carpeta…* en Capturas o *Archivo → Abrir espacio de
 trabajo…* (**Ctrl+O**) para cambiar tanto la carpeta de búsqueda como
 el destino de las nuevas grabaciones. Cada sesión grabada tiene su
 propia subcarpeta `<stem>_<date>-<time>` con el archivo de sesión, las
-vueltas y `live.json`. El modo de solo overlay reutiliza
+vueltas y `live.json`. Si el nombre ya existe, Studio añade `_2`, `_3`
+y así sucesivamente al nombre de la carpeta y a la base del nombre
+de los archivos. El modo de solo overlay reutiliza
 `_overlay\live.json` sin escribir archivos CSV.
 
 **Ajustes y datos locales.** Escribe `%LOCALAPPDATA%\LFS Race Engineer`
@@ -811,10 +813,11 @@ desde la raíz del repositorio.
 
 ```powershell
 pip install -e ".[dev]"
-python -m pytest -q
+python -m pytest -q --cov --cov-report=term
 python -m ruff check .
-python -m ruff format .
+python -m ruff format --check .
 python -m mypy src
+python -m vulture src/lfs_telemetry tools/vulture_allowlist.py --min-confidence 60
 ```
 
 Las pruebas habituales usan Qt sin pantalla, perfiles aislados y un

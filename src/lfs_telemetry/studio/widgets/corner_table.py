@@ -244,17 +244,26 @@ class CornerTable(QTableWidget):
         item = self.item(row, column)
         return item.text() if item is not None else ""
 
-    def set_laps(self, lap: LapTelemetry | None, reference: LapTelemetry | None) -> None:
-        """Fill the table with ``lap``, each figure against ``reference`` when there is one."""
+    def set_laps(
+        self,
+        lap: LapTelemetry | None,
+        reference: LapTelemetry | None,
+        *,
+        corners: list[Corner] | None = None,
+    ) -> None:
+        """Measure both laps on the same bands as the graphs and the corner picker."""
         self._bars.scale_s = 0.0
-        self._corners = corners_of(lap) if lap is not None else []
+        self._corners = []
+        if lap is not None:
+            anchor = reference if reference is not None else lap
+            self._corners = corners_of(anchor) if corners is None else list(corners)
         if lap is None or not self._corners:
             self.setRowCount(0)
             self._fit_height()
             return
         laps = [lap] if reference is None else [lap, reference]
         rows = corner_table(laps, self._corners)
-        length = lap.axis.track_length_m or max(c.end_m for c in self._corners)
+        length = anchor.axis.track_length_m or max(c.end_m for c in self._corners)
         cut = zones(self._corners, float(length))
         mine = zone_times(lap, cut)
         theirs = zone_times(reference, cut) if reference is not None else None

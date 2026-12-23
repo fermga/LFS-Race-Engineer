@@ -167,8 +167,7 @@ class ObserverTab(QWidget):
         self._signals = signals
         self._source = shared_live_source(runner)
         self._server = ObserverServer()
-        self._places = PlaceWatch()
-        self._gaps = GapWatch()
+        self._reset_watches()
         self._track: str | None = None
         self._last_state: dict[str, Any] | None = None
 
@@ -334,6 +333,11 @@ class ObserverTab(QWidget):
         app_settings().setValue(KEY_LAN, self._lan.isChecked())
         self._apply()
 
+    def _reset_watches(self) -> None:
+        """Only compare positions and gaps within a continuous timing feed."""
+        self._places = PlaceWatch()
+        self._gaps = GapWatch()
+
     def _apply(self) -> None:
         """Start or stop serving as the two boxes say, and say what came of it."""
         problem = ""
@@ -357,9 +361,11 @@ class ObserverTab(QWidget):
                 self._source.remove_viewer(self)
         else:
             self._server.stop()
-            self._gaps = GapWatch()
+            self._reset_watches()
             self._source.remove_viewer(self)
             self._last_state = None
+            self._track = None
+            self._server.set_track(None)
             self._server.set_state(observer_state({}))
         self._lan.setEnabled(self._serve.isChecked())
         self._show_status(problem)
@@ -526,8 +532,9 @@ class ObserverTab(QWidget):
     def _on_stale(self, stale: bool) -> None:
         """The data stopped: the page keeps the last picture and says it is not live."""
         if stale and self._last_state is not None and self._server.is_running():
-            self._gaps = GapWatch()
-            self._last_state = {**self._last_state, "live": False}
+            self._reset_watches()
+            rows = [{**row, "move": 0} for row in self._last_state["rows"]]
+            self._last_state = {**self._last_state, "live": False, "rows": rows}
             if me := self._last_state.get("me"):
                 paused = {**me, "fuel_margin_laps": None, "speed_delta_kmh": None}
                 for side in GapWatch.SIDES:
