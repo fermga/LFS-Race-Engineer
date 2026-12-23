@@ -152,12 +152,8 @@ def test_the_vr_tooltip_promises_what_the_mirror_does(window):
     (box,) = [box for box in window.findChildren(QCheckBox) if box.text() == label]
     tip = box.toolTip()
     assert tip == tr(
-        "Show the same overlay modules inside your VR headset "
-        "via SteamVR. Requires SteamVR running and the optional "
-        "'openvr' Python package. Each module shows the same "
-        "content as on the desktop, at a fixed place in front of "
-        "the seat: the position, size and opacity chosen on the "
-        "desktop do not apply in VR."
+        "Mirror visible layers in SteamVR. Position and size are saved "
+        "separately for VR. Desktop opacity does not affect the headset."
     )
     # The claim that was not true, in either language.
     assert "identical" not in tip and "idénticos" not in tip

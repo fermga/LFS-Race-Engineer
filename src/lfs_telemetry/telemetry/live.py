@@ -235,6 +235,9 @@ class ContextSnapshot:
     #: Objects hit (IS_OBH) and pit stops (IS_PIT / IS_PSF) of the viewed car.
     view_obh_count: int = 0
     view_pit_stop_count: int = 0
+    #: In-memory ownership at sample arrival. A reused player ID may
+    #: belong to a different driver when the live snapshot is published.
+    view_local_driver: bool = False
 
     @property
     def view_last_hlv_name(self) -> str | None:
@@ -323,6 +326,7 @@ def _snapshot_with_counts(ctx: RaceContext, obh_count: int, pit_count: int) -> C
         view_tyre_compounds=tuple(player.tyres) if player is not None else None,
         view_obh_count=obh_count,
         view_pit_stop_count=pit_count,
+        view_local_driver=ctx.viewing_local_driver,
     )
 
 

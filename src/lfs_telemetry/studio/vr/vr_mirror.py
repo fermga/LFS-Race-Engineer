@@ -4,11 +4,9 @@ Keeps the on-screen ``_LiveModuleWindow`` instances as the single source
 of truth for "what's enabled and how it looks". On every tick we:
 
 1. Inspect the live tab's widget map.
-2. For each *visible* module: ensure a SteamVR overlay exists and, if
-   the module's picture changed since the last upload
-   (``content_revision``), render and upload it. A SteamVR overlay keeps
-   its last frame, so a module that shows the same thing costs nothing:
-   the data change ten times a second at most, the tick runs at thirty.
+2. For each *visible* module: create or reposition its SteamVR overlay
+   as needed. Render and upload only when the picture changes or the
+   panel reappears. Placement is independent of the picture revision.
 3. For each module that became hidden / was destroyed: hide or destroy
    the matching SteamVR overlay.
 
@@ -23,8 +21,8 @@ When something goes wrong after a successful start the mirror says so
 (:attr:`VrMirror.state`, :attr:`VrMirror.last_error`,
 :attr:`VrMirror.state_changed`) instead of failing in silence:
 
-* a module whose overlay cannot be created or uploaded is retried with
-  an increasing delay, not on every tick;
+* a module whose overlay cannot be created, placed, rendered or uploaded
+  is retried with an increasing delay. A superseded picture is hidden;
 * after :data:`GIVE_UP_AFTER` failures in a row the mirror stops and
   releases the OpenVR session;
 * when SteamVR announces that it is closing (``VREvent_Quit``) the
@@ -41,6 +39,7 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QObject, QTimer, Signal
 
+from ..i18n import tr
 from .openvr_overlay import OpenVROverlaySink, OverlayPose, VRRuntimeStatus
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
@@ -73,10 +72,8 @@ REASON_FAILURES = "failures"  # too many failed calls in a row
 
 
 # Per-module default poses. Coordinates are seated-space meters
-# (x=right, y=up, z=forward-negative), measured from the VR recenter
-# point so the panels stay fixed in the cockpit. Values chosen so
-# multiple enabled modules don't overlap by default. The user will be
-# able to tweak these from the Overlay tab in a later step.
+# (x=right, y=up, z=forward-negative), measured from SteamVR's seated
+# zero or from the fixed seat the driver chose in the room.
 _DEFAULT_POSES: dict[str, OverlayPose] = {
     "speed": OverlayPose(x=-0.30, y=-0.20, z=-1.5, width_m=0.20),
     "gear": OverlayPose(x=0.00, y=-0.20, z=-1.5, width_m=0.18),
@@ -154,6 +151,10 @@ class VrMirror(QObject):
         # Tracks which module ids currently have an overlay handle, so
         # we can hide/destroy the ones whose widget disappeared.
         self._known: set[str] = set()
+        # Placements survive a reconnect. Only the room anchor belongs
+        # to a particular session, and only the sink stores it.
+        self._poses = _DEFAULT_POSES.copy()
+        self._pose_changes: set[str] = set()
         self._enabled = False
         self._state = STATE_OFF
         self._stop_reason: str | None = None
@@ -164,6 +165,19 @@ class VrMirror(QObject):
         # Only visible frames are reusable. Revisions belong to a window
         # instance, so a replacement may use the same number for a new frame.
         self._uploaded: dict[str, tuple[_LiveModuleWindow, int | None]] = {}
+
+    def set_pose(self, module_id: str, pose: OverlayPose) -> None:
+        """Place one panel on its next visible tick, even if its image is unchanged."""
+        if self._poses.get(module_id) != pose:
+            self._poses[module_id] = pose
+            self._pose_changes.add(module_id)
+
+    def anchor_here(self) -> bool:
+        """Fix all panels to the current seat in room space for this session."""
+        if not self._enabled or self._sink is None or not self._sink.anchor_here():
+            return False
+        self._pose_changes.update(self._known)
+        return True
 
     # ----- Lifecycle ---------------------------------------------------
 
@@ -217,11 +231,13 @@ class VrMirror(QObject):
         self._failures.clear()
         self._retry_at.clear()
         self._uploaded.clear()
+        self._pose_changes.clear()
         if self._sink is None:
             return
         for mid in list(self._known):
             self._sink.destroy_overlay(mid)
         self._known.clear()
+        self._sink.clear_anchor()
 
     def shutdown(self) -> None:
         """Disable + close the underlying OpenVR session. Idempotent."""
@@ -315,16 +331,21 @@ class VrMirror(QObject):
             seen.add(mid)
             if now < self._retry_at.get(mid, 0.0):
                 continue  # failed a moment ago: wait before trying again
-            if not self._mirror_module(sink, mid, win):
-                if self._note_failure(mid, now, sink.last_error):
+            error = self._mirror_module(sink, mid, win)
+            if error is not None:
+                if self._note_failure(mid, now, error):
                     return  # gave up: the mirror has stopped
             elif mid in self._failures:
                 del self._failures[mid]
                 self._retry_at.pop(mid, None)
 
-        # Hide overlays for modules that disappeared from the map or
-        # were toggled off in the UI.
-        for mid in self._uploaded.keys() - seen:
+        # A visible module can change during backoff, even after a failed
+        # move. Keep the old position only while its picture is still valid.
+        retire = self._uploaded.keys() - seen
+        for mid in self._failures:
+            if mid in seen and mid in self._uploaded and not self._is_current(mid, widgets[mid]):
+                retire.add(mid)
+        for mid in retire:
             del self._uploaded[mid]
             if not sink.set_visible(mid, False):
                 # Retire a stuck alert, or disconnect if it cannot be removed.
@@ -342,32 +363,36 @@ class VrMirror(QObject):
             self._last_error = None
         self._set_state(STATE_FAILING if self._failures else STATE_ACTIVE)
 
-    def _mirror_module(self, sink: OpenVROverlaySink, mid: str, win: _LiveModuleWindow) -> bool:
-        """Create the overlay if needed and upload the window; ``False`` on failure."""
-        if mid not in self._known:
-            pose = _DEFAULT_POSES.get(mid, OverlayPose())
-            if not sink.ensure_overlay(mid, pose=pose):
-                return False
-            self._known.add(mid)
-        revision = getattr(win, "content_revision", None)
+    def _is_current(self, mid: str, win: _LiveModuleWindow | None) -> bool:
         cached = self._uploaded.get(mid)
-        if (
-            revision is not None
-            and cached is not None
+        return (
+            cached is not None
             and cached[0] is win
-            and cached[1] == revision
-        ):
-            return True  # SteamVR already has this picture
+            and cached[1] is not None
+            and cached[1] == getattr(win, "content_revision", None)
+        )
+
+    def _mirror_module(
+        self, sink: OpenVROverlaySink, mid: str, win: _LiveModuleWindow
+    ) -> str | None:
+        """Place and refresh the overlay, returning the error to retry, if any."""
+        if mid not in self._known or mid in self._pose_changes:
+            if not sink.ensure_overlay(mid, pose=self._poses.get(mid) or OverlayPose()):
+                return sink.last_error or tr("Cannot place layer {layer}.").format(layer=mid)
+            self._known.add(mid)
+            self._pose_changes.discard(mid)
+        if self._is_current(mid, win):
+            return None
+        revision = getattr(win, "content_revision", None)
         try:
             img = win.render_to_image()
         except Exception as exc:
-            log.debug("render_to_image failed for %s: %s", mid, exc)
-            return True  # nothing to do with SteamVR: try again next tick
+            return tr("Cannot draw layer {layer}. {error}").format(layer=mid, error=exc)
         # upload shows a hidden overlay only after accepting the fresh frame.
         if not sink.upload(mid, img):
-            return False
+            return sink.last_error or tr("Cannot send layer {layer} to SteamVR.").format(layer=mid)
         self._uploaded[mid] = (win, revision)
-        return True
+        return None
 
     def _note_failure(self, mid: str, now: float, error: str | None) -> bool:
         """Schedule the retry of *mid*; ``True`` when the mirror gave up."""

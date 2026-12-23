@@ -20,6 +20,7 @@ from lfs_telemetry.studio.widgets.live_modules.track_traffic import (
     build_traffic_view,
 )
 from lfs_telemetry.telemetry.live_publisher import build_snapshot
+from lfs_telemetry.telemetry.observer_feed import observer_state
 from lfs_telemetry.telemetry.protocol.insim import RaceContext
 from lfs_telemetry.telemetry.protocol.packets import CCI_LAG, CCI_OOB, CompCar, InSimMCI
 from lfs_telemetry.telemetry.track.loader import cached_track_geometry
@@ -83,6 +84,38 @@ def test_three_nearest_per_side_across_finish_even_if_lapped(track):
     assert 0 > view.behind[0].metres > view.behind[1].metres > view.behind[2].metres
 
 
+@pytest.mark.parametrize(
+    ("position", "node_offset", "ranked", "physical"),
+    [
+        (16, 2, "behind", "ahead"),
+        (1, -2, "ahead", "behind"),
+        (5, 2, "behind", "ahead"),
+        (3, -2, "ahead", "behind"),
+    ],
+)
+def test_gaps_prioritise_classification_while_traffic_keeps_track_order(
+    position, node_offset, ranked, physical
+):
+    # P4 catches a lower-ranked car or is caught by a higher-ranked one.
+    snap = _snapshot((position, node_offset, 0))
+    gaps = snap["traffic"]
+    me = observer_state(snap)["me"]
+    assert gaps[f"{ranked}_pos"] == position
+    # Only an immediate neighbour can supply Observer's split comparison.
+    # The gap indicator can use the nearest available classified car.
+    if abs(position - 4) == 1:
+        assert me[ranked]["pos"] == position
+    else:
+        assert me[ranked] is None
+    assert me[physical] is None
+    for field in ("plid", "pos", "gap_m", "gap_s"):
+        assert gaps[f"{physical}_{field}"] is None
+
+    view = build_traffic_view(snap)
+    assert [row.place for row in getattr(view, physical)] == [f"P{position}"]
+    assert not getattr(view, ranked)
+
+
 def test_exactly_alongside_keeps_all_three_neighbours_on_the_busy_side():
     snap = _snapshot((3, 1, 0), (1, 2, 0), (6, 3, 0), (8, 0, 0))
     view = build_traffic_view(snap)
@@ -141,6 +174,29 @@ def test_layer_picker_shows_the_full_group_and_a_lapped_car(qapp):
     assert view.own.place == "P4" and not view.message
     assert [r.place for r in view.ahead] == ["P16", "P3", "P1"]
     assert [r.place for r in view.behind] == ["P7", "P5", "P6"]
+
+
+def test_traffic_uses_driver_colours_without_reordering_the_rows(qapp):
+    snap = _snapshot((1, 1, 0), (7, -1, 0))
+    for row in snap["standings"]:
+        row["name"] = f"Car {row['pos']}"
+    source = LiveDataSource()
+    win = TrackTrafficWindow(source)
+    try:
+        source.feed(snap)
+        plain = win.render_to_image()
+        rows = [dict(row, name_runs=[[row["pos"], row["name"]]]) for row in snap["standings"]]
+        source.feed(dict(snap, standings=rows))
+        coloured = win.render_to_image()
+        view = win._build_view()
+        assert view.ahead[0].name_runs == ((1, "Car 1"),)
+        assert view.own.name_runs == ((4, "Car 4"),)
+        assert view.behind[0].name_runs == ((7, "Car 7"),)
+        assert coloured.size() == plain.size() and coloured != plain
+        source.feed(snap)
+        assert win.render_to_image() == plain
+    finally:
+        dispose(win)
 
 
 @pytest.mark.parametrize("scale", [0.6, 1.0, 2.0])

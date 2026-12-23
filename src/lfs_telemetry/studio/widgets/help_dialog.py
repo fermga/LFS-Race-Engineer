@@ -183,7 +183,13 @@ _DATA_SOURCES = """
 With LFS closed, back up <code>cfg.txt</code> and replace the OutSim and
 OutGauge lines. The example below uses the default ports.</p>
 <pre>{cfg_snippet}</pre>
-<p>Each time you start LFS, press T and enter <code>/insim {insim_port}</code>
+<p>Spectator timing only needs InSim. On Windows, Observer → Launch LFS for
+spectating uses Studio’s InSim port for live sessions and replays.
+<b>Show pedals in LFS</b> and <b>Hide chase mirror</b> start checked.
+Studio applies the selected options available in <code>cfg.txt</code>
+and restores them when LFS closes. Untick both to launch without reading
+or writing <code>cfg.txt</code>.</p>
+<p>When starting LFS manually, press T and enter <code>/insim {insim_port}</code>
 in the chat. If you changed the InSim port in Tools → Capture settings…,
 copy the updated command from Tools → Configure LFS…</p>
 """
@@ -208,7 +214,14 @@ _DATA_SOURCES_ES = """
 que usas. Con LFS cerrado, haz una copia de <code>cfg.txt</code> y sustituye
 las líneas de OutSim y OutGauge. Este ejemplo usa los puertos predeterminados.</p>
 <pre>{cfg_snippet}</pre>
-<p>Cada vez que abras LFS, pulsa T y escribe <code>/insim {insim_port}</code>
+<p>Para seguir el cronometraje como espectador basta con InSim. En Windows,
+Observador → Iniciar LFS como espectador usa el puerto de InSim de Studio
+en directo y en repeticiones. <b>Mostrar pedales en LFS</b> y <b>Ocultar
+retrovisor de persecución</b> vienen marcadas. Studio aplica las opciones
+marcadas disponibles en <code>cfg.txt</code> y las restaura al cerrar LFS.
+Desmarca ambas para iniciar el juego sin leer
+ni escribir <code>cfg.txt</code>.</p>
+<p>Si abres LFS manualmente, pulsa T y escribe <code>/insim {insim_port}</code>
 en el chat. Si has cambiado el puerto de InSim en Herramientas → Ajustes de
 captura…, copia el nuevo comando de Herramientas → Configurar LFS…</p>
 """

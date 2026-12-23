@@ -1,0 +1,623 @@
+"""One explicit, temporary remote Observer invite. No settings store for guests."""
+
+from __future__ import annotations
+
+import sys
+import time
+from pathlib import Path
+
+from PySide6.QtCore import QSignalBlocker, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QDesktopServices, QGuiApplication, QResizeEvent
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QFileDialog,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QProgressBar,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from ...app.observer_remote import RemoteShare
+from ...app.observer_server import ObserverServer
+from ...app.observer_tunnel import find_cloudflared
+from ...lfs_paths import settings
+from ..i18n import tr
+from ..theme import GRID_COLOR, PANEL_COLOR
+
+_TOOL_KEY = "observer/tunnel_executable"
+_DOWNLOADS = "https://developers.cloudflare.com/tunnel/downloads/"
+
+
+class RemoteInvitation(QFrame):
+    active_changed = Signal(bool)
+    step_changed = Signal()
+    camera_changed = Signal(bool)
+
+    def __init__(self, source: ObserverServer, *, video_available: bool):
+        super().__init__()
+        self._source = source
+        self._video_available = video_available
+        self._share: RemoteShare | None = None
+        self._url = ""
+        self._started = 0.0
+        self._stage = ""
+        self._engineer = False
+        self._on_grid = False
+        self._can_direct = False
+        self._executable: Path | None = None
+        self._timer = QTimer(self)
+        self._timer.setInterval(500)
+        self._timer.timeout.connect(self._check)
+
+        self.setObjectName("remoteInvite")
+        self.setStyleSheet(
+            f"QFrame#remoteInvite {{background:{PANEL_COLOR};border:1px solid {GRID_COLOR};border-radius:6px;}}"
+            "QPushButton:checked {color:#bce3ff;border-color:#487da5;}"
+            "QPushButton#remoteStop {color:#ffc9c9;border-color:#9b535e;}"
+            "QPushButton#remoteCopy {color:#e2f5ff;background:#19466a;border-color:#538fc3;font-weight:600;}"
+            "QLineEdit#inviteUrl {color:#e2ebf5;background:#0d141e;border:1px solid #485d70;padding:6px;}"
+            "QLineEdit#inviteCode {font-size:21px;font-weight:600;color:#eef8ff;"
+            "background:#0d141e;border:2px solid #5895bf;border-radius:4px;padding:4px;}"
+            "QLineEdit#inviteCode:focus {border-color:#6ed4ff;}"
+            "QPushButton#inviteApprove:enabled {background:#15634f;color:white;font-weight:600;}"
+        )
+        panel = QVBoxLayout(self)
+        panel.setContentsMargins(14, 10, 14, 10)
+        panel.setSpacing(7)
+        head = QHBoxLayout()
+        self._toggle = QPushButton(tr("Share over the Internet"))
+        self._toggle.setCheckable(True)
+        self._toggle.toggled.connect(self._expand)
+        head.addWidget(self._toggle)
+        self._step = self._caption("")
+        self._step.setWordWrap(False)
+        self._step.setStyleSheet("font-weight:600; font-size:15px; color:#83d6ff;")
+        head.addWidget(self._step)
+        self._scope = self._caption("")
+        head.addWidget(self._scope, 1)
+        panel.addLayout(head)
+
+        self._form = QWidget()
+        form = QVBoxLayout(self._form)
+        form.setContentsMargins(0, 0, 0, 0)
+        form.setSpacing(7)
+        form.addWidget(
+            self._caption(
+                tr(
+                    "Send the link privately. Authorize up to two devices, each with its own code. You have 10 minutes per device."
+                )
+            )
+        )
+        self._before_start = QCheckBox(tr("Invite my engineer before driving"))
+        self._before_start.hide()
+        self._before_start.toggled.connect(self._scope_text)
+        form.addWidget(self._before_start)
+        self._row = QHBoxLayout()
+        self._video = QCheckBox(tr("Include live game video"))
+        self._audio = QCheckBox(tr("LFS audio"))
+        self._video.setEnabled(video_available)
+        if video_available:
+            self._video.setToolTip(
+                tr("Up to 1080p at 30 fps, depending on the game window and the connection.")
+            )
+        else:
+            self._video.setToolTip(tr("Video requires the Windows video components."))
+        self._audio.setEnabled(False)
+        self._video.toggled.connect(self._with_video)
+        self._row.addWidget(self._video)
+        self._row.addWidget(self._audio)
+        self._row.addStretch()
+        form.addLayout(self._row)
+        self._privacy = self._caption("")
+        form.addWidget(self._privacy)
+        self._tools = QHBoxLayout()
+        self._pick = QPushButton(tr("Choose cloudflared.exe"))
+        self._pick.clicked.connect(self._select)
+        self._download = QPushButton(tr("Get cloudflared"))
+        self._download.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(_DOWNLOADS)))
+        self._tools.addWidget(self._pick)
+        self._tools.addWidget(self._download)
+        self._tools.addStretch()
+        form.addLayout(self._tools)
+        panel.addWidget(self._form)
+        self._progress = QProgressBar()
+        self._progress.setRange(0, 0)
+        self._progress.setTextVisible(False)
+        self._progress.setFixedHeight(5)
+        self._progress.setAccessibleName(tr("Creating a temporary link…"))
+        panel.addWidget(self._progress)
+        self._link_row = QHBoxLayout()
+        self._address = QLineEdit()
+        self._address.setObjectName("inviteUrl")
+        self._address.setReadOnly(True)
+        self._address.setAccessibleName(tr("Private link for your guest"))
+        self._copy = QPushButton(tr("Copy private link"))
+        self._copy.setObjectName("remoteCopy")
+        self._copy.setMinimumHeight(34)
+        self._link_row.addWidget(self._address, 1)
+        self._link_row.addWidget(self._copy)
+        panel.addLayout(self._link_row)
+        self._code_title = self._caption(tr("3  ·  Enter the guest’s six digits here"))
+        self._code_title.setStyleSheet("color:#bce3ff;font-weight:600;font-size:14px;")
+        panel.addWidget(self._code_title)
+        self._pairing = QWidget()
+        pairing = QHBoxLayout(self._pairing)
+        pairing.setContentsMargins(0, 0, 0, 0)
+        self._code = QLineEdit()
+        self._code.setAccessibleName(tr("Guest code"))
+        self._code.setPlaceholderText("000 000")
+        self._code.setInputMask("000 000;_")
+        self._code.setFixedWidth(148)
+        self._code.setObjectName("inviteCode")
+        self._code.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._approve = QPushButton(tr("Authorize"))
+        self._approve.setObjectName("inviteApprove")
+        self._approve.setMinimumHeight(36)
+        self._approve.setEnabled(False)
+        self._code.textChanged.connect(self._code_changed)
+        self._code.returnPressed.connect(self._approve.click)
+        self._approve.clicked.connect(self._authorize)
+        self._instructions = self._caption("")
+        pairing.addWidget(self._code)
+        pairing.addWidget(self._approve)
+        pairing.addWidget(self._instructions, 1)
+        panel.addWidget(self._pairing)
+        self._device_rows: dict[int, QWidget] = {}
+        self._device_labels: dict[int, QLabel] = {}
+        self._cameras: dict[int, QCheckBox] = {}
+        self._disconnects: dict[int, QPushButton] = {}
+        for number in (1, 2):
+            row = self._device_rows[number] = QWidget()
+            body = QVBoxLayout(row)
+            body.setContentsMargins(0, 3, 0, 3)
+            body.setSpacing(2)
+            line = QHBoxLayout()
+            label = self._device_labels[number] = self._caption("")
+            label.setStyleSheet("color:#bce3ff;font-weight:600;")
+            line.addWidget(label, 1)
+            remove = self._disconnects[number] = QPushButton(tr("Disconnect"))
+            remove.clicked.connect(lambda _checked=False, n=number: self._disconnect(n))
+            line.addWidget(remove)
+            body.addLayout(line)
+            camera = self._cameras[number] = QCheckBox(
+                tr("Let my guest choose the LFS driver and camera")
+            )
+            camera.setCursor(Qt.CursorShape.PointingHandCursor)
+            camera.setStyleSheet("font-weight:600; padding:4px 0;")
+            camera.toggled.connect(lambda checked, n=number: self._set_camera(checked, n))
+            body.addWidget(camera)
+            panel.addWidget(row)
+        self._camera = self._cameras[1]
+        self._camera_note = self._caption("")
+        panel.addWidget(self._camera_note)
+        self._add = QPushButton(tr("Add device"))
+        self._add.clicked.connect(self._toggle_device)
+        panel.addWidget(self._add)
+        self._actions = QHBoxLayout()
+        self._create = QPushButton(tr("Create private link"))
+        self._create.setMinimumHeight(34)
+        self._stop = QPushButton(tr("Stop sharing"))
+        self._stop.setObjectName("remoteStop")
+        self._create.clicked.connect(self._start)
+        self._copy.clicked.connect(self._copy_url)
+        self._stop.clicked.connect(self.stop)
+        self._status = self._caption("")
+        for button in (self._create, self._stop):
+            self._actions.addWidget(button)
+        self._actions.addWidget(self._status, 1)
+        panel.addLayout(self._actions)
+        for button in self.findChildren(QPushButton):
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._display()
+        self.hide()
+
+    @property
+    def active(self) -> bool:
+        return self._share is not None
+
+    @property
+    def spectator_video(self) -> bool:
+        return self.active and not self._engineer and self._video.isChecked()
+
+    @property
+    def spectator_streaming(self) -> bool:
+        """A guest is actually receiving video, independently of camera control."""
+        return bool(self._share and not self._engineer and self._share.spectator_streaming)
+
+    def _code_changed(self, text: str) -> None:
+        self._approve.setEnabled(len(text.replace(" ", "")) == 6)
+        self._instructions.setText(
+            tr(
+                "Your guest clicks Request access and reads you the code. Enter it here and press Authorize within two minutes."
+            )
+        )
+
+    def _authorize(self) -> None:
+        if not self._share or not self._url or not self._share.inviting:
+            return
+        code = self._code.text().replace(" ", "")
+        self._code.clear()
+        if not self._share.approve(code):
+            self._instructions.setText(tr("Invalid or expired code. Check with your guest."))
+            self._code.setFocus()
+            return
+        self._check()
+
+    def _toggle_device(self) -> None:
+        share = self._share
+        if not share or not share.devices:
+            return
+        # Honour the displayed Cancel action even if the invitation expired
+        # between the last refresh and this click.
+        if self._stage in ("link", "code"):
+            share.cancel_add()
+        elif not share.add_device():
+            return
+        self._code.clear()
+        self._code_changed("")
+        self._copy.setText(tr("Copy private link"))
+        self._check()
+
+    def _disconnect(self, number: int) -> None:
+        if self._share:
+            self._share.disconnect(number)
+            self._check()
+
+    @staticmethod
+    def _caption(message: str) -> QLabel:
+        label = QLabel(message)
+        label.setTextFormat(Qt.TextFormat.PlainText)
+        label.setWordWrap(True)
+        label.setStyleSheet("color:#b7c8d8;")
+        return label
+
+    def sync(self, engineer: bool) -> None:
+        if engineer != self._engineer:
+            self.stop()
+        self._engineer = engineer
+        self.setVisible(sys.platform == "win32" and self._source.is_running())
+        self._scope_text()
+        self._display()
+
+    def set_grid(self, available: bool) -> None:
+        if self._on_grid == available:
+            return
+        self._on_grid = available
+        if not available:
+            self._before_start.setChecked(False)
+        self._display()
+
+    @property
+    def keeps_engineer(self) -> bool:
+        return self.active and self._engineer
+
+    @property
+    def camera_operator(self) -> RemoteShare | None:
+        if self._share and self._share.camera_allowed:
+            return self._share
+        return None
+
+    def allow_spectator_camera(self, available: bool) -> None:
+        if self._can_direct == available:
+            return
+        self._can_direct = available
+        if not available:
+            self._clear_cameras()
+        self._display()
+
+    def _clear_cameras(self) -> None:
+        for box in self._cameras.values():
+            box.setChecked(False)
+
+    def _set_camera(self, checked: bool, number: int) -> None:
+        share = self._share
+        if checked and not (
+            self._can_direct and not self._engineer and share and number in share.devices
+        ):
+            self._cameras[number].setChecked(False)
+            return
+        if share:
+            if checked:
+                self._cameras[3 - number].setChecked(False)
+                share.set_camera(True, device=number)
+            elif share.operator == number:
+                share.set_camera(False)
+        self.camera_changed.emit(checked)
+        self._scope_text()
+
+    def _scope_text(self) -> None:
+        if self._source.on_lan():
+            text = tr("Disable local network access before inviting a remote guest.")
+        elif self._engineer or self._before_start.isChecked():
+            text = tr(
+                "Your engineer can see fuel, tyres and inputs while LFS identifies you. Access stays on across restarts until either of you disconnects."
+            )
+        elif self.camera_operator:
+            text = tr("A guest can change the shared LFS camera. Untick to take control back.")
+        else:
+            text = tr("Share timing, the map and comparisons. LFS camera access is off by default.")
+        self._scope.setText(text)
+
+    def _display(self) -> None:
+        active = self._share is not None
+        edit = self._toggle.isChecked() and not active and not self._source.on_lan()
+        self._form.setVisible(edit)
+        self._before_start.setVisible(edit and self._on_grid and not self._engineer)
+        self._create.setVisible(edit)
+        pending = bool(self._share and self._url and self._share.inviting)
+        creating = active and not self._url
+        self._toggle.setVisible(not active)
+        self._step.setVisible(active)
+        self._progress.setVisible(creating)
+        self._address.setVisible(pending)
+        self._code_title.setVisible(pending)
+        devices = self._share.devices if self._share else {}
+        joining = self._share.joining if self._share else 0
+        operator = self._share.operator if self._share else 0
+        for number, row in self._device_rows.items():
+            known = number in devices or joining == number
+            row.setVisible(known)
+            box = self._cameras[number]
+            box.setVisible(known and not self._engineer)
+            box.setEnabled(number in devices and self._can_direct and not self._engineer)
+            if box.isChecked() and operator != number:
+                with QSignalBlocker(box):
+                    box.setChecked(False)
+                self.camera_changed.emit(False)
+                self._scope_text()
+            if known:
+                name = tr("Device 1") if number == 1 else tr("Device 2")
+                state = tr("Connected") if devices.get(number) else tr("Waiting for browser")
+                self._device_labels[number].setText(f"{name}  ·  {state}")
+                box.setAccessibleName(f"{name} · {box.text()}")
+                remove = self._disconnects[number]
+                remove.setVisible(bool(devices))
+                remove.setText(tr("Cancel") if joining == number else tr("Disconnect"))
+                remove.setAccessibleName(f"{name} · {remove.text()}")
+        self._add.setVisible(len(devices) == 1 and not joining)
+        self._add.setText(tr("Cancel") if pending else tr("Add device"))
+        paired = bool(devices and not self._engineer)
+        self._camera_note.setVisible(paired)
+        if paired:
+            self._camera_note.setText(
+                tr("Everyone sees the same view. Only one guest can control the camera at a time.")
+                if self._can_direct
+                else tr("Available when LFS allows spectator cameras and capture is off.")
+            )
+        if not pending:
+            self._address.clear()
+        elif self._address.text() != self._url:
+            self._address.setText(self._url)
+            self._address.setCursorPosition(0)
+        stage = ""
+        if creating:
+            stage = "create"
+        elif pending and self._share:
+            stage = "code" if self._share.code_pending else "link"
+        elif active:
+            stage = "paired"
+        if self._stage != stage:
+            if self._stage == "code":
+                # The request ended. Do not leave an expired code ready to submit.
+                self._code.clear()
+            self._stage = stage
+            self._step.setText(
+                {
+                    "create": tr("1  ·  Creating your link…"),
+                    "link": tr("2  ·  Link ready to share"),
+                    "code": tr("2  ·  Link ready to share"),
+                    "paired": tr("Private connection"),
+                    "": "",
+                }[stage]
+            )
+            self._code_title.setText(
+                tr("3  ·  Access requested. Enter the code here")
+                if stage == "code"
+                else tr("3  ·  Enter the guest’s six digits here")
+            )
+            if stage == "code" and self.window().isActiveWindow():
+                self._code.setFocus()
+            if active:
+                self.step_changed.emit()
+        self._pairing.setVisible(pending)
+        self._copy.setVisible(pending)
+        self._stop.setVisible(active)
+        self._status.setVisible((active or edit) and bool(self._status.text()))
+        self._toggle.setEnabled(not active and not self._source.on_lan())
+        self._fit_height()
+
+    def _fit_height(self) -> None:
+        # The surrounding scroll area must not compress wrapped privacy text.
+        layout = self.layout()
+        if layout is not None and self.isVisible():
+            width = max(120, self.width() - 34)
+            self._privacy.setMinimumHeight(max(0, self._privacy.heightForWidth(width)))
+            height = max(layout.minimumSize().height(), layout.totalHeightForWidth(self.width()))
+            if height > 0 and height != self.minimumHeight():
+                self.setMinimumHeight(height)
+
+    def _expand(self, enabled: bool) -> None:
+        if not enabled:
+            self._before_start.setChecked(False)
+            self._video.setChecked(False)
+        if enabled:
+            previous = str(settings().value(_TOOL_KEY, "") or "")
+            self._executable = find_cloudflared(previous)
+            self._pick.setToolTip(str(self._executable or ""))
+            self._download.setVisible(self._executable is None)
+            self._message(
+                ""
+                if self._executable
+                else tr(
+                    "Cloudflare is still required on the game PC. The guest only needs a browser."
+                )
+            )
+            self._with_video(self._video.isChecked())
+            self._create.setFocus()
+        self._display()
+
+    def _with_video(self, enabled: bool) -> None:
+        self._audio.setEnabled(enabled)
+        if not enabled:
+            self._audio.setChecked(False)
+        self._privacy.setText(
+            tr(
+                "Cloudflare carries the Observer page and data. Direct video shares both public IP addresses and may be blocked by some networks."
+            )
+            + (
+                " " + tr("The guest can see the game window, including LFS menus and chat.")
+                if enabled
+                else ""
+            )
+        )
+        self._fit_height()
+
+    def _select(self) -> bool:
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            tr("Choose cloudflared.exe"),
+            str(self._executable or ""),
+            tr("Cloudflare connector (cloudflared.exe cloudflared-windows-amd64.exe)"),
+        )
+        if not path:
+            return False
+        self._executable = Path(path)
+        self._pick.setToolTip(path)
+        self._download.hide()
+        self._message("")
+        return True
+
+    def _message(self, text: str, *, error: bool = False) -> None:
+        if self._status.text() != text:
+            self._status.setText(text)
+            self._status.setStyleSheet("color:#ffd190;" if error else "color:#bfdef6;")
+        self._display()
+
+    def _start(self) -> None:
+        if self._share or not self._source.is_running() or self._source.on_lan():
+            return
+        if not self._executable and not self._select():
+            return
+        if not self._executable or not self._toggle.isChecked():
+            return
+        prepare = self._before_start.isChecked() and self._on_grid
+        if not prepare and self._source.remote_session(self._engineer) is None:
+            self._message(tr("Waiting for verified driver telemetry."), error=True)
+            return
+        if self._source.game_video_status()[0]:
+            self._message(tr("Stop local video sharing first."), error=True)
+            return
+        try:
+            self._share = RemoteShare(
+                self._source,
+                self._executable,
+                engineer=self._engineer or prepare,
+                before_start=prepare,
+                video=self._video_available and self._video.isChecked(),
+                audio=self._audio.isChecked(),
+            )
+        except (OSError, RuntimeError, ValueError):
+            self._error("start")
+            return
+        if prepare:
+            self._engineer = True
+            self._before_start.setChecked(False)
+        self._code_changed("")
+        self._started = time.monotonic()
+        self._message(tr("Creating a temporary link…"))
+        self.active_changed.emit(True)
+        self._timer.start()
+
+    def _check(self) -> None:
+        if not self._share:
+            return
+        url, error, connected = self._share.status()
+        if error:
+            if error == "left":
+                self.stop()
+                self._message(tr("The guest disconnected. Create a new link to share again."))
+            else:
+                self._error(error)
+        elif not url:
+            elapsed = max(0, int(time.monotonic() - self._started))
+            note = (
+                tr("Waiting for Cloudflare to publish the address. This can take several minutes.")
+                if self._share.waiting_dns
+                else tr("Connecting to Cloudflare…")
+            )
+            self._message(f"{elapsed // 60:02d}:{elapsed % 60:02d}   {note}")
+        else:
+            if not self._url:
+                self._url = url
+                settings().setValue(_TOOL_KEY, str(self._executable))
+            if self._share.inviting and self._share.devices:
+                status = tr("Open the same link on the other device and request a new code.")
+            elif len(self._share.devices) == 2:
+                status = tr("Two devices authorized")
+            elif self._share.approved:
+                status = (
+                    tr("Guest connected")
+                    if connected
+                    else tr("Waiting for the authorized browser…")
+                )
+            elif self._share.code_pending:
+                status = tr("Waiting for your approval")
+            else:
+                status = tr("Send the link privately via Discord or Telegram")
+            if self._video.isChecked():
+                status += " · " + (
+                    tr("Video with audio") if self._audio.isChecked() else tr("Video without audio")
+                )
+            self._message(status)
+
+    def _error(self, error: str) -> None:
+        self.stop()
+        if error in ("version", "missing", "config"):
+            self._executable = None
+            self._pick.setToolTip("")
+            self._download.show()
+            message = tr("Choose the latest official cloudflared executable.")
+        elif error == "expired":
+            message = tr("This invitation expired. Create a new link.")
+        elif error == "timeout":
+            message = tr("The address is still unavailable. Try Create private link again.")
+        elif error == "closed":
+            message = tr("Sharing stopped. The session, mode or connection changed.")
+        else:
+            message = tr("Could not create a protected link. Check cloudflared and the connection.")
+        self._message(message, error=True)
+
+    def _copy_url(self) -> None:
+        if self._share and self._url and self._share.status()[0] == self._url:
+            QGuiApplication.clipboard().setText(self._url)
+            self._copy.setText(tr("Copied"))
+
+    def stop(self) -> None:
+        if not self._share:
+            # Closing the page or changing mode also cancels an unsubmitted invite.
+            self._before_start.setChecked(False)
+            self._video.setChecked(False)
+            return
+        self._timer.stop()
+        self._clear_cameras()
+        share, self._share = self._share, None
+        self._url = ""
+        share.close()
+        self._copy.setText(tr("Copy private link"))
+        self._video.setChecked(False)
+        self._code.clear()
+        self._message(tr("Link closed. Create a new invitation to share again."))
+        self.active_changed.emit(False)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        direction = QHBoxLayout.Direction
+        for layout in (self._row, self._actions, self._tools, self._link_row):
+            layout.setDirection(
+                direction.TopToBottom if self.width() < 610 else direction.LeftToRight
+            )
+        self._fit_height()

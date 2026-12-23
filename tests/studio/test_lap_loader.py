@@ -225,6 +225,62 @@ def test_a_lap_asked_for_again_later_is_announced_again(qapp, tmp_path: Path, lo
     assert len(listener.batches) == 2
 
 
+@pytest.mark.parametrize("missing", [False, True])
+def test_request_after_replacement_supersedes_a_queued_result(qapp, tmp_path, missing):
+    path = tmp_path / "s_lap01.csv"
+    if not missing:
+        write_capture(path, drive(start_m=0.0, end_m=40.0))
+    loader = LapLoader(WorkspaceState(tmp_path))
+    listener = Listener(loader)
+    try:
+        loader.request(path)
+        # The worker is done, but the GUI has yet to process the result.
+        assert loader._pool.waitForDone(5000)
+        assert loader.is_loading() and not listener.loaded and not listener.failed
+        replacement = drive(start_m=0.0, end_m=100.0)
+        write_capture(path, replacement)
+        loader.request(path)
+        assert loader.wait_idle()
+    finally:
+        loader.shutdown()
+
+    assert not listener.failed
+    ((loaded, lap),) = listener.loaded
+    assert loaded == path and len(lap.raw) == len(replacement)
+    (batch,) = listener.batches
+    assert batch.laps == {path: lap} and not batch.failed
+
+
+@pytest.mark.parametrize("missing", [False, True])
+def test_retry_in_the_same_batch_has_only_one_final_outcome(qapp, tmp_path, missing):
+    path = tmp_path / "s_lap01.csv"
+    loader = LapLoader(WorkspaceState(tmp_path))
+    listener = Listener(loader)
+
+    def retry(*_args):
+        if missing:
+            write_capture(path, drive(start_m=0.0, end_m=40.0))
+        else:
+            path.unlink()
+        loader.request(path)
+
+    if missing:
+        loader.lap_failed.connect(retry)
+    else:
+        write_capture(path, drive(start_m=0.0, end_m=40.0))
+        loader.lap_loaded.connect(retry)
+    try:
+        loader.request(path)
+        assert loader.wait_idle()
+    finally:
+        loader.shutdown()
+
+    assert len(listener.loaded) == len(listener.failed) == 1
+    (batch,) = listener.batches
+    assert len(batch) == 1
+    assert path in (batch.laps if missing else batch.failed)
+
+
 def test_nothing_is_announced_after_shutdown(qapp, tmp_path: Path):
     path = write_capture(tmp_path / "s_lap01.csv", drive(start_m=0.0, end_m=40.0))
     loader = LapLoader(WorkspaceState(tmp_path))

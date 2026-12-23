@@ -57,6 +57,7 @@ from PySide6.QtCore import (
     Signal,
 )
 
+from ...telemetry.lap_cache import CacheKey
 from ..i18n import tr
 from ..worker_gc import GcPause
 
@@ -75,7 +76,8 @@ def NO_SAMPLES_MESSAGE() -> str:
 class LapBatch:
     """What a batch of load requests ended with (payload of ``batch_loaded``).
 
-    Both dictionaries are keyed by the path as it was requested.
+    Both dictionaries are keyed by the path as it was requested. If
+    requested again in the same batch, only its final outcome is kept.
     """
 
     #: The laps that were loaded.
@@ -103,10 +105,16 @@ def _prepare(lap: LapTelemetry) -> None:
     _ = lap.lap_span
 
 
+@dataclass
+class _Pending:
+    paths: list[Path]
+    requested_again: bool = False
+
+
 class _Results(QObject):
     """Carries a worker's result to the GUI thread."""
 
-    done = Signal(str, object, str)  # (file key, LapTelemetry | None, error message)
+    done = Signal(str, object, str, object)  # (file key, lap, error message, source version)
 
 
 class _LoaderTask(QRunnable):
@@ -123,7 +131,11 @@ class _LoaderTask(QRunnable):
     def run(self) -> None:
         lap: LapTelemetry | None = None
         error = ""
+        version = None
         try:
+            # Keep the initial version even if the read fails. A missing
+            # file can appear before the GUI gets its queued result.
+            version = CacheKey.for_path(self._path)
             lap = self._workspace.load_lap(self._path)
             if lap.is_empty:
                 # An empty or header-only file: nothing to draw, and
@@ -136,7 +148,7 @@ class _LoaderTask(QRunnable):
             lap, error = None, str(exc) or type(exc).__name__
         # RuntimeError: the loader was deleted while this lap was loading.
         with contextlib.suppress(RuntimeError):
-            self._results.done.emit(self._key, lap, error)
+            self._results.done.emit(self._key, lap, error, version)
 
 
 class LapLoader(QObject):
@@ -161,7 +173,7 @@ class LapLoader(QObject):
         self._pool = QThreadPool(self)
         self._pool.setMaxThreadCount(max(1, int(max_workers)))
         # File key -> the paths it was requested as (usually one).
-        self._pending: dict[str, list[Path]] = {}
+        self._pending: dict[str, _Pending] = {}
         self._batch_laps: dict[Path, LapTelemetry] = {}
         self._batch_failed: dict[Path, str] = {}
         self._closed = False
@@ -173,9 +185,8 @@ class LapLoader(QObject):
     def request(self, path: str | Path) -> None:
         """Queue a lap load.
 
-        Asking again for a file that is already being loaded adds nothing:
-        there is one load per file and one ``lap_loaded`` (or
-        ``lap_failed``) for it, which every listener receives.
+        Concurrent requests share one load per version of the file. All
+        listeners receive the result for the most recent request.
         """
         if self._closed:
             return
@@ -183,10 +194,11 @@ class LapLoader(QObject):
         key = _file_key(path)
         waiting = self._pending.get(key)
         if waiting is not None:
-            if path not in waiting:
-                waiting.append(path)
+            if path not in waiting.paths:
+                waiting.paths.append(path)
+            waiting.requested_again = True
             return
-        self._pending[key] = [path]
+        self._pending[key] = _Pending([path])
         self._gc_pause.hold()
         self._pool.start(_LoaderTask(self, key, path))
 
@@ -215,6 +227,8 @@ class LapLoader(QObject):
         """Drain the pool on app close (best effort)."""
         self._closed = True
         self._pending.clear()
+        self._batch_laps.clear()
+        self._batch_failed.clear()
         self._pool.clear()
         self._pool.waitForDone(int(wait_ms))
         self._gc_pause.release()
@@ -223,15 +237,27 @@ class LapLoader(QObject):
     # Results (GUI thread)
     # ------------------------------------------------------------------
 
-    def _on_done(self, key: str, lap: object, error: str) -> None:
+    def _on_done(self, key: str, lap: object, error: str, version: CacheKey | None) -> None:
         if self._closed:
             return
-        for path in self._pending.pop(key, []):
+        waiting = self._pending[key]
+        # A rescan may have asked for a replacement while the old result
+        # was still queued. Keep its aliases and announce the new read once.
+        if waiting.requested_again and version != CacheKey.for_path(waiting.paths[0]):
+            waiting.requested_again = False
+            self._pool.start(_LoaderTask(self, key, waiting.paths[0]))
+            return
+        del self._pending[key]
+        for path in waiting.paths:
+            if self._closed:
+                return
             if lap is None:
+                self._batch_laps.pop(path, None)
                 self._batch_failed[path] = error
                 self.lap_failed.emit(path, error)
             else:
                 # The signal carries ``object``: the worker sends a lap or None.
+                self._batch_failed.pop(path, None)
                 self._batch_laps[path] = lap  # type: ignore[assignment]
                 self.lap_loaded.emit(path, lap)
         if self._pending:

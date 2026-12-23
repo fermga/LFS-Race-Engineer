@@ -124,6 +124,25 @@ def test_the_table_says_what_each_file_is(qapp):
     assert tr("Reading this capture…") in tips[5]
 
 
+def test_catalog_paths_are_current_when_row_signals_arrive(qapp):
+    model = CapturesTableModel()
+    rows = []
+
+    def remember(*_):
+        rows.append([model.row_of(cap.path) for cap in model.captures()])
+
+    model.rowsInserted.connect(remember)
+    model.rowsRemoved.connect(remember)
+    a, b, c, d = (_info(f"{name}.csv") for name in "abcd")
+    model.sync([a, b])
+    model.upsert(c)
+    model.sync([a, c, d])
+    model.remove(a.path)
+
+    assert rows == [[0, 1], [0, 1, 2], [0, 1], [0, 1, 2], [0, 1]]
+    assert model.row_of(a.path) == model.row_of(b.path) == -1
+
+
 def test_sync_changes_the_rows_in_place_without_resetting_the_model(qapp):
     model = CapturesTableModel()
     events: list[str] = []
@@ -488,6 +507,71 @@ def _box(dock, row):
     return QPoint(
         header.width() // 2, header.sectionViewportPosition(row) + header.sectionSize(row) // 2
     )
+
+
+@pytest.mark.parametrize(
+    "replacement", [{"track": "AS1"}, {"car": "XRT"}, {"complete": False}, {"kind": "session"}]
+)
+def test_refresh_rechecks_the_pinned_file_even_when_it_is_not_selected(capture_picker, replacement):
+    dock, (fixed, selected, *_) = capture_picker
+    heard = []
+    dock._signals.laps_compared.connect(heard.append)
+    assert dock.set_reference(fixed)
+    dock.select_paths([selected])
+    assert heard == [[fixed, selected]]
+
+    _meta_capture(fixed.parent, fixed.name, **replacement)
+    dock.refresh_action.trigger()
+    assert dock.selected_paths() == [selected]
+    assert heard == [[fixed, selected], [selected]]
+    assert dock._signals.reference_lap() is None
+    assert not dock._model.is_reference(fixed)
+    again = CapturesDock(WorkspaceState(fixed.parent), SignalBus())
+    try:
+        assert again.reference_for(selected) is None
+    finally:
+        again.shutdown()
+        dispose(again)
+
+
+@pytest.mark.parametrize("car", ["XFG", "XRT", None])
+def test_reference_waits_for_the_indexer_to_identify_a_replacement(capture_picker, car):
+    dock, (fixed, selected, *_) = capture_picker
+    assert dock.set_reference(fixed)
+    dock.select_paths([selected])
+    if car is None:
+        fixed.write_text("unrelated,data\n1,2\n", encoding="utf-8")
+    else:
+        write_capture(fixed, flying_lap(track="BL1", car=car, length_m=3296.5))
+    dock.refresh()
+    assert dock.is_pending(fixed) and dock._model.is_reference(fixed)
+    assert dock._signals.reference_lap() is None
+    assert dock.wait_until_indexed()
+    assert dock._signals.reference_lap() == (fixed if car == "XFG" else None)
+    assert dock._model.is_reference(fixed) == (car == "XFG")
+
+
+def test_a_reference_outside_the_current_folder_is_preserved(capture_picker, tmp_path):
+    dock, (fixed, *_) = capture_picker
+    assert dock.set_reference(fixed)
+    selected = _meta_capture(tmp_path / "another", "lap01.csv")
+    dock._workspace.workspace = selected.parent
+    dock.refresh()
+    assert dock._model.row_of(fixed) == -1
+    dock.select_paths([selected])
+    assert dock._signals.reference_lap() == fixed
+
+
+def test_pending_reference_can_be_cleared_even_without_car_and_track(capture_picker):
+    dock, (fixed, *_) = capture_picker
+    assert dock.set_reference(fixed)
+    write_capture(fixed, flying_lap(track="BL1", length_m=3296.5))
+    dock.refresh()
+    assert dock.is_pending(fixed)
+    dock.clear_reference(fixed)
+    assert not dock._model.is_reference(fixed)
+    assert dock.wait_until_indexed()
+    assert not dock._model.is_reference(fixed)
 
 
 def test_boxes_toggle_laps_while_row_clicks_and_modifiers_keep_their_meaning(capture_picker):

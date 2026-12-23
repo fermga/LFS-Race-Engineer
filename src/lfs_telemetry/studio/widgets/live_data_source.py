@@ -91,7 +91,7 @@ def snapshot_fuel_margin(snap: Mapping[str, Any]) -> object:
     if margin is None or snap.get("insim_connected") is False or snap.get("capture_ended"):
         return None
     own = snapshot_observed_row(snap)
-    if not own or own.get("laps_down") or own.get("finished"):
+    if not own or own.get("in_pit") or own.get("laps_down") or own.get("finished"):
         return None
     return margin
 

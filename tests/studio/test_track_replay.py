@@ -24,6 +24,7 @@ from lfs_telemetry.studio.widgets.track_map_dock import (  # noqa: E402
     TrackMapDock,
 )
 from lfs_telemetry.telemetry.lap import LapTelemetry  # noqa: E402
+from tests.studio._dock_fixtures import StubLoader  # noqa: E402
 
 ASSETS = Path(__file__).resolve().parents[2] / "assets"
 LAP1 = ASSETS / "synthetic_BL1_FBM_lap01.csv"
@@ -35,29 +36,9 @@ def qapp():
     return create_app([sys.argv[0]])
 
 
-class _StubLoader:
-    """Bare-bones stand-in for :class:`LapLoader`.
-
-    The dock only needs ``lap_loaded``/``laps_unloaded`` signals to wire
-    its slots; the test drives the slots directly via the bus, so a
-    namespace exposing the two Qt signals is enough.
-    """
-
-    def __init__(self) -> None:
-        from PySide6.QtCore import QObject, Signal
-
-        class _Bus(QObject):
-            lap_loaded = Signal(object, object)
-            laps_unloaded = Signal(object)
-
-        self._bus = _Bus()
-        self.lap_loaded = self._bus.lap_loaded
-        self.laps_unloaded = self._bus.laps_unloaded
-
-
 def _make_dock(qapp):
     bus = SignalBus()
-    loader = _StubLoader()
+    loader = StubLoader()
     dock = TrackMapDock(loader, bus)
     return dock, bus
 

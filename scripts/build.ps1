@@ -143,6 +143,7 @@ if (-not $SkipSelfTest) {
     if (-not (Test-Path $report)) { throw "Self-test wrote no report (exit code $($proc.ExitCode))" }
     $result = Get-Content $report -Raw | ConvertFrom-Json
     if ($proc.ExitCode -ne 0 -or -not $result.ok) { throw "Self-test failed:`n$($result.error)" }
+    if (-not ($result.observer_media.vp8 -and $result.observer_media.opus)) { throw "Observer media test did not run" }
     if ($result.version -ne $Version) { throw "The exe reports version '$($result.version)', pyproject.toml says '$Version'" }
     if ($Commit -and $result.commit -ne $Commit) { throw "The exe reports commit '$($result.commit)', expected '$Commit'" }
     $fileVersion = (Get-Item $Exe).VersionInfo.FileVersion
@@ -152,6 +153,10 @@ if (-not $SkipSelfTest) {
     Write-Host "==> CLI smoke test"
     $cli = Start-Process -FilePath $Exe -ArgumentList @("--cli", "capture", "--help") -Wait -PassThru -WindowStyle Hidden
     if ($cli.ExitCode -ne 0) { throw "'--cli capture --help' exited with code $($cli.ExitCode)" }
+    $launch = Start-Process -FilePath $Exe -ArgumentList @("--replay-launch", "--help") -Wait -PassThru -WindowStyle Hidden
+    if ($launch.ExitCode -ne 0) { throw "'--replay-launch --help' exited with code $($launch.ExitCode)" }
+    $supervisor = Start-Process -FilePath $Exe -ArgumentList @("--engineer-tunnel", "--help") -Wait -PassThru -WindowStyle Hidden
+    if ($supervisor.ExitCode -ne 0) { throw "'--engineer-tunnel --help' exited with code $($supervisor.ExitCode)" }
 }
 
 # --- Installer -------------------------------------------------------------

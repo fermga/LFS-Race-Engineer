@@ -22,9 +22,11 @@ Texts are in the language of the interface.
 
 from __future__ import annotations
 
+import csv
 import datetime as dt
 import re
-from collections.abc import Sequence
+import tempfile
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -136,13 +138,9 @@ def axis_line(axis_kind: str, window: tuple[float, float] | None) -> str:
         unit = "s"
     if window is None:
         return what + " · " + tr("whole lap")
-    return (
-        what
-        + " · "
-        + tr("from {lo} to {hi} {unit}").format(
-            lo=f"{window[0]:.0f}", hi=f"{window[1]:.0f}", unit=unit
-        )
-    )
+    # Match the precision of the exported time and distance samples.
+    lo, hi = (f"{value:.3f}".rstrip("0").rstrip(".") for value in window)
+    return what + " · " + tr("from {lo} to {hi} {unit}").format(lo=lo, hi=hi, unit=unit)
 
 
 def x_column(axis_kind: str) -> Column:
@@ -329,13 +327,36 @@ def standing_notes(n_laps: int) -> list[str]:
     return notes
 
 
+def _write_export(path: str | Path, write: Callable[[Path], bool]) -> bool:
+    """Replace a previous export only after its successor is complete."""
+    target = Path(path)
+    # Keep both files on one volume and close the handle before reopening
+    # the file in Python or Qt on Windows.
+    with tempfile.NamedTemporaryFile(dir=target.parent, suffix=".part", delete=False) as temp:
+        pending = Path(temp.name)
+    try:
+        if not write(pending):
+            return False
+        pending.replace(target)
+        return True
+    finally:
+        pending.unlink(missing_ok=True)
+
+
 def write_csv(path: str | Path, table: pd.DataFrame, lines: Sequence[str]) -> int:
     """Write ``lines`` as ``#`` comments and then ``table``; returns its rows."""
-    with open(path, "w", encoding="utf-8", newline="") as stream:
-        for line in lines:
-            stream.write(f"# {line}\n" if line else "#\n")
-        table.to_csv(stream, index=False, lineterminator="\n")
-    return len(table)
+    if table.empty:
+        return 0
+
+    def write(output: Path) -> bool:
+        with output.open("w", encoding="utf-8", newline="") as stream:
+            for line in lines:
+                stream.write(f"# {line}\n" if line else "#\n")
+            # A lap name such as "#1" must survive read_csv(..., comment="#").
+            table.to_csv(stream, index=False, lineterminator="\n", quoting=csv.QUOTE_NONNUMERIC)
+        return True
+
+    return len(table) if _write_export(path, write) else 0
 
 
 # ---------------------------------------------------------------------------
@@ -449,7 +470,9 @@ def compose_image(
             write(part.caption, caption_font, TEXT_COLOR, caption_h)
         if part.hint:
             write(part.hint, small_font, MUTED_COLOR, small_h)
-        painter.drawPixmap(_MARGIN, y, part.pixmap)
+        # The image reserves physical pixels, even if the source monitor
+        # uses a scale factor and grab() returns a high-DPI pixmap.
+        painter.drawPixmap(_MARGIN, y, part.pixmap.width(), part.pixmap.height(), part.pixmap)
         y += part.pixmap.height()
     y += _GAP
     stamp = dt.datetime.now().strftime("%Y-%m-%d %H:%M")
@@ -463,8 +486,14 @@ def compose_image(
 
 def save_png(image: QImage, path: str | Path) -> bool:
     """Write ``image`` to ``path`` as PNG, whatever its extension, with its texts."""
-    writer = QImageWriter(str(path), QByteArray(b"png"))
-    return bool(writer.write(image))
+
+    def write(output: Path) -> bool:
+        return bool(QImageWriter(str(output), QByteArray(b"png")).write(image))
+
+    try:
+        return _write_export(path, write)
+    except OSError:
+        return False
 
 
 __all__ = [

@@ -157,7 +157,7 @@ def test_the_fuel_window_and_the_dashboard_show_the_margin(source, dashboard):
         assert rgba == level_color(fmt.LEVEL_CRITICAL).rgba()
         assert _tile(dashboard._w_fuel_laps) == "2.9 (\u22120.4)"
 
-        for condition in ({"laps_down": 1}, {"finished": True}):
+        for condition in ({"laps_down": 1}, {"finished": True}, {"in_pit": True}):
             stale = real_snapshot(fuel_laps_remaining=2.9, fuel_margin_laps=-0.4)
             next(r for r in stale["standings"] if r["view"]).update(condition)
             source.feed(stale)

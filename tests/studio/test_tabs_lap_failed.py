@@ -26,9 +26,12 @@ from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.widgets.dampers_tab import DampersTab
 from lfs_telemetry.studio.widgets.sectors_tab import SectorsTab
 from lfs_telemetry.studio.widgets.stint_tab import StintTab, failed_laps_html
+from lfs_telemetry.studio.widgets.track_elevation_dock import TrackElevationDock
+from lfs_telemetry.studio.widgets.track_map_dock import TrackMapDock
 from lfs_telemetry.studio.workspace_state import WorkspaceState
 from lfs_telemetry.telemetry.car_calibration import CarSpec
 from lfs_telemetry.telemetry.lap import LapTelemetry
+from tests.lap_builders import schema_frame, write_capture
 from tests.studio._tab_fixtures import analysis_lap
 from tests.studio._workbook_fixtures import FakeLoader, dispose
 
@@ -173,6 +176,38 @@ def test_a_lap_that_arrives_after_all_clears_its_failure(tabs, good_lap):
 
     assert stint._failed == {} and dampers._failed == {}
     assert tr("Failed to load {name}: {error}").split("{")[0] not in stint._summary.text()
+
+
+def test_failed_reread_removes_the_previous_map_profile_and_dampers(qapp, tmp_path):
+    loader, bus = LapLoader(WorkspaceState(tmp_path)), SignalBus()
+    stint = StintTab(loader, bus)
+    track, elevation = TrackMapDock(loader, bus), TrackElevationDock(loader, bus)
+    dampers = DampersTab(loader, bus)
+    path = write_capture(tmp_path / "lap.csv", schema_frame(n=325))
+    try:
+        bus.laps_selected.emit([path])
+        assert loader.wait_idle()
+        assert path in track._lines and elevation._profile_x.size
+        assert path in dampers._loaded
+        path.write_bytes(b"")
+        bus.captures_refreshed.emit()
+        assert loader.wait_idle()
+        assert not track._lines and track._anchor_trace is None
+        assert not track._btn_play.isEnabled()
+        assert not elevation._profile_x.size and not elevation._traces
+        assert not dampers._loaded and not dampers._export_laps()
+        assert path in dampers._failed
+
+        write_capture(path, schema_frame(n=147))
+        bus.captures_refreshed.emit()
+        assert loader.wait_idle()
+        for loaded in (track._loaded_laps, elevation._loaded, dampers._loaded):
+            assert len(loaded[path].raw) == 147
+        assert path in track._lines and elevation._profile_x.size
+    finally:
+        loader.shutdown()
+        for tab in (stint, track, elevation, dampers):
+            dispose(tab)
 
 
 def test_many_failures_do_not_flood_the_header():

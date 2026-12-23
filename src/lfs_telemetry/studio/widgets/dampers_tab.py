@@ -689,6 +689,7 @@ class DampersTab(QWidget):
             self._refresh()
 
     def _on_lap_failed(self, path: Path, message: str) -> None:
+        self._loaded.pop(path, None)
         if path not in self._requested[:2]:
             return
         self._failed[path] = message

@@ -296,6 +296,77 @@ def test_laps_listed_late_are_selected_when_the_list_arrives(qapp, workspace, mo
         _close(second)
 
 
+def _legacy_lap(workspace: Path) -> Path:
+    """A valid capture without a schema line only appears after indexing."""
+    path = workspace / "legacy_lap04.csv"
+    text = _laps(workspace)[0].read_text(encoding="utf-8")
+    path.write_text(text.split("\n", 1)[1], encoding="utf-8")
+    return path
+
+
+def test_restore_waits_for_unlisted_csv_and_keeps_reference_order(qapp, workspace):
+    legacy, other = _legacy_lap(workspace), _laps(workspace)[0]
+    saved = [str(legacy), str(other)]
+    lfs_paths.settings().setValue(KEY_SELECTED_LAPS, json.dumps(saved))
+    win = MainWindow(workspace)
+    try:
+        assert win._captures.selected_paths() == [other]
+        assert win._captures.wait_until_indexed()
+        assert win._captures.selected_paths() == [legacy, other]
+        assert win._pending_selection == []
+    finally:
+        _close(win)
+    assert json.loads(lfs_paths.settings().value(KEY_SELECTED_LAPS)) == saved
+
+
+def test_explicit_legacy_csv_opens_on_the_first_scan(qapp, workspace):
+    legacy = _legacy_lap(workspace)
+    win = MainWindow(workspace)
+    try:
+        assert win.open_capture(legacy)
+        assert win._captures.wait_until_indexed()
+        assert win._captures.selected_paths() == [legacy]
+        assert win._selected_laps == [legacy]
+    finally:
+        _close(win)
+
+
+def test_clearing_during_indexing_beats_a_pending_restore(qapp, workspace):
+    legacy, other = _legacy_lap(workspace), _laps(workspace)[0]
+    lfs_paths.settings().setValue(KEY_SELECTED_LAPS, json.dumps([str(legacy), str(other)]))
+    win = MainWindow(workspace)
+    try:
+        assert win._captures.selected_paths() == [other]
+        win._captures._view.clearSelection()
+        assert win._captures.wait_until_indexed()
+        assert win._pending_selection == []
+        assert win._captures.selected_paths() == []
+    finally:
+        _close(win)
+
+
+def test_closing_immediately_after_a_click_saves_the_visible_selection(qapp, workspace):
+    win = MainWindow(workspace)
+    try:
+        assert win._captures.select_paths(_laps(workspace)) == 3
+        win._captures._view.clearSelection()
+        assert win._captures.selected_paths() == []
+    finally:
+        _close(win)
+    assert json.loads(lfs_paths.settings().value(KEY_SELECTED_LAPS)) == []
+
+
+def test_switch_to_parent_folder_clears_previous_session_even_if_rows_remain(qapp, workspace):
+    win = MainWindow(workspace)
+    try:
+        assert win._captures.select_paths(_laps(workspace)[:1]) == 1
+        win.set_workspace(workspace.parent)
+        assert win._captures.selected_paths() == win._selected_laps == []
+        assert win._center.lap_set.laps() == []
+    finally:
+        _close(win)
+
+
 def test_an_unreadable_saved_selection_is_ignored(qapp, workspace):
     lfs_paths.settings().setValue(KEY_SELECTED_LAPS, "{not json")
 

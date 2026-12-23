@@ -46,6 +46,7 @@ from ..theme import (
     MAP_EDGE_COLOR,
     MAP_LABEL_BG_COLOR,
     MAP_LABEL_BORDER_COLOR,
+    MAP_LABEL_TEXT_COLOR,
     MAP_TARMAC_COLOR,
     PANEL_COLOR,
     TEXT_COLOR,
@@ -261,7 +262,7 @@ class MapLabel(QGraphicsItem):
         else:
             painter.drawRoundedRect(self._chip, 3.0, 3.0)
         painter.setFont(self._font)
-        painter.setPen(QPen(QColor(TEXT_COLOR)))
+        painter.setPen(QPen(QColor(MAP_LABEL_TEXT_COLOR)))
         painter.drawText(self._chip, int(Qt.AlignmentFlag.AlignCenter), self._text)
 
 

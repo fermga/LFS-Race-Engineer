@@ -283,10 +283,13 @@ class MainWindow(QMainWindow):
         self-test of the build, opens no connection to anything.
         """
         self._lfs_link.start()
+        settings = self._capture.settings
+        self._center.observer.set_insim_target(settings.insim_host, settings.insim_port)
 
     def _on_capture_settings_changed(self, settings: CaptureSettings) -> None:
         # The link looks where the capture will connect.
         self._lfs_link.set_target(settings.insim_host, settings.insim_port)
+        self._center.observer.set_insim_target(settings.insim_host, settings.insim_port)
 
     def _on_log_dock_visibility(self, visible: bool) -> None:
         # Qt (seen with 6.12) leaves behind the tab bar it first made for a
@@ -534,7 +537,7 @@ class MainWindow(QMainWindow):
                 "Native dockable analyser built on PySide6 + pyqtgraph.\n\n"
                 "Open Tools → Configure LFS… to copy the OutSim and OutGauge lines "
                 "into cfg.txt while LFS is closed.\n"
-                "Each time you start LFS, type /insim {port} in the chat.",
+                "When starting LFS manually, type /insim {port} in the chat.",
             ).format(version=__version__, port=self._capture.ports()["insim"]),
         )
 
@@ -605,6 +608,7 @@ class MainWindow(QMainWindow):
             self._captures.refresh()
             return
         self._workspace.workspace = path
+        self._pending_selection = []
         self._workspace.clear_cache()
         self._captures.refresh()
         self._signals.workspace_changed.emit(path)
@@ -615,10 +619,17 @@ class MainWindow(QMainWindow):
 
     def open_capture(self, path: Path) -> bool:
         """Select *path* in the captures list (used when a CSV is opened
-        from the command line or by file association)."""
+        from the command line or by file association). Return whether the
+        file was selected or is awaiting identification by the catalog."""
         # An explicit request wins over the selection of the last session.
         self._pending_selection = []
-        return self._captures.select_paths([Path(path)]) > 0
+        path = Path(path)
+        if self._captures.select_paths([path]):
+            return True
+        if self._captures.is_pending(path):
+            self._pending_selection = [path]
+            return True
+        return False
 
     # ------------------------------------------------------------------
     # Cursor / axis
@@ -641,6 +652,12 @@ class MainWindow(QMainWindow):
         s.setValue("geometry", self.saveGeometry())
         s.setValue("windowState", self.saveState())
         s.setValue(KEY_LAST_WORKSPACE, str(self._workspace.workspace))
+        # A click just before closing may still be waiting for its timer.
+        # Save it without starting new loads while the window is closing.
+        visible = self._captures.selected_paths()
+        if visible == self._selected_laps and self._pending_selection:
+            visible = self._pending_selection
+        self._selected_laps = visible
         self._save_selection()
 
     # ------------------------------------------------------------------
@@ -742,8 +759,7 @@ class MainWindow(QMainWindow):
 
         The saved laps are selected now. If the captures panel does not
         list all of them yet (its list is still being filled), they are
-        selected once more when it next announces a refresh, and that is
-        the last attempt. The restore also stops as soon as the user
+        selected again after indexing or a refresh. Stop as soon as the user
         selects something, opens a capture or changes workspace.
         """
         self._selected_laps = []
@@ -751,6 +767,7 @@ class MainWindow(QMainWindow):
         self._restoring_selection = False
         self._signals.laps_selected.connect(self._on_laps_selected)
         self._signals.captures_refreshed.connect(self._on_captures_refreshed)
+        self._captures.indexing_finished.connect(self._on_captures_refreshed)
         self._signals.workspace_changed.connect(self._on_workspace_changed)
         if self._select_pending() >= len(self._pending_selection):
             self._pending_selection = []  # all there: nothing left to wait for
@@ -766,8 +783,13 @@ class MainWindow(QMainWindow):
             self._restoring_selection = False
 
     def _on_captures_refreshed(self) -> None:
-        self._select_pending()
-        self._pending_selection = []
+        if not self._pending_selection:
+            return
+        # Honour a recent click even if its debounce timer has not fired.
+        self._captures.flush_selection()
+        found = self._select_pending()
+        if found >= len(self._pending_selection) or not self._captures.is_indexing():
+            self._pending_selection = []
 
     def _show_lap_progress(self, remaining: int, total: int) -> None:
         if not remaining or not self._center.lap_set.grouped:

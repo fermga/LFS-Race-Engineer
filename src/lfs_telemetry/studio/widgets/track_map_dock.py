@@ -10,7 +10,7 @@ laps are drawn in their own colours, as the charts draw them.
 
 Around the laps it draws what belongs to the track, each a layer of the
 **Layers** menu: the aerial picture of the environment, the two edges of
-the road (from the PTH file of LFS), the numbers of the corners
+the road (from the track table or a local PTH), the numbers of the corners
 (:mod:`lfs_telemetry.telemetry.corners`), the finish line and the sector
 lines and the theoretical line derived from the track geometry. A layer that cannot be drawn is greyed in
 the menu and its tooltip says why. A scale bar gives the size of what is
@@ -105,8 +105,9 @@ from PySide6.QtWidgets import (
 from ...lfs_paths import settings, settings_bool, settings_float, smx_dir
 from ...telemetry import LapTelemetry
 from ...telemetry.corners import Corner, corners_of
+from ...telemetry.map_style import MAP_SECTOR_COLORS
 from ...telemetry.sectors import insim_split_distances_m, shared_split_distances_m
-from ...telemetry.track.loader import find_racing_line_csv
+from ...telemetry.track.loader import cached_track_geometry, find_racing_line_csv
 from ...telemetry.track.overlay import (
     DEFAULT_CALIBRATION,
     OverlayCalibration,
@@ -141,14 +142,15 @@ from ..models import LapLoader
 from ..signals import SignalBus
 from ..theme import (
     CURSOR_COLOR,
+    MAP_BACKGROUND_COLOR,
     MAP_CASING_COLOR,
     MAP_FINISH_COLOR,
     MAP_GAIN_COLOR,
     MAP_LEVEL_COLOR,
     MAP_LOSS_COLOR,
     MAP_NEUTRAL_LAP_COLOR,
+    MAP_PICTURE_OPACITY,
     MAP_REFERENCE_LINE_COLOR,
-    MAP_SECTOR_COLOR,
     MAP_SPEED_COLORS,
     MUTED_COLOR,
     SECONDARY_TEXT_COLOR,
@@ -307,7 +309,7 @@ class TrackMapDock(QWidget):
         self._anchor_trace: LapTrace | None = None  # for cursor dot
 
         self._plot = pg.PlotWidget(self)
-        self._plot.setBackground(None)  # inherit dark theme
+        self._plot.setBackground(MAP_BACKGROUND_COLOR)
         self._plot.setMenuEnabled(False)
         self._plot.hideButtons()
         self._plot.setAspectLocked(True)
@@ -375,7 +377,7 @@ class TrackMapDock(QWidget):
         self._plot.addItem(self._casing, ignoreBounds=True)
         self._paint_items: list[pg.PlotCurveItem] = []
 
-        # The road itself, from the PTH file of LFS.
+        # The road itself, from an optional local PTH or the track table.
         self._outline = TrackOutlineItem()
         view_box.addItem(self._outline, ignoreBounds=True)
         self._outline_key: object = None
@@ -384,10 +386,9 @@ class TrackMapDock(QWidget):
         self._track_axis: TrackAxis | None = None
         self._lap_axis: tuple[LapTrace, TrackAxis | None] | None = None
 
-        # Marks beside the track: corner numbers, finish line and sectors.
+        # Corner numbers sit outside the road. Timing lines cross it without labels.
         self._corner_labels: list[MapLabel] = []
         self._mark_bars: list[QGraphicsLineItem] = []
-        self._mark_labels: list[MapLabel] = []
         self._marks_key: tuple | None = None
 
         # Reference racing line (ideal line from racing_lines/<TRACK>).
@@ -418,7 +419,7 @@ class TrackMapDock(QWidget):
         # Files that could not be decoded, with their stamp: not tried again.
         self._picture_failures: dict[Path, tuple[tuple[int, int], str]] = {}
         self._overlay_opacity: float = max(
-            0.0, min(1.0, settings_float(store.value(_KEY_OPACITY), 0.35))
+            0.0, min(1.0, settings_float(store.value(_KEY_OPACITY), MAP_PICTURE_OPACITY))
         )
         self._current_env: str | None = None
 
@@ -736,6 +737,7 @@ class TrackMapDock(QWidget):
         signals.cursor_left.connect(self._on_cursor_left)
         signals.x_axis_changed.connect(self._on_axis_changed)
         loader.lap_loaded.connect(self._on_lap_loaded)
+        loader.lap_failed.connect(self._on_lap_failed)
 
     # ------------------------------------------------------------------
     # Public hooks
@@ -764,6 +766,16 @@ class TrackMapDock(QWidget):
     # Slots
     # ------------------------------------------------------------------
 
+    def _on_lap_failed(self, path: Path, _message: str) -> None:
+        if path not in self._selection_order:
+            return
+        self._loaded_laps.pop(path, None)
+        self._traces.pop(path, None)
+        self._bad_laps.pop(path, None)
+        self._stop_playback()
+        self._refresh()
+        self._refresh_replay_ui()
+
     def _on_laps_selected(self, paths: list[Path]) -> None:
         # Track lap order so the first selected becomes the anchor.
         self._selection_order = [Path(p) for p in paths]
@@ -777,7 +789,7 @@ class TrackMapDock(QWidget):
         # Selection changed → reset playback so the slider/label reflect
         # the new anchor lap and ghosts vanish until the user replays.
         self._stop_playback()
-        self._refresh()
+        self._refresh(loading=True)
         self._refresh_replay_ui()
 
     @property
@@ -824,13 +836,13 @@ class TrackMapDock(QWidget):
         """
         return self._jobs.wait(timeout_ms)
 
-    def _refresh(self) -> None:
+    def _refresh(self, *, loading: bool = False) -> None:
         """Bring the map in line with the selection, changing only what differs."""
         self._sync_lap_lines()
         self._sync_colour_controls()
         self._style_lap_lines()
         self._sync_paint()
-        if self._selection_order and not any(p in self._loaded_laps for p in self._selection_order):
+        if loading and self._selection_order and not self._loaded_laps:
             # A new selection whose laps are still being loaded: what the
             # map shows of the track stays until the first of them arrives
             # (it is most often a lap of the same track).
@@ -956,7 +968,7 @@ class TrackMapDock(QWidget):
         # Convert the desired gutter on each side to metres at the fitted scale.
         # In a very short dock, let labels move sideways instead of shrinking
         # the road to almost nothing.
-        if any(label.isVisible() for label in (*self._corner_labels, *self._mark_labels)):
+        if any(label.isVisible() for label in self._corner_labels):
             gutter = 33.0
             scale = max(
                 bounds.width() / max(1.0, box.width() - 2 * gutter),
@@ -1056,7 +1068,7 @@ class TrackMapDock(QWidget):
         box = self._plot.getViewBox()
         inside = box.rect().adjusted(3.0, 3.0, -3.0, -3.0)
         occupied: list[QRectF] = []
-        for label in (*self._mark_labels, *self._corner_labels):
+        for label in self._corner_labels:
             if not label.isVisible():
                 continue
             anchor = box.mapFromView(label.pos())
@@ -1446,7 +1458,7 @@ class TrackMapDock(QWidget):
         self._sync_line_key()
         for label in self._corner_labels:
             label.setVisible(on[LAYER_CORNERS] and bool(label.text))
-        for mark in (*self._mark_bars, *self._mark_labels):
+        for mark in self._mark_bars:
             mark.setVisible(on[LAYER_SECTORS] and bool(mark.data(0)))
         for name, action in self._layer_actions.items():
             action.setEnabled(not problems[name])
@@ -1459,7 +1471,7 @@ class TrackMapDock(QWidget):
     # ------------------------------------------------------------------
 
     def _sync_outline(self, track: str | None) -> None:
-        """Draw the two edges of ``track`` from its PTH file; nothing to do while it is the same."""
+        """Keep the edges until the track or its optional PTH changes."""
         key: object = None
         if track:
             candidates = self._pth_search_paths(track)
@@ -1481,24 +1493,30 @@ class TrackMapDock(QWidget):
         if not candidates:
             return tr("Cannot draw track edges with an invalid track code.")
         found = _first_existing(candidates)
-        if found is None:
-            return tr("Track edges not drawn: there is no {file} in {folder}.").format(
-                file=candidates[0].name, folder=candidates[0].parent
-            )
         try:
-            profile = load_profile(found[0])
-            left, right = compute_edges(profile)
+            if found is not None:
+                profile = load_profile(found[0])
+                left, right = compute_edges(profile)
+                axis = TrackAxis.from_profile(profile)
+            else:
+                geometry = cached_track_geometry(track)
+                if geometry is None or (edges := geometry.drive_edges()) is None:
+                    return tr("Track edges not drawn: there is no {file} in {folder}.").format(
+                        file=candidates[0].name, folder=candidates[0].parent
+                    )
+                left, right = edges[:, 0], edges[:, 1]
+                axis = TrackAxis.from_geometry(geometry)
             if left.shape[0] < 2 or not (np.isfinite(left).all() and np.isfinite(right).all()):
                 raise ValueError("the file holds no path")
         except (OSError, ValueError, KeyError) as exc:
             _LOG.warning("edges of %s not drawn: %s", track, exc)
             return tr("Track edges not drawn: {error}").format(error=exc)
         self.stats["outline"] += 1
-        self._outline.set_edges(left, right, closed=bool(profile.closed))
+        self._outline.set_edges(left, right, closed=axis.lap_length_m is not None)
         self._outline_xy = np.vstack((left, right))
         low, high = self._outline_xy.min(axis=0), self._outline_xy.max(axis=0)
         self._outline_bounds = QRectF(low[0], low[1], high[0] - low[0], high[1] - low[1])
-        self._track_axis = TrackAxis.from_profile(profile)
+        self._track_axis = axis
         return ""
 
     def _mark_axis(self) -> TrackAxis | None:
@@ -1548,13 +1566,13 @@ class TrackMapDock(QWidget):
                 reason=tr("the laps do not reach the finish line") if axis is not None else no_axis
             )
 
-    def _map_label(self, pool: list[MapLabel], slot: int, *, round_chip: bool) -> MapLabel:
-        while len(pool) <= slot:
-            label = MapLabel(round_chip=round_chip)
+    def _corner_label(self, slot: int) -> MapLabel:
+        while len(self._corner_labels) <= slot:
+            label = MapLabel(round_chip=True)
             self._plot.getViewBox().addItem(label, ignoreBounds=True)
-            pool.append(label)
+            self._corner_labels.append(label)
             self.stats["items_created"] += 1
-        return pool[slot]
+        return self._corner_labels[slot]
 
     def _place_corner_numbers(self, axis: TrackAxis | None, corners: list[Corner]) -> int:
         """One number per corner, beside the road on the outside of the bend."""
@@ -1566,7 +1584,7 @@ class TrackMapDock(QWidget):
             # A left-hand bend has its outside on the right of the car.
             sign, edge = (1.0, at.right_m) if corner.kind == "left" else (-1.0, at.left_m)
             away = (sign * at.right_x, sign * at.right_y)
-            label = self._map_label(self._corner_labels, slot, round_chip=True)
+            label = self._corner_label(slot)
             label.place(str(corner.number), at.x_m + away[0] * edge, at.y_m + away[1] * edge, away)
             slot += 1
         for label in self._corner_labels[slot:]:
@@ -1575,15 +1593,14 @@ class TrackMapDock(QWidget):
         return slot
 
     def _place_line_marks(self, axis: TrackAxis | None, splits: list[float]) -> int:
-        """The finish line and the sector lines: a short bar across the road, and its name."""
-        marks = [(0.0, tr("Finish"), MAP_FINISH_COLOR, 3.0)]
-        marks += [
-            (position, f"S{number}", MAP_SECTOR_COLOR, 2.0)
-            for number, position in enumerate(splits, start=1)
-        ]
+        """Colour the finish and up to three splits in lap order."""
+        marks = [(0.0, MAP_FINISH_COLOR, 3.0)]
+        marks.extend(
+            (position, colour, 2.0)
+            for position, colour in zip(splits, MAP_SECTOR_COLORS, strict=False)
+        )
         slot = 0
-        centre = axis.centre if axis is not None else (0.0, 0.0)
-        for position, name, colour, width in marks:
+        for position, colour, width in marks:
             at = axis.at(position) if axis is not None else None
             if at is None:
                 continue
@@ -1601,30 +1618,16 @@ class TrackMapDock(QWidget):
             bar = self._mark_bars[slot]
             bar.setPen(_line_pen(colour, width))
             bar.setLine(QLineF(ends[0][0], ends[0][1], ends[1][0], ends[1][1]))
-            bar.setData(0, name)
-            # The name goes at the end of the bar that looks away from the
-            # middle of the circuit: there is most room there.
-            reach = [float(np.hypot(end[0] - centre[0], end[1] - centre[1])) for end in ends]
-            outward = 1 if reach[1] >= reach[0] else 0
-            sign = 1.0 if outward == 1 else -1.0
-            label = self._map_label(self._mark_labels, slot, round_chip=False)
-            label.place(
-                name,
-                ends[outward][0],
-                ends[outward][1],
-                (sign * at.right_x, sign * at.right_y),
-                gap_px=5.0,
-            )
-            label.setData(0, name)
+            bar.setData(0, True)
             slot += 1
-        for mark in (*self._mark_bars[slot:], *self._mark_labels[slot:]):
-            mark.setData(0, "")
+        for mark in self._mark_bars[slot:]:
+            mark.setData(0, False)
             mark.hide()
         return slot
 
     @staticmethod
     def _bar_reach(at: AxisPoint) -> tuple[float, float]:
-        """How far a line across the road reaches to the left and to the right of its middle."""
+        """How far a line crosses the road to either side of the reference path."""
         if at.left_m > 0.0 or at.right_m > 0.0:
             return at.left_m + _BAR_BEYOND_M, at.right_m + _BAR_BEYOND_M
         return _BAR_HALF_M, _BAR_HALF_M

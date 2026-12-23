@@ -23,6 +23,7 @@ pytest.importorskip("pyqtgraph")
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QMouseEvent
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QLabel, QSlider
 
 from lfs_telemetry.app.capture_runner import CaptureRunner
@@ -30,6 +31,8 @@ from lfs_telemetry.lfs_paths import settings
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.signals import SignalBus
+from lfs_telemetry.studio.vr.placement import default_placement, load_placement, pose_for
+from lfs_telemetry.studio.vr.vr_mirror import _DEFAULT_POSES
 from lfs_telemetry.studio.widgets import live_modules as lm
 from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
 from lfs_telemetry.studio.widgets.live_tab import _DESCRIPTIONS, _GROUPS, _MODULES, LiveTab
@@ -120,6 +123,108 @@ def test_hidden_pit_layer_survives_flag_changes_and_restart_and_stops_on_shutdow
     assert not again._widgets["pit_limiter"].isVisible()
     again._source.feed(_pit_entry())
     assert again._widgets["pit_limiter"].isVisible()
+
+
+def test_vr_placement_can_be_edited_offline_and_reset_one_layer_at_a_time(
+    make_tab, qapp, monkeypatch
+):
+    fake = _fake_openvr.install(monkeypatch)
+    tab = make_tab()
+    tab.resize(930, 640)
+    tab.show()
+    tab._buttons["radar"].click()
+    tab._vr_position_btn.click()
+    qapp.processEvents()
+    panel = tab._vr_placement
+    assert panel.isVisible() and panel.layer.currentData() == "radar"
+    assert not panel.anchor.isEnabled()
+    assert panel.layer.count() == len(_MODULES)
+    panel.fields["distance_m"].setValue(95)
+    panel._sliders["width_m"].setValue(27)
+    assert load_placement("radar").distance_m == 0.95
+    assert panel.fields["width_m"].value() == 27
+    assert load_placement("radar").horizontal_deg == default_placement("radar").horizontal_deg
+    QTest.mouseClick(panel.pad, Qt.MouseButton.LeftButton, pos=QPoint(2, 2))
+    expected = load_placement("radar")
+    assert expected.horizontal_deg == -75 and expected.vertical_deg == 60
+    assert expected.distance_m == 0.95 and expected.width_m == 0.27
+    assert pose_for("delta") == _DEFAULT_POSES["delta"]
+    panel.select_layer("delta")
+    panel.fields["vertical_deg"].setValue(10)
+    assert tab._vr_mirror is None and not fake.inits and not any(tab._widgets.values())
+    reopened = make_tab()._vr_placement
+    reopened.select_layer("radar")
+    assert reopened.pad.value == expected
+    reopened.reset.click()
+    assert pose_for("radar") == _DEFAULT_POSES["radar"]
+    assert reopened.pad.value == default_placement("radar")
+    assert load_placement("delta").vertical_deg == 10
+
+
+def test_vr_distance_applies_on_first_frame_and_changes_without_moving_desktop(
+    make_tab, monkeypatch
+):
+    fake = _fake_openvr.install(monkeypatch)
+    tab = make_tab()
+    panel = tab._vr_placement
+    panel.select_layer("speed")
+    panel.fields["distance_m"].setValue(120)
+    tab._checkboxes["speed"].setChecked(True)
+    window = tab._widgets["speed"]
+    before = window.geometry()
+    tab._vr_enable.setChecked(True)
+    mirror = tab._vr_mirror
+    mirror._tick()
+    assert fake.overlay.transforms[-1][1:] == (
+        fake.TrackingUniverseSeated,
+        pose_for("speed").to_matrix34(),
+    )
+    panel.fields["distance_m"].setValue(80)
+    panel.fields["width_m"].setValue(22)
+    mirror._tick()
+    assert fake.overlay.transforms[-1][2] == pose_for("speed").to_matrix34()
+    assert fake.overlay.widths[-1][1] == 0.22
+    panel.reset.click()
+    mirror._tick()
+    assert fake.overlay.transforms[-1][2] == _DEFAULT_POSES["speed"].to_matrix34()
+    assert window.geometry() == before
+
+
+def test_vr_manual_anchor_samples_once_after_countdown_and_cancels_on_stop(make_tab, monkeypatch):
+    fake = _fake_openvr.install(monkeypatch)
+    tab = make_tab()
+    panel = tab._vr_placement
+    tab._vr_enable.setChecked(True)
+    assert "fake-hmd" in tab._vr_status.text()
+    panel.anchor.click()
+    panel._tick()
+    panel.anchor.click()
+    assert not panel._timer.isActive() and not fake.system.pose_queries
+    panel.anchor.click()
+    panel._tick()
+    panel._tick()
+    assert not fake.system.pose_queries
+    panel._tick()
+    assert len(fake.system.pose_queries) == 1 and not panel._timer.isActive()
+    assert panel.status.text() == tr("Seat fixed until mirroring is turned off.")
+    fake.system.hmd.bPoseIsValid = False
+    panel.anchor.click()
+    for _ in range(3):
+        panel._tick()
+    assert panel.status.text() == tr("Headset tracking unavailable. Previous position kept.")
+    for stop in ("unchecked", "quit", "shutdown"):
+        tab._vr_enable.setChecked(True)
+        panel.anchor.click()
+        assert panel._timer.isActive()
+        if stop == "unchecked":
+            tab._vr_enable.setChecked(False)
+        elif stop == "quit":
+            fake.system.events.append(_fake_openvr.VREVENT_QUIT)
+            tab._vr_mirror._tick()
+        else:
+            tab.shutdown()
+        assert not panel._timer.isActive() and not panel.anchor.isEnabled()
+        assert len(fake.system.pose_queries) == 2
 
 
 def test_vr_mirror_hides_the_pit_layer_on_exit_and_uploads_again_on_reentry(make_tab, monkeypatch):

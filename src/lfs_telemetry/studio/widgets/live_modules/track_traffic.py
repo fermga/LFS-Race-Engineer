@@ -12,6 +12,7 @@ from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter
 from ....telemetry.track.proximity import cached_proximity
 from ...i18n import tr
 from ...theme import OVERLAY_CAPTION, OVERLAY_DRIVER, OVERLAY_TEXT
+from .._driver_name import NameRuns, draw_name, name_runs
 from .._format import format_position
 from ..live_data_source import LiveDataSource, snapshot_observed_row
 from ._base import NOTE_PT, PAD, _LiveModuleWindow, display_font
@@ -30,6 +31,7 @@ class TrafficRow:
     name: str
     place: str
     metres: int  # positive ahead, negative behind, zero at the same point
+    name_runs: NameRuns = ()
 
 
 @dataclass(frozen=True)
@@ -88,6 +90,7 @@ def build_traffic_view(snap: Mapping[str, Any]) -> TrafficView:
             name=str(car.get("name") or "?"),
             place=format_position(car.get("pos"), fallback="") if race else "",
             metres=round(gap),
+            name_runs=name_runs(car),
         )
 
     ahead: list[TrafficRow] = []
@@ -196,4 +199,7 @@ class TrackTrafficWindow(_LiveModuleWindow):
                 name_right = place.left() - px(3)
             name = QRectF(name_left, y, name_right - name_left, height)
             text = metrics.elidedText(row.name, Qt.TextElideMode.ElideRight, name.width())
-            self._draw_text(p, name, _LEFT, text, font, colour)
+            if row.name_runs:
+                draw_name(p, name, text, row.name_runs, font, colour, edged=self._edged())
+            else:
+                self._draw_text(p, name, _LEFT, text, font, colour)

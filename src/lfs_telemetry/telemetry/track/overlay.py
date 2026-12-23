@@ -23,7 +23,7 @@ A 2560 x 2560 picture therefore covers ``x`` and ``y`` from -1280 m to
 ``data/config/track_overlays.json`` states for each environment.
 
 Every configuration of the eight environments lies inside its picture
-except **KY8**, which sits west of the rest of Kyoto and reaches
+except **KY8** and **KY8R**, which sit west of the rest of Kyoto and reach
 ``x = -1428 m``: about a third of it is beyond the edge of the picture and
 is drawn on the plain background. Layout Square (LA) has no picture.
 

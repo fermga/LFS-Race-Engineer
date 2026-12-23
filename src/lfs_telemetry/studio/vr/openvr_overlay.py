@@ -28,10 +28,9 @@ Design rules (kept deliberately small):
   shipping target). The ``vr`` extra in ``pyproject.toml`` already
   guards the dep with ``sys_platform == 'win32'``.
 
-The adapter does NOT decide *when* to tick or *which* modules are
-active — that is the orchestrator's job (added in a later step). It
-just exposes a small imperative API: ``ensure_overlay``, ``upload``,
-``set_visible``, ``destroy_overlay``, ``shutdown``.
+VrMirror chooses which panels to place and when to upload frames. The
+sink keeps each transform fixed in seated space or at a room-space
+origin sampled once on explicit request.
 """
 
 from __future__ import annotations
@@ -39,6 +38,7 @@ from __future__ import annotations
 import contextlib
 import ctypes
 import logging
+import math
 import threading
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -68,27 +68,73 @@ def _try_import_openvr() -> Any | None:
 # ---------------------------------------------------------------------------
 
 
+_Matrix34 = tuple[tuple[float, ...], ...]
+
+
 @dataclass(frozen=True)
 class OverlayPose:
-    """Minimal HMD-relative pose for an overlay panel.
+    """Panel placement in metres from the fixed seat origin.
 
-    Coordinates are in meters, OpenVR convention:
-      * +X right, +Y up, +Z toward the user (out of the HMD's screen).
-    A pose at ``(0, 0, -1.5)`` puts the panel 1.5 m straight ahead.
+    +X points right, +Y up and -Z forward. With ``face_center``, the
+    front of the panel points at that origin even when the head moves.
     """
 
     x: float = 0.0
     y: float = -0.2
     z: float = -1.5
     width_m: float = 0.40
+    face_center: bool = False
 
-    def to_matrix34(self) -> tuple[tuple[float, ...], ...]:
-        """Build a 3x4 row-major identity rotation + translation matrix."""
+    def to_matrix34(self) -> _Matrix34:
+        """Build a row-major rigid transform with horizontal panel edges."""
+        if self.face_center:
+            x, y, z = self.x, self.y, self.z
+            horizontal = math.hypot(x, z)
+            distance = math.hypot(horizontal, y)
+            if distance:
+                # Local +Z faces the seat. +X is horizontal and +Y is
+                # their cross product. Directly overhead, keep seat right.
+                nx, ny, nz = -x / distance, -y / distance, -z / distance
+                rx, rz = (-z / horizontal, x / horizontal) if horizontal else (1.0, 0.0)
+                return (
+                    (rx, ny * rz, nx, x),
+                    (0.0, horizontal / distance, ny, y),
+                    (rz, -ny * rx, nz, z),
+                )
         return (
             (1.0, 0.0, 0.0, self.x),
             (0.0, 1.0, 0.0, self.y),
             (0.0, 0.0, 1.0, self.z),
         )
+
+
+def _seat_in_room(hmd: Any) -> _Matrix34:
+    """Keep the headset's position and horizontal heading, dropping pitch and roll."""
+    m = hmd.mDeviceToAbsoluteTracking.m
+    if not all(math.isfinite(value) for row in m for value in row):
+        raise ValueError("Non-finite headset pose")
+    # Project local +Z onto the room floor. Looking vertically up or
+    # down gives no reliable forward direction for the cockpit.
+    length = math.hypot(m[0][2], m[2][2])
+    if length < 1e-6:
+        raise ValueError("No horizontal headset heading")
+    s, c = m[0][2] / length, m[2][2] / length
+    return (
+        (c, 0.0, s, m[0][3]),
+        (0.0, 1.0, 0.0, m[1][3]),
+        (-s, 0.0, c, m[2][3]),
+    )
+
+
+def _in_room(seat: _Matrix34, panel: _Matrix34) -> _Matrix34:
+    """Rotate all four columns into room space and translate only the last."""
+    return tuple(
+        tuple(
+            sum(row[k] * panel[k][j] for k in range(3)) + (row[3] if j == 3 else 0.0)
+            for j in range(4)
+        )
+        for row in seat
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -99,7 +145,8 @@ class OverlayPose:
 @dataclass
 class _OverlayEntry:
     handle: int
-    width_m: float
+    width_m: float | None = None
+    transform: tuple[int, _Matrix34] | None = None
     visible: bool = False
 
 
@@ -187,6 +234,7 @@ class OpenVROverlaySink:
         self._init_error: str | None = None
         self._last_error: str | None = None
         self._entries: dict[str, _OverlayEntry] = {}
+        self._seat_in_room: _Matrix34 | None = None
 
         if self._openvr is None:
             self._init_error = "openvr package not installed"
@@ -236,8 +284,8 @@ class OpenVROverlaySink:
     # ----- Internal helpers -------------------------------------------
 
     @staticmethod
-    def _build_transform(openvr: Any, pose: OverlayPose) -> Any:
-        """Convert an :class:`OverlayPose` into an ``HmdMatrix34_t`` of ``openvr``.
+    def _build_transform(openvr: Any, rows: _Matrix34) -> Any:
+        """Convert a panel's absolute transform to an OpenVR ``HmdMatrix34_t``.
 
         pyopenvr forwards this structure through ``ctypes.byref``, so it
         must be a real ctypes structure. A plain Python tuple raises
@@ -245,7 +293,6 @@ class OpenVROverlaySink:
         overlay (handle created but never positioned or shown).
         """
         matrix = openvr.HmdMatrix34_t()
-        rows = pose.to_matrix34()
         for i in range(3):
             for j in range(4):
                 matrix.m[i][j] = rows[i][j]
@@ -253,19 +300,44 @@ class OpenVROverlaySink:
 
     # ----- Overlay lifecycle ------------------------------------------
 
+    def anchor_here(self) -> bool:
+        """Sample the headset once. A failed reading leaves the previous seat intact."""
+        with self._lock:
+            openvr = self._openvr
+            if openvr is None or not self.available:
+                return False
+            try:
+                hmd_index = openvr.k_unTrackedDeviceIndex_Hmd
+                poses = (openvr.TrackedDevicePose_t * (hmd_index + 1))()
+                openvr.VRSystem().getDeviceToAbsoluteTrackingPose(
+                    openvr.TrackingUniverseStanding, 0.0, poses
+                )
+                hmd = poses[hmd_index]
+                if (
+                    not hmd.bDeviceIsConnected
+                    or not hmd.bPoseIsValid
+                    or hmd.eTrackingResult != openvr.TrackingResult_Running_OK
+                ):
+                    raise ValueError("Headset tracking unavailable")
+                self._seat_in_room = _seat_in_room(hmd)
+            except Exception as exc:
+                self._failed("anchor cockpit", exc)
+                return False
+            self._last_error = None
+            return True
+
+    def clear_anchor(self) -> None:
+        """Use SteamVR's seated origin again on the next placement."""
+        with self._lock:
+            self._seat_in_room = None
+
     def ensure_overlay(
         self,
         module_id: str,
         *,
         pose: OverlayPose | None = None,
     ) -> bool:
-        """Create the IVROverlay for ``module_id`` if missing.
-
-        Returns ``True`` on success, ``False`` if VR isn't available.
-        Idempotent — repeated calls just return ``True``.
-        """
-        if pose is None:
-            pose = OverlayPose()
+        """Create or reposition a panel. An omitted pose keeps an existing placement."""
         if not self.available:
             return False
         with self._lock:
@@ -274,41 +346,44 @@ class OpenVROverlaySink:
             openvr, overlay = self._openvr, self._vr_overlay
             if openvr is None or overlay is None:
                 return False
-            if module_id in self._entries:
+            entry = self._entries.get(module_id)
+            creating = entry is None
+            if pose is None and not creating:
                 return True
-            handle = None
+            if pose is None:
+                pose = OverlayPose()
             try:
-                key = f"{self.APP_KEY}.{module_id}"
-                friendly = f"LFS RE — {module_id}"
-                handle = overlay.createOverlay(key, friendly)
-                overlay.setOverlayWidthInMeters(
-                    handle,
-                    pose.width_m,
-                )
-                # Anchor in the *seated* tracking space so each panel
-                # stays fixed in the cockpit instead of following the
-                # gaze. The pose is measured from the seated zero (the
-                # recenter point): looking around leaves the overlays
-                # put, and a SteamVR/LFS view-recenter re-places them in
-                # front of the new forward direction.
-                overlay.setOverlayTransformAbsolute(
-                    handle,
-                    openvr.TrackingUniverseSeated,
-                    self._build_transform(openvr, pose),
-                )
-                self._entries[module_id] = _OverlayEntry(
-                    handle=handle,
-                    width_m=pose.width_m,
-                )
-                log.info("Created VR overlay '%s' (handle=%s)", key, handle)
+                if entry is None:
+                    key = f"{self.APP_KEY}.{module_id}"
+                    entry = _OverlayEntry(overlay.createOverlay(key, f"LFS RE — {module_id}"))
+                origin = openvr.TrackingUniverseSeated
+                rows = pose.to_matrix34()
+                if self._seat_in_room is not None:
+                    origin = openvr.TrackingUniverseStanding
+                    rows = _in_room(self._seat_in_room, rows)
+                # Each call can fail independently. Remember only accepted
+                # changes, including a width accepted before a failed move.
+                if entry.width_m != pose.width_m:
+                    overlay.setOverlayWidthInMeters(entry.handle, pose.width_m)
+                    entry.width_m = pose.width_m
+                if entry.transform != (origin, rows):
+                    overlay.setOverlayTransformAbsolute(
+                        entry.handle, origin, self._build_transform(openvr, rows)
+                    )
+                    entry.transform = (origin, rows)
+                if creating:
+                    self._entries[module_id] = entry
+                    log.info("Created VR overlay '%s' (handle=%s)", module_id, entry.handle)
+                self._last_error = None
                 return True
             except Exception as exc:
-                self._failed(f"create overlay {module_id}", exc)
-                if handle is not None:
+                operation = "create" if creating else "place"
+                self._failed(f"{operation} overlay {module_id}", exc)
+                if creating and entry is not None:
                     # Created but not placed: destroy it, or the key stays
                     # taken and every later attempt fails for good.
                     with contextlib.suppress(Exception):
-                        overlay.destroyOverlay(handle)
+                        overlay.destroyOverlay(entry.handle)
                 return False
 
     def destroy_overlay(self, module_id: str) -> bool:
@@ -472,7 +547,7 @@ class OpenVROverlaySink:
                 hmd_connected = bool(vrsys.isTrackedDeviceConnected(0))
                 if hmd_connected:
                     try:
-                        prop = openvr.Prop_TrackingSystemName_String
+                        prop = openvr.Prop_ModelNumber_String
                         hmd_model = vrsys.getStringTrackedDeviceProperty(
                             0,
                             prop,
@@ -518,6 +593,7 @@ class OpenVROverlaySink:
                     with contextlib.suppress(Exception):  # pragma: no cover
                         overlay.destroyOverlay(entry.handle)
             self._entries.clear()
+            self._seat_in_room = None
             try:
                 if self._openvr is not None:
                     self._openvr.shutdown()

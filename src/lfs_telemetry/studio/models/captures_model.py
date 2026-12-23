@@ -101,7 +101,7 @@ class CapturesTableModel(QAbstractTableModel):
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self._rows: list[CaptureInfo] = []
-        self._row_of: dict[str, int] = {}
+        self._row_index: dict[str, int] | None = {}
         # The laps fixed as reference (one per car and track), as keys.
         self._references: frozenset[str] = frozenset()
 
@@ -117,7 +117,7 @@ class CapturesTableModel(QAbstractTableModel):
         """
         self.beginResetModel()
         self._rows = list(captures)
-        self._reindex()
+        self._row_index = None
         self.endResetModel()
 
     def sync(self, captures: Sequence[CaptureInfo]) -> None:
@@ -130,43 +130,39 @@ class CapturesTableModel(QAbstractTableModel):
         """
         wanted = {_path_key(cap.path): cap for cap in captures}
         # 1. Remove what is gone, from the bottom up, in runs.
-        row = len(self._rows) - 1
-        while row >= 0:
-            if _path_key(self._rows[row].path) in wanted:
-                row -= 1
-                continue
-            last = row
-            while row > 0 and _path_key(self._rows[row - 1].path) not in wanted:
-                row -= 1
-            self.beginRemoveRows(QModelIndex(), row, last)
-            del self._rows[row : last + 1]
-            self.endRemoveRows()
-            row -= 1
-        self._reindex()
+        removed = sorted(row for key, row in self._row_of.items() if key not in wanted)
+        while removed:
+            first = last = removed.pop()
+            while removed and removed[-1] == first - 1:
+                first = removed.pop()
+            self._remove_rows(first, last)
         # 2. Update what changed; 3. append what is new.
-        new: list[CaptureInfo] = []
+        new: list[tuple[str, CaptureInfo]] = []
+        index = self._row_of
         for key, cap in wanted.items():
-            at = self._row_of.get(key)
+            at = index.get(key)
             if at is None:
-                new.append(cap)
+                new.append((key, cap))
             elif self._rows[at] != cap:
                 self._replace(at, cap)
         if new:
-            first = len(self._rows)
-            self.beginInsertRows(QModelIndex(), first, first + len(new) - 1)
-            self._rows.extend(new)
-            self.endInsertRows()
-            self._reindex()
+            self._append_rows(new)
+
+    def _append_rows(self, rows: list[tuple[str, CaptureInfo]]) -> None:
+        first = len(self._rows)
+        self.beginInsertRows(QModelIndex(), first, first + len(rows) - 1)
+        index = self._row_of
+        for key, capture in rows:
+            index[key] = len(self._rows)
+            self._rows.append(capture)
+        self.endInsertRows()
 
     def upsert(self, capture: CaptureInfo) -> None:
         """Add ``capture``, or update the row of its file."""
-        at = self._row_of.get(_path_key(capture.path))
+        key = _path_key(capture.path)
+        at = self._row_of.get(key)
         if at is None:
-            first = len(self._rows)
-            self.beginInsertRows(QModelIndex(), first, first)
-            self._rows.append(capture)
-            self.endInsertRows()
-            self._row_of[_path_key(capture.path)] = first
+            self._append_rows([(key, capture)])
         elif self._rows[at] != capture:
             self._replace(at, capture)
 
@@ -175,10 +171,13 @@ class CapturesTableModel(QAbstractTableModel):
         at = self._row_of.get(_path_key(path))
         if at is None:
             return
-        self.beginRemoveRows(QModelIndex(), at, at)
-        del self._rows[at]
+        self._remove_rows(at, at)
+
+    def _remove_rows(self, first: int, last: int) -> None:
+        self.beginRemoveRows(QModelIndex(), first, last)
+        del self._rows[first : last + 1]
+        self._row_index = None
         self.endRemoveRows()
-        self._reindex()
 
     def captures(self) -> list[CaptureInfo]:
         """The records behind the rows, in row order."""
@@ -197,8 +196,13 @@ class CapturesTableModel(QAbstractTableModel):
         """Row of the file ``path``, ``-1`` if it is not listed."""
         return self._row_of.get(_path_key(path), -1)
 
-    def _reindex(self) -> None:
-        self._row_of = {_path_key(cap.path): row for row, cap in enumerate(self._rows)}
+    @property
+    def _row_of(self) -> dict[str, int]:
+        # Rebuild once after a batch of removals, or sooner if a slot
+        # queries the new row numbers from inside rowsRemoved.
+        if self._row_index is None:
+            self._row_index = {_path_key(cap.path): row for row, cap in enumerate(self._rows)}
+        return self._row_index
 
     def _replace(self, row: int, capture: CaptureInfo) -> None:
         self._rows[row] = capture

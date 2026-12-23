@@ -6,6 +6,8 @@ import json
 import sys
 from importlib.metadata import version as dist_version
 
+import pytest
+
 import lfs_telemetry
 from lfs_telemetry import build_info
 
@@ -71,6 +73,26 @@ def test_self_test_builds_the_window_and_writes_a_report(tmp_path, monkeypatch):
     assert len(report["tabs"]) == 12
     # pyqtgraph warns at exit for every registered ViewBox still alive.
     assert not [v for v in pg.ViewBox.AllViews if v not in previous_views and isValid(v)]
+
+
+def test_observer_media_encodes_without_a_display_or_game():
+    pytest.importorskip("windows_capture")
+    pytest.importorskip("aiortc")
+    from lfs_telemetry.studio.__main__ import _check_observer_media
+
+    assert _check_observer_media() == {"vp8": True, "opus": True}
+
+
+@pytest.mark.parametrize(("stuck", "missing"), [(720, "1920x1080"), (1080, "1280x720")])
+def test_observer_media_detects_a_stuck_video_profile(monkeypatch, stuck, missing):
+    pytest.importorskip("windows_capture")
+    pytest.importorskip("aiortc")
+    from lfs_telemetry.app.observer_native import _Vp8
+    from lfs_telemetry.studio.__main__ import _check_observer_media
+
+    monkeypatch.setattr(_Vp8, "_limit", lambda self, bitrate, now: stuck)
+    with pytest.raises(RuntimeError, match=missing):
+        _check_observer_media()
 
 
 def test_windowed_launcher_supplies_missing_streams_only(monkeypatch):

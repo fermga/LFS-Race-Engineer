@@ -514,6 +514,7 @@ class TrackElevationDock(QWidget):
         signals.cursor_left.connect(self._on_cursor_left)
         signals.x_axis_changed.connect(self._on_axis_changed)
         loader.lap_loaded.connect(self._on_lap_loaded)
+        loader.lap_failed.connect(self._on_lap_failed)
 
     # ------------------------------------------------------------------
     # Slots
@@ -537,13 +538,21 @@ class TrackElevationDock(QWidget):
                 self._problems[path] = str(exc) or type(exc).__name__
         self._refresh()
 
+    def _on_lap_failed(self, path: Path, _message: str) -> None:
+        if path not in self._selection_order:
+            return
+        self._loaded.pop(path, None)
+        self._traces.pop(path, None)
+        self._problems.pop(path, None)
+        self._refresh()
+
     def _on_laps_selected(self, paths: list[Path]) -> None:
         self._selection_order = [Path(p) for p in paths]
         wanted = set(self._selection_order)
         for store in (self._loaded, self._traces, self._problems):
             for p in [p for p in store if p not in wanted]:
                 store.pop(p, None)
-        self._refresh()
+        self._refresh(loading=True)
 
     @property
     def _axis_kind(self) -> str:
@@ -610,10 +619,10 @@ class TrackElevationDock(QWidget):
         """
         return self._jobs.wait(timeout_ms)
 
-    def _refresh(self) -> None:
+    def _refresh(self, *, loading: bool = False) -> None:
         """Bring the plot in line with the selection, changing only what differs."""
         self._sync_laps()
-        if self._selection_order and not any(p in self._loaded for p in self._selection_order):
+        if loading and self._selection_order and not self._loaded:
             # A new selection whose laps are still being loaded: what the
             # plot shows of the track stays until the first of them arrives
             # (it is most often a lap of the same track).

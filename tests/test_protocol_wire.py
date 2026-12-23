@@ -418,6 +418,7 @@ def test_player_and_car_info_flags_match_insim_txt():
         "CCI_BLUE": 1,
         "CCI_YELLOW": 2,
         "CCI_OOB": 4,
+        "CCI_RETIRED": 8,
         "CCI_LAG": 32,
         "CCI_FIRST": 64,
         "CCI_LAST": 128,
@@ -1491,6 +1492,64 @@ def test_fuel_hidden_by_the_host_is_unknown_in_npl_and_pit():
     assert packets.InSimPit.parse(pit).fuel_add is None
 
 
+def test_is_rip_keeps_the_multiplayer_replay_identity_out_of_logs():
+    raw = insim_packet(
+        ("byte", "Size", 20),
+        ("byte", "Type", ISP["ISP_RIP"]),
+        ("byte", "ReqI", 1),
+        ("byte", "Error", 0),
+        ("byte", "MPR", 1),
+        ("byte", "Paused", 1),
+        ("byte", "Options", 0),
+        ("byte", "Sp3", 0),
+        ("unsigned", "CTime", 70000),
+        ("unsigned", "TTime", 3092521),
+        ("char[64]", "RName", b"private"),
+    )
+    info = packets.InSimReplayInfo.parse(raw)
+    assert info.position_ms == 70000 and info.length_ms == 3092521 and info.paused
+    assert "private" not in repr(info)
+    for index, value in ((3, 4), (4, 0), (5, 2), (16, 0)):
+        other = bytearray(raw)
+        other[index] = value
+        assert packets.InSimReplayInfo.parse(bytes(other)).position_ms is None
+
+
+@pytest.mark.parametrize(("ms", "paused"), [(0, True), (2_345_671, False)])
+def test_is_rip_uses_only_the_open_mpr_without_reloading_or_downloading(ms, paused):
+    assert packets.build_replay_packet(ms, paused, 72) == insim_packet(
+        ("byte", "Size", 20),
+        ("byte", "Type", ISP["ISP_RIP"]),
+        ("byte", "ReqI", 72),
+        ("byte", "Error", 0),
+        ("byte", "MPR", 1),
+        ("byte", "Paused", int(paused)),
+        ("byte", "Options", 0),
+        ("byte", "Sp3", 0),
+        ("unsigned", "CTime", ms),
+        ("unsigned", "TTime", 0),
+        ("char[64]", "RName", b""),
+    )
+
+
+@pytest.mark.parametrize(
+    ("ms", "paused", "req"),
+    [
+        (-1, True, 1),
+        (2**32, False, 1),
+        (False, True, 1),
+        (50.0, False, 1),
+        (0, 1, 1),
+        (0, True, 0),
+        (0, True, True),
+        (0, True, 256),
+    ],
+)
+def test_is_rip_requires_a_valid_position_pause_and_reply_id(ms, paused, req):
+    with pytest.raises(ValueError):
+        packets.build_replay_packet(ms, paused, req)
+
+
 def test_every_parser_of_the_client_has_a_wire_test():
     """The dispatch table of the client and this file must not drift apart."""
     from lfs_telemetry.telemetry.protocol import insim
@@ -1520,6 +1579,7 @@ def test_every_parser_of_the_client_has_a_wire_test():
         "ISP_RES",
         "ISP_NLP",
         "ISP_MCI",
+        "ISP_RIP",
         "ISP_CON",
         "ISP_OBH",
         "ISP_HLV",

@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import contextlib
 import math
-from collections import Counter, deque
+from collections import deque
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -55,7 +55,6 @@ FUEL_MARGIN_HOLD_MS = 1000
 
 
 _Owner = tuple[int, str | None, int | None, str | None]
-_TyreEvent = tuple[str, str]  # corner, event
 
 
 def _owner(ctx: RaceContext | ContextSnapshot) -> _Owner:
@@ -145,12 +144,9 @@ class LiveFeed:
         # shows one sample in ten, and a lock-up can be shorter than the
         # tenth of a second between two.
         self._tyre_window: dict[str, list[Any]] = {}
-        # A lap counts event starts at sample rate, independently of the
-        # snapshot window. The crossing sample belongs to the new lap and
-        # is observed just before the old lap closes.
-        self._sample_events: set[_TyreEvent] = set()
-        self._active_events: set[_TyreEvent] = set()
-        self._lap_events: dict[int, Counter[_TyreEvent] | None] = {}
+        # Two laps can be eligible at once: the crossing sample starts the
+        # next lap just before the previous lap closes.
+        self._observer_laps: set[int] = set()
         self._last_lap_tyres: dict[str, dict[str, int | None]] | None = None
         self._recent_times: deque[int] = deque(maxlen=3)
         self._awaiting_time: int | None = None
@@ -172,7 +168,6 @@ class LiveFeed:
 
     def _note_tyres(self, sample: TelemetrySample) -> None:
         """Add what the tyres of ``sample`` do to the window of the next snapshot."""
-        self._sample_events = set()
         os2 = sample.outsim2
         if os2 is None or not os2.wheels:
             return
@@ -190,12 +185,6 @@ class LiveFeed:
             seen[0] = seen[0] or bool(lock)
             seen[1] = seen[1] or bool(spin)
             seen[2] = seen[2] or bool(slide)
-            if lock:
-                self._sample_events.add((corner, "lock"))
-            if spin:
-                self._sample_events.add((corner, "spin"))
-            if slide:
-                self._sample_events.add((corner, "slide"))
             if lock or spin or slide:
                 excess = float(slip_in_peaks(wheel.slip_ratio, wheel.tan_slip_angle))
                 seen[4] = max(seen[4], excess)
@@ -253,7 +242,7 @@ class LiveFeed:
         """
         if sample is not self._newest:
             self._check_owner(sample.context or sample.race_context, sample.race_context)
-        self._observe_events(sample, lap)
+        self._track_observer_lap(sample, lap)
         self.fuel.observe_fuel(_fuel_pct(sample))
         ruler = _ruler_m(sample)
         if ruler is None or not lap.started_at_line or lap.has_gap:
@@ -268,8 +257,8 @@ class LiveFeed:
         self._delta_lap = lap.index
         self.lap_delta.record(lap.index, ruler, sample.time_ms, _speed_ms(sample))
 
-    def _observe_events(self, sample: TelemetrySample, lap: LapRecord) -> None:
-        """Only rising edges count, even when an event spans the line."""
+    def _track_observer_lap(self, sample: TelemetrySample, lap: LapRecord) -> None:
+        """Track uninterrupted laps from the line, even without wheel data."""
         ctx = sample.race_context
         plid = sample.context.view_plid if sample.context else None
         if plid is None and ctx is not None:
@@ -288,25 +277,12 @@ class LiveFeed:
             return
         self._pit_stops = stops
         if lap.started_at_line and lap.rows == 1:
-            self._lap_events[lap.index] = Counter()
-        counts = self._lap_events.get(lap.index)
-        if counts is not None:
-            if (
-                sample is not self._newest
-                or sample.outsim is None
-                or sample.outsim2 is None
-                or not sample.outsim2.wheels
-            ):
-                # Missing wheels cannot be reported as a clean lap.
-                self._lap_events[lap.index] = None
-            elif self._sample_events:
-                counts.update(self._sample_events - self._active_events)
-        self._active_events = self._sample_events
+            self._observer_laps.add(lap.index)
 
     def _close_observer_lap(self, lap: LapRecord, sample: TelemetrySample | None) -> None:
         """Keep only whole laps observed for this driver and temperatures at the line."""
-        whole = lap.complete and lap.index in self._lap_events
-        counts = self._lap_events.pop(lap.index, None)
+        whole = lap.complete and lap.index in self._observer_laps
+        self._observer_laps.discard(lap.index)
         previous, self._last_lap_tyres = self._last_lap_tyres, None
         self._awaiting_time = lap.index if whole else None
         if not whole:
@@ -314,23 +290,19 @@ class LiveFeed:
             return
         os2 = sample.outsim2 if sample is not None else None
         wheels = os2.wheels if os2 else None
-        if counts is None and not wheels:
+        if not wheels:
             return
         self._last_lap_tyres = {}
-        for i, corner in enumerate(WHEEL_ORDER):
-            temp = wheels[i].air_temp_c if wheels else None
+        for corner, wheel in zip(WHEEL_ORDER, wheels, strict=True):
+            temp = wheel.air_temp_c
             before = previous[corner]["temp_c"] if previous else None
-            row = {
-                kind: counts[corner, kind] if counts is not None else None
-                for kind in ("lock", "spin", "slide")
+            self._last_lap_tyres[corner] = {
+                "temp_c": temp,
+                "delta_c": temp - before if before is not None else None,
             }
-            row["temp_c"] = temp
-            row["delta_c"] = temp - before if temp is not None and before is not None else None
-            self._last_lap_tyres[corner] = row
 
     def _reset_observer_laps(self) -> None:
-        self._active_events = set()
-        self._lap_events.clear()
+        self._observer_laps.clear()
         self._last_lap_tyres = None
         self._recent_times.clear()
         self._awaiting_time = None
@@ -467,7 +439,12 @@ class LiveFeed:
             sample is not None
             and sample.context is not None
             and ctx is not None
-            and _owner(sample.context) != self._bests_of
+            and (
+                _owner(sample.context) != self._bests_of
+                # The same PLID and car can pass from AI or a remote
+                # driver to the local player while the sample is queued.
+                or sample.context.view_local_driver != ctx.viewing_local_driver
+            )
         ):
             sample = None
         if sample is None:
@@ -488,7 +465,7 @@ class LiveFeed:
         delta_ms, speed_delta = self._delta(sample, ctx, lap_ms)
         predicted_ms, spb_ms = self._prediction(ctx, lap_ms)
         fuel_pct = _fuel_pct(sample)
-        values = self._sample_values(sample)
+        values = self._sample_values(sample, ctx)
         self._take_tyre_window(values)
         return live_publisher.build_snapshot(
             ctx,
@@ -688,19 +665,38 @@ class LiveFeed:
         return predicted, predictor.spb_ms()
 
     @staticmethod
-    def _sample_values(sample: TelemetrySample) -> dict[str, Any]:
+    def _sample_values(sample: TelemetrySample, ctx: RaceContext | None) -> dict[str, Any]:
         """The ``last_sample_*`` arguments of the snapshot for ``sample``."""
         og = sample.outgauge
+        os2 = sample.outsim2
         values: dict[str, Any] = {"last_sample_speed_ms": _speed_ms(sample)}
         if og is not None:
             values.update(
                 last_sample_rpm=og.rpm,
                 last_sample_gear=og.gear,
                 last_sample_fuel_pct=og.fuel * 100.0,
-                last_sample_throttle=og.throttle,
-                last_sample_brake=og.brake,
                 last_sample_pit_limiter=bool(og.show_lights & DL_PITSPEED),
             )
+            # A UDP packet from the previous car may arrive after an InSim
+            # camera switch or a garage jump. Normal pit stops keep the car.
+            if ctx is None:
+                matches = sample.context is None and sample.race_context is None
+            else:
+                matches = (
+                    og.player_id > 0
+                    and og.player_id == ctx.view_player_id
+                    and og.player_id not in ctx.tele_pits
+                )
+            if matches:
+                # The matched OutGauge packet identifies the owner of the
+                # paired OutSim steering sample, which carries no player ID.
+                values.update(
+                    last_sample_show_lights=og.show_lights,
+                    last_sample_throttle=og.throttle,
+                    last_sample_brake=og.brake,
+                    last_sample_clutch=og.clutch,
+                    last_sample_steer_rad=os2.input_steer if os2 is not None else None,
+                )
         if sample.outsim is not None:
             # OutSim gives the acceleration in world axes: the G-meter wants
             # it along the car and to its right, whatever way the car points.
@@ -709,7 +705,6 @@ class LiveFeed:
             values.update(
                 last_sample_accel_lat_ms2=float(lat), last_sample_accel_lon_ms2=float(lon)
             )
-        os2 = sample.outsim2
         if os2 is not None and os2.wheels:
             values.update(LiveFeed._wheel_values(os2.wheels))
         return values

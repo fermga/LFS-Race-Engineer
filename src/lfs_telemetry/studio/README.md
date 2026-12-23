@@ -121,7 +121,9 @@ a page, and the Summary page lists them in `widgets/corner_table.py`
 `LfsConfigDialog` uses the ports in `CaptureSettings` and the defaults
 in `lfs_config.REQUIRED_SETTINGS` to show the OutSim and OutGauge lines
 for `cfg.txt` and the `/insim` command. Both copy actions write only to
-the clipboard. The user edits the file with LFS closed.
+the clipboard. The user edits the file with LFS closed. The separate
+[spectator launcher](#the-observer-page) can temporarily change the
+pedal and chase mirror display settings and recover pending changes.
 
 Other dialogs include `widgets/capture_settings_dialog.py` (*Capture
 settings…*), `widgets/help_dialog.py` (*Channel guide…*, built from
@@ -202,6 +204,13 @@ publishes one ordered result when all selected paths have succeeded or
 failed. This can happen before the global `batch_loaded` signal if an
 earlier selection is still loading. Changing the selection clears stale
 exports immediately and reuses matching results received so far.
+
+On `captures_refreshed`, the selection survives a rescan of the same
+folder. Compare each selected CSV's file size and modification time to
+the loaded version. A changed file triggers a fresh request, including
+for the map, elevation and dampers. Failed loads clear the old data.
+Restoring a session waits for older files without a metadata header to
+finish indexing. A user selection takes precedence over pending restores.
 
 The crosshair and map markers share the view transform with the data.
 `charts/_cursor.py` caches the plot behind a moving marker only while
@@ -340,20 +349,40 @@ the row order. Cars in the pit lane are excluded. When the observed
 driver enters the pit lane the list gives way to a pit message.
 
 Track map is an optional Race layer, off by default. It requires a
-known circuit outline and car positions from InSim. The overlay skips
+known circuit outline and car positions from InSim. Its background
+stays plain regardless of the aerial picture settings. The overlay skips
 cars with a null node except for pit lane cars with a valid heading.
 Arrows follow each car's heading. A square indicates missing heading data.
-Both maps use `telemetry.map_markers.map_arrow` to select a colour from
-`telemetry.map_markers.MAP_ARROW_HEX`. The overlay converts these values
-to `QColor` in `theme.py` and the Observer embeds them in the page.
+The overlay and **Race engineer** use `telemetry.map_markers.map_arrow`
+for relative colours. The overlay converts `telemetry.map_markers.MAP_ARROW_HEX`
+values to `QColor` in `theme.py` and Observer embeds them in the page.
 The palette follows the screenshot in the LFS interface manual and
-is independent of the player's in-game preferences. The observed car
-stays green. All cars share one marker size. For other cars in races,
-full-lap differences take priority over human and AI colours. A **P**
+is independent of the player's in-game preferences. An observed car,
+when present, stays green even on a comparison card. Both Observer
+modes give other drivers on cards priority over their usual colours.
+A is cyan and B is lilac. Clearing a card restores the current colour.
+The overlay ignores card assignments. For unassigned cars in races,
+**Race engineer** and the overlay give full-lap differences priority
+over human and AI colours. **Spectator** uses gold for P1, blue-tinted
+silver for P2, bronze for P3 and white for the rest. Practice and
+qualifying require a timed lap to count towards the top three.
+The white halo from a click is independent of these colours.
+All arrows share one size and omit numbers. A **P**
 marks pit lane traffic. The standard position, size and background
 opacity controls apply. On first activation the map tries the opposite
 side if a restored layer occupies its default slot. Existing positions
 and sizes are preserved.
+
+Analysis, Observer and the overlay draw unlabelled timing lines across
+the road. The finish is white. The first split is amber, the second
+cyan and the third pink. Both live maps require standard timing and
+valid nodes compatible with the bundled geometry, even when Observer
+follows a car. They never infer splits from sector counts or lap distance.
+The live snapshot carries `split_nodes` in checkpoint order. Both views
+resolve them against the full table's `pth_node` column and span the
+local left and right boundaries. The Observer receives the reference
+points and normals in `session["split_lines"]`, so a timing change on
+the same layout needs no new track request. Lap CSVs are unchanged.
 
 The keys of the snapshot are a contract between the capture
 (`lfs_telemetry.telemetry.live_publisher.build_snapshot`) and these
@@ -362,69 +391,478 @@ reads a key the capture does not publish.
 
 `vr/vr_mirror.py` (`VrMirror`) uploads the picture of each visible
 module to SteamVR through `vr/openvr_overlay.py` (`OpenVROverlaySink`),
-only when the picture changed. `openvr` is optional (the `vr` extra) and
-imported lazily; without it, or without SteamVR, the mirror reports why
-and Studio works as before.
+only when the picture changes. The optional `openvr` package (the `vr`
+extra) is imported lazily. Placement editing works offline.
+
+`widgets/vr_placement.py` edits a direction, radial distance and width
+per layer. `vr/placement.py` stores these values separately from desktop
+geometry and restores the original Cartesian pose on reset. Pose changes
+apply on the next visible tick even for a static image. The default origin
+is SteamVR's seated space. Manual anchoring samples the headset once in
+standing space and keeps the translation and yaw until the mirror shuts
+down. Never read a fresh head pose each frame or save a room transform
+across sessions. LFS camera coordinates are independent of this origin.
+
+### Spectator camera panel
+
+**Overlay → Spectator camera** opens `widgets/camera_panel.py`, an
+interactive desktop window. It works with the browser server off and
+stays clickable when driving layers are locked. `widgets/observer_tab.py`
+shares one direct `SpectatorFeed` with the public timing page. An active
+InSim capture prevents that direct connection.
+
+The panel supports local spectators and multiplayer replays opened in
+LFS. InSim supplies replay status and car positions even during a pause.
+A rewind invalidates timing references and selections. Studio requests
+the current roster again and rebuilds timing from there. No replay file
+access is needed. Only the local panel can request missing skins after
+confirmation at a paused replay position. The client requests both
+`TINY_SST` and `TINY_RIP` before returning to the entry screen
+(`ReqI=3`) and again before loading the same MPR at the original
+position with `RIPOPT_SKINS` (`ReqI=4`). Each step needs matching
+`IS_STA` and `IS_RIP` replies in either order. The entry screen in
+LFS 0.8D reports replay error 4. A simple seek in a running replay
+can succeed without downloading skins. LFS can acknowledge a request
+even when skins are unavailable.
+
+`camera_director.py` validates the current token, visible drivers and
+active alert IDs before requesting a cut. The feed checks the local
+InSim connection, spectator status, current roster and target before
+sending `IS_SCC`. A track change clears stale spectator permissions
+and triggers a fresh roster request. Free view disables control.
+**Watch** targets the chasing car during a battle. The panel lists all
+active alerts in driver position order. The camera ranks sustained
+battles internally by smoothed gap and trend between splits,
+independently of the three battles shown in Observer. Practice and
+qualifying use cumulative splits from completed personal best laps,
+with the provisional pole lap as an additional qualifying reference.
+
+The floating desktop panel, Studio's inline **LFS camera** selector
+and the optional browser controls share the same director. The floating
+panel starts in **TV** by default. Opening Observer or granting a
+remote guest control leaves the current shot unchanged.
+Studio respects changes between **TV**, **Cockpit**, **Chase** and
+**Aerial**. **Driver ahead** and **Driver behind** use the nearest
+available standings position in that direction, preserving the view.
+Ambiguous positions disable the corresponding action. **On camera**
+tracks the confirmed car. The panel reports pending manual changes
+and missing confirmations.
+
+**Auto** starts once when the spectator camera panel opens or Studio
+starts sharing spectator video. Timing alone never enables it. The
+director holds the opening shot for nine seconds and keeps the chosen
+view when changing drivers. In races it prioritises incidents,
+battles, pit visits and track alerts, falling back to the leader.
+Strong impacts outrank moderate ones. Light contacts require manual
+selection. Pausing, a manual selection, a different camera report
+from LFS or lost confirmation cancels automatic switching.
+
+With capture stopped and the page running in **Spectator** mode,
+**Allow camera control** creates a temporary operator link. The
+floating panel is optional. Studio
+opens it on loopback with **Open local controls**. **Copy control link**
+lets a trusted operator use the same controls over the LAN when sharing
+is enabled. In multiplayer replays the operator can also pause or seek
+the actual replay through **LFS camera**. Studio does not save the
+permission. Disabling it, closing an open panel, starting capture,
+changing mode or stopping the server revokes the link and cancels pending
+commands. Starting or stopping Internet sharing also revokes previous
+links. During sharing, the host can
+reopen local controls when InSim confirms camera access. Giving control
+to a remote guest invalidates the local link. The ordinary page remains
+read-only. A, B and **Follow on map** are independent of LFS, even in
+the operator's browser.
 
 ### The Observer page
 
-The Observer tab connects three components that run without Qt.
+**Launch LFS for spectating** in `widgets/replay_launcher.py` is an
+explicit Windows action on the game PC. It requires a local InSim host
+and capture stopped. No web endpoint can trigger it. Studio remembers
+the user-selected `LFS.exe` path and lets the user change it.
+With LFS closed, Studio passes just the configured InSim port to LFS
+(`/insim=29999` by default).
+The user chooses a session or MPR in LFS. Video and capture stay off.
+New launches leave OutGauge unchanged. The pedals shown in spectator
+video are drawn by LFS itself.
+
+Two display options start checked. Studio saves each choice separately.
+
+- `observer/spectator_show_pedals` passes `--show-pedals` to set bit
+  `0x80` of `Screen Flags` if clear. Native pedals appear in Cockpit and
+  Chase in MPR.
+- `observer/spectator_hide_chase_mirror` passes `--hide-chase-mirror`
+  to change only `Mirror Follow 1` to `0`. This hides the virtual mirror
+  in Chase and leaves `Mirror Internal` untouched.
+
+When both are unchecked, launch skips all access to `cfg.txt`. Otherwise
+the helper checks for one valid entry per selected option. Before writing,
+it records the executable path and only the original booleans it needs
+to restore in `spectator-pedals.json` in Studio's data directory.
+After LFS closes or fails to start, it reads the current values, clears
+only the pedal bit it set and restores the chase mirror only if it
+still reads `0`. A partial recovery keeps only unresolved options pending.
+
+Studio retries pending restores on startup. The `app.replay_launch`
+helper waits for LFS to exit. Only a legacy `spectator-outgauge.json`
+from an earlier build can trigger an OutGauge restore. It must match
+the selected executable, and `OutGauge Mode` must still be 2 for the
+helper to restore the saved 0 or 1. Recovery never starts LFS.
+
+The Observer tab connects the following components that run without Qt.
 
 - `lfs_telemetry.telemetry.observer_feed` builds `observer_state` from the
-  snapshot, recent changes of position (`PlaceWatch`) and race gap
-  trends (`GapWatch`). The page receives this reduced state as JSON.
+  snapshot, recent changes of position (`PlaceWatch`), race gap
+  trends (`GapWatch`) and short wheel alerts (`TyreWatch`). A complete
+  stationary starting grid supplies `grid_pos` for the net place change.
+  The latest race `checkpoint` carries the lap, split number (zero for
+  the finish) and elapsed time in milliseconds. Both fields are nullable.
+- `telemetry.observer_battles.BattleWatch` ranks up to three sustained
+  battles and attaches up to eight intervals to each trailing car.
+  A blue bracket links the drivers in each battle. The trailing
+  driver's **Interval** cell shows the change in gap.
+  Only matching race clocks at consecutive shared timing points feed
+  the graph and its delta. A change of rival, pit visit or lost timing
+  breaks the sequence.
+- `telemetry.observer_events.EventWatch` keeps the latest 40 confirmed
+  public events received by Observer in memory, newest first. The
+  [event fields](../telemetry/README.md#observer-session-log) come from
+  changes in public state. Each watch runs once per update for all viewers.
+- `telemetry.observer_timing.TimingWatch` holds displayed gaps in the
+  standings, trends, fuel strategy and differences in
+  time and speed from the observed driver's best lap. It takes the first
+  valid reading and refreshes at splits and finish crossings, or once a
+  lap without splits. A rival or status change, pit visit or refuelling
+  updates the affected readings immediately. The raw live snapshot and
+  battle detection keep their original cadence.
 - `lfs_telemetry.app.observer_server` (`ObserverServer`) is a
   standard-library HTTP server in a thread of its own. It serves the page,
-  the bundled Oxanium font and three JSON documents (`set_state`,
-  `set_track`, `set_strings`). It accepts only `GET` and `HEAD` on fixed
-  paths. The default binding is 127.0.0.1. LAN access requires opting in.
+  the bundled Oxanium font, the current circuit picture when available
+  and four JSON documents (`set_state`,
+  `set_track`, `set_strings`, `set_events`). Timing uses `GET`
+  and `HEAD` on fixed paths. An authorised operator can fetch
+  `/camera.json` and submit choices via `POST /camera` for Studio to
+  validate. The default binding is 127.0.0.1. LAN access requires a
+  separate opt-in. The server uses plain HTTP.
+- With track edges and a bundled picture, `track.json` includes the
+  environment code and image calibration. The browser requests
+  `/circuit.webp` separately and checks `X-LFS-Environment` before
+  drawing it. The fixed path follows the same access rules as the
+  outline. Only the current environment's bundled image is served.
+  The server withholds it while a remote engineer waits for the driver.
 - `lfs_telemetry.app.observer_page` is a self-contained HTML page. It
   requests `strings.json` on startup, `track.json` on a track change
-  and `state.json` four times a second. It escapes driver names before
-  displaying them in HTML.
+  and `state.json` every 100 ms (10 Hz). When `event_revision` changes,
+  the browser fetches `events.json` if the map, video alerts or local
+  replay buffer need it.
+  A late response with a different revision is ignored.
+  Positions, speed, gear, driver inputs, the running lap clock, tyres
+  and alerts update with each response. It escapes driver names before
+  displaying them in HTML. Standings rows follow InSim player IDs.
+  **Overview** shows the standings, A/B selectors and compact driver
+  summaries. Desktop layouts include the map with the scrollable log
+  underneath, one event per line. **Map** enlarges the circuit and log.
+  **Drivers** shows full cards and comparisons. Both views keep compact
+  standings on desktop. Only **Race engineer** adds the observed car's
+  summary to **Overview** and exposes **Engineer** for full telemetry
+  with the map and log alongside on desktop. The private panel shows
+  inputs only for the verified local driver. OutGauge supplies throttle,
+  brake and clutch percentages. The requested
+  road-wheel angle in degrees, left or right, needs extended OutSim.
+  Missing inputs show a dash. These readings work independently of
+  video. Phones show one task per view.
+  Switching views preserves the browser's A/B slots and map target.
+- `app.observer_radar` draws the shared `telemetry.radar` model on a
+  canvas in **Engineer**. The centre follows the verified local driver
+  independently of map tracking.
+- `app.observer_broadcast` supplies the optional player. Video and
+  sound start off. In **Race engineer** the player appears within
+  **Overview**, **Drivers**, **Map** and **Engineer**. The last view
+  shows a larger picture alongside the telemetry. A single stream
+  continues across tabs. Engineers can go directly to **Full screen**
+  from any player. They cannot control the LFS camera or add video layers.
+  Neither mode adds a dedicated video tab.
+- Spectators can start video in any timing view. **Enlarge** opens
+  the expanded **Broadcast** player. **Back** restores the previous
+  view on the same connection. The expanded player keeps the user's
+  existing camera and replay permissions. **Video on other tabs** is
+  on by default. When disabled, the monitor button in the header opens
+  the expanded player. **Mute** and **Unmute**
+  affect only that player. Changing modes
+  ends video. **Stop video** on the host releases the window and ends
+  any video stream without interrupting telemetry.
+- On Windows, **Share over the Internet** is a separate, temporary
+  invitation for up to two browsers. `widgets/remote_invitation.py` starts
+  `app.observer_remote` on a fresh loopback port and supervises the local
+  `cloudflared` process via `app.observer_tunnel`. Only the connector
+  path persists. LAN access, local video sharing and the LAN operator
+  link stay off throughout the invitation.
+- The remote listener first serves `app.observer_pairing`. Link previews
+  cannot reserve a session. Each browser explicitly requests its own
+  six-digit code, even when both share an IP address. Only the host
+  can approve a code in Studio. A code lasts up to two minutes and an
+  unpaired link lasts ten. Approval rotates the secure browser cookie.
+  After the first connection, **Add device** opens the same link for a
+  second browser for ten minutes. Refresh a page opened too early.
+  **Device 1** and **Device 2** follow approval order in both modes.
+  **Disconnect** removes only that browser. The last disconnection or
+  **Stop sharing** ends the invitation for everyone.
+- The host can invite an engineer before joining the grid.
+  Losing the verified driver blanks timing and
+  telemetry while the engineer waits for a new local driver report.
+  Approved browsers and their video streams stay connected across restarts.
+  Manual mode changes, losing the tunnel and stopping the server
+  revoke the grant. A/B and **Follow on map** stay independent of the
+  LFS view.
+- With the Observer page enabled in **Spectator**, capture stopped and
+  InSim confirming spectator or replay access, `StudioCamera` in
+  `widgets/camera_panel.py` provides the host's **LFS camera** selector.
+  The host can choose the driver and **TV**, **Cockpit**, **Chase** or
+  **Aerial** even during Internet sharing with the floating panel closed
+  and neither guest authorised to control the camera. All viewers see
+  the same LFS perspective. **Race engineer** has no camera controls.
+- Internet invitations start read-only. In **Spectator**, the host may
+  tick **Let my guest choose the LFS driver and camera** in one authorised
+  device's row. Ticking the other row transfers control. Only one remote
+  guest can direct LFS at a time. **Race engineer** never offers this
+  permission. The remote listener uses the paired browser's cookie
+  and a separate camera grant. It serves a filtered `camera.json` and
+  accepts manual driver and view choices via `POST camera`. Studio
+  rechecks the grant and the current LFS frame before applying the
+  choice. The change affects the game and any shared video, even with
+  the overlay panel closed. Guests cannot select **Auto**, change
+  **LFS panel**, control replay playback or request skins. Unticking the
+  box or losing camera permission invalidates controls and pending commands
+  without ending the invitation or video.
+- The HTTPS tunnel carries the page, the four timing documents, the
+  font, the circuit picture, permitted camera choices and optional video signalling.
+  Cloudflare can process those data. `app.observer_remote_video`
+  uses direct WebRTC with STUN and no relay. Each viewer needs compatible
+  IPv4 and UDP paths and can see the host's public address and vice versa.
+  In both modes **Watch live** targets up to 1920 × 1080 at 30 fps.
+  Studio preserves the aspect ratio without enlarging smaller windows.
+  Both viewers share one Windows capture. Each connection has its own
+  encoder and direct media stream with optional LFS audio.
+  Failed video connections leave timing available.
+- For local viewing on Windows, **Share LFS video** in Studio issues a single-use six-digit
+  code. The five-minute limit applies only to connecting. Timing needs
+  no code. Stop video and share again to issue another code.
+  The Windows installer includes the media
+  packages. From source, run `pip install -e ".[studio,video]"`.
+  Only the local Studio button can authorise this feed. A browser on
+  `127.0.0.1` or, with LAN access enabled, another device enters the
+  code and selects **Connect**. In both modes the native sender uses
+  the same target as Internet video, up to 1920 × 1080 at 30 fps.
+  It preserves the window's aspect ratio without upscaling. Local
+  Studio sharing connects one viewer and has no replay buffer.
+- For LAN and Internet streams, the expanded spectator player and
+  the **Engineer** tab display the received video dimensions. Where
+  supported, the browser estimates playback fps from the change in
+  displayed frame count over about two seconds, excluding dropped frames.
+  The source, computer, encoder, browser and network can result in a
+  lower resolution or frame rate.
+- The browser polls timing independently of video. HTTP/1.1 connections
+  can serve successive reads. Each request still checks permissions.
+  Larger timing documents use gzip when the browser accepts it. Missing
+  timing hides stale graphics without stopping a connected video peer.
+  A connected player retries up to two transient signalling failures
+  within the existing 12-second timeout. Denied requests end the stream.
+- Each VP8 encoder waits for one second of sustained extra bandwidth
+  before increasing its target rate. Drops of more than 20% take effect
+  immediately. The native H.264 fallback remains limited to 720p. After a
+  stall the audio clock skips missed 20 ms blocks to stay aligned with
+  the video.
+- Only after the viewer submits a valid offer does `app.observer_native`
+  start its WebRTC worker. `app.observer_native_window` verifies one
+  `LFS.exe` window, captures it with Windows Graphics Capture and
+  crops it to the game area. Leave LFS unminimised and rendering,
+  preferably windowed or borderless. On Windows build 20348 or later,
+  **LFS audio** uses `app.observer_native_audio` to capture process
+  audio for the game. If unavailable, video continues silently.
+  Neither source uses a microphone or changes the Windows mixer.
+- The alternative is **Show LFS window** in Chrome or Edge on
+  `127.0.0.1`. Keep Studio's video off. `app.observer_video` checks
+  the browser's window selection and accepts only application audio.
+  Both modes request up to 1920 × 1080 at 30 fps. **Race engineer**
+  starts muted and never starts a recorder or controls the LFS camera.
+  With LAN access
+  on, **Share video** or **Share video and audio** creates a code for
+  one additional device. **Stop sharing** keeps the local preview.
+- `app.observer_signal` handles both senders' signalling via `POST /video`.
+  `app.observer_peer` connects the receiving browser directly to the
+  sender using WebRTC. The code grants no camera or replay control.
+  Media bypasses the HTTP server. The receiving player starts muted
+  and stays live during local delayed playback. Use a trusted network
+  because signalling runs over plain HTTP.
+- Reloading the same viewer tab within 15 seconds can resume Studio's
+  native stream muted. The LAN handoff is single-use and bound to the
+  viewer's route. Internet viewers need their existing authorisation.
+  The window picker always requires a fresh selection.
+- The browser window picker enables delayed playback during live
+  **Spectator** sessions. MediaRecorder targets 6 Mbps VP8 in WebM. MediaSource
+  keeps a rolling window of up to 180 seconds in memory, with a small
+  keyframe margin. Without codec or buffer support, the preview stays
+  live. Pause, ±10 seconds and the timeline move local video and matching
+  timing snapshots together. **↶** cues up to five seconds before a
+  timestamped action. Leaving **Broadcast**, pressing **Live** or reaching
+  the retention limit returns the viewer to live timing. A session
+  change resets the buffer without another window prompt.
+- On loopback, `window.json` returns the LFS window dimensions and insets
+  for the browser to match against the video. It omits desktop coordinates.
+  The driver's Qt overlays stay outside the game window. LFS panels
+  such as F9 remain in the video. Studio can hide the independent Qt camera panel
+  for the duration of a control grant.
+- **LFS panel** is available in Studio, the floating camera panel and
+  authorised local and LAN controls. With a native spectator video
+  receiver connected, the direct InSim feed defaults to **Cycle**
+  (F9 for 12 seconds, F10 for six). A browser window selection alone
+  cannot trigger this. Local changes in LFS take precedence.
+- Only **Spectator** offers **Layers**, local to each player.
+  **On camera** starts on. It matches `session["on_air"]` to a single
+  driver in the same live or delayed picture and displays the name
+  above the video without requiring camera control. **Session** and
+  the temporary alerts start off. **Session** cycles through the field
+  when the standings span several pages. Races show laps, last lap times, gaps,
+  intervals and stops. Practice and qualifying show best laps, gaps and
+  intervals. **When it happens** offers separate alerts for session
+  records, battles, pit activity and key incidents. **Actions** stays
+  outside the video. Graphics follow playback. Full screen keeps
+  active layers and shows camera tools only to an authorised operator.
+- An MPR uses the replay clock instead of a local buffer. With operator
+  access, the same transport appears in **Broadcast** and **LFS camera**.
+  Playback commands go through `POST /camera` and affect LFS itself, even
+  from a LAN operator. Internet guests have no replay controls.
+- `app.observer_highlights` supplies inline styles and scripts for the
+  log, race battles, improving laps, interval graphs and driver cards.
+  The **Driver A** and **Driver B** selectors share their state across
+  **Overview** and **Drivers**. The empty entry in each clears its card.
+  Right-clicking a row or map arrow opens **Mark as A**, **Mark as B**
+  and **Follow on map**, equivalent to the three selectors available on touch
+  devices. For an assigned driver, the menu offers **Clear A** or
+  **Clear B** and disables the other slot. For the tracked car, the
+  menu shows **Full map** in place of **Follow on map**.
+  Clicking or tapping a standings row, map arrow, name in **Improving
+  laps** or the letter of an occupied selector highlights the row and
+  adds a white halo to the arrow. This leaves A, B, map tracking and
+  the LFS camera unchanged. Esc clears only the highlight.
+  The cards use the observed car's three-lap average for that driver
+  and the standings row's average for others. A dash means unavailable.
+  The `Δ B` row in A shows `A − B`. The `Δ A` row in B shows `B − A`.
+  With a distinct observed car, each card's `Δ Obs` starts enabled
+  and independently controls the extra comparison against that car.
 
 `widgets/observer_tab.py` owns the server and subscribes to the shared
 live reader while serving, even when another tab is open. It supplies
 translated labels through `page_strings`. The tab distinguishes page
 availability from fresh timing data. Its tiles compare the last lap
-with the driver's best and that time with the fastest lap. A stale
-reader preserves the last picture but clears gap trends, speed delta
-and the finish fuel estimate.
+with the driver's best and that time with the fastest lap.
 
-The browser draws car positions even without a circuit outline. With
-an outline it extends the bounds to include pit lane coordinates.
+The mode applies to every browser. LAN access is a separate setting.
+
+- **Spectator** is the default, even when driving. Studio uses public
+  timing from an existing live InSim capture if available. Otherwise
+  `observer_spectator.py` reads public InSim data in memory without
+  starting a CSV recording. Timing alone requires no UDP listener.
+- Local **Race engineer** requires explicit selection and a capture supplying
+  verified data for a local human driver in the current live session.
+  Overlay-only capture qualifies. Spectating, AI, replays and following a
+  remote car do not. Losing verified data, switching driver or session,
+  disabling the page or restarting Studio resets the mode to **Spectator**.
+  An active Internet engineer invitation keeps its permission across
+  session changes and waits for verified data as described above.
+
+Session info and Observer share penalty codes, reported repairs and
+retirements. Only the observed car has OutGauge dashboard lights.
+Session info excludes low fuel from the mechanical warning triangle.
+Observer alone draws contact and off-course notices. It uses InSim closing
+speed for the visual intensity of a contact, never to infer damage.
+
+The map header's **Follow on map** selector lists **Full map** and drivers
+by position and name. Choosing a driver centres that car with north
+up at a fixed zoom and marks the standings row with a crosshair.
+Changing or clearing A or B leaves the target unchanged. The selector,
+the **Full map** button or loss of the target's position restores the
+whole circuit. Map controls and A/B selections never move the LFS
+camera.
+
+Analysis and Observer use the same bundled geometry for 95 layouts.
+The road surface follows both edges, including changes in width and
+asymmetry about the reference path. The edges are visual guides. Exact
+kerbs and collision boundaries are outside the scope of the map.
+Both views enable the calibrated aerial picture at 35% opacity by
+default when available. LA lacks a picture. KY8 and KY8R have partial coverage.
+The picture button in the **Map** header toggles the background or
+retries a failed download. The map stays usable without the picture.
+
+Only the map interpolates between updates. It draws moving arrows at
+up to 30 FPS with about 100 ms of visual delay. The browser draws cars
+even without a circuit outline. When an outline is available, the map
+extends its bounds to include pit lane coordinates.
 Pit badges stay upright as the arrows turn. Both maps leave position
-numbers in the standings. The dedicated Flags layer and the Observer
+numbers in the standings. In races only, both Observer modes use the
+standings' full-lap gap to the leader to draw lapped cars as hollow
+arrows or hollow squares for missing headings. Colour, pit badge and
+halo are independent of fill. The overlay keeps filled markers.
+The dedicated Flags layer and the Observer
 header, standings and driver panel handle flag alerts.
+
+The standings, driver cards and observed driver panel show
+individual sector times as InSim reports each split. Pending cells keep
+the previous lap's time dimmed or show a dash when unavailable. The
+finish line confirms and briefly highlights the final sector while
+earlier sectors dim. Purple indicates a session best. Green indicates
+a personal best or a gain against the same sector on the driver's best
+lap. Red indicates a loss. Colours are provisional during the lap.
+
+Each pair uses its latest common timing point for the race gap. Sector
+deltas use the latest comparable times for each pair and sector. Race
+lap numbers must match. In practice and qualifying compare two current
+or two previous sectors. Keep older results dim until both cars cross
+again and show a dash if no comparable times are available.
+Observer and the Session info overlay compare cumulative splits against
+the driver's best completed lap. A thin green or red line marks a gain
+or loss independently of the purple position for the session record.
+Only the first tied qualifier gets pole. Map markers and lap CSVs are
+unchanged.
 
 The observed driver's panel shows gear, speed and the speed difference
 from the best lap at the same point. Four sections use the fields described
 in the [live snapshot reference](../telemetry/README.md#live-snapshot-fields).
 
-- **Performance** shows lap times and sector differences in seconds,
-  calculated as observed time minus reference. Race comparisons use
-  the adjacent positions independently and require the same completed
-  lap. Practice and qualifying use the driver's previous best.
+- **Performance** shows lap times and sector differences in seconds.
+  Sector deltas use observed time minus the automatic reference,
+  independently of the cards. Race comparisons use
+  the adjacent positions independently. In practice and qualifying,
+  each sector uses the driver's best lap at the start of the lap
+  it belongs to. Dimmed sectors keep the earlier reference.
   Qualifying also uses P1's best lap, or P2's when the driver leads.
-- **Tyres** joins live temperatures and last-lap data by wheel corner.
-  Missing counts display as dashes. Zero means no detected events.
-- **Rivals** compares gaps at consecutive crossings against the same
-  cars in the race standings. A negative change means the gap narrowed.
+- **Car** shows each wheel's live air temperature, its change at the
+  line and live indicators for lock-up, wheelspin and lateral sliding.
+  Chassis warnings mirror the observed car's OutGauge `ShowLights` even
+  in the pits. Engine damage is amber, severe damage is red with `!`,
+  oil pressure and battery are red, and low fuel is amber. Active
+  warnings appear together with tooltips and accessible names. Missing
+  data hides them. No pit stop, engine stop or signal loss implies a
+  repair. Observer never estimates damage to other cars.
+- **Rivals** compares gaps to the same cars at the same point on
+  successive laps. Race gaps use matching race clocks at a shared
+  split or finish when available, otherwise a sampled estimate.
+  A negative change means the gap narrowed.
   A pit visit or invalid interval breaks the affected comparison.
   In timed sessions **Best laps** compares personal bests instead.
 - **Strategy** converts `fuel_margin_laps` to a percentage of the tank
   using `fuel_burn_pct_per_lap`. A finish estimate requires live data
   and a driver on track, still racing on the lead lap of a fixed-lap race.
 
-Each snapshot field consumed by `observer_state` or the two watches
+Each snapshot field consumed by `observer_state` or the watches
 belongs in the contract test's `READERS` table under `observer`.
 
 ## 6. Threads
 
 Everything that touches a widget runs on the GUI thread. The observer
 page is served from a thread that never touches one: the tab hands it
-finished JSON. Four things work elsewhere and deliver their result with
-a queued signal:
+finished JSON. The spectator reader runs its own asyncio loop on a
+worker thread. The UI takes the latest snapshot from a one-item queue.
+Four other tasks deliver their result with a queued signal:
 
 - `LapLoader` (laps),
 - the captures dock (reading old captures that have no `# meta` line),
@@ -451,14 +889,17 @@ must not allocate Qt objects on them.
   (`main_window._LAYOUT_VERSION` invalidates an old layout), the last
   workspace, the selected laps, the active view and tab, the x-axis,
   linked zoom, chart heights, channel presets, the language,
-  the capture settings (`capture/…`), and the overlay modules with their
-  place, size, opacity and settings.
-- Optional map layers come from copies in the profile returned by
-  `user_dirs.data_dir()`. Put `<TRACK>.pth` and terrain meshes in `smx`.
+  the capture settings (`capture/…`), Observer page and LAN settings,
+  the selected spectator `LFS.exe` path on Windows,
+  and the overlay modules with their place, size, opacity and settings.
+  Engineer access and camera permissions do not persist across Studio restarts.
+- Analysis can also use local map files from `user_dirs.data_dir()`.
+  A matching `<TRACK>.pth` in `smx` takes priority over the bundled
+  edges. Terrain meshes go in the same folder. Private images stay local.
   The map draws selected recordings and an optional geometric estimate
   from `widgets/racing_line_loader.py`. This path ignores
   stored driving lines and uses only the road geometry in the track table.
-  The colour legend sits outside the view box. Studio never searches
+  The colour legend sits outside the view box. The map never searches
   the game installation for files.
 - The data folder holds saved views in `workbooks` and track-picture
   calibration in `track_overlays.json`.

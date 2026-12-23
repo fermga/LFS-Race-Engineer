@@ -13,8 +13,8 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
-from PySide6.QtCore import QPointF
-from PySide6.QtGui import QFontMetricsF, QImage, QPainter
+from PySide6.QtCore import QLineF, QPointF
+from PySide6.QtGui import QFontMetricsF, QImage, QPainter, QTransform
 
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
@@ -25,10 +25,13 @@ from lfs_telemetry.studio.widgets.live_modules.track_map import (
     TrackMapWindow,
     _circuit,
     _draw_car,
+    _gate,
     _pit_badges,
     _projection,
 )
+from lfs_telemetry.telemetry.map_markers import map_splits
 from lfs_telemetry.telemetry.observer_feed import observer_state
+from lfs_telemetry.telemetry.track.loader import cached_track_geometry
 from tests.studio._live_fixtures import dispose
 
 
@@ -243,7 +246,58 @@ def test_reuse_the_road_and_ignore_nonvisual_changes(panel):
     assert win._road.cacheKey() != key
 
 
-@pytest.mark.parametrize("track", ["BL1", "BL1R", "SO4", "AS5"])
+def test_cached_timing_lines_have_distinct_colours_and_no_text(panel, monkeypatch):
+    from lfs_telemetry.studio.widgets.live_modules import track_map
+
+    class RoadPainter(QPainter):
+        def drawText(self, *args):
+            pytest.fail("The static road layer must not draw timing labels")
+
+    win, _, _ = panel
+    win.resize(488, 456)
+    monkeypatch.setattr(track_map, "QPainter", RoadPainter)
+    route = _circuit("BL1")
+    geometry = cached_track_geometry("BL1")
+    nodes = [int(geometry.pth_node[geometry.num_nodes * n // 4]) for n in (1, 2, 3)]
+    splits = map_splits("BL1", nodes)
+    image = win._background("BL1", splits)
+    projection = _projection(route, win._area(), win._px(13))
+    for line, colour in zip(
+        (route.start, *splits), ("#ffffff", "#ffd166", "#55d9ff", "#ff82c8"), strict=True
+    ):
+        centre, _, _ = _gate(route, line, projection, 0)
+        pixel = centre * image.devicePixelRatio()
+        assert image.pixelColor(int(pixel.x()), int(pixel.y())).name() == colour
+
+
+def test_split_lines_refresh_the_cached_track_and_stay_under_the_cars(panel):
+    win, source, _ = panel
+    car = {"view": True, "node": 94, "x": 227.99, "y": 138.88, "heading_rad": 0}
+    sample = {"track": "BL1", "standings": [car], "session_mode": "race"}
+    source.feed(sample)
+    plain = win.render_to_image()
+    timed = {**sample, "split_nodes": [94, 254], "num_sectors": 3}
+    source.feed(timed)
+    image = win.render_to_image()
+    assert image != plain
+    view = win._build_view()
+    key = win._road.cacheKey()
+    lines = observer_state(timed)["session"]["split_lines"]
+    assert len(view.splits) == len(lines) == 2
+    for split, line in zip(view.splits, lines, strict=True):
+        assert tuple(split) == pytest.approx(line, abs=0.005)
+    own = view.cars[0]
+    dpr = image.devicePixelRatio()
+    assert image.pixelColor(int(own.x * dpr), int(own.y * dpr)) == MAP_ARROW_COLORS["own"]
+    source.feed({**timed, "standings": [{**car, "y": 100}]})
+    assert win.render_to_image() != image
+    assert win._road.cacheKey() == key
+    source.feed({**timed, "split_nodes": None})
+    assert win.render_to_image() == plain
+    assert win._road.cacheKey() != key
+
+
+@pytest.mark.parametrize("track", ["BL1", "BL1R", "SO4", "AS5", "RO1", "RO3", "RO11", "LA1"])
 def test_projection_has_one_scale_and_keeps_north_up(panel, track):
     win, _, _ = panel
     route = _circuit(track)
@@ -251,4 +305,66 @@ def test_projection_has_one_scale_and_keeps_north_up(panel, track):
     projection = _projection(route, win._area(), 13)
     assert projection.m11() == -projection.m22() > 0
     assert win._area().contains(projection.map(route.path).boundingRect())
-    assert projection.map(route.start) == projection.map(route.path).pointAtPercent(0)
+    geometry = cached_track_geometry(track)
+    edges = geometry.drive_edges()
+    assert len(route.sections) == geometry.num_nodes
+    gate, normal, span = _gate(route, route.start, projection, 0)
+    # Both ends of the finish must coincide with the two edges, even
+    # when the first PTH node is close to one side of the road.
+    for edge in edges[0]:
+        point = projection.map(QPointF(*edge))
+        assert min(QLineF(point, gate + normal * span * sign).length() for sign in (-1, 1)) < 0.01
+
+
+def test_rockingham_uses_both_edges_without_snapping_the_car(panel):
+    win, source, _ = panel
+    route = _circuit("RO1")
+    geometry = cached_track_geometry("RO1")
+    # At node 377 there are about 13 m on the right, but only 3 m
+    # on the left. A symmetric stroke gets both sides wrong.
+    split = map_splits("RO1", [377])[0]
+    i = int((geometry.pth_node == 377).nonzero()[0][0])
+    heading = geometry.heading_rad[i]
+    right = QPointF(math.sin(heading), -math.cos(heading))
+    path = QPointF(split.x, split.y)
+    on_road = path + right * 10
+    off_road = path - right * 5
+    assert route.path.contains(on_road)
+    assert not route.path.contains(off_road)
+    gate, normal, span = _gate(route, split, QTransform().scale(1, -1), 0)
+    left, right = geometry.drive_edges()[i]
+    assert (gate.x(), -gate.y()) == pytest.approx((left + right) / 2, abs=0.01)
+    assert 2 * span == pytest.approx(geometry.width_m[i], abs=0.01)
+    assert QPointF.dotProduct(normal, QPointF(split.nx, -split.ny)) > 0
+    for point in (on_road, off_road):
+        car = {"node": 377, "x": point.x(), "y": point.y(), "view": True}
+        source.feed({"track": "RO1", "standings": [car], "session_mode": "race"})
+        marker = win._build_view().cars[0]
+        screen = _projection(route, win._area(), win._px(13)).map(point)
+        assert (marker.x, marker.y) == pytest.approx((screen.x(), screen.y()), abs=0.25)
+
+
+def test_open_road_has_no_shortcut_and_legacy_outline_still_draws(panel, monkeypatch):
+    from lfs_telemetry.studio.widgets.live_modules import track_map
+
+    win, _, _ = panel
+    outline = {
+        "xy": [[0, 0], [20, 0], [20, 20]],
+        "edges": [[0, 2, 0, -2], [18, 2, 22, -2], [18, 20, 22, 20]],
+        "closed": False,
+        "width": 4,
+        "bounds": [-4, -4, 24, 24],
+    }
+    monkeypatch.setattr(track_map, "track_outline", lambda code: outline)
+    try:
+        road = _circuit("OPEN")
+        assert road.path.contains(QPointF(20, 10))
+        assert not road.path.contains(QPointF(10, 10))
+        del outline["edges"]
+        legacy = _circuit("LEGACY")
+        assert not legacy.sections and legacy.path.elementCount() == 3
+        assert legacy.path.pointAtPercent(0) == QPointF(0, 0)
+        assert legacy.path.pointAtPercent(1) == QPointF(20, 20)
+        assert not win._background("LEGACY", ()).isNull()
+    finally:
+        _circuit.cache_clear()

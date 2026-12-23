@@ -8,13 +8,16 @@ from typing import Any
 import pytest
 
 from lfs_telemetry.telemetry import observer_feed as feed
+from lfs_telemetry.telemetry.map_markers import map_splits
 from lfs_telemetry.telemetry.observer_feed import (
     GapWatch,
     PlaceWatch,
+    TyreWatch,
     fastest_lap,
     observer_state,
     track_outline,
 )
+from lfs_telemetry.telemetry.protocol import packets as og
 
 
 def car(pos: int, plid: int, name: str, **facts: Any) -> dict[str, Any]:
@@ -84,17 +87,25 @@ def test_state_of_a_race():
     assert state["live"] is True
     assert state["session"] == {
         "mode": "race",
+        "epoch": None,
         "track": "BL1",
         "laps_total": 8,
         "leader_lap": 5,
         "cars": 3,
         "sectors": 0,
+        "split_lines": [],
     }
     assert state["rows"][0] == {
+        "plid": 4,
+        "grid_pos": None,
+        "checkpoint": None,
+        "speed_kmh": None,
         "pos": 1,
         "name": "A",
         "lap": 5,
         "last_ms": 90_500,
+        "last_mark": "bad",
+        "pace_3_ms": None,
         "best_ms": 90_100,
         "gap_s": None,
         "gap_ms": None,
@@ -102,6 +113,8 @@ def test_state_of_a_race():
         "int_ms": None,
         "laps_down": 0,
         "pit": False,
+        "penalty": "",
+        "events": {},
         "stops": 1,
         "x": 40.0,
         "y": -20.0,
@@ -114,6 +127,8 @@ def test_state_of_a_race():
         "fastest": False,
         "move": 0,
         "sectors": None,
+        "current_sectors": None,
+        "best_lap_sectors_ms": None,
     }
     mine = state["rows"][1]
     assert (mine["me"], mine["fastest"], mine["gap_s"], mine["int_s"]) == (True, True, 2.4, 2.4)
@@ -121,6 +136,19 @@ def test_state_of_a_race():
     assert state["fastest"] == {"name": "Me", "ms": 89_900}
     assert state["flags"] == {"yellow": [], "finish": False}
     json.dumps(state, allow_nan=False)  # plain data, ready to be sent
+
+
+def test_pace_stays_with_each_driver_and_the_view_keeps_its_capture_checks():
+    rows = [
+        car(1, 4, "A", pace_3_ms=71_100),
+        car(2, 7, "B", pace_3_ms=72_100, view=True),
+        car(3, 5, "C", pace_3_ms=73_100, in_pit=True),
+        car(4, 6, "D"),
+    ]
+    for value in (None, 72_250):
+        state = observer_state(snap(rows, pace_3_ms=value))
+        assert [row["pace_3_ms"] for row in state["rows"]] == [71_100, value, None, None]
+        assert state["me"]["pace_3_ms"] == value
 
 
 def test_map_preserves_orientation_and_pit_state_even_without_a_track_node():
@@ -151,8 +179,12 @@ def test_the_observed_driver_and_the_cars_next_to_it():
         "speed_delta_kmh_vs_best": -3.2,
         "view_gear": 4,
         "view_rpm": 6543.0,
+        "view_local_driver": True,
+        "insim_connected": True,
         "view_throttle": 0.835,
         "view_brake": 0.0,
+        "view_clutch": 1.0,
+        "view_steer_deg": -12.8,
         "view_fuel_pct": 47.29,
         "fuel_laps_remaining": 12.6,
         "fuel_margin_laps": 1.25,
@@ -171,14 +203,17 @@ def test_the_observed_driver_and_the_cars_next_to_it():
         "speed_kmh": 173.2,
         "speed_delta_kmh": -3.2,
         "gear": "3",
+        "throttle_pct": 83.5,
+        "brake_pct": 0.0,
+        "clutch_pct": 100.0,
+        "steer_deg": -12.8,
+        "warnings": [],
         "tyres": [
             {
                 "corner": c,
                 "temp_c": None,
                 "delta_c": None,
-                "lock": None,
-                "spin": None,
-                "slide": None,
+                "active": [],
             }
             for c in ("FL", "FR", "RL", "RR")
         ],
@@ -190,6 +225,139 @@ def test_the_observed_driver_and_the_cars_next_to_it():
         "fuel_laps": 12.6,
         "fuel_margin_laps": 1.25,
     }
+
+
+def test_controls_are_private_and_follow_a_single_verified_local_driver():
+    rows = [car(1, 1, "A"), car(2, 2, "B", view=True, in_pit=True)]
+    source = snap(
+        rows,
+        view_local_driver=True,
+        insim_connected=True,
+        view_throttle=1,
+        view_brake=0.4,
+        view_clutch=0.5,
+        view_steer_deg=9.1,
+    )
+    fields = ("throttle_pct", "brake_pct", "clutch_pct", "steer_deg")
+    state = observer_state(source)
+    assert tuple(state["me"][f] for f in fields) == (100, 40, 50, 9.1)
+    public = observer_state(source, public_only=True)
+    assert public["me"] is None
+    assert all(f not in json.dumps(public) for f in fields)
+    assert all(f not in row for row in state["rows"] for f in fields)
+    for changes in (
+        {"view_local_driver": False},
+        {"insim_connected": False},
+        {"capture_ended": True},
+        {"standings": [dict(row, view=True) for row in rows]},
+        {"standings": [dict(rows[1], plid=0)]},
+        {"standings": [dict(rows[1], is_ai=True)]},
+        {"standings": [dict(rows[1], retired=True)]},
+    ):
+        me = observer_state({**source, **changes})["me"]
+        assert all(me[f] is None for f in fields)
+
+
+@pytest.mark.parametrize("bad", [None, False, "1", float("inf"), float("nan"), [], {}])
+def test_missing_or_invalid_controls_never_look_like_released_pedals_or_straight_wheels(bad):
+    source = snap(
+        [car(1, 1, "A", view=True)],
+        view_local_driver=True,
+        insim_connected=True,
+        view_throttle=bad,
+        view_brake=-0.1,
+        view_clutch=1.1,
+        view_steer_deg=bad,
+    )
+    me = observer_state(source)["me"]
+    assert all(me[f] is None for f in ("throttle_pct", "brake_pct", "clutch_pct", "steer_deg"))
+    json.dumps(me, allow_nan=False)
+
+
+@pytest.mark.parametrize(
+    "bits, expected",
+    [
+        (og.DL_ENGINE, ["engine"]),
+        (og.DLF_ENGINE_SEVERE, []),
+        (og.DLF_ENGINE_SEVERE | og.DL_BATTERY, ["battery"]),
+        (og.DL_OILWARN, ["oil_warn"]),
+        (og.DL_FUELWARN, ["fuel_warn"]),
+        (og.DL_ABS | og.DL_TC | og.DL_FULLBEAM | og.DL_HANDBRAKE | og.DL_PITSPEED, []),
+        (
+            og.DL_ENGINE | og.DLF_ENGINE_SEVERE | og.DL_OILWARN | og.DL_BATTERY | og.DL_FUELWARN,
+            ["engine_severe", "oil_warn", "battery", "fuel_warn"],
+        ),
+    ],
+)
+def test_only_the_observed_driver_has_active_outgauge_warnings(bits, expected):
+    rows = [car(1, 1, "Other"), car(2, 2, "Me", view=True)]
+    state = observer_state(snap(rows, view_show_lights=bits))
+    assert json.loads(json.dumps(state))["me"]["warnings"] == expected
+    assert all("warnings" not in row for row in state["rows"])
+    assert observer_state(snap(rows[:1], view_show_lights=bits))["me"] is None
+
+
+@pytest.mark.parametrize("mode", ["practice", "qualifying", "race"])
+def test_public_notices_are_per_car_and_require_a_live_session(mode):
+    repair = {"repair": "repairing", "zones": ["front", "rl", "body_major"]}
+    rows = [
+        car(1, 4, "Me", view=True, off_path=True, events={"incident": "contact"}),
+        car(2, 5, "In pits", in_pit=True, off_path=True, events=repair),
+        car(3, 6, "Out", retired=True, off_path=True, events={"incident": "wall"}),
+        car(4, 7, "Old data", events={"repair": "repaired", "zones": ["bad"], "incident": 5}),
+    ]
+    current = snap(rows, session_mode=mode)
+    assert [r["events"] for r in observer_state(current)["rows"]] == [
+        {"off_path": True, "incident": "contact"},
+        repair,
+        {"retired": True, "incident": "wall"},
+        {},
+    ]
+    rows[1]["events"] = {"repair": "repaired", "zones": ["fr", "unknown"]}
+    assert observer_state(current)["rows"][1]["events"] == {"repair": "repaired", "zones": ["fr"]}
+    for change in ({"insim_connected": False}, {"capture_ended": True}):
+        assert not any(row["events"] for row in observer_state({**current, **change})["rows"])
+
+
+@pytest.mark.parametrize(
+    ("speed", "level"),
+    [(0, "light"), (4.9, "light"), (5, "medium"), (19.9, "medium"), (20, "strong"), (45, "strong")],
+)
+def test_contact_intensity_only_uses_measured_closing_speed(speed, level):
+    rows = [
+        car(i, i, str(i), speed_kmh=200, events={"incident": kind, "closing_kmh": speed})
+        for i, kind in enumerate(("contact", "object", "wall"), 1)
+    ]
+    first, second, third = observer_state(snap(rows))["rows"]
+    assert first["events"] == {"incident": "contact", "closing_kmh": speed, "impact": level}
+    assert second["events"] == {"incident": "object", "closing_kmh": speed, "impact": level}
+    assert third["events"] == {"incident": "wall"}
+
+
+@pytest.mark.parametrize("speed", [None, "55", True, float("nan"), -1, 2000])
+def test_invalid_closing_speed_preserves_only_the_reported_incident(speed):
+    contact = car(1, 5, "Car", events={"incident": "object", "closing_kmh": speed})
+    assert observer_state(snap([contact]))["rows"][0]["events"] == {"incident": "object"}
+
+
+def test_dashboard_warnings_also_follow_the_live_lamps_in_the_pit_lane():
+    rows = [car(1, 1, "Me", view=True, in_pit=True, node=None)]
+    current = snap(rows, view_show_lights=og.DL_OILWARN | og.DL_BATTERY)
+    assert observer_state(current)["me"]["warnings"] == ["oil_warn", "battery"]
+    for change in (
+        {"view_show_lights": 0},
+        {"view_show_lights": None},
+        {"insim_connected": False},
+        {"capture_ended": True},
+    ):
+        assert observer_state({**current, **change})["me"]["warnings"] == []
+    assert observer_state(snap(rows))["me"]["warnings"] == []
+
+
+@pytest.mark.parametrize("raw", [True, -1, 2**32 + og.DL_ENGINE, "2048", 2048.5, [], {}])
+def test_invalid_dashboard_bits_cannot_trigger_a_warning(raw):
+    rows = [car(1, 1, "Me", view=True)]
+    assert observer_state(snap(rows, view_show_lights=raw))["me"]["warnings"] == []
 
 
 @pytest.mark.parametrize("driver", [{"in_pit": True}, {"finished": True}, {}])
@@ -218,13 +386,39 @@ def test_fuel_range_stays_visible_when_the_distance_to_the_flag_is_unknown(sessi
 
 
 @pytest.mark.parametrize("signal", [{"insim_connected": False}, {"capture_ended": True}])
-def test_stale_standings_keep_their_times_but_lose_the_live_fuel_estimate(signal):
-    rows = [car(1, 1, "A", view=True, last_lap_ms=90_000)]
+def test_stale_standings_keep_times_but_lose_speed_and_live_fuel_estimate(signal):
+    rows = [car(1, 1, "A", view=True, last_lap_ms=90_000, speed_kmh=120)]
     current = snap(rows, fuel_margin_laps=-0.3)
     assert observer_state(current)["me"]["fuel_margin_laps"] == -0.3
     state = observer_state({**current, **signal})
     assert not state["live"] and state["rows"][0]["last_ms"] == 90_000
+    assert state["rows"][0]["speed_kmh"] is None
     assert state["me"]["fuel_margin_laps"] is None
+
+
+def test_each_row_has_its_own_player_id_and_insim_speed_even_when_names_match():
+    rows = [
+        car(1, 4, "A", speed_kmh=125.4),
+        car(2, 7, "A", view=True, speed_kmh=0),
+        car(3, 5, "C", speed_kmh=17.2, node=None),
+        car(4, 8, "D", speed_kmh=float("nan")),
+        car(5, 6, "E", speed_kmh=-1),
+        car(6, 9, "F", speed_kmh=60.3, node=None, in_pit=True, off_path=True),
+        {"name": "No ID"},
+    ]
+    state = observer_state(snap(rows, view_speed_kmh=12.3))
+    assert [(r["plid"], r["speed_kmh"]) for r in state["rows"]] == [
+        (4, 125.4),
+        (7, 0),
+        (5, None),
+        (8, None),
+        (6, None),
+        (9, 60.3),
+        (None, None),
+    ]
+    assert "plid" not in state["me"] and state["me"]["speed_kmh"] == 12.3
+    del rows[1]["speed_kmh"]
+    assert observer_state(snap(rows, view_speed_kmh=12.3))["rows"][1]["speed_kmh"] is None
 
 
 def test_what_the_gaps_changed_over_the_last_lap_goes_with_the_cars_next_to_the_driver():
@@ -250,28 +444,95 @@ def test_the_gear_is_said_as_the_driver_sees_it(raw, said):
     assert observer_state(snap(rows, view_gear=raw))["me"]["gear"] == said
 
 
-def test_tyre_events_belong_to_the_last_lap_but_air_temperatures_are_live():
+def test_tyre_events_and_temperatures_are_live_and_only_the_delta_comes_from_the_line():
     rows = [car(1, 1, "Me", view=True)]
     shot = snap(
         rows,
-        tyres=[{"corner": "RR", "temp_c": 82}, {"corner": "FL", "temp_c": 90}, None],
+        tyres=[
+            {"corner": "RR", "temp_c": 82, "spin": True},
+            {"corner": "FL", "temp_c": 90, "lock": True, "spin": 1, "slide": True},
+            None,
+        ],
         last_lap_tyres={
             "FL": {"temp_c": 89, "delta_c": 2, "lock": 1, "spin": 0, "slide": 2},
             "RL": {"temp_c": 81, "delta_c": 0, "lock": -2, "spin": True, "slide": 0},
         },
     )
     fl, fr, rl, rr = observer_state(shot)["me"]["tyres"]
-    assert fl == {"corner": "FL", "temp_c": 90, "delta_c": 2, "lock": 1, "spin": 0, "slide": 2}
-    assert fr["temp_c"] is fr["lock"] is None
-    assert rl == {
-        "corner": "RL",
-        "temp_c": None,
-        "delta_c": 0,
-        "lock": None,
-        "spin": None,
-        "slide": 0,
-    }
-    assert rr["temp_c"] == 82 and rr["delta_c"] is rr["slide"] is None
+    assert fl == {"corner": "FL", "temp_c": 90, "delta_c": 2, "active": ["lock", "slide"]}
+    assert fr == {"corner": "FR", "temp_c": None, "delta_c": None, "active": []}
+    assert rl == {"corner": "RL", "temp_c": None, "delta_c": 0, "active": []}
+    assert rr == {"corner": "RR", "temp_c": 82, "delta_c": None, "active": ["spin"]}
+
+
+def test_wheel_events_survive_a_page_poll_and_expire_independently_on_the_capture_clock():
+    watch = TyreWatch()
+    driver = car(1, 7, "Me", view=True)
+
+    def update(ts, **flags):
+        tyres = [{"corner": "RR", "spin": ts == 10}, {"corner": "FL", **flags}]
+        shot = snap([driver], ts=ts, tyres=tyres)
+        wheels = observer_state(shot, active=watch.update(shot))["me"]["tyres"]
+        return [wheel["active"] for wheel in wheels]
+
+    assert update(10, lock=True) == [["lock"], [], [], ["spin"]]
+    assert update(10.25) == [["lock"], [], [], ["spin"]]
+    driver.update(pos=2, lap=2)
+    assert update(10.5, lock=True, slide=True) == [["lock", "slide"], [], [], ["spin"]]
+    assert update(11, slide=True) == [["lock", "slide"], [], [], []]
+    assert update(11.5) == [["slide"], [], [], []]
+    assert update(12) == [[], [], [], []]
+
+
+def test_missing_wheel_clears_only_its_own_events():
+    watch = TyreWatch()
+    driver = car(1, 7, "Me", view=True)
+    first = [{"corner": "FL", "lock": True}, {"corner": "RR", "spin": True}]
+    watch.update(snap([driver], tyres=first))
+    for ts, wheels in [(0.1, [{"corner": "RR"}]), (0.2, [{"corner": "RR"}, {"corner": "FL"}])]:
+        assert watch.update(snap([driver], ts=ts, tyres=wheels)) == {"RR": ["spin"]}
+
+
+@pytest.mark.parametrize(
+    ("driver_change", "change"),
+    [
+        ({"plid": 8}, {}),
+        ({"name": "New driver"}, {}),
+        ({"view": False}, {}),
+        ({"lap": 1}, {}),
+        ({"pit_stops": 1}, {}),
+        ({"in_pit": True}, {}),
+        ({"finished": True}, {}),
+        ({}, {"track": "AS3"}),
+        ({}, {"session_mode": "qualifying"}),
+        ({}, {"session_generation": 2}),
+        ({}, {"ts": 9.9}),
+        ({}, {"ts": None}),
+        ({}, {"insim_connected": False}),
+        ({}, {"capture_ended": True}),
+        ({}, {"tyres": []}),
+    ],
+)
+def test_live_wheel_events_do_not_cross_interruptions(driver_change, change):
+    watch = TyreWatch()
+    driver = car(1, 7, "Me", lap=2, view=True)
+    first = snap([driver], ts=10, tyres=[{"corner": "FL", "lock": True}])
+    assert watch.update(first) == {"FL": ["lock"]}
+    quiet = snap([driver], ts=10.1, tyres=[{"corner": "FL", "lock": False}])
+    assert watch.update({**quiet, "standings": [{**driver, **driver_change}], **change}) == {}
+    assert watch.update({**quiet, "ts": 10.2}) == {}
+
+
+@pytest.mark.parametrize("reason", ["in_pit", "finished", "capture_ended", "insim_connected"])
+def test_live_wheel_events_are_suppressed_outside_live_running(reason):
+    driver = car(1, 7, "Me", view=True)
+    shot = snap([driver], tyres=[{"corner": "FL", "lock": True}])
+    if reason in ("in_pit", "finished"):
+        driver[reason] = True
+    else:
+        shot[reason] = reason == "capture_ended"
+    assert not TyreWatch().update(shot)
+    assert not observer_state(shot)["me"]["tyres"][0]["active"]
 
 
 def test_without_a_sample_of_the_car_its_figures_are_left_out():
@@ -362,6 +623,18 @@ def test_an_incomplete_reference_or_a_new_leader_never_reuses_old_sectors(bad):
     assert me["qualifying_ref_sectors_ms"] is me["previous_best_sectors_ms"] is None
 
 
+@pytest.mark.parametrize(
+    "bad", [[], [1, 1], [1, 1, 0], [1, 3, 55_000], [0, 1, 10], [1, True, 20], "1,2,3"]
+)
+def test_grid_and_checkpoint_reject_invalid_or_out_of_session_values(bad):
+    row = car(2, 7, "Me", grid_pos=-1, checkpoint=bad)
+    seen = observer_state(snap([row], num_sectors=3))["rows"][0]
+    assert seen["grid_pos"] is None and seen["checkpoint"] is None
+    row.update(grid_pos=1, checkpoint=[1, 1, 25_100])
+    seen = observer_state(snap([row], session_mode="qualifying"))["rows"][0]
+    assert seen["grid_pos"] is None and seen["checkpoint"] is None
+
+
 def test_state_of_an_empty_track():
     for nothing in ({}, snap([]), {"standings": "none"}, {"standings": [None, "car"]}):
         state = observer_state(nothing)
@@ -371,17 +644,69 @@ def test_state_of_an_empty_track():
         assert state["session"]["leader_lap"] == 0 and state["session"]["cars"] == 0
     assert observer_state({})["session"] == {
         "mode": "practice",
+        "epoch": None,
         "track": None,
         "laps_total": None,
         "leader_lap": 0,
         "cars": 0,
         "sectors": 0,
+        "split_lines": [],
     }
 
 
 # ---------------------------------------------------------------------------
 # The sectors of the last lap
 # ---------------------------------------------------------------------------
+
+
+def test_live_sector_cells_keep_separate_laps_and_a_real_reference():
+    row = car(
+        1,
+        4,
+        "A",
+        view=True,
+        sectors_ms=[30_000, 32_000, 28_000],
+        best_lap_ms=89_000,
+        best_lap_sectors_ms=[29_000, 31_000, 29_000],
+        current_sectors_ms=[28_500, 33_000],
+        current_sector_marks=[2, 0],
+    )
+    for mode in ("practice", "qualifying", "race"):
+        state = observer_state(snap([row], num_sectors=3, session_mode=mode))
+        first = state["rows"][0]
+        assert first["current_sectors"] == [{"ms": 28_500, "mark": 2}, {"ms": 33_000, "mark": 0}]
+        assert first["sectors"][0]["ms"] == 30_000
+        assert first["best_lap_sectors_ms"] == [29_000, 31_000, 29_000]
+    for times in ([], [0], [1, None], [1000, 1000, 1000], None):
+        invalid = {**row, "current_sectors_ms": times, "best_lap_ms": 90_000}
+        first = observer_state(snap([invalid], num_sectors=3))["rows"][0]
+        assert first["current_sectors"] is first["best_lap_sectors_ms"] is None
+    for change in ({"capture_ended": True}, {"insim_connected": False}):
+        assert (
+            observer_state(snap([row], num_sectors=3, **change))["rows"][0]["current_sectors"]
+            is None
+        )
+
+
+@pytest.mark.parametrize(
+    ("code", "label"),
+    [
+        (1, "DT"),
+        (2, "DT"),
+        (3, "SG"),
+        (4, "SG"),
+        (5, "+30 s"),
+        (6, "+45 s"),
+        (0, ""),
+        (True, ""),
+        (8, ""),
+        (None, ""),
+    ],
+)
+def test_penalty_labels_only_follow_active_insim_codes(code, label):
+    rows = [car(1, 1, "A", penalty=code), car(2, 2, "B", view=True)]
+    assert [r["penalty"] for r in observer_state(snap(rows))["rows"]] == [label, ""]
+    assert not observer_state(snap(rows, insim_connected=False))["rows"][0]["penalty"]
 
 
 def test_each_car_has_the_sectors_of_its_last_lap_with_their_marks():
@@ -542,6 +867,35 @@ def test_a_car_seen_for_the_first_time_has_not_moved():
     assert _moves(watch, [car(1, 1, "A"), car(2, 3, "New"), car(3, 2, "B")], 1.0) == [0, 0, -1]
 
 
+def test_replacement_driver_does_not_inherit_a_place_change_from_the_same_plid():
+    watch = PlaceWatch()
+    assert _moves(watch, [car(1, 1, "A"), car(2, 2, "B")], 0) == [0, 0]
+    assert _moves(watch, [car(1, 2, "B"), car(2, 1, "A")], 1) == [1, -1]
+    assert _moves(watch, [car(1, 2, "C"), car(2, 1, "A")], 2) == [0, -1]
+    assert _moves(watch, [car(1, 1, "New"), car(2, 2, "C")], 3) == [0, -1]
+
+
+def test_place_arrows_do_not_announce_a_pass_when_a_replay_rewinds():
+    watch = PlaceWatch()
+    before = [car(1, 1, "A"), car(2, 2, "B")]
+    after = [car(1, 2, "B"), car(2, 1, "A")]
+    assert _moves(watch, before, 0, spectator_replay=True, spectator_replay_ms=12000) == [0, 0]
+    assert _moves(watch, after, 1, spectator_replay=True, spectator_replay_ms=13000) == [1, -1]
+    assert _moves(watch, before, 2, spectator_replay=True, spectator_replay_ms=11000) == [0, 0]
+    assert _moves(watch, after, 3) == [0, 0]
+
+
+def test_duplicate_place_does_not_announce_a_pass_or_a_rival_trend():
+    places = PlaceWatch()
+    _moves(places, _field(3, 2, 1), 0)
+    gaps = _watch_with_two_gaps()
+    rows = _field(3, 1.9, 1.2)
+    rows[1]["pos"] = 1
+    assert _moves(places, rows, 0.1) == [0, 0, 0]
+    assert gaps.update(snap(rows, ts=200.0)) == {}
+    assert gaps.update(snap(_field(4, 1.5, 1.0), ts=270.0)) == {}
+
+
 def test_two_cars_with_one_name_are_told_apart():
     watch = PlaceWatch()
     _moves(watch, [car(1, 1, "AI"), car(2, 2, "AI"), car(3, 3, "AI")], 0.0)
@@ -558,7 +912,9 @@ def test_outside_a_race_a_better_lap_moves_a_car_up_the_order():
 
 
 @pytest.mark.parametrize(
-    "change", [{"track": "AS1"}, {"session_mode": "qualifying"}], ids=["track", "mode"]
+    "change",
+    [{"track": "AS1"}, {"session_mode": "qualifying"}, {"session_generation": 2}],
+    ids=["track", "mode", "restart"],
 )
 def test_another_track_or_kind_of_session_starts_from_nothing(change):
     watch = PlaceWatch()
@@ -643,6 +999,36 @@ def test_the_change_of_a_gap_over_a_lap_needs_two_readings_a_lap_apart():
     }
 
 
+def test_rolling_gap_change_uses_matching_positions_and_discards_an_old_rival():
+    watch = GapWatch()
+    for lap, node, gap, expected in (
+        (1, 10, 3, None),
+        (1, 20, 2.5, None),
+        (2, 1, 2.8, None),
+        (2, 10, 2.4, -0.6),
+        (2, 10, 2.2, -0.6),
+        (2, 20, 2.3, -0.2),
+    ):
+        data = _field(lap, gap, 1.0, node=node)
+        assert watch.update(snap(data)).get("ahead") == expected
+    data[0]["plid"] = 42
+    assert "ahead" not in watch.update(snap(data))
+
+
+def test_checkpoint_only_gap_compares_the_same_common_sector_one_lap_apart():
+    watch = GapWatch()
+    for lap, prefix, ms, expected in (
+        (1, [30000], 1150, None),
+        (2, [], 1150, None),
+        (2, [29000], 900, -0.25),
+    ):
+        rows = _field(lap, None, None)
+        for r in rows:
+            r["current_sectors_ms"] = prefix
+        rows[1]["interval_ms"] = ms
+        assert watch.update(snap(rows)).get("ahead") == expected
+
+
 def test_the_page_is_handed_the_change_with_the_cars_it_is_against():
     watch = GapWatch()
     for lap, ahead_s, ts in ((1, 3.0, 0.0), (2, 3.0, 90.0), (3, 2.5, 180.0)):
@@ -674,6 +1060,20 @@ def test_a_change_is_only_said_against_the_same_car():
     # If C comes back past D half-way round, the reading against D is not C's.
     back = [lap5[0], lap5[1], dict(lap5[3], pos=3), dict(lap5[2], pos=4)]
     assert set(watch.update(snap(back, ts=380.0))) == {"ahead"}
+
+
+@pytest.mark.parametrize(
+    "change", [{"name": "New"}, {"pit_stops": 1}, {"retired": True}, {"off_path": True}]
+)
+@pytest.mark.parametrize("index,kept", [(0, {"behind": 0.1}), (1, {}), (2, {"ahead": -0.1})])
+def test_gap_trends_restart_for_the_affected_stint_only(change, index, kept):
+    watch = GapWatch()
+    watch.update(snap(_field(1, 2.0, 1.0), ts=0))
+    watch.update(snap(_field(2, 2.0, 1.0), ts=90))
+    assert watch.update(snap(_field(3, 1.8, 0.9), ts=180)) == {"ahead": -0.2, "behind": -0.1}
+    rows = _field(4, 1.7, 1.0)
+    rows[index].update(change)
+    assert watch.update(snap(rows, ts=270)) == kept
 
 
 def test_two_cars_with_one_name_are_not_taken_for_the_same_rival():
@@ -726,7 +1126,9 @@ def test_readings_more_than_a_lap_apart_are_not_compared():
 
 
 @pytest.mark.parametrize(
-    "change", [{"track": "AS1"}, {"session_mode": "qualifying"}], ids=["track", "mode"]
+    "change",
+    [{"track": "AS1"}, {"session_mode": "qualifying"}, {"session_generation": 2}],
+    ids=["track", "mode", "restart"],
 )
 def test_another_session_starts_the_readings_again(change):
     watch = GapWatch()
@@ -820,6 +1222,49 @@ def test_a_snapshot_that_is_not_what_it_should_be_does_not_stop_the_gap_watch():
 # ---------------------------------------------------------------------------
 # The outline of the track
 # ---------------------------------------------------------------------------
+
+
+def test_split_lines_use_raw_insim_nodes_and_are_ready_before_a_timed_lap():
+    state = observer_state(snap([car(1, 1, "Driver")], num_sectors=3, split_nodes=[94, 254]))
+    lines = state["session"]["split_lines"]
+    # BL1 starts at raw node 364. Its splits are rows 132 and 292 in the
+    # table. The first is north of the finish, the second is far south.
+    assert [line[:2] for line in lines] == [[227.99, 138.88], [97.51, -539.3]]
+    for _, _, nx, ny in lines:
+        assert nx * nx + ny * ny == pytest.approx(1.0, abs=2e-5)
+    assert json.loads(json.dumps(lines, allow_nan=False)) == lines
+    assert observer_state(snap([], num_sectors=3))["session"]["split_lines"] == []
+
+
+@pytest.mark.parametrize("track", ["BL1", "BL1R", "AS5", "AS5R"])
+def test_split_lines_cross_the_original_path_in_driving_order(track):
+    from lfs_telemetry.telemetry.track.loader import cached_track_geometry
+
+    geo = cached_track_geometry(track)
+    assert geo is not None and geo.pth_node is not None
+    indices = [13, 61, 111]
+    nodes = geo.pth_node[indices].tolist()
+    for count in (1, 2, 3):
+        lines = map_splits(track, nodes[:count])
+        assert len(lines) == count
+        for i, line in zip(indices[:count], lines, strict=True):
+            assert (line.x, line.y) == pytest.approx(geo.xy[i])
+            dx, dy = geo.xy[i + 1] - geo.xy[i - 1]
+            assert dx * line.nx + dy * line.ny == pytest.approx(0.0, abs=1e-8)
+    assert not map_splits(track, nodes[::-1])
+
+
+@pytest.mark.parametrize(
+    "nodes",
+    [None, [], [True], ["94"], [1.5], [94, 94], [364], [94, 65535], [94, 9999], [1, 2, 3, 4]],
+)
+def test_bad_split_data_cannot_leave_partial_or_invented_lines(nodes):
+    assert not map_splits("BL1", nodes)
+
+
+def test_unknown_track_and_real_node_zero():
+    assert not map_splits("ZZ9", [94])
+    assert len(map_splits("BL1", [0, 94, 254])) == 3
 
 
 def test_outline_of_a_track_that_comes_with_the_application():

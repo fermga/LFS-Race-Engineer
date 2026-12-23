@@ -73,6 +73,9 @@ class LapArrayCache:
         self._x: dict[tuple[int, str], np.ndarray] = {}
         self._y: dict[tuple[int, str], np.ndarray] = {}
         self._sorted: dict[tuple[int, str], bool] = {}
+        self._extent: dict[tuple[int, str], tuple[float, float] | None] = {}
+        self._cursor: dict[tuple[int, str], tuple[float, int | None]] = {}
+        self._keys: dict[int, set[tuple[int, str]]] = {}
 
     def x(self, lap, axis_kind: str) -> np.ndarray:
         key = (id(lap), axis_kind)
@@ -81,6 +84,7 @@ class LapArrayCache:
             return hit
         arr = lap_x_array(lap, axis_kind)
         self._x[key] = arr
+        self._keys.setdefault(id(lap), set()).add(key)
         return arr
 
     def y(self, lap, column: str) -> np.ndarray:
@@ -91,6 +95,7 @@ class LapArrayCache:
             return hit
         arr = lap_y_array(lap, column)
         self._y[key] = arr
+        self._keys.setdefault(id(lap), set()).add(key)
         return arr
 
     def xy(self, lap, column: str, axis_kind: str) -> tuple[np.ndarray, np.ndarray]:
@@ -109,20 +114,39 @@ class LapArrayCache:
         hit = self._sorted.get(key)
         if hit is None:
             x = self.x(lap, axis_kind)
-            hit = bool(x.size < 2 or np.all(np.diff(x) >= 0))
+            hit = bool(
+                not x.size or (np.isfinite(x[0]) and np.isfinite(x[-1]) and np.all(x[1:] >= x[:-1]))
+            )
             self._sorted[key] = hit
         return hit
 
     def x_extent(self, lap, axis_kind: str) -> tuple[float, float] | None:
         """``(min, max)`` of the lap's finite x values, or ``None`` if it has none."""
-        x = self.x(lap, axis_kind)
-        finite = x[np.isfinite(x)]
-        if finite.size == 0:
-            return None
-        return float(finite.min()), float(finite.max())
+        key = (id(lap), axis_kind)
+        if key not in self._extent:
+            x = self.x(lap, axis_kind)
+            if x.size and self.x_is_sorted(lap, axis_kind):
+                self._extent[key] = (float(x[0]), float(x[-1]))
+            else:
+                finite = x[np.isfinite(x)]
+                self._extent[key] = (
+                    (float(finite.min()), float(finite.max())) if finite.size else None
+                )
+        return self._extent[key]
 
     def nearest(self, lap, axis_kind: str, x: float) -> int | None:
         """Index of the nearest recorded sample, without extending short laps."""
+        # All channels under one cursor read the same sample. On a lap
+        # with a reversal, finding it needs a full scan of the axis.
+        key = (id(lap), axis_kind)
+        previous = self._cursor.get(key)
+        if previous is not None and previous[0] == x:
+            return previous[1]
+        index = self._nearest(lap, axis_kind, x)
+        self._cursor[key] = (x, index)
+        return index
+
+    def _nearest(self, lap, axis_kind: str, x: float) -> int | None:
         xs = self.x(lap, axis_kind)
         if not xs.size or not np.isfinite(x):
             return None
@@ -139,15 +163,22 @@ class LapArrayCache:
 
     def drop_lap(self, lap) -> None:
         """Forget every entry owned by ``lap`` (call when lap is closed)."""
-        ident = id(lap)
-        self._x = {k: v for k, v in self._x.items() if k[0] != ident}
-        self._y = {k: v for k, v in self._y.items() if k[0] != ident}
-        self._sorted = {k: v for k, v in self._sorted.items() if k[0] != ident}
+        # A whole stint can close at once. Visit each of its keys once
+        # instead of copying the remaining cache for every lap.
+        for key in self._keys.pop(id(lap), set()):
+            self._x.pop(key, None)
+            self._y.pop(key, None)
+            self._sorted.pop(key, None)
+            self._extent.pop(key, None)
+            self._cursor.pop(key, None)
 
     def clear(self) -> None:
         self._x.clear()
         self._y.clear()
         self._sorted.clear()
+        self._extent.clear()
+        self._cursor.clear()
+        self._keys.clear()
 
 
 __all__ = ["LapArrayCache", "lap_x_array", "lap_y_array"]

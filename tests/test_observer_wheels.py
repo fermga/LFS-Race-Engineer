@@ -42,13 +42,35 @@ def _wheel(drive, i, corner, **values):
     wheels[j] = replace(wheels[j], **values)
 
 
-def test_full_rate_event_starts_and_temperatures_at_the_crossing(tmp_path):
+def test_short_wheel_events_survive_until_the_next_snapshot_even_across_the_line(tmp_path):
+    drive = Drive(ctx=new_context(), step_m=0.5, dt_ms=10, start_m=997.5).run(15)
+    (line,) = drive.crossings
+    # These 10 ms events have already ended when the snapshot is published.
+    for i in (line - 1, line + 1):
+        _wheel(drive, i, "FL", slip_fraction_byte=255, slip_ratio=-0.9)
+    _wheel(drive, line, "RR", slip_fraction_byte=255, slip_ratio=0.8, tan_slip_angle=0.9)
+    _wheel(drive, line + 3, "RL", slip_fraction_byte=255, slip_ratio=0.0, tan_slip_angle=0.9)
+    _wheel(drive, line + 7, "FR", slip_fraction_byte=255, slip_ratio=-0.9)
+    first, second, quiet = _snapshots(tmp_path, drive, 9, 19, 29)
+
+    def active(snapshot):
+        return {
+            (row["corner"], event)
+            for row in snapshot["tyres"]
+            for event in ("lock", "spin", "slide")
+            if row[event] is True
+        }
+
+    assert active(first) == {("FL", "lock"), ("RR", "spin"), ("RR", "slide"), ("RL", "slide")}
+    assert all(row["slip_frac"] < 0.2 for row in first["tyres"])
+    assert active(second) == {("FR", "lock")}
+    assert not active(quiet)
+    assert first["last_lap_tyres"] is None
+
+
+def test_lap_summary_contains_only_temperatures_and_the_change_at_the_line(tmp_path):
     drive = _drive().run(2200)
     start, first, second = drive.crossings
-    for i in [0, 4, 5, 6, 9]:
-        _wheel(drive, i, "FL", slip_fraction_byte=255, slip_ratio=-0.9)
-    for i in [first - 1, first, first + 1]:
-        _wheel(drive, i, "RR", slip_fraction_byte=255, slip_ratio=0.8, tan_slip_angle=0.9)
     _wheel(drive, first, "FR", slip_fraction_byte=255, slip_ratio=-0.9)
     _wheel(drive, first, "FL", air_temp_c=81)
     _wheel(drive, second, "FL", air_temp_c=79)
@@ -57,25 +79,29 @@ def test_full_rate_event_starts_and_temperatures_at_the_crossing(tmp_path):
     partial, mid, one, two = _snapshots(tmp_path, drive, start, 5, first, second)
     assert partial["last_lap_tyres"] is mid["last_lap_tyres"] is None
     a, b = one["last_lap_tyres"], two["last_lap_tyres"]
-    assert a["FL"] == {"lock": 2, "spin": 0, "slide": 0, "temp_c": 81, "delta_c": None}
-    assert a["FR"]["lock"] == 0 and b["FR"]["lock"] == 1
-    assert a["RR"]["spin"] == a["RR"]["slide"] == 1
-    assert b["RR"]["spin"] == b["RR"]["slide"] == 0
-    assert b["FL"]["temp_c"] == 79 and b["FL"]["delta_c"] == -2
+    for summary in (a, b):
+        assert set(summary) == {"FL", "FR", "RL", "RR"}
+        assert all(set(wheel) == {"temp_c", "delta_c"} for wheel in summary.values())
+    assert a["FL"] == {"temp_c": 81, "delta_c": None}
+    assert b["FL"] == {"temp_c": 79, "delta_c": -2}
     assert b["RL"]["delta_c"] == 4 and b["FR"]["delta_c"] == 0
 
 
-def test_missing_wheel_data_never_implies_a_clean_lap_or_a_zero_temperature(tmp_path):
-    drive = _drive().run(3200)
-    _, first, second, third = drive.crossings
-    drive.samples[first].outsim2.wheels = None
-    one, two, three = _snapshots(tmp_path, drive, first, second, third)
-    assert one["last_lap_tyres"]["FL"]["temp_c"] is None
-    assert one["last_lap_tyres"]["FL"]["lock"] == 0
-    row = two["last_lap_tyres"]["FL"]
-    assert row["lock"] is row["spin"] is row["slide"] is row["delta_c"] is None
-    assert row["temp_c"] == 63
-    assert three["last_lap_tyres"]["FL"]["delta_c"] == 0
+def test_missing_wheels_at_the_line_break_only_the_temperature_comparison(tmp_path):
+    drive = _drive().run(4400)
+    _, first, second, third, fourth = drive.crossings
+    _wheel(drive, first, "FL", air_temp_c=81)
+    drive.samples[second].outsim2.wheels = None
+    _wheel(drive, fourth, "FL", air_temp_c=66)
+    one, two, back, three, four = _snapshots(
+        tmp_path, drive, first, second, second + 1, third + 2, fourth + 2
+    )
+    assert one["last_lap_tyres"]["FL"]["temp_c"] == 81
+    assert not two["tyres"] and two["last_lap_tyres"] is None
+    assert back["tyres"] and back["last_lap_tyres"] is None
+    assert three["last_lap_tyres"]["FL"] == {"temp_c": 63, "delta_c": None}
+    assert four["last_lap_tyres"]["FL"] == {"temp_c": 66, "delta_c": 3}
+    assert three["pace_3_ms"] == four["pace_3_ms"] == 20_000
 
 
 def test_pace_waits_for_official_times_and_fuel_uses_the_existing_tracker(tmp_path):

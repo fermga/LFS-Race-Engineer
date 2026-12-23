@@ -22,7 +22,7 @@ SMX_DIR = DEFAULT_SMX_DIR
 
 pytestmark = pytest.mark.skipif(
     not SMX_DIR.exists(),
-    reason="LFS install not available at C:/LFS — PTH tests skipped.",
+    reason="Optional PTH data folder unavailable",
 )
 
 

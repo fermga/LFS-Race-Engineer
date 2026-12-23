@@ -53,6 +53,7 @@ _MARKING = {"tr_noop"}
 #: ``tr(variable)`` calls: where each one's texts are marked.
 _DYNAMIC_TR = {
     ("widgets/live_tab.py", "tr(labels[mid])"): "_MODULES, tr_noop",
+    ("widgets/live_tab.py", "tr(label)"): "VR placement uses the same _MODULES, tr_noop",
     ("widgets/live_tab.py", "tr(title)"): "_GROUPS, tr_noop",
     ("widgets/live_tab.py", "tr(_DESCRIPTIONS[mid])"): "_DESCRIPTIONS, tr_noop",
     ("widgets/live_modules/_base.py", "tr(self.LABEL)"): "LABEL of each module, tr_noop",
@@ -61,6 +62,10 @@ _DYNAMIC_TR = {
     ("widgets/live_modules/session.py", "tr(_MODE_LABELS.get(mode, 'PRACTICE'))"): (
         "_MODE_LABELS, tr_noop"
     ),
+    (
+        "widgets/live_modules/session.py",
+        "tr(_RECORD_LABELS.get(mode, _RECORD_LABELS['practice']))",
+    ): "_RECORD_LABELS, tr_noop",
     ("widgets/race_dashboard_dock.py", "tr(mode)"): (
         "_avg_modes, _SESSION_COLOURS and the default session mode, tr_noop"
     ),
@@ -771,6 +776,11 @@ def _fields(text: str) -> set[str] | None:
 
 #: Texts that read the same in Spanish: names, symbols, abbreviations.
 _SAME_IN_SPANISH = {
+    "Pole",
+    "Pole {time} · {who}",
+    "Skins…",
+    "TV",
+    "Auto",
     " (ref)",
     "Crew Chief",  # the names of two programs
     "English",
@@ -781,7 +791,9 @@ _SAME_IN_SPANISH = {
     "Radar",
     "SPB",
     "SimHub",
-    "VR",
+    "Horizontal",
+    "Vertical",
+    "Vintage",  # broadcast style
     "pp",  # percentage points
     "total",
 }

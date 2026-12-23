@@ -79,6 +79,10 @@ class CenterTabs(QTabWidget):
         self.dampers = DampersTab(loader, signals, self)
         self.live = LiveTab(runner, signals, self)
         self.observer = ObserverTab(runner, signals, self)
+        self.observer.set_radar_config(*self.live.radar_config())
+        self.live.radar_config_changed.connect(self.observer.set_radar_config)
+        self.live.spectator_camera.toggled.connect(self.observer.set_camera_overlay)
+        self.observer.camera_closed.connect(self.live.spectator_camera.setChecked)
         self.pages: dict[str, QuestionPage] = {}
         for spec in PAGES:
             page = QuestionPage(spec, self.lap_set, signals, self)

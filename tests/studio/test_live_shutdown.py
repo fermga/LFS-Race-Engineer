@@ -286,7 +286,7 @@ def test_status_text_shows_upload_failures(live_tab, openvr):
     mirror._tick()
     text = live_tab._vr_status.text()
     assert tr("VR mirror active (SteamVR overlay).") not in text
-    assert tr("VR mirror: SteamVR is refusing the overlays, retrying: ") in text
+    assert tr("Retrying VR mirroring. {error}").format(error=mirror.last_error) in text
     assert "VROverlayError_RequestFailed" in text
 
 

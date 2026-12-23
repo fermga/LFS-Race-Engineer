@@ -98,11 +98,13 @@ def test_parse_file_round_trip(tmp_path: Path):
 
 
 # ---------------------------------------------------------------------------
-# Real install (skipped if .knw dir absent)
+# Optional driver lines
 # ---------------------------------------------------------------------------
 
 _HAS_INSTALL = DEFAULT_KNW_DIR.exists()
-pytestmark_install = pytest.mark.skipif(not _HAS_INSTALL, reason="LFS install knw dir not found")
+pytestmark_install = pytest.mark.skipif(
+    not _HAS_INSTALL, reason="Optional KNW data folder unavailable"
+)
 
 
 @pytestmark_install
