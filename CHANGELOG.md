@@ -5,6 +5,10 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+- **Overlay.** Position and resize *Flags* and *Pit limiter* using a
+  temporary desktop sample. The next live alert uses the saved layout.
+  Samples stay out of VR and disappear when you return to the game.
+
 ## [0.7.1] — 2026-12-22
 
 On **64-bit Windows**, close Studio before running

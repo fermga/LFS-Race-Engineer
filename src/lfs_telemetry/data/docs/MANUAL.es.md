@@ -936,6 +936,14 @@ en RV.
   el lado opuesto. Respeta las posiciones y tamaños que ya guardaste.
 - Arrastra la ventana para moverla y su esquina inferior derecha para
   cambiar el tamaño. El contenido se adapta al espacio disponible.
+- Para colocar **Banderas** o **Limitador de boxes**, desbloquea el
+  overlay. Al marcar la casilla antes de iniciar la captura aparece una
+  muestra en el escritorio. También puedes pulsar el nombre de la capa
+  y luego *Colocar en pantalla* sin marcarla. Mueve la muestra, ajusta
+  su tamaño y pulsa *Terminar de colocar*. Studio guarda la disposición.
+  La muestra desaparece al cambiar de capa, salir de Studio o llegar el
+  aviso real de esa capa. La muestra queda fuera de la RV. Deja marcada
+  la casilla para recibir los avisos en pista.
 - Al pie de **Overlay**, marca **Bloquear el overlay (los clics pasan al
   juego)** para que los clics lleguen a LFS. Desmarca la casilla para mover o
   redimensionar las ventanas. LFS conserva el control del teclado.

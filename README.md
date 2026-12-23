@@ -263,6 +263,10 @@ the modules you need, position and resize the windows, then lock the
 layout. Use windowed or borderless LFS. A full-screen exclusive game can
 hide the windows.
 
+To arrange *Flags* or *Pit limiter* before an alert, unlock the overlay,
+select the layer and choose *Position on screen*. Drag the sample, then
+choose *Finish positioning*. Tick the layer to receive live alerts.
+
 | Group | Driver's guide |
 | --- | --- |
 | Timing | *Delta bar* and *Speed delta* compare your current position with your best lap in the live session. *Session info* switches between a compact view and standings. *Gap ahead* and *Gap behind* refer to the cars next to you in the standings. |

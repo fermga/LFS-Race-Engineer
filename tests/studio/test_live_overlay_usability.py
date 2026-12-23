@@ -246,6 +246,123 @@ def _drag_corner(win, to: QPoint) -> None:
     win.mouseReleaseEvent(_mouse(QEvent.Type.MouseButtonRelease, win, to))
 
 
+@pytest.mark.parametrize("mid", ["flags", "pit_limiter"])
+def test_offline_click_places_alert_and_restores_only_the_real_window(make_tab, qapp, mid):
+    tab = make_tab()
+    tab.show()
+    qapp.processEvents()
+    tab._checkboxes[mid].click()
+    qapp.processEvents()
+    sample, live = tab._placement, tab._widgets[mid]
+    assert sample.isVisible() and not live.isVisible()
+    assert sample.geometry() == live.geometry()
+    assert not sample.is_stale and not sample._source.is_running
+    assert tab._source.is_stale and tab._source.snapshot == {}
+    if mid == "flags":
+        assert sample._build_view() == (True, True)
+    else:
+        tab._pit_limit_kmh.setValue(60)
+        assert sample._build_view()[2] == "60"
+    tab._opacity_spins[mid].setValue(55)
+    assert sample.current_opacity_pct() == live.current_opacity_pct() == 55
+    sample.move(80, 100)
+    _drag_corner(sample, QPoint(300, 124))
+    expected = sample.geometry()
+    assert (expected.width(), expected.height()) == (300, 124)
+    tab._position_btn.click()
+    assert tab._placement is None and not sample.isVisible()
+    assert not live.isVisible() and live.geometry() == expected
+    tab.shutdown()
+
+    again = make_tab()
+    again.show()
+    assert again._checkboxes[mid].isChecked() and again._placement is None
+    restored = again._widgets[mid]
+    assert not restored.isVisible()
+    again._source.feed(_flags(yellow=True) if mid == "flags" else _pit_entry())
+    assert restored.isVisible() and restored.geometry() == expected
+    assert restored.current_opacity_pct() == 55
+    if mid == "pit_limiter":
+        assert restored._build_view()[2] == "60"
+
+
+@pytest.mark.parametrize("mid", ["flags", "pit_limiter"])
+def test_positioning_is_independent_of_enabling_and_never_sent_to_vr(make_tab, monkeypatch, mid):
+    overlay = _fake_openvr.install(monkeypatch).overlay
+    tab = make_tab()
+    tab.show()
+    tab._buttons[mid].click()
+    assert tab._position_btn.isVisible() and tab._placement is None
+    tab._position_btn.click()
+    sample = tab._placement
+    assert sample.isVisible() and not tab._checkboxes[mid].isChecked()
+    assert not tab._source.has_viewers and not tab._source.is_running
+    assert not sample._source.has_viewers
+    tab._vr_enable.setChecked(True)
+    tab._vr_mirror._tick()
+    assert not overlay.uploads
+    original = sample.size()
+    _drag_corner(sample, QPoint(330, 165))
+    tab._reset_buttons[mid].click()
+    assert sample.size() == original
+    tab._deselect_all_btn.click()
+    assert tab._placement is None and not sample.isVisible()
+    assert not tab._checkboxes[mid].isChecked()
+
+
+@pytest.mark.parametrize("mid", ["flags", "pit_limiter"])
+def test_live_alert_replaces_sample_and_clears_without_bringing_it_back(make_tab, mid):
+    tab = make_tab()
+    tab.show()
+    tab._checkboxes["gear"].setChecked(True)
+    tab._source.feed(_flags())
+    tab._checkboxes[mid].click()
+    assert tab._placement is None  # no automatic sample on a live feed
+    tab._position_btn.click()
+    sample = tab._placement
+    sample.move(50, 72)
+    tab._source.feed(_flags())
+    assert sample.isVisible()
+    tab._source.feed(_flags(blue=True) if mid == "flags" else _pit_entry())
+    live = tab._widgets[mid]
+    assert not tab._position_btn.isEnabled() and not sample.isVisible()
+    assert live.isVisible() and live.geometry() == sample.geometry()
+    if mid == "flags":
+        assert live._build_view() == (True, False)
+    else:
+        assert live._build_view()[4] == "+4.2"
+    tab._source.feed(_flags())
+    assert not live.isVisible() and tab._placement is None
+    assert tab._position_btn.isEnabled() and tab._checkboxes[mid].isChecked()
+
+
+def test_placement_ends_on_lock_tab_or_focus_change_and_shutdown(make_tab):
+    tab = make_tab()
+    tab.show()
+    tab._lock.setChecked(True)
+    tab._checkboxes["flags"].click()
+    assert tab._placement is None and not tab._position_btn.isEnabled()
+    tab._lock.setChecked(False)
+    for stop in (
+        lambda: tab._lock.setChecked(True),
+        lambda: tab._buttons["radar"].click(),
+        lambda: tab._application_state_changed(Qt.ApplicationState.ApplicationInactive),
+        tab.hide,
+        tab._fullscreen_compat.toggle,
+        tab._checkboxes["flags"].click,
+        tab.shutdown,
+    ):
+        tab.show()
+        tab._lock.setChecked(False)
+        tab._buttons["flags"].click()
+        tab._position_btn.click()
+        sample = tab._placement
+        assert sample.isVisible()
+        stop()
+        assert tab._placement is None and not sample.isVisible()
+    assert not tab._source.has_viewers
+
+
 def _grid(n: int) -> dict:
     """The real snapshot with *n* classified cars."""
     snap = real_snapshot()
@@ -703,7 +820,7 @@ def test_the_page_never_needs_a_horizontal_scroll_bar(make_tab, qapp):
     tab.show()
     for width in (tab.minimumSizeHint().width(), 520, 1030):
         tab.resize(width, 510)
-        for mid in ("delta", "radar", "grip", "session_info", ""):
+        for mid in ("delta", "radar", "grip", "session_info", "flags", "pit_limiter", ""):
             tab._select_layer(mid)
             qapp.processEvents()
             for scroll in (tab._list_scroll, tab._details_scroll):

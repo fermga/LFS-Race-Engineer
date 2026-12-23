@@ -149,6 +149,8 @@ class FlagsWindow(_LiveModuleWindow):
             p.setBrush(back)
             p.drawRoundedRect(rect, m, m)
             self._flag(p, rect.center(), colour)
+        if self._example and self.isVisible():
+            self._paint_badge(p, tr("SAMPLE"), at_top=True)
 
     def _flag(self, p: QPainter, centre: QPointF, colour: QColor) -> None:
         """A forward-leaning pole and a folded cloth, in design coordinates."""
@@ -271,6 +273,8 @@ class PitLimiterWindow(_LiveModuleWindow):
         p.setBrush(warning if active else self._inset())
         p.drawRoundedRect(band, radius, radius)
         label = tr("PIT LIMITER") if active else tr("PIT LIMITER OFF")
+        if self._example and self.isVisible():
+            label = tr("PITS · SAMPLE")
         font = _fit_label(self._font(NOTE_PT + 1), label, band.width() - m)
         if active:
             p.setPen(QPen(OVERLAY_INK))

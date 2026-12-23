@@ -277,6 +277,11 @@ ajustes. Activa los que necesites, coloca las ventanas, ajusta su tamaño
 y bloquea la disposición. Usa LFS en ventana o en ventana sin bordes.
 La pantalla completa exclusiva puede ocultar los módulos.
 
+Para colocar *Banderas* o *Limitador de boxes* sin esperar al aviso,
+desbloquea el overlay, selecciona la capa y pulsa *Colocar en pantalla*.
+Arrastra la muestra y pulsa *Terminar de colocar*. Deja marcada la
+casilla de la capa para recibir los avisos en pista.
+
 | Grupo | Guía para el piloto |
 | --- | --- |
 | Tiempos | *Barra de delta* y *Delta de velocidad* comparan tu paso por ese punto con tu mejor vuelta de la sesión en directo. *Información de sesión* alterna entre un resumen compacto y la clasificación. *Diferencia delante* y *Diferencia detrás* se refieren a los coches contiguos en la clasificación. |

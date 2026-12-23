@@ -319,7 +319,10 @@ The layer picker separates visibility from selection. Selecting a name
 renders an isolated frame from `widgets/live_modules/_example.py` with the same
 painters as the desktop. `widgets/_overlay_preview.py` displays the result
 and the grip or map legend. The example never joins the shared reader or the VR
-mirror. Only the visibility checkbox enables a live layer. The pit limiter
+mirror. For flags and the pit limiter, a floating example can also be
+dragged and resized. It copies its geometry to the hidden live window
+before the alert appears. This placement mode is never restored on
+startup. Only the visibility checkbox enables a live layer. The pit limiter
 and flags share one subscription while either layer is enabled. The pit
 window appears when InSim places the observed car in the pit lane. The
 limiter switch controls the lamps independently. The flags window shows

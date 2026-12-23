@@ -885,6 +885,13 @@ and the flags disappear on signal loss, including in VR.
   Studio keeps the positions and sizes you have already saved.
 - Drag a window to move it. Drag its bottom right corner to resize it.
   The contents scale to fit.
+- To arrange **Flags** or **Pit limiter**, unlock the overlay. Ticking
+  either layer before capture opens a temporary desktop sample. You can
+  also select the layer and click *Position on screen* without ticking it.
+  Drag or resize the sample, then click *Finish positioning*. Studio
+  saves the layout. Switching layers, leaving Studio or receiving the
+  corresponding alert also ends placement. Samples stay out of VR.
+  Leave the box ticked to receive live alerts.
 - At the bottom of **Overlay**, tick **Lock overlays (clicks go through
   to the game)** so that clicks reach LFS. Untick it to move or resize
   the windows. LFS retains keyboard control.
