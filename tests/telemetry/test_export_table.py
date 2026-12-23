@@ -85,6 +85,19 @@ def test_a_window_a_missing_channel_and_a_text_column():
         resample_by_distance(lap, ["throttle"], 0.0)
 
 
+def test_filling_an_empty_step_preserves_missing_readings_in_other_steps():
+    # One sample per 5 m except for an empty step just before the finish.
+    values = np.ones(600)
+    values[100] = np.nan
+    columns = ["throttle", "wheel_FL_lockup", "gear_lfs"]
+    lap = _lap(**dict.fromkeys(columns, values))
+
+    table = resample_by_distance(lap, columns, 5.0).set_index("distance_m")
+
+    assert table.loc[500.0, columns].isna().all()
+    assert table.loc[2995.0, columns].tolist() == [1, 0, 1]
+
+
 def test_the_delta_to_the_reference_lap_at_any_position():
     reference = _lap("ref.csv", duration_s=60.0)
     slower = _lap("slow.csv", duration_s=66.0)  # loses 6 s evenly over the lap

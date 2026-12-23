@@ -201,6 +201,10 @@ def _self_test(report_path: Path | None) -> int:
             tabs = window._center
             report["tabs"] = [tabs.tabText(i) for i in range(tabs.count())]
             report["connection"] = _check_manual_connection(app, window)
+            if sys.platform == "win32" and report["frozen"]:
+                if not tabs.observer._game_video:
+                    raise RuntimeError("The packaged Observer has no game video controls")
+                report["observer_media"] = _check_observer_media()
         finally:
             _close_self_test_window(app, window)
         report["layout_upgrade"] = _check_layout_upgrade(app, workspace)
@@ -239,6 +243,64 @@ def _self_test(report_path: Path | None) -> int:
     else:
         print(text)
     return code
+
+
+def _check_observer_media() -> dict[str, bool]:
+    """Exercise the shipped codecs without opening LFS, a device or a network socket."""
+    import time
+    from fractions import Fraction
+
+    import av
+    import cv2
+    import numpy as np
+    import pylibsrtp
+    import windows_capture
+    from aiortc.codecs import base
+    from aiortc.codecs.opus import OpusEncoder
+    from aiortc.codecs.vpx import vp8_depayload
+
+    from lfs_telemetry.app.observer_native import _Vp8
+    from lfs_telemetry.app.observer_native_window import GameWindow
+
+    if not callable(windows_capture.WindowsCapture) or not callable(pylibsrtp.Policy):
+        raise RuntimeError("Observer capture or SRTP is unavailable")
+    # Older aiortc builds use their own defaults instead of an EncoderConfig.
+    config = getattr(base, "EncoderConfig", None)
+    options = {"config": config(max_payload_size=1200)} if config else {}
+    pixels = np.zeros((1080, 1920, 4), dtype=np.uint8)
+    pixels[:, 960:, 1] = 192
+    planar = np.asarray(cv2.cvtColor(pixels, cv2.COLOR_BGRA2YUV_I420), dtype=np.uint8)
+    planar.flags.writeable = False
+    video = _Vp8()
+    decoder = av.CodecContext.create("vp8", "r")
+    for index, size in enumerate(((1920, 1080), (1280, 720))):
+        if index:
+            # Simulate sustained receiver feedback without sleeping or
+            # changing the clock used by other parts of Studio.
+            video.target_bitrate = 1_500_000
+            video._limit(video.target_bitrate, time.monotonic() - 3)
+        frame = av.VideoFrame.from_numpy_buffer(planar, format=GameWindow.pixel_format)
+        frame.pts = index * 3000
+        frame.time_base = Fraction(1, 90000)
+        payloads, timestamp = video.encode(frame, **options)
+        if not payloads or timestamp != frame.pts:
+            raise RuntimeError("Observer could not encode a timed VP8 frame")
+        packet = av.Packet(b"".join(vp8_depayload(payload) for payload in payloads))
+        frames = decoder.decode(packet)
+        if len(frames) != 1 or (frames[0].width, frames[0].height) != size:
+            raise RuntimeError(f"Observer VP8 output must be {size[0]}x{size[1]}")
+
+    encoder = OpusEncoder()
+    # Allow for encoder lookahead with up to three 20 ms frames.
+    for index in range(3):
+        audio = av.AudioFrame(format="s16", layout="stereo", samples=960)
+        audio.planes[0].update(bytes(audio.planes[0].buffer_size))
+        audio.sample_rate = 48000
+        audio.time_base = Fraction(1, audio.sample_rate)
+        audio.pts = index * audio.samples
+        if encoder.encode(audio, **options)[0]:
+            return {"vp8": True, "opus": True}
+    raise RuntimeError("Observer could not encode Opus audio")
 
 
 def _close_self_test_window(app, window) -> None:
@@ -435,8 +497,20 @@ def _ensure_output_streams() -> None:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    _ensure_output_streams()
     raw = list(sys.argv[1:] if argv is None else argv)
+    if raw and raw[0] == "--engineer-tunnel":
+        from lfs_telemetry.app.observer_tunnel import main as tunnel_main
+
+        _hold_app_mutex()
+        return tunnel_main(raw[1:])
+
+    _ensure_output_streams()
+    if raw and raw[0] == "--replay-launch":
+        from lfs_telemetry.app.replay_launch import main as launch
+
+        _hold_app_mutex()
+        return launch(raw[1:])
+
     # Hidden switch used by the in-app capture runner: when running as a
     # PyInstaller-frozen launcher there is no ``python -m lfs_telemetry``
     # available, so the launcher re-exec's itself with ``--cli <subcmd>

@@ -3,8 +3,13 @@
 from __future__ import annotations
 
 import os
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
 
 from lfs_telemetry.app.state import WorkspaceState
+from lfs_telemetry.telemetry.lap import LapTelemetry
 
 _LAP = (
     "# lfs-telemetry telemetry schema=1.1\n"
@@ -66,12 +71,44 @@ def test_clear_cache_empties_memory(tmp_path):
     assert ws.load_lap(lap) is not first
 
 
+@pytest.mark.parametrize("change", ["replace", "clear"])
+def test_late_load_cannot_displace_a_newer_copy(tmp_path, monkeypatch, change):
+    ws = WorkspaceState(tmp_path)
+    (path,) = _laps(tmp_path, 1)
+    parsed, release = threading.Event(), threading.Event()
+    original = LapTelemetry.from_csv
+
+    def read(cls, source):
+        lap = original(source)
+        if not parsed.is_set():
+            parsed.set()
+            assert release.wait(5)
+        return lap
+
+    monkeypatch.setattr(LapTelemetry, "from_csv", classmethod(read))
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        old = pool.submit(ws.load_lap, path)
+        try:
+            assert parsed.wait(5)
+            if change == "replace":
+                path.write_text(_LAP + "20,FBM,XX1,12.0\n")
+                latest = ws.load_lap(path)
+            else:
+                ws.clear_cache()
+        finally:
+            release.set()
+        assert len(old.result().raw) == 2
+    assert ws._loading == {}
+    if change == "replace":
+        assert ws.load_lap(path) is latest
+        assert len(latest.raw) == 3
+    else:
+        assert not ws._lap_cache
+
+
 def test_two_threads_asking_for_one_file_parse_it_once(tmp_path, monkeypatch):
     """OPT-11: simultaneous loads of one file are grouped."""
-    import threading
     import time
-
-    from lfs_telemetry.telemetry.lap import LapTelemetry
 
     (lap,) = _laps(tmp_path, 1)
     parsed: list[str] = []

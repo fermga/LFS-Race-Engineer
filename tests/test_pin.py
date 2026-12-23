@@ -74,13 +74,13 @@ def test_find_env_for_xy_filters_correctly():
 
 
 # ---------------------------------------------------------------------------
-# Real-install tests (skip when C:/LFS missing)
+# Optional track files supplied separately from the simulator.
 # ---------------------------------------------------------------------------
 
 
 _install = pytest.mark.skipif(
     not DEFAULT_SMX_DIR.exists(),
-    reason="LFS install not available — PIN install tests skipped.",
+    reason="Optional PIN data folder unavailable",
 )
 
 

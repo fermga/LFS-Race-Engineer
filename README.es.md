@@ -4,7 +4,10 @@
 
 Graba la telemetría de [Live for Speed](https://www.lfs.net/), compara
 vueltas curva a curva y sigue la sesión desde el coche o desde otra
-pantalla. **Studio** es la aplicación de escritorio. También puedes grabar,
+pantalla. Entra en una carrera como espectador en LFS y usa el
+[Observador](#observador) para ver las posiciones, el mapa y las
+comparaciones entre pilotos en directo sin conducir ni grabar vueltas.
+**Studio** es la aplicación de escritorio. También puedes grabar,
 convertir y analizar archivos desde la línea de comandos o con Python.
 
 | Para empezar | Primeros pasos |
@@ -61,7 +64,7 @@ segundo.
 | --- | --- |
 | **Análisis** | Abre cualquiera de las nueve pestañas de la tabla siguiente. Al volver desde otra área se recupera la última que utilizaste. |
 | **Overlay** | Elige entre 17 ventanas independientes de tiempos, coche y carrera. Previsualiza cada módulo, colócalo sobre LFS o duplícalo en SteamVR. |
-| **Observador** | Consulta la sesión y los datos del piloto. Comparte una página de solo lectura en un navegador de este ordenador o de tu red local. |
+| **Observador** | Sigue los tiempos como espectador o comparte tu telemetría con un ingeniero de carrera. Usa un enlace privado por Internet para dos navegadores como máximo o una red local de confianza. Cada navegador empieza en modo de solo lectura. |
 | **Canales de telemetría** | Examina señales concretas. Hay dos vistas integradas. *Vista inicial* agrupa Pedales, Contacto, Cargas, Dirección, Fuerzas y Transmisión. *Vista en blanco* empieza con una gráfica vacía. |
 
 En *Canales de telemetría* puedes añadir gráficas de líneas o barras
@@ -96,6 +99,20 @@ con otras vueltas.
 
 Usa *Ver → Restablecer disposición* para recuperar la distribución inicial
 de los paneles.
+
+Análisis y Observador dibujan la calzada y sus bordes con la misma
+geometría para 95 trazados. La anchura puede variar a lo largo de la
+vuelta y cada borde puede quedar a distinta distancia del trazado de
+referencia. Los bordes sirven de guía visual. El mapa no reproduce con
+exactitud los pianos ni los límites de colisión.
+
+La imagen aérea calibrada se muestra por defecto al 35 % de opacidad
+cuando está disponible. Para ocultarla o recuperarla, usa *Capas →
+Imagen aérea* en Análisis o el botón de imagen bajo *Mapa* en
+Observador. LA carece de imagen y en KY8 y KY8R solo cubre parte del
+trazado. Si la imagen no carga, el mapa sigue funcionando. Observador
+solo comparte la imagen incluida con la aplicación. Las imágenes
+privadas se quedan en tu PC.
 
 ## Instalar y abrir la aplicación
 
@@ -137,6 +154,10 @@ matplotlib, `dev` para las pruebas y el análisis del código (incluye Studio)
 o `build` para PyInstaller. La instalación básica incluye la captura, el
 análisis y la línea de comandos.
 
+En Windows, añade el extra `video` para usar **Compartir vídeo de LFS**
+en el Observador con `pip install -e ".[studio,video]"`. El instalador
+de Windows ya incluye estas dependencias.
+
 ```powershell
 # Studio
 lfs-race-engineer
@@ -154,10 +175,13 @@ usaste. Al principio utiliza `Documents\LFS Race Engineer`.
 
 ## Configurar LFS
 
-Studio recibe telemetría a través de la red. La aplicación deja intacta
-la carpeta del juego. Tú realizas los pasos siguientes en LFS y en su
-configuración. Abre *Herramientas → Configurar LFS…*. La ventana usa los
-puertos de *Herramientas → Ajustes de captura…*.
+Studio recibe la telemetría por red. Para la configuración manual,
+abre *Herramientas → Configurar LFS…*. La ventana usa los puertos de
+*Herramientas → Ajustes de captura…*. Tú editas el archivo.
+
+Para seguir el cronometraje público basta con InSim. El [inicio como
+espectador en Windows](#observador) lo activa por ti. Si abres LFS a
+mano, sigue el paso 2.
 
 **1. Configura OutSim y OutGauge una sola vez.** Cierra LFS antes de
 editar `cfg.txt`, ya que el juego vuelve a escribirlo al salir. Guarda una
@@ -186,10 +210,10 @@ OutGauge ID 0
 distancia de vuelta. `Delay 1` solicita un paquete cada centésima de
 segundo.
 
-**2. Activa InSim cada vez que arranques LFS.** Elige *Copiar comando de
+**2. Activa InSim cuando abras LFS a mano.** Elige *Copiar comando de
 InSim*. En LFS pulsa **T**, pega `/insim 29999` o el comando con el puerto
-que hayas elegido y pulsa **Intro**. InSim usa el chat del juego. Deja
-`cfg.txt` solo para la configuración de OutSim y OutGauge.
+que hayas elegido y pulsa **Intro**. El comando de InSim se introduce
+en el chat del juego. No lo añadas a `cfg.txt`.
 
 **3. Comprueba la conexión y la grabación.** El indicador verde de la
 barra de captura confirma la conexión con InSim. Pulsa **CAPTURAR**,
@@ -229,7 +253,8 @@ con estas muestras sin conectar LFS.
 1. Pulsa **Ctrl+O** y elige la carpeta. Studio busca también en las
    subcarpetas y usará esta ubicación para las próximas capturas.
    Pulsa **Ctrl+L** para abrir la lista y busca `FBM`. **F5** actualiza
-   la lista.
+   la lista y vuelve a cargar las capturas seleccionadas cuyo tamaño
+   o fecha de modificación hayan cambiado.
 2. Selecciona la vuelta 1 y marca la casilla de la vuelta 2. La primera
    selección sigue siendo la referencia aunque reordenes la lista.
    Los archivos indican 1:18,096 y 1:18,752. Según esos tiempos, la
@@ -266,11 +291,36 @@ Los archivos que hayan dado error se omiten.
 
 ## Conducción en directo y Observador
 
-Las dos áreas en directo usan la captura de Studio. Activar un módulo o
-una página web por sí solo no inicia el flujo de datos. Inicia la captura
-incluso si usas el modo de solo overlay.
+Inicia la captura para las capas de pilotaje y el ingeniero de carrera,
+incluso en modo de solo overlay. Como espectador también puedes seguir
+los tiempos directamente por InSim.
 
 ### Overlay
+
+Para dirigir la cámara, entra como espectador en una sesión en directo
+o abre una repetición multijugador (`.mpr`) en LFS en este equipo.
+Activa InSim local, detén la captura si la hay y marca
+[Cámara de espectador](src/lfs_telemetry/data/docs/MANUAL.es.md#109-cámara-de-espectador)
+en *Overlay*. Este panel de escritorio funciona sin navegador y empieza
+en *TV* por defecto. Puedes elegir
+entre *TV*, *Cabina*, *Persecución* y *Aérea* en cualquier momento.
+Studio conserva la vista que elijas al cambiar de piloto.
+
+Elige un piloto, pulsa *Líder* o usa *Ver* junto a un aviso. Los avisos siguen
+el orden de la clasificación. *En cámara* marca al piloto confirmado
+por LFS. Con ↑ y ↓ pasas al piloto de delante o de detrás en la
+clasificación sin cambiar de vista. *Auto* se activa al abrir el panel
+de cámara de espectador o compartir su vídeo desde Studio. En carrera
+da preferencia a los incidentes y las luchas. Si eliges piloto o vista
+a mano o pausas la repetición, pulsa *Auto* para reanudarlo. Abrir
+solo los tiempos deja la cámara como estaba.
+
+En *Panel LFS* puedes elegir *Gomas (F9)*, *Averías (F10)*, *Alternar*
+o *Apagar*. El enlace de control de la red local ofrece los mismos mandos.
+Estos paneles se ven en LFS y en el vídeo de todos los espectadores.
+Con la repetición en pausa, el panel de escritorio también ofrece *Skins…*
+para recargar la carrera en ese punto y pedir a LFS las skins que faltan.
+Las de alta resolución pueden consumir créditos de LFS.
 
 Selecciona un módulo en *Overlay* para ver la previsualización y sus
 ajustes. Activa los que necesites, coloca las ventanas, ajusta su tamaño
@@ -295,38 +345,392 @@ datos de ejemplo y marca su casilla para verla sobre LFS. Las dos capas
 necesitan posiciones de InSim y un trazado reconocido.
 
 - *Mapa del circuito* viene desactivado. Puedes moverlo y cambiar su
-  tamaño. Tu flecha siempre es verde. Consulta la [leyenda del mapa](src/lfs_telemetry/data/docs/MANUAL.es.md#108-mapa-en-directo-y-colores).
+  tamaño. El overlay usa un fondo liso. Tu flecha siempre es verde.
+  Consulta la [leyenda del mapa](src/lfs_telemetry/data/docs/MANUAL.es.md#108-mapa-en-directo-y-colores).
 - *Tráfico en pista* deja tu fila en el centro y muestra hasta tres
   coches delante y tres detrás, por distancia en metros siguiendo el
   circuito. Incluye a los doblados y omite a quienes están en boxes.
   Un coche a 12 m puede estar a una vuelta de ti en la clasificación.
 
+### SteamVR
+
+En Windows, conecta el visor, abre SteamVR y marca
+*Overlay → Pantalla y RV → Duplicar en SteamVR*. Los paneles permanecen
+en su sitio al girar la cabeza. Para alinearlos con tu postura de
+conducción, pulsa *Fijar aquí (3 s)* y mira al frente con la cabeza
+nivelada. Vuelve a pulsar durante la cuenta atrás para cancelar.
+
+Elige *Colocar en RV…* en una capa para moverla en el diagrama o ajustar
+su distancia, ángulos y anchura. Studio guarda estos ajustes incluso con
+SteamVR cerrado. La distribución del escritorio se mantiene aparte.
+Consulta la [guía de RV](src/lfs_telemetry/data/docs/MANUAL.es.md#11-duplicar-el-overlay-en-rv).
+
 ### Observador
 
-Selecciona *Observador → Activar página del observador*. Abre la
-dirección indicada en este ordenador. Para seguir la sesión desde un
-móvil, activa *Permitir el acceso desde mi red local* y usa la dirección
-de red. Studio usa normalmente el puerto 8765 y puede elegir otro libre.
-Recuerda ambas opciones al volver a abrir la aplicación. Desactiva el
+En Windows, detén la captura y cierra LFS. En Studio, desde el PC del
+juego, elige *Observador → Espectador → Iniciar LFS como espectador*.
+La primera vez selecciona `LFS.exe`. Studio recuerda la ruta. Pulsa *…*
+para cambiarla. Studio abre LFS con el puerto de InSim configurado.
+En LFS eliges una sesión en directo o una repetición multijugador.
+El vídeo y la captura siguen desactivados.
+
+Hay dos opciones marcadas de inicio. *Mostrar pedales en LFS* muestra
+los indicadores del juego en Cabina y Persecución. TV y Aérea los
+ocultan. *Ocultar retrovisor de persecución* oculta solo el retrovisor
+virtual de Persecución. Los espejos de cabina se mantienen intactos.
+Studio recuerda ambas preferencias, aplica las opciones marcadas que
+existan en `cfg.txt` y las restaura al cerrar LFS. Desmarca ambas para
+que el lanzador no lea ni escriba `cfg.txt`. El arranque conserva
+la configuración de OutGauge. Si queda una
+restauración pendiente, incluida la de OutGauge de versiones anteriores,
+cierra LFS y vuelve a abrir Studio para completarla.
+
+También puedes abrir LFS a mano y activar InSim en el chat
+(`/insim 29999` por defecto). En ambos casos, activa la página en
+*Observador* y pulsa *Abrir en el navegador*. La página local ofrece
+dos modos.
+
+- **Espectador** es el modo inicial, incluso si pilotas. Muestra el
+  cronometraje público. Si ninguna captura recibe datos de InSim, Studio
+  se conecta directamente por InSim sin grabar CSV.
+- **Ingeniero de carrera** añade tu telemetría. Inicia la captura
+  (también sirve *Solo overlay*) y elige *Ingeniero de carrera* cuando
+  Studio verifique que los datos en directo son de un piloto humano
+  de este equipo. No está disponible si eres espectador, sigues a otro
+  piloto, usas la IA o ves una repetición.
+
+Sin una invitación por Internet, la página vuelve a *Espectador* si se
+pierde la verificación, cambia el piloto o la sesión, desactivas la
+página o reinicias Studio.
+
+El acceso desde otros equipos empieza desactivado. Para invitar a
+alguien de fuera de tu red, usa [Compartir por Internet](src/lfs_telemetry/data/docs/MANUAL.es.md#compartir-por-internet)
+en el PC de Windows donde juegas.
+
+1. Activa la página de *Observador*, deja desmarcado *Permitir el acceso
+   desde mi red local* y detén el vídeo local si lo compartes. Elige
+   *Espectador* o, si quieres incluir tu telemetría local verificada,
+   *Ingeniero de carrera*.
+2. Abre *Compartir por Internet*. Si hace falta, usa *Descargar cloudflared*
+   y *Elegir cloudflared.exe* para seleccionar la última versión estable
+   oficial de Windows. También sirve `cloudflared-windows-amd64.exe`.
+3. Si la captura está activa e InSim está conectado pero LFS aún no
+   te ha identificado, marca *Invitar a mi ingeniero antes de salir a
+   pista*. También funciona si ya hay otros coches en pista. Una
+   invitación de *Espectador* nunca da acceso a tu telemetría privada.
+4. Si quieres, marca *Incluir vídeo del juego* y *Audio de LFS*. Pulsa
+   *Crear enlace privado*. El paso 1 muestra el tiempo de espera mientras
+   Cloudflare publica la dirección. Puede tardar varios minutos. Cuando
+   aparezca la dirección privada en el paso 2, pulsa *Copiar
+   enlace privado* y envíalo por mensaje privado en Discord o Telegram.
+   Si nadie se vincula en 10 minutos, el enlace caduca.
+5. **El invitado** abre el enlace y pulsa *Solicitar acceso*. Deja la
+   página abierta y te comunica las seis cifras de su navegador por
+   llamada o chat de confianza.
+6. **Como anfitrión**, escribe las cifras en el paso 3 de Studio y pulsa
+   *Autorizar* antes de que termine la cuenta atrás (hasta dos minutos).
+   Una cookie de sesión conserva el permiso. No hace falta crear una cuenta.
+7. **Para usar el PC y el móvil a la vez**, espera a que se conecte el
+   primer navegador y pulsa *Añadir dispositivo* en Studio. El mismo
+   enlace admite un segundo navegador durante 10 minutos. Si ya estaba
+   abierto, recarga la página. Repite los pasos 5 y 6 con el código del
+   segundo navegador, aunque ambos compartan IP. Los dos modos admiten
+   hasta dos navegadores. Studio los enumera por orden de autorización
+   como *Dispositivo 1* y *Dispositivo 2*.
+
+**Elige la vista desde Studio.** En *Observador → Espectador*, activa
+la página y detén la captura. Cuando InSim confirme que eres espectador
+o estás viendo una repetición multijugador, usa *Cámara de LFS* para
+elegir un piloto y la vista *TV*, *Cabina*, *Persecución* o *Aérea*.
+Abrir el Observador conserva la vista actual. Puedes dirigir el vídeo
+compartido con el panel flotante del overlay cerrado y ambos navegadores
+en modo de solo lectura. Todos ven la misma imagen de LFS. Cada navegador
+puede elegir A, B y *Seguir en el mapa* de forma independiente.
+
+**El control de cámara** empieza desactivado. En *Espectador*, marca
+*Permitir que mi invitado elija el piloto y la cámara de LFS* en la fila
+del dispositivo en Studio. Solo un invitado a la vez puede usar *Cámara
+de LFS*. Marcar la otra fila transfiere el control. Si desmarcas la
+casilla o se pierde el permiso, los mandos desaparecen de inmediato y
+los tiempos y el vídeo siguen activos. Los invitados por Internet no pueden
+usar *Auto*, cambiar *Panel LFS*, controlar repeticiones ni descargar skins.
+*Ingeniero de carrera* no permite controlar la cámara.
+
+**Entre carreras**, tu ingeniero conserva el acceso incluso si se reinicia
+la carrera o entras en boxes. Cuando LFS pierde la identificación del
+piloto local, aparece *Esperando al piloto*. Se ocultan las lecturas
+anteriores y la telemetría se reanuda en cuanto la captura activa vuelve
+a identificarte. Nunca se muestra la telemetría privada de otro piloto.
+El vídeo iniciado con *Ver en directo* continúa, incluidos los menús y el
+chat de LFS.
+
+**Para retirar el acceso a un dispositivo**, pulsa *Desconectar* en su
+fila de Studio. El invitado también puede pulsar *Desconectar* en su
+navegador y confirmar. Al salir el último, termina la sesión compartida.
+*Dejar de compartir* en Studio finaliza el acceso para todos. Cerrar o
+recargar una pestaña conserva el permiso. Si estabas viendo el vídeo
+y recargas enseguida la misma pestaña, el Observador intenta recuperarlo
+sin sonido mientras el navegador siga autorizado. El enlace se revoca si cambias
+manualmente de modo o de acceso a la red, desactivas la página en Studio,
+sales de Studio o se pierde el túnel.
+
+Cloudflare gestiona la página, la imagen del circuito, los tiempos, la
+telemetría compartida, los cambios de cámara autorizados y la negociación
+del vídeo. Su Quick Tunnel temporal es para pruebas y no garantiza
+disponibilidad.
+
+En *Espectador* e *Ingeniero de carrera*, *Ver en directo* intenta
+transmitir hasta 1920 × 1080 a 30 fps. Studio conserva las proporciones
+de la imagen sin ampliar las ventanas pequeñas.
+Dos invitados comparten una única captura de Windows. El PC del juego
+codifica y envía a cada uno su propia transmisión WebRTC directa, con
+audio de LFS opcional. Comprueba que tienes suficiente ancho de banda de
+subida para ambas. WebRTC usa STUN para conocer las direcciones públicas.
+El anfitrión y cada invitado pueden ver la IP pública del otro.
+Algunas redes con NAT o IPv6 pueden impedir el vídeo. Los tiempos,
+el mapa, las comparativas A/B y la telemetría compartida siguen disponibles.
+
+Para usar un móvil **en tu propia red**, activa *Permitir el acceso desde
+mi red local* y abre la dirección de red. Studio usa normalmente el puerto 8765 y puede
+elegir otro libre. Recuerda el ajuste de red al reiniciar. Desactiva el
 acceso cuando termines.
 
-Al abrir la página, comprueba si llegan datos. Junto a la clasificación,
-las banderas y el mapa, el panel del piloto observado muestra la marcha,
-la velocidad y su diferencia en ese punto respecto a la mejor vuelta
-de la captura.
+El enlace normal es de solo lectura. Para elegir piloto y cámara desde
+el PC de LFS, detén la captura, activa *Observador → Espectador*, marca
+*Permitir control de cámara* y pulsa *Abrir control local*. El panel
+flotante es opcional. Empezar o terminar de compartir por Internet revoca
+los enlaces de control anteriores. Mientras compartes, puedes volver a
+abrir el control local cuando LFS permita cambiar de cámara.
+Si cedes la cámara a un invitado, el navegador local pierde
+el control. Para un operador de confianza en tu red local, activa el
+acceso por red y usa *Copiar enlace de control*. Mantén el enlace en
+privado. Desmarca el permiso para revocarlo. A, B y *Seguir en el mapa*
+funcionan de forma independiente de *Cámara de LFS*.
+
+El **[vídeo local opcional](src/lfs_telemetry/data/docs/MANUAL.es.md#retransmisión-en-el-pc-de-lfs)**
+está desactivado por defecto. Para ver el directo en Windows, deja LFS
+en ventana o a pantalla completa sin bordes. Si pilotas, elige la cabina
+en LFS. Al compartir vídeo de espectador desde Studio se activa *Auto*.
+El ingeniero ve la ventana del piloto y no puede cambiar la cámara de LFS.
+
+1. Activa la página en la pestaña *Observador* de Studio. Para
+   [verlo en el móvil](src/lfs_telemetry/data/docs/MANUAL.es.md#compartir-vídeo-en-directo),
+   activa también el acceso desde la red local.
+2. Marca *Audio de LFS* si quieres incluirlo. Pulsa *Compartir vídeo de LFS*
+   debajo de la dirección. Pulsa *Abrir en el navegador* en este PC
+   o abre la dirección de red normal en el móvil.
+3. En un navegador con WebRTC, busca el reproductor en *General* o
+   pulsa el botón del monitor de la cabecera si ocultaste el vídeo
+   de espectador. Introduce el código de
+   seis cifras que muestra Studio y pulsa *Conectar*. Tienes cinco
+   minutos para conectar un dispositivo. Puedes consultar los tiempos
+   sin código. Para cambiar de dispositivo, pulsa *Detener vídeo* en
+   Studio y vuelve a compartirlo.
+
+El código de vídeo local es de un solo uso. Si recargas la misma
+pestaña del receptor en menos de 15 segundos, el Observador intenta
+recuperar el vídeo tras una breve pausa y con el sonido silenciado.
+Una pestaña nueva requiere otro código. Detener el vídeo o cambiar de
+modo finaliza la emisión y cancela la reconexión.
+
+Studio empieza a capturar la ventana de LFS cuando se conecta el receptor.
+En ambos modos intenta transmitir hasta 1920 × 1080 a 30 fps. Como por
+Internet, se respetan las proporciones sin ampliar las ventanas pequeñas.
+Si baja el rendimiento, pulsa *Detener vídeo* en Studio.
+El cronometraje y la telemetría siguen activos. El reproductor empieza
+silenciado. El audio del juego requiere Windows con la compilación 20348
+o posterior. Si no está disponible, el vídeo continúa sin sonido.
+
+**Comprueba la calidad del vídeo** en el dispositivo que lo recibe,
+tanto por red local como por Internet. En *Espectador*, pulsa *Ampliar*.
+En *Ingeniero de carrera*, abre *Ingeniero*. El reproductor indica la
+resolución recibida y, si el navegador lo permite, al cabo de unos
+segundos muestra también los fps aproximados.
+La emisión puede bajar de resolución o de frecuencia según la ventana
+de origen, el equipo, el navegador, el codificador y la red.
+
+Si oyes eco, pulsa *Silenciar*. El piloto seguirá oyendo LFS.
+*Activar sonido* recupera el audio del reproductor. Si LFS
+deja de sonar al cambiar de ventana, activa el sonido en segundo plano
+en las opciones del juego.
+
+El Observador recorta el marco de la ventana si reconoce el área de
+juego. El overlay de Race Engineer del piloto queda en privado. Cuando
+alguien recibe el vídeo de *Espectador* compartido desde Studio,
+*Panel LFS* alterna por defecto 12 segundos de gomas y seis de averías.
+Un cambio manual en LFS tiene prioridad. Elegir la ventana desde el
+navegador por sí solo no activa la alternancia.
+
+En *Ingeniero de carrera*, el vídeo opcional está disponible en
+*General*, *Pilotos*, *Mapa* e *Ingeniero*. Abre *Ingeniero* para ver
+la imagen en grande junto a la telemetría del piloto. Puedes pasar a
+*Pantalla completa* desde cualquiera de esas vistas. Al cambiar de
+pestaña se mantiene la misma emisión. Elegir A, B o un coche en el mapa
+no cambia la imagen. El vídeo sigue en directo, sin capas, filtros
+ni mandos de la cámara de LFS.
+
+En *Espectador* puedes iniciar el vídeo desde cualquier vista de
+cronometraje. *Vídeo en otras pestañas* viene activado por defecto.
+Pulsa *Ampliar* en el reproductor compacto para abrir *Retransmisión*
+con todos sus mandos. *Volver* recupera la vista anterior sin cambiar
+de emisión. Si desmarcas *Vídeo en otras pestañas*, usa el botón del
+monitor de la cabecera para abrir el reproductor ampliado.
+
+En *Espectador*, *En cámara* viene activado. Cuando LFS confirma qué
+coche se ve, una franja encima de la imagen muestra el nombre del piloto
+con sus colores de LFS. Funciona a pantalla completa, en la red local y
+por Internet sin permiso de cámara. Al rebobinar, el nombre sigue al vídeo.
+Para ocultarlo, desmarca *En cámara* en *Retransmisión → Capas*.
+
+*Sesión* y los avisos empiezan desactivados. Activa *Sesión* para
+seguir a todos los pilotos. Si la tabla no cabe, las páginas se alternan.
+En carrera verás la vuelta en curso, el tiempo de la última vuelta,
+la diferencia con el líder, el intervalo con el coche de delante y
+las paradas. En entrenamientos y clasificación verás las mejores vueltas,
+las diferencias y los intervalos.
+
+En *Cuando ocurra*, activa por separado los avisos de nueva mejor vuelta,
+luchas en pista, entradas en boxes e incidentes destacados. Estos ajustes
+solo afectan a tu reproductor. La lista de *Acciones* sigue fuera del vídeo.
+
+A pantalla completa, *Retransmisión* mantiene visibles las capas activas.
+Solo el operador autorizado ve los mandos de cámara.
+
+Para **revisar una acción durante una sesión en directo**, usa el selector
+de ventanas del navegador en el PC de LFS. Deja el vídeo de Studio apagado.
+En Chrome o Edge, abre `127.0.0.1` con el puerto de Studio. Marca *Audio de
+LFS* si quieres oír el juego, pulsa *Ver ventana de LFS* y elige su ventana.
+Si recargas esta página, vuelve a elegir la ventana.
+El navegador solicita hasta 1920 × 1080 a 30 fps en ambos modos.
+Con el acceso por red activo, *Compartir vídeo* o *Compartir vídeo y audio*
+genera un código para ver el directo en otro dispositivo.
+*Dejar de compartir* conserva la vista local. En modo
+*Espectador*, *Retransmisión* ofrece los siguientes controles.
+
+- **Sesión en directo.** Si el navegador lo permite, puedes pausar
+  o revisar hasta tres minutos en memoria. Salta ±10 segundos o arrastra
+  la línea de tiempo. Pulsa ↶ junto a una acción para ver los cinco
+  segundos anteriores. Solo retroceden tu retransmisión, mapa y clasificación.
+  Pulsa *Directo* o *Volver* para recuperar el cronometraje en directo.
+- **Repetición multijugador (MPR).** Usa el enlace normal para mirar
+  sin intervenir. Si marcas *Permitir control de cámara*, puedes usar
+  *Abrir control local* o el enlace de control de la red local. Los mandos
+  de reproducción mueven la partida **en LFS**, incluso desde la pestaña
+  *Cámara de LFS* del operador.
+
+En *General* tienes la clasificación, los selectores A y B y una
+síntesis de cada piloto elegido. En el ordenador también ves el mapa
+y la lista de *Acciones*. Pulsa *Mapa* para ampliarlos o *Pilotos* para ver las
+fichas completas y comparar. Ambas vistas conservan la clasificación
+compacta en el ordenador.
+
+En modo *Ingeniero de carrera*, *General* añade tus datos principales.
+Pulsa *Ingeniero* para ver la telemetría completa junto al mapa y a
+la lista de *Acciones*. Ese panel muestra solo tus propios mandos de
+acelerador, freno, embrague y dirección, incluso con el vídeo apagado.
+En el móvil, abre *Mapa* para consultar las acciones de la sesión.
+Al cambiar de vista conservas las fichas A y B y el seguimiento en el mapa.
+En navegadores compatibles, puedes deslizar el dedo hacia abajo en
+cualquier parte del Observador sin recargar la página por accidente.
+
+El navegador consulta los datos cada 100 ms (10 Hz). Las posiciones,
+la velocidad, la marcha, el cronómetro de vuelta, las gomas y los avisos
+siguen en directo. El mapa reutiliza el fondo fijo y suaviza el movimiento
+de las flechas hasta 30 fotogramas por segundo aunque las posiciones
+lleguen a intervalos irregulares, sin hacer más consultas.
+
+Los intervalos, las tendencias, la estrategia de combustible y las
+diferencias de tiempo y velocidad respecto a la mejor vuelta se
+actualizan en cada parcial y en meta. Sin parciales, cambian una vez
+por vuelta. Las entradas en boxes, los repostajes y los cambios de rival
+actualizan los datos afectados al instante.
+
+El Observador, el panel *Sesión* del vídeo e *Información de sesión*
+del overlay señalan en morado el puesto de quien marca la vuelta rápida
+de carrera, la pole o la mejor vuelta de entrenamientos. Una raya fina
+junto a cada puesto indica si el piloto gana tiempo (verde) o lo pierde
+(rojo) respecto al mismo parcial de su mejor vuelta. El mapa conserva sus
+colores. Consulta la [guía de tiempos](src/lfs_telemetry/data/docs/MANUAL.es.md#122-seguir-la-sesión).
+
+En carrera, unos corchetes azules en la tabla marcan hasta tres
+luchas. La fila del perseguidor muestra el cambio de intervalo entre
+puntos de cronometraje. Si es negativo, se ha acercado. Si se captó
+la parrilla de salida, la clasificación también muestra los
+puestos ganados o perdidos. En entrenamientos y clasificación,
+*Vueltas en mejora* indica quién va por debajo de su mejor marca al
+pasar por el último parcial. En clasificación también destaca a quien
+bate el tiempo de la pole provisional en ese punto.
+
+En [*Acciones*](src/lfs_telemetry/data/docs/MANUAL.es.md#consultar-las-acciones),
+bajo el mapa o el vídeo, verás los últimos 40 avisos públicos que recibe el
+Observador, con el más reciente arriba. Desplázate por la lista para
+consultar tiempos, cambios de líder, banderas, paradas, reparaciones,
+sanciones, incidentes, abandonos y llegadas a meta.
+
+Usa los desplegables *Piloto A* y *Piloto B* para asignar o cambiar
+pilotos. Para vaciar una ficha, elige la opción sin nombre de piloto
+(*Piloto A* o *Piloto B*). Abre *Pilotos* para comparar velocidad,
+tiempos, media de tres vueltas y sectores. Cada ficha muestra también
+las paradas y, en carrera, el intervalo con el piloto de delante.
+
+- Cada ficha resta los datos del otro piloto a los suyos. En A,
+  `Δ B` significa `A − B`. En B, `Δ A` significa `B − A`.
+- En *Ingeniero de carrera*, `Δ Obs` compara además a cada rival
+  contigo. Puedes desactivarlo en cada ficha. Si ocupas A o B,
+  esa diferencia ya aparece en las dos fichas.
+
+La tabla de posiciones y las fichas se actualizan sector a sector.
+Cada pareja conserva el último dato comparable hasta que ambos
+pilotos completan ese sector de nuevo. Los tiempos anteriores
+se atenúan y un guion indica que falta el dato. Al cruzar la meta se
+destaca brevemente el último sector.
+
+Para localizar a un piloto, pulsa su fila en la tabla, su flecha en
+el mapa, su nombre en *Vueltas en mejora* o la letra A o B junto a un
+piloto asignado. Se resalta la fila y un halo blanco rodea su flecha.
+Las fichas, el seguimiento en el mapa y la cámara de LFS se mantienen.
+Esc quita solo el resaltado.
+
+Haz clic derecho en una flecha del mapa o una fila de la tabla para
+elegir *Marcar como A*, *Marcar como B* o *Seguir en el mapa*. Si ya
+hay una ficha de ese piloto, verás *Quitar de A* o *Quitar de B* y
+la otra opción estará desactivada. Si sigues su coche, el menú ofrece
+*Mapa global*. En una pantalla táctil usa los desplegables *Piloto A*,
+*Piloto B* y *Seguir en el mapa*.
+
+En *Seguir en el mapa*, elige al piloto por puesto y nombre. El mapa
+centra su coche con zoom fijo y el norte arriba. El icono de mira del
+menú también identifica en la tabla a quién sigues. El punto verde
+marca al piloto observado. Para volver al circuito completo, elige
+*Mapa global*.
+
+La tabla distingue contactos, salidas de trazado, sanciones, reparaciones
+y abandonos. La ficha muestra la velocidad de acercamiento del impacto
+cuando LFS la comunica. *Información de sesión* del overlay conserva
+sanciones, reparaciones, abandonos y avisos mecánicos del piloto observado.
+
+En *Ingeniero de carrera*, el panel *Piloto observado* mantiene tu
+telemetría independientemente de A y B. La marcha y la velocidad se
+actualizan en directo. La diferencia de velocidad compara el último
+punto de cronometraje con el mismo punto de tu mejor vuelta.
 
 - **Rendimiento** muestra los tiempos de vuelta y la media de tres vueltas
   cronometradas consecutivas sin pasar por boxes. La comparación por
   sectores se adapta a la sesión. En entrenamientos y clasificación
-  compara la última vuelta con la mejor anterior del piloto. En
-  clasificación añade la mejor del primero, o del segundo si lideras.
-  Cada referencia requiere todos los parciales de esa vuelta exacta.
-  En carrera compara la misma vuelta completada con los pilotos justo
-  por delante y por detrás. Si en `Detrás · P6` aparece `+0.230` en S2,
+  usa la mejor vuelta personal al inicio de cada vuelta. En clasificación
+  añade la mejor del primero, o del segundo si lideras. En carrera
+  compara con los pilotos justo por delante y por detrás en cuanto
+  ambos coches completan el mismo sector en la misma vuelta.
+  Si en `Detrás · P6` aparece `+0.230` en S2,
   el perseguidor recortó 0,230 s en ese sector.
-- **Neumáticos** muestra la temperatura del aire de cada rueda en directo,
-  su variación entre pasos por meta y el número de bloqueos, patinajes y
-  deslizamientos laterales de la última vuelta completa.
+- **Coche** muestra el vehículo desde arriba con la temperatura del
+  aire de cada neumático en directo. Junto a la cifra aparece una flecha
+  pequeña durante dos segundos, naranja ↑ si sube o azul ↓ si baja.
+  Cada rueda muestra también el cambio de temperatura entre pasos por
+  meta. Los símbolos se encienden al detectar un bloqueo, un patinaje
+  o un deslizamiento lateral. Sobre el chasis aparecen los avisos de
+  daños de motor, presión de aceite, batería y reserva de combustible
+  que LFS envía por OutGauge para el coche observado, incluso en boxes.
 - En carrera, **Rivales** indica la distancia en tiempo a los pilotos
   justo por delante y por detrás y cómo cambia vuelta a vuelta. En
   entrenamientos y clasificación, **Mejores vueltas** muestra sus
@@ -336,12 +740,25 @@ de la captura.
   líder ven cuánto les sobraría o faltaría en meta, en vueltas y en
   porcentaje del depósito.
 
-En ambos mapas, las flechas tienen el mismo tamaño. El coche observado
-siempre es verde. En carrera, el color de los demás depende del puesto y
-de las vueltas de diferencia. La **P** señala los coches en boxes.
+Ambos mapas usan flechas del mismo tamaño y sin números. Los dos modos
+del Observador muestran **A en cian** y **B en lila**. En *Ingeniero de
+carrera* tu coche sigue en verde aunque esté en una ficha. Al pulsar un
+piloto aparece un halo blanco sin cambiar el color de su flecha.
+
+Para los demás pilotos, *Espectador* usa oro para P1, plata azulada para
+P2, bronce para P3 y blanco para el resto. En práctica y clasificación
+solo cuentan para el podio los pilotos con vuelta cronometrada.
+*Ingeniero de carrera* usa la posición relativa y las vueltas de
+diferencia en carrera. El overlay mantiene tu coche en verde y sus
+colores relativos con independencia de las fichas de comparación.
+
+En carrera, ambos modos del Observador muestran una flecha hueca si
+el coche está a una vuelta completa o más del líder. Si falta la
+orientación, aparece un cuadrado hueco. Se conservan el color, la
+marca de boxes y el halo.
+La **P** señala los coches en boxes.
 Para ver los avisos, activa la capa **Banderas** del overlay o consulta
-la cabecera, la tabla y el panel del piloto en el Observador. En la
-tabla también verás los puestos y la vuelta rápida.
+la cabecera, la tabla y el panel del piloto en el Observador.
 
 ## Solución de problemas
 
@@ -351,7 +768,7 @@ tabla también verás los puestos y la vuelta rápida.
 | Faltan datos de ruedas o la comparación por distancia | Revisa `OutSim Opts 1ff` en LFS y el formato de paquete que espera la captura. El paquete básico de 64 bytes carece de datos por rueda, mandos del piloto, par de dirección y distancia de vuelta. Usa el eje de tiempo con archivos sin distancia. |
 | Faltan vueltas | Comprueba la carpeta de trabajo y el filtro de búsqueda. Actualiza con **F5**. Confirma que el modo de solo overlay estaba desactivado al grabar. Una gráfica exportada es un informe independiente de la captura. |
 | La vista en directo está vacía | Inicia la captura, comprueba que el coche esté en movimiento y consulta el registro de captura. Prueba el overlay con *Marcha* y *Velocidad*. Las banderas y la información de boxes dependen de lo que sucede en LFS. |
-| Faltan tiempos o diferencias en el Observador | Comprueba qué [referencia usa la sesión](src/lfs_telemetry/data/docs/MANUAL.es.md#124-comparar-sectores-en-directo). Al cambiar de piloto o pasar por boxes hace falta reunir nuevas vueltas para el ritmo y los contadores de neumáticos. |
+| Faltan tiempos o diferencias en el Observador | Comprueba qué [referencia usa la sesión](src/lfs_telemetry/data/docs/MANUAL.es.md#124-comparar-sectores-en-directo). Tras un relevo o un paso por boxes, la media de ritmo requiere tres vueltas cronometradas consecutivas. |
 | Cambia la posición de los paneles al actualizar | En el primer arranque con la distribución anterior, que dividía la columna del mapa, Studio conserva el tamaño y la posición de la ventana y la visibilidad del registro de captura. Abre el mapa a la derecha. *Ver → Restablecer disposición* recupera la distribución inicial de esta versión. |
 | Studio se cierra de forma inesperada | Consulta *Ayuda → Acerca de* si puedes abrir la ventana. Revisa `logs\studio.log` y, si ha fallado una biblioteca nativa, `logs\studio-crash.log` en la [carpeta de datos](#dónde-se-guardan-los-datos). Anota la compilación y la última acción. Oculta los datos privados antes de compartir un extracto. |
 
@@ -558,7 +975,7 @@ aparecen cuando usas la función correspondiente o añades archivos.
 | `cars.json`, `car_info` | Datos personalizados de los coches, calibración y copias opcionales de los archivos exportados. Consulta [Datos del coche](#datos-del-coche). |
 | `track_overlays.json` | Posición de la imagen guardada al calibrar el mapa. |
 | `racing_lines`, `tracks` | Tablas de circuitos e imágenes opcionales. Un archivo local tiene prioridad sobre el incluido en la aplicación. Se admiten imágenes PNG, JPEG, TIFF y WebP. |
-| `smx`, `knw` | Para ver los bordes de la pista de Blackwood GP, coloca una copia de `BL1.pth` en `smx`. Una malla `.smx` local puede añadir el terreno. El mapa usa la geometría del circuito para la trazada teórica. Los archivos antiguos de `knw` están en desuso en el mapa. |
+| `smx`, `knw` | En Análisis, un archivo del trazado en `smx`, como `BL1.pth` para Blackwood GP, tiene prioridad sobre los bordes incluidos. Una malla `.smx` local puede añadir el terreno. La trazada teórica usa la geometría del circuito. Los archivos antiguos de `knw` están en desuso en el mapa. |
 | `logs` | Mensajes de Studio, informes de errores y diagnósticos de cierres inesperados. |
 
 En Linux, la ubicación habitual de los datos es
@@ -919,8 +1336,9 @@ resultados en tu ordenador.
   por los datos de entrada. Comprueba las unidades, los valores aplicados
   y el identificador del vehículo antes de interpretar un canal derivado.
 - Usa LFS en ventana o en ventana sin bordes (`Full screen window 1`) para
-  ver el overlay de escritorio. En Windows, la duplicación en RV utiliza
-  posiciones fijas en el visor. Sus pruebas automáticas simulan SteamVR.
+  ver el overlay de escritorio. Los paneles de RV usan las coordenadas de
+  SteamVR y son independientes del salpicadero virtual de LFS.
+  Las pruebas automáticas simulan SteamVR.
 - Las pruebas de protocolo habituales comprueban los formatos de los
   paquetes con las convenciones documentadas y tráfico simulado. Para
   verificar la conexión en directo, usa las

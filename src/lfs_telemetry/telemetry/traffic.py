@@ -16,12 +16,13 @@ Example::
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable
+import time
+from collections.abc import Iterable, Set
 from dataclasses import asdict, dataclass
 
 from .heading import project_to_local
 from .protocol.insim import RaceContext
-from .protocol.packets import CCI_BLUE, CCI_YELLOW, CompCar
+from .protocol.packets import CCI_BLUE, CCI_OOB, CCI_YELLOW, CompCar
 from .track.loader import node_distance_m
 
 
@@ -160,8 +161,7 @@ def traffic_snapshot(
 ) -> TrafficSnapshot | None:
     """Compute a :class:`TrafficSnapshot` from the latest IS_MCI in ``ctx``.
 
-    Returns ``None`` if no MCI packet has arrived yet or the view car is not
-    in the array.
+    Returns ``None`` until there is a current position for the viewed car.
     """
     mci = ctx.last_mci
     if mci is None or not mci.cars:
@@ -170,11 +170,13 @@ def traffic_snapshot(
     if plid is None:
         return None
     view: CompCar | None = next((c for c in mci.cars if c.player_id == plid), None)
-    if view is None:
+    delayed = ctx.delayed_car_ids(time.monotonic())
+    if view is None or plid in delayed:
         return None
     return _build_snapshot(
         view,
         mci.cars,
+        delayed=delayed,
         node_to_s_m=node_to_s_m,
         track_length_m=track_length_m,
     )
@@ -184,6 +186,7 @@ def _build_snapshot(
     view: CompCar,
     cars: Iterable[CompCar],
     *,
+    delayed: Set[int] = frozenset(),
     node_to_s_m: list[float] | None = None,
     track_length_m: float = 0.0,
 ) -> TrafficSnapshot:
@@ -194,7 +197,9 @@ def _build_snapshot(
         view_lap=view.lap,
         view_speed_ms=view.speed_ms,
         blue_flag_for_view=bool(view.info & CCI_BLUE),
-        yellow_flag_active=any(c.info & CCI_YELLOW for c in cars_list),
+        yellow_flag_active=any(
+            c.info & CCI_YELLOW and c.player_id not in delayed for c in cars_list
+        ),
         num_cars=len(cars_list),
     )
     # Primary signal: race-position ordering (works in races where every
@@ -203,6 +208,8 @@ def _build_snapshot(
     # a disconnect/DNF leaving a gap in the position table (e.g. 1, 2,
     # 4, 5) still resolves to the *actually* adjacent car instead of
     # silently falling through to the spatial fallback.
+    # Keep a delayed rival's place in the order. Dropping P2 here would
+    # make P3's indicator report the gap to P1 instead.
     by_pos = {c.position: c for c in cars_list if c.player_id != view.player_id and c.position > 0}
     ahead = behind = None
     if view.position > 0 and by_pos:
@@ -219,17 +226,36 @@ def _build_snapshot(
     # indicators stay blank in the very sessions where they're most
     # useful for finding clear track.
     if ahead is None or behind is None:
+        # A rival can be behind in the standings but just ahead on the
+        # road (or vice versa). Keep its ranked side and let the nearest
+        # other car fill the empty side of the gap indicators.
+        ranked = ahead or behind
         spatial_ahead, spatial_behind = _find_nearest_neighbours(
             view,
-            cars_list,
+            (
+                c
+                for c in cars_list
+                if c.player_id not in delayed
+                and (ranked is None or c.player_id != ranked.player_id)
+            ),
         )
         if ahead is None:
             ahead = spatial_ahead
         if behind is None:
             behind = spatial_behind
+    # An off-path car can still be on the radar, but neither a delayed
+    # position nor an off-path node supports a track interval.
     if ahead is not None:
         snap.car_ahead_plid = ahead.player_id
         snap.car_ahead_position = ahead.position
+        if ahead.player_id in delayed or (view.info | ahead.info) & CCI_OOB:
+            ahead = None
+    if behind is not None:
+        snap.car_behind_plid = behind.player_id
+        snap.car_behind_position = behind.position
+        if behind.player_id in delayed or (view.info | behind.info) & CCI_OOB:
+            behind = None
+    if ahead is not None:
         snap.gap_to_ahead_m = _gap_on_track_m(
             view,
             ahead,
@@ -243,8 +269,6 @@ def _build_snapshot(
         if view.speed_ms > 0.5:
             snap.gap_to_ahead_s = snap.gap_to_ahead_m / view.speed_ms
     if behind is not None:
-        snap.car_behind_plid = behind.player_id
-        snap.car_behind_position = behind.position
         snap.gap_to_behind_m = _gap_on_track_m(
             view,
             behind,

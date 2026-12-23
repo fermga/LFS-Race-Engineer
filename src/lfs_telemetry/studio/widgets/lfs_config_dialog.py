@@ -50,6 +50,12 @@ class LfsConfigDialog(QDialog):
             label.setWordWrap(True)
             layout.addWidget(label)
 
+        instruction(
+            tr(
+                "Spectator timing only needs InSim. On Windows, Observer → Launch LFS "
+                "for spectating enables it automatically."
+            )
+        )
         instruction(tr("<b>1. Set up telemetry on this PC</b>"))
         instruction(
             tr(
@@ -68,8 +74,7 @@ class LfsConfigDialog(QDialog):
         block.setPlainText(snippet)
         layout.addWidget(block, 1)
         layout.addWidget(self._copy_button("copyCfg", tr("Copy cfg.txt lines"), snippet))
-
-        instruction(tr("<b>2. Enable InSim each time you start LFS</b>"))
+        instruction(tr("<b>2. Enable InSim when starting LFS manually</b>"))
         instruction(tr("In LFS, press T, enter this command in the chat and press Enter."))
         command = f"/insim {int(insim_port)}"
         command_label = QLabel(command, self)

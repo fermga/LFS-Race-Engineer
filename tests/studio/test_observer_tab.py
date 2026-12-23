@@ -11,7 +11,9 @@ from __future__ import annotations
 import http.client
 import json
 import sys
+from copy import deepcopy
 from typing import Any, ClassVar
+from unittest.mock import Mock
 
 import pytest
 
@@ -24,9 +26,20 @@ from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.widgets import observer_tab
 from lfs_telemetry.studio.widgets._format import format_gear
-from lfs_telemetry.studio.widgets.observer_tab import KEY_LAN, KEY_SERVE, ObserverTab, page_strings
+from lfs_telemetry.studio.widgets.observer_tab import (
+    KEY_LAN,
+    KEY_SERVE,
+    ObserverTab,
+    page_strings,
+)
 from lfs_telemetry.telemetry.observer_feed import observer_state
+from lfs_telemetry.telemetry.protocol.packets import DL_ENGINE, VIEW_CAM
+from tests._fake_insim import FakeInSim, is_lap, is_mci, is_npl, is_rst, is_sta, until
+from tests._wire import TINY, read_cstruct
 from tests.studio._live_fixtures import VIEW_PLID, dispose, real_snapshot
+from tests.test_insim_client import IS_ISI
+from tests.test_observer_camera_access import _request
+from tests.test_observer_server import _run_page_script
 
 
 @pytest.fixture(scope="module")
@@ -39,6 +52,7 @@ class _Runner:
 
     def __init__(self) -> None:
         self.live_file = ""
+        self.running = False
 
     def status(self) -> dict:
         return {"running": bool(self.live_file), "live_file": self.live_file}
@@ -46,11 +60,12 @@ class _Runner:
 
 @pytest.fixture(autouse=True)
 def _own_settings_and_port(monkeypatch):
-    for key in (KEY_SERVE, KEY_LAN):
+    keys = (KEY_SERVE, KEY_LAN)
+    for key in keys:
         app_settings().remove(key)
     monkeypatch.setattr(observer_tab, "DEFAULT_PORT", 0)  # any free port, never a fixed one
     yield
-    for key in (KEY_SERVE, KEY_LAN):
+    for key in keys:
         app_settings().remove(key)
 
 
@@ -77,6 +92,27 @@ def fetch(tab: ObserverTab, path: str) -> Any:
         connection.close()
 
 
+def test_studio_video_is_opt_in_and_stopping_it_keeps_timing_active(tab, monkeypatch):
+    monkeypatch.setattr(tab, "_game_video", True)
+    monkeypatch.setattr("lfs_telemetry.app.observer_server.lan_addresses", list)
+    tab._serve.setChecked(True)
+    assert tab._server.game_video_status() == (False, "")
+    assert not tab._video_audio.isChecked()
+    tab._video_audio.setChecked(True)
+    tab._video.click()
+    active, code = tab._server.game_video_status()
+    assert active and len(code) == 6 and code in tab._video_code.text()
+    assert not tab._video_code.isHidden() and tr("Broadcast") in tab._video_hint.text()
+    assert not tab._video_audio.isEnabled()
+    assert tab._video.text() == tr("Stop video")
+    assert fetch(tab, "/video.json") == {"lan": False, "game": True}
+    tab._video.click()
+    assert tab._server.game_video_status() == (False, "")
+    assert tab._video_code.isHidden() and not tab._video_code.text()
+    assert not tab._video_audio.isChecked() and tab._video_audio.isEnabled()
+    assert tab.is_serving() and "session" in fetch(tab, "/state.json")
+
+
 def test_nothing_is_served_until_asked(tab):
     assert not tab.is_serving()
     assert tab.addresses() == []
@@ -97,6 +133,7 @@ def test_ticking_the_box_serves_the_page_on_this_computer(tab):
     assert tab._note.text() == tr("It opens on this computer only.")
     assert not tab._server.on_lan()
     assert fetch(tab, "/strings.json") == page_strings()
+    assert page_strings()["log"] == tr("Actions")
 
     tab._serve.setChecked(False)
     assert not tab.is_serving() and tab.addresses() == []
@@ -115,25 +152,622 @@ def test_the_choices_are_remembered(qapp, tab):
         dispose(again)
 
 
+def _driver(**changes):
+    """The recorded snapshot with a verified local human at the controls."""
+    return real_snapshot(view_local_driver=True, insim_connected=True, **changes)
+
+
+def _engineer(tab, snap):
+    tab._source.feed(snap)
+    assert tab._engineer.isEnabled()
+    tab._engineer.click()
+    assert tab._engineer.isChecked()
+
+
+def test_spectator_enables_the_page_but_private_access_is_not_restored(tab):
+    assert tab._spectator.isEnabled() and tab._spectator.isChecked()
+    assert not tab._engineer.isEnabled()
+    tab._spectator.click()
+    assert tab.is_serving() and tab._serve.isChecked()
+    assert not tab._lan.isChecked()
+    _engineer(tab, _driver())
+    assert fetch(tab, "/state.json")["me"]
+    again = ObserverTab(_Runner(), SignalBus())
+    try:
+        assert again._spectator.isChecked() and again.is_serving()
+        again._source.feed(_driver())
+        state = fetch(again, "/state.json")
+        assert state["live"] and state["me"] is None
+        assert len(state["rows"]) == 11
+        again._engineer.click()
+        assert fetch(again, "/state.json")["me"] is not None
+    finally:
+        again.shutdown()
+        dispose(again)
+
+
+def test_spectator_switch_keeps_the_public_field_and_shared_capture_intact(tab):
+    tab._serve.click()
+    port = tab._server.port()
+    source = tab._source
+    snap = _driver(num_sectors=3, view_show_lights=DL_ENGINE, pace_3_ms=105_500)
+    first, camera = snap["standings"][0], snap["standings"][-1]
+    first.update(pace_3_ms=101_250, penalty=1, checkpoint=[3, 1, 237_100])
+    camera.update(pace_3_ms=106_300, checkpoint=[3, 1, 245_460])
+    original = deepcopy(snap)
+    _engineer(tab, snap)
+    before = fetch(tab, "/state.json")
+    assert before["me"]["warnings"] == ["engine"]
+    assert before["rows"][-1]["pace_3_ms"] == 105_500
+    assert before["rows"][-1]["arrow"] == "own"
+
+    tab._spectator.click()  # Republish immediately, without a new camera packet.
+    field = fetch(tab, "/state.json")
+    assert field["live"] and field["me"] is None
+    assert type(field["session"].pop("clock_ms")) is int
+    assert field["session"] == before["session"] and field["fastest"] == before["fastest"]
+    assert all(not row["me"] and row["arrow"] == "unknown" for row in field["rows"])
+    assert field["rows"][-1]["pace_3_ms"] == 106_300  # public InSim pace of the former subject
+    assert field["rows"][0]["pace_3_ms"] == 101_250 and field["rows"][0]["penalty"]
+    for public, driver in zip(field["rows"], before["rows"], strict=True):
+        for key in ("plid", "name", "pos", "lap", "speed_kmh", "x", "y", "checkpoint", "penalty"):
+            assert public[key] == driver[key]
+    assert source.snapshot is snap and snap == original
+    assert tab._server.port() == port and source.has_viewers
+
+    # A new LFS camera subject must not select a driver on the spectator page.
+    switched = deepcopy(original)
+    switched["standings"][0]["view"] = True
+    switched["standings"][-1]["view"] = False
+    switched["view_local_driver"] = False
+    source.feed(switched)
+    field = fetch(tab, "/state.json")
+    assert field["me"] is None and field["rows"][0]["pace_3_ms"] == 101_250
+    assert all(not row["me"] and row["arrow"] == "unknown" for row in field["rows"])
+    assert not tab._engineer.isEnabled()
+    tab._engineer.click()
+    assert fetch(tab, "/state.json")["me"] is None
+    assert tab._server.port() == port and source.snapshot is switched
+    _engineer(tab, original)
+    assert fetch(tab, "/state.json")["me"]["row"] == 10
+
+
+def test_spectator_switch_when_stale_never_restores_a_live_camera(tab):
+    tab._serve.click()
+    port = tab._server.port()
+    _engineer(tab, _driver(view_show_lights=DL_ENGINE))
+    tab._source._lose_data()
+    paused = fetch(tab, "/state.json")
+    assert not paused["live"] and paused["me"] is None
+    assert all(not row["me"] and row["arrow"] == "unknown" for row in paused["rows"])
+    assert not tab._engineer.isEnabled() and tab._spectator.isChecked()
+    tab._source.feed(_driver())
+    fresh = fetch(tab, "/state.json")
+    assert fresh["live"] and fresh["me"] is None
+    tab._engineer.click()
+    assert fetch(tab, "/state.json")["me"]["warnings"] == []
+    assert tab._server.port() == port
+
+
+@pytest.mark.parametrize(
+    "change", [{"view_local_driver": False}, {"session_generation": 8}, {"insim_connected": False}]
+)
+def test_engineer_requires_a_fresh_local_identity_and_explicit_choice(tab, change):
+    tab._serve.click()
+    tab._source.feed(real_snapshot())
+    assert not tab._engineer.isEnabled()
+    _engineer(tab, _driver(session_generation=7))
+    tab._source.feed({**_driver(session_generation=7), **change})
+    assert tab._spectator.isChecked() and fetch(tab, "/state.json")["me"] is None
+    tab._source.feed(_driver(session_generation=7))
+    assert fetch(tab, "/state.json")["me"] is None
+
+
+async def test_spectator_receives_a_remote_race_without_capture_or_camera_ownership(tab, qapp):
+    """Only the fake InSim TCP endpoint exists. No OutSim, OutGauge or CSV."""
+    async with FakeInSim() as lfs:
+        tab.set_insim_target("127.0.0.1", lfs.port)
+        assert tab._direct is None
+        tab._spectator.click()
+        conn = await lfs.connection(0)
+        await until(lambda: conn.isi is not None)
+        isi = read_cstruct(conn.isi, *IS_ISI)
+        assert isi["Flags"] & 32 and isi["Interval"] == 100
+        assert isi["UDPPort"] == 0 and isi["Admin"] == bytes(16)
+        await conn.send(
+            is_rst(),
+            is_sta(view_plid=2),
+            is_npl(2, ptype=4, pname=b"First"),
+            is_npl(7, ptype=4, pname=b"Second"),
+            is_mci(2, 7),
+        )
+
+        def received(lap_ms=None):
+            qapp.processEvents()
+            state = tab._last_state
+            return bool(
+                state
+                and state["live"]
+                and len(state["rows"]) == 2
+                and state["rows"][0]["last_ms"] == lap_ms
+            )
+
+        await until(received)
+        first = fetch(tab, "/state.json")
+        assert first["me"] is None and not tab._engineer.isEnabled()
+        assert first["session"]["track"] == "BL1"
+        assert [r["name"] for r in first["rows"]] == ["First", "Second"]
+        await conn.send(is_sta(view_plid=7), is_lap(2, ltime=72345), is_mci(2, 7, lap=2))
+        await until(lambda: received(72345))
+        field = fetch(tab, "/state.json")
+        assert field["me"] is None
+        assert all(not row["me"] and row["arrow"] == "unknown" for row in field["rows"])
+        assert field["session"]["epoch"] == first["session"]["epoch"]
+        assert tab._source.snapshot == {}
+        assert not tab._server.on_lan()
+        tab._source.feed(_driver())
+        await until(conn.closed.is_set)
+        assert tab._direct is None and tab._engineer.isEnabled()
+        assert fetch(tab, "/state.json")["me"] is None
+        assert any(subtype == TINY["TINY_CLOSE"] for subtype, _ in conn.tiny_requests())
+        tab._engineer.click()
+        assert fetch(tab, "/state.json")["me"] is not None
+        tab._source._lose_data()
+        assert tab._spectator.isChecked() and not tab._engineer.isEnabled()
+        assert fetch(tab, "/state.json")["me"] is None
+        second = await lfs.connection(1)
+        tab._serve.click()
+        await until(second.closed.is_set)
+        assert tab._direct is None and not tab._poll.isActive()
+
+
+@pytest.fixture
+def replay_tab(tab, monkeypatch):
+    feed = Mock(target=("127.0.0.1", 29999))
+    feed.take.return_value = None
+    feed.request_replay.return_value = True
+    monkeypatch.setattr(observer_tab, "SpectatorFeed", lambda *_: feed)
+    tab.set_insim_target(*feed.target)
+    tab._serve.click()
+    tab.set_camera_overlay(True)
+    tab._poll.stop()
+    replay = {
+        "token": 88,
+        "length_ms": 180_000,
+        "position_ms": 64_500,
+        "paused": True,
+        "busy": False,
+    }
+    snap = real_snapshot(
+        track="BL1",
+        session_generation=5,
+        insim_connected=True,
+        spectator_replay=True,
+        spectator_replay_ms=64_500,
+        spectator_replay_length_ms=180_000,
+        spectator_paused=True,
+        camera_allowed=False,
+        camera_replay=replay,
+    )
+    tab._publish(snap)
+    return tab, feed, snap
+
+
+def test_changing_insim_target_clears_the_old_live_session_before_a_new_frame(
+    replay_tab, monkeypatch
+):
+    tab, feed, snap = replay_tab
+    tab._control.click()
+    snap.update(
+        spectator_replay=False,
+        spectator_paused=False,
+        camera_allowed=True,
+        camera_token=12,
+        camera_target=2,
+        camera_view=VIEW_CAM,
+    )
+    tab._publish(snap)
+    snap["standings"][0]["penalty"] = 1
+    tab._publish(snap)
+    assert fetch(tab, "/state.json")["session"]["on_air"] == 2
+    assert fetch(tab, "/track.json") and fetch(tab, "/events.json")["events"]
+    tab.set_insim_target(*feed.target)
+    assert tab._control_key and fetch(tab, "/state.json")["live"]
+    other = Mock(target=("127.0.0.1", 30000))
+    other.take.return_value = None
+    monkeypatch.setattr(observer_tab, "SpectatorFeed", lambda *_: other)
+    tab.set_insim_target(*other.target)
+    tab._read_spectator()
+    feed.stop.assert_called_once()
+    other.start.assert_called_once()
+    assert not tab._control_key and not tab._camera.status()["allowed"]
+    assert tab._host_camera.isHidden() and not tab._panel._driver.isEnabled()
+    state = fetch(tab, "/state.json")
+    assert not state["live"] and not state["rows"] and "on_air" not in state["session"]
+    assert not fetch(tab, "/track.json") and not fetch(tab, "/events.json")["events"]
+    assert tab._last_state is None
+
+
+def test_shutdown_releases_timers_and_clears_the_one_use_video_code(tab, monkeypatch):
+    monkeypatch.setattr(tab, "_game_video", True)
+    monkeypatch.setattr("lfs_telemetry.app.observer_server.lan_addresses", list)
+    tab._serve.click()
+    tab._video.click()
+    tab._copy_timer.start(1800)
+    assert tab._video_timer.isActive() and tab._video_code.text()
+    tab.shutdown()
+    assert not tab._copy_timer.isActive() and not tab._video_timer.isActive()
+    assert not tab._video_code.text() and not tab._video.property("active")
+
+
+def test_native_panels_start_only_with_a_spectator_receiver(replay_tab, monkeypatch):
+    tab, feed, snap = replay_tab
+    tab._publish(snap)
+    feed.set_broadcast.assert_called_with(False, controls=True)
+    monkeypatch.setattr(tab._server, "spectator_video_active", lambda: True)
+    tab._publish(snap)
+    feed.set_broadcast.assert_called_with(True, controls=True)
+    monkeypatch.setattr(tab._server, "spectator_video_active", lambda: False)
+    monkeypatch.setattr(type(tab._remote), "spectator_streaming", property(lambda _: True))
+    tab._publish(snap)
+    feed.set_broadcast.assert_called_with(True, controls=True)
+    tab._publish({"insim_connected": False})
+    feed.set_broadcast.assert_called_with(False, controls=False)
+    tab._runner.running = True
+    tab._publish(snap)
+    feed.set_broadcast.assert_called_with(False, controls=False)
+
+
+@pytest.mark.parametrize("replay", [False, True], ids=["live", "mpr"])
+def test_spectator_timing_stays_public_across_camera_changes(replay_tab, replay):
+    tab, _, snap = replay_tab
+    snap.update(
+        spectator_replay=replay,
+        spectator_paused=False,
+        camera_allowed=True,
+        camera_token=12,
+        camera_view=VIEW_CAM,
+    )
+    snap["camera_replay"] = dict(snap["camera_replay"], paused=False) if replay else None
+    for car in snap["standings"]:
+        snap["camera_target"] = car["plid"]
+        tab._publish(snap)
+        state = fetch(tab, "/state.json")
+        assert state["session"]["replay"] is replay
+        assert state["session"]["on_air"] == car["plid"]
+        assert state["me"] is None
+        assert state["rows"] and all(not row["me"] for row in state["rows"])
+        assert "director" not in state
+    for target, view in [(None, VIEW_CAM), (2, None), (254, VIEW_CAM)]:
+        tab._publish({**snap, "camera_target": target, "camera_view": view})
+        assert "on_air" not in fetch(tab, "/state.json")["session"]
+
+
+def test_revoking_the_camera_link_drops_only_browser_panel_choices(replay_tab):
+    tab, feed, snap = replay_tab
+    snap.update(
+        spectator_paused=False,
+        camera_allowed=True,
+        camera_token=12,
+        camera_target=2,
+        camera_view=VIEW_CAM,
+    )
+    snap["camera_replay"]["paused"] = False
+    tab._publish(snap)
+    tab._control.click()
+    tab._publish(snap)
+    assert _request(tab._server, tab._control_key, {"token": 12, "hud": "damage"})[0] == 200
+    tab._publish(snap)
+    feed.request_hud.assert_called_once_with(12, "damage")
+    assert not tab._operator_cut
+    tab._control.click()
+    feed.clear_hud_choice.assert_called_once()
+    tab._control.click()
+    tab._panel_command({"token": 12, "hud": "tyres"})
+    feed.request_hud.assert_called_with(12, "tyres")
+    tab._control.click()
+    feed.clear_hud_choice.assert_called_once()
+
+
+def test_requested_camera_cut_waits_for_insim_confirmation(replay_tab):
+    tab, feed, snap = replay_tab
+    snap.update(
+        spectator_paused=False,
+        camera_allowed=True,
+        camera_token=12,
+        camera_target=2,
+        camera_view=VIEW_CAM,
+    )
+    snap["camera_replay"]["paused"] = False
+    tab._publish(snap)
+    tab._panel_command({"token": 12, "plid": 7, "view": VIEW_CAM})
+    feed.request_camera.assert_called_once_with(12, 7, VIEW_CAM)
+    tab._publish(snap)
+    assert tab._camera.status()["pending"] == 7
+    assert tab._camera.status()["target"] == 2
+    assert "on_air" not in fetch(tab, "/state.json")["session"]
+    snap["camera_target"] = 7
+    tab._publish(snap)
+    assert tab._camera.status()["pending"] is None
+    assert tab._camera.status()["target"] == 7
+    assert fetch(tab, "/state.json")["session"]["on_air"] == 7
+
+
+def test_spectator_session_graphic_stays_independent_of_driver_and_map_choices():
+    _run_page_script(r"""
+const assert = require("node:assert/strict");
+globalThis.isSecureContext=true;
+globalThis.location={hostname:"127.0.0.1"};
+const elements={};
+global.document={getElementById:id=>elements[id] ||= {
+  id,dataset:{},style:{},classList:{toggle(){},remove(){}},
+  addEventListener(){},setAttribute(){},getAttribute(){},insertBefore(child){child.parentElement=this}
+}};
+global.window={addEventListener(){}};
+workspace=$("workspace"); workspace.dataset.view="broadcast";
+createBroadcastVideo=()=>({state:()=>({active:true})});
+fitBroadcastWindow=()=>()=>{};
+const rows=[2,7,4,10].map((plid,i)=>({plid,pos:i+1,name:"Car "+plid}));
+last={live:true,me:null,session:{track:"BL1",mode:"race"},rows}; lastSeen=Date.now();
+broadcast=setupBroadcast();
+broadcast.sample(last);
+$("bc-session-toggle").checked=true;
+$("bc-on-air-toggle").checked=true;
+last.session.on_air=7;
+slots.A={id:2}; slots.B={id:7}; followed={id:4};
+for (const plid of [10,7,4,2,10]) {
+  followed={id:plid};
+  broadcast.refresh();
+  const session=$("bc-session-strap").innerHTML;
+  assert.match(session,/BL1/);
+  assert.deepEqual(session.match(/Car \d+/g),rows.map(row=>row.name));
+  assert.doesNotMatch(session,/\d+%/);
+  assert.equal(elements["bc-pedals"],undefined);
+  assert.equal($("bc-on-air-name").innerHTML,"Car 7");
+  assert.deepEqual([slots.A.id,slots.B.id,followed.id],[2,7,plid]);
+  followed=null;
+  broadcast.refresh();
+  assert.equal($("bc-session-strap").innerHTML,session);
+}
+$("bc-session-toggle").checked=false;
+broadcast.refresh();
+assert.equal($("bc-session-strap").innerHTML,"");
+last.session.on_air=10;
+broadcast.refresh();
+assert.equal($("bc-on-air-name").innerHTML,"Car 10");
+$("bc-on-air-toggle").checked=false;
+broadcast.refresh();
+assert.ok($("bc-on-air").hidden && !$("bc-on-air-name").innerHTML);
+""")
+
+
+def test_spectator_shares_replay_time_but_only_the_private_link_controls_it(replay_tab):
+    tab, feed, snap = replay_tab
+    state = fetch(tab, "/state.json")
+    session = state["session"]
+    assert session["replay"] and session["paused"]
+    assert session["replay_ms"] == 64_500 and session["replay_length_ms"] == 180_000
+    assert type(session["clock_ms"]) is int
+    assert "camera_replay" not in state and "token" not in session and "director" not in state
+    play = {"token": 88, "position_ms": None, "paused": False}
+    assert _request(tab._server, command=play)[0] == 501
+    tab._control.click()
+    tab._publish(snap)
+    secret = tab._control_key
+    private = json.loads(_request(tab._server, secret)[1])
+    assert private["replay"] == snap["camera_replay"] and not private["director"]["allowed"]
+    assert _request(tab._server, command=play)[0] == 403
+    assert _request(tab._server, secret, play)[0] == 200
+    tab._publish(snap)
+    feed.request_replay.assert_called_once_with(88, None, False)
+    assert fetch(tab, "/state.json")["rows"] == state["rows"]
+    assert _request(tab._server, secret, play)[0] == 409
+    tab._control.click()
+    feed.cancel_replay.assert_called_once()
+    assert _request(tab._server, secret, play)[0] == 403
+    tab._control.click()
+    tab._publish(snap)
+    assert _request(tab._server, tab._control_key, play)[0] == 200
+    tab._publish(dict(snap, camera_replay=None))
+    feed.request_replay.assert_called_once()
+
+
+def test_seeking_drops_old_positions_history_and_pending_controls_until_the_new_epoch(replay_tab):
+    tab, feed, snap = replay_tab
+    tab._control.click()
+    snap["standings"][0]["penalty"] = 1
+    tab._publish(snap)
+    assert fetch(tab, "/events.json")["events"]
+    before = tab._timing
+    command = {"token": 88, "position_ms": 21_000, "paused": True}
+    assert _request(tab._server, tab._control_key, command)[0] == 200
+    tab._publish(snap)
+    feed.request_replay.assert_called_once_with(88, 21_000, True)
+    assert tab._timing is not before and not tab._camera.status()["auto"]
+    assert not fetch(tab, "/events.json")["events"]
+    assert not fetch(tab, "/state.json")["rows"] and not fetch(tab, "/track.json")
+    pending = json.loads(_request(tab._server, tab._control_key)[1])
+    assert not pending["rows"] and not pending["director"]["allowed"] and pending["replay"]["busy"]
+    tab._publish(dict(snap, spectator_seeking=True, camera_replay=None))
+    assert not fetch(tab, "/state.json")["rows"]
+    assert _request(tab._server, tab._control_key, command)[0] == 409
+    snap.update(session_generation=6, spectator_replay_ms=21_000)
+    snap["camera_replay"]["position_ms"] = 21_000
+    tab._publish(snap)
+    after = fetch(tab, "/state.json")
+    assert after["rows"] and after["session"]["replay_ms"] == 21_000
+    assert after["session"]["epoch"] == 6 and not fetch(tab, "/events.json")["events"]
+    assert fetch(tab, "/track.json")
+    # A rewind in the game also starts a fresh timing history.
+    before = tab._timing
+    assert _request(tab._server, tab._control_key, command)[0] == 200
+    tab._publish(dict(snap, session_generation=7, spectator_replay_ms=5000))
+    assert tab._timing is not before
+    feed.request_replay.assert_called_once()
+
+
+def test_cancelled_seek_restores_timing_without_waiting_for_a_selectable_camera(replay_tab):
+    tab, feed, snap = replay_tab
+    tab._control.click()
+    tab._publish(snap)
+    command = {"token": 88, "position_ms": 0, "paused": False}
+    assert _request(tab._server, tab._control_key, command)[0] == 200
+    tab._publish(snap)
+    assert tab._seeking
+    tab._control.click()
+    feed.cancel_replay.assert_called_once()
+    tab._publish(dict(snap, spectator_seeking=False, camera_replay=None))
+    state = fetch(tab, "/state.json")
+    assert not tab._seeking and state["rows"] and state["session"]["epoch"] == 5
+
+
+def test_local_control_opens_on_loopback_even_when_copying_a_lan_link(replay_tab, monkeypatch):
+    tab, _, snap = replay_tab
+    opened = []
+    monkeypatch.setattr(observer_tab, "QDesktopServices", Mock(openUrl=opened.append))
+    # Advertise a fixture LAN address while keeping the real test socket on loopback.
+    monkeypatch.setattr(tab._server, "on_lan", lambda: True)
+    monkeypatch.setattr(observer_tab, "lan_addresses", lambda: ["192.0.2.7"])
+    tab._show_status()
+    assert tab._control_open.isHidden()
+    tab._control.click()
+    tab._publish(snap)
+    assert not tab._control_open.isHidden()
+    tab._control_open.click()
+    tab._open.click()
+    assert opened[0].toString() == tab.addresses()[0] + "#camera=" + tab._control_key
+    assert opened[1].toString() == tab.addresses()[0]
+    assert tab._control_url() == tab.addresses()[1] + "#camera=" + tab._control_key
+    tab._control.click()
+    tab._open_control()
+    assert len(opened) == 2 and tab._control_open.isHidden()
+
+
+def test_hiding_floating_controls_keeps_the_same_browser_grant_and_feed(replay_tab):
+    tab, feed, snap = replay_tab
+    panel, option = tab._panel, tab._hide_floating
+    assert option.isHidden() and not option.isEnabled() and panel.isVisible()
+    tab._control.click()
+    key = tab._control_key
+    assert key and not option.isHidden() and option.isEnabled() and not option.isChecked()
+    option.click()
+    tab._publish(snap)
+    assert panel.isHidden() and tab._panel is panel and tab._direct is feed
+    assert tab._control_key == key and tab._control.isChecked()
+    resume = {"token": 88, "position_ms": None, "paused": False}
+    assert _request(tab._server, key, resume)[0] == 200
+    tab._publish(snap)
+    feed.request_replay.assert_called_once_with(88, None, False)
+    option.click()
+    assert panel.isVisible() and tab._control_key == key
+    feed.cancel_replay.assert_not_called()
+    feed.stop.assert_not_called()
+
+
+@pytest.mark.parametrize("reason", ["revoke", "page", "disconnect"])
+def test_ending_browser_access_restores_the_hidden_floating_controls(replay_tab, reason):
+    tab, _, _ = replay_tab
+    panel, option = tab._panel, tab._hide_floating
+    tab._control.click()
+    option.click()
+    if reason == "page":
+        tab._serve.click()
+    elif reason == "disconnect":
+        tab._publish({"insim_connected": False})
+    else:
+        tab._control.click()
+    assert not tab._control_key and not option.isChecked()
+    assert not option.isEnabled() and option.isHidden()
+    assert tab._panel is panel and panel.isVisible()
+
+
+@pytest.mark.parametrize("close", [True, False])
+def test_closing_or_disabling_a_hidden_camera_never_reopens_it(replay_tab, close):
+    tab, _, _ = replay_tab
+    tab._control.click()
+    tab._hide_floating.click()
+    panel = tab._panel
+    if close:
+        panel.close()
+    else:
+        tab.set_camera_overlay(False)
+    assert tab._panel is None and panel.isHidden() and not tab._control_key
+    assert tab._hide_floating.isHidden() and not tab._hide_floating.isChecked()
+    tab.set_camera_overlay(True)
+    tab._control.click()
+    assert tab._panel is not panel and tab._panel.isVisible() and not tab._hide_floating.isChecked()
+
+
+def test_browser_grant_does_not_restore_a_panel_hidden_for_another_reason(replay_tab):
+    tab, _, _ = replay_tab
+    tab._panel.hide()
+    tab._control.click()
+    tab._hide_floating.click()
+    tab._control.click()
+    assert tab._panel.isHidden()
+
+
+def test_log_and_race_highlights_survive_browser_refresh_but_reset_with_the_session(
+    tab, monkeypatch
+):
+    from types import SimpleNamespace
+
+    now = 5.0
+    monkeypatch.setattr(observer_tab, "time", SimpleNamespace(monotonic=lambda: now))
+    tab._serve.setChecked(True)
+    snap = real_snapshot(track="BL1", session_generation=7, num_sectors=3)
+    a, b = snap["standings"][:2]
+    snap["standings"] = [a, b]
+    a.update(grid_pos=2, checkpoint=[3, 1, 200_000])
+    b.update(grid_pos=1, checkpoint=[3, 1, 200_810])
+    tab._on_snapshot(snap)
+    now += 2.1
+    a.update(checkpoint=[3, 2, 231_000])
+    b.update(checkpoint=[3, 2, 231_710], penalty=1)
+    tab._on_snapshot(snap)
+    state = fetch(tab, "/state.json")
+    assert state["battles"][0]["change_ms"] == -100
+    assert state["rows"][1]["trace"] == [[3, 1, 810], [3, 2, 710]]
+    log = fetch(tab, "/events.json")
+    assert log["events"][0]["kind"] == "penalty"
+    assert len(log["events"]) == 1
+    assert log["revision"] == state["event_revision"]
+    assert "events" not in state
+    tab._on_snapshot(snap)
+    assert fetch(tab, "/events.json") == log
+    tab._on_stale(True)
+    paused = fetch(tab, "/state.json")
+    assert not paused["battles"] and "trace" not in paused["rows"][1]
+    assert fetch(tab, "/events.json") == log
+    snap["session_generation"] += 1
+    tab._on_snapshot(snap)
+    assert fetch(tab, "/events.json")["events"] == []
+    assert fetch(tab, "/state.json")["battles"] == []
+
+
 def test_the_page_follows_the_live_snapshot(tab):
     tab._serve.setChecked(True)
-    source = tab._source
 
     assert fetch(tab, "/state.json")["live"] is False
-    snap = real_snapshot(track="BL1")
-    source.feed(snap)
+    snap = _driver(track="BL1", view_brake=0.6, view_clutch=0.4, view_steer_deg=-3.1)
+    _engineer(tab, snap)
     state = fetch(tab, "/state.json")
     assert state["live"] is True
     assert state["session"]["track"] == "BL1" and state["session"]["cars"] == 11
     assert [row["name"] for row in state["rows"]][:2] == ["AI 1", "AI 6"]
     me = state["me"]
     assert state["rows"][me["row"]]["name"] == "unnamed"
+    assert state["rows"][me["row"]]["plid"] == 1
+    assert state["rows"][me["row"]]["speed_kmh"] == 27.4
+    assert state["rows"][0]["speed_kmh"] == 155.2
     # How the observed car is being driven: first gear at 27 km/h,
     # 23.3 s into its lap, 2.7 s slower than its best.
     assert (me["speed_kmh"], me["gear"]) == (27.3, "1")
-    assert not me.keys() & {"rpm", "throttle_pct", "brake_pct"}
+    assert "rpm" not in me
+    assert (me["throttle_pct"], me["brake_pct"], me["clutch_pct"]) == (0, 60, 40)
+    assert me["steer_deg"] == -3.1
     assert me["pace_3_ms"] is None
-    assert all(wheel["lock"] is None for wheel in me["tyres"])
+    assert all(wheel["active"] == [] for wheel in me["tyres"])
     assert (me["lap_ms"], me["delta_ms"]) == (23_298, 2749)
     assert me["ahead"]["name"] == "AI 10" and me["ahead"]["trend_s"] is None
     outline = fetch(tab, "/track.json")
@@ -142,7 +776,7 @@ def test_the_page_follows_the_live_snapshot(tab):
 
 def _lap_of_the_observed_car(lap: int, gap_ahead_s: float, ts: float) -> dict:
     """The real snapshot with the observed car on ``lap``, that far behind the car in front."""
-    snap = real_snapshot(ts=ts)
+    snap = _driver(ts=ts)
     mine = next(row for row in snap["standings"] if row["plid"] == VIEW_PLID)
     mine.update(lap=lap, interval_s=gap_ahead_s)
     return snap
@@ -151,18 +785,20 @@ def _lap_of_the_observed_car(lap: int, gap_ahead_s: float, ts: float) -> dict:
 def test_the_page_says_whether_the_car_in_front_comes_closer(tab):
     tab._serve.setChecked(True)
     source = tab._source
-    source.feed(_lap_of_the_observed_car(3, 2.04, 100.0))
+    _engineer(tab, _lap_of_the_observed_car(3, 2.04, 100.0))
     source.feed(_lap_of_the_observed_car(4, 2.04, 190.0))  # over the line: the first reading
     assert fetch(tab, "/state.json")["me"]["ahead"]["trend_s"] is None
     source.feed(_lap_of_the_observed_car(5, 1.54, 280.0))  # and a lap later
     ahead = fetch(tab, "/state.json")["me"]["ahead"]
     assert (ahead["name"], ahead["gap_s"], ahead["trend_s"]) == ("AI 10", 1.54, -0.5)
-    # Along the lap the gap moves; what it changed over the last lap stays.
+    # Between timing lines both the interval and the trend stay put.
     source.feed(_lap_of_the_observed_car(5, 1.1, 300.0))
-    assert fetch(tab, "/state.json")["me"]["ahead"]["trend_s"] == -0.5
+    held = fetch(tab, "/state.json")
+    assert held["me"]["ahead"] == ahead
+    assert held["rows"][held["me"]["row"]]["int_s"] == 1.54
     source._lose_data()
-    assert fetch(tab, "/state.json")["me"]["ahead"]["trend_s"] is None
-    source.feed(_lap_of_the_observed_car(6, 1.0, 370.0))
+    assert fetch(tab, "/state.json")["me"] is None
+    _engineer(tab, _lap_of_the_observed_car(6, 1.0, 370.0))
     assert fetch(tab, "/state.json")["me"]["ahead"]["trend_s"] is None
 
 
@@ -231,19 +867,48 @@ def test_restart_without_a_signal_does_not_serve_the_old_track(tab):
 def test_when_the_data_stop_the_page_keeps_the_picture_and_says_so(tab):
     tab._serve.setChecked(True)
     source = tab._source
-    source.feed(
-        real_snapshot(fuel_margin_laps=-0.5, race_laps_total=10, speed_delta_kmh_vs_best=3.1)
-    )
+    _engineer(tab, _driver(fuel_margin_laps=-0.5, race_laps_total=10, speed_delta_kmh_vs_best=3.1))
     me = fetch(tab, "/state.json")["me"]
     assert me["fuel_margin_laps"] == -0.5 and me["speed_delta_kmh"] == 3.1
     source._lose_data()  # the capture stopped, or the game is paused
     assert source.is_stale and source.snapshot == {}
     state = fetch(tab, "/state.json")
     assert state["live"] is False and len(state["rows"]) == 11
-    assert state["me"]["fuel_margin_laps"] is None
-    assert state["me"]["speed_delta_kmh"] is None
+    assert all(row["speed_kmh"] is None for row in state["rows"])
+    assert state["me"] is None
     source.feed(real_snapshot(ts=428_900.0))
     assert fetch(tab, "/state.json")["live"] is True
+
+
+def test_stale_feed_removes_all_dashboard_lamps_and_public_notices(tab):
+    tab._serve.setChecked(True)
+    snap = _driver(ts=10, view_show_lights=DL_ENGINE)
+    snap["standings"][0].update(events={"incident": "contact"}, penalty=1)
+    _engineer(tab, snap)
+    active = fetch(tab, "/state.json")
+    assert active["me"]["warnings"] == ["engine"]
+    assert active["rows"][0]["events"] == {"incident": "contact"}
+    tab._source._lose_data()
+    paused = fetch(tab, "/state.json")
+    assert paused["me"] is None
+    assert not any(r["events"] or r["penalty"] for r in paused["rows"])
+
+
+def test_wheel_events_reach_the_next_page_poll_and_clear_on_signal_loss(tab):
+    tab._serve.setChecked(True)
+    source = tab._source
+    snap = _driver(ts=10, tyres=[{"corner": "FL", "temp_c": 75, "lock": True}])
+    _engineer(tab, snap)
+    # The next browser poll misses the original snapshot, but the normal
+    # state endpoint still carries the event alongside the current reading.
+    quiet = _driver(ts=10.25, tyres=[{"corner": "FL", "temp_c": 76}])
+    source.feed(quiet)
+    wheel = fetch(tab, "/state.json")["me"]["tyres"][0]
+    assert wheel == {"corner": "FL", "temp_c": 76, "delta_c": None, "active": ["lock"]}
+    source._lose_data()
+    assert fetch(tab, "/state.json")["me"] is None
+    _engineer(tab, {**quiet, "ts": 10.5})
+    assert fetch(tab, "/state.json")["me"]["tyres"][0]["active"] == []
 
 
 def test_snapshots_are_ignored_while_nothing_is_served(tab):
@@ -266,6 +931,9 @@ class _NotedServer:
 
     started: ClassVar[list[tuple[int, bool]]] = []
     fail_on: ClassVar[set[int]] = set()
+
+    def game_video_status(self) -> tuple[bool, str]:
+        return False, ""
 
     def __init__(self) -> None:
         self._port: int | None = None
@@ -292,6 +960,10 @@ class _NotedServer:
         return self.is_running() and self._lan
 
     def set_state(self, state: dict) -> None: ...
+
+    def set_events(self, events: list[dict]) -> int:
+        return 0
+
     def set_track(self, outline: dict | None) -> None: ...
     def set_strings(self, strings: dict) -> None: ...
 
@@ -304,6 +976,148 @@ def noted(monkeypatch):
     monkeypatch.setattr(observer_tab, "DEFAULT_PORT", 8765)
     monkeypatch.setattr(observer_tab, "lan_addresses", lambda: ["192.168.1.20", "10.0.0.7"])
     return _NotedServer
+
+
+def _radar_snapshot(distance=2.5):
+    return _driver(
+        cars=[
+            {"plid": VIEW_PLID, "view": True, "x": 0.0, "y": 0.0, "d": 0.0},
+            {
+                "plid": 11,
+                "view": False,
+                "x": -distance,
+                "y": 0.0,
+                "d": distance,
+                "h": 10,
+                "extra": "private",
+            },
+        ],
+        traffic={"ahead_plid": 11, "ahead_gap_m": distance, "behind_plid": 2, "behind_gap_m": 43.1},
+    )
+
+
+def test_engineer_radar_uses_the_overlay_settings_even_with_the_window_closed(qapp, noted):
+    from lfs_telemetry.studio.widgets.center_tabs import CenterTabs
+    from lfs_telemetry.telemetry.radar import RadarModel
+    from tests.studio._workbook_fixtures import FakeLoader
+
+    settings = app_settings()
+    settings.setValue("overlay/radar/scale_m", 45.0)
+    settings.setValue("overlay/radar/yellow_m", 7.5)
+    runner = _Runner()
+    tabs = CenterTabs(FakeLoader(), SignalBus(), runner)
+    tab = tabs.observer
+    try:
+        runner.running = True
+        tab._serve.setChecked(True)
+        snap = _radar_snapshot()
+        original = deepcopy(snap)
+        _engineer(tab, snap)
+        assert tabs.live._widgets["radar"] is None
+        expected = RadarModel()
+
+        def verify(scale, bands):
+            reach, (cars, _, _, ahead, behind, sides) = expected.update(snap, scale, dial_px=220)
+            actual = tab._last_state["me"]["radar"]
+            assert actual == {
+                "range_m": reach,
+                "bands_m": bands,
+                "cars": [list(car) for car in cars],
+                "sides": [list(side) for side in sides],
+                "ahead_m": ahead,
+                "behind_m": behind,
+            }
+            assert "private" not in json.dumps(actual, allow_nan=False)
+            assert actual["sides"][0][0] == 2 and actual["behind_m"] == 43
+            assert snap == original
+
+        verify(45.0, [2.0, 7.5, 12.0])
+        tabs.live._radar_scale.setValue(60)
+        tabs.live._red_m.setValue(3.0)
+        tabs.live._yellow_m.setValue(6.5)
+        tabs.live._white_m.setValue(14.5)
+        tab._source.feed(snap)
+        verify(60.0, [3.0, 6.5, 14.5])
+        tabs.live._checkboxes["radar"].setChecked(True)
+        overlay = tabs.live._widgets["radar"]
+        tab._source.feed(snap)
+        radar = tab._last_state["me"]["radar"]
+        cars, _, _, ahead, behind, sides = overlay._build_view()
+        assert radar["range_m"] == overlay.range_m()
+        assert radar["bands_m"] == [overlay._red_m, overlay._yellow_m, overlay._white_m]
+        assert radar["cars"] == [list(car) for car in cars]
+        assert radar["sides"] == [list(side) for side in sides]
+        assert (radar["ahead_m"], radar["behind_m"]) == (ahead, behind)
+        tab._spectator.click()
+        assert tab._last_state["me"] is None
+        assert '"radar"' not in json.dumps(tab._last_state)
+    finally:
+        tabs.live.shutdown()
+        tab.shutdown()
+        dispose(tabs)
+
+
+def test_engineer_radar_requires_fresh_matching_local_views_and_active_capture(qapp, noted):
+    tab = ObserverTab(_Runner(), SignalBus())
+    try:
+        tab._serve.setChecked(True)
+        snap = _radar_snapshot()
+        _engineer(tab, snap)
+        assert "radar" not in tab._last_state["me"]
+        tab._runner.running = True
+        tab._source.feed(snap)
+        assert "radar" in tab._last_state["me"]
+        cars = snap["cars"]
+        for invalid in [
+            None,
+            [],
+            cars[1:],
+            [dict(cars[0], plid=12)],
+            [dict(cars[0], d=2)],
+            [dict(cars[0], x=False)],
+            [*cars, dict(cars[1], view=True)],
+            [*cars, dict(cars[0], view=False)],
+        ]:
+            tab._source.feed({**snap, "cars": invalid})
+            assert "radar" not in tab._last_state["me"]
+        standings = snap["standings"]
+        driver = next(row for row in standings if row.get("view"))
+        for change in ({"is_ai": True}, {"retired": True}):
+            tab._source.feed({**snap, "standings": [{**driver, **change}]})
+            assert "radar" not in (tab._last_state["me"] or {})
+        tab._source.feed({**snap, "standings": [*standings, dict(driver, view=False)]})
+        assert "radar" not in tab._last_state["me"]
+        tab._source.feed(snap)
+        assert "radar" in tab._last_state["me"]
+        tab._source._lose_data()
+        assert tab._last_state["me"] is None
+    finally:
+        tab.shutdown()
+        dispose(tab)
+
+
+def test_engineer_radar_zoom_restarts_on_handover_or_missing_reference(qapp, noted):
+    tab = ObserverTab(_Runner(), SignalBus())
+    try:
+        tab._runner.running = True
+        tab._serve.setChecked(True)
+        _engineer(tab, _radar_snapshot())
+        # A car at 9 m can remain in the 10 m range but cannot trigger it.
+        middle = _radar_snapshot(9)
+        tab._source.feed(middle)
+        assert tab._last_state["me"]["radar"]["range_m"] == 10
+        tab._source.feed({**middle, "cars": []})
+        tab._source.feed(middle)
+        assert tab._last_state["me"]["radar"]["range_m"] == 15
+        tab._source.feed(_radar_snapshot())
+        next(row for row in middle["standings"] if row["view"])["name"] = "Second driver"
+        tab._source.feed(middle)
+        assert tab._last_state["me"]["radar"]["range_m"] == 15
+        tab._source.feed({**middle, "session_generation": 22})
+        assert tab._last_state["me"] is None
+    finally:
+        tab.shutdown()
+        dispose(tab)
 
 
 def test_other_devices_are_let_in_only_when_the_second_box_is_ticked(qapp, noted):
@@ -346,6 +1160,58 @@ def test_a_taken_port_falls_back_to_any_free_one(qapp, noted):
         dispose(tab)
 
 
+def test_observer_opens_locally_but_copies_only_the_displayed_links(noted, tab, monkeypatch):
+    from types import SimpleNamespace
+
+    opened, copied = [], []
+    clipboard = SimpleNamespace(setText=copied.append)
+    monkeypatch.setattr(
+        observer_tab, "QGuiApplication", SimpleNamespace(clipboard=lambda: clipboard)
+    )
+    monkeypatch.setattr(observer_tab, "QDesktopServices", SimpleNamespace(openUrl=opened.append))
+    tab.show()
+    assert not tab._destination.isVisible()
+    tab._serve.click()
+    assert tab._destination.isVisible()
+    assert tab._scope.text() == tr("Page address")
+    tab._copy.click()
+    assert copied == ["http://127.0.0.1:8765/"]
+    assert tab._copy.text() == tr("Copied") and tab._copy_timer.isActive()
+    tab._lan.click()
+    assert not tab._copy_timer.isActive()
+    assert tab._scope.text() == tr("Local network")
+    assert tab._copy.text() == tr("Copy addresses")
+    tab._open.click()
+    assert [url.toString() for url in opened] == copied
+    tab._copy.click()
+    assert copied[-1].splitlines() == tab.addresses()[1:]
+    tab._serve.click()
+    assert not tab._destination.isVisible()
+    assert not tab._copy_timer.isActive()
+
+
+def test_address_panel_stacks_under_access_controls_in_a_narrow_tab(noted, tab, qapp):
+    from PySide6.QtWidgets import QScrollArea
+
+    tab.show()
+    tab._spectator.click()
+    tab._lan.click()
+    scroll = tab.findChild(QScrollArea)
+    for width in (960, 520, 480, 450, 960):
+        tab.resize(width, 630)
+        qapp.processEvents()
+        qapp.processEvents()
+        assert scroll.horizontalScrollBar().maximum() == 0
+        for box in (tab._serve, tab._spectator, tab._engineer, tab._lan):
+            assert box.isVisible() and box.width() >= box.sizeHint().width()
+        links = tab._destination.mapTo(tab, tab._destination.rect().topLeft())
+        toggle = tab._lan.mapTo(tab, tab._lan.rect().bottomRight())
+        if width <= 520:
+            assert links.y() > toggle.y()
+        else:
+            assert links.x() > toggle.x()
+
+
 def test_observer_distinguishes_access_live_and_paused_data(noted, tab, qapp):
     tab.resize(520, 450)
     tab.show()
@@ -359,10 +1225,10 @@ def test_observer_distinguishes_access_live_and_paused_data(noted, tab, qapp):
     assert tab._shown_addresses == tab.addresses()
     tab._lan.click()
     assert tab._shown_addresses == tab.addresses()[1:]
-    tab._source.feed(real_snapshot())
+    _engineer(tab, _driver())
     qapp.processEvents()
     qapp.processEvents()
-    assert tr("live") in tab._signal.text()
+    assert tr("Race engineer") in tab._signal.text()
     assert tab._summary.isVisible() and tab._summary.height() > 0
     assert tab._position.value_text() == "P11/11"
     assert tab._lap.value_text() == "3"
@@ -383,11 +1249,11 @@ def test_observer_compares_the_driver_with_the_leader_and_each_lap_with_its_refe
     tab.resize(520, 600)
     tab.show()
     tab._serve.click()
-    snap = real_snapshot(race_laps_total=20)
+    snap = _driver(race_laps_total=20)
     leader, driver = snap["standings"][0], snap["standings"][-1]
     leader.update(lap=4, best_lap_ms=90_000)
     driver.update(gap_to_leader_s=2.1, best_lap_ms=91_000, last_lap_ms=91_650)
-    tab._source.feed(snap)
+    _engineer(tab, snap)
     qapp.processEvents()
     assert tr("Race") in tab._message.text()
     assert leader["name"] in tab._message.text() and "1:30.000" in tab._message.text()
@@ -406,11 +1272,32 @@ def test_observer_compares_the_driver_with_the_leader_and_each_lap_with_its_refe
     tab._source.feed(snap)
     assert tab._lap.note_text() == tr("IN THE PITS")
     driver.update(in_pit=False, last_lap_ms=91_000)
-    tab._source.feed({**snap, "session_mode": "qualifying"})
+    _engineer(tab, {**snap, "session_mode": "qualifying"})
     assert tab._last.note_text() == tr("Personal best")
     assert not tab._position.note_text() and not tab._lap.note_text()
     tab._source.feed({**snap, "insim_connected": False})
     assert tr("Data paused") in tab._signal.text() and not tab._summary.isVisible()
+
+
+def test_observer_caption_colours_names_safely_and_tracks_colour_only_changes(noted, tab, qapp):
+    tab.resize(800, 600)
+    tab.show()
+    tab._serve.click()
+    snap = _driver()
+    leader, driver = snap["standings"][0], snap["standings"][-1]
+    leader.update(name="R™", name_runs=[[3, "R™"]], best_lap_ms=90_000)
+    driver.update(name="<i>│J", name_runs=[[2, "<i>"], [1, "│J"]], best_lap_ms=91_000)
+    _engineer(tab, snap)
+    qapp.processEvents()
+    message = tab._message.text()
+    assert "&lt;i&gt;" in message and "<i>" not in message and "│J" in message
+    assert "R™" in message and "#ffe357" in message and "#53e884" in message
+    driver["name_runs"] = [[6, "<i>"], [1, "│J"]]
+    tab._source.feed(snap)
+    message = tab._message.text()
+    assert "#56e4ff" in message and "#53e884" not in message
+    tab._spectator.click()
+    assert "│J" not in tab._message.text() and "#ffe357" in tab._message.text()
 
 
 def test_no_local_address_is_advertised_as_a_network_address(monkeypatch, noted, tab):

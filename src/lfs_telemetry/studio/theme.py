@@ -18,6 +18,7 @@ from PySide6.QtWidgets import QApplication
 from .. import user_dirs
 from ..telemetry.constants import WHEEL_ORDER_CANON
 from ..telemetry.map_markers import MAP_ARROW_HEX
+from ..telemetry.map_style import MAP_RGBA, MAP_STYLE
 
 LOG = logging.getLogger(__name__)
 
@@ -64,6 +65,7 @@ LED_RECORDING_COLOR = "#e0433a"  # red LED (a capture is recording)
 # * blue: the blue flag, and nothing else;
 # * white and grey: neutral (a value, a caption, a car that is far away).
 OVERLAY_GOOD = QColor(120, 230, 140)
+OVERLAY_FASTEST = QColor("#d3a6ff")  # session record, as in Observer
 OVERLAY_CAUTION = QColor(255, 220, 60)
 OVERLAY_PAST = QColor(255, 150, 50)
 OVERLAY_BAD = QColor(255, 80, 80)
@@ -83,6 +85,15 @@ OVERLAY_INSET = QColor(46, 47, 56)  # bar tracks, dial faces, lights that are of
 OVERLAY_LINE = QColor(104, 106, 118)  # rings, ticks and axes of a dial
 
 MAP_ARROW_COLORS = {key: QColor(value) for key, value in MAP_ARROW_HEX.items()}
+
+# Session info uses the same notice colours as Observer. Orange is reserved for penalties.
+SESSION_NOTICE_COLORS = {
+    "critical": OVERLAY_BAD,
+    "warning": OVERLAY_CAUTION,
+    "retired": OVERLAY_CAPTION,
+    "repairing": QColor("#C09AFF"),
+    "repaired": OVERLAY_GOOD,
+}
 
 PROXIMITY_RED = OVERLAY_BAD  # imminent collision
 PROXIMITY_YELLOW = OVERLAY_CAUTION  # within yellow band
@@ -127,15 +138,18 @@ WORST_TIME_COLOR = "#e8998d"
 # on dark grass and on grey tarmac alike: lines are light, and the painted
 # line has a dark casing under it.
 
-MAP_TARMAC_COLOR = QColor(255, 255, 255, 26)  # the road between its two edges
-MAP_EDGE_COLOR = QColor(205, 212, 220, 120)  # the two edges of the road
+MAP_BACKGROUND_COLOR = str(MAP_STYLE["background"])
+MAP_PICTURE_OPACITY = float(MAP_STYLE["pictureOpacity"])
+MAP_TARMAC_COLOR = QColor(*MAP_RGBA["tarmac"])
+MAP_EDGE_COLOR = QColor(*MAP_RGBA["edge"])
 MAP_NEUTRAL_LAP_COLOR = QColor(205, 212, 220, 150)  # laps under the painted one
 MAP_CASING_COLOR = QColor(8, 10, 12, 215)  # dark rim of the painted line
 MAP_REFERENCE_LINE_COLOR = "#ffffff"  # reference line of the track (dashed)
-MAP_FINISH_COLOR = "#ffffff"  # finish line, across the road
-MAP_SECTOR_COLOR = "#ffd166"  # sector lines: the colour they have on the charts
-MAP_LABEL_BG_COLOR = QColor(12, 15, 19, 225)  # behind a number or a name on the map
-MAP_LABEL_BORDER_COLOR = QColor(120, 128, 138, 200)
+MAP_FINISH_COLOR = str(MAP_STYLE["finish"])
+MAP_SECTOR_COLOR = str(MAP_STYLE["sector"])
+MAP_LABEL_BG_COLOR = QColor(*MAP_RGBA["labelBackground"])
+MAP_LABEL_BORDER_COLOR = QColor(*MAP_RGBA["labelBorder"])
+MAP_LABEL_TEXT_COLOR = str(MAP_STYLE["labelText"])
 
 # Colour scales of the painted line. Readable without telling red from
 # green: the two poles differ in lightness too (checked with simulated
@@ -444,15 +458,18 @@ __all__ = [
     "LED_RECORDING_COLOR",
     "LED_WAITING_COLOR",
     "MAP_ARROW_COLORS",
+    "MAP_BACKGROUND_COLOR",
     "MAP_CASING_COLOR",
     "MAP_EDGE_COLOR",
     "MAP_FINISH_COLOR",
     "MAP_GAIN_COLOR",
     "MAP_LABEL_BG_COLOR",
     "MAP_LABEL_BORDER_COLOR",
+    "MAP_LABEL_TEXT_COLOR",
     "MAP_LEVEL_COLOR",
     "MAP_LOSS_COLOR",
     "MAP_NEUTRAL_LAP_COLOR",
+    "MAP_PICTURE_OPACITY",
     "MAP_REFERENCE_LINE_COLOR",
     "MAP_SECTOR_COLOR",
     "MAP_SPEED_COLORS",
@@ -465,6 +482,7 @@ __all__ = [
     "OVERLAY_CAPTION",
     "OVERLAY_CARD",
     "OVERLAY_CAUTION",
+    "OVERLAY_FASTEST",
     "OVERLAY_GOOD",
     "OVERLAY_INK",
     "OVERLAY_INSET",
@@ -476,6 +494,7 @@ __all__ = [
     "PROXIMITY_RED",
     "PROXIMITY_WHITE",
     "PROXIMITY_YELLOW",
+    "SESSION_NOTICE_COLORS",
     "STATUS_ERROR_COLOR",
     "TEXT_COLOR",
     "TRACE_COLORS",

@@ -141,9 +141,9 @@ def test_manifest_describes_the_committed_files():
         assert entry["line_source"] == ("" if pd.isna(source) else source), name
 
 
-@pytest.mark.skipif(not DEFAULT_SMX_DIR.exists(), reason="LFS install not available")
+@pytest.mark.skipif(not DEFAULT_SMX_DIR.exists(), reason="Optional PTH data folder unavailable")
 def test_tables_have_one_row_per_main_node_of_the_installed_paths():
-    """Against the PTH files of this machine's install, when there is one."""
+    """Compare with the optional PTH files in the application data directory."""
     summary = _summary().set_index("variant")
     checked = 0
     for pth_file in sorted(DEFAULT_SMX_DIR.glob("*.pth")):

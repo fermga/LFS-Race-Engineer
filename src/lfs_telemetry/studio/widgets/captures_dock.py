@@ -184,6 +184,7 @@ class CapturesDock(QWidget):
 
     open_folder_requested = Signal()
     selection_count_changed = Signal(int)
+    indexing_finished = Signal()
 
     def __init__(
         self,
@@ -327,7 +328,7 @@ class CapturesDock(QWidget):
         self._index_run = 0
         self._index_stop: threading.Event | None = None
         self._index_closing = threading.Event()
-        self._index_left = 0
+        self._pending_files: set[Path] = set()
         # Tasks handed to the pool that have not reported back, whatever
         # their run: while there is one, no garbage collection (it would
         # start on the worker and destroy Qt objects there).
@@ -355,30 +356,33 @@ class CapturesDock(QWidget):
     def refresh(self) -> None:
         """List the workspace again, keeping the rows of files that are still there.
 
-        The table is updated in place, so the selection (which is by
-        file) survives: pressing F5, or a lap arriving during a capture,
-        does not deselect anything nor reload the laps on screen. When
-        the workspace is another folder, the laps of the previous one are
-        gone from the list, and that is announced at once.
+        Updating the table in place preserves the selection on F5 and
+        when a lap arrives. Only changed files need to be reloaded.
+        Switching folders clears the old selection before the rescan
+        reaches the panels, even for paths common to both folders.
         """
         root = Path(self._workspace.workspace)
         moved = self._listed_root is not None and root != self._listed_root
         if moved:
             # A filter for the previous track could hide every new file.
             self._search.clear()
+            # A parent folder can contain the very same rows. Changing
+            # workspace also starts a new selection in that case.
+            self._view.clearSelection()
         self._folder_path.setText(str(root))
         self._folder_path.setToolTip(str(root))
         self._listed_root = root
         scan = self._workspace.scan()
         self._model.sync(scan.captures)
         self._start_indexing(scan.pending)
+        self._recheck_references()
         self._update_summary()
-        self._signals.captures_refreshed.emit()
         if moved:
             self.flush_selection()
         elif self._announced and self._announced == self._ordered:
             # The pinned file may have appeared or gone away since the last scan.
             self._signals.set_reference_lap(self._reference_in_force(self._announced))
+        self._signals.captures_refreshed.emit()
         if not self._columns_sized and self._model.rowCount():
             # Once: after that the widths are the user's.
             self._view.resizeColumnsToContents()
@@ -441,7 +445,7 @@ class CapturesDock(QWidget):
 
         ``laps_selected`` follows a change the user makes in the table by
         :data:`SELECTION_SETTLE_MS`; this cuts the wait short (when the
-        window closes, when the workspace changes). :meth:`select_paths`
+        workspace changes, before a saved selection is retried). :meth:`select_paths`
         calls it itself. Nothing is emitted when the selection is the one
         already announced.
         """
@@ -450,7 +454,11 @@ class CapturesDock(QWidget):
 
     def is_indexing(self) -> bool:
         """``True`` while captures are being read in the background."""
-        return self._index_left > 0
+        return self._index_stop is not None
+
+    def is_pending(self, path: Path) -> bool:
+        """A CSV without a schema line may not have a row yet."""
+        return path in self._pending_files
 
     def wait_until_indexed(self, timeout_s: float = 30.0) -> bool:
         """Process events until the background reading is over (tests, scripts).
@@ -481,7 +489,7 @@ class CapturesDock(QWidget):
         if self._index_stop is not None:
             self._index_stop.set()
         self._index_stop = None
-        self._index_left = 0
+        self._pending_files.clear()
 
     def _start_indexing(self, pending: list[Path]) -> None:
         # A new listing supersedes the run in progress: what that one has
@@ -491,7 +499,7 @@ class CapturesDock(QWidget):
         if not pending:
             return
         self._index_stop = threading.Event()
-        self._index_left = len(pending)
+        self._pending_files.update(pending)
         self._index_tasks += 1
         self._gc_pause.hold()
         self._index_pool.start(
@@ -508,15 +516,17 @@ class CapturesDock(QWidget):
         self._gc_pause.collect_young()  # here, on the GUI thread
         if run_id != self._index_run:
             return  # a result of a listing that was replaced
-        self._index_left = max(self._index_left - 1, 0)
+        self._pending_files.discard(path)
         if info is None:
             self._model.remove(path)  # it was not a capture after all
         else:
             self._model.upsert(info)
-            # A restored selection can precede the car and track of its first
-            # row. Only comparisons need updating when its reference resolves.
-            if self._announced and self._announced[0] == path:
-                self._signals.set_reference_lap(self._reference_in_force(self._announced))
+        pinned = self._model.is_reference(path)
+        if pinned:
+            self._recheck_references(indexed=path)
+        # Either the selected lap or its reference can finish indexing last.
+        if self._announced and (pinned or self._announced[0] == path):
+            self._signals.set_reference_lap(self._reference_in_force(self._announced))
         self._update_summary()
 
     def _on_index_finished(self, run_id: int) -> None:
@@ -527,15 +537,17 @@ class CapturesDock(QWidget):
             self._gc_pause.release()
         if run_id != self._index_run:
             return
-        self._index_left = 0
+        self._pending_files.clear()
         self._index_stop = None
         self._update_summary()
+        if not self._index_closing.is_set():
+            self.indexing_finished.emit()
 
     def _update_summary(self) -> None:
         self._update_empty()
         text = tr("{n} captures").format(n=self._model.rowCount())
-        if self._index_left:
-            text += " · " + tr("reading {n}…").format(n=self._index_left)
+        if self._pending_files:
+            text += " · " + tr("reading {n}…").format(n=len(self._pending_files))
         self._summary_button.setText(text)
 
     def _update_empty(self) -> None:
@@ -627,11 +639,34 @@ class CapturesDock(QWidget):
         # The same selection may now have another reference in front.
         self._signals.set_reference_lap(self._reference_in_force(self._announced))
 
+    def _recheck_references(self, *, indexed: Path | None = None) -> None:
+        """A file rewritten in place can now belong to another car or track."""
+        stale = []
+        for key, path in self._references.items():
+            if indexed is not None and path != indexed:
+                continue
+            capture = self._capture_of(path)
+            # A missing row may be in another folder or awaiting inspection.
+            # Only an explicit result from the indexer rules out a capture.
+            if capture is None:
+                if path == indexed:
+                    stale.append(key)
+            elif not capture.pending and (
+                not capture.counts_as_lap or self._reference_key(capture) != key
+            ):
+                stale.append(key)
+        if stale:
+            for key in stale:
+                del self._references[key]
+            self._store_references()
+
     def reference_for(self, path: Path) -> Path | None:
         """The lap fixed as reference for the car and track of ``path``, if it is there."""
         key = self._reference_key(self._capture_of(Path(path)))
         fixed = self._references.get(key) if key is not None else None
-        return fixed if fixed is not None and fixed.is_file() else None
+        if fixed is None or self.is_pending(fixed):
+            return None
+        return fixed if fixed.is_file() else None
 
     def _reference_in_force(self, paths: list[Path]) -> Path | None:
         """The fixed reference that goes with a selection: that of its first lap."""
@@ -659,8 +694,15 @@ class CapturesDock(QWidget):
 
     def clear_reference(self, path: Path) -> None:
         """Forget the reference lap fixed for the car and track of ``path``."""
-        key = self._reference_key(self._capture_of(Path(path)))
-        if key is not None and self._references.pop(key, None) is not None:
+        # A pinned row may not have its car and track yet during a refresh.
+        keys = [key for key, fixed in self._references.items() if fixed == path]
+        if not keys:
+            key = self._reference_key(self._capture_of(Path(path)))
+            if key is not None and key in self._references:
+                keys.append(key)
+        if keys:
+            for key in keys:
+                del self._references[key]
             self._store_references()
 
     def _on_context_menu(self, pos) -> None:

@@ -55,8 +55,14 @@ studio = [
 vr = [
     "openvr>=1.26 ; sys_platform == 'win32'",
 ]
+video = [
+    "aiortc>=1.14,<2 ; sys_platform == 'win32'",
+    "windows-capture>=2.0.1,<3 ; sys_platform == 'win32'",
+]
 build = [
     "pyinstaller>=6.6",
+    "aiortc>=1.14,<2 ; sys_platform == 'win32'",
+    "windows-capture>=2.0.1,<3 ; sys_platform == 'win32'",
     # Bundle the VR mirror into the shipped .exe. The PyInstaller spec
     # only packages ``openvr`` when it is importable at build time, so
     # pin it here to guarantee SteamVR/OpenVR support in released builds

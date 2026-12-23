@@ -2,7 +2,7 @@
 
 ``tests/_snapshot_golden.json`` preserves the original fields and rounding
 from before the publisher was split into parts. Standings also include
-the track nodes and nose headings supplied by :mod:`tests._snapshot_cases`.
+the track nodes, nose headings and InSim speeds from :mod:`tests._snapshot_cases`.
 """
 
 from __future__ import annotations
@@ -32,6 +32,11 @@ def _snapshot(case: str) -> dict:
 def test_the_snapshot_is_what_it_was(case):
     snap = json.loads(json.dumps(_snapshot(case)))
 
+    # These historical contexts never received an explicit InSim camera target.
+    assert snap.pop("view_local_driver") is False
+    # These samples predate clutch and steering in the live observer feed.
+    assert snap.pop("view_clutch") is None
+    assert snap.pop("view_steer_deg") is None
     assert sorted(snap) == sorted(GOLDEN[case])
     for key, expected in GOLDEN[case].items():
         assert snap[key] == expected, key

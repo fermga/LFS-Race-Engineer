@@ -174,10 +174,34 @@ class TrackGeometry:
     lap_length_m: float = 0.0
     # Raw PTH node id of each row, ``None`` for files without the column.
     pth_node: np.ndarray | None = None
+    # Optional signed offsets from the PTH path, positive to the right.
+    # Older tables have only a total width. Keep their lookup unchanged.
+    drive_limits_m: np.ndarray | None = None
 
     @property
     def num_nodes(self) -> int:
         return self.s_m.size
+
+    def drive_edges(self) -> np.ndarray | None:
+        """Left and right drive edges per node, in world metres (N, 2, 2).
+
+        The reference path is not a centreline. Use the same signed offsets
+        as the racing-line generator, without substituting obstacle limits.
+        """
+        limits = self.drive_limits_m
+        if (
+            limits is None
+            or limits.shape != (self.num_nodes, 2)
+            or not np.isfinite(self.heading_rad).all()
+            or not np.isfinite(limits).all()
+            or np.any(limits[:, 0] > 0)
+            or np.any(limits[:, 1] < 0)
+            or np.any(self.width_m <= 0)
+            or not np.allclose(limits[:, 1] - limits[:, 0], self.width_m, atol=0.01)
+        ):
+            return None
+        right = np.column_stack((np.sin(self.heading_rad), -np.cos(self.heading_rad)))
+        return self.xy[:, None, :] + limits[:, :, None] * right[:, None, :]
 
     def lookup(self, pos_x, pos_y) -> dict[str, np.ndarray]:
         """Track values at an array-like of (x, y) samples.
@@ -303,6 +327,11 @@ def load_track_geometry(track: str, *, path: Path | str | None = None) -> TrackG
         closed=closed,
         lap_length_m=lap_length,
         pth_node=pth_node,
+        drive_limits_m=(
+            np.column_stack((numbers("drive_left_m"), numbers("drive_right_m")))
+            if {"drive_left_m", "drive_right_m"}.issubset(df.columns)
+            else None
+        ),
     )
 
 

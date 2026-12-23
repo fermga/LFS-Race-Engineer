@@ -193,12 +193,12 @@ def test_knw_made_for_another_path_is_refused():
 
 
 # ---------------------------------------------------------------------------
-# Real install (skipped without LFS)
+# Optional track paths and driver lines
 # ---------------------------------------------------------------------------
 
 
 _HAS_INSTALL = DEFAULT_KNW_DIR.exists() and DEFAULT_SMX_DIR.exists()
-install = pytest.mark.skipif(not _HAS_INSTALL, reason="LFS install not available")
+install = pytest.mark.skipif(not _HAS_INSTALL, reason="Optional KNW or PTH data folder unavailable")
 
 
 def _inside_share(prof: TrackProfile, offset_right: np.ndarray) -> float:

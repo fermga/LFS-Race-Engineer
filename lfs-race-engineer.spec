@@ -120,7 +120,8 @@ a = Analysis(
         # Build tooling present in the environment, never used at runtime.
         "setuptools",
         "pkg_resources",
-        "distutils",
+        # On Python 3.12+ PyInstaller registers distutils as an alias of
+        # setuptools._distutils. Excluding the alias too breaks that hook.
         # (numpy.f2py must stay: scipy's array-API layer enumerates the
         # numpy namespace, which imports numpy.f2py and numpy.testing.)
         # Optional pyqtgraph parts and their dependencies.

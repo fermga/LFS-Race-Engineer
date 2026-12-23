@@ -6,27 +6,29 @@ driver is doing. The application serves that as a web page
 (:mod:`lfs_telemetry.app.observer_server`) that a phone, a tablet or
 another computer opens. This tab shows access, the address and a concise summary of fresh data.
 
-Nothing is served until the user asks for it, and to this computer alone
-unless the second box is ticked. Both choices are remembered. While the
-page is served the tab feeds it from the live snapshot of the capture
-(:func:`.live_data_source.shared_live_source`), whatever tab is on
-screen.
+The Observer uses Studio's shared live snapshot when available. Spectator
+mode can also read public timing directly over InSim. The browser never
+receives the camera car's private data in that mode.
 """
 
 from __future__ import annotations
 
 import logging
+import sys
+import time
 from html import escape
+from importlib.util import find_spec
 from typing import Any
 
-from PySide6.QtCore import Qt, QTimer, QUrl
-from PySide6.QtGui import QDesktopServices, QGuiApplication
+from PySide6.QtCore import Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QDesktopServices, QGuiApplication, QResizeEvent
 from PySide6.QtWidgets import (
     QCheckBox,
     QFrame,
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QRadioButton,
     QScrollArea,
     QVBoxLayout,
     QWidget,
@@ -35,8 +37,20 @@ from PySide6.QtWidgets import (
 from ...app.observer_server import DEFAULT_PORT, ObserverServer, lan_addresses
 from ...lfs_paths import settings as app_settings
 from ...lfs_paths import settings_bool
-from ...telemetry.observer_feed import GapWatch, PlaceWatch, observer_state, track_outline
+from ...telemetry.observer_battles import BattleWatch
+from ...telemetry.observer_events import EventWatch
+from ...telemetry.observer_feed import (
+    GapWatch,
+    PlaceWatch,
+    TyreWatch,
+    observer_state,
+    track_outline,
+)
+from ...telemetry.observer_timing import TimingWatch
+from ...telemetry.radar import RadarModel
+from ..camera_director import CameraDirector, visible_driver
 from ..i18n import current_language, tr
+from ..observer_spectator import SpectatorFeed
 from ..signals import SignalBus
 from ..theme import (
     GRID_COLOR,
@@ -45,15 +59,71 @@ from ..theme import (
     LED_WAITING_COLOR,
     PANEL_COLOR,
     STATUS_ERROR_COLOR,
+    TILE_COLOR,
 )
+from ._driver_name import rich_name
 from ._format import format_clock_ms, format_lap_number, format_position, format_signed_delta_s
 from ._tiles import TileRow
+from .camera_panel import CameraPanel, StudioCamera
 from .live_data_source import shared_live_source
+from .remote_invitation import RemoteInvitation
+from .replay_launcher import SpectatorLauncher
 
 LOG = logging.getLogger(__name__)
 
 KEY_SERVE = "observer/serve"
 KEY_LAN = "observer/lan"
+
+
+def _is_local_driver(snap: dict[str, Any]) -> bool:
+    """The camera alone cannot prove that the local user is racing."""
+    if snap.get("view_local_driver") is not True:
+        return False
+    if snap.get("insim_connected") is not True or snap.get("capture_ended"):
+        return False
+    rows = snap.get("standings")
+    if not isinstance(rows, list):
+        return False
+    ids = [row.get("plid") for row in rows if isinstance(row, dict) and row.get("view")]
+    return len(ids) == 1 and type(ids[0]) is int and ids[0] > 0
+
+
+def _radar_driver(snap: dict[str, Any], plid: int) -> dict[str, Any] | None:
+    """Only join the two views when the same local car is unambiguous in both."""
+    if not 1 <= plid <= 255 or not _is_local_driver(snap) or snap.get("spectator_replay"):
+        return None
+    driver = None
+    for field in ("standings", "cars"):
+        rows = snap.get(field)
+        if not isinstance(rows, list):
+            return None
+        viewed = None
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            owner = row.get("plid") == plid
+            if not owner and not row.get("view"):
+                continue
+            if (
+                viewed is not None
+                or not owner
+                or type(row["plid"]) is not int
+                or row.get("view") is not True
+            ):
+                return None
+            viewed = row
+        if viewed is None:
+            return None
+        if field == "standings":
+            if viewed.get("is_ai") or viewed.get("retired"):
+                return None
+            driver = viewed
+        else:
+            for key in ("x", "y", "d"):
+                coordinate = viewed.get(key)
+                if coordinate != 0 or isinstance(coordinate, bool):
+                    return None
+    return driver
 
 
 def page_strings() -> dict[str, str]:
@@ -62,7 +132,230 @@ def page_strings() -> dict[str, str]:
         "lang": current_language(),
         "title": tr("Live timing · LFS Race Engineer"),
         "h_board": tr("Classification"),
+        "bc_tab": tr("Broadcast"),
+        "bc_remote_intro": tr(
+            "Watch Live for Speed live. Connecting video shares your public IP address with the host. Timing works without video."
+        ),
+        "bc_remote_watch": tr("Watch live"),
+        "bc_remote_error": tr(
+            "Could not connect directly to the host. Check both networks or try again. Timing continues."
+        ),
+        "bc_remote_ended": tr("This device is disconnected. Ask the host to invite you again."),
+        "bc_remote_unsupported": tr("Video requires a browser with WebRTC. Timing continues."),
+        "bc_remote_audio_off": tr("The host is not sharing audio."),
+        "remote_leave": tr("Disconnect"),
+        "remote_leave_confirm": tr(
+            "Disconnect from Observer? You’ll need the host’s approval to join again."
+        ),
+        "remote_waiting": tr("Waiting for the driver"),
+        "remote_retry": tr("Connection lost. Retrying…"),
+        "remote_leave_failed": tr("Could not disconnect. Try again."),
+        "remote_left": tr("You’ve disconnected from Observer."),
+        "bc_layers": tr("Layers"),
+        "bc_fixed": tr("Fixed panels"),
+        "bc_auto": tr("When it happens"),
+        "bc_int": tr("INT"),
+        "bc_fastest": tr("Fastest lap"),
+        "pole": tr("Pole"),
+        "lap_gaining": tr("Ahead of personal best at the last split"),
+        "lap_losing": tr("Behind personal best at the last split"),
+        "bc_pits": tr("Pit lane"),
+        "bc_battle": tr("Battle for P{pos}"),
+        "bc_mini": tr("Video on other tabs"),
+        "bc_enlarge": tr("Enlarge"),
+        "bc_collapse": tr("Back"),
+        "bc_fullscreen": tr("Full screen"),
+        "bc_exit_fullscreen": tr("Exit full screen"),
+        "bc_style": tr("Style"),
+        "bc_tint": tr("Video tint"),
+        "bc_monitor": tr("Period monitor"),
+        "bc_modern": tr("Modern"),
+        "bc_vintage": tr("Vintage"),
+        "bc_nineties": tr("1990s"),
+        "bc_session": tr("Session"),
+        "bc_highlights": tr("Key events"),
+        "bc_driver_view": tr("Driver view"),
+        "bc_driver_intro": tr(
+            "Select cockpit view in LFS and choose the game window. Watch live at up to 1080p and 30 fps. Stop video at any time without interrupting telemetry."
+        ),
+        "bc_join_hint": tr(
+            "On the LFS PC, open Studio → Observer → Share LFS video. Enter the six-digit code here."
+        ),
+        "bc_code_help": tr("One device per code. You have five minutes to connect."),
+        "bc_code_wrong": tr(
+            "Check the code in Studio. If it has expired, share again for a new one."
+        ),
+        "bc_code_busy": tr(
+            "Already paired. Stop video in Studio and share again to switch devices."
+        ),
+        "bc_code_wait": tr("Too many attempts. Wait 30 seconds and check the code in Studio."),
+        "bc_connect": tr("Connect"),
+        "bc_connected": tr("Connected"),
+        "bc_connecting": tr("Connecting…"),
+        "bc_share": tr("Share video"),
+        "bc_share_audio": tr("Share video and audio"),
+        "bc_unshare": tr("Stop sharing"),
+        "bc_pair_hint": tr(
+            "Enter this code on one trusted device to watch live with any audio you included."
+        ),
+        "bc_pair_error": tr("Video link unavailable. Check the local network and use a new code."),
+        "bc_intro": tr(
+            "Choose the Live for Speed window. Video stays on this PC until you share it. Live sessions keep up to three minutes in memory."
+        ),
+        "bc_start": tr("Show LFS window"),
+        "bc_audio": tr("LFS audio"),
+        "bc_no_audio": tr("No audio"),
+        "bc_audio_interrupted": tr("Audio interrupted"),
+        "bc_audio_retry": tr("Waiting for audio to resume. Your mute setting will be kept."),
+        "bc_audio_off": tr(
+            "This video has no audio track. On the LFS PC, restart the video with LFS audio and allow window audio in the browser."
+        ),
+        "bc_pair_ended": tr("Video sharing ended. Use a new code to reconnect."),
+        "bc_muted": tr("Unmute"),
+        "bc_audible": tr("Mute"),
+        "bc_audio_hint": tr(
+            "Share only application audio. If you hear an echo, mute the video. The driver will still hear LFS."
+        ),
+        "bc_silent": tr("No application audio available. The video will play without sound."),
+        "bc_mute": tr("Mute video"),
+        "bc_unmute": tr("Unmute video"),
+        "bc_stop": tr("Stop video"),
+        "bc_back": tr("Back 10 seconds"),
+        "bc_forward": tr("Forward 10 seconds"),
+        "bc_resume": tr("Resume playback"),
+        "bc_pause": tr("Pause playback"),
+        "bc_timeline": tr("Playback position"),
+        "bc_delay": tr("Delayed"),
+        "bc_delay_hint": tr("Playing earlier footage. Return to live to control the LFS camera."),
+        "bc_live": tr("Live"),
+        "bc_return": tr("Return to live"),
+        "bc_jump": tr("Replay the lead-up to this event for {driver}"),
+        "bc_permission": tr(
+            "To navigate the replay, enable camera control in Studio and open local controls."
+        ),
+        "bc_unsupported": tr(
+            "Window sharing is unavailable. Try Chrome or Edge on the PC running LFS."
+        ),
+        "bc_cancelled": tr("No window was shared."),
+        "bc_window": tr("Choose the LFS window instead of a screen or browser tab."),
+        "bc_failed": tr("Video unavailable. Keep LFS open in windowed mode and try again."),
+        "bc_ended": tr("Window sharing ended."),
+        "bc_unbuffered": tr(
+            "Live video only. This browser could not buffer the last three minutes."
+        ),
+        "bc_expired": tr("That moment has left the buffer. Back to live."),
+        "driver_hint": tr("Click to locate · Right-click for options"),
+        "mark_side": tr("Mark as {side}"),
+        "clear_side": tr("Clear {side}"),
+        "driver_stops": tr("Pit stops"),
+        "driver_delta": tr("Δ vs best"),
+        "driver_split_delta": tr("Δ S{n} vs best"),
+        "battles": tr("On-track battles"),
+        "battle_info": tr(
+            "Gap to the car ahead. Δ is the change between the last two shared timing points. Negative means closing."
+        ),
+        "improving": tr("Improving laps"),
+        "split_info": tr(
+            "Cumulative time at the latest split compared with the same point on the reference lap."
+        ),
+        "vs_pole": tr("vs pole"),
+        "vs_best": tr("vs PB"),
+        "log": tr("Actions"),
+        "log_key": tr("Highlights only"),
+        "log_no_key": tr("No highlights in recent events"),
+        "log_empty": tr("No events recorded yet"),
+        "log_failed": tr("Actions unavailable"),
+        "log_fastest": tr("sets the fastest race lap in {time}"),
+        "log_pole": tr("takes provisional pole with {time}"),
+        "log_practice": tr("sets the fastest practice time with {time}"),
+        "log_best": tr("improves their personal best to {time}"),
+        "log_lap": tr("completes a lap in {time}"),
+        "log_split": tr("completes S{sector} in {time} s"),
+        "log_leader": tr("takes the race lead"),
+        "log_pit": tr("enters the pit lane"),
+        "log_pit_exit": tr("leaves the pit lane"),
+        "log_stop": tr("records pit stop {number}"),
+        "log_penalty": tr("receives a penalty ({penalty})"),
+        "log_penalty_clear": tr("no longer has a listed penalty ({penalty})"),
+        "log_contact": tr("makes contact with another car"),
+        "log_object": tr("hits an object"),
+        "log_wall": tr("makes contact with the wall"),
+        "log_closing": tr("relative speed {speed} km/h"),
+        "log_repairing": tr("starts repairs in the pits"),
+        "log_repaired": tr("finishes a pit stop with repairs"),
+        "log_retired": tr("retires from the session"),
+        "log_off_path": tr("goes off course"),
+        "log_blue": tr("receives a blue flag"),
+        "log_blue_clear": tr("is no longer shown a blue flag"),
+        "log_yellow": tr("is marked by a yellow flag"),
+        "log_yellow_clear": tr("is no longer marked by a yellow flag"),
+        "log_finish": tr("takes the chequered flag"),
+        "log_finish_pos": tr("takes the chequered flag in P{pos}"),
+        "activate_card": tr("Highlight driver {side} on the map and in the standings"),
+        "grid": tr("Grid P{pos}"),
+        "compare_obs": tr("Compare {side} with the observed driver"),
+        "head_to_head": tr("Head to head"),
+        "overview": tr("Overview"),
+        "cards": tr("Drivers"),
+        "engineer": tr("Engineer"),
+        "card_tip": tr("Choose a driver for details or two to compare."),
+        "card_help": tr("Use the lists or right-click a driver to choose A and B."),
+        "map_view": tr("Map"),
+        "observer": tr("Observer"),
+        "trace": tr("Gap to P{pos}"),
+        "finish": tr("Finish"),
+        "common_point": tr("Gap at {point}"),
+        "penalty_dt": tr("Drive-through penalty"),
+        "penalty_sg": tr("Stop-go penalty"),
+        "penalty_time": tr("Time penalty {time}"),
         "h_map": tr("Track"),
+        "map_photo": tr("Show the Studio circuit image"),
+        "map_photo_hide": tr("Hide the Studio circuit image"),
+        "map_photo_retry": tr("Circuit image unavailable. Click to retry."),
+        "map_follow": tr("Follow on map"),
+        "map_following": tr("Followed on map"),
+        "cam_title": tr("LFS camera"),
+        "cam_auto": tr("Auto"),
+        "cam_driver": tr("Choose a driver"),
+        "cam_ahead": tr("Driver ahead"),
+        "cam_behind": tr("Driver behind"),
+        "cam_on_air": tr("On camera"),
+        "cam_tv": tr("TV"),
+        "cam_cockpit": tr("Cockpit"),
+        "cam_chase": tr("Chase"),
+        "cam_aerial": tr("Aerial"),
+        "cam_hud": tr("LFS panel"),
+        "cam_hud_tyres": tr("Tyres (F9)"),
+        "cam_hud_damage": tr("Damage (F10)"),
+        "cam_hud_cycle": tr("Cycle"),
+        "cam_hud_off": tr("Off"),
+        "cam_watch": tr("Watch"),
+        "cam_empty": tr("No active alerts"),
+        "cam_unavailable": tr("Camera control unavailable"),
+        "cam_changed": tr("The camera or alert has changed. Choose again."),
+        "cam_hint": tr(
+            "These controls change the view in LFS. The map and drivers A and B stay independent."
+        ),
+        "event_contact": tr("Car contact"),
+        "event_object": tr("Object hit"),
+        "event_wall": tr("Wall contact"),
+        "impact_light": tr("Light"),
+        "impact_medium": tr("Moderate"),
+        "impact_strong": tr("Strong"),
+        "impact_speed": tr("Closing speed {speed} km/h"),
+        "event_off_path": tr("Off course"),
+        "event_retired": tr("Retired"),
+        "event_repairing": tr("Repair in progress"),
+        "event_repaired": tr("Repair stop finished"),
+        "zone_front": tr("front"),
+        "zone_rear": tr("rear"),
+        "zone_fl": tr("front left"),
+        "zone_fr": tr("front right"),
+        "zone_rl": tr("rear left"),
+        "zone_rr": tr("rear right"),
+        "zone_body_minor": tr("minor bodywork"),
+        "zone_body_major": tr("major bodywork"),
+        "map_full": tr("Full map"),
         "h_me": tr("Observed driver"),
         "h_pos": tr("Pos"),
         "h_driver": tr("Driver"),
@@ -82,10 +375,14 @@ def page_strings() -> dict[str, str]:
         "mode_practice": tr("Practice"),
         "lap_of": tr("Lap {lap} of {total}"),
         "fastest": tr("Fastest lap {time} · {who}"),
+        "pole_time": tr("Pole {time} · {who}"),
+        "practice_best": tr("Session best {time} · {who}"),
         "flag_green": tr("TRACK CLEAR"),
         "flag_yellow": tr("YELLOW FLAG"),
         "flag_finish": tr("CHEQUERED FLAG"),
         "live": tr("live"),
+        "replay": tr("Replay"),
+        "paused": tr("Paused"),
         "waiting": tr("Waiting for the session…"),
         "map_pending": tr("Waiting for track or car positions…"),
         "no_signal": tr("No signal from the application"),
@@ -99,17 +396,31 @@ def page_strings() -> dict[str, str]:
         "me_trend": tr("Δ s / lap"),
         "me_gear": tr("Gear"),
         "me_speed": tr("Speed"),
+        "me_inputs": tr("Driver inputs"),
+        "me_radar": tr("Radar"),
+        "me_throttle": tr("Throttle"),
+        "me_brake": tr("Brake"),
+        "me_clutch": tr("Clutch"),
+        "me_steer": tr("Steering"),
+        "me_steer_hint": tr(
+            "Steering demand at the road wheels, in degrees. Arrows show the turn direction."
+        ),
         "me_speed_delta": tr("{change} vs ref."),
         "me_previous_best": tr("Previous best"),
         "me_best_laps": tr("Best laps"),
         "me_lap_gap": tr("Gap to own best (s)"),
-        "me_last_sectors": tr("Last lap (s)"),
+        "me_sector_times": tr("Sectors (s)"),
         "me_performance": tr("Performance"),
         "me_pace": tr("3-lap avg."),
-        "me_tyres": tr("Tyres"),
+        "me_car": tr("Car"),
+        "warn_engine": tr("Engine damage"),
+        "warn_engine_severe": tr("Severe engine damage"),
+        "warn_oil_warn": tr("Oil pressure warning"),
+        "warn_battery": tr("Battery warning"),
+        "warn_fuel_warn": tr("Low fuel"),
+        "me_tyre_units": tr("Air °C · Δ at line"),
         "me_air": tr("Air now °C"),
         "me_heat": tr("Δ at line °C"),
-        "me_events": tr("Last lap"),
         "me_lock": tr("Lock-ups"),
         "me_spin": tr("Wheelspin"),
         "me_slide": tr("Lateral slide"),
@@ -119,13 +430,17 @@ def page_strings() -> dict[str, str]:
         "me_range": tr("Range"),
         "me_delta": tr("This lap"),
         "me_delta_sub": tr("against the best"),
-        "me_sectors": tr("Sectors of the last lap"),
+        "me_sectors": tr("Current lap in bright text, previous lap dimmed"),
         "me_fuel": tr("Fuel"),
         "me_pit": tr("IN THE PITS"),
         "me_blue": tr("BLUE FLAG"),
         "me_yellow": tr("STOPPED OR SLOW"),
         "me_finished": tr("FINISHED"),
+        "lg_first": tr("First place"),
+        "lg_second": tr("Second place"),
+        "lg_third": tr("Third place"),
         "lg_other": tr("Other cars"),
+        "lg_lapped": tr("Lapped by leader"),
         "lg_ai_ahead": tr("AI ahead"),
         "lg_ai_behind": tr("AI behind"),
         "lg_lap_ahead": tr("Has lapped you"),
@@ -159,14 +474,50 @@ def _time_note(lap: int | None, reference: int | None, *, personal: bool) -> str
     return text.format(gap=format_signed_delta_s((lap - reference) / 1000))
 
 
+def _show_indicator(label: QLabel, colour: str, text: str) -> None:
+    """Keep availability distinct from the telemetry status even without symbol fonts."""
+    if label.text() != text:
+        label.setText(text)
+        label.setStyleSheet(
+            f"background: {TILE_COLOR}; color: #dce8f4; border-left: 3px solid {colour};"
+            "padding: 4px 9px; font-weight: 600; border-radius: 2px;"
+        )
+
+
 class ObserverTab(QWidget):
     """Whether the page for whoever watches is served, and its address."""
+
+    camera_closed = Signal(bool)
 
     def __init__(self, runner: Any, signals: SignalBus, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._signals = signals
+        self._runner = runner
         self._source = shared_live_source(runner)
         self._server = ObserverServer()
+        self._direct: SpectatorFeed | None = None
+        # Serving the page must leave the current LFS shot untouched.
+        self._camera = CameraDirector(initial_tv=False)
+        self._directing = False
+        self._host_ready = False
+        self._control_key = ""
+        self._operator_cut = False
+        self._operator_hud = False
+        self._replay_epoch: int | None = None
+        self._seeking = False
+        self._panel: CameraPanel | None = None
+        self._hidden_panel: CameraPanel | None = None
+        self._target: tuple[str, int] | None = None
+        self._connected = False
+        self._owner: tuple[object, ...] | None = None
+        self._radar_config = (30.0, 2.0, 5.0, 12.0)
+        self._radar: tuple[tuple[object, ...], RadarModel] | None = None
+        self._direct_last = 0.0
+        self._poll = QTimer(self)
+        self._poll.setInterval(100)
+        self._poll.setTimerType(Qt.TimerType.PreciseTimer)
+        self._poll.timeout.connect(self._read_spectator)
+        self._events = EventWatch()
         self._reset_watches()
         self._track: str | None = None
         self._last_state: dict[str, Any] | None = None
@@ -179,23 +530,27 @@ class ObserverTab(QWidget):
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
         outer.addWidget(scroll)
         panel = QWidget()
+        # Match the maximum span of the four timing tiles on wide screens.
+        panel.setMaximumWidth(1084)
+        scroll.viewport().setBackgroundRole(panel.backgroundRole())
         scroll.setWidget(panel)
-        layout = QVBoxLayout(panel)
-        layout.setContentsMargins(16, 16, 16, 16)
-        layout.setSpacing(12)
+        layout = self._body = QVBoxLayout(panel)
+        layout.setSpacing(14)
 
         def card() -> QVBoxLayout:
             section = QFrame()
             section.setObjectName("observerCard")
             section.setStyleSheet(
-                f"QFrame#observerCard {{background: {PANEL_COLOR}; border: 1px solid {GRID_COLOR}; border-radius: 6px;}}"
+                f"QFrame#observerCard {{background: {PANEL_COLOR}; border: 1px solid {GRID_COLOR};"
+                "border-radius: 6px;}"
             )
             layout.addWidget(section)
             stack = QVBoxLayout(section)
-            stack.setContentsMargins(16, 12, 16, 14)
-            stack.setSpacing(10)
+            stack.setContentsMargins(16, 14, 16, 16)
+            stack.setSpacing(12)
             return stack
 
         def heading(stack: QVBoxLayout, title: str) -> QLabel:
@@ -205,6 +560,7 @@ class ObserverTab(QWidget):
             line.addWidget(label)
             line.addStretch()
             indicator = QLabel()
+            indicator.setTextFormat(Qt.TextFormat.PlainText)
             indicator.setWordWrap(True)
             indicator.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             line.addWidget(indicator)
@@ -218,65 +574,205 @@ class ObserverTab(QWidget):
             label.setStyleSheet("color: #acbbcc;")
             return label
 
+        header = QHBoxLayout()
+        intro = QVBoxLayout()
+        intro.setSpacing(4)
         title = QLabel(tr("Observer"))
         title.setStyleSheet("font-size: 20px; font-weight: 600; color: #eff5fb;")
-        layout.addWidget(title)
-        layout.addWidget(
+        intro.addWidget(title)
+        intro.addWidget(
             caption(
-                tr(
-                    "Follow the standings, map, flags and lap times in a browser. This page only displays data and sends nothing to LFS."
-                )
+                tr("Live timing, driver comparisons and track map in a read-only browser page.")
             )
         )
+        header.addLayout(intro, 1)
+        self._open = QPushButton(tr("Open in browser"))
+        self._open.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._open.setStyleSheet("""
+            QPushButton { font-weight: 600; padding: 8px 16px; border-radius: 5px; }
+            QPushButton:enabled { color: #e5f4ff; background: #193956; border: 1px solid #58baff; }
+            QPushButton:hover, QPushButton:focus { background: #234f72; border-color: #b6e4ff; }
+            QPushButton:disabled {color: #929eaa;}
+        """)
+        self._open.clicked.connect(self._open_page)
+        header.addWidget(self._open)
+        layout.addLayout(header)
+
         options = card()
         self._status = heading(options, tr("Browser access"))
-        self._status.setTextFormat(Qt.TextFormat.RichText)
+        self._access = QHBoxLayout()
+        self._access.setSpacing(16)
+        options.addLayout(self._access)
+        controls = QVBoxLayout()
+        controls.setSpacing(9)
+        self._access.addLayout(controls, 1)
         self._serve = QCheckBox(tr("Enable observer page"))
         self._serve.setChecked(settings_bool(app_settings().value(KEY_SERVE, False), False))
-        options.addWidget(self._serve)
         self._lan = QCheckBox(tr("Allow access from my local network"))
         self._lan.setChecked(settings_bool(app_settings().value(KEY_LAN, False), False))
-        options.addWidget(self._lan)
-        options.addWidget(
-            caption(
-                tr(
-                    "Local network access lets any device on the same network open the page. Windows may ask for permission."
+        self._spectator = QRadioButton(tr("Spectator"))
+        self._engineer = QRadioButton(tr("Race engineer"))
+        self._spectator.setChecked(True)
+        self._engineer.setEnabled(False)
+        for box in (self._serve, self._spectator, self._engineer, self._lan):
+            box.setCursor(Qt.CursorShape.PointingHandCursor)
+            box.setStyleSheet("""
+                QCheckBox, QRadioButton {spacing: 8px; font-weight: 600; padding: 2px 0;}
+                QCheckBox:checked, QRadioButton:checked {color: #ccecff;}
+                QCheckBox:disabled, QRadioButton:disabled {color: #909aa7;}
+                QCheckBox::indicator, QRadioButton::indicator {width: 16px; height: 16px;}
+                QCheckBox::indicator:unchecked {border: 1px solid #6b7b8d; border-radius: 4px; background: #161e26;}
+                QCheckBox::indicator:unchecked:hover {border-color: #68c4ff;}
+                QRadioButton::indicator {border-radius: 8px; border: 1px solid #6b7b8d; background: #161e26;}
+                QRadioButton::indicator:checked {border: 3px solid #293849; background: #82d8ff; width: 12px; height: 12px;}
+            """)
+            controls.addWidget(box)
+            if box is self._spectator:
+                hint = caption(
+                    tr(
+                        "Public timing and A/B comparisons. Works while driving or spectating in LFS, without starting a capture."
+                    )
                 )
+            elif box is self._engineer:
+                hint = caption(
+                    tr(
+                        "Start capture to share your own telemetry. You can invite your engineer before you drive. Driver video is optional."
+                    )
+                )
+            else:
+                continue
+            hint.setContentsMargins(26, 0, 0, 0)
+            controls.addWidget(hint)
+            if box is self._spectator:
+                self._launcher = SpectatorLauncher(lambda: self._runner.running)
+                self._launcher.setVisible(sys.platform == "win32")
+                if sys.platform == "win32":
+                    self._spectator.toggled.connect(self._launcher.setVisible)
+                controls.addWidget(self._launcher)
+        warning = caption(
+            tr(
+                "If enabled, anyone on your network can view the page without a password. Windows may ask for permission."
             )
         )
+        warning.setContentsMargins(26, 0, 0, 0)
+        controls.addWidget(warning)
+        controls.addStretch()
+
+        self._destination = QFrame()
+        self._destination.setObjectName("observerAddress")
+        self._destination.setStyleSheet(
+            f"QFrame#observerAddress {{background: {TILE_COLOR}; border-radius: 5px;}}"
+        )
+        self._access.addWidget(self._destination, 1)
+        links = QVBoxLayout(self._destination)
+        links.setContentsMargins(12, 9, 12, 10)
+        links.setSpacing(6)
+        actions = QHBoxLayout()
+        self._scope = QLabel()
+        self._scope.setStyleSheet("color: #b9d1e5; font-weight: 600;")
+        actions.addWidget(self._scope, 1)
+        self._copy = QPushButton(tr("Copy addresses"))
+        self._copy.setMinimumWidth(self._copy.sizeHint().width())
+        self._copy.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._copy.setStyleSheet("""
+            QPushButton {color: #bce3ff; border: 1px solid #45627a;}
+            QPushButton:hover, QPushButton:focus {background: #254760; border-color: #75c4f4;}
+        """)
+        self._copy.clicked.connect(self._copy_address)
+        actions.addWidget(self._copy)
+        links.addLayout(actions)
+        self._copy_timer = QTimer(self)
+        self._copy_timer.setSingleShot(True)
+        self._copy_timer.timeout.connect(self._reset_copy)
+        QWidget.setTabOrder(self._serve, self._open)
         self._address = QLabel()
         self._address.setTextFormat(Qt.TextFormat.RichText)
         self._address.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
         self._address.setOpenExternalLinks(True)
         self._address.setStyleSheet("font-size: 15px; font-weight: 600;")
-        options.addWidget(self._address)
+        links.addWidget(self._address)
         self._note = caption("")
-        options.addWidget(self._note)
-        actions = QHBoxLayout()
-        self._open = QPushButton(tr("Open in browser"))
-        self._open.setStyleSheet("""
-            QPushButton:enabled { color: #e5f4ff; background: #193956; border: 1px solid #58baff; }
-            QPushButton:hover { background: #234f72; }
-            QPushButton:disabled {color: #929eaa;}
+        links.addWidget(self._note)
+        self._host_camera = StudioCamera()
+        self._host_camera.command.connect(self._host_command)
+        links.addWidget(self._host_camera)
+        # A local user gesture is required for every native video grant.
+        # Keep the optional codecs out of the telemetry process until then.
+        self._video = QPushButton(tr("Share LFS video"))
+        self._video.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._video.setStyleSheet("""
+            QPushButton { color:#bce3ff; border:1px solid #487da5; border-radius:5px;
+                background:#19364c; font-weight:600; padding:5px 8px; }
+            QPushButton:hover { border-color:#82ceff; }
+            QPushButton[active="true"] { color:#ffc9c9; border-color:#9b535e; background:#44252d; }
         """)
-        self._open.clicked.connect(self._open_page)
-        actions.addWidget(self._open)
-        self._copy = QPushButton(tr("Copy address"))
-        self._copy.setStyleSheet("QPushButton:disabled {color: #929eaa;}")
-        self._copy.clicked.connect(self._copy_address)
-        actions.addWidget(self._copy)
-        self._copied = caption(tr("Copied to clipboard."))
-        self._copied.hide()
-        actions.addWidget(self._copied)
-        self._copy_timer = QTimer(self)
-        self._copy_timer.setSingleShot(True)
-        self._copy_timer.timeout.connect(self._copied.hide)
-        actions.addStretch()
-        options.addLayout(actions)
+        self._video.clicked.connect(self._toggle_video)
+        self._video_audio = QCheckBox(tr("LFS audio"))
+        self._video_code = QLabel()
+        self._video_code.setTextFormat(Qt.TextFormat.PlainText)
+        self._video_code.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self._video_code.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._video_code.setStyleSheet(
+            "background:#112e40; color:#afe5ff; border-radius:5px; padding:5px; "
+            "font-size:19px; font-weight:600;"
+        )
+        self._video_code.hide()
+        self._video_hint = caption("")
+        self._video_timer = QTimer(self)
+        self._video_timer.setInterval(500)
+        self._video_timer.timeout.connect(self._refresh_video)
+        self._game_video = sys.platform == "win32" and all(
+            find_spec(name) is not None for name in ("windows_capture", "aiortc", "av", "cv2")
+        )
+        video_controls = QHBoxLayout()
+        video_controls.addWidget(self._video)
+        video_controls.addWidget(self._video_audio)
+        links.addLayout(video_controls)
+        links.addWidget(self._video_code)
+        links.addWidget(self._video_hint)
+        for widget in (self._video, self._video_hint, self._video_audio):
+            widget.setVisible(self._game_video)
+        self._control = QCheckBox(tr("Allow camera control"))
+        self._control.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._control.setEnabled(False)
+        self._control.setStyleSheet("font-weight: 600; padding: 3px 0;")
+        links.addWidget(self._control)
+        self._control_hint = caption("")
+        links.addWidget(self._control_hint)
+        self._control_links = QHBoxLayout()
+        self._control_open = QPushButton(tr("Open local controls"))
+        self._control_open.clicked.connect(self._open_control)
+        self._control_copy = QPushButton(tr("Copy control link"))
+        self._control_copy.clicked.connect(self._copy_control)
+        for button in (self._control_open, self._control_copy):
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.hide()
+            self._control_links.addWidget(button)
+        links.addLayout(self._control_links)
+        self._hide_floating = QCheckBox(tr("Hide floating controls"))
+        self._hide_floating.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._hide_floating.setStyleSheet("color: #b9d1e5;")
+        self._hide_floating.setEnabled(False)
+        self._hide_floating.hide()
+        self._hide_floating.toggled.connect(self._set_panel_hidden)
+        links.addWidget(self._hide_floating)
+        self._control.toggled.connect(self._permission)
+
+        self._remote = RemoteInvitation(self._server, video_available=self._game_video)
+        layout.addWidget(self._remote)
+        self._remote.active_changed.connect(self._remote_active)
+        self._remote.camera_changed.connect(self._remote_camera_changed)
+        self._remote.step_changed.connect(
+            lambda: QTimer.singleShot(
+                0, self._remote, lambda: scroll.ensureWidgetVisible(self._remote, 8, 12)
+            )
+        )
+        self._engineer.toggled.connect(self._remote.sync)
 
         preview = card()
         self._signal = heading(preview, tr("Session"))
         self._message = caption("")
+        self._message.setTextFormat(Qt.TextFormat.RichText)
         preview.addWidget(self._message)
         self._summary = TileRow()
         self._position = self._summary.add_tile(
@@ -302,6 +798,8 @@ class ObserverTab(QWidget):
 
         self._serve.toggled.connect(self._on_choice)
         self._lan.toggled.connect(self._on_choice)
+        self._spectator.clicked.connect(self._choose_mode)
+        self._engineer.clicked.connect(self._choose_mode)
         self._source.snapshot_changed.connect(self._on_snapshot)
         self._source.stale_changed.connect(self._on_stale)
         self._apply()
@@ -329,17 +827,310 @@ class ObserverTab(QWidget):
     # ------------------------------------------------------------------
 
     def _on_choice(self, *_args) -> None:
+        self._control.setChecked(False)
         app_settings().setValue(KEY_SERVE, self._serve.isChecked())
         app_settings().setValue(KEY_LAN, self._lan.isChecked())
         self._apply()
 
+    def _choose_mode(self) -> None:
+        self._control.setChecked(False)
+        if not self._serve.isChecked():
+            self._serve.setChecked(True)
+            return
+        if self._spectator.isChecked():
+            self._revoke_engineer()
+        self._sync_spectator()
+        if self._source.snapshot:
+            self._on_snapshot(self._source.snapshot)
+        self._show_session()
+
+    def _revoke_engineer(self) -> None:
+        """Drop private readings before rendering the next public frame."""
+        if not self._remote.keeps_engineer:
+            self._spectator.setChecked(True)
+        if self._last_state and self._last_state.get("me"):
+            state = self._last_state
+            rows = [
+                {
+                    **row,
+                    "me": False,
+                    "arrow": "unknown",
+                    "pace_3_ms": None if row["me"] else row["pace_3_ms"],
+                }
+                for row in state["rows"]
+            ]
+            self._last_state = {**state, "me": None, "rows": rows}
+            self._server.set_state(self._last_state)
+        self._gaps = GapWatch()
+        self._tyres = TyreWatch()
+        self._radar = None
+
+    def _check_driver(self, snap: dict[str, Any]) -> None:
+        local = _is_local_driver(snap)
+        self._remote.set_grid(
+            self._runner.running
+            and snap.get("insim_connected") is True
+            and not snap.get("capture_ended")
+            and not local
+            and not snap.get("spectator_replay")
+        )
+        owner = None
+        if local:
+            plid = next(
+                row["plid"]
+                for row in snap["standings"]
+                if isinstance(row, dict) and row.get("view")
+            )
+            owner = (
+                snap.get("track"),
+                snap.get("session_mode"),
+                snap.get("session_generation"),
+                plid,
+            )
+        if owner != self._owner:
+            self._revoke_engineer()
+            self._owner = owner
+            self._engineer.setEnabled(owner is not None)
+
+    def _sync_direction(self) -> None:
+        """Default to Auto once per spectator broadcast, never for public timing alone."""
+        active = self._spectator.isChecked() and bool(
+            self._panel or self._remote.spectator_video or self._video.property("active")
+        )
+        if self._directing == active:
+            return
+        self._directing = active
+        self._camera.stop(self._direct)
+        self._operator_cut = False
+        self._camera = CameraDirector(initial_tv=bool(self._panel), initial_auto=active)
+        self._host_camera.update_state({})
+
+    def set_camera_overlay(self, enabled: bool) -> None:
+        """Use the public timing feed independently of the read-only browser page."""
+        if enabled and self._panel is None:
+            self._panel = CameraPanel()
+            self._panel.command.connect(self._panel_command)
+            self._panel.skins_requested.connect(self._request_skins)
+            self._panel.closed.connect(self._close_panel)
+            self._panel.update_state({})
+            self._source.add_viewer(self._panel)
+            self._panel.show()
+        elif not enabled and self._panel is not None:
+            panel, self._panel = self._panel, None
+            self._control.setChecked(False)
+            self._source.remove_viewer(panel)
+            panel.hide()
+            panel.deleteLater()
+        self._sync_spectator()
+
+    def _close_panel(self) -> None:
+        self.set_camera_overlay(False)
+        self.camera_closed.emit(False)
+
+    def _panel_command(self, cmd: dict[str, Any]) -> None:
+        if self._panel:
+            self._local_command(cmd)
+
+    def _host_command(self, cmd: dict[str, Any]) -> None:
+        if (
+            not self._host_camera.isHidden()
+            and self.is_serving()
+            and self._spectator.isChecked()
+            and self._connected
+            and not self._owner
+            and not self._runner.running
+            and not self._seeking
+        ):
+            self._local_command(cmd)
+
+    def _local_command(self, cmd: dict[str, Any]) -> None:
+        if self._runner.running or self._owner or not self._spectator.isChecked():
+            return
+        if self._direct and self._camera.command(self._direct, cmd, time.monotonic()):
+            if "hud" in cmd:
+                self._operator_hud = False
+            else:
+                self._operator_cut = False
+            if operator := self._remote.camera_operator:
+                operator.discard_camera_command()
+            if self._control_key:
+                self._server.discard_camera_command()
+                self._direct.cancel_replay()
+
+    def _set_panel_hidden(self, hidden: bool) -> None:
+        """Only restore the still-open panel hidden by this browser grant."""
+        if hidden:
+            if self._control_key and self._panel and self._panel.isVisible():
+                self._hidden_panel = self._panel
+                self._panel.hide()
+        else:
+            if self._panel and self._panel is self._hidden_panel:
+                self._panel.show()
+            self._hidden_panel = None
+
+    def _permission(self, granted: bool) -> None:
+        """Only this local checkbox can grant a non-persistent operator link."""
+        self._control_open.setVisible(granted)
+        self._control_copy.setVisible(granted and not self._remote.active)
+        self._hide_floating.setEnabled(granted and self._panel is not None)
+        self._hide_floating.setVisible(granted and self._panel is not None)
+        self._control_copy.setText(tr("Copy control link"))
+        if granted:
+            if not self._control.isEnabled() or not self._can_offer_controls():
+                self._control.setChecked(False)
+                return
+            self._control_key = self._server.enable_camera()
+        else:
+            self._control_key = ""
+            self._server.disable_camera()
+            self._hide_floating.setChecked(False)
+            if self._operator_hud and self._direct:
+                self._direct.clear_hud_choice()
+            self._operator_hud = False
+            if self._direct:
+                self._direct.cancel_replay()
+            if self._operator_cut:
+                self._camera.stop(self._direct)
+                self._operator_cut = False
+
+    def _can_offer_controls(self) -> bool:
+        # A browser on the LFS PC does not need the floating overlay. While
+        # sharing online, only offer a fresh loopback link to a verified host.
+        return bool(
+            self._direct
+            and self.is_serving()
+            and self._spectator.isChecked()
+            and not self._runner.running
+            and not self._owner
+            and not self._remote.camera_operator
+            and (not self._remote.active or (self._host_ready and not self._server.on_lan()))
+        )
+
+    def _sync_permission(self) -> None:
+        available = self._can_offer_controls()
+        if not available:
+            self._control.setChecked(False)
+        self._control.setVisible(not self._remote.active or available)
+        self._control_hint.setVisible(not self._remote.active or available)
+        self._control.setEnabled(available)
+        floating = self._control.isChecked() and self._panel is not None
+        self._hide_floating.setEnabled(floating)
+        self._hide_floating.setVisible(floating)
+        if not available:
+            hint = tr("Choose Spectator, enable the Observer page and stop capture.")
+        elif self._remote.active:
+            hint = tr(
+                "Open local controls to direct the camera on this PC. Guests need separate permission."
+            )
+        else:
+            hint = tr(
+                "Only share the control link with a trusted operator. Uncheck to revoke it. The regular page stays read-only."
+            )
+        self._control_hint.setText(hint)
+
+    def _control_url(self, *, local: bool = False) -> str:
+        if self._remote.active and not local:
+            return ""
+        if not self._control_key or not self._control.isChecked() or not self._shown_addresses:
+            return ""
+        port = self._server.port()
+        if port is None:
+            return ""
+        address = f"http://127.0.0.1:{port}/" if local else self._shown_addresses[0]
+        return address + "#camera=" + self._control_key
+
+    def _open_control(self) -> None:
+        # A browser can capture a local screen on loopback even when the
+        # sharing address on the LAN is not a secure context.
+        if url := self._control_url(local=True):
+            QDesktopServices.openUrl(QUrl(url))
+
+    def _copy_control(self) -> None:
+        if url := self._control_url():
+            QGuiApplication.clipboard().setText(url)
+            self._control_copy.setText(tr("Copied"))
+            self._copy_timer.start(1800)
+
+    def _request_skins(self, token: int) -> None:
+        if self._direct and self._panel:
+            if operator := self._remote.camera_operator:
+                operator.discard_camera_command()
+            if self._control_key:
+                self._server.discard_camera_command()
+                self._direct.cancel_replay()
+            self._direct.request_skins(token)
+
+    def set_insim_target(self, host: str, port: int) -> None:
+        """Only open a saved spectator connection once Studio is running."""
+        self._target = host, port
+        self._launcher.set_target(host, port)
+        self._sync_spectator()
+
+    def _stop_spectator(self) -> None:
+        self._host_ready = False
+        self._remote.allow_spectator_camera(False)
+        self._poll.stop()
+        self._control.setChecked(False)
+        self._replay_epoch = None
+        self._seeking = False
+        self._camera.stop(self._direct)
+        self._host_camera.update_state({})
+        if self._panel:
+            self._panel.update_state({})
+        if self._direct is not None:
+            self._direct.stop()
+            self._direct = None
+            self._connected = False
+        self._sync_permission()
+
+    def _sync_spectator(self) -> None:
+        """Prefer the running capture. Never start, stop or reconfigure it."""
+        self._sync_direction()
+        shared = self._source.snapshot
+        capturing = bool(
+            shared and shared.get("insim_connected") is True and not shared.get("capture_ended")
+        )
+        available = self._spectator.isChecked() and not capturing
+        if not available or self._target is None or (not self.is_serving() and not self._panel):
+            self._stop_spectator()
+            return
+        if self._direct and self._direct.target == self._target:
+            self._sync_permission()
+            return
+        switching = self._direct is not None
+        self._stop_spectator()
+        if switching:
+            # The replacement endpoint may never supply a first frame.
+            self._clear_spectator_state()
+            self._show_session()
+        self._direct = SpectatorFeed(*self._target)
+        self._direct_last = time.monotonic()
+        self._direct.start()
+        self._poll.start()
+        self._sync_permission()
+
+    def _read_spectator(self) -> None:
+        if not self._direct:
+            return
+        snap = self._direct.take()
+        if snap is not None:
+            self._direct_last = time.monotonic()
+            self._publish(snap)
+        elif self._connected and time.monotonic() - self._direct_last > 1.5:
+            self._publish({"insim_connected": False})
+
     def _reset_watches(self) -> None:
-        """Only compare positions and gaps within a continuous timing feed."""
+        """Only retain timing and wheel events within a continuous feed."""
         self._places = PlaceWatch()
         self._gaps = GapWatch()
+        self._tyres = TyreWatch()
+        self._battles = BattleWatch()
+        self._timing = TimingWatch()
+        self._radar = None
 
     def _apply(self) -> None:
-        """Start or stop serving as the two boxes say, and say what came of it."""
+        """Apply the access choices, then select the active timing source."""
+        self._remote.stop()
         problem = ""
         if self._serve.isChecked():
             try:
@@ -361,17 +1152,95 @@ class ObserverTab(QWidget):
                 self._source.remove_viewer(self)
         else:
             self._server.stop()
-            self._reset_watches()
+            self._host_camera.update_state({})
+            self._check_driver({})
+            # Closing the browser must not drop a battle the overlay is following.
+            if not (self._panel and self._direct):
+                self._connected = False
+                self._reset_watches()
+            self._events = EventWatch()
+            self._server.set_events([])
             self._source.remove_viewer(self)
             self._last_state = None
             self._track = None
             self._server.set_track(None)
             self._server.set_state(observer_state({}))
         self._lan.setEnabled(self._serve.isChecked())
+        self._remote.sync(self._engineer.isChecked())
+        self._sync_spectator()
         self._show_status(problem)
         self._show_session()
 
+    def _remote_camera_changed(self, enabled: bool) -> None:
+        if not enabled and self._operator_cut:
+            self._camera.stop(self._direct)
+            self._operator_cut = False
+        self._sync_permission()
+
+    def _remote_active(self, active: bool) -> None:
+        # Never carry a previous operator link across a change of sharing scope.
+        self._control.setChecked(False)
+        if self._remote.keeps_engineer:
+            self._engineer.setChecked(True)
+            self._sync_spectator()
+        elif not active and not self._owner and self._engineer.isChecked():
+            self._spectator.setChecked(True)
+        self._lan.setEnabled(self._serve.isChecked() and not active)
+        self._sync_direction()
+        self._sync_permission()
+        for widget in (self._video, self._video_audio, self._video_hint):
+            widget.setVisible(self._game_video and not active)
+
+    def _toggle_video(self) -> None:
+        if not self._game_video or not self._server.is_running() or self._remote.active:
+            return
+        if self._server.game_video_status()[0]:
+            self._server.stop_game_video()
+        elif not self._server.start_game_video(audio=self._video_audio.isChecked()):
+            self._video_hint.setText(
+                tr("Stop sharing in the browser before starting another video.")
+            )
+            return
+        self._refresh_video()
+
+    def _refresh_video(self) -> None:
+        if not self._game_video:
+            return
+        active, code = self._server.game_video_status()
+        if self._video.property("active") != active:
+            self._video.setText(tr("Stop video") if active else tr("Share LFS video"))
+            self._video.setProperty("active", active)
+            self._sync_direction()
+            self._video.style().unpolish(self._video)
+            self._video.style().polish(self._video)
+        badge = tr("Video code  {code}").format(code=code) if code else ""
+        if self._video_code.text() != badge:
+            self._video_code.setText(badge)
+            self._video_code.setVisible(bool(code))
+        self._video_audio.setEnabled(not active)
+        if active:
+            view = tr("Driver view") if self._engineer.isChecked() else tr("Broadcast")
+            hint = (
+                tr(
+                    "Open the address above on one device. In the {view} panel on Overview, enter the code and press Connect within five minutes."
+                ).format(view=view)
+                if code
+                else tr("One device paired. To switch devices, stop video and share again.")
+            )
+            if not self._video_timer.isActive():
+                self._video_timer.start()
+        else:
+            if self._video_timer.isActive():
+                self._video_audio.setChecked(False)
+            self._video_timer.stop()
+            hint = tr(
+                "Choose whether to include audio, then share LFS video to get a one-use code. Timing works without a code."
+            )
+        if self._video_hint.text() != hint:
+            self._video_hint.setText(hint)
+
     def _show_status(self, problem: str = "") -> None:
+        self._refresh_video()
         addresses = self.addresses()
         self._open.setEnabled(bool(addresses))
         if problem:
@@ -380,18 +1249,21 @@ class ObserverTab(QWidget):
             colour, text = LED_OK_COLOR, tr("Available")
         else:
             colour, text = LED_IDLE_COLOR, tr("Not served")
-        self._status.setText(f'<span style="color: {colour};">●</span>&nbsp;{escape(text)}')
+        _show_indicator(self._status, colour, text)
         # The address somebody else types is the one of the network, when there is one.
         shown = addresses[1:] or addresses
         self._shown_addresses = shown
+        self._destination.setVisible(bool(shown))
+        self._scope.setText(tr("Local network") if len(addresses) > 1 else tr("Page address"))
         self._address.setText(
-            "<br>".join(f'<a style="color: #82ceff;" href="{url}">{url}</a>' for url in shown)
+            "<br>".join(
+                f'<a style="color: #82ceff;" href="{escape(url)}">{escape(url)}</a>'
+                for url in shown
+            )
         )
-        self._address.setVisible(bool(shown))
         self._copy.setEnabled(bool(shown))
-        self._copy.setText(tr("Copy addresses") if len(shown) > 1 else tr("Copy address"))
-        self._copied.hide()
-        self._note.setVisible(bool(shown))
+        self._copy_timer.stop()
+        self._reset_copy()
         if not addresses:
             self._note.setText("")
         elif self._server.on_lan() and len(addresses) == 1:
@@ -399,19 +1271,20 @@ class ObserverTab(QWidget):
                 tr("No local network address found. The address above works on this computer.")
             )
         elif self._server.on_lan():
-            self._note.setText(
-                tr(
-                    "Open that address on a device connected to the same network. On this "
-                    "computer, {local} works too."
-                ).format(local=addresses[0])
-            )
+            self._note.setText(tr("On this computer, use {local}").format(local=addresses[0]))
         else:
             self._note.setText(tr("It opens on this computer only."))
+
+    def _reset_copy(self) -> None:
+        self._control_copy.setText(tr("Copy control link"))
+        self._copy.setText(
+            tr("Copy addresses") if len(self._shown_addresses) > 1 else tr("Copy address")
+        )
 
     def _copy_address(self) -> None:
         if self._shown_addresses:
             QGuiApplication.clipboard().setText("\n".join(self._shown_addresses))
-            self._copied.show()
+            self._copy.setText(tr("Copied"))
             self._copy_timer.start(1800)
 
     def _show_session(self) -> None:
@@ -425,6 +1298,12 @@ class ObserverTab(QWidget):
         if not self.is_serving():
             colour, status = LED_IDLE_COLOR, tr("Inactive")
             message = tr("Enable the page to follow the session in a browser.")
+        elif self._spectator.isChecked() and not self._connected and self._target is not None:
+            colour, status = LED_WAITING_COLOR, tr("Waiting for InSim")
+            message = tr("Join a session in LFS and enable InSim. No capture is required.")
+        elif self._spectator.isChecked() and self._connected and (not state or not state["rows"]):
+            colour, status = LED_WAITING_COLOR, tr("InSim connected")
+            message = tr("Waiting for drivers on track.")
         elif not state or not state["rows"]:
             colour, status = LED_WAITING_COLOR, tr("Waiting for the session…")
             message = tr("Start a capture to see live timing. You can use overlay-only mode.")
@@ -432,28 +1311,36 @@ class ObserverTab(QWidget):
             colour, status = LED_WAITING_COLOR, tr("Data paused")
             message = tr("The browser is showing the last update. Waiting for fresh data.")
         else:
-            colour, status = LED_OK_COLOR, tr("live")
+            colour = LED_OK_COLOR
+            status = tr("Spectator") if self._spectator.isChecked() else tr("Race engineer")
             me = state.get("me")
             if me:
                 row = state["rows"][me["row"]]
             mode = {"race": tr("Race"), "qualifying": tr("Qualifying"), "practice": tr("Practice")}
+            record_text = {
+                "qualifying": tr("Pole {time} · {who}"),
+                "practice": tr("Session best {time} · {who}"),
+            }.get(session["mode"], tr("Fastest lap {time} · {who}"))
             record = (
-                tr("Fastest lap {time} · {who}").format(
-                    time=format_clock_ms(fastest["ms"]), who=fastest["name"]
+                escape(record_text).format(
+                    time=format_clock_ms(fastest["ms"]), who=rich_name(fastest)
                 )
                 if fastest
                 else ""
             )
-            message = "   ·   ".join(
-                str(part)
+            message = " &nbsp;·&nbsp; ".join(
+                part
                 for part in (
-                    session.get("track"),
-                    mode.get(session["mode"]),
-                    row.get("name"),
+                    escape(str(session.get("track") or "")),
+                    escape(mode.get(session["mode"], "")),
+                    rich_name(row),
                     record,
                 )
                 if part
             )
+        race = session.get("mode") == "race"
+        # Use the same sampled gap as the browser.
+        position_note = _race_gap(row) if row and race else ""
         signature = (
             status,
             message,
@@ -461,9 +1348,7 @@ class ObserverTab(QWidget):
             row.get("lap"),
             row.get("last_ms"),
             row.get("best_ms"),
-            row.get("gap_s"),
-            row.get("gap_ms"),
-            row.get("laps_down"),
+            position_note,
             row.get("pit"),
             row.get("finished"),
             session.get("cars"),
@@ -473,14 +1358,11 @@ class ObserverTab(QWidget):
         if signature == self._shown_summary:
             return
         self._shown_summary = signature
-        self._signal.setText(f'<span style="color: {colour};">●</span>&nbsp;{status}')
+        _show_indicator(self._signal, colour, status)
         self._message.setText(message)
         self._summary.setVisible(bool(row))
         if row and state:
-            race = session["mode"] == "race"
-            self._position.set_value(
-                format_position(row["pos"], session["cars"]), _race_gap(row) if race else ""
-            )
+            self._position.set_value(format_position(row["pos"], session["cars"]), position_note)
             note = ""
             if row["finished"]:
                 note = tr("FINISHED")
@@ -502,6 +1384,17 @@ class ObserverTab(QWidget):
         else:
             self._summary.clear_values()
 
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        direction = QHBoxLayout.Direction
+        width = event.size().width()
+        side = 6 if width < 420 else 16
+        self._body.setContentsMargins(side, 16, side, 16)
+        self._access.setDirection(direction.TopToBottom if width < 740 else direction.LeftToRight)
+        self._control_links.setDirection(
+            direction.TopToBottom if width < 460 else direction.LeftToRight
+        )
+
     def showEvent(self, event) -> None:
         super().showEvent(event)
         self._show_session()
@@ -514,16 +1407,236 @@ class ObserverTab(QWidget):
     def _on_snapshot(self, snap: object) -> None:
         # An empty snapshot is the reader saying the data stopped: the page
         # keeps the last picture (see ``_on_stale``), it is not wiped.
-        if not self._server.is_running() or not isinstance(snap, dict) or not snap:
+        if not isinstance(snap, dict) or not snap:
             return
+        if not self.is_serving():
+            if self._panel:
+                self._sync_spectator()
+            return
+        self._check_driver(snap)
+        if self._spectator.isChecked():
+            self._sync_spectator()
+            if self._direct:
+                return
+        self._publish(snap)
+
+    def _clear_spectator_state(self) -> None:
+        """Invalidate camera, track and timing history on a seek or source change."""
+        self._operator_cut = False
+        self._server.set_camera_state({})
+        self._host_camera.update_state({})
+        if operator := self._remote.camera_operator:
+            operator.set_camera_state({})
+        self._reset_watches()
+        self._events = EventWatch()
+        empty = observer_state({})
+        empty["event_revision"] = self._server.set_events([])
+        self._track = None
+        self._server.set_track(None)
+        self._last_state = None
+        self._server.set_state(empty)
+        if self._panel:
+            self._panel.update_state({})
+
+    def _publish_control(
+        self,
+        feed: SpectatorFeed,
+        state: dict[str, Any],
+        replay: dict[str, Any] | None,
+        now: float,
+    ) -> None:
+        """Dispatch at most one authorized command using this frame's permissions."""
+        operator = self._remote.camera_operator
+        if operator:
+            cmd = operator.take_camera_command(self._camera.status())
+            if cmd and set(cmd) - {"token", "plid", "view", "suggestion"}:
+                cmd = None
+        elif self._control_key:
+            cmd = self._server.take_camera_command(self._camera.status(), replay=replay)
+        else:
+            return
+        if cmd and "position_ms" in cmd and not operator:
+            if replay is not None:
+                # A cut still in flight would otherwise compete with the replay command.
+                self._camera.stop(feed)
+                self._operator_cut = False
+                if feed.request_replay(cmd["token"], cmd["position_ms"], cmd["paused"]):
+                    replay = {**replay, "busy": True}
+                    if cmd["position_ms"] is not None:
+                        self._seeking = True
+                        self._clear_spectator_state()
+        elif cmd and self._camera.command(feed, cmd, now):
+            if "hud" in cmd:
+                self._operator_hud = True
+            else:
+                self._operator_cut = True
+
+        rows = [
+            {k: row[k] for k in ("plid", "name", "pos", "speed_kmh", "name_runs") if k in row}
+            for row in state["rows"]
+            if not self._seeking and visible_driver(row)
+        ]
+        if operator:
+            operator.set_camera_state({"director": self._camera.status(), "rows": rows})
+        else:
+            self._server.set_camera_state(
+                {"director": self._camera.status(), "rows": rows, "replay": replay}
+            )
+
+    def set_radar_config(self, scale: float, red: float, yellow: float, white: float) -> None:
+        """Follow the overlay controls without polling application settings."""
+        self._radar_config = scale, red, yellow, white
+
+    def _engineer_radar(self, snap: dict[str, Any], state: dict[str, Any]) -> None:
+        me = state["me"]
+        if (
+            not me
+            or not state["live"]
+            or not self._owner
+            or self._direct
+            or not self._runner.running
+            or self._source.is_stale
+            or self._source.snapshot is not snap
+        ):
+            self._radar = None
+            return
+        plid = state["rows"][me["row"]]["plid"]
+        driver = _radar_driver(snap, plid) if plid and self._owner[-1] == plid else None
+        if driver is None:
+            self._radar = None
+            return
+        context = (*self._owner, driver.get("name"))
+        if self._radar is None or self._radar[0] != context:
+            self._radar = context, RadarModel()
+        scale, red, yellow, white = self._radar_config
+        reach, view = self._radar[1].update(snap, scale, dial_px=220)
+        cars, _, _, ahead, behind, sides = view
+        me["radar"] = {
+            "range_m": reach,
+            "bands_m": [red, yellow, white],
+            "cars": [list(car) for car in cars],
+            "sides": [list(side) for side in sides],
+            "ahead_m": ahead,
+            "behind_m": behind,
+        }
+
+    def _publish(self, snap: dict[str, Any]) -> None:
+        self._connected = bool(snap.get("insim_connected"))
+        spectating = bool(
+            self._direct
+            and self._spectator.isChecked()
+            and not self._runner.running
+            and not self._owner
+        )
+        serving_spectator = spectating and self._connected and self.is_serving()
+        if self._direct:
+            self._direct.set_broadcast(
+                serving_spectator
+                and (self._server.spectator_video_active() or self._remote.spectator_streaming),
+                controls=spectating and self._connected and bool(self._panel or self.is_serving()),
+            )
+        host_control = serving_spectator and snap.get("camera_allowed") is True
+        if self._direct and not spectating:
+            # Capture can start between two InSim frames. Drop a queued browser
+            # cut before the spectator connection hands over to the driver.
+            self._control.setChecked(False)
+            self._camera.stop(self._direct)
+            if self._panel:
+                self._panel.update_state({})
+        if host_control != self._host_ready or (not spectating and self._control.isEnabled()):
+            self._host_ready = host_control
+            self._sync_permission()
+        self._remote.allow_spectator_camera(host_control)
+        if not host_control and not self._host_camera.isHidden():
+            self._host_camera.update_state({})
+            if not self._panel:
+                self._camera.stop(self._direct)
         try:
-            state = observer_state(snap, self._places.update(snap), self._gaps.update(snap))
+            replay = None
+            if self._direct:
+                playing = self._connected and snap.get("spectator_replay")
+                epoch = snap.get("session_generation") if playing else None
+                if playing and isinstance(snap.get("camera_replay"), dict):
+                    replay = snap["camera_replay"]
+                if self._seeking and playing and snap.get("spectator_seeking"):
+                    return
+                if not self._seeking and epoch != self._replay_epoch:
+                    self._camera.stop(self._direct)
+                    self._clear_spectator_state()
+                self._replay_epoch = epoch
+                self._seeking = False
+            now = time.monotonic()
+            if not self._engineer.isChecked() or not self._owner:
+                self._radar = None
+                # ViewPLID follows the LFS camera, even for a spectator.
+                # Remove that association before deriving pace, colours or
+                # telemetry. Never edit the snapshot used by other views.
+                state = observer_state(snap, self._places.update(snap), public_only=True)
+                state["session"]["clock_ms"] = round(now * 1000)
+            else:
+                state = observer_state(
+                    snap,
+                    self._places.update(snap),
+                    self._gaps.update(snap),
+                    self._tyres.update(snap),
+                )
+                self._engineer_radar(snap, state)
+            if self._direct and self._connected:
+                state["session"]["replay"] = bool(snap.get("spectator_replay"))
+                state["session"]["paused"] = bool(snap.get("spectator_paused"))
+                if state["session"]["replay"]:
+                    state["session"]["replay_ms"] = snap.get("spectator_replay_ms")
+                    state["session"]["replay_length_ms"] = snap.get("spectator_replay_length_ms")
+            state["battles"] = self._battles.update(state, now)
+            remote_control = self._remote.camera_operator is not None
+            if spectating and self._direct and (self._panel or host_control or self._control_key):
+                options = self._battles.camera_battles(snap.get("camera_target"))
+                local = {**state, "battles": options}
+                self._camera.update(self._direct, snap, local, now)
+                if self._control_key or remote_control:
+                    if not self._connected:
+                        self._control.setChecked(False)
+                    else:
+                        self._publish_control(self._direct, state, replay, now)
+                        if self._seeking:
+                            self._show_session()
+                            return
+                if host_control:
+                    director = self._camera.status()
+                    self._host_camera.update_state({"director": director, "rows": state["rows"]})
+                if self._panel:
+                    self._panel.update_state(
+                        {
+                            **local,
+                            "director": self._camera.status(),
+                            "skin_token": snap.get("skin_token"),
+                            "skin_status": snap.get("skin_status"),
+                        }
+                    )
+            if not self.is_serving():
+                return
+            # Only identify the car actually reported by LFS. A spectator can
+            # watch video without operator rights. Never turn this into a
+            # selected driver, a map target or an engineer telemetry source.
+            if serving_spectator and state["live"]:
+                target = snap.get("camera_target")
+                if (
+                    type(target) is int
+                    and 0 < target < 255
+                    and snap.get("camera_view") is not None
+                    and not self._seeking
+                    and not self._camera.status()["pending"]
+                    and sum(row["plid"] == target for row in state["rows"]) == 1
+                ):
+                    state["session"]["on_air"] = target
+            state["event_revision"] = self._server.set_events(self._events.update(state, now))
+            self._timing.update(state, now)
             track = snap.get("track")
             if track != self._track:
                 self._track = str(track) if track else None
                 self._server.set_track(track_outline(self._track))
         except Exception:
-            LOG.exception("the observer page could not be brought up to date")
+            LOG.exception("could not update spectator timing")
             return
         self._last_state = state
         self._server.set_state(state)
@@ -531,22 +1644,38 @@ class ObserverTab(QWidget):
 
     def _on_stale(self, stale: bool) -> None:
         """The data stopped: the page keeps the last picture and says it is not live."""
+        if stale and self._panel and not self.is_serving():
+            self._sync_spectator()
+        if stale and self.is_serving():
+            self._check_driver({})
+            if self._direct:
+                return
+            self._connected = False
+            self._sync_spectator()
         if stale and self._last_state is not None and self._server.is_running():
             self._reset_watches()
-            rows = [{**row, "move": 0} for row in self._last_state["rows"]]
-            self._last_state = {**self._last_state, "live": False, "rows": rows}
-            if me := self._last_state.get("me"):
-                paused = {**me, "fuel_margin_laps": None, "speed_delta_kmh": None}
-                for side in GapWatch.SIDES:
-                    if me[side]:
-                        paused[side] = {**me[side], "trend_s": None}
-                self._last_state["me"] = paused
+            rows: list[dict[str, Any]] = [
+                {**row, "move": 0, "speed_kmh": None, "events": {}, "penalty": ""}
+                for row in self._last_state["rows"]
+            ]
+            for row in rows:
+                row.pop("trace", None)
+                row.pop("prior_clocks", None)
+            self._last_state = {**self._last_state, "live": False, "rows": rows, "battles": []}
+            self._events.update(self._last_state, time.monotonic())
             self._server.set_state(self._last_state)
             self._show_session()
 
     def shutdown(self) -> None:
         """Stop the server and its thread (the window is closing)."""
+        self._target = None
+        self._remote.stop()
+        if self._panel:
+            self.set_camera_overlay(False)
+        self._stop_spectator()
         self._server.stop()
+        self._copy_timer.stop()
+        self._refresh_video()
         self._source.remove_viewer(self)
 
 

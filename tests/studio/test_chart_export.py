@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 
 import pandas as pd
 import pytest
 
 pytest.importorskip("PySide6")
-from PySide6.QtGui import QImage
+from PySide6.QtGui import QColor, QImage, QPixmap
 from PySide6.QtWidgets import QFileDialog, QMessageBox, QToolButton
 
 from lfs_telemetry.studio import export
@@ -109,6 +110,44 @@ def test_graph_csv_follows_the_current_selection_axis_and_zoom(page, tmp_path):
     assert (table[export.channel_column("speed_ms").header] == 144).all()
 
 
+def test_csv_preserves_lap_names_with_comment_characters(page, tmp_path):
+    widget, _bus = page
+    names = ["#1", "run #2"]
+    for lap, name in zip(widget._lap_set.laps(), names, strict=True):
+        lap.source_path = Path(f"{name}.csv")
+    _button(widget, "CSV", 0).click()
+    table = pd.read_csv(tmp_path / "graph.csv", comment="#")
+    assert table[tr("lap")].unique().tolist() == names
+    assert len(table) == 1200
+    assert (table[export.channel_column("speed_ms").header] == 144).all()
+
+
+def test_csv_and_png_describe_the_actual_subsecond_window(page, tmp_path):
+    widget, bus = page
+    bus.set_x_axis_kind("time")
+    widget.charts()[0].set_x_range(10.125, 10.425)
+    for extension in ("CSV", "PNG"):
+        _button(widget, extension, 0).click()
+    window = tr("from {lo} to {hi} {unit}").format(lo="10.125", hi="10.425", unit="s")
+    path = tmp_path / "graph.csv"
+    assert window in path.read_text(encoding="utf-8")
+    assert window in QImage(str(tmp_path / "graph.png")).text("Description")
+    samples = pd.read_csv(path, comment="#")
+    assert len(samples) == 6 and samples[tr("Time [s]")].between(10.125, 10.425).all()
+
+
+@pytest.mark.parametrize("scale", [1.25, 2.0])
+def test_png_draws_all_device_pixels_of_a_scaled_chart(qapp, scale):
+    pixmap = QPixmap(800, 300)
+    pixmap.setDevicePixelRatio(scale)
+    colour = QColor("#00ff77")
+    pixmap.fill(colour)
+    image = export.compose_image("Speed", [], [], [export.Part("", pixmap)])
+    # Sample the last column of the chart, between the heading and footer.
+    right_edge = (image.width() + pixmap.width()) // 2 - 1
+    assert sum(image.pixelColor(right_edge, y) == colour for y in range(image.height())) == 300
+
+
 def test_wheel_csv_keeps_all_four_channels_and_gaps_per_sample(page, tmp_path):
     widget, _bus = page
     widget.charts()[1].set_x_range(1000, 1500)
@@ -157,3 +196,52 @@ def test_empty_window_and_cancel_do_not_write_files(page, tmp_path, monkeypatch)
     monkeypatch.setattr(QFileDialog, "exec", lambda _dialog: QFileDialog.DialogCode.Rejected)
     _button(widget, "PNG", 1).click()
     assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("extension", ["CSV", "PNG"])
+def test_failed_write_keeps_previous_export_and_removes_partial_file(
+    page, tmp_path, monkeypatch, extension
+):
+    widget, _bus = page
+    button = _button(widget, extension, 0)
+    target = tmp_path / f"graph.{extension.lower()}"
+    target.write_bytes(b"old")
+    button.click()
+    previous = target.read_bytes()
+    assert previous and previous != b"old"
+    warnings = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: warnings.append(args[2]))
+
+    def fail_csv(_table, stream, **_kwargs):
+        stream.write("partial")
+        raise OSError("disk full")
+
+    class FailedWriter:
+        def __init__(self, path, _format):
+            self.path = Path(path)
+
+        def write(self, _image):
+            self.path.write_bytes(b"partial")
+            return False
+
+    monkeypatch.setattr(pd.DataFrame, "to_csv", fail_csv)
+    monkeypatch.setattr(export, "QImageWriter", FailedWriter)
+    button.click()
+
+    assert len(warnings) == 1 and str(target) in warnings[0]
+    assert target.read_bytes() == previous
+    assert list(tmp_path.iterdir()) == [target]
+
+
+def test_failed_csv_replacement_cleans_up_the_completed_file(tmp_path, monkeypatch):
+    target = tmp_path / "lap.csv"
+    target.write_bytes(b"old")
+
+    def deny_replace(_path, _target):
+        raise PermissionError("locked")
+
+    monkeypatch.setattr(Path, "replace", deny_replace)
+    with pytest.raises(PermissionError, match="locked"):
+        export.write_csv(target, pd.DataFrame({"value": [1]}), [])
+    assert target.read_bytes() == b"old"
+    assert list(tmp_path.iterdir()) == [target]

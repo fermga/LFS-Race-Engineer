@@ -53,7 +53,7 @@ from __future__ import annotations
 
 import math
 import struct
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import ClassVar
 
 from ..constants import (  # noqa: F401  (the wheel orders are re-exported)
@@ -210,6 +210,9 @@ ISP_VER = 2  # version info
 ISP_TINY = 3  # generic 4-byte request/response
 ISP_SMALL = 4
 ISP_STA = 5  # state info (race/replay/spr_x)
+ISP_SFP = 7  # set a state flag
+ISP_SCC = 8  # set car camera (in-game views only)
+ISP_MST = 13  # local message or command
 ISP_RST = 17  # race start
 ISP_NCN = 18  # new connection (host)
 ISP_CNL = 19  # connection left
@@ -231,6 +234,7 @@ ISP_FIN = 34  # finished race (provisional)
 ISP_RES = 35  # race result confirmed
 ISP_NLP = 37  # node and lap info (compact, all players)
 ISP_MCI = 38  # multi-car info (CompCar array)
+ISP_RIP = 48  # replay information
 ISP_CON = 50  # contact between cars
 ISP_OBH = 51  # object hit
 ISP_HLV = 52  # hot lap validity (off-track / wall etc.)
@@ -340,6 +344,8 @@ VIEW_HELI = 1  # helicopter
 VIEW_CAM = 2  # tv camera
 VIEW_DRIVER = 3  # cockpit
 VIEW_CUSTOM = 4  # custom
+SPECTATOR_VIEWS = (VIEW_CAM, VIEW_DRIVER, VIEW_FOLLOW, VIEW_HELI)
+SPECTATOR_HUD_MODES = ("cycle", "tyres", "damage", "off")
 VIEW_ANOTHER = 255  # viewing another car
 
 # IS_NPL PType bits: "bit 0: female / bit 1: AI / bit 2: remote".
@@ -431,10 +437,11 @@ OBH_ON_SPOT = 0x08  # object in original position
 
 
 # CCI_* bits of the ``Info`` byte in CompCar (IS_MCI) and CarContact (IS_CON).
-# InSim.txt defines exactly these six; bits 3 and 4 are unassigned.
+# Bit 4 is unassigned.
 CCI_BLUE = 0x01  # in the way of a driver who is a lap ahead
 CCI_YELLOW = 0x02  # slow or stopped and in a dangerous place
 CCI_OOB = 0x04  # outside the path (new in InSim 10)
+CCI_RETIRED = 0x08  # retired from the race
 CCI_LAG = 0x20  # lagging (missing or delayed position packets)
 CCI_FIRST = 0x40  # first CompCar in this set of MCI packets
 CCI_LAST = 0x80  # last CompCar in this set of MCI packets
@@ -671,10 +678,13 @@ def cim_mode_name(code: int) -> str:
     return _CIM_NAMES.get(code, f"cim_{code}")
 
 
-# IS_CIM ``SubMode`` when ``Mode == CIM_GARAGE`` (InSim.txt ``GRG_`` enum:
-# GRG_INFO, GRG_COLOURS, GRG_BRAKE_TC, GRG_SUSP, GRG_STEER, GRG_DRIVE,
-# GRG_TYRES, GRG_AERO, GRG_PASS). Other modes use other enums for the same
-# byte (``NRM_`` for CIM_NORMAL, ``FVM_`` for CIM_SHIFTU), not modelled here.
+# Read-only status screens within CIM_NORMAL. Submodes 3 and 4 are
+# interactive settings screens and are never selected by the spectator.
+NRM_NORMAL = 0
+NRM_WHEEL_TEMPS = 1
+NRM_WHEEL_DAMAGE = 2
+
+# IS_CIM uses a different set of submodes when Mode == CIM_GARAGE.
 GRG_INFO = 0
 GRG_COLOURS = 1
 GRG_BRAKE_TC = 2
@@ -874,6 +884,8 @@ _LFS_LEAD_BYTES: dict[str, tuple[tuple[int, int], ...]] = {
     "cp950": ((0x81, 0xFE),),
 }
 _CARET = 0x5E
+_DEFAULT_COLOUR = 8
+_NameRuns = tuple[tuple[int, str], ...]
 
 
 def _decode_run(run: bytes, codec: str) -> str:
@@ -898,13 +910,38 @@ def decode_lfs_text(raw: bytes) -> str:
     kept as it is, and bytes that are not valid in the current code page
     become U+FFFD, so the function never raises.
     """
+    return _decode_lfs_field(raw, colours=False)[0]
+
+
+def _player_name(raw: bytes) -> tuple[str, _NameRuns]:
+    name, runs = _decode_lfs_field(raw, colours=True)
+    if runs and "\ufffd" in name:
+        # A broken multibyte character can straddle a colour boundary.
+        # Preserve the original decoder's replacement and driver identity.
+        return decode_lfs_text(raw), ()
+    return name, runs
+
+
+def _decode_lfs_field(raw: bytes, *, colours: bool) -> tuple[str, _NameRuns]:
+    """Keep optional display colours alongside the same plain text, in one pass."""
     data = raw.split(b"\x00", 1)[0]
     if _CARET not in data and data.isascii():
-        return data.decode("ascii")
-    out: list[str] = []
+        return data.decode("ascii"), ()
+    out: list[tuple[int, str]] = []
     run = bytearray()
     codec = _LFS_DEFAULT_CODEC
+    colour = _DEFAULT_COLOUR
     lead_ranges = _LFS_LEAD_BYTES.get(codec)
+
+    def flush() -> None:
+        if run:
+            text = _decode_run(bytes(run), codec)
+            run.clear()
+            if out and out[-1][0] == colour:
+                # Switching code pages can keep the same colour.
+                text = out.pop()[1] + text
+            out.append((colour, text))
+
     i, n = 0, len(data)
     while i < n:
         byte = data[i]
@@ -921,25 +958,30 @@ def decode_lfs_text(raw: bytes) -> str:
             i += 1
             continue
         code = data[i + 1]
-        new_codec: str | None = None
+        new_codec = codec
+        new_colour = colour
         if code in _LFS_ESCAPES:
             run.append(_LFS_ESCAPES[code])
         elif code in _LFS_CODEPAGES:
             new_codec = _LFS_CODEPAGES[code]
-        elif code == 0x38 or code == 0x3A:  # ^8 and ^: also reset the code page
-            new_codec = _LFS_DEFAULT_CODEC
-        elif not 0x30 <= code <= 0x39:  # not a colour either: an ordinary '^'
+        elif 0x30 <= code <= 0x3A:  # ^0..^7 set a colour. ^8, ^9 and ^: reset it.
+            if colours:
+                new_colour = min(code - 0x30, _DEFAULT_COLOUR)
+            if code in (0x38, 0x3A):  # ^8 and ^: also reset the code page
+                new_codec = _LFS_DEFAULT_CODEC
+        else:  # an ordinary '^'
             run.append(byte)
             i += 1
             continue
         i += 2
-        if new_codec is not None and new_codec != codec:
-            out.append(_decode_run(bytes(run), codec))
-            run.clear()
+        if new_codec != codec or new_colour != colour:
+            flush()
             codec = new_codec
+            colour = new_colour
             lead_ranges = _LFS_LEAD_BYTES.get(codec)
-    out.append(_decode_run(bytes(run), codec))
-    return "".join(out)
+    flush()
+    plain = "".join(text for _, text in out)
+    return plain, tuple(out) if any(code != _DEFAULT_COLOUR for code, _ in out) else ()
 
 
 # ---------------------------------------------------------------------------
@@ -1038,6 +1080,25 @@ class InSimVersion:
         reqi = data[2]
         ver, prod, insim_ver, _sp = struct.unpack_from("<8s6sBB", data, 4)
         return cls(req_i=reqi, version=_cstr(ver), product=_cstr(prod), insim_ver=insim_ver)
+
+
+@dataclass(slots=True)
+class InSimReplayInfo:
+    """IS_RIP reply. Keep the replay identity local to the InSim connection."""
+
+    position_ms: int | None
+    paused: bool = False
+    identity: bytes = field(default=b"", repr=False)
+    length_ms: int = 0
+
+    @classmethod
+    def parse(cls, data: bytes) -> InSimReplayInfo:
+        if len(data) != 80:
+            raise ValueError("Invalid IS_RIP length")
+        if data[3] not in (0, 1) or data[4] != 1 or data[5] > 1 or not data[16]:
+            return cls(None)
+        position, length = struct.unpack_from("<II", data, 8)
+        return cls(position, bool(data[5]), data[16:].split(b"\0", 1)[0], length)
 
 
 @dataclass(slots=True)
@@ -1160,6 +1221,7 @@ class InSimNewPlayer:
     config: int
     fuel_pct: int | None  # Fuel: 0..100, None when the host hides it (255)
     req_i: int = 0
+    name_runs: _NameRuns = ()
 
     @classmethod
     def parse(cls, data: bytes) -> InSimNewPlayer:
@@ -1194,12 +1256,14 @@ class InSimNewPlayer:
             config,
             fuel,
         ) = struct.unpack_from("<BBH 24s 8s 4s 16s 4B 4B 4B 4B", data, 4)
+        name, runs = _player_name(pname)
         return cls(
             player_id=plid,
             connection_id=ucid,
             player_type=ptype,
             flags=flags,
-            player_name=decode_lfs_text(pname),
+            player_name=name,
+            name_runs=runs,
             plate=decode_lfs_text(plate),
             car_name=decode_car_id(cname),
             skin_name=_cstr(sname),
@@ -1593,16 +1657,19 @@ class InSimNewConnection:
     admin: int  # 1 if admin
     total: int  # total connections incl. host
     flags: int  # bit 2 = remote
+    name_runs: _NameRuns = ()
 
     @classmethod
     def parse(cls, data: bytes) -> InSimNewConnection:
         ucid = data[3]
         # Payload at offset 4: UName[24], PName[24], Admin, Total, Flags, Sp3.
         uname, pname, admin, total, flags, _sp3 = struct.unpack_from("<24s24sBBBB", data, 4)
+        name, runs = _player_name(pname)
         return cls(
             connection_id=ucid,
             user_name=decode_lfs_text(uname),
-            player_name=decode_lfs_text(pname),
+            player_name=name,
+            name_runs=runs,
             admin=admin,
             total=total,
             flags=flags,
@@ -1645,14 +1712,17 @@ class InSimConnPlayerRename:
     connection_id: int  # UCID
     player_name: str  # plain text (see decode_lfs_text)
     plate: str  # plain text, up to 8 characters
+    name_runs: _NameRuns = ()
 
     @classmethod
     def parse(cls, data: bytes) -> InSimConnPlayerRename:
         ucid = data[3]
         pname, plate = struct.unpack_from("<24s8s", data, 4)
+        name, runs = _player_name(pname)
         return cls(
             connection_id=ucid,
-            player_name=decode_lfs_text(pname),
+            player_name=name,
+            name_runs=runs,
             plate=decode_lfs_text(plate),
         )
 
@@ -1746,6 +1816,45 @@ class InSimVoteAction(InSimSmall):
     action: int = 0  # VOTE_END / VOTE_RESTART / VOTE_QUALIFY
 
 
+def build_replay_packet(position_ms: int, paused: bool, req_i: int) -> bytes:
+    """Seek in the open MPR. An empty RName cannot load another replay."""
+    if (
+        type(position_ms) is not int
+        or not 0 <= position_ms <= 0xFFFFFFFF
+        or type(paused) is not bool
+        or type(req_i) is not int
+        or not 1 <= req_i <= 255
+    ):
+        raise ValueError("Invalid replay control")
+    # No loop, skin download or full physics search. TTime is reply-only.
+    return struct.pack("<8BI68x", 20, ISP_RIP, req_i, 0, 1, int(paused), 0, 0, position_ms)
+
+
+def build_replay_skins_packet(replay: InSimReplayInfo, req_i: int) -> bytes:
+    """Reload the paused MPR by its InSim identifier, with RIPOPT_SKINS."""
+    name = replay.identity
+    if (
+        replay.position_ms is None
+        or not replay.paused
+        or not 0 < len(name) < 64
+        or any(c in name for c in (b"/", b"\\", b":", b"\0"))
+        or name in (b".", b"..")
+    ):
+        raise ValueError("Invalid paused replay")
+    return struct.pack("<8BII64s", 20, ISP_RIP, req_i, 0, 1, 1, 2, 0, replay.position_ms, 0, name)
+
+
+def build_scc_packet(plid: int, view: int = 255) -> bytes:
+    """Select a car in a standard LFS camera. View 255 preserves the current view."""
+    # Neither a missing driver (0) nor the leave-unchanged sentinel (255)
+    # identifies the driver the spectator picked.
+    if type(plid) is not int or not 1 <= plid < 255:
+        raise ValueError("A camera needs a player ID from 1 to 254")
+    if type(view) is not int or (view not in SPECTATOR_VIEWS and view != 255):
+        raise ValueError("Unknown in-game camera")
+    return struct.pack("<8B", 8 // 4, ISP_SCC, 0, 0, plid, view, 0, 0)
+
+
 def build_tiny_packet(sub_t: int, req_i: int = 0) -> bytes:
     """Build an IS_TINY packet (4 B). Used for keepalive (TINY_NONE) and queries.
 
@@ -1797,7 +1906,7 @@ class CarContact:
         struct CarContact // 16 bytes: one car in a contact - two of these in the IS_CON (below)
         {
             byte    PLID;
-            byte    Info;       // like Info byte in CompCar (CCI_BLUE / CCI_YELLOW / CCI_OOB / CCI_LAG)
+            byte    Info;       // like Info byte in CompCar
             byte    Sp2;        // spare
             char    Steer;      // front wheel steer in degrees (right positive)
 

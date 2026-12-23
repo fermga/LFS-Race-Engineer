@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 
 import pytest
@@ -9,8 +10,12 @@ import pytest
 pytest.importorskip("PySide6")
 
 from lfs_telemetry.studio.app import create_app
+from lfs_telemetry.studio.models.lap_loader import LapLoader
 from lfs_telemetry.studio.models.lap_set import LapSet
 from lfs_telemetry.studio.signals import SignalBus
+from lfs_telemetry.studio.workspace_state import WorkspaceState
+from lfs_telemetry.telemetry.lap import LapTelemetry
+from tests.lap_builders import drive, write_capture
 from tests.studio._workbook_fixtures import FakeLoader, deliver_laps, make_lap
 
 
@@ -53,6 +58,81 @@ def test_a_lap_that_stays_selected_is_not_loaded_again(wired):
 
     assert loader.requested == []
     assert laps.laps() == [b, a]
+
+
+@pytest.mark.parametrize("refresh", [True, False])
+def test_changed_csv_replaces_only_the_stale_lap_in_both_selections(qapp, tmp_path, refresh):
+    first = drive(start_m=0.0, end_m=40.0, speed=lambda _: 25.0)
+    a = write_capture(tmp_path / "a.csv", first)
+    b = write_capture(tmp_path / "b.csv", first)
+    loader = LapLoader(WorkspaceState(tmp_path))
+    bus = SignalBus()
+    compared, stint = LapSet(loader, bus), LapSet(loader, bus, compare=False)
+    updates = []
+    compared.changed.connect(updates.append)
+    try:
+        bus.laps_selected.emit([a, b])
+        assert loader.wait_idle()
+        original, retained = compared.laps()
+        updates.clear()
+        bus.captures_refreshed.emit()
+        assert not loader.is_loading() and not updates
+
+        # A rewrite can change the readings while keeping the file size.
+        original_size = a.stat().st_size
+        modified = a.stat().st_mtime_ns + 10_000_000_000
+        write_capture(a, first.assign(speed_ms=first["speed_ms"] + 1))
+        assert a.stat().st_size == original_size
+        os.utime(a, ns=(modified, modified))
+        if refresh:
+            bus.captures_refreshed.emit()
+        else:
+            bus.laps_selected.emit([a, b])
+        for selection in (compared, stint):
+            assert selection.laps() == [retained] and selection.pending() == 1
+        assert loader.wait_idle()
+        updated, second = compared.laps()
+        assert updated is not original and second is retained
+        assert updated.raw.speed_ms.iloc[-1] == original.raw.speed_ms.iloc[-1] + 1
+        assert stint.laps() == [updated, retained]
+    finally:
+        loader.shutdown()
+
+
+def test_rescan_drops_a_replaced_lap_even_before_the_whole_stint_is_ready(wired, tmp_path):
+    bus, loader, laps, told = wired
+    paths = [tmp_path / f"lap{i}.csv" for i in range(4)]
+    first = write_capture(paths[0], drive(start_m=0.0, end_m=30.0))
+    bus.laps_selected.emit(paths)
+    loader.lap_loaded.emit(first, LapTelemetry.from_csv(first))
+    loader.requested.clear()
+    write_capture(first, drive(start_m=0.0, end_m=80.0))
+    bus.captures_refreshed.emit()
+    assert first in loader.requested and laps.pending() == 4
+    for path in paths[1:]:
+        loader.lap_loaded.emit(path, make_lap(str(path)))
+    assert not any(told)
+    current = LapTelemetry.from_csv(first)
+    loader.lap_loaded.emit(first, current)
+    assert laps.laps()[0] is current and len(laps.laps()) == 4
+
+
+def test_repeated_delivery_is_silent_only_until_the_stint_is_published(wired):
+    bus, loader, laps, told = wired
+    files = [make_lap(f"lap{i}.csv") for i in range(4)]
+    first = files[0]
+    progress = []
+    laps.progress.connect(lambda left, total: progress.append((left, total)))
+    bus.laps_selected.emit([lap.source_path for lap in files])
+    loader.lap_loaded.emit(first.source_path, first)
+    loader.lap_loaded.emit(first.source_path, first)
+    assert progress == [(4, 4), (3, 4)] and told == [[]]
+
+    for lap in files[1:]:
+        loader.lap_loaded.emit(lap.source_path, lap)
+    assert told == [[], files]
+    loader.lap_loaded.emit(first.source_path, first)
+    assert told == [[], files, files] and laps.laps() == files
 
 
 def test_a_lap_that_arrives_late_for_another_selection_is_ignored(wired):

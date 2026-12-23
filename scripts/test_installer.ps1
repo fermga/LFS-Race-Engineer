@@ -67,8 +67,13 @@ function Invoke-SelfTest([string]$Dir, [string]$Label) {
     if ($proc.ExitCode -ne 0 -or -not $result.ok) { throw "${Label}: self-test failed:`n$($result.error)" }
     if ($ExpectedVersion -and $result.version -ne $ExpectedVersion) { throw "${Label}: the installed program reports version '$($result.version)', expected '$ExpectedVersion'" }
     if (-not $result.layout_upgrade) { throw "${Label}: the old layout and restart were not tested" }
+    if (-not ($result.observer_media.vp8 -and $result.observer_media.opus)) { throw "${Label}: Observer media test did not run" }
     $cli = Start-Process -FilePath $exe -ArgumentList @("--cli", "capture", "--help") -WorkingDirectory $WorkDir -Wait -PassThru -WindowStyle Hidden
     if ($cli.ExitCode -ne 0) { throw "${Label}: '--cli capture --help' exited with code $($cli.ExitCode)" }
+    $launch = Start-Process -FilePath $exe -ArgumentList @("--replay-launch", "--help") -WorkingDirectory $WorkDir -Wait -PassThru -WindowStyle Hidden
+    if ($launch.ExitCode -ne 0) { throw "${Label}: '--replay-launch --help' exited with code $($launch.ExitCode)" }
+    $supervisor = Start-Process -FilePath $exe -ArgumentList @("--engineer-tunnel", "--help") -WorkingDirectory $WorkDir -Wait -PassThru -WindowStyle Hidden
+    if ($supervisor.ExitCode -ne 0) { throw "${Label}: '--engineer-tunnel --help' exited with code $($supervisor.ExitCode)" }
     Write-Host "${Label}: self-test OK (version $($result.version), commit $($result.commit))"
 }
 

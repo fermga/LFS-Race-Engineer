@@ -373,8 +373,10 @@ def test_the_view_is_fitted_to_the_road_with_a_small_margin(scene, qapp):
     assert pixels[0] == pytest.approx(pixels[1], rel=1e-3)
 
 
-def test_the_track_sets_the_zoom_not_the_picture_under_it(scene, qapp):
+def test_the_track_sets_the_zoom_not_the_picture_under_it(scene, qapp, monkeypatch):
     """Blackwood's picture is 2.5 km wide; the laps on it here are a ring of 200 m."""
+    # Use only the environment picture, without the real BL1 road around this synthetic lap.
+    monkeypatch.setattr(dock_module, "cached_track_geometry", lambda _track: None)
     track, _lfs, dock, bus, loader = scene
     dock.show()
     deliver(bus, loader, [make_lap(track, track_name="BL1")])
@@ -541,13 +543,14 @@ def test_corner_numbers_stand_beside_the_track_on_the_outside_of_the_bend(stadiu
     assert len(_labels(dock._corner_labels)) == 2
 
 
-def test_finish_line_is_a_bar_across_the_road_with_its_name_beside_it(stadium, qapp):
+def test_finish_line_is_a_white_bar_without_a_text_label(stadium, qapp):
     track, _profile, dock, bus, loader = stadium
     deliver(bus, loader, [make_lap(track)])
     qapp.processEvents()
     bars = [bar for bar in dock._mark_bars if bar.isVisible()]
-    names = _labels(dock._mark_labels)
-    assert len(bars) == 1 and [label.text for label in names] == [tr("Finish")]
+    assert len(bars) == 1 and bars[0].pen().color().name() == "#ffffff"
+    labels = [item for item in dock._plot.scene().items() if isinstance(item, dock_module.MapLabel)]
+    assert set(labels) == set(dock._corner_labels)
     # The line is 100 m down the lower straight (which runs east at y = -50).
     here = track.at(0.0)[0]
     assert (here[0], here[1]) == pytest.approx((-STRAIGHT / 2 + 100.0, -BEND), abs=0.5)
@@ -559,13 +562,9 @@ def test_finish_line_is_a_bar_across_the_road_with_its_name_beside_it(stadium, q
     assert sorted((line.y1(), line.y2())) == pytest.approx(
         [-BEND - HALF_WIDTH - 4.0, -BEND + HALF_WIDTH + 4.0], abs=0.5
     )
-    # Its name is at the end that looks away from the middle of the circuit.
-    name = names[0]
-    assert name.pos().y() == pytest.approx(-BEND - HALF_WIDTH - 4.0, abs=0.5)
-    chip = _chip_on_screen(dock, name)
-    assert chip.top() > _on_screen(dock, here[0], name.pos().y()).y(), "below the bar on screen"
     dock.layer_action(LAYER_SECTORS).setChecked(False)
-    assert not bars[0].isVisible() and _labels(dock._mark_labels) == []
+    assert not bars[0].isVisible()
+    assert _labels(dock._corner_labels)
 
 
 def test_sector_lines_are_where_the_laps_say_the_splits_are(stadium, qapp):
@@ -574,12 +573,24 @@ def test_sector_lines_are_where_the_laps_say_the_splits_are(stadium, qapp):
     lap = make_lap(track)  # 40 m/s from the line
     lap.raw["ctx_view_last_split1_ms"] = 5_000.0
     lap.raw["ctx_view_last_split2_ms"] = 14_000.0
+    lap.raw["ctx_view_last_split3_ms"] = 20_000.0
     deliver(bus, loader, [lap])
     qapp.processEvents()
-    names = [label.text for label in _labels(dock._mark_labels)]
-    assert names == [tr("Finish"), "S1", "S2"]
     bars = [bar for bar in dock._mark_bars if bar.isVisible()]
-    for bar, position in zip(bars[1:], (200.0, 560.0), strict=True):
+    assert [bar.pen().color().name() for bar in bars] == [
+        "#ffffff",
+        "#ffd166",
+        "#55d9ff",
+        "#ff82c8",
+    ]
+    dock.layer_action(LAYER_CORNERS).setChecked(False)
+    assert not any(
+        item.isVisible()
+        for item in dock._plot.scene().items()
+        if isinstance(item, dock_module.MapLabel)
+    )
+    for bar, position in zip(bars[1:], (200.0, 560.0, 800.0), strict=True):
+        assert bar.isVisible()
         middle = bar.line().center()
         here = track.at(position)[0]
         assert (middle.x(), middle.y()) == pytest.approx((here[0], here[1]), abs=1.5)

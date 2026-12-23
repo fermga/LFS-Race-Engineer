@@ -298,11 +298,11 @@ def test_every_reader_opens_the_file_through_the_loader(ring, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Real data (skipped without an LFS install)
+# Optional track data
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.skipif(not (DEFAULT_SMX_DIR / "BL1.pth").exists(), reason="LFS install not available")
+@pytest.mark.skipif(not (DEFAULT_SMX_DIR / "BL1.pth").exists(), reason="BL1.pth unavailable")
 def test_bl1_gap_between_nodes_42_and_105(tmp_path: Path):
     """The pair of a real capture: 512.8 m apart in a straight line.
 

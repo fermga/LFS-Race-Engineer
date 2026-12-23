@@ -9,6 +9,7 @@ fail, or to announce that SteamVR is closing.
 
 from __future__ import annotations
 
+import ctypes
 import sys
 import types
 from typing import Any
@@ -28,9 +29,13 @@ class FakeOverlay:
         self.destroyed: list[int] = []
         self.uploads: list[tuple[int, int, int]] = []  # handle, width, height
         self.upload_attempts = 0
+        self.widths: list[tuple[int, float]] = []
+        self.transforms: list[tuple[int, int, tuple[tuple[float, ...], ...]]] = []
+        self.transform_attempts = 0
         self.shown: list[int] = []
         self.hidden: list[int] = []
         self.fail_upload: Exception | None = None
+        self.fail_width: Exception | None = None
         self.fail_transform: Exception | None = None
         self.fail_hide: Exception | None = None
         self.fail_destroy: Exception | None = None
@@ -45,11 +50,15 @@ class FakeOverlay:
         return self._next_handle
 
     def setOverlayWidthInMeters(self, handle: int, width: float) -> None:
-        pass
+        if self.fail_width is not None:
+            raise self.fail_width
+        self.widths.append((handle, width))
 
     def setOverlayTransformAbsolute(self, handle: int, origin: Any, transform: Any) -> None:
+        self.transform_attempts += 1
         if self.fail_transform is not None:
             raise self.fail_transform
+        self.transforms.append((handle, origin, tuple(tuple(row) for row in transform.m)))
 
     def setOverlayRaw(self, handle: int, buffer: Any, w: int, h: int, bpp: int) -> None:
         self.upload_attempts += 1
@@ -79,6 +88,20 @@ class FakeSystem:
     def __init__(self) -> None:
         self.events: list[int] = []
         self.quit_acknowledged = 0
+        self.pose_queries: list[tuple[int, float, int]] = []
+        self.hmd = types.SimpleNamespace(
+            bDeviceIsConnected=True,
+            bPoseIsValid=True,
+            eTrackingResult=200,
+            mDeviceToAbsoluteTracking=types.SimpleNamespace(
+                m=[[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 1.5], [0.0, 0.0, 1.0, 0.0]]
+            ),
+        )
+
+    def getDeviceToAbsoluteTrackingPose(self, origin: int, delay: float, poses: Any) -> Any:
+        self.pose_queries.append((origin, delay, len(poses)))
+        poses[0] = self.hmd
+        return poses
 
     def pollNextEvent(self, event: Any) -> bool:
         if not self.events:
@@ -93,7 +116,7 @@ class FakeSystem:
         return True
 
     def getStringTrackedDeviceProperty(self, index: int, prop: int) -> str:
-        return "fake-hmd"
+        return "fake-hmd" if prop == 1001 else "fake-tracker"
 
 
 class FakeApplications:
@@ -116,8 +139,13 @@ class FakeOpenVR(types.ModuleType):
 
     VRApplication_Overlay = 2
     TrackingUniverseSeated = 0
+    TrackingUniverseStanding = 1
+    TrackingResult_Running_OK = 200
+    k_unTrackedDeviceIndex_Hmd = 0
+    TrackedDevicePose_t = ctypes.py_object
     VREvent_Quit = VREVENT_QUIT
     Prop_TrackingSystemName_String = 1000
+    Prop_ModelNumber_String = 1001
     HmdMatrix34_t = _Matrix34
     VREvent_t = _Event
 

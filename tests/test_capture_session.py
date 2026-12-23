@@ -12,8 +12,23 @@ import pytest
 from lfs_telemetry.capture import CaptureOptions, CaptureSession, LiveFeed, StatusReporter, Verdict
 from lfs_telemetry.telemetry.lap_slicer import FINISH, LapRecord
 from lfs_telemetry.telemetry.observer_feed import observer_state
-from lfs_telemetry.telemetry.protocol.packets import InSimLap
-from tests._capture_sim import Drive, arrive, feed, is_spx, make_sample, new_context
+from lfs_telemetry.telemetry.protocol.packets import (
+    DL_ENGINE,
+    DL_FUELWARN,
+    DL_OILWARN,
+    DLF_ENGINE_SEVERE,
+    PITLANE_ENTER,
+    PITLANE_EXIT,
+    PTYPE_AI,
+    PTYPE_REMOTE,
+    InSimLap,
+    InSimPitLane,
+    InSimPitStopFinish,
+    InSimPlayerLeaves,
+    InSimPlayerTelepit,
+    InSimTakeOverCar,
+)
+from tests._capture_sim import Drive, arrive, feed, is_pit, is_spx, make_sample, new_context
 from tests._fake_insim import is_lap, is_mci, is_npl, is_rst, is_sta
 
 
@@ -159,6 +174,7 @@ def test_a_snapshot_is_published_whether_or_not_samples_arrive(tmp_path):
     assert snap["track"] == "BL1"
     assert len(snap["standings"]) == 2 and snap["traffic"]["num_cars"] == 2
     assert snap["view_rpm"] is None and snap["current_lap_ms"] is None
+    assert snap["view_show_lights"] is None
 
 
 def test_the_car_on_the_grid_shows_in_the_snapshot_before_the_capture_is_armed(tmp_path):
@@ -194,9 +210,170 @@ def test_the_values_of_the_car_are_dropped_when_samples_stop(tmp_path):
     session.publish(ctx)
     snap = _read(live_file)
     assert snap["view_rpm"] is None and snap["view_speed_kmh"] is None
+    assert snap["view_show_lights"] is None
     assert snap["current_lap_ms"] is None and snap["tyres"] == []
     assert snap["armed"] is True and snap["samples"] == 10
     assert len(snap["standings"]) == 2, "what InSim reports is still published"
+
+
+def test_show_lights_follow_outgauge_through_a_pit_stop(tmp_path):
+    live_file = tmp_path / "live.json"
+    live = LiveFeed(live_file, StatusReporter(io.StringIO()))
+    ctx = new_context()
+
+    def lights(t, mask):
+        sample = arrive(make_sample(t, ctx=ctx, speed_ms=0))
+        sample.outgauge.dash_lights = DL_FUELWARN
+        sample.outgauge.show_lights = mask
+        live.take(sample, now=t / 1000)
+        assert live.publish(ctx, armed=True, samples_count=1, now=t / 1000)
+        shown = _read(live_file)["view_show_lights"]
+        assert type(shown) is int and shown == mask
+
+    severe = DL_ENGINE | DLF_ENGINE_SEVERE
+    lights(1000, severe)
+    ctx.update(InSimPitLane(1, PITLANE_ENTER))
+    lights(2000, severe)
+    feed(ctx, is_pit(1))
+    lights(3000, severe)
+    lights(4000, 0)
+    ctx.update(InSimPitStopFinish(1, 4300))
+    lights(8000, DL_OILWARN)
+    ctx.update(InSimPitLane(1, PITLANE_EXIT))
+    lights(9000, DL_OILWARN)
+    lights(10000, 0)
+
+
+def test_show_lights_require_a_fresh_packet_for_the_current_driver(tmp_path):
+    live_file = tmp_path / "live.json"
+    live = LiveFeed(live_file, StatusReporter(io.StringIO()))
+    ctx = new_context()
+
+    def take(t, plid):
+        sample = arrive(make_sample(round(t * 1000), ctx=ctx))
+        if plid is None:
+            sample.outgauge = None
+        else:
+            sample.outgauge.player_id = plid
+            sample.outgauge.show_lights = DL_ENGINE
+        live.take(sample, now=t)
+
+    def read(t):
+        assert live.publish(ctx, armed=True, samples_count=1, now=t)
+        return _read(live_file)["view_show_lights"]
+
+    take(1, 1)
+    assert read(1) == DL_ENGINE
+    feed(ctx, is_npl(2), is_sta(view_plid=2))
+    assert read(1.1) is None
+    take(1.2, 1)  # UDP from the old car can arrive after the InSim camera switch.
+    assert read(1.2) is None
+    take(1.3, 2)
+    assert read(1.3) == DL_ENGINE
+    ctx.update(InSimTakeOverCar(2, ctx.players[2].connection_id, 42))
+    assert read(1.4) is None
+    take(1.5, 2)
+    assert read(1.5) == DL_ENGINE
+    take(1.6, None)
+    assert read(1.6) is None
+    take(2, 2)
+    assert read(3.1) is None
+    take(4, 2)
+    ctx.update(InSimPlayerTelepit(2))
+    assert read(4.1) is None
+    feed(ctx, is_npl(2))
+    take(5, 2)
+    assert read(5) == DL_ENGINE
+    assert live.publish(None, armed=True, samples_count=1, now=5.1)
+    assert _read(live_file)["view_show_lights"] is None
+    ctx.mark_disconnected()
+    assert read(5.2) is None
+
+
+def test_engineer_controls_match_the_car_and_expire_with_the_sample(tmp_path):
+    path = tmp_path / "live.json"
+    live = LiveFeed(path, StatusReporter(io.StringIO()))
+    ctx = new_context()
+    feed(ctx, is_mci(1, 2))
+
+    def controls(now):
+        assert live.publish(ctx, armed=True, samples_count=1, now=now)
+        me = observer_state(_read(path))["me"]
+        return me["throttle_pct"], me["brake_pct"], me["clutch_pct"], me["steer_deg"]
+
+    sample = arrive(make_sample(1000, ctx=ctx))
+    sample.outgauge.clutch = 0.345
+    sample.outsim2.input_steer = math.radians(-18.5)
+    live.take(sample, now=1)
+    assert controls(1) == (75, 0, 34.5, -18.5)
+    assert controls(2.1) == (None,) * 4
+    # Basic OutSim has no road-wheel angle. The pedals still come from OutGauge.
+    live.take(arrive(make_sample(3000, ctx=ctx, extended=False)), now=3)
+    assert controls(3) == (75, 0, 0, None)
+    sample = arrive(make_sample(4000, ctx=ctx))
+    sample.outgauge.player_id = 2
+    live.take(sample, now=4)
+    assert controls(4) == (None,) * 4
+
+
+@pytest.mark.parametrize("kind", [PTYPE_AI, PTYPE_REMOTE])
+def test_engineer_never_inherits_a_queued_packet_when_a_player_id_is_reused(kind):
+    live = LiveFeed(None, StatusReporter(io.StringIO()))
+    ctx = new_context()
+    feed(ctx, is_npl(1, ptype=kind), is_mci(1))
+    old = arrive(make_sample(1000, ctx=ctx))
+    old.outgauge.throttle = 0.9
+    ctx.update(InSimPlayerLeaves(1))
+    feed(ctx, is_npl(1), is_sta(view_plid=1), is_mci(1))
+
+    def controls(sample):
+        snap = live.snapshot(sample, ctx, armed=True, samples_count=1, now=1.1)
+        assert snap["view_local_driver"]
+        me = observer_state(snap)["me"]
+        return me["throttle_pct"], me["brake_pct"], me["clutch_pct"], me["steer_deg"]
+
+    assert controls(old) == (None,) * 4
+    assert controls(arrive(make_sample(1100, ctx=ctx))) == (75, 0, 0, 7.2)
+
+
+def test_engineer_controls_wait_for_the_local_car_after_a_camera_switch_or_handover(tmp_path):
+    path = tmp_path / "live.json"
+    live = LiveFeed(path, StatusReporter(io.StringIO()))
+    ctx = new_context()
+    feed(ctx, is_npl(2, ucid=9, ptype=PTYPE_REMOTE), is_mci(1, 2))
+
+    def take(t, plid):
+        sample = arrive(make_sample(t, ctx=ctx))
+        sample.outgauge.player_id = plid
+        sample.outgauge.throttle = 0.8 if plid == 1 else 0.1
+        live.take(sample, now=t / 1000)
+
+    def controls(t):
+        assert live.publish(ctx, armed=True, samples_count=1, now=t / 1000)
+        state = observer_state(_read(path))
+        me = state["me"]
+        return me["throttle_pct"], me["brake_pct"], me["clutch_pct"], me["steer_deg"]
+
+    take(1000, 1)
+    assert controls(1000) == (80, 0, 0, 7.2)
+    feed(ctx, is_sta(view_plid=2))
+    assert controls(1010) == (None,) * 4
+    take(1020, 2)
+    assert controls(1020) == (None,) * 4
+    feed(ctx, is_sta(view_plid=1))
+    take(1030, 2)  # Delayed OutGauge packet from the other car.
+    assert controls(1030) == (None,) * 4
+    take(1040, 1)
+    assert controls(1040) == (80, 0, 0, 7.2)
+    ctx.update(InSimTakeOverCar(1, 0, 9))
+    assert controls(1050) == (None,) * 4
+    take(1060, 1)
+    assert controls(1060) == (None,) * 4
+    ctx.update(InSimTakeOverCar(1, 9, 0))
+    feed(ctx, is_npl(1, req_i=1))
+    assert controls(1070) == (None,) * 4
+    take(1080, 1)
+    assert controls(1080) == (80, 0, 0, 7.2)
 
 
 def test_every_snapshot_differs_from_the_one_before(tmp_path):
@@ -246,6 +423,7 @@ def test_the_last_snapshot_says_that_the_capture_ended(tmp_path):
     assert snap["capture_ended"] is True
     assert snap["armed"] is False and snap["samples"] == 40
     assert snap["view_rpm"] is None and snap["track"] is None
+    assert snap["view_show_lights"] is None
     assert snap["standings"] == [] and snap["cars"] == [] and snap["traffic"] is None
 
 
@@ -777,6 +955,7 @@ def test_a_recent_sample_is_not_of_the_new_driver_or_the_new_race(tmp_path, chan
     snap = _read(tmp_path / "live.json")
     assert snap["spb_ms"] is None
     assert snap["tyres"] == []
+    assert snap["view_show_lights"] is None
     me = observer_state(snap)["me"]
     assert me["row"] == (1 if change == "driver" else 0)
     assert me["fuel_pct"] is me["speed_kmh"] is me["fuel_burn_pct_per_lap"] is None

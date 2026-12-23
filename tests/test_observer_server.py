@@ -6,6 +6,7 @@ system picks: nothing here opens a port to the network.
 
 from __future__ import annotations
 
+import gzip
 import http.client
 import json
 import re
@@ -13,6 +14,7 @@ import shutil
 import socket
 import subprocess
 from collections.abc import Iterator
+from contextlib import closing
 
 import pytest
 
@@ -79,6 +81,40 @@ def test_before_the_first_snapshot_it_serves_an_empty_track(server):
     assert json.loads(ask(server, "/strings.json")[2]) == {}
 
 
+def test_timing_reuses_one_connection_and_negotiates_compression_per_request(server):
+    with closing(http.client.HTTPConnection("127.0.0.1", server.port(), timeout=3)) as client:
+        client.connect()
+        connection = client.sock
+        for lap, encoding in enumerate(("gzip, deflate", "gzip;q=0", "identity", "GZip"), 1):
+            state = {"lap": lap, "rows": [{"name": "Race Driver"}] * 100}
+            server.set_state(state)
+            client.request("GET", "/state.json", headers={"Accept-Encoding": encoding})
+            reply = client.getresponse()
+            body = reply.read()
+            assert reply.status == 200 and not reply.will_close
+            assert int(reply.getheader("Content-Length")) == len(body)
+            assert reply.getheader("Vary") == "Accept-Encoding"
+            if lap in (1, 4):
+                assert reply.getheader("Content-Encoding") == "gzip"
+                assert len(body) < 1024
+                body = gzip.decompress(body)
+            else:
+                assert not reply.getheader("Content-Encoding")
+            assert json.loads(body) == state
+            assert client.sock is connection
+        server.stop()
+        assert connection.recv(1) == b""
+
+
+@pytest.mark.parametrize("headers", [{"Connection": "close"}, {"Content-Length": "0"}])
+def test_one_shot_reads_do_not_leave_an_idle_connection(server, headers):
+    with closing(http.client.HTTPConnection("127.0.0.1", server.port(), timeout=3)) as client:
+        client.request("GET", "/state.json", headers=headers)
+        reply = client.getresponse()
+        assert reply.status == 200 and reply.will_close
+        assert json.loads(reply.read()) == observer_state({})
+
+
 def test_it_serves_what_it_is_handed(server):
     state = observer_state({"standings": [{"pos": 1, "name": "Ñandú <b>", "view": True}]})
     server.set_state(state)
@@ -89,6 +125,22 @@ def test_it_serves_what_it_is_handed(server):
     assert json.loads(ask(server, "/strings.json")[2]) == {"live": "en directo"}
     server.set_track(None)
     assert json.loads(ask(server, "/track.json")[2]) == {}
+
+
+def test_finite_timing_encodes_once_without_copying_driver_trees(server, monkeypatch):
+    def unexpected_clean(_):
+        pytest.fail("A valid timing frame should not need recursive sanitising")
+
+    monkeypatch.setattr(observer_server, "_clean", unexpected_clean)
+    row = {"name": "Piloto Ñ", "x": 1.5, "sectors": [12456, None]}
+    state = {"rows": [row], "camera_pedals": {"brake": 10}}
+    server.set_state(state)
+    row["name"] = "Updated after publication"
+    assert state["camera_pedals"] == {"brake": 10}
+    published = {"rows": [{**row, "name": "Piloto Ñ"}]}
+    assert json.loads(ask(server, "/state.json")[2]) == published
+    session = server.remote_session(False)
+    assert json.loads(server.remote_document(session, "/state.json")) == published
 
 
 def test_numbers_json_cannot_carry_are_sent_as_null(server):
@@ -199,6 +251,33 @@ def test_starting_again_moves_to_the_new_port():
         served.stop()
 
 
+def test_failed_server_thread_start_releases_the_port_and_allows_a_retry(monkeypatch):
+    served = ObserverServer()
+    port = None
+
+    def fail(_thread):
+        nonlocal port
+        port = served.port()
+        raise RuntimeError("can't start new thread")
+
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(observer_server.threading.Thread, "start", fail)
+            with pytest.raises(OSError):
+                served.start(0)
+        assert port and not served.is_running() and served.port() is None
+        assert served.remote_session(False) is None and served._thread is None
+    finally:
+        # shutdown() cannot run if serve_forever never started.
+        if served._server is not None:
+            served._server.server_close()
+    try:
+        assert served.start(port) == port
+        assert ask(served, "/state.json")[0] == 200
+    finally:
+        served.stop()
+
+
 def test_a_port_that_is_taken_is_an_error():
     taken = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     taken.bind(("127.0.0.1", 0))
@@ -227,11 +306,16 @@ def test_addresses_of_the_network_are_not_the_loopback():
 def test_the_page_loads_nothing_from_outside():
     assert not re.search(r"""(?:src|href)\s*=\s*["']?\s*(?:https?:)?//""", PAGE, re.IGNORECASE)
     assert "@import" not in PAGE.lower()
-    assert re.findall(r"""url\(\s*['"]?([^'")\s]+)""", PAGE, re.IGNORECASE) == ["/Oxanium.ttf"]
+    # Match CSS url(), not JavaScript's local createObjectURL / revokeObjectURL.
+    assert re.findall(r"""\burl\(\s*['"]?([^'")\s]+)""", PAGE, re.IGNORECASE) == ["/Oxanium.ttf"]
     assert "<link" not in PAGE.lower() and "<iframe" not in PAGE.lower()
     # It asks its own server only, by relative paths.
-    assert set(re.findall(r'json\("([^"]+)"\)', PAGE)) == {
+    # Include cancellable requests which pass an AbortController after the path.
+    assert set(re.findall(r"""\bjson\(\s*["']([^"']+)["']\s*[,)]""", PAGE)) == {
+        "video.json",
+        "window.json",
         "state.json",
+        "events.json",
         "track.json",
         "strings.json",
     }
@@ -249,18 +333,21 @@ def test_every_text_from_the_game_is_escaped_before_it_becomes_html():
     for piece in (
         "${esc(label)}",
         '${esc(value || "—")}',
-        "${esc(wheel.corner)}",
+        "${esc(labels[kind])}",
         "esc(car.name)",
     ):
         assert piece in PAGE
     assert "name: esc(r.name)" in PAGE  # the cell of the board
     assert '<div class="me-name">${esc(r.name)}</div>' in PAGE  # the driver card
+    # Wheel IDs and labels use a fixed list. Packet text cannot add another cell.
+    assert 'const WHEEL_CORNERS = "FL FR RL RR".split(" ");' in PAGE
+    assert "WHEEL_CORNERS.map(cell)" in PAGE
     # The names of a yellow flag and of the fastest lap are set as text.
     for element in ("flag", "fast"):
         assert f"{element}.innerHTML" not in PAGE and f'$("{element}").innerHTML' not in PAGE
     # No template writes a value of the state straight into the document.
     for template in re.findall(r"\$\{([^{}]*)\}", PAGE):
-        if re.search(r"\b(state|r|c|car|me)\.", template) and "esc(" not in template:
+        if re.search(r"\b(state|r|c|car|me|wheel)\.", template) and "esc(" not in template:
             assert re.fullmatch(r"\s*r\.me \? \"me\" : \"\"\s*", template), template
 
 
@@ -273,6 +360,15 @@ def test_the_page_has_a_text_for_everything_it_says():
     said |= set(re.findall(r'\["\w*", "(\w+)"', PAGE))  # columns, tags and legend
     said |= {"mode_race", "mode_qualifying", "mode_practice", "lang"}  # say("mode_" + ...)
     said |= {"lap_down", "laps_down"}  # one of the two, by the number
+    for prefix, kinds in {
+        "event_": "contact object wall repairing repaired",
+        "impact_": "light medium strong",
+        "zone_": "front rear fl fr rl rr body_minor body_major",
+        "warn_": "engine engine_severe oil_warn battery fuel_warn",
+    }.items():
+        assert prefix in said
+        said.remove(prefix)
+        said.update(prefix + kind for kind in kinds.split())
     said.discard("mode_")
     assert said - strings == set(), "the page says a text nobody gives it"
     assert strings - said == set(), "a text is given that the page never says"
@@ -342,6 +438,146 @@ for (const mode of ["qualifying","practice"]) {
 drawLegend({session:{mode:"race"},me:null});
 assert.ok(!legend.innerHTML.includes("#d3a6ff"));
 assert.ok(!legend.innerHTML.includes(palette.own) && legend.innerHTML.includes(palette.unknown));
+"""
+    )
+
+
+def test_spectator_map_tracks_overall_places_through_overtakes_zoom_and_session_changes():
+    _run_page_script(
+        r"""
+const assert = require("node:assert/strict");
+const legend = {dataset:{}}, element = {classList:{toggle(){}}};
+const fills = new Map(), arrows = [], text = [];
+const g = {
+  setTransform(){}, clearRect(){ fills.clear(); }, save(){}, restore(){}, translate(){},
+  beginPath(){}, closePath(){}, arc(){}, rotate(id){this.id=-id;}, lineTo(){}, stroke(){},
+  moveTo(x,y){arrows.push(-y);}, fill(){fills.set(this.id,this.fillStyle);}, fillText(s){text.push(s);}
+};
+const canvas={getContext:()=>g,getBoundingClientRect:()=>({width:640,height:480})};
+global.window = {devicePixelRatio:1};
+global.document = {getElementById:id=>id==="track-map" ? canvas : id==="legend" ? legend : element};
+const row = pos => ({pos,plid:pos,heading_rad:pos,x:pos*60,y:30,arrow:"unknown"});
+const [a,b,c,d]=[1,2,3,4].map(row);
+const race={session:{mode:"race"},rows:[d,b,a,c],me:null};
+const {gold,silver,bronze,unknown}=MAP_COLORS;
+assert.equal(new Set([gold,silver,bronze,unknown]).size,4);
+const colours=()=>[1,2,3,4].map(id=>fills.get(id));
+drawMap(race);
+assert.deepEqual(colours(),[gold,silver,bronze,unknown]);
+assert.equal(new Set(arrows).size,1);
+for (const color of colours()) assert.ok(legend.innerHTML.includes(color));
+assert.match(legend.innerHTML,/lg_first.*lg_second.*lg_third.*lg_other.*h_pit/);
+inspected=driverRef(race,b);
+const next={...race,rows:[{...a,pos:2,x:62},{...b,pos:1,x:122},c,d]};
+mapSample={state:next,time:0,motion:mapTransition(race,next)};
+drawMap(mapAt(POLL_MS/2));
+assert.deepEqual(colours(),[silver,gold,bronze,unknown]);
+assert.ok(mapHits.marks.find(m=>m.c.plid===2).selected);
+// The pair follows the two drivers through overtakes and interpolated frames.
+chooseSide(race,"A",a);
+chooseSide(race,"B",d);
+drawMap(mapAt(POLL_MS/2));
+assert.deepEqual(colours(),["#6de0ef",gold,bronze,"#d3baff"]);
+assert.match(legend.innerHTML,/#6de0ef.*h_driver A.*#d3baff.*h_driver B/);
+assert.ok(mapHits.marks.find(m=>m.c.plid===2).selected);
+drawMap({...race,me:{row:2},rows:[d,b,{...a,me:true},c]});
+assert.deepEqual(colours(),[MAP_COLORS.own,unknown,unknown,MAP_COLORS.B]);
+assert.ok(!legend.innerHTML.includes("h_driver A") && legend.innerHTML.includes("h_driver B"));
+const engineer = {...race,me:{row:1},
+    rows:[{...d,arrow:"behind"},{...b,me:true},{...a,arrow:"ahead"},{...c,arrow:"lap_ahead"}]};
+drawMap(engineer);
+assert.deepEqual(colours(),[MAP_COLORS.A,MAP_COLORS.own,MAP_COLORS.lap_ahead,MAP_COLORS.B]);
+assert.match(legend.innerHTML,/h_driver A.*h_driver B/);
+assert.ok(mapHits.marks.find(m=>m.c.plid===2).selected);
+assert.ok(!legend.innerHTML.includes(gold));
+followed=driverRef(race,d);
+drawMap(next);
+assert.deepEqual(colours(),[undefined,undefined,undefined,MAP_COLORS.B]);
+chooseSide(next,"B",null);
+drawMap(next);
+assert.deepEqual(colours(),[undefined,undefined,undefined,unknown]);
+assert.ok(legend.innerHTML.includes("h_driver A") && !legend.innerHTML.includes("h_driver B"));
+followed=inspected=null;
+chooseSide(next,"A",c);
+drawMap(next);
+assert.deepEqual(colours(),[silver,gold,MAP_COLORS.A,unknown]);
+chooseSide(next,"A",null);
+drawMap(engineer);
+assert.deepEqual(colours(),[MAP_COLORS.ahead,MAP_COLORS.own,MAP_COLORS.lap_ahead,MAP_COLORS.behind]);
+assert.ok(!legend.innerHTML.includes("h_driver"));
+drawMap({...race,rows:[{...a,x:null},b,c,d]});
+assert.deepEqual(colours(),[undefined,silver,bronze,unknown]);
+assert.ok(!legend.innerHTML.includes("h_driver"));
+for (const mode of ["practice","qualifying"]) {
+  const timed={me:null,session:{mode},rows:[{...a,best_ms:60000},{...b,best_ms:62000},c,d]};
+  drawMap(timed);
+  assert.deepEqual(colours(),[gold,silver,unknown,unknown]);
+  drawMap({...timed,rows:[a,b,c,{...d,pos:0}]});
+  assert.deepEqual(colours(),[unknown,unknown,unknown,unknown]);
+  chooseSide(timed,"B",b);
+  drawMap(timed);
+  assert.deepEqual(colours(),[gold,MAP_COLORS.B,unknown,unknown]);
+  drawMap({...timed,me:{row:0},rows:[{...a,me:true},b,c,d]});
+  assert.deepEqual(colours(),[MAP_COLORS.own,MAP_COLORS.B,unknown,unknown]);
+  chooseSide(timed,"B",null);
+}
+drawMap({...race,me:{row:0},rows:[{...a,me:true},b,c,d]});
+assert.deepEqual(colours(),[MAP_COLORS.own,unknown,unknown,unknown]);
+assert.ok(!legend.innerHTML.includes(gold));
+assert.deepEqual(text,[]);
+"""
+    )
+
+
+def test_hollow_markers_use_full_laps_to_the_leader_and_keep_podium_and_driver_colours():
+    _run_page_script(
+        r"""
+const assert = require("node:assert/strict");
+const legend = {dataset:{}}, element = {classList:{toggle(){}}};
+const strokes = [], fills = [], labels = [];
+const g = {
+  setTransform(){}, clearRect(){strokes.length=fills.length=labels.length=0;},
+  save(){}, restore(){}, translate(){}, beginPath(){}, closePath(){}, arc(){},
+  rotate(){}, moveTo(){}, lineTo(){}, rect(){}, fillRect(){},
+  fill(){fills.push(this.fillStyle);}, stroke(){strokes.push(this.strokeStyle);},
+  fillText(label){labels.push(label);}
+};
+const canvas={getContext:()=>g,getBoundingClientRect:()=>({width:640,height:480})};
+global.window = {devicePixelRatio:1};
+global.document = {getElementById:id=>id==="track-map" ? canvas : id==="legend" ? legend : element};
+const car={plid:4,x:15,y:60,heading_rad:0,pos:2,pit:true,lap:2,laps_down:1};
+const race={session:{mode:"race"},me:null,rows:[car]};
+inspected=followed=driverRef(race,car);
+drawMap(race);
+assert.match(legend.innerHTML,/dot lapped.*lg_lapped/);
+assert.ok(strokes.includes("#fff") && strokes.includes(MAP_COLORS.silver));
+assert.ok(!fills.includes(MAP_COLORS.silver));
+assert.deepEqual(labels,["P"]);
+assert.ok(mapHits.marks[0].lapped && mapHits.marks[0].selected);
+chooseSide(race,"A",car);
+drawMap(race);
+assert.ok(strokes.includes("#fff") && strokes.includes(MAP_COLORS.A));
+assert.ok(!fills.includes(MAP_COLORS.A) && !strokes.includes(MAP_COLORS.silver));
+assert.deepEqual(labels,["P"]);
+drawMap({...race,me:{row:1},rows:[{...car,arrow:"behind"},{plid:5,me:true,x:null,y:null}]});
+assert.ok(strokes.includes("#fff") && strokes.includes(MAP_COLORS.A));
+assert.ok(!fills.includes(MAP_COLORS.A) && !strokes.includes(MAP_COLORS.behind));
+assert.deepEqual(labels,["P"]);
+chooseSide(race,"A",null);
+for (const mode of ["practice","qualifying"]) {
+  drawMap({...race,session:{mode}});
+  assert.ok(!legend.innerHTML.includes("lg_lapped") && !mapHits.marks[0].lapped);
+}
+for (const laps_down of [null,undefined,0]) {
+  drawMap({...race,rows:[{...car,laps_down}]});
+  assert.ok(legend.innerHTML.includes("lg_lapped") && !mapHits.marks[0].lapped);
+  assert.ok(fills.includes(MAP_COLORS.silver));
+}
+drawMap({...race,me:{row:0},rows:[{...car,heading_rad:null,me:true,laps_down:2}]});
+assert.ok(strokes.includes(MAP_COLORS.own) && !fills.includes(MAP_COLORS.own));
+assert.ok(legend.innerHTML.includes("lg_lapped"));
+drawMap({...race,me:{row:0},rows:[{...car,me:true,laps_down:0}]});
+assert.ok(fills.includes(MAP_COLORS.own) && !mapHits.marks[0].lapped);
 """
     )
 
@@ -434,8 +670,8 @@ assert.deepEqual(sectorComparisons(race, me), [ahead, behind]);
 assert.deepEqual(sectorComparisons(race, first), [{label: "Behind · P2", delta:[0.2,-0.42]}]);
 assert.deepEqual(sectorComparisons(race, third), [{label: "Ahead · P2", delta:[-0.23,0]}]);
 const html = sectorTable(race,me);
-assert.match(html, /Ahead · P1<\/th><td class="good">−0.200/);
-assert.match(html, /Behind · P3<\/th><td class="bad">\+0.230<\/td><td class="">0.000/);
+assert.match(html, /Ahead · P1<\/th><td class="good previous-sector">−0.200/);
+assert.match(html, /Behind · P3<\/th><td class="bad previous-sector">\+0.230<\/td><td class="previous-sector">0.000/);
 for (const change of [{lap:5},{sectors:null},{sectors:[{ms:31100}]}]) {
   const state = {...race, rows:[first, me, {...third, ...change}]};
   assert.deepEqual(sectorComparisons(state,me),[ahead,{label:behind.label,delta:null}]);
@@ -453,6 +689,107 @@ assert.deepEqual(sectorComparisons({...race,live:false},me),[]);
 assert.equal(sectorTable({...race,session:{sectors:0}},me),"");
 """
     )
+
+
+def test_live_sectors_replace_old_cells_and_compare_only_matching_splits():
+    _run_page_script(
+        r"""
+const assert = require("node:assert/strict");
+T = {h_sector:"S{n}",me_sector_times:"Sectors (s)",driver_split_delta:"Δ S{n} vs best"};
+const s = ms => ({ms,mark:0});
+const a = {plid:1,pos:1,lap:4,sectors:[s(21000),s(32000),s(17000)],current_sectors:[s(20500)]};
+const b = {plid:2,pos:2,lap:4,sectors:[s(21200),s(31500),s(17400)],
+  current_sectors:[s(20400),s(30900)],best_lap_sectors_ms:[20700,31000,17000]};
+const state = {live:true,session:{mode:"race",sectors:3,track:"BL1"},rows:[a,b],me:{row:1}};
+assert.deepEqual(sectorComparisons(state,b)[0].delta,[-0.1,null,0.4]);
+assert.deepEqual(comparisonSectors(state,a).map(p=>p.delta),[0.1,0.5,-0.4]);
+assert.deepEqual(comparisonSectors(state,b,a).map(p=>p.delta),[-0.1,-0.5,0.4]);
+const html=sectorTable(state,b);
+assert.match(html,/class="v">20.400/);
+assert.match(html,/class="v">30.900/);
+assert.match(html,/class="v previous-sector">17.400/);
+assert.match(html,/class="good">−0.100<\/td><td>—<\/td><td class="bad previous-sector">\+0.400/);
+assert.doesNotMatch(html,/21.200|31.500|NaN|undefined/);
+assert.match(driverDetails(state,b),/Δ S2 vs best.*−0.400 s/);
+const first={...b,lap:1,sectors:null,current_sectors:[s(19900)]};
+assert.deepEqual(driverDeltas(state,first,{...a,lap:1,sectors:null}),[-0.6,null,null]);
+assert.deepEqual(driverDeltas(state,b,{...a,lap:5}),[-0.6,-1.1,null]);
+assert.equal(driverDeltas(state,b,{...a,lap:6}),null);
+state.session.mode="qualifying";
+state.me.previous_best_sectors_ms=[21100,31900,17300];
+state.me.qualifying_ref_sectors_ms=[20000,30000,17000];
+a.best_ms=67000;
+assert.deepEqual(sectorComparisons(state,b).map(row=>row.delta),[[-0.3,-0.1,0.1],[0.4,0.9,0.4]]);
+assert.deepEqual(driverDeltas(state,b,{...a,lap:9}),[-0.1,null,0.4]);
+"""
+    )
+
+
+def test_final_sector_gets_a_short_highlight_on_crossing_for_that_driver_only():
+    _run_page_script(
+        r"""
+const assert = require("node:assert/strict");
+const a={plid:1,lap:2,name:"A",last_ms:60000,sectors:[{ms:29000},{ms:31000}]};
+const b={...a,plid:2,name:"B"};
+last={live:true,rows:[a,b],session:{mode:"race",track:"BL1",sectors:2}};
+lastSeen=1000;
+const next={...a,lap:3};
+const state={...last,rows:[b,next]};
+updateSectorLights(state,1100);
+assert.ok(sectorAge(next,0) && !sectorAge(next,1) && sectorAge(b,1));
+last=state;
+lastSeen=1100+FINISH_HOLD_MS;
+updateSectorLights(state,lastSeen);
+assert.ok(sectorAge(next,1));
+updateSectorLights({...state,rows:[{...next,lap:4,name:"C"}]},lastSeen+100);
+assert.ok(sectorAge(next,1));
+"""
+    )
+
+
+def test_archived_crossings_follow_the_selected_picture_even_when_the_same_driver_crosses_live():
+    _run_page_script(r"""
+const assert = require("node:assert/strict");
+const archive = timingArchive();
+const sample = (ms, lap) => {
+  const state = {live:true,session:{track:"BL1",mode:"race",sectors:2},
+    rows:[{plid:1,name:"A",lap,last_ms:60000,sectors:[{ms:29000},{ms:31000}]}]};
+  updateSectorLights(state,ms);
+  last = state; lastSeen = ms;
+  archive.push(state,ms/1000);
+};
+const bright = t => !sectorAge(archive.at(t).rows[0],1);
+sample(1000,2);
+sample(1100,3);
+assert.equal(bright(1),false);
+assert.equal(bright(1.1),true);
+sample(3000,3);
+sample(5200,3);
+assert.equal(bright(5.2),false);
+assert.equal(bright(3),true);
+assert.equal(bright(1.1),true);
+assert.equal(bright(1),false);
+""")
+
+
+def test_mpr_final_sector_hold_follows_paused_game_time_and_resets_on_rewind():
+    _run_page_script(r"""
+const assert = require("node:assert/strict");
+const sample = (now,ms,lap) => {
+  const session = {mode:"race",track:"BL1",sectors:2,replay:true,replay_ms:ms};
+  const row = {plid:1,name:"A",lap,last_ms:60000,sectors:[{ms:29000},{ms:31000}]};
+  const state = {live:true,session,rows:[row]};
+  updateSectorLights(state,now);
+  last = state; lastSeen = now;
+  return !sectorAge(row,1);
+};
+assert.equal(sample(1000,119900,2),false);
+assert.equal(sample(1100,120000,3),true);
+assert.equal(sample(4000,120000,3),true);
+assert.equal(sample(6800,120000,3),true);
+assert.equal(sample(6900,120500,3),true);
+assert.equal(sample(7000,120100,3),false);
+""")
 
 
 def test_timed_modes_compare_real_reference_laps_without_race_intervals():
@@ -492,7 +829,7 @@ let now = 10000, name = "BL1", attempts = 0;
 Date.now = () => now;
 draw = drawMap = () => {};
 json = async path => {
-  if (path === "state.json") return {session:{track:name}};
+  if (path === "state.json") return {session:{track:name},rows:[],flags:{yellow:[]}};
   attempts++;
   if (attempts === 1) throw Error("offline");
   if (attempts === 2) return {track:"SO4",xy:[[1,2]]};
@@ -535,7 +872,7 @@ const assert = require("node:assert/strict");
 let name = "BL1", finish, states = 0, requests = 0;
 draw = drawMap = () => {};
 json = async path => {
-  if (path === "state.json") { states++; return {session:{track:name}}; }
+  if (path === "state.json") { states++; return {session:{track:name},rows:[],flags:{yellow:[]}}; }
   requests++;
   if (name === "BL1") return new Promise(resolve => {finish = resolve;});
   return {track:name,xy:[[0,1]]};
@@ -560,18 +897,38 @@ json = async path => {
     )
 
 
-def test_the_page_asks_for_the_picture_four_times_a_second():
-    assert "setInterval(tick, 250)" in PAGE
-    assert len(re.findall(r"setInterval\(", PAGE)) == 1
+def test_the_page_asks_for_the_picture_ten_times_a_second():
+    assert "const POLL_MS = 100;" in PAGE
+    _run_page_script(r"""
+const assert = require("node:assert/strict");
+let now=0,timer=null,finish;
+const performance={now:()=>now};
+function setTimeout(fn,ms){assert.equal(timer,null);timer={fn,ms};}
+tick=()=>new Promise(resolve=>{finish=resolve;});
+(async()=>{
+  for (const [elapsed,delay] of [[15,85],[105,0],[205,0],[25,75],[100,0]]) {
+    const pending=pollTiming();
+    assert.equal(timer,null);
+    now+=elapsed;
+    finish();await pending;
+    assert.equal(timer.fn,pollTiming);
+    assert.equal(timer.ms,delay);
+    now+=timer.ms;timer=null;
+  }
+  const pending=pollTiming();
+  remoteEnded=true;
+  finish();await pending;
+  assert.equal(timer,null);
+})().catch(error=>{console.error(error);process.exitCode=1;});
+""")
     # One question at a time, and an answer that does not come is given up
     # on: after that long the page says there is no signal.
     assert "if (asking) return;" in PAGE and "finally { asking = false; }" in PAGE
     assert "setTimeout(() => stop.abort(), LOST_MS)" in PAGE and "signal: stop.signal" in PAGE
     assert "const LOST_MS = 4000;" in PAGE
-    assert "drawHeader(last, Date.now() - lastSeen > LOST_MS)" in PAGE
-    assert (
-        'if (last) drawHeader(last, true); else { $("state").textContent = say("no_signal")' in PAGE
-    )
+    assert "const lost = Date.now() - lastSeen > LOST_MS" in PAGE
+    assert "drawHeader(state, lost)" in PAGE
+    assert '$("state").textContent = say("no_signal")' in PAGE
 
 
 def _picture() -> dict:
@@ -625,35 +982,563 @@ def test_the_sectors_are_columns_after_the_last_lap_hidden_where_there_is_no_roo
     assert "td.pb, .v.pb," in PAGE
 
 
+_DRIVER_DOM = """
+const assert = require("node:assert/strict");
+const nodes = new Map();
+function element(id) {
+  if (!nodes.has(id)) {
+    const classes = new Set(), attrs = new Map();
+    const node = {
+      writes:0, style:{}, dataset:{},
+      classList:{
+        toggle(name, on) { node.writes++; if (on) classes.add(name); else classes.delete(name); },
+        contains(name) { return classes.has(name); },
+      },
+      setAttribute(k,v) { node.writes++; attrs.set(k,v); },
+      getAttribute(k) { return attrs.get(k); },
+    };
+    for (const key of ["innerHTML", "textContent", "className"]) {
+      let value = "";
+      Object.defineProperty(node, key, {
+        get() { return value; }, set(s) { node.writes++; value = s; }
+      });
+    }
+    nodes.set(id, node);
+  }
+  return nodes.get(id);
+}
+const document = {getElementById:element, querySelector:element};
+const lit = id => $(id).classList.contains("active");
+"""
+
+
+def test_live_card_speed_changes_without_refreshing_selectors_or_times():
+    _run_page_script(
+        _DRIVER_DOM
+        + r"""
+const car = {plid:7,name:"A",speed_kmh:162.8,pos:1};
+const other = {plid:8,name:"A",speed_kmh:245.2,pos:2};
+const speed = $("speed-a"), select = $("pair-a"), body = $("body-a");
+for (const mode of ["practice","qualifying","race"]) {
+  const state = {live:true,session:{mode},rows:[car,other],me:{row:1,speed_kmh:253}};
+  followed = driverRef(state,other);
+  chooseSide(state,"A",car);
+  syncComparison(state,car);
+  assert.match(speed.innerHTML,/163 <small>km\/h.*−82/);
+  const previous = [select.writes,speed.writes,body.writes];
+  car.speed_kmh=163.1;
+  syncComparison(state,car);
+  assert.deepEqual([select.writes,speed.writes,body.writes],previous);
+  car.speed_kmh=0;
+  syncComparison(state,car);
+  assert.match(speed.innerHTML,/>0 <small>km\/h/);
+  assert.deepEqual([select.writes,body.writes],[previous[0],previous[2]]);
+  drawSpeed({...state,me:null},"A",other,[]);
+  assert.match(speed.innerHTML,/>245 /);
+  drawSpeed({...state,live:false},"A",other,[]);
+  assert.match(speed.innerHTML,/>— /);
+  for (const speed_kmh of [null,undefined,NaN,-1]) {
+    drawSpeed(state,"A",{...car,speed_kmh},[]);
+    assert.match(speed.innerHTML,/>— /);
+  }
+  car.speed_kmh=162.8;
+}
+"""
+    )
+
+
+def test_penalty_labels_follow_each_driver_and_clear_without_changing_selection():
+    _run_page_script(
+        _DRIVER_DOM
+        + """
+T = {penalty_dt:"Drive-through", penalty_sg:"Stop-go", penalty_time:"Time penalty {time}"};
+const own = {name:"A", pos:1, penalty:"DT"};
+const penalised = {plid:5, name:"B", pos:2, penalty:"+45 s"};
+const state = {live:true, session:{mode:"race"}, rows:[own, penalised], me:{row:0}};
+chooseSide(state,"B",penalised);
+const badge=()=>{syncComparison(state,penalised);return $("status-b").innerHTML;};
+drawDriver(state);
+assert.match($("driver-times").innerHTML, /aria-label="Drive-through"[^>]*>DT</);
+assert.match(badge(), /aria-label="Time penalty [+]45 s"[^>]*>[+]45 s</);
+own.penalty = "";
+penalised.penalty = "SG";
+drawDriver(state);
+assert.doesNotMatch($("driver-times").innerHTML, /class="penalty"/);
+assert.match(badge(), /aria-label="Stop-go"[^>]*>SG</);
+penalised.penalty = "";
+assert.doesNotMatch(badge(), /class="penalty"/);
+"""
+    )
+
+
+def test_driver_inputs_distinguish_zero_missing_and_opposite_steering():
+    assert 'id="steer-wheel"' in PAGE and 'id="bar-steer"' not in PAGE
+    _run_page_script(
+        _DRIVER_DOM
+        + """
+T = {lang:"es"};
+const me = {row:0,throttle_pct:83.5,brake_pct:0,clutch_pct:null,steer_deg:12.4};
+const state = {live:true,session:{mode:"race"},rows:[{name:"Local",pos:1}],me};
+drawDriver(state);
+assert.equal($("driver-inputs").hidden,false);
+assert.equal($("val-throttle").textContent,"84%");
+assert.equal($("val-brake").textContent,"0%");
+assert.equal($("val-clutch").textContent,"—");
+assert.equal($("val-steer").textContent,"← 12,4°");
+assert.equal($("steer-wheel").style.transform,"rotate(-12.4deg)");
+const writes = $("val-throttle").writes;
+drawDriver({...state,me:{...me,steer_deg:-7.1}});
+assert.equal($("val-throttle").writes,writes);
+assert.equal($("val-steer").textContent,"7,1° →");
+assert.equal($("steer-wheel").style.transform,"rotate(7.1deg)");
+drawInputs({...me,steer_deg:0});
+assert.equal($("val-steer").textContent,"0,0°");
+assert.equal($("steer-wheel").style.transform,"rotate(0deg)");
+assert.ok(!$("input-steer").classList.contains("missing"));
+drawDriver({...state,live:false});
+assert.ok($("input-steer").classList.contains("missing"));
+assert.equal($("val-steer").textContent,"—");
+for (const id of ["brake","throttle","clutch"]) {
+  assert.equal($("val-"+id).textContent,"—");
+  assert.equal($("bar-"+id).style.transform,"scaleX(0)");
+}
+drawDriver({...state,me:null});
+assert.equal($("driver-inputs").hidden,true);
+"""
+    )
+
+
 def test_the_driver_panel_prioritises_pace_wheels_rivals_and_strategy():
-    for key in ("me_performance", "me_tyres", "me_rivals", "me_strategy", "me_gear", "me_speed"):
+    for key in ("me_performance", "me_car", "me_rivals", "me_strategy", "me_gear", "me_speed"):
         assert f'say("{key}")' in PAGE
-    assert not re.search(r"me\.(rpm|throttle_pct|brake_pct)", PAGE)
+    assert "me.rpm" not in PAGE
     assert PAGE.count("font-variant-numeric: tabular-nums") >= 6
     _run_page_script(
-        """
-const assert = require("node:assert/strict");
-const panel = {classList: {toggle() {}}};
-const document = {getElementById: () => panel, querySelector: () => panel};
+        _DRIVER_DOM
+        + """
+const panel = () => $("driver-times").innerHTML + $("driver-extras").innerHTML;
 T = {lang: "es", me_fuel_margin: "Meta ≈ {margin} v", me_gap_leader: "Al líder {gap}"};
 const car = {pos: 2, name: "R<1", lap: 5, gap_s: 2.4, trend_s: -0.5};
 const me = {row: 0, speed_kmh: 173.2, gear: "4", delta_ms: -182, pace_3_ms: 71123,
             ahead: car, behind: {...car, pos: 4}, fuel_pct: 12.5, fuel_laps: 5.0,
             fuel_burn_pct_per_lap: 2.5, fuel_margin_laps: -0.2,
-            tyres: [{corner: "FL", temp_c: 93, delta_c: -2, lock: 0, spin: null, slide: 2}]};
+            tyres: [{corner: "FL", temp_c: 93, delta_c: -2, active: ["slide"]},
+                    {corner: "<fake>", temp_c: 100, active: ["<fake>"]}]};
 const state = {live: true, session: {mode: "race"}, rows: [{name:"<Me>", pos: 3}], me};
 drawDriver(state);
 for (const text of ["&lt;Me&gt;", "R&lt;1", "173 ", ">4</div>", "1:11.123", "−0.182 s",
-                    'class="air">93', 'class="down">−2', 'class="zero">0', 'class="missing">—',
-                    'class="slide">2', 'class="trend good">−0.5', 'class="trend bad">−0.5',
+                    'class="trend good">−0.5', 'class="trend bad">−0.5',
                     "2,50 %", "Meta ≈ −0,2 v · −0,50 %"]) {
-  assert.ok(panel.innerHTML.includes(text), text);
+  assert.ok(panel().includes(text), text);
 }
-assert.ok(!panel.innerHTML.includes("<Me>"));
+assert.doesNotMatch(panel() + $("wheels").innerHTML, /<Me>|R<1|<fake>/);
+assert.equal($("air-FL").textContent, "93°");
+assert.equal($("heat-FL").textContent, "−2°");
+assert.equal($("heat-FL").className, "down");
+assert.ok(lit("slide-FL") && !lit("spin-FL") && !lit("lock-FL"));
 assert.ok(!strategy(me, false).includes("Meta"));
 assert.ok(!strategy({...me, fuel_margin_laps:null}, true).includes("Meta"));
 assert.ok(strategy({...me, fuel_burn_pct_per_lap:null}, true).includes("Meta ≈ −0,2 v</div>"));
 drawDriver({...state, me:{row:0}});
-assert.doesNotMatch(panel.innerHTML, /NaN|undefined|<Me>|Meta|[0-9] %/);
+assert.doesNotMatch(panel(), /NaN|undefined|<Me>|Meta|[0-9] %/);
+assert.equal($("air-FL").textContent, "—");
+assert.equal($("heat-FL").textContent, "—");
+assert.ok(!lit("slide-FL"));
+"""
+    )
+
+
+_WHEEL_CLOCK = """
+let now = 0, serial = 0;
+const performance = {now: () => now}, timers = new Map();
+function setTimeout(fn, delay) {
+  timers.set(++serial, {due:now + delay, fn});
+  return serial;
+}
+function clearTimeout(id) { timers.delete(id); }
+function advance(ms) {
+  now += ms;
+  for (const [id, timer] of timers) {
+    if (timer.due <= now) { timers.delete(id); timer.fn(); }
+  }
+}
+const fl = {corner:"FL", temp_c:86, delta_c:-2, active:[]};
+const rr = {corner:"RR", temp_c:81, delta_c:0, active:[]};
+const driver = {plid:7, name:"Alex", lap:4, stops:0, pit:false};
+const state = {live:true, session:{mode:"race", track:"BL1"}, rows:[driver],
+               me:{row:0, tyres:[rr, fl]}, flags:{yellow:[]}};
+const drawTyres = () => drawWheels(state, state.me, driver);
+const reading = id => $(id).textContent;
+"""
+
+
+def test_texts_recover_before_setting_up_listeners_and_polling_once():
+    _run_page_script(
+        _DRIVER_DOM
+        + r"""
+const events = [], delays = [];
+document.documentElement = {};
+document.addEventListener = name => events.push(name);
+$("board").querySelector = selector => {
+  assert.equal(selector,".scroll");
+  return $("rows").parentElement;
+};
+const window = {addEventListener:name => events.push(name)};
+const matchMedia = () => ({matches:false});
+for (const id of ["rows","map-follow","full-map","picks","log-key","activate-a","activate-b",
+                  "driver-menu","obs-a","obs-b","open-cards","open-driver","views","pair-a","pair-b",
+                  "history","bc-start","bc-range","bc-stage","broadcast"])
+  $(id).addEventListener = name => events.push(name);
+const canvasEvents = [];
+$("track-map").addEventListener = name => canvasEvents.push(name);
+let requests = 0, polls = 0, intervals = 0;
+const labels = {lang:"es",title:"Tiempos",h_board:"Posiciones",driver_hint:"Elige un piloto"};
+json = async path => {
+  assert.equal(path,"strings.json");
+  if (++requests === 1) throw Error("offline");
+  return requests === 2 ? {} : labels;
+};
+function setTimeout(fn,ms) {
+  if (fn===pollTiming) { assert.ok(ms>=0 && ms<=100); intervals++; return; }
+  delays.push(ms); setImmediate(fn);
+}
+tick = async () => { polls++; };
+(async () => {
+  await start();
+  assert.equal(requests,3);
+  assert.equal(delays.length,2);
+  assert.ok(delays.every(ms=>ms>=500));
+  assert.equal(document.documentElement.lang,"es");
+  assert.equal($("h-board").textContent,labels.h_board);
+  assert.equal($("board-hint").textContent,labels.driver_hint);
+  assert.deepEqual(events.sort(),["blur",...Array(5).fill("change"),...Array(14).fill("click"),
+    "contextmenu","dblclick","focusin","fullscreenchange","input","keydown","keydown","pagehide",
+    "pointercancel","pointerdown","pointerdown","pointermove","resize","resize"]);
+  assert.deepEqual(canvasEvents.sort(),["click","contextmenu","pointercancel","pointerdown","pointerleave","pointermove"]);
+  assert.equal(polls,1);
+  assert.equal(intervals,1);
+})().catch(error => { console.error(error); process.exitCode = 1; });
+"""
+    )
+
+
+def test_header_distinguishes_replay_and_pause_from_live_timing_and_signal_loss():
+    _run_page_script(
+        _DRIVER_DOM
+        + _WHEEL_CLOCK
+        + r"""
+T = {live:"Live", paused:"Paused", replay:"Replay", no_signal:"No signal", waiting:"Waiting"};
+function checkStatus(text, className, lost = false) {
+  drawHeader(state, lost);
+  assert.equal(reading("state"), text);
+  assert.equal($("state").className, className);
+}
+checkStatus("Live", "state live");
+state.session.replay = true;
+checkStatus("Replay", "state replay");
+state.session.paused = true;
+checkStatus("Paused", "state paused");
+checkStatus("No signal", "state lost", true);
+state.session.paused = false;
+checkStatus("Replay", "state replay");
+state.session.replay = false;
+state.live = false;
+checkStatus("Waiting", "state");
+"""
+    )
+
+
+def test_lost_timing_keeps_the_delayed_lap_record_and_progress_in_the_header():
+    _run_page_script(
+        _DRIVER_DOM
+        + r"""
+T = {lap_of:"{lap}/{total}", fastest:"{who} {time}", no_signal:"Offline"};
+const frame = (lap,name) => ({live:true,rows:[{plid:1,name}],fastest:{ms:60000,name},
+  session:{mode:"race",track:"BL1",leader_lap:lap,laps_total:10},
+  flags:{yellow:[],finish:lap===10}});
+last = frame(10,"Future");
+const past = frame(4,"Earlier");
+broadcast = {pick:()=>past,delayed:()=>true,lost(){}};
+json = async () => { throw Error("offline"); };
+(async () => {
+  await tick();
+  assert.equal($("state").textContent,"Offline");
+  assert.equal($("laps").textContent,"4/10");
+  assert.match($("fast").innerHTML,/Earlier/);
+  assert.equal($("progress-fill").style.width,"30.0%");
+  assert.equal($("flag").hidden,true);
+  assert.equal(last.session.leader_lap,10);
+})().catch(error => { console.error(error); process.exitCode = 1; });
+"""
+    )
+
+
+def test_empty_first_poll_and_lost_connection_cannot_leave_live_alerts():
+    _run_page_script(
+        _DRIVER_DOM
+        + _WHEEL_CLOCK
+        + r"""
+drawBoard = drawMap = () => {};
+state.session.track = null;
+state.flags.yellow = ["Alex"];
+driver.blue = true;
+fl.active = ["lock"];
+let answer = {};
+json = async () => {
+  if (answer === "offline") throw Error("lost");
+  return answer;
+};
+function checkOffline() {
+  assert.equal($("flag").hidden,true);
+  for (const id of ["driver","detail","board"]) assert.ok($(id).classList.contains("offline"),id);
+  assert.ok(!lit("lock-FL"));
+  assert.equal(reading("thermal-FL"),"");
+  assert.equal(timers.size,0);
+}
+(async () => {
+  await tick();
+  assert.equal(last,null);
+  assert.equal($("state").className,"state lost");
+  draw();
+  answer = state;
+  await tick();
+  fl.temp_c++;
+  await tick();
+  assert.ok(lit("lock-FL") && !$("flag").hidden);
+  assert.equal(reading("thermal-FL"),"↑");
+  for (answer of ["offline",{},null,{session:{},rows:[]}]) {
+    await tick();
+    assert.equal(last,state);
+    checkOffline();
+    draw();
+    checkOffline();
+  }
+  answer = {...state,live:false};
+  await tick();
+  checkOffline();
+  answer = state;
+  await tick();
+  assert.ok(lit("lock-FL") && !$("flag").hidden);
+  assert.ok(!$("board").classList.contains("offline"));
+  assert.equal(reading("thermal-FL"),"");
+})().catch(error => { console.error(error); process.exitCode = 1; });
+"""
+    )
+
+
+def test_observer_uses_the_grip_overlays_event_order_and_colours():
+    pytest.importorskip("PySide6")
+    pytest.importorskip("pyqtgraph")
+    from lfs_telemetry.studio.widgets.live_modules.tyre_risk import LIGHT_COLORS, LIGHTS
+
+    lights = re.findall(r"\.event\.(\w+)\.active\s*\{\s*background:\s*(#[\da-f]+)", PAGE)
+    assert lights == [
+        (kind, colour.name()) for kind, colour in zip(LIGHTS, LIGHT_COLORS, strict=True)
+    ]
+    _run_page_script(f'require("node:assert/strict").deepEqual(TYRE_EVENTS, {json.dumps(LIGHTS)});')
+
+
+def test_dashboard_lamps_change_in_pits_and_disappear_on_signal_loss():
+    _run_page_script(
+        _DRIVER_DOM
+        + _WHEEL_CLOCK
+        + r"""
+T = {warn_engine:"Engine", warn_engine_severe:"Severe", warn_oil_warn:"Oil pressure"};
+const lights = $("dash-warnings");
+state.me.warnings = ["engine_severe","oil_warn","battery","fuel_warn"];
+drawTyres();
+assert.equal((lights.innerHTML.match(/class="dash-lamp /g)||[]).length,4);
+assert.match(lights.innerHTML, /engine_severe" role="img" title="Severe"/);
+assert.match(dashboardBadge(state,driver),/notice urgent.*Severe, Oil pressure/);
+assert.equal(dashboardBadge(state,{...driver}),"");
+const before = lights.writes;
+advance(1000);
+drawTyres();
+assert.equal(lights.writes,before);
+driver.pit = true;
+driver.stops++;
+drawTyres();
+assert.match(lights.innerHTML,/engine_severe/);
+state.me.warnings = ["engine"];
+drawTyres();
+assert.match(dashboardBadge(state,driver),/notice warning/);
+assert.doesNotMatch(lights.innerHTML,/severe|oil_warn|battery|fuel_warn/);
+state.me.warnings = [];
+drawTyres();
+assert.equal(lights.innerHTML,"");
+state.me.warnings = ["battery"];
+drawTyres();
+assert.match(lights.innerHTML,/battery/);
+drawHeader(state,true);
+assert.equal(lights.innerHTML,"");
+drawTyres();
+drawDriver({...state,me:null});
+assert.equal(lights.innerHTML,"");
+"""
+    )
+
+
+def test_impact_icons_identify_contact_type_and_never_infer_wall_speed():
+    _run_page_script(
+        _DRIVER_DOM
+        + r"""
+T = {lang:"es", impact_speed:"Acercamiento {speed} km/h", impact_strong:"Fuerte"};
+const badge = (incident,impact,closing_kmh) => eventBadges({events:{incident,impact,closing_kmh}}, true);
+assert.match(badge("contact","light",3.6), /impact light contact.*3,6 km\/h/);
+assert.match(badge("contact","medium",7.2), /impact medium contact/);
+assert.match(badge("contact","strong",28.8), /impact strong burst.*Fuerte.*28,8 km\/h/);
+assert.match(badge("object","strong",25.2), /impact strong object/);
+assert.match(badge("wall"), /impact unknown wall/);
+assert.doesNotMatch(badge("wall"), /km\/h|Fuerte|undefined/);
+assert.equal(badge("<fake>","strong",32),"");
+"""
+    )
+
+
+def test_public_incidents_and_repairs_identify_the_driver_in_all_sessions():
+    _run_page_script(
+        _DRIVER_DOM
+        + r"""
+T = {event_contact:"Car contact", event_repairing:"Repairing", zone_fl:"front left",
+     zone_body_minor:"minor bodywork", event_repaired:"Stop finished"};
+for(const mode of ["race","practice","qualifying"]) {
+  const r = {plid:3,name:"A",pos:1,events:{incident:"contact",off_path:true}};
+  const other = {plid:6,name:"B",pos:2,pit:true,events:{repair:"repairing",zones:["fl","body_minor"]}};
+  const state = {live:true,session:{mode},rows:[r,other],me:{row:0}};
+  assert.match(eventBadges(r), /notice off_path.*notice impact/);
+  assert.match(driverDetails(state,other),/Repairing · front left, minor bodywork/);
+  drawDriver(state);
+  assert.match($("driver-times").innerHTML,/Car contact/);
+  assert.doesNotMatch($("driver-times").innerHTML,/Repairing/);
+  other.events.repair="repaired";
+  assert.match(eventBadges(other),/notice repaired.*Stop finished/);
+  assert.equal(eventBadges({}),"");
+  assert.match(eventBadges({events:{retired:true}}),/notice retired/);
+}
+"""
+    )
+
+
+def test_wheel_diagram_updates_only_changed_readings_and_expires_each_arrow_independently():
+    assert ".wheels .up { color: #e8ad77;" in PAGE
+    assert ".wheels .down { color: #8ebfe3;" in PAGE
+    _run_page_script(
+        _DRIVER_DOM
+        + _WHEEL_CLOCK
+        + r"""
+drawTyres();
+const html = $("wheels").innerHTML;
+assert.equal((html.match(/class="corner"/g) || []).length, 4);
+assert.equal((html.match(/role="img"/g) || []).length, 12);
+assert.deepEqual(TYRE_EVENTS, ["lock", "spin", "slide"]);
+assert.equal((html.match(/viewBox="-12 -9 24 18"/g) || []).length, 12);
+assert.doesNotMatch(html, /wheel-key|wheel-label|me_tyre_live|me_events/);
+for (const kind of TYRE_EVENTS) {
+  assert.equal(html.split(TYRE_ICONS[kind]).length - 1, 4);
+  assert.ok(html.includes('title="me_' + kind + '" aria-label="me_' + kind + '"'));
+}
+assert.equal(reading("air-FL"), "86°");
+assert.equal(reading("heat-RR"), "0°");
+assert.equal(timers.size, 0);
+
+advance(100);
+fl.temp_c++; rr.temp_c--;
+fl.active = ["lock"]; rr.active = ["spin", "slide"];
+drawTyres();
+assert.equal(reading("air-FL"), "87°");
+assert.equal(reading("thermal-FL"), "↑");
+assert.equal($("thermal-FL").className, "thermal up");
+assert.equal(reading("thermal-RR"), "↓");
+assert.equal($("thermal-RR").className, "thermal down");
+assert.equal(reading("heat-FL"), "−2°");  // The change at the line is independent.
+assert.equal(timers.size, 2);
+for (const corner of ["FL","FR","RL","RR"]) {
+  for (const kind of ["lock","spin","slide"]) {
+    const id = kind + "-" + corner;
+    assert.ok(html.includes('id="' + id + '"'));
+    assert.equal(lit(id), ["lock-FL","spin-RR","slide-RR"].includes(id));
+    assert.equal(reading(id), "", "no count in " + id);
+    if (lit(id)) assert.equal($(id).getAttribute("aria-hidden"), "false");
+  }
+}
+const writes = () => Array.from(nodes, ([id, node]) => [id, node.writes]);
+const steady = writes();
+advance(250);
+drawTyres();
+assert.deepEqual(writes(), steady);
+assert.equal(serial, 2, "steady temperatures must not restart timers");
+
+fl.temp_c -= 2; fl.active = []; rr.active = ["spin"];
+drawTyres();
+assert.equal(reading("air-FL"), "85°");
+assert.equal(reading("thermal-FL"), "↓");
+assert.ok(!lit("lock-FL") && lit("spin-RR") && !lit("slide-RR"));
+assert.equal($("lock-FL").getAttribute("aria-hidden"), "true");
+assert.equal(timers.size, 2, "a reversal replaces the earlier timer");
+driver.lap++; fl.delta_c = 1;
+drawTyres();
+assert.equal(reading("heat-FL"), "+1°");
+assert.equal($("heat-FL").className, "up");
+advance(1749);
+assert.equal(reading("thermal-RR"), "↓");
+advance(1);  // 2,000 ms since RR cooled, 1,750 since FL reversed.
+assert.equal(reading("thermal-RR"), "");
+assert.equal(reading("thermal-FL"), "↓");
+advance(250);
+assert.equal(reading("thermal-FL"), "");
+assert.equal(reading("air-FL"), "85°");
+assert.equal(reading("heat-FL"), "+1°");
+assert.equal($("wheels").writes, 1);
+"""
+    )
+
+
+def test_wheel_diagram_drops_old_arrows_on_lost_data_and_changes_of_car_or_session():
+    _run_page_script(
+        _DRIVER_DOM
+        + _WHEEL_CLOCK
+        + """
+drawTyres();
+for (const change of [
+  () => driver.plid++, () => driver.name = "Sam", () => driver.lap--,
+  () => driver.pit = true, () => driver.pit = false, () => driver.stops++,
+  () => state.session.track = "SO4", () => state.session.mode = "practice",
+  () => state.session.epoch = 12, () => state.session.epoch++,
+  () => advance(LOST_MS),
+]) {
+  fl.temp_c++;
+  drawTyres();
+  assert.equal(reading("thermal-FL"), "↑");
+  change();
+  fl.temp_c--;
+  drawTyres();
+  assert.equal(reading("thermal-FL"), "", String(change));
+  assert.equal(timers.size, 0);
+}
+fl.temp_c++; rr.temp_c++; fl.active = ["lock"]; rr.active = ["spin"];
+drawTyres();
+state.me.tyres = [rr];
+drawTyres();
+assert.equal(reading("air-FL"), "—");
+assert.equal(reading("thermal-FL"), "");
+assert.equal(reading("thermal-RR"), "↑");
+assert.ok(!lit("lock-FL") && lit("spin-RR"));
+state.me.tyres.push(fl);
+fl.temp_c++;
+drawTyres();
+assert.equal(reading("thermal-FL"), "");
+assert.ok(lit("lock-FL"));
+drawHeader(state, true);
+assert.equal(timers.size, 0);
+assert.ok(!lit("lock-FL") && !lit("spin-RR"));
+fl.temp_c--;
+drawTyres();
+assert.equal(reading("thermal-FL"), "");
+fl.temp_c--;
+drawTyres();
+assert.equal(reading("thermal-FL"), "↓");
+drawDriver({...state, me:null});
+assert.equal(timers.size, 0);
+assert.ok(!lit("lock-FL") && !lit("spin-RR"));
 """
     )

@@ -1,19 +1,14 @@
-"""Tests for the OpenVR overlay sink graceful-degradation path.
-
-These tests verify that when ``openvr`` is not installed (or SteamVR is
-not running), the sink reports ``available=False`` and every API call
-becomes a safe no-op, so the rest of the studio keeps running.
-
-The "happy path" of actually pushing pixels into SteamVR is covered by
-manual VR testing — it requires a live ``vrserver.exe`` and a headset.
-"""
+"""Simulated OpenVR placement, frame upload and graceful degradation."""
 
 from __future__ import annotations
 
 import sys
 import types
+from dataclasses import replace
 
 import pytest
+
+from tests.studio import _fake_openvr
 
 
 @pytest.fixture()
@@ -37,6 +32,7 @@ def test_api_is_safe_noop_without_openvr(no_openvr):
     sink = no_openvr.OpenVROverlaySink()
     # ensure_overlay returns False, never raises
     assert sink.ensure_overlay("speed") is False
+    assert sink.anchor_here() is False
     # upload returns False, never raises (image arg is unused on no-op path)
     assert sink.upload("speed", image=types.SimpleNamespace()) is False
     # set_visible / destroy_overlay / shutdown are no-ops
@@ -54,6 +50,44 @@ def test_overlay_pose_matrix_is_identity_rotation():
     assert m[1][:3] == (0.0, 1.0, 0.0)
     assert m[2][:3] == (0.0, 0.0, 1.0)
     assert (m[0][3], m[1][3], m[2][3]) == (0.1, -0.3, -2.0)
+
+
+@pytest.mark.parametrize("xyz", [(0.8, -0.45, -1.2), (-0.4, 0.7, -1.9), (0.0, 1.0, 0.0)])
+def test_facing_the_seat_keeps_the_panel_orthonormal_and_level(xyz):
+    import numpy as np
+
+    from lfs_telemetry.studio.vr.openvr_overlay import OverlayPose
+
+    matrix = np.array(OverlayPose(*xyz, face_center=True).to_matrix34())
+    rotation = matrix[:, :3]
+    assert matrix[:, 3] == pytest.approx(xyz)
+    assert rotation[:, 2] == pytest.approx(-np.array(xyz) / np.linalg.norm(xyz))
+    assert rotation[1, 0] == 0.0
+    assert rotation.T @ rotation == pytest.approx(np.eye(3))
+    assert np.linalg.det(rotation) == pytest.approx(1.0)
+
+
+def test_width_update_is_retried_without_replacing_the_transform(monkeypatch):
+    from lfs_telemetry.studio.vr.openvr_overlay import OpenVROverlaySink, OverlayPose
+
+    fake = _fake_openvr.install(monkeypatch)
+    sink = OpenVROverlaySink()
+    try:
+        initial = OverlayPose(width_m=0.25)
+        wider = replace(initial, width_m=0.42)
+        assert sink.ensure_overlay("speed", pose=initial)
+        handle = fake.overlay.transforms[0][0]
+        fake.overlay.fail_width = RuntimeError("width rejected")
+        assert not sink.ensure_overlay("speed", pose=wider)
+        assert "width rejected" in sink.last_error
+        fake.overlay.fail_width = None
+        assert sink.ensure_overlay("speed", pose=wider)
+        assert sink.last_error is None
+        assert sink.ensure_overlay("speed", pose=wider)
+        assert fake.overlay.widths == [(handle, initial.width_m), (handle, wider.width_m)]
+        assert len(fake.overlay.transforms) == 1
+    finally:
+        sink.shutdown()
 
 
 # ---------------------------------------------------------------------------
@@ -119,6 +153,7 @@ def _make_live_sink(openvr_mod, fake_overlay):
     sink._init_error = None
     sink._last_error = None
     sink._entries = {}
+    sink._seat_in_room = None
     return sink
 
 
@@ -141,6 +176,38 @@ def test_ensure_overlay_passes_ctypes_transform():
     assert isinstance(fake.transform, openvr.HmdMatrix34_t)
     # Must not raise — this is what pyopenvr does internally.
     ctypes.byref(fake.transform)
+
+
+def test_anchor_here_uses_the_pyopenvr_pose_array_without_initialising_steamvr(monkeypatch):
+    """Run the real pyopenvr argument conversion against a fake function table."""
+    import ctypes
+
+    openvr = pytest.importorskip("openvr")
+    calls = []
+
+    def read_headset(origin, delay, pointer, count):
+        calls.append((origin, delay, count))
+        pose = ctypes.cast(pointer, ctypes.POINTER(openvr.TrackedDevicePose_t))[0]
+        pose.bDeviceIsConnected = pose.bPoseIsValid = True
+        pose.eTrackingResult = openvr.TrackingResult_Running_OK
+        m = pose.mDeviceToAbsoluteTracking.m
+        m[0][0] = m[1][1] = m[2][2] = 1.0
+        m[1][3] = 1.5
+
+    system = types.SimpleNamespace(
+        function_table=types.SimpleNamespace(getDeviceToAbsoluteTrackingPose=read_headset)
+    )
+    system.getDeviceToAbsoluteTrackingPose = types.MethodType(
+        openvr.IVRSystem.getDeviceToAbsoluteTrackingPose, system
+    )
+    monkeypatch.setattr(openvr, "VRSystem", lambda: system)
+    overlay = _FakeOverlay()
+    sink = _make_live_sink(openvr, overlay)
+    assert sink.anchor_here()
+    assert sink.ensure_overlay("speed")
+    assert calls == [(openvr.TrackingUniverseStanding, 0.0, 1)]
+    assert overlay.tracking_origin == openvr.TrackingUniverseStanding
+    assert overlay.transform.m[1][3] == pytest.approx(1.3)
 
 
 def test_upload_passes_ctypes_pixel_buffer():

@@ -25,7 +25,7 @@ in stretches of a couple of metres, each with one value, and
 :meth:`LinePaint.paths` gathers the stretches of each colour into one
 polyline, so a few dozen items draw the whole lap.
 
-:class:`TrackAxis` says where the middle of the road is at a lap
+:class:`TrackAxis` says where the reference path is at a lap
 position, which way it runs and how far its edges are: what a mark beside
 the track (a corner number, the finish line) is placed with.
 
@@ -50,6 +50,7 @@ from .lap_position import LapAxis
 from .tyre_state import FAR_PAST_PEAK, MIN_LOAD_N, NEAR_LIMIT_SLIP_FRACTION, slip_in_peaks
 
 if TYPE_CHECKING:
+    from .track.loader import TrackGeometry
     from .track.pth import TrackProfile
 
 PthLike = str | _FsPath
@@ -826,7 +827,7 @@ def line_paint(
 
 
 # ---------------------------------------------------------------------------
-# The middle of the road, to place marks beside it
+# The reference path, to place marks beside the road
 # ---------------------------------------------------------------------------
 
 
@@ -838,19 +839,18 @@ class AxisPoint(NamedTuple):
     #: Unit vector across the road, pointing to the right of the direction of travel.
     right_x: float
     right_y: float
-    #: Distance from the middle of the road to each edge (0 when not known).
+    #: Distance from the reference path to each edge (0 when not known).
     left_m: float
     right_m: float
 
 
 @dataclass(frozen=True)
 class TrackAxis:
-    """The middle of the road against lap position.
+    """The reference path against lap position.
 
-    Built from the path of the track (:meth:`from_profile`) or, for a
-    track without one, from the line a lap drove (:meth:`from_trace`,
-    whose "middle of the road" is that line and whose edges are not
-    known). :meth:`at` is what a mark beside the track is placed with.
+    The path in a PTH or a track table need not lie halfway between the
+    two edges. Without a path, marks follow the line a lap drove and the
+    edges are unknown.
     """
 
     s_m: np.ndarray  # increasing
@@ -868,17 +868,48 @@ class TrackAxis:
     @classmethod
     def from_profile(cls, profile: TrackProfile) -> TrackAxis:
         """The axis of a track: its path and its drivable edges."""
-        s = np.asarray(profile.s, dtype=float)
-        x = np.asarray(profile.pos[:, 0], dtype=float)
-        y = np.asarray(profile.pos[:, 1], dtype=float)
-        left = -np.asarray(profile.drive_left_m, dtype=float)
-        right = np.asarray(profile.drive_right_m, dtype=float)
-        length: float | None = None
-        if profile.closed and s.size >= 2:
-            length = float(profile.lap_length_m)
+        return cls._from_path(
+            profile.s,
+            profile.pos,
+            profile.drive_left_m,
+            profile.drive_right_m,
+            profile.lap_length_m if profile.closed else None,
+        )
+
+    @classmethod
+    def from_geometry(cls, geometry: TrackGeometry) -> TrackAxis:
+        """Use the same signed limits as the track table's drive edges."""
+        limits = geometry.drive_limits_m
+        if limits is None:
+            raise ValueError("Track table has no drive limits")
+        return cls._from_path(
+            geometry.s_m,
+            geometry.xy,
+            limits[:, 0],
+            limits[:, 1],
+            geometry.lap_length_m if geometry.closed else None,
+        )
+
+    @classmethod
+    def _from_path(
+        cls,
+        s_m: np.ndarray,
+        pos: np.ndarray,
+        drive_left: np.ndarray,
+        drive_right: np.ndarray,
+        length: float | None,
+    ) -> TrackAxis:
+        s = np.asarray(s_m, dtype=float)
+        x = np.asarray(pos[:, 0], dtype=float)
+        y = np.asarray(pos[:, 1], dtype=float)
+        left = -np.asarray(drive_left, dtype=float)
+        right = np.asarray(drive_right, dtype=float)
+        if length is not None and s.size >= 2:
             s = np.append(s, length)
             x, y = np.append(x, x[0]), np.append(y, y[0])
             left, right = np.append(left, left[0]), np.append(right, right[0])
+        else:
+            length = None
         return cls(s, x, y, left, right, length)
 
     @classmethod

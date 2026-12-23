@@ -594,11 +594,11 @@ _ES: dict[str, str] = {
     (
         "LFS Race Engineer {version}\nNative dockable analyser built on PySide6 + "
         "pyqtgraph.\n\nOpen Tools → Configure LFS… to copy the OutSim and OutGauge lines into "
-        "cfg.txt while LFS is closed.\nEach time you start LFS, type /insim {port} in the chat."
+        "cfg.txt while LFS is closed.\nWhen starting LFS manually, type /insim {port} in the chat."
     ): (
         "LFS Race Engineer {version}\nAnalizador nativo de paneles acoplables, hecho con "
         "PySide6 y pyqtgraph.\n\nCon LFS cerrado, abre Herramientas → Configurar LFS… y copia "
-        "las líneas de OutSim y OutGauge en cfg.txt.\nCada vez que abras LFS, escribe /insim "
+        "las líneas de OutSim y OutGauge en cfg.txt.\nSi abres LFS manualmente, escribe /insim "
         "{port} en el chat."
     ),
     "Language": "Idioma",
@@ -884,8 +884,8 @@ _ES: dict[str, str] = {
     ),
     # --- the Observer tab and the page it serves (widgets/observer_tab.py) ---
     "Observer": "Observador",
-    "Follow the standings, map, flags and lap times in a browser. This page only displays data and sends nothing to LFS.": (
-        "Sigue la clasificación, el mapa, las banderas y los tiempos desde el navegador. La página es de solo lectura y no envía nada a LFS."
+    "Live timing, driver comparisons and track map in a read-only browser page.": (
+        "Tiempos, comparación de pilotos y mapa en directo. Página de solo lectura."
     ),
     "Browser access": "Acceso desde el navegador",
     "The observed driver's position and the number of cars in the standings.": (
@@ -904,11 +904,211 @@ _ES: dict[str, str] = {
     "{gap} s to PB": "{gap} s a su mejor",
     "{gap} s to fastest": "{gap} s a la rápida",
     "Enable observer page": "Activar página del observador",
+    "Spectator": "Espectador",
+    "LFS camera": "Cámara de LFS",
+    "LFS panel": "Panel LFS",
+    "Tyres (F9)": "Gomas (F9)",
+    "Damage (F10)": "Averías (F10)",
+    "Cycle": "Alternar",
+    "Off": "Apagar",
+    "Choose the driver and view shown in LFS and the shared video.": "Elige el piloto y la vista que se verán en LFS y en el vídeo compartido.",
+    "Auto": "Auto",
+    "Chase": "Persecución",
+    "Cockpit": "Cabina",
+    "Camera control unavailable": "Control de cámara no disponible",
+    "Watch": "Ver",
+    "TV": "TV",
+    "Aerial": "Aérea",
+    "Choose a driver": "Elegir piloto",
+    "Driver ahead": "Piloto de delante",
+    "Driver behind": "Piloto de detrás",
+    "On camera": "En cámara",
+    "Waiting for LFS": "Esperando a LFS",
+    "Open local controls": "Abrir control local",
+    "Hide floating controls": "Ocultar controles flotantes",
+    "Key events": "Acciones destacadas",
+    "Fixed panels": "Paneles fijos",
+    "Share over the Internet": "Compartir por Internet",
+    "Send the link privately. Authorize up to two devices, each with its own code. You have 10 minutes per device.": "Envía el enlace en privado. Puedes autorizar hasta dos dispositivos, cada uno con su código. Tienes 10 minutos por dispositivo.",
+    "Add device": "Añadir dispositivo",
+    "Device 1": "Dispositivo 1",
+    "Device 2": "Dispositivo 2",
+    "Two devices authorized": "Dos dispositivos autorizados",
+    "Waiting for browser": "Esperando al navegador",
+    "Open the same link on the other device and request a new code.": "Abre el mismo enlace en el otro dispositivo y solicita un código nuevo.",
+    "Guest code": "Código del invitado",
+    "Authorize": "Autorizar",
+    "Your guest clicks Request access and reads you the code. Enter it here and press Authorize within two minutes.": "Tu invitado pulsa «Solicitar acceso» y te dice el código. Escríbelo aquí y pulsa «Autorizar» en dos minutos.",
+    "Private link for your guest": "Enlace privado para tu invitado",
+    "1  ·  Creating your link…": "1  ·  Creando el enlace…",
+    "2  ·  Link ready to share": "2  ·  Enlace listo para compartir",
+    "3  ·  Enter the guest’s six digits here": "3  ·  Escribe aquí las seis cifras del invitado",
+    "3  ·  Access requested. Enter the code here": "3  ·  Acceso solicitado. Introduce el código aquí",
+    "Private connection": "Conexión privada",
+    "Let my guest choose the LFS driver and camera": "Permitir que mi invitado elija el piloto y la cámara de LFS",
+    "A guest can change the shared LFS camera. Untick to take control back.": "Un invitado puede cambiar la cámara compartida de LFS. Desmarca la casilla para recuperar el control.",
+    "Everyone sees the same view. Only one guest can control the camera at a time.": "Todos ven la misma imagen. Solo un invitado puede controlar la cámara a la vez.",
+    "Available when LFS allows spectator cameras and capture is off.": "Disponible cuando LFS permita usar las cámaras de espectador y la captura esté detenida.",
+    "Waiting for Cloudflare to publish the address. This can take several minutes.": "Esperando a que Cloudflare publique la dirección. Puede tardar varios minutos.",
+    "Connecting to Cloudflare…": "Conectando con Cloudflare…",
+    "Waiting for your approval": "Pendiente de tu autorización",
+    "The address is still unavailable. Try Create private link again.": "La dirección sigue sin estar disponible. Vuelve a pulsar «Crear enlace privado».",
+    "Invalid or expired code. Check with your guest.": "Código incorrecto o caducado. Compruébalo con el invitado.",
+    "Include live game video": "Incluir vídeo del juego",
+    "Up to 1080p at 30 fps, depending on the game window and the connection.": "Hasta 1080p a 30 FPS, según la ventana de juego y la conexión.",
+    "Video requires the Windows video components.": "El vídeo requiere los componentes de vídeo para Windows.",
+    "Create private link": "Crear enlace privado",
+    "Copy private link": "Copiar enlace privado",
+    "Choose cloudflared.exe": "Elegir cloudflared.exe",
+    "Cloudflare connector (cloudflared.exe cloudflared-windows-amd64.exe)": "Conector de Cloudflare (cloudflared.exe cloudflared-windows-amd64.exe)",
+    "Get cloudflared": "Descargar cloudflared",
+    "Share timing, the map and comparisons. LFS camera access is off by default.": "Comparte tiempos, mapa y comparativas. El control de cámara de LFS empieza desactivado.",
+    "Invite my engineer before driving": "Invitar a mi ingeniero antes de salir a pista",
+    "Your engineer can see fuel, tyres and inputs while LFS identifies you. Access stays on across restarts until either of you disconnects.": "Tu ingeniero verá combustible, neumáticos y mandos mientras LFS te identifique. Si reinicias, el acceso sigue activo hasta que uno de los dos se desconecte.",
+    "The guest disconnected. Create a new link to share again.": "El invitado se ha desconectado. Crea otro enlace para volver a compartir.",
+    "Disconnect": "Desconectar",
+    "Disconnect from Observer? You’ll need the host’s approval to join again.": "¿Desconectarte del Observador? Necesitarás la aprobación del anfitrión para volver a entrar.",
+    "Waiting for the driver": "Esperando al piloto",
+    "Connection lost. Retrying…": "Conexión perdida. Reintentando…",
+    "Could not disconnect. Try again.": "No se ha podido desconectar. Vuelve a intentarlo.",
+    "You’ve disconnected from Observer.": "Te has desconectado del Observador.",
+    "Cloudflare carries the Observer page and data. Direct video shares both public IP addresses and may be blocked by some networks.": "La página y los datos del Observador pasan por Cloudflare. El vídeo directo comparte las IP públicas de ambos y algunas redes lo bloquean.",
+    "Disable local network access before inviting a remote guest.": "Desactiva el acceso desde la red local antes de invitar a alguien por Internet.",
+    "Stop local video sharing first.": "Detén primero el vídeo compartido en local.",
+    "Choose the latest official cloudflared executable.": "Elige la última versión oficial de cloudflared.",
+    "Creating a temporary link…": "Creando un enlace temporal…",
+    "Send the link privately via Discord or Telegram": "Envía el enlace en privado por Discord o Telegram",
+    "This invitation expired. Create a new link.": "La invitación ha caducado. Crea un enlace nuevo.",
+    "Waiting for the authorized browser…": "Esperando al navegador autorizado…",
+    "Video with audio": "Vídeo con sonido",
+    "Video without audio": "Vídeo sin sonido",
+    "Guest connected": "Invitado conectado",
+    "Link closed. Create a new invitation to share again.": "Enlace cerrado. Crea una invitación nueva para volver a compartir.",
+    "Could not create a protected link. Check cloudflared and the connection.": "No se ha podido crear un enlace protegido. Comprueba cloudflared y la conexión.",
+    "Sharing stopped. The session, mode or connection changed.": "Se ha dejado de compartir por un cambio de sesión, modo o conexión.",
+    "Waiting for verified driver telemetry.": "Esperando la telemetría verificada del piloto.",
+    "Cloudflare is still required on the game PC. The guest only needs a browser.": "Hace falta cloudflared en el PC del juego. El invitado solo necesita un navegador.",
+    "The guest can see the game window, including LFS menus and chat.": "El invitado podrá ver la ventana del juego, incluidos los menús y el chat de LFS.",
+    "Watch Live for Speed live. Connecting video shares your public IP address with the host. Timing works without video.": "Sigue la carrera en directo. Al conectar el vídeo compartes tu dirección IP pública con el anfitrión. Puedes consultar los tiempos sin vídeo.",
+    "Watch live": "Ver en directo",
+    "Could not connect directly to the host. Check both networks or try again. Timing continues.": "No se ha podido conectar directamente con el anfitrión. Revisa ambas redes o vuelve a intentarlo. El cronometraje sigue activo.",
+    "This device is disconnected. Ask the host to invite you again.": "Este dispositivo se ha desconectado. Pide al anfitrión que te invite de nuevo.",
+    "Video requires a browser with WebRTC. Timing continues.": "El vídeo requiere un navegador compatible con WebRTC. El cronometraje sigue activo.",
+    "The host is not sharing audio.": "El anfitrión no comparte audio.",
+    "Follow on map": "Seguir en el mapa",
+    "Launch LFS for spectating": "Iniciar LFS como espectador",
+    "Choose LFS.exe": "Elegir LFS.exe",
+    "Live sessions and replays. Starts LFS with Studio’s InSim port.": "Directo y repeticiones. Abre LFS con el puerto de InSim de Studio.",
+    "Show pedals in LFS": "Mostrar pedales en LFS",
+    "Hide chase mirror": "Ocultar retrovisor de persecución",
+    "Studio applies only the selected options available in cfg.txt and restores them when LFS closes.": "Studio aplica solo las opciones marcadas que existan en cfg.txt y las restaura al cerrar LFS.",
+    "Cockpit and Chase show the pedals. TV and Aerial hide them.": "Cabina y Persecución muestran los pedales. TV y Aérea los ocultan.",
+    "Cockpit mirrors stay unchanged.": "Los retrovisores de cabina se mantienen intactos.",
+    "Restore the pending setting before choosing another LFS installation.": "Restaura el ajuste pendiente antes de elegir otra instalación de LFS.",
+    "Set the InSim host to this PC first.": "Configura este equipo como servidor de InSim.",
+    "Choose the local LFS.exe file.": "Elige el archivo LFS.exe de este equipo.",
+    "Studio could not save the LFS path.": "Studio no ha podido guardar la ruta de LFS.",
+    "Stop capture before launching LFS.": "Detén la captura antes de iniciar LFS.",
+    "Studio could not start the LFS helper.": "Studio no ha podido iniciar el asistente de LFS.",
+    "Checking for a pending LFS setting restore…": "Comprobando si queda algún ajuste de LFS por restaurar…",
+    "Select a live session or a replay in LFS.": "Elige una sesión en directo o una repetición en LFS.",
+    "The original LFS setting has been restored.": "Se ha restaurado el ajuste original de LFS.",
+    "Another Studio helper is already watching LFS.": "Otra instancia de Studio ya supervisa el cierre de LFS.",
+    "LFS is already open. Close it before using this button.": "LFS ya está abierto. Ciérralo antes de usar este botón.",
+    "Studio could not verify that LFS is closed.": "Studio no ha podido comprobar si LFS está cerrado.",
+    "Check the selected LFS.exe and the InSim port.": "Comprueba el archivo LFS.exe seleccionado y el puerto de InSim.",
+    "LFS could not start. Check the selected LFS.exe.": "No se ha podido iniciar LFS. Comprueba el LFS.exe seleccionado.",
+    "OutGauge was changed separately. Studio kept the new value.": "Se ha modificado OutGauge por otra vía. Studio ha respetado el nuevo valor.",
+    "Could not restore the LFS setting. Check cfg.txt with LFS closed and retry.": "No se ha podido restaurar el ajuste de LFS. Con LFS cerrado, revisa cfg.txt y vuelve a intentarlo.",
+    "Check the pending setting in cfg.txt before restarting LFS.": "Comprueba el ajuste pendiente en cfg.txt antes de volver a iniciar LFS.",
+    "Driver inputs": "Mandos",
+    "Spectator timing only needs InSim. On Windows, Observer → Launch LFS for spectating enables it automatically.": "Para seguir el cronometraje como espectador basta con InSim. En Windows, Observador → Iniciar LFS como espectador lo activa automáticamente.",
+    "When it happens": "Cuando ocurra",
+    "Fastest lap": "Vuelta rápida",
+    "Pole": "Pole",
+    "Ahead of personal best at the last split": "Mejora su mejor vuelta en el último parcial",
+    "Behind personal best at the last split": "Pierde frente a su mejor vuelta en el último parcial",
+    "Brake": "Freno",
+    "Steering demand at the road wheels, in degrees. Arrows show the turn direction.": "Ángulo que se pide a las ruedas en grados. Las flechas indican hacia dónde se gira.",
+    "Broadcast": "Retransmisión",
+    "Driver view": "Vista del piloto",
+    "Select cockpit view in LFS and choose the game window. Watch live at up to 1080p and 30 fps. Stop video at any time without interrupting telemetry.": "Selecciona la vista de cabina en LFS y elige la ventana del juego. Verás el directo hasta 1080p y 30 FPS. Puedes detener el vídeo sin interrumpir la telemetría.",
+    "On the LFS PC, open Studio → Observer → Share LFS video. Enter the six-digit code here.": "En el PC de LFS, abre Studio → Observador → Compartir vídeo de LFS. Introduce aquí el código de seis cifras.",
+    "One device per code. You have five minutes to connect.": "Un dispositivo por código. Tienes cinco minutos para conectarte.",
+    "Check the code in Studio. If it has expired, share again for a new one.": "Comprueba el código en Studio. Si ha caducado, vuelve a compartir para obtener otro.",
+    "Already paired. Stop video in Studio and share again to switch devices.": "Ya hay un dispositivo conectado. Para cambiarlo, detén el vídeo en Studio y vuelve a compartir.",
+    "Too many attempts. Wait 30 seconds and check the code in Studio.": "Demasiados intentos. Espera 30 segundos y comprueba el código en Studio.",
+    "Connect": "Conectar",
+    "Connected": "Conectado",
+    "Connecting…": "Conectando…",
+    "Share video": "Compartir vídeo",
+    "Share video and audio": "Compartir vídeo y audio",
+    "Stop sharing": "Dejar de compartir",
+    "Enter this code on one trusted device to watch live with any audio you included.": "Introduce este código en un dispositivo de confianza para ver el directo con el audio que hayas incluido.",
+    "Video link unavailable. Check the local network and use a new code.": "Enlace de vídeo no disponible. Comprueba la red local y usa un código nuevo.",
+    "Choose the Live for Speed window. Video stays on this PC until you share it. Live sessions keep up to three minutes in memory.": "Elige la ventana de Live for Speed. El vídeo se queda en este equipo hasta que lo compartas. En directo se conservan hasta tres minutos en memoria.",
+    "Show LFS window": "Ver ventana de LFS",
+    "Stop video": "Detener vídeo",
+    "Share LFS video": "Compartir vídeo de LFS",
+    "Stop sharing in the browser before starting another video.": "Deja de compartir desde el navegador antes de iniciar otro vídeo.",
+    "Video code  {code}": "Código de vídeo  {code}",
+    "Open the address above on one device. In the {view} panel on Overview, enter the code and press Connect within five minutes.": "Abre la dirección de arriba en un dispositivo. En General, introduce el código en el panel «{view}» y pulsa «Conectar» antes de cinco minutos.",
+    "One device paired. To switch devices, stop video and share again.": "Un dispositivo vinculado. Para cambiarlo, detén el vídeo y vuelve a compartir.",
+    "Choose whether to include audio, then share LFS video to get a one-use code. Timing works without a code.": "Elige si quieres audio y pulsa «Compartir vídeo de LFS» para obtener un código de un solo uso. Para ver los tiempos no hace falta código.",
+    "Back 10 seconds": "Retroceder 10 segundos",
+    "Forward 10 seconds": "Avanzar 10 segundos",
+    "Resume playback": "Reanudar reproducción",
+    "Pause playback": "Pausar reproducción",
+    "Playback position": "Posición de reproducción",
+    "Delayed": "En diferido",
+    "Playing earlier footage. Return to live to control the LFS camera.": "Viendo imágenes anteriores. Vuelve al directo para controlar la cámara de LFS.",
+    "Live": "Directo",
+    "Return to live": "Volver al directo",
+    "Replay the lead-up to this event for {driver}": "Ver los instantes previos a esta acción de {driver}",
+    "To navigate the replay, enable camera control in Studio and open local controls.": "Para mover la repetición, activa el control de cámara en Studio y pulsa «Abrir control local».",
+    "Window sharing is unavailable. Try Chrome or Edge on the PC running LFS.": "No se puede compartir una ventana. Prueba Chrome o Edge en el PC donde se ejecuta LFS.",
+    "No window was shared.": "No se ha compartido ninguna ventana.",
+    "Choose the LFS window instead of a screen or browser tab.": "Selecciona la ventana de LFS. Las pantallas y las pestañas no se admiten.",
+    "Video unavailable. Keep LFS open in windowed mode and try again.": "Vídeo no disponible. Mantén LFS abierto en modo ventana y vuelve a intentarlo.",
+    "Window sharing ended.": "Se ha dejado de compartir la ventana.",
+    "Live video only. This browser could not buffer the last three minutes.": "Solo vídeo en directo. El navegador no ha podido conservar los últimos tres minutos.",
+    "That moment has left the buffer. Back to live.": "Ese momento ya no está disponible. Se ha vuelto al directo.",
+    "LFS did not confirm the change": "LFS no confirmó el cambio",
+    "No active alerts": "Sin avisos activos",
+    "Close camera panel": "Cerrar el panel de cámara",
+    "Battle for P{pos}": "Lucha por P{pos}",
+    "Pit lane": "Boxes",
+    "Spectator camera": "Cámara de espectador",
+    "Allow camera control": "Permitir control de cámara",
+    "Copy control link": "Copiar enlace de control",
+    "Only share the control link with a trusted operator. Uncheck to revoke it. The regular page stays read-only.": (
+        "Comparte el enlace de control solo con alguien de confianza. Desmarca la casilla para revocarlo. La página normal sigue siendo de solo lectura."
+    ),
+    "Choose Spectator, enable the Observer page and stop capture.": (
+        "Elige Espectador, activa la página del Observador y detén la captura."
+    ),
+    "Open local controls to direct the camera on this PC. Guests need separate permission.": (
+        "Pulsa Abrir control local para cambiar la cámara desde este PC. Los invitados necesitan permiso aparte."
+    ),
+    "Cars": "Coches",
+    "Object": "Objeto",
+    "Yellow flag": "Bandera amarilla",
+    "Spectate in LFS with InSim enabled and capture stopped.": "Entra como espectador en LFS con InSim activo y la captura detenida.",
+    "Open the interactive camera panel over LFS. Join as a spectator with InSim enabled. No capture or browser is needed.": "Abre el panel interactivo sobre LFS. Entra como espectador y activa InSim. Funciona sin captura ni navegador.",
+    "Race engineer": "Ingeniero de carrera",
+    "Public timing and A/B comparisons. Works while driving or spectating in LFS, without starting a capture.": "Datos públicos y comparativas A/B. Puedes usarlo tanto si pilotas como si eres espectador en LFS. No hace falta iniciar una captura.",
+    "Start capture to share your own telemetry. You can invite your engineer before you drive. Driver video is optional.": "Inicia la captura para compartir tu telemetría. Puedes invitar a tu ingeniero antes de salir a pista. El vídeo es opcional.",
+    "Join a session in LFS and enable InSim. No capture is required.": "Entra en una sesión de LFS y activa InSim. No hace falta iniciar una captura.",
+    "InSim connected": "InSim conectado",
+    "Waiting for drivers on track.": "Esperando a que salgan pilotos a pista.",
     "Allow access from my local network": "Permitir el acceso desde mi red local",
-    "Local network access lets any device on the same network open the page. Windows may ask for permission.": (
-        "Si permites el acceso, cualquier dispositivo de tu red podrá abrir la página. Windows puede pedir permiso."
+    "If enabled, anyone on your network can view the page without a password. Windows may ask for permission.": (
+        "Si lo permites, cualquier persona de tu red podrá ver la página sin contraseña. Windows puede pedir permiso."
     ),
     "Open in browser": "Abrir en el navegador",
+    "Page address": "Dirección de la página",
+    "Local network": "Red local",
+    "Copied": "Copiado",
     "Copy address": "Copiar dirección",
     "Copy addresses": "Copiar direcciones",
     "No local network address found. The address above works on this computer.": (
@@ -927,15 +1127,90 @@ _ES: dict[str, str] = {
     "Not served": "Desactivado",
     "Not available: {error}": "No disponible: {error}",
     "It opens on this computer only.": "Solo se abre en este ordenador.",
-    (
-        "Open that address on a device connected to the same network. On this computer, "
-        "{local} works too."
-    ): (
-        "Abre esa dirección en un dispositivo conectado a la misma red. En este ordenador "
-        "también vale {local}."
-    ),
+    "On this computer, use {local}": "En este ordenador, usa {local}",
     "Live timing · LFS Race Engineer": "Tiempos en directo · LFS Race Engineer",
     "Classification": "Posiciones",
+    "Click to locate · Right-click for options": "Clic para localizar · Clic derecho para opciones",
+    "Mark as {side}": "Marcar como {side}",
+    "Clear {side}": "Quitar de {side}",
+    "On-track battles": "Luchas en pista",
+    "Gap to the car ahead. Δ is the change between the last two shared timing points. Negative means closing.": "Distancia al piloto de delante. Δ indica el cambio entre los dos últimos pasos comunes. Un valor negativo indica que se acerca.",
+    "Improving laps": "Vueltas en mejora",
+    "Cumulative time at the latest split compared with the same point on the reference lap.": "Tiempo acumulado en el último parcial frente al mismo punto de la vuelta de referencia.",
+    "vs pole": "con la pole",
+    "vs PB": "con su mejor",
+    "Highlights only": "Solo destacados",
+    "No highlights in recent events": "Sin destacados entre los últimos sucesos",
+    "No events recorded yet": "Todavía no hay sucesos",
+    "Actions unavailable": "Acciones no disponibles",
+    "sets the fastest race lap in {time}": "marca la vuelta rápida de carrera en {time}",
+    "takes provisional pole with {time}": "marca la pole provisional en {time}",
+    "sets the fastest practice time with {time}": "marca el mejor tiempo de la práctica en {time}",
+    "improves their personal best to {time}": "mejora su tiempo personal a {time}",
+    "completes a lap in {time}": "completa una vuelta en {time}",
+    "completes S{sector} in {time} s": "completa el S{sector} en {time} s",
+    "takes the race lead": "se pone en cabeza de la carrera",
+    "enters the pit lane": "entra en boxes",
+    "leaves the pit lane": "sale de boxes",
+    "records pit stop {number}": "registra su parada número {number}",
+    "receives a penalty ({penalty})": "recibe una sanción ({penalty})",
+    "no longer has a listed penalty ({penalty})": "ya no figura con la sanción ({penalty})",
+    "makes contact with another car": "tiene un contacto con otro coche",
+    "hits an object": "golpea un objeto",
+    "makes contact with the wall": "toca el muro",
+    "relative speed {speed} km/h": "velocidad relativa de {speed} km/h",
+    "starts repairs in the pits": "inicia reparaciones en boxes",
+    "finishes a pit stop with repairs": "termina una parada con reparaciones",
+    "retires from the session": "abandona la sesión",
+    "goes off course": "se sale del trazado",
+    "receives a blue flag": "recibe bandera azul",
+    "is no longer shown a blue flag": "deja de recibir bandera azul",
+    "is marked by a yellow flag": "aparece señalado con bandera amarilla",
+    "is no longer marked by a yellow flag": "deja de estar señalado con bandera amarilla",
+    "takes the chequered flag": "recibe la bandera a cuadros",
+    "takes the chequered flag in P{pos}": "recibe la bandera a cuadros en P{pos}",
+    "Highlight driver {side} on the map and in the standings": "Resaltar al piloto {side} en el mapa y la clasificación",
+    "Grid P{pos}": "Salida P{pos}",
+    "Compare {side} with the observed driver": "Comparar {side} con el piloto observado",
+    "Head to head": "Comparativa",
+    "Overview": "General",
+    "Drivers": "Pilotos",
+    "Engineer": "Ingeniero",
+    "Choose a driver for details or two to compare.": "Elige un piloto para ver su ficha o dos para compararlos.",
+    "Use the lists or right-click a driver to choose A and B.": "Elige A y B con los desplegables o con un clic derecho sobre un piloto.",
+    "Map": "Mapa",
+    "Gap to P{pos}": "Intervalo con P{pos}",
+    "Gap at {point}": "Intervalo en {point}",
+    "Drive-through penalty": "Sanción de paso por boxes",
+    "Stop-go penalty": "Sanción de parada y salida en boxes",
+    "Time penalty {time}": "Sanción de tiempo {time}",
+    "Followed on map": "En seguimiento en el mapa",
+    "Car contact": "Contacto entre coches",
+    "Object hit": "Impacto con un objeto",
+    "Wall contact": "Contacto con el muro",
+    "Light": "Leve",
+    "Moderate": "Moderado",
+    "Strong": "Fuerte",
+    "Closing speed {speed} km/h": "Acercamiento {speed} km/h",
+    "Off course": "Fuera del trazado",
+    "Retired": "Abandono",
+    "Repair in progress": "En reparación",
+    "Repair stop finished": "Fin de parada con reparación",
+    "front": "frontal",
+    "rear": "trasera",
+    "front left": "delantera izquierda",
+    "front right": "delantera derecha",
+    "rear left": "trasera izquierda",
+    "rear right": "trasera derecha",
+    "minor bodywork": "reparación menor de carrocería",
+    "major bodywork": "reparación mayor de carrocería",
+    "Engine damage": "Daños en el motor",
+    "Severe engine damage": "Daños graves en el motor",
+    "Oil pressure warning": "Aviso de presión de aceite",
+    "Battery warning": "Aviso de batería",
+    "Low fuel": "Reserva de combustible",
+    "Full map": "Mapa global",
+    "Pit stops": "Paradas en boxes",
     "Observed driver": "Piloto observado",
     "Gap": "Dif.",
     "Interval": "Intervalo",
@@ -947,7 +1222,11 @@ _ES: dict[str, str] = {
     "Practice": "Práctica",
     "Lap {lap} of {total}": "Vuelta {lap} de {total}",
     "Fastest lap {time} · {who}": "Vuelta rápida {time} · {who}",
+    "Pole {time} · {who}": "Pole {time} · {who}",
+    "Session best {time} · {who}": "Mejor tiempo {time} · {who}",
     "live": "en directo",
+    "Replay": "Repetición",
+    "Paused": "En pausa",
     "Waiting for the session…": "Esperando a la sesión…",
     "Waiting for track or car positions…": "Esperando el trazado o la posición de los coches…",
     "No signal from the application": "Sin señal de la aplicación",
@@ -965,6 +1244,7 @@ _ES: dict[str, str] = {
     "Performance": "Rendimiento",
     "3-lap avg.": "Media 3 v",
     "Air now °C": "Aire actual °C",
+    "Air °C · Δ at line": "Aire °C · Δ en meta",
     "Δ at line °C": "Δ en meta °C",
     "Lock-ups": "Bloqueos",
     "Rivals": "Rivales",
@@ -975,16 +1255,21 @@ _ES: dict[str, str] = {
     "Previous best": "Mejor previa",
     "Best laps": "Mejores vueltas",
     "Gap to own best (s)": "Δ con tu mejor (s)",
-    "Last lap (s)": "Última vuelta (s)",
+    "Sectors (s)": "Sectores (s)",
+    "Δ S{n} vs best": "Δ S{n} con mejor",
     "S{n}": "S{n}",
-    "Sectors of the last lap": "Sectores de la última vuelta",
+    "Current lap in bright text, previous lap dimmed": "Vuelta actual en claro, vuelta anterior atenuada",
     "This lap": "Esta vuelta",
     "against the best": "frente a la mejor",
     "IN THE PITS": "EN BOXES",
     "BLUE FLAG": "BANDERA AZUL",
     "STOPPED OR SLOW": "PARADO O LENTO",
     "FINISHED": "HA TERMINADO",
+    "First place": "Primer puesto",
+    "Second place": "Segundo puesto",
+    "Third place": "Tercer puesto",
     "Other cars": "Otros coches",
+    "Lapped by leader": "Doblado por el líder",
     # --- the lap fixed as reference (widgets/captures_dock.py) ---
     "Use as the reference lap": "Usar como vuelta de referencia",
     "Stop using it as the reference lap": "Dejar de usarla como vuelta de referencia",
@@ -1639,6 +1924,9 @@ _ES: dict[str, str] = {
     "SAMPLE": "MUESTRA",
     "PITS · SAMPLE": "BOXES · MUESTRA",
     "Background opacity": "Opacidad del fondo",
+    "Show the Studio circuit image": "Mostrar la imagen del circuito de Studio",
+    "Hide the Studio circuit image": "Ocultar la imagen del circuito de Studio",
+    "Circuit image unavailable. Click to retry.": "Imagen del circuito no disponible. Pulsa para reintentar.",
     "Original size": "Tamaño original",
     "Display and VR": "Pantalla y RV",
     "Lock-up": "Bloqueo",
@@ -1774,35 +2062,60 @@ _ES: dict[str, str] = {
     "Display compatibility": "Compatibilidad de pantalla",
     "Mirror in SteamVR": "Duplicar en SteamVR",
     (
-        "Show the same overlay modules inside your VR headset via SteamVR. Requires "
-        "SteamVR running and the optional 'openvr' Python package. Each module shows the "
-        "same content as on the desktop, at a fixed place in front of the seat: the "
-        "position, size and opacity chosen on the desktop do not apply in VR."
+        "Mirror visible layers in SteamVR. Position and size are saved "
+        "separately for VR. Desktop opacity does not affect the headset."
     ): (
-        "Muestra los mismos módulos del overlay dentro del visor de VR mediante SteamVR. "
-        "Requiere SteamVR en marcha y el paquete opcional de Python 'openvr'. Cada módulo "
-        "muestra el mismo contenido que en el escritorio, en un lugar fijo delante del "
-        "asiento: la posición, el tamaño y la opacidad elegidos en el escritorio no se "
-        "aplican en VR."
+        "Duplica las capas visibles en SteamVR. La posición y el tamaño se guardan "
+        "por separado para RV. La opacidad del escritorio no afecta al visor."
     ),
-    "VR": "VR",
+    "VR": "RV",
+    "VR layer": "Capa de RV",
+    "Position in VR…": "Colocar en RV…",
+    "Reset layer": "Restablecer capa",
+    "Horizontal": "Horizontal",
+    "Vertical": "Vertical",
+    "Width": "Anchura",
+    (
+        "Drag the marker to position the layer. Distance runs from the eyes to the panel centre. "
+        "Only visible layers appear in the headset. Alerts appear when triggered."
+    ): (
+        "Arrastra el marcador para colocar la capa. La distancia se mide desde los ojos hasta el centro del panel. "
+        "El visor solo muestra las capas visibles y las alertas cuando se activan."
+    ),
+    "Anchor here (3 s)": "Fijar aquí (3 s)",
+    "Cancel · {n} s": "Cancelar · {n} s",
+    "Enable mirroring to set the seat position.": "Activa la duplicación para fijar la posición del asiento.",
+    "Look straight ahead to fix all layers to your driving position.": (
+        "Mira al frente para fijar todas las capas a tu posición de conducción."
+    ),
+    "Sit in your driving position and look straight ahead.": (
+        "Siéntate en posición de conducción y mira al frente."
+    ),
+    "Seat fixed until mirroring is turned off.": "Asiento fijado hasta que desactives la duplicación.",
+    "Headset tracking unavailable. Previous position kept.": (
+        "Sin seguimiento del visor. Se mantiene la posición anterior."
+    ),
     "unavailable": "no disponible",
-    "VR mirror unavailable: ": "Espejo de VR no disponible: ",
+    "VR mirror unavailable: ": "Duplicación en RV no disponible: ",
     ("SteamVR closed: the VR mirror was turned off. Tick the box again when SteamVR is running."): (
-        "SteamVR se ha cerrado: el espejo de VR se ha desactivado. Vuelve a marcar la "
+        "SteamVR se ha cerrado y la duplicación en RV se ha desactivado. Vuelve a marcar la "
         "casilla cuando SteamVR esté en marcha."
     ),
-    "VR mirror stopped, SteamVR keeps refusing the overlays: ": "Espejo de VR detenido, SteamVR sigue rechazando los overlays: ",
-    "VR mirror: SteamVR is refusing the overlays, retrying: ": "Espejo de VR: SteamVR rechaza los overlays, reintentando: ",
-    "VR mirror active (SteamVR overlay).": "Espejo de VR activo (overlay de SteamVR).",
+    "VR mirroring stopped after repeated errors. {error}": (
+        "Se ha detenido la duplicación en RV tras varios errores. {error}"
+    ),
+    "Retrying VR mirroring. {error}": "Reintentando la duplicación en RV. {error}",
+    "Cannot place layer {layer}.": "No se puede colocar la capa {layer}.",
+    "Cannot draw layer {layer}. {error}": "No se puede dibujar la capa {layer}. {error}",
+    "Cannot send layer {layer} to SteamVR.": "No se puede enviar la capa {layer} a SteamVR.",
+    "VR mirror active (SteamVR overlay).": "Duplicación en SteamVR activa.",
     "HMD: ": "Visor: ",
     "HMD connected.": "Visor conectado.",
     "HMD not connected.": "Visor no conectado.",
-    "LFS scene detected — overlays will composite over your VR view.": "Escena de LFS detectada — el overlay se compondrá sobre la vista de VR.",
+    "LFS scene detected — overlays will composite over your VR view.": "LFS detectado. Las capas aparecerán en el visor.",
     "Scene app: ": "Aplicación de la escena: ",
     "No VR scene focused — start LFS in VR mode to see overlays in your headset.": (
-        "No hay ninguna escena de VR en primer plano — inicia LFS en modo VR para ver el "
-        "overlay en el visor."
+        "No hay ninguna escena de RV en primer plano. Inicia LFS en modo RV para ver las capas en el visor."
     ),
     "Capture running. Reading: {path}": "Captura en marcha. Leyendo: {path}",
     "Capture stopped. Last file: {path}": "Captura detenida. Último archivo: {path}",
@@ -1879,6 +2192,35 @@ _ES: dict[str, str] = {
     "past the limit": "pasado el límite",
     "far past the limit": "muy pasado el límite",
     "Layers": "Capas",
+    "Video on other tabs": "Vídeo en otras pestañas",
+    "Enlarge": "Ampliar",
+    "Back": "Volver",
+    "Full screen": "Pantalla completa",
+    "Exit full screen": "Salir de pantalla completa",
+    "Style": "Estilo",
+    "Video tint": "Color del vídeo",
+    "Period monitor": "Monitor de época",
+    "Modern": "Actual",
+    "Vintage": "Vintage",
+    "1990s": "Años 90",
+    "LFS audio": "Audio de LFS",
+    "No audio": "Sin audio",
+    "Audio interrupted": "Audio interrumpido",
+    "Waiting for audio to resume. Your mute setting will be kept.": (
+        "Esperando a que vuelva el audio. Se mantendrá tu elección de sonido."
+    ),
+    "This video has no audio track. On the LFS PC, restart the video with LFS audio and allow window audio in the browser.": "Este vídeo no tiene pista de audio. En el PC de LFS, reinicia el vídeo con Audio de LFS y permite el audio de la ventana en el navegador.",
+    "Video sharing ended. Use a new code to reconnect.": "Se ha dejado de compartir el vídeo. Usa un código nuevo para volver a conectar.",
+    "Unmute": "Activar sonido",
+    "Mute": "Silenciar",
+    "Share only application audio. If you hear an echo, mute the video. The driver will still hear LFS.": (
+        "Comparte solo el audio de la aplicación. Si oyes eco, silencia el vídeo. El piloto seguirá oyendo LFS."
+    ),
+    "No application audio available. The video will play without sound.": (
+        "El audio de la aplicación no está disponible. El vídeo se reproducirá sin sonido."
+    ),
+    "Mute video": "Silenciar vídeo",
+    "Unmute video": "Activar sonido del vídeo",
     "What is drawn on the map besides the laps.": (
         "Lo que se dibuja en el mapa además de las vueltas."
     ),
@@ -2029,8 +2371,8 @@ _ES: dict[str, str] = {
         "coinciden con tus ajustes de captura."
     ),
     "Copy cfg.txt lines": "Copiar líneas para cfg.txt",
-    ("<b>2. Enable InSim each time you start LFS</b>"): (
-        "<b>2. Activa InSim cada vez que abras LFS</b>"
+    ("<b>2. Enable InSim when starting LFS manually</b>"): (
+        "<b>2. Activa InSim si abres LFS manualmente</b>"
     ),
     ("In LFS, press T, enter this command in the chat and press Enter."): (
         "En LFS, pulsa T, escribe este comando en el chat y pulsa Intro."
@@ -2080,6 +2422,27 @@ _ES: dict[str, str] = {
     "Driver focus": "Enfoque de piloto",
     "Engineer focus": "Enfoque de ingeniero",
     "How to read it": "Cómo leerlo",
+    "Skins…": "Skins…",
+    "Request skins": "Solicitar skins",
+    "Pause the replay in LFS first to avoid a jump in playback.": (
+        "Pausa la repetición en LFS para evitar un salto en la reproducción."
+    ),
+    (
+        "LFS will reload the replay at this pause point to request missing skins. Timing and selections may reset. "
+        "High-resolution skins may cost LFS credits."
+    ): (
+        "LFS volverá a cargar la repetición en este punto para pedir las skins que faltan. Los tiempos y selecciones pueden reiniciarse. "
+        "Las de alta resolución pueden consumir créditos de LFS."
+    ),
+    "Skin request sent to LFS.": "Solicitud de skins enviada a LFS.",
+    "LFS accepted the skin request.": "LFS ha aceptado la solicitud de skins.",
+    "Skin request failed.": "Ha fallado la solicitud de skins.",
+    "The camera or alert has changed. Choose again.": (
+        "La cámara o el aviso han cambiado. Vuelve a elegir."
+    ),
+    "These controls change the view in LFS. The map and drivers A and B stay independent.": (
+        "Estos controles cambian la vista de LFS. El mapa y los pilotos A y B son independientes."
+    ),
 }
 
 

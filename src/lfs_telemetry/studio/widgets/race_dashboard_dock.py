@@ -17,7 +17,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QRectF, Qt, QTimer
+from PySide6.QtGui import QFontMetricsF, QPainter, QPaintEvent
 from PySide6.QtWidgets import (
     QDockWidget,
     QFrame,
@@ -33,6 +34,7 @@ from ...app.capture_runner import CaptureRunner
 from ..i18n import tr, tr_noop
 from ..signals import SignalBus
 from ..theme import MUTED_COLOR, OVERLAY_BAD, OVERLAY_CAUTION, OVERLAY_GOOD, TEXT_COLOR
+from ._driver_name import NameRuns, draw_name, name_runs
 from ._format import (
     LEVEL_CRITICAL,
     LEVEL_LOW,
@@ -67,6 +69,49 @@ _GOOD = OVERLAY_GOOD.name()
 _WARN = OVERLAY_CAUTION.name()
 _BAD = OVERLAY_BAD.name()
 _NEUTRAL = TEXT_COLOR
+_NAME_WIDTH = 14
+
+
+class _StandingsLabel(QLabel):
+    """Keep the original plain-text table and colour only its driver cells."""
+
+    def __init__(self, parent: QWidget) -> None:
+        super().__init__(parent)
+        self._names: dict[int, NameRuns] = {}
+
+    def set_table(self, text: str, names: dict[int, NameRuns] | None = None) -> None:
+        self.setText(text)
+        names = names or {}
+        if self._names != names:
+            self._names = names
+            self.update()
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        if not self._names:
+            super().paintEvent(event)
+            return
+        font = self.font()
+        metrics = QFontMetricsF(font)
+        box = QRectF(self.contentsRect())
+        # QLabel's default inset for a framed, top-left aligned label.
+        if self.indent() < 0 and self.frameWidth():
+            inset = self.fontMetrics().horizontalAdvance("x") // 2
+            box.adjust(inset, inset, 0, 0)
+        box.setHeight(metrics.height())
+        colour = self.palette().windowText().color()
+        with QPainter(self) as p:
+            p.setPen(colour)
+            for index, line in enumerate(self.text().split("\n")):
+                if runs := self._names.get(index):
+                    # The marker, position and space occupy the first four columns.
+                    prefix = line[:4]
+                    name = line[4 : 4 + _NAME_WIDTH].rstrip()
+                    line = prefix + " " * _NAME_WIDTH + line[4 + _NAME_WIDTH :]
+                    cell = box.translated(metrics.horizontalAdvance(prefix), 0)
+                    cell.setWidth(metrics.horizontalAdvance(" " * _NAME_WIDTH))
+                    draw_name(p, cell, name, runs, font, colour)
+                p.drawText(box, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, line)
+                box.translate(0, metrics.lineSpacing())
 
 
 def _no_data_text() -> str:
@@ -221,7 +266,7 @@ class RaceDashboardDock(QWidget):
         self._w_speed = _BigValue(tr("Speed"), self, size_pt=20)
         self._w_gear = _BigValue(tr("Gear"), self, size_pt=28)
 
-        self._standings_table = QLabel(self)
+        self._standings_table = _StandingsLabel(self)
         self._standings_table.setTextFormat(Qt.TextFormat.PlainText)
         self._standings_table.setWordWrap(False)
         self._standings_table.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
@@ -380,7 +425,7 @@ class RaceDashboardDock(QWidget):
             self._w_gear,
         ):
             w.set_value(NO_VALUE, _NEUTRAL)
-        self._standings_table.setText(tr("No classification data yet."))
+        self._standings_table.set_table(tr("No classification data yet."))
 
     def _set_standings(self, snap: dict[str, Any]) -> None:
         mode = str(snap.get("session_mode") or "practice")
@@ -393,7 +438,7 @@ class RaceDashboardDock(QWidget):
 
         standings = snap.get("standings")
         if not isinstance(standings, list) or not standings:
-            self._standings_table.setText(tr("No classification data yet."))
+            self._standings_table.set_table(tr("No classification data yet."))
             return
         head = "{pos:>3} {drv:<14} {lap:>3} {lst:>10} {bst:>10}".format(
             pos=tr("Pos"),
@@ -403,6 +448,7 @@ class RaceDashboardDock(QWidget):
             bst=tr("Best"),
         )
         lines: list[str] = [head]
+        names: dict[int, NameRuns] = {}
         max_rows = 10
         for row in standings[:max_rows]:
             if not isinstance(row, dict):
@@ -413,8 +459,12 @@ class RaceDashboardDock(QWidget):
             last = _fmt_lap_ms(row.get("last_lap_ms"))
             best = _fmt_lap_ms(row.get("best_lap_ms"))
             mark = ">" if bool(row.get("view")) else " "
-            lines.append(f"{mark}{pos:>2} {name[:14]:<14} {lap:>3} {last:>10} {best:>10}")
-        self._standings_table.setText("\n".join(lines))
+            if runs := name_runs(row):
+                names[len(lines)] = runs
+            lines.append(
+                f"{mark}{pos:>2} {name[:_NAME_WIDTH]:<{_NAME_WIDTH}} {lap:>3} {last:>10} {best:>10}"
+            )
+        self._standings_table.set_table("\n".join(lines), names)
 
     # ------------------------------------------------------------------
     # Snapshot handler

@@ -1,0 +1,367 @@
+"""Manual and automatic camera choices for the local spectator overlay."""
+
+from __future__ import annotations
+
+import math
+from typing import Any
+
+from ..telemetry.protocol.packets import SPECTATOR_HUD_MODES, SPECTATOR_VIEWS, VIEW_CAM
+from .i18n import tr
+from .observer_spectator import SpectatorFeed
+
+_Row = dict[str, Any]
+_HOLD_S = 9.0
+_CONFIRM_S = 1.5
+_KEEP_VIEW = 255
+
+
+def visible_driver(row: _Row) -> bool:
+    return (
+        (row.get("plid") or 0) > 0
+        and not row.get("events", {}).get("retired")
+        and all(isinstance(row.get(k), (int, float)) and math.isfinite(row[k]) for k in ("x", "y"))
+    )
+
+
+def _gain(row: _Row, reference: _Row, count: int) -> int | None:
+    """Compare the complete timed prefix with the same sectors of one real lap."""
+    best = reference.get("best_lap_sectors_ms") or []
+    current = row.get("current_sectors") or []
+    if not (0 < len(current) < count == len(best)):
+        return None
+    if not all(ms and ms > 0 for ms in best) or sum(best) != reference.get("best_ms"):
+        return None
+    if not all(s and (s.get("ms") or 0) > 0 for s in current):
+        return None
+    return sum(s["ms"] - best[i] for i, s in enumerate(current))
+
+
+def _improving(state: _Row, rows: dict[int, _Row]) -> list[tuple[str, _Row, int, int]]:
+    """Use the same cumulative splits and tie breaks as the Observer cards."""
+    session = state["session"]
+    mode, count = session["mode"], session.get("sectors")
+    if not count or mode not in ("practice", "qualifying"):
+        return []
+    leader: _Row = next((r for r in state["rows"] if r.get("pos") == 1), {})
+    options = []
+    for r in rows.values():
+        if r.get("pit") or r.get("finished") or r.get("events", {}).get("off_path"):
+            continue
+        pole = _gain(r, leader, count) if mode == "qualifying" else None
+        is_pole = pole is not None and pole < 0
+        gain = pole if is_pole else _gain(r, r, count)
+        if gain is not None and gain < 0:
+            options.append(("pole" if is_pole else "improving", r, len(r["current_sectors"]), gain))
+    return sorted(options, key=lambda x: (x[0] != "pole", -x[2], x[3], x[1].get("pos") or 0))
+
+
+def _impact_label(events: _Row) -> tuple[str, str]:
+    """Reuse the severity reported by Observer. A wall report has no closing speed."""
+    kind = events["incident"]
+    if kind == "wall":
+        return tr("Wall contact"), ""
+    title = tr("Car contact") if kind == "contact" else tr("Object hit")
+    level = {"light": tr("Light"), "medium": tr("Moderate"), "strong": tr("Strong")}.get(
+        events.get("impact") or ""
+    )
+    if not level:
+        return title, ""
+    label = tr("Cars") if kind == "contact" else tr("Object")
+    detail = ""
+    if (speed := events.get("closing_kmh")) is not None:
+        detail = tr("Closing speed {speed} km/h").format(speed=f"{speed:.1f}")
+    return f"{label} · {level}", detail
+
+
+class CameraDirector:
+    """Qt-thread decisions. InSim still checks ownership at the instant of sending."""
+
+    def __init__(self, *, initial_tv: bool = True, initial_auto: bool = False) -> None:
+        self._serial = 0
+        self._token: int | None = None
+        self._rows: dict[int, _Row] = {}
+        self._alerts: dict[tuple[Any, ...], tuple[int, float]] = {}
+        self._picks: list[_Row] = []
+        self._auto_pick: _Row | None = None
+        self._leader: int | None = None
+        self._ahead: int | None = None
+        self._behind: int | None = None
+        self._failed_until = -math.inf
+        self._auto = False
+        self._initial_view = initial_tv
+        self._initial_auto = initial_auto
+        self._last_cut = -math.inf
+        self._last_update = -math.inf
+        self._seen: tuple[int | None, int | None] = (None, None)
+        self._hud = ""
+        self._pending: tuple[int, int, float] | None = None
+
+    def stop(self, feed: SpectatorFeed | None) -> None:
+        if feed is not None and self._pending:
+            feed.cancel_camera()
+        self._pending = None
+        self._auto = False
+        self._token = None
+        self._seen = (None, None)
+        self._hud = ""
+        self._leader = None
+        self._ahead = self._behind = None
+        self._failed_until = -math.inf
+        self._alerts.clear()
+        self._rows.clear()
+        self._picks.clear()
+        self._auto_pick = None
+
+    def status(self) -> _Row:
+        return {
+            "allowed": self._token is not None,
+            "token": self._token,
+            "target": self._seen[0],
+            "view": self._seen[1],
+            "hud": self._hud,
+            "leader": self._leader,
+            "ahead": self._ahead if not self._pending else None,
+            "behind": self._behind if not self._pending else None,
+            "feedback": self._feedback(),
+            "auto": self._auto,
+            "pending": self._pending[0] if self._pending else None,
+            "suggestions": self._picks,
+        }
+
+    def _navigation(self, target: int | None, race: bool) -> None:
+        """Only offer distinct, visible positions. InSim may briefly repeat a place."""
+        ranked: dict[int, int | None] = {}
+        for plid, car in self._rows.items():
+            pos = car.get("pos")
+            if type(pos) is int and pos > 0:
+                ranked[pos] = None if pos in ranked else plid
+        self._leader = ranked.get(1)
+        if self._leader and not race and not self._rows[self._leader].get("best_ms"):
+            self._leader = None
+        self._ahead = self._behind = None
+        if target is None or target not in self._rows:
+            return
+        pos = self._rows[target].get("pos")
+        if type(pos) is not int or ranked.get(pos) != target:
+            return
+        self._ahead = ranked.get(max((p for p in ranked if p < pos), default=0))
+        self._behind = ranked.get(min((p for p in ranked if p > pos), default=0))
+
+    def _feedback(self) -> str:
+        """Only report manual commands. Automatic shot selection stays private."""
+        if self._token is None or self._auto:
+            return ""
+        if self._pending:
+            pos = self._rows.get(self._pending[0], {}).get("pos")
+            return tr("Waiting for LFS") + (f" · P{pos}" if pos else "")
+        if self._last_update < self._failed_until:
+            return tr("LFS did not confirm the change")
+        return ""
+
+    def _suggestions(self, state: _Row, now: float) -> None:
+        active: dict[tuple[Any, ...], tuple[int, float]] = {}
+        picks: list[_Row] = []
+        manual_only: set[int] = set()
+
+        def notice(
+            key: tuple[Any, ...],
+            car: _Row,
+            label: str,
+            duration: float,
+            detail: str = "",
+            manual: bool = False,
+        ) -> None:
+            record = self._alerts.get(key)
+            if record is None:
+                self._serial += 1
+                record = self._serial, now
+            active[key] = record
+            if now - record[1] < duration:
+                if manual:
+                    manual_only.add(record[0])
+                picks.append(
+                    {
+                        "id": record[0],
+                        "plid": car["plid"],
+                        "pos": car.get("pos"),
+                        "name": car["name"],
+                        **({"name_runs": car["name_runs"]} if car.get("name_runs") else {}),
+                        "label": label,
+                        "kind": key[0],
+                        "detail": detail,
+                    }
+                )
+
+        for battle in state.get("battles", ()):
+            front, rear = self._rows.get(battle["front"]), self._rows.get(battle["rear"])
+            if front and rear:
+                caption = tr("Battle for P{pos}").format(pos=front["pos"])
+                gap = battle["gap_ms"] / 1000
+                notice(
+                    ("battle", front["plid"], rear["plid"]),
+                    rear,
+                    f"{caption} · {gap:.2f} s",
+                    math.inf,
+                )
+
+        for kind, car, split, gain in _improving(state, self._rows):
+            target = tr("vs pole") if kind == "pole" else tr("vs PB")
+            label = tr("S{n}").format(n=split) + f" · {target} {gain / 1000:.3f} s"
+            notice((kind, car["plid"], car.get("lap")), car, label, math.inf)
+
+        for car in self._rows.values():
+            if car.get("finished"):
+                continue
+            events = car.get("events", {})
+            plid, pos = car["plid"], car.get("pos")
+            suffix = f" · P{pos}" if pos else ""
+            if car.get("pit"):
+                notice(("pit", plid), car, tr("Pit lane") + suffix, 6.0)
+            if events.get("incident") in ("contact", "object", "wall"):
+                label, detail = _impact_label(events)
+                light = events.get("impact") == "light"
+                notice(
+                    ("incident", plid, events["incident"], events.get("impact")),
+                    car,
+                    label + suffix,
+                    3.0 if light else 5.0,
+                    detail,
+                    light,
+                )
+            if car.get("yellow") or events.get("off_path"):
+                label = tr("Off course") if events.get("off_path") else tr("Yellow flag")
+                notice(("track", plid), car, label + suffix, 5.0)
+        self._alerts = active
+        # Auto uses racing relevance. The buttons stay in classification
+        # order even when two battles swap urgency between samples.
+        priority = {"incident": 0, "pole": 1, "battle": 2, "improving": 2, "pit": 3, "track": 4}
+
+        def rank(pick: _Row) -> tuple[int, int]:
+            # Keep the existing battle and split ranking on equal priority.
+            severity = 0
+            if pick["kind"] == "incident":
+                impact = self._rows[pick["plid"]]["events"].get("impact")
+                severity = {"strong": 0, "medium": 1}.get(impact, 2)
+            return priority[pick["kind"]], severity
+
+        self._auto_pick = min(
+            (pick for pick in picks if pick["id"] not in manual_only),
+            key=rank,
+            default=None,
+        )
+        self._picks = sorted(picks, key=lambda p: (p["pos"] or math.inf, p["plid"], p["id"]))
+
+    def _cut(self, feed: SpectatorFeed, plid: int, view: int, now: float) -> bool:
+        if self._token is None or plid not in self._rows:
+            return False
+        self._failed_until = -math.inf
+        # Apply TV once per panel opening. Roster changes, pause/resume and
+        # operator permissions can reset the token but must not change the view.
+        if self._initial_view:
+            self._initial_view = False
+            if view == _KEEP_VIEW:
+                view = VIEW_CAM
+        if plid == self._seen[0] and view in (_KEEP_VIEW, self._seen[1]):
+            return True
+        if not feed.request_camera(self._token, plid, view):
+            self._auto = False
+            self._failed_until = now + 2.5
+            return False
+        self._pending = (plid, view, now)
+        self._last_cut = now
+        return True
+
+    def _automatic(self, feed: SpectatorFeed, now: float) -> None:
+        if not self._auto or self._pending or now - self._last_cut < _HOLD_S:
+            return
+        target = self._auto_pick["plid"] if self._auto_pick else self._leader
+        if target and target != self._seen[0]:
+            self._cut(feed, target, _KEEP_VIEW, now)
+
+    def command(self, feed: SpectatorFeed, cmd: _Row, now: float) -> bool:
+        if (
+            self._token is None
+            or type(cmd.get("token")) is not int
+            or cmd["token"] != self._token
+            or now - self._last_update > _CONFIRM_S
+        ):
+            return False
+        if "hud" in cmd:
+            return (
+                set(cmd) == {"token", "hud"}
+                and cmd["hud"] in SPECTATOR_HUD_MODES
+                and feed.request_hud(self._token, cmd["hud"])
+            )
+        if set(cmd) == {"token", "auto"} and isinstance(cmd["auto"], bool):
+            self._initial_auto = False
+            if self._auto and cmd["auto"]:
+                return True
+            self._failed_until = -math.inf
+            self._auto = cmd["auto"]
+            if self._auto:
+                self._last_cut = -math.inf
+                self._automatic(feed, now)
+            else:
+                feed.cancel_camera()
+                self._pending = None
+            return True
+        plid, view = cmd.get("plid"), cmd.get("view")
+        if (
+            type(plid) is not int
+            or plid not in self._rows
+            or type(view) is not int
+            or (view not in SPECTATOR_VIEWS and view != _KEEP_VIEW)
+            or set(cmd) - {"token", "plid", "view", "suggestion"}
+        ):
+            return False
+        if "suggestion" in cmd and (
+            type(cmd["suggestion"]) is not int
+            or not any(s["id"] == cmd["suggestion"] and s["plid"] == plid for s in self._picks)
+        ):
+            return False
+        self._initial_auto = False
+        self._auto = False
+        if self._pending:
+            feed.cancel_camera()
+            self._pending = None
+        return self._cut(feed, plid, view, now)
+
+    def update(self, feed: SpectatorFeed, snap: _Row, state: _Row, now: float) -> None:
+        token = snap.get("camera_token")
+        if not state["live"] or not snap.get("camera_allowed") or type(token) is not int:
+            self.stop(feed)
+            return
+        if token != self._token or now - self._last_update > _CONFIRM_S:
+            self.stop(feed)
+            self._token = token
+        self._last_update = now
+        self._hud = snap.get("camera_hud", "")
+        self._rows = {r["plid"]: r for r in state["rows"] if visible_driver(r)}
+        self._navigation(snap.get("camera_target"), state["session"]["mode"] == "race")
+        self._suggestions(state, now)
+        seen = snap.get("camera_target"), snap.get("camera_view")
+        if self._pending:
+            plid, view, sent = self._pending
+            if seen[0] == plid and (
+                view == seen[1] or (view == _KEEP_VIEW and seen[1] == self._seen[1])
+            ):
+                self._pending = None
+            elif seen != self._seen or now - sent > _CONFIRM_S or plid not in self._rows:
+                feed.cancel_camera()
+                self._pending = None
+                self._auto = False
+                if seen == self._seen:
+                    self._failed_until = now + 2.5
+        elif seen != self._seen:
+            # TAB/V in the game always wins, even while the shot is held.
+            self._auto = False
+        self._seen = seen
+        # Wait for the current car. Never select a different driver on startup.
+        if self._initial_auto and seen[0] in self._rows and seen[1] is not None:
+            self._initial_auto = False
+            self._auto = True
+            # Give the first shot the same minimum hold as any later cut.
+            self._last_cut = now
+        if self._initial_view and seen[0] is not None and seen[0] in self._rows:
+            self._cut(feed, seen[0], VIEW_CAM, now)
+        self._automatic(feed, now)

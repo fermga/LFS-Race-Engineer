@@ -233,6 +233,16 @@ def test_traffic_skips_disconnect_gap_in_positions():
     assert snap.gap_to_ahead_m == pytest.approx(300.0)
 
 
+def test_traffic_spatial_fallback_finds_the_next_car_after_the_ranked_rival():
+    view = _cc(plid=10, pos=1, x=0.0, y=0.0, speed=40.0)
+    second = _cc(plid=20, pos=2, x=0.0, y=10.0, speed=35.0)
+    third = _cc(plid=30, pos=3, x=0.0, y=20.0, speed=35.0)
+    snap = _build_snapshot(view, [view, second, third])
+    assert snap.car_behind_plid == 20
+    assert snap.car_ahead_plid == 30
+    assert snap.gap_to_ahead_m == 20.0 and snap.gap_to_ahead_s == 0.5
+
+
 def test_traffic_spatial_skips_stationary_pit_car():
     # View moving on track; one opponent racing behind, another
     # stationary (pit/spectator). Spatial fallback must pick the

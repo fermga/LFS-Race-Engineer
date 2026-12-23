@@ -17,6 +17,7 @@ from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.theme import OVERLAY_BAD, PROXIMITY_RED, PROXIMITY_YELLOW
 from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
 from lfs_telemetry.studio.widgets.live_modules.radar import RadarWindow
+from lfs_telemetry.telemetry.radar import RadarModel
 from tests.studio._live_fixtures import dispose, real_snapshot, show
 
 
@@ -98,3 +99,29 @@ def test_changing_range_recomputes_zoom_from_the_current_snapshot(radar):
     # At 9 m an inherited zoom would stay at 10 m until the car moved.
     win.set_radar_scale(30)
     assert win.range_m() == 15
+
+
+def test_shared_radar_matches_the_overlay_across_zoom_resize_and_signal_loss(radar):
+    win, source = radar
+    model = RadarModel()
+    for scale, distance in ((30, 7), (30, 9), (60, 9), (30, 9), (5, 2)):
+        win.set_radar_scale(scale)
+        snap = real_snapshot(
+            cars=[dict(_car(-2.26, distance, 32), plid=5), _car(0, -21)],
+            traffic={"ahead_plid": 5, "ahead_gap_m": 46.5, "behind_gap_m": 51.8},
+        )
+        source.feed(snap)
+        for size in (220, 132, 440):
+            win.resize(size, size)
+            assert (win.range_m(), win._build_view()) == model.update(snap, scale, dial_px=size)
+    source._lose_data()
+    assert win.is_stale and (win.range_m(), win._build_view()) == model.update({}, 5)
+
+
+def test_bad_car_fields_do_not_hide_a_valid_rival_or_leave_a_stale_side_warning(radar):
+    win, source = radar
+    source.feed(real_snapshot(cars=[_car(2, 1)]))
+    assert win._build_view()[2]
+    source.feed(real_snapshot(cars=[dict(_car(2, 1), y=math.nan), _car(-2, 2, math.inf)]))
+    assert not win.is_stale and win._build_view()[1:3] == (True, False)
+    assert not win.render_to_image().isNull()

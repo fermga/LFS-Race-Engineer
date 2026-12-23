@@ -12,6 +12,7 @@ from __future__ import annotations
 import threading
 from collections import OrderedDict
 from collections.abc import Iterable
+from concurrent.futures import Future
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -22,6 +23,8 @@ from ..telemetry import (
     discover_captures,
 )
 from ..telemetry.catalog import CatalogScan, scan_captures
+
+_LapKey = tuple[Path, int, int]
 
 
 @dataclass
@@ -35,12 +38,12 @@ class WorkspaceState:
     #: Loaded laps kept in memory. Each one holds its raw and enriched frames
     #: (about 25 MB for a two-minute lap), so the cache is small and LRU.
     max_cached_laps: int = 12
-    _lap_cache: OrderedDict[tuple[Path, int, int], LapTelemetry] = field(
-        default_factory=OrderedDict
-    )
+    _lap_cache: OrderedDict[_LapKey, LapTelemetry] = field(default_factory=OrderedDict)
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
-    #: One gate per file being loaded right now (see :meth:`load_lap`).
-    _loading: dict[tuple[Path, int, int], threading.Lock] = field(default_factory=dict, repr=False)
+    #: The most recent request for each file owns its cache slot.
+    _loading: dict[Path, tuple[_LapKey, Future[LapTelemetry]]] = field(
+        default_factory=dict, repr=False
+    )
 
     # ------------------------------------------------------------------
     # Catalog
@@ -107,27 +110,36 @@ class WorkspaceState:
             if cached is not None:
                 self._lap_cache.move_to_end(key)
                 return cached
-            gate = self._loading.setdefault(key, threading.Lock())
-        with gate:
-            try:
-                with self._lock:
-                    cached = self._lap_cache.get(key)
-                    if cached is not None:  # loaded while this thread waited at the gate
-                        self._lap_cache.move_to_end(key)
-                        return cached
-                lap = LapTelemetry.from_csv(resolved)
-                with self._lock:
+            pending = self._loading.get(resolved)
+            if pending is None or pending[0] != key:
+                pending = self._loading[resolved] = (key, Future())
+                owner = True
+            else:
+                owner = False
+        if not owner:
+            return pending[1].result()
+        try:
+            lap = LapTelemetry.from_csv(resolved)
+            with self._lock:
+                # The original callers still get their result after a clear
+                # or a rewrite, but it cannot evict a newer copy.
+                if self._loading.get(resolved) is pending:
                     self._lap_cache[key] = lap
-                    self._lap_cache.move_to_end(key)
                     # An older version of the same file is never wanted again.
                     for stale in [k for k in self._lap_cache if k[0] == resolved and k != key]:
                         del self._lap_cache[stale]
                     while len(self._lap_cache) > max(1, self.max_cached_laps):
                         self._lap_cache.popitem(last=False)
-            finally:
-                with self._lock:
-                    self._loading.pop(key, None)
-        return lap
+        except BaseException as exc:
+            pending[1].set_exception(exc)
+            raise
+        else:
+            pending[1].set_result(lap)
+            return lap
+        finally:
+            with self._lock:
+                if self._loading.get(resolved) is pending:
+                    del self._loading[resolved]
 
     def load_laps(self, paths: Iterable[str | Path]) -> list[LapTelemetry]:
         return [self.load_lap(p) for p in paths]
@@ -144,4 +156,5 @@ class WorkspaceState:
         """
         with self._lock:
             self._lap_cache.clear()
+            self._loading.clear()
             self._captures = []

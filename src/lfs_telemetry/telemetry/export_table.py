@@ -133,14 +133,19 @@ def resample_by_distance(
     grouped = pd.DataFrame(data).groupby("__step", sort=True).agg(how)
     every = np.arange(int(grouped.index.min()), int(grouped.index.max()) + 1)
     if every.size != len(grouped):
+        # Fill skipped steps only. A sampled step with no reading for one
+        # channel must keep its gap, even if another step was skipped.
+        skipped = ~np.isin(every, grouped.index)
         grouped = grouped.reindex(every)
         for column, rule in how.items():
             if rule == "max":
-                grouped[column] = grouped[column].fillna(0.0)
+                grouped.loc[skipped, column] = 0.0
             elif rule == "last":
-                grouped[column] = grouped[column].ffill()
+                grouped.loc[skipped, column] = grouped[column].ffill()[skipped]
             else:
-                grouped[column] = grouped[column].interpolate(limit_area="inside")
+                grouped.loc[skipped, column] = grouped[column].interpolate(limit_area="inside")[
+                    skipped
+                ]
     grouped.insert(0, "distance_m", grouped.index.to_numpy(dtype=float) * step_m)
     return grouped.reset_index(drop=True)
 

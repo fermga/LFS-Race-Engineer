@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import os
 import sys
+from dataclasses import replace
 
+import numpy as np
 import pytest
 
 PySide6 = pytest.importorskip("PySide6")
@@ -19,9 +21,11 @@ pytest.importorskip("pyqtgraph")
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from lfs_telemetry.studio import theme  # noqa: E402
 from lfs_telemetry.studio.app import create_app  # noqa: E402
 from lfs_telemetry.studio.i18n import tr  # noqa: E402
 from lfs_telemetry.studio.signals import SignalBus  # noqa: E402
+from lfs_telemetry.studio.widgets import track_map_dock  # noqa: E402
 from lfs_telemetry.studio.widgets.track_map_dock import (  # noqa: E402
     LAYER_CORNERS,
     LAYER_EDGES,
@@ -30,7 +34,17 @@ from lfs_telemetry.studio.widgets.track_map_dock import (  # noqa: E402
     LAYER_SECTORS,
     TrackMapDock,
 )
+from lfs_telemetry.telemetry.map_style import MAP_STYLE  # noqa: E402
+from lfs_telemetry.telemetry.track.loader import cached_track_geometry  # noqa: E402
 from lfs_telemetry.telemetry.track_map import PAINT_KINDS, PAINT_LAP, PAINT_SPEED  # noqa: E402
+from tests.studio._dock_fixtures import (  # noqa: E402
+    StubLoader,
+    deliver,
+    make_lap,
+    make_track,
+    make_track_folders,
+)
+from tests.studio._workbook_fixtures import dispose  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -38,21 +52,8 @@ def qapp():
     return create_app([sys.argv[0]])
 
 
-class _StubLoader:
-    def __init__(self) -> None:
-        from PySide6.QtCore import QObject, Signal
-
-        class _Bus(QObject):
-            lap_loaded = Signal(object, object)
-            laps_unloaded = Signal(object)
-
-        self._bus = _Bus()
-        self.lap_loaded = self._bus.lap_loaded
-        self.laps_unloaded = self._bus.laps_unloaded
-
-
 def _make_dock(qapp) -> TrackMapDock:
-    return TrackMapDock(_StubLoader(), SignalBus())
+    return TrackMapDock(StubLoader(), SignalBus())
 
 
 def test_dock_constructs_empty(qapp):
@@ -73,6 +74,91 @@ def test_dock_constructs_empty(qapp):
         assert dock._lap_combo.isHidden()
     finally:
         dock.deleteLater()
+
+
+def test_studio_and_observer_share_map_colours_and_default_picture_opacity(qapp):
+    dock = _make_dock(qapp)
+    try:
+        assert dock._plot.backgroundBrush().color().name() == MAP_STYLE["background"]
+        assert dock._overlay_opacity == MAP_STYLE["pictureOpacity"] == 0.35
+        assert dock._overlay_slider.value() == 35
+        assert MAP_STYLE["finish"] == theme.MAP_FINISH_COLOR
+        assert MAP_STYLE["sector"] == theme.MAP_SECTOR_COLOR
+        assert MAP_STYLE["labelText"] == theme.MAP_LABEL_TEXT_COLOR
+        for key, colour in (
+            ("edge", dock._outline.pen().color()),
+            ("tarmac", dock._outline.brush().color()),
+            ("labelBackground", theme.MAP_LABEL_BG_COLOR),
+            ("labelBorder", theme.MAP_LABEL_BORDER_COLOR),
+        ):
+            r, g, b, alpha = colour.getRgb()
+            assert MAP_STYLE[key] == f"rgba({r},{g},{b},{alpha / 255:.3f})"
+    finally:
+        dispose(dock)
+
+
+def test_rockingham_layouts_use_both_signed_drive_limits_without_a_local_pth(qapp):
+    dock = _make_dock(qapp)
+    try:
+        for track in (f"RO{i}" for i in range(1, 12)):
+            geometry = cached_track_geometry(track)
+            assert geometry is not None and geometry.drive_limits_m is not None
+            dock._sync_outline(track)
+            dock._sync_layers()
+            assert dock._outline.isVisible() and not dock.layer_problem(LAYER_EDGES), track
+            left, right = geometry.drive_limits_m.T
+            normal = np.column_stack((np.sin(geometry.heading_rad), -np.cos(geometry.heading_rad)))
+            expected = np.vstack(
+                (geometry.xy + left[:, None] * normal, geometry.xy + right[:, None] * normal)
+            )
+            np.testing.assert_allclose(dock._outline_xy, expected)
+            axis = dock._track_axis
+            assert axis is not None and axis.lap_length_m == geometry.lap_length_m
+            for node in (0, geometry.num_nodes // 2, geometry.num_nodes - 1):
+                at = axis.at(geometry.s_m[node])
+                assert (at.x_m, at.y_m) == pytest.approx(tuple(geometry.xy[node]))
+                assert (at.left_m, at.right_m) == pytest.approx((-left[node], right[node]))
+            assert axis.at(axis.lap_length_m) == axis.at(0)
+    finally:
+        dispose(dock)
+
+
+def test_track_edges_leave_lap_xy_untouched_and_a_local_pth_still_takes_priority(qapp, tmp_path):
+    profile = make_track_folders()
+    custom = make_track(tmp_path, "RO1", radius=100.0)
+    lap = make_lap(custom)
+    geometry = cached_track_geometry("RO1")
+    xy = geometry.xy[: len(lap.raw)] + np.array([1.25, -0.75])
+    lap.raw[["pos_x", "pos_y"]] = xy
+    loader, bus = StubLoader(), SignalBus()
+    dock = TrackMapDock(loader, bus)
+    try:
+        deliver(bus, loader, [lap])
+        assert dock._outline.isVisible() and dock._track_axis.lap_length_m == geometry.lap_length_m
+        np.testing.assert_array_equal(np.column_stack(dock._lines[lap.source_path].getData()), xy)
+        (profile / "smx" / "RO1.pth").write_bytes(custom.pth_path.read_bytes())
+        deliver(bus, loader, [lap])
+        assert dock._track_axis.lap_length_m == pytest.approx(custom.lap_length_m)
+        np.testing.assert_array_equal(np.column_stack(dock._lines[lap.source_path].getData()), xy)
+    finally:
+        dispose(dock)
+
+
+def test_width_only_table_keeps_the_lap_visible_without_inventing_edges(
+    qapp, tmp_path, monkeypatch
+):
+    legacy = replace(cached_track_geometry("RO1"), drive_limits_m=None)
+    monkeypatch.setattr(track_map_dock, "cached_track_geometry", lambda _track: legacy)
+    lap = make_lap(make_track(tmp_path, "RO1"))
+    loader, bus = StubLoader(), SignalBus()
+    dock = TrackMapDock(loader, bus)
+    try:
+        deliver(bus, loader, [lap])
+        assert not dock._outline.isVisible() and not dock.layer_action(LAYER_EDGES).isEnabled()
+        assert dock._track_axis is None and dock._mark_axis() is not None
+        assert dock._lines[lap.source_path].isVisible()
+    finally:
+        dispose(dock)
 
 
 def test_layers_are_check_boxes_of_a_menu_and_what_belongs_to_the_track_starts_on(qapp):

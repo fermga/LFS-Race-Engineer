@@ -34,6 +34,8 @@ _.server_version  # variable. read by http.server for the Server header
 _.sys_version  # variable. read by http.server for the Server header
 _.do_GET  # method. called by http.server for a GET request
 _.do_HEAD  # method. called by http.server for a HEAD request
+_.do_POST  # method. called by http.server for operator camera requests
+_.close_connection  # read by http.server after handling an operator request
 _.log_message  # method. called by http.server for every request
 
 # cli/_common.py
@@ -48,6 +50,10 @@ _.eventFilter  # method. Qt override or handler (or an argument of one)
 # studio/models/captures_model.py
 _.columnCount  # method. Qt override or handler (or an argument of one)
 _.headerData  # method. Qt override or handler (or an argument of one)
+
+# studio/widgets/camera_panel.py
+_.nextCheckState  # Qt calls this before toggling a camera button.
+_.wheelEvent  # Qt routes wheel input to the driver selector.
 
 # studio/widgets/live_modules/_base.py
 _.mousePressEvent  # method. Qt override or handler (or an argument of one)
@@ -74,11 +80,9 @@ TINY_GTM  # variable. InSim.txt constant (complete table). Read by: tests (_wire
 TINY_ISM  # variable. InSim.txt constant (complete table). Read by: tests (_wire.py)
 TINY_RES  # variable. InSim.txt constant (complete table). Read by: tests (_wire.py)
 TINY_NLP  # variable. InSim.txt constant (complete table). Read by: tests (_wire.py)
-TINY_MCI  # variable. InSim.txt constant (complete table). Read by: tests (_wire.py)
 TINY_REO  # variable. InSim.txt constant (complete table). Read by: tests (_wire.py)
 TINY_AXI  # variable. InSim.txt constant (complete table). Read by: tests (_wire.py)
 TINY_AXC  # variable. InSim.txt constant (complete table). Read by: tests (_wire.py)
-TINY_RIP  # variable. InSim.txt constant (complete table). Read by: tests (_wire.py)
 TINY_NCI  # variable. InSim.txt constant (complete table). Read by: tests (_wire.py)
 TINY_ALC  # variable. InSim.txt constant (complete table). Read by: tests (_wire.py)
 TINY_AXM  # variable. InSim.txt constant (complete table). Read by: tests (_wire.py)
@@ -122,12 +126,8 @@ ISS_MULTI  # variable. InSim.txt constant (complete table). Read by: tests (test
 ISS_MPSPEEDUP  # variable. InSim.txt constant (complete table). Read by: tests (test_protocol_wire.py)
 ISS_WINDOWED  # variable. InSim.txt constant (complete table). Read by: tests (test_protocol_wire.py)
 ISS_SOUND_MUTE  # variable. InSim.txt constant (complete table). Read by: tests (test_protocol_wire.py)
-ISS_VIEW_OVERRIDE  # variable. InSim.txt constant (complete table). Read by: tests (test_protocol_wire.py)
 ISS_VISIBLE  # variable. InSim.txt constant (complete table). Read by: tests (test_protocol_wire.py)
 ISS_TEXT_ENTRY  # variable. InSim.txt constant (complete table). Read by: tests (test_protocol_wire.py)
-VIEW_FOLLOW  # variable. InSim.txt constant (complete table). Read by: tests (test_live_udp.py, test_protocol_wire.py)
-VIEW_HELI  # variable. InSim.txt constant (complete table). Read by: tests (test_protocol_wire.py)
-VIEW_CAM  # variable. InSim.txt constant (complete table). Read by: tests (test_protocol_wire.py)
 VIEW_ANOTHER  # variable. InSim.txt constant (complete table). Read by: tests (test_protocol_wire.py)
 PTYPE_FEMALE  # variable. InSim.txt constant (complete table). Read by: tests (test_protocol_wire.py)
 decode_dash_lights  # function. packet API helper. Read by: tests (test_extended_telemetry.py, test_protocol_wire.py); scripts (live_inspect.py); docs (README.md)
@@ -539,3 +539,15 @@ _.held  # property. inspection hook. Read by: tests (test_captures_dock.py, test
 # Public inspection helpers exercised with fixture data.
 is_lfs_running  # Process status, tests/test_lfs_config.py
 load_car_info_bin_for  # Raw car data, tests/test_car_data.py
+
+# app/observer_*.py callbacks and media properties read by external libraries.
+_.service_actions  # socketserver.BaseServer calls this after each poll.
+_.protocol_version  # BaseHTTPRequestHandler negotiates HTTP/1.1 connections.
+_.disable_nagle_algorithm  # StreamRequestHandler sets TCP_NODELAY for live timing.
+_.sample_rate  # PyAV reads AudioFrame.sample_rate for the audio encoder.
+_.pix_fmt  # PyAV reads the pixel format when opening the VP8 codec.
+_.framerate  # PyAV configures libvpx rate control.
+_.thread_count  # PyAV configures the number of encoder workers.
+_.pict_type  # PyAV reads VideoFrame.pict_type for keyframe requests.
+_.frame_handler  # windows_capture delivers new frames through this callback.
+_.closed_handler  # windows_capture notifies the owner when the game window closes.

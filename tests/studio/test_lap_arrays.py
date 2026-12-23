@@ -91,6 +91,43 @@ def test_an_out_of_order_x_axis_is_reported():
     assert cache.x(lap, "distance").size == 50 and cache.x(lap, "time").size == 50
 
 
+def test_all_channels_at_one_cursor_share_a_single_search_even_on_a_reversing_lap(monkeypatch):
+    lap = make_lap(n=5, columns=[])
+    lap.raw["current_lap_dist_m"] = [0.0, 10.0, 20.0, 15.0, 25.0]
+    cache = LapArrayCache()
+    calls = 0
+    find = np.nanargmin
+
+    def counted(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        return find(*args, **kwargs)
+
+    _ = lap.axis
+    monkeypatch.setattr(np, "nanargmin", counted)
+    for _ in range(12):
+        assert cache.nearest(lap, "distance", 16.0) == 3
+        assert cache.nearest(lap, "time", 16.0) == 1
+    assert calls == 1
+    assert cache.nearest(lap, "distance", 19.0) == 2
+    assert calls == 2
+    cache.drop_lap(lap)
+    assert cache.nearest(lap, "distance", 19.0) == 2
+    assert calls == 3
+    cache.clear()
+    assert cache.nearest(lap, "distance", 19.0) == 2
+    assert calls == 4
+
+
+def test_infinite_endpoints_do_not_extend_the_recorded_range():
+    lap = make_lap(n=4, columns=[])
+    lap.elapsed_s = np.array([0.0, 1.0, 2.0, np.inf])
+    cache = LapArrayCache()
+    assert not cache.x_is_sorted(lap, "time")
+    assert cache.x_extent(lap, "time") == (0.0, 2.0)
+    assert cache.nearest(lap, "time", 4.0) is None
+
+
 def test_a_car_standing_still_stays_on_the_time_axis():
     # Three seconds on the spot in the middle of a lap (a spin, a pit stop).
     n = 900

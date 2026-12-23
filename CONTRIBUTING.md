@@ -36,10 +36,36 @@ is set in `[tool.coverage.report]` in `pyproject.toml`.
   Windows registry keys and user folders before and after the suite
   and fails the run if they change. Use `lfs_telemetry.lfs_paths.settings()`
   for settings and `lfs_telemetry.user_dirs` for folders.
-- **Keep the game folder separate.** The application receives telemetry
-  over the network. It must never read or write the game installation.
-  For file imports, use copies outside that folder. *Tools → Configure
-  LFS…* shows the settings for the user to copy by hand.
+- **Keep the game folder separate.** Telemetry comes over the network.
+  Import copies from outside the game folder. *Tools → Configure LFS…*
+  shows settings for the user to copy by hand.
+  On Windows, *Launch LFS for spectating* passes only the configured
+  InSim port to the selected `LFS.exe`. Two independent launch options
+  allow temporary changes to `cfg.txt`. **Show pedals in LFS** may set
+  bit `0x80` of `Screen Flags`. **Hide chase mirror** may change
+  `Mirror Follow 1` to `0`. Require a unique valid entry for each.
+  Never touch `Mirror Internal` or copy other settings into the recovery
+  record. Restore only the changed values on exit. With both boxes
+  unchecked, skip all access to `cfg.txt` on launch.
+  Only a separate recovery for an earlier build may restore
+  `OutGauge Mode` with LFS closed, and only if the mode is still 2.
+  Test launch and recovery with temporary files outside the game folder.
+- **Keep Observer inputs separate.** Never include a driver's private
+  inputs in public timing. *Race engineer* shows inputs only for the
+  verified local driver. The spectator video caption uses the confirmed
+  camera car in the same timing frame. LFS draws its own pedal display.
+- **Start every Internet invitation read-only.** Only local Studio may
+  approve a guest. Only in *Spectator*, with capture stopped and InSim
+  camera permission, may the host grant that guest manual LFS driver
+  and view selection for the current invitation. Transferring control
+  revokes the previous operator's grant and pending commands. Keep A/B
+  and map tracking independent. *Race engineer* has no camera controls.
+  Keep the LAN listener, local video sharing, *Auto*, LFS
+  panel choices, replay commands and skin requests out of the tunnel.
+  Test the dedicated loopback listener with a fake connector, including
+  wrong origins, expiry, mode changes and immediate rejection of pending
+  commands on revocation without ending timing or video. Keep invitation
+  URLs, guest codes, cookies and WebRTC descriptions out of logs.
 - **A fix comes with a test that fails without it.** Build the bytes or
   frame in the test so it runs without LFS or a real capture.
 - **The documents are tested too.** `tests/test_docs.py` runs every

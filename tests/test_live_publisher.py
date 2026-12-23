@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -22,9 +23,48 @@ from lfs_telemetry.telemetry.live_publisher import (
     project_to_local,
     write_snapshot_atomic,
 )
+from lfs_telemetry.telemetry.protocol import insim
 from lfs_telemetry.telemetry.protocol.insim import RaceContext
-from lfs_telemetry.telemetry.protocol.packets import CCI_LAG, CCI_OOB, CompCar, InSimMCI
-from tests._capture_sim import new_context
+from lfs_telemetry.telemetry.protocol.packets import (
+    CCI_LAG,
+    CCI_OOB,
+    CCI_RETIRED,
+    CCI_YELLOW,
+    HLVC_WALL,
+    ISS_FRONT_END,
+    ISS_GAME,
+    ISS_MULTI,
+    ISS_REPLAY,
+    PENALTY_30,
+    PENALTY_DT,
+    PENALTY_NONE,
+    PSE_FR_DAM,
+    PTYPE_AI,
+    PTYPE_FEMALE,
+    PTYPE_REMOTE,
+    TINY_REN,
+    VIEW_ANOTHER,
+    VIEW_FOLLOW,
+    CarContact,
+    CompCar,
+    InSimCarContact,
+    InSimConnectionLeft,
+    InSimFinish,
+    InSimHotLapValid,
+    InSimMCI,
+    InSimNewConnection,
+    InSimObjectHit,
+    InSimPenalty,
+    InSimPit,
+    InSimPitStopFinish,
+    InSimPlayerLeaves,
+    InSimPlayerTelepit,
+    InSimTakeOverCar,
+    InSimTiny,
+)
+from lfs_telemetry.telemetry.traffic import traffic_snapshot
+from tests._capture_sim import feed, is_spx, new_context
+from tests._fake_insim import is_lap, is_mci, is_npl, is_rst, is_sta
 
 
 def _car(
@@ -88,6 +128,30 @@ def test_project_to_local_west_facing_swaps_axes() -> None:
     assert math.isclose(y_l, 0.0, abs_tol=1e-9)
 
 
+def test_common_checkpoint_fills_race_gaps_only_without_a_distance_table() -> None:
+    ctx = RaceContext(connected=True, race_in_progress=1)
+    feed(ctx, is_rst(timing=0x42), is_mci(1, 2, 3))
+
+    def rows(**kwargs):
+        return build_snapshot(ctx, armed=True, samples_count=1, **kwargs)["standings"]
+
+    feed(ctx, is_spx(1, 1, 23_000), is_spx(2, 1, 23_611), is_spx(3, 1, 24_000))
+    a, b, c = rows()
+    assert a["gap_to_leader_ms"] is None
+    assert b["gap_to_leader_ms"] == b["interval_ms"] == 611
+    assert c["gap_to_leader_ms"] == 1000 and c["interval_ms"] == 389
+    feed(ctx, is_spx(1, 2, 50_000), is_spx(2, 2, 50_450))
+    _, b, c = rows()
+    assert b["interval_ms"] == 450 and c["interval_ms"] == 389
+    course = [float(20 - i) for i in range(20)]
+    live = rows(node_to_s_m=course, track_length_m=20.0)
+    assert live[1]["interval_s"] is not None and live[1]["interval_ms"] is None
+    ctx.pit_lane[2] = 1
+    _, b, c = rows()
+    assert b["gap_to_leader_ms"] is None and c["interval_ms"] is None
+    assert c["gap_to_leader_ms"] == 1000
+
+
 def test_build_radar_cars_marks_view_and_computes_distance() -> None:
     view = _car(plid=1, x=0.0, y=0.0, heading_rad=0.0, speed_ms=30.0)
     other = _car(plid=2, x=3.0, y=4.0, speed_ms=25.0)
@@ -136,10 +200,13 @@ def test_build_snapshot_no_ctx_only_view_sample_fields() -> None:
     assert snap["samples"] == 0
     assert snap["view_speed_kmh"] == 72.0
     assert snap["view_rpm"] == 4500
+    assert snap["view_show_lights"] is None
+    assert snap["view_local_driver"] is False
     assert snap["view_gear"] == 3
     assert snap["view_fuel_pct"] == 50.0
     assert snap["view_throttle"] is None and snap["view_brake"] is None  # no pedals given
     assert snap["num_sectors"] is None
+    assert snap["split_nodes"] is None
     assert snap["view_previous_best_sectors_ms"] is snap["qualifying_ref_sectors_ms"] is None
     assert snap["cars"] == []
     assert snap["standings"] == []
@@ -148,11 +215,196 @@ def test_build_snapshot_no_ctx_only_view_sample_fields() -> None:
     assert json.loads(json.dumps(snap)) == snap
 
 
+def _local_driver(ctx, **kwargs):
+    return build_snapshot(ctx, armed=True, samples_count=1, **kwargs)["view_local_driver"]
+
+
+@pytest.mark.parametrize("session", [0, 1, 2])
+def test_local_driver_requires_an_explicit_view_and_a_live_human_participant(session):
+    ctx = RaceContext(connected=True)
+    feed(ctx, is_npl(7, ucid=9, ptype=PTYPE_FEMALE), is_mci(7, 2))
+    assert ctx.view_player_id == 7  # The overlay fallback does not verify ownership.
+    assert _local_driver(ctx) is False
+    # A guest can be the local driver even with a non-zero connection ID.
+    state = is_sta(
+        view_plid=7, flags=ISS_GAME | ISS_MULTI, race_in_prog=session, in_game_cam=VIEW_FOLLOW
+    )
+    feed(ctx, state)
+    assert _local_driver(ctx) is True
+    assert _local_driver(ctx, ended=True) is False
+    feed(ctx, is_sta(view_plid=0))
+    assert ctx.view_player_id == 7 and _local_driver(ctx) is False
+    feed(ctx, is_sta(view_plid=2))
+    assert _local_driver(ctx) is False
+    for kind in (PTYPE_REMOTE, PTYPE_AI, PTYPE_REMOTE | PTYPE_AI):
+        feed(ctx, is_npl(2, ptype=kind))
+        assert _local_driver(ctx) is False
+    feed(ctx, state)
+    assert _local_driver(ctx) is True
+    ctx.mark_disconnected()
+    assert _local_driver(ctx) is False
+
+
+@pytest.mark.parametrize(
+    "state",
+    [
+        is_sta(view_plid=1, flags=0),
+        is_sta(view_plid=1, flags=ISS_GAME | ISS_REPLAY),
+        is_sta(view_plid=1, flags=ISS_GAME | ISS_FRONT_END),
+        is_sta(view_plid=1, in_game_cam=VIEW_ANOTHER),
+    ],
+)
+def test_local_driver_excludes_replays_and_spectator_views(state):
+    ctx = new_context()
+    feed(ctx, is_mci(1), state)
+    assert _local_driver(ctx) is False
+
+
+def test_driver_swap_needs_a_player_refresh_even_if_the_car_swaps_back():
+    ctx = new_context()
+    feed(ctx, is_mci(1))
+    assert _local_driver(ctx) is True
+    ctx.update(InSimTakeOverCar(1, 0, 3))
+    assert ctx.players[1].player_type == 0  # IS_TOC does not include PType.
+    feed(ctx, is_sta(view_plid=1), is_mci(1))
+    assert _local_driver(ctx) is False
+    ctx.update(InSimTakeOverCar(1, 3, 0))
+    assert _local_driver(ctx) is False
+    feed(ctx, is_npl(1, req_i=1))
+    assert _local_driver(ctx) is True
+    ctx.update(InSimConnectionLeft(0, 0, 0))
+    assert _local_driver(ctx) is False
+
+
+def test_local_driver_fails_closed_on_remote_connection_or_a_new_session():
+    ctx = new_context()
+    feed(ctx, is_mci(1), is_npl(1, ucid=9))
+    ctx.update(InSimNewConnection(9, "guest", "Guest", 0, 2, 4))
+    assert _local_driver(ctx) is False
+    feed(ctx, is_npl(1), is_rst(), is_mci(1))
+    assert _local_driver(ctx) is False
+    feed(ctx, is_npl(1, req_i=1))
+    assert _local_driver(ctx) is True
+    feed(ctx, is_sta(view_plid=1, track=b"SO1"))
+    assert _local_driver(ctx) is False
+
+
+def test_local_driver_excludes_absent_stale_retired_and_garaged_cars():
+    ctx = new_context()
+    assert _local_driver(ctx) is False
+    feed(ctx, is_mci(1))
+    assert _local_driver(ctx) is True
+    assert _local_driver(ctx, monotonic_ts=insim.time.monotonic() + 30) is False
+    ctx.last_mci.cars[0].info = CCI_RETIRED
+    assert _local_driver(ctx) is False
+    ctx.update(InSimPlayerTelepit(1))
+    feed(ctx, is_mci(1), is_npl(1, req_i=1))
+    assert _local_driver(ctx) is False
+    feed(ctx, is_npl(1), is_mci(1))
+    assert _local_driver(ctx) is True
+    ctx.update(InSimPlayerLeaves(1))
+    feed(ctx, is_npl(1), is_mci(1))
+    assert _local_driver(ctx) is False  # The old camera target cannot verify a reused PLID.
+    feed(ctx, is_sta(view_plid=1))
+    assert _local_driver(ctx) is True
+    ctx.update(InSimTiny(0, TINY_REN))
+    feed(ctx, is_mci(1))
+    assert _local_driver(ctx) is False
+
+
+@pytest.mark.parametrize(
+    ("count", "nodes", "expected"),
+    [
+        (1, (0, 65535, 65535), [0]),
+        (2, (94, 254, 65535), [94, 254]),
+        (3, (390, 0, 254), [390, 0, 254]),  # raw indices wrap after the first split
+    ],
+)
+def test_standard_split_nodes_keep_their_raw_checkpoint_order(count, nodes, expected):
+    ctx = RaceContext()
+    feed(ctx, is_rst(timing=0x40 | count, splits=nodes))
+    snap = build_snapshot(ctx, armed=False, samples_count=0)
+    assert snap["split_nodes"] == expected
+    assert snap["num_sectors"] == count + 1
+    assert ctx.split_nodes == nodes
+    assert json.loads(json.dumps(snap))["split_nodes"] == expected
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"timing": 0x40},
+        {"timing": 0x82},  # user checkpoints still have sectors, but no standard map nodes
+        {"timing": 0xC2},
+        {"timing": 0x02},
+        {"num_nodes": 0},
+        {"num_nodes": 250},
+        {"finish": 65535},
+        {"finish": 402},
+        {"splits": (120, 65535, 250)},
+        {"splits": (120, 402, 65535)},
+        {"splits": (120, 120, 65535)},
+        {"splits": (364, 250, 65535)},
+        {"track": b""},
+    ],
+)
+def test_incomplete_or_nonstandard_split_nodes_are_not_published(changes):
+    ctx = RaceContext()
+    feed(ctx, is_rst(**changes))
+    snap = build_snapshot(ctx, armed=False, samples_count=0)
+    assert snap["split_nodes"] is None
+    if ctx.timing == 0x82:
+        assert snap["num_sectors"] == 3
+
+
+@pytest.mark.parametrize("missing", ["track", "timing", "num_nodes", "finish_node", "split_nodes"])
+def test_split_nodes_require_the_full_timing_context(missing):
+    ctx = RaceContext()
+    feed(ctx, is_rst(num_nodes=550, finish=0, splits=(150, 490, 65535)))
+    assert build_snapshot(ctx, armed=False, samples_count=0)["split_nodes"] == [150, 490]
+    setattr(ctx, missing, None)
+    assert build_snapshot(ctx, armed=False, samples_count=0)["split_nodes"] is None
+
+
+@pytest.mark.parametrize("mask", [0, 0x10000800, 0xFFFFFFFF])
+def test_show_lights_keep_the_whole_mask_until_the_feed_stops(mask):
+    ctx = new_context()
+    options = {"armed": True, "samples_count": 1, "last_sample_show_lights": mask}
+    for source in (ctx, None):
+        lights = build_snapshot(source, **options)["view_show_lights"]
+        assert type(lights) is int and lights == mask
+        assert build_snapshot(source, ended=True, **options)["view_show_lights"] is None
+    ctx.mark_disconnected()
+    assert build_snapshot(ctx, **options)["view_show_lights"] is None
+
+
 def test_the_pedals_of_the_viewed_car_are_published_from_0_to_1() -> None:
     snap = build_snapshot(
-        None, armed=True, samples_count=1, last_sample_throttle=0.83456, last_sample_brake=0.0
+        None,
+        armed=True,
+        samples_count=1,
+        last_sample_throttle=0.83456,
+        last_sample_brake=0.0,
+        last_sample_clutch=1.0,
+        last_sample_steer_rad=0.125,
     )
-    assert snap["view_throttle"] == 0.835 and snap["view_brake"] == 0.0
+    assert (snap["view_throttle"], snap["view_brake"], snap["view_clutch"]) == (0.835, 0, 1)
+    assert snap["view_steer_deg"] == 7.2
+
+
+def test_invalid_inputs_are_missing_even_when_rounding_would_hide_the_error():
+    snap = build_snapshot(
+        None,
+        armed=True,
+        samples_count=1,
+        last_sample_throttle=1.0001,
+        last_sample_brake=-0.0001,
+        last_sample_clutch=float("nan"),
+        last_sample_steer_rad=float("inf"),
+    )
+    assert all(
+        snap[k] is None for k in ("view_throttle", "view_brake", "view_clutch", "view_steer_deg")
+    )
 
 
 def test_build_snapshot_with_mci_populates_cars_and_traffic() -> None:
@@ -248,6 +500,7 @@ def test_standings_keep_each_raw_node_before_the_first_sample(view_plid: int | N
 
 def test_standings_keep_absolute_nose_heading_when_stopped_or_off_the_main_path() -> None:
     ctx = _race((7, 2, 358, 0), (2, 1, 0, 1), (3, 3, 5, 1))
+    ctx.connected = True
     assert ctx.last_mci is not None
     stopped, viewed, delayed = ctx.last_mci.cars
     stopped.speed_ms = 0.0
@@ -259,6 +512,135 @@ def test_standings_keep_absolute_nose_heading_when_stopped_or_off_the_main_path(
     rows = build_snapshot(ctx, armed=False, samples_count=0)["standings"]
     assert [r["heading_rad"] for r in rows] == [4.7124, 1.5708, None]
     assert rows[1]["in_pit"] and rows[1]["node"] is None
+    assert [r["speed_kmh"] for r in rows] == [180.0, 0.0, None]
+
+
+def test_standings_speed_is_per_car_and_expires_without_a_new_packet(monkeypatch) -> None:
+    ctx = new_context(plid=1)
+    now = 10.0
+    monkeypatch.setattr(insim, "time", SimpleNamespace(monotonic=lambda: now))
+    ctx.update(InSimMCI(cars=[_car(plid=1, speed_ms=17.321)]))
+    now = 11.0
+    ctx.update(InSimMCI(cars=[_car(plid=2, position=2, speed_ms=0)]))
+
+    def speeds(at: float) -> dict:
+        shot = build_snapshot(
+            ctx, armed=True, samples_count=1, monotonic_ts=at, last_sample_speed_ms=42
+        )
+        assert shot["view_speed_kmh"] == 151.2
+        return {r["plid"]: r["speed_kmh"] for r in shot["standings"]}
+
+    assert speeds(11.5) == {1: 62.4, 2: 0.0}
+    assert speeds(12.1) == {1: None, 2: 0.0}
+    assert speeds(13.1) == {1: None, 2: None}
+    assert ctx.last_mci is not None and len(ctx.last_mci.cars) == 2
+    now = 13.2
+    ctx.update(InSimMCI(cars=[_car(plid=1, speed_ms=30)]))
+    assert speeds(13.2) == {1: 108.0}
+
+
+@pytest.mark.parametrize("speed", [float("inf"), float("nan"), -1.0])
+def test_standings_do_not_publish_an_invalid_speed(speed):
+    ctx = new_context(plid=1)
+    ctx.last_mci = InSimMCI(cars=[_car(plid=1, speed_ms=speed)])
+    snap = build_snapshot(ctx, armed=False, samples_count=0)
+    assert snap["standings"][0]["speed_kmh"] is None
+
+
+@pytest.mark.parametrize("reason", ["silent", "lag", "oob"])
+def test_unreliable_mci_cannot_supply_a_live_race_gap(monkeypatch, reason):
+    ctx = _race((1, 1, 55, 2), (2, 2, 40, 2), (3, 3, 35, 2))
+    ctx.connected = True
+    leader, second, third = ctx.last_mci.cars
+    now = 10.0
+    monkeypatch.setattr(insim, "time", SimpleNamespace(monotonic=lambda: now))
+    ctx.update(InSimMCI([leader, second, third]))
+
+    def snapshot():
+        return build_snapshot(
+            ctx,
+            armed=True,
+            samples_count=1,
+            monotonic_ts=now,
+            node_to_s_m=NODE_TO_S_M,
+            track_length_m=TRACK_M,
+        )
+
+    assert snapshot()["standings"][1]["interval_s"] == 3.0
+    if reason == "silent":
+        now = 11.0
+        ctx.update(InSimMCI([second, third]))
+        now = 12.5
+    else:
+        leader.info = CCI_LAG if reason == "lag" else CCI_OOB
+    snap = snapshot()
+    first, following, last = snap["standings"]
+    assert first["node"] is None
+    assert first["speed_kmh"] == (180.0 if reason == "oob" else None)
+    assert following["interval_s"] is following["gap_to_leader_s"] is None
+    assert last["gap_to_leader_s"] is None and last["interval_s"] == 1.0
+    assert snap["traffic"]["ahead_gap_s"] is None
+    if reason == "oob":
+        assert first["y"] == 550.0 and first["heading_rad"] == 0.0
+        assert 1 in {c["plid"] for c in snap["cars"]}
+    else:
+        assert first["x"] is first["y"] is first["heading_rad"] is None
+        assert 1 not in {c["plid"] for c in snap["cars"]}
+    leader.info = 0
+    ctx.update(InSimMCI([leader]))
+    assert snapshot()["standings"][1]["interval_s"] == 3.0
+
+
+@pytest.mark.parametrize(("view", "side"), [(1, "behind"), (3, "ahead")])
+def test_delayed_rival_keeps_their_place_without_a_false_gap_or_flag(view, side):
+    ctx = _race((1, 1, 55, 2), (2, 2, 40, 2), (3, 3, 35, 2))
+    ctx.view_player_id = view
+    rival = ctx.last_mci.cars[1]
+    rival.info = CCI_LAG | CCI_YELLOW
+    snap = build_snapshot(
+        ctx, armed=True, samples_count=1, node_to_s_m=NODE_TO_S_M, track_length_m=TRACK_M
+    )
+    traffic = snap["traffic"]
+    assert traffic["num_cars"] == 3 and not traffic["yellow_flag"]
+    assert traffic[f"{side}_pos"] == traffic[f"{side}_plid"] == 2
+    assert traffic[f"{side}_gap_s"] is traffic[f"{side}_gap_m"] is None
+    assert {car["plid"] for car in snap["cars"]} == {1, 3}
+    direct = traffic_snapshot(ctx)
+    assert getattr(direct, f"closing_speed_to_{side}_ms") is None
+    rival.info = 0
+    again = build_snapshot(ctx, armed=True, samples_count=2)["traffic"]
+    assert again[f"{side}_gap_s"] == (3.0 if view == 1 else 1.0)
+
+
+def test_unranked_spatial_fallback_ignores_a_delayed_car_and_an_expired_view(monkeypatch):
+    ctx = _race((1, 0, 55, 2), (2, 0, 40, 2), (3, 0, 42, 2))
+    ctx.last_mci.cars[2].info = CCI_LAG
+    assert traffic_snapshot(ctx).car_ahead_plid == 1
+    ctx.update(ctx.last_mci)
+    monkeypatch.setattr(
+        "lfs_telemetry.telemetry.traffic.time", SimpleNamespace(monotonic=lambda: 1e15)
+    )
+    assert traffic_snapshot(ctx) is None
+
+
+def test_delayed_view_does_not_pair_the_drivers_around_it_or_freeze_the_radar():
+    ctx = _race((1, 1, 55, 2), (2, 2, 40, 2), (3, 3, 35, 2))
+    ctx.last_mci.cars[1].info = CCI_LAG
+    snap = build_snapshot(
+        ctx, armed=True, samples_count=1, node_to_s_m=NODE_TO_S_M, track_length_m=TRACK_M
+    )
+    assert snap["traffic"] is None and not snap["cars"]
+    assert snap["standings"][2]["interval_s"] is None
+    assert snap["standings"][2]["gap_to_leader_s"] == 4.0
+
+
+def test_standings_have_no_current_speed_if_the_capture_or_connection_ended():
+    ctx = _race((2, 1, 0, 1))
+    assert not ctx.connected
+    assert build_snapshot(ctx, armed=False, samples_count=0)["standings"][0]["speed_kmh"] is None
+    ctx.connected = True
+    ended = build_snapshot(ctx, armed=False, samples_count=0, ended=True)
+    assert ended["standings"][0]["speed_kmh"] is None
 
 
 def _standings(ctx: RaceContext, seam: FinishLineSeam | None) -> dict[int, dict]:
@@ -617,16 +999,191 @@ def _timed_race(num_splits: int | None) -> RaceContext:
     return ctx
 
 
+def test_standings_report_only_the_current_penalty_for_each_driver():
+    ctx = _timed_race(2)
+
+    def penalties():
+        snap = build_snapshot(ctx, armed=True, samples_count=1)
+        return {row["plid"]: row["penalty"] for row in snap["standings"]}
+
+    assert penalties() == {1: 0, 2: 0}
+    ctx.update(InSimPenalty(1, PENALTY_NONE, PENALTY_DT, reason=4))
+    ctx.update(InSimPenalty(2, PENALTY_NONE, PENALTY_30, reason=4))
+    assert penalties() == {1: PENALTY_DT, 2: PENALTY_30}
+    ctx.update(InSimPenalty(1, PENALTY_DT, PENALTY_NONE, reason=0))
+    assert penalties() == {1: 0, 2: PENALTY_30}
+    feed(ctx, is_rst(), is_mci(1, 2))
+    assert penalties() == {1: 0, 2: 0}
+
+
+@pytest.mark.parametrize("mode", [0, 1, 2])
+def test_driver_events_and_position_flags_are_independent_in_every_session(mode, monkeypatch):
+    now = 100.0
+    monkeypatch.setattr(insim, "time", SimpleNamespace(monotonic=lambda: now))
+    ctx = new_context()
+    feed(ctx, is_mci(1, 2, 3))
+    ctx.race_in_progress = mode
+    first, second, third = ctx.last_mci.cars
+    first.info = CCI_OOB
+    second.info = CCI_RETIRED
+    ctx.update(InSimHotLapValid(2, HLVC_WALL, 1000, 20, 0, 0, 0, 0))
+    ctx.update(InSimPit(3, 0, 0, 0, 0, 1, (0, 0, 0, 0), PSE_FR_DAM))
+
+    def alerts(**kwargs):
+        snap = build_snapshot(ctx, armed=True, samples_count=1, monotonic_ts=now, **kwargs)
+        return {
+            row["plid"]: (row["off_path"], row["retired"], row["events"])
+            for row in snap["standings"]
+        }
+
+    clear = (False, False, {})
+    assert alerts() == {
+        1: (True, False, {}),
+        2: (False, True, {"incident": "wall"}),
+        3: (False, False, {"repair": "repairing", "zones": ["front"]}),
+    }
+    ctx.update(InSimPitStopFinish(3, 4000))
+    assert alerts()[3] == (False, False, {"repair": "repaired", "zones": ["front"]})
+    for car in (first, second, third):
+        car.info |= CCI_LAG
+    assert alerts() == {1: clear, 2: clear, 3: clear}
+    for car in (first, second, third):
+        car.info &= ~CCI_LAG
+    now += 3.0  # Position expired before the incident and repair timers.
+    assert alerts() == {1: clear, 2: clear, 3: clear}
+    ctx.update(InSimMCI([first, second, third]))
+    assert alerts()[2] == (False, True, {"incident": "wall"})
+    assert alerts(ended=True) == {1: clear, 2: clear, 3: clear}
+    ctx.connected = False
+    assert alerts() == {1: clear, 2: clear, 3: clear}
+
+
+def test_standings_report_only_the_closing_speed_of_the_current_incident(monkeypatch):
+    now = 100.0
+    monkeypatch.setattr(insim, "time", SimpleNamespace(monotonic=lambda: now))
+    ctx = new_context()
+    feed(ctx, is_mci(1, 2, 3))
+
+    def events():
+        snap = build_snapshot(ctx, armed=True, samples_count=1, monotonic_ts=now)
+        return {row["plid"]: row["events"] for row in snap["standings"]}
+
+    a, b = (CarContact.parse(bytes([plid]) + bytes(15), 0) for plid in (1, 2))
+    ctx.update(InSimCarContact(2.5, 1000, a, b))
+    contact = {"incident": "contact", "closing_kmh": 9.0}
+    assert events() == {1: contact, 2: contact, 3: {}}
+
+    # The car's 30 m/s speed at the hit is not its 12.5 m/s closing speed.
+    now += 0.2
+    ctx.update(InSimObjectHit(2, 12.5, 1200, 0, 0, 30, 0, 0, 0, 0, 0, 0, 0))
+    now += 0.1
+    ctx.update(InSimHotLapValid(1, HLVC_WALL, 1300, 30, 0, 0, 0, 0))
+    hit = {"incident": "object", "closing_kmh": 45.0}
+    assert events() == {1: contact, 2: hit, 3: {}}
+
+    # Once the first impact expires, HLV has no closing speed of its own.
+    now = 105.1
+    feed(ctx, is_mci(1, 2, 3))
+    assert events() == {1: {"incident": "wall"}, 2: hit, 3: {}}
+
+
 def test_the_standings_carry_the_sectors_of_each_car_and_their_marks() -> None:
     snap = build_snapshot(_timed_race(2), armed=True, samples_count=1)
     assert snap["num_sectors"] == 3
     assert snap["view_previous_best_sectors_ms"] is snap["qualifying_ref_sectors_ms"] is None
     rows = {row["plid"]: row for row in snap["standings"]}
+    assert rows[1]["best_lap_sectors_ms"] == [29_000, 31_000, 29_500]
+    assert rows[2]["best_lap_sectors_ms"] == [29_400, 30_500, 29_000]
     assert rows[1]["sectors_ms"] == [29_000, 31_000, 29_500]
     assert rows[1]["sector_marks"] == [2, 0, 1]
     assert rows[2]["sectors_ms"] == [29_400, 30_500, 29_000]
     assert rows[2]["sector_marks"] == [1, 0, 2]
     json.dumps(snap)
+
+
+@pytest.mark.parametrize(
+    ("count", "splits", "expected"),
+    [
+        (0, [(1, 21_000)], None),
+        (1, [(1, 21_000), (2, 45_000)], [21_000]),
+        (2, [(2, 45_000)], None),
+        (2, [(1, 0), (2, 45_000)], None),
+        (3, [(1, 21_000), (3, 73_000)], [21_000]),
+        (3, [(1, 21_000), (2, 21_000), (3, 73_000)], [21_000]),
+        (3, [(1, 21_000), (2, 45_000), (3, 40_000)], [21_000, 24_000]),
+        (3, [(1, 21_000), (2, 45_000), (3, 73_000)], [21_000, 24_000, 28_000]),
+    ],
+)
+def test_current_sectors_stop_at_the_first_missing_or_invalid_split(count, splits, expected):
+    ctx = RaceContext(connected=True)
+    feed(ctx, is_rst(timing=0x40 | count), is_mci(7), *(is_spx(7, n, ms) for n, ms in splits))
+    row = build_snapshot(ctx, armed=True, samples_count=1)["standings"][0]
+    assert row["current_sectors_ms"] == expected
+    assert row["current_sector_marks"] == ([2] * len(expected) if expected else None)
+    assert row["sectors_ms"] is row["sector_marks"] is None
+
+
+def test_provisional_marks_compare_all_current_splits_without_changing_records():
+    ctx = _timed_race(2)
+    ctx.connected = True
+    feed(ctx, is_mci(1, 2, lap=3))
+    book = _book(ctx)
+
+    def rows():
+        return build_snapshot(ctx, armed=True, samples_count=1, sector_book=book)["standings"]
+
+    original = rows()
+    feed(ctx, is_spx(1, 1, 29_000), is_spx(1, 2, 58_500))
+    assert rows()[0]["current_sector_marks"] == [2, 2]
+    # A faster S1 by the other car demotes car 1 to a personal best.
+    feed(ctx, is_spx(2, 1, 28_500), is_spx(2, 2, 60_000))
+    first, second = rows()
+    assert first["current_sectors_ms"] == [29_000, 29_500]
+    assert first["current_sector_marks"] == [1, 2]
+    assert second["current_sectors_ms"] == [28_500, 31_500]
+    assert second["current_sector_marks"] == [2, 0]
+    for old, new in zip(original, (first, second), strict=True):
+        assert old["sectors_ms"] == new["sectors_ms"]
+        assert old["sector_marks"] == new["sector_marks"]
+    # A tie counts for both, and provisional times from an abandoned
+    # lap must not become records for later laps.
+    feed(ctx, is_spx(2, 2, 58_000))
+    assert rows()[1]["current_sector_marks"] == [2, 2]
+    assert rows()[0]["current_sector_marks"] == [1, 2]
+    ctx.update(InSimPlayerTelepit(2))
+    assert rows()[0]["current_sector_marks"] == [2, 2]
+    assert book.marks(1) == original[0]["sector_marks"]
+
+
+def test_current_sectors_are_not_carried_across_the_line_a_finish_or_restart():
+    ctx = RaceContext(connected=True, race_in_progress=1)
+    book = SectorBook()
+
+    def row(**kwargs):
+        return build_snapshot(ctx, armed=True, samples_count=1, sector_book=book, **kwargs)[
+            "standings"
+        ][0]
+
+    feed(ctx, is_rst(), is_lap(7, laps_done=1), is_mci(7, lap=2), is_spx(7, 1, 28_000))
+    assert row()["current_sectors_ms"] == [28_000]
+    assert row(ended=True)["current_sectors_ms"] is None
+    assert row(monotonic_ts=1e15)["current_sectors_ms"] is None
+    assert row(monotonic_ts=1e15)["current_sector_marks"] is None
+    # MCI crosses first. The pending S1 belongs to the previous lap.
+    feed(ctx, is_mci(7, lap=3))
+    assert row()["current_sectors_ms"] is row()["current_sector_marks"] is None
+    feed(ctx, is_lap(7, laps_done=2))
+    assert ctx.last_split_ms[7][1] == 28_000
+    assert row()["current_sectors_ms"] is None
+    # IS_LAP crosses first this time. Wait for the matching MCI lap.
+    feed(ctx, is_lap(7, laps_done=3), is_spx(7, 1, 27_000))
+    assert row()["current_sectors_ms"] is None
+    feed(ctx, is_mci(7, lap=4))
+    assert row()["current_sectors_ms"] == [27_000]
+    ctx.update(InSimFinish(7, 270_000, 90_000, 0, 0, 3, 0))
+    assert row()["current_sectors_ms"] is row()["current_sector_marks"] is None
+    feed(ctx, is_rst(), is_mci(7))
+    assert row()["current_sectors_ms"] is row()["current_sector_marks"] is None
 
 
 @pytest.mark.parametrize("done", [1, 3])
@@ -656,8 +1213,57 @@ def test_the_sectors_are_there_in_qualifying_and_in_practice_too() -> None:
         assert rows[2]["sector_marks"] == [1, 0, 2]
         # Car 2 has just gone faster. Compare with its previous best.
         assert snap["view_previous_best_sectors_ms"] == [29_500, 29_500, 31_000]
+        assert rows[2]["best_lap_sectors_ms"] == [29_400, 30_500, 29_000]
         if race_in_progress == 0:
             assert snap["qualifying_ref_sectors_ms"] is None
+
+
+@pytest.mark.parametrize("mode", [0, 2])
+def test_untimed_lap_cannot_take_first_place_or_replace_a_personal_best(mode) -> None:
+    ctx = _timed_race(2)
+    ctx.race_in_progress = mode
+    ctx.view_player_id = 1
+    book = _book(ctx)
+    _complete(ctx, 1, 0, {1: 29_000, 2: 60_000})
+    ctx.last_lap_ms[1] = 0
+    snap = build_snapshot(ctx, armed=True, samples_count=1, sector_book=book)
+    leader, second = snap["standings"]
+    assert [leader["plid"], second["plid"]] == [2, 1]
+    assert snap["best_lap_ms"] == second["best_lap_ms"] == 89_500
+    assert second["gap_to_leader_ms"] == second["interval_ms"] == 600
+    assert second["sectors_ms"] is None
+
+    # A later lap still has the real personal best as its reference.
+    _complete(ctx, 1, 91_000, {1: 30_000, 2: 61_000})
+    ctx.last_lap_ms[1] = 91_000
+    later = build_snapshot(ctx, armed=True, samples_count=1, sector_book=book)
+    assert later["view_previous_best_sectors_ms"] == [29_000, 31_000, 29_500]
+    assert later["lap_averages_ms"] == {"stint": 90_250, "clean": 90_167, "total": 90_167}
+    assert ctx.lap_times_ms[1] == [90_000, 89_500, 0, 91_000]
+
+
+def test_qualifying_waits_for_a_timed_lap_before_using_a_car_as_reference() -> None:
+    ctx = _timed_race(2)
+    ctx.race_in_progress = 2
+    ctx.view_player_id = 3
+    ctx.last_mci.cars.append(_car(plid=3, position=3, lap=2))
+    _complete(ctx, 3, 0, {})
+    ctx.last_lap_ms[3] = 0
+    book = SectorBook()
+    waiting = build_snapshot(ctx, armed=True, samples_count=1, sector_book=book)
+    last = waiting["standings"][-1]
+    assert last["plid"] == 3
+    assert waiting["best_lap_ms"] is last["best_lap_ms"] is None
+    assert last["gap_to_leader_ms"] is last["interval_ms"] is None
+    assert all(value is None for value in waiting["lap_averages_ms"].values())
+
+    _complete(ctx, 3, 87_000, {1: 28_000, 2: 57_000})
+    ctx.last_lap_ms[3] = 87_000
+    ctx.view_player_id = 2
+    ready = build_snapshot(ctx, armed=True, samples_count=1, sector_book=book)
+    assert ready["standings"][0]["plid"] == 3
+    assert ready["standings"][0]["best_lap_ms"] == 87_000
+    assert ready["qualifying_ref_sectors_ms"] == [28_000, 29_000, 30_000]
 
 
 @pytest.mark.parametrize("plid", [1, 2, 3])
@@ -673,6 +1279,7 @@ def test_qualifying_uses_the_fastest_real_lap_of_the_first_other_car(plid) -> No
     ctx.last_lap_ms[3] = 92_000
     snap = build_snapshot(ctx, armed=True, samples_count=1)
     assert [row["plid"] for row in snap["standings"]] == [2, 3, 1]
+    assert snap["standings"][1]["best_lap_sectors_ms"] == [28_300, 30_000, 30_800]
     expected = [28_300, 30_000, 30_800] if plid == 2 else [29_400, 30_500, 29_000]
     assert snap["qualifying_ref_sectors_ms"] == expected
 
@@ -687,6 +1294,7 @@ def test_missing_splits_of_the_fastest_lap_never_fall_back_to_a_slower_one() -> 
         ctx.last_lap_ms[plid] = 91_000
     snap = build_snapshot(ctx, armed=True, samples_count=1, sector_book=book)
     assert snap["view_previous_best_sectors_ms"] is snap["qualifying_ref_sectors_ms"] is None
+    assert all(row["best_lap_sectors_ms"] is None for row in snap["standings"])
     # Another real lap with the same fastest time can supply its own sectors.
     _complete(ctx, 1, 85_000, {1: 28_000, 2: 57_000})
     ctx.last_lap_ms[1] = 85_000

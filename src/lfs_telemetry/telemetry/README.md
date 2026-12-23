@@ -72,7 +72,14 @@ print(round(float(longitudinal), 3), round(float(lateral), 3))  # 5.0 0.0
 | `raf` | importing a lap from an LFS Replay Analyser File |
 | `lap_summary`, `predict`, `fuel_tracker`, `node_delta`, `traffic`, `live_publisher` | what the live overlay is computed from: lap records, predicted lap, fuel range, delta to the best lap, gaps, the JSON snapshot |
 | `map_markers` | shared car colours for the overlay and Observer maps |
+| `map_style` | road, timing and label colours plus the default aerial picture opacity shared by Analysis and Observer |
+| `radar` | 360° proximity and side warnings shared by the overlay and the engineer's view |
+| `car_alerts` | validates public driver events and decodes the observed car's dashboard warnings for Observer and Session info |
 | `observer_feed` | builds the Observer page data from live snapshots, including standings, position changes, gap trends, sector references, tyre events and fuel estimates. Also supplies the circuit outline for both maps |
+| `observer_battles` | ranks sustained battles for the standings and tracks each chasing driver's gap at shared timing points |
+| `observer_events` | records confirmed public changes in the [Observer session log](#observer-session-log) |
+| `observer_timing` | holds Observer gaps, trends, fuel strategy and personal deltas between timing points. Each pair of drivers uses its latest shared crossing for the race gap |
+| `timing_marks` | identifies the session record or pole and compares the last lap and current splits with each driver's best complete lap for Observer and the session overlay |
 | `tyre_state` | what each tyre is doing (gripping, locked, spinning, sliding sideways): one definition for the overlay's grip panel and for the channels of Studio |
 | `display` | how each channel is shown: the unit a driver reads (km/h, degrees, %, kN) and the rule of its axis (fixed range, centred on zero, from zero, one scale for the four wheels) |
 | `export_table` | numbers for a table somebody else reads: a channel in the unit shown with the digits it deserves, a lap as one row every few metres (mean of a line, any of a flag, last of a gear) and the delta to the reference lap at each position |
@@ -408,9 +415,25 @@ copies of track files with `scripts/racing_line_view.py`. The adjacent
 to record the source version if known. Otherwise the version stays
 unknown. The target speed is an upper bound based on tyre grip alone.
 
-Studio looks for optional layers under `user_dirs.data_dir()`. The
-`smx` folder holds `<TRACK>.pth` for road edges and environmental
-meshes for terrain. The map projects recorded laps and derives its
+For 95 bundled layouts, `track.loader.TrackGeometry.drive_edges()`
+projects both signed drive limits along the local normal at each node. The reference
+path can be off centre, so a single width split into equal halves
+would shift the road. Analysis and Observer use the two edges to draw
+the surface. The limits describe the driving corridor. They do not
+give exact kerb positions or collision boundaries.
+
+The overlay and Observer use `map_markers.map_splits` to match InSim
+`split_nodes` to the full table's `pth_node` column in lap order,
+including on reversed layouts. Missing or incompatible nodes leave
+the intermediate gates blank. The finish is separate. Observer sends
+the split positions and normals with the session so a change of timing
+points on the same layout needs no new outline. When edges are present,
+each gate spans the road at that node.
+
+Studio looks for optional layers under `user_dirs.data_dir()`. In
+Analysis a matching `<TRACK>.pth` in `smx` takes priority over the
+table's road edges. Environmental meshes in the same folder add
+terrain. The map projects recorded laps and derives its
 theoretical line from the road corridor and curvature. It ignores
 car-specific lines in track tables and files in the legacy `knw`
 directory. The track tools can still parse these files independently.
@@ -494,21 +517,43 @@ print(predictor.spb_ms(), predictor.predicted_lap_ms(elapsed_ms=40_000))
 `live.json`. These fields leave the lap CSV schema unchanged. Readers
 accept older snapshots that omit them.
 
+Observer publishes driver inputs only in *Race engineer* for the verified
+local driver. In *Spectator*, `observer_state(..., public_only=True)`
+omits private telemetry. Studio can identify the confirmed camera car
+in `session["on_air"]` for the video caption. Any pedal display in that
+picture comes from LFS.
+
 | Field | Meaning |
 | --- | --- |
+| `session_generation` | InSim session counter. A reconnect or race restart breaks comparisons with earlier readings. Observer exposes this as `session["epoch"]`. |
+| `view_local_driver` | True when InSim confirms the viewed car belongs to the local human driver and has a fresh position in the session. A camera target alone cannot enable Observer's engineer mode. After a driver swap, a new player report must confirm ownership. Missing or false means unverified. |
+| `view_throttle`, `view_brake`, `view_clutch` | OutGauge pedal fractions from 0 (released) to 1 (fully pressed). Race engineer shows percentages for the verified local driver. A missing, stale or mismatched reading is null. |
+| `view_steer_deg` | Extended OutSim `input_steer` converted to degrees at the road wheels, positive left and negative right. The angle of the physical steering wheel is unknown. Basic OutSim leaves this null while the pedals remain available. |
+| `standings[].grid_pos` | Starting position in a race. Requires a complete stationary grid at the start. Joining a race in progress leaves this unknown. |
+| `standings[].checkpoint` | Latest valid race crossing as `[lap, split, elapsed_ms]`. Split zero means the finish of the numbered lap. Elapsed time is measured from the race start. |
 | `standings[].heading_rad` | Absolute nose direction in radians anticlockwise from north. The radar uses relative degrees in `cars[].h`. |
+| `standings[].x`, `standings[].y` | World coordinates in metres. A lagging or stale car keeps its classification row but loses its live coordinates. Race gaps and intervals need valid track positions for both cars. |
+| `standings[].speed_kmh` | Each car's InSim speed in km/h, rounded to one decimal. Fresh off-path reports still carry speed, including in the pits. Stale or lagged updates have no speed. Independent of `view_speed_kmh` from local telemetry. |
+| `standings[].pace_3_ms` | Optional InSim mean in milliseconds for the driver's last three consecutive complete timed laps. The first `IS_LAP` after connecting or an interruption establishes the starting point. Pit visits, driver changes and gaps in timing break the sequence. |
 | `standings[].is_ai` | Whether the driver is an AI player. Unknown until the car has a player record. |
+| `standings[].penalty` | Current InSim penalty code. A cleared penalty is zero. |
+| `standings[].events` | Optional InSim notices. The highest closing speed in the last five seconds takes priority. `incident` identifies car contact, an object or a wall. Only `IS_CON` and `IS_OBH` supply `closing_kmh`. `repair` and `zones` reflect work in a stop. A matching `IS_PSF` keeps the completed stop visible for six seconds. |
+| `standings[].off_path`, `standings[].retired` | Current InSim position flags. Neither is a track limits penalty count. |
+| `view_show_lights` | OutGauge ShowLights mask for the observed car. Zero means no lights, null means no usable sample. Missing in older captures. |
 | `standings[].laps_vs_view` | Signed whole laps relative to the viewed car. Positive means ahead. Divide the difference in race distance by track length and truncate towards zero after correcting for the finish line. |
 | `view_previous_best_sectors_ms` | Sectors from the viewed driver's best lap before the last completed one in practice or qualifying. |
 | `qualifying_ref_sectors_ms` | Sectors from the quickest qualifying lap set by another driver. |
-| `pace_3_ms` | Mean of three consecutive complete timed laps in milliseconds. It waits for the official lap time. |
-| `last_lap_tyres` | Per-corner air temperature at the line (`temp_c`), change from the previous crossing (`delta_c`) and counts of event starts (`lock`, `spin`, `slide`). |
+| `pace_3_ms` | Observed driver's mean of three consecutive complete timed laps in milliseconds. It waits for the official lap time. In Race engineer the driver's own panel and any matching A or B card use this value. |
+| `last_lap_tyres` | Per-wheel air temperature at the line (`temp_c`) and change since the previous crossing (`delta_c`). Missing wheel data at the line clears this comparison. Live lock-up, wheelspin and slide alerts come from `tyres`. |
 | `fuel_burn_pct_per_lap` | Average consumption in percentage points of tank capacity per lap. |
 
 `protocol.insim.RaceContext` distinguishes a pit lane visit from a jump
 to the garage. A jump clears the pit lane state and removes the car
-from traffic. Delayed position packets cannot bring it back. A new
-player listing in response to a query also leaves it in the garage.
+from traffic. Delayed position packets cannot bring it back. The
+abandoned lap's pending splits are discarded. A new player listing
+in response to a query also leaves the car in the garage. Use
+`protocol.insim.RaceContext.has_finished` for the current occupant of a player ID.
+The finish records can still include someone who has left the session.
 
 `live_publisher.SectorBook` keeps the best whole laps separately from
 each car's best individual sectors. A missing split on a reference lap
@@ -516,10 +561,39 @@ leaves its comparison unavailable. Race rows withhold `sectors_ms` and
 `sector_marks` while the position and lap packets disagree at the line.
 The marks are 2 for a session best, 1 for a personal best and 0 otherwise.
 
-Tyre events are counted at sample rate. A slide spanning the finish
-line counts once, on the lap where it began. Missing wheel data leaves
-counts unavailable. Pit visits, gaps in the lap or a driver change reset
-the recent pace and tyre history.
+Capture preserves brief tyre events between snapshots. In Observer,
+`TyreWatch` keeps each wheel's lock-up, wheelspin and lateral slide
+lamps active for one second after the last detection. Missing wheel
+data clears that wheel's alerts. Pit visits and driver changes reset
+the alerts. The comparison at the line uses air temperatures only.
+
+### Observer session log
+
+`observer_events.EventWatch` compares successive public Observer states.
+It keeps up to 40 entries in memory, newest first, shared by all viewers.
+Only changes that reach Observer can appear. A brief transition between
+updates can be missed. The first state after connecting or losing data
+establishes a baseline.
+
+Each entry has a `kind`, player ID (`plid`), `name` and nullable `lap`.
+The optional fields below belong to the log served as `events.json`.
+They do not change the live snapshot or lap CSV format.
+
+| Kind | Meaning and optional fields |
+| --- | --- |
+| `fastest` | `value` in ms. Render as race fastest lap, practice best or provisional pole according to the session. |
+| `best`, `lap` | `value` in ms. Personal best or a regular timed lap in any session. |
+| `split` | `sector` is the one-based intermediate split number. `value` is the individual sector time in ms. |
+| `leader`, `retired`, `finish` | Lead change, retirement or finish. A finish includes provisional position in `value` only when unambiguous. |
+| `pit`, `pit_exit`, `stop` | Pit lane entry, exit or a recorded stop. For a stop, `value` is the recorded stop number. |
+| `repairing`, `repaired` | Work in progress or completed repair stop. `zones` lists affected areas when available. |
+| `penalty`, `penalty_clear` | `value` is the penalty text, or the previous text when the penalty is no longer listed. |
+| `blue`, `blue_clear`, `yellow`, `yellow_clear` | Start or end of the corresponding flag warning. |
+| `contact`, `object` | Car contact or object impact. When available, `impact` is `light`, `medium` or `strong` and `closing_kmh` is relative closing speed in km/h. |
+| `wall`, `off_path` | Wall contact or a car outside the track path. A wall notice alone carries no closing speed. |
+
+A `*_clear` entry marks the end of a notice. A penalty disappearing
+does not identify the reason. Impact intensity does not measure damage.
 
 ## 13. Rules of the package
 

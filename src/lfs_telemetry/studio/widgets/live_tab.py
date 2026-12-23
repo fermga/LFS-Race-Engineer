@@ -22,7 +22,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QButtonGroup,
@@ -51,6 +51,7 @@ from ..i18n import tr, tr_noop
 from ..signals import SignalBus
 from ..theme import PROXIMITY_RED, PROXIMITY_WHITE, PROXIMITY_YELLOW
 from ..vr import VrMirror
+from ..vr.placement import pose_for
 from ..vr.vr_mirror import REASON_QUIT, STATE_FAILING, STATE_STOPPED
 from ._overlay_preview import LayerPreview, grip_legend, map_legend
 from .live_data_source import LiveDataSource, shared_live_source, snapshot_observed_row
@@ -76,6 +77,7 @@ from .live_modules import (
 from .live_modules._base import KEY_LOCKED, _LiveModuleWindow
 from .live_modules._example import ExampleSource
 from .live_modules._layout import clear_map_slot
+from .vr_placement import VrPlacementPanel
 
 _ModuleFactory = Callable[[LiveDataSource, float], _LiveModuleWindow]
 _ALERT_LAYERS = ("flags", "pit_limiter")
@@ -177,6 +179,8 @@ def _enabled_key(module_id: str) -> str:
 
 class LiveTab(QWidget):
     """Per-module enable/disable + light configuration."""
+
+    radar_config_changed = Signal(float, float, float, float)
 
     def __init__(
         self,
@@ -394,12 +398,8 @@ class LiveTab(QWidget):
         )
         self._vr_enable.setToolTip(
             tr(
-                "Show the same overlay modules inside your VR headset "
-                "via SteamVR. Requires SteamVR running and the optional "
-                "'openvr' Python package. Each module shows the same "
-                "content as on the desktop, at a fixed place in front of "
-                "the seat: the position, size and opacity chosen on the "
-                "desktop do not apply in VR.",
+                "Mirror visible layers in SteamVR. Position and size are saved "
+                "separately for VR. Desktop opacity does not affect the headset.",
             ),
         )
         self._vr_enable.toggled.connect(self._toggle_vr_mirror)
@@ -408,6 +408,12 @@ class LiveTab(QWidget):
         vr_form = QVBoxLayout()
         vr_form.addWidget(self._vr_enable)
         vr_form.addWidget(self._vr_status)
+        self._vr_placement = VrPlacementPanel(
+            [(mid, tr(label)) for mid, label, _ in _MODULES], self
+        )
+        self._vr_placement.pose_changed.connect(self._apply_vr_pose)
+        self._vr_placement.anchor_requested.connect(self._anchor_vr)
+        vr_form.addWidget(self._vr_placement)
         vr_box = QGroupBox(tr("VR"), self)
         vr_box.setLayout(vr_form)
 
@@ -580,7 +586,13 @@ class LiveTab(QWidget):
         right.addWidget(self._about)
         self._example_label = QLabel(tr("Preview with sample data"))
         self._example_label.setStyleSheet("color: #94afc8; font-weight: 600; padding-top: 6px;")
-        right.addWidget(self._example_label)
+        example_header = QHBoxLayout()
+        self._example_label.setWordWrap(True)
+        example_header.addWidget(self._example_label, 1)
+        self._vr_position_btn = QPushButton(tr("Position in VR…"))
+        self._vr_position_btn.clicked.connect(self._show_vr_position)
+        example_header.addWidget(self._vr_position_btn)
+        right.addLayout(example_header)
         self._position_btn = QPushButton()
         self._position_btn.clicked.connect(self._toggle_placement)
         right.addWidget(self._position_btn, 0, Qt.AlignmentFlag.AlignLeft)
@@ -616,7 +628,20 @@ class LiveTab(QWidget):
         body.addWidget(selector, 1)
         body.addWidget(self._details_scroll, 3)
         layout = QVBoxLayout(self)
-        layout.addWidget(self._instructions)
+        intro = QHBoxLayout()
+        intro.addWidget(self._instructions, 1)
+        # A clickable desktop controller, separate from the click-through driving layers.
+        self.spectator_camera = QCheckBox(tr("Spectator camera"))
+        self.spectator_camera.setToolTip(
+            tr(
+                "Open the interactive camera panel over LFS. Join as a spectator with InSim enabled. No capture or browser is needed."
+            )
+        )
+        self.spectator_camera.setStyleSheet("font-weight: 600; color: #aedbff; padding: 4px;")
+        self.spectator_camera.toggled.connect(self._update_count)
+        self.spectator_camera.toggled.connect(self._poll_runner)
+        intro.addWidget(self.spectator_camera)
+        layout.addLayout(intro)
         layout.addLayout(body, 1)
         footer = QHBoxLayout()
         footer.addWidget(self._lock)
@@ -677,7 +702,9 @@ class LiveTab(QWidget):
     def _update_count(self) -> None:
         n = sum(cb.isChecked() for cb in self._checkboxes.values())
         self._count.setText(f"{tr('Layers')}   {n} / {len(self._checkboxes)}")
-        self._deselect_all_btn.setEnabled(bool(n) or self._placement is not None)
+        self._deselect_all_btn.setEnabled(
+            bool(n) or self._placement is not None or self.spectator_camera.isChecked()
+        )
 
     def _layer_clicked(self, mid: str, enabled: bool) -> None:
         """Offer immediate placement on an offline click, never on startup."""
@@ -704,6 +731,7 @@ class LiveTab(QWidget):
             widget.setVisible(bool(mid))
         self._legend.setVisible(mid == "grip")
         self._map_legend.setVisible(mid == "track_map")
+        self._vr_position_btn.setVisible(bool(mid))
         self._position_btn.setVisible(mid in _ALERT_LAYERS)
         self._update_position_button()
         for key, controls in self._common.items():
@@ -792,9 +820,24 @@ class LiveTab(QWidget):
         open window and remembers that it is off.
         """
         self._finish_placement()
+        self.spectator_camera.setChecked(False)
         for cb in self._checkboxes.values():
             if cb.isChecked():
                 cb.setChecked(False)
+
+    def _show_vr_position(self) -> None:
+        self._vr_placement.select_layer(self._selected)
+        self._select_layer("")
+        self._vr_placement.layer.setFocus()
+        self._details_scroll.ensureWidgetVisible(self._vr_placement.layer)
+
+    def _apply_vr_pose(self, mid: str) -> None:
+        if self._vr_mirror is not None:
+            self._vr_mirror.set_pose(mid, pose_for(mid))
+
+    def _anchor_vr(self) -> None:
+        ok = self._vr_mirror is not None and self._vr_mirror.anchor_here()
+        self._vr_placement.anchor_result(ok)
 
     def _toggle_vr_mirror(self, on: bool) -> None:
         """Enable/disable the SteamVR mirror of every visible module.
@@ -811,7 +854,10 @@ class LiveTab(QWidget):
                     parent=self,
                 )
                 self._vr_mirror.state_changed.connect(self._on_vr_state_changed)
+            for mid, _label, _factory in _MODULES:
+                self._apply_vr_pose(mid)
             ok = self._vr_mirror.enable()
+            self._vr_placement.set_mirroring(ok)
             if ok:
                 self._vr_status.setText(self._compose_vr_status_text())
                 self._vr_status_timer.start()
@@ -823,6 +869,7 @@ class LiveTab(QWidget):
                 self._set_vr_checkbox(False)
         else:
             self._vr_status_timer.stop()
+            self._vr_placement.set_mirroring(False)
             if self._vr_mirror is not None:
                 # Release the OpenVR session too: while it is open somebody
                 # has to answer SteamVR's quit request, and a mirror that is
@@ -847,14 +894,15 @@ class LiveTab(QWidget):
             # mirror that is no longer running.
             self._vr_status_timer.stop()
             self._set_vr_checkbox(False)
+            self._vr_placement.set_mirroring(False)
             if mirror.stop_reason == REASON_QUIT:
                 text = tr(
                     "SteamVR closed: the VR mirror was turned off. "
                     "Tick the box again when SteamVR is running."
                 )
             else:
-                text = tr("VR mirror stopped, SteamVR keeps refusing the overlays: ") + str(
-                    mirror.last_error or ""
+                text = tr("VR mirroring stopped after repeated errors. {error}").format(
+                    error=mirror.last_error or ""
                 )
             self._vr_status.setText(text)
         elif mirror.is_enabled:
@@ -878,8 +926,7 @@ class LiveTab(QWidget):
         if mirror is not None and mirror.state == STATE_FAILING:
             # Not "active": the overlays are not reaching the headset.
             lines: list[str] = [
-                tr("VR mirror: SteamVR is refusing the overlays, retrying: ")
-                + str(mirror.last_error or "")
+                tr("Retrying VR mirroring. {error}").format(error=mirror.last_error or "")
             ]
         else:
             lines = [tr("VR mirror active (SteamVR overlay).")]
@@ -994,12 +1041,9 @@ class LiveTab(QWidget):
     def _configure_freshly_created(self, mid: str, w: _LiveModuleWindow) -> None:
         """Push current config values into a newly-instantiated widget."""
         if mid == "radar" and isinstance(w, RadarWindow):
-            w.set_radar_scale(self._radar_scale.value())
-            w.set_thresholds(
-                red_m=self._red_m.value(),
-                yellow_m=self._yellow_m.value(),
-                white_m=self._white_m.value(),
-            )
+            scale, red, yellow, white = self.radar_config()
+            w.set_radar_scale(scale)
+            w.set_thresholds(red_m=red, yellow_m=yellow, white_m=white)
         elif mid == "delta" and isinstance(w, DeltaBarWindow):
             w.set_full_scale_ms(self._delta_scale.value())
         elif mid == "rpm" and isinstance(w, RpmWindow):
@@ -1053,20 +1097,27 @@ class LiveTab(QWidget):
                 w.set_locked(bool(locked))
         self._update_position_button()
 
+    def radar_config(self) -> tuple[float, float, float, float]:
+        """Current range and proximity bands, even with no floating window."""
+        return (
+            self._radar_scale.value(),
+            self._red_m.value(),
+            self._yellow_m.value(),
+            self._white_m.value(),
+        )
+
     def _apply_radar_config(self) -> None:
+        scale, red, yellow, white = self.radar_config()
         s = app_settings()
-        s.setValue(_KEY_RADAR_SCALE, float(self._radar_scale.value()))
-        s.setValue(_KEY_RADAR_RED, float(self._red_m.value()))
-        s.setValue(_KEY_RADAR_YELLOW, float(self._yellow_m.value()))
-        s.setValue(_KEY_RADAR_WHITE, float(self._white_m.value()))
+        s.setValue(_KEY_RADAR_SCALE, scale)
+        s.setValue(_KEY_RADAR_RED, red)
+        s.setValue(_KEY_RADAR_YELLOW, yellow)
+        s.setValue(_KEY_RADAR_WHITE, white)
         w = self._widgets.get("radar")
         if isinstance(w, RadarWindow):
-            w.set_radar_scale(self._radar_scale.value())
-            w.set_thresholds(
-                red_m=self._red_m.value(),
-                yellow_m=self._yellow_m.value(),
-                white_m=self._white_m.value(),
-            )
+            w.set_radar_scale(scale)
+            w.set_thresholds(red_m=red, yellow_m=yellow, white_m=white)
+        self.radar_config_changed.emit(scale, red, yellow, white)
 
     def _apply_delta_config(self) -> None:
         app_settings().setValue(_KEY_DELTA_SCALE, int(self._delta_scale.value()))
@@ -1153,6 +1204,9 @@ class LiveTab(QWidget):
 
     def _poll_runner(self) -> None:
         """Refresh the status line (the source follows the file by itself)."""
+        if self.spectator_camera.isChecked():
+            self._status.setText(tr("Spectate in LFS with InSim enabled and capture stopped."))
+            return
         st = self._runner.status()
         path_str = st.get("live_file") or ""
         path = Path(path_str) if path_str else None
@@ -1178,8 +1232,10 @@ class LiveTab(QWidget):
         more than once.
         """
         self._finish_placement()
+        self.spectator_camera.setChecked(False)
         self._timer.stop()
         self._vr_status_timer.stop()
+        self._vr_placement.set_mirroring(False)
         if self._alerts:
             self._alerts.clear()
             self._source.remove_viewer(self)

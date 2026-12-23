@@ -39,7 +39,7 @@ def _expected_track_id(stem: str) -> str:
 @pytest.fixture(scope="module")
 def first_mesh() -> SmxMesh:
     if not SMX_FILES:
-        pytest.skip("no SMX files in DEFAULT_SMX_DIR (C:/LFS/data/smx)")
+        pytest.skip("no SMX files in DEFAULT_SMX_DIR")
     return parse_smx(SMX_FILES[0])
 
 
