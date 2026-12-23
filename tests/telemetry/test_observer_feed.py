@@ -575,6 +575,23 @@ def test_a_clock_that_goes_back_forgets_the_marks():
     assert _moves(watch, [car(1, 2, "B"), car(2, 1, "A")], 3.0) == [0, 0]  # another capture
 
 
+@pytest.mark.parametrize(
+    "signal",
+    [{"capture_ended": True}, {"insim_connected": False}, {}],
+    ids=["end", "disconnect", "clock_reset"],
+)
+def test_new_capture_does_not_count_a_changed_grid_as_a_pass(signal):
+    watch = PlaceWatch()
+    before = [car(1, 1, "A"), car(2, 2, "B")]
+    after = [car(1, 2, "B"), car(2, 1, "A")]
+    _moves(watch, before, 100.0)
+    if signal:
+        assert _moves(watch, after, 101.0, **signal) == [0, 0]
+    start = 102.0 if signal else 0.0
+    assert _moves(watch, after, start) == [0, 0]
+    assert _moves(watch, before, start + 1) == [1, -1]
+
+
 def test_an_empty_snapshot_between_two_does_not_lose_the_places():
     watch = PlaceWatch()
     _moves(watch, [car(1, 1, "A"), car(2, 2, "B")], 0.0)

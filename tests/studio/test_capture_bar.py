@@ -330,6 +330,15 @@ def test_a_start_that_failed_stays_on_show_until_the_next_action(bar):
     assert bar._status.text().startswith("\u25cf")
 
 
+def test_write_error_is_visible_before_capture_stops(bar):
+    _press(bar)
+    bar.fake.event("write_failed", "disk full", level="error")
+    bar.fake.event("progress", "new samples", samples=123)
+    bar._poll()
+    assert "disk full" in bar._status.text()
+    assert bar._button.isEnabled()
+
+
 def test_a_capture_that_ended_on_an_error_says_so_and_keeps_saying_it(bar):
     _press(bar)
     bar.fake.event(

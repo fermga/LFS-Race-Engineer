@@ -240,7 +240,7 @@ def test_closing_the_window_stops_a_capture_in_progress(window):
 def test_the_overlay_tab_says_where_a_capture_is_started(window):
     window._center.live._poll_runner()
     said = window._center.live._status.text()
-    assert said == tr("Press Capture in the bar above, then enable the modules you want.")
+    assert said == tr("Set up layers at any time. Press Capture above for live data.")
 
 
 # ---------------------------------------------------------------------------

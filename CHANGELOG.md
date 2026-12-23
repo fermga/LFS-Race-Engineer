@@ -5,6 +5,24 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+- **Overlay.** Position and resize *Flags* and *Pit limiter* using a
+  temporary desktop sample. The next live alert uses the saved layout.
+  Samples stay out of VR and disappear when you return to the game.
+- **Capture.** Studio reports CSV errors while recording. The command
+  returns an error if writing fails, and a disk failure can no longer
+  turn a truncated lap into a completed one. Starting twice in the
+  same second in Studio keeps both sessions in separate folders.
+- **Analysis.** Corner selection and the map now agree on the apex
+  even without a bundled track layout. Cursor readings follow lap
+  changes across tabs and skip hidden tyre charts. Replacing a CSV
+  during analysis no longer caches old results under the new file.
+- **Observer.** Timing stays live while the track map loads. Failed
+  requests retry and late responses from another circuit are ignored.
+  Reconnecting no longer turns grid changes into apparent overtakes.
+- **Overlay and VR.** The standings panel fits the available screen
+  height until resized manually. VR keeps the default panels apart
+  and waits for a fresh frame before showing an alert again.
+
 ## [0.7.1] — 2026-12-22
 
 On **64-bit Windows**, close Studio before running

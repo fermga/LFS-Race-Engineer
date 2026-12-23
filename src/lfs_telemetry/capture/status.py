@@ -120,6 +120,9 @@ class StatusReporter:
         self._clock = clock
         self._started = clock()
         self._seq = 0
+        # A writer can fail while the receive loop continues normally.
+        # The command reads this after the writer has joined.
+        self.failed = False
         self._lock = threading.Lock()
         self._listeners: list[Listener] = []
 
@@ -130,12 +133,15 @@ class StatusReporter:
     def say(self, text: str, event: str = "message", **data: Any) -> None:
         """Report ``event``: print ``text`` and notify the listeners."""
         with self._lock:
+            failure = event in FAILURES
+            if failure:
+                self.failed = True
             self._print(f"{self._prefix} {text}")
             if self._events is not None:
                 self._seq += 1
                 record = {
                     "event": event,
-                    "level": "error" if event in FAILURES else "info",
+                    "level": "error" if failure else "info",
                     "seq": self._seq,
                     "t": round(self._clock() - self._started, 3),
                     "text": text,

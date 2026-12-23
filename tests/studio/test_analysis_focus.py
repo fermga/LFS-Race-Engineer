@@ -13,12 +13,13 @@ pytest.importorskip("pyqtgraph")
 from lfs_telemetry.app.capture_runner import CaptureRunner
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
+from lfs_telemetry.studio.models.lap_set import LapSet
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.widgets import corner_table, question_page
 from lfs_telemetry.studio.widgets._corner_metrics import corner_change, corner_labels, corner_values
 from lfs_telemetry.studio.widgets.center_tabs import CenterTabs
-from lfs_telemetry.studio.widgets.question_pages import PAGES
-from lfs_telemetry.telemetry.corners import Corner
+from lfs_telemetry.studio.widgets.question_pages import PAGES, SUMMARY
+from lfs_telemetry.telemetry.corners import Corner, corners_of
 from lfs_telemetry.telemetry.lap_kpis import Kpi
 from tests.studio._workbook_fixtures import FakeLoader, deliver_laps, dispose, make_lap
 
@@ -86,6 +87,34 @@ def test_pedal_differences_read_in_the_same_direction_on_either_side_of_the_apex
     assert corner_change("brake", Kpi(106, "m"), Kpi(100, "m")) == tr("{n} m earlier").format(n=6)
     assert corner_change("throttle", Kpi(6, "m"), Kpi(0, "m")) == tr("{n} m later").format(n=6)
     assert corner_change("brake", Kpi(None), Kpi(100, "m")) == ""
+
+
+def test_summary_uses_the_reference_bands_when_each_lap_defines_its_own_path(qapp):
+    def bend(name, approach):
+        lap = _lap(name)
+        angle = np.clip((np.arange(len(lap.raw)) - approach) / 75, 0, np.pi / 2)
+        lap.raw["pos_x"] = np.cumsum(np.cos(angle))
+        lap.raw["pos_y"] = np.cumsum(np.sin(angle))
+        return lap
+
+    reference, study = bend("ref.csv", 300), bend("mine.csv", 335)
+    (corner,) = corners_of(reference)
+    assert corners_of(study)[0].apex_m != corner.apex_m
+    bus, loader = SignalBus(), FakeLoader()
+    page = question_page.QuestionPage(SUMMARY, LapSet(loader, bus), bus)
+    try:
+        page.show()
+        deliver_laps(bus, loader, [reference, study])
+        (table,) = page.corner_tables()
+        assert table.corners() == [corner]
+        assert page.charts()[0].bands() == [(corner.start_m, corner.end_m, "1")]
+        table.cellClicked.emit(0, 0)
+        assert page._corner_pick.currentIndex() == 1
+        assert page._cursor == corner.apex_m
+        page._lap_combo.setCurrentIndex(0)
+        assert table.corners() == [corner]
+    finally:
+        dispose(page)
 
 
 @pytest.mark.parametrize("spec", PAGES[1:], ids=lambda s: s.key)

@@ -601,6 +601,8 @@ class CaptureBar(QWidget):
     def _running_text(self, st: dict[str, Any], out_name: str) -> str:
         if self._stopping:
             return tr("Stopping…")
+        if st.get("error"):
+            return tr("✖ Capture error: {error}").format(error=st["error"])
         insim = st.get("insim") or ""
         state = ""
         if insim == INSIM_LOST:

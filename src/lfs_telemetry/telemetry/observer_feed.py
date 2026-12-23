@@ -118,21 +118,22 @@ class PlaceWatch:
         after it gained (+1) or lost (-1) a place. The key is the one
         :func:`observer_state` looks its rows up by.
         """
-        try:
-            clock = float(snap.get("ts") or 0.0)
-        except (TypeError, ValueError):
+        clock = _number(snap.get("ts"))
+        if clock is None:
             clock = self._clock
         rows = _rows(snap)
         mode = _mode(snap)
         session = (snap.get("track"), mode)
-        if rows and session != self._session:
-            # Another track or another kind of session: nobody has moved yet.
-            self._session = session
-            self._place = {}
-            self._moved = {}
-        if clock < self._clock:
-            self._moved = {}  # another capture, with a clock of its own
+        disconnected = snap.get("capture_ended") or snap.get("insim_connected") is False
+        if disconnected or clock < self._clock or (rows and session != self._session):
+            # A different grid is not a pass, even if LFS reuses the same player IDs.
+            self._place.clear()
+            self._moved.clear()
         self._clock = clock
+        if disconnected:
+            return {}
+        if rows:
+            self._session = session
 
         places = {
             _key(row): place

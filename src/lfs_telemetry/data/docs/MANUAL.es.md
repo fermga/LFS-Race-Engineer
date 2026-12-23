@@ -833,7 +833,8 @@ La aplicación también genera [registros de diagnóstico](#16-archivos-y-copias
 ### 9.5. Archivos y recuperación
 
 Cada grabación crea una subcarpeta en el espacio de trabajo con el
-nombre base, la fecha y la hora. Contiene dos tipos de CSV.
+nombre base, la fecha y la hora. Si el nombre ya existe, Studio añade un
+número como `_2` para conservar ambas grabaciones. Hay dos tipos de CSV.
 
 - El archivo de sesión abarca toda la tanda, incluidas las vueltas
   incompletas.
@@ -845,7 +846,11 @@ nombre base, la fecha y la hora. Contiene dos tipos de CSV.
   según corresponda.
 
 Studio escribe mientras conduces y usa el tiempo de LFS cuando está
-disponible. Tras una interrupción, revisa la última vuelta antes de
+disponible. Si la barra de captura indica un error de escritura, detén la
+captura, comprueba el espacio libre y los permisos de la carpeta e inicia
+otra grabación. Un archivo `.csv.part` puede contener solo una parte de
+la vuelta. Déjalo fuera de las comparaciones.
+Tras una interrupción, revisa la última vuelta antes de
 compararla. Si reinicias LFS durante una captura, Studio intenta recuperar
 la conexión. Vuelve a activar InSim en LFS y comprueba que aumente el
 contador de muestras.
@@ -936,6 +941,14 @@ en RV.
   el lado opuesto. Respeta las posiciones y tamaños que ya guardaste.
 - Arrastra la ventana para moverla y su esquina inferior derecha para
   cambiar el tamaño. El contenido se adapta al espacio disponible.
+- Para colocar **Banderas** o **Limitador de boxes**, desbloquea el
+  overlay. Al marcar la casilla antes de iniciar la captura aparece una
+  muestra en el escritorio. También puedes pulsar el nombre de la capa
+  y luego *Colocar en pantalla* sin marcarla. Mueve la muestra, ajusta
+  su tamaño y pulsa *Terminar de colocar*. Studio guarda la disposición.
+  La muestra desaparece al cambiar de capa, salir de Studio o llegar el
+  aviso real de esa capa. La muestra queda fuera de la RV. Deja marcada
+  la casilla para recibir los avisos en pista.
 - Al pie de **Overlay**, marca **Bloquear el overlay (los clics pasan al
   juego)** para que los clics lleguen a LFS. Desmarca la casilla para mover o
   redimensionar las ventanas. LFS conserva el control del teclado.

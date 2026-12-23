@@ -466,15 +466,17 @@ class CaptureSession:
 
     def _finish(self) -> None:
         options = self.options
-        self.tracker.finish()
-        self._apply(self.tracker.drain(), None, self.clock())
-        if options.follows_laps and self.tracker.boundaries == 0:
-            self.status.say(
-                "WARNING: no IS_LAP packet received. Drove past "
-                "start/finish? In LFS use S1 lap mode, not /restart loops.",
-                "no_lap_boundary",
-            )
-        if self.files is None:
-            self.status.say("overlay-only mode: no CSV written.", "overlay_only")
-        else:
-            self.files.close()
+        try:
+            self.tracker.finish()
+            self._apply(self.tracker.drain(), None, self.clock())
+            if options.follows_laps and self.tracker.boundaries == 0:
+                self.status.say(
+                    "WARNING: no IS_LAP packet received. Drove past "
+                    "start/finish? In LFS use S1 lap mode, not /restart loops.",
+                    "no_lap_boundary",
+                )
+            if self.files is None:
+                self.status.say("overlay-only mode: no CSV written.", "overlay_only")
+        finally:
+            if self.files is not None:
+                self.files.close()

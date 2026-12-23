@@ -6,11 +6,14 @@ import json
 import socket
 import subprocess
 import sys
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
 
+from lfs_telemetry.app import capture_runner
 from lfs_telemetry.app.capture_runner import (
     INSIM_CONNECTED,
     INSIM_WAITING,
@@ -78,6 +81,52 @@ def _start_child(tmp_path: Path, code: str, **waits: float) -> CaptureRunner:
 def test_cli_launch_prefix_matches_the_runtime():
     assert cli_launch_prefix(frozen=False) == ["-m", "lfs_telemetry"]
     assert cli_launch_prefix(frozen=True) == ["--cli"]
+
+
+def test_existing_capture_keeps_its_csv_snapshot_and_stop_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(capture_runner, "timestamp_tag", lambda: "20261222-123456")
+    name = "race_20261222-123456"
+    previous = tmp_path / name
+    previous.mkdir()
+    files = [previous / f"{name}.csv", previous / "live.json", previous / ".stop"]
+    for path in files:
+        path.write_text("previous")
+    (tmp_path / f"{name}_2").mkdir()
+
+    runner = CaptureRunner(launcher=[sys.executable, "-c", "pass"])
+    runner.start(workspace=tmp_path, stem="race")
+    assert runner.wait(10.0)
+    session = tmp_path / f"{name}_3"
+    assert Path(runner.status()["output"]) == session / f"{name}_3.csv"
+    assert Path(runner.status()["live_file"]) == session / "live.json"
+    assert runner._stop_file == session / ".stop"
+    assert all(path.read_text() == "previous" for path in files)
+
+
+def test_simultaneous_starts_reserve_separate_folders(tmp_path, monkeypatch):
+    ready = threading.Barrier(2, timeout=10)
+
+    def same_second():
+        ready.wait()
+        return "20261222-123456"
+
+    monkeypatch.setattr(capture_runner, "timestamp_tag", same_second)
+
+    def start():
+        runner = CaptureRunner(launcher=[sys.executable, "-c", "pass"])
+        runner.start(workspace=tmp_path)
+        assert runner.wait(10.0)
+        output = Path(runner.status()["output"])
+        assert output.parent.is_dir() and output.stem == output.parent.name
+        assert Path(runner.status()["live_file"]).parent == output.parent
+        return output.parent.name
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        starts = [pool.submit(start) for _ in range(2)]
+        assert {job.result() for job in starts} == {
+            "stint_20261222-123456",
+            "stint_20261222-123456_2",
+        }
 
 
 @pytest.mark.parametrize("module", ["lfs_telemetry", "lfs_telemetry.cli"])

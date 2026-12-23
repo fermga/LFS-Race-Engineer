@@ -48,11 +48,15 @@ def test_unreadable_build_record_falls_back(tmp_path, monkeypatch):
 def test_self_test_builds_the_window_and_writes_a_report(tmp_path, monkeypatch):
     import os
 
+    import pyqtgraph as pg
+    from shiboken6 import isValid
+
     from lfs_telemetry.studio.__main__ import main
 
     profile = tmp_path / "existing"
     monkeypatch.setenv("LFS_RACE_ENGINEER_HOME", str(profile))
     report_path = tmp_path / "self_test.json"
+    previous_views = set(pg.ViewBox.AllViews)
     code = main(["--self-test", str(report_path)])
 
     report = json.loads(report_path.read_text(encoding="utf-8"))
@@ -65,6 +69,8 @@ def test_self_test_builds_the_window_and_writes_a_report(tmp_path, monkeypatch):
     assert os.environ["LFS_RACE_ENGINEER_HOME"] == str(profile)
     assert not profile.exists()
     assert len(report["tabs"]) == 12
+    # pyqtgraph warns at exit for every registered ViewBox still alive.
+    assert not [v for v in pg.ViewBox.AllViews if v not in previous_views and isValid(v)]
 
 
 def test_windowed_launcher_supplies_missing_streams_only(monkeypatch):

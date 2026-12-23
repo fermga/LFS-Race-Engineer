@@ -182,14 +182,14 @@ def enrichment_signature(spec: object, track: str | None) -> str:
     return hashlib.sha1(blob.encode("utf-8", "replace")).hexdigest()
 
 
-def load(path: str | Path) -> CacheEntry | None:
+def load(path: str | Path | CacheKey) -> CacheEntry | None:
     """Return the cached entry for *path*, or ``None`` on a miss or error.
 
     The caller must compare :attr:`CacheEntry.signature` with the current
     :func:`enrichment_signature` before trusting ``enriched``; the raw
     frame is valid either way.
     """
-    key = CacheKey.for_path(path)
+    key = path if isinstance(path, CacheKey) else CacheKey.for_path(path)
     if key is None:
         return None
     target = cache_dir() / key.filename()
@@ -227,7 +227,7 @@ def load(path: str | Path) -> CacheEntry | None:
 
 
 def save(
-    path: str | Path,
+    path: str | Path | CacheKey,
     raw: pd.DataFrame,
     enriched: pd.DataFrame,
     signature: str = "",
@@ -235,10 +235,11 @@ def save(
     """Persist the enriched frame of *path*. Best-effort; errors are swallowed.
 
     *raw* only contributes its column names (enrichment never changes the
-    raw columns, it adds to them).
+    raw columns, it adds to them). A lazy caller passes the key from
+    before the read so an older frame cannot be saved as a newer file.
     """
-    key = CacheKey.for_path(path)
-    if key is None:
+    key = CacheKey.for_path(path.path if isinstance(path, CacheKey) else path)
+    if key is None or (isinstance(path, CacheKey) and key != path):
         return
     raw_columns = [c for c in raw.columns if c in enriched.columns]
     if len(raw_columns) != len(raw.columns):

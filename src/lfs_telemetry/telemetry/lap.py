@@ -307,6 +307,10 @@ class LapTelemetry:
     _enriched_cache: pd.DataFrame | None = field(default=None, repr=False)
     # True once ``reset_cache`` was called: ``raw`` may differ from the file.
     _raw_edited: bool = field(default=False, repr=False, compare=False)
+    # Only from_csv knows which version of a file supplied the raw rows.
+    _source_key: _lap_cache.CacheKey | None = field(
+        default=None, init=False, repr=False, compare=False
+    )
 
     def __post_init__(self) -> None:
         # A column without a single value is a channel this capture does
@@ -345,35 +349,25 @@ class LapTelemetry:
         Warm hits return in roughly 10-30 ms.
         """
         path = Path(path)
+        key = _lap_cache.CacheKey.for_path(path)
         preamble = read_preamble(path)
-        cached = _lap_cache.load(path)
-        if cached is not None and _guessed_text_columns(cached.raw()):
-            # Stored by a version that let pandas turn a car id into a
-            # number: read the file again.
+        cached = _lap_cache.load(key) if key is not None else None
+        raw = cached.raw() if cached is not None else None
+        if raw is None or _guessed_text_columns(raw):
+            # Also reread entries made when pandas could turn a car id into a number.
+            raw = _read_capture(path)
             cached = None
-        if cached is not None:
-            raw = cached.raw()
-            spec = _resolve_car(car, raw)
-            inst = cls(
-                raw=raw,
-                car=spec,
-                source_path=path,
-                schema_version=preamble.schema_version,
-                meta=dict(preamble.meta),
-            )
-            if cached.signature == inst._enrichment_signature():
-                inst._enriched_cache = cached.enriched
-            return inst
-
-        df = _read_capture(path)
-        spec = _resolve_car(car, df)
-        return cls(
-            raw=df,
-            car=spec,
+        inst = cls(
+            raw=raw,
+            car=_resolve_car(car, raw),
             source_path=path,
             schema_version=preamble.schema_version,
             meta=dict(preamble.meta),
         )
+        inst._source_key = key
+        if cached is not None and cached.signature == inst._enrichment_signature():
+            inst._enriched_cache = cached.enriched
+        return inst
 
     @classmethod
     def from_dataframe(
@@ -427,9 +421,9 @@ class LapTelemetry:
             # same CSV gets a warm hit. Not after ``reset_cache``: the raw
             # frame may have been edited and no longer matches the file.
             # Nor for a capture without samples: there is nothing to save.
-            if self.source_path is not None and not self._raw_edited and not self.is_empty:
+            if self._source_key is not None and not self._raw_edited and not self.is_empty:
                 _lap_cache.save(
-                    self.source_path,
+                    self._source_key,
                     self.raw,
                     self._enriched_cache,
                     self._enrichment_signature(),

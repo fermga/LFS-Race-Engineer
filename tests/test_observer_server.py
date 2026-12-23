@@ -484,6 +484,82 @@ assert.ok(!sectorTable(state,first).includes("NaN"));
     )
 
 
+def test_map_recovers_from_a_missing_or_mismatched_response_without_reloading():
+    _run_page_script(
+        """
+const assert = require("node:assert/strict");
+let now = 10000, name = "BL1", attempts = 0;
+Date.now = () => now;
+draw = drawMap = () => {};
+json = async path => {
+  if (path === "state.json") return {session:{track:name}};
+  attempts++;
+  if (attempts === 1) throw Error("offline");
+  if (attempts === 2) return {track:"SO4",xy:[[1,2]]};
+  if (name === "unknown") return {};
+  return {track:name,xy:[[0,1]]};
+};
+async function poll() {
+  await tick();
+  await new Promise(resolve => setImmediate(resolve));
+}
+(async () => {
+  await poll();
+  assert.equal(track, null);
+  await poll();
+  assert.equal(attempts, 1);
+  now += 5000;
+  await poll();
+  assert.equal(attempts, 2);
+  assert.equal(track, null);
+  now += 5000;
+  await poll();
+  assert.equal(track.track, "BL1");
+  await poll();
+  assert.equal(attempts, 3);
+  name = "unknown";
+  await poll();
+  assert.equal(track, null);
+  now += 5000;
+  await poll();
+  assert.equal(attempts, 4); // no repeated requests for unsupported layouts
+})().catch(error => { console.error(error); process.exitCode = 1; });
+"""
+    )
+
+
+def test_a_slow_map_does_not_block_timing_or_replace_the_next_track():
+    _run_page_script(
+        """
+const assert = require("node:assert/strict");
+let name = "BL1", finish, states = 0, requests = 0;
+draw = drawMap = () => {};
+json = async path => {
+  if (path === "state.json") { states++; return {session:{track:name}}; }
+  requests++;
+  if (name === "BL1") return new Promise(resolve => {finish = resolve;});
+  return {track:name,xy:[[0,1]]};
+};
+(async () => {
+  tick();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(asking, false);
+  await tick();
+  assert.equal(requests, 1);
+  name = "SO4";
+  await tick();
+  assert.equal(states, 3);
+  finish({track:"BL1",xy:[[0,1]]});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.notEqual(track?.track, "BL1");
+  await tick();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(track.track, "SO4");
+})().catch(error => { console.error(error); process.exitCode = 1; });
+"""
+    )
+
+
 def test_the_page_asks_for_the_picture_four_times_a_second():
     assert "setInterval(tick, 250)" in PAGE
     assert len(re.findall(r"setInterval\(", PAGE)) == 1

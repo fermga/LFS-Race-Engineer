@@ -207,6 +207,25 @@ def test_a_place_gained_is_marked_on_the_page(tab):
         ("AI 1", -1),
         ("AI 3", 0),
     ]
+    source._lose_data()
+    paused = fetch(tab, "/state.json")["rows"]
+    assert [row["name"] for row in paused] == [row["name"] for row in rows]
+    assert not any(row["move"] for row in paused)
+    # There is no timing for the gap, so the first grid is a fresh baseline.
+    source.feed(real_snapshot(ts=200.0))
+    assert not any(row["move"] for row in fetch(tab, "/state.json")["rows"])
+
+
+def test_restart_without_a_signal_does_not_serve_the_old_track(tab):
+    tab._serve.setChecked(True)
+    tab._source.feed(real_snapshot(track="BL1"))
+    assert fetch(tab, "/track.json")["track"] == "BL1"
+    tab._serve.setChecked(False)
+    tab._source._lose_data()
+    tab._serve.setChecked(True)
+    assert fetch(tab, "/track.json") == {}
+    tab._source.feed(real_snapshot(track="BL1"))
+    assert fetch(tab, "/track.json")["track"] == "BL1"
 
 
 def test_when_the_data_stop_the_page_keeps_the_picture_and_says_so(tab):

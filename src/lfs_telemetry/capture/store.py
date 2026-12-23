@@ -75,8 +75,7 @@ class CaptureFiles:
         self.flush_interval_s = flush_interval_s
         #: Rows handed over so far (they may not be on disk yet).
         self.rows = 0
-        #: The first error of the writer thread, if any. After an ``OSError``
-        #: (disk full, folder gone) nothing more is written.
+        #: A fatal writer error stops recording, but the queue still drains.
         self.error: BaseException | None = None
         #: Samples that could not be turned into a row, and were left out.
         self.unwritable = 0
@@ -153,7 +152,7 @@ class CaptureFiles:
             )
         if self.rows == 0:
             self.status.say("no samples buffered, nothing to write.", "nothing_to_write")
-        elif self._write_session and self._session_rows:
+        elif self._write_session and self._session_rows and self.error is None:
             self.status.say(
                 f"wrote {self._session_rows} rows to {self.output}",
                 "session_written",
@@ -182,14 +181,16 @@ class CaptureFiles:
                 item = None
             stop = item is not None and item[0] == _STOP
             try:
-                if item is not None and not stop:
+                if item is not None and not stop and self.error is None:
                     self._handle(item)
                 now = time.monotonic()
-                if stop or item is None or now - last_flush >= self.flush_interval_s:
-                    last_flush = now
-                    self._flush()
                 if stop:
                     self._finish()
+                elif self.error is None and (
+                    item is None or now - last_flush >= self.flush_interval_s
+                ):
+                    last_flush = now
+                    self._flush()
             except BaseException as exc:
                 # Disk full, folder gone... Keep taking items so that the
                 # capture loop never blocks, and say so once.
@@ -212,8 +213,6 @@ class CaptureFiles:
             self._flush()
 
     def _write_row(self, sample: TelemetrySample, lap_index: int) -> None:
-        if isinstance(self.error, OSError):
-            return  # the disk failed: nothing more can be written
         try:
             line = self._formatter.line(sample)
         except (TypeError, ValueError):
@@ -296,16 +295,20 @@ class CaptureFiles:
             self._laps.flush()
 
     def _finish(self) -> None:
-        if self._session is not None:
-            final = {
-                **self._session_meta,
-                "car": self._car or None,
-                "track": self._track or None,
-                "samples": self._session_rows,
-                "duration_s": span_seconds(self._first_ms, self._last_ms),
-            }
-            session, self._session = self._session, None
-            with contextlib.suppress(OSError):
-                session.close(final)
-        if self._laps is not None:
-            self._laps.close()
+        # Attempt both closes even if the final flush or header rewrite fails.
+        # Let the writer report the failure instead of claiming a complete CSV.
+        with contextlib.ExitStack() as closing:
+            if self._laps is not None:
+                # Never seal a truncated lap just because the car crossed
+                # the line after the writer had stopped accepting rows.
+                closing.callback(self._laps.close, keep_parts=self.error is not None)
+            if self._session is not None:
+                final = {
+                    **self._session_meta,
+                    "car": self._car or None,
+                    "track": self._track or None,
+                    "samples": self._session_rows,
+                    "duration_s": span_seconds(self._first_ms, self._last_ms),
+                }
+                closing.callback(self._session.close, final)
+            self._flush()

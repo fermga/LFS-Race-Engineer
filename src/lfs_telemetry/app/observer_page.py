@@ -373,6 +373,7 @@ PAGE = r"""<!doctype html>
 "use strict";
 const MAP_COLORS = __MAP_ARROW_HEX__;
 let T = {}, track = null, trackName = null, last = null, lastSeen = 0, asking = false;
+let loadingTrack = false, retryTrackAt = 0;
 const LOST_MS = 4000;  // this long without an answer, and the page says there is no signal
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
@@ -834,17 +835,37 @@ async function json(path) {
     return await answer.json();
   } finally { clearTimeout(timer); }
 }
+async function updateTrack(name) {
+  if (name !== trackName) {
+    trackName = name;
+    track = null;
+    retryTrackAt = 0;
+  }
+  if (!name || track || loadingTrack || Date.now() < retryTrackAt) return;
+  loadingTrack = true;
+  const outline = await json("track.json").catch(() => null);
+  loadingTrack = false;
+  if (name !== trackName) return;
+  // The server can switch tracks between the state and outline requests.
+  if (!outline || (outline.xy && outline.track !== name)) {
+    retryTrackAt = Date.now() + 1000;
+    return;
+  }
+  if (!outline.xy) {
+    retryTrackAt = Infinity;  // A successful empty response means no bundled layout.
+    return;
+  }
+  track = outline;
+  drawMap(last);
+}
 async function tick() {
   if (asking) return;  // the answer to the question before has not come yet
   asking = true;
   try {
     const state = await json("state.json");
     last = state; lastSeen = Date.now();
-    if (state.session.track !== trackName) {
-      trackName = state.session.track;
-      try { track = await json("track.json"); } catch (e) { track = null; }
-      if (track && !track.xy) track = null;
-    }
+    // Keep timing, flags and fuel current while a slow track request completes.
+    void updateTrack(state.session.track);
     draw();
   } catch (e) {
     lastSeen = 0;  // A resize cannot make a lost signal look live again.

@@ -263,6 +263,10 @@ the modules you need, position and resize the windows, then lock the
 layout. Use windowed or borderless LFS. A full-screen exclusive game can
 hide the windows.
 
+To arrange *Flags* or *Pit limiter* before an alert, unlock the overlay,
+select the layer and choose *Position on screen*. Drag the sample, then
+choose *Finish positioning*. Tick the layer to receive live alerts.
+
 | Group | Driver's guide |
 | --- | --- |
 | Timing | *Delta bar* and *Speed delta* compare your current position with your best lap in the live session. *Session info* switches between a compact view and standings. *Gap ahead* and *Gap behind* refer to the cars next to you in the standings. |
@@ -475,7 +479,7 @@ length in samples and `--full-rate` retains the input sampling rate.
 | Code | Meaning |
 | --- | --- |
 | 0 | Success. For `capture` this includes stopping with Ctrl+C or a stop file. |
-| 1 | An error such as a busy UDP port or a refused InSim connection. Data already recorded remains on disk. |
+| 1 | An error such as a busy UDP port, a refused InSim connection or a failed CSV write. Check the last file before using it. |
 | 2 | Invalid or incompatible options. |
 | 3 | `capture` reached the `--seconds` limit without recording a sample. |
 | 130 | Ctrl+C interrupted `calibrate`, `reslice` or `raf-import`. |
@@ -492,7 +496,8 @@ on standard error.
 *Open folder…* in Captures or *File → Open Workspace…* (**Ctrl+O**) to
 change both the folder searched and the destination of new recordings.
 Each recorded session gets its own `<stem>_<date>-<time>` subfolder
-with the session file, lap files and `live.json`. Overlay-only mode
+with the session file, lap files and `live.json`. If that name is taken,
+Studio adds `_2`, `_3` and so on to the folder and file stem. Overlay-only mode
 reuses `_overlay\live.json` without writing CSV files.
 
 **Settings and local data.** Enter `%LOCALAPPDATA%\LFS Race Engineer`
@@ -764,10 +769,11 @@ repository root.
 
 ```powershell
 pip install -e ".[dev]"
-python -m pytest -q
+python -m pytest -q --cov --cov-report=term
 python -m ruff check .
-python -m ruff format .
+python -m ruff format --check .
 python -m mypy src
+python -m vulture src/lfs_telemetry tools/vulture_allowlist.py --min-confidence 60
 ```
 
 The default tests use Qt's off-screen platform, isolated profiles and a

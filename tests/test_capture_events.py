@@ -29,7 +29,12 @@ from lfs_telemetry.capture.status import EVENTS, FAILURES
 from lfs_telemetry.capture.store import CaptureFiles
 from lfs_telemetry.cli import main
 from lfs_telemetry.cli.capture import _cmd_capture
-from lfs_telemetry.telemetry.lap_files import lap_index_of, remove_unfinished_laps
+from lfs_telemetry.telemetry.lap_files import (
+    LapFileSet,
+    StreamedCsv,
+    lap_index_of,
+    remove_unfinished_laps,
+)
 from lfs_telemetry.telemetry.lap_slicer import lap_file_path
 from tests._capture_sim import Drive, FakeLive, capture_args, new_context
 
@@ -222,6 +227,48 @@ def test_progress_ignores_what_it_does_not_know():
 # ---------------------------------------------------------------------------
 # The capture command
 # ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("failure", ["open", "flush", "close", "lap"])
+async def test_csv_errors_reach_the_exit_code_and_the_final_event(
+    tmp_path, monkeypatch, capsys, failure
+):
+    drive = Drive(ctx=new_context())
+    drive.run(1200)
+    FakeLive.install(monkeypatch, drive.steps, drive.ctx)
+    out = tmp_path / "session.csv"
+    closed = []
+    close = StreamedCsv.close
+
+    def close_file(file, meta=None):
+        close(file, meta)
+        closed.append(file.path)
+        if failure == "close" and file.path == out:
+            raise OSError("failed to commit the header")
+
+    def fail(*args):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(StreamedCsv, "close", close_file)
+    if failure == "open":
+        out.mkdir()
+    elif failure == "flush":
+        monkeypatch.setattr(StreamedCsv, "flush", fail)
+    elif failure == "lap":
+        monkeypatch.setattr(LapFileSet, "seal", fail)
+
+    args = capture_args(out, per_lap=True, status_events=True)
+    code = await _cmd_capture(args)
+    events = _events(capsys.readouterr().out)
+    assert code == 1
+    assert events[-1]["event"] == "finished" and events[-1]["data"]["exit_code"] == code
+    names = [e["event"] for e in events]
+    if failure == "lap":
+        assert "lap_write_failed" in names and "session_written" in names
+    else:
+        assert names.count("write_failed") == 1 and "session_written" not in names
+    if failure != "open":
+        assert out in closed
 
 
 async def test_the_command_reports_its_events_on_stdout_when_asked(tmp_path, monkeypatch, capsys):

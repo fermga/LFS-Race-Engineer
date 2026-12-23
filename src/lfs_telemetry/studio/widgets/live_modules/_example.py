@@ -113,7 +113,8 @@ class ExampleSource(LiveDataSource):
                     "behind_gap_m": 5.4 if layer == "radar" else 49,
                     "behind_plid": 3,
                     "blue_flag": layer == "flags",
-                    "yellow_flag": False,
+                    # Show both halves, including the resize corner on the right.
+                    "yellow_flag": layer == "flags",
                 },
                 "standings": [
                     {

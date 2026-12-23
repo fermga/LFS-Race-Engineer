@@ -21,7 +21,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import QPoint, Qt, QTimer, Signal
+from PySide6.QtCore import QPoint, QSignalBlocker, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QButtonGroup,
@@ -308,9 +308,7 @@ class QuestionPage(QWidget):
         if self._stale:
             self._refresh()
         elif self._study_dirty:
-            self._fill_lap_combo()
-            self._update_tiles()
-            self._fill_tables()
+            self._show_study()
         self._study_dirty = False
         if self._corner_pending:
             self._apply_corner()
@@ -567,8 +565,8 @@ class QuestionPage(QWidget):
         laps = self._laps = self._lap_set.laps()
         self._fill_lap_combo()
         self._update_reference_label()
-        self._update_tiles()
         if not self._built:
+            self._show_study()
             return
         has_laps = bool(laps)
         self._jump.setEnabled(has_laps)
@@ -582,27 +580,32 @@ class QuestionPage(QWidget):
             except Exception:
                 LOG.exception("a graph of page %r could not be updated", self.spec.key)
         self._shade_corners()
-        self._sync_legend()
-        self._fill_tables()
+        self._show_study()
         self._show_delta()
 
     def _fill_lap_combo(self) -> None:
         names = lap_display_names(self._laps)
-        study = self.study_lap()
         combo = self._lap_combo
-        combo.blockSignals(True)
-        try:
+        with QSignalBlocker(combo):
             combo.clear()
             for index, name in enumerate(names):
                 marker = QPixmap(10, 10)
                 marker.fill(QColor(trace_color(index)))
                 combo.addItem(QIcon(marker), f"L{index + 1} · {name}" if len(names) > 3 else name)
-            if study is not None:
-                combo.setCurrentIndex(next(i for i, lap in enumerate(self._laps) if lap is study))
-        finally:
-            combo.blockSignals(False)
         combo.setEnabled(len(names) > 1)
+
+    def _show_study(self) -> None:
+        """Keep all readings in sync without rebuilding the list on a focus change."""
+        study = self.study_lap()
+        if study is not None:
+            index = next(i for i, lap in enumerate(self._laps) if lap is study)
+            with QSignalBlocker(self._lap_combo):
+                self._lap_combo.setCurrentIndex(index)
         self._sync_legend()
+        self._update_tiles()
+        self._fill_tables()
+        if self._cursor is not None:
+            self._read_cursor(self._cursor)
 
     def _sync_legend(self) -> None:
         shared = any(
@@ -629,11 +632,7 @@ class QuestionPage(QWidget):
     def _on_study_chosen(self, index: int) -> None:
         if 0 <= index < len(self._laps):
             self._study = self._laps[index].source_path or index
-            self._sync_legend()
-            self._update_tiles()
-            self._fill_tables()
-            if self._cursor is not None:
-                self._read_cursor(self._cursor)
+            self._show_study()
             self.study_changed.emit(self._study)
 
     def follow_study(self, study: Path | int | None) -> None:
@@ -642,9 +641,7 @@ class QuestionPage(QWidget):
             return
         self._study = study
         if self.isVisible():
-            self._fill_lap_combo()
-            self._update_tiles()
-            self._fill_tables()
+            self._show_study()
         else:
             self._study_dirty = True
 
@@ -685,7 +682,8 @@ class QuestionPage(QWidget):
         reference = self._laps[0] if lap is not None and self._laps[0] is not lap else None
         for table in self._tables:
             try:
-                table.set_laps(lap, reference)
+                # On custom layouts each driven line can yield a different apex.
+                table.set_laps(lap, reference, corners=self._corners)
             except Exception:
                 LOG.exception("the table of corners of page %r could not be filled", self.spec.key)
                 table.set_laps(None, None)
@@ -851,6 +849,10 @@ class QuestionPage(QWidget):
         self._delta_btn.setVisible(available)
         self._delta_box.setVisible(available and self._delta_btn.isChecked())
         self._delta_actions.setVisible(not self._delta_box.isHidden())
+        # A filter change or a restored delta strip can reveal a chart
+        # while the shared cursor is stationary (e.g. at a chosen apex).
+        if self._cursor is not None:
+            self._on_cursor_moved(self._cursor)
         QTimer.singleShot(0, self, self._fit_delta)
 
     def _fit_delta(self) -> None:
@@ -904,6 +906,8 @@ class QuestionPage(QWidget):
         if lap is None or not self._built:
             return
         self._cursor = x
+        if not self._position.isVisible():
+            return  # the full-lap scatter view has no lap axis
         kind = self._signals.x_axis_kind()
         _show_cursor_value(self._position, f"{x:.0f} m" if kind == "distance" else f"{x:.2f} s")
         current = LapReading(self._samples, lap, kind, x)
@@ -911,7 +915,8 @@ class QuestionPage(QWidget):
         if lap is not self._laps[0]:
             reference = LapReading(self._samples, self._laps[0], kind, x)
         for label, columns in self._readings:
-            label.setText(current.section(columns, reference))
+            if label.isVisible():
+                label.setText(current.section(columns, reference))
         if self._delta is not None and self._delta_box.isVisible():
             index = self._lap_combo.currentIndex()
             dt = self._delta.delta_at(index, x)

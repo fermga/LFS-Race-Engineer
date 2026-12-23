@@ -88,7 +88,8 @@ _DEFAULT_POSES: dict[str, OverlayPose] = {
     "gap_ahead": OverlayPose(x=0.55, y=-0.05, z=-1.5, width_m=0.18),
     "gap_behind": OverlayPose(x=0.55, y=-0.20, z=-1.5, width_m=0.18),
     "grip": OverlayPose(x=-0.55, y=0.10, z=-1.5, width_m=0.18),
-    "session_info": OverlayPose(x=0.55, y=0.10, z=-1.5, width_m=0.30),
+    # At full height the table extends 0.30 m above and below its centre.
+    "session_info": OverlayPose(x=0.55, y=0.31, z=-1.5, width_m=0.30),
     "flags": OverlayPose(x=0.00, y=0.25, z=-1.5, width_m=0.30),
     "pit_limiter": OverlayPose(x=0.00, y=0.10, z=-1.5, width_m=0.20),
     "gmeter": OverlayPose(x=-0.40, y=-0.40, z=-1.5, width_m=0.25),
@@ -160,10 +161,9 @@ class VrMirror(QObject):
         # Per module: failures in a row, and when it may be tried again.
         self._failures: dict[str, int] = {}
         self._retry_at: dict[str, float] = {}
-        # Per module: the content revision SteamVR has, and the overlays
-        # hidden because their module left the screen.
-        self._uploaded: dict[str, int] = {}
-        self._hidden: set[str] = set()
+        # Only visible frames are reusable. Revisions belong to a window
+        # instance, so a replacement may use the same number for a new frame.
+        self._uploaded: dict[str, tuple[_LiveModuleWindow, int | None]] = {}
 
     # ----- Lifecycle ---------------------------------------------------
 
@@ -217,7 +217,6 @@ class VrMirror(QObject):
         self._failures.clear()
         self._retry_at.clear()
         self._uploaded.clear()
-        self._hidden.clear()
         if self._sink is None:
             return
         for mid in list(self._known):
@@ -325,10 +324,14 @@ class VrMirror(QObject):
 
         # Hide overlays for modules that disappeared from the map or
         # were toggled off in the UI.
-        for mid in list(self._known):
-            if mid not in seen and mid not in self._hidden:
-                sink.set_visible(mid, False)
-                self._hidden.add(mid)
+        for mid in self._uploaded.keys() - seen:
+            del self._uploaded[mid]
+            if not sink.set_visible(mid, False):
+                # Retire a stuck alert, or disconnect if it cannot be removed.
+                if not sink.destroy_overlay(mid):
+                    self._stop(REASON_FAILURES, sink.last_error)
+                    return
+                self._known.discard(mid)
         # A module that left the screen is no longer failing, whether or
         # not its overlay was ever created.
         for mid in [m for m in self._failures if m not in seen]:
@@ -346,24 +349,24 @@ class VrMirror(QObject):
             if not sink.ensure_overlay(mid, pose=pose):
                 return False
             self._known.add(mid)
-            self._uploaded.pop(mid, None)
-        if mid in self._hidden:
-            # Back on screen: show the overlay again and send a frame.
-            self._hidden.discard(mid)
-            self._uploaded.pop(mid, None)
-            sink.set_visible(mid, True)
         revision = getattr(win, "content_revision", None)
-        if revision is not None and self._uploaded.get(mid) == revision:
+        cached = self._uploaded.get(mid)
+        if (
+            revision is not None
+            and cached is not None
+            and cached[0] is win
+            and cached[1] == revision
+        ):
             return True  # SteamVR already has this picture
         try:
             img = win.render_to_image()
         except Exception as exc:
             log.debug("render_to_image failed for %s: %s", mid, exc)
             return True  # nothing to do with SteamVR: try again next tick
+        # upload shows a hidden overlay only after accepting the fresh frame.
         if not sink.upload(mid, img):
             return False
-        if revision is not None:
-            self._uploaded[mid] = revision
+        self._uploaded[mid] = (win, revision)
         return True
 
     def _note_failure(self, mid: str, now: float, error: str | None) -> bool:

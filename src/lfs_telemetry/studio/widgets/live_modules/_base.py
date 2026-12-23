@@ -443,7 +443,7 @@ class _LiveModuleWindow(QWidget):
     def hideEvent(self, event) -> None:
         if self.isVisible() or self.geometry().isValid():
             self._save_geometry()
-        if not self._reflagging:
+        if not self._reflagging and not self._example:
             self._source.remove_viewer(self)
         super().hideEvent(event)
 
@@ -451,7 +451,10 @@ class _LiveModuleWindow(QWidget):
         super().showEvent(event)
         # On screen: the source must be read for us, and what it holds
         # now replaces whatever the window showed when it was hidden.
-        self._source.add_viewer(self)
+        # A floating example keeps its static frame. Resuming a reader
+        # would discard the frame and start polling for a live file.
+        if not self._example:
+            self._source.add_viewer(self)
         self._apply_snapshot(self._source.snapshot)
 
     # ----- Data hook ---------------------------------------------------
@@ -577,24 +580,20 @@ class _LiveModuleWindow(QWidget):
             self._paint_content(p, view)
             if stale:
                 p.setOpacity(1.0)
-                self._paint_no_data(p)
+                self._paint_badge(p, tr("NO DATA"))
         finally:
             p.end()
 
-    def _paint_no_data(self, p: QPainter) -> None:
-        """The label of the "no data" state, over the dimmed content.
-
-        The same in every module, whatever its size: a pill in the middle
-        of the window.
-        """
+    def _paint_badge(self, p: QPainter, text: str, *, at_top: bool = False) -> None:
+        """Mark stale data or a floating sample without changing its size."""
         font = QFont(FONT_FAMILY)
         font.setPointSizeF(max(6.5, min(11.0, self._scale_pt(CAPTION_PT + 0.5))))
         font.setWeight(QFont.Weight.DemiBold)
         metrics = QFontMetricsF(font)
-        text = tr("NO DATA")
         height = metrics.height() * 1.45
         width = min(self.width() - 4.0, metrics.horizontalAdvance(text) + height)
-        pill = QRectF((self.width() - width) / 2.0, (self.height() - height) / 2.0, width, height)
+        y = 0.0 if at_top else (self.height() - height) / 2.0
+        pill = QRectF((self.width() - width) / 2.0, y, width, height)
         back = QColor(OVERLAY_CARD)
         back.setAlpha(240)
         p.setPen(QPen(OVERLAY_BORDER, 1))

@@ -787,7 +787,8 @@ also writes [diagnostic logs](#16-files-and-backups).
 ### 9.5. Files and recovery
 
 Each recording creates a subfolder in the workspace with the filename
-stem, date and time. It contains two types of CSV.
+stem, date and time. If the name is taken, Studio adds a number
+such as `_2` to keep both recordings. The folder contains two types of CSV.
 
 - The session file covers the whole run, including incomplete laps.
 - Individual files have the car, track and lap number in their names.
@@ -797,6 +798,9 @@ stem, date and time. It contains two types of CSV.
   these cases **(partial)** or **(start)** where appropriate.
 
 Studio writes as you drive and uses the lap time from LFS when available.
+If the capture bar reports a write error, stop the capture, check free
+space and folder permissions, then start a new recording. A `.csv.part`
+file may contain only part of a lap. Leave it out of comparisons.
 After an interruption, check the last lap before comparing it. If LFS
 restarts during capture, Studio retries the connection. Re-enable InSim
 in LFS and check that the sample count resumes.
@@ -885,6 +889,13 @@ and the flags disappear on signal loss, including in VR.
   Studio keeps the positions and sizes you have already saved.
 - Drag a window to move it. Drag its bottom right corner to resize it.
   The contents scale to fit.
+- To arrange **Flags** or **Pit limiter**, unlock the overlay. Ticking
+  either layer before capture opens a temporary desktop sample. You can
+  also select the layer and click *Position on screen* without ticking it.
+  Drag or resize the sample, then click *Finish positioning*. Studio
+  saves the layout. Switching layers, leaving Studio or receiving the
+  corresponding alert also ends placement. Samples stay out of VR.
+  Leave the box ticked to receive live alerts.
 - At the bottom of **Overlay**, tick **Lock overlays (clicks go through
   to the game)** so that clicks reach LFS. Untick it to move or resize
   the windows. LFS retains keyboard control.

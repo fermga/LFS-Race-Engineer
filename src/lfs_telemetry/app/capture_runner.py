@@ -157,6 +157,19 @@ def _as_int(value: Any, default: int) -> int:
     return value if isinstance(value, int) and not isinstance(value, bool) else default
 
 
+def _reserve_session_dir(workspace: Path, name: str) -> Path:
+    """Reserve a fresh folder even if two captures start in the same second."""
+    candidate = workspace / name
+    number = 1
+    while True:
+        try:
+            candidate.mkdir()
+            return candidate
+        except FileExistsError:
+            number += 1
+            candidate = workspace / f"{name}_{number}"
+
+
 #: Seconds a capture gets to stop by itself once it was asked to (close its
 #: files, say goodbye to LFS) before it is terminated. A healthy capture
 #: needs well under a second.
@@ -266,9 +279,8 @@ class CaptureRunner:
             # the aggregate stint CSV and the per-lap CSVs stay grouped and
             # don't pollute the workspace root. The catalog scans recursively
             # so the new files show up on the next reload.
-            session_dir = workspace / f"{safe_stem}_{ts}"
-            session_dir.mkdir(parents=True, exist_ok=True)
-            out_path = session_dir / f"{safe_stem}_{ts}.csv"
+            session_dir = _reserve_session_dir(workspace, f"{safe_stem}_{ts}")
+            out_path = session_dir / f"{session_dir.name}.csv"
         else:
             # Overlay-only mode: no per-session folder, no CSV. Reuse a
             # single hidden directory under the workspace for live.json
