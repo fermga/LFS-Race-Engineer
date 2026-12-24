@@ -5,6 +5,10 @@ live. You can keep this manual open beside the main window. Press
 <kbd>Shift</kbd>+<kbd>F1</kbd> to open it and <kbd>F1</kbd> for the
 channel guide. Names in bold match the controls in the app.
 
+F. Martinez Gamo (wuu in LFS, naiqun in CESAV) created LFS Race Engineer, inspired by his experience as a member of the [CESAV](https://www.cesav.es/) community and the [BRM](https://www.cesav.es/index.php?pid=6&team=46) team.
+
+[JaumeAC](https://www.cesav.es/index.php?pid=37&piloto=2859) (BRM) · Test driver and software tester
+
 ## Contents
 
 | Task | Sections |
@@ -14,13 +18,14 @@ channel guide. Names in bold match the controls in the app.
 | Live | [9. Capture](#9-recording-a-session) · [10. Overlay](#10-the-overlay-tab) · [11. VR](#11-vr-mirror) · [12. Observer](#12-the-observer-tab) |
 | On track | [Traffic and radar](#107-distinguishing-rivals-from-traffic) · [Live map and colours](#108-live-map-and-colours) · [Driver panel](#123-observed-driver-panel) · [Compare sectors](#124-comparing-sectors-live) |
 | Reference | [13. Map and elevation](#13-track-map-and-elevation) · [14. Menus and RAF](#14-menus-and-replay-import) · [15. Car data](#15-car-data) · [16. Files and backups](#16-files-and-backups) |
+| Sharing | [Sharing the page](#sharing-the-page) · [Sharing live video](#sharing-live-video) · [Sharing over the Internet](#sharing-over-the-internet) · [Sharing camera control](#sharing-camera-control) · [Next stop (F12)](#next-stop-f12) |
 | Help | [17. Examples](#17-three-practical-workflows) · [18. Troubleshooting](#18-troubleshooting) · [19. Limits](#19-interpreting-the-results) |
 
 ## 1. Installation and updates
 
-The Windows installer includes the application and its dependencies.
-Use 64-bit Windows 10 (version 1809) or later and LFS 0.8B or later.
-You can analyse saved laps with LFS closed.
+The installer includes the application and its dependencies. It requires
+64-bit Windows 10 version 1809 or later. You can analyse saved laps with
+LFS closed. For live telemetry, use LFS 0.8B or later.
 
 1. For a published build, get `lfs-race-engineer-setup-x.y.z.exe` and
    its `.sha256` file from the [project releases](https://github.com/fermga/LFS-Race-Engineer/releases).
@@ -142,9 +147,14 @@ normally. A layout update can move panels back to their default side.
 
 ### Language
 
-Choose **View → Language → English** or **Spanish**. You can restart
-immediately or wait until the next launch. Both the interface and this
-manual follow the active language.
+Open **View → Language** and choose **English**, **Español**, **Français**,
+**Deutsch**, **Italiano**, **Português**, **Русский** or **简体中文**. On first launch Studio uses the system language if supported,
+otherwise English. Your choice takes effect when Studio next starts. You can
+restart now or later.
+
+Studio, the overlay, the Observer dashboard and both help windows use that
+language. Guests can choose a language on the Internet access page. Once
+connected, they see the dashboard in the host’s language.
 
 ### Keyboard shortcuts
 
@@ -324,16 +334,24 @@ at the start line.
 In **Bias and lockup**, find the first wheel to lock and check pedal
 input at that point. **Front share of braking** gives the fraction
 of braking force delivered by the front tyres. It uses the median
-of samples above 30% brake input. **Brake power** estimates the
-energy dissipated each second in kW. Compare braking zones at similar
-entry speeds.
+of samples above 30% brake input.
+
+**Brake power** estimates the rate of energy loss at the tyres in kW.
+Above 5% brake input, Studio multiplies the net longitudinal tyre force
+opposing motion by the car's speed. Otherwise the chart shows zero.
+Compare braking zones at similar entry speeds. This estimate cannot tell
+you the temperature of the brakes.
 
 In **Engine**, open **Gear shifts** to follow speed, revs and gear.
-The cursor identifies neutral (0) as N and reverse (−1) as R. Passing
-through neutral between gears counts as one change. **On neither pedal** gives the
-percentage of time with both throttle and brake at 2% or less.
-**Fuel used** measures the drop from the start to the end of the lap
-as a percentage of the tank.
+The cursor shows N for neutral (0) and R for reverse (−1). Passing through
+neutral between gears counts as one change. **Fuel used** measures the
+drop in fuel level over the lap as a percentage of the tank.
+
+**On neither pedal** measures the share of time with both throttle and
+brake at 2% or less, at any speed. The `coasting` channel uses a different
+rule. Both pedals must be below 5% and speed must exceed 3 m/s (10.8 km/h).
+For example, at a standstill with both pedals released, only the Engine
+indicator counts that time.
 
 In **Corner exit**, compare when you first apply the throttle, when
 you reach full throttle and whether a wheel spins. If you get on the
@@ -348,10 +366,13 @@ speed and steering. When both have the same sign, the line farther
 from zero shows faster rotation. Check whether adding steering produces
 more rotation at a similar speed.
 
-**Balance in corners** is the median front minus rear slip angle when
-lateral acceleration reaches 0.5 g in either direction. The application
-reports understeer at +0.5° or higher, oversteer at −0.5° or lower,
-and neutral between them. When you select a corner, **Slip balance**
+**Balance in corners** estimates which axle slips more. At each sample,
+Studio averages the magnitude of the slip-angle tangent across the two
+wheels of each axle, then subtracts the rear average from the front.
+This approximates the angle difference for small slip angles. The lap
+value is the median while lateral acceleration is at least 0.5 g in
+either direction. Studio labels +0.5° and above as understeer, −0.5°
+and below as oversteer, and the range in between as neutral. When you select a corner, **Slip balance**
 uses the samples within the band. Compare that value with the time
 each axle spent sliding. A median near zero can hide a change in
 balance between entry and exit.
@@ -413,7 +434,7 @@ signals you want to compare in **Channels**.
 
 | Tab | What you can compare |
 | --- | --- |
-| Pedals | Throttle and brake position, how quickly each pedal moves, pedal overlap, coasting and braking while steering. |
+| Pedals | Throttle and brake position, how quickly you move each pedal, overlap (both above 5%), coasting (both below 5% at speeds above 3 m/s) and braking while steering. **On neither pedal** in **Engine** uses a different threshold (section 5.2). |
 | Contact | Longitudinal slip, slip angle and power loss at each tyre, with tyre air temperatures shown as bars. |
 | Loads | Longitudinal and lateral load transfer, load distribution and front and rear suspension compression. |
 | Steering | Steering angles of both front wheels, steering torque, movement and corrections. |
@@ -480,7 +501,7 @@ it. If you close the panel, reopen it with **View → Channels** while in
 | **Context** | car, track, weather, lap and split times |
 
 Search by name, group, CSV identifier or unit. Search accepts several
-words and ignores accents. English names work in both languages.
+words and ignores accents. English names work in all eight languages.
 For example, `wheel_FL` finds the front left wheel signals. *Available*
 shows numeric channels in the reference lap. **Selected** shows the
 active chart's channels. You can combine both filters without changing
@@ -589,8 +610,10 @@ laps, only the first two are compared. Check their names in the legend.
 Each histogram shows how often the damper shaft at that wheel moved
 at different speeds. Rebound is on the left and compression on the
 right. Each bar shows the percentage of moving samples in that speed
-range. Zero speeds are excluded and reported separately when they make
-up a noticeable share. All four wheels and both laps share a scale.
+range. Samples with no shaft movement (0 mm/s) are excluded even when
+the car is moving. If they account for at least 0.05% of either lap,
+their share is shown separately for that wheel. All four wheels and
+both laps share a scale.
 
 **Low-speed boundary** sets the two dashed lines. It starts at 25 mm/s
 and accepts values from 5 to 100 mm/s. The middle region often reflects
@@ -1189,8 +1212,21 @@ receiving data from LFS.
 
 ## 12. The Observer tab
 
-Use **Observer** to follow practice, qualifying or a race in a browser.
-The normal LAN link stays read-only. Internet invitations start read-only.
+Use **Observer** to follow practice, qualifying or a race from a browser.
+Each browser has its own driver cards and map. Everyone watching the
+stream sees the same LFS camera.
+
+| Task | Where to start | What you need |
+| --- | --- | --- |
+| Follow a live session or multiplayer replay | [Spectator](#spectator) | InSim. No capture, video or code is required for public timing on this PC. |
+| See the local driver’s telemetry | [Race engineer](#race-engineer) | Start capture on the driver’s PC. The driver must be at the wheel in a live session. Overlay-only mode works. |
+| Watch from a phone on the same network | [Sharing the page](#sharing-the-page) · [Sharing live video](#sharing-live-video) | Open the LAN address on the phone. For video, enter the code shown in Studio in the phone’s player. It lasts five minutes. |
+| Invite a guest outside your network | [Sharing over the Internet](#sharing-over-the-internet) | The guest requests access in their browser. The host enters the guest’s code in Studio within two minutes. Authorize each browser separately. |
+| Choose the shot everyone sees | [Sharing camera control](#sharing-camera-control) | Spectator camera control requires permission. Choosing a driver on the map only changes your map. |
+| Prepare a stop | [Next stop (F12)](#next-stop-f12) | The driver grants permission separately. Review the order before sending it. The driver decides when to pit. |
+
+The normal LAN link is read-only. Internet guests start with read-only
+access. Video is optional in either mode.
 
 ### 12.1. Opening the page
 
@@ -1298,11 +1334,13 @@ same PC as Studio and LFS. Video is optional.
    to keep the current F12 fuel instruction. Enter `0` to skip refuelling.
    If you already have enough, the preview shows **No refuelling** and
    confirming sends zero.
-4. A positive target requires measured fuel use. Observer uses the latest
-   reading, rounds the required addition up to the next whole unit LFS
-   accepts and limits it to the space left in the tank. Check the estimated
-   range in the draft and review. Rounding can give you slightly more than
-   requested. A full tank may still fall short.
+4. A positive target requires measured fuel use. Observer converts the
+   target to a fuel level, capped at 100% of the tank. It subtracts the
+   current level and rounds the amount to add up to the next whole
+   percentage point. For example, 5.5 extra laps at 3% per lap require
+   16.5% of a tank, so the order is 17%. Check the estimated range before
+   confirming. Rounding can give you slightly more than requested, but
+   the forecast only counts the fuel that fits in the tank.
    In a fixed-lap race, the finish margin compares that range with the
    distance to the flag, including the rest of the current lap. Both
    figures are in laps. Red means a shortfall, yellow means less than
@@ -1332,8 +1370,10 @@ same PC as Studio and LFS. Video is optional.
    **Last stop** for work performed. Review and confirm each new order.
    Reconnecting never resends an old order.
 
-**Clear draft** changes only this browser. **Cancel setup changes**
-also cancels pending setup edits made by the driver. This resets
+**Clear draft** discards unsent edits in this browser. To withdraw
+pending setup changes in LFS, choose **Cancel setup changes** and
+then **Confirm cancellation**. This also cancels changes made by the
+driver. It resets
 symmetry and leaves the fuel and tyre wear instructions in place.
 Check the repair choice in F12. Removing access leaves previously
 sent instructions in the game.
@@ -1788,7 +1828,8 @@ screen. Press again to exit. This button appears when the browser
 supports full screen for a page. The player's button expands just the video.
 
 In **Overview**, each A, B, C or D selector sits above that driver's
-speed, last lap and three-lap average. Open **Driver tracking** in the
+speed and last lap. The three-lap average appears if space allows.
+Open **Driver tracking** in the
 top navigation for details. When **Classification** is narrow, use the columns button
 to reveal all timing columns. Scroll sideways with the names in place
 and press the button again for the compact view.
@@ -1878,8 +1919,8 @@ and **Actions**, then return to **Overview** for the standings.
 Scroll through **Actions** below the map or the [Broadcast](#broadcast-on-the-lfs-pc)
 video. Each line shows one
 confirmed public event received by Observer. The newest appears at
-the top. Studio keeps up to 40 entries in memory. The browser requests
-updates only when the map is visible and the log has changed.
+the top. Studio keeps up to 40 entries in memory. The browser fetches changes when the map is visible or the
+broadcast needs the event log.
 Enable **Highlights only** to hide splits and ordinary lap times while
 keeping personal bests, session records and alerts visible.
 
@@ -2097,8 +2138,8 @@ or after a break in the sequence sets the starting point. The same
 driver must then complete three consecutive timed laps without a pit
 visit. A dash (—) appears until the average is reliable.
 
-In a race you can also see the intervals to the drivers one place
-ahead and behind. Once both cars have crossed two timing points, the
+In a race each card shows the gaps to the drivers immediately ahead
+of and behind the driver on that card. Once both cars have crossed two timing points, the
 graph shows up to eight gaps to the car ahead at shared splits or
 finish crossings. A falling line means the selected driver is catching
 up. The graph starts again after a change of rival, a pit visit or a
@@ -2162,7 +2203,7 @@ the necessary data.
 | **Time gained / lost** | Green indicates a local gain, red a loss and grey similar pace. Choose another lap to compare with the reference. Both need track position data. |
 | **Speed** | Dark blue means lower speed and lighter tones higher speed. Read the scale in km/h. |
 | **Throttle / brake** | Green on the throttle, red on the brake and grey when coasting. Intensity shows how much pedal you use. When both are pressed, the stronger input is shown for that stretch. |
-| **Tyre state** | Shows the worst state detected across all four wheels in each stretch. Uses the four **Grip** colour bands in section 10.5. |
+| **Tyre state** | Each stretch takes the worst tyre state across the four wheels. Green means grip in reserve, yellow near the limit, orange beyond it and red well beyond it. The [live grip display](#105-reading-grip-at-each-wheel) uses the displayed percentage to choose its colour, so the same stretch can look different. |
 
 In data modes, the highlighted lap is in colour with the others in thin
 grey lines. The change in time gap is smoothed over about 40 m and shown
@@ -2410,7 +2451,7 @@ addresses.
 
 | What you see | Why | What to do |
 | --- | --- | --- |
-| The light stays amber | InSim is not on in LFS, or the port is another one | In LFS press <kbd>T</kbd> and type what the text next to the light says (`/insim 29999`). Check **InSim port** in **Capture settings…**. |
+| The light stays amber | Studio is waiting for InSim or reconnecting | Read the message beside the light. Check **InSim port** in **Capture settings…**. If InSim is off, press <kbd>T</kbd> in LFS and enter the command shown in Studio (`/insim 29999` by default). |
 | The light stays grey with LFS open | Studio has not detected LFS | In LFS press <kbd>T</kbd> and enter the command shown in **Tools → Configure LFS…**. |
 | The light is red but nothing is recorded | The car has not moved yet, you see it from an outside view, or LFS is not sending OutSim and OutGauge | Drive off from the driver's view. If it still records nothing, read the **Capture log** and check the entries in `cfg.txt` with LFS closed (section 2.1). |
 | The capture ends at once with an error about a port | Another capture, or another program, is using the port | Close the other program, or change the port in **Capture settings…** and in LFS. |
@@ -2435,6 +2476,10 @@ addresses.
 | Observer opens but the data stops updating | The page is available but has no fresh timing data | Check the InSim connection. If a capture is running, check incoming samples too. On another screen, check the displayed address and port as well. |
 | Sector differences are missing | One sector time is missing or the laps do not match | Check the [session reference](#124-comparing-sectors-live). In a race, wait for both cars to pass the same split on the same lap. |
 | The pace average and tyre temperature changes disappeared | A pit visit, driver change or data gap interrupted the sequence | Check the [driver panel](#123-observed-driver-panel). Allow two consecutive finish line readings for the temperature change and three consecutive timed laps for the average. |
+| Timing works but there is no video | Video has its own connection | On the LAN, enter Studio’s [video code](#sharing-live-video) in the player. For an [Internet invitation](#sharing-over-the-internet) with video, select **Watch live**. Keep the LFS window open and visible. |
+| The code is rejected | The code expired or belongs to the other connection method | A local video code goes in the player. For Internet access the host enters the guest’s code in Studio. Request a new code if the countdown has ended. |
+| The map follows a different car from the video | The map target and LFS camera are independent | Use **Follow on map** for your own map. Changing **LFS camera** affects everyone watching the stream. |
+| **Next stop** is missing | Pit control is unavailable or has not been granted | Check the [driver and pit permissions](#next-stop-f12) in Studio. During a handover, wait for the local driver to return to the same car on track. |
 
 [Back to contents](#contents)
 
@@ -2443,15 +2488,17 @@ addresses.
 - A delta measures time gained or lost relative to a specific lap. Tyre
   condition, fuel, traffic and driving line can all change the result.
   Check more than one clean lap before drawing a conclusion.
-- The theoretical best lap combines sector times. The theoretical line
-  is a geometric estimate on the map. Neither is a recorded lap.
+- The theoretical best lap adds the fastest eligible sectors. Those
+  sectors can come from different laps, so use the total to locate
+  potential gains. Check whether you can link the exits and entries.
 - Automated connection and VR tests simulate LFS and SteamVR. Results
   on your computer also depend on the headset, driver and display mode.
   See [VR mirror](#11-vr-mirror).
-- Reading the car data file exported by LFS has not been checked against
-  a file made by a real LFS.
-- The theoretical line estimates a path from the width and curvature
-  of the road. It cannot account for tyres, car characteristics or traffic.
+- The car data reader has yet to be verified with a file exported directly
+  from LFS.
+- The dashed theoretical line uses the road width and curvature.
+  Compare it with the solid recorded lines. The best line for a given
+  car also depends on tyres, traffic and the next corner.
 - The track pictures come from LFS's own map and are included pending
   the permission of its developers.
 

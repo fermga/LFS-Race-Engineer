@@ -33,8 +33,9 @@ What is not re-exported is imported from its module:
 * :mod:`.stint`, :mod:`.comparison`, :mod:`.sectors`: several laps as a
   run, two laps aligned on the track, sector times and the theoretical
   best.
-* :mod:`.channels`: label, unit, group and help text of every column, in
-  English and Spanish.
+* :mod:`.channels`: column identifiers and units, with labels, groups
+  and help in English, Spanish, French, German, Italian, Portuguese,
+  Russian and Simplified Chinese.
 * :mod:`.catalog`: listing the captures of a folder without reading them.
 * :mod:`.observables`, :mod:`.car_calibration`, :mod:`.car_info_bin`,
   :mod:`.calibrate`: car data (:class:`CarSpec`), from the built-in table,

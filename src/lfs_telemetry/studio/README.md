@@ -3,8 +3,11 @@
 Studio is the PySide6 and pyqtgraph window of LFS Race Engineer. This
 page is for someone about to change it: what the pieces are, how data
 moves between them, and the rules the code follows. What the user sees
-is described in the [English](../data/docs/MANUAL.en.md) and
-[Spanish](../data/docs/MANUAL.es.md) user manuals.
+is described in the [English](../data/docs/MANUAL.en.md),
+[Spanish](../data/docs/MANUAL.es.md), [French](../data/docs/MANUAL.fr.md),
+[German](../data/docs/MANUAL.de.md), [Italian](../data/docs/MANUAL.it.md),
+[Portuguese](../data/docs/MANUAL.pt.md), [Russian](../data/docs/MANUAL.ru.md)
+and [Simplified Chinese](../data/docs/MANUAL.zh.md) user manuals.
 
 Studio only shows and arranges. Reading LFS, the file format, laps,
 comparison and every derived channel live in
@@ -918,21 +921,26 @@ must not allocate Qt objects on them.
 
 ## 8. Texts and languages
 
-The F1 channel guide combines the bilingual introduction in
+The F1 channel guide combines the localized introduction in
 `widgets/help_dialog.py` with the channel registry. Shift+F1 opens
 the bundled Markdown manual. Qt does not create heading targets while
 reading Markdown, so `widgets/manual_dialog.py` attaches the anchors
-used by the contents and cross-references. Keep the two manuals in sync
+used by the contents and cross-references. Keep all eight manuals in sync
 and run `python -m pytest tests/test_docs.py tests/studio/test_help_menu.py`
 after editing their headings.
 
-Every text the user sees goes through `i18n.tr`. The source text is
-English and `i18n.py` holds the Spanish dictionary; a text without an
-entry is shown in English. The language is read once at start-up
-(`i18n.current_language`), so changing it takes effect at the next
-start. Channel names, units and help texts are not in that dictionary:
-they come from the channel registry
-(`lfs_telemetry.telemetry.channels`), which has its own Spanish tables.
+Use `i18n.tr` for Studio interface text. English is the source and
+fallback. `i18n.py` contains the Spanish dictionary and loads one of
+`i18n_fr.py`, `i18n_de.py`, `i18n_it.py`, `i18n_pt.py`, `i18n_ru.py`
+or `i18n_zh.py` on demand. The channel registry in
+`lfs_telemetry.telemetry.channels` supplies localized labels and help
+from a separate set of catalogues.
+
+`lfs_telemetry.languages` defines the language codes and native menu
+labels. Studio reads the saved choice at startup and uses the system
+language on first launch. Changing the language takes effect at the
+next start. See the [localization guide](../../../LOCALIZATION.md)
+for the catalogue files, Qt translations and language checks.
 
 Numbers shown to the user are formatted by `widgets/_format.py` (lap
 times, gaps, deltas, fuel, gear). Use it instead of formatting by hand,
@@ -970,6 +978,6 @@ text on screen with `i18n.tr(...)`, never with a literal.
 - **A chart type in Telemetry channels** needs an entry in
   `workbooks.COMPONENT_TYPES`, a renderer in `widgets/workbook_tab.py`
   and a choice in the editor.
-- **A channel**: register it in `lfs_telemetry.telemetry.channels` with
-  its English and Spanish texts. The channels dock, the help and the
-  charts pick it up from there.
+- **A channel** needs an entry in `lfs_telemetry.telemetry.channels` and
+  [labels and help in all eight languages](../telemetry/README.md#9-channels).
+  The channels dock, the help and the charts pick it up from there.

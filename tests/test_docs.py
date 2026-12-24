@@ -1,9 +1,9 @@
 """The documentation says what the program does (CON-02, CON-03, CON-04).
 
-Seven documents are read here and checked against the code:
+The following documents are checked against the code:
 
 * ``README.md``, ``README.es.md`` and ``CONTRIBUTING.md``;
-* the user manual in English and Spanish (shown by *Help → User manual…*);
+* the user manual in every supported language (shown by *Help → User manual…*);
 * the READMEs of the ``studio`` and ``telemetry`` packages.
 
 What is checked:
@@ -14,7 +14,7 @@ What is checked:
 * the option tables of the README are the ones the parser prints, every
   command line in it is accepted by the parser, and its table of scripts
   lists the files that exist;
-* both manuals have the same sections, name every menu entry, tab, panel
+* all manuals have the same sections, name every menu entry, tab, panel
   and shortcut of the window (which is built here, off-screen, once in
   each language), and name no key or interface text the window does not
   have;
@@ -56,6 +56,7 @@ from pathlib import Path
 import pytest
 
 from lfs_telemetry import app_paths, cli, lfs_config, logging_setup, user_dirs
+from lfs_telemetry.languages import AVAILABLE_LANGS, LANGUAGE_NAMES
 
 REPO = Path(__file__).resolve().parents[1]
 SRC = REPO / "src" / "lfs_telemetry"
@@ -64,16 +65,17 @@ README = REPO / "README.md"
 README_ES = REPO / "README.es.md"
 READMES = (README, README_ES)
 CONTRIBUTING = REPO / "CONTRIBUTING.md"
-MANUAL_EN = SRC / "data" / "docs" / "MANUAL.en.md"
-MANUAL_ES = SRC / "data" / "docs" / "MANUAL.es.md"
+MANUALS = {code: SRC / "data" / "docs" / f"MANUAL.{code}.md" for code in AVAILABLE_LANGS}
+MANUAL_EN = MANUALS["en"]
+MANUAL_ES = MANUALS["es"]
 STUDIO_README = SRC / "studio" / "README.md"
 TELEMETRY_README = SRC / "telemetry" / "README.md"
 
 #: Every document checked here.
-DOCUMENTS = (*READMES, CONTRIBUTING, MANUAL_EN, MANUAL_ES, STUDIO_README, TELEMETRY_README)
+DOCUMENTS = (*READMES, CONTRIBUTING, *MANUALS.values(), STUDIO_README, TELEMETRY_README)
+LINKED_DOCUMENTS = (*DOCUMENTS, REPO / "LOCALIZATION.md", REPO / "CREDITS.md")
 #: The ones for people who use the program: they name the same folders and files.
-USER_DOCUMENTS = (*READMES, MANUAL_EN, MANUAL_ES)
-MANUALS = {"en": MANUAL_EN, "es": MANUAL_ES}
+USER_DOCUMENTS = (*READMES, *MANUALS.values())
 #: Documents whose ``python`` blocks are run.
 EXAMPLE_DOCUMENTS = (README, TELEMETRY_README)
 
@@ -127,6 +129,21 @@ class Block:
 @cache
 def _text(path: Path) -> str:
     return path.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("path", [REPO / "CREDITS.md", *USER_DOCUMENTS], ids=lambda p: p.name)
+def test_author_and_testing_credits(path: Path):
+    from lfs_telemetry import __author__
+
+    text = " ".join(_text(path).split())
+    for name in (__author__, "wuu", "naiqun"):
+        assert name in text
+    for link in (
+        "[CESAV](https://www.cesav.es/)",
+        "[BRM](https://www.cesav.es/index.php?pid=6&team=46)",
+        "[JaumeAC](https://www.cesav.es/index.php?pid=37&piloto=2859)",
+    ):
+        assert link in text
 
 
 def _fence(line: str) -> str | None:
@@ -230,7 +247,7 @@ def _links(path: Path) -> Iterator[str]:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("path", DOCUMENTS, ids=_doc_id)
+@pytest.mark.parametrize("path", LINKED_DOCUMENTS, ids=_doc_id)
 def test_relative_links_point_at_files_that_exist(path: Path):
     broken = []
     for target in _links(path):
@@ -242,7 +259,23 @@ def test_relative_links_point_at_files_that_exist(path: Path):
     assert not broken, f"{_doc_id(path)} links to files that do not exist: {broken}"
 
 
-@pytest.mark.parametrize("path", DOCUMENTS, ids=_doc_id)
+@pytest.mark.parametrize("path", LINKED_DOCUMENTS, ids=_doc_id)
+def test_links_to_sections_in_other_guides(path: Path):
+    """Keep links from quick starts to translated manual sections usable."""
+    broken = []
+    for target in _links(path):
+        file_part, _, fragment = target.partition("#")
+        if not fragment or not file_part.endswith(".md") or ":" in file_part:
+            continue
+        destination = (path.parent / file_part).resolve()
+        if destination not in LINKED_DOCUMENTS:
+            continue
+        if fragment not in {_anchor(title) for _, title in headings(destination)}:
+            broken.append(target)
+    assert not broken, f"{_doc_id(path)} links to missing sections: {broken}"
+
+
+@pytest.mark.parametrize("path", LINKED_DOCUMENTS, ids=_doc_id)
 def test_links_inside_a_document_point_at_one_of_its_headings(path: Path):
     anchors = {_anchor(title) for _level, title in headings(path)}
     broken = [t for t in _links(path) if t.startswith("#") and t[1:] not in anchors]
@@ -460,12 +493,26 @@ def test_the_connection_guide_separates_cfg_entries_from_the_insim_command(path:
     section = {
         README: "Set up LFS",
         README_ES: "Configurar LFS",
-        MANUAL_EN: "2. Connecting to LFS",
-        MANUAL_ES: "2. Conexión con LFS",
-    }[path]
+    }.get(path)
+    if section is None:
+        section = next(
+            title for level, title in headings(path) if level == 2 and title.startswith("2.")
+        )
     guide = " ".join(_section(path, section).split())
-    spanish = path in (MANUAL_ES, README_ES)
-    menu = "Herramientas → Configurar LFS…" if spanish else "Tools → Configure LFS…"
+    language = next(
+        (lang for lang, manual in MANUALS.items() if manual == path),
+        "es" if path == README_ES else "en",
+    )
+    menu = {
+        "en": "Tools → Configure LFS…",
+        "es": "Herramientas → Configurar LFS…",
+        "de": "Werkzeuge → LFS konfigurieren…",
+        "fr": "Outils → Configurer LFS…",
+        "pt": "Ferramentas → Configurar LFS…",
+        "it": "Strumenti → Configura LFS…",
+        "ru": "Инструменты → Настроить LFS…",
+        "zh": "工具 → 配置 LFS…",
+    }[language]
     assert menu in guide
     assert "`cfg.txt`" in guide
     assert f"OutSim Opts {lfs_config.REQUIRED_SETTINGS['OutSim Opts']}" in guide
@@ -590,7 +637,7 @@ def test_the_files_of_the_data_folder_have_the_names_the_documents_give():
 def test_the_bundled_data_the_readme_names_is_in_the_package():
     assert (app_paths.config_dir() / "cars.example.json").is_file()
     assert "lfs_telemetry/data/config/cars.example.json" in _text(README)
-    for language in ("en", "es"):
+    for language in AVAILABLE_LANGS:
         assert (app_paths.docs_dir() / f"MANUAL.{language}.md").is_file()
         assert f"src/lfs_telemetry/data/docs/MANUAL.{language}.md" in _text(README)
     named = set(re.findall(r"assets/(synthetic_\w+\.csv)", _text(README)))
@@ -634,32 +681,57 @@ def test_the_car_data_of_the_readme_is_what_the_program_reads(tmp_path: Path):
 #: Keys a manual may name that are not shortcuts of the window: keys of
 #: LFS itself, and the modifiers of a multiple selection.
 OTHER_KEYS = {"T", "O", "Esc", "Ctrl", "Shift"}
-#: How the Spanish manual writes the names of keys.
-KEY_NAMES_ES = {"Mayús": "Shift"}
+#: Translate the key names in the manuals to Qt's portable shortcuts.
+KEY_NAMES = {
+    "Mayús": "Shift",
+    "Espacio": "Space",
+    "Espaço": "Space",
+    "Maiusc": "Shift",
+    "Spazio": "Space",
+    "Пробел": "Space",
+    "空格": "Space",
+    "Maj": "Shift",
+    "Échap": "Esc",
+    "Espace": "Space",
+    "Strg": "Ctrl",
+    "Umschalt": "Shift",
+    "Leertaste": "Space",
+}
 
 
-def test_both_manuals_have_the_same_sections():
-    english, spanish = headings(MANUAL_EN), headings(MANUAL_ES)
-    assert [level for level, _ in english] == [level for level, _ in spanish]
+@pytest.mark.parametrize("language", [code for code in MANUALS if code != "en"])
+def test_translated_manual_has_the_same_sections(language):
+    manual = MANUALS[language]
+    english, translated = headings(MANUAL_EN), headings(manual)
+    assert [level for level, _ in english] == [level for level, _ in translated]
 
     def numbers(found: list[tuple[int, str]]) -> list[str]:
         return [m.group(0) if (m := re.match(r"[\d.]+", title)) else "" for _level, title in found]
 
-    assert numbers(english) == numbers(spanish)
+    assert numbers(english) == numbers(translated)
+
+    def destinations(path: Path) -> list[int]:
+        # Compare heading indices so the linked text and anchors can be localised.
+        index = {"#" + _anchor(title): i for i, (_, title) in enumerate(headings(path))}
+        return sorted(index[link] for link in _links(path) if link.startswith("#"))
+
+    assert destinations(MANUAL_EN) == destinations(manual)
     # The same tables and lists too: a section translated without one is not the same section.
     for pattern in (r"^\|", r"^\s*[-*] ", r"^\s*\d+\. "):
-        count = [len(re.findall(pattern, _text(p), flags=re.MULTILINE)) for p in MANUALS.values()]
+        count = [
+            len(re.findall(pattern, _text(p), flags=re.MULTILINE)) for p in (MANUAL_EN, manual)
+        ]
         assert count[0] == count[1], f"lines matching {pattern!r}: {count}"
-    assert len(fenced_blocks(MANUAL_EN)) == len(fenced_blocks(MANUAL_ES))
+    assert len(fenced_blocks(MANUAL_EN)) == len(fenced_blocks(manual))
 
 
 def _tidy(text: str) -> str:
     """An interface text as a manual writes it: no mnemonic, colon or dots."""
-    text = text.replace("&", "")
+    text = re.sub(r"\(&[A-Za-z]\)", "", text).replace("&", "")
     text = re.sub(r"^(\{[^}]*\}\s*)+", "", text)  # "{lap} (partial)" is written "(partial)"
     if "{" in text:  # "Laps recorded: {n}" is written "Laps recorded"
         text = text.split("{", 1)[0]
-    return " ".join(text.split()).strip(" :….")
+    return " ".join(text.split()).strip(" :：….")
 
 
 def bold_texts(path: Path) -> set[str]:
@@ -677,7 +749,7 @@ def keys_named(path: Path) -> set[str]:
     found = set()
     for match in re.finditer(rf"{key}(?:\+{key})*", prose(path)):
         names = re.findall(key, match.group(0))
-        found.add("+".join(KEY_NAMES_ES.get(name, name) for name in names))
+        found.add("+".join(KEY_NAMES.get(name, name) for name in names))
     return found
 
 
@@ -707,13 +779,12 @@ def _group_names(language: str) -> dict[str, str]:
 def shown(text: str, language: str) -> str:
     """A text of the sources as the interface shows it in ``language``.
 
-    The Spanish dictionary of the Studio decides; the name of a channel
-    group that is not in it comes from the channel registry, which has
-    its own Spanish tables. Anything else is shown as it is written.
+    Studio looks up the text in the selected catalogue, then in the
+    channel registry for group names. Other literals stay unchanged.
     """
     from lfs_telemetry.studio import i18n
 
-    translations = i18n._DICTS.get(language, {})
+    translations = i18n.catalogue(language)
     if text in translations:
         return translations[text]
     return _group_names(language).get(text, text)
@@ -919,14 +990,59 @@ def test_the_numbers_the_manuals_give_are_the_ones_of_the_program():
     from lfs_telemetry.studio.workbooks import MAX_CHANNELS_PER_COMPONENT, builtin_template_names
     from lfs_telemetry.telemetry.damper_histogram import DEFAULT_LOW_SPEED_MPS
 
-    words = {2: ("two", "dos"), 8: ("eight", "ocho")}
-    for index, manual in enumerate(MANUALS.values()):
+    words = {
+        2: {
+            "en": "two",
+            "es": "dos",
+            "fr": "deux",
+            "de": "zwei",
+            "pt": "dois",
+            "it": "due",
+            "ru": "два",
+            "zh": "两",
+        },
+        8: {
+            "en": "eight",
+            "es": "ocho",
+            "fr": "huit",
+            "de": "acht",
+            "pt": "oito",
+            "it": "otto",
+            "ru": "восемь",
+            "zh": "八",
+        },
+    }
+    for language, manual in MANUALS.items():
         text = " ".join(_text(manual).split())
-        assert words[len(builtin_template_names())][index] in text
-        assert words[MAX_CHANNELS_PER_COMPONENT][index] in text
+        assert words[len(builtin_template_names())][language] in text
+        assert words[MAX_CHANNELS_PER_COMPONENT][language] in text
         assert f"{DEFAULT_LOW_SPEED_MPS * 1000:.0f} mm/s" in text
         for port in _default_ports():
             assert str(port) in text
+
+
+@pytest.mark.parametrize("path", READMES, ids=_doc_id)
+def test_quick_starts_link_each_manual_and_use_the_local_language_for_examples(path: Path):
+    targets = set(_links(path))
+    for language, manual in MANUALS.items():
+        dest = manual.relative_to(REPO).as_posix()
+        assert f"[{LANGUAGE_NAMES[language]}]({dest})" in _text(path)
+    local = MANUAL_ES if path == README_ES else MANUAL_EN
+    links = {target.split("#", 1)[0] for target in targets if "MANUAL." in target and "#" in target}
+    assert links == {local.relative_to(REPO).as_posix()}
+
+
+@pytest.mark.parametrize("language", MANUALS)
+def test_manual_distinguishes_pedal_time_from_the_coasting_channel(language):
+    from lfs_telemetry.telemetry.lap_kpis import PEDAL_ON
+
+    manual = MANUALS[language]
+    title = next(title for _, title in headings(manual) if title.startswith("5.2."))
+    section = " ".join(_section(manual, title).split())
+    assert "`coasting`" in section
+    assert re.search(rf"(?<!\d){PEDAL_ON * 100:g}\s*%", section)
+    assert re.search(r"(?<!\d)5\s*%", section)
+    assert re.search(r"(?<!\d)3\s*(?:m/s|м/с)", section)
 
 
 def test_the_manuals_are_the_ones_the_application_opens():

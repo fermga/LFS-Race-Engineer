@@ -67,6 +67,15 @@ ShowLanguageDialog=yes
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
+Name: "french"; MessagesFile: "compiler:Languages\French.isl"
+Name: "german"; MessagesFile: "compiler:Languages\German.isl"
+Name: "italian"; MessagesFile: "compiler:Languages\Italian.isl"
+Name: "portuguese"; MessagesFile: "compiler:Languages\Portuguese.isl"
+Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
+Name: "chinesesimplified"; MessagesFile: "ChineseSimplified.isl"
+
+[LangOptions]
+portuguese.LanguageName=Português
 
 [CustomMessages]
 english.ChooseAppFolder=This folder contains other files. Select an empty folder or the existing LFS Race Engineer installation.
@@ -81,6 +90,42 @@ english.Associations=File associations
 spanish.Associations=Asociaciones de archivos
 english.LaunchApp=Open LFS Race Engineer
 spanish.LaunchApp=Abrir LFS Race Engineer
+french.ChooseAppFolder=Ce dossier contient d’autres fichiers. Choisissez un dossier vide ou le dossier d’installation de LFS Race Engineer.
+french.CannotProtectCars=La désinstallation a été interrompue car la sauvegarde de %1 a échoué. Fermez les programmes qui utilisent ce fichier et réessayez.
+french.CarsSavedAs=Les paramètres de vos voitures sont conservés dans %1. Vérifiez la destination avant de restaurer manuellement ce fichier dans %2.
+french.CsvOpenWith=Proposer LFS Race Engineer pour ouvrir les fichiers .csv
+french.Associations=Associations de fichiers
+french.LaunchApp=Ouvrir LFS Race Engineer
+german.ChooseAppFolder=Dieser Ordner enthält andere Dateien. Wähle einen leeren Ordner oder die vorhandene Installation von LFS Race Engineer.
+german.CannotProtectCars=Die Deinstallation wurde angehalten, weil %1 nicht gesichert werden konnte. Schließe alle Programme, die diese Datei verwenden, und versuche es erneut.
+german.CarsSavedAs=Deine Fahrzeugeinstellungen sind in %1 gesichert. Prüfe das Ziel und stelle die Datei anschließend manuell unter %2 wieder her.
+german.CsvOpenWith=LFS Race Engineer zum Öffnen von .csv-Dateien anbieten
+german.Associations=Dateizuordnungen
+german.LaunchApp=LFS Race Engineer öffnen
+italian.ChooseAppFolder=Questa cartella contiene altri file. Scegli una cartella vuota o quella in cui è già installato LFS Race Engineer.
+italian.CannotProtectCars=Disinstallazione interrotta. Non è stato possibile proteggere %1. Chiudi i programmi che usano il file e riprova.
+italian.CarsSavedAs=Le impostazioni delle auto sono al sicuro in %1. Controlla la destinazione prima di ripristinare il file manualmente in %2.
+italian.CsvOpenWith=Proponi LFS Race Engineer per aprire i file .csv
+italian.Associations=Associazioni dei file
+italian.LaunchApp=Apri LFS Race Engineer
+portuguese.ChooseAppFolder=Esta pasta contém outros ficheiros. Escolha uma pasta vazia ou a instalação existente do LFS Race Engineer.
+portuguese.CannotProtectCars=A desinstalação foi interrompida porque não foi possível proteger %1. Feche os programas que utilizam o ficheiro e tente novamente.
+portuguese.CarsSavedAs=As definições dos carros estão guardadas em %1. Confirme o destino antes de repor manualmente o ficheiro em %2.
+portuguese.CsvOpenWith=Propor o LFS Race Engineer para abrir ficheiros .csv
+portuguese.Associations=Associações de ficheiros
+portuguese.LaunchApp=Abrir LFS Race Engineer
+russian.ChooseAppFolder=В этой папке есть другие файлы. Выберите пустую папку или папку с установленным LFS Race Engineer.
+russian.CannotProtectCars=Удаление остановлено. Не удалось сохранить %1. Закройте программы, использующие файл, и повторите попытку.
+russian.CarsSavedAs=Настройки машин сохранены в %1. Проверьте путь назначения и вручную восстановите файл в %2.
+russian.CsvOpenWith=Предлагать LFS Race Engineer для открытия файлов .csv
+russian.Associations=Связи с типами файлов
+russian.LaunchApp=Открыть LFS Race Engineer
+chinesesimplified.ChooseAppFolder=此文件夹包含其他文件。请选择空文件夹或现有的 LFS Race Engineer 安装目录。
+chinesesimplified.CannotProtectCars=无法保护 %1，卸载已停止。请关闭正在使用该文件的程序后重试。
+chinesesimplified.CarsSavedAs=车辆设置已保存至 %1。请核对目标路径后，将文件手动恢复到 %2。
+chinesesimplified.CsvOpenWith=在 .csv 文件的打开方式中添加 LFS Race Engineer
+chinesesimplified.Associations=文件关联
+chinesesimplified.LaunchApp=打开 LFS Race Engineer
 
 ; === SETUP TASKS ===
 [Tasks]

@@ -19,9 +19,11 @@ from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QFormLayout,
+    QFrame,
     QGroupBox,
     QLabel,
     QLineEdit,
+    QScrollArea,
     QSpinBox,
     QVBoxLayout,
     QWidget,
@@ -213,13 +215,10 @@ class CaptureSettingsDialog(QDialog):
 
         info = QLabel(
             tr(
-                "A capture records the telemetry LFS sends. You can press "
-                "Capture at any time (menu, pre-race countdown, pit, or "
-                "already on track): the capture waits for LFS InSim to come "
-                "up and only begins recording when the car actually starts "
-                "moving. Every lap is saved as soon as you complete it; the "
-                "out-lap and the lap you stop in are saved too. What you "
-                "change here is used by the next capture.",
+                "These settings apply to the next capture. You can start capture before leaving "
+                "the pits. Recording begins above 3 m/s (10.8 km/h). Studio saves each lap "
+                "separately, including partial laps at the start and end. Overlay-only mode "
+                "saves no CSV files.",
             ),
             self,
         )
@@ -300,6 +299,7 @@ class CaptureSettingsDialog(QDialog):
         self._forward_outgauge.setPlaceholderText(tr("e.g. 4444"))
         self._share_notice = QLabel("", self)
         self._share_notice.setWordWrap(True)
+        self._share_notice.setTextFormat(Qt.TextFormat.PlainText)
         share = QGroupBox(tr("Share with other programs"), self)
         share_form = QFormLayout(share)
         share_form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
@@ -308,7 +308,6 @@ class CaptureSettingsDialog(QDialog):
         share_form.addRow("", self._share_simhub)
         share_form.addRow(tr("Also send OutSim to:"), self._forward_outsim)
         share_form.addRow(tr("Also send OutGauge to:"), self._forward_outgauge)
-        share_form.addRow(self._share_notice)
         self._share_crew_chief.toggled.connect(self._make_room)
         self._share_simhub.toggled.connect(self._make_room)
 
@@ -319,12 +318,25 @@ class CaptureSettingsDialog(QDialog):
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
 
+        # Keep port changes and errors in sight even when the translated
+        # instructions need more room than a small screen can offer.
+        body = QWidget()
+        fields = QVBoxLayout(body)
+        fields.setContentsMargins(0, 0, 0, 0)
+        fields.addWidget(info)
+        fields.addWidget(workspace_label)
+        fields.addLayout(form)
+        fields.addWidget(share)
+        fields.addStretch()
+        scroll = QScrollArea()
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(body)
         layout = QVBoxLayout(self)
-        layout.addWidget(info)
-        layout.addWidget(workspace_label)
-        layout.addLayout(form)
-        layout.addWidget(share)
+        layout.addWidget(scroll)
+        layout.addWidget(self._share_notice)
         layout.addWidget(buttons)
+        self.resize(640, min(580, self.screen().availableGeometry().height() - 80))
 
     def _make_room(self) -> None:
         """Move the capture off a port of a program it is to share with.

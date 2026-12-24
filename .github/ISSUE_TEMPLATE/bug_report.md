@@ -4,23 +4,27 @@ about: Something does not work or shows a wrong value
 labels: bug
 ---
 
-**What happened**
+**What happened and what you expected**
 
-**What you expected**
-
-**How to reproduce**
+**Steps to reproduce**
 
 1.
 2.
 
-**Versions**
+**Environment**
 
-- LFS Race Engineer (Help > About):
-- Live for Speed:
-- Windows:
+- LFS Race Engineer version and build from Help → About
+- Live for Speed version, car and track if relevant
+- Operating system and interface language
+- For Observer, include the mode, browser and connection type (local PC, LAN or Internet)
 
-**Log**
+**Optional evidence**
 
-Attach `%LOCALAPPDATA%\LFS Race Engineer\logs\studio.log` if the problem is
-in Studio. If it is about a value in a chart, attaching the capture `.csv`
-helps a lot.
+For a Studio error, paste the relevant lines from
+`%LOCALAPPDATA%\LFS Race Engineer\logs\studio.log` on Windows.
+For a chart issue, include the channel, units and a small sample you
+can share. For a translation issue, include the exact wording and where
+it appears.
+
+Issues are public. Remove personal details, invitation and control links,
+access codes, addresses and cookies before posting text or screenshots.

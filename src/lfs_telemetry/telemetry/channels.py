@@ -8,7 +8,7 @@ The registry is generated once from a small declaration table plus the
 per-wheel naming convention used in :mod:`.replay` and :mod:`.derived`.
 
 It is complete: every column of the capture schema and every column the
-enrichment adds has an entry, in English and in Spanish, and every help
+enrichment adds has an entry, in each language, and every help
 text is keyed by a registered channel (``tests/test_channel_registry.py``
 fails otherwise). Text columns such as ``car`` or ``ctx_track`` are
 registered with ``plottable=False`` and left out of the default
@@ -32,13 +32,15 @@ from .channel_interpretations import (
     _focus_notes_for,
     _interpretation_for,
     _interpretation_for_lang,
-)
-from .i18n_es import (
-    _DESCRIPTION_ES_FALLBACK,
-    _GROUP_ES_FALLBACK,
-    _LABEL_ES_FALLBACK,
+    channel_catalogue,
 )
 from .protocol.packets import WHEEL_ORDER
+
+
+def localized_group(group: str, language: str | None = None) -> str:
+    """Localize the group label while preserving unknown group names."""
+    catalogue = channel_catalogue(language)
+    return catalogue.groups.get(group, group) if catalogue else group
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,11 +81,11 @@ class ChannelInfo:
         translate: Callable[[str], str] | None = None,
         language: str | None = None,
     ) -> ChannelText:
-        """This channel's texts in ``language`` (``"en"`` or ``"es"``).
+        """This channel's texts in the requested language.
 
         ``translate`` is the caller's own translator (the Studio passes
         its ``tr``): it is tried first, so an application can override a
-        text, and the built-in Spanish tables fill in what it leaves
+        text, and the built-in tables fill in what it leaves
         untranslated. This is the one place that decides what a channel
         is called and how it is explained in each language; tooltips and
         the help dialog both render its result.
@@ -91,9 +93,10 @@ class ChannelInfo:
         tr = translate or (lambda s: s)
         lang = (language or "en").lower()
 
+        catalogue = channel_catalogue(lang)
         label = tr(self.label)
-        if lang == "es" and label == self.label:
-            label = _LABEL_ES_FALLBACK.get(self.label, self.label)
+        if catalogue and label == self.label:
+            label = catalogue.labels.get(self.label, self.label)
             # Handle wheel-suffixed labels like "Susp. travel FL" by
             # translating the base label and re-appending the corner code.
             if label == self.label:
@@ -101,26 +104,26 @@ class ChannelInfo:
                 if len(parts_lbl) == 2 and parts_lbl[1] in WHEEL_ORDER:
                     base = tr(parts_lbl[0])
                     if base == parts_lbl[0]:
-                        base = _LABEL_ES_FALLBACK.get(parts_lbl[0], parts_lbl[0])
+                        base = catalogue.labels.get(parts_lbl[0], parts_lbl[0])
                     label = f"{base} {parts_lbl[1]}"
         group = tr(self.group)
-        if lang == "es" and group == self.group:
-            group = _GROUP_ES_FALLBACK.get(self.group, self.group)
+        if catalogue and group == self.group:
+            group = catalogue.groups.get(self.group, self.group)
 
         description_text = self.description
-        if lang == "es" and description_text:
-            description_text = _DESCRIPTION_ES_FALLBACK.get(
+        if catalogue and description_text:
+            description_text = catalogue.descriptions.get(
                 description_text,
                 description_text,
             )
         description = tr(description_text) if description_text else ""
 
         interpretation_text = self.interpretation
-        if lang == "es":
+        if catalogue:
             interpretation_text = _interpretation_for_lang(
                 self.column,
                 self.group,
-                language="es",
+                language=lang,
             )
         interpretation = tr(interpretation_text) if interpretation_text else ""
 
@@ -152,20 +155,16 @@ class ChannelInfo:
         The texts are escaped: unescaped, Qt's rich-text parser takes
         "<0.05 ∧ brake<0.05 ∧ ground speed>" for a tag and drops it.
         """
-        tr = translate or (lambda s: s)
         lang = (language or "en").lower()
         text = self.localized(translate=translate, language=language)
 
-        engineer_header = tr("Engineer focus")
-        driver_header = tr("Driver focus")
-        how_to_read = tr("How to read it")
-        if lang == "es":
-            if engineer_header == "Engineer focus":
-                engineer_header = "Foco ingeniero"
-            if driver_header == "Driver focus":
-                driver_header = "Foco piloto"
-            if how_to_read == "How to read it":
-                how_to_read = "Cómo leerlo"
+        catalogue = channel_catalogue(lang)
+
+        def tr(source: str) -> str:
+            result = translate(source) if translate else source
+            if catalogue and result == source:
+                return catalogue.headings.get(source, source)
+            return result
 
         def esc(value: str) -> str:
             return html.escape(value, quote=False)
@@ -178,9 +177,9 @@ class ChannelInfo:
         if text.description:
             parts.append(esc(text.description))
         for header, body in (
-            (how_to_read, text.interpretation),
-            (engineer_header, text.engineer_focus),
-            (driver_header, text.driver_focus),
+            (tr("How to read it"), text.interpretation),
+            (tr("Engineer focus"), text.engineer_focus),
+            (tr("Driver focus"), text.driver_focus),
         ):
             if body:
                 parts.append(
@@ -229,9 +228,15 @@ _BASE: tuple[tuple[str, str, str, str, str], ...] = (
     ("gear_label", "Gear label", "text", "Engine", "Gear as text: R, N, 1, 2, ..."),
     ("fuel", "Fuel", "frac", "Engine", "Fuel level (0..1)"),
     ("turbo_bar", "Turbo", "bar", "Engine", "Turbo boost"),
-    ("eng_temp_c", "Engine temp", "°C", "Engine", "Always 0: LFS does not simulate it"),
-    ("oil_temp_c", "Oil temp", "°C", "Engine", "Always 0: LFS does not simulate it"),
-    ("oil_pressure_bar", "Oil pressure", "bar", "Engine", "Always 0: LFS does not simulate it"),
+    ("eng_temp_c", "Engine temp", "°C", "Engine", "Always 0 in LFS. No usable OutGauge reading"),
+    ("oil_temp_c", "Oil temp", "°C", "Engine", "Always 0 in LFS. No usable OutGauge reading"),
+    (
+        "oil_pressure_bar",
+        "Oil pressure",
+        "bar",
+        "Engine",
+        "Always 0 in LFS. No usable OutGauge reading",
+    ),
     (
         "engine_ang_vel_rads",
         "Engine speed (OutSim)",
@@ -319,7 +324,13 @@ _BASE: tuple[tuple[str, str, str, str, str], ...] = (
         "World Y (north) component; not the car's lateral axis",
     ),
     ("accel_z", "Vert. accel", "m/s²", "Chassis", "World Z, + = up (gravity not included)"),
-    ("accel_long_mps2", "Long. accel", "m/s²", "Chassis", "Car frame: +forward, -brake"),
+    (
+        "accel_long_mps2",
+        "Long. accel",
+        "m/s²",
+        "Chassis",
+        "Longitudinal acceleration, positive towards the front of the car",
+    ),
     ("accel_lat_mps2", "Lat. accel", "m/s²", "Chassis", "Car frame: +right"),
     ("vel_x", "Vel. X (world)", "m/s", "Chassis", "World X (east) velocity"),
     ("vel_y", "Vel. Y (world)", "m/s", "Chassis", "World Y (north) velocity"),
@@ -397,13 +408,19 @@ _BASE: tuple[tuple[str, str, str, str, str], ...] = (
         "Derived",
         "FL + RR share of the total load (cross weight)",
     ),
-    ("brake_bias_front_real", "Brake bias front", "frac", "Derived", "Real, when braking"),
+    (
+        "brake_bias_front_real",
+        "Brake bias front",
+        "frac",
+        "Derived",
+        "Front share of net longitudinal tyre force with brake input above 5 %",
+    ),
     (
         "ffb_load_ratio",
         "FFB load",
         "ratio",
         "Derived",
-        "|steer torque| / reference (car's, else this lap's 99.5th percentile)",
+        "Absolute steering torque divided by the reference torque",
     ),
     ("steer_rate_rads", "Steer rate", "rad/s", "Derived", "d(input_steer)/dt"),
     (
@@ -449,21 +466,21 @@ _BASE: tuple[tuple[str, str, str, str, str], ...] = (
         "Rake (Δ compression)",
         "m",
         "Derived",
-        "Front − rear axle compression; +ve = nose-down",
+        "Mean front suspension compression minus mean rear compression",
     ),
     (
         "slip_angle_balance_rad",
         "Slip balance (F−R)",
         "rad",
         "Derived",
-        "mean|α_front|−mean|α_rear|; +ve=understeer",
+        "Mean |tan(α)| at the front minus the rear. Small-angle approximation",
     ),
     (
         "brake_power_w",
         "Brake power",
         "W",
         "Derived",
-        "|F_long_total|·ground speed while braking; brake-heat proxy",
+        "Estimated braking power from net longitudinal tyre force and speed",
     ),
     (
         "throttle_reversal_rate_hz",
@@ -484,7 +501,7 @@ _BASE: tuple[tuple[str, str, str, str, str], ...] = (
         "Trail-brake intensity",
         "",
         "Derived",
-        "brake × |input_steer|; combined corner-entry load",
+        "brake × |input_steer| combines brake and steering inputs",
     ),
     (
         "chassis_roll_per_lat_g_rad_per_g",
@@ -529,7 +546,7 @@ _BASE: tuple[tuple[str, str, str, str, str], ...] = (
         "Long. accel (road)",
         "m/s²",
         "Derived",
-        "Long. accel with road-grade gravity removed (+engine, -brake)",
+        "Longitudinal acceleration corrected for the slope of the track",
     ),
     (
         "velocity_heading_rad",
@@ -603,7 +620,10 @@ _BASE: tuple[tuple[str, str, str, str, str], ...] = (
         "Race laps (code)",
         "",
         "Context",
-        "InSim RaceLaps code: 0 practice, 1-99 laps, 100-190 = 100-1000 laps, 191-238 hours",
+        (
+            "InSim RaceLaps codes. 0 = practice, 1–99 = lap count, 100–190 = 100–1000 laps "
+            "in steps of 10, 191–238 = 1–48 hours, 255 = timing off"
+        ),
     ),
     ("ctx_qual_minutes", "Qualifying length", "min", "Context", "InSim QualMins (0 in a race)"),
     ("ctx_lfs_version", "LFS version", "text", "Context", "LFS version reported by InSim"),
@@ -655,7 +675,7 @@ _BASE: tuple[tuple[str, str, str, str, str], ...] = (
         "Session number",
         "",
         "Context",
-        "Goes up by one at each race restart or InSim reconnection: laps before it are gone",
+        "Session counter. A race restart or InSim reconnection starts a new lap sequence",
     ),
 )
 
@@ -723,7 +743,7 @@ _WHEEL_DERIVED: tuple[tuple[str, str, str, str, str], ...] = (
         "Derived",
         "Share of the tyre's friction ellipse in use (tyre μ × measured load); NaN when unloaded",
     ),
-    ("tyre_work_w_{c}", "Tyre work", "W", "Derived", "Mech. power into tyre"),
+    ("tyre_work_w_{c}", "Tyre work", "W", "Derived", "Estimated power loss from tyre slip"),
     (
         "wheel_{c}_susp_speed_mps",
         "Susp. speed",
@@ -736,21 +756,21 @@ _WHEEL_DERIVED: tuple[tuple[str, str, str, str, str], ...] = (
         "Lockup",
         "bool",
         "Derived",
-        "The tyre is past its limit under braking: the wheel turns slower than the road",
+        "Lock-up detected from negative slip and sliding contact",
     ),
     (
         "wheel_{c}_wheelspin",
         "Wheelspin",
         "bool",
         "Derived",
-        "The tyre is past its limit under power: the wheel turns faster than the road",
+        "Wheelspin detected from positive slip and sliding contact",
     ),
     (
         "wheel_{c}_sliding",
         "Sliding",
         "bool",
         "Derived",
-        "The tyre is past its limit sideways: it does not go where it points",
+        "Lateral slide detected from slip angle and sliding contact",
     ),
 )
 
@@ -812,7 +832,7 @@ def channel_info(column: str) -> ChannelInfo:
 
 
 def group_help(group: str, language: str | None = None) -> str:
-    """What a channel group is about, in ``language`` (``"en"`` or ``"es"``).
+    """What a channel group is about, in the requested language.
 
     The paragraph the per-channel help falls back to for a channel
     without a text of its own; empty for an unknown group.
@@ -849,4 +869,5 @@ __all__ = [
     "channel_info",
     "channels_by_group",
     "group_help",
+    "localized_group",
 ]

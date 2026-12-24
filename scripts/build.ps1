@@ -125,6 +125,17 @@ if (-not (Test-Path $Exe)) { throw "Build produced no $Exe" }
 foreach ($relative in @(
     "THIRD_PARTY_NOTICES.txt",
     "lfs_telemetry\data\docs\MANUAL.en.md", "lfs_telemetry\data\docs\MANUAL.es.md",
+    "lfs_telemetry\data\docs\MANUAL.fr.md", "lfs_telemetry\data\docs\MANUAL.de.md",
+    "lfs_telemetry\data\docs\MANUAL.it.md",
+    "lfs_telemetry\data\docs\MANUAL.pt.md",
+    "lfs_telemetry\data\docs\MANUAL.ru.md",
+    "lfs_telemetry\data\docs\MANUAL.zh.md",
+    "PySide6\translations\qtbase_es.qm", "PySide6\translations\qtbase_fr.qm",
+    "PySide6\translations\qtbase_de.qm",
+    "PySide6\translations\qtbase_it.qm",
+    "PySide6\translations\qtbase_pt_BR.qm",
+    "PySide6\translations\qtbase_ru.qm",
+    "PySide6\translations\qtbase_zh_CN.qm",
     "lfs_telemetry\data\fonts\Oxanium.ttf", "lfs_telemetry\data\fonts\OFL.txt",
     "openvr\libopenvr_api_64.dll"
 )) {

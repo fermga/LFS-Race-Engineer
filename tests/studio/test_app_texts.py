@@ -100,6 +100,9 @@ def test_the_about_box_and_the_status_tip_explain_manual_connection(window, monk
 
     assert len(told) == 1
     about = told[0]
+    assert all(
+        name in about for name in ("F. Martinez Gamo", "wuu", "naiqun", "CESAV", "BRM", "JaumeAC")
+    )
     port = window._capture.ports()["insim"]
     assert f"/insim {port}" in about
     assert "OutSim/OutGauge/InSim" not in about

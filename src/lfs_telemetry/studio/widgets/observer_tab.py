@@ -163,7 +163,8 @@ def page_strings() -> dict[str, str]:
             "Select cockpit view in LFS and choose the game window. Watch live at up to 1080p and 30 fps. Stop video at any time without interrupting telemetry."
         ),
         "bc_join_hint": tr(
-            "On the LFS PC, open Studio → Observer → Share LFS video. Enter the six-digit code here."
+            "For local video, click Studio → Observer → Share LFS video on the PC running LFS. "
+            "Enter the six-digit code shown in Studio here."
         ),
         "bc_help": tr("Video help"),
         "bc_code": tr("Video code"),
@@ -194,7 +195,8 @@ def page_strings() -> dict[str, str]:
         "bc_audio_interrupted": tr("Audio interrupted"),
         "bc_audio_retry": tr("Waiting for audio to resume. Your mute setting will be kept."),
         "bc_audio_off": tr(
-            "This video has no audio track. On the LFS PC, restart the video with LFS audio and allow window audio in the browser."
+            "No audio track. On the LFS PC, restart sharing with LFS audio enabled. If you use "
+            "the browser’s window picker, also allow the window’s audio."
         ),
         "bc_pair_ended": tr("Video sharing ended. Use a new code to reconnect."),
         "bc_muted": tr("Unmute"),
@@ -428,6 +430,11 @@ def _race_gap(row: dict[str, Any]) -> str:
     down = row["laps_down"]
     if down > 0:
         unit = tr("lap") if down == 1 else tr("laps")
+        if current_language() == "ru" and not 11 <= down % 100 <= 14:
+            if down % 10 == 1:
+                unit = tr("lap")
+            elif 2 <= down % 10 <= 4:
+                unit = "круга"
         gap = f"+{down} {unit}"
     elif row["gap_s"] is not None:
         gap = f"{row['gap_s']:+.1f} s"
@@ -781,7 +788,10 @@ class ObserverTab(QWidget):
         self._control.toggled.connect(self._permission)
         self._pit_control = QCheckBox(tr("Allow next pit stop instructions (F12)"))
         self._pit_control.setToolTip(
-            tr("Only give this link to your engineer. Changes go directly to LFS.")
+            tr(
+                "Share this link only with your engineer. Anyone with the link can send "
+                "instructions to LFS for your next stop."
+            )
         )
         self._pit_control.hide()
         controls.addWidget(self._pit_control)
@@ -1519,7 +1529,10 @@ class ObserverTab(QWidget):
             message = tr("Waiting for drivers on track.")
         elif not state or not state["rows"]:
             colour, status = LED_WAITING_COLOR, tr("Waiting for the session…")
-            message = tr("Start a capture to see live timing. You can use overlay-only mode.")
+            message = tr(
+                "Enable InSim in LFS for public timing. To share your telemetry, also start capture. "
+                "Overlay-only mode works too."
+            )
         elif not state["live"]:
             colour, status = LED_WAITING_COLOR, tr("Data paused")
             message = tr("The browser is showing the last update. Waiting for fresh data.")

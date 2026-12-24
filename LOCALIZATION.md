@@ -1,24 +1,44 @@
-# Language rollout for LFS Race Engineer
+# Localization guide for LFS Race Engineer
 
-Product decision, 21 December 2026. The six target languages are Spanish,
-English, French, German, Portuguese and Italian. English and Spanish are
-available. Four translations are planned. Use the native names below in
-the language selector. The implementation order is a proposal. Enable
-each language once its translation and checks are complete.
+Since 0.7.3, the Windows installer, Studio, the overlay, Observer, the
+F1 channel guide and the Shift+F1 manual support eight languages. The two
+root READMEs cover English and Spanish and link to all eight manuals.
 
-| Priority | Locale | Reason and next action |
-| --- | --- | --- |
-| Maintain | Español (`es`) | Existing translation and [Spanish racing community](https://www.cesav.es/). Keep terminology consistent across views. |
-| Maintain | English (`en`) | Source strings and fallback. Keep a complete manual and run the visual checks. |
-| 1 | Français (`fr`) | Start with the terminology used by [LFS France](https://www.lfs.net/leagues/365-LFS-France---French-Leagues). Check accents, spacing around units and short flag labels. |
-| 2 | Deutsch (`de`) | Test long compound words in the navigation, narrow overlay controls and mobile standings. |
-| 3 | Português (`pt`) | Use one catalogue and one selector entry across regions. Review shared racing vocabulary, accents and abbreviations. |
-| 4 | Italiano (`it`) | Check braking, grip and sector terminology in the manual, compact alerts and mobile standings. |
+## Languages and catalogues
 
-## What we measured
+Use the native names and two-letter codes from
+[languages.py](src/lfs_telemetry/languages.py). The table gives file names
+relative to the [Studio](src/lfs_telemetry/studio/),
+[telemetry](src/lfs_telemetry/telemetry/) and
+[manual](src/lfs_telemetry/data/docs/) directories.
 
-The [official translation list](https://www.lfs.net/lfs_translate/public_translation_viewer.php?sort=edit)
-has 38 entries including regional variants. We found no public aggregate
+| Menu label | Code | Studio | Channel text | Manual |
+| --- | --- | --- | --- | --- |
+| English | `en` | English source strings | `channels.py` and `channel_interpretations.py` | `MANUAL.en.md` |
+| Español | `es` | `_ES` in `i18n.py` | `i18n_es.py` | `MANUAL.es.md` |
+| Français | `fr` | `i18n_fr.py` | `i18n_fr.py` | `MANUAL.fr.md` |
+| Deutsch | `de` | `i18n_de.py` | `i18n_de.py` | `MANUAL.de.md` |
+| Italiano | `it` | `i18n_it.py` | `i18n_it.py` | `MANUAL.it.md` |
+| Português | `pt` | `i18n_pt.py` | `i18n_pt.py` | `MANUAL.pt.md` |
+| Русский | `ru` | `i18n_ru.py` | `i18n_ru.py` | `MANUAL.ru.md` |
+| 简体中文 | `zh` | `i18n_zh.py` | `i18n_zh.py` | `MANUAL.zh.md` |
+
+Studio uses the saved language, then the system language and finally
+English. Restart Studio to apply a new choice. The Observer invitation
+page starts with the first supported browser language and lets a guest
+choose another. The main Observer page follows Studio.
+
+Regional settings such as `en-US` resolve to the base language (`en`).
+Chinese uses Simplified Chinese. Portuguese has one menu entry. For Qt's
+own dialogs, `QT_TRANSLATIONS` maps `pt` to `qtbase_pt_BR.qm` and `zh` to
+`qtbase_zh_CN.qm`. Keep the two-letter codes in application settings,
+catalogues and manual names.
+
+## Background on language selection
+
+At the time of the survey, the
+[official translation list](https://www.lfs.net/lfs_translate/public_translation_viewer.php?sort=edit)
+had 38 entries including regional variants. We found no public aggregate
 of the language selected in the game. The [registration form](https://www.lfs.net/register)
 asks for country, which is an imperfect signal for language.
 
@@ -55,8 +75,7 @@ identify the language used by drivers.
 
 ## How to read the sample
 
-The six-language scope follows the product decision above. Turkish and
-Lithuanian appear only in the supporting observations. The sample is too
+Turkish and Lithuanian appear only in the survey. The sample is too
 small and too concentrated in cruise servers to rank racing communities.
 Future comparisons should cover several time zones and championship
 events. Store only aggregates. Do not infer a player's language from
@@ -64,19 +83,29 @@ their country or add usage reporting to the application.
 
 ## Implementation and acceptance
 
-1. Inventory source strings, channel labels and explanations, help, settings,
-   formatting, Qt dialogs, the Observer page and the manual. The initial
-   scope is roughly 900 interface strings plus channel dictionaries and a
-   10,000-word English manual. Use one locale registry with explicit fallbacks
-   and separate translation files. Keep English source keys stable.
-2. Validate English and Spanish before adding French, German, Portuguese
-   and Italian. Maintain a glossary for slip, grip, brake points, gaps, timing
-   sectors and flags. Reuse unchanged translations between builds.
-3. Check missing and unused entries, formatting placeholders, accelerators,
-   accented text, plural forms and line wrapping. Run the existing
-   translation and manual tests for every supported locale. Keep channel
-   IDs, units, saved preferences, telemetry formats and CSV headers stable.
+1. Register any new language in `src/lfs_telemetry/languages.py` and
+   update the catalogue loaders in `studio/i18n.py` and
+   `telemetry/channel_interpretations.py`. Keep English source keys stable.
+2. Keep the Studio and telemetry catalogues, F1 help, Shift+F1 manual,
+   Observer pairing and pit controls, installer messages and Qt catalogue
+   allowlist in sync. Maintain consistent terms for slip, grip, braking,
+   gaps, sectors and flags.
+3. Check missing and unused entries, formatting placeholders, accelerators
+   and line wrapping. Check font coverage for accented Latin characters,
+   Cyrillic and Simplified Chinese. Include Russian lap counts such as
+   1, 2, 5, 11 and 21 in plural tests. Keep channel IDs, units, saved
+   preferences, telemetry formats and CSV headers stable.
 4. Review the same synthetic laps on desktop at 1280 × 720 and 1500 × 900,
    the overlay at minimum, normal and double size, and Observer on mobile
    and desktop. Confirm the bundled installer contains the catalogues and
-   manuals. Have a fluent sim racer review each locale before enabling it.
+   manuals. Ask a fluent sim racer to review the terminology before release.
+
+Run the checks below from the repository root in the [development
+environment](CONTRIBUTING.md#set-up). Install Node.js to exercise the
+Observer scripts. Without Node.js, pytest skips those browser checks.
+
+```powershell
+python -m pytest tests/studio/test_i18n_complete.py tests/telemetry/test_channel_locales.py
+python -m pytest tests/studio/test_help_menu.py tests/studio/test_help_dialog.py tests/test_docs.py
+python -m pytest tests/test_observer_pairing.py tests/test_observer_pits.py
+```

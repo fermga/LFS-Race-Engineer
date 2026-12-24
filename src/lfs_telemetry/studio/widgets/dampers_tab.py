@@ -276,7 +276,7 @@ def histogram_table_html(hist: DamperHistogram, compare: DamperHistogram | None 
             rest += f" · B {compare.zero_pct:.1f} %"
         text += (
             f"<span style='color:{SECONDARY_TEXT_COLOR}; font-size:9pt'>"
-            f"{html.escape(tr('Excluded at rest'))} · {rest}</span>"
+            f"{html.escape(tr('Excluded at 0 mm/s'))} · {rest}</span>"
         )
     return text
 

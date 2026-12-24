@@ -65,7 +65,8 @@ print(round(float(longitudinal), 3), round(float(lateral), 3))  # 5.0 0.0
 | `damper_histogram` | the damper-speed histogram |
 | `track_map` | `TrackMap`, `LapTrace`: the path of a lap, for maps and cursors; `line_paint`, `LinePaint`: a lap as a line painted by a datum (time gained, speed, pedals, tyres); `TrackAxis`: the middle of the road, to place marks beside it |
 | `corners` | `corners_of`, `corner_at`: the corners of a track, numbered from the finish line (one list for the map, the charts and the tables) |
-| `channels`, `channel_interpretations`, `i18n_es` | the channel registry: label, unit, group and help of every column, in English and Spanish |
+| `channels`, `channel_interpretations`, `channel_catalogue` | channel registry, units, English labels and help, and rules for looking up translations |
+| `i18n_es`, `i18n_fr`, `i18n_de`, `i18n_it`, `i18n_pt`, `i18n_ru`, `i18n_zh` | channel catalogues for Spanish, French, German, Italian, Portuguese, Russian and Simplified Chinese |
 | `catalog` | listing the captures of a folder without reading them |
 | `lap_cache` | the size-limited cache of enriched laps on disk |
 | `observables`, `car_calibration`, `car_info_bin`, `calibrate` | car data from the built-in table, local copies of `CAR_info.bin`, the user's `cars.json` and calibration |
@@ -308,9 +309,10 @@ print(captures_to_dataframe(captures)[["car", "track", "samples", "lap_time_s"]]
 
 ## 9. Channels
 
-Every column of a capture and every derived channel is registered with a
-label, a unit, a group and a help text in English and Spanish. Studio's
-channel list, its help and the tooltips come from here.
+Every capture column and derived channel has an identifier and a unit
+that stay the same across languages. The registry supplies localized
+labels, groups, descriptions, interpretations and notes for drivers and
+engineers. Studio uses them in its channel list, F1 guide and tooltips.
 
 ```python
 from lfs_telemetry.telemetry import CHANNELS, channel_info, channels_by_group
@@ -318,6 +320,7 @@ from lfs_telemetry.telemetry import CHANNELS, channel_info, channels_by_group
 info = channel_info("accel_lat_mps2")
 print(info.label, "|", info.units, "|", info.group)
 print(info.description)
+print(info.localized(language="pt").description)
 
 groups = channels_by_group()
 print(sorted(groups))
@@ -325,8 +328,12 @@ print(len(CHANNELS), "channels;", len(groups["Tyre"]), "about the tyres")
 ```
 
 When you add a column to the capture or to `derived.enrich_dataframe`,
-register it in `channels.py` with its Spanish texts in `i18n_es.py`; a
-test fails otherwise.
+register it in `channels.py` and check the English interpretation and
+driver and engineer notes in `channel_interpretations.py`. Update
+`i18n_es.py`, `i18n_fr.py`, `i18n_de.py`, `i18n_it.py`, `i18n_pt.py`,
+`i18n_ru.py` and `i18n_zh.py` in this package. The
+[localization guide](../../../LOCALIZATION.md) lists the checks for all
+eight languages.
 
 ## 10. Car data
 

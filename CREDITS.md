@@ -1,76 +1,42 @@
-# Credits & Acknowledgements
+# Credits
 
-LFS Race Engineer would not exist without the prior work of the Live
-for Speed community. While the code in this repository is original and
-licensed under MIT (see [`LICENSE`](LICENSE)), the project drew
-inspiration from the projects listed below. Each is credited to its
-author with its upstream URL and licence so that anyone reusing parts
-of this codebase can trace the lineage.
+## Author and contributors
 
-If you are an author listed here and would like the wording, link or
-attribution adjusted (or removed), please open an issue on
-<https://github.com/fermga/LFS-Race-Engineer/issues> and it will be
-addressed promptly.
+**F. Martinez Gamo** (**wuu** in LFS, **naiqun** in CESAV) created LFS Race
+Engineer. His experience as a member of the [CESAV](https://www.cesav.es/)
+community and the [BRM](https://www.cesav.es/index.php?pid=6&team=46) team
+inspired the project.
 
-## Inspirations
+[JaumeAC](https://www.cesav.es/index.php?pid=37&piloto=2859) (BRM) contributed as a
+**test driver and software tester**. He helped test remote Observer sessions,
+including live timing, video and audio.
 
-### LFSTelemetry — Cyril Bissey
+LFS Race Engineer is an independent project. The [MIT licence](LICENSE)
+covers the project’s own code. The assets and libraries below retain
+their respective licences.
 
-OutSim/OutGauge wire-format parsing and telemetry capture patterns
-were studied while learning the LFS UDP packet layouts.
+## Design and engineering references
 
-* Author: **Cyril Bissey**
-* Upstream: <https://github.com/CyrilBissey/LFSTelemetry>
-* Licence: **MIT** © 2024 Cyril Bissey
+- [LFSTelemetry](https://github.com/CyrilBissey/LFSTelemetry) by
+  Cyril Bissey (MIT, © 2024) helped inform our understanding of
+  OutSim and OutGauge packet formats and capture patterns.
+- [helicorsa](https://github.com/jenslohmann/helicorsa) by Jens Lohmann
+  (MIT) inspired the proximity radar and its directional alerts.
+- *Detect&Monitor* by KingOfIce, also known as Gum Garage Tool, inspired
+  our InSim proximity warnings and configurable overlay distances.
+  See the [Live for Speed forum](https://www.lfs.net/forum) under
+  “Detect&Monitor”. Copyright KingOfIce. No proprietary code or binaries
+  from that tool ship with this project.
+- [MoTeC i2 Pro](https://www.motec.com.au/i2/) by Motec Pty Ltd inspired
+  the synchronised charts, shared cursor and channel browser in Studio.
+  MoTeC retains its rights to its software. This project includes no
+  MoTeC code, binaries, assets or workbook files.
+- The [LiveKit client](https://github.com/livekit/client-sdk-js) and
+  [aiortc](https://github.com/aiortc/aiortc) were references when
+  reviewing Observer reconnections and video delivery. The Windows
+  build uses aiortc for WebRTC.
 
-### helicorsa — Jens Lohmann
-
-Proximity / situational-awareness HUD ideas (the "radar" style display
-of nearby cars and the per-quadrant alert thresholds) were inspired by
-helicorsa, which is an Assetto Corsa app rather than an LFS tool but
-solves the same problem space we tackle for LFS.
-
-* Author: **Jens Lohmann (jenslohmann)**
-* Upstream: <https://github.com/jenslohmann/helicorsa>
-* Licence: **MIT**
-
-### Detect&Monitor — KingOfIce ("Gum Garage Tool")
-
-The "Detect" half of *Detect&Monitor* (rear-view radar / proximity
-warnings driven by InSim + OutGauge) and several of its UX choices
-(toggle commands like `/o dm_toggle_radar`, configurable alert
-distances) influenced the way our own InSim-driven overlays surface
-gap and proximity information.
-
-* Author: **KingOfIce**
-* Upstream / discussion: Live for Speed forums
-  <https://www.lfs.net/forum> (search "Detect&Monitor")
-* Licence: proprietary — *Copyright KingOfIce*. **No source code or
-  binaries from Detect&Monitor are redistributed in this repository**;
-  it is credited here for inspiration only.
-* Until version 0.5.3 the repository also carried
-  `assets/source/mods/mod_sizes.json`, a table of mod-car dimensions
-  seeded from Detect&Monitor's `mod_sizes.car`. The application never
-  read it; it was removed in the following version.
-
-### MoTeC i2 Pro — Motec Pty Ltd
-
-The "Studio" workspace inside this application — its workbook /
-worksheet / component layout, the per-card splitter-based vertical
-stack of synchronised time-series traces, the cursor that pins values
-across all charts, and the keyboard-driven channel browser — is
-modelled after the look and feel of **MoTeC i2 Pro**, the industry
-reference for motorsport data analysis. No code, assets or data files
-from MoTeC are used or redistributed; the inspiration is purely a UX
-homage so that engineers already familiar with i2 feel at home.
-
-* Author: **Motec Pty Ltd**
-* Upstream: <https://www.motec.com.au/i2/>
-* Licence: proprietary — *Copyright Motec Pty Ltd*. **No MoTeC source
-  code, binaries or workbook files are redistributed in this
-  repository**; it is credited here for UX inspiration only.
-
-## Third-party material distributed with this project
+## Material included in the distribution
 
 ### Oxanium overlay font
 
@@ -86,10 +52,10 @@ The Windows installer also includes the full text in `THIRD_PARTY_NOTICES.txt`.
 
 * Source: **Live for Speed** by Scawen Roberts, Eric Bailey and
   Victor van Vlaardingen. Upstream: <https://www.lfs.net/>. Live for
-  Speed is proprietary software; this project is not affiliated with
+  Speed is proprietary software. This project is not affiliated with
   or endorsed by its developers.
 * `src/lfs_telemetry/data/racing_lines/*.csv` are **derived data**: per-node geometry,
-  corridor limits and a reference line computed from the `.pth` and
+  track and pit lane boundaries and a reference line computed from the `.pth` and
   `.knw` files of an LFS installation, in the formats documented at
   <https://en.lfsmanual.net/wiki/File_Formats>. The original LFS files
   are not redistributed. The accompanying `_manifest.json` records how
@@ -101,13 +67,13 @@ The Windows installer also includes the full text in `THIRD_PARTY_NOTICES.txt`.
   and are **not covered by this project's MIT licence**. They will be
   removed at the developers' request.
 
-### Libraries bundled in the Windows installer
+### Windows runtime and libraries
 
-The installer contains Python, Qt (through PySide6, under the LGPL),
-NumPy, pandas, SciPy, pyqtgraph and OpenVR, each under its own licence.
-Their licence texts ship with the application in
-`THIRD_PARTY_NOTICES.txt`, generated at build time by
-`scripts/third_party_notices.py`.
+The Windows distribution includes Python, Qt through PySide6, NumPy,
+pandas, SciPy, pyqtgraph, OpenVR, windows-capture, aiortc and PyAV.
+The build collects dependency notices in `THIRD_PARTY_NOTICES.txt`
+using [the notices script](scripts/third_party_notices.py).
+The installer also includes this file as `CREDITS.txt`.
 
 ## Notes on history
 
@@ -115,9 +81,11 @@ Earlier revisions of this repository included copies of LFSTelemetry
 and helicorsa under `assets/` while the codebase was being prototyped,
 and a sample lap recorded by another driver. They were removed from
 `HEAD` and, in December 2026, purged from the git history together with
-old installer binaries. The mod-car table mentioned above can still be
-seen in commits made before its removal.
+old installer binaries. Up to version 0.5.3, the repository included
+`assets/source/mods/mod_sizes.json`, a table based on Detect&Monitor’s
+`mod_sizes.car`. The application never used that table. It was removed
+in the following version and may still appear in older commits.
 
-If a third-party project you authored still appears in any tag,
-release artifact or commit and you would like it removed, please file
-an issue and the relevant tag/release will be revised.
+For corrections to an attribution or questions about material in an
+older release, [open an issue](https://github.com/fermga/LFS-Race-Engineer/issues)
+with the relevant file, tag or version.

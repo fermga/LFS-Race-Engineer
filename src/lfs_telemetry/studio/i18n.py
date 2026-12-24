@@ -1,8 +1,7 @@
-"""Studio's texts in Spanish, and the language the interface runs in.
+"""Studio's interface language and translation catalogues.
 
 The code is written in English; every text a user can read goes through
-:func:`tr`, which looks it up in the table at the end of this module
-when the interface runs in Spanish::
+:func:`tr`, which looks it up in the selected catalogue::
 
     from .i18n import tr
     self._save = QPushButton(tr("Save"))
@@ -16,13 +15,12 @@ with :func:`tr_noop` and translate it where it is shown::
     ...
     painter.drawText(rect, flags, tr(self.LABEL))
 
-Channel names, units and explanations have their own Spanish tables in
-:mod:`lfs_telemetry.telemetry.i18n_es`, next to the channel registry;
+Channel names and explanations have their own tables next to the registry.
 :func:`channel_label` and :func:`channel_text` give them in the language
 of the interface.
 
 ``tests/studio/test_i18n_complete.py`` reads the source and fails when a
-text passed to ``tr()`` has no Spanish entry, when a text reaches a
+text passed to ``tr()`` lacks a translation, when a text reaches a
 widget without ``tr()``, or when an entry is no longer used.
 
 The language is chosen once, when the application starts
@@ -136,6 +134,19 @@ from PySide6.QtCore import (
     QTranslator,
 )
 
+from ..languages import (
+    AVAILABLE_LANGS,
+    LANG_CHINESE,
+    LANG_ENGLISH,
+    LANG_FRENCH,
+    LANG_GERMAN,
+    LANG_ITALIAN,
+    LANG_PORTUGUESE,
+    LANG_RUSSIAN,
+    LANG_SPANISH,
+    LANGUAGE_NAMES,
+    QT_TRANSLATIONS,
+)
 from ..lfs_paths import settings as app_settings
 
 if TYPE_CHECKING:
@@ -150,9 +161,6 @@ _log = logging.getLogger(__name__)
 _SETTINGS_KEY: Final[str] = "ui/language"
 # Translation context of Studio's own texts.
 _CONTEXT: Final[str] = "app"
-LANG_ENGLISH: Final[str] = "en"
-LANG_SPANISH: Final[str] = "es"
-AVAILABLE_LANGS: Final[tuple[str, ...]] = (LANG_ENGLISH, LANG_SPANISH)
 
 # The translator installed by :func:`install_translator`, kept alive by
 # reference so Qt does not drop it.
@@ -162,12 +170,14 @@ _translator: DictTranslator | None = None
 _active_language: str | None = None
 
 
-def tr(text: str, *, context: str = _CONTEXT) -> str:
+def tr(text: str, *, context: str = _CONTEXT, language: str | None = None) -> str:
     """Translate ``text`` via the global translator.
 
-    Safe to call before a :class:`QCoreApplication` exists: it then
-    returns ``text`` unchanged.
+    Explicit language requests (such as a guide preview) are independent
+    of the current Qt language. Otherwise, without Qt, return the source.
     """
+    if language is not None:
+        return catalogue(language).get(text, text)
     app = QCoreApplication.instance()
     if app is None:
         return text
@@ -179,7 +189,7 @@ def tr_noop(text: str) -> str:
 
     For texts written where nothing can be translated yet (class
     attributes, module tables): whoever shows them calls ``tr()`` on the
-    value. The completeness test requires a Spanish entry for them.
+    value. The completeness test checks every supported language.
     """
     return text
 
@@ -196,7 +206,7 @@ def preferred_language() -> str:
         return lang
     # Auto-detect from system locale.
     sys_lang = QLocale.system().name().split("_")[0].lower()
-    return LANG_SPANISH if sys_lang == "es" else LANG_ENGLISH
+    return sys_lang if sys_lang in AVAILABLE_LANGS else LANG_ENGLISH
 
 
 def current_language() -> str:
@@ -244,7 +254,7 @@ def install_translator(app: QCoreApplication) -> None:
     if lang == LANG_ENGLISH:
         # No translator needed; fall through to the source strings.
         return
-    _translator = DictTranslator(_DICTS.get(lang, {}), qt_catalogue=_load_qt_translator(lang))
+    _translator = DictTranslator(catalogue(lang), qt_catalogue=_load_qt_translator(lang))
     app.installTranslator(_translator)
 
 
@@ -264,6 +274,7 @@ def _load_qt_translator(lang: str) -> QTranslator | None:
         package / "Qt" / "translations",
     ]
     translator = QTranslator()
+    lang = QT_TRANSLATIONS.get(lang, lang)
     for folder in folders:
         if translator.load(f"qtbase_{lang}", str(folder)):
             return translator
@@ -289,11 +300,9 @@ def channel_label(column: str) -> str:
 
 def channel_group(group: str) -> str:
     """Name of a channel group ("Driver", "Tyre"...) in the interface language."""
-    if current_language() == LANG_SPANISH:
-        from ..telemetry.i18n_es import _GROUP_ES_FALLBACK
+    from ..telemetry.channels import localized_group
 
-        return _GROUP_ES_FALLBACK.get(group, group)
-    return group
+    return localized_group(group, current_language())
 
 
 def restart_command() -> list[str]:
@@ -531,7 +540,7 @@ _ES: dict[str, str] = {
     "Showing the first two selected laps": "Se muestran las dos primeras vueltas seleccionadas",
     "High speed": "Alta velocidad",
     "Low speed": "Baja velocidad",
-    "Excluded at rest": "En reposo, fuera del histograma",
+    "Excluded at 0 mm/s": "Excluido a 0 mm/s",
     "Bars compare corners and straights on the same scale. Left means time gained, right means time lost.": "Las barras comparan curvas y rectas a la misma escala. A la izquierda se gana tiempo y a la derecha se pierde.",
     # --- Main window and menus ---------------------------------------------
     "Captures": "Capturas",
@@ -565,6 +574,14 @@ _ES: dict[str, str] = {
     "&Language": "&Idioma",
     "English": "English",
     "Spanish": "Castellano",
+    "French": "francés",
+    "German": "alemán",
+    "{author} (wuu in LFS, naiqun in CESAV) created LFS Race Engineer, inspired by his experience as a member of the CESAV community and the BRM team.": "{author} (wuu en LFS, naiqun en CESAV) creó LFS Race Engineer inspirado por su experiencia como miembro de la comunidad CESAV y del equipo BRM.",
+    "JaumeAC (BRM) · Test driver and software tester": "JaumeAC (BRM) · Piloto de pruebas y tester de la aplicación",
+    "Italian": "italiano",
+    "Portuguese": "portugués",
+    "Russian": "ruso",
+    "Chinese": "chino",
     "&Tools": "&Herramientas",
     "Configure LFS…": "Configurar LFS…",
     ("Copy the OutSim and OutGauge lines for cfg.txt and the /insim command for the LFS chat."): (
@@ -928,7 +945,7 @@ _ES: dict[str, str] = {
     "Hide floating controls": "Ocultar controles flotantes",
     "Key events": "Acciones destacadas",
     "Share over the Internet": "Compartir por Internet",
-    "Send the link privately. Authorize up to two devices, each with its own code. You have 10 minutes per device.": "Envía el enlace en privado. Puedes autorizar hasta dos dispositivos, cada uno con su código. Tienes 10 minutos por dispositivo.",
+    "Share the link privately. You can authorize two browsers, one at a time. Each has its own code and a 10-minute window to join.": "Envía el enlace en privado. Puedes autorizar dos navegadores, uno a uno. Cada uno tiene su propio código y 10 minutos para conectarse.",
     "Add device": "Añadir dispositivo",
     "Device 1": "Dispositivo 1",
     "Device 2": "Dispositivo 2",
@@ -963,7 +980,7 @@ _ES: dict[str, str] = {
     "Get cloudflared": "Descargar cloudflared",
     "Share timing, the map and comparisons. LFS camera access is off by default.": "Comparte tiempos, mapa y comparativas. El control de cámara de LFS empieza desactivado.",
     "Invite my engineer before driving": "Invitar a mi ingeniero antes de salir a pista",
-    "Your engineer can see fuel, tyres and inputs while LFS identifies you. Access stays on across restarts until either of you disconnects.": "Tu ingeniero verá combustible, neumáticos y mandos mientras LFS te identifique. Si reinicias, el acceso sigue activo hasta que uno de los dos se desconecte.",
+    "Your engineer sees fuel, tyres and driver inputs while you drive. Restarting a race keeps the link active. Closing Studio ends it.": "Tu ingeniero ve el combustible, los neumáticos y los mandos mientras conduces. El enlace se mantiene al reiniciar la carrera y se cierra al salir de Studio.",
     "The guest disconnected. Create a new link to share again.": "El invitado se ha desconectado. Crea otro enlace para volver a compartir.",
     "Disconnect": "Desconectar",
     "Disconnect from Observer? You’ll need the host’s approval to join again.": "¿Desconectarte del Observador? Necesitarás la aprobación del anfitrión para volver a entrar.",
@@ -986,7 +1003,7 @@ _ES: dict[str, str] = {
     "Could not create a protected link. Check cloudflared and the connection.": "No se ha podido crear un enlace protegido. Comprueba cloudflared y la conexión.",
     "Sharing stopped. The session, mode or connection changed.": "Se ha dejado de compartir por un cambio de sesión, modo o conexión.",
     "Waiting for verified driver telemetry.": "Esperando la telemetría verificada del piloto.",
-    "Cloudflare is still required on the game PC. The guest only needs a browser.": "Hace falta cloudflared en el PC del juego. El invitado solo necesita un navegador.",
+    "Select cloudflared on the game PC. Your guest only needs a browser.": "Selecciona cloudflared en el PC del juego. El invitado solo necesita un navegador.",
     "The guest can see the game window, including LFS menus and chat.": "El invitado podrá ver la ventana del juego, incluidos los menús y el chat de LFS.",
     "Watch Live for Speed live. Connecting video shares your public IP address with the host. Timing works without video.": "Sigue la carrera en directo. Al conectar el vídeo compartes tu dirección IP pública con el anfitrión. Puedes consultar los tiempos sin vídeo.",
     "Watch live": "Ver en directo",
@@ -1032,7 +1049,7 @@ _ES: dict[str, str] = {
     "Broadcast": "Retransmisión",
     "Driver view": "Vista del piloto",
     "Select cockpit view in LFS and choose the game window. Watch live at up to 1080p and 30 fps. Stop video at any time without interrupting telemetry.": "Selecciona la vista de cabina en LFS y elige la ventana del juego. Verás el directo hasta 1080p y 30 FPS. Puedes detener el vídeo sin interrumpir la telemetría.",
-    "On the LFS PC, open Studio → Observer → Share LFS video. Enter the six-digit code here.": "En el PC de LFS, abre Studio → Observador → Compartir vídeo de LFS. Introduce aquí el código de seis cifras.",
+    "For local video, click Studio → Observer → Share LFS video on the PC running LFS. Enter the six-digit code shown in Studio here.": "Para ver el vídeo en la red local, pulsa Studio → Observador → Compartir vídeo de LFS en el PC del juego. Escribe aquí las seis cifras que muestra Studio.",
     "Video help": "Ayuda de vídeo",
     "Video code": "Código de vídeo",
     "One device per code. You have five minutes to connect.": "Un dispositivo por código. Tienes cinco minutos para conectarte.",
@@ -1087,7 +1104,7 @@ _ES: dict[str, str] = {
     "Driver swap. Your engineer sees public timing only until you return.": "Relevo. Tu ingeniero solo ve los tiempos públicos hasta que vuelvas al volante.",
     "Driver change": "Cambio de piloto",
     "Driver swap · Public timing": "Relevo · Tiempos públicos",
-    "Only give this link to your engineer. Changes go directly to LFS.": "Comparte este enlace solo con tu ingeniero. Los cambios se envían directamente a LFS.",
+    "Share this link only with your engineer. Anyone with the link can send instructions to LFS for your next stop.": "Envía este enlace solo a tu ingeniero. Quien lo tenga puede enviar instrucciones a LFS para tu próxima parada.",
     "One device at a time. Changes go directly to LFS.": "Un dispositivo a la vez. Los cambios se envían directamente a LFS.",
     "Open pit controls": "Abrir controles de boxes",
     "Copy pit control link": "Copiar enlace de control de boxes",
@@ -1129,8 +1146,8 @@ _ES: dict[str, str] = {
     ),
     "Inactive": "Inactiva",
     "Enable the page to follow the session in a browser.": "Activa la página para seguir la sesión desde un navegador.",
-    "Start a capture to see live timing. You can use overlay-only mode.": (
-        "Inicia una captura para ver los tiempos en directo. También puedes usar el modo Solo overlay."
+    "Enable InSim in LFS for public timing. To share your telemetry, also start capture. Overlay-only mode works too.": (
+        "Activa InSim en LFS para ver los tiempos públicos. Para compartir tu telemetría, inicia también la captura. Sirve el modo de solo overlay."
     ),
     "Data paused": "Datos en pausa",
     "The browser is showing the last update. Waiting for fresh data.": (
@@ -1309,14 +1326,11 @@ _ES: dict[str, str] = {
     "Percentage of lap time with the brake pedal pressed beyond 2 %.": (
         "Porcentaje del tiempo de vuelta con el pedal de freno pisado más del 2 %."
     ),
-    "Percentage of lap time with at least one tyre at its grip limit (SlipFraction ≥ 0.95). A tyre can reach this point without locking up or losing grip.": (
-        "Porcentaje del tiempo de vuelta con al menos un neumático en el límite de agarre "
-        "(SlipFraction ≥ 0,95). Puede llegar a ese punto sin bloquearse ni perder agarre."
+    "Percentage of lap time when at least 95 % of the contact patch of any tyre is sliding (SlipFraction ≥ 0.95). Lock-up, wheelspin and lateral slide alerts require additional conditions.": (
+        "Porcentaje del tiempo de vuelta en que se desliza al menos el 95 % de la superficie de contacto de algún neumático (SlipFraction ≥ 0,95). Los avisos de bloqueo, patinaje y deslizamiento lateral exigen otras condiciones."
     ),
-    "Median difference in slip angle (front minus rear) from 0.5 g of lateral acceleration. At +0.5° or more the car understeers, at −0.5° or less it oversteers, and in between it is neutral.": (
-        "Mediana de la diferencia de deriva (delante menos detrás) a partir de 0,5 g "
-        "laterales. El coche subvira con +0,5° o más, sobrevira con −0,5° o menos y es neutro "
-        "entre ambos valores."
+    "Estimated front slip angle minus rear slip angle, using the median from 0.5 g of lateral acceleration in either direction. Studio labels +0.5° and above as understeer, −0.5° and below as oversteer, and the range between them as neutral.": (
+        "Mediana de la diferencia de deriva estimada entre ejes (delante menos detrás) a partir de 0,5 g laterales en cualquier sentido. Studio indica subviraje desde +0,5°, sobreviraje desde −0,5° hacia abajo y neutro entre ambos valores."
     ),
     "Seconds with at least one wheel turning too slowly for the car’s speed, from 25 km/h. Even a partial lock-up counts.": (
         "Segundos en que alguna rueda gira demasiado despacio para la velocidad del coche, a "
@@ -1386,8 +1400,8 @@ _ES: dict[str, str] = {
     "Highest engine speed recorded during the lap, in revolutions per minute.": (
         "Régimen máximo del motor durante la vuelta, en revoluciones por minuto."
     ),
-    "Percentage of lap time when both throttle and brake are at 2 % or less.": (
-        "Porcentaje del tiempo de vuelta con el acelerador y el freno al 2 % o menos."
+    "Share of lap time with both throttle and brake at 2 % or less, at any speed. The coasting channel requires both pedals below 5 % and a speed above 3 m/s.": (
+        "Porcentaje del tiempo de vuelta con acelerador y freno al 2 % o menos, a cualquier velocidad. El canal de marcha por inercia exige ambos pedales por debajo del 5 % y más de 3 m/s."
     ),
     "Number of changes from one engaged gear to another. Passing through neutral adds no extra change.": (
         "Número de cambios de una marcha a otra. Pasar por punto muerto entre ambas no añade "
@@ -1441,10 +1455,10 @@ _ES: dict[str, str] = {
     "Peak lateral": "Lateral máxima",
     "In corners": "En curva",
     "Slip angle balance": "Deriva delantera − trasera",
-    "This is the front slip angle minus the rear. Positive values indicate more front slip and negative values more rear slip. The figure above uses the median in corners from 0.5 g.": (
-        "La gráfica resta el ángulo de deriva trasero al delantero. Por encima de cero "
-        "desliza más el eje delantero y por debajo, el trasero. El indicador superior usa "
-        "la mediana en curvas a partir de 0,5 g."
+    "Estimated front slip angle minus rear slip angle. Positive values mean more slip at the front. The lap summary uses the median where lateral acceleration reaches at least 0.5 g in either direction.": (
+        "Deriva estimada del eje delantero menos la del trasero. Un valor positivo indica más "
+        "deriva delante. El resumen de vuelta usa la mediana de las muestras con al menos 0,5 g "
+        "de aceleración lateral en cualquier sentido."
     ),
     "Measured and theoretical rotation": "Giro medido y teórico",
     "Compare the measured and theoretical rates of rotation in the same turn. When both have the same sign, the line farther from zero represents faster rotation. The theoretical trace is an estimate based on steering and speed.": (
@@ -1495,9 +1509,10 @@ _ES: dict[str, str] = {
         "muestras con más del 30 % de pedal."
     ),
     "Brake power": "Potencia de frenada",
-    "Estimated energy dissipated per second under braking, in kW. Compare peaks at similar entry speeds and check how long each lasts.": (
-        "Energía que se estima que disipan los frenos por segundo, en kW. Compara los picos "
-        "a velocidades de entrada parecidas y observa cuánto dura cada uno."
+    "Estimated braking power in kW, based on tyre force and speed when the brake pedal exceeds 5%. Compare peak power and duration at similar entry speeds. This does not measure brake temperature.": (
+        "Potencia de frenada estimada en kW a partir de la fuerza de los neumáticos y la "
+        "velocidad cuando el freno supera el 5 %. Compara la intensidad y duración de los picos "
+        "a velocidades de entrada similares. Este cálculo no mide la temperatura de los frenos."
     ),
     "Front travel used": "Recorrido usado delante",
     "Rear travel used": "Recorrido usado detrás",
@@ -1860,18 +1875,14 @@ _ES: dict[str, str] = {
     "Looking for LFS…": "Buscando LFS…",
     "{n} samples": "{n} muestras",
     (
-        "A capture records the telemetry LFS sends. You can press Capture at any time "
-        "(menu, pre-race countdown, pit, or already on track): the capture waits for LFS "
-        "InSim to come up and only begins recording when the car actually starts moving. "
-        "Every lap is saved as soon as you complete it; the out-lap and the lap you stop "
-        "in are saved too. What you change here is used by the next capture."
+        "These settings apply to the next capture. You can start capture before leaving the "
+        "pits. Recording begins above 3 m/s (10.8 km/h). Studio saves each lap separately, "
+        "including partial laps at the start and end. Overlay-only mode saves no CSV files."
     ): (
-        "Una captura graba la telemetría que envía LFS. Se puede pulsar Capturar en "
-        "cualquier momento (menú, cuenta atrás de la carrera, boxes o ya en pista): la "
-        "captura espera a que InSim esté disponible en LFS y solo empieza a grabar cuando "
-        "el coche se mueve. Cada vuelta se guarda en cuanto la completas; también se "
-        "guardan la vuelta de salida y la vuelta en la que detienes la captura. Lo que "
-        "cambies aquí se usa en la siguiente captura."
+        "Estos ajustes se aplican a la próxima captura. Puedes iniciarla antes de salir de "
+        "boxes. La grabación empieza al superar los 3 m/s (10,8 km/h). Studio guarda cada "
+        "vuelta por separado, incluidas las vueltas incompletas del inicio y del final. El modo "
+        "de solo overlay no guarda archivos CSV."
     ),
     (
         "TCP port for InSim. Save your changes, then copy the /insim command from Tools → "
@@ -2219,7 +2230,7 @@ _ES: dict[str, str] = {
     "Waiting for audio to resume. Your mute setting will be kept.": (
         "Esperando a que vuelva el audio. Se mantendrá tu elección de sonido."
     ),
-    "This video has no audio track. On the LFS PC, restart the video with LFS audio and allow window audio in the browser.": "Este vídeo no tiene pista de audio. En el PC de LFS, reinicia el vídeo con Audio de LFS y permite el audio de la ventana en el navegador.",
+    "No audio track. On the LFS PC, restart sharing with LFS audio enabled. If you use the browser’s window picker, also allow the window’s audio.": "Vídeo sin audio. En el PC del juego, vuelve a compartir con «Audio de LFS» activado. Si eliges la ventana en el navegador, permite también compartir su sonido.",
     "Video sharing ended. Use a new code to reconnect.": "Se ha dejado de compartir el vídeo. Usa un código nuevo para volver a conectar.",
     "Unmute": "Activar sonido",
     "Mute": "Silenciar",
@@ -2456,13 +2467,49 @@ _ES: dict[str, str] = {
 }
 
 
-_DICTS: dict[str, dict[str, str]] = {LANG_SPANISH: _ES}
+def catalogue(language: str) -> dict[str, str]:
+    """Load only the extra catalogue the user needs. Imports are cached by Python."""
+    if language == LANG_SPANISH:
+        return _ES
+    if language == LANG_FRENCH:
+        from .i18n_fr import FR
+
+        return FR
+    if language == LANG_GERMAN:
+        from .i18n_de import DE
+
+        return DE
+    if language == LANG_ITALIAN:
+        from .i18n_it import IT
+
+        return IT
+    if language == LANG_PORTUGUESE:
+        from .i18n_pt import PT
+
+        return PT
+    if language == LANG_RUSSIAN:
+        from .i18n_ru import RU
+
+        return RU
+    if language == LANG_CHINESE:
+        from .i18n_zh import ZH
+
+        return ZH
+    return {}
 
 
 __all__ = [
     "AVAILABLE_LANGS",
+    "LANGUAGE_NAMES",
+    "LANG_CHINESE",
     "LANG_ENGLISH",
+    "LANG_FRENCH",
+    "LANG_GERMAN",
+    "LANG_ITALIAN",
+    "LANG_PORTUGUESE",
+    "LANG_RUSSIAN",
     "LANG_SPANISH",
+    "catalogue",
     "channel_group",
     "channel_label",
     "channel_text",

@@ -44,6 +44,39 @@ def _guest(script: str) -> None:
     _check(_GUEST + js + script)
 
 
+@pytest.mark.parametrize(
+    ("browser", "code", "title"),
+    [
+        ("fr-CA", "fr", "Accès à l’Observateur"),
+        ("de-AT", "de", "Zugriff auf den Beobachter"),
+        ("it-IT", "it", "Accesso all’Osservatore"),
+        ("pt-PT", "pt", "Acesso ao Observador"),
+        ("pt-BR", "pt", "Acesso ao Observador"),
+        ("ru-RU", "ru", "Доступ к наблюдателю"),
+        ("zh-CN", "zh", "访问观察台"),
+        ("xx", "en", "Observer access"),
+    ],
+)
+def test_browser_locale_and_manual_switch_never_request_access(browser, code, title):
+    page = pairing_page("test").decode()
+    js = page.split('<script nonce="test">', 1)[1].split("</script>", 1)[0]
+    _check(
+        _GUEST.replace('language:"es"', f'language:"{browser}"')
+        + js
+        + f"""
+assert.equal($("title").textContent,"{title}");
+assert.equal($("language").value,"{code}");
+for(const lang of ["en","es","fr","de","it","pt","ru","zh"]) {{
+  $("language").value=lang;
+  $("language").change();
+  assert.equal(document.documentElement.lang,lang);
+  assert.ok($("language").ariaLabel && $("request").textContent);
+}}
+assert.deepEqual(actions,[]);
+"""
+    )
+
+
 def test_transient_failures_keep_the_ticket_and_retry_only_checks():
     _guest(r"""
 queue.push({code:"000042",expires:120},"offline",503,"timeout",{approved:true});
@@ -53,7 +86,8 @@ await flush();
 await step(2000);
 assert.match($("status").textContent,/Reconectando/);
 assert.equal($("code").textContent,"000042");
-$("language").click();
+$("language").value="en";
+$("language").change();
 assert.match($("status").textContent,/Reconnecting/);
 await step(2000);
 await step(2000);

@@ -1,0 +1,2631 @@
+# LFS Race Engineer · Manual do utilizador
+
+O Studio permite analisar voltas, gravar uma sessão e acompanhar um piloto em
+direto. Mantenha este manual aberto ao lado da janela principal. Prima
+<kbd>Shift</kbd>+<kbd>F1</kbd> para abrir o manual e <kbd>F1</kbd> para consultar
+o guia de canais. Os nomes em negrito correspondem aos controlos da aplicação.
+
+F. Martinez Gamo (wuu no LFS, naiqun na CESAV) criou o LFS Race Engineer inspirado pela sua experiência como membro da comunidade [CESAV](https://www.cesav.es/) e da equipa [BRM](https://www.cesav.es/index.php?pid=6&team=46).
+
+[JaumeAC](https://www.cesav.es/index.php?pid=37&piloto=2859) (BRM) · Piloto de testes e responsável por testar a aplicação
+
+## Índice
+
+| Tarefa | Secções |
+| --- | --- |
+| Início | [1. Instalação](#1-instalação-e-atualizações) · [2. Ligar ao LFS](#2-ligação-ao-lfs) · [3. Janela e atalhos](#3-a-janela-do-studio) · [4. Escolher voltas](#4-selecionar-voltas-e-fixar-uma-referência) |
+| Comparação | [5. Análise e canais](#5-análise-e-canais-de-telemetria) · [6. Amortecedores](#6-amortecedores) · [7. Setores](#7-setores) · [8. Série de voltas](#8-série-de-voltas) |
+| Em direto | [9. Gravar](#9-gravar-uma-sessão) · [10. Overlay](#10-o-separador-overlay) · [11. RV](#11-duplicar-o-overlay-em-rv) · [12. Observador](#12-o-separador-observador) |
+| Na pista | [Tráfego e radar](#107-distinguir-adversários-e-tráfego) · [Mapa em direto e cores](#108-mapa-em-direto-e-cores) · [Painel do piloto](#123-painel-do-piloto-observado) · [Comparar setores](#124-comparar-setores-em-direto) |
+| Consulta | [13. Mapa e altimetria](#13-mapa-e-altimetria) · [14. Menus e RAF](#14-menus-e-importação-de-repetições) · [15. Dados do carro](#15-dados-do-carro) · [16. Ficheiros e cópias](#16-ficheiros-e-cópias-de-segurança) |
+| Partilhar | [Partilhar a página](#partilhar-a-página) · [Partilhar vídeo em direto](#partilhar-vídeo-em-direto) · [Partilhar pela Internet](#partilhar-pela-internet) · [Partilhar o controlo da câmara](#partilhar-o-controlo-da-câmara) · [Próxima paragem (F12)](#próxima-paragem-f12) |
+| Ajuda | [17. Exemplos](#17-três-formas-de-trabalhar) · [18. Resolver problemas](#18-resolução-de-problemas) · [19. Limites](#19-como-interpretar-os-resultados) |
+
+## 1. Instalação e atualizações
+
+O instalador inclui a aplicação e as respetivas dependências. Precisa do Windows
+10 de 64 bits (versão 1809) ou posterior. Para receber dados em direto é
+necessário o LFS 0.8B ou posterior. Pode analisar voltas guardadas com o LFS
+fechado.
+
+1. Na [página de versões](https://github.com/fermga/LFS-Race-Engineer/releases),
+   descarregue `lfs-race-engineer-setup-x.y.z.exe` e o ficheiro `.sha256`
+   correspondente. O nome de uma compilação local pode incluir o identificador
+   curto do commit. Para distinguir compilações da mesma versão, consulte
+   **Ajuda → Acerca de**.
+2. O instalador não tem assinatura digital. Confirme a origem antes de o abrir.
+   Execute `Get-FileHash .\ficheiro.exe -Algorithm SHA256` no PowerShell com o
+   nome real do ficheiro. Compare o resultado com a soma de verificação publicada
+   para essa compilação. Se forem diferentes, interrompa a instalação e obtenha
+   outra cópia.
+3. Escolha entre instalar apenas para o seu utilizador ou para todos os
+   utilizadores do computador. A segunda opção requer permissões de
+   administrador. Pode criar um atalho no ambiente de trabalho e incluir o Studio
+   entre as aplicações que abrem ficheiros CSV.
+4. Abra *LFS Race Engineer* pelo menu Iniciar ou pelo atalho. Se já tem voltas
+   gravadas, consulte
+   [Selecionar voltas](#4-selecionar-voltas-e-fixar-uma-referência). Para gravar
+   ou ver dados em direto, consulte [Ligação ao LFS](#2-ligação-ao-lfs).
+
+Antes de atualizar, pare a captura e feche o Studio. Execute o novo instalador na
+mesma pasta. Se usava a disposição antiga com painéis empilhados, o mapa e a
+altimetria passam para a direita. A janela principal mantém o tamanho e a
+posição. A visibilidade do registo da captura também se mantém.
+
+Se o instalador avisar que há outros ficheiros na pasta, escolha uma pasta vazia
+ou a instalação anterior do LFS Race Engineer. A desinstalação preserva as
+gravações, o perfil, as vistas guardadas e as calibrações dos carros. Consulte
+[Ficheiros e cópias de segurança](#16-ficheiros-e-cópias-de-segurança).
+
+[Voltar ao índice](#índice)
+
+## 2. Ligação ao LFS
+
+O Studio recebe a telemetria pela rede. Se iniciar o LFS manualmente, configure
+OutSim e OutGauge uma vez e ative o InSim sempre que abrir o jogo. Para
+acompanhar os tempos basta o [InSim](#22-insim-dentro-do-lfs). No Windows, também
+pode [iniciar o LFS como espectador](#iniciar-como-espectador-no-windows).
+
+### 2.1. OutSim e OutGauge
+
+1. Feche o LFS, pois o jogo reescreve `cfg.txt` ao sair. Faça uma cópia de
+   segurança antes de o editar. Se ainda não abriu o LFS, abra-o e feche-o uma
+   vez para criar o ficheiro.
+2. No Studio, abra **Ferramentas → Configurar LFS…** e clique em
+   **Copiar linhas de cfg.txt**. As linhas incluem as portas indicadas em
+   **Ferramentas → Definições de captura…**. Use portas UDP diferentes para
+   OutSim e OutGauge.
+3. Abra o `cfg.txt` original da pasta do LFS num editor de texto. Substitua as
+   entradas de OutSim e OutGauge pelas linhas copiadas. Deixe apenas uma linha
+   por definição e mantenha o resto do ficheiro intacto.
+4. Guarde o ficheiro. A linha `OutSim Opts 1ff` ativa os canais de cada roda, os
+   comandos do piloto e a distância percorrida na volta.
+
+### 2.2. InSim dentro do LFS
+
+Se usou o [arranque como espectador](#iniciar-como-espectador-no-windows), o
+InSim já está ativo. Ao iniciar o LFS manualmente, abra
+**Ferramentas → Configurar LFS…** e clique em **Copiar comando do InSim**. No LFS
+prima <kbd>T</kbd>, cole o comando (`/insim 29999` por predefinição) e prima
+Enter. Quando o Studio estabelecer a ligação, o indicador da barra de captura
+passa a verde. O comando é para o chat, não deve ser escrito em `cfg.txt`.
+
+Para experimentar o overlay, marque **Só overlay (sem gravar CSV)** em
+**Definições de captura…**, prima **● CAPTURAR** e conduza na vista do piloto. Em
+**Overlay**, ative os indicadores de mudança e velocidade.
+
+### 2.3. Portas
+
+| Serviço | Porta | Dados |
+| --- | --- | --- |
+| OutSim | 30000 (UDP) | Posição, velocidade, aceleração e, por roda, carga, deslizamento, suspensão e temperatura do ar no pneu |
+| OutGauge | 30001 (UDP) | Regime, mudança, combustível, luzes do painel e posição dos pedais |
+| InSim | 29999 (TCP) | Voltas, parciais, posições, bandeiras, paragens nas boxes e outros carros |
+
+Por predefinição, o LFS envia os dados para `127.0.0.1` neste computador. Se
+mudar uma porta em **Ferramentas → Definições de captura…**, abra de novo
+**Configurar LFS…**. Para OutSim ou OutGauge, repita a secção 2.1 com as novas
+linhas. Para InSim, use o novo comando na secção 2.2.
+
+Se o LFS estiver noutro computador, indique o endereço desse computador em
+**Anfitrião do InSim** nas **Definições de captura…**. No respetivo `cfg.txt`,
+introduza o endereço do PC do Studio em `OutSim IP` e `OutGauge IP`.
+
+### 2.4. Verificar a ligação
+
+Verifique primeiro o InSim e percorra alguns metros com a captura ativa. Se a
+mudança variar mas faltarem dados das rodas, verifique o OutSim. Se houver dados
+de movimento mas faltarem combustível e mudança, verifique o OutGauge. Pare o
+teste e desmarque **Só overlay (sem gravar CSV)** antes de gravar voltas. O
+[indicador e os contadores](#9-gravar-uma-sessão) permitem distinguir a ligação
+da gravação.
+
+[Voltar ao índice](#índice)
+
+## 3. A janela do Studio
+
+A barra superior permanece visível em toda a aplicação. Clique em
+**Escolher voltas**, à esquerda, para abrir a lista. A opção selecionada na barra
+determina o conteúdo da área central.
+
+| Área | Para que serve |
+| --- | --- |
+| **Análise** | Consulte os tempos em **Resumo**, **Setores** e **Série de voltas**. Compare os comandos do piloto com a resposta do carro em **Travões**, **Motor** e **Equilíbrio do carro**. Estude o chassis em **Pneus**, **Suspensão** e **Amortecedores**. Ao regressar, verá a última página consultada. |
+| **Overlay** | Escolha os indicadores que aparecem sobre o jogo e configure cada camada. |
+| **Observador** | Acompanhe um piloto e partilhe a sessão em direto num navegador. |
+| **Canais de telemetria** | Escolha sinais individuais e organize os gráficos. O painel **Canais**, à esquerda, atua sobre o gráfico ativo. |
+
+**Mapa do circuito** e **Altimetria** partilham o painel direito. Alterne entre
+ambos na parte inferior. Arraste o cabeçalho de um painel para o colocar noutro
+lado ou o deixar flutuante. Em **Ver**, pode recuperar painéis fechados e mostrar
+o **Registo da captura**. Use **Ver → Repor disposição** para voltar à posição
+inicial.
+
+A barra de estado indica a pasta ativa, o progresso do carregamento e a posição
+do cursor em metros ou segundos. Clique no ícone de informação junto a uma medida
+para saber como a interpretar. Consulte **Ajuda → Guia de canais…** para ver as
+definições dos sinais.
+
+### O que a aplicação guarda
+
+O Studio guarda o espaço de trabalho, a seleção dos ficheiros que ainda se
+encontram na pasta, as referências por carro e circuito, as vistas, as definições
+de captura e a posição das camadas. Ao fechar o Studio normalmente, a disposição
+da janela é guardada. Uma atualização da interface pode repor os painéis na
+posição original.
+
+### Idioma
+
+Em **Ver → Idioma**, escolha **English**, **Español**, **Français**, **Deutsch**,
+**Italiano**, **Português**, **Русский** ou **简体中文**. Na primeira utilização, o
+Studio adota o idioma do sistema se estiver disponível. Caso contrário, abre em
+inglês. A alteração aplica-se na próxima abertura. Pode reiniciar agora ou mais
+tarde.
+
+O idioma aplica-se ao Studio, ao overlay, ao Observador, ao guia de canais e a
+este manual. Os convidados podem escolher o idioma da página de acesso pela
+Internet. Depois de entrarem, veem o Observador no idioma do anfitrião.
+
+### Atalhos de teclado
+
+| Tecla | Ação |
+| --- | --- |
+| <kbd>Ctrl</kbd>+<kbd>O</kbd> | **Ficheiro → Abrir espaço de trabalho…** |
+| <kbd>Ctrl</kbd>+<kbd>L</kbd> | Abrir a lista de voltas com o cursor no campo de pesquisa |
+| <kbd>Espaço</kbd> | Marcar ou desmarcar a volta atual com a lista ativa |
+| <kbd>Esc</kbd> | Fechar a lista flutuante |
+| <kbd>F5</kbd> | **Ficheiro → Atualizar capturas** |
+| <kbd>Ctrl</kbd>+<kbd>Q</kbd> | **Ficheiro → Sair** |
+| <kbd>F1</kbd> | **Ajuda → Guia de canais…** |
+| <kbd>Shift</kbd>+<kbd>F1</kbd> | **Ajuda → Manual do utilizador…** |
+
+[Voltar ao índice](#índice)
+
+## 4. Selecionar voltas e fixar uma referência
+
+### 4.1. Abrir uma pasta
+
+Clique em **Escolher voltas** no canto superior esquerdo. Se já houver ficheiros
+selecionados, o botão apresenta **Voltas** e a quantidade. Passar o rato por cima
+não abre a lista.
+Use <kbd>Ctrl</kbd>+<kbd>L</kbd> para escrever diretamente no filtro.
+O mapa continua visível à direita.
+
+Clique em **Abrir pasta…** no painel **Capturas** ou prima
+<kbd>Ctrl</kbd>+<kbd>O</kbd>. Escolha a pasta dos ficheiros CSV de captura.
+O Studio pesquisa também as subpastas. Confirme o caminho junto ao botão. Mudar
+de pasta limpa o filtro e a seleção anterior.
+
+Esta pasta torna-se o espaço de trabalho das próximas gravações. A pasta inicial
+é `Documentos\LFS Race Engineer`. Escolha uma localização fora da pasta do jogo
+com permissão de escrita. **Fixar** mantém a lista aberta. Feche o painel com ×
+para voltar à lista flutuante. Esta fecha ao voltar a clicar no botão, ao clicar
+fora ou ao premir <kbd>Esc</kbd>. Também se oculta quando afasta o rato, exceto
+durante a pesquisa.
+
+### 4.2. Selecionar uma volta ou uma série de voltas
+
+| Coluna | Significado |
+| --- | --- |
+| **Ficheiro** | Nome do ficheiro |
+| **Tipo** | **Sessão** para uma série completa, **Volta** e número para uma volta individual, **Importada** para uma volta importada do LFS. **(parcial)** indica uma volta incompleta e **(início)** uma partida da grelha. |
+| **Carro**, **Circuito** | Códigos usados pelo LFS, por exemplo `XFG` e `BL1` |
+| **Amostras** | Número de amostras do ficheiro |
+| **Volta (s)** | Tempo do LFS ou, se faltar, tempo medido no ficheiro. Em branco numa sessão. |
+| **Dist. (m)** | Distância percorrida |
+| **Tamanho (KB)** | Tamanho do ficheiro |
+
+1. Filtre por ficheiro, carro ou circuito. Clique no cabeçalho de uma coluna para
+   ordenar. A volta selecionada em primeiro lugar mantém a prioridade.
+2. Clique numa linha para analisar uma volta. Marque as caixas de outras voltas
+   para as adicionar e desmarque-as para as retirar. Ctrl e Shift são opcionais.
+3. Para analisar uma série, filtre a lista e clique no botão que indica quantos
+   ficheiros visíveis serão selecionados. Verifique se inclui sessões, voltas
+   parciais ou partidas da grelha. **Desmarcar** limpa a seleção.
+4. **Atualizar** (<kbd>F5</kbd>) volta a ler a pasta. O Studio recarrega os
+   ficheiros selecionados se o tamanho ou a data de modificação mudar. Durante a
+   gravação, cada volta aparece assim que é guardada. Os CSV antigos podem
+   demorar um pouco a ser identificados.
+
+A referência fixa conta como mais um ficheiro se não estiver na seleção. Até três
+ficheiros, os resultados aparecem à medida que são carregados. A partir de
+quatro, consulte a barra de estado. Os gráficos são atualizados em conjunto após
+o carregamento ou erro de todos os ficheiros. O mapa pode apresentar as
+trajetórias antes. Se alterar a seleção durante a leitura, a nova seleção terá
+prioridade. Confirme as voltas antes de exportar.
+
+### 4.3. Comparar sempre com a mesma volta
+
+A primeira volta marcada é a referência **(ref)**. Clique, por exemplo, na volta
+3 e marque a caixa da volta 5. A comparação mostra as diferenças da volta 5 face
+à 3. A volta 3 continua a ser a referência depois de ordenar por tempo.
+
+- Clique com o botão direito na volta 3 e escolha
+  **Usar como volta de referência**. Escolha uma volta completa com carro e
+  circuito identificados. Uma estrela (★) indica a referência fixa.
+- O Studio guarda uma referência por carro e circuito. O primeiro ficheiro
+  selecionado determina qual se aplica. Se o ficheiro de referência ainda
+  existir, o Studio inclui-o nas comparações mesmo que a caixa esteja desmarcada.
+- Escolha **Deixar de usar como referência** no mesmo menu para voltar a utilizar
+  a primeira volta marcada.
+
+**Setores** e **Série de voltas** usam os ficheiros marcados. **Amortecedores**
+compara as duas primeiras voltas marcadas. Marque a referência para a incluir
+nestas páginas. Um ficheiro de sessão permite percorrer a série completa. As
+médias, tendências e a melhor volta teórica usam voltas lançadas completas.
+Excluem ficheiros de sessão, voltas parciais e partidas da grelha.
+
+[Voltar ao índice](#índice)
+
+## 5. Análise e canais de telemetria
+
+Em **Capturas**, marque voltas do mesmo carro no mesmo circuito. Escolha um dos
+nove separadores de **Análise** consoante os dados que pretende comparar.
+
+| Separador | O que pode comparar |
+| --- | --- |
+| **Resumo** | Tempo ganho ou perdido em cada curva, velocidade, pedais e direção. |
+| **Setores** | Tempos parciais de todas as voltas marcadas e melhor combinação possível. |
+| **Série de voltas** | Ritmo, regularidade, combustível e evolução das quatro rodas. |
+| **Travões** | Início da travagem, posição do pedal, desaceleração, bloqueios e força de travagem por eixo. |
+| **Motor** | Mudanças, regime do motor, acelerador, patinagem e velocidade à saída da curva. |
+| **Equilíbrio do carro** | Deriva de cada eixo, resposta à direção e acelerações combinadas. |
+| **Pneus** | Deslizamento, temperatura e carga de cada roda. |
+| **Suspensão** | Curso, velocidade do amortecedor, rolamento e cabeceio da carroçaria e cambagem. |
+| **Amortecedores** | Distribuição das velocidades da haste nas duas primeiras voltas marcadas. |
+
+Em **Resumo** e nos cinco separadores de **Travões** a **Suspensão**, a primeira
+volta da comparação (L1) serve de referência. Pode ser a que fixou com a
+estrela. Se comparar duas ou mais voltas, o cabeçalho mostra inicialmente os
+valores da L2. Use **Volta** para escolher outra. A escolha aplica-se aos seis
+separadores e os gráficos mantêm as curvas de todas as voltas. Se escolher a L1,
+verá os valores dessa volta sem diferenças.
+
+Os separadores **Setores**, **Série de voltas** e **Amortecedores** usam apenas
+as voltas marcadas. Para incluir a referência fixa nestes três separadores,
+marque também a respetiva caixa. As secções 6 a 8 explicam os cálculos.
+
+Use **Ir para o gráfico** para aceder ao bloco pretendido. Nos cinco separadores
+técnicos, clique num grupo para reunir os gráficos relacionados.
+**Todos os gráficos** repõe a lista completa. Clique em ⓘ junto de um indicador
+ou gráfico para ler a explicação. Para a fechar, prima <kbd>Esc</kbd> ou clique
+fora da caixa.
+
+### 5.1. Comparar uma curva com a referência
+
+Em **Resumo**, **Tempo de volta** usa o tempo válido do LFS ou, na falta de um
+tempo oficial, o da captura. **Velocidade máxima** dá prioridade à velocidade em
+relação ao solo e recorre ao velocímetro se esse dado faltar. **A fundo** e
+**A travar** indicam percentagens de tempo.
+
+Escolha **Distância** e clique numa linha de **Curva a curva**. As faixas
+numeradas delimitam as curvas do mapa. O cursor desloca-se para o vértice, o
+ponto mais apertado da curva. O vértice é o mesmo nas duas voltas, mesmo que
+cada piloto atinja a velocidade mínima num ponto diferente. Se não dispuser da
+geometria do circuito, a aplicação tenta identificar as curvas a partir da
+trajetória registada. Nesse caso, a numeração pode variar de volta para volta.
+
+| Coluna | Como interpretar |
+| --- | --- |
+| **Entrada [km/h]**, **Mín. [km/h]**, **Saída [km/h]** | Velocidades nos limites da faixa e velocidade mínima no seu interior. Entre parênteses surge a diferença face à referência em km/h. |
+| **Trava [m antes]** | Primeiro ponto em que o pedal do travão ultrapassa os 2 % até se atingir a velocidade mínima. `146 (16 m antes)` indica que começou a travar a 146 m do vértice e a referência a 130 m. |
+| **A fundo [m depois]** | Primeiro ponto com pelo menos 98 % de acelerador a partir da velocidade mínima. `89 (19 m depois)` indica que a referência acelerou a fundo a 70 m do vértice. Um valor negativo situa o ponto antes do vértice. |
+| **Além do limite [s]** | Segundos de bloqueio, patinagem e deslizamento lateral dianteiro ou traseiro dentro da faixa. Só aparecem durações a partir de 0,05 s. Os fenómenos podem ocorrer em simultâneo. |
+| **Tempo [s]** e **Δ ref. [s]** | Duração do troço e segundos ganhos (−) ou perdidos (+) face à referência. As barras à esquerda indicam ganhos e as da direita, perdas. |
+
+A procura do início da travagem começa até 250 m antes da faixa, sem recuar para
+lá do fim da curva anterior. A procura do ponto de aceleração a fundo
+prolonga-se até 250 m depois da faixa. Um travessão nas colunas dos pedais
+indica que o ponto não foi detetado. Só há comparação se o ponto tiver sido
+detetado nas duas voltas. **Retas** agrupa os troços entre curvas e **Volta**
+apresenta o total.
+
+Passe a **Travões** ou **Motor** para examinar a mesma curva. Use as setas junto
+ao seletor para percorrer as curvas. Os gráficos incluem até 100 m de cada lado
+para mostrar a aproximação e a saída. **Tempo em curva** mede apenas o tempo
+dentro da faixa. **Δ tempo** mostra ou oculta a diferença de tempo acumulada
+desde a linha de meta. Se entrar com +0,30 s e sair com +0,10 s, ganhou 0,20 s
+nessa curva e continua 0,10 s atrás.
+
+**Volta completa** repõe os valores gerais e o mapa completo. Ao ajustar o zoom
+manualmente, os indicadores voltam a referir-se à volta inteira. As diferenças
+numéricas resultam de subtrair a referência ao valor selecionado. Passar de 64 %
+para 62 % corresponde a −2 pontos percentuais (pp).
+
+### 5.2. Travagem e saída de curva
+
+Em **Travões**, comece por **Resposta dos pedais**. Compare a velocidade, a
+posição do pedal do travão e a aceleração longitudinal. Um valor negativo indica
+desaceleração. **Travagem máxima** exprime a sua intensidade em g e usa o
+percentil 99 para reduzir a influência de picos isolados. **Travagens** conta
+cada vez que o pedal ultrapassa os 2 % e inclui uma travagem já em curso ao
+cruzar a meta.
+
+Em **Repartição e bloqueios**, identifique a primeira roda a bloquear e
+verifique quanto carregou no pedal nesse ponto. **Travagem dianteira** resume a
+proporção da força de travagem exercida pelos pneus dianteiros. O cálculo usa a
+mediana das amostras em que o pedal ultrapassa os 30 %.
+
+**Potência de travagem** estima em kW a energia que o carro perde por segundo ao
+travar. Quando o pedal do travão ultrapassa os 5 %, o Studio multiplica a força
+longitudinal resultante dos pneus que se opõe ao movimento pela velocidade do
+carro. Nos restantes casos, mostra zero. Compare travagens com velocidades de
+entrada semelhantes. Esta estimativa não permite determinar a temperatura dos
+travões.
+
+Em **Motor**, abra **Passagens de caixa** para acompanhar a velocidade, o regime
+do motor e a mudança engrenada. No cursor, N indica o ponto morto (0) e R a
+marcha-atrás (−1). A passagem pelo ponto morto entre duas mudanças conta como
+uma só passagem de caixa. **Sem usar os pedais** mede a percentagem de tempo com
+o acelerador e o travão a 2 % ou menos, independentemente da velocidade. O canal
+`coasting` usa uma regra diferente. Só fica ativo se ambos os pedais estiverem
+abaixo de 5 % e a velocidade for superior a 3 m/s. **Combustível usado** indica
+a diferença entre os níveis inicial e final em percentagem do depósito.
+
+Em **Saída de curva**, compare o ponto em que começa a acelerar, o momento em
+que acelera a fundo e a eventual patinagem de uma roda. Se acelerar mais cedo e
+sair mais devagar, verifique a patinagem e a velocidade mínima antes de atribuir
+a diferença à mudança escolhida.
+
+### 5.3. Equilíbrio e aderência por roda
+
+Em **Equilíbrio do carro**, **Entrada em curva** reúne a direção, a rotação do
+carro e a deriva. Compare a rotação medida com a estimada a partir da velocidade
+e da direção. Se as duas curvas do gráfico tiverem o mesmo sinal, a mais
+afastada de zero indica uma rotação mais rápida. Verifique se, a velocidades
+semelhantes, o carro roda mais quando vira mais o volante.
+
+**Equilíbrio em curva** estima qual dos eixos desliza mais. Para cada amostra, o
+Studio calcula o valor absoluto da tangente do ângulo de deriva de cada roda e
+tira a média por eixo. Depois subtrai a média traseira à dianteira. Para ângulos
+pequenos, o resultado aproxima-se da diferença de deriva entre eixos. O valor da
+volta é a mediana das amostras com pelo menos 0,5 g de aceleração lateral em
+qualquer dos sentidos. O Studio indica subviragem a partir de +0,5°,
+sobreviragem para valores iguais ou inferiores a −0,5° e equilíbrio neutro entre
+estes limites.
+
+Ao escolher uma curva, **Equilíbrio de deriva** usa as amostras dessa faixa.
+Compare os valores com os segundos de deslizamento de cada eixo. Uma mediana
+próxima de zero pode ocultar uma mudança de comportamento entre a entrada e a
+saída.
+
+Em **G-G · volta completa**, cada ponto combina a aceleração lateral no eixo
+horizontal com a longitudinal no eixo vertical. Os círculos assinalam 0,5 g, 1 g
+e 1,5 g. O diagrama mostra as combinações atingidas ao longo de toda a volta,
+mesmo que tenha escolhido uma curva.
+
+Em **Pneus**, distinga estas duas medidas.
+
+- **No limite** indica a percentagem de tempo com pelo menos um pneu em que 95 %
+  ou mais da zona de contacto está a deslizar (`SlipFraction` ≥ 0,95). Isto pode
+  acontecer sem que se assinale um bloqueio, patinagem ou deslizamento lateral.
+- **Deslizamentos** permite localizar esses três fenómenos por roda. O bloqueio
+  inclui as rodas que giram demasiado devagar a partir dos 25 km/h. A patinagem
+  indica uma rotação excessiva. O deslizamento lateral é contabilizado a partir
+  dos 10,8 km/h. Se o mesmo fenómeno ocorrer em várias rodas ao mesmo tempo,
+  conta apenas uma vez no total desse tipo. Uma roda pode patinar e deslizar
+  lateralmente em simultâneo.
+
+Compare **Aderência e carga** com **Temperatura e carga** no mesmo ponto. A
+temperatura é a do ar no interior do pneu. **Pneu mais quente** compara as
+médias dos últimos dois segundos de cada roda. Em **Série de voltas** usa-se a
+última leitura de cada roda.
+
+### 5.4. Movimento da suspensão
+
+Em **Suspensão**, use **Curso e amortecimento** para localizar movimentos
+rápidos da haste do amortecedor. Um valor positivo indica compressão e um valor
+negativo, extensão. Se detetar um pico isolado, verifique o curso e a carga
+dessa roda no mesmo ponto do mapa.
+
+O curso utilizado em cada eixo corresponde ao da roda com maior curso. Para
+reduzir a influência de leituras isoladas, excluem-se 0,5 % das amostras de cada
+extremo. O valor indica quanto se deslocou a suspensão. Por si só, não permite
+determinar a altura ao solo nem confirmar se o fundo do carro tocou no asfalto.
+
+Em **Atitude e cambagem**, acompanhe o rolamento da carroçaria nas mudanças de
+direção, o cabeceio ao travar ou acelerar e a cambagem de cada roda em relação
+ao piso. **Rolamento por g** resume a inclinação lateral por cada g a partir de
+0,5 g de aceleração lateral. Ao escolher uma curva, verá as inclinações máximas
+da carroçaria em valor absoluto.
+
+### 5.5. Canais de telemetria e vistas guardadas
+
+Abra **Canais de telemetria** na barra superior para investigar um sinal
+específico. Por exemplo, para estudar a saída de uma curva, compare a rotação
+das rodas, a velocidade indicada e a velocidade em relação ao solo no separador
+Transmissão.
+
+Uma vista reúne separadores, gráficos e sinais. Pode reutilizá-la com outras
+voltas. A seleção de ficheiros em **Capturas** é guardada à parte.
+
+O seletor superior apresenta duas vistas, seguidas das que guardou. Escolha
+**Vista em branco** para começar com um gráfico vazio e marque em **Canais** os
+sinais que pretende comparar.
+
+A **Vista padrão** organiza os gráficos em seis separadores.
+
+| Separador | O que pode comparar |
+| --- | --- |
+| Pedais | Posição e velocidade de acionamento do acelerador e do travão, sobreposição (ambos acima de 5 %), andamento por inércia (ambos abaixo de 5 % a mais de 3 m/s) e travagem com direção. O indicador **Sem usar os pedais** de **Motor** usa outro limiar (secção 5.2). |
+| Contacto | Deslizamento longitudinal, ângulo de deriva e potência dissipada por cada pneu, com a temperatura do ar num gráfico de barras. |
+| Cargas | Transferências de carga longitudinais e laterais, repartição da carga e compressão das suspensões dianteira e traseira. |
+| Direção | Ângulos das duas rodas dianteiras, binário no volante, movimentos e correções da direção. |
+| Forças | Forças longitudinais e laterais dos pneus e acelerações do carro no diagrama G-G. |
+| Transmissão | Regime do motor, rotação das rodas, velocidade indicada e em relação ao solo e utilização da embraiagem. |
+
+**Guardar** conserva todos os separadores da vista, os respetivos gráficos e os
+canais de cada gráfico. Se partir de uma das duas vistas incluídas, escolha um
+nome para a sua. Depois poderá abri-la no mesmo seletor. Um ponto no botão
+indica alterações por guardar.
+
+A seta junto a **Guardar** dá acesso a **Guardar como…** para criar uma cópia
+com outro nome e a **Eliminar** para apagar a vista personalizada que está
+aberta. As duas vistas incluídas mantêm-se sempre disponíveis. Se mudar de vista
+ou fechar a aplicação com alterações pendentes, pode guardá-las antes de sair.
+
+### 5.6. Organizar separadores e gráficos
+
+- Em **+ Adicionar**, escolha **Separador** para criar outro separador. Faça
+  duplo clique no nome para o alterar ou arraste o separador para o mover.
+  Clique com o botão direito para aceder a **Mudar nome do separador…** e
+  **Fechar separador**. A vista mantém pelo menos um separador.
+- Para adicionar um gráfico ao separador atual, abra **+ Adicionar** e escolha
+  **Gráfico**, **Barras** ou **Dispersão XY**.
+- Clique num gráfico ou no respetivo título. A moldura azul identifica o gráfico
+  a editar ou exportar. Os sinais aparecem no painel lateral **Canais**.
+  **Só este gráfico** amplia o gráfico ativo. Volte a clicar no botão para ver
+  os restantes sem perder o nível de zoom.
+- As setas na barra de título deslocam o gráfico para cima ou para baixo e o X
+  remove-o. Arraste a linha entre dois gráficos para ajustar a altura de cada
+  um. Clique no lápis para abrir **Editar gráfico** e alterar o título, o tipo e
+  os canais.
+
+Cada tipo de gráfico permite comparar os dados de uma forma diferente.
+
+- **Gráfico** admite até oito canais. **Sobrepostas** agrupa os sinais com
+  escalas e unidades compatíveis. Desmarque a opção para separar as curvas.
+  **Norm** ajusta cada curva a uma escala de 0 a 1 para comparar a forma de
+  sinais com unidades diferentes.
+- **Barras** mostra uma barra por volta para cada canal. **No cursor** substitui
+  a média da volta pelo valor no último ponto assinalado. Até assinalar um
+  ponto, verá a média.
+- **Dispersão XY** representa um canal em função de outro. Marque primeiro o
+  canal X e depois o Y. Também pode procurar um sinal no editor e clicar em
+  **Atribuir a X** ou **Atribuir a Y**. O diagrama G-G do separador Forças
+  compara a aceleração lateral com a longitudinal.
+
+### 5.7. Escolher canais no painel lateral
+
+Marque uma caixa para adicionar um sinal ao gráfico ativo ou desmarque-a para o
+remover. Se fechar o painel, volte a abri-lo em **Ver → Canais** enquanto
+estiver em **Canais de telemetria**.
+
+| Grupo | Conteúdo |
+| --- | --- |
+| **Piloto** | Acelerador, travão, embraiagem, travão de mão, direção e binário no volante |
+| **Veículo** | Velocidade indicada no velocímetro e velocidade real em relação ao solo |
+| **Motor** | Regime do motor, mudança engrenada, combustível e turbo |
+| **Chassis** | Aceleração, velocidade, rotação e inclinação do carro |
+| **Suspensão** | Curso, carga, velocidade do amortecedor e ângulo de direção |
+| **Pneus** | Deslizamento, forças, temperatura e contacto com o solo |
+| **Calculados** | Subviragem, transferência de carga, utilização do atrito e outros dados |
+| **Circuito** | Curvatura, inclinação, largura e distância à trajetória de referência |
+| **Ajudas** | Indicadores do controlo de tração, ABS, limitador das boxes e piscas |
+| **Volta** | Tempo e posição na volta |
+| **Contexto** | Carro, circuito, condições meteorológicas, tempos de volta e parciais |
+
+Pesquise por nome, grupo, identificador no CSV ou unidade. Pode combinar
+palavras sem acentos e pesquisar também pelo nome em inglês. Por exemplo,
+`wheel_FL` encontra os sinais da roda dianteira esquerda. *Disponíveis* mostra
+os canais numéricos da referência. **Marcados** mostra os do gráfico ativo. Pode
+combinar os dois filtros sem alterar a seleção nem a ordem das caixas. Se faltar
+um canal, aparece esbatido. Ao abrir outra volta, a configuração do gráfico
+mantém-se.
+
+Uma predefinição guarda a seleção de canais de um único gráfico. Abra
+**Predefinições** e escolha **Círculo de aderência**, **Transferência de carga**
+ou uma predefinição sua para substituir os canais do gráfico ativo. Em
+**Ações**, use **Guardar…** ou **Eliminar** para gerir as suas predefinições,
+**Limpar tudo** para anular a seleção e **Expandir** ou **Recolher** para
+mostrar ou ocultar o conteúdo dos grupos.
+
+**Ajuda → Guia de canais…** (<kbd>F1</kbd>) explica o que mede cada canal, em
+que unidade e como interpretar os valores.
+
+### 5.8. Ler os gráficos e sincronizar o cursor
+
+**Distância** compara a mesma posição em metros a partir da linha de meta. Os
+metros percorridos desde a grelha de partida até à primeira passagem pela meta
+são negativos. **Tempo** compara os segundos decorridos desde a primeira amostra
+de cada ficheiro. Use este eixo para analisar uma paragem ou uma captura sem
+dados de posição em pista. O mapa e o perfil altimétrico acompanham o eixo
+escolhido.
+
+- Desloque o cursor sobre um gráfico ou use a reprodução no mapa. Nos
+  separadores de análise, junto ao título, verá as leituras mais próximas do
+  cursor e as da referência. Se houver apenas um sinal contínuo e os valores
+  forem diferentes, aparece também a diferença.
+- Em **Canais de telemetria**, consulte a tabela na parte inferior de
+  **Canais**. A tabela conserva a última posição quando o cursor sai do gráfico.
+  Com três ou mais voltas, pode escolher a que pretende ver ao lado de L1 sem
+  alterar as curvas. Um travessão indica que falta a leitura.
+- Use a roda do rato para ampliar ou reduzir o troço da volta apresentado.
+  Arraste para se deslocar e faça duplo clique para voltar a ver a volta
+  completa. **Repor zoom** faz o mesmo em todos os gráficos do separador. Em
+  **Análise**, os gráficos da mesma página com o mesmo eixo deslocam-se em
+  conjunto. Em **Canais de telemetria**, ative **Ligar eixos X** para os
+  sincronizar.
+
+A legenda identifica as voltas. Se uma linha do painel mostrar um único sinal,
+cada volta tem uma cor. Se mostrar vários, cada sinal tem uma cor e o tipo de
+traço distingue as voltas. Para sinais com dois estados, como o bloqueio de uma
+roda, cada volta ocupa uma faixa que fica preenchida enquanto o sinal estiver
+ativo.
+
+Os quatro gráficos da mesma grandeza usam a mesma escala. Na vista das quatro
+rodas, as dianteiras ficam em cima e as traseiras em baixo. FL e FR identificam
+as rodas dianteiras esquerda e direita. RL e RR identificam as traseiras
+esquerda e direita. A escala de um pedal vai de 0 a 100 %, a da aceleração
+centra-se em zero e a da velocidade começa em zero. Alguns eixos excluem picos
+isolados para facilitar a leitura do resto da volta. Ao ampliar o eixo
+horizontal, a escala vertical mantém-se.
+
+Com pelo menos duas voltas comparáveis por distância, a faixa de **Δ tempo**
+indica a diferença em segundos face à L1. Acima de zero está atrás e abaixo de
+zero está à frente. Se a referência incluir parciais do InSim, as linhas de
+pontos assinalam a sua posição. A linha amarela tracejada mostra, quando é
+possível calculá-la, a diferença acumulada ao combinar os melhores setores. É
+atualizada no fim de cada setor. A trajetória teórica do mapa é uma estimativa
+geométrica independente.
+
+### 5.9. Exportar imagens e dados
+
+Aguarde até as voltas estarem carregadas e verifique a legenda. Para exportar a
+volta inteira a partir de um gráfico ampliado, clique em **Repor zoom** antes de
+guardar.
+
+Em **Análise**, clique em **PNG** junto ao gráfico para guardar a imagem ou em
+**CSV** para guardar os dados. Os gráficos por distância ou tempo exportam o
+troço visível. Os gráficos das quatro rodas são guardados em conjunto. O
+diagrama G-G inclui as duas coordenadas de cada ponto. A faixa da diferença de
+tempo tem botões próprios junto à legenda.
+
+Em **Canais de telemetria**, clique no gráfico que pretende exportar. Se houver
+pouco espaço, os nomes dos botões ficam reduzidos a **PNG** e **CSV**, mantendo
+os respetivos menus.
+
+- **Exportar PNG…** guarda a imagem do gráfico ativo. A seta dá acesso a
+  **Gráfico ativo…** e **Separador completo…**. A última opção inclui todos os
+  gráficos do separador, mesmo no modo **Só este gráfico**, e a diferença de
+  tempo se estiver visível. O cabeçalho e a legenda identificam o carro, o
+  circuito, as voltas, os tempos e as cores. Os gráficos por distância ou tempo
+  indicam também o eixo e o troço.
+- **Exportar CSV…** guarda os dados do gráfico ativo. Um gráfico de linhas gera
+  uma linha por amostra visível e por volta. Um gráfico de barras gera uma linha
+  por volta com a média ou a leitura no cursor. Um gráfico de dispersão XY
+  guarda cada par de valores. As unidades mantêm-se mesmo que normalize as
+  curvas para as ver no ecrã.
+- Com **Distância** selecionada, a seta junto a **Exportar CSV…** permite
+  agrupar os dados de um gráfico de linhas ou de todos os gráficos de linhas do
+  separador em intervalos de 5 m. Cada linha inclui a posição, o tempo de volta,
+  a diferença face à referência e a média de cada canal. Um evento assume o
+  valor 1 se tiver ocorrido em qualquer ponto do intervalo. A mudança é a última
+  registada nesse troço. Uma célula vazia indica que as amostras não continham
+  leituras desse canal. Se faltarem todas as amostras de um troço, os valores
+  contínuos são interpolados sempre que possível, mantém-se a mudança anterior e
+  os eventos ficam a 0. Se os eixos estiverem desligados entre si, a exportação
+  do separador completo usa o troço do primeiro gráfico de linhas.
+
+As linhas que começam por `#` descrevem o conteúdo do CSV. Pode abri-lo numa
+folha de cálculo ou lê-lo em Python com `pandas.read_csv(caminho, comment="#")`.
+
+Os CSV dos gráficos usam as unidades apresentadas no ecrã e valores
+arredondados. Para analisar as amostras originais ou reabrir a volta no Studio,
+conserve o [ficheiro de captura](#9-gravar-uma-sessão).
+
+[Voltar ao índice](#índice)
+
+## 6. Amortecedores
+
+Marque uma ou duas voltas em **Capturas**. A primeira é a volta A, representada
+por barras preenchidas. A segunda é a volta B, representada por um contorno
+sobre as barras de A. Se marcar mais voltas, apenas as duas primeiras entram na
+comparação. Confirme os nomes na legenda.
+
+Cada histograma indica com que frequência a haste do amortecedor dessa roda se
+deslocou a diferentes velocidades. À esquerda fica a extensão e à direita a
+compressão. A altura de uma barra é a percentagem de amostras nesse intervalo de
+velocidade entre as amostras com a haste em movimento. Excluem-se as amostras
+com a haste imóvel (0 mm/s), mesmo com o carro em andamento. Se representarem
+pelo menos 0,05 % das amostras de uma das voltas, a percentagem aparece à parte
+para essa roda. As quatro rodas e as duas voltas usam a mesma escala.
+
+**Limiar de baixa velocidade** define a posição das duas linhas tracejadas. O
+valor inicial é 25 mm/s e pode escolher entre 5 e 100 mm/s. A zona central
+costuma refletir o rolamento e o cabeceio da carroçaria. Os movimentos rápidos,
+fora das linhas, podem coincidir com irregularidades no piso ou com a passagem
+pelos corretores. As barras às riscas nas extremidades indicam a percentagem de
+amostras fora da escala, por predefinição acima de 200 mm/s em cada sentido. São
+desenhadas à parte para preservar a escala das restantes.
+
+Com uma volta, a tabela mostra a velocidade média em cada sentido e as
+percentagens a baixa e alta velocidade. Com duas, compara as médias e a
+percentagem a alta velocidade. O cabeçalho destaca a maior diferença a alta
+velocidade (B − A), indicando a roda, o sentido e os pontos percentuais.
+Mantenha o mesmo limiar ao comparar duas séries de voltas. Para localizar um
+movimento rápido, consulte o gráfico de velocidade do amortecedor em
+**Suspensão**.
+
+**PNG** guarda os quatro histogramas. **CSV** inclui a velocidade, o limiar e a
+percentagem de amostras por roda e por volta.
+
+[Voltar ao índice](#índice)
+
+## 7. Setores
+
+Use este separador para localizar o troço onde pode recuperar mais tempo. Se
+mais de metade das voltas marcadas tiverem o mesmo número de parciais do InSim,
+o Studio usa a mediana da posição de cada parcial. O cabeçalho indica
+**Parciais do InSim**. Caso contrário, a aplicação divide a distância em três
+partes iguais.
+
+- **Melhor soma de setores** é o menor tempo obtido ao somar todos os setores de
+  uma única volta lançada válida. O instante de passagem em cada limite de setor
+  é interpolado entre amostras. A soma pode diferir alguns milésimos do tempo
+  registado em **Resumo** e **Série de voltas**.
+- **Melhor teórica** soma o melhor tempo de cada setor, mesmo que os tempos
+  provenham de voltas diferentes. Cada setor identifica a volta em que foi
+  marcado o melhor tempo.
+- **Tempo a recuperar** é a diferença entre a melhor soma de setores e a melhor
+  volta teórica. Por exemplo, 90,40 s menos 90,10 s dão 0,30 s.
+
+Clique no cabeçalho de uma coluna para ordenar a tabela. Cada célula compara o
+tempo com o melhor da coluna, assinalado a verde. A última coluna mostra a
+**Soma de setores** e a última linha, a melhor volta teórica. Selecione uma
+volta lançada para ver em que setor perdeu mais tempo e que parte da perda total
+da volta se deve a esse setor. Se perder 0,20 s num setor e 0,50 s no total,
+esse setor representa 40 %.
+
+As barras agrupam as diferenças em segundos por volta, com uma cor por setor.
+Uma volta com partida parada aparece esbatida, com as barras apenas em contorno.
+Só as voltas lançadas completas podem marcar os melhores tempos por setor. Uma
+captura que não abranja todos os setores fica fora da tabela. Consulte os avisos
+de exclusão antes de interpretar o resultado.
+
+**PNG** guarda o gráfico. **CSV** indica a volta, se pode marcar os melhores
+tempos por setor e a diferença de cada setor face ao melhor tempo.
+
+[Voltar ao índice](#índice)
+
+## 8. Série de voltas
+
+Marque os ficheiros de volta da mesma sessão. A aplicação organiza as voltas por
+ordem cronológica. O contador inclui as voltas carregadas. As médias e a
+tendência excluem ficheiros de sessão, voltas parciais, partidas paradas e
+voltas de entrada e saída das boxes. Os pormenores das exclusões e das paragens
+aparecem por baixo dos indicadores.
+
+Em **Ler volta**, escolha uma volta para ver uma linha vertical em todos os
+gráficos e os respetivos valores junto a cada título. Com duas ou mais voltas
+válidas do mesmo carro no mesmo circuito, verá a diferença face à melhor. A
+diferença face à anterior requer duas voltas consecutivas da mesma sessão.
+**Todas as voltas** repõe a vista geral.
+
+### 8.1. Ritmo e autonomia
+
+- **Tempo médio** indica quantas voltas entram na média. **Regularidade**
+  apresenta o desvio-padrão dos tempos em segundos. Quanto menor for o valor,
+  mais próximos são os tempos. A **Melhor teórica** e a respetiva diferença são
+  calculadas por setores.
+- **Tendência do ritmo** estima a variação em segundos por volta através de uma
+  reta ajustada aos tempos. Um valor positivo indica perda de ritmo e um valor
+  negativo, ganho de ritmo. Com duas voltas há apenas um intervalo. Verifique
+  cada volta antes de atribuir a tendência ao desgaste.
+- **Consumo por volta** indica a média em percentagem do depósito. As voltas com
+  reabastecimento não entram no cálculo do consumo. **Combustível restante**
+  divide o combustível no fim da última volta válida com dados pelo consumo
+  médio. O valor aparece a âmbar abaixo de duas voltas e a vermelho abaixo de
+  uma.
+
+A velocidade máxima e os picos de aceleração indicam a volta em que foram
+registados. O pico longitudinal considera tanto a aceleração como a travagem em
+valor absoluto.
+
+### 8.2. Gráficos por volta
+
+1. **Tempos de volta** assinala a melhor volta com uma linha tracejada. Os
+   pontos sem preenchimento ficam fora da média. Uma seta na margem indica que o
+   tempo está fora da escala.
+2. **Combustível no fim da volta** indica a percentagem do depósito que resta.
+3. **Combustível usado por volta** usa uma escala própria. Se reabastecer, não
+   aparece a barra dessa volta.
+4. **Temperatura dos pneus no fim da volta** usa a última leitura da temperatura
+   do ar no interior de cada pneu.
+5. **Carga vertical máxima (suspensão)** mostra o valor máximo de cada roda. Um
+   pico pode corresponder à passagem por um corretor.
+6. **Uso de atrito p95 (saturação)** mostra o nível ultrapassado por cerca de
+   5 % das amostras de cada roda. A linha em 1,0 assinala o limite estimado.
+7. **Índice de aderência por roda** estima a margem de aderência de 0 a 100 com
+   base nos sinais disponíveis de atrito, deslizamento e temperatura. Quanto
+   maior for o valor, maior é a margem estimada. A linha em 70 serve de
+   referência. O índice resume a volta. A percentagem instantânea do overlay é
+   calculada de outra forma.
+8. **Amortecedores — velocidade RMS da haste** mostra a raiz quadrada da média
+   dos quadrados da velocidade. Os movimentos rápidos têm maior peso no
+   resultado.
+
+A legenda **Rodas** mantém-se visível ao percorrer a página. Os gráficos sem
+dados ficam ocultos. Use **PNG** ou **CSV** no gráfico que pretende guardar.
+Para relacionar, por exemplo, um aumento de temperatura com uma perda de ritmo,
+verifique também o combustível e os deslizamentos nessas mesmas voltas.
+
+[Voltar ao índice](#índice)
+
+## 9. Gravar uma sessão
+
+A barra de captura continua disponível enquanto analisa voltas ou acompanha um
+piloto. Mostra o estado da ligação ao InSim e, em separado, o número de amostras
+recebidas.
+
+### 9.1. Iniciar e parar
+
+1. Antes de sair da garagem, confirme o espaço de trabalho e as definições de
+   captura. Para guardar ficheiros, desmarque **Só overlay (sem gravar CSV)**.
+2. Clique em **● CAPTURAR**. Pode fazê-lo nos menus, na garagem ou em pista. O
+   botão fica temporariamente indisponível durante o arranque da captura. O
+   texto por baixo do indicador diz o que falta para começar a gravar.
+3. Conduza na vista do piloto ou numa vista personalizada. Se necessário, prima
+   V no LFS para mudar de câmara. Verifique se o número de amostras aumenta. O
+   contador **Voltas gravadas** indica quantos ficheiros foram gravados à
+   passagem pela meta.
+4. Clique em **■ PARAR** e aguarde que o Studio termine de gravar os ficheiros.
+   Verifique se as novas gravações aparecem em **Capturas**. Se surgir uma
+   mensagem de erro, leia-a antes de recomeçar.
+
+O botão passa a **■ PARAR** assim que o processo arranca. A gravação das
+amostras começa quando ultrapassa os 3 m/s (10,8 km/h). Uma câmara exterior pode
+interromper o OutSim mesmo que o OutGauge continue ativo. O Studio precisa dos
+dois para obter amostras completas. O modo só de overlay oculta os contadores de
+gravação e reutiliza `_overlay\live.json` no espaço de trabalho, sem criar uma
+pasta para a série de voltas nem ficheiros CSV.
+
+### 9.2. Indicador de ligação
+
+O Studio procura o LFS a cada dois segundos, mesmo com a gravação parada.
+Consulta o estado através de uma ligação InSim chamada `RaceEngineer UI`. Ao
+iniciar a captura, o gravador estabelece uma ligação própria.
+
+| Cor | Significado |
+| --- | --- |
+| Cinzento | O Studio está à procura do LFS ou ainda não detetou o jogo neste computador. |
+| Âmbar | O Studio aguarda uma resposta do InSim, tenta restabelecer a ligação ou não recebeu uma resposta válida. Leia a mensagem junto ao indicador e verifique a porta. Se o LFS estiver noutro computador, o Studio não consegue saber se o jogo está aberto. |
+| Verde | A ligação ao InSim está ativa. O texto pode indicar a versão do LFS, o circuito, o carro e a câmara. Com **Só overlay (sem gravar CSV)**, o indicador mantém-se verde durante a captura. |
+| Vermelho | O gravador está ligado no modo de gravação CSV. Verifique se o número de amostras aumenta para confirmar que o carro está a enviar dados. |
+
+O verde confirma apenas a ligação ao InSim. Os dados das rodas e do painel de
+instrumentos chegam separadamente pelo OutSim e pelo OutGauge. Se faltar algum
+destes grupos, consulte [Ligação ao LFS](#2-ligação-ao-lfs).
+
+### 9.3. Definições de captura
+
+Clique em **Definições…** na barra ou abra
+**Ferramentas → Definições de captura…**. O Studio guarda os valores para a
+próxima captura.
+
+| Campo | O que indicar |
+| --- | --- |
+| **Nome base do ficheiro** | Início do nome dos ficheiros. Por predefinição, `stint`. |
+| **Anfitrião do InSim** | `127.0.0.1` se o LFS estiver neste computador. |
+| **Porta do InSim** | 29999, a menos que tenha indicado outro número no comando `/insim`. |
+| **Porta do OutSim**, **Porta do OutGauge** | 30000 e 30001, respetivamente, se não as tiver alterado no LFS. |
+| **Só overlay (sem gravar CSV)** | Selecione esta opção para usar o overlay sem gravar ficheiros CSV. |
+
+A opção **Partilhar com outros programas** reencaminha os pacotes recebidos
+enquanto a captura está ativa. Use uma porta de entrada diferente para cada
+fluxo e envie cópias para as outras aplicações. O reencaminhamento também
+funciona no modo só de overlay.
+
+| Campo | Função |
+| --- | --- |
+| **Crew Chief** | Envia uma cópia do OutSim para a porta 30000, usada pelo Crew Chief. |
+| **SimHub** | Envia uma cópia do OutSim para a porta 63393 e do OutGauge para a porta 63392, usadas pelo SimHub. |
+| **Enviar também o OutSim para**, **Enviar também o OutGauge para** | Indique uma porta (`4445`) ou o endereço e a porta de outro computador (`192.168.1.20:30000`). Separe vários destinos por vírgulas. |
+
+O Crew Chief costuma usar a porta predefinida do OutSim. Se ativar o
+reencaminhamento e houver um conflito, o Studio propõe uma porta livre a partir
+de 30002 para o OutSim ou de 30003 para o OutGauge. Guarde as definições e volte
+a abrir **Ferramentas → Configurar LFS…**. Com o LFS fechado, repita os passos
+da secção 2.1 com os novos valores. Por exemplo, a linha do OutSim pode passar a
+`OutSim Port 30002`.
+
+Ao usar este método, mantenha desativada a configuração automática do LFS no
+SimHub. Confirme os destinos antes de conduzir. O reencaminhamento partilha a
+sua telemetria em direto.
+
+### 9.4. Registo da captura
+
+**Ver → Registo da captura** abre as mensagens do processo de gravação. Se o
+contador de amostras ficar a zero, procure nas últimas mensagens um conflito de
+portas, um endereço inacessível ou um erro de escrita. A aplicação também guarda
+[registos de diagnóstico](#16-ficheiros-e-cópias-de-segurança).
+
+### 9.5. Ficheiros e recuperação
+
+Cada gravação cria uma subpasta no espaço de trabalho com o nome base, a data e
+a hora. Se o nome já existir, o Studio acrescenta um número, por exemplo `_2`,
+para conservar ambas as gravações. Há dois tipos de ficheiros CSV.
+
+- O ficheiro da sessão abrange toda a série de voltas, incluindo as voltas
+  incompletas.
+- Os ficheiros individuais indicam o carro, o circuito e o número da volta no
+  nome. A volta 00 vai do início da captura à primeira passagem pela meta. Pode
+  corresponder à saída das boxes ou à partida da grelha. A volta em curso ao
+  clicar em **■ PARAR** também fica guardada. Em **Capturas**, estas voltas
+  recebem a indicação **(parcial)** ou **(início)**, conforme o caso.
+
+O Studio grava à medida que conduz e usa o tempo de volta do LFS quando
+disponível. Se a barra de captura indicar um erro de escrita, pare a captura,
+verifique o espaço livre e as permissões da pasta e inicie uma nova gravação. Um
+ficheiro `.csv.part` pode conter apenas parte da volta. Exclua-o das
+comparações.
+
+Após uma interrupção, verifique a última volta antes de a comparar. Se reiniciar
+o LFS durante a captura, o Studio tenta restabelecer a ligação. Volte a ativar o
+InSim no LFS e confirme que o contador de amostras volta a aumentar.
+
+[Voltar ao índice](#índice)
+
+## 10. O separador Overlay
+
+Em **Overlay**, escolha as janelas a apresentar sobre o LFS. Pode testar os
+controlos e ajustar o aspeto antes de entrar em pista.
+
+Se estiver a assistir à sessão, selecione **Câmara de espectador** para
+[mudar a câmara do LFS](#109-câmara-de-espectador). Este painel independente
+funciona no ambiente de trabalho sem iniciar a captura. Os passos seguintes
+aplicam-se às 17 camadas de condução.
+
+1. Em **Camadas**, clique no nome de uma camada para ler a descrição e testar as
+   definições na **Pré-visualização com dados de exemplo**. Clicar no nome
+   mantém a janela sobre o jogo no estado em que se encontra.
+2. Marque a caixa para mostrar a camada. O contador inclui os avisos que
+   aguardam um evento. **Desmarcar tudo** oculta as janelas e conserva as
+   definições.
+3. Clique em **● CAPTURAR** na barra superior para receber dados em direto. Para
+   conduzir sem guardar voltas, selecione primeiro
+   **Só overlay (sem gravar CSV)** em **Definições de captura…**.
+
+Para começar com poucas janelas, experimente a **Barra do delta** e a
+**Aderência** nos treinos. Em corrida, pode acrescentar **Radar**, **Bandeiras**
+e **Autonomia em voltas**. O Studio guarda as camadas selecionadas, a posição, o
+tamanho e a opacidade de cada uma.
+
+### 10.1. As 17 camadas
+
+**Tempos**
+
+| Camada | Como interpretar |
+| --- | --- |
+| **Barra do delta** | Compara o tempo neste ponto da pista com o da sua melhor volta da captura. Verde à esquerda indica que está a ganhar tempo (`−0.024 s`, 24 milésimos). Vermelho à direita indica que está a perder tempo (`+0.054 s`, 54 milésimos). |
+| **Diferença de velocidade** | Compara a velocidade no mesmo ponto. Aqui, uma velocidade superior faz a barra crescer para a direita a verde. Uma velocidade inferior fá-la crescer para a esquerda a vermelho. A escala é de ±20 km/h. |
+| **Informação da sessão** | Tipo de sessão, posição, volta do piloto, tempos da volta atual, anterior e melhor, delta, diferenças e classificação. Numa corrida com número de voltas definido, `9/20` indica a nona volta de vinte. Na vista compacta, o único aviso é a sua [penalização em vigor](#122-acompanhar-a-sessão), a laranja entre as duas diferenças. A classificação alargada mostra as penalizações em vigor de cada piloto e assinala os abandonos com uma cruz cinzenta. |
+| **Diferença à frente**, **Diferença atrás** | Posição do adversário, distância e diferença estimada em segundos. A ordem da classificação tem prioridade. Se faltar uma posição vizinha, podem usar a proximidade em pista. |
+
+As barras de delta precisam de uma volta completa entre duas passagens pela meta
+na mesma captura. A volta de partida da grelha não serve de referência. Um traço
+indica que ainda não é possível comparar. `+0.000` significa igualdade ao
+milésimo de segundo. A volta fixada para análise dos ficheiros é uma referência
+independente. Uma ponta de seta na extremidade da barra indica que o valor
+excede a escala. Pode sair de uma curva com mais velocidade e continuar atrasado
+na volta se tiver perdido mais tempo na travagem.
+
+Na classificação, procure a sua linha a azul-claro. Em corrida, compare a volta
+em curso, o tempo da última volta, a diferença para o líder, o intervalo para o
+adversário da frente e as paragens. Nos treinos e na qualificação compara-se a
+melhor volta. As [cores das posições e dos tempos](#122-acompanhar-a-sessão)
+coincidem com as do Observador. As camadas de diferenças estimam os segundos com
+base na distância e na velocidade. A velocidades muito baixas, pode aparecer
+apenas a distância.
+
+**Carro**
+
+| Camada | Como interpretar |
+| --- | --- |
+| **Mudança** | Mudanças para a frente a branco, ponto morto (`N`) a azul-claro e marcha-atrás (`R`) a amarelo. |
+| **Barra de RPM** | Valor numérico e barra com marcas a cada 1000 rpm. Aos 84 % do limite configurado, aparece uma seta sobre fundo amarelo. A partir dos 95 %, aparecem duas setas sobre fundo vermelho. |
+| **Velocidade** | Velocidade em km/h. Com o carro parado, `0` é uma leitura válida. |
+| **Combustível %** | Nível de combustível com marcas a cada quarto do depósito. Amarelo abaixo de 15 % e vermelho abaixo de 5 %. |
+| **Autonomia em voltas** | Autonomia com base no consumo recente. Quando há uma estimativa para o fim da corrida, a cor do aviso reflete a margem à chegada. A margem fica oculta na via das boxes. |
+| **Aderência** | Quatro percentagens ao centro e três indicadores no lado exterior de cada roda. A secção 10.5 explica as cores e os símbolos. |
+| **Medidor G** | O ponto combina a aceleração longitudinal e a lateral. Cada anel representa meio g. O ponto é verde abaixo de 0,5 g, amarelo a partir de 0,5 g e laranja a partir de 1 g. Mesmo quando chega ao limite da escala, o valor numérico continua a indicar a aceleração total. |
+
+**Corrida**
+
+| Camada | Como interpretar |
+| --- | --- |
+| **Bandeiras** | À esquerda aparece a bandeira azul do piloto observado. À direita surge a amarela se o LFS assinalar um carro lento ou parado. Podem aparecer em simultâneo. A camada desaparece quando a última bandeira é retirada. |
+| **Limitador das boxes** | Só aparece quando o InSim indica que o carro observado está na via das boxes. Mostra a velocidade, o limite e a diferença, mesmo com o limitador desligado. Com o limitador ligado, os indicadores laterais piscam. |
+| **Radar** | Vista de 360° dos carros próximos. O seu carro, a azul-claro, aponta para cima. A frente e os vidros de cada carro indicam a orientação dos adversários. |
+| **Tráfego em pista** | A sua linha, a azul-claro, fica ao centro. Por cima aparecem até três carros à frente e por baixo até três atrás. Os mais próximos ficam junto à sua linha. À esquerda vê a distância em metros ao longo da pista e, em corrida, à direita vê a posição. |
+| **Mapa do circuito** | Mostra os carros num traçado reconhecido com base nas posições recebidas do InSim. Cada seta aponta na direção da frente do carro. Se faltar a orientação, o marcador não indica a direção. |
+
+Nas boxes, o indicador fica verde quando circula pelo menos 1 km/h abaixo do
+limite, vermelho quando o ultrapassa em mais de 1 km/h e amarelo nos restantes
+casos. A cor é uma ajuda visual. Respeite o limite em vigor mesmo que o
+indicador ainda esteja amarelo. A camada desaparece ao sair das boxes. Tanto
+esta camada como a das bandeiras desaparecem se o sinal se perder, inclusive em
+RV.
+
+### 10.2. Posicionar as janelas
+
+- A classificação e as diferenças aparecem à esquerda, os dados do carro e os
+  deltas em baixo e os avisos à direita. O mapa abre à direita em ecrãs largos e
+  à esquerda nos mais estreitos. Se outra camada já ocupar esse espaço quando
+  ativar o mapa pela primeira vez, o Studio tenta colocá-lo do lado oposto.
+  Mantém as posições e os tamanhos já guardados.
+- Arraste a janela para a deslocar ou arraste o canto inferior direito para a
+  redimensionar. O conteúdo adapta-se ao espaço disponível.
+- Para posicionar **Bandeiras** ou **Limitador das boxes**, desbloqueie o
+  overlay. Se assinalar a caixa antes de iniciar a captura, aparece um exemplo
+  no ambiente de trabalho. Também pode clicar no nome da camada e depois em
+  *Posicionar no ecrã* sem assinalar a caixa. Desloque o exemplo, ajuste o
+  tamanho e clique em *Concluir posicionamento*. O Studio guarda a disposição. O
+  exemplo desaparece quando muda de camada, sai do Studio ou recebe um aviso
+  real dessa camada. O exemplo não aparece em RV. Deixe a caixa assinalada para
+  receber os avisos em pista.
+- Na parte inferior de **Overlay**, assinale
+  **Bloquear camadas (cliques passam para o jogo)** para encaminhar os cliques
+  para o LFS. Desmarque a caixa para deslocar ou redimensionar as janelas. O LFS
+  mantém o controlo do teclado.
+
+Se os dados deixarem de chegar durante cerca de 1,5 s, as janelas que continuam
+visíveis ficam esbatidas e mostram **SEM DADOS**. Verifique se a captura
+continua ativa e se o LFS está a enviar telemetria.
+
+Os algarismos grandes usam o tipo de letra Oxanium, incluído na aplicação. As
+legendas, as unidades, os tempos e as tabelas usam Segoe UI. Se o Oxanium não
+estiver disponível, os algarismos também usam Segoe UI.
+
+### 10.3. Ajustar uma camada
+
+Clique no nome da camada. Em **Opacidade do fundo**, mova o controlo deslizante
+ou introduza um valor entre 20 % e 100 %. Os algarismos mantêm-se opacos e
+ganham um contorno escuro quando o fundo é pouco opaco. **Tamanho original**
+repõe o tamanho inicial mesmo com a camada oculta.
+
+| Camada | Definição | Valor inicial e intervalo de ajuste |
+| --- | --- | --- |
+| **Barra do delta** | **Escala máxima (±)** | 2000 ms para cada lado. Pode escolher entre 200 e 10 000 ms. |
+| **Barra de RPM** | **Limite de RPM** | 8000 rpm. Pode escolher entre 2000 e 20 000 rpm. Define o fim da barra e o momento dos avisos para subir de mudança. |
+| **Medidor G** | **Escala máxima** | 2 g no limite exterior. Pode escolher entre 0,5 e 4 g. |
+| **Limitador das boxes** | **Limite de velocidade** | 80 km/h. Pode escolher entre 20 e 200 km/h. Ajuste o valor ao limite da sessão. Esta definição só altera a indicação. |
+| **Radar** | **Escala** | 30 m. Pode escolher entre 5 e 200 m. |
+| **Radar** | **Vermelho**, **Amarelo**, **Branco** | Anéis a 2, 5 e 12 m. Os intervalos de ajuste são de 0,5 a 50 m, de 1 a 80 m e de 2 a 200 m, respetivamente. Mantenha as distâncias por ordem crescente. |
+| **Informação da sessão** | **Vista compacta** | Oculta a classificação e mantém os dados do piloto e o nome do líder. Também pode alternar entre vistas com um duplo clique na janela desbloqueada. |
+
+### 10.4. LFS em ecrã inteiro
+
+Clique em **Ecrã e RV** por baixo da lista de camadas. Em
+**Compatibilidade de imagem**, a opção **Janela sem margens** mantém as janelas
+do overlay por cima das restantes. Está ativa por predefinição.
+
+Em modo de ecrã inteiro exclusivo, o Windows impede que estas janelas apareçam
+sobre o jogo. Use o LFS em modo de janela ou, com o LFS fechado, defina
+`Full screen window 1` no ficheiro `cfg.txt` do jogo. Esta limitação do ambiente
+de trabalho não afeta o visor de RV.
+
+### 10.5. Interpretar a aderência por roda
+
+A fila de cima corresponde ao eixo dianteiro (`FL` e `FR`) e a de baixo ao
+traseiro (`RL` e `RR`). A esquerda e a direita coincidem com os lados do carro.
+A partir da fração que desliza no LFS, a aplicação estima a percentagem da
+superfície de contacto do pneu que ainda adere à pista. O valor é suavizado para
+facilitar a leitura. Pode aparecer `0 %` mesmo quando o pneu gera muita força.
+Um traço indica que não há uma leitura válida ou que a roda está sem carga.
+
+A cor depende da percentagem indicada em cada roda. É verde de 31 a 100 %,
+amarela de 16 a 30 %, laranja de 1 a 15 % e vermelha a 0 %. Os indicadores
+exteriores assinalam em separado o que acontece a essa roda. Por exemplo, um
+bloqueio breve pode acender o cadeado enquanto o número continua verde.
+
+| Posição | Símbolo e cor | Interpretação |
+| --- | --- | --- |
+| Em cima | Cadeado fúcsia | Bloqueio. A roda gira demasiado devagar para a velocidade do carro. |
+| Ao centro | Seta circular branca | Patinagem. A roda gira demasiado depressa. |
+| Em baixo | Seta dupla turquesa | Deslizamento lateral. A roda desloca-se lateralmente em relação à direção para que aponta. |
+
+Podem acender-se vários indicadores ao mesmo tempo. Ficam acesos durante algumas
+décimas de segundo para que consiga ver ocorrências breves. O amarelo, por si
+só, pode indicar que está a aproveitar bem a aderência numa curva. Se aparecer
+**sem dados das rodas**, verifique a configuração do OutSim na secção 2.
+
+### 10.6. Estimar o combustível até à meta
+
+A autonomia obtém-se dividindo o combustível disponível pelo consumo médio das
+últimas voltas completas, até um máximo de três. É necessária pelo menos uma
+volta entre duas passagens pela meta com leituras válidas. Excluem-se as voltas
+com reabastecimento, variações bruscas do nível ou falhas de dados. Enquanto só
+aparece a autonomia, o amarelo avisa que resta combustível para menos de duas
+voltas e o vermelho para menos de uma.
+
+Numa corrida com um número fixo de voltas, **NA META** estima quanto combustível
+sobraria ou faltaria se mantivesse esse consumo. O cálculo é feito à passagem
+pela meta com o combustível disponível nesse momento. Por isso, a margem pode
+manter-se estável enquanto a autonomia diminui. Uma margem de `+0.9` equivale a
+quase uma volta de sobra. Uma margem entre zero e menos de meia volta aparece a
+amarelo e um défice como `−0.4` a vermelho. A margem fica oculta se já tiver
+sido dobrado, tiver terminado a corrida ou faltarem dados fiáveis.
+
+### 10.7. Distinguir adversários e tráfego
+
+Use o **Radar** para verificar se tem espaço ao lado. O indicador amarelo
+segmentado avisa que há um carro próximo desse lado e a barra vermelha contínua
+indica que está a par do seu. A posição vertical do aviso indica se o carro está
+ligeiramente à frente ou atrás. Estes indicadores dependem da posição relativa
+dos carros e são independentes dos anéis coloridos.
+
+O alcance atual aparece no canto inferior esquerdo. Quando um carro se aproxima,
+o radar amplia a zona central em duas etapas. Com as definições iniciais, o
+alcance passa de 30 para 15 e depois para 10 m. Um contorno branco identifica os
+adversários acompanhados pelas camadas de diferenças. Quando estão fora do
+radar, as setas à direita indicam a distância disponível até cada um, em cima
+para o carro da frente e em baixo para o de trás.
+
+Use **Tráfego em pista** para encontrar espaço livre. A lista ordena os carros
+pela distância ao longo do circuito, mesmo na passagem pela meta. Inclui os
+dobrados e exclui os carros nas boxes. Por exemplo, pode ter um dobrado a 12 m e
+o adversário com quem disputa a posição a vários segundos. As duas leituras são
+compatíveis. É necessário um traçado reconhecido e dados de posição do InSim.
+**Dados parciais** indica que as posições estão incompletas ou são aproximadas.
+Ao entrar nas boxes, a lista dá lugar à indicação **NAS BOXES**.
+
+### 10.8. Mapa em direto e cores
+
+Em **Overlay**, procure **Corrida** e clique em **Mapa do circuito** para ver a
+legenda e experimentar a camada com dados de exemplo. Assinale a caixa para a
+mostrar sobre o LFS. Por predefinição, a camada está desativada. Pode usá-la nos
+treinos, na qualificação e na corrida, independentemente da página do
+Observador. Para ver as trajetórias das voltas guardadas, abra o
+[mapa de análise](#131-mapa-do-circuito).
+
+O overlay coloca as setas na última posição recebida. Com os carros em
+movimento, a captura atualiza esses dados cerca de dez vezes por segundo. O mapa
+do Observador usa os mesmos dados e calcula posições intermédias para suavizar o
+movimento no navegador.
+
+Todos os mapas usam linhas transversais sem legendas. A linha da meta é branca e
+uma seta junto a ela indica o sentido da prova. As linhas dos parciais aparecem
+todas a cinzento-claro. Nos dois mapas em direto, os parciais só aparecem se a
+cronometragem for a padrão e os nós forem válidos e compatíveis com o traçado
+incluído. A marca fica no nó do circuito, que pode estar a alguns metros da
+linha exata. O LFS fornece os tempos de cada setor.
+
+No overlay, a pista mantém-se fixa e cada seta roda com o carro. Um quadrado
+indica que falta a orientação. As setas têm o mesmo tamanho e brilho. O carro
+observado é sempre verde. A letra **P** identifica os carros nas boxes. Fazer o
+melhor tempo não altera a cor da seta. Ative a camada **Bandeiras** para ver os
+avisos de bandeira azul e amarela.
+
+Para os restantes carros em corrida, «à frente» e «atrás» referem-se à posição
+na classificação. O código de cores é o mesmo para todos os pilotos, incluindo
+os da IA. A paleta mantém-se mesmo que personalize as cores no jogo.
+
+| Outro carro | À sua frente | Atrás de si |
+| --- | --- | --- |
+| Menos de uma volta de diferença | Amarelo | Laranja |
+| Uma volta completa ou mais de diferença | Amarelo-claro | Laranja-escuro |
+
+A última linha tem prioridade. Se dois carros completarem a mesma volta com um
+segundo de diferença, mantêm as cores habituais mesmo que os contadores de
+voltas sejam diferentes durante esse segundo. Nos treinos e na qualificação, ou
+quando não há dados sobre a ordem da corrida, os restantes carros aparecem num
+tom neutro.
+
+O overlay mantém o fundo liso mesmo que ative a imagem aérea na Análise ou no
+Observador. A camada requer um traçado reconhecido e posições do InSim. Se
+faltarem os dados do traçado, o [Observador](#122-acompanhar-a-sessão) ainda
+pode mostrar a posição relativa dos carros sobre um fundo sem circuito.
+
+### 10.9. Câmara de espectador
+
+No computador onde está o Studio, entre como espectador numa sessão em direto ou
+abra uma repetição multijogador (`.mpr`) no LFS.
+[Ative o InSim local](#22-insim-dentro-do-lfs) (`127.0.0.1`), pare a captura se
+estiver em curso e assinale **Câmara de espectador** em **Overlay**. O Studio
+liga-se diretamente ao LFS sem ler ficheiros do jogo nem abrir o navegador.
+Arraste o painel pelo cabeçalho. O painel continua a aceitar cliques mesmo que
+bloqueie as camadas de condução.
+
+- Por predefinição, o painel flutuante começa em **TV**. Pode alternar entre
+  **TV**, **Cockpit**, **Perseguição** e **Aérea** sem mudar de piloto. O Studio
+  mantém a vista escolhida quando passa para outro piloto.
+- **Painel do LFS** altera a imagem que todos veem. **Pneus (F9)** mantém aberto
+  o painel F9 e **Danos (F10)** mantém aberto o F10. **Alternar** mostra os
+  pneus durante 12 segundos e os danos durante 6. **Desligado** fecha os dois
+  painéis. Pode mudar de painel sem sair de **Auto** nem mudar de piloto. A
+  apresentação dos pedais configura-se antes de iniciar o LFS e é independente
+  destes botões.
+- Selecione um piloto ou clique em **Líder**. Use ↑ **Piloto à frente** ou ↓
+  **Piloto atrás** para passar à posição disponível seguinte sem mudar de vista.
+  Estes botões seguem a ordem da classificação, mesmo que haja outro carro mais
+  próximo em pista.
+- **Em imagem** identifica o piloto confirmado pelo LFS. **A aguardar o LFS**
+  indica que há uma mudança manual pendente. Se o LFS não a confirmar, o painel
+  apresenta um aviso.
+- O painel mostra todos os avisos ativos por ordem de posição dos pilotos. Se
+  não couberem todos, percorra a lista. Clique em **Ver** para passar ao piloto
+  envolvido. O azul-claro indica uma disputa e leva a câmara até ao perseguidor.
+  Os avisos a coral distinguem colisões com outro carro, um muro ou um objeto e
+  indicam a intensidade se o LFS fornecer a velocidade relativa. O laranja
+  indica uma passagem pelas boxes e o amarelo um aviso de pista. Os avisos de
+  boxes duram até seis segundos, os de contacto ligeiro até três e os restantes
+  incidentes e avisos de pista até cinco. Desaparecem mais cedo se a situação
+  terminar.
+- Nos treinos e na qualificação, um aviso indica se, à passagem pelo último
+  parcial registado, o piloto está a melhorar o tempo da sua melhor volta. Na
+  qualificação, o tempo nessa passagem também é comparado com o da pole
+  provisória.
+- O modo **Auto** é ativado ao abrir o painel da câmara de espectador ou ao
+  partilhar o respetivo vídeo a partir do Studio. Abrir apenas a cronometragem
+  não move a câmara. O modo automático mantém o plano inicial durante nove
+  segundos e conserva a vista ao mudar de piloto. Em corrida dá prioridade aos
+  incidentes, às disputas prolongadas, às passagens pelas boxes e aos avisos de
+  pista, por esta ordem. Os impactos fortes têm prioridade sobre os moderados.
+  Para ver um contacto ligeiro tem de clicar em **Ver**. Se não houver avisos
+  que justifiquem uma mudança, a câmara procura o líder. Mudar de piloto ou de
+  vista manualmente desativa o modo **Auto**.
+
+Numa repetição multijogador, o Observador indica *Repetição* ou *Em pausa*. Ao
+pôr a repetição em pausa, as posições no mapa mantêm-se e o modo **Auto** é
+desativado. Ao recuar, são apagadas as referências de tempo e as seleções. Volte
+a selecionar os pilotos enquanto o Studio reconstrói a cronometragem a partir
+desse ponto.
+
+Para pedir as skins em falta, ponha a repetição em pausa no LFS e clique em
+**Skins…** no painel do ambiente de trabalho. Se confirmar, o LFS volta ao menu
+e carrega a mesma repetição no ponto onde fez a pausa. Os tempos e as seleções
+podem ser reiniciados. Verifique as definições do LFS antes de confirmar. As
+skins de alta resolução podem consumir créditos do LFS. Mesmo que o jogo aceite
+o pedido, as skins podem não estar disponíveis.
+
+Se o controlo estiver indisponível, confirme que entrou como espectador ou está
+a ver uma repetição multijogador. Saia da vista livre (Shift+U), feche as caixas
+de diálogo do jogo, retome a sessão e aguarde que o InSim confirme os pilotos.
+
+Na [página do Observador](#121-abrir-a-página), as fichas e a opção
+**Seguir no mapa** são independentes da **Câmara do LFS**. Pode escolher o mesmo
+piloto ou pilotos diferentes. Para partilhar o controlo da câmara do LFS, use a
+[ligação de controlo da rede local](#partilhar-o-controlo-da-câmara) ou conceda
+[permissão ao convidado pela Internet](#partilhar-pela-internet) no Studio.
+
+[Voltar ao índice](#índice)
+
+## 11. Duplicar o overlay em RV
+
+No Windows, ligue o visor, abra o SteamVR e assinale
+**Overlay → Ecrã e RV → Duplicar no SteamVR**. O instalador para Windows inclui
+o OpenVR. Se executar o Studio a partir do código-fonte, instale o extra `vr`.
+Os painéis visíveis aparecem no visor. Ao desmarcar uma camada, esta desaparece
+tanto do monitor como do visor.
+
+### 11.1. Alinhar os painéis com o banco
+
+Por predefinição, o Studio usa a posição sentada do SteamVR. Para alinhar todos
+os painéis com a duplicação ativa, clique em **Fixar aqui (3 s)**. Tem três
+segundos para adotar a sua postura de condução e olhar em frente com a cabeça
+nivelada. Volte a clicar durante a contagem decrescente para cancelar.
+
+No fim da contagem decrescente, o Studio faz uma única leitura da posição e da
+orientação horizontal do visor nas coordenadas da sala do SteamVR. Esta
+referência mantém-se até desativar a duplicação ou fixar outra. Os painéis ficam
+no mesmo sítio quando roda a cabeça e são independentes do tablier virtual do
+LFS. Repita o alinhamento se voltar a centrar a vista ou mudar de habitáculo.
+
+### 11.2. Posicionar uma camada
+
+Selecione uma camada na lista de **Ecrã e RV** ou clique em
+**Posicionar em RV…** na própria camada. Arraste o marcador no diagrama ou use
+os controlos para ajustar a posição com precisão.
+
+- **Distância** define a distância em linha reta entre os olhos na posição de
+  referência e o centro do painel, de 40 a 400 cm. Se se inclinar para a frente
+  ou para trás, a distância real muda.
+- **Horizontal** aceita valores de −75° a +75°. Os valores positivos deslocam o
+  painel para a direita.
+- **Vertical** aceita valores de −60° a +60°. Os valores positivos deslocam o
+  painel para cima.
+- **Largura** ajusta a largura do painel entre 5 e 120 cm.
+
+O Studio guarda automaticamente as definições de cada camada, mesmo com o
+SteamVR fechado. **Repor camada** repõe apenas a posição e a largura originais
+dessa camada em RV. A disposição no ambiente de trabalho é independente. No
+visor, a opacidade do fundo é de 90 %, mesmo que escolha outro valor no monitor.
+
+### 11.3. Verificar a ligação
+
+- Por baixo da caixa de seleção pode consultar o estado da ligação, ver qual é o
+  visor ligado e se o SteamVR está a mostrar o LFS.
+- Se o seguimento do visor falhar durante o alinhamento dos painéis, o Studio
+  mantém a referência anterior. Repita a operação quando o seguimento for
+  restabelecido.
+- Se o SteamVR estiver indisponível, a caixa fica desmarcada e aparece o motivo.
+  Se fechar o SteamVR, volte a assinalar a caixa quando o abrir de novo.
+
+Se vir **SEM DADOS** no visor, verifique se a captura está ativa e a receber
+dados do LFS.
+
+[Voltar ao índice](#índice)
+
+## 12. O separador Observador
+
+Use o **Observador** para acompanhar treinos, qualificação ou corrida no
+navegador. Cada navegador tem as suas fichas e o seu mapa. Todos os que veem o
+vídeo partilham a mesma câmara do LFS.
+
+| Tarefa | Onde começar | O que precisa |
+| --- | --- | --- |
+| Ver uma sessão em direto ou uma repetição multijogador | [Espectador](#espectador) | Basta o InSim. Para consultar os tempos públicos neste PC pode dispensar a captura, o vídeo e o código. |
+| Ver a telemetria do piloto local | [Engenheiro de pista](#engenheiro-de-pista) | Inicie a captura no PC do piloto enquanto este conduz em direto. Também pode usar o modo só overlay. |
+| Ver a sessão no telemóvel na mesma rede | [Partilhar a página](#partilhar-a-página) · [Partilhar vídeo em direto](#partilhar-vídeo-em-direto) | Abra o endereço da rede local no telemóvel. Para o vídeo, introduza no leitor do telemóvel o código apresentado no Studio. É válido durante cinco minutos. |
+| Convidar alguém de outra rede | [Partilhar pela Internet](#partilhar-pela-internet) | O convidado pede acesso no navegador. O anfitrião tem dois minutos para introduzir o código do convidado no Studio. Cada navegador requer autorização própria. |
+| Escolher a imagem que todos veem | [Partilhar o controlo da câmara](#partilhar-o-controlo-da-câmara) | Controlar a câmara como espectador requer autorização. Escolher quem seguir no mapa só altera o seu mapa. |
+| Preparar uma paragem | [Próxima paragem (F12)](#próxima-paragem-f12) | O piloto concede autorização específica. Reveja a ordem antes de a enviar. O piloto decide quando entrar nas boxes. |
+
+O link normal da rede local é só de leitura. Os convidados pela Internet começam
+também com acesso apenas de leitura. O vídeo é opcional nos dois modos.
+
+### 12.1. Abrir a página
+
+#### Iniciar como espectador no Windows
+
+1. Pare a captura e feche o LFS. Em **Ferramentas → Definições de captura…**,
+   confirme que **Anfitrião do InSim** aponta para este PC (`127.0.0.1`).
+2. No Studio do PC do jogo, abra **Observador → Espectador**. Reveja as duas
+   opções de apresentação e clique em **Iniciar LFS como espectador**. Na
+   primeira vez, selecione o ficheiro local `LFS.exe`. O Studio guarda o caminho.
+   Para o mudar, use o botão *…* ao lado. O navegador não pode iniciar o LFS.
+3. O Studio abre o LFS com a porta de InSim indicada nas
+   **Definições de captura…** (por exemplo, `/insim=29999`). Pode dispensar o
+   comando no chat. No LFS, escolha uma sessão para assistir ou uma repetição
+   multijogador. Ative o vídeo e a captura separadamente.
+
+Para acompanhar os tempos basta o InSim. Pode assistir sem configurar o OutSim e
+o OutGauge.
+
+Ambas as opções vêm marcadas e o Studio memoriza cada escolha.
+
+- **Mostrar pedais no LFS** ativa os indicadores do jogo em `Screen Flags`. Numa
+  repetição multijogador aparecem em Cockpit e Perseguição e ficam ocultos em TV
+  e Aérea.
+- **Ocultar espelho na perseguição** oculta apenas o espelho virtual da vista de
+  perseguição (`Mirror Follow`). Os espelhos do cockpit ficam intactos.
+
+Desmarque ambas as opções para iniciar sem ler nem escrever `cfg.txt`. O
+assistente de arranque só aplica cada opção marcada se houver uma única entrada
+válida e for necessário alterá-la. Se o ficheiro não existir, não o cria. Ao
+fechar o LFS, repõe apenas as alterações feitas pelo assistente, mesmo que tenha
+fechado o Studio. As restantes definições mantêm-se.
+
+Se a reposição for interrompida, feche o LFS e reabra o Studio. Uma alteração de
+`OutGauge Mode` pendente de uma versão anterior só pode ser recuperada se o valor
+ainda for 2. A recuperação não inicia o jogo. Quando terminar, prima de novo o
+botão de arranque.
+
+#### Espectador
+
+1. Use o [arranque como espectador](#iniciar-como-espectador-no-windows) ou abra
+   o LFS manualmente e [ative o InSim](#22-insim-dentro-do-lfs). Entre numa
+   sessão ou abra uma repetição multijogador neste PC.
+2. No separador **Observador**, marque **Ativar página do Observador** ou clique
+   em **Espectador**. A página começa com dados públicos, mesmo que esteja a
+   conduzir. Um convite de espectador dá acesso apenas a esses dados.
+3. Quando a página estiver **Disponível**, prima **Abrir no navegador**. Consulte
+   posições, mapa, parciais e **Ações**. Nas listas pode
+   [acompanhar um piloto ou comparar vários](#125-acompanhamento).
+
+Se já houver uma captura a receber dados do InSim, o Studio utiliza a parte
+pública. Caso contrário, liga-se diretamente ao InSim sem gravar CSV. O carro em
+imagem aparece como qualquer outro. Mudar a câmara no LFS mantém as fichas e o
+acompanhamento no mapa. Ao entrar a meio da corrida, a grelha de partida pode
+estar indisponível. O ritmo e o histórico são atualizados à medida que chegam
+voltas e eventos.
+
+#### Engenheiro de pista
+
+1. Para partilhar a sua telemetria,
+   [configure o OutSim e o OutGauge](#21-outsim-e-outgauge). Conduza numa sessão
+   em direto a partir deste PC e prima **● CAPTURAR**. Também pode usar
+   **Só overlay (sem gravar CSV)**.
+2. Em **Observador**, escolha **Engenheiro de pista** quando o Studio confirmar
+   que a captura recebe dados do piloto humano local. A opção está indisponível
+   para espectadores, pilotos de IA, repetições ou quando a câmara do LFS segue
+   um piloto remoto.
+3. Abra **Engenheiro** no navegador para ver a telemetria ao lado do
+   [vídeo opcional](#transmissão-no-pc-do-lfs) da janela do piloto. O vídeo
+   começa desligado. Pode
+   [partilhá-lo com outro dispositivo](#partilhar-vídeo-em-direto).
+
+Selecione **Espectador** para deixar de partilhar a sua telemetria sem parar a
+captura. Sem convite pela Internet, o Studio regressa a **Espectador** se deixar
+de receber dados verificados, se mudar o piloto ou a sessão, se desativar a
+página ou se reiniciar o Studio. Selecione novamente **Engenheiro de pista** para
+voltar a partilhar a telemetria. Para manter a ligação do engenheiro entre
+corridas, use
+[Partilhar pela Internet](#partilhar-pela-internet).
+
+#### Próxima paragem (F12)
+
+O piloto pode autorizar um engenheiro de confiança a preparar a paragem. O piloto
+decide quando entrar nas boxes. É necessária uma captura em direto com InSim,
+Studio e LFS no mesmo PC. O vídeo é opcional.
+
+1. Em **Observador → Engenheiro de pista**, aguarde a identificação do piloto
+   local em pista. O link normal dos tempos continua a ser só de leitura. Neste
+   PC ou numa rede local de confiança, marque
+   **Permitir instruções para a próxima paragem (F12)**. Use
+   **Abrir controlos das boxes** ou **Copiar link de controlo das boxes**.
+   Mantenha o link privado. Quem o tiver pode alterar as instruções desta
+   paragem. Use um link novo para cada paragem.
+2. Pela Internet, marque
+   **Permitir a este engenheiro gerir as minhas paragens (F12)** na linha do
+   dispositivo ligado. Ao escolher outro dispositivo transfere a autorização. Em
+   corrida, a autorização fica suspensa quando entra nas boxes ou entrega o
+   volante. É reativada sem repetir o código quando volta à pista no mesmo carro
+   e na mesma corrida, desde que o dispositivo continue autorizado. Pode
+   desmarcar a opção mesmo durante a pausa. Fora de corrida, autorize cada
+   paragem separadamente.
+3. No navegador, abra **Engenheiro** e clique em **Próxima paragem** junto a
+   **Piloto observado**. O botão aparece quando tem autorização e o carro aceita
+   instruções. Abrir o painel não envia ordens. Em
+   **Autonomia pretendida (voltas)** indique o total de voltas que pretende
+   poder fazer se parar agora, com uma casa decimal no máximo. Se ainda tiver
+   combustível para 3 voltas e introduzir `8,5`, precisa de combustível para
+   mais 5,5 voltas. Deixe o campo vazio para manter a instrução de F12.
+   Introduza `0` para não reabastecer. Se já tiver combustível suficiente, verá
+   **Sem reabastecimento** e, ao confirmar, será enviado zero.
+4. Para um objetivo acima de zero é preciso conhecer o consumo medido. O
+   Observador multiplica o número de voltas pretendido pelo consumo por volta e
+   limita o resultado a 100 % do depósito. Subtrai o nível atual e, se faltar
+   combustível, arredonda a quantidade a adicionar por excesso para uma
+   percentagem inteira antes de enviar a ordem ao LFS. Por exemplo, mais 5,5
+   voltas a 3 % por volta requerem 16,5 % do depósito. O valor enviado é 17 %. A
+   previsão de autonomia limita o reabastecimento ao espaço livre no depósito.
+   Verifique a autonomia no rascunho e na revisão. O arredondamento pode
+   aumentar ligeiramente a autonomia. Se o pedido exceder a capacidade do
+   depósito, nem um depósito cheio será suficiente. Numa corrida por voltas, a
+   margem na meta compara a autonomia com as voltas restantes, incluindo a
+   fração da volta atual. Vermelho indica falta de combustível, amarelo uma
+   margem de zero a menos de meia volta e verde uma margem de meia volta ou
+   mais. Sem referência válida ou com pelo menos uma volta de atraso, a margem é
+   omitida.
+5. Para ver a quantidade em litros, o piloto pode confirmar a capacidade do
+   depósito se o perfil do Studio tiver um ficheiro `CAR_info.bin` do carro.
+   Marque a caixa apenas se o valor corresponder ao depósito cheio. Para um mod,
+   use o identificador de seis dígitos no nome do ficheiro, por exemplo
+   `012abc_CAR_info.bin`.
+6. Escolha se pretende reparar danos. Em **Quando trocar os pneus**, selecione
+   **Sempre**, **Nunca** ou **Por desgaste** com um limite em percentagem.
+   **Composto dianteiro** e **Composto traseiro** indicam o pneu de cada eixo. A
+   pressão em bar e a cambagem em graus ficam visíveis, inicialmente
+   **Por roda**. Selecione **Por eixo** para ajustar os dois lados em conjunto.
+   Esta opção pode copiar os valores da esquerda para a direita. Se não alterar o
+   seletor nem os campos, mantém-se a simetria de F12. Os ângulos das asas só se
+   aplicam a carros com asas reguláveis.
+7. **Rever alterações** abre o resumo. Prima **Voltar** para editar. Só
+   **Confirmar e enviar** transmite a ordem ao LFS. Faça-o antes de entrar nas
+   boxes. Se mudar a quantidade a adicionar, reveja a estimativa antes de
+   confirmar. Uma vez enviada, a quantidade fica fixa mesmo que continue a
+   consumir combustível. O LFS aplica os limites do carro e pode substituir um
+   valor. A resposta mostra a pressão em bar, como no formulário. Se faltar uma
+   resposta, verifique F12 antes de repetir a ordem. A resposta indica o que o
+   LFS aceitou. Consulte **Última paragem** para confirmar os trabalhos
+   realizados. Reveja e confirme cada nova ordem. Restabelecer a ligação não
+   reenvia ordens anteriores.
+
+**Limpar rascunho** elimina as alterações ainda não enviadas deste navegador.
+Para retirar alterações de afinação pendentes no LFS, prima
+**Cancelar alterações à afinação** e depois **Confirmar cancelamento**. Esta ação
+também cancela as alterações pendentes do piloto. Repõe a simetria e conserva as
+instruções de combustível e desgaste. Verifique a opção de reparação em F12.
+Revogar a autorização mantém no jogo as ordens já enviadas.
+
+Em **Engenheiro**, consulte **Última paragem** mesmo sem permissão para F12.
+Quando o LFS confirma o fim da paragem, aparece o tempo parado. Se houver dados
+do serviço, verá também o número da paragem, as voltas concluídas, os pneus
+montados ou mantidos em cada roda, o reabastecimento, as reparações e os ajustes.
+Um traço indica um composto desconhecido. Se o Observador registar a saída das
+boxes, pode guardar a autonomia à saída e a margem estimada na meta. Após
+reabastecer pode ser necessária outra passagem pela meta para calcular a margem.
+
+#### Partilhar a página
+
+O acesso a partir de outros dispositivos começa desativado. Para convidar alguém
+de fora da rede, use [Partilhar pela Internet](#partilhar-pela-internet). Para
+outro dispositivo da rede local siga os passos abaixo. O Studio mantém a escolha
+ao reiniciar.
+
+1. Ligue os dois dispositivos à mesma rede de confiança e marque
+   **Permitir acesso pela minha rede local**. O Windows pode pedir autorização.
+2. Clique em **Copiar endereço** e abra o link no outro dispositivo. Se houver
+   vários, **Copiar endereços** copia um por linha. Escolha o endereço da rede
+   comum. O endereço `127.0.0.1` só funciona no computador que disponibiliza a
+   página.
+
+A página local usa HTTP sem palavra-passe. Ao ativar o acesso local, qualquer
+dispositivo que consiga chegar ao endereço e à porta pode consultar a sessão,
+incluindo a telemetria do piloto em **Engenheiro de pista**. O código de vídeo
+protege apenas a transmissão. O Studio tenta usar a porta 8765. Se estiver
+ocupada, escolhe outra e inclui-a no endereço. Copie novamente o link se este
+mudar.
+
+Para limitar o acesso a este PC, desmarque o acesso pela rede local e encerre os
+convites pela Internet. Para fechar a página a todos, desmarque
+**Ativar página do Observador**.
+
+#### Partilhar pela Internet
+
+O mesmo link privado permite ligar dois navegadores em simultâneo, tanto em
+**Espectador** como em **Engenheiro de pista**. O anfitrião autoriza cada
+navegador separadamente. De início, ambos têm acesso apenas para consulta. Em
+cada dispositivo, pode comparar até quatro pilotos e seguir um carro no mapa
+independentemente da câmara do LFS.
+
+1. No PC Windows onde joga, abra **Observador** e marque
+   **Ativar página do Observador**. Deixe
+   **Permitir acesso pela minha rede local** desmarcado. Se estiver a partilhar
+   vídeo na rede local, clique primeiro em **Parar vídeo**.
+2. Escolha **Espectador** para partilhar os tempos públicos. Mesmo que comece a
+   conduzir, o link de espectador nunca dá acesso à telemetria privada. Para
+   partilhar também os dados do combustível, dos pneus e dos comandos, inicie a
+   captura e escolha [**Engenheiro de pista**](#engenheiro-de-pista) assim que o
+   Studio identificar o piloto local. Se ainda estiver na garagem, use a opção do
+   passo 4.
+3. Abra **Partilhar pela Internet**. No PC do jogo, use a versão estável oficial
+   mais recente do `cloudflared` para Windows. Se o Studio não a encontrar,
+   clique em **Obter cloudflared** para abrir a página de transferência. Guarde o
+   ficheiro num disco local. Clique em **Escolher cloudflared.exe** e selecione
+   `cloudflared.exe` ou `cloudflared-windows-amd64.exe`.
+4. Para associar o navegador ainda na garagem, marque
+   **Convidar o meu engenheiro antes de entrar em pista**. Esta opção aparece com
+   a captura ativa e o InSim ligado, enquanto o LFS ainda não o tiver
+   identificado como piloto local. O engenheiro pode ficar à espera mesmo que já
+   haja outros carros em pista. Para transmitir a imagem, marque
+   **Incluir vídeo do jogo em direto**. Para incluir o áudio, marque
+   **Som do LFS**. O convidado verá tudo o que aparecer na janela do LFS,
+   incluindo os menus e o chat.
+5. Clique em **Criar link privado**. O *passo 1* mostra o tempo decorrido. O
+   Studio aguarda até dois minutos pela ligação e até quinze minutos para que a
+   Cloudflare publique o endereço no DNS. Pode cancelar a espera. Quando o
+   endereço estiver disponível, aparece no *passo 2*. Clique em
+   **Copiar link privado** e envie o link por mensagem privada, por exemplo no
+   Discord ou no Telegram. O link expira se não associar um navegador no prazo de
+   10 minutos.
+6. O convidado abre o link e clica em *Pedir acesso*. O navegador mostra um
+   código de seis algarismos. Peça ao convidado que mantenha a página aberta e
+   lhe comunique o código por telefone ou através de uma conversa privada de
+   confiança.
+7. No PC do jogo, o *passo 3* indica que há um pedido de acesso. Introduza os
+   seis algarismos nesse campo e clique em **Autorizar** antes de terminar a
+   contagem decrescente. O código expira ao fim de dois minutos ou quando o link
+   expirar, consoante o que ocorrer primeiro. Se o link continuar ativo, o
+   convidado pode clicar em *Pedir outro código*. Se a ligação cair logo após a
+   autorização, o navegador verifica primeiro se já tem acesso. Autorize apenas o
+   código que o convidado lhe comunicar. O código de vídeo apresentado pelo
+   Studio para a rede local é independente.
+8. Para ligar um segundo navegador, por exemplo o do telemóvel além do PC,
+   aguarde que o primeiro estabeleça ligação. Clique em **Adicionar dispositivo**
+   no Studio. O mesmo link privado aceita um segundo navegador durante 10
+   minutos. Se já tinha a página aberta, recarregue-a. Repita os passos 6 e 7 com
+   o código do segundo navegador, mesmo que ambos usem o mesmo endereço IP. O
+   Studio apresenta **Dispositivo 1** e **Dispositivo 2** pela ordem de
+   autorização.
+9. Se incluiu vídeo, clique em **Ver em direto** no separador **Geral** de cada
+   navegador. Se o leitor do espectador estiver oculto, clique no ícone do
+   monitor no cabeçalho. O Studio começa a captar a janela do jogo quando o
+   primeiro convidado se liga. O leitor começa sem som. Se houver áudio do jogo,
+   clique em **Ativar som**. O vídeo remoto é transmitido em direto, sem pausa
+   nem possibilidade de recuar.
+
+Pela Internet, ambos os modos tentam transmitir até 1920 × 1080 a 30 fps. O
+Studio mantém as proporções da imagem e não amplia janelas pequenas. Pode
+[verificar a qualidade no leitor](#usar-o-leitor).
+
+Cada navegador guarda o seu próprio cookie de sessão. Não precisa de criar uma
+conta. A autorização mantém-se ao recarregar ou fechar um separador. Pode voltar
+a abrir o link nesse navegador enquanto o cookie se mantiver. Se estiver a ver o
+vídeo e recarregar de imediato o mesmo separador, o Observador tenta retomar a
+reprodução sem som enquanto o navegador estiver autorizado. Se necessário, clique
+de novo em **Ver em direto**.
+
+*Escolher a vista no Studio.* Em **Observador → Espectador**, ative a página e
+pare a captura. Quando o InSim confirmar que é espectador ou está a ver uma
+repetição multijogador, use **Câmara do LFS** no Studio para escolher um piloto e
+uma das vistas **TV**, **Cockpit**, **Perseguição** ou **Aérea**. Abrir o
+Observador mantém a vista atual. Pode controlar a câmara sem abrir o painel
+flutuante do overlay nem autorizar um navegador, mesmo durante uma partilha pela
+Internet. O jogo e as duas transmissões mostram a mesma imagem. As fichas e
+**Seguir no mapa** continuam independentes. O modo **Engenheiro de pista** não
+permite controlar a câmara.
+
+*Permitir que um convidado escolha a vista.* Esta autorização é opcional e só
+vale para o convite de **Espectador** em curso.
+
+1. Quando o InSim permitir mudar de câmara, marque
+   **Permitir ao convidado escolher o piloto e a câmara do LFS** na linha do
+   dispositivo autorizado no Studio. Não precisa de enviar outro link.
+2. O convidado abre **Câmara do LFS** no navegador e escolhe o piloto e a vista.
+   A mudança reflete-se no jogo e em todas as transmissões.
+3. Só um convidado de cada vez pode controlar a câmara. Para transferir o
+   controlo, marque a caixa do outro dispositivo. Os comandos desaparecem de
+   imediato se desmarcar a caixa ou se o InSim deixar de permitir o controlo.
+   Ambos os navegadores continuam com acesso à página e ao vídeo em curso.
+
+O convidado ligado pela Internet não pode usar **Auto**, pausar, recuar ou
+avançar numa repetição do LFS, nem pedir a transferência de pinturas dos carros.
+
+*Entre corridas.* O engenheiro mantém a ligação quando entra nas boxes, a corrida
+recomeça ou a sessão muda. Se a captura não conseguir confirmar a identidade do
+piloto local, aparece **A aguardar o piloto** no lugar dos dados privados. Assim
+que o LFS voltar a identificá-lo, os novos dados aparecem automaticamente.
+
+*Trocas de piloto.* Enquanto outro piloto estiver ao volante do seu carro, o
+engenheiro remoto só vê a cronometragem pública. Os comandos ficam desativados e
+o vídeo entra em pausa. Se havia uma transmissão em curso, o navegador tenta
+retomá-la quando regressar ao volante. O
+[controlo das boxes](#próxima-paragem-f12) tem uma autorização própria.
+
+*Terminar o acesso.* Clique em **Desligar** na linha de um dispositivo no Studio
+para retirar o acesso a esse navegador. O convidado também pode clicar em
+**Desligar** no navegador e confirmar. O outro navegador mantém a ligação. Quando
+o último dispositivo se desliga, a sessão partilhada termina. **Parar partilha**
+no Studio termina o acesso de todos. O link também deixa de funcionar se alterar
+manualmente o modo ou o acesso à rede, desativar a página do Observador, sair do
+Studio ou perder a ligação ao túnel. Para alterar as permissões de vídeo, crie
+outro link.
+
+A página, a imagem do circuito, os dados da sessão, a telemetria que decidir
+partilhar, os comandos de câmara autorizados e os dados necessários para
+estabelecer a ligação de vídeo passam pela Cloudflare. O serviço temporário Quick
+Tunnel destina-se a testes e não garante disponibilidade. Partilhe apenas os
+dados que aceita enviar através desse serviço.
+
+Os dois convidados partilham uma única captura do Windows. O PC do jogo codifica
+e envia uma transmissão WebRTC independente para cada um. Verifique se tem
+largura de banda de envio suficiente para as duas. O vídeo e o áudio opcional
+chegam diretamente a cada dispositivo, sem passar pelo túnel. O servidor STUN da
+Cloudflare ajuda cada dispositivo a identificar o seu endereço público. O
+anfitrião e cada convidado podem ver o IP público um do outro. Não há servidor
+intermédio de retransmissão. O IPv4 público de cada convidado tem de coincidir
+com o que usa para abrir a página. O uso de IPv6, uma VPN, uma NAT restritiva ou
+o bloqueio de UDP podem impedir a transmissão de vídeo. Se falhar apenas o vídeo,
+continuam disponíveis os tempos, o mapa, as comparações e a telemetria
+partilhada.
+
+#### Partilhar o controlo da câmara
+
+Siga estes passos para dar o controlo a alguém neste PC ou na rede local. Para um
+convidado pela Internet, use a
+[autorização específica do Studio](#partilhar-pela-internet).
+
+1. Pare a captura e ative a página em modo **Espectador**. O painel flutuante
+   [Câmara de espectador](#109-câmara-de-espectador) é opcional. Se for usar
+   outro dispositivo, permita primeiro o acesso pela rede local.
+2. Em **Observador**, marque **Permitir controlo da câmara**. Esta opção vem
+   desativada. Neste PC, clique em **Abrir controlos locais**. Para um operador
+   da rede local, use **Copiar link de controlo** e mantenha o link em privado.
+
+Quem tiver o link de controlo pode abrir **Câmara do LFS** no navegador e usar os
+[controlos da câmara de espectador](#109-câmara-de-espectador), incluindo as
+quatro vistas, as setas ↑ e ↓ para percorrer a classificação, **Ver**, **Auto** e
+**Painel do LFS**. Numa MPR também pode pausar, recuar ou avançar a repetição no
+LFS. Só é possível pedir as pinturas dos carros no painel do ambiente de
+trabalho. A página usa HTTP sem cifragem. Use uma rede de confiança e mantenha o
+link em privado. Para revogar o acesso, desmarque
+**Permitir controlo da câmara**, desative a página, feche o painel flutuante se
+estiver aberto ou saia do Studio. Os links de controlo anteriores também expiram
+ao iniciar a captura e ao iniciar ou terminar uma partilha pela Internet. Durante
+a partilha, pode voltar a autorizar o controlo neste PC quando o LFS permitir
+mudar de câmara. Se ceder o controlo a um convidado pela Internet, o link local
+perde a validade. Para o recuperar, retire a autorização ao convidado e volte a
+abrir os controlos locais.
+
+#### Transmissão no PC do LFS
+
+Para ver a transmissão em direto no Windows, use **Partilhar vídeo do LFS** no
+Studio. O instalador para Windows inclui os componentes de vídeo. Se executar o
+Studio a partir do código-fonte no Windows, instale-os com
+`pip install -e ".[studio,video]"`. Para rever uma ação recente durante uma
+sessão em direto, use o
+[seletor de janelas do navegador](#escolher-a-janela-no-navegador).
+
+Deixe uma só janela do LFS aberta, sem a minimizar e com a imagem em movimento.
+Para jogar em ecrã inteiro, use o modo sem margens. O modo exclusivo pode deixar
+a imagem a preto. Se estiver a conduzir, escolha o cockpit no LFS. Ao partilhar
+vídeo de espectador a partir do Studio, o modo **Auto** é ativado. Em
+**Engenheiro de pista** vê a mesma janela que o piloto.
+
+#### Partilhar vídeo em direto
+
+Estes passos usam o código de vídeo local. Para fazer um convite privado pela
+Internet, consulte [Partilhar pela Internet](#partilhar-pela-internet).
+
+1. Ative a página do Observador. Se for usar um telemóvel, um tablet ou outro
+   computador, [ative o acesso pela rede local](#partilhar-a-página) numa rede de
+   confiança. A página e os pedidos de ligação usam HTTP sem cifragem. Para ver o
+   vídeo no PC do LFS, deixe o acesso pela rede desativado.
+2. No separador **Observador** do Studio, os controlos encontram-se por baixo do
+   endereço. O vídeo e o som vêm desativados. Marque **Som do LFS** se quiser
+   incluir o áudio e clique em **Partilhar vídeo do LFS**. Só pode iniciar a
+   transmissão neste computador. O Studio mostra um código de seis algarismos que
+   só pode usar uma vez.
+3. Escolha um navegador compatível com WebRTC. No PC do LFS, clique em
+   **Abrir no navegador** para usar o endereço `127.0.0.1`. Noutro dispositivo,
+   abra o endereço normal da rede indicado pelo Studio.
+4. Procure o leitor em **Geral**. Se tiver ocultado o vídeo de espectador, clique
+   no ícone do monitor no cabeçalho. Introduza o código e clique em **Ligar**.
+   Tem cinco minutos para estabelecer a ligação inicial. Esse prazo não limita a
+   duração da transmissão. O leitor começa sem som. Clique em **Ativar som** para
+   ouvir o jogo.
+
+Se recarregar o mesmo separador no dispositivo recetor em menos de 15 segundos, o
+Observador tenta restabelecer a ligação ao Studio. O vídeo pode demorar alguns
+instantes a voltar e começa sem som. Só é possível recuperar uma ligação já
+estabelecida. O código continua a ser de utilização única. Clicar em
+**Parar vídeo** ou mudar de modo cancela a tentativa de restabelecer a ligação.
+
+Se a cronometragem falhar mas o vídeo continuar a chegar, a imagem mantém-se. Os
+avisos e tempos sobrepostos ficam ocultos até os dados regressarem. Se o
+navegador perder brevemente a comunicação com o Studio, deixe o separador aberto
+enquanto tenta recuperar a ligação.
+
+Para consultar os tempos não precisa de código. Peça outro código para ver o
+vídeo noutro separador ou dispositivo, se o anterior expirar ou se a ligação não
+for recuperada. Se ainda estiver a transmitir, clique em **Parar vídeo** no
+Studio. Volte a clicar em **Partilhar vídeo do LFS**.
+
+O Studio só inicia a captura de imagem do Windows quando o espectador se liga.
+Capta a janela do jogo associada a `LFS.exe`. O ambiente de trabalho, as
+restantes janelas, o microfone e a câmara Web ficam de fora. O navegador que
+recebe o vídeo não precisa de autorização para partilhar o ecrã. O código não dá
+acesso ao controlo da câmara. Nesta ligação local, o WebRTC envia a transmissão
+em direto para um único dispositivo. Em ambos os modos, o Studio tenta transmitir
+até 1920 × 1080 a 30 fps. Mantém as proporções da imagem sem ampliar janelas
+pequenas. Se o PC demorar demasiado a codificar o vídeo, o Studio pode baixar
+para 720p e voltar a tentar a resolução original quando o desempenho melhorar.
+Esta modalidade não guarda imagens para rever, nem sequer no PC do LFS.
+
+A partir da compilação 20348 do Windows, **Som do LFS** capta apenas o áudio do
+jogo. Se faltar a faixa de áudio, o leitor indica **Sem som** e o vídeo continua
+em silêncio. Para acrescentar som a uma transmissão em curso, pare o vídeo,
+marque **Som do LFS** no Studio e gere outro código. Se aparecer
+**Som interrompido**, deixe o vídeo a correr. O leitor retoma o áudio assim que a
+faixa voltar a estar disponível e mantém a opção de silêncio que escolheu.
+**Silenciar** e **Ativar som** só afetam o leitor. O piloto continua a ouvir o
+LFS. Se o jogo ficar sem som ao mudar de janela, ative o som em segundo plano nas
+opções do LFS (*Sound when window is inactive*). O Observador não altera o
+misturador do Windows nem grava vídeo ou áudio no disco.
+
+Se notar uma quebra de desempenho, clique em **Parar vídeo** no Studio. Esta
+opção cancela o código pendente ou termina a transmissão e liberta a janela do
+jogo. A cronometragem e a telemetria continuam ativas. Mudar entre
+**Engenheiro de pista** e **Espectador** também interrompe o vídeo. Se vir os
+tempos mas o vídeo não ligar, confirme que o navegador suporta WebRTC e que a
+rede permite a comunicação entre dispositivos. Experimente um novo código.
+
+#### Escolher a janela no navegador
+
+1. Deixe o vídeo do Studio desativado. Se for usar outro dispositivo, ative o
+   acesso pela rede antes de abrir o navegador. No PC do LFS, abra no Chrome ou
+   no Edge o endereço `http://127.0.0.1` com a porta indicada pelo Studio.
+2. No [leitor](#usar-o-leitor), marque **Som do LFS** se quiser ouvir o jogo e
+   clique em **Mostrar janela do LFS**. Selecione a janela do jogo sempre que lhe
+   for pedido, incluindo ao recarregar a página no PC do LFS. O leitor rejeita
+   ecrãs e separadores. Se o navegador o permitir, partilhe apenas o som da
+   aplicação. Se aparecer **Sem som**, volte a selecionar a janela e verifique se
+   o navegador permite partilhar o respetivo som. O Observador rejeita o áudio do
+   sistema e as faixas sem identificação.
+3. Confirme que vê a janela certa. Para enviar a transmissão para outro
+   dispositivo, clique em **Partilhar vídeo** ou **Partilhar vídeo e som**. Abra
+   o endereço normal da rede no outro dispositivo, introduza o novo código no
+   mesmo separador e clique em **Ligar**. O leitor começa sem som e mostra a
+   transmissão em direto mesmo que esteja a rever uma ação anterior no PC.
+4. Clique em **Parar partilha** para terminar a transmissão e manter a imagem
+   local. Clicar em **Parar vídeo** no navegador do PC do LFS também fecha a
+   vista local.
+
+O seletor de janelas do navegador pede até 1920 × 1080 a 30 fps em ambos os
+modos. **Engenheiro de pista** mantém a transmissão em direto, sem repetições nem
+controlos de câmara. O leitor local começa sem som mesmo que inclua o áudio para
+um colega. Em **Transmissão**, o áudio acompanha o vídeo também em diferido. Se
+ouvir eco, clique em **Silenciar** no navegador do PC do LFS. Cada leitor tem o
+seu próprio controlo de som.
+
+#### Usar o leitor
+
+Se o anfitrião partilhar vídeo pela Internet, clique em **Ver em direto**. Pode
+mudar de vista no Observador sem interromper a ligação ou a transmissão. Nos
+navegadores compatíveis, pode deslizar o dedo para baixo em qualquer zona do
+Observador sem recarregar a página por engano. Para a recarregar, use o menu do
+navegador.
+
+Pode verificar a qualidade no dispositivo que recebe o vídeo, tanto na rede local
+como pela Internet. Em **Espectador**, clique em **Ampliar**. Em
+**Engenheiro de pista**, abra **Engenheiro**. O leitor indica a resolução
+recebida e, se o navegador o permitir, após alguns segundos mostra também os fps
+aproximados. A resolução e o número de fotogramas por segundo podem diminuir
+consoante a janela de origem, o equipamento, o navegador, o codificador e a rede.
+
+Em **Engenheiro de pista**, o leitor está disponível em **Geral**,
+**Acompanhamento**, **Mapa** e **Engenheiro**. Abra **Engenheiro** para ver a
+imagem em direto ampliada junto da telemetria do
+[painel do piloto](#123-painel-do-piloto-observado). Vê a mesma janela
+do LFS que o piloto, sem camadas, filtros ou controlos de câmara. A seleção de
+pilotos nas fichas ou no mapa não altera essa imagem. Pode passar diretamente
+para **Ecrã inteiro** em qualquer uma destas vistas.
+
+Em **Espectador**, pode iniciar e ver o vídeo em qualquer vista de cronometragem.
+**Vídeo noutros separadores** vem ativado. Clique em **Ampliar** no leitor
+compacto para abrir **Transmissão** com as camadas e os controlos de reprodução
+disponíveis. Clique em **Voltar** para regressar à vista anterior sem mudar de
+transmissão. Ampliar o leitor mantém as mesmas permissões de câmara e de
+repetição.
+
+Para ganhar espaço, desmarque **Vídeo noutros separadores**. A transmissão
+continua. O botão com o ícone do monitor no cabeçalho abre o leitor ampliado. A
+partir daí pode voltar a ativar o vídeo compacto.
+
+Clique em **Ecrã inteiro** no leitor ou faça duplo clique na imagem. Se o
+navegador não permitir o ecrã inteiro, o leitor ocupa toda a janela. Toque na
+imagem ou mova o ponteiro para ver os comandos. Clique em
+**Sair do ecrã inteiro** ou prima Esc para voltar. Em **Transmissão**, as camadas
+de espectador que ativou mantêm-se visíveis. Só o navegador autorizado a mudar de
+câmara mostra os respetivos comandos.
+
+O Observador recorta a moldura da janela quando reconhece a área do jogo. O
+overlay do Race Engineer usa janelas independentes e só o piloto o vê. Os
+elementos que o próprio LFS desenha no jogo, como o painel F9, continuam
+visíveis.
+
+Quando o Studio recebe a confirmação de que alguém está a ver o vídeo nativo de
+**Espectador**, começa a alternar entre F9 e F10 no LFS. Tem de estar como
+espectador no jogo ou a ver uma repetição multijogador em curso. O código de
+ligação por si só, a captura manual de uma janela no navegador e o modo
+**Engenheiro** não ativam esta função. O LFS mantém os seus próprios nomes,
+tempos e posições.
+
+Use **Painel do LFS** na [Câmara de espectador](#109-câmara-de-espectador), no
+Studio ou num navegador com autorização de controlo neste PC ou na rede local. Os
+convidados pela Internet veem o resultado. Se mudar de painel no jogo, o Studio
+cede-lhe o controlo. Para o devolver ao Studio, selecione um botão. No fim da
+transmissão, o Studio tenta repor o painel anterior se ainda estiver na mesma
+sessão e o LFS confirmar a alteração. Se desconhecer o painel inicial, fecha o
+que abriu.
+
+Em **Espectador**, a opção **Em imagem** vem ativada. Quando o LFS confirma qual
+é o carro em imagem, uma faixa no leitor mostra o nome do piloto com as suas
+cores do LFS. A faixa fica acima da imagem sem tapar o jogo. Funciona em ecrã
+inteiro, na rede local e pela Internet, sem autorização de controlo da câmara. Ao
+recuar, o nome corresponde ao piloto que aparecia nesse momento. Para ocultar a
+faixa, amplie o leitor, abra **Camadas** e desmarque **Em imagem**. As alterações
+só afetam o seu leitor. **Engenheiro de pista** mantém a imagem sem camadas.
+
+Em **Transmissão**, a [classificação](#122-acompanhar-a-sessão) fica ao lado ou
+por baixo do vídeo, sem tapar a imagem. Se os controlos de câmara estiverem
+abertos, clique em **Classificação** para voltar à tabela.
+
+Os avisos temporários vêm desativados. Em **Camadas** → **Quando ocorrer** pode
+ativar cada um separadamente. O aviso de recorde anuncia uma nova volta mais
+rápida da corrida, a pole ou o melhor tempo dos treinos. **Destaques** inclui
+mudanças de líder, penalizações, embates no muro e impactos fortes com carros ou
+objetos. Em corrida, pode também ativar **Boxes** para ver entradas, paragens e
+saídas, e **Lutas em pista** para acompanhar os duelos. Um aviso pode referir-se
+a outro carro. **Auto** escolhe o piloto a seguir mesmo com os avisos
+desativados. A [lista de ações](#consultar-as-ações) fica fora do vídeo.
+
+Se também abriu o painel flutuante, pode marcar **Ocultar controlos flutuantes**
+no Studio depois de autorizar o controlo. Quando retirar a autorização, o painel
+volta ao estado de visibilidade anterior.
+
+Em **Transmissão** → **Camadas** → **Estilo**, escolha **Moderno** (predefinido),
+**Vintage** ou **Anos 90**. Os dois últimos alteram os grafismos e permitem
+desativar em separado **Tonalidade do vídeo** e **Monitor de época**. A moldura
+respeita as proporções do jogo. As legendas são opcionais e mantêm-se na vista
+compacta e em diferido. O estilo não altera a resolução da captura nem a imagem
+no LFS.
+
+*Sessão em direto no modo Espectador.* Com o seletor de janelas e um navegador
+compatível no PC do LFS, pode rever até três minutos de vídeo guardados em
+memória. A qualidade depende da imagem captada e da capacidade de gravação do
+navegador. Pode pausar, retomar, saltar −10 ou +10 segundos ou arrastar a linha
+temporal. O mapa, a classificação e as **Ações** acompanham o vídeo local. O LFS
+e os outros espectadores continuam em direto. Clique em **Em direto** ou
+**Voltar** para regressar à transmissão em direto e recuperar o controlo da
+câmara. Se o momento em pausa deixar de estar disponível, o navegador regressa
+automaticamente ao direto. O histórico de vídeo é limpo ao mudar de sessão. Mesmo
+sem memória temporária, pode ver o direto.
+
+*Repetição multijogador (MPR).* O link normal permite assistir sem interferir no
+LFS. Com [autorização de operador local](#partilhar-o-controlo-da-câmara), a
+linha temporal e a pausa atuam sobre a repetição aberta no LFS. O mesmo acontece
+a partir do separador **Câmara do LFS** do operador da sua rede local. Numa MPR
+não existe uma memória temporária independente de três minutos.
+
+Em **Transmissão**, clique em ↶ junto de uma ação disponível para ver os cinco
+segundos anteriores ou começar no primeiro instante disponível. Numa MPR, este
+salto muda o ponto de reprodução no LFS.
+
+### 12.2. Acompanhar a sessão
+
+**Disponível** indica que já pode abrir a página. No modo espectador,
+**A aguardar o InSim** indica que o Studio está a tentar estabelecer a ligação.
+**InSim ligado** indica que aguarda a entrada dos pilotos em pista. Durante uma
+captura, **A aguardar a sessão…** significa que ainda faltam dados. Se o sinal
+for interrompido, **Dados em pausa** avisa que o navegador conserva a última
+classificação e oculta os avisos em direto até voltar a receber dados. Se deixar
+de ser possível confirmar a identidade do piloto, o engenheiro remoto deixa de
+ver os dados privados. Durante uma troca de piloto, mantém o acesso aos tempos
+públicos.
+
+O navegador consulta o Studio a cada 100 ms (10 Hz). A ordem de corrida, as
+mudanças de posição, a velocidade, a mudança engrenada, os pedais, a direção, o
+cronómetro da volta, a temperatura dos pneus, as bandeiras e os avisos são
+atualizados em direto. O mapa reutiliza o fundo fixo e interpola as posições dos
+carros até 30 fotogramas por segundo (FPS), mesmo quando os dados chegam a
+intervalos irregulares. A interpolação não exige mais consultas ao Studio.
+
+Os intervalos, as tendências, a estratégia de combustível e as diferenças de
+tempo e velocidade face à melhor volta do piloto observado aparecem assim que há
+dados. Os valores mantêm-se até o carro passar pelo ponto de cronometragem
+seguinte ou pela meta. Sem parciais, são atualizados uma vez por volta. As
+mudanças de adversário ou de estado, as entradas nas boxes e os reabastecimentos
+atualizam de imediato os valores afetados.
+
+No separador, **Posição** indica o lugar do piloto observado entre os
+participantes da sessão e, em corrida, a diferença para o líder. **Volta**
+distingue a volta do piloto da do líder e indica se o piloto está nas boxes ou já
+terminou. **Última volta** compara o tempo com o melhor do piloto e
+**Melhor volta** compara o melhor tempo do piloto com o mais rápido da sessão.
+
+Escolha a vista consoante os dados que pretende consultar. Ao mudar de vista,
+mantém os pilotos selecionados e o carro que segue no mapa.
+
+Para ver todo o Observador em ecrã inteiro, clique no ícone com quatro cantos no
+cabeçalho. Volte a clicar para sair. O ícone só aparece se o navegador permitir
+este modo. O botão do leitor amplia apenas o vídeo.
+
+Em **Geral**, por baixo de cada seletor A, B, C ou D, verá a velocidade, o tempo
+da última volta e, se houver espaço, a média de três voltas do piloto. Abra
+**Acompanhamento** para consultar os pormenores. Se houver pouco espaço para a
+**Classificação**, clique no ícone das colunas para ver todos os tempos. Desloque
+a tabela na horizontal mantendo os nomes fixos. Volte a clicar no ícone para
+regressar à vista compacta.
+
+| Vista | O que pode fazer |
+| --- | --- |
+| **Geral** | Acompanhe a classificação, escolha até quatro pilotos e consulte os principais dados de cada um. No computador também vê o mapa e o painel **Ações**. No modo **Engenheiro de pista** aparece ainda um resumo dos dados do seu carro. |
+| **Mapa** | Amplie o circuito e o painel [Ações](#consultar-as-ações). No computador, a classificação compacta continua visível. |
+| **Acompanhamento** | Abra [uma ficha completa](#125-acompanhamento) ou compare até quatro pilotos. No computador, a classificação compacta continua visível. |
+| **Engenheiro** | Só no modo **Engenheiro de pista**. Consulte [a sua telemetria](#123-painel-do-piloto-observado) em pormenor. No computador, o mapa e o painel **Ações** aparecem ao lado. |
+
+No telemóvel, cada vista centra-se numa tarefa. Abra **Mapa** para consultar o
+circuito e as **Ações** e volte a **Geral** para ver a classificação.
+
+| No navegador | O que mostra |
+| --- | --- |
+| Cabeçalho | Circuito, tipo de sessão, volta do líder, progresso quando se conhece o total de voltas, volta mais rápida e respetivo piloto. A bandeira assinala pista livre ou perigo. Com a bandeira amarela, aparecem os carros envolvidos. A bandeira de xadrez indica que já há vencedor. |
+| **Classificação** | Em corrida, os carros aparecem por ordem de posição, com a diferença para o líder, o intervalo para o carro da frente, os tempos e as paragens. Nos treinos e na qualificação, a ordem depende do melhor tempo por volta. |
+| **Piloto observado** | Posição, volta, diferença, mudança engrenada e velocidade. «Δ ref. −3,2» indica que, na última leitura, o piloto passou 3,2 km/h mais devagar do que no mesmo ponto da sua melhor volta da captura. |
+| **Circuito** | As setas não têm números e indicam para onde está virada a frente de cada carro. A letra **P** identifica os carros nas boxes. |
+
+- Nos dois modos, a seta de cada piloto selecionado assume a cor da respetiva
+  ficha. A é azul elétrico, B é fúcsia, C é ciano e D é lilás. Em
+  **Engenheiro de pista**, o seu carro mantém-se a verde mesmo que esteja numa
+  ficha. Ao retirar um piloto da ficha, a seta recupera a cor habitual. As fichas
+  não alteram o mapa do overlay.
+- Entre os pilotos sem ficha, o modo **Espectador** assinala P1 a dourado, P2 a
+  prateado azulado, P3 a bronze e os restantes a branco. Nos treinos e na
+  qualificação, só os pilotos com uma volta cronometrada podem receber as cores
+  do pódio. O modo **Engenheiro de pista** usa as
+  [cores relativas do overlay](#108-mapa-em-direto-e-cores) para os pilotos que
+  ficam fora da comparação.
+- Em corrida, os dois modos do Observador usam a mesma distância que a
+  classificação. Se o líder tiver uma vantagem de pelo menos uma volta completa
+  sobre um carro, a seta desse carro aparece apenas em contorno. Se faltar a
+  orientação, aparece um quadrado sem preenchimento. Mantêm-se a cor, o **P** das
+  boxes e o halo branco, caso exista.
+- A linha azul-acinzentada assinala o percurso das boxes em 83 traçados. Em 16
+  deles há dois ramais. Os extremos dos ramais não indicam onde começa ou termina
+  o limite de velocidade. O **P** aparece junto ao carro quando este entra na via
+  das boxes e desaparece à saída, mesmo que o piloto passe sem parar. Se
+  regressar diretamente à garagem, o carro desaparece do mapa até voltar à pista.
+  Um pequeno quadrado indica que falta a orientação.
+- A posição a roxo identifica o autor da volta mais rápida da corrida, da pole ou
+  da melhor volta dos treinos, mesmo com a coluna do melhor tempo oculta. Em caso
+  de empate na qualificação, só o primeiro da tabela fica com a pole. A última
+  volta aparece a roxo se for a melhor da sessão, a verde se for a melhor do
+  piloto e a vermelho se for mais lenta. A tabela, as fichas de comparação e a
+  camada **Informação da sessão** do overlay do computador usam as mesmas cores.
+- Um traço fino junto à posição compara o tempo acumulado até ao último parcial
+  com o tempo no mesmo ponto da melhor volta completa do piloto. O traço é verde
+  se o piloto ganhar tempo e vermelho se o perder. Se não houver um parcial
+  comparável ou se os tempos coincidirem, o traço não aparece.
+- Na classificação da corrida no Observador, a diferença para o líder e o
+  intervalo para o carro da frente aparecem a verde quando diminuem e a vermelho
+  quando aumentam. Cada comparação exige o mesmo adversário em dois pontos
+  oficiais de cronometragem consecutivos.
+- Na tabela, uma seta verde indica que o carro ganhou uma posição e uma seta
+  vermelha que perdeu uma posição. As setas ficam visíveis durante cerca de 12 s.
+  Em corrida, o número com sinal junto à posição indica a variação líquida desde
+  a partida. Por exemplo, P5 com `+3` significa que o piloto partiu do oitavo
+  lugar. Este dado só está disponível se o Studio tiver registado a grelha
+  completa com os carros parados.
+- A **Classificação**, as fichas A–D (compactas e completas) e o cabeçalho de
+  **Engenheiro** mostram os mesmos avisos. Só verá as penalizações ativas e, em
+  caso de abandono, um X cinzento. Na tabela, as letras A–D e o indicador de
+  acompanhamento no mapa identificam os carros que escolheu. **Boxes** indica o
+  número de paragens.
+- `DT` exige uma passagem pelas boxes sem parar e `SG` obriga a parar e voltar a
+  sair (stop-go). `+30 s` e `+45 s` indicam penalizações de tempo. O aviso
+  desaparece quando o LFS retira a penalização. O Studio mantém a ordem do LFS
+  sem recalcular a classificação.
+- Consulte [Ações](#consultar-as-ações) para ver as bandeiras, as entradas e
+  saídas das boxes, as reparações, os incidentes e as trocas de piloto. Os
+  [indicadores do painel de instrumentos](#123-painel-do-piloto-observado) do seu
+  carro aparecem no diagrama de **Engenheiro**.
+- Os [tempos por setor](#124-comparar-setores-em-direto) são atualizados à
+  passagem por cada parcial do InSim e pela meta. O roxo assinala o melhor tempo
+  da sessão nesse setor. O verde indica um novo recorde pessoal ou um setor mais
+  rápido do que na melhor volta do piloto. O vermelho indica um setor mais lento.
+  As cores são provisórias até ao fim da volta. Os tempos anteriores ficam
+  esbatidos até serem substituídos. Com duas linhas de parcial há três setores.
+  Sem linhas de parcial, a tabela omite essas colunas. Em ecrãs estreitos, abra
+  **Acompanhamento** para ver as fichas.
+
+#### Localizar lutas e melhorias de tempo
+
+- Em corrida, procure intervalos curtos na **Classificação**. A cor de
+  **Intervalo** indica se o perseguidor está a ganhar ou a perder tempo. Para
+  receber avisos de duelos no modo **Espectador**, ative **Quando ocorrer** →
+  **Lutas em pista** nas camadas da transmissão. Também pode localizar as lutas
+  no [painel da câmara](#109-câmara-de-espectador). Para que o Observador detete
+  uma luta, dois pilotos em posições consecutivas têm de se manter separados por
+  um segundo ou menos durante pelo menos dois segundos.
+- Nos treinos e na qualificação, **Voltas em melhoria** compara o tempo acumulado
+  até ao último parcial com o tempo no mesmo ponto da melhor volta completa do
+  piloto. Na qualificação, têm prioridade os pilotos que estão a bater o tempo da
+  pole provisória nesse parcial. A faixa sobre a tabela mostra até três pilotos.
+  Clique no título para a recolher.
+
+#### Consultar as ações
+
+Percorra o painel **Ações** por baixo do mapa ou do vídeo de
+[Transmissão](#transmissão-no-pc-do-lfs). Cada linha mostra um
+evento público confirmado que o Observador recebeu. O mais recente aparece no
+topo. O Studio guarda até 40 entradas em memória. O navegador obtém as
+atualizações quando o mapa está visível ou a transmissão precisa do histórico.
+Ative **Só destaques** para ocultar os parciais e as voltas sem melhoria de
+tempo. As melhores marcas e os avisos continuam visíveis.
+
+O Observador e as camadas da sessão, do tráfego e da câmara mostram as cores e os
+símbolos do nome enviado pelo LFS. Cada ação conserva o nome que o piloto usava
+nesse momento, mesmo que depois o altere ou se desligue. As cores do nome não
+afetam os marcadores do mapa.
+
+- Consulte os recordes pessoais, a volta mais rápida da corrida, o melhor tempo
+  dos treinos e a pole provisória na qualificação. Os parciais e as voltas
+  cronometradas aparecem nos três tipos de sessão. Em corrida, verá também as
+  mudanças de líder, os abandonos e as chegadas à meta. A posição à chegada é
+  provisória e só aparece se a ordem for clara.
+- Acompanhe as entradas e saídas das boxes, o número da paragem e as reparações
+  em curso ou concluídas, com indicação das zonas intervencionadas quando
+  conhecidas.
+- Uma troca de piloto confirmada indica quem sai, quem entra e, se conhecida, a
+  volta em que ocorreu. Uma simples alteração de nome não conta como troca de
+  piloto.
+- Os incidentes incluem saídas de pista, contactos com o muro, toques entre
+  carros e colisões com objetos. Nestes dois últimos casos, podem aparecer a
+  intensidade do impacto e a velocidade relativa em km/h. Um impacto é ligeiro
+  abaixo de 5 km/h, moderado dos 5 até menos de 20 km/h e forte a partir dos 20
+  km/h. A velocidade relativa não mede os danos. Uma saída de pista por si só não
+  confirma que o piloto tenha usado um atalho.
+- O início e o fim de cada aviso de bandeira azul ou amarela têm entradas
+  distintas. As penalizações aparecem assim que são comunicadas. Quando uma
+  penalização deixa de constar da lista, o Observador indica qual era sem
+  atribuir um motivo.
+
+#### Seguir um carro no mapa
+
+Para localizar um piloto, clique ou toque na respetiva linha da classificação, na
+seta do mapa, no nome em **Voltas em melhoria** ou na letra da ficha. A linha
+fica em destaque e surge um halo branco à volta da seta. As fichas, o carro
+seguido no mapa e a câmara do LFS mantêm-se inalterados. Prima <kbd>Esc</kbd>
+para retirar apenas o destaque.
+
+Clique com o botão direito do rato numa seta do mapa ou numa linha da
+classificação para abrir o menu do piloto. Num ecrã tátil, use as listas de
+pilotos e a opção **Seguir no mapa**.
+
+- Escolha **Marcar como** e uma letra de A a D para atribuir uma
+  [ficha](#125-acompanhamento) ao piloto. Se já tiver uma ficha, verá a opção
+  **Limpar** seguida da respetiva letra. As outras letras ficam desativadas.
+- **Seguir no mapa**, com o símbolo de uma mira, centra o mapa no carro desse
+  piloto. Se já estiver a seguir o carro, o menu apresenta a opção
+  **Mapa completo**.
+
+Ao abrir o mapa, vê todo o circuito. Quando existe uma imagem aérea calibrada,
+esta aparece com 35 % de opacidade. Ao seguir um carro, a opacidade sobe para 68
+% para que se distinga melhor o asfalto nos cruzamentos e nos acessos. Use o
+botão da imagem no cabeçalho de **Mapa** para a ocultar, voltar a mostrá-la ou
+tentar carregá-la de novo em caso de falha. Não há imagem para LA. Em KY8 e KY8R,
+a imagem cobre apenas parte do traçado. Pode seguir os carros mesmo sem imagem. O
+Observador só partilha a imagem incluída no Studio para o local da sessão. As
+suas imagens pessoais ficam no seu PC.
+
+Na lista **Seguir no mapa**, no cabeçalho, selecione o piloto pela posição e pelo
+nome. O mapa centra-se no carro, com ampliação fixa e o norte para cima. As
+marcas dos parciais continuam visíveis. A mesma mira aparece junto ao nome do
+piloto na classificação. Esta escolha não altera a **Câmara do LFS**.
+
+Selecione **Mapa completo** na lista ou prima o botão **Mapa completo** para
+voltar à vista geral com um clique. Se deixar de haver dados de posição do carro,
+o mapa também volta a mostrar o circuito inteiro. Alterar ou limpar uma ficha não
+muda o carro seguido no mapa. Cada navegador controla o seu próprio mapa sem
+afetar a telemetria nem o overlay.
+
+### 12.3. Painel do piloto observado
+
+No modo **Engenheiro de pista**, o resumo de **Piloto observado** em **Geral**
+apresenta os seus dados principais. O único aviso que aparece aqui é a
+penalização em vigor. Abra **Engenheiro** para consultar a telemetria completa,
+as luzes de aviso do carro e a **Última paragem**. Se tiver autorização para
+enviar instruções às boxes, também pode
+[preparar a próxima paragem](#próxima-paragem-f12).
+
+O painel **Piloto observado** mantém as suas leituras e as referências
+automáticas de cada setor, mesmo que altere as fichas. Um traço indica que falta
+uma leitura. Sempre que muda o piloto, o Observador volta a calcular o ritmo e
+inicia um novo histórico dos pneus, mesmo que os pilotos se revezem no mesmo
+carro.
+
+A diferença de velocidade é calculada em relação ao mesmo ponto da sua melhor
+volta.
+
+- Em **Comandos do piloto**, junto aos pneus e ao combustível, **Acelerador**,
+  **Travão** e **Embraiagem** mostram a posição de cada pedal em percentagem,
+  enviada em direto pelo OutGauge. A **Direção** requer os dados alargados do
+  OutSim (`OutSim Opts 1ff`). O volante da ficha roda de acordo com o ângulo de
+  direção pedido nas rodas. O valor indica o ângulo em graus, para a esquerda ou
+  para a direita. O volante que tem nas mãos pode rodar mais ou menos do que esse
+  ângulo. Estas leituras provêm apenas da telemetria do piloto local e estão
+  disponíveis mesmo com o vídeo desligado. Um traço (—) indica que não há
+  leitura. Um pedal a 0 % está completamente solto.
+- **Radar** mostra os 360° em redor do piloto observado, com a frente do carro
+  virada para cima. Usa a mesma escala, o mesmo zoom automático e os mesmos
+  limiares de cor do overlay. Uma barra amarela dividida indica que há um carro
+  próximo desse lado. Uma barra vermelha contínua indica que os carros estão lado
+  a lado. O radar funciona mesmo com o vídeo e o overlay desligados. Mantém-se
+  centrado no carro observado quando muda as fichas ou o carro seguido no mapa.
+  Se perder a posição do carro observado, o radar fica oculto.
+- **Desempenho** mostra o cronómetro da volta em curso. O delta pessoal compara o
+  tempo acumulado até ao último parcial com o tempo no mesmo ponto da melhor
+  volta. Na meta, compara a volta acabada de concluir com a melhor volta
+  anterior. A **Média de 3 voltas** requer três voltas cronometradas completas e
+  consecutivas sem passagem pelas boxes. Por baixo aparecem os
+  [tempos dos setores em direto](#124-comparar-setores-em-direto).
+- **Carro** mostra o veículo observado visto de cima. As rodas dianteiras (FL,
+  FR) aparecem acima das traseiras (RL, RR). A esquerda e a direita correspondem
+  aos lados do piloto. O número em destaque em cada roda indica a temperatura
+  atual do ar no interior do pneu. Quando a temperatura muda, aparece uma pequena
+  seta junto ao número durante dois segundos, cor de laranja ↑ se subir ou azul ↓
+  se descer. A seta mantém-se fixa e o fundo conserva a cor. As temperaturas
+  aparecem apenas no painel do piloto e ficam fora do mapa. **Δ na meta °C**
+  compara as leituras das duas últimas passagens consecutivas pela meta. Um traço
+  indica que falta uma leitura. Cada roda usa os mesmos símbolos do overlay. Da
+  esquerda para a direita, o cadeado sobre fundo rosa indica bloqueio, a seta
+  circular sobre fundo branco indica patinagem e a seta horizontal de duas pontas
+  sobre fundo turquesa indica deslizamento lateral. Podem acender-se vários
+  símbolos ao mesmo tempo. Cada um permanece aceso durante cerca de um segundo
+  após a última deteção.
+
+  Sobre o chassis aparecem as luzes de aviso comunicadas pelo OutGauge
+(`ShowLights`) para o carro observado, mesmo nas boxes. O símbolo do motor a
+âmbar indica danos e a vermelho com `!` indica danos graves. As luzes da pressão
+do óleo e da bateria são vermelhas. A da reserva de combustível é âmbar. Podem
+acender-se várias ao mesmo tempo. Passe o cursor sobre um símbolo para ver o
+respetivo nome. Os leitores de ecrã também conseguem ler as etiquetas.
+
+  O LFS determina quando se apagam as luzes. Na falta de dados, o painel
+oculta-as. Uma paragem nas boxes, o motor desligado ou uma perda de sinal não
+confirmam que houve uma reparação. O Observador não estima os danos dos outros
+carros.
+- Nos treinos e na qualificação, **Melhores voltas** apresenta os melhores tempos
+  dos pilotos imediatamente à frente e atrás na classificação.
+  **Diferença para a melhor pessoal (s)** subtrai cada um desses tempos ao melhor
+  tempo do piloto observado. Um valor de `+0.016` indica que lhe faltam 16
+  milésimos de segundo para igualar essa marca.
+- Em corrida, **Rivais** mostra o intervalo para cada um desses dois pilotos. Se
+  faltar uma posição adjacente ou se dois pilotos ocuparem a mesma posição, a
+  comparação correspondente fica em branco até a classificação estar definida.
+  Sempre que possível, o Observador usa os tempos de passagem pelo mesmo ponto
+  intermédio ou pela meta na mesma volta. Caso contrário, estima o intervalo com
+  base nas posições dos carros. **Δ s / volta** compara o intervalo atual com o
+  que tinha para o mesmo rival nesse ponto da volta anterior. A comparação
+  recomeça se mudar o rival, se um dos carros entrar nas boxes ou se faltar o
+  intervalo.
+- **Estratégia** indica o combustível disponível, o
+  [consumo médio e a autonomia](#106-estimar-o-combustível-até-à-meta). Numa
+  corrida com um número fixo de voltas, o painel estima a margem à chegada
+  enquanto o piloto estiver na mesma volta do líder. Por exemplo, com um consumo
+  de 2 % do depósito por volta, `−0,5 v` significa que falta 1 % da capacidade do
+  depósito. A margem e a comparação de velocidade ficam ocultas nas boxes, depois
+  de terminar a corrida ou se houver perda de sinal.
+
+### 12.4. Comparar setores em direto
+
+Em **Desempenho**, a linha **Setores (s)** mostra quanto tempo o piloto observado
+demorou a percorrer cada setor. A classificação, as fichas e o painel do piloto
+observado atualizam-se a cada passagem por um ponto de cronometragem. Num
+circuito com três setores, o primeiro parcial atualiza S1, enquanto S2 e S3 ainda
+mostram os tempos da volta anterior em tom esbatido. Um traço (—) indica que não
+há tempo disponível. Ao cruzar a meta, o tempo do último setor é confirmado e
+fica brevemente em destaque, enquanto os restantes ficam esbatidos.
+
+No modo **Engenheiro de pista**, cada diferença aparece assim que há dois tempos
+comparáveis. O painel subtrai o tempo da referência automática ao seu tempo no
+setor. Um valor negativo a verde indica que ganhou tempo. Um valor positivo a
+vermelho indica que perdeu tempo.
+
+| Sessão | Referência automática | Quando é possível comparar |
+| --- | --- | --- |
+| Treinos | **Melhor anterior** | No início de cada volta, a referência é a melhor volta do piloto até esse momento. Os tempos esbatidos conservam a referência da volta a que pertencem. |
+| Qualificação | **Melhor anterior** e a melhor volta de P1, ou de P2 se o piloto observado estiver na liderança | Aplica-se a mesma regra à melhor volta pessoal. Cada referência precisa de um tempo registado para esse setor. |
+| Corrida | **À frente** e **Atrás** na classificação | Os dois carros têm de ter concluído o mesmo setor na mesma volta. Cada linha é atualizada de forma independente. |
+
+Suponha que P5 e P6 já completaram a volta. No painel de P5, a linha `Atrás · P6`
+mostra `−0.292` em S1, `+0.230` em S2 e `−0.174` em S3. O perseguidor recuperou
+0,230 s em S2, mas o piloto observado foi 0,236 s mais rápido no conjunto da
+volta. Uma mensagem útil pelo rádio seria «Ele está a ganhar-te duas décimas no
+segundo setor. És mais rápido nos outros dois.»
+
+Para verificar se a vantagem está a aumentar, consulte **Rivais**. Aqui, um valor
+negativo em **Δ s / volta** significa sempre que os carros se aproximam. Se
+aparecer `−0.3` em **À frente**, o piloto observado recuperou três décimas. Se
+aparecer em **Atrás**, foi o perseguidor que recuperou três décimas em relação ao
+piloto observado.
+
+### 12.5. Acompanhamento
+
+Selecione um nome para ver uma única ficha sem comparações. Para comparar
+pilotos, acrescente até três nomes nas listas de *Piloto A* a *Piloto D* ou use o
+[menu do botão direito do rato](#seguir-um-carro-no-mapa). Cada piloto só pode
+ocupar uma ficha. Para a limpar, selecione a opção sem nome de piloto. **Geral**
+mostra os dados principais. Abra **Acompanhamento** para consultar as fichas
+completas com a mesma seleção.
+
+Em **Acompanhamento**, prima a letra de um piloto para ir à respetiva ficha e
+destacá-lo na classificação e no mapa. Escolher outro nome na lista também leva à
+ficha correspondente. A câmara do LFS e o carro seguido no mapa mantêm-se
+inalterados.
+
+Ative **Vista compacta** para ver a velocidade, a última volta, a média de três
+voltas, o melhor tempo pessoal e os parciais de cada piloto. Prima novamente para
+recuperar as diferenças e os gráficos. Os únicos avisos em ambas as vistas são as
+penalizações em vigor e os abandonos (cruz cinzenta). As comparações com o piloto
+observado que tiver ativado mantêm-se selecionadas.
+
+Numa troca de piloto, as fichas, o halo branco e o acompanhamento no mapa
+mantêm-se associados ao mesmo carro. O nome e as cores passam a ser os do novo
+piloto. Em [Ações](#consultar-as-ações) pode consultar quem cedeu o volante, quem
+assumiu a condução e em que volta, quando esses dados estiverem disponíveis. Se o
+carro for substituído por outro, a seleção é anulada.
+
+Cada ficha mostra a velocidade em km/h, mesmo nas boxes se o LFS comunicar esse
+valor. Um carro parado indica `0`. Um traço significa que não há uma leitura
+recente do InSim. A ficha completa mostra também a posição, a volta em curso, as
+paragens nas boxes, a última volta, a média das três últimas voltas e o melhor
+tempo pessoal. À passagem por um ponto intermédio, `Δ S1`, `Δ S2` ou `Δ S3`
+indica a diferença acumulada até esse ponto em relação à melhor volta do piloto,
+se houver parciais dessa volta. Na meta, a comparação volta a abranger voltas
+completas.
+
+A **Média de 3 voltas** inclui as voltas registadas antes de abrir a página.
+Para o piloto observado, coincide com a média do
+[respetivo painel](#123-painel-do-piloto-observado). Para os restantes pilotos,
+a primeira passagem pela meta depois da ligação ao InSim ou de uma interrupção
+serve de ponto de partida. A partir daí, o piloto tem de completar três voltas
+cronometradas consecutivas sem passar pelas boxes. Até a média ser fiável,
+aparece um traço (—).
+
+Em corrida, cada ficha mostra os intervalos para os pilotos imediatamente à
+frente e atrás do piloto dessa ficha. A partir do segundo ponto de cronometragem
+comum aos dois carros, o gráfico mostra a evolução do intervalo para o piloto da
+frente. Inclui até oito passagens por pontos intermédios ou pela meta. Se a linha
+descer, o piloto selecionado está a aproximar-se. O gráfico recomeça quando muda
+o rival, há uma passagem pelas boxes ou se perde a cronometragem.
+
+#### Interpretar diferenças
+
+Cada ficha compara o seu piloto com todos os outros pilotos selecionados. Com
+quatro pilotos, a ficha A mostra `Δ B`, `Δ C` e `Δ D`. Cada diferença obtém-se
+subtraindo o valor do outro piloto ao do piloto da ficha. Se A for 0,230 s mais
+rápido do que B em S2, a ficha de A mostra `−0.230` em `Δ B` (A − B) e a de B
+mostra `+0.230` em `Δ A` (B − A). As velocidades são comparadas em direto, mesmo
+quando os carros estão em troços diferentes do circuito.
+
+No modo **Engenheiro de pista**, um ponto verde na classificação assinala o
+piloto observado. Se o seu carro não estiver entre os selecionados, pode ativar
+`Δ Obs` em qualquer ficha para comparar esse piloto consigo. Esta opção está
+inicialmente desativada. Se o seu carro tiver uma ficha, a respetiva letra já
+identifica essa comparação.
+
+Em corrida, o intervalo baseia-se no último ponto de cronometragem por onde ambos
+os pilotos passaram na mesma volta. Cada par conserva o último setor comparável.
+Se A concluir S1 antes de B, o tempo de S1 da volta anterior mantém-se esbatido
+até B passar. Em corrida, os números das voltas têm de coincidir. Nos treinos e
+na qualificação, comparam-se os setores da volta em curso de ambos os pilotos ou
+os da volta anterior de ambos. Um traço indica que não há tempos comparáveis.
+
+[Voltar ao índice](#índice)
+
+## 13. Mapa e altimetria
+
+### 13.1. Mapa do circuito
+
+No **Mapa do circuito**, as linhas contínuas mostram as trajetórias que
+os carros percorreram nas voltas gravadas. Ative **Trajetória teórica**
+para ver uma linha branca tracejada, calculada a partir da geometria do
+circuito. A legenda e a escala de cores ficam por baixo do mapa. Uma barra
+no interior do mapa indica a escala das distâncias.
+
+A volta de referência é uma das voltas gravadas. Se fixou uma referência
+para esse carro e circuito, essa volta aparece em primeiro lugar na
+comparação, mesmo que a respetiva caixa esteja desmarcada. Caso contrário,
+a referência é a primeira volta que selecionou. As etiquetas `L1`, `L2` e
+seguintes indicam a ordem de comparação. Se selecionou várias voltas,
+use **Volta gravada** para destacar uma delas sem mudar de referência.
+O mapa também acompanha a volta escolhida em Análise.
+
+Use a roda do rato para aproximar ou afastar o mapa e arraste para o
+deslocar. Um ponto acompanha o cursor dos gráficos. Com a distância no
+eixo horizontal, selecione uma curva em **Resumo** para ampliar esse
+troço no mapa. Faça duplo clique ou prima **Ajustar** para voltar a ver
+todo o circuito.
+
+#### 13.1.1. Colorir as voltas
+
+Escolha o parâmetro em **Cor por**. Antes da primeira escolha, o mapa
+mostra uma volta isolada na sua própria cor. Ao comparar duas voltas
+com dados de posição em pista, destaca os troços onde ganha ou perde
+tempo. O mapa memoriza a sua escolha e recorre a **Volta** se os
+ficheiros não tiverem os dados necessários.
+
+| Modo | Como interpretar |
+| --- | --- |
+| **Volta** | Cada trajetória tem a mesma cor que no gráfico. Amplie uma curva para distinguir as linhas sobrepostas. |
+| **Tempo ganho / perdido** | O verde indica um ganho no troço, o vermelho uma perda e o cinzento um ritmo semelhante. Selecione outra volta para a comparar com a referência. Ambas precisam de dados de posição em pista. |
+| **Velocidade** | O azul-escuro indica velocidades mais baixas e os tons claros velocidades mais altas. Consulte a escala em km/h. |
+| **Acelerador / travão** | Verde ao acelerar, vermelho ao travar e cinzento com ambos os pedais soltos. A intensidade da cor indica até que ponto carregou no pedal. Se usar os dois ao mesmo tempo, o mapa mostra o que estiver mais pressionado nesse troço. |
+| **Estado dos pneus** | Cada troço assume a cor do pneu em pior estado entre os quatro. O verde indica que ainda há margem de aderência, o amarelo que está perto do limite, o laranja que o ultrapassou e o vermelho que foi muito além dele. No [painel de aderência](#105-interpretar-a-aderência-por-roda), a cor depende da percentagem apresentada, pelo que o mesmo troço pode ter outra cor. |
+
+Nos modos que representam um parâmetro, a volta em destaque aparece a
+cores e as restantes em linhas cinzentas finas. A variação da diferença
+de tempo é suavizada ao longo de cerca de 40 m e expressa em segundos por
+100 m. Se se mantiver em `+0,30 s/100 m` durante 50 m, perde cerca de
+0,15 s nesse troço. Pode ver um troço a verde mesmo que ainda esteja em
+desvantagem no tempo acumulado.
+
+#### 13.1.2. Camadas e calibração
+
+**Camadas** memoriza os elementos que pretende ver. As opções sem dados
+aparecem esbatidas. O Studio procura os ficheiros opcionais na pasta de
+dados da aplicação (secção 16).
+
+- **Imagem aérea** mostra a imagem calibrada por baixo das trajetórias,
+  com 35 % de opacidade por predefinição, quando está disponível. Não há
+  imagem para LA. Em KY8 e KY8R, a imagem cobre apenas parte do
+  traçado. Regule a intensidade em **Opacidade**. Se a imagem estiver
+  desalinhada, abra **Calibrar mapa…**. Pode deslocá-la em metros,
+  alterar a escala e ativar **Inverter imagem na vertical**. A
+  pré-visualização acompanha os ajustes. Ao guardar, aplica a calibração
+  a esse local sem alterar as coordenadas das voltas gravadas.
+- **Limites da pista** mostra as duas margens da pista e os acessos às
+  boxes disponíveis. A Análise, o Observador e o overlay usam a mesma
+  geometria para 95 traçados. A largura pode variar ao longo da volta e
+  a linha de referência pode passar mais perto de uma margem do que da
+  outra. Estes limites são indicativos. Não assinalam com precisão os
+  corretores nem os limites de colisão.
+  Na Análise, um ficheiro local do traçado tem prioridade sobre os
+  limites incluídos. Para Blackwood GP, por exemplo, coloque uma cópia
+  de `BL1.pth` na subpasta `smx` da pasta de dados.
+- **Números das curvas** numera as curvas a partir da linha de meta. Os
+  números aparecem do lado de fora das curvas e também em **Altimetria**.
+  As mudanças de direção ligeiras podem ficar sem número.
+- **Meta e setores** assinala a meta e o sentido de circulação a branco
+  e todas as linhas de cronometragem intermédia disponíveis a cinzento-claro.
+  Quando faltam parciais na captura, o mapa pode usar os pontos do
+  traçado correspondente sem alterar os tempos da volta. Os mapas em
+  direto usam os pontos de cronometragem da sessão comunicados pelo InSim.
+- **Trajetória teórica** está inicialmente desativada. O cálculo usa
+  as tabelas incluídas para esse traçado. A linha serve de orientação
+  e não prevê qual será a volta mais rápida com o seu carro. Ativá-la
+  não altera a comparação de tempos entre as voltas gravadas.
+
+#### 13.1.3. Reproduzir a comparação
+
+A barra por baixo do mapa permite reproduzir a volta de referência. Os
+pontos das outras voltas avançam de acordo com o tempo de cada gravação.
+Se todas as voltas partilharem uma posição em pista, a reprodução
+sincroniza-as no primeiro ponto comum. Caso contrário, cada volta começa
+no início do respetivo ficheiro.
+
+- Inicie a reprodução, faça uma pausa ou arraste o cursor da barra para
+  estudar um ponto. O cursor dos gráficos acompanha a volta de referência
+  de acordo com o eixo ativo.
+- Regule a velocidade entre 0,25× e 8×. Ative **Repetir** para regressar
+  ao início no fim da volta.
+- Saltar para o início ou para o fim coloca a reprodução em pausa.
+  Parar a reprodução oculta o cursor. Alterar a seleção reinicia a
+  reprodução.
+
+### 13.2. Altimetria
+
+**Altimetria** mostra a altitude em metros em função da posição em pista.
+O gráfico apresenta um único perfil do circuito. Na falta de dados
+geométricos, recorre a uma volta com dados de altitude e posição, se
+existir. Um ponto assinala a posição do cursor dos gráficos.
+
+- Os números na parte superior identificam as curvas do mapa. As linhas
+  tracejadas assinalam a meta e as linhas a pontilhado os pontos de
+  cronometragem intermédia.
+- Os triângulos cor de laranja assinalam lombas onde, segundo o perfil,
+  são visíveis menos de 60 m de pista. É uma estimativa com base na
+  geometria do circuito.
+- Use a roda do rato para ampliar e arraste para deslocar a vista.
+  Faça duplo clique para voltar a ver o perfil completo.
+
+Para acrescentar o terreno, coloque a malha `.smx` do local na subpasta
+`smx` da pasta de dados (secção 16). Quando a geometria e a malha são
+compatíveis, a faixa cinzenta mostra a altitude do terreno até 25 m da
+pista. A faixa colorida distingue o asfalto, os corretores, as zonas de
+escapatória e a relva. O eixo da direita mostra a inclinação transversal
+da pista em graus. Pode consultar o perfil de altitude sem a malha.
+
+[Voltar ao índice](#índice)
+
+## 14. Menus e importação de repetições
+
+### 14.1. Ficheiro
+
+- **Abrir espaço de trabalho…** (<kbd>Ctrl</kbd>+<kbd>O</kbd>) muda a
+  pasta de leitura e gravação das voltas.
+- **Atualizar capturas** (<kbd>F5</kbd>) volta a procurar ficheiros.
+- **Limpar cache de voltas** elimina os cálculos guardados em cache e
+  indica o espaço libertado. Os CSV originais ficam intactos. Ao abrir
+  cada volta pela primeira vez, o Studio pode demorar mais algum tempo
+  a recalcular os canais.
+- **Importar RAF…** converte uma volta de uma repetição.
+- **Sair** (<kbd>Ctrl</kbd>+<kbd>Q</kbd>) fecha o Studio.
+
+Para importar uma volta de uma repetição do LFS, siga estes passos.
+
+1. Inicie a reprodução. Durante a volta anterior à que pretende importar,
+   prima <kbd>Esc</kbd> no LFS e selecione «Output lap data». Deixe
+   decorrer a volta seguinte na íntegra, de meta a meta.
+2. Copie o ficheiro RAF criado em `data\raf` para uma pasta fora do LFS.
+   Conserve o original.
+3. Em **Ficheiro → Importar RAF…**, selecione a cópia. Pode interromper
+   a conversão com **Cancelar**. O Studio cria um ficheiro de volta numa
+   subpasta do espaço de trabalho e identifica-o com **Importada**.
+
+Uma volta em formato RAF não inclui sinais como o nível de combustível,
+as temperaturas, as luzes do painel de instrumentos, o binário de direção
+e o deslizamento das rodas. Se um gráfico depender desses sinais, a falta
+de dados deve-se ao formato do ficheiro. Uma lacuna não equivale a zero.
+
+### 14.2. Ver
+
+Use a opção de cada painel para o mostrar ou ocultar.
+**Repor disposição** recupera a organização inicial dos painéis.
+**Idioma** muda a língua da interface ao reiniciar o Studio.
+
+### 14.3. Ferramentas
+
+- **Definições de captura…** abre as [definições de gravação e reencaminhamento](#9-gravar-uma-sessão).
+- **Configurar LFS…** permite copiar as linhas de `cfg.txt` e o comando
+  do InSim. Consulte [Ligação ao LFS](#2-ligação-ao-lfs).
+
+### 14.4. Ajuda
+
+- **Guia de canais…** (<kbd>F1</kbd>) descreve os sinais, as unidades
+  e a forma de interpretar os valores.
+- **Manual do utilizador…** (<kbd>Shift</kbd>+<kbd>F1</kbd>) abre este manual.
+- **Acerca de** apresenta a versão e os dados de compilação disponíveis.
+
+[Voltar ao índice](#índice)
+
+## 15. Dados do carro
+
+Alguns canais, como a transferência de carga, a utilização do atrito e
+o equilíbrio do carro, precisam de dados sobre o veículo. Entre eles
+estão a massa com o piloto, a distância entre eixos, as larguras das vias
+dianteira e traseira, a altura do centro de gravidade, a distribuição de
+peso, as rodas motrizes e a aderência dos pneus. Os gráficos dos sinais
+enviados pelo LFS, a comparação de voltas e os setores funcionam sem
+estes dados.
+
+O Studio recebe os valores de quatro fontes, pela ordem abaixo. Cada fonte
+substitui apenas os valores dos campos que fornece. Os restantes mantêm
+os valores anteriores.
+
+1. A tabela interna da aplicação inclui os 20 carros do LFS. À massa
+   publicada em lfs.net soma-se um piloto de 70 kg. A geometria e a
+   aderência são estimativas.
+2. Uma cópia de `CAR_info.bin`. Prima <kbd>O</kbd> na garagem do LFS
+   para exportar os dados do carro. Copie o ficheiro da pasta `data`
+   do jogo para `%LOCALAPPDATA%\LFS Race Engineer\car_info`. Crie a pasta
+   de destino se for necessário e mantenha o nome original do ficheiro.
+3. O seu ficheiro `cars.json`, na pasta de dados (secção 16), onde pode
+   indicar os valores que pretende usar para um determinado carro.
+4. Uma calibração que mede a massa e a distribuição de peso com o carro
+   parado em pista. Execute-a na linha de comandos
+   (`lfs-telemetry calibrate`). O README do projeto descreve o procedimento.
+
+Se nenhuma destas fontes reconhecer o carro, por exemplo no caso de um
+mod, o Studio usa os valores de um monolugar genérico até que adicione o
+carro a `cars.json`, copie o ficheiro exportado para `car_info` ou faça a
+calibração.
+
+Ao comparar voltas de um carro que não conhece, comece pelos sinais
+medidos, como a velocidade e a posição do pedal do travão. Até confirmar
+os dados do carro, trate a transferência de carga e a utilização do
+atrito como estimativas.
+
+[Voltar ao índice](#índice)
+
+## 16. Ficheiros e cópias de segurança
+
+As capturas ficam na pasta escolhida em **Capturas**. A pasta predefinida
+é `Documentos\LFS Race Engineer`. Os PNG e CSV dos gráficos ficam no local
+que indicar ao exportá-los. Guarde os CSV de captura para voltar a
+analisar ou partilhar uma volta completa.
+
+Para localizar as definições no Windows, cole `%LOCALAPPDATA%\LFS Race Engineer`
+na barra de endereços do Explorador de Ficheiros.
+
+| Conteúdo | Localização nessa pasta |
+| --- | --- |
+| Definições da janela, do idioma, da captura e do overlay | `settings.ini` |
+| Vistas de telemetria guardadas | `workbooks` |
+| Dados e calibrações dos seus carros | `cars.json` |
+| Cópias dos dados dos carros exportados pelo LFS | `car_info` |
+| Ficheiros de traçado e malhas de terreno opcionais | `smx` |
+| Pasta antiga que o mapa já não utiliza | `knw` |
+| Posição atribuída à imagem de cada circuito | `track_overlays.json` |
+| Cache de voltas (pode eliminá-la em segurança) | `cache` |
+| Registo da aplicação | `logs\studio.log` |
+| Diagnóstico de encerramentos inesperados, quando disponível | `logs\studio-crash.log` |
+| Imagens de circuitos e tabelas de trajetórias personalizadas, opcionais | `tracks` e `racing_lines` |
+
+Para transferir o trabalho, pare a captura, feche o Studio e copie o
+espaço de trabalho e a pasta de dados. Inclua também os ficheiros
+exportados para outros locais. Se mudar o caminho das capturas, abra a
+nova pasta e volte a selecionar as voltas de referência que apontavam
+para o caminho antigo.
+
+Ao comunicar um problema, indique a versão que aparece em **Acerca de**,
+a hora aproximada e os passos que levaram ao problema. Partilhe apenas o
+excerto relevante do registo. Antes de o enviar, verifique se contém
+nomes, caminhos pessoais ou endereços de rede.
+
+[Voltar ao índice](#índice)
+
+## 17. Três formas de trabalhar
+
+### 17.1. Comparar duas voltas numa curva
+
+1. Em **Capturas**, filtre por carro e circuito. Clique numa volta lançada
+   sem incidentes e assinale a volta que pretende comparar. Verifique qual
+   das duas tem a indicação **(ref)**.
+2. Em **Resumo**, escolha uma curva onde a diferença de tempo varie e
+   localize-a no [mapa](#13-mapa-e-altimetria). Compare o ponto de travagem,
+   a velocidade perto do vértice e o momento em que volta a acelerar a fundo.
+3. Observe como varia a diferença ao longo da curva. Se entrar com 0,30 s
+   de atraso e sair com 0,10 s de atraso, ganhou 0,20 s nesse troço. Veja
+   o efeito da velocidade de saída na reta seguinte.
+4. Abra **Travões**, **Motor** ou **Equilíbrio do carro** com essa curva
+   selecionada. Compare outra volta sem incidentes para ver se o padrão
+   se repete. Exporte o gráfico em PNG para ilustrar a diferença ou em
+   CSV para consultar os valores apresentados.
+
+### 17.2. Analisar uma série longa de voltas
+
+1. Selecione os ficheiros das voltas individuais de uma mesma série.
+   Exclua o ficheiro da sessão e identifique as voltas afetadas por
+   paragens, tráfego em pista ou interrupções.
+2. Em **Série de voltas**, acompanhe a evolução dos tempos, do combustível
+   e dos pneus. Sempre que possível, compare voltas com quantidades de
+   combustível semelhantes. Abra **Setores** para localizar os troços
+   onde a regularidade mudou.
+3. Consulte **Pneus**, **Suspensão** e **Amortecedores** para identificar
+   diferenças entre as rodas. Para comparar duas voltas específicas em
+   **Amortecedores**, selecione essas duas em primeiro lugar.
+4. Se precisar de um sinal que não conste das páginas de análise, abra
+   **Canais de telemetria**, escolha **Vista em branco**, selecione o
+   gráfico e assinale os canais. Guarde a vista para a próxima série
+   de voltas.
+
+### 17.3. Conduzir com os indicadores em direto
+
+1. Em **Overlay**, veja a pré-visualização de uma camada, assinale a
+   respetiva caixa, posicione a camada e bloqueie-a. Ative a página
+   do **Observador** apenas se a quiser utilizar.
+2. Para ver os dados sem gravar ficheiros CSV, selecione **Só overlay
+   (sem gravar CSV)** antes de premir **● CAPTURAR**. Comece a conduzir
+   e verifique se os indicadores de mudança e velocidade respondem.
+   Para gravar a sessão, desmarque essa opção.
+3. Quando terminar, prima **■ PARAR**. Se partilhou a página, termine
+   a partilha no **Observador**. Confirme o modo de gravação antes da
+   próxima série de voltas.
+
+[Voltar ao índice](#índice)
+
+## 18. Resolução de problemas
+
+| Sintoma | Causa possível | O que fazer |
+| --- | --- | --- |
+| O indicador mantém-se âmbar | O Studio aguarda a ligação ou está a tentar restabelecê-la | Leia a mensagem junto ao indicador. Se lhe for pedido que ative o InSim, prima <kbd>T</kbd> no LFS e introduza o comando indicado (`/insim 29999` por predefinição). Confirme que a porta coincide com a **Porta do InSim** em **Definições de captura…**. |
+| O indicador mantém-se cinzento com o LFS aberto | O Studio ainda não detetou o LFS | Prima <kbd>T</kbd> no LFS e introduza o comando apresentado em **Ferramentas → Configurar LFS…**. |
+| O indicador está vermelho, mas nada fica gravado | O carro ainda não se moveu, a câmara mostra uma vista exterior ou o LFS não está a enviar dados do OutSim e do OutGauge | Arranque na vista do piloto. Se continuar sem gravar, leia o **Registo da captura** e verifique as entradas de `cfg.txt` com o LFS fechado (secção 2.1). |
+| A captura termina de imediato com um erro relativo a uma porta | Outra captura ou outro programa está a usar a porta | Feche o outro programa ou altere a porta em **Definições de captura…** e no LFS. |
+| Faltam os canais das rodas e não é possível traçar a volta em função da distância | O LFS está a enviar o pacote básico do OutSim | Feche o LFS, confirme que `cfg.txt` contém `OutSim Opts 1ff` e grave outra volta. |
+| As alterações a `cfg.txt` desapareceram | O LFS reescreveu o ficheiro ao sair | Feche o LFS antes de editar o ficheiro e repita os passos da secção 2.1. |
+| Pretende recuperar o `cfg.txt` anterior | Precisa das definições originais | Feche o LFS e reponha a cópia de segurança que fez na secção 2.1. |
+| **● CAPTURAR** falha de imediato | Não tem permissão para escrever na pasta do espaço de trabalho | Selecione outra pasta em **Ficheiro → Abrir espaço de trabalho…**. |
+| As janelas do overlay não aparecem sobre o LFS | O LFS está em modo de ecrã inteiro exclusivo | Consulte a [secção 10.4](#104-lfs-em-ecrã-inteiro). |
+| O overlay mostra **SEM DADOS** | A captura parou ou deixaram de chegar amostras | Verifique o [indicador de ligação](#92-indicador-de-ligação) e o registo. Se a captura estiver parada, prima **● CAPTURAR**. |
+| O mapa ou a camada de tráfego mostram **Referência de pista indisponível** | O Studio não reconhece esta configuração do circuito | Verifique o código do circuito. Tanto o [mapa em direto](#108-mapa-em-direto-e-cores) como a camada de tráfego precisam de uma referência para esse traçado. |
+| Aparece **Posição em pista indisponível** | Existe uma referência do circuito, mas faltam posições válidas | Verifique a ligação ao InSim e confirme que o piloto está em pista. Na camada de tráfego, **Dados parciais** indica que faltam posições ou que algumas são aproximadas. |
+| Falta a imagem ou a trajetória teórica no mapa de análise | Podem faltar dados desse circuito | As trajetórias gravadas continuam visíveis. Pode acrescentar uma imagem sua (secção 16). |
+| A altimetria indica que o terreno está desativado | A malha está em falta ou não pode ser lida | Verifique o ficheiro `.smx` na pasta de dados (secção 13.2). O perfil de altitude continua disponível. |
+| A transferência de carga ou a utilização do atrito parecem incorretas num mod | A aplicação não reconhece o carro | Consulte a secção 15. |
+| O Studio fecha-se ao iniciar após uma atualização | A disposição guardada dos painéis pode ser incompatível | Verifique a versão e os [registos](#16-ficheiros-e-cópias-de-segurança). Se a falha ocorrer em `_restore_state` ao agrupar os painéis, use uma compilação com a correção da migração da disposição dos painéis. Conserve `settings.ini` e as suas gravações. |
+| O Windows pede acesso à rede ao iniciar | O Observador pode estar a reativar uma página que ficou partilhada | Verifique o modo do [Observador](#12-o-separador-observador). Para consultar voltas gravadas, pode terminar a partilha da página. |
+| A pasta parece vazia | Um filtro oculta os ficheiros, a pesquisa ainda está a decorrer ou abriu outra pasta | Limpe o filtro, verifique o caminho em **Capturas** e prima <kbd>F5</kbd>. Escolha a pasta dos ficheiros de captura. Os gráficos exportados não servem para carregar voltas. |
+| A comparação usa outra volta | Há uma referência fixa para esse carro e circuito | Procure a estrela na lista e verifique a [referência](#4-selecionar-voltas-e-fixar-uma-referência). |
+| O número de voltas varia de página para página | A referência pode estar fora da seleção e algumas voltas não contam para os melhores tempos | Verifique as caixas assinaladas, os tipos de ficheiro e o progresso do carregamento. |
+| Há dados em direto, mas não há ficheiros CSV | Estava ativo o modo só de overlay | Pare a captura, desmarque **Só overlay (sem gravar CSV)** e reinicie a captura. As voltas anteriores não ficaram gravadas. |
+| Uma camada ativa desaparece durante a condução | Os avisos das boxes e das bandeiras só aparecem quando se verificam certas condições | Consulte a pré-visualização e as condições de apresentação de cada [camada](#10-o-separador-overlay). |
+| A página do Observador abre, mas os dados não se atualizam | A página está disponível, mas não há dados de cronometragem recentes | Verifique a ligação ao InSim. Se estiver a decorrer uma captura, confirme também que chegam amostras. Se estiver a usar outro ecrã, verifique ainda o endereço e a porta apresentados. |
+| Faltam as diferenças por setor | Falta um tempo de setor ou as voltas não coincidem | Confirme a [referência da sessão](#124-comparar-setores-em-direto). Em corrida, espere que ambos os carros passem pelo mesmo ponto de cronometragem na mesma volta. |
+| Desapareceram o tempo médio e as variações de temperatura | Uma paragem, uma troca de piloto ou uma falha nos dados interrompeu a sequência | Consulte a [telemetria do piloto](#123-painel-do-piloto-observado). A variação de temperatura requer duas leituras consecutivas na meta e a média requer três voltas cronometradas consecutivas. |
+| Vejo os tempos, mas não o vídeo | O vídeo usa uma ligação própria | Na rede local, introduza no leitor o [código de vídeo](#partilhar-vídeo-em-direto) que o Studio apresenta. Se recebeu um [convite pela Internet](#partilhar-pela-internet) com vídeo, prima **Ver em direto**. Mantenha a janela do LFS aberta e visível. |
+| O código é recusado | O código expirou ou corresponde ao outro tipo de ligação | Introduza o código de vídeo local no leitor. Numa ligação pela Internet, o anfitrião introduz no Studio o código do convidado. Se a contagem decrescente já terminou, peça outro código. |
+| O mapa segue um piloto diferente do que aparece no vídeo | O mapa e a câmara do LFS são independentes | Use **Seguir no mapa** para alterar apenas o seu mapa. Mudar a **Câmara do LFS** afeta todas as pessoas que estão a ver o vídeo. |
+| Não aparece **Próxima paragem** | Falta a autorização ou o carro não pode receber instruções nesse momento | Verifique no Studio [as permissões das boxes e o piloto ativo](#próxima-paragem-f12). Durante uma troca de piloto, aguarde até o piloto local voltar à pista com o mesmo carro. |
+
+[Voltar ao índice](#índice)
+
+## 19. Como interpretar os resultados
+
+- O delta mede o tempo ganho ou perdido em relação a uma determinada
+  volta. O estado dos pneus, o combustível, o tráfego em pista e a
+  trajetória podem alterar o resultado. Compare várias voltas sem
+  incidentes antes de tirar conclusões.
+- A melhor volta teórica é a soma dos melhores tempos válidos de cada
+  setor. Esses tempos podem ter sido obtidos em voltas diferentes.
+  Use o total para identificar a margem de melhoria e verifique se
+  consegue ligar a saída de um setor à entrada do seguinte.
+- Os testes automáticos de ligação e de RV simulam o LFS e o SteamVR.
+  No seu computador, o resultado também depende dos óculos de RV, do
+  controlador e do modo de visualização. Consulte a [secção de RV](#11-duplicar-o-overlay-em-rv).
+- A leitura dos dados do carro ainda não foi verificada com um ficheiro
+  exportado diretamente pelo LFS.
+- A trajetória teórica a tracejado é calculada a partir da largura e da
+  curvatura da pista. Compare-a com as linhas contínuas das voltas que
+  gravou. A melhor trajetória depende também do carro, dos pneus, do
+  tráfego em pista e da curva seguinte.
+- As imagens dos circuitos provêm do mapa do próprio LFS e estão incluídas
+  enquanto se aguarda a autorização dos seus criadores.
+
+[Voltar ao índice](#índice)

@@ -181,7 +181,11 @@ _QT_DROP_PREFIXES = (
     "pyside6/qml/",
 )
 # Qt's own translations: only the languages the application offers.
-_QT_TRANSLATIONS_KEPT = ("qtbase_es.qm", "qtbase_en.qm", "qt_es.qm", "qt_en.qm")
+_QT_TRANSLATIONS_KEPT = {
+    f"{module}_{lang}.qm"
+    for module in ("qtbase", "qt")
+    for lang in ("en", "es", "fr", "de", "it", "pt_br", "ru", "zh_cn")
+}
 
 
 def _shipped(entry) -> bool:

@@ -485,7 +485,7 @@ def _never_text(node: ast.Constant) -> bool:
 
 
 def _bilingual_constants(tree: ast.AST) -> set[str]:
-    """Module constants that come as ``NAME`` (English) and ``NAME_ES``."""
+    """Module constants with one variant per supported translation."""
     names = {
         target.id
         for node in ast.walk(tree)
@@ -493,8 +493,13 @@ def _bilingual_constants(tree: ast.AST) -> set[str]:
         for target in node.targets
         if isinstance(target, ast.Name)
     }
-    spanish = {name for name in names if name.endswith("_ES") and name[:-3] in names}
-    return spanish | {name[:-3] for name in spanish}
+    variants = {f"_{lang.upper()}" for lang in i18n.AVAILABLE_LANGS if lang != "en"}
+    return {
+        key
+        for name in names
+        if all(name + suffix in names for suffix in variants)
+        for key in (name, *(name + suffix for suffix in variants))
+    }
 
 
 def scan_file(path: Path, root: Path) -> list[Found]:
@@ -573,6 +578,12 @@ def scan_file(path: Path, root: Path) -> list[Found]:
 #: Files of the package that hold no interface text of their own.
 _SKIPPED_FILES = {
     "i18n.py": "the Spanish table itself",
+    "i18n_fr.py": "French catalogue validated against the same source keys",
+    "i18n_de.py": "German catalogue validated against the same source keys",
+    "i18n_it.py": "Italian catalogue validated against the same source keys",
+    "i18n_pt.py": "Portuguese catalogue validated against the same source keys",
+    "i18n_ru.py": "Russian catalogue validated against the same source keys",
+    "i18n_zh.py": "Chinese catalogue validated against the same source keys",
     "theme.py": "style sheets and colours",
 }
 
@@ -701,8 +712,20 @@ def test_bilingual_constants_are_found():
     assert _bilingual_constants(tree) == {
         "_APP_GUIDE",
         "_APP_GUIDE_ES",
+        "_APP_GUIDE_FR",
+        "_APP_GUIDE_DE",
+        "_APP_GUIDE_IT",
+        "_APP_GUIDE_PT",
+        "_APP_GUIDE_RU",
+        "_APP_GUIDE_ZH",
         "_DATA_SOURCES",
         "_DATA_SOURCES_ES",
+        "_DATA_SOURCES_FR",
+        "_DATA_SOURCES_DE",
+        "_DATA_SOURCES_IT",
+        "_DATA_SOURCES_PT",
+        "_DATA_SOURCES_RU",
+        "_DATA_SOURCES_ZH",
     }
 
 
@@ -799,28 +822,41 @@ _SAME_IN_SPANISH = {
 }
 
 
-def test_placeholders_survive_translation():
-    for source, spanish in _ES.items():
+@pytest.mark.parametrize("language_code", sorted(set(i18n.AVAILABLE_LANGS) - {"en"}))
+def test_catalogue_covers_the_same_sources(language_code):
+    entries = i18n.catalogue(language_code)
+    assert entries.keys() == _ES.keys()
+    assert all(value.strip() for value in entries.values())
+
+
+@pytest.mark.parametrize("language_code", sorted(set(i18n.AVAILABLE_LANGS) - {"en"}))
+def test_placeholders_survive_translation(language_code):
+    for source, translation in i18n.catalogue(language_code).items():
         wanted = _fields(source)
         if wanted is None:
             continue
-        assert _fields(spanish) == wanted, source
+        assert _fields(translation) == wanted, source
         # Positional fields ({0}, {1}) and their format specs too.
-        assert sorted(_FIELD.findall(spanish)) == sorted(_FIELD.findall(source)), source
+        assert sorted(_FIELD.findall(translation)) == sorted(_FIELD.findall(source)), source
 
 
-def test_markup_and_layout_survive_translation():
-    for source, spanish in _ES.items():
-        assert sorted(_TAG.findall(spanish)) == sorted(_TAG.findall(source)), source
-        assert spanish.count("\n") == source.count("\n"), source
+@pytest.mark.parametrize("language_code", sorted(set(i18n.AVAILABLE_LANGS) - {"en"}))
+def test_markup_and_layout_survive_translation(language_code):
+    for source, translation in i18n.catalogue(language_code).items():
+        assert sorted(_TAG.findall(translation)) == sorted(_TAG.findall(source)), source
+        assert translation.count("\n") == source.count("\n"), source
         # Leading and trailing blanks glue texts together.
-        assert len(source) - len(source.lstrip(" ")) == len(spanish) - len(spanish.lstrip(" "))
-        assert len(source) - len(source.rstrip(" ")) == len(spanish) - len(spanish.rstrip(" "))
-        assert source.endswith("…") == spanish.endswith("…"), source
-        assert source.endswith(":") == spanish.endswith(":"), source
+        assert len(source) - len(source.lstrip(" ")) == len(translation) - len(
+            translation.lstrip(" ")
+        )
+        assert len(source) - len(source.rstrip(" ")) == len(translation) - len(
+            translation.rstrip(" ")
+        )
+        assert source.endswith("…") == translation.endswith("…"), source
+        assert source.endswith(":") == translation.endswith(":"), source
         # A menu accelerator ("&File") stays one.
         assert bool(re.search(r"&\w", _ENTITY.sub("", source))) == bool(
-            re.search(r"&\w", _ENTITY.sub("", spanish))
+            re.search(r"&\w", _ENTITY.sub("", translation))
         ), source
 
 
@@ -955,22 +991,35 @@ def test_tr_follows_the_installed_language(language):
     assert i18n.tr("Captures") == "Captures"
 
 
-def test_qt_own_buttons_are_translated(language):
+@pytest.mark.parametrize(
+    ("code", "yes", "cancel"),
+    [
+        ("es", "Sí", "Cancelar"),
+        ("fr", "Oui", "Annuler"),
+        ("de", "Ja", "Abbrechen"),
+        ("it", "Sì", "Annulla"),
+        ("pt", "Sim", "Cancelar"),
+        ("ru", "Да", "Отмена"),
+        ("zh", "是(Y)", "取消"),
+    ],
+)
+def test_qt_own_buttons_are_translated(language, code, yes, cancel):
     """Yes, No, Cancel and the standard dialogs come from Qt's own catalogue."""
     from PySide6.QtCore import QCoreApplication, QLibraryInfo
     from PySide6.QtWidgets import QMessageBox
 
     folder = Path(QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath))
-    if not (folder / "qtbase_es.qm").is_file():
-        pytest.skip(f"this PySide6 installation has no qtbase_es.qm in {folder}")
+    qt_code = {"pt": "pt_BR", "zh": "zh_CN"}.get(code, code)
+    if not (folder / f"qtbase_{qt_code}.qm").is_file():
+        pytest.skip(f"this PySide6 installation has no qtbase_{qt_code}.qm in {folder}")
 
-    language("es")
-    assert QCoreApplication.translate("QPlatformTheme", "Cancel") == "Cancelar"
+    language(code)
+    assert QCoreApplication.translate("QPlatformTheme", "Cancel") == cancel
     box = QMessageBox(QMessageBox.Icon.Question, "t", "x")
     box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel)
     try:
-        assert box.button(QMessageBox.StandardButton.Yes).text().replace("&", "") == "Sí"
-        assert box.button(QMessageBox.StandardButton.Cancel).text() == "Cancelar"
+        assert box.button(QMessageBox.StandardButton.Yes).text().replace("&", "") == yes
+        assert box.button(QMessageBox.StandardButton.Cancel).text() == cancel
     finally:
         box.deleteLater()
 
@@ -1017,6 +1066,34 @@ def test_the_table_does_not_answer_for_qt(language):
     assert QCoreApplication.translate("QShortcut", "Delete") != _ES["Delete"]
 
 
+@pytest.mark.parametrize(
+    ("locale", "expected"),
+    [
+        ("fr_CA", "fr"),
+        ("de_AT", "de"),
+        ("es_MX", "es"),
+        ("it_IT", "it"),
+        ("ru_RU", "ru"),
+        ("pt_PT", "pt"),
+        ("pt_BR", "pt"),
+        ("zh_CN", "zh"),
+        ("nl_NL", "en"),
+    ],
+)
+def test_language_default_and_explicit_choice(monkeypatch, locale, expected):
+    from unittest.mock import Mock
+
+    settings = Mock()
+    settings.value.return_value = ""
+    system = Mock()
+    system.system.return_value.name.return_value = locale
+    monkeypatch.setattr(i18n, "QLocale", system)
+    monkeypatch.setattr(i18n, "app_settings", lambda: settings)
+    assert i18n.preferred_language() == expected
+    settings.value.return_value = "de"
+    assert i18n.preferred_language() == "de"
+
+
 def test_changing_the_language_does_not_mix_two_languages(language):
     """The choice is saved; what is on screen keeps its language until restart."""
     language("es")
@@ -1038,7 +1115,13 @@ def test_create_app_follows_the_language_setting(qapp):
     from lfs_telemetry.studio.app import create_app
 
     try:
-        for code, captures in (("es", "Capturas"), ("en", "Captures"), ("es", "Capturas")):
+        for code, captures in (
+            ("es", "Capturas"),
+            ("fr", "Captures"),
+            ("de", "Aufnahmen"),
+            ("en", "Captures"),
+            ("es", "Capturas"),
+        ):
             i18n.set_language(code)
             assert create_app([sys.argv[0]]) is qapp
             assert i18n.current_language() == code, (
@@ -1094,6 +1177,31 @@ def window(qapp, tmp_path, monkeypatch):
     yield win
     dispose(win)
     assert opened == []
+
+
+def test_language_menu_uses_native_names_and_saves_the_selected_language(
+    language, window, monkeypatch
+):
+    from PySide6.QtWidgets import QMessageBox
+
+    monkeypatch.setattr(
+        QMessageBox, "question", staticmethod(lambda *_a, **_k: QMessageBox.StandardButton.No)
+    )
+    labels = {code: action.text() for code, action in window._lang_actions.items()}
+    assert labels == {
+        "en": "English",
+        "es": "Español",
+        "fr": "Français",
+        "de": "Deutsch",
+        "it": "Italiano",
+        "pt": "Português",
+        "ru": "Русский",
+        "zh": "简体中文",
+    }
+    for code, action in window._lang_actions.items():
+        action.trigger()
+        assert i18n.preferred_language() == code
+        assert [key for key, item in window._lang_actions.items() if item.isChecked()] == [code]
 
 
 def test_language_menu_offers_to_restart(language, window, monkeypatch):

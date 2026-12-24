@@ -9,6 +9,8 @@ from __future__ import annotations
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _pkg_version
 
+__author__ = "F. Martinez Gamo"
+
 try:
     __version__ = _pkg_version("lfs-race-engineer")
 except PackageNotFoundError:  # pragma: no cover - editable/source tree
