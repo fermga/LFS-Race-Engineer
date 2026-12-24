@@ -115,13 +115,13 @@ ZH: dict[str, str] = {
     "Fit": "适应窗口",
     "Show the entire track": "显示完整赛道",
     (
-        "Solid lines are the selected laps. In lap colours, the highlighted lap sits on "
-        "top. The white dashed line is a geometric estimate for the circuit. It does not "
-        "account for the car or the driver. Time colours show the local change per 100 m. "
-        "Use the wheel to zoom and double-click to fit the track."
+        "Solid lines are the selected laps. In lap colours, the highlighted lap sits on top. "
+        "The white dashed line is a geometric estimate for the circuit. It does not account "
+        "for the car or the driver. Time colours show the local change per 100 m. Zoom with "
+        "the wheel or the + and − buttons. Drag to pan. Double-click to fit the track."
     ): (
         "实线代表所选圈次。按圈次着色时，高亮圈显示在最上层。白色虚线是根据赛道几何形状估算的理论走线，未考虑车辆和车手。按时间着色时，颜色表示每 100 m "
-        "的局部变化。滚轮缩放，双击显示完整赛道。"
+        "的局部变化。滚动鼠标滚轮或点击 + 和 − 按钮缩放。拖动地图平移，双击显示完整赛道。"
     ),
     "Select {n} visible": "全选当前可见的 {n} 项",
     "Clear selection": "清空选择",
@@ -422,6 +422,8 @@ ZH: dict[str, str] = {
     "Time": "时间",
     "No laps selected": "未选择圈次",
     "Link X": "联动 X 轴",
+    "Zoom in": "放大",
+    "Zoom out": "缩小",
     "Reset zoom": "重置缩放",
     "Export PNG…": "导出 PNG…",
     "Export graph as PNG": "导出曲线图为 PNG",
@@ -1615,6 +1617,9 @@ ZH: dict[str, str] = {
         "360° view. A split yellow light means a car is close. A solid red bar means it "
         "is alongside."
     ): "360° 全向视图。分段黄灯表示有车接近，实心红条表示已有车辆并排。",
+    "Select all": "全选",
+    "Restore selection": "恢复选择",
+    "Restore the layers you had selected before selecting or deselecting all.": "恢复全选或取消全选之前勾选的图层。",
     "Deselect all": "取消全选",
     "Hide every overlay module.": "隐藏全部叠加层模块。",
     (

@@ -852,9 +852,10 @@ desktop panel works without a capture. The steps below cover the
 1. Under **Layers**, select a name to read the description and try
    settings in the **Preview with sample data**. Selecting a name
    leaves the live window as it is.
-2. Tick the box to show a layer. The counter includes alerts waiting
-   for an event. **Deselect all** hides the windows and keeps their
-   settings.
+2. Tick the box to show a layer. The counter includes alerts waiting for an
+   event. **Select all** enables the 17 driving layers. **Deselect all**
+   hides the windows. Use **Restore selection** to recover your previous
+   choice, even after restarting Studio.
 3. Press **● CAPTURE** on the top bar to receive live data. To drive
    without saving laps, first tick **Overlay only (no CSV recording)**
    in **Capture settings…**.
@@ -949,7 +950,7 @@ large readouts also use Segoe UI.
 ### 10.3. Adjusting a layer
 
 Select the layer by name. Under **Background opacity**, move the
-slider or enter a value from 20 % to 100 %. Numbers stay opaque and
+slider or enter a value from 0 % to 100 %. Numbers stay opaque and
 gain a dark outline on a faint background. **Original size** restores
 the initial size even while the layer is hidden.
 
@@ -1780,9 +1781,12 @@ timeline and pause button control the replay running in LFS. This
 also applies to the LAN operator's **LFS camera** tab. There is no
 separate three-minute buffer for replays.
 
-In **Broadcast**, click ↶ beside an available action to start
-playback five seconds before it, or at the earliest available point.
-In an MPR this moves the replay in LFS.
+In **Broadcast**, click an event’s timestamp (↶) in **Actions** to watch
+from about five seconds before the event or the earliest available point.
+In an MPR, LFS jumps to that point and switches the camera to the driver
+involved if it can identify them on track. The map target and your A–D
+selections stay unchanged. Rewinding a live broadcast shows only the
+camera view recorded at the time.
 
 ### 12.2. Following the session
 
@@ -1857,7 +1861,7 @@ and **Actions**, then return to **Overview** for the standings.
   A car at least one full lap behind the leader has a hollow arrow,
   or a hollow square if its heading is missing. The marker keeps its
   colour, pit lane **P** and any white halo.
-- A blue-grey guide shows the pit route on 83 layouts, including 16 with
+- A grey guide shows the pit route on 83 layouts, including 16 with
   two separate paths. Its endpoints do not mark the speed limit zone.
   **P** appears beside the car from pit entry to exit,
   including a drive-through. A jump to the garage removes the car until it
@@ -1973,10 +1977,15 @@ follow the cars without a picture. Observer serves only the picture
 included with Studio for the current environment. Your own images
 stay on your PC.
 
-In the map header, use **Follow on map** to choose any driver by position
-and name. The map centres that car at a fixed zoom with north up. Split
-marks stay visible. The same crosshair appears beside the driver's name
-in the standings. This selection leaves **LFS camera** unchanged.
+In the map header, use **Follow on map** to choose any driver by position and
+name. The map centres that car with north up. Split marks stay visible. The
+same crosshair appears beside the driver's name in the standings. This
+selection leaves **LFS camera** unchanged.
+
+Use + and − or the mouse wheel to zoom. Drag to pan, or use two fingers to
+zoom and move the map on a touch screen. **Reset zoom** or a double-click away
+from the arrows restores the starting view and keeps following the same
+driver.
 
 Choose **Full map** in the list or use the **Full map** button to
 return in one click. Losing the car's position also restores the full
@@ -2184,10 +2193,10 @@ Otherwise the first lap you select is the reference. The labels `L1`,
 **Recorded lap** to highlight it without changing the reference. The
 map also follows the lap you choose in Analysis.
 
-Zoom with the mouse wheel and drag to pan. A dot follows the chart
-cursor. Select a corner in **Summary** with the distance axis active
-to zoom the map to that section. Double-click or press **Fit** to see
-the full circuit again.
+Use + and − or the mouse wheel to zoom. Drag to pan. A dot follows the chart
+cursor. Select a corner in **Summary** with the distance axis active to zoom
+the map to that section. Double-click or press **Fit** to see the full circuit
+again.
 
 #### 13.1.1. Colouring the laps
 

@@ -236,7 +236,7 @@ class _LiveModuleWindow(QWidget):
         self._default_size = size
         # Opacity of the card (the texts stay solid), and whether the
         # picture being painted is the one for VR.
-        self._opacity = max(0.1, min(1.0, float(opacity)))
+        self._opacity = max(0.0, min(1.0, float(opacity)))
         self._exporting = False
         self._fullscreen_compat = self._load_fullscreen_compat()
         self._locked = settings_bool(self._settings().value(KEY_LOCKED), False)
@@ -277,7 +277,7 @@ class _LiveModuleWindow(QWidget):
         if raw is None:
             return default
         stored = settings_float(raw, math.nan)
-        return default if math.isnan(stored) else max(0.1, min(1.0, stored))
+        return default if math.isnan(stored) else max(0.0, min(1.0, stored))
 
     def _load_fullscreen_compat(self) -> bool:
         return settings_bool(self._settings().value("overlay/fullscreen_compat"), True)
@@ -341,7 +341,7 @@ class _LiveModuleWindow(QWidget):
 
     def set_opacity_pct(self, pct: int) -> None:
         """How solid the card is, in per cent. The values drawn on it stay solid."""
-        self._opacity = max(0.1, min(1.0, pct / 100.0))
+        self._opacity = max(0.0, min(1.0, pct / 100.0))
         self._save_opacity()
         self._invalidate()
 
@@ -634,10 +634,13 @@ class _LiveModuleWindow(QWidget):
         card = self._card_rect()
         if card.isEmpty():
             return
-        radius = max(5.0, min(24.0, self._px(CARD_RADIUS)))
-        p.setPen(QPen(OVERLAY_BORDER, 1))
-        p.setBrush(self._surface(OVERLAY_CARD))
-        p.drawRoundedRect(card.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
+        # At zero the frame goes with the background. Keep the resize grip
+        # available while positioning an unlocked layer.
+        if self._card_opacity() > 0:
+            radius = max(5.0, min(24.0, self._px(CARD_RADIUS)))
+            p.setPen(QPen(OVERLAY_BORDER, 1))
+            p.setBrush(self._surface(OVERLAY_CARD))
+            p.drawRoundedRect(card.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
         if self._locked:
             return  # nothing to grab: no resize grip
         p.setPen(QPen(OVERLAY_BORDER, 1))

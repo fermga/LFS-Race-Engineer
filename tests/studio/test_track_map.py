@@ -457,7 +457,7 @@ def test_pit_paths_are_open_and_drawn_under_the_cached_road(panel, monkeypatch, 
         guide, pen = strokes[0]
         assert guide == projection.map(path)
         assert win._area().contains(guide.boundingRect())
-        assert pen.color().getRgb()[:3] == MAP_RGBA["pitLane"][:3]
+        assert pen.color().getRgb() == MAP_RGBA["pitLane"]
         assert pen.widthF() == pytest.approx(MAP_PIT_WIDTH_M * projection.m11())
         assert strokes[1][0] == guide
         assert strokes[1][1].color().getRgb() == MAP_RGBA["pitGuide"]

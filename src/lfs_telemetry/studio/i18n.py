@@ -506,7 +506,7 @@ _ES: dict[str, str] = {
     "Theoretical line unavailable for {track}.": "Trazada teórica no disponible para {track}.",
     "Fit": "Ajustar",
     "Show the entire track": "Ver el circuito completo",
-    "Solid lines are the selected laps. In lap colours, the highlighted lap sits on top. The white dashed line is a geometric estimate for the circuit. It does not account for the car or the driver. Time colours show the local change per 100 m. Use the wheel to zoom and double-click to fit the track.": "Las líneas continuas muestran las vueltas seleccionadas. Al usar los colores de vuelta, la vuelta elegida queda encima. La línea blanca discontinua es una estimación geométrica del circuito, independiente del coche y del piloto. Los colores de tiempo indican la variación local por cada 100 m. Usa la rueda para ampliar y haz doble clic para ver todo el circuito.",
+    "Solid lines are the selected laps. In lap colours, the highlighted lap sits on top. The white dashed line is a geometric estimate for the circuit. It does not account for the car or the driver. Time colours show the local change per 100 m. Zoom with the wheel or the + and − buttons. Drag to pan. Double-click to fit the track.": "Las líneas continuas muestran las vueltas seleccionadas. Al usar los colores de vuelta, la vuelta elegida queda encima. La línea blanca discontinua es una estimación geométrica del circuito, independiente del coche y del piloto. Los colores de tiempo indican la variación local por cada 100 m. Usa la rueda o los botones + y − para ajustar el zoom. Arrastra el mapa para desplazarte y haz doble clic para ver todo el circuito.",
     "Select {n} visible": "Marcar {n} visibles",
     "Clear selection": "Desmarcar",
     "{n} selected": "{n} marcadas",
@@ -810,6 +810,8 @@ _ES: dict[str, str] = {
     "Time": "Tiempo",
     "No laps selected": "Ninguna vuelta seleccionada",
     "Link X": "Enlazar X",
+    "Zoom in": "Acercar",
+    "Zoom out": "Alejar",
     "Reset zoom": "Restablecer zoom",
     "Export PNG…": "Exportar PNG…",
     "Export graph as PNG": "Exportar gráfica como PNG",
@@ -2007,7 +2009,10 @@ _ES: dict[str, str] = {
     "360° view. A split yellow light means a car is close. A solid red bar means it is alongside.": (
         "Vista de 360°. El piloto amarillo partido indica que hay un coche cerca. La barra roja indica que ya está en paralelo."
     ),
-    "Deselect all": "Desmarcar todos",
+    "Select all": "Marcar todas",
+    "Restore selection": "Recuperar selección",
+    "Restore the layers you had selected before selecting or deselecting all.": "Recupera las capas que tenías marcadas antes de marcarlas o desmarcarlas todas.",
+    "Deselect all": "Desmarcar todas",
     "Hide every overlay module.": "Oculta todos los módulos del overlay.",
     (
         "How solid the background of this module is. Its numbers stay solid. Remembered "

@@ -5,6 +5,20 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+- Replay an action from the Observer log and switch to the driver involved
+  once LFS confirms the jump and identifies the car in the multiplayer replay.
+- Select or deselect all driving overlays and restore the previous selection
+  across restarts. Background opacity now reaches 0% with readings still visible.
+- Draw pit lanes in asphalt grey in Analysis, Observer and the track map overlay.
+- Zoom and pan the circuit in Analysis and Observer. Observer also supports
+  two-finger gestures and keeps following the chosen driver when zoom resets.
+- Name recorded laps with their own car, circuit and stint start time, even
+  after switching sessions without stopping capture. Studio adds the time
+  only once. The capture CLI accepts `--lap-stem` for a separate lap prefix.
+- Detect car and circuit changes even when LFS reuses a driver slot. Reset
+  the distance used to recognise complete laps on a shorter circuit, both
+  during capture and when reslicing a session.
+
 ## [0.7.3] — 2026-12-24
 
 **[Download the Windows 64-bit installer](https://github.com/fermga/LFS-Race-Engineer/releases/download/v0.7.3/lfs-race-engineer-setup-0.7.3.exe)**

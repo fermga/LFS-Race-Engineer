@@ -119,12 +119,17 @@ def _add_capture(sub: argparse._SubParsersAction) -> None:
         "--per-lap",
         action="store_true",
         help="also write one CSV per lap next to the session CSV. "
-        "Files are tagged with capture timestamp + car + track to avoid "
+        "Files are tagged with stint timestamp + car + track to avoid "
         "overwriting earlier sessions, e.g. "
         "stint_20260514-153012_FBM_BL1_lap01.csv. "
         "Laps are cut where the car crosses the finish line (the track "
         "ruler of OutSim); with --insim-host each lap also carries the "
         "time LFS gave it.",
+    )
+    p_cap.add_argument(
+        "--lap-stem",
+        metavar="NAME",
+        help="with --per-lap, use this prefix instead of the session filename stem.",
     )
     p_cap.add_argument(
         "--no-aggregate",

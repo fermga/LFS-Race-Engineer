@@ -650,6 +650,60 @@ def test_ticked_modules_and_their_settings_come_back(make_tab):
     assert again._widgets["gear"].current_opacity_pct() == 60
 
 
+@pytest.mark.parametrize("select_all", [True, False])
+def test_bulk_layer_change_preserves_one_selection_across_restarts(make_tab, select_all):
+    tab = make_tab()
+    assert not tab._restore_selection_btn.isEnabled()
+    original = {"gear", "flags", "pit_limiter"}
+    for mid in original:
+        tab._checkboxes[mid].setChecked(True)
+    tab._buttons["radar"].click()
+    tab._widgets["gear"].move(410, 340)
+    tab._opacity_spins["gear"].setValue(0)
+    first, second = tab._select_all_btn, tab._deselect_all_btn
+    if not select_all:
+        first, second = second, first
+    first.click()
+    assert not first.isEnabled() and second.isEnabled()
+    assert tab._checked_layers() == (set(tab._checkboxes) if select_all else set())
+    assert not tab.spectator_camera.isChecked() and not tab._vr_enable.isChecked()
+    assert tab._selected == "radar" and tab._placement is None
+    assert not tab._widgets["flags"].isVisible() and not tab._widgets["pit_limiter"].isVisible()
+    second.click()
+    assert not second.isEnabled() and first.isEnabled()
+    tab.shutdown()
+
+    again = make_tab()
+    assert again._restore_selection_btn.isEnabled()
+    again._restore_selection_btn.click()
+    assert again._checked_layers() == original
+    assert not again._restore_selection_btn.isEnabled()
+    gear = again._widgets["gear"]
+    assert gear.isVisible() and (gear.x(), gear.y()) == (410, 340)
+    assert gear.current_opacity_pct() == 0
+    assert not again._widgets["pit_limiter"].isVisible()
+    again._source.feed(_pit_entry())
+    assert again._widgets["pit_limiter"].isVisible()
+
+
+def test_restore_empty_selection_and_replace_it_after_manual_changes(make_tab):
+    tab = make_tab()
+    tab._select_all_btn.click()
+    tab.shutdown()
+    again = make_tab()
+    again._restore_selection_btn.click()
+    assert not again._checked_layers() and not again._source.has_viewers
+    again._checkboxes["speed"].click()
+    again._select_all_btn.click()
+    again._checkboxes["rpm"].click()
+    again._restore_selection_btn.click()
+    assert again._checked_layers() == {"speed"}
+    again._checkboxes["radar"].click()
+    again._deselect_all_btn.click()
+    again._restore_selection_btn.click()
+    assert again._checked_layers() == {"speed", "radar"}
+
+
 def test_unticked_modules_stay_off(make_tab):
     tab = make_tab()
     tab._checkboxes["gear"].setChecked(True)
@@ -937,6 +991,49 @@ def test_preview_tracks_settings_without_turning_on_a_layer(make_tab, qapp):
     assert tab._widgets["radar"] is None
     tab._deselect_all_btn.click()
     assert tab._selected == "radar" and not tab._source.has_viewers
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_zero_background_survives_restart_in_preview_and_on_screen(make_tab, qapp, enabled):
+    tab = make_tab()
+    tab.show()
+    tab._buttons["gear"].click()
+    tab._checkboxes["gear"].setChecked(enabled)
+    slider = tab._common["gear"].findChild(QSlider)
+    spin = tab._opacity_spins["gear"]
+    assert slider.minimum() == spin.minimum() == 0
+    before = tab._preview._image
+    card_x = before.width() // 2
+    assert before.pixelColor(card_x, 3).alpha() > 0
+    slider.setValue(0)
+    assert spin.value() == 0
+    clear = tab._preview._image
+    assert clear.pixelColor(card_x, 3).alpha() == 0
+    assert any(
+        clear.pixelColor(x, y).alpha() == 255
+        for y in range(clear.height() // 3, 2 * clear.height() // 3)
+        for x in range(clear.width() // 4, 3 * clear.width() // 4)
+    ), "the gear number remains visible"
+    if enabled:
+        assert tab._widgets["gear"].current_opacity_pct() == 0
+    else:
+        assert tab._widgets["gear"] is None
+    tab.shutdown()
+
+    again = make_tab()
+    again.show()
+    again._buttons["gear"].click()
+    qapp.processEvents()
+    assert again._checkboxes["gear"].isChecked() == enabled
+    assert again._opacity_spins["gear"].value() == 0
+    assert again._common["gear"].findChild(QSlider).value() == 0
+    assert again._preview._image == clear
+    again._checkboxes["gear"].setChecked(True)
+    assert again._widgets["gear"].current_opacity_pct() == 0
+    assert again._opacity_spins["gear"].value() == 0
+    again._opacity_spins["gear"].setValue(85)
+    assert again._preview._image == before
+    assert again._widgets["gear"].current_opacity_pct() == 85
 
 
 def test_the_page_never_needs_a_horizontal_scroll_bar(make_tab, qapp):

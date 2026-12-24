@@ -1253,6 +1253,7 @@ $("board").querySelector = selector => {
 const window = {addEventListener:name => events.push(name)};
 const matchMedia = () => ({matches:false});
 for (const id of ["rows","map-follow","full-map","picks","log-key","driver-menu","open-driver","views","timing-columns","cards-compact",
+                  "map-zoom-in","map-zoom-out","map-zoom-reset",
                   ...[..."abcd"].flatMap(k=>["activate-"+k,"obs-"+k,"pair-"+k]),
                   "history","bc-start","bc-help","bc-range","bc-stage","broadcast"])
   $(id).addEventListener = name => events.push(name);
@@ -1278,10 +1279,11 @@ tick = async () => { polls++; };
   assert.equal(document.documentElement.lang,"es");
   assert.equal($("h-board").textContent,labels.h_board);
   assert.equal($("board-hint").textContent,labels.driver_hint);
-  assert.deepEqual(events.sort(),["blur",...Array(7).fill("change"),...Array(19).fill("click"),
+  assert.deepEqual(events.sort(),["blur",...Array(7).fill("change"),...Array(22).fill("click"),
     "contextmenu","dblclick","focusin","fullscreenchange","input","keydown","keydown","keydown","pagehide",
     "pointercancel","pointerdown","pointerdown","pointermove","resize","resize","webkitfullscreenchange"]);
-  assert.deepEqual(canvasEvents.sort(),["click","contextmenu","pointercancel","pointerdown","pointerleave","pointermove"]);
+  assert.deepEqual(canvasEvents.sort(),["click","contextmenu","lostpointercapture","pointercancel","pointerdown",
+    "pointerleave","pointermove","pointerup","touchcancel","touchend","touchmove","touchstart","wheel"]);
   assert.equal(polls,1);
   assert.equal(intervals,1);
 })().catch(error => { console.error(error); process.exitCode = 1; });

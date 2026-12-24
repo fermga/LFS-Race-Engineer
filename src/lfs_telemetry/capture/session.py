@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING
 from ..telemetry.constants import SPEED_MS_TO_KMH
 from ..telemetry.lap_slicer import (
     LAP_COUNT_BACK,
+    NEW_STINT,
     SESSION_CHANGED,
     LapEvent,
     LapObservation,
@@ -61,6 +62,7 @@ class CaptureOptions:
     seconds: float = 0.0
     debug_insim: bool = False
     live_file: Path | None = None
+    lap_stem: str | None = None
 
     @classmethod
     def from_args(cls, args: argparse.Namespace) -> CaptureOptions:
@@ -90,6 +92,7 @@ class CaptureOptions:
             seconds=float(args.seconds),
             debug_insim=bool(getattr(args, "debug_insim", False)),
             live_file=getattr(args, "live_file", None),
+            lap_stem=getattr(args, "lap_stem", None),
         )
         if options.include_out_lap:
             options.trim_out_lap = False
@@ -168,6 +171,7 @@ class CaptureSession:
                 session_file=not (options.per_lap and options.no_aggregate),
                 per_lap=options.per_lap,
                 include_incomplete=options.include_out_lap,
+                lap_stem=options.lap_stem,
             )
         self.live_feed = LiveFeed(options.live_file, self.status)
         self.tracker = LapTracker()
@@ -237,7 +241,7 @@ class CaptureSession:
         lap = self.tracker.feed(LapObservation.from_sample(sample, context))
         self.live_feed.observe(sample, lap)
         if self._recording(lap) and self.files is not None:
-            self.files.add(sample, lap.index)
+            self.files.add(sample, lap.index, new_stint=lap.begins == NEW_STINT and lap.rows == 1)
         if self._apply(self.tracker.drain(), sample, now):
             return Verdict.FINISHED
         if self.samples_seen % PROGRESS_EVERY == 0:

@@ -293,6 +293,10 @@ class CaptureRunner:
             out_path = session_dir / f"{safe_stem}.csv"
 
         argv: list[str] = ["capture", str(out_path)]
+        if write_csv and per_lap:
+            # The folder and aggregate already have a timestamp. Each stint
+            # supplies its own time once, alongside the car and track.
+            argv.append(f"--lap-stem={safe_stem}")
         argv += [
             "--insim-host",
             str(insim_host or "127.0.0.1"),

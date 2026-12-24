@@ -24,11 +24,12 @@ A *boundary* is one of:
    sample where it was seen.
 3. **A new stint.** The session changed (``session_generation`` of the
    InSim context: a race restart or a reconnection), the viewed car
-   changed or left, or its lap count went back. The lap in progress is
-   over, incomplete, and what follows starts like a new capture.
+   changed or left, the track changed, or the lap count went back. The
+   lap in progress ends incomplete. The next one starts as it would in
+   a fresh capture.
 
-A capture without InSim has no IS_LAP and no session: it is cut by the
-ruler alone.
+Without InSim, the ruler detects finish crossings. A change of car
+reported by OutGauge still starts a new stint.
 
 How laps are numbered
 ---------------------
@@ -133,6 +134,8 @@ class LapObservation:
     plid: int | None = None
     lap_count: int = 0
     last_lap_ms: int | None = None
+    car: str | None = None
+    track: str | None = None
 
     @classmethod
     def from_sample(
@@ -144,8 +147,9 @@ class LapObservation:
         ruler = sample.outsim2.indexed_distance_m if sample.outsim2 is not None else None
         if ruler is not None and not math.isfinite(ruler):
             ruler = None
+        car = sample.outgauge.car if sample.outgauge else None
         if context is None:
-            return cls(time_ms=sample.time_ms, ruler_m=ruler)
+            return cls(time_ms=sample.time_ms, ruler_m=ruler, car=car or None)
         return cls(
             time_ms=sample.time_ms,
             ruler_m=ruler,
@@ -153,6 +157,8 @@ class LapObservation:
             plid=context.view_plid,
             lap_count=context.view_lap_count,
             last_lap_ms=context.view_last_lap_ms,
+            car=car or None,
+            track=context.track or None,
         )
 
 
@@ -178,6 +184,8 @@ class RowObserver:
         self._plid = index.get(_COL_PLID)
         self._lap_count = index.get(_COL_LAP_COUNT)
         self._last_lap = index.get(_COL_LAST_LAP)
+        self._car = index.get("car")
+        self._track = index.get("ctx_track")
 
     def observe(self, cells: Sequence[str]) -> LapObservation:
         """Observe a row given as its cells; ``ValueError`` if it cannot be read."""
@@ -190,9 +198,13 @@ class RowObserver:
             if not math.isfinite(ruler):
                 ruler = None
         lap_count = _cell(cells, self._lap_count)
+        car = _cell(cells, self._car) or None
+        track = _cell(cells, self._track) or None
         if not lap_count:
             # No race context in this row: a capture without InSim.
-            return LapObservation(time_ms=int(float(cells[self._time])), ruler_m=ruler)
+            return LapObservation(
+                time_ms=int(float(cells[self._time])), ruler_m=ruler, car=car, track=track
+            )
         session = _cell(cells, self._session)
         plid = _cell(cells, self._plid)
         last_lap = _cell(cells, self._last_lap)
@@ -204,6 +216,8 @@ class RowObserver:
             plid=int(float(plid)) if plid else None,
             lap_count=int(float(lap_count)),
             last_lap_ms=int(float(last_lap)) if last_lap else None,
+            car=car,
+            track=track,
         )
 
 
@@ -336,6 +350,8 @@ class LapTracker:
     _lap_count: int = 0
     _prev_ruler: float | None = None
     _max_ruler: float = 0.0
+    _car: str | None = None
+    _track: str | None = None
     # The lap that ended at a crossing and still waits for its IS_LAP.
     _awaiting: LapRecord | None = None
     _awaiting_since_ms: int = 0
@@ -366,6 +382,9 @@ class LapTracker:
             cut = True
         else:
             cut = self._new_stint(obs, row)
+        # A late identification fills a gap without splitting the lap.
+        self._car = obs.car or self._car
+        self._track = obs.track or self._track
         lap_packet = self._lap_packet(obs)
         gap = False
         if obs.ruler_m is not None:
@@ -424,16 +443,28 @@ class LapTracker:
         self._events.append(LapEvent("new_stint", reason=reason, before=before, after=after))
         self.laps.append(LapRecord(lap.index + 1, row, NEW_STINT))
         self._plid, self._lap_count = obs.plid, obs.lap_count
+        self._car = None
+        if reason == SESSION_CHANGED:
+            # Only the previous circuit knew its length. Carrying it forward
+            # can hide crossings or invalidate every lap on a shorter layout.
+            self._track = None
+            self._max_ruler = 0.0
         # The car is somewhere else now: the step from the last position
         # is neither a crossing nor a gap.
         self._prev_ruler = None
         return True
 
     def _stint_change(self, obs: LapObservation) -> tuple[str | None, int | None, int | None]:
+        # IS_STA can identify a new circuit before a race restart, and
+        # LFS can reuse a driver slot for another car.
+        if self._track and obs.track and self._track != obs.track:
+            return SESSION_CHANGED, self._lap_count, obs.lap_count
+        if obs.session is not None and self._session is not None and obs.session != self._session:
+            return SESSION_CHANGED, self._lap_count, obs.lap_count
+        if self._car and obs.car and self._car != obs.car:
+            return VIEW_CHANGED, self._plid, obs.plid
         if obs.session is None:
             return None, None, None  # no InSim: nothing to go by
-        if self._session is not None and obs.session != self._session:
-            return SESSION_CHANGED, self._lap_count, obs.lap_count
         if self._plid is not None and obs.plid != self._plid:
             return VIEW_CHANGED, self._plid, obs.plid
         if obs.plid is not None and obs.lap_count < self._lap_count:
@@ -742,8 +773,6 @@ def reslice_csv(
     except ValueError:
         source.close()
         raise
-    car_at = source.columns.index("car") if "car" in source.columns else None
-    track_at = source.columns.index("ctx_track") if "ctx_track" in source.columns else None
     tracker = LapTracker(first_lap_index=first_lap, starts_at_line=first_lap > 0)
     files = LapFileSet(
         out_dir if out_dir is not None else src_csv.parent,
@@ -767,8 +796,8 @@ def reslice_csv(
             except ValueError:
                 continue  # a row with a number cut in the middle
             # Each lap file says the car and the track of its own rows.
-            files.car = _cell(cells, car_at) or files.car
-            files.track = _cell(cells, track_at) or files.track
+            files.car = obs.car
+            files.track = obs.track
             files.write(tracker.feed(obs).index, line)
             seal_laps()
         tracker.finish()

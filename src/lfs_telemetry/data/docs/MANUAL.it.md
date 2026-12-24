@@ -889,9 +889,11 @@ seguenti riguardano i 17 livelli per la guida.
 1. In **Livelli** seleziona un nome per leggere la descrizione e provare le
    impostazioni nell’**Anteprima con dati di esempio**. Selezionare il nome non
    modifica la finestra in diretta.
-2. Spunta la casella per mostrare un livello. Il contatore comprende anche gli
-   avvisi in attesa di un evento. **Deseleziona tutto** nasconde le finestre
-   conservandone le impostazioni.
+2. Spunta la casella per mostrare un livello. Il contatore comprende anche
+   gli avvisi in attesa di un evento. **Seleziona tutto** attiva i 17
+   livelli di guida. **Deseleziona tutto** nasconde le finestre. Con
+   **Ripristina selezione** recuperi la selezione precedente anche dopo il
+   riavvio di Studio.
 3. Premi **● REGISTRA** sulla barra superiore per ricevere i dati in diretta.
    Per guidare senza salvare i giri spunta prima
    **Solo overlay (senza registrare CSV)** in
@@ -987,7 +989,7 @@ grandi usano Segoe UI.
 ### 10.3. Regolare un livello
 
 Seleziona il livello per nome. In **Opacità dello sfondo** sposta il cursore o
-inserisci un valore dal 20 % al 100 %. I numeri restano opachi e su uno sfondo
+inserisci un valore dal 0 % al 100 %. I numeri restano opachi e su uno sfondo
 tenue acquistano un contorno scuro. **Dimensioni originali** ripristina la
 dimensione iniziale anche con il livello nascosto.
 
@@ -1869,9 +1871,12 @@ barra temporale e il pulsante di pausa controllano il replay in esecuzione in
 LFS. Vale anche per la scheda **Telecamera LFS** dell’operatore sulla LAN. Per i
 replay non esiste una memoria separata di tre minuti.
 
-In **Trasmissione** fai clic su ↶ accanto a un’azione disponibile per avviare la
-riproduzione cinque secondi prima o dal primo istante disponibile. In un MPR
-questo sposta anche il replay in LFS.
+In **Trasmissione**, fai clic sul tempo (↶) di un evento in **Azioni** per
+rivederlo da circa cinque secondi prima o dal primo istante disponibile.
+In un MPR, LFS passa a quel punto del replay e inquadra il pilota coinvolto
+se riesce a identificarlo in pista. Il pilota seguito sulla mappa e le
+selezioni A–D restano invariati. Se torni indietro durante una diretta,
+vedi solo l’inquadratura registrata in quel momento.
 
 ### 12.2. Seguire la sessione
 
@@ -1950,7 +1955,7 @@ circuito e le **Azioni**, poi torna a **Generale** per la classifica.
   classifica. Un’auto ad almeno un giro intero dal leader ha una freccia vuota o
   un quadrato vuoto se manca l’orientamento. Il simbolo conserva il colore, la
   **P** in corsia box e l’eventuale alone bianco.
-- Una linea grigio-azzurra indica il percorso dei box su 83 tracciati, di cui 16
+- Una linea grigia indica il percorso dei box su 83 tracciati, di cui 16
   con due percorsi distinti. Gli estremi non delimitano la zona del limite di
   velocità. La **P** compare accanto all’auto dall’ingresso all’uscita dei box,
   anche durante un drive-through. Il ritorno diretto in garage rimuove l’auto
@@ -2071,10 +2076,15 @@ hanno una copertura parziale. Puoi seguire le auto anche senza immagine.
 L’Osservatore fornisce solo l’immagine inclusa in Studio per l’ambiente attuale.
 Le immagini personali restano sul tuo PC.
 
-Nell’intestazione della mappa usa **Segui sulla mappa** per scegliere un pilota
-per posizione e nome. La mappa si centra sull’auto con zoom fisso e nord in
-alto. I segni degli intermedi restano visibili. Lo stesso mirino appare accanto
-al nome del pilota in classifica. Questa scelta non modifica **Telecamera LFS**.
+Nell’intestazione della mappa usa **Segui sulla mappa** per scegliere un
+pilota per posizione e nome. La mappa si centra sull’auto con il nord in alto.
+I segni degli intermedi restano visibili. Lo stesso mirino appare accanto al
+nome del pilota in classifica. Questa scelta non modifica **Telecamera LFS**.
+
+Regola lo zoom con + e − o con la rotellina. Trascina la mappa per spostarla.
+Su uno schermo tattile usa due dita per regolare lo zoom e spostare la mappa.
+Premi **Reimposta zoom** o fai doppio clic lontano dalle frecce per
+ripristinare l’inquadratura iniziale e continuare a seguire lo stesso pilota.
 
 Scegli **Mappa completa** nell’elenco o usa il pulsante **Mappa completa** per
 tornare indietro con un clic. Anche la perdita della posizione dell’auto
@@ -2287,10 +2297,10 @@ spuntata. Altrimenti il riferimento è il primo giro selezionato. Le etichette
 **Giro registrato** per evidenziarlo senza cambiare il riferimento. La mappa
 segue anche il giro scelto in Analisi.
 
-Usa la rotellina per lo zoom e trascina per spostarti. Un punto segue il cursore
-dei grafici. Seleziona una curva in **Riepilogo** con l’asse della distanza
-attivo per ingrandire quel tratto sulla mappa. Fai doppio clic o premi
-**Adatta** per rivedere tutto il circuito.
+Usa + e − o la rotellina per lo zoom e trascina per spostarti. Un punto segue
+il cursore dei grafici. Seleziona una curva in **Riepilogo** con l’asse della
+distanza attivo per ingrandire quel tratto sulla mappa. Fai doppio clic o
+premi **Adatta** per rivedere tutto il circuito.
 
 #### 13.1.1. Colorare i giri
 

@@ -21,7 +21,9 @@ pytest.importorskip("pyqtgraph")
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QPointF, QRectF  # noqa: E402
+from PySide6.QtCore import QPoint, QPointF, QRectF, Qt  # noqa: E402
+from PySide6.QtGui import QWheelEvent  # noqa: E402
+from PySide6.QtTest import QTest  # noqa: E402
 
 from lfs_telemetry.studio import widgets  # noqa: E402
 from lfs_telemetry.studio.app import create_app  # noqa: E402
@@ -150,6 +152,7 @@ def test_pit_guide_follows_the_edges_layer_and_the_same_source_as_the_road(scene
             assert dock._outline_bounds.contains(guide.path().boundingRect())
     assert guide.pen().widthF() == MAP_PIT_WIDTH_M
     assert guide.pen().color().getRgb() == MAP_RGBA["pitLane"]
+    assert dock._outline.pit_guide.pen().color().getRgb() == MAP_RGBA["pitGuide"]
     dock.layer_action(LAYER_EDGES).setChecked(False)
     assert not guide.isVisible()
     dock.layer_action(LAYER_EDGES).setChecked(True)
@@ -428,6 +431,101 @@ def test_the_track_sets_the_zoom_not_the_picture_under_it(scene, qapp, monkeypat
     assert seen.contains(QRectF(-laps / 2, -laps / 2, laps, laps))
     assert 0.80 <= laps / min(seen.width(), seen.height()) <= 0.92
     assert seen.width() < 0.2 * dock._overlay_item.world_rect().width()
+
+
+def test_zoom_buttons_keep_the_map_centred_and_leave_the_laps_alone(scene, qapp):
+    track, _profile, dock, bus, loader = scene
+    dock.show()
+    plus, minus = dock._zoom_in_button, dock._zoom_out_button
+    assert plus.isVisible() and minus.isVisible()
+    assert not plus.isEnabled() and not minus.isEnabled()
+    assert (plus.accessibleName(), minus.accessibleName()) == (tr("Zoom in"), tr("Zoom out"))
+    laps = [make_lap(track, name) for name in ("a.csv", "b.csv")]
+    deliver(bus, loader, laps)
+    dock.follow_study(laps[1].source_path)
+    qapp.processEvents()
+    fitted = _view(dock)
+    assert plus.isEnabled() and not minus.isEnabled()
+    lines, paint = dict(dock._lines), dock._paint
+    plus.click()
+    assert minus.isEnabled() and _view(dock).width() < fitted.width()
+    assert _view(dock).center().toTuple() == pytest.approx(fitted.center().toTuple())
+    minus.click()
+    assert _view(dock).width() == pytest.approx(fitted.width())
+    assert not minus.isEnabled()
+    for _ in range(25):
+        plus.click()
+    assert not plus.isEnabled()
+    assert dock._zoom_level() == pytest.approx(dock_module._MAX_ZOOM)
+    dock._fit_button.click()
+    assert plus.isEnabled() and not minus.isEnabled()
+    assert _view(dock).width() == pytest.approx(fitted.width())
+    assert dock._lines == lines and dock._paint is paint
+    assert dock._painted_path == laps[1].source_path
+    bus.laps_selected.emit([])
+    assert not plus.isEnabled() and not minus.isEnabled()
+
+
+def test_zoom_tools_share_the_lap_row_when_a_translated_option_is_wide(scene, qapp):
+    track, _profile, dock, bus, loader = scene
+    dock.show()
+    deliver(bus, loader, [make_lap(track, name) for name in ("a.csv", "b.csv")])
+    combo = dock._colour_combo
+    # Exercise a long translation on every platform, regardless of the active language.
+    metrics = combo.fontMetrics()
+    text = "M" * (185 // metrics.horizontalAdvance("M"))
+    combo.setItemText(combo.currentIndex(), text)
+    dock.resize(360, 500)
+    qapp.processEvents()
+    assert dock._lap_row.indexOf(dock._zoom_tools) >= 0
+    assert combo.width() >= metrics.horizontalAdvance(text) + 24
+    assert dock._lap_combo.geometry().right() < dock._zoom_tools.x()
+    assert dock._lap_combo.accessibleName() == tr("Recorded lap")
+    dock.resize(780, 500)
+    qapp.processEvents()
+    assert dock._tool_row.indexOf(dock._zoom_tools) >= 0
+    assert dock._lap_label.isVisible()
+
+
+def test_wheel_zoom_stays_under_the_pointer_and_drag_moves_the_map(scene, qapp):
+    track, _profile, dock, bus, loader = scene
+    dock.show()
+    deliver(bus, loader, [make_lap(track)])
+    plot = dock._plot
+    viewport = plot.viewport()
+    box = plot.getViewBox()
+    point = viewport.rect().center() + QPoint(100, 50)
+
+    def world_at(pos):
+        return box.mapSceneToView(plot.mapToScene(pos)).toTuple()
+
+    def wheel(delta):
+        event = QWheelEvent(
+            QPointF(point),
+            QPointF(viewport.mapToGlobal(point)),
+            QPoint(),
+            QPoint(0, delta),
+            Qt.MouseButton.NoButton,
+            Qt.KeyboardModifier.NoModifier,
+            Qt.ScrollPhase.ScrollUpdate,
+            False,
+        )
+        qapp.sendEvent(viewport, event)
+        qapp.processEvents()
+
+    fitted, anchor = _view(dock), world_at(point)
+    wheel(120)
+    assert _view(dock).width() < fitted.width()
+    assert world_at(point) == pytest.approx(anchor)
+    end = point - QPoint(40, 30)
+    QTest.mousePress(viewport, Qt.MouseButton.LeftButton, pos=point)
+    QTest.mouseMove(viewport, end)
+    QTest.mouseRelease(viewport, Qt.MouseButton.LeftButton, pos=end)
+    qapp.processEvents()
+    assert world_at(end) == pytest.approx(anchor)
+    wheel(-240)
+    assert _view(dock) == fitted
+    assert all(box.autoRangeEnabled())
 
 
 def test_a_double_click_fits_the_track_again(scene, qapp):

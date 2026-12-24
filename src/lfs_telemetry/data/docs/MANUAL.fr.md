@@ -909,8 +909,10 @@ de pilotage.
    paramètres dans l’**Aperçu avec des données d’exemple**. Sélectionner un nom ne
    modifie pas la fenêtre en direct.
 2. Cochez la case pour afficher un calque. Le compteur inclut les alertes en
-   attente d’un événement. **Tout désélectionner** masque les fenêtres en
-   conservant leurs réglages.
+   attente d’un événement. **Tout sélectionner** active les 17 calques de
+   pilotage. **Tout désélectionner** masque les fenêtres. **Rétablir la
+   sélection** retrouve les calques cochés auparavant, même après le
+   redémarrage de Studio.
 3. Appuyez sur **● CAPTURE** dans la barre du haut pour recevoir les données en
    direct. Pour rouler sans enregistrer de tours, cochez d’abord
    **Overlay seul (sans enregistrement CSV)** dans **Paramètres de capture…**.
@@ -1008,7 +1010,7 @@ Oxanium est indisponible, ces chiffres utilisent aussi Segoe UI.
 ### 10.3. Régler un calque
 
 Sélectionnez le calque par son nom. Sous **Opacité du fond**, déplacez le curseur
-ou saisissez une valeur de 20 % à 100 %. Les chiffres restent opaques et prennent
+ou saisissez une valeur de 0 % à 100 %. Les chiffres restent opaques et prennent
 un contour sombre sur un fond peu visible. **Taille d’origine** rétablit la taille
 initiale même si le calque est masqué.
 
@@ -1938,9 +1940,13 @@ dans LFS. Cela vaut aussi pour l’onglet **Caméra LFS** de l’opérateur sur
 le réseau local. Les replays n’ont pas de mémoire tampon de trois minutes
 distincte.
 
-Dans **Diffusion**, cliquez sur ↶ à côté d’une action disponible pour
-commencer la lecture cinq secondes avant celle-ci ou au premier instant
-disponible. Dans un MPR, le replay se déplace dans LFS.
+Dans **Diffusion**, cliquez sur le temps affiché (↶) dans **Actions**.
+La lecture reprend environ cinq secondes avant l’action ou au premier
+instant disponible. Dans un MPR, LFS passe à cet endroit du replay et
+cadre le pilote concerné s’il peut l’identifier en piste.
+Le suivi sur la carte et les pilotes sélectionnés en A–D restent inchangés.
+En revenant en arrière pendant un direct, vous ne voyez que le plan
+enregistré à ce moment-là.
 
 ### 12.2. Suivre la session
 
@@ -2029,7 +2035,7 @@ consulter le classement.
   leader apparaît sous forme de flèche creuse ou de carré creux si son
   orientation est inconnue. Le repère conserve sa couleur, le **P** des
   stands et son éventuel halo blanc.
-- Une ligne bleu-gris indique le passage par les stands sur 83 tracés,
+- Une ligne grise indique le passage par les stands sur 83 tracés,
   dont 16 avec deux voies distinctes. Ses extrémités ne délimitent pas
   la zone de limitation de vitesse. Le **P** apparaît à côté de la voiture
   de l’entrée à la sortie des stands, y compris lors d’un drive-through.
@@ -2165,11 +2171,16 @@ KY8R est partielle. Vous pouvez suivre les voitures même sans image.
 L’Observateur fournit uniquement l’image livrée avec Studio pour
 l’environnement en cours. Vos images personnelles restent sur votre PC.
 
-Dans l’en-tête de la carte, utilisez **Suivre sur la carte** pour choisir
-un pilote par position et par nom. La carte se centre sur cette voiture
-avec un niveau de zoom fixe et le nord en haut. Les repères des
-intermédiaires restent visibles. Le même réticule apparaît à côté du nom
-du pilote dans le classement. Ce choix ne modifie pas **Caméra LFS**.
+Dans l’en-tête de la carte, utilisez **Suivre sur la carte** pour choisir un
+pilote par position et par nom. La carte se centre sur cette voiture avec le
+nord en haut. Les repères des intermédiaires restent visibles. Le même
+réticule apparaît à côté du nom du pilote dans le classement. Ce choix ne
+modifie pas **Caméra LFS**.
+
+Utilisez + et − ou la molette pour zoomer. Faites glisser la carte pour la
+déplacer. Sur écran tactile, utilisez deux doigts pour zoomer et déplacer la
+carte. Cliquez sur **Réinitialiser le zoom** ou double-cliquez en dehors des
+flèches pour retrouver le cadrage initial sans changer de pilote.
 
 Choisissez **Carte complète** dans la liste ou utilisez le bouton
 **Carte complète** pour revenir en un clic. La perte de la position de la
@@ -2404,10 +2415,11 @@ décochée. Sinon, le premier tour sélectionné sert de référence. Les libell
 choisissez un **Tour enregistré** pour le mettre en évidence sans changer de
 référence. La carte suit aussi le tour choisi dans Analyse.
 
-Zoomez avec la molette et faites glisser la carte pour la déplacer. Un point suit
-le curseur des graphiques. Quand l’axe de distance est actif, sélectionnez un
-virage dans **Résumé** pour agrandir cette portion sur la carte. Double-cliquez ou
-appuyez sur **Ajuster** pour retrouver le circuit entier.
+Zoomez avec + et − ou la molette. Faites glisser la carte pour la déplacer. Un
+point suit le curseur des graphiques. Quand l’axe de distance est actif,
+sélectionnez un virage dans **Résumé** pour agrandir cette portion sur la
+carte. Double-cliquez ou appuyez sur **Ajuster** pour retrouver le circuit
+entier.
 
 #### 13.1.1. Colorer les tours
 

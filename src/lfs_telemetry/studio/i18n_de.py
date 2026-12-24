@@ -144,15 +144,16 @@ DE: dict[str, str] = {
     "Show the entire track": "Gesamte Strecke anzeigen",
     (
         "Solid lines are the selected laps. In lap colours, the highlighted lap sits on top. "
-        "The white dashed line is a geometric estimate for the circuit. It does not account for "
-        "the car or the driver. Time colours show the local change per 100 m. Use the wheel to "
-        "zoom and double-click to fit the track."
+        "The white dashed line is a geometric estimate for the circuit. It does not account "
+        "for the car or the driver. Time colours show the local change per 100 m. Zoom with "
+        "the wheel or the + and − buttons. Drag to pan. Double-click to fit the track."
     ): (
         "Durchgezogene Linien zeigen die gewählten Runden. Bei Rundenfarben liegt die "
-        "hervorgehobene Runde oben. Die weiß gestrichelte Linie ist eine geometrische Schätzung "
-        "für die Strecke. Fahrzeug und Fahrer bleiben dabei unberücksichtigt. Zeitfarben zeigen "
-        "die lokale Änderung pro 100 m. Mit dem Mausrad zoomen, mit einem Doppelklick die "
-        "Strecke einpassen."
+        "hervorgehobene Runde oben. Die weiß gestrichelte Linie ist eine geometrische "
+        "Schätzung für die Strecke. Fahrzeug und Fahrer bleiben dabei unberücksichtigt. "
+        "Zeitfarben zeigen die lokale Änderung pro 100 m. Zoome mit dem Mausrad oder den "
+        "Tasten + und −. Ziehe die Karte zum Verschieben. Ein Doppelklick zeigt die ganze "
+        "Strecke."
     ),
     "Select {n} visible": "{n} sichtbare auswählen",
     "Clear selection": "Auswahl aufheben",
@@ -530,6 +531,8 @@ DE: dict[str, str] = {
     "Time": "Zeit",
     "No laps selected": "Keine Runden ausgewählt",
     "Link X": "X koppeln",
+    "Zoom in": "Vergrößern",
+    "Zoom out": "Verkleinern",
     "Reset zoom": "Zoom zurücksetzen",
     "Export PNG…": "PNG exportieren…",
     "Export graph as PNG": "Diagramm als PNG exportieren",
@@ -2107,6 +2110,9 @@ DE: dict[str, str] = {
         "360°-Ansicht. Ein geteilter gelber Balken zeigt ein Fahrzeug in der Nähe. Ein "
         "durchgehender roter Balken bedeutet, dass es neben dir ist."
     ),
+    "Select all": "Alle auswählen",
+    "Restore selection": "Auswahl wiederherstellen",
+    "Restore the layers you had selected before selecting or deselecting all.": "Stellt die Auswahl vor dem An- oder Abwählen aller Ebenen wieder her.",
     "Deselect all": "Alle abwählen",
     "Hide every overlay module.": "Alle Overlay-Ebenen ausblenden.",
     (

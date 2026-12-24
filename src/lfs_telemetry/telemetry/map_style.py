@@ -5,8 +5,10 @@ MAP_PIT_WIDTH_M = 10.0
 
 # Keep alpha in bytes for Qt and derive the equivalent CSS for the web canvas.
 MAP_RGBA: dict[str, tuple[int, int, int, int]] = {
-    "pitLane": (114, 180, 214, 76),
-    "pitGuide": (117, 207, 255, 242),
+    # Keep the lane close to the asphalt. The thin guide stays visible
+    # when the full circuit fits into a small map.
+    "pitLane": (151, 154, 158, 52),
+    "pitGuide": (145, 149, 154, 218),
     "edge": (205, 212, 220, 120),
     "tarmac": (255, 255, 255, 26),
     "labelBackground": (12, 15, 19, 225),

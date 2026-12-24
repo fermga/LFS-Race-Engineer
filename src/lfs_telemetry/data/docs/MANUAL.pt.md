@@ -890,8 +890,9 @@ aplicam-se às 17 camadas de condução.
    definições na **Pré-visualização com dados de exemplo**. Clicar no nome
    mantém a janela sobre o jogo no estado em que se encontra.
 2. Marque a caixa para mostrar a camada. O contador inclui os avisos que
-   aguardam um evento. **Desmarcar tudo** oculta as janelas e conserva as
-   definições.
+   aguardam um evento. **Marcar tudo** ativa as 17 camadas de condução.
+   **Desmarcar tudo** oculta as janelas. **Recuperar seleção** repõe a
+   seleção anterior, mesmo depois de reiniciar o Studio.
 3. Clique em **● CAPTURAR** na barra superior para receber dados em direto. Para
    conduzir sem guardar voltas, selecione primeiro
    **Só overlay (sem gravar CSV)** em **Definições de captura…**.
@@ -990,7 +991,7 @@ estiver disponível, os algarismos também usam Segoe UI.
 ### 10.3. Ajustar uma camada
 
 Clique no nome da camada. Em **Opacidade do fundo**, mova o controlo deslizante
-ou introduza um valor entre 20 % e 100 %. Os algarismos mantêm-se opacos e
+ou introduza um valor entre 0 % e 100 %. Os algarismos mantêm-se opacos e
 ganham um contorno escuro quando o fundo é pouco opaco. **Tamanho original**
 repõe o tamanho inicial mesmo com a camada oculta.
 
@@ -1851,9 +1852,12 @@ linha temporal e a pausa atuam sobre a repetição aberta no LFS. O mesmo aconte
 a partir do separador **Câmara do LFS** do operador da sua rede local. Numa MPR
 não existe uma memória temporária independente de três minutos.
 
-Em **Transmissão**, clique em ↶ junto de uma ação disponível para ver os cinco
-segundos anteriores ou começar no primeiro instante disponível. Numa MPR, este
-salto muda o ponto de reprodução no LFS.
+Em **Transmissão**, clique na indicação de tempo (↶) em **Ações**.
+A reprodução começa cerca de cinco segundos antes da ação ou no primeiro
+instante disponível. Numa MPR, o LFS salta para esse ponto e foca o piloto envolvido
+se o conseguir identificar em pista. O seguimento no mapa e os pilotos
+selecionados em A–D mantêm-se. Ao recuar numa transmissão em direto, vê
+apenas o enquadramento gravado nesse momento.
 
 ### 12.2. Acompanhar a sessão
 
@@ -1934,7 +1938,7 @@ circuito e as **Ações** e volte a **Geral** para ver a classificação.
   sobre um carro, a seta desse carro aparece apenas em contorno. Se faltar a
   orientação, aparece um quadrado sem preenchimento. Mantêm-se a cor, o **P** das
   boxes e o halo branco, caso exista.
-- A linha azul-acinzentada assinala o percurso das boxes em 83 traçados. Em 16
+- A linha cinzenta assinala o percurso das boxes em 83 traçados. Em 16
   deles há dois ramais. Os extremos dos ramais não indicam onde começa ou termina
   o limite de velocidade. O **P** aparece junto ao carro quando este entra na via
   das boxes e desaparece à saída, mesmo que o piloto passe sem parar. Se
@@ -2062,10 +2066,15 @@ a imagem cobre apenas parte do traçado. Pode seguir os carros mesmo sem imagem.
 Observador só partilha a imagem incluída no Studio para o local da sessão. As
 suas imagens pessoais ficam no seu PC.
 
-Na lista **Seguir no mapa**, no cabeçalho, selecione o piloto pela posição e pelo
-nome. O mapa centra-se no carro, com ampliação fixa e o norte para cima. As
-marcas dos parciais continuam visíveis. A mesma mira aparece junto ao nome do
-piloto na classificação. Esta escolha não altera a **Câmara do LFS**.
+Na lista **Seguir no mapa**, no cabeçalho, selecione o piloto pela posição e
+pelo nome. O mapa centra-se no carro, com o norte para cima. As marcas dos
+parciais continuam visíveis. A mesma mira aparece junto ao nome do piloto na
+classificação. Esta escolha não altera a **Câmara do LFS**.
+
+Use + e − ou a roda do rato para ajustar o zoom. Arraste o mapa para o
+deslocar. Num ecrã tátil, use dois dedos para ajustar o zoom e deslocar o
+mapa. Prima **Repor zoom** ou faça duplo clique numa zona sem setas para
+recuperar o enquadramento inicial e continuar a seguir o mesmo piloto.
 
 Selecione **Mapa completo** na lista ou prima o botão **Mapa completo** para
 voltar à vista geral com um clique. Se deixar de haver dados de posição do carro,
@@ -2286,11 +2295,10 @@ seguintes indicam a ordem de comparação. Se selecionou várias voltas,
 use **Volta gravada** para destacar uma delas sem mudar de referência.
 O mapa também acompanha a volta escolhida em Análise.
 
-Use a roda do rato para aproximar ou afastar o mapa e arraste para o
-deslocar. Um ponto acompanha o cursor dos gráficos. Com a distância no
-eixo horizontal, selecione uma curva em **Resumo** para ampliar esse
-troço no mapa. Faça duplo clique ou prima **Ajustar** para voltar a ver
-todo o circuito.
+Use + e − ou a roda do rato para ajustar o zoom e arraste o mapa para o
+deslocar. Um ponto acompanha o cursor dos gráficos. Com a distância no eixo
+horizontal, selecione uma curva em **Resumo** para ampliar esse troço no mapa.
+Faça duplo clique ou prima **Ajustar** para voltar a ver todo o circuito.
 
 #### 13.1.1. Colorir as voltas
 

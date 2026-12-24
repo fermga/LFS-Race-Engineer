@@ -134,16 +134,17 @@ IT: dict[str, str] = {
     "Fit": "Adatta",
     "Show the entire track": "Mostra tutto il circuito",
     (
-        "Solid lines are the selected laps. In lap colours, the highlighted lap sits on top. The "
-        "white dashed line is a geometric estimate for the circuit. It does not account for the "
-        "car or the driver. Time colours show the local change per 100 m. Use the wheel to zoom "
-        "and double-click to fit the track."
+        "Solid lines are the selected laps. In lap colours, the highlighted lap sits on top. "
+        "The white dashed line is a geometric estimate for the circuit. It does not account "
+        "for the car or the driver. Time colours show the local change per 100 m. Zoom with "
+        "the wheel or the + and − buttons. Drag to pan. Double-click to fit the track."
     ): (
         "Le linee continue rappresentano i giri selezionati. Con i colori dei giri, quello "
-        "evidenziato appare in primo piano. La linea bianca tratteggiata è una stima geometrica "
-        "della traiettoria che non tiene conto di auto o pilota. I colori del tempo indicano il "
-        "guadagno o la perdita locale per 100 m. Usa la rotellina per lo zoom e fai doppio clic "
-        "per vedere tutto il circuito."
+        "evidenziato appare in primo piano. La linea bianca tratteggiata è una stima "
+        "geometrica della traiettoria che non tiene conto di auto o pilota. I colori del "
+        "tempo indicano il guadagno o la perdita locale per 100 m. Usa la rotellina o i "
+        "pulsanti + e − per lo zoom. Trascina la mappa per spostarla. Fai doppio clic per "
+        "vedere tutto il circuito."
     ),
     "Select {n} visible": "Seleziona {n} visibili",
     "Clear selection": "Deseleziona tutto",
@@ -503,6 +504,8 @@ IT: dict[str, str] = {
     "Time": "Tempo",
     "No laps selected": "Nessun giro selezionato",
     "Link X": "Collega X",
+    "Zoom in": "Ingrandisci",
+    "Zoom out": "Riduci",
     "Reset zoom": "Reimposta zoom",
     "Export PNG…": "Esporta PNG…",
     "Export graph as PNG": "Esporta grafico in PNG",
@@ -2041,6 +2044,9 @@ IT: dict[str, str] = {
         "Vista a 360°. Una spia gialla divisa in due indica un’auto vicina. Una barra rossa "
         "continua indica che è affiancata."
     ),
+    "Select all": "Seleziona tutto",
+    "Restore selection": "Ripristina selezione",
+    "Restore the layers you had selected before selecting or deselecting all.": "Ripristina i livelli selezionati prima di selezionare o deselezionare tutto.",
     "Deselect all": "Deseleziona tutto",
     "Hide every overlay module.": "Nascondi tutti i livelli dell’overlay.",
     (

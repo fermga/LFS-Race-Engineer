@@ -158,6 +158,146 @@ const xy = id => [marks.get(id).x,marks.get(id).y];
 """
 
 
+_MPR = (
+    _FOLLOW
+    + r"""
+let now = 1000;
+Date.now = () => now;
+const source = {...session,replay:true,epoch:40};
+const destination = {...source,epoch:41,replay_from_epoch:40};
+const grid = [a,b,{...far,name:"Other"},{...far,plid:11,name:"Fourth"}]
+  .map(row => ({...row,entry_id:100+row.plid,me:false}));
+const rebuilt = grid.map(row => ({...row,lap:2,entry_id:200+row.plid}));
+function show(session,rows) {
+  last = {session,rows,live:!!rows.length,me:null};
+  lastSeen = now;
+  resolveDriver(last);
+  refreshMap(last);
+}
+function selectAll() {
+  show(source,grid);
+  comparisonSides.forEach((side,i)=>chooseSide(last,side,grid[i]));
+  inspectDriver(9);
+  selectTarget(8);
+}
+function empty() { show({track:null,epoch:null,mode:"practice"},[]); }
+const choices = () => [...comparisonSides.map(side=>slots[side]),followed,inspected]
+  .map(ref=>ref?.id ?? null);
+const expected = [3,8,9,11,8,9], none = expected.map(()=>null);
+selectAll();
+"""
+)
+
+
+def test_mpr_history_jump_recovers_display_choices_after_rebuilt_grid_without_reusing_refs():
+    _run_page_script(
+        _MPR
+        + r"""
+const old = slots.A;
+rememberReplaySelection(last);
+empty();
+assert.deepEqual(choices(),none);
+now += 89000;  // A long MPR seek can take up to 90 seconds.
+show(destination,[rebuilt[2],rebuilt[0],{...rebuilt[1],x:null}]);
+assert.deepEqual(choices(),[3,8,9,null,null,9]);
+show(destination,[...rebuilt].reverse());
+assert.deepEqual(choices(),expected);
+assert.equal(cameraSelect.value,"8");
+assert.equal(matchDriverRef(last,old,true),null);
+assert.equal(slots.A.entry,203);
+assert.equal(slots.B.lap,2);
+assert.equal(followed.epoch,41);
+assert.equal(inspected.name,"Other");
+assert.deepEqual(xy(8),[224,124]);
+assert.equal(resolveDriver(last),rebuilt[2]);
+assert.equal(replaySelection,null);
+// The new references must still reject entry reuse and never restore twice.
+show(destination,rebuilt.map(row=>({...row,entry_id:row.entry_id+1})));
+show(destination,rebuilt);
+assert.deepEqual(choices(),none);
+"""
+    )
+
+
+def test_mpr_selection_carryover_is_local_one_shot_and_requires_confirmed_same_session():
+    _run_page_script(
+        _MPR
+        + r"""
+show(destination,rebuilt); // A second browser did not press the history action.
+assert.deepEqual(choices(),none);
+for (const change of [{replay:false},{replay_from_epoch:39},{replay_from_epoch:null},
+                      {mode:"practice"},{track:"BL2"}]) {
+  selectAll();
+  rememberReplaySelection(last);
+  show({...destination,...change},rebuilt);
+  show(destination,rebuilt);
+  assert.deepEqual(choices(),none);
+}
+selectAll();
+const cancel = rememberReplaySelection(last);
+cancel();
+show(destination,rebuilt);
+assert.deepEqual(choices(),none);
+selectAll();
+rememberReplaySelection(last);
+now += 95001;
+show(destination,rebuilt);
+assert.deepEqual(choices(),none);
+selectAll();
+const cancelOlder = rememberReplaySelection(last);
+rememberReplaySelection(last);
+cancelOlder();
+show(destination,rebuilt);
+assert.deepEqual(choices(),expected);
+"""
+    )
+
+
+def test_mpr_reidentification_rejects_replacements_ambiguous_ids_and_late_coordinates():
+    _run_page_script(
+        _MPR
+        + r"""
+rememberReplaySelection(last);
+show(source,[{...grid[0],entry_id:777},...grid.slice(1)]);
+empty();
+show(destination,[rebuilt[0],{...rebuilt[1],x:null},
+                  {...rebuilt[2],name:"Another driver"},rebuilt[3],rebuilt[3]]);
+assert.deepEqual(choices(),[null,8,null,null,null,null]);
+show(destination,rebuilt.map(row=>row.plid===8 ? {...row,entry_id:900} : row));
+assert.deepEqual(choices(),none);
+selectAll();
+rememberReplaySelection(last);
+show(destination,[rebuilt[0]]);
+now += 3001;
+show(destination,rebuilt);
+assert.deepEqual(choices(),[3,null,null,null,null,null]);
+selectAll();
+rememberReplaySelection(last);
+show(destination,[rebuilt[0]]);
+show({...destination,epoch:42},rebuilt);
+assert.deepEqual(choices(),none);
+"""
+    )
+
+
+def test_new_choices_while_the_mpr_grid_is_incomplete_have_priority():
+    _run_page_script(
+        _MPR
+        + r"""
+rememberReplaySelection(last);
+empty();
+const extra = {...rebuilt[0],plid:15,entry_id:215,name:"Extra"};
+show(destination,[extra]);
+chooseSide(last,"B",extra);
+inspectDriver(15);
+selectTarget(15);
+show(destination,[...rebuilt,extra]);
+assert.deepEqual(choices(),[3,15,9,11,15,15]);
+assert.equal(replaySelection,null);
+"""
+    )
+
+
 _MAP_INPUT = (
     _FOLLOW
     + r"""

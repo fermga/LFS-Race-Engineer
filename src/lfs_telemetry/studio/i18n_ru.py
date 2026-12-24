@@ -137,16 +137,16 @@ RU: dict[str, str] = {
     "Fit": "Вписать",
     "Show the entire track": "Показать всю трассу",
     (
-        "Solid lines are the selected laps. In lap colours, the highlighted lap sits on "
-        "top. The white dashed line is a geometric estimate for the circuit. It does not "
-        "account for the car or the driver. Time colours show the local change per 100 m. "
-        "Use the wheel to zoom and double-click to fit the track."
+        "Solid lines are the selected laps. In lap colours, the highlighted lap sits on top. "
+        "The white dashed line is a geometric estimate for the circuit. It does not account "
+        "for the car or the driver. Time colours show the local change per 100 m. Zoom with "
+        "the wheel or the + and − buttons. Drag to pan. Double-click to fit the track."
     ): (
         "Сплошные линии соответствуют выбранным кругам. При раскраске по кругам выделенный "
-        "круг отображается поверх остальных. Белый пунктир показывает расчётную траекторию "
-        "по геометрии трассы без учёта машины и пилота. Раскраска по времени показывает "
-        "изменение разрыва на каждые 100 м. Колесо мыши меняет масштаб, двойной щелчок "
-        "возвращает общий вид."
+        "круг отображается поверх остальных. Белый пунктир показывает расчётную траекторию по "
+        "геометрии трассы без учёта машины и пилота. Раскраска по времени показывает "
+        "изменение разрыва на каждые 100 м. Меняйте масштаб колёсиком мыши или кнопками + и "
+        "−. Перетаскивайте карту мышью. Двойной щелчок покажет всю трассу."
     ),
     "Select {n} visible": "Выбрать видимые ({n})",
     "Clear selection": "Снять выделение",
@@ -490,6 +490,8 @@ RU: dict[str, str] = {
     "Time": "Время",
     "No laps selected": "Круги не выбраны",
     "Link X": "Связать X",
+    "Zoom in": "Приблизить",
+    "Zoom out": "Отдалить",
     "Reset zoom": "Сбросить масштаб",
     "Export PNG…": "Экспорт PNG…",
     "Export graph as PNG": "Экспортировать график в PNG",
@@ -2043,6 +2045,9 @@ RU: dict[str, str] = {
         "Обзор 360°. Жёлтые сегменты показывают приближение машины. Сплошная красная полоса"
         " означает, что машина рядом с вами."
     ),
+    "Select all": "Выбрать все",
+    "Restore selection": "Вернуть выбор",
+    "Restore the layers you had selected before selecting or deselecting all.": "Восстанавливает набор слоёв до установки или снятия всех флажков.",
     "Deselect all": "Снять все флажки",
     "Hide every overlay module.": "Скрыть все модули оверлея.",
     (

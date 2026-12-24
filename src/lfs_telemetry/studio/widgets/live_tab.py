@@ -159,6 +159,7 @@ _KEY_RADAR_WHITE = "overlay/radar/white_m"
 _KEY_DELTA_SCALE = "overlay/delta/full_scale_ms"
 _KEY_RPM_REDLINE = "overlay/rpm/redline"
 _KEY_G_SCALE = "overlay/gmeter/full_scale_g"
+_KEY_PREVIOUS_SELECTION = "overlay/previous_selection"
 
 
 def _stored_number(key: str, default: float) -> float:
@@ -502,10 +503,26 @@ class LiveTab(QWidget):
         self._instructions.setStyleSheet("color: #bbc8d6;")
         self._count = QLabel()
         self._count.setStyleSheet("font-weight: 600; color: #aedbff;")
+        # An empty string is a valid snapshot when starting with no layers.
+        saved = settings.value(_KEY_PREVIOUS_SELECTION)
+        self._previous_selection = (
+            set(saved.split()) & labels.keys() if isinstance(saved, str) else None
+        )
+        self._restore_selection_btn = QPushButton(tr("Restore selection"), self)
+        self._restore_selection_btn.setToolTip(
+            tr("Restore the layers you had selected before selecting or deselecting all.")
+        )
+        self._restore_selection_btn.clicked.connect(self._restore_selection)
+        self._select_all_btn = QPushButton(tr("Select all"), self)
+        self._select_all_btn.clicked.connect(lambda: self._set_all_modules(True))
         self._deselect_all_btn = QPushButton(tr("Deselect all"), self)
         self._deselect_all_btn.setToolTip(tr("Hide every overlay module."))
-        self._deselect_all_btn.clicked.connect(self._deselect_all_modules)
-        self._deselect_all_btn.setStyleSheet("padding: 4px 6px;")
+        self._deselect_all_btn.clicked.connect(lambda: self._set_all_modules(False))
+        for action in (self._restore_selection_btn, self._select_all_btn, self._deselect_all_btn):
+            action.setStyleSheet(
+                "QPushButton {padding: 4px 6px;}"
+                "QPushButton:disabled {background: #161e26; color: #8594a4;}"
+            )
         selector = QWidget()
         left = QVBoxLayout(selector)
         left.setContentsMargins(0, 0, 0, 0)
@@ -513,8 +530,12 @@ class LiveTab(QWidget):
         tools = QHBoxLayout()
         tools.addWidget(self._count)
         tools.addStretch()
-        tools.addWidget(self._deselect_all_btn)
+        tools.addWidget(self._restore_selection_btn)
         left.addLayout(tools)
+        bulk = QHBoxLayout()
+        bulk.addWidget(self._select_all_btn, 1)
+        bulk.addWidget(self._deselect_all_btn, 1)
+        left.addLayout(bulk)
         rows = QWidget()
         rows.setStyleSheet("""
             QPushButton { text-align: left; background: transparent; padding: 4px 7px;
@@ -677,10 +698,10 @@ class LiveTab(QWidget):
         layout.addLayout(header)
         row = QHBoxLayout()
         slider = QSlider(Qt.Orientation.Horizontal)
-        slider.setRange(20, 100)
+        slider.setRange(0, 100)
         slider.setAccessibleName(tr("Background opacity"))
         spin = QSpinBox()
-        spin.setRange(20, 100)
+        spin.setRange(0, 100)
         spin.setSuffix(" %")
         spin.setAccessibleName(tr("Background opacity"))
         spin.setToolTip(
@@ -699,9 +720,17 @@ class LiveTab(QWidget):
         layout.addLayout(row)
         return common
 
+    def _checked_layers(self) -> set[str]:
+        return {mid for mid, cb in self._checkboxes.items() if cb.isChecked()}
+
     def _update_count(self) -> None:
-        n = sum(cb.isChecked() for cb in self._checkboxes.values())
+        checked = self._checked_layers()
+        n = len(checked)
         self._count.setText(f"{tr('Layers')}   {n} / {len(self._checkboxes)}")
+        self._select_all_btn.setEnabled(n < len(self._checkboxes))
+        self._restore_selection_btn.setEnabled(
+            self._previous_selection is not None and self._previous_selection != checked
+        )
         self._deselect_all_btn.setEnabled(
             bool(n) or self._placement is not None or self.spectator_camera.isChecked()
         )
@@ -815,15 +844,28 @@ class LiveTab(QWidget):
     # Toggle dispatch
     # ------------------------------------------------------------------
 
-    def _deselect_all_modules(self) -> None:
-        """Untick every module checkbox; the toggle handler hides each
-        open window and remembers that it is off.
-        """
+    def _set_all_modules(self, enabled: bool) -> None:
+        """Keep the driver's choice when alternating between all and none."""
         self._finish_placement()
-        self.spectator_camera.setChecked(False)
+        checked = self._checked_layers()
+        if self._previous_selection is None or 0 < len(checked) < len(self._checkboxes):
+            self._previous_selection = checked
+            app_settings().setValue(_KEY_PREVIOUS_SELECTION, " ".join(sorted(checked)))
+        # The interactive camera controller always requires an explicit opt-in.
+        if not enabled:
+            self.spectator_camera.setChecked(False)
         for cb in self._checkboxes.values():
-            if cb.isChecked():
-                cb.setChecked(False)
+            cb.setChecked(enabled)
+
+    def _restore_selection(self) -> None:
+        previous = self._previous_selection
+        if previous is None:
+            return
+        self._finish_placement()
+        self._previous_selection = None
+        app_settings().remove(_KEY_PREVIOUS_SELECTION)
+        for mid, cb in self._checkboxes.items():
+            cb.setChecked(mid in previous)
 
     def _show_vr_position(self) -> None:
         self._vr_placement.select_layer(self._selected)
@@ -1032,7 +1074,7 @@ class LiveTab(QWidget):
             pct = int(w.current_opacity_pct())
             spin = self._opacity_spins[mid]
             spin.blockSignals(True)
-            spin.setValue(max(20, min(100, pct)))
+            spin.setValue(pct)
             spin.blockSignals(False)
         except (AttributeError, TypeError, ValueError):
             pass

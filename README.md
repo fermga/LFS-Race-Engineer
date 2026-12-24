@@ -100,7 +100,7 @@ tabs and charts with other laps.
 Use *View → Reset Layout* to restore the default panel arrangement.
 
 Analysis, Observer and the overlay use the same road geometry for 95
-layouts. A blue-grey guide shows the pit route on 83 layouts, including
+layouts. A grey guide shows the pit route on 83 layouts, including
 16 with two separate paths. The width of the track can change and the
 two sides can sit at different distances from the reference path. Use
 the edges as a visual guide. Exact kerbs and collision boundaries
@@ -314,6 +314,10 @@ the modules you need, position and resize the windows, then lock the
 layout. Use windowed or borderless LFS. A full-screen exclusive game can
 hide the windows.
 
+Use *Select all* or *Deselect all*, then *Restore selection* to return to
+your previous layers, even after restarting Studio. Set *Background opacity*
+to 0% to see the figures and symbols without the panel background.
+
 To arrange *Flags* or *Pit limiter* before an alert, unlock the overlay,
 select the layer and choose *Position on screen*. Drag the sample, then
 choose *Finish positioning*. Tick the layer to receive live alerts.
@@ -375,7 +379,9 @@ settings are temporary. Clear both boxes before launching to leave
   A positive sector difference means A took longer. Dimmed times belong
   to the previous lap. See [sector references](src/lfs_telemetry/data/docs/MANUAL.en.md#124-comparing-sectors-live).
 - **Follow a car on the map.** Choose *Follow on map* for a close view
-  or *Full map* for the circuit. Each browser has its own cards and
+  or *Full map* for the circuit. Zoom with + and −, the wheel or a
+  two-finger pinch. Resetting the zoom keeps the same driver in view.
+  Each browser has its own cards and
   [map target](src/lfs_telemetry/data/docs/MANUAL.en.md#following-a-car-on-the-map). [Actions](src/lfs_telemetry/data/docs/MANUAL.en.md#reading-actions)
   lists recent incidents, stops, driver changes and other updates.
 - **Change the shared picture.** In *Spectator*, stop capture. While
@@ -527,7 +533,8 @@ file lacks the official LFS time.
 | `--laps N` | `0` | stop after N complete laps (0 = no lap limit). A lap runs from one finish crossing to the next: the run to the first crossing does not count. Laps are counted with InSim (--insim-host) or, without it, on the track ruler of OutSim (which needs the distance block, 0x40, in --outsim-opts). |
 | `--warmup-laps N` | `0` | do not record the run to the first finish crossing nor the first N laps after it (tyre warm-up): recording starts at the line. Needs --laps or --per-lap. |
 | `--trim-out-lap` | off | do not record the run to the first finish crossing: recording starts at the line. Needs --laps or --per-lap. OFF by default: everything is kept, so the user decides later which data to use. |
-| `--per-lap` | off | also write one CSV per lap next to the session CSV. Files are tagged with capture timestamp + car + track to avoid overwriting earlier sessions, e.g. stint_20260514-153012_FBM_BL1_lap01.csv. Laps are cut where the car crosses the finish line (the track ruler of OutSim); with --insim-host each lap also carries the time LFS gave it. |
+| `--per-lap` | off | also write one CSV per lap next to the session CSV. Files are tagged with stint timestamp + car + track to avoid overwriting earlier sessions, e.g. stint_20260514-153012_FBM_BL1_lap01.csv. Laps are cut where the car crosses the finish line (the track ruler of OutSim); with --insim-host each lap also carries the time LFS gave it. |
+| `--lap-stem NAME` | — | with --per-lap, use this prefix instead of the session filename stem. |
 | `--no-aggregate` | off | with --per-lap, do not write the session CSV. |
 | `--include-out-lap` | off | with --per-lap, also write the pieces that are not complete laps: the run from the start of the capture to the first finish crossing (_lap00.csv) and the lap cut short when the capture stops. Implies --wait-on-track; cannot be combined with --warmup-laps or --trim-out-lap. |
 | `--wait-on-track` | off | keep retrying the InSim TCP connection until LFS is up, and discard incoming samples until the car actually starts moving (>3 m/s) so the recording is aligned with race start / pit exit. Implied by --include-out-lap. |
@@ -697,10 +704,12 @@ carry the prefixes `wheel_RL_`, `wheel_RR_`, `wheel_FL_` and `wheel_FR_`.
 Columns starting with `ctx_` give race context.
 
 Lap files follow `<stem>_<date>-<time>_<CAR>_<TRACK>_lapNN.csv`.
-`_lap00` covers the drive to the first finish crossing. That file and
-the partial lap at the end require `--include-out-lap` on the command
-line. Studio requests them when recording. Choose complete flying laps
-for like-for-like pace comparisons.
+Studio uses the start time of the stint and the car and track recorded
+in each lap. Changing car or circuit while recording keeps the session
+folder and continues the lap numbers. `_lap00` covers the drive to the
+first finish crossing. That file and the partial lap at the end require
+`--include-out-lap` on the command line. Studio requests them when
+recording. Choose complete flying laps for like-for-like pace comparisons.
 
 Opening a lap computes extra channels such as acceleration in the car's
 axes, ground speed, sideslip, load transfer, friction use, forces at

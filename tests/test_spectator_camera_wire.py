@@ -206,6 +206,7 @@ def test_replay_seek_preserves_token_but_rebuilds_grid_and_timing_on_final_reply
     assert _sent(client)[-1][3] == TINY["TINY_MCI"]
     recovered = _frame(feed, client)
     assert recovered["camera_replay"] is None and not recovered["spectator_seeking"]
+    assert recovered["spectator_confirmed_seek_ms"] == ms
     for packet in (
         _state(flags=ISS_GAME | (ISS_PAUSED if paused else 0)),
         _remote(3),
@@ -364,6 +365,7 @@ def test_playback_failure_requires_new_metadata_and_never_retries(failure):
     client._dispatch(_rip(90_000, req=req, paused=False))  # late reply
     failed = _frame(feed, client)
     assert failed["camera_replay"] is None and not failed["spectator_seeking"]
+    assert "spectator_confirmed_seek_ms" not in failed
     assert "spectator_replay_ms" not in failed and client.replay_ms is None
     client.poll_spectator(time.monotonic())
     assert _sent(client)[-1][3] == TINY["TINY_RIP"]

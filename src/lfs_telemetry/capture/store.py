@@ -31,14 +31,14 @@ from ..telemetry.lap_files import (
 from ..telemetry.lap_slicer import LapRecord
 from ..telemetry.live import TelemetrySample
 from ..telemetry.replay import RowFormatter
-from ..telemetry.session_naming import session_tag, timestamp_tag
+from ..telemetry.session_naming import safe_token, timestamp_tag
 from .status import StatusReporter
 
 #: Seconds between two flushes of the open files to the operating system.
 FLUSH_INTERVAL_S = 1.0
 
 # What the capture loop asks of the writer thread.
-_ROW = 0  # (kind, sample, lap index)
+_ROW = 0  # (kind, sample, lap index, new stint start time or None)
 _SEAL = 1  # (kind, lap record)
 _SYNC = 2  # (kind, threading.Event): flush, then set the event
 _STOP = 3  # (kind,)
@@ -68,6 +68,7 @@ class CaptureFiles:
         session_file: bool = True,
         per_lap: bool = False,
         include_incomplete: bool = False,
+        lap_stem: str | None = None,
         flush_interval_s: float = FLUSH_INTERVAL_S,
     ) -> None:
         self.output = output
@@ -88,12 +89,13 @@ class CaptureFiles:
         self._last_ms: int | None = None
         self._car = ""
         self._track = ""
-        self._started = timestamp_tag()
+        self._stint_started: str | None = None
         self._laps: LapFileSet | None = None
         if per_lap:
             suffix = output.suffix or ".csv"
+            stem = safe_token(lap_stem, extra_allowed="-_") if lap_stem else output.stem
             # A capture that was killed could not tidy up after itself.
-            stale = remove_unfinished_laps(output.parent, output.stem, suffix)
+            stale = remove_unfinished_laps(output.parent, stem, suffix)
             if stale:
                 status.say(
                     f"removed {stale} unfinished lap file(s) left by an earlier capture",
@@ -102,13 +104,12 @@ class CaptureFiles:
                 )
             self._laps = LapFileSet(
                 output.parent,
-                output.stem,
+                stem,
                 suffix=suffix,
-                session_tag=self._session_tag,
                 schema_line=self._formatter.schema_line,
                 header_line=self._formatter.header_line,
                 include_incomplete=include_incomplete,
-                part_token=self._started,
+                part_token=timestamp_tag(),
             )
         self._queue: queue.SimpleQueue[tuple[Any, ...]] = queue.SimpleQueue()
         self._thread: threading.Thread | None = None
@@ -116,12 +117,15 @@ class CaptureFiles:
 
     # -- called by the capture loop ---------------------------------------
 
-    def add(self, sample: TelemetrySample, lap_index: int) -> None:
+    def add(self, sample: TelemetrySample, lap_index: int, *, new_stint: bool = False) -> None:
         """Record ``sample`` as a row of the session and of lap ``lap_index``."""
         if not sample.is_complete or self._closed:
             return
         self.rows += 1
-        self._put((_ROW, sample, lap_index))
+        # Timestamp the first recorded sample, not the wait for LFS or
+        # the later moment when the writer finishes the previous lap.
+        started = timestamp_tag() if self.rows == 1 or new_stint else None
+        self._put((_ROW, sample, lap_index, started))
 
     def seal(self, lap: LapRecord) -> None:
         """``lap`` is final: its file gets its name (or is dropped)."""
@@ -168,10 +172,6 @@ class CaptureFiles:
 
     # -- the writer thread ------------------------------------------------
 
-    def _session_tag(self) -> str:
-        """``YYYYMMDD-HHMMSS_CAR_TRACK``: when the capture began, what and where."""
-        return session_tag(self._car, self._track, timestamp=self._started)
-
     def _run(self) -> None:
         last_flush = time.monotonic()
         while True:
@@ -206,6 +206,8 @@ class CaptureFiles:
     def _handle(self, item: tuple[Any, ...]) -> None:
         kind = item[0]
         if kind == _ROW:
+            if item[3] is not None:
+                self._stint_started = item[3]
             self._write_row(item[1], item[2])
         elif kind == _SEAL:
             self._seal(item[1])
@@ -229,7 +231,7 @@ class CaptureFiles:
                 self._first_ms = sample.time_ms
             self._last_ms = sample.time_ms
         if self._laps is not None:
-            self._laps.write(lap_index, line)
+            self._laps.write(lap_index, line, stint_started=self._stint_started)
 
     def _open_session(self, first_lap_index: int) -> None:
         """Create the session file, with what is known of it so far."""
@@ -256,12 +258,12 @@ class CaptureFiles:
         context = sample.recorded_context
         track = context.track if context is not None else None
         if not self._car and car:
-            self._car = car  # the first ones name the lap files
+            self._car = car  # The aggregate file describes the start of the recording.
         if not self._track and track:
             self._track = track
         if self._laps is not None:
-            self._laps.car = car or self._laps.car
-            self._laps.track = track or self._laps.track
+            self._laps.car = car or None
+            self._laps.track = track or None
 
     def _seal(self, lap: LapRecord) -> None:
         assert self._laps is not None
