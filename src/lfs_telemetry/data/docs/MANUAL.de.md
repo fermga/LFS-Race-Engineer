@@ -912,8 +912,10 @@ für die Fahrt.
    Einstellungen in der **Vorschau mit Beispieldaten** auszuprobieren.
    Die Namensauswahl lässt das Live-Fenster unverändert.
 2. Setze das Häkchen, um eine Ebene anzuzeigen. Der Zähler umfasst auch
-   Warnungen, die auf ein Ereignis warten. **Alle abwählen** blendet die
-   Fenster aus und behält ihre Einstellungen.
+   Warnungen, die auf ein Ereignis warten. **Alle auswählen** aktiviert alle
+   17 Ebenen für die Fahrt. **Alle abwählen** blendet die Fenster aus. Mit
+   **Auswahl wiederherstellen** bekommst du deine bisherige Auswahl auch
+   nach einem Neustart von Studio zurück.
 3. Drücke oben **● AUFNEHMEN** für Live-Daten. Um ohne gespeicherte Runden
    zu fahren, aktiviere zuvor **Nur Overlay (keine CSV-Aufnahme)**
    unter **Aufnahmeeinstellungen…**.
@@ -1011,7 +1013,7 @@ auch große Anzeigen Segoe UI.
 ### 10.3. Eine Ebene anpassen
 
 Wähle die Ebene über ihren Namen. Unter **Hintergrunddeckkraft** verschiebst
-du den Regler oder gibst einen Wert zwischen 20 % und 100 % ein. Ziffern
+du den Regler oder gibst einen Wert zwischen 0 % und 100 % ein. Ziffern
 bleiben deckend und erhalten vor einem schwach sichtbaren Hintergrund
 eine dunkle Kontur. **Originalgröße** stellt auch bei ausgeblendeter Ebene
 die ursprüngliche Größe wieder her.
@@ -1889,9 +1891,13 @@ steuern Zeitleiste und Pausentaste die in LFS laufende Wiederholung.
 Das gilt auch für den Tab **LFS-Kamera** bei Bedienung im LAN. Für
 Wiederholungen gibt es keinen getrennten Drei-Minuten-Puffer.
 
-Klicke unter **Übertragung** neben einer verfügbaren Aktion auf ↶, um
-fünf Sekunden davor oder am frühestmöglichen Zeitpunkt zu starten.
-Bei einer MPR springt die Wiederholung in LFS an diese Stelle.
+Klicke in der **Übertragung** unter **Aktionen** auf die Zeitangabe (↶).
+Die Wiedergabe beginnt etwa fünf Sekunden vor dem Ereignis oder am
+frühestmöglichen Zeitpunkt. Bei einer MPR springt LFS an diese Stelle und
+richtet die Kamera auf den beteiligten Fahrer, sofern LFS ihn auf der
+Strecke identifizieren kann. Die Kartenverfolgung und die Fahrerauswahl A–D
+bleiben unverändert. Beim Zurückspulen einer Liveübertragung siehst du nur
+die zu diesem Zeitpunkt aufgezeichnete Kameraperspektive.
 
 ### 12.2. Die Sitzung verfolgen
 
@@ -1970,7 +1976,7 @@ für Strecke und **Aktionen** und kehre für das Klassement zur **Übersicht** z
   Ab einer vollen Runde Rückstand auf die Spitze erscheint ein hohler
   Pfeil, bei fehlender Ausrichtung ein hohles Quadrat. Farbe, Boxen-**P**
   und ein etwaiger weißer Ring bleiben erhalten.
-- Eine blaugraue Linie zeigt auf 83 Streckenvarianten die Boxengasse,
+- Eine graue Linie zeigt auf 83 Streckenvarianten die Boxengasse,
   bei 16 davon zwei getrennte Wege. Ihre Endpunkte kennzeichnen keine
   Geschwindigkeitsbegrenzung. Von der Ein- bis zur Ausfahrt steht ein
   **P** neben dem Auto, auch bei einer Durchfahrtsstrafe. Beim Sprung
@@ -2094,10 +2100,15 @@ mitgeliefertes Bild. KY8 und KY8R sind teilweise abgedeckt. Du kannst den
 Fahrzeugen auch ohne Bild folgen. Der Beobachter liefert nur das mit Studio
 gelieferte Bild der aktuellen Umgebung. Eigene Bilder bleiben auf deinem PC.
 
-Wähle im Kartenkopf unter **Auf Karte folgen** einen Fahrer nach Position
-und Namen. Die Karte zentriert das Auto mit festem Zoom und Norden oben.
-Zwischenzeitmarken bleiben sichtbar. Das Fadenkreuz steht auch neben dem
-Fahrernamen im Klassement. Diese Auswahl lässt die **LFS-Kamera** unverändert.
+Wähle im Kartenkopf unter **Auf Karte folgen** einen Fahrer nach Position und
+Namen. Die Karte zentriert das Auto mit Norden oben. Zwischenzeitmarken
+bleiben sichtbar. Das Fadenkreuz steht auch neben dem Fahrernamen im
+Klassement. Diese Auswahl lässt die **LFS-Kamera** unverändert.
+
+Zoome mit + und − oder dem Mausrad. Ziehe die Karte zum Verschieben. Auf dem
+Touchscreen kannst du mit zwei Fingern zoomen und die Karte verschieben. Mit
+**Zoom zurücksetzen** oder einem Doppelklick neben den Pfeilen kehrst du zum
+ursprünglichen Ausschnitt zurück. Die Karte folgt weiterhin demselben Fahrer.
 
 Über **Gesamte Karte** in der Liste oder die gleichnamige Taste kehrst du
 mit einem Klick zurück. Bei fehlender Fahrzeugposition erscheint ebenfalls
@@ -2308,10 +2319,10 @@ mehreren Runden unter **Aufgezeichnete Runde** eine zum Hervorheben,
 ohne die Referenz zu ändern. Die Karte folgt auch der in der Analyse
 gewählten Runde.
 
-Zoome mit dem Mausrad und ziehe die Karte zum Verschieben. Ein Punkt
-folgt dem Diagrammcursor. Wähle bei aktiver Distanzachse in **Übersicht**
-eine Kurve, um den Kartenabschnitt zu vergrößern. Doppelklicke oder
-drücke **Einpassen** für die gesamte Strecke.
+Zoome mit + und − oder dem Mausrad und ziehe die Karte zum Verschieben. Ein
+Punkt folgt dem Diagrammcursor. Wähle bei aktiver Distanzachse in
+**Übersicht** eine Kurve, um den Kartenabschnitt zu vergrößern. Doppelklicke
+oder drücke **Einpassen** für die gesamte Strecke.
 
 #### 13.1.1. Runden einfärben
 

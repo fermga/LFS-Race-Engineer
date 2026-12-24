@@ -208,6 +208,8 @@ class SpectatorFeed:
             self._replay = client.replay_controls(now) if client else None
             snap["camera_replay"] = asdict(self._replay) if self._replay else None
             snap["spectator_seeking"] = client.replay_seeking if client else False
+            if client and client.confirmed_seek_ms is not None:
+                snap["spectator_confirmed_seek_ms"] = client.confirmed_seek_ms
             if client and client.context.connected:
                 snap["spectator_replay"] = client.replay_ms is not None
                 snap["spectator_paused"] = bool((client.context.state_flags or 0) & ISS_PAUSED)

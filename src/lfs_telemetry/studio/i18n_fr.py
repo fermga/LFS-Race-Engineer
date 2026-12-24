@@ -159,14 +159,15 @@ FR: dict[str, str] = {
     (
         "Solid lines are the selected laps. In lap colours, the highlighted lap sits on top. "
         "The white dashed line is a geometric estimate for the circuit. It does not account "
-        "for the car or the driver. Time colours show the local change per 100 m. Use the "
-        "wheel to zoom and double-click to fit the track."
+        "for the car or the driver. Time colours show the local change per 100 m. Zoom with "
+        "the wheel or the + and − buttons. Drag to pan. Double-click to fit the track."
     ): (
         "Les traits pleins représentent les tours sélectionnés. En mode Tour, le tour en "
         "surbrillance passe au premier plan. La ligne blanche en tirets représente une "
         "trajectoire théorique calculée d’après la géométrie du circuit, indépendamment de la "
         "voiture et du pilote. En mode Temps gagné / perdu, la couleur indique le gain ou la "
-        "perte sur 100 m. Zoomez avec la molette et double-cliquez pour afficher tout le circuit."
+        "perte sur 100 m. Utilisez la molette ou les boutons + et − pour zoomer. Faites "
+        "glisser la carte pour la déplacer. Double-cliquez pour afficher tout le circuit."
     ),
     "Select {n} visible": "Sélectionner les {n} visibles",
     "Clear selection": "Effacer la sélection",
@@ -599,6 +600,8 @@ FR: dict[str, str] = {
     "Time": "Temps",
     "No laps selected": "Aucun tour sélectionné",
     "Link X": "Lier X",
+    "Zoom in": "Zoom avant",
+    "Zoom out": "Zoom arrière",
     "Reset zoom": "Réinitialiser le zoom",
     "Export PNG…": "Exporter en PNG…",
     "Export graph as PNG": "Exporter la courbe en PNG",
@@ -2410,6 +2413,9 @@ FR: dict[str, str] = {
         "Vue à 360°. Un voyant jaune en deux parties indique une voiture proche. Une barre "
         "rouge pleine indique qu’elle est à votre hauteur."
     ),
+    "Select all": "Tout sélectionner",
+    "Restore selection": "Rétablir la sélection",
+    "Restore the layers you had selected before selecting or deselecting all.": "Rétablit les calques cochés avant de tout sélectionner ou désélectionner.",
     "Deselect all": "Tout désélectionner",
     "Hide every overlay module.": "Masquer tous les calques de l’overlay.",
     (

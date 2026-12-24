@@ -1853,6 +1853,9 @@ class InSimClient:
         self._replay_at = 0.0
         self._replay_token = 0
         self._playback: _PlaybackRequest | None = None
+        # A failed search can also reset the grid. Only the matching final
+        # IS_RIP confirms that a requested camera cut may follow this seek.
+        self.confirmed_seek_ms: int | None = None
         self._playback_ids = itertools.cycle(range(_VERIFY_MENU + 1, 256))
         self._skin_token = 0
         self._skin_status = ""
@@ -1911,6 +1914,7 @@ class InSimClient:
         self._replay = InSimReplayInfo(None)
         self._replay_token = 0
         self._playback = None
+        self.confirmed_seek_ms = None
         self._skin_status = ""
         self._skin_reload = None
         self._skin_rip = None
@@ -1972,6 +1976,7 @@ class InSimClient:
         cancelled: Callable[[], bool],
     ) -> bool:
         """Verify the current game and replay before one local playback command."""
+        self.confirmed_seek_ms = None
         now, writer = time.monotonic(), self._writer
         controls = self.replay_controls(now)
         if (
@@ -2136,6 +2141,8 @@ class InSimClient:
             self._refresh_spectator(positions=True)
             return
         self._replay_status(result, seek=request.position_ms is not None)
+        if request.position_ms is not None and not request.cancelled():
+            self.confirmed_seek_ms = request.position_ms
         if request.position_ms is None and self._writer:
             self._writer.write(build_tiny_packet(TINY_SST, req_i=_REQ_I))
 
@@ -2264,6 +2271,7 @@ class InSimClient:
 
     def _refresh_spectator(self, *, positions: bool, race_start: bool = False) -> None:
         """Discard the old positions and owners before requesting another grid."""
+        self.confirmed_seek_ms = None
         writer, ctx = self._writer, self.context
         if writer is None or not ctx.connected:
             return

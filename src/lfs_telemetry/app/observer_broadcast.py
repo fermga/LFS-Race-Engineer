@@ -1078,7 +1078,7 @@ function setupBroadcast() {
     return {min:v.earliest,max:v.latest,now:v.delayed ? v.position : v.latest,paused:v.paused,
       ready:v.buffering && v.latest > v.earliest};
   }
-  function change(time, pause) {
+  function change(time, pause, event = null) {
     const t = timing();
     if (!t.ready) return;
     stopMapMotion();
@@ -1086,7 +1086,10 @@ function setupBroadcast() {
       const token = remoteTime().token;
       const position_ms = time == null ? null : Math.round(Math.max(0,Math.min(time,t.max))*1000);
       busyUntil = performance.now() + 550;
-      void post(JSON.stringify({token,position_ms,paused:pause}), () => canEdit() && token === remoteTime().token);
+      const cancel = event && rememberReplaySelection(last);
+      const command = event ? {token,...event} : {token,position_ms,paused:pause};
+      const sent = post(JSON.stringify(command), () => canEdit() && token === remoteTime().token);
+      if (cancel) void Promise.resolve(sent).then(ok => { if (!ok) cancel(); });
     } else {
       const pos = time ?? t.now;
       if (!pause && pos >= t.max && !t.paused) video.goLive();
@@ -1249,14 +1252,23 @@ function setupBroadcast() {
     const eventTime = replay() ? entry.at_ms / 1000 : v.clock - (s.clock_ms-entry.at_ms)/1000;
     const t = timing(v);
     if (!t.ready || eventTime < t.min || eventTime > t.max + 1) return "";
-    const start = Math.max(t.min,eventTime-5);
+    // A buffered live stream has only one recorded angle. An MPR can
+    // reconstruct the scene and identify the car after a fresh roster.
+    const target = replay() && Number.isSafeInteger(entry.at_ms) &&
+      Number.isInteger(entry.plid) && entry.plid > 0 && entry.plid < 255
+      ? 'data-event-ms="' + entry.at_ms + '" data-event-plid="' + entry.plid + '"'
+      : 'data-time="' + Math.max(t.min,eventTime-5).toFixed(3) + '"';
     const name = say("bc_jump",{driver:entry.name});
-    return '<button class="bc-cue" type="button" data-time="' + start.toFixed(3) +
-      '" title="' + esc(name) + '" aria-label="' + esc(name) + '">↶ ' + broadcastTime(eventTime) + '</button>';
+    return '<button class="bc-cue" type="button" ' + target +
+      ' title="' + esc(name) + '" aria-label="' + esc(name) + '">↶ ' + broadcastTime(eventTime) + '</button>';
   }
   history.addEventListener("click", e => {
     const button = e.target.closest("button.bc-cue");
-    if (button && active()) change(Number(button.dataset.time),false);
+    if (!button || !active()) return;
+    const {eventMs,eventPlid,time} = button.dataset;
+    if (eventMs != null) {
+      if (replay()) change(null,false,{event_ms:Number(eventMs),event_plid:Number(eventPlid)});
+    } else if (time != null) change(Number(time),false);
   });
   startVideo.addEventListener("click", async () => {
     if ((!active() && !canStartHere()) || video.state().active) return;

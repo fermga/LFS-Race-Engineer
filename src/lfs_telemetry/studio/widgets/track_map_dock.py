@@ -53,7 +53,7 @@ thread and kept for the last :attr:`TrackMapDock.PICTURE_CACHE_SIZE`
 environments. :attr:`TrackMapDock.stats` counts every rebuild, for the
 tests and the benchmark.
 
-Renders with ``pyqtgraph`` so panning/zoom comes for free.
+The wheel and buttons share the same zoom range. Pyqtgraph handles panning.
 """
 
 from __future__ import annotations
@@ -69,7 +69,7 @@ from pathlib import Path
 
 import numpy as np
 import pyqtgraph as pg
-from PySide6.QtCore import QLineF, QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import QLineF, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QAction,
     QColor,
@@ -79,7 +79,9 @@ from PySide6.QtGui import (
     QPainterPath,
     QPen,
     QPixmap,
+    QResizeEvent,
     QStandardItemModel,
+    QWheelEvent,
 )
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -221,6 +223,10 @@ _CASING_WIDTH = 6.5
 
 #: Minimum margin as a share of the longer side, before accounting for labels.
 _FIT_MARGIN = 0.065
+#: One wheel notch or button press. At full zoom even a large track
+#: shows a stretch of road rather than a single telemetry sample.
+_ZOOM_STEP = 1.25
+_MAX_ZOOM = 64.0
 #: Half the length of the finish and sector lines where the edges of the
 #: road are not known, and how far they reach beyond the edges where they are.
 _BAR_HALF_M = 9.0
@@ -295,6 +301,19 @@ def _swatch(colour: str) -> QIcon:
     return QIcon(pixmap)
 
 
+class _MapPlot(pg.PlotWidget):
+    """Keep the point under the pointer fixed, including on a touchpad."""
+
+    zoom_requested = Signal(float, QPointF)
+
+    def wheelEvent(self, event: QWheelEvent) -> None:
+        delta = event.angleDelta().y() or event.pixelDelta().y()
+        if delta:
+            scene = self.mapToScene(event.position().toPoint())
+            self.zoom_requested.emit(delta / 120.0, self.getViewBox().mapSceneToView(scene))
+        event.accept()
+
+
 class TrackMapDock(QWidget):
     """The track from above: the laps, one of them painted by a datum, and a cursor dot."""
 
@@ -317,7 +336,8 @@ class TrackMapDock(QWidget):
         self._loaded_laps: dict[Path, LapTelemetry] = {}
         self._anchor_trace: LapTrace | None = None  # for cursor dot
 
-        self._plot = pg.PlotWidget(self)
+        self._plot = _MapPlot(self)
+        self._plot.zoom_requested.connect(self._zoom_map)
         self._plot.setBackground(MAP_BACKGROUND_COLOR)
         self._plot.setMenuEnabled(False)
         self._plot.hideButtons()
@@ -331,6 +351,7 @@ class TrackMapDock(QWidget):
         self.stats: Counter[str] = Counter()
         self._jobs = BackgroundJobs(self)
         view_box = self._plot.getViewBox()
+        view_box.setMouseMode(pg.ViewBox.PanMode)
         # The view fits one thing, the frame around the track, which has
         # its margin built in; nothing else is part of its range.
         view_box.setDefaultPadding(0.0)
@@ -467,6 +488,7 @@ class TrackMapDock(QWidget):
         self._lap_label = QLabel(tr("Recorded lap"), self)
         self._lap_label.setStyleSheet(f"color: {SECONDARY_TEXT_COLOR};")
         self._lap_combo = QComboBox(self)
+        self._lap_combo.setAccessibleName(self._lap_label.text())
         self._lap_combo.setToolTip(
             tr("The lap that is painted. The other selected laps are the thin lines under it.")
         )
@@ -520,14 +542,45 @@ class TrackMapDock(QWidget):
         layers_menu.addAction(self._calibrate_action)
         self._layers_button.setMenu(layers_menu)
 
-        tool_row = QHBoxLayout()
+        from ._type import FONT_FAMILY, display_family
+
+        def _tb(symbol: QIcon | str, tip: str) -> QToolButton:
+            btn = QToolButton(self)
+            if isinstance(symbol, QIcon):
+                btn.setIcon(symbol)
+            else:
+                btn.setText(symbol)
+            btn.setFixedSize(26, 26)
+            btn.setStyleSheet(
+                f"QToolButton {{ padding:0; font:600 11pt '{FONT_FAMILY}'; }}"
+                f"QToolButton:disabled {{ color:{MUTED_COLOR}; }}"
+            )
+            btn.setToolTip(tip)
+            btn.setAccessibleName(tip)
+            return btn
+
+        tool_row = self._tool_row = QHBoxLayout()
         tool_row.setContentsMargins(2, 0, 2, 0)
+        tool_row.setSpacing(3)
         tool_row.addWidget(self._colour_combo, 1)
         tool_row.addWidget(self._layers_button)
+        self._zoom_out_button = _tb("−", tr("Zoom out"))
+        self._zoom_in_button = _tb("+", tr("Zoom in"))
+        self._zoom_out_button.clicked.connect(lambda: self._zoom_map(-1))
+        self._zoom_in_button.clicked.connect(lambda: self._zoom_map(1))
         self._fit_button = QPushButton(tr("Fit"), self)
         self._fit_button.setAccessibleName(tr("Show the entire track"))
+        self._fit_button.setToolTip(self._fit_button.accessibleName())
         self._fit_button.clicked.connect(self.fit_track)
-        tool_row.addWidget(self._fit_button)
+        view_box.sigRangeChanged.connect(self._sync_zoom_controls)
+        self._zoom_tools = QWidget(self)
+        zoom_row = QHBoxLayout(self._zoom_tools)
+        zoom_row.setContentsMargins(0, 0, 0, 0)
+        zoom_row.setSpacing(3)
+        zoom_row.addWidget(self._zoom_out_button)
+        zoom_row.addWidget(self._zoom_in_button)
+        zoom_row.addWidget(self._fit_button)
+        tool_row.addWidget(self._zoom_tools)
         tool_row.addWidget(
             InfoButton(
                 tr("Track map"),
@@ -535,11 +588,11 @@ class TrackMapDock(QWidget):
                     "Solid lines are the selected laps. In lap colours, the highlighted lap sits on top. "
                     "The white dashed line is a geometric estimate for the circuit. It does not account "
                     "for the car or the driver. Time colours show the local change per 100 m. "
-                    "Use the wheel to zoom and double-click to fit the track."
+                    "Zoom with the wheel or the + and − buttons. Drag to pan. Double-click to fit the track."
                 ),
             )
         )
-        lap_row = QHBoxLayout()
+        lap_row = self._lap_row = QHBoxLayout()
         lap_row.setContentsMargins(2, 0, 2, 0)
         lap_row.addWidget(self._lap_label)
         lap_row.addWidget(self._lap_combo, 1)
@@ -584,7 +637,6 @@ class TrackMapDock(QWidget):
         from PySide6.QtGui import QPainter
 
         from ..theme import BG_COLOR, GRID_COLOR, TRACE_COLORS
-        from ._type import FONT_FAMILY, display_family
 
         accent = TRACE_COLORS[0]
 
@@ -602,21 +654,6 @@ class TrackMapDock(QWidget):
                         painter.fillRect(image.rect(), QColor(tint))
                     icon.addPixmap(image, mode)
             return icon
-
-        def _tb(symbol: QIcon | str, tip: str) -> QToolButton:
-            btn = QToolButton(self)
-            if isinstance(symbol, QIcon):
-                btn.setIcon(symbol)
-            else:
-                btn.setText(symbol)
-            btn.setFixedSize(26, 26)
-            btn.setStyleSheet(
-                f"QToolButton {{ padding:0; font:600 11pt '{FONT_FAMILY}'; }}"
-                f"QToolButton:disabled {{ color:{MUTED_COLOR}; }}"
-            )
-            btn.setToolTip(tip)
-            btn.setAccessibleName(tip)
-            return btn
 
         self._play_icon = replay_icon(QStyle.StandardPixmap.SP_MediaPlay, BG_COLOR)
         self._pause_icon = replay_icon(QStyle.StandardPixmap.SP_MediaPause, BG_COLOR)
@@ -1017,7 +1054,74 @@ class TrackMapDock(QWidget):
     def fit_track(self) -> None:
         # The view then follows the frame until the user zooms or pans.
         self._plot.getViewBox().enableAutoRange()
+        self._plot.getViewBox().updateAutoRange()
         self.stats["view_fits"] += 1
+
+    def _zoom_level(self) -> float:
+        """Measure against the fitted frame, allowing for the dock's aspect ratio."""
+        view = self._plot.getViewBox().viewRect()
+        frame = self._frame.rect()
+        if view.isEmpty() or frame.isEmpty():
+            return 1.0
+        return max(frame.width() / view.width(), frame.height() / view.height())
+
+    def _zoom_map(self, steps: float, anchor: QPointF | None = None) -> None:
+        """Zoom around the mouse or, for the buttons, the middle of the visible map."""
+        if not self._lines:
+            return
+        box = self._plot.getViewBox()
+        level = self._zoom_level()
+        target = level * _ZOOM_STEP ** max(-20.0, min(20.0, steps))
+        if target <= 1.0 + 1e-6:
+            self.fit_track()
+            return
+        if steps > 0 and level >= _MAX_ZOOM:
+            return
+        factor = level / min(_MAX_ZOOM, target)
+        view = box.viewRect()
+        if anchor is None:
+            anchor = view.center()
+        box.setRange(
+            rect=QRectF(
+                anchor + (view.topLeft() - anchor) * factor,
+                anchor + (view.bottomRight() - anchor) * factor,
+            ),
+            padding=0,
+        )
+
+    def _sync_zoom_controls(self) -> None:
+        box = self._plot.getViewBox()
+        loaded = bool(self._lines)
+        zoomed = loaded and not any(box.autoRangeEnabled())
+        self._fit_button.setEnabled(loaded)
+        self._zoom_in_button.setEnabled(loaded and self._zoom_level() < _MAX_ZOOM - 1e-6)
+        self._zoom_out_button.setEnabled(zoomed)
+        if box.mouseEnabled()[0] != zoomed:
+            box.setMouseEnabled(x=zoomed, y=zoomed)
+            box.setCursor(Qt.CursorShape.OpenHandCursor if zoomed else Qt.CursorShape.ArrowCursor)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        self._arrange_map_tools()
+
+    def _arrange_map_tools(self) -> None:
+        """In a narrow dock share the lap row instead of clipping the colour choice."""
+        combo = self._colour_combo
+        # The top row's minimum width includes the combo at its minimum, plus
+        # the zoom controls only when they are currently on that row.
+        tools = self._zoom_tools
+        below = self._lap_row.indexOf(tools) >= 0
+        row_width = self._tool_row.minimumSize().width() - combo.minimumWidth()
+        if below:
+            row_width += tools.sizeHint().width() + self._tool_row.spacing()
+        required = row_width + combo.fontMetrics().horizontalAdvance(combo.currentText()) + 36
+        compact = self.width() - 8 < required
+        if compact != below:
+            if compact:
+                self._lap_row.addWidget(tools, 0, Qt.AlignmentFlag.AlignRight)
+            else:
+                self._tool_row.insertWidget(2, tools)
+        self._lap_label.setVisible(not compact and not self._lap_combo.isHidden())
 
     def _on_map_clicked(self, event) -> None:
         """A double click fits the track again."""
@@ -1251,8 +1355,8 @@ class TrackMapDock(QWidget):
         self._colour_combo.setCurrentIndex(PAINT_KINDS.index(self._mode))
 
         choosing = len(shown) > 1
-        self._lap_label.setVisible(choosing)
         self._lap_combo.setVisible(choosing)
+        self._arrange_map_tools()
         entries = [
             (
                 path,
@@ -1468,7 +1572,7 @@ class TrackMapDock(QWidget):
 
     def _sync_line_key(self) -> None:
         """Keep measured paths distinct from the optional circuit estimate."""
-        self._fit_button.setEnabled(bool(self._lines))
+        self._sync_zoom_controls()
         guide = self._rline_curve.isVisible()
         parts = []
         if self._mode == PAINT_LAP and len(self._lines) > 1:

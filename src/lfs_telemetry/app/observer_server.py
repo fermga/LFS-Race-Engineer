@@ -244,6 +244,27 @@ def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
+def _event_command(cmd: dict[str, Any], events: list[dict[str, Any]]) -> dict[str, Any] | None:
+    if set(cmd) != {"token", "event_ms", "event_plid"} or type(cmd["token"]) is not int:
+        return None
+    # A log button references a real event, never an arbitrary combination
+    # of seek time and camera command. The log may have grown since the
+    # click, so a displayed row number is not a stable identifier.
+    ms, plid = cmd["event_ms"], cmd["event_plid"]
+    if type(ms) is not int or ms < 0 or type(plid) is not int or not 0 < plid < 255:
+        return None
+    matches = [e for e in events if e.get("at_ms") == ms and e.get("plid") == plid]
+    if not matches or len({e["name"] for e in matches}) != 1:
+        return None
+    event = next((e for e in matches if e["kind"] == "handover"), matches[0])
+    return {
+        "token": cmd["token"],
+        "position_ms": max(0, ms - 5000),
+        "paused": False,
+        "event": event,
+    }
+
+
 def _command(cmd: dict[str, Any]) -> dict[str, Any] | None:
     """Only camera choices, fixed LFS panels, Auto and replay transport are allowed."""
     if type(cmd.get("token")) is not int:
@@ -284,6 +305,7 @@ def _can_play(replay: dict[str, Any] | None, cmd: dict[str, Any]) -> bool:
         and type(length) is int
         and length > 0
         and (position is None or position <= length)
+        and ("event" not in cmd or cmd["event"]["at_ms"] <= length)
     )
 
 
@@ -852,7 +874,7 @@ class ObserverServer:
                 data = self._read_json(_COMMAND_LIMIT)
                 if data is None:
                     return
-                cmd = _command(data)
+                cmd = _event_command(data, owner._events) if "event_ms" in data else _command(data)
                 if cmd is None:
                     self._reply(HTTPStatus.BAD_REQUEST)
                     return

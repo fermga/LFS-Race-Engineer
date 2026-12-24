@@ -16,6 +16,7 @@ from __future__ import annotations
 import logging
 import sys
 import time
+from dataclasses import dataclass
 from html import escape
 from importlib.util import find_spec
 from typing import Any
@@ -81,6 +82,16 @@ LOG = logging.getLogger(__name__)
 
 KEY_SERVE = "observer/serve"
 KEY_LAN = "observer/lan"
+
+
+@dataclass(slots=True)
+class _ReplayFocus:
+    """A single event cut, held only while LFS rebuilds the MPR grid."""
+
+    token: int
+    position_ms: int
+    event: dict[str, Any]
+    expires: float = 0.0
 
 
 def _radar_driver(snap: dict[str, Any], plid: int) -> dict[str, Any] | None:
@@ -301,6 +312,9 @@ def page_strings() -> dict[str, str]:
         "map_photo": tr("Show the Studio circuit image"),
         "map_photo_hide": tr("Hide the Studio circuit image"),
         "map_photo_retry": tr("Circuit image unavailable. Click to retry."),
+        "map_zoom_in": tr("Zoom in"),
+        "map_zoom_out": tr("Zoom out"),
+        "map_zoom_reset": tr("Reset zoom"),
         "map_follow": tr("Follow on map"),
         "map_following": tr("Followed on map"),
         "cam_title": tr("LFS camera"),
@@ -485,6 +499,8 @@ class ObserverTab(QWidget):
         self._operator_hud = False
         self._replay_epoch: int | None = None
         self._seeking = False
+        self._replay_focus: _ReplayFocus | None = None
+        self._replay_from_epoch: int | None = None
         self._panel: CameraPanel | None = None
         self._hidden_panel: CameraPanel | None = None
         self._target: tuple[str, int] | None = None
@@ -1048,6 +1064,7 @@ class ObserverTab(QWidget):
         if self._runner.running or self._owner or not self._spectator.isChecked():
             return
         if self._direct and self._camera.command(self._direct, cmd, time.monotonic()):
+            self._replay_focus = None
             if "hud" in cmd:
                 self._operator_hud = False
             else:
@@ -1071,6 +1088,7 @@ class ObserverTab(QWidget):
 
     def _permission(self, granted: bool) -> None:
         """Only this local checkbox can grant a non-persistent operator link."""
+        self._replay_focus = None
         self._control_open.setVisible(granted)
         self._control_copy.setVisible(granted and not self._remote.active)
         self._hide_floating.setEnabled(granted and self._panel is not None)
@@ -1264,6 +1282,7 @@ class ObserverTab(QWidget):
 
     def _request_skins(self, token: int) -> None:
         if self._direct and self._panel:
+            self._replay_focus = None
             if operator := self._remote.camera_operator:
                 operator.discard_camera_command()
             if self._control_key:
@@ -1286,6 +1305,8 @@ class ObserverTab(QWidget):
         self._control.setChecked(False)
         self._replay_epoch = None
         self._seeking = False
+        self._replay_focus = None
+        self._replay_from_epoch = None
         self._camera.stop(self._direct)
         self._host_camera.update_state({})
         if self._panel:
@@ -1654,6 +1675,8 @@ class ObserverTab(QWidget):
 
     def _clear_spectator_state(self) -> None:
         """Invalidate camera, track and timing history on a seek or source change."""
+        self._replay_focus = None
+        self._replay_from_epoch = None
         self._operator_cut = False
         self._server.set_camera_state({})
         self._host_camera.update_state({})
@@ -1669,6 +1692,47 @@ class ObserverTab(QWidget):
         self._server.set_state(empty)
         if self._panel:
             self._panel.update_state({})
+
+    def _focus_replay_event(
+        self,
+        feed: SpectatorFeed,
+        state: dict[str, Any],
+        replay: dict[str, Any] | None,
+        now: float,
+    ) -> None:
+        """Use the new camera grant and the driver recorded at the event."""
+        focus = self._replay_focus
+        if focus is None:
+            return
+        if now >= focus.expires or (replay and replay["token"] != focus.token):
+            self._replay_focus = None
+            return
+        # A successful IS_RIP precedes the fresh player list and positions.
+        if not replay or replay["busy"] or not state["live"]:
+            return
+        event = focus.event
+        if (
+            replay["paused"]
+            or not focus.position_ms - 1000 <= replay["position_ms"] <= event["at_ms"] + 1000
+        ):
+            self._replay_focus = None
+            return
+        cars = [r for r in state["rows"] if r["plid"] == event["plid"]]
+        if not cars:
+            return
+        # Just before a change of driver the outgoing driver still owns the car.
+        names = {event["name"]}
+        if event["kind"] == "handover" and event.get("previous"):
+            names.add(event["previous"])
+        if len(cars) != 1 or cars[0]["name"] not in names:
+            self._replay_focus = None
+            return
+        director = self._camera.status()
+        if not director["allowed"] or not visible_driver(cars[0]):
+            return
+        self._replay_focus = None
+        cut = {"token": director["token"], "plid": event["plid"], "view": 255}
+        self._operator_cut = self._camera.command(feed, cut, now)
 
     def _publish_control(
         self,
@@ -1687,6 +1751,10 @@ class ObserverTab(QWidget):
             cmd = self._server.take_camera_command(self._camera.status(), replay=replay)
         else:
             return
+        if cmd or operator:
+            self._replay_focus = None
+        else:
+            self._focus_replay_event(feed, state, replay, now)
         if cmd and "position_ms" in cmd and not operator:
             if replay is not None:
                 # A cut still in flight would otherwise compete with the replay command.
@@ -1697,6 +1765,12 @@ class ObserverTab(QWidget):
                     if cmd["position_ms"] is not None:
                         self._seeking = True
                         self._clear_spectator_state()
+                        if "event" in cmd:
+                            # Don't apply the startup TV shot or Auto ahead of a manual cut.
+                            self._camera = CameraDirector(initial_tv=False)
+                            self._replay_focus = _ReplayFocus(
+                                cmd["token"], cmd["position_ms"], cmd["event"]
+                            )
         elif cmd and self._camera.command(feed, cmd, now):
             if "hud" in cmd:
                 self._operator_hud = True
@@ -1792,12 +1866,32 @@ class ObserverTab(QWidget):
                     replay = snap["camera_replay"]
                 if self._seeking and playing and snap.get("spectator_seeking"):
                     return
+                if self._seeking and self._replay_focus:
+                    focus = self._replay_focus
+                    if (
+                        playing
+                        and epoch != self._replay_epoch
+                        and snap.get("spectator_confirmed_seek_ms") == focus.position_ms
+                    ):
+                        self._replay_from_epoch = self._replay_epoch
+                        focus.expires = time.monotonic() + 3.0
+                    else:
+                        self._replay_focus = None
                 if not self._seeking and epoch != self._replay_epoch:
                     self._camera.stop(self._direct)
                     self._clear_spectator_state()
                 self._replay_epoch = epoch
                 self._seeking = False
             now = time.monotonic()
+            # MCI can arrive before the circuit and player list after an MPR seek.
+            # Keep the cleared frame until the game identifies the drivers. Publishing
+            # temporary "PLID n" rows would discard both the cut and browser selections.
+            if (
+                self._replay_focus
+                and now < self._replay_focus.expires
+                and (not snap.get("track") or not host_control)
+            ):
+                return
             if not self._engineer.isChecked() or not self._owner:
                 self._radar = None
                 # ViewPLID follows the LFS camera, even for a spectator.
@@ -1820,6 +1914,8 @@ class ObserverTab(QWidget):
                 state["session"]["replay"] = bool(snap.get("spectator_replay"))
                 state["session"]["paused"] = bool(snap.get("spectator_paused"))
                 if state["session"]["replay"]:
+                    if self._replay_from_epoch is not None:
+                        state["session"]["replay_from_epoch"] = self._replay_from_epoch
                     state["session"]["replay_ms"] = snap.get("spectator_replay_ms")
                     state["session"]["replay_length_ms"] = snap.get("spectator_replay_length_ms")
             state["battles"] = self._battles.update(state, now)

@@ -28,12 +28,14 @@ import contextlib
 import os
 import re
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from .csv_meta import KIND_LAP, format_meta_line
 from .lap_slicer import LapRecord, lap_file_path, lap_gets_file
+from .session_naming import session_tag as make_session_tag
 
 #: Suffix of a lap file that is still being written.
 PART_SUFFIX = ".part"
@@ -153,24 +155,23 @@ class StreamedCsv:
             self._fp.close()
 
 
+@dataclass(slots=True)
 class _OpenLap:
     """A lap file in the making, and what its rows said about car and track."""
 
-    __slots__ = ("car", "file", "track")
-
-    def __init__(self, file: StreamedCsv, car: str | None, track: str | None) -> None:
-        self.file = file
-        self.car = car
-        self.track = track
+    file: StreamedCsv
+    car: str | None
+    track: str | None
+    stint_started: str | None
 
 
 class LapFileSet:
     """Writes one file per lap, a row at a time.
 
     ``session_tag`` goes into the file names
-    (``<stem>[_<tag>]_lapNN<suffix>``); it may be a function, called when
-    the first file gets its name, for a tag that is not known when the
-    capture starts (the car and the track). ``schema_line`` and
+    (``<stem>[_<tag>]_lapNN<suffix>``). A live writer supplies a stint
+    start time instead, so the name uses the same car and track as the
+    lap's metadata, even if a different car is on track at sealing. ``schema_line`` and
     ``header_line`` are what every file starts with, around its ``# meta``
     line. ``include_incomplete`` says whether the pieces that are not
     complete laps get a file
@@ -219,14 +220,14 @@ class LapFileSet:
         name = f"{self.stem}{token}_lap{lap_index:02d}{self.suffix}{PART_SUFFIX}"
         return self.out_dir / name
 
-    def write(self, lap_index: int, line: str) -> None:
+    def write(self, lap_index: int, line: str, *, stint_started: str | None = None) -> None:
         """Append ``line`` (a CSV row with its line ending) to lap ``lap_index``."""
         lap = self._open.get(lap_index)
         if lap is None:
             self.out_dir.mkdir(parents=True, exist_ok=True)
             meta = {"kind": KIND_LAP, "lap_index": lap_index, "car": self.car, "track": self.track}
             file = StreamedCsv(self._part_path(lap_index), self.schema_line, self.header_line, meta)
-            lap = self._open[lap_index] = _OpenLap(file, self.car, self.track)
+            lap = self._open[lap_index] = _OpenLap(file, self.car, self.track, stint_started)
         else:
             if lap.car is None:
                 lap.car = self.car
@@ -266,7 +267,12 @@ class LapFileSet:
                 "created_utc": utc_now_text(),
             }
         )
-        path = lap_file_path(self.out_dir, self.stem, self.session_tag, lap.index, self.suffix)
+        tag = (
+            make_session_tag(current.car, current.track, timestamp=current.stint_started)
+            if current.stint_started
+            else self.session_tag
+        )
+        path = lap_file_path(self.out_dir, self.stem, tag, lap.index, self.suffix)
         os.replace(current.file.path, path)
         self.written.append((path, lap, current.file.rows))
         return path

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import socket
 import subprocess
 import sys
@@ -390,5 +391,7 @@ async def test_a_real_capture_tells_studio_what_happens_to_it(tmp_path):
     assert final["samples"] == 400
     assert final["partial_laps"] == 1, "the piece that was driven got its lap file"
     assert _rows(Path(final["output"])) == 400
+    (lap,) = Path(final["output"]).parent.glob("*_lap*.csv")
+    assert re.fullmatch(r"stint_\d{8}-\d{6}_XFG_BL1_lap00\.csv", lap.name)
     assert _snapshot(live_file)["capture_ended"] is True
     assert "armed: car moving" in _log(runner)

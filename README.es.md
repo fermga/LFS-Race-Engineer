@@ -105,7 +105,7 @@ Usa *Ver → Restablecer disposición* para recuperar la distribución inicial
 de los paneles.
 
 Análisis, Observador y el overlay usan la misma geometría para 95
-trazados. Una guía de color azul grisáceo muestra el recorrido de boxes
+trazados. Una guía gris muestra el recorrido de boxes
 en 83 de ellos, 16 con dos ramales. La anchura puede variar a lo largo de la
 vuelta y cada borde puede quedar a distinta distancia del trazado de
 referencia. Los bordes sirven de guía visual. El mapa no reproduce con
@@ -334,6 +334,11 @@ ajustes. Activa los que necesites, coloca las ventanas, ajusta su tamaño
 y bloquea la disposición. Usa LFS en ventana o en ventana sin bordes.
 La pantalla completa exclusiva puede ocultar los módulos.
 
+Tras pulsar *Marcar todas* o *Desmarcar todas*, usa *Recuperar selección*
+para volver a las capas anteriores, incluso si reinicias Studio. Con la
+*Opacidad del fondo* al 0 % verás las cifras y los símbolos sin el fondo
+del panel.
+
 Para colocar *Banderas* o *Limitador de boxes* sin esperar al aviso,
 desbloquea el overlay, selecciona la capa y pulsa *Colocar en pantalla*.
 Arrastra la muestra y pulsa *Terminar de colocar*. Deja marcada la
@@ -397,7 +402,9 @@ el juego si quieres dejar `cfg.txt` intacto.
   atenuados corresponden a la vuelta anterior. Consulta las
   [referencias de cada sesión](src/lfs_telemetry/data/docs/MANUAL.es.md#124-comparar-sectores-en-directo).
 - **Seguir un coche en el mapa.** Elige *Seguir en el mapa* para verlo
-  de cerca o *Mapa global* para ver todo el circuito. Cada navegador
+  de cerca o *Mapa global* para ver todo el circuito. Ajusta el zoom con
+  + y −, con la rueda o con dos dedos. Restablecer el zoom conserva
+  el seguimiento del piloto. Cada navegador
   tiene sus fichas y su [propio seguimiento](src/lfs_telemetry/data/docs/MANUAL.es.md#seguir-un-coche-en-el-mapa).
   [Acciones](src/lfs_telemetry/data/docs/MANUAL.es.md#consultar-las-acciones) recoge incidentes, paradas, relevos
   y otros sucesos recientes.
@@ -567,6 +574,7 @@ de LFS.
 | `--warmup-laps N` | `0` | Descarta el tramo hasta el primer cruce de meta y las N vueltas de calentamiento siguientes. La grabación empieza en meta. Requiere `--laps` o `--per-lap`. |
 | `--trim-out-lap` | desactivado | Empieza a grabar al cruzar la meta por primera vez y omite el tramo anterior. Requiere `--laps` o `--per-lap`. |
 | `--per-lap` | desactivado | Guarda también un CSV por vuelta junto al de la sesión. El nombre incluye fecha, hora, coche y circuito, por ejemplo `stint_20260514-153012_FBM_BL1_lap01.csv`. La distancia de OutSim marca los cruces de meta. Con `--insim-host` se añade el tiempo comunicado por LFS. |
+| `--lap-stem NAME` | — | Con `--per-lap`, usa este prefijo en los archivos de vuelta en lugar del nombre base de la sesión. |
 | `--no-aggregate` | desactivado | Omite el CSV de sesión cuando se usa `--per-lap`. |
 | `--include-out-lap` | desactivado | Con `--per-lap`, guarda también el tramo hasta el primer cruce de meta (`_lap00.csv`) y la vuelta interrumpida al finalizar la captura. Activa `--wait-on-track`. Es incompatible con `--warmup-laps` y `--trim-out-lap`. |
 | `--wait-on-track` | desactivado | Reintenta la conexión TCP con InSim hasta que LFS esté disponible. Descarta las muestras hasta superar los 3 m/s para sincronizar la grabación con la salida de carrera o de boxes. Se activa al usar `--include-out-lap`. |
@@ -744,7 +752,10 @@ mapa. Las columnas de cada rueda empiezan por `wheel_RL_`, `wheel_RR_`,
 el contexto de carrera.
 
 Los archivos de vuelta siguen el patrón
-`<stem>_<date>-<time>_<CAR>_<TRACK>_lapNN.csv`. `_lap00` contiene el
+`<stem>_<date>-<time>_<CAR>_<TRACK>_lapNN.csv`. Studio usa la hora de inicio
+de la tanda y el coche y circuito registrados en cada vuelta. Si cambias
+de coche o circuito durante la grabación, se conservan la carpeta de la
+sesión y la numeración consecutiva de las vueltas. `_lap00` contiene el
 tramo hasta el primer cruce de meta. Para guardar ese archivo y la vuelta
 incompleta del final desde la línea de comandos, usa `--include-out-lap`.
 Studio los solicita al grabar. Para comparar ritmos en condiciones

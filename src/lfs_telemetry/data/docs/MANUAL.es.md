@@ -910,8 +910,10 @@ corresponden a las 17 capas de pilotaje.
    probar los ajustes en la **Vista previa con datos de ejemplo**.
    Seleccionar el nombre deja la ventana en su estado actual.
 2. Marca la casilla para mostrar la capa. El contador incluye las alertas
-   que esperan a que ocurra algo. **Desmarcar todos** oculta las ventanas
-   y conserva sus ajustes.
+   que esperan a que ocurra algo. **Marcar todas** activa las 17 capas de
+   pilotaje. **Desmarcar todas** oculta las ventanas. Con **Recuperar
+   selección** vuelves a la selección anterior, incluso después de reiniciar
+   Studio.
 3. Pulsa **● CAPTURAR** en la barra superior para recibir datos reales.
    Si quieres conducir sin guardar vueltas, marca antes **Solo overlay
    (sin grabar CSV)** en **Ajustes de captura…**.
@@ -1009,7 +1011,7 @@ está disponible, las cifras también usan Segoe UI.
 ### 10.3. Ajustar una capa
 
 Pulsa el nombre de la capa. En **Opacidad del fondo**, mueve el
-deslizador o escribe un valor del 20 % al 100 %. Las cifras se mantienen
+deslizador o escribe un valor del 0 % al 100 %. Las cifras se mantienen
 opacas y llevan un contorno oscuro cuando el fondo es tenue.
 **Tamaño original** recupera el tamaño inicial incluso con la capa oculta.
 
@@ -1910,9 +1912,12 @@ la línea de tiempo y la pausa actúan sobre la repetición abierta
 en LFS. También lo hacen desde la pestaña **Cámara de LFS**
 del operador de tu red local. En una MPR no hay un búfer aparte de tres minutos.
 
-En **Retransmisión**, pulsa ↶ junto a una acción disponible para
-ver los cinco segundos previos o empezar en el primer instante disponible.
-En una MPR este salto mueve la repetición en LFS.
+En **Retransmisión**, pulsa la marca de tiempo (↶) de una entrada de
+**Acciones** para verla desde unos cinco segundos antes o desde el primer
+instante disponible. En una MPR, LFS salta a ese punto y enfoca al piloto
+implicado si puede identificarlo en pista. Se mantienen el seguimiento del
+mapa y los pilotos seleccionados en A–D. Al rebobinar un directo solo ves
+el encuadre que se grabó en ese momento.
 
 ### 12.2. Seguir la sesión
 
@@ -1997,7 +2002,7 @@ la clasificación.
   coche, su flecha aparece hueca. Si falta la orientación, se ve un
   cuadrado hueco. Se mantienen el color, la **P** de boxes y el halo
   blanco si lo hay.
-- La guía azul grisácea muestra el recorrido de boxes en 83 trazados.
+- La guía gris muestra el recorrido de boxes en 83 trazados.
   En 16 de ellos hay dos ramales. Sus extremos no indican dónde empieza
   ni termina el límite de velocidad. La **P** junto al coche aparece al entrar en
   la calle de boxes y se quita al salir, incluso si el piloto
@@ -2125,11 +2130,15 @@ del trazado. Puedes seguir a los coches aunque falte la imagen.
 Observador solo comparte la imagen incluida con Studio para el entorno
 actual. Tus imágenes privadas se quedan en tu PC.
 
-En el desplegable **Seguir en el mapa** de la cabecera, elige al piloto
-por puesto y nombre. El mapa centra su coche con zoom fijo y el norte
-arriba. Las marcas de los parciales siguen visibles. La misma mira
-aparece junto al nombre del piloto en la clasificación. Esta elección
-no cambia la **Cámara de LFS**.
+En el desplegable **Seguir en el mapa** de la cabecera, elige al piloto por
+puesto y nombre. El mapa centra su coche con el norte arriba. Las marcas de
+los parciales siguen visibles. La misma mira aparece junto al nombre del
+piloto en la clasificación. Esta elección no cambia la **Cámara de LFS**.
+
+Ajusta el zoom con + y − o con la rueda del ratón. Arrastra para moverte por
+el mapa. En una pantalla táctil, usa dos dedos para ampliar o desplazar la
+vista. Pulsa **Restablecer zoom** o haz doble clic en una zona sin flechas
+para recuperar el encuadre inicial y seguir al mismo piloto.
 
 Elige **Mapa global** en la lista o pulsa el botón **Mapa global**
 para volver con un clic. Si se pierde la posición del coche también
@@ -2353,10 +2362,10 @@ otro caso se usa la primera de la selección. Los identificadores `L1`,
 **Vuelta grabada** permite destacar una sin cambiar la referencia.
 El mapa también sigue la vuelta que elijas en Análisis.
 
-Gira la rueda del ratón para acercar o alejar y arrastra para desplazar
-el mapa. El punto sigue al cursor de las gráficas. Si seleccionas una
-curva en **Resumen** con el eje en distancia, el mapa amplía ese tramo.
-Haz doble clic o pulsa **Ajustar** para recuperar la vista completa.
+Usa + y − o la rueda del ratón para ajustar el zoom. Arrastra para desplazar
+el mapa. El punto sigue al cursor de las gráficas. Si seleccionas una curva en
+**Resumen** con el eje en distancia, el mapa amplía ese tramo. Haz doble clic
+o pulsa **Ajustar** para recuperar la vista completa.
 
 #### 13.1.1. Colorear las vueltas
 

@@ -793,7 +793,10 @@ infer damage.
 
 The map header's **Follow on map** selector lists **Full map** and drivers
 by position and name. Choosing a driver centres that car with north
-up at a fixed zoom and marks the standings row with a crosshair.
+up and marks the standings row with a crosshair. Use + and − or the
+wheel to zoom, then drag to pan. On touch screens use two fingers.
+**Reset zoom** or a double-click away from the arrows restores the
+initial framing while keeping the selected driver in view.
 Changing or clearing a card leaves the target unchanged. The selector,
 the **Full map** button or loss of the target's position restores the
 whole circuit. Map controls and card selections never move the LFS

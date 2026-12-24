@@ -53,6 +53,7 @@ class _Asked:
     laps: int
     warmup: int
     per_lap: bool
+    lap_stem: bool
     trim: bool
     include_out_lap: bool
     no_aggregate: bool
@@ -68,6 +69,7 @@ class _Asked:
             laps=int(args.laps),
             warmup=int(getattr(args, "warmup_laps", 0) or 0),
             per_lap=bool(args.per_lap),
+            lap_stem=bool(getattr(args, "lap_stem", None)),
             trim=bool(getattr(args, "trim_out_lap", False)),
             include_out_lap=bool(getattr(args, "include_out_lap", False)),
             no_aggregate=bool(getattr(args, "no_aggregate", False)),
@@ -100,6 +102,7 @@ def _overlay_only(asked: _Asked) -> str | None:
         return "--no-csv writes no file at all, so it needs --live-file: there would be nothing"
     about_files = {
         "--per-lap": asked.per_lap,
+        "--lap-stem": asked.lap_stem,
         "--no-aggregate": asked.no_aggregate,
         "--include-out-lap": asked.include_out_lap,
         "--trim-out-lap": asked.trim,
@@ -114,6 +117,8 @@ def _overlay_only(asked: _Asked) -> str | None:
 def _lap_files(asked: _Asked) -> str | None:
     if asked.per_lap:
         return None
+    if asked.lap_stem:
+        return "--lap-stem needs --per-lap"
     if asked.no_aggregate:
         return "--no-aggregate needs --per-lap: without the session file nothing would be written"
     if asked.include_out_lap:

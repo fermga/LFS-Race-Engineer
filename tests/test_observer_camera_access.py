@@ -271,6 +271,35 @@ def test_replay_needs_its_own_current_grant_even_with_the_camera_paused(server, 
     assert _request(server, secret, _SEEK)[0] == 403
 
 
+def test_replay_event_uses_the_log_even_when_the_driver_has_left(server):
+    key = server.enable_camera()
+    server.set_camera_state(dict(_OFF, replay=_REPLAY))
+    event = {"name": "Driver", "plid": 3, "at_ms": 620, "kind": "retired"}
+    command = {"token": 31, "event_ms": 620, "event_plid": 3}
+    assert _request(server, key, command)[0] == 400
+    server.set_events([event])
+    assert _request(server, command=command)[0] == 403
+    for bad in (
+        {"event_ms": 621},
+        {"event_ms": 620.0},
+        {"event_plid": True},
+        {"event_plid": 0},
+        {"event_plid": 255},
+        {"name": "Other"},
+        {"view": 0},
+    ):
+        assert _request(server, key, {**command, **bad})[0] == 400
+    assert _request(server, key, command)[0] == 200
+    assert server.take_camera_command(_OFF["director"], replay=_REPLAY) == {
+        "token": 31,
+        "position_ms": 0,
+        "paused": False,
+        "event": event,
+    }
+    server.set_events([event, dict(event, name="Other")])
+    assert _request(server, key, command)[0] == 400
+
+
 def test_replay_is_revalidated_on_dispatch_and_invalidated_on_reload(server):
     secret = server.enable_camera()
     state = dict(_frame(), replay=_REPLAY)

@@ -3,8 +3,8 @@
 Two places name the files of a capture:
 
 * the capture itself tags its per-lap files with
-  ``YYYYMMDD-HHMMSS_CAR_TRACK`` (:func:`session_tag`): the time it began
-  and the car and track it learnt from the telemetry;
+  ``YYYYMMDD-HHMMSS_CAR_TRACK`` (:func:`session_tag`): the start of the
+  stint and the car and track recorded in that lap;
 * :mod:`lfs_telemetry.app.capture_runner` builds the session folder name
   ``{stem}_{YYYYMMDD-HHMMSS}`` before the capture starts.
 
@@ -48,6 +48,6 @@ def session_tag(
     """``YYYYMMDD-HHMMSS_CAR_TRACK``; a missing car or track is ``unknown``.
 
     ``timestamp`` is the time part when the caller already has it (the
-    moment the capture began); otherwise it is taken from ``now``.
+    moment the stint began); otherwise it is taken from ``now``.
     """
     return f"{timestamp or timestamp_tag(now)}_{safe_token(car)}_{safe_token(track)}"

@@ -675,6 +675,75 @@ def test_seeking_drops_old_positions_history_and_pending_controls_until_the_new_
     feed.request_replay.assert_called_once()
 
 
+def _play_action(replay_tab):
+    tab, feed, snap = replay_tab
+    tab._control.click()
+    snap["standings"][0]["penalty"] = 1
+    tab._publish(snap)
+    event = fetch(tab, "/events.json")["events"][0]
+    assert event["plid"] == 2 and event["at_ms"] == 64_500
+    command = {"token": 88, "event_ms": 64_500, "event_plid": 2}
+    assert _request(tab._server, tab._control_key, command)[0] == 200
+    tab._publish(snap)
+    feed.request_replay.assert_called_once_with(88, 59_500, False)
+    tab._publish(dict(snap, spectator_seeking=True, camera_replay=None))
+    feed.request_camera.assert_not_called()
+    snap.update(
+        session_generation=6,
+        spectator_replay_ms=59_500,
+        spectator_confirmed_seek_ms=59_500,
+        spectator_paused=False,
+        camera_allowed=True,
+        camera_token=90,
+        camera_target=7,
+        camera_view=VIEW_CAM,
+    )
+    snap["camera_replay"].update(position_ms=59_500, paused=False)
+    return tab, feed, snap
+
+
+def test_replay_action_waits_for_confirmed_seek_and_fresh_camera(replay_tab):
+    tab, feed, snap = _play_action(replay_tab)
+    tab._publish(dict(snap, camera_allowed=False, camera_replay=None, standings=[]))
+    # LFS sometimes sends positions before IS_STA and the new IS_NPL roster.
+    anonymous = [dict(row, name="PLID 2") for row in snap["standings"]]
+    for track in (None, snap["track"]):
+        tab._publish(dict(snap, track=track, camera_allowed=False, standings=anonymous))
+        assert not fetch(tab, "/state.json")["rows"]
+    feed.request_camera.assert_not_called()
+    snap["standings"].reverse()  # PLID, not row or position, identifies the car.
+    tab._publish(snap)
+    feed.request_camera.assert_called_once_with(90, 2, 255)
+    assert "on_air" not in fetch(tab, "/state.json")["session"]
+    tab._publish(dict(snap, camera_target=2))
+    session = fetch(tab, "/state.json")["session"]
+    assert session["on_air"] == 2 and session["replay_from_epoch"] == 5
+    assert "spectator_confirmed_seek_ms" not in session
+    assert not tab._camera.status()["auto"]
+    feed.request_camera.assert_called_once()
+
+
+@pytest.mark.parametrize("reason", ["failed", "different", "reused", "revoked", "late", "already"])
+def test_replay_action_never_cuts_on_stale_or_ambiguous_evidence(replay_tab, reason):
+    tab, feed, snap = _play_action(replay_tab)
+    if reason == "failed":
+        del snap["spectator_confirmed_seek_ms"]
+    elif reason == "different":
+        snap["camera_replay"]["token"] += 1
+    elif reason == "reused":
+        snap["standings"][0]["name"] = "New owner"
+    elif reason == "late":
+        snap["camera_replay"]["position_ms"] = 75_000
+    elif reason == "already":
+        snap["camera_target"] = 2
+    else:
+        tab._control.click()
+        tab._control.click()
+    tab._publish(snap)
+    assert tab._replay_focus is None
+    feed.request_camera.assert_not_called()
+
+
 def test_cancelled_seek_restores_timing_without_waiting_for_a_selectable_camera(replay_tab):
     tab, feed, snap = replay_tab
     tab._control.click()

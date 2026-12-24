@@ -33,7 +33,7 @@ from tests._capture_sim import (
     feed,
     new_context,
 )
-from tests._fake_insim import is_lap, is_rst, is_sta
+from tests._fake_insim import is_lap, is_npl, is_rst, is_sta
 
 REPO = Path(__file__).resolve().parents[1]
 _ISO_UTC = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
@@ -189,9 +189,86 @@ async def test_each_lap_says_the_track_it_was_driven_on(tmp_path, monkeypatch):
         "AS3",
         "AS3",
     ]
-    # The names keep the tag of the capture: the first track.
-    assert all("_XFG_BL1_lap" in path.name for path in session.parent.glob("*_lap*.csv"))
+    for path in session.parent.glob("*_lap*.csv"):
+        meta = read_preamble(path).meta
+        assert path.name.endswith(f"_XFG_{meta['track']}_lap{meta['lap_index']:02d}.csv")
     assert read_preamble(session).meta["track"] == "BL1"
+
+
+@pytest.mark.parametrize("restart", [True, False])
+async def test_switch_to_a_shorter_track_with_ai(tmp_path, monkeypatch, restart):
+    """Same driver slot, different track and car. A state update can precede IS_RST."""
+    drive = Drive(ctx=new_context())
+    drive.run(1400)
+    drive.packets(is_sta(track=b"AS3", view_plid=1))
+    if restart:
+        drive.packets(is_rst(track=b"AS3"))
+    drive.packets(
+        is_npl(1, cname=b"FZR", num_p=2),
+        is_npl(2, ptype=2, pname=b"AI", cname=b"XRT", num_p=2),
+    )
+    start = len(drive.samples)
+    drive.track_m = 400
+    drive.teleport(300).run(800)
+    for sample in drive.samples[start:]:
+        sample.outgauge.car = "FZR"
+
+    session = await _capture(tmp_path, monkeypatch, drive)
+    paths = {read_preamble(p).meta["lap_index"]: p for p in session.parent.glob("*_lap*.csv")}
+    assert sorted(paths) == list(range(6))
+    for i, path in paths.items():
+        tag = "XFG_BL1" if i < 3 else "FZR_AS3"
+        assert path.name.endswith(f"_{tag}_lap{i:02d}.csv")
+        meta = read_preamble(path).meta
+        assert f"{meta['car']}_{meta['track']}" == tag
+        assert meta["complete"] is (i in (1, 4))
+    assert len(data_rows(paths[4])) == 80
+    again = reslice_csv(session, out_dir=tmp_path / "again", session_tag="test")
+    assert [path.name for path, _, _ in again] == ["stint_test_lap01.csv", "stint_test_lap04.csv"]
+    for path, lap, _ in again:
+        assert data_rows(path) == data_rows(paths[lap.lap_index])
+        assert _facts(read_preamble(path).meta) == _facts(read_preamble(paths[lap.lap_index]).meta)
+
+
+async def test_next_session_waits_for_its_own_identity(tmp_path, monkeypatch):
+    ctx = new_context()
+    drive = Drive(ctx=ctx)
+    drive.run(1400)
+    drive.packets(is_rst(track=b""), is_sta(track=b"", view_plid=1))
+    start = len(drive.samples)
+    drive.teleport(900).run(40)
+    missing_until = len(drive.samples)
+    for sample in drive.samples[start:]:
+        sample.outgauge.car = ""
+    drive.packets(is_sta(track=b"SO4", view_plid=1))
+    drive.run(60 + 1000 + 300)
+    for sample in drive.samples[missing_until:]:
+        sample.outgauge.car = "FBM"
+    session = await _capture(tmp_path, monkeypatch, drive)
+    paths = list(session.parent.glob("*_FBM_SO4_lap03.csv"))
+    assert len(paths) == 1
+    assert read_preamble(paths[0]).meta["track"] == "SO4"
+    reslice_csv(session, out_dir=tmp_path / "again", include_out_lap=True)
+    assert _facts(_lap_metas(tmp_path / "again")["lap03"]) == _facts(read_preamble(paths[0]).meta)
+
+
+async def test_new_stint_gets_its_own_start_time_and_car_in_the_same_slot(tmp_path, monkeypatch):
+    # One runner waiting for LFS, then two cars with the same PLID and no restart packet.
+    stamps = iter(["20261223-235958", "20261223-235959", "20261224-000157"])
+    monkeypatch.setattr("lfs_telemetry.capture.store.timestamp_tag", lambda: next(stamps))
+    drive = Drive(ctx=new_context())
+    drive.run(1400)
+    start = len(drive.samples)
+    drive.packets(is_npl(1, cname=b"FBM"))
+    drive.teleport(900).run(1400)
+    for sample in drive.samples[start:]:
+        sample.outgauge.car = "FBM"
+    session = await _capture(tmp_path, monkeypatch, drive, lap_stem="Test race")
+    assert {p.name for p in session.parent.glob("*_lap*.csv")} == {
+        *(f"Test_race_20261223-235959_XFG_BL1_lap{i:02d}.csv" for i in range(3)),
+        *(f"Test_race_20261224-000157_FBM_BL1_lap{i:02d}.csv" for i in range(3, 6)),
+    }
+    assert [lap.lap_index for _, lap, _ in reslice_csv(session)] == [1, 4]
 
 
 # ---------------------------------------------------------------------------

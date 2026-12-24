@@ -706,12 +706,37 @@ PAGE = (
   }
   /* The canvas has an explicit size so that changing its pixel density cannot resize the page. */
   .map-body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-  #map-photo { margin-block: -2px; margin-left: auto; }
+  #map h2 { container: map-tools / inline-size; }
+  .map-zoom { display:flex; gap:3px; margin-left:auto; }
+  .map-zoom .map-action { justify-content:center; width:var(--control); height:var(--control);
+    padding:0; margin: -2px 0; font-size:20px; touch-action:manipulation; }
+  .map-zoom svg { color:inherit; }
+  #map-photo { margin-block: -2px; margin-left: 0; }
   #map-photo[aria-busy=true] { opacity:.65; cursor:progress; }
-  #map-photo:not([hidden]) + .follow-choice { margin-left: 0; }
+  #map .follow-choice { margin-left:0; }
+  @container map (width < 630px) {
+    #map h2 { gap:5px; padding-inline:8px; }
+  }
+  @container map-tools (width < 560px) {
+    #follow-label { display:none; }
+  }
+  @container map-tools (width < 500px) {
+    #h-map { display:none; }
+    #map .follow-choice { flex:1; }
+  }
+  @container map-tools (width < 450px) {
+    #map h2 > svg { display:none; }
+    #map #full-map { width:var(--control); height:var(--control); overflow:hidden; padding:0;
+      font-size:0; justify-content:center; margin-block:-2px; gap:0; }
+    #full-map::before { content:"↩︎"; font-size:20px; }
+    #map-follow { text-overflow:ellipsis; }
+  }
   .circuit { position: relative; flex: 1; min-height: 130px; background-color: __MAP_BG__; }
   #map canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block;
     touch-action: manipulation; }
+  /* The dashboard already scrolls single-finger drags. Reserve two fingers
+     over the canvas for the circuit, leaving browser zoom elsewhere. */
+  html[data-touch-scroll] #track-map { touch-action:none; }
   .legend { display: flex; flex-wrap: wrap; align-content: start; justify-content: center;
     gap: 6px 16px; padding: 10px var(--pad); font-size: 12px; line-height: 16px;
     color: var(--dim); border-top: 1px solid var(--line); overflow: auto; }
@@ -1136,6 +1161,14 @@ __BROADCAST_PANEL__
     <h2>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zm6-3v15m6-12v15"/></svg>
       <span id="h-map"></span>
+      <span class="map-zoom">
+        <button type="button" class="map-action" id="map-zoom-out" aria-controls="track-map" disabled>−</button>
+        <button type="button" class="map-action" id="map-zoom-reset" aria-controls="track-map" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/>
+            <circle cx="12" cy="12" r="3"/></svg>
+        </button>
+        <button type="button" class="map-action" id="map-zoom-in" aria-controls="track-map" disabled>+</button>
+      </span>
       <button type="button" class="map-action" id="map-photo" aria-controls="track-map"
         aria-pressed="false" hidden>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -1413,10 +1446,84 @@ function matchDriverRef(state, ref, exactDriver = false) {
   return r;
 }
 
+// A history jump rebuilds the MPR roster. Only the browser that requested
+// it can carry display choices across the confirmed change of epoch.
+let replaySelection = null;
+const displaySelections = () => ({...slots,followed,inspected});
+function rememberReplaySelection(state) {
+  replaySelection = null;
+  const s = state?.session;
+  if (!state?.live || !s?.replay || !s.track || !s.mode || !Number.isSafeInteger(s.epoch)) return;
+  const picks = new Map();
+  for (const [key,ref] of Object.entries(displaySelections())) {
+    if (!ref?.name?.trim() || !matchDriverRef(state,{...ref},true) ||
+        state.rows.filter(row => driverKey(row) === ref.id).length !== 1) continue;
+    picks.set(key,{ref,name:ref.name,handover:ref.handover});
+  }
+  if (!picks.size) return;
+  // InSim can take up to 90 seconds to seek in a long replay.
+  const saved = {track:s.track,mode:s.mode,from:s.epoch,picks,until:Date.now()+95000};
+  replaySelection = saved;
+  return () => { if (replaySelection === saved) replaySelection = null; };
+}
+
+function restoreReplaySelection(state) {
+  const saved = replaySelection, s = state.session;
+  const changed = s.epoch !== saved.from, now = Date.now();
+  const confirmed = Number.isSafeInteger(s.epoch) && s.replay_from_epoch === saved.from;
+  const sameReplay = state.live && s.replay && s.track === saved.track && s.mode === saved.mode;
+  if (now > saved.until || (s.track && s.track !== saved.track) ||
+      (saved.to != null && s.epoch !== saved.to) ||
+      (state.rows.length && !sameReplay) ||
+      (changed && !confirmed && (state.rows.length || s.epoch != null))) {
+    replaySelection = null;
+    return;
+  }
+  if (changed && confirmed && saved.to == null) {
+    saved.to = s.epoch;
+    // Positions can arrive after the grid. Do not wait for a later join.
+    saved.until = Math.min(saved.until,now+3000);
+  }
+  const current = displaySelections();
+  for (const [key,pick] of saved.picks) {
+    const ref = pick.ref;
+    if (current[key] !== ref && (current[key] || !pick.cleared)) {
+      saved.picks.delete(key);  // A newer choice in this browser wins.
+      continue;
+    }
+    if (!state.rows.length) { pick.cleared = true; continue; }
+    const rows = state.rows.filter(row => driverKey(row) === ref.id);
+    if (!changed) {
+      if (rows.length !== 1 || entryKey(rows[0]) !== ref.entry ||
+          handoverNumber(rows[0]) !== pick.handover || esc(rows[0].name) !== pick.name)
+        saved.picks.delete(key);
+      continue;
+    }
+    pick.cleared = true;
+    if (!rows.length) continue;
+    const row = rows[0];
+    if (rows.length !== 1 || esc(row.name) !== pick.name ||
+        (pick.waiting && !matchDriverRef(state,pick.waiting,true))) {
+      saved.picks.delete(key);
+      continue;
+    }
+    if (key === "followed" && !hasPosition(row)) {
+      pick.waiting = driverRef(state,row);
+      continue;
+    }
+    if (key === "followed") followed = driverRef(state,row);
+    else if (key === "inspected") inspected = driverRef(state,row);
+    else chooseSide(state,key,row);
+    saved.picks.delete(key);
+  }
+  if (!saved.picks.size) replaySelection = null;
+}
+
 function resolveDriver(state) {
   // An empty frame between recorded samples has no roster to validate.
   // Show no selection until a real frame can confirm the same entries.
   if (state.missingTiming) return null;
+  if (replaySelection) restoreReplaySelection(state);
   // A reused player ID must never inherit a card or a highlight.
   for (const side of comparisonSides) {
     if (slots[side] && !matchDriverRef(state,slots[side])) chooseSide(state,side,null);
@@ -1428,6 +1535,7 @@ function resolveDriver(state) {
 
 // Locating a driver never fills a card or redirects the map camera.
 function inspectDriver(id) {
+  replaySelection?.picks.delete("inspected");
   const state = currentState();
   const car = id == null ? null : state.rows.find(row => driverKey(row) === id);
   inspected = car ? driverRef(state,car) : null;
@@ -1489,6 +1597,7 @@ function applyDriverAction(action) {
   if (!state.live || !car) return;
   if (action === "camera") {
     if (!followable(state,car)) return;
+    replaySelection?.picks.delete("followed");
     followed = followed?.id === driverKey(car) ? null : driverRef(state,car);
     refreshMap(state);
   } else {
@@ -2460,16 +2569,111 @@ function mapCarAt(point, box) {
   return car;
 }
 
+// Keep the manual offset in metres, relative to the circuit or the moving
+// follow target. This changes neither the chosen driver nor the LFS camera.
+let mapView = null, mapZoomButtons = null, mapViewPending = false;
+function setupMapZoom() {
+  const button = (name, factor, label) => {
+    const node = $("map-zoom-" + name);
+    node.title = label;
+    node.setAttribute("aria-label",label);
+    node.addEventListener("click", () => changeMapView(factor));
+    return node;
+  };
+  mapZoomButtons = {
+    plus:button("in",1.5,say("map_zoom_in")),
+    minus:button("out",1/1.5,say("map_zoom_out")),
+    reset:button("reset",0,say("map_zoom_reset"))
+  };
+}
+
+function syncMapZoom() {
+  if (!mapZoomButtons) return;
+  const view = mapView;
+  updateDisabled(mapZoomButtons.plus,!view || view.zoom >= view.max);
+  updateDisabled(mapZoomButtons.minus,!view || view.zoom <= view.min);
+  updateDisabled(mapZoomButtons.reset,!view || (view.zoom === 1 && !view.x && !view.y));
+}
+
+function changeMapView(factor, point, from = point) {
+  const v = mapView;
+  if (!v || !Number.isFinite(factor)) return;
+  if (!factor) {
+    v.zoom = 1;
+    v.x = v.y = 0;
+  } else {
+    const zoom = Math.max(v.min,Math.min(v.max,v.zoom * factor));
+    if (point) {
+      // The old world point under the cursor (or pinch midpoint) must
+      // project to the new cursor position, including consecutive gestures
+      // that arrive before the next animation frame.
+      const box = $("track-map").getBoundingClientRect();
+      const mx = box.left + box.width/2, my = box.top + box.height/2;
+      v.x += ((from.clientX-mx)/v.zoom - (point.clientX-mx)/zoom)/v.scale;
+      v.y -= ((from.clientY-my)/v.zoom - (point.clientY-my)/zoom)/v.scale;
+    }
+    v.zoom = zoom;
+  }
+  // Share the animation clock with interpolated positions. An idle map
+  // needs just one frame, even when a trackpad emits dozens of events.
+  if (!mapSample) drawMap(currentState());
+  else {
+    mapViewPending = true;
+    if (mapFrame === null) mapFrame = requestAnimationFrame(animateMap);
+  }
+}
+
 function updateMapCursor(canvas, box) {
-  const cursor = mapHover && mapCarAt(mapHover, box) ? "pointer" : "";
+  const cursor = mapView?.dragging ? "grabbing" : mapHover && mapCarAt(mapHover, box) ? "pointer" :
+    mapView && (mapView.target || mapView.zoom > 1) ? "grab" : "";
   if (canvas.style.cursor !== cursor) canvas.style.cursor = cursor;
 }
 
 function setupMapSelection(canvas) {
-  let press = null;
+  let press = null, drag = null, pinch = null, blankClick = false;
+  function endDrag() {
+    if (drag?.view.dragging) {
+      drag.view.dragging = false;
+      updateMapCursor(canvas,canvas.getBoundingClientRect());
+    }
+    drag = null;
+  }
+  canvas.addEventListener("wheel", e => {
+    if (!mapView || !e.deltaY || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    const pixels = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 300 : 1);
+    changeMapView(Math.exp(-Math.max(-300,Math.min(300,pixels)) / 300),e);
+  },{passive:false});
+  const fingers = ([a,b]) => ({
+    clientX:(a.clientX+b.clientX)/2,clientY:(a.clientY+b.clientY)/2,
+    distance:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)
+  });
+  canvas.addEventListener("touchstart", e => {
+    pinch = null;
+    if (e.touches.length < 2) return;
+    press = null;
+    if (mapView && e.targetTouches.length === 2 && !(globalThis.visualViewport?.scale > 1))
+      pinch = fingers(e.targetTouches);
+  },{passive:true});
+  canvas.addEventListener("touchmove", e => {
+    if (!pinch || e.targetTouches.length !== 2) return;
+    if (e.cancelable) e.preventDefault();
+    const next = fingers(e.targetTouches);
+    if (pinch.distance && next.distance) changeMapView(next.distance/pinch.distance,next,pinch);
+    pinch = next;
+  },{passive:false});
+  for (const type of ["touchend","touchcancel"])
+    canvas.addEventListener(type, () => { pinch = null; },{passive:true});
   canvas.addEventListener("pointermove", e => {
     if (e.pointerType === "touch") return;
     mapHover = {clientX:e.clientX, clientY:e.clientY};
+    if (drag && drag.id === e.pointerId && drag.view === mapView &&
+        (mapView.dragging || Math.hypot(e.clientX-drag.clientX,e.clientY-drag.clientY) > 5)) {
+      press = null;
+      mapView.dragging = true;
+      changeMapView(1,e,drag);
+      Object.assign(drag,mapHover);
+    }
     updateMapCursor(canvas, canvas.getBoundingClientRect());
   });
   canvas.addEventListener("pointerleave", () => {
@@ -2480,21 +2684,36 @@ function setupMapSelection(canvas) {
   // selects a car and an overtake during the gesture can't swap the target.
   canvas.addEventListener("pointerdown", e => {
     press = null;
+    endDrag();
     if (!e.isPrimary || (e.button !== 0 && e.button !== 2)) return;
+    if (e.pointerType !== "touch" && e.button === 0 && mapView && (mapView.target || mapView.zoom > 1)) {
+      drag = {id:e.pointerId,view:mapView,clientX:e.clientX,clientY:e.clientY};
+      canvas.setPointerCapture?.(e.pointerId);
+    }
     const car = mapCarAt(e, canvas.getBoundingClientRect());
-    press = car && {ref:driverRef(mapHits, car), x:e.clientX, y:e.clientY, button:e.button};
+    press = {ref:car && driverRef(mapHits, car),x:e.clientX,y:e.clientY,button:e.button};
   });
-  canvas.addEventListener("pointercancel", () => { press = null; });
+  canvas.addEventListener("pointerup",endDrag);
+  canvas.addEventListener("lostpointercapture",endDrag);
+  canvas.addEventListener("pointercancel", () => { press = null; endDrag(); });
   canvas.addEventListener("contextmenu", e => {
     const target = press;
     press = null;
-    if (target && Math.hypot(e.clientX - target.x, e.clientY - target.y) <= 10)
+    if (target?.ref && Math.hypot(e.clientX - target.x, e.clientY - target.y) <= 10)
       openDriverMenu(e,target.ref,canvas);
   });
   canvas.addEventListener("click", e => {
-    const target = press;
+    const target = press, previousBlank = blankClick;
+    blankClick = false;
     press = null;
     if (!target || target.button !== 0 || !last || Math.hypot(e.clientX - target.x, e.clientY - target.y) > 10) return;
+    // Both halves of a double-click must miss the arrows, even in motion.
+    if (!target.ref) {
+      if (mapCarAt(e,canvas.getBoundingClientRect())) return;
+      if (e.detail === 2 && previousBlank) changeMapView(0);
+      blankClick = e.detail === 1;
+      return;
+    }
     const car = matchDriverRef(currentState(), target.ref);
     if (car && hasPosition(car)) inspectDriver(target.ref.id);
   });
@@ -2508,15 +2727,19 @@ let mapSelect = null, followBadge = null;
 function setupFollow() {
   mapSelect = $("map-follow");
   $("follow-label").textContent = say("map_follow");
+  mapSelect.setAttribute("aria-label",say("map_follow"));
   mapSelect.addEventListener("change", () => {
     if (!last) return;
     const state = currentState(), car = selectedCar(state,mapSelect);
+    replaySelection?.picks.delete("followed");
     if (!mapSelect.value) followed = null;
     else if (followable(state,car)) followed = driverRef(state,car);
     refreshMap(state);
   });
   $("full-map").textContent = say("map_full");
+  $("full-map").title = say("map_full");
   $("full-map").addEventListener("click", () => {
+    replaySelection?.picks.delete("followed");
     followed = null;
     refreshMap(currentState());
   });
@@ -2610,6 +2833,7 @@ function mapAt(now) {
 function stopMapMotion() {
   if (mapFrame !== null) cancelAnimationFrame(mapFrame);
   mapFrame = mapSample = null;
+  mapViewPending = false;
 }
 
 function animateMap(now) {
@@ -2621,7 +2845,7 @@ function animateMap(now) {
     if (now - nextMapAt >= MAP_FRAME_MS) nextMapAt = now;
     nextMapAt += MAP_FRAME_MS;
   }
-  if (mapSample.motion) mapFrame = requestAnimationFrame(animateMap);
+  if (mapSample.motion || mapViewPending) mapFrame = requestAnimationFrame(animateMap);
 }
 
 function refreshMap(state) {
@@ -2817,7 +3041,7 @@ function paintMapBase(g,profile,X,Y,k,box,closeUp=false) {
 // Keep one transparent bitmap at device resolution, at most 16 MiB of RGBA.
 // The photo may arrive after the outline. A pit-lane car can change the fit.
 let mapBase = null;
-function fixedMapBase(canvas,profile,X,Y,k,box,ratio,bounds) {
+function fixedMapBase(canvas,profile,X,Y,k,box,ratio,cx,cy) {
   const {width,height} = canvas;
   if (width * height > 4 * 1024 * 1024 || Math.max(width,height) > 4096) {
     mapBase = null;
@@ -2825,7 +3049,7 @@ function fixedMapBase(canvas,profile,X,Y,k,box,ratio,bounds) {
   }
   if (mapBase && mapBase.track === track && mapBase.image === circuitImage &&
       mapBase.ratio === ratio && mapBase.w === box.width && mapBase.h === box.height &&
-      bounds.every((value,i) => value === mapBase.bounds[i])) return mapBase.surface;
+      k === mapBase.k && cx === mapBase.cx && cy === mapBase.cy) return mapBase.surface;
 
   const surface = mapBase?.surface ?? document.createElement?.("canvas");
   if (!surface || surface === canvas) return null;
@@ -2840,11 +3064,12 @@ function fixedMapBase(canvas,profile,X,Y,k,box,ratio,bounds) {
   g.setTransform(ratio,0,0,ratio,0,0);
   g.clearRect(0,0,width/ratio,height/ratio);
   const direction = paintMapBase(g,profile,X,Y,k,box);
-  mapBase = {surface,track,direction,image:circuitImage,ratio,w:box.width,h:box.height,bounds:[...bounds]};
+  mapBase = {surface,track,direction,image:circuitImage,ratio,w:box.width,h:box.height,k,cx,cy};
   return surface;
 }
 
 function drawMap(state) {
+  mapViewPending = false;
   const cars = state.rows.filter(hasPosition);
   const centre = followed && cars.find(c => driverKey(c) === followed.id);
   let b = track && track.bounds;
@@ -2854,6 +3079,12 @@ function drawMap(state) {
   updateHidden($("legend"),!hasMap);
   if (hasMap) drawLegend(state);
   const canvas = $("track-map"), box = canvas.getBoundingClientRect();
+  // A tab switch can briefly hide the canvas. Keep its projection until
+  // the new layout is measurable, without offering stale hit targets.
+  if (!box.width || !box.height) {
+    mapHits = null;
+    return;
+  }
   const ratio = window.devicePixelRatio || 1;
   const width = Math.max(1, Math.round(box.width * ratio)), height = Math.max(1, Math.round(box.height * ratio));
   if (canvas.width !== width) canvas.width = width;
@@ -2867,27 +3098,49 @@ function drawMap(state) {
     b = [Math.min(...xs) - 50, Math.min(...ys) - 50, Math.max(...xs) + 50, Math.max(...ys) + 50];
   }
   if (!b) {
-    mapHits = null;
+    mapHits = mapView = null;
+    syncMapZoom();
     if (mapHover) updateMapCursor(canvas, box);
     return;
   }
-  // The supplied outline covers the main circuit. Keep pit-lane coordinates
-  // in view too, without modifying the cached bounds or snapping cars to it.
-  for (const c of cars) if (c.pit) {
-    b = [Math.min(b[0], c.x), Math.min(b[1], c.y), Math.max(b[2], c.x), Math.max(b[3], c.y)];
+  const target = centre ? followed.id : null, session = state.session;
+  if (!mapView || mapView.target !== target || mapView.track !== session.track ||
+      mapView.mode !== session.mode || mapView.epoch !== session.epoch) {
+    mapView = {target,track:session.track,mode:session.mode,epoch:session.epoch,zoom:1,x:0,y:0};
+  }
+  const v = mapView;
+  // Fit pit-lane traffic on the full map, but do not move a manual close-up
+  // when somebody else enters the pits or drives out of the picture.
+  if (!centre && v.zoom > 1) b = v.bounds;
+  else {
+    for (const c of cars) if (c.pit) {
+      b = [Math.min(b[0], c.x), Math.min(b[1], c.y), Math.max(b[2], c.x), Math.max(b[3], c.y)];
+    }
+    v.bounds = b;
   }
   const pad = Math.min(24, box.width / 4, box.height / 4);
   const w = Math.max(b[2] - b[0], 1), h = Math.max(b[3] - b[1], 1);
   const fit = Math.min((box.width - 2 * pad) / w, (box.height - 2 * pad) / h);
   // Use the interpolated position for both the camera and its arrow. Keep
   // north up and enough pixels per metre to separate cars running side by side.
-  const k = centre ? Math.max(fit, 6, Math.min(box.width, box.height) / 50) : fit;
-  const cx = centre ? centre.x : (b[0] + b[2]) / 2, cy = centre ? centre.y : (b[1] + b[3]) / 2;
+  v.scale = centre ? Math.max(fit, 6, Math.min(box.width, box.height) / 50) : fit;
+  v.min = centre ? Math.max(fit/v.scale,1/8) : 1;
+  v.max = centre ? 4 : 64;
+  v.zoom = Math.max(v.min,v.zoom);
+  const k = v.scale*v.zoom;
+  // Never pan past the full circuit, or lose a followed driver off screen.
+  const limit = (size,span) => centre ? .4*size/k : Math.min(span/2,size*(v.zoom-1)/(2*k));
+  const horizontal = limit(box.width,w), vertical = limit(box.height,h);
+  v.x = Math.max(-horizontal,Math.min(horizontal,v.x));
+  v.y = Math.max(-vertical,Math.min(vertical,v.y));
+  syncMapZoom();
+  const cx = (centre ? centre.x : (b[0]+b[2])/2) + v.x;
+  const cy = (centre ? centre.y : (b[1]+b[3])/2) + v.y;
   const X = x => box.width / 2 + (x - cx) * k, Y = y => box.height / 2 + (cy - y) * k;
   const profile = roadProfile(track);
   let direction;
   if (track && track.xy.length > 1 && k > 0) {
-    const surface = !centre && g.drawImage && fixedMapBase(canvas,profile,X,Y,k,box,ratio,b);
+    const surface = !centre && g.drawImage && fixedMapBase(canvas,profile,X,Y,k,box,ratio,cx,cy);
     if (surface) {
       // Copy one-to-one even for fractional CSS dimensions and zoom levels.
       g.setTransform(1,0,0,1,0,0);
@@ -2907,7 +3160,7 @@ function drawMap(state) {
     side:c.me ? null : sideOf(driverKey(c)),
     lapped:race && c.pos !== 1 && c.laps_down >= 1,
     podium:podiumPlace(state,c), selected:driverKey(c) === inspected?.id}))
-    .filter(({x,y}) => !centre || (x >= 0 && x <= box.width && y >= 0 && y <= box.height))
+    .filter(({x,y}) => (!centre && v.zoom === 1) || (x >= 0 && x <= box.width && y >= 0 && y <= box.height))
     .sort((a, d) => priority(d) - priority(a));
   const labels = mapLabels(marks, box.width, box.height, direction);
   if (profile || (track && state.session.split_lines?.length)) {
@@ -3019,6 +3272,7 @@ function cameraAccess() {
       if (ticket !== generation || !available() || broadcast?.delayed() || !stillCurrent()) return;
       const result = await request(body);
       if (result?.ok) changedUntil = 0;
+      return result?.ok === true;
     } catch { if (ticket === generation) suspend(); }
     finally { posting = false; nextPoll = 0; }
   }
@@ -3254,6 +3508,7 @@ function setupRemoteLeave() {
   });
 }
 function pauseRemote(waiting) {
+  replaySelection = null;
   remoteCameraGrant = false;
   syncCamera?.(null);
   disablePits();
@@ -3293,6 +3548,7 @@ function resumeRemote() {
 }
 function endRemote() {
   if (remoteEnded) return;
+  replaySelection = null;
   remoteEnded = true;
   remoteCameraGrant = false;
   syncCamera?.(null);
@@ -3341,7 +3597,8 @@ function resetTrack(name=null) {
   loadingTrack?.abort();
   loadingTrack = null;
   trackName = name;
-  track = mapBase = mapHits = mapHover = null;
+  track = mapBase = mapHits = mapHover = mapView = null;
+  syncMapZoom();
   retryTrackAt = 0;
   void syncCircuitImage?.();
 }
@@ -3521,6 +3778,7 @@ async function start() {
   $("map-message").textContent = say("map_pending");
   setupInspection();
   setupFollow();
+  setupMapZoom();
   syncCircuitImage = setupCircuitImage();
   setupHighlights();
   setupWorkspace();

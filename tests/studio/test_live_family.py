@@ -278,26 +278,33 @@ def test_opacity_fades_the_card_and_not_what_is_drawn_on_it(qapp, source):
         assert faded.pixelColor(*flag).alpha() == 255, "the flag is as solid as before"
         assert faded.pixelColor(*flag).rgb() == theme.OVERLAY_BLUE_FLAG.rgb()
         assert win._edged(), "and the texts get a dark edge"
+        win.set_opacity_pct(0)
+        clear = _on_screen(win)
+        assert clear.pixelColor(*card).alpha() == 0
+        assert clear.pixelColor(card[0], 0).alpha() == 0, "no frame around a transparent card"
+        assert clear.pixelColor(*flag) == solid.pixelColor(*flag)
+        assert win._edged()
         win.set_opacity_pct(85)
         assert not win._edged()
     finally:
         dispose(win)
 
 
-def test_opacity_is_remembered_and_does_not_reach_vr(qapp, source):
+@pytest.mark.parametrize("pct", [0, 1, 30])
+def test_opacity_is_remembered_and_does_not_reach_vr(qapp, source, pct):
     win = show(lm.GearWindow(source))
     try:
         source.feed(real_snapshot())
         before = win.render_to_image()
         revision = win.content_revision
-        win.set_opacity_pct(30)
+        win.set_opacity_pct(pct)
         assert win.content_revision > revision, "the picture on screen changed"
         assert win.render_to_image() == before, "the picture for VR did not"
     finally:
         dispose(win)
     again = lm.GearWindow(LiveDataSource())
     try:
-        assert again.current_opacity_pct() == 30
+        assert again.current_opacity_pct() == pct
     finally:
         again.deleteLater()
 

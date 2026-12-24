@@ -169,6 +169,12 @@ for (const view of ["camera","broadcast"]) {
 $("bc-back").onclick();
 assert.deepEqual(posts,[{token:732,position_ms:16004,paused:true}]);
 assert.deepEqual(seeks,[]);
+global.performance={now:()=>1e8};
+const action=broadcast.cue({at_ms:11500,plid:7,name:"Driver"});
+assert.ok(action.includes('data-event-ms="11500"') && action.includes('data-event-plid="7"'));
+const click=dataset=>$("history").handlers.click({target:{closest:()=>({dataset})}});
+click({eventMs:"11500",eventPlid:"7"});
+assert.deepEqual(posts.pop(),{token:732,event_ms:11500,event_plid:7});
 broadcast.access(null,null);
 assert.ok($("bc-play").disabled);
 last.live=true; last.session={replay:false,clock_ms:80000,track:"BL1"}; v.buffering=true;
@@ -176,8 +182,12 @@ broadcast.sample(last); broadcast.refresh();
 $("bc-back").onclick();
 assert.deepEqual(seeks,[[39.9,false]]);
 assert.equal(posts.length,1);
-const cue=broadcast.cue({at_ms:70000,name:"Driver"});
+const cue=broadcast.cue({at_ms:70000,name:"Driver",plid:7});
 assert.ok(cue.includes('data-time="35.000"'));
+assert.ok(!cue.includes("data-event-plid"));
+click({time:"35.000"});
+assert.deepEqual(seeks.at(-1),[35,false]);
+assert.equal(posts.length,1);
 assert.equal(broadcast.cue({at_ms:1500,name:"Driver"}),"");
 """)
 

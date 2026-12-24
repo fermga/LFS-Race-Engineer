@@ -3,8 +3,29 @@
 import json
 
 from lfs_telemetry.app.observer_page import PAGE
-from lfs_telemetry.telemetry.map_style import MAP_STYLE
+from lfs_telemetry.telemetry.map_style import MAP_RGBA, MAP_STYLE
 from tests.test_observer_server import _run_page_script
+
+
+def test_pit_surface_blends_with_the_road_but_the_guide_stays_legible():
+    def paint(name, background):
+        *rgb, alpha = MAP_RGBA[name]
+        assert max(rgb) - min(rgb) <= 12  # Neutral greys, not a coloured route.
+        return [
+            base + (top - base) * alpha / 255 for top, base in zip(rgb, background, strict=True)
+        ]
+
+    def luminance(rgb):
+        channels = [v / 255 for v in rgb]
+        r, g, b = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in channels]
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+    background = bytes.fromhex(str(MAP_STYLE["background"])[1:])
+    road = paint("tarmac", background)
+    lane = paint("pitLane", background)
+    guide = paint("pitGuide", lane)
+    assert max(abs(p - r) for p, r in zip(lane, road, strict=True)) <= 10
+    assert (luminance(guide) + 0.05) / (luminance(lane) + 0.05) >= 3
 
 
 def test_studio_style_and_full_width_gates_use_the_edges_not_the_reference_path():
@@ -51,6 +72,9 @@ drawSplits(g,[[20,70,1,0]],X,Y,12,{width:250,height:200},profile,2);
 assert.deepEqual(strokes,[[MAP_STYLE.edge,.5],[MAP_STYLE.finish,3],[MAP_STYLE.sector,2]]);
 assert.deepEqual(lines,[[78,140,118,140],[68,60,100,60]]);
 assert.deepEqual(labels,[]);
+strokes.length=0;
+paintRoad(g,pit,X,Y,2);
+assert.deepEqual(strokes,[[MAP_STYLE.pitLane,MAP_STYLE.pitWidth],[MAP_STYLE.pitGuide,1],[MAP_STYLE.edge,.5]]);
 lines.length=0;
 drawSplits(g,[[20,70,1,0]],x=>x,y=>y,8,{width:250,height:200},profile,.1);
 assert.deepEqual(lines,[[11,30,37,30],[4,70,30,70]]);
