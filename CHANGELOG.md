@@ -5,6 +5,30 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+## [0.7.2] — 2026-12-24
+
+**[Download the Windows 64-bit installer](https://github.com/fermga/LFS-Race-Engineer/releases/download/v0.7.2/lfs-race-engineer-setup-0.7.2.exe)**
+
+- **Spectator.** Watch a live race or multiplayer replay. Track up to
+  four drivers, follow another on the map and let the automatic camera
+  pick out close battles and incidents.
+- **Race engineer.** Monitor live inputs, tyres, fuel and a 360° radar.
+  With the driver's permission, review and send instructions for the
+  next pit stop.
+- **Share the race.** Invite up to two browsers over the Internet with
+  separate approval for each. Optional video supports up to 1080p at
+  30 fps with game audio. Internet sharing requires `cloudflared`.
+- **Maps and overlays.** See road edges on 95 layouts and pit lanes on
+  83. Preview the flags and pit limiter before driving.
+
+Close Studio before updating. The unsigned installer includes Python
+and both manuals. A [SHA-256 checksum](https://github.com/fermga/LFS-Race-Engineer/releases/download/v0.7.2/lfs-race-engineer-setup-0.7.2.exe.sha256)
+is available alongside the installer.
+
+[Full changelog](https://github.com/fermga/LFS-Race-Engineer/blob/v0.7.2/CHANGELOG.md)
+
+### Detailed changes
+
 - **Standings.** Driver cards, the Engineer header and the standings
   in Observer and the expanded Session info overlay
   show only applied penalties and retirements beside names.
@@ -334,8 +358,8 @@ versioning; dates are UTC.
   changes across tabs and skip hidden tyre charts. Replacing a CSV
   during analysis no longer caches old results under the new file.
 - **Map timing lines.** Analysis, Observer and the overlay mark the
-  finish in white and the first three splits in amber, cyan and pink,
-  in order. The lines have no adjacent text. Live splits require
+  finish in white and the splits in light grey. The lines have no
+  adjacent text. Live splits require
   standard timing and valid LFS nodes matching the bundled layout.
 - **Observer map.** The selector and driver menu now use *Follow on map*
   in every browser. A crosshair marks the menu option and the driver

@@ -150,14 +150,14 @@ jobs:
           name: lfs-race-engineer-setup-${{ needs.build.outputs.version }}
           path: artifact
 
-      # Release notes are the CHANGELOG section of this version.
+      # Keep the optional detailed changelog in the repository.
       - name: Extract release notes
         env:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           awk -v v="$VERSION" '
             index($0, "## [" v "]") == 1 { found = 1; next }
-            found && /^## \[/ { exit }
+            found && (/^## \[/ || /^### Detailed changes$/) { exit }
             found { print }
           ' CHANGELOG.md > notes.md
           test -s notes.md
