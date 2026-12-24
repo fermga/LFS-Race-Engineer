@@ -23,6 +23,7 @@ from typing import Any
 from PySide6.QtCore import Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QGuiApplication, QResizeEvent
 from PySide6.QtWidgets import (
+    QButtonGroup,
     QCheckBox,
     QFrame,
     QHBoxLayout,
@@ -34,6 +35,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ...app.observer_car import exported_fuel, local_driver
+from ...app.observer_pit_access import LOCAL_OPERATOR, PitTarget
+from ...app.observer_pits import pit_strings
 from ...app.observer_server import DEFAULT_PORT, ObserverServer, lan_addresses
 from ...lfs_paths import settings as app_settings
 from ...lfs_paths import settings_bool
@@ -43,6 +47,7 @@ from ...telemetry.observer_feed import (
     GapWatch,
     PlaceWatch,
     TyreWatch,
+    driver_identity,
     observer_state,
     track_outline,
 )
@@ -58,12 +63,15 @@ from ..theme import (
     LED_OK_COLOR,
     LED_WAITING_COLOR,
     PANEL_COLOR,
+    SECONDARY_TEXT_COLOR,
     STATUS_ERROR_COLOR,
+    TEXT_COLOR,
     TILE_COLOR,
 )
 from ._driver_name import rich_name
 from ._format import format_clock_ms, format_lap_number, format_position, format_signed_delta_s
 from ._tiles import TileRow
+from ._type import FONT_FAMILY, display_family
 from .camera_panel import CameraPanel, StudioCamera
 from .live_data_source import shared_live_source
 from .remote_invitation import RemoteInvitation
@@ -75,54 +83,26 @@ KEY_SERVE = "observer/serve"
 KEY_LAN = "observer/lan"
 
 
-def _is_local_driver(snap: dict[str, Any]) -> bool:
-    """The camera alone cannot prove that the local user is racing."""
-    if snap.get("view_local_driver") is not True:
-        return False
-    if snap.get("insim_connected") is not True or snap.get("capture_ended"):
-        return False
-    rows = snap.get("standings")
-    if not isinstance(rows, list):
-        return False
-    ids = [row.get("plid") for row in rows if isinstance(row, dict) and row.get("view")]
-    return len(ids) == 1 and type(ids[0]) is int and ids[0] > 0
-
-
 def _radar_driver(snap: dict[str, Any], plid: int) -> dict[str, Any] | None:
     """Only join the two views when the same local car is unambiguous in both."""
-    if not 1 <= plid <= 255 or not _is_local_driver(snap) or snap.get("spectator_replay"):
+    driver = local_driver(snap)
+    cars = snap.get("cars")
+    if driver is None or driver["plid"] != plid or not isinstance(cars, list):
         return None
-    driver = None
-    for field in ("standings", "cars"):
-        rows = snap.get(field)
-        if not isinstance(rows, list):
+    matches = [
+        car
+        for car in cars
+        if isinstance(car, dict) and (car.get("plid") == plid or car.get("view"))
+    ]
+    if len(matches) != 1:
+        return None
+    car = matches[0]
+    if car.get("view") is not True or type(car.get("plid")) is not int or car["plid"] != plid:
+        return None
+    for key in ("x", "y", "d"):
+        coordinate = car.get(key)
+        if coordinate != 0 or isinstance(coordinate, bool):
             return None
-        viewed = None
-        for row in rows:
-            if not isinstance(row, dict):
-                continue
-            owner = row.get("plid") == plid
-            if not owner and not row.get("view"):
-                continue
-            if (
-                viewed is not None
-                or not owner
-                or type(row["plid"]) is not int
-                or row.get("view") is not True
-            ):
-                return None
-            viewed = row
-        if viewed is None:
-            return None
-        if field == "standings":
-            if viewed.get("is_ai") or viewed.get("retired"):
-                return None
-            driver = viewed
-        else:
-            for key in ("x", "y", "d"):
-                coordinate = viewed.get(key)
-                if coordinate != 0 or isinstance(coordinate, bool):
-                    return None
     return driver
 
 
@@ -130,6 +110,7 @@ def page_strings() -> dict[str, str]:
     """The texts of the page, in the language of the application."""
     return {
         "lang": current_language(),
+        **pit_strings(current_language()),
         "title": tr("Live timing · LFS Race Engineer"),
         "h_board": tr("Classification"),
         "bc_tab": tr("Broadcast"),
@@ -148,13 +129,13 @@ def page_strings() -> dict[str, str]:
             "Disconnect from Observer? You’ll need the host’s approval to join again."
         ),
         "remote_waiting": tr("Waiting for the driver"),
+        "driver_away": tr("Driver swap · Public timing"),
+        "handover": tr("Driver change"),
         "remote_retry": tr("Connection lost. Retrying…"),
         "remote_leave_failed": tr("Could not disconnect. Try again."),
         "remote_left": tr("You’ve disconnected from Observer."),
         "bc_layers": tr("Layers"),
-        "bc_fixed": tr("Fixed panels"),
         "bc_auto": tr("When it happens"),
-        "bc_int": tr("INT"),
         "bc_fastest": tr("Fastest lap"),
         "pole": tr("Pole"),
         "lap_gaining": tr("Ahead of personal best at the last split"),
@@ -166,13 +147,16 @@ def page_strings() -> dict[str, str]:
         "bc_collapse": tr("Back"),
         "bc_fullscreen": tr("Full screen"),
         "bc_exit_fullscreen": tr("Exit full screen"),
+        "observer_fullscreen": tr("Full screen for the entire Observer"),
+        "timing_all": tr("Show all timing columns"),
+        "timing_auto": tr("Fit timing columns to the panel"),
+        "observer_fullscreen_error": tr("The browser could not switch full screen mode."),
         "bc_style": tr("Style"),
         "bc_tint": tr("Video tint"),
         "bc_monitor": tr("Period monitor"),
         "bc_modern": tr("Modern"),
         "bc_vintage": tr("Vintage"),
         "bc_nineties": tr("1990s"),
-        "bc_session": tr("Session"),
         "bc_highlights": tr("Key events"),
         "bc_driver_view": tr("Driver view"),
         "bc_driver_intro": tr(
@@ -181,6 +165,8 @@ def page_strings() -> dict[str, str]:
         "bc_join_hint": tr(
             "On the LFS PC, open Studio → Observer → Share LFS video. Enter the six-digit code here."
         ),
+        "bc_help": tr("Video help"),
+        "bc_code": tr("Video code"),
         "bc_code_help": tr("One device per code. You have five minutes to connect."),
         "bc_code_wrong": tr(
             "Check the code in Studio. If it has expired, share again for a new one."
@@ -296,10 +282,11 @@ def page_strings() -> dict[str, str]:
         "compare_obs": tr("Compare {side} with the observed driver"),
         "head_to_head": tr("Head to head"),
         "overview": tr("Overview"),
-        "cards": tr("Drivers"),
+        "cards": tr("Driver tracking"),
         "engineer": tr("Engineer"),
-        "card_tip": tr("Choose a driver for details or two to compare."),
-        "card_help": tr("Use the lists or right-click a driver to choose A and B."),
+        "card_tip": tr("Track one driver or compare up to four."),
+        "cards_compact": tr("Compact view"),
+        "card_help": tr("Choose up to four drivers from the lists or right-click a driver."),
         "map_view": tr("Map"),
         "observer": tr("Observer"),
         "trace": tr("Gap to P{pos}"),
@@ -334,19 +321,12 @@ def page_strings() -> dict[str, str]:
         "cam_unavailable": tr("Camera control unavailable"),
         "cam_changed": tr("The camera or alert has changed. Choose again."),
         "cam_hint": tr(
-            "These controls change the view in LFS. The map and drivers A and B stay independent."
+            "These controls change the view in LFS. The map and tracked drivers stay independent."
         ),
-        "event_contact": tr("Car contact"),
-        "event_object": tr("Object hit"),
-        "event_wall": tr("Wall contact"),
         "impact_light": tr("Light"),
         "impact_medium": tr("Moderate"),
         "impact_strong": tr("Strong"),
-        "impact_speed": tr("Closing speed {speed} km/h"),
-        "event_off_path": tr("Off course"),
         "event_retired": tr("Retired"),
-        "event_repairing": tr("Repair in progress"),
-        "event_repaired": tr("Repair stop finished"),
         "zone_front": tr("front"),
         "zone_rear": tr("rear"),
         "zone_fl": tr("front left"),
@@ -367,7 +347,6 @@ def page_strings() -> dict[str, str]:
         "h_best": tr("Best"),
         "h_sector": tr("S{n}"),
         "h_pit": tr("Pits"),
-        "in_pit": tr("in the pits"),
         "lap_down": tr("lap"),
         "laps_down": tr("laps"),
         "mode_race": tr("Race"),
@@ -432,17 +411,11 @@ def page_strings() -> dict[str, str]:
         "me_delta_sub": tr("against the best"),
         "me_sectors": tr("Current lap in bright text, previous lap dimmed"),
         "me_fuel": tr("Fuel"),
-        "me_pit": tr("IN THE PITS"),
-        "me_blue": tr("BLUE FLAG"),
-        "me_yellow": tr("STOPPED OR SLOW"),
-        "me_finished": tr("FINISHED"),
         "lg_first": tr("First place"),
         "lg_second": tr("Second place"),
         "lg_third": tr("Third place"),
         "lg_other": tr("Other cars"),
         "lg_lapped": tr("Lapped by leader"),
-        "lg_ai_ahead": tr("AI ahead"),
-        "lg_ai_behind": tr("AI behind"),
         "lg_lap_ahead": tr("Has lapped you"),
         "lg_lap_behind": tr("You have lapped"),
     }
@@ -479,8 +452,8 @@ def _show_indicator(label: QLabel, colour: str, text: str) -> None:
     if label.text() != text:
         label.setText(text)
         label.setStyleSheet(
-            f"background: {TILE_COLOR}; color: #dce8f4; border-left: 3px solid {colour};"
-            "padding: 4px 9px; font-weight: 600; border-radius: 2px;"
+            f"background: {TILE_COLOR}; color: {TEXT_COLOR}; border-left: 3px solid {colour};"
+            "padding: 4px 9px; font-weight: 600; border-radius: 4px;"
         )
 
 
@@ -510,6 +483,9 @@ class ObserverTab(QWidget):
         self._target: tuple[str, int] | None = None
         self._connected = False
         self._owner: tuple[object, ...] | None = None
+        self._relay_driver: tuple[object, ...] | None = None
+        self._pit_stops: int | None = None
+        self._tank: tuple[str, float] | None = None
         self._radar_config = (30.0, 2.0, 5.0, 12.0)
         self._radar: tuple[tuple[object, ...], RadarModel] | None = None
         self._direct_last = 0.0
@@ -533,12 +509,18 @@ class ObserverTab(QWidget):
         scroll.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
         outer.addWidget(scroll)
         panel = QWidget()
+        # Register the bundled face before measuring any controls, including
+        # the copy button whose width must survive its "Copied" state.
+        figures = display_family()
+        face = panel.font()
+        face.setFamily(FONT_FAMILY)
+        panel.setFont(face)
         # Match the maximum span of the four timing tiles on wide screens.
         panel.setMaximumWidth(1084)
         scroll.viewport().setBackgroundRole(panel.backgroundRole())
         scroll.setWidget(panel)
         layout = self._body = QVBoxLayout(panel)
-        layout.setSpacing(14)
+        layout.setSpacing(10)
 
         def card() -> QVBoxLayout:
             section = QFrame()
@@ -549,21 +531,19 @@ class ObserverTab(QWidget):
             )
             layout.addWidget(section)
             stack = QVBoxLayout(section)
-            stack.setContentsMargins(16, 14, 16, 16)
-            stack.setSpacing(12)
+            stack.setContentsMargins(14, 11, 14, 12)
+            stack.setSpacing(9)
             return stack
 
         def heading(stack: QVBoxLayout, title: str) -> QLabel:
             line = QHBoxLayout()
             label = QLabel(title)
-            label.setStyleSheet("font-weight: 600; font-size: 15px; color: #e5eff9;")
+            label.setStyleSheet("font-weight: 600; font-size: 15px;")
             line.addWidget(label)
-            line.addStretch()
             indicator = QLabel()
             indicator.setTextFormat(Qt.TextFormat.PlainText)
-            indicator.setWordWrap(True)
             indicator.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            line.addWidget(indicator)
+            line.addWidget(indicator, 1, Qt.AlignmentFlag.AlignRight)
             stack.addLayout(line)
             return indicator
 
@@ -571,21 +551,27 @@ class ObserverTab(QWidget):
             label = QLabel(text)
             label.setWordWrap(True)
             label.setTextFormat(Qt.TextFormat.PlainText)
-            label.setStyleSheet("color: #acbbcc;")
+            label.setStyleSheet(f"color: {SECONDARY_TEXT_COLOR};")
             return label
 
-        header = QHBoxLayout()
+        header = self._header = QHBoxLayout()
+        header.setSpacing(10)
         intro = QVBoxLayout()
         intro.setSpacing(4)
         title = QLabel(tr("Observer"))
-        title.setStyleSheet("font-size: 20px; font-weight: 600; color: #eff5fb;")
+        title.setStyleSheet("font-size: 20px; font-weight: 600;")
         intro.addWidget(title)
         intro.addWidget(
             caption(
-                tr("Live timing, driver comparisons and track map in a read-only browser page.")
+                tr("Live timing, driver tracking and map in your browser. Read-only by default.")
             )
         )
         header.addLayout(intro, 1)
+        self._activation = QHBoxLayout()
+        self._activation.setSpacing(12)
+        self._serve = QCheckBox(tr("Enable observer page"))
+        self._serve.setChecked(settings_bool(app_settings().value(KEY_SERVE, False), False))
+        self._activation.addWidget(self._serve)
         self._open = QPushButton(tr("Open in browser"))
         self._open.setCursor(Qt.CursorShape.PointingHandCursor)
         self._open.setStyleSheet("""
@@ -595,68 +581,101 @@ class ObserverTab(QWidget):
             QPushButton:disabled {color: #929eaa;}
         """)
         self._open.clicked.connect(self._open_page)
-        header.addWidget(self._open)
+        self._activation.addWidget(self._open)
+        header.addLayout(self._activation)
         layout.addLayout(header)
+
+        # Both modes stay adjacent even when the optional LFS launcher is visible.
+        self._modes = QHBoxLayout()
+        self._modes.setSpacing(10)
+        layout.addLayout(self._modes)
+        group = QButtonGroup(self)
+
+        def mode(text: str, description: str) -> QRadioButton:
+            frame = QFrame()
+            frame.setObjectName("observerMode")
+            column = QVBoxLayout(frame)
+            column.setContentsMargins(13, 9, 13, 10)
+            column.setSpacing(4)
+            radio = QRadioButton(text)
+            radio.setAccessibleDescription(description)
+            radio.setCursor(Qt.CursorShape.PointingHandCursor)
+            radio.setStyleSheet(
+                f"QRadioButton:disabled {{color:{SECONDARY_TEXT_COLOR};}}"
+                """
+                QRadioButton {font-weight:600; font-size:15px; spacing:8px;}
+                QRadioButton:checked {color:palette(link);}
+                QRadioButton::indicator {width:16px; height:16px; border-radius:9px;
+                    background:palette(base); border:1px solid palette(midlight);}
+                QRadioButton::indicator:checked {width:12px; height:12px;
+                    background:palette(link); border:3px solid palette(base);}
+                QRadioButton::indicator:hover, QRadioButton::indicator:focus {border-color:palette(link);}
+                """
+            )
+            group.addButton(radio)
+            column.addWidget(radio)
+            column.addWidget(caption(description))
+            self._modes.addWidget(frame, 1)
+
+            def emphasize(selected: bool) -> None:
+                border = "palette(link)" if selected else GRID_COLOR
+                fill = TILE_COLOR if selected else PANEL_COLOR
+                frame.setStyleSheet(
+                    f"QFrame#observerMode {{background:{fill}; border:1px solid {border};"
+                    "border-radius:6px;}"
+                )
+
+            radio.toggled.connect(emphasize)
+            emphasize(False)
+            return radio
+
+        self._spectator = mode(
+            tr("Spectator"),
+            tr(
+                "Public timing and tracking for up to four drivers. Works while driving or spectating in LFS, without starting a capture."
+            ),
+        )
+        self._engineer = mode(
+            tr("Race engineer"),
+            tr(
+                "Start capture to share your own telemetry. You can invite your engineer before you drive. Driver video is optional."
+            ),
+        )
+        self._spectator.setChecked(True)
+        self._engineer.setEnabled(False)
+        self._launcher = SpectatorLauncher(lambda: self._runner.running)
+        self._launcher.setVisible(sys.platform == "win32")
+        if sys.platform == "win32":
+            self._spectator.toggled.connect(self._launcher.setVisible)
+        layout.addWidget(self._launcher)
 
         options = card()
         self._status = heading(options, tr("Browser access"))
         self._access = QHBoxLayout()
-        self._access.setSpacing(16)
+        self._access.setSpacing(14)
         options.addLayout(self._access)
         controls = QVBoxLayout()
-        controls.setSpacing(9)
+        controls.setSpacing(6)
         self._access.addLayout(controls, 1)
-        self._serve = QCheckBox(tr("Enable observer page"))
-        self._serve.setChecked(settings_bool(app_settings().value(KEY_SERVE, False), False))
         self._lan = QCheckBox(tr("Allow access from my local network"))
         self._lan.setChecked(settings_bool(app_settings().value(KEY_LAN, False), False))
-        self._spectator = QRadioButton(tr("Spectator"))
-        self._engineer = QRadioButton(tr("Race engineer"))
-        self._spectator.setChecked(True)
-        self._engineer.setEnabled(False)
-        for box in (self._serve, self._spectator, self._engineer, self._lan):
+        for box in (self._serve, self._lan):
             box.setCursor(Qt.CursorShape.PointingHandCursor)
             box.setStyleSheet("""
-                QCheckBox, QRadioButton {spacing: 8px; font-weight: 600; padding: 2px 0;}
-                QCheckBox:checked, QRadioButton:checked {color: #ccecff;}
-                QCheckBox:disabled, QRadioButton:disabled {color: #909aa7;}
-                QCheckBox::indicator, QRadioButton::indicator {width: 16px; height: 16px;}
-                QCheckBox::indicator:unchecked {border: 1px solid #6b7b8d; border-radius: 4px; background: #161e26;}
-                QCheckBox::indicator:unchecked:hover {border-color: #68c4ff;}
-                QRadioButton::indicator {border-radius: 8px; border: 1px solid #6b7b8d; background: #161e26;}
-                QRadioButton::indicator:checked {border: 3px solid #293849; background: #82d8ff; width: 12px; height: 12px;}
+                QCheckBox {spacing: 8px; font-weight:600; padding:2px 0;}
+                QCheckBox::indicator {width:16px; height:16px;}
+                QCheckBox::indicator:unchecked {border:1px solid palette(midlight); border-radius:3px;}
+                QCheckBox::indicator:unchecked:hover {border-color:palette(link);}
             """)
-            controls.addWidget(box)
-            if box is self._spectator:
-                hint = caption(
-                    tr(
-                        "Public timing and A/B comparisons. Works while driving or spectating in LFS, without starting a capture."
-                    )
-                )
-            elif box is self._engineer:
-                hint = caption(
-                    tr(
-                        "Start capture to share your own telemetry. You can invite your engineer before you drive. Driver video is optional."
-                    )
-                )
-            else:
-                continue
-            hint.setContentsMargins(26, 0, 0, 0)
-            controls.addWidget(hint)
-            if box is self._spectator:
-                self._launcher = SpectatorLauncher(lambda: self._runner.running)
-                self._launcher.setVisible(sys.platform == "win32")
-                if sys.platform == "win32":
-                    self._spectator.toggled.connect(self._launcher.setVisible)
-                controls.addWidget(self._launcher)
+        controls.addWidget(self._lan)
         warning = caption(
             tr(
                 "If enabled, anyone on your network can view the page without a password. Windows may ask for permission."
             )
         )
-        warning.setContentsMargins(26, 0, 0, 0)
+        self._lan.setAccessibleDescription(warning.text())
+        warning.setContentsMargins(24, 0, 0, 0)
         controls.addWidget(warning)
-        controls.addStretch()
 
         self._destination = QFrame()
         self._destination.setObjectName("observerAddress")
@@ -669,7 +688,7 @@ class ObserverTab(QWidget):
         links.setSpacing(6)
         actions = QHBoxLayout()
         self._scope = QLabel()
-        self._scope.setStyleSheet("color: #b9d1e5; font-weight: 600;")
+        self._scope.setStyleSheet("font-weight: 600;")
         actions.addWidget(self._scope, 1)
         self._copy = QPushButton(tr("Copy addresses"))
         self._copy.setMinimumWidth(self._copy.sizeHint().width())
@@ -689,7 +708,7 @@ class ObserverTab(QWidget):
         self._address.setTextFormat(Qt.TextFormat.RichText)
         self._address.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
         self._address.setOpenExternalLinks(True)
-        self._address.setStyleSheet("font-size: 15px; font-weight: 600;")
+        self._address.setStyleSheet(f"font-family:'{figures}'; font-size:15px; font-weight:600;")
         links.addWidget(self._address)
         self._note = caption("")
         links.addWidget(self._note)
@@ -713,7 +732,8 @@ class ObserverTab(QWidget):
         self._video_code.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self._video_code.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._video_code.setStyleSheet(
-            "background:#112e40; color:#afe5ff; border-radius:5px; padding:5px; "
+            f"font-family:'{figures}'; background:palette(base); "
+            "border-radius:5px; padding:5px; "
             "font-size:19px; font-weight:600;"
         )
         self._video_code.hide()
@@ -732,13 +752,15 @@ class ObserverTab(QWidget):
         links.addWidget(self._video_hint)
         for widget in (self._video, self._video_hint, self._video_audio):
             widget.setVisible(self._game_video)
+        links.addStretch()
         self._control = QCheckBox(tr("Allow camera control"))
         self._control.setCursor(Qt.CursorShape.PointingHandCursor)
         self._control.setEnabled(False)
         self._control.setStyleSheet("font-weight: 600; padding: 3px 0;")
-        links.addWidget(self._control)
+        controls.addWidget(self._control)
         self._control_hint = caption("")
-        links.addWidget(self._control_hint)
+        self._control_hint.setContentsMargins(20, 0, 0, 0)
+        controls.addWidget(self._control_hint)
         self._control_links = QHBoxLayout()
         self._control_open = QPushButton(tr("Open local controls"))
         self._control_open.clicked.connect(self._open_control)
@@ -748,15 +770,38 @@ class ObserverTab(QWidget):
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.hide()
             self._control_links.addWidget(button)
-        links.addLayout(self._control_links)
+        controls.addLayout(self._control_links)
         self._hide_floating = QCheckBox(tr("Hide floating controls"))
         self._hide_floating.setCursor(Qt.CursorShape.PointingHandCursor)
         self._hide_floating.setStyleSheet("color: #b9d1e5;")
         self._hide_floating.setEnabled(False)
         self._hide_floating.hide()
         self._hide_floating.toggled.connect(self._set_panel_hidden)
-        links.addWidget(self._hide_floating)
+        controls.addWidget(self._hide_floating)
         self._control.toggled.connect(self._permission)
+        self._pit_control = QCheckBox(tr("Allow next pit stop instructions (F12)"))
+        self._pit_control.setToolTip(
+            tr("Only give this link to your engineer. Changes go directly to LFS.")
+        )
+        self._pit_control.hide()
+        controls.addWidget(self._pit_control)
+        self._pit_open = QPushButton(tr("Open pit controls"))
+        self._pit_open.clicked.connect(self._open_pits)
+        self._pit_copy = QPushButton(tr("Copy pit control link"))
+        self._pit_copy.clicked.connect(self._copy_pits)
+        pit_buttons = self._pit_links = QHBoxLayout()
+        for button in (self._pit_open, self._pit_copy):
+            button.hide()
+            pit_buttons.addWidget(button)
+        controls.addLayout(pit_buttons)
+        self._pit_control.toggled.connect(self._set_local_pits)
+        self._tank_confirm = QCheckBox()
+        self._tank_confirm.hide()
+        self._tank_confirm.setToolTip(
+            tr("Check the full tank capacity before converting percentages to litres.")
+        )
+        controls.addWidget(self._tank_confirm)
+        controls.addStretch()
 
         self._remote = RemoteInvitation(self._server, video_available=self._game_video)
         layout.addWidget(self._remote)
@@ -844,10 +889,16 @@ class ObserverTab(QWidget):
             self._on_snapshot(self._source.snapshot)
         self._show_session()
 
-    def _revoke_engineer(self) -> None:
+    def _revoke_engineer(self, *, suspend: bool = False) -> None:
         """Drop private readings before rendering the next public frame."""
-        if not self._remote.keeps_engineer:
-            self._spectator.setChecked(True)
+        self._clear_pits(suspend=suspend)
+        if suspend:
+            self._remote.set_driver_away(True)
+        else:
+            self._relay_driver = None
+            self._video.setEnabled(True)
+            if not self._remote.keeps_engineer:
+                self._spectator.setChecked(True)
         if self._last_state and self._last_state.get("me"):
             state = self._last_state
             rows = [
@@ -860,35 +911,75 @@ class ObserverTab(QWidget):
                 for row in state["rows"]
             ]
             self._last_state = {**state, "me": None, "rows": rows}
+            if suspend:
+                # Polling between these two frames must not reset tracking or map follow.
+                self._last_state["session"] = {**state["session"], "driver_away": True}
             self._server.set_state(self._last_state)
         self._gaps = GapWatch()
         self._tyres = TyreWatch()
         self._radar = None
 
+    def _same_relay(self, snap: dict[str, Any], previous: tuple[object, ...]) -> bool:
+        """Only an actual change on the same entry can keep the engineer in the race."""
+        track, mode, generation, driver, plid = previous
+        if (
+            not self._engineer.isChecked()
+            or not self._runner.running
+            or snap.get("insim_connected") is not True
+            or snap.get("capture_ended")
+            or snap.get("spectator_replay")
+            or not track
+            or mode != "race"
+            or type(generation) is not int
+            or not isinstance(driver, tuple)
+            or (snap.get("track"), snap.get("session_mode"), snap.get("session_generation"))
+            != (track, mode, generation)
+            or not isinstance(snap.get("standings"), list)
+        ):
+            return False
+        rows = [
+            row for row in snap["standings"] if isinstance(row, dict) and row.get("plid") == plid
+        ]
+        if len(rows) != 1 or rows[0].get("finished") or rows[0].get("retired"):
+            return False
+        current = driver_identity(rows[0])
+        return isinstance(current, tuple) and current[0] == driver[0] and current[1] > driver[1]
+
     def _check_driver(self, snap: dict[str, Any]) -> None:
-        local = _is_local_driver(snap)
+        viewed = local_driver(snap)
         self._remote.set_grid(
             self._runner.running
             and snap.get("insim_connected") is True
             and not snap.get("capture_ended")
-            and not local
+            and viewed is None
             and not snap.get("spectator_replay")
         )
         owner = None
-        if local:
-            plid = next(
-                row["plid"]
-                for row in snap["standings"]
-                if isinstance(row, dict) and row.get("view")
-            )
+        if viewed is not None:
+            driver = driver_identity(viewed)
             owner = (
                 snap.get("track"),
                 snap.get("session_mode"),
                 snap.get("session_generation"),
-                plid,
+                driver if isinstance(driver, tuple) else None,
+                viewed["plid"],
             )
-        if owner != self._owner:
-            self._revoke_engineer()
+        if owner != self._owner or self._relay_driver is not None:
+            previous = self._relay_driver or self._owner
+            swap = bool(previous and self._same_relay(snap, previous))
+            if (
+                owner
+                and previous
+                and (owner[-1] != previous[-1] or not isinstance(owner[-2], tuple))
+            ):
+                swap = False
+            if owner is None and self._relay_driver and swap:
+                return
+            self._revoke_engineer(suspend=swap)
+            self._relay_driver = previous if swap and not owner else None
+            self._video.setEnabled(self._relay_driver is None)
+            if owner:
+                self._remote.set_driver_away(False)
             self._owner = owner
             self._engineer.setEnabled(owner is not None)
 
@@ -1010,8 +1101,13 @@ class ObserverTab(QWidget):
         available = self._can_offer_controls()
         if not available:
             self._control.setChecked(False)
-        self._control.setVisible(not self._remote.active or available)
-        self._control_hint.setVisible(not self._remote.active or available)
+        show_camera = (
+            self.is_serving()
+            and self._spectator.isChecked()
+            and (not self._remote.active or available)
+        )
+        self._control.setVisible(show_camera)
+        self._control_hint.setVisible(show_camera)
         self._control.setEnabled(available)
         floating = self._control.isChecked() and self._panel is not None
         self._hide_floating.setEnabled(floating)
@@ -1027,6 +1123,7 @@ class ObserverTab(QWidget):
                 "Only share the control link with a trusted operator. Uncheck to revoke it. The regular page stays read-only."
             )
         self._control_hint.setText(hint)
+        self._control.setAccessibleDescription(hint)
 
     def _control_url(self, *, local: bool = False) -> str:
         if self._remote.active and not local:
@@ -1038,6 +1135,110 @@ class ObserverTab(QWidget):
             return ""
         address = f"http://127.0.0.1:{port}/" if local else self._shown_addresses[0]
         return address + "#camera=" + self._control_key
+
+    def _set_local_pits(self, checked: bool) -> None:
+        if checked:
+            if self._remote.active or not self._server.pits.allow(LOCAL_OPERATOR):
+                self._pit_control.setChecked(False)
+                return
+        else:
+            self._server.pits.revoke(LOCAL_OPERATOR)
+        self._pit_open.setVisible(checked)
+        self._pit_copy.setVisible(checked)
+
+    def _pit_url(self, *, local: bool = False) -> str:
+        key = self._server.pits.grant(LOCAL_OPERATOR)
+        port = self._server.port()
+        if not key or not port or self._remote.active or not self._shown_addresses:
+            return ""
+        base = f"http://127.0.0.1:{port}/" if local else self._shown_addresses[0]
+        return base + "#pits=" + key
+
+    def _open_pits(self) -> None:
+        if url := self._pit_url(local=True):
+            QDesktopServices.openUrl(QUrl(url))
+
+    def _copy_pits(self) -> None:
+        if url := self._pit_url():
+            QGuiApplication.clipboard().setText(url)
+
+    def _clear_pits(self, *, suspend: bool = False) -> None:
+        self._server.pits.update(None)
+        self._pit_stops = None
+        self._pit_control.setChecked(False)
+        self._pit_control.hide()
+        self._remote.allow_pit_planning(False, suspend=suspend)
+        self._tank = None
+        self._tank_confirm.setChecked(False)
+        self._tank_confirm.hide()
+
+    def _publish_pits(self, snap: dict[str, Any], state: dict[str, Any]) -> None:
+        me = state["me"]
+        if (
+            not me
+            or not self._owner
+            or not state["live"]
+            or not self._runner.running
+            or self._source.is_stale
+            or self._source.snapshot is not snap
+            or self._direct
+            or local_driver(snap) is None
+        ):
+            self._clear_pits()
+            return
+        tank = exported_fuel(snap)
+        if self._tank != tank:
+            self._tank = tank
+            self._tank_confirm.setChecked(False)
+            self._tank_confirm.setVisible(tank is not None)
+            if tank:
+                self._tank_confirm.setText(
+                    tr("Full tank for {car}: {litres} L").format(car=tank[0], litres=f"{tank[1]:g}")
+                )
+        if tank and self._tank_confirm.isChecked():
+            me["fuel_capacity_l"] = tank[1]
+        row = state["rows"][me["row"]]
+        generation = snap.get("session_generation")
+        target = None
+        race = None
+        if (
+            self._target
+            and self._target[0] in ("localhost", "127.0.0.1")
+            and type(generation) is int
+            and row["plid"] == self._owner[-1]
+            and not row["finished"]
+            and not row["events"].get("retired")
+            and snap.get("track")
+            and snap.get("session_mode") in ("race", "practice", "qualifying")
+        ):
+            if snap["session_mode"] == "race" and row.get("entry_id"):
+                race = (
+                    self._target,
+                    snap["track"],
+                    generation,
+                    row["entry_id"],
+                    row["plid"],
+                    snap.get("view_car_id"),
+                )
+            if not row["pit"]:
+                target = PitTarget(
+                    self._target[1],
+                    row["plid"],
+                    snap["track"],
+                    snap["session_mode"],
+                    generation,
+                    snap.get("view_car_id"),
+                )
+        if self._pit_stops is not None and row["stops"] != self._pit_stops:
+            # A brief stop can be reported between two frames outside pit lane.
+            self._server.pits.update(None)
+            self._remote.allow_pit_planning(False, suspend=True)
+        self._pit_stops = row["stops"] if target else None
+        self._server.pits.update(target)
+        self._remote.allow_pit_planning(target is not None, race=race)
+        self._pit_control.setVisible(target is not None and not self._remote.active)
+        if not self._server.pits.grant(LOCAL_OPERATOR):
+            self._pit_control.setChecked(False)
 
     def _open_control(self) -> None:
         # A browser can capture a local screen on loopback even when the
@@ -1062,6 +1263,8 @@ class ObserverTab(QWidget):
 
     def set_insim_target(self, host: str, port: int) -> None:
         """Only open a saved spectator connection once Studio is running."""
+        if self._target != (host, port):
+            self._clear_pits()
         self._target = host, port
         self._launcher.set_target(host, port)
         self._sync_spectator()
@@ -1179,6 +1382,8 @@ class ObserverTab(QWidget):
 
     def _remote_active(self, active: bool) -> None:
         # Never carry a previous operator link across a change of sharing scope.
+        self._pit_control.setChecked(False)
+        self._pit_control.hide()
         self._control.setChecked(False)
         if self._remote.keeps_engineer:
             self._engineer.setChecked(True)
@@ -1192,7 +1397,12 @@ class ObserverTab(QWidget):
             widget.setVisible(self._game_video and not active)
 
     def _toggle_video(self) -> None:
-        if not self._game_video or not self._server.is_running() or self._remote.active:
+        if (
+            self._relay_driver
+            or not self._game_video
+            or not self._server.is_running()
+            or self._remote.active
+        ):
             return
         if self._server.game_video_status()[0]:
             self._server.stop_game_video()
@@ -1217,7 +1427,7 @@ class ObserverTab(QWidget):
         if self._video_code.text() != badge:
             self._video_code.setText(badge)
             self._video_code.setVisible(bool(code))
-        self._video_audio.setEnabled(not active)
+        self._video_audio.setEnabled(not active and not self._relay_driver)
         if active:
             view = tr("Driver view") if self._engineer.isChecked() else tr("Broadcast")
             hint = (
@@ -1236,6 +1446,8 @@ class ObserverTab(QWidget):
             hint = tr(
                 "Choose whether to include audio, then share LFS video to get a one-use code. Timing works without a code."
             )
+        if self._relay_driver:
+            hint = tr("Driver swap · Public timing")
         if self._video_hint.text() != hint:
             self._video_hint.setText(hint)
 
@@ -1249,6 +1461,7 @@ class ObserverTab(QWidget):
             colour, text = LED_OK_COLOR, tr("Available")
         else:
             colour, text = LED_IDLE_COLOR, tr("Not served")
+        self._status.setWordWrap(bool(problem))
         _show_indicator(self._status, colour, text)
         # The address somebody else types is the one of the network, when there is one.
         shown = addresses[1:] or addresses
@@ -1313,6 +1526,8 @@ class ObserverTab(QWidget):
         else:
             colour = LED_OK_COLOR
             status = tr("Spectator") if self._spectator.isChecked() else tr("Race engineer")
+            if session.get("driver_away"):
+                status = tr("Driver swap · Public timing")
             me = state.get("me")
             if me:
                 row = state["rows"][me["row"]]
@@ -1389,11 +1604,15 @@ class ObserverTab(QWidget):
         direction = QHBoxLayout.Direction
         width = event.size().width()
         side = 6 if width < 420 else 16
-        self._body.setContentsMargins(side, 16, side, 16)
-        self._access.setDirection(direction.TopToBottom if width < 740 else direction.LeftToRight)
-        self._control_links.setDirection(
+        self._body.setContentsMargins(side, 12, side, 12)
+        self._header.setDirection(direction.TopToBottom if width < 800 else direction.LeftToRight)
+        self._activation.setDirection(
             direction.TopToBottom if width < 460 else direction.LeftToRight
         )
+        self._modes.setDirection(direction.TopToBottom if width < 640 else direction.LeftToRight)
+        self._access.setDirection(direction.TopToBottom if width < 820 else direction.LeftToRight)
+        for buttons in (self._control_links, self._pit_links):
+            buttons.setDirection(direction.TopToBottom if width < 460 else direction.LeftToRight)
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
@@ -1573,6 +1792,8 @@ class ObserverTab(QWidget):
                 # telemetry. Never edit the snapshot used by other views.
                 state = observer_state(snap, self._places.update(snap), public_only=True)
                 state["session"]["clock_ms"] = round(now * 1000)
+                if self._relay_driver and self._engineer.isChecked():
+                    state["session"]["driver_away"] = True
             else:
                 state = observer_state(
                     snap,
@@ -1581,6 +1802,7 @@ class ObserverTab(QWidget):
                     self._tyres.update(snap),
                 )
                 self._engineer_radar(snap, state)
+                self._publish_pits(snap, state)
             if self._direct and self._connected:
                 state["session"]["replay"] = bool(snap.get("spectator_replay"))
                 state["session"]["paused"] = bool(snap.get("spectator_paused"))

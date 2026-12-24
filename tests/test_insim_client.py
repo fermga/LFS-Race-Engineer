@@ -249,6 +249,30 @@ async def test_the_current_state_is_requested_at_connect():
         assert set(ctx.players) == {4}
 
 
+@pytest.mark.parametrize("incoming_local", [False, True])
+async def test_takeover_requests_fresh_ownership_before_restoring_camera_or_driver(incoming_local):
+    async with FakeInSim() as lfs, InSimClient("127.0.0.1", lfs.port) as client:
+        conn = await lfs.connection(0)
+        await until(lambda: len(conn.tiny_requests()) >= 4)
+        await conn.send(is_sta(view_plid=1), is_npl(1, ucid=3, ptype=4), is_mci(1))
+        await until(lambda: client.spectator_camera().choices == {1})
+        previous = client.spectator_camera()
+        await conn.send(bytes((2, ISP["ISP_TOC"], 0, 1, 3, 5, 0, 0)))
+        await until(lambda: len(conn.tiny_requests()) >= 5)
+        sub_t, req = conn.tiny_requests()[4]
+        assert sub_t == TINY["TINY_NPL"] and req
+        assert not client.context.viewing_local_driver and not client.spectator_camera().choices
+        await conn.send(is_npl(1, req_i=req, ucid=5, ptype=0 if incoming_local else 4))
+        if incoming_local:
+            await until(lambda: client.context.viewing_local_driver)
+            assert not client.spectator_camera().choices
+        else:
+            await until(lambda: client.spectator_camera().choices == {1})
+            assert not client.context.viewing_local_driver
+        assert not client.set_spectator_camera(previous, 1, 0)
+        assert not any(packet[1] == ISP["ISP_SCC"] for packet in conn.received)
+
+
 async def test_version_names_and_player_list_end_to_end():
     """What LFS sends, over a socket: the version is recorded, a name in
     another alphabet is readable, and IS_PLL and TINY_CLR leave a clean state.

@@ -64,25 +64,43 @@ def _snapshot():
     }
 
 
-@pytest.mark.parametrize(
-    ("mode", "label"),
-    [("practice", "Session best"), ("qualifying", "Pole"), ("race", "Fastest lap")],
-)
-def test_record_outlasts_a_slower_lap_and_changes_hands_without_changing_the_leader(mode, label):
+@pytest.mark.parametrize(("mode", "label"), [("practice", "Session best"), ("qualifying", "Pole")])
+def test_timed_sessions_use_best_lap_order_even_when_mci_positions_disagree(mode, label):
     snap = _snapshot()
     snap["session_mode"] = mode
+    leader, observed = snap["standings"]
+    # The published list is already classified by best lap. Raw MCI
+    # positions and view_position still describe the race order.
+    snap["standings"] = [observed, leader]
+    observed.update(gap_to_leader_ms=None, interval_ms=None)
+    leader.update(pos=0, best_lap_ms=80_245, gap_to_leader_ms=11, interval_ms=11)
+    compact = build_session_view(snap, compact=True)
+    full = build_session_view(snap)
+    assert compact.position == full.position == "P1/2"
+    assert compact.leader == observed["name"]
+    assert compact.record_label == tr(label)
+    assert compact.record == "P1 · 1:20.234"
+    assert [row.pos for row in full.rows] == ["1", "2"]
+    assert full.rows[0].is_view and full.rows[0].timing.best == "fastest"
+    assert full.rows[1].gap == full.rows[1].interval == "+0.011"
+    assert observed["pos"] == snap["view_position"] == 2 and leader["pos"] == 0
+
+
+def test_record_outlasts_a_slower_lap_and_changes_hands_without_changing_the_leader():
+    snap = _snapshot()
     compact = build_session_view(snap, compact=True)
     full = build_session_view(snap)
     assert compact.rows == ()
     assert compact.leader == "Leader"
-    assert compact.record_label == tr(label)
+    assert compact.record_label == tr("Fastest lap")
     assert compact.record == "P2 · 1:20.234"
     assert full.rows[1].name_runs == ((1, "Team"), (8, " Driver"))
     assert full.rows[0].timing == TimingMarks("", "pb", "bad")
     assert (
         full.rows[1].timing == compact.timing == full.timing == TimingMarks("fastest", "bad", "pb")
     )
-    assert full.rows[1].time == (full.last if mode == "race" else full.best)
+    assert full.rows[1].time == full.last
+    assert (full.rows[1].gap, full.rows[1].interval) == ("+2.500", "+1.850")
     snap["standings"][0].update(best_lap_ms=79_010, last_lap_ms=79_010)
     assert build_session_view(snap, compact=True).record == "P1 · 1:19.010"
     first, second = build_session_view(snap).rows

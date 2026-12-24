@@ -32,7 +32,9 @@ from typing import Any
 
 from .car_alerts import dashboard_warnings, driver_events
 from .constants import WHEEL_ORDER_CANON
-from .map_markers import map_arrow, map_splits, penalty_label, race_position
+from .map_markers import map_arrow, map_finish_index, map_splits, penalty_label, race_position
+from .map_pits import map_pit_paths
+from .observer_stop import completed_stop
 from .timing_marks import timing_marks
 
 #: Seconds a place gained or lost stays marked on the page.
@@ -88,12 +90,56 @@ def _key(row: Mapping[str, Any]) -> Any:
     return plid if plid is not None else row.get("name")
 
 
-def _stint(row: Mapping[str, Any]) -> tuple[Any, str, int] | None:
+DriverKey = tuple[int, int] | str
+
+
+def _entry_id(row: Mapping[str, Any]) -> int | None:
+    value = row.get("entry_id")
+    return value if type(value) is int and 0 < value < 2**53 else None
+
+
+def _handover_count(row: Mapping[str, Any]) -> int:
+    swap = row.get("handover")
+    count = swap.get("count") if isinstance(swap, Mapping) else None
+    return count if type(count) is int and 0 < count < 2**53 else 0
+
+
+def driver_identity(row: Mapping[str, Any]) -> DriverKey:
+    """Same car, different driver even if the two public names are identical."""
+    entry = _entry_id(row)
+    if entry is not None:
+        return entry, _handover_count(row)
+    return str(row.get("name") or "")
+
+
+def _relay_fields(row: Mapping[str, Any], result: dict[str, Any]) -> None:
+    """Publish only a vehicle identifier and the previous public display name."""
+    entry = _entry_id(row)
+    if entry is None:
+        return
+    result["entry_id"] = entry
+    count = _handover_count(row)
+    if not count:
+        return
+    swap = row["handover"]
+    previous, lap = swap.get("previous"), swap.get("lap")
+    name = previous if isinstance(previous, str) and previous.strip() else None
+    data: dict[str, Any] = {
+        "count": count,
+        "lap": lap if type(lap) is int and 0 < lap <= 65535 else None,
+        "previous": name,
+    }
+    if name and _valid_name_runs(name, swap.get("previous_runs")):
+        data["previous_runs"] = swap["previous_runs"]
+    result["handover"] = data
+
+
+def _stint(row: Mapping[str, Any]) -> tuple[Any, DriverKey, int] | None:
     # A handover can reuse a PLID, and a stop can fall between snapshots.
     key = _key(row)
     if key is None:
         return None
-    return key, str(row.get("name") or ""), _int(row.get("pit_stops")) or 0
+    return key, driver_identity(row), _int(row.get("pit_stops")) or 0
 
 
 def _places(rows: Sequence[Mapping[str, Any]], mode: str) -> list[int | None]:
@@ -141,9 +187,9 @@ class PlaceWatch:
     def __init__(self, hold_s: float = HOLD_S) -> None:
         self._hold_s = float(hold_s)
         self._session: tuple[Any, str, Any, bool] | None = None
-        self._place: dict[tuple[Any, str], int] = {}
+        self._place: dict[tuple[Any, int | str], int] = {}
         #: Car -> (+1 gained or -1 lost, the clock until which it is shown).
-        self._moved: dict[tuple[Any, str], tuple[int, float]] = {}
+        self._moved: dict[tuple[Any, int | str], tuple[int, float]] = {}
         self._clock = 0.0
         self._replay_ms: int | None = None
 
@@ -181,7 +227,7 @@ class PlaceWatch:
 
         known = unique_race_places(rows) if mode == "race" else None
         places = {
-            (_key(row), str(row.get("name") or "")): place
+            (_key(row), _entry_id(row) or str(row.get("name") or "")): place
             for row, place in zip(rows, _places(rows, mode), strict=True)
             if place is not None and (known is None or place in known)
         }
@@ -422,7 +468,7 @@ class TyreWatch:
             _mode(snap),
             snap.get("session_generation"),
             _key(driver),
-            driver.get("name"),
+            driver_identity(driver),
             driver.get("pit_stops"),
         )
         lap = _int(driver.get("lap"))
@@ -662,6 +708,7 @@ def observer_state(
             entry["last_mark"] = mark.last
         if live and mark.progress:
             entry["progress"] = mark.progress
+        _relay_fields(row, entry)
         if _valid_name_runs(entry["name"], row.get("name_runs")):
             entry["name_runs"] = row["name_runs"]
         if entry["fastest"] and fastest is None:
@@ -743,6 +790,15 @@ def observer_state(
                 else None
             ),
         }
+        if (
+            current
+            and local
+            and plid is not None
+            and not snap.get("spectator_replay")
+            and not snap.get("capture_ended")
+            and (receipt := completed_stop(snap.get("view_last_stop"), plid))
+        ):
+            me["last_stop"] = receipt
     return {
         "live": live,
         "session": {
@@ -777,7 +833,7 @@ def track_outline(track: str | None) -> dict[str, Any] | None:
 
     From the track tables that come with the application (no LFS folder
     needed). ``xy`` are points in metres of the LFS world, the frame the
-    cars' positions are in, the first one at the finish line; ``bounds``
+    cars' positions are in, starting at the finish on closed circuits. ``bounds``
     are ``[x_min, y_min, x_max, y_max]`` with room for the road. ``None``
     for a track the application has no table of.
     """
@@ -795,6 +851,9 @@ def track_outline(track: str | None) -> dict[str, Any] | None:
     width = float(widths.mean()) if widths.size else 10.0
     edges = geometry.drive_edges()
     bounds = edges.reshape(-1, 2) if edges is not None else xy
+    pits = map_pit_paths(str(track), geometry) if edges is not None else ()
+    if pits:
+        bounds = np.vstack((bounds, *pits))
     step = 1 if edges is not None else max(1, len(xy) // OUTLINE_POINTS)
     # Use the same rounding as the split coordinates, including halfway cases.
     points = [[round(float(x), 2), round(float(y), 2)] for x, y in xy[::step]]
@@ -813,6 +872,13 @@ def track_outline(track: str | None) -> dict[str, Any] | None:
     }
     if edges is not None:
         result["edges"] = edges.reshape(-1, 4).round(2).tolist()
+    if pits:
+        result["pit_paths"] = [[list(point) for point in lane] for lane in pits]
+    if not geometry.closed:
+        finish = map_finish_index(str(track), geometry)
+        result["finish_index"] = (
+            finish // step if finish is not None and finish % step == 0 else None
+        )
     return result
 
 

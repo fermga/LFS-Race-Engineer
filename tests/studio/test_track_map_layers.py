@@ -27,7 +27,7 @@ from lfs_telemetry.studio import widgets  # noqa: E402
 from lfs_telemetry.studio.app import create_app  # noqa: E402
 from lfs_telemetry.studio.i18n import _ES, tr  # noqa: E402
 from lfs_telemetry.studio.signals import SignalBus  # noqa: E402
-from lfs_telemetry.studio.theme import CURSOR_COLOR  # noqa: E402
+from lfs_telemetry.studio.theme import CURSOR_COLOR, MAP_FINISH_COLOR  # noqa: E402
 from lfs_telemetry.studio.widgets import track_map_dock as dock_module  # noqa: E402
 from lfs_telemetry.studio.widgets.track_map_dock import (  # noqa: E402
     LAYER_CORNERS,
@@ -39,6 +39,11 @@ from lfs_telemetry.studio.widgets.track_map_dock import (  # noqa: E402
 )
 from lfs_telemetry.telemetry import corners as corners_module  # noqa: E402
 from lfs_telemetry.telemetry.lap import LapTelemetry  # noqa: E402
+from lfs_telemetry.telemetry.map_style import (  # noqa: E402
+    MAP_PIT_WIDTH_M,
+    MAP_RGBA,
+    MAP_SECTOR_COLORS,
+)
 from lfs_telemetry.telemetry.track.loader import load_track_geometry  # noqa: E402
 from tests.studio._dock_fixtures import (  # noqa: E402
     StubLoader,
@@ -49,7 +54,7 @@ from tests.studio._dock_fixtures import (  # noqa: E402
     make_track_from,
 )
 from tests.studio._workbook_fixtures import dispose  # noqa: E402
-from tests.track_builders import stadium_xyz  # noqa: E402
+from tests.track_builders import build_pth, circle_xyz, stadium_xyz  # noqa: E402
 
 RADIUS = 100.0
 LAP = 2.0 * math.pi * RADIUS
@@ -131,6 +136,41 @@ def test_a_pth_added_to_the_profile_is_used_without_a_restart(scene):
     deliver(bus, loader, [lap])
     assert dock.layer_action(LAYER_EDGES).isEnabled()
     assert dock._outline.isVisible() and dock.layer_problem(LAYER_EDGES) == ""
+
+
+def test_pit_guide_follows_the_edges_layer_and_the_same_source_as_the_road(scene):
+    _track, profile, dock, _bus, _loader = scene
+    guide = dock._outline.pit_lanes
+    for code in ("RO1", "AU3", "BL1"):
+        dock._sync_outline(code)
+        dock._sync_layers()
+        assert guide.isVisible() == (code != "AU3")
+        assert guide.path().isEmpty() == (code == "AU3")
+        if guide.isVisible():
+            assert dock._outline_bounds.contains(guide.path().boundingRect())
+    assert guide.pen().widthF() == MAP_PIT_WIDTH_M
+    assert guide.pen().color().getRgb() == MAP_RGBA["pitLane"]
+    dock.layer_action(LAYER_EDGES).setChecked(False)
+    assert not guide.isVisible()
+    dock.layer_action(LAYER_EDGES).setChecked(True)
+    assert guide.isVisible()
+
+    # A local BL1 with two widely separated branches must replace the
+    # bundled guide. Neither branch belongs to the circular lap ruler.
+    main = circle_xyz(100.0, 120)
+    first = np.array([[200, 0, 0], [200, 50, 0]], dtype=float)
+    second = np.array([[-200, 50, 0], [-200, 0, 0]], dtype=float)
+    (profile / "smx" / "BL1.pth").write_bytes(
+        build_pth(main, pit0_xyz=first, pit1_xyz=second, finish_node=0)
+    )
+    dock._sync_outline("BL1")
+    dock._sync_layers()
+    path = guide.path()
+    assert path.elementCount() == 4 and path.elementAt(2).isMoveTo()
+    np.testing.assert_array_equal(dock._pit_xy, np.vstack((first, second))[:, :2])
+    assert dock._outline_bounds.left() == -200 - MAP_PIT_WIDTH_M / 2
+    assert dock._outline_bounds.right() == 200 + MAP_PIT_WIDTH_M / 2
+    assert dock._track_axis.lap_length_m == pytest.approx(LAP, abs=0.1)
 
 
 def test_corrupt_pth_is_reported_but_the_lap_is_shown(scene, caplog):
@@ -543,6 +583,83 @@ def test_corner_numbers_stand_beside_the_track_on_the_outside_of_the_bend(stadiu
     assert len(_labels(dock._corner_labels)) == 2
 
 
+def test_timing_lines_stay_clear_of_laps_and_chips_with_or_without_a_picture(qapp):
+    assets = Path(__file__).resolve().parents[2] / "assets"
+    laps = [LapTelemetry.from_csv(assets / f"synthetic_BL1_FBM_lap0{i}.csv") for i in (1, 2)]
+    bus, loader = SignalBus(), StubLoader()
+    dock = TrackMapDock(loader, bus)
+    dock.resize(400, 495)
+    dock.show()
+    try:
+        deliver(bus, loader, laps)
+        for enabled in (False, True):
+            dock.layer_action(LAYER_PICTURE).setChecked(enabled)
+            assert dock.wait_until_idle()
+            qapp.processEvents()
+            assert dock._picture_item.isVisible() == enabled
+            bars = _labels(dock._mark_bars)
+            assert [bar.pen().color().name() for bar in bars] == [
+                MAP_FINISH_COLOR,
+                *MAP_SECTOR_COLORS[:2],
+            ]
+            arrow = dock._direction_arrow
+            assert arrow.isVisible() and arrow.pen().color().name() == MAP_FINISH_COLOR
+            assert dock._direction_outline.path() == arrow.path()
+            area = arrow.deviceTransform(dock._plot.viewportTransform()).mapRect(
+                arrow.boundingRect()
+            )
+            for label in _labels(dock._corner_labels):
+                assert not _chip_on_screen(dock, label).intersects(area)
+            for bar in bars:
+                transform = bar.deviceTransform(dock._plot.viewportTransform())
+                stroke = transform.map(bar.line())
+                assert stroke.length() >= 19.9
+                area = QRectF(stroke.p1(), stroke.p2()).normalized().adjusted(-2, -2, 2, 2)
+                for label in _labels(dock._corner_labels):
+                    assert not _chip_on_screen(dock, label).intersects(area)
+        # A close view still shows the physical span of the road.
+        center = bars[0].line().center()
+        dock._plot.getViewBox().setRange(
+            rect=QRectF(center.x() - 50, center.y() - 50, 100, 100), padding=0
+        )
+        qapp.processEvents()
+        assert bars[0].scale() == 1
+    finally:
+        dispose(dock)
+
+
+def test_profile_splits_are_in_lap_order_and_give_way_to_captured_times(scene):
+    track, _profile, dock, bus, loader = scene
+    track.pth_path.write_bytes(
+        build_pth(circle_xyz(RADIUS, 120), finish_node=30, split_nodes=(75, 15))
+    )
+    deliver(bus, loader, [make_lap(track)])
+    bars = _labels(dock._mark_bars)
+    assert len(bars) == 3
+    for bar, index in zip(bars, (0, 45, 105), strict=True):
+        middle = bar.line().center()
+        assert (middle.x(), middle.y()) == pytest.approx(tuple(track.profile.pos[index, :2]))
+    lap = make_lap(track, "timed.csv")
+    lap.raw["ctx_view_last_split1_ms"] = 5_000.0
+    deliver(bus, loader, [lap])
+    bars = _labels(dock._mark_bars)
+    assert len(bars) == 2
+    middle = bars[1].line().center()
+    assert (middle.x(), middle.y()) == pytest.approx(tuple(track.at(200.0)[0][:2]), abs=0.1)
+
+
+def test_a_partial_trace_with_only_a_split_does_not_get_a_finish_arrow(scene):
+    track, _profile, dock, bus, loader = scene
+    dock.show()
+    deliver(bus, loader, [make_lap(track)])
+    assert dock._direction_arrow.isVisible()
+    partial = make_lap(track, "partial.csv", start_m=50, length_m=400, track_name=None)
+    partial.raw["ctx_view_last_split1_ms"] = 5_000.0
+    deliver(bus, loader, [partial])
+    assert [bar.pen().color().name() for bar in _labels(dock._mark_bars)] == [MAP_SECTOR_COLORS[0]]
+    assert not dock._direction_arrow.isVisible() and not dock._direction_outline.isVisible()
+
+
 def test_finish_line_is_a_white_bar_without_a_text_label(stadium, qapp):
     track, _profile, dock, bus, loader = stadium
     deliver(bus, loader, [make_lap(track)])
@@ -564,6 +681,9 @@ def test_finish_line_is_a_white_bar_without_a_text_label(stadium, qapp):
     )
     dock.layer_action(LAYER_SECTORS).setChecked(False)
     assert not bars[0].isVisible()
+    assert not dock._direction_arrow.isVisible() and not dock._direction_outline.isVisible()
+    dock.layer_action(LAYER_SECTORS).setChecked(True)
+    assert dock._direction_arrow.isVisible() and dock._direction_outline.isVisible()
     assert _labels(dock._corner_labels)
 
 
@@ -577,12 +697,7 @@ def test_sector_lines_are_where_the_laps_say_the_splits_are(stadium, qapp):
     deliver(bus, loader, [lap])
     qapp.processEvents()
     bars = [bar for bar in dock._mark_bars if bar.isVisible()]
-    assert [bar.pen().color().name() for bar in bars] == [
-        "#ffffff",
-        "#ffd166",
-        "#55d9ff",
-        "#ff82c8",
-    ]
+    assert [bar.pen().color().name() for bar in bars] == [MAP_FINISH_COLOR, *MAP_SECTOR_COLORS]
     dock.layer_action(LAYER_CORNERS).setChecked(False)
     assert not any(
         item.isVisible()

@@ -575,7 +575,7 @@ def test_session_rows_have_a_text_per_column(qapp):
     assert (leader.pos, leader.name, leader.lap, leader.time) == ("1", "AI 1", "3", "1:41.259")
     assert (leader.gap, leader.interval, leader.pit) == ("", "", "")
     assert (second.gap, second.interval, second.pit) == ("+0.7", "+0.7", "2")
-    assert third.pit != "1" and "1" in third.pit, "in the pit lane now, one stop made"
+    assert third.pit == "1", "Only the completed stops count, even in the pit lane."
     assert fourth.gap == "+1L"
     assert view.rows[-1].gap == "+8.4" and view.rows[-1].is_view
     assert (view.ahead, view.behind) == ("6.5 s", fmt.NO_VALUE)

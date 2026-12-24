@@ -33,6 +33,8 @@ from ...theme import (
     OVERLAY_LINE,
     OVERLAY_TEXT,
 )
+from .._map_direction import direction_arrow
+from .._map_road import pit_lane_path, pit_lane_pen, road_path, with_pit_bounds
 from ..live_data_source import LiveDataSource, snapshot_observed_row
 from ._base import _LiveModuleWindow
 
@@ -74,10 +76,23 @@ class _MapView:
 @dataclass(frozen=True, slots=True)
 class _Circuit:
     path: QPainterPath
+    pit_lanes: QPainterPath
     bounds: QRectF
-    start: SplitLine
+    start: SplitLine | None
     mean_width: float
     sections: dict[tuple[float, float], QLineF]
+
+
+def _finish(points: list[list[float]], index: int | None) -> SplitLine | None:
+    """Closed paths begin at the line. An open road may end later or have no timing."""
+    if index is None or not 0 <= index < len(points):
+        return None
+    x, y = points[index]
+    before = points[max(0, index - 1)]
+    after = points[min(len(points) - 1, index + 1)]
+    dx, dy = after[0] - before[0], after[1] - before[1]
+    length = max(0.001, math.hypot(dx, dy))
+    return SplitLine(x, y, -dy / length, dx / length)
 
 
 @lru_cache(maxsize=12)
@@ -87,41 +102,29 @@ def _circuit(code: str) -> _Circuit | None:
     if not outline:
         return None
     points = outline["xy"]
-    start_x, start_y = points[0]
-    dx, dy = points[1][0] - start_x, points[1][1] - start_y
-    length = max(0.001, math.hypot(dx, dy))
-    start = SplitLine(start_x, start_y, -dy / length, dx / length)
+    start = _finish(points, outline.get("finish_index", 0))
     sections = {}
     if edges := outline.get("edges"):
-        # Walk the two edges in opposite directions. Winding fill keeps
-        # overlapping sections solid, including where a bridge crosses.
-        path = QPainterPath()
-        path.setFillRule(Qt.FillRule.WindingFill)
-        path.moveTo(*edges[0][:2])
-        for (x, y), edge in zip(points, edges, strict=True):
-            sections[x, y] = QLineF(*edge)
-            path.lineTo(*edge[:2])
-        if outline["closed"]:
-            path.closeSubpath()
-            path.moveTo(*edges[-1][2:])
-        for edge in reversed(edges):
-            path.lineTo(*edge[2:])
-        path.closeSubpath()
+        lines = [QLineF(*edge) for edge in edges]
+        path = road_path(lines, closed=outline["closed"])
+        sections = {(x, y): line for (x, y), line in zip(points, lines, strict=True)}
     else:
         # Older tables have only the reference path.
-        path = QPainterPath(QPointF(start_x, start_y))
+        path = QPainterPath(QPointF(*points[0]))
         for x, y in points[1:]:
             path.lineTo(x, y)
         if outline["closed"]:
             path.closeSubpath()
     x0, y0, x1, y1 = outline["bounds"]
-    return _Circuit(path, QRectF(x0, y0, x1 - x0, y1 - y0), start, outline["width"], sections)
+    pits = pit_lane_path(outline.get("pit_paths", ()))
+    bounds = with_pit_bounds(QRectF(x0, y0, x1 - x0, y1 - y0), pits)
+    return _Circuit(path, pits, bounds, start, outline["width"], sections)
 
 
 def _gate(
     circuit: _Circuit, line: SplitLine, projection: QTransform, minimum: float
 ) -> tuple[QPointF, QPointF, float]:
-    """Use the local road centre and width, preserving the outward label side."""
+    """Use the local road centre and width, preserving the outward normal."""
     middle = QPointF(line.x, line.y)
     normal = QPointF(line.nx, line.ny)
     # Observer keys each timing line by the same centimetre-rounded PTH point.
@@ -196,11 +199,16 @@ def _cars(snap: Mapping[str, Any], projection: QTransform, area: QRectF) -> tupl
 
 
 def _pit_badges(
-    cars: tuple[_Car, ...], bounds: QRectF, unit: float, metrics: QFontMetricsF
+    cars: tuple[_Car, ...],
+    bounds: QRectF,
+    unit: float,
+    metrics: QFontMetricsF,
+    timing: tuple[QRectF, ...] = (),
 ) -> list[tuple[_Car, QRectF]]:
-    """Reserve the arrows before placing any pit badges."""
+    """Reserve car markers, timing lines and direction before placing pit badges."""
     r = _RADIUS * unit
-    reserved = [QRectF(car.x - r, car.y - r, 2 * r, 2 * r) for car in cars]
+    reserved = list(timing)
+    reserved.extend(QRectF(car.x - r, car.y - r, 2 * r, 2 * r) for car in cars)
     labels: list[tuple[_Car, QRectF]] = []
     w = max(metrics.horizontalAdvance("P") + 4 * unit, 12 * unit)
     h = metrics.height()
@@ -263,7 +271,13 @@ def _draw_road(
     projection: QTransform,
     unit: float,
     splits: tuple[SplitLine, ...],
-) -> None:
+    area: QRectF,
+) -> tuple[QRectF, ...]:
+    """Paint the static map and cache its timing marks' footprints for pit badges."""
+    if not circuit.pit_lanes.isEmpty():
+        pit_path = projection.map(circuit.pit_lanes)
+        p.strokePath(pit_path, pit_lane_pen(projection.m11()))
+        p.strokePath(pit_path, pit_lane_pen(guide=True))
     path = projection.map(circuit.path)
     # A dark edge keeps the road visible with a transparent panel over a bright sky.
     if circuit.sections:
@@ -280,21 +294,39 @@ def _draw_road(
             p.strokePath(path, pen)
     if circuit.sections:
         p.fillPath(path, OVERLAY_LINE)
-    # These bars share the road bitmap below every arrow and pit badge.
-    for line, sector_colour in zip(splits, MAP_SECTOR_COLORS, strict=False):
-        middle, normal, span = _gate(circuit, line, projection, 8 * unit)
+    # Keep both ends visible past a car crossing the line, even at minimum
+    # size. All timing marks stay in the road cache beneath the moving arrows.
+    thickness = max(2.0, 2.4 * unit)
+    colours = (MAP_FINISH_COLOR, *MAP_SECTOR_COLORS)
+    timing = []
+    for line, stripe in zip((circuit.start, *splits), colours, strict=False):
+        if line is None:
+            continue
+        middle, normal, span = _gate(circuit, line, projection, 10 * unit)
         end = normal * span
-        p.setPen(QPen(OVERLAY_INK, 4 * unit))
+        p.setPen(QPen(OVERLAY_INK, thickness + 2 * unit))
         p.drawLine(middle - end, middle + end)
-        p.setPen(QPen(QColor(sector_colour), 2 * unit))
+        p.setPen(QPen(QColor(stripe), thickness))
         p.drawLine(middle - end, middle + end)
-    # A short perpendicular stripe at the timing line, including on reversed tracks.
-    center, normal, span = _gate(circuit, circuit.start, projection, 5 * unit)
-    across = normal * span
-    p.setPen(QPen(OVERLAY_INK, 4 * unit))
-    p.drawLine(center - across, center + across)
-    p.setPen(QPen(QColor(MAP_FINISH_COLOR), 2 * unit))
-    p.drawLine(center - across, center + across)
+        pad = thickness / 2 + unit
+        bounds = QRectF(middle - end, middle + end).normalized()
+        timing.append(bounds.adjusted(-pad, -pad, pad, pad))
+        if line is circuit.start:
+            # At the finish the normal points to the driver's left. Keep this
+            # order in screen space, including on the reversed layouts.
+            arrow = direction_arrow(QLineF(middle + end, middle - end), area, unit)
+            for ink, width in (
+                (OVERLAY_INK, max(3.0, 4 * unit)),
+                (QColor(stripe), max(1.5, 2 * unit)),
+            ):
+                pen = QPen(ink, width)
+                pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+                pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+                p.strokePath(arrow, pen)
+            if not arrow.isEmpty():
+                pad = max(1.5, 2 * unit)
+                timing.append(arrow.boundingRect().adjusted(-pad, -pad, pad, pad))
+    return tuple(timing)
 
 
 class TrackMapWindow(_LiveModuleWindow):
@@ -305,6 +337,7 @@ class TrackMapWindow(_LiveModuleWindow):
     def __init__(self, source: LiveDataSource, *, opacity: float = 0.85) -> None:
         self._road_key: tuple[Any, ...] | None = None
         self._road = QImage()
+        self._timing_areas: tuple[QRectF, ...] = ()
         super().__init__(source, size=_SIZE, title="LFS Live - track map", opacity=opacity)
 
     def _area(self) -> QRectF:
@@ -344,17 +377,22 @@ class TrackMapWindow(_LiveModuleWindow):
             painter = QPainter(image)
             try:
                 painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-                projection = _projection(circuit, self._area(), self._px(13))
-                _draw_road(painter, circuit, projection, self._unit(), splits)
+                area = self._area()
+                projection = _projection(circuit, area, self._px(13))
+                self._timing_areas = _draw_road(
+                    painter, circuit, projection, self._unit(), splits, area
+                )
             finally:
                 painter.end()
             self._road, self._road_key = image, key
         return self._road
 
     def _paint_content(self, p: QPainter, view: _MapView) -> None:
-        self._draw_caption(p, tr("Track map").upper(), view.track, OVERLAY_DRIVER)
+        # A known circuit still has timing lines while waiting for positions.
+        caption = view.message if view.track and view.message else tr("Track map").upper()
+        self._draw_caption(p, caption, view.track, OVERLAY_DRIVER)
         area = self._area()
-        if view.message:
+        if not view.track:
             if not self.is_stale:
                 self._draw_text(
                     p,
@@ -373,7 +411,7 @@ class TrackMapWindow(_LiveModuleWindow):
             return
         font = self._font(9.5, QFont.Weight.Bold)
         p.setFont(font)
-        for _, box in _pit_badges(view.cars, area, unit, QFontMetricsF(font)):
+        for _, box in _pit_badges(view.cars, area, unit, QFontMetricsF(font), self._timing_areas):
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(OVERLAY_TEXT)
             p.drawRoundedRect(box, 3 * unit, 3 * unit)

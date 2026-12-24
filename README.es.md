@@ -100,14 +100,16 @@ con otras vueltas.
 Usa *Ver → Restablecer disposición* para recuperar la distribución inicial
 de los paneles.
 
-Análisis y Observador dibujan la calzada y sus bordes con la misma
-geometría para 95 trazados. La anchura puede variar a lo largo de la
+Análisis, Observador y el overlay usan la misma geometría para 95
+trazados. Una guía de color azul grisáceo muestra el recorrido de boxes
+en 83 de ellos, 16 con dos ramales. La anchura puede variar a lo largo de la
 vuelta y cada borde puede quedar a distinta distancia del trazado de
 referencia. Los bordes sirven de guía visual. El mapa no reproduce con
 exactitud los pianos ni los límites de colisión.
 
 La imagen aérea calibrada se muestra por defecto al 35 % de opacidad
-cuando está disponible. Para ocultarla o recuperarla, usa *Capas →
+cuando está disponible. Al seguir un coche en Observador, la opacidad sube
+al 68 % para distinguir el asfalto cercano. Para ocultarla o recuperarla, usa *Capas →
 Imagen aérea* en Análisis o el botón de imagen bajo *Mapa* en
 Observador. LA carece de imagen y en KY8 y KY8R solo cubre parte del
 trazado. Si la imagen no carga, el mapa sigue funcionando. Observador
@@ -398,6 +400,11 @@ dos modos.
   Studio verifique que los datos en directo son de un piloto humano
   de este equipo. No está disponible si eres espectador, sigues a otro
   piloto, usas la IA o ves una repetición.
+  También puedes [autorizar al ingeniero a preparar tu próxima parada](src/lfs_telemetry/data/docs/MANUAL.es.md#próxima-parada-f12).
+  Puede revisar las instrucciones de combustible, neumáticos, reparación
+  y reglaje antes de enviarlas a tu LFS. Este permiso empieza desactivado.
+  *Última parada* muestra el tiempo detenido, los trabajos registrados y
+  las estimaciones de combustible disponibles incluso sin permiso de F12.
 
 Sin una invitación por Internet, la página vuelve a *Espectador* si se
 pierde la verificación, cambia el piloto o la sesión, desactivas la
@@ -445,7 +452,7 @@ elegir un piloto y la vista *TV*, *Cabina*, *Persecución* o *Aérea*.
 Abrir el Observador conserva la vista actual. Puedes dirigir el vídeo
 compartido con el panel flotante del overlay cerrado y ambos navegadores
 en modo de solo lectura. Todos ven la misma imagen de LFS. Cada navegador
-puede elegir A, B y *Seguir en el mapa* de forma independiente.
+puede elegir sus propias fichas y el coche que sigue en el mapa.
 
 **El control de cámara** empieza desactivado. En *Espectador*, marca
 *Permitir que mi invitado elija el piloto y la cámara de LFS* en la fila
@@ -457,12 +464,16 @@ usar *Auto*, cambiar *Panel LFS*, controlar repeticiones ni descargar skins.
 *Ingeniero de carrera* no permite controlar la cámara.
 
 **Entre carreras**, tu ingeniero conserva el acceso incluso si se reinicia
-la carrera o entras en boxes. Cuando LFS pierde la identificación del
-piloto local, aparece *Esperando al piloto*. Se ocultan las lecturas
-anteriores y la telemetría se reanuda en cuanto la captura activa vuelve
-a identificarte. Nunca se muestra la telemetría privada de otro piloto.
-El vídeo iniciado con *Ver en directo* continúa, incluidos los menús y el
-chat de LFS.
+la carrera o entras en boxes. Las lecturas privadas requieren un piloto
+local verificado. Durante un relevo solo queda el cronometraje público.
+Se desactivan los controles y se pausa el vídeo. Si había una transmisión
+activa, el reproductor intenta reanudarla cuando vuelves al volante.
+
+**El control remoto de boxes** se pausa al entrar en boxes o ceder el
+volante en carrera. Se reactiva sin repetir el código para el mismo
+dispositivo autorizado cuando vuelves a pista con el mismo coche en esa
+carrera. Puedes revocarlo durante la pausa. Cada orden requiere revisión
+y confirmación. En red local, el enlace de control sirve para una parada.
 
 **Para retirar el acceso a un dispositivo**, pulsa *Desconectar* en su
 fila de Studio. El invitado también puede pulsar *Desconectar* en su
@@ -488,7 +499,7 @@ audio de LFS opcional. Comprueba que tienes suficiente ancho de banda de
 subida para ambas. WebRTC usa STUN para conocer las direcciones públicas.
 El anfitrión y cada invitado pueden ver la IP pública del otro.
 Algunas redes con NAT o IPv6 pueden impedir el vídeo. Los tiempos,
-el mapa, las comparativas A/B y la telemetría compartida siguen disponibles.
+el mapa, las fichas y la telemetría compartida siguen disponibles.
 
 Para usar un móvil **en tu propia red**, activa *Permitir el acceso desde
 mi red local* y abre la dirección de red. Studio usa normalmente el puerto 8765 y puede
@@ -504,7 +515,7 @@ abrir el control local cuando LFS permita cambiar de cámara.
 Si cedes la cámara a un invitado, el navegador local pierde
 el control. Para un operador de confianza en tu red local, activa el
 acceso por red y usa *Copiar enlace de control*. Mantén el enlace en
-privado. Desmarca el permiso para revocarlo. A, B y *Seguir en el mapa*
+privado. Desmarca el permiso para revocarlo. Las fichas y *Seguir en el mapa*
 funcionan de forma independiente de *Cámara de LFS*.
 
 El **[vídeo local opcional](src/lfs_telemetry/data/docs/MANUAL.es.md#retransmisión-en-el-pc-de-lfs)**
@@ -562,10 +573,10 @@ Un cambio manual en LFS tiene prioridad. Elegir la ventana desde el
 navegador por sí solo no activa la alternancia.
 
 En *Ingeniero de carrera*, el vídeo opcional está disponible en
-*General*, *Pilotos*, *Mapa* e *Ingeniero*. Abre *Ingeniero* para ver
+*General*, *Seguimiento*, *Mapa* e *Ingeniero*. Abre *Ingeniero* para ver
 la imagen en grande junto a la telemetría del piloto. Puedes pasar a
 *Pantalla completa* desde cualquiera de esas vistas. Al cambiar de
-pestaña se mantiene la misma emisión. Elegir A, B o un coche en el mapa
+pestaña se mantiene la misma emisión. Elegir pilotos en las fichas o en el mapa
 no cambia la imagen. El vídeo sigue en directo, sin capas, filtros
 ni mandos de la cámara de LFS.
 
@@ -582,16 +593,15 @@ con sus colores de LFS. Funciona a pantalla completa, en la red local y
 por Internet sin permiso de cámara. Al rebobinar, el nombre sigue al vídeo.
 Para ocultarlo, desmarca *En cámara* en *Retransmisión → Capas*.
 
-*Sesión* y los avisos empiezan desactivados. Activa *Sesión* para
-seguir a todos los pilotos. Si la tabla no cabe, las páginas se alternan.
-En carrera verás la vuelta en curso, el tiempo de la última vuelta,
-la diferencia con el líder, el intervalo con el coche de delante y
-las paradas. En entrenamientos y clasificación verás las mejores vueltas,
-las diferencias y los intervalos.
+La clasificación aparece al lado del vídeo o debajo, sin tapar la imagen.
+Si tienes abiertos los mandos de cámara, pulsa *Posiciones* para volver
+a la tabla. Los avisos temporales empiezan desactivados.
 
 En *Cuando ocurra*, activa por separado los avisos de nueva mejor vuelta,
-luchas en pista, entradas en boxes e incidentes destacados. Estos ajustes
-solo afectan a tu reproductor. La lista de *Acciones* sigue fuera del vídeo.
+luchas en pista, entradas en boxes e incidentes destacados. Un aviso puede
+referirse a otro coche. Estos ajustes solo afectan a tu reproductor. El modo
+*Auto* elige por separado a qué piloto seguir. La lista de *Acciones* sigue
+fuera del vídeo.
 
 A pantalla completa, *Retransmisión* mantiene visibles las capas activas.
 Solo el operador autorizado ve los mandos de cámara.
@@ -618,10 +628,10 @@ genera un código para ver el directo en otro dispositivo.
   de reproducción mueven la partida **en LFS**, incluso desde la pestaña
   *Cámara de LFS* del operador.
 
-En *General* tienes la clasificación, los selectores A y B y una
+En *General* tienes la clasificación, cuatro selectores de pilotos y una
 síntesis de cada piloto elegido. En el ordenador también ves el mapa
-y la lista de *Acciones*. Pulsa *Mapa* para ampliarlos o *Pilotos* para ver las
-fichas completas y comparar. Ambas vistas conservan la clasificación
+y la lista de *Acciones*. Pulsa *Mapa* para ampliarlos o *Seguimiento*
+para ver las fichas completas. Ambas vistas conservan la clasificación
 compacta en el ordenador.
 
 En modo *Ingeniero de carrera*, *General* añade tus datos principales.
@@ -629,7 +639,7 @@ Pulsa *Ingeniero* para ver la telemetría completa junto al mapa y a
 la lista de *Acciones*. Ese panel muestra solo tus propios mandos de
 acelerador, freno, embrague y dirección, incluso con el vídeo apagado.
 En el móvil, abre *Mapa* para consultar las acciones de la sesión.
-Al cambiar de vista conservas las fichas A y B y el seguimiento en el mapa.
+Al cambiar de vista conservas las fichas y el seguimiento en el mapa.
 En navegadores compatibles, puedes deslizar el dedo hacia abajo en
 cualquier parte del Observador sin recargar la página por accidente.
 
@@ -652,9 +662,8 @@ junto a cada puesto indica si el piloto gana tiempo (verde) o lo pierde
 (rojo) respecto al mismo parcial de su mejor vuelta. El mapa conserva sus
 colores. Consulta la [guía de tiempos](src/lfs_telemetry/data/docs/MANUAL.es.md#122-seguir-la-sesión).
 
-En carrera, unos corchetes azules en la tabla marcan hasta tres
-luchas. La fila del perseguidor muestra el cambio de intervalo entre
-puntos de cronometraje. Si es negativo, se ha acercado. Si se captó
+En carrera, un intervalo en verde indica que la distancia en tiempo
+se ha reducido desde el parcial anterior. En rojo, ha aumentado. Si se captó
 la parrilla de salida, la clasificación también muestra los
 puestos ganados o perdidos. En entrenamientos y clasificación,
 *Vueltas en mejora* indica quién va por debajo de su mejor marca al
@@ -664,20 +673,23 @@ bate el tiempo de la pole provisional en ese punto.
 En [*Acciones*](src/lfs_telemetry/data/docs/MANUAL.es.md#consultar-las-acciones),
 bajo el mapa o el vídeo, verás los últimos 40 avisos públicos que recibe el
 Observador, con el más reciente arriba. Desplázate por la lista para
-consultar tiempos, cambios de líder, banderas, paradas, reparaciones,
+consultar tiempos, cambios de líder, banderas, paradas, relevos, reparaciones,
 sanciones, incidentes, abandonos y llegadas a meta.
 
-Usa los desplegables *Piloto A* y *Piloto B* para asignar o cambiar
-pilotos. Para vaciar una ficha, elige la opción sin nombre de piloto
-(*Piloto A* o *Piloto B*). Abre *Pilotos* para comparar velocidad,
-tiempos, media de tres vueltas y sectores. Cada ficha muestra también
-las paradas y, en carrera, el intervalo con el piloto de delante.
+Abre [*Seguimiento*](src/lfs_telemetry/data/docs/MANUAL.es.md#125-seguimiento).
+Elige un nombre para ver una sola ficha o hasta cuatro pilotos distintos
+en los desplegables de *Piloto A* a *Piloto D*. Para vaciar una ficha,
+elige la opción sin nombre. Consulta velocidad, tiempos, media de tres
+vueltas, sectores, paradas y, en carrera, el intervalo con el piloto de
+delante. En un relevo, las fichas, el halo del mapa y el seguimiento
+se mantienen en el mismo coche. El nombre y los colores se actualizan
+con el nuevo piloto.
 
-- Cada ficha resta los datos del otro piloto a los suyos. En A,
-  `Δ B` significa `A − B`. En B, `Δ A` significa `B − A`.
-- En *Ingeniero de carrera*, `Δ Obs` compara además a cada rival
-  contigo. Puedes desactivarlo en cada ficha. Si ocupas A o B,
-  esa diferencia ya aparece en las dos fichas.
+- Cada ficha compara a su piloto con los demás elegidos. En A,
+  `Δ B` significa `A − B`, `Δ C` significa `A − C` y `Δ D` significa `A − D`.
+- En *Ingeniero de carrera*, si tu coche está fuera de la selección,
+  puedes activar `Δ Obs` en la ficha que quieras para comparar a ese
+  piloto contigo. Esta opción empieza desactivada.
 
 La tabla de posiciones y las fichas se actualizan sector a sector.
 Cada pareja conserva el último dato comparable hasta que ambos
@@ -686,17 +698,16 @@ se atenúan y un guion indica que falta el dato. Al cruzar la meta se
 destaca brevemente el último sector.
 
 Para localizar a un piloto, pulsa su fila en la tabla, su flecha en
-el mapa, su nombre en *Vueltas en mejora* o la letra A o B junto a un
-piloto asignado. Se resalta la fila y un halo blanco rodea su flecha.
+el mapa, su nombre en *Vueltas en mejora* o la letra de su ficha.
+Se resalta la fila y un halo blanco rodea su flecha.
 Las fichas, el seguimiento en el mapa y la cámara de LFS se mantienen.
 Esc quita solo el resaltado.
 
 Haz clic derecho en una flecha del mapa o una fila de la tabla para
-elegir *Marcar como A*, *Marcar como B* o *Seguir en el mapa*. Si ya
-hay una ficha de ese piloto, verás *Quitar de A* o *Quitar de B* y
-la otra opción estará desactivada. Si sigues su coche, el menú ofrece
-*Mapa global*. En una pantalla táctil usa los desplegables *Piloto A*,
-*Piloto B* y *Seguir en el mapa*.
+asignar una letra de la A a la D o elegir *Seguir en el mapa*. Si el
+piloto ya tiene ficha, verás *Quitar de* con su letra y las demás
+estarán desactivadas. Si sigues su coche, el menú ofrece *Mapa global*.
+En una pantalla táctil usa los desplegables de pilotos y *Seguir en el mapa*.
 
 En *Seguir en el mapa*, elige al piloto por puesto y nombre. El mapa
 centra su coche con zoom fijo y el norte arriba. El icono de mira del
@@ -704,13 +715,16 @@ menú también identifica en la tabla a quién sigues. El punto verde
 marca al piloto observado. Para volver al circuito completo, elige
 *Mapa global*.
 
-La tabla distingue contactos, salidas de trazado, sanciones, reparaciones
-y abandonos. La ficha muestra la velocidad de acercamiento del impacto
-cuando LFS la comunica. *Información de sesión* del overlay conserva
-sanciones, reparaciones, abandonos y avisos mecánicos del piloto observado.
+Las fichas de piloto y las tablas del Observador y de la capa
+*Información de sesión* del overlay solo muestran avisos de sanciones
+vigentes y abandonos. La vista compacta personal solo muestra las
+sanciones de tu piloto. Consulta los demás sucesos en *Acciones*.
+En *Seguimiento*, pulsa la letra para
+ir a una ficha o activa *Vista compacta* para ver juntos los tiempos y
+parciales de hasta cuatro pilotos.
 
 En *Ingeniero de carrera*, el panel *Piloto observado* mantiene tu
-telemetría independientemente de A y B. La marcha y la velocidad se
+telemetría independientemente de las fichas. La marcha y la velocidad se
 actualizan en directo. La diferencia de velocidad compara el último
 punto de cronometraje con el mismo punto de tu mejor vuelta.
 
@@ -741,9 +755,10 @@ punto de cronometraje con el mismo punto de tu mejor vuelta.
   porcentaje del depósito.
 
 Ambos mapas usan flechas del mismo tamaño y sin números. Los dos modos
-del Observador muestran **A en cian** y **B en lila**. En *Ingeniero de
-carrera* tu coche sigue en verde aunque esté en una ficha. Al pulsar un
-piloto aparece un halo blanco sin cambiar el color de su flecha.
+del Observador muestran **A en azul eléctrico**, **B en fucsia**, **C en cian**
+y **D en lila**. En *Ingeniero de carrera* tu coche sigue en verde
+aunque esté en una ficha. Al pulsar un piloto aparece un halo blanco
+sin cambiar el color de su flecha.
 
 Para los demás pilotos, *Espectador* usa oro para P1, plata azulada para
 P2, bronce para P3 y blanco para el resto. En práctica y clasificación
@@ -758,7 +773,7 @@ orientación, aparece un cuadrado hueco. Se conservan el color, la
 marca de boxes y el halo.
 La **P** señala los coches en boxes.
 Para ver los avisos, activa la capa **Banderas** del overlay o consulta
-la cabecera, la tabla y el panel del piloto en el Observador.
+la cabecera y *Acciones* en el Observador.
 
 ## Solución de problemas
 

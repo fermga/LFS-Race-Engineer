@@ -671,7 +671,6 @@ def test_new_timing_cancels_an_unconfirmed_repair_without_claiming_success(cross
         (InSimPlayerTelepit(1), object_hit(1), npl(1)),
         (InSimPlayerLeaves(1), npl(1, name="Next")),
         (npl(1, ucid=2, req_i=1),),
-        (InSimTakeOverCar(1, 0, 2),),
         (rst(),),
         (replace(sta(), track="AS1"),),
         (replace(sta(), race_in_progress=2),),
@@ -691,6 +690,15 @@ def test_driver_events_never_transfer_to_a_new_driver_or_session(interruption):
     }
     feed(ctx, *interruption, InSimPitStopFinish(1, 5_000))
     assert ctx.driver_events(1) == {}
+
+
+def test_handover_drops_the_old_drivers_incident_but_keeps_repairs_on_the_same_car():
+    ctx = feed(RaceContext(), sta(), rst(), npl(1), object_hit(1), replace(pit(1), work=PSE_FR_DAM))
+    feed(ctx, InSimTakeOverCar(1, 0, 2), npl(1, ucid=2, req_i=1, ptype=PTYPE_REMOTE))
+    assert ctx.driver_events(1) == {"repair": "repairing", "zones": ["front"]}
+    feed(ctx, InSimPitStopFinish(1, 5_000))
+    assert ctx.driver_events(1) == {"repair": "repaired", "zones": ["front"]}
+    assert len(ctx.pit_stops) == 1 and ctx.pit_stops[0].completed
 
 
 def test_driver_events_clear_on_disconnect_and_reconnection():

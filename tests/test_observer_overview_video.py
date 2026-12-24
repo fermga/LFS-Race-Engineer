@@ -11,11 +11,14 @@ def test_broadcast_is_not_a_navigation_tab_and_there_is_one_live_player():
     assert PAGE.count('id="view-broadcast"') == PAGE.count('id="bc-live"') == 1
 
 
-def test_spectator_graphics_keep_session_and_alerts_separate_from_engineer_inputs():
-    for layer in ("session", "event", "record", "battle", "pits"):
+def test_spectator_graphics_keep_alerts_and_leave_standings_outside_the_video():
+    for layer in ("on-air", "event", "record", "battle", "pits"):
         assert PAGE.count(f'id="bc-{layer}-toggle"') == 1
-    for panel in ("session", "event"):
-        assert PAGE.count(f'id="bc-{panel}-strap"') == 1
+    assert PAGE.count('id="bc-event-strap"') == 1
+    assert PAGE.count('id="bc-board"') == 1
+    assert "bc-session-" not in PAGE
+    assert "broadcastSession" not in PAGE
+    assert "bc-fixed-label" not in PAGE
     for old in ("pedals", "driver", "tower", "fastest"):
         assert f'id="bc-{old}-toggle"' not in PAGE
     for old in ("pedals", "driver-strap", "driver-option", "tower", "fastest-strap"):

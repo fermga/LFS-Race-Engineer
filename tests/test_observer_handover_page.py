@@ -1,0 +1,197 @@
+"""Observer handover notices and permission changes in the embedded page."""
+
+from tests.test_observer_server import _DRIVER_DOM, _WHEEL_CLOCK, _run_page_script
+
+
+def test_handover_details_stay_in_actions_only():
+    _run_page_script(
+        _DRIVER_DOM
+        + r"""
+T = {handover:"Cambio de piloto",h_lap:"Vuelta"};
+const change = {count:2,previous:'<A>"',previous_runs:[[4,'<A>"']],lap:7};
+const driver = {plid:1,entry_id:111,pos:1,lap:12,name:"A&B",name_runs:[[2,"A&B"]],handover:change};
+const other = {plid:2,entry_id:222,pos:2,lap:12,name:"B"};
+const state = {live:true,session:{track:"BL1",epoch:2,mode:"race"},rows:[driver,other]};
+const names = /c4">&lt;A&gt;&quot;<\/span><\/b> → <b><span class="lfs-ink c2">A&amp;B/;
+for (const side of "ABCD") {
+  const cars = {A:null,B:null,C:null,D:null};
+  cars[side] = driver;
+  cars[side==="A" ? "D" : "A"] = other;
+  const {refs} = references(state,side,driver,cars);
+  const contents = driverDetails(state,driver,side,refs);
+  assert.doesNotMatch(contents,/Cambio|handover|&lt;A&gt;|<A>|undefined|NaN/);
+}
+assert.doesNotMatch(driverDetails(state,other,"B"),/handover-line/);
+assert.equal(standingsSignals(state,driver),"");
+assert.doesNotMatch(driverDetails(state,driver,"A",[],true),/handover-line|Cambio/);
+const event = {kind:"handover",plid:driver.plid,name:driver.name,name_runs:driver.name_runs,...change};
+broadcast = {cue:e=>e===event ? "CUE" : ""};
+assert.match(logItem(event),/Vuelta 7.*Cambio de piloto.*CUE/);
+assert.match(logItem(event),names);
+assert.doesNotMatch(logItem({...event,previous:"Other"}),/c4"|&lt;A/);
+assert.match(logItem({...event,previous:null,lap:null}),/<small>—<\/small>.*<b>—<\/b> → /);
+assert.doesNotMatch(logItem({...event,previous:null,lap:null}),/null|undefined|Vuelta/);
+"""
+    )
+
+
+def test_comparison_rebinds_to_incoming_drivers_but_rejects_a_stale_choice_with_the_same_name():
+    _run_page_script(
+        _DRIVER_DOM
+        + r"""
+const sides = Array.from("ABCD");
+const rows = sides.map((side,i)=>({
+  plid:i+1,entry_id:50+i,name:"Team "+side,pos:i+1,lap:4,last_ms:70000+i*100
+}));
+const state = {live:true,session:{track:"BL1",epoch:2,mode:"race"},rows};
+sides.forEach((side,i)=>chooseSide(state,side,rows[i]));
+const show = () => syncComparison(state,resolveDriver(state));
+show();
+const open = $("pair-c");
+const CSS = {supports:()=>true};
+document.activeElement = open;
+open.matches = () => true;
+assert.match($("body-a").innerHTML,/Δ C.*−0.200/);
+state.rows = rows.map((row,i)=>i<2 ? row : {
+  ...row,name:i===2 ? row.name : "Incoming",last_ms:69500-i*100,
+  handover:{count:1,previous:row.name,lap:4}
+});
+show();
+assert.equal(selectedCar(state,open),null);
+assert.match($("body-a").innerHTML,/Δ C.*\+0.700/);
+assert.match($("body-b").innerHTML,/Δ D.*\+0.900/);
+assert.match($("name-c").innerHTML,/Team C/);
+assert.match($("name-d").innerHTML,/Incoming/);
+assert.doesNotMatch($("body-c").innerHTML+$("body-d").innerHTML,/Team C|Team D|handover-line/);
+document.activeElement = null;
+show();
+assert.equal(selectedCar(state,open),state.rows[2]);
+assert.equal(selectedCar(state,$("pair-d")),state.rows[3]);
+state.rows[3] = {...state.rows[3],entry_id:91,lap:4};
+show();
+assert.equal(slots.D,null);
+assert.equal($("body-d").innerHTML,"");
+assert.doesNotMatch($("body-a").innerHTML,/Δ D/);
+assert.match($("body-a").innerHTML,/Δ C/);
+"""
+    )
+
+
+def test_sector_and_temperature_lights_ignore_renames_and_reset_for_same_name_handover():
+    _run_page_script(
+        _DRIVER_DOM
+        + _WHEEL_CLOCK
+        + r"""
+driver.entry_id = 8192;
+state.session.sectors = 2;
+drawTyres();
+const frame = row => ({...state,rows:[{...row}]});
+last = frame(driver);
+lastSeen = now;
+advance(100);
+driver.name = "Renamed";
+driver.lap++;
+fl.temp_c++;
+drawTyres();
+assert.equal(reading("thermal-FL"),"↑");
+updateSectorLights(state,now);
+assert.ok(driver.finishUntil > now);
+for (const change of [{handover:{count:1}}, {entry_id:8193,handover:null}]) {
+  last = frame(driver);
+  lastSeen = now;
+  advance(100);
+  Object.assign(driver,change);
+  driver.lap++;
+  fl.temp_c -= 2;
+  drawTyres();
+  updateSectorLights(state,now);
+  assert.equal(reading("thermal-FL"),"");
+  assert.equal(reading("air-FL"),fl.temp_c+"°");
+  assert.equal(driver.finishUntil,undefined);
+  assert.equal(timers.size,0);
+}
+"""
+    )
+
+
+def test_public_timing_during_a_handover_does_not_replace_the_page_with_a_waiting_screen():
+    _run_page_script(
+        _DRIVER_DOM
+        + r"""
+globalThis.LFS_REMOTE = {engineer:true};
+T = {driver_away:"Relevo · Tiempos públicos",live:"Directo",no_signal:"Sin señal"};
+const incoming = {live:true,session:{mode:"race",driver_away:true,waiting_driver:true},
+  rows:[{plid:1,entry_id:10,name:"Driver",lap:8}],flags:{yellow:[]},me:null};
+let paused = [];
+pauseRemote = waiting => paused.push(waiting);
+json = async () => incoming;
+drawBoard = refreshMap = updateTrack = () => {};
+workspace = element("main");
+workspace.dataset.view = "driver";
+$("views").querySelectorAll = () => [];
+(async () => {
+  await tick();
+  assert.equal(last,incoming);
+  assert.deepEqual(paused,[]);
+  assert.equal(workspace.dataset.view,"overview");
+  assert.equal($("state").textContent,"Relevo · Tiempos públicos");
+  assert.ok($("view-car").hidden && $("driver").hidden);
+  drawHeader(incoming,true);
+  assert.equal($("state").textContent,"Sin señal");
+  drawHeader({...incoming,session:{mode:"race"}},false);
+  assert.equal($("state").textContent,"Directo");
+  await tick();
+  incoming.session.driver_away = false;
+  await tick();
+  assert.deepEqual(paused,[true]);
+})().catch(error=>{console.error(error);process.exitCode=1;});
+"""
+    )
+
+
+def test_public_timing_never_grants_camera_access_to_a_lan_or_remote_engineer():
+    _run_page_script(
+        r"""
+const assert = require("node:assert/strict");
+const flush = () => new Promise(resolve=>setImmediate(resolve));
+let send, closed = 0, disabled = 0, requests = [], finishPoll, now = 10000;
+Date.now = () => now;
+cameraControls = action => {
+  send = action;
+  return {render(){},disable(){ disabled++; },close(){ closed++; }};
+};
+globalThis.fetch = async (path,options) => {
+  requests.push(options.method);
+  if (requests.length === 2) await new Promise(resolve=>{finishPoll = resolve;});
+  return {status:200,ok:true,json:async()=>({director:{token:4},rows:[]})};
+};
+globalThis.history = {replaceState(){}};
+(async () => {
+  for (const remote of [false,true]) {
+    globalThis.location = {hash:"#camera="+"x".repeat(36),href:"http://localhost/",protocol:"http:"};
+    globalThis.LFS_REMOTE = remote ? {engineer:false} : null;
+    remoteCameraGrant = remote;
+    const sync = cameraAccess();
+    requests = [];
+    lastSeen = Date.now();
+    last = {live:true,me:null,session:{}};
+    sync(last);
+    await flush();
+    assert.deepEqual(requests,["GET"]);
+    now += 400;
+    sync(last);
+    const queued = send('{"token":4,"plid":1,"view":2}',()=>true);
+    last.session.driver_away = true;
+    finishPoll();
+    await queued;
+    assert.deepEqual(requests,["GET","GET"]);
+    sync(last);
+    last.session.driver_away = false;
+    await send('{"token":4,"plid":1,"view":2}',()=>true);
+    assert.deepEqual(requests,["GET","GET"]);
+  }
+  assert.equal(disabled,2);
+  assert.equal(closed,2);
+})().catch(error=>{console.error(error);process.exitCode=1;});
+"""
+    )

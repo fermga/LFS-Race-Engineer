@@ -21,34 +21,40 @@ BROADCAST_STYLE = r"""
   main[data-view=broadcast] #map { grid-area:1 / 2; }
   main[data-view=broadcast] #map h2 { padding:7px 10px; }
   main[data-view=broadcast] .legend { padding:5px 9px; font-size:11px; }
-  #broadcast { grid-area:1 / 1 / -1 / 2; }
-  #broadcast h2 { padding:7px 11px; gap:6px; flex-wrap:wrap; }
-  #bc-mode { margin-right:auto; display:flex; align-items:center; gap:7px; color:var(--me); }
-  #bc-quality { color:var(--dim); font:500 12px var(--figures); white-space:nowrap; }
+  #broadcast { grid-area:1 / 1 / -1 / 2; container:player / inline-size;
+    border-radius:var(--radius,12px); --bc-size:var(--control,34px); }
+  #broadcast h2 { position:relative; gap:6px; flex-wrap:wrap; padding:8px 10px; }
+  .bc-heading { display:inline-flex; align-items:center; gap:7px; color:var(--me); min-width:0;
+    margin-right:auto; font:650 13px var(--font); text-transform:none; letter-spacing:0; }
+  .bc-heading svg { flex:none; }
+  #bc-mode { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #bc-quality { color:var(--dim); font:550 12px var(--figures); letter-spacing:0; white-space:nowrap; }
   main.bc-mini:not([data-view=driver]) #bc-quality, main[data-fullscreen] #bc-quality { display:none; }
-  #view-broadcast { display:inline-flex; align-items:center; gap:5px; cursor:pointer;
-    color:var(--me); font:600 13px var(--font); padding:5px 8px; border:1px solid #425367;
-    border-radius:5px; background:#202b39; }
-  #view-broadcast:enabled:hover { border-color:var(--accent); }
+  #view-broadcast, #broadcast button, #bc-transport button, #bc-layers summary {
+    display:inline-flex; align-items:center; justify-content:center; gap:6px; flex:none;
+    border:1px solid var(--line); background:var(--panel); color:var(--text);
+    font:600 13px/1.2 var(--font); padding:5px 10px; border-radius:8px;
+    min-height:var(--bc-size,var(--control,34px)); cursor:pointer; }
+  #view-broadcast { color:var(--me); }
   #view-broadcast.active svg { color:var(--good); }
-  #broadcast button, #bc-transport button { border:1px solid #425367; background:#202b39;
-    color:var(--text); font:600 13px var(--font); padding:6px 10px; border-radius:5px;
-    min-height:32px; cursor:pointer; }
-  #broadcast button:enabled:hover, #bc-transport button:enabled:hover { border-color:var(--accent); }
-  #broadcast button[aria-pressed=true], #broadcast #bc-start { color:#b8ebff; background:#193b55;
-    border-color:#4ca6d4; }
-  #broadcast button:disabled, #bc-transport button:disabled { opacity:.45; cursor:default; }
-  #broadcast #bc-sound { padding:4px 7px; display:inline-flex; align-items:center; justify-content:center; }
-  #bc-sound svg { height:17px; width:17px; }
+  #broadcast button svg, #bc-layers summary svg { color:inherit; width:17px; height:17px; flex:none;
+    stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+  #broadcast :is(button,input,summary,select):focus-visible, #bc-transport :is(button,input):focus-visible,
+  #view-broadcast:focus-visible { outline:2px solid var(--me); outline-offset:2px; }
+  #view-broadcast:hover, #broadcast button:enabled:hover, #bc-transport button:enabled:hover,
+  #bc-layers summary:hover { border-color:var(--accent); background:var(--tile); }
+  #broadcast button[aria-pressed=true], #bc-layers[open] summary {
+    color:var(--me); background:#18354c; border-color:#427598; }
+  #broadcast button:disabled, #bc-transport button:disabled { opacity:.55; cursor:default; }
+  #broadcast #bc-sound { padding:5px 8px; }
   #bc-sound[aria-pressed=true] .bc-cross, #bc-sound[aria-pressed=false] .bc-waves { display:none; }
   #bc-sound[aria-pressed=false] svg { color:var(--dim); }
-  #bc-sound-label { margin-left:5px; font-size:12px; }
+  #bc-sound-label { font-size:12px; }
   #broadcast #bc-sound:disabled { opacity:1; color:var(--dim); border-color:var(--line); }
   main.bc-mini #bc-sound:enabled span { display:none; }
-  @media (max-width:510px) {
+  @container player (width < 490px) {
     #broadcast h2:has(#bc-sound:not([hidden])) #bc-mode { display:none; }
-    #broadcast #bc-sound { margin-left:auto; }
-    #broadcast #bc-stop { padding-inline:6px; }
+    #broadcast #bc-stop { padding-inline:7px; }
   }
   #bc-stage { flex:1; position:relative; min-height:145px; background:#090e13; overflow:hidden;
     --caption-height:clamp(24px,3.55vh,40px); }
@@ -70,62 +76,30 @@ BROADCAST_STYLE = r"""
   #bc-fit { position:absolute; inset:0; pointer-events:none; }
   #bc-frame { position:absolute; inset:0; margin:auto; overflow:hidden; container:picture / size; }
   #bc-frame video { width:100%; height:100%; position:absolute; left:0; top:0; object-fit:fill; }
-  #bc-layers { position:relative; font:600 13px var(--font); text-transform:none; letter-spacing:0; }
-  #bc-layers summary { border:1px solid #425367; background:#202b39; padding:6px 10px;
-    border-radius:5px; cursor:pointer; min-height:32px; }
-  #bc-layers[open] summary { border-color:var(--me); color:var(--me); }
-  #bc-layers div { z-index:2; position:absolute; right:0; top:calc(100% + 5px); min-width:234px;
-    max-height:min(56vh,420px); overflow:auto;
-    padding:5px; background:#18232e; border:1px solid #425367; border-radius:6px; box-shadow:0 6px 18px #0007; }
-  #bc-layers label { display:flex; gap:7px; padding:6px; align-items:center; cursor:pointer; white-space:nowrap; }
-  #bc-layers input, #bc-mini-toggle { accent-color:var(--accent); }
-  #bc-mini-option { display:flex; align-items:center; gap:4px; padding:4px 6px; cursor:pointer;
+  #bc-layers { font:600 13px var(--font); text-transform:none; letter-spacing:0; }
+  #bc-layers summary { list-style:none; }
+  #bc-layers summary::-webkit-details-marker { display:none; }
+  #bc-layers div { z-index:4; position:absolute; right:6px; top:calc(100% + 4px);
+    width:min(298px,calc(100% - 12px)); max-height:min(56vh,440px); overflow:auto;
+    padding:6px; background:var(--panel); border:1px solid var(--line);
+    border-radius:var(--radius,12px); box-shadow:0 12px 30px #0008; }
+  #bc-layers label { display:flex; gap:8px; min-height:var(--bc-size); padding:6px 9px;
+    align-items:center; cursor:pointer; color:var(--text); border-radius:6px; }
+  #bc-layers input, #bc-mini-toggle, #bc-audio { width:16px; height:16px; margin:0;
+    flex:none; accent-color:var(--accent); }
+  #bc-mini-option { display:flex; align-items:center; gap:7px; padding:5px; cursor:pointer;
     font:600 12px var(--font); text-transform:none; letter-spacing:0; color:var(--text); }
   #bc-layers .bc-group { display:block; font-size:11px; text-transform:uppercase;
-    letter-spacing:.06em; padding:6px; color:var(--me); }
+    letter-spacing:.06em; padding:8px; color:var(--me); }
   #bc-layers label:has(:disabled) { color:var(--dim); cursor:default; }
-  #bc-layers label:hover { background:#233647; }
-  #bc-layers small { display:block; font-size:11px; }
-  #bc-layers label:has(select), #bc-auto-label { border-top:1px solid #394858; margin-top:3px; }
-  #bc-layers select { font:600 13px var(--font); background:#10161e; color:var(--text); border:1px solid #526781;
-    padding:4px 7px; border-radius:4px; cursor:pointer; margin-left:auto; }
+  #bc-layers label:is(:hover,:focus-within) { background:var(--tile); }
+  #bc-layers label:has(select), #bc-auto-label { border-top:1px solid var(--line); margin-top:4px; }
+  #bc-layers select { min-width:0; font:600 13px var(--font); border:1px solid var(--line);
+    background:var(--bg); color:var(--text); padding:5px 7px; border-radius:6px; cursor:pointer; margin-left:auto; }
   /* Keep the native mirror and timing above the graphics. F9/F10 sit in
      both lower corners or beside the rev counter in chase view. */
   #bc-graphics { position:absolute; inset:13% 2% 33%; pointer-events:none; display:flex;
-    flex-direction:column; align-items:flex-start; justify-content:space-between; }
-  #bc-session-strap { --bc-surface:#0c141eea; --bc-accent:var(--me); --bc-ink:#111923;
-    background:var(--bc-surface); color:#f0f3f9; border-radius:.3em; overflow:hidden;
-    width:min(33em,39cqw); font:620 clamp(10px,1.16cqw,20px)/1.32 var(--figures);
-    font-variant-numeric:tabular-nums; box-shadow:0 2px 6px #0005; }
-  #bc-session-strap:empty, .bc-graphic:empty { display:none; }
-  #bc-session-strap .bc-title { display:flex; align-items:center; background:#fff1;
-    gap:.55em; font-weight:700; padding-right:.5em; white-space:nowrap; }
-  #bc-session-strap .bc-title strong { padding:.28em .55em; background:var(--bc-accent); color:var(--bc-ink); }
-  #bc-session-strap .bc-title span { margin-left:auto; }
-  .bc-mode-name { font-style:inherit; }
-  .bc-line { display:grid; grid-template-columns:1.75em minmax(0,1fr) 2.6em 5.2em 4.1em 4.1em 3.1em;
-    gap:.36em; align-items:center; padding:.13em .38em; white-space:nowrap; text-align:right;
-    border-top:1px solid #879db22b; }
-  .bc-line.timed { grid-template-columns:1.75em minmax(0,1fr) 5.2em 4.1em 4.1em 3.1em; }
-  .bc-line .bc-name { display:flex; align-items:center; gap:.3em; min-width:0; text-align:left; }
-  .bc-name b { font:600 1em var(--font); overflow:hidden; text-overflow:ellipsis; }
-  .bc-name .penalty, .bc-name .notice { padding:0 .15em; font-size:.88em; margin:0; }
-  .bc-name .notice svg { width:.95em; height:.95em; }
-  .bc-line .bc-rank { text-align:center; font-weight:750; }
-  .bc-line .timing-place { min-width:1.4em; }
-  .bc-line .bc-pit { color:#b5c5d3; }
-  .bc-line .bc-pit.inside { color:#ffcb86; }
-  .bc-line .fastest { color:var(--purple); }
-  .bc-line .pb, .bc-line .good { color:var(--good); }
-  .bc-line .bad { color:var(--bad); }
-  .bc-line.bc-columns { color:#c0ccda; font-weight:550; }
-  .bc-columns span { font-size:.82em; overflow:hidden; text-overflow:ellipsis; }
-  .bc-line.on-air { background:#7acaed29; box-shadow:inset .2em 0 var(--bc-accent); }
-  [data-look=vintage] #bc-session-strap { --bc-surface:#211a16ef; --bc-accent:#842d25; --bc-ink:#fff5da;
-    border-block:1px solid #f9dfa1; border-radius:0; font-family:Georgia,serif; font-style:italic; }
-  [data-look=nineties] #bc-session-strap { --bc-surface:#101315ef; --bc-accent:#ffcf24;
-    border-left:.25em solid #ffcf24; font-family:Arial,sans-serif; font-weight:750; font-style:italic; border-radius:0; }
-  [data-look]:not([data-look=modern]) .bc-name b { font-family:inherit; }
+    flex-direction:column; align-items:flex-start; }
   #bc-event-strap { margin-top:auto; flex:none; display:flex; align-items:center; background:#0b141fee;
     font:600 clamp(10px,1.24cqw,20px)/1.25 var(--font); border-left:.26em solid var(--purple);
     max-width:76%; overflow:hidden; border-radius:.25em; color:white; box-shadow:0 2px 6px #0005; }
@@ -178,57 +152,51 @@ BROADCAST_STYLE = r"""
     box-shadow:inset 0 0 1.4cqw #07132280;
     background:repeating-linear-gradient(transparent 0 2px,#0b122411 2px 3px); }
   main.bc-mini [data-screen=nineties] #bc-frame::after { background:none; }
-  /* Drop columns from the outside in as the embedded picture shrinks.
-     The time and record always remain visible. */
   @container picture (width < 850px) {
-    #bc-session-strap { width:min(25em,42cqw); }
-    .bc-line .bc-lap, .bc-line .bc-interval, .bc-line .bc-pit { display:none; }
-    .bc-line, .bc-line.timed { grid-template-columns:1.65em minmax(0,1fr) 5.1em 4em; }
     #bc-event-strap { max-width:88%; }
   }
   @container picture (width < 520px) {
-    #bc-session-strap { width:min(19em,48cqw); font-size:clamp(9px,2.4cqw,11px); }
-    .bc-line .bc-gap, .bc-line.bc-columns, #bc-session-strap .bc-mode-name { display:none; }
-    .bc-line, .bc-line.timed { grid-template-columns:1.6em minmax(0,1fr) 5em; gap:.18em; }
     #bc-event-strap { max-width:100%; }
     #bc-event-strap > * { padding:.24em .36em; }
     #bc-event-strap:not([data-kind=battle],[data-kind=fastest]) > span { white-space:normal; }
   }
   @container picture (height < 212px) {
-    #bc-session-strap { font-size:9px; line-height:1.1; }
-    .bc-line.bc-columns { display:none; }
     #bc-event-strap { font-size:9px; }
   }
   @container picture (width < 280px) {
-    #bc-session-strap { width:58cqw; }
     #bc-event-strap::before, #bc-event-strap::after { display:none; }
   }
   #bc-intro { height:100%; display:flex; align-items:center; flex-direction:column;
-    justify-content:safe center; overflow:auto; gap:10px; color:var(--dim); text-align:center; padding:10px 18px;
-    background:radial-gradient(ellipse at center,#182736,#0c131a 72%); }
-  #bc-intro svg { width:42px; height:42px; color:#71caf8; }
-  #bc-summary { max-width:42ch; font-size:14px; }
-  #bc-intro label { display:flex; gap:6px; align-items:center; font-weight:600; color:var(--text); cursor:pointer; }
-  #bc-audio { accent-color:var(--accent); }
+    justify-content:safe center; overflow:auto; gap:12px; color:var(--dim); text-align:center;
+    padding:var(--pad,14px); background:linear-gradient(160deg,var(--panel),var(--bg)); }
+  #bc-intro > svg { width:42px; height:42px; color:var(--accent); flex:none; }
+  #bc-tips { display:grid; gap:6px; max-width:48ch; font:400 var(--type,14px)/1.45 var(--font); }
+  #bc-code-help { color:var(--dim); font-size:12px; }
+  #bc-intro label { display:flex; gap:7px; align-items:center; min-height:var(--bc-size);
+    font:600 13px var(--font); color:var(--text); cursor:pointer; }
   #bc-audio-hint { max-width:52ch; font-size:13px; color:#ffe19b; }
   #bc-intro:not(:has(#bc-audio:checked)) #bc-audio-hint { display:none; }
   #bc-stage:has(#bc-intro:not([hidden])) { min-height:235px; }
-  #bc-intro:has(#bc-audio:checked) svg { display:none; }
-  #broadcast #bc-start { padding:9px 18px; font-size:15px; }
-  #bc-join { display:flex; align-items:center; gap:8px; }
-  #bc-intro:has(#bc-join:not([hidden])) svg { display:none; }
-  #bc-code-help { color:var(--dim); max-width:42ch; font-size:12px; }
-  #bc-code { width:9ch; font:600 19px var(--figures); letter-spacing:.12em;
-    background:#101923; color:var(--text); border:1px solid #536a83; padding:6px 9px;
-    border-radius:5px; text-align:center; }
-  #bc-pair { font:600 15px var(--figures); color:var(--good); letter-spacing:.08em; }
+  #bc-intro:has(#bc-audio:checked, #bc-join:not([hidden])) > svg { display:none; }
+  #broadcast :is(#bc-start,#bc-connect) { color:#081825; border-color:var(--accent);
+    background:var(--accent); font-weight:700; padding-inline:12px; }
+  #broadcast :is(#bc-start,#bc-connect):enabled:hover { background:#a6e2ff; }
+  #bc-join { display:flex; align-items:center; gap:6px; min-width:0; }
+  #bc-code { width:126px; min-width:0; min-height:var(--bc-size); font:650 17px var(--figures);
+    letter-spacing:.12em; background:var(--bg); color:var(--text); text-align:center;
+    border:1px solid #4a637b; padding:4px 6px; border-radius:8px; }
+  #bc-code::placeholder { font:550 13px var(--font); letter-spacing:0; color:var(--dim); opacity:1; }
+  #broadcast #bc-help { display:none; padding:5px; width:var(--bc-size); color:var(--me); }
+  #broadcast #bc-help svg { width:19px; height:19px; }
+  #bc-pair { font:650 15px var(--figures); color:var(--good); letter-spacing:.05em; }
   #broadcast #bc-share[aria-pressed=true] { border-color:#4e9473; color:var(--good); background:#183829; }
-  #broadcast #bc-stop { border-color:#8c4c58; color:#ffc7c8; }
+  #broadcast #bc-stop { border-color:#764351; color:#ffb4bc; background:#361f2b; }
+  #broadcast #bc-stop:enabled:hover { border-color:#f38a9b; background:#4d2633; }
   #bc-transport { flex:none; display:grid; grid-template-columns:auto minmax(60px,1fr) auto;
-    align-items:center; gap:6px 11px; padding:9px 12px; background:#18222c; border-top:1px solid var(--line); }
-  #bc-transport .bc-keys { display:flex; gap:5px; }
+    align-items:center; gap:6px 12px; padding:8px 10px; background:var(--tile); border-top:1px solid var(--line); }
+  #bc-transport .bc-keys { display:flex; gap:4px; }
   #bc-transport button { min-width:39px; font:650 14px var(--figures); }
-  #bc-range { width:100%; accent-color:var(--accent); cursor:pointer; margin:0; min-height:24px; }
+  #bc-range { width:100%; accent-color:var(--accent); cursor:pointer; margin:0; min-height:26px; }
   #bc-range:disabled { cursor:default; }
   #bc-times { display:flex; gap:10px; align-items:center; white-space:nowrap; }
   #bc-clock { font:600 14px var(--figures); color:var(--me); }
@@ -236,7 +204,8 @@ BROADCAST_STYLE = r"""
     text-transform:uppercase; }
   #bc-transport #bc-now:disabled { opacity:1; background:#19372a; border-color:transparent; }
   #bc-transport #bc-now:enabled { color:white; background:#8d2a3e; border-color:#dd667d; }
-  #bc-note { flex:none; color:var(--dim); font-size:13px; padding:6px 12px; }
+  #bc-note { flex:none; color:var(--text); font:400 13px/1.4 var(--font); padding:7px 12px;
+    background:var(--tile); border-top:1px solid var(--line); }
   #bc-note:empty { display:none; }
   #broadcast #history { min-height:78px; height:clamp(115px,21vh,235px); display:flex; flex-direction:column; }
   #broadcast #session-log { flex:1; min-height:0; max-height:none; height:auto; }
@@ -249,16 +218,23 @@ BROADCAST_STYLE = r"""
   main.bc-mini #broadcast :is(#bc-layers,#bc-mini-option,#bc-board,#bc-cam,#bc-transport),
   main.bc-mini:not(.bc-engineer) #broadcast :is(#bc-share,#bc-pair),
   main.bc-mini:not(.bc-ready,.bc-engineer) #bc-note { display:none; }
-  main.bc-mini #broadcast h2 { gap:5px; padding:4px 8px; flex-wrap:nowrap; }
-  main.bc-mini #broadcast button { padding:3px 7px; min-height:27px; font-size:12px; }
-  main.bc-mini #bc-mode { font-size:11px; overflow:hidden; }
-  main.bc-mini #broadcast h2:has(#bc-sound:not([hidden])) { padding-inline:4px; gap:3px; }
+  main.bc-mini #broadcast h2 { gap:5px; padding:5px 8px; }
+  main.bc-mini #broadcast button { padding:4px 8px; font-size:12px; }
+  main.bc-mini .bc-heading { font-size:12px; }
   main.bc-mini #bc-stage { min-height:0; }
-  main.bc-engineer #broadcast h2:has(#bc-share:not([hidden])) { flex-wrap:wrap; }
   main.bc-engineer #bc-pair { font-variant-numeric:tabular-nums; }
-  #bc-enlarge { display:inline-flex; align-items:center; gap:5px; color:var(--me); }
-  #bc-enlarge svg { width:13px; height:13px; }
-  #broadcast #bc-fullscreen { display:inline-grid; place-items:center; padding:4px 7px; }
+  #broadcast #bc-enlarge { color:var(--me); }
+  #broadcast #bc-fullscreen { width:var(--bc-size); padding:4px; }
+  @container player (width < 400px) {
+    #broadcast #bc-enlarge span, #broadcast #bc-stop span { position:absolute; width:1px;
+      height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+    #broadcast :is(#bc-enlarge,#bc-stop) { width:var(--bc-size); padding:4px; }
+  }
+  @container player (width < 350px) {
+    #bc-layers #bc-layer-label { position:absolute; width:1px; height:1px; overflow:hidden;
+      clip-path:inset(50%); white-space:nowrap; }
+    #bc-layers summary { width:var(--bc-size); padding:4px; }
+  }
   #bc-fullscreen[aria-pressed=false] .bc-shrink, #bc-fullscreen[aria-pressed=true] .bc-expand { display:none; }
   @media (min-width:1001px) {
     main.bc-mini:is([data-view=overview],[data-view=camera],[data-view=driver]) {
@@ -286,6 +262,7 @@ BROADCAST_STYLE = r"""
     main.bc-mini[data-view=map] #map, main.bc-mini[data-view=cards] #detail { grid-row:1 / -1; }
   }
   @media (max-width: 1000px) {
+    #bc-layers div { max-height:min(56vh,calc(max(190px,56cqw) + 108px)); }
     main.bc-mini #broadcast { order:-3; flex:none; height:clamp(150px,31vh,300px); }
     main.bc-mini #bc-stage { aspect-ratio:auto; flex:1; }
     main.bc-mini:not(.bc-ready,.remote-hold,[data-fullscreen]) #broadcast {
@@ -300,22 +277,45 @@ BROADCAST_STYLE = r"""
     #broadcast #history { height:120px; }
   }
   /* Landscape phones have room beside the video, but little below it. */
-  @media (min-width:720px) and (max-width:1000px) and (max-height:480px) {
+  @media (min-width:520px) and (max-width:1000px) and (max-height:480px) {
+    /* Put the tools beside a connected picture. Leave the pairing form,
+       the full-screen drawer and the timing tabs in their own layouts. */
+    main[data-view=broadcast]:not([data-fullscreen]):has(#bc-intro[hidden]) { container-type:size; }
+    main[data-view=broadcast]:not([data-fullscreen]) #broadcast:has(#bc-intro[hidden]) {
+      --tools:clamp(236px,32vw,290px); position:relative; display:grid;
+      grid-template-columns:minmax(0,1fr) var(--tools); }
+    main[data-view=broadcast]:not([data-fullscreen]) #bc-stage:has(#bc-intro[hidden]) {
+      grid-area:1 / 1; aspect-ratio:auto;
+      min-height:min(100cqh - 2px,(100cqw - var(--tools)) * .5625 + var(--caption-height) + 1px); }
+    main[data-view=broadcast]:not([data-fullscreen]) #broadcast h2:has(#bc-sound:not([hidden])) {
+      grid-area:1 / 2; position:static; align-content:center; justify-content:space-between;
+      gap:4px; padding:5px 7px; }
+    main[data-view=broadcast] #broadcast:has(#bc-intro[hidden]) :is(#bc-enlarge,#bc-stop),
+    main[data-view=broadcast] #bc-layers summary { width:var(--bc-size); padding:4px; }
+    main[data-view=broadcast] #broadcast:has(#bc-intro[hidden]) :is(#bc-enlarge,#bc-stop) span,
+    main[data-view=broadcast] #bc-layer-label {
+      position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+    main[data-view=broadcast] #bc-layers div { top:6px; right:calc(var(--tools) + 6px);
+      width:min(298px,calc(100% - var(--tools) - 12px)); max-height:calc(100cqh - 14px); }
+    main[data-view=broadcast] #broadcast > :is(#bc-transport,#bc-note,#history) { grid-column:1 / -1; }
     main.bc-mini:not(.bc-ready,.remote-hold,[data-fullscreen]) {
       display:grid; grid-template-columns:minmax(0,52fr) minmax(0,48fr); grid-template-rows:minmax(0,1fr); }
     main.bc-mini[data-view]:not(.bc-ready,.remote-hold,[data-fullscreen]) #broadcast {
-      grid-area:1 / 2; height:auto; }
+      grid-area:1 / 2; position:relative; height:auto; }
     main.bc-mini[data-view=map]:not(.bc-ready) #map {
-      grid-area:1 / 1; grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(145px,1fr) auto;
+      grid-area:1 / 1; display:grid; grid-template-columns:minmax(0,1fr);
+      grid-template-rows:auto minmax(145px,1fr) 94px;
       min-height:0; overflow:auto; }
     main.bc-mini[data-view=map]:not(.bc-ready) #history {
-      grid-area:3 / 1; min-height:0; max-height:80px; }
+      grid-area:3 / 1; display:flex; flex-direction:column; min-height:0; }
+    main.bc-mini[data-view=map]:not(.bc-ready) #session-log { flex:1; min-height:0; }
+    main.bc-mini[data-view=map]:not(.bc-ready) #legend span { white-space:normal; }
     main.bc-mini[data-view=overview]:not(.no-driver,.bc-ready,.remote-hold) {
-      grid-template-rows:minmax(165px,1fr) auto; }
+      grid-template-rows:minmax(150px,1fr) max-content; }
     main.bc-mini[data-view=overview]:not(.bc-ready,.remote-hold) #timing {
       grid-area:1 / 1 / -1; display:flex; flex-direction:column;
       gap:var(--gap); min-height:0; min-width:0; overflow:auto; }
-    main.bc-mini[data-view=overview]:not(.bc-ready) #board { min-height:124px; }
+    main.bc-mini[data-view=overview]:not(.bc-ready) #board { min-height:160px; }
     main.bc-mini[data-view=overview] #driver { grid-area:2 / 2; }
     main.bc-mini[data-view=overview] #driver h2 { padding-block:4px; }
     main.bc-mini[data-view=cards] #detail, main.bc-mini[data-view=camera] #camera-panel {
@@ -323,26 +323,32 @@ BROADCAST_STYLE = r"""
     main.bc-mini #bc-mode { white-space:nowrap; }
     main.bc-mini #bc-sound-label { display:none; }
   }
+  @media (min-width:520px) and (max-width:599px) and (max-height:480px) {
+    main.bc-mini[data-view=map]:not(.bc-ready) .map-body { flex-direction:row; }
+    main.bc-mini[data-view=map]:not(.bc-ready) #legend { flex:0 0 113px; justify-content:start;
+      align-content:start; padding:6px; border:0; border-left:1px solid var(--line); }
+  }
+  @media (max-width:519px) and (max-height:480px) {
+    main.bc-mini[data-view]:not(.bc-ready,.remote-hold,[data-fullscreen]) #broadcast {
+      position:relative; }
+  }
   @media (max-height:680px) and (min-width:1001px) {
     #broadcast #history { height:92px; }
     main[data-view=broadcast] { grid-template-rows:minmax(170px,38fr) minmax(230px,62fr); }
   }
-  @media (max-width: 1180px) {
-    #bc-layers div { right:auto; left:0; }
-    #bc-layers { order:-1; }
-  }
-  @media (max-width: 760px) {
-    #views { flex-wrap:wrap; }
+  /* MPR transport moves between the player and the camera panel. */
+  @container (width < 540px) {
     #bc-transport { grid-template-columns:auto minmax(0,1fr); gap:4px; padding:5px 7px; }
     #bc-range { grid-area:1 / 1 / 2 / -1; }
     #bc-times { justify-content:flex-end; gap:4px; }
     #bc-clock { font-size:12px; }
     #bc-transport button { min-width:30px; padding-inline:6px; }
-    #bc-mode { font-size:11px; }
-    #broadcast h2 { padding:5px 7px; }
+  }
+  @container player (width < 540px) {
+    #broadcast h2 { padding:6px 8px; }
     #broadcast #session-log li:has(.bc-cue) { grid-template-columns:45px minmax(0,1fr) auto; }
     #bc-intro { gap:8px; }
-    #bc-intro svg { width:26px; height:26px; }
+    #bc-intro > svg { width:26px; height:26px; }
     #bc-stage:has(#bc-audio:checked):has(#bc-intro:not([hidden])) { min-height:280px; }
   }
   /* The driver feed lives in the timing views. Only reserve video space after
@@ -350,18 +356,38 @@ BROADCAST_STYLE = r"""
   main.bc-mini.bc-ready:is([data-view=overview],[data-view=driver],[data-view=camera]) { grid-template-rows:auto minmax(295px,1fr); }
   main.bc-mini.bc-ready[data-view=overview]:not(.no-driver) {
     grid-template-rows:auto minmax(240px,1fr) auto; }
-  main.bc-mini.bc-ready #broadcast { height:auto; }
-  main.bc-ready #broadcast #bc-stage { min-height:0; flex:auto; aspect-ratio:auto; }
-  main.bc-ready #bc-intro { height:auto; flex-flow:row wrap; gap:7px 12px;
-    justify-content:center; padding:10px 12px; text-align:left; background:#141e28; }
-  main.bc-ready #bc-intro svg { display:none; }
-  main.bc-ready #bc-summary { flex:1 1 232px; max-width:none; font-size:13px; }
-  main.bc-ready #bc-intro label { font-size:13px; }
-  main.bc-ready #broadcast #bc-intro button { min-height:36px; font-size:13px; padding:5px 12px; }
-  main.bc-ready :is(#bc-audio-hint,#bc-code-help) { max-width:none; flex-basis:100%; }
-  main.bc-ready #bc-note:not(:empty) { color:var(--text); padding-block:5px 8px; }
+  /* Idle miniatures form a single toolbar. The LAN instructions expand in
+     place. Internet privacy and capture audio notices always stay visible. */
+  main.bc-mini.bc-ready #broadcast { height:auto; display:flex; flex-flow:row wrap;
+    align-items:center; gap:6px; padding:7px 9px; }
+  main.bc-ready #broadcast :is(h2,#bc-stage,#bc-intro) { display:contents; }
+  main.bc-ready #broadcast :is(#bc-fit,#bc-intro > svg) { display:none; }
+  main.bc-ready #bc-join { flex:0 1 auto; }
+  main.bc-ready #broadcast #bc-help { display:inline-flex; }
+  main.bc-ready #bc-tips { order:4; flex:1 0 100%; max-width:none; gap:4px;
+    font:400 13px/1.35 var(--font); text-align:left; color:var(--dim); }
+  main.bc-ready #bc-intro:has(#bc-help[aria-expanded=false]:not([hidden])) #bc-tips { display:none; }
+  main.bc-ready #bc-audio-hint { order:5; max-width:none; flex-basis:100%; text-align:left; }
+  main.bc-ready #bc-enlarge { order:3; }
+  main.bc-ready #bc-stop { order:2; }
+  main.bc-ready #bc-note:not(:empty) { order:6; flex-basis:100%; padding:6px 8px; border:0;
+    border-radius:6px; overflow-wrap:anywhere; }
+  @container player (width < 470px) {
+    main.bc-ready #bc-mode { display:none; }
+    main.bc-ready #bc-code { width:114px; font-size:16px; }
+    main.bc-ready #broadcast #bc-connect { padding-inline:8px; }
+  }
+  @container player (width < 316px) {
+    main.bc-ready:not(.bc-engineer) .bc-heading,
+    main.bc-ready #broadcast:has(#bc-audio-option:not([hidden])) .bc-heading { display:none; }
+    main.bc-ready #bc-intro label { font-size:12px; }
+    main.bc-ready #broadcast #bc-start { padding-inline:8px; }
+    main.bc-ready #bc-join { flex:1; }
+    main.bc-ready #bc-code { width:100%; min-width:105px; }
+  }
   @media (pointer:coarse) {
-    main.bc-ready #broadcast #bc-intro button, main.bc-ready #bc-code { min-height:42px; }
+    #broadcast { --bc-size:38px; }
+    #bc-layers label { min-height:42px; }
   }
   /* The entire player and its authorised controls stay together, even on
      phones where only a bare video element can enter native full screen. */
@@ -401,14 +427,20 @@ BROADCAST_LAUNCHER = r"""
 
 BROADCAST_PANEL = r"""
   <section id="broadcast" aria-labelledby="bc-label">
-    <h2><span id="bc-mode"></span><span id="bc-quality" hidden></span>
+    <h2>
+      <span class="bc-heading">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>
+        <span id="bc-mode"></span>
+      </span>
+      <span id="bc-quality" hidden></span>
       <label id="bc-mini-option" hidden><input id="bc-mini-toggle" type="checkbox" checked><span id="bc-mini-label"></span></label>
       <details id="bc-layers" hidden>
-        <summary id="bc-layer-label"></summary>
+        <summary>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>
+          <span id="bc-layer-label"></span>
+        </summary>
         <div>
-          <span class="bc-group" id="bc-fixed-label"></span>
           <label><input id="bc-on-air-toggle" type="checkbox" checked><span id="bc-on-air-label"></span></label>
-          <label><input id="bc-session-toggle" type="checkbox"><span id="bc-session-label"></span></label>
           <span class="bc-group" id="bc-auto-label"></span>
           <label><input id="bc-record-toggle" type="checkbox"><span id="bc-record-label"></span></label>
           <label><input id="bc-event-toggle" type="checkbox"><span id="bc-event-label"></span></label>
@@ -439,7 +471,10 @@ BROADCAST_PANEL = r"""
         <svg viewBox="0 0 16 16" aria-hidden="true"><path class="bc-expand" d="M2 6V2h4m4 0h4v4m0 4v4h-4m-4 0H2v-4"/><path class="bc-shrink" d="M7 3 2 8l5 5M2 8h12"/></svg>
         <span id="bc-enlarge-label"></span>
       </button>
-      <button type="button" id="bc-stop" hidden></button>
+      <button type="button" id="bc-stop" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg>
+        <span id="bc-stop-label"></span>
+      </button>
       <button type="button" id="bc-fullscreen" aria-pressed="false" aria-controls="bc-stage" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path class="bc-expand" d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>
@@ -457,24 +492,29 @@ BROADCAST_PANEL = r"""
           <video id="bc-live" muted playsinline disablepictureinpicture hidden></video>
           <video id="bc-delay" muted playsinline disablepictureinpicture hidden></video>
           <div id="bc-graphics" hidden>
-            <div id="bc-session-strap"></div>
             <div class="bc-graphic" id="bc-event-strap"></div>
           </div>
         </div>
       </div>
       <div id="bc-intro">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="15" rx="2"/><path d="M8 21h8M12 18v3M10 7l5 3.5-5 3.5z"/></svg>
-        <span id="bc-summary"></span>
+        <div id="bc-tips">
+          <span id="bc-summary"></span>
+          <small id="bc-code-help" hidden></small>
+        </div>
         <label id="bc-audio-option"><input id="bc-audio" type="checkbox" autocomplete="off"
           aria-describedby="bc-audio-hint"><span id="bc-audio-label"></span></label>
         <span id="bc-audio-hint"></span>
-        <button type="button" id="bc-start"></button>
+        <button type="button" id="bc-start" aria-describedby="bc-summary"></button>
         <form id="bc-join" hidden>
           <input id="bc-code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6"
-                 autocomplete="off" required placeholder="000000" aria-labelledby="bc-summary">
+                 autocomplete="off" required aria-describedby="bc-summary bc-code-help">
           <button type="submit" id="bc-connect"></button>
         </form>
-        <small id="bc-code-help" hidden></small>
+        <button type="button" id="bc-help" aria-controls="bc-tips" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/>
+            <path d="M9 9a3 3 0 1 1 4.5 2.6C12.5 12.2 12 13 12 14m0 2.5v.1"/></svg>
+        </button>
       </div>
     </div>
     <div id="bc-transport" hidden>
@@ -586,7 +626,7 @@ function timingArchive() {
     // history is expensive and the broadcast never draws comparison cards.
     // Keep the best-lap splits in every session so replaying a slower
     // sector uses exactly the comparison available at the time.
-    const rows = state.rows.map(({prior_clocks,...row}) => row);
+    const rows = state.rows.map(({prior_clocks,trace,...row}) => row);
     frames.push({time, state:{...state,rows,pastLog:entries}});
     while (head < frames.length && (frames[head].time < time - 182 || frames.length-head > 1900)) head++;
     if (head > 80) { frames = frames.slice(head); head = 0; }
@@ -669,46 +709,6 @@ function broadcastBattle(frame, onAir) {
     + name(front)+"<span>"+esc(gap)+" s</span>"+name(rear)};
 }
 
-function broadcastSession(frame,onAir,height) {
-  const s = frame.session, race = s.mode === "race", rows = frame.rows;
-  const perPage = height < 125 ? 1 : height < 170 ? 2 : height < 260 ? 3 : height < 440 ? 5 : height < 640 ? 8 : 10;
-  const pages = Math.ceil(rows.length / perPage);
-  const clock = broadcastClock(frame);
-  const page = pages > 1 && Number.isFinite(clock) ? Math.floor(Math.max(0,clock)/8000) % pages : 0;
-  const from = page * perPage, end = Math.min(rows.length,from+perPage);
-  const lap = race && s.laps_total && s.leader_lap
-    ? " " + Math.min(s.leader_lap,s.laps_total) + "/" + s.laps_total : "";
-  let html = '<div class="bc-title"><strong>'+esc(s.track)+'</strong><b>'
-    + '<i class="bc-mode-name">'+esc(say("mode_"+s.mode))+'</i>'+esc(lap)+'</b>'
-    + (pages>1 ? '<span>P'+(from+1)+(end>from+1 ? '–'+end : '')+'</span>' : "")+'</div>';
-  if (!rows.length) return html;
-  const line = race ? "bc-line" : "bc-line timed";
-  const cell = (cls,value) => '<span class="'+cls+'">'+esc(value)+'</span>';
-  html += '<div class="'+line+' bc-columns">' + cell("bc-rank","P") + cell("bc-name",say("h_driver"))
-    + (race ? cell("bc-lap",say("h_lap")) : "") + cell("bc-time",race ? say("h_last") : say("h_best"))
-    + cell("bc-gap",say("h_gap")) + cell("bc-interval",say("bc_int")) + cell("bc-pit",say("h_pit")) + '</div>';
-  for (let i=from;i<end;i++) {
-    const r = rows[i], e = r.events || {}, active = onAir && onAir.plid === r.plid;
-    const value = race ? r.last_ms : r.best_ms;
-    const time = cell("bc-time "+(race ? lapClass(r) : bestClass(r)),lapTime(value) || "—");
-    const flags = penaltyBadge(r) + (e.retired ? notice("retired",say("event_retired"))
-      : e.repair === "repairing" || e.repair === "repaired" ? notice(e.repair,say("event_"+e.repair)) : "");
-    const name = '<span class="bc-name"><b>'+(paintedName(r) || esc(r.name))+'</b>'+flags+'</span>';
-    const diff = (leader) => {
-      if (r.pos===1) return "—";
-      if (leader && race && r.laps_down>0) return "+"+r.laps_down+"L";
-      const ms = leader ? r.gap_ms : r.int_ms, seconds = leader ? r.gap_s : r.int_s;
-      if (Number.isFinite(ms)) return (ms/1000).toFixed(ms<10000 ? 3 : ms<100000 ? 2 : 1);
-      return Number.isFinite(seconds) ? "≈"+seconds.toFixed(1) : "—";
-    };
-    html += '<div class="'+line+(active ? " on-air" : "")+'">'
-      + '<span class="bc-rank">'+timingPlace(frame,r)+'</span>'+name+(race ? cell("bc-lap",r.lap || "—") : "")
-      + time + cell("bc-gap "+gapClass(frame,r,true),diff(true)) + cell("bc-interval "+gapClass(frame,r,false),diff(false))
-      + cell("bc-pit"+(r.pit?" inside":""),r.pit ? say("h_pit") : r.stops || "") + '</div>';
-  }
-  return html;
-}
-
 // Measure the remote picture actually presented by this browser. Decoded
 // dimensions and frame counters are independent of the player's CSS size.
 function receivedQuality(player, output) {
@@ -746,7 +746,7 @@ function setupBroadcast() {
   const local = !remote && globalThis.isSecureContext && ["127.0.0.1","localhost","[::1]"].includes(location.hostname);
   const supported = local && !!navigator.mediaDevices?.getDisplayMedia;
   const canPair = !!globalThis.RTCPeerConnection;
-  let firstSample = true;
+  let firstSample = true, away = false, rejoin = false, viewerEndedAt = -Infinity;
   const reopen = $("view-broadcast"), enlarge = $("bc-enlarge");
   const panel = $("broadcast"), intro = $("bc-intro");
   const bar = $("bc-transport"), slider = $("bc-range"), note = $("bc-note");
@@ -755,10 +755,10 @@ function setupBroadcast() {
   const screen = $("bc-fullscreen"), stage = $("bc-stage");
   const layers = $("bc-layers");
   const mini = $("bc-mini-toggle");
-  const withAudio = $("bc-audio"), sound = $("bc-sound");
+  const withAudio = $("bc-audio"), sound = $("bc-sound"), help = $("bc-help");
   const quality = receivedQuality($("bc-live"), $("bc-quality"));
   const active = () => workspace.dataset.view === "broadcast";
-  const canStartHere = () => driver !== null && !active() && (driver || mini.checked)
+  const canStartHere = () => !away && driver !== null && !active() && (driver || mini.checked)
     && (!!last?.live || !!(remote?.engineer && last?.session?.waiting_driver));
   const archive = timingArchive();
   const refreshFrame = fitBroadcastWindow(local);
@@ -784,6 +784,8 @@ function setupBroadcast() {
   });
   const peer = createBroadcastPeer(() => {
     const p = peer.state();
+    // The host can retire the media before our next timing response arrives.
+    if (remote?.engineer && paired && !p.connected) viewerEndedAt = performance.now();
     if (p.role === "viewer" || receiving) {
       receiving = p.role === "viewer";
       if (p.stream) video.receive(p.stream);
@@ -798,8 +800,13 @@ function setupBroadcast() {
   const replay = () => !driver && !remote && !!last?.session?.replay;
   const remoteTime = () => operator?.replay;
   const canEdit = () => replay() && !!remoteTime() && !!post && Date.now()-lastSeen < LOST_MS;
-  const windowed = () => !!last && (remote || local || canPair);
+  const windowed = () => !away && !!last && (remote || local || canPair);
   function describeView() {
+    help.hidden = !!remote || away;
+    if (away) {
+      startVideo.hidden = join.hidden = true;
+      return;
+    }
     $("bc-label").textContent = driver || remote?.engineer ? say("bc_driver_view") : say("bc_tab");
     if (remote) {
       join.hidden = $("bc-code-help").hidden = true;
@@ -832,12 +839,11 @@ function setupBroadcast() {
   }
   describeView();
   $("bc-layer-label").textContent = say("bc_layers");
-  $("bc-fixed-label").textContent = say("bc_fixed");
+  layers.querySelector?.("summary")?.setAttribute("title",say("bc_layers"));
   $("bc-auto-label").textContent = say("bc_auto");
   $("bc-battle-label").textContent = say("battles");
   $("bc-pits-label").textContent = say("bc_pits");
   $("bc-on-air-label").textContent = say("cam_on_air");
-  $("bc-session-label").textContent = say("bc_session");
   $("bc-record-label").textContent = say("bc_fastest");
   $("bc-event-label").textContent = say("bc_highlights");
   $("bc-mini-label").textContent = say("bc_mini");
@@ -866,7 +872,18 @@ function setupBroadcast() {
   $("bc-audio-hint").textContent = say("bc_audio_hint");
   $("bc-connect").textContent = say("bc_connect");
   $("bc-code-help").textContent = say("bc_code_help");
-  $("bc-stop").textContent = say("bc_stop");
+  $("bc-stop-label").textContent = say("bc_stop");
+  label($("bc-stop"),say("bc_stop"));
+  code.placeholder = say("bc_code");
+  label(code,say("bc_code"));
+  label(help,say("bc_help"));
+  help.onclick = () => {
+    if (remote || away || active() || video.state().active) return;
+    help.setAttribute("aria-expanded",String(help.getAttribute("aria-expanded") !== "true"));
+  };
+  help.addEventListener("keydown",event => {
+    if (event.key === "Escape") help.setAttribute("aria-expanded","false");
+  });
   board.textContent = say("h_board");
   cameras.textContent = say("cam_title");
   $("bc-now").textContent = say("bc_live");
@@ -883,11 +900,15 @@ function setupBroadcast() {
     workspace.classList.remove("bc-idle");
     if (full && !drawer) idleTimer = setTimeout(() => workspace.classList.toggle("bc-idle",true),2600);
   }
+  const nativeElement = () => document.fullscreenElement || document.webkitFullscreenElement;
   async function nativeScreen(on) {
     try {
-      if (on && document.fullscreenEnabled !== false) await workspace.requestFullscreen?.();
+      // When the whole Observer already fills the screen, enlarge only the
+      // player layout. Going back must leave the page's native grant intact.
+      if (on && !nativeElement() && document.fullscreenEnabled !== false) await workspace.requestFullscreen?.();
       // Leaving or losing the stream can race a pending browser request.
-      if (!full && document.fullscreenElement === workspace) await document.exitFullscreen();
+      if (!full && nativeElement() === workspace)
+        await (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
     } catch { /* The same layout fills the browser viewport if native mode is unavailable. */ }
   }
   function fullscreen(on) {
@@ -915,13 +936,24 @@ function setupBroadcast() {
   stage.addEventListener("click",() => {
     if (drawer) { drawer = false; wake(); refresh(); }
   });
-  window.addEventListener("fullscreenchange",() => {
-    if (full && document.fullscreenElement !== workspace) { fullscreen(false); refresh(); }
-  });
+  function screenChanged() {
+    const element = nativeElement();
+    if (full && (!element || (element !== workspace && element !== document.documentElement))) {
+      fullscreen(false); refresh();
+    }
+  }
+  window.addEventListener("fullscreenchange",screenChanged);
+  window.addEventListener("webkitfullscreenchange",screenChanged);
   window.addEventListener("keydown",event => {
+    if (!full && layers.open && event.key === "Escape" && event.target?.tagName !== "SELECT") {
+      layers.open = false;
+      layers.querySelector?.("summary")?.focus({preventScroll:true});
+      return;
+    }
     if (!full) return;
     wake();
     if (event.key === "Escape" && event.target?.tagName !== "SELECT") {
+      event.preventDefault?.();
       event.stopPropagation();
       toggleScreen();
     }
@@ -935,6 +967,12 @@ function setupBroadcast() {
     clearTimeout(lostTimer); lostTimer = 0;
     video.stop(); archive.clear(); preview = null; logStamp = "";
     code.value = ""; peer.stop();
+    rejoin = false;
+    viewerEndedAt = -Infinity;
+  }
+  function stop() {
+    firstSample = false;  // Also cancel a same-tab reload deferred during a handover.
+    clearVideo();
   }
   function lost() {
     $("bc-graphics").hidden = true;
@@ -950,12 +988,25 @@ function setupBroadcast() {
   }
   function sample(frame) {
     if (lostTimer) { clearTimeout(lostTimer); lostTimer = 0; }
-    const engineer = !!frame.me || !!remote?.engineer;
-    if (driver !== engineer) {
-      if (driver !== null) {
+    const s = frame.session;
+    // Public timing during a handover is neither a spectator grant nor a
+    // grid wait. A transient waiting/retry frame cannot end the suspension.
+    const suspended = s.driver_away === true || (away && (!frame.live || (!!remote?.engineer && !frame.me)));
+    const engineer = suspended || !!frame.me || !!remote?.engineer;
+    if (driver !== engineer || away !== suspended) {
+      away = suspended;
+      panel.hidden = away;
+      if (away || (driver !== null && driver !== engineer)) {
+        const watching = away && !!remote?.engineer && (paired || performance.now()-viewerEndedAt < LOST_MS);
         clearVideo(); message = ""; controls = false;
+        rejoin = watching;
         operator = post = null;
         withAudio.checked = false;
+        if (away) {
+          if (!remote?.engineer) firstSample = false;
+          reopen.hidden = sound.hidden = share.hidden = pair.hidden = $("bc-stop").hidden = true;
+          pair.textContent = "";
+        }
       }
       driver = engineer;
       workspace.classList.toggle("bc-engineer",driver);
@@ -967,13 +1018,17 @@ function setupBroadcast() {
         operator = post = null;
       }
       layers.open = false;
+      help.setAttribute("aria-expanded","false");
       showSubject(null);
       $("bc-graphics").hidden = layers.hidden = true;
       applyStyle();
       describeView();
     }
-    const s = frame.session;
-    if (firstSample && (frame.live || (remote && s.waiting_driver))) {
+    if (away) return;
+    if (rejoin) {
+      rejoin = false;
+      void peer.join();
+    } else if (firstSample && (frame.live || (remote && s.waiting_driver))) {
       firstSample = false;
       if (canPair) void peer.resume?.();
     }
@@ -1009,7 +1064,7 @@ function setupBroadcast() {
     if (past) return past;
     // Keep only the circuit and session identity until recorded timing is available.
     const {track,mode,epoch,sectors,split_lines} = frame.session;
-    return {live:false,me:null,rows:[],battles:[],fastest:null,flags:{finish:false,yellow:[]},
+    return {missingTiming:true,live:false,me:null,rows:[],battles:[],fastest:null,flags:{finish:false,yellow:[]},
       session:{track,mode,epoch,sectors,split_lines,cars:0,leader_lap:0,laps_total:null,clock_ms:null}};
   }
   function timing(v=video.state()) {
@@ -1078,7 +1133,7 @@ function setupBroadcast() {
     updateText($("bc-record-label"),recordLabel(s.mode));
     const visible = picture.live && Date.now()-lastSeen < LOST_MS;
     // Both the ID and the name come from the same timing sample, also
-    // when rewound. A/B, map focus and pending cuts never supply a name.
+    // when rewound. Tracked drivers, map focus and pending cuts never supply a name.
     const onAir = visible && Number.isInteger(s.on_air)
       ? picture.rows.find(row => row.plid === s.on_air) : null;
     showSubject(onAir,$("bc-on-air-toggle").checked);
@@ -1089,9 +1144,6 @@ function setupBroadcast() {
       updateText($("camera-kmh"),changing ? "…" :
         Number.isFinite(onAir?.speed_kmh) ? String(Math.round(onAir.speed_kmh)) : "—");
     }
-    const sessionOn = visible && $("bc-session-toggle").checked;
-    updateMarkup($("bc-session-strap"),sessionOn
-      ? broadcastSession(picture,onAir,parseFloat($("bc-frame").style.height) || 480) : "");
     const entries = v.delayed ? picture.pastLog || [] : picture.event_revision === logRevision ? logEntries : [];
     const highlight = visible && (broadcastHighlight(picture,entries,$("bc-event-toggle").checked,
       race && $("bc-pits-toggle").checked,$("bc-record-toggle").checked)
@@ -1106,7 +1158,7 @@ function setupBroadcast() {
       performance.now());
     screen.hidden = !(active() || driver) || !v.active;
     if (screen.hidden) fullscreen(false);
-    if ((active() || canStartHere()) && !v.active && !choosing && !receiving) void checkHost();
+    if (!away && (active() || canStartHere()) && !v.active && !choosing && !receiving) void checkHost();
     const available = !!windowed();
     if ((driver || !available) && active()) { setView(driver && last?.me ? "driver" : "overview"); return; }
     reopen.hidden = !!driver || !available || active() || (mini.checked && (canPair || supported));
@@ -1228,7 +1280,7 @@ function setupBroadcast() {
       }
     } finally { choosing = startVideo.disabled = false; refresh(); }
   });
-  $("bc-stop").onclick = () => { clearVideo(); message = ""; refresh(); draw(); };
+  $("bc-stop").onclick = () => { stop(); message = ""; refresh(); draw(); };
   share.onclick = () => {
     if (!local || receiving || !lan || !video.state().active) return;
     message = "";
@@ -1237,7 +1289,7 @@ function setupBroadcast() {
   };
   join.onsubmit = e => {
     e.preventDefault();
-    if (remote || (local && !game) || !canPair || peer.state().role || !/^[0-9]{6}$/.test(code.value)) return;
+    if (away || remote || (local && !game) || !canPair || peer.state().role || !/^[0-9]{6}$/.test(code.value)) return;
     message = "";
     void peer.join(code.value);
     code.value = "";
@@ -1256,11 +1308,17 @@ function setupBroadcast() {
     }
     (active() || mini.checked ? enlarge : reopen).focus?.({preventScroll:true});
   };
-  board.onclick = () => { controls = false; refresh(); draw(); };
+  function revealPanel(id) {
+    if (!full && window.matchMedia?.("(max-width: 1000px)").matches)
+      $(id).scrollIntoView({block:"nearest"});
+  }
+  board.onclick = () => { controls = false; refresh(); draw(); revealPanel("board"); };
   cameras.onclick = () => {
+    if (driver) return;
     if (full) { drawer = !drawer; wake(); }
     else controls = true;
     refresh();
+    revealPanel("camera-panel");
   };
   $("bc-back").onclick = () => { const t=timing(); change(t.now-10,t.paused); };
   $("bc-forward").onclick = () => { const t=timing(); change(t.now+10,t.paused); };
@@ -1278,7 +1336,7 @@ function setupBroadcast() {
   // The receiving peer owns its departure and stops playback via onChange.
   // Window listeners can run in registration order even with capture:true.
   window.addEventListener("pagehide",() => { if (!receiving) clearVideo(); });
-  return {sample, pick, viewChanged, access, refresh, cue, lost, stop:clearVideo, needsLog, attachLog,
+  return {sample, pick, viewChanged, access, refresh, cue, lost, stop, needsLog, attachLog,
     entries:() => {
       if (!active()) return logEntries;
       const v = video.state();

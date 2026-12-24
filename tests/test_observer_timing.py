@@ -96,6 +96,42 @@ def test_a_missing_replay_timestamp_cannot_hide_a_rewind_within_the_same_sector(
     assert state["me"]["speed_delta_kmh"] == -2
 
 
+def test_same_car_and_same_name_do_not_carry_personal_readings_across_stints():
+    snap = _snap()
+    watch = TimingWatch()
+    row = snap["standings"][1]
+    row["entry_id"] = 101
+    before = _read(watch, snap)
+    snap["speed_delta_kmh_vs_best"] = -10
+    assert _read(watch, snap, 0.1)["me"]["speed_delta_kmh"] == before["me"]["speed_delta_kmh"]
+    row["handover"] = {"count": 2, "lap": 4, "previous": row["name"]}
+    after = _read(watch, snap, 0.2)
+    assert after["me"]["speed_delta_kmh"] == -10
+    assert after["rows"][1]["handover"] == row["handover"]
+
+
+def test_public_relay_data_is_limited_to_valid_names_laps_and_identifiers():
+    snap = _snap()
+    row = snap["standings"][1]
+    row.update(
+        entry_id=100,
+        handover={
+            "count": 1,
+            "lap": -1,
+            "previous": "Previous",
+            "previous_runs": [[2, "Different"]],
+            "private": "do not publish",
+        },
+    )
+    state = observer_state(snap, public_only=True)
+    assert state["me"] is None
+    assert state["rows"][1]["handover"] == {"count": 1, "lap": None, "previous": "Previous"}
+    for bad in (False, 0, -2, "2", 2**53):
+        row["entry_id"] = bad
+        out = observer_state(snap, public_only=True)["rows"][1]
+        assert "entry_id" not in out and "handover" not in out
+
+
 def test_only_secondary_figures_wait_for_a_split():
     watch, snap = TimingWatch(), _snap()
     initial = _read(watch, snap, trend=-0.2)

@@ -34,6 +34,12 @@ def test_the_snapshot_is_what_it_was(case):
 
     # These historical contexts never received an explicit InSim camera target.
     assert snap.pop("view_local_driver") is False
+    assert snap.pop("view_car_id") is None
+    assert snap.pop("view_last_stop") is None
+    # Participation IDs are unique to a live session, not fixture constants.
+    ids = [row.pop("entry_id") for row in snap["standings"]]
+    assert all(type(value) is int and value > 0 for value in ids)
+    assert len(set(ids)) == len(ids)
     # These samples predate clutch and steering in the live observer feed.
     assert snap.pop("view_clutch") is None
     assert snap.pop("view_steer_deg") is None

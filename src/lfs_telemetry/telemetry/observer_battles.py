@@ -12,11 +12,11 @@ from dataclasses import dataclass, field
 from itertools import pairwise
 from typing import Any
 
-from .observer_feed import unique_race_places
+from .observer_feed import DriverKey, driver_identity, unique_race_places
 
 _Row = dict[str, Any]
 _Point = tuple[int, int, int]  # lap, split (zero at the finish), elapsed milliseconds
-_Key = tuple[int, int, str, str, int, int]  # both PLIDs, names and stop counts
+_Key = tuple[int, int, DriverKey, DriverKey, int, int]
 
 # Display filters, not thresholds for a likely pass.
 _ENTER_MS, _LEAVE_MS = 1000, 1300
@@ -191,8 +191,8 @@ class BattleWatch:
             key = (
                 front["plid"],
                 rear["plid"],
-                front["name"],
-                rear["name"],
+                driver_identity(front),
+                driver_identity(rear),
                 front["stops"],
                 rear["stops"],
             )

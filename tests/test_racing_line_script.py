@@ -43,7 +43,7 @@ def lfs_data(tmp_path: Path) -> dict[str, Path]:
     smx.mkdir()
     knw.mkdir()
     ring = circle_xyz(100.0, 100)
-    (smx / "XX1.pth").write_bytes(build_pth(ring, finish_node=40))
+    (smx / "XX1.pth").write_bytes(build_pth(ring, finish_node=40, split_nodes=(65, 20)))
     (smx / "XX2.pth").write_bytes(
         build_pth(circle_xyz(60.0, 80), finish_node=7, drive_left=-2.0, drive_right=9.0)
     )
@@ -80,8 +80,13 @@ def test_all_writes_tables_summary_and_manifest_without_matplotlib(script, lfs_d
         "XX2_racing.csv",
         "XX4_racing.csv",
         "_manifest.json",
+        "_pit_paths.json",
         "_racing_summary.csv",
     ]
+    pits = json.loads((out / "_pit_paths.json").read_text(encoding="utf-8"))
+    assert set(pits) == {"XX4"}
+    assert pits["XX4"]["n_nodes"] == 50
+    assert pits["XX4"]["paths"] == [[[0, y] for y in range(10, 61, 10)]]
 
     summary = pd.read_csv(out / "_racing_summary.csv")
     assert tuple(summary.columns) == script.SUMMARY_COLUMNS
@@ -171,6 +176,8 @@ def test_manifest_records_where_the_tables_came_from(script, lfs_data):
         "line_source": "knw:FBM",
         "closed": True,
         "n_nodes": 100,
+        "finish_node": 40,
+        "split_nodes": [65, 20],
         "pth_version": 0,
         "pth_revision": 252,
         "pth_mini_rev": 9,

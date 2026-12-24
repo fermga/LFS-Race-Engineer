@@ -3,7 +3,7 @@
 from tests.test_observer_server import _run_page_script
 
 
-def test_sector_gates_are_distinct_unlabelled_lines_in_global_and_close_up_views():
+def test_sector_gates_are_light_grey_and_unlabelled_in_global_and_close_up_views():
     _run_page_script(
         r"""
 const assert = require("node:assert/strict");
@@ -15,7 +15,8 @@ const gates=[[20,50,1,0],[90,50,0,1],[170,70,1,0]];
 const box={width:200,height:100};
 drawSplits(g,gates,x=>x,y=>100-y,8,box);
 assert.deepEqual(lines,[[8,50,32,50],[90,62,90,38],[158,30,182,30]]);
-assert.equal(new Set([...colours,MAP_STYLE.finish]).size,4);
+assert.deepEqual(colours,Array(3).fill("#b6c4d2"));
+assert.notEqual(MAP_STYLE.sector,MAP_STYLE.finish);
 assert.ok(colours.every(c=>/^#[a-f0-9]{6}$/i.test(c)));
 lines.length=0;
 drawSplits(g,gates,x=>100+(x-90)*6,y=>50+(50-y)*6,60,box);

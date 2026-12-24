@@ -356,14 +356,15 @@ Arrows follow each car's heading. A square indicates missing heading data.
 The overlay and **Race engineer** use `telemetry.map_markers.map_arrow`
 for relative colours. The overlay converts `telemetry.map_markers.MAP_ARROW_HEX`
 values to `QColor` in `theme.py` and Observer embeds them in the page.
-The palette follows the screenshot in the LFS interface manual and
-is independent of the player's in-game preferences. An observed car,
+The palette is independent of the player's in-game preferences. An observed car,
 when present, stays green even on a comparison card. Both Observer
 modes give other drivers on cards priority over their usual colours.
-A is cyan and B is lilac. Clearing a card restores the current colour.
+A is electric blue, B fuchsia, C cyan and D lilac. Clearing a card
+restores the current colour.
 The overlay ignores card assignments. For unassigned cars in races,
 **Race engineer** and the overlay give full-lap differences priority
-over human and AI colours. **Spectator** uses gold for P1, blue-tinted
+over relative position. AI drivers use the same colours as everyone else.
+**Spectator** uses gold for P1, blue-tinted
 silver for P2, bronze for P3 and white for the rest. Practice and
 qualifying require a timed lap to count towards the top three.
 The white halo from a click is independent of these colours.
@@ -374,8 +375,8 @@ side if a restored layer occupies its default slot. Existing positions
 and sizes are preserved.
 
 Analysis, Observer and the overlay draw unlabelled timing lines across
-the road. The finish is white. The first split is amber, the second
-cyan and the third pink. Both live maps require standard timing and
+the road. A white arrow beside the white finish line points in the
+direction of travel. All splits are light grey. Both live maps require standard timing and
 valid nodes compatible with the bundled geometry, even when Observer
 follows a car. They never infer splits from sector counts or lap distance.
 The live snapshot carries `split_nodes` in checkpoint order. Both views
@@ -383,6 +384,11 @@ resolve them against the full table's `pth_node` column and span the
 local left and right boundaries. The Observer receives the reference
 points and normals in `session["split_lines"]`, so a timing change on
 the same layout needs no new track request. Lap CSVs are unchanged.
+
+On open layouts the optional `finish_index` in the outline locates the
+finish within the path or is null when no finish is defined. Analysis can
+also draw default checkpoints from the racing table manifest when recorded
+splits are unavailable. These marks have no effect on timing calculations.
 
 The keys of the snapshot are a contract between the capture
 (`lfs_telemetry.telemetry.live_publisher.build_snapshot`) and these
@@ -433,7 +439,7 @@ and triggers a fresh roster request. Free view disables control.
 **Watch** targets the chasing car during a battle. The panel lists all
 active alerts in driver position order. The camera ranks sustained
 battles internally by smoothed gap and trend between splits,
-independently of the three battles shown in Observer. Practice and
+independently of the short list for broadcast alerts. Practice and
 qualifying use cumulative splits from completed personal best laps,
 with the provisional pole lap as an additional qualifying reference.
 
@@ -470,7 +476,7 @@ commands. Starting or stopping Internet sharing also revokes previous
 links. During sharing, the host can
 reopen local controls when InSim confirms camera access. Giving control
 to a remote guest invalidates the local link. The ordinary page remains
-read-only. A, B and **Follow on map** are independent of LFS, even in
+read-only. Cards and **Follow on map** are independent of LFS, even in
 the operator's browser.
 
 ### The Observer page
@@ -518,8 +524,8 @@ The Observer tab connects the following components that run without Qt.
   the finish) and elapsed time in milliseconds. Both fields are nullable.
 - `telemetry.observer_battles.BattleWatch` ranks up to three sustained
   battles and attaches up to eight intervals to each trailing car.
-  A blue bracket links the drivers in each battle. The trailing
-  driver's **Interval** cell shows the change in gap.
+  The optional broadcast alert can show a battle. The trailing
+  driver's full card shows the interval graph and change in gap.
   Only matching race clocks at consecutive shared timing points feed
   the graph and its delta. A change of rival, pit visit or lost timing
   breaks the sequence.
@@ -558,10 +564,10 @@ The Observer tab connects the following components that run without Qt.
   Positions, speed, gear, driver inputs, the running lap clock, tyres
   and alerts update with each response. It escapes driver names before
   displaying them in HTML. Standings rows follow InSim player IDs.
-  **Overview** shows the standings, A/B selectors and compact driver
+  **Overview** shows the standings, four selectors and compact driver
   summaries. Desktop layouts include the map with the scrollable log
   underneath, one event per line. **Map** enlarges the circuit and log.
-  **Drivers** shows full cards and comparisons. Both views keep compact
+  **Driver tracking** shows full cards. Both views keep compact
   standings on desktop. Only **Race engineer** adds the observed car's
   summary to **Overview** and exposes **Engineer** for full telemetry
   with the map and log alongside on desktop. The private panel shows
@@ -570,13 +576,13 @@ The Observer tab connects the following components that run without Qt.
   road-wheel angle in degrees, left or right, needs extended OutSim.
   Missing inputs show a dash. These readings work independently of
   video. Phones show one task per view.
-  Switching views preserves the browser's A/B slots and map target.
+  Switching views preserves the browser's cards and map target.
 - `app.observer_radar` draws the shared `telemetry.radar` model on a
   canvas in **Engineer**. The centre follows the verified local driver
   independently of map tracking.
 - `app.observer_broadcast` supplies the optional player. Video and
   sound start off. In **Race engineer** the player appears within
-  **Overview**, **Drivers**, **Map** and **Engineer**. The last view
+  **Overview**, **Driver tracking**, **Map** and **Engineer**. The last view
   shows a larger picture alongside the telemetry. A single stream
   continues across tabs. Engineers can go directly to **Full screen**
   from any player. They cannot control the LFS camera or add video layers.
@@ -611,7 +617,7 @@ The Observer tab connects the following components that run without Qt.
   telemetry while the engineer waits for a new local driver report.
   Approved browsers and their video streams stay connected across restarts.
   Manual mode changes, losing the tunnel and stopping the server
-  revoke the grant. A/B and **Follow on map** stay independent of the
+  revoke the grant. Cards and **Follow on map** stay independent of the
   LFS view.
 - With the Observer page enabled in **Spectator**, capture stopped and
   InSim confirming spectator or replay access, `StudioCamera` in
@@ -719,11 +725,9 @@ The Observer tab connects the following components that run without Qt.
 - Only **Spectator** offers **Layers**, local to each player.
   **On camera** starts on. It matches `session["on_air"]` to a single
   driver in the same live or delayed picture and displays the name
-  above the video without requiring camera control. **Session** and
-  the temporary alerts start off. **Session** cycles through the field
-  when the standings span several pages. Races show laps, last lap times, gaps,
-  intervals and stops. Practice and qualifying show best laps, gaps and
-  intervals. **When it happens** offers separate alerts for session
+  above the video without requiring camera control. The standings panel
+  stays outside the picture. Temporary alerts start off.
+  **When it happens** offers separate alerts for session
   records, battles, pit activity and key incidents. **Actions** stays
   outside the video. Graphics follow playback. Full screen keeps
   active layers and shows camera tools only to an authorised operator.
@@ -733,22 +737,27 @@ The Observer tab connects the following components that run without Qt.
   from a LAN operator. Internet guests have no replay controls.
 - `app.observer_highlights` supplies inline styles and scripts for the
   log, race battles, improving laps, interval graphs and driver cards.
-  The **Driver A** and **Driver B** selectors share their state across
-  **Overview** and **Drivers**. The empty entry in each clears its card.
-  Right-clicking a row or map arrow opens **Mark as A**, **Mark as B**
-  and **Follow on map**, equivalent to the three selectors available on touch
-  devices. For an assigned driver, the menu offers **Clear A** or
-  **Clear B** and disables the other slot. For the tracked car, the
-  menu shows **Full map** in place of **Follow on map**.
+  The four selectors from **Driver A** to **Driver D** share their
+  state across **Overview** and **Driver tracking**. The empty entry
+  in each clears its card. Each driver can occupy only one card.
+  Right-click a row or map arrow to assign a letter or **Follow on map**.
+  For an assigned driver the menu offers **Clear** for that card and
+  disables the other letters. The lists work on touch devices.
+  For the tracked car, the menu shows **Full map** in place of
+  **Follow on map**.
   Clicking or tapping a standings row, map arrow, name in **Improving
   laps** or the letter of an occupied selector highlights the row and
-  adds a white halo to the arrow. This leaves A, B, map tracking and
+  adds a white halo to the arrow. This leaves cards, map tracking and
   the LFS camera unchanged. Esc clears only the highlight.
   The cards use the observed car's three-lap average for that driver
   and the standings row's average for others. A dash means unavailable.
-  The `Δ B` row in A shows `A − B`. The `Δ A` row in B shows `B − A`.
-  With a distinct observed car, each card's `Δ Obs` starts enabled
-  and independently controls the extra comparison against that car.
+  A single card opens without comparisons. Each added card compares
+  with every other selected driver. For example, `Δ D` in A shows
+  `A − D`. If the observed car is outside the selection, `Δ Obs` is
+  optional and off by default on each card. A handover keeps the card
+  with the car and refreshes the driver's name and colours.
+  **Compact view** keeps lap and sector readings together and preserves
+  the per-card reference choices for the full view.
 
 `widgets/observer_tab.py` owns the server and subscribes to the shared
 live reader while serving, even when another tab is open. It supplies
@@ -770,18 +779,21 @@ The mode applies to every browser. LAN access is a separate setting.
   An active Internet engineer invitation keeps its permission across
   session changes and waits for verified data as described above.
 
-Session info and Observer share penalty codes, reported repairs and
-retirements. Only the observed car has OutGauge dashboard lights.
-Session info excludes low fuel from the mechanical warning triangle.
-Observer alone draws contact and off-course notices. It uses InSim closing
-speed for the visual intensity of a contact, never to infer damage.
+Observer driver cards, Observer standings and the expanded Session info
+overlay limit notices to active penalty codes and
+retirements. The compact personal summary shows only the driver's
+penalty. The Actions log records flags, pit activity, repairs, handovers,
+contact and off-course reports.
+Only the observed car has OutGauge dashboard lights. Observer uses
+InSim closing speed for the visual intensity of a contact, never to
+infer damage.
 
 The map header's **Follow on map** selector lists **Full map** and drivers
 by position and name. Choosing a driver centres that car with north
 up at a fixed zoom and marks the standings row with a crosshair.
-Changing or clearing A or B leaves the target unchanged. The selector,
+Changing or clearing a card leaves the target unchanged. The selector,
 the **Full map** button or loss of the target's position restores the
-whole circuit. Map controls and A/B selections never move the LFS
+whole circuit. Map controls and card selections never move the LFS
 camera.
 
 Analysis and Observer use the same bundled geometry for 95 layouts.
@@ -803,7 +815,7 @@ standings' full-lap gap to the leader to draw lapped cars as hollow
 arrows or hollow squares for missing headings. Colour, pit badge and
 halo are independent of fill. The overlay keeps filled markers.
 The dedicated Flags layer and the Observer
-header, standings and driver panel handle flag alerts.
+header and Actions handle flag alerts.
 
 The standings, driver cards and observed driver panel show
 individual sector times as InSim reports each split. Pending cells keep

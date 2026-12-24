@@ -508,6 +508,26 @@ def decode_pit_work(bits: int) -> list[str]:
     return [name for mask, name in _PSE_NAMES if bits & mask]
 
 
+_REPAIR_ZONES = (
+    (PSE_FR_DAM, "front"),
+    (PSE_RE_DAM, "rear"),
+    (PSE_LE_FR_DAM, "fl"),
+    (PSE_RI_FR_DAM, "fr"),
+    (PSE_LE_RE_DAM, "rl"),
+    (PSE_RI_RE_DAM, "rr"),
+)
+
+
+def pit_repair_zones(work: int) -> tuple[str, ...]:
+    """Damage work only, shared by live warnings and completed stop reports."""
+    zones = [name for bit, name in _REPAIR_ZONES if work & bit]
+    if work & PSE_BODY_MAJOR:
+        zones.append("body_major")
+    elif work & PSE_BODY_MINOR:
+        zones.append("body_minor")
+    return tuple(zones)
+
+
 # ---------------------------------------------------------------------------
 # IS_RST.Flags / host options (HOSTF_*) — race rules in force.
 # ---------------------------------------------------------------------------

@@ -4,7 +4,7 @@ Inline assets ship with the application and require no additional web dependenci
 """
 
 # Cards, standings badges and the spectator canvas share one palette.
-PAIR_COLOURS = {"A": "#6de0ef", "B": "#d3baff"}
+PAIR_COLOURS = {"A": "#6993ff", "B": "#ff51d4", "C": "#6de0ef", "D": "#d3baff"}
 _PAIR_STYLE = "".join(
     f"  .side-{side.lower()} {{ --pair-color: {colour}; }}\n"
     for side, colour in PAIR_COLOURS.items()
@@ -14,11 +14,12 @@ HIGHLIGHT_STYLE = (
     _PAIR_STYLE
     + r"""
   #history { flex: none; border-top: 1px solid var(--line); }
-  .history-head { display: flex; padding: 8px 13px; align-items: center; justify-content: space-between;
+  .history-head { display: flex; padding: 8px var(--pad); align-items: center; gap: 8px;
     background: var(--tile); font-size: 12px; color: var(--dim); }
-  #log-label { color: var(--me); margin: 0; font: 600 12px var(--font); text-transform: uppercase;
+  .history-head svg { color: var(--accent); }
+  #log-label { color: var(--text); margin: 0; font: 650 12px var(--font); text-transform: uppercase;
     letter-spacing: .06em; }
-  .history-head label { cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+  .history-head label { margin-left: auto; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
   #log-key { margin: 0; accent-color: var(--me); }
   #session-log { margin: 0; max-height: clamp(54px,19cqh,188px); overflow: auto; overscroll-behavior: contain;
     padding: 0 12px; list-style: none; font-size: 13px; }
@@ -30,15 +31,22 @@ HIGHLIGHT_STYLE = (
   }
   #session-log li + li { border-top: 1px solid #323e4c; }
   #session-log li:only-child:has(>span:only-child) { display: block; color: var(--dim); }
-  #session-log small { font-size: 12px; color: var(--dim); }
+  #session-log small { display: inline-block; font: 600 12px/1.45 var(--font); color: var(--dim);
+    white-space: nowrap; padding: 1px 5px; background: var(--tile); border-radius: 4px; }
   #session-log b { font-weight: 600; }
   #session-log strong { font-weight: 400; color: #c4d2e0; }
   #session-log .leader { color: var(--me); }
-  #session-log .repair { color: #c09aff; }
+  #session-log .handover { color: #b5cbff; font-weight: 600; }
+  #session-log .repair { color: var(--repair); }
   #session-log .caution { color: var(--yellow); }
   #session-log .fastest { color: var(--purple); }
-  #session-log .incident { color: #ff9aaf; }
-  #session-log .sanction { color: #ffcb94; }
+  #session-log .incident { color: var(--impact); }
+  #session-log .object { color: var(--object); }
+  #session-log .wall { color: var(--wall); }
+  #session-log .off-course { color: var(--off-course); }
+  #session-log .retired { color: var(--retired); }
+  #session-log .blue { color: var(--blue-flag); }
+  #session-log .sanction { color: var(--penalty); }
   #session-log .done { color: var(--good); }
   #highlights { flex: none; border-bottom: 1px solid var(--line); background: #141a21; }
   #highlight-title { cursor: pointer; color: var(--me); font-size: 12px; font-weight: 600;
@@ -82,11 +90,14 @@ HIGHLIGHT_STYLE = (
   .choice button[aria-pressed=true] { background: var(--pair-color); color: #141a21; }
   .choice button:hover:enabled, .card-top button:hover { border-color: var(--pair-color); }
   .choice button:disabled { opacity: .7; cursor: default; }
-  #detail-body { display: grid; grid-auto-columns: minmax(0,1fr); grid-auto-flow: column; gap: 14px; }
+  #detail-body { flex: none; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+  #detail-body[data-count="1"] { grid-template-columns: minmax(0,1fr); }
   #detail article { min-width: 0; margin-top: 8px; border-top: 2px solid var(--pair-color);
     padding-top: 6px; container: card / inline-size; }
   .card-top, .detail-live { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
   .card-side { color: var(--pair-color); font: 700 15px var(--figures); }
+  .tracked-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    flex: 1 1 100px; font: 650 15px var(--font); }
   .card-top span:empty { display: none; }
   .card-top button { margin-left: auto; height: 24px; font: 600 12px var(--font); color: var(--dim); }
   .card-top button[aria-pressed=true] { border-color: #498158; color: var(--good); background: #19332c; }
@@ -136,7 +147,6 @@ HIGHLIGHT_STYLE = (
     #full-map { font-size: 11px; padding-inline: 4px; }
   }
   @container board (width < 490px) {
-    #detail-body { grid-auto-flow: row; }
     .detail-head { gap: 4px; }
     .choice { gap: 2px; }
     .choice select { font-size: 12px; padding-inline: 0; }
@@ -144,43 +154,87 @@ HIGHLIGHT_STYLE = (
   @media (pointer:coarse) {
     .choice select, .choice button, .follow-choice select { min-height: 34px; }
   }
-  /* In Overview only show the readings a viewer can scan between corners. */
+  /* The selector and its live values occupy the same named column, even
+     with empty slots. Keep the native selects mounted across view changes. */
   #card-heading, #cards-intro, .brief { display: none; }
-  main[data-view=overview] #detail :is(.trace,.card-data,.card-top button) { display: none; }
-  main[data-view=overview] #detail article { display: flex; align-items: center;
-    justify-content: space-between; gap: 5px 12px; flex-wrap: wrap; }
-  main[data-view=overview] .brief { display: flex; gap: 14px; align-items: center; }
-  main[data-view=overview] .brief .v { font-size: 15px; }
-  main[data-view=overview] .brief .fact { padding: 0; border: 0; }
-  main[data-view=overview] .card-top { column-gap: 6px; }
-  @container card (width < 312px) {
+  .tracking-grid { display: contents; }
+  main[data-view=overview] #detail { padding: 8px; }
+  main[data-view=overview] #detail :is(.trace,.card-data,.card-top button,.tracked-name,.card-side) { display:none; }
+  main[data-view=overview] .tracking-grid { display: grid; column-gap: 8px;
+    grid-template-columns: repeat(4,minmax(0,1fr)); grid-template-areas: "a b c d" "va vb vc vd"; }
+  main[data-view=overview] :is(.detail-head,#detail-body) { display: contents; }
+  .choice.side-a { grid-area: a; } #card-a { grid-area: va; }
+  .choice.side-b { grid-area: b; } #card-b { grid-area: vb; }
+  .choice.side-c { grid-area: c; } #card-c { grid-area: vc; }
+  .choice.side-d { grid-area: d; } #card-d { grid-area: vd; }
+  main[data-view=cards] .choice, main[data-view=cards] #detail article { grid-area: auto; }
+  main[data-view=overview] .choice { background: var(--tile); padding: 5px;
+    border-radius: 7px 7px 0 0; border-top: 2px solid var(--pair-color); }
+  main[data-view=overview] .choice button { color: var(--pair-color); background: transparent;
+    border: 0; min-width: 24px; padding: 2px; font-size: 15px; }
+  main[data-view=overview] .choice button[aria-pressed=true] {
+    color: var(--bg); background: var(--pair-color); }
+  main[data-view=overview] .choice button:enabled:hover { box-shadow: inset 0 0 0 1px var(--pair-color); }
+  main[data-view=overview] .choice select { background: var(--panel); border-color: var(--line); }
+  main[data-view=overview] .choice select:is(:hover,:focus-visible) { border-color: var(--pair-color); }
+  main[data-view=overview] #detail article { display: flex; align-items: flex-end; justify-content: space-between;
+    padding: 0 9px 7px; gap: 4px; background: var(--tile); margin: 0; border: 0; border-radius: 0 0 7px 7px; }
+  main[data-view=overview] .card-top { gap: 2px 6px; flex-direction: row-reverse; justify-content: flex-end; }
+  main[data-view=overview] .brief { display: flex; align-items: end; gap: 16px; text-align: right; }
+  main[data-view=overview] .brief .fact { border: 0; padding: 0; }
+  main[data-view=overview] .detail-live b { display: flex; flex-direction: column-reverse; }
+  main[data-view=overview] #detail :is(.detail-live b,.brief .v) { font: 650 clamp(14px,9cqw,18px)/1.2 var(--figures); }
+  main[data-view=overview] #detail :is(.detail-live b small,.brief .k) { font: 600 11px/1.5 var(--font);
+    color: var(--dim); text-transform: uppercase; letter-spacing: .04em; }
+  @container card (width < 290px) {
     main[data-view=overview] .brief .fact:last-child { display: none; }
   }
-  @container card (width < 195px) {
-    main[data-view=overview] .brief { display: none; }
+  @container board (width < 675px) {
+    main[data-view=overview] .tracking-grid { grid-template-columns: repeat(2,minmax(0,1fr));
+      grid-template-areas: "a b" "va vb" "c d" "vc vd"; }
+    main[data-view=overview] .choice:is(.side-c,.side-d) { margin-top: 6px; }
+    main[data-view=overview] .choice { padding: 3px; }
+    main[data-view=overview] #detail article { padding: 0 6px 4px; }
   }
-  @container board (width < 490px) {
-    main[data-view=overview] #detail-body { grid-auto-flow: column; }
-    #open-cards { font-size: 11px; padding: 6px; }
-  }
-  /* Driver comparisons live here, with identical row heights for A and B. */
-  main[data-view=cards] #detail { background: #111820; padding: clamp(12px,1.35vw,22px); }
-  main[data-view=cards] #open-cards { display:none; }
-  main[data-view=cards] #card-heading { display: flex; align-items: baseline; gap: 14px; margin-bottom: 16px; }
+  /* Match the number of columns to the usable width beside the standings. */
+  main[data-view=cards] #detail { background: var(--field); padding: clamp(12px,1.35vw,22px); }
+  main[data-view=cards] #card-heading { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
   #cards-title { margin: 0; font: 700 22px var(--figures); }
   #cards-tip { color: var(--dim); font-size: 13px; }
+  #cards-compact { display: inline-flex; align-items: center; flex: none; gap: 7px; margin-left: auto;
+    background: var(--panel); border: 1px solid #496179; border-radius: 6px; padding: 6px 10px;
+    font: 600 13px var(--font); color: var(--dim); cursor: pointer; min-height: 34px; }
+  #cards-compact:is(:hover,:focus-visible,[aria-pressed=true]) {
+    color: var(--accent); border-color: var(--accent); }
+  #cards-compact[aria-pressed=true] { background: var(--active); }
+  #cards-compact svg { width: 16px; height: 16px; }
   main[data-view=cards] #cards-intro { display: flex; flex: 1; }
-  main[data-view=cards] .detail-head { gap: 14px; }
+  main[data-view=cards] .detail-head { gap: 10px; grid-template-columns: repeat(4,minmax(0,1fr));
+    position: sticky; top: calc(-1 * clamp(12px,1.35vw,22px)); z-index: 1;
+    padding-block: 8px; background: var(--field); }
   main[data-view=cards] .choice select { min-height: 38px; font-size: 15px; padding-inline: 8px; }
   main[data-view=cards] .choice button { min-width: 34px; height: 38px; }
-  main[data-view=cards] #detail-body { margin-top: 16px; }
+  main[data-view=cards] #detail-body { margin-top: 10px; }
   main[data-view=cards] #detail article { margin: 0; padding: clamp(12px,1.25vw,22px);
     background: var(--panel); border-radius: 6px 6px 10px 10px; }
-  main[data-view=cards] .card-top { padding-bottom: 12px; }
-  main[data-view=cards] .detail-meta { min-height: 46px; align-content: start; line-height: 1.6;
-    margin: 0 0 13px; font-size: 14px; }
+  main[data-view=cards] .card-top { gap: 8px; padding-bottom: 12px; }
+  main[data-view=cards] .detail-live { order: 2; flex: 1 0 100%; }
+  main[data-view=cards] .detail-meta { align-content: start; line-height: 1.6;
+    margin: 0 0 13px; gap: 4px 5px; font-size: 13px; }
   main[data-view=cards] .detail-live b { font-size: 25px; }
-  main[data-view=cards] .card-side { font-size: 20px; }
+  main[data-view=cards] .card-side { display: grid; place-items: center; width: 26px; height: 26px;
+    border-radius: 6px; color: var(--bg); background: var(--pair-color); font-size: 17px; }
+  main[data-view=cards] .tracked-name { font-size: clamp(15px,1vw,18px); }
+  main[data-view=cards] .detail-live { gap: 4px 12px; }
+  main[data-view=cards] .detail-live > small { color: var(--dim); border-left: 1px solid var(--line); padding-left: 9px; }
+  main[data-view=cards] .detail-meta > span:not(.row-signals) {
+    color: #cad9e9; padding: 2px 7px; border-radius: 5px; background: var(--tile); }
+  main[data-view=cards] .matchup { border-color: var(--line); }
+  main[data-view=cards] .matchup tbody tr:first-child { background: var(--raised); }
+  main[data-view=cards] .matchup tbody tr:first-child th { padding-left: 6px; border-radius: 5px 0 0 5px; }
+  main[data-view=cards] .matchup tbody tr:first-child td:last-child { border-radius: 0 5px 5px 0; }
+  main[data-view=cards] .matchup tbody tr.comparison { background: none; }
+  main[data-view=cards] .matchup .comparison + .comparison > * { border-top: 1px solid #293848; }
   main[data-view=cards] .card-top button { min-height: 30px; padding-inline: 9px; }
   main[data-view=cards] .readings { gap: 12px; grid-template-columns: minmax(0,1fr); }
   main[data-view=cards] .matchup { font-size: clamp(15px,4cqw,20px); }
@@ -196,10 +250,43 @@ HIGHLIGHT_STYLE = (
   main[data-view=cards] #detail .fact .v { font-size: clamp(17px,3cqw,24px); }
   main[data-view=cards] .sectors { margin-top: 20px; }
   main[data-view=cards] .sectors th { padding-block: 12px; }
-  @container board (width < 625px) {
-    main[data-view=cards] #detail-body { grid-auto-flow: row; }
+  /* Keep timing rows level across cards with different penalties or references. */
+  @supports (grid-template-rows: subgrid) {
+    @container board (width >= 645px) {
+      main[data-view=cards] #detail-body:not([data-count="1"]) { row-gap: 0; }
+      main[data-view=cards] #detail-body:not([data-count="1"]) article {
+        container-type: normal; display: grid; grid-template-columns: minmax(0,1fr);
+        grid-row: span 7; grid-template-rows: subgrid; row-gap: 0;
+        margin-bottom: 14px; align-items: start; }
+      main[data-view=cards] #detail-body:not([data-count="1"]) .card-data {
+        display: grid; grid-template-columns: minmax(0,1fr); grid-row: 2 / 7;
+        grid-template-rows: subgrid; row-gap: 0; }
+      main[data-view=cards] #detail-body:not([data-count="1"]) .matchup {
+        font-size: clamp(14px,var(--table-size,1.8cqw),20px); }
+      main[data-view=cards] #detail-body:not([data-count="1"]) .card-top {
+        container: card / inline-size; }
+      main[data-view=cards] #detail-body:not([data-count="1"]) .readings {
+        grid-row: 2 / 4; grid-template-rows: subgrid; row-gap: 0; align-items: start; }
+      main[data-view=cards] #detail-body:not([data-count="1"]) .matchup + .matchup { margin-top: 12px; }
+      main[data-view=cards] #detail-body:not([data-count="1"]) .own-best { grid-row: 5; }
+      main[data-view=cards] #detail-body:not([data-count="1"]) .trace { grid-row: 7; }
+    }
+  }
+  @container board (width >= 1000px) {
+    main[data-view=cards] #detail-body[data-count="3"] {
+      --table-size: 1.24cqw; grid-template-columns: repeat(3,minmax(0,1fr)); }
+  }
+  @container board (width >= 1340px) {
+    main[data-view=cards] #detail-body[data-count="4"] {
+      --table-size: 1cqw; grid-template-columns: repeat(4,minmax(0,1fr)); }
+  }
+  @container board (width < 860px) {
+    main[data-view=cards] .detail-head { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  }
+  @container board (width < 645px) {
+    main[data-view=cards] #detail-body { grid-template-columns: minmax(0,1fr); }
     main[data-view=cards] .detail-head { gap: 5px; }
-    main[data-view=cards] .choice button { min-width: 25px; padding: 2px; }
+    main[data-view=cards] .choice button { min-width: 32px; padding: 2px; }
     main[data-view=cards] .choice select { font-size: 13px; padding-inline: 2px; }
   }
   @media (min-width: 1001px) and (max-height: 800px) {
@@ -211,18 +298,44 @@ HIGHLIGHT_STYLE = (
     main[data-view=cards] .trace:not(:empty) { padding-top: 8px; margin-top: 10px; }
   }
   @media (max-width: 1000px) {
-    main[data-view=cards] #card-heading { display:none; }
-    main[data-view=cards] .detail-head { position: sticky; top: -12px; background: #111820;
-      z-index: 1; padding-block: 8px; }
+    main[data-view=cards] #card-heading { gap: 6px; margin: 0; }
+    #cards-tip { display: none; }
+    #cards-title { font-size: 17px; }
+    #cards-compact { padding-inline: 7px; }
+    main[data-view=cards] .detail-head { top: -12px; }
     main[data-view=cards] #detail-body { margin-top: 6px; }
     main[data-view=cards] .matchup :is(td,th) { padding-block: 3px; }
     main[data-view=cards] .detail-meta { font-size: 13px; margin-bottom: 8px; }
+  }
+  @media (max-width: 1000px) and (max-height: 500px) {
+    main[data-view=cards] .detail-head { position: static; }
+    main[data-view=cards] #detail { padding: 6px 8px; }
+    @container board (width >= 490px) {
+      main[data-view=cards] .detail-head { grid-template-columns: repeat(4,minmax(0,1fr)); padding-block: 4px; }
+      main[data-view=cards] .choice { gap: 3px; }
+      main[data-view=cards] .choice button { min-width: 28px; }
+    }
+    main.bc-ready[data-view=cards] #detail { min-height: min(74dvh,360px); }
   }
   @container card (width < 360px) {
     main[data-view=cards] .matchup { font-size: 14px; }
     main[data-view=cards] .detail-live b { font-size: 18px; }
     main[data-view=cards] .card-top { gap: 4px; }
     main[data-view=cards] .card-top button { padding-inline: 4px; }
+  }
+  /* The compact view reuses the driver's own rows and timing colours. */
+  main[data-view=cards] #detail-body.compact article { padding: 12px; }
+  #detail-body.compact .card-top { align-items: center; padding-bottom: 7px; }
+  #detail-body.compact .detail-live { flex: 0 0 auto; margin-left: auto; }
+  #detail-body.compact .detail-live b { font-size: 20px; }
+  #detail-body.compact .detail-meta { min-height: 0; margin-bottom: 8px; align-items: center; }
+  #detail-body.compact .row-signals { flex-wrap: wrap; }
+  #detail-body.compact .matchup :is(td,th) { padding-block: 4px; }
+  #detail-body.compact .matchup + .matchup { margin-top: 6px; }
+  #detail-body.compact .readings { gap: 6px; }
+  @container card (width < 320px) {
+    #detail-body.compact .detail-live b { font-size: 16px; }
+    #detail-body.compact .tracked-name { flex-basis: 60px; }
   }
   #board .scroll { min-height: 100px; }
   @container board (max-width: 485px) {
@@ -296,22 +409,6 @@ function* battlePairs(state) {
   }
 }
 
-// A train's middle driver can be both the follower of one car and the
-// front of the next pair. Keep the two roles independent of pick order.
-function battleRows(state) {
-  const fronts = new Set(), intervals = new Map();
-  for (const {front,rear,gap,change} of battlePairs(state)) {
-    fronts.add(driverKey(front));
-    const pair = say("battles") + " · P" + front.pos + " " + front.name + " / P" + rear.pos + " " + rear.name;
-    const label = pair + " · " + gap + " s" + (Number.isFinite(change) ? " · Δ " + signed(change / 1000, 3) + " s" : "");
-    const delta = Number.isFinite(change)
-      ? `<span class="battle-change ${tone(change, true, 0)}">Δ ${signed(change / 1000, 3)}</span>` : "";
-    intervals.set(driverKey(rear), `<span class="battle-interval" role="group" aria-label="${esc(label)}"`
-      + ` title="${esc(pair + "\n" + say("battle_info"))}">${gap}${delta}</span>`);
-  }
-  return {fronts, intervals};
-}
-
 function timedPicks(state) {
   return improvingLaps(state).map(({r,pole,pb,n}) => {
     const title = `<small>P${esc(r.pos)}</small>` + pickDriver(r);
@@ -374,19 +471,33 @@ function intervalTrace(state, r) {
     + `<b class="${tone(change,true,3)}">Δ ${signed(change,3)} s</b></span>`;
 }
 
-// A and B are independent of the white halo, map camera and local telemetry.
-const slots = {A:null, B:null}, versusObserved = {A:true, B:true};
+// Tracked entries are independent of the white halo, map camera and local telemetry.
+const slots = Object.fromEntries(comparisonSides.map(key => [key,null]));
+const versusObserved = Object.fromEntries(comparisonSides.map(key => [key,false]));
+let compactCards = false;
 const sideClass = side => "side-" + side.toLowerCase();
-const opposite = side => side === "A" ? "B" : "A";
-const sideOf = id => id && slots.A?.id === id ? "A" : id && slots.B?.id === id ? "B" : null;
+const sideOf = id => (id && comparisonSides.find(side => slots[side]?.id === id)) || null;
 const cardNode = (kind,side) => $(kind + "-" + side.toLowerCase());
 
 function chooseSide(state, side, car) {
-  if (side !== "A" && side !== "B") return;
-  const other = slots[opposite(side)];
-  if (car && (!driverKey(car) || driverKey(car) === other?.id)) return;
-  if (!car || slots[side]?.id !== driverKey(car)) versusObserved[side] = true;
+  if (!comparisonSides.includes(side)) return;
+  const id = car && driverKey(car), previous = sideOf(id);
+  if (car && (!id || (previous && previous !== side))) return;
+  if (!car || slots[side]?.id !== id) versusObserved[side] = false;
   slots[side] = car ? driverRef(state,car) : null;
+}
+
+// Only an explicit user gesture moves the card pane. Leave the video, page
+// and standings at their own positions when the chosen card is off-screen.
+function revealTracked(side) {
+  if (workspace?.dataset.view !== "cards" || !slots[side]) return;
+  const pane = $("detail"), card = cardNode("card",side);
+  if (card.hidden || !(pane.scrollHeight > pane.clientHeight)) return;
+  const head = $("slot-selectors");
+  const inset = getComputedStyle(head).position === "sticky" ? head.offsetHeight : 0;
+  const bounds = pane.getBoundingClientRect(), rect = card.getBoundingClientRect();
+  const top = bounds.top + inset + 6;
+  if (rect.top < top || rect.bottom > bounds.bottom) pane.scrollTop += rect.top - top;
 }
 
 function comparisonBadge(id) {
@@ -395,11 +506,11 @@ function comparisonBadge(id) {
   return `<span class="notice compare ${sideClass(side)}" title="${esc(say("h_driver"))} ${side}">${side}</span>`;
 }
 
-function references(state, side, car, other) {
+function references(state, side, car, cars) {
   const obs = state.me && state.rows[state.me.row];
-  const canCompare = !!(obs && obs !== car && obs !== other);
-  const refs = [];
-  if (other) refs.push({key:opposite(side),car:other});
+  const refs = comparisonSides.filter(key => key !== side && cars[key])
+    .map(key => ({key,car:cars[key]}));
+  const canCompare = !!(obs && obs !== car && !refs.some(ref => ref.car === obs));
   if (canCompare && versusObserved[side]) refs.push({key:"Obs",car:obs});
   return {refs,canCompare};
 }
@@ -507,16 +618,18 @@ function setView(view) {
 const selectorRefs = new WeakMap();
 const colourOptions = !!globalThis.CSS?.supports?.("appearance: base-select")
   && CSS.supports("selector(::picker(select))") && CSS.supports("selector(select:open)");
-function syncSelector(state, select, current, other, empty = "—", cars = state.rows) {
+function syncSelector(state, select, current, others, empty = "—", cars = state.rows) {
   const value = current ? String(current.id) : "";
   if ((colourOptions || document.activeElement === select) && selectorRefs.has(select)
       && (!CSS.supports("selector(select:open)") || select.matches(":open"))) return;
   const rows = cars.filter(driverKey);
   // A timing tick replaces every row, but rarely changes the selector.
-  // Compare just the displayed fields before formatting every coloured name.
+  // Refresh driver references on a handover even if the labels stay identical.
   const {epoch,track,mode} = state.session;
-  const key = JSON.stringify([epoch,track,mode,empty,other?.id,
-    rows.map(({plid,pos,name,name_runs}) => colourOptions ? [plid,pos,name,name_runs] : [plid,pos,name])]);
+  const excluded = (Array.isArray(others) ? others : [others]).filter(Boolean).map(ref => ref.id);
+  const key = JSON.stringify([epoch,track,mode,empty,excluded,
+    rows.map(({plid,entry_id,handover,pos,name,name_runs}) =>
+      [plid,entry_id,handover?.count,pos,name,colourOptions ? name_runs : null])]);
   const saved = selectorRefs.get(select);
   if (saved?.key !== key
       || rows.some(r => r.lap != null && r.lap < saved.refs.get(driverKey(r))?.lap)) {
@@ -524,7 +637,7 @@ function syncSelector(state, select, current, other, empty = "—", cars = state
       const id = driverKey(r), pos = r.pos ? "P" + esc(r.pos) + " " : "";
       const name = (colourOptions && paintedName(r)) || esc(r.name);
       const text = colourOptions ? "<span>" + pos + name + "</span>" : pos + name;
-      return `<option value="${id}"${id === other?.id ? " disabled" : ""}>${text}</option>`;
+      return `<option value="${id}"${excluded.includes(id) ? " disabled" : ""}>${text}</option>`;
     }).join("");
     updateMarkup(select,options);
     const refs = new Map(rows.map(r => [driverKey(r),driverRef(state,r)]));
@@ -538,7 +651,7 @@ function syncSelector(state, select, current, other, empty = "—", cars = state
   if (caption?.classList.contains("driver-caption")) {
     const driver = current && rows.find(row => driverKey(row) === current.id);
     // Keep timing marks outside the native picker and off the two camera selectors.
-    const card = select.id === "pair-a" || select.id === "pair-b";
+    const card = select.id?.startsWith("pair-");
     const name = paintedName(driver) || (card && driver ? esc(driver.name) : "");
     const place = driver?.pos ? (card ? timingPlace(state,driver,true) : "P" + esc(driver.pos)) : "";
     updateMarkup(caption, name && ((place ? place + " " : "") + name));
@@ -546,24 +659,32 @@ function syncSelector(state, select, current, other, empty = "—", cars = state
 }
 function selectedCar(state,select) {
   const ref = selectorRefs.get(select)?.refs.get(Number(select.value));
-  return matchDriverRef(state,ref);
+  // Never apply a choice made in an open native menu to a different driver.
+  return matchDriverRef(state,ref,true);
 }
 function pressed(button,on) {
   if (button.getAttribute("aria-pressed") !== String(on)) button.setAttribute("aria-pressed",String(on));
 }
 function syncComparison(state, picked) {
-  const cars = {A:matchDriverRef(state,slots.A), B:matchDriverRef(state,slots.B)};
+  const cars = Object.fromEntries(comparisonSides.map(side => [side,matchDriverRef(state,slots[side])]));
+  const count = comparisonSides.filter(side => cars[side]).length;
   const active = sideOf(picked && driverKey(picked));
   const view = workspace?.dataset.view;
   updateHidden($("detail"),!state.rows.length && view !== "cards");
-  updateHidden($("cards-intro"),!!(cars.A || cars.B));
+  const body = $("detail-body");
+  if (body.dataset.count !== String(count)) body.dataset.count = String(count);
+  const compact = view === "cards" && compactCards;
+  if (body.classList.contains("compact") !== compact) body.classList.toggle("compact",compact);
+  updateHidden($("cards-compact"),!count);
+  updateHidden($("cards-intro"),count > 0);
   const intro = state.rows.length ? say("card_tip") : say("waiting");
   updateText($("cards-intro"),intro);
   const detailed = !workspace || view === "cards";
-  for (const side of "AB") {
-    const car = cars[side], other = opposite(side);
+  for (const side of comparisonSides) {
+    const car = cars[side];
+    const others = comparisonSides.filter(key => key !== side && cars[key]).map(key => slots[key]);
     const select = cardNode("pair",side);
-    syncSelector(state,select,slots[side],slots[other],say("h_driver") + " " + side);
+    syncSelector(state,select,slots[side],others,say("h_driver") + " " + side);
     updateDisabled(select,!state.live);
     const target = cardNode("activate",side);
     updateDisabled(target,!car);
@@ -572,22 +693,25 @@ function syncComparison(state, picked) {
     const toggle = cardNode("obs",side);
     if (!car) {
       updateHidden(toggle,true);
-      for (const id of ["body","speed","trace","status","brief"]) updateMarkup(cardNode(id,side),"");
+      for (const id of ["body","speed","trace","status","brief","name"]) updateMarkup(cardNode(id,side),"");
       continue;
     }
-    const {refs,canCompare} = references(state,side,car,cars[other]);
+    const {refs,canCompare} = compact ? {refs:[],canCompare:false} : references(state,side,car,cars);
+    const title = (car.pos ? timingPlace(state,car,true) + " " : "") + (paintedName(car) || esc(car.name));
+    updateMarkup(cardNode("name",side),title);
     updateHidden(toggle,!canCompare);
     pressed(toggle,versusObserved[side]);
     drawSpeed(state,side,car,detailed ? refs : []);
-    updateMarkup(cardNode("status",side),penaltyBadge(car));
+    const status = compact ? "" : standingsSignals(state,car);
+    updateMarkup(cardNode("status",side),status);
     if (!detailed) {
       const summary = timingFact(say("h_last"), lapTime(car.last_ms), lapClass(car))
         + timingFact(say("me_pace"), lapTime(car.pace_3_ms));
       updateMarkup(cardNode("brief",side),summary);
       continue;
     }
-    updateMarkup(cardNode("body",side),driverDetails(state,car,side,refs));
-    updateMarkup(cardNode("trace",side),intervalTrace(state,car));
+    updateMarkup(cardNode("body",side),driverDetails(state,car,side,refs,compact));
+    updateMarkup(cardNode("trace",side),compact ? "" : intervalTrace(state,car));
   }
 }
 function setupWorkspace() {
@@ -596,10 +720,17 @@ function setupWorkspace() {
   $("views").setAttribute("aria-label",say("observer"));
   $("view-map").textContent = say("map_view");
   $("overview-text").textContent = say("overview");
-  $("view-cards").textContent = $("cards-title").textContent = $("open-cards").textContent = say("cards");
+  $("view-cards").textContent = $("cards-title").textContent = say("cards");
   $("cards-tip").textContent = say("card_help");
+  $("cards-compact-label").textContent = say("cards_compact");
+  $("cards-compact").addEventListener("click", () => {
+    compactCards = !compactCards;
+    pressed($("cards-compact"),compactCards);
+    $("detail").scrollTop = 0;
+    if (last) draw();
+  });
   $("view-driver").textContent = $("open-driver").textContent = say("engineer");
-  for (const side of "AB") {
+  for (const side of comparisonSides) {
     const select = cardNode("pair",side), target = cardNode("activate",side);
     const toggle = cardNode("obs",side);
     const label = say("h_driver") + " " + side;
@@ -615,16 +746,17 @@ function setupWorkspace() {
       const state = currentState(), car = selectedCar(state,select);
       if (state.live && (!select.value || car)) chooseSide(state,side,car);
       draw();
+      if (car) revealTracked(side);
     });
     target.addEventListener("click", () => {
       if (slots[side]) inspectDriver(slots[side].id);
+      revealTracked(side);
     });
     toggle.addEventListener("click", () => {
       versusObserved[side] = !versusObserved[side];
       draw();
     });
   }
-  $("open-cards").addEventListener("click", () => setView("cards"));
   $("open-driver").addEventListener("click", () => setView("driver"));
   $("views").addEventListener("click", e => {
     const button = e.target.closest("button[data-view]");
@@ -648,6 +780,7 @@ function logItem(entry) {
       text = say("log_split",{sector:entry.sector,time:(entry.value / 1000).toFixed(3)});
       break;
     case "leader": text = say("log_leader"); style = "leader"; break;
+    case "handover": text = say("handover"); style = "handover"; break;
     case "pit": text = say("log_pit"); break;
     case "pit_exit": text = say("log_pit_exit"); break;
     case "stop": text = say("log_stop",{number:entry.value}); break;
@@ -655,16 +788,16 @@ function logItem(entry) {
     case "penalty_clear": text = say("log_penalty_clear",{penalty}); break;
     case "repairing": text = say("log_repairing"); style = "repair"; break;
     case "repaired": text = say("log_repaired"); style = "done"; break;
-    case "retired": text = say("log_retired"); style = "incident"; break;
-    case "off_path": text = say("log_off_path"); style = "sanction"; break;
-    case "blue": text = say("log_blue"); style = "leader"; break;
+    case "retired": text = say("log_retired"); style = "retired"; break;
+    case "off_path": text = say("log_off_path"); style = "off-course"; break;
+    case "blue": text = say("log_blue"); style = "blue"; break;
     case "blue_clear": text = say("log_blue_clear"); break;
     case "yellow": text = say("log_yellow"); style = "caution"; break;
     case "yellow_clear": text = say("log_yellow_clear"); break;
     case "finish":
       text = entry.value > 0 ? say("log_finish_pos",{pos:entry.value}) : say("log_finish");
       style = "done"; break;
-    case "wall": text = say("log_wall"); style = "incident"; break;
+    case "wall": text = say("log_wall"); style = "wall"; break;
     case "object":
     case "contact":
       text = entry.kind === "contact" ? say("log_contact") : say("log_object");
@@ -673,14 +806,17 @@ function logItem(entry) {
         const speed = entry.closing_kmh.toFixed(1);
         text += " · " + say("log_closing",{speed:T.lang === "es" ? speed.replace(".",",") : speed});
       }
-      style = entry.impact === "light" ? "" : "incident";
+      style = entry.kind === "object" && entry.impact !== "strong" ? "object" : "incident";
       break;
     default: return "";
   }
   if (entry.zones?.length) text += " · " + entry.zones.map(z=>say("zone_"+z)).join(", ");
   const lap = entry.lap > 0 ? say("h_lap") + " " + entry.lap : "—";
-  return `<li><small>${esc(lap)}</small><span><b>${paintedName(entry) || esc(entry.name)}</b> `
-    + `<strong class="${style}">${esc(text)}</strong></span>${broadcast?.cue(entry) || ""}</li>`;
+  const action = `<strong class="${style}">${esc(text)}</strong>`;
+  const line = entry.kind === "handover"
+    ? action + " · " + handoverNames(entry,entry)
+    : `<b>${paintedName(entry) || esc(entry.name)}</b> ` + action;
+  return `<li><small>${esc(lap)}</small><span>${line}</span>${broadcast?.cue(entry) || ""}</li>`;
 }
 
 // Do not transfer a growing event list ten times a second. A slow or

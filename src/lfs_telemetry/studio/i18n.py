@@ -884,8 +884,8 @@ _ES: dict[str, str] = {
     ),
     # --- the Observer tab and the page it serves (widgets/observer_tab.py) ---
     "Observer": "Observador",
-    "Live timing, driver comparisons and track map in a read-only browser page.": (
-        "Tiempos, comparación de pilotos y mapa en directo. Página de solo lectura."
+    "Live timing, driver tracking and map in your browser. Read-only by default.": (
+        "Tiempos, seguimiento de pilotos y mapa en directo. Solo lectura por defecto."
     ),
     "Browser access": "Acceso desde el navegador",
     "The observed driver's position and the number of cars in the standings.": (
@@ -927,7 +927,6 @@ _ES: dict[str, str] = {
     "Open local controls": "Abrir control local",
     "Hide floating controls": "Ocultar controles flotantes",
     "Key events": "Acciones destacadas",
-    "Fixed panels": "Paneles fijos",
     "Share over the Internet": "Compartir por Internet",
     "Send the link privately. Authorize up to two devices, each with its own code. You have 10 minutes per device.": "Envía el enlace en privado. Puedes autorizar hasta dos dispositivos, cada uno con su código. Tienes 10 minutos por dispositivo.",
     "Add device": "Añadir dispositivo",
@@ -1034,6 +1033,8 @@ _ES: dict[str, str] = {
     "Driver view": "Vista del piloto",
     "Select cockpit view in LFS and choose the game window. Watch live at up to 1080p and 30 fps. Stop video at any time without interrupting telemetry.": "Selecciona la vista de cabina en LFS y elige la ventana del juego. Verás el directo hasta 1080p y 30 FPS. Puedes detener el vídeo sin interrumpir la telemetría.",
     "On the LFS PC, open Studio → Observer → Share LFS video. Enter the six-digit code here.": "En el PC de LFS, abre Studio → Observador → Compartir vídeo de LFS. Introduce aquí el código de seis cifras.",
+    "Video help": "Ayuda de vídeo",
+    "Video code": "Código de vídeo",
     "One device per code. You have five minutes to connect.": "Un dispositivo por código. Tienes cinco minutos para conectarte.",
     "Check the code in Studio. If it has expired, share again for a new one.": "Comprueba el código en Studio. Si ha caducado, vuelve a compartir para obtener otro.",
     "Already paired. Stop video in Studio and share again to switch devices.": "Ya hay un dispositivo conectado. Para cambiarlo, detén el vídeo en Studio y vuelve a compartir.",
@@ -1080,6 +1081,18 @@ _ES: dict[str, str] = {
     "Pit lane": "Boxes",
     "Spectator camera": "Cámara de espectador",
     "Allow camera control": "Permitir control de cámara",
+    "Allow next pit stop instructions (F12)": "Permitir instrucciones para la próxima parada (F12)",
+    "Let this engineer manage my pit stops (F12)": "Permitir que este ingeniero configure mis paradas (F12)",
+    "In a relay race, permission pauses in pit lane and during other drivers' turns.": "En una carrera de relevos, el permiso se pausa en el carril de boxes y mientras conduce otro piloto.",
+    "Driver swap. Your engineer sees public timing only until you return.": "Relevo. Tu ingeniero solo ve los tiempos públicos hasta que vuelvas al volante.",
+    "Driver change": "Cambio de piloto",
+    "Driver swap · Public timing": "Relevo · Tiempos públicos",
+    "Only give this link to your engineer. Changes go directly to LFS.": "Comparte este enlace solo con tu ingeniero. Los cambios se envían directamente a LFS.",
+    "One device at a time. Changes go directly to LFS.": "Un dispositivo a la vez. Los cambios se envían directamente a LFS.",
+    "Open pit controls": "Abrir controles de boxes",
+    "Copy pit control link": "Copiar enlace de control de boxes",
+    "Check the full tank capacity before converting percentages to litres.": "Confirma la capacidad del depósito lleno antes de convertir porcentajes a litros.",
+    "Full tank for {car}: {litres} L": "Depósito lleno del {car}: {litres} L",
     "Copy control link": "Copiar enlace de control",
     "Only share the control link with a trusted operator. Uncheck to revoke it. The regular page stays read-only.": (
         "Comparte el enlace de control solo con alguien de confianza. Desmarca la casilla para revocarlo. La página normal sigue siendo de solo lectura."
@@ -1096,7 +1109,7 @@ _ES: dict[str, str] = {
     "Spectate in LFS with InSim enabled and capture stopped.": "Entra como espectador en LFS con InSim activo y la captura detenida.",
     "Open the interactive camera panel over LFS. Join as a spectator with InSim enabled. No capture or browser is needed.": "Abre el panel interactivo sobre LFS. Entra como espectador y activa InSim. Funciona sin captura ni navegador.",
     "Race engineer": "Ingeniero de carrera",
-    "Public timing and A/B comparisons. Works while driving or spectating in LFS, without starting a capture.": "Datos públicos y comparativas A/B. Puedes usarlo tanto si pilotas como si eres espectador en LFS. No hace falta iniciar una captura.",
+    "Public timing and tracking for up to four drivers. Works while driving or spectating in LFS, without starting a capture.": "Tiempos públicos y seguimiento de hasta cuatro pilotos. Puedes usarlo tanto si pilotas como si eres espectador en LFS. No hace falta iniciar una captura.",
     "Start capture to share your own telemetry. You can invite your engineer before you drive. Driver video is optional.": "Inicia la captura para compartir tu telemetría. Puedes invitar a tu ingeniero antes de salir a pista. El vídeo es opcional.",
     "Join a session in LFS and enable InSim. No capture is required.": "Entra en una sesión de LFS y activa InSim. No hace falta iniciar una captura.",
     "InSim connected": "InSim conectado",
@@ -1174,10 +1187,11 @@ _ES: dict[str, str] = {
     "Compare {side} with the observed driver": "Comparar {side} con el piloto observado",
     "Head to head": "Comparativa",
     "Overview": "General",
-    "Drivers": "Pilotos",
+    "Driver tracking": "Seguimiento",
     "Engineer": "Ingeniero",
-    "Choose a driver for details or two to compare.": "Elige un piloto para ver su ficha o dos para compararlos.",
-    "Use the lists or right-click a driver to choose A and B.": "Elige A y B con los desplegables o con un clic derecho sobre un piloto.",
+    "Track one driver or compare up to four.": "Sigue a un piloto o compara hasta cuatro.",
+    "Compact view": "Vista compacta",
+    "Choose up to four drivers from the lists or right-click a driver.": "Elige hasta cuatro pilotos con los desplegables o con un clic derecho sobre un piloto.",
     "Map": "Mapa",
     "Gap to P{pos}": "Intervalo con P{pos}",
     "Gap at {point}": "Intervalo en {point}",
@@ -1194,8 +1208,6 @@ _ES: dict[str, str] = {
     "Closing speed {speed} km/h": "Acercamiento {speed} km/h",
     "Off course": "Fuera del trazado",
     "Retired": "Abandono",
-    "Repair in progress": "En reparación",
-    "Repair stop finished": "Fin de parada con reparación",
     "front": "frontal",
     "rear": "trasera",
     "front left": "delantera izquierda",
@@ -1216,7 +1228,6 @@ _ES: dict[str, str] = {
     "Interval": "Intervalo",
     "Diff.": "Dif.",
     "Pits": "Boxes",
-    "in the pits": "en boxes",
     "laps": "vueltas",
     "Qualifying": "Clasificación",
     "Practice": "Práctica",
@@ -1262,8 +1273,6 @@ _ES: dict[str, str] = {
     "This lap": "Esta vuelta",
     "against the best": "frente a la mejor",
     "IN THE PITS": "EN BOXES",
-    "BLUE FLAG": "BANDERA AZUL",
-    "STOPPED OR SLOW": "PARADO O LENTO",
     "FINISHED": "HA TERMINADO",
     "First place": "Primer puesto",
     "Second place": "Segundo puesto",
@@ -1947,8 +1956,6 @@ _ES: dict[str, str] = {
         "Las flechas indican hacia dónde apunta cada coche. La P señala a los que están en boxes."
     ),
     "Your car": "Tu coche",
-    "AI ahead": "IA delante",
-    "AI behind": "IA detrás",
     "Has lapped you": "Te ha doblado",
     "You have lapped": "Lo has doblado",
     "Up to three cars ahead and three behind. The closest are next to your row. Distances follow the track, including lapped cars.": (
@@ -2135,7 +2142,6 @@ _ES: dict[str, str] = {
     "RACE": "CARRERA",
     "QUALIFYING": "CLASIFICACIÓN",
     "PRACTICE": "PRÁCTICA",
-    "PIT{n}": "BOX{n}",
     # Session window: captions of its values and headings of its columns.
     "LAP": "VUELTA",
     "CUR": "ACT",
@@ -2197,6 +2203,10 @@ _ES: dict[str, str] = {
     "Back": "Volver",
     "Full screen": "Pantalla completa",
     "Exit full screen": "Salir de pantalla completa",
+    "Full screen for the entire Observer": "Pantalla completa del Observador",
+    "Show all timing columns": "Mostrar todas las columnas de tiempos",
+    "Fit timing columns to the panel": "Ajustar las columnas de tiempos al panel",
+    "The browser could not switch full screen mode.": "El navegador no ha podido cambiar el modo de pantalla completa.",
     "Style": "Estilo",
     "Video tint": "Color del vídeo",
     "Period monitor": "Monitor de época",
@@ -2440,8 +2450,8 @@ _ES: dict[str, str] = {
     "The camera or alert has changed. Choose again.": (
         "La cámara o el aviso han cambiado. Vuelve a elegir."
     ),
-    "These controls change the view in LFS. The map and drivers A and B stay independent.": (
-        "Estos controles cambian la vista de LFS. El mapa y los pilotos A y B son independientes."
+    "These controls change the view in LFS. The map and tracked drivers stay independent.": (
+        "Estos controles cambian la vista de LFS. El mapa y los pilotos de Seguimiento son independientes."
     ),
 }
 

@@ -42,6 +42,10 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 294,
+      "finish_node": 279,
+      "split_nodes": [
+        146
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -52,6 +56,10 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 294,
+      "finish_node": 13,
+      "split_nodes": [
+        146
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -62,6 +70,10 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 393,
+      "finish_node": 329,
+      "split_nodes": [
+        147
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -72,6 +84,10 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 393,
+      "finish_node": 61,
+      "split_nodes": [
+        244
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -82,6 +98,10 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 627,
+      "finish_node": 535,
+      "split_nodes": [
+        187
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -92,6 +112,10 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 627,
+      "finish_node": 90,
+      "split_nodes": [
+        438
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -102,6 +126,12 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 920,
+      "finish_node": 720,
+      "split_nodes": [
+        48,
+        306,
+        472
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -112,6 +142,12 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 920,
+      "finish_node": 198,
+      "split_nodes": [
+        423,
+        728,
+        870
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -122,6 +158,12 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 1024,
+      "finish_node": 940,
+      "split_nodes": [
+        93,
+        308,
+        641
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -132,6 +174,12 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 1024,
+      "finish_node": 82,
+      "split_nodes": [
+        310,
+        616,
+        873
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -142,6 +190,12 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 1002,
+      "finish_node": 859,
+      "split_nodes": [
+        67,
+        329,
+        611
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -152,6 +206,12 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 1002,
+      "finish_node": 140,
+      "split_nodes": [
+        366,
+        671,
+        933
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -162,6 +222,12 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 637,
+      "finish_node": 515,
+      "split_nodes": [
+        620,
+        109,
+        350
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -172,6 +238,12 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 637,
+      "finish_node": 120,
+      "split_nodes": [
+        285,
+        481,
+        15
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -182,6 +254,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 783,
+      "finish_node": 623,
+      "split_nodes": [
+        78,
+        338
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -192,6 +269,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 783,
+      "finish_node": 158,
+      "split_nodes": [
+        443,
+        703
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -202,6 +284,10 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 401,
+      "finish_node": 335,
+      "split_nodes": [
+        160
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -212,6 +298,10 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 401,
+      "finish_node": 63,
+      "split_nodes": [
+        239
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -222,6 +312,8 @@
       "line_source": "heuristic",
       "closed": false,
       "n_nodes": 40,
+      "finish_node": -1,
+      "split_nodes": [],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9
@@ -231,6 +323,8 @@
       "line_source": "heuristic",
       "closed": false,
       "n_nodes": 20,
+      "finish_node": -1,
+      "split_nodes": [],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9
@@ -240,6 +334,10 @@
       "line_source": "knw:FBM",
       "closed": false,
       "n_nodes": 146,
+      "finish_node": 79,
+      "split_nodes": [
+        57
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -250,6 +348,10 @@
       "line_source": "knw:FBM",
       "closed": false,
       "n_nodes": 146,
+      "finish_node": 79,
+      "split_nodes": [
+        57
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -260,6 +362,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 402,
+      "finish_node": 364,
+      "split_nodes": [
+        94,
+        254
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -270,6 +377,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 402,
+      "finish_node": 36,
+      "split_nodes": [
+        145,
+        305
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -280,6 +392,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 372,
+      "finish_node": 336,
+      "split_nodes": [
+        81,
+        227
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -290,6 +407,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 372,
+      "finish_node": 34,
+      "split_nodes": [
+        143,
+        288
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -300,6 +422,10 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 423,
+      "finish_node": 362,
+      "split_nodes": [
+        161
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -310,6 +436,10 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 423,
+      "finish_node": 58,
+      "split_nodes": [
+        258
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -320,6 +450,8 @@
       "line_source": "heuristic",
       "closed": false,
       "n_nodes": 80,
+      "finish_node": -1,
+      "split_nodes": [],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9
@@ -329,6 +461,10 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 352,
+      "finish_node": 299,
+      "split_nodes": [
+        101
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -339,6 +475,10 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 352,
+      "finish_node": 50,
+      "split_nodes": [
+        248
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -349,6 +489,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 436,
+      "finish_node": 419,
+      "split_nodes": [
+        121,
+        237
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -359,6 +504,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 436,
+      "finish_node": 15,
+      "split_nodes": [
+        197,
+        313
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -369,6 +519,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 591,
+      "finish_node": 567,
+      "split_nodes": [
+        113,
+        362
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -379,6 +534,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 591,
+      "finish_node": 22,
+      "split_nodes": [
+        227,
+        475
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -389,6 +549,12 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 1022,
+      "finish_node": 241,
+      "split_nodes": [
+        495,
+        757,
+        992
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -399,6 +565,12 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 1022,
+      "finish_node": 779,
+      "split_nodes": [
+        28,
+        263,
+        525
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -409,6 +581,10 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 477,
+      "finish_node": 457,
+      "split_nodes": [
+        229
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -419,6 +595,10 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 477,
+      "finish_node": 17,
+      "split_nodes": [
+        246
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -429,6 +609,10 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 215,
+      "finish_node": 196,
+      "split_nodes": [
+        110
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -439,6 +623,10 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 215,
+      "finish_node": 5,
+      "split_nodes": [
+        102
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -449,6 +637,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 246,
+      "finish_node": 23,
+      "split_nodes": [
+        102,
+        164
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -459,6 +652,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 246,
+      "finish_node": 221,
+      "split_nodes": [
+        80,
+        142
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -469,6 +667,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 678,
+      "finish_node": 565,
+      "split_nodes": [
+        107,
+        335
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -479,6 +682,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 678,
+      "finish_node": 111,
+      "split_nodes": [
+        312,
+        569
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -489,6 +697,12 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 814,
+      "finish_node": 761,
+      "split_nodes": [
+        161,
+        343,
+        594
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -499,6 +713,12 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 814,
+      "finish_node": 51,
+      "split_nodes": [
+        218,
+        448,
+        646
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -509,6 +729,12 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 1286,
+      "finish_node": 1161,
+      "split_nodes": [
+        156,
+        483,
+        870
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -519,6 +745,12 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 1286,
+      "finish_node": 122,
+      "split_nodes": [
+        414,
+        777,
+        1128
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -529,6 +761,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 467,
+      "finish_node": 10,
+      "split_nodes": [
+        216,
+        350
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -539,6 +776,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 467,
+      "finish_node": 455,
+      "split_nodes": [
+        115,
+        290
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -549,6 +791,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 220,
+      "finish_node": 18,
+      "split_nodes": [
+        92,
+        156
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -559,6 +806,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 220,
+      "finish_node": 200,
+      "split_nodes": [
+        62,
+        126
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -569,6 +821,12 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 962,
+      "finish_node": 53,
+      "split_nodes": [
+        340,
+        536,
+        775
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -579,6 +837,12 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 962,
+      "finish_node": 907,
+      "split_nodes": [
+        180,
+        424,
+        620
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -589,6 +853,12 @@
       "line_source": "heuristic",
       "closed": true,
       "n_nodes": 343,
+      "finish_node": 4,
+      "split_nodes": [
+        107,
+        202,
+        260
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9
@@ -598,6 +868,12 @@
       "line_source": "heuristic",
       "closed": true,
       "n_nodes": 343,
+      "finish_node": 337,
+      "split_nodes": [
+        81,
+        139,
+        262
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9
@@ -607,6 +883,8 @@
       "line_source": "heuristic",
       "closed": false,
       "n_nodes": 52,
+      "finish_node": -1,
+      "split_nodes": [],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9
@@ -616,6 +894,8 @@
       "line_source": "heuristic",
       "closed": false,
       "n_nodes": 52,
+      "finish_node": -1,
+      "split_nodes": [],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9
@@ -625,6 +905,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 503,
+      "finish_node": 4,
+      "split_nodes": [
+        179,
+        320
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -635,6 +920,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 661,
+      "finish_node": 655,
+      "split_nodes": [
+        175,
+        359
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -645,6 +935,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 415,
+      "finish_node": 330,
+      "split_nodes": [
+        56,
+        183
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -655,6 +950,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 430,
+      "finish_node": 429,
+      "split_nodes": [
+        112,
+        303
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -665,6 +965,10 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 173,
+      "finish_node": 1,
+      "split_nodes": [
+        88
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -675,6 +979,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 587,
+      "finish_node": 583,
+      "split_nodes": [
+        180,
+        377
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -685,6 +994,10 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 190,
+      "finish_node": 57,
+      "split_nodes": [
+        182
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -695,6 +1008,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 279,
+      "finish_node": 264,
+      "split_nodes": [
+        137,
+        186
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -705,6 +1023,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 614,
+      "finish_node": 611,
+      "split_nodes": [
+        181,
+        322
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -715,6 +1038,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 546,
+      "finish_node": 464,
+      "split_nodes": [
+        94,
+        248
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -725,6 +1053,10 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 301,
+      "finish_node": 7,
+      "split_nodes": [
+        160
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -735,6 +1067,10 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 262,
+      "finish_node": 250,
+      "split_nodes": [
+        143
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -745,6 +1081,10 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 262,
+      "finish_node": 30,
+      "split_nodes": [
+        117
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -755,6 +1095,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 282,
+      "finish_node": 4,
+      "split_nodes": [
+        81,
+        179
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -765,6 +1110,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 282,
+      "finish_node": 276,
+      "split_nodes": [
+        131,
+        210
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -775,6 +1125,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 217,
+      "finish_node": 212,
+      "split_nodes": [
+        72,
+        134
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -785,6 +1140,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 217,
+      "finish_node": 3,
+      "split_nodes": [
+        70,
+        143
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -795,6 +1155,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 560,
+      "finish_node": 15,
+      "split_nodes": [
+        225,
+        446
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -805,6 +1170,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 560,
+      "finish_node": 0,
+      "split_nodes": [
+        91,
+        333
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -815,6 +1185,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 460,
+      "finish_node": 30,
+      "split_nodes": [
+        243,
+        364
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -825,6 +1200,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 460,
+      "finish_node": 447,
+      "split_nodes": [
+        139,
+        215
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -835,6 +1215,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 356,
+      "finish_node": 354,
+      "split_nodes": [
+        74,
+        196
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -845,6 +1230,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 356,
+      "finish_node": 18,
+      "split_nodes": [
+        114,
+        252
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -855,6 +1245,8 @@
       "line_source": "",
       "closed": false,
       "n_nodes": 0,
+      "finish_node": -1,
+      "split_nodes": [],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9
@@ -864,6 +1256,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 493,
+      "finish_node": 464,
+      "split_nodes": [
+        94,
+        270
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -874,6 +1271,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 493,
+      "finish_node": 25,
+      "split_nodes": [
+        221,
+        397
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -884,6 +1286,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 614,
+      "finish_node": 582,
+      "split_nodes": [
+        105,
+        308
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -894,6 +1301,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 614,
+      "finish_node": 28,
+      "split_nodes": [
+        304,
+        507
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -904,6 +1316,8 @@
       "line_source": "heuristic",
       "closed": false,
       "n_nodes": 59,
+      "finish_node": -1,
+      "split_nodes": [],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9
@@ -913,6 +1327,10 @@
       "line_source": "heuristic",
       "closed": true,
       "n_nodes": 139,
+      "finish_node": 136,
+      "split_nodes": [
+        63
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9
@@ -922,6 +1340,10 @@
       "line_source": "heuristic",
       "closed": true,
       "n_nodes": 139,
+      "finish_node": 1,
+      "split_nodes": [
+        73
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9
@@ -931,6 +1353,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 293,
+      "finish_node": 287,
+      "split_nodes": [
+        78,
+        193
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -941,6 +1368,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 293,
+      "finish_node": 4,
+      "split_nodes": [
+        98,
+        213
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -951,6 +1383,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 523,
+      "finish_node": 514,
+      "split_nodes": [
+        106,
+        284
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -961,6 +1398,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 523,
+      "finish_node": 5,
+      "split_nodes": [
+        237,
+        415
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -971,6 +1413,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 442,
+      "finish_node": 433,
+      "split_nodes": [
+        96,
+        253
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,
@@ -981,6 +1428,11 @@
       "line_source": "knw:FBM",
       "closed": true,
       "n_nodes": 442,
+      "finish_node": 5,
+      "split_nodes": [
+        187,
+        344
+      ],
       "pth_version": 0,
       "pth_revision": 252,
       "pth_mini_rev": 9,

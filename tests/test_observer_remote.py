@@ -14,8 +14,8 @@ from urllib.parse import urlsplit
 
 import pytest
 
+from lfs_telemetry.app import observer_pit_access, observer_remote_video, observer_server
 from lfs_telemetry.app import observer_remote as remote
-from lfs_telemetry.app import observer_remote_video, observer_server
 from tests.test_observer_camera_access import (
     _AUTO,
     _CHOICE,
@@ -664,6 +664,183 @@ def _two_devices(room):
     second = room.approve()
     assert second != first
     return first, second
+
+
+def test_driver_swap_stops_both_senders_but_keeps_timing_and_browser_approval(invite, monkeypatch):
+    room = invite(engineer=True, video=True, audio=True)
+    cookies = _two_devices(room)
+    senders = [Mock() for _ in range(4)]
+    for sender in senders:
+        sender.status.return_value = (None, False)
+    factory = Mock(side_effect=senders)
+    monkeypatch.setattr(observer_remote_video, "NativeSender", factory)
+
+    def join(cookie):
+        status, _, body = room.call("video", _JOIN, cookie=cookie)
+        assert status == 200
+        return json.loads(body)["token"]
+
+    tokens = [join(cookie) for cookie in cookies]
+    # One device is already watching, the other is still negotiating.
+    senders[0].status.return_value = (_OFFER.replace("recvonly", "sendonly"), False)
+    poll = {"action": "poll", "token": tokens[0]}
+    assert json.loads(room.call("video", poll, cookie=cookies[0])[2])["sdp"]
+    room.share.set_driver_away(True)
+    room.share.set_driver_away(True)
+    for sender in senders[:2]:
+        sender.start.assert_called_once_with(_OFFER, _PEER, True)
+        sender.close.assert_called_once_with()
+    assert room.call("video", _JOIN)[0] == 403
+    for cookie, token in zip(cookies, tokens, strict=True):
+        for cmd in (_JOIN, {"action": "poll", "token": token}, {"action": "stop", "token": token}):
+            status, headers, body = room.call("video", cmd, cookie=cookie)
+            assert status == 409 and json.loads(body) == {} and "set-cookie" not in headers
+        assert room.call("state.json", cookie=cookie)[0] == 200
+    assert factory.call_count == 2 and room.share.devices == {1: True, 2: True}
+    assert room.share.status() == (room.url, "", True)
+    room.tunnel.close.assert_not_called()
+    room.share.set_driver_away(False)
+    for cookie, token, sender in zip(cookies, tokens, senders[2:], strict=True):
+        fresh = join(cookie)
+        assert fresh != token
+        room.share.set_driver_away(False)
+        assert room.call("video", {"action": "stop", "token": token}, cookie=cookie)[0] == 403
+        assert room.call("video", {"action": "poll", "token": fresh}, cookie=cookie)[0] == 200
+        sender.start.assert_called_once_with(_OFFER, _PEER, True)
+        sender.close.assert_not_called()
+
+
+def test_browser_paired_while_driver_is_away_must_wait_to_start_media(invite):
+    room = invite(engineer=True, video=True)
+    room.share.set_driver_away(True)
+    first, second = _two_devices(room)
+    for cookie in (first, second):
+        assert room.call("video", _JOIN, cookie=cookie)[0] == 409
+    room.sender.start.assert_not_called()
+    assert room.share.disconnect(1)
+    room.share.set_driver_away(False)
+    assert room.call("video", _JOIN, cookie=first)[0] == 403
+    assert room.call("video", _JOIN, cookie=second)[0] == 200
+    room.sender.start.assert_called_once_with(_OFFER, _PEER, False)
+
+
+@pytest.mark.parametrize("when", ["body", "answer"])
+def test_a_video_request_cannot_cross_a_swap_even_if_the_driver_has_returned(
+    invite, monkeypatch, when
+):
+    room = invite(engineer=True, video=True)
+    cookie = room.approve()
+
+    def interrupt():
+        room.share.set_driver_away(True)
+        room.share.set_driver_away(False)
+
+    with monkeypatch.context() as patch:
+        if when == "body":
+            unique = remote._unique_keys
+
+            def read(pairs):
+                interrupt()
+                return unique(pairs)
+
+            patch.setattr(remote, "_unique_keys", read)
+        else:
+            offer = room.share._devices[1].video
+            exchange = offer.exchange
+
+            def pause_before_reply(cmd, peer):
+                result = exchange(cmd, peer)
+                assert result[0] == 200
+                interrupt()
+                return result
+
+            patch.setattr(offer, "exchange", pause_before_reply)
+        status, _, body = room.call("video", _JOIN, cookie=cookie)
+        assert status == 409 and json.loads(body) == {}
+    if when == "body":
+        room.sender.start.assert_not_called()
+    else:
+        room.sender.close.assert_called_once_with()
+    assert room.call("video", _JOIN, cookie=cookie)[0] == 200
+
+
+def test_pit_permission_can_return_only_to_the_same_paired_device(invite, monkeypatch):
+    room = invite(engineer=True)
+    share = room.share
+    target = observer_pit_access.PitTarget(29999, 3, "BL1", "race", 7, "XFG")
+    send = Mock()
+    monkeypatch.setattr(observer_pit_access, "send_plan", send)
+    assert share.pit_device(1) is None
+    first, second = _two_devices(room)
+    owner = share.pit_device(1)
+    assert owner is not None and owner is not share.pit_device(2)
+    room.source.pits.update(target)
+    assert share.set_pits(1, True, expected=owner)
+    key = room.call("state.json", cookie=first)[1]["x-lfs-pits"]
+    share.set_driver_away(True)
+    assert share.pit_device(1) is owner and not share.pit_operator()
+    assert not share.set_pits(1, True, expected=owner)
+    assert not share.set_pits(2, True)
+    assert "x-lfs-pits" not in room.call("state.json", cookie=first)[1]
+    share.set_driver_away(False)
+    assert not share.pit_operator() and share.pit_device(1) is owner
+    assert share.set_pits(1, True, expected=owner)
+    assert room.call("state.json", cookie=first)[1]["x-lfs-pits"] != key
+    auth = {"Authorization": "Bearer " + key}
+    assert room.call("pits", {"fuel": "20"}, cookie=first, headers=auth)[0] == 403
+    send.assert_not_called()
+    share.set_driver_away(True)
+    assert share.disconnect(1) and share.pit_device(1) is None
+    assert share.add_device()
+    replacement = room.approve()
+    share.set_driver_away(False)
+    new = share.pit_device(1)
+    assert new is not None and new is not owner
+    assert not share.set_pits(1, True, expected=owner)
+    assert not share.pit_operator()
+    assert share.set_pits(1, True, expected=new)
+    assert not share.set_pits(1, False, expected=owner)
+    assert "x-lfs-pits" in room.call("state.json", cookie=replacement)[1]
+    assert "x-lfs-pits" not in room.call("state.json", cookie=second)[1]
+
+
+def test_pit_plan_in_progress_cannot_survive_a_swap_and_reauthorisation(invite, monkeypatch):
+    room = invite(engineer=True)
+    cookie = room.approve()
+    share = room.share
+    owner = share.pit_device(1)
+    room.source.pits.update(observer_pit_access.PitTarget(29999, 3, "BL1", "race", 7, "XFG"))
+    assert share.set_pits(1, True, expected=owner)
+    key = room.call("state.json", cookie=cookie)[1]["x-lfs-pits"]
+
+    def interrupt(lines, *, is_current, **kwargs):
+        assert is_current()
+        share.set_driver_away(True)
+        assert not is_current()
+        share.set_driver_away(False)
+        assert share.set_pits(1, True, expected=owner)
+        assert not is_current()
+        return False
+
+    send = Mock(side_effect=interrupt)
+    monkeypatch.setattr(observer_pit_access, "send_plan", send)
+    auth = {"Authorization": "Bearer " + key}
+    assert room.call("pits", {"fuel": "20"}, cookie=cookie, headers=auth)[0] == 403
+    send.assert_called_once()
+
+
+def test_driver_away_does_not_change_spectator_media_or_camera_permissions(invite):
+    room = invite(video=True, audio=True)
+    cookie = room.approve()
+    room.share.set_camera(True)
+    assert room.share.pit_device(1) is None
+    room.share.set_driver_away(True)
+    status, _, body = room.call("video", _JOIN, cookie=cookie)
+    assert status == 200 and room.share.camera_allowed
+    room.share.set_driver_away(False)
+    poll = {"action": "poll", "token": json.loads(body)["token"]}
+    assert room.call("video", poll, cookie=cookie)[0] == 200 and room.share.camera_allowed
+    room.sender.close.assert_not_called()
 
 
 def test_second_device_requires_host_and_fresh_approval_and_never_opens_a_third_slot(

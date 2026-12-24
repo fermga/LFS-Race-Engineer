@@ -286,7 +286,12 @@ def test_show_lights_require_a_fresh_packet_for_the_current_driver(tmp_path):
     take(4, 2)
     ctx.update(InSimPlayerTelepit(2))
     assert read(4.1) is None
-    feed(ctx, is_npl(2))
+    # A delayed roster reply for the outgoing owner does not end the garage visit.
+    feed(ctx, is_npl(2, req_i=1))
+    take(4.5, 2)
+    assert read(4.5) is None
+    # The car now belongs to the connection identified by IS_TOC above.
+    feed(ctx, is_npl(2, ucid=42, ptype=PTYPE_REMOTE))
     take(5, 2)
     assert read(5) == DL_ENGINE
     assert live.publish(None, armed=True, samples_count=1, now=5.1)
@@ -295,15 +300,20 @@ def test_show_lights_require_a_fresh_packet_for_the_current_driver(tmp_path):
     assert read(5.2) is None
 
 
-def test_engineer_controls_match_the_car_and_expire_with_the_sample(tmp_path):
+def test_engineer_controls_match_the_car_and_expire_with_the_sample(tmp_path, monkeypatch):
     path = tmp_path / "live.json"
     live = LiveFeed(path, StatusReporter(io.StringIO()))
+    clock = Clock()
+    clock.now = 1.0
+    monkeypatch.setattr(insim, "time", SimpleNamespace(monotonic=clock))
     ctx = new_context()
     feed(ctx, is_mci(1, 2))
 
     def controls(now):
         assert live.publish(ctx, armed=True, samples_count=1, now=now)
-        me = observer_state(_read(path))["me"]
+        snap = _read(path)
+        assert snap["view_local_driver"]  # Test the sample independently of position expiry.
+        me = observer_state(snap)["me"]
         return me["throttle_pct"], me["brake_pct"], me["clutch_pct"], me["steer_deg"]
 
     sample = arrive(make_sample(1000, ctx=ctx))
@@ -312,6 +322,8 @@ def test_engineer_controls_match_the_car_and_expire_with_the_sample(tmp_path):
     live.take(sample, now=1)
     assert controls(1) == (75, 0, 34.5, -18.5)
     assert controls(2.1) == (None,) * 4
+    clock.now = 3.0
+    feed(ctx, is_mci(1, 2))
     # Basic OutSim has no road-wheel angle. The pedals still come from OutGauge.
     live.take(arrive(make_sample(3000, ctx=ctx, extended=False)), now=3)
     assert controls(3) == (75, 0, 0, None)

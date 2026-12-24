@@ -361,7 +361,6 @@ def test_the_page_has_a_text_for_everything_it_says():
     said |= {"mode_race", "mode_qualifying", "mode_practice", "lang"}  # say("mode_" + ...)
     said |= {"lap_down", "laps_down"}  # one of the two, by the number
     for prefix, kinds in {
-        "event_": "contact object wall repairing repaired",
         "impact_": "light medium strong",
         "zone_": "front rear fl fr rl rr body_minor body_major",
         "warn_": "engine engine_severe oil_warn battery fuel_warn",
@@ -389,13 +388,14 @@ def test_map_palette_matches_overlay_even_with_flags_pits_and_fastest_lap():
         r"""
 const assert = require("node:assert/strict");
 const palette = {
-  own: "#20e020", ahead: "#e0e020", behind: "#ffa000", ai_ahead: "#20b0f0",
-  ai_behind: "#3030f0", lap_ahead: "#ffffc0", lap_behind: "#d06000", unknown: "#f0f0f6"
+  own: "#20e020", ahead: "#e0e020", behind: "#ffa000",
+  lap_ahead: "#ffffc0", lap_behind: "#d06000", unknown: "#f0f0f6"
 };
 const legend = {dataset:{}};
 global.document = {getElementById: () => legend};
 drawLegend({session:{mode:"race"},me:{row:3}});
 const race = legend.innerHTML;
+assert.ok(!race.includes("lg_ai_"));
 assert.ok(!race.includes("lg_rival"));
 assert.ok(!race.includes("#d3a6ff"));
 assert.deepEqual(mapLabels([{c:{pos:1, fastest:true}, x:100,y:100,r:8}],220,220), []);
@@ -422,7 +422,7 @@ for (const [arrow, color] of Object.entries(palette)) {
   const [label] = mapLabels([mark],220,220);
   assert.deepEqual(mapLabels([{...mark,c:{...c,blue:false,yellow:false}}],220,220), [label]);
   assert.deepEqual(mapLabels([{...mark,c:{...c,pit:false}}],220,220), []);
-  assert.ok(chips(c).includes("blue") && chips(c).includes("yellow"));
+  assert.equal(standingsSignals({live:true},c),"");
   text.length = 0;
   fills.length = 0;
   drawLabel(g,label);
@@ -477,8 +477,16 @@ assert.ok(mapHits.marks.find(m=>m.c.plid===2).selected);
 chooseSide(race,"A",a);
 chooseSide(race,"B",d);
 drawMap(mapAt(POLL_MS/2));
-assert.deepEqual(colours(),["#6de0ef",gold,bronze,"#d3baff"]);
-assert.match(legend.innerHTML,/#6de0ef.*h_driver A.*#d3baff.*h_driver B/);
+assert.deepEqual(slotColours,{A:"#6993ff",B:"#ff51d4",C:"#6de0ef",D:"#d3baff"});
+assert.deepEqual(colours(),[slotColours.A,gold,bronze,slotColours.B]);
+assert.match(legend.innerHTML,/#6993ff.*h_driver A.*#ff51d4.*h_driver B/);
+chooseSide(race,"C",b);
+chooseSide(race,"D",c);
+drawMap(mapAt(POLL_MS/2));
+assert.deepEqual(colours(),[slotColours.A,slotColours.C,slotColours.D,slotColours.B]);
+assert.match(legend.innerHTML,/#6de0ef.*h_driver C.*#d3baff.*h_driver D/);
+chooseSide(race,"C",null);
+chooseSide(race,"D",null);
 assert.ok(mapHits.marks.find(m=>m.c.plid===2).selected);
 drawMap({...race,me:{row:2},rows:[d,b,{...a,me:true},c]});
 assert.deepEqual(colours(),[MAP_COLORS.own,unknown,unknown,MAP_COLORS.B]);
@@ -947,8 +955,8 @@ def _picture() -> dict:
     )
 
 
-def test_the_page_draws_every_figure_of_the_picture():
-    """What the picture carries for a car, a sector or the driver is read by the page."""
+def test_the_page_covers_timing_fields_and_reports_blue_flags_in_actions():
+    """Blue flag changes arrive through the action log, away from driver cards."""
     state = _picture()
     me = state["me"]
     assert me["ahead"] is not None and me["behind"] is not None
@@ -956,8 +964,11 @@ def test_the_page_draws_every_figure_of_the_picture():
         assert re.search(rf"\bme\.{key}\b", PAGE), f"me.{key}"
     for key in me["ahead"]:
         assert re.search(rf"\bcar\.{key}\b", PAGE), f"the car next to the driver: {key}"
-    for key in state["rows"][0]:
-        assert re.search(rf"\b[rc]\.{key}\b", PAGE), f"a row: {key}"
+    assert "blue" in state["rows"][0]
+    for kind in ("blue", "blue_clear"):
+        assert f'case "{kind}": text = say("log_{kind}")' in PAGE
+    for key in state["rows"][0].keys() - {"blue"}:
+        assert re.search(rf"\b(?:r|c|row)\.{key}\b", PAGE), f"a row: {key}"
     for key in state["rows"][0]["sectors"][0]:
         assert re.search(rf"\bsector\.{key}\b", PAGE), f"a sector: {key}"
     assert "state.session.sectors" in PAGE
@@ -1012,6 +1023,58 @@ const lit = id => $(id).classList.contains("active");
 """
 
 
+def test_observer_full_screen_keeps_the_workspace_and_respects_browser_exit():
+    _run_page_script(
+        _DRIVER_DOM
+        + r"""
+const events = {}, screen = $("observer-screen");
+screen.hidden = true;
+document.documentElement = {};
+setupObserverScreen();
+assert.equal(screen.hidden,true);
+document.documentElement.requestFullscreen = function() { document.fullscreenElement=this; };
+document.exitFullscreen = () => { document.fullscreenElement=null; };
+document.addEventListener = (name,fn) => {events[name]=fn;};
+screen.addEventListener = (name,fn) => {events[name]=fn;};
+workspace = {dataset:{view:"cards"}};
+setupObserverScreen();
+(async () => {
+  assert.equal(screen.hidden,false);
+  await events.click();
+  assert.equal(document.fullscreenElement,document.documentElement);
+  assert.equal(screen.getAttribute("aria-pressed"),"true");
+  assert.deepEqual(workspace.dataset,{view:"cards"});
+  document.exitFullscreen();
+  events.fullscreenchange();
+  assert.equal(screen.getAttribute("aria-pressed"),"false");
+  await events.click();
+  await events.click();
+  assert.equal(document.fullscreenElement,null);
+  assert.equal(screen.getAttribute("aria-pressed"),"false");
+})();
+"""
+    )
+
+
+def test_expand_timing_only_changes_the_layout_of_the_existing_board():
+    assert 'id="open-cards"' not in PAGE
+    _run_page_script(
+        _DRIVER_DOM
+        + r"""
+let toggle;
+const button=$("timing-columns"), board=$("board");
+button.addEventListener = (event,fn) => { if (event === "click") toggle=fn; };
+setupTimingColumns();
+for (const on of [true,false,true]) {
+  toggle();
+  assert.equal(board.classList.contains("all-times"),on);
+  assert.equal(button.getAttribute("aria-pressed"),String(on));
+}
+assert.equal($("rows").writes,0);
+"""
+    )
+
+
 def test_live_card_speed_changes_without_refreshing_selectors_or_times():
     _run_page_script(
         _DRIVER_DOM
@@ -1023,6 +1086,10 @@ for (const mode of ["practice","qualifying","race"]) {
   const state = {live:true,session:{mode},rows:[car,other],me:{row:1,speed_kmh:253}};
   followed = driverRef(state,other);
   chooseSide(state,"A",car);
+  versusObserved.A = false;
+  syncComparison(state,car);
+  assert.doesNotMatch(speed.innerHTML,/Δ Obs/);
+  versusObserved.A = true;
   syncComparison(state,car);
   assert.match(speed.innerHTML,/163 <small>km\/h.*−82/);
   const previous = [select.writes,speed.writes,body.writes];
@@ -1185,9 +1252,9 @@ $("board").querySelector = selector => {
 };
 const window = {addEventListener:name => events.push(name)};
 const matchMedia = () => ({matches:false});
-for (const id of ["rows","map-follow","full-map","picks","log-key","activate-a","activate-b",
-                  "driver-menu","obs-a","obs-b","open-cards","open-driver","views","pair-a","pair-b",
-                  "history","bc-start","bc-range","bc-stage","broadcast"])
+for (const id of ["rows","map-follow","full-map","picks","log-key","driver-menu","open-driver","views","timing-columns","cards-compact",
+                  ...[..."abcd"].flatMap(k=>["activate-"+k,"obs-"+k,"pair-"+k]),
+                  "history","bc-start","bc-help","bc-range","bc-stage","broadcast"])
   $(id).addEventListener = name => events.push(name);
 const canvasEvents = [];
 $("track-map").addEventListener = name => canvasEvents.push(name);
@@ -1211,9 +1278,9 @@ tick = async () => { polls++; };
   assert.equal(document.documentElement.lang,"es");
   assert.equal($("h-board").textContent,labels.h_board);
   assert.equal($("board-hint").textContent,labels.driver_hint);
-  assert.deepEqual(events.sort(),["blur",...Array(5).fill("change"),...Array(14).fill("click"),
-    "contextmenu","dblclick","focusin","fullscreenchange","input","keydown","keydown","pagehide",
-    "pointercancel","pointerdown","pointerdown","pointermove","resize","resize"]);
+  assert.deepEqual(events.sort(),["blur",...Array(7).fill("change"),...Array(19).fill("click"),
+    "contextmenu","dblclick","focusin","fullscreenchange","input","keydown","keydown","keydown","pagehide",
+    "pointercancel","pointerdown","pointerdown","pointermove","resize","resize","webkitfullscreenchange"]);
   assert.deepEqual(canvasEvents.sort(),["click","contextmenu","pointercancel","pointerdown","pointerleave","pointermove"]);
   assert.equal(polls,1);
   assert.equal(intervals,1);
@@ -1349,8 +1416,8 @@ state.me.warnings = ["engine_severe","oil_warn","battery","fuel_warn"];
 drawTyres();
 assert.equal((lights.innerHTML.match(/class="dash-lamp /g)||[]).length,4);
 assert.match(lights.innerHTML, /engine_severe" role="img" title="Severe"/);
-assert.match(dashboardBadge(state,driver),/notice urgent.*Severe, Oil pressure/);
-assert.equal(dashboardBadge(state,{...driver}),"");
+assert.match(lights.innerHTML,/oil_warn" role="img" title="Oil pressure"/);
+assert.equal(standingsSignals(state,driver),"");
 const before = lights.writes;
 advance(1000);
 drawTyres();
@@ -1361,7 +1428,7 @@ drawTyres();
 assert.match(lights.innerHTML,/engine_severe/);
 state.me.warnings = ["engine"];
 drawTyres();
-assert.match(dashboardBadge(state,driver),/notice warning/);
+assert.match(lights.innerHTML,/engine" role="img" title="Engine"/);
 assert.doesNotMatch(lights.innerHTML,/severe|oil_warn|battery|fuel_warn/);
 state.me.warnings = [];
 drawTyres();
@@ -1378,42 +1445,60 @@ assert.equal(lights.innerHTML,"");
     )
 
 
-def test_impact_icons_identify_contact_type_and_never_infer_wall_speed():
+def test_impacts_and_repairs_remain_in_actions_with_speed_and_repair_zones():
     _run_page_script(
         _DRIVER_DOM
         + r"""
-T = {lang:"es", impact_speed:"Acercamiento {speed} km/h", impact_strong:"Fuerte"};
-const badge = (incident,impact,closing_kmh) => eventBadges({events:{incident,impact,closing_kmh}}, true);
-assert.match(badge("contact","light",3.6), /impact light contact.*3,6 km\/h/);
-assert.match(badge("contact","medium",7.2), /impact medium contact/);
-assert.match(badge("contact","strong",28.8), /impact strong burst.*Fuerte.*28,8 km\/h/);
-assert.match(badge("object","strong",25.2), /impact strong object/);
-assert.match(badge("wall"), /impact unknown wall/);
-assert.doesNotMatch(badge("wall"), /km\/h|Fuerte|undefined/);
-assert.equal(badge("<fake>","strong",32),"");
+T = {lang:"es", log_contact:"Contacto", log_object:"Objeto", log_wall:"Muro",
+     log_closing:"Acercamiento {speed} km/h", impact_strong:"Fuerte", impact_light:"Leve",
+     log_repairing:"Reparando",zone_fl:"delantera izquierda",zone_body_minor:"carrocería"};
+const action = (kind,extra={}) => logItem({kind,name:"Driver",lap:4,...extra});
+assert.match(action("contact",{impact:"light",closing_kmh:3.6}),/Driver.*Contacto.*Leve.*3,6 km\/h/);
+assert.match(action("object",{impact:"strong",closing_kmh:25.2}),/Objeto.*Fuerte.*25,2 km\/h/);
+assert.match(action("wall"),/Muro/);
+assert.doesNotMatch(action("wall"),/km\/h|Fuerte|undefined/);
+assert.match(action("repairing",{zones:["fl","body_minor"]}),/Reparando · delantera izquierda, carrocería/);
+assert.equal(action("<fake>"),"");
 """
     )
 
 
-def test_public_incidents_and_repairs_identify_the_driver_in_all_sessions():
+def test_driver_cards_match_standings_alerts_and_clear_with_the_session():
     _run_page_script(
         _DRIVER_DOM
         + r"""
-T = {event_contact:"Car contact", event_repairing:"Repairing", zone_fl:"front left",
-     zone_body_minor:"minor bodywork", event_repaired:"Stop finished"};
-for(const mode of ["race","practice","qualifying"]) {
-  const r = {plid:3,name:"A",pos:1,events:{incident:"contact",off_path:true}};
-  const other = {plid:6,name:"B",pos:2,pit:true,events:{repair:"repairing",zones:["fl","body_minor"]}};
-  const state = {live:true,session:{mode},rows:[r,other],me:{row:0}};
-  assert.match(eventBadges(r), /notice off_path.*notice impact/);
-  assert.match(driverDetails(state,other),/Repairing · front left, minor bodywork/);
-  drawDriver(state);
-  assert.match($("driver-times").innerHTML,/Car contact/);
-  assert.doesNotMatch($("driver-times").innerHTML,/Repairing/);
-  other.events.repair="repaired";
-  assert.match(eventBadges(other),/notice repaired.*Stop finished/);
-  assert.equal(eventBadges({}),"");
-  assert.match(eventBadges({events:{retired:true}}),/notice retired/);
+T = {event_retired:"Retired",penalty_sg:"Stop-go"};
+for (const mode of ["race","practice","qualifying"]) {
+  const car = {plid:3,name:"Alice",pos:1,lap:2,stops:1,penalty:"SG",blue:true,yellow:true,pit:true,
+    events:{incident:"contact",off_path:true,repair:"repairing",zones:["fl"]}};
+  const state = {live:true,session:{mode},rows:[car],me:{row:0,warnings:["engine_severe"]}};
+  chooseSide(state,"D",car);
+  const check = () => {
+    workspace={dataset:{view:"cards"}};
+    syncComparison(state,null);
+    const signals = standingsSignals(state,car);
+    assert.equal($("status-d").innerHTML,signals);
+    assert.doesNotMatch($("body-d").innerHTML,/row-signals|chip|notice|handover-line|pit-signal|signal-text/);
+    workspace.dataset.view="driver";
+    drawDriver(state);
+    const title = $("driver-times").innerHTML;
+    assert.doesNotMatch(title,/class="tag |notice (?!retired)|engine_severe|repairing|off_path|contact/);
+    assert.equal((title.match(/class="row-signals"/g)||[]).length,signals ? 1 : 0);
+    if (signals) assert.ok(title.includes(signals));
+    return signals;
+  };
+  assert.match(check(),/Stop-go.*SG/);
+  car.events.retired=true;
+  car.finished=true;
+  assert.match(check(),/Stop-go.*SG.*notice retired/);
+  car.penalty="";
+  assert.match(check(),/notice retired/);
+  state.live=false;
+  assert.equal(check(),"");
+  state.live=true;
+  car.events.retired=false;
+  assert.equal(check(),"");
+  chooseSide(state,"D",null);
 }
 """
     )

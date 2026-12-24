@@ -26,6 +26,7 @@ Outputs (under <out_dir>/):
                               renders are not kept in the repository.
     _racing_summary.csv    — one row per variant. ``--all`` rewrites it;
                               a single-variant run updates its row.
+    _pit_paths.json        — open pit guides in metres, when available.
     _manifest.json         — where the files came from: generator commit,
                               LFS version, PTH version/revision, KNW car
                               and file versions, grip values, date, and
@@ -278,10 +279,16 @@ def _base_row(name: str, track, pin: PinInfo | None) -> dict:
         "closed": False,
         "n_nodes": 0,
         "n_pit_nodes": int(track.num_pit0_nodes + track.num_pit1_nodes),
+        "pit_paths": [
+            track.pos[part, :2].round(2).tolist()
+            for part in (track.pit0_slice, track.pit1_slice)
+            if part.stop - part.start >= 2
+        ],
         "finish_node": -1 if track.finish_line_node is None else int(track.finish_line_node),
         "n_segments": 0,
         "env_layout_count": -1,
-        # Not summary columns: provenance for the manifest.
+        # Map checkpoints and provenance, stored in the manifest only.
+        "split_nodes": list(track.split_nodes),
         "pth_version": int(track.version),
         "pth_revision": int(track.revision),
         "pth_mini_rev": int(track.mini_rev),
@@ -456,6 +463,28 @@ def generator_commit() -> dict:
     }
 
 
+def write_pit_paths(out_dir: Path, rows: list[dict], *, replace_all: bool) -> None:
+    """Write map-only guides separately from the racing line and lap distance."""
+    path = out_dir / "_pit_paths.json"
+    data = {}
+    if path.exists() and not replace_all:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    for row in rows:
+        key = row["variant"]
+        data.pop(key, None)
+        if row.get("status") == "ok" and row.get("pit_paths"):
+            data[key] = {
+                "n_nodes": row["n_nodes"],
+                "finish_node": row["finish_node"],
+                "paths": row["pit_paths"],
+            }
+    if data or path.exists():
+        lines = [
+            json.dumps(k) + ":" + json.dumps(data[k], separators=(",", ":")) for k in sorted(data)
+        ]
+        path.write_text("{\n" + ",\n".join(lines) + "\n}\n", encoding="utf-8", newline="\n")
+
+
 def write_manifest(
     out_dir: Path,
     rows: list[dict],
@@ -476,6 +505,8 @@ def write_manifest(
             "line_source": row.get("line_source", ""),
             "closed": bool(row.get("closed", False)),
             "n_nodes": int(row.get("n_nodes", 0)),
+            "finish_node": row.get("finish_node", -1),
+            "split_nodes": row.get("split_nodes", []),
             "pth_version": row.get("pth_version"),
             "pth_revision": row.get("pth_revision"),
             "pth_mini_rev": row.get("pth_mini_rev"),
@@ -682,6 +713,7 @@ def main(argv: list[str] | None = None) -> int:
             "knw_car": args.knw_car.upper(),
         }
         out_csv = write_summary(args.out, summary_rows, replace_all=args.all)
+        write_pit_paths(args.out, summary_rows, replace_all=args.all)
         out_json = write_manifest(
             args.out,
             summary_rows,

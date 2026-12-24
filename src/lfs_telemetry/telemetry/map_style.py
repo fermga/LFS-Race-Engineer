@@ -1,7 +1,12 @@
 """Circuit map colours shared by Studio, Observer and the live overlay."""
 
+# Both pit paths in the bundled layouts use five metres per side.
+MAP_PIT_WIDTH_M = 10.0
+
 # Keep alpha in bytes for Qt and derive the equivalent CSS for the web canvas.
 MAP_RGBA: dict[str, tuple[int, int, int, int]] = {
+    "pitLane": (114, 180, 214, 76),
+    "pitGuide": (117, 207, 255, 242),
     "edge": (205, 212, 220, 120),
     "tarmac": (255, 255, 255, 26),
     "labelBackground": (12, 15, 19, 225),
@@ -11,12 +16,12 @@ MAP_RGBA: dict[str, tuple[int, int, int, int]] = {
 MAP_STYLE: dict[str, str | float] = {
     "background": "#101418",
     "finish": "#ffffff",
-    "sector": "#ffd166",
-    "sector2": "#55d9ff",
-    "sector3": "#ff82c8",
+    "sector": "#b6c4d2",
     "pictureOpacity": 0.35,
+    "followPictureOpacity": 0.68,
+    "pitWidth": MAP_PIT_WIDTH_M,
     "labelText": "#d8dde3",
     **{key: f"rgba({r},{g},{b},{alpha / 255:.3f})" for key, (r, g, b, alpha) in MAP_RGBA.items()},
 }
 
-MAP_SECTOR_COLORS = tuple(str(MAP_STYLE[key]) for key in ("sector", "sector2", "sector3"))
+MAP_SECTOR_COLORS = (str(MAP_STYLE["sector"]),) * 3

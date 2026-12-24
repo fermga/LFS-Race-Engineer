@@ -23,6 +23,8 @@ def test_spectator_fullscreen_keeps_the_hud_and_drops_only_the_revoked_camera_co
         _SCREEN
         + r"""
 LFS_REMOTE.engineer=false;
+last.rows=[{plid:7,name:"On air"}];
+last.session.on_air=7;
 workspace.requestFullscreen=async()=>{document.fullscreenElement=workspace;};
 await watch();
 let idle;
@@ -32,7 +34,8 @@ button.onclick();
 assert.equal(document.fullscreenElement,workspace);
 assert.ok(workspace.dataset.fullscreen && mapHidden());
 assert.equal(button.title,"bc_exit_fullscreen");
-assert.ok(!$("bc-graphics").hidden && $("bc-session-strap").innerHTML.includes("BL1"));
+assert.ok(!$("bc-graphics").hidden && !$("bc-on-air").hidden);
+assert.equal($("bc-on-air-name").innerHTML,"On air");
 assert.ok($("bc-cam").hidden);
 idle();
 assert.ok(classes.has("bc-idle"));
@@ -47,6 +50,7 @@ assert.ok(classes.has("bc-controls") && !idle);
 remoteCameraGrant=false;
 broadcast.access(null,null);
 assert.ok($("bc-cam").hidden && !classes.has("bc-controls"));
+assert.equal($("bc-on-air-name").innerHTML,"On air");
 assert.ok(workspace.dataset.fullscreen && v.active);
 document.fullscreenElement=null;
 events.fullscreenchange();

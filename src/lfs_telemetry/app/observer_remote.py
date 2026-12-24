@@ -1,7 +1,8 @@
 """Temporary Observer invitation for up to two independently approved browsers.
 
 Studio approves each guest and may separately grant a spectator manual camera
-choices. No forwarding to files, local video controls, replay transport,
+choices or a verified driver's engineer the next-stop form. No forwarding
+to files, local video controls, replay transport,
 automatic direction or raw InSim commands.
 """
 
@@ -13,7 +14,7 @@ import re
 import secrets
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler
 from ipaddress import ip_address
@@ -22,6 +23,7 @@ from typing import Any
 
 from .observer_page import PAGE
 from .observer_pairing import device_notice, pairing_page
+from .observer_pit_access import PIT_BODY_LIMIT
 from .observer_remote_video import RemoteVideo
 from .observer_server import (
     _CAMERA_TTL_S,
@@ -90,6 +92,7 @@ class _Device:
     number: int
     cookie: str
     video: RemoteVideo | None
+    identity: object = field(default_factory=object, init=False)
     last_request: float = -math.inf
     delivery: _Delivery | None = None
 
@@ -108,6 +111,7 @@ class RemoteShare:
         before_start: bool = False,
     ) -> None:
         self._engineer = engineer
+        self._driver_away = False
         self._source = source
         self._lock = threading.Lock()
         self._guest_camera: _CameraAccess | None = None
@@ -247,6 +251,7 @@ class RemoteShare:
             if device is None or (expected is not None and device is not expected):
                 return False
             del self._devices[number]
+            self._source.pits.revoke(device)
             if self._operator == number:
                 self._operator = 0
                 self._guest_camera = None
@@ -263,6 +268,58 @@ class RemoteShare:
     @property
     def waiting_dns(self) -> bool:
         return self._tunnel.waiting_dns
+
+    def _new_video_locked(self) -> RemoteVideo | None:
+        if self._driver_away or not self._video_enabled:
+            return None
+        return RemoteVideo(audio=self._audio_enabled)
+
+    def set_driver_away(self, away: bool) -> None:
+        """Suspend engineer media on a driver swap, keeping each browser paired."""
+        with self._lock:
+            if not self._engineer or self._driver_away == away or self._closed.is_set():
+                return
+            self._driver_away = away
+            for device in self._devices.values():
+                if away:
+                    self._source.pits.revoke(device)
+                # Each grant is single-use across driver changes. Even a join
+                # still reading its HTTP body must never open the new sender.
+                if device.video:
+                    device.video.close()
+                device.video = self._new_video_locked()
+
+    def pit_device(self, number: int) -> object | None:
+        """Opaque pairing identity, stable during a swap and unique on slot reuse."""
+        with self._lock:
+            device = self._devices.get(number)
+            if not device or not self._engineer or not self._active():
+                return None
+            return device.identity
+
+    def set_pits(self, number: int, enabled: bool, *, expected: object | None = None) -> bool:
+        """Only the host can grant an already paired engineer access to F12."""
+        with self._lock:
+            device = self._devices.get(number)
+            if (
+                device is None
+                or (expected is not None and device.identity is not expected)
+                or not self._engineer
+                or self._driver_away
+                or not self._active()
+            ):
+                return False
+            if not enabled:
+                self._source.pits.revoke(device)
+                return False
+            return bool(self._source.pits.allow(device))
+
+    def pit_operator(self) -> int:
+        with self._lock:
+            for number, device in self._devices.items():
+                if self._source.pits.grant(device):
+                    return number
+            return 0
 
     def set_camera(self, allow: bool, *, device: int = 1) -> None:
         """Only one remote spectator can operate the shared LFS camera at a time."""
@@ -379,7 +436,7 @@ class RemoteShare:
                 if not secrets.compare_digest(self._granted, token):
                     return 403, {}, ""
                 cookie = secrets.token_urlsafe(32)
-                video = RemoteVideo(audio=self._audio_enabled) if self._video_enabled else None
+                video = self._new_video_locked()
                 device = self._devices[self._slot] = _Device(self._slot, cookie, video)
                 if retryable:
                     device.delivery = _Delivery(
@@ -454,6 +511,7 @@ class RemoteShare:
             devices, self._devices = self._devices, {}
         self._source.revoke_engineer(self._session)
         for device in devices.values():
+            self._source.pits.revoke(device)
             if device.video:
                 device.video.close()
         self._tunnel.close()
@@ -485,6 +543,7 @@ class RemoteShare:
                 *,
                 cookie: str = "",
                 camera: bool = False,
+                pits: str = "",
                 environment: str = "",
             ) -> None:
                 body = self._document_headers(status, body, kind)
@@ -493,6 +552,8 @@ class RemoteShare:
                     self.send_header("X-LFS-Environment", environment)
                 if camera:
                     self.send_header("X-LFS-Camera", "1")
+                if pits:
+                    self.send_header("X-LFS-Pits", pits)
                 self.send_header("Referrer-Policy", "no-referrer")
                 self.send_header("X-Content-Type-Options", "nosniff")
                 self.send_header("X-Frame-Options", "DENY")
@@ -514,7 +575,7 @@ class RemoteShare:
                 if self.command != "HEAD":
                     self.wfile.write(body)
 
-            def _check(self) -> tuple[str, str, str, _Device | None] | None:
+            def _check(self) -> tuple[str, str, str, _Device | None, RemoteVideo | None] | None:
                 origin = share._origin
                 if (
                     not share._active()
@@ -555,14 +616,14 @@ class RemoteShare:
                         device.delivery = None
                     if not device and (self.command, path) not in (("GET", "/"), ("POST", "/pair")):
                         return None
-                return path, str(peer), token, device
+                    return path, str(peer), token, device, device.video if device else None
 
             def do_GET(self) -> None:
                 grant = self._check()
                 if not grant:
                     self._reply()
                     return
-                path, _, token, device = grant
+                path, _, token, device, _ = grant
                 if device is None:
                     with share._lock:
                         share._expire_extra_locked()
@@ -611,21 +672,41 @@ class RemoteShare:
                     if not current:
                         self._reply()
                         return
-                    self._reply(200, body, camera=control)
+                    grant_key = (
+                        share._source.pits.grant(device)
+                        if share._engineer and path == "/state.json"
+                        else ""
+                    )
+                    self._reply(200, body, camera=control, pits=grant_key)
 
             def do_POST(self) -> None:
                 grant = self._check()
                 if not grant or not (
-                    grant[0] in ("/pair", "/leave", "/camera")
+                    grant[0] in ("/pair", "/leave", "/camera", "/pits")
                     or (grant[0] == "/video" and share._video_enabled)
                 ):
                     self._reply()
                     return
-                path, peer, token, device = grant
+                path, peer, token, device, video = grant
+                if path == "/video" and video is None:
+                    # The paired browser can keep polling timing and join
+                    # again with a fresh WebRTC offer when its driver returns.
+                    self._reply(409)
+                    return
                 limit = _SIGNAL_LIMIT
                 camera = None
                 revision = -1
                 expires = time.monotonic() + _CAMERA_TTL_S
+                if path == "/pits":
+                    limit = PIT_BODY_LIMIT
+                    auth = self._header("Authorization")
+                    if (
+                        not device
+                        or not share._engineer
+                        or not share._source.pits.matches(device, auth)
+                    ):
+                        self._reply()
+                        return
                 if path == "/camera":
                     limit = _COMMAND_LIMIT
                     with share._lock:
@@ -668,6 +749,12 @@ class RemoteShare:
                 if not device or device is not current_device:
                     self._reply()
                     return
+                if path == "/pits":
+                    result_code, values = share._source.pits.submit(
+                        device, auth, cmd, share._active
+                    )
+                    self._reply(result_code, _encode(values))
+                    return
                 if camera:
                     if _command(cmd) is None or "plid" not in cmd:
                         self._reply(400)
@@ -685,10 +772,15 @@ class RemoteShare:
                     )
                     self._reply(200 if removed else 403)
                     return
-                if not device.video or cmd.get("action") not in ("join", "poll", "stop"):
+                if video is None or cmd.get("action") not in ("join", "poll", "stop"):
                     self._reply()
                     return
-                status, response = device.video.exchange(cmd, peer)
+                status, response = video.exchange(cmd, peer)
+                with share._lock:
+                    if share._devices.get(device.number) is not device:
+                        status, response = 403, {}
+                    elif video is not device.video:
+                        status, response = 409, {}
                 self._reply(status, _encode(response))
 
         return Handler

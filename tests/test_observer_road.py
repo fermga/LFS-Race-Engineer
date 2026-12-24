@@ -29,8 +29,14 @@ assert.deepEqual(profile.road.ops,[
   ["move",18,30],["line",13,70],["line",72,40],["close"],
   ["move",85,40],["line",21,70],["line",30,30],["close"]]);
 const strip=roadProfile({...outline,closed:false});
+const pit=roadProfile({...outline,pit_paths:[[[1,2],[3,4]],[[6,7],[8,9]]]});
+assert.deepEqual(pit.pits.ops,[["move",1,2],["line",3,4],["move",6,7],["line",8,9]]);
+assert.equal(profile.pits,null);
 assert.equal(strip.road.ops.filter(s=>s[0]=="close").length,1);
 assert.deepEqual(strip.road.ops[3],["line",85,40]);
+assert.equal(strip.start,undefined);
+const sprint=roadProfile({...outline,closed:false,finish_index:1});
+assert.equal(sprint.start,sprint.sections.get("20/70"));
 const fills=[], strokes=[], lines=[], labels=[];
 const g={save(){},restore(){},translate(...pos){this.pos=pos;},scale(...scale){this.k=scale;},
   fill(path,rule){fills.push([path,rule,this.fillStyle]);},
@@ -40,11 +46,37 @@ const g={save(){},restore(){},translate(...pos){this.pos=pos;},scale(...scale){t
 const X=x=>50+x*2,Y=y=>200-y*2;
 paintRoad(g,profile,X,Y,2);
 assert.deepEqual(g.pos,[50,200]); assert.deepEqual(g.k,[2,-2]);
-assert.deepEqual(fills,[[profile.road,"evenodd",MAP_STYLE.tarmac]]);
+assert.deepEqual(fills,[[profile.road,"nonzero",MAP_STYLE.tarmac]]);
 drawSplits(g,[[20,70,1,0]],X,Y,12,{width:250,height:200},profile,2);
 assert.deepEqual(strokes,[[MAP_STYLE.edge,.5],[MAP_STYLE.finish,3],[MAP_STYLE.sector,2]]);
 assert.deepEqual(lines,[[78,140,118,140],[68,60,100,60]]);
 assert.deepEqual(labels,[]);
+lines.length=0;
+drawSplits(g,[[20,70,1,0]],x=>x,y=>y,8,{width:250,height:200},profile,.1);
+assert.deepEqual(lines,[[11,30,37,30],[4,70,30,70]]);
+"""
+    )
+
+
+def test_finish_arrow_reverses_with_the_track_and_reserves_space_for_pit_badges():
+    _run_page_script(
+        r"""
+const assert = require("node:assert/strict");
+const lines=[], box={width:200,height:200};
+const g={beginPath(){lines.length=0;},stroke(){},moveTo(x,y){lines.push([x,y]);},
+  lineTo(x,y){lines.at(-1).push(x,y);}};
+for(const nx of [1,-1]) {
+  const area=drawDirection(g,140,100,nx,0,13,box);
+  assert.equal(area.x,162);
+  const [x0,y0,x1,y1]=lines[0];
+  assert.equal(x0,x1);
+  assert.equal(y1-y0,-18*nx);
+  const mark={x:180,y:100,r:8,c:{pit:true,heading_rad:0}};
+  const [tag]=mapLabels([mark],200,200,area);
+  assert.ok(Math.abs(tag.label.x-area.x)>=area.w+9 || Math.abs(tag.label.y-area.y)>=area.h+8);
+}
+assert.ok(drawDirection(g,190,100,1,0,13,box).x<190);
+assert.equal(drawDirection(g,100,100,1,0,300,box),undefined);
 """
     )
 
@@ -63,6 +95,9 @@ assert.ok(paintCircuitImage(g,{image},X,Y,2,box));
 assert.deepEqual(g.t,[0,0]);
 assert.deepEqual(g.rect,[50,20,70,40,0,0,70,40]);
 assert.equal(g.globalAlpha,MAP_STYLE.pictureOpacity);
+assert.ok(paintCircuitImage(g,{image},X,Y,2,box,true));
+assert.equal(g.globalAlpha,MAP_STYLE.followPictureOpacity);
+assert.ok(g.globalAlpha>MAP_STYLE.pictureOpacity);
 image.flip_y=false;
 assert.ok(paintCircuitImage(g,{image},X,Y,2,box));
 assert.deepEqual(g.t,[0,40]); assert.deepEqual(g.s,[1,-1]);

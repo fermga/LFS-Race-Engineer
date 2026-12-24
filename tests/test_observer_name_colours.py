@@ -39,7 +39,7 @@ const state = last = {live:true,session:{track:"BL1",epoch:2,mode:"race"},rows:[
 const ref = followed = inspected = driverRef(state,a);
 chooseSide(state,"A",a); chooseSide(state,"B",b);
 assert.ok(logItem({...a,kind:"retired"}).includes(paintedName(a)));
-for (const id of ["pair-a","pair-b","map-follow","camera-driver"]) {
+for (const id of ["pair-a","pair-b","pair-c","pair-d","map-follow","camera-driver"]) {
   const select = $(id), caption = select.nextElementSibling = element(Symbol());
   caption.classList.toggle("driver-caption",true);
   syncSelector(state,select,ref,null);

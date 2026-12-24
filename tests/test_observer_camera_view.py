@@ -154,6 +154,57 @@ const controls = cameraControls((body,canSend) => {
 )
 
 
+def test_camera_selector_never_redirects_a_pending_choice_to_the_next_driver():
+    _run_page_script(
+        _CAMERA_DOM
+        + r"""
+const director = {allowed:true,token:7,leader:1,target:1,view:2,suggestions:[]};
+const a={plid:1,name:"A",entry_id:41}, b={plid:2,name:"B",entry_id:42};
+const select=$("camera-driver"), CSS={supports:()=>true};
+const refresh = driver => controls.render({director,rows:[a,driver]},false);
+refresh(b);
+select.value="2";
+listeners.change();
+assert.equal(guards.length,1);
+assert.ok(guards[0]());
+// A GET can finish after the click but before sending the command.
+document.activeElement=select;
+select.matches=()=>true;
+const next={...b,name:"C",handover:{previous:"B",count:1,lap:4}};
+refresh(next);
+assert.ok(!guards[0]());
+listeners.change();
+assert.equal(commands.length,1);
+document.activeElement=null;
+refresh(next);
+select.value="2";
+listeners.change();
+assert.equal(commands.length,2);
+assert.ok(guards[1]());
+refresh({...next,entry_id:59});
+assert.ok(!guards[1]());
+select.value="2";
+listeners.change();
+assert.equal(commands.length,3);
+assert.ok(guards[2]());
+// A relief driver can use the same displayed name.
+const same={...next,entry_id:59,handover:{count:2,previous:next.name,lap:5}};
+document.activeElement=select;
+refresh(same);
+assert.ok(!guards[2]());
+select.value="2";
+listeners.change();
+assert.equal(commands.length,3);
+document.activeElement=null;
+refresh(same);
+select.value="2";
+listeners.change();
+assert.equal(commands.length,4);
+assert.ok(guards[3]());
+"""
+    )
+
+
 def test_camera_view_preserves_browser_choices_and_rejects_replaced_alerts():
     _run_page_script(
         _CAMERA_DOM
