@@ -41,8 +41,7 @@ from ..lfs_paths import settings as app_settings
 from ..user_dirs import APP_NAME as APP
 from . import i18n
 from .i18n import (
-    LANG_ENGLISH,
-    LANG_SPANISH,
+    LANGUAGE_NAMES,
     current_language,
     preferred_language,
     set_language,
@@ -401,10 +400,7 @@ class MainWindow(QMainWindow):
         lang_menu = view_menu.addMenu(tr("&Language"))
         self._lang_actions: dict[str, QAction] = {}
         current = preferred_language()
-        for code, label in (
-            (LANG_ENGLISH, tr("English")),
-            (LANG_SPANISH, tr("Spanish")),
-        ):
+        for code, label in LANGUAGE_NAMES.items():
             act = QAction(label, self)
             act.setCheckable(True)
             act.setChecked(code == current)
@@ -526,9 +522,15 @@ class MainWindow(QMainWindow):
         )
 
     def _action_about(self) -> None:
+        from .. import __author__
         from ..build_info import get_build_info
 
         __version__ = get_build_info().describe()
+        credit = tr(
+            "{author} (wuu in LFS, naiqun in CESAV) created LFS Race Engineer, inspired "
+            "by his experience as a member of the CESAV community and the BRM team."
+        ).format(author=__author__)
+        tester = tr("JaumeAC (BRM) · Test driver and software tester")
         QMessageBox.information(
             self,
             tr("About"),
@@ -538,7 +540,11 @@ class MainWindow(QMainWindow):
                 "Open Tools → Configure LFS… to copy the OutSim and OutGauge lines "
                 "into cfg.txt while LFS is closed.\n"
                 "When starting LFS manually, type /insim {port} in the chat.",
-            ).format(version=__version__, port=self._capture.ports()["insim"]),
+            ).format(version=__version__, port=self._capture.ports()["insim"])
+            + "\n\n"
+            + credit
+            + "\n\n"
+            + tester,
         )
 
     def _action_configure_lfs(self) -> None:
@@ -567,7 +573,16 @@ class MainWindow(QMainWindow):
             act.setChecked(c == code)
         if code == current_language():
             return  # back to the language on screen: nothing to restart
-        names = {LANG_ENGLISH: tr("English"), LANG_SPANISH: tr("Spanish")}
+        names = {
+            "en": tr("English"),
+            "es": tr("Spanish"),
+            "fr": tr("French"),
+            "de": tr("German"),
+            "it": tr("Italian"),
+            "pt": tr("Portuguese"),
+            "ru": tr("Russian"),
+            "zh": tr("Chinese"),
+        }
         answer = QMessageBox.question(
             self,
             tr("Language"),

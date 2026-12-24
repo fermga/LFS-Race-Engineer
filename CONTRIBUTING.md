@@ -1,10 +1,9 @@
 # Contributing
 
-See the [localization plan](LOCALIZATION.md) for the six target languages,
-the evidence behind them and the checks for each new translation.
+The [localization guide](LOCALIZATION.md) lists the eight supported
+languages, their catalogues and the checks for each translation.
 
-Thanks for helping. This is a small project; these notes cover what a
-change needs to be merged.
+Use these steps to reproduce the checks that run on a pull request.
 
 ## Set up
 
@@ -12,12 +11,13 @@ change needs to be merged.
 git clone https://github.com/fermga/LFS-Race-Engineer.git
 cd LFS-Race-Engineer
 uv venv
-uv pip install -e ".[dev]"
+uv pip install -e ".[dev,scripts]"
 .\.venv\Scripts\pre-commit install
 ```
 
-Python 3.11 or newer. Windows is the target platform; the test-suite also
-runs on Linux (Qt off-screen).
+Use Python 3.11 or newer. The test suite runs on Windows and Linux with Qt
+in offscreen mode. Install Node.js to run the browser tests for Observer.
+The `scripts` extra includes the plotting tools used by the documentation tests.
 
 ## Before you push
 
@@ -77,14 +77,16 @@ is set in `[tool.coverage.report]` in `pyproject.toml`.
   URLs, guest codes, cookies and WebRTC descriptions out of logs.
 - **A fix comes with a test that fails without it.** Build the bytes or
   frame in the test so it runs without LFS or a real capture.
-- **The documents are tested too.** `tests/test_docs.py` runs every
-  Python example of the READMEs and compares the CLI options and
-  defaults in both languages with the parser. Run `python -m tests.test_docs`
-  to regenerate the English tables. Edit the descriptions in
-  [README.es.md](README.es.md) by hand. Tests also check the manuals
-  against the running UI. When you rename a control, change both manuals
-  (`src/lfs_telemetry/data/docs/MANUAL.en.md` and `MANUAL.es.md`) in the
-  same commit.
+- **The documents are tested too.** `tests/test_docs.py` runs the
+  self-contained Python examples and checks the CLI options and defaults
+  in the English and Spanish READMEs against the parser. Run
+  `python -m tests.test_docs` to regenerate the English tables. Edit the
+  descriptions in [README.es.md](README.es.md) by hand.
+- **Keep the manuals and interface in sync.** Tests compare the manuals
+  with the running UI. When you rename a control, update the catalogues
+  and every affected reference in `src/lfs_telemetry/data/docs/` in the
+  same commit. Check all eight manuals (English, Spanish, French, German,
+  Italian, Portuguese, Russian and Simplified Chinese).
 - **Check protocol and file formats against the LFS documentation.**
   See `InSim.txt`, `OutSimPack.txt` and
   <https://en.lfsmanual.net/wiki/File_Formats>. OutSim acceleration and
@@ -96,13 +98,13 @@ is set in `[tool.coverage.report]` in `pyproject.toml`.
   English (`fix(capture): ...`, `feat(studio): ...`, `docs: ...`).
 - Add a line to the `Unreleased` section of `CHANGELOG.md` when the
   change is visible to users.
-- Do not commit generated files (`tracks/`, `src/lfs_telemetry/data/racing_lines/*.png`,
-  `reports/`, build output) or files over 2 MB; the pre-commit hook
-  rejects them.
+- Keep generated files (`tracks/`, `src/lfs_telemetry/data/racing_lines/*.png`,
+  `reports/`, build output) out of commits. The pre-commit hook rejects
+  files over 2 MB.
 
 ## Releases
 
-Maintainers only: bump `version` in `pyproject.toml`, move the
-`Unreleased` notes under the new version in `CHANGELOG.md`, and push an
+For a release, a maintainer updates `version` in `pyproject.toml`, moves the
+`Unreleased` notes under the new version in `CHANGELOG.md` and pushes an
 annotated tag `vX.Y.Z`. The `release` workflow builds, self-tests and
 publishes the installer.

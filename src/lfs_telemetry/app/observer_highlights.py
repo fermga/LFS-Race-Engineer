@@ -443,7 +443,7 @@ function drawHighlights(state) {
 
 function timingPoint([lap, sector]) {
   const line = sector ? say("h_sector", {n:sector}) : say("finish");
-  return say("h_lap") + " " + lap + " · " + line;
+  return lapLabel(lap) + " · " + line;
 }
 
 function intervalTrace(state, r) {
@@ -589,7 +589,7 @@ function commonPoint(state, r, other, compact = false) {
     const match = refs.find(p => p[0] === point[0] && p[1] === point[1]);
     if (match) {
       const mark = compact
-        ? (T.lang === "es" ? "V" : "L") + point[0] + " " + (point[1] ? "S" + point[1] : say("finish"))
+        ? lapLabel(point[0], true) + " " + (point[1] ? "S" + point[1] : say("finish"))
         : say("common_point", {point:timingPoint(point)});
       return mark + " · " + signed((point[2]-match[2])/1000,3) + " s";
     }
@@ -804,14 +804,14 @@ function logItem(entry) {
       if (entry.impact) text += " · " + say("impact_" + entry.impact);
       if (Number.isFinite(entry.closing_kmh)) {
         const speed = entry.closing_kmh.toFixed(1);
-        text += " · " + say("log_closing",{speed:T.lang === "es" ? speed.replace(".",",") : speed});
+        text += " · " + say("log_closing",{speed:decimal(speed)});
       }
       style = entry.kind === "object" && entry.impact !== "strong" ? "object" : "incident";
       break;
     default: return "";
   }
   if (entry.zones?.length) text += " · " + entry.zones.map(z=>say("zone_"+z)).join(", ");
-  const lap = entry.lap > 0 ? say("h_lap") + " " + entry.lap : "—";
+  const lap = entry.lap > 0 ? lapLabel(entry.lap) : "—";
   const action = `<strong class="${style}">${esc(text)}</strong>`;
   const line = entry.kind === "handover"
     ? action + " · " + handoverNames(entry,entry)

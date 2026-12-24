@@ -26,7 +26,17 @@ def test_the_data_is_inside_the_package():
 
 @pytest.mark.parametrize(
     ("language", "expected"),
-    [("es", "MANUAL.es.md"), ("en", "MANUAL.en.md"), ("de", "MANUAL.en.md")],
+    [
+        ("es", "MANUAL.es.md"),
+        ("en", "MANUAL.en.md"),
+        ("de", "MANUAL.de.md"),
+        ("fr", "MANUAL.fr.md"),
+        ("it", "MANUAL.it.md"),
+        ("pt", "MANUAL.pt.md"),
+        ("ru", "MANUAL.ru.md"),
+        ("zh", "MANUAL.zh.md"),
+        ("xx", "MANUAL.en.md"),
+    ],
 )
 def test_the_manual_is_found_in_the_interface_language(language, expected):
     path = app_paths.manual_doc_path(language, spanish_code="es")

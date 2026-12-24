@@ -189,3 +189,26 @@ def test_a_hidden_tile_leaves_no_gap(row):
     row.tile("k4").setVisible(True)
     QApplication.processEvents()
     assert _lines(row)[0][4] is row.tile("k4")
+
+
+def test_long_captions_and_updated_notes_fit_without_a_window_resize(qapp):
+    tiles = TileRow()
+    try:
+        long = tiles.add_tile("best", "Meilleure somme des secteurs", "Help")
+        short = tiles.add_tile("sector", "S1")
+        tiles.resize(300, 160)
+        tiles.show()
+        QApplication.processEvents()
+        long.set_value("1:18.095", "somme des meilleurs secteurs")
+        QApplication.processEvents()
+        QApplication.processEvents()
+
+        assert tiles.columns() == 2
+        assert long.height() == short.height()
+        for label in (long._title, long._note):
+            height = label.heightForWidth(label.width())
+            assert height > label.fontMetrics().height()
+            assert label.height() >= height
+        assert long.heightForWidth(long.width()) <= tiles.sizeHint().height()
+    finally:
+        dispose(tiles)

@@ -3,12 +3,7 @@
 The manual is package data (``lfs_telemetry/data/docs``), so it is there in
 a source checkout, in an installed wheel and in the packaged application.
 
-The file picked depends on the currently active UI language
-(``i18n.current_language``):
-
-* ``LANG_SPANISH`` → ``MANUAL.es.md``
-* anything else → ``MANUAL.en.md``
-
+The file follows the currently active UI language.
 If the localised file is missing, the dialog falls back to the English
 one, then to a short inline message so the action never fails.
 """
@@ -29,12 +24,12 @@ from PySide6.QtWidgets import (
 )
 
 from ...app_paths import manual_doc_path
-from ..i18n import LANG_SPANISH, current_language, tr
+from ..i18n import current_language, tr
 
 
 def _resolve_manual_path(lang: str) -> Path | None:
     """Find the manual file for ``lang`` (with English fallback)."""
-    return manual_doc_path(lang, spanish_code=LANG_SPANISH)
+    return manual_doc_path(lang)
 
 
 def _format_manual(document: QTextDocument) -> None:

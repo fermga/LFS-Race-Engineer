@@ -715,7 +715,8 @@ PAGE = (
   .legend { display: flex; flex-wrap: wrap; align-content: start; justify-content: center;
     gap: 6px 16px; padding: 10px var(--pad); font-size: 12px; line-height: 16px;
     color: var(--dim); border-top: 1px solid var(--line); overflow: auto; }
-  .legend span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  /* Let long labels wrap in a side column so the arrows stay visible. */
+  .legend span { display: flex; align-items: center; gap: 6px; }
   .dot { flex: none; width: 13px; height: 13px; }
   .dot.car, .dot.lapped { clip-path: polygon(50% 0, 100% 100%, 50% 82%, 0 100%); transform: rotate(30deg); }
   .dot.lapped { background: #f0f0f6; position: relative; }
@@ -893,6 +894,11 @@ PAGE = (
 __RADAR_STYLE__
 __PITS_STYLE__
 __HIGHLIGHT_STYLE__
+  /* Keep longer translated headings within their timing columns. */
+  .matchup thead th { white-space: normal; vertical-align: bottom; text-wrap: balance; }
+  @container board (width < 300px) {
+    #cards-title { font-size: 16px; }
+  }
   /* LFS driver colours. Keep a light edge on dark glyphs against the timing board. */
   .lfs-ink.c0 { color: #101318; }
   .lfs-ink.c1 { color: #ff666e; }
@@ -1202,7 +1208,7 @@ function signed(seconds, digits = 1, zeroSign = "") {
   return (shown > 0 ? "+" : (shown < 0 ? "−" : zeroSign)) + shown.replace("-", "");
 }
 function gap(seconds, ms, lapsDown) {
-  if (lapsDown > 0) return "+" + lapsDown + " " + say(lapsDown === 1 ? "lap_down" : "laps_down");
+  if (lapsDown > 0) return "+" + lapsDown + " " + lapUnit(lapsDown);
   if (Number.isFinite(ms)) return "+" + (ms / 1000).toFixed(3);
   if (Number.isFinite(seconds)) return "+" + seconds.toFixed(1);
   return "";
@@ -1670,7 +1676,7 @@ function comparisonSectors(state, r, base = state.me ? state.rows[state.me.row] 
 
 function driverDetails(state, r, side = null, refs = [], compact = false) {
   const race = state.session.mode === "race";
-  const lap = r.lap > 0 ? say("h_lap") + " " + r.lap : "";
+  const lap = r.lap > 0 ? lapLabel(r.lap) : "";
   const lead = driverReference(state, r);
   if (compact) {
     const facts = [lap,lead].filter(Boolean).map(s => "<span>"+esc(s)+"</span>").join("");
@@ -1885,7 +1891,7 @@ function fuelNote(margin) {
   // Keep the sign of a very small deficit that would otherwise round to zero.
   const amount = margin !== 0 && Math.abs(margin) < 0.1
     ? (margin < 0 ? "−" : "+") + Math.abs(margin).toFixed(2) : signed(margin);
-  return say("me_fuel_margin", {margin: T.lang === "es" ? amount.replace(".", ",") : amount});
+  return say("me_fuel_margin", {margin: decimal(amount)});
 }
 
 function sectorComparisons(state, r) {
@@ -2126,12 +2132,27 @@ function rival(key, car, closingIsGood) {
     + `<strong class="trend ${style}">${change == null ? "" : esc(signed(change))}</strong></div>`;
 }
 
-const decimal = value => T.lang === "es" ? value.replace(".", ",") : value;
+const decimal = value => ["es","fr","de","it","pt","ru"].includes(T.lang) ? value.replace(".", ",") : value;
 const percent = (n, digits) => Number.isFinite(n) ? decimal(n.toFixed(digits)) + " %" : "—";
+function lapLabel(n, compact = false) {
+  if (T.lang === "zh") return "第" + n + "圈";
+  if (compact) return ({es:"V", fr:"T", de:"R", it:"G", pt:"V", ru:"К"}[T.lang] || "L") + n;
+  return say("h_lap") + " " + n;
+}
+function lapUnit(value) {
+  const n = Math.abs(value);
+  if (T.lang === "ru") {
+    if (!Number.isInteger(n)) return "круга";
+    if (n % 100 >= 11 && n % 100 <= 14) return say("laps_down");
+    if (n % 10 >= 2 && n % 10 <= 4) return "круга";
+    return say(n % 10 === 1 ? "lap_down" : "laps_down");
+  }
+  return say((T.lang === "fr" ? n < 2 : n === 1) ? "lap_down" : "laps_down");
+}
 function fuelLaps(n, digits = 1) {
   if (!Number.isFinite(n)) return "—";
   const shown = n.toFixed(digits);
-  return decimal(shown) + " " + say(Number(shown) === 1 ? "lap_down" : "laps_down");
+  return decimal(shown) + " " + lapUnit(Number(shown));
 }
 function fuelMetric(label, value) {
   return `<div><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`;
@@ -2208,7 +2229,7 @@ function drawDriver(state) {
   if (workspace && workspace.dataset.view !== "driver") return;
   updateHidden($("driver-inputs"),false);
   drawInputs(state.live ? me : undefined);
-  const lap = r.lap > 0 ? say("h_lap") + " " + r.lap : "";
+  const lap = r.lap > 0 ? lapLabel(r.lap) : "";
   const reference = driverReference(state, r);
   const context = (lap ? `<span>${esc(lap)}</span>` : "")
     + (reference ? `<span class="reference">${esc(reference)}</span>` : "");
@@ -2217,7 +2238,7 @@ function drawDriver(state) {
   const atLine = line ? " · " + esc(line) : "";
   const speedChange = me.speed_kmh == null || me.speed_delta_kmh == null ? "" : signed(me.speed_delta_kmh);
   const speedNote = speedChange && say("me_speed_delta",
-    {change: T.lang === "es" ? speedChange.replace(".", ",") : speedChange});
+    {change: decimal(speedChange)});
   drawWheels(state, me, r);
   const fuel = strategy(me, state.live);
   const readout = `<div class="speed" title="${esc(say("me_speed"))}">${esc(speed)} <small>km/h</small>`

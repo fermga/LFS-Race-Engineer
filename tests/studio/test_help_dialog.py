@@ -9,6 +9,7 @@ still described the physics as it was before it was corrected.
 from __future__ import annotations
 
 import sys
+from functools import partial
 
 import pytest
 
@@ -19,7 +20,7 @@ from PySide6.QtGui import QTextDocument
 
 from lfs_telemetry.lfs_config import REQUIRED_SETTINGS
 from lfs_telemetry.studio.app import create_app
-from lfs_telemetry.studio.i18n import tr
+from lfs_telemetry.studio.i18n import AVAILABLE_LANGS, tr
 from lfs_telemetry.studio.widgets.help_dialog import (
     _KEY_CHANNELS,
     HelpDialog,
@@ -33,7 +34,7 @@ from lfs_telemetry.telemetry.channels import (
 )
 from tests.studio._workbook_fixtures import dispose
 
-LANGUAGES = ("en", "es")
+LANGUAGES = AVAILABLE_LANGS
 
 
 @pytest.fixture(scope="module")
@@ -69,7 +70,7 @@ def test_every_registry_row_appears_whole(pages, language):
     listed = _listed_channels()
     assert len(listed) > 150, "the whole registry, not a sample"
     for info in listed:
-        text = info.localized(translate=tr, language=language)
+        text = info.localized(translate=partial(tr, language=language), language=language)
         assert text.description and text.interpretation, info.column
         for piece in (text.label, info.column, text.units, text.description, text.interpretation):
             assert _flat(piece) in page, (language, info.column, piece)
@@ -110,7 +111,9 @@ def test_key_channels_are_explained_with_the_registry_text(pages, language):
     page = pages[language]
     assert set(_KEY_CHANNELS) <= set(CHANNELS)
     for column in _KEY_CHANNELS:
-        text = channel_info(column).localized(translate=tr, language=language)
+        text = channel_info(column).localized(
+            translate=partial(tr, language=language), language=language
+        )
         # Once in the list of key channels, once in the table of its group.
         assert page.count(_flat(text.interpretation)) >= 2, (language, column)
     # A per-wheel channel stands for its four wheels.
@@ -130,12 +133,38 @@ def test_key_channels_are_explained_with_the_registry_text(pages, language):
             ("Elegir vueltas", "Canales de telemetría", "Observador"),
             ("Panel de carrera", "Pestaña Telemetría"),
         ),
+        (
+            "fr",
+            ("Choisir les tours", "Canaux de télémétrie", "Observateur"),
+            ("Choose laps", "Elegir vueltas"),
+        ),
+        (
+            "de",
+            ("Runden wählen", "Telemetriekanäle", "Beobachter"),
+            ("Choose laps", "Elegir vueltas"),
+        ),
+        (
+            "it",
+            ("Scegli giri", "Canali di telemetria", "Osservatore"),
+            ("Choose laps", "Elegir vueltas"),
+        ),
+        (
+            "pt",
+            ("Escolher voltas", "Canais de telemetria", "Observador"),
+            ("Choose laps", "Elegir vueltas"),
+        ),
+        (
+            "ru",
+            ("Выбрать круги", "Каналы телеметрии", "Наблюдатель"),
+            ("Choose laps", "Elegir vueltas"),
+        ),
+        ("zh", ("选择圈次", "遥测通道", "观察台"), ("Choose laps", "Elegir vueltas")),
     ],
 )
 def test_guide_uses_the_current_workspaces(pages, language, expected, retired):
     assert all(text in pages[language] for text in expected)
     assert not any(text in pages[language] for text in retired)
-    assert "Ctrl+L" in pages[language]
+    assert ("Strg+L" if language == "de" else "Ctrl+L") in pages[language]
 
 
 def test_no_formula_from_before_the_physics_fixes_is_left():
@@ -157,6 +186,19 @@ def test_no_formula_from_before_the_physics_fixes_is_left():
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
+def test_guide_uses_studio_labels_for_live_data_and_replays(pages, language):
+    page = pages[language]
+    label = partial(tr, language=language)
+    tools = label("&Tools").replace("(&T)", "").replace("&", "")
+    for action in ("Configure LFS…", "Capture settings…"):
+        assert f"{tools} → {label(action)}" in page
+    launcher = ("Observer", "Spectator", "Launch LFS for spectating")
+    assert " → ".join(map(label, launcher)) in page
+    for option in ("Show pedals in LFS", "Hide chase mirror", "Race engineer"):
+        assert label(option) in page
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
 def test_the_cfg_lines_match_the_connection_dialog(pages, language):
     page = pages[language]
     for key, value in REQUIRED_SETTINGS.items():
@@ -169,8 +211,10 @@ def test_the_tooltips_keep_their_angle_brackets_too(qapp):
     for column in ("coasting", "wheel_RR_susp_speed_mps"):
         info = channel_info(column)
         for language in LANGUAGES:
-            text = info.localized(translate=tr, language=language)
-            shown = _rendered(info.tooltip_html(translate=tr, language=language))
+            text = info.localized(translate=partial(tr, language=language), language=language)
+            shown = _rendered(
+                info.tooltip_html(translate=partial(tr, language=language), language=language)
+            )
             assert ("<" in text.description) or (">" in text.description), column
             assert _flat(text.description) in shown, (column, language)
             assert _flat(text.interpretation) in shown

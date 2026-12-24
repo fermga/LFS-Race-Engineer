@@ -53,6 +53,12 @@ def test_manual_dialog_shows_the_bundled_manual(qapp):
     [
         ("en", "#contents", "#10-the-overlay-tab"),
         ("es", "#índice", "#10-la-pestaña-overlay"),
+        ("fr", "#sommaire", "#10-onglet-overlay"),
+        ("de", "#inhalt", "#10-der-tab-overlay"),
+        ("it", "#indice", "#10-scheda-overlay"),
+        ("pt", "#índice", "#10-o-separador-overlay"),
+        ("ru", "#содержание", "#10-вкладка-оверлей"),
+        ("zh", "#目录", "#10-叠加层标签页"),
     ],
 )
 def test_contents_and_return_links_work_in_the_offline_manual(

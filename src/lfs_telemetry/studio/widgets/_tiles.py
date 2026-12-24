@@ -22,7 +22,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QLayout,
     QSizePolicy,
-    QVBoxLayout,
     QWidget,
 )
 
@@ -59,6 +58,7 @@ class KpiTile(QFrame):
             " border-radius: 6px; }"
         )
         self._title = QLabel(title, self)
+        self._title.setWordWrap(True)
         self._title.setStyleSheet("color: #bbcbd9; font-size: 9pt; font-weight: 500;")
         self._value = QLabel(EMDASH, self)
         face = self._value.font()
@@ -68,38 +68,51 @@ class KpiTile(QFrame):
         self._context.setStyleSheet("color: #bbcbd9; font-size: 8.5pt;")
         self._context.hide()
         self._note = QLabel("", self)
+        self._note.setWordWrap(True)
         self._note.setStyleSheet(f"color: {SECONDARY_TEXT_COLOR}; font-size: 8.5pt;")
         self._change = QLabel("", self)
         self._change.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self._change.hide()
         for label in (self._title, self._value, self._context, self._note, self._change):
             label.setTextFormat(Qt.TextFormat.PlainText)
-            # The row decides the width of a tile; a text that does not fit
-            # is cut, it does not push the other tiles out of the window.
+            # The row decides the width. Long captions and notes can wrap
+            # without pushing other tiles out of the window.
             label.setMinimumWidth(1)
         self._set_level(None)
 
-        layout = QVBoxLayout(self)
+        layout = self._rows = QGridLayout(self)
         layout.setContentsMargins(8, 5, 8, 6)
         layout.setSpacing(0)
-        heading = QHBoxLayout()
+        heading = self._heading = QHBoxLayout()
         heading.setSpacing(2)
         heading.addWidget(self._title, 1)
         if help_text:
             heading.addWidget(
                 InfoButton(title, lambda: self._explanation(help_text), self._readout)
             )
-        layout.addLayout(heading)
+        layout.addLayout(heading, 0, 0)
         main = QHBoxLayout()
         main.setSpacing(3)
         main.addWidget(self._value, 1)
         main.addWidget(self._context)
-        layout.addLayout(main)
-        details = QHBoxLayout()
+        layout.addLayout(main, 1, 0)
+        details = self._details = QHBoxLayout()
         details.setSpacing(3)
         details.addWidget(self._note, 1)
         details.addWidget(self._change)
-        layout.addLayout(details)
+        layout.addLayout(details, 2, 0)
+
+    def caption_heights(self, width: int) -> tuple[int, int]:
+        """Room for each wrapped line alongside its help button or timed change."""
+        margins = self._rows.contentsMargins()
+        inner = width - margins.left() - margins.right() - self.frameWidth() * 2
+        return self._heading.heightForWidth(inner), self._details.heightForWidth(inner)
+
+    def align_captions(self, title: int, note: int) -> None:
+        if self._rows.rowMinimumHeight(0) != title:
+            self._rows.setRowMinimumHeight(0, title)
+        if self._rows.rowMinimumHeight(2) != note:
+            self._rows.setRowMinimumHeight(2, note)
 
     def _set_level(self, level: str | None) -> None:
         colour = KPI_LEVEL_COLORS.get(level or "", TEXT_COLOR)
@@ -167,8 +180,8 @@ class TileRow(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._tiles: dict[str, KpiTile] = {}
-        # What the grid was last laid out for: columns, tile width and tiles shown.
-        self._laid_out: tuple[int, int, tuple[str, ...]] | None = None
+        # A change in the note can change the height even at the same width.
+        self._laid_out: tuple[int, int, int, tuple[str, ...]] | None = None
         self._grid = QGridLayout(self)
         self._grid.setContentsMargins(0, 0, 0, 0)
         self._grid.setSpacing(_SPACING)
@@ -212,7 +225,15 @@ class TileRow(QWidget):
         if columns > 2 and len(shown) == columns + 1:
             columns = (len(shown) + 1) // 2
         tile_width = min(_TILE_MAX_WIDTH, (width - (columns - 1) * _SPACING) // columns)
-        wanted = (columns, tile_width, shown)
+        # Reserve the same space above and below each value, even when
+        # the longest title and the longest note are on different tiles.
+        heights = [self._tiles[key].caption_heights(tile_width) for key in shown]
+        title_height = max((title for title, _ in heights), default=0)
+        note_height = max((note for _, note in heights), default=0)
+        for key in shown:
+            self._tiles[key].align_captions(title_height, note_height)
+        tile_height = max((self._tiles[key].heightForWidth(tile_width) for key in shown), default=0)
+        wanted = (columns, tile_width, tile_height, shown)
         if wanted == self._laid_out:
             return
         self._laid_out = wanted
@@ -221,10 +242,10 @@ class TileRow(QWidget):
         for column in range(self._grid.columnCount()):
             self._grid.setColumnStretch(column, 0)
         # One size for all: the width the row allows, the height of the tallest.
-        tile_height = max((self._tiles[key].sizeHint().height() for key in shown), default=0)
         for index, key in enumerate(shown):
             tile = self._tiles[key]
-            tile.setFixedSize(tile_width, tile_height)
+            tile.setFixedWidth(tile_width)
+            tile.setMinimumHeight(tile_height)
             self._grid.addWidget(tile, index // columns, index % columns)
         # What is left over goes to the right of the last tile.
         self._grid.setColumnStretch(columns, 1)

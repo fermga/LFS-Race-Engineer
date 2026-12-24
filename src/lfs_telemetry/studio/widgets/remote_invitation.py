@@ -97,7 +97,8 @@ class RemoteInvitation(QFrame):
         form.addWidget(
             self._caption(
                 tr(
-                    "Send the link privately. Authorize up to two devices, each with its own code. You have 10 minutes per device."
+                    "Share the link privately. You can authorize two browsers, one at a time. "
+                    "Each has its own code and a 10-minute window to join."
                 )
             )
         )
@@ -403,7 +404,8 @@ class RemoteInvitation(QFrame):
             text = tr("Driver swap. Your engineer sees public timing only until you return.")
         elif self._engineer or self._before_start.isChecked():
             text = tr(
-                "Your engineer can see fuel, tyres and inputs while LFS identifies you. Access stays on across restarts until either of you disconnects."
+                "Your engineer sees fuel, tyres and driver inputs while you drive. Restarting a "
+                "race keeps the link active. Closing Studio ends it."
             )
         elif self.camera_operator:
             text = tr("A guest can change the shared LFS camera. Untick to take control back.")
@@ -541,9 +543,7 @@ class RemoteInvitation(QFrame):
             self._message(
                 ""
                 if self._executable
-                else tr(
-                    "Cloudflare is still required on the game PC. The guest only needs a browser."
-                )
+                else tr("Select cloudflared on the game PC. Your guest only needs a browser.")
             )
             self._with_video(self._video.isChecked())
             self._create.setFocus()

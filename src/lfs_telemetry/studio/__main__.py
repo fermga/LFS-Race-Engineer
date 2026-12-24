@@ -191,6 +191,7 @@ def _self_test(report_path: Path | None) -> int:
         )
 
         app = create_app(sys.argv[:1])
+        report["languages"] = _check_languages()
         workspace = scratch / "captures"
         workspace.mkdir(parents=True)
         window = MainWindow(workspace)
@@ -243,6 +244,26 @@ def _self_test(report_path: Path | None) -> int:
     else:
         print(text)
     return code
+
+
+def _check_languages() -> list[str]:
+    """Load each bundled language without modifying the current interface or profile."""
+    from lfs_telemetry.app_paths import manual_doc_path
+    from lfs_telemetry.languages import AVAILABLE_LANGS, LANG_ENGLISH
+    from lfs_telemetry.studio.i18n import _load_qt_translator, catalogue
+    from lfs_telemetry.telemetry.channel_interpretations import channel_catalogue
+
+    for code in AVAILABLE_LANGS:
+        manual = manual_doc_path(code)
+        if not manual or manual.name != f"MANUAL.{code}.md" or not manual.stat().st_size:
+            raise RuntimeError(f"Missing bundled manual for {code}")
+        if code == LANG_ENGLISH:
+            continue
+        if not catalogue(code) or not channel_catalogue(code):
+            raise RuntimeError(f"Missing interface or channel catalogue for {code}")
+        if getattr(sys, "frozen", False) and _load_qt_translator(code) is None:
+            raise RuntimeError(f"Missing Qt translations for {code}")
+    return list(AVAILABLE_LANGS)
 
 
 def _check_observer_media() -> dict[str, bool]:

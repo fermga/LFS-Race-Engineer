@@ -19,13 +19,14 @@ _HELP: dict[str, Callable[[], str]] = {
     "At full throttle": lambda: tr("Percentage of lap time with the throttle at 98 % or more."),
     "On the brakes": lambda: tr("Percentage of lap time with the brake pedal pressed beyond 2 %."),
     "At the limit": lambda: tr(
-        "Percentage of lap time with at least one tyre at its grip limit (SlipFraction ≥ "
-        "0.95). A tyre can reach this point without locking up or losing grip."
+        "Percentage of lap time when at least 95 % of the contact patch of any tyre is sliding "
+        "(SlipFraction ≥ 0.95). Lock-up, wheelspin and lateral slide alerts require additional "
+        "conditions."
     ),
     "Balance in corners": lambda: tr(
-        "Median difference in slip angle (front minus rear) from 0.5 g of lateral "
-        "acceleration. At +0.5° or more the car understeers, at −0.5° or less it oversteers, "
-        "and in between it is neutral."
+        "Estimated front slip angle minus rear slip angle, using the median from 0.5 g of lateral "
+        "acceleration in either direction. Studio labels +0.5° and above as understeer, −0.5° and "
+        "below as oversteer, and the range between them as neutral."
     ),
     "Locked": lambda: tr(
         "Seconds with at least one wheel turning too slowly for the car’s speed, from 25 km/h. "
@@ -93,7 +94,8 @@ _HELP: dict[str, Callable[[], str]] = {
         "Highest engine speed recorded during the lap, in revolutions per minute."
     ),
     "On neither pedal": lambda: tr(
-        "Percentage of lap time when both throttle and brake are at 2 % or less."
+        "Share of lap time with both throttle and brake at 2 % or less, at any speed. The "
+        "coasting channel requires both pedals below 5 % and a speed above 3 m/s."
     ),
     "Gear changes": lambda: tr(
         "Number of changes from one engaged gear to another. Passing through neutral adds no "

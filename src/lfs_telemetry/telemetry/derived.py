@@ -960,22 +960,21 @@ def _add_combined_channels(
     spec: CarSpec,
     smoothness_window_s: float,
 ) -> None:
-    """Append cross-channel synergy metrics.
+    """Derive measures from several channels when their inputs are present.
 
-    Channels added (when their inputs are present):
-
-    * ``g_total_g`` — friction-circle magnitude
-      ``sqrt(accel_x² + accel_y²) / g``. The classic g–g headline: how
-      close the car is to the total grip envelope at any instant. The
-      magnitude of the horizontal acceleration is the same in world and
-      in car axes, so this one needs no heading.
-    * ``susp_compression_front_avg_m`` / ``..._rear_avg_m`` and
-      ``rake_compression_m`` (front − rear) — axle-level ride-height
-      proxies and dynamic rake. Aero-sensitive cars live or die by these.
-    * ``slip_angle_balance_rad`` — ``mean(|α_front|) − mean(|α_rear|)``.
-      Direct kinematic balance: positive → front slides (understeer),
-      negative → rear slides (oversteer). Complements
-      ``understeer_index`` (yaw-rate based).
+    * ``g_total_g`` is the magnitude of horizontal acceleration in g,
+      ``hypot(accel_x, accel_y) / g``. Rotating the horizontal axes
+      preserves the magnitude, so the heading is unnecessary. The value
+      alone cannot tell how close the tyres are to their grip limit.
+    * ``susp_compression_front_avg_m`` and ``susp_compression_rear_avg_m``
+      average the two suspension deflections on each axle. Their difference
+      ``rake_compression_m`` is front minus rear, in metres. The suspension
+      geometry and static offsets matter when interpreting this as pitch.
+    * ``slip_angle_balance_rad`` subtracts the rear axle's mean absolute
+      slip-angle tangent from the front axle's. A positive result indicates
+      more front slip. The difference approximates an angle in radians
+      only at small slip angles. Compare it with the yaw-rate-based
+      ``understeer_index``.
     * ``wheel_<c>_lockup``, ``wheel_<c>_wheelspin``, ``wheel_<c>_sliding``
       — booleans: the tyre is past its limit, and which way. Locked: the
       wheel turns slower than the road. Spinning: a driven wheel turns
@@ -983,17 +982,16 @@ def _add_combined_channels(
       overlay's grip panel (:mod:`lfs_telemetry.telemetry.tyre_state`):
       the whole contact patch slides (LFS's slip fraction) and the slip is
       half as much again as the slip of the tyre's peak.
-    * ``brake_power_w`` — instantaneous mechanical brake power
-      ``|F_long_total| · ground speed`` while braking. Integrates per
-      lap to a reliable brake-heat / brake-pad-wear proxy.
+    * ``brake_power_w`` estimates ``max(0, −ΣF_long) × speed`` above 5 %
+      brake input and is zero otherwise. The net tyre force does not
+      isolate the energy dissipated at the discs or measure pad wear.
     * ``throttle_reversal_rate_hz`` — the counterpart of
       ``steer_reversal_rate_hz`` for the throttle pedal, counted with the
       same :func:`reversal_events` definition: pedal-tap detector.
     * ``coasting`` — ``throttle < 0.05 ∧ brake < 0.05 ∧ ground speed > 3 m/s``.
-      Identifies mid-corner coasting (lift-off oversteer technique).
-    * ``trail_brake_intensity`` — ``brake · |input_steer|``. Non-zero
-      only on combined-load corner entry; rises with both pedal and
-      hand engagement.
+      This uses separate thresholds from the lap summary’s pedal-time metric.
+    * ``trail_brake_intensity`` — ``brake · |input_steer|``. A nonzero
+      value indicates braking and steering overlap, even outside corner entry.
     * ``chassis_roll_per_lat_g_rad_per_g`` — roll gradient: how far the
       body rolls on its suspension per g of lateral acceleration (NaN at
       low lat. g). Direct probe for ARB / spring choice.
@@ -1065,8 +1063,7 @@ def _add_combined_channels(
     long_cols = [f"wheel_{c}_tyre_long_force_n" for c in WHEEL_ORDER]
     speed = _physical_speed(df)
     if speed is not None and _has(df, *long_cols, "brake"):
-        # Total longitudinal tyre force; negative under braking. Power
-        # bled into brakes ≈ |F_brake_total| · v while pedal is down.
+        # Only a net force opposing forward motion contributes to the estimate.
         f_total_long = (
             df["wheel_FL_tyre_long_force_n"]
             + df["wheel_FR_tyre_long_force_n"]

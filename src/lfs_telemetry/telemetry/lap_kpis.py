@@ -258,7 +258,7 @@ def flag_seconds(lap: LapTelemetry, pattern: str, wheels: Sequence[str] = WHEEL_
 
 
 def at_the_limit_share(lap: LapTelemetry) -> Kpi:
-    """Share of the lap with some tyre giving all it has (slip fraction at its top)."""
+    """Share of lap time with any tyre at or above the slip fraction threshold."""
     frame = _body(lap)
     wheels = [_column(frame, f"wheel_{wheel}_slip_fraction") for wheel in WHEEL_ORDER_CANON]
     present = [values for values in wheels if values is not None]
@@ -307,10 +307,10 @@ def _cornering(frame: pd.DataFrame) -> np.ndarray | None:
 def cornering_balance(lap: LapTelemetry) -> Kpi:
     """How much more the front tyres slip than the rear ones in the corners.
 
-    The median, over the samples above :data:`CORNERING_MIN_G` of lateral
-    acceleration, of the mean front slip angle minus the mean rear one:
-    positive, the front slides more (understeer); negative, the rear
-    (oversteer). Degrees.
+    At or above :data:`CORNERING_MIN_G` in either direction, take the
+    median of the front minus rear mean absolute slip-angle tangents.
+    Report the small-angle estimate in degrees. Positive values indicate
+    more slip at the front. Negative values indicate more at the rear.
     """
     frame = _body(lap)
     balance = _column(frame, "slip_angle_balance_rad")
@@ -324,7 +324,7 @@ def cornering_balance(lap: LapTelemetry) -> Kpi:
 
 
 def cornering_share(lap: LapTelemetry) -> Kpi:
-    """Share of the lap above :data:`CORNERING_MIN_G` of lateral acceleration."""
+    """Share of lap time at or above :data:`CORNERING_MIN_G` in either direction."""
     frame = _body(lap)
     turning = _cornering(frame)
     if turning is None:

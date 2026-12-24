@@ -202,9 +202,9 @@ BALANCE = PageSpec(
         Section(
             tr_noop("Slip angle balance"),
             tr_noop(
-                "This is the front slip angle minus the rear. Positive values indicate more "
-                "front slip and negative values more rear slip. The figure above uses the "
-                "median in corners from 0.5 g."
+                "Estimated front slip angle minus rear slip angle. Positive values mean more "
+                "slip at the front. The lap summary uses the median where lateral acceleration "
+                "reaches at least 0.5 g in either direction."
             ),
             GRAPH,
             ("slip_angle_balance_rad",),
@@ -329,8 +329,9 @@ BRAKES = PageSpec(
         Section(
             tr_noop("Brake power"),
             tr_noop(
-                "Estimated energy dissipated per second under braking, in kW. Compare peaks "
-                "at similar entry speeds and check how long each lasts."
+                "Estimated braking power in kW, based on tyre force and speed when the brake "
+                "pedal exceeds 5%. Compare peak power and duration at similar entry speeds. "
+                "This does not measure brake temperature."
             ),
             GRAPH,
             ("brake_power_w",),

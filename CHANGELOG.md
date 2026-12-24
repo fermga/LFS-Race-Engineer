@@ -5,6 +5,37 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+## [0.7.3] — 2026-12-24
+
+**[Download the Windows 64-bit installer](https://github.com/fermga/LFS-Race-Engineer/releases/download/v0.7.3/lfs-race-engineer-setup-0.7.3.exe)**
+
+- **Six new languages.** French, German, Italian, Portuguese, Russian
+  and Simplified Chinese join English and Spanish across Studio, the
+  overlay, Observer and the installer.
+- **Help in your language.** Press F1 for the telemetry channel guide
+  or Shift+F1 for the full manual. The updated guides explain grip,
+  braking, Observer access codes and pit stop planning.
+
+Choose **View → Language** and restart Studio to switch languages.
+Close Studio before updating. The unsigned installer includes Python.
+[SHA-256 checksum](https://github.com/fermga/LFS-Race-Engineer/releases/download/v0.7.3/lfs-race-engineer-setup-0.7.3.exe.sha256)
+· [Full changelog](https://github.com/fermga/LFS-Race-Engineer/blob/v0.7.3/CHANGELOG.md)
+
+### Detailed changes
+
+- Include all eight offline manuals and the channel guide for 209 telemetry
+  channels. Preserve saved views, channel identifiers and CSV units.
+- Use the selected language for Observer pit controls. Guests can choose
+  the language of the Internet invitation in their browser.
+- Clarify local video and Internet invitations, fuel targets and pit stop
+  confirmations in all eight languages. Align channel help and manuals with
+  the calculations for grip, braking power and slip angles. Distinguish the
+  pedal thresholds in Engine from the coasting channel. Shorten both Observer
+  quick starts and explain who enters each connection code.
+- Update the author credits in About, the manuals and the project documentation
+  to acknowledge the CESAV community, the BRM team and JaumeAC’s work as a
+  test driver and software tester.
+
 ## [0.7.2] — 2026-12-24
 
 **[Download the Windows 64-bit installer](https://github.com/fermga/LFS-Race-Engineer/releases/download/v0.7.2/lfs-race-engineer-setup-0.7.2.exe)**

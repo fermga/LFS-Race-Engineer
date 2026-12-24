@@ -19,7 +19,15 @@ def test_hidden_by_default_with_complete_translations():
     assert 'id="f12-draft" disabled' in PITS_PANEL
     assert "F12" not in PITS_PANEL and "f12-more" not in PITS_JS
     keys = set(re.findall(r'say\("(f12_\w+)"', PITS_JS))
-    assert keys == set(pit_strings("en")) == set(pit_strings("es"))
+    for language in ("en", "es", "de", "fr", "it", "pt", "ru", "zh"):
+        assert keys == set(pit_strings(language))
+    assert pit_strings("de")["f12_title"] == "Nächster Stopp"
+    assert pit_strings("fr")["f12_title"] == "Prochain arrêt"
+    assert pit_strings("it")["f12_title"] == "Prossima sosta"
+    assert pit_strings("pt")["f12_title"] == "Próxima paragem"
+    assert pit_strings("ru")["f12_title"] == "Следующий пит-стоп"
+    assert pit_strings("zh")["f12_title"] == "下次进站"
+    assert pit_strings("xx") == pit_strings("en")
     assert pit_strings("es")["f12_title"] == "Próxima parada"
     assert pit_strings("en")["f12_title"] == "Next stop"
     assert "combustible" in pit_strings("es")["f12_cancel_note"]
@@ -91,6 +99,26 @@ def _run(script: str, language: str = "en", *, setup: str = "") -> None:
         input=js.encode(),
         timeout=8,
         check=True,
+    )
+
+
+def test_lap_labels_and_fuel_use_the_displayed_number_in_each_language():
+    _run(
+        """
+        T.lap_down = "круг";
+        T.laps_down = "кругов";
+        assert.equal(fuelLaps(21, 0), "21 круг");
+        assert.equal(fuelLaps(22, 0), "22 круга");
+        assert.equal(fuelLaps(12, 0), "12 кругов");
+        assert.equal(fuelLaps(3.2), "3,2 круга");
+        assert.equal(lapUnit(-14), "кругов");
+        assert.equal(lapUnit(-4), "круга");
+        assert.equal(lapLabel(7, true), "К7");
+        T.lang = "zh";
+        assert.equal(lapLabel(7, true), "第7圈");
+        assert.equal(lapLabel(7), "第7圈");
+        """,
+        "ru",
     )
 
 
@@ -217,6 +245,28 @@ def test_opening_the_draft_only_scrolls_the_driver_panel_as_far_as_needed():
         assert.equal(driver.scrollTop,470);
         assert.equal(calls.length,0);
         """
+    )
+
+
+@pytest.mark.parametrize("language", ["fr", "de", "it", "pt", "ru", "zh"])
+def test_local_decimal_inputs_keep_the_same_pit_command(language):
+    _run(
+        r"""
+        grant();
+        set("fuel","14,0");
+        assert.ok(p("volume").textContent.includes(T.lang === "zh" ? "19.5 L" : "19,5 L"));
+        set("fcamber_l","-2,5");
+        set("fpressure_l","1,2");
+        p("prepare").onclick();
+        assert.equal(calls.length,0);
+        await p("send").onclick();
+        assert.equal(calls.length,1);
+        const order = JSON.parse(calls[0].body);
+        assert.equal(order.fuel,"30");
+        assert.equal(order.fcamber_l,"-2.5");
+        assert.equal(order.fpressure_l,"1.2");
+        """,
+        language=language,
     )
 
 

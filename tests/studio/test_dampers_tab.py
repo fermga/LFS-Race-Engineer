@@ -355,7 +355,7 @@ def test_standing_samples_are_reported_apart(studio, lap_a):
     core = damper_histogram(with_stop)
     assert core.zero_samples == 1500
     text = tile._summary.text()
-    assert tr("Excluded at rest") in text and f"A {core.zero_pct:.1f} %" in text
+    assert tr("Excluded at 0 mm/s") in text and f"A {core.zero_pct:.1f} %" in text
     assert "B " not in text
     # The stop adds no bar: same shape as the lap without it.
     np.testing.assert_allclose(tile._bars.opts["height"], own_percent(damper_histogram(moving)))
@@ -371,7 +371,7 @@ def test_a_lap_with_one_zero_sample_has_no_standing_line(studio, lap_a):
     deliver_laps(bus, loader, [lap_a])
 
     text = tab._tiles["FL"]._summary.text()
-    assert tr("Excluded at rest") not in text
+    assert tr("Excluded at 0 mm/s") not in text
     assert text.endswith("</table>")
 
 

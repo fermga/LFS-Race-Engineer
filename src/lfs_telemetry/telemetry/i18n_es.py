@@ -217,7 +217,7 @@ _DESCRIPTION_ES_FALLBACK: dict[str, str] = {
     "Gear as text: R, N, 1, 2, ...": "Marcha como texto: R, N, 1, 2, ...",
     "Fuel level (0..1)": "Nivel de combustible (0..1)",
     "Turbo boost": "Presión de soplado del turbo",
-    "Always 0: LFS does not simulate it": "Siempre 0: LFS no lo simula",
+    "Always 0 in LFS. No usable OutGauge reading": "Siempre 0 en LFS. OutGauge no ofrece una medición útil",
     "Engine angular velocity (rpm × 2π/60)": "Velocidad angular del motor (rpm × 2π/60)",
     "Engine torque available at full throttle at the current revs": (
         "Par motor disponible a fondo al régimen actual"
@@ -268,7 +268,7 @@ _DESCRIPTION_ES_FALLBACK: dict[str, str] = {
         "Componente Y del mundo (norte); no es el eje lateral del coche"
     ),
     "World Z, + = up (gravity not included)": "Z del mundo, + = arriba (sin la gravedad)",
-    "Car frame: +forward, -brake": "Ejes del coche: +adelante, -frenada",
+    "Longitudinal acceleration, positive towards the front of the car": "Aceleración longitudinal, positiva hacia el morro",
     "Car frame: +right": "Ejes del coche: +derecha",
     "World X (east) velocity": "Velocidad en X del mundo (este)",
     "World Y (north) velocity": "Velocidad en Y del mundo (norte)",
@@ -307,9 +307,12 @@ _DESCRIPTION_ES_FALLBACK: dict[str, str] = {
     "FL + RR share of the total load (cross weight)": (
         "Parte de la carga total en FL + RR (peso cruzado)"
     ),
-    "Real, when braking": "Real, al frenar",
-    "|steer torque| / reference (car's, else this lap's 99.5th percentile)": (
-        "|par de dirección| / referencia (la del coche; si no, el percentil 99,5 de esta vuelta)"
+    "Front share of net longitudinal tyre force with brake input above 5 %": (
+        "Fracción de la fuerza longitudinal neta de los neumáticos que corresponde al "
+        "eje delantero con más de un 5 % de freno"
+    ),
+    "Absolute steering torque divided by the reference torque": (
+        "Valor absoluto del par de dirección dividido por el par de referencia"
     ),
     "d(input_steer)/dt": "d(input_steer)/dt",
     "Steering direction changes of at least 0.5° (road wheels) per second": (
@@ -323,14 +326,15 @@ _DESCRIPTION_ES_FALLBACK: dict[str, str] = {
     ),
     "Mean front-axle suspension compression": "Compresión media de la suspensión delantera",
     "Mean rear-axle suspension compression": "Compresión media de la suspensión trasera",
-    "Front − rear axle compression; +ve = nose-down": (
-        "Compresión delantera − trasera; positivo = morro abajo"
+    "Mean front suspension compression minus mean rear compression": (
+        "Compresión media de la suspensión delantera menos la trasera"
     ),
-    "mean|α_front|−mean|α_rear|; +ve=understeer": (
-        "media|α_delante|−media|α_detrás|; positivo = subviraje"
+    "Mean |tan(α)| at the front minus the rear. Small-angle approximation": (
+        "Media de |tan(α)| delante menos la media detrás. Aproximación para ángulos pequeños"
     ),
-    "|F_long_total|·ground speed while braking; brake-heat proxy": (
-        "|F_long_total|·velocidad sobre el suelo al frenar; indicador del calor de frenos"
+    "Estimated braking power from net longitudinal tyre force and speed": (
+        "Potencia de frenado estimada con la fuerza longitudinal neta de los neumáticos "
+        "y la velocidad"
     ),
     "Throttle direction changes of at least 2 % of travel per second": (
         "Cambios de sentido del acelerador de al menos un 2 % de recorrido por segundo"
@@ -338,8 +342,8 @@ _DESCRIPTION_ES_FALLBACK: dict[str, str] = {
     "throttle<0.05 ∧ brake<0.05 ∧ ground speed>3 m/s": (
         "throttle<0,05 ∧ brake<0,05 ∧ velocidad sobre el suelo>3 m/s"
     ),
-    "brake × |input_steer|; combined corner-entry load": (
-        "brake × |input_steer|; carga combinada en la entrada a curva"
+    "brake × |input_steer| combines brake and steering inputs": (
+        "brake × |input_steer| combina el pedal de freno y el ángulo de giro"
     ),
     "Suspension roll per g of lateral acceleration (+ = rolls away from the corner)": (
         "Balanceo de suspensión por g de aceleración lateral (+ = hacia el exterior de la curva)"
@@ -347,8 +351,8 @@ _DESCRIPTION_ES_FALLBACK: dict[str, str] = {
     "Suspension pitch per g of longitudinal acceleration (+ = dive / squat)": (
         "Cabeceo de suspensión por g de aceleración longitudinal (+ = se hunde el morro al frenar, la zaga al acelerar)"
     ),
-    "Long. accel with road-grade gravity removed (+engine, -brake)": (
-        "Acel. long. sin la gravedad de la pendiente (+motor, -freno)"
+    "Longitudinal acceleration corrected for the slope of the track": (
+        "Aceleración longitudinal corregida por la pendiente de la pista"
     ),
     "Direction of travel, atan2(vel_y, vel_x): anticlockwise from world +X": (
         "Dirección de marcha, atan2(vel_y, vel_x): antihorario desde +X del mundo"
@@ -413,9 +417,12 @@ _DESCRIPTION_ES_FALLBACK: dict[str, str] = {
     "InSim RaceInProg: 0 = no race, 1 = race, 2 = qualifying": (
         "RaceInProg de InSim: 0 = sin carrera, 1 = carrera, 2 = clasificación"
     ),
-    "InSim RaceLaps code: 0 practice, 1-99 laps, 100-190 = 100-1000 laps, 191-238 hours": (
-        "Código RaceLaps de InSim: 0 práctica, 1-99 vueltas, 100-190 = 100-1000 vueltas,"
-        " 191-238 horas"
+    (
+        "InSim RaceLaps codes. 0 = practice, 1–99 = lap count, 100–190 = 100–1000 laps "
+        "in steps of 10, 191–238 = 1–48 hours, 255 = timing off"
+    ): (
+        "Códigos RaceLaps de InSim. 0 = práctica, 1–99 = vueltas, 100–190 = "
+        "100–1000 vueltas de 10 en 10, 191–238 = 1–48 horas, 255 = sin cronometraje"
     ),
     "InSim QualMins (0 in a race)": "QualMins de InSim (0 en carrera)",
     "LFS version reported by InSim": "Versión de LFS que reporta InSim",
@@ -436,9 +443,9 @@ _DESCRIPTION_ES_FALLBACK: dict[str, str] = {
     ),
     "Object hits counted so far in the capture": "Golpes a objetos contados en la captura",
     "Pit stops counted so far in the capture": "Paradas en boxes contadas en la captura",
-    "Goes up by one at each race restart or InSim reconnection: laps before it are gone": (
-        "Sube en uno con cada reinicio de carrera o reconexión de InSim: "
-        "las vueltas anteriores ya no cuentan"
+    "Session counter. A race restart or InSim reconnection starts a new lap sequence": (
+        "Contador de sesión. Cada reinicio de carrera o reconexión de InSim inicia una "
+        "nueva serie de vueltas"
     ),
     # --- Suspension / Tyre (per wheel) ---
     "Compression from unloaded": "Compresión desde la posición sin carga",
@@ -467,38 +474,34 @@ _DESCRIPTION_ES_FALLBACK: dict[str, str] = {
         "Parte de la elipse de fricción de la goma en uso (μ del neumático × carga medida);"
         " NaN sin carga"
     ),
-    "Mech. power into tyre": "Potencia mecánica que entra en el neumático",
+    "Estimated power loss from tyre slip": "Potencia disipada estimada por deslizamiento del neumático",
     "Damper velocity (>0 bump, <0 rebound)": (
         "Velocidad del amortiguador (>0 compresión, <0 extensión)"
     ),
-    "The tyre is past its limit under braking: the wheel turns slower than the road": (
-        "El neumático ha pasado su límite al frenar: la rueda gira más despacio que el asfalto"
+    "Lock-up detected from negative slip and sliding contact": (
+        "Indicio de bloqueo por deslizamiento longitudinal negativo y pérdida de "
+        "adherencia en la huella"
     ),
-    "The tyre is past its limit under power: the wheel turns faster than the road": (
-        "El neumático ha pasado su límite al acelerar: la rueda gira más deprisa que el asfalto"
+    "Wheelspin detected from positive slip and sliding contact": (
+        "Indicio de patinaje por deslizamiento longitudinal positivo y pérdida de "
+        "adherencia en la huella"
     ),
-    "The tyre is past its limit sideways: it does not go where it points": (
-        "El neumático ha pasado su límite de lado: no va hacia donde apunta"
+    "Lateral slide detected from slip angle and sliding contact": (
+        "Indicio de deslizamiento lateral por deriva y pérdida de adherencia en la huella"
     ),
 }
 _INTERP_BY_COLUMN_ES: dict[str, str] = {
     # -------- Vehículo / Motor (OutGauge + OutSim) --------
     "speed_ms": (
-        "Lo que marca el velocímetro (m/s), desde OutGauge. LFS lo"
-        " calcula con el giro de las ruedas, no con el movimiento del"
-        " coche: cae hacia cero cuando las ruedas se bloquean al frenar"
-        " y salta por encima de la velocidad real cuando patinan. Úsalo"
-        " para detectar justo esos episodios; para comparar velocidades"
-        " entre vueltas usa ground_speed_ms."
+        "Velocímetro de OutGauge en m/s. Se basa en el giro de las ruedas y puede "
+        "marcar de menos si se bloquean o de más si patinan. Para comparar vueltas, usa "
+        "ground_speed_ms cuando esté disponible."
     ),
     "ground_speed_ms": (
-        "Velocidad real del coche sobre el suelo (m/s): el módulo del"
-        " vector velocidad de OutSim. Superpón dos vueltas en la misma"
-        " curva: la que conserva más velocidad en el ápice suele ser la"
-        " mejor trazada. Caídas bruscas indican frenada; las mesetas"
-        " planas largas marcan tramos limitados por la resistencia aerodinámica más que"
-        " por agarre. Una diferencia con speed_ms significa ruedas"
-        " bloqueadas (velocímetro bajo) o patinando (velocímetro alto)."
+        "Velocidad obtenida del vector de OutSim, con la componente vertical cuando "
+        "está disponible. Compara la mínima y la velocidad en un punto fijo a la "
+        "salida. Pasar más rápido por el vértice puede costarte tiempo al salir. Si "
+        "difiere de speed_ms, revisa el deslizamiento de las ruedas."
     ),
     "rpm": (
         "Régimen del motor (rev/min) según OutGauge. Una meseta en el límite de"
@@ -507,34 +510,27 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " aceleración en la misma recta."
     ),
     "gear_lfs": (
-        "Marcha engranada actual (R, N, 1..N) desde OutGauge."
-        " Úsala para auditar puntos de cambio y reducciones: bajar"
-        " una marcha antes de soltar el freno carga el eje motriz"
-        " a mitad de curva y puede desestabilizar el coche."
-        " Compárala con las trazas de gas y freno."
+        "Marcha de OutGauge convertida a −1 para marcha atrás, 0 para punto muerto y 1 "
+        "en adelante para las marchas de avance. Compara las reducciones con la suelta "
+        "del freno, las rpm y el deslizamiento de las ruedas motrices."
     ),
     "fuel": (
-        "Nivel de combustible como fracción de la capacidad del"
-        " depósito (0..1) desde OutGauge. La pendiente de bajada es el"
-        " consumo instantáneo; el módulo FuelTracker la convierte en"
-        " vueltas restantes y ventanas de parada. Una subida repentina"
-        " es un repostaje en una parada en boxes."
+        "OutGauge indica la fracción de combustible que queda en el depósito, de 0 a 1. "
+        "Compara dos lecturas separadas por una vuelta completa para estimar el "
+        "consumo. Una subida repentina en boxes puede indicar un repostaje. Excluye esa "
+        "vuelta de la media."
     ),
     "eng_temp_c": (
-        "Campo 'EngTemp' de OutGauge (°C). LFS no simula la"
-        " temperatura del refrigerante y envía siempre 0, así que este"
-        " canal no aporta información; se conserva porque forma parte"
-        " del formato de captura."
+        "LFS siempre envía 0 en el campo EngTemp de OutGauge. Este canal no permite "
+        "valorar la temperatura del motor ni detectar un sobrecalentamiento."
     ),
     "oil_temp_c": (
-        "Campo 'OilTemp' de OutGauge (°C). LFS no simula la"
-        " temperatura del aceite y envía siempre 0, así que este canal"
-        " no aporta información."
+        "LFS siempre envía 0 en el campo OilTemp de OutGauge. La temperatura del aceite "
+        "no está disponible."
     ),
     "oil_pressure_bar": (
-        "Campo 'OilPressure' de OutGauge (bar). LFS no simula la"
-        " presión de aceite y envía siempre 0, así que este canal no"
-        " aporta información."
+        "LFS siempre envía 0 en el campo OilPressure de OutGauge. Consulta el testigo "
+        "del cuadro en dl_oil_warn. Este canal no proporciona una medición de presión."
     ),
     "gear": (
         "Byte de marcha tal como lo envía OutGauge: 0 = marcha atrás,"
@@ -542,71 +538,52 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " 0 = N, 1 = primera) para gráficas y comparaciones."
     ),
     "engine_ang_vel_rads": (
-        "Velocidad angular del motor (rad/s) desde OutSim; rpm × 2π /"
-        " 60. La misma información que rpm, a la cadencia completa de"
-        " OutSim y sin el suavizado de la aguja del cuadro."
+        "Velocidad angular del motor en rad/s según OutSim. Se obtiene a partir de las "
+        "rpm con rpm × 2π / 60. Compara ambas señales en el mismo instante, ya que "
+        "OutGauge y OutSim pueden actualizarse a ritmos distintos."
     ),
     "max_torque_at_vel_nm": (
-        "Par (N·m) que entregaría el motor a fondo a su régimen"
-        " actual, desde OutSim. Trazado durante una aceleración por"
-        " todas las marchas dibuja la curva de par del motor;"
-        " multiplícalo por engine_ang_vel_rads para obtener la"
-        " potencia disponible."
+        "Par disponible a pleno gas al régimen actual en N·m según OutSim. Multiplícalo "
+        "por engine_ang_vel_rads para obtener la potencia disponible en vatios. A medio "
+        "gas, el par solicitado puede ser menor."
     ),
     "turbo_bar": (
-        "Presión de soplado del turbo (bar) sobre la atmosférica."
-        " Traza plana en pico = wastegate regulando bien. Subidas"
-        " lentas a bajo régimen son retraso del turbo (lag); caídas"
-        " bruscas con medio gas son la válvula de descarga o una"
-        " wastegate que oscila."
+        "Presión de sobrealimentación en bares por encima de la atmosférica. Compara su "
+        "subida a igual régimen, marcha y acelerador. Una caída puede coincidir con una "
+        "suelta de gas o un cambio de marcha. La curva por sí sola no identifica la "
+        "causa."
     ),
     # -------- Entradas del piloto (OutGauge) --------
     "throttle": (
-        "Posición del pedal de gas (0..1) desde OutGauge. La forma"
-        " ideal a la salida es una rampa monótona suave de 0 a 1;"
-        " entradas a escalones que rebotan contra 1.0 indican gas"
-        " agresivo que el eje trasero puede no aceptar. Mesetas"
-        " largas en 1.0 marcan tramos a fondo; puedes medir 'tiempo"
-        " a fondo' por vuelta para comparar estilos."
+        "Acelerador de OutGauge, de 0 a 1. Compara el momento en que vuelves a dar gas "
+        "a la salida con el punto en que ya puedes mantenerlo a fondo. Si levantas "
+        "varias veces entre ambos, revisa si patinan las ruedas motrices."
     ),
     "brake": (
-        "Posición del pedal de freno (0..1) desde OutGauge. Una"
-        " buena traza sube rápido a un pico alto (justo por debajo"
-        " del bloqueo) y luego baja suave al girar (trail-braking)."
-        " Liberaciones a escalones revelan modulación del pedal o"
-        " ciclos de ABS; mesetas muy planas cerca de 1.0 significan"
-        " que estás metiendo el freno en ABS o bloqueo."
+        "Pedal de freno de OutGauge, de 0 a 1. Compara cómo empiezas a frenar y cómo "
+        "sueltas el pedal al girar. Llegar a fondo no confirma un bloqueo ni una "
+        "intervención del ABS. Comprueba el deslizamiento de cada rueda y el testigo "
+        "del ABS."
     ),
     "clutch": (
-        "Embrague (0..1). Solo relevante en salidas paradas y"
-        " cambios. Una traza larga en parcial al lanzar es"
-        " patinamiento de embrague (usado a propósito para gestionar"
-        " el patinaje)."
+        "Posición del pedal de embrague de OutGauge, de 0 a 1. Compara la suelta con "
+        "las rpm y la velocidad de las ruedas motrices en la salida y los cambios de "
+        "marcha. La posición del pedal no mide cuánto patina el embrague."
     ),
     "input_steer": (
-        "Mando de dirección (rad), positivo = izquierda, expresado"
-        " como ángulo de giro de las ruedas: sigue a la media de los"
-        " dos canales wheel_steer delanteros y su máximo es el tope de"
-        " dirección del coche (20° en el FBM, 30° en el XFG), no el"
-        " ángulo del volante que tienes en las manos. Trazas suaves y"
-        " en un solo arco indican entrada bien juzgada; un patrón en"
-        " 'sierra' de pequeñas inversiones muestra corrección excesiva"
-        " o un chasis nervioso. La amplitud pico ligada al radio de"
-        " curva apunta al balance de subviraje/sobreviraje."
+        "Ángulo de giro pedido a las ruedas en radianes, positivo hacia la izquierda. "
+        "El volante puede girar un ángulo mayor. Compara input_steer con el ángulo de "
+        "cada rueda delantera y con la velocidad de guiñada a velocidades similares."
     ),
     "steer_torque_nm": (
-        "Par de dirección que actúa sobre las ruedas delanteras (N·m),"
-        " tal como lo da OutSim. El force feedback de LFS es"
-        " proporcional a él, pero no es el par en la columna ni en tu"
-        " volante: un coche de calle llega aquí a 100–300 N·m. Cambios"
-        " bruscos de signo delatan un latigazo del tren trasero; un par que deja de"
-        " crecer, o cae, mientras añades giro en mitad de curva indica"
-        " que las gomas delanteras están saturadas (subviraje)."
+        "Par alrededor de los ejes de dirección de las ruedas delanteras en N·m. LFS lo "
+        "usa para la respuesta de fuerza. El par que recibes en el volante depende del "
+        "equipo y de su configuración. Si cae al girar más, compara la carga, la deriva "
+        "y la fuerza lateral delanteras."
     ),
     "input_handbrake": (
-        "Freno de mano (0..1). Solo se usa para giros de freno de"
-        " mano, drift o rallycross. Un pico en carrera normal es"
-        " casi siempre un error."
+        "Accionamiento del freno de mano, de 0 a 1. Compáralo con la velocidad de las "
+        "ruedas traseras y la velocidad de guiñada, sobre todo en giros cerrados."
     ),
     # -------- Chasis (OutSim — vectores en ejes del mundo + rotación a ejes del coche) --------
     "accel_x": (
@@ -623,53 +600,36 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " accel_lat_mps2 y accel_long_mps2."
     ),
     "accel_long_mps2": (
-        "Aceleración longitudinal en ejes del coche (m/s²): la"
-        " aceleración de OutSim (ejes del mundo) proyectada sobre el"
-        " morro. Positiva = acelerando, negativa = frenando. Una buena"
-        " traza de frenada muestra un escalón negativo nítido hasta"
-        " el límite de fricción y se mantiene plana (deceleración"
-        " constante) antes de bajar a 0 en el punto de giro."
-        " Referencias: ~1 g de frenada = 9,81 m/s²; los slicks de"
-        " carrera tiran de 1,5–2 g."
+        "Aceleración horizontal en la dirección del coche en m/s². El signo positivo "
+        "apunta hacia delante. Un valor negativo puede deberse al freno, a levantar el "
+        "pie, a la resistencia al avance o a una subida. Contrasta los pedales, la "
+        "velocidad y la pendiente."
     ),
     "accel_lat_mps2": (
-        "Aceleración lateral en ejes del coche (m/s²): la aceleración"
-        " de OutSim (ejes del mundo) proyectada a lo ancho del coche."
-        " Positiva = hacia la derecha del coche (curva a derechas),"
-        " negativa = curva a izquierdas. Su pico absoluto en una curva"
-        " equivale al agarre lateral realmente usado. Cruzada con"
-        " accel_long_mps2 (diagrama g–g) revela cómo llenas la elipse"
-        " de fricción — cuadrantes vacíos delatan zonas donde dejas"
-        " agarre sin usar."
+        "Aceleración horizontal transversal en m/s², positiva a la derecha y negativa a "
+        "la izquierda. Crúzala con accel_long_mps2 para ver cómo se combinan frenada y "
+        "giro. Los picos dependen de la velocidad, la trazada y el peralte. Por sí "
+        "solos no miden el agarre disponible."
     ),
     "vel_long_mps": (
-        "Componente hacia delante de la velocidad del coche (m/s), a"
-        " partir de la velocidad de OutSim (ejes del mundo) y el rumbo."
-        " Coincide con la velocidad sobre el suelo mientras el coche"
-        " avanza hacia donde apunta; baja cuando desliza de lado y es"
-        " negativa marcha atrás."
+        "Componente horizontal de la velocidad en la dirección del coche en m/s, "
+        "negativa marcha atrás. Si hay movimiento lateral o vertical, su magnitud puede "
+        "ser menor que la velocidad sobre el suelo."
     ),
     "vel_lat_mps": (
-        "Componente lateral de la velocidad del coche (m/s), positiva"
-        " hacia la derecha. Casi cero en recta; unos pocos m/s en"
-        " curva son deriva normal de la carrocería, valores grandes"
-        " indican un derrape o un trompo."
+        "Componente horizontal de la velocidad transversal en m/s, positiva hacia la "
+        "derecha. Comprueba beta_deg y la velocidad de avance para distinguir una "
+        "variación de la deriva de un cambio de velocidad."
     ),
     "accel_z": (
-        "Aceleración vertical (m/s², + arriba) en ejes del mundo. Es"
-        " la aceleración del movimiento del coche: no incluye la"
-        " gravedad, así que ronda 0 en una pista lisa y llana. Los"
-        " picos son baches, golpes de piano o aterrizajes tras una"
-        " cresta; valores positivos sostenidos marcan una compresión"
-        " (vaguada) y los negativos una cresta."
+        "Aceleración vertical en m/s², positiva hacia arriba. En una superficie lisa y "
+        "llana se mantiene cerca de cero. Compara los picos en baches, pianos y "
+        "rasantes con el recorrido de la suspensión y la carga por rueda."
     ),
     "ang_vel_z": (
-        "Velocidad de guiñada (rad/s) en torno al eje vertical: con qué"
-        " rapidez gira el coche visto en planta; positiva = sentido"
-        " antihorario visto desde arriba, es decir, girando a la"
-        " izquierda. La expectativa pura de geometría es v / R"
-        " (velocidad ÷ radio de curva); ver understeer_index para la"
-        " desviación."
+        "Velocidad angular de OutSim alrededor del eje vertical en rad/s. Es positiva "
+        "al girar en sentido antihorario visto desde arriba, hacia la izquierda. Usa "
+        "understeer_index para compararla con la referencia geométrica."
     ),
     "ang_vel_x": (
         "Componente X, en ejes del mundo, del vector velocidad angular"
@@ -702,23 +662,15 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " suspensión de cada eje."
     ),
     "pitch": (
-        "Ángulo de cabeceo del chasis (rad) en ejes del mundo, positivo"
-        " = morro arriba. Es una actitud absoluta: contiene la"
-        " pendiente de la pista (cuesta arriba lee positivo) además del"
-        " hundimiento del morro en frenada (negativo) y el de la zaga al acelerar"
-        " (positivo), así que en un circuito con desnivel la mayor"
-        " parte de la traza es la pista. Para el movimiento propio de"
-        " la carrocería usa rake_compression_m o"
-        " chassis_pitch_per_long_g_rad_per_g."
+        "Cabeceo del chasis en radianes, positivo cuando sube el morro. La lectura "
+        "incluye la pendiente de la pista. Usa chassis_pitch_per_long_g_rad_per_g para "
+        "estudiar el cabeceo a partir del recorrido de la suspensión."
     ),
     "roll": (
-        "Ángulo de balanceo del chasis (rad) en ejes del mundo,"
-        " positivo = lado derecho abajo. Es una actitud absoluta:"
-        " contiene el peralte de la pista además del balanceo de la"
-        " carrocería (una curva a izquierdas la balancea a la derecha:"
-        " positivo). Para el balanceo propio de la carrocería sobre su"
-        " suspensión usa chassis_roll_per_lat_g_rad_per_g o los cuatro"
-        " canales susp_deflect."
+        "Balanceo del chasis en radianes, positivo cuando baja el lado derecho. La "
+        "lectura incluye el peralte de la pista. Para estudiar el balanceo de la "
+        "carrocería, compara los recorridos de suspensión de ambos lados o usa "
+        "chassis_roll_per_lat_g_rad_per_g."
     ),
     "heading": (
         "Dirección hacia la que apunta el morro en el marco del mundo"
@@ -745,27 +697,22 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
     ),
     # -------- Dinámica de chasis derivada --------
     "yaw_rate_rads": (
-        "Velocidad de guiñada medida (rad/s). Comparada con la teórica"
-        " de coche neutro indica el balance: ver understeer_index."
+        "Velocidad de guiñada alrededor del eje vertical en rad/s, positiva al girar a "
+        "la izquierda. Compárala con yaw_rate_theoretical_rads y understeer_index a "
+        "velocidades y ángulos de giro similares."
     ),
     "yaw_rate_theoretical_rads": (
-        "Velocidad de guiñada que tendría un coche perfectamente neutro"
-        " a esta velocidad y ángulo de dirección (v · tan(δ) /"
-        " batalla). La diferencia con la medida es lo que están"
-        " entregando realmente los ejes delantero/trasero."
+        "Referencia geométrica en rad/s, v × tan(δ) / batalla. δ es el ángulo pedido a "
+        "las ruedas. Studio usa la velocidad sobre el suelo o, si falta, el "
+        "velocímetro. Una batalla incorrecta o el deslizamiento de las ruedas al usar "
+        "el velocímetro pueden sesgar la estimación."
     ),
     "beta_deg": (
-        "Ángulo de deriva de la carrocería (°): el ángulo entre hacia"
-        " dónde apunta el coche y hacia dónde va realmente,"
-        " atan2(v_lat, v_long) con la velocidad en ejes del coche."
-        " Positivo = el coche se desplaza hacia su derecha, es decir,"
-        " el morro apunta a la izquierda de la trayectoria (la actitud"
-        " habitual en una curva rápida a izquierdas); negativo = lo"
-        " simétrico (curva a derechas). Un par de grados es normal y"
-        " en el límite aparecen hasta ~6°; un valor sostenido por"
-        " encima de ~8° significa que el coche está derrapando y"
-        " probablemente perdiendo tiempo, y un trompo recorre hasta"
-        " ±180°. Sin definir (en blanco) por debajo de 2 m/s."
+        "Deriva de la carrocería en grados, atan2(v_lat, v_long). Es positiva si el "
+        "coche se desplaza a la derecha respecto al morro y negativa hacia la "
+        "izquierda. Compara la misma curva a igual velocidad. Un cambio brusco puede "
+        "indicar un deslizamiento. Sin valor por debajo de 2 m/s de velocidad "
+        "horizontal."
     ),
     "beta_rad": (
         "Ángulo de deriva de la carrocería en radianes:"
@@ -774,27 +721,20 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " el mismo canal que beta_deg; allí se explica cómo leerlo."
     ),
     "understeer_index": (
-        "Diferencia relativa entre la velocidad de guiñada teórica y la"
-        " medida, (yaw_teórica − yaw_medida) / |yaw_teórica|, en el sentido"
-        " de giro del coche. El signo se interpreta igual a izquierdas y a"
-        " derechas. 0 = neutro. Los valores positivos indican subviraje"
-        " (+1 = el coche no gira). Los negativos indican sobreviraje. Por debajo de −1"
-        " el coche gira en sentido opuesto al volante (contravolante). En blanco"
-        " por debajo de 5 m/s y con menos de ~1° de dirección. Compara entrada,"
-        " ápice y salida a velocidades similares. Observa si los picos que se"
-        " repiten coinciden con cambios en el volante, el freno o el acelerador."
+        "d × (yaw_theoretical − yaw_measured) / |yaw_theoretical|. d es el signo de la "
+        "velocidad de guiñada medida o, si su magnitud es inferior a 0,02 rad/s, el de "
+        "la teórica. En ambos sentidos, 0 indica que el coche sigue la referencia. Un "
+        "valor positivo sugiere subviraje y uno negativo, sobreviraje. +1 indica que el "
+        "coche no rota. Por debajo de −1 gira en sentido opuesto a la dirección. Sin "
+        "valor por debajo de 5 m/s o con menos de 0,02 rad de giro."
     ),
     "transfer_long_n_real": (
-        "Transferencia longitudinal de carga medida (N): la carga que"
-        " pasa del eje delantero al trasero, a partir de las cuatro"
-        " cargas por rueda (parte estática delantera × total −"
-        " delantera). Positiva en aceleración (la carga va atrás),"
-        " negativa en frenada (la carga va adelante). Superponla con"
-        " transfer_long_n_theoretical, que es la misma magnitud"
-        " calculada como m · a_long · h_cg / batalla: una diferencia"
-        " sostenida indica que la ficha del coche (masa, altura del"
-        " CG, reparto de pesos) o el balance aerodinámico no son los"
-        " que supone la fórmula."
+        "Transferencia longitudinal de carga en N. Studio multiplica la carga total de las "
+        "cuatro ruedas por la fracción de peso estático delantero y resta la carga actual "
+        "del eje delantero. Un valor positivo indica transferencia hacia atrás y uno "
+        "negativo, hacia delante. Compara los mismos tramos de varias vueltas con "
+        "transfer_long_n_theoretical, que usa la aceleración y los datos del coche. Una "
+        "diferencia por sí sola no identifica la causa."
     ),
     "transfer_long_n_theoretical": (
         "Transferencia longitudinal de carga que tendría un coche"
@@ -818,17 +758,15 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " cuánto aporta cada eje al total."
     ),
     "load_total_n": (
-        "Suma de las cuatro cargas verticales (N). Debe rondar el"
-        " peso del coche (m · g) más la carga aerodinámica. Bajadas"
-        " breves por debajo del peso estático indican una rueda en"
-        " el aire o descarga general al pasar una cresta."
+        "Suma de las cargas verticales de las cuatro ruedas en N. Observa los cambios "
+        "en rasantes y compresiones. Comprueba la carga y el indicador de contacto de "
+        "cada rueda para saber si se despega del suelo."
     ),
     "load_front_frac": (
-        "Fracción de la carga vertical total que soporta el eje"
-        " delantero (0..1). Los valores estáticos en coches de calle"
-        " rondan 0,55–0,60 (motor delantero) o 0,40–0,45 (motor"
-        " trasero); los transitorios de frenada pueden empujarla"
-        " por encima de 0,75."
+        "Carga del eje delantero dividida por la carga vertical total. Compara el valor "
+        "en recta a velocidad constante con el máximo al frenar a una velocidad "
+        "similar. El apoyo aerodinámico y el reparto de pesos influyen en la "
+        "referencia."
     ),
     "load_left_frac": (
         "Fracción de la carga total en el lado izquierdo (0..1)."
@@ -836,179 +774,135 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " magnitud depende del g lateral y de la altura del CG."
     ),
     "load_diag_fl_rr_frac": (
-        "Carga diagonal: (FL + RR) / total. Diferencias respecto a"
-        " 0,5 en curva estable indican peso cruzado en el chasis; en"
-        " transitorio revela torsión del chasis (especialmente en"
-        " pianos y crestas)."
+        "(FL + RR) / carga vertical total. Compara esta diagonal con su valor en una "
+        "recta lisa. El giro, los pianos y los baches pueden cambiar la proporción. "
+        "Apartarse de 0,5 no demuestra por sí solo que el chasis se retuerza."
     ),
     "brake_bias_front_real": (
-        "Fracción de la fuerza de frenado medida que corresponde al eje"
-        " delantero (fuerza_freno_delantera / fuerza_freno_total). Compara la"
-        " frenada en recta con el inicio del giro. Para investigar un posible"
-        " bloqueo, revisa el deslizamiento longitudinal de cada rueda y los"
-        " destellos del testigo del ABS."
+        "Suma de las fuerzas longitudinales delanteras dividida por la suma de las "
+        "cuatro ruedas. Se muestra con más de un 5 % de freno y una fuerza total "
+        "distinta de cero. Si los ejes ejercen fuerzas opuestas, el valor puede salir "
+        "del intervalo 0–1. El reparto medido en los neumáticos puede diferir del "
+        "configurado en los frenos."
     ),
     "ffb_load_ratio": (
-        "Par de dirección dividido por un par de referencia (de 0 a 1"
-        " aproximadamente, más al pisar pianos). Si el coche tiene una referencia"
-        " (steer_torque_ref_nm en cars.json), 1,0 equivale a ese par. Si coincide"
-        " con el límite de tu volante, busca valores sostenidos por encima de 1,0"
-        " donde la saturación del force feedback (clipping) pueda ocultar cambios"
-        " en el par de dirección. Sin referencia se usa el percentil 99,5 de"
-        " |par| de esta vuelta, así que 1,0 significa «cerca del par máximo de"
-        " esta vuelta». En ese caso compara la forma de la traza solo dentro de"
-        " la misma vuelta."
+        "El valor absoluto del par de dirección se divide por una referencia. Se usa "
+        "primero la indicada para el cálculo, luego steer_torque_ref_nm del coche y, si "
+        "falta, el percentil 99,5 de las magnitudes medidas, normalmente de una vuelta. "
+        "Compara niveles entre vueltas solo con una referencia común. Superar 1 no "
+        "demuestra por sí solo que el FFB se sature."
     ),
     "steer_rate_rads": (
-        "Velocidad de cambio del mando de dirección (rad/s en las"
-        " ruedas, es decir, la velocidad del volante dividida por la"
-        " relación de dirección). Picos altos son correcciones"
-        " bruscas; un piloto fino muestra picos bajos y redondeados"
-        " al girar."
+        "Variación del ángulo pedido a las ruedas en rad/s. Positiva al girar hacia la "
+        "izquierda y negativa hacia la derecha. Contrasta los cambios bruscos con la "
+        "velocidad de guiñada y la trazada."
     ),
     "throttle_rate_per_s": (
-        "Rapidez con que se mueve el pedal del acelerador (recorrido"
-        " de pedal por segundo): positiva mientras se pisa, negativa"
-        " al levantar. 1/s equivale a todo el recorrido en un segundo;"
-        " los picos positivos bruscos a la salida de curva son los"
-        " golpes de gas que rompen la tracción."
+        "Variación del acelerador por segundo. Es positiva al pisar y negativa al "
+        "levantar. Un valor de 1/s mantenido un segundo equivale al recorrido completo "
+        "del pedal. Compara los picos con el deslizamiento de las ruedas motrices."
     ),
     "brake_rate_per_s": (
-        "Rapidez con que se mueve el pedal de freno (recorrido de"
-        " pedal por segundo): positiva mientras sube la presión,"
-        " negativa al soltar. La velocidad de suelta hacia la curva es"
-        " la firma del trail-braking: lenta y constante es lo que"
-        " mantiene cargado el tren delantero."
+        "Variación del pedal de freno por segundo. Es positiva al pisar y negativa al "
+        "soltar. Compara la suelta con el giro de las ruedas y las cargas delanteras "
+        "para ver cuánto se solapan la frenada y la entrada en curva."
     ),
     "overlap_brake_throttle": (
-        "1 mientras ambos pedales están pisados más de un 5 % a la"
-        " vez: frenada con el pie izquierdo, o un pie perezoso."
-        " Deliberado en algunos coches para asentar el tren trasero;"
-        " si no, malgasta combustible y frenos."
+        "Se activa cuando el acelerador y el freno superan simultáneamente el 5 %. "
+        "Revisa dónde ocurre y cuánto dura. Un golpe de gas al reducir es distinto de "
+        "mantener los dos pedales pisados en curva."
     ),
     "steer_reversal_rate_hz": (
-        "Inversiones de dirección por segundo, contadas en el último"
-        " segundo. Una inversión es un cambio de sentido del volante"
-        " seguido de al menos 0,5° de ángulo de rueda en el otro"
-        " sentido, esté donde esté el volante: serrar en mitad de una"
-        " curva cuenta, un giro de entrada limpio no. Valores altos"
-        " sostenidos (>2 Hz) revelan 'pelearse' con el volante e"
-        " inestabilidad a la salida; valores bajos y estables"
-        " caracterizan una vuelta limpia y 'plantada'."
+        "Cambios de sentido de la dirección por segundo, medidos por defecto durante "
+        "un segundo. El ángulo solicitado a las ruedas debe variar al menos 0,5° en un "
+        "sentido y después al menos 0,5° en el contrario. El volante puede seguir "
+        "girado hacia el mismo lado. Compara las correcciones en la misma curva de "
+        "distintas vueltas."
     ),
     "g_total_g": (
-        "Magnitud total de la aceleración horizontal en g,"
-        " sqrt(a_long²+a_lat²)/g. Es el"
-        " número titular del diagrama g–g: cuánto se acerca el coche"
-        " a la envolvente de agarre combinado en cada instante."
-        " Valores sostenidos cerca del límite del neumático/aero"
-        " indican que queda poco margen para dirección o gas."
+        "Aceleración horizontal combinada en g, √(a_long² + a_lat²) / g. Resume la "
+        "magnitud conjunta de la frenada, la aceleración y el giro. Compara velocidades "
+        "y trazadas similares. Para estimar el agarre utilizado en cada neumático, "
+        "revisa sus fuerzas y su carga."
     ),
     "susp_compression_front_avg_m": (
-        "Compresión media de la suspensión delantera (m). Aproximación"
-        " directa a la altura libre delantera; sube al frenar y con"
-        " carga aerodinámica, baja en las crestas. La tendencia a lo"
-        " largo de la vuelta delata riesgo de tocar fondo y la"
-        " estabilidad de la plataforma aerodinámica."
+        "Compresión media de las dos suspensiones delanteras en metros. Compara el "
+        "valor antes de frenar y durante la frenada. Al comprimirse puede disminuir la "
+        "altura libre, pero este dato por sí solo no confirma que los bajos toquen el "
+        "suelo."
     ),
     "susp_compression_rear_avg_m": (
-        "Compresión media de la suspensión trasera (m). Misma idea"
-        " que el canal delantero pero para la altura trasera; sube"
-        " cuando la zaga se hunde al acelerar y con la carga"
-        " aerodinámica, baja en crestas y al levantar el pie."
+        "Compresión media de las dos suspensiones traseras en metros. Al acelerar a la "
+        "salida, compara su variación con la del eje delantero y las cargas traseras. "
+        "La altura libre también depende de la geometría del coche."
     ),
     "rake_compression_m": (
-        "Compresión delantera menos trasera (m). Positivo ⇒ actitud"
-        " 'morro abajo' (típica en entrada / frenada fuerte);"
-        " negativo ⇒ 'cola abajo' (a tope de gas, mucha carga atrás)."
-        " Los coches sensibles a la aero son muy exigentes en"
-        " mantener esta traza dentro de un margen estrecho durante"
-        " la curva."
+        "Compresión media delantera menos trasera en metros. Un valor positivo indica "
+        "que la suspensión delantera está más comprimida. Para estudiar el cabeceo, "
+        "compara los cambios respecto a una referencia estable. La compresión en reposo "
+        "puede diferir entre ejes."
     ),
     "slip_angle_balance_rad": (
-        "Balance cinemático: media(|α_delantero|) −"
-        " media(|α_trasero|) en rad. Positivo ⇒ los delanteros"
-        " deslizan más (subviraje); negativo ⇒ el tren trasero"
-        " desliza más (sobreviraje). Complementa understeer_index —"
-        " éste es una lectura directa del ángulo de deriva, el otro"
-        " se basa en la velocidad de guiñada."
+        "Media de |tan(α)| delante menos la misma media detrás. Para ángulos de deriva "
+        "pequeños, tan(α) ≈ α en radianes. Un valor positivo indica más deriva delante "
+        "y uno negativo, detrás. Comprueba las cargas y la guiñada antes de valorar el "
+        "equilibrio."
     ),
     "brake_power_w": (
-        "Potencia de frenado estimada (W) mientras se pisa el pedal, calculada"
-        " como |suma de las fuerzas longitudinales de los neumáticos| × velocidad"
-        " sobre el suelo. Integra la potencia en el tiempo para comparar la"
-        " energía disipada en cada zona de frenada entre vueltas."
+        "Con más de un 5 % de freno, la potencia en vatios es max(0, −ΣF_long) × v. "
+        "F_long es la fuerza longitudinal de cada neumático. Studio usa la velocidad "
+        "sobre el suelo o, si falta, el velocímetro. Con un 5 % de freno o menos, la "
+        "potencia es cero. Integra en el tiempo para comparar energía de frenado en "
+        "julios. Este dato no mide la temperatura de los discos."
     ),
     "throttle_reversal_rate_hz": (
-        "Inversiones del acelerador por segundo, contadas en el último"
-        " segundo con la misma definición que steer_reversal_rate_hz:"
-        " un cambio de sentido del pedal seguido de al menos un 2 % de"
-        " recorrido en el otro sentido. Una rampa aplicada a escalones"
-        " no es una inversión. Valores altos sostenidos indican"
-        " conducir a golpecitos de gas, lo que descompensa el"
-        " balance longitudinal y castiga los neumáticos motrices. Los"
-        " pilotos limpios la mantienen baja salvo en gestiones"
-        " puntuales de tracción."
+        "Cambios de sentido del acelerador por segundo, medidos por defecto durante un "
+        "segundo. El pedal debe moverse al menos un 2 % de su recorrido en un sentido "
+        "y después un 2 % o más en el contrario. Una pausa no cuenta. Compara las "
+        "correcciones con el patinaje de las ruedas motrices."
     ),
     "coasting": (
-        "Indicador booleano: throttle < 0,05 ∧ brake < 0,05 ∧"
-        " velocidad sobre el suelo > 3 m/s. Marca las fases en que el"
-        " coche rueda por inercia, sin gas ni freno, como al levantar"
-        " el pie en mitad de curva — útil para estudiar el sobreviraje"
-        " al levantar el pie y para cuantificar cuánta vuelta se pasa"
-        " sin frenar ni acelerar."
+        "Ambos pedales están por debajo del 5 % y la velocidad supera 3 m/s. Studio usa "
+        "la velocidad sobre el suelo o, si falta, el velocímetro. Compara cuánto tardas "
+        "en dar gas tras soltar el freno. El coche aún puede perder velocidad por el "
+        "freno motor y la resistencia al avance."
     ),
     "trail_brake_intensity": (
-        "brake × |input_steer|. Solo es distinto de cero cuando"
-        " coinciden pedal y volante, es decir, en la entrada a"
-        " curva con trail-braking. Picos más altos ⇒ más carga"
-        " combinada en el tren delantero; compara por curva para"
-        " equilibrar rotación de entrada y sobrecarga del eje"
-        " delantero."
+        "Pedal de freno multiplicado por el valor absoluto del ángulo de giro pedido a "
+        "las ruedas. Un valor distinto de cero indica frenada y giro simultáneos en "
+        "cualquier sentido. Compara esos instantes con la carga y la deriva delanteras "
+        "para ver cómo responde el coche."
     ),
     "chassis_roll_per_lat_g_rad_per_g": (
-        "Gradiente de balanceo en rad/g, lo que se inclina la carrocería sobre"
-        " la suspensión por cada g de aceleración lateral. Se obtiene del"
-        " recorrido de suspensión izquierdo y derecho respecto al coche en"
-        " reposo, por lo que se excluye el peralte de la pista. Positivo = la"
-        " carrocería se inclina hacia el exterior de la curva, tanto a izquierdas"
-        " como a derechas. Un coche de calle da aproximadamente 0,03–0,10 rad/g"
-        " (2–6°/g) y un monoplaza rígido mucho menos. En blanco por debajo de"
-        " ~0,2 g lateral. Si la traza da un salto, revisa el recorrido de"
-        " suspensión y la carga de las ruedas interiores en ese punto."
+        "Balanceo estimado a partir del recorrido de la suspensión a ambos lados "
+        "respecto a una referencia de baja aceleración, en rad/g. Es positivo cuando la "
+        "carrocería se inclina hacia el exterior de la curva. Solo se muestra si la "
+        "aceleración lateral supera 2 m/s² en valor absoluto. Compara tramos estables "
+        "sin pisar pianos."
     ),
     "chassis_pitch_per_long_g_rad_per_g": (
-        "Gradiente de cabeceo en rad/g, lo que cabecea la carrocería sobre la"
-        " suspensión por cada g de aceleración longitudinal. Se obtiene del"
-        " recorrido de suspensión delantero y trasero respecto al coche en"
-        " reposo, por lo que se excluye la pendiente de la pista. Positivo ="
-        " hundimiento del morro al frenar o de la zaga al acelerar. Compara la"
-        " compresión de cada eje en estas dos fases. En blanco por debajo de ~0,2"
-        " g longitudinal."
+        "Cabeceo estimado a partir del recorrido de la suspensión delantera y trasera "
+        "respecto a una referencia de baja aceleración, en rad/g. Es positivo cuando "
+        "baja el morro al frenar o la parte trasera al acelerar. Solo se muestra si la "
+        "aceleración longitudinal supera 2 m/s² en valor absoluto."
     ),
     "accel_x_road_mps2": (
-        "Aceleración longitudinal (ejes del coche) corregida por la"
-        " pendiente. Aísla lo que hacen realmente frenos y motor de la"
-        " ayuda o penalización de la pendiente. Úsala en lugar de"
-        " accel_long_mps2 para análisis de freno y motor en circuitos"
-        " ondulados."
+        "Studio suma g × sen(ángulo de la pendiente) a accel_long_mps2 para compensar "
+        "el desnivel. Úsalo para comparar la aceleración en subida y bajada. La "
+        "resistencia del aire y la de rodadura siguen influyendo."
     ),
     "velocity_heading_rad": (
-        "Rumbo de marcha del coche (rad): la dirección de su vector"
-        " velocidad en el marco del mundo, atan2(vel_y, vel_x), es"
-        " decir, antihorario desde +X del mundo (ojo: heading se mide"
-        " desde +Y). En blanco por debajo de 1 m/s. Comparado con la"
-        " dirección de la pista da yaw_misalign_rad; para el ángulo de"
-        " deriva del propio coche mira beta_deg."
+        "Dirección de avance en radianes, atan2(vel_y, vel_x), medida en sentido "
+        "antihorario desde +X del mapa. El rumbo del coche usa +Y. Solo se muestra por "
+        "encima de 1 m/s de velocidad horizontal. Usa yaw_misalign_rad para compararla "
+        "con track_heading_rad."
     ),
     "yaw_misalign_rad": (
-        "Dirección de marcha menos la dirección de la línea de pista en"
-        " la posición del coche (rad), acotada a ±π. Positivo = el coche"
-        " se mueve hacia la izquierda de la dirección de la pista,"
-        " negativo = hacia la derecha; pasa por cero al cruzar de un"
-        " lado a otro de la calzada entre entrada, ápice y salida."
-        " Describe la trazada, no la actitud del coche: el ángulo de"
-        " deriva de la carrocería es beta_deg."
+        "Dirección de avance menos dirección de la pista en radianes, entre −π y +π. El "
+        "signo positivo indica movimiento hacia la izquierda respecto a la línea de "
+        "referencia y el negativo, hacia la derecha. Cero indica avance paralelo en el "
+        "mismo sentido, con independencia de la distancia lateral. Consulta beta_deg "
+        "para la deriva del coche."
     ),
     # -------- Geometría de pista (racing_lines/<TRACK>_racing.csv) --------
     "track_node": (
@@ -1018,11 +912,10 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " pero no como eje Y."
     ),
     "track_s_m": (
-        "Distancia a lo largo de la línea de pista desde el nodo de"
-        " meta (m), obtenida proyectando el coche sobre la línea:"
-        " continua, 0 en el nodo de meta y la longitud de la vuelta"
-        " justo antes de él. Ideal como eje X al comparar vueltas;"
-        " coincide con indexed_distance_m con un margen de centímetros."
+        "Distancia en metros por la línea de referencia del circuito desde el nodo de "
+        "meta. Studio proyecta la posición del coche sobre esa línea. Al pasar por el "
+        "nodo vuelve a cero. Usa la misma referencia en ambas vueltas porque la "
+        "proyección puede diferir de indexed_distance_m."
     ),
     "track_z_m": (
         "Altura de la línea de pista en la posición del coche (m),"
@@ -1036,16 +929,14 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " de marcha respecto a ella."
     ),
     "track_curvature_1_per_m": (
-        "Curvatura con signo κ de la línea de pista en la posición del"
-        " coche (1/m), interpolada entre nodos; + = curva a izquierdas,"
-        " − = a derechas, ~0 = recta. Su recíproco da el radio local de"
-        " la curva."
+        "Curvatura con signo κ de la línea de referencia en 1/m. Es positiva en curvas "
+        "a izquierdas, negativa a derechas y cercana a cero en recta. El radio es "
+        "1/|κ|."
     ),
     "track_radius_m": (
-        "Radio local de curva R = 1/|κ| (m), limitado a 1 000 km en"
-        " recta. Menor radio = curva más cerrada. Acota la velocidad"
-        " máxima de paso por curva vía v = sqrt(μ · g · R) para un"
-        " agarre dado."
+        "Radio de la línea de referencia en metros, 1/|κ|, limitado a 1000 km. Cuanto "
+        "menor es, más cerrada es la curva. El radio de tu trazada puede ser distinto, "
+        "así que este canal por sí solo no predice la velocidad de paso."
     ),
     "track_slope_pct": (
         "Pendiente de la pista (%) en la posición del coche: desnivel"
@@ -1054,8 +945,8 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " para eliminar el efecto de la pendiente."
     ),
     "track_width_m": (
-        "Ancho del corredor de conducción de la IA (m) en la posición"
-        " del coche — el asfalto utilizable, interpolado entre nodos."
+        "Anchura en metros del corredor de conducción interpolada entre nodos. Puede "
+        "diferir de los bordes del asfalto y de los límites de pista que aplica LFS."
     ),
     "track_offset_m": (
         "Posición lateral del coche (m): distancia perpendicular a la"
@@ -1097,9 +988,9 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
     "dl_pit_limiter": "Limitador de la calle de boxes activado.",
     "dl_handbrake": "Aviso de freno de mano accionado.",
     "dl_shift_light": (
-        "Luz de cambio encendida (motor cerca de su régimen óptimo de"
-        " cambio). Compárala con la traza de rpm para revisar los"
-        " puntos de cambio."
+        "Testigo de cambio de marcha de LFS. Compara cuándo se enciende con las rpm, el "
+        "cambio de marcha y la aceleración posterior. El testigo por sí solo no indica "
+        "el momento de cambio más rápido."
     ),
     "dash_lights": (
         "Máscara de bits DashLights de OutGauge: los testigos que"
@@ -1119,7 +1010,11 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
         " viento medida; LFS no informa de la velocidad ni de la"
         " dirección del viento."
     ),
-    "dl_oil_warn": "Aviso de aceite (presión baja o temperatura alta).",
+    "dl_oil_warn": (
+        "Testigo de presión de aceite de ShowLights en OutGauge. Este bit indica si se "
+        "enciende el testigo. Los canales de presión y temperatura de aceite de LFS no "
+        "ofrecen una medición útil."
+    ),
     "dl_battery_warn": "Aviso de batería / alternador.",
     "dl_fullbeam": "Luces largas encendidas.",
     "dl_signal_l": "Intermitente izquierdo.",
@@ -1129,52 +1024,45 @@ _INTERP_BY_SUFFIX_ES: tuple[tuple[str, str], ...] = (
     (
         "_susp_deflect_m",
         (
-            "Recorrido de suspensión en esta esquina (m). Positivo ="
-            " comprimida respecto a la altura de reposo. Picos cortos"
-            " son baches; compresiones sostenidas reflejan transferencia"
-            " de carga estable. Mirar las cuatro esquinas a la vez revela"
-            " balanceo, cabeceo y carga diagonal."
+            "Compresión de la suspensión de esta rueda en metros respecto a su posición sin "
+            "carga. Compara las cuatro curvas para ver el efecto de las frenadas, los giros "
+            "y los pianos. Un pico en un solo lado puede indicar un bache o un piano."
         ),
     ),
     (
         "_vertical_load_n",
         (
-            "Carga vertical (N) sobre esta goma. Si toca 0, la rueda"
-            " está en el aire (sin agarre). Un desequilibrio"
-            " izquierda/derecha estable indica balanceo; uno"
-            " delantero/trasero indica cabeceo."
+            "Carga perpendicular al firme en newtons. Un valor cercano a cero indica que el "
+            "neumático apenas soporta carga. Comprueba el indicador touching de la rueda "
+            "para saber si toca el suelo. Compara ambos lados de cada eje para ver cómo se "
+            "transfiere la carga."
         ),
     ),
     (
         "_slip_ratio",
         (
-            "Deslizamiento longitudinal (slip ratio, adimensional). 0 = rodadura pura;"
-            " positivo = tracción (la goma gira más rápido que el"
-            " suelo), negativo = frenada (la goma gira más despacio)."
-            " El pico de agarre longitudinal está en torno a |0,10–0,15|;"
-            " valores sostenidos por encima significan que la goma está"
-            " deslizando."
+            "Deslizamiento longitudinal. Cero indica rodadura sin deslizamiento. Es "
+            "positivo cuando la rueda gira más rápido de lo que corresponde al avance y "
+            "negativo cuando gira más despacio. Compara la fuerza longitudinal a cargas "
+            "similares para ver cuándo deja de aumentar al crecer el deslizamiento."
         ),
     ),
     (
         "_tan_slip_angle",
         (
-            "tan(α), donde α es el ángulo de deriva de la goma — el"
-            " ángulo entre la dirección a la que apunta la goma y su vector velocidad."
-            " El pico de agarre lateral vive en torno a α ≈ 6–8°"
-            " (tan ≈ 0,10–0,14). Más significa que la goma desliza"
-            " lateralmente en vez de agarrar."
+            "Tangente del ángulo entre la orientación de la rueda y su dirección de avance. "
+            "Usa atan para obtener el ángulo en radianes. Compara la fuerza lateral a "
+            "cargas similares. La deriva que da la fuerza máxima varía según el neumático y "
+            "las condiciones."
         ),
     ),
     (
         "_x_force_n",
         (
-            "Fuerza de esta rueda sobre el coche hacia la derecha del"
-            " coche (N), en ejes del coche, tal como la envía OutSim. En"
-            " las ruedas traseras es la fuerza lateral de la goma; en"
-            " una delantera girada mezcla fuerza lateral y longitudinal"
-            " de la goma: usa los canales tyre_lat_force /"
-            " tyre_long_force para leer el neumático."
+            "Fuerza de la rueda en el eje X del coche en newtons, positiva a la derecha. Si "
+            "la rueda gira respecto al coche, mezcla fuerza lateral y longitudinal. "
+            "Consulta tyre_lat_force y tyre_long_force para ver las fuerzas en los ejes de "
+            "la rueda."
         ),
     ),
     (
@@ -1190,13 +1078,10 @@ _INTERP_BY_SUFFIX_ES: tuple[tuple[str, str], ...] = (
     (
         "_tyre_lat_force_n",
         (
-            "Fuerza lateral generada por la huella de la goma (N),"
-            " perpendicular al neumático: la fuerza de la rueda en ejes"
-            " del coche rotada con el ángulo de dirección de esa rueda."
-            " Positiva = hacia la derecha del neumático, así que su"
-            " signo sigue al sentido de la curva. La saturación en una"
-            " meseta plana es el máximo agarre lateral que puede"
-            " entregar."
+            "Fuerza lateral del neumático en newtons, positiva hacia su derecha. Studio "
+            "transforma las fuerzas del coche según el giro de cada rueda. Antes de "
+            "interpretar una meseta como límite de agarre, compara fuerza y deriva con "
+            "cargas y frenadas similares."
         ),
     ),
     (
@@ -1213,36 +1098,35 @@ _INTERP_BY_SUFFIX_ES: tuple[tuple[str, str], ...] = (
     (
         "_ang_vel_rads",
         (
-            "Velocidad angular de la rueda (rad/s). Multiplicada por el"
-            " radio de la goma da la velocidad de rodadura; comparada"
-            " con la velocidad del coche da el deslizamiento longitudinal."
+            "Velocidad angular de la rueda en rad/s. Multiplícala por el radio efectivo de "
+            "rodadura para estimar la velocidad de la banda. Consulta el deslizamiento "
+            "longitudinal de cada rueda, ya que las cuatro pueden recorrer distancias "
+            "distintas en curva."
         ),
     ),
     (
         "_lean_rel_road_rad",
         (
-            "Caída de la rueda respecto al asfalto (rad): la caída"
-            " dinámica, que es la que realmente ve la goma, y el dato"
-            " clave para el agarre lateral de un neumático inclinado."
+            "Caída de la rueda respecto a la pista en radianes. Compárala con la carga y la "
+            "fuerza lateral en la misma fase de la curva. El ángulo cambia al moverse la "
+            "suspensión."
         ),
     ),
     (
         "_air_temp_c",
         (
-            "Temperatura del aire interno de la goma (°C) según el"
-            " modelo de LFS. Sube con la energía de entrada y es el"
-            " indicador más estable del trabajo de la goma; una subida"
-            " repentina señala maltrato (bloqueos, deslizamientos). Las"
-            " temperaturas de carcasa y superficie no están disponibles"
-            " por separado en OutSim/OutGauge."
+            "Temperatura del aire dentro del neumático en °C. Compara la misma rueda en el "
+            "mismo punto de distintas vueltas. Si sube, revisa también el deslizamiento y "
+            "la carga. OutSim y OutGauge no dan por separado las temperaturas de la banda "
+            "de rodadura y la carcasa."
         ),
     ),
     (
         "_slip_fraction",
         (
-            "Fracción de la huella que está deslizando (0..1). Valores"
-            " cerca de 1 indican que la goma está más allá de la zona"
-            " lineal; muy útil para detectar el arrastre de la goma en el límite."
+            "Fracción de la huella del neumático que desliza, de 0 a 1. Cerca de 1 desliza "
+            "casi toda la huella. Consulta el deslizamiento longitudinal y la deriva para "
+            "distinguir si el movimiento es longitudinal, lateral o combinado."
         ),
     ),
     (
@@ -1256,24 +1140,45 @@ _INTERP_BY_SUFFIX_ES: tuple[tuple[str, str], ...] = (
     (
         "_steer_rad",
         (
-            "Ángulo de dirección de esta rueda (rad), positivo ="
-            " izquierda, incluidas la convergencia y la geometría"
-            " Ackermann (la rueda interior gira más que la exterior en"
-            " curva cerrada). input_steer es la demanda media para las"
-            " dos ruedas delanteras; las traseras solo muestran su"
-            " convergencia estática."
+            "Ángulo de esta rueda en radianes, positivo hacia la izquierda. La convergencia "
+            "y la geometría de dirección pueden producir diferencias entre ruedas. Compara "
+            "ambas delanteras con input_steer en el mismo instante."
+        ),
+    ),
+    (
+        "_lockup",
+        (
+            "Studio marca bloqueo a partir de 25 km/h si la rueda está apoyada y con carga, "
+            "desliza al menos el 95 % de su huella y hay suficiente deslizamiento "
+            "longitudinal negativo, a veces combinado con deriva. La rueda puede seguir "
+            "girando."
+        ),
+    ),
+    (
+        "_wheelspin",
+        (
+            "Studio marca patinaje si la rueda está apoyada y con carga, desliza al menos "
+            "el 95 % de su huella y el deslizamiento longitudinal positivo es suficiente. "
+            "Puede patinar y deslizar lateralmente a la vez. Revisa el gas y la carga de "
+            "esa rueda."
+        ),
+    ),
+    (
+        "_sliding",
+        (
+            "Studio marca deslizamiento lateral a partir de 3 m/s si la rueda está apoyada "
+            "y con carga, desliza al menos el 95 % de su huella y hay suficiente deriva, a "
+            "veces combinada con deslizamiento longitudinal. Compara ambos ejes en el mismo "
+            "instante."
         ),
     ),
     (
         "_susp_speed_mps",
         (
-            "Velocidad del amortiguador (m/s). Positiva = compresión;"
-            " negativa = extensión. El histograma de la pestaña"
-            " Amortiguadores la divide en alta velocidad (baches y"
-            " pianos) y baja velocidad (movimiento del chasis); un"
-            " coche equilibrado tiene lóbulos de baja"
-            " velocidad bien llenos y colas de alta velocidad breves y"
-            " contenidas."
+            "Variación de la compresión de la suspensión en m/s, positiva al comprimirse y "
+            "negativa al extenderse. Alta y baja velocidad en el histograma de "
+            "amortiguadores se refieren al movimiento de la suspensión. Localiza los picos "
+            "en pista antes de atribuirlos a pianos o movimientos de la carrocería."
         ),
     ),
 )
@@ -1281,24 +1186,22 @@ _INTERP_BY_PATTERN_ES: tuple[tuple[str, str], ...] = (
     (
         "friction_use_",
         (
-            "Uso de la elipse de fricción del neumático = sqrt((F_long /"
-            " (μ_long·Fz))² + (F_lat / (μ_lat·Fz))²), con la carga vertical medida de"
-            " la rueda Fz (incluye la carga aerodinámica) y los coeficientes del"
-            " neumático de la ficha del coche. Un valor de 1,0 es el límite de agarre"
-            " estimado por el modelo. Los picos por encima de 1 pueden reflejar"
-            " diferencias entre el agarre supuesto y el real o un cambio rápido de"
-            " carga. Antes de deducir que la rueda se satura, revisa su deslizamiento"
-            " y sus fuerzas a cargas comparables. En blanco mientras la rueda está en"
-            " el aire o soporta menos del 10 % de su carga estática."
+            "Uso estimado de la elipse de fricción del neumático, √((F_long / (μ_long × "
+            "Fz))² + (F_lat / (μ_lat × Fz))²). Fz es la carga medida, incluido el apoyo "
+            "aerodinámico. El perfil del coche aporta los coeficientes del neumático. El "
+            "límite del modelo es 1. Si lo supera, revisa el deslizamiento, los cambios de "
+            "carga y los coeficientes. Sin valor si no hay contacto, por debajo de 50 N o "
+            "del 10 % de la carga estática de esa rueda."
         ),
     ),
     (
         "tyre_work_w_",
         (
-            "Potencia mecánica disipada por la goma (W) — la energía que"
-            " se va a calor y desgaste. Intégrala por vuelta y reparte"
-            " entre las cuatro gomas para ver cuál es la esquina más"
-            " trabajada y la primera en degradarse."
+            "Potencia disipada por deslizamiento en este neumático en vatios, v × (|F_long "
+            "× slip_ratio| + |F_lat × tan(α)|). Studio usa la velocidad sobre el suelo o, "
+            "si falta, el velocímetro. Integra cada rueda por separado en el tiempo para "
+            "estimar la energía en julios. Este canal no mide el desgaste ni predice la "
+            "presión."
         ),
     ),
 )
@@ -1314,30 +1217,28 @@ _INTERP_BY_GROUP_ES: dict[str, str] = {
         " aceite existen, pero LFS los deja en 0."
     ),
     "Driver": (
-        "Entradas del piloto: gas, freno, embrague, freno de mano,"
-        " dirección y par de FFB. El indicador más limpio del"
-        " estilo de conducción."
+        "Pedales, freno de mano, ángulo de giro pedido y par de dirección. Compara "
+        "cuándo actúas sobre los mandos y cómo responde el coche en el mismo punto de "
+        "distintas vueltas."
     ),
     "Chassis": (
-        "Dinámica de chasis de OutSim: aceleración (m/s²), velocidad,"
-        " velocidad angular (rad/s) y ángulos de actitud. OutSim envía"
-        " los vectores en ejes del mundo (X este, Y norte, Z arriba);"
-        " los canales longitudinal / lateral son esos vectores rotados"
-        " con el rumbo."
+        "Aceleración, velocidad, velocidad angular y orientación según OutSim. Los ejes "
+        "del mapa apuntan al este (X), al norte (Y) y hacia arriba (Z). Studio usa el "
+        "rumbo para expresar las componentes horizontales en los ejes longitudinal y "
+        "transversal del coche."
     ),
     "Suspension": (
-        "Estado por esquina de la suspensión: recorrido, carga"
-        " vertical, velocidad del amortiguador y ángulo de"
-        " dirección de la rueda."
+        "Recorrido de la suspensión, carga vertical, velocidad del amortiguador y "
+        "ángulo de giro de cada rueda."
     ),
     "Tyre": (
-        "Comportamiento por esquina de la goma: deslizamiento longitudinal, ángulo"
-        " de deriva, fuerzas longitudinal/lateral, temperatura"
-        " interna e indicadores de contacto."
+        "Deslizamiento longitudinal, tangente del ángulo de deriva, fuerzas, "
+        "temperatura del aire y contacto con el suelo de cada neumático."
     ),
     "Aids": (
-        "Máscara de bits ShowLights de OutGauge: estado de TC, ABS,"
-        " limitador de boxes, intermitentes y testigos de aviso."
+        "Testigos del cuadro según OutGauge. DashLights identifica los instalados y "
+        "ShowLights los encendidos. Un testigo de TC o ABS encendido de forma continua "
+        "puede indicar que la ayuda está desconectada."
     ),
     "Derived": (
         "Magnitudes calculadas por Studio a partir de los canales"
@@ -1349,72 +1250,77 @@ _INTERP_BY_GROUP_ES: dict[str, str] = {
         " y para alinear trazas entre vueltas."
     ),
     "Track": (
-        "Geometría estática de pista muestreada en el nodo actual"
-        " de la trazada: curvatura, radio, pendiente, ancho y"
-        " desplazamiento lateral del coche dentro del corredor."
+        "Geometría de la pista en la posición proyectada del coche. Incluye la "
+        "curvatura, el radio, la pendiente, la anchura del corredor y la distancia "
+        "lateral del coche a la línea de referencia."
     ),
     "Context": (
-        "Contexto de sesión grabado con cada muestra: coche, pista,"
-        " ajustes de clima y viento, y lo último que InSim informó"
-        " del coche observado (vueltas, parciales, penalizaciones). Se"
-        " usa para filtrar y agrupar capturas más que para representarlo."
+        "Información de la sesión guardada con cada muestra. Incluye el coche, el "
+        "circuito, el tiempo, el viento y los últimos datos de vuelta y parciales que "
+        "InSim comunicó sobre el coche en pantalla. Usa estos campos para agrupar "
+        "capturas y detectar cambios de sesión."
     ),
 }
 _FOCUS_BY_COLUMN_ES: dict[str, tuple[str, str]] = {
     "speed_ms": (
-        "Ingeniero: compara con ground_speed_ms y revisa el deslizamiento"
-        " longitudinal de cada rueda cuando difieran ambas velocidades.",
-        "Piloto: si el velocímetro marca de menos al frenar, puede haber"
-        " un bloqueo. Si marca de más a la salida, puede haber patinaje.",
+        "Compara con ground_speed_ms y revisa el deslizamiento longitudinal de cada "
+        "rueda cuando difieran ambas velocidades.",
+        "Si el velocímetro marca de menos al frenar, puede haber un bloqueo. Si marca "
+        "de más a la salida, puede haber patinaje.",
     ),
     "ground_speed_ms": (
-        "Ingeniero: compara velocidad mínima y de salida por vuelta y"
-        " sector para separar pérdidas por trazada y por potencia.",
-        "Piloto: prioriza conservar velocidad de entrada sin retrasar"
-        " la apertura de gas en el ápice.",
+        "Compara la velocidad mínima y la de un punto fijo a la salida. Revisa la "
+        "diferencia de tiempo en la siguiente frenada.",
+        "Si entrar más rápido retrasa el momento de dar gas a fondo, compara tu "
+        "velocidad en la recta siguiente.",
     ),
     "throttle": (
-        "Ingeniero: mide suavidad de gas y tiempo a fondo; picos suelen"
-        " correlacionar con falta de tracción.",
-        "Piloto: construye una rampa limpia de gas en salida, evita golpecitos repetidos.",
+        "Compara la aplicación del gas con el deslizamiento de las ruedas motrices y el "
+        "tiempo a fondo.",
+        ("Si las ruedas patinan a la salida, prueba a dar gas a medida que enderezas el volante."),
     ),
     "brake": (
-        "Ingeniero: compara en cada vuelta dónde empieza la frenada,"
-        " con qué rapidez se suelta el pedal y a qué velocidad se entra en la curva.",
-        "Piloto: frena fuerte al inicio y suelta de forma progresiva al empezar el giro.",
+        "Compara dónde comienza la frenada, la rapidez con que se suelta el freno y la "
+        "velocidad de entrada en cada vuelta.",
+        (
+            "Si las ruedas delanteras se bloquean al girar, compara cómo sueltas el freno "
+            "con una vuelta sin bloqueo."
+        ),
     ),
     "input_steer": (
-        "Ingeniero: compara las correcciones de volante con la velocidad de"
-        " guiñada para ver cómo responde el coche en el mismo punto de cada vuelta.",
-        "Piloto: reduce microcorrecciones; un arco claro suele ser más"
-        " rápido que varias correcciones pequeñas.",
+        "Compara el giro pedido con la velocidad de guiñada en el mismo punto de varias vueltas.",
+        "Si corriges varias veces, revisa si giraste antes o entraste más rápido que en "
+        "una vuelta más estable.",
     ),
     "steer_torque_nm": (
-        "Ingeniero: mira dónde el par deja de crecer con el ángulo de"
-        " dirección; ahí se queda sin agarre el tren delantero.",
-        "Piloto: si el volante se queda 'muerto' en ápice, pide menos"
-        " ángulo y reequilibra la entrada.",
+        "Compara el par de dirección con la deriva delantera, la carga por rueda y la "
+        "guiñada a medida que aumenta el giro.",
+        "Si el volante se aligera en mitad de la curva, comprueba si al girar más "
+        "consigues cerrar la trazada.",
     ),
     "accel_long_mps2": (
-        "Ingeniero: compara el pico de deceleración y el momento en que"
-        " se suelta el freno para evaluar la frenada.",
-        "Piloto: maximiza frenada en recta y libera progresivamente al añadir dirección.",
+        "Compara la deceleración a la misma velocidad y comprueba cuándo empieza a "
+        "soltarse el freno.",
+        "Revisa cómo sueltas el freno al girar y si el coche sigue estable.",
     ),
     "accel_lat_mps2": (
-        "Ingeniero: usa pico de g lateral por curva para detectar dónde"
-        " no se está explotando el agarre.",
-        "Piloto: busca picos de g lateral repetibles sin arrastrar velocidad en mitad de curva.",
+        "Compara la aceleración lateral a velocidades similares y revisa la trazada, el "
+        "peralte y las cargas de los neumáticos.",
+        (
+            "Si una vuelta muestra un pico mayor, comprueba si también conservaste más "
+            "velocidad a la salida."
+        ),
     ),
     "understeer_index": (
-        "Ingeniero: compara los picos en la entrada, el ápice y la salida"
-        " con el momento de soltar el freno y de dar gas.",
-        "Piloto: si el coche se abre, revisa la velocidad de entrada. Si"
-        " la zaga se va a la salida, prueba a dar gas de forma más progresiva.",
+        "Compara los picos en la entrada, el ápice y la salida con el momento de soltar "
+        "el freno y de dar gas.",
+        "Si el coche se abre, revisa la velocidad de entrada. Si la zaga se va a la "
+        "salida, prueba a dar gas de forma más progresiva.",
     ),
     "brake_bias_front_real": (
-        "Ingeniero: compara la fracción delantera de la fuerza de frenado"
-        " con la carga por eje y el deslizamiento de las ruedas al soltar el freno.",
-        "Piloto: si el coche pierde estabilidad en la entrada, compara cuándo"
-        " sueltas el freno y empiezas a girar con una vuelta más estable.",
+        "Compara la fracción delantera de la fuerza de frenado con la carga por eje y "
+        "el deslizamiento de las ruedas al soltar el freno.",
+        "Si el coche pierde estabilidad en la entrada, compara cuándo sueltas el freno "
+        "y empiezas a girar con una vuelta más estable.",
     ),
 }
