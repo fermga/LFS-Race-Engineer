@@ -6,12 +6,14 @@ import dataclasses
 import io
 import json
 import math
+from types import SimpleNamespace
 
 import pytest
 
 from lfs_telemetry.capture import CaptureOptions, CaptureSession, LiveFeed, StatusReporter, Verdict
 from lfs_telemetry.telemetry.lap_slicer import FINISH, LapRecord
 from lfs_telemetry.telemetry.observer_feed import observer_state
+from lfs_telemetry.telemetry.protocol import insim
 from lfs_telemetry.telemetry.protocol.packets import (
     DL_ENGINE,
     DL_FUELWARN,
@@ -155,14 +157,17 @@ def _read(path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def test_a_snapshot_is_published_whether_or_not_samples_arrive(tmp_path):
+def test_a_snapshot_is_published_whether_or_not_samples_arrive(tmp_path, monkeypatch):
     """ERR-53: the file used to be written from the sample loop, once armed.
 
     Nothing was published while the capture waited for the car to move,
     in the garage or on pause, although InSim kept reporting the race.
     """
     live_file = tmp_path / "live.json"
-    session, _out, _clock = _session(tmp_path, live_file=live_file, wait_on_track=True)
+    session, _out, clock = _session(tmp_path, live_file=live_file, wait_on_track=True)
+    # RaceContext timestamps MCI arrivals. Their age must use the same
+    # clock as the snapshot, independently of the test runner's uptime.
+    monkeypatch.setattr(insim, "time", SimpleNamespace(monotonic=clock))
     ctx = new_context()
     feed(ctx, is_mci(1, 2))
 
@@ -504,15 +509,18 @@ def test_without_a_live_file_nothing_is_published(tmp_path):
     feed_.remove_stale_files()
 
 
-def test_the_live_file_follows_the_lap_in_progress(tmp_path):
+def test_the_live_file_follows_the_lap_in_progress(tmp_path, monkeypatch):
     live_file = tmp_path / "live.json"
     session, _out, clock = _session(tmp_path, live_file=live_file)
+    monkeypatch.setattr(insim, "time", SimpleNamespace(monotonic=clock))
     ctx = new_context()
     drive = Drive(ctx=ctx, start_m=0.0)
     drive.packets(is_mci(1, 2))
     drive.run(1000, lap_packet_lag=0)  # a whole lap: 20.000 s, IS_LAP on the line
     drive.packets(is_spx(1, 1, 7000))
     drive.run(500)
+    # The grid positions are 30 seconds old. Send a current MCI for lap two.
+    drive.packets(is_mci(1, 2, lap=2))
     drive.sample()
 
     _play(session, drive, clock)

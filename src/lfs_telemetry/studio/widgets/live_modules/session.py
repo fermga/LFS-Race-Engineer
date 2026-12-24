@@ -794,10 +794,18 @@ class SessionInfoWindow(_LiveModuleWindow):
         row_metrics = (QFontMetricsF(plain), QFontMetricsF(own))
         band = QColor(OVERLAY_DRIVER)
         band.setAlphaF(0.16)
-        y = top
-        for line in view.rows:
+        # Snap row boundaries in device pixels. Font overhang and antialiased
+        # badges must not bleed into a neighbour on fractional scales.
+        ratio = p.device().devicePixelRatioF()
+        header_px = round(top * ratio)
+        stride = row_h * ratio
+        for index_in_table, line in enumerate(view.rows):
+            y = (header_px + round(index_in_table * stride)) / ratio
+            row_h = (round((index_in_table + 1) * stride) - round(index_in_table * stride)) / ratio
             if y + row_h > self.height() + 0.5:
                 break
+            p.save()
+            p.setClipRect(QRectF(0, y, self.width(), row_h), Qt.ClipOperation.IntersectClip)
             font = own if line.is_view else plain
             metrics = row_metrics[1 if line.is_view else 0]
             if line.is_view:
@@ -859,4 +867,4 @@ class SessionInfoWindow(_LiveModuleWindow):
                         fitted,
                         OVERLAY_CAPTION if text in (NO_VALUE, "--:--.---") else colour,
                     )
-            y += row_h
+            p.restore()
