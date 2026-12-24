@@ -185,6 +185,8 @@ class TileRow(QWidget):
         self._grid = QGridLayout(self)
         self._grid.setContentsMargins(0, 0, 0, 0)
         self._grid.setSpacing(_SPACING)
+        # Leave spare pixels below the grid instead of stretching one line.
+        self._grid.setAlignment(Qt.AlignmentFlag.AlignTop)
         # The tiles of one line are not the least width of the row: it wraps.
         self._grid.setSizeConstraint(QLayout.SizeConstraint.SetNoConstraint)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)

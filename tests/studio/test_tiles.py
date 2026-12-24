@@ -157,11 +157,14 @@ def test_six_figures_wrap_into_two_balanced_lines(row):
     assert [len(line) for line in _lines(row)] == [6]
 
 
-def test_all_the_tiles_have_one_size(row):
+@pytest.mark.parametrize("height", [None, 300, 301])
+def test_all_the_tiles_have_one_size(row, height):
     row.tile("k0").set_value("1:48.756", "L1")
     row.tile("k1").set_value("3")  # no note
     row.tile("k2").set_value("+0.800 s/lap", "a much longer note than the others have")
-    _resize(row, 900)
+    # An odd pixel of vertical slack cannot be split evenly across two lines.
+    row.resize(900, row.height() if height is None else height)
+    QApplication.processEvents()
 
     sizes = {(tile.width(), tile.height()) for line in _lines(row) for tile in line}
 
