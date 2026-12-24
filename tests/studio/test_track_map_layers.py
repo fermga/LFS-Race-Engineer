@@ -445,6 +445,7 @@ def test_zoom_buttons_keep_the_map_centred_and_leave_the_laps_alone(scene, qapp)
     dock.follow_study(laps[1].source_path)
     qapp.processEvents()
     fitted = _view(dock)
+    assert dock._zoom_level() == pytest.approx(1.0)
     assert plus.isEnabled() and not minus.isEnabled()
     lines, paint = dict(dock._lines), dock._paint
     plus.click()
@@ -464,6 +465,24 @@ def test_zoom_buttons_keep_the_map_centred_and_leave_the_laps_alone(scene, qapp)
     assert dock._painted_path == laps[1].source_path
     bus.laps_selected.emit([])
     assert not plus.isEnabled() and not minus.isEnabled()
+
+
+def test_resizing_refits_the_label_margin_only_in_automatic_mode(scene, qapp):
+    track, _profile, dock, bus, loader = scene
+    dock.show()
+    deliver(bus, loader, [make_lap(track)])
+    for height in (480, 710, 530):
+        dock.resize(600, height)
+        qapp.processEvents()
+        assert dock._zoom_level() == pytest.approx(1.0)
+    dock._zoom_in_button.click()
+    dock._zoom_in_button.click()
+    dock.resize(600, 580)
+    qapp.processEvents()
+    assert not any(dock._plot.getViewBox().autoRangeEnabled())
+    assert dock._zoom_level() > 1.0
+    dock.fit_track()
+    assert dock._zoom_level() == pytest.approx(1.0)
 
 
 def test_zoom_tools_share_the_lap_row_when_a_translated_option_is_wide(scene, qapp):

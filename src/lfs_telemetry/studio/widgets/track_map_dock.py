@@ -470,7 +470,7 @@ class TrackMapDock(QWidget):
         self._scale_bar.setParentItem(view_box)
         self._legend = MapLegend(self)
         view_box.sigRangeChanged.connect(self._place_corner_panels)
-        view_box.sigResized.connect(self._place_corner_panels)
+        view_box.sigResized.connect(self._on_map_resized)
         self._plot.scene().sigMouseClicked.connect(self._on_map_clicked)
 
         # ----- Tool row: what paints the line, which lap, which layers -----
@@ -1136,6 +1136,17 @@ class TrackMapDock(QWidget):
         )
         return int(np.count_nonzero(inside))
 
+    def _on_map_resized(self) -> None:
+        # Pyqtgraph 0.13 can discard bounds changes during sigRangeChanged.
+        # Recompute the pixel gutter after the resize finishes. An explicit
+        # zoom or pan must keep its own range.
+        if self._frame.isVisible():
+            self._fit_frame()
+            box = self._plot.getViewBox()
+            if any(box.autoRangeEnabled()):
+                box.updateAutoRange()
+        self._place_corner_panels()
+
     def _place_corner_panels(self, *_args) -> None:
         """Place track labels and the scale bar clear of one another and of the lines."""
         view_box = self._plot.getViewBox()
@@ -1143,8 +1154,6 @@ class TrackMapDock(QWidget):
         (x0, x1), (y0, y1) = view_box.viewRange()
         if width <= 0.0 or height <= 0.0 or not (x1 > x0 and y1 > y0):
             return
-        if self._frame.isVisible():
-            self._fit_frame()
         if self._lines:
             self._scale_bar.set_scale((x1 - x0) / width)
         else:
