@@ -55,6 +55,21 @@ def test_retirement_after_loss_of_position_is_logged_once_without_guessing_flag_
     assert [entry["kind"] for entry in recovered] == ["yellow_clear", "retired"]
 
 
+def test_missing_position_cannot_repeat_a_retirement_or_mask_a_new_one():
+    watch = EventWatch()
+    running = _state(_car())
+    retired = _state(_car(retired=True))
+    watch.update(running, 0)
+    events = watch.update(retired, 1)
+    assert [event["kind"] for event in events] == ["retired"]
+    # MCI lag suppresses the retirement bit until a fresh position arrives.
+    for now in (1.1, 1.2):
+        assert watch.update(_state(_car(x=None)), now) is events
+    assert watch.update(retired, 2) is events
+    assert watch.update(running, 3) is events
+    assert [event["kind"] for event in watch.update(retired, 4)] == ["retired", "retired"]
+
+
 @pytest.mark.parametrize("mode", ["race", "qualifying", "practice"])
 def test_same_lap_replay_seek_drops_future_events_and_rebuilds_the_record(mode):
     watch = EventWatch()
@@ -274,6 +289,8 @@ def test_new_splits_are_reported_once_and_missing_frames_do_not_repeat_them(mode
 
     watch = EventWatch()
     assert watch.update(picture(22_345), 0) == []
+    for now in (0.1, 0.2):
+        assert watch.update(picture(22_345, 28_016, located=False), now) == []
     events = watch.update(picture(22_345, 28_016), 1)
     assert events == [
         {"plid": 1, "name": "AI 1", "lap": 3, "kind": "split", "sector": 2, "value": 28_016}
@@ -291,3 +308,132 @@ def test_dashboard_and_wheel_data_never_enter_the_public_history():
     state = _state(_car(view=True, events={"incident": "object"}))
     state["me"].update(warnings=["engine"], tyres=[{"spin": True}], fuel_pct=42)
     assert watch.update(state, 1) == [{"plid": 1, "name": "AI 1", "lap": 3, "kind": "object"}]
+
+
+def _entry(name, *, entry_id=72, handover=None, epoch=1, **fields):
+    """Public Observer picture of one entry, optionally after a driver change."""
+    state = _state(_car(name=name, **fields), _car(2), epoch=epoch)
+    row = state["rows"][0]
+    row["entry_id"] = entry_id
+    if handover is not None:
+        row["handover"] = handover
+    return state
+
+
+def test_handover_keeps_both_drivers_colours_and_the_reported_lap():
+    watch = EventWatch()
+    watch.update(_entry("Lee", name_runs=[[1, "Lee"]]), 0)
+    change = {"count": 1, "previous": "Lee", "previous_runs": [[1, "Lee"]], "lap": 3}
+    after = _entry("Sol", handover=change, name_runs=[[3, "S"], [6, "ol"]], lap=4)
+    after["session"]["clock_ms"] = 228_000
+    events = watch.update(after, 1)
+    assert watch.update(after, 1.1) is events
+    after["rows"][0]["name_runs"][0][1] = "X"
+    change["previous_runs"][0][0] = 4
+    assert events == [
+        {
+            "kind": "handover",
+            "plid": 1,
+            "name": "Sol",
+            "name_runs": [[3, "S"], [6, "ol"]],
+            "previous": "Lee",
+            "previous_runs": [[1, "Lee"]],
+            "lap": 3,
+            "at_ms": 228_000,
+        }
+    ]
+
+
+def test_handover_keeps_car_events_and_never_treats_the_new_driver_as_a_new_leader():
+    watch = EventWatch()
+    watch.update(_entry("A", in_pit=True), 0)
+    change = {"count": 1, "previous": "A", "lap": 3}
+    after = _entry("B", handover=change, pit_stops=1, penalty=PENALTY_SG, finished=True)
+    events = watch.update(after, 1)
+    assert [(event["kind"], event.get("value")) for event in events] == [
+        ("finish", 1),
+        ("penalty", "SG"),
+        ("stop", 1),
+        ("handover", None),
+    ]
+    assert all(event["name"] == "B" for event in events)
+    assert watch.update(after, 2) is events
+
+
+def test_repeated_row_does_not_duplicate_a_handover_or_a_stop():
+    watch = EventWatch()
+    watch.update(_entry("A"), 0)
+    change = {"count": 1, "previous": "A", "lap": 3}
+    after = _entry("B", handover=change, pit_stops=1)
+    after["rows"].append(after["rows"][0].copy())
+    events = watch.update(after, 1)
+    assert [event["kind"] for event in events] == ["stop", "handover"]
+    assert watch.update(after, 2) is events
+
+
+def test_only_a_new_takeover_count_on_the_same_entry_can_report_a_handover():
+    watch = EventWatch()
+    prior = {"count": 2, "previous": "A", "lap": 2}
+    assert watch.update(_entry("B", handover=prior), 0) == []  # Joined mid-race.
+    assert watch.update(_entry("C", handover=prior), 1) == []  # Renamed.
+    assert watch.update(_entry("C"), 1.1) == []
+    assert watch.update(_entry("C", handover=prior), 1.2) == []
+    # A same-name swap is real. Never guess a missing lap or departing name.
+    change = {"count": 3, "previous": None, "lap": None}
+    events = watch.update(_entry("C", handover=change), 2)
+    assert events == [{"kind": "handover", "name": "C", "plid": 1, "previous": None, "lap": None}]
+    assert watch.update(_entry("C", handover=prior), 2.1) is events
+    assert watch.update(_entry("C", handover=change), 2.2) is events
+    # The latest report cannot reconstruct the driver of an unseen stint.
+    later = {"count": 5, "previous": "D", "lap": 3}
+    new = watch.update(_entry("E", handover=later), 3)
+    assert new == [{"kind": "handover", "name": "E", "plid": 1, "previous": "D", "lap": 3}, *events]
+
+
+def test_reused_plid_or_missing_entry_and_gaps_start_a_fresh_baseline():
+    watch = EventWatch()
+    watch.update(_entry("A"), 0)
+    previous = {"count": 1, "previous": "B", "lap": 3}
+    for now, entry_id in enumerate((73, None, 74), 1):
+        state = _entry("A", entry_id=entry_id, handover=previous, pit_stops=now)
+        assert watch.update(state, now) == []
+    later = {"count": 2, "previous": "A", "lap": 3}
+    assert watch.update(_entry("C", entry_id=74, handover=later), 9) == []
+    assert watch.update(_state(), 9.1) == []
+    assert watch.update(_entry("D", entry_id=74, handover={**later, "count": 3}), 9.2) == []
+
+
+def test_handover_in_the_lead_never_masks_a_later_genuine_position_change():
+    watch = EventWatch()
+    watch.update(_entry("A"), 0)
+    change = {"count": 1, "previous": "A", "lap": 3}
+    after = _entry("B", handover=change)
+    events = watch.update(after, 1)
+    assert [event["kind"] for event in events] == ["handover"]
+    after["rows"][0]["pos"] = 2
+    after["rows"][1]["pos"] = 1
+    overtaken = watch.update(after, 2)
+    assert overtaken == [{"kind": "leader", "plid": 2, "name": "AI 2", "lap": 3}, *events]
+    after["rows"][0]["pos"] = 1
+    after["rows"][1]["pos"] = 2
+    assert watch.update(after, 3) == [
+        {"kind": "leader", "plid": 1, "name": "B", "lap": 3},
+        *overtaken,
+    ]
+
+
+def test_rewind_then_restart_clear_the_handover_and_its_counter():
+    watch = EventWatch()
+
+    def replay(now, ms, swapped=False, epoch=1):
+        change = {"count": 1, "previous": "A", "lap": 3} if swapped else None
+        state = _entry("B" if swapped else "A", handover=change, epoch=epoch)
+        state["session"].update(replay=True, replay_ms=ms)
+        return watch.update(state, now)
+
+    assert replay(1, 21_000) == []
+    first = replay(2, 22_000, True)
+    assert len(first) == 1 and first[0]["kind"] == "handover"
+    assert replay(3, 21_000) == []
+    assert replay(4, 22_000, True) == first
+    assert replay(5, 23_000, True, epoch=2) == []

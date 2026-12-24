@@ -10,11 +10,12 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .fuel_tracker import JUMP_STEP_PCT, REFUEL_STEP_PCT
-from .observer_feed import unique_race_places
+from .observer_feed import DriverKey, driver_identity, unique_race_places
+from .observer_stop import StopReadings
 
 _Row = dict[str, Any]
 _Point = tuple[int, int]  # lap in progress, number of splits passed
-_Key = tuple[int | None, str, int]  # PLID, name, pit stops
+_Key = tuple[int | None, DriverKey, int]
 _FUEL = ("fuel_pct", "fuel_laps", "fuel_burn_pct_per_lap", "fuel_margin_laps")
 _PERSONAL = ("delta_ms", "speed_delta_kmh")
 # Capture holds the previous finish projection for one second while InSim
@@ -23,7 +24,7 @@ _MARGIN_DELAY_S = 1.1
 
 
 def _key(row: _Row) -> _Key:
-    return row["plid"], row["name"], row["stops"]
+    return row["plid"], driver_identity(row), row["stops"]
 
 
 def _available(row: _Row) -> bool:
@@ -221,6 +222,7 @@ class TimingWatch:
         self._replay_ms: int | None = None
         self._cars: dict[_Key, _Car] = {}
         self._observed: _Observed | None = None
+        self._stop: StopReadings | None = None
         self._trends: dict[str, tuple[_Key, _Point, float]] = {}
 
     def update(self, state: _Row, now: float) -> None:
@@ -253,6 +255,7 @@ class TimingWatch:
         ):
             self._cars.clear()
             self._observed = None
+            self._stop = None
             self._trends.clear()
             self._replay_ms = None
         self._session, self._at = identity, now
@@ -263,6 +266,22 @@ class TimingWatch:
 
         rows, me = state["rows"], state["me"]
         own = rows[me["row"]] if me else None
+        # A completed stop belongs to the local driver, even during the exit
+        # down pit lane, before the usual sector sampling resumes.
+        stop = me.get("last_stop") if me else None
+        if own and stop and "zones" in stop:
+            stop_key = (
+                own["plid"],
+                driver_identity(own),
+                stop.get("number"),
+                stop.get("laps_done"),
+                stop["time_ms"],
+            )
+            if self._stop is None or self._stop.identity != stop_key:
+                self._stop = StopReadings(stop_key, own["pit"])
+            self._stop.update(stop, own, me, now, _MARGIN_DELAY_S)
+        else:
+            self._stop = None
         if session["mode"] == "race":
             self._race(rows, state.get("battles", []), session)
             if me:

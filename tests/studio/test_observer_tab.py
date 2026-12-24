@@ -20,6 +20,7 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
+from lfs_telemetry.app.observer_pit_access import PitAccess
 from lfs_telemetry.lfs_paths import settings as app_settings
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
@@ -162,6 +163,82 @@ def _engineer(tab, snap):
     assert tab._engineer.isEnabled()
     tab._engineer.click()
     assert tab._engineer.isChecked()
+
+
+def test_pit_link_and_tank_confirmation_belong_to_one_verified_session(tab, monkeypatch):
+    tab._runner.running = True
+    tab.set_insim_target("127.0.0.1", 29999)
+    tab._serve.click()
+    monkeypatch.setattr(observer_tab, "exported_fuel", lambda snap: ("XFG", 45.0))
+    snap = _driver(session_generation=1, session_mode="race", track="SO4", view_car_id="XFG")
+    _engineer(tab, snap)
+    assert not tab._pit_control.isHidden() and not tab._pit_control.isChecked()
+    assert not tab._pit_url() and not tab._tank_confirm.isHidden()
+    assert "fuel_capacity_l" not in fetch(tab, "/state.json")["me"]
+    tab._tank_confirm.click()
+    tab._pit_control.click()
+    url = tab._pit_url(local=True)
+    assert "#pits=" in url and tab._pit_url() == url
+    tab._source.feed(deepcopy(snap))
+    assert fetch(tab, "/state.json")["me"]["fuel_capacity_l"] == 45.0
+    assert tab._pit_url() == url
+    tab._source.feed({**snap, "session_generation": 2})
+    assert not tab._pit_url() and not tab._tank_confirm.isChecked()
+    assert not tab._pit_control.isChecked()
+    assert fetch(tab, "/state.json")["me"] is None
+
+
+@pytest.mark.parametrize("reason", ["duplicate", "ai", "retired", "replay"])
+def test_inconsistent_driver_snapshot_drops_private_telemetry_and_pit_grant(tab, reason):
+    tab._runner.running = True
+    tab.set_insim_target("127.0.0.1", 29999)
+    tab._serve.click()
+    snap = _driver(session_generation=1, session_mode="race", track="SO4", view_car_id="XFG")
+    _engineer(tab, snap)
+    tab._pit_control.click()
+    assert tab._pit_url()
+    changed = deepcopy(snap)
+    row = next(r for r in changed["standings"] if r.get("view"))
+    if reason == "duplicate":
+        changed["standings"].append(dict(row, view=False))
+    elif reason == "replay":
+        changed["spectator_replay"] = True
+    else:
+        row["is_ai" if reason == "ai" else "retired"] = True
+    tab._source.feed(changed)
+    assert fetch(tab, "/state.json")["me"] is None
+    assert not tab._pit_url() and not tab._engineer.isEnabled()
+
+
+def test_completed_stop_is_private_and_does_not_need_pit_control(tab):
+    tab._runner.running = True
+    tab._serve.click()
+    snap = _driver(session_generation=1, session_mode="race", track="SO4")
+    row = next(r for r in snap["standings"] if r.get("view"))
+    row.update(in_pit=True, pit_stops=1, lap=4, is_ai=False, retired=False)
+    snap["view_last_stop"] = {
+        "plid": row["plid"],
+        "num_stops": 1,
+        "laps_done": 3,
+        "stop_time_ms": 8420,
+        "work": 2,
+        "fuel_add": None,
+        "tyres": [255, 255, 1, 1],
+    }
+    _engineer(tab, snap)
+    assert not tab._pit_url()
+    receipt = fetch(tab, "/state.json")["me"]["last_stop"]
+    assert receipt["time_ms"] == 8420
+    assert receipt["tyres"]["FL"] == "R2" and receipt["tyres"]["RR"] is None
+    assert "fuel_laps" not in receipt
+    out = deepcopy(snap)
+    next(r for r in out["standings"] if r.get("view"))["in_pit"] = False
+    out["fuel_laps_remaining"] = 12.4
+    tab._source.feed(out)
+    assert fetch(tab, "/state.json")["me"]["last_stop"]["fuel_laps"] == 12.4
+    tab._spectator.click()
+    assert fetch(tab, "/state.json")["me"] is None
+    assert "last_stop" not in str(fetch(tab, "/state.json"))
 
 
 def test_spectator_enables_the_page_but_private_access_is_not_restored(tab):
@@ -493,7 +570,7 @@ def test_requested_camera_cut_waits_for_insim_confirmation(replay_tab):
     assert fetch(tab, "/state.json")["session"]["on_air"] == 7
 
 
-def test_spectator_session_graphic_stays_independent_of_driver_and_map_choices():
+def test_spectator_camera_caption_stays_independent_of_driver_and_map_choices():
     _run_page_script(r"""
 const assert = require("node:assert/strict");
 globalThis.isSecureContext=true;
@@ -511,27 +588,19 @@ const rows=[2,7,4,10].map((plid,i)=>({plid,pos:i+1,name:"Car "+plid}));
 last={live:true,me:null,session:{track:"BL1",mode:"race"},rows}; lastSeen=Date.now();
 broadcast=setupBroadcast();
 broadcast.sample(last);
-$("bc-session-toggle").checked=true;
 $("bc-on-air-toggle").checked=true;
 last.session.on_air=7;
 slots.A={id:2}; slots.B={id:7}; followed={id:4};
 for (const plid of [10,7,4,2,10]) {
   followed={id:plid};
   broadcast.refresh();
-  const session=$("bc-session-strap").innerHTML;
-  assert.match(session,/BL1/);
-  assert.deepEqual(session.match(/Car \d+/g),rows.map(row=>row.name));
-  assert.doesNotMatch(session,/\d+%/);
   assert.equal(elements["bc-pedals"],undefined);
   assert.equal($("bc-on-air-name").innerHTML,"Car 7");
   assert.deepEqual([slots.A.id,slots.B.id,followed.id],[2,7,plid]);
   followed=null;
   broadcast.refresh();
-  assert.equal($("bc-session-strap").innerHTML,session);
+  assert.equal($("bc-on-air-name").innerHTML,"Car 7");
 }
-$("bc-session-toggle").checked=false;
-broadcast.refresh();
-assert.equal($("bc-session-strap").innerHTML,"");
 last.session.on_air=10;
 broadcast.refresh();
 assert.equal($("bc-on-air-name").innerHTML,"Car 10");
@@ -936,6 +1005,7 @@ class _NotedServer:
         return False, ""
 
     def __init__(self) -> None:
+        self.pits = PitAccess()
         self._port: int | None = None
         self._lan = False
 
@@ -1082,11 +1152,14 @@ def test_engineer_radar_requires_fresh_matching_local_views_and_active_capture(q
             assert "radar" not in tab._last_state["me"]
         standings = snap["standings"]
         driver = next(row for row in standings if row.get("view"))
-        for change in ({"is_ai": True}, {"retired": True}):
-            tab._source.feed({**snap, "standings": [{**driver, **change}]})
-            assert "radar" not in (tab._last_state["me"] or {})
-        tab._source.feed({**snap, "standings": [*standings, dict(driver, view=False)]})
-        assert "radar" not in tab._last_state["me"]
+        for invalid_rows in (
+            [dict(driver, is_ai=True)],
+            [dict(driver, retired=True)],
+            [*standings, dict(driver, view=False)],
+        ):
+            tab._source.feed({**snap, "standings": invalid_rows})
+            assert tab._last_state["me"] is None
+            _engineer(tab, snap)
         tab._source.feed(snap)
         assert "radar" in tab._last_state["me"]
         tab._source._lose_data()
@@ -1210,6 +1283,41 @@ def test_address_panel_stacks_under_access_controls_in_a_narrow_tab(noted, tab, 
             assert links.y() > toggle.y()
         else:
             assert links.x() > toggle.x()
+
+
+def test_mode_cards_keep_their_descriptions_and_reflow_without_changing_access(noted, tab, qapp):
+    from PySide6.QtWidgets import QScrollArea
+
+    tab.resize(1000, 670)
+    tab.show()
+    tab._serve.click()
+    assert tab._control.isVisible()
+    assert tab._control.accessibleDescription() == tab._control_hint.text()
+    assert tab._lan.accessibleDescription()
+    _engineer(tab, _driver())
+    assert not tab._control.isVisible() and not tab._control_hint.isVisible()
+    assert not tab._launcher.isVisible()
+    assert tab._spectator.group() is tab._engineer.group()
+    assert tab._spectator.accessibleDescription() and tab._engineer.accessibleDescription()
+    first, second = tab._spectator.parentWidget(), tab._engineer.parentWidget()
+    scroll = tab.findChild(QScrollArea)
+    for width in (1000, 450, 1000):
+        tab.resize(width, 670)
+        qapp.processEvents()
+        qapp.processEvents()
+        assert not scroll.horizontalScrollBar().maximum()
+        assert first.isVisible() and second.isVisible()
+        if width == 450:
+            assert second.y() > first.geometry().bottom()
+        else:
+            assert second.x() > first.geometry().right()
+        assert tab._signal.width() >= tab._signal.sizeHint().width()
+        assert tab._status.width() >= tab._status.sizeHint().width()
+        assert tab._engineer.isChecked() and not tab._spectator.isChecked()
+        assert not tab._lan.isChecked() and not tab._pit_control.isChecked()
+    tab._spectator.click()
+    assert tab._control.isVisible() and not tab._control.isChecked()
+    assert not tab._engineer.isChecked()
 
 
 def test_observer_distinguishes_access_live_and_paused_data(noted, tab, qapp):

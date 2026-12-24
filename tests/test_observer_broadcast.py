@@ -21,15 +21,30 @@ def test_events_follow_the_correct_clock_and_keep_their_timestamp(replay, expect
     assert entries[0]["at_ms"] == expected
 
 
-def test_broadcast_session_keeps_lap_and_total_in_the_narrow_caption():
+def test_standings_share_only_active_penalties_and_retirements_in_all_sessions():
     _run_page_script(r"""
 const assert = require("node:assert/strict");
-T = {lap_of:"Lap {lap} of {total}",mode_qualifying:"Qualifying"};
-const s = {track:"<BL1>",mode:"race",laps_total:120,leader_lap:100};
-const render=extra=>broadcastSession({session:{...s,...extra},rows:[]},null,175);
-assert.match(render({}),/&lt;BL1&gt;.*100\/120/);
-assert.match(render({leader_lap:121}),/120\/120/);
-assert.match(render({mode:"qualifying"}),/&lt;BL1&gt;.*Qualifying/);
+T = {lang:"en",penalty_dt:"Drive-through",event_retired:"Retired"};
+for (const mode of ["race","practice","qualifying"]) {
+  const car = {pos:1,plid:1,name:"One",penalty:"DT",yellow:true,
+    events:{incident:"contact",impact:"strong",closing_kmh:21.6}};
+  const state = {live:true,session:{mode},rows:[car],me:{row:0,warnings:["engine"]}};
+  const panel = () => standingsSignals(state,car);
+  assert.match(panel(),/penalty.*Drive-through.*DT/);
+  assert.doesNotMatch(panel(),/Engine|notice|chip|Yellow flag|burst/);
+  Object.assign(car,{penalty:"",yellow:false,pit:true,events:{repair:"repairing"}});
+  assert.equal(panel(),"");
+  Object.assign(car,{pit:false,blue:true,events:{repair:"repaired",zones:["fl"]}});
+  assert.equal(panel(),"");
+  car.events={retired:true};
+  assert.match(panel(),/notice retired/);
+  car.penalty="+30 s";
+  assert.match(panel(),/penalty.*\+30 s.*notice retired/);
+  state.live=false;
+  assert.equal(panel(),"");
+}
+assert.equal(gap(0.01,11,0),"+0.011");
+assert.equal(gap(1.17,null,0),"+1.2");
 """)
 
 
@@ -103,7 +118,7 @@ def test_rewound_race_keeps_sector_colours_without_caching_comparison_graphs():
 const assert = require("node:assert/strict");
 const history = timingArchive();
 const car = {plid:3,best_ms:60000,best_lap_sectors_ms:[20000,21000,19000],
-             current_sectors:[{ms:20320}],prior_clocks:[{lap:4}]};
+             current_sectors:[{ms:20320}],prior_clocks:[{lap:4}],trace:[[4,0,350],[5,1,145]]};
 const frame = {live:true,session:{mode:"race",sectors:3,on_air:3},rows:[car]};
 history.push(frame,2);
 history.push({...frame,rows:[{...car,best_ms:59000,best_lap_sectors_ms:[21000,20000,18000]}]},3);
@@ -112,6 +127,7 @@ assert.equal(markClass(row.current_sectors[0],row,0)," bad");
 assert.equal(progressClass(past,row),"losing");
 assert.equal(progressClass(history.at(3),history.at(3).rows[0]),"gaining");
 assert.ok(!("prior_clocks" in row) && car.prior_clocks.length===1 && !("pastCamera" in past));
+assert.ok(!("trace" in row) && car.trace.length===2);
 """)
 
 
@@ -123,7 +139,7 @@ globalThis.location={hostname:"127.0.0.1"};
 const elements = {}, classes = {toggle(){},remove(){}};
 function element(id){
   return elements[id] ||= {id, dataset:{},classList:classes,style:{},handlers:{},
-    addEventListener(name,fn){this.handlers[name]=fn},setAttribute(){},getAttribute(){},
+    addEventListener(name,fn){this.handlers[name]=fn},setAttribute(){},getAttribute(){},querySelector(){},
     append(child){child.parentElement=this},insertBefore(child){this.append(child)}};
 }
 global.document = {getElementById:element};
@@ -142,6 +158,14 @@ const post = (body,current) => {if(current()) posts.push(JSON.parse(body))};
 const grant = {replay:{token:732,position_ms:26004,length_ms:90000,paused:true,busy:false}};
 broadcast.access(grant,post);
 assert.equal($("bc-play").disabled,false);
+// The same transport follows the authorised operator between differently sized panels.
+const transport=$("bc-transport");
+for (const view of ["camera","broadcast"]) {
+  workspace.dataset.view=view;
+  broadcast.refresh();
+  assert.equal(transport.parentElement,$(view==="camera" ? "camera-panel" : "broadcast"));
+  assert.equal(transport.hidden,false);
+}
 $("bc-back").onclick();
 assert.deepEqual(posts,[{token:732,position_ms:16004,paused:true}]);
 assert.deepEqual(seeks,[]);
@@ -187,33 +211,19 @@ assert.equal(broadcastHighlight(frame,[{...event,kind:"contact",impact:"strong"}
 """)
 
 
-def test_spectator_session_pages_battle_and_timed_pit_events_use_the_playhead():
+def test_spectator_battle_and_timed_pit_alerts_use_the_playhead():
     _run_page_script(r"""
 const assert = require("node:assert/strict");
-T = {bc_battle:"Fight for P{pos}",bc_leader:"To leader",h_int:"Interval",h_pit:"Pits",
-     log_stop:"stop {number}",log_pit:"enters",log_pit_exit:"leaves",log_leader:"leads",
-     lap_down:"lap",event_retired:"Retired"};
+T = {bc_battle:"Fight for P{pos}",log_stop:"stop {number}",
+     log_pit:"enters",log_pit_exit:"leaves",log_leader:"leads"};
 const rows = [
   {pos:1,plid:1,name:"<Lead>"},
   {pos:2,plid:2,name:"B",int_ms:126,gap_ms:126},
-  {pos:3,plid:3,name:"C",int_s:1.55,laps_down:1},
-  {pos:4,plid:4,name:"D",pit:true},
-  {pos:5,plid:5,name:"E",events:{retired:true}},
-  {pos:6,plid:6,name:"Outside"}
+  {pos:3,plid:3,name:"C",int_s:1.55,laps_down:1}
 ];
 const frame = {live:true,session:{mode:"race",clock_ms:60000,replay:true,replay_ms:1010},rows,
   battles:[{front:1,rear:2,gap_ms:126},{front:2,rear:3,gap_ms:1550}]};
-const panel=broadcastSession(frame,rows[1],280);
-for (const s of ["&lt;Lead&gt;","on-air","0.126","+1L","Pits","Retired","P1–5"]) assert.ok(panel.includes(s),s);
-assert.ok(!panel.includes("Outside"));
-const tail=broadcastSession({...frame,session:{...frame.session,replay_ms:8010}},null,280);
-assert.ok(tail.includes("Outside") && tail.includes(">P6<") && !tail.includes("P6–6"));
-assert.ok(broadcastSession(frame,null,720).includes("Outside"));
-const timed=broadcastSession({...frame,session:{mode:"qualifying"},rows:[
-  {...rows[0],best_ms:60120,fastest:true,progress:"bad"},{...rows[1],best_ms:61000,progress:"pb"}
-]},null,360);
-assert.ok(timed.includes("fastest losing") && timed.includes("gaining"));
-assert.ok(timed.includes("1:00.120") && timed.includes("1:01.000") && !timed.includes('class="bc-lap"'));
+assert.match(broadcastBattle(frame,null).html,/&lt;Lead&gt;.*0\.126/);
 assert.ok(broadcastBattle(frame,null).html.includes("Fight for P1"));
 assert.ok(broadcastBattle(frame,rows[2]).html.includes("Fight for P2"));
 assert.equal(broadcastBattle({...frame,rows:rows.slice(2)},null),null);
@@ -259,7 +269,6 @@ setView=view=>{workspace.dataset.view=view; broadcast.viewChanged()};
 let fitted=0;
 fitBroadcastWindow=()=>active=>{if(active) fitted++};
 $("bc-mini-toggle").checked=true;
-$("bc-session-toggle").checked=true;
 broadcast=setupBroadcast();
 Object.assign(v,{audio:false,audioInterrupted:true,muted:false});
 broadcast.refresh();
@@ -295,7 +304,7 @@ fitted=0;
 for(const view of ["overview","map","cards","camera"]){
   setView(view);
   assert.ok(classes.has("bc-mini"));
-  assert.ok($("bc-session-strap").innerHTML.includes("BL1"));
+  assert.equal($("bc-event-strap").innerHTML,"");
   assert.equal($("history").parentElement,$("map"));
   assert.equal(broadcast.pick(last),last);
 }
@@ -327,20 +336,37 @@ assert.deepEqual(empty.flags.yellow,[]);
 assert.ok(!empty.flags.finish && !empty.fastest && !empty.session.leader_lap && !empty.session.cars);
 assert.deepEqual(broadcast.entries(),[]);
 assert.equal($("bc-event-strap").innerHTML,"");
-assert.equal($("bc-session-strap").innerHTML,"");
+// Scrubbing before the first timing sample hides the standings. It does not
+// mean the selected entry has left the server.
+chooseSide(last,"D",last.rows[0]);
+inspected=driverRef(last,last.rows[0]);
+assert.equal(resolveDriver(empty),null);
 v.position=v.clock;
 broadcast.refresh();
+const recorded=broadcast.pick(last);
+assert.equal(resolveDriver(recorded),recorded.rows[0]);
+assert.equal(matchDriverRef(recorded,slots.D),recorded.rows[0]);
+assert.equal(resolveDriver({...recorded,rows:[]}),null);
+assert.equal(slots.D,null);
 assert.match($("bc-on-air-name").innerHTML,/class="lfs-ink c2">&lt;Driver&gt;/);
 assert.equal(broadcast.entries()[0].kind,"fastest");
 assert.match($("bc-event-strap").innerHTML,/1:11.220/);
 v.delayed=false;
 broadcast.refresh();
 assert.equal($("bc-on-air-name").innerHTML,"Current");
-assert.ok($("bc-session-strap").innerHTML.includes("&lt;Driver&gt;"));
-assert.ok($("bc-session-strap").innerHTML.includes("1:11.220"));
+assert.match($("bc-event-strap").innerHTML,/&lt;Driver&gt;.*1:11.220/);
 last.rows[1].speed_kmh=141.7;
 broadcast.access({director:{allowed:true,target:5},rows:last.rows},()=>{});
+const revealed=[];
+window.matchMedia=()=>({matches:true});
+for(const id of ["camera-panel","board"]) $(id).scrollIntoView=options=>revealed.push([id,options.block]);
 $("bc-cam").onclick();
+broadcast.refresh();
+$("bc-board").onclick();
+assert.deepEqual(revealed,[["camera-panel","nearest"],["board","nearest"]]);
+window.matchMedia=()=>({matches:false});
+$("bc-cam").onclick();
+assert.equal(revealed.length,2);
 assert.equal($("camera-kmh").textContent,"…");
 assert.equal($("bc-on-air-name").innerHTML,"Current");
 broadcast.access({director:{allowed:true,target:7},rows:last.rows},()=>{});
@@ -349,7 +375,7 @@ last.session.on_air=null;
 broadcast.refresh();
 assert.equal($("camera-kmh").textContent,"—");
 assert.equal($("bc-on-air-name").innerHTML,"");
-assert.ok(!$("bc-session-strap").innerHTML.includes(" on-air"));
+assert.ok(!$("bc-on-air").hidden); // Reserve the band's space across a camera cut.
 broadcast.access(null,null);
 assert.equal(broadcast.pedalsKey,undefined);
 const fullViewFits=fitted;
@@ -364,6 +390,260 @@ assert.ok(!classes.has("bc-mini") && !v.active);
 assert.equal(made,1);
 assert.equal(returned,1);
 """)
+
+
+def test_compact_lan_help_works_from_keyboard_and_never_joins_a_viewer():
+    _guest(r"""
+delete globalThis.LFS_REMOTE;
+globalThis.isSecureContext=false;
+workspace.dataset.view="overview";
+const help=$("bc-help"), attributes={};
+help.setAttribute=(key,value)=>attributes[key]=value;
+help.getAttribute=key=>attributes[key];
+openPage();
+assert.ok(classes.has("bc-ready") && !help.hidden && !$("bc-join").hidden);
+assert.equal($("bc-code").placeholder,"bc_code");
+assert.equal($("bc-code").title,"bc_code");
+assert.equal(help.title,"bc_help");
+assert.equal($("bc-summary").textContent,"bc_join_hint");
+assert.equal($("bc-code-help").textContent,"bc_code_help");
+assert.equal(attributes["aria-expanded"],"false");
+help.onclick();
+assert.equal(attributes["aria-expanded"],"true");
+setView("map");
+assert.equal(attributes["aria-expanded"],"true");
+help.handlers.keydown({key:"Escape"});
+assert.equal(attributes["aria-expanded"],"false");
+help.onclick();help.onclick();
+assert.equal(attributes["aria-expanded"],"false");
+assert.equal(joins,0);
+""")
+
+
+def test_remote_video_keeps_the_privacy_notice_outside_optional_lan_help():
+    _guest(r"""
+openPage();
+assert.ok($("bc-help").hidden && $("bc-join").hidden);
+assert.equal($("bc-summary").textContent,"bc_remote_intro");
+assert.equal(joins,0);
+""")
+
+
+def test_escape_closes_layers_without_stealing_it_from_the_style_selector():
+    _guest(r"""
+LFS_REMOTE.engineer=false;
+const events={}, layers=$("bc-layers");
+let focused=false;
+window.addEventListener=(type,handler)=>{events[type]=handler;};
+layers.querySelector=selector=>{
+  assert.equal(selector,"summary");
+  return {setAttribute(){},focus(){focused=true;}};
+};
+openPage();
+await $("bc-start").handlers.click();
+connected();
+layers.open=true;
+events.keydown({key:"Escape",target:{tagName:"SELECT"}});
+assert.ok(layers.open && !focused);
+events.keydown({key:"Escape",target:{tagName:"INPUT"}});
+assert.ok(!layers.open && focused && v.active);
+assert.equal(joins,1);
+""")
+
+
+@pytest.mark.parametrize("prop", ["fullscreenElement", "webkitFullscreenElement"])
+def test_player_leaves_full_document_fullscreen_intact_on_exit_stop_or_escape(prop):
+    _guest(
+        f"const prop={prop!r};"
+        + r"""
+const events={},root=document.documentElement={};
+window.addEventListener=(type,handler)=>{events[type]=handler;};
+let requests=0,exits=0;
+document[prop]=root;
+document.exitFullscreen=document.webkitExitFullscreen=()=>{exits++;};
+workspace.requestFullscreen=()=>{requests++;};
+last.me={row:0};
+openPage();
+await $("bc-start").handlers.click();
+connected();
+const button=$("bc-fullscreen");
+for (const exit of ["button","Escape","stop"]) {
+  button.onclick();
+  events.fullscreenchange();events.webkitfullscreenchange();
+  assert.ok(workspace.dataset.fullscreen);
+  if(exit==="button")button.onclick();
+  if(exit==="Escape")events.keydown({key:"Escape",stopPropagation(){}});
+  if(exit==="stop")$("bc-stop").onclick();
+  assert.ok(!workspace.dataset.fullscreen);
+  assert.equal(document[prop],root);
+  assert.equal(v.active,exit!=="stop");
+}
+assert.equal(joins,1);
+assert.equal(requests,0);
+assert.equal(exits,0);
+"""
+    )
+
+
+_HANDOVER = r"""
+const driving = {...last,me:{row:0},session:{...last.session,replay:false}};
+const away = {...driving,me:null,session:{...driving.session,driver_away:true}};
+const waiting = {live:false,me:null,session:{waiting_driver:true},rows:[]};
+function sample(frame) {
+  last=frame;
+  broadcast.sample(frame);
+  broadcast.refresh();
+}
+function suspended() {
+  assert.ok($("broadcast").hidden && $("view-broadcast").hidden);
+  assert.ok($("bc-start").hidden && $("bc-join").hidden && $("bc-share").hidden);
+  assert.ok($("bc-stop").hidden && $("bc-sound").hidden && $("bc-fullscreen").hidden);
+  assert.ok($("bc-cam").hidden && $("bc-transport").hidden && $("bc-layers").hidden);
+  assert.ok(!classes.has("bc-mini") && !classes.has("bc-controls") && !classes.has("bc-ready"));
+  assert.ok(!workspace.dataset.fullscreen && !v.active && !viewer.role);
+}
+"""
+
+
+@pytest.mark.parametrize("peer_ended_first", [False, True])
+def test_handover_rejoins_remote_video_only_once_when_the_driver_returns(peer_ended_first):
+    _guest(
+        _HANDOVER
+        + f"const endedFirst = {str(peer_ended_first).lower()};"
+        + r"""
+last=driving;
+let stops=0, clears=0;
+const makePlayer=createBroadcastVideo;
+createBroadcastVideo=()=>{
+  const player=makePlayer();
+  return {...player,stop(){stops++;v.muted=true;player.stop();}};
+};
+timingArchive=()=>({clear(){clears++;}});
+openPage();
+await $("bc-start").handlers.click();
+connected();
+$("bc-sound").onclick();
+$("bc-fullscreen").onclick();
+assert.ok(!v.muted && workspace.dataset.fullscreen);
+if (endedFirst) { viewer={error:true,joinStatus:409};notifications(); }
+const before=clears;
+sample(away);
+suspended();
+assert.ok(v.muted && stops>=1 && clears===before+1);
+const stopped=stops;
+for(const frame of [away,waiting,{...driving,live:false},{...driving,me:null}]) {
+  sample(frame);
+  setView("map");
+  await $("bc-start").handlers.click();
+  suspended();
+  assert.equal(joins,1);
+  assert.equal(stops,stopped);
+}
+sample(driving);
+sample(driving);
+assert.equal(joins,2);
+assert.ok(viewer.role && !v.active && !$("broadcast").hidden);
+connected();
+assert.ok(v.active && v.muted && classes.has("bc-mini") && $("bc-cam").hidden);
+assert.equal(workspace.dataset.view,"map");
+sample(driving);
+assert.equal(joins,2);
+"""
+    )
+
+
+def test_no_automatic_remote_join_after_a_manual_stop_or_an_unrelated_disconnect():
+    _guest(
+        _HANDOVER
+        + r"""
+let now=100;
+Object.defineProperty(globalThis,"performance",{value:{now:()=>now}});
+last=driving;
+openPage();
+sample(away);
+sample(driving);
+assert.equal(joins,0);
+for(const action of ["before","during","disconnected"]){
+  await $("bc-start").handlers.click();
+  connected();
+  const count=joins;
+  if(action==="before") $("bc-stop").onclick();
+  if(action==="disconnected") {viewer={error:true};notifications();now+=LOST_MS+1;}
+  sample(away);
+  suspended();
+  if(action==="during") broadcast.stop();
+  sample(driving);
+  assert.ok(!viewer.role && !v.active && classes.has("bc-ready"));
+  assert.equal(joins,count);
+}
+"""
+    )
+
+
+@pytest.mark.parametrize("mode", ["lan", "remote", "stopped"])
+def test_reload_during_handover_never_opens_video_over_public_timing(mode):
+    _guest(
+        _HANDOVER
+        + f"const mode = {mode!r};"
+        + r"""
+if (mode==="lan") {
+  delete globalThis.LFS_REMOTE;
+  globalThis.isSecureContext=false;
+}
+let resumes=0;
+const makePeer=createBroadcastPeer;
+createBroadcastPeer=notify=>({...makePeer(notify),resume(){resumes++;}});
+last=away;
+openPage();
+suspended();
+if (mode==="stopped") broadcast.stop();
+sample(waiting);
+sample(away);
+suspended();
+assert.equal(resumes,0);
+sample(driving);
+sample(driving);
+assert.equal(resumes,mode==="remote" ? 1 : 0);
+assert.equal(joins,0);
+"""
+    )
+
+
+def test_lan_handover_drops_player_and_stale_controls_and_requires_a_new_join():
+    _guest(
+        _HANDOVER
+        + r"""
+delete globalThis.LFS_REMOTE;
+globalThis.isSecureContext=false;
+const makePeer=createBroadcastPeer;
+createBroadcastPeer=notify=>({...makePeer(notify),join(code){
+  assert.equal(code,"012345");joins++;connected();
+}});
+last=driving;
+openPage();
+function joinLan(){
+  $("bc-code").value="012345";
+  $("bc-join").onsubmit({preventDefault(){}});
+}
+joinLan();
+assert.ok(v.active);
+$("bc-audio").checked=true;
+$("bc-code").value="654321";
+sample(away);
+assert.ok(!$("bc-audio").checked && !$("bc-code").value);
+broadcast.access({director:{allowed:true}},()=>{throw Error("stale command");});
+$("bc-cam").onclick();
+$("view-broadcast").onclick();
+joinLan();
+suspended();
+sample(driving);
+assert.ok(!v.active && !viewer.role && !$("bc-join").hidden);
+assert.equal(joins,1);
+joinLan();
+assert.equal(joins,2);
+assert.ok(v.active && $("bc-cam").hidden);
+"""
+    )
 
 
 _LOCAL_PLAYER = r"""
@@ -447,7 +727,7 @@ lastSeen=Date.now();
 renderLog=()=>{}; draw=()=>{};
 fitBroadcastWindow=()=>()=>{};
 $("bc-mini-toggle").checked=$("bc-record-toggle").checked=true;
-$("bc-session-toggle").checked=$("bc-event-toggle").checked=true;
+$("bc-event-toggle").checked=true;
 $("bc-style").value="vintage";
 $("bc-tint").checked=$("bc-monitor").checked=true;
 $("bc-audio").checked=false;
@@ -464,7 +744,7 @@ assert.ok($("bc-transport").hidden && $("bc-cam").hidden);
 assert.ok($("bc-layers").hidden && $("bc-graphics").hidden && $("bc-mini-option").hidden);
 assert.ok($("bc-on-air").hidden && !$("bc-on-air-name").innerHTML);
 assert.ok($("bc-enlarge").hidden && !$("bc-fullscreen").hidden);
-assert.ok(!$("bc-event-strap").innerHTML && !$("bc-session-strap").innerHTML);
+assert.ok(!$("bc-event-strap").innerHTML);
 $("bc-style").onchange();
 assert.equal($("bc-frame").dataset.look,"modern");
 assert.equal($("bc-frame").dataset.tint,"off");

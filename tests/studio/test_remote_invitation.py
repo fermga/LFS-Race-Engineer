@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import secrets
 import sys
+from copy import deepcopy
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -17,11 +18,25 @@ from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QLineEdit
 
-from lfs_telemetry.app import observer_remote
+from lfs_telemetry.app import observer_pit_access, observer_remote
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.widgets import observer_tab, remote_invitation
+from lfs_telemetry.telemetry.live_publisher import build_snapshot
+from lfs_telemetry.telemetry.protocol.packets import (
+    ISS_GAME,
+    ISS_MULTI,
+    PITLANE_ENTER,
+    PITLANE_EXIT,
+    PTYPE_REMOTE,
+    InSimPit,
+    InSimPitLane,
+    InSimPitStopFinish,
+    InSimTakeOverCar,
+)
+from tests._capture_sim import feed, new_context
+from tests._fake_insim import is_mci, is_npl, is_sta
 from tests.studio._live_fixtures import dispose, real_snapshot
 from tests.studio.test_observer_tab import _driver, _engineer, _Runner
 from tests.test_observer_camera_access import _request
@@ -86,6 +101,236 @@ def _start(rig):
     rig.tunnel.return_value.start.assert_called_once_with()
     assert share._server.server_address[0] == "127.0.0.1"
     return share
+
+
+def test_only_the_chosen_paired_engineer_can_set_the_next_stop(rig):
+    tab, ui = rig.tab, rig.invitation
+    tab._runner.running = True
+    tab.set_insim_target("127.0.0.1", 29999)
+    tab._serve.click()
+    snap = _driver(session_generation=1, session_mode="race", track="SO4", view_car_id="XFG")
+    _engineer(tab, snap)
+    tab._pit_control.click()
+    assert tab._pit_url()
+    share = _start(rig)
+    assert not tab._pit_url()
+    for number in (1, 2):
+        if number == 2:
+            ui._add.click()
+        _, data, ticket = share._pair("request", "")
+        ui._code.setText(data["code"])
+        ui._approve.click()
+        assert share._pair("check", ticket)[0] == 200
+        ui._check()
+        assert share.pit_operator() == number - 1
+        assert not ui._pit_boxes[number].isHidden()
+        assert not ui._pit_boxes[number].isEnabled()
+        share._devices[number].last_request = rig.clock()
+        ui._check()
+        assert ui._pit_boxes[number].isEnabled()
+        ui._pit_boxes[number].click()
+        assert share.pit_operator() == number
+        assert not ui._pit_boxes[3 - number].isChecked()
+        assert not share.camera_allowed
+    rig.clock.return_value += 6
+    ui._check()
+    assert ui._pit_boxes[2].isEnabled()  # The host can always revoke a silent guest.
+    tab._source.feed({**snap, "session_generation": 2})
+    assert share.pit_operator() == 0
+    assert ui.active and not ui._pit_boxes[2].isChecked()
+
+
+def _authorize_engineer(rig, snap):
+    tab, ui = rig.tab, rig.invitation
+    tab._runner.running = True
+    tab.set_insim_target("127.0.0.1", 29999)
+    tab._serve.click()
+    _engineer(tab, deepcopy(snap))
+    share = _start(rig)
+    _, data, ticket = share._pair("request", "")
+    ui._code.setText(data["code"])
+    ui._approve.click()
+    assert share._pair("check", ticket)[0] == 200
+    share._devices[1].last_request = rig.clock()
+    ui._check()
+    ui._pit_boxes[1].click()
+    assert share.pit_operator() == 1
+    return share
+
+
+def _relay(rig):
+    snap = _driver(session_generation=1, session_mode="race", track="SO4", view_car_id="XFG")
+    row = next(r for r in snap["standings"] if r.get("view"))
+    row.update(entry_id=12, in_pit=False, is_ai=False, retired=False, finished=False, pit_stops=0)
+    return _authorize_engineer(rig, snap), snap, row
+
+
+def test_insim_handover_waits_for_local_roster_and_lane_exit_before_rearming(rig):
+    ctx = new_context()
+    feed(ctx, is_sta(view_plid=1, flags=ISS_GAME | ISS_MULTI), is_mci(1, lap=3))
+
+    def snapshot():
+        return build_snapshot(ctx, armed=True, samples_count=1)
+
+    share = _authorize_engineer(rig, snapshot())
+    tab = rig.tab
+
+    def publish(*packets):
+        for packet in packets:
+            ctx.update(packet)
+        feed(ctx, is_mci(1, lap=3))
+        tab._source.feed(snapshot())
+        return json.loads(tab._server.remote_document(share._session, "/state.json"))
+
+    enter = InSimPitLane(1, PITLANE_ENTER)
+    leave = InSimPitLane(1, PITLANE_EXIT)
+    start = InSimPit(1, 2, 0, 27, 0, 1, (255, 0, 2, 1), 0)
+    assert publish(enter, start)["me"] and not share.pit_operator()
+    stop = publish(InSimPitStopFinish(1, 10_400))["me"]["last_stop"]
+    assert stop["time_ms"] == 10_400 and stop["number"] == 1
+    assert publish(leave)["me"] and share.pit_operator() == 1
+    assert publish(enter, InSimTakeOverCar(1, 0, 7))["session"]["driver_away"]
+    feed(ctx, is_npl(1, req_i=1, ucid=7, ptype=PTYPE_REMOTE))
+    other = publish(leave)
+    assert other["rows"][0]["handover"]["count"] == 1 and not other["me"]
+    assert not share.pit_operator()
+    returning = publish(enter, InSimTakeOverCar(1, 7, 0))
+    assert not returning["me"] and not share.pit_operator()
+    feed(ctx, is_npl(1, req_i=1))
+    mine = publish()
+    assert mine["me"] and "last_stop" not in mine["me"]
+    assert not share.pit_operator()
+    assert publish(leave)["me"] and share.pit_operator() == 1
+
+
+def test_pit_access_follows_multiple_stops_and_local_stints_only(rig, monkeypatch):
+    tab, ui = rig.tab, rig.invitation
+    monkeypatch.setattr(observer_pit_access, "time", SimpleNamespace(monotonic=rig.clock))
+    send = Mock(return_value=True)
+    monkeypatch.setattr(observer_pit_access, "send_plan", send)
+    share, snap, row = _relay(rig)
+    device = share._devices[1]
+    original = row["name"]
+    grants = {tab._server.pits.grant(device)}
+
+    def update():
+        tab._source.feed(deepcopy(snap))
+        ui._check()
+        assert ui.active and ui._pit_boxes[1].isChecked()
+        assert share._devices[1] is device
+        state = json.loads(tab._server.remote_document(share._session, "/state.json"))
+        assert not state["session"].get("waiting_driver")
+        return state
+
+    for stop in range(1, 5):
+        auth = "Bearer " + tab._server.pits.grant(device)
+        fuel = str(10 + stop)
+        assert send.call_count == stop - 1
+        assert tab._server.pits.submit(device, auth, {"fuel": fuel}, share._active)[0] == 200
+        assert send.call_args.args[0] == (f"/pitins fuel {fuel}",)
+        rig.clock.return_value += 1.5
+        row.update(in_pit=True, pit_stops=stop)
+        assert update()["me"] and not share.pit_operator()
+        assert tab._server.pits.submit(device, auth, {"fuel": fuel}, share._active)[0] == 403
+        if stop == 2:
+            snap["view_local_driver"] = False
+            row.update(name="Co-driver", handover={"count": 1, "previous": original, "lap": 10})
+            for pit in (True, False, True):
+                row["in_pit"] = pit
+                public = update()
+                assert public["session"]["driver_away"] and not public["me"]
+                assert public["rows"] and not any(r["me"] for r in public["rows"])
+                assert share._driver_away and not share.pit_operator()
+                assert not share.set_pits(1, True)
+                assert not share.camera_allowed
+            row.update(name=original, handover={"count": 2, "previous": "Co-driver", "lap": 30})
+            snap["view_local_driver"] = True
+            assert update()["me"] and not share.pit_operator()
+            assert not share._driver_away
+        row["in_pit"] = False
+        assert update()["me"] and share.pit_operator() == 1
+        current = tab._server.pits.grant(device)
+        assert current and current not in grants
+        for old in grants:
+            assert not tab._server.pits.matches(device, "Bearer " + old)
+        grants.add(current)
+    assert send.call_count == 4
+
+
+def test_a_missed_pit_lane_frame_still_expires_the_pre_stop_order(rig):
+    share, snap, row = _relay(rig)
+    device = share._devices[1]
+    pits = rig.tab._server.pits
+    key = pits.grant(device)
+    row["pit_stops"] += 1
+    rig.tab._source.feed(deepcopy(snap))
+    assert pits.grant(device) and not pits.matches(device, "Bearer " + key)
+
+
+def test_local_relay_keeps_timing_but_requires_a_new_operator_link(rig):
+    tab = rig.tab
+    tab._runner.running = True
+    tab.set_insim_target("127.0.0.1", 29999)
+    tab._serve.click()
+    snap = _driver(session_generation=1, session_mode="race", track="SO4", view_car_id="XFG")
+    row = next(r for r in snap["standings"] if r.get("view"))
+    row.update(entry_id=12, in_pit=False, is_ai=False, retired=False, finished=False)
+    _engineer(tab, deepcopy(snap))
+    tab._pit_control.click()
+    assert tab._pit_url()
+    snap["view_local_driver"] = False
+    row["handover"] = {"count": 1}
+    tab._source.feed(deepcopy(snap))
+    assert not tab._pit_url() and not tab._video.isEnabled()
+    assert not tab._server.start_game_video()
+    assert not tab._last_state["me"] and tab._last_state["session"]["driver_away"]
+    snap["view_local_driver"] = True
+    row["handover"] = {"count": 2}
+    tab._source.feed(deepcopy(snap))
+    assert tab._last_state["me"] and tab._video.isEnabled()
+    assert not tab._pit_url()
+
+
+@pytest.mark.parametrize(
+    "reason", ["revoke", "new_race", "new_entry", "finish", "retire", "disconnect"]
+)
+def test_suspended_grant_never_escapes_its_pairing_or_race(rig, reason):
+    tab, ui = rig.tab, rig.invitation
+    share, snap, row = _relay(rig)
+    snap["view_local_driver"] = False
+    row.update(handover={"count": 1, "previous": row["name"], "lap": 10})
+    tab._source.feed(deepcopy(snap))
+    assert ui._pit_boxes[1].isChecked() and ui._pit_boxes[1].isEnabled()
+    assert not share.pit_operator()
+    if reason == "revoke":
+        ui._pit_boxes[1].click()
+    elif reason == "new_race":
+        snap["session_generation"] += 1
+    elif reason == "new_entry":
+        row["entry_id"] += 1
+    elif reason == "disconnect":
+        ui._disconnects[1].click()
+    else:
+        row["finished" if reason == "finish" else "retired"] = True
+    tab._source.feed(deepcopy(snap))
+    snap["view_local_driver"] = True
+    row.update(
+        handover={"count": 2, "previous": row["name"], "lap": 15}, finished=False, retired=False
+    )
+    tab._source.feed(deepcopy(snap))
+    assert not share.pit_operator()
+    assert not ui._pit_boxes[1].isChecked()
+
+
+def test_two_swaps_between_frames_rotate_the_grant_even_with_identical_names(rig):
+    tab = rig.tab
+    share, snap, row = _relay(rig)
+    device = share._devices[1]
+    old = tab._server.pits.grant(device)
+    row.update(handover={"count": 2, "previous": row["name"], "lap": 22})
+    tab._source.feed(deepcopy(snap))
+    assert share.pit_operator() == 1 and not share._driver_away
+    assert not tab._server.pits.matches(device, "Bearer " + old)
 
 
 def test_off_until_requested_and_local_sharing_cannot_overlap(rig, monkeypatch):
@@ -653,6 +898,49 @@ def test_host_cut_discards_a_queued_guest_cut_without_revoking_permission(rig, h
     tab._publish(snap)  # The host cut has not yet been confirmed by LFS.
     feed.request_camera.assert_called_once_with(12, 2, 3)
     assert share.camera_allowed and rig.invitation.active
+
+
+@pytest.mark.parametrize("engineer", [False, True])
+def test_pairing_and_device_permissions_fit_narrow_and_wide_panels(qapp, rig, engineer):
+    from PySide6.QtWidgets import QScrollArea
+
+    tab, ui = rig.tab, rig.invitation
+    tab.resize(450, 640)
+    tab.show()
+    if engineer:
+        share, _, _ = _relay(rig)
+    else:
+        tab._serve.click()
+        share = _pair_spectator(rig)
+    ui._add.click()
+    _, data, ticket = share._pair("request", "")
+    ui._check()
+    qapp.processEvents()
+    qapp.processEvents()
+    scroll = tab.findChild(QScrollArea)
+    assert not scroll.horizontalScrollBar().maximum()
+    assert ui._code_title.buddy() is ui._code
+    assert ui._instructions.y() > ui._code.geometry().bottom()
+    ui._code.setText(data["code"])
+    ui._approve.click()
+    assert share._pair("check", ticket)[0] == 200
+    ui._check()
+    first, second = ui._device_rows.values()
+    for width in (1000, 450, 1000):
+        tab.resize(width, 640)
+        qapp.processEvents()
+        qapp.processEvents()
+        assert not scroll.horizontalScrollBar().maximum()
+        if width == 450:
+            assert second.y() > first.geometry().bottom()
+        else:
+            assert second.x() > first.geometry().right()
+        for number in (1, 2):
+            permission = (ui._pit_boxes if engineer else ui._cameras)[number]
+            assert permission.isVisible() and permission.width() >= permission.sizeHint().width()
+            assert permission.isChecked() == (engineer and number == 1)
+            assert permission.text() in permission.accessibleName()
+            assert ui._disconnects[number].isVisible()
 
 
 def test_add_device_uses_same_link_but_separate_approval_and_camera(rig, host_camera):

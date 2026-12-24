@@ -94,7 +94,7 @@ workspace.dataset.view="overview";
 const matchMedia=()=>({matches:false});
 const state={live:true,rows:[],flags:{yellow:[]},session:{track:"BL1",mode:"practice"}};
 const watched=["flag","progress","driver","driver-inputs","view-car","detail","cards-intro",
-  "card-a","card-b","activate-a","activate-b","obs-a","obs-b","highlights","waiting","total"];
+  ...[..."abcd"].flatMap(key=>["card-"+key,"activate-"+key,"obs-"+key]),"highlights","waiting","total"];
 let changes=0;
 for(const id of watched) for(const key of ["hidden","disabled"]){
   let value=false;

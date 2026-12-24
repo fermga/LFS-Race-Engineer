@@ -18,7 +18,8 @@ Pedals and steering are part of the engineer's own telemetry only.
 The ordinary page is read-only. Studio can separately grant camera control
 for one run of the server. Only a browser with that temporary permission
 can fetch camera choices and submit a choice for Studio to check again.
-This server never follows a browser-supplied path on disk or sends anything to LFS.
+An independent grant lets an engineer submit typed next-stop instructions
+to a verified local driver. The server never follows a browser-supplied path.
 By default it listens on this computer alone (127.0.0.1). Enabling the local
 network (``lan=True``) does not grant camera control.
 
@@ -48,6 +49,7 @@ from ..app_paths import data_dir
 from ..telemetry.observer_feed import observer_state
 from ..telemetry.protocol.packets import SPECTATOR_HUD_MODES, SPECTATOR_VIEWS
 from .observer_page import PAGE
+from .observer_pit_access import LOCAL_OPERATOR, PIT_BODY_LIMIT, PitAccess
 from .observer_signal import VideoSignal
 from .observer_window import window_frames
 
@@ -387,8 +389,10 @@ class ObserverServer:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._camera: _CameraAccess | None = None
+        self.pits = PitAccess()
         self._video: VideoSignal | None = None
         self._engineer = False
+        self._driver_away = False
         self._remote_session: object | None = None
         self._engineer_invitation: object | None = None
         self._environment: str | None = None
@@ -422,9 +426,19 @@ class ObserverServer:
             del public["camera_pedals"]
         body = _encode_timing(public)
         engineer = state.get("me") is not None
+        session = state.get("session")
+        away = bool(
+            not engineer
+            and state.get("live")
+            and isinstance(session, dict)
+            and session.get("driver_away") is True
+        )
         with self._lock:
-            if self._engineer != engineer:
+            if not engineer or not state.get("live"):
+                self.pits.update(None)
+            if self._engineer != engineer or self._driver_away != away:
                 self._engineer = engineer
+                self._driver_away = away
                 self._remote_session = None
                 self._camera = None
                 if self._video:
@@ -464,7 +478,11 @@ class ObserverServer:
         """Check the current session under the lock, excluding a waiting engineer."""
         return self._remote_session is not None and (
             session is self._remote_session
-            or (self._engineer and session is not None and session is self._engineer_invitation)
+            or (
+                (self._engineer or self._driver_away)
+                and session is not None
+                and session is self._engineer_invitation
+            )
         )
 
     def remote_document(self, session: object, path: str) -> bytes | None:
@@ -593,7 +611,7 @@ class ObserverServer:
         addresses = lan_addresses()
         address = addresses[0] if addresses else "127.0.0.1"
         with self._lock:
-            if not self._server:
+            if not self._server or self._driver_away:
                 return ""
             if self._video is None:
                 self._video = VideoSignal()
@@ -650,6 +668,13 @@ class ObserverServer:
                 self.send_header("Cache-Control", "no-store")
                 if environment:
                     self.send_header("X-LFS-Environment", environment)
+                if (
+                    self.path == "/state.json"
+                    and status == HTTPStatus.OK
+                    and self._same_origin()
+                    and owner.pits.matches(LOCAL_OPERATOR, self._single("Authorization"))
+                ):
+                    self.send_header("X-LFS-Pits", self._single("Authorization")[7:])
                 self.send_header("Referrer-Policy", "same-origin")
                 self.send_header("X-Content-Type-Options", "nosniff")
                 self.end_headers()
@@ -768,7 +793,7 @@ class ObserverServer:
 
             def _signal(self) -> None:
                 with owner._lock:
-                    video = owner._video
+                    video = None if owner._driver_away else owner._video
                 if (
                     not video
                     or not self._same_origin()
@@ -794,6 +819,18 @@ class ObserverServer:
 
             def do_POST(self) -> None:
                 self.close_connection = True
+                if self.path == "/pits":
+                    auth = self._single("Authorization")
+                    if not self._same_origin() or not owner.pits.matches(LOCAL_OPERATOR, auth):
+                        self._reply(HTTPStatus.FORBIDDEN)
+                        return
+                    fields = self._read_json(PIT_BODY_LIMIT)
+                    if fields is not None:
+                        status, result = owner.pits.submit(
+                            LOCAL_OPERATOR, auth, fields, lambda: owner._server is self.server
+                        )
+                        self._reply(status, _encode(result))
+                    return
                 if self.path == "/video":
                     self._signal()
                     return
@@ -865,6 +902,7 @@ class ObserverServer:
     def stop(self) -> None:
         """Stop serving (no-op while stopped)."""
         self.disable_camera()
+        self.pits.update(None)
         with self._lock:
             server, self._server = self._server, None
             self._remote_session = None

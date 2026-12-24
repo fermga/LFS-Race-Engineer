@@ -58,10 +58,19 @@ is set in `[tool.coverage.report]` in `pyproject.toml`.
   approve a guest. Only in *Spectator*, with capture stopped and InSim
   camera permission, may the host grant that guest manual LFS driver
   and view selection for the current invitation. Transferring control
-  revokes the previous operator's grant and pending commands. Keep A/B
+  revokes the previous operator's grant and pending commands. Keep cards
   and map tracking independent. *Race engineer* has no camera controls.
   Keep the LAN listener, local video sharing, *Auto*, LFS
   panel choices, replay commands and skin requests out of the tunnel.
+  F12 requires separate approval. Local control links cover one stop.
+  In a race, suspend the remote device grant on pit entry or handover.
+  Allow revocation while paused and resume only for the same authorised
+  device, local driver, car and race. Recheck the driver over loopback
+  before sending each reviewed and confirmed order. Never relay arbitrary
+  commands or replay old orders. During a handover share only public timing
+  with the remote engineer. Pause video and disable controls.
+  Track the car by `entry_id` for cards and the map. Include `handover.count`
+  in driver identity checks, even when both drivers use the same name.
   Test the dedicated loopback listener with a fake connector, including
   wrong origins, expiry, mode changes and immediate rejection of pending
   commands on revocation without ending timing or video. Keep invitation

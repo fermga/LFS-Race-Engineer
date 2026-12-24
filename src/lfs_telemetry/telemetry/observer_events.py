@@ -8,10 +8,13 @@ from typing import Any, NamedTuple
 _LIMIT = 40
 _LOST_S = 4.0
 _Driver = tuple[int, str]
+_Entry = tuple[int, int | str]
 _Event = dict[str, Any]
 
 
 class _Sample(NamedTuple):
+    name: str
+    handovers: int
     lap: int | None
     last_ms: int | None
     best_ms: int | None
@@ -45,10 +48,19 @@ def _notices(row: Mapping[str, Any]) -> dict[str, _Event]:
 
 
 def _sample(row: Mapping[str, Any], before: _Sample | None) -> _Sample:
+    # Keep the last confirmed takeover count through delayed or older
+    # pictures. A spelling change alone is never evidence of a handover.
+    handovers = before.handovers if before else 0
+    handover = row.get("handover")
+    if type(row.get("entry_id")) is int and isinstance(handover, Mapping):
+        reported = handover.get("count")
+        if type(reported) is int and reported > handovers:
+            handovers = reported
     # A missing MCI position suppresses flags and brief notices. Preserve
     # the last reliable set across a delay but keep independent InSim facts.
     notices = before.notices if before else None
     split_count = before.split_count if before else None
+    retired = bool(row["events"].get("retired"))
     if row["x"] is not None:
         notices = _notices(row)
         # A delayed MCI can briefly hide the whole prefix of timed sectors.
@@ -57,7 +69,12 @@ def _sample(row: Mapping[str, Any], before: _Sample | None) -> _Sample:
         if before and row["lap"] == before.lap and row["last_ms"] == before.last_ms:
             count = max(count, before.split_count or 0)
         split_count = count
+    elif before:
+        # A missing MCI report cannot undo an already confirmed retirement.
+        retired = retired or before.retired
     return _Sample(
+        row["name"],
+        handovers,
         row["lap"],
         row["last_ms"],
         row["best_ms"],
@@ -65,7 +82,7 @@ def _sample(row: Mapping[str, Any], before: _Sample | None) -> _Sample:
         row["stops"],
         row["penalty"],
         row["finished"],
-        bool(row["events"].get("retired")),
+        retired,
         notices,
         split_count,
     )
@@ -75,6 +92,16 @@ def _event(driver: _Driver, lap: int | None, kind: str, value: str | int | None 
     event: _Event = {"plid": driver[0], "name": driver[1], "lap": lap or None, "kind": kind}
     if value is not None:
         event["value"] = value
+    return event
+
+
+def _handover(driver: _Driver, change: Mapping[str, Any]) -> _Event:
+    # Only the last reported swap is known if several occurred between
+    # pictures. The current lap and the last name seen may both be wrong.
+    event = _event(driver, change.get("lap"), "handover")
+    event["previous"] = change.get("previous")
+    if event["previous"] and (runs := change.get("previous_runs")):
+        event["previous_runs"] = [part.copy() for part in runs]
     return event
 
 
@@ -140,8 +167,8 @@ class EventWatch:
 
     def __init__(self) -> None:
         self._events: list[_Event] = []
-        self._previous: dict[_Driver, _Sample] = {}
-        self._leader: _Driver | None = None
+        self._previous: dict[_Entry, _Sample] = {}
+        self._leader: _Entry | None = None
         self._best_ms: int | None = None
         self._session: tuple[Any, ...] | None = None
         self._lap = 0
@@ -195,26 +222,35 @@ class EventWatch:
             self._best_ms = best
             record_ms = best
 
-        current: dict[_Driver, _Sample] = {}
+        current: dict[_Entry, _Sample] = {}
         changes: list[_Event] = []
-        leaders: list[_Driver] = []
+        leaders: list[_Entry] = []
         for row in state["rows"]:
             if not row["plid"]:
                 continue
             driver = (row["plid"], row["name"])
-            before = self._previous.get(driver)
+            # The car keeps its race position, stop count and penalties
+            # across a driver swap. Older snapshots have no entry ID.
+            entry_id = row.get("entry_id")
+            entry = (driver[0], entry_id) if type(entry_id) is int else driver
+            if entry in current:
+                continue  # At most one set of changes per car in this picture.
+            before = self._previous.get(entry)
             if before and before.lap and row["lap"] is not None and row["lap"] < before.lap:
                 # The same name and PLID can be reused after a reset.
                 before = None
-            sample = current[driver] = _sample(row, before)
+            sample = current[entry] = _sample(row, before)
             if race and row["pos"] == 1:
-                leaders.append(driver)
+                leaders.append(entry)
             if before is None:
                 continue
+            if sample.handovers > before.handovers:
+                changes.append(_handover(driver, row["handover"]))
             changes.extend(_status_changes(driver, before, sample))
             if (
                 before.split_count is not None
                 and sample.split_count is not None
+                and sample.split_count > before.split_count
                 and sample.lap == before.lap
                 and sample.last_ms == before.last_ms
                 and not sample.pit
@@ -254,7 +290,8 @@ class EventWatch:
             and self._leader in current
             and not state["flags"]["finish"]
         ):
-            changes.append(_event(leader, current[leader].lap, "leader"))
+            leading = current[leader]
+            changes.append(_event((leader[0], leading.name), leading.lap, "leader"))
         if leader is not None or self._leader not in current:
             self._leader = leader
         self._previous = current

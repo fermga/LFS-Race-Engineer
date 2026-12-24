@@ -14,11 +14,12 @@ pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
 from PySide6.QtCore import QLineF, QPointF
-from PySide6.QtGui import QFontMetricsF, QImage, QPainter, QTransform
+from PySide6.QtGui import QColor, QFontMetricsF, QImage, QPainter, QTransform
 
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.theme import MAP_ARROW_COLORS
+from lfs_telemetry.studio.widgets._plot_items import TrackOutlineItem
 from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
 from lfs_telemetry.studio.widgets.live_modules._example import ExampleSource
 from lfs_telemetry.studio.widgets.live_modules.track_map import (
@@ -30,6 +31,13 @@ from lfs_telemetry.studio.widgets.live_modules.track_map import (
     _projection,
 )
 from lfs_telemetry.telemetry.map_markers import map_splits
+from lfs_telemetry.telemetry.map_pits import map_pit_paths
+from lfs_telemetry.telemetry.map_style import (
+    MAP_PIT_WIDTH_M,
+    MAP_RGBA,
+    MAP_SECTOR_COLORS,
+    MAP_STYLE,
+)
 from lfs_telemetry.telemetry.observer_feed import observer_state
 from lfs_telemetry.telemetry.track.loader import cached_track_geometry
 from tests.studio._live_fixtures import dispose
@@ -73,18 +81,18 @@ def test_observer_and_overlay_agree_for_the_same_capture(panel, mode):
         assert all(c.arrow == ("own" if c.own else "unknown") for c in overlay)
 
 
-def test_lfs_palette_and_pit_badges(panel):
+def test_position_colours_include_ai_and_preserve_pit_badges(panel):
     win, source, example = panel
     source.feed(example)
     cars = {car.position: car for car in win._build_view().cars}
     assert cars[4].own and cars[11].pit
     expected = {
         1: (255, 255, 192),
-        2: (32, 176, 240),
+        2: (224, 224, 32),
         3: (224, 224, 32),
         4: (32, 224, 32),
         5: (255, 160, 0),
-        8: (48, 48, 240),
+        8: (255, 160, 0),
         12: (208, 96, 0),
     }
     image = win.render_to_image()
@@ -113,7 +121,7 @@ def test_driver_and_rivals_have_identical_size_and_no_glow(panel):
     def coverage(image):
         return [image.pixelColor(x, y).alpha() for x in range(64) for y in range(64)]
 
-    assert coverage(marker("own")) == coverage(marker("ai_ahead"))
+    assert coverage(marker("own")) == coverage(marker("ahead"))
 
 
 @pytest.mark.parametrize("mode", ["practice", "qualifying"])
@@ -182,7 +190,9 @@ def test_missing_or_unreliable_positions_clear_the_map(panel, updates, message):
 
 
 def _badges(win, cars):
-    return _pit_badges(cars, win._area(), win._unit(), QFontMetricsF(win._font(10)))
+    return _pit_badges(
+        cars, win._area(), win._unit(), QFontMetricsF(win._font(9.5)), win._timing_areas
+    )
 
 
 @pytest.mark.parametrize("place", [1, 4, 12])
@@ -246,7 +256,7 @@ def test_reuse_the_road_and_ignore_nonvisual_changes(panel):
     assert win._road.cacheKey() != key
 
 
-def test_cached_timing_lines_have_distinct_colours_and_no_text(panel, monkeypatch):
+def test_cached_timing_lines_use_white_and_light_grey_without_text(panel, monkeypatch):
     from lfs_telemetry.studio.widgets.live_modules import track_map
 
     class RoadPainter(QPainter):
@@ -262,9 +272,8 @@ def test_cached_timing_lines_have_distinct_colours_and_no_text(panel, monkeypatc
     splits = map_splits("BL1", nodes)
     image = win._background("BL1", splits)
     projection = _projection(route, win._area(), win._px(13))
-    for line, colour in zip(
-        (route.start, *splits), ("#ffffff", "#ffd166", "#55d9ff", "#ff82c8"), strict=True
-    ):
+    assert MAP_SECTOR_COLORS == ("#b6c4d2",) * 3
+    for line, colour in zip((route.start, *splits), ("#ffffff", *MAP_SECTOR_COLORS), strict=True):
         centre, _, _ = _gate(route, line, projection, 0)
         pixel = centre * image.devicePixelRatio()
         assert image.pixelColor(int(pixel.x()), int(pixel.y())).name() == colour
@@ -297,6 +306,180 @@ def test_split_lines_refresh_the_cached_track_and_stay_under_the_cars(panel):
     assert win._road.cacheKey() != key
 
 
+def _assert_gate_visible(win, image, circuit, line, colour):
+    projection = _projection(circuit, win._area(), win._px(13))
+    middle, normal, span = _gate(circuit, line, projection, win._px(10))
+    expected = QColor(colour).getRgb()[:3]
+    dpr = image.devicePixelRatio()
+    # Look near either end, outside the marker of a driver on the line.
+    # The middle can be hidden by that driver. Edge pixels are antialiased.
+    for sign in (-1, 1):
+        point = (middle + normal * (sign * (span - win._px(1)))) * dpr
+        x0, y0 = int(point.x()), int(point.y())
+        for x in range(x0 - 1, x0 + 2):
+            for y in range(y0 - 1, y0 + 2):
+                pixel = image.pixelColor(x, y).getRgb()[:3]
+                if max(abs(a - b) for a, b in zip(pixel, expected, strict=True)) < 18:
+                    return
+    pytest.fail(f"Timing stripe {colour} not visible at {middle}")
+
+
+def test_preview_shows_aston_finish_and_all_three_splits_even_at_minimum_size(panel):
+    win, source, example = panel
+    win.resize(146, 137)
+    source.feed(example)
+    view = win._build_view()
+    assert view.track == "AS5" and example["num_sectors"] == 4
+    assert view.splits == map_splits("AS5", [93, 308, 641])
+    image = win.render_to_image()
+    circuit = _circuit(view.track)
+    colours = (MAP_STYLE["finish"], *MAP_SECTOR_COLORS)
+    for gate, colour in zip((circuit.start, *view.splits), colours, strict=True):
+        _assert_gate_visible(win, image, circuit, gate, colour)
+    assert len(win._timing_areas) == 5  # Finish, direction arrow and three timing lines.
+    ((car, badge),) = _badges(win, view.cars)
+    assert car.position == 11
+    assert not any(badge.intersects(area) for area in win._timing_areas)
+
+
+@pytest.mark.parametrize("size", [(146, 137), (244, 228)])
+@pytest.mark.parametrize("track,nodes", [("BL1", [94, 254]), ("AS7R", [285, 481, 15])])
+def test_timing_lines_survive_crossings_and_the_loss_of_positions(panel, size, track, nodes):
+    win, source, _ = panel
+    win.resize(*size)
+    circuit = _circuit(track)
+    frame = {"track": track, "split_nodes": nodes, "num_sectors": len(nodes) + 1}
+    lines = (circuit.start, *map_splits(track, nodes))
+    cars = [
+        {"view": idx == 0, "x": line.x, "y": line.y, "heading_rad": 0}
+        for idx, line in enumerate(lines)
+    ]
+    for positions in (cars, []):
+        source.feed({**frame, "standings": positions})
+        image = win.render_to_image()
+        assert len(win._build_view().cars) == len(positions)
+        colours = (MAP_STYLE["finish"], *MAP_SECTOR_COLORS[: len(nodes)])
+        for line, colour in zip(lines, colours, strict=True):
+            _assert_gate_visible(win, image, circuit, line, colour)
+
+
+@pytest.mark.parametrize("track", ["AU3", "AU4"])
+def test_drag_strip_finish_is_not_the_first_point(panel, track):
+    win, source, _ = panel
+    source.feed({"track": track, "split_nodes": [57], "num_sectors": 2, "standings": []})
+    circuit = _circuit(track)
+    geometry = cached_track_geometry(track)
+    assert not geometry.closed
+    (split,) = win._build_view().splits
+    image = win.render_to_image()
+    for line, node, colour in [
+        (circuit.start, 79, MAP_STYLE["finish"]),
+        (split, 57, MAP_SECTOR_COLORS[0]),
+    ]:
+        (point,) = geometry.xy[geometry.pth_node == node]
+        assert (line.x, line.y) == pytest.approx(point, abs=0.005)
+        _assert_gate_visible(win, image, circuit, line, colour)
+
+
+@pytest.mark.parametrize("track", ["AU1", "AU2", "BL4", "LA1", "LA2", "WE3"])
+def test_untimed_areas_have_no_invented_finish(track):
+    assert _circuit(track).start is None
+
+
+@pytest.mark.parametrize("track", ["AS5", "AS5R", "BL1", "BL1R", "AU3", "LA1"])
+def test_cached_finish_arrow_follows_the_real_direction_of_travel(panel, monkeypatch, track):
+    from lfs_telemetry.studio.widgets.live_modules import track_map
+
+    win, _, _ = panel
+    win.resize(146, 137)
+    calls = []
+    make_arrow = track_map.direction_arrow
+
+    def observe(finish, area, unit):
+        path = make_arrow(finish, area, unit)
+        calls.append((finish, area, unit, path))
+        return path
+
+    monkeypatch.setattr(track_map, "direction_arrow", observe)
+    image = win._background(track, ())
+    assert win._background(track, ()).cacheKey() == image.cacheKey()
+    if track == "LA1":
+        assert not calls
+        return
+    ((finish, area, unit, arrow),) = calls
+    assert area == win._area() and unit == win._unit()
+    assert not arrow.isEmpty() and area.contains(arrow.boundingRect())
+    geometry = cached_track_geometry(track)
+    row = 0 if geometry.closed else int((geometry.pth_node == 79).nonzero()[0][0])
+    projection = _projection(_circuit(track), area, win._px(13))
+    edges = [projection.map(QPointF(*p)) for p in geometry.drive_edges()[row]]
+    # Even where the mark extends beyond the road, it runs from driver's
+    # left to driver's right, so the shared arrow points along the lap.
+    assert QLineF(finish.center(), (edges[0] + edges[1]) / 2).length() < 0.01
+    assert QPointF.dotProduct(finish.p2() - finish.p1(), edges[1] - edges[0]) > 0
+    base, tip = arrow.elementAt(0), arrow.elementAt(1)
+    forward = QPointF(tip.x - base.x, tip.y - base.y)
+    dx, dy = geometry.xy[row + 1] - geometry.xy[row]
+    assert QPointF.dotProduct(forward, QPointF(dx, -dy)) > 0
+    assert math.hypot(forward.x(), forward.y()) >= 11.99
+
+
+@pytest.mark.parametrize("code,counts", [("RO1", [138, 167]), ("BL1", [146]), ("AU3", [])])
+def test_pit_paths_are_open_and_drawn_under_the_cached_road(panel, monkeypatch, code, counts):
+    from lfs_telemetry.studio.widgets.live_modules import track_map
+
+    win, _, _ = panel
+    lanes = map_pit_paths(code, cached_track_geometry(code))
+    assert [len(lane) for lane in lanes] == counts
+    circuit = _circuit(code)
+    path = circuit.pit_lanes
+    assert path.elementCount() == sum(counts)
+    index = 0
+    for lane in lanes:
+        for i, point in enumerate(lane):
+            element = path.elementAt(index)
+            assert element.isMoveTo() == (i == 0)
+            assert (element.x, element.y) == pytest.approx(point, abs=0.005001)
+            index += 1
+
+    strokes = []
+
+    class RoadPainter(QPainter):
+        def strokePath(self, path, pen):
+            strokes.append((path, pen))
+            super().strokePath(path, pen)
+
+    monkeypatch.setattr(track_map, "QPainter", RoadPainter)
+    win._background(code, ())
+    projection = _projection(circuit, win._area(), win._px(13))
+    assert strokes[2 if lanes else 0][0] == projection.map(circuit.path)
+    if lanes:
+        guide, pen = strokes[0]
+        assert guide == projection.map(path)
+        assert win._area().contains(guide.boundingRect())
+        assert pen.color().getRgb()[:3] == MAP_RGBA["pitLane"][:3]
+        assert pen.widthF() == pytest.approx(MAP_PIT_WIDTH_M * projection.m11())
+        assert strokes[1][0] == guide
+        assert strokes[1][1].color().getRgb() == MAP_RGBA["pitGuide"]
+        assert strokes[1][1].isCosmetic()
+
+
+@pytest.mark.parametrize("track", ["FE3", "FE4", "KY3", "KY4", "KY7"])
+@pytest.mark.parametrize("reverse", ["", "R"])
+def test_bridge_crossings_stay_paved_in_analysis_and_overlay(panel, track, reverse):
+    code = track + reverse
+    geometry = cached_track_geometry(code)
+    edges = geometry.drive_edges()
+    item = TrackOutlineItem()
+    item.set_edges(edges[:, 0], edges[:, 1], closed=geometry.closed)
+    analysis = item.path()
+    overlay = _circuit(code).path
+    for i, (x, y) in enumerate(edges.mean(axis=1)):
+        middle = QPointF(x, y)
+        assert analysis.contains(middle), (code, i)
+        assert overlay.contains(middle), (code, i)
+
+
 @pytest.mark.parametrize("track", ["BL1", "BL1R", "SO4", "AS5", "RO1", "RO3", "RO11", "LA1"])
 def test_projection_has_one_scale_and_keeps_north_up(panel, track):
     win, _, _ = panel
@@ -308,6 +491,9 @@ def test_projection_has_one_scale_and_keeps_north_up(panel, track):
     geometry = cached_track_geometry(track)
     edges = geometry.drive_edges()
     assert len(route.sections) == geometry.num_nodes
+    if not geometry.closed:
+        assert route.start is None
+        return
     gate, normal, span = _gate(route, route.start, projection, 0)
     # Both ends of the finish must coincide with the two edges, even
     # when the first PTH node is close to one side of the road.

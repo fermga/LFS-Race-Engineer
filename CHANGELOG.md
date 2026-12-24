@@ -5,9 +5,74 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+- **Standings.** Driver cards, the Engineer header and the standings
+  in Observer and the expanded Session info overlay
+  show only applied penalties and retirements beside names.
+  The compact personal view shows penalties only. Pit stops retain
+  their own count. The action log avoids repeated retirements and splits
+  after missing positions.
+- **Observer workspace.** The header keeps navigation separate from
+  session timing. Expand the entire Observer or just its video. On a
+  narrow timing board, reveal all columns and scroll with names in view.
+  Overview groups each driver's speed and last lap under their selector.
+  The replay clock and camera controls fit narrow screens. On landscape
+  phones, expanded video keeps its controls alongside the picture.
+  A gap in recorded timing no longer clears A–D selections. The video
+  buffer skips each car's interval graph to reduce memory use.
+  Studio groups sharing options and permissions by device.
+- **Circuit maps.** AI drivers now use the same position colours as
+  other drivers. A white arrow beside the finish points in the direction
+  of travel. Light grey split lines stay visible at small scales.
+  Analysis can recover the layout's marks for recordings without splits.
+  AU3 and AU4 use their actual finish on the open path.
+  Analysis and Observer now keep the road visible at bridges and
+  underpasses, matching the live overlay. All three show pit paths
+  on 83 layouts, including 16 with two routes.
+- **Observer → Driver tracking.** Open one driver card without a
+  comparison or choose up to four different drivers in A, B, C and D.
+  Each card compares its driver with all the others selected. In
+  *Race engineer*, turn on `Δ Obs` per card to include your own car
+  if it is outside the selection. This option starts off.
+  Use *Compact view* for live readings without the comparison rows.
+  Selecting a driver or pressing their letter brings the card into view.
+- **Observer → Engineer → Next stop.** A verified local driver can
+  grant a trusted engineer permission to prepare F12 instructions.
+  The engineer can jump to the stop from the driver heading. Validation
+  points to the affected controls and returning from review preserves
+  the draft at the first changed group.
+  Set the total range after refuelling in laps to one decimal place.
+  Leave it blank to keep F12 or enter zero to skip refuelling. With
+  measured fuel use, Observer rounds up to LFS's whole units, caps the
+  addition at a full tank and shows projected range and finish margin
+  in laps. Confirmed tank capacity also enables litres to add. If the
+  order changes during review, review it again. Sent orders stay fixed.
+  Pressure and camber are visible by wheel from the start, with an
+  option to adjust by axle. Untouched controls preserve F12 symmetry.
+  Tyre wear stays in percent. Repairs, compounds and wings are optional.
+  Studio rechecks the car model before sending a plan when the model
+  is known. A renewed grant invalidates any order still under review.
+  Pressure replies use the same bar scale as the form. Interrupted
+  replies leave orders and cancellations unconfirmed.
+  The ordinary timing link stays read-only. Local control links cover
+  one stop. A separately authorised Internet engineer can manage stops
+  throughout a race. Pit entry or a handover pauses control. It resumes
+  without a new code for the same driver, car, race and authorised
+  device. The host can revoke it while paused. Each new order requires
+  review and confirmation. Old orders are never sent again automatically.
+- **Observer → Engineer → Last stop.** Read the time stationary without
+  F12 access. Matching service data shows the stop number, completed
+  laps, tyres fitted or kept by wheel, refuelling, repairs and setup
+  changes. Range at pit exit and finish margin appear when available.
+- **Observer driver handovers.** Cards, map tracking and the halo stay
+  with the car. The Actions log identifies the previous driver and
+  lap when known. A replacement car cannot inherit the selection.
+  Duplicate car IDs or conflicting driver data now hide private readings
+  and revoke pit access. During a handover remote engineers see only
+  public timing. Controls turn off and video pauses. The player
+  tries to resume an active stream when the driver returns.
 - **Observer → Engineer → Radar.** The 360° dial uses the same range,
   automatic zoom, colours and side warnings as the overlay. It works
-  with the overlay closed and video off. Map and A/B choices never
+  with the overlay closed and video off. Map and card choices never
   change which car sits at the centre.
 - **Observer timing.** Rewinding within a lap clears later actions,
   battles and position changes. Driver changes and pit stops reset
@@ -46,14 +111,14 @@ versioning; dates are UTC.
   resolution once when capacity returns. Audio skips missed blocks after
   a stall. The player distinguishes an interrupted audio track from
   missing audio and keeps the viewer's mute setting when sound returns.
-- **Observer corrections.** A/B positions show the session record and
+- **Observer corrections.** Card positions show the session record and
   split trend. Battle intervals retain their timing colour. Engineer
   sector comparisons skip retired rivals. Rewinding before the first
   recorded timing sample hides future positions and alerts. Delayed video
   keeps the recorded sector colours, finish flag and driver details
   instead of mixing in live timing after a connection error. Spectator
   video no longer opens an OutGauge listener for the removed pedal layer.
-- **Timing colours.** Observer, A/B cards, spectator video and the
+- **Timing colours.** Observer standings, driver cards and the
   *Session info* overlay use purple positions for the fastest race lap,
   pole or best practice lap. Tied pole goes to the first driver listed.
   Last laps show session records in purple, personal bests in green
@@ -72,13 +137,14 @@ versioning; dates are UTC.
   overlay. Enable camera control in Studio first. Sharing online resets
   old control links. Granting control to an Internet guest revokes the
   local browser link. Starting capture cancels pending camera changes.
-- **Track maps.** Analysis and Observer draw the road and both edges
+- **Track maps.** Analysis, Observer and the overlay draw both road edges
   from the same geometry for 95 layouts, including varying widths and
   asymmetric sections. The edges are visual guides. A matching local
   `.pth` file takes priority in Analysis. The overlay keeps a plain
   background.
 - **Aerial picture.** Analysis and Observer show the calibrated
-  picture at 35% opacity by default when available. LA has no picture
+  picture at 35% opacity by default when available. Observer raises this
+  to 68% when following a car. LA has no picture
   and coverage is partial on KY8 and KY8R. Toggle or retry the picture in Observer's
   *Map* header. If it fails to load, the map remains usable. Observer
   shares only bundled pictures. Private images stay on the host PC.
@@ -119,16 +185,16 @@ versioning; dates are UTC.
 - **Let my guest choose the LFS driver and camera.** In *Spectator*,
   both browsers start read-only. The host can grant manual camera
   control to one guest for this invitation. Ticking the other device's
-  box transfers control. No LAN operator link is required. A/B and map
+  box transfers control. No LAN operator link is required. Cards and map
   tracking stay independent. Unticking the box or losing permission
   immediately removes the controls while timing and video continue.
   Internet guests cannot use *Auto*, control replay playback or request
   skins. *Race engineer* never grants camera access.
 - **Invite my engineer before driving.** With capture running and InSim
   connected, pair before leaving the garage, even if other drivers are
-  already on track. The permission survives
+  already on track. Browser pairing survives
   pit visits, race restarts and session changes. When the local driver
-  cannot be verified, *Waiting for the driver* replaces all readings.
+  cannot be verified, private readings disappear.
   Fresh telemetry resumes automatically once the capture verifies the
   local driver again. A spectator link never gains private telemetry.
 - **Video quality.** Local and Internet sharing now target up to
@@ -143,9 +209,9 @@ versioning; dates are UTC.
   WebRTC stream with optional LFS audio.
   The host and each viewer see each other's public IP
   addresses. Visible menus and chat are part of the picture.
-  The stream continues while the engineer
-  waits for driver data. Video and audio never cross the tunnel.
-  If NAT, IPv6 or blocked UDP prevents video, timing, A/B comparisons,
+  Driver handovers pause the engineer's video. Video and audio never
+  cross the tunnel.
+  If NAT, IPv6 or blocked UDP prevents video, timing, driver cards,
   the map and shared telemetry remain available.
 - **Observer → Spectator → Launch LFS for spectating.** On Windows,
   select `LFS.exe` once to launch with InSim on the configured port.
@@ -165,7 +231,7 @@ versioning; dates are UTC.
   on Windows build 20348 or later. If unavailable, video continues
   silently. The Windows installer includes the video components.
 - **Observer → Race engineer.** The optional live video is now part
-  of *Overview*, *Drivers*, *Map* and *Engineer*. Open *Engineer* to
+  of *Overview*, *Driver tracking*, *Map* and *Engineer*. Open *Engineer* to
   see a larger picture beside the driver's telemetry. The same stream
   continues across tabs. Enter full screen directly from any view.
   The picture has no added layers or filters. Sound and permissions
@@ -181,10 +247,8 @@ versioning; dates are UTC.
   send the window to one other device using a single-use code.
   The receiving player starts muted and grants no camera control.
   *Stop sharing* ends the LAN stream and keeps the local preview.
-- **Spectator → Broadcast → Layers.** *Session* and alerts start off.
-  *Session* cycles through the whole field. Races show laps, last lap times,
-  leader gaps, intervals and stops. Practice and qualifying show best
-  laps, gaps and intervals. Under *When it happens*, independently
+- **Spectator → Broadcast → Layers.** The standings stay outside the
+  picture. Temporary alerts start off. Under *When it happens*, independently
   enable alerts for session records, battles, pit activity and key
   incidents. *Actions* stays outside the video. Graphics follow playback
   in each viewer's browser. Choose *Modern* (default), *Vintage* or
@@ -204,9 +268,9 @@ versioning; dates are UTC.
 
 - **Watch a race as a spectator in LFS.** Join the session, enable InSim
   and open *Observer → Spectator* in Studio. Follow the live standings,
-  map and battles, compare any two drivers and check *Actions* below the map
+  map and battles, compare up to four drivers and check *Actions* below the map
   without driving or starting a capture. You can watch one car in LFS,
-  follow another on the map and compare two others at the same time.
+  follow another on the map and check other drivers' cards at the same time.
   *Spectator* is the default even when driving. If no capture is receiving
   InSim data, Studio connects directly to InSim for public timing without
   recording CSVs.
@@ -236,7 +300,7 @@ versioning; dates are UTC.
   optionally give a trusted LAN operator a separate link to control the LFS
   camera with the same driver, view and *Auto* controls as the desktop
   panel. Untick the permission to revoke the link.
-  The normal link stays read-only. A, B and *Follow on map* remain
+  The normal link stays read-only. Cards and *Follow on map* remain
   independent of the LFS view.
 - **Spectator replay.** For local replay, use *Show LFS window*
   in Chrome or Edge on the LFS PC. Video is silent by default.
@@ -282,9 +346,10 @@ versioning; dates are UTC.
   The map caches the fixed background and smooths uneven position
   updates at up to 30 FPS without increasing the 10 Hz polling rate.
   Switching circuits or reconnecting cancels outstanding map requests.
-- **Map colours.** Both Observer modes show A in cyan and B in lilac. In
-  *Race engineer* your car stays green even on a card, and remaining
-  cars keep their relative colours. In *Spectator* the other arrows
+- **Map colours.** Both Observer modes show A in electric blue, B in fuchsia,
+  C in cyan and D in lilac. In *Race engineer* your car stays
+  green even on a card, and remaining cars keep their relative colours.
+  In *Spectator* the other arrows
   follow the standings. P1 is gold, P2 blue-tinted silver, P3 bronze
   and the rest white. In practice and qualifying only drivers with a
   timed lap count. Comparison cards leave the overlay map unchanged.
@@ -307,17 +372,7 @@ versioning; dates are UTC.
   between the gaps in both layouts and each driver's penalty beside
   their name in the expanded standings. Labels clear when LFS lifts
   the penalty and the standings keep the order reported by LFS.
-- **Driver notices.** Session info and Observer show retirements and
-  repair work in all sessions. The spanner changes from purple to green
-  at the confirmed end of a repair stop. Mechanical warnings only
-  appear for the observed car. Compact Session info shows that car's
-  notices and the expanded view marks each affected row.
-  Observer distinguishes contact between cars, object hits, wall
-  contact and cars outside the track path. Driver details show closing
-  speed when available. The intensity bands do not estimate damage.
-- **Observer highlights.** Blue brackets in the standings mark up to
-  three race battles. The chasing driver's row shows the change in gap
-  between timing points. *Improving laps* compares cumulative splits with
+- **Observer highlights.** *Improving laps* compares cumulative splits with
   personal bests in practice and qualifying and with provisional pole
   in qualifying.
 - **Session log.** Scroll below the map for the latest 40 confirmed
@@ -348,24 +403,22 @@ versioning; dates are UTC.
   refuelling and rival changes refresh the affected readings immediately.
   Race order, battle detection, speed, gear, lap clock, tyres, flags
   and alerts stay live.
-- **Observer layout.** *Overview* brings together the standings, A/B
+- **Observer layout.** *Overview* brings together the standings, driver
   selectors and driver summaries. On desktop it also shows the map
-  and log. *Map* enlarges both and *Drivers* opens full cards for
-  comparison. Both keep compact standings on desktop. *Race engineer*
+  and log. *Map* enlarges both and *Driver tracking* opens full cards.
+  Both keep compact standings on desktop. *Race engineer*
   adds your summary to *Overview* and a dedicated *Engineer* view with
   your telemetry beside the map and log. Phones show one task at a
-  time. Switching views preserves A, B and the car you follow.
-- **Driver cards.** Right-click a standings row or map arrow for *Mark as A*,
-  *Mark as B* or *Follow on map*. For assigned drivers the menu offers *Clear A*
-  or *Clear B*. For the car you follow it offers *Full map*. The three
-  lists provide the same controls on touchscreens.
+  time. Switching views preserves the cards and the car you follow.
+- **Driver cards.** Right-click a standings row or map arrow to assign
+  or clear a card from A to D, or choose *Follow on map*. For the car
+  you follow the menu offers *Full map*. On touchscreens use the lists.
   A regular click or tap highlights the row and places a white halo
-  around the car's arrow. Both cards, map tracking and the LFS camera
+  around the car's arrow. Cards, map tracking and the LFS camera
   stay unchanged. Esc clears only the highlight.
 - **Observer comparisons.** See speed, lap times, three-lap pace,
-  sectors, stops and intervals. Card A shows `A − B` and B shows
-  `B − A`. In *Race engineer*, each rival's `Δ Obs` can also compare
-  that driver with you. Each pair keeps its latest comparable sector
+  sectors, stops and intervals. On card A, `Δ B` means `A − B`.
+  Each pair keeps its latest comparable sector
   dimmed until both cars cross again.
 - **Observer car panel.** *Car* replaces *Tyres* in the observed driver
   panel. The chassis shows active OutGauge warnings for engine damage,

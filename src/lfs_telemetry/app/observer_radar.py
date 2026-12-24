@@ -15,44 +15,31 @@ RADAR_PANEL = r"""
 """
 
 RADAR_STYLE = r"""
-  #engineer-radar { display:flex; flex-direction:column; gap:3px; }
-  #me #h-radar { color:inherit; text-transform:inherit; letter-spacing:inherit; }
-  #me #radar-range { font:650 14px var(--figures); color:var(--me); }
-  #radar-dial { display:block; margin:auto; width:min(100%,224px); height:auto; }
+  #engineer-radar { grid-area:radar; display:flex; flex-direction:column; gap:5px; }
+  #me #h-radar { font:inherit; color:inherit; text-transform:inherit; letter-spacing:inherit; }
+  #me #radar-range { font:650 14px/1.1 var(--figures); color:var(--text); white-space:nowrap; }
+  #radar-dial { display:block; margin:auto; width:min(100%,250px); height:auto; }
   #car-details.radar-on { grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);
-    grid-template-areas:"wheels radar" "inputs fuel" "rivals rivals"; }
-  .radar-on #wheels { grid-area:wheels; }
-  .radar-on #engineer-radar { grid-area:radar; }
-  .radar-on #driver-inputs { grid-area:inputs; }
-  .radar-on .strategy { grid-area:fuel; }
-  .radar-on .rivals { grid-area:rivals; }
-  main[data-view=driver] .radar-on .wheel-plan { min-height:162px; }
-  @container (min-width: 654px) {
-    #car-details.radar-on { grid-template-columns:minmax(0,1.1fr) minmax(182px,0.87fr) minmax(0,1.1fr);
-      grid-template-areas:"wheels radar inputs" "wheels radar fuel" "rivals rivals rivals"; }
-    .radar-on .rivals { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 20px; }
-    .radar-on .rivals h3 { grid-column:1/-1; }
+    grid-template-areas:"driver driver" "wheels radar" "inputs fuel"; }
+  @container (min-width: 660px) {
+    #car-details.radar-on { grid-template-columns:minmax(0,1.07fr) minmax(0,.9fr) minmax(0,1.14fr);
+      grid-template-areas:"driver driver driver" "wheels radar inputs" "wheels radar fuel"; }
   }
-  @container (min-width: 654px) and (max-width: 770px) {
-    main[data-view=driver] .radar-on .block, .radar-on #driver-inputs { padding:9px; }
+  @container (min-width: 660px) and (max-width: 770px) {
     .radar-on #driver-inputs { gap:6px 9px; }
-    .radar-on .control-level { font-size:11px; }
-    .radar-on .control-level b { font-size:13px; }
     .radar-on #input-steer { gap:0 6px; }
     .radar-on #steer-wheel { width:32px; }
-    .radar-on .fuel strong { font-size:14px; }
   }
-  @container (max-width: 555px) {
-    #car-details.radar-on { grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);
-      grid-template-areas:"inputs radar" "wheels wheels" "fuel fuel" "rivals rivals"; }
-    .radar-on #driver-inputs { grid-template-columns:minmax(0,1fr); gap:5px; }
+  @container (max-width: 499px) {
+    #car-details.radar-on { grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);
+      grid-template-areas:"driver driver" "inputs radar" "wheels wheels" "fuel fuel"; }
+    .radar-on #driver-inputs { grid-template-columns:minmax(0,1fr); gap:7px; }
     .radar-on .control-level { gap:3px; }
     .radar-on #steer-wheel { width:32px; }
-    main[data-view=driver] #engineer-radar { padding:8px; }
   }
   @container (max-width: 265px) {
     #car-details.radar-on { grid-template-columns:minmax(0,1fr);
-      grid-template-areas:"radar" "inputs" "wheels" "fuel" "rivals"; }
+      grid-template-areas:"driver" "inputs" "radar" "wheels" "fuel"; }
   }
 """
 

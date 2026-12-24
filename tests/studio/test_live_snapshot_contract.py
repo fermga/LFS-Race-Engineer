@@ -33,6 +33,7 @@ pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
 from lfs_telemetry.app.capture_runner import CaptureRunner
+from lfs_telemetry.app.observer_car import exported_fuel, local_driver
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.widgets import live_modules as lm
@@ -41,7 +42,7 @@ from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
 from lfs_telemetry.studio.widgets.live_modules.session import build_session_view
 from lfs_telemetry.studio.widgets.live_modules.track_traffic import build_traffic_view
 from lfs_telemetry.studio.widgets.live_tab import _MODULES
-from lfs_telemetry.studio.widgets.observer_tab import _is_local_driver, _radar_driver
+from lfs_telemetry.studio.widgets.observer_tab import _radar_driver
 from lfs_telemetry.studio.widgets.race_dashboard_dock import RaceDashboardDock
 from lfs_telemetry.telemetry.live_publisher import build_snapshot
 from lfs_telemetry.telemetry.observer_feed import GapWatch, PlaceWatch, TyreWatch, observer_state
@@ -51,15 +52,18 @@ from lfs_telemetry.telemetry.protocol.packets import (
     DLF_ENGINE_SEVERE,
     HLVC_WALL,
     PSE_FR_DAM,
+    PTYPE_REMOTE,
     CompCar,
     InSimHotLapValid,
     InSimMCI,
     InSimObjectHit,
     InSimPit,
+    InSimPitStopFinish,
+    InSimTakeOverCar,
 )
 from lfs_telemetry.telemetry.radar import RadarModel
 from tests._capture_sim import feed
-from tests._fake_insim import is_npl
+from tests._fake_insim import is_npl, is_sta
 from tests.studio._live_fixtures import (
     VIEW_PLID,
     SpyDict,
@@ -98,7 +102,7 @@ READERS: dict[str, tuple[str, ...]] = {
     "view_accel_lat_ms2": ("gmeter",),
     "view_accel_lon_ms2": ("gmeter",),
     "view_pit_limiter": ("pit_limiter",),
-    "view_show_lights": ("session_info", OBSERVER),
+    "view_show_lights": (OBSERVER,),
     "tyres": ("grip", OBSERVER),
     "tyres[].corner": ("grip", OBSERVER),
     "tyres[].temp_c": (OBSERVER,),
@@ -130,6 +134,15 @@ READERS: dict[str, tuple[str, ...]] = {
     "session_mode": ("session_info", "track_traffic", "track_map", DASHBOARD, OBSERVER),
     "session_generation": (OBSERVER,),
     "view_local_driver": (OBSERVER,),
+    "view_car_id": (OBSERVER,),
+    "view_last_stop": (OBSERVER,),
+    "view_last_stop.plid": (OBSERVER,),
+    "view_last_stop.laps_done": (OBSERVER,),
+    "view_last_stop.num_stops": (OBSERVER,),
+    "view_last_stop.stop_time_ms": (OBSERVER,),
+    "view_last_stop.work": (OBSERVER,),
+    "view_last_stop.tyres": (OBSERVER,),
+    "view_last_stop.fuel_add": (OBSERVER,),
     "race_laps_total": ("session_info", OBSERVER),
     "capture_ended": (
         "fuel_laps",
@@ -187,8 +200,14 @@ READERS: dict[str, tuple[str, ...]] = {
     "standings[].pos": ("session_info", "track_traffic", "track_map", DASHBOARD, OBSERVER),
     "standings[].name": ("session_info", "track_traffic", DASHBOARD, OBSERVER),
     "standings[].name_runs": ("session_info", "track_traffic", DASHBOARD, OBSERVER),
+    "standings[].entry_id": (OBSERVER,),
+    "standings[].handover": (OBSERVER,),
+    "standings[].handover.count": (OBSERVER,),
+    "standings[].handover.previous": (OBSERVER,),
+    "standings[].handover.previous_runs": (OBSERVER,),
+    "standings[].handover.lap": (OBSERVER,),
     "standings[].lap": ("session_info", DASHBOARD, OBSERVER),
-    "standings[].is_ai": ("track_map", OBSERVER),
+    "standings[].is_ai": (OBSERVER,),  # Eligibility for the local driver's controls only.
     "standings[].laps_vs_view": ("track_map", OBSERVER),
     "standings[].last_lap_ms": ("session_info", DASHBOARD, OBSERVER),
     "standings[].pace_3_ms": (OBSERVER,),
@@ -218,11 +237,11 @@ READERS: dict[str, tuple[str, ...]] = {
     ),
     "standings[].pit_stops": ("session_info", OBSERVER),
     "standings[].penalty": ("session_info", OBSERVER),
-    "standings[].events": ("session_info", OBSERVER),
+    "standings[].events": (OBSERVER,),
     "standings[].events.incident": (OBSERVER,),
     "standings[].events.closing_kmh": (OBSERVER,),
-    "standings[].events.repair": ("session_info", OBSERVER),
-    "standings[].events.zones": ("session_info", OBSERVER),
+    "standings[].events.repair": (OBSERVER,),
+    "standings[].events.zones": (OBSERVER,),
     "standings[].off_path": ("session_info", OBSERVER),
     "standings[].retired": ("session_info", OBSERVER),
     # (for the page of the observer: which car is which from one snapshot to
@@ -269,9 +288,24 @@ NEWER: frozenset[str] = frozenset(
         "insim_connected",
         "session_generation",
         "view_local_driver",
+        "view_car_id",
+        "view_last_stop",
+        "view_last_stop.plid",
+        "view_last_stop.laps_done",
+        "view_last_stop.num_stops",
+        "view_last_stop.stop_time_ms",
+        "view_last_stop.work",
+        "view_last_stop.tyres",
+        "view_last_stop.fuel_add",
         "view_steer_deg",
         "standings[].grid_pos",
         "standings[].name_runs",
+        "standings[].entry_id",
+        "standings[].handover",
+        "standings[].handover.count",
+        "standings[].handover.previous",
+        "standings[].handover.previous_runs",
+        "standings[].handover.lap",
         "standings[].checkpoint",
         "split_nodes",
         "view_show_lights",
@@ -344,7 +378,22 @@ def _expected_reads(consumer: str) -> set[str]:
 
 def _variants() -> list[dict]:
     """Real snapshot, plus the cases that take the other branches of the views."""
-    race = real_snapshot(insim_connected=True, view_local_driver=True)
+    race = real_snapshot(insim_connected=True, view_local_driver=True, view_car_id="XFG")
+    # Profile lookup requires a confirmed human in the viewed car.
+    next(row for row in race["standings"] if row["view"])["is_ai"] = False
+    race["standings"][0].update(
+        entry_id=101,
+        handover={"count": 1, "previous": "Lee", "previous_runs": [[4, "Lee"]], "lap": 2},
+    )
+    race["view_last_stop"] = {
+        "plid": VIEW_PLID,
+        "laps_done": 2,
+        "num_stops": 1,
+        "stop_time_ms": 8_409,
+        "work": PSE_FR_DAM,
+        "tyres": [255, 255, 1, 1],
+        "fuel_add": None,
+    }
 
     qualifying = real_snapshot(session_mode="qualifying", race_in_progress=2)
     for row in qualifying["standings"]:
@@ -411,7 +460,8 @@ def _observer_reads() -> set[str]:
     log: set[str] = set()
     for snap in _variants():
         spy = SpyDict(snap, log)
-        if _is_local_driver(spy) and _radar_driver(spy, VIEW_PLID):
+        exported_fuel(spy)
+        if local_driver(spy) is not None and _radar_driver(spy, VIEW_PLID):
             RadarModel().update(spy, dial_px=220)
         observer_state(
             spy, PlaceWatch().update(spy), GapWatch().update(spy), TyreWatch().update(spy)
@@ -499,11 +549,14 @@ def _car(plid: int, position: int, x: float, y: float, node: int) -> CompCar:
 def _produced_snapshot() -> dict:
     """What the capture publishes for a three-car race, as read back from JSON."""
     ctx = RaceContext(connected=True)
-    feed(ctx, is_npl(1, pname=b"^1^lA^r^4^v^3^^^7Ana"), is_npl(2, pname=b"^7T^0^v^3Driver"))
-    ctx.track = "BL1"
-    ctx.weather = 0
-    ctx.race_in_progress = 1
-    ctx.view_player_id = 1
+    feed(
+        ctx,
+        is_sta(view_plid=1),
+        is_npl(1, pname=b"^1^lA^r^4^v^3^^^7Ana"),
+        is_npl(2, ucid=6, pname=b"^4Lee", ptype=PTYPE_REMOTE),
+    )
+    ctx.update(InSimTakeOverCar(2, 6, 8))
+    feed(ctx, is_npl(2, ucid=8, pname=b"^7T^0^v^3Driver", ptype=PTYPE_REMOTE, req_i=1))
     ctx.lap_count = {1: 2, 2: 2, 3: 2}
     ctx.last_lap_ms = {1: 106_582, 2: 101_259, 3: 101_235}
     ctx.lap_times_ms = {1: [110_766, 106_582], 2: [101_300, 101_259], 3: [101_400, 101_235]}
@@ -517,6 +570,7 @@ def _produced_snapshot() -> dict:
     ctx.update(InSimHotLapValid(2, HLVC_WALL, 1000, 20, 0, 0, 0, 0))
     ctx.update(InSimObjectHit(3, 12.5, 1200, 0, 0, 30, 0, 0, 0, 0, 0, 0, 0))
     ctx.update(InSimPit(1, 2, 0, 0, 0, 1, (0, 0, 0, 0), PSE_FR_DAM))
+    ctx.update(InSimPitStopFinish(1, 8_409))
     snap = build_snapshot(
         ctx,
         armed=True,

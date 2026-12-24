@@ -35,6 +35,8 @@ import dataclasses
 import ipaddress
 import itertools
 import logging
+import re
+import secrets
 import socket
 import struct
 import time
@@ -105,15 +107,8 @@ from .packets import (
     NRM_NORMAL,
     NRM_WHEEL_DAMAGE,
     NRM_WHEEL_TEMPS,
+    PIF_INPITS,
     PITLANE_EXIT,
-    PSE_BODY_MAJOR,
-    PSE_BODY_MINOR,
-    PSE_FR_DAM,
-    PSE_LE_FR_DAM,
-    PSE_LE_RE_DAM,
-    PSE_RE_DAM,
-    PSE_RI_FR_DAM,
-    PSE_RI_RE_DAM,
     PTYPE_AI,
     PTYPE_REMOTE,
     SPECTATOR_HUD_MODES,
@@ -173,6 +168,7 @@ from .packets import (
     build_scc_packet,
     build_tiny_packet,
     decode_pit_work,
+    pit_repair_zones,
 )
 
 _LOG = logging.getLogger(__name__)
@@ -187,6 +183,9 @@ _LOG = logging.getLogger(__name__)
 # the connection alive: LFS drops a client it has not heard from for 70 s.
 _STATE_REFRESH_INTERVAL_S = 5.0
 _CAMERA_TOKENS = itertools.count(1)  # distinguish sessions even across new clients
+# A new capture process can publish to the same still-open observer. Use a
+# fresh starting point and leave plenty of headroom for JS safe integers.
+_ENTRY_IDS = itertools.count(1 + secrets.randbits(42))
 _NCN_REMOTE = 1 << 2  # IS_NCN.Flags
 # ReqI of every request we send. LFS echoes it in the answer, which is how
 # an answer is told from a spontaneous packet of the same type; with ReqI 0
@@ -197,6 +196,20 @@ _VERIFY_MPR = 3
 _VERIFY_MENU = 4
 _PLAYBACK_VERIFY_S = 0.5
 _PLAYBACK_TIMEOUT_S = 90.0  # a backward search may replay the whole race
+_PIT_VERIFY_S = 2.0
+_PIT_REPLY_S = 0.35
+_PIT_FENCE = 73
+_ISP_MSO = 11
+_RIP_NOT_REPLAY = 4
+_PIT_LINE = re.compile(r"/pitins (?:cancel|[a-z][a-z0-9_]* (?:[+-]?= )?[a-zA-Z0-9_+.-]+)")
+_PIT_REPLY = re.compile(
+    rb"(?:fuel (?:[0-9]{1,2}|100)|tyres (?:[0-9]{1,2}|100|always|never)"
+    rb"|(?:repair|symmetric) (?:yes|no)"
+    rb"|[fr]tyre (?:r[1-4]|normal|super|hybrid|knobbly)"
+    rb"|[fr]pressure(?:_[lr])? [0-9]{1,3}(?:[.,][0-9]{1,3})? (?:bar|kpa|psi)"
+    rb"|[fr](?:wing|camber(?:_[lr])?) [+-]?[0-9]{1,3}(?:[.,][0-9]{1,3})?)",
+    re.IGNORECASE,
+)
 # Entries kept by each rolling event log of the context, and events buffered
 # for a consumer of :meth:`InSimClient.events`. Both drop their oldest entry
 # when full, so memory stays flat however long the session lasts.
@@ -206,14 +219,6 @@ _EVENT_QUEUE_MAX = 2048
 _MCI_STALE_S = 2.0
 _INCIDENT_HOLD_S = 5.0
 _REPAIRED_HOLD_S = 6.0
-_REPAIR_ZONES = (
-    (PSE_FR_DAM, "front"),
-    (PSE_RE_DAM, "rear"),
-    (PSE_LE_FR_DAM, "fl"),
-    (PSE_RI_FR_DAM, "fr"),
-    (PSE_LE_RE_DAM, "rl"),
-    (PSE_RI_RE_DAM, "rr"),
-)
 # With nothing received for this long the connection is taken for dead even
 # though TCP has not said so (LFS on another machine that vanished from the
 # network). It is the limit LFS applies to its own clients ("If InSim does
@@ -376,13 +381,21 @@ class _DriverEvents:
         self.incidents.append(report)
 
     def start_stop(self, work: int) -> None:
-        zones = [name for bit, name in _REPAIR_ZONES if work & bit]
-        if work & PSE_BODY_MAJOR:
-            zones.append("body_major")
-        elif work & PSE_BODY_MINOR:
-            zones.append("body_minor")
-        self.zones = tuple(zones)
+        self.zones = pit_repair_zones(work)
         self.repaired_until = None
+
+
+@dataclass(slots=True)
+class _RaceEntry:
+    """One car across driver changes, until its slot is freed or the race ends."""
+
+    entry_id: int = field(default_factory=lambda: next(_ENTRY_IDS))
+    handovers: int = 0
+    previous: str | None = None
+    previous_runs: tuple[tuple[int, str], ...] = ()
+    lap: int | None = None
+    # IS_TOC names a new owner but does not confirm the incoming PType.
+    waiting_for: int | None = None
 
 
 @dataclass(slots=True)
@@ -430,6 +443,10 @@ class RaceContext:
     _state_at: float | None = field(default=None, init=False)
     _roster_revision: int = field(default=0, init=False)
     _unconfirmed_owners: set[int] = field(default_factory=set, init=False)
+    _entries: dict[int, _RaceEntry] = field(
+        default_factory=lambda: defaultdict(_RaceEntry), init=False
+    )
+    _vacated_slots: set[int] = field(default_factory=set, init=False)
     # From IS_STA: the ISS_* state flags (in game, replay, paused, free view
     # ...) and the camera selected in game (VIEW_*).
     state_flags: int | None = None
@@ -493,6 +510,14 @@ class RaceContext:
     car_state_events: deque[InSimCarStateChanged] = field(default_factory=_event_log)
     # Per-PLID pending IS_PIT awaiting its matching IS_PSF.
     _pending_pits: dict[int, PitStopRecord] = field(default_factory=dict)
+    # A finish after an interrupted visit must not create another stop.
+    _interrupted_pits: set[int] = field(default_factory=set, init=False)
+    # IS_PSF has no work or lap fields. Keep its actual matching IS_PIT
+    # separately from the historical log, which may contain older drivers.
+    _pending_local_stop: PitStopRecord | None = field(default=None, init=False)
+    _last_local_stop: tuple[InSimPitStopFinish, PitStopRecord | None] | None = field(
+        default=None, init=False
+    )
     _driver_events: dict[int, _DriverEvents] = field(
         default_factory=lambda: defaultdict(_DriverEvents), init=False
     )
@@ -532,6 +557,10 @@ class RaceContext:
 
     # -- derived values -------------------------------------------------------
 
+    def race_entry(self, plid: int) -> _RaceEntry:
+        """A position may arrive before the first player-list response."""
+        return self._entries[plid]
+
     @property
     def local_spectator(self) -> bool:
         """Only a complete roster without a local human proves spectator status."""
@@ -558,7 +587,15 @@ class RaceContext:
     def viewing_local_driver(self) -> bool:
         """InSim confirms the camera is on the human driving on this client."""
         plid = self.view_player_id
-        if not plid or plid != self._reported_view_id or plid != self._local_driver_id:
+        return bool(
+            plid
+            and plid == self._reported_view_id
+            and self.in_game_cam != VIEW_ANOTHER
+            and self._is_local_driver(plid)
+        )
+
+    def _is_local_driver(self, plid: int) -> bool:
+        if plid != self._local_driver_id or plid in self._unconfirmed_owners:
             return False
         player = self.players.get(plid)
         if player is None or player.player_type & (PTYPE_REMOTE | PTYPE_AI):
@@ -569,10 +606,17 @@ class RaceContext:
             self.connected
             and flags & ISS_GAME
             and not flags & (ISS_REPLAY | ISS_FRONT_END)
-            and self.in_game_cam != VIEW_ANOTHER
             and not (connection and connection.flags & _NCN_REMOTE)
             and plid not in self.tele_pits
         )
+
+    @property
+    def view_last_stop(self) -> tuple[InSimPitStopFinish, PitStopRecord | None] | None:
+        """Only the current local driver's completed stop and known work."""
+        last = self._last_local_stop
+        if last and last[0].player_id == self.view_player_id and self.viewing_local_driver:
+            return last
+        return None
 
     @property
     def num_splits(self) -> int | None:
@@ -672,6 +716,9 @@ class RaceContext:
         a new connection replaces it.
         """
         self.connected = False
+        self._entries.clear()
+        self._vacated_slots.clear()
+        self._reset_live_stops()
         self._clear_grid()
         self._checkpoints.clear()
         self._driver_events.clear()
@@ -709,11 +756,20 @@ class RaceContext:
         self.insim_version = packet.insim_ver
 
     def _on_state(self, packet: InSimState) -> None:
+        session_changed = (
+            self.track != packet.track or self.race_in_progress != packet.race_in_progress
+        )
+        changed_flags = (self.state_flags or 0) ^ packet.flags
+        if session_changed or changed_flags & (ISS_GAME | ISS_REPLAY | ISS_FRONT_END):
+            self._reset_live_stops()
+            if self.state_flags is not None:
+                self._entries.clear()
+                self._vacated_slots.clear()
         if self.track and self.track != packet.track:
             self._local_driver_id = None
         if self.track != packet.track or packet.race_in_progress != 1:
             self._clear_grid()
-        if self.track != packet.track or self.race_in_progress != packet.race_in_progress:
+        if session_changed:
             self._checkpoints.clear()
             self._driver_events.clear()
         if self._split_track is not None and packet.track != self._split_track:
@@ -783,6 +839,8 @@ class RaceContext:
         """
         self._local_driver_id = None
         self._state_at = None
+        self._entries.clear()
+        self._vacated_slots.clear()
         self.last_lap_ms.clear()
         self.last_split_ms.clear()
         self.lap_count.clear()
@@ -798,7 +856,7 @@ class RaceContext:
         self.hlv_events.clear()
         self.obh_events.clear()
         self.pit_stops.clear()
-        self._pending_pits.clear()
+        self._reset_live_stops()
         self._driver_events.clear()
         self.car_contacts.clear()
         self.finishes.clear()
@@ -831,7 +889,35 @@ class RaceContext:
             # asking to join (sent only with ISF_REQ_JOIN), not a player.
             return
         plid = packet.player_id
-        if plid not in self.players:
+        previous = self.players.get(plid)
+        entry = self._entries.get(plid)
+        confirming = False
+        if entry and entry.waiting_for is not None:
+            if entry.waiting_for != packet.connection_id:
+                return  # A roster reply from before IS_TOC cannot reauthorize the old driver.
+            entry.waiting_for = None
+            confirming = True
+        if (
+            entry
+            and entry.handovers
+            and not packet.player_name.strip()
+            and not packet.player_type & PTYPE_AI
+        ):
+            connection = self.connections.get(packet.connection_id)
+            if connection is not None:
+                packet.player_name = connection.player_name
+                packet.name_runs = connection.name_runs
+        self._vacated_slots.discard(plid)
+        replaced = previous is not None and (
+            previous.connection_id != packet.connection_id or previous.car_name != packet.car_name
+        )
+        if replaced:
+            confirming = False
+            self._entries.pop(plid, None)
+            self.grid_positions.pop(plid, None)
+            if plid in self.finishes:
+                self._retired_finishes.add(plid)
+        if replaced or (previous is None and not confirming):
             # A PLID we do not hold is a driver new to the race, and LFS hands
             # a freed PLID to the next one who joins: whatever is still filed
             # under this number belongs to somebody who left.
@@ -842,12 +928,18 @@ class RaceContext:
             # only lists the player and says nothing about the garage.
             self.tele_pits.discard(plid)
             self._break_stint(plid)
-        previous = self.players.get(plid)
+        if not confirming and (
+            not packet.req_i
+            or previous is None
+            or replaced
+            or (previous.player_type ^ packet.player_type) & (PTYPE_REMOTE | PTYPE_AI)
+        ):
+            self._forget_driver_stop(plid)
         # A refresh of the same roster leaves open camera controls valid.
-        if not packet.req_i or not previous or previous.connection_id != packet.connection_id:
+        if not packet.req_i or not previous or replaced:
             self._roster_revision += 1
         self._unconfirmed_owners.discard(plid)
-        if not packet.req_i or (previous and previous.connection_id != packet.connection_id):
+        if not confirming and (not packet.req_i or replaced):
             self._driver_events.pop(plid, None)
         self.players[plid] = packet
         self.player_flags[plid] = packet.flags
@@ -860,6 +952,8 @@ class RaceContext:
         # light up as soon as the car appears. "PType: bit 1: AI / bit 2:
         # remote": an AI or somebody else's car is never that driver.
         if not packet.player_type & (PTYPE_AI | PTYPE_REMOTE):
+            if self._local_driver_id is not None and self._local_driver_id != plid:
+                self._forget_driver_stop(self._local_driver_id)
             self._local_driver_id = plid
             if not self.view_player_id:
                 self.view_player_id = plid
@@ -884,7 +978,6 @@ class RaceContext:
             self.split_times_ms,
             self._pending_splits,
             self.lap_fuel_pct,
-            self._pending_pits,
             self._driver_events,
             self.penalties,
             self.flag_state,
@@ -911,7 +1004,7 @@ class RaceContext:
         self._driver_events.pop(plid, None)
         # A jump to the garage can bypass the pit exit and interrupt a stop.
         self.pit_lane.pop(plid, None)
-        self._pending_pits.pop(plid, None)
+        self._forget_driver_stop(plid)
         self._pending_splits.pop(plid, None)
         self._drop_from_traffic(plid)
 
@@ -921,6 +1014,8 @@ class RaceContext:
         # somebody else, so they can still be read after the driver has left.
         plid = packet.player_id
         self.players.pop(plid, None)
+        self._entries.pop(plid, None)
+        self._vacated_slots.add(plid)
         self._roster_revision += 1
         self._unconfirmed_owners.discard(plid)
         if self._local_driver_id == plid:
@@ -939,7 +1034,7 @@ class RaceContext:
         self.pit_lane.pop(plid, None)
         self.penalties.pop(plid, None)
         self.flag_state.pop(plid, None)
-        self._pending_pits.pop(plid, None)
+        self._forget_driver_stop(plid)
         self._pending_splits.pop(plid, None)
         # Evict from the merged IS_MCI cache too so the next
         # snapshot rebuild doesn't keep showing a ghost car.
@@ -954,6 +1049,8 @@ class RaceContext:
     def _clear_track(self) -> None:
         """No car is on the track any more: drop what only a car on track has."""
         self._reported_view_id = None
+        self._entries.clear()
+        self._vacated_slots.clear()
         self._state_at = None
         self._roster_revision += 1
         self._pace.clear()
@@ -963,7 +1060,7 @@ class RaceContext:
         self.pit_lane.clear()
         self.penalties.clear()
         self.flag_state.clear()
-        self._pending_pits.clear()
+        self._reset_live_stops()
         self._driver_events.clear()
         self._pending_splits.clear()
         self._mci_cars_by_plid.clear()
@@ -1018,8 +1115,6 @@ class RaceContext:
         self._end_unconfirmed_repair(plid)
         if plid not in self.tele_pits:
             self.penalties[plid] = packet.penalty
-        # A missing stop-finish packet may leave a record waiting for its
-        # duration even after the car has left the lane and resumed racing.
         if plid not in self.tele_pits and not self.pit_lane.get(plid):
             self._pace[plid].cross(packet)
             if self.race_in_progress == 1 and packet.laps_done > 0:
@@ -1103,6 +1198,30 @@ class RaceContext:
         self.obh_events.append(packet)
         self._note_incident("object", packet.closing_speed_ms, packet.player_id)
 
+    def _reset_live_stops(self) -> None:
+        self._last_local_stop = None
+        self._pending_local_stop = None
+        self._interrupted_pits.update(self._pending_pits)
+        self._pending_pits.clear()
+
+    def _interrupt_stop(self, plid: int) -> None:
+        pending = self._pending_pits.pop(plid, None)
+        if pending is not None:
+            self._interrupted_pits.add(plid)
+            if self._pending_local_stop is pending:
+                self._pending_local_stop = None
+
+    def _forget_driver_stop(self, plid: int) -> None:
+        self._interrupt_stop(plid)
+        self._forget_private_stop(plid)
+
+    def _forget_private_stop(self, plid: int) -> None:
+        # A change of driver does not interrupt work on the car itself.
+        if self._pending_local_stop and self._pending_local_stop.player_id == plid:
+            self._pending_local_stop = None
+        if self._last_local_stop and self._last_local_stop[0].player_id == plid:
+            self._last_local_stop = None
+
     def _on_pit(self, packet: InSimPit) -> None:
         self._break_stint(packet.player_id)
         if packet.player_id not in self.tele_pits:
@@ -1119,12 +1238,23 @@ class RaceContext:
             work_labels=tuple(decode_pit_work(packet.work)),
             flags=packet.flags,
         )
+        self._interrupted_pits.discard(packet.player_id)
         self._pending_pits[packet.player_id] = rec
+        if self._is_local_driver(packet.player_id):
+            self._pending_local_stop = rec
         self.pit_stops.append(rec)
 
     def _on_pit_stop_finish(self, packet: InSimPitStopFinish) -> None:
+        if packet.player_id in self._interrupted_pits:
+            self._interrupted_pits.remove(packet.player_id)
+            return
         self._break_stint(packet.player_id)
         rec = self._pending_pits.pop(packet.player_id, None)
+        # Require confirmed ownership at both ends of a matched stop.
+        # When joining mid-stop both references are None: only time is known.
+        if self._is_local_driver(packet.player_id) and rec is self._pending_local_stop:
+            self._last_local_stop = (packet, rec)
+            self._pending_local_stop = None
         if rec is not None:
             rec.stop_time_ms = packet.stop_time_ms
             events = self._driver_events.get(packet.player_id)
@@ -1185,8 +1315,8 @@ class RaceContext:
         now_t = time.monotonic()
         for car in packet.cars:
             plid = int(car.player_id)
-            # A late position cannot bring a car back from the garage.
-            if plid not in self.tele_pits:
+            # A late position cannot bring back a garaged or departed entry.
+            if plid not in self.tele_pits and plid not in self._vacated_slots:
                 self._mci_cars_by_plid[plid] = (car, now_t)
         # Drop entries that haven't refreshed in 2 s (driver left,
         # was kicked, lost connection). 2 s is generous relative to
@@ -1202,7 +1332,22 @@ class RaceContext:
             self._read_grid(self.last_mci.cars)
 
     def _on_new_connection(self, packet: InSimNewConnection) -> None:
+        if self._local_driver_id is not None and packet.flags & _NCN_REMOTE:
+            driver = self.players.get(self._local_driver_id)
+            if driver and driver.connection_id == packet.connection_id:
+                self._forget_driver_stop(driver.player_id)
         self.connections[packet.connection_id] = packet
+        for plid, entry in self._entries.items():
+            if not entry.handovers:
+                continue
+            player = self.players.get(plid)
+            if player is None or player.connection_id != packet.connection_id:
+                continue
+            if entry.waiting_for is not None or (
+                not player.player_name.strip() and not player.player_type & PTYPE_AI
+            ):
+                player.player_name = packet.player_name
+                player.name_runs = packet.name_runs
 
     def _on_connection_left(self, packet: InSimConnectionLeft) -> None:
         # A late IS_PLL or takeover may still be pending for this connection.
@@ -1212,6 +1357,7 @@ class RaceContext:
         if self._local_driver_id is not None:
             driver = self.players.get(self._local_driver_id)
             if driver is not None and driver.connection_id == packet.connection_id:
+                self._forget_private_stop(self._local_driver_id)
                 self._local_driver_id = None
         self.connections.pop(packet.connection_id, None)
         self.selected_cars.pop(packet.connection_id, None)
@@ -1241,10 +1387,13 @@ class RaceContext:
         self.pit_lane[packet.player_id] = packet.fact
         if packet.fact == PITLANE_EXIT:
             self._end_unconfirmed_repair(packet.player_id)
+        else:
+            self._interrupted_pits.discard(packet.player_id)
 
     def _end_unconfirmed_repair(self, plid: int) -> None:
         # A pit exit or timing crossing shows the car has moved on. Without
         # IS_PSF the outcome is unknown. A confirmed repair stays visible.
+        self._interrupt_stop(plid)
         events = self._driver_events.get(plid)
         if events is not None and events.repaired_until is None:
             events.zones = ()
@@ -1266,24 +1415,53 @@ class RaceContext:
         self.results[packet.player_id] = packet
 
     def _on_take_over(self, packet: InSimTakeOverCar) -> None:
+        plid = packet.player_id
+        if (
+            not plid
+            or plid in self._vacated_slots
+            or packet.old_connection_id == packet.new_connection_id
+        ):
+            return
+        player = self.players.get(plid)
+        entry = self._entries[plid]
+        owner = player.connection_id if player else entry.waiting_for
+        if owner == packet.new_connection_id:
+            return  # Duplicate notification.
         # IS_TOC changes the UCID but carries no PType. Wait for the next
         # IS_NPL before trusting this slot again, even if the car swaps back.
-        self._unconfirmed_owners.add(packet.player_id)
+        self._unconfirmed_owners.add(plid)
         self._roster_revision += 1
-        if self._local_driver_id == packet.player_id:
+        self._forget_private_stop(plid)
+        if self._local_driver_id == plid:
             self._local_driver_id = None
-        self._break_stint(packet.player_id)
-        self._driver_events.pop(packet.player_id, None)
+        if owner is not None and owner != packet.old_connection_id:
+            return  # A different occupant: check ownership without inventing a handover.
+        outgoing = player or self.connections.get(packet.old_connection_id)
+        entry.handovers += 1
+        entry.previous = (outgoing.player_name.strip() or None) if outgoing else None
+        entry.previous_runs = outgoing.name_runs if outgoing else ()
+        entry.waiting_for = packet.new_connection_id
+        entry.lap = None
+        cached = self._mci_cars_by_plid.get(plid)
+        if cached and time.monotonic() - cached[1] <= _MCI_STALE_S:
+            car = cached[0]
+            if car.lap > 0 and not car.info & (CCI_LAG | CCI_RETIRED):
+                entry.lap = car.lap
+
+        self._break_stint(plid)
+        events = self._driver_events.get(plid)
+        if events:
+            events.incidents.clear()  # Keep the car's repair, not the driver's incident.
         self.driver_swaps.append(packet)
         # The car now belongs to another connection: a later rename of the
         # old one must not touch it, and one of the new driver must.
-        player = self.players.get(packet.player_id)
         if player is not None:
             player.connection_id = packet.new_connection_id
             driver = self.connections.get(packet.new_connection_id)
             player.name_runs = driver.name_runs if driver is not None else ()
-            if driver is not None:
-                player.player_name = driver.player_name
+            player.player_name = driver.player_name if driver is not None else ""
+            player.plate = ""
+            player.fuel_pct = None
 
     def _on_penalty(self, packet: InSimPenalty) -> None:
         self.penalties[packet.player_id] = packet.new_penalty
@@ -1420,6 +1598,43 @@ async def _read_packet(reader: asyncio.StreamReader) -> bytes:
     and :class:`InSimProtocolError` when the stream is not InSim.
     """
     return await _read_packet_body(reader, await reader.readexactly(1))
+
+
+async def _pit_replies(reader: asyncio.StreamReader, lines: tuple[str, ...]) -> tuple[str, ...]:
+    """Keep only recognized system echoes for requested settings, never chat."""
+    keys = [line.split()[1] for line in lines]
+    answers = [""] * len(keys)
+    remaining = list(range(len(keys)))
+    try:
+        async with asyncio.timeout(_PIT_REPLY_S):
+            while remaining:
+                packet = await _read_packet(reader)
+                if keys == ["cancel"] and packet[1] == ISP_STA and packet[2] == _PIT_FENCE:
+                    break
+                # IS_MSO, ReqI 0, UCID/PLID 0, MSO_SYSTEM, no player prefix.
+                # MSOData can identify a local code page. Read ASCII echoes only.
+                if (
+                    not 12 <= len(packet) <= 136
+                    or packet[1] != _ISP_MSO
+                    or packet[2]
+                    or any(packet[4:8])
+                    or packet[-1]
+                ):
+                    continue
+                wire = packet[8:].split(b"\0", 1)[0]
+                if not _PIT_REPLY.fullmatch(wire):
+                    continue
+                value = wire.decode("ascii").lower().replace(",", ".")
+                key = value.partition(" ")[0]
+                for i in remaining:
+                    if keys[i] == key:
+                        answers[i] = value
+                        remaining.remove(i)
+                        break
+    except (OSError, EOFError, InSimProtocolError):
+        # A missing echo must not trigger a retry of an already sent plan.
+        pass
+    return tuple(answers)
 
 
 async def _read_packet_body(reader: asyncio.StreamReader, header: bytes) -> bytes:
@@ -2243,6 +2458,175 @@ class InSimClient:
         self._writer.write(packet)
         return True
 
+    @classmethod
+    async def send_pit_plan(
+        cls,
+        lines: tuple[str, ...],
+        *,
+        port: int,
+        plid: int,
+        track: str,
+        mode: str,
+        is_current: Callable[[], bool],
+        car: str | None = None,
+        on_reply: Callable[[tuple[str, ...]], None] | None = None,
+    ) -> bool:
+        """Send already validated instructions once, never on a reconnecting client.
+
+        IS_MST addresses the local player implicitly. Verify the actual driver
+        on this socket, then check Studio's grant again immediately before the
+        single write. Success means sent, not confirmation of the settings.
+        """
+        if type(mode) is not str or type(track) is not str or not track:
+            return False
+        race = {"practice": 0, "race": 1, "qualifying": 2}.get(mode)
+        if (
+            type(port) is not int
+            or not 1 <= port <= 65535
+            or type(plid) is not int
+            or not 1 <= plid < 255
+            or (car is not None and (type(car) is not str or not car))
+            or race is None
+            or type(lines) is not tuple
+            or not 1 <= len(lines) <= 32
+            or any(type(s) is not str or len(s) > 63 or not _PIT_LINE.fullmatch(s) for s in lines)
+            or (len(lines) > 1 and "/pitins cancel" in lines)
+            or is_current() is not True
+        ):
+            return False
+        # A separate, NUL-terminated IS_MST per instruction. Check the entire
+        # batch before opening the connection, with no free-form chat path.
+        packets = b"".join(
+            struct.pack("<4B64s", 17, ISP_MST, 0, 0, s.encode("ascii")) for s in lines
+        )
+        client = cls(
+            "127.0.0.1",
+            port,
+            client_name="LFSRE Pit",
+            request_hlv=False,
+            request_obh=False,
+            request_con=False,
+            reconnect=False,
+        )
+        # Use the caller's event loop. There is no background reader, queue,
+        # connection retry or state shared with telemetry or the spectator.
+        async with asyncio.timeout(_PIT_VERIFY_S) as pending:
+            reader, writer = await client._open_connection()
+            try:
+                if not _local_peer(writer):
+                    return False
+                version = await client._exchange_versions(reader, writer, client._isi_packet())
+                client._connected(version, writer)
+                writer.write(build_tiny_packet(TINY_MCI, req_i=_REQ_I))
+                if not await client._verify_pit_driver(reader, writer, plid, track, race, car):
+                    return False
+                if not _local_peer(writer) or reader.at_eof() or is_current() is not True:
+                    return False
+                writer.write(packets)
+                fence = lines == ("/pitins cancel",)
+                if fence:
+                    # Cancellation has no MSO echo. Wait for a later state
+                    # response so LFS can process them before the socket closes.
+                    writer.write(build_tiny_packet(TINY_SST, req_i=_PIT_FENCE))
+                await writer.drain()
+                if on_reply is not None or fence:
+                    pending.reschedule(None)
+                    replies = await _pit_replies(reader, lines)
+                    if on_reply is not None and is_current() is True:
+                        on_reply(replies)
+                return True
+            finally:
+                await _close_writer(writer, goodbye=client.context.connected)
+
+    async def _verify_pit_driver(
+        self,
+        reader: asyncio.StreamReader,
+        writer: asyncio.StreamWriter,
+        plid: int,
+        track: str,
+        race: int,
+        car: str | None,
+    ) -> bool:
+        """Require a matching roster, position and a fresh live-game reply."""
+        ctx = self.context
+        verifying = state_ok = live_ok = False
+        multiplayer = None
+        probe = _REQ_I + 1
+        while True:
+            packet = await _read_packet(reader)
+            _, kind, req, data = packet[:4]
+            self._dispatch(packet)
+            if (
+                self._parse_failures
+                or ctx.session_generation
+                or plid in ctx._unconfirmed_owners
+                or plid in ctx.tele_pits
+                or plid in ctx._pending_pits
+                or ctx.has_finished(plid)
+                or ctx.player_flags.get(plid, 0) & PIF_INPITS
+                or (kind == ISP_MCI and req != _REQ_I)
+                or (kind == ISP_TINY and data in (TINY_REN, TINY_CLR, TINY_MPE))
+                or (kind in (ISP_PLL, ISP_PLP, ISP_PSF, ISP_TOC) and data == plid)
+                or (verifying and kind == ISP_NPL and data == plid)
+            ):
+                return False
+            if kind == ISP_STA:
+                flags = ctx.state_flags or 0
+                if (
+                    ctx.track != track
+                    or ctx.race_in_progress != race
+                    or ctx._reported_view_id != plid
+                    or not flags & ISS_GAME
+                    or flags & (ISS_DIALOG | ISS_TEXT_ENTRY | ISS_SHIFTU | ISS_VIEW_OVERRIDE)
+                    or flags & (ISS_REPLAY | ISS_FRONT_END)
+                    or (multiplayer is not None and multiplayer != flags & ISS_MULTI)
+                    or ctx.in_game_cam is None
+                    or not VIEW_FOLLOW <= ctx.in_game_cam <= VIEW_CUSTOM
+                ):
+                    return False
+                multiplayer = flags & ISS_MULTI
+                state_ok = verifying and req == probe
+            if kind == ISP_RIP:
+                # ISS_GAME also covers MPR. A paused practice session is
+                # valid, but require RIP_NOT_REPLAY with no MPR or RName.
+                if data != _RIP_NOT_REPLAY or packet[4] or packet[5] > 1 or packet[16]:
+                    return False
+                live_ok = verifying and req == probe
+            player = ctx.players.get(plid)
+            # LFS can reuse a PLID before the next Studio snapshot arrives.
+            # Check the model on this fresh connection whenever the plan has one.
+            if player and (
+                player.req_i != _REQ_I
+                or player.player_type & (PTYPE_AI | PTYPE_REMOTE)
+                or (car is not None and player.car_name != car)
+            ):
+                return False
+            position = ctx._mci_cars_by_plid.get(plid)
+            if position and position[0].info & (CCI_LAG | CCI_RETIRED):
+                return False
+            if not (
+                player
+                and position
+                and ctx._state_at is not None
+                and len(ctx.players) == ctx._reported_players
+            ):
+                continue
+            if (
+                not ctx.viewing_local_driver
+                or not ctx._mci_cars_by_plid.keys() <= ctx.players.keys()
+                or any(
+                    other.player_id != plid and not other.player_type & (PTYPE_AI | PTYPE_REMOTE)
+                    for other in ctx.players.values()
+                )
+            ):
+                return False
+            if not verifying:
+                verifying = True
+                writer.write(build_tiny_packet(TINY_SST, req_i=probe))
+                writer.write(build_tiny_packet(TINY_RIP, req_i=probe))
+            elif state_ok and live_ok:
+                return time.monotonic() - position[1] <= _MCI_STALE_S
+
     @property
     def failure(self) -> BaseException | None:
         """The error that ended the client for good, or ``None``.
@@ -2693,6 +3077,10 @@ class InSimClient:
                 # seconds ... You should reply with a blank IS_TINY packet".
                 writer.write(build_tiny_packet(TINY_NONE))
             self._dispatch(packet)
+            if packet[1] == ISP_TOC and packet[3] in self.context._unconfirmed_owners:
+                # Both the capture and spectator clients need fresh PType
+                # before they can trust the incoming driver's permissions.
+                writer.write(build_tiny_packet(TINY_NPL, req_i=_REQ_I))
 
     async def _state_refresh_loop(self, writer: asyncio.StreamWriter) -> None:
         """Periodically re-request IS_STA so ``track`` stays in sync.

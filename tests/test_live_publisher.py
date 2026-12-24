@@ -38,6 +38,8 @@ from lfs_telemetry.telemetry.protocol.packets import (
     PENALTY_30,
     PENALTY_DT,
     PENALTY_NONE,
+    PITLANE_ENTER,
+    PITLANE_EXIT,
     PSE_FR_DAM,
     PTYPE_AI,
     PTYPE_FEMALE,
@@ -49,6 +51,7 @@ from lfs_telemetry.telemetry.protocol.packets import (
     CompCar,
     InSimCarContact,
     InSimConnectionLeft,
+    InSimConnPlayerRename,
     InSimFinish,
     InSimHotLapValid,
     InSimMCI,
@@ -56,6 +59,7 @@ from lfs_telemetry.telemetry.protocol.packets import (
     InSimObjectHit,
     InSimPenalty,
     InSimPit,
+    InSimPitLane,
     InSimPitStopFinish,
     InSimPlayerLeaves,
     InSimPlayerTelepit,
@@ -310,6 +314,326 @@ def test_local_driver_excludes_absent_stale_retired_and_garaged_cars():
     ctx.update(InSimTiny(0, TINY_REN))
     feed(ctx, is_mci(1))
     assert _local_driver(ctx) is False
+
+
+def _last_stop(ctx, **kwargs):
+    return build_snapshot(ctx, armed=True, samples_count=1, **kwargs)["view_last_stop"]
+
+
+def _stop_start(plid=1):
+    return InSimPit(plid, 8, 0, 27, 0, 2, (255, 0, 2, 1), PSE_FR_DAM)
+
+
+def test_last_stop_waits_for_the_finish_not_the_lane_exit_and_keeps_wire_order():
+    ctx = new_context()
+    feed(ctx, is_mci(1), is_npl(2, ptype=PTYPE_REMOTE))
+    ctx.update(InSimPitLane(1, PITLANE_ENTER))
+    ctx.update(_stop_start())
+    assert _last_stop(ctx) is None
+    ctx.update(InSimPitStopFinish(1, 13_515))
+    stop = _last_stop(ctx)
+    assert stop == {
+        "plid": 1,
+        "laps_done": 8,
+        "num_stops": 2,
+        "stop_time_ms": 13_515,
+        "work": PSE_FR_DAM,
+        "tyres": [255, 0, 2, 1],
+        "fuel_add": 27,
+    }
+    assert json.loads(json.dumps(stop)) == stop
+    ctx.update(InSimPitLane(1, PITLANE_EXIT))
+    feed(ctx, is_rst(req_i=1), is_npl(1, req_i=1), is_lap(1))
+    ctx.update(_stop_start(2))
+    ctx.update(InSimPitStopFinish(2, 7_000))
+    ctx.update(InSimPit(1, 14, 0, None, 0, 3, (255, 255, 255, 255), 0))
+    assert _last_stop(ctx) == stop
+    ctx.update(InSimPitStopFinish(1, 3_888))
+    assert _last_stop(ctx) == dict(
+        stop, laps_done=14, num_stops=3, stop_time_ms=3_888, work=0, tyres=[255] * 4, fuel_add=None
+    )
+
+
+def test_joining_mid_stop_only_publishes_the_confirmed_duration():
+    ctx = new_context()
+    feed(ctx, is_mci(1))
+    ctx.update(InSimPitStopFinish(1, 4_510))
+    assert _last_stop(ctx) == {
+        "plid": 1,
+        "stop_time_ms": 4_510,
+        "laps_done": None,
+        "num_stops": None,
+        "work": None,
+        "tyres": None,
+        "fuel_add": None,
+    }
+
+
+@pytest.mark.parametrize("crossing", ["pit_exit", "lap", "split"])
+def test_a_late_stop_finish_cannot_claim_old_work_or_count_a_second_visit(crossing):
+    ctx = new_context()
+    feed(ctx, is_mci(1))
+    ctx.update(_stop_start())
+    if crossing == "pit_exit":
+        ctx.update(InSimPitLane(1, PITLANE_EXIT))
+    else:
+        feed(ctx, is_lap(1) if crossing == "lap" else is_spx(1, 1, 33_100))
+    assert not ctx._pending_pits
+    ctx.update(InSimPitStopFinish(1, 4_200))
+    assert _last_stop(ctx) is None
+    assert len(ctx.pit_stops) == 1 and not ctx.pit_stops[0].completed
+    ctx.update(InSimPitLane(1, PITLANE_ENTER))
+    ctx.update(InSimPitStopFinish(1, 5_000))
+    assert _last_stop(ctx)["work"] is None
+    assert _last_stop(ctx)["stop_time_ms"] == 5_000
+
+
+@pytest.mark.parametrize("kind", [PTYPE_AI, PTYPE_REMOTE])
+def test_no_stop_data_for_a_different_viewer_or_on_a_stale_capture(kind):
+    ctx = new_context()
+    feed(ctx, is_npl(2, ptype=kind), is_mci(1, 2))
+    ctx.update(_stop_start())
+    ctx.update(InSimPitStopFinish(1, 8_100))
+    assert _last_stop(ctx, ended=True) is None
+    assert _last_stop(ctx, monotonic_ts=insim.time.monotonic() + 30) is None
+    feed(ctx, is_sta(view_plid=2))
+    ctx.update(_stop_start(2))
+    ctx.update(InSimPitStopFinish(2, 9_200))
+    snap = build_snapshot(ctx, armed=True, samples_count=1)
+    assert snap["view_last_stop"] is None
+    assert all("fuel_add" not in row and "view_last_stop" not in row for row in snap["standings"])
+    feed(ctx, is_sta(view_plid=1))
+    assert _last_stop(ctx)["stop_time_ms"] == 8_100
+    ctx.mark_disconnected()
+    assert _last_stop(ctx) is None
+    ctx.reset_session()
+    ctx.connected = True
+    feed(ctx, is_sta(view_plid=1), is_npl(1, req_i=1), is_mci(1))
+    assert _local_driver(ctx) and _last_stop(ctx) is None
+
+
+@pytest.mark.parametrize(
+    "change",
+    ["garage", "reuse", "owner", "model", "restart", "track", "mode", "replay", "connection"],
+)
+def test_old_stop_and_unfinished_work_cannot_follow_a_slot_across_changes(change):
+    ctx = new_context()
+    feed(ctx, is_mci(1))
+    ctx.update(_stop_start())
+    ctx.update(InSimPitStopFinish(1, 7_030))
+    ctx.update(_stop_start())
+    if change == "garage":
+        ctx.update(InSimPlayerTelepit(1))
+        feed(ctx, is_npl(1))
+    elif change == "reuse":
+        ctx.update(InSimPlayerLeaves(1))
+    elif change == "owner":
+        ctx.update(InSimTakeOverCar(1, 0, 3))
+        ctx.update(InSimTakeOverCar(1, 3, 0))
+    elif change == "model":
+        feed(ctx, is_npl(1, req_i=1, cname=b"FBM"))
+    elif change == "restart":
+        feed(ctx, is_rst())
+    elif change == "track":
+        feed(ctx, is_sta(view_plid=1, track=b"SO1"))
+    elif change == "mode":
+        feed(ctx, is_sta(view_plid=1, race_in_prog=2))
+    elif change == "replay":
+        feed(ctx, is_sta(view_plid=1, flags=ISS_GAME | ISS_REPLAY))
+    else:
+        ctx.update(InSimConnectionLeft(0, 0, 0))
+    feed(ctx, is_sta(view_plid=1), is_npl(1, req_i=1), is_mci(1))
+    assert _local_driver(ctx) and _last_stop(ctx) is None
+    ctx.update(InSimPitStopFinish(1, 7_110))
+    assert _last_stop(ctx) is None
+    ctx.update(_stop_start())
+    ctx.update(InSimPitStopFinish(1, 13_910))
+    assert _last_stop(ctx)["stop_time_ms"] == 13_910
+
+
+def test_work_from_an_unconfirmed_owner_is_not_relabelled_on_a_roster_refresh():
+    ctx = new_context()
+    feed(ctx, is_mci(1))
+    ctx.update(InSimTakeOverCar(1, 0, 3))
+    ctx.update(_stop_start())
+    # IS_TOC updates the connection ID but does not confirm the driver's type.
+    feed(ctx, is_npl(1, req_i=1, ucid=3))
+    ctx.update(InSimPitStopFinish(1, 6_000))
+    assert _local_driver(ctx)
+    assert _last_stop(ctx) is None
+
+
+def _standing(ctx, plid=1):
+    rows = build_snapshot(ctx, armed=True, samples_count=1)["standings"]
+    return next(row for row in rows if row["plid"] == plid)
+
+
+def test_handover_keeps_the_entry_and_reports_the_outgoing_public_name_once():
+    ctx = new_context()
+    feed(ctx, is_mci(1, lap=8))
+    original = _standing(ctx)
+    ctx.update(InSimConnPlayerRename(0, " Ada ", "tag", ((3, " A"), (1, "da "))))
+    renamed = _standing(ctx)
+    assert renamed["name"] == "Ada" and "handover" not in renamed
+    assert renamed["entry_id"] == original["entry_id"]
+    ctx.update(InSimTakeOverCar(1, 0, 7))
+    pending = _standing(ctx)
+    assert pending["entry_id"] == original["entry_id"]
+    assert pending["name"] == "PLID 1" and "name_runs" not in pending
+    assert pending["is_ai"] is None
+    assert pending["handover"] == {
+        "count": 1,
+        "previous": "Ada",
+        "previous_runs": [[3, "A"], [1, "da"]],
+        "lap": 8,
+    }
+    ctx.update(InSimTakeOverCar(1, 0, 7))  # Duplicate notification.
+    ctx.update(InSimNewConnection(7, "private-login", "Ben", 0, 2, 4, ((6, "Ben"),)))
+    named = _standing(ctx)
+    assert (named["name"], named["name_runs"]) == ("Ben", [[6, "Ben"]])
+    assert "private-login" not in json.dumps(named)
+    assert not _local_driver(ctx) and not ctx.local_spectator
+    feed(ctx, is_npl(1, req_i=1, ucid=0, pname=b"Stale"))
+    assert not _local_driver(ctx) and _standing(ctx) == named
+    feed(ctx, is_npl(1, req_i=1, ucid=7, ptype=PTYPE_REMOTE, pname=b"^5Ben"), is_mci(1, lap=9))
+    current = _standing(ctx)
+    assert current["handover"] == pending["handover"] and current["is_ai"] is False
+    assert ctx.local_spectator
+    ctx.update(InSimTakeOverCar(1, 7, 0))
+    assert not ctx.local_spectator and not _local_driver(ctx)
+    feed(ctx, is_npl(1, req_i=1, ucid=0))
+    assert _local_driver(ctx)
+    assert _standing(ctx)["handover"] == {
+        "count": 2,
+        "previous": "Ben",
+        "previous_runs": [[5, "Ben"]],
+        "lap": 9,
+    }
+
+
+def test_handover_before_roster_does_not_invent_a_previous_driver_or_lap():
+    ctx = RaceContext(connected=True)
+    feed(ctx, is_sta(view_plid=1))
+    ctx.update(InSimTakeOverCar(1, 8, 9))
+    ctx.update(InSimNewConnection(9, "login", "Lee", 0, 2, 4))
+    feed(ctx, is_mci(1, lap=9))
+    row = _standing(ctx)
+    assert row["name"] == "Lee"
+    assert row["handover"] == {"count": 1, "previous": None, "lap": None}
+    feed(ctx, is_npl(1, req_i=1, ucid=9, ptype=PTYPE_REMOTE, pname=b"Lee"))
+    updated = _standing(ctx)
+    assert updated["entry_id"] == row["entry_id"] and updated["handover"] == row["handover"]
+
+
+@pytest.mark.parametrize("roster_first", [False, True])
+def test_incoming_public_name_survives_an_empty_npl_in_either_order(roster_first):
+    ctx = new_context()
+    feed(ctx, is_mci(1))
+    ctx.update(InSimTakeOverCar(1, 0, 3))
+    roster = is_npl(1, req_i=1, ucid=3, ptype=PTYPE_REMOTE, pname=b"")
+    if roster_first:
+        feed(ctx, roster)
+    ctx.update(InSimNewConnection(3, "private", "Jo", 0, 2, 4, ((2, "Jo"),)))
+    if not roster_first:
+        feed(ctx, roster)
+    row = _standing(ctx)
+    assert row["name"] == "Jo" and row["name_runs"] == [[2, "Jo"]]
+    assert "private" not in json.dumps(row)
+
+
+def test_handover_never_uses_an_expired_lap_number(monkeypatch):
+    now = 100.0
+    monkeypatch.setattr(insim, "time", SimpleNamespace(monotonic=lambda: now))
+    ctx = new_context()
+    feed(ctx, is_mci(1, lap=9))
+    now += 30.0
+    ctx.update(InSimTakeOverCar(1, 0, 7))
+    feed(ctx, is_mci(1, lap=10))
+    assert _standing(ctx)["handover"]["lap"] is None
+
+
+def test_unrelated_late_handover_cannot_rename_a_new_occupant_or_authorize_commands():
+    ctx = new_context()
+    feed(ctx, is_mci(1))
+    expected = _standing(ctx)
+    ctx.update(InSimTakeOverCar(1, 8, 9))
+    assert not _local_driver(ctx)
+    feed(ctx, is_npl(1, req_i=1))
+    assert _local_driver(ctx) and _standing(ctx) == expected
+
+
+def test_taking_over_mid_stop_keeps_the_public_work_without_other_drivers_private_data():
+    ctx = RaceContext(connected=True)
+    feed(ctx, is_sta(view_plid=1), is_npl(1, ucid=5, ptype=PTYPE_REMOTE), is_mci(1, lap=9))
+    ctx.update(_stop_start())
+    ctx.update(InSimConnectionLeft(5, 0, 0))
+    ctx.update(InSimTakeOverCar(1, 5, 0))
+    feed(ctx, is_npl(1, req_i=1))
+    ctx.update(InSimPitStopFinish(1, 9_000))
+    assert _local_driver(ctx)
+    assert _last_stop(ctx) is None
+    assert _standing(ctx)["events"] == {"repair": "repaired", "zones": ["front"]}
+    ctx.update(_stop_start())
+    ctx.update(InSimPitStopFinish(1, 12_000))
+    assert _last_stop(ctx)["stop_time_ms"] == 12_000
+
+
+@pytest.mark.parametrize("confirm_first", [False, True])
+def test_car_stop_and_race_facts_survive_a_driver_swap_without_private_fuel(confirm_first):
+    ctx = new_context()
+    feed(ctx, is_mci(1, lap=9), is_lap(1, ltime=91_200))
+    ctx.update(InSimPitLane(1, PITLANE_ENTER))
+    ctx.update(_stop_start())
+    ctx.update(InSimPenalty(1, 0, PENALTY_DT, 4))
+    before = _standing(ctx)
+    ctx.update(InSimTakeOverCar(1, 0, 8))
+    owner = is_npl(1, req_i=1, ucid=8, ptype=PTYPE_REMOTE, pname=b"Lee")
+    if confirm_first:
+        feed(ctx, owner)
+    ctx.update(InSimPitStopFinish(1, 11_443))
+    if not confirm_first:
+        feed(ctx, owner)
+    after = _standing(ctx)
+    for key in ("entry_id", "penalty", "last_lap_ms", "best_lap_ms", "in_pit", "pit_stops"):
+        assert after[key] == before[key]
+    assert after["pit_stops"] == 1 and after["events"]["repair"] == "repaired"
+    assert ctx.pit_stops[0].stop_time_ms == 11_443
+    assert _last_stop(ctx) is None and "fuel_add" not in after
+    ctx.update(InSimTakeOverCar(1, 8, 0))
+    feed(ctx, is_npl(1, req_i=1))
+    assert _local_driver(ctx) and _last_stop(ctx) is None
+
+
+@pytest.mark.parametrize("change", ["reuse", "restart", "reconnect", "end", "track", "mode"])
+def test_a_new_participation_never_inherits_a_previous_handover(change):
+    ctx = new_context()
+    feed(ctx, is_mci(1))
+    ctx.update(InSimTakeOverCar(1, 0, 9))
+    feed(ctx, is_npl(1, req_i=1, ucid=9, ptype=PTYPE_REMOTE))
+    original = _standing(ctx)
+    assert original["handover"]["count"] == 1
+    if change == "reuse":
+        ctx.update(InSimPlayerLeaves(1))
+        ctx.update(InSimTakeOverCar(1, 9, 8))
+        feed(ctx, is_mci(1))
+        assert build_snapshot(ctx, armed=True, samples_count=1)["standings"] == []
+    elif change == "restart":
+        feed(ctx, is_rst())
+    elif change == "reconnect":
+        ctx.mark_disconnected()
+        ctx.reset_session()
+        ctx.connected = True
+        feed(ctx, is_sta(view_plid=1))
+    elif change == "end":
+        ctx.update(InSimTiny(0, TINY_REN))
+    elif change == "track":
+        feed(ctx, is_sta(view_plid=1, track=b"SO4"))
+    else:
+        feed(ctx, is_sta(view_plid=1, race_in_prog=2))
+    feed(ctx, is_npl(1, ucid=9, ptype=PTYPE_REMOTE), is_mci(1))
+    new = _standing(ctx)
+    assert "handover" not in new
+    assert 0 < new["entry_id"] != original["entry_id"]
 
 
 @pytest.mark.parametrize(

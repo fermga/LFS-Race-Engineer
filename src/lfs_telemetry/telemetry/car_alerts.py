@@ -1,4 +1,4 @@
-"""Driver notices shared by Observer and the expanded Session info overlay."""
+"""Dashboard warnings and pit repairs for Observer's driver panels."""
 
 from __future__ import annotations
 

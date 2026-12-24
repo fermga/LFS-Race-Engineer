@@ -54,7 +54,6 @@ def map_legend() -> QWidget:
     pairs = (
         (("own", tr("Your car")), ("pit", tr("Pits"))),
         (("ahead", tr("Ahead")), ("behind", tr("Behind"))),
-        (("ai_ahead", tr("AI ahead")), ("ai_behind", tr("AI behind"))),
         (("lap_ahead", tr("Has lapped you")), ("lap_behind", tr("You have lapped"))),
     )
     for column, pair in enumerate(pairs):

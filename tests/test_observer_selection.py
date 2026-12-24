@@ -3,7 +3,7 @@
 import json
 
 from lfs_telemetry.telemetry.observer_feed import observer_state
-from tests.test_observer_server import _run_page_script
+from tests.test_observer_server import _DRIVER_DOM, _run_page_script
 
 
 def test_inspection_tracks_a_car_across_overtakes_and_clears_on_departure():
@@ -201,13 +201,13 @@ assert.equal(followed.id,3);
 assert.ok(!marks.has(9));
 activate(at(...xy(3)));
 assert.equal(inspected.id,3);
-assert.deepEqual(slots,{A:null,B:null});
+assert.deepEqual(slots,{A:null,B:null,C:null,D:null});
 const [x,y] = xy(8);
 activate(at(x,y+17));
 assert.equal(inspected.id,3);
 activate(at(x,y+17,"touch"));
 assert.equal(inspected.id,8);
-assert.deepEqual(slots,{A:null,B:null});
+assert.deepEqual(slots,{A:null,B:null,C:null,D:null});
 assert.ok(marks.get(8).selected && !marks.get(3).selected);
 assert.equal(followed.id,3);
 assert.equal(last.me.row,0);
@@ -303,7 +303,7 @@ const menu = $("driver-menu");
 const requestAnimationFrame = () => 1, cancelAnimationFrame = () => {};
 Object.assign(window,{innerWidth:800,innerHeight:500});
 Object.assign(menu,{style:{},offsetWidth:220,offsetHeight:160,querySelector:()=>({focus(){}})});
-for (const id of ["menu-a","menu-b","menu-camera"]) $(id).parentElement = {};
+for (const id of ["menu-a","menu-b","menu-c","menu-d","menu-camera"]) $(id).parentElement = {};
 let restored=0;
 canvas.focus = () => restored++;
 draw = () => {resolveDriver(last);refreshMap(last);};
@@ -343,13 +343,67 @@ assert.deepEqual([slots.A.id,slots.B,followed,inspected.id,last.me.row],[9,null,
     )
 
 
+def test_context_menu_assigns_and_clears_four_distinct_cars_without_retargeting_the_map():
+    _run_page_script(
+        _FOLLOW
+        + r"""
+Object.assign($("driver-menu"),{style:{},querySelector:()=>({focus(){}})});
+for (const id of ["menu-a","menu-b","menu-c","menu-d","menu-camera"]) $(id).parentElement = {};
+const requestAnimationFrame = () => 1, cancelAnimationFrame = () => {};
+const cars = [b,far,{...b,plid:10,name:"Third",x:39},{...b,plid:11,name:"Fourth",x:43}];
+last = {...initial,rows:[a,...cars]};
+draw = () => {resolveDriver(last);refreshMap(last);};
+draw();
+selectTarget(3);
+inspectDriver(8);
+const open = car => openDriverMenu({preventDefault(){}},driverRef(last,car),{focus(){}});
+const ids = () => Array.from("ABCD",key=>slots[key]?.id ?? null);
+for (const [i,side] of Array.from("ABCD").entries()) {
+  open(cars[i]);
+  assert.ok(!cardNode("menu",side).parentElement.disabled);
+  applyDriverAction(side);
+  open(cars[i]);
+  for (const key of "ABCD") {
+    const item = cardNode("menu",key);
+    assert.equal(item.parentElement.disabled,key!==side);
+    assert.equal(item.textContent,key===side ? "clear_side" : "mark_side");
+  }
+  closeDriverMenu();
+}
+assert.deepEqual(ids(),[8,9,10,11]);
+assert.deepEqual([followed.id,inspected.id,last.me.row],[3,8,0]);
+assert.deepEqual(xy(3),[224,124]);
+for (const [id,side] of [[8,"A"],[10,"C"],[11,"D"]]) {
+  assert.equal(marks.get(id).side,side);
+  assert.match(comparisonBadge(id),new RegExp(">"+side+"</span>"));
+}
+full.click();
+for (const [i,side] of Array.from("ABCD").entries()) {
+  assert.equal(marks.get(cars[i].plid).side,side);
+  assert.ok($("legend").innerHTML.includes(MAP_COLORS[side]));
+}
+assert.equal(new Set(Array.from("ABCD",side=>MAP_COLORS[side])).size,4);
+inspectDriver(11);
+open(cars[2]); applyDriverAction("camera");
+assert.deepEqual([followed.id,inspected.id],[10,11]);
+open(cars[2]); applyDriverAction("C");
+assert.deepEqual(ids(),[8,9,null,11]);
+assert.deepEqual([followed.id,inspected.id],[10,11]);
+assert.ok(!marks.get(10).side && marks.get(11).selected);
+open(cars[3]); applyDriverAction("D");
+assert.deepEqual(ids(),[8,9,null,null]);
+assert.deepEqual([followed.id,inspected.id],[10,11]);
+"""
+    )
+
+
 def test_context_menu_rejects_stale_entries_and_disables_camera_without_a_position():
     _run_page_script(
         _FOLLOW
         + r"""
 const menu = $("driver-menu");
 Object.assign(menu,{style:{},querySelector:()=>({focus(){}})});
-for (const id of ["menu-a","menu-b","menu-camera"]) $(id).parentElement = {};
+for (const id of ["menu-a","menu-b","menu-c","menu-d","menu-camera"]) $(id).parentElement = {};
 const open = () => openDriverMenu({preventDefault(){}},driverRef(initial,b),{focus(){}});
 for (const change of [
   {session:{...session,epoch:1}}, {rows:[a,far]}, {rows:[a,{...b,name:"Replacement"},far]},
@@ -523,6 +577,153 @@ assert.ok(cameraSelect.disabled && full.hidden);
     )
 
 
+def test_handover_keeps_four_entries_and_map_focus_but_reuse_clears_only_the_replaced_entry():
+    _run_page_script(
+        _FOLLOW
+        + r"""
+const requestAnimationFrame = () => 1, cancelAnimationFrame = () => {};
+const caption = () => ({classList:{contains:()=>true}});
+const pair = $("pair-a");
+for (const key of "ABCD") cardNode("pair",key).nextElementSibling = caption();
+cameraSelect.nextElementSibling = caption();
+const before = {...b,entry_id:42,name:"Original"};
+const other = {...far,entry_id:43,name:"Team"};
+const third = {...b,plid:10,entry_id:44,name:"Shared",x:38};
+const fourth = {...b,plid:11,entry_id:45,name:"Fourth",x:43};
+last = {...initial,rows:[a,before,other,third,fourth]};
+refreshMap(last);
+chooseSide(last,"A",before);
+chooseSide(last,"B",other);
+chooseSide(last,"C",third);
+chooseSide(last,"D",fourth);
+versusObserved.A = false;
+versusObserved.D = false;
+selectTarget(8);
+inspectDriver(8);
+assert.equal(driverKey(before),8);
+assert.equal(marks.get(8).side,"A");
+const next = {...before, name:"N<&>",name_runs:[[2,"N"],[3,"<&>"]],x:36,
+  handover:{previous:"Original",count:1,lap:8}};
+const nextB = {...other, name:"Second",handover:{previous:"Team",count:1,lap:8}};
+const nextC = {...third,handover:{previous:"Shared",count:1,lap:8}};
+const nextD = {...fourth,name:"Incoming",handover:{previous:"Fourth",count:2,lap:8}};
+const exchanged = {...last,rows:[a,nextD,nextB,nextC,next]};
+const motion = mapTransition(last,exchanged);
+assert.equal(motion.moves[0].car.name,next.name);
+last = exchanged;
+assert.equal(resolveDriver(last),next);
+syncSelector(last,pair,slots.A,[slots.B,slots.C,slots.D]);
+syncFollow(last);
+drawMap(last);
+assert.equal(cameraSelect.value,"8");
+assert.equal(pair.value,"8");
+assert.ok(cameraSelect.nextElementSibling.innerHTML.includes(paintedName(next)));
+assert.ok(pair.nextElementSibling.innerHTML.includes(paintedName(next)));
+assert.equal(versusObserved.A,false);
+assert.equal(versusObserved.D,false);
+assert.deepEqual([slots.C.id,slots.C.name,slots.C.handover],[10,"Shared",1]);
+assert.deepEqual([slots.D.id,slots.D.name,slots.D.handover],[11,"Incoming",2]);
+assert.deepEqual([inspected.name,followed.name,slots.A.name,slots.B.name],
+  ["N&lt;&amp;&gt;","N&lt;&amp;&gt;","N&lt;&amp;&gt;","Second"]);
+assert.deepEqual(xy(8),[224,124]);
+assert.ok(marks.get(8).selected && marks.get(8).side==="A");
+// Even the same plain name, lap number and PLID cannot bind a new entry.
+const reused = {...next,entry_id:91,x:38};
+last = {...last,rows:[a,nextB,reused,nextC,nextD]};
+assert.equal(mapTransition(exchanged,last),null);
+assert.equal(resolveDriver(last),null);
+syncFollow(last);
+drawMap(last);
+assert.equal(followed,null);
+assert.equal(slots.A,null);
+assert.equal(slots.B.id,9);
+assert.deepEqual([slots.C.id,slots.D.id],[10,11]);
+assert.ok(!marks.get(8).selected && !marks.get(8).side);
+assert.equal(cameraSelect.value,"");
+assert.equal(last.me,initial.me);
+"""
+    )
+
+
+def test_reuse_with_the_same_name_invalidates_an_open_menu_and_a_pending_map_press():
+    _run_page_script(
+        _MAP_INPUT
+        + r"""
+const menu = $("driver-menu");
+Object.assign(menu,{style:{},querySelector:()=>({focus(){}})});
+for (const id of ["menu-a","menu-b","menu-c","menu-d","menu-camera"]) $(id).parentElement = {};
+const current = {...b,entry_id:51};
+last = {...initial,rows:[a,current,far]};
+drawMap(last);
+openDriverMenu({preventDefault(){}},driverRef(last,current),{focus(){}});
+assert.ok(driverMenu);
+const point=at(...xy(8));
+handlers.pointerdown(point);
+last = {...initial,rows:[a,{...current,entry_id:52},far]};
+syncDriverMenu(last);
+assert.ok(!driverMenu && menu.hidden);
+handlers.click(point);
+assert.equal(inspected,null);
+assert.equal(slots.A,null);
+"""
+    )
+
+
+def test_standings_focus_and_open_menu_follow_the_entry_but_not_its_replacement():
+    _run_page_script(
+        _DRIVER_DOM
+        + r"""
+const body = $("rows"), menu = $("driver-menu");
+body.children = [];
+body.insertBefore = tr => body.children.push(tr);
+const window = {innerWidth:1000,innerHeight:500};
+Object.assign(menu,{querySelector:()=>({focus(){}})});
+for (const id of ["menu-a","menu-b","menu-c","menu-d","menu-camera"]) $(id).parentElement = {};
+document.createElement = () => {
+  const node = element(Symbol());
+  node.cells = [];
+  node.replaceChildren = () => node.cells = [];
+  node.remove = () => body.children.splice(body.children.indexOf(node),1);
+  node.insertCell = () => {
+    const td = element(Symbol());
+    td.append = child => td.firstElementChild = child;
+    node.cells.push(td);
+    return td;
+  };
+  return node;
+};
+syncComparison = () => {};
+const driver={plid:1,entry_id:50,name:"First",pos:1,lap:2};
+last={live:true,session:{track:"BL1",epoch:2,mode:"race"},rows:[driver]};
+lastSeen=Date.now();
+inspected=driverRef(last,driver);
+drawBoard(last);
+const getButton = () => boardCars.get(1).cells.find(td=>td.className==="name").firstElementChild;
+const button = getButton();
+openDriverMenu({preventDefault(){}},driverRef(last,driver),button);
+assert.equal($("menu-driver").textContent,"First");
+const next={...driver,name:"Second",handover:{previous:"First",count:1,lap:2}};
+last={...last,rows:[next]};
+drawBoard(last);
+assert.equal(getButton(),button);
+assert.equal(button.getAttribute("aria-pressed"),"true");
+assert.equal($("menu-driver").textContent,"Second");
+const third={...next,name:"<Third>",name_runs:[[1,"<Third>"]],
+  handover:{previous:"Second",count:2,lap:2}};
+last={...last,rows:[third]};
+drawBoard(last);
+assert.ok(getButton()===button && button.innerHTML.includes(paintedName(third)));
+assert.equal($("menu-driver").innerHTML,paintedName(third));
+last={...last,rows:[{...third,entry_id:51}]};
+drawBoard(last);
+assert.ok(!driverMenu && menu.hidden);
+assert.notEqual(getButton(),button);
+assert.equal(getButton().getAttribute("aria-pressed"),"false");
+assert.equal(body.children.length,1);
+"""
+    )
+
+
 def test_inspected_driver_only_uses_public_data_and_comparable_sectors():
     _run_page_script(
         r"""
@@ -536,7 +737,7 @@ const state = {session:{mode:"race",track:"BL1",sectors:2},rows:[own,selected,th
 T={driver_sectors:"vs P{pos}",driver_stops:"Stops",me_ahead:"Ahead",me_behind:"Behind",me_pace:"3-lap avg."};
 const pairA = {value:"",innerHTML:"",dataset:{}};
 const document = {getElementById: () => pairA};
-syncSelector(state,$("pair-a"),driverRef(state,selected),null);
+syncSelector(state,$("pair-a"),driverRef(state,selected),[]);
 assert.equal(pairA.value,"2");
 const html=pairA.innerHTML + penaltyBadge(selected) + driverDetails(state, selected);
 for (const part of ["R&lt;&amp;&gt;","P2","1:03.150","1:03.000","+0.150 s",

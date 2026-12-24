@@ -64,6 +64,7 @@ import time
 from collections import Counter, OrderedDict
 from collections.abc import Callable
 from dataclasses import replace
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -75,6 +76,7 @@ from PySide6.QtGui import (
     QIcon,
     QImage,
     QImageReader,
+    QPainterPath,
     QPen,
     QPixmap,
     QStandardItemModel,
@@ -87,6 +89,7 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QFormLayout,
     QGraphicsLineItem,
+    QGraphicsPathItem,
     QGraphicsRectItem,
     QHBoxLayout,
     QLabel,
@@ -105,6 +108,8 @@ from PySide6.QtWidgets import (
 from ...lfs_paths import settings, settings_bool, settings_float, smx_dir
 from ...telemetry import LapTelemetry
 from ...telemetry.corners import Corner, corners_of
+from ...telemetry.map_markers import map_finish_index, map_split_indices
+from ...telemetry.map_pits import map_pit_paths
 from ...telemetry.map_style import MAP_SECTOR_COLORS
 from ...telemetry.sectors import insim_split_distances_m, shared_split_distances_m
 from ...telemetry.track.loader import cached_track_geometry, find_racing_line_csv
@@ -162,6 +167,8 @@ from ..theme import (
 from ._background import BackgroundJobs
 from ._format import format_lap_time_s
 from ._info_button import InfoButton
+from ._map_direction import direction_arrow
+from ._map_road import with_pit_bounds
 from ._plot_items import (
     CursorDot,
     MapLabel,
@@ -218,6 +225,8 @@ _FIT_MARGIN = 0.065
 #: road are not known, and how far they reach beyond the edges where they are.
 _BAR_HALF_M = 9.0
 _BAR_BEYOND_M = 4.0
+#: Keep both ends visible around the lap's casing even on long circuits.
+_BAR_MIN_PX = 20.0
 #: Distance from the corners of the view to what is put in them.
 _CORNER_MARGIN_PX = 8.0
 
@@ -383,12 +392,16 @@ class TrackMapDock(QWidget):
         self._outline_key: object = None
         self._outline_bounds: QRectF | None = None
         self._outline_xy = np.empty((0, 2))
+        self._pit_xy = np.empty((0, 2))
         self._track_axis: TrackAxis | None = None
+        self._finish_m: float | None = 0.0
+        self._split_marks_m: tuple[float, ...] = ()
         self._lap_axis: tuple[LapTrace, TrackAxis | None] | None = None
 
         # Corner numbers sit outside the road. Timing lines cross it without labels.
         self._corner_labels: list[MapLabel] = []
         self._mark_bars: list[QGraphicsLineItem] = []
+        self._finish_bar: QGraphicsLineItem | None = None
         self._marks_key: tuple | None = None
 
         # Reference racing line (ideal line from racing_lines/<TRACK>).
@@ -423,7 +436,15 @@ class TrackMapDock(QWidget):
         )
         self._current_env: str | None = None
 
-        # Only the scale floats inside the map. The legend has its own row.
+        # The arrow and scale use pixels of the view, independent of the zoom.
+        self._direction_outline = QGraphicsPathItem(view_box)
+        self._direction_arrow = QGraphicsPathItem(view_box)
+        self._direction_outline.setPen(_line_pen(MAP_CASING_COLOR, 4.0))
+        self._direction_arrow.setPen(_line_pen(MAP_FINISH_COLOR, 2.0))
+        for item in (self._direction_outline, self._direction_arrow):
+            item.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
+            item.setZValue(90.0)
+            item.hide()
         self._scale_bar = MapScaleBar()
         self._scale_bar.setParentItem(view_box)
         self._legend = MapLegend(self)
@@ -945,7 +966,7 @@ class TrackMapDock(QWidget):
             for item in self._lines.values()
             if item.getData()[0] is not None
         ]
-        drawn = [self._outline_xy, *laps] if self._outline.isVisible() else laps
+        drawn = [self._outline_xy, self._pit_xy, *laps] if self._outline.isVisible() else laps
         self._busy_xy = np.vstack(drawn) if drawn else np.empty((0, 2))
         bounds = self._outline_bounds
         if bounds is None and laps:
@@ -1027,7 +1048,8 @@ class TrackMapDock(QWidget):
         # Where the lines are, in pixels of the view (its y axis runs down).
         px = (self._busy_xy[:, 0] - x0) / (x1 - x0) * width
         py = (y1 - self._busy_xy[:, 1]) / (y1 - y0) * height
-        chips = self._place_map_labels(px, py)
+        timing = self._fit_timing_lines()
+        chips = self._place_map_labels(px, py, timing)
         if not self._scale_bar.isVisible():
             return
         size = self._scale_bar.panel_size()
@@ -1050,7 +1072,7 @@ class TrackMapDock(QWidget):
             for sx, sy in candidates:
                 spot = QRectF(sx, sy, size.width(), size.height())
                 area = spot.adjusted(-5.0, -5.0, 5.0, 5.0)
-                if any(area.intersects(chip) for chip in chips):
+                if timing.intersects(area) or any(area.intersects(chip) for chip in chips):
                     continue
                 hits = self._map_crossings(area, px, py)
                 if hits < cost:
@@ -1063,7 +1085,35 @@ class TrackMapDock(QWidget):
         else:
             self._scale_bar.hide()
 
-    def _place_map_labels(self, px: np.ndarray, py: np.ndarray) -> list[QRectF]:
+    def _fit_timing_lines(self) -> QPainterPath:
+        """Extend short marks on screen only. Keep labels clear of the visible strokes."""
+        box = self._plot.getViewBox()
+        timing = QPainterPath()
+        arrow = QPainterPath()
+        for bar in self._mark_bars:
+            if not bar.isVisible():
+                continue
+            line = bar.line()
+            pixels = QLineF(box.mapFromView(line.p1()), box.mapFromView(line.p2()))
+            if not pixels.length():
+                continue
+            scale = max(1.0, _BAR_MIN_PX / pixels.length())
+            bar.setScale(scale)
+            center = pixels.center()
+            reach = (pixels.p2() - center) * scale
+            timing.moveTo(center - reach)
+            timing.lineTo(center + reach)
+            if bar is self._finish_bar:
+                arrow = direction_arrow(QLineF(center - reach, center + reach), box.rect())
+        for item in (self._direction_outline, self._direction_arrow):
+            item.setPath(arrow)
+            item.setVisible(not arrow.isEmpty())
+        timing.addPath(arrow)
+        return timing
+
+    def _place_map_labels(
+        self, px: np.ndarray, py: np.ndarray, timing: QPainterPath
+    ) -> list[QRectF]:
         """Keep chips close to their map anchors and clear of nearby track segments."""
         box = self._plot.getViewBox()
         inside = box.rect().adjusted(3.0, 3.0, -3.0, -3.0)
@@ -1094,6 +1144,8 @@ class TrackMapDock(QWidget):
                 if not inside.contains(spot):
                     continue
                 area = spot.adjusted(-4, -4, 4, 4)
+                if timing.intersects(area):
+                    continue
                 hits = self._map_crossings(area, dx, dy)
                 score = hits + (len(dx) + 1) * sum(area.intersects(r) for r in occupied)
                 if score < cost:
@@ -1481,12 +1533,15 @@ class TrackMapDock(QWidget):
         self._outline_key = key
         self._outline_bounds = None
         self._outline_xy = np.empty((0, 2))
+        self._pit_xy = np.empty((0, 2))
         self._track_axis = None
+        self._finish_m = 0.0
+        self._split_marks_m = ()
         self._edges_problem = self._load_outline(track) if track else ""
 
     def _load_outline(self, track: str) -> str:
         """Read the road of ``track``; returns why it cannot be drawn ("" when it is)."""
-        from ...telemetry.track.pth import load_profile
+        from ...telemetry.track.pth import load_profile, load_pth
         from ...telemetry.track.racing_line import compute_edges
 
         candidates = self._pth_search_paths(track)
@@ -1498,6 +1553,17 @@ class TrackMapDock(QWidget):
                 profile = load_profile(found[0])
                 left, right = compute_edges(profile)
                 axis = TrackAxis.from_profile(profile)
+                finish = profile.finish_index
+                pth = load_pth(found[0])
+                pit_paths = tuple(
+                    tuple((float(x), float(y)) for x, y in pth.pos[group, :2])
+                    for group in (pth.pit0_slice, pth.pit1_slice)
+                    if group.stop - group.start >= 2
+                )
+                splits = tuple(int(row) for row in profile.rows_of_nodes(pth.split_nodes))
+                end = len(profile.s) if profile.closed else finish
+                if end is None or any(a >= b for a, b in pairwise((0, *splits, end))):
+                    splits = ()
             else:
                 geometry = cached_track_geometry(track)
                 if geometry is None or (edges := geometry.drive_edges()) is None:
@@ -1506,17 +1572,28 @@ class TrackMapDock(QWidget):
                     )
                 left, right = edges[:, 0], edges[:, 1]
                 axis = TrackAxis.from_geometry(geometry)
+                pit_paths = map_pit_paths(track, geometry)
+                finish = map_finish_index(track, geometry)
+                splits = map_split_indices(track, geometry)
             if left.shape[0] < 2 or not (np.isfinite(left).all() and np.isfinite(right).all()):
                 raise ValueError("the file holds no path")
         except (OSError, ValueError, KeyError) as exc:
             _LOG.warning("edges of %s not drawn: %s", track, exc)
             return tr("Track edges not drawn: {error}").format(error=exc)
         self.stats["outline"] += 1
-        self._outline.set_edges(left, right, closed=axis.lap_length_m is not None)
+        self._outline.set_edges(
+            left, right, closed=axis.lap_length_m is not None, pit_paths=pit_paths
+        )
         self._outline_xy = np.vstack((left, right))
+        if pit_paths:
+            self._pit_xy = np.vstack(pit_paths)
         low, high = self._outline_xy.min(axis=0), self._outline_xy.max(axis=0)
-        self._outline_bounds = QRectF(low[0], low[1], high[0] - low[0], high[1] - low[1])
+        bounds = QRectF(low[0], low[1], high[0] - low[0], high[1] - low[1])
+        self._outline_bounds = with_pit_bounds(bounds, self._outline.pit_lanes.path())
         self._track_axis = axis
+        self._finish_m = float(axis.s_m[finish]) if finish is not None else None
+        if self._finish_m is not None:
+            self._split_marks_m = tuple(float(axis.s_m[i]) for i in splits)
         return ""
 
     def _mark_axis(self) -> TrackAxis | None:
@@ -1594,11 +1671,18 @@ class TrackMapDock(QWidget):
 
     def _place_line_marks(self, axis: TrackAxis | None, splits: list[float]) -> int:
         """Colour the finish and up to three splits in lap order."""
-        marks = [(0.0, MAP_FINISH_COLOR, 3.0)]
-        marks.extend(
-            (position, colour, 2.0)
-            for position, colour in zip(splits, MAP_SECTOR_COLORS, strict=False)
-        )
+        self._finish_bar = None
+        marks = []
+        if self._finish_m is not None:
+            marks.append((self._finish_m, MAP_FINISH_COLOR, 3.0))
+            # Captured splits take precedence. Track defaults only draw lines
+            # on this map, never boundaries for lap or sector calculations.
+            marks.extend(
+                (position, colour, 2.0)
+                for position, colour in zip(
+                    splits or self._split_marks_m, MAP_SECTOR_COLORS, strict=False
+                )
+            )
         slot = 0
         for position, colour, width in marks:
             at = axis.at(position) if axis is not None else None
@@ -1616,8 +1700,11 @@ class TrackMapDock(QWidget):
                 self._mark_bars.append(new_bar)
                 self.stats["items_created"] += 1
             bar = self._mark_bars[slot]
+            if position == self._finish_m:
+                self._finish_bar = bar
             bar.setPen(_line_pen(colour, width))
             bar.setLine(QLineF(ends[0][0], ends[0][1], ends[1][0], ends[1][1]))
+            bar.setTransformOriginPoint(bar.line().center())
             bar.setData(0, True)
             slot += 1
         for mark in self._mark_bars[slot:]:

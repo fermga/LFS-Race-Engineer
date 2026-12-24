@@ -123,6 +123,54 @@ def test_rockingham_layouts_use_both_signed_drive_limits_without_a_local_pth(qap
         dispose(dock)
 
 
+def test_timing_lines_cross_the_actual_nodes_and_clear_on_untimed_paths(qapp):
+    dock = _make_dock(qapp)
+    try:
+        dock.resize(450, 520)
+        dock.show()
+        for track, nodes in (
+            ("AS5", (940, 93, 308, 641)),
+            ("BL1", (364, 94, 254)),
+            ("BL1R", (36, 145, 305)),
+            ("AU3", (79, 57)),
+            ("AU4", (79, 57)),
+            ("BL4", ()),
+            ("AU1", ()),
+        ):
+            geometry = cached_track_geometry(track)
+            dock._sync_outline(track)
+            assert dock._track_axis is not None
+            dock._place_line_marks(dock._track_axis, [])
+            dock._sync_layers()
+            dock._plot.getViewBox().setRange(rect=dock._outline_bounds, padding=0.15)
+            qapp.processEvents()
+            dock._place_corner_panels()
+            assert dock._direction_arrow.isVisible() == bool(nodes), track
+            bars = [bar for bar in dock._mark_bars if bar.isVisible()]
+            assert len(bars) == len(nodes), track
+            if nodes:
+                # The arrow points along the actual path, including on reverse layouts.
+                arrow = dock._direction_arrow.path()
+                tail, tip = arrow.elementAt(0), arrow.elementAt(1)
+                direction = np.array([tip.x - tail.x, tail.y - tip.y])
+                assert np.linalg.norm(direction) == pytest.approx(18)
+                index = int(np.flatnonzero(geometry.pth_node == nodes[0])[0])
+                forward = geometry.xy[min(index + 1, len(geometry.xy) - 1)] - geometry.xy[index - 1]
+                assert direction @ forward > 17 * np.linalg.norm(forward), track
+            for bar, node in zip(bars, nodes, strict=True):
+                row = int(np.flatnonzero(geometry.pth_node == node)[0])
+                point = geometry.xy[row]
+                line = bar.line()
+                # The node can be off-centre on a road with unequal drive limits.
+                a = np.array([line.x1(), line.y1()])
+                b = np.array([line.x2(), line.y2()])
+                assert np.linalg.norm(point - a) + np.linalg.norm(point - b) == pytest.approx(
+                    line.length()
+                ), track
+    finally:
+        dispose(dock)
+
+
 def test_track_edges_leave_lap_xy_untouched_and_a_local_pth_still_takes_priority(qapp, tmp_path):
     profile = make_track_folders()
     custom = make_track(tmp_path, "RO1", radius=100.0)

@@ -65,14 +65,6 @@ _NO_LAP_MS = 10**9
 _MIN_GAP_SPEED_MS = 0.5
 
 
-def _player_name_for(ctx: RaceContext, plid: int) -> str:
-    """Name of the player, as InSim gave it (already decoded to text)."""
-    p = ctx.players.get(plid)
-    if p is None:
-        return f"PLID {plid}"
-    return (p.player_name or "").strip() or f"PLID {plid}"
-
-
 def _display_runs(name: str, runs: tuple[tuple[int, str], ...]) -> list[list[Any]]:
     """Apply the same outer whitespace trim as the plain standings name."""
     parts: list[list[Any]] = []
@@ -541,6 +533,13 @@ def _build_standings(
         plid = int(c.player_id)
         best = best_lap_for.get(c.player_id)
         player = ctx.players.get(plid)
+        participant = ctx.race_entry(plid)
+        # A connection's public PName can be known before its IS_NPL.
+        driver = player or (
+            ctx.connections.get(participant.waiting_for)
+            if participant.waiting_for is not None
+            else None
+        )
         distance = progress_m.get(plid)
         # IS_MCI and IS_LAP can arrive in either order at the line. Until
         # both agree, neither sectors nor pace can be tied to the displayed lap.
@@ -557,6 +556,7 @@ def _build_standings(
         valid_position = plid not in off_path
         speed = c.speed_ms * SPEED_MS_TO_KMH
         entry: dict[str, Any] = {
+            "entry_id": participant.entry_id,
             "pos": int(c.position),
             "grid_pos": ctx.grid_positions.get(plid) if is_race else None,
             # Keep official times independent of the speed-based live gap.
@@ -564,7 +564,11 @@ def _build_standings(
             # Which car it is from one snapshot to the next (two cars can
             # share a name), and where it is on the track for both maps.
             "plid": plid,
-            "is_ai": bool(player.player_type & PTYPE_AI) if player is not None else None,
+            "is_ai": (
+                bool(player.player_type & PTYPE_AI)
+                if player is not None and participant.waiting_for is None
+                else None
+            ),
             # Signed whole laps relative to the viewed car. Integer truncation
             # keeps both sides of the finish line at zero for a close pair.
             "laps_vs_view": (
@@ -583,7 +587,7 @@ def _build_standings(
             "speed_kmh": (
                 round(speed, 1) if live_position and math.isfinite(speed) and speed >= 0 else None
             ),
-            "name": _player_name_for(ctx, plid),
+            "name": (driver.player_name.strip() if driver else "") or f"PLID {plid}",
             "lap": int(c.lap),
             "last_lap_ms": ctx.last_lap_ms.get(c.player_id),
             "pace_3_ms": ctx.three_lap_pace_ms(plid) if aligned else None,
@@ -620,8 +624,19 @@ def _build_standings(
             "current_sectors_ms": pending.get(plid),
             "current_sector_marks": None,
         }
-        if player and player.name_runs and (runs := _display_runs(entry["name"], player.name_runs)):
+        if driver and driver.name_runs and (runs := _display_runs(entry["name"], driver.name_runs)):
             entry["name_runs"] = runs
+        if participant.handovers:
+            handover: dict[str, Any] = {
+                "count": participant.handovers,
+                "previous": participant.previous,
+                "lap": participant.lap,
+            }
+            if participant.previous and participant.previous_runs:
+                runs = _display_runs(participant.previous, participant.previous_runs)
+                if runs:
+                    handover["previous_runs"] = runs
+            entry["handover"] = handover
         if is_race:
             race_gaps.apply(entry, c)
         else:
@@ -928,6 +943,22 @@ def _fill_race_state(
                 and not view.info & CCI_RETIRED
                 and ctx.viewing_local_driver
             )
+            # Only the confirmed local human's IS_NPL identifies the car for
+            # Observer. A previous OutGauge sample may belong to another car.
+            if snap["view_local_driver"]:
+                snap["view_car_id"] = ctx.players[view.player_id].car_name or None
+                stop = ctx.view_last_stop
+                if stop is not None:
+                    finish, start = stop
+                    snap["view_last_stop"] = {
+                        "plid": finish.player_id,
+                        "laps_done": start.laps_done if start else None,
+                        "num_stops": start.num_stops if start else None,
+                        "stop_time_ms": finish.stop_time_ms,
+                        "work": start.work if start else None,
+                        "tyres": list(start.tyres) if start else None,
+                        "fuel_add": start.fuel_add if start else None,
+                    }
             _fill_view_car(
                 snap,
                 view,
@@ -1021,6 +1052,8 @@ def build_snapshot(
         "armed": bool(armed),
         "samples": int(samples_count),
         "view_local_driver": False,
+        "view_car_id": None,
+        "view_last_stop": None,
         "view_position": None,
         "view_speed_kmh": _rounded(speed_kmh, 1),
         "view_rpm": _rounded(last_sample_rpm, 0),

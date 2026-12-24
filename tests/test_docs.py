@@ -722,7 +722,11 @@ def shown(text: str, language: str) -> str:
 def interface_texts(language: str) -> set[str]:
     """The texts the interface can show in ``language``, as a manual writes them."""
     pytest.importorskip("PySide6")
-    return {_tidy(shown(text, language)) for text in _interface_literals()}
+    from lfs_telemetry.app.observer_pits import pit_strings
+
+    return {_tidy(shown(text, language)) for text in _interface_literals()} | {
+        _tidy(text) for text in pit_strings(language).values()
+    }
 
 
 @pytest.fixture

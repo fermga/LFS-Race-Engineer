@@ -86,15 +86,6 @@ OVERLAY_LINE = QColor(104, 106, 118)  # rings, ticks and axes of a dial
 
 MAP_ARROW_COLORS = {key: QColor(value) for key, value in MAP_ARROW_HEX.items()}
 
-# Session info uses the same notice colours as Observer. Orange is reserved for penalties.
-SESSION_NOTICE_COLORS = {
-    "critical": OVERLAY_BAD,
-    "warning": OVERLAY_CAUTION,
-    "retired": OVERLAY_CAPTION,
-    "repairing": QColor("#C09AFF"),
-    "repaired": OVERLAY_GOOD,
-}
-
 PROXIMITY_RED = OVERLAY_BAD  # imminent collision
 PROXIMITY_YELLOW = OVERLAY_CAUTION  # within yellow band
 PROXIMITY_WHITE = QColor(230, 230, 230)  # within white band
@@ -494,7 +485,6 @@ __all__ = [
     "PROXIMITY_RED",
     "PROXIMITY_WHITE",
     "PROXIMITY_YELLOW",
-    "SESSION_NOTICE_COLORS",
     "STATUS_ERROR_COLOR",
     "TEXT_COLOR",
     "TRACE_COLORS",

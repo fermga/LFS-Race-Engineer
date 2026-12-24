@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import sys
-from itertools import pairwise
 from unittest.mock import Mock
 
 import numpy as np
@@ -18,7 +17,6 @@ from lfs_telemetry.studio.theme import (
     OVERLAY_DRIVER,
     OVERLAY_GOOD,
     OVERLAY_PAST,
-    SESSION_NOTICE_COLORS,
 )
 from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
 from lfs_telemetry.studio.widgets.live_modules import session
@@ -165,66 +163,61 @@ def test_penalties_fit_between_intervals_and_inside_driver_cells(qapp, compact, 
 
 
 @pytest.mark.parametrize("mode", ["practice", "qualifying", "race"])
-def test_notices_follow_each_driver_and_compact_tracks_only_the_observed_car(mode):
+def test_standings_keep_penalties_retirements_and_stop_counts_but_not_dashboard_or_repairs(mode):
     rows = [
-        {"name": "Leader", "events": {"repair": "repaired", "zones": ["rear"]}},
+        {"name": "Leader", "penalty": 3, "events": {"repair": "repaired", "zones": ["rear"]}},
         {"name": "Driver", "view": True, "penalty": 1},
         {"name": "Retired", "retired": True},
         {
             "name": "Pitting",
             "in_pit": True,
+            "pit_stops": 2,
             "events": {"repair": "repairing", "zones": ["rear"]},
         },
+        {"name": "First stop", "in_pit": True},
     ]
     snap = {"session_mode": mode, "standings": rows, "view_show_lights": DL_OILWARN}
     detailed = build_session_view(snap)
-    assert [row.notices for row in detailed.rows] == [
-        ("repaired",),
-        ("critical",),
-        ("retired",),
-        ("repairing",),
-    ]
+    assert [row.penalty for row in detailed.rows] == ["SG", "DT", "", "", ""]
+    assert [row.retired for row in detailed.rows] == [False, False, True, False, False]
+    assert [row.pit for row in detailed.rows] == ["", "", "", "2", ""]
+    plain = [{k: v for k, v in row.items() if k not in ("in_pit", "events")} for row in rows]
+    assert detailed == build_session_view({"session_mode": mode, "standings": plain})
     compact = build_session_view(snap, compact=True)
-    assert compact.notices == detailed.rows[1].notices
     assert compact.penalty == "DT" and not compact.rows
-    rows[0]["events"] = {}
+    rows[1].update(retired=True, events={"repair": "repaired", "zones": ["rear"]})
     assert build_session_view(snap, compact=True) == compact
+    assert build_session_view(snap).rows[1].retired
     rows[1]["view"], rows[3]["view"] = False, True
-    rows[3]["events"]["repair"] = "repaired"
-    assert build_session_view(snap, compact=True).notices == ("critical", "repaired")
-    assert not build_session_view(snap).rows[1].notices
-    rows[3]["view"], rows[2]["view"] = False, True
-    assert build_session_view(snap, compact=True).notices == ("critical", "retired")
+    assert not build_session_view(snap, compact=True).penalty
     for offline in (dict(snap, capture_ended=True), dict(snap, insim_connected=False)):
-        assert not build_session_view(offline, compact=True).notices
-        assert not any(row.notices for row in build_session_view(offline).rows)
+        assert not any(row.retired for row in build_session_view(offline).rows)
 
 
 @pytest.mark.parametrize(
-    "bits, expected",
-    [
-        (DL_ENGINE, ("warning",)),
-        (DL_FUELWARN, ()),
-        (DL_ENGINE | DLF_ENGINE_SEVERE, ("critical",)),
-        (DL_BATTERY | DL_FUELWARN, ("critical",)),
-        (DLF_ENGINE_SEVERE, ()),
-        (None, ()),
-    ],
+    "bits",
+    [DL_ENGINE, DL_FUELWARN, DL_ENGINE | DLF_ENGINE_SEVERE, DL_BATTERY | DL_FUELWARN, DL_OILWARN],
 )
-def test_dashboard_icon_requires_a_single_observed_car(bits, expected):
-    rows = [{"view": True}, {"name": "Rival"}]
-    snap = {"standings": rows, "view_show_lights": bits}
-    assert [r.notices for r in build_session_view(snap).rows] == [expected, ()]
-    assert build_session_view(snap, compact=True).notices == expected
-    rows[1]["view"] = True
-    assert not build_session_view(snap, compact=True).notices
-    assert not any(r.notices for r in build_session_view(snap).rows)
+@pytest.mark.parametrize("compact", [False, True])
+def test_dashboard_warnings_never_change_session_display(bits, compact):
+    snap = {"standings": [{"view": True, "penalty": 1}, {"name": "Rival"}]}
+    assert build_session_view(dict(snap, view_show_lights=bits), compact=compact) == (
+        build_session_view(snap, compact=compact)
+    )
 
 
-def test_session_notices_and_penalties_have_distinct_colours():
-    colours = [colour.rgb() for colour in SESSION_NOTICE_COLORS.values()]
-    assert len(set(colours)) == len(colours)
-    assert OVERLAY_PAST.rgb() not in colours
+def test_ambiguous_view_keeps_retirements_and_penalties_in_their_own_rows():
+    rows = [
+        {"view": True, "penalty": 1, "events": {"repair": "repairing", "zones": ["rear"]}},
+        {"view": True, "penalty": 3, "retired": True},
+    ]
+    snap = {"standings": rows, "view_show_lights": DL_OILWARN}
+    compact = build_session_view(snap, compact=True)
+    full = build_session_view(snap)
+    assert compact.penalty == full.penalty == ""
+    assert [(r.penalty, r.retired) for r in full.rows] == [("DT", False), ("SG", True)]
+    rows[0]["view"] = False
+    assert build_session_view(snap, compact=True).penalty == "SG"
 
 
 @pytest.mark.parametrize("compact", [False, True])
@@ -276,21 +269,27 @@ def test_incidents_off_path_and_fuel_reserve_never_change_session_display(qapp, 
 
 @pytest.mark.parametrize("compact", [False, True])
 @pytest.mark.parametrize("scale", [0.6, 1.0, 2.0])
-def test_notice_icons_fit_with_a_time_penalty_and_clear(qapp, monkeypatch, compact, scale):
+@pytest.mark.parametrize("mode", ["race", "qualifying"])
+def test_only_detailed_paints_retirement_alongside_penalty(qapp, monkeypatch, compact, scale, mode):
     source = LiveDataSource()
     win = SessionInfoWindow(source)
     row = {"name": "Willem Anderson", "lap": 109, "view": True, "penalty": 6}
+    leaders = []
+    if mode == "qualifying":
+        leaders = [{"name": "Leader", "best_lap_ms": 80_401}]
+        row.update(best_lap_ms=80_412, gap_to_leader_ms=11, interval_ms=11)
     snap = {
-        "session_mode": "race",
-        "standings": [row],
+        "session_mode": mode,
+        "standings": [*leaders, row],
+        "best_lap_ms": row.get("best_lap_ms"),
         "traffic": {"ahead_gap_s": 812.1, "behind_gap_s": 423.6},
     }
-    icons, labels = {}, {}
-    paint_icon, draw = session._paint_notice, win._draw_text
+    icons, labels = [], {}
+    paint_icon, draw = session._paint_retirement, win._draw_text
 
-    def observe_icon(p, box, icon):
-        icons[icon] = box
-        paint_icon(p, box, icon)
+    def observe_icon(p, box):
+        icons.append(box)
+        paint_icon(p, box)
 
     def observe_text(p, rect, flags, text, font, colour):
         labels[text] = rect
@@ -302,7 +301,10 @@ def test_notice_icons_fit_with_a_time_penalty_and_clear(qapp, monkeypatch, compa
         win.render_to_image()
         win.resize(round(win.width() * scale), round(win.height() * scale))
         before = win.render_to_image()
-        monkeypatch.setattr(session, "_paint_notice", observe_icon)
+        source.feed(dict(snap, standings=[*leaders, dict(row, retired=True)]))
+        retired = win.render_to_image()
+        assert (retired == before) == compact
+        monkeypatch.setattr(session, "_paint_retirement", observe_icon)
         monkeypatch.setattr(win, "_draw_text", observe_text)
         events = {
             "incident": "object",
@@ -313,23 +315,23 @@ def test_notice_icons_fit_with_a_time_penalty_and_clear(qapp, monkeypatch, compa
         source.feed(
             dict(
                 snap,
-                standings=[dict(row, events=events, off_path=True, retired=True)],
+                standings=[*leaders, dict(row, events=events, in_pit=True, retired=True)],
                 view_show_lights=DL_OILWARN,
             )
         )
         active = win.render_to_image()
-        assert set(icons) == {"critical", "retired", "repaired"}
+        assert len(icons) == (0 if compact else 1)
+        assert active == retired
         pixels = np.frombuffer(active.constBits(), dtype=np.uint32)
-        assert OVERLAY_PAST.rgb() in pixels and OVERLAY_GOOD.rgb() in pixels
-        if scale >= 1:
-            assert all(
-                SESSION_NOTICE_COLORS[icon].rgb() in pixels
-                for icon in ("critical", "retired", "repaired")
-            )
-        assert any(text.startswith("W") for text in labels)
-        boxes = sorted(icons.values(), key=lambda box: box.left())
-        assert all(left.right() < right.left() for left, right in pairwise(boxes))
-        for box in boxes:
+        assert OVERLAY_PAST.rgb() in pixels
+        if compact and leaders:
+            assert "Leader" in labels and "P1 · 1:20.401" in labels
+        else:
+            assert any(text.startswith("W") for text in labels)
+        if leaders:
+            assert "1:20.412" in labels
+            assert ("+0.011" in labels) == (not compact)
+        for box in icons:
             assert not any(box.intersects(rect) for rect in labels.values())
         source.feed(snap)
         assert win.render_to_image() == before

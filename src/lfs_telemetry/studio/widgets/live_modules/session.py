@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import (
     QColor,
     QFont,
@@ -14,11 +14,9 @@ from PySide6.QtGui import (
     QMouseEvent,
     QPainter,
     QPen,
-    QPolygonF,
 )
 
 from ....lfs_paths import settings_bool
-from ....telemetry.car_alerts import dashboard_warnings, driver_repairs
 from ....telemetry.map_markers import penalty_label
 from ....telemetry.timing_marks import TimingMarks, timing_marks
 from ...i18n import tr, tr_noop
@@ -31,7 +29,6 @@ from ...theme import (
     OVERLAY_INK,
     OVERLAY_PAST,
     OVERLAY_TEXT,
-    SESSION_NOTICE_COLORS,
 )
 from .._driver_name import NameRuns, draw_name, name_runs
 from .._format import (
@@ -48,7 +45,6 @@ from ..live_data_source import (
     LiveDataSource,
     snapshot_car_count,
     snapshot_observed_lap,
-    snapshot_observed_row,
 )
 from ._base import (
     CAPTION_PT,
@@ -73,12 +69,12 @@ class SessionRow:
     pos: str
     name: str
     penalty: str
-    notices: tuple[str, ...]
+    retired: bool
     lap: str  # the lap the car is on (a race only)
     time: str  # its last lap in a race, its best lap otherwise
     gap: str  # to the leader
     interval: str  # to the car ahead
-    pit: str  # in the pit lane, or the stops made
+    pit: str  # stops made
     is_view: bool
     name_runs: NameRuns = ()
     timing: TimingMarks = _NO_TIMING
@@ -93,7 +89,6 @@ class SessionView:
     position: str
     lap: str
     penalty: str
-    notices: tuple[str, ...]  # the observed car, in the compact layout only
     delta: str
     delta_gain: bool | None
     ahead: str
@@ -121,46 +116,20 @@ _RECORD_LABELS = {
 }
 
 
-def _plus_seconds(seconds: float) -> str:
-    return f"+{format_gap_seconds(seconds)}"
+def _gap_text(ms: object, seconds: object) -> str:
+    """Keep official timing to the millisecond and estimates at their usual precision."""
+    if type(ms) is int and ms >= 0:
+        return f"+{ms / 1000:.3f}"
+    if (type(seconds) is int or type(seconds) is float) and seconds >= 0:
+        return f"+{format_gap_seconds(seconds)}"
+    return ""
 
 
 def _leader_gap_text(row: Mapping[str, Any]) -> str:
     laps_down = int(row.get("laps_down") or 0)
     if laps_down >= 1:
         return f"+{laps_down}L"
-    s = row.get("gap_to_leader_s")
-    if isinstance(s, int | float):
-        return _plus_seconds(float(s))
-    ms = row.get("gap_to_leader_ms")
-    if isinstance(ms, int):
-        return _plus_seconds(ms / 1000)
-    return ""
-
-
-def _interval_text(row: Mapping[str, Any]) -> str:
-    s = row.get("interval_s")
-    if isinstance(s, int | float):
-        return _plus_seconds(float(s))
-    ms = row.get("interval_ms")
-    if isinstance(ms, int):
-        return _plus_seconds(ms / 1000)
-    return ""
-
-
-def _pit_text(row: Mapping[str, Any]) -> str:
-    # In the pit lane now: the word, with the stops made so far. Otherwise
-    # the number of stops, under the heading of the column; nothing for a
-    # driver who has not stopped, so the column stays empty for most.
-    in_pit = bool(row.get("in_pit"))
-    n = int(row.get("pit_stops") or 0)
-    if in_pit and n > 0:
-        return tr("PIT{n}").format(n=n)
-    if in_pit:
-        return tr("PIT")
-    if n > 0:
-        return str(n)
-    return ""
+    return _gap_text(row.get("gap_to_leader_ms"), row.get("gap_to_leader_s"))
 
 
 def _lap_text(lap: object, total: int | None) -> str:
@@ -170,50 +139,27 @@ def _lap_text(lap: object, total: int | None) -> str:
     return format_lap_number(lap)
 
 
-def _dashboard_icon(bits: object, standings: list[Any]) -> str:
-    """Keep the most urgent warning, but only for an unambiguous observed car."""
-    # The fuel reserve has its own overlay. This triangle is for mechanical warnings.
-    warnings = [w for w in dashboard_warnings(bits) if w != "fuel_warn"]
-    if (
-        not warnings
-        or sum(1 for row in standings if isinstance(row, dict) and row.get("view") is True) != 1
-    ):
-        return ""
-    critical = any(w in ("engine_severe", "oil_warn", "battery") for w in warnings)
-    return "critical" if critical else "warning"
-
-
-def _notices(row: Mapping[str, Any], warning: str) -> tuple[str, ...]:
-    """Reserve dashboard warnings for the observed car."""
-    icons = [warning] if warning and row.get("view") is True else []
-    if row.get("retired") is True:
-        icons.append("retired")
-    repair = driver_repairs(row).get("repair")
-    if repair:
-        icons.append(repair)
-    return tuple(icons)
-
-
 def _row_view(
     row: Mapping[str, Any],
     timing: TimingMarks,
     *,
+    place: object,
     is_race: bool,
     total: int | None,
     live: bool,
-    warning: str,
 ) -> SessionRow:
     """Leaderboard line for one ``standings`` entry."""
+    stops = int(row.get("pit_stops") or 0)
     return SessionRow(
-        pos=format_position(row.get("pos"), prefix=""),
+        pos=format_position(place, prefix=""),
         name=str(row.get("name") or "?"),
         penalty=penalty_label(row.get("penalty")) if live else "",
-        notices=_notices(row, warning) if live else (),
+        retired=live and row.get("retired") is True,
         lap=_lap_text(row.get("lap"), total) if is_race else "",
         time=format_clock_ms(row.get("last_lap_ms" if is_race else "best_lap_ms")),
         gap=_leader_gap_text(row),
-        interval=_interval_text(row),
-        pit=_pit_text(row),
+        interval=_gap_text(row.get("interval_ms"), row.get("interval_s")),
+        pit=str(stops) if stops > 0 else "",
         is_view=bool(row.get("view")),
         name_runs=name_runs(row),
         timing=timing,
@@ -223,9 +169,9 @@ def _row_view(
 def build_session_view(snap: Mapping[str, Any], *, compact: bool = False) -> SessionView:
     """The texts of the session window for *snap*.
 
-    Both layouts take the lap and penalty from the observed car's row and use a
-    dash for an unknown position (0). The compact layout keeps the leader
-    and the record holder separate, even when they are different drivers.
+    Both layouts use the observed car's lap and penalty. Race positions
+    come from LFS, with a dash for unknown (0). Practice and qualifying
+    use the published best-lap order, as in Observer.
     """
     mode = str(snap.get("session_mode") or "practice")
     traffic = snap.get("traffic")
@@ -240,17 +186,27 @@ def build_session_view(snap: Mapping[str, Any], *, compact: bool = False) -> Ses
     total = distance if type(distance) is int and distance > 0 else None
     lap = _lap_text(snapshot_observed_lap(snap), total)
     live = snap.get("insim_connected") is not False and not snap.get("capture_ended")
-    warning = _dashboard_icon(snap.get("view_show_lights"), standings) if live else ""
     marks = (
         timing_marks(entries, mode, sectors=snap.get("num_sectors"))
         if live
         else [_NO_TIMING] * len(entries)
     )
-    observed = snapshot_observed_row(snap)
-    timing = next(
-        (mark for row, mark in zip(entries, marks, strict=True) if row is observed),
-        _NO_TIMING,
-    )
+    is_race = mode == "race"
+    ranked = [
+        (row, mark, row.get("pos") if is_race else rank)
+        for rank, (row, mark) in enumerate(zip(entries, marks, strict=True), 1)
+    ]
+    # Never attribute one driver's notices or timing to another during a switch.
+    views = [entry for entry in ranked if entry[0].get("view") is True]
+    position = snap.get("view_position") if is_race else None
+    timing = _NO_TIMING
+    penalty = ""
+    if len(views) == 1:
+        observed, timing, place = views[0]
+        if not is_race:
+            position = place
+        if live:
+            penalty = penalty_label(observed.get("penalty"))
     record_label = record = ""
     rows: tuple[SessionRow, ...]
     if compact:
@@ -259,32 +215,27 @@ def build_session_view(snap: Mapping[str, Any], *, compact: bool = False) -> Ses
         first = entries[0] if entries else None
         leader = str(first.get("name") or "?") if first is not None else NO_VALUE
         leader_runs = name_runs(first) if first is not None else ()
-        for row, mark in zip(entries, marks, strict=True):
+        for row, mark, place in ranked:
             if mark.best == "fastest":
                 record_label = tr(_RECORD_LABELS.get(mode, _RECORD_LABELS["practice"]))
-                pos = format_position(row.get("pos"), fallback="")
+                pos = format_position(place, fallback="")
                 best = format_clock_ms(row.get("best_lap_ms"))
                 record = f"{pos} · {best}" if pos else best
                 break
-        penalty = penalty_label(observed.get("penalty")) if observed is not None and live else ""
-        notices = _notices(observed, warning) if observed is not None and live else ()
         rows = ()
     else:
         rows = tuple(
-            _row_view(row, mark, is_race=mode == "race", total=total, live=live, warning=warning)
-            for row, mark in zip(entries, marks, strict=True)
+            _row_view(row, mark, place=place, is_race=is_race, total=total, live=live)
+            for row, mark, place in ranked
         )
         leader = rows[0].name if rows else NO_VALUE
         leader_runs = rows[0].name_runs if rows else ()
-        penalty = next((row.penalty for row in rows if row.is_view), "")
-        notices = ()
     return SessionView(
         mode=tr(_MODE_LABELS.get(mode, "PRACTICE")),
-        is_race=mode == "race",
-        position=format_position(snap.get("view_position"), snapshot_car_count(snap)),
+        is_race=is_race,
+        position=format_position(position, snapshot_car_count(snap)),
         lap=f"{lap}/{total}" if total and lap != NO_VALUE else lap,
         penalty=penalty,
-        notices=notices,
         delta=format_delta_ms(delta_ms),
         delta_gain=delta_gain(delta_ms),
         ahead=with_unit(format_gap_seconds(traffic.get("ahead_gap_s")), "s"),
@@ -324,55 +275,17 @@ def _fit_cell(metrics: QFontMetricsF, font: QFont, text: str, width: float) -> Q
     return fitted
 
 
-# Fourteen-unit silhouettes keep the symbols independent of installed fonts.
-_WRENCH = QPolygonF(
-    [
-        QPointF(13.5, 2.5),
-        QPointF(13.5, 5),
-        QPointF(12, 7),
-        QPointF(9, 8),
-        QPointF(3, 13.5),
-        QPointF(0.5, 11),
-        QPointF(6, 5),
-        QPointF(7, 2),
-        QPointF(9, 0.5),
-        QPointF(11.5, 0.5),
-        QPointF(9, 3),
-        QPointF(11, 5),
-    ]
-)
-_WARNING = QPolygonF([QPointF(7, 0), QPointF(14, 13), QPointF(0, 13)])
-
-
-def _paint_notices(
-    p: QPainter, right: float, y: float, slot: float, icons: tuple[str, ...]
-) -> None:
-    """Keep the warning nearest the penalty, with a small gap between symbols."""
-    size = slot * 0.86
-    for icon in icons:
-        right -= slot
-        _paint_notice(p, QRectF(right, y - size / 2, size, size), icon)
-
-
-def _paint_notice(p: QPainter, box: QRectF, icon: str) -> None:
+def _paint_retirement(p: QPainter, box: QRectF) -> None:
+    """A grey cross beside the driver's name, independent of installed fonts."""
     p.save()
     p.translate(box.topLeft())
     p.scale(box.width() / 14, box.height() / 14)
-    border = QPen(OVERLAY_INK, 0.7)
-    border.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-    p.setPen(border)
-    p.setBrush(SESSION_NOTICE_COLORS[icon])
-    if icon in ("critical", "warning"):
-        p.drawPolygon(_WARNING)
-        p.fillRect(QRectF(6, 4, 2, 4.5), OVERLAY_INK)
-        p.fillRect(QRectF(6, 9.5, 2, 2), OVERLAY_INK)
-    elif icon in ("repairing", "repaired"):
-        p.drawPolygon(_WRENCH)
-    elif icon == "retired":
-        p.drawEllipse(QRectF(0, 0, 14, 14))
-        p.setPen(QPen(OVERLAY_INK, 2))
-        p.drawLine(4, 4, 10, 10)
-        p.drawLine(4, 10, 10, 4)
+    p.setPen(QPen(OVERLAY_INK, 0.7))
+    p.setBrush(OVERLAY_CAPTION)
+    p.drawEllipse(QRectF(0, 0, 14, 14))
+    p.setPen(QPen(OVERLAY_INK, 2))
+    p.drawLine(4, 4, 10, 10)
+    p.drawLine(4, 10, 10, 4)
     p.restore()
 
 
@@ -621,13 +534,9 @@ class SessionInfoWindow(_LiveModuleWindow):
                 template="88:88.888",
                 colour=_TIMING_COLOURS.get(mark, OVERLAY_TEXT),
             )
-        # In compact mode the observed driver's icons share the centre with the penalty.
-        # Move the intervals outwards only if their usual 58 px gap is too narrow.
-        slot = px(18)
-        group = slot * len(view.notices) + (px(50) if view.penalty else 0)
-        side = (inner_w - group) / 2 - px(4)
-        width = min(px(112), side)
-        offset = min(inner_w / 4, side - width / 2)
+        # The gap between intervals leaves space for a single penalty in both layouts.
+        width = px(112)
+        offset = inner_w / 4
         for i, (label, value) in enumerate(
             ((tr("AHEAD"), view.ahead), (tr("BEHIND"), view.behind))
         ):
@@ -635,13 +544,9 @@ class SessionInfoWindow(_LiveModuleWindow):
             area = QRectF(centre - width / 2, px(68), width, px(20))
             self._paint_pair(p, area, label, value, template="888 s")
 
-        right = (self.width() + group) / 2
         if view.penalty:
-            right -= px(50)
-            badge = QRectF(right, px(69), px(50), px(18))
+            badge = QRectF(self.width() / 2 - px(25), px(69), px(50), px(18))
             self._paint_penalty(p, badge, view.penalty, NOTE_PT)
-        if view.notices:
-            _paint_notices(p, right, px(78), slot, view.notices)
 
         if self._compact:
             leader = QRectF(pad, px(91), inner_w, px(20))
@@ -749,8 +654,9 @@ class SessionInfoWindow(_LiveModuleWindow):
             (tr("DRIVER"), 0.0, _LEFT),
             *([(tr("LAP"), px(34.0), _RIGHT)] if view.is_race else []),
             (time_head, px(58.0), _RIGHT),
-            (tr("GAP"), px(34.0), _RIGHT),
-            (tr("INT"), px(32.0), _RIGHT),
+            # Timed sessions leave the lap column free for thousandths.
+            (tr("GAP"), px(34.0 if view.is_race else 43.0), _RIGHT),
+            (tr("INT"), px(32.0 if view.is_race else 43.0), _RIGHT),
             (tr("PIT"), px(39.0), _RIGHT),
         ]
         spacing = px(5.0)
@@ -821,23 +727,19 @@ class SessionInfoWindow(_LiveModuleWindow):
             if line.penalty:
                 # With several badges, also use free space before the right-aligned lap.
                 # Keep the lap and every timing column in its normal position.
-                if view.is_race and line.notices:
+                if view.is_race and line.retired:
                     spare = lefts[2][1] - metrics.horizontalAdvance(line.lap)
                     available += min(px(14), max(0.0, spare))
                 width = px(24 if line.penalty in ("DT", "SG") else 35)
                 badge = QRectF(lefts[1][0] + available - width, y + px(1), width, row_h - px(2))
                 self._paint_penalty(p, badge, line.penalty, CAPTION_PT)
                 available -= width + px(2)
-            if line.notices:
-                # Retain part of the name even with all three symbols and a time penalty.
-                slot = min(px(15), (available - px(27)) / len(line.notices))
-                _paint_notices(p, lefts[1][0] + available, y + row_h / 2, slot, line.notices)
-                available -= slot * len(line.notices) + px(2)
-            # Fit a short name before resorting to an ellipsis in a crowded cell.
-            limit = available * 1.25 if line.notices else available
-            name = metrics.elidedText(line.name, Qt.TextElideMode.ElideRight, limit)
-            if line.notices and name in ("", "…"):
-                name = line.name[:2] + ("…" if len(line.name) > 2 else "")
+            if line.retired:
+                available -= px(15)
+                box = QRectF(lefts[1][0] + available, y + row_h / 2 - px(6.5), px(13), px(13))
+                _paint_retirement(p, box)
+                available -= px(2)
+            name = metrics.elidedText(line.name, Qt.TextElideMode.ElideRight, available)
             cells = [line.pos, name]
             if view.is_race:
                 cells.append(line.lap)

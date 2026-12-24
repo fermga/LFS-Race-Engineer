@@ -43,6 +43,8 @@ class ExampleSource(LiveDataSource):
                 {
                     "track": "AS5",
                     "session_mode": "race",
+                    "num_sectors": 4,
+                    "split_nodes": [93, 308, 641],
                     "standings": [
                         {
                             "pos": pos,

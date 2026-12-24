@@ -1,5 +1,6 @@
 """Run the remote guest page with a simulated browser and no network."""
 
+from lfs_telemetry.app.observer_broadcast import BROADCAST_PANEL
 from tests.test_observer_camera_view import _CAMERA_DOM
 from tests.test_observer_peer import _check
 from tests.test_observer_server import _run_page_script
@@ -116,7 +117,7 @@ draw = renderLog = ()=>{};
 last = {live:true,rows:[],flags:{yellow:[]},session:{track:"BL1",epoch:2,mode:"race",replay:true}};
 lastSeen = Date.now();
 $("bc-mini-toggle").checked = true;
-$("bc-session-toggle").checked = true;
+$("bc-on-air-toggle").checked = true;
 $("bc-style").value = "vintage";
 T.bc_remote_ended = "Ended";
 assert.equal(cameraAccess(),null);
@@ -188,16 +189,23 @@ assert.equal(workspace.dataset.view,"map");
 """)
 
 
+def test_spectator_standings_are_outside_the_video():
+    assert 'id="bc-session-' not in BROADCAST_PANEL
+    assert 'id="bc-board"' in BROADCAST_PANEL
+
+
 def test_guest_spectator_graphics_need_no_camera_grant_or_video_token_for_timing():
     _guest(r"""
 LFS_REMOTE.engineer=false;
+last.rows=[{plid:1,name:"Car 1"},{plid:2,name:"Car 2"}];
+last.session.on_air=2;
 openPage();
 await $("bc-start").handlers.click(); connected();
 broadcast.access({director:{target:1}},()=>assert.fail("Unexpected camera request"));
 assert.ok($("bc-cam").hidden && $("bc-transport").hidden && !remoteCameraGrant);
 assert.ok(!$("bc-layers").hidden && !$("bc-graphics").hidden);
 assert.equal($("bc-frame").dataset.look,"vintage");
-assert.ok($("bc-session-strap").innerHTML.includes("BL1"));
+assert.equal($("bc-on-air-name").innerHTML,"Car 2");
 let calls = 0;
 globalThis.fetch = async (url,opts)=>{
   assert.equal(url,"state.json");
@@ -211,10 +219,14 @@ globalThis.fetch = async (url,opts)=>{
   return {ok:true,json:async()=>last};
 };
 await json("state.json");
-$("bc-session-toggle").checked=false;
+$("bc-on-air-toggle").checked=false;
+last.session.replay_ms=2500;
+logRevision=last.event_revision=1;
+logEntries=[{kind:"fastest",name:"Car 1",at_ms:2100,value:81234}];
 $("bc-event-toggle").checked=$("bc-record-toggle").checked=true;
 broadcast.refresh();
-assert.equal($("bc-session-strap").innerHTML,"");
+assert.ok($("bc-on-air").hidden && !$("bc-on-air-name").innerHTML);
+assert.match($("bc-event-strap").innerHTML,/Car 1/);
 await json("state.json");
 assert.equal(calls,2);
 assert.ok(v.active && joins===1 && !remoteCameraGrant);

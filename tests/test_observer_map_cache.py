@@ -98,7 +98,7 @@ assert.deepEqual([surface.width,surface.height],[600,401]);
 assert.deepEqual(base.matrix,[1.25,0,0,1.25,0,0]);
 assert.equal(base.roads,1);
 assert.deepEqual(base.photos,[photo]);
-assert.deepEqual(base.strokes,[MAP_STYLE.edge]);
+assert.deepEqual(base.strokes,[MAP_STYLE.edge,MAP_STYLE.background,MAP_STYLE.finish]);
 assert.deepEqual(base.texts,[]);
 assert.equal(screen.cars,2);
 assert.equal(screen.texts.filter(t=>t==="P").length,2);
@@ -181,7 +181,8 @@ drawMap(state);
 assert.equal(allocations,1);
 assert.equal(screen.copies.length,2);
 assert.deepEqual(base.photos,[]);
-assert.deepEqual(base.strokes,[MAP_STYLE.edge,MAP_STYLE.background,MAP_STYLE.tarmac,MAP_STYLE.finish]);
+assert.deepEqual(base.strokes,[MAP_STYLE.edge,MAP_STYLE.background,MAP_STYLE.tarmac,
+  MAP_STYLE.finish,MAP_STYLE.background,MAP_STYLE.finish]);
 track = null;
 drawMap(state);
 assert.equal(screen.copies.length,2);

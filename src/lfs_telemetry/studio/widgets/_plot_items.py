@@ -17,20 +17,18 @@ The colour legend has a separate row outside the map.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 
 import numpy as np
-from PySide6.QtCore import QPointF, QRectF, QSizeF, Qt
+from PySide6.QtCore import QLineF, QPointF, QRectF, QSizeF, Qt
 from PySide6.QtGui import (
     QBrush,
     QColor,
     QFont,
     QFontMetricsF,
     QPainter,
-    QPainterPath,
     QPen,
     QPixmap,
-    QPolygonF,
     QTransform,
 )
 from PySide6.QtWidgets import (
@@ -51,6 +49,7 @@ from ..theme import (
     PANEL_COLOR,
     TEXT_COLOR,
 )
+from ._map_road import pit_lane_path, pit_lane_pen, road_path
 
 
 class CursorDot(QGraphicsEllipseItem):
@@ -130,10 +129,6 @@ class TrackPictureItem(QGraphicsPixmapItem):
         return self.mapRectToParent(self.boundingRect())
 
 
-def _polygon(xy: np.ndarray) -> QPolygonF:
-    return QPolygonF([QPointF(float(x), float(y)) for x, y in xy])
-
-
 class TrackOutlineItem(QGraphicsPathItem):
     """The road: its two edges as thin lines and the tarmac between them.
 
@@ -148,27 +143,41 @@ class TrackOutlineItem(QGraphicsPathItem):
         pen.setCosmetic(True)
         self.setPen(pen)
         self.setBrush(QBrush(MAP_TARMAC_COLOR))
+        # A child follows the road layer's visibility and zoom. At the
+        # junctions the lap and its edges always draw over the pit guide.
+        self.pit_lanes = QGraphicsPathItem(self)
+        self.pit_lanes.setFlag(QGraphicsItem.GraphicsItemFlag.ItemStacksBehindParent, True)
+        self.pit_lanes.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
+        self.pit_lanes.setPen(pit_lane_pen())
+        self.pit_guide = QGraphicsPathItem(self.pit_lanes)
+        self.pit_guide.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
+        self.pit_guide.setPen(pit_lane_pen(guide=True))
         # Above the picture, under every line.
         self.setZValue(-5)
         self.hide()
 
-    def set_edges(self, left_xy: np.ndarray, right_xy: np.ndarray, *, closed: bool) -> None:
+    def set_edges(
+        self,
+        left_xy: np.ndarray,
+        right_xy: np.ndarray,
+        *,
+        closed: bool,
+        pit_paths: Iterable[Iterable[Sequence[float]]] = (),
+    ) -> None:
         """Draw the road between two edges, ``(N, 2)`` arrays of map coordinates.
 
         On a circuit each edge is a ring and the road is what lies between
         the two; on an open path the road is the strip from one edge to
         the other.
         """
-        path = QPainterPath()
-        path.setFillRule(Qt.FillRule.OddEvenFill)
-        if closed:
-            for edge in (left_xy, right_xy):
-                path.addPolygon(_polygon(edge))
-                path.closeSubpath()
-        else:
-            path.addPolygon(_polygon(np.vstack((left_xy, right_xy[::-1]))))
-            path.closeSubpath()
-        self.setPath(path)
+        sections = [
+            QLineF(lx, ly, rx, ry) for (lx, ly), (rx, ry) in zip(left_xy, right_xy, strict=True)
+        ]
+        self.setPath(road_path(sections, closed=closed))
+        pits = pit_lane_path(pit_paths)
+        self.pit_lanes.setPath(pits)
+        self.pit_guide.setPath(pits)
+        self.pit_lanes.setVisible(not pits.isEmpty())
 
 
 def _label_font(*, bold: bool = False) -> QFont:
