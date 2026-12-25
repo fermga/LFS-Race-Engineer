@@ -1198,7 +1198,7 @@ doğrudan LFS’den gelir.
 
 Overlay’de pist sabit kalır, oklar ise döner. Kare, yön bilgisinin eksik
 olduğu anlamına gelir. Tüm araçlar aynı ok boyutunu kullanır. Gözlemlenen
-araç, podyum dışındaysa parlak yeşildir. **P** harfi pit yolundaki araçları
+araç her zaman parlak yeşildir. **P** harfi pit yolundaki araçları
 belirtir. Daha hızlı bir zaman yapmak harita renklerini değiştirmez. Mavi ve
 sarı bayrak uyarıları için ayrı **Bayraklar** katmanını etkinleştirin.
 
@@ -1216,8 +1216,8 @@ araçları belirtir. Renkler açıklık bakımından da birbirinden ayrılır; b
 sayede kırmızı ile yeşili karıştıran pilotlar da onları ayırt edebilir.
 
 Yarışta ilk üç sıra, tur farkı ne olursa olsun, bunların yerine altın, gümüş
-ve bronz renktedir. Kendi aracınız da istisna değildir: podyumdayken
-bulunduğu sıranın rengini taşır.
+ve bronz renktedir. Kendi aracınız ise istisnadır: podyumda da yeşil
+kalır.
 
 Tablodaki son satır önceliklidir. Aynı turda çizgiyi bir saniye arayla geçen
 iki aracın tur sayaçları farklı olsa bile aralarındaki fark bir turdan az
@@ -2075,8 +2075,9 @@ görünümüne dönün.
   **Yarış mühendisi** modunda bir kart kendi aracınızı asla renklendirmez.
   Pilotun olağan rengini geri getirmek için kartı boşaltın. Atamalar overlay
   haritasını değiştirmez.
-- Geri kalan pilotlar için, kendi aracınız da dahil olmak üzere, yarışın ilk
-  üç sırası her iki modda da altın, gümüş ve bronz rengindedir. **Seyirci**
+- Geri kalan pilotlar için yarışın ilk üç sırası her iki modda da altın,
+  gümüş ve bronz rengindedir. **Yarış mühendisi** modunda kendi aracınız
+  podyumda da yeşil kalır. **Seyirci**
   modu diğerlerini beyaz gösterir. Antrenman ve sıralama turlarında ilk üçü,
   zamanlı turu olan pilotlar arasından belirler. **Yarış mühendisi** modu ise
   diğerleri için [overlay renklerini](#108-canlı-harita-ve-renkler) kullanır.

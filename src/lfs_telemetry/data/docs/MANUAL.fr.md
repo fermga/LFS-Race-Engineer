@@ -1207,7 +1207,7 @@ de secteur proviennent directement de LFS.
 
 Sur l’overlay, le circuit reste fixe et chaque flèche pivote. Un carré indique que
 le cap manque. Toutes les voitures ont des flèches de même taille. La voiture
-observée est vert vif hors du podium. Un **P** repère les voitures dans la
+observée est toujours vert vif. Un **P** repère les voitures dans la
 voie des stands. Un meilleur chrono ne change pas les couleurs de la carte.
 Activez le calque distinct **Drapeaux** pour les alertes de drapeau bleu et jaune.
 
@@ -1225,8 +1225,8 @@ voitures à un tour complet. Elles diffèrent aussi par leur clarté et restent
 distinctes pour qui confond le rouge et le vert.
 
 En course, les trois premières places sont or, argent et bronze, quel que soit
-l’écart en tours. Votre voiture ne fait pas exception. Sur le podium, elle
-prend la couleur de sa place.
+l’écart en tours. Votre voiture fait exception et reste verte même sur le
+podium.
 
 La dernière ligne est prioritaire. Deux voitures qui franchissent la ligne à une
 seconde d’intervalle dans le même tour restent à moins d’un tour d’écart même
@@ -2134,7 +2134,8 @@ consulter le classement.
   de votre voiture. Videz une fiche pour rétablir la couleur habituelle
   du pilote. Les affectations ne modifient pas la carte de l’overlay.
 - Pour les autres pilotes, les trois premières places d’une course sont or,
-  argent et bronze dans les deux modes, votre voiture comprise. Le mode
+  argent et bronze dans les deux modes. En mode **Ingénieur de course**, votre
+  voiture reste verte même sur le podium. Le mode
   **Spectateur** affiche le reste du peloton en blanc. En essais et en
   qualifications, il classe ce trio de tête parmi les pilotes ayant effectué
   un tour chronométré. **Ingénieur de course** reprend pour le reste les

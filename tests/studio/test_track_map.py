@@ -91,7 +91,7 @@ def test_observer_and_overlay_agree_for_the_same_capture(panel, mode):
         for r in web:
             marker = by_pos[r["pos"]]
             # The page draws the podium from the place. Its relative colour stays in the data.
-            assert marker.arrow == (map_podium(r["pos"]) or r["arrow"])
+            assert marker.arrow == ((not r["me"] and map_podium(r["pos"])) or r["arrow"])
             assert marker.own == r["me"]
         assert [by_pos[pos].arrow for pos in (1, 2, 3)] == ["gold", "silver", "bronze"]
     else:
@@ -578,8 +578,8 @@ def test_open_road_has_no_shortcut_and_legacy_outline_still_draws(panel, monkeyp
         _circuit.cache_clear()
 
 
-@pytest.mark.parametrize(("place", "role"), [(1, "gold"), (2, "silver"), (3, "bronze")])
-def test_the_podium_of_a_race_replaces_even_the_colour_of_the_observed_car(panel, place, role):
+@pytest.mark.parametrize("place", [1, 2, 3])
+def test_the_observed_car_stays_green_on_the_podium_of_a_race(panel, place):
     win, source, example = panel
     for row in example["standings"]:
         row["view"] = row["pos"] == place
@@ -587,21 +587,22 @@ def test_the_podium_of_a_race_replaces_even_the_colour_of_the_observed_car(panel
     source.feed(deepcopy(example))
     view = win._build_view()
     cars = {car.position: car for car in view.cars}
-    assert [cars[pos].arrow for pos in (1, 2, 3)] == ["gold", "silver", "bronze"]
-    # The colour says the place. The car is still the observed one: drawn on top, and followed.
+    # The other two keep the colour of their place, never the one the driver leaves free.
+    podium = {1: "gold", 2: "silver", 3: "bronze", place: "own"}
+    assert {pos: cars[pos].arrow for pos in (1, 2, 3)} == podium
     mine = cars[place]
-    assert mine.own and mine.arrow == role and mine.priority == 3
+    assert mine.own and mine.priority == 3
     assert [car.own for car in view.cars].count(True) == 1 and view.cars[0] is mine
     image = win.render_to_image()
     dpr = image.devicePixelRatio()
-    assert image.pixelColor(round(mine.x * dpr), round(mine.y * dpr)) == MAP_ARROW_COLORS[role]
+    assert image.pixelColor(round(mine.x * dpr), round(mine.y * dpr)) == MAP_ARROW_COLORS["own"]
     # Everyone off the podium is behind the driver here.
     assert {cars[pos].arrow for pos in range(4, 13)} == {"behind"}
     win.zoom(8)
     close = win._build_view()
     row = next(r for r in example["standings"] if r["view"])
     assert close.frame[1:] == pytest.approx((row["x"], row["y"]))
-    assert _own(close).arrow == role
+    assert _own(close).arrow == "own"
 
     # Outside a race the order is a ranking of best laps: no podium on the driver's map.
     win.fit_circuit()

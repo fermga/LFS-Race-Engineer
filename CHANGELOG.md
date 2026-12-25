@@ -106,9 +106,9 @@ versioning; dates are UTC.
   overlay and in **Race engineer**, a car ahead of you is dark green and a
   car behind is red. A full lap apart they turn pale yellow and pink. In a
   race, the first three places are gold, silver and bronze on every map,
-  your own car included. Silver is now a plain grey and bronze a brown.
-  Your green and the four card colours are slightly retuned. Drivers who
-  confuse red and green can tell every arrow of a map apart.
+  while your own car stays green. Silver is now a plain grey and bronze a
+  brown. Your green and the four card colours are slightly retuned. Drivers
+  who confuse red and green can tell every arrow of a map apart.
 - Compose your own skin under **Personalization → Skin → Custom skin**. Choose
   seven colours, including the three text colours, and the typefaces for
   titles, text and figures, with a live preview and contrast warnings. Timing

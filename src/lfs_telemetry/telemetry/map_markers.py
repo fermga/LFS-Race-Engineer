@@ -35,7 +35,8 @@ MAP_ARROW_HEX = {
     "unknown": "#f0f0f6",
 }
 
-# The first three places. In a race they replace the colours above on every map.
+# The first three places. In a race they replace the colours above on every map,
+# except on the observed car, which stays green.
 MAP_PODIUM_HEX = {"gold": "#fab701", "silver": "#9397a1", "bronze": "#ab7507"}
 _PODIUM = dict(zip((1, 2, 3), MAP_PODIUM_HEX, strict=True))
 
@@ -44,7 +45,7 @@ def map_podium(pos: int | None) -> str | None:
     """Return the colour key of a podium place of the race, or None off the podium.
 
     *pos* comes from :func:`race_position`, so best-lap rankings never count.
-    The observed car is no exception: on the podium it wears its place.
+    For the other cars only: the observed one keeps its own colour.
     """
     return _PODIUM.get(pos) if pos else None
 

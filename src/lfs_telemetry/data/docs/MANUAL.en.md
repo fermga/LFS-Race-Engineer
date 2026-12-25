@@ -1133,8 +1133,8 @@ exact timing line. Sector times come directly from LFS.
 
 On the overlay, the circuit stays fixed as each arrow turns. A square
 means the heading is missing. All cars use the same arrow size. The
-observed car is bright green off the podium. A **P** marks cars in the pit
-lane. Setting a faster time leaves the map colours unchanged. Enable the
+observed car is always bright green. A **P** marks cars in the pit lane.
+Setting a faster time leaves the map colours unchanged. Enable the
 separate **Flags** layer for blue and yellow flag alerts.
 
 For the other cars in a race, ahead and behind refer to places in
@@ -1151,8 +1151,8 @@ The colours also differ in lightness, which keeps them apart for
 drivers who confuse red and green.
 
 In a race, the first three places are gold, silver and bronze instead,
-whatever the gap in laps. Your own car is no exception: on the podium it
-wears the colour of its place.
+whatever the gap in laps. Your own car is the exception: it stays green
+on the podium.
 
 The last row takes priority. Two cars crossing the line a second apart
 on the same lap remain less than a lap apart even while their lap
@@ -1948,10 +1948,11 @@ and **Actions**, then return to **Overview** for the standings.
   a card never colours your own car. Clear a card to restore the
   driver's usual colour. Assignments leave the overlay map unchanged.
 - For the remaining drivers, the first three places of a race are gold,
-  silver and bronze in both modes, your own car included. **Spectator**
-  paints the rest white. In practice and qualifying it ranks the top three
-  among drivers with a timed lap. **Race engineer** uses the
-  [overlay's colours](#108-live-map-and-colours) for the rest.
+  silver and bronze in both modes. In **Race engineer** your own car stays
+  green on the podium. **Spectator** paints the rest white. In practice and
+  qualifying it ranks the top three among drivers with a timed lap.
+  **Race engineer** uses the [overlay's colours](#108-live-map-and-colours)
+  for the rest.
 - In races, both Observer modes use the same gap as the standings.
   A car at least one full lap behind the leader has a hollow arrow,
   or a hollow square if its heading is missing. The marker keeps its

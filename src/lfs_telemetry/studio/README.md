@@ -434,8 +434,9 @@ The overlay ignores card assignments. For unassigned cars in races,
 **Race engineer** and the overlay give full-lap differences priority
 over relative position. AI drivers use the same colours as everyone else.
 In a race, every map uses gold for P1, silver for P2 and bronze for P3,
-the observed car included. **Spectator** paints the rest white. In practice
-and qualifying it ranks the top three among drivers with a timed lap.
+except on the observed car, which stays green. **Spectator** paints the rest
+white. In practice and qualifying it ranks the top three among drivers with
+a timed lap.
 The white halo from a click is independent of these colours.
 All arrows share one size and omit numbers. A **P**
 marks pit lane traffic. The standard position, size and background

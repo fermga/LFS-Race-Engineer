@@ -1177,8 +1177,8 @@ incluído. A marca fica no nó do circuito, que pode estar a alguns metros da
 linha exata. O LFS fornece os tempos de cada setor.
 
 No overlay, a pista mantém-se fixa e cada seta roda com o carro. Um quadrado
-indica que falta a orientação. As setas têm o mesmo tamanho. Fora do pódio, o carro
-observado é verde-vivo. A letra **P** identifica os carros nas boxes. Fazer o
+indica que falta a orientação. As setas têm o mesmo tamanho. O carro observado
+é sempre verde-vivo. A letra **P** identifica os carros nas boxes. Fazer o
 melhor tempo não altera a cor da seta. Ative a camada **Bandeiras** para ver os
 avisos de bandeira azul e amarela.
 
@@ -1196,8 +1196,8 @@ Também diferem na luminosidade, para que as distinga quem confunde o vermelho
 e o verde.
 
 Em corrida, os três primeiros lugares são dourado, prateado e bronze, seja
-qual for a diferença de voltas. O seu carro não é exceção: no pódio fica com a
-cor do seu lugar.
+qual for a diferença de voltas. O seu carro é a exceção: continua verde mesmo
+no pódio.
 
 A última linha tem prioridade. Se dois carros completarem a mesma volta com um
 segundo de diferença, mantêm as cores habituais mesmo que os contadores de
@@ -2028,8 +2028,9 @@ circuito e as **Ações** e volte a **Geral** para ver a classificação.
   **Engenheiro de pista**, uma ficha nunca altera a cor do seu carro. Ao retirar um piloto da ficha, a seta recupera a cor habitual. As fichas
   não alteram o mapa do overlay.
 - Entre os pilotos sem ficha, os três primeiros lugares de uma corrida são
-  dourado, prateado e bronze nos dois modos, mesmo que um deles seja o seu
-  carro. O modo **Espectador** mostra os restantes a branco. Nos treinos e na
+  dourado, prateado e bronze nos dois modos. Em **Engenheiro de pista**, o seu
+  carro continua verde mesmo no pódio.
+  O modo **Espectador** mostra os restantes a branco. Nos treinos e na
   qualificação, só os pilotos com uma volta cronometrada podem receber as cores
   do pódio. O modo **Engenheiro de pista** usa para os restantes as
   [cores do overlay](#108-mapa-em-direto-e-cores).

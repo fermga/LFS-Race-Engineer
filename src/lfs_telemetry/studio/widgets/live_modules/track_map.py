@@ -84,8 +84,10 @@ class _Car:
     position: int | None
     arrow: str
     pit: bool
-    # On the podium of a race the observed car wears the colour of its place.
-    own: bool = False
+
+    @property
+    def own(self) -> bool:
+        return self.arrow == "own"
 
     @property
     def priority(self) -> int:
@@ -251,16 +253,18 @@ def _cars(snap: Mapping[str, Any], projection: QTransform, area: QRectF) -> tupl
         # LFS is counter-clockwise from north. Qt turns clockwise in screen space.
         heading = None if angle is None else round(-math.degrees(angle) / 2) * 2 % 360
         pos = race_position(row, mode)
+        arrow = map_arrow(row, place, pos)
+        if arrow != "own":
+            # The podium of a race keeps its colours whatever the gap.
+            arrow = map_podium(pos) or arrow
         cars.append(
             _Car(
                 round(point.x() * 2) / 2,
                 round(point.y() * 2) / 2,
                 heading,
                 pos,
-                # The podium of a race keeps its colours whatever the gap.
-                map_podium(pos) or map_arrow(row, place, pos),
+                arrow,
                 pit,
-                bool(row.get("view")),
             )
         )
     # A packed grid must never hide the observed driver.

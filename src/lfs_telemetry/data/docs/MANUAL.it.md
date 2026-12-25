@@ -1177,7 +1177,7 @@ LFS.
 
 Nell’overlay il circuito resta fisso mentre le frecce ruotano. Un quadrato
 indica che manca l’orientamento. Le frecce delle auto hanno tutte le stesse
-dimensioni. Fuori dal podio l’auto osservata è verde brillante. Una **P** identifica le
+dimensioni. L’auto osservata è sempre verde brillante. Una **P** identifica le
 auto in corsia box. Un tempo più veloce non cambia i colori della mappa. Attiva
 il livello separato **Bandiere** per gli avvisi di bandiera blu e gialla.
 
@@ -1195,8 +1195,7 @@ intero di distanza. I colori si distinguono anche per luminosità e restano
 riconoscibili per chi confonde rosso e verde.
 
 In gara, i primi tre posti sono invece oro, argento e bronzo, qualunque sia
-il distacco in giri. La tua auto non fa eccezione: sul podio prende il colore
-del suo posto.
+il distacco in giri. La tua auto fa eccezione: resta verde anche sul podio.
 
 L’ultima riga ha la precedenza. Due auto che nello stesso giro superano il
 traguardo a un secondo di distanza restano a meno di un giro di distacco anche
@@ -2044,7 +2043,8 @@ circuito e le **Azioni**, poi torna a **Generale** per la classifica.
   Svuota la scheda per ripristinare il colore abituale del pilota. Le
   assegnazioni non modificano la mappa dell’overlay.
 - Per gli altri piloti, i primi tre posti di una gara sono oro, argento e
-  bronzo in entrambe le modalità, anche quando uno è la tua auto.
+  bronzo in entrambe le modalità. In **Ingegnere di pista** la tua auto resta
+  verde anche sul podio.
   **Spettatore** mostra gli altri in bianco. In prova e in qualifica solo i
   piloti con un giro cronometrato possono rientrare nei primi tre.
   **Ingegnere di pista** usa per gli altri i

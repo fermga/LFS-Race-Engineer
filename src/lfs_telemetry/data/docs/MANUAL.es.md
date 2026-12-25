@@ -1201,7 +1201,7 @@ tiempos de cada sector los da LFS.
 
 En el overlay, la pista permanece fija y cada flecha gira con el coche.
 Un cuadrado indica que falta la orientación. Las flechas tienen igual tamaño.
-Fuera del podio, el coche observado es verde vivo. La **P** señala los coches
+El coche observado es siempre verde vivo. La **P** señala los coches
 en boxes. Marcar un mejor tiempo no cambia el color de la flecha.
 Activa la capa **Banderas** para ver los avisos de bandera azul y amarilla.
 
@@ -1220,8 +1220,8 @@ completa. También se diferencian por su claridad, para que los distinga
 quien confunde el rojo y el verde.
 
 En carrera, los tres primeros puestos son oro, plata y bronce, sea cual
-sea la diferencia de vueltas. Tu coche no es una excepción: en el podio
-lleva el color de su puesto.
+sea la diferencia de vueltas. Tu coche es la excepción: sigue verde
+también en el podio.
 
 La última fila tiene prioridad. Si dos coches completan la misma vuelta
 con un segundo de diferencia, conservan sus colores habituales aunque
@@ -2093,7 +2093,8 @@ la clasificación.
   de la ficha, la flecha recupera su color habitual. Las fichas dejan
   intacto el mapa del overlay.
 - Para los demás pilotos, los tres primeros puestos de una carrera son oro,
-  plata y bronce en ambos modos, también si uno de ellos es tu coche.
+  plata y bronce en ambos modos. En **Ingeniero de carrera** tu coche sigue
+  verde también en el podio.
   **Espectador** pinta al resto de blanco. En práctica y clasificación
   ordena el podio entre los pilotos con vuelta cronometrada.
   **Ingeniero de carrera** usa para el resto los

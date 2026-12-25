@@ -1233,7 +1233,7 @@ __SLOT_ACTIONS__
 </div>
 <script>
 "use strict";
-// The comparison colours are local to Observer. Only spectators see podium colours.
+// The comparison colours are local to Observer.
 const slotColours = __PAIR_COLOURS__;
 const comparisonSides = Object.keys(slotColours);
 const MAP_COLORS = {...__MAP_ARROW_HEX__, ...slotColours, ...__MAP_PODIUM_HEX__};
@@ -2256,8 +2256,9 @@ function markerExtent({r, selected}) {
 
 function podiumPlace(state,c) {
   // Use the full classification even if a car is off the map or outside the zoom.
-  if (!Number.isInteger(c.pos) || c.pos < 1 || c.pos > 3) return 0;
-  // A race podium shows on every map, also on the driver's own car.
+  // The driver's own car stays green on the podium.
+  if (c.me || !Number.isInteger(c.pos) || c.pos < 1 || c.pos > 3) return 0;
+  // A race podium shows on every map.
   if (state.session.mode === "race") return c.pos;
   // Outside a race the order is a ranking of best laps, for spectators only.
   return !state.me && c.best_ms > 0 ? c.pos : 0;

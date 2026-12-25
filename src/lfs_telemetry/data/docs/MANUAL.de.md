@@ -1206,8 +1206,8 @@ abweichen. Die Sektorzeiten kommen direkt von LFS.
 
 Im Overlay bleibt die Strecke fest stehen, während sich die Pfeile drehen.
 Bei fehlender Ausrichtung erscheint ein Quadrat. Die Pfeile sind für alle
-Fahrzeuge gleich groß. Außerhalb des Podiums ist das beobachtete Fahrzeug
-leuchtend grün. Ein **P** markiert Fahrzeuge in der Boxengasse. Eine schnellere Zeit
+Fahrzeuge gleich groß. Das beobachtete Fahrzeug ist immer leuchtend grün.
+Ein **P** markiert Fahrzeuge in der Boxengasse. Eine schnellere Zeit
 ändert die Kartenfarben nicht. Aktiviere die separate Ebene **Flaggen**
 für blaue und gelbe Flaggen.
 
@@ -1226,8 +1226,8 @@ vollen Runde Abstand. Die Farben unterscheiden sich auch in der Helligkeit
 und bleiben so bei Rot-Grün-Schwäche unterscheidbar.
 
 Im Rennen sind die ersten drei Plätze stattdessen gold, silber und bronze,
-unabhängig vom Rundenabstand. Das gilt auch für dein eigenes Auto: Auf dem
-Podium trägt es die Farbe seines Platzes.
+unabhängig vom Rundenabstand. Dein eigenes Auto ist die Ausnahme: Es bleibt
+auch auf dem Podium grün.
 
 Die letzte Zeile hat Vorrang. Fahren zwei Fahrzeuge in derselben Runde
 eine Sekunde nacheinander über die Linie, beträgt ihr Abstand auch dann
@@ -2071,7 +2071,8 @@ für Strecke und **Aktionen** und kehre für das Klassement zur **Übersicht** z
   Entfernst du eine Zuordnung, erhält das Auto seine normale Farbe zurück.
   Die Overlay-Karte bleibt von den Zuordnungen unberührt.
 - Für die übrigen Fahrzeuge sind die ersten drei Plätze eines Rennens in
-  beiden Modi gold, silber und bronze, auch wenn dein eigenes Auto dazugehört.
+  beiden Modi gold, silber und bronze. Im Modus **Renningenieur** bleibt dein
+  eigenes Auto auch auf dem Podium grün.
   Der Modus **Zuschauer** zeigt den Rest in Weiß. In Training und Qualifying
   zählen für die ersten drei Plätze nur Fahrer mit gezeiteter Runde. Im Modus
   **Renningenieur** gelten für die übrigen Fahrer die
