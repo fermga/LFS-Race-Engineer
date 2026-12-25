@@ -945,11 +945,10 @@ für die Fahrt.
 1. Wähle unter **Ebenen** einen Namen, um die Beschreibung zu lesen und
    Einstellungen in der **Vorschau mit Beispieldaten** auszuprobieren.
    Die Namensauswahl lässt das Live-Fenster unverändert.
-2. Setze das Häkchen, um eine Ebene anzuzeigen. Bei gesetztem Häkchen
-   zählt **Flaggen** auch ohne aktive Flagge. **Alle auswählen** aktiviert alle
-   17 Ebenen für die Fahrt. **Alle abwählen** blendet die Fenster aus. Mit
-   **Auswahl wiederherstellen** bekommst du deine bisherige Auswahl auch
-   nach einem Neustart von Studio zurück.
+2. Setze das Häkchen, um eine Ebene anzuzeigen. **Alle auswählen**
+   aktiviert alle 17 Ebenen für die Fahrt. **Alle abwählen** blendet die
+   Fenster aus. Mit **Auswahl wiederherstellen** bekommst du deine bisherige
+   Auswahl auch nach einem Neustart von Studio zurück.
 3. Drücke oben **● AUFNEHMEN** für Live-Daten. Um ohne gespeicherte Runden
    zu fahren, aktiviere zuvor **Nur Overlay (keine CSV-Aufnahme)**
    unter **Aufnahmeeinstellungen…**.
@@ -1002,7 +1001,7 @@ unter Umständen nur die Entfernung.
 
 | Ebene | Anzeige |
 | --- | --- |
-| **Flaggen** | Die blaue Flagge des beobachteten Fahrers erscheint links. Rechts erscheint Gelb, wenn LFS ein langsames oder stehendes Fahrzeug meldet. Beide können gleichzeitig erscheinen. Nach der letzten Flagge verschwindet die Ebene. |
+| **Flaggen** | Zwei Kontrollleuchten, die an ihrem Platz bleiben, solange das Häkchen gesetzt ist. Links leuchtet Blau bei blauer Flagge für den beobachteten Fahrer. Rechts leuchtet Gelb, wenn LFS ein langsames oder stehendes Fahrzeug meldet. Beide können gleichzeitig leuchten. |
 | **Boxenlimiter** | Bleibt sichtbar, solange das Häkchen gesetzt ist. Auf der Strecke siehst du bei ausgeschaltetem Limiter nur **BOXENLIMITER AUS** und das eingestellte Tempolimit der Boxengasse. In der Boxengasse oder bei aktivem Limiter zeigt das Fenster auch dein Tempo und die Differenz zum Limit an und warnt bei zu hohem Tempo. Die Seitenleuchten blinken bei aktivem Limiter. |
 | **Radar** | 360°-Ansicht naher Fahrzeuge. Dein hellblaues Fahrzeug zeigt nach oben. Front und Fenster zeigen die Ausrichtung der Gegner. |
 | **Verkehr** | Deine hellblaue Zeile bleibt in der Mitte. Darüber erscheinen bis zu drei Fahrzeuge vor dir, darunter bis zu drei hinter dir. Die nächsten stehen direkt über und unter deiner Zeile. Links stehen Meter entlang der Strecke, im Rennen rechts die Position. |
@@ -1011,8 +1010,8 @@ unter Umständen nur die Entfernung.
 Wenn die Differenz angezeigt wird, ist die Anzeige bei mindestens
 1 km/h unter dem Limit grün und bei mehr als 1 km/h darüber rot.
 Dazwischen ist sie gelb. Halte das tatsächliche Limit auch bei gelber
-Anzeige ein. Bei Signalverlust verschwinden die **Flaggen** und die
-übrigen Fenster werden abgedunkelt, auch in VR.
+Anzeige ein. Bei Signalverlust erlöschen die Leuchten der Ebene **Flaggen**
+und alle Fenster werden abgedunkelt, auch in VR.
 
 ### 10.2. Fenster platzieren
 
@@ -1023,25 +1022,20 @@ Anzeige ein. Bei Signalverlust verschwinden die **Flaggen** und die
   bereits gespeicherte Positionen und Größen.
 - Ziehe ein Fenster zum Verschieben oder seine untere rechte Ecke zum
   Ändern der Größe. Die Inhalte passen sich an.
-- Entsperre das Overlay und verschiebe **Boxenlimiter** direkt wie die
-  anderen festen Fenster. Nur **Flaggen** verwendet ein Beispiel zum
-  Platzieren. Setze das Häkchen vor der Aufnahme, um das Beispiel auf dem
-  Desktop zu öffnen. Alternativ wählst du die Ebene ohne Häkchen und klickst
-  auf *Auf dem Bildschirm platzieren*. Verschiebe das Beispiel oder ändere
-  seine Größe. Klicke dann auf *Platzierung beenden*. Studio speichert die
-  Anordnung. Ein Ebenenwechsel, das Verlassen von Studio oder der Eingang
-  einer Flagge beendet die Platzierung ebenfalls. In VR erscheint kein
-  Beispiel. Lass das Häkchen für Live-Warnungen gesetzt.
+- Du kannst jede Ebene schon vor der Aufnahme platzieren, auch **Flaggen**.
+  Entsperre das Overlay und ziehe das Fenster an seinen Platz. Bis Daten
+  eintreffen, ist es abgedunkelt und zeigt **KEINE DATEN**.
 - Aktiviere unten in **Overlay** die Option **Overlays sperren (Klicks erreichen das Spiel)**,
   damit Klicks LFS erreichen. Entferne das Häkchen, um die Fenster zu
   verschieben oder ihre Größe zu ändern. Die Tastatur steuert weiter LFS.
 
-Bleiben Daten für etwa 1,5 s aus, dunkeln weiter sichtbare Fenster ab und
-zeigen **KEINE DATEN**. Prüfe, ob die Aufnahme läuft und LFS Telemetrie sendet.
+Bleiben Daten für etwa 1,5 s aus, dunkeln die Fenster ab und zeigen
+**KEINE DATEN**. Prüfe, ob die Aufnahme läuft und LFS Telemetrie sendet.
 
-Große Anzeigen verwenden die mitgelieferte Schrift Oxanium. Beschriftungen,
-Einheiten, Zeiten und Tabellen verwenden Segoe UI. Fehlt Oxanium, nutzen
-auch große Anzeigen Segoe UI.
+Die Fenster verwenden Buchstaben, die für diese Anwendung im Stil der
+LFS-Anzeigen während der Fahrt gezeichnet wurden. In **Sitzungsinfo** stehen
+deine drei Rundenzeiten in den Ziffern einer Stoppuhr. Zeichen, die in diesen
+Schriften fehlen, etwa chinesische, erscheinen in einer Systemschrift.
 
 ### 10.3. Eine Ebene anpassen
 
@@ -2739,7 +2733,7 @@ Netzwerkadressen.
 | Der Vergleich verwendet eine andere Runde | Für Fahrzeug und Strecke ist eine Referenz festgelegt | Suche nach dem Stern in der Liste und prüfe die [Referenz](#4-runden-auswählen-und-eine-referenz-festlegen). |
 | Die Rundenzahl unterscheidet sich je nach Seite | Eine Referenz kann außerhalb der Auswahl liegen und manche Runden zählen nicht für Bestzeiten | Prüfe Häkchen, Dateitypen und Ladefortschritt. |
 | Live-Daten erscheinen, aber CSV-Dateien fehlen | Der reine Overlay-Modus war aktiv | Stoppe die Aufnahme, deaktiviere **Nur Overlay (keine CSV-Aufnahme)** und starte neu. Frühere Runden wurden nicht aufgezeichnet. |
-| Eine aktive Ebene verschwindet während der Fahrt | Nur **Flaggen** wird ausgeblendet, wenn keine Flagge aktiv ist | Prüfe Vorschau und Anzeigebedingungen dieser [Ebene](#10-der-tab-overlay). |
+| Die Leuchten der Ebene **Flaggen** bleiben dunkel | Es wird keine Flagge gemeldet oder die InSim-Verbindung ist abgebrochen | Wähle die Ebene, um beide Leuchten in der Vorschau eingeschaltet zu sehen, und prüfe die [Verbindungsanzeige](#92-verbindungsanzeige). |
 | Der Beobachter öffnet sich, aber die Daten bleiben stehen | Die Seite ist erreichbar, erhält jedoch keine neuen Zeitdaten | Prüfe die InSim-Verbindung. Prüfe bei laufender Aufnahme auch eingehende Messwerte. Kontrolliere auf einem anderen Bildschirm zusätzlich die angezeigte Adresse und den Port. |
 | Sektordifferenzen fehlen | Eine Sektorzeit fehlt oder die Runden passen nicht zusammen | Prüfe die [Sitzungsreferenz](#124-sektoren-live-vergleichen). Warte im Rennen, bis beide Fahrzeuge auf derselben Runde dieselbe Zwischenzeit passiert haben. |
 | Durchschnittstempo und Änderungen der Reifentemperatur sind verschwunden | Boxenbesuch, Fahrerwechsel oder Datenlücke haben die Folge unterbrochen | Prüfe die [Fahreranzeige](#123-bereich-des-beobachteten-fahrers). Für die Temperaturänderung brauchst du zwei aufeinanderfolgende Messungen an der Ziellinie, für den Durchschnitt drei aufeinanderfolgende gezeitete Runden. |

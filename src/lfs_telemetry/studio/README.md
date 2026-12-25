@@ -63,6 +63,12 @@ Open Observer pages follow the selected skin and mode automatically.
 The custom menu bar image stays in Studio. Maps, video and the in-game
 overlay keep their original appearance.
 
+`widgets/_type.py` registers the typefaces of `data/fonts` once, when
+`app.create_app` prepares the application. Oxanium serves most skins.
+`tools/race_fonts.py` draws the other two, which imitate the letters and the
+stopwatch LFS shows on track. The overlay always uses them, whatever the
+skin, and so does the LFS skin. Characters they lack fall back to Segoe UI.
+
 The capture bar is `widgets/capture_bar.py` (`CaptureBar`) inside a
 `QToolBar` that cannot be moved, floated or hidden: the button that
 starts and stops a capture, the light of the link to LFS and the button
@@ -356,19 +362,17 @@ The layer picker separates visibility from selection. Selecting a name
 renders an isolated frame from `widgets/live_modules/_example.py` with the same
 painters as the desktop. `widgets/_overlay_preview.py` displays the result
 and the grip or map legend. The example never joins the shared reader or the VR
-mirror. Only the visibility checkbox enables a live layer. Flags is the
-only layer with a floating sample for positioning. Moving or resizing
-the sample updates the hidden window. This placement mode is never
-restored on startup. The flags window appears for blue or yellow flags
-and disappears when both clear or the data go stale.
+mirror. Only the visibility checkbox enables a live layer. Every ticked
+window stays on screen and can be placed before a capture starts. The two
+lamps of the flags window light up during blue and yellow flags and go out
+when the data go stale.
 
-The pit limiter stays visible while ticked. Move or resize it directly
-like the other fixed panels. On track with the limiter off it shows
+On track with the limiter off the pit limiter shows
 only `PIT LIMITER OFF` and the configured pit speed limit. When InSim
 places the observed car in the pit lane or OutGauge confirms its
 limiter is on, the panel adds the car's speed and the difference
 from the limit, and warns of excess speed.
-On signal loss the panel dims like other fixed layers on the desktop
+On signal loss the panel dims like the other layers on the desktop
 and in the VR mirror.
 
 Track traffic uses `standings[].node` and world coordinates to estimate
@@ -578,7 +582,7 @@ The Observer tab connects the following components that run without Qt.
   battle detection keep their original cadence.
 - `lfs_telemetry.app.observer_server` (`ObserverServer`) is a
   standard-library HTTP server in a thread of its own. It serves the page,
-  the bundled Oxanium font, the current circuit picture when available
+  the bundled typefaces, the current circuit picture when available
   and four JSON documents (`set_state`,
   `set_track`, `set_strings`, `set_events`). Timing uses `GET`
   and `HEAD` on fixed paths. An authorised operator can fetch

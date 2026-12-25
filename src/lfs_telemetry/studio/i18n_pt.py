@@ -1194,11 +1194,6 @@ PT: dict[str, str] = {
     "Choose a name to preview and adjust a layer. Tick its box to show it over the game.": "Selecione o nome de uma camada para a pré-visualizar e ajustar. Marque a caixa para a ver sobre o jogo.",
     "Show {layer}": "Mostrar {layer}",
     "Preview with sample data": "Pré-visualização com dados de exemplo",
-    "Position on screen": "Posicionar no ecrã",
-    "Finish positioning": "Concluir posicionamento",
-    "Unlock overlays to position": "Desbloquear camadas para posicionar",
-    "Live alert on screen": "Aviso em direto no ecrã",
-    "SAMPLE": "EXEMPLO",
     "Background opacity": "Opacidade do fundo",
     "Show the Studio circuit image": "Mostrar imagem do circuito do Studio",
     "Hide the Studio circuit image": "Ocultar imagem do circuito do Studio",
@@ -1252,7 +1247,7 @@ PT: dict[str, str] = {
     "Laps the fuel lasts and, in a race, the margin at the flag": "Autonomia em voltas e, em corrida, margem na meta",
     "Remaining grip at each wheel. The side lights identify the type of slip.": "Aderência disponível por roda. As luzes laterais identificam o tipo de deslizamento.",
     "Braking, acceleration and cornering, as a dot on a dial": "Travagem, aceleração e curvas representadas por um ponto num mostrador",
-    "Only active flags appear. The layer hides when the last flag clears.": "Apenas bandeiras ativas. A camada desaparece quando termina o último aviso.",
+    "Two lamps, blue on the left and yellow on the right. Each one lights up while its flag is out.": "Duas luzes avisadoras, azul à esquerda e amarela à direita. Cada uma acende enquanto a sua bandeira estiver ativa.",
     (
         "Always shows the pit speed limit. In the pit lane or with the limiter on, "
         "it also shows your speed and the difference."
@@ -1298,7 +1293,7 @@ PT: dict[str, str] = {
     "Horizontal": "Horizontal",
     "Vertical": "Vertical",
     "Width": "Largura",
-    "Drag the marker to position the layer. Distance runs from the eyes to the panel centre. Only visible layers appear in the headset. Alerts appear when triggered.": "Arraste o marcador para posicionar a camada. A distância é medida dos olhos ao centro do painel. Só as camadas visíveis aparecem nos óculos. Os avisos surgem quando são ativados.",
+    "Drag the marker to position the layer. Distance runs from the eyes to the panel centre. Only visible layers appear in the headset.": "Arraste o marcador para posicionar a camada. A distância é medida dos olhos ao centro do painel. Só as camadas visíveis aparecem nos óculos.",
     "Anchor here (3 s)": "Fixar aqui (3 s)",
     "Cancel · {n} s": "Cancelar · {n} s",
     "Enable mirroring to set the seat position.": "Ative a duplicação para definir a posição do banco.",

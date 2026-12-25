@@ -1620,11 +1620,6 @@ ZH: dict[str, str] = {
     ): "点击名称预览和调整图层。勾选复选框即可显示在游戏上方。",
     "Show {layer}": "显示{layer}",
     "Preview with sample data": "使用示例数据预览",
-    "Position on screen": "屏幕定位",
-    "Finish positioning": "完成定位",
-    "Unlock overlays to position": "解锁叠加层以调整位置",
-    "Live alert on screen": "屏幕上正显示实时提醒",
-    "SAMPLE": "示例",
     "Background opacity": "背景不透明度",
     "Show the Studio circuit image": "显示 Studio 赛道底图",
     "Hide the Studio circuit image": "隐藏 Studio 赛道底图",
@@ -1684,7 +1679,7 @@ ZH: dict[str, str] = {
     "Laps the fuel lasts and, in a race, the margin at the flag": "剩余燃油可跑的圈数，正赛时还显示冲线余量",
     "Remaining grip at each wheel. The side lights identify the type of slip.": "各轮剩余抓地力。侧灯表示滑移类型。",
     "Braking, acceleration and cornering, as a dot on a dial": "用表盘上的圆点表示制动、加速和转弯",
-    "Only active flags appear. The layer hides when the last flag clears.": "仅显示当前有效的旗号。最后一个旗号解除后，图层自动隐藏。",
+    "Two lamps, blue on the left and yellow on the right. Each one lights up while its flag is out.": "两个指示灯，左侧为蓝色，右侧为黄色。对应旗号有效期间保持点亮。",
     (
         "Always shows the pit speed limit. In the pit lane or with the limiter on, "
         "it also shows your speed and the difference."
@@ -1751,8 +1746,8 @@ ZH: dict[str, str] = {
     "Width": "宽度",
     (
         "Drag the marker to position the layer. Distance runs from the eyes to the panel "
-        "centre. Only visible layers appear in the headset. Alerts appear when triggered."
-    ): "拖动标记调整图层位置。距离指眼睛到面板中心的距离。头显仅显示已启用的图层，提醒在触发时显示。",
+        "centre. Only visible layers appear in the headset."
+    ): "拖动标记调整图层位置。距离指眼睛到面板中心的距离。头显仅显示已启用的图层。",
     "Anchor here (3 s)": "固定在此处（3 秒）",
     "Cancel · {n} s": "取消 · {n} 秒",
     "Enable mirroring to set the seat position.": "启用镜像后可设置座椅位置。",

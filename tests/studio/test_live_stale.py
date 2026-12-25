@@ -341,10 +341,7 @@ def test_every_module_has_a_visible_no_data_state(qapp, clock, module_id):
         source.feed(real_snapshot())
         assert not win.is_stale
         assert _on_screen(win) != no_data_yet, "live data do not look like no data"
-        if module_id == "flags":
-            assert _alpha_of_card(win) == 0  # no active flags on this lap
-        else:
-            assert _alpha_of_card(win) == card
+        assert _alpha_of_card(win) == card
 
         go_stale(source, clock)
         assert win.is_stale

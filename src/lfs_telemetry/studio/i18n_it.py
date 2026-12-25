@@ -2038,11 +2038,6 @@ IT: dict[str, str] = {
     ),
     "Show {layer}": "Mostra {layer}",
     "Preview with sample data": "Anteprima con dati di esempio",
-    "Position on screen": "Posiziona sullo schermo",
-    "Finish positioning": "Termina posizionamento",
-    "Unlock overlays to position": "Sblocca gli overlay per posizionarli",
-    "Live alert on screen": "Avviso in diretta sullo schermo",
-    "SAMPLE": "ESEMPIO",
     "Background opacity": "Opacità dello sfondo",
     "Show the Studio circuit image": "Mostra immagine del circuito di Studio",
     "Hide the Studio circuit image": "Nascondi immagine del circuito di Studio",
@@ -2108,7 +2103,7 @@ IT: dict[str, str] = {
     "Laps the fuel lasts and, in a race, the margin at the flag": "Giri di autonomia e, in gara, margine al traguardo",
     "Remaining grip at each wheel. The side lights identify the type of slip.": "Aderenza residua a ogni ruota. Le spie laterali indicano il tipo di slittamento.",
     "Braking, acceleration and cornering, as a dot on a dial": "Frenata, accelerazione e percorrenza di curva rappresentate da un punto sul quadrante",
-    "Only active flags appear. The layer hides when the last flag clears.": "Compaiono solo le bandiere attive. Il livello scompare quando non ci sono più bandiere.",
+    "Two lamps, blue on the left and yellow on the right. Each one lights up while its flag is out.": "Due spie, blu a sinistra e gialla a destra. Ciascuna resta accesa finché la sua bandiera è attiva.",
     (
         "Always shows the pit speed limit. In the pit lane or with the limiter on, "
         "it also shows your speed and the difference."
@@ -2210,11 +2205,10 @@ IT: dict[str, str] = {
     "Width": "Larghezza",
     (
         "Drag the marker to position the layer. Distance runs from the eyes to the panel centre. "
-        "Only visible layers appear in the headset. Alerts appear when triggered."
+        "Only visible layers appear in the headset."
     ): (
         "Trascina l’indicatore per posizionare il livello. La distanza si misura dagli occhi al "
-        "centro del pannello. Nel visore compaiono solo i livelli visibili. Gli avvisi appaiono "
-        "quando si attivano."
+        "centro del pannello. Nel visore compaiono solo i livelli visibili."
     ),
     "Anchor here (3 s)": "Ancora qui (3 s)",
     "Cancel · {n} s": "Annulla · {n} s",

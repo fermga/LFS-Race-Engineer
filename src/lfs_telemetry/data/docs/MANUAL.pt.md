@@ -921,10 +921,9 @@ aplicam-se às 17 camadas de condução.
 1. Em **Camadas**, clique no nome de uma camada para ler a descrição e testar as
    definições na **Pré-visualização com dados de exemplo**. Clicar no nome
    mantém a janela sobre o jogo no estado em que se encontra.
-2. Marque a caixa para mostrar a camada. Se marcar **Bandeiras**, a camada conta
-   mesmo sem bandeiras ativas. **Marcar tudo** ativa as 17 camadas de condução.
-   **Desmarcar tudo** oculta as janelas. **Recuperar seleção** repõe a
-   seleção anterior, mesmo depois de reiniciar o Studio.
+2. Marque a caixa para mostrar a camada. **Marcar tudo** ativa as 17 camadas
+   de condução. **Desmarcar tudo** oculta as janelas. **Recuperar seleção**
+   repõe a seleção anterior, mesmo depois de reiniciar o Studio.
 3. Clique em **● CAPTURAR** na barra superior para receber dados em direto. Para
    conduzir sem guardar voltas, selecione primeiro
    **Só overlay (sem gravar CSV)** em **Definições de captura…**.
@@ -977,7 +976,7 @@ apenas a distância.
 
 | Camada | Como interpretar |
 | --- | --- |
-| **Bandeiras** | À esquerda aparece a bandeira azul do piloto observado. À direita surge a amarela se o LFS assinalar um carro lento ou parado. Podem aparecer em simultâneo. A camada desaparece quando a última bandeira é retirada. |
+| **Bandeiras** | Duas luzes avisadoras que ficam no seu lugar enquanto a caixa estiver assinalada. A azul, à esquerda, acende com a bandeira azul do piloto observado. A amarela, à direita, acende quando o LFS assinala um carro lento ou parado. Podem estar acesas em simultâneo. |
 | **Limitador das boxes** | Fica visível enquanto a caixa estiver assinalada. Em pista, com o limitador desligado, mostra apenas **LIMITADOR DESLIGADO** e o limite de velocidade definido para as boxes. Na via das boxes ou com o limitador ligado, mostra também a sua velocidade e a diferença em relação ao limite e avisa em caso de excesso de velocidade. Os indicadores laterais piscam com o limitador ligado. |
 | **Radar** | Vista de 360° dos carros próximos. O seu carro, a azul-claro, aponta para cima. A frente e os vidros de cada carro indicam a orientação dos adversários. |
 | **Tráfego em pista** | A sua linha, a azul-claro, fica ao centro. Por cima aparecem até três carros à frente e por baixo até três atrás. Os mais próximos ficam junto à sua linha. À esquerda vê a distância em metros ao longo da pista e, em corrida, à direita vê a posição. |
@@ -986,8 +985,8 @@ apenas a distância.
 Quando a diferença é apresentada, o indicador fica verde se circular pelo
 menos 1 km/h abaixo do limite, vermelho se o ultrapassar em mais de 1 km/h
 e amarelo nos restantes casos. Respeite o limite em vigor mesmo que o
-indicador ainda esteja amarelo. Se perder o sinal, **Bandeiras** desaparece
-e os outros painéis ficam esbatidos, inclusive em RV.
+indicador ainda esteja amarelo. Se perder o sinal, as luzes de **Bandeiras**
+apagam-se e todos os painéis ficam esbatidos, inclusive em RV.
 
 ### 10.2. Posicionar as janelas
 
@@ -998,27 +997,22 @@ e os outros painéis ficam esbatidos, inclusive em RV.
   Mantém as posições e os tamanhos já guardados.
 - Arraste a janela para a deslocar ou arraste o canto inferior direito para a
   redimensionar. O conteúdo adapta-se ao espaço disponível.
-- Desbloqueie o overlay e arraste **Limitador das boxes** diretamente, como
-  os outros painéis fixos. Só **Bandeiras** usa um exemplo para o posicionamento.
-  Se assinalar a caixa antes de iniciar a captura, o exemplo aparece no
-  ambiente de trabalho. Também pode clicar no nome da camada e depois em
-  *Posicionar no ecrã* sem assinalar a caixa. Desloque o exemplo, ajuste o
-  tamanho e clique em *Concluir posicionamento*. O Studio guarda a disposição.
-  O exemplo desaparece quando muda de camada, sai do Studio ou recebe uma
-  bandeira. O exemplo não aparece em RV. Deixe a caixa assinalada para receber
-  os avisos em pista.
+- Pode posicionar qualquer camada antes de iniciar a captura, incluindo
+  **Bandeiras**. Desbloqueie o overlay e arraste a janela. Enquanto não
+  chegarem dados, a janela fica esbatida e mostra **SEM DADOS**.
 - Na parte inferior de **Overlay**, assinale
   **Bloquear camadas (cliques passam para o jogo)** para encaminhar os cliques
   para o LFS. Desmarque a caixa para deslocar ou redimensionar as janelas. O LFS
   mantém o controlo do teclado.
 
-Se os dados deixarem de chegar durante cerca de 1,5 s, as janelas que continuam
-visíveis ficam esbatidas e mostram **SEM DADOS**. Verifique se a captura
-continua ativa e se o LFS está a enviar telemetria.
+Se os dados deixarem de chegar durante cerca de 1,5 s, as janelas ficam
+esbatidas e mostram **SEM DADOS**. Verifique se a captura continua ativa e se
+o LFS está a enviar telemetria.
 
-Os algarismos grandes usam o tipo de letra Oxanium, incluído na aplicação. As
-legendas, as unidades, os tempos e as tabelas usam Segoe UI. Se o Oxanium não
-estiver disponível, os algarismos também usam Segoe UI.
+As janelas usam letras desenhadas para esta aplicação ao estilo das que o LFS
+mostra durante a condução. Em **Informação da sessão**, os seus três tempos
+por volta usam os algarismos de um cronómetro. Os caracteres que faltam nestes
+tipos de letra, como os chineses, usam um tipo de letra do sistema.
 
 ### 10.3. Ajustar uma camada
 
@@ -2718,7 +2712,7 @@ nomes, caminhos pessoais ou endereços de rede.
 | A comparação usa outra volta | Há uma referência fixa para esse carro e circuito | Procure a estrela na lista e verifique a [referência](#4-selecionar-voltas-e-fixar-uma-referência). |
 | O número de voltas varia de página para página | A referência pode estar fora da seleção e algumas voltas não contam para os melhores tempos | Verifique as caixas assinaladas, os tipos de ficheiro e o progresso do carregamento. |
 | Há dados em direto, mas não há ficheiros CSV | Estava ativo o modo só de overlay | Pare a captura, desmarque **Só overlay (sem gravar CSV)** e reinicie a captura. As voltas anteriores não ficaram gravadas. |
-| Uma camada ativa desaparece durante a condução | Só **Bandeiras** desaparece quando não há bandeiras ativas | Consulte a pré-visualização e as condições de apresentação de cada [camada](#10-o-separador-overlay). |
+| As luzes de **Bandeiras** não acendem | Não há bandeiras nesse momento ou a ligação InSim caiu | Selecione a camada para ver as duas luzes acesas na pré-visualização e verifique o [indicador de ligação](#92-indicador-de-ligação). |
 | A página do Observador abre, mas os dados não se atualizam | A página está disponível, mas não há dados de cronometragem recentes | Verifique a ligação ao InSim. Se estiver a decorrer uma captura, confirme também que chegam amostras. Se estiver a usar outro ecrã, verifique ainda o endereço e a porta apresentados. |
 | Faltam as diferenças por setor | Falta um tempo de setor ou as voltas não coincidem | Confirme a [referência da sessão](#124-comparar-setores-em-direto). Em corrida, espere que ambos os carros passem pelo mesmo ponto de cronometragem na mesma volta. |
 | Desapareceram o tempo médio e as variações de temperatura | Uma paragem, uma troca de piloto ou uma falha nos dados interrompeu a sequência | Consulte a [telemetria do piloto](#123-painel-do-piloto-observado). A variação de temperatura requer duas leituras consecutivas na meta e a média requer três voltas cronometradas consecutivas. |

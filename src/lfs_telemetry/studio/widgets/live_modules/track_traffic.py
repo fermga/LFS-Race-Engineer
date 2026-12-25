@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter
+from PySide6.QtGui import QColor, QFontMetricsF, QPainter
 
 from ....telemetry.track.proximity import cached_proximity
 from ...i18n import tr, upper
@@ -15,7 +15,7 @@ from ...theme import OVERLAY_CAPTION, OVERLAY_DRIVER, OVERLAY_TEXT
 from .._driver_name import NameRuns, draw_name, name_runs
 from .._format import format_position
 from ..live_data_source import LiveDataSource, snapshot_observed_row
-from ._base import NOTE_PT, PAD, _LiveModuleWindow, display_font
+from ._base import NOTE_PT, PAD, _LiveModuleWindow, fit_width
 
 _LEFT = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
 _RIGHT = int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
@@ -145,7 +145,7 @@ class TrackTrafficWindow(_LiveModuleWindow):
         area = QRectF(
             pad, px(_HEADER), self.width() - 2 * pad, self.height() - px(_HEADER + _FOOTER)
         )
-        font = self._font(NOTE_PT, QFont.Weight.DemiBold)
+        font = self._font(NOTE_PT)
         metrics = QFontMetricsF(font)
         if not view.own:
             if not self.is_stale:
@@ -180,7 +180,7 @@ class TrackTrafficWindow(_LiveModuleWindow):
                     box,
                     _RIGHT,
                     distance,
-                    display_font(self._font(12), distance, box.width()),
+                    fit_width(self._font(12), distance, box.width()),
                     colour,
                 )
                 self._draw_text(

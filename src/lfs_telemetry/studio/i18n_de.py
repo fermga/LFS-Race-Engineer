@@ -2090,11 +2090,6 @@ DE: dict[str, str] = {
     ),
     "Show {layer}": "{layer} anzeigen",
     "Preview with sample data": "Vorschau mit Beispieldaten",
-    "Position on screen": "Auf dem Bildschirm platzieren",
-    "Finish positioning": "Platzierung beenden",
-    "Unlock overlays to position": "Overlays zum Platzieren entsperren",
-    "Live alert on screen": "Live-Hinweis auf dem Bildschirm",
-    "SAMPLE": "BEISPIEL",
     "Background opacity": "Hintergrunddeckkraft",
     "Show the Studio circuit image": "Streckenbild aus Studio anzeigen",
     "Hide the Studio circuit image": "Streckenbild aus Studio ausblenden",
@@ -2164,9 +2159,7 @@ DE: dict[str, str] = {
         "Leuchten zeigen Blockieren, Durchdrehen und seitliches Rutschen an."
     ),
     "Braking, acceleration and cornering, as a dot on a dial": "Bremsen, Beschleunigen und Kurvenfahrt als Punkt auf einer Skala",
-    "Only active flags appear. The layer hides when the last flag clears.": (
-        "Nur aktive Flaggen werden angezeigt. Mit der letzten Flagge verschwindet auch die Ebene."
-    ),
+    "Two lamps, blue on the left and yellow on the right. Each one lights up while its flag is out.": "Zwei Kontrollleuchten, links blau und rechts gelb. Jede leuchtet, solange ihre Flagge aktiv ist.",
     (
         "Always shows the pit speed limit. In the pit lane or with the limiter on, "
         "it also shows your speed and the difference."
@@ -2266,11 +2259,10 @@ DE: dict[str, str] = {
     "Width": "Breite",
     (
         "Drag the marker to position the layer. Distance runs from the eyes to the panel "
-        "centre. Only visible layers appear in the headset. Alerts appear when triggered."
+        "centre. Only visible layers appear in the headset."
     ): (
         "Ziehe die Markierung zum Platzieren der Ebene. Die Distanz gilt von den Augen bis "
-        "zur Mitte der Anzeige. Im Headset siehst du die eingeblendeten Ebenen. Warnungen "
-        "erscheinen erst beim entsprechenden Ereignis."
+        "zur Mitte der Anzeige. Im Headset siehst du die eingeblendeten Ebenen."
     ),
     "Anchor here (3 s)": "Hier fixieren (3 s)",
     "Cancel · {n} s": "Abbrechen · {n} s",

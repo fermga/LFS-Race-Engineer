@@ -92,6 +92,7 @@ OVERLAY_CARD = QColor(15, 15, 18)  # the background of every module
 OVERLAY_BORDER = QColor(255, 255, 255, 48)  # its hairline, so that it reads on dark tarmac
 OVERLAY_INSET = QColor(46, 47, 56)  # bar tracks, dial faces, lights that are off
 OVERLAY_LINE = QColor(104, 106, 118)  # rings, ticks and axes of a dial
+OVERLAY_METAL = QColor(214, 218, 226)  # the ring of a flag lamp, where the light falls
 
 MAP_ARROW_COLORS = {
     key: QColor(value) for key, value in {**MAP_ARROW_HEX, **MAP_PODIUM_HEX}.items()
@@ -649,6 +650,7 @@ __all__ = [
     "OVERLAY_INK",
     "OVERLAY_INSET",
     "OVERLAY_LINE",
+    "OVERLAY_METAL",
     "OVERLAY_PAST",
     "OVERLAY_TEXT",
     "PANEL_COLOR",

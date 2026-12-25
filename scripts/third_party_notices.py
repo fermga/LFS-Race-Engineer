@@ -102,7 +102,7 @@ def build() -> str:
         "THIRD-PARTY NOTICES",
         "",
         "The LFS Race Engineer source code is distributed under the MIT License (see LICENSE.txt).",
-        "The bundled font and software are distributed under their own licences.",
+        "The Oxanium font and the bundled software are distributed under their own licences.",
         "Credits for ideas and formats are in CREDITS.txt.",
         "",
         "=" * 78,

@@ -943,11 +943,10 @@ corresponden a las 17 capas de pilotaje.
 1. En **Capas**, pulsa el nombre de una capa para leer su descripción y
    probar los ajustes en la **Vista previa con datos de ejemplo**.
    Seleccionar el nombre deja la ventana en su estado actual.
-2. Marca la casilla para mostrar la capa. Si marcas **Banderas**, cuenta
-   aunque no haya ninguna activa. **Marcar todas** activa las 17 capas de
-   pilotaje. **Desmarcar todas** oculta las ventanas. Con **Recuperar
-   selección** vuelves a la selección anterior, incluso después de reiniciar
-   Studio.
+2. Marca la casilla para mostrar la capa. **Marcar todas** activa las 17
+   capas de pilotaje. **Desmarcar todas** oculta las ventanas. Con
+   **Recuperar selección** vuelves a la selección anterior, incluso después
+   de reiniciar Studio.
 3. Pulsa **● CAPTURAR** en la barra superior para recibir datos reales.
    Si quieres conducir sin guardar vueltas, marca antes **Solo overlay
    (sin grabar CSV)** en **Ajustes de captura…**.
@@ -1000,7 +999,7 @@ puede quedar solo la distancia.
 
 | Capa | Lectura |
 | --- | --- |
-| **Banderas** | A la izquierda aparece la azul del piloto observado. A la derecha, la amarilla si LFS señala un coche lento o detenido. Pueden aparecer juntas. La capa se oculta al retirarse la última. |
+| **Banderas** | Dos luces piloto que siguen en su sitio mientras esté marcada la casilla. La azul, a la izquierda, se enciende con la bandera azul del piloto observado. La amarilla, a la derecha, cuando LFS señala un coche lento o detenido. Pueden encenderse las dos a la vez. |
 | **Limitador de boxes** | Se mantiene visible mientras esté marcada la casilla. En pista, con el limitador apagado, solo muestra **LIMITADOR APAGADO** y el límite de velocidad de boxes configurado. En la calle de boxes o con el limitador activo también muestra tu velocidad, la diferencia respecto al límite y un aviso si vas demasiado rápido. Los pilotos laterales parpadean con el limitador activo. |
 | **Radar** | Vista de 360° de los coches cercanos. Tu coche celeste apunta hacia arriba. El morro y las lunas indican hacia dónde apunta cada rival. |
 | **Tráfico en pista** | Tu fila celeste queda en el centro. Arriba aparecen hasta tres coches por delante y abajo hasta tres por detrás. Los más cercanos quedan junto a ti. A la izquierda ves los metros siguiendo la pista y, en carrera, a la derecha el puesto. |
@@ -1009,8 +1008,8 @@ puede quedar solo la distancia.
 Cuando se muestra la diferencia, el indicador es verde si vas al menos
 1 km/h por debajo del límite, rojo si lo superas en más de 1 km/h y
 amarillo en el intervalo restante. Respeta el límite real aunque el
-indicador siga amarillo. Si se pierde la señal, **Banderas** desaparece
-y los demás paneles se atenúan, también en RV.
+indicador siga amarillo. Si se pierde la señal, las luces de **Banderas**
+se apagan y todos los paneles se atenúan, también en RV.
 
 ### 10.2. Colocar las ventanas
 
@@ -1021,26 +1020,21 @@ y los demás paneles se atenúan, también en RV.
   el lado opuesto. Respeta las posiciones y tamaños que ya guardaste.
 - Arrastra la ventana para moverla y su esquina inferior derecha para
   cambiar el tamaño. El contenido se adapta al espacio disponible.
-- Desbloquea el overlay y arrastra **Limitador de boxes** directamente,
-  como los demás paneles fijos. Solo **Banderas** usa una muestra para
-  colocar la ventana. Si marcas su casilla antes de iniciar la captura,
-  aparece la muestra en el escritorio. También puedes pulsar el nombre de
-  la capa y luego *Colocar en pantalla* sin marcarla. Mueve la muestra,
-  ajusta su tamaño y pulsa *Terminar de colocar*. Studio guarda la
-  disposición. La muestra desaparece al cambiar de capa, salir de Studio
-  o recibir una bandera. La muestra queda fuera de la RV. Deja marcada
-  la casilla para recibir los avisos en pista.
+- Puedes colocar cualquier capa antes de iniciar la captura, también
+  **Banderas**. Desbloquea el overlay y arrastra la ventana. Hasta que
+  lleguen datos se ve atenuada y muestra **SIN DATOS**.
 - Al pie de **Overlay**, marca **Bloquear el overlay (los clics pasan al
   juego)** para que los clics lleguen a LFS. Desmarca la casilla para mover o
   redimensionar las ventanas. LFS conserva el control del teclado.
 
-Si dejan de llegar datos durante unos 1,5 s, las ventanas que siguen
-visibles se atenúan y muestran **SIN DATOS**. Comprueba que la captura
-sigue activa y que LFS está enviando telemetría.
+Si dejan de llegar datos durante unos 1,5 s, las ventanas se atenúan y
+muestran **SIN DATOS**. Comprueba que la captura sigue activa y que LFS
+está enviando telemetría.
 
-Las cifras grandes usan Oxanium, que viene con la aplicación. Las
-etiquetas, unidades, tiempos y tablas usan Segoe UI. Si Oxanium no
-está disponible, las cifras también usan Segoe UI.
+Las ventanas usan letras dibujadas para esta aplicación al estilo de las
+que muestra LFS mientras conduces. En **Información de sesión**, tus tres
+tiempos de vuelta usan los dígitos de un cronómetro. Los caracteres que no
+están en estas fuentes, como los chinos, usan una fuente del sistema.
 
 ### 10.3. Ajustar una capa
 
@@ -2776,7 +2770,7 @@ personales o direcciones de red.
 | La comparación usa otra vuelta | Hay una referencia fija para ese coche y circuito | Busca la estrella en la lista y revisa la [referencia](#4-seleccionar-vueltas-y-fijar-una-referencia). |
 | El recuento de vueltas difiere entre páginas | La referencia puede estar fuera de la selección y algunas vueltas no cuentan para los mejores tiempos | Comprueba las casillas, el tipo de archivo y el progreso de carga. |
 | Hay datos en directo pero faltan CSV | Se activó el modo de solo overlay | Detén la captura, desmarca **Solo overlay (sin grabar CSV)** y vuelve a iniciarla. Las vueltas anteriores no quedaron grabadas. |
-| Una capa activada desaparece al conducir | Solo **Banderas** se oculta al retirarse la última bandera | Comprueba la vista previa y las condiciones de cada [capa](#10-la-pestaña-overlay). |
+| Las luces de **Banderas** no se encienden | No hay ninguna bandera en ese momento o se ha perdido la conexión InSim | Selecciona la capa para ver las dos encendidas en la vista previa y comprueba la [luz de conexión](#92-luz-de-conexión). |
 | La página del Observador abre pero no actualiza | La página está disponible y faltan datos recientes | Comprueba la conexión InSim. Si hay una captura en marcha, revisa también la entrada de muestras. Para otra pantalla revisa la dirección y el puerto mostrados. |
 | Faltan diferencias por sector | Falta un tiempo de sector o las vueltas no coinciden | Comprueba la [referencia de la sesión](#124-comparar-sectores-en-directo). En carrera, espera a que ambos coches crucen el mismo parcial en la misma vuelta. |
 | Han desaparecido la media de ritmo y los cambios de temperatura | Una parada, un relevo o un corte de datos interrumpió la serie | Comprueba la [telemetría del piloto](#123-panel-del-piloto-observado). Se necesitan dos lecturas consecutivas en meta para el cambio de temperatura y tres vueltas cronometradas seguidas para la media. |

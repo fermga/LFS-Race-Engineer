@@ -51,7 +51,7 @@ from ._base import (
     NOTE_PT,
     PAD,
     _LiveModuleWindow,
-    display_font,
+    fit_width,
 )
 
 # ---------------------------------------------------------------------------
@@ -512,7 +512,7 @@ class SessionInfoWindow(_LiveModuleWindow):
                 QRectF(left, px(17), third, px(31)),
                 flags,
                 value,
-                display_font(self._font(21), value, third),
+                fit_width(self._font(21), value, third),
                 OVERLAY_CAPTION if value == NO_VALUE else colour,
             )
 
@@ -533,6 +533,7 @@ class SessionInfoWindow(_LiveModuleWindow):
                 value,
                 template="88:88.888",
                 colour=_TIMING_COLOURS.get(mark, OVERLAY_TEXT),
+                clock=True,
             )
         # The gap between intervals leaves space for a single penalty in both layouts.
         width = px(112)
@@ -607,11 +608,12 @@ class SessionInfoWindow(_LiveModuleWindow):
         template: str = "",
         runs: NameRuns = (),
         colour: QColor = OVERLAY_TEXT,
+        clock: bool = False,
     ) -> None:
         """A caption and a value in a stable slot. Only names may be elided."""
         caption_font = self._caption_font()
         label_w = QFontMetricsF(caption_font).horizontalAdvance(label)
-        font = self._font(NOTE_PT + 0.5)
+        font = self._font(NOTE_PT + 0.5, clock=clock)
         metrics = QFontMetricsF(font)
         offset = label_w + self._px(6)
         if template:
@@ -669,7 +671,7 @@ class SessionInfoWindow(_LiveModuleWindow):
             lefts.append((x, width, flags))
             x += width + spacing
 
-        head_font = self._font(CAPTION_PT - 1.0, QFont.Weight.DemiBold)
+        head_font = self._font(CAPTION_PT - 1.0)
         head_metrics = QFontMetricsF(head_font)
         head = QRectF(pad, px(90), inner_w, px(18))
         self._stripe(p, head)
@@ -691,13 +693,12 @@ class SessionInfoWindow(_LiveModuleWindow):
                 QRectF(pad, top, inner_w, row_h),
                 _LEFT,
                 tr("-- no classification yet --"),
-                self._font(NOTE_PT - 0.5, QFont.Weight.Normal),
+                self._font(NOTE_PT - 0.5),
                 OVERLAY_CAPTION,
             )
             return
-        plain = self._font(9.5, QFont.Weight.Normal)
-        own = self._font(9.5, QFont.Weight.Bold)
-        row_metrics = (QFontMetricsF(plain), QFontMetricsF(own))
+        font = self._font(NOTE_PT - 0.5)
+        metrics = QFontMetricsF(font)
         band = QColor(OVERLAY_DRIVER)
         band.setAlphaF(0.16)
         # Snap row boundaries in device pixels. Font overhang and antialiased
@@ -712,8 +713,6 @@ class SessionInfoWindow(_LiveModuleWindow):
                 break
             p.save()
             p.setClipRect(QRectF(0, y, self.width(), row_h), Qt.ClipOperation.IntersectClip)
-            font = own if line.is_view else plain
-            metrics = row_metrics[1 if line.is_view else 0]
             if line.is_view:
                 # The bright rail still points out the observed car when
                 # the background is transparent or colours are hard to tell.

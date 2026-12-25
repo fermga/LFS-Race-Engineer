@@ -15,6 +15,9 @@ CUSTOM_COLOURS = ("bg", "panel", "menu", "accent", "ink", "soft", "menu_ink")
 CUSTOM_FONTS = ("title", "text", "figures")
 # What a shared skin file and the saved entry say they are.
 CUSTOM_FORMAT = "lfs-race-engineer-skin"
+# The project's own typefaces, drawn by tools/race_fonts.py.
+RACE_DISPLAY = "Race Engineer Display"
+RACE_CLOCK = "Race Engineer Clock"
 
 
 @dataclass(frozen=True, slots=True)

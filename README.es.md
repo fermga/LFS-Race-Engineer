@@ -377,17 +377,16 @@ para volver a las capas anteriores, incluso si reinicias Studio. Con la
 *Opacidad del fondo* al 0 % verás las cifras y los símbolos sin el fondo
 del panel.
 
-Desbloquea el overlay y arrastra *Limitador de boxes* directamente, como
-los demás paneles fijos. Solo *Banderas* usa una muestra para colocar la
-ventana. Selecciona *Banderas* y pulsa *Colocar en pantalla*. Arrastra la
-muestra y pulsa *Terminar de colocar*. Deja marcada la casilla de la capa
-para recibir los avisos en pista.
+Puedes colocar cualquier ventana antes de iniciar la captura. Hasta que
+lleguen datos se ve atenuada y muestra *SIN DATOS*. Las ventanas usan letras
+dibujadas para esta aplicación al estilo de las que muestra LFS mientras
+conduces.
 
 | Grupo | Guía para el piloto |
 | --- | --- |
 | Tiempos | *Barra de delta* y *Delta de velocidad* comparan tu paso por ese punto con tu mejor vuelta de la sesión en directo. *Información de sesión* alterna entre un resumen compacto y la clasificación. *Diferencia delante* y *Diferencia detrás* se refieren a los coches contiguos en la clasificación. |
 | Coche | Consulta marcha, RPM, velocidad, porcentaje y vueltas estimadas de combustible, agarre y aceleración. *Agarre* indica qué parte de la zona de contacto de cada neumático conserva adherencia. Los pilotos laterales indican bloqueo, patinaje y deslizamiento lateral. Pueden encenderse varios a la vez. |
-| Carrera | *Radar* cubre los 360° alrededor del coche. *Tráfico en pista* y *Mapa del circuito* ayudan a buscar un hueco. *Banderas* aparece si hay una bandera azul o amarilla activa. *Limitador de boxes* se mantiene visible mientras esté marcada la casilla. En pista, con el limitador apagado, solo muestra *LIMITADOR APAGADO* y el límite de velocidad de boxes. En la calle de boxes o con el limitador activo añade tu velocidad, la diferencia y un aviso si vas demasiado rápido. |
+| Carrera | *Radar* cubre los 360° alrededor del coche. *Tráfico en pista* y *Mapa del circuito* ayudan a buscar un hueco. *Banderas* tiene dos luces piloto que se encienden con las banderas azules y amarillas. *Limitador de boxes* se mantiene visible mientras esté marcada la casilla. En pista, con el limitador apagado, solo muestra *LIMITADOR APAGADO* y el límite de velocidad de boxes. En la calle de boxes o con el limitador activo añade tu velocidad, la diferencia y un aviso si vas demasiado rápido. |
 
 ### Mapa y tráfico en pista
 
@@ -543,7 +542,7 @@ puedes elegir el rótulo del piloto y los avisos temporales.
 | Indicador verde sin muestras | El verde confirma InSim. Revisa la cámara, los dos puertos UDP y `OutSim Opts 1ff`, y circula a más de 3 m/s. Cierra otros programas que usen el mismo puerto o configura el reenvío. |
 | Faltan datos de ruedas o la comparación por distancia | Revisa `OutSim Opts 1ff` en LFS y el formato de paquete que espera la captura. El paquete básico de 64 bytes carece de datos por rueda, mandos del piloto, par de dirección y distancia de vuelta. Usa el eje de tiempo con archivos sin distancia. |
 | Faltan vueltas | Comprueba la carpeta de trabajo y el filtro de búsqueda. Actualiza con **F5**. Confirma que el modo de solo overlay estaba desactivado al grabar. Una gráfica exportada es un informe independiente de la captura. |
-| La vista en directo está vacía | Inicia la captura, comprueba que el coche esté en movimiento y consulta el registro de captura. Prueba el overlay con *Marcha* y *Velocidad*. *Banderas* solo aparece si LFS muestra una bandera azul o amarilla. |
+| La vista en directo está vacía | Inicia la captura, comprueba que el coche esté en movimiento y consulta el registro de captura. Prueba el overlay con *Marcha* y *Velocidad*. Las luces de *Banderas* solo se encienden si LFS muestra una bandera azul o amarilla. |
 | Faltan tiempos o diferencias en el Observador | Comprueba qué [referencia usa la sesión](src/lfs_telemetry/data/docs/MANUAL.es.md#124-comparar-sectores-en-directo). Tras un relevo o un paso por boxes, la media de ritmo requiere tres vueltas cronometradas consecutivas. |
 | Cambia la posición de los paneles al actualizar | En el primer arranque con la distribución anterior, que dividía la columna del mapa, Studio conserva el tamaño y la posición de la ventana y la visibilidad del registro de captura. Abre el mapa a la derecha. *Ver → Restablecer disposición* recupera la distribución inicial de esta versión. |
 | Studio se cierra de forma inesperada | Consulta *Ayuda → Acerca de* si puedes abrir la ventana. Revisa `logs\studio.log` y, si ha fallado una biblioteca nativa, `logs\studio-crash.log` en la [carpeta de datos](#dónde-se-guardan-los-datos). Anota la compilación y la última acción. Oculta los datos privados antes de compartir un extracto. |
@@ -963,7 +962,7 @@ requirements/
 | `telemetry` | Formato de paquetes y cliente InSim en `protocol`, geometría de los circuitos en `track`, análisis de vueltas y tandas, comparaciones, sectores y canales. |
 | `studio` | Interfaz en PySide6. Los componentes incluyen páginas de análisis, diálogos y módulos del overlay. Las gráficas usan pyqtgraph. Los modelos gestionan el índice, la selección y la carga. La duplicación en RV usa SteamVR. |
 | `app` | Proceso de captura compartido, vueltas cargadas, servidor y página web del observador. |
-| `data` | Tablas de circuitos y manifiesto, imágenes, ejemplos de configuración, manuales en los nueve idiomas y la fuente Oxanium. |
+| `data` | Tablas de circuitos y manifiesto, imágenes, ejemplos de configuración, manuales en los nueve idiomas y las tipografías. |
 | `lfs_config.py`, `lfs_paths.py` | Instrucciones de conexión manual y ajustes de la aplicación. |
 | `user_dirs.py`, `app_paths.py` | Perfil de usuario y recursos del paquete, respectivamente. |
 | `tests`, `assets` | Pruebas automáticas, dos vueltas sintéticas y el icono. |
@@ -1009,6 +1008,7 @@ desde la raíz del repositorio.
 | `tools/colour_palette.py` | Un archivo de paleta, como `tools/palettes/map_arrows.json` | Muestra qué pares de colores se parecen más, también para personas daltónicas. Con `--tune` busca los tonos que mejor los separan. |
 | `tools/full_lap_plots.py` | CSV de una vuelta | Guarda nueve gráficas PNG en la carpeta indicada. |
 | `tools/full_lap_report.py` | CSV de una vuelta | Genera un informe Markdown y un archivo JSON con el intervalo de valores de cada canal. |
+| `tools/race_fonts.py` | Nada: las letras se dibujan en el propio script, que necesita fonttools y skia-pathops | Genera en la carpeta indicada las dos tipografías del overlay y de la skin LFS. |
 | `tools/synth_stint_v2.py` | Una tabla de circuito y un código de coche | Genera vueltas sintéticas en formato de captura, como las dos de `assets/`. |
 | `tools/vulture_allowlist.py` | Vulture lo lee junto al código fuente | Documenta los nombres que Vulture señalaría como no utilizados y explica en cada caso qué uso queda fuera de su análisis. |
 <!-- END scripts -->

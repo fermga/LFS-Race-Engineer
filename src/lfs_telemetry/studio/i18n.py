@@ -2032,11 +2032,6 @@ _ES: dict[str, str] = {
     ),
     "Show {layer}": "Mostrar {layer}",
     "Preview with sample data": "Vista previa con datos de ejemplo",
-    "Position on screen": "Colocar en pantalla",
-    "Finish positioning": "Terminar de colocar",
-    "Unlock overlays to position": "Desbloquea el overlay para colocar",
-    "Live alert on screen": "Aviso real en pantalla",
-    "SAMPLE": "MUESTRA",
     "Background opacity": "Opacidad del fondo",
     "Show the Studio circuit image": "Mostrar la imagen del circuito de Studio",
     "Hide the Studio circuit image": "Ocultar la imagen del circuito de Studio",
@@ -2098,9 +2093,7 @@ _ES: dict[str, str] = {
         "Agarre disponible en cada rueda. Los pilotos laterales indican el tipo de deslizamiento."
     ),
     "Braking, acceleration and cornering, as a dot on a dial": "Frenada, aceleración y paso por curva, como un punto en una esfera",
-    "Only active flags appear. The layer hides when the last flag clears.": (
-        "Solo se muestran las banderas activas. La capa se oculta al retirarse la última."
-    ),
+    "Two lamps, blue on the left and yellow on the right. Each one lights up while its flag is out.": "Dos luces piloto, azul a la izquierda y amarilla a la derecha. Cada una se enciende mientras dura su bandera.",
     (
         "Always shows the pit speed limit. In the pit lane or with the limiter on, "
         "it also shows your speed and the difference."
@@ -2202,10 +2195,10 @@ _ES: dict[str, str] = {
     "Width": "Anchura",
     (
         "Drag the marker to position the layer. Distance runs from the eyes to the panel centre. "
-        "Only visible layers appear in the headset. Alerts appear when triggered."
+        "Only visible layers appear in the headset."
     ): (
         "Arrastra el marcador para colocar la capa. La distancia se mide desde los ojos hasta el centro del panel. "
-        "El visor solo muestra las capas visibles y las alertas cuando se activan."
+        "El visor solo muestra las capas visibles."
     ),
     "Anchor here (3 s)": "Fijar aquí (3 s)",
     "Cancel · {n} s": "Cancelar · {n} s",

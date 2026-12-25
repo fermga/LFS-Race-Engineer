@@ -70,19 +70,27 @@ def test_a_file_in_the_users_data_folder_wins_over_the_bundled_one():
 
 
 def test_the_project_declares_its_data_files_for_the_wheel():
-    """Every kind of file under data/ is matched by the package-data patterns."""
+    """Every file under data/ is matched by the package-data patterns."""
     import tomllib
 
     root = PACKAGE.parents[1]
     config = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
     patterns = config["tool"]["setuptools"]["package-data"]["lfs_telemetry"]
-    suffixes = {Path(pattern).suffix for pattern in patterns}
+    packaged = {p for pattern in patterns for p in PACKAGE.glob(pattern)}
     shipped = {
-        p.suffix
-        for p in app_paths.data_dir().rglob("*")
-        if p.is_file() and "__pycache__" not in p.parts
+        p for p in app_paths.data_dir().rglob("*") if p.is_file() and "__pycache__" not in p.parts
     }
-    assert shipped <= suffixes, f"not packaged: {sorted(shipped - suffixes)}"
+    missing = sorted(p.relative_to(PACKAGE).as_posix() for p in shipped - packaged)
+    assert not missing, f"not packaged: {missing}"
+
+
+@pytest.mark.parametrize("script", ["build.ps1", "test_installer.ps1"])
+def test_the_build_and_the_installer_test_look_for_every_typeface(script):
+    text = (PACKAGE.parents[1] / "scripts" / script).read_text(encoding="utf-8")
+    fonts = [p.name for p in (app_paths.data_dir() / "fonts").iterdir()]
+    assert len(fonts) == 4
+    for name in fonts:
+        assert rf"lfs_telemetry\data\fonts\{name}" in text, name
 
 
 def test_the_data_is_found_from_a_clean_interpreter_in_another_folder(tmp_path):

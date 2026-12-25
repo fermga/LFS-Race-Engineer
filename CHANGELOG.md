@@ -5,6 +5,13 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+- The overlay has letters of its own, drawn for this application in the style
+  of those Live for Speed shows while you drive. In **Session info**, your
+  three lap times use the digits of a stopwatch. Characters missing from
+  these typefaces, such as Chinese ones, use a system font.
+- **Flags** is now two pilot lamps, blue and yellow. They stay on screen while
+  the layer is ticked, like every other layer, and light up while their flag
+  is out. Drag the window straight into place: the floating sample is gone.
 - Turkish joins the languages of Studio, the overlay, Observer, the channel
   guide, the user manual and the installer. Choose **Türkçe** under
   **View → Language**. Titles in capitals keep the dot of the Turkish i, and
@@ -61,8 +68,8 @@ versioning; dates are UTC.
 - Keep the selected **Pit limiter** panel visible. With the limiter off on
   track, it shows only its status and the configured speed limit. Switching
   it on or entering the pit lane adds speed, delta and overspeed warnings.
-  Flag alerts still appear on demand. New flag and pit signals can now
-  trigger an immediate update between regular snapshots.
+  New flag and pit signals can now trigger an immediate update between
+  regular snapshots.
 - Recognize practice sessions with no scheduled laps. Ignore the one-hour
   placeholder LFS sends for untimed laps and splits in live timing, pace
   and predictions. Keep the crossing, raw telemetry and session clock.

@@ -19,7 +19,6 @@ from typing import Any
 from PySide6.QtCore import QEvent, QLineF, QPointF, QRectF, Qt
 from PySide6.QtGui import (
     QColor,
-    QFont,
     QFontMetricsF,
     QHelpEvent,
     QImage,
@@ -735,7 +734,7 @@ class TrackMapWindow(_LiveModuleWindow):
         for car in reversed(view.cars):
             _draw_car(p, car, unit)
         if any(car.pit for car in view.cars):
-            font = self._font(9.5, QFont.Weight.Bold)
+            font = self._font(9.5)
             p.setFont(font)
             badges = _pit_badges(view.cars, area, unit, QFontMetricsF(font), self._timing_areas)
             for _, box in badges:

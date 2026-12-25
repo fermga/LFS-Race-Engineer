@@ -6,8 +6,8 @@ sizes of type, its own greys, its own reds. The driver reads them at
 means has to be the same in all of them. What is pinned here:
 
 * every colour comes from ``theme.py``, where each has one meaning;
-* two shared fonts and one scale: a module is the same picture at any
-  size, and none can be dragged so small that it cannot be read;
+* one typeface, with a second face for lap times, and one scale: a module
+  is the same picture at any size, and none can be dragged so small that it cannot be read;
 * the opacity the user sets fades the card and not the numbers;
 * a module that has never been on screen gets a place of its own;
 * the bars say with their fill what their number says.
@@ -30,6 +30,7 @@ pytest.importorskip("pyqtgraph")
 from PySide6.QtCore import QRect
 from PySide6.QtGui import QColor, QFontInfo, QFontMetricsF, QImage
 
+from lfs_telemetry.appearance import RACE_CLOCK, RACE_DISPLAY
 from lfs_telemetry.lfs_paths import settings
 from lfs_telemetry.studio import theme
 from lfs_telemetry.studio.app import create_app
@@ -138,61 +139,73 @@ def test_modules_use_the_shared_fonts():
     assert not found, "fonts named in individual modules:\n" + "\n".join(found)
 
 
-def test_bundled_font_has_equal_width_digits(qapp, source):
+@pytest.mark.parametrize("clock", [False, True])
+def test_the_letters_are_ours_and_their_digits_share_one_width(qapp, source, clock):
     win = _make("speed", source)
     try:
-        original = win._font(_base.VALUE_PT)
-        width = QFontMetricsF(original).horizontalAdvance("888")
-        value = _base.display_font(original, "888", width)
-        assert QFontInfo(value).family() == "Oxanium"
-        assert original.family() == "Segoe UI"
-        assert value.pointSizeF() == original.pointSizeF()
-        metrics = QFontMetricsF(value)
+        font = win._font(_base.VALUE_PT, clock=clock)
+        assert QFontInfo(font).family() == (RACE_CLOCK if clock else RACE_DISPLAY)
+        metrics = QFontMetricsF(font)
         assert len({metrics.horizontalAdvance(digit) for digit in "0123456789"}) == 1
     finally:
         win.deleteLater()
 
 
-def test_missing_display_font_keeps_the_original_font(qapp, source, tmp_path, monkeypatch):
+def test_a_long_text_is_narrowed_and_keeps_its_height(qapp, source):
+    win = _make("speed", source)
+    try:
+        font = win._font(_base.VALUE_PT)
+        metrics = QFontMetricsF(font)
+        wide = metrics.horizontalAdvance("88:88")
+        assert _base.fit_width(font, "88:88", wide) == font
+        fitted = _base.fit_width(font, "88:88", wide * 0.7)
+        assert fitted.pointSizeF() == font.pointSizeF()
+        assert QFontMetricsF(fitted).horizontalAdvance("88:88") <= wide * 0.72
+        assert QFontMetricsF(fitted).capHeight() == metrics.capHeight()
+    finally:
+        win.deleteLater()
+
+
+def test_without_its_files_the_overlay_writes_with_the_font_of_studio(
+    qapp, source, tmp_path, monkeypatch
+):
     from lfs_telemetry.studio.widgets import _type
 
     win = _make("speed", source)
     monkeypatch.setattr(_type, "data_dir", lambda: tmp_path)
-    _type.display_family.cache_clear()
+    _type.installed_family.cache_clear()
     try:
-        font = win._font(_base.VALUE_PT)
-        assert _base.display_font(font, "888", 60.0) == font
+        families = win._font(_base.VALUE_PT, clock=True).families()
+        assert set(families) == {_type.FONT_FAMILY}
     finally:
-        _type.display_family.cache_clear()
+        _type.installed_family.cache_clear()
         win.deleteLater()
 
 
 @pytest.mark.parametrize("scale", [0.6, 1.0, 2.0])
-def test_large_readouts_keep_their_font_at_every_scale(qapp, source, monkeypatch, scale):
-    drawn = {}
+def test_every_text_is_in_the_race_letters_and_lap_times_in_the_clock(
+    qapp, source, monkeypatch, scale
+):
+    drawn = set()
     draw = _base._LiveModuleWindow._draw_text
 
     def observe(self, p, rect, flags, text, font, colour):
-        drawn[self.MODULE_ID, text] = font.family()
+        drawn.add((text, font.family()))
         draw(self, p, rect, flags, text, font, colour)
 
     monkeypatch.setattr(_base._LiveModuleWindow, "_draw_text", observe)
     source.feed(real_snapshot(view_speed_kmh=148.0, view_speed_ms=148 / 3.6, view_gear=5))
-    for module_id in ("speed", "gear", "session_info"):
+    for module_id in MODULE_IDS:
         win = _make(module_id, source)
         try:
             win.resize(round(win.width() * scale), round(win.height() * scale))
             for render in (_on_screen, lambda widget: widget.render_to_image()):
                 drawn.clear()
                 assert not render(win).isNull()
-                if module_id == "speed":
-                    assert drawn[module_id, "148"] == "Oxanium"
-                    assert drawn[module_id, "km/h"] == "Segoe UI"
-                elif module_id == "gear":
-                    assert drawn[module_id, "4"] == "Oxanium"
-                else:
-                    assert drawn[module_id, "P11/11"] == "Oxanium"
-                    assert drawn[module_id, "1:46.582"] == "Segoe UI"
+                clocks = {text for text, family in drawn if family == RACE_CLOCK}
+                timed = {"0:23.298", "1:46.582"} if module_id == "session_info" else set()
+                assert clocks == timed
+                assert {family for _text, family in drawn} <= {RACE_DISPLAY, RACE_CLOCK}
         finally:
             win.deleteLater()
 
@@ -256,33 +269,33 @@ def test_value_windows_share_one_height():
 
 
 def test_opacity_fades_the_card_and_not_what_is_drawn_on_it(qapp, source):
-    """At 20 % the whole window was at 20 %, the flag (or the number) with it."""
+    """At 20 % the whole window was at 20 %, the lamp (or the number) with it."""
     win = show(lm.FlagsWindow(source))
     try:
         snap = real_snapshot()
         snap["traffic"]["blue_flag"] = True
         source.feed(snap)
-        card = (win.width() // 4, 3)  # the backing above the raised flag
-        flag = (win.width() // 4, win.height() // 4)  # solid blue, clear of the folds
+        card = (win.width() // 2, 3)  # the backing between the two lamps
+        lamp = (win.width() // 4, win.height() * 2 // 3)  # solid blue, under the shine
 
         win.set_opacity_pct(100)
         solid = _on_screen(win)
         assert solid.pixelColor(*card).alpha() > 240
-        assert solid.pixelColor(*flag).rgb() == theme.OVERLAY_BLUE_FLAG.rgb()
+        assert solid.pixelColor(*lamp).rgb() == theme.OVERLAY_BLUE_FLAG.rgb()
 
         win.set_opacity_pct(20)
         faded = _on_screen(win)
         assert win.windowOpacity() == 1.0, "the window itself is never faded"
         assert win.current_opacity_pct() == 20
         assert 30 < faded.pixelColor(*card).alpha() < 70
-        assert faded.pixelColor(*flag).alpha() == 255, "the flag is as solid as before"
-        assert faded.pixelColor(*flag).rgb() == theme.OVERLAY_BLUE_FLAG.rgb()
+        assert faded.pixelColor(*lamp).alpha() == 255, "the lamp is as solid as before"
+        assert faded.pixelColor(*lamp).rgb() == theme.OVERLAY_BLUE_FLAG.rgb()
         assert win._edged(), "and the texts get a dark edge"
         win.set_opacity_pct(0)
         clear = _on_screen(win)
         assert clear.pixelColor(*card).alpha() == 0
         assert clear.pixelColor(card[0], 0).alpha() == 0, "no frame around a transparent card"
-        assert clear.pixelColor(*flag) == solid.pixelColor(*flag)
+        assert clear.pixelColor(*lamp) == solid.pixelColor(*lamp)
         assert win._edged()
         win.set_opacity_pct(85)
         assert not win._edged()

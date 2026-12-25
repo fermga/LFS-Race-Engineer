@@ -131,7 +131,7 @@ class VrPlacementPanel(QWidget):
         hint = QLabel(
             tr(
                 "Drag the marker to position the layer. Distance runs from the eyes to the panel centre. "
-                "Only visible layers appear in the headset. Alerts appear when triggered."
+                "Only visible layers appear in the headset."
             )
         )
         hint.setWordWrap(True)
