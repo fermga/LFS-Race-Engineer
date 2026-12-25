@@ -1526,7 +1526,9 @@ ZH: dict[str, str] = {
     ): "LFS 的每路遥测数据只能发往一个端口。要同时使用其他程序，采集期间可转发收到的数据。请让 LFS 发往上方两个端口，不要直接发往其他程序的端口。",
     "Crew Chief": "Crew Chief",
     "SimHub": "SimHub",
-    "Send a copy of OutSim to port {port}, where Crew Chief listens.": "将 OutSim 数据副本发送至 Crew Chief 监听的端口 {port}。",
+    "When a capture starts, open Crew Chief with LFS chosen and send it a copy of OutSim. If it is already open, it is left alone. While LFS runs on this PC, no port or cfg.txt change is needed.": "开始采集时打开 Crew Chief 并选定 LFS，同时向它发送一份 OutSim 数据。如果它已经打开，则保持不变。LFS 在本机运行时，无需更改端口或 cfg.txt。",
+    "Studio will open Crew Chief with LFS chosen when you start a capture. For it to start talking by itself, turn on “Run immediately” in the properties of Crew Chief.": "开始采集时，Studio 会打开 Crew Chief 并选定 LFS。若要让它自动开始播报，请在 Crew Chief 的属性中启用“Run immediately”。",
+    "Crew Chief is not installed on this PC. Install it from thecrewchief.org and Studio will open it when you start a capture.": "本机未安装 Crew Chief。请从 thecrewchief.org 安装，之后开始采集时 Studio 会自动打开它。",
     (
         "Send a copy of OutSim to port {outsim} and of OutGauge to port {outgauge}, where "
         "SimHub listens. Do not let SimHub configure LFS: it would make LFS send to "

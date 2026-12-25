@@ -170,6 +170,8 @@ if (-not $SkipSelfTest) {
     if ($launch.ExitCode -ne 0) { throw "'--replay-launch --help' exited with code $($launch.ExitCode)" }
     $supervisor = Start-Process -FilePath $Exe -ArgumentList @("--engineer-tunnel", "--help") -Wait -PassThru -WindowStyle Hidden
     if ($supervisor.ExitCode -ne 0) { throw "'--engineer-tunnel --help' exited with code $($supervisor.ExitCode)" }
+    $chief = Start-Process -FilePath $Exe -ArgumentList @("--open-crew-chief", "--help") -Wait -PassThru -WindowStyle Hidden
+    if ($chief.ExitCode -ne 0) { throw "'--open-crew-chief --help' exited with code $($chief.ExitCode)" }
 }
 
 # --- Installer -------------------------------------------------------------

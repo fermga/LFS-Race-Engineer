@@ -883,15 +883,23 @@ unterstützt die Weiterleitung.
 
 | Feld | Funktion |
 | --- | --- |
-| **Crew Chief** | sendet eine Kopie von OutSim an Port 30000, auf dem Crew Chief lauscht |
+| **Crew Chief** | öffnet beim Start einer Aufnahme Crew Chief mit ausgewähltem LFS und sendet ihm eine Kopie von OutSim |
 | **SimHub** | sendet eine Kopie von OutSim an Port 63393 und eine von OutGauge an Port 63392, auf denen SimHub lauscht |
 | **OutSim auch senden an:**, **OutGauge auch senden an:** | ein Port (`4445`) oder für einen anderen Rechner ein Host mit Port (`192.168.1.20:30000`), mehrere Ziele durch Kommas getrennt |
 
-Crew Chief verwendet normalerweise den Standardport von OutSim. Bei einem
-Portkonflikt durch die Freigabe schlägt Studio einen freien Port vor,
-beginnend bei 30002 für OutSim oder 30003 für OutGauge. Speichere die
-Einstellungen. Wiederhole bei geschlossenem LFS Abschnitt 2.1 mit den neuen
-Werten. Eine neue Zeile könnte etwa `OutSim Port 30002` lauten.
+Um Crew Chief zu nutzen, installiere es von
+[thecrewchief.org](https://thecrewchief.org/), aktiviere sein Kästchen und starte
+eine Aufnahme. Studio öffnet es mit ausgewähltem LFS. Läuft LFS auf diesem PC,
+bleibt `cfg.txt` unverändert, denn Aufnahme und Crew Chief teilen sich den
+Port 30000. Ein bereits geöffnetes Crew Chief lässt Studio in Ruhe. Es
+schließt das Programm nie und ändert seine Einstellungen nicht. Damit es von
+selbst spricht, aktiviere *Run immediately* in seinen Eigenschaften.
+
+Braucht ein anderes Programm einen Port der Aufnahme oder läuft LFS auf einem
+anderen PC, schlägt Studio einen freien Port vor, beginnend bei 30002 für
+OutSim oder 30003 für OutGauge. Speichere die Einstellungen. Wiederhole bei
+geschlossenem LFS Abschnitt 2.1 mit den neuen Werten. Eine neue Zeile könnte
+etwa `OutSim Port 30002` lauten.
 
 Lass die automatische LFS-Konfiguration von SimHub bei dieser Einrichtung
 ausgeschaltet. Prüfe vor der Fahrt die Ziele. Weitergeleitete Datenströme

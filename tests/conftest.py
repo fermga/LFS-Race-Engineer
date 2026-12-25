@@ -17,6 +17,7 @@ import os
 import sys
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -151,6 +152,23 @@ def _isolated_user_state(tmp_path_factory: pytest.TempPathFactory, monkeypatch: 
     """Give every test an empty settings/cache/workbooks/calibration home."""
     monkeypatch.setenv("LFS_RACE_ENGINEER_HOME", str(tmp_path_factory.mktemp("lfs-home")))
     yield
+
+
+@pytest.fixture(autouse=True)
+def _no_crew_chief_here(monkeypatch: pytest.MonkeyPatch):
+    """Whoever runs the tests may have Crew Chief installed. None of them opens it.
+
+    It counts as not installed, and a capture that asks for it gets a helper
+    that never ends. A test of the real functions imports them by name.
+    """
+    from lfs_telemetry.app import crew_chief
+
+    def refuse(exe: Path) -> None:
+        raise AssertionError(f"a test tried to open {exe}")
+
+    monkeypatch.setattr(crew_chief, "find", lambda: None)
+    monkeypatch.setattr(crew_chief, "_start", refuse)
+    monkeypatch.setattr(crew_chief, "launch", lambda: SimpleNamespace(poll=lambda: None))
 
 
 @pytest.fixture(autouse=True)

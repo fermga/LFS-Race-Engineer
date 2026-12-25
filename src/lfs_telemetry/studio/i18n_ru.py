@@ -1936,7 +1936,9 @@ RU: dict[str, str] = {
     ),
     "Crew Chief": "Crew Chief",
     "SimHub": "SimHub",
-    "Send a copy of OutSim to port {port}, where Crew Chief listens.": "Пересылать копию OutSim на порт {port}, который использует Crew Chief.",
+    "When a capture starts, open Crew Chief with LFS chosen and send it a copy of OutSim. If it is already open, it is left alone. While LFS runs on this PC, no port or cfg.txt change is needed.": "При запуске записи открывает Crew Chief с выбранной игрой LFS и отправляет ему копию OutSim. Если он уже открыт, ничего не меняется. Когда LFS работает на этом ПК, менять порты и cfg.txt не нужно.",
+    "Studio will open Crew Chief with LFS chosen when you start a capture. For it to start talking by itself, turn on “Run immediately” in the properties of Crew Chief.": "Studio откроет Crew Chief с выбранной игрой LFS, когда вы запустите запись. Чтобы он начинал говорить сам, включите «Run immediately» в свойствах Crew Chief.",
+    "Crew Chief is not installed on this PC. Install it from thecrewchief.org and Studio will open it when you start a capture.": "Crew Chief не установлен на этом ПК. Установите его с сайта thecrewchief.org, и Studio откроет его, когда вы запустите запись.",
     (
         "Send a copy of OutSim to port {outsim} and of OutGauge to port {outgauge}, where "
         "SimHub listens. Do not let SimHub configure LFS: it would make LFS send to SimHub "

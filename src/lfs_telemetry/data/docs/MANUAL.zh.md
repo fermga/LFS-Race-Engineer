@@ -433,11 +433,13 @@ Studio、叠加层、观察台仪表板和两个帮助窗口都使用此语言�
 
 | 字段 | 作用 |
 | --- | --- |
-| **Crew Chief** | 将 OutSim 副本发往 Crew Chief 监听的端口 30000 |
+| **Crew Chief** | 开始采集时打开 Crew Chief 并选定 LFS，同时向其发送一份 OutSim 副本 |
 | **SimHub** | 将 OutSim 副本发往端口 63393，OutGauge 副本发往端口 63392，供 SimHub 接收 |
 | **同时将 OutSim 发送到:**、**同时将 OutGauge 发送到:** | 输入端口号（`4445`），或另一台电脑的主机地址和端口（`192.168.1.20:30000`）。多项用英文逗号分隔 |
 
-Crew Chief 通常使用默认的 OutSim 端口。启用共享时如有端口冲突，Studio 会推荐空闲端口，OutSim 从 30002 开始查找，OutGauge 从 30003 开始。保存设置。关闭 LFS，使用新数值重复第 2.1 节。新配置行可能是 `OutSim Port 30002`。
+要使用 Crew Chief，请从 [thecrewchief.org](https://thecrewchief.org/) 安装，勾选对应选项并开始采集。Studio 会打开它并选定 LFS。LFS 在本机运行时，无需修改 `cfg.txt`，采集与 Crew Chief 可共用端口 30000。如果 Crew Chief 已打开，Studio 不会干预，也从不关闭它或更改其设置。若要让它自动开始播报，请在其属性中启用 *Run immediately*。
+
+如果其他程序需要占用采集端口，或 LFS 在另一台电脑上运行，Studio 会推荐空闲端口，OutSim 从 30002 开始查找，OutGauge 从 30003 开始。保存设置。关闭 LFS，使用新数值重复第 2.1 节。新配置行可能是 `OutSim Port 30002`。
 
 采用这种方式时，请关闭 SimHub 的 LFS 自动配置。驾驶前请检查转发目标，转发的数据流包含你的实时遥测。
 

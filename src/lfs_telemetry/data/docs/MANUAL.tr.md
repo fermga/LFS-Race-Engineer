@@ -877,15 +877,23 @@ gönderin. Yalnızca overlay modu da iletmeyi destekler.
 
 | Alan | Ne yapar |
 | --- | --- |
-| **Crew Chief** | OutSim verisinin bir kopyasını, Crew Chief’in dinlediği 30000 numaralı porta gönderir |
+| **Crew Chief** | Kayıt başladığında Crew Chief’i LFS seçili olarak açar ve ona OutSim verisinin bir kopyasını gönderir |
 | **SimHub** | OutSim verisinin bir kopyasını 63393, OutGauge verisinin bir kopyasını 63392 numaralı porta gönderir; SimHub bu portları dinler |
 | **OutSim verisini şuraya da gönder:**, **OutGauge verisini şuraya da gönder:** | Bir port (`4445`) veya başka bir bilgisayar için bir ana bilgisayar ve bir port (`192.168.1.20:30000`); birden fazlası virgülle ayrılır |
 
-Crew Chief normalde varsayılan OutSim portunu kullanır. Paylaşımı
-etkinleştirdiğinizde bir port çakışırsa Studio, OutSim için 30002’den, OutGauge
-için 30003’ten başlayarak boş bir port önerir. Ayarları kaydedin. LFS
-kapalıyken bölüm 2.1’deki adımları yeni değerlerle tekrarlayın. Örneğin yeni
-satır `OutSim Port 30002` şeklinde olabilir.
+Crew Chief’i kullanmak için onu [thecrewchief.org](https://thecrewchief.org/) adresinden
+yükleyin, kutusunu işaretleyin ve bir kayıt başlatın. Studio onu LFS seçili
+olarak açar. LFS bu bilgisayarda çalışırken `cfg.txt` dosyasında değişiklik
+gerekmez, çünkü kayıt ve Crew Chief 30000 numaralı portu birlikte kullanır.
+Crew Chief zaten açıksa Studio ona dokunmaz. Onu hiçbir zaman kapatmaz ve
+ayarlarını değiştirmez. Kendiliğinden konuşmaya başlaması için özelliklerinde
+*Run immediately* seçeneğini etkinleştirin.
+
+Başka bir program kaydın bir portuna ihtiyaç duyuyorsa veya LFS başka bir
+bilgisayarda çalışıyorsa Studio, OutSim için 30002’den, OutGauge için
+30003’ten başlayarak boş bir port önerir. Ayarları kaydedin. LFS kapalıyken
+bölüm 2.1’deki adımları yeni değerlerle tekrarlayın. Örneğin yeni satır
+`OutSim Port 30002` şeklinde olabilir.
 
 Bu düzeni kullanırken SimHub’ın otomatik LFS yapılandırmasını kapalı tutun.
 Sürüşten önce hedefleri kontrol edin. İletilen bir akış canlı telemetrinizi

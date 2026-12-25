@@ -823,14 +823,21 @@ the other applications. Overlay-only mode also supports forwarding.
 
 | Field | What it does |
 | --- | --- |
-| **Crew Chief** | sends a copy of OutSim to port 30000, where Crew Chief listens |
+| **Crew Chief** | opens Crew Chief with LFS chosen when a capture starts, and sends it a copy of OutSim |
 | **SimHub** | sends a copy of OutSim to port 63393 and of OutGauge to port 63392, where SimHub listens |
 | **Also send OutSim to:**, **Also send OutGauge to:** | A port (`4445`), or a host and a port for another computer (`192.168.1.20:30000`), separated by commas |
 
-Crew Chief normally uses the default OutSim port. If you enable sharing and a
-port conflicts, Studio proposes a free port, starting at 30002 for OutSim or
-30003 for OutGauge. Save the settings. With LFS closed, repeat section 2.1
-using the new values. For example, the new line may read `OutSim Port 30002`.
+To use Crew Chief, install it from [thecrewchief.org](https://thecrewchief.org/), tick its
+box and start a capture. Studio opens it with LFS chosen. While LFS runs on
+this PC there is nothing to change in `cfg.txt`: the capture and Crew Chief
+share port 30000. An open Crew Chief is left alone, and Studio never closes it
+or changes its settings. For it to start talking by itself, turn on
+*Run immediately* in its properties.
+
+If another program needs a port of the capture, or LFS runs on another PC,
+Studio proposes a free port, starting at 30002 for OutSim or 30003 for
+OutGauge. Save the settings. With LFS closed, repeat section 2.1 using the new
+values. For example, the new line may read `OutSim Port 30002`.
 
 Keep SimHub’s automatic LFS configuration off when using this arrangement.
 Check the destinations before driving. A forwarded stream includes your

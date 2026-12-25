@@ -160,6 +160,15 @@ Markdown files in `lfs_telemetry/data/docs`) and
 `widgets/raf_import_dialog.py` (importing a copy of a replay lap on a
 worker thread behind a progress dialog).
 
+With the *Crew Chief* box of *Capture settings…* ticked, each capture
+started from the bar runs `app.crew_chief` in a helper process. It finds
+the installation through the registry, leaves an open Crew Chief alone and
+otherwise starts it with `-game LFS`. The capture log says how it went.
+Studio does not change the settings of Crew Chief. The copy of OutSim goes
+to `127.0.0.2:30000`: Crew Chief listens on every address of that port and
+the capture on `127.0.0.1` alone, and Windows lets both have it. With LFS
+on another PC the capture needs every address, so it moves to a free port.
+
 `MainWindow.closeEvent` is the one place that shuts things down, in
 order: ask about unsaved view changes, save the layout, stop a
 running capture and the link to LFS, then `shutdown()` on the captures

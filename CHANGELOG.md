@@ -9,6 +9,12 @@ versioning; dates are UTC.
   guide, the user manual and the installer. Choose **Türkçe** under
   **View → Language**. Titles in capitals keep the dot of the Turkish i, and
   Observer writes percentages the Turkish way (%95).
+- One box is now enough to drive with Crew Chief. Tick it under **Capture
+  settings… → Share with other programs** and Studio opens Crew Chief with
+  LFS chosen when a capture starts. With LFS on the same PC, the capture and
+  Crew Chief share port 30000 and `cfg.txt` stays as it is. Ports moved for an
+  earlier version keep working. Studio does not install, close or configure
+  Crew Chief.
 - Studio records one CSV per lap and no longer writes a session file with
   the same rows, which halves the disk space of a recording. If a capture
   is cut short, the lap in progress is kept as a partial lap. Session

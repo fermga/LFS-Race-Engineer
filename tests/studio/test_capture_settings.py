@@ -14,7 +14,14 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtWidgets import QCheckBox, QDialogButtonBox, QLabel, QLineEdit, QSpinBox
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QDialog,
+    QDialogButtonBox,
+    QLabel,
+    QLineEdit,
+    QSpinBox,
+)
 
 from lfs_telemetry.languages import AVAILABLE_LANGS
 from lfs_telemetry.lfs_paths import settings as app_settings
@@ -228,7 +235,11 @@ def test_addresses_written_in_a_field():
 
 def test_what_a_capture_is_asked_to_pass_on():
     assert CaptureSettings().forwards() == ([], [])
-    assert CaptureSettings(share_crew_chief=True).forwards() == (["30000"], [])
+    # On this PC Crew Chief shares port 30000 with the capture, on an address of its own.
+    # From another PC LFS reaches the capture on every address, and so a port has to move.
+    assert CaptureSettings(share_crew_chief=True).forwards() == (["127.0.0.2:30000"], [])
+    away = CaptureSettings(share_crew_chief=True, insim_host="192.168.1.20")
+    assert away.forwards() == (["30000"], [])
     assert CaptureSettings(share_simhub=True).forwards() == (["63393"], ["63392"])
     both = CaptureSettings(
         share_crew_chief=True,
@@ -236,14 +247,39 @@ def test_what_a_capture_is_asked_to_pass_on():
         forward_outsim="4445, 30000",  # Crew Chief's again: once is enough
         forward_outgauge="4444",
     )
-    assert both.forwards() == (["30000", "63393", "4445"], ["63392", "4444"])
+    assert both.forwards() == (["127.0.0.2:30000", "63393", "4445"], ["63392", "4444"])
+    # OutGauge on that port has nothing to do with Crew Chief: it is passed on.
+    assert CaptureSettings(share_crew_chief=True, forward_outgauge="30000").forwards()[1] == [
+        "30000"
+    ]
     # A settings file edited by hand must not keep the capture from starting.
     assert CaptureSettings(forward_outsim="not a port").forwards() == ([], [])
 
 
-def test_crew_chief_listens_on_the_usual_port_of_the_capture(dialog_for):
-    """Both cannot have port 30000: the capture moves and says what to do next."""
+@pytest.mark.parametrize("installed", [False, True])
+def test_one_box_is_all_crew_chief_needs_on_the_pc_of_lfs(
+    dialog_for, monkeypatch, tmp_path, installed
+):
+    monkeypatch.setattr(module.crew_chief, "find", lambda: tmp_path if installed else None)
     dialog = dialog_for(CaptureSettings())
+    dialog._share_crew_chief.setChecked(True)
+
+    # No port moves, so LFS keeps the cfg.txt it has.
+    assert dialog.values().ports() == CaptureSettings().ports()
+    assert dialog.values().port_clash() == ""
+    notice = dialog._share_notice.text()
+    assert ("Run immediately" in notice) == installed
+    assert ("thecrewchief.org" in notice) != installed
+    dialog.accept()
+    assert dialog.result() == QDialog.DialogCode.Accepted
+
+    dialog._share_crew_chief.setChecked(False)
+    assert dialog._share_notice.text() == ""
+
+
+def test_with_lfs_on_another_pc_the_capture_leaves_crew_chief_its_port(dialog_for):
+    """Both cannot have port 30000 then: the capture moves and says what to do next."""
+    dialog = dialog_for(CaptureSettings(insim_host="192.168.1.20"))
     assert dialog._outsim_port.value() == 30000 and dialog._share_notice.text() == ""
 
     dialog._share_crew_chief.setChecked(True)
@@ -260,10 +296,10 @@ def test_crew_chief_listens_on_the_usual_port_of_the_capture(dialog_for):
 
     # A capture that already has ports of its own is left where it is.
     apart = dialog_for(CaptureSettings(outsim_port=31000, outgauge_port=31001))
-    apart._share_crew_chief.setChecked(True)
     apart._share_simhub.setChecked(True)
-    assert (apart._outsim_port.value(), apart._outgauge_port.value()) == (31000, 31001)
     assert apart._share_notice.text() == ""
+    apart._share_crew_chief.setChecked(True)
+    assert (apart._outsim_port.value(), apart._outgauge_port.value()) == (31000, 31001)
 
 
 @pytest.mark.parametrize("language", AVAILABLE_LANGS)
@@ -271,7 +307,7 @@ def test_short_dialog_keeps_the_port_change_notice_readable(
     qapp, dialog_for, monkeypatch, language
 ):
     monkeypatch.setattr(module, "tr", partial(tr, language=language))
-    dialog = dialog_for(CaptureSettings())
+    dialog = dialog_for(CaptureSettings(insim_host="192.168.1.20"))
     dialog.resize(460, 420)
     dialog.show()
     qapp.processEvents()

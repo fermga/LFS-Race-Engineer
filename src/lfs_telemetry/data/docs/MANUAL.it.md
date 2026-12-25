@@ -861,15 +861,23 @@ alle altre applicazioni. L’inoltro funziona anche in modalità Solo overlay.
 
 | Campo | Funzione |
 | --- | --- |
-| **Crew Chief** | Invia una copia di OutSim alla porta 30000 su cui è in ascolto Crew Chief |
+| **Crew Chief** | apre Crew Chief con LFS selezionato all’avvio di una registrazione e gli invia una copia di OutSim |
 | **SimHub** | Invia una copia di OutSim alla porta 63393 e di OutGauge alla porta 63392 su cui è in ascolto SimHub |
 | **Invia OutSim anche a:**, **Invia OutGauge anche a:** | Una porta (`4445`) oppure un host e una porta per un altro computer (`192.168.1.20:30000`). Separa le voci con virgole |
 
-Crew Chief usa normalmente la porta predefinita di OutSim. Se attivi la
-condivisione e c’è un conflitto fra porte, Studio propone una porta libera a
-partire da 30002 per OutSim o 30003 per OutGauge. Salva le impostazioni. Con
-LFS chiuso ripeti la sezione 2.1 con i nuovi valori. Ad esempio, la nuova riga
-potrebbe essere `OutSim Port 30002`.
+Per usare Crew Chief, installalo da [thecrewchief.org](https://thecrewchief.org/), spunta la
+sua casella e avvia una registrazione. Studio lo apre con LFS selezionato. Con
+LFS su questo PC non c’è nulla da cambiare in `cfg.txt`, perché la
+registrazione e Crew Chief condividono la porta 30000. Se Crew Chief è già
+aperto, Studio lo lascia com’è. Non lo chiude mai e non cambia le sue
+impostazioni. Perché inizi a parlare da solo, attiva *Run immediately* nelle
+sue proprietà.
+
+Se un altro programma ha bisogno di una porta della registrazione, o se LFS è
+su un altro PC, Studio propone una porta libera a partire da 30002 per OutSim o
+30003 per OutGauge. Salva le impostazioni. Con LFS chiuso ripeti la sezione 2.1
+con i nuovi valori. Ad esempio, la nuova riga potrebbe essere
+`OutSim Port 30002`.
 
 Con questa configurazione lascia disattivata la configurazione automatica di LFS
 in SimHub. Controlla le destinazioni prima di partire. Il flusso inoltrato

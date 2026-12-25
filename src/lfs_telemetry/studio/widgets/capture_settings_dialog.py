@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ...app import crew_chief
 from ...lfs_paths import settings as app_settings
 from ...lfs_paths import settings_bool, settings_int
 from ...telemetry.constants import (
@@ -38,6 +39,7 @@ from ...telemetry.constants import (
 )
 from .. import theme
 from ..i18n import tr
+from ..lfs_link import is_local_host
 
 KEY_STEM = "capture/stem"
 KEY_INSIM_HOST = "capture/insim_host"
@@ -50,10 +52,8 @@ KEY_SHARE_SIMHUB = "capture/share_simhub"
 KEY_FORWARD_OUTSIM = "capture/forward_outsim"
 KEY_FORWARD_OUTGAUGE = "capture/forward_outgauge"
 
-#: Where the programs the dialog knows listen for LFS. Crew Chief: its guide
-#: for Live for Speed ("OutSim Port 30000"). SimHub: its LFS reader (seen
-#: listening on both with SimHub 9 and LFS 0.8D).
-CREW_CHIEF_OUTSIM_PORT = 30000
+#: Where SimHub listens for LFS: its LFS reader (seen listening on both with
+#: SimHub 9 and LFS 0.8D). Crew Chief's port is in :mod:`.app.crew_chief`.
 SIMHUB_OUTSIM_PORT = 63393
 SIMHUB_OUTGAUGE_PORT = 63392
 #: The port offered to the capture when the one it has is the one of a
@@ -108,7 +108,7 @@ class CaptureSettings:
     overlay_only: bool = False
     #: Pass the telemetry on to Crew Chief and to SimHub, on the ports they
     #: listen on, and to the other addresses written out (``[HOST:]PORT``,
-    #: separated by commas).
+    #: separated by commas). Crew Chief is also opened with the capture.
     share_crew_chief: bool = False
     share_simhub: bool = False
     forward_outsim: str = ""
@@ -123,8 +123,15 @@ class CaptureSettings:
         """
         outsim: list[str] = []
         outgauge: list[str] = []
+        served: set[tuple[bool, int]] = set()
         if self.share_crew_chief:
-            outsim.append(str(CREW_CHIEF_OUTSIM_PORT))
+            if is_local_host(self.insim_host):
+                # Next to the capture, on the same port: see the module.
+                outsim.append(f"{crew_chief.LOOPBACK}:{crew_chief.OUTSIM_PORT}")
+            else:
+                # The capture then listens on every address, as Crew Chief does.
+                outsim.append(str(crew_chief.OUTSIM_PORT))
+            served.add((True, crew_chief.OUTSIM_PORT))
         if self.share_simhub:
             outsim.append(str(SIMHUB_OUTSIM_PORT))
             outgauge.append(str(SIMHUB_OUTGAUGE_PORT))
@@ -133,7 +140,13 @@ class CaptureSettings:
                 extra = forward_targets(text)
             except ValueError:
                 extra = []
-            targets.extend(target for target in extra if target not in targets)
+            targets.extend(
+                target
+                for target in extra
+                # Crew Chief written out as well: one copy is enough.
+                if target not in targets
+                and not (targets is outsim and _target_port(target) in served)
+            )
         return outsim, outgauge
 
     def port_clash(self) -> str:
@@ -280,8 +293,10 @@ class CaptureSettingsDialog(QDialog):
         self._share_crew_chief = QCheckBox(tr("Crew Chief"), self)
         self._share_crew_chief.setChecked(settings.share_crew_chief)
         self._share_crew_chief.setToolTip(
-            tr("Send a copy of OutSim to port {port}, where Crew Chief listens.").format(
-                port=CREW_CHIEF_OUTSIM_PORT
+            tr(
+                "When a capture starts, open Crew Chief with LFS chosen and send it a copy "
+                "of OutSim. If it is already open, it is left alone. While LFS runs on this "
+                "PC, no port or cfg.txt change is needed."
             )
         )
         self._share_simhub = QCheckBox(tr("SimHub"), self)
@@ -308,6 +323,7 @@ class CaptureSettingsDialog(QDialog):
         share_form.addRow("", self._share_simhub)
         share_form.addRow(tr("Also send OutSim to:"), self._forward_outsim)
         share_form.addRow(tr("Also send OutGauge to:"), self._forward_outgauge)
+        self._share_crew_chief.toggled.connect(self._explain_crew_chief)
         self._share_crew_chief.toggled.connect(self._make_room)
         self._share_simhub.toggled.connect(self._make_room)
 
@@ -338,12 +354,29 @@ class CaptureSettingsDialog(QDialog):
         layout.addWidget(buttons)
         self.resize(640, min(580, self.screen().availableGeometry().height() - 80))
 
+    def _explain_crew_chief(self, on: bool) -> None:
+        """Say what will happen, or that there is no Crew Chief to open."""
+        if not on:
+            text = ""
+        elif crew_chief.find() is None:
+            text = tr(
+                "Crew Chief is not installed on this PC. Install it from thecrewchief.org and "
+                "Studio will open it when you start a capture."
+            )
+        else:
+            text = tr(
+                "Studio will open Crew Chief with LFS chosen when you start a capture. For it "
+                "to start talking by itself, turn on “Run immediately” in the properties of "
+                "Crew Chief."
+            )
+        self._share_notice.setText(text)
+
     def _make_room(self) -> None:
         """Move the capture off a port of a program it is to share with.
 
-        Crew Chief listens on 30000, the capture's usual OutSim port: both
-        cannot have it. If the capture changes ports, show where to find
-        the new settings to copy into cfg.txt.
+        With LFS on another PC the capture listens on every address, and
+        cannot do so on port 30000 next to Crew Chief. If the capture changes
+        ports, show where to find the new settings to copy into cfg.txt.
         """
         moved = False
         while self.values().port_clash():

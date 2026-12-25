@@ -881,15 +881,22 @@ también funciona en el modo de solo overlay.
 
 | Campo | Qué hace |
 | --- | --- |
-| **Crew Chief** | envía una copia de OutSim al puerto 30000, donde escucha Crew Chief |
+| **Crew Chief** | abre Crew Chief con LFS elegido al empezar una captura y le envía una copia de OutSim |
 | **SimHub** | envía una copia de OutSim al puerto 63393 y de OutGauge al puerto 63392, donde escucha SimHub |
 | **Enviar OutSim también a:**, **Enviar OutGauge también a:** | Un puerto (`4445`), o un host y un puerto para otro equipo (`192.168.1.20:30000`), separados por comas |
 
-Crew Chief suele utilizar el puerto predeterminado de OutSim. Si activas el
-reenvío y hay un conflicto, Studio propone un puerto libre a partir de 30002
-para OutSim o de 30003 para OutGauge. Guarda los ajustes. Con LFS cerrado,
-repite el paso 2.1 con los valores nuevos. Por ejemplo, la línea de OutSim
-puede quedar como `OutSim Port 30002`.
+Para usar Crew Chief, instálalo desde [thecrewchief.org](https://thecrewchief.org/), marca
+su casilla y empieza una captura. Studio lo abre con LFS elegido. Con LFS en
+este PC no hay que cambiar nada en `cfg.txt`: la captura y Crew Chief comparten
+el puerto 30000. Si Crew Chief ya está abierto, Studio no lo toca, y nunca lo
+cierra ni cambia sus ajustes. Para que empiece a hablar solo, activa
+*Run immediately* en sus propiedades.
+
+Si otro programa necesita un puerto de la captura, o LFS está en otro PC,
+Studio propone un puerto libre a partir de 30002 para OutSim o de 30003 para
+OutGauge. Guarda los ajustes. Con LFS cerrado, repite el paso 2.1 con los
+valores nuevos. Por ejemplo, la línea de OutSim puede quedar como
+`OutSim Port 30002`.
 
 Mantén desactivada la configuración automática de LFS en SimHub cuando
 uses este método. Comprueba los destinos antes de conducir. El reenvío

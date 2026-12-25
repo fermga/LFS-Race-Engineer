@@ -860,15 +860,23 @@ funciona no modo só de overlay.
 
 | Campo | Função |
 | --- | --- |
-| **Crew Chief** | Envia uma cópia do OutSim para a porta 30000, usada pelo Crew Chief. |
+| **Crew Chief** | Abre o Crew Chief com o LFS selecionado ao iniciar uma captura e envia-lhe uma cópia do OutSim. |
 | **SimHub** | Envia uma cópia do OutSim para a porta 63393 e do OutGauge para a porta 63392, usadas pelo SimHub. |
 | **Enviar também o OutSim para**, **Enviar também o OutGauge para** | Indique uma porta (`4445`) ou o endereço e a porta de outro computador (`192.168.1.20:30000`). Separe vários destinos por vírgulas. |
 
-O Crew Chief costuma usar a porta predefinida do OutSim. Se ativar o
-reencaminhamento e houver um conflito, o Studio propõe uma porta livre a
-partir de 30002 para o OutSim ou de 30003 para o OutGauge. Guarde as
-definições. Com o LFS fechado, repita os passos da secção 2.1 com os novos
-valores. Por exemplo, a linha do OutSim pode passar a `OutSim Port 30002`.
+Para usar o Crew Chief, instale-o a partir de
+[thecrewchief.org](https://thecrewchief.org/), assinale a respetiva caixa e inicie
+uma captura. O Studio abre-o com o LFS selecionado. Com o LFS neste PC, não há
+nada a alterar no `cfg.txt`, porque a captura e o Crew Chief partilham a
+porta 30000. Se o Crew Chief já estiver aberto, o Studio não lhe mexe. Nunca o
+fecha nem altera as suas definições. Para que comece a falar sozinho, ative
+*Run immediately* nas propriedades dele.
+
+Se outro programa precisar de uma porta da captura, ou se o LFS estiver noutro
+PC, o Studio propõe uma porta livre a partir de 30002 para o OutSim ou de 30003
+para o OutGauge. Guarde as definições. Com o LFS fechado, repita os passos da
+secção 2.1 com os novos valores. Por exemplo, a linha do OutSim pode passar a
+`OutSim Port 30002`.
 
 Ao usar este método, mantenha desativada a configuração automática do LFS no
 SimHub. Confirme os destinos antes de conduzir. O reencaminhamento partilha a
