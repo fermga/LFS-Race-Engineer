@@ -906,6 +906,7 @@ RU: dict[str, str] = {
     "One device paired. To switch devices, stop video and share again.": (
         "Подключено одно устройство. Чтобы сменить его, остановите видео и включите передачу снова."
     ),
+    "If switching windows silences the game, enable “Sound when window is inactive” in the LFS sound options.": "Если игра замолкает при переключении окон, включите «Sound when window is inactive» в настройках звука LFS.",
     (
         "Choose whether to include audio, then share LFS video to get a one-use code. "
         "Timing works without a code."

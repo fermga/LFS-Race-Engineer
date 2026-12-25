@@ -586,6 +586,7 @@ PT: dict[str, str] = {
     "Video code  {code}": "Código de vídeo  {code}",
     "Open the address above on one device. In the {view} panel on Overview, enter the code and press Connect within five minutes.": "Abra o endereço acima num dispositivo. No painel {view} do separador Geral, introduza o código e prima Ligar no prazo de cinco minutos.",
     "One device paired. To switch devices, stop video and share again.": "Um dispositivo associado. Para mudar de dispositivo, pare o vídeo e volte a partilhar.",
+    "If switching windows silences the game, enable “Sound when window is inactive” in the LFS sound options.": "Se o jogo ficar sem som ao mudar de janela, ative o som em segundo plano nas opções de som do LFS («Sound when window is inactive»).",
     "Choose whether to include audio, then share LFS video to get a one-use code. Timing works without a code.": "Escolha se pretende incluir som e partilhe o vídeo do LFS para obter um código de utilização única. Os tempos funcionam sem código.",
     "Back 10 seconds": "Recuar 10 segundos",
     "Forward 10 seconds": "Avançar 10 segundos",

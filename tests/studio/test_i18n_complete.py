@@ -52,6 +52,7 @@ _MARKING = {"tr_noop"}
 
 #: ``tr(variable)`` calls: where each one's texts are marked.
 _DYNAMIC_TR = {
+    ("widgets/observer_tab.py", "tr(BACKGROUND_SOUND)"): "BACKGROUND_SOUND, tr_noop",
     ("widgets/live_tab.py", "tr(labels[mid])"): "_MODULES, tr_noop",
     ("widgets/live_tab.py", "tr(label)"): "VR placement uses the same _MODULES, tr_noop",
     ("widgets/live_tab.py", "tr(title)"): "_GROUPS, tr_noop",

@@ -5,6 +5,9 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+- Ticking **LFS audio** in Studio or in the Observer player now says how to keep
+  the game audible while another window is in front: enable *Sound when window
+  is inactive* in the LFS sound options.
 - Spectator Auto stays on when the driver on camera goes to the garage or
   leaves the race, and when another driver joins or returns to the track.
   It moves to another car by itself. Manual changes and pausing still stop it.

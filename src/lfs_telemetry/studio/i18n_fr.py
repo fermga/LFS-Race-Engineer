@@ -1100,6 +1100,7 @@ FR: dict[str, str] = {
     "One device paired. To switch devices, stop video and share again.": (
         "Un appareil associé. Pour changer d’appareil, arrêtez la vidéo et relancez le partage."
     ),
+    "If switching windows silences the game, enable “Sound when window is inactive” in the LFS sound options.": "Si le jeu devient silencieux quand vous changez de fenêtre, activez « Sound when window is inactive » dans les options audio de LFS.",
     (
         "Choose whether to include audio, then share LFS video to get a one-use code. Timing "
         "works without a code."

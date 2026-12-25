@@ -176,7 +176,7 @@ BROADCAST_STYLE = r"""
   #bc-code-help { color:var(--dim); font-size:12px; }
   #bc-intro label { display:flex; gap:7px; align-items:center; min-height:var(--bc-size);
     font:600 13px var(--font); color:var(--text); cursor:pointer; }
-  #bc-audio-hint { max-width:52ch; font-size:13px; color:var(--warn); }
+  #bc-audio-hint { max-width:52ch; font-size:13px; color:var(--warn); white-space:pre-line; }
   #bc-intro:not(:has(#bc-audio:checked)) #bc-audio-hint { display:none; }
   #bc-stage:has(#bc-intro:not([hidden])) { min-height:235px; }
   #bc-intro:has(#bc-audio:checked, #bc-join:not([hidden])) > svg { display:none; }
@@ -871,7 +871,7 @@ function setupBroadcast() {
   mini.onchange = refresh;
   applyStyle();
   $("bc-audio-label").textContent = say("bc_audio");
-  $("bc-audio-hint").textContent = say("bc_audio_hint");
+  $("bc-audio-hint").textContent = say("bc_audio_hint") + "\n" + say("bc_audio_background");
   $("bc-connect").textContent = say("bc_connect");
   $("bc-code-help").textContent = say("bc_code_help");
   $("bc-stop-label").textContent = say("bc_stop");

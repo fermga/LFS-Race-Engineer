@@ -745,6 +745,7 @@ ZH: dict[str, str] = {
         "code and press Connect within five minutes."
     ): "在一台设备上打开上方地址，在“概览”的“{view}”面板中输入验证码，并在五分钟内点击“连接”。",
     "One device paired. To switch devices, stop video and share again.": "已有一台设备配对。要更换设备，请停止视频后重新共享。",
+    "If switching windows silences the game, enable “Sound when window is inactive” in the LFS sound options.": "如果切换窗口时游戏静音，请在 LFS 声音选项中启用“Sound when window is inactive”。",
     (
         "Choose whether to include audio, then share LFS video to get a one-use code. "
         "Timing works without a code."
