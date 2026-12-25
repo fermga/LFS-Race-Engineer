@@ -1014,8 +1014,8 @@ puede quedar solo la distancia.
 | Capa | Lectura |
 | --- | --- |
 | **Marcha** | Marchas hacia delante en blanco, punto muerto (`N`) en celeste y marcha atrás (`R`) en amarillo. |
-| **Barra de RPM** | Cifra y barra con marcas cada 1000 rpm. Una flecha sobre fondo amarillo aparece al alcanzar el 84 % de la línea roja configurada. Desde el 95 % verás dos flechas sobre fondo rojo. |
-| **Cuentarrevoluciones** | Esfera con aguja, numerada en miles de rpm, y debajo la cifra exacta. El amarillo y el rojo empiezan en el 84 % y el 95 % de la línea roja configurada, como en **Barra de RPM**. |
+| **Luces de cambio** | Quince luces en fila, como las del volante de un monoplaza, y debajo la cifra. Se encienden una a una desde el 60 % de la línea roja configurada: cinco verdes, cinco rojas y cinco azules, estas desde el 84 %. Al 95 % empiezan a parpadear otras dos, naranjas, al final de la fila: es el momento de subir de marcha. Al llegar a la línea roja, las quince se ponen azules. |
+| **Cuentarrevoluciones** | Esfera con aguja, numerada en miles de rpm, y debajo la cifra exacta. El amarillo y el rojo empiezan en el 84 % y el 95 % de la línea roja configurada, donde se encienden las azules y las naranjas de **Luces de cambio**. |
 | **Velocidad** | Velocidad en km/h. Un `0` con el coche detenido es una lectura válida. |
 | **Velocímetro** | Esfera con aguja, en km/h, y debajo la cifra exacta. Si pasas del final de la escala, la aguja espera ahí y la cifra sigue subiendo. |
 | **Combustible %** | Nivel junto a un surtidor, sobre una tira con marcas cada cuarto de depósito. Amarillo por debajo del 15 % y rojo por debajo del 5 %. |
@@ -1028,15 +1028,15 @@ puede quedar solo la distancia.
 | Capa | Lectura |
 | --- | --- |
 | **Banderas** | Dos luces piloto que siguen en su sitio mientras esté marcada la casilla. La azul, a la izquierda, se enciende con la bandera azul del piloto observado. La amarilla, a la derecha, cuando LFS señala un coche lento o detenido. Pueden encenderse las dos a la vez. |
-| **Limitador de boxes** | Se mantiene visible mientras esté marcada la casilla. En pista, con el limitador apagado, solo muestra **LIMITADOR APAGADO** y el límite de velocidad de boxes configurado. En la calle de boxes o con el limitador activo también muestra tu velocidad, la diferencia respecto al límite y un aviso si vas demasiado rápido. Los pilotos laterales parpadean con el limitador activo. |
+| **Limitador de boxes** | Se mantiene visible mientras esté marcada la casilla. Un piloto naranja se enciende con el limitador activo y parpadea hasta que bajas al límite. En pista, con el limitador apagado, solo muestra **LIMITADOR APAGADO** y el límite de velocidad de boxes configurado. En la calle de boxes o con el limitador activo también muestra tu velocidad, la diferencia respecto al límite y un aviso si vas demasiado rápido. |
 | **Radar** | Vista de 360° de los coches cercanos. Tu coche celeste apunta hacia arriba. El morro y las lunas indican hacia dónde apunta cada rival. |
 | **Tráfico en pista** | Tu fila celeste queda en el centro. Arriba aparecen hasta tres coches por delante y abajo hasta tres por detrás. Los más cercanos quedan junto a ti. A la izquierda ves los metros siguiendo la pista y, en carrera, a la derecha el puesto. |
 | **Mapa del circuito** | Sitúa los coches en un trazado reconocido con los datos de posición de InSim. Cada flecha apunta hacia el morro del coche. Si falta la orientación, el marcador no indica dirección. |
 
-Cuando se muestra la diferencia, el indicador es verde si vas al menos
-1 km/h por debajo del límite, rojo si lo superas en más de 1 km/h y
-amarillo en el intervalo restante. Respeta el límite real aunque el
-indicador siga amarillo. Si se pierde la señal, las luces de **Banderas**
+Cuando se muestra la diferencia, la cifra es verde si vas al menos
+1 km/h por debajo del límite, roja si lo superas en más de 1 km/h y
+amarilla en el intervalo restante. Respeta el límite real aunque la
+cifra siga amarilla. Si se pierde la señal, las luces de **Banderas**
 se apagan y todos los paneles se atenúan, también en RV.
 
 ### 10.2. Colocar las ventanas
@@ -1076,7 +1076,7 @@ opacas y llevan un contorno oscuro cuando el fondo es tenue.
 | Capa | Ajuste | Valor inicial y margen de ajuste |
 | --- | --- | --- |
 | **Barra de delta** | **Fondo de escala (±)** | 2000 ms a cada lado. Admite de 200 a 10 000 ms. |
-| **Barra de RPM**, **Cuentarrevoluciones** | **Línea roja** | 8000 rpm. Admite de 2000 a 20 000 rpm. Es la misma para las dos capas. Determina dónde acaban sus escalas y dónde empiezan el amarillo y el rojo. |
+| **Luces de cambio**, **Cuentarrevoluciones** | **Línea roja** | 8000 rpm. Admite de 2000 a 20 000 rpm. Es la misma para las dos capas. Determina dónde se encienden y parpadean las luces, dónde acaba la escala de la esfera y dónde empiezan su amarillo y su rojo. |
 | **Velocímetro** | **Fondo de escala** | 300 km/h. Admite de 100 a 500 km/h. Es el último valor de la esfera. |
 | **Medidor de g** | **Fondo de escala** | 2 g en el borde. Admite de 0,5 a 4 g. |
 | **Limitador de boxes** | **Límite de velocidad** | 80 km/h. Admite de 20 a 200 km/h. Ajusta el valor al límite de la sesión. Este control solo cambia la indicación. |

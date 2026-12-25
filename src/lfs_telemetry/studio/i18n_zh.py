@@ -1709,7 +1709,7 @@ ZH: dict[str, str] = {
     "Partial data": "部分数据",
     "No other cars on track": "赛道上没有其他车辆",
     "Speed delta": "速度差",
-    "RPM bar": "转速条",
+    "Shift lights": "换挡灯",
     "Rev counter": "转速表",
     "Speedometer": "车速表",
     "Fuel %": "油量 %",
@@ -1722,8 +1722,8 @@ ZH: dict[str, str] = {
     "Seconds and metres to the car ahead of you in the standings": "与排名前一位车手的时间差和距离（秒、米）",
     "Seconds and metres to the car behind you in the standings": "与排名后一位车手的时间差和距离（秒、米）",
     "The gear, as one big digit": "以大号数字显示挡位",
-    "Engine speed and shift warnings relative to your redline": "发动机转速及相对红线转速的换挡提醒",
-    "Engine speed on a round dial with a needle, as in the car, and as a figure. Yellow and red start where they do on the RPM bar.": "用带指针的圆形表盘显示发动机转速，如同车内仪表，并附数字。黄色和红色的起点与转速条相同。",
+    "Lamps light up one by one as the revs rise, as on the wheel of a single-seater. The two orange ones at the end flash close to your redline: time to change up.": "随着转速升高，指示灯逐个点亮，如同单座赛车的方向盘。末端两个橙灯在接近红线转速时闪烁，提示升挡。",
+    "Engine speed on a round dial with a needle, as in the car, and as a figure. Red starts where the orange shift lights begin to flash.": "用带指针的圆形表盘显示发动机转速，如同车内仪表，并附数字。红色的起点就是橙色换挡灯开始闪烁的位置。",
     "Speed in km/h": "车速，单位为 km/h",
     "Speed in km/h on a round dial with a needle, as in the car, and as a figure": "用带指针的圆形表盘显示车速（km/h），如同车内仪表，并附数字",
     "Fuel left in the tank": "油箱中的剩余燃油",
@@ -1731,10 +1731,7 @@ ZH: dict[str, str] = {
     "Each tyre empties as it loses grip. It lights up with a sign when it locks, spins or slides.": "每条轮胎随抓地力下降而变空；抱死、空转或侧滑时会亮起并显示相应图标。",
     "Braking, acceleration and cornering, as a dot on a dial": "用表盘上的圆点表示制动、加速和转弯",
     "Two lamps, blue on the left and yellow on the right. Each one lights up while its flag is out.": "两个指示灯，左侧为蓝色，右侧为黄色。对应旗号有效期间保持点亮。",
-    (
-        "Always shows the pit speed limit. In the pit lane or with the limiter on, "
-        "it also shows your speed and the difference."
-    ): "始终显示维修区限速。在维修区通道内或开启限速器时，还会显示当前车速和速度差。",
+    "An orange lamp is lit while the limiter is on, and flashes while you are too fast. The pit speed limit is always shown. In the pit lane or with the limiter on, so are your speed and the difference.": "限速器开启时橙灯点亮，车速过快时闪烁。始终显示维修区限速。在维修区通道内或开启限速器时，还会显示当前车速和速度差。",
     (
         "360° view. A split yellow light means a car is close. A solid red bar means it "
         "is alongside."

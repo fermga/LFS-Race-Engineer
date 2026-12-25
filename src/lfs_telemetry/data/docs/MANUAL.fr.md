@@ -1019,8 +1019,8 @@ s’afficher.
 | Calque | Lecture |
 | --- | --- |
 | **Rapport** | Rapports de marche avant en blanc, point mort (`N`) en bleu clair et marche arrière (`R`) en jaune. |
-| **Barre de régime** | Valeur et barre graduée tous les 1 000 tr/min. À 84 % du régime de zone rouge configuré, un chevron apparaît sur fond jaune. À partir de 95 %, deux chevrons apparaissent sur fond rouge. |
-| **Compte-tours** | Cadran à aiguille chiffré en milliers de tr/min, avec la valeur exacte en dessous. Le jaune et le rouge commencent à 84 % et 95 % du régime de zone rouge configuré, comme sur la **Barre de régime**. |
+| **Voyants de régime** | Quinze voyants en ligne, comme sur le volant d’une monoplace, et la valeur en dessous. Ils s’allument un par un à partir de 60 % du régime de zone rouge configuré : cinq verts, cinq rouges et cinq bleus, ces derniers à partir de 84 %. À 95 %, deux voyants orange se mettent à clignoter au bout de la ligne : c’est le moment de monter un rapport. À la zone rouge, les quinze passent au bleu. |
+| **Compte-tours** | Cadran à aiguille chiffré en milliers de tr/min, avec la valeur exacte en dessous. Le jaune et le rouge commencent à 84 % et 95 % du régime de zone rouge configuré, là où s’allument les bleus et les orange du calque **Voyants de régime**. |
 | **Vitesse** | Vitesse en km/h. Une voiture à l’arrêt peut donner une mesure valide de `0`. |
 | **Compteur de vitesse** | Cadran à aiguille en km/h, avec la valeur exacte en dessous. Au-delà de la fin de l’échelle, l’aiguille y reste et la valeur continue d’augmenter. |
 | **Carburant %** | Niveau de carburant à côté d’une pompe, au-dessus d’une bande graduée par quart de réservoir. Jaune sous 15 % et rouge sous 5 %. |
@@ -1033,14 +1033,14 @@ s’afficher.
 | Calque | Lecture |
 | --- | --- |
 | **Drapeaux** | Deux voyants qui restent en place tant que la case est cochée. Le bleu, à gauche, s’allume avec le drapeau bleu du pilote observé. Le jaune, à droite, s’allume quand LFS signale une voiture lente ou arrêtée. Les deux peuvent être allumés ensemble. |
-| **Limiteur de stands** | Reste visible tant que la case est cochée. En piste, limiteur désactivé, le panneau affiche uniquement **LIMITEUR INACTIF** et la limite de vitesse réglée pour les stands. Dans la voie des stands ou si le limiteur est activé, il indique aussi votre vitesse, l’écart par rapport à la limite et signale les excès de vitesse. Les voyants latéraux clignotent quand le limiteur est actif. |
+| **Limiteur de stands** | Reste visible tant que la case est cochée. Un voyant orange s’allume quand le limiteur est actif et clignote jusqu’à ce que vous soyez redescendu à la limite. En piste, limiteur désactivé, le panneau affiche uniquement **LIMITEUR INACTIF** et la limite de vitesse réglée pour les stands. Dans la voie des stands ou si le limiteur est activé, il indique aussi votre vitesse, l’écart par rapport à la limite et signale les excès de vitesse. |
 | **Radar** | Vue à 360° des voitures proches. Votre voiture bleu clair pointe vers le haut. L’avant et les vitres indiquent l’orientation de chaque rival. |
 | **Trafic en piste** | Votre ligne bleu clair reste au milieu. Jusqu’à trois voitures devant vous apparaissent au-dessus et trois derrière vous en dessous. Les plus proches sont à côté de vous. La colonne de gauche indique la distance en mètres le long du circuit. En course, celle de droite indique la position. |
 | **Carte du circuit** | Suivez tout le peloton sur un circuit reconnu grâce aux positions InSim. Chaque flèche indique l’orientation de la voiture. Un repère sans direction signifie que le cap manque. |
 
-Quand l’écart est affiché, l’indicateur est vert si vous êtes au moins
+Quand l’écart est affiché, le chiffre est vert si vous êtes au moins
 1 km/h sous la limite, rouge si vous la dépassez de plus de 1 km/h et
-jaune entre les deux. Respectez la limite réelle même si l’indicateur
+jaune entre les deux. Respectez la limite réelle même si le chiffre
 reste jaune. En cas de perte du signal, les voyants **Drapeaux**
 s’éteignent et tous les panneaux s’estompent, y compris en VR.
 
@@ -1082,7 +1082,7 @@ initiale même si le calque est masqué.
 | Calque | Réglage | Valeur par défaut et plage de réglage |
 | --- | --- | --- |
 | **Barre de delta** | **Pleine échelle (±)** | 2 000 ms de chaque côté. De 200 à 10 000 ms. |
-| **Barre de régime**, **Compte-tours** | **Zone rouge** | 8 000 tr/min. De 2 000 à 20 000 tr/min. Commune aux deux calques. Fixe la fin de leurs échelles et le début du jaune et du rouge. |
+| **Voyants de régime**, **Compte-tours** | **Zone rouge** | 8 000 tr/min. De 2 000 à 20 000 tr/min. Commune aux deux calques. Fixe où les voyants s’allument et clignotent, la fin de l’échelle du cadran et le début de son jaune et de son rouge. |
 | **Compteur de vitesse** | **Pleine échelle** | 300 km/h. De 100 à 500 km/h. La dernière valeur du cadran. |
 | **Accéléromètre** | **Pleine échelle** | 2 g au bord. De 0,5 à 4 g. |
 | **Limiteur de stands** | **Limite de vitesse** | 80 km/h. De 20 à 200 km/h. Alignez-la sur la limite de la session. Ce réglage modifie uniquement l’affichage. |

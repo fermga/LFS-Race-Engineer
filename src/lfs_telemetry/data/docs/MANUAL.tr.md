@@ -1010,8 +1010,8 @@ hızlarda yalnızca mesafeyi görebilirsiniz.
 | Katman | Nasıl okunur |
 | --- | --- |
 | **Vites** | İleri vitesler beyaz, boş vites (`N`) açık mavi ve geri vites (`R`) sarı renkte gösterilir. |
-| **Devir çubuğu** | Sayı ve 1000 rpm aralıklarla işaretlenmiş çubuk. Ayarlanan kırmızı çizginin %84’ünde sarı arka plan üzerinde bir ok işareti belirir. %95 ve üzerinde kırmızı arka plan üzerinde iki ok işareti belirir. |
-| **Devir saati** | Bin rpm cinsinden numaralandırılmış, ibreli yuvarlak kadran ve altında tam değer. Sarı ve kırmızı, **Devir çubuğu** katmanındaki gibi ayarlanan kırmızı çizginin %84’ünde ve %95’inde başlar. |
+| **Vites ışıkları** | Tek koltuklu yarış araçlarının direksiyonundaki gibi yan yana on beş ışık ve altında sayı. Ayarlanan kırmızı çizginin %60’ından itibaren birer birer yanarlar: beş yeşil, beş kırmızı ve %84’ten itibaren beş mavi. %95’te sıranın sonundaki iki turuncu ışık yanıp sönmeye başlar: vites büyütme zamanı. Kırmızı çizgide on beş ışığın tümü maviye döner. |
+| **Devir saati** | Bin rpm cinsinden numaralandırılmış, ibreli yuvarlak kadran ve altında tam değer. Sarı ve kırmızı, ayarlanan kırmızı çizginin %84’ünde ve %95’inde, **Vites ışıkları** katmanındaki mavi ve turuncu ışıkların yandığı yerde başlar. |
 | **Hız** | Hız, km/h cinsinden. Duran bir araç geçerli bir `0` okuması verebilir. |
 | **Hız göstergesi** | km/h cinsinden, ibreli yuvarlak kadran ve altında tam değer. Ölçeğin sonu aşılırsa ibre orada kalır, sayı artmaya devam eder. |
 | **Yakıt %** | Pompa simgesinin yanında yakıt seviyesi, altında çeyrek depo işaretli bir şerit. %15’in altında sarı, %5’in altında kırmızıdır. |
@@ -1024,14 +1024,14 @@ hızlarda yalnızca mesafeyi görebilirsiniz.
 | Katman | Nasıl okunur |
 | --- | --- |
 | **Bayraklar** | Kutu işaretli olduğu sürece yerinde kalan iki ikaz lambası. Soldaki mavi lamba, gözlemlenen pilota mavi bayrak gösterildiğinde yanar. Sağdaki sarı lamba, LFS yavaş veya duran bir araç için uyarı verdiğinde yanar. İkisi birlikte yanabilir. |
-| **Pit hız sınırlayıcı** | Kutusu işaretli olduğu sürece görünür kalır. Pistte, sınırlayıcı kapalıyken yalnızca **SINIRLAYICI KAPALI** yazısını ve ayarlanan pit hız sınırını gösterir. Pit yolunda veya sınırlayıcı açıkken hızınızı, sınırla aradaki farkı ve fazla hızlıysanız bir uyarıyı da gösterir. Sınırlayıcı açıkken yan ışıklar yanıp söner. |
+| **Pit hız sınırlayıcı** | Kutusu işaretli olduğu sürece görünür kalır. Turuncu ikaz lambası sınırlayıcı açıkken yanar ve hızınız sınıra inene kadar yanıp söner. Pistte, sınırlayıcı kapalıyken yalnızca **SINIRLAYICI KAPALI** yazısını ve ayarlanan pit hız sınırını gösterir. Pit yolunda veya sınırlayıcı açıkken hızınızı, sınırla aradaki farkı ve fazla hızlıysanız bir uyarıyı da gösterir. |
 | **Radar** | Yakındaki araçların 360° görünümü. Açık mavi aracınız yukarı bakar. Burun ve camlar her rakibin hangi yöne baktığını gösterir. |
 | **Pist trafiği** | Açık mavi satırınız ortada kalır. Öndeki en fazla üç araç üstünüzde, arkadaki en fazla üç araç altınızda görünür. En yakın olanlar hemen yanınızda yer alır. Sol sütun pist boyunca mesafeyi metre olarak gösterir. Yarışta sağ sütun sırayı gösterir. |
 | **Pist haritası** | Tanınan bir pistte InSim konumlarını kullanarak tüm araçları takip edin. Her ok, aracın baktığı yönü gösterir. Yönü olmayan bir işaret, yön bilgisinin eksik olduğu anlamına gelir. |
 
 Fark gösterildiğinde; hızınız sınırın en az 1 km/h altındaysa yeşil,
 sınırın 1 km/h üstünü aşıyorsa kırmızı, ikisinin arasındaysa sarı renktedir.
-Gösterge hâlâ sarı olsa bile gerçek sınıra uyun. Sinyal kesildiğinde
+Rakam hâlâ sarı olsa bile gerçek sınıra uyun. Sinyal kesildiğinde
 **Bayraklar** lambaları söner ve VR dahil tüm paneller soluklaşır.
 
 ### 10.2. Pencereleri yerleştirme
@@ -1072,7 +1072,7 @@ katman gizliyken bile başlangıçtaki boyutu geri yükler.
 | Katman | Ayar | Varsayılan değer ve ayar aralığı |
 | --- | --- | --- |
 | **Delta çubuğu** | **Tam ölçek (±)** | Her iki yanda 2000 ms. 200 ile 10 000 ms arasında ayarlanabilir. |
-| **Devir çubuğu**, **Devir saati** | **Kırmızı çizgi** | 8000 rpm. 2000 ile 20 000 rpm arasında ayarlanabilir. İki katman için ortaktır. Ölçeklerinin nerede bittiğini ve sarı ile kırmızının nerede başladığını belirler. |
+| **Vites ışıkları**, **Devir saati** | **Kırmızı çizgi** | 8000 rpm. 2000 ile 20 000 rpm arasında ayarlanabilir. İki katman için ortaktır. Işıkların nerede yanacağını ve yanıp sönmeye başlayacağını, kadran ölçeğinin nerede biteceğini ve sarı ile kırmızının nerede başlayacağını belirler. |
 | **Hız göstergesi** | **Tam ölçek** | 300 km/h. 100 ile 500 km/h arasında ayarlanabilir. Kadrandaki son değerdir. |
 | **G ölçer** | **Tam ölçek** | Kenarda 2 g. 0,5 ile 4 g arasında ayarlanabilir. |
 | **Pit hız sınırlayıcı** | **Hız sınırı** | 80 km/h. 20 ile 200 km/h arasında ayarlanabilir. Seansın hız sınırıyla eşleştirin. Bu ayar yalnızca göstergeyi değiştirir. |

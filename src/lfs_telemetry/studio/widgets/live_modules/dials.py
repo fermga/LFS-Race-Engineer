@@ -316,7 +316,7 @@ class _DialWindow(_LiveModuleWindow):
 
 
 class RpmDialWindow(_DialWindow):
-    """The rev counter. Yellow and red start where they do on the RPM bar."""
+    """The rev counter. Its red starts where the shift lights begin to flash."""
 
     MODULE_ID = "rpm_dial"
     TITLE = "LFS Live - rev counter"

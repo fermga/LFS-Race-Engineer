@@ -5,6 +5,15 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+- **RPM bar** is now **Shift lights**, a row of lamps as on the wheel of a
+  single-seater. Five green, five red and five blue ones light up one by one
+  as the revs rise. Two orange ones at the end flash from 95 % of your
+  **Redline**, where the red of **Rev counter** starts: it is time to change
+  up. At the redline the fifteen turn blue. The layer keeps the place, size and
+  redline it had.
+- **Pit limiter** has a pilot lamp like those of **Flags**, in orange, in place
+  of the coloured band. It is lit while the limiter is on and flashes until you
+  are down to the limit. The texts and figures beside it are the same.
 - **Grip** now shows the four tyres from above in place of four percentages.
   Each one empties as it loses grip, in the green, yellow, orange and red it
   had before. A tyre that locks, spins or slides lights up whole with its
@@ -15,9 +24,9 @@ versioning; dates are UTC.
   same colours.
 - Two new overlay layers show revs and speed on round dials, like the
   instruments of the cars. The needle turns clockwise and the exact figure is
-  below it. On **Rev counter**, yellow and red start where they do on the
-  **RPM bar** and both follow the same **Redline**. **Speedometer** goes up to
-  300 km/h and you can choose another **Full scale**.
+  below it. **Rev counter** follows the same **Redline** as **Shift lights**.
+  **Speedometer** goes up to 300 km/h and you can choose another
+  **Full scale**.
 - **Fuel %** and **Laps of fuel** no longer carry a caption. A fuel pump says
   what they are and, in a race, a chequered flag marks the laps of fuel left
   over at the finish.

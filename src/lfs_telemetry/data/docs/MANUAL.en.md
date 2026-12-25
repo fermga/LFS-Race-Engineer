@@ -951,8 +951,8 @@ speeds you may see just the distance.
 | Layer | Reading |
 | --- | --- |
 | **Gear** | Forward gears in white, neutral (`N`) in light blue and reverse (`R`) in yellow. |
-| **RPM bar** | Number and bar marked every 1000 rpm. At 84 % of the configured redline, one chevron appears on a yellow background. At 95 % and above, two chevrons appear on red. |
-| **Rev counter** | Round dial with a needle, numbered in thousands of rpm, and the exact figure below it. Yellow and red start at 84 % and 95 % of the configured redline, as on the **RPM bar**. |
+| **Shift lights** | Fifteen lamps in a row, as on the wheel of a single-seater, and the figure below. They light up one by one from 60 % of the configured redline: five green, five red and five blue, the blue ones from 84 %. At 95 %, two orange lamps at the end start to flash: change up. At the redline the fifteen turn blue. |
+| **Rev counter** | Round dial with a needle, numbered in thousands of rpm, and the exact figure below it. Yellow and red start at 84 % and 95 % of the configured redline, where the blue and the orange **Shift lights** come on. |
 | **Speed** | Speed in km/h. A stationary car can give a valid reading of `0`. |
 | **Speedometer** | Round dial with a needle, in km/h, and the exact figure below it. Past the end of the scale the needle waits there and the figure keeps rising. |
 | **Fuel %** | Fuel level beside a fuel pump, over a strip with quarter-tank marks. Yellow below 15 % and red below 5 %. |
@@ -965,14 +965,14 @@ speeds you may see just the distance.
 | Layer | Reading |
 | --- | --- |
 | **Flags** | Two pilot lamps that stay in place while the box is ticked. The blue one on the left lights up for the observed driver's blue flag. The yellow one on the right lights up when LFS flags a slow or stopped car. Both can be lit together. |
-| **Pit limiter** | Stays visible while its box is ticked. On track with the limiter off, it shows only **PIT LIMITER OFF** and the configured pit speed limit. In the pit lane or with the limiter on it also shows your speed, the difference from the limit and a warning if you are too fast. The side lamps flash with the limiter on. |
+| **Pit limiter** | Stays visible while its box is ticked. An orange pilot lamp is lit while the limiter is on, and flashes until you are down to the limit. On track with the limiter off, it shows only **PIT LIMITER OFF** and the configured pit speed limit. In the pit lane or with the limiter on it also shows your speed, the difference from the limit and a warning if you are too fast. |
 | **Radar** | A 360° view of nearby cars. Your light blue car points up. The nose and windows show which way each rival faces. |
 | **Track traffic** | Your light blue row stays in the middle. Up to three cars ahead appear above you and up to three behind appear below. The closest sit next to you. The left column shows metres along the track. In a race, the right column shows position. |
 | **Track map** | Follow the whole field on a recognised circuit using InSim positions. Each arrow points where the car faces. A marker without a direction means the heading is missing. |
 
 When the difference is shown, it is green at least 1 km/h below the
 limit, red more than 1 km/h above it and yellow in between. Respect
-the actual limit even if the indicator is still yellow. When the signal
+the actual limit even if the figure is still yellow. When the signal
 is lost, the **Flags** lamps go out and every panel dims, including in VR.
 
 ### 10.2. Placing the windows
@@ -1011,7 +1011,7 @@ the initial size even while the layer is hidden.
 | Layer | Setting | Default and adjustment range |
 | --- | --- | --- |
 | **Delta bar** | **Full scale (±)** | 2000 ms on each side. Adjustable from 200 to 10 000 ms. |
-| **RPM bar**, **Rev counter** | **Redline** | 8000 rpm. Adjustable from 2000 to 20 000 rpm. Shared by the two layers. Sets where their scales end and where yellow and red start. |
+| **Shift lights**, **Rev counter** | **Redline** | 8000 rpm. Adjustable from 2000 to 20 000 rpm. Shared by the two layers. Sets where the lamps come on and flash, where the scale of the dial ends and where its yellow and red start. |
 | **Speedometer** | **Full scale** | 300 km/h. Adjustable from 100 to 500 km/h. The last value on the dial. |
 | **G-meter** | **Full scale** | 2 g at the rim. Adjustable from 0.5 to 4 g. |
 | **Pit limiter** | **Speed limit** | 80 km/h. Adjustable from 20 to 200 km/h. Match it to the session limit. This setting only changes the display. |

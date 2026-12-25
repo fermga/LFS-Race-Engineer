@@ -5,7 +5,7 @@ instruments of the cars. Pinned here:
 
 * the needle turns clockwise, waits at the end of the scale and is not
   drawn without a reading (on the zero it would be one);
-* yellow and red start where they do on the RPM bar;
+* yellow and red start where the blue and the orange shift lights come on;
 * the needle glides between two readings, ten a second, and comes to rest;
 * what does not move is drawn once, and again when it has changed;
 * the fuel layers say what they are with a sign, and no words.
@@ -142,20 +142,19 @@ def test_no_reading_hides_a_number(source, make):
 
 
 @pytest.mark.parametrize("redline", [2000, 8000, 8500, 10_600, 20_000])
-def test_yellow_and_red_start_where_they_do_on_the_bar(source, make, redline):
-    dial, bar = make(RpmDialWindow), make(RpmWindow)
+def test_yellow_and_red_start_where_the_blue_and_orange_lamps_come_on(source, make, redline):
+    dial, lights = make(RpmDialWindow), make(RpmWindow)
     dial.set_rpm_redline(redline)
-    bar.set_rpm_redline(redline)
-    shades = {}
-    bar._draw_text = lambda _p, _box, _flags, text, _font, colour: shades.update({text: colour})
-    colours = (theme.OVERLAY_TEXT, theme.OVERLAY_CAUTION, theme.OVERLAY_BAD)
+    lights.set_rpm_redline(redline)
     for share, stage in ((0.5, 0), (0.839, 0), (0.841, 1), (0.949, 1), (0.951, 2), (1.1, 2)):
         source.feed(real_snapshot(view_rpm=redline * share))
-        for win in (dial, bar):
+        for win in (dial, lights):
             win.render_to_image()
-        text, _place, warning = dial._build_view()
-        assert warning == stage
-        assert shades[text] == colours[warning], "the bar writes the figure in the same colour"
+        _text, _place, warning = dial._build_view()
+        figure, lit, end = lights._build_view()
+        assert (warning, figure) == (stage, dial._build_view()[0])
+        assert (lit > 10, end) == (stage >= 1, stage == 2)
+    colours = (theme.OVERLAY_TEXT, theme.OVERLAY_CAUTION, theme.OVERLAY_BAD)
     caution, red = dial._zones()
     assert caution[:2] == pytest.approx((redline * 0.84 / 1000, redline * 0.95 / 1000))
     assert red[:2] == pytest.approx((redline * 0.95 / 1000, dial._scale()[0]))

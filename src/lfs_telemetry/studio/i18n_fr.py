@@ -2470,7 +2470,7 @@ FR: dict[str, str] = {
     "Partial data": "Données partielles",
     "No other cars on track": "Aucune autre voiture en piste",
     "Speed delta": "Écart de vitesse",
-    "RPM bar": "Barre de régime",
+    "Shift lights": "Voyants de régime",
     "Rev counter": "Compte-tours",
     "Speedometer": "Compteur de vitesse",
     "Fuel %": "Carburant %",
@@ -2493,10 +2493,8 @@ FR: dict[str, str] = {
         "Secondes et mètres jusqu’à la voiture derrière vous au classement"
     ),
     "The gear, as one big digit": "Rapport engagé en grand format",
-    "Engine speed and shift warnings relative to your redline": (
-        "Régime moteur et alertes de changement de rapport selon la zone rouge"
-    ),
-    "Engine speed on a round dial with a needle, as in the car, and as a figure. Yellow and red start where they do on the RPM bar.": "Régime moteur sur un cadran à aiguille, comme dans la voiture, et en chiffres. Le jaune et le rouge commencent au même endroit que sur la barre de régime.",
+    "Lamps light up one by one as the revs rise, as on the wheel of a single-seater. The two orange ones at the end flash close to your redline: time to change up.": "Les voyants s’allument un par un quand le régime monte, comme sur le volant d’une monoplace. Les deux derniers, orange, clignotent près de la zone rouge : c’est le moment de monter un rapport.",
+    "Engine speed on a round dial with a needle, as in the car, and as a figure. Red starts where the orange shift lights begin to flash.": "Régime moteur sur un cadran à aiguille, comme dans la voiture, et en chiffres. Le rouge commence là où les voyants de régime orange se mettent à clignoter.",
     "Speed in km/h": "Vitesse en km/h",
     "Speed in km/h on a round dial with a needle, as in the car, and as a figure": "Vitesse en km/h sur un cadran à aiguille, comme dans la voiture, et en chiffres",
     "Fuel left in the tank": "Carburant restant dans le réservoir",
@@ -2506,13 +2504,7 @@ FR: dict[str, str] = {
         "Freinage, accélération et virage représentés par un point sur un cadran"
     ),
     "Two lamps, blue on the left and yellow on the right. Each one lights up while its flag is out.": "Deux voyants, bleu à gauche et jaune à droite. Chacun s’allume tant que son drapeau est actif.",
-    (
-        "Always shows the pit speed limit. In the pit lane or with the limiter on, "
-        "it also shows your speed and the difference."
-    ): (
-        "Affiche toujours la vitesse limite des stands. Dans la voie des stands ou si le "
-        "limiteur est activé, affiche aussi votre vitesse et l’écart."
-    ),
+    "An orange lamp is lit while the limiter is on, and flashes while you are too fast. The pit speed limit is always shown. In the pit lane or with the limiter on, so are your speed and the difference.": "Un voyant orange est allumé quand le limiteur est actif et clignote si vous roulez trop vite. La vitesse limite des stands est toujours affichée. Dans la voie des stands ou si le limiteur est activé, votre vitesse et l’écart le sont aussi.",
     (
         "360° view. A split yellow light means a car is close. A solid red bar means it is "
         "alongside."

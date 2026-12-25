@@ -102,7 +102,7 @@ _MODULES: list[tuple[str, str, _ModuleFactory]] = [
     ("gap_behind", tr_noop("Gap behind"), _factory(GapBehindWindow)),
     # Car
     ("gear", tr_noop("Gear"), _factory(GearWindow)),
-    ("rpm", tr_noop("RPM bar"), _factory(RpmWindow)),
+    ("rpm", tr_noop("Shift lights"), _factory(RpmWindow)),
     ("rpm_dial", tr_noop("Rev counter"), _factory(RpmDialWindow)),
     ("speed", tr_noop("Speed"), _factory(SpeedWindow)),
     ("speed_dial", tr_noop("Speedometer"), _factory(SpeedDialWindow)),
@@ -146,10 +146,13 @@ _DESCRIPTIONS: dict[str, str] = {
     "gap_ahead": tr_noop("Seconds and metres to the car ahead of you in the standings"),
     "gap_behind": tr_noop("Seconds and metres to the car behind you in the standings"),
     "gear": tr_noop("The gear, as one big digit"),
-    "rpm": tr_noop("Engine speed and shift warnings relative to your redline"),
+    "rpm": tr_noop(
+        "Lamps light up one by one as the revs rise, as on the wheel of a single-seater. "
+        "The two orange ones at the end flash close to your redline: time to change up."
+    ),
     "rpm_dial": tr_noop(
         "Engine speed on a round dial with a needle, as in the car, and as a figure. "
-        "Yellow and red start where they do on the RPM bar."
+        "Red starts where the orange shift lights begin to flash."
     ),
     "speed": tr_noop("Speed in km/h"),
     "speed_dial": tr_noop(
@@ -168,8 +171,9 @@ _DESCRIPTIONS: dict[str, str] = {
         "Two lamps, blue on the left and yellow on the right. Each one lights up while its flag is out."
     ),
     "pit_limiter": tr_noop(
-        "Always shows the pit speed limit. In the pit lane or with the limiter on, "
-        "it also shows your speed and the difference."
+        "An orange lamp is lit while the limiter is on, and flashes while you are too fast. "
+        "The pit speed limit is always shown. In the pit lane or with the limiter on, "
+        "so are your speed and the difference."
     ),
     "radar": tr_noop(
         "360° view. A split yellow light means a car is close. A solid red bar means it is alongside."
@@ -192,7 +196,7 @@ _KEY_RADAR_RED = "overlay/radar/red_m"
 _KEY_RADAR_YELLOW = "overlay/radar/yellow_m"
 _KEY_RADAR_WHITE = "overlay/radar/white_m"
 _KEY_DELTA_SCALE = "overlay/delta/full_scale_ms"
-_KEY_RPM_REDLINE = "overlay/rpm/redline"  # of the bar and of the rev counter
+_KEY_RPM_REDLINE = "overlay/rpm/redline"  # of the shift lights and of the rev counter
 _KEY_SPEED_SCALE = "overlay/speed_dial/full_scale_kmh"
 _KEY_G_SCALE = "overlay/gmeter/full_scale_g"
 _KEY_PREVIOUS_SELECTION = "overlay/previous_selection"

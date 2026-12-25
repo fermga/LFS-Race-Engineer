@@ -992,8 +992,8 @@ apenas a distância.
 | Camada | Como interpretar |
 | --- | --- |
 | **Mudança** | Mudanças para a frente a branco, ponto morto (`N`) a azul-claro e marcha-atrás (`R`) a amarelo. |
-| **Barra de RPM** | Valor numérico e barra com marcas a cada 1000 rpm. Aos 84 % do limite configurado, aparece uma seta sobre fundo amarelo. A partir dos 95 %, aparecem duas setas sobre fundo vermelho. |
-| **Conta-rotações** | Mostrador com ponteiro, numerado em milhares de rpm, com o valor exato por baixo. O amarelo e o vermelho começam aos 84 % e aos 95 % do limite configurado, como na **Barra de RPM**. |
+| **Luzes de mudança** | Quinze luzes em fila, como no volante de um monolugar, e o valor por baixo. Acendem-se uma a uma a partir dos 60 % do limite configurado: cinco verdes, cinco vermelhas e cinco azuis, estas a partir dos 84 %. Aos 95 %, outras duas, laranja, começam a piscar no fim da fila: é altura de subir de mudança. No limite, as quinze ficam azuis. |
+| **Conta-rotações** | Mostrador com ponteiro, numerado em milhares de rpm, com o valor exato por baixo. O amarelo e o vermelho começam aos 84 % e aos 95 % do limite configurado, onde se acendem as azuis e as laranja de **Luzes de mudança**. |
 | **Velocidade** | Velocidade em km/h. Com o carro parado, `0` é uma leitura válida. |
 | **Velocímetro** | Mostrador com ponteiro em km/h, com o valor exato por baixo. Para lá do fim da escala, o ponteiro fica aí parado e o número continua a subir. |
 | **Combustível %** | Nível de combustível junto a uma bomba, sobre uma faixa com marcas a cada quarto do depósito. Amarelo abaixo de 15 % e vermelho abaixo de 5 %. |
@@ -1006,15 +1006,15 @@ apenas a distância.
 | Camada | Como interpretar |
 | --- | --- |
 | **Bandeiras** | Duas luzes avisadoras que ficam no seu lugar enquanto a caixa estiver assinalada. A azul, à esquerda, acende com a bandeira azul do piloto observado. A amarela, à direita, acende quando o LFS assinala um carro lento ou parado. Podem estar acesas em simultâneo. |
-| **Limitador das boxes** | Fica visível enquanto a caixa estiver assinalada. Em pista, com o limitador desligado, mostra apenas **LIMITADOR DESLIGADO** e o limite de velocidade definido para as boxes. Na via das boxes ou com o limitador ligado, mostra também a sua velocidade e a diferença em relação ao limite e avisa em caso de excesso de velocidade. Os indicadores laterais piscam com o limitador ligado. |
+| **Limitador das boxes** | Fica visível enquanto a caixa estiver assinalada. Uma luz avisadora laranja acende com o limitador ligado e pisca até a velocidade descer ao limite. Em pista, com o limitador desligado, mostra apenas **LIMITADOR DESLIGADO** e o limite de velocidade definido para as boxes. Na via das boxes ou com o limitador ligado, mostra também a sua velocidade e a diferença em relação ao limite e avisa em caso de excesso de velocidade. |
 | **Radar** | Vista de 360° dos carros próximos. O seu carro, a azul-claro, aponta para cima. A frente e os vidros de cada carro indicam a orientação dos adversários. |
 | **Tráfego em pista** | A sua linha, a azul-claro, fica ao centro. Por cima aparecem até três carros à frente e por baixo até três atrás. Os mais próximos ficam junto à sua linha. À esquerda vê a distância em metros ao longo da pista e, em corrida, à direita vê a posição. |
 | **Mapa do circuito** | Mostra os carros num traçado reconhecido com base nas posições recebidas do InSim. Cada seta aponta na direção da frente do carro. Se faltar a orientação, o marcador não indica a direção. |
 
-Quando a diferença é apresentada, o indicador fica verde se circular pelo
+Quando a diferença é apresentada, o número fica verde se circular pelo
 menos 1 km/h abaixo do limite, vermelho se o ultrapassar em mais de 1 km/h
 e amarelo nos restantes casos. Respeite o limite em vigor mesmo que o
-indicador ainda esteja amarelo. Se perder o sinal, as luzes de **Bandeiras**
+número ainda esteja amarelo. Se perder o sinal, as luzes de **Bandeiras**
 apagam-se e todos os painéis ficam esbatidos, inclusive em RV.
 
 ### 10.2. Posicionar as janelas
@@ -1055,7 +1055,7 @@ repõe o tamanho inicial mesmo com a camada oculta.
 | Camada | Definição | Valor inicial e intervalo de ajuste |
 | --- | --- | --- |
 | **Barra do delta** | **Escala máxima (±)** | 2000 ms para cada lado. Pode escolher entre 200 e 10 000 ms. |
-| **Barra de RPM**, **Conta-rotações** | **Limite de RPM** | 8000 rpm. Pode escolher entre 2000 e 20 000 rpm. É o mesmo para as duas camadas. Define onde acabam as escalas e onde começam o amarelo e o vermelho. |
+| **Luzes de mudança**, **Conta-rotações** | **Limite de RPM** | 8000 rpm. Pode escolher entre 2000 e 20 000 rpm. É o mesmo para as duas camadas. Define onde as luzes se acendem e piscam, onde acaba a escala do mostrador e onde começam o seu amarelo e o seu vermelho. |
 | **Velocímetro** | **Escala máxima** | 300 km/h. Pode escolher entre 100 e 500 km/h. É o último valor do mostrador. |
 | **Medidor G** | **Escala máxima** | 2 g no limite exterior. Pode escolher entre 0,5 e 4 g. |
 | **Limitador das boxes** | **Limite de velocidade** | 80 km/h. Pode escolher entre 20 e 200 km/h. Ajuste o valor ao limite da sessão. Esta definição só altera a indicação. |

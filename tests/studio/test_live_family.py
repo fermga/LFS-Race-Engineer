@@ -540,69 +540,20 @@ def test_speed_delta_is_in_whole_km_h(source):
         dispose(win)
 
 
-def test_rpm_bar_is_coloured_by_place_not_by_how_full_it_is(source):
-    """At idle the short bar ended in red: one gradient was stretched over the fill."""
-    win = show(lm.RpmWindow(source))
-    try:
-        source.feed(real_snapshot(view_rpm=900.0))
-        assert win._build_view() == ("900", 900 / 8000, "8000")
-        bar = win._bar_rect()
-        img = _on_screen(win)
-        y = round(bar.center().y())
-        tip = img.pixelColor(round(bar.left() + bar.width() * 900 / 8000) - 3, y)
-        assert (tip.red(), tip.green(), tip.blue()) == (
-            theme.OVERLAY_GOOD.red(),
-            theme.OVERLAY_GOOD.green(),
-            theme.OVERLAY_GOOD.blue(),
-        ), "the tip of a bar at idle is green"
-
-        source.feed(real_snapshot(view_rpm=7950.0))
-        img = _on_screen(win)
-        near_the_end = img.pixelColor(round(bar.right()) - 5, y)
-        assert near_the_end.red() > 200 and near_the_end.green() < 120, "red at the red line"
-        low = img.pixelColor(round(bar.left()) + 10, y)
-        assert low.green() > low.red(), "and still green where it starts"
-    finally:
-        dispose(win)
-
-
-@pytest.mark.parametrize("scale", [0.6, 1, 2])
-def test_shift_light_uses_the_same_thresholds_as_the_bar(source, scale):
-    win = show(lm.RpmWindow(source))
-    try:
-        win.resize(round(260 * scale), round(84 * scale))
-        for rpm, colour in (
-            (6719, None),
-            (6720, theme.OVERLAY_CAUTION),
-            (7599, theme.OVERLAY_CAUTION),
-            (7600, theme.OVERLAY_BAD),
-        ):
-            source.feed(real_snapshot(view_rpm=rpm))
-            pixel = _on_screen(win).pixelColor(round(220 * scale), round(19 * scale))
-            if colour is not None:
-                assert pixel == colour
-            else:
-                assert pixel not in (theme.OVERLAY_CAUTION, theme.OVERLAY_BAD)
-    finally:
-        dispose(win)
-
-
 def test_pit_limiter_says_nothing_of_the_speed_out_on_the_track(source):
     """It showed "+102.6" in red down every straight."""
     win = show(lm.PitLimiterWindow(source))
     try:
         source.feed(real_snapshot(view_speed_kmh=182.6))
-        assert win._build_view() == (False, 0, "80", "", fmt.NO_VALUE, None)
+        assert win._build_view() == (False, False, "80", "", fmt.NO_VALUE, None)
 
         # In the pit lane, limiter off: the speed against the limit, and its warning.
         source.feed(_in_pit_lane(view_speed_kmh=86.3))
-        active, _phase, limit, speed, delta, level = win._build_view()
-        assert (active, limit, speed, delta, level) == (False, "80", "86 / 80", "+6.3", 1)
+        assert win._build_view() == (False, False, "80", "86 / 80", "+6.3", 1)
 
-        # Limiter on (wherever the game says the car is): the same, and the band.
+        # Limiter on (wherever the game says the car is): the same, and the lamp.
         source.feed(real_snapshot(view_speed_kmh=79.6, view_pit_limiter=True))
-        active, _phase, limit, speed, delta, level = win._build_view()
-        assert (active, speed, delta, level) == (True, "80 / 80", "\u22120.4", 0)
+        assert win._build_view() == (True, True, "80", "80 / 80", "\u22120.4", 0)
         source.feed(real_snapshot(view_speed_kmh=60.0, view_pit_limiter=True))
         assert win._build_view()[4:] == ("\u221220.0", -1)
     finally:

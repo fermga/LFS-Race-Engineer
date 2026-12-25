@@ -121,11 +121,11 @@ def test_a_setting_or_a_resize_changes_the_picture(qapp, overlay):
     _source, windows = overlay
     rpm = windows["rpm"]
     before = (rpm.paint_count, rpm.content_revision)
-    rpm.set_rpm_redline(9000)
+    rpm.set_rpm_redline(5000)
     qapp.processEvents()
     assert rpm.paint_count == before[0] + 1
     assert rpm.content_revision > before[1]
-    assert rpm._build_view() == ("4100", 4129 / 9000, "9000")
+    assert rpm._build_view() == ("4100", 10, False)
 
     revision = rpm.content_revision
     rpm.resize(rpm.width() + 40, rpm.height())
@@ -138,17 +138,18 @@ def test_pit_limiter_flashes_on_its_own_clock(qapp, overlay):
     win = windows["pit_limiter"]
     clock = ManualClock(now=100.0)
     win._clock = clock
-    source.feed(real_snapshot(view_pit_limiter=True))
+    too_fast = real_snapshot(view_pit_limiter=True, view_speed_kmh=95.0)
+    source.feed(too_fast)
     qapp.processEvents()
 
     paints = win.paint_count
-    for n in range(5):  # half a second of snapshots within one phase...
-        source.feed(real_snapshot(view_pit_limiter=True, ts=1.0 + n))
+    for n in range(5):  # snapshots within one half of the beat...
+        source.feed(dict(too_fast, ts=1.0 + n))
         qapp.processEvents()
     assert win.paint_count == paints
 
-    clock.now += 0.4  # ...and the next phase
-    source.feed(real_snapshot(view_pit_limiter=True, ts=9.0))
+    clock.now += 0.125  # ...and the next half
+    source.feed(dict(too_fast, ts=9.0))
     qapp.processEvents()
     assert win.paint_count == paints + 1
 
