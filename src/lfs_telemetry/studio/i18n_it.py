@@ -912,6 +912,7 @@ IT: dict[str, str] = {
         "inserisci il codice e premi Connetti entro cinque minuti."
     ),
     "One device paired. To switch devices, stop video and share again.": "Un dispositivo associato. Per cambiarlo, ferma il video e condividilo di nuovo.",
+    "If switching windows silences the game, enable “Sound when window is inactive” in the LFS sound options.": "Se il gioco diventa muto quando cambi finestra, attiva «Sound when window is inactive» nelle opzioni audio di LFS.",
     (
         "Choose whether to include audio, then share LFS video to get a one-use code. Timing "
         "works without a code."

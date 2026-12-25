@@ -115,6 +115,23 @@ def test_studio_video_is_opt_in_and_stopping_it_keeps_timing_active(tab, monkeyp
     assert tab.is_serving() and "session" in fetch(tab, "/state.json")
 
 
+def test_lfs_audio_names_the_background_sound_option_only_while_ticked(tab, monkeypatch):
+    monkeypatch.setattr(tab, "_game_video", True)
+    tab._remote_active(False)
+    hint = tab._audio_hint
+    assert hint.isHidden() and "Sound when window is inactive" in hint.text()
+    assert tab._video_audio.accessibleDescription() == hint.text()
+    tab._video_audio.setChecked(True)
+    assert not hint.isHidden()
+    tab._remote_active(True)  # Internet sharing replaces the local video controls.
+    assert tab._video_audio.isHidden() and hint.isHidden()
+    tab._remote_active(False)
+    assert not hint.isHidden()
+    tab._video_audio.setChecked(False)
+    assert hint.isHidden()
+    assert page_strings()["bc_audio_background"] == hint.text()
+
+
 def test_changing_studio_skin_updates_the_open_observer_without_restarting(tab):
     from lfs_telemetry.studio import theme
 

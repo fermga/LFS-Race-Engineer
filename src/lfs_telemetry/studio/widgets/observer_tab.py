@@ -54,7 +54,7 @@ from ...telemetry.observer_timing import TimingWatch
 from ...telemetry.radar import RadarModel
 from .. import theme
 from ..camera_director import CameraDirector, visible_driver
-from ..i18n import current_language, tr
+from ..i18n import current_language, tr, tr_noop
 from ..observer_spectator import SpectatorFeed
 from ..signals import SignalBus
 from ..theme import (
@@ -110,6 +110,13 @@ def _radar_driver(snap: dict[str, Any], plid: int) -> dict[str, Any] | None:
         if coordinate != 0 or isinstance(coordinate, bool):
             return None
     return driver
+
+
+# By default LFS falls silent while another window is in front. Name its
+# option as LFS shows it in English, whatever the language of Studio.
+BACKGROUND_SOUND = tr_noop(
+    "If switching windows silences the game, enable “Sound when window is inactive” in the LFS sound options."
+)
 
 
 def page_strings() -> dict[str, str]:
@@ -211,6 +218,7 @@ def page_strings() -> dict[str, str]:
         "bc_audio_hint": tr(
             "Share only application audio. If you hear an echo, mute the video. The driver will still hear LFS."
         ),
+        "bc_audio_background": tr(BACKGROUND_SOUND),
         "bc_silent": tr("No application audio available. The video will play without sound."),
         "bc_mute": tr("Mute video"),
         "bc_unmute": tr("Unmute video"),
@@ -742,6 +750,10 @@ class ObserverTab(QWidget):
         )
         self._video.clicked.connect(self._toggle_video)
         self._video_audio = ObserverCheckBox(tr("LFS audio"))
+        self._audio_hint = caption(tr(BACKGROUND_SOUND))
+        self._video_audio.setAccessibleDescription(self._audio_hint.text())
+        self._audio_hint.hide()
+        self._video_audio.toggled.connect(self._sync_audio_hint)
         self._video_code = QLabel()
         self._video_code.setTextFormat(Qt.TextFormat.PlainText)
         self._video_code.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -765,6 +777,7 @@ class ObserverTab(QWidget):
         video_controls.addWidget(self._video)
         video_controls.addWidget(self._video_audio)
         links.addLayout(video_controls)
+        links.addWidget(self._audio_hint)
         links.addWidget(self._video_code)
         links.addWidget(self._video_hint)
         for widget in (self._video_title, self._video, self._video_hint, self._video_audio):
@@ -1465,6 +1478,13 @@ class ObserverTab(QWidget):
         self._sync_permission()
         for widget in (self._video_title, self._video, self._video_audio, self._video_hint):
             widget.setVisible(self._game_video and not active)
+        self._sync_audio_hint()
+
+    def _sync_audio_hint(self) -> None:
+        """LFS mutes itself in the background unless its own option says otherwise."""
+        self._audio_hint.setVisible(
+            not self._video_audio.isHidden() and self._video_audio.isChecked()
+        )
 
     def _toggle_video(self) -> None:
         if (
