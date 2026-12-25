@@ -47,6 +47,9 @@ def windows(sound):
 def test_splash_animates_the_mark_then_closes(windows, sound):
     splash, window = windows
     assert not splash.testAttribute(Qt.WidgetAttribute.WA_QuitOnClose)
+    # The main window activates after the splash is shown and would cover it.
+    assert splash.windowFlags() & Qt.WindowType.WindowStaysOnTopHint
+    assert splash.windowFlags() & Qt.WindowType.WindowDoesNotAcceptFocus
     sound.assert_not_called()
     splash.reveal(window)
     motion = splash._animation

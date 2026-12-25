@@ -28,7 +28,14 @@ class StartupSplash(QWidget):
     """Keep the brand visible during setup, then sweep light across the three stripes."""
 
     def __init__(self) -> None:
-        super().__init__(None, Qt.WindowType.SplashScreen | Qt.WindowType.WindowDoesNotAcceptFocus)
+        # Windows raises the main window over a splash it does not own as soon
+        # as that window activates. Stay on top for the two seconds of the run.
+        super().__init__(
+            None,
+            Qt.WindowType.SplashScreen
+            | Qt.WindowType.WindowStaysOnTopHint
+            | Qt.WindowType.WindowDoesNotAcceptFocus,
+        )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose, False)
