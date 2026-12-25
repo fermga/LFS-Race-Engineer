@@ -252,12 +252,10 @@ assert.equal(slots.B.id,3);
 assert.equal(followed,camera);
 for (const rows of [[a,b],[a,b,{...c,name:"New driver"}],[a,b,{...c,lap:1}]]) {
   chooseSide(state,"B",c);
-  versusObserved.B=true;
   inspected=driverRef(state,c);
   assert.equal(resolveDriver({...state,rows}),null);
   assert.equal(slots.A.id,2);
   assert.equal(slots.B,null);
-  assert.equal(versusObserved.B,false);
 }
 chooseSide(state,"B",c);
 const restarted={...state,session:{...state.session,epoch:8}};
@@ -270,7 +268,7 @@ assert.equal(mapTransition(state,restarted),null);
     )
 
 
-def test_driver_cards_show_opposite_differences_and_independent_local_references():
+def test_driver_cards_show_opposite_differences_and_leave_the_observed_driver_alone():
     _run_page_script(
         _DRIVER_DOM
         + r"""
@@ -288,14 +286,13 @@ for (const mode of ["race","practice","qualifying"]) {
   followed=driverRef(state,own);
   chooseSide(state,"A",a);
   chooseSide(state,"B",b);
-  versusObserved.A=versusObserved.B=true;
   inspected=driverRef(state,own);
   show();
   assert.ok($("cards-intro").hidden);
-  assert.match($("body-a").innerHTML,/Δ B.*−0.350.*Δ Obs.*−0.150/);
-  assert.match($("body-b").innerHTML,/Δ A.*\+0.350.*Δ Obs.*\+0.200/);
-  assert.match($("speed-a").innerHTML,/198.*Δ B.*−1.*Δ Obs.*\+6/);
-  assert.match($("speed-b").innerHTML,/199.*Δ A.*\+1.*Δ Obs.*\+7/);
+  assert.match($("body-a").innerHTML,/Δ B.*−0.350/);
+  assert.match($("body-b").innerHTML,/Δ A.*\+0.350/);
+  assert.match($("speed-a").innerHTML,/198.*Δ B.*−1/);
+  assert.match($("speed-b").innerHTML,/199.*Δ A.*\+1/);
   assert.match($("pair-a").innerHTML,/B&gt;2/);
   assert.match($("pair-b").innerHTML,/A&lt;1/);
   assert.match($("pair-a").innerHTML,/value="3" disabled/);
@@ -306,22 +303,13 @@ for (const mode of ["race","practice","qualifying"]) {
   assert.equal($("air-FL").textContent,"97°");
   assert.match($("driver-times").innerHTML,/A&lt;1.*192.*1:11.000/);
   assert.match($("driver-extras").innerHTML,/14[.,]0 %/);
-  versusObserved.A=false;
-  show();
-  assert.doesNotMatch($("body-a").innerHTML,/Δ Obs/);
-  assert.match($("body-b").innerHTML,/Δ Obs/);
-  versusObserved.B=false;
-  show();
-  assert.doesNotMatch($("body-b").innerHTML,/Δ Obs/);
-  assert.match($("body-b").innerHTML,/Δ A/);
   assert.equal(followed.id,1);
   assert.equal(inspected.id,1);
   chooseSide(state,"A",b);
   assert.equal(slots.A.id,2); // cannot compare the same driver twice
   chooseSide(state,"B",own);
   show();
-  assert.ok($("obs-a").hidden && $("obs-b").hidden);
-  assert.doesNotMatch($("body-b").innerHTML,/Δ Obs/);
+  assert.match($("body-b").innerHTML,/Δ A.*\+0.150/);
   for (const side of "ABCD") chooseSide(state,side,null);
 }
 """
@@ -331,14 +319,14 @@ for (const mode of ["race","practice","qualifying"]) {
 def test_tracking_controls_address_one_card_each_in_the_rendered_page():
     markup = PAGE.split("<script>", 1)[0]
     for side in "abcd":
-        for control in ("activate", "pair", "card", "name", "speed", "body", "obs", "menu"):
+        for control in ("activate", "pair", "card", "name", "speed", "body", "menu", "tracked"):
             assert markup.count(f'id="{control}-{side}"') == 1
         assert f'aria-controls="card-{side}"' in markup
         assert f'aria-labelledby="pair-{side}"' in markup
         assert markup.count(f'data-action="{side.upper()}"') == 1
 
 
-def test_a_single_tracked_car_stays_independent_until_its_engineer_toggle_is_pressed():
+def test_a_single_tracked_car_has_no_comparison_whichever_letter_it_takes():
     _run_page_script(
         _DRIVER_DOM
         + r"""
@@ -353,28 +341,20 @@ workspace.dataset.view = "cards";
 const own = {plid:1,pos:1,lap:2,name:"Local",speed_kmh:200,last_ms:71000};
 const tracked = {plid:2,pos:2,lap:2,name:"Other",speed_kmh:205,last_ms:70800};
 const next = {plid:3,pos:3,lap:2,name:"Next",speed_kmh:204,last_ms:71300};
-last={live:true,session:{track:"BL1",epoch:2,mode:"race"},rows:[own,tracked,next],me:{row:0}};
+last={live:true,session:{track:"BL1",epoch:2,mode:"race"},rows:[own,tracked,next],me:null};
 lastSeen=Date.now();
 draw = () => syncComparison(last,resolveDriver(last));
 assert.equal($("view-cards").textContent,"Seguimiento");
 for (const side of "ABCD") {
-  const toggle=cardNode("obs",side), body=cardNode("body",side), speed=cardNode("speed",side);
-  const pair=cardNode("pair",side);
+  const body=cardNode("body",side), speed=cardNode("speed",side), pair=cardNode("pair",side);
   draw();
-  pair.value="2"; pair.change();
-  assert.equal(slots[side].id,2);
-  assert.ok(!toggle.hidden);
-  assert.equal(toggle.getAttribute("aria-pressed"),"false");
-  assert.match(body.innerHTML,/class="times"/);
-  assert.doesNotMatch(body.innerHTML+speed.innerHTML,/matchup|Δ Obs/);
-  toggle.click();
-  assert.equal(toggle.getAttribute("aria-pressed"),"true");
-  assert.match(body.innerHTML,/Δ Obs.*−0.200/);
-  assert.match(speed.innerHTML,/Δ Obs.*\+5/);
-  pair.value="3"; pair.change();
-  assert.equal(slots[side].id,3);
-  assert.equal(toggle.getAttribute("aria-pressed"),"false");
-  assert.doesNotMatch(body.innerHTML+speed.innerHTML,/matchup|Δ Obs/);
+  for (const [id,kmh] of [["2","205"],["3","204"]]) {
+    pair.value=id; pair.change();
+    assert.equal(slots[side].id,Number(id));
+    assert.match(body.innerHTML,/class="times"/);
+    assert.ok(speed.innerHTML.includes(kmh));
+    assert.doesNotMatch(body.innerHTML+speed.innerHTML,/matchup|Δ/);
+  }
   pair.value=""; pair.change();
   assert.equal(slots[side],null);
 }
@@ -397,7 +377,7 @@ workspace.dataset.view = "cards";
 const rows = [1,2,3,4,5].map(n=>({plid:n,pos:n,name:"Driver "+n,lap:2,
   speed_kmh:200+n,last_ms:70000+n,pace_3_ms:71000+n,best_ms:69000+n,
   current_sectors:[{ms:36000+n}],sectors:[{ms:38000+n},{ms:32000+n}]}));
-last = {live:true,session:{track:"BL1",epoch:2,mode:"race",sectors:2},rows,me:{row:4}};
+last = {live:true,session:{track:"BL1",epoch:2,mode:"race",sectors:2},rows,me:null};
 lastSeen = Date.now();
 draw = () => syncComparison(last,resolveDriver(last));
 draw();
@@ -405,16 +385,14 @@ const compact = $("cards-compact");
 assert.ok(compact.hidden);
 for (const [i,side] of comparisonSides.entries()) chooseSide(last,side,rows[i]);
 rows[3].penalty="DT";
-versusObserved.D=true;
 draw();
 assert.ok(!compact.hidden);
-assert.match($("body-d").innerHTML,/Δ Obs/);
+assert.match($("body-d").innerHTML,/Δ A.*Δ B.*Δ C/);
 compact.click();
 assert.equal(compact.getAttribute("aria-pressed"),"true");
 assert.ok($("detail-body").classList.contains("compact"));
-assert.ok($("obs-d").hidden);
 assert.match($("body-d").innerHTML,/DT.*1:10\.004.*1:11\.004.*1:09\.004.*36\.004.*32\.004/);
-assert.doesNotMatch($("body-d").innerHTML,/comparison|Δ Obs/);
+assert.doesNotMatch($("body-d").innerHTML,/comparison|Δ/);
 assert.doesNotMatch($("speed-d").innerHTML,/Δ/);
 rows[3].last_ms=68999;
 draw();
@@ -426,9 +404,7 @@ assert.match($("brief-d").innerHTML,/1:08\.999/);
 workspace.dataset.view="cards";
 draw();
 compact.click();
-assert.ok(!$("obs-d").hidden);
-assert.equal($("obs-d").getAttribute("aria-pressed"),"true");
-assert.match($("body-d").innerHTML,/Δ A.*Δ B.*Δ C.*Δ Obs/);
+assert.match($("body-d").innerHTML,/Δ A.*Δ B.*Δ C/);
 assert.equal(slots.D.id,4);
 """
     )
@@ -462,7 +438,7 @@ assert.equal(pane.scrollTop,0);
     )
 
 
-def test_four_distinct_cards_compare_all_times_sectors_and_speeds_with_or_without_the_observer():
+def test_four_distinct_cards_compare_all_times_sectors_and_speeds():
     _run_page_script(
         _DRIVER_DOM
         + r"""
@@ -473,8 +449,7 @@ const car = n => ({
   current_sectors:[{ms:36000+n*10}],sectors:[{ms:38000+n*120},{ms:32000+n*5}]
 });
 const cars = {A:car(2),B:car(4),C:car(1),D:car(3)};
-const own = car(5);
-const state = {live:true,session:{mode:"race",sectors:2},rows:[cars.C,cars.A,cars.D,cars.B,own]};
+const state = {live:true,session:{mode:"race",sectors:2},rows:[cars.C,cars.A,cars.D,cars.B,car(5)]};
 const show = () => syncComparison(state,resolveDriver(state));
 const ms = n => (n>0 ? "+" : "−") + (Math.abs(n)/1000).toFixed(3);
 const comparisonRows = html => Array.from(
@@ -483,44 +458,24 @@ const comparisonRows = html => Array.from(
 for (const mode of ["race","practice","qualifying"]) {
   state.session.mode=mode;
   for (const side of sides) chooseSide(state,side,cars[side]);
-  for (const engineer of [false,true]) {
-    state.me=engineer ? {row:4} : null;
-    for (const side of sides) versusObserved[side]=engineer;
-    show();
-    for (const side of sides) {
-      const current=cars[side], others=sides.filter(k=>k!==side);
-      const expected=engineer ? [...others,"Obs"] : others;
-      const {canCompare,refs}=references(state,side,current,cars);
-      assert.equal(canCompare,engineer);
-      assert.deepEqual(refs.map(ref=>ref.key).sort(),[...expected].sort());
-      assert.equal(cardNode("obs",side).hidden,!engineer);
-      const rows=comparisonRows(cardNode("body",side).innerHTML);
-      assert.equal(rows.length,2*expected.length);
-      const speed=cardNode("speed",side).innerHTML.replace(/<[^>]+>/g,"");
-      for (const key of expected) {
-        const peer=key==="Obs" ? own : cars[key];
-        const diff=current.plid-peer.plid;
-        const matches=rows.filter(row=>row.includes("Δ "+key));
-        assert.equal(matches.length,2);
-        const values = row => row.match(/[+−]\d+\.\d{3}/g);
-        assert.deepEqual(values(matches[0]),[125,250,75].map(scale=>ms(diff*scale)));
-        assert.deepEqual(values(matches[1]),[10,5].map(scale=>ms(diff*scale)));
-        assert.ok(speed.includes("Δ "+key+" "+(diff>0?"+":"−")+Math.abs(diff*3)));
-      }
-      assert.ok(!speed.includes("Δ "+side));
-    }
-  }
-  versusObserved.C=false;
-  show();
-  assert.doesNotMatch($("body-c").innerHTML,/Δ Obs/);
-  assert.match($("body-d").innerHTML,/Δ Obs/);
-  chooseSide(state,"D",own);
   show();
   for (const side of sides) {
-    assert.ok(cardNode("obs",side).hidden);
-    assert.doesNotMatch(cardNode("body",side).innerHTML,/Δ Obs/);
+    const current=cars[side], others=sides.filter(k=>k!==side);
+    assert.deepEqual(references(side,cars).map(ref=>ref.key),others);
+    const rows=comparisonRows(cardNode("body",side).innerHTML);
+    assert.equal(rows.length,2*others.length);
+    const speed=cardNode("speed",side).innerHTML.replace(/<[^>]+>/g,"");
+    for (const key of others) {
+      const diff=current.plid-cars[key].plid;
+      const matches=rows.filter(row=>row.includes("Δ "+key));
+      assert.equal(matches.length,2);
+      const values = row => row.match(/[+−]\d+\.\d{3}/g);
+      assert.deepEqual(values(matches[0]),[125,250,75].map(scale=>ms(diff*scale)));
+      assert.deepEqual(values(matches[1]),[10,5].map(scale=>ms(diff*scale)));
+      assert.ok(speed.includes("Δ "+key+" "+(diff>0?"+":"−")+Math.abs(diff*3)));
+    }
+    assert.ok(!speed.includes("Δ "+side));
   }
-  assert.match($("body-a").innerHTML,/Δ D/);
   for (const side of sides) chooseSide(state,side,null);
 }
 """
@@ -585,12 +540,12 @@ for (const mode of ["race","qualifying","practice"]) {
   show();
   assert.ok($("card-a").hidden && !$("card-b").hidden);
   assert.match($("body-b").innerHTML,/class="times"/);
-  assert.doesNotMatch($("body-b").innerHTML,/matchup|Δ A|Δ Obs/);
+  assert.doesNotMatch($("body-b").innerHTML,/matchup|Δ/);
   chooseSide(state,"A",b);
   show();
   assert.ok(!$("card-a").hidden && !$("card-b").hidden);
   assert.equal($("driver").hidden,true);
-  assert.ok($("obs-a").hidden && $("obs-b").hidden && $("view-car").hidden);
+  assert.ok($("view-car").hidden);
   assert.match($("speed-a").innerHTML,/220.*Δ B.*\+7/);
   assert.match($("speed-b").innerHTML,/213.*Δ A.*−7/);
   chooseSide(state,"A",c);
@@ -707,7 +662,6 @@ last={live:true,session:{track:"BL1",epoch:3,mode:"race"},rows:cars,me:{row:3,fu
 lastSeen=Date.now();
 chooseSide(last,"A",cars[0]);
 chooseSide(last,"B",cars[1]);
-versusObserved.A=true;
 inspected=driverRef(last,cars[3]);
 followed=driverRef(last,cars[2]);
 drawBoard = state => syncComparison(state,resolveDriver(state));
@@ -722,14 +676,10 @@ Object.assign(cars[3],{penalty:"",yellow:false,events:{}});
 draw();
 assert.doesNotMatch($("driver-brief").innerHTML,/penalty/);
 assert.equal($("driver-times").innerHTML,"");
-setView("cards");
-assert.ok(mapHidden());
-assert.match($("body-a").innerHTML,/Δ B.*Δ Obs/);
-setView("map");
-assert.ok(!mapHidden());
 setView("driver");
 assert.ok(!mapHidden()); // desktop engineer panel shares the page with the map
 assert.match($("driver-times").innerHTML,/Driver 4/);
+assert.match($("tracked-a").innerHTML,/P1.*Driver 1/);
 last.me=null;
 draw();
 assert.equal(workspace.dataset.view,"overview");
@@ -737,8 +687,121 @@ assert.equal(tabs[0].getAttribute("aria-pressed"),"true");
 assert.ok($("view-car").hidden && $("driver").hidden);
 assert.equal($("driver-brief").innerHTML+$("driver-times").innerHTML,"");
 setView("cards");
-assert.doesNotMatch($("body-a").innerHTML,/Δ Obs/);
+assert.ok(mapHidden());
+assert.match($("body-a").innerHTML,/Δ B/);
+setView("map");
+assert.ok(!mapHidden());
 assert.deepEqual([slots.A.id,slots.B.id,inspected.id,followed.id],[1,2,4,3]);
+"""
+    )
+
+
+def test_the_engineer_has_no_tab_for_what_is_beside_the_observed_driver():
+    """The tracked drivers and the map are on the engineer's own pages."""
+    hidden = "body:has(main.bc-engineer) #views [data-view={}] {{ display: none; }}"
+    assert hidden.format("cards") in PAGE
+    wide = PAGE[PAGE.index("@media (min-width: 1001px) {\n    body:has(main.bc-engineer)") :]
+    assert wide.index(hidden.format("map")) < wide.index("}\n  }")
+    assert PAGE.count(hidden.format("map")) == 1
+    _run_page_script(
+        _DRIVER_DOM
+        + r"""
+let compact = false;
+const matchMedia = query => { assert.equal(query,"(max-width: 1000px)"); return {matches:compact}; };
+workspace = $("main");
+workspace.dataset.view = "overview";
+const tabs=["overview","map","cards","driver"].map(view=>{
+  const node=element(view+"-tab"); node.dataset={view}; return node;
+});
+$("views").querySelectorAll=()=>tabs;
+drawBoard = drawHeader = refreshMap = drawDriver = ()=>{};
+const open = view => { setView(view); return workspace.dataset.view; };
+const current = () => tabs.filter(tab => tab.getAttribute("aria-pressed") === "true").map(tab => tab.dataset.view);
+last={live:true,session:{track:"BL1",epoch:3,mode:"race"},rows:[{plid:1,pos:1,name:"A"}],me:null};
+lastSeen=Date.now();
+// A spectator reads the longer cards and the large map in tabs of their own.
+for (const small of [false,true]) {
+  compact = small;
+  assert.deepEqual(["overview","cards","map"].map(open),["overview","cards","map"]);
+  assert.equal(open("driver"),"overview");
+}
+workspace.classList.toggle("bc-engineer",true);
+last.me={row:0};
+compact = false;
+for (const view of ["cards","map"]) {
+  assert.equal(open(view),"driver");
+  assert.deepEqual(current(),["driver"]);
+}
+assert.equal(open("overview"),"overview");
+// One thing at a time fits a phone. Turned or widened, the page has the map again.
+compact = true;
+assert.equal(open("cards"),"driver");
+assert.equal(open("map"),"map");
+compact = false;
+draw();
+assert.equal(workspace.dataset.view,"driver");
+// During a driver change nobody is observed, but the page is still the engineer's.
+last.me=null;
+draw();
+assert.deepEqual([workspace.dataset.view,...current()],["overview","overview"]);
+assert.equal(open("cards"),"overview");
+"""
+    )
+
+
+def test_the_engineer_follows_the_marked_drivers_in_the_same_compact_cards():
+    _run_page_script(
+        _DRIVER_DOM
+        + r"""
+document.getElementById = id => {
+  const node = element(id);
+  node.addEventListener = (name,listener) => node[name] = listener;
+  return node;
+};
+T = {cards:"Tracking",overview:"General",tracking_hint:"Choose in {view}"};
+setupWorkspace();
+assert.equal($("h-tracking").textContent,"Tracking");
+assert.equal($("tracking-hint").textContent,"Choose in General");
+const rows = [1,2,3,4,5].map(n=>({plid:n,pos:n,name:"Driver <"+n,lap:2,speed_kmh:200+n,
+  last_ms:70000+n,pace_3_ms:71000+n,best_ms:69000+n,gap_s:n/10,
+  current_sectors:[{ms:36000+n}],sectors:[{ms:38000+n},{ms:32000+n}]}));
+const state = last = {live:true,session:{track:"BL1",epoch:2,mode:"race",sectors:2},rows,me:{row:4,tyres:[]}};
+lastSeen = Date.now();
+workspace.dataset.view = "driver";
+drawWheels = () => {};
+drawDriver(state);
+const shown = () => comparisonSides.filter(side => !cardNode("tracked",side).hidden).join("");
+const count = () => $("tracked-cards").dataset.count;
+assert.deepEqual([shown(),count(),!!$("tracking-hint").hidden],["","0",false]);
+rows[1].penalty = "DT";
+chooseSide(state,"B",rows[1]);
+chooseSide(state,"D",rows[3]);
+drawDriver(state);
+assert.deepEqual([shown(),count(),$("tracking-hint").hidden],["BD","2",true]);
+const card = $("tracked-b").innerHTML;
+assert.match(card,/class="card-side">B<.*P2.*Driver &lt;2.*202 <small>km\/h.*DT.*1:10\.002.*1:11\.002.*1:09\.002/s);
+assert.doesNotMatch(card,/Δ|comparison|crossing|<2</);
+// Exactly the compact card a spectator reads.
+workspace.dataset.view = "cards";
+compactCards = true;
+syncComparison(state,null);
+assert.ok($("body-b").innerHTML && card.endsWith($("body-b").innerHTML));
+assert.ok(card.includes($("name-b").innerHTML) && card.includes($("speed-b").innerHTML));
+workspace.dataset.view = "driver";
+const writes = $("tracked-b").writes;
+drawDriver(state);
+assert.equal($("tracked-b").writes,writes);
+// The last times stay without a signal, the live speed does not.
+drawDriver({...state,live:false});
+assert.match($("tracked-d").innerHTML,/<b>— <small>km\/h.*1:10\.004/s);
+// Whoever takes over a player number does not take over its card.
+const reused = {...state,rows:rows.map(r=>r.plid === 2 ? {...r,name:"New"} : r)};
+resolveDriver(reused);
+drawDriver(reused);
+assert.deepEqual([shown(),count(),$("tracked-b").innerHTML],["D","1",""]);
+chooseSide(state,"D",null);
+drawDriver(state);
+assert.deepEqual([shown(),count(),$("tracking-hint").hidden],["","0",false]);
 """
     )
 

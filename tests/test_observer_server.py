@@ -498,6 +498,8 @@ def test_the_page_loads_nothing_from_outside():
     assert "@import" not in PAGE.lower()
     # Match CSS url(), not JavaScript's local createObjectURL / revokeObjectURL.
     linked = re.findall(r"""\burl\(\s*['"]?([^'")\s]+)""", PAGE, re.IGNORECASE)
+    # A drawing names its own clips and gradients with url(#id).
+    linked = [target for target in linked if not target.startswith("#")]
     assert linked == [f"/{name}" for name in _TYPEFACES]
     assert "<link" not in PAGE.lower() and "<iframe" not in PAGE.lower()
     # It asks its own server only, by relative paths.
@@ -524,8 +526,8 @@ def test_every_text_from_the_game_is_escaped_before_it_becomes_html():
     for piece in (
         "${esc(label)}",
         '${esc(value || "—")}',
-        "${esc(labels[kind])}",
-        "esc(car.name)",
+        "paintedName(car) || esc(car.name)",
+        'const label = esc(say("me_" + kind));',
     ):
         assert piece in PAGE
     assert "name: esc(r.name)" in PAGE  # the cell of the board
@@ -547,7 +549,7 @@ def test_the_page_has_a_text_for_everything_it_says():
     from lfs_telemetry.studio.widgets.observer_tab import page_strings
 
     strings = set(page_strings())
-    said = set(re.findall(r'(?:say|rival)\("(\w+)"', PAGE))
+    said = set(re.findall(r'say\("(\w+)"', PAGE))
     said |= set(re.findall(r'\["\w*", "(\w+)"', PAGE))  # columns, tags and legend
     said |= {"mode_race", "mode_qualifying", "mode_practice", "lang"}  # say("mode_" + ...)
     said |= {"lap_down", "laps_down"}  # one of the two, by the number
@@ -555,6 +557,8 @@ def test_the_page_has_a_text_for_everything_it_says():
         "impact_": "light medium strong",
         "zone_": "front rear fl fr rl rr body_minor body_major",
         "warn_": "engine engine_severe oil_warn battery fuel_warn",
+        "me_": "lock spin slide blue yellow",
+        "traffic_": "pits no_track no_position alone partial",
     }.items():
         assert prefix in said
         said.remove(prefix)
@@ -1013,7 +1017,7 @@ def test_timed_modes_compare_real_reference_laps_without_race_intervals():
     _run_page_script(
         """
 const assert = require("node:assert/strict");
-T = {me_previous_best:"Previous best", me_best_laps:"Best laps",me_lap_gap:"Gap (s)"};
+T = {me_previous_best:"Previous best"};
 const first = {pos:1,lap:11,name:"A<1",best_ms:60100,sectors:[{ms:32000},{ms:32000}]};
 const driver = {pos:2,lap:4,best_ms:60200,sectors:[{ms:30200},{ms:30000}]};
 const third = {pos:3,lap:9,name:"Next",best_ms:60540};
@@ -1021,11 +1025,6 @@ const me = {row:1,previous_best_sectors_ms:[30400,29980],qualifying_ref_sectors_
 const state = {live:true,session:{mode:"practice",sectors:2},me,rows:[first,driver,third]};
 const own = {label:"Previous best",delta:[-0.2,0.02]};
 assert.deepEqual(sectorComparisons(state,driver),[own]);
-const times = rivalPanel(state,driver,me);
-for (const part of ["Best laps","A&lt;1","1:00.100","+0.100","Next","1:00.540","−0.340"]) {
-  assert.ok(times.includes(part), part);
-}
-assert.ok(!times.includes("trend"));
 state.session.mode="qualifying";
 assert.deepEqual(sectorComparisons(state,driver),[own,{label:"P1 · 1:00.100",delta:[0.2,-0.1]}]);
 state.me={row:0,previous_best_sectors_ms:null,qualifying_ref_sectors_ms:[30200,30000]};
@@ -1168,11 +1167,11 @@ def test_the_page_covers_timing_fields_and_reports_blue_flags_in_actions():
     """Blue flag changes arrive through the action log, away from driver cards."""
     state = _picture()
     me = state["me"]
-    assert me["ahead"] is not None and me["behind"] is not None
-    for key in me:
-        assert re.search(rf"\bme\.{key}\b", PAGE), f"me.{key}"
-    for key in me["ahead"]:
-        assert re.search(rf"\bcar\.{key}\b", PAGE), f"the car next to the driver: {key}"
+    # The page has the gaps to the cars next in the race in its table.
+    # ``ahead`` and ``behind`` are for other readers of the state.
+    for key in me.keys() - {"ahead", "behind"}:
+        assert re.search(rf"\bme\??\.{key}\b", PAGE), f"me.{key}"
+    assert f"const {{{','.join(me['traffic'])}}} = traffic" in PAGE
     assert "blue" in state["rows"][0]
     for kind in ("blue", "blue_clear"):
         assert f'case "{kind}": text = say("log_{kind}")' in PAGE
@@ -1228,7 +1227,10 @@ function element(id) {
   return nodes.get(id);
 }
 const document = {getElementById:element, querySelector:element};
-const lit = id => $(id).classList.contains("active");
+const lit = id => {
+  const [kind,corner] = id.split("-");
+  return $("lights-"+corner).innerHTML.includes(`<stop class="${kind}"`);
+};
 """
 
 
@@ -1358,12 +1360,12 @@ for (const mode of ["practice","qualifying","race"]) {
   const state = {live:true,session:{mode},rows:[car,other],me:{row:1,speed_kmh:253}};
   followed = driverRef(state,other);
   chooseSide(state,"A",car);
-  versusObserved.A = false;
+  chooseSide(state,"B",null);
   syncComparison(state,car);
-  assert.doesNotMatch(speed.innerHTML,/Δ Obs/);
-  versusObserved.A = true;
+  assert.doesNotMatch(speed.innerHTML,/Δ/);
+  chooseSide(state,"B",other);
   syncComparison(state,car);
-  assert.match(speed.innerHTML,/163 <small>km\/h.*−82/);
+  assert.match(speed.innerHTML,/163 <small>km\/h.*Δ B.*−82/);
   const previous = [select.writes,speed.writes,body.writes];
   car.speed_kmh=163.1;
   syncComparison(state,car);
@@ -1372,14 +1374,10 @@ for (const mode of ["practice","qualifying","race"]) {
   syncComparison(state,car);
   assert.match(speed.innerHTML,/>0 <small>km\/h/);
   assert.deepEqual([select.writes,body.writes],[previous[0],previous[2]]);
-  drawSpeed({...state,me:null},"A",other,[]);
-  assert.match(speed.innerHTML,/>245 /);
-  drawSpeed({...state,live:false},"A",other,[]);
-  assert.match(speed.innerHTML,/>— /);
-  for (const speed_kmh of [null,undefined,NaN,-1]) {
-    drawSpeed(state,"A",{...car,speed_kmh},[]);
-    assert.match(speed.innerHTML,/>— /);
-  }
+  assert.match(speedReading({...state,me:null},"A",other),/>245 /);
+  assert.match(speedReading({...state,live:false},"A",other),/>— /);
+  for (const speed_kmh of [null,undefined,NaN,-1])
+    assert.match(speedReading(state,"A",{...car,speed_kmh}),/>— /);
   car.speed_kmh=162.8;
 }
 """
@@ -1439,7 +1437,7 @@ assert.ok($("input-steer").classList.contains("missing"));
 assert.equal($("val-steer").textContent,"—");
 for (const id of ["brake","throttle","clutch"]) {
   assert.equal($("val-"+id).textContent,"—");
-  assert.equal($("bar-"+id).style.transform,"scaleX(0)");
+  assert.equal($("bar-"+id).style.transform,"scaleY(0)");
 }
 drawDriver({...state,me:null});
 assert.equal($("driver-inputs").hidden,true);
@@ -1470,26 +1468,26 @@ assert.ok(strategy(me, true).includes("12,5 %<"));
     )
 
 
-def test_the_driver_panel_prioritises_pace_wheels_rivals_and_strategy():
-    for key in ("me_performance", "me_car", "me_rivals", "me_strategy", "me_gear", "me_speed"):
+def test_the_driver_panel_prioritises_pace_wheels_traffic_and_strategy():
+    for key in ("me_performance", "me_car", "traffic", "me_strategy", "me_gear", "me_speed"):
         assert f'say("{key}")' in PAGE
     assert "me.rpm" not in PAGE
     assert PAGE.count("font-variant-numeric: tabular-nums") >= 6
     _run_page_script(
         _DRIVER_DOM
         + """
-const panel = () => $("driver-times").innerHTML + $("driver-extras").innerHTML;
+const panel = () => ["driver-times","driver-extras","traffic-rows"].map(id => $(id).innerHTML).join("");
 T = {lang: "es", me_fuel_margin: "Meta ≈ {margin} v", me_gap_leader: "Al líder {gap}"};
-const car = {pos: 2, name: "R<1", lap: 5, gap_s: 2.4, trend_s: -0.5};
 const me = {row: 0, speed_kmh: 173.2, gear: "4", delta_ms: -182, pace_3_ms: 71123,
-            ahead: car, behind: {...car, pos: 4}, fuel_pct: 12.5, fuel_laps: 5.0,
+            traffic: {ahead: [[1, 22]], behind: [], note: ""}, fuel_pct: 12.5, fuel_laps: 5.0,
             fuel_burn_pct_per_lap: 2.5, fuel_margin_laps: -0.2,
             tyres: [{corner: "FL", temp_c: 93, delta_c: -2, active: ["slide"]},
                     {corner: "<fake>", temp_c: 100, active: ["<fake>"]}]};
-const state = {live: true, session: {mode: "race"}, rows: [{name:"<Me>", pos: 3}], me};
+const state = {live: true, session: {mode: "race"},
+               rows: [{name:"<Me>", pos: 3}, {name: "R<1", pos: 2, lap: 5}], me};
 drawDriver(state);
 for (const text of ["&lt;Me&gt;", "R&lt;1", "173 ", ">4</div>", "1:11.123", "−0.182 s",
-                    'class="trend good">−0.5', 'class="trend bad">−0.5',
+                    "<b>22</b><small>m</small>", ">P2</span>",
                     "2,50 %", "Meta ≈ −0,2 v · −0,50 %"]) {
   assert.ok(panel().includes(text), text);
 }
@@ -1549,7 +1547,7 @@ const window = {addEventListener:name => events.push(name)};
 const matchMedia = () => ({matches:false});
 for (const id of ["rows","map-follow","full-map","picks","log-key","driver-menu","open-driver","views","timing-columns","cards-compact",
                   "map-zoom-in","map-zoom-out","map-zoom-reset",
-                  ...[..."abcd"].flatMap(k=>["activate-"+k,"obs-"+k,"pair-"+k]),
+                  ...[..."abcd"].flatMap(k=>["activate-"+k,"pair-"+k]),
                   "history","bc-start","bc-help","bc-range","bc-stage","broadcast"])
   $(id).addEventListener = name => events.push(name);
 const canvasEvents = [];
@@ -1574,7 +1572,7 @@ tick = async () => { polls++; };
   assert.equal(document.documentElement.lang,"es");
   assert.equal($("h-board").textContent,labels.h_board);
   assert.equal($("board-hint").textContent,labels.driver_hint);
-  assert.deepEqual(events.sort(),["blur",...Array(7).fill("change"),...Array(22).fill("click"),
+  assert.deepEqual(events.sort(),["blur",...Array(7).fill("change"),...Array(18).fill("click"),
     "contextmenu","dblclick","focusin","fullscreenchange","input","keydown","keydown","keydown","pagehide",
     "pointercancel","pointerdown","pointerdown","pointermove","resize","resize","webkitfullscreenchange"]);
   assert.deepEqual(canvasEvents.sort(),["click","contextmenu","lostpointercapture","pointercancel","pointerdown",
@@ -1695,7 +1693,7 @@ def test_observer_uses_the_grip_overlays_event_order_and_colours():
     pytest.importorskip("pyqtgraph")
     from lfs_telemetry.studio.widgets.live_modules.tyre_risk import LIGHT_COLORS, LIGHTS
 
-    lights = re.findall(r"\.event\.(\w+)\.active\s*\{\s*background:\s*(#[\da-f]+)", PAGE)
+    lights = re.findall(r"\.lamp \.(\w+)\s*\{\s*stop-color:\s*(#[\da-f]+)", PAGE)
     assert lights == [
         (kind, colour.name()) for kind, colour in zip(LIGHTS, LIGHT_COLORS, strict=True)
     ]
@@ -1811,14 +1809,9 @@ def test_wheel_diagram_updates_only_changed_readings_and_expires_each_arrow_inde
 drawTyres();
 const html = $("wheels").innerHTML;
 assert.equal((html.match(/class="corner"/g) || []).length, 4);
-assert.equal((html.match(/role="img"/g) || []).length, 12);
+assert.equal((html.match(/<g class="tyre" id="tyre-[FR][LR]" role="img"/g) || []).length, 4);
 assert.deepEqual(TYRE_EVENTS, ["lock", "spin", "slide"]);
-assert.equal((html.match(/viewBox="-12 -9 24 18"/g) || []).length, 12);
-assert.doesNotMatch(html, /wheel-key|wheel-label|me_tyre_live|me_events/);
-for (const kind of TYRE_EVENTS) {
-  assert.equal(html.split(TYRE_ICONS[kind]).length - 1, 4);
-  assert.ok(html.includes('title="me_' + kind + '" aria-label="me_' + kind + '"'));
-}
+assert.doesNotMatch(html, /<stop|sign-/);  // nothing is lit yet
 assert.equal(reading("air-FL"), "86°");
 assert.equal(reading("heat-RR"), "0°");
 assert.equal(timers.size, 0);
@@ -1837,12 +1830,11 @@ assert.equal(timers.size, 2);
 for (const corner of ["FL","FR","RL","RR"]) {
   for (const kind of ["lock","spin","slide"]) {
     const id = kind + "-" + corner;
-    assert.ok(html.includes('id="' + id + '"'));
     assert.equal(lit(id), ["lock-FL","spin-RR","slide-RR"].includes(id));
-    assert.equal(reading(id), "", "no count in " + id);
-    if (lit(id)) assert.equal($(id).getAttribute("aria-hidden"), "false");
   }
 }
+assert.equal(reading("grip-FL"), "FL · me_lock");
+assert.equal(reading("grip-RR"), "RR · me_spin · me_slide");
 const writes = () => Array.from(nodes, ([id, node]) => [id, node.writes]);
 const steady = writes();
 advance(250);
@@ -1855,7 +1847,7 @@ drawTyres();
 assert.equal(reading("air-FL"), "85°");
 assert.equal(reading("thermal-FL"), "↓");
 assert.ok(!lit("lock-FL") && lit("spin-RR") && !lit("slide-RR"));
-assert.equal($("lock-FL").getAttribute("aria-hidden"), "true");
+assert.equal($("lights-FL").innerHTML, "");
 assert.equal(timers.size, 2, "a reversal replaces the earlier timer");
 driver.lap++; fl.delta_c = 1;
 drawTyres();

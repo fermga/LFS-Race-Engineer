@@ -14,8 +14,10 @@ from PySide6.QtGui import (
     QPainterPath,
     QPen,
     QPolygonF,
+    QTransform,
 )
 
+from ....signs import CAR, CAR_BODY, CAR_GLASS, CAR_REAR_GLASS
 from ....telemetry.radar import (
     ALONGSIDE_LAT_MAX_M,
     ALONGSIDE_LAT_MIN_M,
@@ -61,6 +63,7 @@ from ._base import (
     fit_width,
     proximity_color,
 )
+from ._symbols import svg_path
 
 # Preserve the overlay's public geometry and side-warning helpers.
 __all__ = [
@@ -90,44 +93,19 @@ _OUTLINE_NONE = OUTLINE_NONE
 _OUTLINE_AHEAD = OUTLINE_AHEAD
 _OUTLINE_BEHIND = OUTLINE_BEHIND
 
+#: In place of its windscreen, the observed car has an arrow that points forward.
+_OWN_ARROW = "M0 -50.7L22.63 14.04L0 -3.9L-22.63 14.04Z"
+
 
 @lru_cache(maxsize=12)
 def _car_paths(size: tuple[float, float], own: bool) -> tuple[QPainterPath, QPainterPath]:
     """Reuse the car silhouette and glass at each zoom, independent of heading and colour."""
-    width, length = size
     # The same body shape and dimensions for our car and every rival.
-    body = QPainterPath()
-    half = width / 2
-    tail = length / 2
-    body.moveTo(-half, tail * 0.8)
-    body.lineTo(-half, -tail * 0.45)
-    body.quadTo(-half * 0.92, -tail, -half * 0.56, -tail)
-    body.lineTo(half * 0.56, -tail)
-    body.quadTo(half * 0.92, -tail, half, -tail * 0.45)
-    body.lineTo(half, tail * 0.8)
-    body.quadTo(half, tail, half * 0.68, tail)
-    body.lineTo(-half * 0.68, tail)
-    body.quadTo(-half, tail, -half, tail * 0.8)
-    body.closeSubpath()
-    details = QPainterPath()
-    if own:
-        details.moveTo(0, -tail * 0.65)
-        details.lineTo(half * 0.73, tail * 0.18)
-        details.lineTo(0, -tail * 0.05)
-        details.lineTo(-half * 0.73, tail * 0.18)
-    else:
-        details.moveTo(-half * 0.75, -tail * 0.23)
-        details.lineTo(-half * 0.57, -tail * 0.55)
-        details.lineTo(half * 0.57, -tail * 0.55)
-        details.lineTo(half * 0.75, -tail * 0.23)
-    details.closeSubpath()
-    if length >= 12:
-        details.addRoundedRect(
-            QRectF(-half * 0.64, tail * 0.42, width * 0.64, length * 0.09),
-            width * 0.06,
-            width * 0.06,
-        )
-    return body, details
+    to_size = QTransform.fromScale(size[0] / CAR[0], size[1] / CAR[1])
+    glass = _OWN_ARROW if own else CAR_GLASS
+    if size[1] >= 12:
+        glass += CAR_REAR_GLASS
+    return to_size.map(svg_path(CAR_BODY)), to_size.map(svg_path(glass))
 
 
 class RadarWindow(_LiveModuleWindow):

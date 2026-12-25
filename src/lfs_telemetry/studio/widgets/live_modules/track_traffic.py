@@ -9,21 +9,37 @@ from typing import Any
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QFontMetricsF, QPainter
 
-from ....telemetry.track.proximity import cached_proximity
-from ...i18n import tr, upper
+from ....telemetry.track_traffic import (
+    ALONE,
+    IN_PITS,
+    NO_POSITION,
+    NO_TRACK,
+    PARTIAL,
+    PER_SIDE,
+    WAITING,
+    track_traffic,
+)
+from ...i18n import tr, tr_noop, upper
 from ...theme import OVERLAY_CAPTION, OVERLAY_DRIVER, OVERLAY_TEXT
 from .._driver_name import NameRuns, draw_name, name_runs
 from .._format import format_position
-from ..live_data_source import LiveDataSource, snapshot_observed_row
+from ..live_data_source import LiveDataSource
 from ._base import NOTE_PT, PAD, _LiveModuleWindow, fit_width
 
 _LEFT = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
 _RIGHT = int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
 _CENTRE = int(Qt.AlignmentFlag.AlignCenter)
-_PER_SIDE = 3
 _ROW_HEIGHT = 21
 _HEADER = 25
 _FOOTER = 8
+_NOTES = {
+    WAITING: tr_noop("Waiting for InSim"),
+    IN_PITS: tr_noop("IN THE PITS"),
+    NO_TRACK: tr_noop("Track reference unavailable"),
+    NO_POSITION: tr_noop("Track position unavailable"),
+    ALONE: tr_noop("No other cars on track"),
+    PARTIAL: tr_noop("Partial data"),
+}
 
 
 @dataclass(frozen=True)
@@ -43,82 +59,23 @@ class TrafficView:
 
 
 def build_traffic_view(snap: Mapping[str, Any]) -> TrafficView:
-    """Rank by shortest along-track separation, regardless of lap count or place."""
-    if snap.get("insim_connected") is False or snap.get("capture_ended"):
-        return TrafficView(message=tr("Waiting for InSim"))
-    own = snapshot_observed_row(snap)
-    if own is None:
-        return TrafficView(message=tr("Waiting for InSim"))
-    if own.get("in_pit"):
-        return TrafficView(message=tr("IN THE PITS"))
-    track = snap.get("track")
-    route = cached_proximity(track) if isinstance(track, str) and track else None
-    if route is None:
-        return TrafficView(message=tr("Track reference unavailable"))
-    origin = route.position(own.get("node"), own.get("x"), own.get("y"))
-    if origin is None:
-        return TrafficView(message=tr("Track position unavailable"))
-
+    """The neighbours :func:`track_traffic` finds, with their names and places."""
+    found = track_traffic(snap)
     race = snap.get("session_mode") == "race"
-    candidates: list[tuple[float, int, float, Mapping[str, Any]]] = []
-    missing = False
-    own_approx = own.get("x") is None or own.get("y") is None
-    for car in snap.get("standings") or ():
-        if not isinstance(car, Mapping):
-            missing = True
-            continue
-        if car.get("view") or car.get("in_pit"):
-            continue
-        position = route.position(car.get("node"), car.get("x"), car.get("y"))
-        if position is None:
-            missing = True
-            continue
-        if own_approx or car.get("x") is None or car.get("y") is None:
-            missing = True
-            # A node alone cannot resolve the order within that node.
-            if car.get("node") == own.get("node"):
-                continue
-        gap = route.offset(origin, position)
-        # Compare actual distances before rounding. A stable tie-break avoids
-        # swapping two cars at the same point when their race order changes.
-        plid = car.get("plid")
-        candidates.append((abs(gap), plid if isinstance(plid, int) else 0, gap, car))
-    candidates.sort(key=lambda item: (item[0], item[1]))
 
-    def row_for(car: Mapping[str, Any], gap: float) -> TrafficRow:
+    def row_for(car: Mapping[str, Any], metres: int = 0) -> TrafficRow:
         return TrafficRow(
             name=str(car.get("name") or "?"),
             place=format_position(car.get("pos"), fallback="") if race else "",
-            metres=round(gap),
+            metres=metres,
             name_runs=name_runs(car),
         )
 
-    ahead: list[TrafficRow] = []
-    behind: list[TrafficRow] = []
-    # Put cars exactly alongside on the less crowded side first.
-    # Keep the available places on the busy side for cars on that side.
-    ahead_count = min(_PER_SIDE, sum(gap > 0 for _, _, gap, _ in candidates))
-    behind_count = min(_PER_SIDE, sum(gap < 0 for _, _, gap, _ in candidates))
-    for _, _, gap, car in candidates:
-        side = ahead if gap > 0 else behind
-        if gap == 0:
-            side = ahead if ahead_count + len(ahead) <= behind_count + len(behind) else behind
-            if len(side) == _PER_SIDE:
-                side = behind if side is ahead else ahead
-        if len(side) < _PER_SIDE:
-            side.append(row_for(car, gap))
-        if len(ahead) == len(behind) == _PER_SIDE:
-            break
-    if not candidates:
-        return TrafficView(
-            own=row_for(own, 0),
-            message=tr("Track position unavailable") if missing else tr("No other cars on track"),
-        )
     return TrafficView(
-        own=row_for(own, 0),
-        ahead=tuple(ahead),
-        behind=tuple(behind),
-        message=tr("Partial data") if missing else "",
+        own=row_for(found.own) if found.own is not None else None,
+        ahead=tuple(row_for(*near) for near in found.ahead),
+        behind=tuple(row_for(*near) for near in found.behind),
+        message=tr(_NOTES[found.note]) if found.note else "",
     )
 
 
@@ -128,7 +85,7 @@ class TrackTrafficWindow(_LiveModuleWindow):
     MODULE_ID = "track_traffic"
 
     def __init__(self, source: LiveDataSource, *, opacity: float = 0.85) -> None:
-        height = _HEADER + _ROW_HEIGHT * (2 * _PER_SIDE + 1) + _FOOTER
+        height = _HEADER + _ROW_HEIGHT * (2 * PER_SIDE + 1) + _FOOTER
         super().__init__(
             source, size=(250, height), title="LFS Live - track traffic", opacity=opacity
         )
@@ -151,9 +108,9 @@ class TrackTrafficWindow(_LiveModuleWindow):
             if not self.is_stale:
                 self._draw_text(p, area, _CENTRE, view.message, font, OVERLAY_CAPTION)
             return
-        height = area.height() / (2 * _PER_SIDE + 1)
+        height = area.height() / (2 * PER_SIDE + 1)
         if not has_rivals:
-            empty = QRectF(area.left(), area.top(), area.width(), _PER_SIDE * height)
+            empty = QRectF(area.left(), area.top(), area.width(), PER_SIDE * height)
             self._draw_text(p, empty, _CENTRE, view.message, font, OVERLAY_CAPTION)
         # Keep the observed car stationary. The closest car in each direction
         # is always one row away, even if a more distant car leaves the track.
@@ -161,7 +118,7 @@ class TrackTrafficWindow(_LiveModuleWindow):
         rows.append((0, view.own))
         rows.extend((i, row) for i, row in enumerate(view.behind, 1))
         for index, row in rows:
-            y = area.top() + (_PER_SIDE + index) * height
+            y = area.top() + (PER_SIDE + index) * height
             if index == 0:
                 band = QColor(OVERLAY_DRIVER)
                 band.setAlpha(40)

@@ -1778,9 +1778,9 @@ The source window, computer, browser, encoder and network can limit
 the stream. A lower resolution or frame rate is possible even with
 a full HD game window.
 
-In **Race engineer**, the player is available in **Overview**,
-**Driver tracking**, **Map** and **Engineer**. Open **Engineer** for a large
-live picture alongside the [driver panel](#123-observed-driver-panel).
+In **Race engineer**, the player is available in every view. Open
+**Engineer** for a large live picture alongside the
+[driver panel](#123-observed-driver-panel).
 You see the driver's LFS window without added layers, filters or
 camera controls. Choosing a driver for a card or the map leaves the picture
 unchanged. You can enter **Full screen** directly from each view.
@@ -1917,9 +1917,9 @@ your selection and the car you follow on the map.
 | View | What you can do |
 | --- | --- |
 | **Overview** | Follow the standings, choose up to four drivers and check their summaries. On desktop the map and **Actions** appear alongside. **Race engineer** adds a summary of your car. |
-| **Map** | Enlarge the circuit and [Actions](#reading-actions) panel. On desktop the compact standings remain visible. |
-| **Driver tracking** | Open [one full card](#125-driver-tracking) or compare up to four drivers. On desktop the compact standings remain visible. |
-| **Engineer** | Only in **Race engineer**. Follow [your telemetry](#123-observed-driver-panel) in detail, with the map and **Actions** alongside on desktop. |
+| **Map** | Enlarge the circuit and [Actions](#reading-actions) panel. On desktop the compact standings remain visible. **Race engineer** offers this view only on narrow screens, because on desktop the other two already show the map. |
+| **Driver tracking** | Only in **Spectator**. Open [one full card](#125-driver-tracking) or compare up to four drivers. On desktop the compact standings remain visible. |
+| **Engineer** | Only in **Race engineer**. Follow [your telemetry](#123-observed-driver-panel) in detail, with the cars around you and the drivers you track. On desktop the map and **Actions** are alongside. |
 
 The four-corner button in the header puts the entire Observer in full
 screen. Press again to exit. This button appears when the browser
@@ -1927,8 +1927,9 @@ supports full screen for a page. The player's button expands just the video.
 
 In **Overview**, each A, B, C or D selector sits above that driver's
 speed and last lap. The three-lap average appears if space allows.
-Open **Driver tracking** in the
-top navigation for details. When **Classification** is narrow, use the columns button
+For details, open **Driver tracking** in the top navigation. In
+**Race engineer** the cards are in **Engineer**.
+When **Classification** is narrow, use the columns button
 to reveal all timing columns. Scroll sideways with the names in place
 and press the button again for the compact view.
 
@@ -1995,7 +1996,8 @@ and **Actions**, then return to **Overview** for the standings.
   best lap. Red means a slower sector than on that lap. Colours are
   provisional until the lap ends. Previous sectors stay dim until replaced.
   Two split lines give three sectors. Without split lines the table
-  omits those columns. On narrow screens open **Driver tracking** for the cards.
+  omits those columns. On narrow screens open **Driver tracking** or
+  **Engineer** for the cards.
 
 #### Finding action in the field
 
@@ -2092,19 +2094,24 @@ and the overlay.
 In **Race engineer**, the **Observed driver** summary in **Overview**
 shows your main readings. Its only alert is an active penalty. Choose
 **Engineer** for full telemetry, dashboard lights and **Last stop**.
-With permission to send pit orders, you can also
-[plan the next stop](#next-stop-f12).
+Once the driver allows pit instructions in Studio, **Next stop** appears
+beside the title of the panel so that you can
+[plan the stop](#next-stop-f12).
 
 The **Observed driver** panel keeps its readings and automatic sector
 references when you change the comparison cards. A dash means a
 reading is missing. A driver change starts a new pace and tyre history,
 even when two drivers share a car.
 
-The speed difference uses the same point on your best lap.
+The speed difference uses the same point on your best lap. Beside the
+speed, the two pilot lamps of the overlay are always on screen. The blue one
+lights up for the observed driver's blue flag. The yellow one lights up when
+LFS flags a slow or stopped car.
 
-- **Driver inputs** sits alongside tyres and fuel.
-  **Throttle**, **Brake** and **Clutch** show live pedal percentages
-  from OutGauge. **Steering** requires extended OutSim (`OutSim Opts 1ff`).
+- **Driver inputs** sits alongside tyres and fuel. **Clutch**, **Brake**
+  and **Throttle** are upright bars in the order of the pedals, with the
+  live percentage from OutGauge above each one.
+  **Steering** requires extended OutSim (`OutSim Opts 1ff`).
   The wheel icon turns with the requested road-wheel angle. The
   readout shows the angle in degrees, left or right.
   The steering wheel in your hands can turn through a different angle.
@@ -2116,6 +2123,11 @@ The speed difference uses the same point on your best lap.
   side. A solid red bar means the cars overlap. Radar works with
   video and the overlay off. Changing cards or the map target leaves
   it centred on the observed car. It hides when that car loses its position.
+- **Track traffic** lists the cars around you on the road, like the
+  [overlay layer](#107-distinguishing-rivals-from-traffic) of the same
+  name. Your row stays in the middle, with up to three cars ahead above it
+  and up to three behind below it, each with its distance in metres.
+  Lapped cars count and cars in the pits are excluded.
 - **Performance** shows the running lap clock. The personal delta
   compares elapsed time through the latest split with the same point
   on the best lap. At the finish it compares the completed lap with
@@ -2124,18 +2136,19 @@ The speed difference uses the same point on your best lap.
   [live sector times](#124-comparing-sectors-live) appear below.
 - **Car** shows the observed car from above. The front wheels
   (FL, FR) sit above the rear wheels (RL, RR), left and right as
-  seen by the driver. The large number at each wheel is the current
-  air temperature inside that tyre. A small arrow appears beside the
+  seen by the driver. The tyres are those of the overlay's **Grip** layer.
+  Each one empties as it loses grip, and all of it lights up when it locks,
+  spins or slides, with the
+  [same colours and signs](#105-reading-grip-at-each-wheel). On this page
+  a sign stays lit for about a second after the last detection.
+  The readings of the front tyres are above the car and those of the
+  rear tyres below it. The large number is the current
+  air temperature inside the tyre. A small arrow appears beside the
   number for two seconds, warm orange ↑ for a rise or blue ↓ for a
   fall. The arrow stays steady and the background stays the same.
   Temperatures appear only in the driver panel, never on the track map.
-  **Δ at line °C** compares the last two consecutive finish line
-  readings. A dash means the reading is unavailable.
-  Each wheel uses the same symbols as the overlay. From left to right,
-  a padlock on dark red signals a lock-up, a circular arrow on white signals
-  wheelspin and a horizontal double-headed arrow on light blue signals
-  a lateral slide. Several can light up together. Each stays lit for
-  about a second after the last detection.
+  The small number, **Δ at line °C**, compares the last two consecutive
+  finish line readings. A dash means the reading is unavailable.
 
   Warning lights on the chassis mirror OutGauge `ShowLights` for the
   observed car, even in the pits. An amber engine means damage and a
@@ -2147,21 +2160,12 @@ The speed difference uses the same point on your best lap.
   LFS controls when the lights go out. They disappear if data is missing.
   A pit stop, a stopped engine or a lost signal never confirms a
   repair. Observer does not infer damage to other cars.
-- In practice and qualifying, **Best laps** shows the best times of
-  the drivers one place ahead and behind. **Gap to own best (s)**
-  subtracts each of those times from the observed driver's best.
-  A value of `+0.016` means the driver needs to find 16 milliseconds
-  to match that time.
-- In a race, **Rivals** shows the gap to each of those two drivers.
-  If a neighbouring position is missing or tied, its comparison stays
-  blank until the race order is clear.
-  Observer uses race times from the same split or finish on the same
-  lap when available. Otherwise it samples the estimate from the
-  cars' positions. **Δ s / lap** compares the gap to the same rival
-  at the same point on the previous lap. A change
-  of rival, a pit visit by either car or missing gap data restarts the
-  comparison.
-- **Strategy** shows remaining fuel,
+- **Driver tracking** shows the drivers you marked as A, B, C or D on
+  [compact cards](#125-driver-tracking) with their position, speed, last
+  lap, three-lap average, personal best and sectors. To mark a driver
+  without leaving **Engineer**, right-click their arrow on the map.
+- **Strategy** uses the fuel pump and the chequered flag of the overlay.
+  It shows remaining fuel,
   [average consumption and range](#106-estimating-fuel-at-the-finish).
   In a fixed-lap race, drivers on the lead lap also get a finish
   estimate. For example, at 2% of a tank per lap, `−0.5 laps` means a
@@ -2195,10 +2199,10 @@ was 0.236 s faster over the whole lap.
 A useful radio call would be “They're gaining two tenths in sector two.
 You're quicker in the other two.”
 
-To check whether the lead is growing, look at **Rivals**. A negative
-**Δ s / lap** always means the two cars are getting closer. A change
-of `−0.3` in **Ahead** means the observed driver closed by three tenths.
-In **Behind**, it means the chasing driver closed by three tenths.
+To check whether the lead is growing, look at **Interval** in the
+standings of **Overview**. On your row, green means that you are closing
+on the car ahead and red that it is getting away. On the row below, green
+means that the chasing driver is closing on you.
 
 ### 12.5. Driver tracking
 
@@ -2209,6 +2213,11 @@ can occupy only one card. To clear it, choose the entry without a driver
 name. **Overview** shows summaries. Open **Driver tracking** for the
 full cards with the same selection.
 
+**Driver tracking** is a view of **Spectator**. In **Race engineer** the
+attention is on the observed driver, so the drivers you choose appear in
+**Engineer**, always on compact cards. Choose them from the lists in
+**Overview** or right-click them on the map or in the standings.
+
 In **Driver tracking**, press a driver's letter to bring their card into
 view and highlight them in the standings and on the map. Selecting a new
 name in a list also brings its card into view. Neither action changes the
@@ -2217,8 +2226,7 @@ LFS camera or the car the map follows.
 Turn on **Compact view** for each driver's speed, last lap, three-lap
 average, personal best and sectors. Press it again to restore the
 differences and charts. In both views, the only alerts are active
-penalties and a grey cross for retirement. Any comparisons you enabled
-with the observed driver stay selected.
+penalties and a grey cross for retirement.
 
 The cards, white halo and map tracking stay with the car during
 a handover. The name and its colours update for the new driver.
@@ -2258,9 +2266,9 @@ card B shows `+0.230` under `Δ A` (B − A). Speed differences use live
 readings even when the cars are on different parts of the circuit.
 
 In **Race engineer**, a green dot marks the observed driver in the
-standings. If your car is outside the selection, you can turn on
-`Δ Obs` on any card to compare its driver with you. It starts off.
-If you occupy a card, its letter already provides this comparison.
+standings. The compact cards show no differences. To compare the
+observed driver with the cars ahead and behind, use the
+[automatic references](#124-comparing-sectors-live).
 
 The race gap uses the last timing point both drivers crossed on the
 same lap. Each pair keeps its latest comparable sector. If A crosses S1

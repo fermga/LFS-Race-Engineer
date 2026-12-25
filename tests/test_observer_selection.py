@@ -736,8 +736,6 @@ chooseSide(last,"A",before);
 chooseSide(last,"B",other);
 chooseSide(last,"C",third);
 chooseSide(last,"D",fourth);
-versusObserved.A = false;
-versusObserved.D = false;
 selectTarget(8);
 inspectDriver(8);
 assert.equal(driverKey(before),8);
@@ -759,8 +757,6 @@ assert.equal(cameraSelect.value,"8");
 assert.equal(pair.value,"8");
 assert.ok(cameraSelect.nextElementSibling.innerHTML.includes(paintedName(next)));
 assert.ok(pair.nextElementSibling.innerHTML.includes(paintedName(next)));
-assert.equal(versusObserved.A,false);
-assert.equal(versusObserved.D,false);
 assert.deepEqual([slots.C.id,slots.C.name,slots.C.handover],[10,"Shared",1]);
 assert.deepEqual([slots.D.id,slots.D.name,slots.D.handover],[11,"Incoming",2]);
 assert.deepEqual([inspected.name,followed.name,slots.A.name,slots.B.name],

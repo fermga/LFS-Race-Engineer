@@ -1938,9 +1938,8 @@ l’ordinateur, le navigateur, l’encodeur et le réseau peuvent limiter le
 flux. La résolution ou la fréquence d’images peut être inférieure à la
 cible même si la fenêtre du jeu est en Full HD.
 
-En mode **Ingénieur de course**, le lecteur est disponible dans
-**Vue d’ensemble**, **Suivi**, **Carte** et **Ingénieur**.
-Ouvrez **Ingénieur** pour voir l’image en direct en grand à côté du
+En mode **Ingénieur de course**, le lecteur est disponible dans toutes
+les vues. Ouvrez **Ingénieur** pour voir l’image en direct en grand à côté du
 [panneau du pilote](#123-panneau-du-pilote-observé). Vous voyez la fenêtre
 LFS du pilote sans calque ajouté, sans filtre et sans commande de caméra.
 Choisir un pilote pour une fiche ou pour la carte ne change pas l’image.
@@ -2100,9 +2099,9 @@ conserve votre sélection et la voiture suivie sur la carte.
 | Vue | Fonctions |
 | --- | --- |
 | **Vue d’ensemble** | Suivez le classement, choisissez jusqu’à quatre pilotes et consultez leurs résumés. Sur ordinateur, la carte et les **Actions** apparaissent à côté. Le mode **Ingénieur de course** ajoute un résumé de votre voiture. |
-| **Carte** | Agrandissez le circuit et le panneau [Actions](#lire-les-actions). Sur ordinateur, le classement compact reste visible. |
-| **Suivi** | Ouvrez [une fiche complète](#125-suivi-des-pilotes) ou comparez jusqu’à quatre pilotes. Sur ordinateur, le classement compact reste visible. |
-| **Ingénieur** | Uniquement en mode **Ingénieur de course**. Suivez [votre télémétrie](#123-panneau-du-pilote-observé) en détail. Sur ordinateur, la carte et les **Actions** restent à côté. |
+| **Carte** | Agrandissez le circuit et le panneau [Actions](#lire-les-actions). Sur ordinateur, le classement compact reste visible. En mode **Ingénieur de course**, cette vue n’existe que sur les écrans étroits, car sur ordinateur les deux autres montrent déjà la carte. |
+| **Suivi** | Uniquement en mode **Spectateur**. Ouvrez [une fiche complète](#125-suivi-des-pilotes) ou comparez jusqu’à quatre pilotes. Sur ordinateur, le classement compact reste visible. |
+| **Ingénieur** | Uniquement en mode **Ingénieur de course**. Suivez [votre télémétrie](#123-panneau-du-pilote-observé) en détail, avec les voitures qui vous entourent et les pilotes que vous suivez. Sur ordinateur, la carte et les **Actions** restent à côté. |
 
 Le bouton à quatre coins dans l’en-tête affiche tout l’Observateur en
 plein écran. Appuyez à nouveau pour quitter ce mode. Ce bouton apparaît
@@ -2113,6 +2112,7 @@ Dans **Vue d’ensemble**, vous voyez sous chaque sélecteur A, B, C ou D la
 vitesse du pilote, son dernier chrono et, si la place le permet, sa moyenne
 sur trois tours.
 Ouvrez **Suivi** dans la barre de navigation supérieure pour plus de détails.
+En mode **Ingénieur de course**, ces fiches se trouvent dans **Ingénieur**.
 Quand **Classement** est étroit, le bouton des colonnes permet d’afficher
 tous les chronos. Faites défiler le tableau horizontalement en gardant les
 noms fixes et appuyez à nouveau sur le bouton pour revenir à la vue compacte.
@@ -2191,7 +2191,7 @@ consulter le classement.
   provisoires jusqu’à la fin du tour. Les secteurs précédents restent
   estompés jusqu’à leur remplacement. Deux intermédiaires donnent trois
   secteurs. Sans intermédiaires, le tableau omet ces colonnes. Sur un
-  écran étroit, ouvrez **Suivi** pour accéder aux fiches.
+  écran étroit, ouvrez **Suivi** ou **Ingénieur** pour accéder aux fiches.
 
 #### Repérer les temps forts du peloton
 
@@ -2303,8 +2303,9 @@ En mode **Ingénieur de course**, le résumé **Pilote observé** de la
 **Vue d’ensemble** présente vos principales mesures. Sa seule alerte est
 une pénalité active. Choisissez **Ingénieur** pour voir la télémétrie
 complète, les voyants du tableau de bord et le **Dernier arrêt**.
-Avec l’autorisation d’envoyer des consignes aux stands, vous pouvez aussi
-[préparer le prochain arrêt](#prochain-arrêt-f12).
+Dès que le pilote autorise les consignes aux stands dans Studio,
+**Prochain arrêt** apparaît à côté du titre du panneau pour
+[préparer l’arrêt](#prochain-arrêt-f12).
 
 Le panneau **Pilote observé** conserve ses mesures et ses références
 automatiques par secteur lorsque vous changez les fiches de comparaison.
@@ -2313,11 +2314,14 @@ nouvel historique du rythme et des pneus, même si deux pilotes partagent
 une voiture.
 
 La différence de vitesse se mesure au même endroit que lors de votre
-meilleur tour.
+meilleur tour. À côté de la vitesse, les deux voyants de l’overlay sont
+toujours visibles. Le bleu s’allume avec le drapeau bleu du pilote observé.
+Le jaune s’allume quand LFS signale une voiture lente ou arrêtée.
 
 - **Commandes du pilote** apparaît à côté des pneus et du carburant.
-  **Accélérateur**, **Frein** et **Embrayage** indiquent en direct les
-  pourcentages d’enfoncement des pédales fournis par OutGauge.
+  **Embrayage**, **Frein** et **Accélérateur** sont des barres verticales
+  dans l’ordre des pédales. Au-dessus de chacune figure en direct le
+  pourcentage d’enfoncement fourni par OutGauge.
   **Direction** nécessite OutSim étendu (`OutSim Opts 1ff`). L’icône du
   volant tourne selon l’angle de braquage demandé aux roues. La valeur
   indique l’angle en degrés, vers la gauche ou la droite. Le volant que
@@ -2333,6 +2337,12 @@ meilleur tour.
   même si la vidéo et l’overlay sont désactivés. Changer les fiches ou la
   cible de la carte le laisse centré sur la voiture observée. Il disparaît
   quand la position de cette voiture est perdue.
+- **Trafic en piste** montre les voitures qui vous entourent sur la piste,
+  comme le [calque de l’overlay](#107-distinguer-les-rivaux-du-trafic) du
+  même nom. Votre ligne reste au milieu, avec jusqu’à trois voitures devant
+  vous au-dessus et jusqu’à trois derrière vous en dessous, chacune avec sa
+  distance en mètres. Les voitures à un tour ou plus comptent et celles aux
+  stands sont exclues.
 - **Performance** affiche le chrono du tour en cours. Le delta personnel
   compare le temps cumulé au dernier intermédiaire au chrono relevé au
   même endroit lors du meilleur tour. Sur la ligne, il compare le tour
@@ -2342,20 +2352,20 @@ meilleur tour.
   apparaissent en dessous.
 - **Voiture** montre la voiture observée vue de dessus. Les roues avant
   (FL, FR) se trouvent au-dessus des roues arrière (RL, RR), la gauche et
-  la droite étant celles du pilote. Le grand nombre à chaque roue indique
+  la droite étant celles du pilote. Les pneus sont ceux du calque
+  **Adhérence** de l’overlay. Chacun se vide à mesure qu’il perd de
+  l’adhérence et s’allume en entier quand il se bloque, patine ou glisse,
+  avec les [mêmes couleurs et symboles](#105-lire-ladhérence-de-chaque-roue).
+  Sur cette page, un symbole reste allumé environ une seconde après la
+  dernière détection. Les mesures des pneus avant se trouvent au-dessus de
+  la voiture et celles des pneus arrière en dessous. Le grand nombre indique
   la température actuelle de l’air dans le pneu. Une petite flèche apparaît
   à côté du nombre pendant deux secondes, orange ↑ en cas de hausse ou
   bleue ↓ en cas de baisse. La flèche reste fixe et le fond ne change pas.
   Les températures figurent uniquement sur le panneau du pilote, jamais
-  sur la carte du circuit. **Δ sur la ligne °C** compare les relevés des
-  deux derniers passages consécutifs sur la ligne d’arrivée. Un tiret
-  indique une mesure indisponible.
-  Chaque roue reprend les symboles de l’overlay. De gauche à droite, un
-  cadenas sur fond rouge foncé signale un blocage, une flèche circulaire sur
-  fond blanc un patinage et une double flèche horizontale sur fond
-  bleu clair une glissade latérale. Plusieurs symboles peuvent s’allumer
-  en même temps. Chacun reste allumé environ une seconde après la dernière
-  détection.
+  sur la carte du circuit. Le petit nombre, **Δ sur la ligne °C**, compare
+  les relevés des deux derniers passages consécutifs sur la ligne d’arrivée.
+  Un tiret indique une mesure indisponible.
 
   Les voyants du châssis reprennent le champ `ShowLights` d’OutGauge pour
   la voiture observée, même aux stands. Un voyant moteur orange indique des dégâts
@@ -2369,21 +2379,13 @@ meilleur tour.
   l’absence de données. Un arrêt aux stands, un moteur arrêté ou une perte
   de signal ne confirme jamais une réparation. L’Observateur ne déduit
   aucun dégât sur les autres voitures.
-- En essais et en qualifications, **Meilleurs tours** affiche les meilleurs
-  temps des pilotes classés juste devant et juste derrière.
-  **Écart au record personnel (s)** soustrait chacun de ces temps du
-  meilleur temps du pilote observé. Une valeur de `+0.016` signifie qu’il
-  doit gagner 16 millisecondes pour égaler ce temps.
-- En course, **Rivaux** indique l’écart avec chacun de ces deux pilotes.
-  Si l’une des places voisines est vacante ou à égalité, la comparaison
-  correspondante reste vide jusqu’à ce que l’ordre de course soit établi.
-  L’Observateur utilise les chronos de course au même intermédiaire ou sur
-  la ligne d’arrivée du même tour quand ils sont disponibles. À défaut, il
-  estime l’écart à partir de la position des voitures. **Δ s / tour**
-  compare l’écart actuel à celui du tour précédent au même endroit et avec
-  le même rival. Un changement de rival, un passage aux stands de l’une des
-  voitures ou une absence de données d’écart réinitialise la comparaison.
-- **Stratégie** indique le carburant restant,
+- **Suivi** présente sur des [fiches compactes](#125-suivi-des-pilotes) les
+  pilotes que vous avez marqués A, B, C ou D, avec leur position, leur
+  vitesse, leur dernier tour, leur moyenne sur trois tours, leur record
+  personnel et leurs secteurs. Pour marquer un pilote sans quitter
+  **Ingénieur**, faites un clic droit sur sa flèche sur la carte.
+- **Stratégie** reprend la pompe à carburant et le drapeau à damier de
+  l’overlay. Cette partie indique le carburant restant,
   [la consommation moyenne et l’autonomie](#106-estimer-le-carburant-à-larrivée).
   En course à nombre de tours fixe, les pilotes dans le tour du leader
   bénéficient aussi d’une estimation à l’arrivée. Par exemple, avec une
@@ -2420,11 +2422,10 @@ rapide de 0,236 s sur l’ensemble du tour.
 À la radio, vous pourriez dire « Il te reprend deux dixièmes dans le
 deuxième secteur. Tu es plus rapide dans les deux autres. »
 
-Pour vérifier si l’avance augmente, consultez **Rivaux**. Une valeur
-négative de **Δ s / tour** signifie toujours que les deux voitures se
-rapprochent. Une variation de `−0.3` dans **Devant** signifie que le pilote
-observé a repris trois dixièmes à celui qui le précède. Dans **Derrière**,
-elle signifie que le poursuivant lui a repris trois dixièmes.
+Pour vérifier si l’avance augmente, consultez **Intervalle** au classement
+de la **Vue d’ensemble**. Sur votre ligne, le vert signifie que vous vous
+rapprochez de la voiture de devant et le rouge qu’elle s’éloigne. Sur la
+ligne du dessous, le vert signifie que le poursuivant se rapproche de vous.
 
 ### 12.5. Suivi des pilotes
 
@@ -2436,6 +2437,12 @@ peut occuper qu’une seule fiche. Pour la vider, choisissez la ligne sans nom
 de pilote. **Vue d’ensemble** affiche les résumés. Ouvrez **Suivi** pour
 retrouver la même sélection avec les fiches complètes.
 
+**Suivi** est une vue du mode **Spectateur**. En mode
+**Ingénieur de course**, l’attention se porte sur le pilote observé. Les
+pilotes choisis apparaissent donc dans **Ingénieur**, toujours sur des
+fiches compactes. Choisissez-les dans les listes de la **Vue d’ensemble** ou
+d’un clic droit sur la carte ou au classement.
+
 Dans **Suivi**, appuyez sur la lettre d’un pilote pour afficher sa fiche
 et le mettre en évidence au classement et sur la carte. Choisir un nouveau
 nom dans une liste affiche aussi sa fiche. Aucune de ces actions ne
@@ -2445,8 +2452,7 @@ Activez **Vue compacte** pour voir la vitesse, le dernier tour, la moyenne
 sur trois tours, le record personnel et les secteurs de chaque pilote.
 Appuyez à nouveau pour rétablir les écarts et les graphiques. Dans les
 deux vues, les seules alertes sont les pénalités actives et une croix grise
-en cas d’abandon. Les comparaisons que vous avez activées avec le pilote
-observé restent sélectionnées.
+en cas d’abandon.
 
 Lors d’un changement de pilote, les fiches, le halo blanc et le suivi sur
 la carte restent associés à la voiture. Le nom et ses couleurs s’adaptent
@@ -2491,10 +2497,9 @@ Les écarts de vitesse utilisent les relevés en direct même si les voitures
 se trouvent à des endroits différents du circuit.
 
 En mode **Ingénieur de course**, un point vert identifie le pilote observé
-au classement. Si votre voiture ne fait pas partie de la sélection, vous
-pouvez activer `Δ Obs` sur n’importe quelle fiche pour comparer vos mesures
-à celles du pilote de cette fiche. Cette option est désactivée au départ.
-Si vous avez déjà une fiche, sa lettre fournit cette comparaison.
+au classement. Les fiches compactes n’affichent aucun écart. Pour comparer
+le pilote observé aux voitures de devant et de derrière, utilisez les
+[références automatiques](#124-comparer-les-secteurs-en-direct).
 
 En course, l’écart utilise le dernier point de chronométrage franchi par
 les deux pilotes dans le même tour. Chaque paire conserve son dernier

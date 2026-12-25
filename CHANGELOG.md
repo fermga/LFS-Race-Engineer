@@ -5,6 +5,22 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+- The **Engineer** view of Observer now speaks the language of the overlay.
+  Its car has the four tyres that empty as they lose grip and light up with
+  the same signs, and two lamps beside the speed show the blue and yellow
+  flags. The fuel pump and the chequered flag head the fuel readings. The
+  temperatures fit on one line above and below the car, and **Clutch**,
+  **Brake** and **Throttle** are upright bars in the order of the pedals.
+- **Engineer** also gains **Track traffic**, with the cars around the driver on
+  the road, and **Driver tracking**, with the compact cards of the drivers you
+  mark as A, B, C or D. They take the place of **Rivals**. The interval to the
+  cars in front and behind is in the standings of **Overview**, and
+  **Performance** still compares your sectors with theirs.
+- In **Race engineer** the tabs are now **Overview** and **Engineer**. Right-click
+  a driver on the map or in the standings to track them. **Map** stays on
+  phones and tablets, where the other two views have no room for it.
+  **Spectator** keeps all its tabs. The comparison of a card with the observed
+  driver (`Δ Obs`) goes away with the full cards.
 - **RPM bar** is now **Shift lights**, a row of lamps as on the wheel of a
   single-seater. Five green, five red and five blue ones light up one by one
   as the revs rise. Two orange ones at the end flash from 95 % of your
@@ -20,8 +36,7 @@ versioning; dates are UTC.
   sign, so you can see it with your eyes on the road. Signs stay for at least
   half a second, because most lock-ups last less than a tenth. A lock-up is
   now a black padlock on dark red instead of fuchsia. A slide is light blue,
-  because a whole tyre in turquoise passed for a green one. Observer uses the
-  same colours.
+  because a whole tyre in turquoise passed for a green one.
 - Two new overlay layers show revs and speed on round dials, like the
   instruments of the cars. The needle turns clockwise and the exact figure is
   below it. **Rev counter** follows the same **Redline** as **Shift lights**.

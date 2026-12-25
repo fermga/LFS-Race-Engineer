@@ -62,7 +62,7 @@ for (const id of ["pair-a","pair-b","pair-c","pair-d","map-follow","camera-drive
     )
 
 
-def test_engineer_headings_flags_rivals_and_events_preserve_their_own_unicode_names():
+def test_engineer_headings_flags_traffic_and_events_preserve_their_own_unicode_names():
     _run_page_script(
         _DRIVER_DOM
         + r"""
@@ -70,7 +70,7 @@ T = {fastest:"Fastest lap {time} · {who}",flag_yellow:"Yellow",flag_green:"Gree
 const own = {name:"T★ | Río™",name_runs:[[1,"T★"],[8," | "],[3,"Río™"]],pos:2,plid:4,lap:2,yellow:true};
 const other = {name:"<B>$&",name_runs:[[2,"<B>"],[6,"$&"]],pos:1,plid:7,lap:2,yellow:true};
 const state = last = {live:true,session:{track:"BL1",epoch:2,mode:"race"},rows:[other,own],
-  me:{row:1,ahead:other,behind:null,speed_kmh:100,tyres:[]},
+  me:{row:1,traffic:{ahead:[[0,31]],behind:[],note:""},speed_kmh:100,tyres:[]},
   flags:{yellow:[other.name,own.name]},fastest:{...other,ms:62228}};
 drawHeader(state,false);
 assert.ok($("fast").innerHTML.includes(paintedName(other)));
@@ -88,8 +88,11 @@ for (const mode of ["race","practice","qualifying"]) {
   state.session.mode = mode;
   drawDriver(state);
   assert.ok($("driver-times").innerHTML.includes(paintedName(own)));
-  assert.ok($("driver-extras").innerHTML.includes(paintedName(other)));
+  for (const name of [own,other]) assert.ok($("traffic-rows").innerHTML.includes(paintedName(name)));
 }
+chooseSide(state,"C",other);
+drawDriver(state);
+assert.ok($("tracked-c").innerHTML.includes(paintedName(other)));
 const old = {...other,kind:"retired",name_runs:[[0,other.name]]};
 assert.ok(logItem(old).includes(paintedName(old)));
 assert.ok(!logItem(old).includes(paintedName(other)));

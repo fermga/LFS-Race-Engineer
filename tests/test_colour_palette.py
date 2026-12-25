@@ -323,4 +323,4 @@ def test_observer_lights_the_same_colours_as_the_overlay():
     from lfs_telemetry.studio.widgets.live_modules import tyre_risk
 
     for sign, colour in zip(tyre_risk.LIGHTS, tyre_risk.LIGHT_COLORS, strict=True):
-        assert f".event.{sign}.active {{ background: {colour.name()}; }}" in PAGE
+        assert f".lamp .{sign} {{ stop-color: {colour.name()}; }}" in PAGE

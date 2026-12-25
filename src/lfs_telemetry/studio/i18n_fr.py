@@ -1219,6 +1219,7 @@ FR: dict[str, str] = {
     "Cars": "Voitures",
     "Object": "Objet",
     "Yellow flag": "Drapeau jaune",
+    "Blue flag": "Drapeau bleu",
     "Spectate in LFS with InSim enabled and capture stopped.": (
         "Passez en spectateur dans LFS avec InSim activé et la capture arrêtée."
     ),
@@ -1356,7 +1357,6 @@ FR: dict[str, str] = {
         "Repérer le pilote {side} sur la carte et dans le classement"
     ),
     "Grid P{pos}": "Grille P{pos}",
-    "Compare {side} with the observed driver": "Comparer {side} au pilote observé",
     "Head to head": "Face-à-face",
     "Overview": "Vue d’ensemble",
     "Driver tracking": "Suivi",
@@ -1366,6 +1366,7 @@ FR: dict[str, str] = {
     "Choose up to four drivers from the lists or right-click a driver.": (
         "Choisissez jusqu’à quatre pilotes dans les listes ou faites un clic droit sur un pilote."
     ),
+    "Right-click a driver on the map, or choose one in {view}, to follow them here.": "Faites un clic droit sur un pilote de la carte, ou choisissez-le dans {view}, pour le suivre ici.",
     "Map": "Carte",
     "Gap to P{pos}": "Écart avec P{pos}",
     "Gap at {point}": "Écart à {point}",
@@ -1425,21 +1426,16 @@ FR: dict[str, str] = {
     "Session best": "Meilleur temps",
     "To session best {gap}": "Écart au meilleur temps {gap}",
     "Finish ≈ {margin} laps": "Arrivée (tours) ≈ {margin}",
-    "Δ s / lap": "Δ s / tour",
     "Performance": "Performance",
     "3-lap avg.": "Moy. 3 tours",
     "Air now °C": "Air des pneus °C",
     "Air °C · Δ at line": "Air °C · Δ sur la ligne",
     "Δ at line °C": "Δ sur la ligne °C",
-    "Lock-ups": "Blocages",
-    "Rivals": "Rivaux",
     "Strategy": "Stratégie",
     "Avg. / lap": "Moy. / tour",
     "Range": "Autonomie",
     "{change} vs ref.": "{change} vs réf.",
     "Previous best": "Record précédent",
-    "Best laps": "Meilleurs tours",
-    "Gap to own best (s)": "Écart au record personnel (s)",
     "Sectors (s)": "Secteurs (s)",
     "Δ S{n} vs best": "Δ S{n} vs record",
     "S{n}": "S{n}",
