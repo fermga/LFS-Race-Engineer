@@ -388,7 +388,7 @@ conduces.
 | Grupo | Guía para el piloto |
 | --- | --- |
 | Tiempos | *Barra de delta* y *Delta de velocidad* comparan tu paso por ese punto con tu mejor vuelta de la sesión en directo. *Información de sesión* alterna entre un resumen compacto y la clasificación. *Diferencia delante* y *Diferencia detrás* se refieren a los coches contiguos en la clasificación. |
-| Coche | Consulta marcha, RPM, velocidad, porcentaje y vueltas estimadas de combustible, agarre y aceleración. Puedes ver las RPM y la velocidad en cifras, en las esferas *Cuentarrevoluciones* y *Velocímetro*, o de las dos formas. *Agarre* indica qué parte de la zona de contacto de cada neumático conserva adherencia. Los pilotos laterales indican bloqueo, patinaje y deslizamiento lateral. Pueden encenderse varios a la vez. |
+| Coche | Consulta marcha, RPM, velocidad, porcentaje y vueltas estimadas de combustible, agarre y aceleración. Puedes ver las RPM y la velocidad en cifras, en las esferas *Cuentarrevoluciones* y *Velocímetro*, o de las dos formas. *Agarre* muestra los cuatro neumáticos desde arriba. Cada uno se vacía según se adhiere menos parte de su huella y se enciende entero con una señal cuando se bloquea, patina o desliza. |
 | Carrera | *Radar* cubre los 360° alrededor del coche. *Tráfico en pista* y *Mapa del circuito* ayudan a buscar un hueco. *Banderas* tiene dos luces piloto que se encienden con las banderas azules y amarillas. *Limitador de boxes* se mantiene visible mientras esté marcada la casilla. En pista, con el limitador apagado, solo muestra *LIMITADOR APAGADO* y el límite de velocidad de boxes. En la calle de boxes o con el limitador activo añade tu velocidad, la diferencia y un aviso si vas demasiado rápido. |
 
 ### Mapa y tráfico en pista
@@ -1008,7 +1008,7 @@ desde la raíz del repositorio.
 | `scripts/third_party_notices.py` | Licencias de las bibliotecas del entorno de compilación | Escribe `THIRD_PARTY_NOTICES.txt` en la ruta indicada. |
 | `scripts/track_view.py` | Copias de archivos `.pth` de los circuitos | Genera en `tracks/` un PNG general por circuito y un CSV con una fila por nodo. |
 | `scripts/wheel_view.py` | CSV de una vuelta | Muestra tres figuras por rueda con datos de neumáticos, uso de la adherencia y balance. Con `--output` las guarda como PNG. |
-| `tools/colour_palette.py` | Un archivo de paleta, como `tools/palettes/map_arrows.json` | Muestra qué pares de colores se parecen más, también para personas daltónicas. Con `--tune` busca los tonos que mejor los separan. |
+| `tools/colour_palette.py` | Un archivo de paleta de `tools/palettes`, como `map_arrows.json` o `grip_layer.json` | Muestra qué pares de colores se parecen más, también para personas daltónicas. Con `--tune` busca los tonos que mejor los separan. |
 | `tools/full_lap_plots.py` | CSV de una vuelta | Guarda nueve gráficas PNG en la carpeta indicada. |
 | `tools/full_lap_report.py` | CSV de una vuelta | Genera un informe Markdown y un archivo JSON con el intervalo de valores de cada canal. |
 | `tools/race_fonts.py` | Nada: las letras se dibujan en el propio script, que necesita fonttools y skia-pathops | Genera en la carpeta indicada las dos tipografías del overlay y de la skin LFS. |

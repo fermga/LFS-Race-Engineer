@@ -1728,7 +1728,7 @@ ZH: dict[str, str] = {
     "Speed in km/h on a round dial with a needle, as in the car, and as a figure": "用带指针的圆形表盘显示车速（km/h），如同车内仪表，并附数字",
     "Fuel left in the tank": "油箱中的剩余燃油",
     "Beside the pump, the laps the fuel lasts. In a race, beside the chequered flag, the laps of fuel left over at the finish.": "油泵图标旁是剩余燃油可跑的圈数。正赛时，方格旗旁是冲线时剩余燃油可跑的圈数。",
-    "Remaining grip at each wheel. The side lights identify the type of slip.": "各轮剩余抓地力。侧灯表示滑移类型。",
+    "Each tyre empties as it loses grip. It lights up with a sign when it locks, spins or slides.": "每条轮胎随抓地力下降而变空；抱死、空转或侧滑时会亮起并显示相应图标。",
     "Braking, acceleration and cornering, as a dot on a dial": "用表盘上的圆点表示制动、加速和转弯",
     "Two lamps, blue on the left and yellow on the right. Each one lights up while its flag is out.": "两个指示灯，左侧为蓝色，右侧为黄色。对应旗号有效期间保持点亮。",
     (

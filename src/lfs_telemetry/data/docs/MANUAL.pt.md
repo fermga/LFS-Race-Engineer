@@ -998,7 +998,7 @@ apenas a distância.
 | **Velocímetro** | Mostrador com ponteiro em km/h, com o valor exato por baixo. Para lá do fim da escala, o ponteiro fica aí parado e o número continua a subir. |
 | **Combustível %** | Nível de combustível junto a uma bomba, sobre uma faixa com marcas a cada quarto do depósito. Amarelo abaixo de 15 % e vermelho abaixo de 5 %. |
 | **Autonomia em voltas** | Junto à bomba, a autonomia com base no consumo recente. Quando há uma estimativa para o fim da corrida, a margem à chegada aparece por baixo, junto a uma bandeira de xadrez, e a sua cor é o aviso. A margem fica oculta na via das boxes. |
-| **Aderência** | Quatro percentagens ao centro e três indicadores no lado exterior de cada roda. A secção 10.5 explica as cores e os símbolos. |
+| **Aderência** | Os quatro pneus vistos de cima, cada um no seu lugar à volta do carro. Um pneu esvazia-se à medida que perde aderência e acende-se por inteiro com um símbolo quando bloqueia, patina ou desliza. A secção 10.5 explica as cores e os símbolos. |
 | **Medidor G** | O ponto combina a aceleração longitudinal e a lateral. Cada anel representa meio g. O ponto é verde abaixo de 0,5 g, amarelo a partir de 0,5 g e laranja a partir de 1 g. Mesmo quando chega ao limite da escala, o valor numérico continua a indicar a aceleração total. |
 
 **Corrida**
@@ -1076,28 +1076,29 @@ de trabalho não afeta o visor de RV.
 
 ### 10.5. Interpretar a aderência por roda
 
-A fila de cima corresponde ao eixo dianteiro (`FL` e `FR`) e a de baixo ao
-traseiro (`RL` e `RR`). A esquerda e a direita coincidem com os lados do carro.
-A partir da fração que desliza no LFS, a aplicação estima a percentagem da
-superfície de contacto do pneu que ainda adere à pista. O valor é suavizado para
-facilitar a leitura. Pode aparecer `0 %` mesmo quando o pneu gera muita força.
-Um traço indica que não há uma leitura válida ou que a roda está sem carga.
+Os quatro pneus são vistos de cima, cada um no seu lugar à volta do carro. Os
+dois de cima são os dianteiros (`FL` e `FR`) e os dois de baixo os traseiros (`RL`
+e `RR`). A esquerda e a direita coincidem com os lados do carro. Um pneu está tão
+cheio como a parte da sua superfície de contacto que ainda adere à pista, a partir
+da fração que desliza no LFS. O nível é suavizado para facilitar a leitura. Um
+pneu vazio pode continuar a gerar muita força.
 
-A cor depende da percentagem indicada em cada roda. É verde de 31 a 100 %,
-amarela de 16 a 30 %, laranja de 1 a 15 % e vermelha a 0 %. Os indicadores
-exteriores assinalam em separado o que acontece a essa roda. Por exemplo, um
-bloqueio breve pode acender o cadeado enquanto o número continua verde.
+A cor depende do nível. É verde de 31 a 100 %, amarela de 16 a 30 %, laranja de
+1 a 15 % e vermelha a 0 %. Um pneu cinzento e vazio está sem carga ou não tem
+leitura. Quando um pneu bloqueia, patina ou desliza, acende-se por inteiro na cor
+do seu símbolo.
 
-| Posição | Símbolo e cor | Interpretação |
-| --- | --- | --- |
-| Em cima | Cadeado fúcsia | Bloqueio. A roda gira demasiado devagar para a velocidade do carro. |
-| Ao centro | Seta circular branca | Patinagem. A roda gira demasiado depressa. |
-| Em baixo | Seta dupla turquesa | Deslizamento lateral. A roda desloca-se lateralmente em relação à direção para que aponta. |
+| Símbolo e cor | Interpretação |
+| --- | --- |
+| Cadeado sobre vermelho-escuro | Bloqueio. A roda gira demasiado devagar para a velocidade do carro. |
+| Seta circular sobre branco | Patinagem. A roda gira demasiado depressa. |
+| Seta dupla sobre azul-claro | Deslizamento lateral. A roda desloca-se lateralmente em relação à direção para que aponta. |
 
-Podem acender-se vários indicadores ao mesmo tempo. Ficam acesos durante algumas
-décimas de segundo para que consiga ver ocorrências breves. O amarelo, por si
-só, pode indicar que está a aproveitar bem a aderência numa curva. Se aparecer
-**sem dados das rodas**, verifique a configuração do OutSim na secção 2.
+Se um pneu fizer várias coisas ao mesmo tempo, os símbolos dividem-no entre si.
+Ficam acesos pelo menos meio segundo para que consiga ver ocorrências breves, e o
+contorno mantém a cor do nível. O amarelo, por si só, pode indicar que está a
+aproveitar bem a aderência numa curva. Se aparecer **sem dados das rodas**,
+verifique a configuração do OutSim na secção 2.
 
 ### 10.6. Estimar o combustível até à meta
 
@@ -2230,9 +2231,9 @@ volta.
   aparecem apenas no painel do piloto e ficam fora do mapa. **Δ na meta °C**
   compara as leituras das duas últimas passagens consecutivas pela meta. Um traço
   indica que falta uma leitura. Cada roda usa os mesmos símbolos do overlay. Da
-  esquerda para a direita, o cadeado sobre fundo rosa indica bloqueio, a seta
+  esquerda para a direita, o cadeado sobre vermelho-escuro indica bloqueio, a seta
   circular sobre fundo branco indica patinagem e a seta horizontal de duas pontas
-  sobre fundo turquesa indica deslizamento lateral. Podem acender-se vários
+  sobre azul-claro indica deslizamento lateral. Podem acender-se vários
   símbolos ao mesmo tempo. Cada um permanece aceso durante cerca de um segundo
   após a última deteção.
 
@@ -2413,7 +2414,7 @@ ficheiros não tiverem os dados necessários.
 | **Tempo ganho / perdido** | O verde indica um ganho no troço, o vermelho uma perda e o cinzento um ritmo semelhante. Selecione outra volta para a comparar com a referência. Ambas precisam de dados de posição em pista. |
 | **Velocidade** | O azul-escuro indica velocidades mais baixas e os tons claros velocidades mais altas. Consulte a escala em km/h. |
 | **Acelerador / travão** | Verde ao acelerar, vermelho ao travar e cinzento com ambos os pedais soltos. A intensidade da cor indica até que ponto carregou no pedal. Se usar os dois ao mesmo tempo, o mapa mostra o que estiver mais pressionado nesse troço. |
-| **Estado dos pneus** | Cada troço assume a cor do pneu em pior estado entre os quatro. O verde indica que ainda há margem de aderência, o amarelo que está perto do limite, o laranja que o ultrapassou e o vermelho que foi muito além dele. No [painel de aderência](#105-interpretar-a-aderência-por-roda), a cor depende da percentagem apresentada, pelo que o mesmo troço pode ter outra cor. |
+| **Estado dos pneus** | Cada troço assume a cor do pneu em pior estado entre os quatro. O verde indica que ainda há margem de aderência, o amarelo que está perto do limite, o laranja que o ultrapassou e o vermelho que foi muito além dele. No [painel de aderência](#105-interpretar-a-aderência-por-roda), a cor depende do nível de cada pneu, pelo que o mesmo troço pode ter outra cor. |
 
 Nos modos que representam um parâmetro, a volta em destaque aparece a
 cores e as restantes em linhas cinzentas finas. A variação da diferença

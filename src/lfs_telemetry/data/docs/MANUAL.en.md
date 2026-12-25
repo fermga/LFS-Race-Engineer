@@ -957,7 +957,7 @@ speeds you may see just the distance.
 | **Speedometer** | Round dial with a needle, in km/h, and the exact figure below it. Past the end of the scale the needle waits there and the figure keeps rising. |
 | **Fuel %** | Fuel level beside a fuel pump, over a strip with quarter-tank marks. Yellow below 15 % and red below 5 %. |
 | **Laps of fuel** | Beside the pump, your range at your recent rate of consumption. When a finish estimate is available, the margin at the flag appears below it, beside a chequered flag, and its colour is the warning. The margin disappears in the pit lane. |
-| **Grip** | Four percentages in the centre and three lamps on the outer side of each wheel. Section 10.5 explains the colours and symbols. |
+| **Grip** | Four tyres seen from above, each in its place around the car. A tyre empties as it loses grip, and all of it lights up with a sign when it locks, spins or slides. Section 10.5 explains the colours and signs. |
 | **G-meter** | The dot combines longitudinal and lateral acceleration. Each ring marks half a g. The dot is green below 0.5 g, yellow from 0.5 g and orange from 1 g. If it reaches the rim, the number still shows the total. |
 
 **Race**
@@ -1032,29 +1032,29 @@ not affect the VR headset.
 
 ### 10.5. Reading grip at each wheel
 
-The top row shows the front wheels (`FL` and `FR`) and the bottom row
-the rears (`RL` and `RR`). Left and right match the sides of the car.
-The percentage estimates how much of the tyre's contact patch still
-grips the road, based on the fraction LFS reports as sliding. The
-number is smoothed for readability. A tyre can show `0 %` and still
-produce considerable force. A dash indicates a missing reading or
-an unloaded wheel.
+The four tyres are seen from above, each in its place around the car. The
+top pair is the front (`FL` and `FR`) and the bottom pair the rear (`RL`
+and `RR`). Left and right match the sides of the car. A tyre is as full as
+the share of its contact patch that still grips the road, based on the
+fraction LFS reports as sliding. The level is smoothed for readability. An
+empty tyre can still produce considerable force.
 
-Each wheel's colour follows its displayed percentage. It is green at
-31–100%, yellow at 16–30%, orange at 1–15% and red at 0%.
-The outer lamps report wheel events independently. A brief lock-up can
-light the padlock while the number is still green.
+The colour follows the level. It is green at 31–100%, yellow at 16–30%,
+orange at 1–15% and red at 0%. A grey, empty tyre is unloaded or has no
+reading. When a tyre locks, spins or slides, all of it lights up in the
+colour of its sign.
 
-| Position | Symbol and colour | Meaning |
-| --- | --- | --- |
-| Top | Fuchsia padlock | Lock-up. The wheel is turning too slowly for the car's speed. |
-| Middle | White circular arrow | Wheelspin. The wheel is turning too fast. |
-| Bottom | Turquoise two-way arrow | Lateral slip. The wheel is moving sideways relative to its heading. |
+| Sign and colour | Meaning |
+| --- | --- |
+| Padlock on dark red | Lock-up. The wheel is turning too slowly for the car's speed. |
+| Circular arrow on white | Wheelspin. The wheel is turning too fast. |
+| Two-way arrow on light blue | Lateral slip. The wheel is moving sideways relative to its heading. |
 
-Several lamps can light at once. They stay lit for a few tenths of a
-second to make short events easier to see. Yellow alone can be normal
-in a well-driven corner. If you see **no wheel telemetry**, check the
-OutSim settings in section 2.
+If a tyre does several things at once, its signs share it. They stay lit
+for at least half a second to make short events easier to see, and the
+outline keeps the colour of the level. Yellow alone can be normal in a
+well-driven corner. If you see **no wheel telemetry**, check the OutSim
+settings in section 2.
 
 ### 10.6. Estimating fuel at the finish
 
@@ -2132,8 +2132,8 @@ The speed difference uses the same point on your best lap.
   **Δ at line °C** compares the last two consecutive finish line
   readings. A dash means the reading is unavailable.
   Each wheel uses the same symbols as the overlay. From left to right,
-  a padlock on pink signals a lock-up, a circular arrow on white signals
-  wheelspin and a horizontal double-headed arrow on turquoise signals
+  a padlock on dark red signals a lock-up, a circular arrow on white signals
+  wheelspin and a horizontal double-headed arrow on light blue signals
   a lateral slide. Several can light up together. Each stays lit for
   about a second after the last detection.
 
@@ -2306,7 +2306,7 @@ the necessary data.
 | **Time gained / lost** | Green indicates a local gain, red a loss and grey similar pace. Choose another lap to compare with the reference. Both need track position data. |
 | **Speed** | Dark blue means lower speed and lighter tones higher speed. Read the scale in km/h. |
 | **Throttle / brake** | Green on the throttle, red on the brake and grey when coasting. Intensity shows how much pedal you use. When both are pressed, the stronger input is shown for that stretch. |
-| **Tyre state** | Each stretch takes the worst tyre state across the four wheels. Green means grip in reserve, yellow near the limit, orange beyond it and red well beyond it. The [live grip display](#105-reading-grip-at-each-wheel) uses the displayed percentage to choose its colour, so the same stretch can look different. |
+| **Tyre state** | Each stretch takes the worst tyre state across the four wheels. Green means grip in reserve, yellow near the limit, orange beyond it and red well beyond it. The [live grip display](#105-reading-grip-at-each-wheel) takes its colour from the level of each tyre, so the same stretch can look different. |
 
 In data modes, the highlighted lap is in colour with the others in thin
 grey lines. The change in time gap is smoothed over about 40 m and shown

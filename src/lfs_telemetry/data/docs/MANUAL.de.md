@@ -1024,7 +1024,7 @@ unter Umständen nur die Entfernung.
 | **Tachometer** | Rundinstrument mit Zeiger in km/h, darunter der genaue Wert. Jenseits des Skalenendes bleibt der Zeiger dort stehen und die Zahl steigt weiter. |
 | **Kraftstoff %** | Tankstand neben einer Zapfsäule, darunter ein Streifen mit Viertelmarkierungen. Gelb unter 15 % und rot unter 5 %. |
 | **Reichweite in Runden** | Neben der Zapfsäule die Reichweite beim jüngsten Verbrauch. Bei verfügbarer Zielprognose steht darunter neben einer Zielflagge die Reserve im Ziel. Ihre Farbe ist die Warnung. In der Boxengasse verschwindet die Reserve. |
-| **Grip** | Vier Prozentwerte in der Mitte und drei Leuchten außen an jedem Rad. Abschnitt 10.5 erklärt Farben und Symbole. |
+| **Grip** | Die vier Reifen von oben, jeder an seinem Platz am Auto. Ein Reifen leert sich, wenn er Grip verliert, und leuchtet ganz mit einem Symbol auf, wenn er blockiert, durchdreht oder rutscht. Abschnitt 10.5 erklärt Farben und Symbole. |
 | **G-Messer** | Der Punkt kombiniert Längs- und Querbeschleunigung. Jeder Ring markiert ein halbes g. Unter 0,5 g ist der Punkt grün, ab 0,5 g gelb und ab 1 g orange. Am Rand zeigt die Zahl weiterhin den Gesamtwert. |
 
 **Rennen**
@@ -1101,28 +1101,29 @@ betrifft das VR-Headset nicht.
 
 ### 10.5. Grip an jedem Rad ablesen
 
-Oben stehen die Vorderräder (`FL` und `FR`), unten die Hinterräder (`RL`
-und `RR`). Links und rechts entsprechen den Fahrzeugseiten. Der Prozentwert
-schätzt, wie viel der Reifenaufstandsfläche noch auf der Straße haftet.
-Grundlage ist der von LFS als rutschend gemeldete Anteil. Die Zahl ist
-zur besseren Lesbarkeit geglättet. Ein Reifen kann `0 %` anzeigen und
-weiter beträchtliche Kraft übertragen. Ein Strich deutet auf einen fehlenden
-Messwert oder ein entlastetes Rad hin.
+Die vier Reifen sind von oben zu sehen, jeder an seinem Platz am Auto. Oben
+stehen die Vorderräder (`FL` und `FR`), unten die Hinterräder (`RL` und
+`RR`). Links und rechts entsprechen den Fahrzeugseiten. Ein Reifen ist so
+voll wie der Anteil seiner Aufstandsfläche, der noch auf der Straße haftet.
+Grundlage ist der von LFS als rutschend gemeldete Anteil. Der Füllstand ist
+zur besseren Lesbarkeit geglättet. Auch ein leerer Reifen kann noch
+beträchtliche Kraft übertragen.
 
-Die Farbe jedes Rads folgt dem angezeigten Prozentwert. Bei 31–100 %
-ist sie grün, bei 16–30 % gelb, bei 1–15 % orange und bei 0 % rot.
-Die äußeren Leuchten melden Radereignisse unabhängig davon. Bei kurzem
-Blockieren kann das Schloss leuchten, während die Zahl noch grün ist.
+Die Farbe folgt dem Füllstand. Bei 31–100 % ist sie grün, bei 16–30 % gelb,
+bei 1–15 % orange und bei 0 % rot. Ein grauer, leerer Reifen ist entlastet
+oder hat keinen Messwert. Wenn ein Reifen blockiert, durchdreht oder
+rutscht, leuchtet er ganz in der Farbe seines Symbols.
 
-| Position | Symbol und Farbe | Bedeutung |
-| --- | --- | --- |
-| Oben | Pinkes Vorhängeschloss | Blockieren. Das Rad dreht sich für die Fahrzeuggeschwindigkeit zu langsam. |
-| Mitte | Weißer Kreispfeil | Durchdrehen. Das Rad dreht sich zu schnell. |
-| Unten | Türkiser Doppelpfeil | Seitliches Rutschen. Das Rad bewegt sich quer zu seiner Ausrichtung. |
+| Symbol und Farbe | Bedeutung |
+| --- | --- |
+| Vorhängeschloss auf Dunkelrot | Blockieren. Das Rad dreht sich für die Fahrzeuggeschwindigkeit zu langsam. |
+| Kreispfeil auf Weiß | Durchdrehen. Das Rad dreht sich zu schnell. |
+| Doppelpfeil auf Hellblau | Seitliches Rutschen. Das Rad bewegt sich quer zu seiner Ausrichtung. |
 
-Mehrere Leuchten können gleichzeitig aufleuchten. Sie bleiben einige
-Zehntelsekunden an, damit kurze Ereignisse besser erkennbar sind. Gelb
-allein kann in einer gut gefahrenen Kurve normal sein. Siehst du den Hinweis
+Treffen mehrere Ereignisse zusammen, teilen sich die Symbole den Reifen. Sie
+leuchten mindestens eine halbe Sekunde, damit kurze Ereignisse besser
+erkennbar sind, und der Rand behält die Farbe des Füllstands. Gelb allein
+kann in einer gut gefahrenen Kurve normal sein. Siehst du den Hinweis
 **keine Radtelemetrie**, prüfe die OutSim-Einstellungen in Abschnitt 2.
 
 ### 10.6. Kraftstoffreserve im Ziel schätzen
@@ -2264,8 +2265,8 @@ Die Geschwindigkeitsdifferenz bezieht sich auf dieselbe Stelle deiner besten Run
   der Streckenkarte. **Δ am Ziel °C** vergleicht die letzten beiden
   aufeinanderfolgenden Zieldurchfahrten. Ein Strich steht für fehlende Daten.
   An jedem Rad erscheinen dieselben Symbole wie im Overlay. Von links nach
-  rechts stehen ein Schloss auf Rosa für Blockieren, ein Kreispfeil auf
-  Weiß für Durchdrehen und ein waagerechter Doppelpfeil auf Türkis für
+  rechts stehen ein Schloss auf Dunkelrot für Blockieren, ein Kreispfeil auf
+  Weiß für Durchdrehen und ein waagerechter Doppelpfeil auf Hellblau für
   seitliches Rutschen. Mehrere können zugleich aufleuchten. Jedes Symbol
   bleibt nach dem letzten Erkennen noch etwa eine Sekunde sichtbar.
 
@@ -2440,7 +2441,7 @@ den Dateien die benötigten Daten fehlen.
 | **Zeitgewinn / -verlust** | Grün zeigt einen lokalen Gewinn, Rot einen Verlust und Grau ähnliches Tempo. Wähle eine andere Runde zum Vergleich mit der Referenz. Beide brauchen Streckenpositionen. |
 | **Geschwindigkeit** | Dunkelblau bedeutet geringeres Tempo, hellere Töne höheres Tempo. Die Skala gilt in km/h. |
 | **Gas / Bremse** | Grün beim Gasgeben, Rot beim Bremsen und Grau beim Rollenlassen. Die Intensität zeigt den Pedalweg. Bei gleichzeitiger Betätigung erscheint für diesen Abschnitt die stärkere Eingabe. |
-| **Reifenzustand** | Für jeden Abschnitt zählt der kritischste Reifen mit Bodenkontakt. Grün bedeutet Gripreserve, Gelb Nähe zur Haftgrenze, Orange eine Überschreitung und Rot eine starke Überschreitung. Die [Live-Anzeige für Grip](#105-grip-an-jedem-rad-ablesen) verwendet für die Farbe den angezeigten Prozentwert. Daher können sich die Farben unterscheiden. |
+| **Reifenzustand** | Für jeden Abschnitt zählt der kritischste Reifen mit Bodenkontakt. Grün bedeutet Gripreserve, Gelb Nähe zur Haftgrenze, Orange eine Überschreitung und Rot eine starke Überschreitung. Die [Live-Anzeige für Grip](#105-grip-an-jedem-rad-ablesen) verwendet für die Farbe den Füllstand jedes Reifens. Daher können sich die Farben unterscheiden. |
 
 In den Datenmodi ist die hervorgehobene Runde farbig, die übrigen
 erscheinen als dünne graue Linien. Die Änderung des Zeitabstands wird

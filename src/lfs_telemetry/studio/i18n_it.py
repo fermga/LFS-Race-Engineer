@@ -2152,7 +2152,7 @@ IT: dict[str, str] = {
     "Speed in km/h on a round dial with a needle, as in the car, and as a figure": "Velocità in km/h su un quadrante con lancetta, come nell’auto, e in cifre",
     "Fuel left in the tank": "Carburante rimasto nel serbatoio",
     "Beside the pump, the laps the fuel lasts. In a race, beside the chequered flag, the laps of fuel left over at the finish.": "Accanto alla pompa, i giri di autonomia. In gara, accanto alla bandiera a scacchi, i giri di carburante che avanzano al traguardo.",
-    "Remaining grip at each wheel. The side lights identify the type of slip.": "Aderenza residua a ogni ruota. Le spie laterali indicano il tipo di slittamento.",
+    "Each tyre empties as it loses grip. It lights up with a sign when it locks, spins or slides.": "Ogni gomma si svuota man mano che perde aderenza. Si accende con un simbolo quando si blocca, pattina o scivola.",
     "Braking, acceleration and cornering, as a dot on a dial": "Frenata, accelerazione e percorrenza di curva rappresentate da un punto sul quadrante",
     "Two lamps, blue on the left and yellow on the right. Each one lights up while its flag is out.": "Due spie, blu a sinistra e gialla a destra. Ciascuna resta accesa finché la sua bandiera è attiva.",
     (

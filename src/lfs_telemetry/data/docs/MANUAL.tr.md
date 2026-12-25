@@ -1016,7 +1016,7 @@ hızlarda yalnızca mesafeyi görebilirsiniz.
 | **Hız göstergesi** | km/h cinsinden, ibreli yuvarlak kadran ve altında tam değer. Ölçeğin sonu aşılırsa ibre orada kalır, sayı artmaya devam eder. |
 | **Yakıt %** | Pompa simgesinin yanında yakıt seviyesi, altında çeyrek depo işaretli bir şerit. %15’in altında sarı, %5’in altında kırmızıdır. |
 | **Tur cinsinden yakıt** | Pompa simgesinin yanında, son tüketim hızınıza göre menzil. Bitiş tahmini mevcutsa bitişteki yakıt payı altta, damalı bayrağın yanında görünür ve rengi uyarı görevi görür. Bu pay pit yolunda kaybolur. |
-| **Tutuş** | Ortada dört yüzde değeri ve her tekerleğin dış tarafında üç ışık. Renkler ve simgeler bölüm 10.5’te açıklanır. |
+| **Tutuş** | Dört lastiğin üstten görünümü; her biri aracın çevresinde kendi yerindedir. Bir lastik tutuş kaybettikçe boşalır; kilitlendiğinde, patinaj yaptığında veya kaydığında bir simgeyle bütünüyle yanar. Renkler ve simgeler bölüm 10.5’te açıklanır. |
 | **G ölçer** | Nokta, boyuna ve yanal ivmeyi birleştirir. Halkalar yarım g aralıklıdır. Nokta 0,5 g’nin altında yeşil, 0,5 g’den itibaren sarı ve 1 g’den itibaren turuncudur. Kenara ulaşsa bile sayı toplamı göstermeye devam eder. |
 
 **Yarış**
@@ -1093,30 +1093,29 @@ başlığını etkilemez.
 
 ### 10.5. Her tekerlekteki tutuşu okuma
 
-Üst satır ön tekerlekleri (`FL` ve `FR`), alt satır arka tekerlekleri (`RL`
-ve `RR`) gösterir. Sol ve sağ, aracın kendi taraflarıyla aynıdır. Yüzde,
-LFS’nin kayan olarak bildirdiği paya dayanarak lastiğin temas yüzeyinin ne
-kadarının yola hâlâ tutunduğunu tahmin eder. Sayı, okunabilirlik için
-yumuşatılır. Bir lastik `0 %` gösterse bile hatırı sayılır bir kuvvet
-üretebilir. Tire işareti, okumanın eksik olduğunu veya tekerleğin yüksüz
-olduğunu gösterir.
+Dört lastik üstten görünür ve her biri aracın çevresinde kendi yerindedir.
+Üstteki ikisi ön (`FL` ve `FR`), alttaki ikisi arka lastiklerdir (`RL` ve
+`RR`). Sol ve sağ, aracın kendi taraflarıyla aynıdır. Bir lastik, temas
+yüzeyinin yola hâlâ tutunan payı kadar doludur. Bu pay, LFS’nin kayan olarak
+bildirdiği orana dayanır. Düzey, okunabilirlik için yumuşatılır. Boş bir
+lastik bile hatırı sayılır bir kuvvet üretebilir.
 
-Her tekerleğin rengi, gösterilen yüzdesine göre belirlenir: %31–100
-aralığında yeşil, %16–30 aralığında sarı, %1–15 aralığında turuncu ve %0
-olduğunda kırmızıdır. Dış taraftaki ışıklar tekerlek olaylarını bundan
-bağımsız olarak bildirir. Kısa bir kilitlenme, sayı hâlâ yeşilken asma kilit
-simgesini yakabilir.
+Renk, düzeye göre belirlenir: %31–100 aralığında yeşil, %16–30 aralığında
+sarı, %1–15 aralığında turuncu ve %0 olduğunda kırmızıdır. Gri ve boş bir
+lastik yüksüzdür veya okuması yoktur. Bir lastik kilitlendiğinde, patinaj
+yaptığında veya kaydığında simgesinin renginde bütünüyle yanar.
 
-| Konum | Simge ve renk | Anlamı |
-| --- | --- | --- |
-| Üst | Fuşya asma kilit | Kilitlenme. Tekerlek, aracın hızına göre fazla yavaş dönüyor. |
-| Orta | Beyaz dairesel ok | Patinaj. Tekerlek fazla hızlı dönüyor. |
-| Alt | Turkuaz çift yönlü ok | Yanal kayma. Tekerlek, baktığı yöne göre yana doğru hareket ediyor. |
+| Simge ve renk | Anlamı |
+| --- | --- |
+| Koyu kırmızı üzerinde asma kilit | Kilitlenme. Tekerlek, aracın hızına göre fazla yavaş dönüyor. |
+| Beyaz üzerinde dairesel ok | Patinaj. Tekerlek fazla hızlı dönüyor. |
+| Açık mavi üzerinde çift yönlü ok | Yanal kayma. Tekerlek, baktığı yöne göre yana doğru hareket ediyor. |
 
-Aynı anda birkaç ışık yanabilir. Kısa olayların daha kolay görülmesi için
-saniyenin onda birkaçı kadar yanık kalırlar. Tek başına sarı renk, iyi
-alınmış bir virajda normal olabilir. Katmanda **tekerlek telemetrisi yok**
-yazısını görürseniz bölüm 2’deki OutSim ayarlarını kontrol edin.
+Bir lastikte aynı anda birkaç olay varsa simgeler onu paylaşır. Kısa olayların
+daha kolay görülmesi için en az yarım saniye yanık kalırlar; kenar çizgisi ise
+düzeyin rengini korur. Tek başına sarı renk, iyi alınmış bir virajda normal
+olabilir. Katmanda **tekerlek telemetrisi yok** yazısını görürseniz bölüm
+2’deki OutSim ayarlarını kontrol edin.
 
 ### 10.6. Bitişteki yakıtı tahmin etme
 
@@ -2281,9 +2280,9 @@ Hız farkı, en iyi turunuzdaki aynı noktaya göre hesaplanır.
   asla görünmez.
   **Çizgide Δ °C** değeri, bitiş çizgisinde art arda alınan son iki okumayı
   karşılaştırır. Tire, okumanın olmadığı anlamına gelir.
-  Her tekerlek, overlay ile aynı simgeleri kullanır. Soldan sağa; pembe zemin
+  Her tekerlek, overlay ile aynı simgeleri kullanır. Soldan sağa; koyu kırmızı zemin
   üzerindeki asma kilit kilitlenmeyi, beyaz zemin üzerindeki dairesel ok
-  patinajı, turkuaz zemin üzerindeki yatay çift yönlü ok ise yanal kaymayı
+  patinajı, açık mavi zemin üzerindeki yatay çift yönlü ok ise yanal kaymayı
   belirtir. Birkaçı aynı anda yanabilir. Her biri son algılamadan sonra
   yaklaşık bir saniye yanık kalır.
 
@@ -2465,7 +2464,7 @@ döner.
 | **Kazanılan / kaybedilen süre** | Yeşil yerel bir kazancı, kırmızı bir kaybı, gri ise benzer tempoyu gösterir. Referansla karşılaştırmak için başka bir tur seçin. Her iki turda da pist konumu verisi bulunmalıdır. |
 | **Hız** | Koyu mavi daha düşük hızı, daha açık tonlar daha yüksek hızı gösterir. Ölçeği km/h cinsinden okuyun. |
 | **Gaz / fren** | Gazda yeşil, frende kırmızı, süzülmede gri kullanılır. Renk yoğunluğu, pedala ne kadar bastığınızı gösterir. İkisine birden basıldığında o bölümde daha güçlü olan girdi gösterilir. |
-| **Lastik durumu** | Her bölüm, dört tekerlek içindeki en kötü lastik durumunun rengini alır. Yeşil tutuş payı olduğunu, sarı sınıra yakın, turuncu sınırın ötesinde, kırmızı ise sınırın çok ötesinde olunduğunu gösterir. [Canlı tutuş göstergesi](#105-her-tekerlekteki-tutuşu-okuma) ise rengini gösterilen yüzdeye göre seçer; bu nedenle aynı bölüm farklı görünebilir. |
+| **Lastik durumu** | Her bölüm, dört tekerlek içindeki en kötü lastik durumunun rengini alır. Yeşil tutuş payı olduğunu, sarı sınıra yakın, turuncu sınırın ötesinde, kırmızı ise sınırın çok ötesinde olunduğunu gösterir. [Canlı tutuş göstergesi](#105-her-tekerlekteki-tutuşu-okuma) ise rengini her lastiğin düzeyine göre seçer; bu nedenle aynı bölüm farklı görünebilir. |
 
 Veri modlarında vurgulanan tur renkli, diğerleri ince gri çizgilerle
 gösterilir. Zaman farkındaki değişim yaklaşık 40 m’lik bir mesafede
