@@ -1,4 +1,4 @@
-"""Dark MoTeC-like theme + pyqtgraph defaults.
+"""Studio appearance, shared live colours and pyqtgraph defaults.
 
 Centralized so widgets stay declarative. The accent palette is chosen so
 adjacent traces are unambiguously distinguishable on a near-black canvas
@@ -8,17 +8,24 @@ adjacent traces are unambiguously distinguishable on a near-black canvas
 from __future__ import annotations
 
 import logging
+import re
+from collections.abc import Callable
+from functools import lru_cache
 from pathlib import Path
+from weakref import WeakKeyDictionary
 
 import pyqtgraph as pg
-from PySide6.QtCore import QBuffer, QIODevice, QPointF, QRectF, Qt
+from PySide6.QtCore import QBuffer, QIODevice, QObject, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QImage, QPainter, QPalette, QPen
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QWidget
+from shiboken6 import isValid
 
 from .. import user_dirs
+from ..lfs_paths import settings, settings_bool
 from ..telemetry.constants import WHEEL_ORDER_CANON
 from ..telemetry.map_markers import MAP_ARROW_HEX
 from ..telemetry.map_style import MAP_RGBA, MAP_STYLE
+from .skins import CLASSIC, DEFAULT_SKIN, SKIN_NAMES, SKINS, Skin, skin_colors
 
 LOG = logging.getLogger(__name__)
 
@@ -92,26 +99,16 @@ PROXIMITY_WHITE = QColor(230, 230, 230)  # within white band
 PROXIMITY_FAR = QColor(140, 140, 140)  # outside detection ring
 COMPARE_OUTLINE_COLOR = "#ffffff"  # damper-histogram compare lap
 
-# Text that explains a number (the caption of a tile, the title of an axis,
-# a note): dimmer than TEXT_COLOR, and still read without effort on a panel,
-# which MUTED_COLOR is not.
+# Classic palette exported for widgets that use the standalone Studio theme.
 SECONDARY_TEXT_COLOR = "#9aa4b0"
-# KPI tiles (widgets/_tiles.py): the face of a tile, and the colour of its
-# value for each level a caller can give it.
 TILE_COLOR = "#1c232c"
 KPI_LEVEL_COLORS: dict[str, str] = {
     "good": "#3fbf5a",
     "warn": "#e0a030",
     "bad": "#e0433a",
 }
-# The best time of a set: of a column of sector times, of the laps of a stint.
-BEST_TIME_COLOR = "#7ed957"
-# Stint tab: a lap with a pit stop, the line that joins the laps, the fuel.
-PIT_COLOR = "#ff5d6c"
-LAP_LINE_COLOR = "#8792a0"
 FUEL_COLOR = "#ffa040"
-# Sectors tab: one colour per sector (cycled beyond six) and, lightly, the
-# worst time of a column.
+# Sectors tab: one colour per sector (cycled beyond six).
 SECTOR_COLORS: tuple[str, ...] = (
     "#4ea3ff",
     "#ffa040",
@@ -120,7 +117,6 @@ SECTOR_COLORS: tuple[str, ...] = (
     "#c58bff",
     "#ffe066",
 )
-WORST_TIME_COLOR = "#e8998d"
 # ---------------------------------------------------------------------------
 # Track map and elevation panel
 # ---------------------------------------------------------------------------
@@ -169,7 +165,7 @@ BLIND_CREST_COLOR = "#ffa040"  # triangles where the road ahead is hidden
 BANKING_COLOR = QColor(120, 200, 255, 220)
 
 
-def trace_color(index: int) -> str:
+def map_trace_color(index: int) -> str:
     """Return the trace color at ``index`` modulo the palette."""
     return TRACE_COLORS[index % len(TRACE_COLORS)]
 
@@ -222,11 +218,126 @@ WHEEL_GRID_LAYOUT: tuple[tuple[str, int, int], ...] = (
 )
 
 
+# Studio opts in at window creation. Utility clients of create_app(), the
+# live overlays and the map keep their separate, stable colour contracts.
+_SKIN_KEY = "studio/skin"
+_LIGHT_KEY = "studio/light"
+_current = CLASSIC
+_local_styles: WeakKeyDictionary[QWidget, str] = WeakKeyDictionary()
+_TOKEN = re.compile(r"@([a-z_]+)")
+
+
+class _Appearance(QObject):
+    changed = Signal()
+
+
+_appearance: _Appearance | None = None
+
+
+def current_skin() -> Skin:
+    return _current
+
+
+def on_skin_change(slot: Callable[[], None]) -> None:
+    """Connect a QObject's bound method. Qt disconnects it when destroyed."""
+    global _appearance
+    if _appearance is None:
+        _appearance = _Appearance()
+    _appearance.changed.connect(slot)
+
+
+def _resolve(template: str) -> str:
+    return _TOKEN.sub(lambda m: str(getattr(_current, m[1])), template)
+
+
+def set_style(widget: QWidget, template: str) -> None:
+    """Bind local QSS containing @ink, @panel, etc. to the active palette."""
+    _local_styles[widget] = template
+    widget.setStyleSheet(_resolve(template))
+
+
+def install_studio_skin() -> None:
+    """Load Studio preferences once. Do not recolour other Qt entry points."""
+    if _current is not CLASSIC:
+        return
+    preferences = settings()
+    key = str(preferences.value(_SKIN_KEY, DEFAULT_SKIN))
+    light = settings_bool(preferences.value(_LIGHT_KEY, False), False)
+    _apply_skin(SKINS.get((key, light), SKINS[DEFAULT_SKIN, light]))
+
+
+def set_skin(key: str, light: bool) -> None:
+    """Switch in place. No workspace, window or capture is recreated."""
+    skin = SKINS[key, light]
+    if skin is _current:
+        return
+    _apply_skin(skin)
+    preferences = settings()
+    preferences.setValue(_SKIN_KEY, key)
+    preferences.setValue(_LIGHT_KEY, light)
+    preferences.sync()
+
+
+def _apply_skin(skin: Skin) -> None:
+    global _current
+    app = QApplication.instance()
+    if not isinstance(app, QApplication):
+        raise RuntimeError("Studio needs a QApplication")
+    _current = skin
+    configure_pyqtgraph()
+    if skin is CLASSIC:
+        apply_dark_palette(app)
+    else:
+        from .studio_styles import application_palette, studio_sheet
+
+        app.setPalette(application_palette(skin))
+        app.setStyleSheet(studio_sheet(skin, _studio_icons(user_dirs.data_dir(), skin.light)))
+    for widget, template in list(_local_styles.items()):
+        if isValid(widget):
+            widget.setStyleSheet(_resolve(template))
+    if _appearance is not None:
+        _appearance.changed.emit()
+
+
+_LIGHT_TRACES = (
+    "#065a98",
+    "#af332a",
+    "#147046",
+    "#925100",
+    "#76409b",
+    "#736000",
+    "#0c6c66",
+    "#963e17",
+    "#1a6383",
+    "#934924",
+    "#4b6a20",
+    "#914271",
+)
+
+
+def trace_color(index: int) -> str:
+    """Readable traces for analysis and legends; the map uses its own set."""
+    if _current is CLASSIC:
+        return map_trace_color(index)
+    slot = index % len(TRACE_COLORS)
+    if slot == 0:
+        return _current.blue
+    if slot == 1:
+        return _current.lap
+    return (_LIGHT_TRACES if _current.light else TRACE_COLORS)[slot]
+
+
+def wheel_color(wheel: str) -> str:
+    if _current.light:
+        return {"FL": "#095d9e", "FR": "#904d00", "RL": "#35731a", "RR": "#b02a39"}[wheel]
+    return WHEEL_COLORS[wheel]
+
+
 def configure_pyqtgraph() -> None:
     """Apply global pyqtgraph defaults. Idempotent."""
     pg.setConfigOptions(
-        background=BG_COLOR,
-        foreground=TEXT_COLOR,
+        background=_current.paper,
+        foreground=_current.ink,
         antialias=True,
         useOpenGL=False,  # Qt's 2D backend is enough: plots thin their traces to the screen
         enableExperimental=False,
@@ -277,13 +388,13 @@ _DOCK_ICON_PX = 32
 DOCK_ICON_NAMES: tuple[str, ...] = ("close", "float")
 
 
-def _draw_dock_icon(name: str) -> QImage:
+def _draw_dock_icon(name: str, light: bool = False) -> QImage:
     """The ``close`` cross or the ``float`` pair of windows, in the text colour."""
     image = QImage(_DOCK_ICON_PX, _DOCK_ICON_PX, QImage.Format.Format_ARGB32_Premultiplied)
     image.fill(Qt.GlobalColor.transparent)
     painter = QPainter(image)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-    pen = QPen(QColor(TEXT_COLOR))
+    pen = QPen(QColor("#243349" if light else TEXT_COLOR))
     pen.setWidthF(3.0)
     pen.setCapStyle(Qt.PenCapStyle.RoundCap)
     pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
@@ -294,7 +405,7 @@ def _draw_dock_icon(name: str) -> QImage:
     else:
         # A window in front of another one: "take this panel out".
         painter.drawRect(QRectF(13.0, 7.0, 12.0, 12.0))
-        painter.fillRect(QRectF(7.0, 13.0, 12.0, 12.0), QColor("#1c232c"))
+        painter.fillRect(QRectF(7.0, 13.0, 12.0, 12.0), QColor("#eaf1f5" if light else "#1c232c"))
         painter.drawRect(QRectF(7.0, 13.0, 12.0, 12.0))
     painter.end()
     return image
@@ -309,7 +420,7 @@ def _png_bytes(image: QImage) -> bytes:
     return bytes(buffer.data().data())
 
 
-def dock_icon_files() -> dict[str, Path]:
+def dock_icon_files(light: bool = False) -> dict[str, Path]:
     """Write the dock title-bar icons and return ``{name: file}``.
 
     The files live in ``<cache>/theme`` and are rewritten only when their
@@ -322,8 +433,8 @@ def dock_icon_files() -> dict[str, Path]:
         folder.mkdir(parents=True, exist_ok=True)
         files: dict[str, Path] = {}
         for name in DOCK_ICON_NAMES:
-            data = _png_bytes(_draw_dock_icon(name))
-            path = folder / f"dock-{name}.png"
+            data = _png_bytes(_draw_dock_icon(name, light))
+            path = folder / (f"dock-{name}-light.png" if light else f"dock-{name}.png")
             if not path.is_file() or path.read_bytes() != data:
                 path.write_bytes(data)
             files[name] = path
@@ -341,15 +452,24 @@ def _qss_url(path: Path) -> str | None:
     return f'url("{text}")'
 
 
-def style_sheet() -> str:
-    """The application style sheet, with the dock title-bar icons in place."""
-    files = dock_icon_files()
+@lru_cache(maxsize=2)
+def _studio_icons(profile: Path, light: bool) -> str:
+    """Keep the two icon sets separate for each active Studio profile."""
+    return _icons_qss(light)
+
+
+def _icons_qss(light: bool = False) -> str:
+    files = dock_icon_files(light)
     urls = {name: _qss_url(path) for name, path in files.items()}
     close, floating = urls.get("close"), urls.get("float")
     if not close or not floating:
-        # No rule: the style draws its own (dim) glyphs.
-        return _QSS.replace(_DOCK_ICON_RULES, "")
-    return _QSS.replace(_DOCK_ICON_RULES, _DOCK_ICON_RULES.format(close=close, floating=floating))
+        return ""
+    return _DOCK_ICON_RULES.format(close=close, floating=floating)
+
+
+def style_sheet() -> str:
+    """The original Fusion theme used by stand-alone Qt tools."""
+    return _QSS.replace(_DOCK_ICON_RULES, _icons_qss())
 
 
 # Touch-up specific widgets (dock title bars, splitter handles, scroll
@@ -485,6 +605,7 @@ __all__ = [
     "PROXIMITY_RED",
     "PROXIMITY_WHITE",
     "PROXIMITY_YELLOW",
+    "SKIN_NAMES",
     "STATUS_ERROR_COLOR",
     "TEXT_COLOR",
     "TRACE_COLORS",
@@ -492,10 +613,19 @@ __all__ = [
     "TYRE_LOCK",
     "TYRE_SLIDE",
     "TYRE_SPIN",
+    "Skin",
     "apply_dark_palette",
     "colour_ramp",
     "configure_pyqtgraph",
+    "current_skin",
     "dock_icon_files",
+    "install_studio_skin",
+    "map_trace_color",
+    "on_skin_change",
+    "set_skin",
+    "set_style",
+    "skin_colors",
     "style_sheet",
     "trace_color",
+    "wheel_color",
 ]

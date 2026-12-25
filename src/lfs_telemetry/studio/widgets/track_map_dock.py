@@ -143,6 +143,7 @@ from ...telemetry.track_map import (
     line_paint,
     paint_problem,
 )
+from .. import theme
 from ..charts._cursor import CursorLayer
 from ..i18n import tr
 from ..models import LapLoader
@@ -159,13 +160,11 @@ from ..theme import (
     MAP_PICTURE_OPACITY,
     MAP_REFERENCE_LINE_COLOR,
     MAP_SPEED_COLORS,
-    MUTED_COLOR,
-    SECONDARY_TEXT_COLOR,
     TEXT_COLOR,
     TYRE_BAND_COLORS,
     colour_ramp,
-    trace_color,
 )
+from ..theme import map_trace_color as trace_color
 from ._background import BackgroundJobs
 from ._format import format_lap_time_s
 from ._info_button import InfoButton
@@ -486,7 +485,7 @@ class TrackMapDock(QWidget):
         )
         self._colour_combo.activated.connect(self._on_colour_chosen)
         self._lap_label = QLabel(tr("Recorded lap"), self)
-        self._lap_label.setStyleSheet(f"color: {SECONDARY_TEXT_COLOR};")
+        theme.set_style(self._lap_label, "color: @soft;")
         self._lap_combo = QComboBox(self)
         self._lap_combo.setAccessibleName(self._lap_label.text())
         self._lap_combo.setToolTip(
@@ -551,9 +550,10 @@ class TrackMapDock(QWidget):
             else:
                 btn.setText(symbol)
             btn.setFixedSize(26, 26)
-            btn.setStyleSheet(
+            theme.set_style(
+                btn,
                 f"QToolButton {{ padding:0; font:600 11pt '{FONT_FAMILY}'; }}"
-                f"QToolButton:disabled {{ color:{MUTED_COLOR}; }}"
+                f"QToolButton:disabled {{ color:@soft; }}",
             )
             btn.setToolTip(tip)
             btn.setAccessibleName(tip)
@@ -599,7 +599,9 @@ class TrackMapDock(QWidget):
         self._line_key = QLabel(self)
         self._line_key.setTextFormat(Qt.TextFormat.RichText)
         self._line_key.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._line_key.setStyleSheet(f"color: {TEXT_COLOR}; font-weight: 600;")
+        self._line_key.setStyleSheet(
+            f"color: {TEXT_COLOR}; background: {MAP_BACKGROUND_COLOR}; font-weight: 600;"
+        )
         self._line_key.setMinimumWidth(1)
         self._line_key.hide()
 
@@ -634,31 +636,8 @@ class TrackMapDock(QWidget):
         self._playback_timer.setInterval(33)  # ~30 Hz
         self._playback_timer.timeout.connect(self._on_playback_tick)
 
-        from PySide6.QtGui import QPainter
-
-        from ..theme import BG_COLOR, GRID_COLOR, TRACE_COLORS
-
-        accent = TRACE_COLORS[0]
-
-        def replay_icon(symbol: QStyle.StandardPixmap, colour: str = TEXT_COLOR) -> QIcon:
-            """Keep the native media shapes but give them contrast on the dark panel."""
-            native = self.style().standardIcon(symbol)
-            icon = QIcon()
-            for mode, tint in ((QIcon.Mode.Normal, colour), (QIcon.Mode.Disabled, MUTED_COLOR)):
-                for size in (16, 32):
-                    image = native.pixmap(size, size)
-                    with QPainter(image) as painter:
-                        painter.setCompositionMode(
-                            QPainter.CompositionMode.CompositionMode_SourceIn
-                        )
-                        painter.fillRect(image.rect(), QColor(tint))
-                    icon.addPixmap(image, mode)
-            return icon
-
-        self._play_icon = replay_icon(QStyle.StandardPixmap.SP_MediaPlay, BG_COLOR)
-        self._pause_icon = replay_icon(QStyle.StandardPixmap.SP_MediaPause, BG_COLOR)
         self._btn_skip_back = _tb(
-            replay_icon(QStyle.StandardPixmap.SP_MediaSkipBackward),
+            QIcon(),
             tr("Back to start (keep paused)"),
         )
         self._btn_slow = _tb(
@@ -666,18 +645,19 @@ class TrackMapDock(QWidget):
             tr("Slow motion (decrease playback speed)"),
         )
         self._btn_play = _tb(
-            self._play_icon,
+            QIcon(),
             tr("Play / Pause animation along the lap"),
         )
         self._btn_play.setFixedWidth(34)
-        self._btn_play.setStyleSheet(
-            "QToolButton { padding:0; }"
-            f"QToolButton:enabled {{ background:{accent}; border-color:{accent}; }}"
-            f"QToolButton:enabled:hover {{ background:{QColor(accent).lighter(116).name()}; }}"
-            f"QToolButton:enabled:pressed {{ background:{QColor(accent).darker(115).name()}; }}"
+        theme.set_style(
+            self._btn_play,
+            "QToolButton {padding:0;}"
+            "QToolButton:enabled {background:@active; border-color:@active;}"
+            "QToolButton:enabled:hover {border-color:@ink;}"
+            "QToolButton:enabled:pressed {border-color:@accent;}",
         )
         self._btn_stop = _tb(
-            replay_icon(QStyle.StandardPixmap.SP_MediaStop),
+            QIcon(),
             tr("Stop and hide cursor"),
         )
         self._btn_fast = _tb(
@@ -685,13 +665,16 @@ class TrackMapDock(QWidget):
             tr("Speed up playback"),
         )
         self._btn_skip_fwd = _tb(
-            replay_icon(QStyle.StandardPixmap.SP_MediaSkipForward),
+            QIcon(),
             tr("Jump to end of lap"),
         )
 
+        self._apply_transport_skin()
+        theme.on_skin_change(self._apply_transport_skin)
+
         self._speed_label = QLabel("1×", self)
         self._speed_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._speed_label.setStyleSheet(f"color:{TEXT_COLOR}; font:600 10pt '{FONT_FAMILY}';")
+        theme.set_style(self._speed_label, f"color:@ink; font:600 10pt '{FONT_FAMILY}';")
         self._speed_label.ensurePolished()
         self._speed_label.setMinimumWidth(
             self._speed_label.fontMetrics().horizontalAdvance("0.25×")
@@ -705,12 +688,13 @@ class TrackMapDock(QWidget):
         self._scrub_slider = QSlider(Qt.Orientation.Horizontal, self)
         self._scrub_slider.setRange(0, 1000)
         self._scrub_slider.setValue(0)
-        self._scrub_slider.setStyleSheet(
-            f"QSlider::groove:horizontal {{ height:4px; background:{GRID_COLOR}; border-radius:2px; }}"
-            f"QSlider::sub-page:horizontal {{ background:{accent}; border-radius:2px; }}"
+        theme.set_style(
+            self._scrub_slider,
+            "QSlider::groove:horizontal { height:4px; background:@line; border-radius:2px; }"
+            "QSlider::sub-page:horizontal { background:@accent; border-radius:2px; }"
             "QSlider::handle:horizontal { width:12px; margin:-4px 0; border-radius:6px;"
-            f" background:{TEXT_COLOR}; }}"
-            f"QSlider::handle:horizontal:disabled {{ background:{MUTED_COLOR}; }}"
+            " background:@ink; }"
+            "QSlider::handle:horizontal:disabled { background:@soft; }",
         )
         self._scrub_slider.setToolTip(
             tr("Scrub through the lap. Drag to seek; the cursor and chart crosshairs follow."),
@@ -728,11 +712,9 @@ class TrackMapDock(QWidget):
         self._scrub_was_playing: bool = False
 
         self._time_label = QLabel("00:00.000", self)
-        self._time_label.setStyleSheet(f"color:{TEXT_COLOR}; font:600 11pt '{display_family()}';")
+        theme.set_style(self._time_label, f"color:@ink; font:600 11pt '{display_family()}';")
         self._duration_label = QLabel("00:00.000", self)
-        self._duration_label.setStyleSheet(
-            f"color:{SECONDARY_TEXT_COLOR}; font:600 9pt '{FONT_FAMILY}';"
-        )
+        theme.set_style(self._duration_label, f"color:@soft; font:600 9pt '{FONT_FAMILY}';")
         for label in (self._time_label, self._duration_label):
             # The thumb must stay under the pointer while the clock changes.
             label.ensurePolished()
@@ -800,6 +782,36 @@ class TrackMapDock(QWidget):
     # ------------------------------------------------------------------
     # Public hooks
     # ------------------------------------------------------------------
+
+    def _apply_transport_skin(self) -> None:
+        """Refresh only the controls. Track graphics keep the original map palette."""
+        from PySide6.QtGui import QPainter
+
+        skin = theme.current_skin()
+
+        def replay_icon(symbol: QStyle.StandardPixmap, colour: str = skin.ink) -> QIcon:
+            """Keep the native media shapes but give them contrast on the active panel."""
+            native = self.style().standardIcon(symbol)
+            icon = QIcon()
+            for mode, tint in ((QIcon.Mode.Normal, colour), (QIcon.Mode.Disabled, skin.soft)):
+                for size in (16, 32):
+                    image = native.pixmap(size, size)
+                    with QPainter(image) as painter:
+                        painter.setCompositionMode(
+                            QPainter.CompositionMode.CompositionMode_SourceIn
+                        )
+                        painter.fillRect(image.rect(), QColor(tint))
+                    icon.addPixmap(image, mode)
+            return icon
+
+        self._play_icon = replay_icon(QStyle.StandardPixmap.SP_MediaPlay, skin.hit)
+        self._pause_icon = replay_icon(QStyle.StandardPixmap.SP_MediaPause, skin.hit)
+        self._btn_play.setIcon(
+            self._pause_icon if self._playback_timer.isActive() else self._play_icon
+        )
+        self._btn_skip_back.setIcon(replay_icon(QStyle.StandardPixmap.SP_MediaSkipBackward))
+        self._btn_skip_fwd.setIcon(replay_icon(QStyle.StandardPixmap.SP_MediaSkipForward))
+        self._btn_stop.setIcon(replay_icon(QStyle.StandardPixmap.SP_MediaStop))
 
     def _on_lap_loaded(self, path: Path, lap: LapTelemetry) -> None:
         path = Path(path)
@@ -2392,7 +2404,7 @@ class TrackMapDock(QWidget):
             dlg,
         )
         hint.setWordWrap(True)
-        hint.setStyleSheet(f"color: {MUTED_COLOR};")
+        theme.set_style(hint, "color: @soft;")
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save

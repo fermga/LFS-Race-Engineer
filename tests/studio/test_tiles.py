@@ -16,7 +16,7 @@ pytest.importorskip("PySide6")
 from PySide6.QtWidgets import QApplication
 
 from lfs_telemetry.studio.app import create_app
-from lfs_telemetry.studio.theme import KPI_LEVEL_COLORS, TEXT_COLOR
+from lfs_telemetry.studio.theme import current_skin
 from lfs_telemetry.studio.widgets._format import EMDASH
 from lfs_telemetry.studio.widgets._tiles import KpiTile, TileRow
 from tests.studio._workbook_fixtures import dispose
@@ -76,16 +76,16 @@ def test_a_tile_with_nothing_to_show_reads_a_dash(qapp):
 def test_the_level_colours_the_value_and_nothing_else(qapp):
     tile = KpiTile("Fuel left")
     try:
-        assert TEXT_COLOR in tile._value.styleSheet()
+        assert current_skin().ink in tile._value.styleSheet()
         for level in ("good", "warn", "bad"):
             tile.set_value("1.4 laps", level=level)
-            assert KPI_LEVEL_COLORS[level] in tile._value.styleSheet()
-            assert KPI_LEVEL_COLORS[level] not in tile._title.styleSheet()
+            assert getattr(current_skin(), level) in tile._value.styleSheet()
+            assert getattr(current_skin(), level) not in tile._title.styleSheet()
         tile.set_value("12.0 laps")
-        assert TEXT_COLOR in tile._value.styleSheet(), "back to neutral without a level"
+        assert current_skin().ink in tile._value.styleSheet(), "back to neutral without a level"
         # A level nobody defined is neutral, not an error on screen.
         tile.set_value("x", level="purple")
-        assert TEXT_COLOR in tile._value.styleSheet()
+        assert current_skin().ink in tile._value.styleSheet()
     finally:
         dispose(tile)
 
@@ -124,7 +124,7 @@ def test_clear_values_leaves_a_dash_in_every_tile(row):
     for index in range(11):
         tile = row.tile(f"k{index}")
         assert (tile.value_text(), tile.note_text()) == (EMDASH, "")
-        assert TEXT_COLOR in tile._value.styleSheet()
+        assert current_skin().ink in tile._value.styleSheet()
 
 
 def test_the_tiles_wrap_when_the_window_is_narrow(row):

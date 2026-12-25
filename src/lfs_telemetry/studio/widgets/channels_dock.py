@@ -40,10 +40,10 @@ from PySide6.QtWidgets import (
 
 from ...lfs_paths import settings as app_settings
 from ...telemetry.channels import CHANNELS
+from .. import theme
 from ..i18n import tr
 from ..models import ChannelTreeModel
 from ..signals import SignalBus
-from ..theme import STATUS_ERROR_COLOR
 from ..workbooks import MAX_CHANNELS_PER_COMPONENT
 
 # Hard cap on simultaneously plotted channels: above this the chart
@@ -120,7 +120,7 @@ class ChannelsDock(QWidget):
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         self._empty = QLabel(tr("No matching channels"), self)
         self._empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._empty.setStyleSheet("color: #b6c2ce;")
+        theme.set_style(self._empty, "color: @soft;")
         self._search = QLineEdit(self)
         self._search.setPlaceholderText(tr("Name, ID or unit…"))
         self._search.setAccessibleName(self._search.placeholderText())
@@ -132,13 +132,16 @@ class ChannelsDock(QWidget):
         for button in (self._available_only, self._selected_only):
             button.setCheckable(True)
             button.setCursor(Qt.CursorShape.PointingHandCursor)
-            button.setStyleSheet("""
-                QPushButton { padding: 4px 6px; color: #c4cfda; }
+            theme.set_style(
+                button,
+                """
+                QPushButton { padding: 4px 6px; color: @ink; }
                 QPushButton:checked {
-                    color: #d6f1ff; background: #183e5c; border-color: #52baff;
+                    color: @hit; background: @active; border-color: @accent;
                 }
-                QPushButton:focus { border-color: white; }
-            """)
+                QPushButton:focus { border-color: @accent; }
+            """,
+            )
             button.toggled.connect(self._filter_rows)
             filters.addWidget(button, 1)
 
@@ -200,6 +203,12 @@ class ChannelsDock(QWidget):
         self._update_status()
         self._update_availability()
 
+        theme.on_skin_change(self._recolour_groups)
+
+    def _recolour_groups(self) -> None:
+        for i in range(self._model.rowCount()):
+            self._model.item(i, 0).setForeground(QColor(theme.current_skin().accent))
+
     def _prepare_groups(self) -> list[list[tuple[str, str]]]:
         """Cache each fixed tree row once, including the original English name."""
         groups = []
@@ -208,7 +217,7 @@ class ChannelsDock(QWidget):
             font = self.font()
             font.setBold(True)
             group.setFont(font)
-            group.setForeground(QColor("#a5deff"))
+            group.setForeground(QColor(theme.current_skin().accent))
             rows = []
             for j in range(group.rowCount()):
                 item = group.child(j, 0)
@@ -377,9 +386,7 @@ class ChannelsDock(QWidget):
                     "Maximum {n} channels at once — untick one before adding another.",
                 ).format(n=self._channel_limit),
             )
-            self._status.setStyleSheet(
-                f"color: {STATUS_ERROR_COLOR}; padding: 2px; font-weight: bold;"
-            )
+            theme.set_style(self._status, "color: @bad; padding: 2px; font-weight: bold;")
             return
         else:
             # A new channel goes last, so the existing ones keep their
@@ -404,7 +411,7 @@ class ChannelsDock(QWidget):
                 max=self._channel_limit,
             )
         self._status.setText(text)
-        self._status.setStyleSheet("color: #a5deff; padding: 2px;")
+        theme.set_style(self._status, "color: @accent; padding: 2px;")
         if self._selected_only.isChecked():
             self._filter_rows()
 

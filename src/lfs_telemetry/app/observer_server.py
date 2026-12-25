@@ -46,6 +46,7 @@ from pathlib import Path
 from typing import Any
 
 from ..app_paths import data_dir
+from ..appearance import SKINS
 from ..telemetry.observer_feed import observer_state
 from ..telemetry.protocol.packets import SPECTATOR_HUD_MODES, SPECTATOR_VIEWS
 from .observer_page import PAGE
@@ -420,6 +421,7 @@ class ObserverServer:
         self._environment: str | None = None
         self._events: list[dict[str, Any]] = []
         self._revision = 0
+        self._appearance: dict[str, str | bool] | None = None
         self._documents: dict[str, bytes] = {
             # Before the first snapshot: the picture of an empty track.
             "/state.json": _encode(observer_state({})),
@@ -440,13 +442,32 @@ class ObserverServer:
     # What it serves
     # ------------------------------------------------------------------
 
+    def set_appearance(self, key: str, light: bool) -> None:
+        """Share only a built-in palette ID, even while the engineer is waiting.
+
+        Refresh the two cached timing documents in place. Publishing a new session
+        here could revoke camera, pit or video grants on an otherwise idle server.
+        """
+        if type(light) is not bool or (key, light) not in SKINS:
+            raise ValueError("Invalid Observer appearance")
+        appearance: dict[str, str | bool] = {"skin": key, "light": light}
+        with self._lock:
+            if self._appearance == appearance:
+                return
+            self._appearance = appearance
+            for documents in (self._documents, self._empty_track):
+                current = json.loads(documents["/state.json"])
+                current["appearance"] = appearance
+                documents["/state.json"] = _encode(current)
+
     def set_state(self, state: dict[str, Any]) -> None:
         """Publish timing without the retired spectator sample, even for an older producer."""
         public = state
         if "camera_pedals" in state:
             public = state.copy()
             del public["camera_pedals"]
-        body = _encode_timing(public)
+        appearance = self._appearance
+        body = _encode_timing({**public, "appearance": appearance} if appearance else public)
         engineer = state.get("me") is not None
         session = state.get("session")
         away = bool(
@@ -467,6 +488,9 @@ class ObserverServer:
                     self._video.close()
                     # Reject any request still reading the previous mode's body.
                     self._video = VideoSignal() if self._lan else None
+            if appearance is not self._appearance:
+                # A concurrent palette change won the lock during encoding.
+                body = _encode_timing({**public, "appearance": self._appearance})
             self._documents["/state.json"] = body
             if self._server and not self._lan and (not engineer or state.get("live")):
                 if self._remote_session is None:
@@ -598,9 +622,19 @@ class ObserverServer:
         with self._lock:
             self._documents[path] = body
 
+    def themed_page(self, page: bytes) -> bytes:
+        """Set the first paint before translations and the first timing poll arrive."""
+        appearance = self._appearance
+        if not appearance:
+            return page
+        mode = "light" if appearance["light"] else "dark"
+        # set_appearance accepts only IDs from the built-in catalogue.
+        attributes = f'<html data-skin="{appearance["skin"]}" data-mode="{mode}" '
+        return page.replace(b"<html ", attributes.encode("ascii"), 1)
+
     def _get(self, path: str) -> tuple[bytes, str] | None:
         if path in ("/", "/index.html"):
-            return PAGE.encode("utf-8"), _HTML
+            return self.themed_page(PAGE.encode("utf-8")), _HTML
         if path == "/Oxanium.ttf":
             font = _display_font()
             return (font, "font/ttf") if font else None

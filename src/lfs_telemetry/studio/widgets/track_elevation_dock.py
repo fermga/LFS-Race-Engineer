@@ -91,6 +91,8 @@ from ...telemetry.track.loader import cached_track_geometry
 from ...telemetry.track.overlay import track_to_environment
 from ...telemetry.track.smx import ENVIRONMENT_NAMES, SmxMesh, find_smx_for_track, parse_smx
 from ...telemetry.track_map import LapTrace, lap_trace
+from .. import theme
+from ..chart_theme import guide_color, style_axis, style_plot
 from ..i18n import channel_label, tr
 from ..models import LapLoader
 from ..signals import SignalBus
@@ -98,13 +100,9 @@ from ..theme import (
     BANKING_COLOR,
     BLIND_CREST_COLOR,
     CURSOR_COLOR,
-    ELEVATION_FILL_COLOR,
-    ELEVATION_LINE_COLOR,
     ELEVATION_TERRAIN_COLOR,
     MAP_FINISH_COLOR,
     MAP_SECTOR_COLOR,
-    MUTED_COLOR,
-    TEXT_COLOR,
 )
 from ._background import BackgroundJobs
 from ._plot_items import CursorDot, round_length
@@ -388,18 +386,12 @@ class TrackElevationDock(QWidget):
         self._user_zoomed = False
 
         self._plot = pg.PlotWidget(self)
-        self._plot.setBackground(None)
         self._plot.setMenuEnabled(False)
         self._plot.hideButtons()
         self._plot.showGrid(x=False, y=True, alpha=0.12)
         height = display_for(_HEIGHT_COLUMN)
-        self._plot.getAxis("left").setLabel(
-            f"{channel_label(_HEIGHT_COLUMN)} [{height.unit}]", color=TEXT_COLOR
-        )
-        self._plot.getAxis("bottom").setLabel(tr("lap position [m]"), color=TEXT_COLOR)
-        for ax in ("left", "bottom"):
-            axis = self._plot.getAxis(ax)
-            axis.setTextPen(pg.mkPen(MUTED_COLOR))
+        self._plot.getAxis("left").setLabel(f"{channel_label(_HEIGHT_COLUMN)} [{height.unit}]")
+        self._plot.getAxis("bottom").setLabel(tr("lap position [m]"))
         # The numbers of the corners run along the top edge, outside the
         # data: the profile is read against the map with them.
         self._corner_axis = self._plot.getAxis("top")
@@ -408,8 +400,6 @@ class TrackElevationDock(QWidget):
         numbers.setPixelSize(12)
         numbers.setBold(True)
         self._corner_axis.setTickFont(numbers)
-        self._corner_axis.setTextPen(pg.mkPen(TEXT_COLOR))
-        self._corner_axis.setPen(pg.mkPen(MUTED_COLOR))
         self._corner_ticks: list[tuple[float, str]] = []
         self._plot.hideAxis("top")
 
@@ -420,8 +410,7 @@ class TrackElevationDock(QWidget):
         self._banking_vb.setMouseEnabled(x=False, y=False)
         self._plot.scene().addItem(self._banking_vb)
         self._banking_axis = pg.AxisItem("right")
-        self._banking_axis.setLabel(tr("banking [deg]"), color=MUTED_COLOR)
-        self._banking_axis.setTextPen(pg.mkPen(MUTED_COLOR))
+        self._banking_axis.setLabel(tr("banking [deg]"))
         self._plot.plotItem.layout.addItem(self._banking_axis, 2, 3)
         self._banking_axis.linkToView(self._banking_vb)
         self._banking_axis.hide()
@@ -430,11 +419,7 @@ class TrackElevationDock(QWidget):
         self._sync_banking_vb()
 
         # The profile of the track: a line with a soft fill under it.
-        self._profile = pg.PlotCurveItem(
-            pen=pg.mkPen(ELEVATION_LINE_COLOR, width=1.8),
-            brush=pg.mkBrush(ELEVATION_FILL_COLOR),
-            antialias=True,
-        )
+        self._profile = pg.PlotCurveItem(antialias=True)
         self._profile.setZValue(5)
         self._profile.hide()
         self._plot.addItem(self._profile, ignoreBounds=True)
@@ -461,18 +446,11 @@ class TrackElevationDock(QWidget):
             item.hide()
             self._plot.addItem(item, ignoreBounds=True)
         self._banking_curve = pg.PlotDataItem(
-            pen=pg.mkPen(BANKING_COLOR, width=1.4),
             antialias=True,
             connect="finite",
             name="banking_deg",
         )
-        banking_zero = QColor(BANKING_COLOR)
-        banking_zero.setAlpha(60)
-        self._banking_zero = pg.InfiniteLine(
-            pos=0.0,
-            angle=0,
-            pen=pg.mkPen(banking_zero, style=Qt.PenStyle.DashLine),
-        )
+        self._banking_zero = pg.InfiniteLine(pos=0.0, angle=0)
         for item in (self._banking_curve, self._banking_zero):
             item.hide()
             self._banking_vb.addItem(item)
@@ -488,7 +466,7 @@ class TrackElevationDock(QWidget):
         self._legend = QLabel(self)
         self._legend.setTextFormat(Qt.TextFormat.RichText)
         self._legend.setWordWrap(True)
-        self._legend.setStyleSheet(f"color: {TEXT_COLOR}; font-size: 11px;")
+        theme.set_style(self._legend, "color: @ink; font-size: 11px;")
         self._legend.hide()
         self._legend_plain = ""
 
@@ -496,7 +474,7 @@ class TrackElevationDock(QWidget):
         self._status = QLabel(self)
         self._status.setWordWrap(True)
         self._status.setTextFormat(Qt.TextFormat.PlainText)
-        self._status.setStyleSheet(f"color: {MUTED_COLOR}; font-size: 11px;")
+        theme.set_style(self._status, "color: @soft; font-size: 11px;")
         self._status.hide()
 
         layout = QVBoxLayout(self)
@@ -515,6 +493,42 @@ class TrackElevationDock(QWidget):
         signals.x_axis_changed.connect(self._on_axis_changed)
         loader.lap_loaded.connect(self._on_lap_loaded)
         loader.lap_failed.connect(self._on_lap_failed)
+        self._apply_skin()
+        theme.on_skin_change(self._apply_skin)
+
+    def _apply_skin(self) -> None:
+        """Style the profile without moving the view or changing the surface strip."""
+        style_plot(self._plot)
+        style_axis(self._corner_axis)
+        style_axis(self._banking_axis)
+        skin = theme.current_skin()
+        fill = QColor(skin.ink)
+        fill.setAlpha(34)
+        self._profile.setPen(pg.mkPen(skin.ink, width=1.8))
+        self._profile.setBrush(pg.mkBrush(fill))
+        banking = QColor(skin.blue if skin.light else BANKING_COLOR)
+        self._banking_curve.setPen(pg.mkPen(banking, width=1.4))
+        banking.setAlpha(60)
+        self._banking_zero.setPen(pg.mkPen(banking, style=Qt.PenStyle.DashLine))
+        pen = self._dot.pen()
+        pen.setColor(QColor(guide_color()))
+        self._dot.setPen(pen)
+        self._dot.setBrush(pg.mkBrush(guide_color()))
+        for line, name in zip(self._mark_lines, self._mark_names, strict=False):
+            self._style_mark(line, name)
+        self._update_legend()
+
+    @staticmethod
+    def _style_mark(line: pg.InfiniteLine, name: str) -> None:
+        skin = theme.current_skin()
+        finish = not name.startswith("S")
+        color = MAP_FINISH_COLOR if finish else MAP_SECTOR_COLOR
+        if skin.light:
+            color = skin.ink if finish else skin.soft
+        line.setPen(
+            pg.mkPen(color, width=1, style=Qt.PenStyle.DashLine if finish else Qt.PenStyle.DotLine)
+        )
+        line.label.setColor(skin.ink)
 
     # ------------------------------------------------------------------
     # Slots
@@ -1014,21 +1028,14 @@ class TrackElevationDock(QWidget):
                     angle=90,
                     movable=False,
                     label="",
-                    labelOpts={"position": 0.95, "color": TEXT_COLOR},
+                    labelOpts={"position": 0.95},
                 )
                 line.setZValue(2)
                 self._plot.addItem(line, ignoreBounds=True)
                 self._mark_lines.append(line)
                 self.stats["items_created"] += 1
             line = self._mark_lines[slot]
-            finish = not name.startswith("S")
-            line.setPen(
-                pg.mkPen(
-                    MAP_FINISH_COLOR if finish else MAP_SECTOR_COLOR,
-                    width=1,
-                    style=Qt.PenStyle.DashLine if finish else Qt.PenStyle.DotLine,
-                )
-            )
+            self._style_mark(line, name)
             # Shown first: a label that is not on screen does not take a new text.
             line.show()
             line.setValue(at)
@@ -1064,7 +1071,13 @@ class TrackElevationDock(QWidget):
             for rgba, name in zip(_SURFACE_RGBA, names, strict=False):
                 entries.append((QColor(*rgba[:3]).name(), "■", name))
         if self._banking_item is not None:
-            entries.append((BANKING_COLOR.name(), "—", tr("banking (right-hand axis)")))
+            entries.append(
+                (
+                    self._banking_curve.opts["pen"].color().name(),
+                    "—",
+                    tr("banking (right-hand axis)"),
+                )
+            )
         self._legend_plain = " · ".join(f"{glyph} {name}" for _colour, glyph, name in entries)
         self._legend.setText(
             "  ·  ".join(

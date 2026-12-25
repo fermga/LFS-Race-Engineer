@@ -31,7 +31,7 @@ from lfs_telemetry.studio.theme import (  # noqa: E402
     MAP_LOSS_COLOR,
     MAP_NEUTRAL_LAP_COLOR,
     TYRE_BAND_COLORS,
-    trace_color,
+    map_trace_color,
 )
 from lfs_telemetry.studio.widgets.live_modules import tyre_risk  # noqa: E402
 from lfs_telemetry.studio.widgets.track_map_dock import TrackMapDock  # noqa: E402
@@ -149,7 +149,7 @@ def test_one_lap_is_drawn_in_its_colour_and_the_time_gained_says_it_needs_two(sc
     assert dock._mode == PAINT_LAP and dock._colour_combo.currentData() == PAINT_LAP
     assert _shown_paths(dock) == [] and not dock._legend.isVisible()
     pen = dock._lines[lap.source_path].opts["pen"]
-    assert pen.color().name() == trace_color(0)
+    assert pen.color().name() == map_trace_color(0)
     text, enabled, why = _entry(dock, PAINT_DELTA)
     assert not enabled
     assert text == f"{tr('Time gained / lost')} ({tr('select two laps')})"
@@ -252,7 +252,7 @@ def test_choice_of_datum_is_kept_and_falls_back_while_it_cannot_be_drawn(scene):
     # One lap left: the time gained cannot be painted, so the lap is drawn in its colour ...
     deliver(bus, loader, [one])
     assert dock._mode == PAINT_LAP and _shown_paths(dock) == []
-    assert dock._lines[one.source_path].opts["pen"].color().name() == trace_color(0)
+    assert dock._lines[one.source_path].opts["pen"].color().name() == map_trace_color(0)
     # ... and it is back as soon as there are two again.
     deliver(bus, loader, [one, two])
     assert dock._mode == PAINT_DELTA and len(_shown_paths(dock)) == 1
@@ -260,8 +260,8 @@ def test_choice_of_datum_is_kept_and_falls_back_while_it_cannot_be_drawn(scene):
     _choose(dock, PAINT_LAP)
     assert dock._mode == PAINT_LAP and _shown_paths(dock) == [] and not dock._legend.isVisible()
     assert [dock._lines[lap.source_path].opts["pen"].color().name() for lap in (one, two)] == [
-        trace_color(0),
-        trace_color(1),
+        map_trace_color(0),
+        map_trace_color(1),
     ]
     assert dock._lap_combo.isVisible()
     dock._on_painted_lap_chosen(1)

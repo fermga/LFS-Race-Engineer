@@ -18,6 +18,7 @@ from lfs_telemetry.telemetry.protocol.packets import (
     DL_ENGINE,
     DL_FUELWARN,
     DL_OILWARN,
+    DL_PITSPEED,
     DLF_ENGINE_SEVERE,
     PITLANE_ENTER,
     PITLANE_EXIT,
@@ -219,6 +220,20 @@ def test_the_values_of_the_car_are_dropped_when_samples_stop(tmp_path):
     assert snap["current_lap_ms"] is None and snap["tyres"] == []
     assert snap["armed"] is True and snap["samples"] == 10
     assert len(snap["standings"]) == 2, "what InSim reports is still published"
+
+
+def test_only_own_limiter_transitions_request_an_early_frame(tmp_path):
+    live = LiveFeed(tmp_path / "live.json", StatusReporter(io.StringIO()))
+    ctx = new_context()
+    for t, (plid, mask, changed) in enumerate(
+        [(2, DL_PITSPEED, False), (1, DL_PITSPEED, True), (1, DL_PITSPEED, False), (1, 0, True)]
+    ):
+        ctx.alert_changed.clear()
+        sample = arrive(make_sample(1000 + t * 10, ctx=ctx))
+        sample.outgauge.player_id = plid
+        sample.outgauge.show_lights = mask
+        live.take(sample, now=1 + t / 100)
+        assert ctx.alert_changed.is_set() is changed
 
 
 def test_show_lights_follow_outgauge_through_a_pit_stop(tmp_path):

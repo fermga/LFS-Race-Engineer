@@ -5,6 +5,35 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+- Keep the selected **Pit limiter** panel visible. With the limiter off on
+  track, it shows only its status and the configured speed limit. Switching
+  it on or entering the pit lane adds speed, delta and overspeed warnings.
+  Flag alerts still appear on demand. New flag and pit signals can now
+  trigger an immediate update between regular snapshots.
+- Recognize practice sessions with no scheduled laps. Ignore the one-hour
+  placeholder LFS sends for untimed laps and splits in live timing, pace
+  and predictions. Keep the crossing, raw telemetry and session clock.
+- Spectator Auto adapts camera shots to the action. It follows closing
+  groups and overtakes, looks for personal improvements in practice and
+  potential pole laps in qualifying, and gives priority to race finishes
+  and major incidents. Manual camera changes still take over.
+- Open **Configure LFS…** on the menu bar. On Windows, select your LFS folder
+  to review and apply OutSim and OutGauge settings or undo the last change.
+  Start LFS with InSim in its usual screen mode, in a window or in full screen.
+  Manual setup and spectator timing instructions remain available.
+- Make Studio and Observer timings easier to compare across all twelve skins.
+  Lap traces use different line styles, close sector times get a tighter
+  scale, and narrow analysis panels keep all four wheel readings in view.
+- Choose from twelve Studio skins, including **CESAV**, in **Personalization**.
+  Switch between light and dark modes, hide the Live for Speed logo on the
+  menu bar or replace it with your own image. Studio remembers these choices.
+  Open Observer pages follow skin and mode changes automatically. The image
+  stays in Studio, and maps and video remain unfiltered.
+- Studio's Observer tab groups local access, video and private invitations.
+  Spectator mode shows when camera control is available. Each invited
+  device has its own camera or pit stop permission.
+- In Analysis, Tyres now follows Stint. Suspension, Dampers and Handling
+  balance are grouped together at the end of the tab bar.
 - Replay an action from the Observer log and switch to the driver involved
   once LFS confirms the jump and identifies the car in the multiplayer replay.
 - Select or deselect all driving overlays and restore the previous selection

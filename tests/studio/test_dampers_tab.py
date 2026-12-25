@@ -30,7 +30,12 @@ from PySide6.QtWidgets import QScrollArea, QToolBar, QToolButton
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.signals import SignalBus
-from lfs_telemetry.studio.theme import COMPARE_OUTLINE_COLOR, MUTED_COLOR, TEXT_COLOR, WHEEL_COLORS
+from lfs_telemetry.studio.theme import (
+    COMPARE_OUTLINE_COLOR,
+    MUTED_COLOR,
+    WHEEL_COLORS,
+    current_skin,
+)
 from lfs_telemetry.studio.widgets import _chart_export, help_dialog
 from lfs_telemetry.studio.widgets.dampers_tab import (
     DampersTab,
@@ -282,7 +287,7 @@ def test_the_axis_titles_can_be_read(studio, lap_a):
     assert bottom.labelText == tr("damper speed ({unit})").format(unit="mm/s")
     for axis in (left, bottom):
         # In the colour of the text, not in the muted grey they were lost in.
-        assert axis.labelStyle["color"] == TEXT_COLOR != MUTED_COLOR
+        assert axis.labelStyle["color"] == current_skin().ink != MUTED_COLOR
         assert axis.labelStyle["font-size"] == "9pt"
         assert axis.autoSIPrefix is False
 
@@ -500,8 +505,8 @@ def test_high_speed_summary_keeps_tied_wheels_and_signed_sides(studio):
     b = _lap("b.csv", {"FL": high, "FR": high, "RL": low, "RR": low})
     deliver_laps(bus, loader, [a, b])
     text = _comparison(tab)
-    assert f"FL FR {tr('Bump')} +50.0 {tr('pp')}" in text
-    assert f"RL {tr('Rebound')} −50.0 {tr('pp')}" in text
+    assert f"■ FL ■ FR {tr('Bump')} +50.0 {tr('pp')}" in text
+    assert f"■ RL {tr('Rebound')} −50.0 {tr('pp')}" in text
     assert "RR" not in text
 
 

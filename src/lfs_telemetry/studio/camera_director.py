@@ -6,11 +6,11 @@ import math
 from typing import Any
 
 from ..telemetry.protocol.packets import SPECTATOR_HUD_MODES, SPECTATOR_VIEWS, VIEW_CAM
+from .camera_auto import ShotPlanner
 from .i18n import tr
 from .observer_spectator import SpectatorFeed
 
 _Row = dict[str, Any]
-_HOLD_S = 9.0
 _CONFIRM_S = 1.5
 _KEEP_VIEW = 255
 
@@ -82,7 +82,9 @@ class CameraDirector:
         self._rows: dict[int, _Row] = {}
         self._alerts: dict[tuple[Any, ...], tuple[int, float]] = {}
         self._picks: list[_Row] = []
-        self._auto_pick: _Row | None = None
+        self._plan = ShotPlanner()
+        self._session: tuple[Any, ...] | None = None
+        self._replay_ms: int | None = None
         self._leader: int | None = None
         self._ahead: int | None = None
         self._behind: int | None = None
@@ -90,7 +92,6 @@ class CameraDirector:
         self._auto = False
         self._initial_view = initial_tv
         self._initial_auto = initial_auto
-        self._last_cut = -math.inf
         self._last_update = -math.inf
         self._seen: tuple[int | None, int | None] = (None, None)
         self._hud = ""
@@ -110,7 +111,9 @@ class CameraDirector:
         self._alerts.clear()
         self._rows.clear()
         self._picks.clear()
-        self._auto_pick = None
+        self._plan = ShotPlanner()
+        self._session = None
+        self._replay_ms = None
 
     def status(self) -> _Row:
         return {
@@ -161,7 +164,7 @@ class CameraDirector:
     def _suggestions(self, state: _Row, now: float) -> None:
         active: dict[tuple[Any, ...], tuple[int, float]] = {}
         picks: list[_Row] = []
-        manual_only: set[int] = set()
+        self._plan.prepare(state, self._rows, self._leader, now)
 
         def notice(
             key: tuple[Any, ...],
@@ -169,7 +172,6 @@ class CameraDirector:
             label: str,
             duration: float,
             detail: str = "",
-            manual: bool = False,
         ) -> None:
             record = self._alerts.get(key)
             if record is None:
@@ -177,8 +179,8 @@ class CameraDirector:
                 record = self._serial, now
             active[key] = record
             if now - record[1] < duration:
-                if manual:
-                    manual_only.add(record[0])
+                if key[0] in ("incident", "pit", "track"):
+                    self._plan.event(key[0], car, now - record[1])
                 picks.append(
                     {
                         "id": record[0],
@@ -205,6 +207,7 @@ class CameraDirector:
                 )
 
         for kind, car, split, gain in _improving(state, self._rows):
+            self._plan.timed_lap(kind, car, split, gain, state["session"]["sectors"])
             target = tr("vs pole") if kind == "pole" else tr("vs PB")
             label = tr("S{n}").format(n=split) + f" · {target} {gain / 1000:.3f} s"
             notice((kind, car["plid"], car.get("lap")), car, label, math.inf)
@@ -226,29 +229,11 @@ class CameraDirector:
                     label + suffix,
                     3.0 if light else 5.0,
                     detail,
-                    light,
                 )
             if car.get("yellow") or events.get("off_path"):
                 label = tr("Off course") if events.get("off_path") else tr("Yellow flag")
                 notice(("track", plid), car, label + suffix, 5.0)
         self._alerts = active
-        # Auto uses racing relevance. The buttons stay in classification
-        # order even when two battles swap urgency between samples.
-        priority = {"incident": 0, "pole": 1, "battle": 2, "improving": 2, "pit": 3, "track": 4}
-
-        def rank(pick: _Row) -> tuple[int, int]:
-            # Keep the existing battle and split ranking on equal priority.
-            severity = 0
-            if pick["kind"] == "incident":
-                impact = self._rows[pick["plid"]]["events"].get("impact")
-                severity = {"strong": 0, "medium": 1}.get(impact, 2)
-            return priority[pick["kind"]], severity
-
-        self._auto_pick = min(
-            (pick for pick in picks if pick["id"] not in manual_only),
-            key=rank,
-            default=None,
-        )
         self._picks = sorted(picks, key=lambda p: (p["pos"] or math.inf, p["plid"], p["id"]))
 
     def _cut(self, feed: SpectatorFeed, plid: int, view: int, now: float) -> bool:
@@ -268,15 +253,13 @@ class CameraDirector:
             self._failed_until = now + 2.5
             return False
         self._pending = (plid, view, now)
-        self._last_cut = now
         return True
 
-    def _automatic(self, feed: SpectatorFeed, now: float) -> None:
-        if not self._auto or self._pending or now - self._last_cut < _HOLD_S:
-            return
-        target = self._auto_pick["plid"] if self._auto_pick else self._leader
-        if target and target != self._seen[0]:
-            self._cut(feed, target, _KEEP_VIEW, now)
+    def _automatic(self, feed: SpectatorFeed, now: float, *, immediate: bool = False) -> None:
+        if self._auto and not self._pending:
+            target = self._plan.select(self._seen[0], now, immediate=immediate)
+            if target is not None:
+                self._cut(feed, target, _KEEP_VIEW, now)
 
     def command(self, feed: SpectatorFeed, cmd: _Row, now: float) -> bool:
         if (
@@ -299,8 +282,7 @@ class CameraDirector:
             self._failed_until = -math.inf
             self._auto = cmd["auto"]
             if self._auto:
-                self._last_cut = -math.inf
-                self._automatic(feed, now)
+                self._automatic(feed, now, immediate=True)
             else:
                 feed.cancel_camera()
                 self._pending = None
@@ -334,6 +316,21 @@ class CameraDirector:
         if token != self._token or now - self._last_update > _CONFIRM_S:
             self.stop(feed)
             self._token = token
+        session = state["session"]
+        identity = (session.get("track"), session.get("epoch"), session.get("replay"))
+        playhead = session.get("replay_ms")
+        rewound = (
+            playhead is not None and self._replay_ms is not None and playhead < self._replay_ms
+        )
+        reset = identity != self._session or rewound
+        if reset:
+            self._alerts.clear()
+            self._session = identity
+            self._replay_ms = None
+        if reset or session["mode"] != self._plan.mode:
+            self._plan = ShotPlanner(session["mode"])
+        if playhead is not None:
+            self._replay_ms = playhead
         self._last_update = now
         self._hud = snap.get("camera_hud", "")
         self._rows = {r["plid"]: r for r in state["rows"] if visible_driver(r)}
@@ -360,8 +357,6 @@ class CameraDirector:
         if self._initial_auto and seen[0] in self._rows and seen[1] is not None:
             self._initial_auto = False
             self._auto = True
-            # Give the first shot the same minimum hold as any later cut.
-            self._last_cut = now
         if self._initial_view and seen[0] is not None and seen[0] in self._rows:
             self._cut(feed, seen[0], VIEW_CAM, now)
         self._automatic(feed, now)

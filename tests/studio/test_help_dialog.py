@@ -189,9 +189,17 @@ def test_no_formula_from_before_the_physics_fixes_is_left():
 def test_guide_uses_studio_labels_for_live_data_and_replays(pages, language):
     page = pages[language]
     label = partial(tr, language=language)
-    tools = label("&Tools").replace("(&T)", "").replace("&", "")
-    for action in ("Configure LFS…", "Capture settings…"):
-        assert f"{tools} → {label(action)}" in page
+    configure = label("Configure LFS…")
+    assert f"→ {configure}" not in page
+    assert f"{configure} → {label('Capture settings…')}" in page
+    for step in (
+        "Automatic",
+        "Choose LFS folder…",
+        "Apply changes",
+        "Start LFS with InSim",
+        "Manual",
+    ):
+        assert label(step) in page
     launcher = ("Observer", "Spectator", "Launch LFS for spectating")
     assert " → ".join(map(label, launcher)) in page
     for option in ("Show pedals in LFS", "Hide chase mirror", "Race engineer"):

@@ -37,9 +37,17 @@ is set in `[tool.coverage.report]` in `pyproject.toml`.
   and fails the run if they change. Use `lfs_telemetry.lfs_paths.settings()`
   for settings and `lfs_telemetry.user_dirs` for folders.
 - **Keep the game folder separate.** Telemetry comes over the network.
-  Import copies from outside the game folder. *Tools → Configure LFS…*
-  shows settings for the user to copy by hand.
-  On Windows, *Launch LFS for spectating* passes only the configured
+  Import copies from outside the game folder. Manual setup only checks
+  the clipboard at the user's request. Never log or store the copied text.
+- **Limit automatic setup to the selected local Windows installation.**
+  With LFS closed, inspect `cfg.txt` only on request. Require a preview
+  and confirmation before applying or undoing persistent OutSim and
+  OutGauge changes. Keep one undo per installation in the local profile,
+  limited to affected settings. Reject conflicts and unsafe file access.
+  Starting LFS separately passes the InSim port and optional display mode.
+  Never start capture, sharing or spectator options with that action.
+- **Keep spectator launch separate.** On Windows, *Launch LFS for
+  spectating* passes only the configured
   InSim port to the selected `LFS.exe`. Two independent launch options
   allow temporary changes to `cfg.txt`. **Show pedals in LFS** may set
   bit `0x80` of `Screen Flags`. **Hide chase mirror** may change

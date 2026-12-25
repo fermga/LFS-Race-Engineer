@@ -47,6 +47,7 @@ from PySide6.QtWidgets import (
 from ...app.capture_runner import CaptureRunner
 from ...lfs_paths import settings as app_settings
 from ...lfs_paths import settings_bool, settings_float
+from .. import theme
 from ..i18n import tr, tr_noop
 from ..signals import SignalBus
 from ..theme import PROXIMITY_RED, PROXIMITY_WHITE, PROXIMITY_YELLOW
@@ -54,7 +55,7 @@ from ..vr import VrMirror
 from ..vr.placement import pose_for
 from ..vr.vr_mirror import REASON_QUIT, STATE_FAILING, STATE_STOPPED
 from ._overlay_preview import LayerPreview, grip_legend, map_legend
-from .live_data_source import LiveDataSource, shared_live_source, snapshot_observed_row
+from .live_data_source import LiveDataSource, shared_live_source
 from .live_modules import (
     DeltaBarWindow,
     FlagsWindow,
@@ -80,7 +81,7 @@ from .live_modules._layout import clear_map_slot
 from .vr_placement import VrPlacementPanel
 
 _ModuleFactory = Callable[[LiveDataSource, float], _LiveModuleWindow]
-_ALERT_LAYERS = ("flags", "pit_limiter")
+_ALERT_LAYERS = ("flags",)
 
 
 def _factory(cls: type[_LiveModuleWindow], **kw: Any) -> _ModuleFactory:
@@ -138,7 +139,8 @@ _DESCRIPTIONS: dict[str, str] = {
     "gmeter": tr_noop("Braking, acceleration and cornering, as a dot on a dial"),
     "flags": tr_noop("Only active flags appear. The layer hides when the last flag clears."),
     "pit_limiter": tr_noop(
-        "Appears only in the pit lane, even with the limiter off. Shows speed, limit and difference."
+        "Always shows the pit speed limit. In the pit lane or with the limiter on, "
+        "it also shows your speed and the difference."
     ),
     "radar": tr_noop(
         "360° view. A split yellow light means a car is close. A solid red bar means it is alongside."
@@ -380,7 +382,7 @@ class LiveTab(QWidget):
             self,
         )
         self._fullscreen_hint.setWordWrap(True)
-        self._fullscreen_hint.setStyleSheet("color: #a4b1bf;")
+        theme.set_style(self._fullscreen_hint, "color: @soft;")
 
         display_layout = QVBoxLayout()
         display_layout.addWidget(self._fullscreen_compat)
@@ -500,9 +502,9 @@ class LiveTab(QWidget):
             )
         )
         self._instructions.setWordWrap(True)
-        self._instructions.setStyleSheet("color: #bbc8d6;")
+        theme.set_style(self._instructions, "color: @soft;")
         self._count = QLabel()
-        self._count.setStyleSheet("font-weight: 600; color: #aedbff;")
+        theme.set_style(self._count, "font-weight: 600; color: @accent;")
         # An empty string is a valid snapshot when starting with no layers.
         saved = settings.value(_KEY_PREVIOUS_SELECTION)
         self._previous_selection = (
@@ -519,9 +521,10 @@ class LiveTab(QWidget):
         self._deselect_all_btn.setToolTip(tr("Hide every overlay module."))
         self._deselect_all_btn.clicked.connect(lambda: self._set_all_modules(False))
         for action in (self._restore_selection_btn, self._select_all_btn, self._deselect_all_btn):
-            action.setStyleSheet(
+            theme.set_style(
+                action,
                 "QPushButton {padding: 4px 6px;}"
-                "QPushButton:disabled {background: #161e26; color: #8594a4;}"
+                "QPushButton:disabled {background: @panel; color: @soft;}",
             )
         selector = QWidget()
         left = QVBoxLayout(selector)
@@ -537,17 +540,20 @@ class LiveTab(QWidget):
         bulk.addWidget(self._deselect_all_btn, 1)
         left.addLayout(bulk)
         rows = QWidget()
-        rows.setStyleSheet("""
+        theme.set_style(
+            rows,
+            """
             QPushButton { text-align: left; background: transparent; padding: 4px 7px;
                 border: 1px solid transparent; border-left: 3px solid transparent; }
-            QPushButton:hover { background: #232f3b; }
-            QPushButton:checked { background: #193956; border-left-color: #58baff;
-                color: #e2f2ff; font-weight: 600; }
-            QPushButton:focus { border-color: #58baff; }
+            QPushButton:hover { background: @strip; }
+            QPushButton:checked { background: @active; border-left-color: @accent;
+                color: @hit; font-weight: 600; }
+            QPushButton:focus { border-color: @accent; }
             QCheckBox::indicator { width: 16px; height: 16px; }
-            QCheckBox::indicator:unchecked { border: 1px solid #6b7b8d; border-radius: 4px; background: #161e26; }
-            QCheckBox::indicator:unchecked:hover { border-color: #68c4ff; }
-        """)
+            QCheckBox::indicator:unchecked { border: 1px solid @line; border-radius: 4px; background: @panel; }
+            QCheckBox::indicator:unchecked:hover { border-color: @accent; }
+        """,
+        )
         grid = QGridLayout(rows)
         grid.setContentsMargins(4, 0, 4, 3)
         grid.setHorizontalSpacing(5)
@@ -557,7 +563,7 @@ class LiveTab(QWidget):
         self._common: dict[str, QWidget] = {}
         for title, members in _GROUPS:
             heading = QLabel(tr(title))
-            heading.setStyleSheet("color: #94afc8; font-weight: 600; padding: 7px 0px 3px;")
+            theme.set_style(heading, "color: @soft; font-weight: 600; padding: 7px 0px 3px;")
             grid.addWidget(heading, row, 0, 1, 2)
             row += 1
             for mid in members:
@@ -584,8 +590,9 @@ class LiveTab(QWidget):
         left.addWidget(self._list_scroll, 1)
         self._display_btn = QPushButton(tr("Display and VR"))
         self._display_btn.setCheckable(True)
-        self._display_btn.setStyleSheet(
-            "QPushButton:checked {background: #193956; border-color: #58baff;}"
+        theme.set_style(
+            self._display_btn,
+            "QPushButton:checked {background: @active; color: @hit; border-color: @accent;}",
         )
         self._choices.addButton(self._display_btn)
         self._display_btn.clicked.connect(lambda: self._select_layer(""))
@@ -599,14 +606,14 @@ class LiveTab(QWidget):
         right.setContentsMargins(12, 4, 12, 8)
         right.setSpacing(10)
         self._title = QLabel()
-        self._title.setStyleSheet("font-size: 19px; font-weight: 600; color: #eff5fb;")
+        theme.set_style(self._title, "font-size: 19px; font-weight: 600; color: @ink;")
         self._about = QLabel()
         self._about.setWordWrap(True)
-        self._about.setStyleSheet("color: #bbc8d6;")
+        theme.set_style(self._about, "color: @soft;")
         right.addWidget(self._title)
         right.addWidget(self._about)
         self._example_label = QLabel(tr("Preview with sample data"))
-        self._example_label.setStyleSheet("color: #94afc8; font-weight: 600; padding-top: 6px;")
+        theme.set_style(self._example_label, "color: @soft; font-weight: 600; padding-top: 6px;")
         example_header = QHBoxLayout()
         self._example_label.setWordWrap(True)
         example_header.addWidget(self._example_label, 1)
@@ -632,7 +639,7 @@ class LiveTab(QWidget):
                 "Drag a layer to move it. Drag its lower right corner to resize it. Changes are saved automatically."
             )
         )
-        self._arrange.setStyleSheet("color: #9aaabb;")
+        theme.set_style(self._arrange, "color: @soft;")
         self._arrange.setWordWrap(True)
         right.addWidget(self._arrange)
         self._display_boxes = (display, vr)
@@ -641,8 +648,8 @@ class LiveTab(QWidget):
         right.addStretch()
         self._details_scroll = self._scroller(details)
         self._details_scroll.setMinimumWidth(max(280, self._legend.minimumSizeHint().width() + 38))
-        self._details_scroll.setStyleSheet(
-            "QScrollArea {border: 1px solid #2c3946; border-radius: 5px;}"
+        theme.set_style(
+            self._details_scroll, "QScrollArea {border: 1px solid @line; border-radius: 5px;}"
         )
         body = QHBoxLayout()
         body.setSpacing(14)
@@ -658,7 +665,7 @@ class LiveTab(QWidget):
                 "Open the interactive camera panel over LFS. Join as a spectator with InSim enabled. No capture or browser is needed."
             )
         )
-        self.spectator_camera.setStyleSheet("font-weight: 600; color: #aedbff; padding: 4px;")
+        theme.set_style(self.spectator_camera, "font-weight: 600; color: @accent; padding: 4px;")
         self.spectator_camera.toggled.connect(self._update_count)
         self.spectator_camera.toggled.connect(self._poll_runner)
         intro.addWidget(self.spectator_camera)
@@ -667,7 +674,7 @@ class LiveTab(QWidget):
         footer = QHBoxLayout()
         footer.addWidget(self._lock)
         self._status.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        self._status.setStyleSheet("color: #a4b1bf;")
+        theme.set_style(self._status, "color: @soft;")
         self._status.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         footer.addWidget(self._status, 1)
         layout.addLayout(footer)
@@ -1042,11 +1049,7 @@ class LiveTab(QWidget):
             window = self._widgets.get(mid)
             if window is None:
                 continue
-            if mid == "flags":
-                show = any(FlagsWindow.raised_flags(snap))
-            else:
-                car = snapshot_observed_row(snap)
-                show = bool(car and car.get("in_pit"))
+            show = any(FlagsWindow.raised_flags(snap))
             if show != window.isVisible():
                 if show and self._placement is not None and mid == self._placement.MODULE_ID:
                     self._finish_placement()
@@ -1180,8 +1183,6 @@ class LiveTab(QWidget):
             w.set_full_scale_g(self._g_full_scale.value())
 
     def _apply_pit_limiter_config(self) -> None:
-        if isinstance(self._placement, PitLimiterWindow):
-            self._placement.set_limit_kmh(self._pit_limit_kmh.value())
         w = self._widgets.get("pit_limiter")
         if isinstance(w, PitLimiterWindow):
             w.set_limit_kmh(self._pit_limit_kmh.value())

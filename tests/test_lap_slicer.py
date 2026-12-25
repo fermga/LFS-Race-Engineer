@@ -160,6 +160,32 @@ def test_the_lap_packet_gives_its_time_to_the_crossing_before_it(lag):
     assert packet.lap_time_ms == 20_000
 
 
+@pytest.mark.parametrize(("ruler", "packet_m"), [(True, 90), (True, 110), (False, 100)])
+def test_untimed_out_lap_still_marks_the_start_of_the_first_timed_lap(ruler, packet_m):
+    stream = Stream(ruler=ruler)
+    stream.run(packet_m).lap_packet(3_600_000).run(1100 - packet_m)
+    stream.lap_packet(20_000).run(100)
+    laps = stream.finish()
+
+    assert stream.tracker.boundaries == 2
+    assert _shape(laps) == [(0, 0, 20, False), (1, 20, 220, True), (2, 220, 240, False)]
+    assert [event.lap_time_ms for event in stream.kinds("lap_packet")] == [None, 20_000]
+    assert [lap.lap_time_ms for lap in laps] == [None, 20_000, None]
+
+
+def test_reslicing_preserves_raw_out_lap_time_but_omits_it_from_the_lap_record():
+    reader = lap_slicer.RowObserver(
+        ["time_ms", "ctx_view_plid", "ctx_view_lap_count", "ctx_view_last_lap_ms"]
+    )
+    tracker = LapTracker()
+    tracker.feed(reader.observe(["0", "7", "0", ""]))
+    crossing = reader.observe(["62385", "7", "1", "3600000"])
+    tracker.feed(crossing)
+    assert crossing.last_lap_ms == 3_600_000
+    assert tracker.laps[0].sealed and tracker.laps[0].lap_time_ms is None
+    assert tracker.laps[1].index == 1
+
+
 def test_a_lap_waits_for_its_packet_before_it_is_final():
     stream = Stream()
     stream.run(100)

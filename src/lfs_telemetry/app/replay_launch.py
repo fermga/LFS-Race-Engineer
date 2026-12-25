@@ -1,4 +1,4 @@
-"""Local spectator launch, isolated from Qt and the web observer.
+"""Local driver and spectator launch, isolated from Qt and the web observer.
 
 Starts pass the selected InSim port on the command line. Optional display
 changes last only for this launch. Recovery also understands unfinished
@@ -253,7 +253,7 @@ def _restore(exe: Path, *, legacy: bool = False) -> Result:
         return Result.RESTORE
 
 
-def _start(exe: Path, port: int) -> subprocess.Popen[bytes]:
+def _start(exe: Path, port: int, windowed: bool | None = None) -> subprocess.Popen[bytes]:
     env = os.environ.copy()
     if getattr(sys, "frozen", False) and sys.platform == "win32":
         # The child game must load its own DLLs, not Studio's bundled ones.
@@ -267,10 +267,13 @@ def _start(exe: Path, port: int) -> subprocess.Popen[bytes]:
             for part in env.get("PATH", "").split(os.pathsep)
             if not Path(part).is_relative_to(bundle)
         )
-    return subprocess.Popen([str(exe), f"/insim={port}"], cwd=exe.parent, env=env)
+    command = [str(exe), f"/insim={port}"]
+    if windowed is not None:
+        command.append("/windowed=yes" if windowed else "/windowed=no")
+    return subprocess.Popen(command, cwd=exe.parent, env=env)
 
 
-def _launch(exe: Path, insim: int, options: set[str]) -> Result:
+def _launch(exe: Path, insim: int, options: set[str], windowed: bool | None) -> Result:
     if not 1 <= insim <= 65535:
         return Result.CONFIG
     try:
@@ -286,7 +289,7 @@ def _launch(exe: Path, insim: int, options: set[str]) -> Result:
     try:
         if options:
             _display(exe, options, restore=False)
-        _start(exe, insim).wait()
+        _start(exe, insim, windowed).wait()
     except (OSError, subprocess.SubprocessError):
         result = Result.START
     finally:
@@ -302,6 +305,7 @@ def supervise(
     recover: bool = False,
     show_pedals: bool = False,
     hide_chase_mirror: bool = False,
+    windowed: bool | None = None,
 ) -> Result:
     """Serialize starts and recovery across Studio instances for this user."""
     if recover and not has_pending():
@@ -336,7 +340,7 @@ def supervise(
                 options.add("show_pedals")
             if hide_chase_mirror:
                 options.add("mirror_follow")
-            return _launch(exe, insim, options)
+            return _launch(exe, insim, options, windowed)
     except OSError:
         return Result.RESTORE if recover else Result.CONFIG
 
@@ -349,8 +353,9 @@ def main(args: Sequence[str]) -> int:
     action.add_argument("--insim", type=int, default=0)
     parser.add_argument("--show-pedals", action="store_true")
     parser.add_argument("--hide-chase-mirror", action="store_true")
+    parser.add_argument("--windowed", choices=("yes", "no"))
     options = parser.parse_args(args)
-    if options.recover and (options.show_pedals or options.hide_chase_mirror):
+    if options.recover and (options.show_pedals or options.hide_chase_mirror or options.windowed):
         parser.error("Display options require --insim")
     return supervise(
         options.exe,
@@ -358,4 +363,5 @@ def main(args: Sequence[str]) -> int:
         recover=options.recover,
         show_pedals=options.show_pedals,
         hide_chase_mirror=options.hide_chase_mirror,
+        windowed=None if options.windowed is None else options.windowed == "yes",
     )

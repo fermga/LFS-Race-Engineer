@@ -20,6 +20,7 @@ from PySide6.QtGui import (
 
 from ....lfs_paths import settings_float
 from ....telemetry.constants import GRAVITY
+from ....telemetry.protocol.packets import DL_PITSPEED
 from ...i18n import tr
 from ...theme import (
     OVERLAY_BAD,
@@ -179,11 +180,10 @@ class FlagsWindow(_LiveModuleWindow):
 
 
 class PitLimiterWindow(_LiveModuleWindow):
-    """Flashing lamps and speed-vs-limit delta while the pit limiter is on.
+    """Keep the limit visible on approach and show the delta during use.
 
-    Reads ``view_pit_limiter`` (OutGauge ``show_lights & DL_PITSPEED``),
-    ``view_speed_kmh`` and, from the observed car's own row of the
-    standings, whether it is in the pit lane. The pit-lane speed
+    The lamps flash when OutGauge confirms that the limiter is active.
+    InSim also enables the delta in the pit lane with the limiter off. The speed
     limit defaults to 80 km/h (LFS standard) and is persisted per-user
     via ``QSettings`` so each driver can tune it for tracks that differ.
     """
@@ -219,16 +219,25 @@ class PitLimiterWindow(_LiveModuleWindow):
         )
         self._invalidate()
 
+    @staticmethod
+    def limiter_on(snap: Mapping[str, Any]) -> bool:
+        """Only trust lamps matched to the observed car."""
+        lights = snap.get("view_show_lights")
+        return type(lights) is int and lights >= 0 and bool(lights & DL_PITSPEED)
+
     def _build_view(self) -> tuple[bool, int, str, str, str, int | None]:
         """(limiter on, blink phase, limit, speed / limit, delta, delta level).
 
         The delta level is -1 below the limit, 0 on it and +1 above it
         (``None`` without a speed).
 
-        LiveTab shows the window only in the pit lane. The off-screen
-        preview can also draw the limiter without a live InSim feed.
+        The preview and older snapshots only have the standalone lamp.
         """
-        active = bool(self._snap.get("view_pit_limiter"))
+        active = (
+            self.limiter_on(self._snap)
+            if "view_show_lights" in self._snap
+            else bool(self._snap.get("view_pit_limiter"))
+        )
         limit = float(self._limit_kmh)
         limit_txt = format_speed_kmh(limit)
         own = snapshot_observed_row(self._snap)
@@ -273,8 +282,6 @@ class PitLimiterWindow(_LiveModuleWindow):
         p.setBrush(warning if active else self._inset())
         p.drawRoundedRect(band, radius, radius)
         label = tr("PIT LIMITER") if active else tr("PIT LIMITER OFF")
-        if self._example and self.isVisible():
-            label = tr("PITS · SAMPLE")
         font = _fit_label(self._font(NOTE_PT + 1), label, band.width() - m)
         if active:
             p.setPen(QPen(OVERLAY_INK))

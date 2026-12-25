@@ -162,6 +162,14 @@ class LiveFeed:
         """
         # A change between two publications must also split the tyre window.
         self._check_owner(sample.context or sample.race_context, sample.race_context)
+        ctx, gauge = sample.race_context, sample.outgauge
+        if ctx is not None and gauge is not None and gauge.player_id == ctx.view_player_id:
+            previous = self._newest.outgauge if self._newest is not None else None
+            lights = (
+                previous.show_lights if previous and previous.player_id == gauge.player_id else 0
+            )
+            if (lights ^ gauge.show_lights) & DL_PITSPEED:
+                ctx.alert_changed.set()
         self._newest = sample
         self._newest_at = now
         self._note_tyres(sample)
@@ -675,7 +683,6 @@ class LiveFeed:
                 last_sample_rpm=og.rpm,
                 last_sample_gear=og.gear,
                 last_sample_fuel_pct=og.fuel * 100.0,
-                last_sample_pit_limiter=bool(og.show_lights & DL_PITSPEED),
             )
             # A UDP packet from the previous car may arrive after an InSim
             # camera switch or a garage jump. Normal pit stops keep the car.
@@ -691,6 +698,7 @@ class LiveFeed:
                 # The matched OutGauge packet identifies the owner of the
                 # paired OutSim steering sample, which carries no player ID.
                 values.update(
+                    last_sample_pit_limiter=bool(og.show_lights & DL_PITSPEED),
                     last_sample_show_lights=og.show_lights,
                     last_sample_throttle=og.throttle,
                     last_sample_brake=og.brake,

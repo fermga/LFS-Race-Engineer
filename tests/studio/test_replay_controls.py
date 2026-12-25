@@ -14,7 +14,7 @@ from PySide6.QtGui import QColor
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.signals import SignalBus
-from lfs_telemetry.studio.theme import trace_color
+from lfs_telemetry.studio.theme import map_trace_color
 from lfs_telemetry.studio.widgets.track_map_dock import TrackMapDock
 from tests.studio._dock_fixtures import StubLoader, deliver, make_lap, make_track
 
@@ -99,7 +99,7 @@ def test_replay_ghosts_keep_lap_colours_and_contrast_with_their_own_lines(replay
     assert dock._btn_play.accessibleName() == tr("Pause animation")
     for i, lap in enumerate(laps[1:], 1):
         ghost = dock._ghost_dots[lap.source_path]
-        assert ghost.brush().color() == QColor(trace_color(i))
+        assert ghost.brush().color() == QColor(map_trace_color(i))
         assert ghost.pen().color() != ghost.brush().color()
         assert ghost.zValue() < dock._dot.zValue()
     dock._btn_play.click()

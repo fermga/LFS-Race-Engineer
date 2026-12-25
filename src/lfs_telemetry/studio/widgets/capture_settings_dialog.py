@@ -36,8 +36,8 @@ from ...telemetry.constants import (
     OUTGAUGE_DEFAULT_PORT,
     OUTSIM_DEFAULT_PORT,
 )
+from .. import theme
 from ..i18n import tr
-from ..theme import MUTED_COLOR
 
 KEY_STEM = "capture/stem"
 KEY_INSIM_HOST = "capture/insim_host"
@@ -222,11 +222,11 @@ class CaptureSettingsDialog(QDialog):
             ),
             self,
         )
-        info.setStyleSheet(f"color: {MUTED_COLOR};")
+        theme.set_style(info, "color: @soft;")
         info.setWordWrap(True)
 
         workspace_label = QLabel(tr("Workspace: {path}").format(path=workspace), self)
-        workspace_label.setStyleSheet(f"color: {MUTED_COLOR};")
+        theme.set_style(workspace_label, "color: @soft;")
         workspace_label.setWordWrap(True)
 
         self._stem = QLineEdit(settings.stem, self)
@@ -234,8 +234,8 @@ class CaptureSettingsDialog(QDialog):
         self._insim_port = _port_box(settings.insim_port, self)
         self._insim_port.setToolTip(
             tr(
-                "TCP port for InSim. Save your changes, then copy the /insim command "
-                "from Tools → Configure LFS… into the LFS chat.",
+                "TCP port for InSim. Save your changes, then open Configure LFS… to start "
+                "LFS with InSim on Windows or copy the /insim command.",
             )
         )
         self._outsim_port = _port_box(settings.outsim_port, self)
@@ -275,7 +275,7 @@ class CaptureSettingsDialog(QDialog):
             ),
             self,
         )
-        share_info.setStyleSheet(f"color: {MUTED_COLOR};")
+        theme.set_style(share_info, "color: @soft;")
         share_info.setWordWrap(True)
         self._share_crew_chief = QCheckBox(tr("Crew Chief"), self)
         self._share_crew_chief.setChecked(settings.share_crew_chief)
@@ -357,8 +357,8 @@ class CaptureSettingsDialog(QDialog):
             self._share_notice.setText(
                 tr(
                     "The capture now listens on OutSim port {outsim} and OutGauge port "
-                    "{outgauge}. Save these settings, then follow the steps in "
-                    "Tools → Configure LFS… to update cfg.txt."
+                    "{outgauge}. Save these settings, then update cfg.txt in Configure LFS… "
+                    "automatically on Windows or manually."
                 ).format(outsim=self._outsim_port.value(), outgauge=self._outgauge_port.value())
             )
 

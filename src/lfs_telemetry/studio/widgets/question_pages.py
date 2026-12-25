@@ -467,6 +467,6 @@ ENGINE = PageSpec(
 )
 
 #: The pages, in the order of their tabs.
-PAGES: tuple[PageSpec, ...] = (SUMMARY, BRAKES, ENGINE, BALANCE, TYRES, SUSPENSION)
+PAGES: tuple[PageSpec, ...] = (SUMMARY, TYRES, BRAKES, ENGINE, SUSPENSION, BALANCE)
 
 __all__ = ["BALANCE", "BRAKES", "ENGINE", "PAGES", "SUMMARY", "SUSPENSION", "TYRES"]

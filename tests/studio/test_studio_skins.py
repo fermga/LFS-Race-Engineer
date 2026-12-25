@@ -1,0 +1,118 @@
+"""Visual invariants shared by all Studio skins."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("PySide6")
+pytest.importorskip("pyqtgraph")
+
+from PySide6.QtGui import QImage
+
+from lfs_telemetry.lfs_paths import settings
+from lfs_telemetry.studio import theme
+from lfs_telemetry.studio.app import create_app
+from lfs_telemetry.studio.signals import SignalBus
+from lfs_telemetry.studio.skins import CLASSIC, DEFAULT_SKIN, SKIN_NAMES, SKINS
+from lfs_telemetry.studio.widgets.track_map_dock import TrackMapDock
+from tests.studio._dock_fixtures import StubLoader, deliver, make_lap, make_track
+from tests.studio._workbook_fixtures import dispose
+
+
+def test_theme_catalogue_has_paired_modes_and_legible_values():
+    assert set(SKINS) == {(key, light) for key in SKIN_NAMES for light in (True, False)}
+
+    def luminance(rgb: str) -> float:
+        values = [int(rgb[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+        return 0.05 + sum(
+            factor * (x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4)
+            for x, factor in zip(values, (0.2126, 0.7152, 0.0722), strict=True)
+        )
+
+    for pair, skin in SKINS.items():
+        assert pair == (skin.key, skin.light)
+        for foreground, background in (
+            (skin.ink, skin.bg),
+            (skin.soft, skin.strip),
+            (skin.soft, skin.bg),
+            (skin.hit, skin.active),
+            (skin.accent, skin.panel),
+            (skin.good, skin.panel),
+            (skin.bad, skin.panel),
+            (skin.good, skin.base),
+            (skin.bad, skin.base),
+            (skin.good, skin.strip),
+            (skin.bad, skin.strip),
+            (skin.warn, skin.panel),
+            (skin.blue, skin.paper),
+            (skin.lap, skin.paper),
+        ):
+            ratio = luminance(foreground) / luminance(background)
+            assert max(ratio, 1 / ratio) >= 4.5, (pair, foreground, background)
+
+
+def test_unknown_skin_falls_back_without_resetting_light_mode(monkeypatch):
+    installed = []
+    monkeypatch.setattr(theme, "_current", CLASSIC)
+    monkeypatch.setattr(theme, "_apply_skin", installed.append)
+    prefs = settings()
+    prefs.setValue("studio/skin", "removed-skin")
+    prefs.setValue(theme._LIGHT_KEY, True)
+    prefs.sync()
+    theme.install_studio_skin()
+    assert installed == [SKINS[DEFAULT_SKIN, True]]
+
+
+def test_changing_skin_does_not_tint_or_zoom_the_track_map(tmp_path):
+    # A global palette switch would repaint every window retained by the test
+    # runner 24 times. Use a fresh offscreen QApplication with only the map.
+    root = Path(__file__).resolve().parents[2]
+    env = os.environ.copy()
+    env["QT_QPA_PLATFORM"] = "offscreen"
+    env["PYTHONPATH"] = os.pathsep.join([str(root / "src"), env.get("PYTHONPATH", "")]).rstrip(
+        os.pathsep
+    )
+    subprocess.run(
+        [sys.executable, "-m", "tests.studio.test_studio_skins", str(tmp_path)],
+        cwd=root,
+        env=env,
+        check=True,
+        timeout=60,
+    )
+
+
+def _compare_maps(tmp_path: Path) -> None:
+    app = create_app([sys.argv[0]])
+    track = make_track(tmp_path, "RO1")
+    laps = [make_lap(track), make_lap(track, "lap02.csv", speed_ms=35)]
+    bus, loader = SignalBus(), StubLoader()
+    dock = TrackMapDock(loader, bus)
+    try:
+        dock._plot.setFixedSize(360, 340)
+        dock.show()
+        deliver(bus, loader, laps)
+        dock.wait_until_idle()
+        app.processEvents()
+        assert dock._outline.isVisible() and len(dock._lines) == 2
+
+        def pixels():
+            app.processEvents()
+            image = dock._plot.grab().toImage().convertToFormat(QImage.Format.Format_RGBA8888)
+            assert not image.isNull()
+            return bytes(image.constBits())
+
+        original = pixels()
+        for pair, skin in SKINS.items():
+            theme._apply_skin(skin)
+            assert pixels() == original, pair
+    finally:
+        dispose(dock)
+
+
+if __name__ == "__main__":
+    _compare_maps(Path(sys.argv[1]))

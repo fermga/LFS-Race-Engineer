@@ -6,7 +6,7 @@ import math
 from collections.abc import Sequence
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QFont
+from PySide6.QtGui import QColor, QFont, QFontMetrics
 from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
@@ -19,13 +19,14 @@ from PySide6.QtWidgets import (
 )
 
 from ...telemetry import LapTelemetry
+from .. import theme
 from ..charts import LapArrayCache, lap_display_names
 from ..i18n import channel_label, tr
 from ..theme import trace_color
 from ._analysis_values import LapReading
 from ._format import EMDASH
 from ._info_button import InfoButton
-from ._type import display_family
+from ._type import display_family, tabular_font
 from .capture_bar import ElidedLabel
 
 
@@ -42,7 +43,7 @@ class ChannelReadout(QWidget):
 
         self._title = ElidedLabel(parent=self)
         self._title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
-        self._title.setStyleSheet("color: #a5deff; font-weight: 600;")
+        theme.set_style(self._title, "color: @accent; font-weight: 600;")
         self._pick = QComboBox(self)
         self._pick.setAccessibleName(tr("Read lap"))
         self._pick.currentIndexChanged.connect(self._select_lap)
@@ -72,12 +73,15 @@ class ChannelReadout(QWidget):
         self._table.setSelectionMode(QTreeWidget.SelectionMode.NoSelection)
         self._table.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._table.setTextElideMode(Qt.TextElideMode.ElideMiddle)
-        self._table.setStyleSheet("""
-            QTreeWidget { border: 1px solid #2a3846; background: #121b23;
-                alternate-background-color: #18232d; }
+        theme.set_style(
+            self._table,
+            """
+            QTreeWidget { border: 1px solid @line; background: @panel;
+                alternate-background-color: @base; }
             QTreeWidget::item { padding: 2px 3px; }
-            QHeaderView::section { color: #b7c9d8; background: #202e3c; padding: 3px; }
-        """)
+            QHeaderView::section { color: @soft; background: @strip; padding: 3px; }
+        """,
+        )
         header = self._table.header()
         header.setStretchLastSection(False)
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
@@ -86,13 +90,15 @@ class ChannelReadout(QWidget):
             self._table.headerItem().setTextAlignment(
                 col, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
             )
-        self._digits = QFont(display_family(), 10, QFont.Weight.DemiBold)
+        self._digits = tabular_font(QFont(display_family(), 10, QFont.Weight.DemiBold))
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(4)
         layout.addLayout(head)
         layout.addWidget(self._table)
         self.hide()
+
+        theme.on_skin_change(self._select_lap)
 
     def set_laps(self, laps: Sequence[LapTelemetry]) -> None:
         if len(laps) == len(self._laps) and all(
@@ -159,7 +165,8 @@ class ChannelReadout(QWidget):
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
-        width = min(self.fontMetrics().horizontalAdvance("000.000 km/h") + 16, self.width() // 3)
+        digits = QFontMetrics(self._digits)
+        width = min(digits.horizontalAdvance("−888.888 km/h") + 16, self.width() // 3)
         self._table.setColumnWidth(1, width)
         self._table.setColumnWidth(2, width)
 

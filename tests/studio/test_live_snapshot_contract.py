@@ -102,7 +102,7 @@ READERS: dict[str, tuple[str, ...]] = {
     "view_accel_lat_ms2": ("gmeter",),
     "view_accel_lon_ms2": ("gmeter",),
     "view_pit_limiter": ("pit_limiter",),
-    "view_show_lights": (OBSERVER,),
+    "view_show_lights": ("pit_limiter", OBSERVER),
     "tyres": ("grip", OBSERVER),
     "tyres[].corner": ("grip", OBSERVER),
     "tyres[].temp_c": (OBSERVER,),

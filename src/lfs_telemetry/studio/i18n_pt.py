@@ -153,9 +153,31 @@ PT: dict[str, str] = {
     "Portuguese": "português",
     "Russian": "russo",
     "Chinese": "chinês",
-    "&Tools": "F&erramentas",
+    # Studio appearance
+    "&Personalization": "&Personalização",
+    "Skin": "Tema",
+    "Aurora": "Aurora",
+    "90s": "Anos 90",
+    "Single-seater": "Monolugar",
+    "Rally": "Rali",
+    "Emerald": "Esmeralda",
+    "Neon": "Néon",
+    "Graphite": "Grafite",
+    "Carbon": "Carbono",
+    "Blueprint": "Desenho técnico",
+    "Voltage": "Alta tensão",
+    "Dark mode": "Escuro",
+    "Light mode": "Claro",
+    "Custom image": "Imagem personalizada",
+    "No image": "Sem imagem",
+    "Choose image…": "Escolher imagem…",
+    "Images (*.png *.jpg *.jpeg *.webp)": "Imagens (*.png *.jpg *.jpeg *.webp)",
+    "Choose a PNG, JPG or WebP image up to 8 MB and 25 megapixels.": "Escolha uma imagem PNG, JPG ou WebP com até 8 MB e 25 megapíxeis.",
+    "The image could not be saved. Check your storage space and permissions.": "Não foi possível guardar a imagem. Verifique o espaço disponível e as permissões de escrita.",
     "Configure LFS…": "Configurar LFS…",
-    "Copy the OutSim and OutGauge lines for cfg.txt and the /insim command for the LFS chat.": "Copie as linhas de OutSim e OutGauge para cfg.txt e o comando /insim para o chat do LFS.",
+    "Set up OutSim, OutGauge and InSim automatically or follow the manual steps.": (
+        "Configure o OutSim, o OutGauge e o InSim automaticamente ou siga os passos manuais."
+    ),
     "&Help": "&Ajuda",
     "Channel guide…": "Guia de canais…",
     "Open the telemetry guide: what each channel measures and how to read it, in plain language.": "Abra o guia de telemetria para perceber o que mede cada canal e como interpretar os valores.",
@@ -167,7 +189,17 @@ PT: dict[str, str] = {
     "Lap cache cleared: {n} files, {mb:.0f} MB freed.": "Cache de voltas limpa. {n} ficheiros removidos, {mb:.0f} MB libertados.",
     "Import RAF replay-analyser file": "Importar um ficheiro RAF do analisador de repetições",
     "LFS RAF files (*.raf);;All files (*)": "Ficheiros RAF de LFS (*.raf);;Todos os ficheiros (*)",
-    "LFS Race Engineer {version}\nNative dockable analyser built on PySide6 + pyqtgraph.\n\nOpen Tools → Configure LFS… to copy the OutSim and OutGauge lines into cfg.txt while LFS is closed.\nWhen starting LFS manually, type /insim {port} in the chat.": "LFS Race Engineer {version}\nAnalisador com painéis acopláveis, desenvolvido com PySide6 e pyqtgraph.\n\nCom o LFS fechado, abra Ferramentas → Configurar LFS… e copie as linhas de OutSim e OutGauge para cfg.txt.\nSe abrir o LFS manualmente, escreva /insim {port} no chat.",
+    (
+        "LFS Race Engineer {version}\nNative dockable analyser built on PySide6 + pyqtgraph."
+        "\n\nOn Windows, open Configure LFS… to review and apply the changes to cfg.txt with "
+        "LFS closed. Manual steps are also available.\nWhen starting LFS manually, type "
+        "/insim {port} in the chat."
+    ): (
+        "LFS Race Engineer {version}\nAnalisador com painéis acopláveis, desenvolvido com "
+        "PySide6 e pyqtgraph.\n\nNo Windows, com o LFS fechado, abra «Configurar LFS…» para "
+        "rever e aplicar as alterações a cfg.txt. Também pode seguir os passos manuais.\nSe "
+        "abrir o LFS manualmente, escreva /insim {port} no chat."
+    ),
     "Language": "Idioma",
     "Language: {language}. The change takes effect the next time the application starts; until then the interface stays as it is.\n\nRestart now?": "Idioma: {language}. A alteração entra em vigor quando voltar a abrir a aplicação.\n\nReiniciar agora?",
     "Unexpected error": "Erro inesperado",
@@ -436,7 +468,13 @@ PT: dict[str, str] = {
     "3  ·  Access requested. Enter the code here": "3  ·  Acesso solicitado. Introduza aqui o código",
     "Private connection": "Ligação privada",
     "Let my guest choose the LFS driver and camera": "Permitir ao convidado escolher o piloto e a câmara do LFS",
-    "A guest can change the shared LFS camera. Untick to take control back.": "Um convidado pode mudar a câmara partilhada do LFS. Desmarque a opção para recuperar o controlo.",
+    (
+        "A guest controls the shared camera. Clear the camera permission on their device to "
+        "take back control."
+    ): (
+        "Um convidado controla a câmara partilhada. Para recuperar o controlo, desmarque a "
+        "permissão da câmara no dispositivo desse convidado."
+    ),
     "Everyone sees the same view. Only one guest can control the camera at a time.": "Todos veem a mesma imagem. Só um convidado de cada vez pode controlar a câmara.",
     "Available when LFS allows spectator cameras and capture is off.": "Disponível quando o LFS permite câmaras de espectador e a captura está desligada.",
     "Waiting for Cloudflare to publish the address. This can take several minutes.": "A aguardar que a Cloudflare publique o endereço. Pode demorar alguns minutos.",
@@ -520,7 +558,7 @@ PT: dict[str, str] = {
     "Behind personal best at the last split": "Atrás da melhor volta pessoal no último parcial",
     "Brake": "Travão",
     "Steering demand at the road wheels, in degrees. Arrows show the turn direction.": "Ângulo de direção pedido nas rodas, em graus. As setas indicam o sentido da curva.",
-    "Broadcast": "Transmissão",
+    "Monitor": "Monitor",
     "Driver view": "Vista do piloto",
     "Select cockpit view in LFS and choose the game window. Watch live at up to 1080p and 30 fps. Stop video at any time without interrupting telemetry.": "Escolha a vista do cockpit no LFS e selecione a janela do jogo. Veja em direto até 1080p a 30 FPS. Pode parar o vídeo sem interromper a telemetria.",
     "For local video, click Studio → Observer → Share LFS video on the PC running LFS. Enter the six-digit code shown in Studio here.": "Para ver o vídeo na rede local, clique em Studio → Observador → Partilhar vídeo do LFS no PC do jogo. Introduza aqui o código de seis algarismos apresentado no Studio.",
@@ -585,17 +623,48 @@ PT: dict[str, str] = {
     "Check the full tank capacity before converting percentages to litres.": "Confirme a capacidade do depósito antes de converter percentagens em litros.",
     "Full tank for {car}: {litres} L": "Depósito cheio de {car}: {litres} L",
     "Copy control link": "Copiar link de controlo",
-    "Only share the control link with a trusted operator. Uncheck to revoke it. The regular page stays read-only.": "Envie o link de controlo apenas a alguém de confiança. Desmarque a opção para revogar o acesso. A página normal continua a ser só de leitura.",
-    "Choose Spectator, enable the Observer page and stop capture.": "Escolha Espectador, ative a página do Observador e pare a captura.",
+    (
+        "This creates a separate control link. Share it only with someone you trust. Untick "
+        "to revoke it."
+    ): (
+        "Esta opção cria um link de controlo separado. Partilhe-o apenas com alguém de "
+        "confiança. Desmarque a caixa para o revogar."
+    ),
+    "To control the camera, enable the Observer page with capture stopped.": (
+        "Para controlar a câmara, ative a página do Observador com a captura parada."
+    ),
     "Open local controls to direct the camera on this PC. Guests need separate permission.": "Abra os controlos locais para dirigir a câmara neste PC. Os convidados precisam de autorização própria.",
     "Cars": "Carros",
     "Object": "Objeto",
     "Yellow flag": "Bandeira amarela",
     "Spectate in LFS with InSim enabled and capture stopped.": "Entre como espectador no LFS com o InSim ativo e a captura parada.",
     "Open the interactive camera panel over LFS. Join as a spectator with InSim enabled. No capture or browser is needed.": "Abra o painel interativo da câmara sobre o LFS. Entre como espectador com o InSim ativo e a captura parada. Não precisa de abrir o navegador.",
+    "Viewing mode": "Modo de observação",
+    "LFS launch options": "Opções de arranque do LFS",
+    "Video and audio": "Vídeo e áudio",
+    "Local permissions": "Permissões locais",
+    (
+        "Enable the Observer page to open it on this PC, share it on your network or "
+        "create a private Internet link."
+    ): (
+        "Ative a página do Observador para a abrir neste PC, partilhá-la na sua rede "
+        "ou criar um link privado pela Internet."
+    ),
+    "Available when Studio detects you driving in LFS.": (
+        "Disponível quando o Studio detetar que está a conduzir no LFS."
+    ),
+    "Start capture to enable Race engineer.": (
+        "Inicie a captura para ativar o modo Engenheiro de pista."
+    ),
     "Race engineer": "Engenheiro de pista",
     "Public timing and tracking for up to four drivers. Works while driving or spectating in LFS, without starting a capture.": "Tempos públicos e acompanhamento de até quatro pilotos. Pode conduzir ou assistir no LFS sem iniciar a captura.",
-    "Start capture to share your own telemetry. You can invite your engineer before you drive. Driver video is optional.": "Inicie a captura para partilhar a sua telemetria. Pode convidar o engenheiro antes de conduzir. O vídeo é opcional.",
+    (
+        "Share your telemetry and optional cockpit video. You can invite your engineer "
+        "before you drive."
+    ): (
+        "Partilhe a sua telemetria e, se quiser, o vídeo do habitáculo. Pode convidar o seu "
+        "engenheiro antes de entrar em pista."
+    ),
     "Join a session in LFS and enable InSim. No capture is required.": "Entre numa sessão no LFS e ative o InSim. Não precisa de iniciar uma captura.",
     "InSim connected": "InSim ligado",
     "Waiting for drivers on track.": "A aguardar pilotos em pista.",
@@ -1035,7 +1104,15 @@ PT: dict[str, str] = {
     "e.g. 4444": "ex. 4444",
     "Also send OutSim to:": "Enviar também o OutSim para:",
     "Also send OutGauge to:": "Enviar também o OutGauge para:",
-    "The capture now listens on OutSim port {outsim} and OutGauge port {outgauge}. Save these settings, then follow the steps in Tools → Configure LFS… to update cfg.txt.": "A captura recebe o OutSim na porta {outsim} e o OutGauge na porta {outgauge}. Guarde as definições e siga os passos em Ferramentas → Configurar LFS… para atualizar cfg.txt.",
+    (
+        "The capture now listens on OutSim port {outsim} and OutGauge port {outgauge}. Save "
+        "these settings, then update cfg.txt in Configure LFS… automatically on Windows or "
+        "manually."
+    ): (
+        "A captura recebe o OutSim na porta {outsim} e o OutGauge na porta {outgauge}. "
+        "Guarde as definições e abra «Configurar LFS…» para atualizar cfg.txt "
+        "automaticamente no Windows ou manualmente."
+    ),
     '"{text}" is not an address: write a port (30000) or a host and a port (192.168.1.20:30000), separated by commas.': "«{text}» não é um endereço válido. Indique uma porta (30000) ou um endereço com porta (192.168.1.20:30000). Separe vários destinos com vírgulas.",
     "Choose different UDP ports for OutSim and OutGauge.": "Escolha portas UDP diferentes para OutSim e OutGauge.",
     "{target} is a port of this capture: another program cannot listen on it too. Give the capture another port.": "{target} é uma porta desta captura e não pode ser usada por outro programa ao mesmo tempo. Escolha outra porta para a captura.",
@@ -1050,7 +1127,13 @@ PT: dict[str, str] = {
     "Looking for LFS…": "A procurar o LFS…",
     "{n} samples": "{n} amostras",
     "These settings apply to the next capture. You can start capture before leaving the pits. Recording begins above 3 m/s (10.8 km/h). Studio saves each lap separately, including partial laps at the start and end. Overlay-only mode saves no CSV files.": "Estas definições aplicam-se à próxima captura. Pode iniciá-la antes de sair das boxes. A gravação começa acima de 3 m/s (10,8 km/h). O Studio guarda cada volta separadamente, incluindo as voltas incompletas no início e no fim. O modo só overlay não guarda ficheiros CSV.",
-    "TCP port for InSim. Save your changes, then copy the /insim command from Tools → Configure LFS… into the LFS chat.": "Porta TCP do InSim. Guarde as alterações e copie o comando /insim de Ferramentas → Configurar LFS… para o chat do LFS.",
+    (
+        "TCP port for InSim. Save your changes, then open Configure LFS… to start LFS with "
+        "InSim on Windows or copy the /insim command."
+    ): (
+        "Porta TCP do InSim. Guarde as alterações e abra «Configurar LFS…» para iniciar o "
+        "LFS com InSim no Windows ou copiar o comando /insim."
+    ),
     "Filename stem:": "Nome base do ficheiro:",
     "InSim host:": "Anfitrião do InSim:",
     "InSim port:": "Porta do InSim:",
@@ -1090,7 +1173,6 @@ PT: dict[str, str] = {
     "Unlock overlays to position": "Desbloquear camadas para posicionar",
     "Live alert on screen": "Aviso em direto no ecrã",
     "SAMPLE": "EXEMPLO",
-    "PITS · SAMPLE": "BOXES · EXEMPLO",
     "Background opacity": "Opacidade do fundo",
     "Show the Studio circuit image": "Mostrar imagem do circuito do Studio",
     "Hide the Studio circuit image": "Ocultar imagem do circuito do Studio",
@@ -1137,7 +1219,13 @@ PT: dict[str, str] = {
     "Remaining grip at each wheel. The side lights identify the type of slip.": "Aderência disponível por roda. As luzes laterais identificam o tipo de deslizamento.",
     "Braking, acceleration and cornering, as a dot on a dial": "Travagem, aceleração e curvas representadas por um ponto num mostrador",
     "Only active flags appear. The layer hides when the last flag clears.": "Apenas bandeiras ativas. A camada desaparece quando termina o último aviso.",
-    "Appears only in the pit lane, even with the limiter off. Shows speed, limit and difference.": "Só aparece na via das boxes, mesmo sem limitador. Mostra velocidade, limite e diferença.",
+    (
+        "Always shows the pit speed limit. In the pit lane or with the limiter on, "
+        "it also shows your speed and the difference."
+    ): (
+        "Mostra sempre o limite de velocidade das boxes. Na via das boxes ou com o "
+        "limitador ligado, mostra também a sua velocidade e a diferença."
+    ),
     "360° view. A split yellow light means a car is close. A solid red bar means it is alongside.": "Vista de 360°. Uma luz amarela dividida indica um carro próximo. A barra vermelha contínua indica um carro ao lado.",
     "Select all": "Marcar tudo",
     "Restore selection": "Recuperar seleção",
@@ -1371,15 +1459,124 @@ PT: dict[str, str] = {
     "capture {state} · {n} samples": "captura {state} · {n} amostras",
     "ARMED": "PRONTA",
     "off": "desligado",
-    "Configure LFS for telemetry": "Configurar LFS para telemetria",
-    "<b>1. Set up telemetry on this PC</b>": "<b>1. Configurar a telemetria neste PC</b>",
-    "Close LFS and back up <code>cfg.txt</code>. Replace the <b>OutSim</b> and <b>OutGauge</b> lines with the block below. Avoid duplicate entries. The ports match your capture settings.": "Feche o LFS e faça uma cópia de segurança de <code>cfg.txt</code>. Substitua as linhas de <b>OutSim</b> e <b>OutGauge</b> pelo bloco abaixo. Evite duplicados. As portas correspondem às definições de captura.",
+    "Choose LFS folder…": "Escolher pasta do LFS…",
+    "Choose the folder containing LFS.exe and cfg.txt.": (
+        "Escolha a pasta que contém LFS.exe e cfg.txt."
+    ),
+    "Automatic": "Automático",
+    "Manual": "Manual",
+    (
+        "Close LFS and choose its folder to check cfg.txt. Studio only changes OutSim and "
+        "OutGauge after you confirm."
+    ): (
+        "Feche o LFS e escolha a pasta do jogo para verificar cfg.txt. Após a sua "
+        "confirmação, o Studio altera apenas o OutSim e o OutGauge."
+    ),
+    "Checking cfg.txt…": "A verificar cfg.txt…",
+    "Apply changes": "Aplicar alterações",
+    "Undo": "Desfazer",
+    "Changes to review: {keys}": "Alterações a rever: {keys}",
+    (
+        "Apply these settings to cfg.txt? Studio will back up the affected entries outside "
+        "the game folder."
+    ): (
+        "Aplicar estas definições a cfg.txt? O Studio guardará uma cópia das entradas "
+        "afetadas fora da pasta do jogo."
+    ),
+    "Undo the last change to OutSim and OutGauge for this installation?": (
+        "Desfazer a última alteração ao OutSim e ao OutGauge nesta instalação?"
+    ),
+    "Saving settings…": "A guardar definições…",
+    "Settings saved. You can undo this change with LFS closed.": (
+        "Definições guardadas. Pode desfazer a alteração com o LFS fechado."
+    ),
+    "Settings restored.": "Definições restauradas.",
+    "OutSim and OutGauge already match Studio.": (
+        "O OutSim e o OutGauge já correspondem às definições do Studio."
+    ),
+    "Check the selected installation. Open LFS once, then close it to create cfg.txt.": (
+        "Verifique a instalação selecionada. Abra o LFS uma vez e feche-o para criar cfg.txt."
+    ),
+    "The settings changed or contain conflicting entries. Check cfg.txt and try again.": (
+        "As definições mudaram ou há entradas incompatíveis. Verifique cfg.txt e tente novamente."
+    ),
+    ("Studio could not access the configuration safely. Close LFS and check file permissions."): (
+        "O Studio não conseguiu aceder à configuração em segurança. Feche o LFS e verifique "
+        "as permissões do ficheiro."
+    ),
+    "Display mode": "Modo de ecrã",
+    "LFS default": "Conforme o LFS",
+    "Windowed": "Em janela",
+    "Keep the screen mode saved in LFS.": "Mantenha o modo de ecrã guardado no LFS.",
+    "Keep Studio and other windows accessible while driving.": (
+        "Mantenha o acesso ao Studio e às outras janelas enquanto conduz."
+    ),
+    "Use the whole screen. Desktop overlays may be hidden in exclusive full screen.": (
+        "Use todo o ecrã. O modo de "
+        "ecrã inteiro exclusivo pode "
+        "ocultar os overlays do "
+        "ambiente de trabalho."
+    ),
+    "InSim starts automatically. This button does not start capture or sharing.": (
+        "O InSim inicia automaticamente. Este botão não inicia a captura nem a partilha."
+    ),
+    "Start LFS with InSim": "Iniciar LFS com InSim",
+    "Driver / Engineer": "Piloto / Engenheiro",
+    "Once per installation": "Uma vez por instalação",
+    (
+        "Close LFS and back up <code>cfg.txt</code> in its folder. Replace only the "
+        "<b>OutSim</b> and <b>OutGauge</b> lines with this block, without duplicates. Save "
+        "the file."
+    ): (
+        "Feche o LFS e faça uma cópia de segurança de <code>cfg.txt</code> na pasta do jogo."
+        " Substitua apenas as linhas de <b>OutSim</b> e <b>OutGauge</b> por este bloco, sem "
+        "as duplicar. Guarde o ficheiro."
+    ),
     "Copy cfg.txt lines": "Copiar linhas de cfg.txt",
-    "<b>2. Enable InSim when starting LFS manually</b>": "<b>2. Ativar o InSim ao iniciar o LFS manualmente</b>",
-    "In LFS, press T, enter this command in the chat and press Enter.": "No LFS, prima T, introduza este comando no chat e prima Enter.",
+    "Check copied lines": "Verificar linhas copiadas",
+    (
+        "Copy only the OutSim and OutGauge lines from your file, then click here to compare "
+        "them with Studio."
+    ): (
+        "Copie apenas as linhas de OutSim e OutGauge do seu ficheiro e clique aqui para as "
+        "comparar com as definições do Studio."
+    ),
+    "The copied lines match Studio.": "As linhas copiadas correspondem às definições do Studio.",
+    "Check these settings for missing, repeated or different values: {keys}": (
+        "Há valores em falta, repetidos ou diferentes. Verifique estas definições: {keys}"
+    ),
+    "No OutSim or OutGauge lines found. Copy those lines from your file first.": (
+        "Não foram encontradas linhas"
+        " de OutSim nem de OutGauge. "
+        "Copie primeiro essas linhas "
+        "do seu ficheiro."
+    ),
+    "Each manual start": "A cada arranque manual",
+    "In LFS, press T, enter this command in the chat and press Enter.": (
+        "No LFS, prima T, introduza este comando no chat e prima Enter."
+    ),
     "Copy InSim command": "Copiar comando do InSim",
-    "<b>3. Check the overlay</b>": "<b>3. Verificar o overlay</b>",
-    "Select Overlay only in Capture settings, start capture and enable Gear and Speed under Overlay → Car. Drive from the driver's view.": "Selecione Só overlay em Definições de captura, inicie a captura e ative Mudança e Velocidade em Overlay → Carro. Conduza na vista do piloto.",
+    "Check the connection": "Verificar a ligação",
+    (
+        "With capture running, drive in cockpit view. Check wheel data (OutSim), gear and "
+        "fuel (OutGauge)."
+    ): (
+        "Com a captura ativa, conduza a partir do habitáculo. Verifique os dados das rodas "
+        "(OutSim), a mudança e o combustível (OutGauge)."
+    ),
+    "For spectator timing, open Observer and select Spectator. No capture is needed.": (
+        "Para acompanhar os tempos, "
+        "abra o Observador e "
+        "selecione Espectador. Não é "
+        "necessário iniciar uma "
+        "captura."
+    ),
+    ("If LFS runs on another PC, replace both IP addresses with this PC’s network address."): (
+        "Se o LFS estiver a correr noutro PC, substitua os dois endereços IP pelo endereço "
+        "de rede deste PC."
+    ),
+    "These ports apply to the next capture.": "Estas portas serão usadas na próxima captura.",
+    "Close": "Fechar",
     "Copied to clipboard.": "Copiado para a área de transferência.",
     "Clipboard unavailable. Select and copy the text manually.": "Área de transferência indisponível. Selecione e copie o texto manualmente.",
     "Importing {0}…": "A importar {0}…",

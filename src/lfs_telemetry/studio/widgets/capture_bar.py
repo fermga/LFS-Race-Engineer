@@ -67,6 +67,7 @@ from PySide6.QtWidgets import (
 
 from ...app.capture_runner import INSIM_CONNECTED, INSIM_LOST, CaptureRunner
 from ...telemetry.protocol.packets import INSIM_VERSION
+from .. import theme
 from ..i18n import tr
 from ..lfs_link import (
     CAMERA_INSIDE,
@@ -86,9 +87,6 @@ from ..theme import (
     LED_OK_COLOR,
     LED_RECORDING_COLOR,
     LED_WAITING_COLOR,
-    MUTED_COLOR,
-    PANEL_COLOR,
-    TEXT_COLOR,
 )
 from .capture_settings_dialog import CaptureSettings, CaptureSettingsDialog
 
@@ -130,11 +128,11 @@ def _led_qss(color: str) -> str:
 def _button_qss(stops: bool) -> str:
     """Stylesheet of the main button, as it starts a capture or stops one."""
     return _BUTTON_QSS.format(
-        fill=PANEL_COLOR if stops else LED_RECORDING_COLOR,
-        text=TEXT_COLOR if stops else "#ffffff",
-        edge=LED_RECORDING_COLOR,
-        off=PANEL_COLOR,
-        off_text=MUTED_COLOR,
+        fill="@panel" if stops else "@capture",
+        text="@ink" if stops else "#ffffff",
+        edge="@capture",
+        off="@panel",
+        off_text="@soft",
     )
 
 
@@ -234,9 +232,10 @@ class CaptureLogPanel(QPlainTextEdit):
         super().__init__(parent)
         self.setReadOnly(True)
         self.setMaximumBlockCount(2000)
-        self.setStyleSheet(
-            "QPlainTextEdit { background-color: #0f1418; "
-            "color: #cfd6dc; font-family: Consolas, monospace; }"
+        theme.set_style(
+            self,
+            "QPlainTextEdit { background-color: @paper; "
+            "color: @ink; font-family: Consolas, monospace; }",
         )
         # ``log_total`` of the log on show: it is only redrawn when it grew.
         self._shown = -1
@@ -313,7 +312,7 @@ class CaptureBar(QWidget):
                 "the same button stops it.",
             )
         )
-        self._button.setStyleSheet(_button_qss(False))
+        theme.set_style(self._button, _button_qss(False))
         self._button.setCursor(Qt.CursorShape.PointingHandCursor)
         self._button.clicked.connect(self._on_click)
 
@@ -337,7 +336,7 @@ class CaptureBar(QWidget):
 
         # ----- The capture ----------------------------------------------
         self._status = ElidedLabel(tr("Idle."), self)
-        self._status.setStyleSheet(f"color: {MUTED_COLOR};")
+        theme.set_style(self._status, "color: @soft;")
         self._lap_counter = QLabel("", self)
         self._samples = QLabel("", self)
         self._lap_counter.hide()
@@ -410,9 +409,9 @@ class CaptureBar(QWidget):
         self._link = state
         self._poll()
 
-    def open_settings(self) -> None:
+    def open_settings(self, *, parent: QWidget | None = None) -> None:
         """Run the **Capture settings…** dialog and keep what it is closed with."""
-        dialog = CaptureSettingsDialog(self._settings, self._workspace, self.window())
+        dialog = CaptureSettingsDialog(self._settings, self._workspace, parent or self.window())
         accepted = dialog.exec() == QDialog.DialogCode.Accepted
         values = dialog.values()
         dialog.deleteLater()  # a child of the window would otherwise live as long as it
@@ -528,7 +527,7 @@ class CaptureBar(QWidget):
     def _show_button(self, running: bool, *, enabled: bool) -> None:
         if running != self._button_stops:
             self._button_stops = running
-            self._button.setStyleSheet(_button_qss(running))
+            theme.set_style(self._button, _button_qss(running))
         self._button.setText(tr("■ STOP") if running else tr("● CAPTURE"))
         self._button.setEnabled(enabled)
 

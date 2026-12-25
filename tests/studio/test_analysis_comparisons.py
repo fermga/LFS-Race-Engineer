@@ -57,8 +57,8 @@ def test_wheel_pairs_keep_column_order_and_show_each_unit_once():
     reference = _at(wheel_RR_susp_deflect_m=0.041)
     columns = ["wheel_RR_susp_deflect_m", "wheel_FL_susp_deflect_m"]
     paired = _text(current.section(columns, reference))
-    assert paired == f"RR 37.0 {_ref('41.0')} mm FL 58.0 {_ref(EMDASH)} mm"
-    assert _text(current.section(columns, None)) == "RR 37.0 mm FL 58.0 mm"
+    assert paired == f"■ RR 37.0 {_ref('41.0')} mm ■ FL 58.0 {_ref(EMDASH)} mm"
+    assert _text(current.section(columns, None)) == "■ RR 37.0 mm ■ FL 58.0 mm"
 
 
 def test_mixed_channels_keep_each_comparison_next_to_its_sensor():

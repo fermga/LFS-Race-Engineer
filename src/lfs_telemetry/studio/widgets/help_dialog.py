@@ -44,6 +44,7 @@ from ...telemetry.channels import (
 )
 from ...telemetry.constants import INSIM_DEFAULT_PORT, WHEEL_ORDER_CANON
 from ...telemetry.damper_histogram import DEFAULT_LOW_SPEED_MPS
+from .. import theme
 from ..i18n import current_language, tr
 
 _GROUP_ORDER: tuple[str, ...] = (
@@ -190,9 +191,12 @@ _DATA_SOURCES = """
       adds suspension travel, load, forces, slip, steering angle and the air
       temperature inside each tyre.</li>
 </ul>
-<p>Open <b>{configure}</b> to copy the settings for your current ports.
-With LFS closed, back up <code>cfg.txt</code> and replace the OutSim and
-OutGauge lines. The example below uses the default ports.</p>
+<p>On Windows, close LFS, open <b>{configure}</b> and select <b>{automatic}</b>. Click
+<b>{choose}</b>, review the changes to <code>cfg.txt</code> and confirm with <b>{apply}</b>.
+Then use <b>{start}</b> to launch the game.</p>
+<p>For manual setup, select <b>{manual}</b>. With LFS closed, back up <code>cfg.txt</code> and
+replace the OutSim and OutGauge lines with the ones for your ports. This example uses the
+defaults.</p>
 <pre>{cfg_snippet}</pre>
 <p>On Windows, <b>{launcher}</b> uses Studio’s InSim port for live sessions and replays.
 <b>{pedals}</b> and <b>{mirror}</b> start checked.
@@ -220,9 +224,12 @@ configura los tres servicios.</p>
       recorrido de suspensión, carga, fuerzas, deslizamiento, ángulo de giro
       y temperatura del aire en el interior del neumático.</li>
 </ul>
-<p>En <b>{configure}</b> puedes copiar los ajustes de los puertos
-que usas. Con LFS cerrado, haz una copia de <code>cfg.txt</code> y sustituye
-las líneas de OutSim y OutGauge. Este ejemplo usa los puertos predeterminados.</p>
+<p>En Windows, cierra LFS, abre <b>{configure}</b> y selecciona <b>{automatic}</b>. Pulsa
+<b>{choose}</b>, revisa los cambios de <code>cfg.txt</code> y confirma con <b>{apply}</b>.
+Después pulsa <b>{start}</b> para abrir el juego.</p>
+<p>Si eliges <b>{manual}</b>, con LFS cerrado haz una copia de <code>cfg.txt</code> y sustituye
+las líneas de OutSim y OutGauge por las de tus puertos. Este ejemplo usa los
+predeterminados.</p>
 <pre>{cfg_snippet}</pre>
 <p>En Windows, <b>{launcher}</b> usa el puerto de InSim de Studio
 en directo y en repeticiones. <b>{pedals}</b> y <b>{mirror}</b> vienen marcadas. Studio aplica las opciones
@@ -293,9 +300,11 @@ configurez les trois services.</p>
   <li><b>InSim</b> signale les événements de la session, les temps au tour,
       les temps intermédiaires, les positions, les drapeaux et les arrêts aux stands.</li>
 </ul>
-<p>Dans <b>{configure}</b>, copiez les paramètres des ports actuels.
-Fermez LFS, sauvegardez <code>cfg.txt</code> et remplacez les lignes OutSim et
-OutGauge. L’exemple ci-dessous utilise les ports par défaut.</p>
+<p>Sous Windows, fermez LFS, ouvrez <b>{configure}</b> et sélectionnez <b>{automatic}</b>.
+Cliquez sur <b>{choose}</b>, vérifiez les modifications de <code>cfg.txt</code> et confirmez
+avec <b>{apply}</b>. Utilisez ensuite <b>{start}</b> pour lancer le jeu.</p>
+<p>En mode <b>{manual}</b>, fermez LFS, sauvegardez <code>cfg.txt</code> et remplacez les lignes
+OutSim et OutGauge par celles de vos ports. Cet exemple utilise les ports par défaut.</p>
 <pre>{cfg_snippet}</pre>
 <p>Sous Windows, <b>{launcher}</b> utilise le port InSim de Studio pour
 le direct et les replays. Les options <b>{pedals}</b> et <b>{mirror}</b>
@@ -367,9 +376,11 @@ deiner eigenen Runden alle drei Dienste ein.</p>
       Kraftstoff, Ladedruck und Kontrollleuchten.</li>
   <li><b>InSim</b> meldet Runden- und Zwischenzeiten, Positionen, Flaggen und Boxenstopps.</li>
 </ul>
-<p>Öffne <b>{configure}</b> und kopiere die Einstellungen für die
-aktuellen Ports. Schließe LFS, sichere <code>cfg.txt</code> und ersetze die
-Zeilen für OutSim und OutGauge. Das Beispiel zeigt die Standardports.</p>
+<p>Schließe unter Windows LFS, öffne <b>{configure}</b> und wähle <b>{automatic}</b>. Klicke auf
+<b>{choose}</b>, prüfe die Änderungen an <code>cfg.txt</code> und bestätige mit <b>{apply}</b>.
+Öffne das Spiel dann mit <b>{start}</b>.</p>
+<p>Bei <b>{manual}</b> schließt du LFS, sicherst <code>cfg.txt</code> und ersetzt die Zeilen für
+OutSim und OutGauge durch die für deine Ports. Das Beispiel zeigt die Standardports.</p>
 <pre>{cfg_snippet}</pre>
 <p>Unter Windows nutzt „<b>{launcher}</b>“ den InSim-Port von Studio für Live-Sitzungen und
 Wiederholungen. Die Optionen <b>{pedals}</b> und <b>{mirror}</b>
@@ -433,8 +444,11 @@ _DATA_SOURCES_IT = """
       aggiunge corsa sospensioni, carichi, forze, slittamento, angolo di sterzata
       e temperatura dell’aria in ogni pneumatico.</li>
 </ul>
-<p>Apri <b>{configure}</b> per le porte attuali. Chiudi LFS, salva una copia di
-<code>cfg.txt</code> e sostituisci le righe OutSim e OutGauge. Ecco le porte predefinite.</p>
+<p>Su Windows chiudi LFS, apri <b>{configure}</b> e seleziona <b>{automatic}</b>. Fai clic su
+<b>{choose}</b>, verifica le modifiche a <code>cfg.txt</code> e conferma con <b>{apply}</b>. Poi
+usa <b>{start}</b> per avviare il gioco.</p>
+<p>Se scegli <b>{manual}</b>, chiudi LFS, salva una copia di <code>cfg.txt</code> e sostituisci
+le righe OutSim e OutGauge con quelle delle tue porte. L’esempio usa le porte predefinite.</p>
 <pre>{cfg_snippet}</pre>
 <p>In Windows <b>{launcher}</b> usa la porta InSim di Studio per le sessioni
 in diretta e i replay. <b>{pedals}</b> e <b>{mirror}</b> sono selezionate
@@ -495,9 +509,12 @@ _DATA_SOURCES_PT = """
       O modo alargado acrescenta curso da suspensão, carga, forças, deslizamento,
       ângulo da roda e temperatura do ar em cada pneu.</li>
 </ul>
-<p>Abra <b>{configure}</b> para copiar as definições das portas atuais. Feche
-o LFS, faça uma cópia de <code>cfg.txt</code> e substitua as linhas de OutSim
-e OutGauge. O exemplo mostra as portas predefinidas.</p>
+<p>No Windows, feche o LFS, abra <b>{configure}</b> e selecione <b>{automatic}</b>. Clique em
+<b>{choose}</b>, reveja as alterações a <code>cfg.txt</code> e confirme com <b>{apply}</b>.
+Depois clique em <b>{start}</b> para abrir o jogo.</p>
+<p>Se optar por <b>{manual}</b>, feche o LFS, faça uma cópia de <code>cfg.txt</code> e substitua
+as linhas de OutSim e OutGauge pelas das suas portas. O exemplo mostra as portas
+predefinidas.</p>
 <pre>{cfg_snippet}</pre>
 <p>No Windows, <b>{launcher}</b> usa a porta de InSim do Studio em direto e
 em repetições. <b>{pedals}</b> e <b>{mirror}</b> vêm marcadas. O Studio aplica
@@ -558,9 +575,12 @@ _DATA_SOURCES_RU = """
       Расширенный режим добавляет ход подвески, нагрузки, силы, скольжение,
       угол поворота колеса и температуру воздуха в каждой шине.</li>
 </ul>
-<p>Откройте <b>{configure}</b> для текущих портов. Закройте LFS, сделайте
-резервную копию <code>cfg.txt</code> и замените строки OutSim и OutGauge.
-Ниже приведены порты по умолчанию.</p>
+<p>В Windows закройте LFS, откройте <b>{configure}</b> и выберите режим <b>{automatic}</b>.
+Нажмите <b>{choose}</b>, проверьте изменения в <code>cfg.txt</code> и нажмите <b>{apply}</b>.
+Для запуска игры нажмите <b>{start}</b>.</p>
+<p>В режиме <b>{manual}</b> закройте LFS, сделайте резервную копию <code>cfg.txt</code> и
+замените строки OutSim и OutGauge строками для ваших портов. В примере указаны порты по
+умолчанию.</p>
 <pre>{cfg_snippet}</pre>
 <p>В Windows команда <b>{launcher}</b> использует порт InSim из Studio для
 прямых трансляций и повторов. По умолчанию выбраны <b>{pedals}</b> и
@@ -607,8 +627,10 @@ _DATA_SOURCES_ZH = """
       以及朝向、俯仰、侧倾、踏板、手刹、转向和转向力矩。扩展模式还提供悬架行程、
       载荷、作用力、滑移、车轮转角和各轮胎内部空气温度。</li>
 </ul>
-<p>打开<b>{configure}</b>复制当前端口设置。关闭 LFS，备份 <code>cfg.txt</code>，
-替换 OutSim 和 OutGauge 的配置行。下例使用默认端口。</p>
+<p>在 Windows 上，关闭 LFS，打开<b>{configure}</b>并选择<b>{automatic}</b>。单击<b>{choose}</b>，检查对
+<code>cfg.txt</code> 的更改并单击<b>{apply}</b>确认。再单击<b>{start}</b>打开游戏。</p>
+<p>如果选择<b>{manual}</b>，请关闭 LFS，备份 <code>cfg.txt</code>，然后用与当前端口对应的配置行替换 OutSim 和 OutGauge
+配置行。下例使用默认端口。</p>
 <pre>{cfg_snippet}</pre>
 <p>在 Windows 中，<b>{launcher}</b>会将 Studio 的 InSim 端口用于现场和回放。
 <b>{pedals}</b>和<b>{mirror}</b>默认勾选。Studio 仅应用 <code>cfg.txt</code> 中已有且勾选的选项，
@@ -715,8 +737,7 @@ def build_help_html(language: str | None = None) -> str:
     ordered = [g for g in _GROUP_ORDER if g in groups] + [
         g for g in sorted(groups) if g not in _GROUP_ORDER
     ]
-    # Show the same labels as Studio, without the Tools menu's Qt mnemonic.
-    tools = tr("&Tools", language=lang).replace("(&T)", "").replace("&", "")
+    configure = tr("Configure LFS…", language=lang)
     launcher = " → ".join(
         (
             tr("Observer", language=lang),
@@ -741,8 +762,13 @@ def build_help_html(language: str | None = None) -> str:
         sources.format(
             cfg_snippet=_esc(manual_instructions()),
             insim_port=INSIM_DEFAULT_PORT,
-            configure=_esc(tools + " → " + tr("Configure LFS…", language=lang)),
-            capture=_esc(tools + " → " + tr("Capture settings…", language=lang)),
+            configure=_esc(configure),
+            automatic=_esc(tr("Automatic", language=lang)),
+            manual=_esc(tr("Manual", language=lang)),
+            choose=_esc(tr("Choose LFS folder…", language=lang)),
+            apply=_esc(tr("Apply changes", language=lang)),
+            start=_esc(tr("Start LFS with InSim", language=lang)),
+            capture=_esc(configure + " → " + tr("Capture settings…", language=lang)),
             launcher=_esc(launcher),
             pedals=_esc(tr("Show pedals in LFS", language=lang)),
             mirror=_esc(tr("Hide chase mirror", language=lang)),
@@ -766,7 +792,12 @@ class HelpDialog(QDialog):
         browser.setStyleSheet("QTextBrowser { font-size: 11pt; }")
         # Before the text: the style sheet of a document applies to what
         # is set after it.
-        browser.document().setDefaultStyleSheet(_DOCUMENT_CSS)
+        skin = theme.current_skin()
+        browser.document().setDefaultStyleSheet(
+            _DOCUMENT_CSS.replace("#d8d8d8", skin.ink)
+            .replace("#c0c0c0", skin.accent)
+            .replace("#333", skin.line)
+        )
         browser.setHtml(self._build_html())
 
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, self)

@@ -97,14 +97,15 @@ from ...lfs_paths import settings_int
 from ...telemetry import LapTelemetry, channel_info
 from ...telemetry.channels import CHANNELS
 from ...telemetry.display import axis_range, display_for
-from .. import export
+from .. import export, theme
+from ..chart_theme import style_plot
 from ..charts import LapLegend, MultiChannelChart, XYScatterPanel, lap_display_names
 from ..charts.names import channels_summary, short_label, shown_unit
 from ..i18n import channel_group, channel_label, tr
 from ..models import LapLoader
 from ..models.lap_set import LapSet
 from ..signals import SignalBus
-from ..theme import MUTED_COLOR, PANEL_COLOR, STATUS_ERROR_COLOR, TEXT_COLOR, trace_color
+from ..theme import trace_color
 from ..workbooks import (
     MAX_CHANNELS_PER_COMPONENT,
     Component,
@@ -242,15 +243,18 @@ class _ComponentEditorDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle(tr("Edit chart"))
         self.setModal(True)
-        self.setStyleSheet("""
-            QLineEdit:focus, QComboBox:focus { border-color: #52baff; }
-            QListWidget { border: 1px solid #293440; border-radius: 4px; }
+        theme.set_style(
+            self,
+            """
+            QLineEdit:focus, QComboBox:focus { border-color: @accent; }
+            QListWidget { border: 1px solid @line; border-radius: 4px; }
             QListWidget::item { padding: 4px; }
-            QListWidget::item:hover { background: #212d3a; }
-            QListWidget::item:selected { background: #183e5c; color: #d6f1ff; }
-            QPushButton:default:enabled { color: #d6f1ff; background: #183e5c; border-color: #52baff; }
-            QPushButton:disabled { color: #82909d; background: #161d25; }
-        """)
+            QListWidget::item:hover { background: @strip; }
+            QListWidget::item:selected { background: @active; color: @hit; }
+            QPushButton:default:enabled { color: @hit; background: @active; border-color: @accent; }
+            QPushButton:disabled { color: @soft; background: @panel; }
+        """,
+        )
         self._available = list(available_columns)
         self._original = component
 
@@ -332,7 +336,7 @@ class _ComponentEditorDialog(QDialog):
             self._y_combo.setCurrentIndex(min(1, len(columns) - 1))
         self._empty = QLabel(tr("No matching channels"), self)
         self._empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._empty.setStyleSheet("color: #a4b1bf; background: #161b21;")
+        theme.set_style(self._empty, "color: @soft; background: @panel;")
 
         layout = QVBoxLayout(self)
         layout.addLayout(form)
@@ -440,12 +444,12 @@ class _ComponentEditorDialog(QDialog):
                     n=n, max=_MAX_CHANNELS_PER_COMPONENT
                 )
             )
-            self._cap_label.setStyleSheet("color: #e07a7a;")
+            theme.set_style(self._cap_label, "color: @bad;")
         else:
             self._cap_label.setText(
                 tr("{n} / {max} selected.").format(n=n, max=_MAX_CHANNELS_PER_COMPONENT)
             )
-            self._cap_label.setStyleSheet("color: #a5deff; font-weight: 600;")
+            theme.set_style(self._cap_label, "color: @accent; font-weight: 600;")
 
     def _maybe_accept(self) -> None:
         if self.type == "xy":
@@ -547,10 +551,9 @@ class _BarPanel(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         self._plot = pg.PlotWidget(self, enableMenu=False)
         self._plot.setMinimumHeight(165)
-        self._plot.setBackground(PANEL_COLOR)
         self._plot.showGrid(x=False, y=True, alpha=0.25)
-        self._plot.getPlotItem().getAxis("left").setTextPen(TEXT_COLOR)
-        self._plot.getPlotItem().getAxis("bottom").setTextPen(TEXT_COLOR)
+        style_plot(self._plot)
+        theme.on_skin_change(self._apply_chart_skin)
         layout.addWidget(self._plot)
 
         tab = self._owner_tab()
@@ -746,6 +749,18 @@ class _BarPanel(QWidget):
                     continue
         return axis_range(series)
 
+    @staticmethod
+    def _bar_style(index: int) -> dict:
+        return {
+            "brush": pg.mkBrush(trace_color(index)),
+            "pen": pg.mkPen(theme.current_skin().paper, width=1),
+        }
+
+    def _apply_chart_skin(self) -> None:
+        style_plot(self._plot)
+        for index, bar in enumerate(self._bars):
+            bar.setOpts(**self._bar_style(index))
+
     def _rebuild(self) -> None:
         """Lay the bars out again: the laps, the channels or the mode changed."""
         plot = self._plot
@@ -759,8 +774,7 @@ class _BarPanel(QWidget):
                 x=np.zeros(0),
                 height=np.zeros(0),
                 width=bar_width * 0.9,
-                brush=pg.mkBrush(trace_color(lap_idx)),
-                pen=pg.mkPen("#202830", width=1),
+                **self._bar_style(lap_idx),
                 name=name,
             )
             plot.addItem(bars)
@@ -803,7 +817,7 @@ class _BarPanel(QWidget):
                 y0=self._base,
                 height=np.array([v - self._base for _x, v in shown], dtype=float),
             )
-        self._plot.setLabel("left", self.axis_label(), color=TEXT_COLOR)
+        self._plot.setLabel("left", self.axis_label(), color=theme.current_skin().ink)
 
 
 # ---------------------------------------------------------------------------
@@ -861,7 +875,7 @@ class _ComponentCard(QFrame):
         self._empty_hint = QLabel(self)
         self._empty_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._empty_hint.setWordWrap(True)
-        self._empty_hint.setStyleSheet("color: #a5deff; background: #131e28; padding: 14px;")
+        theme.set_style(self._empty_hint, "color: @accent; background: @panel; padding: 14px;")
         self._empty_hint.setMinimumHeight(98)
         self._empty_hint.mousePressEvent = self._header_clicked  # type: ignore[method-assign]
         layout.addWidget(self._empty_hint, 1)
@@ -892,18 +906,18 @@ class _ComponentCard(QFrame):
         self._title_lbl = ElidedLabel(self.component.title, hdr)
         self._title_lbl.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         self._title_lbl.setMinimumWidth(54)
-        self._title_lbl.setStyleSheet(f"color: {TEXT_COLOR}; font-weight: 600;")
+        theme.set_style(self._title_lbl, "color: @ink; font-weight: 600;")
         h.addWidget(self._title_lbl)
 
         # Shown only while the card's last update failed; the tooltip
         # carries the reason.
         self._error_lbl = QLabel("⚠", hdr)
-        self._error_lbl.setStyleSheet(f"color: {STATUS_ERROR_COLOR}; font-weight: 700;")
+        theme.set_style(self._error_lbl, "color: @bad; font-weight: 700;")
         self._error_lbl.hide()
         h.addWidget(self._error_lbl)
 
         self._channels_lbl = ElidedLabel("", hdr)
-        self._channels_lbl.setStyleSheet("color: #a4b1bf;")
+        theme.set_style(self._channels_lbl, "color: @soft;")
         self._channels_lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         self._refresh_channels_label()
         h.addWidget(self._channels_lbl, 1)
@@ -959,12 +973,15 @@ class _ComponentCard(QFrame):
             button.setAccessibleName(button.toolTip())
             button.setFixedSize(24, 24)
             button.setCursor(Qt.CursorShape.PointingHandCursor)
-            button.setStyleSheet("""
-                QToolButton { background: transparent; padding: 0; color: #b7c9d8;
+            theme.set_style(
+                button,
+                """
+                QToolButton { background: transparent; padding: 0; color: @soft;
                     border: 1px solid transparent; }
-                QToolButton:hover, QToolButton:focus { background: #28465c;
-                    color: white; border-color: #6296b8; }
-            """)
+                QToolButton:hover, QToolButton:focus { background: @strip;
+                    color: @ink; border-color: @accent; }
+            """,
+            )
 
         # Clicking anywhere in the header (except controls) activates.
         # The handler of this one frame: Qt calls the instance attribute.
@@ -1011,9 +1028,8 @@ class _ComponentCard(QFrame):
             self,
         )
         ph.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        ph.setStyleSheet(
-            f"color: {MUTED_COLOR}; padding: 18px; "
-            f"background-color: {PANEL_COLOR}; border-radius: 3px;"
+        theme.set_style(
+            ph, "color: @soft; padding: 18px; background-color: @panel; border-radius: 3px;"
         )
         return ph
 
@@ -1161,11 +1177,13 @@ class _ComponentCard(QFrame):
     # ---- helpers ------------------------------------------------------
 
     def _apply_active_style(self) -> None:
-        border = "#52baff" if self._active else "#2b3641"
-        fill = "#183044" if self._active else PANEL_COLOR
-        self.setStyleSheet(f"#componentCard {{ border: 1px solid {border}; border-radius: 3px; }}")
-        self._header.setStyleSheet(
-            f"#componentHeader {{ background: {fill}; border-radius: 2px; }}"
+        border = "@accent" if self._active else "@line"
+        fill = "@strip" if self._active else "@panel"
+        theme.set_style(
+            self, f"#componentCard {{ border: 1px solid {border}; border-radius: 3px; }}"
+        )
+        theme.set_style(
+            self._header, f"#componentHeader {{ background: {fill}; border-radius: 2px; }}"
         )
 
     def _refresh_channels_label(self) -> None:
@@ -1250,7 +1268,7 @@ class _WorksheetPage(QScrollArea):
             self.splitter,
         )
         placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        placeholder.setStyleSheet(f"color: {MUTED_COLOR}; padding: 24px;")
+        theme.set_style(placeholder, "color: @soft; padding: 24px;")
         self.splitter.addWidget(placeholder)
         self._placeholder = placeholder
 
@@ -1403,11 +1421,14 @@ class WorkbookTab(QWidget):
         tools.addWidget(self._save_btn)
 
         self._add_btn = QPushButton(tr("+ Add"), toolbar)
-        self._add_btn.setStyleSheet("""
-            QPushButton { color: #a5deff; background: #193449; border: 1px solid #3c789d;
+        theme.set_style(
+            self._add_btn,
+            """
+            QPushButton { color: @accent; background: @strip; border: 1px solid @accent;
                 font-weight: 600; padding: 5px 20px 5px 10px; }
-            QPushButton:hover, QPushButton:focus { background: #225074; color: white; }
-        """)
+            QPushButton:hover, QPushButton:focus { background: @strip; color: @ink; }
+        """,
+        )
         add = QMenu(self._add_btn)
         for label, kind in ((tr("Graph"), "graph"), (tr("Bar"), "bar"), (tr("XY scatter"), "xy")):
             add.addAction(label).triggered.connect(
@@ -1423,10 +1444,13 @@ class WorkbookTab(QWidget):
         self._solo_btn = QPushButton(tr("Solo chart"), toolbar)
         self._solo_btn.setCheckable(True)
         self._solo_btn.setToolTip(tr("Enlarge the active chart. Press again to restore the tab."))
-        self._solo_btn.setStyleSheet("""
+        theme.set_style(
+            self._solo_btn,
+            """
             QPushButton { padding: 5px 7px; }
-            QPushButton:checked { color: #a5deff; background: #183044; border-color: #52baff; }
-        """)
+            QPushButton:checked { color: @accent; background: @strip; border-color: @accent; }
+        """,
+        )
         self._solo_btn.toggled.connect(self._toggle_solo)
         tools.addWidget(self._solo_btn)
 
@@ -1455,7 +1479,7 @@ class WorkbookTab(QWidget):
         view_row.setContentsMargins(4, 0, 0, 0)
         view_row.setSpacing(6)
         self._caption = QLabel(tr("No laps selected"), self._view_strip)
-        self._caption.setStyleSheet("color: #a4b1bf;")
+        theme.set_style(self._caption, "color: @soft;")
         self._caption.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         view_row.addWidget(self._caption, 1)
         self._legend = LapLegend(self._view_strip)
@@ -1469,11 +1493,14 @@ class WorkbookTab(QWidget):
         self._delta_btn.setAccessibleName(self._delta_btn.toolTip())
         self._delta_btn.setCheckable(True)
         self._delta_btn.setChecked(True)
-        self._delta_btn.setStyleSheet("""
-            QToolButton { padding: 4px 6px; border: 1px solid #35495a; }
-            QToolButton:checked { color: #a5deff; background: #183044; border-color: #438db8; }
-            QToolButton:focus, QToolButton:hover { border-color: white; }
-        """)
+        theme.set_style(
+            self._delta_btn,
+            """
+            QToolButton { padding: 4px 6px; border: 1px solid @line; }
+            QToolButton:checked { color: @accent; background: @strip; border-color: @accent; }
+            QToolButton:focus, QToolButton:hover { border-color: @accent; }
+        """,
+        )
         self._delta_btn.hide()
         self._delta_btn.toggled.connect(self._sync_delta_strip)
         view_row.addWidget(self._delta_btn)
@@ -1534,8 +1561,8 @@ class WorkbookTab(QWidget):
         # status-bar timeout (a saved workbook that could not be opened).
         self._notice = QFrame(self)
         self._notice.setObjectName("workbookNotice")
-        self._notice.setStyleSheet(
-            f"#workbookNotice {{ border: 1px solid {STATUS_ERROR_COLOR}; border-radius: 3px; }}"
+        theme.set_style(
+            self._notice, "#workbookNotice { border: 1px solid @bad; border-radius: 3px; }"
         )
         notice_row = QHBoxLayout(self._notice)
         notice_row.setContentsMargins(8, 4, 4, 4)
@@ -1560,13 +1587,16 @@ class WorkbookTab(QWidget):
         self._ws_tabs.currentChanged.connect(self._on_worksheet_changed)
         tab_bar = self._ws_tabs.tabBar()
         tab_bar.setDrawBase(False)
-        tab_bar.setStyleSheet("""
-            QTabBar::tab { background: #161d25; color: #b6c2ce; padding: 5px 7px;
-                border-bottom: 2px solid #293440; }
-            QTabBar::tab:hover { color: white; background: #212d3a; }
-            QTabBar::tab:selected { color: #a5deff; background: #183044;
-                border-bottom-color: #52baff; font-weight: 600; }
-        """)
+        theme.set_style(
+            tab_bar,
+            """
+            QTabBar::tab { background: @panel; color: @soft; padding: 5px 7px;
+                border-bottom: 2px solid @line; }
+            QTabBar::tab:hover { color: @ink; background: @strip; }
+            QTabBar::tab:selected { color: @accent; background: @strip;
+                border-bottom-color: @accent; font-weight: 600; }
+        """,
+        )
         tab_bar.tabMoved.connect(self._on_worksheet_moved)
         # Rename: double click on the tab, or its context menu.
         tab_bar.setToolTip(tr("Double-click a tab to rename it. Drag to reorder."))

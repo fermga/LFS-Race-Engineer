@@ -213,11 +213,31 @@ ZH: dict[str, str] = {
     "Portuguese": "葡萄牙语",
     "Russian": "俄语",
     "Chinese": "简体中文",
-    "&Tools": "工具(&T)",
+    # Studio appearance
+    "&Personalization": "个性化(&P)",
+    "Skin": "主题",
+    "Aurora": "极光",
+    "90s": "90 年代",
+    "Single-seater": "单座赛车",
+    "Rally": "拉力赛",
+    "Emerald": "翡翠",
+    "Neon": "霓虹",
+    "Graphite": "石墨",
+    "Carbon": "碳纤维",
+    "Blueprint": "工程蓝图",
+    "Voltage": "电压",
+    "Dark mode": "深色模式",
+    "Light mode": "浅色模式",
+    "Custom image": "自定义图片",
+    "No image": "不显示图片",
+    "Choose image…": "选择图片…",
+    "Images (*.png *.jpg *.jpeg *.webp)": "图片 (*.png *.jpg *.jpeg *.webp)",
+    "Choose a PNG, JPG or WebP image up to 8 MB and 25 megapixels.": "请选择 PNG、JPG 或 WebP 图片，文件大小不超过 8 MB，分辨率不超过 2500 万像素。",
+    "The image could not be saved. Check your storage space and permissions.": "无法保存图片。请检查可用磁盘空间和写入权限。",
     "Configure LFS…": "配置 LFS…",
-    (
-        "Copy the OutSim and OutGauge lines for cfg.txt and the /insim command for the LFS chat."
-    ): "复制用于 cfg.txt 的 OutSim 和 OutGauge 配置行，以及在 LFS 聊天框输入的 /insim 命令。",
+    "Set up OutSim, OutGauge and InSim automatically or follow the manual steps.": (
+        "自动配置 OutSim、OutGauge 和 InSim，或按步骤手动设置。"
+    ),
     "&Help": "帮助(&H)",
     "Channel guide…": "通道指南…",
     (
@@ -232,7 +252,15 @@ ZH: dict[str, str] = {
     "Lap cache cleared: {n} files, {mb:.0f} MB freed.": "已清空圈次缓存，共 {n} 个文件，释放 {mb:.0f} MB。",
     "Import RAF replay-analyser file": "导入 RAF 回放分析文件",
     "LFS RAF files (*.raf);;All files (*)": "LFS RAF 文件 (*.raf);;所有文件 (*)",
-    "LFS Race Engineer {version}\nNative dockable analyser built on PySide6 + pyqtgraph.\n\nOpen Tools → Configure LFS… to copy the OutSim and OutGauge lines into cfg.txt while LFS is closed.\nWhen starting LFS manually, type /insim {port} in the chat.": "LFS Race Engineer {version}\n基于 PySide6 和 pyqtgraph 的原生分析工具，支持面板停靠。\n\n关闭 LFS 后，打开“工具 → 配置 LFS…”，将 OutSim 和 OutGauge 配置行复制到 cfg.txt。\n手动启动 LFS 时，在聊天框中输入 /insim {port}。",
+    (
+        "LFS Race Engineer {version}\nNative dockable analyser built on PySide6 + pyqtgraph."
+        "\n\nOn Windows, open Configure LFS… to review and apply the changes to cfg.txt with "
+        "LFS closed. Manual steps are also available.\nWhen starting LFS manually, type "
+        "/insim {port} in the chat."
+    ): (
+        "LFS Race Engineer {version}\n基于 PySide6 和 pyqtgraph 的原生分析工具，支持面板停靠。\n\n在 Windows 上，关闭 "
+        "LFS，打开“配置 LFS…”即可检查并应用对 cfg.txt 的更改。也可以按照说明手动设置。\n手动启动 LFS 时，在聊天框中输入 /insim {port}。"
+    ),
     "Language": "语言",
     "Language: {language}. The change takes effect the next time the application starts; until then the interface stays as it is.\n\nRestart now?": "所选语言为{language}。下次启动应用时生效，在此之前界面保持原样。\n\n现在重启吗？",
     "Unexpected error": "意外错误",
@@ -564,7 +592,10 @@ ZH: dict[str, str] = {
     "3  ·  Access requested. Enter the code here": "3  ·  已收到申请，请在此输入验证码",
     "Private connection": "私密连接",
     "Let my guest choose the LFS driver and camera": "允许访客选择 LFS 车手和镜头",
-    "A guest can change the shared LFS camera. Untick to take control back.": "访客可以切换共享的 LFS 镜头。取消勾选可收回控制权。",
+    (
+        "A guest controls the shared camera. Clear the camera permission on their device to "
+        "take back control."
+    ): "访客正在控制共享镜头。要收回控制权，请取消勾选该访客设备的镜头控制权限。",
     (
         "Everyone sees the same view. Only one guest can control the camera at a time."
     ): "所有人看到的画面相同。同一时间只能由一名访客控制镜头。",
@@ -672,7 +703,7 @@ ZH: dict[str, str] = {
     (
         "Steering demand at the road wheels, in degrees. Arrows show the turn direction."
     ): "车轮目标转角，单位为度。箭头表示转向方向。",
-    "Broadcast": "直播",
+    "Monitor": "视频监看",
     "Driver view": "车手视角",
     (
         "Select cockpit view in LFS and choose the game window. Watch live at up to 1080p "
@@ -762,10 +793,12 @@ ZH: dict[str, str] = {
     "Full tank for {car}: {litres} L": "{car} 满油容量：{litres} L",
     "Copy control link": "复制控制链接",
     (
-        "Only share the control link with a trusted operator. Uncheck to revoke it. The "
-        "regular page stays read-only."
-    ): "控制链接只可发送给可信的操作人员。取消勾选可撤销链接。普通页面保持只读。",
-    "Choose Spectator, enable the Observer page and stop capture.": "请选择“观众”，启用观察台页面并停止采集。",
+        "This creates a separate control link. Share it only with someone you trust. Untick "
+        "to revoke it."
+    ): "此选项会创建单独的控制链接。请只将链接分享给你信任的人。取消勾选即可撤销链接。",
+    "To control the camera, enable the Observer page with capture stopped.": (
+        "如需控制镜头，请在停止采集后启用观察台页面。"
+    ),
     (
         "Open local controls to direct the camera on this PC. Guests need separate permission."
     ): "打开本机控制页即可在这台电脑上切换镜头。访客需要单独授权。",
@@ -777,15 +810,25 @@ ZH: dict[str, str] = {
         "Open the interactive camera panel over LFS. Join as a spectator with InSim "
         "enabled. No capture or browser is needed."
     ): "在 LFS 上方打开交互式镜头面板。启用 InSim 后以观众身份加入，无需采集或打开浏览器。",
+    "Viewing mode": "观察模式",
+    "LFS launch options": "LFS 启动选项",
+    "Video and audio": "视频和音频",
+    "Local permissions": "本地权限",
+    (
+        "Enable the Observer page to open it on this PC, share it on your network or "
+        "create a private Internet link."
+    ): "启用观察台页面后，可在此电脑上打开页面、在局域网内共享，或创建可通过互联网访问的私密链接。",
+    "Available when Studio detects you driving in LFS.": "Studio 检测到你正在 LFS 中驾驶时即可使用。",
+    "Start capture to enable Race engineer.": "开始采集即可启用“比赛工程师”模式。",
     "Race engineer": "比赛工程师",
     (
         "Public timing and tracking for up to four drivers. Works while driving or "
         "spectating in LFS, without starting a capture."
     ): "提供公开计时，最多可追踪四名车手。无论在 LFS 中驾驶还是观赛均可使用，无需启动采集。",
     (
-        "Start capture to share your own telemetry. You can invite your engineer before "
-        "you drive. Driver video is optional."
-    ): "开始采集即可共享自己的遥测数据。可以在驾驶前邀请工程师。车手视频为可选项。",
+        "Share your telemetry and optional cockpit video. You can invite your engineer "
+        "before you drive."
+    ): "共享你的遥测数据，还可以选择共享驾驶舱视频。你可以在驶上赛道前邀请工程师。",
     "Join a session in LFS and enable InSim. No capture is required.": "请在 LFS 中加入场次并启用 InSim。无需采集。",
     "InSim connected": "InSim 已连接",
     "Waiting for drivers on track.": "等待车手上赛道。",
@@ -1471,12 +1514,12 @@ ZH: dict[str, str] = {
     "Also send OutSim to:": "同时将 OutSim 发送到:",
     "Also send OutGauge to:": "同时将 OutGauge 发送到:",
     (
-        "The capture now listens on OutSim port {outsim} and OutGauge port {outgauge}. "
-        "Save these settings, then follow the steps in Tools → Configure LFS… to update "
-        "cfg.txt."
+        "The capture now listens on OutSim port {outsim} and OutGauge port {outgauge}. Save "
+        "these settings, then update cfg.txt in Configure LFS… automatically on Windows or "
+        "manually."
     ): (
-        "采集将监听 OutSim 端口 {outsim} 和 OutGauge 端口 {outgauge}。保存这些设置后，按“工具 → 配置 LFS…”中的步骤更新 "
-        "cfg.txt。"
+        "采集将监听 OutSim 端口 {outsim} 和 OutGauge 端口 {outgauge}。保存设置后打开“配置 LFS…”，即可在 Windows "
+        "上自动更新 cfg.txt，也可以手动更新。"
     ),
     (
         '"{text}" is not an address: write a port (30000) or a host and a port '
@@ -1507,9 +1550,9 @@ ZH: dict[str, str] = {
         "单独保存每一圈，包括起止处的不完整圈。仅叠加层模式不保存 CSV 文件。"
     ),
     (
-        "TCP port for InSim. Save your changes, then copy the /insim command from Tools → "
-        "Configure LFS… into the LFS chat."
-    ): "InSim 的 TCP 端口。保存更改后，将“工具 → 配置 LFS…”中的 /insim 命令复制到 LFS 聊天框。",
+        "TCP port for InSim. Save your changes, then open Configure LFS… to start LFS with "
+        "InSim on Windows or copy the /insim command."
+    ): "InSim 的 TCP 端口。保存更改并打开“配置 LFS…”，即可在 Windows 上启用 InSim 并启动 LFS，也可以复制 /insim 命令。",
     "Filename stem:": "文件名前缀:",
     "InSim host:": "InSim 主机:",
     "InSim port:": "InSim 端口:",
@@ -1556,7 +1599,6 @@ ZH: dict[str, str] = {
     "Unlock overlays to position": "解锁叠加层以调整位置",
     "Live alert on screen": "屏幕上正显示实时提醒",
     "SAMPLE": "示例",
-    "PITS · SAMPLE": "维修区 · 示例",
     "Background opacity": "背景不透明度",
     "Show the Studio circuit image": "显示 Studio 赛道底图",
     "Hide the Studio circuit image": "隐藏 Studio 赛道底图",
@@ -1610,9 +1652,9 @@ ZH: dict[str, str] = {
     "Braking, acceleration and cornering, as a dot on a dial": "用表盘上的圆点表示制动、加速和转弯",
     "Only active flags appear. The layer hides when the last flag clears.": "仅显示当前有效的旗号。最后一个旗号解除后，图层自动隐藏。",
     (
-        "Appears only in the pit lane, even with the limiter off. Shows speed, limit and "
-        "difference."
-    ): "仅在维修区通道显示，未开启限速器也会显示。包含车速、限速和速度差。",
+        "Always shows the pit speed limit. In the pit lane or with the limiter on, "
+        "it also shows your speed and the difference."
+    ): "始终显示维修区限速。在维修区通道内或开启限速器时，还会显示当前车速和速度差。",
     (
         "360° view. A split yellow light means a car is close. A solid red bar means it "
         "is alongside."
@@ -1906,25 +1948,83 @@ ZH: dict[str, str] = {
     "ARMED": "就绪",
     "off": "关闭",
     # --- Configure LFS dialog ----------------------------------------------
-    "Configure LFS for telemetry": "为 LFS 配置遥测",
-    "<b>1. Set up telemetry on this PC</b>": "<b>1. 在本机设置遥测</b>",
+    "Choose LFS folder…": "选择 LFS 文件夹…",
+    "Choose the folder containing LFS.exe and cfg.txt.": "请选择包含 LFS.exe 和 cfg.txt 的文件夹。",
+    "Automatic": "自动",
+    "Manual": "手动",
     (
-        "Close LFS and back up <code>cfg.txt</code>. Replace the <b>OutSim</b> and "
-        "<b>OutGauge</b> lines with the block below. Avoid duplicate entries. The ports "
-        "match your capture settings."
+        "Close LFS and choose its folder to check cfg.txt. Studio only changes OutSim and "
+        "OutGauge after you confirm."
+    ): "关闭 LFS，选择游戏文件夹以检查 cfg.txt。Studio 仅在您确认后修改 OutSim 和 OutGauge 设置。",
+    "Checking cfg.txt…": "正在检查 cfg.txt…",
+    "Apply changes": "应用更改",
+    "Undo": "撤销",
+    "Changes to review: {keys}": "请检查以下更改：{keys}",
+    (
+        "Apply these settings to cfg.txt? Studio will back up the affected entries outside "
+        "the game folder."
+    ): "要将这些设置应用到 cfg.txt 吗？Studio 会在游戏目录之外备份受影响的配置项。",
+    "Undo the last change to OutSim and OutGauge for this installation?": (
+        "要撤销此安装中对 OutSim 和 OutGauge 的上一次更改吗？"
+    ),
+    "Saving settings…": "正在保存设置…",
+    "Settings saved. You can undo this change with LFS closed.": "设置已保存。关闭 LFS 后可以撤销此更改。",
+    "Settings restored.": "设置已还原。",
+    "OutSim and OutGauge already match Studio.": "OutSim 和 OutGauge 已与 Studio 的设置一致。",
+    "Check the selected installation. Open LFS once, then close it to create cfg.txt.": (
+        "请检查所选安装。启动一次 LFS 后再将其关闭，即可创建 cfg.txt。"
+    ),
+    "The settings changed or contain conflicting entries. Check cfg.txt and try again.": (
+        "设置已更改或配置项存在冲突。请检查 cfg.txt 并重试。"
+    ),
+    (
+        "Studio could not access the configuration safely. Close LFS and check file permissions."
+    ): "Studio 无法安全访问配置。请关闭 LFS 并检查文件权限。",
+    "Display mode": "显示模式",
+    "LFS default": "LFS 默认",
+    "Windowed": "窗口模式",
+    "Keep the screen mode saved in LFS.": "沿用 LFS 中保存的显示模式。",
+    "Keep Studio and other windows accessible while driving.": "驾驶时仍可访问 Studio 和其他窗口。",
+    "Use the whole screen. Desktop overlays may be hidden in exclusive full screen.": "使用整个屏幕。独占全屏模式可能会隐藏桌面叠加层。",
+    "InSim starts automatically. This button does not start capture or sharing.": "InSim 会自动启动。此按钮不会启动采集或共享。",
+    "Start LFS with InSim": "启用 InSim 并启动 LFS",
+    "Driver / Engineer": "车手 / 工程师",
+    "Once per installation": "每次安装后设置一次",
+    (
+        "Close LFS and back up <code>cfg.txt</code> in its folder. Replace only the "
+        "<b>OutSim</b> and <b>OutGauge</b> lines with this block, without duplicates. Save "
+        "the file."
     ): (
-        "关闭 LFS，备份 <code>cfg.txt</code>。用下方内容替换 <b>OutSim</b> 和 <b>OutGauge</b> "
-        "配置行。请勿保留重复条目。端口与采集设置一致。"
+        "关闭 LFS，备份游戏目录中的 <code>cfg.txt</code>。仅用以下内容替换 <b>OutSim</b> 和 <b>OutGauge</b> "
+        "配置行，避免重复。保存文件。"
     ),
     "Copy cfg.txt lines": "复制 cfg.txt 配置行",
-    "<b>2. Enable InSim when starting LFS manually</b>": "<b>2. 手动启动 LFS 时启用 InSim</b>",
+    "Check copied lines": "检查已复制的配置行",
+    (
+        "Copy only the OutSim and OutGauge lines from your file, then click here to compare "
+        "them with Studio."
+    ): "请仅从文件中复制 OutSim 和 OutGauge 配置行，然后单击此处与 Studio 的设置进行比较。",
+    "The copied lines match Studio.": "复制的配置行与 Studio 设置一致。",
+    "Check these settings for missing, repeated or different values: {keys}": "以下设置的值缺失、重复或不同，请检查：{keys}",
+    "No OutSim or OutGauge lines found. Copy those lines from your file first.": (
+        "未找到 OutSim 或 OutGauge 配置行。请先从文件中复制这些行。"
+    ),
+    "Each manual start": "每次手动启动时",
     "In LFS, press T, enter this command in the chat and press Enter.": "在 LFS 中按 T，在聊天框中输入此命令并按回车键。",
     "Copy InSim command": "复制 InSim 命令",
-    "<b>3. Check the overlay</b>": "<b>3. 检查叠加层</b>",
+    "Check the connection": "检查连接",
     (
-        "Select Overlay only in Capture settings, start capture and enable Gear and Speed "
-        "under Overlay → Car. Drive from the driver's view."
-    ): "在“采集设置”中选择“仅叠加层”，启动采集，然后在“叠加层 → 车辆”下启用“挡位”和“速度”。请使用驾驶舱视角驾驶。",
+        "With capture running, drive in cockpit view. Check wheel data (OutSim), gear and "
+        "fuel (OutGauge)."
+    ): "开始采集后，请使用驾驶舱视角行驶。查看车轮数据（OutSim）、挡位和燃油量（OutGauge）。",
+    "For spectator timing, open Observer and select Spectator. No capture is needed.": (
+        "要以观众身份查看计时，请打开“观察台”并选择“观众”。无需启动采集。"
+    ),
+    (
+        "If LFS runs on another PC, replace both IP addresses with this PC’s network address."
+    ): "如果 LFS 在另一台电脑上运行，请把两处 IP 地址都改为本机的局域网 IP 地址。",
+    "These ports apply to the next capture.": "这些端口将在下次采集时生效。",
+    "Close": "关闭",
     "Copied to clipboard.": "已复制到剪贴板。",
     "Clipboard unavailable. Select and copy the text manually.": "剪贴板不可用。请选择文字手动复制。",
     # --- RAF import --------------------------------------------------------

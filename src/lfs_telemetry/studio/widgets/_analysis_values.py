@@ -9,10 +9,11 @@ from collections.abc import Sequence
 from ...telemetry import LapTelemetry
 from ...telemetry.display import FLAG, LINE, display_for
 from ...telemetry.lap_kpis import Kpi
+from .. import theme
+from ..chart_theme import swatch_html
 from ..charts.lap_arrays import LapArrayCache
 from ..charts.names import short_label, wheels_of
 from ..i18n import tr
-from ..theme import SECONDARY_TEXT_COLOR, WHEEL_COLORS
 from ._format import EMDASH, format_gear
 
 
@@ -48,10 +49,35 @@ def _reading(column: str, raw: float, *, detail: bool = False) -> Kpi:
     return Kpi(value, display.unit, decimals)
 
 
+def reading_sample(columns: Sequence[str], comparing: bool) -> str:
+    """Measure the translated channel names, reference and units before hovering."""
+    number = "−888.88"
+    other = tr("ref {value}").format(value=number)
+    if len(columns) == 1:
+        display = display_for(columns[0])
+        text = f"{number} {display.unit}"
+        if comparing:
+            text += f"   {other} {display.unit}"
+            if display.kind == LINE:
+                text += f"   Δ {number} {display.unit}"
+        return text
+    wheels = wheels_of(columns)
+    names = (
+        [f"■ {key}" for key in wheels]
+        if wheels
+        else [short_label(column, columns) for column in columns]
+    )
+    reading = f"{number} {other}" if comparing else number
+    return "   ".join(
+        f"{name} {reading} {display_for(column).unit}"
+        for column, name in zip(columns, names, strict=True)
+    )
+
+
 def _reference(value: str) -> str:
     ref = tr("ref {value}").format(value=value)
     return (
-        f'<span style="color:{SECONDARY_TEXT_COLOR}; font-size:9pt; font-weight:400">'
+        f'<span style="color:{theme.current_skin().soft}; font-size:9pt; font-weight:400">'
         f"{html.escape(ref)}</span>"
     )
 
@@ -94,7 +120,13 @@ class LapReading:
         values = []
         for i, column in enumerate(columns):
             name = wheels[i] if wheels else short_label(column, columns)
-            colour = WHEEL_COLORS[name] if wheels else SECONDARY_TEXT_COLOR
+            # Use the same wheel key as the stint legend. The letters stay
+            # readable even where the colour alone is hard to distinguish.
+            key = (
+                swatch_html(theme.wheel_color(name), name)
+                if wheels
+                else f'<span style="color:{theme.current_skin().soft}">{html.escape(name)}</span>'
+            )
             value = self.value(column)
             if reference is not None:
                 # The two measurements use the same unit, even if one sample is missing.
@@ -105,5 +137,5 @@ class LapReading:
                     f"{value.removesuffix(suffix)} "
                     f"{_reference(other_value.removesuffix(suffix))}{html.escape(suffix)}"
                 )
-            values.append(f'<span style="color:{colour}">{html.escape(name)}</span> {value}')
+            values.append(f"{key}&nbsp;{value}")
         return " &nbsp; ".join(values)

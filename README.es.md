@@ -32,6 +32,13 @@ y reinicia la aplicación para cambiar de idioma. **Mayús+F1** abre el
 manual en el idioma activo. **F1** abre la guía de canales con las unidades
 y las indicaciones para interpretar cada señal.
 
+En [Personalización](src/lfs_telemetry/data/docs/MANUAL.es.md#143-personalización)
+puedes elegir entre doce skins para Studio, alternar entre el modo claro
+y el oscuro o sustituir el logotipo de Live for Speed de la barra de
+menús por tu propia imagen.
+El Observador refleja los cambios de skin y modo sin recargar la página.
+La imagen personalizada se queda en Studio.
+
 ## Índice
 
 - [Funciones principales](#funciones-principales)
@@ -84,12 +91,12 @@ con otras vueltas.
 | Resumen | Tiempo ganado o perdido en cada curva y recta. Selecciona una curva para centrar en ella el mapa y las gráficas. |
 | Sectores | Tiempos por sector y mayor pérdida de la vuelta seleccionada. El mejor tiempo teórico suma los mejores sectores, que pueden proceder de vueltas distintas. Si faltan parciales comunes, Studio divide la pista en tres tramos iguales. |
 | Tanda | Ritmo, combustible, temperatura del aire de los neumáticos, carga máxima por rueda, agarre y trabajo de los amortiguadores. Compara una vuelta con la mejor válida o con la inmediatamente anterior de la misma sesión. |
+| Neumáticos | Agarre, episodios de deslizamiento, carga y temperatura del aire en cada rueda. |
 | Frenos | Comienzo de la frenada, liberación del pedal, deceleración y bloqueos por rueda. |
 | Motor | Velocidad de salida, acelerador, cambios de marcha y revoluciones hasta la siguiente frenada. |
-| Balance | Dirección, rotación y ángulos de deriva en el mismo punto de la pista. |
-| Neumáticos | Agarre, episodios de deslizamiento, carga y temperatura del aire en cada rueda. |
 | Suspensión | Compresión, velocidad de los amortiguadores, balanceo, cabeceo y ángulos de las ruedas en marcha. |
 | Amortiguadores | Histogramas de compresión y extensión por rueda en las dos primeras vueltas de la comparación. La alta velocidad se refiere aquí al movimiento del amortiguador. |
+| Balance | Dirección, rotación y ángulos de deriva en el mismo punto de la pista. |
 
 ### Cinco paneles
 
@@ -182,20 +189,45 @@ usaste. Al principio utiliza `Documents\LFS Race Engineer`.
 
 ## Configurar LFS
 
-Studio recibe la telemetría por red. Para la configuración manual,
-abre *Herramientas → Configurar LFS…*. La ventana usa los puertos de
-*Herramientas → Ajustes de captura…*. Tú editas el archivo.
+En la barra de menús de Studio, abre *Configurar LFS…* junto a
+*Personalización*. Si quieres cambiar los puertos, pulsa *Ajustes de
+captura…* en esa ventana.
 
-Para seguir el cronometraje público basta con InSim. El [inicio como
-espectador en Windows](#observador) lo activa por ti. Si abres LFS a
-mano, sigue el paso 2.
+**Piloto o ingeniero en un solo PC con Windows**
 
-**1. Configura OutSim y OutGauge una sola vez.** Cierra LFS antes de
-editar `cfg.txt`, ya que el juego vuelve a escribirlo al salir. Guarda una
-copia de seguridad del archivo. En Studio elige *Copiar líneas para
-cfg.txt*, sustituye las entradas de OutSim y OutGauge en tu editor de
-texto y guarda los cambios. Deja una sola entrada por parámetro. Estos
-son los valores iniciales para un solo ordenador.
+1. Detén la captura y cierra LFS. En *Piloto / Ingeniero → Automático*
+   (la opción predeterminada), pulsa *Elegir carpeta de LFS…* y selecciona
+   la que contiene `LFS.exe` y `cfg.txt`. Studio comprueba el archivo a
+   petición tuya. Al arrancar no busca el juego.
+2. Revisa las diferencias resaltadas. Si hay cambios pendientes, pulsa
+   *Aplicar cambios* y confirma. Studio solo ajusta OutSim y OutGauge,
+   usa los puertos actuales y bloquea la escritura si detecta conflictos.
+3. Cuando los ajustes coincidan, pulsa *Iniciar LFS con InSim*. Así se
+   activa InSim sin aplicar las opciones de pantalla de Espectador.
+   Si mantienes los mismos puertos UDP, podrás usar este botón en los
+   siguientes inicios. Studio recuerda la carpeta comprobada en tu perfil
+   y arranca el juego sin volver a leer `cfg.txt`.
+
+Antes de iniciar el juego, en *Modo de pantalla* puedes dejar *Según LFS*
+o elegir *En ventana* o *Pantalla completa*. La captura y el uso compartido
+se activan por separado.
+
+Los cambios se conservan. Para revisarlos, cierra LFS y pulsa *Actualizar*.
+Si quieres revertir el último cambio de esa instalación, pulsa *Deshacer*
+y confirma. Para ello, Studio guarda solo los ajustes afectados en tu
+perfil local.
+
+**Espectador.** Para seguir el cronometraje basta con InSim. El
+[inicio como espectador en Windows](#observador) lo activa por ti. Si
+abres LFS a mano, usa el comando del chat que se explica más abajo.
+
+**Configuración manual.** Elige *Manual* si prefieres editar el archivo.
+Si InSim está en otro equipo o usas otro sistema operativo, verás estos
+pasos directamente. Cierra LFS y haz una copia de seguridad de `cfg.txt`.
+Pulsa *Copiar líneas para cfg.txt*, sustituye solo las entradas de OutSim
+y OutGauge en un editor de texto y guarda. Deja una línea por ajuste.
+Si usas dos equipos, cambia las IP según el apartado [Otras conexiones](#otras-conexiones).
+Estos son los valores iniciales para un solo ordenador.
 
 ```text
 OutSim Mode 2
@@ -217,12 +249,17 @@ OutGauge ID 0
 distancia de vuelta. `Delay 1` solicita un paquete cada centésima de
 segundo.
 
-**2. Activa InSim cuando abras LFS a mano.** Elige *Copiar comando de
+En un solo PC, copia del archivo guardado solo las líneas de OutSim y
+OutGauge y pulsa *Comprobar líneas copiadas* en *Piloto / Ingeniero*.
+Studio compara esas líneas con la configuración para un solo ordenador
+y señala entradas ausentes, repetidas o distintas sin guardar el texto.
+
+**Inicio manual de LFS.** Elige *Copiar comando de
 InSim*. En LFS pulsa **T**, pega `/insim 29999` o el comando con el puerto
 que hayas elegido y pulsa **Intro**. El comando de InSim se introduce
 en el chat del juego. No lo añadas a `cfg.txt`.
 
-**3. Comprueba la conexión y la grabación.** El indicador verde de la
+**Comprueba la conexión y la grabación.** El indicador verde de la
 barra de captura confirma la conexión con InSim. Pulsa **CAPTURAR**,
 selecciona la vista del piloto o una vista personalizada y conduce.
 Cambia de vista con **V** en LFS. Comprueba que aumenta el contador de
@@ -232,9 +269,9 @@ y pulsa **DETENER**. Si solo quieres ver datos en directo, marca
 
 ### Otras conexiones
 
-- **Cambio de puertos.** Vuelve a abrir *Configurar LFS…*. Si cambias un
-  puerto UDP, cierra LFS y actualiza `cfg.txt`. Si cambias el de InSim,
-  envía el nuevo comando en LFS.
+- **Cambio de puertos.** Si cambias un puerto UDP, cierra LFS y repite la
+  configuración con los puertos nuevos. Si cambias el de InSim, usa el
+  nuevo comando del chat o inicia LFS con InSim desde Studio.
 - **Otros programas.** Asigna puertos UDP propios a la captura. Usa
   *Ajustes de captura… → Compartir con otros programas* para Crew Chief,
   SimHub u otros destinos. Por ejemplo, si LFS envía OutSim al puerto
@@ -339,16 +376,17 @@ para volver a las capas anteriores, incluso si reinicias Studio. Con la
 *Opacidad del fondo* al 0 % verás las cifras y los símbolos sin el fondo
 del panel.
 
-Para colocar *Banderas* o *Limitador de boxes* sin esperar al aviso,
-desbloquea el overlay, selecciona la capa y pulsa *Colocar en pantalla*.
-Arrastra la muestra y pulsa *Terminar de colocar*. Deja marcada la
-casilla de la capa para recibir los avisos en pista.
+Desbloquea el overlay y arrastra *Limitador de boxes* directamente, como
+los demás paneles fijos. Solo *Banderas* usa una muestra para colocar la
+ventana. Selecciona *Banderas* y pulsa *Colocar en pantalla*. Arrastra la
+muestra y pulsa *Terminar de colocar*. Deja marcada la casilla de la capa
+para recibir los avisos en pista.
 
 | Grupo | Guía para el piloto |
 | --- | --- |
 | Tiempos | *Barra de delta* y *Delta de velocidad* comparan tu paso por ese punto con tu mejor vuelta de la sesión en directo. *Información de sesión* alterna entre un resumen compacto y la clasificación. *Diferencia delante* y *Diferencia detrás* se refieren a los coches contiguos en la clasificación. |
 | Coche | Consulta marcha, RPM, velocidad, porcentaje y vueltas estimadas de combustible, agarre y aceleración. *Agarre* indica qué parte de la zona de contacto de cada neumático conserva adherencia. Los pilotos laterales indican bloqueo, patinaje y deslizamiento lateral. Pueden encenderse varios a la vez. |
-| Carrera | *Radar* cubre los 360° alrededor del coche. *Tráfico en pista* y *Mapa del circuito* ayudan a buscar un hueco. *Banderas* aparece si hay una bandera azul o amarilla activa. *Limitador de boxes* aparece en la calle de boxes aunque el limitador esté apagado. Comprueba el límite de velocidad configurado. |
+| Carrera | *Radar* cubre los 360° alrededor del coche. *Tráfico en pista* y *Mapa del circuito* ayudan a buscar un hueco. *Banderas* aparece si hay una bandera azul o amarilla activa. *Limitador de boxes* se mantiene visible mientras esté marcada la casilla. En pista, con el limitador apagado, solo muestra *LIMITADOR APAGADO* y el límite de velocidad de boxes. En la calle de boxes o con el limitador activo añade tu velocidad, la diferencia y un aviso si vas demasiado rápido. |
 
 ### Mapa y tráfico en pista
 
@@ -380,7 +418,7 @@ Consulta la [guía de RV](src/lfs_telemetry/data/docs/MANUAL.es.md#11-duplicar-e
 ### Observador
 
 En Studio, abre *Observador*, activa la página y pulsa *Abrir en el
-navegador*. Si LFS está abierto, [activa InSim](#configurar-lfs) en el
+navegador*. Si abriste LFS a mano, [activa InSim](#configurar-lfs) en el
 chat. Con LFS cerrado en Windows, puedes
 [iniciar LFS como espectador](src/lfs_telemetry/data/docs/MANUAL.es.md#inicio-como-espectador-en-windows)
 desde Studio. Así se activa InSim automáticamente. Los cambios de pedales
@@ -480,7 +518,7 @@ El vídeo es opcional. En Windows, deja LFS en ventana o a pantalla completa
 sin bordes. Si pilotas, elige la cabina. El invitado ve todo lo que aparece
 dentro de la ventana del juego, incluidos menús y chat. El overlay del
 piloto usa ventanas independientes y queda en privado. Al compartir vídeo
-en *Espectador* desde Studio se activa *Auto*. En *Retransmisión → Capas*
+en *Espectador* desde Studio se activa *Auto*. En *Monitor → Capas*
 puedes elegir el rótulo del piloto y los avisos temporales.
 
 - El [reproductor](src/lfs_telemetry/data/docs/MANUAL.es.md#usar-el-reproductor) empieza silenciado. Pulsa
@@ -504,7 +542,7 @@ puedes elegir el rótulo del piloto y los avisos temporales.
 | Indicador verde sin muestras | El verde confirma InSim. Revisa la cámara, los dos puertos UDP y `OutSim Opts 1ff`, y circula a más de 3 m/s. Cierra otros programas que usen el mismo puerto o configura el reenvío. |
 | Faltan datos de ruedas o la comparación por distancia | Revisa `OutSim Opts 1ff` en LFS y el formato de paquete que espera la captura. El paquete básico de 64 bytes carece de datos por rueda, mandos del piloto, par de dirección y distancia de vuelta. Usa el eje de tiempo con archivos sin distancia. |
 | Faltan vueltas | Comprueba la carpeta de trabajo y el filtro de búsqueda. Actualiza con **F5**. Confirma que el modo de solo overlay estaba desactivado al grabar. Una gráfica exportada es un informe independiente de la captura. |
-| La vista en directo está vacía | Inicia la captura, comprueba que el coche esté en movimiento y consulta el registro de captura. Prueba el overlay con *Marcha* y *Velocidad*. Las banderas y la información de boxes dependen de lo que sucede en LFS. |
+| La vista en directo está vacía | Inicia la captura, comprueba que el coche esté en movimiento y consulta el registro de captura. Prueba el overlay con *Marcha* y *Velocidad*. *Banderas* solo aparece si LFS muestra una bandera azul o amarilla. |
 | Faltan tiempos o diferencias en el Observador | Comprueba qué [referencia usa la sesión](src/lfs_telemetry/data/docs/MANUAL.es.md#124-comparar-sectores-en-directo). Tras un relevo o un paso por boxes, la media de ritmo requiere tres vueltas cronometradas consecutivas. |
 | Cambia la posición de los paneles al actualizar | En el primer arranque con la distribución anterior, que dividía la columna del mapa, Studio conserva el tamaño y la posición de la ventana y la visibilidad del registro de captura. Abre el mapa a la derecha. *Ver → Restablecer disposición* recupera la distribución inicial de esta versión. |
 | Studio se cierra de forma inesperada | Consulta *Ayuda → Acerca de* si puedes abrir la ventana. Revisa `logs\studio.log` y, si ha fallado una biblioteca nativa, `logs\studio-crash.log` en la [carpeta de datos](#dónde-se-guardan-los-datos). Anota la compilación y la última acción. Oculta los datos privados antes de compartir un extracto. |
@@ -691,6 +729,8 @@ aparecen cuando usas la función correspondiente o añades archivos.
 ```text
 %LOCALAPPDATA%\LFS Race Engineer\
   settings.ini
+  studio-header.png
+  telemetry-*.json
   cache\
   workbooks\*.json
   cars.json
@@ -707,7 +747,9 @@ aparecen cuando usas la función correspondiente o añades archivos.
 
 | Archivo o carpeta | Contenido |
 | --- | --- |
-| `settings.ini` | Idioma, disposición de ventanas, carpeta de trabajo, puertos de captura, vueltas de referencia y preferencias de las vistas en directo. |
+| `settings.ini` | Idioma, personalización, disposición de ventanas, carpeta de trabajo, puertos de captura, vueltas de referencia y preferencias de las vistas en directo. |
+| `studio-header.png` | Copia reducida de la imagen personalizada de la barra de menús, si la has elegido. |
+| `telemetry-*.json` | Último cambio de OutSim y OutGauge por instalación, para deshacerlo. |
 | `cache` | Índice de capturas y cálculos de vueltas. *Archivo → Vaciar caché de vueltas* borra los cálculos guardados en caché. Los CSV originales permanecen en la carpeta de trabajo. |
 | `workbooks` | Vistas guardadas de Canales de telemetría. |
 | `cars.json`, `car_info` | Datos personalizados de los coches, calibración y copias opcionales de los archivos exportados. Consulta [Datos del coche](#datos-del-coche). |

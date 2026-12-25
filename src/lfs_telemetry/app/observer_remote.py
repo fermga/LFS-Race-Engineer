@@ -636,7 +636,7 @@ class RemoteShare:
                     else:
                         self._reply(403, device_notice(full), _HTML)
                 elif path == "/":
-                    self._reply(200, share._page, _HTML)
+                    self._reply(200, share._source.themed_page(share._page), _HTML)
                 elif path == "/Oxanium.ttf" and (font := _display_font()):
                     self._reply(200, font, "font/ttf")
                 elif path == "/circuit.webp":

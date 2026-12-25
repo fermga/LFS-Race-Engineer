@@ -598,7 +598,7 @@ PITS_PANEL = r"""
 PITS_STYLE = r"""
   main:not([data-view=driver]) #engineer-pits { display:none; }
   #me #engineer-pits { grid-column:1/-1; order:3; padding-block:4px;
-    border:1px solid #41627e; font:600 14px/1.35 var(--font); color:var(--text); }
+    border:1px solid var(--outline); font:600 14px/1.35 var(--font); color:var(--text); }
   #me #engineer-pits[open] { padding-bottom:12px; }
   .last-stop { grid-column:1/-1; order:2; font-size:13px; color:var(--dim); }
   .last-stop h3 { flex-wrap:wrap; }
@@ -616,7 +616,7 @@ PITS_STYLE = r"""
     .last-stop .stop-tyres { grid-template-columns:repeat(2,minmax(0,1fr)); }
   }
   #engineer-pits summary { display:flex; align-items:center; gap:9px; cursor:pointer;
-    min-height:var(--control); color:var(--me); font:650 14px/1.4 var(--font); }
+    min-height:var(--control); color:var(--me); font:650 14px/1.4 var(--title-font); }
   #engineer-pits summary::-webkit-details-marker { display:none; }
   #engineer-pits summary svg:last-child { margin-left:auto; }
   #engineer-pits[open] summary svg:last-child { transform:rotate(180deg); }
@@ -648,15 +648,17 @@ PITS_STYLE = r"""
   #engineer-pits label { display:grid; align-content:end; gap:5px; min-width:0; color:var(--dim); }
   #engineer-pits label > span { display:flex; align-items:center; gap:5px; }
   #engineer-pits :is(input,select,button) { color:var(--text); padding:7px 9px; min-height:var(--control);
-    background:var(--panel); border:1px solid #49627c; border-radius:7px; font:600 14px var(--font); }
+    background:var(--field); border:1px solid var(--outline); border-radius:7px; font:600 14px var(--font); }
   #engineer-pits :is(input,select) { width:100%; min-width:0; }
   #engineer-pits input { font:650 16px var(--figures); }
   #engineer-pits :is(input,select)[aria-invalid=true] { border-color:var(--bad); }
   #engineer-pits button { cursor:pointer; }
   #engineer-pits button:disabled { opacity:.5; cursor:default; }
-  #engineer-pits :is(#f12-prepare,#f12-send) { color:var(--bg); background:var(--accent); border-color:var(--accent); }
-  #engineer-pits :is(#f12-cancel,#f12-send.cancel) { color:var(--yellow); background:#30281b; border-color:#806739; }
-  #engineer-pits button:enabled:hover { border-color:currentColor; }
+  #engineer-pits :is(#f12-prepare,#f12-send) { color:var(--ink-on-accent);
+    background:var(--solid,var(--accent)); border-color:var(--solid,var(--accent)); }
+  #engineer-pits :is(#f12-cancel,#f12-send.cancel) { color:var(--warn); background:var(--panel);
+    border-color:currentColor; }
+  #engineer-pits button:enabled:hover { box-shadow:0 0 0 1px var(--outline); }
   #engineer-pits .pit-actions { display:flex; flex-wrap:wrap; gap:8px; justify-content:end; margin-top:12px; }
   #engineer-pits #f12-cancel { margin-inline-end:auto; }
   #engineer-pits ul { display:grid; gap:4px; margin:8px 0; padding:0; list-style:none; }
@@ -664,7 +666,7 @@ PITS_STYLE = r"""
   #engineer-pits li b { color:var(--me); text-align:end; font:650 16px/1.35 var(--figures); }
   #engineer-pits #f12-status { font-weight:600; }
   #engineer-pits #f12-status.ok { color:var(--good); }
-  #engineer-pits #f12-status.warn, #engineer-pits li.warn b { color:var(--yellow); }
+  #engineer-pits #f12-status.warn, #engineer-pits li.warn b { color:var(--warn); }
   #engineer-pits ul:empty { display:none; }
   #engineer-pits #f12-results li { flex-wrap:wrap; }
   @container (min-width:600px) {

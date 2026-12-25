@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...app.capture_runner import CaptureRunner
+from .. import theme
 from ..i18n import tr
 from ..models import LapLoader
 from ..models.lap_set import LapSet
@@ -46,13 +47,18 @@ _OBSERVER = "M2 12Q12 -3 22 12Q12 27 2 12z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0"
 
 
 def _icon(path: str) -> QIcon:
-    pixmap = QPixmap()
-    svg = (
-        '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24">'
-        '<path fill="none" stroke="#bdd5e9" stroke-width="1.8" stroke-linejoin="round" '
-        f'stroke-linecap="round" d="{path}"/></svg>'
-    )
-    return QIcon(pixmap) if pixmap.loadFromData(svg.encode(), "SVG") else QIcon()
+    skin = theme.current_skin()
+    icon = QIcon()
+    for state, color in ((QIcon.State.Off, skin.soft), (QIcon.State.On, skin.hit)):
+        pixmap = QPixmap()
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24">'
+            f'<path fill="none" stroke="{color}" stroke-width="1.8" stroke-linejoin="round" '
+            f'stroke-linecap="round" d="{path}"/></svg>'
+        )
+        if pixmap.loadFromData(svg.encode(), "SVG"):
+            icon.addPixmap(pixmap, QIcon.Mode.Normal, state)
+    return icon
 
 
 class CenterTabs(QTabWidget):
@@ -93,7 +99,8 @@ class CenterTabs(QTabWidget):
             if spec.key == "summary":
                 self.addTab(self.sectors, tr("Sectors"))
                 self.addTab(self.stint, tr("Stint"))
-        self.addTab(self.dampers, tr("Dampers"))
+            elif spec.key == "suspension":
+                self.addTab(self.dampers, tr("Dampers"))
         self.addTab(self.charts, tr("Telemetry channels"))
         self.addTab(self.live, tr("Overlay"))
         self.addTab(self.observer, tr("Observer"))
@@ -107,53 +114,32 @@ class CenterTabs(QTabWidget):
             self.setTabVisible(index, False)
         self.tabBar().setExpanding(True)
         self.tabBar().setDrawBase(False)
-        # Timing, driving and chassis. Keep every topic a single click away.
-        for key in ("brakes", "tyres"):
+        # Timing, tyres and controls, then chassis and balance.
+        for key in ("tyres", "suspension"):
             divider = QFrame(self.tabBar())
             divider.setFixedSize(1, 17)
-            divider.setStyleSheet("background: #526579; border: 0;")
+            theme.set_style(divider, "background: @line; border: 0;")
             divider.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
             index = self.indexOf(self.pages[key])
             self.tabBar().setTabButton(index, QTabBar.ButtonPosition.LeftSide, divider)
-        self.tabBar().setStyleSheet("""
-            QTabBar::tab {
-                background: #161d25; color: #b6c2ce;
-                border: 0; border-bottom: 3px solid #293440;
-                padding: 8px 8px 7px; font-weight: 600;
-            }
-            QTabBar::tab:hover { color: white; background: #212d3a; }
-            QTabBar::tab:selected {
-                color: #a5deff; background: #183044; border-bottom-color: #52baff;
-            }
-        """)
+        self.tabBar().setObjectName("analysisTabs")
         self.navigation = QWidget(self)
-        self.navigation.setStyleSheet("""
-            QPushButton {
-                padding: 8px 12px; color: #c4cfda; font-weight: 600;
-                border: 1px solid #344352; border-radius: 5px; background: #202a35;
-            }
-            QPushButton[secondary="true"] {
-                background: transparent; color: #a4b1bf; border-color: transparent;
-                font-weight: 400; padding: 8px 6px;
-            }
-            QPushButton:hover { background: #2b3b4c; color: white; }
-            QPushButton:checked { color: #d6f1ff; background: #183e5c; border-color: #52baff; }
-            QPushButton:focus { border-color: white; }
-        """)
+        self.navigation.setObjectName("studioNavigation")
         row = QHBoxLayout(self.navigation)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(5)
         self._modes = QButtonGroup(self)
-        for index, icon in (
+        self._paths = (
             (0, _ANALYSIS),
             (self.indexOf(self.live), _OVERLAY),
             (self.indexOf(self.observer), _OBSERVER),
             (self.indexOf(self.charts), _CHANNELS),
-        ):
+        )
+        for index, icon in self._paths:
             if index in (self.indexOf(self.live), self.indexOf(self.charts)):
                 divider = QFrame(self.navigation)
                 divider.setFixedSize(1, 24)
-                divider.setStyleSheet("background: #465566;")
+                theme.set_style(divider, "background: @line;")
                 row.addSpacing(6)
                 row.addWidget(divider)
                 row.addSpacing(6)
@@ -168,6 +154,11 @@ class CenterTabs(QTabWidget):
         self._modes.idClicked.connect(self._switch_mode)
         self.currentChanged.connect(self._sync_mode)
         self._sync_mode(self.currentIndex())
+        theme.on_skin_change(self._refresh_icons)
+
+    def _refresh_icons(self) -> None:
+        for index, path in self._paths:
+            self._modes.button(index).setIcon(_icon(path))
 
     def _sync_study(self, study) -> None:
         for page in self.pages.values():

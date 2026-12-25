@@ -22,7 +22,7 @@ from dataclasses import asdict, dataclass
 
 from .heading import project_to_local
 from .protocol.insim import RaceContext
-from .protocol.packets import CCI_BLUE, CCI_OOB, CCI_YELLOW, CompCar
+from .protocol.packets import CCI_BLUE, CCI_OOB, CCI_YELLOW, FLG_BLUE, FLG_YELLOW, CompCar
 from .track.loader import node_distance_m
 
 
@@ -176,6 +176,7 @@ def traffic_snapshot(
     return _build_snapshot(
         view,
         mci.cars,
+        flags=ctx.flag_state.get(view.player_id, {}).keys(),
         delayed=delayed,
         node_to_s_m=node_to_s_m,
         track_length_m=track_length_m,
@@ -186,6 +187,7 @@ def _build_snapshot(
     view: CompCar,
     cars: Iterable[CompCar],
     *,
+    flags: Set[int] = frozenset(),
     delayed: Set[int] = frozenset(),
     node_to_s_m: list[float] | None = None,
     track_length_m: float = 0.0,
@@ -196,10 +198,11 @@ def _build_snapshot(
         view_position=view.position,
         view_lap=view.lap,
         view_speed_ms=view.speed_ms,
-        blue_flag_for_view=bool(view.info & CCI_BLUE),
-        yellow_flag_active=any(
-            c.info & CCI_YELLOW and c.player_id not in delayed for c in cars_list
-        ),
+        # IS_FLG can arrive before the first MCI that reflects a warning.
+        # Keep the existing MCI coverage for late joins and slow cars.
+        blue_flag_for_view=FLG_BLUE in flags or bool(view.info & CCI_BLUE),
+        yellow_flag_active=FLG_YELLOW in flags
+        or any(c.info & CCI_YELLOW and c.player_id not in delayed for c in cars_list),
         num_cars=len(cars_list),
     )
     # Primary signal: race-position ordering (works in races where every

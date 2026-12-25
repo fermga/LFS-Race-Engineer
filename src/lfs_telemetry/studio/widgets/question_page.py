@@ -40,6 +40,7 @@ from PySide6.QtWidgets import (
 from ...telemetry import LapTelemetry
 from ...telemetry.corners import Corner, corners_of
 from ...telemetry.lap_kpis import Kpi
+from .. import theme
 from ..charts import LapLegend, MultiChannelChart, XYScatterPanel, lap_display_names
 from ..charts.lap_arrays import LapArrayCache
 from ..charts.wheel_grid import WheelGridChart
@@ -47,13 +48,16 @@ from ..i18n import tr
 from ..models.captures_model import REFERENCE_MARK
 from ..models.lap_set import LapSet
 from ..signals import SignalBus
-from ..theme import MAP_GAIN_COLOR, PANEL_COLOR, SECONDARY_TEXT_COLOR, TEXT_COLOR, trace_color
-from ._analysis_values import LapReading, comparison
+from ..theme import trace_color
+from ._analysis_values import LapReading, comparison, reading_sample
 from ._chart_export import add_chart_exports, add_table_exports
 from ._corner_metrics import corner_change, corner_labels, corner_values
 from ._info_button import InfoButton
 from ._metric_help import metric_help
+from ._section_marker import SectionMarker
 from ._tiles import TileRow
+from ._type import tabular_font
+from .capture_bar import ElidedLabel
 from .corner_table import CornerTable
 
 LOG = logging.getLogger(__name__)
@@ -140,6 +144,37 @@ class PageSpec:
     groups: tuple[ChartGroup, ...] = ()
 
 
+class _ChartReading(QLabel):
+    """Give longer cursor readings their own row before a user enters the chart."""
+
+    def __init__(self, frame: QFrame, stack: QVBoxLayout, heading: QHBoxLayout):
+        super().__init__(frame)
+        self._stack = stack
+        self._heading = heading
+        self._slot = heading.count()
+        self._below = False
+
+    def fit(self, width: int, channels: tuple[str, ...], comparing: bool) -> None:
+        # Keep room for signs, units and the second lap. Do not query or
+        # rescan telemetry on resize, or move plots as the numbers change.
+        metrics = self.fontMetrics()
+        span = metrics.horizontalAdvance(reading_sample(channels, comparing))
+        available = max(1, width - 18)
+        below = span + self._heading.minimumSize().width() + 12 > available
+        if below != self._below:
+            self._below = below
+            if below:
+                self._heading.removeWidget(self)
+                self._heading.insertStretch(self._slot, 1)
+                self._stack.insertWidget(1, self)
+            else:
+                self._stack.removeWidget(self)
+                self._heading.takeAt(self._slot)
+                self._heading.insertWidget(self._slot, self, 1)
+        self.setWordWrap(below and span > available)
+        self.setMinimumHeight(metrics.height() * (2 if self.wordWrap() else 1))
+
+
 class QuestionPage(QWidget):
     """The widget of one :class:`PageSpec`."""
 
@@ -174,7 +209,7 @@ class QuestionPage(QWidget):
         self._tables: list[CornerTable] = []
         self._delta: MultiChannelChart | None = None
         self._samples = LapArrayCache()
-        self._readings: list[tuple[QLabel, tuple[str, ...]]] = []
+        self._readings: list[tuple[_ChartReading, tuple[str, ...]]] = []
         self._cursor: float | None = None
         self._frames: list[QFrame] = []
         self._corners: list[Corner] = []
@@ -185,25 +220,31 @@ class QuestionPage(QWidget):
         outer.setContentsMargins(6, 6, 6, 6)
         outer.setSpacing(4)
 
+        self._head = QHBoxLayout()
+        self._head.setSpacing(5)
         head = QHBoxLayout()
         head.setSpacing(8)
+        self._head.addLayout(head, 1)
         self._jump = QPushButton(tr("Go to chart"), self)
         self._jump.setMenu(QMenu(self._jump))
         self._jump.setEnabled(False)
         head.addWidget(self._jump)
         # Which lap the others are measured against, and whether the user
         # fixed it or it is just the first of the selection.
-        self._reference_lbl = QLabel("", self)
-        self._reference_lbl.setStyleSheet(f"color: {trace_color(0)}; font-weight: 600;")
+        self._reference_lbl = ElidedLabel(parent=self)
+        theme.set_style(self._reference_lbl, "color: @blue; font-weight: 600;")
         self._reference_lbl.setTextFormat(Qt.TextFormat.PlainText)
         self._reference_lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        self._reference_lbl.setToolTip(
+        self._reference_lbl.set_hint(
             tr(
                 "The lap the others are compared with. To fix one for this car and "
                 "track, right-click a lap in the Captures panel."
             )
         )
         head.addWidget(self._reference_lbl, 1)
+        head = self._tools = QHBoxLayout()
+        head.setSpacing(8)
+        self._head.addLayout(head, 1)
         head.addWidget(QLabel(tr("Lap:"), self))
         self._lap_combo = QComboBox(self)
         self._lap_combo.setMinimumWidth(150)
@@ -224,7 +265,7 @@ class QuestionPage(QWidget):
         self._reset_btn = QPushButton(tr("Reset zoom"), self)
         self._reset_btn.clicked.connect(self.reset_zoom)
         head.addWidget(self._reset_btn)
-        outer.addLayout(head)
+        outer.addLayout(self._head)
 
         self._tiles = TileRow(self)
         for tile in spec.tiles:
@@ -239,7 +280,8 @@ class QuestionPage(QWidget):
         legend_row = QHBoxLayout()
         legend_row.addWidget(self._legend, 1)
         self._position = QLabel(self)
-        self._position.setStyleSheet("color: #acdcff; font-weight: 600;")
+        self._position.setFont(tabular_font(self._position.font()))
+        theme.set_style(self._position, "color: @accent; font-weight: 600; font-size: 10pt;")
         legend_row.addWidget(self._position)
         self._delta_actions = QWidget(self)
         self._delta_actions.hide()
@@ -253,9 +295,10 @@ class QuestionPage(QWidget):
         outer.addLayout(self._body, 1)
         self._empty = QLabel(tr("Select a lap in the Captures panel."), self)
         self._empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._empty.setStyleSheet(f"color: {SECONDARY_TEXT_COLOR}; padding: 24px;")
+        theme.set_style(self._empty, "color: @soft; padding: 24px;")
         self._body.addWidget(self._empty, 1)
 
+        theme.on_skin_change(self._apply_skin)
         laps.changed.connect(self._on_laps_changed)
         signals.x_axis_changed.connect(self._on_axis_changed)
         signals.cursor_moved.connect(self._on_cursor_moved)
@@ -335,7 +378,8 @@ class QuestionPage(QWidget):
         actions = QHBoxLayout(self._delta_actions)
         actions.setContentsMargins(0, 0, 0, 0)
         self._delta_value = QLabel(self._delta_actions)
-        self._delta_value.setStyleSheet(f"color: {TEXT_COLOR}; font-weight: 600;")
+        self._delta_value.setFont(tabular_font(self._delta_value.font()))
+        theme.set_style(self._delta_value, "color: @ink; font-weight: 700; font-size:10pt;")
         actions.addWidget(self._delta_value)
         self._reset_delta_value()
         actions.addWidget(
@@ -380,19 +424,25 @@ class QuestionPage(QWidget):
 
     def _build_filters(self) -> None:
         self._filters = QWidget(self)
-        self._filters.setStyleSheet("""
+        theme.set_style(
+            self._filters,
+            """
             QPushButton {
-                padding: 4px 9px; color: #b6c7d7; background: #19232d;
-                border: 1px solid #2d3b49; border-radius: 4px; font-weight: 500;
+                padding: 4px 9px; color: @soft; background: @panel;
+                border: 1px solid @line; border-radius: 4px; font-weight: 500;
             }
-            QPushButton:checked { color: #c6ecff; background: #183e5c; border-color: #52baff; }
-            QPushButton:hover { background: #2b3b4c; color: white; }
-            QPushButton:disabled { color: #687786; }
-            QPushButton:focus { border-color: white; }
-        """)
-        row = QHBoxLayout(self._filters)
-        row.setContentsMargins(0, 0, 0, 0)
+            QPushButton:checked { color: @hit; background: @active; border-color: @accent; }
+            QPushButton:hover { background: @strip; color: @ink; }
+            QPushButton:disabled { color: @soft; }
+            QPushButton:focus { border-color: @accent; }
+        """,
+        )
+        self._filter_layout = QHBoxLayout(self._filters)
+        self._filter_layout.setContentsMargins(0, 0, 0, 0)
+        self._filter_layout.setSpacing(4)
+        row = self._group_row = QHBoxLayout()
         row.setSpacing(4)
+        self._filter_layout.addLayout(row, 1)
         self._groups = QButtonGroup(self)
         labels = [tr("All charts"), *(tr(group.title) for group in self.spec.groups)]
         for index, label in enumerate(labels):
@@ -404,6 +454,10 @@ class QuestionPage(QWidget):
             row.addWidget(button)
         self._groups.idClicked.connect(self._select_group)
         row.addStretch(1)
+        row = self._zoom_row = QHBoxLayout()
+        row.setSpacing(4)
+        row.addStretch(1)
+        self._filter_layout.addLayout(row)
         self._delta_btn = QPushButton(tr("Δ time"), self._filters)
         self._delta_btn.setToolTip(tr("Show or hide the time difference graph."))
         self._delta_btn.setCheckable(True)
@@ -441,7 +495,6 @@ class QuestionPage(QWidget):
             frame.setVisible(i in selected)
         self._scroll.verticalScrollBar().setValue(0)
         self._update_corner_tiles()
-        self._sync_legend()
         self._show_delta()
 
     def _has_lap_axis(self) -> bool:
@@ -462,16 +515,14 @@ class QuestionPage(QWidget):
     def _section_frame(self, section: Section, parent: QWidget, kind: str) -> QFrame:
         frame = QFrame(parent)
         frame.setObjectName("questionSection")
-        frame.setStyleSheet(
-            f"#questionSection {{ background-color: {PANEL_COLOR}; border-radius: 6px; }}"
-        )
         box = QVBoxLayout(frame)
         box.setContentsMargins(6, 4, 6, 4)
         box.setSpacing(2)
         caption = QHBoxLayout()
-        caption.setSpacing(10)
+        caption.setSpacing(8)
+        caption.addWidget(SectionMarker(len(self._frames) + 1, frame))
         title = QLabel(tr(section.title), frame)
-        title.setStyleSheet(f"color: {TEXT_COLOR}; font-size: 10pt; font-weight: 600;")
+        title.setObjectName("sectionHeading")
         title.setWordWrap(False)
         box.addLayout(caption)
 
@@ -481,7 +532,7 @@ class QuestionPage(QWidget):
             caption.addWidget(title)
             caption.addWidget(InfoButton(title.text(), table.explanation, table.example))
             how = QLabel(tr(section.how), frame)
-            how.setStyleSheet(f"color: {SECONDARY_TEXT_COLOR};")
+            theme.set_style(how, "color: @soft;")
             how.setWordWrap(True)
             caption.addWidget(how, 1)
             table.corner_chosen.connect(self._show_corner)
@@ -513,11 +564,12 @@ class QuestionPage(QWidget):
         caption.addWidget(title)
         caption.addWidget(InfoButton(title.text(), tr(section.how)))
         if isinstance(body, MultiChannelChart | WheelGridChart):
-            reading = QLabel(frame)
+            reading = _ChartReading(frame, box, caption)
             reading.setTextFormat(Qt.TextFormat.RichText)
-            reading.setStyleSheet(f"color: {TEXT_COLOR}; font-size: 10pt; font-weight: 600;")
+            theme.set_style(reading, "color: @ink; font-size: 10pt; font-weight: 600;")
             reading.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight)
             reading.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+            reading.setFont(tabular_font(reading.font()))
             caption.addWidget(reading, 1)
             channels = (
                 tuple(body.columns()) if isinstance(body, WheelGridChart) else section.channels
@@ -583,6 +635,15 @@ class QuestionPage(QWidget):
         self._show_study()
         self._show_delta()
 
+    def _apply_skin(self) -> None:
+        QTimer.singleShot(0, self, self._fit_delta)
+        for index in range(self._lap_combo.count()):
+            marker = QPixmap(10, 10)
+            marker.fill(QColor(trace_color(index)))
+            self._lap_combo.setItemIcon(index, QIcon(marker))
+        if self._cursor is not None:
+            self._on_cursor_moved(self._cursor)
+
     def _fill_lap_combo(self) -> None:
         names = lap_display_names(self._laps)
         combo = self._lap_combo
@@ -608,11 +669,15 @@ class QuestionPage(QWidget):
             self._read_cursor(self._cursor)
 
     def _sync_legend(self) -> None:
-        shared = any(
-            isinstance(chart, MultiChannelChart) and chart.isVisible() and chart.has_shared_rows()
+        shared = len(self._laps) > 1 and any(
+            (chart.chart("FL") if isinstance(chart, WheelGridChart) else chart).has_lap_lines()
             for chart in self.charts()
+            if chart.isVisible()
         )
-        self._legend.set_laps(self._laps, focus=self._lap_combo.currentIndex(), styles=shared)
+        multi_delta = len(self._laps) > 2 and self._delta is not None and self._delta.isVisible()
+        self._legend.set_laps(
+            self._laps, focus=self._lap_combo.currentIndex(), styles=shared or multi_delta
+        )
 
     def reference_text(self) -> str:
         """What the header says of the reference lap ("" with fewer than two laps)."""
@@ -849,6 +914,7 @@ class QuestionPage(QWidget):
         self._delta_btn.setVisible(available)
         self._delta_box.setVisible(available and self._delta_btn.isChecked())
         self._delta_actions.setVisible(not self._delta_box.isHidden())
+        self._sync_legend()
         # A filter change or a restored delta strip can reveal a chart
         # while the shared cursor is stationary (e.g. at a chosen apex).
         if self._cursor is not None:
@@ -862,6 +928,7 @@ class QuestionPage(QWidget):
         widths depend on the style: measured, not assumed, so that one
         crosshair is one straight line from the strip down the page.
         """
+        self._fit_controls()
         graphs = [c for c in self.charts() if isinstance(c, MultiChannelChart) and c.isVisible()]
         if self._delta is None or not self._delta_box.isVisible() or not graphs:
             return
@@ -871,6 +938,23 @@ class QuestionPage(QWidget):
         margins = self._delta_row.contentsMargins()
         if (margins.left(), margins.right()) != (max(left, 0), max(right, 0)):
             self._delta_row.setContentsMargins(max(left, 0), 0, max(right, 0), 0)
+
+    def _fit_controls(self) -> None:
+        """Reserve room once per layout change, independently of cursor motion."""
+        width = self.contentsRect().width() - 12
+        direction = QHBoxLayout.Direction
+        room = width - self._jump.sizeHint().width() - self._tools.sizeHint().width() - 16
+        split = room < min(270, self._reference_lbl.sizeHint().width())
+        self._head.setDirection(direction.TopToBottom if split else direction.LeftToRight)
+        if not self._built:
+            return
+        need = self._group_row.sizeHint().width() + self._zoom_row.sizeHint().width() + 6
+        self._filter_layout.setDirection(
+            direction.TopToBottom if need > width else direction.LeftToRight
+        )
+        comparing = len(self._laps) > 1
+        for label, channels in self._readings:
+            label.fit(self._scroll.viewport().width(), channels, comparing)
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
@@ -924,7 +1008,8 @@ class QuestionPage(QWidget):
                 _show_cursor_value(self._delta_value, tr("Δ ref [s]"))
             else:
                 dt = round(dt, 3) or 0.0
-                colour = MAP_GAIN_COLOR if dt < 0 else "#ff8087" if dt > 0 else TEXT_COLOR
+                skin = theme.current_skin()
+                colour = skin.good if dt < 0 else skin.bad if dt > 0 else skin.ink
                 _show_cursor_value(
                     self._delta_value, f'Δ <span style="color:{colour}">{dt:+.3f} s</span>'
                 )

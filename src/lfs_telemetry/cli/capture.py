@@ -277,7 +277,19 @@ async def _keep_house(
         delay = due - loop.time()
         if delay < 0.0:  # the loop was held up: do not make up for it in a burst
             due, delay = loop.time(), 0.0
-        await asyncio.sleep(delay)
+        ctx = live.race_context
+        if ctx is None or session.options.live_file is None or delay <= 0:
+            await asyncio.sleep(delay)
+            continue
+        # The snapshot above already includes all events received up to
+        # this point. Only new warnings should interrupt the next 100 ms.
+        ctx.alert_changed.clear()
+        try:
+            async with asyncio.timeout(delay):
+                await ctx.alert_changed.wait()
+        except TimeoutError:
+            continue
+        due = loop.time()
 
 
 async def _end_task(task: asyncio.Task[None] | None) -> None:

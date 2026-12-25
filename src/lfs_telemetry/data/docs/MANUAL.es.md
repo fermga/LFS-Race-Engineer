@@ -61,30 +61,63 @@ Consulta [Archivos y copias de seguridad](#16-archivos-y-copias-de-seguridad).
 
 ## 2. Conexión con LFS
 
-Studio recibe la telemetría por red. Si prefieres el inicio manual,
-configura OutSim y OutGauge una vez y activa InSim cada vez que abras
-LFS. Para seguir el cronometraje basta con [InSim](#22-insim-dentro-de-lfs).
+Para pilotar o trabajar como ingeniero, configura OutSim y OutGauge una
+vez. InSim debe estar activo cada vez que abras LFS. Para seguir el
+cronometraje como espectador basta con [InSim](#22-insim-dentro-de-lfs).
 En Windows también puedes [iniciar LFS como espectador](#inicio-como-espectador-en-windows).
 
 ### 2.1. OutSim y OutGauge
 
-1. Cierra LFS. Al salir, el juego reescribe `cfg.txt`. Antes de editarlo,
-   guarda una copia de seguridad. Si nunca has abierto LFS, ábrelo y
-   ciérralo una vez para que cree el archivo.
-2. En Studio, abre **Herramientas → Configurar LFS…** y pulsa **Copiar
-   líneas para cfg.txt**. Las líneas usan los puertos de **Herramientas →
-   Ajustes de captura…**. Usa puertos UDP distintos para OutSim y OutGauge.
-3. Abre el `cfg.txt` original de la carpeta de LFS con un editor de texto.
-   Sustituye las entradas de OutSim y OutGauge por las líneas que has
-   copiado. Deja una sola línea por ajuste y conserva el resto del archivo.
-4. Guarda el archivo. La línea `OutSim Opts 1ff` activa los canales de
-   rueda, los mandos del piloto y la distancia recorrida en la vuelta.
+Detén la captura y cierra LFS. Si es la primera vez, ábrelo y ciérralo para crear
+`cfg.txt`. En la barra de menús de Studio, abre **Configurar LFS… → Piloto /
+Ingeniero**. Elige puertos UDP distintos para OutSim y OutGauge en
+**Ajustes de captura…**.
+
+En Windows, con LFS en este PC, se selecciona **Automático** por defecto.
+
+1. Pulsa **Elegir carpeta de LFS…** y selecciona la que contiene `LFS.exe`
+   y `cfg.txt`. Studio comprueba el archivo a petición tuya. Al arrancar
+   no busca instalaciones.
+2. Revisa las diferencias resaltadas. Pulsa **Aplicar cambios** y confirma.
+   Studio solo modifica los ajustes de OutSim y OutGauge, usa los puertos
+   actuales y bloquea la escritura si detecta un conflicto.
+3. Cuando los ajustes coincidan, pulsa **Iniciar LFS con InSim**. Así no
+   tienes que escribir el comando del chat ni se aplican las opciones
+   de pantalla de Espectador.
+
+Antes de iniciar el juego, en **Modo de pantalla** puedes dejar **Según LFS**
+o elegir **En ventana** o **Pantalla completa**. La captura y el uso compartido
+se activan por separado.
+
+Studio recuerda la carpeta que has comprobado en tu perfil local. Si mantienes los
+puertos, podrás usar el mismo botón para iniciar el juego sin volver a
+leer `cfg.txt`. Con LFS cerrado, pulsa **Actualizar** para volver a
+comprobarlo o antes de deshacer un cambio.
+
+Los cambios se mantienen al cerrar LFS. Studio guarda en tu perfil local
+solo los ajustes afectados para deshacer el último cambio de cada instalación.
+Para revertirlo, cierra LFS, selecciona la misma carpeta, pulsa
+**Deshacer** y confirma.
+
+Para editar el archivo tú mismo, elige **Manual**. Si InSim está en otro
+equipo o usas otro sistema operativo, verás estos pasos directamente.
+Haz una copia de seguridad de `cfg.txt` y pulsa **Copiar líneas para cfg.txt**.
+En un editor de texto, sustituye solo las entradas de OutSim y OutGauge,
+deja una línea por ajuste y guarda. Con dos equipos, ajusta ambas IP según
+la sección 2.3. La línea `OutSim Opts 1ff` activa los canales de rueda, los
+mandos del piloto y la distancia recorrida en la vuelta.
+
+Comprobación opcional en este PC. Copia solo las líneas de OutSim y
+OutGauge del `cfg.txt` que acabas de guardar y pulsa **Comprobar líneas
+copiadas**. Studio las compara con los ajustes actuales para `127.0.0.1`
+y señala las entradas que faltan, se repiten o tienen valores distintos.
+El texto no se guarda.
 
 ### 2.2. InSim, dentro de LFS
 
-Si has usado el [inicio como espectador](#inicio-como-espectador-en-windows),
-InSim ya está activo. Cada vez que abras LFS a mano, ve a
-**Herramientas → Configurar LFS…** y pulsa
+Si has usado **Iniciar LFS con InSim** o el
+[inicio como espectador](#inicio-como-espectador-en-windows), InSim ya está
+activo. Cada vez que abras LFS a mano, ve a **Configurar LFS…** y pulsa
 **Copiar comando de InSim**. En LFS pulsa <kbd>T</kbd>, pega el comando
 (`/insim 29999` por defecto) y pulsa Intro. Cuando Studio se conecte, la
 luz de la barra de captura se pondrá verde. El comando no va en `cfg.txt`.
@@ -101,8 +134,8 @@ del piloto. Activa los indicadores de marcha y velocidad en **Overlay**.
 | OutGauge | 30001 (UDP) | Revoluciones, marcha, combustible, testigos y posición de los pedales |
 | InSim | 29999 (TCP) | Vueltas, parciales, posiciones, banderas, paradas en boxes, los demás coches |
 
-Por defecto LFS envía los datos a `127.0.0.1` en este equipo. Si cambias
-un puerto en **Herramientas → Ajustes de captura…**, vuelve a abrir
+Por defecto LFS envía los datos a `127.0.0.1` en este equipo. Al guardar
+los cambios en **Ajustes de captura…**, se actualizan los puertos en
 **Configurar LFS…**. Si has cambiado el de OutSim o el de OutGauge,
 repite la sección 2.1 con las nuevas líneas. Si has cambiado el de
 InSim, usa el nuevo comando en la sección 2.2.
@@ -131,7 +164,7 @@ central cambia según la opción que elijas en la barra.
 
 | Área | Para qué sirve |
 | --- | --- |
-| **Análisis** | Revisa los tiempos en **Resumen**, **Sectores** y **Tanda**. Compara los mandos del piloto con la respuesta del coche en **Frenos**, **Motor** y **Balance**. Estudia el chasis en **Neumáticos**, **Suspensión** y **Amortiguadores**. Al volver se recupera el último tema consultado. |
+| **Análisis** | Revisa los tiempos en **Resumen**, **Sectores** y **Tanda**. Comprueba el agarre en **Neumáticos** y los mandos del piloto en **Frenos** y **Motor**. Estudia la respuesta del coche en **Suspensión**, **Amortiguadores** y **Balance**. Al volver se recupera el último tema consultado. |
 | **Overlay** | Elige los indicadores que verás sobre el juego y configura cada capa. |
 | **Observador** | Sigue a un piloto y comparte la sesión en directo desde un navegador. |
 | **Canales de telemetría** | Elige señales individuales y organiza tus propias gráficas. El panel **Canales** de la izquierda actúa sobre la gráfica activa. |
@@ -279,19 +312,19 @@ nueve pestañas de **Análisis** según lo que quieras comparar.
 | **Resumen** | Ganancias y pérdidas por curva, velocidad, pedales y dirección. |
 | **Sectores** | Parciales de todas las vueltas marcadas y mejor suma posible. |
 | **Tanda** | Ritmo, regularidad, combustible y evolución de las cuatro ruedas. |
+| **Neumáticos** | Deslizamiento, temperatura y carga de cada rueda. |
 | **Frenos** | Inicio de frenada, pedal, deceleración, bloqueos y fuerza por eje. |
 | **Motor** | Marchas, revoluciones, acelerador, patinaje y velocidad de salida. |
-| **Balance** | Deriva de cada eje, respuesta a la dirección y aceleraciones combinadas. |
-| **Neumáticos** | Deslizamiento, temperatura y carga de cada rueda. |
 | **Suspensión** | Recorrido, velocidad del amortiguador, balanceo, cabeceo y caída. |
 | **Amortiguadores** | Distribución de velocidades del vástago en las dos primeras vueltas marcadas. |
+| **Balance** | Deriva de cada eje, respuesta a la dirección y aceleraciones combinadas. |
 
-En **Resumen** y en las cinco pestañas de **Frenos** a **Suspensión**,
-la primera vuelta de la comparativa (L1) sirve de referencia. Puede
-ser la vuelta que fijaste con la estrella. Con dos o más vueltas, la
-cabecera muestra inicialmente las cifras de L2. Usa **Vuelta** para
-elegir otra. Las seis pestañas comparten esa elección y mantienen las
-trazas de todas las vueltas. Si eliges L1, lees sus cifras sin diferencias.
+En **Resumen**, **Neumáticos**, **Frenos**, **Motor**, **Suspensión** y
+**Balance**, la primera vuelta de la comparativa (L1) sirve de referencia.
+Puede ser la vuelta que fijaste con la estrella. Con dos o más vueltas, la
+cabecera muestra inicialmente las cifras de L2. Usa **Vuelta** para elegir
+otra. Las seis pestañas comparten esa elección y mantienen las trazas de
+todas las vueltas. Si eliges L1, lees sus cifras sin diferencias.
 
 **Sectores**, **Tanda** y **Amortiguadores** usan solo las vueltas
 marcadas. Para incluir la referencia fija en esas tres pestañas, marca
@@ -829,7 +862,7 @@ y OutGauge. Si falta uno de esos grupos, revisa [Conexión con LFS](#2-conexión
 
 ### 9.3. Ajustes de captura
 
-Abre **Ajustes…** en la barra o **Herramientas → Ajustes de captura…**.
+Abre **Ajustes…** en la barra o **Configurar LFS… → Ajustes de captura…**.
 Studio recuerda los valores para la siguiente captura.
 
 | Campo | Qué poner |
@@ -851,12 +884,11 @@ también funciona en el modo de solo overlay.
 | **SimHub** | envía una copia de OutSim al puerto 63393 y de OutGauge al puerto 63392, donde escucha SimHub |
 | **Enviar OutSim también a:**, **Enviar OutGauge también a:** | Un puerto (`4445`), o un host y un puerto para otro equipo (`192.168.1.20:30000`), separados por comas |
 
-Crew Chief suele utilizar el puerto predeterminado de OutSim. Si activas
-el reenvío y hay un conflicto, Studio propone un puerto libre a partir de
-30002 para OutSim o de 30003 para OutGauge. Guarda los ajustes y vuelve a
-abrir **Herramientas → Configurar LFS…**. Con LFS cerrado, repite el paso
-2.1 con los valores nuevos. Por ejemplo, la línea de OutSim puede quedar
-como `OutSim Port 30002`.
+Crew Chief suele utilizar el puerto predeterminado de OutSim. Si activas el
+reenvío y hay un conflicto, Studio propone un puerto libre a partir de 30002
+para OutSim o de 30003 para OutGauge. Guarda los ajustes. Con LFS cerrado,
+repite el paso 2.1 con los valores nuevos. Por ejemplo, la línea de OutSim
+puede quedar como `OutSim Port 30002`.
 
 Mantén desactivada la configuración automática de LFS en SimHub cuando
 uses este método. Comprueba los destinos antes de conducir. El reenvío
@@ -909,8 +941,8 @@ corresponden a las 17 capas de pilotaje.
 1. En **Capas**, pulsa el nombre de una capa para leer su descripción y
    probar los ajustes en la **Vista previa con datos de ejemplo**.
    Seleccionar el nombre deja la ventana en su estado actual.
-2. Marca la casilla para mostrar la capa. El contador incluye las alertas
-   que esperan a que ocurra algo. **Marcar todas** activa las 17 capas de
+2. Marca la casilla para mostrar la capa. Si marcas **Banderas**, cuenta
+   aunque no haya ninguna activa. **Marcar todas** activa las 17 capas de
    pilotaje. **Desmarcar todas** oculta las ventanas. Con **Recuperar
    selección** vuelves a la selección anterior, incluso después de reiniciar
    Studio.
@@ -967,17 +999,16 @@ puede quedar solo la distancia.
 | Capa | Lectura |
 | --- | --- |
 | **Banderas** | A la izquierda aparece la azul del piloto observado. A la derecha, la amarilla si LFS señala un coche lento o detenido. Pueden aparecer juntas. La capa se oculta al retirarse la última. |
-| **Limitador de boxes** | Aparece solo cuando InSim sitúa al coche observado en la calle de boxes. Indica velocidad, límite y diferencia aunque el limitador esté apagado. Al activarlo parpadean los pilotos laterales. |
+| **Limitador de boxes** | Se mantiene visible mientras esté marcada la casilla. En pista, con el limitador apagado, solo muestra **LIMITADOR APAGADO** y el límite de velocidad de boxes configurado. En la calle de boxes o con el limitador activo también muestra tu velocidad, la diferencia respecto al límite y un aviso si vas demasiado rápido. Los pilotos laterales parpadean con el limitador activo. |
 | **Radar** | Vista de 360° de los coches cercanos. Tu coche celeste apunta hacia arriba. El morro y las lunas indican hacia dónde apunta cada rival. |
 | **Tráfico en pista** | Tu fila celeste queda en el centro. Arriba aparecen hasta tres coches por delante y abajo hasta tres por detrás. Los más cercanos quedan junto a ti. A la izquierda ves los metros siguiendo la pista y, en carrera, a la derecha el puesto. |
 | **Mapa del circuito** | Sitúa los coches en un trazado reconocido con los datos de posición de InSim. Cada flecha apunta hacia el morro del coche. Si falta la orientación, el marcador no indica dirección. |
 
-En boxes, el indicador es verde si vas al menos 1 km/h por debajo del
-límite, rojo si lo superas en más de 1 km/h y amarillo en el intervalo
-restante. El color es una ayuda visual. Respeta el límite real aunque
-el indicador siga amarillo. Al salir de boxes la capa se oculta. Tanto
-esta capa como la de banderas desaparecen al perder la señal, también
-en RV.
+Cuando se muestra la diferencia, el indicador es verde si vas al menos
+1 km/h por debajo del límite, rojo si lo superas en más de 1 km/h y
+amarillo en el intervalo restante. Respeta el límite real aunque el
+indicador siga amarillo. Si se pierde la señal, **Banderas** desaparece
+y los demás paneles se atenúan, también en RV.
 
 ### 10.2. Colocar las ventanas
 
@@ -988,13 +1019,14 @@ en RV.
   el lado opuesto. Respeta las posiciones y tamaños que ya guardaste.
 - Arrastra la ventana para moverla y su esquina inferior derecha para
   cambiar el tamaño. El contenido se adapta al espacio disponible.
-- Para colocar **Banderas** o **Limitador de boxes**, desbloquea el
-  overlay. Al marcar la casilla antes de iniciar la captura aparece una
-  muestra en el escritorio. También puedes pulsar el nombre de la capa
-  y luego *Colocar en pantalla* sin marcarla. Mueve la muestra, ajusta
-  su tamaño y pulsa *Terminar de colocar*. Studio guarda la disposición.
-  La muestra desaparece al cambiar de capa, salir de Studio o llegar el
-  aviso real de esa capa. La muestra queda fuera de la RV. Deja marcada
+- Desbloquea el overlay y arrastra **Limitador de boxes** directamente,
+  como los demás paneles fijos. Solo **Banderas** usa una muestra para
+  colocar la ventana. Si marcas su casilla antes de iniciar la captura,
+  aparece la muestra en el escritorio. También puedes pulsar el nombre de
+  la capa y luego *Colocar en pantalla* sin marcarla. Mueve la muestra,
+  ajusta su tamaño y pulsa *Terminar de colocar*. Studio guarda la
+  disposición. La muestra desaparece al cambiar de capa, salir de Studio
+  o recibir una bandera. La muestra queda fuera de la RV. Deja marcada
   la casilla para recibir los avisos en pista.
 - Al pie de **Overlay**, marca **Bloquear el overlay (los clics pasan al
   juego)** para que los clics lleguen a LFS. Desmarca la casilla para mover o
@@ -1192,12 +1224,15 @@ Sigue aceptando clics aunque bloquees las capas de pilotaje.
   se compara ese paso con el de la pole provisional.
 - **Auto** se activa al abrir el panel de cámara de espectador o al
   compartir su vídeo desde Studio. Abrir solo los tiempos no mueve la
-  cámara. Auto mantiene el plano inicial durante nueve segundos y
-  conserva la vista al cambiar de piloto. En carrera prioriza los incidentes,
-  las luchas sostenidas, los pasos por boxes y los avisos de pista, en
-  ese orden. Los golpes fuertes tienen prioridad sobre los moderados.
-  Para ver un roce leve hay que pulsar **Ver**. Sin avisos aptos, Auto
-  busca al líder. Cambiar de piloto o de vista a mano desactiva **Auto**.
+  cámara. Auto conserva la vista elegida y adapta la duración de cada
+  plano a la acción. Da preferencia a la salida, la llegada, las luchas
+  en grupo y los pilotos que recortan distancias. Puede mantener el plano
+  unos segundos tras un adelantamiento. En práctica sigue a
+  quienes van camino de mejorar su marca personal. En clasificación
+  prefiere las vueltas con opciones de pole, sobre todo en el
+  último sector. Los golpes fuertes tienen prioridad. Para ver un roce
+  leve, pulsa **Ver**. Si hay poca acción, Auto puede alternar entre
+  pilotos en pista. Cambiar de piloto o de vista a mano desactiva **Auto**.
 
 En una repetición multijugador, el Observador indica *Repetición* o
 *En pausa*. Al pausar se mantienen las posiciones en el mapa y se
@@ -1305,15 +1340,21 @@ ambos modos.
 
 ### 12.1. Abrir la página
 
+En Studio, **Modo de observación** indica qué necesitas para habilitar
+**Ingeniero de carrera**. En **Acceso desde el navegador**, usa
+**Permisos locales** para autorizar el control de cámara en **Espectador** o
+las instrucciones de boxes en **Ingeniero de carrera**. Si compartes por
+Internet, concede los permisos por separado a cada dispositivo.
+
 #### Inicio como espectador en Windows
 
-1. Detén la captura y cierra LFS. En **Herramientas → Ajustes de captura…**,
-   comprueba que **Host de InSim** apunte a este PC (`127.0.0.1`).
-2. En Studio, desde el PC del juego, abre **Observador** → **Espectador**.
-   Revisa las dos opciones de visualización y pulsa **Iniciar LFS
-   como espectador**. La primera vez selecciona el archivo local
-   `LFS.exe`. Studio recuerda la ruta. Para cambiarla,
-   usa el botón *…* situado al lado. El navegador no puede iniciar LFS.
+1. Detén la captura y cierra LFS. En **Configurar LFS… → Ajustes de
+   captura…**, comprueba que **Host de InSim** apunte a este PC (`127.0.0.1`).
+2. En el PC del juego, elige **Observador** → **Espectador** en Studio. Al
+   final de la pestaña, revisa las dos casillas de
+   **Opciones de inicio de LFS** y pulsa **Iniciar LFS como espectador**. La
+   primera vez selecciona el archivo local `LFS.exe`. Studio recuerda la ruta.
+   Para cambiarla, pulsa **Elegir LFS.exe**. El navegador no puede iniciar LFS.
 3. Studio abre LFS con el puerto de InSim de **Ajustes de captura…**
    (por ejemplo `/insim=29999`). Puedes omitir el comando del chat.
    En LFS eliges a qué sesión entrar como espectador o qué repetición
@@ -1701,11 +1742,11 @@ por Internet, consulta [Compartir por Internet](#compartir-por-internet).
    en una red de confianza. La página y las solicitudes de conexión usan
    HTTP sin cifrar. Para verlo en el PC de LFS, deja desactivado el acceso
    desde la red.
-2. En la pestaña **Observador** de Studio, busca los controles bajo la
-   dirección. El vídeo y el sonido están desactivados por defecto. Marca
-   **Audio de LFS** si quieres incluirlo y pulsa **Compartir vídeo de LFS**.
-   Solo se puede iniciar la emisión desde este equipo. Studio muestra
-   un código de seis cifras de un solo uso.
+2. En el PC del juego, abre **Observador** → **Vídeo y audio** en Studio. El
+   vídeo y el sonido están desactivados por defecto. Marca **Audio de LFS** si
+   quieres incluirlo y pulsa **Compartir vídeo de LFS**. Solo se puede iniciar
+   la emisión desde este equipo. Studio muestra un código de seis cifras de un
+   solo uso.
 3. Elige un navegador compatible con WebRTC. En el PC de LFS, pulsa
    **Abrir en el navegador** para usar la dirección `127.0.0.1`. Desde
    otro dispositivo, abre la dirección de red normal que muestra Studio.
@@ -1791,7 +1832,7 @@ que la red permita la comunicación entre dispositivos. Prueba con otro código.
 El selector de ventanas del navegador solicita hasta 1920 × 1080 a
 30 fps en ambos modos. **Ingeniero de carrera** sigue en directo,
 sin repeticiones ni controles de cámara. El reproductor local empieza
-silenciado aunque incluyas el audio para un compañero. En **Retransmisión**,
+silenciado aunque incluyas el audio para un compañero. En **Monitor**,
 el sonido sigue al vídeo también en diferido. Si oyes eco, pulsa
 **Silenciar** en el navegador del PC de LFS. Cada reproductor regula
 su propio sonido.
@@ -1822,7 +1863,7 @@ pilotos en las fichas o en el mapa no cambia esa imagen. Puedes pasar a
 
 En **Espectador** puedes iniciar y ver el vídeo en cualquier vista de
 cronometraje. **Vídeo en otras pestañas** viene activado por defecto.
-Pulsa **Ampliar** en el reproductor compacto para abrir **Retransmisión**
+Pulsa **Ampliar** en el reproductor compacto para abrir **Monitor**
 con las capas y los mandos de reproducción disponibles. Pulsa **Volver**
 para regresar a la vista anterior sin cambiar de emisión. Al ampliar
 el reproductor se mantienen los mismos permisos de cámara y repetición.
@@ -1835,7 +1876,7 @@ Pulsa **Pantalla completa** en el reproductor o haz doble clic en la
 imagen. Si el navegador no permite la pantalla completa, el reproductor
 ocupa toda la ventana. Toca la imagen o mueve el puntero para ver los
 mandos. Pulsa **Salir de pantalla completa** o Esc para volver.
-En **Retransmisión** se mantienen visibles las capas de espectador que
+En **Monitor** se mantienen visibles las capas de espectador que
 hayas activado. Solo el navegador autorizado para cambiar la cámara
 muestra sus mandos.
 
@@ -1868,7 +1909,7 @@ Para ocultarlo, amplía el reproductor, abre **Capas** y desmarca **En cámara**
 Tus ajustes solo afectan a tu reproductor. **Ingeniero de carrera** mantiene
 la imagen sin capas.
 
-En **Retransmisión**, la [clasificación](#122-seguir-la-sesión) aparece
+En **Monitor**, la [clasificación](#122-seguir-la-sesión) aparece
 al lado del vídeo o debajo, sin tapar la imagen. Si tienes abiertos los
 mandos de cámara, pulsa **Posiciones** para volver a la tabla.
 
@@ -1887,7 +1928,7 @@ Si también has abierto el panel flotante, puedes marcar
 **Ocultar controles flotantes** en Studio tras autorizar
 el control. Al retirar el permiso, el panel recupera su visibilidad anterior.
 
-En **Retransmisión** → **Capas** → **Estilo**, elige **Actual**
+En **Monitor** → **Capas** → **Estilo**, elige **Actual**
 (predeterminado), **Vintage** o **Años 90**. Los dos últimos cambian
 los rótulos y permiten desactivar por separado **Color del vídeo** y
 **Monitor de época**. El marco respeta las proporciones del juego.
@@ -1912,7 +1953,7 @@ la línea de tiempo y la pausa actúan sobre la repetición abierta
 en LFS. También lo hacen desde la pestaña **Cámara de LFS**
 del operador de tu red local. En una MPR no hay un búfer aparte de tres minutos.
 
-En **Retransmisión**, pulsa la marca de tiempo (↶) de una entrada de
+En **Monitor**, pulsa la marca de tiempo (↶) de una entrada de
 **Acciones** para verla desde unos cinco segundos antes o desde el primer
 instante disponible. En una MPR, LFS salta a ese punto y enfoca al piloto
 implicado si puede identificarlo en pista. Se mantienen el seguimiento del
@@ -2055,8 +2096,8 @@ la clasificación.
 
 - En carrera, busca intervalos pequeños en **Posiciones**. El color de
   **Intervalo** indica si el perseguidor recorta o pierde tiempo.
-  Para recibir avisos de duelos en modo **Espectador**, activa
-  **Cuando ocurra** → **Luchas en pista** en las capas de la retransmisión.
+  Para recibir avisos de duelos en modo **Espectador**, abre **Monitor** →
+  **Capas** y activa **Cuando ocurra** → **Luchas en pista**.
   También puedes localizar las luchas en el [panel de cámara](#109-cámara-de-espectador).
   Para detectar una lucha, dos pilotos en puestos consecutivos deben
   mantenerse a un segundo o menos durante al menos dos segundos.
@@ -2069,7 +2110,7 @@ la clasificación.
 #### Consultar las acciones
 
 Desplázate por **Acciones** bajo el mapa o el vídeo de
-[Retransmisión](#retransmisión-en-el-pc-de-lfs). Cada línea muestra un
+[Monitor](#retransmisión-en-el-pc-de-lfs). Cada línea muestra un
 suceso público confirmado que ha recibido el Observador. El más reciente
 aparece arriba. Studio guarda hasta 40 entradas en memoria. El navegador
 recoge los cambios cuando el mapa está visible o la retransmisión
@@ -2497,13 +2538,35 @@ Usa las entradas de cada panel para mostrarlo u ocultarlo.
 **Restablecer disposición** recupera la distribución inicial.
 **Idioma** cambia el idioma al reiniciar.
 
-### 14.3. Herramientas
+### 14.3. Personalización
 
-- **Ajustes de captura…** abre los [ajustes de grabación y reenvío](#9-grabar-una-sesión).
-- **Configurar LFS…** permite copiar las líneas de `cfg.txt` y el
-  comando de InSim. Consulta [Conexión con LFS](#2-conexión-con-lfs).
+En **Personalización → Skin** puedes elegir entre doce diseños.
+El predeterminado es **LFS Race Engineer**. También puedes elegir
+**Aurora**, **Años 90**, **Monoplaza**, **Rally**, **Esmeralda**, **Neón**,
+**Grafito**, **Carbono**, **Plano técnico**, **Voltaje** o **CESAV**.
+Con cualquier diseño puedes alternar entre **Oscuro** y **Claro**.
+Studio aplica los cambios al momento y recuerda tu elección.
 
-### 14.4. Ayuda
+El Observador adopta la skin y el modo claro u oscuro de Studio sin
+recargar la página. La imagen personalizada se queda en Studio. Los mapas
+y el vídeo se muestran sin filtros.
+
+En **Imagen personalizada** pulsa **Elegir imagen…** para poner tu propia
+imagen en la barra de menús. Usa un archivo PNG, JPG o WebP de hasta 8 MB
+y 25 megapíxeles. Studio guarda una copia reducida en tu perfil local.
+Al cambiar de skin se conserva la imagen. Selecciona **Sin imagen** para
+ocultarla o **Live for Speed** para recuperar el logotipo original.
+
+### 14.4. Configurar LFS…
+
+Pulsa **Configurar LFS…**, junto a **Personalización**, para comprobar
+la conexión de InSim y copiar el comando del chat. Elige **Piloto / Ingeniero**
+para configurar `cfg.txt` o **Espectador** si solo necesitas el cronometraje.
+Consulta [Conexión con LFS](#2-conexión-con-lfs).
+
+**Ajustes de captura…** abre los [ajustes de grabación y reenvío](#9-grabar-una-sesión).
+
+### 14.5. Ayuda
 
 - **Guía de canales…** (<kbd>F1</kbd>) describe las señales, sus
   unidades y su interpretación.
@@ -2561,7 +2624,9 @@ en la barra de direcciones del Explorador de archivos.
 
 | Qué | Dónde, dentro de esa carpeta |
 | --- | --- |
-| ajustes de ventana, idioma, captura y overlay | `settings.ini` |
+| ajustes de ventana, idioma, personalización, captura y overlay | `settings.ini` |
+| miniatura de la imagen personalizada de la barra de menús, si la has elegido | `studio-header.png` |
+| último cambio de OutSim y OutGauge por instalación, para deshacerlo | `telemetry-*.json` |
 | las vistas de telemetría que has guardado | `workbooks` |
 | tus datos de coches y calibraciones | `cars.json` |
 | copias de los datos de coches exportados por LFS | `car_info` |
@@ -2637,12 +2702,12 @@ personales o direcciones de red.
 | Qué ves | Por qué | Qué hacer |
 | --- | --- | --- |
 | La luz se queda en ámbar | Studio espera la conexión o intenta recuperarla. | Lee el mensaje junto a la luz. Si pide activar InSim, pulsa <kbd>T</kbd> en LFS y escribe el comando indicado (`/insim 29999` por defecto). Comprueba que el puerto coincida con **Puerto de InSim** en **Ajustes de captura…**. |
-| La luz se queda en gris con LFS abierto | Studio no ha detectado LFS | En LFS pulsa <kbd>T</kbd> e introduce el comando que muestra **Herramientas → Configurar LFS…**. |
+| La luz se queda en gris con LFS abierto | Studio no ha detectado LFS | En LFS pulsa <kbd>T</kbd> e introduce el comando que muestra **Configurar LFS…**. |
 | La luz está roja pero no se graba nada | El coche aún no se ha movido, lo ves desde una vista exterior o LFS no envía OutSim y OutGauge | Arranca desde la vista del piloto. Si sigue sin grabar, lee el **Registro de captura** y comprueba las entradas de `cfg.txt` con LFS cerrado (sección 2.1). |
 | La captura termina enseguida con un error sobre un puerto | Otra captura, u otro programa, está usando el puerto | Cierra el otro programa, o cambia el puerto en **Ajustes de captura…** y en LFS. |
 | Una vuelta no tiene canales de rueda y no se puede dibujar por distancia | LFS está enviando su paquete básico de OutSim | Cierra LFS, comprueba que `cfg.txt` contiene `OutSim Opts 1ff` y graba otra vuelta. |
 | Se han perdido los cambios de `cfg.txt` | LFS reescribió el archivo al salir | Cierra LFS antes de editar el archivo y repite la sección 2.1. |
-| Quieres recuperar el `cfg.txt` anterior | Necesitas la configuración original | Cierra LFS y restaura la copia que hiciste en la sección 2.1. |
+| Quieres recuperar los ajustes anteriores de OutSim y OutGauge | Necesitas revertir un cambio | Cierra LFS. Si usaste la configuración automática, elige la misma carpeta y confirma **Deshacer**. Si editaste el archivo a mano, restaura tu copia de seguridad. |
 | **● CAPTURAR** falla enseguida | El espacio de trabajo es una carpeta en la que no puedes escribir | Elige otra con **Archivo → Abrir espacio de trabajo…**. |
 | Las ventanas del overlay no se ven sobre LFS | LFS se ejecuta a pantalla completa exclusiva | Consulta la [sección 10.4](#104-lfs-a-pantalla-completa). |
 | El overlay muestra **SIN DATOS** | La captura está detenida o han dejado de llegar muestras | Comprueba la [luz de conexión](#92-luz-de-conexión) y el registro. Si la captura está detenida, pulsa **● CAPTURAR**. |
@@ -2657,7 +2722,7 @@ personales o direcciones de red.
 | La comparación usa otra vuelta | Hay una referencia fija para ese coche y circuito | Busca la estrella en la lista y revisa la [referencia](#4-seleccionar-vueltas-y-fijar-una-referencia). |
 | El recuento de vueltas difiere entre páginas | La referencia puede estar fuera de la selección y algunas vueltas no cuentan para los mejores tiempos | Comprueba las casillas, el tipo de archivo y el progreso de carga. |
 | Hay datos en directo pero faltan CSV | Se activó el modo de solo overlay | Detén la captura, desmarca **Solo overlay (sin grabar CSV)** y vuelve a iniciarla. Las vueltas anteriores no quedaron grabadas. |
-| Una capa activada desaparece al conducir | Los avisos de boxes y banderas aparecen cuando corresponden | Comprueba la vista previa y las condiciones de cada [capa](#10-la-pestaña-overlay). |
+| Una capa activada desaparece al conducir | Solo **Banderas** se oculta al retirarse la última bandera | Comprueba la vista previa y las condiciones de cada [capa](#10-la-pestaña-overlay). |
 | La página del Observador abre pero no actualiza | La página está disponible y faltan datos recientes | Comprueba la conexión InSim. Si hay una captura en marcha, revisa también la entrada de muestras. Para otra pantalla revisa la dirección y el puerto mostrados. |
 | Faltan diferencias por sector | Falta un tiempo de sector o las vueltas no coinciden | Comprueba la [referencia de la sesión](#124-comparar-sectores-en-directo). En carrera, espera a que ambos coches crucen el mismo parcial en la misma vuelta. |
 | Han desaparecido la media de ritmo y los cambios de temperatura | Una parada, un relevo o un corte de datos interrumpió la serie | Comprueba la [telemetría del piloto](#123-panel-del-piloto-observado). Se necesitan dos lecturas consecutivas en meta para el cambio de temperatura y tres vueltas cronometradas seguidas para la media. |

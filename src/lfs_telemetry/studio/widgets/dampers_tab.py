@@ -69,21 +69,12 @@ from ...telemetry.damper_histogram import (
     damper_histogram,
 )
 from ...telemetry.display import axis_range, display_for
+from .. import theme
+from ..chart_theme import style_plot
 from ..charts.lap_legend import lap_display_names
 from ..i18n import tr
 from ..models import LapLoader
 from ..signals import SignalBus
-from ..theme import (
-    COMPARE_OUTLINE_COLOR,
-    GRID_COLOR,
-    PANEL_COLOR,
-    SECONDARY_TEXT_COLOR,
-    TEXT_COLOR,
-    TILE_COLOR,
-)
-from ..theme import (
-    WHEEL_COLORS as _WHEEL_COLORS,
-)
 from ..theme import (
     WHEEL_GRID_LAYOUT as _GRID_LAYOUT,
 )
@@ -146,10 +137,15 @@ _MIN_WHEEL_WIDTH = 390
 _MIN_WHEEL_HEIGHT = 234
 
 
+def _outline_color() -> str:
+    skin = theme.current_skin()
+    return skin.ink if skin.light else theme.COMPARE_OUTLINE_COLOR
+
+
 def _th(text: str, span: int = 1, *, difference: bool = False) -> str:
-    background = GRID_COLOR if difference else TILE_COLOR
+    background = theme.current_skin().grid if difference else theme.current_skin().tile
     return (
-        f"<th colspan='{span}' align='center' style='color:{TEXT_COLOR}; font-weight:600;"
+        f"<th colspan='{span}' align='center' style='color:{theme.current_skin().ink}; font-weight:600;"
         f" background-color:{background}; font-size:9pt'>{html.escape(text)}</th>"
     )
 
@@ -158,7 +154,7 @@ def _td(text: str, *, difference: bool = False) -> str:
     # A higher speed or share is neither a gain nor a loss. Give B − A
     # its own neutral column rather than implying a judgement by colour.
     style = (
-        f"background-color:{GRID_COLOR}; font-family:{display_family()}; font-weight:600;"
+        f"background-color:{theme.current_skin().grid}; font-family:{display_family()}; font-weight:600;"
         if difference
         else ""
     )
@@ -167,7 +163,9 @@ def _td(text: str, *, difference: bool = False) -> str:
 
 def _row(label: str, cells: list[str]) -> str:
     return (
-        f"<tr><td style='color:{TEXT_COLOR}'>{html.escape(label)}</td>" + "".join(cells) + "</tr>"
+        f"<tr><td style='color:{theme.current_skin().ink}'>{html.escape(label)}</td>"
+        + "".join(cells)
+        + "</tr>"
     )
 
 
@@ -205,10 +203,7 @@ def _high_speed_comparison(
     for (side, change), wheels in groups.items():
         if abs(change) != largest:
             continue
-        names = " ".join(
-            f"<span style='color:{_WHEEL_COLORS[wheel]}; font-weight:600'>{wheel}</span>"
-            for wheel in wheels
-        )
+        names = " ".join(swatch_html(theme.wheel_color(wheel), wheel) for wheel in wheels)
         # A greater high-speed share is neither a gain nor a loss.
         amount = f"{change:+.1f}".replace("-", "−")
         labels.append(
@@ -217,7 +212,7 @@ def _high_speed_comparison(
             f"{amount} {html.escape(tr('pp'))}</span>"
         )
     title = html.escape(tr("Largest high-speed share difference"))
-    heading = f"<span style='color:{SECONDARY_TEXT_COLOR}'>{title} (B − A)</span>"
+    heading = f"<span style='color:{theme.current_skin().soft}'>{title} (B − A)</span>"
     return heading + " &nbsp; " + " &nbsp;·&nbsp; ".join(labels)
 
 
@@ -236,7 +231,7 @@ def histogram_table_html(hist: DamperHistogram, compare: DamperHistogram | None 
     mean = tr("Mean ({unit})").format(unit=_SPEED.unit)
     high = tr("High speed") + " (%)"
     labels = (tr("Rebound"), tr("Bump"))
-    blank = f"<td width='22%' style='background-color:{TILE_COLOR}'></td>"
+    blank = f"<td width='22%' style='background-color:{theme.current_skin().tile}'></td>"
     if compare is None or compare.bins.size == 0:
         compare = None
         head = "<tr>" + blank + _th(mean) + _th(tr("Low speed") + " (%)") + _th(high) + "</tr>"
@@ -275,7 +270,7 @@ def histogram_table_html(hist: DamperHistogram, compare: DamperHistogram | None 
         if compare is not None:
             rest += f" · B {compare.zero_pct:.1f} %"
         text += (
-            f"<span style='color:{SECONDARY_TEXT_COLOR}; font-size:9pt'>"
+            f"<span style='color:{theme.current_skin().soft}; font-size:9pt'>"
             f"{html.escape(tr('Excluded at 0 mm/s'))} · {rest}</span>"
         )
     return text
@@ -291,10 +286,9 @@ class _WheelHistogramPlot(QWidget):
 
     def __init__(self, corner: str, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self._color = _WHEEL_COLORS[corner]
+        self._corner = corner
 
         self._plot = pg.PlotWidget(self)
-        self._plot.setBackground(PANEL_COLOR)
         self._plot.showGrid(x=False, y=True, alpha=0.18)
         self._plot.setMenuEnabled(False)
         self._plot.hideButtons()
@@ -306,11 +300,6 @@ class _WheelHistogramPlot(QWidget):
             "RR": tr("Rear right"),
         }[corner]
         self._heading = QLabel(f"{corner}   {name}", self)
-        self._heading.setStyleSheet(
-            f"background:{TILE_COLOR}; color:{TEXT_COLOR};"
-            f"font-family:'{FONT_FAMILY}'; font-size:10pt; font-weight:600;"
-            f"border-left:4px solid {self._color}; padding:2px 6px;"
-        )
         # The names of the regions, over the plot and out of the way of the bars.
         self._plot.showAxis("top")
         top = self._plot.getAxis("top")
@@ -326,12 +315,11 @@ class _WheelHistogramPlot(QWidget):
             self._plot.getAxis("bottom").setStyle(hideOverlappingLabels=False)
         for name in ("left", "bottom", "top"):
             axis = self._plot.getAxis(name)
-            axis.setTextPen(SECONDARY_TEXT_COLOR)
             # Neither a percentage nor mm/s is rescaled ("x0.001").
             axis.enableAutoSIPrefix(False)
         # The titles of the axes in the colour and size of the text (after
         # the pen of the numbers, which would give them its colour).
-        label_style = {"color": TEXT_COLOR, "font-size": "9pt"}
+        label_style = {"color": theme.current_skin().ink, "font-size": "9pt"}
         self._plot.getAxis("left").setLabel(tr("% of samples"), **label_style)
         self._plot.getAxis("bottom").setLabel(
             tr("damper speed ({unit})").format(unit=_SPEED.unit), **label_style
@@ -356,9 +344,10 @@ class _WheelHistogramPlot(QWidget):
         self._summary = QLabel("—", self)
         self._summary.setTextFormat(Qt.TextFormat.RichText)
         self._summary.setWordWrap(True)
-        self._summary.setStyleSheet(
-            f"background:{PANEL_COLOR}; color:{TEXT_COLOR}; font-family:'{FONT_FAMILY}';"
-            "font-size:10pt; padding:2px 5px;"
+        theme.set_style(
+            self._summary,
+            f"background:@panel; color:@ink; font-family:'{FONT_FAMILY}';"
+            "font-size:10pt; padding:2px 5px;",
         )
 
         layout = QVBoxLayout(self)
@@ -367,6 +356,18 @@ class _WheelHistogramPlot(QWidget):
         layout.addWidget(self._heading)
         layout.addWidget(self._plot, 1)
         layout.addWidget(self._summary)
+
+        self.apply_skin()
+
+    def apply_skin(self) -> None:
+        self._color = theme.wheel_color(self._corner)
+        style_plot(self._plot)
+        self._plot.getAxis("top").setTextPen(theme.current_skin().soft)
+        self._heading.setStyleSheet(
+            f"background:{theme.current_skin().tile}; color:{theme.current_skin().ink};"
+            f"font-family:'{FONT_FAMILY}'; font-size:10pt; font-weight:600;"
+            f"border-left:4px solid {self._color}; padding:2px 6px;"
+        )
 
     def _clear(self) -> None:
         self.speeds.clear()
@@ -426,7 +427,7 @@ class _WheelHistogramPlot(QWidget):
 
         # Low-speed boundary markers.
         low = float(_mm(boundary))
-        bnd_pen = pg.mkPen(SECONDARY_TEXT_COLOR, width=1, style=Qt.PenStyle.DashLine)
+        bnd_pen = pg.mkPen(theme.current_skin().soft, width=1.25, style=Qt.PenStyle.DashLine)
         self._low_left = pg.InfiniteLine(pos=-low, angle=90, pen=bnd_pen)
         self._low_right = pg.InfiniteLine(pos=low, angle=90, pen=bnd_pen)
         self._plot.addItem(self._low_left)
@@ -441,7 +442,7 @@ class _WheelHistogramPlot(QWidget):
             self._compare_curve = pg.PlotDataItem(
                 _mm(edges),
                 np.concatenate([steps, steps[-1:]]),
-                pen=pg.mkPen(COMPARE_OUTLINE_COLOR, width=1.5, style=Qt.PenStyle.DashLine),
+                pen=pg.mkPen(_outline_color(), width=1.5, style=Qt.PenStyle.DashLine),
                 stepMode="left",
                 antialias=True,
             )
@@ -513,7 +514,7 @@ class _WheelHistogramPlot(QWidget):
                 height=other,
                 width=bar_width,
                 brush=pg.mkBrush(0, 0, 0, 0),
-                pen=pg.mkPen(COMPARE_OUTLINE_COLOR, width=1.5, style=Qt.PenStyle.DashLine),
+                pen=pg.mkPen(_outline_color(), width=1.5, style=Qt.PenStyle.DashLine),
             )
             self._compare_beyond.setZValue(5)
             self._plot.addItem(self._compare_beyond)
@@ -532,7 +533,7 @@ class _WheelHistogramPlot(QWidget):
             fraction = min(1.0, (top - low) / (high - low)) if high > low else 0.0
             label = pg.TextItem(
                 text,
-                color=TEXT_COLOR,
+                color=theme.current_skin().ink,
                 anchor=(0.0 if sign < 0 else 1.0, 1.0 - fraction),
             )
             font = label.textItem.font()
@@ -564,7 +565,10 @@ class _WheelGrid(QWidget):
             tile = self.tiles[corner]
             self._grid.removeWidget(tile)
             self._grid.addWidget(tile, row if columns == 2 else i, col if columns == 2 else 0)
-        self.setMinimumSize(_MIN_WHEEL_WIDTH, (4 // columns) * _MIN_WHEEL_HEIGHT)
+        # A stacked plot has room for a longer vertical axis title. Keep all
+        # four wheels on screen together when the two-column grid fits.
+        height = _MIN_WHEEL_HEIGHT + (16 if columns == 1 else 0)
+        self.setMinimumSize(_MIN_WHEEL_WIDTH, (4 // columns) * height)
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
@@ -607,26 +611,29 @@ class DampersTab(QWidget):
         self._comparison.setTextFormat(Qt.TextFormat.RichText)
         self._comparison.setWordWrap(True)
         self._comparison.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._comparison.setStyleSheet(
-            f"color:{TEXT_COLOR}; font-family:'{FONT_FAMILY}'; font-size:10pt; padding:2px 6px;"
+        theme.set_style(
+            self._comparison,
+            f"color:@ink; font-family:'{FONT_FAMILY}'; font-size:10pt; padding:2px 6px;",
         )
         self._comparison.hide()
         # Which lap is which: the filled bars and the outline, by name.
         self._legend = QLabel("", self)
         self._legend.setTextFormat(Qt.TextFormat.RichText)
         self._legend.setWordWrap(True)
-        self._legend.setStyleSheet(f"color:{TEXT_COLOR}; padding:1px 6px; font-size:10pt;")
+        theme.set_style(self._legend, "color:@ink; padding:1px 6px; font-size:10pt;")
         self._legend.hide()
         # What there is to say about the selection has a line of its own: a
         # toolbar hides the widgets that do not fit, and file names rarely do.
         self._caption = QLabel(tr("No lap loaded."), self)
         self._caption.setWordWrap(True)
         self._caption.setTextFormat(Qt.TextFormat.PlainText)
-        self._caption.setStyleSheet(f"color:{TEXT_COLOR}; padding:0 6px;")
+        theme.set_style(self._caption, "color:@ink; padding:0 6px;")
 
         # Grid of four histogram tiles, layout matches driver's view.
         grid_widget = _WheelGrid()
         self._tiles = grid_widget.tiles
+        self._histograms: dict[str, tuple[DamperHistogram, DamperHistogram | None]] = {}
+        theme.on_skin_change(self._apply_skin)
         scroll = QScrollArea(self)
         scroll.setFrameShape(QScrollArea.Shape.NoFrame)
         scroll.setWidgetResizable(True)
@@ -740,7 +747,15 @@ class DampersTab(QWidget):
         self._caption.setText(text)
         self._caption.setVisible(bool(text))
 
+    def _apply_skin(self) -> None:
+        for tile in self._tiles.values():
+            tile.apply_skin()
+        laps = self._export_laps()
+        if laps and self._histograms:
+            self._draw_histograms(laps[0], laps[1] if len(laps) > 1 else None)
+
     def _clear_tiles(self) -> None:
+        self._histograms = {}
         self._comparison.clear()
         self._comparison.hide()
         for corner, tile in self._tiles.items():
@@ -786,6 +801,12 @@ class DampersTab(QWidget):
             LOG.warning("no damper histograms for %s", first.name, exc_info=True)
             self._show_no_lap(first, str(exc) or type(exc).__name__)
             return
+        self._histograms = histograms
+        self._draw_histograms(lap, compare_lap)
+
+    def _draw_histograms(self, lap: LapTelemetry, compare_lap: LapTelemetry | None) -> None:
+        # Keep the binned samples across a skin switch, including the scale.
+        histograms = self._histograms
         # One scale for the four wheels and both laps.
         share_range = shared_share_range(
             [hist for pair in histograms.values() for hist in pair if hist is not None]
@@ -805,11 +826,11 @@ class DampersTab(QWidget):
         # This tab compares the first two selected laps. A fixed reference on
         # the analysis charts need not be either one of them.
         role = tr(" (baseline)") if compare_lap is not None else ""
-        entries = [swatch_html(SECONDARY_TEXT_COLOR, f"{tr('Bars')} A: {names[0]}{role}")]
+        entries = [swatch_html(theme.current_skin().soft, f"{tr('Bars')} A: {names[0]}{role}")]
         if compare_lap is not None:
             name = html.escape(names[1] + tr(" (compared)"))
             entries.append(
-                f"<span style='color:{COMPARE_OUTLINE_COLOR}'>–&nbsp;–</span>&nbsp;"
+                f"<span style='color:{_outline_color()}'>–&nbsp;–</span>&nbsp;"
                 f"{html.escape(tr('Outline'))} B: {name}"
             )
         return " &nbsp;&nbsp; ".join(entries)

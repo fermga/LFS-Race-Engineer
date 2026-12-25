@@ -526,11 +526,15 @@ def test_internet_spectator_revokes_existing_local_camera_control_and_never_gran
     share = _start(rig)
     assert not tab._control_key and not tab._control_url()
     assert not tab._control.isChecked() and not tab._control.isEnabled()
-    assert tab._control.isHidden() and tab._control_copy.isHidden() and tab._control_open.isHidden()
+    assert not tab._control.isHidden() and not tab._control_hint.isHidden()
+    assert tab._control_copy.isHidden() and tab._control_open.isHidden()
     assert tab._server.remote_document(share._session, "/camera.json") is None
     tab._sync_permission()
     tab._control.click()
-    assert not tab._control_key
+    assert not tab._control_key and not tab._control_url()
+    assert not tab._control.isHidden() and not tab._control.isEnabled()
+    assert not tab._control.isChecked()
+    assert tab._control_copy.isHidden() and tab._control_open.isHidden()
     rig.invitation._stop.click()
     assert tab._control.isEnabled() and not tab._control.isChecked() and not tab._control_key
 
@@ -614,6 +618,12 @@ def test_remote_manual_camera_requires_explicit_consent_even_without_overlay(
     else:
         panel._stop.click()
     assert not share.camera_allowed and not panel._camera.isChecked()
+    if reason in ("capture", "permission"):
+        assert not panel._camera.isEnabled() and not panel._camera_note.isHidden()
+        assert panel._camera_note.text() == tr(
+            "Available when LFS allows spectator cameras and capture is off."
+        )
+        assert panel._camera.accessibleDescription() == panel._camera_note.text()
     feed.cancel_camera.assert_called()
     feed.request_replay.assert_not_called()
     assert panel.active == (reason != "stop")
@@ -921,6 +931,9 @@ def test_pairing_and_device_permissions_fit_narrow_and_wide_panels(qapp, rig, en
     assert not scroll.horizontalScrollBar().maximum()
     assert ui._code_title.buddy() is ui._code
     assert ui._instructions.y() > ui._code.geometry().bottom()
+    assert ui._instructions.height() >= ui._instructions.heightForWidth(ui._instructions.width())
+    assert ui._approve.width() >= ui._approve.sizeHint().width()
+    assert ui._pairing.rect().contains(ui._instructions.geometry())
     ui._code.setText(data["code"])
     ui._approve.click()
     assert share._pair("check", ticket)[0] == 200
@@ -937,9 +950,17 @@ def test_pairing_and_device_permissions_fit_narrow_and_wide_panels(qapp, rig, en
             assert second.x() > first.geometry().right()
         for number in (1, 2):
             permission = (ui._pit_boxes if engineer else ui._cameras)[number]
-            assert permission.isVisible() and permission.width() >= permission.sizeHint().width()
+            # Long permissions may wrap. The full label and check mark must
+            # fit inside the card at either width, including after a resize.
+            assert permission.isVisible()
+            assert permission.width() >= permission.minimumSizeHint().width()
+            assert permission.height() >= permission.heightForWidth(permission.width())
+            assert ui._device_rows[number].rect().contains(permission.geometry())
             assert permission.isChecked() == (engineer and number == 1)
             assert permission.text() in permission.accessibleName()
+            note = ui._pits_note if engineer else ui._camera_note
+            assert note.isVisible() and note.text()
+            assert permission.accessibleDescription() == note.text()
             assert ui._disconnects[number].isVisible()
 
 
@@ -952,6 +973,8 @@ def test_add_device_uses_same_link_but_separate_approval_and_camera(rig, host_ca
     assert ui._address.isHidden() and not ui._add.isHidden()
     ui._camera.click()
     assert share.operator == 1
+    assert tr("Device 1") in ui._scope.text() and tr("LFS camera") in ui._scope.text()
+    assert ui._scope.text() != tab._control_hint.text()
     ui._add.click()
     assert ui._address.text() == link and not ui._pairing.isHidden()
     assert not ui._device_rows[1].isHidden() and ui._device_rows[2].isHidden()
@@ -965,6 +988,7 @@ def test_add_device_uses_same_link_but_separate_approval_and_camera(rig, host_ca
     assert not ui._cameras[2].isChecked() and share.operator == 1
     ui._cameras[2].click()
     assert share.operator == 2 and not ui._camera.isChecked()
+    assert tr("Device 2") in ui._scope.text() and tr("Device 1") not in ui._scope.text()
     ui._disconnects[1].click()
     assert ui.active and share.operator == 2 and not ui._add.isHidden()
     assert ui._device_rows[1].isHidden() and not ui._device_rows[2].isHidden()

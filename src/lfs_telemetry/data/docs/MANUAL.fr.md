@@ -65,32 +65,63 @@ enregistrées et les calibrages des voitures. Voir
 
 ## 2. Connexion à LFS
 
-Studio reçoit la télémétrie par le réseau. Pour une configuration manuelle,
-modifiez une seule fois les paramètres du jeu puis activez InSim à chaque
-démarrage de LFS. Si vous voulez uniquement les chronos en spectateur, passez
-directement à [InSim](#22-insim-dans-lfs). Sous Windows, vous pouvez aussi
-[lancer LFS en spectateur](#lancer-lfs-en-spectateur-sous-windows).
+Pour piloter ou suivre la voiture comme ingénieur, configurez OutSim et
+OutGauge une seule fois. InSim doit être actif à chaque démarrage de LFS.
+Pour le chronométrage seul, passez à [InSim](#22-insim-dans-lfs). Sous Windows,
+vous pouvez aussi [lancer LFS en spectateur](#lancer-lfs-en-spectateur-sous-windows).
 
 ### 2.1. OutSim et OutGauge
 
-1. Fermez LFS. Il réécrit `cfg.txt` à la fermeture. Faites une sauvegarde de ce
-   fichier avant de le modifier. Si vous n’avez jamais utilisé LFS, lancez-le une
-   fois puis fermez-le pour créer le fichier.
-2. Dans Studio, ouvrez **Outils → Configurer LFS…** et sélectionnez
-   **Copier les lignes pour cfg.txt**. Les lignes utilisent les ports
-   d’**Outils → Paramètres de capture…**. Choisissez des ports UDP différents pour
-   OutSim et OutGauge.
-3. Ouvrez le fichier `cfg.txt` d’origine dans le dossier de LFS avec un éditeur de
-   texte. Remplacez les entrées OutSim et OutGauge par les lignes copiées. Gardez
-   une seule ligne par réglage et laissez les autres entrées intactes.
-4. Enregistrez le fichier. La ligne `OutSim Opts 1ff` active les canaux par roue,
-   les commandes du pilote et la distance sur le tour.
+Arrêtez la capture et fermez LFS. Au besoin, lancez le jeu une fois puis
+fermez-le pour créer `cfg.txt`. Dans la barre de menus de Studio, ouvrez
+**Configurer LFS… → Pilote / Ingénieur**. Dans **Paramètres de capture…**,
+choisissez des ports UDP différents pour OutSim et OutGauge.
+
+Sous Windows, avec LFS sur ce PC, **Automatique** est sélectionné par défaut.
+
+1. Cliquez sur **Choisir le dossier de LFS…** et sélectionnez le dossier
+   contenant `LFS.exe` et `cfg.txt`. Studio vérifie le fichier à votre
+   demande. Au démarrage, il ne recherche pas d’installation.
+2. Vérifiez les différences surlignées. Cliquez sur **Appliquer les
+   changements** et confirmez. Studio modifie uniquement OutSim et OutGauge,
+   utilise les ports actuels et bloque l’écriture en cas de conflit.
+3. Une fois les réglages conformes, cliquez sur **Lancer LFS avec InSim**.
+   Les options d’affichage du spectateur ne s’appliquent pas et vous pouvez
+   ignorer la commande du chat.
+
+Avant de lancer le jeu, dans **Mode d’affichage**, conservez **Selon LFS**
+ou choisissez **Fenêtré** ou **Plein écran**. La capture et le partage
+s’activent séparément.
+
+Studio mémorise le dossier vérifié dans votre profil local. Avec les mêmes
+ports, vous pouvez réutiliser ce bouton sans relire `cfg.txt`. Fermez LFS
+et cliquez sur **Actualiser** pour vérifier à nouveau les réglages ou avant
+d’annuler une modification.
+
+Les changements persistent. Studio conserve uniquement les réglages concernés
+dans votre profil local pour annuler la dernière modification par installation.
+Fermez LFS, sélectionnez le même dossier, cliquez sur **Annuler les
+changements** et confirmez.
+
+Pour modifier le fichier vous-même, choisissez **Manuel**. Hors de Windows
+ou si InSim est sur un autre PC, ces étapes s’affichent directement.
+Sauvegardez `cfg.txt` et cliquez sur **Copier les lignes pour
+cfg.txt**. Dans un éditeur de texte, remplacez uniquement les entrées OutSim
+et OutGauge, gardez une ligne par réglage et enregistrez. Pour deux PC,
+adaptez les deux adresses IP selon la section 2.3. `OutSim Opts 1ff` active les
+canaux par roue, les commandes du pilote et la distance sur le tour.
+
+Vérification facultative sur ce PC. Dans le fichier `cfg.txt` enregistré,
+copiez uniquement les lignes OutSim et OutGauge et cliquez sur **Vérifier
+les lignes copiées**. Studio les compare aux réglages actuels pour
+`127.0.0.1` et signale les entrées manquantes, les doublons et les
+valeurs différentes. Le texte n’est pas conservé.
 
 ### 2.2. InSim dans LFS
 
-Si vous avez utilisé le
-[lancement en spectateur](#lancer-lfs-en-spectateur-sous-windows), InSim est déjà
-activé. Sinon, à chaque démarrage de LFS, ouvrez **Outils → Configurer LFS…** et
+Si vous avez utilisé **Lancer LFS avec InSim** ou le
+[lancement en spectateur](#lancer-lfs-en-spectateur-sous-windows), InSim est
+déjà activé. À chaque démarrage manuel de LFS, ouvrez **Configurer LFS…** et
 sélectionnez **Copier la commande InSim**. Dans LFS, appuyez sur <kbd>T</kbd>,
 collez la commande (`/insim 29999` par défaut) et appuyez sur Entrée. Le voyant de
 la barre de capture passe au vert quand Studio se connecte. N’inscrivez pas cette
@@ -108,10 +139,11 @@ cockpit. Activez les indicateurs de rapport et de vitesse dans **Overlay**.
 | OutGauge | 30001 (UDP) | Régime, rapport, carburant, voyants et position des pédales |
 | InSim | 29999 (TCP) | Tours, intermédiaires, positions, drapeaux, arrêts aux stands, autres voitures |
 
-Par défaut, LFS envoie les données à `127.0.0.1` sur cet ordinateur. Si vous
-changez un port dans **Outils → Paramètres de capture…**, rouvrez
-**Configurer LFS…**. Pour OutSim ou OutGauge, répétez la section 2.1 avec les
-nouvelles lignes. Pour InSim, utilisez la nouvelle commande à la section 2.2.
+Par défaut, LFS envoie les données à `127.0.0.1` sur cet ordinateur.
+Dès que vous enregistrez les **Paramètres de capture…**, les ports
+affichés dans **Configurer LFS…** se mettent à jour. Pour OutSim ou
+OutGauge, répétez la section 2.1 avec les nouvelles lignes. Pour InSim,
+utilisez la nouvelle commande à la section 2.2.
 
 Si LFS tourne sur un autre ordinateur, définissez **Hôte InSim** dans
 **Paramètres de capture…** sur l’adresse du PC qui exécute LFS. Dans son fichier
@@ -138,7 +170,7 @@ fenêtre change selon l’espace sélectionné dans la barre.
 
 | Zone | Utilisation |
 | --- | --- |
-| **Analyse** | Consultez les chronos dans **Résumé**, **Secteurs** et **Relais**. Comparez les commandes du pilote et les réactions de la voiture dans **Freins**, **Moteur** et **Équilibre de la voiture**. Examinez le châssis dans **Pneus**, **Suspension** et **Amortisseurs**. En revenant ici, vous retrouvez le dernier sujet consulté. |
+| **Analyse** | Consultez les chronos dans **Résumé**, **Secteurs** et **Relais**. Vérifiez l’adhérence dans **Pneus** et les commandes du pilote dans **Freins** et **Moteur**. Étudiez les réactions de la voiture dans **Suspension**, **Amortisseurs** et **Équilibre de la voiture**. En revenant ici, vous retrouvez le dernier sujet consulté. |
 | **Overlay** | Choisissez les indicateurs à superposer au jeu et réglez chaque calque. |
 | **Observateur** | Suivez un pilote et partagez la session en direct dans un navigateur. |
 | **Canaux de télémétrie** | Choisissez les signaux et organisez vos propres graphiques. Le panneau **Canaux** à gauche agit sur le graphique actif. |
@@ -283,19 +315,20 @@ souhaitée.
 | **Résumé** | Temps gagné ou perdu par virage, vitesse, pédales et direction. |
 | **Secteurs** | Intermédiaires des tours cochés et meilleure combinaison possible. |
 | **Relais** | Rythme, régularité, carburant et évolution des mesures à chaque roue sur une série de tours. |
+| **Pneus** | Glissement, température et charge à chaque roue. |
 | **Freins** | Point de freinage, pédale, décélération, blocages et force de freinage par essieu. |
 | **Moteur** | Rapports, régime, accélérateur, patinage et vitesse de sortie. |
-| **Équilibre de la voiture** | Dérive de chaque essieu, réponse à la direction et accélérations combinées. |
-| **Pneus** | Glissement, température et charge à chaque roue. |
 | **Suspension** | Débattement, vitesse d’amortisseur, roulis, tangage et carrossage. |
 | **Amortisseurs** | Répartition des vitesses de tige sur les deux premiers tours cochés. |
+| **Équilibre de la voiture** | Dérive de chaque essieu, réponse à la direction et accélérations combinées. |
 
-Dans **Résumé** et les cinq onglets de **Freins** à **Suspension**, le premier
-tour de la comparaison (L1) sert de référence. Il peut s’agir du tour marqué d’une
-étoile. À partir de deux tours, l’en-tête affiche d’abord les chiffres de L2.
-Utilisez **Tour** pour en choisir un autre. Les six onglets partagent ce choix et
-conservent les courbes de tous les tours. Sélectionnez L1 pour voir ses valeurs
-sans écarts.
+Dans **Résumé**, **Pneus**, **Freins**, **Moteur**, **Suspension** et
+**Équilibre de la voiture**, le premier tour de la comparaison (L1) sert de
+référence. Il peut s’agir du tour marqué d’une étoile. À partir de deux
+tours, l’en-tête affiche d’abord les chiffres de L2. Utilisez **Tour** pour
+en choisir un autre. Les six onglets partagent ce choix et conservent les
+courbes de tous les tours. Sélectionnez L1 pour voir ses valeurs sans
+écarts.
 
 **Secteurs**, **Relais** et **Amortisseurs** utilisent uniquement les tours
 cochés. Pour y inclure une référence fixe, cochez aussi sa case. Les sections 6 à
@@ -832,8 +865,8 @@ des deux groupes manque, suivez les instructions de
 
 ### 9.3. Paramètres de capture
 
-Ouvrez **Paramètres…** dans la barre ou **Outils → Paramètres de capture…**.
-Studio conserve les valeurs pour la prochaine capture.
+Ouvrez **Paramètres…** dans la barre ou **Configurer LFS… → Paramètres de
+capture…**. Studio conserve les valeurs pour la prochaine capture.
 
 | Champ | Valeur à saisir |
 | --- | --- |
@@ -854,10 +887,10 @@ aux autres applications. La retransmission fonctionne aussi en mode overlay seul
 | **Envoyer aussi OutSim à :**, **Envoyer aussi OutGauge à :** | un port (`4445`), ou un hôte et un port pour un autre ordinateur (`192.168.1.20:30000`). Séparez les destinations par des virgules. |
 
 Crew Chief utilise normalement le port OutSim par défaut. Si vous activez le
-partage et qu’un port est en conflit, Studio propose un port libre en commençant à
-30002 pour OutSim ou 30003 pour OutGauge. Enregistrez les paramètres et rouvrez
-**Outils → Configurer LFS…**. Fermez LFS et reprenez la section 2.1 avec les
-nouvelles valeurs. Par exemple, la nouvelle ligne peut être `OutSim Port 30002`.
+partage et qu’un port est en conflit, Studio propose un port libre en
+commençant à 30002 pour OutSim ou 30003 pour OutGauge. Enregistrez les
+paramètres. Fermez LFS et reprenez la section 2.1 avec les nouvelles valeurs.
+Par exemple, la nouvelle ligne peut être `OutSim Port 30002`.
 
 Laissez la configuration automatique de LFS dans SimHub désactivée avec ce
 montage. Vérifiez les destinations avant de rouler. Un flux retransmis inclut
@@ -908,8 +941,8 @@ de pilotage.
 1. Dans **Calques**, sélectionnez un nom pour lire la description et essayer les
    paramètres dans l’**Aperçu avec des données d’exemple**. Sélectionner un nom ne
    modifie pas la fenêtre en direct.
-2. Cochez la case pour afficher un calque. Le compteur inclut les alertes en
-   attente d’un événement. **Tout sélectionner** active les 17 calques de
+2. Cochez la case pour afficher un calque. Si vous cochez **Drapeaux**, il
+   compte même sans drapeau actif. **Tout sélectionner** active les 17 calques de
    pilotage. **Tout désélectionner** masque les fenêtres. **Rétablir la
    sélection** retrouve les calques cochés auparavant, même après le
    redémarrage de Studio.
@@ -967,16 +1000,16 @@ s’afficher.
 | Calque | Lecture |
 | --- | --- |
 | **Drapeaux** | Le drapeau bleu du pilote observé apparaît à gauche. Le jaune apparaît à droite quand LFS signale une voiture lente ou arrêtée. Les deux peuvent apparaître ensemble. Le calque se masque à la disparition du dernier drapeau. |
-| **Limiteur de stands** | Apparaît uniquement quand InSim situe la voiture observée dans la voie des stands. Affiche la vitesse, la limite et la différence même si le limiteur est désactivé. Les voyants latéraux clignotent quand le limiteur est actif. |
+| **Limiteur de stands** | Reste visible tant que la case est cochée. En piste, limiteur désactivé, le panneau affiche uniquement **LIMITEUR INACTIF** et la limite de vitesse réglée pour les stands. Dans la voie des stands ou si le limiteur est activé, il indique aussi votre vitesse, l’écart par rapport à la limite et signale les excès de vitesse. Les voyants latéraux clignotent quand le limiteur est actif. |
 | **Radar** | Vue à 360° des voitures proches. Votre voiture bleu clair pointe vers le haut. L’avant et les vitres indiquent l’orientation de chaque rival. |
 | **Trafic en piste** | Votre ligne bleu clair reste au milieu. Jusqu’à trois voitures devant vous apparaissent au-dessus et trois derrière vous en dessous. Les plus proches sont à côté de vous. La colonne de gauche indique la distance en mètres le long du circuit. En course, celle de droite indique la position. |
 | **Carte du circuit** | Suivez tout le peloton sur un circuit reconnu grâce aux positions InSim. Chaque flèche indique l’orientation de la voiture. Un repère sans direction signifie que le cap manque. |
 
-Dans les stands, l’indicateur est vert si vous êtes au moins 1 km/h sous la
-limite, rouge si vous la dépassez de plus de 1 km/h et jaune entre les deux. La
-couleur est un repère visuel. Respectez la limite réelle même si l’indicateur
-reste jaune. Le calque se masque en sortant de la voie des stands. Ce calque et
-les drapeaux disparaissent en cas de perte du signal, y compris en VR.
+Quand l’écart est affiché, l’indicateur est vert si vous êtes au moins
+1 km/h sous la limite, rouge si vous la dépassez de plus de 1 km/h et
+jaune entre les deux. Respectez la limite réelle même si l’indicateur
+reste jaune. En cas de perte du signal, **Drapeaux** disparaît et les
+autres panneaux s’estompent, y compris en VR.
 
 ### 10.2. Placer les fenêtres
 
@@ -987,14 +1020,15 @@ les drapeaux disparaissent en cas de perte du signal, y compris en VR.
   conserve les positions et les tailles déjà enregistrées.
 - Faites glisser une fenêtre pour la déplacer. Faites glisser son coin inférieur
   droit pour la redimensionner. Le contenu s’adapte à la taille.
-- Pour placer **Drapeaux** ou **Limiteur de stands**, déverrouillez l’overlay.
-  Cocher l’un de ces calques avant la capture ouvre un exemple temporaire sur le
-  bureau. Vous pouvez aussi sélectionner le calque et cliquer sur *Placer à
-  l’écran* sans le cocher. Déplacez ou redimensionnez l’exemple, puis cliquez sur
-  *Terminer le placement*. Studio enregistre la disposition. Changer de calque,
-  quitter Studio ou recevoir l’alerte correspondante met aussi fin au placement.
-  Les exemples n’apparaissent pas en VR. Laissez la case cochée pour recevoir les
-  alertes en direct.
+- Déverrouillez l’overlay et faites glisser **Limiteur de stands**
+  directement, comme les autres panneaux fixes. Seul **Drapeaux** utilise
+  un exemple flottant pour le placement. Cochez ce calque avant la capture
+  pour ouvrir l’exemple sur le bureau. Vous pouvez aussi le sélectionner
+  et cliquer sur *Placer à l’écran* sans le cocher. Déplacez ou redimensionnez
+  l’exemple, puis cliquez sur *Terminer le placement*. Studio enregistre la
+  disposition. Changer de calque, quitter Studio ou recevoir un drapeau met
+  aussi fin au placement. L’exemple n’apparaît pas en VR. Laissez la case
+  cochée pour recevoir les alertes en direct.
 - En bas d’**Overlay**, cochez **Verrouiller l’overlay (clics transmis au jeu)**
   pour que les clics parviennent à LFS. Décochez cette option pour déplacer ou
   redimensionner les fenêtres. LFS conserve le contrôle du clavier.
@@ -1185,14 +1219,16 @@ verrouillés.
   record personnel au dernier intermédiaire. En qualifications, cet intermédiaire
   est aussi comparé au rythme de la pole provisoire.
 - **Auto** s’active quand vous ouvrez le panneau de la caméra spectateur ou
-  partagez la vidéo spectateur depuis Studio. Ouvrir le chronométrage seul ne
-  change rien dans LFS. Auto garde le plan d’ouverture neuf secondes et conserve
-  la vue choisie quand il change de pilote. En course, il privilégie dans l’ordre
-  les incidents, les luttes prolongées, les passages aux stands et les alertes de
-  piste. Les chocs violents sont prioritaires sur les chocs modérés. Pour les
-  contacts légers, il faut cliquer sur **Voir**. En l’absence d’alerte pertinente,
-  Auto recherche le leader. Changer manuellement de pilote ou de vue désactive
-  **Auto**.
+  partagez la vidéo spectateur depuis Studio. Le chronométrage seul ne change
+  pas la caméra. Auto conserve la vue choisie et adapte la durée de chaque plan
+  à l’action. Il privilégie le départ, l’arrivée, les luttes en groupe et les
+  pilotes qui réduisent l’écart. Il peut prolonger le plan de quelques secondes
+  après un dépassement. En essais, il suit les pilotes en avance sur leur
+  record personnel. En qualifications, il privilégie les tours qui pourraient
+  valoir la pole, surtout dans le dernier secteur. Les chocs violents sont
+  prioritaires. Pour un contact léger, cliquez sur **Voir**. Dans les moments
+  calmes, Auto peut passer d’un pilote en piste à l’autre. Changer manuellement
+  de pilote ou de vue désactive **Auto**.
 
 Dans un replay multijoueur, l’Observateur affiche *Replay* ou *Pause*. La pause
 conserve les positions des voitures sur la carte et arrête **Auto**. Revenir en
@@ -1299,14 +1335,22 @@ la vidéo est facultative.
 
 ### 12.1. Ouvrir la page
 
+Dans Studio, **Mode d’observation** indique comment activer le mode
+**Ingénieur de course**. Sous **Accès par navigateur**, utilisez
+**Autorisations locales** pour autoriser le contrôle de la caméra en mode
+**Spectateur** ou les consignes d’arrêt en mode **Ingénieur de course**. Pour
+les invités sur Internet, accordez les autorisations séparément à chaque
+appareil.
+
 #### Lancer LFS en spectateur sous Windows
 
-1. Arrêtez la capture et fermez LFS. Dans **Outils → Paramètres de capture…**,
-   indiquez l’adresse de ce PC (`127.0.0.1`) comme **Hôte InSim**.
-2. Sur le PC du jeu, ouvrez **Observateur** → **Spectateur** dans Studio.
-   Vérifiez les deux options d’affichage et cliquez sur **Lancer LFS en spectateur**.
+1. Arrêtez la capture et fermez LFS. Dans **Configurer LFS… → Paramètres de
+   capture…**, indiquez l’adresse de ce PC (`127.0.0.1`) comme **Hôte InSim**.
+2. Sur le PC du jeu, choisissez **Observateur** → **Spectateur** dans Studio.
+   En bas de l’onglet, vérifiez les deux réglages dans
+   **Options de lancement de LFS** et cliquez sur **Lancer LFS en spectateur**.
    La première fois, sélectionnez le fichier `LFS.exe` sur ce PC. Studio
-   mémorise son emplacement. Pour le modifier, utilisez le bouton *…* à côté.
+   mémorise son emplacement. Pour le modifier, cliquez sur **Choisir LFS.exe**.
    Le navigateur ne permet pas de lancer le jeu.
 3. Studio lance LFS avec le port InSim indiqué dans **Paramètres de capture…**
    (par exemple `/insim=29999`). Inutile de saisir la commande de chat.
@@ -1716,11 +1760,11 @@ Internet, consultez [Partager sur Internet](#partager-sur-internet).
    sur un réseau de confiance au préalable. La page et les demandes de
    connexion utilisent HTTP sans chiffrement. Si vous regardez la vidéo sur le PC de LFS,
    laissez l’accès réseau désactivé.
-2. Sur le PC de LFS, repérez les commandes sous l’adresse dans l’onglet
-   **Observateur** de Studio. La vidéo et le son sont désactivés au départ.
-   Cochez **Son de LFS** si vous le souhaitez, puis cliquez sur
-   **Partager la vidéo de LFS**. Seule une personne devant ce PC peut
-   lancer le partage. Studio affiche un code à six chiffres à usage unique.
+2. Sur le PC de LFS, ouvrez **Observateur** → **Vidéo et audio** dans Studio.
+   La vidéo et le son sont désactivés au départ. Cochez **Son de LFS** si vous
+   le souhaitez, puis cliquez sur **Partager la vidéo de LFS**. Seule une
+   personne devant ce PC peut lancer le partage. Studio affiche un code à six
+   chiffres à usage unique.
 3. Choisissez un navigateur compatible WebRTC. Sur ce PC, cliquez sur
    **Ouvrir dans le navigateur** pour utiliser l’adresse `127.0.0.1`.
    Sur un autre appareil, ouvrez l’adresse réseau habituelle affichée
@@ -1810,7 +1854,7 @@ Le sélecteur de fenêtre du navigateur demande jusqu’à 1920 × 1080 à
 30 images/s dans les deux modes. Le mode **Ingénieur de course** reste en
 direct, sans mémoire tampon de replay ni commandes de caméra. Le lecteur
 local démarre en sourdine même si vous incluez le son pour un coéquipier.
-Dans **Diffusion**, le son suit la lecture différée. Si vous entendez un
+Dans **Moniteur**, le son suit la lecture différée. Si vous entendez un
 écho, cliquez sur **Couper le son** dans le navigateur du PC de LFS.
 Chaque lecteur contrôle son propre son.
 
@@ -1842,7 +1886,7 @@ Vous pouvez passer directement en **Plein écran** depuis chaque vue.
 En mode **Spectateur**, vous pouvez lancer et regarder la vidéo depuis
 n’importe quelle vue de chronométrage. **Vidéo sur les autres onglets**
 est activé par défaut. Cliquez sur **Agrandir** dans le lecteur compact
-pour ouvrir **Diffusion** avec les calques et les commandes de lecture
+pour ouvrir **Moniteur** avec les calques et les commandes de lecture
 auxquels vous avez accès. Cliquez sur **Retour** pour retrouver la vue
 précédente avec le même flux. Le lecteur agrandi conserve les mêmes
 autorisations de caméra et de replay.
@@ -1856,7 +1900,7 @@ Cliquez sur **Plein écran** dans le lecteur ou double-cliquez sur l’image.
 Si le navigateur ne peut pas utiliser le plein écran natif, le lecteur
 remplit sa fenêtre. Touchez l’image ou déplacez le pointeur pour faire
 apparaître les commandes. Choisissez **Quitter le plein écran** ou appuyez
-sur Échap pour revenir. Dans **Diffusion**, vos calques de spectateur actifs
+sur Échap pour revenir. Dans **Moniteur**, vos calques de spectateur actifs
 restent visibles. Les outils de caméra sont disponibles uniquement dans
 un navigateur autorisé à contrôler la caméra.
 
@@ -1891,7 +1935,7 @@ Pour le masquer, agrandissez le lecteur, ouvrez **Calques** et décochez
 **À l’écran**. Vos choix s’appliquent uniquement à votre lecteur. Le mode
 **Ingénieur de course** conserve l’image sans incrustation.
 
-Dans **Diffusion**, le [classement](#122-suivre-la-session) apparaît à
+Dans **Moniteur**, le [classement](#122-suivre-la-session) apparaît à
 côté ou en dessous de la vidéo. Si les commandes de caméra sont ouvertes,
 sélectionnez **Classement** pour revenir au tableau.
 
@@ -1911,7 +1955,7 @@ cocher **Masquer les commandes flottantes** dans Studio après avoir
 accordé le contrôle. La révocation de l’accès rétablit la visibilité
 précédente du panneau.
 
-Dans **Diffusion** → **Calques** → **Style**, choisissez **Moderne** (par
+Dans **Moniteur** → **Calques** → **Style**, choisissez **Moderne** (par
 défaut), **Vintage** ou **Années 1990**. Les deux styles rétro modifient
 l’habillage graphique et permettent de désactiver séparément **Teinte vidéo**
 et **Écran d’époque**. Le cadre préserve les proportions du jeu. Les
@@ -1940,7 +1984,7 @@ dans LFS. Cela vaut aussi pour l’onglet **Caméra LFS** de l’opérateur sur
 le réseau local. Les replays n’ont pas de mémoire tampon de trois minutes
 distincte.
 
-Dans **Diffusion**, cliquez sur le temps affiché (↶) dans **Actions**.
+Dans **Moniteur**, cliquez sur le temps affiché (↶) dans **Actions**.
 La lecture reprend environ cinq secondes avant l’action ou au premier
 instant disponible. Dans un MPR, LFS passe à cet endroit du replay et
 cadre le pilote concerné s’il peut l’identifier en piste.
@@ -2088,9 +2132,9 @@ consulter le classement.
 
 - En course, recherchez les petits écarts dans **Classement**. La couleur
   de l’**Intervalle** indique si le poursuivant gagne ou perd du temps.
-  Pour recevoir les alertes de duel en mode **Spectateur**, activez
-  **Lors d’un événement** → **Luttes en piste** dans les calques de la
-  diffusion. Le [panneau de caméra](#109-caméra-spectateur) permet aussi
+  Pour recevoir les alertes de duel en mode **Spectateur**, ouvrez
+  **Moniteur** → **Calques** et activez **Lors d’un événement** →
+  **Luttes en piste**. Le [panneau de caméra](#109-caméra-spectateur) permet aussi
   de repérer les duels. Pour déclencher une alerte de duel, deux pilotes
   classés à des positions consécutives doivent rester à moins d’une seconde
   l’un de l’autre pendant au moins deux secondes.
@@ -2103,8 +2147,8 @@ consulter le classement.
 
 #### Lire les actions
 
-Faites défiler les **Actions** sous la carte ou sous la vidéo de
-[Diffusion](#diffusion-sur-le-pc-de-lfs). Chaque ligne présente un
+Faites défiler les **Actions** sous la carte ou sous la vidéo de l’onglet
+[Moniteur](#diffusion-sur-le-pc-de-lfs). Chaque ligne présente un
 événement public confirmé reçu par l’Observateur. Le plus récent apparaît
 en haut. Studio conserve jusqu’à 40 entrées en mémoire. Lorsque le journal
 change, le navigateur l’actualise si la carte est visible ou si la
@@ -2552,14 +2596,37 @@ Utilisez les entrées des panneaux pour les afficher ou les masquer
 individuellement. **Réinitialiser la disposition** rétablit l’agencement
 d’origine. **Langue** change la langue au redémarrage.
 
-### 14.3. Outils
+### 14.3. Personnalisation
 
-- **Paramètres de capture…** ouvre les
+Dans **Personnalisation → Thème**, choisissez parmi douze thèmes.
+Le thème par défaut est **LFS Race Engineer**. Vous pouvez aussi choisir
+**Aurore boréale**, **Années 90**, **Monoplace**, **Rallye**, **Émeraude**,
+**Néon**, **Graphite**, **Carbone**, **Plan technique**, **Haute tension**
+ou **CESAV**. Chaque thème propose les modes **Sombre** et **Clair**.
+Studio applique vos choix immédiatement et les mémorise.
+
+La page Observateur reprend le thème et le mode clair ou sombre de Studio
+sans avoir à la recharger. Votre image personnalisée reste dans Studio.
+Les cartes et la vidéo s’affichent sans filtre.
+
+Dans **Image personnalisée**, cliquez sur **Choisir une image…** pour
+afficher votre image dans la barre de menus. Utilisez un fichier PNG,
+JPG ou WebP de 8 Mo et 25 mégapixels maximum. Studio enregistre une copie
+réduite dans votre profil local. L’image reste en place si vous changez
+de thème. Sélectionnez **Aucune image** pour la masquer ou **Live for Speed**
+pour rétablir le logo d’origine.
+
+### 14.4. Configurer LFS…
+
+Cliquez sur **Configurer LFS…** à côté de **Personnalisation** pour
+vérifier la connexion InSim et copier la commande du chat. Sélectionnez
+**Pilote / Ingénieur** pour les réglages de `cfg.txt` ou **Spectateur** pour
+le chronométrage seul. Voir [Connexion à LFS](#2-connexion-à-lfs).
+
+**Paramètres de capture…** ouvre les
   [options d’enregistrement et de retransmission](#9-enregistrer-une-session).
-- **Configurer LFS…** permet de copier les lignes de `cfg.txt` et la commande
-  InSim. Voir [Connexion à LFS](#2-connexion-à-lfs).
 
-### 14.4. Aide
+### 14.5. Aide
 
 - **Guide des canaux…** (<kbd>F1</kbd>) décrit les signaux, leurs unités et leur
   interprétation.
@@ -2617,7 +2684,9 @@ l’Explorateur de fichiers pour retrouver vos paramètres.
 
 | Contenu | Emplacement dans ce dossier |
 | --- | --- |
-| paramètres des fenêtres, de langue, de capture et d’overlay | `settings.ini` |
+| paramètres des fenêtres, de langue, d’apparence, de capture et d’overlay | `settings.ini` |
+| miniature de l’image personnalisée de la barre de menus, le cas échéant | `studio-header.png` |
+| dernière modification d’OutSim et d’OutGauge par installation, pour pouvoir l’annuler | `telemetry-*.json` |
 | vues de télémétrie enregistrées | `workbooks` |
 | données et calibrages de vos voitures | `cars.json` |
 | copies des données des voitures exportées par LFS | `car_info` |
@@ -2697,12 +2766,12 @@ personnels ou des adresses réseau.
 | Symptôme | Cause | Solution |
 | --- | --- | --- |
 | Le voyant reste orange | InSim n’est pas activé dans LFS ou le port est différent | Dans LFS, appuyez sur <kbd>T</kbd> et tapez la commande indiquée à côté du voyant (`/insim 29999`). Vérifiez **Port InSim** dans **Paramètres de capture…**. |
-| Le voyant reste gris alors que LFS est ouvert | Studio n’a pas détecté LFS | Dans LFS, appuyez sur <kbd>T</kbd> et saisissez la commande affichée dans **Outils → Configurer LFS…**. |
+| Le voyant reste gris alors que LFS est ouvert | Studio n’a pas détecté LFS | Dans LFS, appuyez sur <kbd>T</kbd> et saisissez la commande affichée dans **Configurer LFS…**. |
 | Le voyant est rouge mais rien ne s’enregistre | La voiture n’a pas encore bougé, vous êtes en vue extérieure ou LFS n’envoie pas OutSim et OutGauge | Démarrez en vue pilote. Si rien ne s’enregistre encore, lisez le **Journal de capture** et vérifiez les lignes de `cfg.txt` après avoir fermé LFS (section 2.1). |
 | La capture s’arrête immédiatement avec une erreur de port | Une autre capture ou un autre logiciel utilise le port | Fermez l’autre logiciel ou changez le port dans **Paramètres de capture…** et dans LFS. |
 | Un tour n’a pas de canaux de roues et ne peut pas être tracé en fonction de la distance | LFS envoie son paquet OutSim de base | Fermez LFS, vérifiez que `cfg.txt` contient `OutSim Opts 1ff` et enregistrez un nouveau tour. |
 | Les modifications de `cfg.txt` ont disparu | LFS a réécrit le fichier à la fermeture | Fermez LFS avant de modifier le fichier, puis reprenez la section 2.1. |
-| Vous voulez récupérer le `cfg.txt` précédent | Vous avez besoin des paramètres d’origine | Fermez LFS et restaurez la sauvegarde réalisée à la section 2.1. |
+| Rétablir les réglages précédents d’OutSim et d’OutGauge | Vous souhaitez annuler une modification | Fermez LFS. En mode automatique, sélectionnez le même dossier et confirmez **Annuler les changements**. En mode manuel, restaurez votre sauvegarde. |
 | **● CAPTURE** échoue aussitôt | L’espace de travail est un dossier où vous ne pouvez pas écrire | Choisissez-en un autre avec **Fichier → Ouvrir un espace de travail…**. |
 | Les fenêtres de l’overlay ne s’affichent pas par-dessus LFS | LFS tourne en plein écran exclusif | Voir la [section 10.4](#104-lfs-en-plein-écran). |
 | L’overlay affiche **AUCUNE DONNÉE** | La capture est arrêtée ou les échantillons n’arrivent plus | Vérifiez le [voyant de connexion](#92-voyant-de-connexion) et le journal. Si la capture est arrêtée, appuyez sur **● CAPTURE**. |
@@ -2717,7 +2786,7 @@ personnels ou des adresses réseau.
 | La comparaison utilise un autre tour | Une référence est fixée pour cette voiture et ce circuit | Repérez l’étoile dans la liste et vérifiez la [référence](#4-choisir-les-tours-et-fixer-une-référence). |
 | Le nombre de tours varie selon les pages | Une référence peut être hors sélection et certains tours ne sont pas admissibles aux meilleurs temps | Vérifiez les cases, les types de fichiers et la progression du chargement. |
 | Les données en direct apparaissent mais aucun CSV n’est enregistré | Le mode overlay seul était activé | Arrêtez la capture, décochez **Overlay seul (sans enregistrement CSV)** et recommencez. Les tours précédents n’ont pas été enregistrés. |
-| Un calque activé disparaît en roulant | Les alertes de stands et de drapeaux sont conditionnelles | Vérifiez l’aperçu et les conditions d’affichage de ce [calque](#10-onglet-overlay). |
+| Un calque activé disparaît en roulant | Seul le calque **Drapeaux** se masque à la fin de la dernière alerte | Vérifiez l’aperçu et les conditions d’affichage de ce [calque](#10-onglet-overlay). |
 | L’Observateur s’ouvre mais les données cessent de s’actualiser | La page est disponible mais n’a plus de chronométrage récent | Vérifiez la connexion InSim. Si une capture est en cours, vérifiez aussi les échantillons reçus. Sur un autre écran, vérifiez également l’adresse et le port affichés. |
 | Il manque les écarts de secteur | Un temps de secteur manque ou les tours ne correspondent pas | Vérifiez la [référence de la session](#124-comparer-les-secteurs-en-direct). En course, attendez que les deux voitures passent le même intermédiaire dans le même tour. |
 | Le rythme moyen et les variations de température des pneus ont disparu | Un passage aux stands, un changement de pilote ou un manque de données a interrompu la série | Vérifiez le [panneau du pilote](#123-panneau-du-pilote-observé). Il faut deux relevés consécutifs sur la ligne d’arrivée pour la variation de température et trois tours chronométrés consécutifs pour la moyenne. |

@@ -67,6 +67,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .constants import timed_ms
 from .csv_meta import KIND_LAP, SCHEMA_PREFIX, read_preamble
 from .lap_position import finish_crossings
 from .replay import write_csv_replay
@@ -392,8 +393,8 @@ class LapTracker:
             if crossed:
                 self._finish_crossing(obs, row)
                 cut = True
-        if lap_packet:
-            cut = self._on_lap_packet(obs, row) or cut
+        if lap_packet is not None:
+            cut = self._on_lap_packet(obs, row, lap_packet.lap_time_ms) or cut
         cut = self._expire(obs, row, cut) or cut
         lap = self.laps[-1]
         if gap and not cut:
@@ -471,13 +472,14 @@ class LapTracker:
             return LAP_COUNT_BACK, self._lap_count, obs.lap_count
         return None, None, None
 
-    def _lap_packet(self, obs: LapObservation) -> bool:
-        """Whether an IS_LAP of the viewed car arrived since the last sample."""
+    def _lap_packet(self, obs: LapObservation) -> LapEvent | None:
+        """A new IS_LAP still marks a crossing when LFS did not time the lap."""
         if obs.plid is None or obs.plid != self._plid or obs.lap_count <= self._lap_count:
-            return False
+            return None
         self._lap_count = obs.lap_count
-        self._events.append(LapEvent("lap_packet", lap_time_ms=obs.last_lap_ms))
-        return True
+        packet = LapEvent("lap_packet", lap_time_ms=timed_ms(obs.last_lap_ms))
+        self._events.append(packet)
+        return packet
 
     def _ruler_step(self, ruler: float) -> tuple[bool, bool]:
         """Take the next ruler value; return ``(crossed the line, gap)``."""
@@ -514,11 +516,11 @@ class LapTracker:
         else:
             self._awaiting, self._awaiting_since_ms = lap, obs.time_ms
 
-    def _on_lap_packet(self, obs: LapObservation, row: int) -> bool:
+    def _on_lap_packet(self, obs: LapObservation, row: int, lap_time_ms: int | None) -> bool:
         """Give the IS_LAP to its crossing; return whether it cut a lap itself."""
         awaiting = self._awaiting
         if awaiting is not None:
-            awaiting.lap_time_ms = obs.last_lap_ms
+            awaiting.lap_time_ms = lap_time_ms
             self._seal_awaiting()
             return False
         if self._line_start_ms is not None:
@@ -527,9 +529,9 @@ class LapTracker:
                 return False  # the packet of the crossing the stream starts at
         if obs.ruler_m is None:
             # No ruler in this capture: the packet is all there is.
-            self._cut_at_lap_packet(obs, row, obs.last_lap_ms)
+            self._cut_at_lap_packet(obs, row, lap_time_ms)
             return True
-        self._pending = (obs.time_ms, obs.last_lap_ms)
+        self._pending = (obs.time_ms, lap_time_ms)
         return False
 
     def _expire(self, obs: LapObservation, row: int, cut: bool) -> bool:

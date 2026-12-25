@@ -25,19 +25,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .. import theme
 from ..i18n import tr
-from ..theme import (
-    GRID_COLOR,
-    KPI_LEVEL_COLORS,
-    MAP_GAIN_COLOR,
-    SECONDARY_TEXT_COLOR,
-    TEXT_COLOR,
-    TILE_COLOR,
-)
+from ..studio_styles import tile_sheet
 from ._format import EMDASH
 from ._info_button import InfoButton
 from ._session_help import session_help
-from ._type import display_family
+from ._type import display_family, tabular_font
 
 # A tile is never narrower than this (the longest value, "+0.800 s/vuelta",
 # fits, and four tiles fit across the tab of a window with its three panels
@@ -50,35 +44,41 @@ _SPACING = 6
 class KpiTile(QFrame):
     """One figure: a small caption, a large value and an optional note."""
 
-    def __init__(self, title: str, parent: QWidget | None = None, *, help_text: str = "") -> None:
+    def __init__(
+        self,
+        title: str,
+        parent: QWidget | None = None,
+        *,
+        help_text: str = "",
+        key: str = "",
+        index: int = 0,
+    ) -> None:
         super().__init__(parent)
         self.setObjectName("kpiTile")
-        self.setStyleSheet(
-            f"#kpiTile {{ background: {TILE_COLOR}; border: 1px solid {GRID_COLOR};"
-            " border-radius: 6px; }"
-        )
+        self._key = key
+        self._index = index
+        self._level: str | None = None
+        self._timed = False
         self._title = QLabel(title, self)
+        self._title.setObjectName("kpiCaption")
         self._title.setWordWrap(True)
-        self._title.setStyleSheet("color: #bbcbd9; font-size: 9pt; font-weight: 500;")
         self._value = QLabel(EMDASH, self)
-        face = self._value.font()
-        face.setFamily(display_family())
-        self._value.setFont(face)
         self._context = QLabel("", self)
-        self._context.setStyleSheet("color: #bbcbd9; font-size: 8.5pt;")
+        self._context.setObjectName("kpiNote")
         self._context.hide()
         self._note = QLabel("", self)
+        self._note.setObjectName("kpiNote")
         self._note.setWordWrap(True)
-        self._note.setStyleSheet(f"color: {SECONDARY_TEXT_COLOR}; font-size: 8.5pt;")
         self._change = QLabel("", self)
         self._change.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self._change.hide()
+        for label in (self._value, self._note, self._change, self._context):
+            label.setFont(tabular_font(label.font()))
         for label in (self._title, self._value, self._context, self._note, self._change):
             label.setTextFormat(Qt.TextFormat.PlainText)
             # The row decides the width. Long captions and notes can wrap
             # without pushing other tiles out of the window.
             label.setMinimumWidth(1)
-        self._set_level(None)
 
         layout = self._rows = QGridLayout(self)
         layout.setContentsMargins(8, 5, 8, 6)
@@ -101,6 +101,8 @@ class KpiTile(QFrame):
         details.addWidget(self._note, 1)
         details.addWidget(self._change)
         layout.addLayout(details, 2, 0)
+        self._apply_skin()
+        theme.on_skin_change(self._apply_skin)
 
     def caption_heights(self, width: int) -> tuple[int, int]:
         """Room for each wrapped line alongside its help button or timed change."""
@@ -114,9 +116,41 @@ class KpiTile(QFrame):
         if self._rows.rowMinimumHeight(2) != note:
             self._rows.setRowMinimumHeight(2, note)
 
-    def _set_level(self, level: str | None) -> None:
-        colour = KPI_LEVEL_COLORS.get(level or "", TEXT_COLOR)
-        self._value.setStyleSheet(f"color: {colour}; font-size: 14pt; font-weight: 600;")
+    def _apply_skin(self) -> None:
+        # Standalone tools use the legacy application sheet without Studio rules.
+        if theme.current_skin().key == "classic":
+            self.setStyleSheet(tile_sheet(theme.current_skin()))
+        elif self.styleSheet():
+            self.setStyleSheet("")
+        self._apply_values()
+
+    def _apply_values(self) -> None:
+        skin = theme.current_skin()
+        colour = skin.ink
+        if self._key == "lap" or skin.key in {"neon", "aurora", "carbon"}:
+            colour = skin.accent
+        if skin.key == "aurora" and self._index >= 3:
+            colour = "#6046b6" if skin.light else "#ac9aff"
+        if self._level and self._level in theme.KPI_LEVEL_COLORS:
+            colour = getattr(skin, self._level)
+        style = "font-style: italic;" if skin.key in {"nineties", "single", "voltage"} else ""
+        family = display_family() if skin.figures == "Oxanium" else skin.figures
+        sheet = (
+            f'color: {colour}; font-family: "{family}"; font-size: 14pt; font-weight: 600; {style}'
+        )
+        if self._value.styleSheet() != sheet:
+            self._value.setStyleSheet(sheet)
+        change = self._change.text()
+        if change:
+            delta = skin.soft
+            if self._timed:
+                delta = skin.good if change.startswith(("−", "-")) else skin.bad
+                if skin.key == "classic":
+                    delta = theme.MAP_GAIN_COLOR if change.startswith("−") else "#ff8087"
+            weight = 700 if self._timed else 600
+            sheet = f"color: {delta}; font-weight: {weight}; font-size: 9pt;"
+            if self._change.styleSheet() != sheet:
+                self._change.setStyleSheet(sheet)
 
     def set_value(
         self,
@@ -138,12 +172,9 @@ class KpiTile(QFrame):
         self._note.setText(note)
         self._change.setText(change)
         self._change.setVisible(bool(change))
-        if change:
-            colour = "#bbd0e1"
-            if timed:
-                colour = MAP_GAIN_COLOR if change.startswith("−") else "#ff8087"
-            self._change.setStyleSheet(f"color: {colour}; font-weight: 600; font-size: 8.5pt;")
-        self._set_level(level)
+        self._timed = timed
+        self._level = level
+        self._apply_values()
         self.setAccessibleName(f"{self._title.text()}: {self._readout()}")
 
     def _explanation(self, help_text: str) -> str:
@@ -195,7 +226,9 @@ class TileRow(QWidget):
         """Add a tile after the ones there are; ``key`` finds it again."""
         if key in self._tiles:
             raise ValueError(f"there is a tile {key!r} already")
-        tile = KpiTile(title, self, help_text=help_text or session_help(title))
+        tile = KpiTile(
+            title, self, help_text=help_text or session_help(title), key=key, index=len(self._tiles)
+        )
         self._tiles[key] = tile
         self._arrange()
         return tile

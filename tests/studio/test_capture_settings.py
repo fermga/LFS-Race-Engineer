@@ -8,6 +8,7 @@ back, and a value that cannot be used is the default.
 from __future__ import annotations
 
 import sys
+from functools import partial
 
 import pytest
 
@@ -15,9 +16,10 @@ pytest.importorskip("PySide6")
 
 from PySide6.QtWidgets import QCheckBox, QDialogButtonBox, QLabel, QLineEdit, QSpinBox
 
+from lfs_telemetry.languages import AVAILABLE_LANGS
 from lfs_telemetry.lfs_paths import settings as app_settings
 from lfs_telemetry.studio.app import create_app
-from lfs_telemetry.studio.i18n import catalogue, tr
+from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.widgets import capture_settings_dialog as module
 from lfs_telemetry.studio.widgets.capture_settings_dialog import (
     CaptureSettings,
@@ -250,7 +252,8 @@ def test_crew_chief_listens_on_the_usual_port_of_the_capture(dialog_for):
     assert dialog._outgauge_port.value() == 30001  # nobody else wants it
     assert dialog._share_notice.text() == tr(
         "The capture now listens on OutSim port {outsim} and OutGauge port {outgauge}. "
-        "Save these settings, then follow the steps in Tools → Configure LFS… to update cfg.txt."
+        "Save these settings, then update cfg.txt in Configure LFS… automatically "
+        "on Windows or manually."
     ).format(outsim=30002, outgauge=30001)
     assert dialog.values().port_clash() == ""
     assert dialog.values().forwards() == (["30000"], [])
@@ -263,12 +266,11 @@ def test_crew_chief_listens_on_the_usual_port_of_the_capture(dialog_for):
     assert apart._share_notice.text() == ""
 
 
-@pytest.mark.parametrize("language", ["fr", "de", "it", "pt", "ru", "zh"])
+@pytest.mark.parametrize("language", AVAILABLE_LANGS)
 def test_short_dialog_keeps_the_port_change_notice_readable(
     qapp, dialog_for, monkeypatch, language
 ):
-    translations = catalogue(language)
-    monkeypatch.setattr(module, "tr", lambda text: translations.get(text, text))
+    monkeypatch.setattr(module, "tr", partial(tr, language=language))
     dialog = dialog_for(CaptureSettings())
     dialog.resize(460, 420)
     dialog.show()
@@ -277,6 +279,10 @@ def test_short_dialog_keeps_the_port_change_notice_readable(
     qapp.processEvents()
 
     notice = dialog._share_notice
+    configure = tr("Configure LFS…", language=language)
+    for hint in (notice.text(), dialog._insim_port.toolTip()):
+        assert configure in hint
+        assert f"→ {configure}" not in hint
     assert "30002" in notice.text()
     assert not notice.visibleRegion().isEmpty()
     for label in dialog.findChildren(QLabel):

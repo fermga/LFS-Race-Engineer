@@ -20,13 +20,13 @@ from PySide6.QtWidgets import (
 )
 
 from ...telemetry import LapTelemetry
-from .. import export
+from .. import export, theme
 from ..charts import MultiChannelChart, XYScatterPanel
 from ..charts.wheel_grid import WheelGridChart
 from ..i18n import tr
 from ..models.lap_set import LapSet
 from ..signals import SignalBus
-from ..theme import BG_COLOR, WHEEL_GRID_LAYOUT, trace_color
+from ..theme import WHEEL_GRID_LAYOUT
 from ..workbooks import workbook_filename
 
 _Graph = MultiChannelChart | WheelGridChart | XYScatterPanel
@@ -34,10 +34,10 @@ _Graph = MultiChannelChart | WheelGridChart | XYScatterPanel
 
 def style_export_button(button: QToolButton) -> None:
     """Make export actions recognisable in both analysis and the workbook."""
-    accent = trace_color(0)
-    button.setStyleSheet(
-        f"QToolButton {{ border-color: {accent}; color: {accent}; font-weight: 600; }}"
-        f"QToolButton:hover, QToolButton:focus {{ background: {accent}; color: {BG_COLOR}; }}"
+    theme.set_style(
+        button,
+        "QToolButton { border-color: @line; color: @accent; font-weight: 600; }"
+        "QToolButton:hover, QToolButton:focus { background: @active; color: @hit; }",
     )
 
 

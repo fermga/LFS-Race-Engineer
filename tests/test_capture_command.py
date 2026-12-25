@@ -13,6 +13,14 @@ import time
 
 from lfs_telemetry.cli import _state
 from lfs_telemetry.cli.capture import _cmd_capture
+from lfs_telemetry.telemetry.protocol.packets import (
+    FLG_BLUE,
+    FLG_YELLOW,
+    PITLANE_ENTER,
+    PITLANE_EXIT,
+    InSimFlag,
+    InSimPitLane,
+)
 from tests._capture_sim import (
     Drive,
     FakeLive,
@@ -295,7 +303,7 @@ async def test_overlay_only_mode_writes_no_csv(tmp_path, monkeypatch, capsys):
 # ---------------------------------------------------------------------------
 
 
-def _published(monkeypatch) -> list[dict]:
+def _published(monkeypatch, ready: asyncio.Event | None = None) -> list[dict]:
     """Every snapshot the command writes from now on, in order."""
     from lfs_telemetry.telemetry import live_publisher
 
@@ -305,9 +313,60 @@ def _published(monkeypatch) -> list[dict]:
     def recording(path, snap):
         snapshots.append(snap)
         write(path, snap)
+        if ready is not None:
+            ready.set()
 
     monkeypatch.setattr(live_publisher, "write_snapshot_atomic", recording)
     return snapshots
+
+
+async def test_warnings_do_not_wait_for_the_next_snapshot_or_udp(tmp_path, monkeypatch):
+    from lfs_telemetry.cli import capture
+
+    ctx = new_context()
+    feed(ctx, is_mci(1, 2))
+    FakeLive.install(monkeypatch, [], ctx, hang=True)
+    ready = asyncio.Event()
+    snapshots = _published(monkeypatch, ready)
+    stop_file = tmp_path / ".stop"
+    # Make the next periodic tick unreachable within this test.
+    monkeypatch.setattr(capture, "PUBLISH_INTERVAL_S", 60)
+    task = asyncio.create_task(
+        _cmd_capture(
+            capture_args(
+                tmp_path / "stint.csv", live_file=tmp_path / "live.json", stop_file=stop_file
+            )
+        )
+    )
+
+    async def next_frame():
+        await asyncio.wait_for(ready.wait(), 2)
+        ready.clear()
+        return snapshots[-1]
+
+    try:
+        await next_frame()
+        ctx.update(InSimFlag(2, 1, FLG_BLUE, 1))
+        ctx.update(InSimPitLane(2, PITLANE_ENTER))
+        assert not ctx.alert_changed.is_set()
+        for event, blue, yellow, pits in (
+            (InSimFlag(1, 1, FLG_BLUE, 2), True, False, False),
+            (InSimFlag(1, 1, FLG_YELLOW, 0), True, True, False),
+            (InSimFlag(1, 0, FLG_BLUE, 2), False, True, False),
+            (InSimFlag(1, 0, FLG_YELLOW, 0), False, False, False),
+            (InSimPitLane(1, PITLANE_ENTER), False, False, True),
+            (InSimPitLane(1, PITLANE_EXIT), False, False, False),
+        ):
+            ctx.update(event)
+            frame = await next_frame()
+            assert frame["traffic"]["blue_flag"] is blue
+            assert frame["traffic"]["yellow_flag"] is yellow
+            assert next(row for row in frame["standings"] if row["view"])["in_pit"] is pits
+            ctx.update(event)
+            assert not ctx.alert_changed.is_set()
+    finally:
+        stop_file.write_text("stop", encoding="utf-8")
+        await asyncio.wait_for(task, 10)
 
 
 async def test_snapshots_are_published_on_a_timer_while_nothing_is_received(tmp_path, monkeypatch):

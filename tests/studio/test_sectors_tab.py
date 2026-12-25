@@ -354,6 +354,22 @@ def test_the_chart_has_one_scale_that_starts_at_zero(studio, three_laps):
     assert pg.InfiniteLine not in {type(item) for item in tab._plot.items}
 
 
+def test_small_sector_losses_keep_a_common_zero_and_the_recorded_values(studio):
+    tab, bus, loader = studio
+    deliver_laps(
+        bus,
+        loader,
+        [
+            analysis_lap("a.csv"),
+            analysis_lap("b.csv", sector_times_s=(20.01, 20.02, 20.03)),
+        ],
+    )
+    low, high = tab._plot.getViewBox().viewRange()[1]
+    assert low == 0 and 0.03 < high <= 0.1
+    assert _cell(tab, 1, 2)[1] == "+0.020"
+    np.testing.assert_allclose(tab._chart_columns["S2 Δt [s]"], [0, 0.02], atol=1e-6)
+
+
 def test_the_legend_is_outside_the_plot(studio, three_laps):
     tab, bus, loader = studio
 

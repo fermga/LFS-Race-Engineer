@@ -54,7 +54,6 @@ echoing each other; ``clicked`` lets the owner react to a plain click.
 
 from __future__ import annotations
 
-import html
 import math
 from collections.abc import Sequence
 
@@ -62,7 +61,7 @@ import numpy as np
 import pandas as pd
 import pyqtgraph as pg
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QPen, QTransform
+from PySide6.QtGui import QBrush, QPen, QTransform
 from PySide6.QtWidgets import (
     QGraphicsRectItem,
     QGraphicsSimpleTextItem,
@@ -76,16 +75,10 @@ from ...telemetry import LapTelemetry, channel_info
 from ...telemetry.comparison import LapComparison
 from ...telemetry.display import FLAG, Display, axis_range, display_for
 from ...telemetry.sectors import insim_split_distances_m, theoretical_best
+from .. import theme
+from ..chart_theme import guide_color, style_plot, swatch_html
 from ..i18n import channel_label, current_language, tr
-from ..theme import (
-    CURSOR_COLOR,
-    GRID_COLOR,
-    MUTED_COLOR,
-    SECONDARY_TEXT_COLOR,
-    TEXT_COLOR,
-    WHEEL_COLORS,
-    trace_color,
-)
+from ..theme import trace_color
 from ._cursor import CursorLayer
 from .lap_arrays import LapArrayCache, lap_y_array
 from .lap_legend import lap_display_names
@@ -103,8 +96,20 @@ _OVERLAY_CHANNEL_PALETTE: tuple[str, ...] = (
     "#48cae4",
     "#ef476f",
 )
-# Line styles used to disambiguate laps when channel colour is taken.
-_OVERLAY_LAP_STYLES: tuple = (
+_LIGHT_CHANNEL_PALETTE = (
+    "#095dab",
+    "#b82429",
+    "#875508",
+    "#007555",
+    "#663bbc",
+    "#ad4909",
+    "#00697b",
+    "#ae0543",
+)
+
+# Keep the sequence used by LapLegend and PNG exports even on single-channel
+# rows. Gaps in a comparison trace reveal the reference when both coincide.
+_LAP_STYLES: tuple[Qt.PenStyle, ...] = (
     Qt.PenStyle.SolidLine,
     Qt.PenStyle.DashLine,
     Qt.PenStyle.DotLine,
@@ -124,10 +129,6 @@ _LANE_GROUP_GAP = 0.6
 # Room left above and below the limits of an axis, as a share of its span:
 # a trace that sits on a limit (a pedal at 100 %) is not drawn on the frame.
 _Y_PADDING = 0.03
-# The shade of a band (a corner of the track) behind the traces.
-_BAND_BRUSH = (255, 255, 255, 14)
-# The colour of the theoretical-best line of the delta row.
-_THEO_BEST_COLOR = "#ffd166"
 # Room for the tick labels of the y-axis, the same on every row of every
 # chart. With equal axes the plot areas line up exactly, so linked rows
 # show the same x-range to the sample (pyqtgraph links views by their
@@ -136,6 +137,20 @@ _LEFT_AXIS_WIDTH = 58
 _DELTA_KEY = "__delta__"
 # Row of an overlaid, normalised chart: every channel, whatever its unit.
 _NORMALIZED_GROUP_KEY = "__group__normalized"
+
+
+def _lap_style(index: int) -> Qt.PenStyle:
+    return _LAP_STYLES[index % len(_LAP_STYLES)]
+
+
+def _cursor_pen() -> QPen:
+    return pg.mkPen(guide_color(), width=1.5, style=Qt.PenStyle.DashLine)
+
+
+def _band_brush() -> QBrush:
+    """Shade corners slightly darker on paper, slightly brighter on a dark chart."""
+    c = 0 if theme.current_skin().light else 255
+    return pg.mkBrush(c, c, c, 14)
 
 
 class _Row:
@@ -170,10 +185,9 @@ class _Row:
         # The chart sets the x-range itself (see ``_apply_x_range``).
         view = self.plot.getViewBox()
         view.enableAutoRange(axis=view.XAxis, enable=False)
+        style_plot(self.plot)
         for ax in ("left", "bottom"):
             axis = self.plot.getAxis(ax)
-            axis.setPen(pg.mkPen(GRID_COLOR))
-            axis.setTextPen(pg.mkPen(SECONDARY_TEXT_COLOR))
             # Display rules already scale every channel and label its unit.
             # A second scale could put 600 on a seconds axis for 0.600 s.
             axis.enableAutoSIPrefix(False)
@@ -182,7 +196,7 @@ class _Row:
         self.cursor = pg.InfiniteLine(
             angle=90,
             movable=False,
-            pen=pg.mkPen(CURSOR_COLOR, width=1, style=Qt.PenStyle.DashLine),
+            pen=_cursor_pen(),
         )
         self.cursor.setZValue(10)
         self.cursor.hide()
@@ -211,6 +225,7 @@ class _Row:
         # The names written above the plot, each with its colour: empty
         # for a row of one channel, whose name is on the y-axis.
         self.legend: list[tuple[str, str]] = []
+        self._legend_ink = theme.current_skin().ink
         # Axis texts as last set, so an unchanged row is not relabelled.
         self.left_label: str | None = None
         self.bottom_label: tuple[bool, str] | None = None
@@ -253,18 +268,17 @@ class _Row:
         The line is the title of the plot: it takes its own height and
         never covers a sample. No entries, no line.
         """
-        if entries == self.legend:
+        ink = theme.current_skin().ink
+        if entries == self.legend and ink == self._legend_ink:
             return
         self.legend = list(entries)
+        self._legend_ink = ink
         plot_item = self.plot.getPlotItem()
         if not entries:
             plot_item.setTitle(None)
             return
-        text = " &nbsp;&nbsp; ".join(
-            f'<span style="color: {colour};">■</span>&nbsp;{html.escape(name)}'
-            for name, colour in entries
-        )
-        plot_item.setTitle(text, size="9pt", color=TEXT_COLOR, justify="left")
+        text = " &nbsp;&nbsp; ".join(swatch_html(colour, name) for name, colour in entries)
+        plot_item.setTitle(text, size="9pt", color=ink, justify="left")
 
     def legend_names(self) -> list[str]:
         """The names written above the plot, in order."""
@@ -379,6 +393,37 @@ class MultiChannelChart(QWidget):
         self._cursor_throttle.setInterval(16)  # ~60 fps
         self._pending_cursor: float | None = None
         self._cursor_throttle.timeout.connect(self._flush_cursor)
+        theme.on_skin_change(self._apply_skin)
+
+    def _apply_skin(self) -> None:
+        """Repaint existing traces, including the delta, without recomputing a comparison."""
+        for row in self._all_rows():
+            style_plot(row.plot)
+            row.cursor.setPen(_cursor_pen())
+            for line in row.sector_lines:
+                line.setPen(pg.mkPen(guide_color(), width=1, style=Qt.PenStyle.DotLine))
+            for mark in row.band_items:
+                mark.setBrush(
+                    _band_brush()
+                    if isinstance(mark, QGraphicsRectItem)
+                    else pg.mkBrush(theme.current_skin().soft)
+                )
+        if not self._stale:
+            # The existing data signatures skip every setData() call.
+            self._update_traces()
+        delta = self._delta_row
+        if delta is None:
+            return
+        if delta.zero_line is not None:
+            delta.zero_line.setPen(
+                pg.mkPen(theme.current_skin().soft, width=1, style=Qt.PenStyle.DotLine)
+            )
+        if delta.theo_best_item is not None:
+            delta.theo_best_item.setPen(self._make_pen(guide_color(), Qt.PenStyle.DashLine, 1.5))
+        if not self._stale_laps:
+            for (lap_index, _), item in delta.items.items():
+                self._style_delta(item, lap_index)
+            self._delta_legend(delta)
 
     # ------------------------------------------------------------------
     # Public API
@@ -473,6 +518,10 @@ class MultiChannelChart(QWidget):
     def has_shared_rows(self) -> bool:
         """True when a row draws several channels (laps then differ by line style)."""
         return any(len(row.channels) > 1 and row.kind != FLAG for row in self._all_rows())
+
+    def has_lap_lines(self) -> bool:
+        """Whether the configured channels include traces, even before first paint."""
+        return any(display_for(column).kind != FLAG for column in self._channels)
 
     def has_delta(self) -> bool:
         """True when this chart has a delta to show with its laps and axis."""
@@ -788,7 +837,7 @@ class MultiChannelChart(QWidget):
                 row.units = units
             left = self._row_axis_label(row)
             if row.left_label != left:
-                row.plot.getAxis("left").setLabel(left or None, color=TEXT_COLOR)
+                row.plot.getAxis("left").setLabel(left or None, color=theme.current_skin().ink)
                 row.left_label = left
             if self._splitter.indexOf(row.plot) != position + offset:
                 self._splitter.insertWidget(position + offset, row.plot)
@@ -803,7 +852,7 @@ class MultiChannelChart(QWidget):
                 axis = row.plot.getAxis("bottom")
                 axis.setStyle(showValues=is_bottom)
                 if titled:
-                    axis.setLabel(_x_axis_label(self._axis_kind), color=TEXT_COLOR)
+                    axis.setLabel(_x_axis_label(self._axis_kind), color=theme.current_skin().ink)
                 else:
                     axis.showLabel(False)
                 row.bottom_label = bottom
@@ -818,13 +867,13 @@ class MultiChannelChart(QWidget):
         if want and self._delta_row is None:
             row = self._new_row(_DELTA_KEY, [_DELTA_KEY], "s")
             label = "Δ [s]" if self._analysis else tr("Δt vs ref [s]")
-            row.plot.getAxis("left").setLabel(label, color=TEXT_COLOR)
+            row.plot.getAxis("left").setLabel(label, color=theme.current_skin().ink)
             # Zero baseline for reference: one line for the row's life.
             row.zero_line = pg.InfiniteLine(
                 angle=0,
                 pos=0.0,
                 movable=False,
-                pen=pg.mkPen(MUTED_COLOR, width=1, style=Qt.PenStyle.DotLine),
+                pen=pg.mkPen(theme.current_skin().soft, width=1, style=Qt.PenStyle.DotLine),
             )
             row.plot.addItem(row.zero_line, ignoreBounds=True)
             self._delta_row = row
@@ -928,16 +977,16 @@ class MultiChannelChart(QWidget):
         self, row: _Row, ch_idx: int, col: str, lap_idx: int
     ) -> tuple[str, Qt.PenStyle, str]:
         """``(colour, line style, name above the plot)`` of one trace."""
+        style = _lap_style(lap_idx)
         if len(row.channels) == 1:
-            # One channel per row: colour tells the laps apart.
-            return trace_color(lap_idx), Qt.PenStyle.SolidLine, channel_label(col)
-        style = _OVERLAY_LAP_STYLES[lap_idx % len(_OVERLAY_LAP_STYLES)]
+            return trace_color(lap_idx), style, channel_label(col)
         wheels = wheels_of(row.channels)
         if wheels is not None:
             # The four wheels of one quantity: each wheel keeps its colour
             # everywhere in Studio and its two letters are name enough.
-            return WHEEL_COLORS[wheels[ch_idx]], style, wheels[ch_idx]
-        color = _OVERLAY_CHANNEL_PALETTE[ch_idx % len(_OVERLAY_CHANNEL_PALETTE)]
+            return theme.wheel_color(wheels[ch_idx]), style, wheels[ch_idx]
+        colors = _LIGHT_CHANNEL_PALETTE if theme.current_skin().light else _OVERLAY_CHANNEL_PALETTE
+        color = colors[ch_idx % len(colors)]
         return color, style, channel_label(col)
 
     def _scale_range(self, row: _Row) -> tuple[float, float] | None:
@@ -994,7 +1043,7 @@ class MultiChannelChart(QWidget):
                 if col in labels
             ]
             axis.setTicks([ticks])
-            row.set_legend([(family, TEXT_COLOR)])
+            row.set_legend([(family, theme.current_skin().ink)])
             return
         axis.setTicks([[]])
         row.set_legend([(labels[col], colours[col]) for col in row.channels if col in labels])
@@ -1022,6 +1071,8 @@ class MultiChannelChart(QWidget):
 
     @staticmethod
     def _make_pen(color: str, style: Qt.PenStyle, width: float = 1.0) -> QPen:
+        # A one-pixel cosmetic pen keeps Qt's fast path for dense telemetry.
+        # Lap patterns, not wider strokes, separate overlapping samples.
         pen = QPen(pg.mkColor(color))
         pen.setWidthF(width)
         pen.setStyle(style)
@@ -1077,7 +1128,9 @@ class MultiChannelChart(QWidget):
                         if len(row.channels) > 1 and n_laps > 1:
                             color = trace_color(lap_idx)
                         style_sig = (color, style, name)
-                    names.setdefault(col, color if not (is_strip and n_laps > 1) else TEXT_COLOR)
+                    names.setdefault(
+                        col, color if not (is_strip and n_laps > 1) else theme.current_skin().ink
+                    )
                     shown_data, shown_style = row.shown.get(item_key, (None, None))
                     item = row.items.get(item_key)
                     if item is None:
@@ -1123,7 +1176,7 @@ class MultiChannelChart(QWidget):
             elif len(row.channels) > 1:
                 row.set_legend([(labels[col], names[col]) for col in row.channels if col in labels])
             elif self._channel_headings and len(self._channels) > 1:
-                row.set_legend([(channel_label(row.channels[0]), TEXT_COLOR)])
+                row.set_legend([(channel_label(row.channels[0]), theme.current_skin().ink)])
             else:
                 row.set_legend([])
             self._apply_y_range(row, lanes)
@@ -1151,20 +1204,13 @@ class MultiChannelChart(QWidget):
                 item = row.items.get(item_key)
                 if item is None:
                     item = pg.PlotDataItem(
-                        pen=self._make_pen(trace_color(lap_idx), Qt.PenStyle.SolidLine, 1.2),
+                        pen=None,
                         antialias=True,
                         name=f"delta_lap{lap_idx}",
                         dynamicRangeLimit=None,
                     )
                     row.add_item(item_key, item)
-                if self._analysis:
-                    # Restrict the shading to a single comparison. Several
-                    # overlapping fills would obscure the other laps.
-                    fill = pg.mkColor(trace_color(lap_idx))
-                    fill.setAlpha(25)
-                    shade = len(self._laps) == 2
-                    item.setFillLevel(0.0 if shade else None)
-                    item.setFillBrush(pg.mkBrush(fill) if shade else None)
+                self._style_delta(item, lap_idx)
                 item.setData(d, dt)
         for item_key in [k for k in row.items if k not in wanted]:
             row.remove_item(item_key)
@@ -1172,11 +1218,26 @@ class MultiChannelChart(QWidget):
             row.plot.removeItem(row.theo_best_item)
             row.theo_best_item = None
         self._rebuild_theo_best_trace()
-        # Which line is which lap, and what the dashed one is.
+        self._delta_legend(row)
+
+    def _style_delta(self, item: pg.PlotDataItem, lap_index: int) -> None:
+        # A single delta can be filled from the baseline. Multiple deltas use
+        # the same light strokes and lap patterns as the channels below.
+        single = len(self._laps) == 2
+        style = Qt.PenStyle.SolidLine if single else _lap_style(lap_index)
+        item.setPen(self._make_pen(trace_color(lap_index), style, 1.5 if single else 1.0))
+        if self._analysis:
+            # Only shade a single comparison; multiple fills hide the other laps.
+            fill = pg.mkColor(trace_color(lap_index))
+            fill.setAlpha(25)
+            item.setFillLevel(0.0 if single else None)
+            item.setFillBrush(pg.mkBrush(fill) if single else None)
+
+    def _delta_legend(self, row: _Row) -> None:
         names = lap_display_names(self._laps)
-        entries = [(names[lap_idx], trace_color(lap_idx)) for lap_idx, _key in wanted]
+        entries = [(names[index], trace_color(index)) for index, _ in sorted(row.items)]
         if row.theo_best_item is not None:
-            entries.append((tr("theoretical best (best sectors)"), _THEO_BEST_COLOR))
+            entries.append((tr("theoretical best (best sectors)"), guide_color()))
         # A standalone delta strip in Analysis has the lap key just above it.
         row.set_legend([] if self._analysis and row.theo_best_item is None else entries)
 
@@ -1249,10 +1310,7 @@ class MultiChannelChart(QWidget):
         # Build a step curve starting at (0, 0).
         xs = np.concatenate(([0.0], np.asarray(sector_ends, dtype=float)))
         ys = np.concatenate(([0.0], cum_gap))
-        pen = QPen(pg.mkColor(_THEO_BEST_COLOR))
-        pen.setWidthF(1.5)
-        pen.setStyle(Qt.PenStyle.DashLine)
-        pen.setCosmetic(True)
+        pen = self._make_pen(guide_color(), Qt.PenStyle.DashLine, 1.5)
         item = pg.PlotDataItem(
             xs,
             ys,
@@ -1282,7 +1340,7 @@ class MultiChannelChart(QWidget):
             for lo, hi, label in shown:
                 # A non-interactive mark needs no handles or per-edge listeners.
                 band = QGraphicsRectItem(lo, 0, hi - lo, 1)
-                band.setBrush(pg.mkBrush(_BAND_BRUSH))
+                band.setBrush(_band_brush())
                 band.setPen(pg.mkPen(None))
                 band.setZValue(-10)
                 row.plot.addItem(band, ignoreBounds=True)
@@ -1290,7 +1348,7 @@ class MultiChannelChart(QWidget):
                 if position == 0 and label:
                     # At the top of the first row, in the band it names.
                     text = QGraphicsSimpleTextItem(label)
-                    text.setBrush(pg.mkBrush(SECONDARY_TEXT_COLOR))
+                    text.setBrush(pg.mkBrush(theme.current_skin().soft))
                     text.setX((lo + hi) / 2.0)
                     text.setZValue(-9)
                     row.plot.addItem(text, ignoreBounds=True)
@@ -1301,7 +1359,7 @@ class MultiChannelChart(QWidget):
     def _sync_sector_markers(self) -> None:
         """Show the InSim split markers of the reference lap on every row."""
         signature = (self._axis_kind, tuple(self._splits))
-        pen = pg.mkPen(_THEO_BEST_COLOR, width=1, style=Qt.PenStyle.DotLine)
+        pen = pg.mkPen(guide_color(), width=1, style=Qt.PenStyle.DotLine)
         for row in self._all_rows():
             if row.sector_signature == signature:
                 continue

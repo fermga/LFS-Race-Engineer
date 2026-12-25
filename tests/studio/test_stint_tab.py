@@ -30,10 +30,8 @@ from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.theme import (
-    KPI_LEVEL_COLORS,
-    PANEL_COLOR,
-    TEXT_COLOR,
     WHEEL_COLORS,
+    current_skin,
     trace_color,
 )
 from lfs_telemetry.studio.widgets import sectors_tab
@@ -154,7 +152,9 @@ def test_the_fuel_tiles_give_the_use_in_percent_once(studio, three_laps):
         tr("{laps:.1f} laps").format(laps=17.0),
         tr("{pct:.1f} % in the tank").format(pct=42.5),
     )
-    assert TEXT_COLOR in tab._tiles.tile("fuel_left")._value.styleSheet(), "plenty: no level"
+    assert current_skin().ink in tab._tiles.tile("fuel_left")._value.styleSheet(), (
+        "plenty: no level"
+    )
 
 
 @pytest.mark.parametrize(
@@ -166,10 +166,10 @@ def test_the_fuel_left_takes_the_warnings_of_the_overlay(studio, fuel_start, lev
 
     deliver_laps(bus, loader, [analysis_lap("low.csv", fuel_start=fuel_start)])
 
-    assert KPI_LEVEL_COLORS[level] in tab._tiles.tile("fuel_left")._value.styleSheet()
+    assert getattr(current_skin(), level) in tab._tiles.tile("fuel_left")._value.styleSheet()
     # No other tile has a threshold behind it.
     for key in ("best", "mean", "pace", "top_speed", "fuel_lap"):
-        assert TEXT_COLOR in tab._tiles.tile(key)._value.styleSheet(), key
+        assert current_skin().ink in tab._tiles.tile(key)._value.styleSheet(), key
 
 
 def test_one_lap_has_no_trend_and_no_spread_to_show(studio, three_laps):
@@ -363,7 +363,13 @@ def test_a_lap_from_the_grid_is_hollow_and_does_not_stretch_the_axis(studio, thr
     assert "1:05.000" in _texts(tab._p_times)
     # Hollow: filled with the colour of the panel, outlined with its own.
     brushes = [brush.color().name() for brush in points.data["brush"]]
-    assert brushes == [QColor(PANEL_COLOR).name(), trace_color(1), trace_color(2)]
+    assert brushes == [
+        QColor(
+            current_skin().panel if current_skin().key == "classic" else current_skin().paper
+        ).name(),
+        trace_color(1),
+        trace_color(2),
+    ]
     assert points.data["pen"][0].color().name() == trace_color(0)
     # The line joins the laps of the stint proper only.
     (line,) = [item for item in tab._p_times.items if isinstance(item, pg.PlotDataItem)]
@@ -381,6 +387,21 @@ def test_a_stint_of_laps_that_are_all_left_out_still_has_its_chart(studio, from_
     assert low < 65.0 < high
     assert tab._best_line is None, "no lap is averaged: there is no best"
     assert _tile(tab, "mean") == (EMDASH, "") and _tile(tab, "best") == (EMDASH, "")
+
+
+def test_close_laps_have_room_on_the_axis_and_keep_their_times(studio):
+    tab, bus, loader = studio
+    deliver_laps(
+        bus,
+        loader,
+        [
+            analysis_lap("a.csv"),
+            analysis_lap("b.csv", sector_times_s=(20.01, 20.02, 20.03)),
+        ],
+    )
+    low, high = _y_range(tab._p_times)
+    assert low < 60 < 60.06 < high and high - low == pytest.approx(0.5)
+    np.testing.assert_allclose(_points(tab._p_times).getData()[1], [60, 60.06])
 
 
 def test_the_lap_time_axis_reads_as_lap_times():

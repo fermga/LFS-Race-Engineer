@@ -39,7 +39,7 @@ from PySide6.QtWidgets import (
 from ..lfs_paths import KEY_LAST_WORKSPACE, settings_bool
 from ..lfs_paths import settings as app_settings
 from ..user_dirs import APP_NAME as APP
-from . import i18n
+from . import i18n, theme
 from .i18n import (
     LANGUAGE_NAMES,
     current_language,
@@ -61,6 +61,8 @@ from .widgets import (
 )
 from .widgets.capture_settings_dialog import CaptureSettings
 from .widgets.lap_drawer import LapDrawer
+from .widgets.personalization import PersonalizationMenu
+from .widgets.studio_brand import install_brand, track_badge
 from .workspace_state import WorkspaceState
 
 LOG = logging.getLogger(__name__)
@@ -86,6 +88,7 @@ class MainWindow(QMainWindow):
 
     def __init__(self, workspace_root: Path) -> None:
         super().__init__()
+        theme.install_studio_skin()
         self.setWindowTitle(APP)
         self.resize(1500, 900)
 
@@ -348,6 +351,7 @@ class MainWindow(QMainWindow):
 
     def _build_actions(self) -> None:
         menubar = self.menuBar()
+        install_brand(menubar)
         file_menu = menubar.addMenu(tr("&File"))
 
         open_act = QAction(tr("Open Workspace\u2026"), self)
@@ -410,22 +414,15 @@ class MainWindow(QMainWindow):
             lang_menu.addAction(act)
             self._lang_actions[code] = act
 
-        tools_menu = menubar.addMenu(tr("&Tools"))
-        capture_settings_act = QAction(tr("Capture settings\u2026"), self)
-        capture_settings_act.setStatusTip(
-            tr("File name, InSim address and the OutSim and OutGauge ports of the capture."),
-        )
-        capture_settings_act.triggered.connect(self._capture.open_settings)
-        tools_menu.addAction(capture_settings_act)
+        self._personalization = PersonalizationMenu(menubar, track_badge(self))
+        menubar.addMenu(self._personalization)
+
         configure_lfs_act = QAction(tr("Configure LFS\u2026"), self)
         configure_lfs_act.setStatusTip(
-            tr(
-                "Copy the OutSim and OutGauge lines for cfg.txt and the /insim command "
-                "for the LFS chat.",
-            ),
+            tr("Set up OutSim, OutGauge and InSim automatically or follow the manual steps."),
         )
         configure_lfs_act.triggered.connect(self._action_configure_lfs)
-        tools_menu.addAction(configure_lfs_act)
+        menubar.addAction(configure_lfs_act)
 
         help_menu = menubar.addMenu(tr("&Help"))
         guide_act = QAction(tr("Channel guide\u2026"), self)
@@ -522,41 +519,21 @@ class MainWindow(QMainWindow):
         )
 
     def _action_about(self) -> None:
-        from .. import __author__
-        from ..build_info import get_build_info
+        from .widgets.about_dialog import AboutDialog
 
-        __version__ = get_build_info().describe()
-        credit = tr(
-            "{author} (wuu in LFS, naiqun in CESAV) created LFS Race Engineer, inspired "
-            "by his experience as a member of the CESAV community and the BRM team."
-        ).format(author=__author__)
-        tester = tr("JaumeAC (BRM) · Test driver and software tester")
-        QMessageBox.information(
-            self,
-            tr("About"),
-            tr(
-                "LFS Race Engineer {version}\n"
-                "Native dockable analyser built on PySide6 + pyqtgraph.\n\n"
-                "Open Tools → Configure LFS… to copy the OutSim and OutGauge lines "
-                "into cfg.txt while LFS is closed.\n"
-                "When starting LFS manually, type /insim {port} in the chat.",
-            ).format(version=__version__, port=self._capture.ports()["insim"])
-            + "\n\n"
-            + credit
-            + "\n\n"
-            + tester,
-        )
+        dlg = AboutDialog(self, insim_port=self._capture.ports()["insim"])
+        dlg.exec()
+        dlg.deleteLater()
 
     def _action_configure_lfs(self) -> None:
         from .widgets.lfs_config_dialog import LfsConfigDialog
 
-        ports = self._capture.ports()
-        dlg = LfsConfigDialog(
-            self,
-            outsim_port=ports["outsim"],
-            outgauge_port=ports["outgauge"],
-            insim_port=ports["insim"],
-        )
+        dlg = LfsConfigDialog(self, capturing=lambda: self._capture.runner.running)
+        dlg.update_settings(self._capture.settings)
+        self._capture.settings_changed.connect(dlg.update_settings)
+        dlg.settings_requested.connect(lambda: self._capture.open_settings(parent=dlg))
+        dlg.set_link_state(self._lfs_link.state)
+        self._lfs_link.state_changed.connect(dlg.set_link_state)
         dlg.exec()
         dlg.deleteLater()  # a child of the window would otherwise live as long as it
 
