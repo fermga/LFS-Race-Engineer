@@ -5,6 +5,11 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+- The overlay **Track map** can draw the theoretical line on the road. Tick
+  **Theoretical line** in the settings of the layer. It is the geometric
+  estimate of the Analysis map, in a light blue that no arrow uses, and it
+  shows where it runs inside the road once the map is zoomed in. It is off by
+  default.
 - Turkish joins the languages of Studio, the overlay, Observer, the channel
   guide, the user manual and the installer. Choose **Türkçe** under
   **View → Language**. Titles in capitals keep the dot of the Turkish i, and

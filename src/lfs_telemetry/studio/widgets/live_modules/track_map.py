@@ -6,6 +6,9 @@ that a stray click or turn of the wheel over the game changes nothing
 until it is pressed. A closer view follows the observed car and stays north
 up. It is kept as the metres of road it shows, so it means the same on
 every circuit and at every size of the layer.
+
+The theoretical line of the Analysis map can be drawn on the road. It is
+off until the user asks for it in the settings of the layer.
 """
 
 from __future__ import annotations
@@ -32,7 +35,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QToolTip
 
-from ....lfs_paths import settings_float
+from ....lfs_paths import settings_bool, settings_float
 from ....telemetry.map_markers import (
     SplitLine,
     map_arrow,
@@ -42,6 +45,7 @@ from ....telemetry.map_markers import (
 )
 from ....telemetry.map_style import MAP_SECTOR_COLORS
 from ....telemetry.observer_feed import track_outline
+from ....telemetry.track.loader import find_racing_line_csv
 from ...i18n import tr, upper
 from ...theme import (
     MAP_ARROW_COLORS,
@@ -50,6 +54,7 @@ from ...theme import (
     OVERLAY_CAPTION,
     OVERLAY_CARD,
     OVERLAY_DRIVER,
+    OVERLAY_GUIDE,
     OVERLAY_INK,
     OVERLAY_LINE,
     OVERLAY_TEXT,
@@ -57,6 +62,7 @@ from ...theme import (
 from .._map_direction import direction_arrow
 from .._map_road import pit_lane_path, pit_lane_pen, road_path, with_pit_bounds
 from ..live_data_source import LiveDataSource, snapshot_observed_row
+from ..racing_line_loader import load_theoretical_line
 from ._base import _LiveModuleWindow
 
 _CENTER = int(Qt.AlignmentFlag.AlignCenter)
@@ -110,6 +116,7 @@ class _Circuit:
     start: SplitLine | None
     mean_width: float
     sections: dict[tuple[float, float], QLineF]
+    closed: bool = False
 
 
 def _finish(points: list[list[float]], index: int | None) -> SplitLine | None:
@@ -147,7 +154,28 @@ def _circuit(code: str) -> _Circuit | None:
     x0, y0, x1, y1 = outline["bounds"]
     pits = pit_lane_path(outline.get("pit_paths", ()))
     bounds = with_pit_bounds(QRectF(x0, y0, x1 - x0, y1 - y0), pits)
-    return _Circuit(path, pits, bounds, start, outline["width"], sections)
+    return _Circuit(path, pits, bounds, start, outline["width"], sections, bool(outline["closed"]))
+
+
+@lru_cache(maxsize=12)
+def _theoretical_line(code: str) -> QPainterPath | None:
+    """The line of the Analysis map, in the coordinates of the road, or ``None``.
+
+    A geometric estimate from the corridor and the curvature of the circuit,
+    for no car and no driver in particular. Only a closed road with edges has
+    one worth drawing: an open area has no line to follow.
+    """
+    circuit = _circuit(code)
+    table = find_racing_line_csv(code)
+    if circuit is None or table is None or not circuit.closed or not circuit.sections:
+        return None
+    points = load_theoretical_line(table).points
+    if len(points) < 3:
+        return None
+    line = QPainterPath(QPointF(*points[0]))
+    for x, y in points[1:]:
+        line.lineTo(x, y)
+    return line
 
 
 def _gate(
@@ -314,6 +342,7 @@ def _draw_road(
     unit: float,
     splits: tuple[SplitLine, ...],
     area: QRectF,
+    guide: QPainterPath | None = None,
 ) -> tuple[QRectF, ...]:
     """Paint the static map and cache its timing marks' footprints for pit badges."""
     if not circuit.pit_lanes.isEmpty():
@@ -336,6 +365,21 @@ def _draw_road(
             p.strokePath(path, pen)
     if circuit.sections:
         p.fillPath(path, OVERLAY_LINE)
+    if guide is not None:
+        # Under the timing marks and the arrows. The line takes under half the
+        # road, so the surface stays in view while the whole circuit is on show,
+        # and gets a dark rim once the road is wide enough to hold one.
+        road = circuit.mean_width * projection.m11()
+        width = min(1.3 * unit, max(0.9, road * 0.4))
+        layers = [(OVERLAY_GUIDE, width)]
+        if road >= 4 * width:
+            layers.insert(0, (OVERLAY_INK, width + 1.4 * unit))
+        drawn = projection.map(guide)
+        for colour, stroke in layers:
+            pen = QPen(colour, stroke)
+            pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            p.strokePath(drawn, pen)
     # Keep both ends visible past a car crossing the line, even at minimum
     # size. All timing marks stay in the road cache beneath the moving arrows.
     thickness = max(2.0, 2.4 * unit)
@@ -387,14 +431,25 @@ class TrackMapWindow(_LiveModuleWindow):
         # The zoom answers the mouse only while the user has switched it on.
         self._adjusting = False
         self._pressed_control = ""
+        # The theoretical line on the road, when the user has asked for it.
+        self._guide = False
         super().__init__(source, size=_SIZE, title="LFS Live - track map", opacity=opacity)
         if not self._example:
             stored = settings_float(self._settings().value(self._settings_key("span_m")), 0.0)
             if math.isfinite(stored) and stored > 0:
                 self._span = max(_MIN_SPAN_M, stored)
+            self._guide = settings_bool(
+                self._settings().value(self._settings_key("theoretical_line")), False
+            )
 
     def _area(self) -> QRectF:
         return QRectF(self.rect()).adjusted(self._px(5), self._px(23), -self._px(5), -self._px(6))
+
+    def set_theoretical_line(self, on: bool) -> None:
+        """Draw the theoretical line of the circuit on the road, or leave it out."""
+        if bool(on) != self._guide:
+            self._guide = bool(on)
+            self._invalidate()
 
     # ----- Zoom ----------------------------------------------------------
 
@@ -681,7 +736,7 @@ class TrackMapWindow(_LiveModuleWindow):
     ) -> QImage:
         """Rebuild only when the layout, timing lines, view or display geometry changes."""
         dpr = self.devicePixelRatioF()
-        key = code, splits, self.width(), self.height(), dpr, frame
+        key = code, splits, self.width(), self.height(), dpr, frame, self._guide
         if key != self._road_key:
             circuit = _circuit(code)
             assert circuit is not None
@@ -706,6 +761,7 @@ class TrackMapWindow(_LiveModuleWindow):
                     self._unit(),
                     splits,
                     area,
+                    _theoretical_line(code) if self._guide else None,
                 )
             finally:
                 painter.end()

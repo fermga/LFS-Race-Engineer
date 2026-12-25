@@ -346,6 +346,23 @@ class LiveTab(QWidget):
         session_box = QGroupBox(tr("Session info"), self)
         session_box.setLayout(session_form)
 
+        # ----- Track map ----------------------------------------------
+        self._map_line = QCheckBox(tr("Theoretical line"), self)
+        self._map_line.setToolTip(
+            tr(
+                "Draw a geometric estimate of the line through the circuit. It does not "
+                "account for the car or the driver. Zoom the map to see where it runs on "
+                "the road.",
+            ),
+        )
+        self._map_line.setChecked(
+            settings_bool(settings.value("overlay/track_map/theoretical_line"), False)
+        )
+        map_form = QVBoxLayout()
+        map_form.addWidget(self._map_line)
+        map_box = QGroupBox(tr("Track map"), self)
+        map_box.setLayout(map_form)
+
         # ----- Display compatibility ----------------------------------
         self._fullscreen_compat = QCheckBox(
             tr("Borderless window mode"),
@@ -435,6 +452,7 @@ class LiveTab(QWidget):
             "gmeter": gmeter_box,
             "session_info": session_box,
             "pit_limiter": pit_box,
+            "track_map": map_box,
         }
         for form in (radar_form, delta_form, rpm_form, gmeter_form, pit_form):
             form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.FieldsStayAtSizeHint)
@@ -452,6 +470,7 @@ class LiveTab(QWidget):
         self._g_full_scale.valueChanged.connect(self._apply_g_config)
         self._pit_limit_kmh.valueChanged.connect(self._apply_pit_limiter_config)
         self._session_compact.toggled.connect(self._apply_session_overlay_mode)
+        self._map_line.toggled.connect(self._apply_map_line)
         self._fullscreen_compat.toggled.connect(
             self._apply_fullscreen_compat_mode,
         )
@@ -471,6 +490,7 @@ class LiveTab(QWidget):
         for control in fields:
             control.valueChanged.connect(self._refresh_example)
         self._session_compact.toggled.connect(self._refresh_example)
+        self._map_line.toggled.connect(self._refresh_example)
         self._lock.toggled.connect(self._refresh_example)
 
         # Capture lifecycle, for the status line. Only while this page is
@@ -1102,6 +1122,7 @@ class LiveTab(QWidget):
         elif mid == "pit_limiter" and isinstance(w, PitLimiterWindow):
             w.set_limit_kmh(self._pit_limit_kmh.value())
         elif mid == "track_map" and isinstance(w, TrackMapWindow):
+            w.set_theoretical_line(self._map_line.isChecked())
             if not app_settings().contains("overlay/track_map/geometry"):
                 occupied = [
                     panel.geometry()
@@ -1197,6 +1218,12 @@ class LiveTab(QWidget):
                 "overlay/pit_limiter/limit_kmh",
                 float(self._pit_limit_kmh.value()),
             )
+
+    def _apply_map_line(self, on: bool) -> None:
+        app_settings().setValue("overlay/track_map/theoretical_line", bool(on))
+        w = self._widgets.get("track_map")
+        if isinstance(w, TrackMapWindow):
+            w.set_theoretical_line(bool(on))
 
     def _apply_session_overlay_mode(self, on: bool) -> None:
         app_settings().setValue("overlay/session_info/compact", bool(on))

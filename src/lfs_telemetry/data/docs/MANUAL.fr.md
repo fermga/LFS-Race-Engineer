@@ -1161,6 +1161,12 @@ Ensuite, ni la molette ni un clic accidentel ne changent quoi que ce soit.
 Studio mémorise le zoom. Quand les overlays sont verrouillés, le calque ignore
 la souris.
 
+Pour voir la trajectoire théorique sur la piste, sélectionnez
+**Carte du circuit** dans la liste des calques et cochez
+**Trajectoire théorique**. C’est la même estimation géométrique que sur la
+carte de l’analyse. Elle ne tient compte ni de la voiture ni du pilote. Une
+carte rapprochée montre où elle passe sur la piste.
+
 Toutes les cartes utilisent de courts traits en travers de la piste, sans texte à
 côté. La ligne d’arrivée est blanche et une flèche blanche à côté indique le sens
 de circulation. Tous les intermédiaires sont gris clair. Sur les deux cartes en

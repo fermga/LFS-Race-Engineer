@@ -136,6 +136,19 @@ def test_card_letters_stay_readable_on_their_badge_and_on_dark_panels(tool):
             assert now >= 4.5 or now >= 0.9 * before, (side, key)
 
 
+def test_the_theoretical_line_of_the_overlay_map_reads_apart_from_every_arrow(tool):
+    """A line among arrows: no arrow may be taken for a piece of it, by anyone."""
+    from lfs_telemetry.studio.theme import OVERLAY_GUIDE, OVERLAY_LINE
+
+    line, road = OVERLAY_GUIDE.name(), OVERLAY_LINE.name()
+    arrows = {**MAP_ARROW_HEX, **MAP_PODIUM_HEX}
+    assert min(tool.distance(line, colour) for colour in arrows.values()) >= tool.NORMAL_FLOOR
+    assert min(tool.weak(line, colour) for colour in arrows.values()) >= tool.WEAK_TARGET
+    assert tool.contrast(line, road) >= 3.5
+    # White, the line of the Analysis map, is the arrow of a car of unknown gap here.
+    assert tool.distance("#ffffff", MAP_ARROW_HEX["unknown"]) < 5
+
+
 def test_the_page_takes_the_podium_from_the_shared_table():
     assert f"...{json.dumps(MAP_PODIUM_HEX)}}};" in PAGE
     assert not re.search(r'(gold|silver|bronze):\s*"#', PAGE)

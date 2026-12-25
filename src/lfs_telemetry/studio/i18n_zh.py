@@ -112,6 +112,7 @@ ZH: dict[str, str] = {
     "Recorded lap": "实测圈",
     "Theoretical line": "理论走线",
     "Theoretical line unavailable for {track}.": "{track} 暂无理论走线。",
+    "Draw a geometric estimate of the line through the circuit. It does not account for the car or the driver. Zoom the map to see where it runs on the road.": "绘制赛道走线的几何估算，不考虑车辆和车手。放大地图可看清它在路面上的位置。",
     "Fit": "适应窗口",
     "Show the entire track": "显示完整赛道",
     (

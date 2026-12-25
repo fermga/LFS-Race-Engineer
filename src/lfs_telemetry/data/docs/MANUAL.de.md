@@ -1162,6 +1162,12 @@ Bis dahin bleiben die Schaltflächen sichtbar. Danach ändern weder das
 Mausrad noch ein versehentlicher Klick etwas. Studio merkt sich den Zoom.
 Solange die Overlays gesperrt sind, reagiert die Ebene nicht auf die Maus.
 
+Um die theoretische Linie auf der Fahrbahn zu sehen, wähle **Streckenkarte**
+in der Liste der Ebenen und aktiviere **Theoretische Linie**. Es ist dieselbe
+geometrische Schätzung wie auf der Karte der Analyse. Sie berücksichtigt weder
+das Fahrzeug noch den Fahrer. Die vergrößerte Karte zeigt, wo sie auf der
+Fahrbahn verläuft.
+
 Alle Karten verwenden kurze Querstriche über die Fahrbahn ohne Text
 daneben. Die Ziellinie ist weiß. Ein weißer Pfeil daneben zeigt die
 Fahrtrichtung. Alle Zwischenzeiten sind hellgrau markiert. Auf den beiden

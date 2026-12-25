@@ -131,6 +131,7 @@ IT: dict[str, str] = {
     "Recorded lap": "Giro registrato",
     "Theoretical line": "Traiettoria teorica",
     "Theoretical line unavailable for {track}.": "Traiettoria teorica non disponibile per {track}.",
+    "Draw a geometric estimate of the line through the circuit. It does not account for the car or the driver. Zoom the map to see where it runs on the road.": "Disegna una stima geometrica della traiettoria sul circuito. Non tiene conto dell’auto né del pilota. Ingrandisci la mappa per vedere dove passa sulla pista.",
     "Fit": "Adatta",
     "Show the entire track": "Mostra tutto il circuito",
     (

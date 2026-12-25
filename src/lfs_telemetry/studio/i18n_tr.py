@@ -86,6 +86,7 @@ TR: dict[str, str] = {
     "Recorded lap": "Kaydedilen tur",
     "Theoretical line": "Teorik çizgi",
     "Theoretical line unavailable for {track}.": "{track} için teorik çizgi mevcut değil.",
+    "Draw a geometric estimate of the line through the circuit. It does not account for the car or the driver. Zoom the map to see where it runs on the road.": "Pistteki çizginin geometrik bir tahminini çizer. Aracı veya pilotu hesaba katmaz. Yolun neresinden geçtiğini görmek için haritayı yakınlaştırın.",
     "Fit": "Sığdır",
     "Show the entire track": "Pistin tamamını göster",
     "Solid lines are the selected laps. In lap colours, the highlighted lap sits on top. The white dashed line is a geometric estimate for the circuit. It does not account for the car or the driver. Time colours show the local change per 100 m. Zoom with the wheel or the + and − buttons. Drag to pan. Double-click to fit the track.": "Kesintisiz çizgiler seçili turlardır. Tur renkleri kullanılırken vurgulanan tur en üstte yer alır. Beyaz kesikli çizgi, pist için geometrik bir tahmindir. Aracı veya pilotu hesaba katmaz. Zaman renkleri, 100 m başına yerel değişimi gösterir. Fare tekerleğiyle veya + ve − düğmeleriyle yakınlaştırıp uzaklaştırın. Kaydırmak için sürükleyin. Pisti sığdırmak için çift tıklayın.",

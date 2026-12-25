@@ -8,6 +8,7 @@ import sys
 from copy import deepcopy
 from dataclasses import replace
 
+import numpy as np
 import pytest
 
 pytest.importorskip("PySide6")
@@ -42,6 +43,7 @@ from lfs_telemetry.studio.widgets.live_modules.track_map import (
     _gate,
     _pit_badges,
     _projection,
+    _theoretical_line,
 )
 from lfs_telemetry.telemetry.map_markers import map_podium, map_splits
 from lfs_telemetry.telemetry.map_pits import map_pit_paths
@@ -930,3 +932,80 @@ def test_each_zoom_button_says_what_it_does(panel):
     finally:
         QToolTip.showText = original
     assert shown == [tr("Change the map zoom"), tr("Zoom out"), tr("Zoom in"), tr("Full map")]
+
+
+def _guide_pixels(win) -> int:
+    """How much of the map, under its caption, wears the colour of the theoretical line."""
+    image = win.render_to_image().convertToFormat(QImage.Format.Format_RGB32)
+    rows = np.frombuffer(image.constBits(), dtype=np.uint8).reshape(image.height(), -1, 4)
+    top = int(win._area().top() * image.devicePixelRatio())
+    blue, green, red = (rows[top:, : image.width(), i].astype(int) for i in range(3))
+    # A light cyan that no arrow, timing line or road surface comes near.
+    return int(((red < 170) & (green > 180) & (blue > 200)).sum())
+
+
+def test_the_theoretical_line_is_on_the_road_only_when_asked_for(panel):
+    win, source, example = panel
+    win.resize(488, 456)
+    source.feed(example)
+    plain = win.render_to_image()
+    road = win._road.cacheKey()
+    assert not win._guide and _guide_pixels(win) == 0
+
+    previous = win.content_revision
+    win.set_theoretical_line(True)
+    assert win.content_revision != previous
+    whole = win.render_to_image()
+    # Drawn once with the road, under the timing lines and the arrows.
+    assert whole != plain and win._road.cacheKey() != road
+    road = win._road.cacheKey()
+    win.set_theoretical_line(True)
+    assert win.render_to_image() == whole and win._road.cacheKey() == road
+
+    # Up close the line shows where it runs inside the road.
+    win.set_adjusting(True)
+    _wheel(win, 9)
+    assert win._build_view().frame is not None
+    close = _guide_pixels(win)
+    assert close > 300
+    win.set_theoretical_line(False)
+    assert _guide_pixels(win) == 0
+    win.fit_circuit()
+    assert win.render_to_image() == plain
+
+
+@pytest.mark.parametrize("track", ["BL1", "BL1R", "AS5", "KY3", "RO1"])
+def test_the_theoretical_line_stays_inside_the_road_it_is_drawn_on(track):
+    circuit, line = _circuit(track), _theoretical_line(track)
+    assert circuit is not None and line is not None
+    points = [line.elementAt(i) for i in range(line.elementCount())]
+    assert len(points) > 300
+    assert all(circuit.path.contains(QPointF(point.x, point.y)) for point in points)
+    # A closed circuit: the line ends where it began.
+    assert (points[0].x, points[0].y) == (points[-1].x, points[-1].y)
+
+
+@pytest.mark.parametrize("track", ["AU1", "LA1", "ZZ9"])
+def test_an_open_area_or_an_unknown_track_has_no_theoretical_line(panel, track):
+    """Autocross, a car park and a track without a table: there is no line to follow."""
+    win, source, example = panel
+    assert _theoretical_line(track) is None
+    win.set_theoretical_line(True)
+    source.feed({**example, "track": track})
+    assert _guide_pixels(win) == 0
+
+
+def test_the_choice_of_the_line_comes_back_and_the_samples_do_not_read_it(panel):
+    win, source, _example = panel
+    assert not win._guide
+    win._settings().setValue(win._settings_key("theoretical_line"), True)
+    again = TrackMapWindow(source)
+    sample = TrackMapWindow(ExampleSource("track_map"))
+    try:
+        assert again._guide
+        # The sample of the layer picker shows what its check box says, not the saved value.
+        assert not sample._guide
+        sample.set_theoretical_line(True)
+        assert sample._guide
+    finally:
+        dispose(again, sample)

@@ -1047,6 +1047,36 @@ def test_preview_tracks_settings_without_turning_on_a_layer(make_tab, qapp):
     assert tab._selected == "radar" and not tab._source.has_viewers
 
 
+def test_the_theoretical_line_of_the_map_is_a_choice_of_its_layer(make_tab, qapp):
+    tab = make_tab()
+    tab.show()
+    tab._buttons["track_map"].click()
+    qapp.processEvents()
+    box = tab._specific["track_map"]
+    assert box.isVisible() and box.title() == tr("Track map")
+    assert tab._map_line.text() == tr("Theoretical line") and not tab._map_line.isChecked()
+    assert tab._map_line.toolTip()
+    before = tab._preview._image
+    tab._map_line.click()
+    # The sample shows it at once, with no layer on the screen.
+    assert tab._preview._image != before and not any(tab._widgets.values())
+    assert settings().value("overlay/track_map/theoretical_line") in (True, "true")
+
+    tab._checkboxes["track_map"].click()
+    live = tab._widgets["track_map"]
+    assert live._guide
+    # The layer on the screen follows the box, and so does its sample.
+    with_line = tab._preview._image
+    tab._map_line.click()
+    assert not live._guide and tab._preview._image != with_line
+    tab._map_line.click()
+    assert live._guide and tab._preview._image == with_line
+    again = make_tab()
+    assert again._map_line.isChecked()
+    tab._buttons["radar"].click()
+    assert not box.isVisible()
+
+
 @pytest.mark.parametrize("enabled", [False, True])
 def test_zero_background_survives_restart_in_preview_and_on_screen(make_tab, qapp, enabled):
     tab = make_tab()

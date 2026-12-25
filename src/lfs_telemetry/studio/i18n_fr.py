@@ -154,6 +154,7 @@ FR: dict[str, str] = {
     "Recorded lap": "Tour enregistré",
     "Theoretical line": "Trajectoire théorique",
     "Theoretical line unavailable for {track}.": "Trajectoire théorique indisponible pour {track}.",
+    "Draw a geometric estimate of the line through the circuit. It does not account for the car or the driver. Zoom the map to see where it runs on the road.": "Trace une estimation géométrique de la trajectoire sur le circuit. Elle ne tient compte ni de la voiture ni du pilote. Zoomez sur la carte pour voir où elle passe sur la piste.",
     "Fit": "Ajuster",
     "Show the entire track": "Afficher tout le circuit",
     (

@@ -1158,6 +1158,11 @@ kadar düğmeler görünür kalır. Sonrasında tekerlek ve yanlışlıkla yapı
 tıklamalar hiçbir şeyi değiştirmez. Studio yakınlaştırmayı hatırlar. Overlay
 kilitliyken katman fareyi yok sayar.
 
+Teorik çizgiyi yolun üzerinde görmek için katman listesinde **Pist haritası**
+katmanını seçin ve **Teorik çizgi** kutusunu işaretleyin. Bu, Analiz
+haritasındaki geometrik tahminin aynısıdır. Aracı veya pilotu hesaba katmaz.
+Yakınlaştırılmış harita, çizginin yolun neresinden geçtiğini gösterir.
+
 Tüm haritalarda yolu enine kesen, yanında metin bulunmayan kısa çizgiler
 kullanılır. Bitiş çizgisi beyazdır; yanındaki beyaz ok sürüş yönünü gösterir.
 Tüm ara zaman çizgileri açık gridir. İki canlı haritada ara zaman işaretleri

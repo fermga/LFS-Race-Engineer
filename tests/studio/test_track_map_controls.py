@@ -9,6 +9,8 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
+from PySide6.QtWidgets import QAbstractButton, QAbstractSpinBox, QComboBox, QSlider
+
 from lfs_telemetry.app.capture_runner import CaptureRunner
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
@@ -35,11 +37,20 @@ def make_tab():
     dispose(*tabs)
 
 
+def _settings_of_the_map(tab) -> list:
+    """Every control the user can touch in the box of the map layer."""
+    box = tab._specific["track_map"]
+    kinds = (QAbstractButton, QAbstractSpinBox, QComboBox, QSlider)
+    return [control for kind in kinds for control in box.findChildren(kind)]
+
+
 def test_map_preview_has_a_legend_without_rank_controls_or_a_capture(make_tab):
     tab = make_tab()
     assert tab._title.text() == tr("Track map")
     assert tab._map_legend.isVisible() and not tab._legend.isVisible()
-    assert "track_map" not in tab._specific
+    # The arrows say it all: the one choice of the map is its theoretical line.
+    assert _settings_of_the_map(tab) == [tab._map_line]
+    assert not tab._map_line.isChecked()
     assert not tab._checkboxes["track_map"].isChecked()
     assert not tab._preview._image.isNull()
     assert tab._widgets["track_map"] is None and not tab._source.has_viewers
@@ -76,4 +87,4 @@ def test_map_activation_survives_restart(make_tab):
     again = make_tab()
     restored = again._widgets["track_map"]
     assert isinstance(restored, TrackMapWindow) and restored.isVisible()
-    assert "track_map" not in again._specific
+    assert _settings_of_the_map(again) == [again._map_line]
